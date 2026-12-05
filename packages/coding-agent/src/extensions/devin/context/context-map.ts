@@ -23,7 +23,7 @@ export interface MappedChat {
 }
 
 /** Replaces an image from an older turn: Devin rejects them as invalid_argument. */
-export const IMAGE_OMITTED_TEXT = "[image omitted from history]";
+const IMAGE_OMITTED_TEXT = "[image omitted from history]";
 
 function userContent(content: UserMessage["content"], keepImages: boolean): string | ContentPart[] {
 	if (typeof content === "string") return content;

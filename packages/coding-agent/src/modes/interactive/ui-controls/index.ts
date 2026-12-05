@@ -16,7 +16,7 @@ export const COLORS = Object.freeze({
 	pink: 211,
 	cyan: 80,
 });
-export type ColorName = keyof typeof COLORS;
+type ColorName = keyof typeof COLORS;
 
 type BorderColor = ((s: string) => string) & { nycodeUiColor?: true };
 

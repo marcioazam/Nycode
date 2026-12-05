@@ -16,7 +16,7 @@ import {
 	withProgress,
 } from "./types.ts";
 
-export async function getGitHead(targetDir: string): Promise<string | undefined> {
+async function getGitHead(targetDir: string): Promise<string | undefined> {
 	if (!existsSync(targetDir)) return undefined;
 	try {
 		const head = await commandOps.runCommandCapture("git", ["rev-parse", "HEAD"], {
@@ -29,7 +29,7 @@ export async function getGitHead(targetDir: string): Promise<string | undefined>
 	}
 }
 
-export function runGitRemoteCommand(installedPath: string, args: string[]): Promise<string> {
+function runGitRemoteCommand(installedPath: string, args: string[]): Promise<string> {
 	return commandOps.runCommandCapture("git", args, {
 		cwd: installedPath,
 		timeoutMs: NETWORK_TIMEOUT_MS,
@@ -39,7 +39,7 @@ export function runGitRemoteCommand(installedPath: string, args: string[]): Prom
 	});
 }
 
-export async function getGitUpstreamRef(installedPath: string): Promise<string | undefined> {
+async function getGitUpstreamRef(installedPath: string): Promise<string | undefined> {
 	try {
 		const upstream = await commandOps.runCommandCapture("git", ["rev-parse", "--abbrev-ref", "@{upstream}"], {
 			cwd: installedPath,
@@ -56,7 +56,7 @@ export async function getGitUpstreamRef(installedPath: string): Promise<string |
 	}
 }
 
-export async function getRemoteGitHead(installedPath: string): Promise<string> {
+async function getRemoteGitHead(installedPath: string): Promise<string> {
 	const upstreamRef = await getGitUpstreamRef(installedPath);
 	if (upstreamRef) {
 		const remoteHead = await runGitRemoteCommand(installedPath, ["ls-remote", "origin", upstreamRef]);
@@ -74,7 +74,7 @@ export async function getRemoteGitHead(installedPath: string): Promise<string> {
 	return match[1];
 }
 
-export async function gitHasAvailableUpdate(installedPath: string): Promise<boolean> {
+async function gitHasAvailableUpdate(installedPath: string): Promise<boolean> {
 	if (isOfflineModeEnabled()) {
 		return false;
 	}
@@ -91,7 +91,7 @@ export async function gitHasAvailableUpdate(installedPath: string): Promise<bool
 	}
 }
 
-export async function getLocalGitUpdateTarget(
+async function getLocalGitUpdateTarget(
 	state: PackageManagerState,
 	installedPath: string,
 ): Promise<LocalGitUpdateTarget> {
@@ -154,12 +154,12 @@ export async function getLocalGitUpdateTarget(
 }
 
 /** Fetch args for a pinned ref. `--` ends options, so the ref cannot select `--upload-pack`. */
-export function pinnedRefFetchArgs(ref: string): string[] {
+function pinnedRefFetchArgs(ref: string): string[] {
 	refuseGitOperand(ref);
 	return ["fetch", "--", "origin", ref];
 }
 
-export function hasMissingGitDependencies(targetDir: string): boolean {
+function hasMissingGitDependencies(targetDir: string): boolean {
 	const packageJsonPath = join(targetDir, "package.json");
 	if (!existsSync(packageJsonPath)) return false;
 
@@ -185,7 +185,7 @@ async function repairMissingGitDependencies(state: PackageManagerState, targetDi
 	await npmOps.runNpmCommand(state, getGitDependencyInstallArgs(state), { cwd: targetDir });
 }
 
-export function getGitUpdateMarkerPath(targetDir: string): string {
+function getGitUpdateMarkerPath(targetDir: string): string {
 	return join(dirname(targetDir), `.${basename(targetDir)}.nycode-update-incomplete`);
 }
 
@@ -243,7 +243,7 @@ async function cleanAndInstallGitDependencies(
 	}
 }
 
-export async function ensureGitRef(
+async function ensureGitRef(
 	state: PackageManagerState,
 	targetDir: string,
 	fetchArgs: string[],
@@ -329,7 +329,7 @@ export async function ensureGitRef(
 	}
 }
 
-export function pruneEmptyGitParents(targetDir: string, installRoot: string | undefined): void {
+function pruneEmptyGitParents(targetDir: string, installRoot: string | undefined): void {
 	if (!installRoot) return;
 	const resolvedRoot = resolve(installRoot);
 	let current = dirname(targetDir);
@@ -351,7 +351,7 @@ export function pruneEmptyGitParents(targetDir: string, installRoot: string | un
 	}
 }
 
-export async function installGit(
+async function installGit(
 	state: PackageManagerState,
 	source: GitSource,
 	scope: SourceScope,
@@ -392,7 +392,7 @@ export async function installGit(
 	}
 }
 
-export async function updateGit(state: PackageManagerState, source: GitSource, scope: SourceScope): Promise<void> {
+async function updateGit(state: PackageManagerState, source: GitSource, scope: SourceScope): Promise<void> {
 	refuseGitOperand(source.repo);
 	const targetDir = getGitInstallPath(state, source, scope);
 	if (!existsSync(targetDir)) {
@@ -409,7 +409,7 @@ export async function updateGit(state: PackageManagerState, source: GitSource, s
 	await ensureGitRef(state, targetDir, target.fetchArgs, target.ref);
 }
 
-export async function refreshTemporaryGitSource(
+async function refreshTemporaryGitSource(
 	state: PackageManagerState,
 	source: GitSource,
 	sourceStr: string,
@@ -438,7 +438,7 @@ export async function refreshTemporaryGitSource(
 	}
 }
 
-export async function removeGit(state: PackageManagerState, source: GitSource, scope: SourceScope): Promise<void> {
+async function removeGit(state: PackageManagerState, source: GitSource, scope: SourceScope): Promise<void> {
 	const targetDir = getGitInstallPath(state, source, scope);
 	rmSync(targetDir, { recursive: true, force: true });
 	rmSync(getGitUpdateMarkerPath(targetDir), { force: true });

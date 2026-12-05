@@ -18,7 +18,7 @@ import { inicioDe, tocar } from "../motion/tool-live-state.ts";
 import { linhasStatus, resumoStatus, statusDe } from "./status.ts";
 
 export type SubE = "run" | "ok" | "err" | "stop";
-export type AgenteVisto = {
+type AgenteVisto = {
 	nome: string;
 	e: SubE;
 	turnos?: number | undefined;
@@ -51,15 +51,15 @@ export type SubRes = {
 	usage?: { turns?: number; input?: number; output?: number; contextTokens?: number; cost?: number };
 	messages?: { role?: string; content?: unknown; timestamp?: number }[];
 };
-export type SubVisto = { e: SubE; fim?: number };
+type SubVisto = { e: SubE; fim?: number };
 
-export const TRANSICAO_MS = 600;
-export const BRILHO_MS = 1300;
+const TRANSICAO_MS = 600;
+const BRILHO_MS = 1300;
 const NOME: Record<SubE, string> = { run: "executando", ok: "concluído", err: "erro", stop: "interrompido" };
 const TOK: Record<SubE, string> = { run: "syntaxType", ok: "success", err: "error", stop: "warning" };
 const PARADO = "interrompido antes de terminar";
 
-export const linha1 = (t: unknown): string =>
+const linha1 = (t: unknown): string =>
 	sanitizarExibicao(
 		String(t ?? "")
 			.split("\n")
@@ -83,12 +83,12 @@ const ease = (x: number) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
 const mmss = (ms: number) =>
 	`${String(Math.floor(ms / 60000)).padStart(2, "0")}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 const virgula = (s: string) => s.replace(".", ",");
-export const fTok = (n: number) => `${n < 1000 ? n : `${virgula((n / 1000).toFixed(1))}k`} tok`;
-export const fCusto = (n: number) => (n < 0.01 ? "< US$ 0,01" : `US$ ${virgula(n.toFixed(2))}`);
+const fTok = (n: number) => `${n < 1000 ? n : `${virgula((n / 1000).toFixed(1))}k`} tok`;
+const fCusto = (n: number) => (n < 0.01 ? "< US$ 0,01" : `US$ ${virgula(n.toFixed(2))}`);
 const rgb = (t: Tema, tok: string, bg = false) => safeAnsi(() => (bg ? t.getBgAnsi?.(tok) : t.getFgAnsi?.(tok)));
 
 /** Cor do estado com a transição (k 0..1): ok e interrompido surgem do dim; erro pulsa duas vezes e assenta. k ausente = assentado. */
-export function corK(t: Tema, e: SubE, k: number | undefined, s: string): string {
+function corK(t: Tema, e: SubE, k: number | undefined, s: string): string {
 	const tok = TOK[e];
 	const c = k === undefined || k >= 1 ? undefined : rgb(t, tok);
 	if (!c || k === undefined) return t.fg(tok, s);
@@ -125,7 +125,7 @@ const estadoPal = (t: Tema, a: AgenteVisto, now: number): string =>
 	a.e === "run" ? respira(t, now, NOME.run) : corK(t, a.e, a.k, NOME[a.e]);
 
 /** Cabeçalho: esquerda à vontade, direita `alt+o abre · hora` em dim (sem pílula), a última coluna é a margem direita do chat (w, como a hora do Read); sem espaço cai o verbo, depois tudo. */
-export function cabecalho(
+function cabecalho(
 	left: string,
 	w: number,
 	t: Tema,
@@ -176,7 +176,7 @@ export function cabecalhoFaixa(
  *   `   ├ agente · estado · mm:ss · texto` por agente (└ no último). `·` neutro dim, sem fundo, sem spinner.
  * `now` é o relógio (performance.now); `anim` liga a respiração e o brilho do nome.
  */
-export function cartaoSub(
+function cartaoSub(
 	ags: AgenteVisto[],
 	t: Tema,
 	w: number,
@@ -295,7 +295,7 @@ const dados = (r: SubRes): Pick<AgenteVisto, "turnos" | "tokens" | "custo"> => {
 };
 
 /** Agentes de uma chamada: dos resultados (details.results), do aborto (a chamada lançou `Subagent was aborted`, sem detalhes) ou, antes do 1º resultado, da própria chamada. */
-export function agentesDe(
+function agentesDe(
 	args: Record<string, unknown>,
 	rs: SubRes[],
 	abortou: boolean,

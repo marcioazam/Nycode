@@ -41,7 +41,7 @@ export type HookRunner = (hook: HookCommand, payload: unknown, timeoutMs: number
 /** How one command hook is spawned, beyond the payload and its budget. Grouped rather
  * than trailing off the parameter list: the exec form, the shell choice and the
  * declaring plugin are all per-hook fields that arrive together from one HookCommand. */
-export interface HookSpawnOptions {
+interface HookSpawnOptions {
 	projectDir?: string;
 	/** exec-form argv; shell-form when absent. */
 	args?: string[];
@@ -99,9 +99,9 @@ export function sessionEndTimeoutMs(command: HookCommand): number {
 }
 
 /** Memory backstop per stream for a runaway hook (1 MiB). */
-export const MAX_HOOK_OUTPUT_BYTES = 1_048_576;
+const MAX_HOOK_OUTPUT_BYTES = 1_048_576;
 /** Hard flood limit across stdout + stderr (4 MiB): kills flooding subprocesses even when async. */
-export const MAX_HOOK_FLOOD_BYTES = 4 * 1024 * 1024;
+const MAX_HOOK_FLOOD_BYTES = 4 * 1024 * 1024;
 /** Maximum characters of hook error/block feedback forwarded to model or UI. */
 export const HOOK_FEEDBACK_MAX_CHARS = 50_000;
 /** Maximum characters of hook additionalContext injected into model context. */
@@ -590,7 +590,7 @@ export function createSemaphore(limit: number): Semaphore {
 	};
 }
 
-export const llmHookSemaphore = createSemaphore(MAX_LLM_HOOK_CONCURRENCY);
+const llmHookSemaphore = createSemaphore(MAX_LLM_HOOK_CONCURRENCY);
 
 export async function runPromptHook(
 	hook: HookCommand,

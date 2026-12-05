@@ -158,7 +158,7 @@ export async function run(spec: Case, seed = 0): Promise<Failure | undefined> {
 }
 
 /** Performs `step` and moves the model on: the world, then each consumer's expected view. */
-export async function perform(state: Run, step: Step, index: number): Promise<Omit<Failure, "step"> | undefined> {
+async function perform(state: Run, step: Step, index: number): Promise<Omit<Failure, "step"> | undefined> {
 	const { spec, world, shared, server, client } = state;
 	switch (step.kind) {
 		case "serve": {
@@ -324,7 +324,7 @@ export async function perform(state: Run, step: Step, index: number): Promise<Om
 }
 
 /** Moves every consumer's expected view on to the world as it is now. */
-export function expectAll(state: Run): void {
+function expectAll(state: Run): void {
 	const { spec, world } = state;
 	// An object nobody holds any more ends: its failure goes with it.
 	for (const who of world.broken)
@@ -347,7 +347,7 @@ export function expectAll(state: Run): void {
 }
 
 /** Reloads the server with the run's plugins (an unchanged plugin is untouched). */
-export async function reload(state: Run): Promise<void> {
+async function reload(state: Run): Promise<void> {
 	const { world, provider, keyed: keyedProvider } = state.plugins;
 	const plugins = [
 		world,
@@ -364,7 +364,7 @@ export async function reload(state: Run): Promise<void> {
  * the gate and runs on the new provider as the model says; one made while it fails or waits rejects at once; the call
  * already running gives its old answer (§21, rules of "Reload restarts every affected object").
  */
-export async function busyReload(
+async function busyReload(
 	state: Run,
 	plugin: PluginFacet<TestPrincipal>,
 	before: World,
@@ -442,7 +442,7 @@ function calledAt(ref: DynRef, ungranted: boolean): CalledAt {
 }
 
 /** A live consumer's method call that reaches the provider's code (a value expected), to keep the old attempt busy. */
-export function findBlocker(state: Run, before: World, x: string) {
+function findBlocker(state: Run, before: World, x: string) {
 	const { spec } = state;
 	for (const held of state.consumers.values()) {
 		if (held.view.status !== "live") continue;
@@ -457,7 +457,7 @@ export function findBlocker(state: Run, before: World, x: string) {
 }
 
 /** `member` of `held` when it is a method the reference shows or showed before. */
-export function methodHandle(spec: Case, held: Held, member: string) {
+function methodHandle(spec: Case, held: Held, member: string) {
 	if (poolOf(spec, member).kind !== "method") return undefined;
 	return (held.ref[member] ?? held.handles.get(member)) as
 		| ((args: unknown, context: typeof ctx) => Promise<unknown>)
@@ -465,13 +465,13 @@ export function methodHandle(spec: Case, held: Held, member: string) {
 }
 
 /** A link from `client` to `server`, the server's side acting as the owner. */
-export function connect(server: Host<TestPrincipal>, client: Host<TestPrincipal>) {
+function connect(server: Host<TestPrincipal>, client: Host<TestPrincipal>) {
 	const [serverEnd, clientEnd] = memoryLinkPair();
 	server.accept(serverEnd, { principal: { kind: "owner" }, codec: testCodec() }, ctx);
 	client.connect(clientEnd, { principal: { kind: "server" }, codec: testCodec() }, ctx);
 	return clientEnd;
 }
 
-export function followed(label: string, ref: DynRef): Followed {
+function followed(label: string, ref: DynRef): Followed {
 	return { label, ref, watched: undefined, frames: [], read: undefined, violations: [] };
 }

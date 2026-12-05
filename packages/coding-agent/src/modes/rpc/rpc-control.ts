@@ -53,7 +53,7 @@ export interface RpcMcpControl {
 	toggle(serverName: string, enabled: boolean): Promise<RpcMcpToggleResult>;
 }
 
-export const rpcMcpControlSlot = sharedSlot<RpcMcpControl>("rpc-mcp-control");
+const rpcMcpControlSlot = sharedSlot<RpcMcpControl>("rpc-mcp-control");
 
 interface ActiveToolCallState {
 	readonly toolName: string;

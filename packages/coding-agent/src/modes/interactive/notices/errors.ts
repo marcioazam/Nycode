@@ -48,7 +48,7 @@ let retry: { assistantError: string | undefined; max: number; t0: number } | und
 export const lastErrorText = (): string | undefined => lastBlock?.msg;
 
 /** Block with a background inside the chat margin: draws at w-2·pad and puts pad plain spaces on both sides. */
-export const inMargin =
+const inMargin =
 	(pad: number, render: Render): Render =>
 	(w) => {
 		if (!(pad > 0) || w - 2 * pad < MIN_INNER_WIDTH) return render(w);
@@ -63,7 +63,7 @@ export const withIndent =
 		const r = bg ? bg(" ".repeat(INDENT)) : " ".repeat(INDENT);
 		return render(w - 2 * INDENT).map((l) => r + l + (bg ? r : ""));
 	};
-export const errorBackground =
+const errorBackground =
 	(t: Theme): ((s: string) => string) =>
 	(s) =>
 		t.bg("toolErrorBg", s);

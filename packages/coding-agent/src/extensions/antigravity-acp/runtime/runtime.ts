@@ -54,8 +54,6 @@ import {
 export { MANAGED_AUTH_MARKER, PERMISSION_RESULT_KIND, PERMISSION_TOOL_NAME } from "../constants.ts";
 export type {
 	AntigravityConnectionFactory,
-	AntigravityRuntimeOptions,
-	ManualGoogleLoginInteraction,
 	PermissionToolResult,
 	PermissionView,
 	RuntimeSnapshot,

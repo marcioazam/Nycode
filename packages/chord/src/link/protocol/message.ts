@@ -52,7 +52,7 @@ const segments = opt(unknown() as Schema<readonly Uint8Array[]>);
  * The longest name a message carries (a type's, a host kind's): a relay records them in its spans unparsed, so a peer
  * cannot hand it an unbounded string (slice 9 review M1).
  */
-export const NAME_LENGTH = 256;
+const NAME_LENGTH = 256;
 
 /** A type's or a host kind's name. */
 const name = str({ max: NAME_LENGTH });
@@ -67,7 +67,7 @@ const principal = openObj({ kind: str() }, { open: true });
 const incarnation = str({ pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" });
 
 /** The most keys a trace carrier has, and the longest key or value (R5). */
-export const CARRIER = { keys: 8, length: 256 } as const;
+const CARRIER = { keys: 8, length: 256 } as const;
 
 /**
  * The caller's trace carrier on a `hold` or `call` (R5, slice 9): an adapter's opaque string record, bounded, of

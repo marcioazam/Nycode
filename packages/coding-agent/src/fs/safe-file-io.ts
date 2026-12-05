@@ -30,7 +30,7 @@ function normalizePosix(p: string): string {
 /**
  * Resolve symlinks for `targetPath`, or for its nearest existing ancestor when the leaf does not exist yet.
  */
-export function resolveNearestRealPath(targetPath: string): string {
+function resolveNearestRealPath(targetPath: string): string {
 	const resolved = path.resolve(targetPath);
 	const tail: string[] = [];
 	let current = resolved;

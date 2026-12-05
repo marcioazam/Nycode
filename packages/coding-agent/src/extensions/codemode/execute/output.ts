@@ -9,7 +9,7 @@ import { formatSize, sliceHead, sliceTail } from "../../../core/tools/truncate.t
 import { writeOutputFile } from "../../../fs/output-files.ts";
 import type { CodemodeNestedCall } from "../tool.ts";
 
-export const ARGS_PREVIEW_CHARS = 200;
+const ARGS_PREVIEW_CHARS = 200;
 export const ERROR_PREVIEW_CHARS = 500;
 /** Default token budget for script output. */
 export const DEFAULT_MAX_OUTPUT_TOKENS = 10_000;

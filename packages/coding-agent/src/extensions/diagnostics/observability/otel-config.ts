@@ -28,7 +28,7 @@ export interface ResolvedOtelConfig {
 	readonly headersHelper?: string;
 }
 
-export type HelperExec = (
+type HelperExec = (
 	command: string,
 	timeoutMs: number,
 ) => Promise<{ readonly code: number; readonly stdout: string; readonly stderr: string }>;

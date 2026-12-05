@@ -74,7 +74,7 @@ import { NO_STREAK, nextReasonStreak, REPEAT_STALL_CAP } from "./stall.ts";
 import { registerGoalMessageRenderer, showGoalPanel } from "./ui/panel.ts";
 
 /** Custom session entry recording each evaluated /goal iteration as an audit trail. */
-export const GOAL_ITERATION_ENTRY = "goal-iteration";
+const GOAL_ITERATION_ENTRY = "goal-iteration";
 /** One retry with this cap when a reply was cut off before its verdict. Only a model without a declared
  * output limit needs it: the others get their own limit, as in Claude Code, which sets no evaluator cap. */
 const EVALUATOR_RETRY_MAX_TOKENS = 4096;

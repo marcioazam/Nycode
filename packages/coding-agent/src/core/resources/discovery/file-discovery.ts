@@ -9,7 +9,7 @@ export type ResourceType = "extensions" | "skills" | "prompts" | "themes";
 
 export const RESOURCE_TYPES: ResourceType[] = ["extensions", "skills", "prompts", "themes"];
 
-export const FILE_PATTERNS: Record<ResourceType, RegExp> = {
+const FILE_PATTERNS: Record<ResourceType, RegExp> = {
 	extensions: /\.(ts|js)$/,
 	skills: /\.md$/,
 	prompts: /\.md$/,
@@ -26,7 +26,7 @@ function getCanonicalDirKey(dir: string): string {
 	}
 }
 
-export function isPathInside(parent: string, child: string): boolean {
+function isPathInside(parent: string, child: string): boolean {
 	const relativePath = relative(parent, child);
 	return (
 		relativePath !== "" && relativePath !== ".." && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath)
@@ -63,7 +63,7 @@ export function expandPackageGlob(pattern: string, root: string): string[] {
 		.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
-export function collectFiles(
+function collectFiles(
 	dir: string,
 	filePattern: RegExp,
 	skipNodeModules = true,
@@ -289,7 +289,7 @@ export function collectAutoThemeEntries(dir: string): string[] {
 	return collectTopLevelFilesByExtension(dir, ".json");
 }
 
-export function resolveExtensionEntries(dir: string): string[] | null {
+function resolveExtensionEntries(dir: string): string[] | null {
 	const packageJsonPath = join(dir, "package.json");
 	if (existsSync(packageJsonPath)) {
 		const manifest = readNycodeManifest(packageJsonPath);

@@ -144,17 +144,13 @@ export function setPermissionPromptsEnabled(enabled: boolean): void {
 	permissionPromptsEnabled = enabled;
 }
 
-export function arePermissionPromptsEnabled(): boolean {
-	return permissionPromptsEnabled;
-}
-
 /** Mark whether a tool declares `_meta["anthropic/requiresUserInteraction"] === true` (immune to bypass). */
 export function setToolRequiresUserInteraction(toolName: string, required: boolean): void {
 	if (required) userInteractionRequiredTools.add(toolName);
 	else userInteractionRequiredTools.delete(toolName);
 }
 
-export function toolRequiresUserInteraction(toolName: string): boolean {
+function toolRequiresUserInteraction(toolName: string): boolean {
 	return userInteractionRequiredTools.has(toolName);
 }
 

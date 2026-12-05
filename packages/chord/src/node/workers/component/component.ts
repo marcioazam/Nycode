@@ -643,7 +643,7 @@ export class WorkersComponent implements Workers<HostKind> {
 }
 
 /** What new starts reject with once the component closes. */
-export function closed(): ChordError {
+function closed(): ChordError {
 	return new ChordError({ code: "released", reason: "closed", message: "workers: closed" });
 }
 

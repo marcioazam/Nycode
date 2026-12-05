@@ -78,7 +78,7 @@ export function addResource(
 	}
 }
 
-export function collectFilesFromPaths(paths: string[], resourceType: ResourceType): string[] {
+function collectFilesFromPaths(paths: string[], resourceType: ResourceType): string[] {
 	const files: string[] = [];
 	for (const p of paths) {
 		if (!existsSync(p)) continue;
@@ -98,7 +98,7 @@ export function collectFilesFromPaths(paths: string[], resourceType: ResourceTyp
 }
 
 /** Collect files declared by a package manifest while enforcing package-root containment (U01-RES-001). */
-export function collectFilesFromManifestEntries(entries: string[], root: string, resourceType: ResourceType): string[] {
+function collectFilesFromManifestEntries(entries: string[], root: string, resourceType: ResourceType): string[] {
 	const sourceEntries = entries.filter((entry) => !isOverridePattern(entry));
 	const resolved = sourceEntries.flatMap((entry) => {
 		if (isAbsolute(entry)) {
@@ -113,7 +113,7 @@ export function collectFilesFromManifestEntries(entries: string[], root: string,
 	return collectFilesFromPaths(resolved, resourceType).filter((file) => isContainedInPackageRoot(root, file));
 }
 
-export function addManifestEntries(
+function addManifestEntries(
 	entries: string[] | undefined,
 	root: string,
 	resourceType: ResourceType,
@@ -138,7 +138,7 @@ export function addManifestEntries(
  * Returns { allFiles, enabledByManifest } where enabledByManifest is the set of files
  * that pass the manifest's own patterns.
  */
-export function collectManifestFiles(
+function collectManifestFiles(
 	packageRoot: string,
 	resourceType: ResourceType,
 ): { allFiles: string[]; enabledByManifest: Set<string> } {
@@ -160,7 +160,7 @@ export function collectManifestFiles(
 	return { allFiles, enabledByManifest: new Set(allFiles) };
 }
 
-export function collectDefaultResources(
+function collectDefaultResources(
 	packageRoot: string,
 	resourceType: ResourceType,
 	target: Map<string, { metadata: PathMetadata; enabled: boolean }>,
@@ -181,7 +181,7 @@ export function collectDefaultResources(
 	}
 }
 
-export function applyPackageFilter(
+function applyPackageFilter(
 	packageRoot: string,
 	userPatterns: string[],
 	resourceType: ResourceType,
@@ -204,7 +204,7 @@ export function applyPackageFilter(
 	}
 }
 
-export function applyPackageDeltaFilter(
+function applyPackageDeltaFilter(
 	packageRoot: string,
 	userPatterns: string[],
 	resourceType: ResourceType,
@@ -222,7 +222,7 @@ export function applyPackageDeltaFilter(
 	}
 }
 
-export function collectPackageResources(
+function collectPackageResources(
 	packageRoot: string,
 	accumulator: ResourceAccumulator,
 	filter: PackageFilter | undefined,
@@ -432,7 +432,7 @@ export function addAutoDiscoveredResources(
 	addResources("themes", collectAutoThemeEntries(userDirs.themes), userMetadata, userOverrides.themes, globalBaseDir);
 }
 
-export function findAutoloadDeltaBase(
+function findAutoloadDeltaBase(
 	state: PackageManagerState,
 	pkg: PackageSource,
 	scope: SourceScope,
@@ -447,7 +447,7 @@ export function findAutoloadDeltaBase(
 	return userEntry ? { source: getPackageSourceString(userEntry.pkg), scope: "user" } : undefined;
 }
 
-export function resolveLocalExtensionSource(
+function resolveLocalExtensionSource(
 	source: LocalSource,
 	accumulator: ResourceAccumulator,
 	filter: PackageFilter | undefined,
@@ -479,7 +479,7 @@ export function resolveLocalExtensionSource(
 	}
 }
 
-export async function installParsedSource(
+async function installParsedSource(
 	state: PackageManagerState,
 	parsed: ParsedSource,
 	scope: SourceScope,
@@ -494,7 +494,7 @@ export async function installParsedSource(
 	}
 }
 
-export async function resolvePackageSources(
+async function resolvePackageSources(
 	state: PackageManagerState,
 	sources: Array<{ pkg: PackageSource; scope: SourceScope }>,
 	accumulator: ResourceAccumulator,

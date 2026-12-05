@@ -1,6 +1,6 @@
 /** Buffer de texto do Vim: offsets UTF-16 sempre em fronteiras de grapheme; marcadores [paste #N] com conteúdo guardado são átomos. */
 
-export const MARKER = /\[paste #(\d+)(?: (?:\+\d+ lines|\d+ chars))?\]/g;
+const MARKER = /\[paste #(\d+)(?: (?:\+\d+ lines|\d+ chars))?\]/g;
 
 /**
  * Ids de marcador realmente guardados pelo editor: o getExpandedText troca todo marcador ativo pelo conteúdo,

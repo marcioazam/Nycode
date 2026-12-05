@@ -6,7 +6,7 @@ import type { AuthOperationOptions } from "@nycode/ai";
 import type { AuthStorageBackend, LockResult } from "../auth/auth-storage.ts";
 
 /** The stored form of the encrypted store. */
-export interface EncryptedAuthStore {
+interface EncryptedAuthStore {
 	readonly kind: "aes-256-gcm";
 	readonly ivBase64: string;
 	readonly tagBase64: string;

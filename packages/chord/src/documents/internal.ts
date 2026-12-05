@@ -2,7 +2,6 @@
 
 export { Documents, type DocumentsOwner, type TransactionCancelled } from "./documents.ts";
 export { type KeyDeclarer, Keyed, Singleton } from "./handles.ts";
-export { AddressSource } from "./keyed/address-source.ts";
 export { type ChangedDocument, type KeyedSlot, KeySource } from "./keyed/keyed-slot.ts";
 export {
 	type DocumentChange,

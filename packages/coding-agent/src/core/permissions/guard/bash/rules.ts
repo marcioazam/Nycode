@@ -87,7 +87,7 @@ const OPTION_SHAPED_RE = /^[-+][\p{L}\p{N}_=-]*$/u;
 const HEREDOC_MARK_RE = /<<-?[ \t]*['"]?[\p{L}\p{N}_]+['"]?/gu;
 const SSH_AGENT_EVAL_RE = /(?:^|[;&|]\s*)eval\s+"?(?:\$\(ssh-agent(?: -s)?\)|`ssh-agent(?: -s)?`)"?\s*(?:\n?$|[;&|])/;
 /** Stand-in cwd once a `cd` target cannot be resolved: nothing real lives there, and rules look for it by name. */
-export const UNKNOWN_CWD = "/nycode-unknown-cwd";
+const UNKNOWN_CWD = "/nycode-unknown-cwd";
 const deepAsk: Finding = ["ask", `shell aninhado além de ${MAX_DEPTH} níveis`];
 
 /** The text a shell executes: the argument of `-c` (`-lc` too) or the here-string (`<<< text`). */
@@ -335,7 +335,7 @@ function readsStdinArg(args: string[], cwd: string): boolean {
 }
 
 /** Findings of one segment and the command name (for the pipe-from-download rule). */
-export function checkSegment(
+function checkSegment(
 	argv: string[],
 	piped: boolean,
 	prevNames: Set<string>,

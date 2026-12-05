@@ -12,7 +12,7 @@ import {
 	goalPanelLines,
 } from "../../_shared/goal/goal-ui.ts";
 
-export function styleOf(theme: Theme): GoalStyle {
+function styleOf(theme: Theme): GoalStyle {
 	return {
 		accent: (s) => theme.fg("accent", s),
 		success: (s) => theme.fg("success", s),

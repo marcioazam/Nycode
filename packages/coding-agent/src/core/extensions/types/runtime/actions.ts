@@ -11,47 +11,47 @@ import type { Settings } from "../../../settings/settings-manager.ts";
 import type { CompactOptions, ContextUsage, ExecuteToolOptions, ReplacedSessionContext } from "../context.ts";
 import type { ToolInfo } from "../tool-definition.ts";
 
-export type SendMessageHandler = <T = unknown>(
+type SendMessageHandler = <T = unknown>(
 	message: Pick<CustomMessage<T>, "customType" | "content" | "display" | "details">,
 	options?: { triggerTurn?: boolean; deliverAs?: "steer" | "followUp" | "nextTurn" },
 ) => void;
 
-export type SendUserMessageHandler = (
+type SendUserMessageHandler = (
 	content: string | (TextContent | ImageContent)[],
 	options?: { deliverAs?: "steer" | "followUp"; expandPromptTemplates?: boolean },
 ) => void;
 
-export type AppendEntryHandler = <T = unknown>(customType: string, data?: T) => void;
+type AppendEntryHandler = <T = unknown>(customType: string, data?: T) => void;
 
 /** Usage recorded with `nycode.appendUsage()`: `kind` names its source (e.g. "subagent"), `note` qualifies it. */
 export type UsageRecord = Pick<UsageEntry, "kind" | "provider" | "model" | "usage" | "note">;
 
-export type AppendUsageHandler = (record: UsageRecord) => void;
+type AppendUsageHandler = (record: UsageRecord) => void;
 
-export type SetSessionNameHandler = (name: string, options?: { source?: "auto" | "user" }) => void;
+type SetSessionNameHandler = (name: string, options?: { source?: "auto" | "user" }) => void;
 
-export type GetSessionNameHandler = () => string | undefined;
+type GetSessionNameHandler = () => string | undefined;
 
-export type GetActiveToolsHandler = () => string[];
+type GetActiveToolsHandler = () => string[];
 
-export type GetAllToolsHandler = () => ToolInfo[];
+type GetAllToolsHandler = () => ToolInfo[];
 
-export type GetSettingsHandler = () => Settings;
+type GetSettingsHandler = () => Settings;
 
-export type GetCommandsHandler = () => SlashCommandInfo[];
+type GetCommandsHandler = () => SlashCommandInfo[];
 
-export type SetActiveToolsHandler = (toolNames: string[]) => void;
+type SetActiveToolsHandler = (toolNames: string[]) => void;
 
-export type RefreshToolsHandler = () => void;
+type RefreshToolsHandler = () => void;
 
 // `any`: the API type of a model is chosen by the provider; extensions accept every model.
-export type SetModelHandler = (model: Model<any>) => Promise<boolean>;
+type SetModelHandler = (model: Model<any>) => Promise<boolean>;
 
-export type GetThinkingLevelHandler = () => ThinkingLevel;
+type GetThinkingLevelHandler = () => ThinkingLevel;
 
-export type SetThinkingLevelHandler = (level: ThinkingLevel) => void;
+type SetThinkingLevelHandler = (level: ThinkingLevel) => void;
 
-export type SetLabelHandler = (entryId: string, label: string | undefined) => void;
+type SetLabelHandler = (entryId: string, label: string | undefined) => void;
 
 /**
  * Action implementations for Nycode.* API methods.

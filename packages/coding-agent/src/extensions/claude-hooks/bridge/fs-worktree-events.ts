@@ -24,7 +24,7 @@ import { hookAttention, hookSink, runNotifyHooks } from "../lifecycle.ts";
 import { allCommands, matchingCommands } from "../matcher.ts";
 import type { HookRunner } from "../runners.ts";
 
-export const MAX_FILE_WATCH_PATHS = 64;
+const MAX_FILE_WATCH_PATHS = 64;
 const FILE_CHANGE_DEBOUNCE_MS = 250;
 
 export const extendedHooksEnabled = (env: NodeJS.ProcessEnv = process.env): boolean =>

@@ -10,7 +10,6 @@ export {
 	encodeThinkingSignature,
 	OPENAI_COMPLETIONS_REASONING_FIELDS,
 	type OpenAICompletionsReasoningField,
-	type OpenAIEncryptedReasoningDetail,
 	type OpenAIReasoningDetail,
 	parseOpenAIReasoningDetail,
 } from "./openai-completions-reasoning.ts";

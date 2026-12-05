@@ -466,7 +466,7 @@ function parsePermissionsField(raw: unknown): AgentPermissions | undefined | nul
 	return Object.keys(permissions).length > 0 ? permissions : undefined;
 }
 
-export interface AgentPermissions {
+interface AgentPermissions {
 	allow?: string[];
 	ask?: string[];
 	deny?: string[];

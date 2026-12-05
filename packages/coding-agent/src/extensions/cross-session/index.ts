@@ -35,7 +35,7 @@ export function formatCrossSessionMessage(msg: InboundCrossSessionMessage): stri
 	].join("\n");
 }
 
-export function resolveCrossSessionSettings(rawSettings: Record<string, unknown>): CrossSessionSettings {
+function resolveCrossSessionSettings(rawSettings: Record<string, unknown>): CrossSessionSettings {
 	const nested = (rawSettings.crossSession ?? rawSettings.crossSessionMessaging) as
 		| Record<string, unknown>
 		| undefined;

@@ -22,7 +22,7 @@ import type { OrderedFormOf } from "./cache-ordered.ts";
 import type { CachedTable, ValuesOf } from "./handle.ts";
 
 /** The text columns `intern` may name: `str()` ones, `opt(...)` or not (never a `json(...)` or `host(...)` one). */
-export type TextColumn<C extends Columns> = {
+type TextColumn<C extends Columns> = {
 	[N in keyof C]: C[N] extends
 		| { readonly json: unknown }
 		| { readonly host: unknown }
@@ -35,7 +35,7 @@ export type TextColumn<C extends Columns> = {
 	string;
 
 /** The text columns a `byPrefix` may name: non-`opt` `str` ones (an index column). */
-export type PrefixColumn<C extends Columns> = TextColumn<C> & IndexColumn<C>;
+type PrefixColumn<C extends Columns> = TextColumn<C> & IndexColumn<C>;
 
 /** The index forms a cache over columns `C` may declare: over index columns of the table (among fields `F`). */
 export type IndexFormOf<C extends Columns, F extends string = keyof C & string> =
@@ -46,7 +46,7 @@ export type IndexFormOf<C extends Columns, F extends string = keyof C & string> 
  * A cache's `where`: the values non-`opt` `str`, `int` or `bool` columns of the table (never a `host(...)` one) hold
  * in every row the cache keeps, cached or not (an uncached one is read for the check only).
  */
-export type CacheWhere<C extends Columns> = {
+type CacheWhere<C extends Columns> = {
 	readonly [N in keyof C]?: N extends WhereColumn<C> ? RowOf<C>[N] : never;
 };
 

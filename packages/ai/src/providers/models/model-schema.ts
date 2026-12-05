@@ -13,16 +13,15 @@ import {
 } from "@nycode/schema";
 import { openObject as object } from "./schema-builders.ts";
 
-export const THINKING_LEVELS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
-export const MODEL_THINKING_LEVELS = ["off", ...THINKING_LEVELS] as const;
-export const MODEL_INPUT_MODALITIES = ["text", "image"] as const;
-export const CACHE_RETENTIONS = ["none", "short", "long"] as const;
-export const MODEL_PROMPT_CACHE_RETENTIONS = ["short", "long"] as const;
+const THINKING_LEVELS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
+const MODEL_THINKING_LEVELS = ["off", ...THINKING_LEVELS] as const;
+const MODEL_INPUT_MODALITIES = ["text", "image"] as const;
+const CACHE_RETENTIONS = ["none", "short", "long"] as const;
 
-export const ThinkingLevelSchema = oneOf(THINKING_LEVELS);
+const ThinkingLevelSchema = oneOf(THINKING_LEVELS);
 export const ModelThinkingLevelSchema = oneOf(MODEL_THINKING_LEVELS);
 export const ModelInputModalitySchema = oneOf(MODEL_INPUT_MODALITIES);
-export const CacheRetentionSchema = oneOf(CACHE_RETENTIONS);
+const CacheRetentionSchema = oneOf(CACHE_RETENTIONS);
 
 const ThinkingLevelMapValueSchema = union([str(), nul()]);
 export const ThinkingLevelMapSchema = object(
@@ -57,8 +56,8 @@ const ModelCostRatesProperties = {
 	cacheWrite: num({ description: "Cache-write cost in USD per million tokens." }),
 };
 
-export const ModelCostRatesSchema = object(ModelCostRatesProperties);
-export const ModelCostTierSchema = object({
+const ModelCostRatesSchema = object(ModelCostRatesProperties);
+const ModelCostTierSchema = object({
 	inputTokensAbove: num({
 		description: "Use this tier when total request input exceeds this token count.",
 	}),
@@ -90,9 +89,9 @@ function modelImageResizeOptions(options?: Annotations<StaticObject<typeof Model
 	return object(ModelImageResizeProperties, options);
 }
 
-export const ModelImageResizeOptionsSchema = modelImageResizeOptions();
+const ModelImageResizeOptionsSchema = modelImageResizeOptions();
 
-export const ModelImageInputLimitsSchema = object({
+const ModelImageInputLimitsSchema = object({
 	resize: opt(
 		modelImageResizeOptions({
 			description: "Cache-safe resize profile applied before a new image enters conversation history.",

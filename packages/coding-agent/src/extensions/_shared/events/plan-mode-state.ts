@@ -27,7 +27,7 @@ export function isPlanModeState(data: unknown): data is PlanModeState {
 export const PLAN_STEPS_CHANNEL = "nycode:plan-steps";
 export const TODO_STEP_DONE_CHANNEL = "nycode:todo-step-done";
 
-export interface PlanStep {
+interface PlanStep {
 	step: number;
 	text: string;
 	completed: boolean;

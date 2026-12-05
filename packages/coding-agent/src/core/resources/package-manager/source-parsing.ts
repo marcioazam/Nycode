@@ -82,15 +82,15 @@ export function refuseNpmOptionOperand(value: string): void {
 	}
 }
 
-export function isExactNpmVersion(version: string | undefined): boolean {
+function isExactNpmVersion(version: string | undefined): boolean {
 	return valid(version ?? "") !== null;
 }
 
-export function getNpmVersionRange(version: string | undefined): string | undefined {
+function getNpmVersionRange(version: string | undefined): string | undefined {
 	return version ? (validRange(version) ?? undefined) : undefined;
 }
 
-export function parseNpmSpec(spec: string): { name: string; version?: string } {
+function parseNpmSpec(spec: string): { name: string; version?: string } {
 	// A regex with nested quantifiers over `/` and `@` is polynomial on a long `?/` string.
 	const slash = spec.startsWith("@") ? spec.indexOf("/") : -1;
 	const versionAt = spec.lastIndexOf("@");
@@ -155,7 +155,7 @@ export function getPackageIdentity(state: PackageManagerState, source: string, s
 	return `local:${getPathComparisonKey(resolvePackagePath(state, parsed.path))}`;
 }
 
-export function getSourceMatchKeyForInput(state: PackageManagerState, source: string): string {
+function getSourceMatchKeyForInput(state: PackageManagerState, source: string): string {
 	const parsed = parseSource(source);
 	if (parsed.type === "npm") {
 		return `npm:${parsed.name}`;
@@ -166,7 +166,7 @@ export function getSourceMatchKeyForInput(state: PackageManagerState, source: st
 	return `local:${getPathComparisonKey(resolvePackagePath(state, parsed.path))}`;
 }
 
-export function getSourceMatchKeyForSettings(state: PackageManagerState, source: string, scope: SourceScope): string {
+function getSourceMatchKeyForSettings(state: PackageManagerState, source: string, scope: SourceScope): string {
 	const parsed = parseSource(source);
 	if (parsed.type === "npm") {
 		return `npm:${parsed.name}`;
@@ -233,7 +233,7 @@ export function dedupePackages(
 	return result;
 }
 
-export function findSuggestedConfiguredSource(source: string, configuredPackages: PackageSource[]): string | undefined {
+function findSuggestedConfiguredSource(source: string, configuredPackages: PackageSource[]): string | undefined {
 	const trimmedSource = source.trim();
 	const suggestions = new Set<string>();
 

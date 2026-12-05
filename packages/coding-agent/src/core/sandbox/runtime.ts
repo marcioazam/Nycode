@@ -50,7 +50,7 @@ export class SandboxUnavailableError extends Error {
 	}
 }
 
-export type SandboxBackendKind = "linux-bwrap" | "macos-seatbelt" | "none";
+type SandboxBackendKind = "linux-bwrap" | "macos-seatbelt" | "none";
 
 export interface SandboxStatus {
 	enabled: boolean;

@@ -27,7 +27,7 @@ export interface CategoryUsage {
 }
 
 /** The label each category is shown with, in display order. */
-export const CATEGORY_LABELS: Readonly<Record<ContextCategoryId, string>> = {
+const CATEGORY_LABELS: Readonly<Record<ContextCategoryId, string>> = {
 	"system-base": "System",
 	"project-docs": "Project docs",
 	capabilities: "Skills",

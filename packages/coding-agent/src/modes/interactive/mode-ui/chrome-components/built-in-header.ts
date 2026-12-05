@@ -2,7 +2,7 @@ import { stripTerminalSequences } from "@nycode/tui";
 import { ExpandableText } from "./expandable-text.ts";
 
 // nycode: K10 NO_COLOR (no-color.org): the header and its logo carry no color, so the extension no longer wraps it
-export function noColorRequested(): boolean {
+function noColorRequested(): boolean {
 	return (process.env.NO_COLOR ?? "") !== "";
 }
 

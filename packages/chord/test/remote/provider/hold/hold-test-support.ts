@@ -138,7 +138,7 @@ export const Shown = remote("app.shown", {
 });
 
 /** `Shown` v2: its label became an object; v1 consumers map back through `accepts`. */
-export const ShownV2 = evolve(Shown, (e) => e.state("label", obj({ text: str() })));
+const ShownV2 = evolve(Shown, (e) => e.state("label", obj({ text: str() })));
 
 /** Serves `Shown` labelled `label` (with a native when `native`); `bump` adds 1 to its in-memory counter. */
 export function serveShown(h: FacetHost<TestPrincipal>, label: string, native = false): void {

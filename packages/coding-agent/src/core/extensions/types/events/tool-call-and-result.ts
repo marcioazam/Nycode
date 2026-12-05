@@ -115,47 +115,47 @@ interface ToolResultEventBase {
 	usage?: Usage | undefined;
 }
 
-export interface BashToolResultEvent extends ToolResultEventBase {
+interface BashToolResultEvent extends ToolResultEventBase {
 	toolName: "bash";
 	details: BashToolDetails | undefined;
 }
 
-export interface PowerShellToolResultEvent extends ToolResultEventBase {
+interface PowerShellToolResultEvent extends ToolResultEventBase {
 	toolName: "powershell";
 	details: PowerShellToolDetails | undefined;
 }
 
-export interface ReadToolResultEvent extends ToolResultEventBase {
+interface ReadToolResultEvent extends ToolResultEventBase {
 	toolName: "read";
 	details: ReadToolDetails | undefined;
 }
 
-export interface EditToolResultEvent extends ToolResultEventBase {
+interface EditToolResultEvent extends ToolResultEventBase {
 	toolName: "edit";
 	details: EditToolDetails | undefined;
 }
 
-export interface WriteToolResultEvent extends ToolResultEventBase {
+interface WriteToolResultEvent extends ToolResultEventBase {
 	toolName: "write";
 	details: undefined;
 }
 
-export interface GrepToolResultEvent extends ToolResultEventBase {
+interface GrepToolResultEvent extends ToolResultEventBase {
 	toolName: "grep";
 	details: GrepToolDetails | undefined;
 }
 
-export interface FindToolResultEvent extends ToolResultEventBase {
+interface FindToolResultEvent extends ToolResultEventBase {
 	toolName: "find";
 	details: FindToolDetails | undefined;
 }
 
-export interface LsToolResultEvent extends ToolResultEventBase {
+interface LsToolResultEvent extends ToolResultEventBase {
 	toolName: "ls";
 	details: LsToolDetails | undefined;
 }
 
-export interface CustomToolResultEvent extends ToolResultEventBase {
+interface CustomToolResultEvent extends ToolResultEventBase {
 	toolName: string;
 	details: unknown;
 }

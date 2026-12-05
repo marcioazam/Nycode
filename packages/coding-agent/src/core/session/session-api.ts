@@ -23,15 +23,13 @@ export type {
 	SessionInfo,
 	SessionInfoEntry,
 	SessionMessageEntry,
-	SessionNameSource,
-	SessionOpenOptions,
 	SessionProjection,
 	SessionTreeNode,
 	ThinkingLevelChangeEntry,
 	UsageEntry,
 } from "./entries/entry-types.ts";
 export { CURRENT_SESSION_VERSION } from "./entries/entry-types.ts";
-export { SESSION_TITLE_MAX_BYTES, sanitizeSessionTitle } from "./entries/session-title.ts";
+export { sanitizeSessionTitle } from "./entries/session-title.ts";
 export { findMostRecentSession, loadEntriesFromFile } from "./file/entry-file.ts";
 export { getDefaultSessionDir, getDefaultSessionDirPath } from "./file/session-dirs.ts";
 export { removeStaleSessionLock, SessionLockError } from "./file/write-lock.ts";

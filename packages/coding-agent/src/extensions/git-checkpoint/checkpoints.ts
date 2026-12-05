@@ -24,7 +24,7 @@ export const CHECKPOINT_REF_PREFIX = "refs/nycode/checkpoints";
 const PROMPT_SNIPPET_LENGTH = 60;
 
 /** The value the restore logic branches on; the label shown to the user is separate. */
-export type RewindChoice = "code-and-conversation" | "conversation" | "code" | "summary" | "summarize_to_here";
+type RewindChoice = "code-and-conversation" | "conversation" | "code" | "summary" | "summarize_to_here";
 type RestoreMode = RewindChoice;
 /** What each mode does (runRestoreMode): navigateTree moves the session leaf, so later messages
  * stay in the session tree on another branch; code restore checks the snapshot out over the
@@ -291,7 +291,7 @@ export function storedCheckpoints(ctx: {
 }
 
 /** `HH:MM · agora|há N min|há N h|há N d`, local 24h clock; `now` is injectable for tests. */
-export function checkpointWhen(createdAt: string, now = Date.now()): string {
+function checkpointWhen(createdAt: string, now = Date.now()): string {
 	const at = new Date(createdAt);
 	if (Number.isNaN(at.getTime())) return "--:--";
 	const clock = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;

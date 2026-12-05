@@ -22,12 +22,7 @@ export {
 	startupRpcClient,
 	WarmRpcClient,
 } from "./rpc/client/warm-client.ts";
-export {
-	collectSlashCommands,
-	RpcControlPlane,
-	type RpcMcpControl,
-	rpcMcpControlSlot,
-} from "./rpc/rpc-control.ts";
+export { RpcControlPlane, type RpcMcpControl } from "./rpc/rpc-control.ts";
 export { runRpcMode } from "./rpc/rpc-mode.ts";
 export type {
 	RpcCommand,

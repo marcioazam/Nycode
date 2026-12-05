@@ -19,14 +19,14 @@ import { estimateTokens } from "../estimation/message-tokens.ts";
 export const CLEARED_TOOL_RESULT_MARKER =
 	"[Old tool result content cleared — re-read file or re-run command if needed]";
 
-export const DEFAULT_MICROCOMPACT_KEEP_RECENT_TOOL_USES = 5;
-export const DEFAULT_MICROCOMPACT_MIN_SAVED_TOKENS = 20_000;
-export const DEFAULT_MICROCOMPACT_TRIGGER_TOKENS = 100_000;
-export const DEFAULT_MICROCOMPACT_COOLDOWN_TURNS = 4;
-export const DEFAULT_MICROCOMPACT_WARM_CACHE_PRESSURE_RATIO = 0.75;
-export const DEFAULT_ANTHROPIC_PREFIX_TTL_MS = 5 * 60 * 1000;
+const DEFAULT_MICROCOMPACT_KEEP_RECENT_TOOL_USES = 5;
+const DEFAULT_MICROCOMPACT_MIN_SAVED_TOKENS = 20_000;
+const DEFAULT_MICROCOMPACT_TRIGGER_TOKENS = 100_000;
+const DEFAULT_MICROCOMPACT_COOLDOWN_TURNS = 4;
+const DEFAULT_MICROCOMPACT_WARM_CACHE_PRESSURE_RATIO = 0.75;
+const DEFAULT_ANTHROPIC_PREFIX_TTL_MS = 5 * 60 * 1000;
 
-export const DEFAULT_MICROCOMPACT_ELIGIBLE_TOOLS: ReadonlySet<string> = new Set([
+const DEFAULT_MICROCOMPACT_ELIGIBLE_TOOLS: ReadonlySet<string> = new Set([
 	"read",
 	"bash",
 	"powershell",
@@ -37,9 +37,9 @@ export const DEFAULT_MICROCOMPACT_ELIGIBLE_TOOLS: ReadonlySet<string> = new Set(
 	"web_search",
 ]);
 
-export const DEFAULT_MICROCOMPACT_EXCLUDE_TOOLS: readonly string[] = ["question", "plan_mode_complete", "memory"];
+const DEFAULT_MICROCOMPACT_EXCLUDE_TOOLS: readonly string[] = ["question", "plan_mode_complete", "memory"];
 
-export type MicrocompactMode = "off" | "auto" | "server" | "client";
+type MicrocompactMode = "off" | "auto" | "server" | "client";
 
 export interface MicrocompactConfig {
 	mode: MicrocompactMode;
@@ -69,7 +69,7 @@ export interface MicrocompactEvaluationContext {
 	serverContextManagementActive?: boolean | undefined;
 }
 
-export interface MicrocompactEditTarget {
+interface MicrocompactEditTarget {
 	entryId: string;
 	toolCallId: string;
 	toolName: string;
@@ -336,7 +336,7 @@ export function applyMicrocompaction(
 export const MICROCOMPACT_CLEARED_TEXT = "[Old tool result content cleared]";
 export const KEEP_RECENT_TOOL_GROUPS = 5;
 /** Smallest total saving worth a context edit (and, under pressure, a prefix rewrite). */
-export const MIN_TOTAL_SAVED_TOKENS = 256;
+const MIN_TOTAL_SAVED_TOKENS = 256;
 /** Results this small are left alone: clearing them saves less than the edit entry costs to read. */
 const MIN_RESULT_TOKENS = 64;
 /** Pressure line: min(90% of the compaction threshold, threshold - PRESSURE_MARGIN_TOKENS) when threshold > margin. */

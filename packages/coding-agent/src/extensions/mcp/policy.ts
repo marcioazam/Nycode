@@ -23,7 +23,7 @@ export interface ManagedMcpPolicy {
 	deniedMcpServers?: McpServerRule[];
 }
 
-export interface ManagedMcpServerEntry {
+interface ManagedMcpServerEntry {
 	name: string;
 	config: McpServerConfig;
 	source: string;

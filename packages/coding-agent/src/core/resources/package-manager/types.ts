@@ -219,7 +219,7 @@ export function getHomeDir(): string {
 	return process.env.HOME || homedir();
 }
 
-export function getExtensionTempFolder(agentDir: string): string {
+function getExtensionTempFolder(agentDir: string): string {
 	const tempFolder = join(agentDir, "tmp", "extensions");
 	mkdirSync(tempFolder, { recursive: true, mode: 0o700 });
 	chmodSync(tempFolder, 0o700);
@@ -273,7 +273,7 @@ export function resolvePathFromBase(input: string, baseDir: string): string {
 	return resolvePath(input, baseDir, { homeDir: getHomeDir(), trim: true });
 }
 
-export function resolveManagedPath(root: string, ...parts: string[]): string {
+function resolveManagedPath(root: string, ...parts: string[]): string {
 	const resolvedRoot = resolve(root);
 	const resolvedPath = resolve(resolvedRoot, ...parts);
 	if (resolvedPath !== resolvedRoot && !resolvedPath.startsWith(`${resolvedRoot}${sep}`)) {
@@ -295,7 +295,7 @@ export function resolveManagedNpmPackagePath(nodeModulesRoot: string, packageNam
 	return resolvedPath;
 }
 
-export function getTemporaryDir(state: PackageManagerState, prefix: string, suffix?: string, ref?: string): string {
+function getTemporaryDir(state: PackageManagerState, prefix: string, suffix?: string, ref?: string): string {
 	const root = resolveManagedPath(getExtensionTempFolder(state.agentDir), prefix);
 	const hash = createHash("sha256")
 		.update(`${prefix}-${suffix ?? ""}${ref ? `@${ref}` : ""}`)

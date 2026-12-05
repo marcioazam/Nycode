@@ -16,7 +16,6 @@ import {
 	sinkFor,
 } from "../../permissions/wiring.ts";
 
-export { PLAN_MODE_CHANNEL };
 const MODE_WORDS = ["ask", "default", "manual", "auto", "acceptedits", "plan", "dontask", "dont-ask"];
 export interface PermissionsEvents {
 	events: { on(channel: string, handler: (data: unknown) => void): unknown };
@@ -39,7 +38,7 @@ export interface PermissionsTools {
 	getAllTools(): readonly { name: string }[];
 	setActiveTools(names: string[]): void;
 }
-export type PermissionsContext = {
+type PermissionsContext = {
 	ui: Pick<ExtensionCommandContext["ui"], "notify">;
 	cwd: string;
 };
@@ -148,7 +147,7 @@ export function createPermissions(
 	};
 }
 
-export type PermissionsCommandContext = PermissionsContext & SinkContext;
+type PermissionsCommandContext = PermissionsContext & SinkContext;
 export interface PermissionsRegisterAPI extends PermissionsTools, PermissionModesAPI {
 	registerCommand(
 		name: string,

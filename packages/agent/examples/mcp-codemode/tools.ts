@@ -98,7 +98,7 @@ export function createNestedToolRunner(
 	};
 }
 
-export const CODEMODE_TOOL_NAME = "codemode";
+const CODEMODE_TOOL_NAME = "codemode";
 
 const codemodeParameters = obj(
 	{ code: str({ description: "JavaScript source. Top-level await and return work." }) },

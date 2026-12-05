@@ -8,7 +8,7 @@ import type { SandboxViolation } from "../../../../core/sandbox/egress-proxy.ts"
 import { getActiveSandboxRuntime, type SandboxRuntime, type SandboxStatus } from "../../../../core/sandbox/runtime.ts";
 import { echo } from "../../interface/controls.ts";
 
-export type SandboxContext = Pick<ExtensionCommandContext, "ui" | "cwd">;
+type SandboxContext = Pick<ExtensionCommandContext, "ui" | "cwd">;
 type Ctx = SandboxContext;
 
 export interface SandboxCommandDeps {

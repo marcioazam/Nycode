@@ -136,23 +136,8 @@ export function parseFrontmatter(content: string): Frontmatter {
 	return { paths: parsePaths(match[1]), body: content.slice(match[0].length) };
 }
 
-/**
- * Whether a file path matches at least one of a rule's `paths:` globs. `*` stays in a
- * segment and `**` crosses directories. A slashless pattern (`*.ts`, `README.md`) is
- * the project root, per Claude's table; a leading globstar segment is how a rule says
- * any depth. A trailing slash (`docs/`) scopes to that directory's contents. `./` and
- * a leading `/` are stripped so a project-root anchored glob resolves the same as a
- * bare one. A bare directory name without a trailing slash or a globstar matches a
- * file of that name, not the directory's contents; write `dir` followed by a globstar
- * to scope to a directory. `relPath` is the touched file relative to the rule set's
- * root.
- */
-export function pathMatchesGlobs(relPath: string, globs: string[]): boolean {
-	return matchesCompiledGlobs(relPath, compileGlobs(globs));
-}
-
 /** A rule pointer line, annotated with its path scope when present. */
-export function formatRulePointer(rel: string, paths: string[], base = ".claude/rules"): string {
+function formatRulePointer(rel: string, paths: string[], base = ".claude/rules"): string {
 	const ref = `- ${base}/${rel}`;
 	return paths.length > 0 ? `${ref} — applies when working on: ${paths.join(", ")}` : ref;
 }

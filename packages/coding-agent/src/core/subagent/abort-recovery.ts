@@ -17,7 +17,7 @@ export type AbortRecoveryPlan =
 	| { readonly kind: "skip"; readonly reason: string };
 
 /** At most one resume per run. */
-export const MAX_ABORT_RECOVERIES = 1;
+const MAX_ABORT_RECOVERIES = 1;
 
 /** One resume for an empty provider or compaction abort; every other case keeps the stop. */
 export function planAbortRecovery(input: AbortRecoveryInput): AbortRecoveryPlan {

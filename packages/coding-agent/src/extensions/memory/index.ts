@@ -69,7 +69,7 @@ function normalizeCwd(cwd: string): string {
 /** Readable dashed path plus a short digest of the real path. The digest is what makes
  * the slug injective: every separator becomes a dash, so /a/b, /a-b and \a\b share a
  * dashed form and would otherwise share one store. */
-export function projectSlug(cwd: string): string {
+function projectSlug(cwd: string): string {
 	const normalized = normalizeCwd(cwd);
 	const readable = normalized.replace(/[/\\]/g, "-").replace(/^-+/, "-");
 	const digest = createHash("sha256").update(normalized).digest("hex").slice(0, 8);
@@ -122,7 +122,7 @@ export function autoMemoryEnabled(setting: unknown, env: NodeJS.ProcessEnv): boo
 /** Set or replace the ISO 8601 `modified:` field inside a memory's YAML frontmatter.
  * Files without frontmatter are returned untouched: Claude never adds frontmatter to
  * a file that has none. */
-export function stampModified(content: string, iso: string): string {
+function stampModified(content: string, iso: string): string {
 	const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
 	if (!match) return content;
 	const inner = match[1] ?? "";
@@ -166,7 +166,7 @@ const sanitizeMemoryText = (text: string): string =>
 /** The index content that actually loads: YAML frontmatter and block-level HTML
  * comments are stripped, so they neither show in the prompt nor count toward the
  * 200-line / 25KB read limits, matching Claude Code. */
-export function stripNonLoaded(text: string): string {
+function stripNonLoaded(text: string): string {
 	return removeComments(text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, ""));
 }
 
@@ -174,7 +174,7 @@ export function stripNonLoaded(text: string): string {
  * formats can orphan a user's memories on upgrade: the released digest-of-cwd slug
  * (before the store was anchored on the repository root, so a subdirectory session
  * resolved to a different dir), and the pre-digest slug. Newest format first. */
-export function migrateLegacyStore(cwd: string): void {
+function migrateLegacyStore(cwd: string): void {
 	const current = memoryDir(cwd);
 	if (fs.existsSync(current)) return;
 	const base = path.join(getAgentDir(), "memory");
@@ -194,21 +194,6 @@ export function migrateLegacyStore(cwd: string): void {
 		}
 		return;
 	}
-}
-
-/** Whether adding this memory would push the index past what a session can load.
- * Claude reports an explicit error instead of silently writing a memory that will
- * never be seen; replacing an existing entry is not growth. */
-export function indexWouldOverflow(index: string, name: string, description: string): boolean {
-	// Editing an entry that already exists is always allowed: it adds no entry, and
-	// refusing it would strand a user whose index is already at the bound with no way
-	// to revise their way back under it. An over-long description is bounded anyway,
-	// since the injected index is capped at read time.
-	const isUpdate = index.split("\n").some((entry) => entry.startsWith(entryPrefix(name)));
-	if (isUpdate) return false;
-	// Only the loaded content counts: frontmatter and comments are stripped first.
-	const next = stripNonLoaded(upsertIndexLine(index, name, description));
-	return indexLines(next).length > INDEX_MAX_LINES || Buffer.byteLength(next, "utf-8") > INDEX_MAX_BYTES;
 }
 
 /** Where the index stands against the read limits, measured on the loaded content
@@ -360,7 +345,7 @@ export function slugifyName(name: string): string {
 const entryPrefix = (name: string): string => `- [${name}](${name}.md):`;
 
 /** Add or replace this memory's line in the index, keyed by its markdown link target. */
-export function upsertIndexLine(index: string, name: string, description: string): string {
+function upsertIndexLine(index: string, name: string, description: string): string {
 	// One line per memory: a newline in the description would break line-based matching.
 	const line = `${entryPrefix(name)} ${description.replace(/\s+/g, " ").trim()}`;
 	const lines = index.split("\n").filter((l) => l.trim().length > 0 && !l.startsWith(entryPrefix(name)));
@@ -369,7 +354,7 @@ export function upsertIndexLine(index: string, name: string, description: string
 	return `${lines.join("\n")}\n`;
 }
 
-export function removeIndexLine(index: string, name: string): string {
+function removeIndexLine(index: string, name: string): string {
 	const lines = index.split("\n").filter((l) => l.trim().length > 0 && !l.startsWith(entryPrefix(name)));
 	return lines.length > 0 ? `${lines.join("\n")}\n` : "";
 }
@@ -441,7 +426,7 @@ export function readMemorySettings(
  * An absent file starts from an empty object so the toggle still lands. A file that is
  * PRESENT but unparseable is refused, not overwritten: clobbering it would destroy the
  * user's hooks, env and permissions config. The caller surfaces the returned failure. */
-export function setAutoMemoryEnabledSetting(value: boolean): { ok: true } | { ok: false; error: string } {
+function setAutoMemoryEnabledSetting(value: boolean): { ok: true } | { ok: false; error: string } {
 	const dir = userConfigDir();
 	const file = path.join(dir, "settings.json");
 	let current: Record<string, unknown> = {};

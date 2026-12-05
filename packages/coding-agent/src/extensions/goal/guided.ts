@@ -4,7 +4,7 @@
 import type { ExtensionContext } from "../../core/extensions/types.ts";
 
 /** The questions asked, in order; an empty answer to the first one cancels. */
-export const GUIDED_QUESTIONS = [
+const GUIDED_QUESTIONS = [
 	"Objetivo: o que deve estar feito?",
 	"Como verificar que terminou (comando, teste, arquivo, saída observável)?",
 	"Restrições (o que não fazer), opcional:",

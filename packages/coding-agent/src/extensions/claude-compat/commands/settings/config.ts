@@ -16,7 +16,7 @@ import {
 	type Thinking,
 } from "./store.ts";
 
-export type ConfigContext = Pick<ExtensionCommandContext, "ui" | "cwd" | "isIdle" | "reload">;
+type ConfigContext = Pick<ExtensionCommandContext, "ui" | "cwd" | "isIdle" | "reload">;
 type Ctx = ConfigContext;
 export type ConfigLevels = Pick<ExtensionAPI, "getThinkingLevel" | "setThinkingLevel">;
 type Levels = ConfigLevels;

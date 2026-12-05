@@ -18,7 +18,7 @@ import type { ScrollView } from "./scroll-view.ts";
 import { paintScrollbarOnImageLine } from "./scrollbar-image.ts";
 import { allocateStackSizes, visibleStackEntries } from "./stack.ts";
 
-export interface LayoutRect {
+interface LayoutRect {
 	x: number;
 	y: number;
 	width: number;

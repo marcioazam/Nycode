@@ -7,7 +7,7 @@ import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import type { RunRecord, RunState } from "../fleet/types.ts";
 import { listMeta } from "./style/runtime-label.ts";
 
-export const FINISHED_TTL_MS = 30_000;
+const FINISHED_TTL_MS = 30_000;
 /** A running run silent this long shows as quiet (◌). */
 export const QUIET_MS = 120_000;
 
@@ -70,7 +70,7 @@ function byStart(a: Node, b: Node): number {
 	return a.rec.startedAt - b.rec.startedAt || (a.rec.id < b.rec.id ? -1 : 1);
 }
 
-export function buildTree(records: readonly RunRecord[]): Node[] {
+function buildTree(records: readonly RunRecord[]): Node[] {
 	const nodes = new Map<string, Node>();
 	for (const rec of records) nodes.set(rec.id, { rec, depth: 1, children: [], visible: true });
 	const roots: Node[] = [];

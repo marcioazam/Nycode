@@ -5,7 +5,7 @@
 import type { PlanStepsEvent, TodoStatus } from "../_shared/events/plan-mode-state.ts";
 import { isOpen } from "./status.ts";
 
-export type LinkStatus = TodoStatus;
+type LinkStatus = TodoStatus;
 
 export interface LinkTodo {
 	id: number;

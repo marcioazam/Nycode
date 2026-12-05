@@ -4,7 +4,7 @@ import { MAX_KEY } from "./schema.ts";
 // IndexedDB's callbacks as promises, its key ranges, and the cursor walks the scans use.
 
 /** A failure IndexedDB reported without an error of its own: the database's, like every `DOMException` it throws. */
-export class IndexedDbFailure extends Error {}
+class IndexedDbFailure extends Error {}
 
 /**
  * Whether `error`, or an error it was caused by (a copy's rejection wraps its cause), is IndexedDB's own: a

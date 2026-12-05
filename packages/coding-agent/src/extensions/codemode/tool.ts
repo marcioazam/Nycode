@@ -94,7 +94,7 @@ const codemodeSchemaV2 = Type.Object({
 
 export type CodemodeToolInput = Static<typeof codemodeSchemaV2>;
 
-export type CodemodeNestedCallStatus = "running" | "ok" | "error" | "cancelled";
+type CodemodeNestedCallStatus = "running" | "ok" | "error" | "cancelled";
 
 export interface CodemodeNestedCall {
 	/** Tool call id of the nested call, `<codemode call id>/<n>`. */
@@ -116,7 +116,7 @@ export interface CodemodeToolDetails {
 	fullOutputPath?: string;
 }
 
-export const codemodeToolSystemPromptContribution = {
+const codemodeToolSystemPromptContribution = {
 	snippet: "Run JavaScript that calls other tools",
 	guidelines: [
 		"Use codemode to batch independent tool calls (Promise.allSettled), chain them, or filter large output, instead of many separate calls.",
@@ -142,7 +142,7 @@ function describeGlobals(models: boolean): string {
 }
 
 /** Default for {@link CodemodeDescriptionOptions.inlineBudget}, in estimated tokens. */
-export const DEFAULT_CODEMODE_INLINE_BUDGET = SETTINGS_DEFAULTS.codemode.inlineBudget;
+const DEFAULT_CODEMODE_INLINE_BUDGET = SETTINGS_DEFAULTS.codemode.inlineBudget;
 /** Characters per token when estimating the cost of a tool section. */
 const CHARS_PER_TOKEN = 4;
 

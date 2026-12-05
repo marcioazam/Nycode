@@ -10,7 +10,7 @@ import { type Api, type AssistantMessage, isContextOverflow, isRetryableAssistan
 import { chave, deEnv, type Trava } from "../../../extensions/_shared/model/model-lock-policy.ts";
 
 export type FallbackReason = "overload" | "refusal" | "sensitive";
-export type RefusalFallbackPolicy = "off" | "turn" | "session";
+type RefusalFallbackPolicy = "off" | "turn" | "session";
 
 export type FallbackDecision =
 	| { kind: "none" }

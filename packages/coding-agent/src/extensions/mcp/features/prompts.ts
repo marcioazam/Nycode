@@ -5,7 +5,7 @@ import { errorMessage } from "../../_shared/util/values.ts";
 
 const safeLine = (text: string): string => sanitizarTextoPlano(text).replace(/[\t\n]+/g, " ");
 
-export function promptCommandNames(server: string, promptName: string): [string, string] {
+function promptCommandNames(server: string, promptName: string): [string, string] {
 	const safePrompt = promptName.replace(/\s+/g, "-");
 	return [`${server}:${safePrompt}`, `${mcpNamespace(server)}__${safePrompt}`];
 }
@@ -88,7 +88,7 @@ export function parsePromptCommandArgs(rawArgs: string, prompt: Prompt): Record<
 	return result;
 }
 
-export function formatPromptMessages(result: GetPromptResult): string {
+function formatPromptMessages(result: GetPromptResult): string {
 	const parts: string[] = [];
 	for (const msg of result.messages) {
 		const block = msg.content;

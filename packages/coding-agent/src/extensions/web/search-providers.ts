@@ -11,7 +11,7 @@ import { parseNumericEnv } from "../_shared/util/values.ts";
 import { removeTags } from "../_shared/web/html-markdown.ts";
 import { httpFetch, type TransportOptions } from "../_shared/web/web-transport.ts";
 
-export type SearchProviderName = "tavily" | "brave" | "exa" | "searxng" | "duckduckgo";
+type SearchProviderName = "tavily" | "brave" | "exa" | "searxng" | "duckduckgo";
 
 export interface WebSearchSettings {
 	provider?: SearchProviderName;
@@ -39,7 +39,7 @@ export interface WebSearchParams {
 	blocked_domains?: string[];
 }
 
-export type SearchTransport = (url: URL, opts: TransportOptions) => Promise<Response>;
+type SearchTransport = (url: URL, opts: TransportOptions) => Promise<Response>;
 
 export interface WebSearchExecuteOptions {
 	signal?: AbortSignal | undefined;
@@ -67,16 +67,16 @@ const ENTITIES: Record<string, string> = {
 	"&nbsp;": " ",
 };
 
-export function decodeEntities(text: string): string {
+function decodeEntities(text: string): string {
 	return text.replace(/&(?:amp|lt|gt|quot|#x27|#39|nbsp);/g, (m) => ENTITIES[m] ?? m);
 }
 
-export function stripTags(html: string): string {
+function stripTags(html: string): string {
 	return decodeEntities(removeTags(html)).replace(/\s+/g, " ").trim();
 }
 
 /** Resolve DuckDuckGo's redirect links (/l/?uddg=<encoded>) to the target URL. */
-export function resolveResultUrl(href: string): string {
+function resolveResultUrl(href: string): string {
 	const match = /[?&]uddg=([^&]+)/.exec(href);
 	if (match) {
 		const encoded = match[1];
@@ -114,7 +114,7 @@ export function filterByDomain(
 	return out;
 }
 
-export function parseSearchResults(html: string, limit: number): SearchResult[] {
+function parseSearchResults(html: string, limit: number): SearchResult[] {
 	const results: SearchResult[] = [];
 	const anchorPattern = /<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
 	const snippetPattern = /<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>/;

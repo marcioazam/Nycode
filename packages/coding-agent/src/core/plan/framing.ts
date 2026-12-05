@@ -106,7 +106,7 @@ export class DriftWatch {
 }
 
 /** The drift notice: follow the approved text, treat the file's later changes as unreviewed. */
-export function formatPlanDriftNotice(snapshot: ApprovedPlanSnapshot): string {
+function formatPlanDriftNotice(snapshot: ApprovedPlanSnapshot): string {
 	return `[PLAN DRIFT] The plan file ${snapshot.path} changed after the user approved it (${snapshot.approvedAt}). Follow the approved plan below; treat the file's later changes as unreviewed and mention them to the user.\n\n<approved_plan>\n${snapshot.content}\n</approved_plan>`;
 }
 

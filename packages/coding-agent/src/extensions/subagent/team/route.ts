@@ -13,7 +13,7 @@ export interface Target {
 const running = (dir: string): RunRecord[] => readRecords(dir).filter((r) => r.state === "running");
 
 /** The recipients of `to` for `self`, or why there are none. */
-export function resolveTargets(dir: string, self: Self, to: string): Result<{ targets: Target[] }> {
+function resolveTargets(dir: string, self: Self, to: string): Result<{ targets: Target[] }> {
 	const live = running(dir);
 	const fail = (error: string): Result<{ targets: Target[] }> => ({ ok: false, error });
 	const lead: Target = { id: LEAD_ID, agent: "lead" };
@@ -49,7 +49,7 @@ export function resolveTargets(dir: string, self: Self, to: string): Result<{ ta
 	return fail(`team: no running agent named "${to}"; use roster`);
 }
 
-export function renderMessage(msg: TeamMessage): string {
+function renderMessage(msg: TeamMessage): string {
 	return `[team message from ${msg.fromAgent} (${msg.from}) → you, ${msg.kind}]: ${msg.text}\nreply with team send`;
 }
 

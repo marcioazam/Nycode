@@ -6,7 +6,7 @@ import type { AgentLoopConfig, AgentToolCall } from "../types.ts";
 const POLLING_TOOL_NAMES: ReadonlySet<string> = new Set(["wait", "sleep", "poll"]);
 
 /** JSON text of `value` with object keys sorted and `undefined` properties dropped, so equal arguments compare equal. */
-export function canonicalJsonString(value: unknown): string {
+function canonicalJsonString(value: unknown): string {
 	if (value === null || typeof value !== "object") {
 		return JSON.stringify(value) ?? "null";
 	}

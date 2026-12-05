@@ -9,7 +9,7 @@
  */
 
 import { resolveSchemaRef } from "@nycode/codemode/declarations";
-import { type Static, Type } from "typebox";
+import { Type } from "typebox";
 import type {
 	ExtensionAPI,
 	ToolDefinition,
@@ -37,7 +37,7 @@ export interface ToolSearchMatch {
 }
 
 /** Ranks tools for a query. BM25 today; a hybrid ranker with embeddings can replace it. */
-export interface ToolRanker {
+interface ToolRanker {
 	rank(query: string, documents: readonly ToolSearchDocument[], limit: number): ToolSearchMatch[];
 }
 
@@ -159,7 +159,7 @@ function isExactNameQuery(query: string, name: string): boolean {
 }
 
 /** A document split into the fields the ranker weighs differently. */
-export interface IndexedDocument {
+interface IndexedDocument {
 	name: string;
 	/** Terms of the name, for example `mcp`, `app`, `thread`, `read` for `mcp__app__thread_read`. */
 	nameTerms: ReadonlySet<string>;
@@ -352,9 +352,7 @@ export const toolSearchSchema = Type.Object({
 	),
 });
 
-export type ToolSearchInput = Static<typeof toolSearchSchema>;
-
-export interface ToolSearchResultTool {
+interface ToolSearchResultTool {
 	name: string;
 	description: string;
 }

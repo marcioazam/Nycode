@@ -11,7 +11,7 @@ export interface FocusDeps {
 	controls?: () => Controls | undefined;
 }
 
-export type FocusContext = { cwd: string; ui: { notify(m: string, t?: "info" | "warning" | "error"): void } };
+type FocusContext = { cwd: string; ui: { notify(m: string, t?: "info" | "warning" | "error"): void } };
 type Ctx = FocusContext;
 
 const USAGE = "Uso: /focus (alterna e salva) | /focus on | /focus off (só esta sessão, nada é salvo).";

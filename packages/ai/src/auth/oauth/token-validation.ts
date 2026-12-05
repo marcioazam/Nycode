@@ -23,7 +23,7 @@ export function isPositiveFiniteSeconds(value: unknown): value is number {
 	return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
 
-export function redactOAuthValue(value: unknown): unknown {
+function redactOAuthValue(value: unknown): unknown {
 	// Wire boundary: untrusted OAuth JSON payload.
 	if (Array.isArray(value)) {
 		return value.map((item) => redactOAuthValue(item));

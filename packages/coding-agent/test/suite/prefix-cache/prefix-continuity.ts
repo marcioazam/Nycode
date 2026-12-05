@@ -64,7 +64,7 @@ function isTrailingUserAppend(prev: Message, next: Message): boolean {
 	return false;
 }
 
-export function isPromptPrefixAppendOnly(
+function isPromptPrefixAppendOnly(
 	previous: TranscriptContext,
 	next: TranscriptContext,
 ): PrefixContinuityViolation["reason"] | null {

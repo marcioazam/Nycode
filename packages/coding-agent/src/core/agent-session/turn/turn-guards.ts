@@ -12,7 +12,7 @@ import type { AssistantMessage, ImageContent, TextContent } from "@nycode/ai";
 import type { ContextEditableContent, SessionProjection } from "../../session/session-manager.ts";
 
 export const EMPTY_RESPONSE_MAX_RETRIES = 2;
-export const LOOP_REMINDER_COUNTS: readonly number[] = [3, 5, 8];
+const LOOP_REMINDER_COUNTS: readonly number[] = [3, 5, 8];
 export const IMAGE_OFFLOAD_STUB = "[image omitted to fit the context window; ask the user to resend it if needed]";
 
 /** A completed turn that carries nothing: no tool call and only blank text or thinking. */

@@ -29,7 +29,7 @@ import { sanitizeInline } from "../../core/tools/renderers/format.ts";
 import { userConfigDir } from "../_shared/settings/config-dir.ts";
 import { barraOitavos } from "../transcript-rendering/motion/motion.ts";
 
-export interface BranchMessage {
+interface BranchMessage {
 	role: string;
 	stopReason?: string | undefined;
 	errorMessage?: string | undefined;
@@ -55,7 +55,7 @@ export type Decision =
 	| { action: "give_up"; message: string };
 
 // ~20 min beyond the ~6 min of internal retries: covers a long network/provider outage; a failure is not billed.
-export const DELAYS_MS = [30_000, 90_000, 180_000, 300_000, 600_000] as const;
+const DELAYS_MS = [30_000, 90_000, 180_000, 300_000, 600_000] as const;
 const MAX_ERR = 200;
 const MAX_SET_TIMEOUT_MS = 2_147_483_647;
 
@@ -67,7 +67,7 @@ function retryable(message: AssistantMessage): boolean {
 
 const ACCOUNT_LIMIT = /exceed your account'?s rate limit|hit your (?:usage )?limit|usage limit (?:reached|exceeded)/i;
 const LIMIT_MARK = "quota exceeded (account usage limit; auto-resume waits for the reset)";
-export const LIMIT_WAITS = 3;
+const LIMIT_WAITS = 3;
 /** Invisible marker read by the core notices module (neutralBox): warning-background box like the model-lock notice. */
 const WARNING_BOX_MARKER = "\u2063\u2063";
 const LIMIT_MARGIN_MS = 60_000;

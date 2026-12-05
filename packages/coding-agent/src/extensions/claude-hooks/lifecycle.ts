@@ -24,7 +24,7 @@ export function lastAssistantText(messages: ReadonlyArray<{ role: string; conten
 
 /** Claude overrides a Stop hook after it blocks this many times in a row with no user
  * progress, ending the turn with a warning rather than looping forever. */
-export const DEFAULT_STOP_HOOK_BLOCK_CAP = 8;
+const DEFAULT_STOP_HOOK_BLOCK_CAP = 8;
 
 /** The consecutive-block cap for the Stop hook: CLAUDE_CODE_STOP_HOOK_BLOCK_CAP when it
  * is a positive integer, the documented "disable the cap" for 0 (unbounded, not a

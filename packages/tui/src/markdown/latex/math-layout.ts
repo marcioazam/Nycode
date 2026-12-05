@@ -23,26 +23,26 @@ export function normalizeOutput(value: string): string {
 		.trim();
 }
 
-export interface FractionNode {
+interface FractionNode {
 	type: "fraction";
 	numerator: string;
 	denominator: string;
 }
 
-export interface OperatorNode {
+interface OperatorNode {
 	type: "operator";
 	operator: string;
 	lower?: string | undefined;
 	upper?: string | undefined;
 }
 
-export interface ScriptNode {
+interface ScriptNode {
 	type: "script";
 	lower?: string | undefined;
 	upper?: string | undefined;
 }
 
-export interface MatrixNode {
+interface MatrixNode {
 	type: "matrix";
 	lines: string[];
 	baseline: number;

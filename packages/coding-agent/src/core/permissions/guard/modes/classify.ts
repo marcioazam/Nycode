@@ -116,7 +116,7 @@ const FS_FLAGS = new Map<string, [Set<string>, number, boolean]>([
 
 const hasGlob = (s: string): boolean => [...s].some((c) => c === "*" || c === "?" || c === "[");
 
-export function tokens(cmd: unknown): string[] | undefined {
+function tokens(cmd: unknown): string[] | undefined {
 	if (typeof cmd !== "string" || [...cmd].some((c) => FORBIDDEN_CHARS.has(c))) return undefined;
 	try {
 		const out = shlexSplit(cmd, true);
@@ -130,7 +130,7 @@ export function tokens(cmd: unknown): string[] | undefined {
 	}
 }
 
-export function splitSegments(toks: string[]): string[][] | undefined {
+function splitSegments(toks: string[]): string[][] | undefined {
 	const segs: string[][] = [];
 	let cur: string[] = [];
 	for (const t of toks) {

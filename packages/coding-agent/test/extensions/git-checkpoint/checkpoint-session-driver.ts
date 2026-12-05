@@ -10,7 +10,7 @@ import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import * as ckpt from "../../../src/extensions/git-checkpoint/checkpoints.ts";
 import gitCheckpointExtension from "../../../src/extensions/git-checkpoint/index.ts";
 
-export const GIT_ENV = {
+const GIT_ENV = {
 	...process.env,
 	GIT_CONFIG_GLOBAL: "/dev/null",
 	GIT_CONFIG_NOSYSTEM: "1",
@@ -21,7 +21,7 @@ export const GIT_ENV = {
 export const git = (cwd: string, ...args: string[]) =>
 	execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, env: GIT_ENV, encoding: "utf8" });
 
-export const modeLabel = (mode: string) => ckpt.RESTORE_CHOICES.find((c) => c.mode === mode)?.label ?? "";
+const modeLabel = (mode: string) => ckpt.RESTORE_CHOICES.find((c) => c.mode === mode)?.label ?? "";
 
 export function makeRoot() {
 	const root = mkdtempSync(join(tmpdir(), "checkpoint-session-test-"));

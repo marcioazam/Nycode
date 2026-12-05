@@ -14,7 +14,7 @@ export const MAX_HEADER_BYTES = 8 * 1024;
 /** Largest frame body accepted from an adapter; a bigger Content-Length is a broken or hostile adapter. */
 export const MAX_FRAME_BYTES = 16 * 1024 * 1024;
 /** Maximum unread events buffered in memory; oldest events are dropped first. */
-export const MAX_QUEUED_EVENTS = 1000;
+const MAX_QUEUED_EVENTS = 1000;
 
 export type DecodeFramesResult = {
 	frames: string[];

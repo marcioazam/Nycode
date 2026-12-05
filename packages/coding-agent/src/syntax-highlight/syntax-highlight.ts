@@ -75,7 +75,7 @@ export function loadAllHighlightLanguages(): Promise<void> {
 	return allHighlightLanguagesLoaded;
 }
 
-export type HighlightFormatter = (text: string) => string;
+type HighlightFormatter = (text: string) => string;
 export type HighlightTheme = Partial<Record<string, HighlightFormatter>>;
 
 export interface HighlightOptions {

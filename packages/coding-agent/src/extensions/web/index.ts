@@ -35,19 +35,15 @@ import {
 	SPA_SHELL_MAX_CHARS,
 } from "./search-backends.ts";
 import {
-	decodeEntities,
 	executeWebSearch,
 	filterByDomain,
 	maxSearchesPerSession,
-	parseSearchResults,
-	resolveResultUrl,
 	resolveSearchProvider,
 	type SearchResult,
-	stripTags,
 	type WebSearchSettings,
 } from "./search-providers.ts";
 
-export { decodeEntities, filterByDomain, parseSearchResults, resolveResultUrl, type SearchResult, stripTags };
+export type { SearchResult };
 
 const USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) nycode-web/0.1";
 const MAX_FETCH_CHARS = 30_000;

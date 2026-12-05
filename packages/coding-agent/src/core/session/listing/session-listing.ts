@@ -26,7 +26,7 @@ interface SessionFileCandidate {
 	stats?: Stats;
 }
 
-export async function mapWithConcurrency<T, R>(
+async function mapWithConcurrency<T, R>(
 	items: T[],
 	limit: number,
 	map: (item: T, index: number) => Promise<R>,
@@ -45,7 +45,7 @@ export async function mapWithConcurrency<T, R>(
 	return results;
 }
 
-export function sortSessionInfos(sessions: SessionInfo[]): SessionInfo[] {
+function sortSessionInfos(sessions: SessionInfo[]): SessionInfo[] {
 	return sessions.sort((a, b) => b.modified.getTime() - a.modified.getTime());
 }
 

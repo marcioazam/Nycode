@@ -90,7 +90,7 @@ export interface ExcludeScope {
 	patterns: readonly string[];
 }
 
-export function isExcludedTarget(path: string, cwd: string, exclude?: ExcludeScope): boolean {
+function isExcludedTarget(path: string, cwd: string, exclude?: ExcludeScope): boolean {
 	if (!exclude || exclude.patterns.length === 0) return false;
 	return matchesPathRules(path, [...exclude.patterns], {
 		cwd,
@@ -99,7 +99,7 @@ export function isExcludedTarget(path: string, cwd: string, exclude?: ExcludeSco
 	});
 }
 
-export const insidePath = (path: string, root: string): boolean =>
+const insidePath = (path: string, root: string): boolean =>
 	path === root || path.startsWith(`${root.replace(/\/+$/, "")}/`);
 const inScope = (path: string, roots: string[]): boolean => roots.some((r) => insidePath(path, r));
 

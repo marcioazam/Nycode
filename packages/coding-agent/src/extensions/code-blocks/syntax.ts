@@ -5,7 +5,7 @@
  */
 import { ensureContrast, hexToRgb, type RGB } from "./blocks.ts";
 
-export interface Style {
+interface Style {
 	color?: string;
 	italic?: boolean;
 	bold?: boolean;

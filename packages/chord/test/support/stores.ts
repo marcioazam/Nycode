@@ -62,7 +62,7 @@ export type TransactionStatement = "BEGIN IMMEDIATE" | "COMMIT" | "ROLLBACK";
  * A Node SQLite facade on `:memory:` whose next `statement` throws, once per `fail` (the D4 matrix: a failed
  * `BEGIN`, `COMMIT` or `ROLLBACK`, as the real facade sees one).
  */
-export function faultyDatabase(): { readonly db: NodeSqliteDatabase; fail(statement: TransactionStatement): void } {
+function faultyDatabase(): { readonly db: NodeSqliteDatabase; fail(statement: TransactionStatement): void } {
 	const database = new DatabaseSync(":memory:");
 	const failing = new Set<string>();
 	const exec = database.exec.bind(database);

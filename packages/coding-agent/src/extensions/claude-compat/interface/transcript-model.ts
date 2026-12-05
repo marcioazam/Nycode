@@ -1,5 +1,5 @@
 /** Entradas da sessão → blocos de texto seguros para a visão de transcrição (interface.md §4). Só leitura, sem @nycode/tui. */
-export type Kind = "user" | "assistant" | "thinking" | "tool-call" | "tool-result" | "bash" | "custom" | "summary";
+type Kind = "user" | "assistant" | "thinking" | "tool-call" | "tool-result" | "bash" | "custom" | "summary";
 export interface Block {
 	kind: Kind;
 	title: string;

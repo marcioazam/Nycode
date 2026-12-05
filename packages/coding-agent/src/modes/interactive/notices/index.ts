@@ -13,7 +13,6 @@ import * as reload from "./reload.ts";
 type Container = Parameters<typeof errors.assistantError>[0];
 
 /** Off switch of the notices: NYCODE_AVISOS=0. */
-export const noticesActive = active;
 export const setNoticesActive = setActive;
 
 /** auto_retry_start: true when handled (the red error is hidden and the sequence remembered). */

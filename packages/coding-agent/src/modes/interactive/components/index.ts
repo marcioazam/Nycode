@@ -14,11 +14,6 @@ export { CustomMessageComponent } from "./messages/custom-message.ts";
 export { SkillInvocationMessageComponent } from "./messages/skill-invocation-message.ts";
 export { UserMessageComponent } from "./messages/user-message.ts";
 export { ModelSelectorComponent } from "./model-selectors/model-selector.ts";
-export {
-	type ModelsCallbacks,
-	type ModelsConfig,
-	ScopedModelsSelectorComponent,
-} from "./model-selectors/scoped-models-selector.ts";
 export { ThinkingSelectorComponent } from "./model-selectors/thinking-selector.ts";
 export { SessionSelectorComponent } from "./session-selectors/session-selector.ts";
 export { TreeSelectorComponent } from "./session-selectors/tree-selector.ts";
@@ -30,12 +25,6 @@ export {
 } from "./settings/settings-selector.ts";
 export { ShowImagesSelectorComponent } from "./settings/show-images-selector.ts";
 export { ThemeSelectorComponent } from "./settings/theme-selector.ts";
-export {
-	FirstTimeSetupComponent,
-	type FirstTimeSetupOptions,
-	type FirstTimeSetupResult,
-} from "./startup-dialogs/first-time-setup.ts";
-export { TrustSelectorComponent } from "./startup-dialogs/trust-selector.ts";
 export { BashExecutionComponent } from "./tool-output/bash-execution.ts";
 export { type RenderDiffOptions, renderDiff } from "./tool-output/diff.ts";
 export { ToolExecutionComponent, type ToolExecutionOptions } from "./tool-output/tool-execution.ts";

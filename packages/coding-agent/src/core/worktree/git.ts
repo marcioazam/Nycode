@@ -5,7 +5,7 @@ import { buildSafeGitArgs, cleanGitEnv, readOnlyGitEnv } from "../../git/hardene
 import { execCommand } from "../exec/exec.ts";
 
 /** Environment variables that redirect git to another repository, index or config. */
-export const GIT_SELECTOR_ENV_KEYS = [
+const GIT_SELECTOR_ENV_KEYS = [
 	"GIT_DIR",
 	"GIT_WORK_TREE",
 	"GIT_COMMON_DIR",

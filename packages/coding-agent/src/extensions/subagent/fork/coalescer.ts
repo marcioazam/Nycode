@@ -7,7 +7,7 @@
  */
 
 export const DEFAULT_COALESCE_DEBOUNCE_MS = 500;
-export const DEFAULT_COALESCE_MAX_WAIT_MS = 1500;
+const DEFAULT_COALESCE_MAX_WAIT_MS = 1500;
 const MAX_COALESCE_TIMER_MS = 2_147_483_647;
 
 export interface CoalescedNotification {

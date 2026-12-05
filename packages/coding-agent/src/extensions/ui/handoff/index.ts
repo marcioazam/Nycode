@@ -21,9 +21,9 @@ import {
 import { BorderedLoader } from "../../../modes/interactive/components/widgets/bordered-loader.ts";
 import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 
-export const MAX_HANDOFF_TRANSCRIPT_CHARS = 120_000;
+const MAX_HANDOFF_TRANSCRIPT_CHARS = 120_000;
 
-export const HANDOFF_SYSTEM_PROMPT = `You prepare a clean session handoff brief for a developer starting a fresh coding session.
+const HANDOFF_SYSTEM_PROMPT = `You prepare a clean session handoff brief for a developer starting a fresh coding session.
 Produce concise, factual Markdown with EXACTLY these 5 headings:
 
 ## Objetivo
@@ -68,7 +68,7 @@ type HandoffGeneration =
 	| { readonly kind: "aborted" }
 	| { readonly kind: "error"; readonly message: string };
 
-export type HandoffCompleteFn = (
+type HandoffCompleteFn = (
 	model: Model<Api>,
 	context: Context,
 	options: { cacheRetention: "none"; signal?: AbortSignal },

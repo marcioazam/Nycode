@@ -100,7 +100,7 @@ export function dedupeContextFiles(
 	});
 }
 
-export const CONTEXT_DISCOVERY_DEADLINE_MS = 5_000;
+const CONTEXT_DISCOVERY_DEADLINE_MS = 5_000;
 
 export function loadProjectContextFiles(options: {
 	cwd: string;

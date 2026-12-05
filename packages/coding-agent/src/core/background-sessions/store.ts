@@ -229,7 +229,7 @@ export function isPidAlive(pid: number): boolean {
 	}
 }
 
-export function sessionLockPath(sessionFile: string): string {
+function sessionLockPath(sessionFile: string): string {
 	return `${sessionFile}.lock`;
 }
 

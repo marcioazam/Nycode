@@ -16,7 +16,7 @@ import { idadeFim, tocar } from "../motion/tool-live-state.ts";
 
 const limpo = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
 
-export type Acao = "save" | "read" | "delete" | "list";
+type Acao = "save" | "read" | "delete" | "list";
 export type MemVisto = { nome: string; erro?: string; trecho: string[] };
 export type MemEstado = { uiMem?: MemVisto };
 type Tema = {

@@ -13,7 +13,7 @@ import type { ImageContent, ModelImageResizeOptions, TextContent } from "@nycode
 import { processImage } from "../../../image/image-process.ts";
 
 export const MAX_PDF_PAGES_PER_CALL = 20;
-export const MAX_PDF_PAGES_WITHOUT_RANGE = 10;
+const MAX_PDF_PAGES_WITHOUT_RANGE = 10;
 
 const PDF_CMD_TIMEOUT_MS = 10_000;
 const MAX_PURE_TS_PDF_BYTES = 50 * 1024 * 1024;

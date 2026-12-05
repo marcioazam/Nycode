@@ -190,7 +190,7 @@ const Usage = defineDocument("usage", {
 });
 
 /** How many of a space's newest versions its summary keeps. */
-export const NEWEST = 20;
+const NEWEST = 20;
 
 /** The most a page holds. */
 export const MAX_PAGE = 1000;

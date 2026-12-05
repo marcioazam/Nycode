@@ -10,7 +10,7 @@ import { truncateToWidth, visibleWidth } from "@nycode/tui";
 import { anima, assinarQuadro, intervaloContinuo, respira } from "../motion/motion.ts";
 import { type Estado, type Plano, planoDe } from "./plan-state.ts";
 
-export const DESLIZA_MS = 400;
+const DESLIZA_MS = 400;
 const DESLIZA_COLS = 12;
 type Tema = { fg: (c: string, t: string) => string; bold: (t: string) => string; getFgAnsi?: (c: string) => string };
 const ease = (x: number) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;

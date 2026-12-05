@@ -63,11 +63,10 @@ export type {
 	McpHttpServerConfig,
 	McpOAuthConfig,
 	McpServerConfig,
-	McpStdioServerConfig,
 } from "../../core/mcp/mcp-servers.ts";
 export { getMcpToolExposure } from "../../core/mcp/mcp-servers.ts";
 
-export type McpScope = "plugin" | "global" | "project" | "extension" | "cli" | "managed";
+type McpScope = "plugin" | "global" | "project" | "extension" | "cli" | "managed";
 
 export interface McpServerEntry {
 	name: string;

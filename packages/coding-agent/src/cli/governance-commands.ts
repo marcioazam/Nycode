@@ -23,7 +23,7 @@ export interface GovernanceCommandContext {
 	stderr?: (line: string) => void;
 }
 
-export interface DoctorCheckItem {
+interface DoctorCheckItem {
 	name: string;
 	ok: boolean;
 	message: string;

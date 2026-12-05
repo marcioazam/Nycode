@@ -81,11 +81,11 @@ export const Journal = local("test.journal", {
 	members: { lines: arr(str()), append: method(str()) },
 });
 
-export const LINES = { schema: obj({ lines: arr(str()) }), version: 1, initial: () => ({ lines: [] }) } as const;
+const LINES = { schema: obj({ lines: arr(str()) }), version: 1, initial: () => ({ lines: [] }) } as const;
 
-export const Lines = defineDocument("lines", LINES);
+const Lines = defineDocument("lines", LINES);
 
-export const StoredLines = defineDocument("lines", { ...LINES, persist: true, checkpointWhen: () => false });
+const StoredLines = defineDocument("lines", { ...LINES, persist: true, checkpointWhen: () => false });
 
 /**
  * A server facet serving `Reports` into `Journal` (persisted when `persist`): a report is `received` (with what

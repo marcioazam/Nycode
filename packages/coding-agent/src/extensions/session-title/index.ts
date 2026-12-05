@@ -36,7 +36,7 @@ const MAX_PROMPT_CHARS = 1000;
 
 /** Text of the first user message in the branch, or empty when the run carried no user text
  * (for example a slash-command-only turn), in which case there is nothing to title from. */
-export function firstUserText(ctx: ExtensionContext): string {
+function firstUserText(ctx: ExtensionContext): string {
 	for (const entry of ctx.sessionManager.getBranch()) {
 		if (entry?.type === "message" && entry.message.role === "user") {
 			return contentText(entry.message.content, " ").trim();

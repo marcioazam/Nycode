@@ -9,16 +9,12 @@ import type { Settings } from "./settings-schema.ts";
 
 export type Env = Readonly<Record<string, string | undefined>>;
 
-export type HeadlessPonytailSetting = "off" | "compact" | "lite" | "full";
-export type InstructionFilesSetting =
-	| "claude-md-or-agents-md"
-	| "claude-md-and-agents-md"
-	| "claude-md"
-	| "managed-only";
-export type TodoModeSetting = "auto" | "always" | "off";
-export type ReadBeforeEditSetting = "strict" | "mtime-only" | "off";
-export type RefusalFallbackSetting = "off" | "turn" | "session";
-export type WebSearchProviderSetting = "tavily" | "brave" | "exa" | "searxng" | "duckduckgo";
+type HeadlessPonytailSetting = "off" | "compact" | "lite" | "full";
+type InstructionFilesSetting = "claude-md-or-agents-md" | "claude-md-and-agents-md" | "claude-md" | "managed-only";
+type TodoModeSetting = "auto" | "always" | "off";
+type ReadBeforeEditSetting = "strict" | "mtime-only" | "off";
+type RefusalFallbackSetting = "off" | "turn" | "session";
+type WebSearchProviderSetting = "tavily" | "brave" | "exa" | "searxng" | "duckduckgo";
 /** Eval-gated features and the variable that overrides each one. */
 export const EXPERIMENTAL_ENV = {
 	pruneToolResults: "NYCODE_EXP_PRUNE_TOOL_RESULTS",
@@ -124,7 +120,7 @@ export interface NycodeSettings {
 }
 
 /** Tool timeouts `tools.timeouts` can set. */
-export type ConfigurableToolTimeout = "bash" | "web_fetch" | "mcp_call" | "extension_tool_call";
+type ConfigurableToolTimeout = "bash" | "web_fetch" | "mcp_call" | "extension_tool_call";
 
 /** How one key is read: from the variable text and from the settings.json value. Both return undefined when malformed. */
 interface Field<T> {

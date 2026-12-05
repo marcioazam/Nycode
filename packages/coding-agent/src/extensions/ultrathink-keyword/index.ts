@@ -18,7 +18,7 @@ type ThinkingLevel = Parameters<ExtensionAPI["setThinkingLevel"]>[0];
 /** Lowest to highest, matching Nycode's ThinkingLevel union; rank is the index. */
 const THINKING_ORDER: readonly ThinkingLevel[] = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 
-export function thinkingRank(level: ThinkingLevel): number {
+function thinkingRank(level: ThinkingLevel): number {
 	const i = THINKING_ORDER.indexOf(level);
 	return Math.max(i, 0);
 }
@@ -36,7 +36,7 @@ export function thinkingRank(level: ThinkingLevel): number {
  * unchanged. Nycode has no separate in-context channel for this, and its thinking level IS
  * how deeper reasoning is requested, so the keyword raises the level for the turn and
  * restores it after. Same intent, the only mechanism Nycode has. */
-export function requestedThinkingLevel(text: string): ThinkingLevel | undefined {
+function requestedThinkingLevel(text: string): ThinkingLevel | undefined {
 	return /\bultrathink\b/i.test(text) ? "max" : undefined;
 }
 

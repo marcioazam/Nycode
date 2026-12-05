@@ -6,12 +6,12 @@
 import type { ChildProcess } from "node:child_process";
 import { sharedSlot } from "./shared-slot.ts";
 
-export interface StartBackgroundOptions {
+interface StartBackgroundOptions {
 	shell?: "bash" | "powershell";
 	env?: NodeJS.ProcessEnv;
 }
 
-export interface AdoptBackgroundProcessInput {
+interface AdoptBackgroundProcessInput {
 	child: ChildProcess;
 	command: string;
 	cwd: string;

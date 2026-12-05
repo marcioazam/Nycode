@@ -23,7 +23,7 @@ export interface DemandOwner {
 }
 
 /** An attempt as demand reaches it: it follows a member's source while its count is above 0. */
-export interface MemberDemander {
+interface MemberDemander {
 	demand(member: string, followed: boolean): void;
 }
 

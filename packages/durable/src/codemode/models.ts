@@ -17,7 +17,7 @@ import type { ToolRegistration } from "../harness/types.ts";
 
 /** Reserved names of code mode's internal tools; they are never listed to scripts or the model. */
 export const CODEMODE_INTERNAL_PREFIX = "nycode.codemode.";
-export const CLASSIFY_TOOL = `${CODEMODE_INTERNAL_PREFIX}models.classify`;
+const CLASSIFY_TOOL = `${CODEMODE_INTERNAL_PREFIX}models.classify`;
 export const GENERATE_IMAGES_TOOL = `${CODEMODE_INTERNAL_PREFIX}models.generateImages`;
 
 /** The global a script calls, by internal tool. */
@@ -34,14 +34,14 @@ export const CATALOG_GLOBALS = [
 ] as const;
 
 /** `models.classify()` and `models.generateImages()` calls one script may have in flight; the rest wait. */
-export const MAX_CONCURRENT_MODEL_CALLS = 4;
+const MAX_CONCURRENT_MODEL_CALLS = 4;
 
 const MODEL_RATE_LIMIT_PATTERN =
 	/(?<![a-z0-9])429(?![a-z0-9])|rate[\s_-]?limit|too many requests|"(?:error_)?code"\s*:\s*"?(?:1302|1303|1305)(?![0-9])/i;
 const MODEL_AUTH_STOP_PATTERN =
 	/\b(?:401|403)\b.*(?:unauthorized|authentication_error|invalid[_\s-]?api[_\s-]?key|invalid token)|"type"\s*:\s*"authentication_error"|"(?:error_)?code"\s*:\s*"?(?:1001|1002|1003|1004|1006|3006|3007)(?![0-9])/i;
 
-export function isModelCallRateLimited(errorText: string | undefined): boolean {
+function isModelCallRateLimited(errorText: string | undefined): boolean {
 	return typeof errorText === "string" && MODEL_RATE_LIMIT_PATTERN.test(errorText);
 }
 

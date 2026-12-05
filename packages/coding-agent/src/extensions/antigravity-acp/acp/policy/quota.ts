@@ -77,9 +77,9 @@ export function credentialRejection(text: string): string | undefined {
 
 /** agy retries a model-path 429 forever, logging only to stderr: no update and no reply.
  * Tolerate this many retries per inference before failing the prompt. */
-export const RESOURCE_EXHAUSTED_MAX_RETRIES = 2;
+const RESOURCE_EXHAUSTED_MAX_RETRIES = 2;
 /** Total retry delay agy may announce per inference before failing. */
-export const RESOURCE_EXHAUSTED_GRACE_MS = 15_000;
+const RESOURCE_EXHAUSTED_GRACE_MS = 15_000;
 /** After a retry, agy logs nothing more if the call succeeds, so silence alone cannot tell recovery from a hang.
  * Each retry therefore allows its announced delay plus this margin for the model to start streaming. */
 export const RESOURCE_EXHAUSTED_STARTUP_MARGIN_MS = 30_000;

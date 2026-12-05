@@ -1,20 +1,19 @@
 // Cause table and the plain-text formatters of the provider notices (contract shared with the avisos extension).
 
-import type { Theme } from "../theme/theme.ts";
 import type { fgAndBold } from "./base.ts";
 
 type Fg = ReturnType<typeof fgAndBold>[0];
 type Bold = ReturnType<typeof fgAndBold>[1];
 
-export interface CauseInfo {
+interface CauseInfo {
 	label: string;
 	title: string;
 	action: string;
 }
-export type CauseId = "limite" | "conta" | "pedido" | "fora" | "rede" | "outro";
+type CauseId = "limite" | "conta" | "pedido" | "fora" | "rede" | "outro";
 
 /** Cause table: single contract with the avisos extension (copy the texts literally). */
-export const CAUSES: Record<CauseId, CauseInfo> = {
+const CAUSES: Record<CauseId, CauseInfo> = {
 	limite: {
 		label: "limite de uso do provedor",
 		title: "O provedor está limitando o uso",
@@ -129,7 +128,7 @@ export function errorBlock(
 export const warningText = (input: string | undefined, fg: Fg): string =>
 	fg("warning", `${classifyCause(input).label}${suffix(classifyCause(input))}`);
 
-export const STOP_ICON = "▪";
+const STOP_ICON = "▪";
 export const interruptedText = (fg: Fg, bold: Bold = (s) => s): string =>
 	fg("error", process.env.NYCODE_ASCII_ICONS ? "" : `${STOP_ICON} `) +
 	fg("error", bold("interrompido por você")) +
@@ -137,5 +136,3 @@ export const interruptedText = (fg: Fg, bold: Bold = (s) => s): string =>
 export const PULSE_MS = 1200;
 export const cancelledRetriesText = (n: number, max: number, fg: Fg): string =>
 	fg("dim", `novas tentativas canceladas por você · ${n} de ${max}`);
-
-export type { Theme };

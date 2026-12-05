@@ -22,7 +22,7 @@ export type CommandExec = (
  * same way; leaving them bare let a projectDir like `Alex’s Projects` end the
  * literal mid-path with a ParserError. sh's '\'' form must not be used here,
  * since PowerShell would keep the backslash and reopen the string. */
-export function powershellQuote(value: string): string {
+function powershellQuote(value: string): string {
 	return value.replaceAll(/['‘’‚‛]/g, "$&$&");
 }
 
@@ -167,7 +167,7 @@ const isCarveoutSegment = (segment: string, shell: SpanShell): boolean => {
 	return (shell === "powershell" ? EXIT_ONE_OK_POWERSHELL : EXIT_ONE_OK).has(first);
 };
 
-export function benignExitOne(command: string, shell: SpanShell = "bash"): boolean {
+function benignExitOne(command: string, shell: SpanShell = "bash"): boolean {
 	const segments = splitSegments(command);
 	if (segments.length === 0) return false;
 	// A `&&`/`||` chain can short-circuit, so an earlier segment's exit 1 becomes the

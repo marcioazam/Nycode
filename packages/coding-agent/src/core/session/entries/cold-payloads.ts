@@ -1,6 +1,6 @@
 import type { CompactionEntry, SessionEntry } from "./entry-types.ts";
 
-export const EVICTED_PAYLOAD_MARKER = "[evicted cold payload]";
+const EVICTED_PAYLOAD_MARKER = "[evicted cold payload]";
 export const DEFAULT_EVICT_COLD_MIN_BYTES = 65_536;
 
 /** The entry with its bulky payload replaced by a marker, or null for kinds that carry none. */

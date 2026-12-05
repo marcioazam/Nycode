@@ -16,7 +16,7 @@ const SUMMARY_INSTRUCTION = [
 	"Be concrete and brief. Do not call any tool.",
 ].join("\n");
 
-export interface MaxTurnsSummaryUpdate {
+interface MaxTurnsSummaryUpdate {
 	context: AgentContext;
 	/** "none" on the summary turn, so the provider cannot emit a tool call; absent otherwise. */
 	toolChoice?: "none";

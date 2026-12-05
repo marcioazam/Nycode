@@ -26,7 +26,7 @@ type Ctx = {
 	isError?: boolean | undefined;
 	state?: { uiLeitura?: { img: boolean } | undefined; uiMoldura?: boolean | undefined } | undefined;
 };
-export const LARG_MIN = 24;
+const LARG_MIN = 24;
 export const molduraOk = (t: Tema, w = LARG_MIN): boolean =>
 	typeof t.bg === "function" && w >= LARG_MIN && !noColor(process.env) && !ascii(process.env);
 const corDe = (erro: boolean) => (erro ? "error" : "borderMuted");

@@ -9,8 +9,6 @@ import { join } from "node:path";
 import { SettingsManager } from "../../../../core/settings/settings-manager.ts";
 import { FileSettingsStorage, type SettingsStorage } from "../../../../core/settings/storage/settings-storage.ts";
 
-export type { SettingsStorage };
-
 export const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 export type Thinking = (typeof THINKING_LEVELS)[number];
 
@@ -18,7 +16,7 @@ export function agentDir(env: NodeJS.ProcessEnv = process.env): string {
 	return env.NYCODE_CODING_AGENT_DIR || join(homedir(), ".nycode", "agent");
 }
 
-export type Native = Pick<
+type Native = Pick<
 	SettingsManager,
 	| "getGlobalSettings"
 	| "flush"
@@ -34,7 +32,7 @@ export type Native = Pick<
 	| "getPackages"
 	| "setPackages"
 >;
-export interface Handle {
+interface Handle {
 	sm: Native;
 	storage: SettingsStorage;
 }

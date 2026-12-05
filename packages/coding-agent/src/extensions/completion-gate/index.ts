@@ -135,7 +135,7 @@ function isPassingGateRunnerOutput(text: string): boolean {
 }
 
 /** Why a check result that the tool reported as successful still did not pass; undefined when it passed. */
-export function checkFailure(call: Entry, text: string): string | undefined {
+function checkFailure(call: Entry, text: string): string | undefined {
 	if (call.name === "subagent") {
 		const exit = text.match(GATE_RED)?.[0];
 		return exit && `the gate-runner reported \`${exit}\``;

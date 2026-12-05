@@ -12,7 +12,7 @@ import { sliceHead } from "../tools/truncate.ts";
 
 export const POST_COMPACT_CUSTOM_TYPE = "post-compact-context";
 
-export const DEFAULT_POST_COMPACT_BUDGETS: Required<PostCompactBudgets> = {
+const DEFAULT_POST_COMPACT_BUDGETS: Required<PostCompactBudgets> = {
 	maxFiles: 5,
 	maxTokensPerFile: 5_000,
 	maxTotalFileTokens: 25_000,
@@ -22,7 +22,7 @@ export const DEFAULT_POST_COMPACT_BUDGETS: Required<PostCompactBudgets> = {
 	maxGoalTokens: 1_000,
 };
 
-export interface PostCompactBudgets {
+interface PostCompactBudgets {
 	maxFiles?: number;
 	maxTokensPerFile?: number;
 	maxTotalFileTokens?: number;
@@ -103,7 +103,7 @@ function extractFileCallPath(
 }
 
 /** Collect unique recently touched paths, modified first (most recent first), then read. */
-export function collectRecentFilesFromEntries(
+function collectRecentFilesFromEntries(
 	entries: readonly SessionEntry[],
 	maxFiles = DEFAULT_POST_COMPACT_BUDGETS.maxFiles,
 ): string[] {

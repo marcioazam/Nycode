@@ -5,7 +5,7 @@ import { writeHeapSnapshot } from "node:v8";
 import type { ExtensionCommandContext } from "../../../../core/extensions/types.ts";
 import { agentDir } from "../settings/store.ts";
 
-export const WARNING =
+const WARNING =
 	"O heap dump contém o conteúdo da memória do nycode: prompts, respostas, código, variáveis de ambiente e possivelmente chaves/tokens em claro. Fica só neste computador (arquivo 0600). Não o envie a ninguém sem revisar. Gerar?";
 
 export interface HeapDeps {

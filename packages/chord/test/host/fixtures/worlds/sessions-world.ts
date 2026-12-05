@@ -184,7 +184,7 @@ export function random(seed: number): { int(below: number): number; chance(p: nu
 
 /** The query's order: newest touch first, ties by id descending (the key in the order's direction). */
 const compare = (a: Row, b: Row): number => b.touched - a.touched || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
-export const same = (a: Row, b: Row | undefined): boolean =>
+const same = (a: Row, b: Row | undefined): boolean =>
 	b !== undefined && a.id === b.id && a.title === b.title && a.touched === b.touched;
 export const sameRows = (a: readonly Row[], b: readonly Row[]): boolean =>
 	a.length === b.length && a.every((row, at) => same(row, b[at]));

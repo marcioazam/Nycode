@@ -34,7 +34,7 @@ export function ensureGitIgnore(dir: string): void {
 	}
 }
 
-export function ensureNpmProject(installRoot: string): void {
+function ensureNpmProject(installRoot: string): void {
 	if (!existsSync(installRoot)) {
 		mkdirSync(installRoot, { recursive: true });
 	}
@@ -47,7 +47,7 @@ export function ensureNpmProject(installRoot: string): void {
 	}
 }
 
-export function getNpmCommand(state: PackageManagerState): NpmCommand {
+function getNpmCommand(state: PackageManagerState): NpmCommand {
 	const configuredCommand = state.settingsManager.getNpmCommand();
 	if (!configuredCommand || configuredCommand.length === 0) {
 		return { command: "npm", args: [] };
@@ -80,7 +80,7 @@ export function getPackageManagerName(state: PackageManagerState): string {
 	return wrappedPackageManagers[0] ?? directCommand;
 }
 
-export function shouldAllowScripts(allowScripts?: boolean): boolean {
+function shouldAllowScripts(allowScripts?: boolean): boolean {
 	return allowScripts === true && process.env.NYCODE_DENY_NPM_SCRIPTS !== "1";
 }
 
@@ -105,7 +105,7 @@ export function getGitDependencyInstallArgs(state: PackageManagerState, allowScr
 	}
 }
 
-export function getNpmInstallArgs(
+function getNpmInstallArgs(
 	state: PackageManagerState,
 	specs: string[],
 	root: string,
@@ -150,11 +150,7 @@ export function getNpmInstallArgs(
 	];
 }
 
-export async function runNpmCommand(
-	state: PackageManagerState,
-	args: string[],
-	options?: { cwd?: string },
-): Promise<void> {
+async function runNpmCommand(state: PackageManagerState, args: string[], options?: { cwd?: string }): Promise<void> {
 	const npmCommand = getNpmCommand(state);
 	if (state.commandOutput === "capture") {
 		await commandOps.runCommand(npmCommand.command, [...npmCommand.args, ...args], {
@@ -166,12 +162,12 @@ export async function runNpmCommand(
 	await commandOps.runCommand(npmCommand.command, [...npmCommand.args, ...args], options);
 }
 
-export function runNpmCommandSync(state: PackageManagerState, args: string[]): string {
+function runNpmCommandSync(state: PackageManagerState, args: string[]): string {
 	const npmCommand = getNpmCommand(state);
 	return commandOps.runCommandSync(npmCommand.command, [...npmCommand.args, ...args]);
 }
 
-export function getGlobalNpmRoot(state: PackageManagerState): string {
+function getGlobalNpmRoot(state: PackageManagerState): string {
 	const npmCommand = getNpmCommand(state);
 	const commandKey = [npmCommand.command, ...npmCommand.args].join("\0");
 	if (state.globalNpmRoot && state.globalNpmRootCommandKey === commandKey) {
@@ -187,7 +183,7 @@ export function getGlobalNpmRoot(state: PackageManagerState): string {
 	return state.globalNpmRoot;
 }
 
-export function getPnpmGlobalPackagePath(state: PackageManagerState, packageName: string): string | undefined {
+function getPnpmGlobalPackagePath(state: PackageManagerState, packageName: string): string | undefined {
 	if (getPackageManagerName(state) !== "pnpm") {
 		return undefined;
 	}
@@ -201,7 +197,7 @@ export function getPnpmGlobalPackagePath(state: PackageManagerState, packageName
 	return undefined;
 }
 
-export function getLegacyGlobalNpmInstallPath(state: PackageManagerState, source: NpmSource): string | undefined {
+function getLegacyGlobalNpmInstallPath(state: PackageManagerState, source: NpmSource): string | undefined {
 	try {
 		return (
 			getPnpmGlobalPackagePath(state, source.name) ??
@@ -267,7 +263,7 @@ export async function installedNpmMatchesConfiguredVersion(source: NpmSource, in
 	return source.range ? satisfies(installedVersion, source.range) : true;
 }
 
-export async function npmHasAvailableUpdate(
+async function npmHasAvailableUpdate(
 	state: PackageManagerState,
 	source: NpmSource,
 	installedPath: string,
@@ -293,7 +289,7 @@ export async function npmHasAvailableUpdate(
 	}
 }
 
-export async function shouldUpdateNpmSource(
+async function shouldUpdateNpmSource(
 	state: PackageManagerState,
 	source: NpmSource,
 	scope: InstalledSourceScope,
@@ -380,7 +376,7 @@ async function runNpmInstallWithRollback(
 	backup.discard();
 }
 
-export async function installNpm(
+async function installNpm(
 	state: PackageManagerState,
 	source: NpmSource,
 	scope: SourceScope,
@@ -396,7 +392,7 @@ export async function installNpm(
 	else await runNpmInstallWithRollback(state, [source.name], installRoot, args);
 }
 
-export async function installNpmBatch(
+async function installNpmBatch(
 	state: PackageManagerState,
 	names: string[],
 	specs: string[],
@@ -410,7 +406,7 @@ export async function installNpmBatch(
 	await runNpmInstallWithRollback(state, names, installRoot, getNpmInstallArgs(state, specs, installRoot));
 }
 
-export async function uninstallNpm(state: PackageManagerState, source: NpmSource, scope: SourceScope): Promise<void> {
+async function uninstallNpm(state: PackageManagerState, source: NpmSource, scope: SourceScope): Promise<void> {
 	refuseNpmOptionOperand(source.name);
 	const root = getNpmInstallRoot(state, scope, false);
 	if (!existsSync(root)) {
@@ -435,7 +431,7 @@ export async function uninstallNpm(state: PackageManagerState, source: NpmSource
  * npm can resolve stale registry metadata shortly after a publish and install the old
  * version without an error. Warn when an announced update did not change the installed version.
  */
-export function reportUnchangedNpmUpdates(
+function reportUnchangedNpmUpdates(
 	state: PackageManagerState,
 	sources: NpmUpdateTarget[],
 	scope: InstalledSourceScope,
@@ -458,7 +454,7 @@ export function reportUnchangedNpmUpdates(
 	}
 }
 
-export async function updateNpmBatch(
+async function updateNpmBatch(
 	state: PackageManagerState,
 	sources: NpmUpdateTarget[],
 	scope: InstalledSourceScope,

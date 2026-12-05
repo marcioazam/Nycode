@@ -25,7 +25,7 @@ import {
 } from "./scope-rules.ts";
 import { asNycodeReadsIt } from "./tool-target.ts";
 
-export type RuleAction = "deny" | "ask" | "allow";
+type RuleAction = "deny" | "ask" | "allow";
 
 type ToolMatcher =
 	| { kind: "builtin"; nycodeName: string }
@@ -45,7 +45,7 @@ type SpecifierMatcher =
 	| { kind: "skill"; pattern: string }
 	| { kind: "param"; rule: ParsedParamRule };
 
-export interface CompiledRule {
+interface CompiledRule {
 	raw: string;
 	action: RuleAction;
 	tool: ToolMatcher;

@@ -73,7 +73,7 @@ export function startExecution(
  * Starts a clean branch in the session tree (keeping exploratory planning history intact
  * in the previous branch) and begins execution carrying the approved plan and todo items.
  */
-export function clearContextAndExecute(
+function clearContextAndExecute(
 	nycode: ExtensionAPI,
 	ctx: ExtensionContext,
 	host: PlanActionHost,

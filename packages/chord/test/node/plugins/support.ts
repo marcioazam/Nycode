@@ -11,7 +11,7 @@ import * as chord from "../../../src/index.ts";
 import type { HostPackages, KindDefinition } from "../../../src/node/plugins/index.ts";
 
 /** The fixture plugins' directory. */
-export const FIXTURES = fileURLToPath(new URL("../fixtures/plugins/", import.meta.url));
+const FIXTURES = fileURLToPath(new URL("../fixtures/plugins/", import.meta.url));
 
 /** The host packages the fixtures import: this process's Chord. */
 export const HOST_PACKAGES: HostPackages = { "@nycode/chord": chord };

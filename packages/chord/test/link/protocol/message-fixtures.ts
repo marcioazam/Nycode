@@ -4,7 +4,7 @@ import type { Message } from "../../../src/link/internal.ts";
 import type { Part } from "../../../src/link/protocol/part.ts";
 
 /** A part as JSON text: a received part's bytes decoded (a deflated part stays as it is). */
-export function partText(part: Part): Part {
+function partText(part: Part): Part {
 	return part instanceof Uint8Array ? new TextDecoder().decode(part) : part;
 }
 

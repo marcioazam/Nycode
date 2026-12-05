@@ -10,7 +10,7 @@ import type { SubE } from "./subagent-card.ts";
 const limpo = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
 
 type Tema = { fg: (c: string, t: string) => string };
-export type RunStatus = { id: string; agente: string; e: SubE; fatos: string[]; tarefa: string };
+type RunStatus = { id: string; agente: string; e: SubE; fatos: string[]; tarefa: string };
 export type Status = { runs: RunStatus[]; resto: string[] };
 
 // `bg-1 general-purpose: done (exit 0, 14 turns) - tarefa` (registro) e `fg-1 general-purpose running · 4t · $0.09 · 00:19 · atividade` (lanes).

@@ -10,7 +10,7 @@ import { jsonPart, type Message } from "../../../src/link/internal.ts";
 import type { Session, TestPrincipal } from "../../support/hosts.ts";
 import { EDITOR, PlacedNotes, RawPeer, relayed, testCodec } from "../../support/links.ts";
 
-export const Modes = defineDocument("gate.modes", {
+const Modes = defineDocument("gate.modes", {
 	schema: obj({ modes: map(str()) }),
 	version: 1,
 	initial: () => ({ modes: {} as Record<string, string> }),
@@ -40,7 +40,7 @@ export function serveGate(facet: FacetHost<TestPrincipal>): void {
 }
 
 /** The route's admission: `yes` in the gate for the principal's kind allows; `throw` makes the decision throw. */
-export const admit: NonNullable<RouteOptions<TestPrincipal, typeof Session>["admit"]> = (principal, _address, self) =>
+const admit: NonNullable<RouteOptions<TestPrincipal, typeof Session>["admit"]> = (principal, _address, self) =>
 	self.derive([self.get(Gate, {}).modes], ([modes]) => {
 		const mode = modes[principal.kind];
 		if (mode === "throw") throw new Error("the gate threw");

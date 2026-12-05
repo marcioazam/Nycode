@@ -40,7 +40,7 @@ import type { CodemodeSandboxBaseOptions } from "./sandbox-api.ts";
 export const DEFAULT_INTERRUPT_BUDGET = 100_000;
 
 /** Allows recursion about 1,000 calls deep and trips well before a 1 MB host stack overflows. */
-export const INLINE_MAX_STACK_SIZE = 256 * 1024;
+const INLINE_MAX_STACK_SIZE = 256 * 1024;
 
 export interface InlineCodemodeSandboxOptions extends CodemodeSandboxBaseOptions {
 	/**

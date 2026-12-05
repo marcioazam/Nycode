@@ -28,7 +28,6 @@ export {
 	type WireEvent,
 } from "./protocol/message.ts";
 export {
-	type Compression,
 	DeflatedPart,
 	inflateAsync,
 	type Limits,
@@ -37,6 +36,5 @@ export {
 	originPart,
 	oversized,
 	type Part,
-	type PartLimits,
 } from "./protocol/part.ts";
 export { jsonPart, parsePart, parsePayload, payloadPart, readUtf8 } from "./protocol/values.ts";

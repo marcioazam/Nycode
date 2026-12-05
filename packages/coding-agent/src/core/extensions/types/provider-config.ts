@@ -126,14 +126,14 @@ export interface ProviderChatModelConfig extends ProviderModelConfigBase {
 }
 
 /** Image-generation model configuration. */
-export interface ProviderImageModelConfig extends ProviderModelConfigBase {
+interface ProviderImageModelConfig extends ProviderModelConfigBase {
 	type: "image";
 	api?: ImageApi;
 	output: ("text" | "image")[];
 }
 
 /** Structured classifier model configuration. */
-export interface ProviderClassifierModelConfig extends ProviderModelConfigBase {
+interface ProviderClassifierModelConfig extends ProviderModelConfigBase {
 	type: "classifier";
 	api?: ClassifierApi;
 	contextWindow: number;

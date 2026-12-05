@@ -7,7 +7,7 @@ import { atomicWriteFile } from "../../../../fs/atomic-write.ts";
 import { sanitizarTextoPlano } from "../../../_shared/ui/a11y.ts";
 import type { ConfigKind } from "../types.ts";
 
-export interface TrustStore {
+interface TrustStore {
 	version: 1;
 	trustedHashes: string[];
 }
@@ -80,7 +80,7 @@ export async function isHashTrusted(kind: ConfigKind, hash: string): Promise<boo
 	return store.trustedHashes.includes(hash);
 }
 
-export async function rememberTrustedHash(kind: ConfigKind, hash: string): Promise<void> {
+async function rememberTrustedHash(kind: ConfigKind, hash: string): Promise<void> {
 	const storePath = getTrustStorePath(kind);
 	const store = await readTrustStore(storePath);
 	if (!store.trustedHashes.includes(hash)) {

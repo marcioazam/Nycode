@@ -12,7 +12,7 @@ export interface HuggingFaceModel {
 	downloads: number;
 }
 
-export interface HuggingFaceQuantization {
+interface HuggingFaceQuantization {
 	name: string;
 	size?: number;
 }

@@ -7,10 +7,10 @@
 // page and in a terminal's sandbox.
 
 /** The first retry pause after a failed or short-lived connection: 250 ms, doubling from there. */
-export const RETRY_INITIAL_MS = 250;
+const RETRY_INITIAL_MS = 250;
 
 /** The longest retry pause: 5 s (and the pause while offline). */
-export const RETRY_MAX_MS = 5000;
+const RETRY_MAX_MS = 5000;
 
 /** A connection that stayed open this long counted as working: the next retry starts at the initial pause again. */
 export const STABLE_MS = 10_000;
@@ -22,7 +22,7 @@ export const CONNECT_TIMEOUT_MS = 20_000;
 export const STALE_MS = 25_000;
 
 /** After a wake, messages held while the client was frozen get this long to arrive before the socket is judged. */
-export const WAKE_GRACE_MS = 1000;
+const WAKE_GRACE_MS = 1000;
 
 /** The connection as the app shows it: an attempt under way, open, or waiting for the next attempt. */
 export type ConnectionState = "connecting" | "connected" | "waiting";

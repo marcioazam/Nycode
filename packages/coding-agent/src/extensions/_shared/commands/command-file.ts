@@ -441,10 +441,6 @@ export function substituteArgsDetailed(body: string, args: string, names: string
 	return { text, consumed };
 }
 
-export function substituteArgs(body: string, args: string, names: string[] = []): string {
-	return substituteArgsDetailed(body, args, names).text;
-}
-
 /** Claude's `${CLAUDE_*}` string substitutions. A backslash does not prevent these,
  * per the docs, and an unknown variable stays literal. */
 export function substituteVars(text: string, vars: Record<string, string | undefined>): string {
@@ -454,7 +450,7 @@ export function substituteVars(text: string, vars: Record<string, string | undef
 /** Claude: "You invoke a command file by its file name"; subdirectories organize
  * files without namespacing, so `a/b/c.md` is `/c`. A same-name file in another
  * subdirectory takes the name over (scan order decides), as with Claude. */
-export function commandNameFor(relativePath: string): string {
+function commandNameFor(relativePath: string): string {
 	return path.basename(relativePath, ".md");
 }
 

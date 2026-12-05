@@ -51,7 +51,7 @@ const HOME_VAR_MOD_RE = /^\$\{HOME[:%+?=#/-][^}]*\}(?=\/|$)/;
 const hasAny = (flags: Set<string>, ...names: string[]): boolean => names.some((n) => flags.has(n));
 
 /** Python `os.path.normpath` for an absolute path with the leading `//` collapsed; other paths stay. */
-export function normPath(p: string): string {
+function normPath(p: string): string {
 	return p.startsWith("/") ? normpath(p).replace(/^\/+/, "/") : p;
 }
 

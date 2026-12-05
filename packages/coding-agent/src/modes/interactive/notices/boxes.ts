@@ -24,9 +24,9 @@ import {
 import { hideLastError, lastErrorText, withIndent } from "./errors.ts";
 import { animatedNotice, noticeChips } from "./reload.ts";
 
-export const MAX_DOTS = 10;
-export const COMPACTED_MS = 360;
-export const TRUST_MS = 450;
+const MAX_DOTS = 10;
+const COMPACTED_MS = 360;
+const TRUST_MS = 450;
 export const BOX_MARK = "\u2063";
 const times = (n: number) => `${n} ${n === 1 ? "vez" : "vezes"}`;
 const LOSS_NOTE = "cada compactação perde detalhe do contexto";
@@ -94,7 +94,7 @@ function compactedMeter(host: NoticeHost, C: NoticeColors, warn: Rgb, n: number)
 	};
 }
 
-export const untrustedText = (fg: (c: "warning" | "dim" | "accent", s: string) => string, icon = ""): string =>
+const untrustedText = (fg: (c: "warning" | "dim" | "accent", s: string) => string, icon = ""): string =>
 	`${icon ? `${fg("warning", icon)} ` : ""}${fg("warning", "projeto não confiável")}${fg("dim", " · recursos .nycode do projeto ignorados · ")}${fg("accent", "/trust")}${fg("dim", " salva a decisão (reinicie)")}`;
 
 /** Hook of renderProjectTrustWarningIfNeeded: replaces the English text; same indent as the original. */

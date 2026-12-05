@@ -108,11 +108,11 @@ export function canonicalJson(value: unknown): string {
 	return JSON.stringify(value) ?? "null";
 }
 
-export function isRuntimePlatform(platform: string): boolean {
+function isRuntimePlatform(platform: string): boolean {
 	return /^(darwin|linux|windows)-(aarch64|x86_64)$/u.test(platform);
 }
 
-export function validateRuntimeReleases(releases: RuntimeRelease[]): void {
+function validateRuntimeReleases(releases: RuntimeRelease[]): void {
 	const versions = new Set<string>();
 	for (const release of releases) {
 		if (!release || typeof release !== "object") throw new Error("Runtime release entry is invalid");

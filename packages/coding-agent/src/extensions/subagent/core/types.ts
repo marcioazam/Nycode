@@ -7,7 +7,7 @@ import type { Message } from "@nycode/ai";
 
 import type { AgentScope } from "../registry/agents.ts";
 
-export interface UsageStats {
+interface UsageStats {
 	input: number;
 	output: number;
 	cacheRead: number;

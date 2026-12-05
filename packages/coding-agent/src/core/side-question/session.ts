@@ -26,7 +26,7 @@ export const BTW_ENTRY = "btw-thread-entry";
 export const BTW_RESET = "btw-thread-reset";
 
 // ponytail: teto de ~200k caracteres (≈50k tokens) de contexto; mantém só o fim da conversa. Sem contagem real de tokens.
-export const MAX_CONTEXT_CHARS = 200_000;
+const MAX_CONTEXT_CHARS = 200_000;
 const MAX_TOOL_RESULT_CHARS = 500;
 
 const SYSTEM =

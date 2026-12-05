@@ -97,7 +97,7 @@ export function idadeInicio(ctx: Chamada, ms: number): number | undefined {
 	return idade;
 }
 
-export const TEMPO_VIVO_MIN_S = 2;
+const TEMPO_VIVO_MIN_S = 2;
 /** Tempo vivo no título (P06): `14s` a partir de 2 s de execução, um tique por segundo. Em `desligado` a duração só sai no fim. */
 export function tempoVivo(
 	id: string | undefined,

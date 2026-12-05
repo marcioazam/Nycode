@@ -23,7 +23,7 @@ export type RouteAdmit = (principal: Principal, address: Address, self: AdmitSel
  * The route whose admission binds the references made under a context: a hold of a type placed behind that very
  * route would wait on itself, so the route refuses it `invalid/cycle`.
  */
-export const ADMITTING: ContextKey<object> = createContextKey<object>("chord.route.admitting");
+const ADMITTING: ContextKey<object> = createContextKey<object>("chord.route.admitting");
 
 /**
  * Where a decision stands. `settling`: its verdict is being settled (its pinned keys load, its live queries open),

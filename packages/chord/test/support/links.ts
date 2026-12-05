@@ -197,7 +197,7 @@ export function partValue(part: Part): unknown {
 }
 
 /** The codecs every protocol test runs with. */
-export const CODECS: readonly Codec[] = [binaryCodec, textCodec];
+const CODECS: readonly Codec[] = [binaryCodec, textCodec];
 
 let currentCodec: Codec = binaryCodec;
 

@@ -105,7 +105,7 @@ function hashMessage(message: Message): string {
 	return hash;
 }
 
-export function fingerprintRequest(context: TranscriptContext): RequestFingerprint {
+function fingerprintRequest(context: TranscriptContext): RequestFingerprint {
 	const lead = getInitialSystemMessage(context.messages);
 	return {
 		systemHash: sha256(JSON.stringify([lead?.content ?? "", lead?.sections ?? {}])),

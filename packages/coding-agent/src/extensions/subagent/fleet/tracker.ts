@@ -64,7 +64,7 @@ export function laneOutcome(id: string): {
 		: {};
 }
 
-export interface FinishOptions {
+interface FinishOptions {
 	exitCode?: number | undefined;
 	error?: string | undefined;
 	aborted?: boolean | undefined;

@@ -53,7 +53,7 @@ export const MAX_BACKGROUND_RUNS = 8;
 
 /** Finished runs kept for status listings and resume; older ones are evicted so a
  * long session's registry (each entry holds its final output) cannot grow forever. */
-export const MAX_FINISHED_RUNS = 20;
+const MAX_FINISHED_RUNS = 20;
 
 /** Grace between the cancel SIGTERM and the SIGKILL that ends a child ignoring it. */
 const CANCEL_KILL_GRACE_MS = 5000;
@@ -212,14 +212,7 @@ export function createJsonlOutputParser(
 	};
 }
 
-/** Extract the final assistant text and turn count from a nycode --mode json stdout stream. */
-export function parseFinalOutputFromJsonl(jsonl: string): { text: string; turns: number } {
-	const parser = createJsonlOutputParser();
-	parser.push(jsonl);
-	return parser.flush();
-}
-
-export function formatStatus(
+function formatStatus(
 	all: Iterable<Pick<BackgroundRun, "id" | "agent" | "task" | "state" | "turns" | "exitCode">>,
 ): string {
 	const lines = [...all].map((run) => {

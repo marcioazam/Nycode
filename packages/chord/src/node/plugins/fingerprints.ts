@@ -10,7 +10,7 @@ import { awaitWithContext, type Context } from "../../context/index.ts";
 import type { ContentRead, ContentReads, Listing } from "./content-reads.ts";
 
 /** A tracked file's readers' hashes, and what a look's read of it gave (`unknown`: no descriptor). */
-export type FileLook = {
+type FileLook = {
 	readonly path: string;
 	readonly hashes: readonly (string | undefined)[];
 	readonly read: ContentRead;
@@ -41,7 +41,7 @@ export const UNLISTED: DirectoryState = { kind: "unlisted" };
  * (`listing`): missing before, not listed before, or another directory now (`replaced`: what was seen beneath the old one
  * is stale).
  */
-export type DirectoryChange =
+type DirectoryChange =
 	| { readonly kind: "entries"; readonly path: string; readonly names: readonly string[]; readonly listing: Listed }
 	| { readonly kind: "went"; readonly path: string }
 	| { readonly kind: "new"; readonly path: string; readonly listing: Listed; readonly replaced: boolean };

@@ -34,7 +34,7 @@ function messageContent(message: AgentMessage): EntryContent | undefined {
 }
 
 /** The text blocks of a content, joined. */
-export function fullText(content: EntryContent | undefined): string {
+function fullText(content: EntryContent | undefined): string {
 	if (content === undefined) return "";
 	if (typeof content === "string") return content;
 	let result = "";

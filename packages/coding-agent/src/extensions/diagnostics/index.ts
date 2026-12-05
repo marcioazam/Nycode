@@ -67,7 +67,7 @@ import {
 import { criarFio } from "./observability/wire-observer.ts";
 import { type Aba, PainelDiagnostico } from "./panel.ts";
 
-export { ATALHO, type Deps, DOCTOR, SINK } from "./base.ts";
+export { ATALHO, type Deps } from "./base.ts";
 
 export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	const env = deps.env ?? process.env;

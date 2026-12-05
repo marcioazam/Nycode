@@ -78,7 +78,7 @@ function buildLocalTools(cwd: string, allowedNames: ReadonlySet<string>): AgentT
 }
 
 /** Build `McpServerToolDefinition` wrappers over built-in local tools gated by `gateToolCall`. */
-export function createServeTools(options: { cwd: string; tools?: readonly string[] }): McpServerToolDefinition[] {
+function createServeTools(options: { cwd: string; tools?: readonly string[] }): McpServerToolDefinition[] {
 	const cwd = resolve(options.cwd);
 	const allowed = new Set(options.tools && options.tools.length > 0 ? options.tools : [...DEFAULT_SERVE_TOOLS]);
 	const host = buildGateHost(cwd);
@@ -127,7 +127,7 @@ export function createServeTools(options: { cwd: string; tools?: readonly string
 	});
 }
 
-export function createNycodeMcpStdioServer(options: ServeMcpOptions): StdioMcpServer {
+function createNycodeMcpStdioServer(options: ServeMcpOptions): StdioMcpServer {
 	const tools = createServeTools({
 		cwd: options.cwd,
 		...(options.tools !== undefined ? { tools: options.tools } : {}),

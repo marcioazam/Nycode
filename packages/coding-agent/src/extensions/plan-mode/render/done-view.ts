@@ -56,9 +56,9 @@ const lista = (ns: number[]): string =>
 const isAscii = (env: Env): boolean => Boolean(env.NYCODE_ASCII_ICONS) || env.TERM === "dumb" || env.TERM === "linux";
 const isNerd = (env: Env): boolean =>
 	!isAscii(env) && (env.NYCODE_NERD_FONT === "1" || env.TERM === "xterm-kitty" || Boolean(env.KITTY_WINDOW_ID));
-export const planGlyph = (env: Env = process.env): string => (isAscii(env) ? "^" : isNerd(env) ? "\ueb9d" : "◈");
-export const warnGlyph = (env: Env = process.env): string => (isAscii(env) ? "!" : isNerd(env) ? "\uf421" : "▲");
-export const glyphGap = (env: Env = process.env): string =>
+const planGlyph = (env: Env = process.env): string => (isAscii(env) ? "^" : isNerd(env) ? "\ueb9d" : "◈");
+const warnGlyph = (env: Env = process.env): string => (isAscii(env) ? "!" : isNerd(env) ? "\uf421" : "▲");
+const glyphGap = (env: Env = process.env): string =>
 	!isAscii(env) && (env.TERM === "xterm-kitty" || Boolean(env.KITTY_WINDOW_ID)) ? "  " : " ";
 
 export function renderDoneTags(

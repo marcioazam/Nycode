@@ -21,7 +21,7 @@ const INSTRUCTION_FILES_MODES = new Set<InstructionFilesMode>([
 ]);
 
 /** Tolerant parser for InstructionFilesMode values from env or settings. */
-export function parseInstructionFilesMode(raw: unknown): InstructionFilesMode | undefined {
+function parseInstructionFilesMode(raw: unknown): InstructionFilesMode | undefined {
 	if (typeof raw !== "string") return undefined;
 	const normalized = raw.trim().toLowerCase() as InstructionFilesMode;
 	return INSTRUCTION_FILES_MODES.has(normalized) ? normalized : undefined;

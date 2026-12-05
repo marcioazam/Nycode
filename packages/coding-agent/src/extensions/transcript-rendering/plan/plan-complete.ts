@@ -29,8 +29,8 @@ type Bloco = { type?: string; text?: string };
 export type Pronto = { ok: boolean; rotulo: string; arquivo?: string | undefined; problemas: string[] };
 export type ProntoEstado = { uiPronto?: Pronto };
 
-export const CASCATA_ATRASO_MS = 80;
-export const CASCATA_MS = 300;
+const CASCATA_ATRASO_MS = 80;
+const CASCATA_MS = 300;
 const ease = (x: number) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
 
 /** Estado e arquivo a partir do texto cru do tool. */

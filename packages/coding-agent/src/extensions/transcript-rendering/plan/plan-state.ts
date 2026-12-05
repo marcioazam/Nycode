@@ -6,7 +6,7 @@
  */
 import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 
-export type Etapa = { text: string; completed: boolean };
+type Etapa = { text: string; completed: boolean };
 export type Estado = "executando" | "concluido" | "encerrado";
 export type Plano = { etapas: Etapa[]; total?: number; estado: Estado };
 type Entrada = Record<string, unknown>;

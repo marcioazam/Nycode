@@ -19,7 +19,7 @@ const KINDS: Record<number, FileKind> = { 102: "file", 100: "directory", 108: "s
  * The entries of a `listFiles` payload: records of a kind byte, the UTF-8 path, and a NUL. Records of an unknown kind
  * and a tail without its NUL are left out.
  */
-export function parseFileListing(payload: Uint8Array): FileListEntry[] {
+function parseFileListing(payload: Uint8Array): FileListEntry[] {
 	const entries: FileListEntry[] = [];
 	const bytes = Buffer.from(payload.buffer, payload.byteOffset, payload.length);
 	for (let start = 0; start < bytes.length; ) {

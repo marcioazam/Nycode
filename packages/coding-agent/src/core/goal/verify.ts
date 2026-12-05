@@ -18,8 +18,8 @@ export type VerifyOutcome =
 	| { kind: "passed"; durationMs: number; outputExcerpt: string }
 	| { kind: "failed"; exitCode: number | null; timedOut: boolean; outputExcerpt: string };
 
-export const VERIFY_TIMEOUT_MS = 5 * 60_000;
-export const VERIFY_OUTPUT_CAP = 16 * 1024;
+const VERIFY_TIMEOUT_MS = 5 * 60_000;
+const VERIFY_OUTPUT_CAP = 16 * 1024;
 const STORE = "goal-verify-trust.json";
 
 const storePath = (agentDir: string): string => join(agentDir, STORE);

@@ -23,7 +23,7 @@ export interface UiTheme {
 	bold(text: string): string;
 }
 
-export const MAX_ROWS = 10;
+const MAX_ROWS = 10;
 export const ARM_MS = 2_000;
 
 const SUPERSCRIPT = ["⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"];
@@ -44,7 +44,7 @@ const COL_TOKENS = 10;
 const COL_COST = 7;
 const STAT_SEP = " | ";
 
-export function formatStats(row: Pick<FleetRow, "elapsedMs" | "contextTokens" | "cost">): {
+function formatStats(row: Pick<FleetRow, "elapsedMs" | "contextTokens" | "cost">): {
 	elapsed: string;
 	tokens: string;
 	cost: string;
@@ -141,14 +141,14 @@ interface DegreeStyle {
 	badge: string;
 }
 
-export function degreeStyle(depth: number): DegreeStyle {
+function degreeStyle(depth: number): DegreeStyle {
 	if (depth <= 1) return { glyph: "○", name: "text", activity: "muted", badge: "" };
 	if (depth === 2) return { glyph: "◦", name: "muted", activity: "dim", badge: "²" };
 	return { glyph: "·", name: "dim", activity: "dim", badge: superscript(depth) };
 }
 
 /** Activity text and color: the run's state overrides the activity once it finished. */
-export function activityOf(row: FleetRow, style: DegreeStyle): { text: string; color: string } {
+function activityOf(row: FleetRow, style: DegreeStyle): { text: string; color: string } {
 	if (row.state === "done") return { text: "✓ done", color: "success" };
 	if (row.state === "failed") return { text: `✗ ${singleLine(row.error || "") || "failed"}`, color: "error" };
 	if (row.state === "cancelled") return { text: "■ stopped", color: "warning" };

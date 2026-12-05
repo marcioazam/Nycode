@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getExportTemplateDir } from "../../config.ts";
 
-export const EXPORT_TEMPLATE_CSS_PARTS = ["styles/layout-and-sidebar.css", "styles/messages-and-content.css"] as const;
+const EXPORT_TEMPLATE_CSS_PARTS = ["styles/layout-and-sidebar.css", "styles/messages-and-content.css"] as const;
 
-export const EXPORT_TEMPLATE_JS_PARTS = [
+const EXPORT_TEMPLATE_JS_PARTS = [
 	"scripts/01-data-and-tree.js",
 	"scripts/02-filters-and-format.js",
 	"scripts/03-rendering.js",

@@ -38,7 +38,7 @@ import {
 } from "./run-state.ts";
 
 /** A state as the checks compare it: its kind, cause, error code and message, details. */
-export function stateKey(state: RefState): string {
+function stateKey(state: RefState): string {
 	if (state.kind === "failed") {
 		const { kind, error } = state.cause;
 		return `failed ${kind} ${error.code} ${error.message} ${JSON.stringify(error.details ?? null)}`;
@@ -177,7 +177,7 @@ export function compareAll(state: Run): Omit<Failure, "step"> | undefined {
  * A reference's state checks: one object per read while nothing changes (a native watch and React's external store
  * compare by identity), the getter agreeing with the watch's last value, and the violations its watch found.
  */
-export function stateChecks(held: Followed): Omit<Failure, "step"> | undefined {
+function stateChecks(held: Followed): Omit<Failure, "step"> | undefined {
 	if (held.violations.length > 0) return { category: "invariant", message: `${held.label}: ${held.violations[0]}` };
 	const state = held.ref.state.value;
 	const key = stateKey(state);
@@ -196,7 +196,7 @@ export function stateChecks(held: Followed): Omit<Failure, "step"> | undefined {
 }
 
 /** A keyed consumer against the model: live while bound, else waiting; plain members and key watches as last bound. */
-export function keyedCheck(spec: Case, held: KeyedHeld): Omit<Failure, "step"> | undefined {
+function keyedCheck(spec: Case, held: KeyedHeld): Omit<Failure, "step"> | undefined {
 	const state = held.ref.state.value;
 	const status = state.kind === "failed" ? state.cause.kind : state.kind;
 	const want = held.bound ? "live" : "waiting";
@@ -225,7 +225,7 @@ export function keyedCheck(spec: Case, held: KeyedHeld): Omit<Failure, "step"> |
 }
 
 /** The factory pin of key "a" at v1 reads its last bound value (a pin re-pins on each new instance, §7). */
-export function pinnedCheck(state: Run): Omit<Failure, "step"> | undefined {
+function pinnedCheck(state: Run): Omit<Failure, "step"> | undefined {
 	const pinned = state.pinned;
 	if (pinned === undefined || pinned.memory === undefined || pinned.ref.state.value.kind !== "live") return undefined;
 	const n = (pinned.ref.n as { value: string }).value;
@@ -237,7 +237,7 @@ export function pinnedCheck(state: Run): Omit<Failure, "step"> | undefined {
 }
 
 /** The provider's object for each principal lives exactly while the model says (`Probe`: its admission's request). */
-export function objectsCheck(state: Run): Omit<Failure, "step"> | undefined {
+function objectsCheck(state: Run): Omit<Failure, "step"> | undefined {
 	for (const who of ["server", "owner"] as const) {
 		const lives = objectLives(state.spec, state.world, state.consumers.values(), who);
 		const open = (state.shared.probes.get(who) ?? 0) > 0;
@@ -254,7 +254,7 @@ export function objectsCheck(state: Run): Omit<Failure, "step"> | undefined {
  * Every reference waiting unbound is on its host's clock (reported `unbound_long` after 5 s): at least one wait per
  * same-host consumer and per version held over the link (references of one version share a hold).
  */
-export function waitsCheck(state: Run): Omit<Failure, "step"> | undefined {
+function waitsCheck(state: Run): Omit<Failure, "step"> | undefined {
 	const { spec, world } = state;
 	let waiting = 0;
 	const linkVersions = new Set<number>();
@@ -274,7 +274,7 @@ export function waitsCheck(state: Run): Omit<Failure, "step"> | undefined {
 }
 
 /** What a reference shows now, in the model's terms (an identity change of a member is a violation). */
-export function observe(spec: Case, held: Held): View {
+function observe(spec: Case, held: Held): View {
 	const state = held.ref.state.value;
 	const status = state.kind === "failed" ? state.cause.kind : state.kind;
 	const members: Record<string, MemberView> = {};
@@ -309,7 +309,7 @@ export function observe(spec: Case, held: Held): View {
 }
 
 /** The first field of `seen` that is not what `expected` says, by category; `*` matches any code. */
-export function differs(expected: View, seen: View): string | undefined {
+function differs(expected: View, seen: View): string | undefined {
 	if (expected.status !== seen.status) return "status";
 	if (expected.granted.join() !== seen.granted.join()) return "granted";
 	for (const [member, want] of Object.entries(expected.members)) {
@@ -373,6 +373,6 @@ export async function callResult(call: Promise<unknown>): Promise<Outcome> {
 	}
 }
 
-export function codeOf(error: unknown): string {
+function codeOf(error: unknown): string {
 	return (error as { code?: string })?.code ?? String(error);
 }

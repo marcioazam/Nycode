@@ -105,7 +105,7 @@ export class HostDataGate {
 }
 
 /** What a host data operation needs of a live object. */
-export type HostDataObject = {
+type HostDataObject = {
 	readonly identity: string;
 	/** The object's type: the owner of its documents and tables in the store. */
 	readonly owner: string;

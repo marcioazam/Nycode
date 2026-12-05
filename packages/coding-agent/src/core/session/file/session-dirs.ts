@@ -5,7 +5,7 @@ import { normalizePath, pathsEqual, resolvePath } from "../../../fs/paths.ts";
 import { encodeLegacySessionDirName, encodeSessionDirName } from "../../cwd-switch/finders.ts";
 
 /** Session directories hold transcripts: owner-only, like the files in them. */
-export const SESSION_DIR_MODE = 0o700;
+const SESSION_DIR_MODE = 0o700;
 
 export function ensureSessionDir(dir: string): void {
 	if (!existsSync(dir)) mkdirSync(dir, { recursive: true, mode: SESSION_DIR_MODE });
@@ -29,7 +29,7 @@ export function getDefaultSessionDir(cwd: string, agentDir: string = getDefaultA
 }
 
 /** The pre-encoding-change directory of `cwd`, still read for sessions created by older versions. */
-export function getLegacySessionDirPath(cwd: string, agentDir: string = getDefaultAgentDir()): string {
+function getLegacySessionDirPath(cwd: string, agentDir: string = getDefaultAgentDir()): string {
 	return join(resolvePath(agentDir), "sessions", encodeLegacySessionDirName(resolvePath(cwd)));
 }
 

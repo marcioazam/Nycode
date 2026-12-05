@@ -1,7 +1,7 @@
 // Queue edits behind the send-now keys: drop the chosen (or last) queued message, edit the chosen one, move the choice.
 // The agent queues are read structurally (private fields of the core); an unknown shape refuses and removes nothing.
 
-export interface QueuedMessage {
+interface QueuedMessage {
 	role?: string;
 	content?: unknown;
 }
@@ -48,7 +48,7 @@ interface Target {
 // view (extensions/queued-messages) through this global; undefined = none (the keys act on the last one).
 const SEL = "__piFilaSel";
 const globals = globalThis as { __piFilaSel?: number };
-export const getSel = (): number | undefined => (Number.isInteger(globals[SEL]) ? globals[SEL] : undefined);
+const getSel = (): number | undefined => (Number.isInteger(globals[SEL]) ? globals[SEL] : undefined);
 const setSel = (i: number | undefined) => {
 	if (i === undefined) delete globals[SEL];
 	else globals[SEL] = i;

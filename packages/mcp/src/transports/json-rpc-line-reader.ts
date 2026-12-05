@@ -2,8 +2,8 @@ import { type JsonRpcMessage, parseJsonRpcMessage } from "../protocol/jsonrpc.ts
 import { DEFAULT_MAX_MESSAGE_BYTES } from "./transport.ts";
 
 const DEFAULT_MAX_STDERR_BYTES = 64 * 1024;
-export const DEFAULT_MAX_CONSECUTIVE_PROTOCOL_ERRORS = 50;
-export const DEFAULT_MAX_OVERSIZED_DROP_BYTES = 32 * 1024 * 1024;
+const DEFAULT_MAX_CONSECUTIVE_PROTOCOL_ERRORS = 50;
+const DEFAULT_MAX_OVERSIZED_DROP_BYTES = 32 * 1024 * 1024;
 
 export interface JsonRpcLineReaderOptions {
 	maxMessageBytes?: number | undefined;

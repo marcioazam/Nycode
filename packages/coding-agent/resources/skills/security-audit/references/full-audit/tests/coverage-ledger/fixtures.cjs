@@ -127,4 +127,4 @@ function archivedAttempt(overrides = {}) {
 }
 
 
-module.exports = { assert, fs, os, path, test, validatorPath, CLI_TIMEOUT_MS, HOSTILE_CLI_TIMEOUT_MS, HAS_SAFE_INPUT_OPEN, unit, errorsFor, runCli, cliOutput, TERMINAL_CONTROL_PAYLOAD, TERMINAL_CONTROL_BYTES, assertNoInjectedControlBytes, sourceCheck, localCheck, archivedAttempt, LIMITS, canonicalCoverageId, encodeCanonicalRef, isSafeAgentId, isSafeRelativePath, preflightJsonText, validateDocument, spawnSync };
+module.exports = { assert, fs, os, path, test, validatorPath, CLI_TIMEOUT_MS, HOSTILE_CLI_TIMEOUT_MS, HAS_SAFE_INPUT_OPEN, unit, errorsFor, runCli, cliOutput, TERMINAL_CONTROL_PAYLOAD, assertNoInjectedControlBytes, sourceCheck, localCheck, archivedAttempt, LIMITS, canonicalCoverageId, encodeCanonicalRef, isSafeAgentId, isSafeRelativePath, preflightJsonText, spawnSync };

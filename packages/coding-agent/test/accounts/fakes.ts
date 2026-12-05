@@ -184,7 +184,7 @@ export function makeAuthContext(envMap: Record<string, string | undefined> = {},
 	};
 }
 
-export type RegisteredFakeCommand = {
+type RegisteredFakeCommand = {
 	description?: string;
 	getArgumentCompletions?: (prefix: string) => Array<{ value: string; label: string }> | null;
 	handler: (args: string, ctx: ExtensionContext) => Promise<void> | void;

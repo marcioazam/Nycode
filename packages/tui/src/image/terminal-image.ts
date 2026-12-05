@@ -1,14 +1,12 @@
 // Public entry point for terminal images: capabilities, Kitty and iTerm2 encoding, dimensions and text fallback.
 
 export {
-	calculateImageCellSize,
 	calculateImageRows,
 	getGifDimensions,
 	getImageDimensions,
 	getJpegDimensions,
 	getPngDimensions,
 	getWebpDimensions,
-	type ImageCellSize,
 	type ImageDimensions,
 } from "./image-dimensions.ts";
 export { hyperlink, imageFallback, isSafeHyperlinkTarget } from "./image-fallback.ts";
@@ -20,7 +18,6 @@ export {
 	encodeITerm2,
 	encodeKitty,
 	getImageLineExtent,
-	type ImageLineExtent,
 	type ImageRenderOptions,
 	isImageLine,
 	renderImage,
@@ -32,8 +29,6 @@ export {
 	getKittyImagePlacement,
 	getKittyImagePlacementRows,
 	getMaxKittyImageRows,
-	type KittyImageMetadata,
-	type KittyImagePlacement,
 	registerKittyImageMetadata,
 } from "./kitty-image-metadata.ts";
 export {

@@ -51,10 +51,10 @@ export type RoutineOwner = {
 export type OnHandler<T, C extends Ctx = Ctx> = (call: WatchValueCall<T>, ctx: C) => void | Promise<void>;
 
 /** A JSON watch's value call: what an `on` handler gets. */
-export type WatchValueCall<T> = Extract<WatchCall<T>, { readonly kind: "value" }>;
+type WatchValueCall<T> = Extract<WatchCall<T>, { readonly kind: "value" }>;
 
 /** A native watch's value call. */
-export type NativeWatchValueCall<T> = Extract<NativeWatchCall<T>, { readonly kind: "value" }>;
+type NativeWatchValueCall<T> = Extract<NativeWatchCall<T>, { readonly kind: "value" }>;
 
 /** A routine's handler of a native source: the value call (the value) and the call's ctx. */
 export type OnNativeHandler<T, C extends Ctx = Ctx> = (call: NativeWatchValueCall<T>, ctx: C) => void | Promise<void>;

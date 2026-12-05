@@ -15,10 +15,10 @@ export const MAX_FILE_BYTES = 128 * 1024 * 1024;
 export const MAX_PROMPTS = 5000;
 
 export type Scope = "sessão" | "projeto" | "todas";
-export const SCOPES: Scope[] = ["sessão", "projeto", "todas"];
+const SCOPES: Scope[] = ["sessão", "projeto", "todas"];
 
 /** Entrada de sessão como o histórico a lê: SessionEntry do core ou uma linha de JSONL (fronteira de confiança). */
-export interface EntryLike {
+interface EntryLike {
 	type?: string;
 	timestamp?: string;
 	message?: MessageLike;
@@ -30,7 +30,7 @@ interface MessageLike {
 }
 
 /** Texto de uma mensagem de usuário (string ou blocos text); undefined se não for de usuário. */
-export function messageText(m: MessageLike | undefined): string | undefined {
+function messageText(m: MessageLike | undefined): string | undefined {
 	if (m?.role !== "user") return undefined;
 	if (typeof m.content === "string") return m.content;
 	if (!Array.isArray(m.content)) return undefined;
@@ -46,7 +46,7 @@ export interface Prompt {
 }
 
 /** Instante (ms) de uma entrada de sessão: `message.timestamp` (ms) ou `timestamp` ISO da entrada; undefined se não houver. */
-export function entryTime(o: EntryLike | undefined): number | undefined {
+function entryTime(o: EntryLike | undefined): number | undefined {
 	const ms = typeof o?.message?.timestamp === "number" ? o.message.timestamp : Date.parse(o?.timestamp ?? "");
 	return Number.isFinite(ms) ? ms : undefined;
 }
@@ -116,7 +116,7 @@ interface CacheEntry {
 	prompts: Prompt[];
 }
 export type PromptCache = Map<string, CacheEntry>;
-export const defaultCache: PromptCache = new Map();
+const defaultCache: PromptCache = new Map();
 
 interface FileInfo {
 	path: string;

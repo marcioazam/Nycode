@@ -45,7 +45,7 @@ export function conversationKey(id: ConversationId): string {
 }
 
 /** An entry record. */
-export function entryKey(id: EntryId): string {
+function entryKey(id: EntryId): string {
 	return `entry:${id}`;
 }
 
@@ -55,12 +55,12 @@ export function appendKey(id: ConversationId): string {
 }
 
 /** A submission record. */
-export function submissionKey(id: SubmissionId): string {
+function submissionKey(id: SubmissionId): string {
 	return `sub:${id}`;
 }
 
 /** The submission a conversation's request ID names. */
-export function requestKey(conversationId: ConversationId, requestId: string): string {
+function requestKey(conversationId: ConversationId, requestId: string): string {
 	return `req:${conversationId}:${requestId}`;
 }
 

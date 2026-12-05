@@ -99,7 +99,7 @@ export function pluginCommands(plugins: InstalledPlugin[]): DiscoveredCommand[] 
 }
 
 /** Claude's replacement text for a `!` span it refuses to execute. */
-export const SHELL_DISABLED_PLACEHOLDER = "[shell command execution disabled by policy]";
+const SHELL_DISABLED_PLACEHOLDER = "[shell command execution disabled by policy]";
 
 export type CommandPlugin = NonNullable<DiscoveredCommand["plugin"]>;
 

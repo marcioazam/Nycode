@@ -39,19 +39,6 @@ import { createRpcCommandHandler, rpcError, rpcSuccess } from "./server/command-
 import { createExtensionUiBridge } from "./server/extension-ui-bridge.ts";
 
 // Re-export types for consumers
-export type {
-	RpcCommand,
-	RpcContextUsageBreakdown,
-	RpcControlCancelRequest,
-	RpcControlRequest,
-	RpcControlResponse,
-	RpcExtensionUIRequest,
-	RpcExtensionUIResponse,
-	RpcInitializeData,
-	RpcPromptErrorEvent,
-	RpcResponse,
-	RpcSessionState,
-} from "./rpc-types.ts";
 
 // Commands that replace the session; they run one at a time and later commands wait for them.
 const SESSION_SWITCH_COMMANDS: ReadonlySet<string> = new Set(["new_session", "switch_session", "fork", "clone"]);

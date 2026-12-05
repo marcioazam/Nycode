@@ -46,7 +46,7 @@ export type CheckResult =
 export const VIEW_AT: unique symbol = Symbol("chord.cache.viewAt");
 
 /** A cache or read handle a check reads: its view through the group in `transaction`, valid while `scope` is open. */
-export type Viewable = { [VIEW_AT](transaction: SqliteExecutor, scope: CheckScope): unknown };
+type Viewable = { [VIEW_AT](transaction: SqliteExecutor, scope: CheckScope): unknown };
 
 /**
  * Stages `check` in the commit's first phase (before its writes): it runs with a `read` of the step, valid only while

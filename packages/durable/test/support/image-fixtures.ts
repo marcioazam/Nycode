@@ -30,7 +30,7 @@ export function blocks(
 }
 
 /** RGBA pixels of a `width` by `height` image: red, with a green top-left pixel. */
-export function pixels(width: number, height: number): Uint8Array {
+function pixels(width: number, height: number): Uint8Array {
 	const rgba = new Uint8Array(width * height * 4);
 	for (let index = 0; index < width * height; index++) rgba.set([255, 0, 0, 255], index * 4);
 	rgba.set([0, 255, 0, 255], 0);

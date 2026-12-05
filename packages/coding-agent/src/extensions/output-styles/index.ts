@@ -73,7 +73,7 @@ export function parseStyle(content: string, fallbackName: string): OutputStyle {
 /** Claude's `force-for-plugin` (plugin output styles only): the first loaded style
  * carrying it applies automatically, overriding the outputStyle setting. The
  * caller passes only plugin-loaded styles. */
-export function forcedPluginStyle(styles: OutputStyle[]): OutputStyle | undefined {
+function forcedPluginStyle(styles: OutputStyle[]): OutputStyle | undefined {
 	return styles.find((style) => style.forceForPlugin);
 }
 
@@ -84,17 +84,17 @@ export function forcedPluginStyle(styles: OutputStyle[]): OutputStyle | undefine
 /** The last line of Nycode's default coding instructions. Everything after it (append
  * text, project context, skills, cwd, other extensions' additions) survives a style
  * replacement. Tracks Nycode's dist/core/prompts/system-prompt.js; a canary test pins it. */
-export const CODING_BASE_MARKER =
+const CODING_BASE_MARKER =
 	"- Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.";
 /** The same line on hosts before upstream 1.5, which peerDependencies still admit. */
-export const LEGACY_CODING_BASE_MARKER =
+const LEGACY_CODING_BASE_MARKER =
 	"- Always read Nycode .md files completely and follow links to related docs (e.g., tui.md for TUI API details)";
 
 function styleText(style: OutputStyle): string {
 	return `## Output Style: ${style.name}\n\n${style.body}`;
 }
 
-export const DEFAULT_STYLE_NAME = "Default";
+const DEFAULT_STYLE_NAME = "Default";
 
 /** Apply a style per Claude semantics: replace the coding instructions unless the
  * style keeps them; fall back to appending when the marker is absent. */
@@ -114,7 +114,7 @@ export function applyStyle(systemPrompt: string, style: OutputStyle): string {
  * directory is included only for trusted projects, since its style body is injected
  * verbatim into the system prompt.
  */
-export function styleDirs(cwd: string, trusted: boolean): string[] {
+function styleDirs(cwd: string, trusted: boolean): string[] {
 	const dirs = [path.join(userConfigDir(), "output-styles")];
 	// Claude loads every .claude/output-styles between cwd and the repository root, using
 	// the one closest to cwd for a name clash. loadStyles keys by name and later dirs win,
@@ -129,7 +129,7 @@ export function styleDirs(cwd: string, trusted: boolean): string[] {
  * default scan (Claude Code semantics). Plugins are user-installed, so user scope
  * alone decides; they rank below the user's and project's own styles.
  */
-export function pluginStyleDirs(home: string): string[] {
+function pluginStyleDirs(home: string): string[] {
 	return installedPlugins(home).flatMap((plugin) => {
 		const declared = plugin.manifest.outputStyles;
 		const dirs = Array.isArray(declared) ? declared : [typeof declared === "string" ? declared : "output-styles"];
@@ -159,7 +159,7 @@ function readStyleFile(dir: string, entry: string): OutputStyle | undefined {
 }
 
 /** All output styles, project entries overriding user entries of the same name. */
-export function loadStyles(dirs: string[]): OutputStyle[] {
+function loadStyles(dirs: string[]): OutputStyle[] {
 	const byName = new Map<string, OutputStyle>();
 	for (const dir of dirs) {
 		let entries: string[];
@@ -183,7 +183,7 @@ export function settingsFiles(cwd: string, home: string, trusted: boolean): stri
 }
 
 /** The managed `outputStyle` override when set in managed-settings.json (non-empty string). */
-export function readManagedStyleName(managed: Record<string, unknown> = readManagedSettings()): string | undefined {
+function readManagedStyleName(managed: Record<string, unknown> = readManagedSettings()): string | undefined {
 	if (typeof managed.outputStyle !== "string") return undefined;
 	const trimmed = managed.outputStyle.trim();
 	return trimmed.length > 0 ? trimmed : undefined;
@@ -204,7 +204,7 @@ export function readActiveStyleName(
 	return name;
 }
 
-export function styleForName(styles: OutputStyle[], name: string | undefined): OutputStyle | undefined {
+function styleForName(styles: OutputStyle[], name: string | undefined): OutputStyle | undefined {
 	if (!name || name.toLowerCase() === DEFAULT_STYLE_NAME.toLowerCase()) return undefined;
 	return styles.find((style) => style.name === name);
 }

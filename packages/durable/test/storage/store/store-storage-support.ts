@@ -8,7 +8,7 @@ import { StoreStorage } from "../../../src/storage/store/index.ts";
 import type { Storage } from "../../../src/storage/types.ts";
 
 /** The owner name the test storages use. */
-export const TEST_OWNER = "durable.test";
+const TEST_OWNER = "durable.test";
 
 /** A `StoreStorage` on a store over the SQLite file at `path` (`:memory:` too) whose `close` closes the store too. */
 export async function openStoreStorage(path: string, options: NodeSqliteDatabaseOptions = {}): Promise<Storage> {

@@ -14,11 +14,11 @@ import type {
 	SessionWritesLostEvent,
 } from "./types.ts";
 
-export const DEFAULT_MAX_BATCH_ENTRIES = 500;
-export const DEFAULT_MAX_BATCH_BYTES = 1024 * 1024; // 1 MiB
-export const DEFAULT_MAX_ATTEMPTS = 3;
+const DEFAULT_MAX_BATCH_ENTRIES = 500;
+const DEFAULT_MAX_BATCH_BYTES = 1024 * 1024; // 1 MiB
+const DEFAULT_MAX_ATTEMPTS = 3;
 export const DEFAULT_RETRY_DELAYS_MS: readonly number[] = [200, 800];
-export const DEFAULT_ATTEMPT_TIMEOUT_MS = 60_000;
+const DEFAULT_ATTEMPT_TIMEOUT_MS = 60_000;
 
 export interface TranscriptMirrorBatcherOptions {
 	readonly store: SessionStore;

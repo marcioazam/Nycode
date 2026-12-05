@@ -55,7 +55,7 @@ export const Sessions = defineTable("sessions", {
 	},
 	exposes: SessionColumns,
 });
-export const TeamSessions = defineColumns("club.team-sessions", {
+const TeamSessions = defineColumns("club.team-sessions", {
 	columns: { team: str(), session: str() },
 	key: ["team", "session"],
 	indexes: { ofSession: ["session"] },
@@ -67,7 +67,7 @@ export const Teams = defineTable("teams", {
 	indexes: { of_session: ["session"] },
 	exposes: TeamSessions,
 });
-export const ShareColumns = defineColumns("people.shares", {
+const ShareColumns = defineColumns("people.shares", {
 	columns: { person: str(), session: str() },
 	key: ["person", "session"],
 	indexes: { ofSession: ["session"] },
@@ -80,7 +80,7 @@ export const Shares = defineTable("shares", {
 	exposes: ShareColumns,
 });
 // A pin's session is no key column: an `update` or a replacing `put` re-points it.
-export const PinColumns = defineColumns("pins.columns", {
+const PinColumns = defineColumns("pins.columns", {
 	columns: { id: int(), person: str(), session: str() },
 	key: ["id"],
 	indexes: { ofSession: ["session"] },
@@ -92,7 +92,7 @@ export const Pins = defineTable("pins", {
 	indexes: { of_session: ["session"] },
 	exposes: PinColumns,
 });
-export const Notes = defineTable("notes", {
+const Notes = defineTable("notes", {
 	version: 1,
 	columns: { id: int(), person: str(), session: opt(str()), at: int() },
 	key: ["id"],
@@ -101,12 +101,12 @@ export const Notes = defineTable("notes", {
 
 const SESSIONS = Array.from({ length: 24 }, (_, index) => `s${String(index).padStart(2, "0")}`);
 export const PERSONS = ["anna", "ben", "cleo"];
-export const TEAMS = ["u10", "u12", "u14"];
-export const APPS = ["club", "family"];
-export const STATES = ["working", "waiting", "idle"];
+const TEAMS = ["u10", "u12", "u14"];
+const APPS = ["club", "family"];
+const STATES = ["working", "waiting", "idle"];
 
 /** What a person may see: the family's public sessions and their own, the club's by team, and what is shared. */
-export function conditionOf(person: string, teams: readonly string[]): WhereNode {
+function conditionOf(person: string, teams: readonly string[]): WhereNode {
 	const s = SessionColumns.refs;
 	return compile(
 		SessionColumns,
@@ -133,7 +133,7 @@ export type Shape = {
 };
 
 /** The reads of the slice's screens (slice 14 §8), by name: each a query and how much of it is read. */
-export function shapes(): Shape[] {
+function shapes(): Shape[] {
 	const anna = conditionOf("anna", ["u10", "u12"]);
 	const ben = conditionOf("ben", ["u14"]);
 	const first = (limit: number): ReadKind => ({ kind: "rows", range: { limit } });

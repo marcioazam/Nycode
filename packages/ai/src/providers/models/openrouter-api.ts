@@ -15,7 +15,7 @@ export interface OpenRouterPricing {
  * A conditional price. `min_prompt_tokens` selects prompt-length pricing; `utc_*` fields select
  * time-of-day or weekday pricing. Missing rates keep the base price.
  */
-export interface OpenRouterPricingOverride {
+interface OpenRouterPricingOverride {
 	min_prompt_tokens?: number;
 	utc_start?: number;
 	utc_end?: number;

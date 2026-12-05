@@ -12,7 +12,7 @@ const EXCLUDED_STOP_REASONS: ReadonlySet<AssistantMessage["stopReason"]> = new S
 const MISSING_RESULT_TEXT = "Tool result unavailable: history ends before this call completed.";
 
 /** Head marker and newest visible entry that fix one committed context range. */
-export type ContextBounds = {
+type ContextBounds = {
 	readonly head: (EntryRecord & { readonly head: EntryId }) | undefined;
 	readonly tail: EntryId;
 };
@@ -23,7 +23,7 @@ export type ContextBounds = {
  * on the Session line; entries at or below the tail are immutable, so `deriveContext()` can then scan them off the
  * line.
  */
-export async function captureContextBounds(
+async function captureContextBounds(
 	session: SessionImpl,
 	storage: Storage,
 	conversationId: ConversationId,
@@ -148,7 +148,7 @@ export async function readContext(
  * H = newest visible head marker; the range runs from `H.head` (or transcript start) through the tail. Per target,
  * the newest edit in the range wins. Context entries are H followed by the range's non-head entries.
  */
-export async function deriveContext(
+async function deriveContext(
 	storage: Storage,
 	conversationId: ConversationId,
 	bounds: ContextBounds | undefined,

@@ -56,8 +56,8 @@ export function frames(theme: Fg, motion: boolean): string[] {
 }
 
 // ── travamento (P05) ─────────────────────────────────────────────────────────
-export const TRAVA_MS = 10_000; // sem evento do modelo nem tool rodando há 10 s
-export const TRAVA_COR_MS = 2_000; // o spinner vai de azul a âmbar em 2 s
+const TRAVA_MS = 10_000; // sem evento do modelo nem tool rodando há 10 s
+const TRAVA_COR_MS = 2_000; // o spinner vai de azul a âmbar em 2 s
 /** Quanto do âmbar entra no spinner (0 a 1, em 10 passos); `reduzido` troca direto. */
 export const travaMistura = (quietoMs: number, env: Env = process.env): number => {
 	if (quietoMs < TRAVA_MS) return 0;
@@ -89,8 +89,8 @@ export const DICAS = [
 	"ctrl+t mostra a lista de tarefas",
 	"shift+tab troca o modo de permissão",
 ];
-export const DICA_APOS_MS = 5_000;
-export const DICA_TROCA_MS = 8_000;
+const DICA_APOS_MS = 5_000;
+const DICA_TROCA_MS = 8_000;
 export const dicaDe = (decorridoMs: number): string =>
 	decorridoMs < DICA_APOS_MS ? "" : DICAS[Math.floor((decorridoMs - DICA_APOS_MS) / DICA_TROCA_MS) % DICAS.length]!;
 
@@ -103,7 +103,7 @@ export const tokensTexto = (exatos: number, estimados: number): string =>
 
 const DICAS_CHAVE = Symbol.for("nycode:dicas");
 /** Turno sem resposta há TRAVA_MS: a cápsula do composer (ui/editor.ts) fica âmbar. */
-export const TRAVADO_CHAVE = Symbol.for("nycode:travado");
+const TRAVADO_CHAVE = Symbol.for("nycode:travado");
 const marcaTravado = (v: boolean) => {
 	(globalThis as Record<symbol, unknown>)[TRAVADO_CHAVE] = v;
 };

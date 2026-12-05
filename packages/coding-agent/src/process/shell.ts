@@ -275,7 +275,7 @@ export function getPowerShellConfig(): ShellConfig {
 	return { shell, args: [...POWERSHELL_ARGS] };
 }
 
-export const NON_INTERACTIVE_ENV_DEFAULTS: Readonly<Record<string, string>> = {
+const NON_INTERACTIVE_ENV_DEFAULTS: Readonly<Record<string, string>> = {
 	PAGER: "cat",
 	GIT_PAGER: "cat",
 };

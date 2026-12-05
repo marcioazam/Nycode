@@ -33,9 +33,9 @@ import {
 import { cancelBackgroundRun } from "../subagent/fleet/background.ts";
 import { MAX_LIVE, type RunRecord, type RunRegistry } from "./registry.ts";
 
-export const TERM_AFTER_MS = 7500;
-export const KILL_AFTER_MS = 2500;
-export const DEFAULT_RUN_MAX_LOG_BYTES = 1024 * 1024 * 1024; // 1 GiB
+const TERM_AFTER_MS = 7500;
+const KILL_AFTER_MS = 2500;
+const DEFAULT_RUN_MAX_LOG_BYTES = 1024 * 1024 * 1024; // 1 GiB
 const POLL_MS = 500;
 const LIVENESS_EVERY = 4; // polls: 2 s
 const MAX_READ = 1 << 20;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "vitest";
-import * as m from "../../../src/extensions/model-lock/index.ts";
+import montar from "../../../src/extensions/model-lock/index.ts";
 
 const SINK = Symbol.for("nycode:diag");
 const A = { provider: "p", id: "a" };
@@ -57,7 +57,7 @@ function cria(env: Record<string, string | undefined> = {}, modeloAtual: any = A
 			return estado.modelo;
 		},
 	};
-	m.montar(nycode, { env });
+	montar(nycode, { env });
 	const h = (n: string, ...a: any[]) => handlers.get(n)(...a);
 	return {
 		nycode,
@@ -294,7 +294,7 @@ test("reload: a instância nova troca o embrulho da antiga, sem empilhar", () =>
 		},
 	});
 	const handlers = new Map<string, any>();
-	m.montar(
+	montar(
 		{
 			on: (n: string, h: any) => handlers.set(n, h),
 			registerCommand: () => {},

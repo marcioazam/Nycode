@@ -2,7 +2,7 @@ import type { SessionTreeNode } from "../../../../../core/session/session-manage
 import { collectToolCall, type ToolCallInfo } from "./entry-text.ts";
 
 /** Gutter info: position (displayIndent where connector was) and whether to show │ */
-export interface GutterInfo {
+interface GutterInfo {
 	position: number; // displayIndent level where the connector was shown
 	show: boolean; // true = show │, false = show spaces
 }

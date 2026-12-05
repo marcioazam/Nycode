@@ -1,8 +1,6 @@
 import type { AssistantMessage, Usage } from "@nycode/ai";
 import type { AgentSessionEvent } from "../core/agent-session/agent-session-types.ts";
 
-export type { SessionWritesLostEvent } from "../core/session/store/types.ts";
-
 type WithoutPartial<T> = T extends { partial: unknown } ? Omit<T, "partial"> : T;
 
 type ToJsonAssistantMessageEvent<T> = T extends { type: "toolcall_start"; partial: unknown }
@@ -30,13 +28,13 @@ export interface SubagentMessageDeltaEvent {
 }
 
 /** Hook lifecycle events emitted in `stream-json` mode when `--include-hook-events` is active. */
-export interface HookStartedEvent {
+interface HookStartedEvent {
 	type: "hook_started";
 	hookEvent: string;
 	matcher?: string;
 }
 
-export interface HookResponseEvent {
+interface HookResponseEvent {
 	type: "hook_response";
 	hookEvent: string;
 	matcher?: string;
@@ -69,12 +67,6 @@ export interface PrintJsonResult {
 
 /** Session event shape emitted by the JSON and RPC stdout protocols. */
 export type JsonAgentSessionEvent = Exclude<AgentSessionEvent, { type: "message_update" }> | JsonMessageUpdateEvent;
-
-export type HeadlessStreamEvent =
-	| JsonAgentSessionEvent
-	| SubagentMessageDeltaEvent
-	| HookLifecycleEvent
-	| PrintJsonResult;
 
 type HeadlessEventHub = {
 	subagentListeners: Set<(event: SubagentMessageDeltaEvent) => void>;

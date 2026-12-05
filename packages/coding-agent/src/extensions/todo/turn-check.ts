@@ -13,7 +13,7 @@ import { readTodoTurnState, type TodoSyncItem } from "../_shared/events/plan-mod
 import { readTodoSyncEnabled } from "./stale-reminder.ts";
 import { isOpen, listChangedSince, modelOwnClosedWithoutStepAdvance, toStatus } from "./status.ts";
 
-export const TURN_CHECK_TYPE = "todo-turn-check";
+const TURN_CHECK_TYPE = "todo-turn-check";
 const MIN_CALLS = 3;
 const MAX_LISTED = 8;
 

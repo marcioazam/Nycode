@@ -6,7 +6,7 @@
 /** Custom message type the goal's transcript lines (kickoff, verdicts, check-ins) carry. */
 export const GOAL_MESSAGE = "goal";
 
-export type GoalResultState = "met" | "impossible" | "budget" | "paused";
+type GoalResultState = "met" | "impossible" | "budget" | "paused";
 
 export interface GoalResult {
 	state: GoalResultState;
@@ -14,8 +14,8 @@ export interface GoalResult {
 	iterations: number;
 }
 
-export const GOAL_IMPOSSIBLE_EXIT_CODE = 3;
-export const GOAL_BUDGET_EXIT_CODE = 6;
+const GOAL_IMPOSSIBLE_EXIT_CODE = 3;
+const GOAL_BUDGET_EXIT_CODE = 6;
 
 interface TranscriptMessage {
 	role: string;

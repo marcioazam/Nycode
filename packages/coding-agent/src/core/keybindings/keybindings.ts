@@ -212,7 +212,7 @@ function createAppKeybindings(platform: NodeJS.Platform, windowsKeybindings: boo
 const APP_KEYBINDINGS = createAppKeybindings(process.platform, useWindowsKeybindings());
 
 export type AppKeybinding = keyof typeof APP_KEYBINDINGS;
-export type AppKeybindings = { [K in AppKeybinding]: true };
+type AppKeybindings = { [K in AppKeybinding]: true };
 
 declare module "@nycode/tui" {
 	interface Keybindings extends AppKeybindings {}
@@ -413,4 +413,4 @@ export class KeybindingsManager extends TuiKeybindingsManager {
 	}
 }
 
-export type { Keybinding, KeyId, KeybindingsConfig };
+export type { KeyId, KeybindingsConfig };

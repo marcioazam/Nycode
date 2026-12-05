@@ -10,7 +10,7 @@ import type { JobError } from "../definition.ts";
 import type { AnyOutcome, BlockedReason, JobRun, Phase } from "../runs/run.ts";
 
 /** How a run failed, as stored: a thrown error in the wire format, an abort, the restart limit. */
-export type StoredJobError =
+type StoredJobError =
 	| { readonly kind: "threw"; readonly error: WireError }
 	| { readonly kind: "aborted"; readonly reason: "abort" | "reload" | "restart" }
 	| { readonly kind: "restart_limit"; readonly restarts: number };

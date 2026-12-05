@@ -5,7 +5,7 @@
 import type { HttpRequestInit } from "../_shared/web/web-transport.ts";
 
 /** One search hit, as web_search prints it. */
-export interface BackendResult {
+interface BackendResult {
 	title: string;
 	url: string;
 	snippet: string;

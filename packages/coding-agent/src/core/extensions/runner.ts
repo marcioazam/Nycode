@@ -91,15 +91,6 @@ import type {
 	UserBashEventResult,
 } from "./types.ts";
 
-export type {
-	ForkHandler,
-	NavigateTreeHandler,
-	NewSessionHandler,
-	ReloadHandler,
-	ShutdownHandler,
-	SwitchSessionHandler,
-} from "./runner/state.ts";
-
 export type ExtensionErrorListener = (error: ExtensionError) => void;
 
 /**

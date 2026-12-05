@@ -3,9 +3,9 @@
  * to avoid paying a cold prompt-cache write when the user returns.
  */
 
-export const DEFAULT_IDLE_COMPACT_MINUTES = 65;
-export const DEFAULT_IDLE_COMPACT_THRESHOLD_RATIO = 0.5;
-export const MIN_IDLE_COMPACT_ENV_TOKENS = 100_000;
+const DEFAULT_IDLE_COMPACT_MINUTES = 65;
+const DEFAULT_IDLE_COMPACT_THRESHOLD_RATIO = 0.5;
+const MIN_IDLE_COMPACT_ENV_TOKENS = 100_000;
 export const IDLE_COMPACTED_NOTICE = "Compacted while idle, before the prompt cache expired";
 
 export interface IdleCompactionClock {
@@ -24,7 +24,7 @@ const DEFAULT_CLOCK: IdleCompactionClock = {
 	clearTimeout: (timer) => clearTimeout(timer),
 };
 
-export interface IdleCompactionConfig {
+interface IdleCompactionConfig {
 	/** Minutes of inactivity before idle compaction fires (0 disables). */
 	idleMinutes?: number | undefined;
 	/** Fraction of effective context window required before idle compaction triggers. Default 0.50. */

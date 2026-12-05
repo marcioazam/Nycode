@@ -686,7 +686,7 @@ export function platformKey(): string {
 	return `${platform}-${architecture}`;
 }
 
-export function isMuslLinux(): boolean {
+function isMuslLinux(): boolean {
 	if (process.platform !== "linux") return false;
 	if (fs.existsSync("/etc/alpine-release")) return true;
 	const report = process.report?.getReport() as { header?: { glibcVersionRuntime?: string } } | undefined;

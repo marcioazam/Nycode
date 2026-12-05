@@ -16,7 +16,7 @@ export interface Range {
 	linewise: boolean;
 }
 
-export const SHIFT = "  "; // shiftwidth de >> e <<: duas colunas (a UI do Claude indenta com 2)
+const SHIFT = "  "; // shiftwidth de >> e <<: duas colunas (a UI do Claude indenta com 2)
 
 export function rangeOf(b: Buf, cur: number, t: Target): Range {
 	if (t.kind === "line")

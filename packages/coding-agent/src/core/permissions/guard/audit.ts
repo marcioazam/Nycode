@@ -18,7 +18,7 @@ export interface GuardAuditRecord {
 }
 
 /** Days a daily file is kept. */
-export const GUARD_AUDIT_RETENTION_DAYS = 14;
+const GUARD_AUDIT_RETENTION_DAYS = 14;
 const MAX_SUBJECT = 1024;
 const DAY_FILE_RE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
 const DAY_MS = 86_400_000;

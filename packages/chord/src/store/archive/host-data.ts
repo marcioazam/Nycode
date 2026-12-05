@@ -49,7 +49,7 @@ export type HostArchive = {
 };
 
 /** One table of a host's data archive: its `table` write, its host column, the `put`s of the host's rows, its indexes. */
-export type HostTable = {
+type HostTable = {
 	readonly write: Extract<TableWrite, { readonly kind: "table" }>;
 	readonly column: string;
 	readonly puts: Extract<TableWrite, { readonly kind: "put" }>[];

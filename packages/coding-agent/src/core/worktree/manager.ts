@@ -9,9 +9,9 @@ import { errorMessage } from "../../extensions/_shared/util/values.ts";
 import { git, localFilterOverrides, runGit } from "./git.ts";
 import { copyWorktreeIncludes } from "./include.ts";
 import { snapshotParentWorkingTree } from "./parent-wip.ts";
-import { matchesPrRef, type PrProvider, type PrRef, parsePrRef } from "./pr-ref.ts";
+import { matchesPrRef, type PrRef, parsePrRef } from "./pr-ref.ts";
 
-export { matchesPrRef, type PrProvider, type PrRef, parsePrRef };
+export { matchesPrRef, type PrRef, parsePrRef };
 
 const execFileAsync = promisify(execFile);
 
@@ -219,7 +219,7 @@ export async function createWorktree(opts: CreateWorktreeOptions): Promise<Creat
 }
 
 /** Checks whether a worktree has uncommitted changes or new commits past `baseSha`. */
-export async function isWorktreeDirty(
+async function isWorktreeDirty(
 	worktreeDir: string,
 	baseSha?: string,
 	ignoredUntracked?: readonly string[],

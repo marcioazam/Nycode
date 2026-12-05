@@ -25,7 +25,7 @@ export const PUZZLE_START = FLY_START + FLY_DURATION + 3;
 export const PUZZLE_STEP = 0.3;
 export const PUZZLE_STEPS = 12;
 export const PUZZLE_RETURN = 1;
-export const PUZZLE_HOLD = 0.6;
+const PUZZLE_HOLD = 0.6;
 export const PUZZLE_CYCLE = PUZZLE_STEP * PUZZLE_STEPS + PUZZLE_RETURN + PUZZLE_HOLD;
 
 // The spin is locked to the puzzle: one turn per cycle, facing the camera in the middle of each hold.

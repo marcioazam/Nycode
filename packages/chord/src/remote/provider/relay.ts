@@ -416,7 +416,7 @@ export class RelayedHold {
  * A relayed call's `chord.relay` span ends with its `reply` forwarded downstream (`ok`, or the error's: `aborted` for
  * a cancel), or `aborted` without one (an abort, a release, a closed link).
  */
-export function relayEnded(
+function relayEnded(
 	span: OpenSpan<"chord.relay">,
 	reply: Extract<OriginMessage, { readonly kind: "result" | "error" }> | undefined,
 ): void {

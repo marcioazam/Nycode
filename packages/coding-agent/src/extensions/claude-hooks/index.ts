@@ -181,7 +181,7 @@ import {
 
 export * from "./config.ts";
 export * from "./decisions.ts";
-export { hookAttention, hookNotice, lastAssistantText, stopHookBlockCap } from "./lifecycle.ts";
+export { hookAttention, hookNotice, stopHookBlockCap } from "./lifecycle.ts";
 export * from "./matcher.ts";
 export * from "./runners.ts";
 

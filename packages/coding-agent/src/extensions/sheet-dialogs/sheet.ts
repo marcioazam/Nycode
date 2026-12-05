@@ -7,7 +7,7 @@ import { getKeybindings, truncateToWidth, visibleWidth } from "@nycode/tui";
 import { movimento } from "../_shared/ui/a11y.ts";
 
 export type SheetFgColor = "accent" | "borderMuted" | "dim" | "error" | "warning" | "text" | "muted";
-export type SheetBgColor = "selectedBg" | "customMessageBg";
+type SheetBgColor = "selectedBg" | "customMessageBg";
 
 export interface ThemeLike {
 	fg(c: SheetFgColor, s: string): string;

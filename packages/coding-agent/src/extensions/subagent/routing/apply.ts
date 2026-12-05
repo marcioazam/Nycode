@@ -59,7 +59,7 @@ export function setRoutingSession(next: RoutingSession): void {
 	session = next;
 }
 
-export function routingNote(
+function routingNote(
 	route: { model: string; effort: string; source: string; reason: string },
 	ignored: string[],
 ): string {

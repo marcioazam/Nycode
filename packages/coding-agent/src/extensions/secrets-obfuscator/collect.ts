@@ -6,9 +6,9 @@ import { dirname, join } from "node:path";
 
 const SENSITIVE_NAME = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|PASS|CREDENTIAL|AUTH|PRIVATE|COOKIE|SESSION)/i;
 /** Shorter values are too likely to be ordinary words or test fixtures. */
-export const MIN_SECRET_LENGTH = 16;
+const MIN_SECRET_LENGTH = 16;
 /** Bits per character; English words and repeated characters score below this. */
-export const MIN_ENTROPY = 3.0;
+const MIN_ENTROPY = 3.0;
 
 /** Values of sensitive-looking variables that are long and random enough to be real secrets. */
 export function collectEnvSecrets(env: Record<string, string | undefined>): string[] {

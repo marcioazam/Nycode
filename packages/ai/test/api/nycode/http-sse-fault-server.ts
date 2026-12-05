@@ -17,7 +17,7 @@ export type FaultBehavior =
 	| { kind: "quota_exceeded" }
 	| { kind: "redirect_302"; location?: string };
 
-export interface FaultServerRequestRecord {
+interface FaultServerRequestRecord {
 	method: string;
 	url: string;
 	headers: Record<string, string | string[] | undefined>;

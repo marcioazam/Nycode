@@ -49,7 +49,7 @@ export type HttpWrap = {
 export type HttpSocket = (socket: WebSocketHandle, request: HttpRequest, ctx: Ctx) => void | Promise<void>;
 
 /** A plugin socket with its options: `public` accepts it without a principal (else 401 before the handler runs). */
-export type HttpSocketOptions = { readonly handler: HttpSocket; readonly public?: true };
+type HttpSocketOptions = { readonly handler: HttpSocket; readonly public?: true };
 
 /** A plugin socket: `ws`'s WebSocket, for the plugin's own protocol. */
 export type WebSocketHandle = WebSocket;
@@ -132,7 +132,7 @@ export type SocketMatch = {
 };
 
 /** A wrap as a route runs it, with its plugin. */
-export type ResolvedWrap = { readonly wrap: HttpWrap; readonly plugin: string };
+type ResolvedWrap = { readonly wrap: HttpWrap; readonly plugin: string };
 
 /** The registry the HTTP component defines and serves (`http.facet`, plugin `chord.http`). */
 export const Http = defineRegistry<HttpContribution, Router>("chord.http", { version: 1 });

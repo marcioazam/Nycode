@@ -30,7 +30,7 @@ import {
 	queryHash,
 } from "./format.ts";
 
-export type GrepOutputMode = "content" | "files_with_matches" | "count";
+type GrepOutputMode = "content" | "files_with_matches" | "count";
 
 const grepSchema = Type.Object({
 	pattern: Type.String({ description: "Search pattern (regex or literal string)" }),

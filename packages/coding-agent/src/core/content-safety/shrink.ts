@@ -1,8 +1,8 @@
 // A `write` that would wipe most of a curated document (experimental.contentGuards): overwriting docs, plans or agent
 // instruction files with a fraction of their lines (the "... rest unchanged" mistake) is stopped and the model is
 // pointed at `edit`. Only curated files of 40 lines or more count; a result under 40% of the old lines is a shrink.
-export const SHRINK_MIN_LINES = 40;
-export const SHRINK_MIN_RATIO = 0.4;
+const SHRINK_MIN_LINES = 40;
+const SHRINK_MIN_RATIO = 0.4;
 const CURATED_NAMES = new Set([
 	"AGENTS.md",
 	"CLAUDE.md",

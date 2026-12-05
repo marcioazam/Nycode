@@ -11,7 +11,7 @@ export const DEFAULT_DEADLINE_MS = 5 * 60_000;
 export const MAX_DEADLINE_MS = 30 * 60_000;
 export const MIN_DEADLINE_MS = 1_000;
 export const BATCH_WINDOW_MS = 200;
-export const MAX_LINE_CHARS = 500;
+const MAX_LINE_CHARS = 500;
 export const MAX_EVENT_CHARS = 3_000;
 const MAX_PARTIAL_CHARS = 1_048_576;
 export const FLOOD_BURST = 10;
@@ -20,9 +20,9 @@ export const SUPPRESSION_LIMIT_MS = 30_000;
 const TRUNCATED = "...(truncated)";
 
 /** Monotonic milliseconds: a wall clock stepped back would refill nothing, or everything. */
-export const monotonic = (): number => performance.now();
+const monotonic = (): number => performance.now();
 
-export const suppressionNotice = (count: number): string =>
+const suppressionNotice = (count: number): string =>
 	`[${count} events suppressed: output rate too high. Consider using task_stop to restart this monitor with a more selective filter.]`;
 
 export interface EventGate {

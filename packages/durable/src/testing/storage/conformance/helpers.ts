@@ -84,7 +84,7 @@ export function assertionFacade(assertions: StorageConformanceAssertions) {
  * `storage` with every commit checked against the receipt contract: one `receive` per stored batch, in order, with
  * increasing seqs, all before the call settles.
  */
-export function checkReceipts(storage: Storage, assertions: StorageConformanceAssertions): Storage {
+function checkReceipts(storage: Storage, assertions: StorageConformanceAssertions): Storage {
 	const commit: Storage["commit"] = async (batches, receive, commitContext) => {
 		const seqs: Seq[] = [];
 		let settled = false;

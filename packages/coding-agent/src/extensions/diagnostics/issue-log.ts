@@ -56,7 +56,7 @@ export interface OpcoesAdicionar {
 
 const TEXTO: Record<Sev, string> = { 9: "INFO", 13: "WARN", 17: "ERROR", 21: "FATAL" };
 export const SEVS: readonly number[] = [9, 13, 17, 21];
-export const REDIGIDO = "«redigido»";
+const REDIGIDO = "«redigido»";
 
 /** Segredos conhecidos viram «redigido» (a mensagem fica legível, o valor some). */
 export function redigir(s: string): string {

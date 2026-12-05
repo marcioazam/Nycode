@@ -77,7 +77,7 @@ export const Board = remote("followed.board", {
 });
 
 /** A page of a list. */
-export const PAGE = 2;
+const PAGE = 2;
 
 /** What the tests count on the server: board factories, and the builders of `mine` that ran. */
 export type Probe = { boards: number; mine: number };

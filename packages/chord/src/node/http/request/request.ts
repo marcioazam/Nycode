@@ -138,7 +138,7 @@ export class WebRequest implements HttpRequest {
 }
 
 /** A serialized URL's path (from the first `/` after the authority) and query (without `?`, no fragment). */
-export function splitUrl(url: string): { readonly path: string; readonly search: string } {
+function splitUrl(url: string): { readonly path: string; readonly search: string } {
 	const authority = url.indexOf("//") + 2;
 	let start = url.indexOf("/", authority);
 	let end = url.indexOf("#", authority);

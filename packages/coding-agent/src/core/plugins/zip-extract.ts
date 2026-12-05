@@ -48,7 +48,7 @@ const CRC32_TABLE = (() => {
 	return table;
 })();
 
-export function crc32(data: Buffer): number {
+function crc32(data: Buffer): number {
 	let crc = 0xffffffff;
 	for (const byte of data) {
 		const entry = CRC32_TABLE[(crc ^ byte) & 0xff];

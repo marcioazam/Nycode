@@ -48,7 +48,7 @@ export const sanitizarTextoPlano = (texto: string): string =>
 			.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, ""),
 	);
 
-export const MOVIMENTOS = ["normal", "reduzido", "desligado"] as const;
+const MOVIMENTOS = ["normal", "reduzido", "desligado"] as const;
 export type Movimento = (typeof MOVIMENTOS)[number];
 // Each extension has its own module copy (uncached jiti): user choice lives on globalThis.
 const CHAVE = Symbol.for("nycode:movimento");

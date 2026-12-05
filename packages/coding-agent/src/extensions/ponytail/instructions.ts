@@ -27,7 +27,7 @@ export function filterSkillBodyForMode(body: unknown, mode: unknown): string {
 }
 
 /** The short rules used when the embedded SKILL.md cannot be read: the body of the skill without its level table. */
-export function getFallbackInstructions(mode: string): string {
+function getFallbackInstructions(mode: string): string {
 	return `PONYTAIL MODE ACTIVE — level: ${mode}
 
 Switch level: \`/ponytail lite|full|ultra\`. Off: "stop ponytail" or "normal mode".

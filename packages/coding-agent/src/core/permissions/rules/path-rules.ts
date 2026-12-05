@@ -186,14 +186,6 @@ export interface CompiledGlob {
 	regex: RegExp;
 }
 
-let globsCompiled = 0;
-let globsEvaluated = 0;
-
-/** Test seam: cumulative compiled-glob work. */
-export function globCompileStats(): { compiled: number; evaluated: number } {
-	return { compiled: globsCompiled, evaluated: globsEvaluated };
-}
-
 /** Claude's shared list budget: rule patterns past ~1000 compiled entries are ignored. */
 const LIST_PATTERN_BUDGET = 1000;
 
@@ -207,7 +199,6 @@ export function compileGlobs(globs: string[]): CompiledGlob[] {
 		if (glob.startsWith("./")) glob = glob.slice(2);
 		else if (glob.startsWith("/")) glob = glob.slice(1);
 		if (glob.endsWith("/")) glob += "**";
-		globsCompiled += 1;
 		// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- globToRegExpSource escapes every literal glob character
 		compiled.push({ regex: new RegExp(`^${globToRegExpSource(glob)}$`) });
 	}
@@ -216,7 +207,6 @@ export function compileGlobs(globs: string[]): CompiledGlob[] {
 
 /** Whether a root-relative path matches at least one compiled glob. No globs means no match. */
 export function matchesCompiledGlobs(relPath: string, globs: CompiledGlob[]): boolean {
-	globsEvaluated += 1;
 	const posix = relPath.split(path.sep).join("/");
 	return globs.some((glob) => glob.regex.test(posix));
 }
@@ -227,7 +217,7 @@ const toPosix = (target: string): string => {
 };
 
 /** Drop a drive from a RESOLVED rule on Windows so it meets toPosix-stripped targets. */
-export function stripRuleDrive(rule: string, windows: boolean): string {
+function stripRuleDrive(rule: string, windows: boolean): string {
 	if (!windows) return rule;
 	return rule.replace(/^([A-Za-z]):\//, "/").replace(/^\/[A-Za-z]\//, "/");
 }

@@ -23,7 +23,7 @@ const rgbDe = (ansi: string | undefined) =>
 		.map(Number);
 type TemaRgb = { fg(c: string, t: string): string; getFgAnsi?(c: string): string; getBgAnsi?(c: string): string };
 /** Separador quase invisível: borderMuted misturado 90% ao customMessageBg; sem RGB no tema, borderMuted. */
-export function fraca(theme: TemaRgb, s: string): string {
+function fraca(theme: TemaRgb, s: string): string {
 	if (noColor()) return theme.fg("borderMuted", s);
 	try {
 		const a = rgbDe(theme.getFgAnsi?.("borderMuted")),
@@ -55,7 +55,7 @@ const hsl = (h: number): string => {
 	};
 	return `${f(0)};${f(8)};${f(4)}`;
 };
-export const arcoIris = (texto: string, fase: number, semCor = false): string =>
+const arcoIris = (texto: string, fase: number, semCor = false): string =>
 	semCor
 		? texto
 		: [...texto].map((ch, i, a) => `\x1b[38;2;${hsl((((i / a.length - fase) % 1) + 1) % 1)}m${ch}`).join("");

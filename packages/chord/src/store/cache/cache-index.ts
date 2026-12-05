@@ -27,7 +27,7 @@ export type RowKey = string | number;
 export type Route = CacheValue;
 
 /** No rows: what a read of an absent entry returns, shared and never written. */
-export const NO_ROWS: ReadonlyMap<RowKey, CachedRow> = new Map();
+const NO_ROWS: ReadonlyMap<RowKey, CachedRow> = new Map();
 
 /** The separator a `byPrefix` index files rows at: paths end their parts with it. */
 const SEPARATOR = "/";

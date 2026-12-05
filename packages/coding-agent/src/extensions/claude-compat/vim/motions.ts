@@ -41,7 +41,7 @@ export const MOTIONS = new Set([
 	"%",
 ]);
 
-export function wordFwd(b: Buf, o: number, big: boolean): number {
+function wordFwd(b: Buf, o: number, big: boolean): number {
 	if (o >= b.len) return o;
 	const c = b.cls(o, big);
 	if (c === 3) o = b.next(o);
@@ -66,7 +66,7 @@ export function wordEnd(b: Buf, o: number, big: boolean): number {
 	return o;
 }
 
-export function wordBack(b: Buf, o: number, big: boolean): number {
+function wordBack(b: Buf, o: number, big: boolean): number {
 	if (o <= 0) return 0;
 	o = b.prev(o);
 	while (o > 0 && (b.cls(o, big) === 0 || (b.cls(o, big) === 3 && o !== b.lineStart(o)))) o = b.prev(o);
@@ -79,7 +79,7 @@ export function wordBack(b: Buf, o: number, big: boolean): number {
 const PAIRS: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
 const CLOSERS: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
 
-export function matchBracket(b: Buf, cur: number): number | undefined {
+function matchBracket(b: Buf, cur: number): number | undefined {
 	const t = b.text;
 	let i = cur;
 	const e = b.lineEnd(cur);

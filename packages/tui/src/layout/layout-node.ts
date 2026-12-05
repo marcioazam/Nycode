@@ -33,7 +33,7 @@ export interface ScrollLayoutNode {
 
 export type LayoutNode = StackLayoutNode | ScrollLayoutNode;
 
-export interface LayoutComponent extends Component {
+interface LayoutComponent extends Component {
 	[LAYOUT_NODE](): LayoutNode;
 }
 

@@ -41,7 +41,7 @@ export interface FacetHost<P extends Principal = Principal> {
  * `host.serve`'s options argument: required, with `admit`, for a contract that takes an admission (it declares an
  * `admission` or ticks, slice 15 §1.2, D149); optional otherwise.
  */
-export type ServeArguments<C extends Contract, P extends Principal = Principal> = [AdmittedOf<C>] extends [never]
+type ServeArguments<C extends Contract, P extends Principal = Principal> = [AdmittedOf<C>] extends [never]
 	? [options?: ServeOptions<C, P>]
 	: [options: ServeOptions<C, P> & { readonly admit: Admit<C, P> }];
 

@@ -5,7 +5,7 @@
 import type { AgentSession } from "@nycode/coding-agent";
 
 /** One file of a multi-file case: its content before and after the task. */
-export interface CaseFile {
+interface CaseFile {
 	path: string;
 	buggy: string;
 	fixed: string;

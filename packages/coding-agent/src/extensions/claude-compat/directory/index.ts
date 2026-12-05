@@ -3,8 +3,8 @@ import type { AutocompleteItem } from "@nycode/tui";
 import type { ExtensionCommandContext, SessionStartEvent } from "../../../core/extensions/types.ts";
 import { completeDirs, resolveTarget } from "./path.ts";
 
-export const MARK = Symbol.for("nycode.session-cwd");
-export type CdSwitchInfo = { ok: boolean; cwd?: string; reason?: string; trusted?: boolean; policy?: boolean };
+const MARK = Symbol.for("nycode.session-cwd");
+type CdSwitchInfo = { ok: boolean; cwd?: string; reason?: string; trusted?: boolean; policy?: boolean };
 export type CdSwitchResult = { cancelled: boolean; piSessionCwd?: CdSwitchInfo };
 export type CdSwitchOptions = {
 	piSessionCwd: { cwd: string };

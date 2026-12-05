@@ -20,7 +20,7 @@ export interface AutoModeCliOptions {
 	env?: NodeJS.ProcessEnv;
 }
 
-export interface AutoModeCritiqueFinding {
+interface AutoModeCritiqueFinding {
 	severity: "warning" | "info";
 	message: string;
 }
@@ -52,7 +52,7 @@ function readRawUserSettings(settingsFile: string): RawSettings {
 }
 
 /** Static audit of user `autoMode` rules for common safety and coverage pitfalls. */
-export function critiqueAutoModeConfig(opts: AutoModeCliOptions = {}): AutoModeCritiqueFinding[] {
+function critiqueAutoModeConfig(opts: AutoModeCliOptions = {}): AutoModeCritiqueFinding[] {
 	const findings: AutoModeCritiqueFinding[] = [];
 	const settingsFile = opts.settingsFile ?? getSettingsPath();
 	const raw = readRawUserSettings(settingsFile);

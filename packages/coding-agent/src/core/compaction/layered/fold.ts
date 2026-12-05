@@ -6,7 +6,7 @@
 import type { AgentMessage } from "@nycode/agent-core";
 import type { ProjectedSessionEntry } from "../../session/session-manager.ts";
 
-export const FOLD_TRIGGER_RATIO = 0.6;
+const FOLD_TRIGGER_RATIO = 0.6;
 export const FOLD_MIN_TOKENS = 8_000;
 export const FOLD_KEEP_RECENT_TOKENS = 20_000;
 export const FOLD_MARKER = "[Folded block";

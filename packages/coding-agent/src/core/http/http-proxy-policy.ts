@@ -1,7 +1,7 @@
 import { isIP } from "node:net";
 import { isLoopbackAddress } from "./ip-address-ranges.ts";
 
-export interface HttpProxyRule {
+interface HttpProxyRule {
 	host: string;
 	port: number | undefined;
 	wildcardSubdomain: boolean;

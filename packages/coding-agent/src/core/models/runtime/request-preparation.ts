@@ -81,7 +81,7 @@ export interface RequestExecutionDeps {
 	streamSimple(model: Model<Api>, context: Context, options?: ModelsSimpleStreamOptions): AssistantMessageEventStream;
 }
 
-export function mergeHeaders(
+function mergeHeaders(
 	base: ProviderHeaders | undefined,
 	override: ProviderHeaders | undefined,
 ): ProviderHeaders | undefined {
@@ -125,7 +125,7 @@ export async function resolveAuthForTarget(
 }
 
 /** Resolve provider, auth, baseUrl, headers, and env for one model operation. */
-export async function prepareModelRequest<
+async function prepareModelRequest<
 	TModel extends AnyModel,
 	TOptions extends ProviderRequestOptions<TModel> & ModelsRequestTransforms,
 >(

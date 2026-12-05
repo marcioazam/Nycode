@@ -5,7 +5,7 @@
  * reaches the model. An option edit is re-rendered with everything after it.
  */
 
-export interface PromptOptions {
+interface PromptOptions {
 	customPrompt?: string | undefined;
 	sections?: Record<string, string>;
 }

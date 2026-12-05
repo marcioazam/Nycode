@@ -13,7 +13,6 @@ export {
 	autocompleteSeparatorRegex,
 	cjkBreakRegex,
 	cjkPunctuationRegex,
-	isPunctuationChar,
 	isWhitespaceChar,
 	PUNCTUATION_REGEX,
 } from "./measure/character-classes.ts";

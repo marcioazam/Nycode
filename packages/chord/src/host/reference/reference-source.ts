@@ -49,7 +49,7 @@ export interface SourceOwner {
  * The reference of a followed member's source (ERNDL-1242: `listOf`, `whileFollowed`), told when the member is followed
  * through it (`followed`) and when no longer: over a link its object asks the provider for the member, or stops.
  */
-export interface MemberFollows {
+interface MemberFollows {
 	/** The reference's object in errors (the list rule names it). */
 	readonly label: string;
 	memberFollowed(member: string, followed: boolean): void;

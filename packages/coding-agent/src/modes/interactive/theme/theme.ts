@@ -53,7 +53,6 @@ import type { ThemeBg, ThemeColor, ThemeColorValues, ThemeToken } from "./theme-
 /** The schema that validates this shape lives in `theme-schema.ts`; importing the type is free. */
 import type { ThemeColorValue as ColorValue, ValidatedThemeJson as ThemeJson } from "./theme-schema.ts";
 
-export type { ValidatedThemeJson as ThemeJson } from "./theme-schema.ts";
 export type { ThemeBg, ThemeColor, ThemeToken } from "./theme-tokens.ts";
 
 /**

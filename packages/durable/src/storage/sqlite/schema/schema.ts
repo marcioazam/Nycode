@@ -1,7 +1,5 @@
 import { validateSqliteSchemaPrefix } from "@nycode/chord/sqlite";
 
-export { validateSqliteSchemaPrefix } from "@nycode/chord/sqlite";
-
 /**
  * Immutable identifier history for migrations and runtime queries. Never change or remove an existing value; a
  * rename adds a new entry so historical migrations keep rendering their original object names.

@@ -4,7 +4,7 @@ import type { ExtensionContext } from "../../../core/extensions/types.ts";
 import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { isRecord } from "../../_shared/util/values.ts";
 
-export const MAX_ELICITATION_URL_LENGTH = 8_000;
+const MAX_ELICITATION_URL_LENGTH = 8_000;
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -37,7 +37,7 @@ export function validateElicitationUrl(rawUrl: string | undefined): UrlValidatio
 	return { ok: false, reason: `Unsupported elicitation URL scheme: ${parsed.protocol}` };
 }
 
-export interface ElicitationHookRunner {
+interface ElicitationHookRunner {
 	onElicitation?(event: {
 		server: string;
 		params: ElicitationCreateParams;

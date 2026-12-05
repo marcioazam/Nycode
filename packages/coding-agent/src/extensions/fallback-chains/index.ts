@@ -12,9 +12,9 @@ import type { ExtensionAPI, ExtensionContext, SessionStartEvent } from "../../co
 import type { ModelRegistry } from "../../core/models/model-registry.ts";
 import type { ModelRoute, ModelRouteRequest, VirtualModelDefinition } from "../../core/models/virtual-models.ts";
 
-export const DEFAULT_FALLBACK_COOLDOWN_MS = 60_000;
+const DEFAULT_FALLBACK_COOLDOWN_MS = 60_000;
 
-export interface FallbackChainConfig {
+interface FallbackChainConfig {
 	models: string[];
 	cooldownMs?: number;
 }

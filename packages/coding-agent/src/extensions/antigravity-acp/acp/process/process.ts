@@ -22,7 +22,7 @@ const SECRET_ENV = /(API_?KEY|TOKEN|SECRET|PASSWORD|PASSWD|PRIVATE_KEY|ACCESS_KE
 // the ones the selected auth method does not use.
 const KEEP_ENV = new Set(["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS"]);
 
-export function scrubSecretEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+function scrubSecretEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 	return Object.fromEntries(Object.entries(env).filter(([name]) => KEEP_ENV.has(name) || !SECRET_ENV.test(name)));
 }
 
@@ -99,7 +99,7 @@ function isReadableRegularFile(filePath: string): boolean {
 	}
 }
 
-export const DEFAULT_CA_BUNDLE_PATHS = [
+const DEFAULT_CA_BUNDLE_PATHS = [
 	"/etc/ssl/certs/ca-bundle.crt",
 	"/etc/ssl/certs/ca-certificates.crt",
 	"/etc/pki/tls/certs/ca-bundle.crt",

@@ -67,7 +67,7 @@ export const fauxModel: Model<typeof FAUX_API> = {
 // Response description
 // ============================================================================
 
-export interface FauxResponse {
+interface FauxResponse {
 	/** Text content blocks. String shorthand becomes a single text block. */
 	text?: string;
 	/** Tool calls to include in the response. */

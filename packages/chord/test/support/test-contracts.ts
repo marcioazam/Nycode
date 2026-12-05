@@ -44,9 +44,6 @@ export const Match = remote("app.match", {
 /** What `serveMatch` grants a player: the tick `player`. */
 export const MATCH_PLAYER: "player"[] = ["player"];
 
-/** The members `MATCH_PLAYER` gives. */
-export const MATCH_PLAYS: ("ball" | "bump" | "paddle")[] = ["ball", "bump", "paddle"];
-
 /** `Match` with the paddle's values carrying a sample time: an older consumer gets them mapped. */
 export const MatchV2 = evolve(Match, (e) => e.event("paddle", obj({ y: num(), t: num() })));
 

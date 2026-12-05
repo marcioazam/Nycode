@@ -43,7 +43,7 @@ function relatedInformationSuffix(relatedInformation: DiagnosticRelatedInformati
 	});
 }
 
-export function formatDiagnostic(file: string, diagnostic: Diagnostic, root?: string): string {
+function formatDiagnostic(file: string, diagnostic: Diagnostic, root?: string): string {
 	const displayPath = root ? path.relative(root, file) || path.basename(file) : file;
 	const line = diagnostic.range.start.line + 1;
 	const character = diagnostic.range.start.character + 1;

@@ -22,14 +22,14 @@ import { managedSettingsFile, readManagedSettings } from "../../extensions/_shar
 import { claudeSettingsSources } from "../../extensions/_shared/settings/settings-chain.ts";
 import { isRecord, realpathOr } from "../../extensions/_shared/util/values.ts";
 
-export interface SigV4CredentialRule {
+interface SigV4CredentialRule {
 	secretEnvVar: string;
 	sessionTokenEnvVar?: string;
 	region?: string;
 	service?: string;
 }
 
-export type CredentialRule =
+type CredentialRule =
 	| { mode: "deny" }
 	| {
 			mode: "mask";
@@ -42,15 +42,15 @@ export type CredentialRule =
 	  };
 
 export type EnvCredentialRule = CredentialRule & { name: string };
-export type FileCredentialRule = CredentialRule & { path: string };
+type FileCredentialRule = CredentialRule & { path: string };
 
-export interface SandboxTlsTerminateConfig {
+interface SandboxTlsTerminateConfig {
 	enabled: boolean;
 	caCertPath?: string | undefined;
 	caKeyPath?: string | undefined;
 }
 
-export interface SandboxFilesystemConfig {
+interface SandboxFilesystemConfig {
 	disabled: boolean;
 	allowWrite: string[];
 	denyWrite: string[];
@@ -106,7 +106,7 @@ export interface SandboxLocks {
 	managedEnabled?: boolean;
 }
 
-export type SandboxLayerName = "managed" | "flag" | "local" | "project" | "user";
+type SandboxLayerName = "managed" | "flag" | "local" | "project" | "user";
 
 export interface SandboxLayerInput {
 	scope: SandboxLayerName;
@@ -190,7 +190,7 @@ export function defaultSandboxConfig(): SandboxConfig {
 	};
 }
 
-export function expandHomePath(target: string, home: string, cwd: string): string {
+function expandHomePath(target: string, home: string, cwd: string): string {
 	const trimmed = target.trim();
 	if (trimmed === "~") return path.resolve(home);
 	if (trimmed.startsWith("~/")) return path.resolve(home, trimmed.slice(2));

@@ -13,7 +13,7 @@ import { isRecord } from "../_shared/util/values.ts";
 export const DEFAULT_MODE = "full";
 const VALID_MODES = ["off", "compact", "lite", "full", "ultra", "review"] as const;
 export const RUNTIME_MODES = ["off", "lite", "full", "ultra"] as const;
-export const HEADLESS_MODES = ["off", "compact", "lite", "full"] as const;
+const HEADLESS_MODES = ["off", "compact", "lite", "full"] as const;
 export type RuntimeMode = (typeof RUNTIME_MODES)[number];
 export type HeadlessPonytailMode = (typeof HEADLESS_MODES)[number];
 export type PonytailMode = (typeof VALID_MODES)[number];

@@ -67,7 +67,7 @@ export function catastrophicPsTarget(rawTarget: string): boolean {
 }
 
 /** The absolute path a word names from `cwd`, with `~` and the home variables expanded. */
-export function resolvePsPath(rawPath: string, cwd: string): string {
+function resolvePsPath(rawPath: string, cwd: string): string {
 	const cleaned = cleanPsPath(rawPath);
 	const homeVar = HOME_VAR_PREFIX_RE.exec(cleaned);
 	const expanded = homeVar

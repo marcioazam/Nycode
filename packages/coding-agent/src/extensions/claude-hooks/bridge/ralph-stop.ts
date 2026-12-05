@@ -5,7 +5,7 @@ import path from "node:path";
 import { type HookMatcher, type HooksConfig, mergeSkillHooks } from "../config.ts";
 
 /** The state file /ralph-loop creates in the session's working directory (see resources/ralph-loop/scripts). */
-export const RALPH_STATE_FILE = path.join(".claude", "ralph-loop.local.md");
+const RALPH_STATE_FILE = path.join(".claude", "ralph-loop.local.md");
 
 // biome-ignore lint/suspicious/noTemplateCurlyInString: shell variable, expanded when the hook runs
 const STOP_HOOK = 'bash "${NYCODE_RESOURCES}/ralph-loop/hooks/stop-hook.sh"';

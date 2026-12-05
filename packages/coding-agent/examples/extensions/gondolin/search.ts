@@ -286,7 +286,7 @@ async function classifyGuestEntries(
 	return kinds;
 }
 
-export async function walkGuestFiles(
+async function walkGuestFiles(
 	vm: VM,
 	root: string,
 	visit: (guestPath: string, relativePath: string) => Promise<boolean>,

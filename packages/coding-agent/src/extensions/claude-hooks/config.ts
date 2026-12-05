@@ -50,8 +50,6 @@ export const HOOK_EVENTS = [
 	"UserPromptExpansion",
 ] as const;
 
-export type HookEventName = (typeof HOOK_EVENTS)[number];
-
 export interface HookCommand {
 	type?: string;
 	command: string;

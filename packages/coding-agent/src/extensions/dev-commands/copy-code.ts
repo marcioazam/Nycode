@@ -34,7 +34,7 @@ const lineCount = (b: CodeBlock): string => {
 	return `${n} linha${n === 1 ? "" : "s"}`;
 };
 
-export function describeBlock(b: CodeBlock, i: number): string {
+function describeBlock(b: CodeBlock, i: number): string {
 	const first = (b.code.split("\n")[0] ?? "").slice(0, 40);
 	return `${i + 1} · ${b.lang || "texto"} · ${first}… (${lineCount(b)})`;
 }

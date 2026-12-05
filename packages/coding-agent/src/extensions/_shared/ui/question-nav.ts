@@ -31,7 +31,7 @@ export type Answer = {
 } | null;
 
 export type EditKind = "free" | "note" | "delegate";
-export type TabStatus = "done" | "skipped" | "pending";
+type TabStatus = "done" | "skipped" | "pending";
 export interface Tab {
 	label: string;
 	status: TabStatus;
@@ -77,7 +77,7 @@ export type Effect = { kind: "done"; done: Answer } | { kind: "edit"; edit: Edit
 const AGAIN = "Decide whether to ask again or proceed on your own judgment.";
 export const SKIPPED_TEXT = `User skipped this question. ${AGAIN}`;
 export const DISMISSED_TEXT = `User dismissed the question without answering (Esc). ${AGAIN}`;
-export const DISCARDED_TEXT = `User discarded all answers (Esc). ${AGAIN}`;
+const DISCARDED_TEXT = `User discarded all answers (Esc). ${AGAIN}`;
 export const delegatedText = (note?: string): string => `User asked you to decide${note ? `: ${note}` : ""}.`;
 
 /** The comma-joined labels of the checked options, in order. */
@@ -342,11 +342,11 @@ export interface Row {
 }
 export type ReviewOutcome = "send" | "prev" | "discard" | "dismiss" | { edit: number };
 
-export const statusOf = (raw: Answer | undefined): TabStatus =>
+const statusOf = (raw: Answer | undefined): TabStatus =>
 	!raw || raw.timedOut ? "pending" : raw.skipped ? "skipped" : "done";
 const plain = (s: string): string => s.replace(/\s*\(\s*recomendad[^()]*\)/gi, "");
 
-export function rowOf(header: string, raw: Answer | undefined): Row {
+function rowOf(header: string, raw: Answer | undefined): Row {
 	const status = statusOf(raw);
 	if (!raw || status === "pending") return { header, kind: "pending", text: "sem resposta" };
 	if (raw.skipped) return { header, kind: "skipped", text: "pulada: o agente decide" };

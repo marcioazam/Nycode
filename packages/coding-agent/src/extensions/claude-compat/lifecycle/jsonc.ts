@@ -158,7 +158,7 @@ export function appendToRootArray(text: string, entry: string): { text: string; 
 	return { text: applyEdits(text, edits), edits };
 }
 
-export function applyEdits(text: string, edits: Edit[]): string {
+function applyEdits(text: string, edits: Edit[]): string {
 	return [...edits].sort((x, y) => y.at - x.at).reduce((t, e) => t.slice(0, e.at) + e.text + t.slice(e.at), text);
 }
 

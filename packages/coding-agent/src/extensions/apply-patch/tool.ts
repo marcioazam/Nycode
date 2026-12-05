@@ -34,7 +34,7 @@ const ParamsSchema = Type.Object(
 );
 
 /** What a successful call changed: one entry per operation, as `A`dded, `M`odified, `D`eleted or `R`enamed. */
-export interface ApplyPatchDetails {
+interface ApplyPatchDetails {
 	files: string[];
 }
 

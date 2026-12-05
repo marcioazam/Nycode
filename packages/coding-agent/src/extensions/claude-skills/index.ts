@@ -350,7 +350,7 @@ export default function skillsExtension(nycode: ExtensionAPI) {
 }
 
 /** Merge `skillOverrides` across the Claude settings chain + managed settings (later files win). */
-export function resolveSkillOverrides(cwd: string, trusted: boolean): Record<string, string> {
+function resolveSkillOverrides(cwd: string, trusted: boolean): Record<string, string> {
 	const merged = Object.create(null) as Record<string, string>;
 	for (const settings of readSettingsChain([
 		...claudeSettingsChain(cwd, os.homedir(), trusted),

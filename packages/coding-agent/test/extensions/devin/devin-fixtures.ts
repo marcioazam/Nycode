@@ -8,7 +8,6 @@ import {
 	encodeMessage,
 	encodeString,
 	encodeVarintField,
-	frameConnectStream,
 	iterFields,
 	type ProtoField,
 } from "../../../src/extensions/devin/wire/proto.ts";
@@ -141,7 +140,7 @@ export function completionConfig(call: { init: RequestInit } | undefined): Map<n
 	return new Map([...iterFields(config)].map((field) => [field.num, field.value]));
 }
 
-export { encodeMessage, encodeString, encodeVarintField, frameConnectStream };
+export { encodeMessage, encodeString, encodeVarintField };
 
 export interface RpcModelInput {
 	uid: string;

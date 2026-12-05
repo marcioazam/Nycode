@@ -130,10 +130,10 @@ export type MembersImplementation<V extends MembersShape, X extends Context = Co
 };
 
 /** The caches of a `cached` member declaration (ERNDL-1354): one per name of its facts. */
-export type CachedOf<M> = M extends CachedMember<infer F> ? CachedFactsOf<F> : never;
+type CachedOf<M> = M extends CachedMember<infer F> ? CachedFactsOf<F> : never;
 
 /** The rows of an ordered member declaration. */
-export type OrderedRowsOf<O> = O extends OrderedMember<infer S> ? OrderedRows<Static<S>> : never;
+type OrderedRowsOf<O> = O extends OrderedMember<infer S> ? OrderedRows<Static<S>> : never;
 
 /**
  * An ordered member (ERNDL-1317): what `self.ordered` returns, which implements it, and what a reference has of it, which
@@ -152,7 +152,7 @@ type RemoteImplementation<V extends MembersShape, T extends TicksShape, X extend
 };
 
 /** The named queries of a `queries` member declaration: one per listed name, typed by its item and arguments. */
-export type NamedQueriesOf<Q> =
+type NamedQueriesOf<Q> =
 	Q extends QueriesMember<infer I, infer A> ? { readonly [N in keyof A]: NamedQuery<Static<I>, Static<A[N]>> } : never;
 
 /** A page of a named query's items and, when more follow, the cursor to continue after it. */
@@ -221,11 +221,7 @@ export interface KeyedWatchable<T, Key = string> {
 export type HostKeyed<S, K extends KindShape> = S & { readonly "~key"?: K };
 
 /** The key type of a keyed member's schema: an address of its host kind, or a string. */
-export type KeyOfMember<S> = S extends { readonly "~key"?: infer K }
-	? K extends KindShape
-		? Address<K>
-		: string
-	: string;
+type KeyOfMember<S> = S extends { readonly "~key"?: infer K } ? (K extends KindShape ? Address<K> : string) : string;
 
 /** A method as a function: without the argument when its argument schema is `null` (`null` stays the wire form). */
 type MethodFunction<M extends Method, X extends Context = Context> = M["args"] extends NullSchema

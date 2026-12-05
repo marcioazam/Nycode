@@ -54,7 +54,7 @@ export interface Cfg {
 	transcript?: boolean;
 }
 
-export async function launch(name: string, cfg: Cfg, rows = 40) {
+async function launch(name: string, cfg: Cfg, rows = 40) {
 	assert.ok(have, "tmux is required for the native display tests (blocked, not skipped)");
 	const dir = join(root, name);
 	for (const d of ["agent", "work", "home"]) mkdirSync(join(dir, d), { recursive: true });

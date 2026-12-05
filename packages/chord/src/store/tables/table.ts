@@ -59,13 +59,13 @@ export function defineTable<C extends Columns, const K extends readonly OrderCol
 }
 
 /** The table form's version: the fingerprints of table definitions are persisted, so their input is versioned. */
-export const TABLE_FORM_VERSION = 1;
+const TABLE_FORM_VERSION = 1;
 
 /** The index name rule. */
 export const INDEX_NAME = /^[a-z0-9_]+$/;
 
 /** The name of the index a table's `host(...)` column gets (unless the key starts with it). */
-export const HOST_INDEX = "host";
+const HOST_INDEX = "host";
 
 /** How a version came about: the version before it and the migration from there, for one `evolveTable`. */
 export type Evolution = { readonly previous: TableDefinition; readonly migration: Migration };
@@ -166,7 +166,7 @@ function hostColumnOf(
 }
 
 /** The fingerprint of a table's columns, key and indexes; column and index names sorted (their order is no change). */
-export function tableFingerprint(
+function tableFingerprint(
 	columns: { readonly [name: string]: ColumnRecord },
 	key: readonly string[],
 	indexes: ReadonlyMap<string, readonly string[]>,

@@ -6,7 +6,7 @@ function sessionAffinityFormat(options?: Annotations<"openai" | "openai-nosessio
 	return union([stringLiteral("openai"), stringLiteral("openai-nosession"), stringLiteral("openrouter")], options);
 }
 
-export const SessionAffinityFormatSchema = sessionAffinityFormat({
+const SessionAffinityFormatSchema = sessionAffinityFormat({
 	description: "Session-affinity header format used to route related requests consistently.",
 });
 
@@ -23,12 +23,12 @@ function thinkingTokenBudgetField(
 	);
 }
 
-export const ThinkingTokenBudgetFieldSchema = thinkingTokenBudgetField({
+const ThinkingTokenBudgetFieldSchema = thinkingTokenBudgetField({
 	description:
 		'Top-level request field name used by OpenAI-compatible endpoints to cap reasoning tokens. "thinking_token_budget" is used by vLLM, "thinking_budget" by Qwen, DashScope, or SGLang, and "thinking_budget_tokens" by llama.cpp.',
 });
 
-export const ChatTemplateKwargValueSchema = union([
+const ChatTemplateKwargValueSchema = union([
 	str(),
 	num(),
 	bool(),
@@ -52,7 +52,7 @@ function percentileCutoffs(metric: string) {
 	});
 }
 
-export const OpenRouterRoutingSchema = openObject(
+const OpenRouterRoutingSchema = openObject(
 	{
 		allow_fallbacks: opt(
 			bool({ description: "Whether to allow backup providers to serve requests.", default: true }),
@@ -141,7 +141,7 @@ export const OpenRouterRoutingSchema = openObject(
 	},
 );
 
-export const VercelGatewayRoutingSchema = openObject(
+const VercelGatewayRoutingSchema = openObject(
 	{
 		only: opt(
 			arr(str(), {
@@ -161,7 +161,7 @@ export const VercelGatewayRoutingSchema = openObject(
 	},
 );
 
-export const AnthropicAllowedFallbackModelSchema = openObject(
+const AnthropicAllowedFallbackModelSchema = openObject(
 	{
 		provider: str({ minLength: 1 }),
 		model: str({ minLength: 1 }),
@@ -553,7 +553,7 @@ const MistralConversationsCompatProperties = {
 	}),
 };
 
-export const MistralConversationsCompatSchema = openObject(MistralConversationsCompatProperties, {
+const MistralConversationsCompatSchema = openObject(MistralConversationsCompatProperties, {
 	description: "Compatibility settings for the Mistral chat API.",
 	additionalProperties: true,
 });
@@ -565,7 +565,7 @@ const GoogleCompatProperties = {
 	}),
 };
 
-export const GoogleCompatSchema = openObject(GoogleCompatProperties, {
+const GoogleCompatSchema = openObject(GoogleCompatProperties, {
 	description: "Compatibility settings for the Google Generative AI and Vertex APIs.",
 	additionalProperties: true,
 });
@@ -583,7 +583,7 @@ const SystemOneCompatProperties = {
 	}),
 };
 
-export const SystemOneCompatSchema = openObject(SystemOneCompatProperties, {
+const SystemOneCompatSchema = openObject(SystemOneCompatProperties, {
 	description: "Compatibility settings for System One classifier APIs.",
 	additionalProperties: true,
 });

@@ -37,7 +37,7 @@ const shellStructuredOutputSchema = obj(
 
 export type BashToolInput = Static<typeof bashSchema>;
 export type PowerShellToolInput = Static<typeof powershellSchema>;
-export type ShellStructuredOutput = Static<typeof shellStructuredOutputSchema>;
+type ShellStructuredOutput = Static<typeof shellStructuredOutputSchema>;
 
 /** A command about to run, which `prepare` may change: the script, its working directory and environment. */
 export interface BashExecution {

@@ -8,18 +8,18 @@ import { allBackgroundRuns, type BackgroundRun, backgroundRun } from "../subagen
 import { fleetSourceForUi } from "../subagent/fleet/source.ts";
 import type { RunRecord as FleetRecord } from "../subagent/fleet/types.ts";
 
-export type RunKind = "shell" | "agent";
+type RunKind = "shell" | "agent";
 /** Stored states; `new-output` and `silent` are derived from them by `displayState`. */
-export type BaseState = "running" | "done" | "failed" | "stopped";
+type BaseState = "running" | "done" | "failed" | "stopped";
 export type RunState = BaseState | "new-output" | "silent";
 
 export const MAX_LIVE = 8;
 export const TAIL_LINES = 1000;
 export const MAX_TAIL_BYTES = 256 * 1024;
 /** Finished runs stay listed this long (or until `x`). */
-export const KEEP_MS = 30 * 60_000;
+const KEEP_MS = 30 * 60_000;
 /** A running run with no output for this long reads as silent. */
-export const SILENT_MS = 5 * 60_000;
+const SILENT_MS = 5 * 60_000;
 
 /**
  * Return the last `maxBytes` UTF-8 bytes of `text` without splitting multi-byte codepoints

@@ -48,7 +48,7 @@ import { managedMcpPath, managedSettingsFile } from "./managed-settings.ts";
 
 export type SettingSource = "user" | "project" | "local";
 
-export const SETTING_SOURCES: readonly SettingSource[] = ["user", "project", "local"];
+const SETTING_SOURCES: readonly SettingSource[] = ["user", "project", "local"];
 
 /** Claude: "The file must be a regular file no larger than 2 MiB." */
 const MAX_SETTINGS_BYTES = 2 * 1024 * 1024;
@@ -67,7 +67,7 @@ export interface CliSettings {
 	mcp?: CliMcpConfig;
 }
 
-export interface CliMcpConfig {
+interface CliMcpConfig {
 	servers: Record<string, unknown>;
 	strict: boolean;
 }
@@ -87,7 +87,7 @@ function noFlags(): CliSettings {
 
 /** The sources a `--setting-sources` value names. Whitespace and repeats are
  * tolerated; an unknown name refuses the whole flag, and nothing loads. */
-export function parseSettingSources(raw: string | undefined): { sources: Set<SettingSource>; error?: string } {
+function parseSettingSources(raw: string | undefined): { sources: Set<SettingSource>; error?: string } {
 	if (raw === undefined) return { sources: new Set(SETTING_SOURCES) };
 	const sources = new Set<SettingSource>();
 	for (const token of raw.split(",")) {
@@ -169,9 +169,9 @@ function receivedKind(value: unknown): string {
 
 /** One `--mcp-config` value's servers, or Claude's refusal. A value that is not a JSON
  * object is a path, resolved against cwd (measured: `'{bad'` is "file not found"). */
-export type McpConfigResult = { kind: "ok"; servers: Record<string, unknown> } | { kind: "error"; error: string };
+type McpConfigResult = { kind: "ok"; servers: Record<string, unknown> } | { kind: "error"; error: string };
 
-export function resolveMcpConfigValue(raw: string, cwd: string): McpConfigResult {
+function resolveMcpConfigValue(raw: string, cwd: string): McpConfigResult {
 	let text = raw;
 	if (!isInlineObject(raw)) {
 		const file = path.resolve(cwd, raw);
@@ -275,10 +275,10 @@ function privateCopy(text: string): string {
 	return file;
 }
 
-export type SettingsFlagResult = { kind: "ok"; file: string } | { kind: "error"; error: string };
+type SettingsFlagResult = { kind: "ok"; file: string } | { kind: "error"; error: string };
 
 /** The `--settings` value as the file the chain reads, or why it was refused. */
-export function resolveSettingsFlag(raw: string, cwd: string): SettingsFlagResult {
+function resolveSettingsFlag(raw: string, cwd: string): SettingsFlagResult {
 	if (isInlineObject(raw)) return { kind: "ok", file: privateCopy(raw) };
 	const file = path.resolve(cwd, raw);
 	const read = readStrict(file);

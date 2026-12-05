@@ -6,7 +6,7 @@
 import type { Principal } from "../../../data/index.ts";
 
 /** How long an ephemeral sign-in lives without a link: a minute, past a reload and the reconnect loop's pauses. */
-export const EPHEMERAL_GRACE_MS = 60_000;
+const EPHEMERAL_GRACE_MS = 60_000;
 
 /** One ephemeral sign-in: its secret's hash, its principal, its open links, its end's timer while it has none. */
 type SignIn = {

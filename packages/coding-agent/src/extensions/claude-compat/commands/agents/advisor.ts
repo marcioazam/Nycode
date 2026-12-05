@@ -9,12 +9,12 @@ import type { ExtensionCommandContext, ExtensionToolContext } from "../../../../
 import type { SessionEntry } from "../../../../core/session/session-manager.ts";
 
 export const TOOL = "advisor";
-export const ENTRY = "claude-advisor";
+const ENTRY = "claude-advisor";
 export const MAX_CHARS = 20_000;
-export const DEADLINE_MS = 120_000;
+const DEADLINE_MS = 120_000;
 
 export type ModelSpec = { provider: string; id: string };
-export type Reply = Pick<AssistantMessage, "content" | "usage" | "stopReason" | "errorMessage">;
+type Reply = Pick<AssistantMessage, "content" | "usage" | "stopReason" | "errorMessage">;
 export type AdvisorRegistry = Pick<ExtensionToolContext["modelRegistry"], "find" | "complete">;
 type Registry = AdvisorRegistry;
 export type Consult = (spec: ModelSpec, question: string, signal: AbortSignal, registry: Registry) => Promise<Reply>;
@@ -110,7 +110,7 @@ export interface AdvisorCommandContext {
 export interface AdvisorSessionContext {
 	sessionManager: { getEntries(): readonly SessionEntry[] };
 }
-export interface AdvisorToolContext {
+interface AdvisorToolContext {
 	modelRegistry: AdvisorRegistry;
 }
 export interface AdvisorToolDefinition {

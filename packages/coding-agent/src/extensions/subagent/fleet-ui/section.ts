@@ -6,8 +6,8 @@
  */
 
 /** Plan body rows: at most 6, at least 3, fewer on short terminals. Never unbounded. */
-export const MAX_VISIBLE = 6;
-export const MIN_VISIBLE = 3;
+const MAX_VISIBLE = 6;
+const MIN_VISIBLE = 3;
 export const viewportSize = (terminalRows: number): number =>
 	Math.max(MIN_VISIBLE, Math.min(MAX_VISIBLE, terminalRows - 18));
 

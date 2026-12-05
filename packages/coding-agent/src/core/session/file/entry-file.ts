@@ -8,7 +8,7 @@ import type { EntryByteLocation, FileEntry, LoadedSessionFile, SessionHeader } f
 const SESSION_READ_BUFFER_SIZE = 1024 * 1024;
 const SESSION_HEADER_READ_BUFFER_SIZE = 4096;
 /** Bound synchronous header discovery while allowing large cwd and custom metadata fields. */
-export const MAX_SESSION_HEADER_SCAN_BYTES = 1024 * 1024;
+const MAX_SESSION_HEADER_SCAN_BYTES = 1024 * 1024;
 
 export class SessionHeaderScanLimitError extends Error {
 	constructor(filePath: string) {

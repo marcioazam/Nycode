@@ -394,7 +394,7 @@ export function formatAchievedGoal(summary: GoalSummary): string {
 }
 
 /** Claude's first check-in interval while background work keeps a goal waiting. */
-export const DEFAULT_CHECKIN_MINUTES = 30;
+const DEFAULT_CHECKIN_MINUTES = 30;
 /** Later check-ins wait twice as long each, up to four times the first interval. */
 const MAX_CHECKIN_DOUBLINGS = 2;
 /** Idle check-ins per goal between user prompts; the third says they are paused. */
@@ -434,13 +434,13 @@ export function checkinText(
 }
 
 /** Default consecutive stagnant-delta turns before /goal pauses (independent of tool usage). */
-export const DEFAULT_GOAL_STAGNATION_CAP = 4;
+const DEFAULT_GOAL_STAGNATION_CAP = 4;
 
 /**
  * Normalize a not-met evaluator reason by stripping volatile numbers, hex hashes, and punctuation
  * so repeated identical blockers can be detected across repair iterations.
  */
-export function normalizeDeltaReason(reason: string): string {
+function normalizeDeltaReason(reason: string): string {
 	return reason
 		.toLowerCase()
 		.replace(/\b[0-9a-f]{7,40}\b/g, " ")

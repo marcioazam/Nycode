@@ -33,7 +33,7 @@ import {
 } from "../transcript-rendering/motion/motion.ts";
 import { loadScope, PromptHistory, stashStep } from "./history.ts";
 
-export const STATE_PATH = join(getAgentDir(), "ui-state.json");
+const STATE_PATH = join(getAgentDir(), "ui-state.json");
 
 /** Lê o estado; arquivo ausente, corrompido ou que não seja objeto → {}. */
 export function readState(path = STATE_PATH): Record<string, unknown> {
@@ -46,7 +46,7 @@ export function readState(path = STATE_PATH): Record<string, unknown> {
 }
 
 /** Placeholder do editor vazio (Onda 10, P18): as três portas, em dim; é desenho, então some na primeira tecla. */
-export const PLACEHOLDER = "Pergunte, ou / comandos · @ arquivos · ! shell";
+const PLACEHOLDER = "Pergunte, ou / comandos · @ arquivos · ! shell";
 /** Escreve o placeholder no espaço em branco depois do cursor, sem mudar a largura da linha; `reserva` colunas ficam vazias no fim. */
 export function comPlaceholder(row: string, dim: (s: string) => string, reserva = 0): string {
 	const m = / +((?:\x1b\[[0-9;]*m)*)$/.exec(row);
@@ -114,7 +114,7 @@ export interface EditorUi {
 }
 
 const travado = (): boolean => (globalThis as Record<symbol, unknown>)[Symbol.for("nycode:travado")] === true;
-export const RESPIRO_MS = 700; // período/2π da respiração da cápsula enquanto o agente trabalha
+const RESPIRO_MS = 700; // período/2π da respiração da cápsula enquanto o agente trabalha
 
 /**
  * Brilho que corre pela régua: cada `─` perto do centro (progress * width) ganha uma cor entre `base` e `peak`. Copia

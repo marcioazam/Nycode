@@ -55,7 +55,7 @@ export function isPrimaryPress(event: SgrMouseEvent): boolean {
 	return !event.release && (event.button & 32) === 0 && (event.button & 3) === 0;
 }
 
-export function decodeMouseButton(button: number): TuiMouseButton {
+function decodeMouseButton(button: number): TuiMouseButton {
 	switch (button & 3) {
 		case 0:
 			return "left";

@@ -14,14 +14,14 @@ import {
 } from "./types.ts";
 
 /** In-process, question-owned offer; arbitrary custom TUI components are not sent. */
-export const REMOTE_QUESTION_CHANNEL = "nycode:question:v1";
-export type RemoteQuestionOutcome =
+const REMOTE_QUESTION_CHANNEL = "nycode:question:v1";
+type RemoteQuestionOutcome =
 	| { action: "answer"; indices: number[] }
 	| { action: "text"; text: string }
 	| { action: "cancel" }
 	| { action: "pass" };
 
-export interface RemoteQuestionOffer {
+interface RemoteQuestionOffer {
 	version: 1;
 	requestId: string;
 	sessionId: string;

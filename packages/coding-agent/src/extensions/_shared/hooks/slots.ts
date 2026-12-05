@@ -14,12 +14,9 @@ export interface DeferredToolCallPayload {
 
 export const deferredToolCallSlot = sharedSlot<(payload: DeferredToolCallPayload) => void>("deferred-tool-call");
 
-export type WorktreeCreateResult =
-	| { kind: "created"; worktreePath: string }
-	| { kind: "error"; error: string }
-	| undefined;
+type WorktreeCreateResult = { kind: "created"; worktreePath: string } | { kind: "error"; error: string } | undefined;
 
-export type WorktreeRemoveResult = { kind: "removed" } | { kind: "error"; error: string } | undefined;
+type WorktreeRemoveResult = { kind: "removed" } | { kind: "error"; error: string } | undefined;
 
 export interface WorktreeHookHandlers {
 	create: (opts: { repoCwd: string; agentName: string }) => Promise<WorktreeCreateResult>;
@@ -28,7 +25,7 @@ export interface WorktreeHookHandlers {
 
 export const worktreeHooksSlot = sharedSlot<WorktreeHookHandlers>("worktree-hooks");
 
-export interface PermissionDeniedResult {
+interface PermissionDeniedResult {
 	retry: boolean;
 	additionalContext?: string;
 }

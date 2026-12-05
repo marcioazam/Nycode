@@ -4,8 +4,8 @@
  */
 import type { ExtensionCommandContext } from "../../../../core/extensions/types.ts";
 
-export const MIN_MS = 60_000;
-export const MAX_RUNS = 20;
+const MIN_MS = 60_000;
+const MAX_RUNS = 20;
 const FIVE_MINUTES_MS = 300_000;
 const CACHE_SAFE_5M_TARGET_MS = 285_000;
 

@@ -42,7 +42,6 @@ import {
 	createReadOnlyTools,
 	createReadTool,
 	createWriteTool,
-	withFileMutationQueue,
 } from "../tools/index.ts";
 import { AgentSession } from "./agent-session.ts";
 import type { AgentSessionServices } from "./agent-session-services.ts";
@@ -142,22 +141,13 @@ export interface CreateAgentSessionResult {
 // Re-exports
 
 export type {
-	ExtensionAPI,
-	ExtensionCommandContext,
-	ExtensionContext,
 	ExtensionFactory,
 	InlineExtension,
-	SlashCommandInfo,
-	SlashCommandSource,
-	ToolDefinition,
 } from "../extensions/index.ts";
 export type { PromptTemplate } from "../prompts/prompt-templates.ts";
-export type { Skill } from "../prompts/skills.ts";
-export type { Tool } from "../tools/index.ts";
 export * from "./agent-session-runtime.ts";
 
 export {
-	withFileMutationQueue,
 	// Tool factories (for custom cwd)
 	createCodingTools,
 	createReadOnlyTools,

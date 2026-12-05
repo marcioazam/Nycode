@@ -8,7 +8,7 @@ import {
 	type TelemetryMetrics,
 } from "@nycode/ai";
 
-export const DIAG_TELEMETRY_SCHEMA = defineTelemetrySchema({
+const DIAG_TELEMETRY_SCHEMA = defineTelemetrySchema({
 	version: 1,
 	spans: {},
 	metrics: {

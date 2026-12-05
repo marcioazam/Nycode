@@ -35,7 +35,7 @@ export type EstadoBloco = {
 type E = "espera" | "exec" | "sub" | "bloq" | "conc" | "canc";
 
 export const PULSO_MS = 1200;
-export const CELULAS = 12;
+const CELULAS = 12;
 const TOK: Record<E, string> = {
 	espera: "bashMode",
 	exec: "syntaxType",

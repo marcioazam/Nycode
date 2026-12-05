@@ -34,10 +34,10 @@ interface CompactionView {
 }
 
 /** 252284 -> "252 mil"; 1250000 -> "1,3 mi". */
-export const formatThousands = (n: number): string =>
+const formatThousands = (n: number): string =>
 	n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(/\./, ",")} mi` : n >= 1e3 ? `${Math.round(n / 1e3)} mil` : String(n);
 
-export function compactionParts(msg: CompactionSummaryMessage, key: string): string[] {
+function compactionParts(msg: CompactionSummaryMessage, key: string): string[] {
 	const arrow = /^(?:dumb|linux)$/.test(process.env.TERM ?? "") || process.env.NYCODE_ASCII_ICONS === "1" ? "->" : "→";
 	const tokenSummary = `${formatThousands(msg.tokensBefore)} ${arrow} ~${formatThousands(Math.ceil(msg.summary.length / 4))} tokens`;
 	const createdAt = new Date(msg.timestamp);
@@ -89,12 +89,12 @@ export const translateSummary = (s: string): string =>
 		.replace(/<\/(read|modified)-files>/g, "");
 
 /** How much the compaction took out of the context, in integer % from 0 to 100 (~4 characters per token). */
-export const compactedPercent = (msg: CompactionSummaryMessage): number =>
+const compactedPercent = (msg: CompactionSummaryMessage): number =>
 	msg.tokensBefore > 0
 		? Math.max(0, Math.min(100, Math.round((1 - Math.ceil(msg.summary.length / 4) / msg.tokensBefore) * 100)))
 		: 0;
-export const COMPACTION_FADE_MS = 360;
-export const BAR_CELLS = 20;
+const COMPACTION_FADE_MS = 360;
+const BAR_CELLS = 20;
 const bornAt = new WeakMap<object, number>(); // message -> fade start; the fresh one animates once, history is born ready
 
 interface BarParts {

@@ -25,7 +25,7 @@ import { createExtensionOrigin } from "./tiers.ts";
 import { WORKER_BOOTSTRAP_SOURCE } from "./worker-bootstrap.ts";
 import { parseWorkerMessage, type WorkerToHostRpc } from "./worker-messages.ts";
 
-export interface WorkerContextSnapshot {
+interface WorkerContextSnapshot {
 	cwd: string;
 	mode: string;
 	hasUI: boolean;

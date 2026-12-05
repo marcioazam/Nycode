@@ -10,7 +10,7 @@ import { type CwdSessionManager, type CwdTransaction, setCwdTransaction } from "
 export const MARK = Symbol.for("nycode.session-cwd");
 (globalThis as Record<symbol, unknown>)[MARK] = { version: 1 };
 
-export interface CwdInfo {
+interface CwdInfo {
 	ok: boolean;
 	cwd?: string;
 	reason?: string;

@@ -38,7 +38,6 @@ export const ctx = (o: Record<string, unknown> = {}) => ({
 	state: {},
 	...o,
 });
-export const NATIVE = { tag: "native" };
 export const nativeComponent = (label: string) => ({ render: () => [label], invalidate() {} });
 export const base = () => ({
 	keep: "x",
@@ -66,7 +65,7 @@ export const wrapped = (name: string, b: any = base()) => resolverOf().resolver(
 // Cartão 08: read/bash/grep/find/ls desenham a linha da chamada como cartão de até 58
 // colunas: margem 2 + 1 de respiro à esquerda + preenchimento até a borda. Antigo: `  ícone texto`, sem preenchimento, até a
 // largura inteira. `ficha` devolve o texto do cartão no formato antigo (recuo de 2, sem preenchimento) para as asserções de conteúdo.
-export const CARD = new Set(["read", "bash", "grep", "find", "ls"]);
+const CARD = new Set(["read", "bash", "grep", "find", "ls"]);
 // antes margem 2 + 1 de respiro (`^ {3}`) e cartão de até 58; agora sem margem: 1 de respiro e largura w.
 export const ficha = (s: string) =>
 	plain(s)

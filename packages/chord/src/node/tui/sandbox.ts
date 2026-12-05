@@ -35,7 +35,7 @@ export const MAX_BUNDLE = 8 * 1024 * 1024;
  * `cluster`, `worker_threads`, `sqlite`, `inspector`, `vm`, `v8`, `os`, `module`, `process`, `perf_hooks`, `wasi`,
  * `repl`, `readline`, `trace_events` or anything else.
  */
-export const SANDBOX_BUILTINS: readonly string[] = [
+const SANDBOX_BUILTINS: readonly string[] = [
 	"assert",
 	"assert/strict",
 	"buffer",

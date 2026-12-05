@@ -14,13 +14,13 @@ import { getAgentDir } from "../../config.ts";
 import { canonicalJson, sha256Hex, WorkflowJournal, workflowJournalPath } from "./journal.ts";
 import { PrefixCacheStagger, resolvePrefixStaggerMs } from "./stagger.ts";
 
-export const DEFAULT_MAX_AGENTS = 64;
-export const HARD_MAX_AGENTS = 1_000;
-export const DEFAULT_MAX_CONCURRENCY = 8;
-export const HARD_MAX_CONCURRENCY = 256;
-export const DEFAULT_MAX_BUDGET_USD = 10;
-export const DEFAULT_STUCK_RETRIES = 3;
-export const HARD_MAX_STUCK_RETRIES = 5;
+const DEFAULT_MAX_AGENTS = 64;
+const HARD_MAX_AGENTS = 1_000;
+const DEFAULT_MAX_CONCURRENCY = 8;
+const HARD_MAX_CONCURRENCY = 256;
+const DEFAULT_MAX_BUDGET_USD = 10;
+const DEFAULT_STUCK_RETRIES = 3;
+const HARD_MAX_STUCK_RETRIES = 5;
 
 export interface WorkflowAgentSpec {
 	prompt: string;
@@ -31,7 +31,7 @@ export interface WorkflowAgentSpec {
 	timeoutMs?: number;
 }
 
-export interface WorkflowAgentResult {
+interface WorkflowAgentResult {
 	output: string;
 	costUsd: number;
 	aborted: boolean;

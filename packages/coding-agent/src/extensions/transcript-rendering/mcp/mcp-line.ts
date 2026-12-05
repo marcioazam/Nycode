@@ -14,7 +14,7 @@ import { fitLine, LEAD } from "../motion/chrome.ts";
 import { anima, easeOut, esmaecer, respira, safeAnsi } from "../motion/motion.ts";
 import { inicioDe, tocar } from "../motion/tool-live-state.ts";
 
-export type McpE = "run" | "ok" | "err" | "aviso";
+type McpE = "run" | "ok" | "err" | "aviso";
 export type McpVisto = { res: string; aviso: boolean };
 export type McpEstado = {
 	uiMcp?: McpVisto | undefined;
@@ -35,7 +35,7 @@ type Ctx = {
 };
 type Bloco = { type?: string; text?: string };
 
-export const FLASH_MS = 500;
+const FLASH_MS = 500;
 export const ehMcp = (nome: string): boolean => /^mcp__.+?__.+/.test(nome);
 const COR: Record<McpE, string> = { run: "accent", ok: "success", err: "error", aviso: "warning" };
 const mmss = (ms: number) =>

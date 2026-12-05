@@ -37,7 +37,7 @@ export function providerAcpDirectory(home?: string): string {
 const SECURITY_CLI = "/usr/bin/security";
 const KEYCHAIN_LOOKUP_TIMEOUT_MS = 3_000;
 
-export type CredentialStorageReason =
+type CredentialStorageReason =
 	| "explicit-override"
 	| "not-darwin"
 	| "no-refreshable-token-file"

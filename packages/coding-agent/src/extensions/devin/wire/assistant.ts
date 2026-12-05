@@ -25,7 +25,7 @@ export interface AssistantAssembler {
 /** Shown when the provider (or the stop reason) says the model refused. */
 export const REFUSAL_MESSAGE = "Model refused (content filter)";
 /** Shown for stop reason ERROR; worded as a server error so Nycode's retry classifier treats it as transient. */
-export const SERVER_STOP_ERROR_MESSAGE = "Devin reported a server error while generating the response";
+const SERVER_STOP_ERROR_MESSAGE = "Devin reported a server error while generating the response";
 
 /**
  * Shown when the answer text carries the model's native tool-call markup. Live 2026-11-26: swe-2 emits it as plain

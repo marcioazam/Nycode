@@ -27,8 +27,8 @@ import { buildRows, chainOf, neighbours } from "./view-model.ts";
 /** Count of our open overlays; the panel passes all input through while it is above 0. */
 export const overlays = { open: 0 };
 
-export const MAX_ITEMS = 2000;
-export const POLL_MS = 500;
+const MAX_ITEMS = 2000;
+const POLL_MS = 500;
 const RESULT_LINES = 3;
 /** Rows of chrome around the body: rule, header (2), outcome, input, hints. */
 const CHROME_ROWS = 6;
@@ -38,8 +38,8 @@ const singleLine = (text: string): string => sanitizarTextoPlano(text).replace(/
 /** Top edge of both overlays: they draw over the chat, so they need a visible boundary. */
 const rule = (theme: UiTheme, width: number): string => theme.fg("borderAccent", "─".repeat(Math.max(0, width)));
 
-export const PLACEHOLDER = "Mensagem para este agente";
-export const READ_ONLY_TEXT = "somente leitura: o agente já terminou";
+const PLACEHOLDER = "Mensagem para este agente";
+const READ_ONLY_TEXT = "somente leitura: o agente já terminou";
 
 // ---- pure formatters ---------------------------------------------------------------
 

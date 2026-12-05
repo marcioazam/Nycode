@@ -12,7 +12,7 @@ import { realpathOr } from "../../extensions/_shared/util/values.ts";
 import type { SandboxConfig } from "./config.ts";
 import type { MaskedFileBinding } from "./credentials.ts";
 
-export const DEFAULT_SANDBOX_EXEC_PATH = "/usr/bin/sandbox-exec";
+const DEFAULT_SANDBOX_EXEC_PATH = "/usr/bin/sandbox-exec";
 
 export type MacosProbeResult = { kind: "available"; sandboxExecPath: string } | { kind: "unavailable"; reason: string };
 

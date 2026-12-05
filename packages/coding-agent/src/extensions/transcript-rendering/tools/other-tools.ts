@@ -23,9 +23,9 @@ import {
 import { type Component, type Ctx, empty, lines, type Renderers, type Result, SEP, type Theme } from "./base.ts";
 import { HORA_W, horaDe, runTextoVivo, teclaDe } from "./builtin.ts";
 
-export type Estado = "run" | "ok" | "err" | "warn";
+type Estado = "run" | "ok" | "err" | "warn";
 /** Estado de uma chamada de subagente pelos resultados: algum rodando, todos ok, nenhum ok ou misto (aviso). */
-export const subagentEstado = (result: Result | undefined): Estado | undefined => {
+const subagentEstado = (result: Result | undefined): Estado | undefined => {
 	const rs = (result?.details as unknown as { results?: Array<{ exitCode?: number }> } | undefined)?.results;
 	if (!Array.isArray(rs) || !rs.length) return undefined;
 	if (rs.some((r) => r.exitCode === -1)) return "run";
@@ -252,7 +252,7 @@ const comEstado = (row: string, name: string, estado: string, theme: Theme): str
 const SEM_ESTADO = new Set(["memory"]);
 
 /** Caixa própria (renderShell 'self') com o fundo do estado, inclusive o amarelo de "parte falhou", que o Nycode não tem. */
-export const caixa = (inner: Component, theme: Theme, ctx: Ctx, edge: "call" | "result", name = ""): Component => ({
+const caixa = (inner: Component, theme: Theme, ctx: Ctx, edge: "call" | "result", name = ""): Component => ({
 	render: (w) => {
 		const st = ctx.state as OutroState | undefined;
 		// Run reconhecido (faixa "Uma linha"): sem caixa; a saída aberta vem logo abaixo, sem fundo.

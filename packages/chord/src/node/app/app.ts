@@ -203,7 +203,7 @@ export type AppOptions<P extends Principal> = {
  * them 429; the owner's own are not counted), uploads under way per `Files` object (64; past it `unavailable`, `busy`),
  * an archive's unpacked bytes (4 GiB) and entries (100,000).
  */
-export type AppLimits = {
+type AppLimits = {
 	readonly uploads?: number;
 	readonly ephemeralSignIns?: number;
 	readonly pendingPairings?: number;
@@ -223,7 +223,7 @@ export type AppTimeouts = {
 };
 
 /** The kit's web surface options (`webSurface`'s, its kind `web` and plugins the kit's). */
-export type AppWeb = Pick<WebSurfaceOptions, "entry" | "conditions"> & Omit<WebRoutesOptions, "routes">;
+type AppWeb = Pick<WebSurfaceOptions, "entry" | "conditions"> & Omit<WebRoutesOptions, "routes">;
 
 /** The plugins of a running app, for its "apply changes" control and its installs. */
 export type AppPlugins = {

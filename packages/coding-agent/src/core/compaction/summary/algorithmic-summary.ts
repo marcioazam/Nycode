@@ -12,9 +12,9 @@ import type { AgentMessage } from "@nycode/agent-core";
 import { sliceHead } from "../../tools/truncate.ts";
 
 export const DEFAULT_CHARS_PER_TOKEN = 4;
-export const MIN_CHARS_PER_TOKEN = 2;
-export const MAX_CHARS_PER_TOKEN = 6;
-export const DEFAULT_ALGORITHMIC_MAX_CHARS = 6000;
+const MIN_CHARS_PER_TOKEN = 2;
+const MAX_CHARS_PER_TOKEN = 6;
+const DEFAULT_ALGORITHMIC_MAX_CHARS = 6000;
 const TRUNCATION_SUFFIX = "\n\n[algorithmic summary truncated]";
 
 /**

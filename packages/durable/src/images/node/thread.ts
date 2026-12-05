@@ -5,7 +5,7 @@ import { parentPort, Worker } from "node:worker_threads";
 import type { ImageLimits, ImageProcessor, PreparedImage } from "../../tools/image-input/image-processor.ts";
 
 /** One request: the image to prepare, and its ID for the reply. */
-export type PrepareRequest = {
+type PrepareRequest = {
 	readonly id: number;
 	readonly bytes: Uint8Array;
 	readonly mimeType: string;

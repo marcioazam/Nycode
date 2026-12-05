@@ -124,7 +124,7 @@ export async function runWithConcurrency<T>(tasks: Array<() => Promise<T>>, limi
 	return results;
 }
 
-export function spawnCommand(command: string, args: string[], options?: { cwd?: string }): ChildProcess {
+function spawnCommand(command: string, args: string[], options?: { cwd?: string }): ChildProcess {
 	const env = scrubRepoLocalGitEnv(getEnv());
 	const spawnOptions: SpawnOptions = {
 		stdio: isStdoutTakenOver() ? ["ignore", 2, 2] : "inherit",
@@ -134,7 +134,7 @@ export function spawnCommand(command: string, args: string[], options?: { cwd?: 
 	return spawnProcess(command, internalCommandArgs(command, args), spawnOptions);
 }
 
-export interface CapturedChildProcess {
+interface CapturedChildProcess {
 	stdout: Readable;
 	stderr: Readable;
 	kill(): boolean;
@@ -142,7 +142,7 @@ export interface CapturedChildProcess {
 	once(event: "close", listener: (code: number | null, signal: NodeJS.Signals | null) => void): unknown;
 }
 
-export function spawnCaptureCommand(
+function spawnCaptureCommand(
 	command: string,
 	args: string[],
 	options?: { cwd?: string; env?: Record<string, string> },
@@ -226,7 +226,7 @@ async function runCommandCaptured(command: string, args: string[], options?: { c
 	throw new Error(`${command} ${args.join(" ")} failed with code ${code}${tail ? `:\n${tail}` : ""}${hint}`);
 }
 
-export function runCommand(
+function runCommand(
 	command: string,
 	args: string[],
 	options?: { cwd?: string; commandOutput?: PackageCommandOutput },

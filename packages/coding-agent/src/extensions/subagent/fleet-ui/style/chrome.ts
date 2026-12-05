@@ -8,10 +8,10 @@ import type { GroupId, TabBand, TabSpec } from "../../section-nav/nav.ts";
 import { nav } from "../../section-nav/nav.ts";
 import type { UiTheme } from "../panel.ts";
 
-export const SUBAGENTS_TITLE = "Sub Agents";
-export const STATUSLINE_TITLE = "Status Line";
+const SUBAGENTS_TITLE = "Sub Agents";
+const STATUSLINE_TITLE = "Status Line";
 /** U+25F7: a text glyph, one cell in nycode-tui and no emoji presentation (the stopwatch emoji is two cells in some terminals). */
-export const CLOCK = "◷";
+const CLOCK = "◷";
 
 /** Themes in older hosts may lack `bold`: plain text then. */
 const bold = (theme: UiTheme, text: string): string => (typeof theme.bold === "function" ? theme.bold(text) : text);
@@ -42,7 +42,7 @@ export function heading(title: string, theme: UiTheme, width: number, kind: Head
 
 /** Focused title (level 1 of the group navigation, section-nav/nav.ts): the whole heading line in reverse video of the group's
  * role, padded to the full width and led by `❯`, so it reads without color too (NO_COLOR keeps reverse video and the glyph). */
-export function focusBand(head: string, kind: HeadingKind, theme: UiTheme, width: number): string {
+function focusBand(head: string, kind: HeadingKind, theme: UiTheme, width: number): string {
 	const plain = head.replace(/\x1b\[[0-9;]*m/g, "");
 	const text = truncateToWidth(`❯${plain}${" · enter open · esc back"}`, width, "");
 	return bold(

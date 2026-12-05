@@ -14,7 +14,7 @@ import { assertReadable, assertWritable, markDirty, nodeBase } from "./overlay/s
 import { hasObjectWrite, objectHas, objectValue, setObjectWrite } from "./overlay/state/object-entries.ts";
 import { NODE, type OverlayContext, type OverlayNode, type StatusCell } from "./overlay/state/overlay-types.ts";
 
-export type { Draft, JsonValue, Op };
+export type { Draft };
 
 /** Keys of `T` whose value type is exactly `string`: required, and not a string literal type. */
 export type StringKeys<T> = T extends readonly unknown[]

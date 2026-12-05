@@ -164,7 +164,7 @@ export const safeAnsi = (fn: (() => string | undefined) | undefined): Rgb3 | und
 	}
 };
 
-export const lerpChannel = (a: number, b: number, t: number): number =>
+const lerpChannel = (a: number, b: number, t: number): number =>
 	Math.max(0, Math.min(255, Math.round(a + (b - a) * t)));
 
 export const lerpRgb = (c1: Rgb, c2: Rgb, t: number): Rgb3 => [
@@ -262,7 +262,7 @@ export const easeInOut = (t: number): number => {
 
 // ── efeitos ──────────────────────────────────────────────────────────────────
 export const SHIMMER_VARRE_MS = 900;
-export const SHIMMER_DESCANSO_MS = 500;
+const SHIMMER_DESCANSO_MS = 500;
 /** Shimmer (P04): uma onda gaussiana cruza a palavra em 900 ms com aceleração e freio e descansa 500 ms na cor do token. */
 export function shimmerText(
 	word: string,

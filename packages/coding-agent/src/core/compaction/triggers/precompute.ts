@@ -18,15 +18,15 @@ import type { CompactionResult } from "../compaction.ts";
 
 /** Start this many tokens before the threshold, capped by the share of the window below. */
 export const PRECOMPUTE_LEAD_TOKENS = 60_000;
-export const PRECOMPUTE_LEAD_WINDOW_SHARE = 0.25;
+const PRECOMPUTE_LEAD_WINDOW_SHARE = 0.25;
 /** Margin kept under the cache lifetime: the request itself takes time to reach the provider. */
 export const PRECOMPUTE_CACHE_MARGIN_MS = 30_000;
 /** A held summary is stale once the tail grew by this share of the tail budget. */
-export const PRECOMPUTE_TAIL_SHARE = 0.4;
+const PRECOMPUTE_TAIL_SHARE = 0.4;
 /** Failures in a row that turn the feature off for the session. */
 export const PRECOMPUTE_MAX_FAILURES = 2;
 
-export interface PrecomputeClock {
+interface PrecomputeClock {
 	now(): number;
 }
 

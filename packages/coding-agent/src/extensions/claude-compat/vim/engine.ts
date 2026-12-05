@@ -97,7 +97,7 @@ const MAX_REPEAT_OPS = 20_000;
 const MAX_COUNT = 9999;
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-export const isSingle = (d: string): boolean => {
+const isSingle = (d: string): boolean => {
 	const it = segmenter.segment(d)[Symbol.iterator]();
 	it.next();
 	const cp = d.codePointAt(0);

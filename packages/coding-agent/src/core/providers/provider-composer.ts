@@ -42,15 +42,10 @@ import {
 	applyModelsJson,
 	getAllProviderModels,
 	getModelOverride,
-	type ProviderChatModelConfig,
-	type ProviderClassifierModelConfig,
-	type ProviderImageModelConfig,
 	type ProviderModelConfig,
 } from "./provider-model-layers.ts";
 
-export type { ProviderChatModelConfig, ProviderClassifierModelConfig, ProviderImageModelConfig, ProviderModelConfig };
-
-export interface ExtensionOAuthConfig {
+interface ExtensionOAuthConfig {
 	name: string;
 	/** Whether access through this auth method is backed by a provider subscription. */
 	isSubscription?: boolean;

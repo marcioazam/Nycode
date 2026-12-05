@@ -51,7 +51,7 @@ export interface ImportedFile {
 }
 
 /** Appended to the last body the byte budget could only partly pay for. */
-export const IMPORT_TRUNCATED_MARKER = "[truncated: import byte budget exhausted]";
+const IMPORT_TRUNCATED_MARKER = "[truncated: import byte budget exhausted]";
 
 /** Remaining import allowance, shared across every context file of one run. */
 export interface ImportBudget {
@@ -338,7 +338,7 @@ export function expandImports(
 /** The external-import dialog's title. Exported so a test can tell it apart from the
  * project-trust dialog by identity rather than by matching a prefix that a retitle
  * would silently break. */
-export const EXTERNAL_IMPORT_PROMPT_TITLE = "Load imports from outside this project?";
+const EXTERNAL_IMPORT_PROMPT_TITLE = "Load imports from outside this project?";
 
 /** Ask about the imports the expansion just refused for leaving the project.
  *

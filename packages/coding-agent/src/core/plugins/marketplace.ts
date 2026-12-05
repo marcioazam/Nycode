@@ -49,7 +49,7 @@ function extractHost(rawUrl: string | undefined): string | undefined {
 	}
 }
 
-export function matchesMarketplaceMatcher(target: MarketplaceTarget, matcher: MarketplaceMatcher): boolean {
+function matchesMarketplaceMatcher(target: MarketplaceTarget, matcher: MarketplaceMatcher): boolean {
 	switch (matcher.kind) {
 		case "name":
 			return target.name.toLowerCase() === matcher.name.toLowerCase();
@@ -155,7 +155,7 @@ export function readMarketplaceManifest(marketplaceRoot: string): MarketplaceMan
 }
 
 /** Resolve plugin name through the marketplace `renames` table with cycle guard. */
-export function resolvePluginRename(requestedName: string, renames: Readonly<Record<string, string>>): string {
+function resolvePluginRename(requestedName: string, renames: Readonly<Record<string, string>>): string {
 	let current = requestedName;
 	const visited = new Set<string>([current]);
 	for (let hop = 0; hop < 16; hop++) {

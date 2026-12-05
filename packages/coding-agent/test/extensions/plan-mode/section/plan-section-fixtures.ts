@@ -13,8 +13,8 @@ import { nav } from "../../../../src/extensions/subagent/section-nav/nav.ts";
 import { fleetTestEnv } from "../../subagent/fleet-fixtures/fleet-env-restoring-tmpdir.ts";
 
 export const { tmp } = fleetTestEnv("interactive-display-plan-");
-export const home = join(tmp, "home");
-export const agentDir = join(home, ".nycode", "agent");
+const home = join(tmp, "home");
+const agentDir = join(home, ".nycode", "agent");
 process.env.NYCODE_CODING_AGENT_DIR = agentDir;
 mkdirSync(agentDir, { recursive: true });
 process.env.HOME = home;
@@ -26,7 +26,7 @@ export const items = (n: number, done = 0) =>
 	Array.from({ length: n }, (_, i) => ({ step: i + 1, text: `item ${i + 1} ${"x".repeat(30)}`, completed: i < done }));
 
 /** Fake TUI with Nycode's focus semantics: setFocus flips `focused` on both components. */
-export function fakeTui(editor: any, rows = 24) {
+function fakeTui(editor: any, rows = 24) {
 	const tui: any = {
 		focusedComponent: editor,
 		terminal: { rows },

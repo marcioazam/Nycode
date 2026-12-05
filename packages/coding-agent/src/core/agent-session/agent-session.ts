@@ -59,8 +59,6 @@ import type {
 } from "./agent-session-types.ts";
 import { SessionState } from "./state/session-state.ts";
 
-export { resolveTreeNavigationTarget, type TreeNavigationTarget } from "./user-actions/tree-navigation.ts";
-
 export class AgentSession {
 	readonly agent: Agent;
 	readonly sessionManager: SessionManager;

@@ -10,7 +10,7 @@ import type { ThinkingLevelMap } from "../models/model-schema.ts";
 
 const RADIUS_CONFIG_TIMEOUT_MS = 15_000;
 
-export type RadiusGatewayModel = {
+type RadiusGatewayModel = {
 	id: string;
 	name: string;
 	reasoning: boolean;
@@ -21,7 +21,7 @@ export type RadiusGatewayModel = {
 	maxTokens: number;
 };
 
-export type RadiusGatewayClassifierModel = {
+type RadiusGatewayClassifierModel = {
 	id: string;
 	name: string;
 	input: ("text" | "image")[];
@@ -29,7 +29,7 @@ export type RadiusGatewayClassifierModel = {
 	contextWindow: number;
 };
 
-export type RadiusGatewayImageModel = {
+type RadiusGatewayImageModel = {
 	id: string;
 	name: string;
 	input: ("text" | "image")[];
@@ -44,7 +44,7 @@ export type RadiusGatewayConfig = {
 	images?: RadiusGatewayImageModel[];
 };
 
-export type RadiusOAuthCredential = OAuthCredential & {
+type RadiusOAuthCredential = OAuthCredential & {
 	gatewayConfig?: RadiusGatewayConfig;
 };
 
@@ -120,7 +120,7 @@ export function requireRadiusGateway(value: string | undefined): string {
 	return normalizeRadiusGatewayUrl(value.trim());
 }
 
-export function getRadiusCredentialConfig(credential: OAuthCredential | undefined): RadiusGatewayConfig | undefined {
+function getRadiusCredentialConfig(credential: OAuthCredential | undefined): RadiusGatewayConfig | undefined {
 	return sanitizeRadiusGatewayConfig((credential as RadiusOAuthCredential | undefined)?.gatewayConfig);
 }
 
@@ -133,7 +133,7 @@ export function getRadiusModelsFromConfig(providerId: string, config: RadiusGate
 	}));
 }
 
-export function getRadiusClassifierModelsFromConfig(
+function getRadiusClassifierModelsFromConfig(
 	providerId: string,
 	config: RadiusGatewayConfig,
 ): ClassifierModel<"nycode-decision">[] {
@@ -146,10 +146,7 @@ export function getRadiusClassifierModelsFromConfig(
 	}));
 }
 
-export function getRadiusImageModelsFromConfig(
-	providerId: string,
-	config: RadiusGatewayConfig,
-): ImageModel<"nycode-image">[] {
+function getRadiusImageModelsFromConfig(providerId: string, config: RadiusGatewayConfig): ImageModel<"nycode-image">[] {
 	return (config.images ?? []).map((model) => ({
 		...model,
 		type: "image",

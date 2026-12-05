@@ -13,8 +13,8 @@ import { processImage } from "../image/image-process.ts";
 import { stripBom } from "../text/bom.ts";
 import { escapeXmlAttr } from "../text/xml-escape.ts";
 
-export const MAX_CLI_TEXT_FILE_BYTES = 5 * 1024 * 1024;
-export const MAX_CLI_IMAGE_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_CLI_TEXT_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_CLI_IMAGE_FILE_BYTES = 25 * 1024 * 1024;
 export const BINARY_SNIFF_BYTES = 8192;
 
 const fatalUtf8Decoder = new TextDecoder("utf-8", { fatal: true });

@@ -26,7 +26,7 @@ import {
 } from "./runners.ts";
 
 /** Truncate oversized hook feedback keeping head + tail around a clear marker. */
-export function truncateHookText(text: string, maxChars: number = HOOK_FEEDBACK_MAX_CHARS): string {
+function truncateHookText(text: string, maxChars: number = HOOK_FEEDBACK_MAX_CHARS): string {
 	if (text.length <= maxChars) return text;
 	const half = Math.floor(maxChars / 2);
 	const dropped = text.length - maxChars;
@@ -118,7 +118,7 @@ export interface HookDecision {
  * string, or a bare number is plain text. Multi-line output whose lines each parse
  * as JSON on their own with no output field set is plain text too (that case
  * arrives here as a parse failure and hookJsonError sorts it from a real error). */
-export interface ParsedHookSpecificOutput {
+interface ParsedHookSpecificOutput {
 	permissionDecision?: string;
 	permissionDecisionReason?: string;
 	additionalContext?: string;
@@ -204,7 +204,7 @@ const OUTPUT_FIELDS = new Set([
  * read as JSON output, and does not treat that stdout as plain text. Returns the
  * error message for that case; undefined for valid JSON output and for output the
  * shape rule already reads as plain text (including the multi-line case). */
-export function hookJsonError(text: string): string | undefined {
+function hookJsonError(text: string): string | undefined {
 	const trimmed = text.trim();
 	if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return undefined;
 	let parseError: string;

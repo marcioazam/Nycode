@@ -145,7 +145,7 @@ function letters(count: number): string {
 }
 
 /** The pairing routes' prefix. */
-export const PAIR_PATH = "/_chord/pair";
+const PAIR_PATH = "/_chord/pair";
 
 /**
  * The kit's facet for device pairing: `POST /_chord/pair` (public: `{ label? }` → `{ code, poll }`, 429 past a limit

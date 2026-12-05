@@ -22,7 +22,7 @@ import {
 import { hasAnsiCNumericEscape, shellWords, splitSegments } from "../_shared/shell/shell-split.ts";
 import { SetupComponent } from "../subagent/routing/setup-ui.ts";
 
-export interface Deps {
+interface Deps {
 	env?: Record<string, string | undefined>;
 }
 
@@ -51,7 +51,7 @@ const separar = (k: string): [string, string] => {
 	return [k.slice(0, i), k.slice(i + 1)];
 };
 
-export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
+function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	const env = deps.env ?? process.env;
 	const lido = deEnv(env);
 	let trava: Trava | undefined = lido.trava;

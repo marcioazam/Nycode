@@ -44,7 +44,6 @@ import {
 	MAX_SERVERS_SECTION_CHARS,
 	MCP_SERVERS_SECTION,
 	type McpServer,
-	type McpServerListing,
 	RESOURCE_TOOL_NAMES,
 	reachesServer,
 	renderServersSection,
@@ -52,7 +51,7 @@ import {
 import { createMcpToolRegistry } from "./session/tool-registry.ts";
 
 export type { McpTransportFactory } from "./runtime/runtime.ts";
-export { MAX_SERVERS_SECTION_CHARS, MCP_SERVERS_SECTION, type McpServerListing, renderServersSection };
+export { MAX_SERVERS_SECTION_CHARS, MCP_SERVERS_SECTION, renderServersSection };
 
 export interface McpExtensionOptions {
 	/** Defaults to reading `mcp.json` from the agent directory and the trusted project. */

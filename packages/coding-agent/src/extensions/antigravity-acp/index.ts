@@ -32,8 +32,6 @@ import {
 } from "./runtime/runtime.ts";
 import { acquireSharedRuntime, releaseSharedRuntime, type SharedRuntime } from "./runtime/shared-runtime.ts";
 
-export type { AntigravityQuotaSnapshot } from "./acp/policy/usage-quota.ts";
-
 // Instances sharing an event bus all hear each request; the first to claim it replies. Pi loads every
 // instance without a module cache, so the claims live on globalThis.
 const CLAIMED_QUOTA_REQUESTS = Symbol.for("pi-antigravity-acp:quota-requests");

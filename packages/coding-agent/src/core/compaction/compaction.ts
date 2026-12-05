@@ -39,7 +39,7 @@ import {
 // Types & Settings
 // ============================================================================
 
-export type CompactionExecutionMode = "llm" | "algorithmic" | "algorithmic-fallback";
+type CompactionExecutionMode = "llm" | "algorithmic" | "algorithmic-fallback";
 
 /** Details stored in CompactionEntry.details for file tracking */
 export interface CompactionDetails {
@@ -105,7 +105,7 @@ export interface CompactionPreparation {
 	charsPerToken?: number;
 }
 
-export const AUTO_COMPACT_MAX_CONSECUTIVE_FAILURES = 3;
+const AUTO_COMPACT_MAX_CONSECUTIVE_FAILURES = 3;
 
 /**
  * Pure circuit-breaker decision for auto-compaction.

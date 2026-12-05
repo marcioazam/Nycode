@@ -45,7 +45,7 @@ export function codemodeDescription(models: boolean): string {
 }
 
 /** What a script sees of a tool: its declaration. Tools without an output schema resolve to their text output. */
-export function declarationOf(tool: ToolRegistration): {
+function declarationOf(tool: ToolRegistration): {
 	name: string;
 	description: string;
 	inputSchema: CodemodeJsonSchema;

@@ -145,7 +145,7 @@ export async function consumeSseStream(stream: ReadableStream<Uint8Array>, optio
 	}
 }
 
-export interface StreamableHttpReconnectOptions {
+interface StreamableHttpReconnectOptions {
 	/** Delay before the first reconnection attempt, unless the server sent a `retry` field. Default: 1000. */
 	initialDelayMs?: number;
 	/** Upper bound for the exponential backoff. Default: 30000. */

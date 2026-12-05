@@ -13,7 +13,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { getOutputDir } from "../../fs/output-files.ts";
 import type { ShellConfig } from "../../process/shell.ts";
 
-export type OsSandboxMode = "off" | "workspace-write";
+type OsSandboxMode = "off" | "workspace-write";
 
 export interface OsSandboxSettings {
 	mode: OsSandboxMode;

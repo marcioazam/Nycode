@@ -29,12 +29,7 @@ interface Placed {
 	rank: number;
 }
 
-export function place(
-	file: ContextFile,
-	directory: string,
-	rank: number,
-	where: { config: string; cwd: string },
-): Placed {
+function place(file: ContextFile, directory: string, rank: number, where: { config: string; cwd: string }): Placed {
 	const onTheWayToCwd = where.cwd === directory || where.cwd.startsWith(directory + path.sep);
 	// The user's rules only: a checkout under the config directory is still a project.
 	const own = isUnder(file.path, [path.join(where.config, "rules")]) || !onTheWayToCwd;

@@ -63,7 +63,7 @@ export function reminder(items: Item[], calls: number): string | undefined {
 }
 
 /** Lê a chave `todo.staleReminder` (env NYCODE_TODO_SYNC > settings.json > ligado). */
-export const readStaleReminderEnabled = (cwd: string): boolean =>
+const readStaleReminderEnabled = (cwd: string): boolean =>
 	SettingsManager.create(cwd, getAgentDir()).getNycodeSettings().todo.staleReminder;
 
 /** Lê a chave `todo.sync` (env NYCODE_TODO_SYNC_V2 > settings.json > desligado). */

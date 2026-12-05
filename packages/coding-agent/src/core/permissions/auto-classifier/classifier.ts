@@ -10,7 +10,7 @@ export type AutoClassifierVerdict =
 	| { kind: "hard_deny"; reason: string; rule?: string }
 	| { kind: "fallback_ask"; reason: string };
 
-export const AUTO_CLASSIFIER_TIMEOUT_MS = 10_000;
+const AUTO_CLASSIFIER_TIMEOUT_MS = 10_000;
 
 export type AutoClassifierCompleteFn = (
 	model: Model<Api>,
@@ -53,7 +53,7 @@ export function setAutoClassifierUsageRecorder(fn: AutoClassifierUsageRecorder |
 }
 
 /** Builds the static, cacheable system prompt encoding the active auto-mode policy. */
-export function buildClassifierSystemPrompt(policy: ResolvedAutoModePolicy): string {
+function buildClassifierSystemPrompt(policy: ResolvedAutoModePolicy): string {
 	const formatList = (items: readonly string[]): string =>
 		items.length > 0 ? items.map((item) => `- ${item}`).join("\n") : "- (none)";
 	return [
@@ -94,7 +94,7 @@ function extractJsonObject(rawText: string): string | undefined {
 }
 
 /** Parses structured classifier JSON output. Fails closed to `fallback_ask` on any malformed output. */
-export function parseClassifierOutput(rawText: string): AutoClassifierVerdict {
+function parseClassifierOutput(rawText: string): AutoClassifierVerdict {
 	const jsonText = extractJsonObject(rawText);
 	if (!jsonText) {
 		return { kind: "fallback_ask", reason: "Auto-mode classifier returned non-JSON output (fail-closed)" };

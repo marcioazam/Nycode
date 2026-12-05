@@ -27,7 +27,7 @@ export interface PendingPermission {
 	timer: ReturnType<typeof setTimeout>;
 }
 
-export interface PendingPiTool {
+interface PendingPiTool {
 	invocation: PiToolInvocation;
 	/** Resolve the MCP request and release its bounded work-watchdog hold. */
 	resolve: (result: CallToolResult) => void;

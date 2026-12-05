@@ -32,7 +32,7 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
 		? (value as Record<string, unknown>)
 		: undefined;
 }
-export interface GateRecord {
+interface GateRecord {
 	state: "blocked" | "allowed" | "completed" | "cancelled" | "gave_up";
 	why: string;
 	blocks: number;

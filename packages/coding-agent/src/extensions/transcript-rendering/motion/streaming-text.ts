@@ -16,8 +16,8 @@ export const CPS = 360;
 export const ATRASO_MAX_MS = 250;
 export const TINTA_MS = 270;
 /** Texto longo: o updateContent nativo refaz o lexer do Markdown da mensagem inteira (O(n) por quadro, O(n²) no stream). */
-export const LONGO_CHARS = 4000;
-export const PASSO_LONGO_MS = 100;
+const LONGO_CHARS = 4000;
+const PASSO_LONGO_MS = 100;
 
 type Rgb = readonly [number, number, number];
 type Bloco = { type: string; text?: string; thinking?: string };

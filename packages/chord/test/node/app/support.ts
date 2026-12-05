@@ -40,7 +40,7 @@ export type UserPrincipal =
 export const Project = hostKind("project", { id: str() });
 
 /** The tests' API v1: Chord's surface and the kit's objects, as an app's API re-exports them. */
-export const API_V1 = { ...chord, AppInfo, WorkerInfo, Files, SignIns };
+const API_V1 = { ...chord, AppInfo, WorkerInfo, Files, SignIns };
 
 /** The tests' API, as the server and the fixture worker have it. */
 export const API = {

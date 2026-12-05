@@ -17,7 +17,7 @@ function agentDirs(): string[] {
 }
 
 /** The name (sanitized as the subagent tool does) of the agent this child process runs, or undefined. */
-export function childAgentSafeName(argv: string[]): string | undefined {
+function childAgentSafeName(argv: string[]): string | undefined {
 	if (process.env.NYCODE_SUBAGENT !== "1") return undefined;
 	const i = argv.indexOf("--system-prompt");
 	const match = i >= 0 ? /^prompt-(.+)\.md$/.exec(path.basename(argv[i + 1] ?? "")) : null;

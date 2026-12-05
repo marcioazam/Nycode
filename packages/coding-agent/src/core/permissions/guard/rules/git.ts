@@ -10,7 +10,7 @@ import { type Finding, longOpt, shortFlags } from "../lex/tokens.ts";
 import { abspath, dirname, expanduser, isabs, join, pyStrip } from "../py-path.ts";
 import { checkRead } from "./read.ts";
 
-export const PROTECTED_BRANCHES = new Set(["main", "master"]);
+const PROTECTED_BRANCHES = new Set(["main", "master"]);
 const HEADS_PREFIX = "ref: refs/heads/";
 const FIRST_CHUNK = 8192; // Python's text reader decodes this much before readline returns
 
@@ -71,7 +71,7 @@ function stepDir(base: string, dir: string): string {
 }
 
 /** Current branch read from HEAD (`.git/HEAD` or a worktree's gitdir) upward from cwd, with no subprocess. */
-export function currentBranch(cwd: string): string | undefined {
+function currentBranch(cwd: string): string | undefined {
 	let d = cwd ? abspath(cwd) : "";
 	try {
 		while (d) {

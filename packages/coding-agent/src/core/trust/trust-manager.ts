@@ -190,7 +190,7 @@ function findNearestTrustEntry(data: TrustFile, digests: TrustDigestFile, cwd: s
 	}
 }
 
-export function getProjectTrustParentPath(cwd: string): string | undefined {
+function getProjectTrustParentPath(cwd: string): string | undefined {
 	const trustPath = normalizeCwd(cwd);
 	const parentDir = dirname(trustPath);
 	return parentDir === trustPath ? undefined : parentDir;
@@ -384,7 +384,7 @@ export function hasTrustRequiringProjectResources(cwd: string): boolean {
 	}
 }
 
-export type TrustActivationKind = "mcp" | "hook" | "skill" | "context";
+type TrustActivationKind = "mcp" | "hook" | "skill" | "context";
 
 /** One thing trusting the folder would activate, as a line the trust prompt shows. */
 export interface TrustActivationEntry {

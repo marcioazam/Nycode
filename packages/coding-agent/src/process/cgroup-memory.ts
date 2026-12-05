@@ -34,7 +34,7 @@ export function parseMemoryLimit(raw: string | undefined): number | undefined {
 	return bytes;
 }
 
-export function resolveMemoryLimitBytes(env: Record<string, string | undefined> = process.env): number | undefined {
+function resolveMemoryLimitBytes(env: Record<string, string | undefined> = process.env): number | undefined {
 	return parseMemoryLimit(env.NYCODE_TOOL_MEMORY_LIMIT ?? env.CLAUDE_CODE_TOOL_MEMORY_LIMIT);
 }
 

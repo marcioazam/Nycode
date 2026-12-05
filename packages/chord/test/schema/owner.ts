@@ -15,7 +15,7 @@ export type RunBehaviour = "wait" | "finish";
 export const finished: unknown[] = [];
 
 /** The owner's facet over `edits` (the table version this process declares). */
-export function ownerFacet(edits: TableDefinition, behaviour: RunBehaviour) {
+function ownerFacet(edits: TableDefinition, behaviour: RunBehaviour) {
 	return defineFacet((host) => {
 		host.serve(Owner, (_, self) => {
 			const profile = self.document(Profile);

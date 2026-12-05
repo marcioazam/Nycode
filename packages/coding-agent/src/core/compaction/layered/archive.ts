@@ -7,7 +7,7 @@ import * as fs from "node:fs";
 import path from "node:path";
 import type { Message } from "@nycode/ai";
 
-export interface ArchivedMessage {
+interface ArchivedMessage {
 	role: "user" | "assistant" | "toolResult";
 	toolName?: string;
 	text: string;

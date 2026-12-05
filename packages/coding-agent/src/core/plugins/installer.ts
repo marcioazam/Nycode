@@ -303,7 +303,7 @@ export function configurePluginSecret(
 	return `CLAUDE_PLUGIN_OPTION_${normalizedKey}`;
 }
 
-export function readPluginSecrets(qualifiedId: string, agentDir: string = getAgentDir()): Record<string, string> {
+function readPluginSecrets(qualifiedId: string, agentDir: string = getAgentDir()): Record<string, string> {
 	const file = secretFilePath(qualifiedId, agentDir);
 	try {
 		const parsed = JSON.parse(fs.readFileSync(file, "utf-8")) as unknown;

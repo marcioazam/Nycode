@@ -19,8 +19,8 @@ import { atomicWriteFile } from "../../fs/atomic-write.ts";
 import { stringEnum } from "../_shared/model/string-enum.ts";
 
 const TOOL_NAME = "notebook_edit";
-export const MAX_NOTEBOOK_BYTES = 100 * 1024 * 1024;
-export const MAX_CELL_SOURCE_BYTES = 256 * 1024;
+const MAX_NOTEBOOK_BYTES = 100 * 1024 * 1024;
+const MAX_CELL_SOURCE_BYTES = 256 * 1024;
 
 const NotebookEditParams = Type.Object({
 	notebook_path: Type.String({ description: "Path to the .ipynb Jupyter notebook file" }),

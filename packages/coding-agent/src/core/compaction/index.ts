@@ -4,9 +4,7 @@
 
 export * from "./branch-summarization.ts";
 export {
-	AUTO_COMPACT_MAX_CONSECUTIVE_FAILURES,
 	type CompactionDetails,
-	type CompactionExecutionMode,
 	type CompactionPreparation,
 	type CompactionResult,
 	type CompactionSettings,

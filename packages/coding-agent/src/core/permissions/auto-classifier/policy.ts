@@ -6,7 +6,7 @@ import { isHome } from "../../../extensions/_shared/project/project-root.ts";
 import { managedSettingsFile, readManagedSettings } from "../../../extensions/_shared/settings/managed-settings.ts";
 import { isRecord } from "../../../extensions/_shared/util/values.ts";
 
-export interface AutoModeSettings {
+interface AutoModeSettings {
 	environment?: string[] | undefined;
 	allow?: string[] | undefined;
 	soft_deny?: string[] | undefined;

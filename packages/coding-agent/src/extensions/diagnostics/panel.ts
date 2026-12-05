@@ -54,11 +54,11 @@ const MAX_NIVEL = 3;
 const LARG_ESTADO = 7; // `atenção`
 const curto = (id: string, n: number) => (id.length > n ? `${id.slice(0, n)}…` : id);
 /** Texto original do registro: mensagem e detalhe, sem repetir a mensagem que o detalhe já contém. */
-export const textoBruto = (r: Registro): string =>
+const textoBruto = (r: Registro): string =>
 	!r.detalhe ? r.msg : r.detalhe.includes(r.msg) ? r.detalhe : `${r.msg}\n${r.detalhe}`;
 
 /** Nome de exibição na lista de eventos; o nome OTel continua na exportação e na 1ª linha do detalhe. */
-export const nomeExibido = (nome: string): string =>
+const nomeExibido = (nome: string): string =>
 	nome === "invoke_agent nycode"
 		? "agente"
 		: nome === "turn"
@@ -82,7 +82,7 @@ const resultado = (s: Span): string =>
 	(ehHook(s) ? resultadoHook(s) : s.erro) ?? (s.erro !== undefined ? "erro" : "ok");
 
 /** Texto da linha: `hook Stop · bash · ok · 31 ms` (dos atributos) ou `nome · n ms · erro`; evento não tem duração. */
-export function textoEvento(s: Span): string {
+function textoEvento(s: Span): string {
 	if (ehHook(s)) {
 		const ms = s.attrs["nycode.hook.duration_ms"];
 		return [
@@ -99,7 +99,7 @@ export function textoEvento(s: Span): string {
 
 /** Lista exibida (mais novo primeiro): sem `nycode.hook Status` que saiu com 0, nível pelo pai presente na lista (teto 3),
  * vizinhos com o mesmo nome, comando e resultado numa linha só com `n` (`ids` = span ids do grupo, para a correlação). */
-export function linhasEventos(spans: Span[]): Array<{ span: Span; nivel: number; n: number; ids: string[] }> {
+function linhasEventos(spans: Span[]): Array<{ span: Span; nivel: number; n: number; ids: string[] }> {
 	const visiveis = spans.filter(
 		(s) => !(s.nome === "nycode.hook Status" && s.attrs["nycode.hook.exit_code"] === 0 && s.erro === undefined),
 	);
@@ -128,7 +128,7 @@ export function linhasEventos(spans: Span[]): Array<{ span: Span; nivel: number;
 }
 
 /** Dicas em linhas de até `width` colunas, quebrando só entre itens. */
-export function quebrarDica(itens: Dica[], width: number): Dica[][] {
+function quebrarDica(itens: Dica[], width: number): Dica[][] {
 	const larg = (l: Dica[]) => visibleWidth(l.map(([k, v]) => `${k} ${v}`).join(" · "));
 	let atual: Dica[] = [];
 	const out: Dica[][] = [atual];

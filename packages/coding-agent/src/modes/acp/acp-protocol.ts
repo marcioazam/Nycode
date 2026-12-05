@@ -11,7 +11,7 @@ import type { McpServerConfig } from "../../core/mcp/mcp-servers.ts";
 export const ACP_PROTOCOL_VERSION = 1;
 
 /** One ACP content block of a prompt as it arrives on the wire; fields are checked where read. */
-export type AcpContentBlock = { type: string; [field: string]: unknown };
+type AcpContentBlock = { type: string; [field: string]: unknown };
 
 /** A prompt as Nycode takes it: the text and any images. Wire input: unknown block types and entries that are not objects are skipped. */
 export function promptFromBlocks(blocks: readonly unknown[]): { text: string; images: ImageContent[] } {

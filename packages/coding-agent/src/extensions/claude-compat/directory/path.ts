@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { agentDir as defaultAgentDir } from "../commands/settings/store.ts";
 
-export const MAX_SCAN = 2000; // entradas lidas por Tab (não recursivo)
+const MAX_SCAN = 2000; // entradas lidas por Tab (não recursivo)
 export const MAX_ITEMS = 50;
 const CONTROL = /[\u0000-\u001f\u007f]/;
 

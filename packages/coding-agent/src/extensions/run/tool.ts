@@ -11,7 +11,7 @@ import { isMainInteractive } from "../_shared/ui/main-session.ts";
 import { displayState, type RunRecord, type RunRegistry } from "./registry.ts";
 import { startShell, stopRun } from "./shell.ts";
 
-export const TOOL_NAME = "run";
+const TOOL_NAME = "run";
 const MAX_TAIL = 200;
 const MAX_WAIT_S = 1800;
 

@@ -11,7 +11,7 @@ import { RunSection } from "./section.ts";
 import { adoptRunningProcess, registerDetected, startShell } from "./shell.ts";
 import { line, registerRunTool, registerTaskSurface } from "./tool.ts";
 
-export const MAX_CONSECUTIVE_AUTO_WAKES = 8;
+const MAX_CONSECUTIVE_AUTO_WAKES = 8;
 export const MAX_FINISH_INLINE_BYTES = 2048;
 
 export function finishMessage(

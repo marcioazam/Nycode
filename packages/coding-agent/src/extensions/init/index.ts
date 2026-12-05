@@ -21,8 +21,6 @@ import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { CONTEXT_FILE_CANDIDATES } from "../_shared/project/context-files.ts";
 import { checkoutRoot } from "../_shared/project/project-root.ts";
 
-export { CONTEXT_FILE_CANDIDATES };
-
 function statOf(target: string): fs.Stats | undefined {
 	try {
 		return fs.statSync(target);
@@ -32,7 +30,7 @@ function statOf(target: string): fs.Stats | undefined {
 }
 
 /** The name of the first context-file candidate present at the project root. */
-export function findExistingContextFile(root: string): string | undefined {
+function findExistingContextFile(root: string): string | undefined {
 	return CONTEXT_FILE_CANDIDATES.find((name) => statOf(path.join(root, name))?.isFile());
 }
 

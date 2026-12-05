@@ -35,7 +35,7 @@ export function decideTimeout(
 }
 
 /** Own content block added to a bash "Command timed out" result: the tool only says how long it waited, not that more is capped. */
-export const TIMEOUT_HINT = `[bash-timeout] Timeouts are capped at ${MAX_TIMEOUT_S} s. For longer work run it in the background (nohup <cmd> > log 2>&1 & echo $!) and wait with: while kill -0 PID 2>/dev/null; do sleep 5; done (returns as soon as it ends; no fixed sleep), then read the log.`;
+const TIMEOUT_HINT = `[bash-timeout] Timeouts are capped at ${MAX_TIMEOUT_S} s. For longer work run it in the background (nohup <cmd> > log 2>&1 & echo $!) and wait with: while kill -0 PID 2>/dev/null; do sleep 5; done (returns as soon as it ends; no fixed sleep), then read the log.`;
 
 /** Content with the timeout hint as a last text block when a bash call failed with "Command timed out after"; else the same array. */
 export function withTimeoutHint<T extends { type: string }>(

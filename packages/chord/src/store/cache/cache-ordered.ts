@@ -21,7 +21,7 @@ export type OrderedFormOf<C extends Columns, F extends string = keyof C & string
 };
 
 /** No rows: what a read of an absent entry returns, shared and never written. */
-export const NO_ORDERED_ROWS: readonly CachedRow[] = [];
+const NO_ORDERED_ROWS: readonly CachedRow[] = [];
 
 /** One column of an effective order, and whether its values are text (compared by code point, as SQLite does). */
 export type OrderColumn = { readonly name: string; readonly text: boolean };

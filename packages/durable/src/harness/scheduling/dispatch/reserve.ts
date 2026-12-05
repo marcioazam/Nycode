@@ -148,7 +148,7 @@ async function planCandidates(s: SchedulerState, now: number): Promise<Reservati
  * keyed: a pass that misses a task a pending commit makes runnable only delays it, as does skipping one with an
  * invocation without reading its record, or a waiter's check whether what it waits on is still live.
  */
-export function planReservation(s: SchedulerState, candidates: ReadonlySet<TaskId>, now: number): ReservationPlan {
+function planReservation(s: SchedulerState, candidates: ReadonlySet<TaskId>, now: number): ReservationPlan {
 	const dropped: TaskId[] = [];
 	const ready: ReservationPlan["ready"][number][] = [];
 	let cascade = false;

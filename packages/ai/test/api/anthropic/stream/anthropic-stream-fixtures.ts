@@ -19,7 +19,7 @@ export const messageStart: SseEvent = {
 	data: { type: "message_start", message: { id: "msg_test", usage: USAGE } },
 };
 
-export const textBlock: SseEvent[] = [
+const textBlock: SseEvent[] = [
 	{
 		event: "content_block_start",
 		data: { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
@@ -31,7 +31,7 @@ export const textBlock: SseEvent[] = [
 	{ event: "content_block_stop", data: { type: "content_block_stop", index: 0 } },
 ];
 
-export function messageEnd(stopReason: string): SseEvent[] {
+function messageEnd(stopReason: string): SseEvent[] {
 	return [
 		{
 			event: "message_delta",

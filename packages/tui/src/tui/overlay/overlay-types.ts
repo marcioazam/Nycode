@@ -121,16 +121,14 @@ export type RenderedOverlayLayout = {
 	height: number;
 };
 
-export type OverlayBlockedFocusResume =
-	| { status: "restore-overlay" }
-	| { status: "focus-target"; target: Component | null };
-export type EligibleOverlayFocusRestoreState = { status: "eligible"; overlay: OverlayStackEntry };
+type OverlayBlockedFocusResume = { status: "restore-overlay" } | { status: "focus-target"; target: Component | null };
+type EligibleOverlayFocusRestoreState = { status: "eligible"; overlay: OverlayStackEntry };
 export type BlockedOverlayFocusRestoreState = {
 	status: "blocked";
 	overlay: OverlayStackEntry;
 	blockedBy: Component;
 	resume: OverlayBlockedFocusResume;
 };
-export type ActiveOverlayFocusRestoreState = EligibleOverlayFocusRestoreState | BlockedOverlayFocusRestoreState;
+type ActiveOverlayFocusRestoreState = EligibleOverlayFocusRestoreState | BlockedOverlayFocusRestoreState;
 export type OverlayFocusRestoreState = { status: "inactive" } | ActiveOverlayFocusRestoreState;
 export type OverlayFocusRestorePolicy = "clear" | "preserve";

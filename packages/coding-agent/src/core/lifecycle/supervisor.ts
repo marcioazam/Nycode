@@ -162,7 +162,7 @@ function askOnTerminal(): Promise<boolean> {
 	});
 }
 
-export const defaultDeps: SupervisorDeps = {
+const defaultDeps: SupervisorDeps = {
 	env: process.env,
 	pid: process.pid,
 	uid: process.getuid?.(),

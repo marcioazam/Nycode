@@ -17,7 +17,7 @@ import {
 import type { PlanControl } from "./plan-bridge.ts";
 
 export type ModeResult = { ok: true; mode: PermissionMode; bypass: boolean } | { ok: false; error: string };
-export interface ModeStatus {
+interface ModeStatus {
 	mode: PermissionMode;
 	label: string;
 	/** Interruptor ortogonal ao modo: liga a permissão total ao LLM (DENY catastrófico continua no guard). */
@@ -64,7 +64,7 @@ const NOME: Record<PermissionMode, string> = {
 	plan: "plan",
 	dontAsk: "dontAsk",
 };
-export function statusPartes(mode: PermissionMode, bypass: boolean): StatusParte[] {
+function statusPartes(mode: PermissionMode, bypass: boolean): StatusParte[] {
 	const a = ascii(process.env) ? 1 : 0;
 	const partes: StatusParte[] = [{ tipo: mode, texto: `${ICONE[mode][a]} ${NOME[mode]}` }];
 	if (bypass) partes.push({ tipo: "bypass", texto: `${a ? "!" : "▲"} bypass ligado` });

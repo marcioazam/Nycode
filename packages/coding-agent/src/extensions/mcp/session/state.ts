@@ -87,7 +87,7 @@ export function hasDirectTools(entry: McpServerEntry): boolean {
 }
 
 /** Whether some of the server's tools are reached through codemode or tool_search. */
-export function hasIndirectTools(entry: McpServerEntry): boolean {
+function hasIndirectTools(entry: McpServerEntry): boolean {
 	const exposures = configuredExposures(entry);
 	return exposures.has("codemode") || exposures.has("deferred");
 }

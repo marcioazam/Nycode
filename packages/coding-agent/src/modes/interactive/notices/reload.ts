@@ -25,22 +25,22 @@ import {
 	writeGlobal,
 } from "./base.ts";
 
-export const DOT_MS = 300;
-export const CYCLE_MS = 1600;
-export const FRAME_MS = 33;
-export const FADE_OUT_MS = 220;
-export const READY_MAX_MS = 3000;
-export const STABLE_MS = 400;
-export const MIN_MS = 600;
-export const STABLE_FRAMES = Math.ceil(STABLE_MS / FRAME_MS);
-export const DIVIDER_MS = 340;
+const DOT_MS = 300;
+const CYCLE_MS = 1600;
+const FRAME_MS = 33;
+const FADE_OUT_MS = 220;
+const READY_MAX_MS = 3000;
+const STABLE_MS = 400;
+const MIN_MS = 600;
+const STABLE_FRAMES = Math.ceil(STABLE_MS / FRAME_MS);
+const DIVIDER_MS = 340;
 const SURGE_MS = 280;
 const STEP_MS = 110;
-export const RELOAD_MAX_MS = 5000; // a reload mark older than this is ignored
-export const RELOAD_MARK = Symbol.for("nycode:recarga");
+const RELOAD_MAX_MS = 5000; // a reload mark older than this is ignored
+const RELOAD_MARK = Symbol.for("nycode:recarga");
 
 /** The reload mark written by the avisos extension on session_shutdown (reason 'reload'). */
-export interface ReloadMark {
+interface ReloadMark {
 	desde: number;
 	divisor?: number;
 	avisos: Array<{ dist: number }>;
@@ -306,7 +306,7 @@ export function reloaded(host: object, t: Theme, savedImplicitTrust: boolean): v
 }
 
 // ---- Reload and start-up notices as chips: rules and memory lines drawn as pills, with the entry animation ----
-export const OPENING_MARK = Symbol.for("nycode:abertura");
+const OPENING_MARK = Symbol.for("nycode:abertura");
 const WAIT_MS = 1500;
 const CASCADE_MS = 90;
 

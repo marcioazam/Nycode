@@ -55,7 +55,6 @@ export function toToolExposure(exposure: McpExposure): ToolExposure {
 /** Visual (wrapped) result lines shown before the output is expanded. */
 const OUTPUT_PREVIEW_LINES = 5;
 /** Tool that reads the resources named by resource links. */
-export { READ_MCP_RESOURCE_TOOL };
 
 export interface McpToolDetails {
 	server: string;
@@ -69,10 +68,10 @@ export function saveToTempFile(data: string | Uint8Array, extension: string): Pr
 	return writeOutputFile("nycode-mcp", extension, data);
 }
 
-export const DEFAULT_MCP_AUTO_BACKGROUND_MS = 120_000;
+const DEFAULT_MCP_AUTO_BACKGROUND_MS = 120_000;
 
 /** Interactive-only auto-background threshold (`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`; `"0"` disables). */
-export function resolveMcpAutoBackgroundMs(env: Record<string, string | undefined> = process.env): number {
+function resolveMcpAutoBackgroundMs(env: Record<string, string | undefined> = process.env): number {
 	const raw = env.CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS?.trim();
 	if (raw === undefined || raw === "") return DEFAULT_MCP_AUTO_BACKGROUND_MS;
 	if (raw === "0") return 0;

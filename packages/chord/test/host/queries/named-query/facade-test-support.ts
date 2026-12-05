@@ -50,7 +50,7 @@ export const Twice = local("app.twice", {
 	params: {},
 	members: { persons: queries(Person, { ofIds: OfIds }), again: queries(Person, { ofIds: OfIds }) },
 });
-export const TwoRefs = local("app.two-refs", {
+const TwoRefs = local("app.two-refs", {
 	version: 1,
 	params: {},
 	members: { persons: queries(Person, { ofIds: OfIds }), again: queries(Person, { ofIds: OfIds }) },
@@ -190,7 +190,7 @@ export function facades(
 }
 
 /** The `ofIds` query a reader reads through `via`, and the reference it reads it through. */
-export function readThrough(
+function readThrough(
 	self: Self,
 	via: "store" | "people" | "directory" | "twice" | "two-refs" | "over-twice",
 ): { readonly named: NamedQuery<{ id: string; name: string }, { ids: string[] }>; readonly reference: object } {

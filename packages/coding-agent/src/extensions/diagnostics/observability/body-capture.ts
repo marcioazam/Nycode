@@ -5,7 +5,7 @@ import { join } from "node:path";
 const DEFAULT_MAX_MB = 500;
 const SENSITIVE_HEADER_KEYS = new Set(["authorization", "x-api-key", "api-key", "cookie", "proxy-authorization"]);
 
-export interface BodyCaptureResponseMeta {
+interface BodyCaptureResponseMeta {
 	readonly traceId?: string;
 	readonly spanId?: string;
 	readonly provider?: string;

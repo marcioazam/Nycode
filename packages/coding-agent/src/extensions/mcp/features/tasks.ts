@@ -13,9 +13,9 @@ import { atomicWriteFileSync } from "../../../fs/atomic-write.ts";
 import { isRecord } from "../../_shared/util/values.ts";
 import type { RunRecord, RunRegistry } from "../../run/registry.ts";
 
-export const MIN_TASK_POLL_MS = 250;
-export const MAX_TASK_POLL_MS = 30_000;
-export const DEFAULT_TASK_POLL_MS = 2_000;
+const MIN_TASK_POLL_MS = 250;
+const MAX_TASK_POLL_MS = 30_000;
+const DEFAULT_TASK_POLL_MS = 2_000;
 
 export interface PersistedMcpTask {
 	taskId: string;
@@ -46,7 +46,7 @@ export interface McpTaskManagerOptions {
 	readonly now?: () => number;
 }
 
-export function clampTaskPollInterval(ms: number | undefined): number {
+function clampTaskPollInterval(ms: number | undefined): number {
 	if (typeof ms !== "number" || !Number.isFinite(ms)) return DEFAULT_TASK_POLL_MS;
 	return Math.max(MIN_TASK_POLL_MS, Math.min(MAX_TASK_POLL_MS, Math.trunc(ms)));
 }

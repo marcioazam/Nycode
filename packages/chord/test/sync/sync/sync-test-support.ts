@@ -31,7 +31,7 @@ import { nodeFiles } from "../node-files.ts";
 export const context = BACKGROUND_CONTEXT;
 export const SESSION = "session-1";
 export const directories: string[] = [];
-export const stores: Store[] = [];
+const stores: Store[] = [];
 
 afterEach(async () => {
 	for (const store of stores.splice(0)) await store.close(context);
@@ -105,13 +105,13 @@ export async function sessionStore(path = ":memory:"): Promise<Store> {
 }
 
 /** The table every copy writes: a counter per id. */
-export const Counts = defineTable("counts", {
+const Counts = defineTable("counts", {
 	version: 1,
 	columns: { id: str(), n: int(), pad: opt(str()) },
 	key: ["id"],
 });
-export const TABLE = "app.sync:counts";
-export const OPEN = { admit: () => true, adopt: () => {} };
+const TABLE = "app.sync:counts";
+const OPEN = { admit: () => true, adopt: () => {} };
 
 /** One batch of the test's history: rows to put. */
 export type Rows = readonly { readonly id: string; readonly n: number; readonly pad?: string }[];

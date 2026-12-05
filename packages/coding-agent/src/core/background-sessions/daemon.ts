@@ -21,7 +21,7 @@ import {
 	writeBgMeta,
 } from "./store.ts";
 
-export const DEFAULT_MAX_LOG_BYTES = 16 * 1024 * 1024;
+const DEFAULT_MAX_LOG_BYTES = 16 * 1024 * 1024;
 const MAX_BACKLOG_BYTES = 64 * 1024;
 const MAX_FRAME_BYTES = 1024 * 1024;
 

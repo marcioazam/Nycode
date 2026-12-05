@@ -14,7 +14,7 @@ import { join } from "node:path";
 /** Output can carry private data, so only the user may read the files or enter the spill directory. */
 const OUTPUT_DIR_MODE = 0o700;
 const OUTPUT_FILE_MODE = 0o600;
-export const DEFAULT_OUTPUT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const DEFAULT_OUTPUT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Per-UID spill directory path (`<tmpdir>/nycode-out-<uid>` on POSIX, `<tmpdir>/nycode-out` on Windows). */
 export function getOutputDir(baseTmpDir: string = tmpdir()): string {

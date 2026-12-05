@@ -19,7 +19,7 @@ import { readErrorText } from "./bounded-body.ts";
 /** Decompressed frame cap: a small gzip frame must not expand without bound. */
 export const MAX_PAYLOAD_BYTES = 64 * 1024 * 1024;
 /** A response that stays silent this long between frames is abandoned. */
-export const STREAM_IDLE_TIMEOUT_MS = 120_000;
+const STREAM_IDLE_TIMEOUT_MS = 120_000;
 /** Time from sending the request to the first response byte; the model may think, but not this long unannounced. */
 export const FIRST_BYTE_TIMEOUT_MS = 60_000;
 

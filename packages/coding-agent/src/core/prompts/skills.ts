@@ -61,7 +61,7 @@ export interface Skill {
 	paths?: string[];
 }
 
-export type SkillOverrideMode = "on" | "name-only" | "user-invocable-only" | "off";
+type SkillOverrideMode = "on" | "name-only" | "user-invocable-only" | "off";
 
 export interface FormatSkillsOptions {
 	fileReadTool?: "read" | "bash" | "indirect" | "skill";

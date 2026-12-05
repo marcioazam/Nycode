@@ -115,7 +115,7 @@ function connectAuthenticated(agentDir: string, meta: BgSessionMeta, timeoutMs =
 }
 
 /** Verifies live PID + socket reachability, marking crashed sessions as `exited` in `meta.json`. */
-export async function probeBgSession(agentDir: string, meta: BgSessionMeta): Promise<BgAgentInfo> {
+async function probeBgSession(agentDir: string, meta: BgSessionMeta): Promise<BgAgentInfo> {
 	const alive = isPidAlive(meta.pid);
 	if (!alive) {
 		if (meta.status === "running") {

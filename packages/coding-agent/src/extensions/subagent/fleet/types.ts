@@ -33,7 +33,7 @@ export type RunState = "running" | "done" | "failed" | "cancelled";
 /** Why a finished run stopped, classified from its error text (respawn/index.ts owns the patterns). */
 export type StopCategory = "usage_limit" | "rate_limit" | "auth" | "crash" | "aborted" | "ok";
 
-export interface RunTokens {
+interface RunTokens {
 	input: number;
 	output: number;
 	cacheRead: number;
@@ -97,7 +97,7 @@ export interface RunRecord {
 	traceId?: string | undefined;
 }
 
-export type TranscriptKind = "user" | "assistant" | "tool_call" | "tool_result" | "note";
+type TranscriptKind = "user" | "assistant" | "tool_call" | "tool_result" | "note";
 
 export interface TranscriptItem {
 	/** Epoch ms. */

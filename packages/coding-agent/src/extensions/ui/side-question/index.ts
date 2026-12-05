@@ -25,13 +25,7 @@ import {
 } from "../../../core/side-question/session.ts";
 import { sanitizeInline } from "../../../core/tools/renderers/format.ts";
 
-export {
-	buildPrompt,
-	buildWarmBtwPrompt,
-	MAX_CONTEXT_CHARS,
-	transcript,
-	trimContext,
-} from "../../../core/side-question/session.ts";
+export { buildPrompt, transcript, trimContext } from "../../../core/side-question/session.ts";
 
 interface Msg {
 	role?: string;

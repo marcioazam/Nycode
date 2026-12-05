@@ -8,7 +8,7 @@ export interface DeadlineFleet {
 	stop(): void;
 }
 
-export const DEADLINE_WARN_AT = 0.8;
+const DEADLINE_WARN_AT = 0.8;
 export const MIN_TIMEOUT_MS = 10_000;
 export const MAX_TIMEOUT_MS = 6 * 60 * 60_000;
 
@@ -19,7 +19,7 @@ export function deadlineMs(raw: unknown): number | undefined {
 }
 
 /** The text the child gets at 80% of its time. */
-export function deadlineSteer(remainingMs: number): string {
+function deadlineSteer(remainingMs: number): string {
 	return `Deadline: about ${Math.round(remainingMs / 1000)}s left before this run is stopped. Stop starting new work: write your handoff now (what is done, what is left, where you stopped) as your final reply.`;
 }
 

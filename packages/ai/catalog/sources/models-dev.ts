@@ -79,7 +79,7 @@ export interface ModelsDevCost {
 }
 
 /** One API a model is served on, in the order models.dev lists them. */
-export interface ModelsDevApi {
+interface ModelsDevApi {
 	protocol: string;
 	baseUrl: string;
 	aisdk?: string | undefined;

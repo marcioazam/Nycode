@@ -31,8 +31,8 @@ export interface AuditOptions {
 	maxToolCalls?: number | undefined;
 }
 
-export const AUDITOR_TIMEOUT_MS = 2 * 60_000;
-export const AUDITOR_MAX_TOOL_CALLS = 8;
+const AUDITOR_TIMEOUT_MS = 2 * 60_000;
+const AUDITOR_MAX_TOOL_CALLS = 8;
 const GUARDED: Readonly<Record<string, "Read" | "Grep" | "Find" | "LS">> = {
 	read: "Read",
 	grep: "Grep",

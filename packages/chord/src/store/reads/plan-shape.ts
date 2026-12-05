@@ -230,7 +230,7 @@ type Rendered = {
 	readonly text: string;
 };
 
-export function renders(
+function renders(
 	rendered: Rendered,
 	kind: string,
 	after: Written,

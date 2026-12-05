@@ -273,7 +273,7 @@ export type Scope = {
 };
 
 /** A column as a scope resolved it. */
-export type Resolved = { readonly column: Column; readonly name: string };
+type Resolved = { readonly column: Column; readonly name: string };
 
 /** The parts of a table or a column set a scope reads. */
 type Side = { readonly name: string; readonly byName: ReadonlyMap<string, Column> };
@@ -292,7 +292,7 @@ export function tableScope(table: Side & { readonly exposes?: ColumnSet | undefi
 }
 
 /** The scope of a column set alone: its own references (`compile`, an `exists`' inner condition). */
-export function setScope(set: Side): Scope {
+function setScope(set: Side): Scope {
 	return {
 		name: set.name,
 		exists: true,
@@ -388,7 +388,7 @@ export function compileCondition(
 }
 
 /** How deep a condition handed over as data may nest (`and`, `or`, `not`, `exists`). */
-export const NODE_DEPTH = 16;
+const NODE_DEPTH = 16;
 
 /**
  * Compiles an `exists` of `scope`: the set's matched columns are a leading prefix of its key or of one of its

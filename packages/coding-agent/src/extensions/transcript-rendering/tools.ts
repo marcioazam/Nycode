@@ -15,7 +15,6 @@ import { type Renderers, TOOLS, type ToolName } from "./tools/base.ts";
 import { definirHistorico, fim, wrap } from "./tools/builtin.ts";
 import { withIcon } from "./tools/other-tools.ts";
 export { fitLine, formatDuration };
-export { subagentEstado } from "./tools/other-tools.ts";
 
 export default function (nycode: ExtensionAPI): void {
 	if (process.env.NYCODE_SUBAGENT === "1") return;

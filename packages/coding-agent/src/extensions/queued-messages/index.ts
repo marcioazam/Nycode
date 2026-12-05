@@ -16,8 +16,8 @@ const SGR = /\x1b\[[0-9;:]*m/g;
 const ITEM = /^ (Steering|Follow-up): (.*)$/;
 const HINT = /^ ↳ (.+?) to edit all queued messages\b.*$/;
 export const MAX_SHOWN = 5;
-export const DEFAULT_DEQUEUE_KEY = "shift+←";
-export const DROP_QUEUE_KEY = "shift+⌫";
+const DEFAULT_DEQUEUE_KEY = "shift+←";
+const DROP_QUEUE_KEY = "shift+⌫";
 
 const SYMBOLS: Record<string, string> = {
 	up: "↑",

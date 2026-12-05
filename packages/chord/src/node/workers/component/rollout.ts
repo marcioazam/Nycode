@@ -183,14 +183,14 @@ function ship(host: string, child: Child, scripts: readonly PluginScript[]): Pro
  * rollout recovered (it loads that rollout's set); any other start before its fork reads the newest set when it forks,
  * which has this rollout's.
  */
-export function targetOf(routed: Routed): Target | undefined {
+function targetOf(routed: Routed): Target | undefined {
 	const { child, starting } = routed;
 	if (child !== undefined) return child.status === "stopping" ? undefined : { kind: "child", child };
 	return starting?.scripts === undefined ? undefined : { kind: "start", starting };
 }
 
 /** The entry of a turn whose child is gone: stopped cleanly, or failed. */
-export function endedEntry(host: string, ended: Ended): RolloutHost {
+function endedEntry(host: string, ended: Ended): RolloutHost {
 	return ended.kind === "stopped" ? { kind: "stopped", host } : { kind: "failed", host, error: ended.error };
 }
 
@@ -198,7 +198,7 @@ export function endedEntry(host: string, ended: Ended): RolloutHost {
  * Whether a child that runs `runs` runs exactly `scripts`; a child still reading its set runs nothing (unreachable from
  * `#decide`, which waits for its `started` first).
  */
-export function runsSet(runs: ChildRuns, scripts: readonly PluginScript[]): boolean {
+function runsSet(runs: ChildRuns, scripts: readonly PluginScript[]): boolean {
 	if (runs.kind === "said") return runsAll(runs.runs, scripts);
 	return runs.kind === "starting" && sameStart(runs.start, scripts);
 }
@@ -207,7 +207,7 @@ export function runsSet(runs: ChildRuns, scripts: readonly PluginScript[]): bool
  * `entry` (`undefined`: nothing shipped), or `host` listed with the abort's error once `context` aborts first (the entry
  * goes on).
  */
-export async function bounded(
+async function bounded(
 	host: string,
 	entry: Promise<RolloutHost | undefined>,
 	context: Context,

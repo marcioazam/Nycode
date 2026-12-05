@@ -99,15 +99,10 @@ export type {
 } from "./types/events/session.ts";
 export {
 	type BashToolCallEvent,
-	type BashToolResultEvent,
 	type CustomToolCallEvent,
-	type CustomToolResultEvent,
 	type EditToolCallEvent,
-	type EditToolResultEvent,
 	type FindToolCallEvent,
-	type FindToolResultEvent,
 	type GrepToolCallEvent,
-	type GrepToolResultEvent,
 	isBashToolResult,
 	isEditToolResult,
 	isFindToolResult,
@@ -118,15 +113,11 @@ export {
 	isToolCallEventType,
 	isWriteToolResult,
 	type LsToolCallEvent,
-	type LsToolResultEvent,
 	type PowerShellToolCallEvent,
-	type PowerShellToolResultEvent,
 	type ReadToolCallEvent,
-	type ReadToolResultEvent,
 	type ToolCallEvent,
 	type ToolResultEvent,
 	type WriteToolCallEvent,
-	type WriteToolResultEvent,
 } from "./types/events/tool-call-and-result.ts";
 export type { ExtensionEvent } from "./types/events/union.ts";
 export {
@@ -141,9 +132,7 @@ export {
 export type {
 	ExtensionVirtualModel,
 	ProviderChatModelConfig,
-	ProviderClassifierModelConfig,
 	ProviderConfig,
-	ProviderImageModelConfig,
 	ProviderModelConfig,
 } from "./types/provider-config.ts";
 export type {
@@ -158,25 +147,9 @@ export type {
 	MessageRenderOptions,
 } from "./types/rendering.ts";
 export type {
-	AppendEntryHandler,
-	AppendUsageHandler,
 	ExtensionActions,
 	ExtensionCommandContextActions,
 	ExtensionContextActions,
-	GetActiveToolsHandler,
-	GetAllToolsHandler,
-	GetCommandsHandler,
-	GetSessionNameHandler,
-	GetSettingsHandler,
-	GetThinkingLevelHandler,
-	RefreshToolsHandler,
-	SendMessageHandler,
-	SendUserMessageHandler,
-	SetActiveToolsHandler,
-	SetLabelHandler,
-	SetModelHandler,
-	SetSessionNameHandler,
-	SetThinkingLevelHandler,
 	UsageRecord,
 } from "./types/runtime/actions.ts";
 export type { ExtensionFactory, InlineExtension } from "./types/runtime/factory.ts";
@@ -189,7 +162,7 @@ export type {
 	RegisteredTool,
 	ResolvedCommand,
 } from "./types/runtime/registrations.ts";
-export type { ExtensionError, ExtensionRuntime, ExtensionRuntimeState } from "./types/runtime/state.ts";
+export type { ExtensionError, ExtensionRuntime } from "./types/runtime/state.ts";
 export {
 	defineTool,
 	type ToolAnnotations,

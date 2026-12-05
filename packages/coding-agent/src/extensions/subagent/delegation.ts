@@ -20,7 +20,7 @@ export const OUTPUT_SCHEMA_ENV = "NYCODE_SUBAGENT_OUTPUT_SCHEMA";
 export const OUTPUT_FILE_ENV = "NYCODE_SUBAGENT_OUTPUT_FILE";
 export const MAX_OUTPUT_SCHEMA_CHARS = 32 * 1024;
 export const STRUCTURED_OUTPUT_TOOL = "structured_output";
-export const FORK_MAX_CONTEXT_PERCENT = 60;
+const FORK_MAX_CONTEXT_PERCENT = 60;
 
 /** What one single-mode delegation carries beyond agent and task. */
 export interface Delegation {

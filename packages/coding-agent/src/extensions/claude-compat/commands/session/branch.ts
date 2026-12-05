@@ -3,7 +3,7 @@ import type { ExtensionCommandContext } from "../../../../core/extensions/types.
 
 const PENDING = Symbol.for("claude-compat.pending-branch-name");
 
-export function validName(raw: string): string | undefined {
+function validName(raw: string): string | undefined {
 	const n = raw.trim();
 	return n && n.length <= 80 && !/[\u0000-\u001f\u007f]/.test(n) ? n : undefined;
 }

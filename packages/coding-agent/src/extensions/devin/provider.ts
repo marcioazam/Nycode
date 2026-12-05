@@ -21,12 +21,10 @@ import { catalogFromRpc, fetchRpcModels } from "./catalog/rpc.ts";
 import { DEVIN_API_NAME, DEVIN_PROVIDER_ID } from "./constants.ts";
 import { DEVIN_API_KEY_ENV, streamDevin } from "./wire/stream.ts";
 
-export { DEVIN_PROVIDER_ID };
-
 // A Devin API key has no expiry of its own; the stored credential is only renewed by logging in again.
 const CREDENTIAL_LIFETIME_MS = 365 * 24 * 60 * 60 * 1000;
 
-export interface CatalogRefresh {
+interface CatalogRefresh {
 	models: ProviderChatModelConfig[];
 	source: CatalogSource;
 	/** Why the Devin API was unavailable when `source` is `cli`. */

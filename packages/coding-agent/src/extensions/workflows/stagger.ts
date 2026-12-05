@@ -7,7 +7,7 @@
  */
 
 export const DEFAULT_PREFIX_STAGGER_MS = 5_000;
-export const MAX_PREFIX_STAGGER_MS = 60_000;
+const MAX_PREFIX_STAGGER_MS = 60_000;
 
 export function resolvePrefixStaggerMs(overrideMs?: number, env: NodeJS.ProcessEnv = process.env): number {
 	if (overrideMs !== undefined && Number.isFinite(overrideMs) && overrideMs >= 0) {

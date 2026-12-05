@@ -180,13 +180,13 @@ const ESTADO: Record<Estado, { icon: IconName; fg: string; bg?: string }> = {
 export const estadoGlyph = (e: Estado, theme: Pick<EstadoTheme, "fg">, env: Env = process.env): string =>
 	theme.fg(ESTADO[e].fg, icon(ESTADO[e].icon, env));
 /** No chat o estado sai só como nome na cor dele, sem ícone; `nome` troca o rótulo padrão. */
-export const ESTADO_NOME: Record<Estado, string> = { run: "executando", warn: "atenção", ok: "concluído", err: "erro" };
+const ESTADO_NOME: Record<Estado, string> = { run: "executando", warn: "atenção", ok: "concluído", err: "erro" };
 export const estadoNome = (e: Estado, theme: Pick<EstadoTheme, "fg">, nome: string = ESTADO_NOME[e]): string =>
 	theme.fg(ESTADO[e].fg, nome);
 
 /** Fundo do aviso: o amarelo do tema diluído (WARN_TINT) sobre o fundo neutro das mensagens, reescalado para o brilho
  * desse fundo (o matiz muda, o contraste do texto não). Não depende dos fundos de sucesso/erro. */
-export const WARN_TINT = 0.2;
+const WARN_TINT = 0.2;
 const lum = (c: number[]): number => [0.2126, 0.7152, 0.0722].reduce((a, w, k) => a + w * (c[k]! / 255) ** 2.2, 0);
 export const warnBgRgb = (base: number[], warn: number[]): number[] => {
 	const mix = base.map((b, k) => b * (1 - WARN_TINT) + warn[k]! * WARN_TINT);
@@ -222,12 +222,6 @@ export const estadoBg = (e: Estado, theme: EstadoTheme): ((s: string) => string)
 /** Dica de atalho (`alt+o abre`): a tecla no azul do tema (`accent`), o verbo em dim. */
 export const dicaTecla = (theme: Pick<EstadoTheme, "fg">, tecla: string, verbo: string): string =>
 	theme.fg("accent", tecla) + theme.fg("dim", ` ${verbo}`);
-
-/** Bolinha de "executando" pulsando: um quadro a cada PULSE_MS, sempre 1 coluna. */
-export const PULSE_MS = 240;
-const PULSE = ["∙", "•", "●", "•"];
-export const pulseFrame = (ms: number): string =>
-	icon("pending") === "*" ? "*" : PULSE[Math.floor(ms / PULSE_MS) % PULSE.length]!;
 
 // ── mensagem do usuário ──────────────────────────────────────────────────────
 // Setinha nas mensagens enviadas. Só a exibição muda (transformador de Markdown).

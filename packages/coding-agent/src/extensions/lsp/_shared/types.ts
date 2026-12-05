@@ -33,11 +33,6 @@ export interface LspServerConfig extends MatchableConfig {
 	settings?: unknown;
 }
 
-export interface LspConfigFile {
-	version?: number;
-	servers?: LspServerConfig[];
-}
-
 export interface ConfigLayer<TItem extends MatchableConfig> {
 	scope: "global" | "project";
 	path: string;

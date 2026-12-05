@@ -353,7 +353,7 @@ function isCandidate(contributions: ContextView["contributions"], index: number)
 }
 
 /** Model messages of the entries before `cut`: the head marker first, ordered like model context (spec §2.1). */
-export function summarizedMessages(view: ContextView, cut: number): Message[] {
+function summarizedMessages(view: ContextView, cut: number): Message[] {
 	return orderToolResults(view.contributions.slice(0, cut).flat());
 }
 

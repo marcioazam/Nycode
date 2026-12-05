@@ -11,7 +11,7 @@ export const Note = obj({ id: int(), text: str() });
 
 export const TagSet = defineColumns("tags.columns", { columns: { note: int(), tag: str() }, key: ["note", "tag"] });
 
-export const Tags = defineTable("tags", {
+const Tags = defineTable("tags", {
 	version: 1,
 	columns: { ...TagSet.columns },
 	key: ["note", "tag"],
@@ -51,7 +51,7 @@ export const TaggedNotes = local("app.tagged-notes", {
 	},
 });
 
-export const Mine = defineTable("mine", { version: 1, columns: { id: int(), board: str(), text: str() }, key: ["id"] });
+const Mine = defineTable("mine", { version: 1, columns: { id: int(), board: str(), text: str() }, key: ["id"] });
 
 /** A store whose query tests `exists` in the tags' column set (another plugin's), and a view of it. */
 export function serveTagged(h: FacetHost): void {

@@ -166,7 +166,7 @@ export async function checkDocumentActions(
 	}
 }
 
-export async function currentDocumentId(
+async function currentDocumentId(
 	transaction: IDBTransaction,
 	address: DocumentAddress | DocumentCreate | DocumentRecord,
 ): Promise<DocumentId | undefined> {
@@ -179,7 +179,7 @@ export async function currentDocumentId(
 	return row?.id;
 }
 
-export async function claimId(transaction: IDBTransaction, id: Id<string>, recordType: TableName): Promise<void> {
+async function claimId(transaction: IDBTransaction, id: Id<string>, recordType: TableName): Promise<void> {
 	await requestResult(transaction.objectStore(STORES.recordIds).put({ id, recordType } satisfies RecordIdRow));
 }
 

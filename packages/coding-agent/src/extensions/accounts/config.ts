@@ -10,7 +10,7 @@ import { accountNumber } from "./alias.ts";
 export type Accounts = Record<string, string[]>;
 /** labels: account id (base or extra) -> label; disabled: ids left out of pools and subagents; pools: bases pooled. */
 export type Meta = { labels: Record<string, string>; disabled: string[]; pools: string[] };
-export const META_KEY = "$meta";
+const META_KEY = "$meta";
 export const emptyMeta = (): Meta => ({ labels: {}, disabled: [], pools: [] });
 const LABEL = /^[a-z0-9._-]{1,32}$/;
 

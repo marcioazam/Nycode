@@ -75,10 +75,10 @@ export const CLOSE: NativeCloseReason = { kind: "close" };
 export const RELOAD: NativeCloseReason = { kind: "reload" };
 
 /** Before its first attempt: the shared state. */
-export const WAITING: ObjectState = { kind: "waiting" };
+const WAITING: ObjectState = { kind: "waiting" };
 
 /** No dependencies waited for: the shared empty list. */
-export const NO_DEPENDENCIES: readonly Dependency[] = [];
+const NO_DEPENDENCIES: readonly Dependency[] = [];
 
 /** No job runs: the shared empty list. */
 export const NO_JOBS: readonly JobRecords[] = [];

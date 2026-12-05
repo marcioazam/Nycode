@@ -263,7 +263,7 @@ export function bindPlanModeChannel(events: {
 }
 
 /** Whether the parent session is currently in read-only plan mode. */
-export function isPlanModeActive(): boolean {
+function isPlanModeActive(): boolean {
 	if (subscribedPlanModeActive !== undefined) return subscribedPlanModeActive;
 	const g = globalThis as Record<symbol, unknown>;
 	if (typeof g[PLAN_ACTIVE_SLOT] === "boolean") return g[PLAN_ACTIVE_SLOT];
@@ -337,15 +337,15 @@ export function agentHooksEnv(agent: AgentConfig, agentId: string): Record<strin
 
 /** Briefs larger than 32 KiB are delivered via `--prompt-file <tmpPath>` (0o600) instead
  * of argv, avoiding Linux's 128 KiB MAX_ARG_STRLEN E2BIG failure without silent truncation. */
-export const PROMPT_FILE_THRESHOLD_BYTES = 32 * 1024;
+const PROMPT_FILE_THRESHOLD_BYTES = 32 * 1024;
 /** Hard safety cap on prompt-file briefs (4 MiB). */
-export const PROMPT_FILE_MAX_BYTES = 4 * 1024 * 1024;
+const PROMPT_FILE_MAX_BYTES = 4 * 1024 * 1024;
 
 /** Keep exported for legacy callers; taskWithStartContext still honors Linux's argv cap. */
 const TASK_ARGV_MAX_BYTES = 96 * 1024;
 
 /** Assemble task text with optional SubagentStart hook contexts ahead of it. */
-export function assembleTaskText(task: string, contexts: string[], raw = false): string {
+function assembleTaskText(task: string, contexts: string[], raw = false): string {
 	const context = contexts.filter(Boolean).join("\n");
 	if (raw) return context ? `${context}\n\n${task}` : task;
 	return context ? `${context}\n\nTask: ${task}` : `Task: ${task}`;

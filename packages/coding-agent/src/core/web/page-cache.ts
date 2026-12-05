@@ -7,7 +7,7 @@ import * as fs from "node:fs";
 import path from "node:path";
 
 export const PAGE_CACHE_MAX_ENTRIES = 128;
-export const PAGE_CACHE_MAX_BYTES = 64 * 1024 * 1024;
+const PAGE_CACHE_MAX_BYTES = 64 * 1024 * 1024;
 export const DEFAULT_SLICE_CHARS = 30_000;
 
 interface Entry {

@@ -37,7 +37,7 @@ export function externalImportKey(cwd: string): string {
 }
 
 /** The store file, inside Nycode's agent directory (tests relocate that through NYCODE_CODING_AGENT_DIR). */
-export function externalImportStorePath(agentDir: string = getAgentDir()): string {
+function externalImportStorePath(agentDir: string = getAgentDir()): string {
 	return path.join(agentDir, "nycode-external-imports.json");
 }
 

@@ -11,11 +11,11 @@ import * as path from "node:path";
 import { type JsonObject, type Tool, validateToolArguments } from "@nycode/ai";
 import type { ToolDefinition } from "../core/extensions/types.ts";
 
-export const DEFAULT_MAX_STRUCTURED_OUTPUT_RETRIES = 3;
-export const MAX_STRUCTURED_OUTPUT_RETRIES_CAP = 10;
-export const MAX_JSON_SCHEMA_BYTES = 256 * 1024;
+const DEFAULT_MAX_STRUCTURED_OUTPUT_RETRIES = 3;
+const MAX_STRUCTURED_OUTPUT_RETRIES_CAP = 10;
+const MAX_JSON_SCHEMA_BYTES = 256 * 1024;
 export const STRUCTURED_OUTPUT_EXIT_CODE = 2;
-export const STRUCTURED_OUTPUT_TOOL_NAME = "structured_output";
+const STRUCTURED_OUTPUT_TOOL_NAME = "structured_output";
 
 export type SchemaValidationResult =
 	| { kind: "ok"; value: unknown }

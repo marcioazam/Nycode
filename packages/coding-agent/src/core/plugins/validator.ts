@@ -13,7 +13,7 @@ import * as nodeModule from "node:module";
 import * as path from "node:path";
 import { parseCodemodeSource } from "@nycode/codemode/source";
 
-export interface PluginValidationIssue {
+interface PluginValidationIssue {
 	file: string;
 	rule: string;
 	message: string;

@@ -42,7 +42,7 @@ export const acharMensagem = (no: unknown, md: string, prof = 6): No | undefined
 
 /** D7 (onda 12): faixa fina. O UserMessageComponent cria o Markdown com paddingY 1; zera nas mensagens com este texto.
  * O transformador roda no render do Markdown antes das linhas de respiro, então vale já no primeiro desenho. */
-export const afinarMensagem = (no: unknown, md: string, prof = 6): void => {
+const afinarMensagem = (no: unknown, md: string, prof = 6): void => {
 	const n = no as (No & { paddingY?: number }) | undefined;
 	if (!n || prof < 0) return;
 	if (n.text === md && Array.isArray(n.children)) {

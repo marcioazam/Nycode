@@ -1,6 +1,6 @@
 import { SseDecoder } from "@nycode/ai/utils/sse";
 
-export type LlamaModelStatus = "unloaded" | "loading" | "loaded" | "downloading" | "sleeping";
+type LlamaModelStatus = "unloaded" | "loading" | "loaded" | "downloading" | "sleeping";
 
 export interface LlamaModelInfo {
 	id: string;
@@ -26,11 +26,6 @@ export interface LlamaModelInfo {
 		size?: number;
 		ftype?: string;
 	};
-}
-
-export interface LlamaModelsResponse {
-	data: LlamaModelInfo[];
-	object?: string;
 }
 
 export interface LlamaServerProps {

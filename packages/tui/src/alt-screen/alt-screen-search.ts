@@ -31,7 +31,7 @@ interface SearchCorpus {
 	spans: SearchSourceSpan[];
 }
 
-export interface AltScreenSearchSegment {
+interface AltScreenSearchSegment {
 	row: number;
 	startCol: number;
 	endCol: number;
@@ -195,7 +195,7 @@ export class AltScreenSearchIndex {
 	}
 }
 
-export function getAltScreenSearchMatchKey(match: AltScreenSearchMatch): string {
+function getAltScreenSearchMatchKey(match: AltScreenSearchMatch): string {
 	const first = match.segments[0];
 	const last = match.segments[match.segments.length - 1];
 	return first && last ? `${first.row}:${first.startCol}:${last.row}:${last.endCol}` : "";

@@ -2,13 +2,12 @@ import { lstatSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-export const TREE_DIR_PREFIX = "nycode-subagent-tree-";
-export const DEFAULT_ORPHAN_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_ORPHAN_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 const TREE_DIR_RE = /^nycode-subagent-tree-(\d+)-[\w-]+$/;
 
 /** True when `pid` is alive (or exists under another user: `EPERM`). */
-export function isPidAlive(pid: number): boolean {
+function isPidAlive(pid: number): boolean {
 	if (!Number.isInteger(pid) || pid <= 0) return false;
 	try {
 		process.kill(pid, 0);

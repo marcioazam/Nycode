@@ -37,7 +37,7 @@ export function scanStart(
 }
 
 /** The continuation of a scan whose last returned item has `id`. */
-export function nextCursor(id: Id<string>, order: ScanOrder): { readonly after: number; readonly order: ScanOrder } {
+function nextCursor(id: Id<string>, order: ScanOrder): { readonly after: number; readonly order: ScanOrder } {
 	return { after: id, order };
 }
 

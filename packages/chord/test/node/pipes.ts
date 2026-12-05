@@ -13,15 +13,6 @@ export function makePipe(path: string): void {
  * Whether a reader has the pipe at `path` open or waits to open it (a non-blocking open for writing succeeds). The
  * probe lets a reader waiting in its open go on: it then reads the end at once.
  */
-export function readerWaits(path: string): boolean {
-	try {
-		closeSync(openSync(path, constants.O_WRONLY | constants.O_NONBLOCK));
-		return true;
-	} catch {
-		return false;
-	}
-}
-
 /**
  * A pipe made at `path` and held open by this process for reading and writing: a reader's open does not wait, its read
  * does until `release` writes `text` and closes it (the reader then gets `text` and the end). Readers are seen without
@@ -70,34 +61,6 @@ export function readerHolds(path: string): boolean {
 export async function untilHeld(path: string): Promise<void> {
 	for (let tries = 0; !readerHolds(path); tries++) {
 		if (tries === 1000) throw new Error(`nothing opened ${path}`);
-		await new Promise((resolve) => setTimeout(resolve, 10));
-	}
-}
-
-/**
- * Writes `text` into the pipe at `path` once a reader has it open (a non-blocking open for writing fails until then),
- * and closes it: that reader reads `text`.
- */
-export async function writeWhenRead(path: string, text: string): Promise<void> {
-	for (let tries = 0; ; tries++) {
-		let fd: number;
-		try {
-			fd = openSync(path, constants.O_WRONLY | constants.O_NONBLOCK);
-		} catch (error) {
-			if (tries === 300) throw error;
-			await new Promise((resolve) => setTimeout(resolve, 10));
-			continue;
-		}
-		writeSync(fd, text);
-		closeSync(fd);
-		return;
-	}
-}
-
-/** Waits until a reader has the pipe at `path` open (at most 10 s). */
-export async function untilRead(path: string): Promise<void> {
-	for (let tries = 0; !readerWaits(path); tries++) {
-		if (tries === 1000) throw new Error(`nothing read ${path}`);
 		await new Promise((resolve) => setTimeout(resolve, 10));
 	}
 }

@@ -22,7 +22,7 @@ import { ReferenceEvents } from "../reference-events.ts";
 import type { Reference } from "./shapes.ts";
 
 /** A state member of a reference: the provider's member, followed through this reference. */
-export class ReferenceMember {
+class ReferenceMember {
 	readonly #binding: Binding;
 	readonly #member: string;
 
@@ -50,7 +50,7 @@ export class ReferenceMember {
  * one takes addresses of its kind (checked: a trust boundary for JavaScript callers) and reads the provider's slot by
  * their canonical keys.
  */
-export class ReferenceKeyed {
+class ReferenceKeyed {
 	readonly #binding: Binding;
 	readonly #member: string;
 	/** The host kind the member's keys are addresses of; `undefined` for string keys. */

@@ -29,7 +29,7 @@ export const noticesActive = (): boolean =>
 export const setNoticesActive = (enabled: boolean): void => writeGlobal(ACTIVE_SYMBOL, enabled);
 
 export const SGR = /\x1b\[[0-9;:]*m/g;
-export const TUI_SYMBOL = Symbol.for("nycode:tui");
+const TUI_SYMBOL = Symbol.for("nycode:tui");
 const MOTION_SYMBOL = Symbol.for("nycode:movimento");
 
 const global = globalThis as Record<symbol, unknown>;
@@ -77,7 +77,7 @@ export const blend = ([r1, g1, b1]: Rgb, [r2, g2, b2]: Rgb, p: number): Rgb => [
 	mix(b1, b2, p),
 ];
 
-export const parseRgb = (ansi: string | undefined): Rgb | undefined => {
+const parseRgb = (ansi: string | undefined): Rgb | undefined => {
 	const m = /[34]8;2;(\d+);(\d+);(\d+)/.exec(ansi ?? "");
 	return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : undefined;
 };

@@ -16,8 +16,8 @@ const TETO_MS = 4 * ABERTURA_MS; // travado demais: assenta de vez
 // ~200 ms de laço ocupado medidos no Nycode real), e a abertura congelava. Ela só começa depois de CALMA_QUADROS desenhos
 // seguidos a menos de CALMA_GAP_MS um do outro, ou ESPERA_MAX_MS após o 1º desenho; até lá, só o cursor parado.
 export const CALMA_QUADROS = 6,
-	CALMA_GAP_MS = 28,
 	ESPERA_MAX_MS = 1500;
+const CALMA_GAP_MS = 28;
 // Abertura em sequência: quando a marca começa, a linha `nycode versão   atalhos` nasce do fundo em
 // TEXTO_MS (como o divisor do /reload), os avisos de regras e memória abrem depois dela (patch de avisos do core
 // lê globalThis[ABERTURA].t0) e editor, status e rodapé sobem do fundo em BASE_MS. Só na partida, só em movimento normal.

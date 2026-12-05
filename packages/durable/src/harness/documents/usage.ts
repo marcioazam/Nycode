@@ -41,7 +41,7 @@ export async function recordUsage(
 }
 
 /** Add every counter of `usage` to `total`; optional counters are added once either side reports them. */
-export function addUsage(total: Draft<Usage> | Usage, usage: Usage): void {
+function addUsage(total: Draft<Usage> | Usage, usage: Usage): void {
 	total.input += usage.input;
 	total.output += usage.output;
 	total.cacheRead += usage.cacheRead;

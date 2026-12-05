@@ -12,7 +12,7 @@ import * as path from "node:path";
 import { abortRecoveryInput, planAbortRecovery } from "../../../core/subagent/abort-recovery.ts";
 import type { StopCategory } from "../fleet/types.ts";
 
-export const MAX_RESPAWNS = 2;
+const MAX_RESPAWNS = 2;
 const DEFAULT_RESPAWN_DELAY_MS = 60_000;
 /** Backoff before the 1st and 2nd respawn; NYCODE_SUBAGENT_RESPAWN_DELAY_MS overrides both (tests). */
 const DELAYS_MS: readonly number[] = [20_000, DEFAULT_RESPAWN_DELAY_MS];

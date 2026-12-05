@@ -13,7 +13,7 @@ import type { CompactionSettings } from "./compaction.ts";
 import { estimateProjectedContextTokens } from "./estimation/context-tokens.ts";
 import { estimateTokens } from "./estimation/message-tokens.ts";
 
-export interface ToolResultClearEdit {
+interface ToolResultClearEdit {
 	targetId: string;
 	toolName: string;
 	originalChars: number;

@@ -28,17 +28,17 @@ type Ctx = {
 	state?: { uiLeitura?: Leitura | undefined } | undefined;
 };
 
-export const TRANSICAO_MS = 300;
-export const CLARAO_MS = 260;
-export const CONTADOR_MS = 400;
-export const SURGE_MS = 260;
-export const ESCALONA_MS = 120;
-export const VARRE_MS = 700;
+const TRANSICAO_MS = 300;
+const CLARAO_MS = 260;
+const CONTADOR_MS = 400;
+const SURGE_MS = 260;
+const ESCALONA_MS = 120;
+const VARRE_MS = 700;
 /** Pulso (lab /rwerro desenho 1 + "Pulso"; antes o erro e o aviso só fundiam e assentavam): depois da
  * transição, a cor do erro (Read/Write) ou do aviso (Read truncado) pulsa duas vezes em PULSO_MS e assenta. */
-export const PULSO_MS = 1200;
+const PULSO_MS = 1200;
 /** Janela em que o read terminado ainda muda a cada quadro (tools.ts não guarda o desenho antes dela). */
-export const ASSENTA_MS = Math.max(TRANSICAO_MS, CONTADOR_MS, ESCALONA_MS + SURGE_MS);
+const ASSENTA_MS = Math.max(TRANSICAO_MS, CONTADOR_MS, ESCALONA_MS + SURGE_MS);
 const pulsa = (ctx: Ctx): boolean => !!ctx.isError || (ctx.isPartial === false && !!ctx.state?.uiLeitura?.trunc);
 /** Janela de quadros vivos do Read/Write terminado: com pulso (erro, aviso) vai até o fim dele. */
 export const janelaLeitura = (ctx: Ctx): number => (pulsa(ctx) ? TRANSICAO_MS + PULSO_MS : ASSENTA_MS);
@@ -50,7 +50,7 @@ const sgr = (c: Rgb, s: string) => `\x1b[38;2;${c.join(";")}m${s}\x1b[39m`;
 const abre = (c: Rgb) => `\x1b[48;2;${c.join(";")}m`;
 const pilula = (inner: string, bg: Rgb): string => `${abre(bg)} ${keepBg(inner, abre(bg))} \x1b[49m`;
 const plural = (n: number) => `${n} ${n === 1 ? "linha" : "linhas"}`;
-export const semCor = (s: string): string => s.replace(/\x1b\[[0-9;]*m/g, "");
+const semCor = (s: string): string => s.replace(/\x1b\[[0-9;]*m/g, "");
 
 /** Idade desde o fim enquanto a transição dura (e pede os quadros dela); undefined assentado, sem movimento ou sem fim visto. */
 const idade = (ctx: Ctx): number | undefined =>

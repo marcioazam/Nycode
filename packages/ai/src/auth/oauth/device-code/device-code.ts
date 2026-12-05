@@ -15,7 +15,7 @@ type OAuthDeviceCodeIncompletePollResult =
 	| { status: "slow_down"; intervalSeconds?: number | undefined }
 	| { status: "failed"; message: string };
 
-export type OAuthDeviceCodePollResult<T> = OAuthDeviceCodeIncompletePollResult | { status: "complete"; value: T };
+type OAuthDeviceCodePollResult<T> = OAuthDeviceCodeIncompletePollResult | { status: "complete"; value: T };
 
 export type OAuthDeviceCodePollOptions<T> = {
 	/** Read as absent when undefined or not finite: the RFC 8628 default applies. */
@@ -42,7 +42,7 @@ export function deviceCodeEvent(device: {
 	};
 }
 
-export function abortableSleep(ms: number, signal: AbortSignal, cancelMessage: string): Promise<void> {
+function abortableSleep(ms: number, signal: AbortSignal, cancelMessage: string): Promise<void> {
 	return new Promise((resolve, reject) => {
 		if (signal.aborted) {
 			reject(new Error(cancelMessage));

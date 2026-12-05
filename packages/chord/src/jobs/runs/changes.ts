@@ -7,7 +7,7 @@ import type { StoredFields } from "../persistence/stored.ts";
 import type { AnyOutcome, BlockedReason, JobRun, Phase } from "./run.ts";
 
 /** What a change sets on a run's record besides its phase transitions below (D6, D7, the finish failure count). */
-export type RunFields = {
+type RunFields = {
 	readonly phase?: Phase;
 	readonly restarts?: number;
 	readonly finishFailures?: number;

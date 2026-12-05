@@ -1,4 +1,4 @@
-export const SESSION_TITLE_MAX_BYTES = 160;
+const SESSION_TITLE_MAX_BYTES = 160;
 
 const SESSION_TITLE_OSC_RE = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x9d[^\x07\x9c]*(?:\x07|\x9c)?/g;
 const SESSION_TITLE_CSI_RE = /(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]/g;

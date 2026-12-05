@@ -9,7 +9,7 @@ const AI_GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh";
 const AI_GATEWAY_TYPESAFE_BASE_URL = "https://ai-gateway.vercel.sh/typesafe/v1";
 
 /** A prompt-length bracket. `min` is inclusive and `max` exclusive, both in prompt tokens. */
-export interface AiGatewayPriceTier {
+interface AiGatewayPriceTier {
 	cost?: string | number;
 	min?: number;
 	max?: number;

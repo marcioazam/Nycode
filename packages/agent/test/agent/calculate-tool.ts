@@ -1,13 +1,12 @@
-import type { Usage } from "@nycode/ai";
 import { obj, type Static, str } from "@nycode/schema";
 import type { AgentTool, AgentToolResult } from "../../src/types.ts";
 
-export interface CalculateResult extends AgentToolResult<undefined> {
+interface CalculateResult extends AgentToolResult<undefined> {
 	content: Array<{ type: "text"; text: string }>;
 	details: undefined;
 }
 
-export function calculate(expression: string): CalculateResult {
+function calculate(expression: string): CalculateResult {
 	try {
 		// Test fixture: the expressions are the literals the tests write.
 		const result = new Function(`return ${expression}`)();
@@ -34,10 +33,3 @@ export const calculateTool: AgentTool<typeof calculateSchema, undefined> = {
 		return calculate(args.expression);
 	},
 };
-
-export function createCalculateToolWithUsage(usage: Usage): AgentTool<typeof calculateSchema, undefined> {
-	return {
-		...calculateTool,
-		execute: async (_toolCallId: string, args: CalculateParams) => ({ ...calculate(args.expression), usage }),
-	};
-}

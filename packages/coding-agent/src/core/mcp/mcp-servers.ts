@@ -85,7 +85,7 @@ type Validated<Entry> = Omit<Entry, "exposure" | "toolExposure"> & {
 };
 
 /** A server started as a local program that speaks MCP over stdin and stdout. */
-export type McpStdioServerConfig = Validated<McpStdioServerEntry>;
+type McpStdioServerConfig = Validated<McpStdioServerEntry>;
 
 /** A server reached over Streamable HTTP. */
 export type McpHttpServerConfig = Validated<McpHttpServerEntry>;

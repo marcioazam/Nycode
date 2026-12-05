@@ -11,8 +11,8 @@ import { addPromptSection, type PromptEvent } from "../../../_shared/commands/pr
 import { findBlockedSecretDir, safeReal } from "../../directory/path.ts";
 import { agentDir } from "../settings/store.ts";
 
-export const ENTRY = "claude-add-dir";
-export const MAX_DIRS = 16;
+const ENTRY = "claude-add-dir";
+const MAX_DIRS = 16;
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
 /** Diretórios de segredos/credenciais nunca viram "diretório de trabalho". */

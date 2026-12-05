@@ -244,7 +244,7 @@ export function planTasks(message: string): PlanTask[] {
 	return tasks;
 }
 
-export function extractTodoItems(message: string): TodoItem[] {
+function extractTodoItems(message: string): TodoItem[] {
 	return planTasks(message).map((task) => task.item);
 }
 

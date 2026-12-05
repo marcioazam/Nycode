@@ -18,13 +18,6 @@ const RM_RECURSIVE_REASON = "rm recursivo";
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit"]);
 const DONT_ASK_SAFE_TOOLS = new Set(["Read", "Grep", "Glob", "Find", "LS", "ls", "run"]);
 
-export const truthy = (value: unknown): boolean =>
-	["1", "true", "on", "yes"].includes(
-		String(value ?? "")
-			.trim()
-			.toLowerCase(),
-	);
-
 /** Undefined when the mode is not set (the legacy guard); an unknown value fails closed to default. */
 export function currentMode(raw: string | undefined): Mode | undefined {
 	const text = (raw ?? "").trim();

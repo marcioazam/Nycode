@@ -16,69 +16,7 @@ export const CLAUDE_KEYBINDINGS: Readonly<Record<string, string | string[]>> = {
 	"tui.editor.cursorLineEnd": ["end"], // Ctrl+E abre o diagnóstico (diagnostics/base.ts); sem isto o Nycode avisa conflito a cada início
 };
 
-/** Padrões do Nycode 1.5.2 (docs/keybindings.md) das ações de escopo global/editor, para checar colisões. */
-export const PI_DEFAULTS: Readonly<Record<string, string[]>> = {
-	"app.interrupt": ["escape"],
-	"app.clear": ["ctrl+c"],
-	"app.exit": ["ctrl+d"],
-	"app.suspend": ["ctrl+z"],
-	"app.editor.external": ["ctrl+g"],
-	"app.clipboard.pasteImage": ["ctrl+v"],
-	"app.model.select": ["ctrl+l"],
-	"app.model.cycleForward": ["ctrl+p"],
-	"app.model.cycleBackward": ["shift+ctrl+p"],
-	"app.thinking.cycle": ["shift+tab"],
-	"app.thinking.toggle": ["ctrl+t"],
-	"app.tools.expand": ["ctrl+o"],
-	"app.message.copy": ["ctrl+x"],
-	"app.message.followUp": ["alt+enter"],
-	"app.message.dequeue": ["alt+up"],
-	"tui.editor.cursorUp": ["up"],
-	"tui.editor.cursorDown": ["down"],
-	"tui.editor.cursorLeft": ["left", "ctrl+b"],
-	"tui.editor.cursorRight": ["right", "ctrl+f"],
-	"tui.editor.cursorWordLeft": ["alt+left", "ctrl+left", "alt+b"],
-	"tui.editor.cursorWordRight": ["alt+right", "ctrl+right", "alt+f"],
-	"tui.editor.cursorLineStart": ["home", "ctrl+a"],
-	"tui.editor.cursorLineEnd": ["end", "ctrl+e"],
-	"tui.editor.jumpForward": ["ctrl+]"],
-	"tui.editor.jumpBackward": ["ctrl+alt+]"],
-	"tui.editor.pageUp": ["pageUp", "ctrl+pageUp"],
-	"tui.editor.pageDown": ["pageDown", "ctrl+pageDown"],
-	"tui.editor.deleteCharBackward": ["backspace"],
-	"tui.editor.deleteCharForward": ["delete"],
-	"tui.editor.deleteWordBackward": ["ctrl+w", "alt+backspace"],
-	"tui.editor.deleteWordForward": ["alt+d", "alt+delete"],
-	"tui.editor.deleteToLineStart": ["ctrl+u"],
-	"tui.editor.deleteToLineEnd": ["ctrl+k"],
-	"tui.editor.yank": ["ctrl+y"],
-	"tui.editor.yankPop": ["alt+y"],
-	"tui.editor.undo": ["ctrl+-"],
-	"tui.input.newLine": ["shift+enter", "ctrl+j"],
-	"tui.input.submit": ["enter"],
-	"tui.input.tab": ["tab"],
-};
-
 const norm = (k: string) => k.toLowerCase().split("+").sort().join("+");
-
-/** Teclas de `added` que outra ação do mesmo escopo também usa (defaults do Nycode sobrepostos por `user` e `added`). */
-export function keyConflicts(
-	added: Readonly<Record<string, string | string[]>>,
-	user: Readonly<Record<string, string | string[]>> = {},
-): string[] {
-	const scope = new Set(Object.keys(PI_DEFAULTS));
-	const eff: Record<string, string[]> = { ...PI_DEFAULTS };
-	for (const [id, v] of Object.entries({ ...user, ...added }))
-		if (scope.has(id) || Object.hasOwn(added, id)) eff[id] = [v].flat();
-	const out: string[] = [];
-	for (const [id, v] of Object.entries(added)) {
-		for (const key of [v].flat()) {
-			const other = Object.entries(eff).filter(([o, keys]) => o !== id && keys.some((k) => norm(k) === norm(key)));
-			for (const [o] of other) out.push(`${key}: ${id} × ${o}`);
-		}
-	}
-	return out;
-}
 
 /** Chaves cujo valor personalizado do usuário vence o nosso (só o padrão do Nycode é trocado). */
 const KEEP_USER_CUSTOM: Readonly<Record<string, readonly string[]>> = {

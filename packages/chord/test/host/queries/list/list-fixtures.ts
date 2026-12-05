@@ -11,7 +11,7 @@ import { defineTable } from "../../../../src/store/tables/table.ts";
 import { following } from "../../../support/observation.ts";
 import { memoryStore } from "../../../support/stores.ts";
 
-export const Rows = defineTable("rows", {
+const Rows = defineTable("rows", {
 	version: 1,
 	columns: { id: int(), group: str(), touched: int(), title: str({ default: "" }) },
 	key: ["id"],
@@ -20,7 +20,7 @@ export const Rows = defineTable("rows", {
 
 export const Item = obj({ id: int(), touched: int() });
 
-export const Row = obj({ id: int(), group: str(), touched: int() });
+const Row = obj({ id: int(), group: str(), touched: int() });
 
 export const Store = local("app.rows", {
 	version: 1,
@@ -160,7 +160,7 @@ export type Listed = "ofGroup" | "ofOther" | "other.ofGroup" | "rows/of.Group" |
 /** A screen's pages: `first` rows each, or the whole list (`self.list` without options). */
 export type Pages = number | "whole";
 
-export function serveScreen(h: FacetHost, first: Pages, probe: Probe, listed: Listed): void {
+function serveScreen(h: FacetHost, first: Pages, probe: Probe, listed: Listed): void {
 	h.serve(Screen, (_params, self) => {
 		probe.factories++;
 		const shown = self.writable("a");

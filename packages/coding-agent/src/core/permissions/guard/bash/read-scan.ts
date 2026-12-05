@@ -172,7 +172,7 @@ function expandHomeVar(raw: string): string {
 }
 
 /** Checks one candidate file path (plus its realpath and bounded glob matches) against `readDenied`. */
-export function checkReadOperand(raw: string, cwd: string): Finding | undefined {
+function checkReadOperand(raw: string, cwd: string): Finding | undefined {
 	// A quoted punctuation-only word (`';'`) is the literal argument the shell passes, without the shlex marker.
 	const cleaned = (raw.startsWith(QUOTED_PUNCT) ? raw.slice(QUOTED_PUNCT.length) : raw).trim();
 	if (cleaned === "" || cleaned === "-" || /^https?:\/\//i.test(cleaned)) return undefined;

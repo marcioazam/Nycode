@@ -15,7 +15,7 @@ import type { ReadToolDetails } from "../../core/tools/read/read.ts";
 import { applyLineEdit, formatTagged, TAG_PREFIX } from "./hashline.ts";
 
 /** True when the hashline edit mode is on. */
-export function hashlineEnabled(env: Record<string, string | undefined> = process.env): boolean {
+function hashlineEnabled(env: Record<string, string | undefined> = process.env): boolean {
 	return env.NYCODE_EDIT_MODE === "hashline";
 }
 
