@@ -39,7 +39,7 @@ import type { ToolRenderers } from "../../../core/extensions/types.ts";
 import type { ReadonlyFooterDataProvider } from "../../../core/footer-data-provider.ts";
 import type { AppKeybinding, KeybindingsManager } from "../../../core/keybindings/keybindings.ts";
 import type { CacheMiss } from "../../../core/prompt-cache/cache-stats.ts";
-import type { ResourceDiagnostic } from "../../../core/resources/resource-loader.ts";
+import type { ResourceDiagnostic } from "../../../core/resources/resource-diagnostics.ts";
 import type { SourceInfo } from "../../../core/resources/source-info.ts";
 import type { MissingSessionCwdChoice, MissingSessionCwdError } from "../../../core/session/session-cwd.ts";
 import type { SessionEntry, UsageEntry } from "../../../core/session/session-manager.ts";

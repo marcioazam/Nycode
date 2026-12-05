@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import { ENV_AGENT_DIR, PACKAGE_NAME, VERSION } from "../../../src/config.ts";
-import type { ResolvedPaths } from "../../../src/core/resources/package-manager.ts";
+import type { ResolvedPaths } from "../../../src/core/resources/package-manager/types.ts";
 import { handlePackageCommand } from "../../../src/package-manager-cli.ts";
 import { allowNetwork } from "../../vitest-environment/allow-network.ts";
 

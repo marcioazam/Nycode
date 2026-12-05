@@ -6,7 +6,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest
 import { ExtensionRunner } from "../../../../../src/core/extensions/runner.ts";
 import type { Extension, MarkdownMessageType, MarkdownTransformer } from "../../../../../src/core/extensions/types.ts";
 import { getSourcePackageKey, type SourceInfo } from "../../../../../src/core/resources/source-info.ts";
-import { InMemorySettingsStorage, SettingsManager } from "../../../../../src/core/settings/settings-manager.ts";
+import { SettingsManager } from "../../../../../src/core/settings/settings-manager.ts";
+import { InMemorySettingsStorage } from "../../../../../src/core/settings/storage/settings-storage.ts";
 import { InteractiveMode } from "../../../../../src/modes/interactive/interactive-mode.ts";
 import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../../../../../src/text/ansi.ts";

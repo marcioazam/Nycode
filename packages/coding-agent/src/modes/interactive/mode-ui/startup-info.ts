@@ -9,7 +9,7 @@ import type { MarkdownTheme } from "@nycode/tui";
 import { Spacer } from "@nycode/tui";
 import { getAgentDir, VERSION } from "../../../config.ts";
 import { DefaultPackageManager } from "../../../core/resources/package-manager.ts";
-import type { ResourceDiagnostic } from "../../../core/resources/resource-loader.ts";
+import type { ResourceDiagnostic } from "../../../core/resources/resource-diagnostics.ts";
 import { getSourcePackageKey, type SourceInfo } from "../../../core/resources/source-info.ts";
 import { getCwdRelativePath, shortenHomePath } from "../../../fs/paths.ts";
 import { parseGitUrl } from "../../../git/git-url.ts";

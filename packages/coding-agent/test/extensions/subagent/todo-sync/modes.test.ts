@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test, vi } from "vitest";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
-import { runBackgroundMode } from "../../../../src/extensions/subagent/core/modes.ts";
+import { runBackgroundMode } from "../../../../src/extensions/subagent/core/modes/background.ts";
 import type * as BackgroundMod from "../../../../src/extensions/subagent/fleet/background.ts";
 import type { AgentConfig } from "../../../../src/extensions/subagent/registry/agents.ts";
 import todoExtension from "../../../../src/extensions/todo/index.ts";

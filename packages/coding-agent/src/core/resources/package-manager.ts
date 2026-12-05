@@ -22,19 +22,6 @@ import {
 	type ResolvedPaths,
 } from "./package-manager/types.ts";
 
-// epic-integration: packages/coding-agent/src/package-manager-cli.ts imports renameWithRetrySync from here
-export { renameWithRetrySync } from "./package-manager/command-runner.ts";
-// epic-integration: packages/coding-agent/src/index.ts, src/main.ts, startup-ui.ts, resource-groups.ts, and external tests import these types from here
-export type {
-	PackageInstallFailure,
-	PackageManager,
-	PathMetadata,
-	ProgressCallback,
-	ProgressEvent,
-	ResolvedPaths,
-	ResolvedResource,
-} from "./package-manager/types.ts";
-
 export class DefaultPackageManager implements PackageManager {
 	#state: PackageManagerState;
 

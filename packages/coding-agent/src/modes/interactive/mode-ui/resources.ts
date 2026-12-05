@@ -10,7 +10,7 @@ import { type CrashRecord, findExtensionStackMatches, recordCrash } from "../../
 import type { MarkdownTransformer } from "../../../core/extensions/index.ts";
 import type { ToolRenderers } from "../../../core/extensions/types.ts";
 import { configureHttpDispatcher } from "../../../core/http/http-dispatcher.ts";
-import type { ResourceDiagnostic } from "../../../core/resources/resource-loader.ts";
+import type { ResourceDiagnostic } from "../../../core/resources/resource-diagnostics.ts";
 import type { SourceInfo } from "../../../core/resources/source-info.ts";
 import { withBuiltInRenderers } from "../../../core/tools/renderers/index.ts";
 import { ensurePngTranscoder } from "../../../image/image-convert.ts";

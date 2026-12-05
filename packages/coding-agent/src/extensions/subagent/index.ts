@@ -37,14 +37,9 @@ import { sanitizeSubagentOutput, sanitizeSubagentText } from "../_shared/util/sa
 import { skillDirs } from "../claude-skills/index.ts";
 import { announceExternalFinish } from "../todo/external.ts";
 import { bindPlanModeChannel, buildHookAgent, forkAgent, setKnownMcpAliases } from "./core/child.ts";
-import {
-	checkProjectAgentGate,
-	type ModeContext,
-	runBackgroundMode,
-	runForkMode,
-	validateForkParams,
-	wantsBackground,
-} from "./core/modes.ts";
+import { runBackgroundMode, wantsBackground } from "./core/modes/background.ts";
+import { runForkMode, validateForkParams } from "./core/modes/fork.ts";
+import { checkProjectAgentGate, type ModeContext } from "./core/modes.ts";
 import { type DelegationFlags, type SubagentParamsStatic, subagentParams } from "./core/params.ts";
 import { runSingleAgent } from "./core/run.ts";
 import type { SingleResult, SubagentDetails } from "./core/types.ts";
@@ -110,7 +105,7 @@ export {
 } from "./core/child.ts";
 export { mapWithConcurrencyLimit } from "./core/concurrency.ts";
 export { projectAgentGate } from "./core/modes.ts";
-export { getNycodeInvocation } from "./core/run.ts";
+export { getNycodeInvocation } from "./core/runner/process.ts";
 export {
 	agentsListText,
 	backgroundCompletionText,

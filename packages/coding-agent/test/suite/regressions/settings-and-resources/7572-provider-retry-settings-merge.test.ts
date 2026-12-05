@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { InMemorySettingsStorage, SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
+import { SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
+import { InMemorySettingsStorage } from "../../../../src/core/settings/storage/settings-storage.ts";
 
 describe("regression #7572: nested provider retry settings merge", () => {
 	it("preserves global provider settings not overridden by the project", () => {

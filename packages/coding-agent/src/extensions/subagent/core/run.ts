@@ -76,9 +76,6 @@ import {
 import type { SingleResult, SubagentDetails } from "./types.ts";
 import { type AgentWorktree, cleanupAgentWorktree, createAgentWorktree } from "./worktree.ts";
 
-// epic-integration: external callers (fleet/background.ts, subagent/index.ts, fleet-spawn.test.ts) import these from core/run.ts
-export { getNycodeInvocation, removeTmpPrompt, spawnChild, utf8Chunks, writePromptToTempFile };
-
 export type OnUpdateCallback = (partial: AgentToolResult<SubagentDetails>) => void;
 
 export interface RunAgentOptions {

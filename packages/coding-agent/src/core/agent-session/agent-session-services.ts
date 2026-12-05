@@ -5,12 +5,12 @@ import { getAgentDir } from "../../config.ts";
 import { resolvePath } from "../../fs/paths.ts";
 import type { SessionStartEvent, ToolDefinition } from "../extensions/index.ts";
 import { ModelRuntime } from "../models/model-runtime.ts";
-import {
-	DefaultResourceLoader,
-	type DefaultResourceLoaderOptions,
-	type ResourceLoader,
-	type ResourceLoaderReloadOptions,
-} from "../resources/resource-loader.ts";
+import type {
+	DefaultResourceLoaderOptions,
+	ResourceLoader,
+	ResourceLoaderReloadOptions,
+} from "../resources/resource-loader/types.ts";
+import { DefaultResourceLoader } from "../resources/resource-loader.ts";
 import type { SessionManager } from "../session/session-manager.ts";
 import { SettingsManager } from "../settings/settings-manager.ts";
 import { type CreateAgentSessionOptions, type CreateAgentSessionResult, createAgentSession } from "./sdk.ts";

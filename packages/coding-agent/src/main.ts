@@ -83,7 +83,7 @@ import { runAutoModeCommand } from "./core/permissions/auto-classifier/cli.ts";
 import { setBypassDisabledByCli, setBypassState } from "./core/permissions/bypass-state.ts";
 import { setPermissionPromptsEnabled } from "./core/permissions/gate.ts";
 import { runPluginCli } from "./core/plugins/cli.ts";
-import type { ProgressEvent } from "./core/resources/package-manager.ts";
+import type { ProgressEvent } from "./core/resources/package-manager/types.ts";
 import {
 	formatMissingSessionCwdPrompt,
 	getMissingSessionCwdIssue,
@@ -92,7 +92,8 @@ import {
 } from "./core/session/session-cwd.ts";
 import { assertValidSessionId, SessionLockError, SessionManager } from "./core/session/session-manager.ts";
 import { collectSettingsDiagnostics, deduplicateDiagnostics } from "./core/settings/settings-diagnostics.ts";
-import { isToolModifier, SettingsManager } from "./core/settings/settings-manager.ts";
+import { SettingsManager } from "./core/settings/settings-manager.ts";
+import { isToolModifier } from "./core/settings/store/settings-merge.ts";
 import { type AppMode, resolveProjectTrusted } from "./core/trust/project-trust.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust/trust-manager.ts";
 import {

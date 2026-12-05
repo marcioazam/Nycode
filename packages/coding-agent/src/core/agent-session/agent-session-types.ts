@@ -18,7 +18,7 @@ import type {
 import type { ModelRuntime } from "../models/model-runtime.ts";
 import type { RequestFingerprintTracker } from "../prompt-cache/cache-stats.ts";
 import type { CacheWarmer } from "../prompt-cache/cache-warmer.ts";
-import type { ResourceLoader } from "../resources/resource-loader.ts";
+import type { ResourceLoader } from "../resources/resource-loader/types.ts";
 import type { SessionEntry, SessionManager } from "../session/session-manager.ts";
 import type { SessionWritesLostEvent } from "../session/store/types.ts";
 import type { SettingsManager } from "../settings/settings-manager.ts";

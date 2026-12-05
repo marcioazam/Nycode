@@ -38,10 +38,6 @@ import type {
 import { type OnUpdateCallback, type RunAgentOptions, runSingleAgent, type SubagentPhaseSink } from "./run.ts";
 import type { SingleResult } from "./types.ts";
 
-// epic-integration: subagent/index.ts and tests import background and fork mode handlers from core/modes.ts
-export { type BackgroundContext, runBackgroundMode, wantsBackground } from "./modes/background.ts";
-export { runForkMode, validateForkParams } from "./modes/fork.ts";
-
 /**
  * Decide how to gate project-scoped agents, whose system prompt and tools are
  * repo-controlled. Untrusted projects require interactive confirmation, and are

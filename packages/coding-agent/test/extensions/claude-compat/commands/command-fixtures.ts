@@ -6,6 +6,7 @@ import { afterAll } from "vitest";
 import type { ExtensionUIContext } from "../../../../src/core/extensions/types.ts";
 import type { SessionEntry, SessionMessageEntry } from "../../../../src/core/session/session-manager.ts";
 import * as nativeManager from "../../../../src/core/settings/settings-manager.ts";
+import { FileSettingsStorage } from "../../../../src/core/settings/storage/settings-storage.ts";
 import type { Opener } from "../../../../src/extensions/claude-compat/commands/settings/store.ts";
 import { createTestUiContext } from "../../../suite/harness.ts";
 
@@ -196,7 +197,7 @@ export function msg(
 /** Opener sobre FileSettingsStorage nativo apontando para um diretório isolado. */
 export async function fileOpener(dir: string): Promise<Opener> {
 	return async (cwd) => {
-		const storage = new nativeManager.FileSettingsStorage(cwd, dir);
+		const storage = new FileSettingsStorage(cwd, dir);
 		return { sm: nativeManager.SettingsManager.fromStorage(storage), storage };
 	};
 }

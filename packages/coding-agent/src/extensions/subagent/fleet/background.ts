@@ -21,7 +21,7 @@ import {
 	prepareTaskArg,
 	withMemoryTools,
 } from "../core/child.ts";
-import { getNycodeInvocation, removeTmpPrompt, spawnChild, utf8Chunks } from "../core/run.ts";
+import { getNycodeInvocation, removeTmpPrompt, spawnChild, utf8Chunks } from "../core/runner/process.ts";
 import { childNestingEnv, recordSpawnCost } from "../nesting/index.ts";
 import { type AgentConfig, resolveModelAlias } from "../registry/agents.ts";
 import { buildCappedRunSummary, type CappedAction, compactArgsLine } from "../render/render.ts";

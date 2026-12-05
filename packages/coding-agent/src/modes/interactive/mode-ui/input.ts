@@ -21,7 +21,7 @@ import { readClipboardFilePaths, readClipboardText } from "../../../clipboard/cl
 import { extensionForImageMimeType, readClipboardImage } from "../../../clipboard/clipboard-image.ts";
 import { getAgentDir } from "../../../config.ts";
 import type { ExtensionRunner } from "../../../core/extensions/index.ts";
-import type { ResourceDiagnostic } from "../../../core/resources/resource-loader.ts";
+import type { ResourceDiagnostic } from "../../../core/resources/resource-diagnostics.ts";
 import { BUILTIN_SLASH_COMMANDS } from "../../../core/resources/slash-commands.ts";
 import type { SourceInfo } from "../../../core/resources/source-info.ts";
 import type { FullscreenExitOutput, TuiMode } from "../../../core/settings/settings-manager.ts";

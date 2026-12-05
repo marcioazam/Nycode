@@ -76,15 +76,6 @@ export type {
 	TuiMode,
 	WarningSettings,
 } from "./settings-schema.ts";
-// epic-integration: importers move to ./storage/settings-storage.ts and ./store/settings-merge.ts, then these go
-export {
-	FileSettingsStorage,
-	InMemorySettingsStorage,
-	type SettingsError,
-	type SettingsScope,
-	type SettingsStorage,
-} from "./storage/settings-storage.ts";
-export { applyToolModifiers, DEFAULT_TOOL_NAMES, getToolListError, isToolModifier } from "./store/settings-merge.ts";
 
 /** Cache-warming profile. "idle" also warms between agent runs. */
 export const CACHE_WARMING_MODES = ["off", "streaming", "idle"] as const satisfies readonly CacheWarmingMode[];

@@ -41,7 +41,7 @@ import type { RequestFingerprintPair } from "../prompt-cache/cache-stats.ts";
 import type { CacheWarmingStatus } from "../prompt-cache/cache-warmer.ts";
 import type { PromptTemplate } from "../prompts/prompt-templates.ts";
 import { buildSystemPrompt } from "../prompts/system-prompt.ts";
-import type { ResourceLoader } from "../resources/resource-loader.ts";
+import type { ResourceLoader } from "../resources/resource-loader/types.ts";
 import type { CustomMessage } from "../session/messages.ts";
 import type { BranchSummaryEntry, SessionManager } from "../session/session-manager.ts";
 import type { CacheWarmingMode, SettingsManager } from "../settings/settings-manager.ts";

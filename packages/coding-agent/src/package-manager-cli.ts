@@ -25,12 +25,10 @@ import {
 } from "./config.ts";
 import type { InlineExtension } from "./core/extensions/types.ts";
 import { ModelRuntime } from "./core/models/model-runtime.ts";
-import { DefaultPackageManager, renameWithRetrySync } from "./core/resources/package-manager.ts";
-import {
-	DefaultResourceLoader,
-	formatPackageInstallWarning,
-	isBuiltinExtension,
-} from "./core/resources/resource-loader.ts";
+import { renameWithRetrySync } from "./core/resources/package-manager/command-runner.ts";
+import { DefaultPackageManager } from "./core/resources/package-manager.ts";
+import { formatPackageInstallWarning, isBuiltinExtension } from "./core/resources/resource-loader/extension-loading.ts";
+import { DefaultResourceLoader } from "./core/resources/resource-loader.ts";
 import { SettingsManager } from "./core/settings/settings-manager.ts";
 import { type AppMode, resolveProjectTrusted } from "./core/trust/project-trust.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust/trust-manager.ts";

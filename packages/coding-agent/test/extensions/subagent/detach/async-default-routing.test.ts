@@ -1,7 +1,7 @@
-// Async delegation by default in the root TUI, and the independence of detach and abort (core/modes.ts, fleet/detach.ts).
+// Async delegation by default in the root TUI, and the independence of detach and abort (core/modes/background.ts, fleet/detach.ts).
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import * as modes from "../../../../src/extensions/subagent/core/modes.ts";
+import { wantsBackground } from "../../../../src/extensions/subagent/core/modes/background.ts";
 import * as detach from "../../../../src/extensions/subagent/fleet/detach.ts";
 import type { AgentConfig } from "../../../../src/extensions/subagent/registry/agents.ts";
 
@@ -17,7 +17,7 @@ const agents: AgentConfig[] = [makeAgent("plain"), makeAgent("bg", true)];
 const want = (
 	p: { agent?: string; task?: string; tasks?: unknown[]; chain?: unknown[]; background?: boolean },
 	root: boolean,
-) => modes.wantsBackground(p, agents, root);
+) => wantsBackground(p, agents, root);
 
 test("raiz interativa: single, parallel e chain sem flag vão para background", () => {
 	assert.equal(want({ agent: "plain", task: "t" }, true), true);
@@ -32,7 +32,7 @@ test("background:false explícito mantém foreground (detachável) mesmo na raiz
 
 test("aninhado ou headless (interactiveRoot=false): padrão segue foreground", () => {
 	assert.equal(want({ agent: "plain", task: "t" }, false), false);
-	assert.equal(modes.wantsBackground({ agent: "plain" }, agents), false); // 3º arg ausente = false
+	assert.equal(wantsBackground({ agent: "plain" }, agents), false); // 3º arg ausente = false
 });
 
 test("inalterado: background:true e frontmatter background:true seguem background em qualquer contexto", () => {

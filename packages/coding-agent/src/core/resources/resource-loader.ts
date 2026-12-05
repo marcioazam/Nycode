@@ -45,20 +45,6 @@ import type {
 } from "./resource-loader/types.ts";
 import { BUILTIN_PATH_PREFIX, createSourceInfo } from "./source-info.ts";
 
-// epic-integration: importers move to ./resource-diagnostics.ts, then this re-export goes
-export type { ResourceCollision, ResourceDiagnostic } from "./resource-diagnostics.ts";
-// epic-integration: importers move to ./resource-loader/context-files.ts, then this re-export goes
-export { dedupeContextFiles, loadProjectContextFiles } from "./resource-loader/context-files.ts";
-// epic-integration: importers move to ./resource-loader/extension-loading.ts, then this re-export goes
-export { formatPackageInstallWarning, isBuiltinExtension } from "./resource-loader/extension-loading.ts";
-// epic-integration: importers move to ./resource-loader/types.ts, then this re-export goes
-export type {
-	DefaultResourceLoaderOptions,
-	ResourceExtensionPaths,
-	ResourceLoader,
-	ResourceLoaderReloadOptions,
-} from "./resource-loader/types.ts";
-
 export class DefaultResourceLoader implements ResourceLoader {
 	#state: ResourceLoaderState;
 

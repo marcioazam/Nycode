@@ -5,7 +5,8 @@
 import type { ThinkingLevel } from "@nycode/agent-core";
 import { readFileSync } from "fs";
 import type { ExtensionFlag } from "../../core/extensions/types.ts";
-import { getToolListError, type TuiMode } from "../../core/settings/settings-manager.ts";
+import type { TuiMode } from "../../core/settings/settings-manager.ts";
+import { getToolListError } from "../../core/settings/store/settings-merge.ts";
 import type { AppMode } from "../../core/trust/project-trust.ts";
 
 export type Mode = "text" | "json" | "rpc" | "acp";

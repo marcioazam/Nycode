@@ -319,10 +319,12 @@ export type {
 	ProgressEvent,
 	ResolvedPaths,
 	ResolvedResource,
-} from "./core/resources/package-manager.ts";
+} from "./core/resources/package-manager/types.ts";
 export { DefaultPackageManager } from "./core/resources/package-manager.ts";
-export type { ResourceCollision, ResourceDiagnostic, ResourceLoader } from "./core/resources/resource-loader.ts";
-export { DefaultResourceLoader, loadProjectContextFiles } from "./core/resources/resource-loader.ts";
+export type { ResourceCollision, ResourceDiagnostic } from "./core/resources/resource-diagnostics.ts";
+export { loadProjectContextFiles } from "./core/resources/resource-loader/context-files.ts";
+export type { ResourceLoader } from "./core/resources/resource-loader/types.ts";
+export { DefaultResourceLoader } from "./core/resources/resource-loader.ts";
 export { createSyntheticSourceInfo } from "./core/resources/source-info.ts";
 export { convertToLlm } from "./core/session/messages.ts";
 export {

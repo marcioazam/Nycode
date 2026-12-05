@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildSystemPrompt, dedupeContainedContextFiles } from "../../../../src/core/prompts/system-prompt.ts";
-import { loadProjectContextFiles } from "../../../../src/core/resources/resource-loader.ts";
+import { loadProjectContextFiles } from "../../../../src/core/resources/resource-loader/context-files.ts";
 
 describe("context file containment deduplication and discovery deadline", () => {
 	const tempDirs: string[] = [];

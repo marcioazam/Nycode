@@ -2,8 +2,9 @@ import { join } from "node:path";
 import { setKeybindings } from "@nycode/tui";
 import { beforeAll, describe, expect, it } from "vitest";
 import { KeybindingsManager } from "../../../../../../src/core/keybindings/keybindings.ts";
-import type { ResolvedPaths } from "../../../../../../src/core/resources/package-manager.ts";
-import { InMemorySettingsStorage, SettingsManager } from "../../../../../../src/core/settings/settings-manager.ts";
+import type { ResolvedPaths } from "../../../../../../src/core/resources/package-manager/types.ts";
+import { SettingsManager } from "../../../../../../src/core/settings/settings-manager.ts";
+import { InMemorySettingsStorage } from "../../../../../../src/core/settings/storage/settings-storage.ts";
 import { ConfigSelectorComponent } from "../../../../../../src/modes/interactive/components/settings/config-selector.ts";
 import { initTheme } from "../../../../../../src/modes/interactive/theme/theme.ts";
 

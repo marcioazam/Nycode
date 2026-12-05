@@ -20,7 +20,7 @@ import {
 	pruneText,
 } from "../../src/core/compaction/pruning/head-tail-prune.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../src/core/extensions/types.ts";
-import { dedupeContextFiles } from "../../src/core/resources/resource-loader.ts";
+import { dedupeContextFiles } from "../../src/core/resources/resource-loader/context-files.ts";
 import { SessionManager } from "../../src/core/session/session-manager.ts";
 import { SessionSearchIndex, toFtsQuery } from "../../src/core/session/session-search.ts";
 import {

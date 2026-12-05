@@ -7,11 +7,11 @@ import { describe, expect, it, vi } from "vitest";
 import { commandOps, runCommandSync } from "../../../../../src/core/resources/package-manager/command-runner.ts";
 import { getNpmInstallPath } from "../../../../../src/core/resources/package-manager/npm-operations.ts";
 import { getPackageIdentity, parseSource } from "../../../../../src/core/resources/package-manager/source-parsing.ts";
+import type { ProgressEvent } from "../../../../../src/core/resources/package-manager/types.ts";
 import {
 	createPackageManagerState,
 	getGitInstallPath,
 } from "../../../../../src/core/resources/package-manager/types.ts";
-import type { ProgressEvent } from "../../../../../src/core/resources/package-manager.ts";
 import { agentDir, packageManager, pathEndsWith, settingsManager, tempDir } from "./package-manager-test-support.ts";
 
 const pmState = () => createPackageManagerState({ cwd: tempDir, agentDir, settingsManager });

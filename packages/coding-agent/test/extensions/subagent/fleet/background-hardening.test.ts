@@ -6,7 +6,7 @@ import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import { setSubagentStartHookRunner } from "../../../../src/extensions/_shared/events/subagent-hooks.ts";
-import { runBackgroundMode } from "../../../../src/extensions/subagent/core/modes.ts";
+import { runBackgroundMode } from "../../../../src/extensions/subagent/core/modes/background.ts";
 import type { SubagentDetails } from "../../../../src/extensions/subagent/core/types.ts";
 import {
 	activeBackgroundRuns,

@@ -20,7 +20,7 @@ import type {
 	LoadExtensionsResult,
 } from "../../src/core/extensions/index.ts";
 import { createExtensionRuntime, loadExtensionFromFactory } from "../../src/core/extensions/loader.ts";
-import type { ResourceLoader } from "../../src/core/resources/resource-loader.ts";
+import type { ResourceLoader } from "../../src/core/resources/resource-loader/types.ts";
 import { SessionManager } from "../../src/core/session/session-manager.ts";
 import { SettingsManager } from "../../src/core/settings/settings-manager.ts";
 import { createCodingTools } from "../../src/index.ts";

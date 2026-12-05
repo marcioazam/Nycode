@@ -11,8 +11,8 @@ import {
 import headlessLeanExtension from "../../../../src/extensions/headless-lean/index.ts";
 import { enabled as prefixCache1hEnabled } from "../../../../src/extensions/prefix-cache-1h/index.ts";
 import { applyCallOverrides, prepareTaskArg } from "../../../../src/extensions/subagent/core/child.ts";
-import { validateForkParams } from "../../../../src/extensions/subagent/core/modes.ts";
-import { removeTmpPrompt } from "../../../../src/extensions/subagent/core/run.ts";
+import { validateForkParams } from "../../../../src/extensions/subagent/core/modes/fork.ts";
+import { removeTmpPrompt } from "../../../../src/extensions/subagent/core/runner/process.ts";
 import { createJsonlOutputParser } from "../../../../src/extensions/subagent/fleet/background.ts";
 import {
 	formatCoalescedNotifications,

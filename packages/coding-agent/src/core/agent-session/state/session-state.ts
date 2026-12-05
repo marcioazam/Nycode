@@ -24,7 +24,7 @@ import { SessionApprovals } from "../../permissions/saved.ts";
 import type { RequestFingerprintTracker } from "../../prompt-cache/cache-stats.ts";
 import type { CacheWarmer } from "../../prompt-cache/cache-warmer.ts";
 import type { NormalizedBuildSystemPromptOptions } from "../../prompts/system-prompt.ts";
-import type { ResourceLoader } from "../../resources/resource-loader.ts";
+import type { ResourceLoader } from "../../resources/resource-loader/types.ts";
 import type { SourceInfo } from "../../resources/source-info.ts";
 import type { SandboxRuntime } from "../../sandbox/runtime.ts";
 import type { BashExecutionMessage, CustomMessage } from "../../session/messages.ts";

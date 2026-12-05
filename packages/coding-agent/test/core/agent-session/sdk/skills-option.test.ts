@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAgentSession } from "../../../../src/core/agent-session/sdk.ts";
 import { createExtensionRuntime } from "../../../../src/core/extensions/loader.ts";
-import type { ResourceLoader } from "../../../../src/core/resources/resource-loader.ts";
+import type { ResourceLoader } from "../../../../src/core/resources/resource-loader/types.ts";
 import { createSyntheticSourceInfo } from "../../../../src/core/resources/source-info.ts";
 import { SessionManager } from "../../../../src/core/session/session-manager.ts";
 

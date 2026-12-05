@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { APP_NAME } from "../../../../src/config.ts";
 import * as runMod from "../../../../src/extensions/subagent/core/run.ts";
+import { getNycodeInvocation } from "../../../../src/extensions/subagent/core/runner/process.ts";
 import type { SingleResult, SubagentDetails } from "../../../../src/extensions/subagent/core/types.ts";
 import * as bgMod from "../../../../src/extensions/subagent/fleet/background.ts";
 import * as sourceMod from "../../../../src/extensions/subagent/fleet/source.ts";
@@ -455,18 +456,18 @@ test("getNycodeInvocation: o script do processo, o runtime genérico (Nycode no 
 	const savedExec = process.execPath;
 	try {
 		process.argv[1] = fakeNycode;
-		assert.deepEqual(runMod.getNycodeInvocation(["-p"]), { command: savedExec, args: [fakeNycode, "-p"] });
+		assert.deepEqual(getNycodeInvocation(["-p"]), { command: savedExec, args: [fakeNycode, "-p"] });
 		process.argv[1] = "/$bunfs/root/nycode";
 		assert.deepEqual(
-			runMod.getNycodeInvocation(["-p"]),
+			getNycodeInvocation(["-p"]),
 			{ command: APP_NAME, args: ["-p"] },
 			"script virtual do bun: cai no Nycode do PATH",
 		);
 		process.argv[1] = join(tmp, "nao-existe.mjs");
-		assert.deepEqual(runMod.getNycodeInvocation(["-p"]), { command: APP_NAME, args: ["-p"] });
+		assert.deepEqual(getNycodeInvocation(["-p"]), { command: APP_NAME, args: ["-p"] });
 		Object.defineProperty(process, "execPath", { value: "/opt/nycode/nycode-binario", configurable: true });
 		assert.deepEqual(
-			runMod.getNycodeInvocation(["-p"]),
+			getNycodeInvocation(["-p"]),
 			{ command: "/opt/nycode/nycode-binario", args: ["-p"] },
 			"binário compilado: roda a si mesmo",
 		);

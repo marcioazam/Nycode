@@ -23,7 +23,8 @@ import {
 import { type GateHost, gateToolCall, setPermissionPromptsEnabled } from "../../../src/core/permissions/gate.ts";
 import { clearPermissionPolicyCache } from "../../../src/core/permissions/policy.ts";
 import { persistAllowRule, savedRuleFor } from "../../../src/core/permissions/saved.ts";
-import { InMemorySettingsStorage, SettingsManager } from "../../../src/core/settings/settings-manager.ts";
+import { SettingsManager } from "../../../src/core/settings/settings-manager.ts";
+import { InMemorySettingsStorage } from "../../../src/core/settings/storage/settings-storage.ts";
 
 const { initialAgentDir, initialBypass } = vi.hoisted(() => ({
 	initialAgentDir: process.env.NYCODE_CODING_AGENT_DIR,

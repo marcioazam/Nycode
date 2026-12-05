@@ -15,8 +15,9 @@ import { parseSource } from "../../../../../src/core/resources/package-manager/s
 import {
 	createPackageManagerState,
 	getGitInstallPath,
+	type ProgressEvent,
 } from "../../../../../src/core/resources/package-manager/types.ts";
-import { DefaultPackageManager, type ProgressEvent } from "../../../../../src/core/resources/package-manager.ts";
+import { DefaultPackageManager } from "../../../../../src/core/resources/package-manager.ts";
 import { SettingsManager } from "../../../../../src/core/settings/settings-manager.ts";
 import {
 	agentDir,

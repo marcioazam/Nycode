@@ -275,8 +275,3 @@ export function planToTodos(plan: string): TodoItem[] {
 	const withHeader = PLAN_HEADER.test(plan) ? plan : `Plan:\n${plan}`;
 	return extractTodoItems(withHeader);
 }
-
-// epic-integration: importers move to ./policy/bash-allowlist.ts, then this re-export goes
-export { isSafeCommand } from "./policy/bash-allowlist.ts";
-// epic-integration: importers move to ./policy/tool-policy.ts, then this re-export goes
-export { plansDir } from "./policy/tool-policy.ts";

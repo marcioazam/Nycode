@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { loadProjectContextFiles } from "../../../src/core/resources/resource-loader.ts";
+import { loadProjectContextFiles } from "../../../src/core/resources/resource-loader/context-files.ts";
 import { collectImports } from "../../../src/extensions/context-file-imports/imports.ts";
 import {
 	type NestedLoadContext,

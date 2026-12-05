@@ -1,6 +1,10 @@
 import { basename, dirname } from "node:path";
 import { CONFIG_DIR_NAME } from "../../../../../config.ts";
-import type { PathMetadata, ResolvedPaths, ResolvedResource } from "../../../../../core/resources/package-manager.ts";
+import type {
+	PathMetadata,
+	ResolvedPaths,
+	ResolvedResource,
+} from "../../../../../core/resources/package-manager/types.ts";
 import { BUILTIN_PATH_PREFIX, getResourcePathKey } from "../../../../../core/resources/source-info.ts";
 import { shortenHomePath } from "../../../../../fs/paths.ts";
 

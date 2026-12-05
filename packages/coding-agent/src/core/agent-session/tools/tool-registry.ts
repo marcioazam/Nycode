@@ -14,7 +14,7 @@ import {
 } from "../../extensions/index.ts";
 import { isMcpToolName, orderMcpSlots } from "../../mcp/mcp-servers.ts";
 import { BUILTIN_PATH_PREFIX, createSyntheticSourceInfo } from "../../resources/source-info.ts";
-import { applyToolModifiers } from "../../settings/settings-manager.ts";
+import { applyToolModifiers } from "../../settings/store/settings-merge.ts";
 import { buildToolNameAliases } from "../../tools/tool-aliases.ts";
 import { withoutDeniedTools } from "../hide-denied-tools.ts";
 import type { SessionState, ToolDefinitionEntry } from "../state/session-state.ts";

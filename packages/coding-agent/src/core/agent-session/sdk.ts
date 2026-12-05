@@ -17,20 +17,20 @@ import { getBranchSelection } from "../models/virtual-models.ts";
 import { RequestFingerprintTracker } from "../prompt-cache/cache-stats.ts";
 import { CacheWarmer } from "../prompt-cache/cache-warmer.ts";
 import { getClientIdentity } from "../providers/client-identity.ts";
-import type { ResourceLoader } from "../resources/resource-loader.ts";
+import type { ResourceLoader } from "../resources/resource-loader/types.ts";
 import { DefaultResourceLoader } from "../resources/resource-loader.ts";
 import { convertToLlm } from "../session/messages.ts";
 import { getDefaultSessionDir, SessionManager } from "../session/session-manager.ts";
 import { TranscriptMirrorBatcher } from "../session/store/mirror-batcher.ts";
 import type { SessionStore, SessionStoreFlushMode } from "../session/store/types.ts";
+import { SettingsManager } from "../settings/settings-manager.ts";
+import { experimentalEnabled } from "../settings/settings-nycode.ts";
 import {
 	applyToolModifiers,
 	DEFAULT_TOOL_NAMES,
 	getToolListError,
 	isToolModifier,
-	SettingsManager,
-} from "../settings/settings-manager.ts";
-import { experimentalEnabled } from "../settings/settings-nycode.ts";
+} from "../settings/store/settings-merge.ts";
 import {
 	createBashTool,
 	createCodingTools,

@@ -31,7 +31,7 @@ import { createAgentSession } from "../../src/core/agent-session/sdk.ts";
 import { AuthStorage } from "../../src/core/auth/auth-storage.ts";
 import { createExtensionRuntime } from "../../src/core/extensions/loader.ts";
 import type { ToolDefinition } from "../../src/core/extensions/types.ts";
-import type { ResourceLoader } from "../../src/core/resources/resource-loader.ts";
+import type { ResourceLoader } from "../../src/core/resources/resource-loader/types.ts";
 import { SessionManager } from "../../src/core/session/session-manager.ts";
 import { SettingsManager } from "../../src/core/settings/settings-manager.ts";
 import { createModelRegistry, getModelRuntime } from "../session-builders/in-memory-model-registry.ts";

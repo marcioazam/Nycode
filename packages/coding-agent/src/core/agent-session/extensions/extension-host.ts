@@ -9,11 +9,11 @@ import { type CompactUpToHandler, setCompactUpToHandler } from "../../../extensi
 import { ExtensionRunner, type ReplacedSessionContext, type ToolDefinition } from "../../extensions/index.ts";
 import { emitSessionShutdownEvent } from "../../extensions/runner.ts";
 import { ModelRegistry } from "../../models/model-registry.ts";
-import type { ResourceExtensionPaths } from "../../resources/resource-loader.ts";
+import type { ResourceExtensionPaths } from "../../resources/resource-loader/types.ts";
 import type { SlashCommandInfo } from "../../resources/slash-commands.ts";
 import { isSyntheticPath } from "../../resources/source-info.ts";
 import { getActiveSandboxRuntime, SandboxRuntime, setActiveSandboxRuntime } from "../../sandbox/runtime.ts";
-import { applyToolModifiers, DEFAULT_TOOL_NAMES } from "../../settings/settings-manager.ts";
+import { applyToolModifiers, DEFAULT_TOOL_NAMES } from "../../settings/store/settings-merge.ts";
 import { createAllToolDefinitions, type ReadBeforeEditMode } from "../../tools/index.ts";
 import { createLocalBashOperations } from "../../tools/shell/bash.ts";
 import { createToolDefinitionFromAgentTool } from "../../tools/tool-definition-wrapper.ts";
