@@ -49,6 +49,7 @@ import {
 	sidecarKey,
 	textDecoder,
 } from "./format.ts";
+import { confirmRecord, planRetention } from "./retention.ts";
 
 export type JsonlStorageOptions = {
 	/** Flush every affected sidecar before appending the main marker. Defaults to false. */
@@ -523,56 +524,14 @@ export class JsonlStorage implements Storage {
 			}
 		}
 
-		const currentOnlyDocuments = new Set<DocumentId>();
-		const retiredDocuments = new Set<DocumentId>();
-		const finalTaskIsLive = new Map<TaskId, boolean>();
-		for (const { value: marker } of main.lines) {
-			for (const operation of marker.writes) {
-				if (operation.type === "document.create") {
-					if (isCurrentOnly(operation.record)) currentOnlyDocuments.add(operation.record.id);
-				} else if (operation.type === "document.retire") {
-					retiredDocuments.add(operation.id);
-				} else if (operation.type === "task") {
-					finalTaskIsLive.set(operation.value.id, false);
-				} else if (operation.type === "task.sidecar") {
-					finalTaskIsLive.set(operation.id, true);
-				}
-			}
-		}
-		const retiredCurrentOnlyDocuments = new Set([...retiredDocuments].filter((id) => currentOnlyDocuments.has(id)));
-
-		const latestBases = new Map<DocumentId, SidecarRecord>();
-		for (const { value: marker } of main.lines) {
-			for (const operation of marker.writes) {
-				if (operation.type !== "document.create" && operation.type !== "document.change") continue;
-				const id = operation.type === "document.create" ? operation.record.id : operation.id;
-				if (!currentOnlyDocuments.has(id)) continue;
-				const record = recordByKey.get(
-					sidecarKey(sidecarFileName("doc", id), marker.seq, operation.ordinal),
-				)?.value;
-				if (
-					record?.payload.type !== "document" ||
-					record.payload.id !== id ||
-					record.payload.content.kind !== "base"
-				) {
-					continue;
-				}
-				const previous = latestBases.get(id);
-				if (
-					previous === undefined ||
-					record.seq > previous.seq ||
-					(record.seq === previous.seq && record.ordinal > previous.ordinal)
-				) {
-					latestBases.set(id, record);
-				}
-			}
-		}
-
-		const isBeforeLatestBase = (id: DocumentId, seq: Seq, ordinal: number): boolean => {
-			const base = latestBases.get(id);
-			return base !== undefined && (seq < base.seq || (seq === base.seq && ordinal < base.ordinal));
-		};
-		const terminalTasks = new Set([...finalTaskIsLive].filter(([, live]) => !live).map(([id]) => id));
+		const {
+			currentOnlyDocuments,
+			retiredCurrentOnlyDocuments,
+			finalTaskIsLive,
+			latestBases,
+			terminalTasks,
+			isBeforeLatestBase,
+		} = planRetention(main.lines, recordByKey);
 		const confirmed = new Set<string>();
 		for (const line of main.lines) {
 			const marker = line.value;
@@ -588,7 +547,7 @@ export class JsonlStorage implements Storage {
 						break;
 					case "task.sidecar": {
 						const optional = terminalTasks.has(operation.id);
-						const record = JsonlStorage.confirmRecord(
+						const record = confirmRecord(
 							marker,
 							operation.ordinal,
 							sidecarFileName("task", operation.id),
@@ -611,7 +570,7 @@ export class JsonlStorage implements Storage {
 						const id = operation.type === "document.create" ? operation.record.id : operation.id;
 						const reclaimed =
 							retiredCurrentOnlyDocuments.has(id) || isBeforeLatestBase(id, marker.seq, operation.ordinal);
-						const record = JsonlStorage.confirmRecord(
+						const record = confirmRecord(
 							marker,
 							operation.ordinal,
 							sidecarFileName("doc", id),
@@ -704,25 +663,6 @@ export class JsonlStorage implements Storage {
 		for (const [id, live] of finalTaskIsLive) {
 			if (live) this.liveTaskSidecars.add(id);
 		}
-	}
-
-	private static confirmRecord(
-		marker: MainMarker,
-		ordinal: number,
-		file: string,
-		recordByKey: ReadonlyMap<string, ParsedLine<SidecarRecord>>,
-		confirmed: Set<string>,
-		optional: boolean,
-	): SidecarRecord | undefined {
-		const key = sidecarKey(file, marker.seq, ordinal);
-		if (confirmed.has(key)) throw new JsonlCorruptionError(`Sidecar record is confirmed more than once`);
-		const line = recordByKey.get(key);
-		if (line === undefined) {
-			if (optional) return undefined;
-			throw new JsonlCorruptionError(`Missing confirmed sidecar record ${file} at sequence ${marker.seq}`);
-		}
-		confirmed.add(key);
-		return line.value;
 	}
 
 	/** Parse the complete lines of `path`; a torn final line is truncated, or only skipped when read-only. */
