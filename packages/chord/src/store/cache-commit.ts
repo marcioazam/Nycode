@@ -5,7 +5,8 @@
 
 import { invalid } from "../data/internal.ts";
 import { NO_ITEMS } from "../lists.ts";
-import type { CacheChange, CachedChange, CachedTable, TableCache } from "./cache.ts";
+import type { CacheChange, CachedChange, CachedTable } from "./cache/handle.ts";
+import type { TableCache } from "./cache.ts";
 
 /** One adopted commit's changes to the caches of one object (`self.subscribeCommit`). */
 export interface CommitChanges {

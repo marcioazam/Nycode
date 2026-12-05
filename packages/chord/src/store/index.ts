@@ -13,20 +13,16 @@ export {
 export { importStore } from "./archive/import.ts";
 export { decodeJsonl, encodeJsonl } from "./archive/jsonl.ts";
 export { type Backend, sqliteBackend } from "./backend.ts";
+export type { CachedChange, CachedIndex, CachedOrdered, CachedRead, CachedTable } from "./cache/handle.ts";
 export type {
-	CachedChange,
-	CachedIndex,
-	CachedOrdered,
-	CachedRead,
 	CachedRowOf,
-	CachedTable,
 	CachedTableOf,
 	CacheSpec,
 	ExactlyTheSchema,
 	FitsExactly,
 	MappedSpec,
 	MappedTableOf,
-} from "./cache.ts";
+} from "./cache/spec.ts";
 export type { CheckRead, CheckResult, FactRead } from "./cache-check.ts";
 export type { CommitChanges } from "./cache-commit.ts";
 export type { CachedRow, RowKey } from "./cache-index.ts";

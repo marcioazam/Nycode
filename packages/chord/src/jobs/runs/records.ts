@@ -12,7 +12,7 @@ import { ChordError } from "../../data/index.ts";
 import { check, validatorFor } from "../../data/internal.ts";
 import type { Op } from "../../delta/index.ts";
 import type { JsonObject } from "../../documents/index.ts";
-import { type Documents, Persistence, type Staged, type Transaction } from "../../documents/internal.ts";
+import { type Documents, Persistence, type Transaction } from "../../documents/internal.ts";
 import type { AnyHost } from "../../host/internal.ts";
 import { uuidv7 } from "../../host/internal.ts";
 import type { JsonValue } from "../../json.ts";
@@ -21,10 +21,13 @@ import type { ChordStore } from "../../store/store.ts";
 import { carrierOf } from "../../telemetry.ts";
 import type { JobDefinition, JobError } from "../definition.ts";
 import type { CutReason, Job, StartOptions } from "../job.ts";
-import { type LoadedRecord, PersistedRuns } from "../persistence/persisted.ts";
+import { PersistedRuns } from "../persistence/persisted.ts";
 import { RunStates } from "../persistence/run-states.ts";
-import { outcomeOf, type StoredFields, storedRun } from "../persistence/stored.ts";
-import { type AnyOutcome, type BlockedReason, JobRun, type Phase, type Run } from "./run.ts";
+import { storedRun } from "../persistence/stored.ts";
+import { argsOf, outcomeOf, takes } from "./accepts.ts";
+import { type Adopted, type RecordChange, recordFields, type Staging } from "./changes.ts";
+import { type Restored, readBlockedState, restoredRun } from "./restored.ts";
+import { type AnyOutcome, JobRun, type Run } from "./run.ts";
 import { Running } from "./running.ts";
 
 /** What a job's records need of their object. */
@@ -47,48 +50,11 @@ export type Settled =
 	| { readonly kind: "done"; readonly result: unknown }
 	| { readonly kind: "failed"; readonly error: JobError };
 
-/** What a change sets on a run's record besides its phase transitions below (D6, D7, the finish failure count). */
-type RunFields = {
-	readonly phase?: Phase;
-	readonly restarts?: number;
-	readonly finishFailures?: number;
-	readonly abortMarked?: true;
-};
-
-/** A loaded run and the change its activation writes, if any. */
-type Restored = { readonly run: JobRun; readonly change: RecordChange | undefined };
-
-/** A change of the records, staged in a transaction and adopted in its commit step. */
-type RecordChange =
-	| { readonly kind: "create"; readonly run: JobRun }
-	| { readonly kind: "update"; readonly run: JobRun; readonly fields: RunFields }
-	| { readonly kind: "outcome"; readonly run: JobRun; readonly outcome: AnyOutcome }
-	| { readonly kind: "block"; readonly run: JobRun; readonly reason: BlockedReason }
-	/** A blocked run is retried (a reload): back to `phase` (finishing with its outcome, or to be invoked). */
-	| { readonly kind: "unblock"; readonly run: JobRun; readonly phase: Phase }
-	| { readonly kind: "delete"; readonly run: JobRun }
-	| { readonly kind: "drop"; readonly run: JobRun };
-
-/** What a commit step adopts of the records: a change, or a loaded run taken into memory as stored. */
-type Adopted = RecordChange | { readonly kind: "restore"; readonly run: JobRun };
-
-/** One transaction's changes of one job: the runs it started (dedupe, concurrency) and whose finish it is. */
-export type Staging = Staged & {
-	readonly started: JobRun[];
-	readonly changes: Adopted[];
-	/** What the transaction's store writes leave in memory, adopted with the changes. */
-	readonly adopts: (() => void)[];
-	finishing: JobRun | undefined;
-};
-
 const RESTART: Settled = { kind: "failed", error: { kind: "aborted", reason: "restart" } };
 
 const RELOAD: Settled = { kind: "failed", error: { kind: "aborted", reason: "reload" } };
 
 const ABORTED: Settled = { kind: "failed", error: { kind: "aborted", reason: "abort" } };
-
-/** A persisted run cut off this many times in a row ends `restart_limit` (D6, Durable's limit). */
-const RESTART_LIMIT = 5;
 
 /**
  * The records of one job name on one object. The live attempt's `Job` invokes and finishes its runs; between live
@@ -208,11 +174,12 @@ export class JobRecords {
 	async retryBlocked(context: Context): Promise<void> {
 		if (!this.#declared || this.#ended !== undefined) return;
 		const retried = [...this.#runs.values()].filter(
-			(run) => run.phase === "blocked" && (run.blocked === "finish_failed" || this.#takes(run)),
+			(run) => run.phase === "blocked" && (run.blocked === "finish_failed" || takes(run, this.definition)),
 		);
 		if (retried.length === 0) return;
 		try {
-			for (const run of retried) if (run.blockedPhase !== undefined) await this.#readBlockedState(run, context);
+			for (const run of retried)
+				if (run.blockedPhase !== undefined) await readBlockedState(run, this.#states, this.#persisted, context);
 		} catch {
 			// Its state document cannot be read: it stays blocked (the next reload tries again).
 			return;
@@ -236,40 +203,12 @@ export class JobRecords {
 		}
 	}
 
-	/** Reads and decodes the state document of a persisted run blocked at its load, now that the code takes it. */
-	async #readBlockedState(run: JobRun, context: Context): Promise<void> {
-		const states = this.#states;
-		this.#persisted!.forgetBlockedState(run.id);
-		if (states === undefined) return;
-		const document = await states.persistence.read(run.id, context);
-		if (document === undefined) return;
-		const { value, stored } = states.persistence.decode(document, states.definition.current, context);
-		states.create(run.id, value, stored);
-		if (run.outcome !== undefined) run.outcome = { ...run.outcome, state: value };
-	}
-
-	/**
-	 * Whether the current code takes `run`: of its version and fingerprint, or of an older version its `accepts` maps
-	 * forwards; a newer one (a rollback) or an older one without an adapter is not (`blocked { version }`).
-	 */
-	#takes(run: JobRun): boolean {
-		const { definition } = this;
-		if (run.version === definition.version) return run.fingerprint === definition.fingerprint;
-		return run.version < definition.version && definition.accepts[run.version] !== undefined;
-	}
-
 	/**
 	 * `run`'s args as the code of `definition` takes them (the current code's, or an invoking attempt's own): mapped
 	 * forwards once per run and version when older.
 	 */
 	argsOf(run: JobRun, definition: JobDefinition<unknown, unknown, unknown>): JsonValue {
-		if (run.version === definition.version) return run.args;
-		const mapped = run.mapped;
-		if (mapped !== undefined && mapped.version === definition.version) return mapped.args;
-		// `#takes` found the adapter; its result is the current args (the provider's mapping, not validated).
-		const args = definition.accepts[run.version]!.args(run.args as never) as JsonValue;
-		run.mapped = { version: definition.version, args };
-		return args;
+		return argsOf(run, definition);
 	}
 
 	/**
@@ -277,19 +216,7 @@ export class JobRecords {
 	 * run), its state document migrated to the current state definition.
 	 */
 	outcomeOf(run: JobRun, context: Context): AnyOutcome {
-		const outcome = run.outcome!;
-		const { definition } = this;
-		if (run.version === definition.version) return outcome;
-		const args = this.argsOf(run, definition);
-		const mapped = run.mapped!;
-		if (mapped.outcome !== undefined) return mapped.outcome;
-		const result =
-			outcome.kind === "done"
-				? { kind: "done" as const, result: definition.accepts[run.version]!.result(outcome.result as never) }
-				: { kind: "failed" as const, error: outcome.error };
-		const state = this.#states?.migrated(run.id, context) ?? outcome.state;
-		mapped.outcome = { id: outcome.id, args, state, ...result };
-		return mapped.outcome;
+		return outcomeOf(run, this.definition, this.#states, context);
 	}
 
 	/** The job in errors: its object and its name. */
@@ -432,7 +359,9 @@ export class JobRecords {
 		if (persisted === undefined || this.#loaded) return;
 		const restored: Restored[] = [];
 		try {
-			for (const loaded of await persisted.load(context)) restored.push(await this.#restored(loaded, context));
+			for (const loaded of await persisted.load(context)) {
+				restored.push(await restoredRun(loaded, this.definition, this.#states, persisted, context));
+			}
 			if (restored.length > 0) {
 				const { documents } = this.#owner;
 				await documents.tx((tx) => this.#restoreAll(tx, restored), documents.own, context);
@@ -663,67 +592,6 @@ export class JobRecords {
 		return tx.stageStore(this.#owner.store!.store);
 	}
 
-	/**
-	 * The run a loaded record stands for and the change its activation writes (D6): a record of another version or
-	 * fingerprint blocked as stored (its state document only found, never decoded: slice 7 maps it); otherwise its state
-	 * document read and decoded (migrated), pinned while it is unsettled, a crash counted, at the limit its outcome,
-	 * marked resuming unless blocked or finishing.
-	 */
-	async #restored(loaded: LoadedRecord, context: Context): Promise<Restored> {
-		const { id, record } = loaded;
-		const { definition } = this;
-		const run = new JobRun(
-			id,
-			record.version,
-			record.fingerprint,
-			record.key,
-			record.args,
-			record.phase,
-			record.trace,
-		);
-		run.restarts = record.restarts;
-		run.finishFailures = record.finishFailures;
-		run.abortMarked = record.abort === true;
-		const states = this.#states;
-		if (record.version !== definition.version || record.fingerprint !== definition.fingerprint) {
-			run.phase = "blocked";
-			run.blocked = "version";
-			// What the record says, for the reload that brings its version (`retryBlocked`).
-			run.blockedPhase = record.phase;
-			if (record.outcome !== undefined) run.outcome = outcomeOf(record.outcome, id, record.args, undefined);
-			// What is stored of its state (also when this version declares none), so an abort drops it with the record.
-			await this.#persisted!.findBlockedState(id, context);
-			return { run, change: undefined };
-		}
-		const document = await states?.persistence.read(id, context);
-		if (document !== undefined) {
-			const { value, stored } = states!.persistence.decode(document, states!.definition.current, context);
-			states!.create(id, value, stored);
-		}
-		if (record.outcome !== undefined) run.outcome = outcomeOf(record.outcome, id, record.args, this.stateOf(id));
-		run.blocked = record.blocked;
-		switch (record.phase) {
-			case "running": {
-				const restarts = record.restarts + 1;
-				run.resuming = true;
-				if (restarts < RESTART_LIMIT) {
-					return { run, change: { kind: "update", run, fields: { phase: "pending", restarts } } };
-				}
-				run.restarts = restarts;
-				const outcome = this.#outcome(run, { kind: "failed", error: { kind: "restart_limit", restarts } });
-				return { run, change: { kind: "outcome", run, outcome } };
-			}
-			case "stopped":
-				run.resuming = true;
-				return { run, change: { kind: "update", run, fields: { phase: "pending" } } };
-			case "pending":
-				run.resuming = true;
-				return { run, change: undefined };
-			default:
-				return { run, change: undefined };
-		}
-	}
-
 	/** Records the outcome of `run` (with what its state holds, D8), then has it finished on the live attempt. */
 	async #recordOutcome(run: JobRun, ended: Settled): Promise<void> {
 		const { documents, context } = this.#owner;
@@ -776,7 +644,7 @@ export class JobRecords {
 	#dispatch(run: JobRun, job: Job): void {
 		if (this.#runs.get(run.id) !== run || run.phase === "blocked") return;
 		// Not of a version the code takes: blocked `version` until a reload brings matching code.
-		if (!this.#takes(run)) {
+		if (!takes(run, this.definition)) {
 			void this.record(run, { kind: "block", run, reason: "version" });
 			return;
 		}
@@ -906,7 +774,7 @@ export class JobRecords {
 	 */
 	#entryOf(run: JobRun): JsonValue {
 		let args = run.args;
-		if (run.phase !== "blocked" && run.version !== this.definition.version && this.#takes(run)) {
+		if (run.phase !== "blocked" && run.version !== this.definition.version && takes(run, this.definition)) {
 			try {
 				args = this.argsOf(run, this.definition);
 			} catch {
@@ -928,20 +796,4 @@ export class JobRecords {
 /** Runs every adoption of `adopts`. */
 function runAll(adopts: readonly (() => void)[]): void {
 	for (const adopt of adopts) adopt();
-}
-
-/** The record fields a change writes, its phase transitions included. */
-function recordFields(change: Exclude<RecordChange, { kind: "delete" | "drop" }>): StoredFields {
-	switch (change.kind) {
-		case "create":
-			return {};
-		case "update":
-			return change.fields;
-		case "outcome":
-			return { phase: "finishing", outcome: change.outcome };
-		case "block":
-			return { phase: "blocked", blocked: change.reason };
-		case "unblock":
-			return { phase: change.phase, blocked: undefined, finishFailures: 0 };
-	}
 }

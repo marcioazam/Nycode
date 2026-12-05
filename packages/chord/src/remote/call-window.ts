@@ -1,6 +1,6 @@
-// The call window (§3, decision log "Flow control: an ack-clocked window"; decision "Call windows only for untrusted
-// links"): at most the peer's N calls of one origin in flight on a link; further calls wait in one FIFO queue, sent in
-// order as replies free slots. A peer that announced no window takes every call at once.
+// The call window of one origin on a link (§3, decision log "Flow control: an ack-clocked window"; decision "Call
+// windows only for untrusted links"): at most the peer's N calls in flight; further calls wait in one FIFO queue, sent
+// in order as replies free slots. A peer that announced no window takes every call at once.
 
 /** A call waiting for a slot: its hold (a rebind or release takes it out) and what sends it. */
 export type QueuedCall<H = number> = { readonly hold: H; readonly send: () => void };

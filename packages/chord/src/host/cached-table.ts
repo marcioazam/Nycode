@@ -7,7 +7,8 @@
 
 import type { Context } from "../context/index.ts";
 import type { ChordError } from "../data/index.ts";
-import { type DeclaredSpec, TableCache } from "../store/cache.ts";
+import type { DeclaredSpec } from "../store/cache/spec.ts";
+import { TableCache } from "../store/cache.ts";
 import type { CommitFeed } from "../store/cache-commit.ts";
 import { Interner } from "../store/interner.ts";
 import type { ChordStore } from "../store/store.ts";

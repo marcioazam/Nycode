@@ -7,7 +7,8 @@
 import type { CacheValue } from "../contracts/index.ts";
 import { invalid } from "../data/internal.ts";
 import type { SqliteExecutor } from "../sqlite/index.ts";
-import type { CacheChange, CachedIndex, CachedOrdered, CachedRead, TableCache } from "./cache.ts";
+import type { CacheChange, CachedIndex, CachedOrdered, CachedRead } from "./cache/handle.ts";
+import type { TableCache } from "./cache.ts";
 import type { CachedRow, CacheIndex, Route, RowKey } from "./cache-index.ts";
 import type { OrderedIndex } from "./cache-ordered.ts";
 

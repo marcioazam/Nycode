@@ -8,7 +8,7 @@ import type { CachedFact, FactDeclaration, Static } from "../contracts/index.ts"
 import { invalid } from "../data/internal.ts";
 import { NO_ITEMS } from "../lists.ts";
 import type { SqliteExecutor } from "../sqlite/index.ts";
-import type { CachedRead, CachedTable, ValuesByName, ValuesOf } from "./cache.ts";
+import type { CachedRead, CachedTable, ValuesByName, ValuesOf } from "./cache/handle.ts";
 import type { CheckScope } from "./cache-overlay.ts";
 import type { StagedWrite } from "./step.ts";
 

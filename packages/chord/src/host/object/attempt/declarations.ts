@@ -15,7 +15,7 @@ import { appended, NO_ITEMS } from "../../../lists.ts";
 import type { Contribution, Registry, RegistryValue } from "../../../registries/index.ts";
 import type { Writable } from "../../../state/index.ts";
 import { Derive, WritableSource } from "../../../state/internal.ts";
-import type { DeclaredSpec } from "../../../store/cache.ts";
+import type { DeclaredSpec } from "../../../store/cache/spec.ts";
 import type { CommitChanges } from "../../../store/cache-commit.ts";
 import { checkExposedOnce } from "../../../store/columns/column-set.ts";
 import type { Columns, RowOf } from "../../../store/columns/columns.ts";

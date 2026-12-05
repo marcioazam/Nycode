@@ -10,7 +10,9 @@ import { bool, byEq, byPrefix, int, obj, opt, str } from "../../src/contracts/in
 import { ChordError } from "../../src/data/index.ts";
 import type { SqliteValue } from "../../src/sqlite/index.ts";
 import { Batch } from "../../src/state/internal.ts";
-import { type CacheChange, type CacheSpec, type DeclaredSpec, TableCache } from "../../src/store/cache.ts";
+import type { CacheChange } from "../../src/store/cache/handle.ts";
+import type { CacheSpec, DeclaredSpec } from "../../src/store/cache/spec.ts";
+import { TableCache } from "../../src/store/cache.ts";
 import { type CheckRead, stageCheck } from "../../src/store/cache-check.ts";
 import { CommitFeed } from "../../src/store/cache-commit.ts";
 import { type CachedRow, prefixesOf, type RowKey } from "../../src/store/cache-index.ts";

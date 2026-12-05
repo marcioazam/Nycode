@@ -38,35 +38,17 @@ import { EventWindow } from "./events.ts";
 import { Hold } from "./hold.ts";
 import { endAll, RelayedCall, type RelayedHold } from "./relay.ts";
 import { type Reply, runServed, type ServedCall } from "./served-call.ts";
+import { OwnWindow, type Sender } from "./window.ts";
 
 /** A call being handled: served here, or relayed (waiting for or forwarded to its upstream link, its reply forwarded). */
 type RunningCall = ServedCall | RelayedCall;
-
-/**
- * Who sent a `bound` or `state` message in flight: this host, the upstream link a relay forwarded it from, or for a
- * relayed `bound` that link and the holds it bound (their queued calls go before its `ack` does: `#ack`).
- */
-type Sender =
-	| { readonly kind: "local" }
-	| { readonly kind: "state"; readonly from: HostLink }
-	| { readonly kind: "bound"; readonly from: HostLink; readonly holds: readonly number[] };
 
 /** The answer of a relayed call still waiting for the upstream window when its hold's new `bound` is acknowledged. */
 const REBOUND = (hold: RelayedHold): ChordError =>
 	stackless({ code: "unavailable", message: `hold ${hold.id}: rebound` });
 
-/** This host's own message in flight: shared. */
-const LOCAL = { kind: "local" } as const;
-
 /** A relaying origin: its number on upstream links, and the open upstream links it relayed holds to. */
 type Relay = { readonly origin: number; readonly links: Set<HostLink> };
-
-/**
- * At most this many of this host's own `bound` and `state` messages unacknowledged per origin; past it only a turn's
- * first bindings and a call's answer, each with the one waiting-state message it sends first: at most two messages per
- * `hold` the consumer sent (design §3, invariant 2).
- */
-const WINDOW = 2;
 
 /**
  * The provider side of one origin on a link. Ids are the origin's; a message naming an id this side does not know is
@@ -86,38 +68,18 @@ export class ProviderSide implements EventSender {
 	readonly #entries = new Map<number, Hold | RelayedHold>();
 	/** The call window this side announced (`undefined`: none, on a trusted link). */
 	readonly #limit: number | undefined;
-	/** The sender of each `bound` and `state` message in flight, in order: the consumer acknowledges in order. */
-	readonly #sent: Sender[] = [];
-	/** This host's own messages in flight. */
-	#inFlight = 0;
 	/**
 	 * The served holds with a binding fence not acknowledged yet (design §22): each drops its fences as the `ack`s of
 	 * this host's own messages arrive. Only holds that rebind are ever in it, and only until their `bound` is
 	 * acknowledged.
 	 */
 	readonly #fenced = new Set<Hold>();
-	/** How many of this host's own `bound` and `state` messages it sent, and how many its consumer acknowledged. */
-	#ownSent = 0;
-	#ownAcked = 0;
 	/** The holds the current batch touched, in order; its flush sends or queues them. */
 	#touched: readonly Hold[] = NO_ITEMS;
-	/** Holds whose ops wait in their pending queues for a slot. */
-	readonly #waiting = new Set<Hold>();
-	/** Holds waiting for a slot to send a rebinding. */
-	readonly #binding = new Set<Hold>();
-	/** Holds whose first binding goes in this turn's `bound`, past the window. */
-	readonly #answering = new Set<Hold>();
-	/** Whether the turn's answers are scheduled: one microtask per turn, however often its set empties meanwhile. */
-	#answersScheduled = false;
-	/** The end of a turn that bound holds for the first time (`#sendAnswers`): one function, no closure per turn. */
-	readonly #answerTurn = (): void => this.#sendAnswers();
-	/** The waiting rebindings take the next slot: the last one went to waiting state while they waited. */
-	#bindingTurn = false;
 	/** Set once a hold of this origin is relayed. */
 	#relay: Relay | undefined;
-	/** When state began waiting for a slot (`performance.now()`), while some waits: `chord.backpressure.wait`. */
-	#waitingSince: number | undefined;
 	readonly #events = new EventWindow(this);
+	readonly #window = new OwnWindow(this);
 	/** The end of a batch that touched its holds (`#flush`): one function for every batch, no closure per batch. */
 	readonly #flushBatch = (context: Context): void => this.#flush(context);
 	/** Whom the holds of a link other than the parent act for: the link's principal and the peer's incarnation. */
@@ -184,7 +146,7 @@ export class ProviderSide implements EventSender {
 		// A batch, an event flush or a turn's answers running later find nothing of this side.
 		this.#touched = NO_ITEMS;
 		this.#events.clear();
-		this.#answering.clear();
+		this.#window.clearAnswers();
 		const relay = this.#relay;
 		if (relay === undefined) return;
 		this.link.host.relays.delete(relay.origin);
@@ -264,13 +226,13 @@ export class ProviderSide implements EventSender {
 					}
 					// A downstream's first answer goes after this host's own waiting state for the origin, as a call's answer
 					// does: else the consumer would see a commit of this host in the answer before the state that carries it.
-					if (answers && this.#waiting.size > 0) this.#sendWaiting(this.link.context);
+					if (answers && this.#window.waitingCount > 0) this.#window.sendWaiting(this.link.context);
 				}
 				const sender: Sender =
 					forwarded.kind === "bound"
 						? { kind: "bound", from, holds: holds.map(({ hold }) => hold) }
 						: { kind: "state", from };
-				this.#sent.push(sender);
+				this.#window.push(sender);
 				// The entries of the message's own kind.
 				this.send(holds === forwarded.holds ? forwarded : ({ ...forwarded, holds } as typeof forwarded));
 				return;
@@ -422,7 +384,7 @@ export class ProviderSide implements EventSender {
 		if (call.kind === "relayed") call.end(reply);
 		// At most one extra message per answer, acknowledged before the call its answer frees a slot for (one direction keeps
 		// its order): running calls and messages past the window stay within this side's N together.
-		if (this.#waiting.size > 0) this.#sendWaiting(this.link.context);
+		if (this.#window.waitingCount > 0) this.#window.sendWaiting(this.link.context);
 		this.send(reply);
 		this.#settle();
 	}
@@ -433,7 +395,12 @@ export class ProviderSide implements EventSender {
 	 * work.
 	 */
 	#settle(): void {
-		if (this.#entries.size === 0 && this.#calls.size === 0 && this.#sent.length === 0 && this.#events.drained) {
+		if (
+			this.#entries.size === 0 &&
+			this.#calls.size === 0 &&
+			this.#window.inFlightMessages === 0 &&
+			this.#events.drained
+		) {
 			this.link.drop(this);
 		}
 	}
@@ -454,11 +421,7 @@ export class ProviderSide implements EventSender {
 	 * objects live already, a publication waking several): queued now, sent at the end of the turn (a microtask).
 	 */
 	answer(hold: Hold): void {
-		if (!this.#answersScheduled) {
-			this.#answersScheduled = true;
-			queueMicrotask(this.#answerTurn);
-		}
-		this.#answering.add(hold);
+		this.#window.answer(hold);
 	}
 
 	/**
@@ -467,20 +430,12 @@ export class ProviderSide implements EventSender {
 	 * rebindings.
 	 */
 	rebind(hold: Hold): void {
-		if (this.#free) {
-			this.#sendOwn({ kind: "bound", holds: [hold.boundEntry(this.link.context)] });
-		} else {
-			this.#binding.add(hold);
-		}
+		this.#window.rebind(hold);
 	}
 
 	/** A hold stopped waiting for a slot or for its turn's answers: it was forgotten. */
 	unbind(hold: Hold): void {
-		this.#waiting.delete(hold);
-		this.#binding.delete(hold);
-		this.#answering.delete(hold);
-		// Nothing waits any more: no wait to record.
-		if (this.#waiting.size === 0) this.#waitingSince = undefined;
+		this.#window.unbind(hold);
 	}
 
 	/**
@@ -698,31 +653,26 @@ export class ProviderSide implements EventSender {
 	 * the old indexes; calls arriving after this ack were made with the new binding.
 	 */
 	#ack(): void {
-		const sender = this.#sent.shift();
-		if (sender === undefined) return;
-		switch (sender.kind) {
-			case "local":
-				this.#inFlight--;
-				this.#ownAcked++;
-				for (const hold of this.#fenced) if (hold.acknowledged()) this.#fenced.delete(hold);
-				this.#slotFreed();
-				return;
-			case "bound": {
-				// The holds it bound, then one pass over the calls (never one per hold): theirs still waiting for the
-				// upstream window are rejected.
-				const rebound = new Set<RelayedHold>();
-				for (const id of sender.holds) {
-					const hold = this.#relayedHold(id, sender.from);
-					if (hold !== undefined) rebound.add(hold);
-				}
-				if (rebound.size > 0) this.#rejectQueued(rebound, REBOUND);
-				break;
+		const acked = this.#window.ack();
+		if (acked.kind === "none") return;
+		if (acked.kind === "local") {
+			for (const hold of this.#fenced) if (hold.acknowledged()) this.#fenced.delete(hold);
+			return;
+		}
+		// The holds it bound, then one pass over the calls (never one per hold): theirs still waiting for the
+		// upstream window are rejected before its `ack` goes upstream (the provider there stops decoding the old
+		// indexes then): they crossed the `loading` notice and carry the old indexes; calls arriving after this ack
+		// were made with the new binding.
+		if (acked.holds.length > 0) {
+			const rebound = new Set<RelayedHold>();
+			for (const id of acked.holds) {
+				const hold = this.#relayedHold(id, acked.from);
+				if (hold !== undefined) rebound.add(hold);
 			}
-			case "state":
-				break;
+			if (rebound.size > 0) this.#rejectQueued(rebound, REBOUND);
 		}
 		// A relayed message implies the relay's number.
-		sender.from.send({ kind: "ack", origin: this.#relay!.origin });
+		acked.from.send({ kind: "ack", origin: this.#relay!.origin });
 	}
 
 	/**
@@ -746,7 +696,7 @@ export class ProviderSide implements EventSender {
 
 	/** The number the next of this host's own `bound` and `state` messages gets (counted from 1). */
 	get nextOwn(): number {
-		return this.#ownSent + 1;
+		return this.#window.nextOwn;
 	}
 
 	/**
@@ -754,7 +704,7 @@ export class ProviderSide implements EventSender {
 	 * arrives after the `ack` (one direction keeps its order).
 	 */
 	acknowledged(own: number): boolean {
-		return this.#ownAcked >= own;
+		return this.#window.acknowledged(own);
 	}
 
 	/**
@@ -766,99 +716,6 @@ export class ProviderSide implements EventSender {
 		// The side closed during the batch: nothing is sent.
 		if (holds.length === 0) return;
 		this.#touched = NO_ITEMS;
-		// A hold touched in this batch may have left its binding since (a reload unbound it).
-		if (this.#free) {
-			let entries: readonly StateEntry[] = NO_ITEMS;
-			for (const hold of holds) if (hold.bound) entries = appended(entries, hold.entry(context));
-			if (entries.length > 0) this.#sendOwn({ kind: "state", holds: entries });
-			return;
-		}
-		// A bound hold never waits for its binding.
-		for (const hold of holds) {
-			if (!hold.bound) continue;
-			hold.queue();
-			this.#waiting.add(hold);
-			this.#waitingSince ??= performance.now();
-		}
-	}
-
-	/** Whether this host's next message goes out now: a slot is free and nothing waits for one. */
-	get #free(): boolean {
-		return this.#binding.size === 0 && this.#waiting.size === 0 && this.#inFlight < WINDOW;
-	}
-
-	/**
-	 * A slot may be free: while there is room, the waiting state goes out as one message and the waiting rebindings as
-	 * one `bound`, taking turns when both wait (state first), so neither a hold that keeps changing nor a stream of
-	 * rebindings starves the other.
-	 */
-	#slotFreed(): void {
-		const context = this.link.context;
-		while (this.#inFlight < WINDOW) {
-			if (this.#binding.size > 0 && (this.#waiting.size === 0 || this.#bindingTurn)) {
-				const holds = [...this.#binding];
-				this.#binding.clear();
-				this.#bindingTurn = false;
-				// Every snapshot in one synchronous step: the binding shows all of them at one moment.
-				this.#sendOwn({ kind: "bound", holds: holds.map((hold) => hold.boundEntry(context)) });
-			} else if (this.#waiting.size > 0) {
-				this.#sendWaiting(context);
-			} else {
-				return;
-			}
-		}
-	}
-
-	/**
-	 * The waiting state as one `state` message, taking a slot: a freed one, or one past the window before an answer (a
-	 * call's, or a turn's first bindings); none when nothing is left of it. Waiting rebindings take the next slot.
-	 */
-	#sendWaiting(context: Context): void {
-		const holds = [...this.#waiting];
-		this.#waiting.clear();
-		this.#waited();
-		this.#bindingTurn = this.#binding.size > 0;
-		const entries: StateEntry[] = [];
-		for (const hold of holds) {
-			const entry = hold.pendingEntry(context);
-			// Nothing left for it (ERNDL-1242: an unfollow dropped the only ops it waited with): no entry, no slot.
-			if (entry.members.length > 0 || entry.failed.length > 0 || entry.retired.length > 0) entries.push(entry);
-		}
-		if (entries.length > 0) this.#sendOwn({ kind: "state", holds: entries });
-	}
-
-	/** The waiting state went out (or its holds left): how long it waited for its slot is recorded. */
-	#waited(): void {
-		if (this.#waitingSince === undefined) return;
-		this.link.host.metrics.histogram("chord.backpressure.wait").record(performance.now() - this.#waitingSince);
-		this.#waitingSince = undefined;
-	}
-
-	/**
-	 * The turn's first bindings as one `bound`, past the window (answers: each hold's first), after the waiting state,
-	 * its snapshots taken in one synchronous step; none when every hold left meanwhile (released, unbound) or the side
-	 * closed.
-	 */
-	#sendAnswers(): void {
-		this.#answersScheduled = false;
-		const holds = this.#answering;
-		if (holds.size === 0) return;
-		const context = this.link.context;
-		// Every change committed before the snapshots reaches the consumer first, as before a call's answer: else a hold
-		// bound now would show a commit whose ops for another hold still wait (one commit torn across holds).
-		if (this.#waiting.size > 0) this.#sendWaiting(context);
-		const entries: BoundEntry[] = [];
-		for (const hold of holds) entries.push(hold.boundEntry(context));
-		holds.clear();
-		this.#sendOwn({ kind: "bound", holds: entries });
-	}
-
-	/** Sends one of this host's own `bound` or `state` messages, taking a slot (past the window for an answer). */
-	#sendOwn(message: Extract<OriginMessage, { readonly kind: "bound" | "state" }>): void {
-		this.#inFlight++;
-		this.#ownSent++;
-		this.#sent.push(LOCAL);
-		if (message.kind === "state") this.link.host.metrics.counter("chord.link.state_messages").add(1);
-		this.send(message);
+		this.#window.flush(holds, context);
 	}
 }

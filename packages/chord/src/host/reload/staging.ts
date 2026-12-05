@@ -17,7 +17,7 @@ import type { JobDefinition } from "../../jobs/index.ts";
 import { NO_ITEMS } from "../../lists.ts";
 import type { Registry, RegistryProvider } from "../../registries/index.ts";
 import { checkProvider, type RegistryValueSource } from "../../registries/internal.ts";
-import type { DeclaredSpec } from "../../store/cache.ts";
+import type { DeclaredSpec } from "../../store/cache/spec.ts";
 import { CommitFeed } from "../../store/cache-commit.ts";
 import { checkExposedOnce } from "../../store/columns/column-set.ts";
 import { tableSqlName } from "../../store/expression/sql.ts";

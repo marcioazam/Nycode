@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import type { Tx } from "../../src/documents/transactions/transaction.ts";
-import type { CachedRead } from "../../src/store/cache.ts";
+import type { CachedRead } from "../../src/store/cache/handle.ts";
 import type { CheckRead } from "../../src/store/cache-check.ts";
 import type { CachedRow } from "../../src/store/cache-index.ts";
 import { rejection } from "../support/observation.ts";

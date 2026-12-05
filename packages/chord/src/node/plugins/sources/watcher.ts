@@ -6,43 +6,30 @@
 // an install (a discovery that finds its bytes changed asks for it too); a plugin directory, a facet file or a
 // single-file plugin's file added or removed asks for discovery again, after which the builds that copied a file of a
 // plugin directory gone are marked (`markReaders`); every build discovers again in full anyway (D191: whatever
-// discovery would find, a build finds). Base code is compared, not latched: `base` (the app restarts its hosts) names
-// exactly the files that differ from what a running base artifact read (its bytes' hash: the server's own code hashed
-// at start, each base bundle's record), are gone, or are source files new in a base directory (ones the start's
-// inventory lacks); checked once when its watch starts and again at each event and sweep, the reads of one path in
+// discovery would find, a build finds). Base code is compared, not latched (`base.ts`): `base` (the app restarts its
+// hosts) names exactly the files that differ from what a running base artifact read, are gone, or are source files new
+// in a base directory; checked once when its watch starts and again at each event and sweep, the reads of one path in
 // order; following the marks reads nothing (ERNDL-1315), and `changedBase` answers the same files after a sweep of its
 // own. A file a base read and a plugin uses marks both. The marks are a JSON watchable; each plugin mark
 // records the generation of its latest change (generations only increase), so a change during a build keeps its mark,
 // however late an older build's rollout clears. A root the app marks `installed` (shipped with it, changed only by an
 // upgrade, which restarts; D26, D210), and a plugin it links to, are never watched. Events are not relied on alone: an
-// apply first sweeps what it tracks (`sweep`): it reads every tracked file and compares its bytes with each reader's
+// apply first sweeps what it tracks (`sweep.ts`): it reads every tracked file and compares its bytes with each reader's
 // hash (`fingerprints.ts`: a build's, a record's), lists every tracked directory, and marks what changed as its event
 // would have, so it sees every save completed before it, also one whose event is not delivered yet or was lost (no
 // timestamps); a directory new to it is tracked with the listing that named its files to compare. Nothing under
 // `node_modules` or `.git` is tracked or read.
 
-import {
-	closeSync,
-	constants,
-	type Dirent,
-	existsSync,
-	type FSWatcher,
-	fstatSync,
-	lstatSync,
-	openSync,
-	readdirSync,
-	readFileSync,
-	realpathSync,
-	watch,
-} from "node:fs";
-import { basename, dirname, extname, join, resolve, sep } from "node:path";
+import { type Dirent, existsSync, type FSWatcher, readdirSync, watch } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { awaitWithContext, BACKGROUND_CONTEXT, type Context, withAbortSignal } from "../../../context/index.ts";
 import type { JsonValue } from "../../../json.ts";
 import { type Batch, Source } from "../../../state/internal.ts";
-import { type ContentRead, ContentReads, entriesNow, identityOf, outOfDescriptors } from "../content-reads.ts";
-import { type DirectoryState, Fingerprints, type Listed, type Look, listedWithout, UNLISTED } from "../fingerprints.ts";
-import { type BaseInputs, contentHash } from "../scripts/base-inputs.ts";
+import { ContentReads, entriesNow, outOfDescriptors } from "../content-reads.ts";
+import { type DirectoryState, Fingerprints, listedWithout, UNLISTED } from "../fingerprints.ts";
+import type { BaseInputs } from "../scripts/base-inputs.ts";
 import { type BuiltFacet, inside } from "../scripts/build.ts";
+import { BaseCompare } from "./base.ts";
 import {
 	type Discovery,
 	FACET_EXTENSIONS,
@@ -53,6 +40,8 @@ import {
 	type PluginRoot,
 	samePlugin,
 } from "./discover.ts";
+import { IGNORED, identityAt, ignored, isDirectory, real } from "./paths.ts";
+import { type Observed, type SweepDeps, sweepPaths } from "./sweep.ts";
 
 /**
  * The marks: plugins to rebuild, plugins to install, whether to discover again, and the base files changed since the
@@ -87,12 +76,6 @@ export type WatcherOptions = {
 	readonly compareFailed: (paths: readonly string[], error: unknown) => void;
 };
 
-/** Directories never watched, and changes under them never marked. */
-const IGNORED = new Set(["node_modules", ".git"]);
-
-/** The files of a base directory that are code: one added there is named in `base` (a swap file or a note is not). */
-const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".json", ".css"]);
-
 /** The files an installed root's plugin's facet holds for the sweeps: none (D26). */
 const NOTHING_HELD: ReadonlySet<string> = new Set();
 
@@ -107,46 +90,13 @@ export class PluginWatcher extends Source {
 	readonly #installedRoots: ReadonlySet<string>;
 	/** The base directories (watched as trees): a source file new in one is named in `base`. */
 	readonly #baseDirs: readonly string[];
-	/** What each running base artifact read: each file's bytes' hash, by real path (the server's own first). */
-	readonly #records: BaseInputs[] = [];
-	/** The server's own record: `base`'s files and the source files of its directories at start (their inventory). */
-	readonly #own: BaseInputs;
-	/** Every file a record names. */
-	readonly #recorded = new Set<string>();
-	/** The recorded files that differ now (changed or gone): named in `base`. */
-	readonly #differing = new Set<string>();
-	/** The source files new in a base directory (not in the start's inventory): named in `base`. */
-	readonly #added = new Set<string>();
-	/**
-	 * `#differing` and `#added` in order, each file once: the marks' `base` and `changedBase`'s answer, one array shared
-	 * with every reader and never mutated, kept until a comparison makes a file enter or leave it (a change of plugin
-	 * marks only, or of why a file is named, keeps it).
-	 */
-	#base: string[] | undefined;
-	/**
-	 * The base files whose last comparison found no descriptor to read them: compared again by every sweep until one
-	 * answers (a source file new in a base directory has nothing else that brings it back once its listing is taken).
-	 */
-	readonly #unverified = new Set<string>();
-	/** Each path's comparison under way: the next one runs after it (the latest read decides). */
-	readonly #comparing = new Map<string, Promise<unknown>>();
-	/** Where base code lives: the base directories and the directories of recorded files outside them. */
-	readonly #locations = new Set<string>();
-	/** The locations and every ancestor of theirs: an entry there created, removed, moved or replaced concerns base code. */
-	readonly #anchored = new Set<string>();
-	/**
-	 * The directories watched alone for base code: the recorded files' directories outside the base directories, and
-	 * every existing ancestor of a location (its replacement or move is an event of its parent's watch).
-	 */
-	readonly #baseWatchers = new Map<string, FSWatcher>();
+	/** The base-code comparison and its lone watches (`base.ts`). */
+	readonly #baseCompare: BaseCompare;
 	/**
 	 * The identity (inode and birth time) of each directory watched, by path: an event naming one whose identity is the
 	 * same changed its attributes (`fs.watch` reports those as `rename` too), not the directory.
 	 */
 	readonly #identities = new Map<string, string | undefined>();
-	/** Entries on the way to base code replaced since the last renewal: one renewal per burst of events. */
-	readonly #renamed = new Set<string>();
-	#renewing = false;
 	#closed = false;
 	/** Aborted at the close: a sweep, and a wait for comparisons under way, end there. */
 	readonly #closing = new AbortController();
@@ -194,10 +144,25 @@ export class PluginWatcher extends Source {
 		this.#installedRoots = new Set(paths.filter((_, index) => installedRoot(options.roots[index]!)));
 		// Base code under `node_modules` or `.git` is installed or not code: never watched, recorded or read (D26).
 		const base = options.base.map(real).filter((path) => !ignored(path));
-		this.#baseDirs = base.filter(isDirectory);
+		const baseDirs = base.filter(isDirectory);
+		this.#baseDirs = baseDirs;
+		this.#baseCompare = new BaseCompare({
+			baseDirs,
+			reads: this.#reads,
+			closingContext: this.#closingContext,
+			identities: this.#identities,
+			closed: () => this.#closed,
+			watchingFailed: () => this.#reported,
+			changed: () => this.#changed(),
+			mark: (path) => this.mark(path),
+			failed: (error) => this.#failed(error),
+			reportUnread: (unread, error) => this.#report(unread, error),
+			watchTreeDirs: (dir) => this.#watchDirs(dir),
+			unwatchTreeDirs: (dir) => this.#unwatchDirs(dir),
+		});
 		const watched = paths.filter((root) => !this.#installedRoots.has(root) && !ignored(root));
-		for (const dir of [...watched, ...this.#baseDirs]) this.#watchTree(dir);
-		this.#own = this.#recordOwn(base);
+		for (const dir of [...watched, ...baseDirs]) this.#watchTree(dir);
+		this.#baseCompare.recordOwn(base);
 	}
 
 	get value(): JsonValue {
@@ -205,7 +170,7 @@ export class PluginWatcher extends Source {
 			dirty: [...this.#dirty.keys()].sort(),
 			install: [...this.#install].sort(),
 			set: this.#set > 0,
-			base: this.#changedFiles(),
+			base: this.#baseCompare.changedFiles(),
 		};
 		return this.#value;
 	}
@@ -415,20 +380,7 @@ export class PluginWatcher extends Source {
 	 * `base` then knows the record.
 	 */
 	recordBase(inputs: BaseInputs): Promise<void> {
-		// A record arriving after the close (a scan that ended late) watches nothing.
-		if (this.#closed) return Promise.resolve();
-		const record = new Map<string, string>();
-		for (const [file, hash] of inputs) {
-			const path = real(file);
-			if (!ignored(path)) record.set(path, hash);
-		}
-		for (const path of record.keys()) this.#locate(dirname(path));
-		this.#records.push(record);
-		for (const path of record.keys()) this.#recorded.add(path);
-		// Its files' unread ones are reported together, as a sweep's are.
-		return this.#compareAll([...record.keys()], this.#closingContext).then(({ paths, error }) =>
-			this.#report(paths, error),
-		);
+		return this.#baseCompare.recordBase(inputs);
 	}
 
 	/**
@@ -440,7 +392,7 @@ export class PluginWatcher extends Source {
 	 */
 	async changedBase(context: Context): Promise<readonly string[]> {
 		context.abortSignal?.throwIfAborted();
-		if (this.#closed) return this.#changedFiles();
+		if (this.#closed) return this.#baseCompare.changedFiles();
 		await this.sweepBase(context);
 		return awaitWithContext(this.changedBaseNow(), context);
 	}
@@ -450,11 +402,8 @@ export class PluginWatcher extends Source {
 	 * for an apply whose own sweep came first (`Plugins.apply`).
 	 */
 	async changedBaseNow(): Promise<readonly string[]> {
-		if (this.#comparing.size > 0) {
-			// Its wait on the close goes when the comparisons end: nothing stays registered per answer.
-			await awaitWithContext(Promise.all(this.#comparing.values()), this.#closingContext).catch(() => {});
-		}
-		return this.#changedFiles();
+		await this.#baseCompare.settled();
+		return this.#baseCompare.changedFiles();
 	}
 
 	/**
@@ -465,195 +414,35 @@ export class PluginWatcher extends Source {
 	 * settled stands).
 	 */
 	async sweep(context: Context): Promise<void> {
-		await this.#sweep([this.#baseSeen, this.#pluginSeen], withAbortSignal(this.#closing.signal, context));
+		await sweepPaths(
+			this.#sweepDeps(),
+			[this.#baseSeen, this.#pluginSeen],
+			withAbortSignal(this.#closing.signal, context),
+		);
 	}
 
 	/** `sweep` over the base paths only (`changedBase`): the recorded base files and the base directories. */
 	async sweepBase(context: Context): Promise<void> {
-		await this.#sweep([this.#baseSeen], withAbortSignal(this.#closing.signal, context));
+		await sweepPaths(this.#sweepDeps(), [this.#baseSeen], withAbortSignal(this.#closing.signal, context));
 	}
 
-	/**
-	 * Sweeps the base files and what `seen` tracks, one read per path (D172, D179). First every file `seen` holds is read
-	 * (but the base files: their comparisons read them) and every directory listed, and the directories new to the
-	 * watcher are listed too (`#observe`); then, through their comparisons (in order with the ones events start), the
-	 * known base files (recorded, added, unverified), the base files plugins read, and those the listings show new or
-	 * changed. Then, as the events would have: what was observed is tracked (`#track`), the listings' changes are marked
-	 * as events in their directories, a file whose bytes are not what one of its plugin readers got (a base file checked
-	 * with its comparison's read) as a change of it (a save of the same bytes marks nothing), and the listings are
-	 * committed. What a read or listing found no descriptor for changes nothing (read again next time) and the sweep
-	 * reports it, once. Nothing is marked or tracked once closed or aborted (a comparison a finished read settled stands).
-	 */
-	async #sweep(seen: readonly Fingerprints[], context: Context): Promise<void> {
-		// A base file is read by its comparison alone, also when a plugin reads it: the recorded, added and unverified
-		// ones, and a source file in a base directory (new there, or a plugin's added since the start).
-		const looks = await Promise.all(
-			seen.map((each) => each.look(this.#reads, (path) => this.#comparedHere(path), context)),
-		);
-		const observed = await this.#observe(looks, context);
-		// Every base file known (an addition rechecked too: removed again, it is no longer new), every plugin file left to
-		// its comparison, and the source files the listings show new in a base directory.
-		const compares = new Set([...this.#recorded, ...this.#unverified, ...this.#added]);
-		for (const look of looks) for (const path of look.elsewhere.keys()) compares.add(path);
-		for (const file of observed.files) if (this.#comparedHere(file)) compares.add(file);
-		const base = [...compares];
-		const compared = await awaitWithContext(Promise.all(base.map((path) => this.#compare(path, context))), context);
-		context.abortSignal?.throwIfAborted();
-		if (this.#closed) return;
-		const unknown = new Set([...looks.flatMap(({ unlisted }) => unlisted), ...observed.unlisted]);
-		let failure = looks.find(({ unlisted }) => unlisted.length > 0)?.error ?? observed.error;
-		const marked: string[] = [];
-		const check = (path: string, read: ContentRead | undefined, hashes: readonly (string | undefined)[]) => {
-			if (read?.kind === "unknown") {
-				unknown.add(path);
-				failure = read.error;
-			} else if (read !== undefined && hashes.length > 0 && differs(read, hashes)) marked.push(path);
+	/** The seams the sweep pipeline (`sweep.ts`) uses, the same object every time. */
+	#sweepDeps(): SweepDeps {
+		this.#sweepDepsCache ??= {
+			reads: this.#reads,
+			tracked: this.#tracked,
+			closed: () => this.#closed,
+			comparedHere: (path) => this.#baseCompare.comparedHere(path),
+			knownBaseFiles: () => this.#baseCompare.knownFiles(),
+			compare: (path, context) => this.#baseCompare.compare(path, context),
+			track: (observed) => this.#track(observed),
+			markPlugins: (path) => this.#markPlugins(path),
+			reportUnread: (paths, error) => this.#report(paths, error),
 		};
-		for (const look of looks) for (const { path, hashes, read } of look.files) check(path, read, hashes);
-		for (const [index, path] of base.entries()) {
-			const hashes = looks.flatMap(({ elsewhere }) => elsewhere.get(path) ?? []);
-			check(path, compared[index], hashes);
-		}
-		this.#track(observed);
-		for (const path of observed.changed) this.#markPlugins(path);
-		for (const path of marked) if (!observed.changed.has(path)) this.#markPlugins(path);
-		for (const look of looks) look.commit(observed.omitted);
-		this.#report(unknown, failure);
+		return this.#sweepDepsCache;
 	}
 
-	/**
-	 * What the looks' directory changes mean, observed without changing anything: the paths changed (as their events
-	 * would name them), the directories gone or replaced (`stale`: what was tracked beneath them goes), the directories
-	 * new to the watcher with what was seen of them (`adopt`: listed now through the limiter, recursively, so the listing
-	 * that names their files is the one they are tracked with), and the files those listings show new. A directory it
-	 * could not list for want of descriptors is adopted unlisted (listed again by the next sweep) and reported; one its
-	 * parent's listing names but its own listing finds gone (tracked or new) is `omitted`: left out of its parent's
-	 * listing, so one made there later is new.
-	 */
-	async #observe(looks: readonly Look[], context: Context): Promise<Observed> {
-		const changes = looks.flatMap(({ directories }) => directories);
-		const stale = changes.flatMap((change) =>
-			change.kind === "went" || (change.kind === "new" && change.replaced) ? [change.path] : [],
-		);
-		const beneathStale = (path: string) => stale.some((dir) => inside(dir, path));
-		const observed: Observed = {
-			changed: new Set(),
-			stale,
-			adopt: new Map(),
-			files: [],
-			unlisted: [],
-			omitted: new Map(),
-			error: undefined,
-		};
-		// Two observations disagree: the parent's listing names the directory, its own finds it gone.
-		const omit = (dir: string) => {
-			const names = observed.omitted.get(dirname(dir));
-			if (names === undefined) observed.omitted.set(dirname(dir), new Set([basename(dir)]));
-			else names.add(basename(dir));
-		};
-		// Each directory to list once, however many changes name it.
-		let next = new Set<string>();
-		// The entries `names` of directory `dir` as `listing` shows them, new to the watcher: files to compare, and
-		// directories not tracked (or tracked beneath a stale one) to list.
-		const take = (dir: string, listing: Listed, names: Iterable<string>) => {
-			for (const name of names) {
-				const path = join(dir, name);
-				if (IGNORED.has(name) || !listing.entries.has(name)) continue;
-				if (!listing.directories.has(name)) observed.files.push(path);
-				else if (!this.#tracked.has(path) || beneathStale(path)) next.add(path);
-			}
-		};
-		for (const change of changes) {
-			// Beneath a directory gone or replaced, the old tracking's changes say nothing: its new contents are listed anew.
-			if (beneathStale(change.path)) continue;
-			observed.changed.add(change.path);
-			if (change.kind === "went") {
-				observed.files.push(change.path);
-				omit(change.path);
-			} else if (change.kind === "entries") {
-				for (const name of change.names) observed.changed.add(join(change.path, name));
-				take(change.path, change.listing, change.names);
-			} else {
-				if (change.replaced || !this.#tracked.has(change.path)) observed.adopt.set(change.path, change.listing);
-				take(change.path, change.listing, change.listing.entries.keys());
-			}
-		}
-		while (next.size > 0) {
-			const dirs = [...next];
-			next = new Set();
-			const listings = await awaitWithContext(
-				Promise.all(dirs.map((dir) => this.#reads.list(dir, context))),
-				context,
-			);
-			context.abortSignal?.throwIfAborted();
-			for (const [index, dir] of dirs.entries()) {
-				// Defined: a listing answers nothing only once the context ended, which rejected above.
-				const listing = listings[index]!;
-				if (listing.kind === "gone") {
-					omit(dir);
-					continue;
-				}
-				if (listing.kind === "unknown") {
-					observed.adopt.set(dir, UNLISTED);
-					observed.unlisted.push(dir);
-					observed.error = listing.error;
-					continue;
-				}
-				observed.adopt.set(dir, listing);
-				take(dir, listing, listing.entries.keys());
-			}
-		}
-		return observed;
-	}
-
-	/**
-	 * Tracks what a sweep observed, with its marks: a directory gone or replaced stops being tracked, beneath it marked
-	 * (as its event would); a directory new to the watcher is watched and tracked as it was seen.
-	 */
-	#track(observed: Observed): void {
-		for (const dir of observed.stale) {
-			if (!this.#tracked.has(dir)) continue;
-			this.#unwatchDirs(dir);
-			this.#markBeneath(dir);
-		}
-		for (const [dir, seen] of observed.adopt)
-			this.#adopt(dir, seen.kind === "listed" ? listedWithout(dir, seen, observed.omitted) : seen);
-	}
-
-	/** Watches and tracks directory `dir` of a tree, as `seen` (not tracked yet). */
-	#adopt(dir: string, seen: DirectoryState): void {
-		if (this.#tracked.has(dir)) return;
-		this.#watchDir(dir);
-		this.#tracked.add(dir);
-		this.#identities.set(dir, seen.kind === "listed" ? seen.identity : undefined);
-		this.#seenOf(dir).holdDirectory(dir, seen);
-	}
-
-	/**
-	 * Whether a sweep reads the file at `path` through its base comparison: a recorded, added or unverified base file, or
-	 * a source file in a base directory.
-	 */
-	#comparedHere(path: string): boolean {
-		return (
-			this.#recorded.has(path) ||
-			this.#added.has(path) ||
-			this.#unverified.has(path) ||
-			(this.#inBaseDir(path) && SOURCE_EXTENSIONS.has(extname(path)))
-		);
-	}
-
-	/** Compares `paths` (base files) at once, in order with other comparisons of each; the paths left unread. */
-	async #compareAll(paths: readonly string[], context: Context): Promise<{ paths: string[]; error: unknown }> {
-		const reads = await Promise.all(paths.map((path) => this.#compare(path, context)));
-		const unread: string[] = [];
-		let error: unknown;
-		for (const [index, read] of reads.entries()) {
-			if (read?.kind !== "unknown") continue;
-			unread.push(paths[index]!);
-			error = read.error;
-		}
-		return { paths: unread, error };
-	}
+	#sweepDepsCache: SweepDeps | undefined;
 
 	/** Reports `unread` paths (no descriptor to read them), once, unless there are none or the watcher closed. */
 	#report(unread: Iterable<string>, error: unknown): void {
@@ -667,7 +456,7 @@ export class PluginWatcher extends Source {
 	 */
 	mark(path: string): void {
 		if (ignored(path)) return;
-		if (this.#isBase(path)) this.#compareAt(path);
+		if (this.#baseCompare.isBase(path)) this.#baseCompare.compareAt(path);
 		this.#markPlugins(path);
 	}
 
@@ -689,129 +478,19 @@ export class PluginWatcher extends Source {
 		this.#tracked.clear();
 		this.#baseSeen.clear();
 		this.#pluginSeen.clear();
-		this.#recorded.clear();
-		this.#unverified.clear();
-		this.#records.length = 0;
-	}
-
-	/** The base files `base` names now, in order: the kept list (`#base`), built after a comparison changed it. */
-	#changedFiles(): string[] {
-		this.#base ??= [...new Set([...this.#differing, ...this.#added])].sort();
-		return this.#base;
+		this.#baseCompare.close();
 	}
 
 	/** How many paths a sweep reads: every recorded base file, file a reader holds and directory it tracks. */
 	get tracked(): number {
-		return this.#recorded.size + this.#baseSeen.size + this.#pluginSeen.size;
+		return this.#baseCompare.recordedCount + this.#baseSeen.size + this.#pluginSeen.size;
 	}
 
 	/** Closes every `fs.watch` (the close, or watching failed: the sweeps still see changes). */
 	#stopWatching(): void {
-		for (const watcher of [...this.#watchers.values(), ...this.#baseWatchers.values()]) watcher.close();
+		for (const watcher of this.#watchers.values()) watcher.close();
 		this.#watchers.clear();
-		this.#baseWatchers.clear();
-	}
-
-	/**
-	 * Records the server's own base code `base` (files and the source files of directories), after their watches: the
-	 * bytes Node loaded, as far as a read now can tell (an edit between Node's load and this read is not seen).
-	 */
-	#recordOwn(base: readonly string[]): BaseInputs {
-		const files = base.flatMap((path) => (this.#baseDirs.includes(path) ? sourceFiles(path) : [path]));
-		for (const dir of this.#baseDirs) this.#locate(dir);
-		for (const file of files) this.#locate(dirname(file));
-		const record = new Map<string, string>();
-		for (const file of files) {
-			const hash = hashNow(file);
-			if (hash !== undefined) record.set(file, hash);
-		}
-		this.#records.push(record);
-		for (const path of record.keys()) this.#recorded.add(path);
-		return record;
-	}
-
-	/** Whether a change at `path` concerns base code: a recorded file, or anything in a base directory. */
-	#isBase(path: string): boolean {
-		if (this.#recorded.has(path) || this.#inBaseDir(path)) return true;
-		for (const file of this.#recorded) if (inside(path, file)) return true;
-		return false;
-	}
-
-	/** Whether `path` is a base directory or in one. */
-	#inBaseDir(path: string): boolean {
-		return this.#baseDirs.some((dir) => dir === path || inside(dir, path));
-	}
-
-	/** Compares the base files at or under `path` again (`#baseFilesAt`); an event's unread paths reported together. */
-	#compareAt(path: string): void {
-		void this.#compareAll([...this.#baseFilesAt(path)], this.#closingContext).then(({ paths: unread, error }) =>
-			this.#report(unread, error),
-		);
-	}
-
-	/**
-	 * The base files an event at `path` concerns: the recorded, added and unverified ones at or under it, and the source
-	 * files now in the base directories there (a directory added, removed or moved names only itself).
-	 */
-	#baseFilesAt(path: string): ReadonlySet<string> {
-		const paths = new Set<string>();
-		if (this.#recorded.has(path) || this.#added.has(path) || this.#unverified.has(path)) paths.add(path);
-		else {
-			for (const file of [...this.#recorded, ...this.#added, ...this.#unverified])
-				if (inside(path, file)) paths.add(file);
-			for (const dir of this.#baseDirs) {
-				const scanned = dir === path || inside(path, dir) ? dir : inside(dir, path) ? path : undefined;
-				if (scanned !== undefined) for (const file of sourceFiles(scanned)) paths.add(file);
-			}
-		}
-		return paths;
-	}
-
-	/**
-	 * Compares the base file at `path` once its comparisons under way are done (reads of one path run in order), within
-	 * `context`; what the read gave (`undefined`: the context ended first, nothing changed).
-	 */
-	#compare(path: string, context: Context): Promise<ContentRead | undefined> {
-		const next = (this.#comparing.get(path) ?? Promise.resolve()).then(() => this.#compareNow(path, context));
-		this.#comparing.set(path, next);
-		void next.then(() => {
-			if (this.#comparing.get(path) === next) this.#comparing.delete(path);
-		});
-		return next;
-	}
-
-	/**
-	 * Reads the file at `path`: it differs while any record has other bytes for it (or it is gone); it is new while it is
-	 * a source file in a base directory the start's inventory lacks, whatever other records name it (a page's base
-	 * reading it does not make it the server's).
-	 */
-	async #compareNow(path: string, context: Context): Promise<ContentRead | undefined> {
-		const content = await this.#reads.read(path, context);
-		// Ended with its context: nothing changes.
-		if (content === undefined || this.#closed) return content;
-		// No descriptor to read it with: its marks stay as they are, read again by every sweep (the caller reports it).
-		if (content.kind === "unknown") {
-			this.#unverified.add(path);
-			return content;
-		}
-		this.#unverified.delete(path);
-		const hash = content.kind === "bytes" ? content.hash : content.kind === "gone" ? undefined : NOT_A_FILE;
-		const differs = this.#records.some((record) => {
-			const recorded = record.get(path);
-			return recorded !== undefined && recorded !== hash;
-		});
-		const added =
-			hash !== undefined && !this.#own.has(path) && this.#inBaseDir(path) && SOURCE_EXTENSIONS.has(extname(path));
-		// The list changes only when the file enters or leaves it: one in both sets that leaves one of them stays named,
-		// and its marks keep their `base` array, unpublished.
-		const named = this.#differing.has(path) || this.#added.has(path);
-		toggle(this.#differing, path, differs);
-		toggle(this.#added, path, added);
-		if (named !== (differs || added)) {
-			this.#base = undefined;
-			this.#changed();
-		}
-		return content;
+		this.#baseCompare.stopWatching();
 	}
 
 	/**
@@ -860,100 +539,6 @@ export class PluginWatcher extends Source {
 	/** Whether `file` (at a plugin's top) is named as a facet file of one of the app's kinds. */
 	#isFacetFile(file: string): boolean {
 		return this.#options.kinds.some((kind) => FACET_EXTENSIONS.some((extension) => file === `${kind}${extension}`));
-	}
-
-	/**
-	 * Adds `dir` to where base code lives (a base directory, or one holding recorded files outside them): it and its
-	 * ancestors are watched. A directory inside a base directory is its tree's.
-	 */
-	#locate(dir: string): void {
-		if (this.#locations.has(dir) || (this.#inBaseDir(dir) && !this.#baseDirs.includes(dir))) return;
-		this.#locations.add(dir);
-		for (let each = dir; ; each = dirname(each)) {
-			this.#anchored.add(each);
-			if (each === dirname(each)) break;
-		}
-		this.#watchLocation(dir);
-	}
-
-	/**
-	 * Watches location `dir`'s existing ancestors alone, then `dir` itself: as a tree for a base directory, alone for
-	 * one holding recorded files. A part that does not exist is skipped: its parent's watch reports its arrival.
-	 */
-	#watchLocation(dir: string): void {
-		const ancestors: string[] = [];
-		for (let each = dirname(dir); ; each = dirname(each)) {
-			ancestors.unshift(each);
-			if (each === dirname(each)) break;
-		}
-		for (const ancestor of ancestors) this.#watchAlone(ancestor);
-		if (this.#baseDirs.includes(dir)) this.#watchDirs(dir);
-		else this.#watchAlone(dir);
-	}
-
-	/**
-	 * Watches directory `dir` alone (once) for base code: a recorded (or differing) file there is compared; an entry on the
-	 * way to a location created, removed, moved or replaced (another identity: not an attribute change) renews the
-	 * watches under it. A directory that does not exist or cannot be watched (an ancestor without access) is skipped.
-	 */
-	#watchAlone(dir: string): void {
-		if (this.#baseWatchers.has(dir) || this.#reported) return;
-		let watcher: FSWatcher;
-		try {
-			watcher = watch(dir, (event, file) => {
-				if (file === null) return;
-				const path = join(dir, file);
-				if (this.#recorded.has(path)) this.mark(path);
-				else if (event === "rename" && this.#anchored.has(path) && this.#replaced(path))
-					this.#renamedOnTheWay(path);
-			});
-		} catch (error) {
-			const code = (error as NodeJS.ErrnoException).code;
-			if (code !== "ENOENT" && code !== "EACCES" && code !== "EPERM") this.#failed(error);
-			return;
-		}
-		watcher.on("error", (error) => this.#failed(error));
-		this.#baseWatchers.set(dir, watcher);
-		this.#identities.set(dir, identityAt(dir));
-	}
-
-	/** Whether the directory at `path` is not the one watched there (created, removed, or another one now). */
-	#replaced(path: string): boolean {
-		return identityAt(path) !== this.#identities.get(path);
-	}
-
-	/**
-	 * Renews the watches under `path`, renamed on the way to base code, once the events of this task are in: a burst
-	 * renews each subtree once (the outermost renamed path covers those under it).
-	 */
-	#renamedOnTheWay(path: string): void {
-		this.#renamed.add(path);
-		if (this.#renewing) return;
-		this.#renewing = true;
-		setImmediate(() => {
-			this.#renewing = false;
-			const renamed = [...this.#renamed];
-			this.#renamed.clear();
-			if (this.#closed || this.#reported) return;
-			for (const each of renamed) if (!renamed.some((other) => inside(other, each))) this.#reconcile(each);
-		});
-	}
-
-	/**
-	 * The directory at `path`, on the way to base code, was created, removed, moved or replaced (its watches may be dead,
-	 * its inode reused: renewed whatever they are): every base watch at or under it starts again where the paths now are,
-	 * and the base files there are compared.
-	 */
-	#reconcile(path: string): void {
-		for (const [dir, watcher] of this.#baseWatchers) {
-			if (dir !== path && !inside(path, dir)) continue;
-			watcher.close();
-			this.#baseWatchers.delete(dir);
-			this.#identities.delete(dir);
-		}
-		for (const dir of this.#baseDirs) if (dir === path || inside(path, dir)) this.#unwatchDirs(dir);
-		for (const dir of this.#locations) if (dir === path || inside(path, dir)) this.#watchLocation(dir);
-		this.#compareAt(path);
 	}
 
 	/** Watches the tree at `dir` (once): it and every directory under it but ignored ones; a missing one is skipped. */
@@ -1020,7 +605,7 @@ export class PluginWatcher extends Source {
 
 	/** The fingerprints a tree directory belongs to: the base paths' inside a base directory, else the plugin paths'. */
 	#seenOf(dir: string): Fingerprints {
-		return this.#inBaseDir(dir) ? this.#baseSeen : this.#pluginSeen;
+		return this.#baseCompare.inBaseDir(dir) ? this.#baseSeen : this.#pluginSeen;
 	}
 
 	/**
@@ -1051,6 +636,11 @@ export class PluginWatcher extends Source {
 				this.#markBeneath(path);
 			}
 		}
+	}
+
+	/** Whether the directory at `path` is not the one tracked there (created, removed, or another one now). */
+	#replaced(path: string): boolean {
+		return identityAt(path) !== this.#identities.get(path);
 	}
 
 	/**
@@ -1094,6 +684,29 @@ export class PluginWatcher extends Source {
 		this.#options.failed(error);
 	}
 
+	/**
+	 * Tracks what a sweep observed, with its marks: a directory gone or replaced stops being tracked, beneath it marked
+	 * (as its event would); a directory new to the watcher is watched and tracked as it was seen.
+	 */
+	#track(observed: Observed): void {
+		for (const dir of observed.stale) {
+			if (!this.#tracked.has(dir)) continue;
+			this.#unwatchDirs(dir);
+			this.#markBeneath(dir);
+		}
+		for (const [dir, seen] of observed.adopt)
+			this.#adopt(dir, seen.kind === "listed" ? listedWithout(dir, seen, observed.omitted) : seen);
+	}
+
+	/** Watches and tracks directory `dir` of a tree, as `seen` (not tracked yet). */
+	#adopt(dir: string, seen: DirectoryState): void {
+		if (this.#tracked.has(dir)) return;
+		this.#watchDir(dir);
+		this.#tracked.add(dir);
+		this.#identities.set(dir, seen.kind === "listed" ? seen.identity : undefined);
+		this.#seenOf(dir).holdDirectory(dir, seen);
+	}
+
 	/** The marks changed: one publication per microtask turn while someone watches or derives from them. */
 	#changed(): void {
 		this.#value = undefined;
@@ -1105,18 +718,6 @@ export class PluginWatcher extends Source {
 		});
 	}
 }
-
-/** What a sweep observed of its directories' changes (`#observe`). */
-type Observed = {
-	readonly changed: Set<string>;
-	readonly stale: readonly string[];
-	readonly adopt: Map<string, DirectoryState>;
-	readonly files: string[];
-	readonly unlisted: string[];
-	/** The directories whose own listing found them gone though their parent's names them, by parent (`Omitted`). */
-	readonly omitted: Map<string, Set<string>>;
-	error: unknown;
-};
 
 /** A change of a plugin file at `path`, or of everything beneath the directory at `path`, at `generation`. */
 type Change = { readonly kind: "file" | "beneath"; readonly path: string; readonly generation: number };
@@ -1137,101 +738,8 @@ function directoryOf(plugin: Plugin): string | undefined {
 	return plugin.layout === "directory" ? plugin.dir : undefined;
 }
 
-/** Puts `path` in `set` or takes it out (`present`). */
-function toggle(set: Set<string>, path: string, present: boolean): void {
-	if (present) set.add(path);
-	else set.delete(path);
-}
-
 /** Whether `path` is `plugin`'s: in its directory, or one of a single-file plugin's files. */
 function owns(plugin: Plugin, path: string): boolean {
 	if (plugin.layout === "file") return Object.values(plugin.facets).includes(path);
 	return plugin.dir === path || inside(plugin.dir, path);
-}
-
-/**
- * Whether `path` is a directory, never following a link (as the scan of a tree does not); one that cannot be read (gone,
- * a link loop, no access) is none: a watch callback must not throw.
- */
-function isDirectory(path: string): boolean {
-	try {
-		return lstatSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
-	} catch {
-		return false;
-	}
-}
-
-/**
- * The ignored directories as parts of an absolute path: inside one (`/node_modules/`), or one itself (`/node_modules` at
- * the end).
- */
-const IGNORED_INSIDE = [...IGNORED].map((name) => `${sep}${name}${sep}`);
-const IGNORED_AT_END = [...IGNORED].map((name) => `${sep}${name}`);
-
-/**
- * Whether `path` (absolute) is or lies under a directory never watched (`node_modules`, `.git`). Searched as text, not
- * split into parts: it runs for every file a build read, and a split allocates an array of parts each time.
- */
-function ignored(path: string): boolean {
-	return IGNORED_INSIDE.some((part) => path.includes(part)) || IGNORED_AT_END.some((part) => path.endsWith(part));
-}
-
-/** The source files at `path`: itself when it is one, every one under it (ignored directories skipped) when a directory. */
-function sourceFiles(path: string): string[] {
-	if (!isDirectory(path)) return SOURCE_EXTENSIONS.has(extname(path)) ? [path] : [];
-	let entries: Dirent[];
-	try {
-		entries = readdirSync(path, { withFileTypes: true });
-	} catch {
-		return [];
-	}
-	return entries.flatMap((entry) => (IGNORED.has(entry.name) ? [] : sourceFiles(join(path, entry.name))));
-}
-
-/**
- * What a comparison records for something at a base path whose bytes cannot be what ran (a pipe, a socket, a device, a
- * directory, no access): a hash no bytes have, so it differs, and it is there (a new one in a base directory counts).
- */
-const NOT_A_FILE = "not a readable regular file";
-
-/**
- * The hash of the bytes of the regular file at `path` now (synchronously), `undefined` when there is none: opened
- * without blocking (a pipe put there does not wait for a writer) and checked to be a regular file on that descriptor.
- */
-function hashNow(path: string): string | undefined {
-	let fd: number | undefined;
-	try {
-		fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
-		return fstatSync(fd).isFile() ? contentHash(readFileSync(fd)) : undefined;
-	} catch {
-		return undefined;
-	} finally {
-		if (fd !== undefined) closeSync(fd);
-	}
-}
-
-/** Whether `content` is not the bytes one of `hashes` stands for (a reader with no hash known always differs). */
-function differs(content: ContentRead, hashes: readonly (string | undefined)[]): boolean {
-	return content.kind !== "bytes" || hashes.some((hash) => hash !== content.hash);
-}
-
-/**
- * The identity of the directory at `path`: its inode and birth time (an inode is reused at once by a directory made
- * again; its birth time is new), not following a link; `undefined` when there is none.
- */
-function identityAt(path: string): string | undefined {
-	try {
-		return identityOf(lstatSync(path, { bigint: true }));
-	} catch {
-		return undefined;
-	}
-}
-
-/** `dir` absolute and by its real path; as given (absolute) when it does not exist. */
-function real(dir: string): string {
-	try {
-		return realpathSync(dir);
-	} catch {
-		return resolve(dir);
-	}
 }

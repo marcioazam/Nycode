@@ -28,7 +28,7 @@ import type {
 	MappedSpec,
 	MappedTableOf,
 	ScalarNames,
-} from "../../../store/cache.ts";
+} from "../../../store/cache/spec.ts";
 import type { CommitChanges } from "../../../store/cache-commit.ts";
 import type { OrderedFormOf } from "../../../store/cache-ordered.ts";
 import type { Columns, RowOf } from "../../../store/columns/columns.ts";

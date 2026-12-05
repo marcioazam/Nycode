@@ -9,9 +9,9 @@ import { ChordError, type FailureCause } from "../../data/index.ts";
 import { type Caller, revoked } from "../../host/internal.ts";
 import { errorFromWire, type FollowSet, type Message, type OriginMessage, wireError } from "../../link/internal.ts";
 import { capped, carrierOf, ended, OpenSpan, parentOf, spanFailed, untraced } from "../../telemetry.ts";
+import type { CallWindow } from "../call-window.ts";
 import type { HostLink } from "../host-link.ts";
 import type { Path } from "../path.ts";
-import type { CallWindow } from "./calls.ts";
 import { actingFor, type HoldRequest } from "./hold.ts";
 import type { ProviderSide } from "./provider.ts";
 

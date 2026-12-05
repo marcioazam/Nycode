@@ -27,10 +27,11 @@ import {
 } from "../../link/internal.ts";
 import { appended, NO_ITEMS } from "../../lists.ts";
 import { carrierOf } from "../../telemetry.ts";
+import { CallWindow, type QueuedCall } from "../call-window.ts";
 import type { HostLink } from "../host-link.ts";
-import { CallWindow, type QueuedCall } from "../provider/calls.ts";
 import { actingFor } from "../provider/hold.ts";
-import { type FreshIndex, freshIndex, type RemoteObject } from "./remote-object.ts";
+import { type FreshIndex, freshIndex } from "./entries.ts";
+import type { RemoteObject } from "./remote-object.ts";
 
 /** No more fields: what a hold that follows nothing spreads into its message (no object per hold). */
 const NO_FIELDS = {};
