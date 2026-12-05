@@ -186,6 +186,7 @@
 			"@nycode/durable/testing": [
 				"../../../packages/durable/src/testing/index.ts"
 			],
+			"@nycode/durable/images/node": ["../../../packages/durable/src/images/node/node.ts"],
 			"@nycode/durable/*": [
 				"../../../packages/durable/src/*.ts",
 				"../../../packages/durable/src/*/index.ts",

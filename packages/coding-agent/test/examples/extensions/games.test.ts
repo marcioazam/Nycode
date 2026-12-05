@@ -2,7 +2,7 @@ import { type Component, visibleWidth } from "@nycode/tui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import snakeExtension from "../../../examples/extensions/games/snake.ts";
 import spaceInvadersExtension from "../../../examples/extensions/games/space-invaders.ts";
-import ticTacToeExtension from "../../../examples/extensions/games/tic-tac-toe.ts";
+import ticTacToeExtension from "../../../examples/extensions/games/tic-tac-toe/index.ts";
 import type {
 	ExtensionAPI,
 	ExtensionCommandContext,

@@ -147,7 +147,7 @@ Treat each custom component instance as belonging to one interaction. Create a n
 
 Finish the interaction with the completion callback supplied to the component factory. It resolves the `ctx.ui.custom()` promise and disposes the component. Do not call `OverlayHandle.hide()` on an overlay created by `ctx.ui.custom()`.
 
-See [`overlay-qa-tests.ts`](../examples/extensions/overlays/overlay-qa-tests.ts) for positioning, stacking, focus, responsive visibility, and animation behavior.
+See [`overlay-qa-tests/`](../examples/extensions/overlays/overlay-qa-tests/) for positioning, stacking, focus, responsive visibility, and animation behavior.
 
 ## Apply themes correctly
 

@@ -3146,7 +3146,7 @@ const result = await ctx.ui.custom<string | null>(
 
 A focused visible overlay can reclaim input after temporary non-overlay custom UI closes. If you intentionally want another component to keep input while the overlay stays visible, call `handle.unfocus({ target })`. Passing `{ target: null }` releases the overlay without focusing another component.
 
-See [`OverlayOptions` and `OverlayHandle`](https://github.com/marcioazam/Nycode/blob/main/packages/tui/src/tui/tui.ts) for the full API and [overlay-qa-tests.ts](../examples/extensions/overlays/overlay-qa-tests.ts) for examples.
+See [`OverlayOptions` and `OverlayHandle`](https://github.com/marcioazam/Nycode/blob/main/packages/tui/src/tui/tui.ts) for the full API and [overlay-qa-tests/](../examples/extensions/overlays/overlay-qa-tests/) for examples.
 
 ### Custom Editor
 
@@ -3321,7 +3321,7 @@ All examples in [examples/extensions/](../examples/extensions/).
 | `dynamic-tools.ts` | Register tools after startup and during commands | `registerTool`, `session_start`, `registerCommand` |
 | `structured-output.ts` | Final structured-output tool with `terminate: true` | `registerTool`, terminating tool results |
 | `truncated-tool.ts` | Output truncation example | `registerTool`, `truncateHead` |
-| `tic-tac-toe.ts` | Tool that must run sequentially | `registerTool`, `executionMode: "sequential"`, `ui.custom` |
+| `tic-tac-toe/` | Tool that must run sequentially | `registerTool`, `executionMode: "sequential"`, `ui.custom` |
 | `tool-override.ts` | Override built-in read tool | `registerTool` (same name as built-in) |
 | `built-in-tool-renderer.ts` | Custom rendering for built-in tools | `create*ToolDefinition`, `renderCall`, `renderResult`, `renderShell` |
 | `minimal-mode.ts` | Collapsed display for built-in tools | Built-in tool overrides, `renderResult` |
@@ -3364,7 +3364,7 @@ All examples in [examples/extensions/](../examples/extensions/).
 | `rainbow-editor.ts` | Custom editor styling | `setEditorComponent` |
 | `widget-placement.ts` | Widget above/below editor | `setWidget` |
 | `overlay-test.ts` | Overlay components | `ui.custom` with overlay options |
-| `overlay-qa-tests.ts` | Comprehensive overlay tests | `ui.custom`, all overlay options |
+| `overlay-qa-tests/` | Comprehensive overlay tests | `ui.custom`, all overlay options |
 | `notify.ts` | Native terminal notification when the agent is done | `on("agent_settled")` |
 | `titlebar-spinner.ts` | Spinner in the terminal title while working | `setTitle` |
 | `hidden-thinking-label.ts` | Label for hidden thinking blocks | `setHiddenThinkingLabel` |
