@@ -4,10 +4,9 @@ import { Type } from "typebox";
 import { describe, expect, it, vi } from "vitest";
 import type { ExtensionToolContext } from "../../../src/core/extensions/types.ts";
 import type { SessionEntry } from "../../../src/core/session/session-manager.ts";
-import { readCodemodeStore } from "../../../src/extensions/codemode/execute/store.ts";
+import { CODEMODE_STORE_ENTRY_TYPE, readCodemodeStore } from "../../../src/extensions/codemode/execute/store.ts";
 import { executeCodemode } from "../../../src/extensions/codemode/execute.ts";
 import { blankLiterals } from "../../../src/extensions/codemode/precheck.ts";
-import { CODEMODE_STORE_ENTRY_TYPE } from "../../../src/extensions/codemode/tool.ts";
 
 function makeReadTool(): AgentTool {
 	return {

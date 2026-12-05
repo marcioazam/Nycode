@@ -15,14 +15,10 @@ import {
 import type { ToolResultMessage } from "@nycode/ai/compat";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CustomEntry } from "../../../../src/core/session/session-manager.ts";
-import { readCodemodeStore } from "../../../../src/extensions/codemode/execute/store.ts";
+import { CODEMODE_DOCS_PATH } from "../../../../src/extensions/codemode/execute/declarations.ts";
+import { CODEMODE_STORE_ENTRY_TYPE, readCodemodeStore } from "../../../../src/extensions/codemode/execute/store.ts";
 import { createCodemodeExtension } from "../../../../src/extensions/codemode/index.ts";
-import {
-	CODEMODE_DOCS_PATH,
-	CODEMODE_STORE_ENTRY_TYPE,
-	type CodemodeToolDetails,
-	createCodemodeTool,
-} from "../../../../src/extensions/codemode/tool.ts";
+import { type CodemodeToolDetails, createCodemodeTool } from "../../../../src/extensions/codemode/tool.ts";
 import { createHarness, type Harness } from "../../harness.ts";
 import {
 	checkSavedImages,

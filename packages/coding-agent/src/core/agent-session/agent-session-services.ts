@@ -1,9 +1,6 @@
 import { join } from "node:path";
-import type { ThinkingLevel } from "@nycode/agent-core";
-import type { Model } from "@nycode/ai";
 import { getAgentDir } from "../../config.ts";
 import { resolvePath } from "../../fs/paths.ts";
-import type { SessionStartEvent, ToolDefinition } from "../extensions/index.ts";
 import { ModelRuntime } from "../models/model-runtime.ts";
 import type {
 	DefaultResourceLoaderOptions,
@@ -11,9 +8,7 @@ import type {
 	ResourceLoaderReloadOptions,
 } from "../resources/resource-loader/types.ts";
 import { DefaultResourceLoader } from "../resources/resource-loader.ts";
-import type { SessionManager } from "../session/session-manager.ts";
 import { SettingsManager } from "../settings/settings-manager.ts";
-import { type CreateAgentSessionOptions, type CreateAgentSessionResult, createAgentSession } from "./sdk.ts";
 
 /**
  * Non-fatal issues collected while creating services or sessions.
@@ -43,30 +38,6 @@ export interface CreateAgentSessionServicesOptions {
 	extensionFlagValues?: Map<string, boolean | string>;
 	resourceLoaderOptions?: Omit<DefaultResourceLoaderOptions, "cwd" | "agentDir" | "settingsManager">;
 	resourceLoaderReloadOptions?: ResourceLoaderReloadOptions;
-}
-
-/**
- * Inputs for creating an AgentSession from already-created services.
- *
- * Use this after services exist and any cwd-bound model/tool/session options
- * have been resolved against those services.
- */
-export interface CreateAgentSessionFromServicesOptions {
-	services: AgentSessionServices;
-	sessionManager: SessionManager;
-	sessionStartEvent?: SessionStartEvent;
-	model?: Model<any>;
-	thinkingLevel?: ThinkingLevel;
-	scopedModels?: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel }>;
-	tools?: string[];
-	excludeTools?: CreateAgentSessionOptions["excludeTools"];
-	noTools?: CreateAgentSessionOptions["noTools"];
-	customTools?: ToolDefinition[];
-	maxBudgetUsd?: number;
-	maxTurns?: number;
-	fallbackModel?: string;
-	excludeDynamicSystemPromptSections?: boolean;
-	outputSchema?: CreateAgentSessionOptions["outputSchema"];
 }
 
 /**
@@ -213,37 +184,4 @@ export async function createAgentSessionServices(
 		resourceLoader,
 		diagnostics,
 	};
-}
-
-/**
- * Create an AgentSession from previously created services.
- *
- * This keeps session creation separate from service creation so callers can
- * resolve model, thinking, tools, and other session inputs against the target
- * cwd before constructing the session.
- */
-export async function createAgentSessionFromServices(
-	options: CreateAgentSessionFromServicesOptions,
-): Promise<CreateAgentSessionResult> {
-	return createAgentSession({
-		cwd: options.services.cwd,
-		agentDir: options.services.agentDir,
-		modelRuntime: options.services.modelRuntime,
-		settingsManager: options.services.settingsManager,
-		resourceLoader: options.services.resourceLoader,
-		sessionManager: options.sessionManager,
-		model: options.model,
-		thinkingLevel: options.thinkingLevel,
-		scopedModels: options.scopedModels,
-		tools: options.tools,
-		excludeTools: options.excludeTools,
-		noTools: options.noTools,
-		customTools: options.customTools,
-		outputSchema: options.outputSchema,
-		sessionStartEvent: options.sessionStartEvent,
-		maxBudgetUsd: options.maxBudgetUsd,
-		maxTurns: options.maxTurns,
-		fallbackModel: options.fallbackModel,
-		excludeDynamicSystemPromptSections: options.excludeDynamicSystemPromptSections,
-	});
 }

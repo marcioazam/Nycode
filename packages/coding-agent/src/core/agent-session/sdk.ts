@@ -45,6 +45,7 @@ import {
 	withFileMutationQueue,
 } from "../tools/index.ts";
 import { AgentSession } from "./agent-session.ts";
+import type { AgentSessionServices } from "./agent-session-services.ts";
 import { markRuntimeStreamFunction } from "./compaction/summarization.ts";
 import { withoutDeniedTools } from "./hide-denied-tools.ts";
 import { resolveAnthropicServerFallbackIds } from "./turn/model-fallback.ts";
@@ -590,4 +591,61 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		extensionsResult,
 		modelFallbackMessage,
 	};
+}
+
+/**
+ * Inputs for creating an AgentSession from already-created services.
+ *
+ * Use this after services exist and any cwd-bound model/tool/session options
+ * have been resolved against those services.
+ */
+export interface CreateAgentSessionFromServicesOptions {
+	services: AgentSessionServices;
+	sessionManager: SessionManager;
+	sessionStartEvent?: SessionStartEvent;
+	model?: Model<any>;
+	thinkingLevel?: ThinkingLevel;
+	scopedModels?: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel }>;
+	tools?: string[];
+	excludeTools?: CreateAgentSessionOptions["excludeTools"];
+	noTools?: CreateAgentSessionOptions["noTools"];
+	customTools?: ToolDefinition[];
+	maxBudgetUsd?: number;
+	maxTurns?: number;
+	fallbackModel?: string;
+	excludeDynamicSystemPromptSections?: boolean;
+	outputSchema?: CreateAgentSessionOptions["outputSchema"];
+}
+
+/**
+ * Create an AgentSession from previously created services.
+ *
+ * This keeps session creation separate from service creation so callers can
+ * resolve model, thinking, tools, and other session inputs against the target
+ * cwd before constructing the session.
+ */
+export async function createAgentSessionFromServices(
+	options: CreateAgentSessionFromServicesOptions,
+): Promise<CreateAgentSessionResult> {
+	return createAgentSession({
+		cwd: options.services.cwd,
+		agentDir: options.services.agentDir,
+		modelRuntime: options.services.modelRuntime,
+		settingsManager: options.services.settingsManager,
+		resourceLoader: options.services.resourceLoader,
+		sessionManager: options.sessionManager,
+		model: options.model,
+		thinkingLevel: options.thinkingLevel,
+		scopedModels: options.scopedModels,
+		tools: options.tools,
+		excludeTools: options.excludeTools,
+		noTools: options.noTools,
+		customTools: options.customTools,
+		outputSchema: options.outputSchema,
+		sessionStartEvent: options.sessionStartEvent,
+		maxBudgetUsd: options.maxBudgetUsd,
+		maxTurns: options.maxTurns,
+		fallbackModel: options.fallbackModel,
+		excludeDynamicSystemPromptSections: options.excludeDynamicSystemPromptSections,
+	});
 }

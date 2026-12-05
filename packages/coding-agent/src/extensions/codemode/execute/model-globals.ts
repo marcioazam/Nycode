@@ -12,7 +12,8 @@ import type {
 	Usage,
 } from "@nycode/ai";
 import type { CodemodeTool } from "@nycode/codemode";
-import { CODEMODE_DOCS_PATH, type CodemodeModelRuntime, type CodemodeNestedCall } from "../tool.ts";
+import type { CodemodeModelRuntime, CodemodeNestedCall } from "../tool.ts";
+import { CODEMODE_DOCS_PATH } from "./declarations.ts";
 import { ERROR_PREVIEW_CHARS, truncateText } from "./output.ts";
 
 /** `models.classify()` and `models.generateImages()` calls one script may have in flight; `Promise.all` over many items queues the rest. */

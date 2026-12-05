@@ -22,9 +22,9 @@ import type { AgentSession } from "../../core/agent-session/agent-session.ts";
 import type { AgentSessionRuntime } from "../../core/agent-session/agent-session-runtime.ts";
 import {
 	type CreateAgentSessionServicesOptions,
-	createAgentSessionFromServices,
 	createAgentSessionServices,
 } from "../../core/agent-session/agent-session-services.ts";
+import { createAgentSessionFromServices } from "../../core/agent-session/sdk.ts";
 import type { LoadExtensionsResult } from "../../core/extensions/types.ts";
 import { writeRawStdout } from "../../core/lifecycle/output-guard.ts";
 import { bumpPermissionEpoch } from "../../core/permissions/bypass-state.ts";

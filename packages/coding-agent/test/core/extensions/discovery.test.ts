@@ -4,6 +4,11 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { discoverAndLoadExtensions } from "../../../src/core/extensions/loader.ts";
+import { registerCodingAgentVirtualModule } from "../../../src/core/extensions/module-loading/virtual-modules.ts";
+import * as codingAgentNamespace from "../../../src/index.ts";
+
+// The process entries do this registration (cli/run.ts, rpc-entry.ts); the test bypasses them.
+registerCodingAgentVirtualModule(codingAgentNamespace);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 

@@ -40,9 +40,9 @@ import {
 import {
 	type AgentSessionRuntimeDiagnostic,
 	type CreateAgentSessionServicesOptions,
-	createAgentSessionFromServices,
 	createAgentSessionServices,
 } from "./core/agent-session/agent-session-services.ts";
+import { createAgentSessionFromServices } from "./core/agent-session/sdk.ts";
 import { formatNoModelsAvailableMessage } from "./core/auth/auth-guidance.ts";
 import { AuthStorage, InMemoryAuthStorageBackend } from "./core/auth/auth-storage.ts";
 import { attachBgSession } from "./core/background-sessions/client.ts";

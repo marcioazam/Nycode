@@ -477,9 +477,10 @@ export {
 } from "./extensions/accounts/config.ts";
 // apply_patch tool (OpenCode audit finding 17), for the edit-format eval
 export { createApplyPatchTool } from "./extensions/apply-patch/tool.ts";
+export type { CodemodeStoreEntryData } from "./extensions/codemode/execute/store.ts";
 // Built-in extensions. The CLI loads them; SDK sessions add them to their extension factories.
 export { type CodemodeExtensionOptions, createCodemodeExtension } from "./extensions/codemode/index.ts";
-export type { CodemodeStoreEntryData, CodemodeToolDetails } from "./extensions/codemode/tool.ts";
+export type { CodemodeToolDetails } from "./extensions/codemode/tool.ts";
 // Hashline edit format (audit finding 13), for the edit-format eval
 export { applyLineEdit, formatTagged, type LineEdit, lineTag } from "./extensions/hashline-edit/hashline.ts";
 export { builtInExtensions } from "./extensions/index.ts";

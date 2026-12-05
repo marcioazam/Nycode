@@ -8,10 +8,10 @@ import {
 	AgentSessionRuntime,
 	type AgentSessionServices,
 	type CreateAgentSessionRuntimeFactory,
-	createAgentSessionFromServices,
 	createAgentSessionRuntime,
 	createAgentSessionServices,
 } from "../../../../src/core/agent-session/agent-session-runtime.ts";
+import { createAgentSessionFromServices } from "../../../../src/core/agent-session/sdk.ts";
 import { AuthStorage } from "../../../../src/core/auth/auth-storage.ts";
 import { MissingSessionCwdError } from "../../../../src/core/session/session-cwd.ts";
 import { SessionManager } from "../../../../src/core/session/session-manager.ts";

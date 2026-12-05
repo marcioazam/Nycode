@@ -6,10 +6,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { AgentSession } from "../../../../src/core/agent-session/agent-session.ts";
 import {
 	type CreateAgentSessionRuntimeFactory,
-	createAgentSessionFromServices,
 	createAgentSessionRuntime,
 	createAgentSessionServices,
 } from "../../../../src/core/agent-session/agent-session-runtime.ts";
+import { createAgentSessionFromServices } from "../../../../src/core/agent-session/sdk.ts";
 import { AuthStorage } from "../../../../src/core/auth/auth-storage.ts";
 import { ModelRuntime } from "../../../../src/core/models/model-runtime.ts";
 import { SessionManager } from "../../../../src/core/session/session-manager.ts";

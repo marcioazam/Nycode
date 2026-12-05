@@ -3,7 +3,14 @@
  */
 
 import type { SessionEntry } from "../../../core/session/session-manager.ts";
-import { CODEMODE_STORE_ENTRY_TYPE, type CodemodeStoreEntryData } from "../tool.ts";
+
+/** Custom entry type holding one script's `store()` writes: {@link CodemodeStoreEntryData}. */
+export const CODEMODE_STORE_ENTRY_TYPE = "codemode-store";
+
+export interface CodemodeStoreEntryData {
+	set: Record<string, unknown>;
+	delete: string[];
+}
 
 function isStoreEntryData(data: unknown): data is CodemodeStoreEntryData {
 	if (typeof data !== "object" || data === null || Array.isArray(data)) return false;

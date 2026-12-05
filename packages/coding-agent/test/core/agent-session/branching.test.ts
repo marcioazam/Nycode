@@ -16,10 +16,10 @@ import type { AgentSession } from "../../../src/core/agent-session/agent-session
 import {
 	type AgentSessionRuntime,
 	type CreateAgentSessionRuntimeFactory,
-	createAgentSessionFromServices,
 	createAgentSessionRuntime,
 	createAgentSessionServices,
 } from "../../../src/core/agent-session/agent-session-runtime.ts";
+import { createAgentSessionFromServices } from "../../../src/core/agent-session/sdk.ts";
 import { AuthStorage } from "../../../src/core/auth/auth-storage.ts";
 import { SessionManager } from "../../../src/core/session/session-manager.ts";
 import { API_KEY } from "../../session-builders/session-builders.ts";

@@ -5,10 +5,10 @@ import { fauxAssistantMessage, registerFauxProvider } from "@nycode/ai/compat";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	type CreateAgentSessionRuntimeFactory,
-	createAgentSessionFromServices,
 	createAgentSessionRuntime,
 	createAgentSessionServices,
 } from "../../../../src/core/agent-session/agent-session-runtime.ts";
+import { createAgentSessionFromServices } from "../../../../src/core/agent-session/sdk.ts";
 import { AuthStorage } from "../../../../src/core/auth/auth-storage.ts";
 import { SessionManager } from "../../../../src/core/session/session-manager.ts";
 import type { ExtensionAPI } from "../../../../src/index.ts";

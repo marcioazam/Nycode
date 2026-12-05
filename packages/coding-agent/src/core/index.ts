@@ -12,9 +12,7 @@ export {
 export {
 	type AgentSessionRuntimeDiagnostic,
 	type AgentSessionServices,
-	type CreateAgentSessionFromServicesOptions,
 	type CreateAgentSessionServicesOptions,
-	createAgentSessionFromServices,
 	createAgentSessionServices,
 } from "./agent-session/agent-session-services.ts";
 export type {
@@ -25,6 +23,7 @@ export type {
 	PromptOptions,
 	SessionStats,
 } from "./agent-session/agent-session-types.ts";
+export { type CreateAgentSessionFromServicesOptions, createAgentSessionFromServices } from "./agent-session/sdk.ts";
 export type { CompactionResult } from "./compaction/index.ts";
 export { createEventBus, type EventBus, type EventBusController } from "./event-bus.ts";
 export { type BashExecutorOptions, type BashResult, executeBashWithOperations } from "./exec/bash-executor.ts";

@@ -18,6 +18,7 @@ import { hoistNestedImages, payloadPrelude, preflightPayloads } from "../../core
 import { callKey, SPECULATIVE_TOOLS, speculate, speculationHost } from "../../core/codemode/speculation.ts";
 import type { ExtensionToolContext } from "../../core/extensions/types.ts";
 import { combineUsage } from "../../core/session/usage-totals.ts";
+import { getCodemodeCallableTools, toCodemodeDeclaration } from "./execute/declarations.ts";
 import { createDiscoveryGlobals } from "./execute/discovery-globals.ts";
 import { createModelGlobals } from "./execute/model-globals.ts";
 import {
@@ -34,7 +35,7 @@ import {
 	truncateText,
 	valueText,
 } from "./execute/output.ts";
-import { readCodemodeStore } from "./execute/store.ts";
+import { CODEMODE_STORE_ENTRY_TYPE, readCodemodeStore } from "./execute/store.ts";
 import {
 	CODEMODE_MEMORY_LIMIT_BYTES,
 	CODEMODE_WORKER_WAIT_MS,
@@ -44,15 +45,7 @@ import {
 	reserveCodemodeWorker,
 } from "./execute/worker-pool.ts";
 import { blankLiterals, codemodePrecheckEnabled, precheckToolReads } from "./precheck.ts";
-import {
-	CODEMODE_STORE_ENTRY_TYPE,
-	type CodemodeNestedCall,
-	type CodemodeToolDetails,
-	type CodemodeToolInput,
-	type CodemodeToolOptions,
-	getCodemodeCallableTools,
-	toCodemodeDeclaration,
-} from "./tool.ts";
+import type { CodemodeNestedCall, CodemodeToolDetails, CodemodeToolInput, CodemodeToolOptions } from "./tool.ts";
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);

@@ -4,13 +4,11 @@ import { join } from "node:path";
 import { getModel } from "@nycode/ai/compat";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-	createAgentSessionFromServices,
-	createAgentSessionServices,
-} from "../../../../../src/core/agent-session/agent-session-services.ts";
+import { createAgentSessionServices } from "../../../../../src/core/agent-session/agent-session-services.ts";
 import {
 	type CreateAgentSessionOptions,
 	createAgentSession,
+	createAgentSessionFromServices,
 	type InlineExtension,
 } from "../../../../../src/core/agent-session/sdk.ts";
 import { DefaultResourceLoader } from "../../../../../src/core/resources/resource-loader.ts";

@@ -7,7 +7,7 @@ import type { TSchema } from "typebox";
 import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "../../../core/extensions/types.ts";
 import { setToolRequiresUserInteraction } from "../../../core/permissions/gate.ts";
 import { MCP_TOOLS_CHANNEL, type McpToolAlias } from "../../_shared/events/mcp-alias.ts";
-import { CODEMODE_TOOL_NAME } from "../../codemode/tool.ts";
+import { CODEMODE_TOOL_NAME } from "../../codemode/execute/declarations.ts";
 import { TOOL_SEARCH_TOOL_NAME } from "../../tool-search/tool.ts";
 import { getMcpToolExposure, type McpExposure } from "../config.ts";
 import type { McpPromptRegistry } from "../features/prompts.ts";
