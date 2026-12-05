@@ -141,7 +141,8 @@ Vi no diff antes do commit, reverti, corrigi o parser e pus o caso no autoteste 
 | `fb48d43cc` | revisão EXT39 pelo orquestrador: `ponytail` (escrita atômica do config, filho só leitura por `disallowedTools` sem as regras, frontmatter); varredura dirigida de `web`, `context-file-imports`, `memory`, `notify` sem achados | testes vermelho→verde, `ponytail` 34 passed, `tsc` 0 |
 | `e270636d4` | revisão EXT40 pelo orquestrador (varredura dirigida; nenhum achado novo; 7 herdados confirmados) | só docs |
 | `97923ea70` | revisões EXT43, EXT45 e EXT46 pelo orquestrador (varredura dirigida das fronteiras: compartilhamento de sessão, temas, RPC/ACP, `fs`, `process`); 1 achado baixo (U02-EXT45-001, `as never` do upstream) | só docs |
-| (este) | revisões EXT41 e EXT44 pelo orquestrador (varredura dirigida; sem achados) | só docs |
+| `7624ec52b` | revisões EXT41 e EXT44 pelo orquestrador (varredura dirigida; sem achados) | só docs |
+| (este) | revisão EXT42 pelo orquestrador (varredura dirigida; sem achados) | só docs |
 
 Cota de Gemini esgotada nas duas contas: acp2 até 2026-12-10T19:27Z, acp com 2% semanais até 2026-12-11T03:52Z (as lanes EXT36, 37, 39 e 40 pararam por cota e deixaram relatórios parciais). As células restantes (EXT36, 37, 39, 40–49, core, AI, chord, durable) esperam as lanes; as re-exportações `// epic-integration:` (plan-mode, subagent core, settings-manager, resource-loader, package-manager) saíram: os 44 importadores apontam para o módulo dono (script `/tmp/epic-unfacade.py`).
 
