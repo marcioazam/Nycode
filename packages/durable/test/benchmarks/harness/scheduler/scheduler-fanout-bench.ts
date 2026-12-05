@@ -3,7 +3,7 @@
  * once, on in-memory storage, so the time is the Harness's and the scheduler's own. Quadratic work shows as four times
  * the time per doubling of `calls`.
  *
- *   node --conditions=source --experimental-strip-types test/benchmarks/harness/scheduler-fanout-bench.ts [calls...]
+ *   node --conditions=source --experimental-strip-types test/benchmarks/harness/scheduler/scheduler-fanout-bench.ts [calls...]
  */
 
 import { createModels } from "@nycode/ai/models";

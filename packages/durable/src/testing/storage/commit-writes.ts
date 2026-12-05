@@ -15,5 +15,6 @@ export async function commitWrites(storage: Storage, writes: readonly StorageWri
 		context,
 	);
 	if (result.kind === "refused") throw result.refused;
-	return stored!;
+	if (stored === undefined) throw new Error("Storage.commit() stored a batch without receiving it");
+	return stored;
 }

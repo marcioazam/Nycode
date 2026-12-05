@@ -127,7 +127,10 @@ export function scansCases(options: StorageConformanceOptions, expect: Expect): 
 			expect(await storage.findLatestHeadMarker(grandchildId, rootFirst, context)).toBeUndefined();
 
 			const activeFirst = await storage.scanEntries(
-				{ conversationId: grandchildId, minEntryId: currentMarker?.head },
+				{
+					conversationId: grandchildId,
+					...(currentMarker?.head === undefined ? {} : { minEntryId: currentMarker.head }),
+				},
 				1,
 				undefined,
 				context,
@@ -135,7 +138,10 @@ export function scansCases(options: StorageConformanceOptions, expect: Expect): 
 			expect(activeFirst.items.map(({ id }) => id)).toEqual([grandchildTail]);
 			expect(activeFirst.next).toBeDefined();
 			const activeSecond = await storage.scanEntries(
-				{ conversationId: grandchildId, minEntryId: currentMarker?.head },
+				{
+					conversationId: grandchildId,
+					...(currentMarker?.head === undefined ? {} : { minEntryId: currentMarker.head }),
+				},
 				1,
 				activeFirst.next,
 				context,
@@ -148,7 +154,7 @@ export function scansCases(options: StorageConformanceOptions, expect: Expect): 
 					await storage.scanEntries(
 						{
 							conversationId: grandchildId,
-							minEntryId: historicalMarker?.head,
+							...(historicalMarker?.head === undefined ? {} : { minEntryId: historicalMarker.head }),
 							maxEntryId: childForkPoint,
 						},
 						10,
@@ -214,9 +220,20 @@ export function scansCases(options: StorageConformanceOptions, expect: Expect): 
 			}
 			type Scan = (order: ScanOrder | undefined, cursor: Cursor | undefined) => Promise<Page<Identified, Cursor>>;
 			const scans: readonly (readonly [Scan, readonly number[]])[] = [
-				[(order, cursor) => storage.scanConversations({ order }, 2, cursor, context), conversationIds],
-				[(order, cursor) => storage.scanTasks({ order }, 2, cursor, context), taskIds],
-				[(order, cursor) => storage.scanSubmissions({ order }, 2, cursor, context), submissionIds],
+				[
+					(order, cursor) =>
+						storage.scanConversations({ ...(order === undefined ? {} : { order }) }, 2, cursor, context),
+					conversationIds,
+				],
+				[
+					(order, cursor) => storage.scanTasks({ ...(order === undefined ? {} : { order }) }, 2, cursor, context),
+					taskIds,
+				],
+				[
+					(order, cursor) =>
+						storage.scanSubmissions({ ...(order === undefined ? {} : { order }) }, 2, cursor, context),
+					submissionIds,
+				],
 			];
 			const all = async (scan: Scan, order: ScanOrder | undefined): Promise<number[]> => {
 				const found: number[] = [];

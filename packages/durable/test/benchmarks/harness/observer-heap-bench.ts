@@ -2,7 +2,7 @@
  * Conversation observer heap benchmark (ERNDL-1289, D92, D95): what the Harness keeps per `observeConversation()`
  * observer whose caller keeps only the observation's `detach`, as Chord's `self.follow` does.
  *
- *   node --conditions=source --experimental-strip-types test/observer-heap-bench.ts
+ *   node --conditions=source --experimental-strip-types test/benchmarks/harness/observer-heap-bench.ts
  *
  * One process (started with `--expose-gc --no-flush-bytecode`: V8's bytecode flushing hides small growth) on SQLite,
  * so history stays out of the heap: a root conversation of 50 entries, 1,000 observers of it with the default window

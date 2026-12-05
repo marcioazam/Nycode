@@ -31,7 +31,14 @@ const Work = defineTask<null, { phase: "work" }, null>({
 	phases: {
 		work: async (_task, runtime, ctx) =>
 			runtime.commit(async (tx) => {
-				(await tx.doc(UsageDoc, runtime.conversationId)).tools.bench = { input: 1 } as never;
+				(await tx.doc(UsageDoc, runtime.conversationId)).tools.bench = {
+					input: 1,
+					output: 0,
+					cacheRead: 0,
+					cacheWrite: 0,
+					totalTokens: 1,
+					cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+				};
 				return { status: "terminal", outcome: { status: "completed", result: null } };
 			}, ctx),
 	},

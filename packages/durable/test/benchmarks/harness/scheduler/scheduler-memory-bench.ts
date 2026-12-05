@@ -4,7 +4,7 @@
  * index sizes and the bytes live objects retain (from heap snapshots) once all cycles ended, then the storage reads a later message into an old subagent
  * conversation costs. On SQLite, so durable history stays out of the heap.
  *
- *   node --conditions=source --experimental-strip-types test/benchmarks/harness/scheduler-memory-bench.ts [cycles...]
+ *   node --conditions=source --experimental-strip-types test/benchmarks/harness/scheduler/scheduler-memory-bench.ts [cycles...]
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

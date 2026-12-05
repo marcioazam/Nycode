@@ -69,6 +69,7 @@ export type StorageBenchmarkDataset = {
 function task(id: TaskId<JsonValue>, index: number): StoredTask {
 	const statuses = ["pending", "running", "terminal"] as const;
 	const status = statuses[index % statuses.length];
+	if (status === undefined) throw new Error("Internal error: benchmark status index outside its constant table");
 	const common = {
 		id,
 		conversationId: ROOT_CONVERSATION_ID,

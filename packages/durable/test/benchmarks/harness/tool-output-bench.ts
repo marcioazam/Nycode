@@ -249,7 +249,7 @@ async function runScenario(scenario: Scenario): Promise<Metrics> {
 			commitP99Ms: round(latencies[Math.floor(latencies.length * 0.99)] ?? 0),
 			...metrics,
 			peakRssMiB: Math.round(process.resourceUsage().maxRSS / 1024),
-			heapAfterGcMiB: gc === undefined ? undefined : Math.round(process.memoryUsage().heapUsed / 2 ** 20),
+			...(gc === undefined ? {} : { heapAfterGcMiB: Math.round(process.memoryUsage().heapUsed / 2 ** 20) }),
 		};
 	} finally {
 		await rm(directory, { recursive: true, force: true });

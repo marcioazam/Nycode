@@ -8,7 +8,7 @@
  * every 5 ms and at each commit; after a GC once the run settles, after `waitForIdle()`, and after reopening; all over
  * the heap after a GC before opening), the number of nested task records, and the size of the largest one.
  *
- *   node --conditions=source --experimental-strip-types --expose-gc test/benchmarks/harness/nested-images-bench.ts [count]
+ *   node --conditions=source --experimental-strip-types --expose-gc test/benchmarks/harness/nested/nested-images-bench.ts [count]
  */
 
 import { randomBytes } from "node:crypto";
@@ -20,6 +20,7 @@ import { createModels } from "@nycode/ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@nycode/ai/providers/faux";
 import { BACKGROUND_CONTEXT as context } from "@nycode/chord/context";
 import { arr, lit, num, obj, opt, str } from "@nycode/schema";
+import { idFromNumber } from "../../../../src/ids.ts";
 import {
 	createRegistry,
 	defineExtension,
@@ -128,7 +129,8 @@ function registryFor(scenario: Scenario, probe: Probe) {
 					const input = (await api.getTask(api.taskId, callContext))?.input as ToolTaskInput | undefined;
 					if (input?.kind !== "nested") throw new Error("classify resolves references only as a nested call");
 					// Results are keyed by call key, which the referenced call's input carries.
-					const source = (await api.getTask(image.source.taskId as TaskId, callContext))?.input as ToolTaskInput;
+					const source = (await api.getTask(idFromNumber<TaskId>(image.source.taskId), callContext))
+						?.input as ToolTaskInput;
 					if (source.kind !== "nested") throw new Error("A reference names a nested call");
 					const stored = await api.snapshot(NestedCallDoc, input.parent, source.key, callContext);
 					const block = stored?.result?.structuredOutput as ImageContent | undefined;

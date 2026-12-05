@@ -51,6 +51,7 @@ describe("Durable provider session cache e2e", () => {
 		"reuses the Codex prompt cache across Durable turns",
 		{ retry: 2, timeout: 120_000 },
 		async () => {
+			if (codexToken === undefined) throw new Error("unreachable: the case is skipped without a Codex token");
 			const base = builtinModels();
 			const forwarded: string[] = [];
 			const models = new Proxy(base, {

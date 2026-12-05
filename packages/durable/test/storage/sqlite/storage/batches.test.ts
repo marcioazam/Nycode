@@ -3,6 +3,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import type { SqliteDatabase, SqliteValue } from "@nycode/chord/sqlite";
 import { describe, expect, it } from "vitest";
 import { SqliteStorage as SqliteStorageClass } from "../../../../src/storage/sqlite/index.ts";
@@ -11,7 +12,7 @@ import type { StorageWrite } from "../../../../src/storage/types.ts";
 import { commitWrites } from "../../../../src/testing/storage/commit-writes.ts";
 import type { ConversationId, DocumentCreate, DocumentId, EntryId } from "../../../../src/types.ts";
 import { ROOT_CONVERSATION_ID } from "../../../../src/types.ts";
-import { context, openStorages, tempDirectories } from "./storage-test-support.ts";
+import { context, createSqliteStorage, openStorages, tempDirectories } from "./storage-test-support.ts";
 
 describe("SqliteStorage batches", () => {
 	/** `database` whose transactions' `get` and `all` calls fail where `fail` returns a failure for the call. */
@@ -114,6 +115,61 @@ describe("SqliteStorage batches", () => {
 			expect(await storage.conversation(childId, context)).toBeUndefined();
 		});
 	}
+
+	it("rejects the whole call when a copy source's stored base is missing", async () => {
+		// Copying must refuse an invalid source, but missing stored revisions are corruption: the transaction's
+		// outcome is unknown and the batches before the copy must roll back instead of committing as a refusal prefix.
+		const { storage, path } = await createSqliteStorage();
+		await commitWrites(storage, [{ type: "conversation", value: { id: ROOT_CONVERSATION_ID } }], context);
+		const sourceId = await storage.mintId<DocumentId>();
+		const record = (id: DocumentId, conversationId: ConversationId): DocumentCreate => ({
+			id,
+			kind: "corrupt.copy",
+			scope: { kind: "conversation", conversationId },
+			history: "rewindable",
+			fork: "asOf",
+		});
+		await commitWrites(
+			storage,
+			[
+				{
+					type: "document.create",
+					record: record(sourceId, ROOT_CONVERSATION_ID),
+					content: { kind: "base", version: 1, value: { n: 1 } },
+				},
+			],
+			context,
+		);
+		const database = new DatabaseSync(path);
+		try {
+			database.prepare("DELETE FROM document_revisions WHERE document_id = ?").run(sourceId);
+		} finally {
+			database.close();
+		}
+
+		const childId = await storage.mintId<ConversationId>();
+		const copyId = await storage.mintId<DocumentId>();
+		const receipts: number[] = [];
+		await expect(
+			storage.commit(
+				[
+					[{ type: "conversation", value: { id: childId } }],
+					[
+						{
+							type: "document.copy",
+							record: record(copyId, childId),
+							source: { id: sourceId, at: "current" },
+						},
+					],
+				],
+				(index) => receipts.push(index),
+				context,
+			),
+		).rejects.toThrow(`Document ${sourceId} is missing a required base`);
+		expect(receipts).toEqual([]);
+		expect(await storage.conversation(childId, context)).toBeUndefined();
+		expect(await storage.document(copyId, "current", context)).toBeUndefined();
+	});
 
 	/** How a check's read of record types fails in the database. */
 	const failures: Record<string, () => Promise<never>> = {

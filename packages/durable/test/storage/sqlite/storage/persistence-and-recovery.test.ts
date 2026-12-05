@@ -4,7 +4,8 @@ import { mkdtemp, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { JsonValue } from "@nycode/chord/json";
+import { copyJson, type JsonValue } from "@nycode/chord/json";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { COUNTS_COMPILES, compileCounting } from "../../../../../chord/test/sqlite/fake-durable-object-storage.ts";
 import { idFromNumber } from "../../../../src/ids.ts";
@@ -136,6 +137,38 @@ describe("Pico SqliteStorage", () => {
 		}
 		await expect(storage.document(id, "current", context)).rejects.toThrow(
 			`Document ${id} is missing a required base`,
+		);
+	});
+
+	it("round-trips arbitrary JSON document values through SQL serialization", async () => {
+		const { storage } = await createSqliteStorage();
+		await createRoot(storage);
+		await fc.assert(
+			fc.asyncProperty(
+				fc.dictionary(fc.string({ maxLength: 20 }), fc.jsonValue({ maxDepth: 3 }), { maxKeys: 8 }),
+				async (value) => {
+					// Canonicalize as JSON first: JSON cannot represent negative zero. `copyJson` then proves the
+					// generated tree is strict JSON without a cast.
+					const input = copyJson(JSON.parse(JSON.stringify(value)));
+					if (typeof input !== "object" || input === null || Array.isArray(input)) {
+						throw new Error("Internal error: the document property generator produced no object");
+					}
+					const id = await storage.mintId<DocumentId>();
+					await commitWrites(
+						storage,
+						[
+							{
+								type: "document.create",
+								record: { id, kind: "json.property", scope: { kind: "session" }, key: `${id}` },
+								content: { kind: "base", version: 1, value: input },
+							},
+						],
+						context,
+					);
+					expect((await storage.document(id, "current", context))?.value).toEqual(input);
+				},
+			),
+			{ numRuns: 40 },
 		);
 	});
 

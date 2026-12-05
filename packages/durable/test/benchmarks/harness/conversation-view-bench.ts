@@ -21,7 +21,17 @@ import { promisify } from "node:util";
 import { createModels } from "@nycode/ai/models";
 import type { Context } from "@nycode/chord/context";
 import { BACKGROUND_CONTEXT as context } from "@nycode/chord/context";
-import { type Conversation, createRegistry, type EntryId, Harness, LiveDoc, type Storage } from "../../../src/index.ts";
+import { idFromNumber } from "../../../src/ids.ts";
+import {
+	type CompactionResult,
+	type Conversation,
+	createRegistry,
+	type EntryId,
+	Harness,
+	LiveDoc,
+	type Storage,
+	type TaskId,
+} from "../../../src/index.ts";
 import { openNodeSqliteStorage } from "../../../src/storage/sqlite/node.ts";
 import { openStoreStorage } from "../../storage/store/store-storage-support.ts";
 
@@ -176,7 +186,7 @@ async function run(scenario: Scenario): Promise<Record<string, number>> {
 			for (let index = 0; index < scenario.commits; index++) {
 				await root.commit(async (tx) => {
 					(await tx.doc(LiveDoc, root.id)).compactionFailure = {
-						taskId: 1 as never,
+						taskId: idFromNumber<TaskId<CompactionResult>>(1),
 						trigger: "manual",
 						error: `${index}`,
 					};

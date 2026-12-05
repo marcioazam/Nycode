@@ -83,6 +83,9 @@ const isAliveAt = (record: DocumentRecord, at: DocumentPoint): boolean => {
 /** Whether a database call of the checks failed, whatever it threw or rejected with. */
 type CheckCalls = { failed: boolean };
 
+/** A copy refused for its requested source, as opposed to corruption or a driver failure of the read. */
+class DocumentCopyRefusal extends Error {}
+
 /**
  * `executor`, setting `calls.failed` when one of its calls throws, synchronously (a synchronous driver) or by
  * rejecting, with any value: then a failing check is the database's, not one of Durable's own.
@@ -233,7 +236,7 @@ export class SqliteStorage implements Storage {
 		try {
 			await this.resolveCopies(watchCalls(transaction, calls), actions);
 		} catch (error) {
-			if (calls.failed) throw error;
+			if (calls.failed || !(error instanceof DocumentCopyRefusal)) throw error;
 			return { kind: "refused", refused: error };
 		}
 		return { kind: "checked", actions };
@@ -713,23 +716,29 @@ export class SqliteStorage implements Storage {
 			const { copy, create } = action;
 			// Staging sets a copy's creation with its source.
 			if (copy === undefined || create === undefined) continue;
+			const rejection = (cause: unknown): DocumentCopyRefusal =>
+				new DocumentCopyRefusal(`Document copy ${id} was rejected`, { cause });
+			let stored: StoredDocument | undefined;
 			try {
-				const stored = await this.materializeDocument(executor, copy.id, copy.at);
-				if (stored === undefined) throw new Error(`Fork source document ${copy.id} cannot be read`);
-				if (
-					stored.record.scope.kind !== "conversation" ||
-					create.scope.kind !== "conversation" ||
-					stored.record.kind !== create.kind ||
-					stored.record.key !== create.key ||
-					stored.record.history !== create.history ||
-					stored.record.fork !== create.fork
-				) {
-					throw new Error(`Fork source document ${copy.id} does not match the copied record`);
-				}
-				action.content = { kind: "base", version: stored.version, value: stored.value };
+				stored = await this.materializeDocument(executor, copy.id, copy.at);
 			} catch (error) {
-				throw new Error(`Document copy ${id} was rejected`, { cause: error });
+				// A point the source does not retain is a bad copy request; missing revisions, broken JSON and bad
+				// operations are stored corruption and must reject the transaction instead of refusing its batch.
+				if (error instanceof StorageRequestError) throw rejection(error);
+				throw error;
 			}
+			if (stored === undefined) throw rejection(new Error(`Fork source document ${copy.id} cannot be read`));
+			if (
+				stored.record.scope.kind !== "conversation" ||
+				create.scope.kind !== "conversation" ||
+				stored.record.kind !== create.kind ||
+				stored.record.key !== create.key ||
+				stored.record.history !== create.history ||
+				stored.record.fork !== create.fork
+			) {
+				throw rejection(new Error(`Fork source document ${copy.id} does not match the copied record`));
+			}
+			action.content = { kind: "base", version: stored.version, value: stored.value };
 		}
 	}
 
