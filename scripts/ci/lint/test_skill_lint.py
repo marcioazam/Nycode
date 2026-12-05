@@ -102,6 +102,22 @@ class SkillLintTest(unittest.TestCase):
         self.assertEqual(skill_lint.main([gone]), 1)
         self.assertEqual(skill_lint.main(["--allow-missing", str(self.root)]), 1)
 
+    def test_existing_empty_root_fails_even_when_another_root_has_skills(self) -> None:
+        full = self.root / "full"
+        empty = self.root / "empty"
+        empty.mkdir()
+        make(full, "ok-skill", "ok-skill", GOOD_DESC)
+        self.assertEqual(skill_lint.main([str(full), str(empty)]), 1)
+
+    def test_missing_root_fails_even_when_another_root_has_skills(self) -> None:
+        full = self.root / "full"
+        make(full, "ok-skill", "ok-skill", GOOD_DESC)
+        missing = self.root / "missing"
+        self.assertEqual(skill_lint.main([str(full), str(missing)]), 1)
+        self.assertEqual(
+            skill_lint.main(["--allow-missing", str(full), str(missing)]), 0
+        )
+
     def test_main_exit_codes(self) -> None:
         make(self.root, "ok-skill", "ok-skill", GOOD_DESC)
         self.assertEqual(skill_lint.main([str(self.root)]), 0)
@@ -172,6 +188,17 @@ class StructureChangedTest(unittest.TestCase):
                 "packages/agent/src/agent.ts: 900 lines > 800",
             ],
         )
+
+    def test_loose_bench_suites_files_follow_the_normal_limits(self) -> None:
+        """Only task payloads under repo/hidden/oracle are data; loose bench/suites code is linted."""
+        self.write("bench/suites/loose.py", 801)
+        self.write("bench/suites/s1/task/repo/payload.py", 900)
+        out = structure_changed.check(
+            self.root,
+            ["bench/suites/loose.py", "bench/suites/s1/task/repo/payload.py"],
+            self.suffixes,
+        )
+        self.assertEqual(out, ["bench/suites/loose.py: 801 lines > 800"])
 
     def test_generated_catalog_and_benchmark_data_are_excluded(self) -> None:
         self.write("packages/ai/src/models.generated.ts", 5000)

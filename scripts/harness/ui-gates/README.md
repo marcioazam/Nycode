@@ -37,7 +37,7 @@ Nycode tenta carregar e a sessão cai antes de abrir. Use um diretório só com 
 | 9 check-instructions | removido: migra na F8 (R15) |
 | 10–12 pilha de patches | removidos: o código agora é fonte (F5/F6); a prova é o próprio git |
 | 13 `nycode -p` sem aviso | binário do repo com HOME e agent dir isolados, offline: `--mode rpc` + `get_commands` responde com sucesso e stderr vazio (sem modelo) |
-| 14 manifesto inalterado | `git status --porcelain` igual antes e depois do gate |
+| 14 manifesto inalterado | `tree_digest` igual antes e depois do gate: status NUL-delimitado, diffs binários staged/unstaged e conteúdo dos não rastreados |
 
 `terminal-sota/gate.sh`
 
@@ -54,6 +54,3 @@ Nycode tenta carregar e a sessão cai antes de abrir. Use um diretório só com 
 
 `terminal-sota/e2e.sh`: mesmos 8 passos, apontando para o binário do repo, com HOME, agent dir, sessões e repositório
 git em `mktemp`.
-
-Enquanto a extensão `ui`, `transcript-rendering` e o tema não estiverem no core (ramo `mig/f7-ui`), os checks que dependem deles
-falham com "esperado: falta F7 ui".

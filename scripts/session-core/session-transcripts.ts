@@ -24,10 +24,7 @@ function extractTextContent(content: string | Array<{ type: string; text?: strin
 	if (typeof content === "string") return content;
 	if (!Array.isArray(content)) return "";
 
-	return content
-		.filter((c) => c.type === "text" && c.text)
-		.map((c) => c.text!)
-		.join("\n");
+	return content.flatMap((c) => (c.type === "text" && typeof c.text === "string" ? [c.text] : [])).join("\n");
 }
 
 function parseSession(filePath: string): string[] {

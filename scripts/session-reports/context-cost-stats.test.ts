@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { encodeSessionDir } from "../session-core/cost.ts";
 
 const SCRIPT_PATH = resolve(fileURLToPath(new URL("./context-cost-stats.ts", import.meta.url)));
 const T0 = Date.parse("2026-12-01T10:00:00.000Z");
@@ -161,6 +162,23 @@ test("an edit between two reads of a file is not a repeated read, and a session 
 		assert.deepEqual(report.reads, { reads: 2, repeated: 0, repeatedChars: 0 });
 		assert.equal(report.usage["usage entries: subagent"].cost, 0.3);
 		assert.equal(report.usage["subagent results"], undefined);
+	} finally {
+		rmSync(dir, { recursive: true });
+	}
+});
+
+
+test("finds sessions of one cwd in the hashed SessionManager directory", () => {
+	// Regression test: SessionManager writes sessions under `--<slug>-<sha256_12>--` (cost.ts encodeSessionDir);
+	// the single-cwd lookup only read the legacy `--<slug>--` dir and reported zero sessions.
+	const dir = mkdtempSync(join(tmpdir(), "nycode-context-cost-"));
+	try {
+		const sessionDir = join(dir, encodeSessionDir("/proj/demo"));
+		mkdirSync(sessionDir, { recursive: true });
+		writeFileSync(join(sessionDir, "s1.jsonl"), `${SESSION.map((entry) => JSON.stringify(entry)).join("\n")}\n`);
+		const report = JSON.parse(run(["--cwd", "/proj/demo", "--json"], dir));
+		assert.equal(report.sessions, 1);
+		assert.equal(report.turns, 4);
 	} finally {
 		rmSync(dir, { recursive: true });
 	}

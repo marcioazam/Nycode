@@ -131,7 +131,8 @@ function nycodeUserAgentVersion(userAgent: string): string | undefined {
 	let index = prefix.length;
 	const versionStart = index;
 	while (index < userAgent.length) {
-		const character = userAgent[index];
+		// charAt, not userAgent[index]: index is bounded by the loop condition, and charAt types the result string.
+		const character = userAgent.charAt(index);
 		if (character === "(" || character === ")" || isUserAgentSpace(character)) break;
 		index += 1;
 	}

@@ -1,5 +1,8 @@
 # L13B: scripts/ raiz (a-f) e plano de layout de scripts/
 
+> **MERGED (2026-12-04):** esta lane foi fundida em `13c-scripts-root-g-z-fork.md` (agora cobre L13B+L13C,
+prefixo `U13BC`), porque o reagrupamento de `scripts/` em subdiretórios por conceito invalidou a divisão a-f/g-z.
+
 Lane L13B, prefixo de achados `U13B`. Branch `epic/codebase-review-2026-12-01`, HEAD inicial `6fe7959d`.
 Escopo próprio: arquivos de código diretamente em `scripts/` cujo nome começa com a-f (32 arquivos, 5261 linhas
 com o JSON de baseline), mais `scripts/biome/` e `scripts/fixtures/`. Fora do escopo: g-z e `scripts/fork` (L13C),

@@ -73,7 +73,7 @@ const BUDGETS = {
 	"packages/mcp": {
 		// The config schema's builders load only through ./config-schema: the root imports its types, never its values.
 		// The root's 18 files: the client, its transports and protocol, the config validator, and the tool helpers.
-		// nycode: plus the fork's transports/redirect.ts (same-origin redirects) and server-stdio.ts, 20 in all.
+		// nycode: plus the fork's transports/http/same-origin-fetch.ts (same-origin redirects) and server-stdio.ts, 20 in all.
 		// Epic merge 2026-12-04 (ADR-0035): the file-split rule spread the same code over more files; budgets recounted, bytes reached compared with main (175 KB on main, 183 KB here).
 		".": { maxFiles: 25, forbid: ["packages/schema/src/", "mcp/src/config-schema.ts"] },
 	},

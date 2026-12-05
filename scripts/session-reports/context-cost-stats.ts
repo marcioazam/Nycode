@@ -18,6 +18,7 @@ import {
 } from "../../packages/coding-agent/src/core/compaction/pruning/microcompact.ts";
 import { planToolResultPrune } from "../../packages/coding-agent/src/core/compaction/pruning/head-tail-prune.ts";
 import { findShakeTargets, shakeNotice } from "../../packages/coding-agent/src/core/compaction/pruning/read-supersede-and-shake.ts";
+import { findMatchingSessionFiles } from "../session-core/cost.ts";
 import type { SessionProjection } from "../../packages/coding-agent/src/core/session/session-manager.ts";
 import { SETTINGS_DEFAULTS } from "../../packages/coding-agent/src/core/settings/settings-defaults.ts";
 import type { SessionEntry } from "../../packages/coding-agent/src/core/session/session-manager.ts";
@@ -99,14 +100,18 @@ if (!Number.isInteger(days) || days <= 0) throw new Error("--days must be a posi
 const sessionsBase = resolve(option("--sessions-base") ?? join(homedir(), ".nycode/agent/sessions"));
 const cwd = resolve(option("--cwd") ?? process.cwd());
 if (!existsSync(sessionsBase)) throw new Error(`Sessions directory not found: ${sessionsBase}`);
-const sessionDirs = args.includes("--all-cwds")
-	? readdirSync(sessionsBase).map((name) => join(sessionsBase, name))
-	: [join(sessionsBase, `--${cwd.replace(/^\//, "").replace(/\//g, "-")}--`)];
+// --all-cwds walks every session directory; one cwd uses the same lookup as cost.ts and stats.ts (hashed and
+// legacy dirs, plus any session whose header names this cwd). The legacy-only lookup missed every session written
+// after SessionManager moved to hashed `--<slug>-<sha256_12>--` directories.
 const cutoff = Date.now() - days * 86_400_000;
-const files = sessionDirs
-	.filter((dir) => existsSync(dir) && statSync(dir).isDirectory())
-	.flatMap((dir) => readdirSync(dir).map((name) => join(dir, name)))
-	.filter((file) => file.endsWith(".jsonl") && statSync(file).mtimeMs >= cutoff);
+const files = (
+	args.includes("--all-cwds")
+		? readdirSync(sessionsBase)
+				.map((name) => join(sessionsBase, name))
+				.filter((dir) => existsSync(dir) && statSync(dir).isDirectory())
+				.flatMap((dir) => readdirSync(dir).map((name) => join(dir, name)))
+		: findMatchingSessionFiles(sessionsBase, cwd).files
+).filter((file) => file.endsWith(".jsonl") && statSync(file).mtimeMs >= cutoff);
 
 const usageBySource = new Map<string, Sum>();
 const missesByCause = new Map<string, MissSum>();
