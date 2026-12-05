@@ -1,6 +1,5 @@
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import * as net from "node:net";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -31,7 +30,8 @@ let sessionFile: string;
 let activeDaemons: BgDaemonServer[] = [];
 
 beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "nyc-bgh-"));
+	// /tmp, not tmpdir(): the control socket path must fit sun_path (108 bytes on Linux) under a nested TMPDIR.
+	root = mkdtempSync(join("/tmp", "nyc-bgh-"));
 	agentDir = join(root, "ag");
 	mkdirSync(agentDir, { recursive: true });
 	sessionFile = join(root, "s.jsonl");

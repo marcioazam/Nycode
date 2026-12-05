@@ -136,7 +136,8 @@ test('taskTitle: first line, sentence cut only when >= 12 chars remain, word-bou
 test("toolLine: Claude verbs, ~ for home, a read range only with offset and limit", () => {
 	const h = homedir();
 	assert.equal(fmt.toolLine("read", { path: `${h}/x.ts`, offset: 80, limit: 140 }), "Read ~/x.ts:80-219");
-	assert.equal(fmt.toolLine("read", { file_path: `${h}2/x.ts`, offset: 5 }), `Read ${h}2/x.ts:5-`);
+	// A wide max: a long HOME (nested TMPDIR) would clip this line, which is not what it checks.
+	assert.equal(fmt.toolLine("read", { file_path: `${h}2/x.ts`, offset: 5 }, 1000), `Read ${h}2/x.ts:5-`);
 	assert.equal(fmt.toolLine("read", { path: "/etc/os-release", limit: 0 }), "Read /etc/os-release");
 	assert.equal(fmt.toolLine("read", { path: "/etc/os-release", offset: 1, limit: 0 }), "Read /etc/os-release:1-");
 	assert.equal(fmt.toolLine("read", { path: "/etc/os-release" }), "Read /etc/os-release");

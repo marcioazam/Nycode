@@ -9,7 +9,6 @@ import {
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -39,8 +38,9 @@ let sessionFile: string;
 let activeDaemons: BgDaemonServer[] = [];
 
 beforeEach(() => {
-	// Keep paths short for Unix domain socket sun_path limit (108 bytes on Linux).
-	root = mkdtempSync(join(tmpdir(), "nyc-bg-"));
+	// /tmp, not tmpdir(): the control socket path must fit sun_path (108 bytes on Linux), and a nested TMPDIR
+	// (./test.sh under a sandbox scratch dir) overflowed it.
+	root = mkdtempSync(join("/tmp", "nyc-bg-"));
 	agentDir = join(root, "ag");
 	mkdirSync(agentDir, { recursive: true });
 	sessionFile = join(root, "s1.jsonl");
