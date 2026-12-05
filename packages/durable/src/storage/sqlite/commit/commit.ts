@@ -5,6 +5,7 @@
 
 import type { SqliteExecutor } from "@nycode/chord/sqlite";
 import type { DocumentCreate, DocumentId, DocumentRecord, Id, Seq } from "../../../types.ts";
+import { isCurrentOnly } from "../../document-rules.ts";
 import type { DocumentContent, StorageWrite } from "../../types.ts";
 import {
 	addressColumnsKey,
@@ -13,7 +14,6 @@ import {
 	type Cell,
 	documentRow,
 	encodeJson,
-	isCurrentOnly,
 	parseJson,
 } from "../schema/rows.ts";
 import type { SqliteSchema } from "../schema/schema.ts";

@@ -1,5 +1,14 @@
 /**
  * Shared diff computation utilities for the edit and similar tools.
+ *
+ * Divergent copy of `packages/coding-agent/src/core/tools/file-mutation/edit-diff.ts`. The copy stays because
+ * neither package may depend on the other: durable is platform-neutral (this module runs in workerd and
+ * browsers) and the coding-agent original imports Node `fs` modules and the TUI diff preview. Extracting a
+ * shared package is an owner decision not yet taken. The divergence, beyond the shared matching core: this
+ * copy has no `replaceAll` in its `Edit` contract, no `missHint` not-found hints, no occurrence line numbers
+ * and no `computeEditsDiff` with encoding detection (UTF-16 decoding); durable's `edit` instead rejects input
+ * that is not valid UTF-8. Fixes to the shared core (`normalizeToLF`, `applyReplacementsToOriginal`, the fuzzy
+ * matching of `applyEditsToNormalizedContent`) must be mirrored in both files.
  */
 
 import * as Diff from "diff";

@@ -56,10 +56,6 @@ export const addressKey = (address: DocumentAddress | DocumentCreate | DocumentR
 	return addressColumnsKey(parts.kind, parts.scopeKind, parts.ownerId, parts.family, parts.keyValue);
 };
 
-/** Whether a document keeps only its current state: its revisions go at each new base and at retirement. */
-export const isCurrentOnly = (record: DocumentRecord): boolean =>
-	record.scope.kind !== "conversation" || record.history === "latest";
-
 /** A document record's `documents` row: id, kind, family, key, scope, owner, created and retired seqs, record. */
 export function documentRow(record: DocumentRecord): Cell[] {
 	const parts = addressParts(record);

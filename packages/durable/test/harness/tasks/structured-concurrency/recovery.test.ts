@@ -105,11 +105,11 @@ describe("recovery", () => {
 		await opened.harness.close(context);
 
 		opened = await openNodes(await openNodeSqliteStorage(path));
-		found.ids.splice(
-			0,
-			found.ids.length,
-			...((await state(opened.harness, parent)) as unknown as { on: TaskId<string>[] }).on,
-		);
+		const reloaded = await state(opened.harness, parent);
+		if (reloaded.status !== "waiting") throw new Error(`checkout is ${reloaded.status}, not waiting`);
+		// The persisted wait list is type-erased (`readonly TaskId[]`); these are the string payment tasks the
+		// checkout spawned, so the element cast is safe.
+		found.ids.splice(0, found.ids.length, ...(reloaded.on as readonly TaskId<string>[]));
 		open("p1");
 		open("p2");
 		expect(await outcomeOf(opened.harness, parent)).toBe("completed");

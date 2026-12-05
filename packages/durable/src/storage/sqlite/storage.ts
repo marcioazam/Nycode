@@ -20,6 +20,7 @@ import type {
 	TaskId,
 	TaskRecord,
 } from "../../types.ts";
+import { isCurrentOnly } from "../document-rules.ts";
 import { cursorId, type ScanStart, scanLimit, scanPage, scanStart } from "../scan.ts";
 import type {
 	ConversationQuery,
@@ -39,7 +40,7 @@ import type {
 } from "../types.ts";
 import { CommitState, claimOf, type DocumentAction, PendingWrites, prepareDocumentActions } from "./commit/commit.ts";
 import { applySqliteMigrationsForSchema } from "./schema/migrations.ts";
-import { addressParts, isCurrentOnly, parseJson, scopeColumns } from "./schema/rows.ts";
+import { addressParts, parseJson, scopeColumns } from "./schema/rows.ts";
 import { createSqliteSchema, type SqliteSchema } from "./schema/schema.ts";
 
 type StoredTask = TaskRecord<JsonValue, JsonValue, JsonValue>;
