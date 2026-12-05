@@ -6,6 +6,7 @@ import { afterEach, beforeEach, test, vi } from "vitest";
 import * as __m4 from "../../../../../src/extensions/transcript-rendering/icons.ts";
 import * as __m3 from "../../../../../src/extensions/transcript-rendering/motion/shell.ts";
 import * as __m1 from "../../../../../src/extensions/transcript-rendering/motion/tool-live-state.ts";
+import { must } from "../../must.ts";
 import {
 	ansiPlain,
 	ctx,
@@ -117,9 +118,9 @@ test("hora: à direita do título só depois do fim", () => {
 		80 - 1,
 		"a hora fecha na borda direita do cartão (w, menos 1 de respiro; sem margem)",
 	);
-	assert.equal(t({ isError: true })[0].slice(-5), "09:41", "erro também mostra a hora");
-	assert.doesNotMatch(t({ isPartial: true })[0], /\d\d:\d\d$/, "rodando: sem hora");
-	assert.doesNotMatch(t({ isPartial: true, executionStarted: false })[0], /\d\d:\d\d$/, "preparando: sem hora");
+	assert.equal(must(t({ isError: true })[0]).slice(-5), "09:41", "erro também mostra a hora");
+	assert.doesNotMatch(must(t({ isPartial: true })[0]), /\d\d:\d\d$/, "rodando: sem hora");
+	assert.doesNotMatch(must(t({ isPartial: true, executionStarted: false })[0]), /\d\d:\d\d$/, "preparando: sem hora");
 });
 
 // Título sem régua: `<ícone> Bash · ESTADO · comando` + espaços + hora; estado colorido logo após o nome.
@@ -174,7 +175,7 @@ test("título: hora dim na mesma coluna de antes (w - 1) e sem régua; estreito 
 			w,
 		)[0]!;
 	assert.equal(txt([tit("ls", 80)])[0], regua("ls", "09:41"));
-	assert.equal([...txt([tit("ls", 80)])[0]].length, 79, "hora termina na coluna w - 1");
+	assert.equal([...must(txt([tit("ls", 80)])[0])].length, 79, "hora termina na coluna w - 1");
 	assert.ok(tit("ls", 80, marcas).includes(fgm("dim", "09:41")), "hora dim");
 	const longa = `echo ${"x".repeat(200)}`;
 	for (const w of [40, 50, 60]) {
@@ -440,7 +441,7 @@ const _bgPerChar = (line: string): Array<string | null> => {
 			for (const _ of part) out.push(bg);
 			continue;
 		}
-		const c = m[1] === "" ? ["0"] : m[1].split(";");
+		const c = m[1] === "" ? ["0"] : must(m[1]).split(";");
 		for (let i = 0; i < c.length; i++) {
 			if (c[i] === "0" || c[i] === "49") bg = null;
 			else if (c[i] === "48") {

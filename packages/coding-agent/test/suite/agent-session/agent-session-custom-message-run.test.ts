@@ -5,6 +5,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { BeforeAgentStartEvent } from "../../../src/core/extensions/index.ts";
 import { createHarness, type Harness } from "../harness.ts";
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 // Split from agent-session-prompt.test.ts (800-line limit).
 describe("AgentSession runs started by a custom message", () => {
 	const harnesses: Harness[] = [];
@@ -59,8 +64,9 @@ describe("AgentSession runs started by a custom message", () => {
 		expect(prompts[0]).toContain("Answer in one word.");
 		expect(new Set(prompts).size).toBe(1);
 		expect(events.map((event) => event.messageType)).toEqual(["user", "custom"]);
-		const customEvent = events[1];
-		expect(customEvent.messageType === "custom" && customEvent.message.customType).toBe("task-done");
+		const customEvent = must(events[1], "custom event");
+		if (customEvent.messageType !== "custom") throw new Error("expected a custom event");
+		expect(customEvent.message.customType).toBe("task-done");
 	});
 
 	it("queues a custom message sent while before_agent_start runs into the starting run", async () => {
@@ -102,7 +108,7 @@ describe("AgentSession runs started by a custom message", () => {
 		await Promise.all([first, second]);
 
 		expect(requests).toHaveLength(1);
-		const texts = requests[0].messages.flatMap((message) =>
+		const texts = must(requests[0], "first request").messages.flatMap((message) =>
 			message.role === "user" && typeof message.content !== "string"
 				? message.content.flatMap((part) => (part.type === "text" ? [part.text] : []))
 				: [],
@@ -135,7 +141,7 @@ describe("AgentSession runs started by a custom message", () => {
 		await harness.session.prompt("hello");
 
 		expect(requests).toHaveLength(1);
-		expect(JSON.stringify(requests[0].messages)).toContain("context from handler");
+		expect(JSON.stringify(must(requests[0], "first request").messages)).toContain("context from handler");
 	});
 
 	it("aborts a run when abort is requested while before_agent_start runs", async () => {

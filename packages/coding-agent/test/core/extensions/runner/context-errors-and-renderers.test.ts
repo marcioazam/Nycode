@@ -109,8 +109,8 @@ describe("ExtensionRunner", () => {
 			await runner.emitContext([]);
 
 			expect(errors.length).toBe(1);
-			expect(errors[0].error).toContain("Handler error!");
-			expect(errors[0].event).toBe("context");
+			expect(errors[0]?.error).toContain("Handler error!");
+			expect(errors[0]?.event).toBe("context");
 		});
 
 		// Regression test for #9068.

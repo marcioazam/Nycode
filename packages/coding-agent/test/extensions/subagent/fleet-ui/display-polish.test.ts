@@ -9,6 +9,7 @@ import * as chrome from "../../../../src/extensions/subagent/fleet-ui/style/chro
 import * as vm from "../../../../src/extensions/subagent/fleet-ui/view-model.ts";
 import * as viewer from "../../../../src/extensions/subagent/fleet-ui/viewer.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env-restoring-tmpdir.ts";
+import { must } from "./must.ts";
 
 fleetTestEnv("interactive-display-");
 
@@ -88,7 +89,7 @@ test("conditional: blank spacing line, Sub Agents chip and rule right below it o
 	assert.equal(lines[1], "\x1b[7m SUB AGENTS \x1b[27m", "chip with no fold symbol");
 	assert.equal(lines[2], "─".repeat(100), "the rule sits right below the chip");
 	assert.equal(lines.filter((l: string) => strip(l) === " SUB AGENTS ").length, 1);
-	assert.ok(lines[3].startsWith("● main"), "main row keeps its place right under the rule");
+	assert.ok(must(lines[3], "lines[3]").startsWith("● main"), "main row keeps its place right under the rule");
 	assert.ok(lines.slice(3).some((l: string) => l.includes("gate-runner")));
 	assert.notEqual(lines.at(-1), "", "the group does not end with a blank line");
 	assert.ok(!lines.slice(1).includes(""), "no other blank line; no closing rule");
@@ -176,8 +177,8 @@ test("the three section chips differ in name and in color role (SGR, reverse vid
 		3,
 		"one color SGR per section",
 	);
-	assert.match(out[0], /\x1b\[90m 2 running\x1b\[39m$/);
-	assert.match(out[2], /\x1b\[90m 3\/20\x1b\[39m$/);
+	assert.match(must(out[0], "out[0]"), /\x1b\[90m 2 running\x1b\[39m$/);
+	assert.match(must(out[2], "out[2]"), /\x1b\[90m 3\/20\x1b\[39m$/);
 });
 
 test("model: neutral text (dim once finished), provider and effort dim; only a costly effort (max/xhigh) stands out while live", () => {
@@ -203,13 +204,13 @@ test("model: neutral text (dim once finished), provider and effort dim; only a c
 		"<dim>[</dim><text>?</text><dim> · </dim><dim>?</dim><dim>]</dim>",
 	);
 	assert.equal(chrome.styleModelMeta("odd", tagged, true), "<dim>odd</dim>");
-	const row = rowsOf([rec({ ...HAIKU })])[0];
+	const row = must(rowsOf([rec({ ...HAIKU })])[0], "row");
 	const o = panel.renderRow(row, false, tagged, 600);
 	assert.ok(o.includes("<text>claude-haiku-5-5</text>") && !o.includes("<accent>claude"), o);
 });
 
 test("model styling does not change the text: full id stays in the row (wide) and in the viewer metadata", async () => {
-	const row = rowsOf([rec({ ...HAIKU })])[0];
+	const row = must(rowsOf([rec({ ...HAIKU })])[0], "row");
 	assert.ok(
 		strip(panel.renderRow(row, false, tagged, 600)).includes("gate-runner [anthropic/claude-haiku-5-5 · medium]"),
 	);
@@ -470,13 +471,13 @@ test('quiet: a running run silent for 2 min shows ◌ and "quiet 2m 30s", warnin
 test("folded parent: (+N · ● running · ✕ failed) so a failure below stays visible", () => {
 	const rows = vm.buildRows(tree(), { now: NOW, panel: true, mainRoot: true, collapsed: new Set(["p"]) });
 	assert.equal(rows.length, 1);
-	assert.deepEqual(rows[0].hiddenSummary, { running: 2, failed: 1 });
-	const out = strip(panel.renderRow(rows[0], false, plain, 200));
+	assert.deepEqual(must(rows[0], "rows[0]").hiddenSummary, { running: 2, failed: 1 });
+	const out = strip(panel.renderRow(must(rows[0], "rows[0]"), false, plain, 200));
 	assert.match(out, /swarm-worker \(\+3 · ● 2 · ✕ 1\)/);
-	const colored = panel.renderRow(rows[0], false, tagged, 600);
+	const colored = panel.renderRow(must(rows[0], "rows[0]"), false, tagged, 600);
 	assert.ok(colored.includes("<success>● 2</success>") && colored.includes("<error>✕ 1</error>"), colored);
 	const open = vm.buildRows(tree(), { now: NOW, panel: true, mainRoot: true });
-	assert.equal(open[0].hiddenSummary, undefined);
+	assert.equal(must(open[0], "open[0]").hiddenSummary, undefined);
 });
 
 test("chip row summary: x/y (ended/total), cyan while running, red on a failure, green when all ended; frameSubAgents puts it after the chip", () => {
@@ -486,7 +487,7 @@ test("chip row summary: x/y (ended/total), cyan while running, red on a failure,
 	assert.equal(chrome.summaryLine({ running: 0, quiet: 0, failed: 0, done: 0 }, tagged), "");
 	// zzzzzzzzzzzzzzzzzz-group-tabs.patch dropped the `collapsed` parameter: the summary is the 5th argument (the 6th is titleFocus).
 	const lines = chrome.frameSubAgents(["row", ""], true, plain, 80, "1/3").map(strip);
-	assert.match(lines[1], /^ SUB AGENTS {1,2}1\/3$/);
+	assert.match(must(lines[1], "lines[1]"), /^ SUB AGENTS {1,2}1\/3$/);
 });
 
 test("keys: the hint lists only what works for the selected row; x again names the descendants under a parent", () => {

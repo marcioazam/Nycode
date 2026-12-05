@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
 import syntaxCheck, { firstError, langOf } from "../../../src/extensions/syntax-check/index.ts";
+import { must } from "./must.ts";
 
 test("python: quebrado reporta linha/coluna; correto não", async () => {
 	const e = await firstError("def f(:\n  pass\n", "python");
@@ -44,9 +45,9 @@ const run = async (
 	edit: () => void,
 	id = "c1",
 ) => {
-	await h.tool_call({ toolName: name, toolCallId: id, input: { path } }, ctx(cwd));
+	await must(h.tool_call)({ toolName: name, toolCallId: id, input: { path } }, ctx(cwd));
 	edit();
-	return h.tool_result(
+	return must(h.tool_result)(
 		{ toolName: name, toolCallId: id, input: { path }, isError: false, content: [{ type: "text", text: "ok" }] },
 		ctx(cwd),
 	);
@@ -68,9 +69,9 @@ test("handler: o erro vai também em details.sintaxe, preservando os details da 
 	const cwd = mkdtempSync(join(tmpdir(), "syntax-check-test-"));
 	const h = harness();
 	writeFileSync(join(cwd, "a.py"), "x = 1\n");
-	await h.tool_call({ toolName: "edit", toolCallId: "d", input: { path: "a.py" } }, ctx(cwd));
+	await must(h.tool_call)({ toolName: "edit", toolCallId: "d", input: { path: "a.py" } }, ctx(cwd));
 	writeFileSync(join(cwd, "a.py"), "x = (1 +\n");
-	const r = await h.tool_result(
+	const r = await must(h.tool_result)(
 		{
 			toolName: "edit",
 			toolCallId: "d",
@@ -89,9 +90,9 @@ test("handler: extensão sem gramática e isError não produzem nada", async () 
 	const cwd = mkdtempSync(join(tmpdir(), "syntax-check-test-"));
 	const h = harness();
 	assert.equal(await run(h, cwd, "write", "n.md", () => writeFileSync(join(cwd, "n.md"), "((")), undefined);
-	await h.tool_call({ toolName: "write", toolCallId: "e", input: { path: "b.py" } }, ctx(cwd));
+	await must(h.tool_call)({ toolName: "write", toolCallId: "e", input: { path: "b.py" } }, ctx(cwd));
 	writeFileSync(join(cwd, "b.py"), "def (:\n");
-	const r = await h.tool_result(
+	const r = await must(h.tool_result)(
 		{ toolName: "write", toolCallId: "e", input: { path: "b.py" }, isError: true, content: [] },
 		ctx(cwd),
 	);
@@ -114,11 +115,11 @@ test("S02R4-9: snapshots órfãos de tool_call bloqueado são limpos em turn_end
 	writeFileSync(join(cwd, "a.py"), "x = 1\n");
 
 	// Simula tool_call bloqueado (sem tool_result) seguido de turn_end
-	await h.tool_call({ toolName: "edit", toolCallId: "blocked-turn", input: { path: "a.py" } }, ctx(cwd));
+	await must(h.tool_call)({ toolName: "edit", toolCallId: "blocked-turn", input: { path: "a.py" } }, ctx(cwd));
 	assert.equal(typeof h.turn_end, "function", "deve registrar limpeza em turn_end");
-	await h.turn_end({}, ctx(cwd));
+	await must(h.turn_end)({}, ctx(cwd));
 	writeFileSync(join(cwd, "a.py"), "x = (1 +\n");
-	const afterTurn = await h.tool_result(
+	const afterTurn = await must(h.tool_result)(
 		{ toolName: "edit", toolCallId: "blocked-turn", input: { path: "a.py" }, isError: false, content: [] },
 		ctx(cwd),
 	);
@@ -126,11 +127,11 @@ test("S02R4-9: snapshots órfãos de tool_call bloqueado são limpos em turn_end
 
 	// Simula tool_call bloqueado seguido de session_shutdown
 	writeFileSync(join(cwd, "a.py"), "x = 1\n");
-	await h.tool_call({ toolName: "edit", toolCallId: "blocked-shutdown", input: { path: "a.py" } }, ctx(cwd));
+	await must(h.tool_call)({ toolName: "edit", toolCallId: "blocked-shutdown", input: { path: "a.py" } }, ctx(cwd));
 	assert.equal(typeof h.session_shutdown, "function", "deve registrar limpeza em session_shutdown");
-	await h.session_shutdown({}, ctx(cwd));
+	await must(h.session_shutdown)({}, ctx(cwd));
 	writeFileSync(join(cwd, "a.py"), "x = (1 +\n");
-	const afterShutdown = await h.tool_result(
+	const afterShutdown = await must(h.tool_result)(
 		{ toolName: "edit", toolCallId: "blocked-shutdown", input: { path: "a.py" }, isError: false, content: [] },
 		ctx(cwd),
 	);
@@ -139,15 +140,15 @@ test("S02R4-9: snapshots órfãos de tool_call bloqueado são limpos em turn_end
 	// Mesmo dentro do mesmo turno (sem turn_end), o mapa de snapshots deve ser limitado (evicção FIFO)
 	writeFileSync(join(cwd, "a.py"), "x = 1\n");
 	for (let i = 0; i < 40; i++) {
-		await h.tool_call({ toolName: "edit", toolCallId: `burst-${i}`, input: { path: "a.py" } }, ctx(cwd));
+		await must(h.tool_call)({ toolName: "edit", toolCallId: `burst-${i}`, input: { path: "a.py" } }, ctx(cwd));
 	}
 	writeFileSync(join(cwd, "a.py"), "x = (1 +\n");
-	const evicted = await h.tool_result(
+	const evicted = await must(h.tool_result)(
 		{ toolName: "edit", toolCallId: "burst-0", input: { path: "a.py" }, isError: false, content: [] },
 		ctx(cwd),
 	);
 	assert.equal(evicted, undefined, "entrada mais antiga deve ter sido descartada pelo limite");
-	const kept = await h.tool_result(
+	const kept = await must(h.tool_result)(
 		{ toolName: "edit", toolCallId: "burst-39", input: { path: "a.py" }, isError: false, content: [] },
 		ctx(cwd),
 	);

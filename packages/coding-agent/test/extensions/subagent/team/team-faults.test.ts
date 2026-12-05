@@ -72,7 +72,8 @@ const fakeNycode = () => {
 		on: () => {},
 		getActiveTools: () => [],
 		setActiveTools: () => {},
-		sendUserMessage: (text: string, o?: { deliverAs?: string }) => void sent.push({ text, deliverAs: o?.deliverAs }),
+		sendUserMessage: (text: string, o?: { deliverAs?: string }) =>
+			void sent.push({ text, ...(o?.deliverAs !== undefined ? { deliverAs: o.deliverAs } : {}) }),
 	};
 	return { nycode, sent, tools };
 };

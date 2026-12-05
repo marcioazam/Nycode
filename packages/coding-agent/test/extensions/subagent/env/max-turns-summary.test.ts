@@ -158,7 +158,7 @@ async function withFleet(body: () => Promise<void>): Promise<void> {
 	try {
 		await body();
 	} finally {
-		process.argv[1] = savedArgv;
+		if (savedArgv !== undefined) process.argv[1] = savedArgv;
 		delete process.env.FAKE_ENV_OUT;
 		store.removeFleetDir();
 	}

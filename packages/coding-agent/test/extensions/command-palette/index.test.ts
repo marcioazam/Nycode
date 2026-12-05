@@ -19,6 +19,11 @@ const __c_index: any = __typed_index;
 const m = __c_index;
 const G = "__nycodeHarnessComandos";
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 function nycode() {
 	const cmds: string[] = [];
 	const on: Record<string, (...a: any[]) => any> = {};
@@ -48,7 +53,7 @@ test("registra /atalhos; session_start instala o provider e expõe o gancho do p
 	const p = nycode();
 	m.default(p.api);
 	assert.deepEqual(p.cmds, ["atalhos"]);
-	await p.on.session_start({}, { hasUI: false });
+	await must(p.on.session_start, "session_start")({}, { hasUI: false });
 	assert.equal((globalThis as any)[G], undefined);
 	const provs: any[] = [];
 	let entrada: any;
@@ -63,7 +68,7 @@ test("registra /atalhos; session_start instala o provider e expõe o gancho do p
 			custom: async () => undefined,
 		},
 	};
-	await p.on.session_start({}, ctx);
+	await must(p.on.session_start, "session_start")({}, ctx);
 	assert.equal(provs.length, 1);
 	assert.equal(typeof (globalThis as any)[G].openShortcuts, "function");
 	assert.equal(typeof entrada, "function");
@@ -78,7 +83,7 @@ test("Enter com “/cmd” no editor grava o recente; texto comum e Shift+Enter 
 	m.default(p.api);
 	let texto = "/diff";
 	let entrada: any;
-	await p.on.session_start(
+	await must(p.on.session_start, "session_start")(
 		{},
 		{
 			hasUI: true,
@@ -125,7 +130,7 @@ test("session_shutdown limpa a ponte; falha do painel com ctx obsoleto não rela
 			},
 		},
 	};
-	await p.on.session_start({}, ctx);
+	await must(p.on.session_start, "session_start")({}, ctx);
 	(globalThis as any)[G].openShortcuts(() => {});
 	await new Promise((r) => setTimeout(r, 20));
 	assert.equal(avisos.length, 1);
@@ -133,6 +138,6 @@ test("session_shutdown limpa a ponte; falha do painel com ctx obsoleto não rela
 	(globalThis as any)[G].openShortcuts(() => {});
 	await new Promise((r) => setTimeout(r, 20)); // rejeição não tratada derrubaria o teste
 	assert.equal(typeof p.on.session_shutdown, "function");
-	p.on.session_shutdown({}, ctx);
+	must(p.on.session_shutdown, "session_shutdown")({}, ctx);
 	assert.equal((globalThis as any)[G], undefined);
 });

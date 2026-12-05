@@ -7,6 +7,7 @@ import type { RunRecord, TranscriptItem } from "../../../../src/extensions/subag
 import * as viewer from "../../../../src/extensions/subagent/fleet-ui/viewer.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env.ts";
 import { fakeSource, K, NOW, rec, tagTheme, theme, tree3 } from "../fleet-fixtures/fleet-ui-fixtures.ts";
+import { must } from "./must.ts";
 
 fleetTestEnv("fleet-viewer-test-");
 afterEach(() => vi.useRealTimers());
@@ -54,7 +55,7 @@ function viewerOf(records: RunRecord[], transcripts: Record<string, TranscriptIt
 	const v = new viewer.ViewerComponent({
 		source: src,
 		theme,
-		id: records[0].id,
+		id: must(records[0], "records[0]").id,
 		done: () => state.closed++,
 		requestRender: () => state.renders++,
 		rows: () => rows,
@@ -71,28 +72,28 @@ test("viewer: render com cabeçalho, nav, corpo, input e rodapé; largura respei
 	});
 	const lines = v.render(60);
 	assert.equal(lines[0], "─".repeat(60), "régua no topo do overlay");
-	assert.match(lines[1], /^main › a-a +● rodando · 16m 40s · 114\.4k tok · \$1\.23$/);
-	assert.match(lines[2], /^ainda não informado · ainda não informado · ao lado: a-b/);
+	assert.match(must(lines[1], "lines[1]"), /^main › a-a +● rodando · 16m 40s · 114\.4k tok · \$1\.23$/);
+	assert.match(must(lines[2], "lines[2]"), /^ainda não informado · ainda não informado · ao lado: a-b/);
 	assert.match(viewer.headerLines(tree3(), "a", NOW, theme, 200)[1], /ao lado: a-b · filhos: a-a1, a-a2$/);
 	assert.ok(lines.includes("› faça") && lines.includes("⏺ bash ls") && lines.includes("  ⎿ 1"));
 	assert.ok(lines.at(-1)?.startsWith("↑↓ rolar"));
 	assert.ok(lines.every((l: string) => visibleWidth(l) <= 60));
 	assert.equal(lines.at(-2), "❯ Mensagem para este agente");
 	src.records = [];
-	assert.match(v.render(60)[1], /main › \(agente não encontrado\)/);
+	assert.match(must(v.render(60)[1], "render[1]"), /main › \(agente não encontrado\)/);
 });
 
 test("viewer: leitura incremental, teto de 2000 itens e auto-follow / rolagem", () => {
 	const many = Array.from({ length: 2100 }, (_, i) => item("note", `n${i}`));
 	const { v, src } = viewerOf([rec("a", null, 1)], { a: many });
 	assert.equal(v.items.length, 2000);
-	assert.equal(v.items[0].text, "n100");
+	assert.equal(must(v.items[0], "items[0]").text, "n100");
 	const bottom = v.render(80);
 	assert.ok(bottom.includes("n2099") && !bottom.includes("n100"));
 	v.handleInput(K.up);
 	v.handleInput(K.up);
 	assert.ok(!v.render(80).includes("n2099"), "rolou para cima: não segue");
-	src.transcripts.a.push(item("note", "novo"));
+	must(src.transcripts.a, "transcripts a").push(item("note", "novo"));
 	v.refresh();
 	assert.ok(!v.render(80).includes("novo"), "sem auto-follow enquanto rolado");
 	v.handleInput(K.end);
@@ -151,11 +152,12 @@ test("viewer: input, backspace, esc limpa antes de fechar, enter envia e mostra 
 	assert.deepEqual(src.calls.send, [["a", "pare"]]);
 	assert.equal(v.input, "");
 	assert.match(v.render(100).at(-3) ?? "", /^↪ enviada; o agente lê depois/);
-	for (const [out, text] of [
+	const outcomes: Array<[string, string]> = [
 		["resumed", "↪ retomado com a sua mensagem"],
 		["not-running", "o agente já terminou; mensagem não enviada"],
 		["unknown", "agente não encontrado"],
-	]) {
+	];
+	for (const [out, text] of outcomes) {
 		src.sendOutcome = out;
 		v.handleInput("m");
 		v.handleInput(K.enter);
@@ -199,8 +201,8 @@ test("viewer: com poll liga timer e onChange, dispose solta", () => {
 		now: () => NOW,
 	});
 	assert.equal(src.listeners.length, 1);
-	src.transcripts.a.push(item("note", "dois"));
-	src.listeners[0]();
+	must(src.transcripts.a, "transcripts a").push(item("note", "dois"));
+	must(src.listeners[0], "listeners[0]")();
 	assert.equal(v.items.length, 2);
 	v.dispose();
 	assert.equal(src.listeners.length, 0);

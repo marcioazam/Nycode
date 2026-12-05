@@ -11,6 +11,11 @@ import commitExtension, { parsePorcelain } from "../../../src/extensions/commit/
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 function repo(): string {
 	const dir = mkdtempSync(join(tmpdir(), "commit-ext-"));
 	const git = (...args: string[]) => execFileSync("git", args, { cwd: dir });
@@ -43,7 +48,10 @@ function load(cwd: string) {
 	} as unknown as ExtensionAPI);
 	const ctx = { cwd, hasUI: false, ui: { notify: (text: string, level: string) => notes.push([text, level]) } };
 	const edited = (path: string, toolName = "edit") =>
-		handlers.tool_result({ toolName, isError: false, input: { path }, content: [] }, ctx);
+		must(handlers.tool_result, "tool_result handler")(
+			{ toolName, isError: false, input: { path }, content: [] },
+			ctx,
+		);
 	return { commands, notes, sent, ctx, edited };
 }
 
@@ -59,7 +67,7 @@ describe("/commit", () => {
 		execFileSync("git", ["add", "theirs.ts"], { cwd: dir }); // someone else's staged work
 		edited("mine.ts");
 		edited("new.ts");
-		await commands.commit.handler("feat: mine", ctx);
+		await must(commands.commit, "commit command").handler("feat: mine", ctx);
 		expect(notes.at(-1)?.[1]).toBe("info");
 		expect(gitOut(dir, "show", "--name-only", "--format=%s", "HEAD").trim().split("\n")).toEqual([
 			"feat: mine",
@@ -76,7 +84,7 @@ describe("/commit", () => {
 		const { commands, ctx, edited } = load(dir);
 		writeFileSync(join(dir, "mine.ts"), "a2\n");
 		edited("@mine.ts", "edit_lines"); // the tools strip a leading @ (file mention)
-		await commands.commit.handler("fix: hashline", ctx);
+		await must(commands.commit, "commit command").handler("fix: hashline", ctx);
 		expect(gitOut(dir, "show", "--name-only", "--format=%s", "HEAD").trim().split("\n")).toEqual([
 			"fix: hashline",
 			"",
@@ -91,7 +99,7 @@ describe("/commit", () => {
 		writeFileSync(join(dir, ".git", "hooks", "pre-commit"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
 		writeFileSync(join(dir, "new.ts"), "n\n");
 		edited("new.ts");
-		await commands.commit.handler("feat: blocked", ctx);
+		await must(commands.commit, "commit command").handler("feat: blocked", ctx);
 		expect(notes.at(-1)?.[1]).toBe("error");
 		expect(gitOut(dir, "status", "--porcelain")).toBe("?? new.ts\n");
 	});
@@ -99,11 +107,11 @@ describe("/commit", () => {
 	it("refuses without a message or without session changes", async () => {
 		const dir = repo();
 		const { commands, notes, ctx, edited } = load(dir);
-		await commands.commit.handler("", ctx);
+		await must(commands.commit, "commit command").handler("", ctx);
 		expect(notes.at(-1)).toEqual(["Uso: /commit <mensagem>", "error"]);
 		writeFileSync(join(dir, "theirs.ts"), "b3\n");
 		edited("mine.ts"); // edited, then reverted: nothing pending
-		await commands.commit.handler("x", ctx);
+		await must(commands.commit, "commit command").handler("x", ctx);
 		expect(notes.at(-1)?.[0]).toContain("nenhum arquivo");
 		expect(gitOut(dir, "log", "--oneline").trim().split("\n")).toHaveLength(1);
 	});
@@ -113,7 +121,7 @@ describe("/commit failures", () => {
 	it("refuses outside a git repository", async () => {
 		const dir = mkdtempSync(join(tmpdir(), "commit-nogit-"));
 		const { commands, notes, ctx } = load(dir);
-		await commands.commit.handler("msg", ctx);
+		await must(commands.commit, "commit command").handler("msg", ctx);
 		expect(notes.at(-1)).toEqual(["/commit: não é um repositório git", "error"]);
 	});
 
@@ -123,7 +131,7 @@ describe("/commit failures", () => {
 		const { commands, notes, ctx, edited } = load(dir);
 		writeFileSync(join(dir, "mine.ts"), "a9\n");
 		edited("mine.ts");
-		await commands.commit.handler("feat: x", ctx);
+		await must(commands.commit, "commit command").handler("feat: x", ctx);
 		expect(notes.at(-1)?.[0]).toContain("/commit falhou: blocked");
 		expect(gitOut(dir, "log", "--oneline").trim().split("\n")).toHaveLength(1);
 	});
@@ -144,18 +152,18 @@ describe("/commit failures", () => {
 		}
 		const { commands, notes, sent, ctx, edited } = load(dir);
 		edited("mine.ts");
-		await commands.commit.handler("x", ctx);
+		await must(commands.commit, "commit command").handler("x", ctx);
 		expect(notes.at(-1)?.[0]).toContain("há conflito");
-		await commands.conflicts.handler("", ctx);
+		await must(commands.conflicts, "conflicts command").handler("", ctx);
 		expect(sent[0]).toContain("mine.ts: 1 conflict(s)");
 	});
 
 	it("says when nothing is unmerged and when a path cannot be read", async () => {
 		const dir = repo();
 		const { commands, notes, sent, ctx } = load(dir);
-		await commands.conflicts.handler("", ctx);
+		await must(commands.conflicts, "conflicts command").handler("", ctx);
 		expect(notes.at(-1)).toEqual(["Nenhum arquivo em conflito", "info"]);
-		await commands.conflicts.handler("missing.ts", ctx);
+		await must(commands.conflicts, "conflicts command").handler("missing.ts", ctx);
 		expect(sent[0]).toContain("missing.ts: ENOENT");
 	});
 });
@@ -175,7 +183,7 @@ describe("/conflicts", () => {
 		const dir = repo();
 		writeFileSync(join(dir, "c.ts"), text);
 		const { commands, sent, ctx } = load(dir);
-		await commands.conflicts.handler("c.ts", ctx);
+		await must(commands.conflicts, "conflicts command").handler("c.ts", ctx);
 		expect(sent[0]).toContain("c.ts: 1 conflict(s)\n#1 lines 2-8\n  ours:\n    ours line\n  base:\n    base line");
 	});
 });

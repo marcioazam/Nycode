@@ -38,7 +38,7 @@ describe("DefaultResourceLoader malformed package.json handling (S01B1-002)", ()
 
 		const result = loader.getExtensions();
 		expect(result.extensions).toHaveLength(1);
-		expect(result.extensions[0].path).toBe(join(pkgDir, "extensions", "fallback.ts"));
+		expect(result.extensions[0]?.path).toBe(join(pkgDir, "extensions", "fallback.ts"));
 		expect(result.warnings).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({

@@ -24,6 +24,8 @@ import {
 } from "../../../../../src/core/session/session-manager.ts";
 import { assistantMsg, readSessionFileRoles, userMsg } from "../../../../session-builders/session-builders.ts";
 
+import { must } from "../must.ts";
+
 const HEADER_SCAN_LIMIT_BYTES = 1024 * 1024;
 
 describe("loadEntriesFromFile", () => {
@@ -83,8 +85,8 @@ describe("loadEntriesFromFile", () => {
 		);
 		const entries = loadEntriesFromFile(file);
 		expect(entries).toHaveLength(2);
-		expect(entries[0].type).toBe("session");
-		expect(entries[1].type).toBe("message");
+		expect(must(entries[0], "header entry").type).toBe("session");
+		expect(must(entries[1], "message entry").type).toBe("message");
 	});
 
 	it("skips malformed lines but keeps valid ones", () => {
@@ -447,7 +449,7 @@ describe("SessionManager session directory", () => {
 
 	it("creates the session directory only when the first session file is written", () => {
 		const file = createSessionFile(projectA);
-		const header = JSON.parse(readFileSync(file, "utf8").split("\n")[0]);
+		const header = JSON.parse(must(readFileSync(file, "utf8").split("\n")[0], "header line"));
 		header.cwd = join(tempDir, "missing");
 		writeFileSync(file, `${JSON.stringify(header)}\n`);
 		const foldersBefore = readdirSync(getSessionsDir());
@@ -488,7 +490,7 @@ describe("SessionManager.setSessionFile with corrupted files", () => {
 		const content = readFileSync(emptyFile, "utf-8");
 		const lines = content.trim().split("\n").filter(Boolean);
 		expect(lines.length).toBe(1);
-		const header = JSON.parse(lines[0]);
+		const header = JSON.parse(must(lines[0], "header line"));
 		expect(header.type).toBe("session");
 		expect(header.id).toBe(sm.getSessionId());
 	});

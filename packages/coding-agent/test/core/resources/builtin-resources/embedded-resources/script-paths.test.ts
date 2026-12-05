@@ -33,7 +33,7 @@ describe("script paths cited by the embedded resources", () => {
 			for (const line of text.split("\n")) {
 				if (/optional/i.test(line)) continue; // an optional piece may be absent
 				for (const match of line.matchAll(CITED)) {
-					const target = match[1].replace(/[.:]+$/, "");
+					const target = match[1]?.replace(/[.:]+$/, "") ?? "";
 					if (!existsSync(join(resources, target))) missing.push(`${rel}: ${target}`);
 				}
 			}

@@ -310,9 +310,9 @@ describe("DefaultPackageManager", () => {
 
 			const warnings = events.filter((event) => event.type === "progress");
 			expect(warnings).toHaveLength(1);
-			expect(warnings[0].source).toBe("npm:stale-pkg");
-			expect(warnings[0].message).toContain("is still 1.0.0");
-			expect(warnings[0].message).toContain("1.0.1");
+			expect(warnings[0]?.source).toBe("npm:stale-pkg");
+			expect(warnings[0]?.message).toContain("is still 1.0.0");
+			expect(warnings[0]?.message).toContain("1.0.1");
 		});
 
 		it("should suggest npm source prefixes for update lookups", async () => {

@@ -9,6 +9,7 @@ import * as label from "../../../../src/extensions/subagent/fleet-ui/style/runti
 import * as vm from "../../../../src/extensions/subagent/fleet-ui/view-model.ts";
 import * as viewer from "../../../../src/extensions/subagent/fleet-ui/viewer.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env.ts";
+import { must } from "./must.ts";
 
 fleetTestEnv("fleet-model-effort-render-");
 
@@ -43,7 +44,8 @@ const rec = (over: Record<string, unknown> = {}) =>
 	}) as unknown as RunRecord;
 // /tasks mode (panel:false) lists finished runs too; panel mode hides `done`.
 const rowOf = (r: RunRecord) => vm.buildRows([r], { now: NOW, panel: false })[0];
-const render = (r: RunRecord, width: number, t: panel.UiTheme = theme) => panel.renderRow(rowOf(r), false, t, width);
+const render = (r: RunRecord, width: number, t: panel.UiTheme = theme) =>
+	panel.renderRow(must(rowOf(r), "row"), false, t, width);
 
 const OBSERVED = {
 	provider: "anthropic",
@@ -103,7 +105,7 @@ test("candidatos: do mais largo ao mais curto, sempre entre colchetes", () => {
 	assert.equal(c[0], "[anthropic/claude-sonnet-5-5 · medium]");
 	assert.equal(c[1], "[claude-sonnet-5-5 · medium]");
 	assert.ok(c.length >= 3 && c.every((s: string) => s.startsWith("[") && s.endsWith("]")));
-	assert.ok(c.every((s: string, i: number) => i === 0 || visibleWidth(s) <= visibleWidth(c[i - 1])));
+	assert.ok(c.every((s: string, i: number) => i === 0 || visibleWidth(s) <= visibleWidth(must(c[i - 1], "prev"))));
 	assert.deepEqual(label.listMeta({}).at(0), "[? · ?]");
 	assert.equal(
 		label.listMeta({ provider: "openrouter", model: "anthropic/x", effort: "low" })[0],
@@ -115,7 +117,7 @@ test("metadado fica na lista de /tasks (buildRows com panel:false) e na linha de
 	const child = rec({ id: "b", parentId: "a", depth: 2, agent: "child", ...OBSERVED, effort: "high" });
 	const rows = vm.buildRows([rec(), child], { now: NOW, panel: false });
 	assert.equal(rows.length, 2);
-	assert.ok(panel.renderRow(rows[1], false, theme, 160).includes("· high]"));
+	assert.ok(panel.renderRow(must(rows[1], "row1"), false, theme, 160).includes("· high]"));
 });
 
 function viewerOf(r: RunRecord) {
@@ -142,13 +144,13 @@ function viewerOf(r: RunRecord) {
 }
 
 /** Header row 2 (index 2 of the render): `model · effort`, then neighbours; it is the only place the viewer shows the runtime. */
-const runtimeLine = (lines: string[]): string => lines[2];
+const runtimeLine = (lines: string[]): string => must(lines[2], "line2");
 
 test("viewer: modelo e esforço na linha 2 do cabeçalho, sem rótulos, origem observada", () => {
 	const lines = viewerOf(rec(OBSERVED)).render(120);
 	assert.equal(runtimeLine(lines), "anthropic/claude-sonnet-5-5 · medium");
 	assert.equal(label.runtimeSummary(rec(OBSERVED)), "anthropic/claude-sonnet-5-5 · medium");
-	assert.match(lines[1], /● rodando · /, "status intacto");
+	assert.match(must(lines[1], "line1"), /● rodando · /, "status intacto");
 	assert.ok(!lines.some((s: string) => /^(Model|Effort):/.test(s)), "sem as linhas rotuladas antigas");
 });
 

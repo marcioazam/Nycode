@@ -171,8 +171,8 @@ function createTempDir(): string {
 export async function createHarness(options: HarnessOptions = {}): Promise<Harness> {
 	const tempDir = createTempDir();
 	const fauxProvider: FauxProviderRegistration = registerFauxProvider({
-		provider: options.provider,
-		models: options.models,
+		...(options.provider !== undefined ? { provider: options.provider } : {}),
+		...(options.models !== undefined ? { models: options.models } : {}),
 	});
 	// Every request that reaches the provider, for the prefix-continuity guard at teardown. Cloned: messages can
 	// mutate later. Recorded by wrapping each queued response step, so tests keep using `harness.faux` unchanged.
@@ -275,14 +275,18 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		cwd: tempDir,
 		modelRuntime: getModelRuntime(modelRegistry),
 		resourceLoader,
-		baseToolsOverride: toolMap,
-		initialActiveToolNames: options.initialActiveToolNames,
+		...(toolMap !== undefined ? { baseToolsOverride: toolMap } : {}),
+		...(options.initialActiveToolNames !== undefined
+			? { initialActiveToolNames: options.initialActiveToolNames }
+			: {}),
 		usesDefaultTools: options.initialActiveToolNames === undefined,
-		allowedToolNames: options.allowedToolNames,
-		excludedToolNames: options.excludedToolNames,
+		...(options.allowedToolNames !== undefined ? { allowedToolNames: options.allowedToolNames } : {}),
+		...(options.excludedToolNames !== undefined ? { excludedToolNames: options.excludedToolNames } : {}),
 		extensionRunnerRef,
-		fallbackModel: options.fallbackModel,
-		excludeDynamicSystemPromptSections: options.excludeDynamicSystemPromptSections,
+		...(options.fallbackModel !== undefined ? { fallbackModel: options.fallbackModel } : {}),
+		...(options.excludeDynamicSystemPromptSections !== undefined
+			? { excludeDynamicSystemPromptSections: options.excludeDynamicSystemPromptSections }
+			: {}),
 	});
 
 	const events: AgentSessionEvent[] = [];

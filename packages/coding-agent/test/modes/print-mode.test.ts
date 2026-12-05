@@ -53,7 +53,7 @@ function createAssistantMessage(options?: {
 			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 		},
 		stopReason: options?.stopReason ?? "stop",
-		errorMessage: options?.errorMessage,
+		...(options?.errorMessage !== undefined ? { errorMessage: options.errorMessage } : {}),
 		timestamp: Date.now(),
 	};
 }
@@ -175,7 +175,7 @@ describe("runPrintMode", () => {
 			const runtimeHost = createRuntimeHost(
 				createAssistantMessage({
 					stopReason,
-					errorMessage: stopReason === "error" ? "boom" : undefined,
+					...(stopReason === "error" ? { errorMessage: "boom" } : {}),
 				}),
 			);
 			const exitCode = await runPrintMode(runtimeHost as unknown as Parameters<typeof runPrintMode>[0], {

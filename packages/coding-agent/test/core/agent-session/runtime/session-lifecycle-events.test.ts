@@ -20,6 +20,8 @@ import type {
 	SessionStartEvent,
 } from "../../../../src/index.ts";
 
+import { must } from "./must.ts";
+
 type RecordedSessionEvent =
 	| SessionBeforeSwitchEvent
 	| SessionBeforeForkEvent
@@ -87,7 +89,7 @@ describe("AgentSessionRuntime session lifecycle events", () => {
 				...(await createAgentSessionFromServices({
 					services,
 					sessionManager,
-					sessionStartEvent,
+					...(sessionStartEvent === undefined ? {} : { sessionStartEvent }),
 					model: faux.getModel(),
 				})),
 				services,
@@ -249,7 +251,7 @@ describe("AgentSessionRuntime session lifecycle events", () => {
 		events.length = 0;
 
 		await runtimeHost.session.prompt("hello");
-		const userMessage = runtimeHost.session.getUserMessagesForForking()[0];
+		const userMessage = must(runtimeHost.session.getUserMessagesForForking()[0], "user message");
 		const previousSessionFile = runtimeHost.session.sessionFile;
 
 		const successResult = await runtimeHost.fork(userMessage.entryId);

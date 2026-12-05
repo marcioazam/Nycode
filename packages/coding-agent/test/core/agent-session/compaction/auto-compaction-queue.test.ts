@@ -165,7 +165,11 @@ describe("AgentSession auto-compaction queue resume", () => {
 		const events: Array<{ type: string; reason: string; errorMessage?: string }> = [];
 		session.subscribe((event) => {
 			if (event.type === "compaction_end") {
-				events.push({ type: event.type, reason: event.reason, errorMessage: event.errorMessage });
+				events.push({
+					type: event.type,
+					reason: event.reason,
+					...(event.errorMessage === undefined ? {} : { errorMessage: event.errorMessage }),
+				});
 			}
 		});
 

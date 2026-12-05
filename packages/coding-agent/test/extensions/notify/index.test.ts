@@ -6,6 +6,8 @@ import { afterEach, beforeEach, test, vi } from "vitest";
 import * as __typed_avisos_index from "../../../src/extensions/notify/index.ts";
 
 // The rendering reads TERM: pin it so the suite does not depend on the shell it runs in.
+import { must } from "./must.ts";
+
 beforeEach(() => {
 	vi.stubEnv("TERM", "xterm-256color");
 });
@@ -193,7 +195,7 @@ test("kitty: substitui pelo mesmo id e fecha com p=close quando o foco volta", (
 	t.h.turno(msgs(), MIN);
 	t.h.foco(true);
 	assert.equal(t.out.length, 3);
-	assert.match(t.out[2], /^\x1b\]99;i=nycode-\d+:p=close;\x1b\\$/);
+	assert.match(must(t.out[2]), /^\x1b\]99;i=nycode-\d+:p=close;\x1b\\$/);
 });
 
 test("progresso: 3 ao começar, 0 ao terminar, 2 no erro, nada em terminal sem suporte", () => {

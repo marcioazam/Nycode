@@ -6,6 +6,7 @@ import { basename, dirname, join } from "node:path";
 import { test } from "vitest";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env.ts";
+import { must } from "../fleet-fixtures/fleet-records.ts";
 
 const { tmp } = fleetTestEnv("fleet-entry-");
 // A descoberta de agentes lê o HOME e o diretório do nycode: ambos apontam para um lar de mentira (depois do setup, que já fixou a origem).
@@ -133,7 +134,7 @@ function boot(opts: { hasUI?: boolean; sendThrows?: boolean } = {}) {
 	const run = (params: Record<string, unknown>, signal?: AbortSignal): Promise<ToolRes> =>
 		tool.execute("call", params, signal, undefined, ctx);
 	const key = (data: string): unknown => inputs.at(-1)?.(data);
-	const text = (res: ToolRes): string => res.content[0].text;
+	const text = (res: ToolRes): string => must(res.content[0]).text;
 	const dirRecords = (): Rec[] => {
 		const dir = store.currentFleetDir();
 		return dir ? (store.readRecords(dir) as Rec[]) : [];
@@ -152,7 +153,7 @@ function boot(opts: { hasUI?: boolean; sendThrows?: boolean } = {}) {
 					}
 			store.removeFleetDir();
 			bgMod.resetBackgroundRuns();
-			process.argv[1] = savedArgv;
+			if (savedArgv !== undefined) process.argv[1] = savedArgv;
 			for (const k of ["NYCODE_SUBAGENT", "NYCODE_SUBAGENT_DEPTH", "NYCODE_FLEET_DIR", "NYCODE_FLEET_RUN_ID"])
 				delete process.env[k];
 		}
@@ -425,7 +426,7 @@ test("/tasks: sem execuções avisa; com execuções abre o navegador; sem UI im
 		assert.equal(custom.length, 1, "o navegador abriu uma vez");
 		const headless = boot({ hasUI: false });
 		await headless.command("tasks").handler("", headless.ctx);
-		assert.match(headless.notes[0][1] as string, new RegExp(`${bgId} fake: running - hang-t`));
+		assert.match(must(must(headless.notes[0])[1]) as string, new RegExp(`${bgId} fake: running - hang-t`));
 		await headless.finish();
 	} finally {
 		await h.finish();
@@ -439,8 +440,8 @@ test("roster, /agents, modo inválido e teto de profundidade", async () => {
 		const [prompt] = (await h.fire("before_agent_start", { systemPrompt: "base" })).filter(Boolean) as Array<{
 			systemPrompt: string;
 		}>;
-		assert.match(prompt.systemPrompt, /^base\n\n## Subagents\n\n/);
-		assert.match(prompt.systemPrompt, /- fake \(user\): agente falso dos testes de entrada/);
+		assert.match(must(prompt).systemPrompt, /^base\n\n## Subagents\n\n/);
+		assert.match(must(prompt).systemPrompt, /- fake \(user\): agente falso dos testes de entrada/);
 		await h.command("agents").handler("", h.ctx);
 		assert.match(h.notes.at(-1)?.[1] ?? "", /fake/);
 		const invalid = h.text(await h.run({}));

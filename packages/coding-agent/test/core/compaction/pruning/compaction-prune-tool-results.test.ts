@@ -10,6 +10,7 @@ import {
 import type { ExtensionFactory } from "../../../../src/core/extensions/types.ts";
 import type { SessionEntry } from "../../../../src/core/session/session-manager.ts";
 import { createHarness } from "../../../suite/harness.ts";
+import { must } from "../must.ts";
 
 describe("WP-06: compaction secret redaction, ## Compact Instructions, and Stage-1 tool-result clearing", () => {
 	test("redactSecrets redacts PEM keys, AWS/GitHub/OpenAI keys, Bearer tokens, and env assignments", () => {
@@ -145,7 +146,7 @@ describe("WP-06: compaction secret redaction, ## Compact Instructions, and Stage
 			12_000,
 		);
 		expect(plan.edits).toHaveLength(1);
-		expect(plan.edits[0].targetId).toBe("t1");
+		expect(must(plan.edits[0], "first edit").targetId).toBe("t1");
 		expect(plan.shouldApply).toBe(true);
 		expect(plan.reclaimedTokens).toBeGreaterThan(4000);
 		expect(plan.projectedTokensAfter).toBeLessThanOrEqual(12_000 * 0.85);

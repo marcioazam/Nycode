@@ -7,6 +7,11 @@ import { describe, expect, it } from "vitest";
 import { BUILTIN_SLASH_COMMANDS } from "../../../../../src/core/resources/slash-commands.ts";
 import { ALIASES } from "../../../../../src/extensions/claude-compat/aliases.ts";
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 const pkgRoot = join(import.meta.dirname, "../../../../..");
 const resources = join(pkgRoot, "resources");
 
@@ -66,7 +71,7 @@ const commands = new Set<string>([
 ]);
 for (const path of walkTs(join(pkgRoot, "src"))) {
 	for (const match of readFileSync(path, "utf-8").matchAll(/registerCommand\(\s*["'`]([\w:-]+)["'`]/g))
-		commands.add(match[1]);
+		commands.add(must(match[1], "command capture"));
 }
 
 function walkTs(dir: string): string[] {
@@ -93,33 +98,36 @@ interface Citation {
 function citations(sentence: string, dir = resources): Citation[] {
 	const found: Citation[] = [];
 	for (const match of sentence.matchAll(/\$\{NYCODE_RESOURCES\}\/([^\s`'")\]>,;|*<{}]+)/g)) {
-		const target = match[1].replace(/[.:]+$/, "");
+		const target = must(match[1], "resource capture").replace(/[.:]+$/, "");
 		found.push({ kind: "resource", text: target, exists: existsSync(join(resources, target)) });
 	}
 	// relative markdown links (`[x](../tdd/SKILL.md)`) must resolve from the file that holds them
 	for (const match of sentence.matchAll(/\]\((?!https?:|mailto:|#)([^)#\s]+)\)/g)) {
-		found.push({ kind: "link", text: match[1], exists: existsSync(join(dir, match[1])) });
+		const link = must(match[1], "link capture");
+		found.push({ kind: "link", text: link, exists: existsSync(join(dir, link)) });
 	}
 	for (const match of sentence.matchAll(/\/skill:([a-z][\w-]*)|(?:^|[\s`([]|\}\/)skills\/([a-z][\w-]*)\//g)) {
-		const name = match[1] ?? match[2];
+		const name = must(match[1] ?? match[2], "skill capture");
 		found.push({ kind: "skill", text: name, exists: skills.has(name) });
 	}
 	for (const match of sentence.matchAll(
 		/\bagent:\s*["'`]([\w-]+)|\bagente:\s*([A-Za-z][\w-]*)|\bsubagent\s+`([\w-]+)`|`([\w-]+)`\s+subagent/g,
 	)) {
-		const name = match[1] ?? match[2] ?? match[3] ?? match[4];
+		const name = must(match[1] ?? match[2] ?? match[3] ?? match[4], "agent capture");
 		found.push({ kind: "agent", text: name, exists: agents.has(name) });
 	}
 	for (const match of sentence.matchAll(/`([a-z][\w]*-[\w-]+)`/g)) {
-		if (AGENT_SUFFIX.test(match[1])) found.push({ kind: "agent", text: match[1], exists: agents.has(match[1]) });
+		const agent = must(match[1], "agent capture");
+		if (AGENT_SUFFIX.test(agent)) found.push({ kind: "agent", text: agent, exists: agents.has(agent) });
 	}
 	// A command is a slash word opened by a backtick or a space and not continued as a path.
 	for (const match of sentence.matchAll(/(?:^|[\s`(])\/([a-z][\w:-]*)(?![\w/.:-]*\/)(?=[\s`),.;:]|$)/g)) {
-		const name = match[1];
+		const name = must(match[1], "command capture");
 		if (name.startsWith("skill:")) continue; // handled as a skill citation
 		// `ns:cmd` is the plugin-style name of an embedded command (`cmd` or `ns-cmd`)
 		const [ns, cmd] = name.split(":");
-		const exists = cmd === undefined ? commands.has(name) : commands.has(cmd) || commands.has(`${ns}-${cmd}`);
+		const exists =
+			cmd === undefined || ns === undefined ? commands.has(name) : commands.has(cmd) || commands.has(`${ns}-${cmd}`);
 		found.push({ kind: "command", text: `/${name}`, exists });
 	}
 	return found;
@@ -153,7 +161,8 @@ describe("references in the embedded resources", () => {
 
 	it("keeps the allowlist free of entries that no text needs", () => {
 		for (const key of ALLOWLIST.keys()) {
-			const [rel, citation] = key.split("|");
+			const rel = must(key.split("|")[0], "allowlist path");
+			const citation = must(key.split("|")[1], "allowlist citation");
 			const files = rel === "*" ? walk(resources) : [join(resources, rel)];
 			const text = files.map((file) => readFileSync(file, "utf-8")).join("\n");
 			expect(text, key).toContain(citation.slice(citation.indexOf(":") + 1));

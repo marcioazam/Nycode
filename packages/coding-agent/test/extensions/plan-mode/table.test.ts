@@ -8,6 +8,7 @@ import { PlanSection } from "../../../src/extensions/plan-mode/section.ts";
 import * as t from "../../../src/extensions/plan-mode/table.ts";
 import { nav } from "../../../src/extensions/subagent/section-nav/nav.ts";
 import { fleetTestEnv } from "../subagent/fleet-fixtures/fleet-env-restoring-tmpdir.ts";
+import { must } from "./fake-nycode-api.ts";
 
 fleetTestEnv("plan-table-");
 
@@ -60,7 +61,8 @@ test("state per row: done / doing / todo plus blocked, failed, skipped when set;
 	];
 	times.observe([item(1), item(2), item(3)], 0);
 	times.observe(items, 134_000);
-	const raw = (i: number) => t.tableRow(items[i], tagged, 100, times, 134_000, true, t.activeStep(items));
+	const raw = (i: number) =>
+		t.tableRow(must(items[i], `item ${i}`), tagged, 100, times, 134_000, true, t.activeStep(items));
 	const row = (i: number) => strip(raw(i));
 	// The cell shows the clock time the step finished, then how long it took (was `finalizado 02:14`).
 	assert.match(
@@ -79,14 +81,14 @@ test("state per row: done / doing / todo plus blocked, failed, skipped when set;
 	assert.match(row(4), /falhou.*falhou\s*$/); // no agent cell (was `code-reviewer` at the end)
 	assert.ok(raw(4).includes("\x1b[31mfalhou"), "failed is error-colored");
 	assert.match(row(5), /pulado/);
-	const odd = strip(t.tableRow(items[1], tagged, 100, times, 135_000, true, 2));
+	const odd = strip(t.tableRow(must(items[1], "item 1"), tagged, 100, times, 135_000, true, 2));
 	assert.ok(!odd.includes("▮"), "the mark blinks off on odd seconds");
 	assert.ok(
-		!strip(t.tableRow(items[1], tagged, 100, times, 134_000, false, 2)).includes("▮"),
+		!strip(t.tableRow(must(items[1], "item 1"), tagged, 100, times, 134_000, false, 2)).includes("▮"),
 		"reduced motion: no blinking mark",
 	);
 	// Narrow rung (no state column): no symbol, the task text alone carries the state color.
-	const narrow = t.tableRow(items[4], tagged, 45, times, 134_000, true, t.activeStep(items));
+	const narrow = t.tableRow(must(items[4], "item 4"), tagged, 45, times, 134_000, true, t.activeStep(items));
 	assert.equal(t.columns(45).label, false);
 	assert.ok(narrow.includes("\x1b[31mstep 5"), narrow);
 	assert.ok(!/[✓▸○‖✕⊘∥]/.test(strip(narrow)));
@@ -225,9 +227,12 @@ test("management variant 1: note detail line under the row, aligned to the task 
 	const c = t.columns(W);
 	const detail = strip(t.tableDetail(items[1] as any, plain, W, 3) as string);
 	assert.equal(detail.indexOf("↳"), c.num + c.state, "the arrow sits at the task column");
-	assert.equal(strip(t.tableRow(items[1], plain, W, new t.PlanTimes(), 0, false, 3)).indexOf("Executar") === -1, true);
+	assert.equal(
+		strip(t.tableRow(must(items[1], "item 1"), plain, W, new t.PlanTimes(), 0, false, 3)).indexOf("Executar") === -1,
+		true,
+	);
 	assert.equal(t.tableDetail(item(3), plain, W, 3), null, "no note, no detail");
-	assert.equal(t.tableDetail(items[1], plain, 20, 3), null, "symbol-only layouts have no room");
+	assert.equal(t.tableDetail(must(items[1], "item 1"), plain, 20, 3), null, "symbol-only layouts have no room");
 	assert.deepEqual(t.markCounts(items), { blocked: 1, failed: 1, skipped: 1 });
 	// every row and the header share the same column starts
 	const header = strip(t.tableHeader(plain, W));

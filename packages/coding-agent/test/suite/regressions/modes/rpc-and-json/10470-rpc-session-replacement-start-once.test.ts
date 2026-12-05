@@ -160,7 +160,7 @@ describe("RPC session replacement emits session_start once (#10470)", () => {
 				...(await createAgentSessionFromServices({
 					services,
 					sessionManager,
-					sessionStartEvent,
+					...(sessionStartEvent !== undefined ? { sessionStartEvent } : {}),
 					model: faux.getModel(),
 				})),
 				services,

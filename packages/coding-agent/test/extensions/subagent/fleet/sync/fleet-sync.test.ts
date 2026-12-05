@@ -13,6 +13,7 @@ import type { FleetSource, RunRecord } from "../../../../../src/extensions/subag
 import * as fleetUi from "../../../../../src/extensions/subagent/fleet-ui/index.ts";
 import type { AgentConfig } from "../../../../../src/extensions/subagent/registry/agents.ts";
 import { fleetTestEnv } from "../../fleet-fixtures/fleet-env.ts";
+import { must } from "./must.ts";
 
 const { tmp } = fleetTestEnv("fleet-sync-");
 
@@ -98,15 +99,15 @@ test("painel: N desenhos dentro de 1 s chamam getContextUsage uma vez; os evento
 	vi.useFakeTimers({ toFake: ["Date"], now: 1_700_000_000_000 });
 	const calls = { n: 0 };
 	const { handlers, ctx, widgets, tui } = boot(calls);
-	await handlers.session_start({}, ctx);
-	const draw = (): string => text(widgets[0], tui);
+	await must(handlers.session_start)({}, ctx);
+	const draw = (): string => text(must(widgets[0]), tui);
 	const first = draw();
 	for (let i = 0; i < 20; i++) draw();
 	assert.equal(calls.n, 1, "vinte desenhos, uma leitura");
 	assert.match(first, /1\.0k tok/);
 	for (const ev of ["turn_end", "message_end", "session_compact", "agent_settled"]) {
 		const before: number = calls.n;
-		await handlers[ev]({}, ctx);
+		await must(handlers[ev])({}, ctx);
 		draw();
 		draw();
 		assert.equal(calls.n, before + 1, `${ev} zera a memória: relê uma vez`);
@@ -156,7 +157,7 @@ async function lane(over: object, cwd?: string): Promise<RunRecord> {
 			.catch(() => undefined);
 		return store.readRecord(dir, id) as RunRecord;
 	} finally {
-		process.argv[1] = savedArgv;
+		if (savedArgv !== undefined) process.argv[1] = savedArgv;
 		store.removeFleetDir();
 	}
 }

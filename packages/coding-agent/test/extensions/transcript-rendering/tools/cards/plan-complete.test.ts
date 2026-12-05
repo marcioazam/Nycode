@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import * as __m2 from "../../../../../src/extensions/transcript-rendering/motion/tool-live-state.ts";
 import * as __m1 from "../../../../../src/extensions/transcript-rendering/plan/plan-complete.ts";
+import { must } from "../../must.ts";
 import { ctx, plain as plain0, resolverOf } from "../tool-render-fixtures.ts";
 
 const { linhasPronto, resumoPronto } = __m1;
@@ -75,8 +76,11 @@ test("resumo: enviado com o arquivo; rejeitado com os problemas; sem arquivo e f
 		[rej.ok, rej.rotulo, rej.arquivo, rej.problemas],
 		[false, "plano não aceito", ARQ, ["falta AC1", "falta risco"]],
 	);
-	assert.match(resumoPronto(txt("No plan file to submit; pass the plan text."), false).problemas[0], /não há arquivo/);
-	assert.match(resumoPronto(txt("Not in plan mode; tool ignored."), false).problemas[0], /modo plano/);
+	assert.match(
+		must(resumoPronto(txt("No plan file to submit; pass the plan text."), false).problemas[0]),
+		/não há arquivo/,
+	);
+	assert.match(must(resumoPronto(txt("Not in plan mode; tool ignored."), false).problemas[0]), /modo plano/);
 	assert.equal(resumoPronto(txt("boom"), true).problemas[0], "boom");
 });
 

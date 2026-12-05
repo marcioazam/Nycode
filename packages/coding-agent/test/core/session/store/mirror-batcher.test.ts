@@ -8,6 +8,8 @@ import type {
 	SessionWritesLostEvent,
 } from "../../../../src/core/session/store/types.ts";
 
+import { must } from "./must.ts";
+
 function makeEntry(id: string, text = "msg"): SessionStoreEntry {
 	return {
 		type: "message",
@@ -41,7 +43,7 @@ describe("TranscriptMirrorBatcher", () => {
 		await batcher.flush(key);
 
 		expect(appendSpy).toHaveBeenCalledTimes(1);
-		expect(appendSpy.mock.calls[0][1]).toHaveLength(500);
+		expect(must(must(appendSpy.mock.calls[0], "first append call")[1], "appended entries")).toHaveLength(500);
 		expect((await store.load(key))?.length).toBe(500);
 	});
 
@@ -174,8 +176,8 @@ describe("TranscriptMirrorBatcher", () => {
 		expect(attempts).toBe(1);
 		expect(sleepSpy).not.toHaveBeenCalled();
 		expect(lostEvents).toHaveLength(1);
-		expect(lostEvents[0].droppedCount).toBe(1);
-		expect(lostEvents[0].error).toMatch(/timed out after 30ms/);
+		expect(must(lostEvents[0], "lost event").droppedCount).toBe(1);
+		expect(must(lostEvents[0], "lost event").error).toMatch(/timed out after 30ms/);
 	});
 
 	it("preserves strict per-key FIFO order under concurrent enqueues", async () => {

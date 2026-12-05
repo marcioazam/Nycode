@@ -2,11 +2,22 @@ import fs from "fs";
 import { theme } from "../../src/modes/interactive/theme/instance/theme-instance.ts";
 import { initTheme } from "../../src/modes/interactive/theme/theme.ts";
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 // --- Color utilities ---
 
 function hexToRgb(hex: string): [number, number, number] {
 	const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-	return result ? [parseInt(result[1], 16), parseInt(result[2], 16), parseInt(result[3], 16)] : [0, 0, 0];
+	return result
+		? [
+				parseInt(must(result[1], "red"), 16),
+				parseInt(must(result[2], "green"), 16),
+				parseInt(must(result[3], "blue"), 16),
+			]
+		: [0, 0, 0];
 }
 
 function rgbToHex(r: number, g: number, b: number): string {
@@ -179,7 +190,13 @@ function cmdTheme(themeName: string): void {
 
 	const parseAnsiRgb = (ansi: string): [number, number, number] | null => {
 		const match = ansi.match(/38;2;(\d+);(\d+);(\d+)/);
-		return match ? [parseInt(match[1], 10), parseInt(match[2], 10), parseInt(match[3], 10)] : null;
+		return match
+			? [
+					parseInt(must(match[1], "red"), 10),
+					parseInt(must(match[2], "green"), 10),
+					parseInt(must(match[3], "blue"), 10),
+				]
+			: null;
 	};
 
 	const getContrastVsWhite = (colorName: string): string => {
@@ -237,9 +254,9 @@ function cmdTheme(themeName: string): void {
 const [cmd, arg] = process.argv.slice(2);
 
 if (cmd === "contrast") {
-	cmdContrast(parseFloat(arg) || 4.5);
+	cmdContrast(parseFloat(arg ?? "") || 4.5);
 } else if (cmd === "test") {
-	cmdTest(arg);
+	cmdTest(must(arg, "file path argument"));
 } else if (cmd === "light" || cmd === "dark") {
 	cmdTheme(cmd);
 } else {

@@ -9,6 +9,11 @@ import { findImpossibleOldText } from "../../../src/extensions/tool-guards/strea
 
 type Handler = (event: any, ctx: any) => any;
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 function load(env: Record<string, string>) {
 	const handlers: Record<string, Handler> = {};
 	const sent: unknown[] = [];
@@ -38,7 +43,8 @@ describe("generated-file guard", () => {
 		writeFileSync(join(dir, "own.ts"), "export const y = 1;\n");
 		expect(await isGeneratedFile(join(dir, "missing.ts"))).toBe(false);
 		const { handlers } = load({ NYCODE_GENERATED_GUARD: "1" });
-		const call = (path: string) => handlers.tool_call({ toolName: "edit", input: { path } }, { cwd: dir });
+		const call = (path: string) =>
+			must(handlers.tool_call, "tool_call")({ toolName: "edit", input: { path } }, { cwd: dir });
 		expect((await call("gen.ts"))?.block).toBe(true);
 		expect(await call("gen.ts")).toBeUndefined();
 		expect(await call("own.ts")).toBeUndefined();
@@ -76,10 +82,10 @@ describe("streaming edit guard", () => {
 		const update = {
 			assistantMessageEvent: { type: "toolcall_delta", contentIndex: 0, partial: { content: [block] } },
 		};
-		await handlers.message_update(update, { cwd: dir, abort: () => aborted++ });
-		await handlers.message_update(update, { cwd: dir, abort: () => aborted++ });
+		await must(handlers.message_update, "message_update")(update, { cwd: dir, abort: () => aborted++ });
+		await must(handlers.message_update, "message_update")(update, { cwd: dir, abort: () => aborted++ });
 		expect(aborted).toBe(1);
-		handlers.agent_end({}, {});
+		must(handlers.agent_end, "agent_end")({}, {});
 		expect(sent).toHaveLength(1);
 		expect(JSON.stringify(sent[0])).toContain("missing text");
 	});

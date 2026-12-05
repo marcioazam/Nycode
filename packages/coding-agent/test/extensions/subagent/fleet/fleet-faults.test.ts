@@ -195,8 +195,8 @@ test("onChange: erro no watcher o fecha e o próximo poll cria outro, e as mudan
 	const off = src.onChange(() => calls++);
 	try {
 		assert.equal(watchers.length, 1);
-		watchers[0].emit("error", new Error("boom"));
-		assert.equal(closed.has(watchers[0]), true, "o watcher com erro foi fechado");
+		must(watchers[0]).emit("error", new Error("boom"));
+		assert.equal(closed.has(must(watchers[0])), true, "o watcher com erro foi fechado");
 		vi.advanceTimersByTime(1000);
 		assert.equal(watchers.length, 2, "o poll rearmou o watch");
 		vi.advanceTimersByTime(100);

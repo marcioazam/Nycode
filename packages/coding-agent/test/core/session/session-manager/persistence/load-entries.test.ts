@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { FileEntry, SessionEntry, SessionMessageEntry } from "../../../../../src/core/session/session-manager.ts";
 import { SessionManager } from "../../../../../src/core/session/session-manager.ts";
 
+import { must } from "../must.ts";
+
 const UUID_V7_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 function userMessage(text: string) {
@@ -32,7 +34,7 @@ describe("SessionManager.inMemory with preloaded entries", () => {
 			source.appendMessage(userMessage("hello"));
 			source.appendMessage(userMessage("again"));
 		});
-		const lastId = entries[entries.length - 1].id;
+		const lastId = must(entries[entries.length - 1], "last entry").id;
 
 		const session = SessionManager.inMemory("/project", undefined, entries);
 		const appendedId = session.appendMessage(userMessage("continued"));
@@ -64,7 +66,7 @@ describe("SessionManager.inMemory with preloaded entries", () => {
 		const roots = session.getTree();
 
 		expect(roots).toHaveLength(1);
-		expect(roots[0].children).toHaveLength(2);
+		expect(must(roots[0], "root node").children).toHaveLength(2);
 	});
 
 	it("rebuilds labels", () => {

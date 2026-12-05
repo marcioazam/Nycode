@@ -14,6 +14,7 @@ import * as viewer from "../../../../src/extensions/subagent/fleet-ui/viewer.ts"
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env.ts";
 import type { FakeComp, FakeSource } from "../fleet-fixtures/fleet-ui-fixtures.ts";
 import { fakeCtx, fakeSource, K, NOW, rec, tagTheme, theme, tree3 } from "../fleet-fixtures/fleet-ui-fixtures.ts";
+import { must } from "./must.ts";
 
 fleetTestEnv("fleet-ui-test-");
 const rowsOf = (records: RunRecord[], over: Record<string, unknown> = {}) =>
@@ -59,8 +60,8 @@ test("pai ausente pendura em main; irmãos por startedAt; ciclo não quebra", ()
 	];
 	const rows = rowsOf(records);
 	assert.deepEqual(ids(rows), ["self", "orphan", "late"]);
-	assert.equal(rows[1].depth, 1);
-	assert.equal(rows[1].parentId, null);
+	assert.equal(must(rows[1], "rows[1]").depth, 1);
+	assert.equal(must(rows[1], "rows[1]").parentId, null);
 	assert.equal(vm.finishedCount([rec("o", "ghost", 2, { state: "done", endedAt: NOW - 5 })], NOW), 1);
 });
 
@@ -83,9 +84,10 @@ test("guias de uma árvore de 3 níveis com irmãos", () => {
 test("colapso mostra (+N) e esconde descendentes; N conta visíveis", () => {
 	const rows = rowsOf(tree3(), { collapsed: new Set(["a"]) });
 	assert.deepEqual(ids(rows), ["a", "b"]);
-	assert.equal(rows[0].hiddenDescendants, 5);
-	assert.equal(rows[0].collapsed, true);
-	assert.match(panel.renderRow(rows[0], false, theme, 80), /a-a \(\+5( · [●✕] \d+)*\)/);
+	const row0 = must(rows[0], "rows[0]");
+	assert.equal(row0.hiddenDescendants, 5);
+	assert.equal(row0.collapsed, true);
+	assert.match(panel.renderRow(row0, false, theme, 80), /a-a \(\+5( · [●✕] \d+)*\)/);
 	const inner = rowsOf(tree3(), { collapsed: new Set(["a1"]) });
 	assert.equal(inner.find((r) => r.id === "a1")?.hiddenDescendants, 2);
 	assert.equal(inner.find((r) => r.id === "a")?.hiddenDescendants, 0);
@@ -121,10 +123,10 @@ test("dica de terminados: só depth 1 done nos últimos 30 s", () => {
 
 test("newestRootFirst, elapsed e chainOf/neighbours", () => {
 	const rows = rowsOf(tree3(), { panel: false, newestRootFirst: true });
-	assert.equal(rows[0].id, "b");
+	assert.equal(must(rows[0], "rows[0]").id, "b");
 	assert.equal(rows.find((r) => r.id === "a")?.elapsedMs, NOW - 1);
 	const done = rowsOf([rec("z", null, 1, { state: "failed", endedAt: NOW - 20_000 })]);
-	assert.equal(done[0].elapsedMs, 40_000);
+	assert.equal(must(done[0], "done[0]").elapsedMs, 40_000);
 	assert.deepEqual(
 		vm.chainOf(tree3(), "a1x").map((r) => r.id),
 		["a", "a1", "a1x"],
@@ -173,7 +175,7 @@ test("largura: nenhuma linha excede o width (20, 40, 80, 160)", () => {
 });
 
 test("largura curta descarta custo, depois tokens, depois atividade", () => {
-	const row = rowsOf([rec("a", null, 1, { agent: "agent", activity: "Reading files" })])[0];
+	const row = must(rowsOf([rec("a", null, 1, { agent: "agent", activity: "Reading files" })])[0], "row");
 	const full = panel.renderRow(row, false, theme, 80);
 	assert.match(full, /Reading files/);
 	assert.match(full, /1m 0s \| 114\.4k tok \| {3}\$1\.23$/);
@@ -188,7 +190,11 @@ test("largura curta descarta custo, depois tokens, depois atividade", () => {
 
 test("estilo por grau: glifo, selo, cores, estado sobrescreve atividade", () => {
 	const records = [rec("a", null, 1), rec("b", "a", 2), rec("c", "b", 3), rec("d", "c", 4)];
-	const [r1, r2, r3, r4] = rowsOf(records);
+	const [r1u, r2u, r3u, r4u] = rowsOf(records);
+	const r1 = must(r1u, "r1");
+	const r2 = must(r2u, "r2");
+	const r3 = must(r3u, "r3");
+	const r4 = must(r4u, "r4");
 	const l1 = panel.renderRow(r1, false, tagTheme, 200);
 	const l2 = panel.renderRow(r2, false, tagTheme, 200);
 	const l3 = panel.renderRow(r3, false, tagTheme, 200);
@@ -209,7 +215,7 @@ test("estilo por grau: glifo, selo, cores, estado sobrescreve atividade", () => 
 	);
 	const fin = (state: string, extra = {}) =>
 		panel.renderRow(
-			rowsOf([rec("x", null, 1, { state, endedAt: NOW - 1, ...extra })], { panel: false })[0],
+			must(rowsOf([rec("x", null, 1, { state, endedAt: NOW - 1, ...extra })], { panel: false })[0], "row x"),
 			false,
 			tagTheme,
 			200,
@@ -236,14 +242,18 @@ test("painel: main focado/desfocado, janela de 10 linhas com … N more", () => 
 	} as unknown as PanelView;
 	const idle = panel.renderPanel(base, theme, 100);
 	assert.equal(idle.length, 1 + 10 + 1 + 1);
-	assert.match(idle[0], /^● main +14 running · ↓ to manage$/);
+	assert.match(must(idle[0], "idle[0]"), /^● main +14 running · ↓ to manage$/);
 	assert.equal(idle.at(-2), "… 4 more");
 	assert.equal(idle.at(-1), "");
 	const sel = panel.renderPanel({ ...base, focused: true, selectedId: "r13" }, theme, 100);
 	assert.ok(sel.some((l: string) => l.startsWith("❯ a-r13")));
 	assert.ok(!sel.some((l: string) => l.includes("a-r0 ")));
-	assert.match(sel[0], /^○ main/);
-	assert.ok(panel.renderPanel({ ...base, focused: true, selectedId: null }, theme, 100)[0].startsWith("❯ main"));
+	assert.match(must(sel[0], "sel[0]"), /^○ main/);
+	assert.ok(
+		must(panel.renderPanel({ ...base, focused: true, selectedId: null }, theme, 100)[0], "panel[0]").startsWith(
+			"❯ main",
+		),
+	);
 	assert.ok(
 		idle.every((l: string) => !l.startsWith(" ")),
 		"panel starts at column 0, aligned with the status line",
@@ -390,7 +400,7 @@ test("controller: tecla imprimível desfoca sem consumir; linha que some é repa
 	c.enterBody();
 	c.handleKey(K.down, OK);
 	assert.equal(c.selectedId, "b");
-	src.records = [src.records[0], src.records[2]]; // b some
+	src.records = [must(src.records[0], "records[0]"), must(src.records[2], "records[2]")]; // b some
 	assert.deepEqual(c.handleKey(K.down, OK), { consume: true });
 	assert.equal(c.selectedId, "c");
 	src.records = [];
@@ -405,7 +415,7 @@ test("executeAction: abrir, detach, stop com cada desfecho", () => {
 	const opened: string[] = [];
 	const env = {
 		source: src,
-		notify: (m: string, t?: string) => notes.push([m, t]),
+		notify: (m: string, t?: string) => notes.push(t === undefined ? [m] : [m, t]),
 		open: (id: string) => opened.push(id),
 	};
 	panel.executeAction({ type: "open", id: "a" }, env);
@@ -421,11 +431,11 @@ test("executeAction: abrir, detach, stop com cada desfecho", () => {
 	src.detachForeground = () => 0;
 	panel.executeAction({ type: "detach" }, env);
 	assert.deepEqual(opened, ["a"]);
-	assert.equal(notes[0][0], "Moved 2 subagent call(s) to the background");
-	assert.equal(notes[1][0], "Stopping a-a…");
-	assert.match(notes[2][0], /not running/);
-	assert.match(notes[3][0], /Could not stop/);
-	assert.match(notes[4][0], /gone: run not found/);
+	assert.equal(must(notes[0], "notes[0]")[0], "Moved 2 subagent call(s) to the background");
+	assert.equal(must(notes[1], "notes[1]")[0], "Stopping a-a…");
+	assert.match(must(notes[2], "notes[2]")[0], /not running/);
+	assert.match(must(notes[3], "notes[3]")[0], /Could not stop/);
+	assert.match(must(notes[4], "notes[4]")[0], /gone: run not found/);
 	assert.equal(notes.length, 5);
 });
 
@@ -446,12 +456,12 @@ test("/tasks: sem runs avisa; lista todos (sem esconder), enter abre o viewer e 
 			// lista: desce e abre
 			const lines = c.render(80);
 			assert.equal(
-				lines[0].replace(/\x1b\[[0-9;]*m/g, ""),
+				must(lines[0], "lines[0]").replace(/\x1b\[[0-9;]*m/g, ""),
 				"─".repeat(80),
 				"régua no topo do overlay (HUD-colored)",
 			);
-			assert.match(lines[1], /Agentes \(2\)/);
-			assert.match(lines[2], /a-d/, "raiz mais nova primeiro");
+			assert.match(must(lines[1], "lines[1]"), /Agentes \(2\)/);
+			assert.match(must(lines[2], "lines[2]"), /a-d/, "raiz mais nova primeiro");
 			c.handleInput("\x1b[1;1:3B");
 			c.handleInput(K.down);
 			c.handleInput(K.down);
@@ -569,16 +579,17 @@ test("registerFleetUi: widget abaixo do editor, teclas, sem UI/filho não regist
 	const { ctx, rec: r, tui } = fakeUi();
 
 	// sem UI e em processo filho: nada
-	await handlers.session_start({}, { ...ctx, hasUI: false });
+	await must(handlers.session_start, "session_start")({}, { ...ctx, hasUI: false });
 	process.env.NYCODE_SUBAGENT = "1";
-	await handlers.session_start({}, ctx);
+	await must(handlers.session_start, "session_start")({}, ctx);
 	delete process.env.NYCODE_SUBAGENT;
 	assert.equal(r.widgets.length, 0);
 
-	await handlers.session_start({}, ctx);
-	assert.equal(r.widgets[0].key, "nycode-fleet");
-	assert.deepEqual(r.widgets[0].options, { placement: "belowEditor" });
-	const comp = r.widgets[0].content(tui, theme);
+	await must(handlers.session_start, "session_start")({}, ctx);
+	const widget0 = must(r.widgets[0], "widgets[0]");
+	assert.equal(widget0.key, "nycode-fleet");
+	assert.deepEqual(widget0.options, { placement: "belowEditor" });
+	const comp = widget0.content(tui, theme);
 	assert.deepEqual(comp.render(80), [], "sem source: nada");
 	comp.invalidate();
 
@@ -590,32 +601,33 @@ test("registerFleetUi: widget abaixo do editor, teclas, sem UI/filho não regist
 	assert.match(out[2]!, /^━+─*$/, "rule right below the tab bar, ━ under the open tab");
 	assert.notEqual(out.at(-1), "", "the group does not end with a blank line");
 	assert.equal(r.inputs.length, 1);
-	assert.equal(r.inputs[0]("a"), undefined);
-	assert.deepEqual(r.inputs[0](K.down), { consume: true });
+	const input0 = must(r.inputs[0], "inputs[0]");
+	assert.equal(input0("a"), undefined);
+	assert.deepEqual(input0(K.down), { consume: true });
 	assert.ok((r.renders ?? 0) > 0);
 	tui.focusedComponent = { render() {} }; // diálogo: não é o editor
-	assert.equal(r.inputs[0](K.down), undefined);
+	assert.equal(input0(K.down), undefined);
 	tui.focusedComponent = { getText() {}, setText() {} };
-	r.inputs[0](K.down); // refoca: a aba aberta
-	r.inputs[0](K.enter); // aba → corpo
+	input0(K.down); // refoca: a aba aberta
+	input0(K.enter); // aba → corpo
 	src.foreground = true;
-	r.inputs[0](K.ctrlB);
+	input0(K.ctrlB);
 	assert.deepEqual(r.notes.at(-1), ["Moved 2 subagent call(s) to the background", "info"]);
 	r.editorText = "";
-	r.inputs[0](K.enter); // open → ctx.ui.custom
+	input0(K.enter); // open → ctx.ui.custom
 	await new Promise((res) => setTimeout(res, 0)); // o overlay (flag) fecha
-	r.inputs[0](K.esc); // corpo → aba
+	input0(K.esc); // corpo → aba
 	src.records.push(rec("f", null, 1, { startedAt: NOW + 1 }));
-	r.inputs[0](K.enter);
-	r.inputs[0](K.down);
-	r.inputs[0]("x");
-	r.inputs[0]("x");
+	input0(K.enter);
+	input0(K.down);
+	input0("x");
+	input0("x");
 	assert.deepEqual(src.calls.stop, ["f"]);
 
-	await handlers.session_shutdown();
+	await must(handlers.session_shutdown, "session_shutdown")();
 	assert.equal(r.inputs.length, 0);
 	assert.deepEqual(r.widgets.at(-1), { key: "nycode-fleet", content: undefined, options: undefined });
-	await handlers.session_shutdown(); // idempotente
+	await must(handlers.session_shutdown, "session_shutdown")(); // idempotente
 
 	const { ctx: c2, rec: r2 } = fakeUi();
 	await api.openTasks({ ...c2, hasUI: false });
@@ -635,29 +647,30 @@ test("registerFleetUi: o tick de 1 s assina um source que só aparece depois do 
 	fleetUi.registerFleetUi(nycode, () => source);
 	const { ctx, rec: r, tui } = fakeUi();
 	try {
-		await handlers.session_start({}, ctx);
-		r.widgets[0].content(tui, theme); // guarda o tui que o render usa
+		await must(handlers.session_start, "session_start")({}, ctx);
+		must(r.widgets[0], "widgets[0]").content(tui, theme); // guarda o tui que o render usa
 		source = src;
 		assert.equal(src.listeners.length, 0, "ainda não assinou");
 		vi.advanceTimersByTime(1000);
 		assert.equal(src.listeners.length, 1, "o tick assinou o source tardio");
 		assert.equal(r.renders ?? 0, 0, "sem linhas o tick não repinta");
 		// O source avisa a cada 1 s mesmo sem mudança (poll de reserva): frota vazia e nada na tela não pede quadro.
-		src.listeners[0]();
+		const listener0 = must(src.listeners[0], "listeners[0]");
+		listener0();
 		assert.equal(r.renders ?? 0, 0, "frota vazia: o aviso do source não repinta");
 		src.records.push(rec("a", null, 1));
-		src.listeners[0]();
+		listener0();
 		assert.equal(r.renders, 1, "a mudança do source repinta pela assinatura do tick");
 		vi.advanceTimersByTime(1000);
 		assert.equal(r.renders, 2, "com linhas o tick repinta");
 		src.records.length = 0;
-		src.listeners[0]();
+		listener0();
 		assert.equal(r.renders, 3, "a frota esvaziou: um quadro para limpar o painel");
-		src.listeners[0]();
+		listener0();
 		assert.equal(r.renders, 3, "e depois nenhum");
 		assert.equal(src.listeners.length, 1, "o mesmo source não é assinado de novo");
 	} finally {
-		await handlers.session_shutdown();
+		await must(handlers.session_shutdown, "session_shutdown")();
 		vi.useRealTimers();
 	}
 	assert.equal(src.listeners.length, 0);
@@ -679,33 +692,33 @@ test("registerFleetUi: o main desenha estado, tempo, contexto e custo da sessão
 	} = fakeUi({ sessionManager: { getBranch: () => branch }, getContextUsage: () => ({ tokens: 163_000 }) });
 	// [0] is the blank spacing, [1] the tab bar, [2] its rule (interactive-display contract); the main line is [3]
 	const lines = (): string =>
-		r.widgets[0]
-			.content(tui, theme)
-			.render(120)[3]
-			.replace(/\x1b\[[0-9;]*m/g, "");
-	await handlers.session_start({}, ctx);
+		must(must(r.widgets[0], "widgets[0]").content(tui, theme).render(120)[3], "line 3").replace(
+			/\x1b\[[0-9;]*m/g,
+			"",
+		);
+	await must(handlers.session_start, "session_start")({}, ctx);
 	assert.match(lines(), /main idle/);
 	assert.match(lines(), /163\.0k tok \| +\$1\.75$/);
 	assert.doesNotMatch(lines(), /\dm \d+s \|/, "ocioso: sem tempo de execução");
-	handlers.agent_start();
+	must(handlers.agent_start, "agent_start")();
 	assert.match(lines(), /thinking…/);
 	assert.match(lines(), /\d+s \| +163\.0k tok/);
-	handlers.tool_execution_start();
+	must(handlers.tool_execution_start, "tool_execution_start")();
 	assert.match(lines(), /working/);
-	handlers.turn_start();
+	must(handlers.turn_start, "turn_start")();
 	assert.match(lines(), /thinking…/, "novo turno volta a pensar");
 	branch.push({ type: "message", message: { role: "assistant", usage: { cost: { total: 0.5 } } } });
-	await handlers.turn_end({}, ctx);
+	await must(handlers.turn_end, "turn_end")({}, ctx);
 	assert.match(lines(), /\$2\.25$/);
-	await handlers.agent_settled({}, ctx);
+	await must(handlers.agent_settled, "agent_settled")({}, ctx);
 	assert.match(lines(), /main idle/);
 	const { ctx: bare } = fakeUi();
-	await handlers.session_start({}, bare);
+	await must(handlers.session_start, "session_start")({}, bare);
 	assert.doesNotMatch(
-		r.widgets[0]
-			.content(tui, theme)
-			.render(120)[3]
-			.replace(/\x1b\[[0-9;]*m/g, ""),
+		must(must(r.widgets[0], "widgets[0]").content(tui, theme).render(120)[3], "line 3").replace(
+			/\x1b\[[0-9;]*m/g,
+			"",
+		),
 		/tok/,
 		"sem fonte de contexto/custo a coluna some em branco",
 	);

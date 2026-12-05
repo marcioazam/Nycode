@@ -10,6 +10,8 @@ import {
 	type NestedToolExecutionEvent,
 } from "../../../../src/core/agent-session/turn/nested-tool-calls.ts";
 
+import { must } from "./must.ts";
+
 function usage(input: number, cost: number): Usage {
 	return {
 		input,
@@ -169,7 +171,7 @@ describe("NestedToolCallRunner", () => {
 			label: name,
 			description: name,
 			parameters: Type.Object({}),
-			executionMode: name === "sequential" ? "sequential" : undefined,
+			...(name === "sequential" ? { executionMode: "sequential" } : {}),
 			async execute() {
 				active++;
 				maxActive = { ...maxActive, [name]: Math.max(maxActive[name], active) };
@@ -275,12 +277,12 @@ describe("NestedToolCallRunner", () => {
 		const summary = runner.takeRecord("call")?.calls;
 		expect(summary?.complete).toBe(false);
 		expect(summary?.calls).toHaveLength(2);
-		expect(summary?.calls[0]).toMatchObject({ id: "call/1", name: "echo", status: "error" });
-		expect(summary?.calls[0].arguments).toBeUndefined();
-		expect(summary?.calls[0].error).toContain("Invalid arguments");
-		expect(summary?.calls[1]).toMatchObject({ id: "call/2", name: "echo", status: "error" });
-		expect(summary?.calls[1].arguments).toBeUndefined();
-		expect(summary?.calls[1].error).toContain("Invalid arguments");
+		expect(must(summary?.calls[0], "first call")).toMatchObject({ id: "call/1", name: "echo", status: "error" });
+		expect(must(summary?.calls[0], "first call").arguments).toBeUndefined();
+		expect(must(summary?.calls[0], "first call").error).toContain("Invalid arguments");
+		expect(must(summary?.calls[1], "second call")).toMatchObject({ id: "call/2", name: "echo", status: "error" });
+		expect(must(summary?.calls[1], "second call").arguments).toBeUndefined();
+		expect(must(summary?.calls[1], "second call").error).toContain("Invalid arguments");
 	});
 });
 
@@ -306,10 +308,12 @@ describe("NestedCallRecorder", () => {
 		recorder.finish(big, true, "e".repeat(1000));
 		const snapshot = recorder.snapshot();
 		expect(snapshot?.complete).toBe(false);
-		expect(snapshot?.calls[1]).toMatchObject({ id: "b", status: "error" });
-		expect(snapshot?.calls[1].arguments).toBeUndefined();
-		expect(snapshot?.calls[1].argumentsBytes).toBeGreaterThan(NESTED_CALL_LIMITS.maxArgumentBytesPerCall);
-		expect(snapshot?.calls[1].error).toHaveLength(NESTED_CALL_LIMITS.maxErrorChars);
+		expect(must(snapshot?.calls[1], "second call")).toMatchObject({ id: "b", status: "error" });
+		expect(must(snapshot?.calls[1], "second call").arguments).toBeUndefined();
+		expect(must(snapshot?.calls[1], "second call").argumentsBytes).toBeGreaterThan(
+			NESTED_CALL_LIMITS.maxArgumentBytesPerCall,
+		);
+		expect(must(snapshot?.calls[1], "second call").error).toHaveLength(NESTED_CALL_LIMITS.maxErrorChars);
 
 		for (let i = 0; i < NESTED_CALL_LIMITS.maxCalls; i++)
 			recorder.finish(recorder.start(call(`c${i}`, {})), false, "");
@@ -339,7 +343,7 @@ describe("NestedCallRecorder", () => {
 
 		const snapshot = recorder.snapshot();
 		expect(snapshot?.complete).toBe(false);
-		expect(snapshot?.calls[0].arguments).toBeUndefined();
-		expect(snapshot?.calls[1].arguments).toBeUndefined();
+		expect(must(snapshot?.calls[0], "first call").arguments).toBeUndefined();
+		expect(must(snapshot?.calls[1], "second call").arguments).toBeUndefined();
 	});
 });

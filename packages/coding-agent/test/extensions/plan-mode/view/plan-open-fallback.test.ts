@@ -18,7 +18,7 @@ vi.mock("../../../../src/extensions/plan-mode/manage.ts", async (importOriginal)
 	};
 });
 
-import { fakeCtx, fakeNycode, fakeUi, type Loose } from "../fake-nycode-api.ts";
+import { fakeCtx, fakeNycode, fakeUi, type Loose, must } from "../fake-nycode-api.ts";
 
 const theme = { fg: (_c: string, s: string) => s, bg: (_c: string, s: string) => s, bold: (s: string) => s };
 
@@ -66,7 +66,7 @@ describe("S02B0-004: plan fallback temp file creation", () => {
 		const ctx: Loose = fakeCtx({ ui });
 
 		// Start a session with no planFile and populate todo-only items.
-		for (const handler of fake.handlers.session_start) await handler({}, ctx);
+		for (const handler of must(fake.handlers.session_start, "session_start handlers")) await handler({}, ctx);
 		fake.nycode.events.emit("nycode:todos", [{ id: 1, text: "Check fallback security", status: "in_progress" }]);
 
 		expect(section).toBeDefined();
@@ -80,7 +80,8 @@ describe("S02B0-004: plan fallback temp file creation", () => {
 		// Precreated symlink target must remain untouched.
 		expect(readFileSync(victimFile, "utf8")).toBe("do-not-overwrite\n");
 
-		const [first, second] = openedFiles;
+		const first = must(openedFiles[0], "first opened file");
+		const second = must(openedFiles[1], "second opened file");
 		expect(first).not.toBe(predictablePath);
 		expect(second).not.toBe(predictablePath);
 		expect(first).not.toBe(second);

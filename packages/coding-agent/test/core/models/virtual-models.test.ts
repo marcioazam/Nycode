@@ -284,7 +284,14 @@ describe("createAgentSession with virtual models", () => {
 		sessionManager.appendMessage({ role: "user", content: "hi", timestamp: 1 });
 		sessionManager.appendMessage(assistantFrom(runtime.getModel("faux", "large")!, "hello"));
 		const resourceLoader = createTestResourceLoader();
-		const options = { cwd: tempDir, agentDir: tempDir, modelRuntime: runtime, sessionManager, resourceLoader, model };
+		const options = {
+			cwd: tempDir,
+			agentDir: tempDir,
+			modelRuntime: runtime,
+			sessionManager,
+			resourceLoader,
+			...(model === undefined ? {} : { model }),
+		};
 		const { session } = await createAgentSession(options);
 		onTestFinished(() => session.dispose());
 		return { session, sessionManager };
@@ -400,6 +407,7 @@ describe("createAgentSession with virtual models", () => {
 		const { runtime, faux } = await createRuntime();
 		faux.setResponses([fauxAssistantMessage("ok"), fauxAssistantMessage("ok")]);
 		const small = runtime.getModel("faux", "small")!;
+		const large = runtime.getModel("faux", "large");
 		const sessionManager = SessionManager.inMemory(tempDir);
 		const { session } = await createAgentSession({
 			cwd: tempDir,
@@ -407,7 +415,7 @@ describe("createAgentSession with virtual models", () => {
 			modelRuntime: runtime,
 			sessionManager,
 			resourceLoader: createTestResourceLoader(),
-			...(runtime.getModel("faux", "large") ? { model: runtime.getModel("faux", "large") } : {}),
+			...(large === undefined ? {} : { model: large }),
 		});
 		onTestFinished(() => session.dispose());
 		const prepareRequest = session.agent.prepareRequest!;

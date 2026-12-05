@@ -177,7 +177,10 @@ describe("AgentSession MCP tools after resume and reload", () => {
 				extensions = await createTestExtensionsResult(factories);
 			},
 		};
-		const harness = await createHarness({ resourceLoader, sessionManager });
+		const harness = await createHarness({
+			resourceLoader,
+			...(sessionManager !== undefined ? { sessionManager } : {}),
+		});
 		harnesses.push(harness);
 		// `/reload` emits session_start only to bound extensions.
 		await harness.session.bindExtensions({ uiContext: createTestUiContext() });

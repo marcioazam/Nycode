@@ -7,6 +7,7 @@ import * as __m4 from "../../../../../src/extensions/transcript-rendering/icons.
 import * as __m2 from "../../../../../src/extensions/transcript-rendering/motion/motion.ts";
 import * as __m3 from "../../../../../src/extensions/transcript-rendering/motion/shell.ts";
 import * as __m1 from "../../../../../src/extensions/transcript-rendering/motion/tool-live-state.ts";
+import { must } from "../../must.ts";
 import {
 	ansiPlain,
 	BGC as BGC_,
@@ -119,7 +120,7 @@ const bgPerChar = (line: string): Array<string | null> => {
 			for (const _ of part) out.push(bg);
 			continue;
 		}
-		const c = m[1] === "" ? ["0"] : m[1].split(";");
+		const c = m[1] === "" ? ["0"] : must(m[1]).split(";");
 		for (let i = 0; i < c.length; i++) {
 			if (c[i] === "0" || c[i] === "49") bg = null;
 			else if (c[i] === "48") {

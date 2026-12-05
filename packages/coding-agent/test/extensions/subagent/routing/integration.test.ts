@@ -22,6 +22,7 @@ import {
 	narrowSkills,
 } from "../../../../src/extensions/subagent/routing/capabilities.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env-restoring-tmpdir.ts";
+import { must } from "./must.ts";
 
 const { tmp } = fleetTestEnv("routing-int-");
 const home = join(tmp, "home");
@@ -109,7 +110,7 @@ function boot(opts: { hasUI?: boolean; custom?: (factory: OverlayFactory) => Pro
 		tool().execute("call", params, undefined, undefined, ctx);
 	const info = async (params: Record<string, unknown>) => {
 		const res = await run(params);
-		const text: string = res.content[0].text;
+		const text: string = must(res.content[0]).text;
 		return { text, ...(text.startsWith("{") ? JSON.parse(text.slice(0, text.indexOf("}}") + 2)) : {}) };
 	};
 	const fire = async (event: string) =>
@@ -125,7 +126,7 @@ function boot(opts: { hasUI?: boolean; custom?: (factory: OverlayFactory) => Pro
 		info,
 		fire,
 		restore: () => {
-			process.argv[1] = saved;
+			if (saved !== undefined) process.argv[1] = saved;
 		},
 	};
 }
@@ -160,17 +161,17 @@ test("com política: schema com model/effort/tools/skills (single, tasks, chain)
 		const t = h.tool();
 		for (const p of ["model", "effort", "tools", "skills"]) {
 			assert.ok(p in t.parameters.properties, p);
-			assert.ok(p in t.parameters.properties.tasks.items.properties, `tasks.${p}`);
-			assert.ok(p in t.parameters.properties.chain.items.properties, `chain.${p}`);
+			assert.ok(p in must(must(t.parameters.properties.tasks).items).properties, `tasks.${p}`);
+			assert.ok(p in must(must(t.parameters.properties.chain).items).properties, `chain.${p}`);
 		}
 		assert.match(t.description, /Allowed model\[efforts\]: a\/haiku\[low,medium,high,xhigh\]/);
 		const base = subagentParams().properties;
 		assert.equal(
-			t.parameters.properties.tasks.description,
+			must(t.parameters.properties.tasks).description,
 			(base.tasks as unknown as Record<string, unknown>).description,
 		);
 		assert.equal(
-			t.parameters.properties.chain.description,
+			must(t.parameters.properties.chain).description,
 			(base.chain as unknown as Record<string, unknown>).description,
 		);
 	} finally {
@@ -197,10 +198,10 @@ test("roteado: modelo/esforço do pedido, --no-skills, env do teto, linha route 
 				{ agent: "worker", task: "b", model: "a/opus", effort: "high" },
 			],
 		});
-		assert.match(par.content[0].text, /a\/haiku:medium/);
-		assert.match(par.content[0].text, /a\/opus:high/);
+		assert.match(must(par.content[0]).text, /a\/haiku:medium/);
+		assert.match(must(par.content[0]).text, /a\/opus:high/);
 		const chain = await h.run({ chain: [{ agent: "worker", task: "a", model: "a/sonnet", effort: "high" }] });
-		assert.match(chain.content[0].text, /a\/sonnet:high/);
+		assert.match(must(chain.content[0]).text, /a\/sonnet:high/);
 	} finally {
 		h.restore();
 	}
@@ -261,7 +262,7 @@ test("agents: do frontmatter limita o spawn do filho e o roster (AC6)", async ()
 		process.env.NYCODE_SUBAGENT_DEPTH = "1";
 		process.env.NYCODE_SUBAGENT = "1";
 		const denied = await h.run({ agent: "worker", task: "x" });
-		assert.match(denied.content[0].text, /Unknown agent: "worker"\. Available agents: "reader"\./);
+		assert.match(must(denied.content[0]).text, /Unknown agent: "worker"\. Available agents: "reader"\./);
 		assert.ok((await h.info({ agent: "reader", task: "x" })).args.includes("--mode"));
 		const roster = ((await h.fire("before_agent_start"))[0] as { systemPrompt: string }).systemPrompt as string;
 		assert.ok(roster.includes("- reader (") && !roster.includes("- worker ("));
@@ -279,7 +280,7 @@ test("background: single em segundo plano também é roteado e a linha route vai
 	const h = boot();
 	try {
 		const res = await h.run({ agent: "worker", task: "x", background: true, model: "a/haiku", effort: "medium" });
-		assert.match(res.content[0].text, /Started background run[\s\S]*route: a\/haiku · medium \(orchestrator/);
+		assert.match(must(res.content[0]).text, /Started background run[\s\S]*route: a\/haiku · medium \(orchestrator/);
 	} finally {
 		await new Promise((r) => setTimeout(r, 300));
 		resetBackgroundRuns();

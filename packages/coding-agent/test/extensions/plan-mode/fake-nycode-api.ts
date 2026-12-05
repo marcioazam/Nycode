@@ -84,6 +84,12 @@ export function fakeNycode(opts: FakeOptions = {}) {
 	return { nycode, on, handlers, bus, cmds, tools, shortcuts, entries, sent, emitted, captured, active: () => active };
 }
 
+/** Narrowing helper for noUncheckedIndexedAccess: throws when a value the test knows exists is missing. */
+export function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 export const PLAN = "Tier: T0 (teste)\n1. contar a.txt\n- wc -l a.txt\n2. contar b.txt\n- wc -l b.txt";
 
 /** The assistant message a turn ends with. */

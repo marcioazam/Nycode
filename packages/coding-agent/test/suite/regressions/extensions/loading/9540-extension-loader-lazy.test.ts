@@ -49,7 +49,9 @@ describe("extension loader lazy imports", () => {
 		expect(state.virtualModulesLoads).toBe(1);
 		expect(state.createJiti).toHaveBeenCalledOnce();
 
-		const options = state.createJiti.mock.calls[0][1] as JitiOptionsProbe;
+		const firstCall = state.createJiti.mock.calls[0];
+		if (firstCall === undefined) throw new Error("createJiti was not called");
+		const options = firstCall[1] as JitiOptionsProbe;
 		expect(options.tryNative).toBeUndefined();
 		expect(options.tsconfigPaths).toBe(true);
 		expect(options.alias).toBeUndefined();

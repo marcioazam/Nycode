@@ -397,6 +397,7 @@ describe("ExtensionRunner", () => {
 				unsubscribers.push(nycode.on("agent_end", shared));
 			});
 			const [stopFirst, stopB, stopSecond] = unsubscribers;
+			if (!stopFirst || !stopB || !stopSecond) throw new Error("missing unsubscribers");
 
 			stopSecond();
 			stopSecond();
@@ -540,8 +541,8 @@ describe("ExtensionRunner", () => {
 			expect(headers["X-Good"]).toBe("yes");
 			expect(headers["User-Agent"]).toBe("x");
 			expect(errors).toHaveLength(1);
-			expect(errors[0].event).toBe("before_provider_headers");
-			expect(errors[0].error).toContain("header handler boom");
+			expect(errors[0]?.event).toBe("before_provider_headers");
+			expect(errors[0]?.error).toContain("header handler boom");
 		});
 	});
 });

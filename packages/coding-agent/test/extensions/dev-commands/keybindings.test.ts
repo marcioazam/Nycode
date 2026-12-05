@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
 import * as mod from "../../../src/extensions/dev-commands/keybindings.ts";
+import { must } from "./must.ts";
 
 function setup(edited: string | undefined, hasUI = true) {
 	const notes: any[] = [];
@@ -28,11 +29,11 @@ test("validateKeybindings: válido, JSON inválido, não-objeto, valor inválido
 		errors: [],
 		warnings: [],
 	});
-	assert.match(mod.validateKeybindings("{").errors[0], /JSON inválido/);
-	for (const t of ["[]", "null", "3"]) assert.match(mod.validateKeybindings(t).errors[0], /objeto/);
-	assert.match(mod.validateKeybindings('{"app.exit":3}').errors[0], /texto ou lista/);
+	assert.match(must(mod.validateKeybindings("{").errors[0], "errors[0]"), /JSON inválido/);
+	for (const t of ["[]", "null", "3"]) assert.match(must(mod.validateKeybindings(t).errors[0], "errors[0]"), /objeto/);
+	assert.match(must(mod.validateKeybindings('{"app.exit":3}').errors[0], "errors[0]"), /texto ou lista/);
 	assert.equal(mod.validateKeybindings('{"app.exit":[1]}').errors.length, 1);
-	assert.match(mod.validateKeybindings('{"foo":"a"}').warnings[0], /Id desconhecido: "foo"/);
+	assert.match(must(mod.validateKeybindings('{"foo":"a"}').warnings[0], "warnings[0]"), /Id desconhecido: "foo"/);
 });
 
 test("validateKeybindings: aceita $schema texto e formatos raiz ou { bindings }; rejeita $schema não-texto", () => {
@@ -40,13 +41,16 @@ test("validateKeybindings: aceita $schema texto e formatos raiz ou { bindings };
 		mod.validateKeybindings('{"$schema":"https://example.com/keybindings.schema.json","app.exit":"ctrl+q"}'),
 		{ errors: [], warnings: [] },
 	);
-	assert.match(mod.validateKeybindings('{"$schema":123,"app.exit":"ctrl+q"}').errors[0], /\$schema/);
+	assert.match(
+		must(mod.validateKeybindings('{"$schema":123,"app.exit":"ctrl+q"}').errors[0], "errors[0]"),
+		/\$schema/,
+	);
 	assert.deepEqual(
 		mod.validateKeybindings('{"$schema":"https://example.com/kb.json","bindings":{"app.exit":["ctrl+q"]}}'),
 		{ errors: [], warnings: [] },
 	);
 	assert.match(
-		mod.validateKeybindings('{"bindings":{"unknownKey":"ctrl+q"}}').warnings[0],
+		must(mod.validateKeybindings('{"bindings":{"unknownKey":"ctrl+q"}}').warnings[0], "warnings[0]"),
 		/Id desconhecido: "unknownKey"/,
 	);
 	assert.deepEqual(
@@ -55,7 +59,7 @@ test("validateKeybindings: aceita $schema texto e formatos raiz ou { bindings };
 		),
 		{ errors: [], warnings: [] },
 	);
-	assert.match(mod.validateKeybindings('{"bindings":42}').errors[0], /bindings/);
+	assert.match(must(mod.validateKeybindings('{"bindings":42}').errors[0], "errors[0]"), /bindings/);
 });
 
 test("editKeybindings preserva formato { bindings } com $schema sem warnings", async () => {

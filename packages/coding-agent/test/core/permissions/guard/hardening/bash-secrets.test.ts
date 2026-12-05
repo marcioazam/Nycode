@@ -41,7 +41,7 @@ describe("S01-002: Bash guard denies secret and credential reads", () => {
 		rmSync(fakeHome, { recursive: true, force: true });
 	});
 
-	const run = (command: string, opts: { bypass?: boolean; mode?: string } = {}) =>
+	const run = (command: string, opts: { bypass?: boolean; mode?: string | undefined } = {}) =>
 		decide({
 			tool: "Bash",
 			input: { command },

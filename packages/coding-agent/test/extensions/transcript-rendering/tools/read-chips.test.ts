@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test, vi } from "vitest";
 import * as __m1 from "../../../../src/extensions/transcript-rendering/motion/tool-live-state.ts";
+import { must } from "../must.ts";
 import { ctx, plain, result, visibleWidth, wrapped } from "./tool-render-fixtures.ts";
 
 delete process.env.NO_COLOR; // anima() é falso com NO_COLOR; o contador precisa dele ligado
@@ -196,7 +197,7 @@ test("surgir: a contagem e o truncado nascem do fundo, o truncado depois da cont
 	const fgAntes = (palavra: string) =>
 		[...l.split(palavra)[0]!.matchAll(/\x1b\[38;2;(\d+);(\d+);(\d+)m/g)].at(-1)!.slice(1).map(Number);
 	const [r, g] = fgAntes("truncado");
-	assert.ok(r < 200 || g < 150, `truncado ainda apagado: ${r},${g}`);
+	assert.ok(must(r) < 200 || must(g) < 150, `truncado ainda apagado: ${r},${g}`);
 	assert.ok(fgAntes("linhas")[0]! > 0, "contagem já surgindo");
 });
 

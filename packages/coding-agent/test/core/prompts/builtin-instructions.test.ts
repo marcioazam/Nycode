@@ -14,6 +14,7 @@ import { RESOURCES_MARKER } from "../../../src/core/resources/builtin-resources.
 import claudeRulesExtension from "../../../src/extensions/claude-rules/index.ts";
 import headlessLean, { headlessFloor } from "../../../src/extensions/headless-lean/index.ts";
 import { createResourcesFixture, type ResourcesFixture } from "../resources/builtin-resources/package-root-fixture.ts";
+import { must } from "./must.ts";
 
 const CONTRACT = `# Working contract (nycode)\n\nRead ${RESOURCES_MARKER}/rules/ref/a.md before acting.\n`;
 const HEADLESS = "# Working contract (nycode, headless)\n\n- Act by default.\n";
@@ -129,11 +130,12 @@ describe("print mode contract (headless.md)", () => {
 			].join("\n\n");
 			const payload = { system: [{ type: "text", text }] };
 			headlessFloor(payload, headless);
-			expect(payload.system[0].text).toContain(
+			const systemBlock = must(payload.system[0], "system block");
+			expect(systemBlock.text).toContain(
 				`<project_instructions path="/x/contract.md">\n${headless}\n</project_instructions>`,
 			);
-			expect(payload.system[0].text).not.toContain("long text");
-			expect(payload.system[0].text).not.toContain("available_skills");
+			expect(systemBlock.text).not.toContain("long text");
+			expect(systemBlock.text).not.toContain("available_skills");
 		}
 	});
 });
@@ -158,15 +160,16 @@ describe("headless-lean reads the embedded headless.md", () => {
 				handlers[name] = handler;
 			},
 		} as unknown as ExtensionAPI);
-		return handlers.before_provider_request;
+		return must(handlers.before_provider_request, "before_provider_request handler");
 	};
 	const ctx = { hasUI: false, model: { api: "anthropic-messages" } };
 
 	it("print mode: headless.md replaces the contract", () => {
 		fx.write("instructions/headless.md", HEADLESS);
 		const out = start()({ payload: payload() }, ctx) as ReturnType<typeof payload>;
-		expect(out.system[0].text).toContain(`\n${HEADLESS.trim()}\n</project_instructions>`);
-		expect(out.system[0].text).not.toContain("long text");
+		const systemBlock = must(out.system[0], "system block");
+		expect(systemBlock.text).toContain(`\n${HEADLESS.trim()}\n</project_instructions>`);
+		expect(systemBlock.text).not.toContain("long text");
 	});
 
 	it("the user's CLAUDE.headless.md in the agent directory wins over the embedded one", () => {
@@ -176,7 +179,7 @@ describe("headless-lean reads the embedded headless.md", () => {
 			"# Working contract (own)\n",
 		);
 		const out = start()({ payload: payload() }, ctx) as ReturnType<typeof payload>;
-		expect(out.system[0].text).toContain("\n# Working contract (own)\n</project_instructions>");
+		expect(must(out.system[0], "system block").text).toContain("\n# Working contract (own)\n</project_instructions>");
 	});
 
 	it("interactive sessions keep the full contract", () => {

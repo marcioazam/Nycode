@@ -670,12 +670,14 @@ describe.skipIf(!process.env.ANTHROPIC_OAUTH_TOKEN)("LLM summarization", () => {
 		const lastEntry = entries.at(-1);
 		if (!lastEntry) throw new Error("expected non-empty session entries");
 		const parentId = lastEntry.id;
+		const { usage, ...compactionResultWithoutUsage } = compactionResult;
 		const compactionEntry: CompactionEntry = {
 			type: "compaction",
 			id: "compaction-test-id",
 			parentId,
 			timestamp: new Date().toISOString(),
-			...compactionResult,
+			...compactionResultWithoutUsage,
+			...(usage === undefined ? {} : { usage }),
 		};
 		const newEntries = [...entries, compactionEntry];
 		const reloaded = buildSessionContext(newEntries);

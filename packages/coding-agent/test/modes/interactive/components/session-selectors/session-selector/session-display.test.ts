@@ -14,8 +14,6 @@ function session(overrides: Partial<SessionInfo>): SessionInfo {
 		path: "/tmp/display.jsonl",
 		id: "s1",
 		cwd: "/tmp/project",
-		name: undefined,
-		parentSessionPath: undefined,
 		created: new Date(0),
 		modified: new Date(0),
 		messageCount: 1,

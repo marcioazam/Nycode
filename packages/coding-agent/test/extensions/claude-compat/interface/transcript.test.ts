@@ -19,6 +19,7 @@ import {
 	SNAPSHOT,
 	TranscriptView,
 } from "../../../../src/extensions/claude-compat/interface/transcript-view.ts";
+import { must } from "./must.ts";
 
 const msg = (message: object) => ({ type: "message", message });
 const entries = [
@@ -50,23 +51,23 @@ test("modelo: tipos, ordem e nenhuma sequência de terminal sobrevive", () => {
 		blocks.map((b) => b.kind),
 		["user", "thinking", "assistant", "tool-call", "tool-result", "bash", "custom", "summary", "user"],
 	);
-	assert.equal(blocks[4].text, "abred");
-	assert.equal(blocks[4].title, "Resultado: bash (erro)");
-	assert.equal(blocks[5].title, "! echo hi (saída 2)");
-	assert.match(blocks[8].text, /\[1 imagem\(ns\)\]/);
+	assert.equal(must(blocks[4], "blocks[4]").text, "abred");
+	assert.equal(must(blocks[4], "blocks[4]").title, "Resultado: bash (erro)");
+	assert.equal(must(blocks[5], "blocks[5]").title, "! echo hi (saída 2)");
+	assert.match(must(blocks[8], "blocks[8]").text, /\[1 imagem\(ns\)\]/);
 	assert.ok(blocks.every((b) => !/[\x00-\x08\x0b-\x1f\x7f-\x9f]/.test(b.text + b.title)));
 	assert.equal(sanitize("x\x1bPsecret\x1b\\y\r\nz\x00"), "xy\nz");
 });
 
 test("modelo: limite por bloco, por contagem (mais recentes) e por total", () => {
 	const big = buildBlocks([msg({ role: "user", content: "x".repeat(MAX_BLOCK_CHARS + 5) })]);
-	assert.equal(big.blocks[0].text.length, MAX_BLOCK_CHARS);
-	assert.equal(big.blocks[0].clipped, true);
+	assert.equal(must(big.blocks[0], "big.blocks[0]").text.length, MAX_BLOCK_CHARS);
+	assert.equal(must(big.blocks[0], "big.blocks[0]").clipped, true);
 	assert.match(plainText(big.blocks), /bloco truncado/);
 	const many = buildBlocks(Array.from({ length: MAX_BLOCKS + 3 }, (_, i) => msg({ role: "user", content: `p${i}` })));
 	assert.equal(many.blocks.length, MAX_BLOCKS);
 	assert.equal(many.dropped, 3);
-	assert.equal(many.blocks[0].text, "p3");
+	assert.equal(must(many.blocks[0], "many.blocks[0]").text, "p3");
 	const chunks = Array.from({ length: Math.ceil(MAX_TOTAL_CHARS / MAX_BLOCK_CHARS) + 5 }, (_, i) =>
 		msg({ role: "user", content: String(i % 10).repeat(MAX_BLOCK_CHARS) }),
 	);
@@ -112,7 +113,7 @@ test("vista: renderiza com limite de linhas e largura, rola e fecha pelas quatro
 	const first = plain(v.render(30));
 	assert.equal(first.length, 6 - 3 + 2);
 	assert.ok(first.every((l) => l.length <= 30));
-	assert.match(first[0], /Transcrição/);
+	assert.match(must(first[0], "first[0]"), /Transcrição/);
 	assert.equal(first[1], `${SNAPSHOT.slice(0, 27)}...`); // rótulo explícito de instantâneo estático (truncado na largura)
 	assert.equal(first[2], "");
 	assert.equal(first[3], "Você");
@@ -169,7 +170,7 @@ test("vista: ? ajuda, { } navegam entre prompts, Ctrl+E mostra tudo, [ é capaci
 	// em 40 colunas a ajuda é truncada com reticências; em 100 a linha sai inteira
 	assert.ok(plain(v.render(100)).includes("{ / }                   prompt anterior / próximo"));
 	v.handleInput("x"); // qualquer tecla fecha a ajuda sem fechar a vista
-	assert.match(plain(v.render(40))[0], /Transcrição/);
+	assert.match(must(plain(v.render(40))[0], "line[0]"), /Transcrição/);
 });
 
 test("vista: v entrega o texto completo ao abridor; sem mudar nada no modelo", () => {
@@ -177,7 +178,7 @@ test("vista: v entrega o texto completo ao abridor; sem mudar nada no modelo", (
 	v.render(40);
 	v.handleInput("v");
 	assert.equal(log.full.length, 1);
-	assert.match(log.full[0], /## Você\nprimeiro prompt/);
+	assert.match(must(log.full[0], "log.full[0]"), /## Você\nprimeiro prompt/);
 	assert.match(plain(v.render(40)).at(-1) ?? "", /aberto/);
 });
 

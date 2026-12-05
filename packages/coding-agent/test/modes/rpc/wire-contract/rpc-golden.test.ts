@@ -30,7 +30,9 @@ function isOpen(ch: string): boolean {
 
 /** `>` closes a generic unless it is the arrow of a function type. */
 function isClose(text: string, i: number): boolean {
-	return "}])".includes(text[i]) || (text[i] === ">" && text[i - 1] !== "=");
+	const ch = text[i];
+	if (ch === undefined) return false;
+	return "}])".includes(ch) || (ch === ">" && text[i - 1] !== "=");
 }
 
 /** Splits at top-level occurrences of `separators` (depth counts `{}`, `[]`, `()` and generic `<>`). */
@@ -46,6 +48,7 @@ function splitTop(segment: Segment, separators: string): Segment[] {
 	};
 	for (let i = 0; i < segment.text.length; i++) {
 		const ch = segment.text[i];
+		if (ch === undefined) continue;
 		if (isOpen(ch)) depth++;
 		else if (isClose(segment.text, i)) depth--;
 		else if (depth === 0 && separators.includes(ch)) {
@@ -61,9 +64,11 @@ function splitTop(segment: Segment, separators: string): Segment[] {
 function declarationEnd(text: string, from: number): number {
 	let depth = 0;
 	for (let i = from; i < text.length; i++) {
-		if (isOpen(text[i])) depth++;
+		const ch = text[i];
+		if (ch === undefined) continue;
+		if (isOpen(ch)) depth++;
 		else if (isClose(text, i)) depth--;
-		else if (depth === 0 && text[i] === ";") return i;
+		else if (depth === 0 && ch === ";") return i;
 	}
 	return text.length;
 }
@@ -95,6 +100,8 @@ function fieldsOf(body: Segment): Field[] {
 	return splitTop(body, ";,").flatMap((member) => {
 		const match = /^(?:readonly\s+)?(\w+)(\?)?\s*:/.exec(member.text);
 		if (!match) return [];
+		const name = match[1];
+		if (name === undefined) return [];
 		const literal = /^[^:]*:\s*"([^"]*)"\s*$/.exec(member.original)?.[1];
 		const body = inlineObjectBody({
 			text: member.text.slice(match[0].length),
@@ -103,7 +110,7 @@ function fieldsOf(body: Segment): Field[] {
 		const nested = body ? fieldsOf(body) : [];
 		return [
 			{
-				name: match[1],
+				name,
 				optional: match[2] === "?",
 				...(literal === undefined ? {} : { literal }),
 				...(nested.length > 0 ? { nested } : {}),
@@ -168,10 +175,11 @@ describe("RPC wire contract golden", () => {
 
 	it("notices a renamed nested field", () => {
 		const source = readFileSync(SOURCE, "utf-8");
-		for (const [from, to] of [
+		const renames: Array<[string, string]> = [
 			["timedOut: boolean", "timedout: boolean"],
 			["data: { disposition: PromptDisposition }", "data: { disposal: PromptDisposition }"],
-		]) {
+		];
+		for (const [from, to] of renames) {
 			expect(source).toContain(from);
 			expect(serializeRpcTypes(source.replace(from, to))).not.toBe(serializeRpcTypes(source));
 		}

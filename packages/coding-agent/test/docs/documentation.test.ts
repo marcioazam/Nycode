@@ -3,6 +3,8 @@ import { dirname, isAbsolute, posix, relative, resolve, sep } from "node:path";
 import { lexer, type Token, type Tokens, walkTokens } from "marked";
 import { describe, expect, it } from "vitest";
 
+import { must } from "./must.ts";
+
 type NavigationItem =
 	| { title: string; path: string; items?: NavigationItem[] }
 	| { title: string; items: NavigationItem[] };
@@ -157,7 +159,7 @@ describe("coding-agent documentation", () => {
 
 			for (const href of markdownLinks(readFileSync(resolve(docsRoot, source), "utf8"))) {
 				if (/^[a-z][a-z\d+.-]*:/i.test(href) || href.startsWith("//") || href.startsWith("/")) continue;
-				const linkedPath = href.split(/[?#]/, 1)[0];
+				const linkedPath = must(href.split(/[?#]/, 1)[0], "link path");
 				if (!linkedPath.endsWith(".md")) continue;
 
 				const target = resolve(docsRoot, dirname(source), linkedPath);

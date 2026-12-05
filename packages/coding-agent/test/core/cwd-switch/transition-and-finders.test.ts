@@ -31,6 +31,7 @@ import {
 import { hooks, MARK, sessionCwdTransition as realTransition } from "../../../src/core/cwd-switch/transition.ts";
 import { SessionManager as RealSessionManager } from "../../../src/core/session/session-manager.ts";
 import { InteractiveMode } from "../../../src/modes/interactive/interactive-mode.ts";
+import { must } from "./must.ts";
 
 const trust = vi.hoisted(() => ({
 	needs: (_cwd: string): boolean => false,
@@ -103,8 +104,8 @@ test("sucesso: mesmo id, entradas intactas, cabeçalho novo, open/list/modo, sem
 	tx.finish();
 	const after_ = lines(f.file);
 	assert.deepEqual(after_.slice(1), before.slice(1));
-	assert.equal(JSON.parse(after_[0]).cwd, f.b);
-	assert.equal(JSON.parse(after_[0]).id, id);
+	assert.equal(JSON.parse(must(after_[0], "header line")).cwd, f.b);
+	assert.equal(JSON.parse(must(after_[0], "header line")).id, id);
 	assert.equal(f.sm.getCwd(), f.b);
 	assert.equal(SessionManager.open(f.file).getCwd(), f.b);
 	assert.equal(SessionManager.open(f.file).getSessionId(), id);
@@ -128,7 +129,7 @@ test("undo devolve os bytes originais; novo append depois do /cd vai ao arquivo"
 	assert.match(readFileSync(f.file, "utf8"), /depois/);
 	tx.undo();
 	assert.match(readFileSync(f.file, "utf8"), /depois/); // nada perdido no undo
-	assert.equal(JSON.parse(lines(f.file)[0]).cwd, f.a);
+	assert.equal(JSON.parse(must(lines(f.file)[0], "header line")).cwd, f.a);
 	assert.equal(f.sm.getCwd(), f.a);
 	assert.ok(readFileSync(f.file).subarray(0, orig.length).equals(orig));
 	assert.deepEqual(stray(f.dir), []);
@@ -145,7 +146,7 @@ test("acréscimo concorrente no inode antigo é reanexado (nada perdido)", () =>
 	closeSync(fd);
 	tx.finish();
 	assert.match(readFileSync(f.file, "utf8"), /"id":"zzzz"/);
-	assert.equal(JSON.parse(lines(f.file)[0]).cwd, f.b);
+	assert.equal(JSON.parse(must(lines(f.file)[0], "header line")).cwd, f.b);
 	assert.deepEqual(stray(f.dir), []);
 });
 
@@ -198,7 +199,7 @@ test("sessão ainda sem arquivo: materializa com o novo cwd, undo remove, colis�
 	const f = fx({ flushed: false });
 	assert.ok(!existsSync(f.file));
 	const tx = setCwdTransaction(f.sm, f.b);
-	assert.equal(JSON.parse(lines(f.file)[0]).cwd, f.b);
+	assert.equal(JSON.parse(must(lines(f.file)[0], "header line")).cwd, f.b);
 	assert.equal(SessionManager.open(f.file).getSessionId(), f.sm.getSessionId());
 	tx.undo();
 	assert.ok(!existsSync(f.file));
@@ -246,7 +247,7 @@ test("transição ok: runtime religado já com o cabeçalho novo, mesmo arquivo,
 	assert.deepEqual(r, { cancelled: false, piSessionCwd: { ok: true, cwd: f.b, trusted: true } });
 	assert.deepEqual(calls, [["switch", f.b, "function"]]);
 	assert.deepEqual(stray(f.dir), []);
-	assert.equal(JSON.parse(lines(f.file)[0]).cwd, f.b);
+	assert.equal(JSON.parse(must(lines(f.file)[0], "header line")).cwd, f.b);
 });
 
 test("cancelamento por extensão: cwd antigo, bytes originais", async () => {
@@ -364,7 +365,7 @@ test("undo reanexa o que um escritor ainda gravou no inode antigo (nada perdido,
 	closeSync(fd);
 	tx.undo();
 	assert.match(readFileSync(f.file, "utf8"), /"id":"late"/);
-	assert.equal(JSON.parse(lines(f.file)[0]).cwd, f.a);
+	assert.equal(JSON.parse(must(lines(f.file)[0], "header line")).cwd, f.a);
 	assert.deepEqual(stray(f.dir), []);
 });
 
@@ -436,7 +437,7 @@ for (const [name, opts] of [
 			c.calls.map((x: any) => x[1]),
 			[c.f.b],
 		);
-		assert.equal(JSON.parse(lines(c.f.file)[0]).cwd, c.f.b);
+		assert.equal(JSON.parse(must(lines(c.f.file)[0], "header line")).cwd, c.f.b);
 	});
 }
 
@@ -660,12 +661,13 @@ test(
 			writeFileSync(join(root, d, "y.txt"), "");
 		}
 		assert.equal(scanForCwd(want).length, 3);
-		for (const [k, v] of [
+		const limitCases: Array<[keyof typeof scanLimits, number]> = [
 			["maxFiles", 2],
 			["maxEntries", 4],
 			["maxDirs", 2],
 			["deadlineMs", -1],
-		]) {
+		];
+		for (const [k, v] of limitCases) {
 			const saved = { ...scanLimits };
 			Object.assign(scanLimits, { [k]: v });
 			try {

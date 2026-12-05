@@ -9,6 +9,11 @@ import hashlineEdit from "../../../src/extensions/hashline-edit/index.ts";
 
 type Handler = (event: any, ctx: any) => any;
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 function load(env: Record<string, string>) {
 	const handlers: Record<string, Handler> = {};
 	const tools: Record<string, ToolDefinition> = {};
@@ -35,7 +40,7 @@ describe("hashline edit mode", () => {
 
 	it("tags the file lines of a read from its first line and keeps the notice", () => {
 		const { handlers } = load({ NYCODE_EDIT_MODE: "hashline" });
-		const result = handlers.tool_result(
+		const result = must(handlers.tool_result, "tool_result")(
 			{
 				toolName: "read",
 				isError: false,
@@ -52,7 +57,7 @@ describe("hashline edit mode", () => {
 	it("strips tags copied into edit text", () => {
 		const { handlers } = load({ NYCODE_EDIT_MODE: "hashline" });
 		const input = { path: "f", edits: [{ oldText: "3#abcd|const a = 1;", newText: "3#abcd|const a = 2;" }] };
-		handlers.tool_call({ toolName: "edit", input }, {});
+		must(handlers.tool_call, "tool_call")({ toolName: "edit", input }, {});
 		expect(input.edits[0]).toEqual({ oldText: "const a = 1;", newText: "const a = 2;" });
 	});
 
@@ -62,10 +67,22 @@ describe("hashline edit mode", () => {
 		const { tools } = load({ NYCODE_EDIT_MODE: "hashline" });
 		const ctx = { cwd: dir } as never;
 		const params = { path: "f.ts", startLine: 2, startTag: lineTag("two"), endLine: 2, endTag: lineTag("two") };
-		await tools.edit_lines.execute("e", { ...params, newText: "TWO\nTWO-B" } as never, undefined, undefined, ctx);
+		await must(tools.edit_lines, "edit_lines").execute(
+			"e",
+			{ ...params, newText: "TWO\nTWO-B" } as never,
+			undefined,
+			undefined,
+			ctx,
+		);
 		expect(readFileSync(join(dir, "f.ts"), "utf8")).toBe("one\r\nTWO\r\nTWO-B\r\nthree\r\n");
 		await expect(
-			tools.edit_lines.execute("e", { ...params, newText: "x" } as never, undefined, undefined, ctx),
+			must(tools.edit_lines, "edit_lines").execute(
+				"e",
+				{ ...params, newText: "x" } as never,
+				undefined,
+				undefined,
+				ctx,
+			),
 		).rejects.toThrow("Line 2 changed");
 	});
 
@@ -75,9 +92,15 @@ describe("hashline edit mode", () => {
 		writeFileSync(join(dir, "f.ts"), "one\n");
 		const { tools } = load({ NYCODE_EDIT_MODE: "hashline" });
 		const params = { path: "@f.ts", startLine: 1, startTag: lineTag("one"), endLine: 1, endTag: lineTag("one") };
-		await tools.edit_lines.execute("e", { ...params, newText: "ONE" } as never, undefined, undefined, {
-			cwd: dir,
-		} as never);
+		await must(tools.edit_lines, "edit_lines").execute(
+			"e",
+			{ ...params, newText: "ONE" } as never,
+			undefined,
+			undefined,
+			{
+				cwd: dir,
+			} as never,
+		);
 		expect(readFileSync(join(dir, "f.ts"), "utf8")).toBe("ONE\n");
 	});
 

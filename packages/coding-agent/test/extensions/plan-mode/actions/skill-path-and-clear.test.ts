@@ -11,6 +11,7 @@ import {
 	bindPlanModeChannel,
 	setPlanModeActive,
 } from "../../../../src/extensions/subagent/core/child.ts";
+import { must } from "../fake-nycode-api.ts";
 
 const VALID_PLAN = "Tier: T0 (test)\n1. Update widget\n- adjust layout\n2. Run check\n- verify tests";
 
@@ -178,7 +179,7 @@ describe("Finding 31: Plan Mode fixes", () => {
 		expect(builtinPath).toMatch(/resources[\\/]skills[\\/]plan-workflow[\\/]SKILL\.md$/);
 
 		const h = createHarness();
-		await h.cmds.plan.handler("", h.ctx);
+		await must(h.cmds.plan, "plan command").handler("", h.ctx);
 		const injected = (await h.emitEvent("before_agent_start", {})) as { message: { content: string } };
 		expect(injected.message.content).toContain(builtinPath);
 
@@ -191,7 +192,7 @@ describe("Finding 31: Plan Mode fixes", () => {
 
 	it("registers enter_plan_mode with UI confirmation and headless-lean strips it in -p", async () => {
 		const hDecline = createHarness({ confirmEnter: false });
-		const declined = (await hDecline.tools.enter_plan_mode.execute(
+		const declined = (await must(hDecline.tools.enter_plan_mode, "enter_plan_mode tool").execute(
 			"id1",
 			{ reason: "complex" },
 			undefined,
@@ -204,7 +205,7 @@ describe("Finding 31: Plan Mode fixes", () => {
 		expect(declined.details.declined).toBe(true);
 
 		const hAccept = createHarness({ confirmEnter: true });
-		const accepted = (await hAccept.tools.enter_plan_mode.execute(
+		const accepted = (await must(hAccept.tools.enter_plan_mode, "enter_plan_mode tool").execute(
 			"id2",
 			{ reason: "multi-module" },
 			undefined,
@@ -223,7 +224,7 @@ describe("Finding 31: Plan Mode fixes", () => {
 		vi.stubEnv("NYCODE_BYPASS_PERMISSIONS", "1");
 		try {
 			const entering = createHarness();
-			const skipped = (await entering.tools.enter_plan_mode.execute(
+			const skipped = (await must(entering.tools.enter_plan_mode, "enter_plan_mode tool").execute(
 				"id1",
 				{},
 				undefined,
@@ -237,15 +238,15 @@ describe("Finding 31: Plan Mode fixes", () => {
 
 			for (const hasUI of [true, false]) {
 				const h = createHarness({ hasUI });
-				await h.cmds.plan.handler("", h.ctx);
-				const submitted = (await h.tools.plan_mode_complete.execute(
+				await must(h.cmds.plan, "plan command").handler("", h.ctx);
+				const submitted = (await must(h.tools.plan_mode_complete, "plan_mode_complete tool").execute(
 					"id2",
 					{ plan: VALID_PLAN },
 					undefined,
 					undefined,
 					h.ctx,
 				)) as { content: Array<{ text: string }> };
-				expect(submitted.content[0].text).toContain("execution starts now");
+				expect(must(submitted.content[0], "first content block").text).toContain("execution starts now");
 				await h.emitEvent("agent_end", { messages: [] });
 				expect(h.selectSpy).not.toHaveBeenCalled();
 				expect(h.sent.find((m) => m.customType === "plan-mode-execute")?.content).toContain(
@@ -260,11 +261,17 @@ describe("Finding 31: Plan Mode fixes", () => {
 
 	it("offers 'Clear context & execute' by default, starts clean branch preserving parent history, and removes /docs hardcode", async () => {
 		const h = createHarness({ selectChoice: "Clear context & execute" });
-		await h.cmds.plan.handler("", h.ctx);
-		await h.tools.plan_mode_complete.execute("id1", { plan: VALID_PLAN }, undefined, undefined, h.ctx);
+		await must(h.cmds.plan, "plan command").handler("", h.ctx);
+		await must(h.tools.plan_mode_complete, "plan_mode_complete tool").execute(
+			"id1",
+			{ plan: VALID_PLAN },
+			undefined,
+			undefined,
+			h.ctx,
+		);
 		await h.emitEvent("agent_end", { messages: [] });
 
-		const [, choices] = h.selectSpy.mock.calls[0];
+		const [, choices] = must(h.selectSpy.mock.calls[0], "select call");
 		expect(choices).toContain("Clear context & execute");
 		expect(h.resetLeaf).toHaveBeenCalledTimes(1);
 		expect(h.getLeafId()).toBeNull();
@@ -278,17 +285,23 @@ describe("Finding 31: Plan Mode fixes", () => {
 
 	it("hides 'Clear context & execute' when plan.showClearContextOnPlanAccept is false", async () => {
 		const h = createHarness({ showClearContextOnPlanAccept: false, selectChoice: "Stay in plan mode" });
-		await h.cmds.plan.handler("", h.ctx);
-		await h.tools.plan_mode_complete.execute("id1", { plan: VALID_PLAN }, undefined, undefined, h.ctx);
+		await must(h.cmds.plan, "plan command").handler("", h.ctx);
+		await must(h.tools.plan_mode_complete, "plan_mode_complete tool").execute(
+			"id1",
+			{ plan: VALID_PLAN },
+			undefined,
+			undefined,
+			h.ctx,
+		);
 		await h.emitEvent("agent_end", { messages: [] });
 
-		const [, choices] = h.selectSpy.mock.calls[0];
+		const [, choices] = must(h.selectSpy.mock.calls[0], "select call");
 		expect(choices).not.toContain("Clear context & execute");
 	});
 
 	it("honors plan.plansDirectory, resolves relative paths against ctx.cwd, and restricts write/edit strictly to active planFile", async () => {
 		const h = createHarness({ plansDirectory: customPlansDir, cwd: workspaceDir });
-		await h.cmds.plan.handler("", h.ctx);
+		await must(h.cmds.plan, "plan command").handler("", h.ctx);
 
 		const date = new Date().toISOString().slice(0, 10);
 		const activePlanFile = join(customPlansDir, `${date}-abcd1234.md`);
@@ -324,7 +337,7 @@ describe("Finding 31: Plan Mode fixes", () => {
 			};
 			expect(agentHooksEnv(dummyAgent, "a1").NYCODE_PLAN_READONLY).toBeUndefined();
 
-			await h.cmds.plan.handler("", h.ctx);
+			await must(h.cmds.plan, "plan command").handler("", h.ctx);
 			await h.emitEvent("tool_call", { toolName: "read", input: { path: "README.md" } });
 			expect(process.env.NYCODE_PLAN_READONLY).toBeUndefined();
 			expect(agentHooksEnv(dummyAgent, "a1").NYCODE_PLAN_READONLY).toBe("1");

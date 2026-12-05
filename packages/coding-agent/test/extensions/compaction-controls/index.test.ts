@@ -45,6 +45,11 @@ test("F2: NYCODE_COMPACT_SUMMARY_MAX inválido usa 40000 (não condensa sempre)"
 	assert.equal(condensePrevious({ previousSummary: "x".repeat(100), messagesToSummarize: [] }), true);
 });
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 type Handler = (...a: any[]) => any;
 function boot() {
 	const h: Record<string, Handler> = {};
@@ -72,7 +77,7 @@ function boot() {
 
 test("/contexto 400k grava na sessão e define o limite; padrao restaura", async () => {
 	const t = boot();
-	await t.h.session_start({}, t.ctx());
+	await must(t.h.session_start, "session_start")({}, t.ctx());
 	assert.equal(getSessionCompactAt(), undefined);
 	await t.commands.contexto?.("400k", t.ctx(1_000_000));
 	assert.equal(getSessionCompactAt(), 400_000);
@@ -84,7 +89,7 @@ test("/contexto 400k grava na sessão e define o limite; padrao restaura", async
 
 test("/contexto: sem argumento informa; abaixo do padrão, inválido e acima da janela são recusados", async () => {
 	const t = boot();
-	await t.h.session_start({}, t.ctx());
+	await must(t.h.session_start, "session_start")({}, t.ctx());
 	await t.commands.contexto?.("", t.ctx(1_000_000));
 	assert.match(t.notes.at(-1)?.[0] ?? "", /^Compacta em 250k de 1000k\./);
 	for (const bad of ["100k", "abc"]) {
@@ -100,18 +105,18 @@ test("/contexto: sem argumento informa; abaixo do padrão, inválido e acima da 
 test("session_start restaura o último /contexto do ramo; sem registro volta ao padrão", async () => {
 	const t = boot();
 	const entry = (limit: unknown) => ({ type: "custom", customType: "contexto", data: { limit } });
-	await t.h.session_start({}, t.ctx(undefined, [entry(300_000), entry(500_000)]));
+	await must(t.h.session_start, "session_start")({}, t.ctx(undefined, [entry(300_000), entry(500_000)]));
 	assert.equal(getSessionCompactAt(), 500_000);
-	await t.h.session_start({}, t.ctx(undefined, [entry("lixo")]));
+	await must(t.h.session_start, "session_start")({}, t.ctx(undefined, [entry("lixo")]));
 	assert.equal(getSessionCompactAt(), undefined);
-	await t.h.session_start({}, t.ctx(undefined, []));
+	await must(t.h.session_start, "session_start")({}, t.ctx(undefined, []));
 	assert.equal(getSessionCompactAt(), undefined);
 });
 
 test("session_before_compact condensa um resumo grande e avisa", async () => {
 	const t = boot();
 	const preparation = { previousSummary: "x".repeat(41_000), messagesToSummarize: [] as unknown[] };
-	await t.h.session_before_compact({ preparation }, t.ctx());
+	await must(t.h.session_before_compact, "session_before_compact")({ preparation }, t.ctx());
 	assert.equal(preparation.previousSummary, undefined);
 	assert.equal(preparation.messagesToSummarize.length, 1);
 	assert.match(t.notes.at(-1)?.[0] ?? "", /Resumo anterior com 41k caracteres/);

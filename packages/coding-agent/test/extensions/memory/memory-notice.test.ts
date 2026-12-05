@@ -9,6 +9,8 @@ import { setManagedSettingsPath } from "../../../src/extensions/_shared/settings
 import memoryExtension, { memoryDir } from "../../../src/extensions/memory/index.ts";
 import { memoryNotice } from "../../../src/extensions/memory/notice.ts";
 
+import { must } from "./must.ts";
+
 const tmp = mkdtempSync(join(tmpdir(), "memory-notice-test-"));
 afterAll(() => rmSync(tmp, { recursive: true }));
 
@@ -111,9 +113,9 @@ describe("memoryNotice", () => {
 			onStart?.({}, ctx);
 
 			expect(notifications).toHaveLength(1);
-			expect(notifications[0].level).toBe("info");
-			expect(notifications[0].text.codePointAt(0)).toBe(0x2063);
-			expect(notifications[0].text.slice(1)).toBe(memoryNotice(storeDir, indexContent, theme));
+			expect(must(notifications[0]).level).toBe("info");
+			expect(must(notifications[0]).text.codePointAt(0)).toBe(0x2063);
+			expect(must(notifications[0]).text.slice(1)).toBe(memoryNotice(storeDir, indexContent, theme));
 		} finally {
 			setManagedSettingsPath(undefined);
 			vi.unstubAllEnvs();

@@ -8,6 +8,7 @@ import { exportFromFile } from "../../../../src/core/export-html/index.ts";
 import { loadExportTemplateJs } from "../../../../src/core/export-html/template-assets.ts";
 import { CURRENT_SESSION_VERSION, type SessionHeader } from "../../../../src/core/session/session-manager.ts";
 import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
+import { must } from "../must.ts";
 
 interface SystemHelpers {
 	getSystemMessageText(message: SystemMessage): string;
@@ -43,7 +44,7 @@ function loadSystemHelpers(entries: unknown[]): SystemHelpers {
 
 function loadExportedViewer(html: string): ExportedViewer {
 	const sessionData = html.match(/<script id="session-data" type="application\/json">([^<]+)<\/script>/)?.[1];
-	const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map((match) => match[1]);
+	const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map((match) => must(match[1], "script body"));
 	const viewer = scripts.pop();
 	if (!sessionData || !viewer) throw new Error("Missing exported session data or viewer script");
 
@@ -155,8 +156,8 @@ describe("export HTML system messages", () => {
 
 	it("renders the first system entry on a branch as the prompt and later ones as updates", () => {
 		const helpers = loadSystemHelpers(entries);
-		expect(helpers.isLeadingSystemEntry(entries[0])).toBe(true);
-		expect(helpers.isLeadingSystemEntry(entries[2])).toBe(false);
+		expect(helpers.isLeadingSystemEntry(must(entries[0], "first entry"))).toBe(true);
+		expect(helpers.isLeadingSystemEntry(must(entries[2], "third entry"))).toBe(false);
 		expect(helpers.describeSystemUpdate(update)).toBe("instructions, project_context, -rules, tools +bash -read");
 	});
 

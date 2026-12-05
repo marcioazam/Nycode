@@ -134,10 +134,11 @@ describe("RPC prompt response semantics", () => {
 		});
 
 		try {
-			for (const [id, message] of [
+			const cases: Array<[string, string]> = [
 				["command", "/handled"],
 				["input", "handled input"],
-			]) {
+			];
+			for (const [id, message] of cases) {
 				lineHandler(JSON.stringify({ id, type: "prompt", message }));
 				await vi.waitFor(() => {
 					expect(getPromptResponses(rpcIo.outputLines, id)).toEqual([

@@ -11,6 +11,8 @@ import * as __m5 from "../../../src/extensions/transcript-rendering/index.ts";
 import * as __m2 from "../../../src/extensions/transcript-rendering/motion/text-marks.ts";
 
 // The animations read TERM: pin it so the suite does not depend on the shell it runs in.
+import { must } from "./must.ts";
+
 beforeEach(() => {
 	vi.stubEnv("TERM", "xterm-256color");
 });
@@ -115,8 +117,8 @@ test("P25 brilho no envio: só na mensagem ao vivo, só em texto simples, e acha
 		getFgAnsi: () => "\x1b[38;2;29;29;31m",
 		getBgAnsi: () => "\x1b[48;2;224;237;249m",
 	};
-	on.session_start({}, { hasUI: false, cwd: tmp, ui: { theme } });
-	on.session_start({}, { hasUI: true, cwd: tmp, ui: { theme } });
+	must(on.session_start)({}, { hasUI: false, cwd: tmp, ui: { theme } });
+	must(on.session_start)({}, { hasUI: true, cwd: tmp, ui: { theme } });
 	try {
 		const user = regs[0]!;
 		assert.match(

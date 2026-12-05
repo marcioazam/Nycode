@@ -10,6 +10,7 @@ import { CONFIG_DIR_NAME, ENV_AGENT_DIR, getBuiltinAgentsDir } from "../../../..
 import { RESOURCES_MARKER } from "../../../../src/core/resources/builtin-resources.ts";
 import { unresolvedToolsError } from "../../../../src/extensions/subagent/core/child.ts";
 import { type AgentConfig, discoverAgents } from "../../../../src/extensions/subagent/registry/agents.ts";
+import { must } from "./must.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "nycode-subagent-agents-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -51,7 +52,8 @@ describe("discoverAgents", () => {
 		try {
 			const builtin = discoverAgents(tmp, "user").agents.filter((agent) => agent.source === "builtin");
 			for (const agent of builtin) {
-				for (const [, path] of agent.systemPrompt.matchAll(/Read (\S+\.md) in full/g)) {
+				for (const [, rawPath] of agent.systemPrompt.matchAll(/Read (\S+\.md) in full/g)) {
+					const path = must(rawPath);
 					expect(path.startsWith("/"), `${agent.name}: ${path}`).toBe(true);
 					expect(fs.existsSync(path), `${agent.name}: ${path}`).toBe(true);
 				}

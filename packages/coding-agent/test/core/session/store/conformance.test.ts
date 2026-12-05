@@ -8,6 +8,8 @@ import { InMemorySessionStore } from "../../../../src/core/session/store/memory-
 import { foldSessionSummary } from "../../../../src/core/session/store/summary.ts";
 import type { SessionKey, SessionStore, SessionStoreEntry } from "../../../../src/core/session/store/types.ts";
 
+import { must } from "./must.ts";
+
 const tempDirs: string[] = [];
 
 function makeTempDir(prefix: string): string {
@@ -68,8 +70,8 @@ describe("SessionStore 14-contract conformance suite", () => {
 		writeFileSync(sidecar, "{bad-json");
 		const summaries = await store.listSessionSummaries("../weird/proj");
 		expect(summaries).toHaveLength(1);
-		expect(summaries[0].sessionId).toBe("sess..1");
-		expect(summaries[0].data.cwd).toBe("/tmp/repo");
+		expect(must(summaries[0], "first summary").sessionId).toBe("sess..1");
+		expect(must(summaries[0], "first summary").data.cwd).toBe("/tmp/repo");
 	});
 
 	it("skips optional contracts cleanly for minimal append/load-only stores", async () => {

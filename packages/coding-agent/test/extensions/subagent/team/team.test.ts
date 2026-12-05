@@ -16,6 +16,7 @@ import * as tasks from "../../../../src/extensions/subagent/team/tasks.ts";
 import * as teamTypes from "../../../../src/extensions/subagent/team/types.ts";
 import * as ui from "../../../../src/extensions/subagent/team/ui.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env-restoring-tmpdir.ts";
+import { must } from "./must.ts";
 
 const { tmp } = fleetTestEnv("team-test-");
 
@@ -184,7 +185,7 @@ test("claims are exclusive (O_EXCL), one open claim per agent, files reserved", 
 		wins.map((r) => r.ok),
 		[true, false],
 	);
-	assert.match(wins[1].error, /already claimed by a/);
+	assert.match(must(wins[1]).error, /already claimed by a/);
 	assert.match(claimTask(dir, a, t2).error, /already hold t1/);
 	assert.match(claimTask(dir, b, t3).error, /file conflict on src\/api\/test.ts: reserved by t1/);
 	assert.equal(claimTask(dir, b, t2).ok, true);
@@ -233,7 +234,7 @@ test("board appends and reads from a cursor; validates kind and size", () => {
 	appendBoard(dir, lead, "fail", "test x broke");
 	const first = tasks.readBoard(dir, 0);
 	assert.equal(first.entries.length, 2);
-	assert.equal(first.entries[0].agent, "a");
+	assert.equal(must(first.entries[0]).agent, "a");
 	appendBoard(dir, lead, "done", "all green");
 	const rest = tasks.readBoard(dir, first.next);
 	assert.deepEqual(
@@ -256,7 +257,7 @@ test("board pages stay under about 16 KiB and resume from next", () => {
 		const { entries, next: after } = tasks.readBoard(dir, next);
 		assert.ok(JSON.stringify(entries).length <= 17 * 1024);
 		assert.ok(entries.length > 0);
-		seen.push(...entries.map((e: { text: string }) => e.text.split(":")[0]));
+		seen.push(...entries.map((e: { text: string }) => must(e.text.split(":")[0])));
 		next = after;
 	}
 	assert.equal(next, 60);
@@ -465,7 +466,7 @@ test("a tools allowlist keeps the team tool only in team mode (withTeamTool, app
 	withEnv({ NYCODE_TEAMS: "1" }, () => {
 		assert.deepEqual(teamTypes.withTeamTool(agent).tools, ["read", "grep", "team"]);
 		assert.deepEqual(agent.tools, ["read", "grep"], "input untouched");
-		const noList = { name: "r", tools: undefined };
+		const noList: { name: string; tools?: string[] } = { name: "r" };
 		assert.equal(teamTypes.withTeamTool(noList), noList, "no allowlist = all tools");
 		assert.equal(teamTypes.withTeamTool({ name: "r", tools: [] }).tools?.length, 0);
 		assert.ok(!child.agentInvocationArgs(agent as never).includes("team"), "child.ts itself is untouched");

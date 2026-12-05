@@ -21,6 +21,8 @@ import { SessionManager } from "../../../../src/core/session/session-manager.ts"
 import { type Settings, SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
 import { createTestResourceLoader } from "../../../session-builders/session-builders.ts";
 
+import { must } from "./must.ts";
+
 const ENV_KEYS = ["HOME", "NYCODE_CODING_AGENT_DIR", "NYCODE_CACHE_AFFINITY_KEY"] as const;
 
 let dir: string;
@@ -78,7 +80,7 @@ async function runPrompt(
 		sessionManager: SessionManager.inMemory(dir),
 		settingsManager: SettingsManager.inMemory(settings),
 		resourceLoader: createTestResourceLoader(),
-		model: runtime.getModel("faux", "m"),
+		model: must(runtime.getModel("faux", "m"), "faux model"),
 		customTools,
 	});
 	try {

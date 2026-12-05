@@ -220,7 +220,7 @@ describe("subagent matcher", () => {
 		expect(childMode({ ...base, argv: argv("swarm-worker") })).toBe("ultra");
 		expect(childMode({ ...base, argv: argv("Explore") })).toBe("off");
 		expect(childMode({ ...base, parentMode: "off", argv: argv("swarm-worker") })).toBe("off");
-		expect(childMode({ ...base, parentMode: undefined, argv: argv("swarm-worker") })).toBe("full");
+		expect(childMode({ matcher: base.matcher, fallback: base.fallback, argv: argv("swarm-worker") })).toBe("full");
 	});
 
 	it("without a matcher, keeps the rules for agents whose tools include edit or write, or that have no tools list", () => {
@@ -251,7 +251,7 @@ describe("subagent matcher", () => {
 	it("fails open on a bad regex or an unparseable agent name", () => {
 		expect(childMode({ parentMode: "lite", matcher: "(", argv: argv("x"), fallback: "full" })).toBe("lite");
 		expect(childMode({ parentMode: "lite", matcher: "^a$", argv: ["node"], fallback: "full" })).toBe("lite");
-		expect(childMode({ parentMode: "lite", matcher: undefined, argv: argv("x"), fallback: "full" })).toBe("lite");
+		expect(childMode({ parentMode: "lite", argv: argv("x"), fallback: "full" })).toBe("lite");
 	});
 });
 

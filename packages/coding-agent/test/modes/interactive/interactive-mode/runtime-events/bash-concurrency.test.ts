@@ -6,6 +6,11 @@ import { InteractiveMode } from "../../../../../src/modes/interactive/interactiv
 import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../../../../../src/text/ansi.ts";
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 describe("InteractiveMode.handleBashCommand concurrency", () => {
 	beforeAll(() => {
 		initTheme("dark");
@@ -62,6 +67,7 @@ describe("InteractiveMode.handleBashCommand concurrency", () => {
 		expect(chatContainer.children).toHaveLength(2);
 
 		const [firstExec, secondExec] = executions;
+		if (!firstExec || !secondExec) throw new Error("expected two executions");
 		firstExec.onData("FIRST-CHUNK\n");
 		secondExec.onData("SECOND-CHUNK\n");
 
@@ -73,8 +79,8 @@ describe("InteractiveMode.handleBashCommand concurrency", () => {
 		secondExec.resolve({ output: "SECOND-CHUNK\nSECOND-LATE\n", exitCode: 0, cancelled: false, truncated: false });
 		await secondRun;
 
-		const firstRendered = stripAnsi(chatContainer.children[0].render(100).join("\n"));
-		const secondRendered = stripAnsi(chatContainer.children[1].render(100).join("\n"));
+		const firstRendered = stripAnsi(must(chatContainer.children[0], "first child").render(100).join("\n"));
+		const secondRendered = stripAnsi(must(chatContainer.children[1], "second child").render(100).join("\n"));
 
 		expect(firstRendered).toContain("$ echo first");
 		expect(firstRendered).toContain("FIRST-CHUNK");

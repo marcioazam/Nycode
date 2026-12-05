@@ -3,6 +3,8 @@ import type { ImageContent, TextContent } from "@nycode/ai";
 import { afterEach, describe, expect, it } from "vitest";
 import { createHarness, type Harness } from "../../../session-builders/faux-session-harness.ts";
 
+import { must } from "./must.ts";
+
 function crc32(data: Buffer): number {
 	let crc = 0xffffffff;
 	for (const byte of data) {
@@ -78,7 +80,7 @@ describe("AgentSession queued message images", () => {
 			const content = persistedUserContent(harness, text);
 			const images = content.filter((block): block is ImageContent => block.type === "image");
 			expect(images).toHaveLength(1);
-			expect(images[0].data).not.toBe(image.data);
+			expect(must(images[0], "queued image").data).not.toBe(image.data);
 			expect((content[0] as TextContent).text).toContain("original 1200x9000, displayed at 267x2000");
 		}
 		const sentImages = harness.faux.contexts

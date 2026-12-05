@@ -33,6 +33,11 @@ const lines = (): Line[] =>
 		.filter((line) => line.trim().length > 0)
 		.map((line) => JSON.parse(line) as Line);
 const responses = (id: string): Line[] => lines().filter((line) => line.type === "response" && line.id === id);
+const firstResponse = (id: string): Line => {
+	const line = responses(id)[0];
+	if (line === undefined) throw new Error(`expected a response for ${id}`);
+	return line;
+};
 const agentEnds = (): number => lines().filter((line) => line.type === "agent_end").length;
 
 async function start(options: Parameters<typeof createRpcHarness>[0]): Promise<{
@@ -63,7 +68,7 @@ describe("RPC promptId idempotency", () => {
 			await vi.waitFor(() => expect(responses("b")).toHaveLength(1));
 
 			expect(responses("a")[0]).toMatchObject({ success: true, data: { disposition: "started" } });
-			expect(responses("a")[0].replayed).toBeUndefined();
+			expect(firstResponse("a").replayed).toBeUndefined();
 			expect(responses("b")[0]).toMatchObject({
 				id: "b",
 				command: "prompt",
@@ -106,7 +111,7 @@ describe("RPC promptId idempotency", () => {
 			send({ id: "b", type: "prompt", message: "hello", promptId: "p3" });
 			await vi.waitFor(() => expect(responses("b")).toHaveLength(1));
 			expect(responses("b")[0]).toMatchObject({ success: true, data: { disposition: "started" } });
-			expect(responses("b")[0].replayed).toBeUndefined();
+			expect(firstResponse("b").replayed).toBeUndefined();
 			await vi.waitFor(() => expect(harness.providerCalls()).toBe(1));
 		} finally {
 			await harness.cleanup();
@@ -137,7 +142,7 @@ describe("RPC promptId idempotency", () => {
 				await vi.waitFor(() => expect(responses(`${type}-1`)).toHaveLength(1));
 				send({ id: `${type}-2`, type, message: "more", promptId: "q" });
 				await vi.waitFor(() => expect(responses(`${type}-2`)).toHaveLength(1));
-				expect(responses(`${type}-1`)[0].replayed).toBeUndefined();
+				expect(firstResponse(`${type}-1`).replayed).toBeUndefined();
 				expect(responses(`${type}-2`)[0]).toMatchObject({ success: true, replayed: true });
 			}
 			send({ id: "bad", type: "follow_up", message: "x", promptId: 7 });

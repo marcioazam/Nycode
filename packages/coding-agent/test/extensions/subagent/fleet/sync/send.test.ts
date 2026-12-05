@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, test, vi } from "vitest";
 import { fleetTestEnv } from "../../fleet-fixtures/fleet-env.ts";
+import { must } from "./must.ts";
 
 const { tmp } = fleetTestEnv("fleet-send-");
 // A descoberta de agentes lê o HOME e o diretório do nycode: ambos apontam para um lar de mentira (depois do setup, que já fixou a origem).
@@ -371,7 +372,7 @@ test("AC5: o run terminou mas já consumiu a mensagem: queued é verdadeiro", ()
 	const calls = fakeResume();
 	store.writeRecord(dir, baseRecord(id(33), { background: true }));
 	const consumedThenEnds = (): void => {
-		const msg = store.readInbox(dir, id(33), 0).items[0];
+		const msg = must(store.readInbox(dir, id(33), 0).items[0]);
 		store.appendAck(dir, id(33), { id: msg.id, t: 1, outcome: "consumed" });
 		store.writeRecord(dir, baseRecord(id(33), { background: true, state: "done" }));
 	};
@@ -513,7 +514,7 @@ function boot() {
 	};
 	const run = (params: Record<string, unknown>): Promise<ToolRes> =>
 		tool.execute("call", params, undefined, undefined, ctx);
-	const text = (res: ToolRes): string => res.content[0].text;
+	const text = (res: ToolRes): string => must(res.content[0]).text;
 	const finish = async (): Promise<void> => {
 		try {
 			await fire("session_shutdown", { reason: "reload" });
@@ -527,7 +528,7 @@ function boot() {
 					}
 			store.removeFleetDir();
 			bgMod.resetBackgroundRuns();
-			process.argv[1] = savedArgv;
+			if (savedArgv !== undefined) process.argv[1] = savedArgv;
 		}
 	};
 	return { tool, sent, fire, run, text, finish };

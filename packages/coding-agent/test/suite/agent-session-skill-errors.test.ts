@@ -103,7 +103,7 @@ describe("AgentSession.requestFingerprintPair", () => {
 			cwd: dir,
 			modelRuntime: getModelRuntime(modelRegistry),
 			resourceLoader: createTestResourceLoader(),
-			requestFingerprints,
+			...(requestFingerprints !== undefined ? { requestFingerprints } : {}),
 		});
 		sessions.push(session);
 		return session;

@@ -134,7 +134,6 @@ describe("declarative fallback chains virtual model", () => {
 			reason: "user",
 			messages,
 			thinkingLevel: "high",
-			state: undefined,
 		});
 		expect(r1.model).toBe(primary);
 
@@ -144,7 +143,7 @@ describe("declarative fallback chains virtual model", () => {
 			reason: "retry",
 			messages,
 			thinkingLevel: "high",
-			state: r1.state,
+			...(r1.state !== undefined ? { state: r1.state } : {}),
 			failed: {
 				model: primary,
 				thinkingLevel: "high",
@@ -160,7 +159,7 @@ describe("declarative fallback chains virtual model", () => {
 			reason: "user",
 			messages,
 			thinkingLevel: "high",
-			state: r2.state,
+			...(r2.state !== undefined ? { state: r2.state } : {}),
 		});
 		expect(r3.model).toBe(primary);
 	});
@@ -188,7 +187,6 @@ describe("declarative fallback chains virtual model", () => {
 			reason: "retry",
 			messages: [],
 			thinkingLevel: "medium",
-			state: undefined,
 			failed: {
 				model: primary,
 				thinkingLevel: "medium",

@@ -7,6 +7,8 @@ import { test } from "vitest";
 import * as __m1 from "../../../src/extensions/transcript-rendering/diff.ts";
 import * as __m2 from "../../../src/extensions/transcript-rendering/tools.ts";
 
+import { must } from "./must.ts";
+
 const tmp = mkdtempSync(join(tmpdir(), "ui-visual-diff-"));
 // motion/ importa ../../_shared/ui/a11y.ts (Onda 10, P01): a cópia leva o a11y para o mesmo lugar relativo.
 writeFileSync(join(tmp, "tui.mjs"), "export * from '@nycode/tui'\n");
@@ -46,21 +48,21 @@ test("linha (Variante 2): número em dim (contexto) ou cor do diff (add/del), si
 
 test("largura do número = maior número (mín. 1) e linha preenchida até a largura", () => {
 	const rows = run("+1 x", theme, {}, 12);
-	assert.equal(plain(rows[0]), "  1 +  x    ");
-	assert.equal(visibleWidth(plain(rows[0])), 12);
+	assert.equal(plain(must(rows[0])), "  1 +  x    ");
+	assert.equal(visibleWidth(plain(must(rows[0]))), 12);
 	const wide = run(" 99 a\n+100 b", theme, {}, 13);
-	assert.equal(plain(wide[0]), "   99    a");
-	assert.ok(plain(wide[1]).startsWith("  100 +  b"));
+	assert.equal(plain(must(wide[0])), "   99    a");
+	assert.ok(plain(must(wide[1])).startsWith("  100 +  b"));
 });
 
 test("separador do nativo vira ⋯ em dim alinhado ao conteúdo", () => {
 	const rows = run(" 1 a\n     ...\n 8 b", theme, {}, 10);
 	assert.equal(rows[1], "       <dim>⋯</c>");
-	assert.equal(plain(rows[0]).indexOf("a"), plain(rows[1]).indexOf("⋯"));
+	assert.equal(plain(must(rows[0])).indexOf("a"), plain(rows[1]).indexOf("⋯"));
 });
 
 test("tabs viram 3 espaços; linha malformada vira contexto em dim", () => {
-	assert.ok(plain(run("+1 \tx")[0]).startsWith("  1 +     x"));
+	assert.ok(plain(must(run("+1 \tx")[0])).startsWith("  1 +     x"));
 	const rows = run("???", theme, {}, 10);
 	assert.equal(rows[0], "       <dim>???</c>");
 	assert.deepEqual(run(""), []);
@@ -81,8 +83,8 @@ test("sem cor: barra +/-, sem fundo nem ênfase", () => {
 test("realce injetado: contexto e mudadas passam por highlight; erro volta à cor do tema", () => {
 	const hl = (l: string) => `${ESC}35m${l}${ESC}39m`;
 	const rows = run(" 1 ab\n+2 cd", theme, { highlight: hl }, 12);
-	assert.ok(rows[0].includes(`${ESC}35mab${ESC}39m`));
-	assert.ok(rows[1].includes(`${ESC}35mcd${ESC}39m`));
+	assert.ok(must(rows[0]).includes(`${ESC}35mab${ESC}39m`));
+	assert.ok(must(rows[1]).includes(`${ESC}35mcd${ESC}39m`));
 	const boom = run(
 		" 1 ab\n+2 cd",
 		theme,
@@ -93,8 +95,8 @@ test("realce injetado: contexto e mudadas passam por highlight; erro volta à co
 		},
 		12,
 	);
-	assert.ok(boom[0].includes("<toolDiffContext>ab</c>"));
-	assert.ok(boom[1].includes("<text>cd</c>"));
+	assert.ok(must(boom[0]).includes("<toolDiffContext>ab</c>"));
+	assert.ok(must(boom[1]).includes("<text>cd</c>"));
 });
 
 test("mixRgb: 30% da frente sobre o fundo, valores exatos", () => {
@@ -107,22 +109,22 @@ test("ênfase 1:1: hello → olá, mundo com fundo forte; fora do trecho texto n
 	const S = `${ESC}48;2;31;90;46m`;
 	const R = `${ESC}48;2;23;39;28m`;
 	const D = `${ESC}48;2;${mixRgb([255, 90, 90], [45, 24, 24], 0.3).join(";")}m`;
-	assert.ok(rows[1].includes(`<text>x = '</c>${S}<text>olá, mundo</c>${R}<text>'</c>`), rows[1]);
-	assert.ok(rows[0].includes(`<text>x = '</c>${D}<text>hello</c>${ESC}48;2;45;24;24m<text>'</c>`), rows[0]);
+	assert.ok(must(rows[1]).includes(`<text>x = '</c>${S}<text>olá, mundo</c>${R}<text>'</c>`), rows[1]);
+	assert.ok(must(rows[0]).includes(`<text>x = '</c>${D}<text>hello</c>${ESC}48;2;45;24;24m<text>'</c>`), rows[0]);
 });
 
 test("ênfase: console.log → log.info em trecho único cada", () => {
 	const rows = run("-5   console.log(g)\n+5   log.info(g)", theme, {}, 40);
 	const S = `${ESC}48;2;31;90;46m`;
-	assert.ok(rows[1].includes(`${S}<text>log.info</c>`), rows[1]);
-	assert.equal(rows[1].split(S).length, 2);
-	assert.ok(rows[0].includes("<text>console.log</c>"), rows[0]);
+	assert.ok(must(rows[1]).includes(`${S}<text>log.info</c>`), rows[1]);
+	assert.equal(must(rows[1]).split(S).length, 2);
+	assert.ok(must(rows[0]).includes("<text>console.log</c>"), rows[0]);
 });
 
 test("ênfase pareia N removidas com N adicionadas por índice; contagens diferentes sem ênfase", () => {
 	const two = run("-1 aa 1\n-2 bb 2\n+1 aa 3\n+2 bb 4", theme, {}, 30);
 	assert.equal(two.filter((r) => r.includes(`${ESC}48;2;31;90;46m`)).length, 2);
-	assert.ok(two[3].includes(`${ESC}48;2;31;90;46m<text>4</c>`));
+	assert.ok(must(two[3]).includes(`${ESC}48;2;31;90;46m<text>4</c>`));
 	const odd = run("-1 aa 1\n+1 aa 3\n+2 cc", theme, {}, 30);
 	assert.ok(!odd.join("").includes("48;2;31;90;46"));
 });
@@ -139,18 +141,18 @@ test("ênfase sobre texto já realçado: descarta cor de frente dentro do trecho
 	const rows = run("-1 'hello'\n+1 'hola'", theme, { highlight: hl }, 40);
 	const D = `${ESC}48;2;${mixRgb([255, 90, 90], [45, 24, 24], 0.3).join(";")}m`;
 	// Dentro do trecho (hello) a cor 31 sai; ao fechar, volta o fundo da linha e a cor de frente anterior (31).
-	assert.ok(rows[0].includes(`${D}<text>hello</c>${ESC}48;2;45;24;24m${ESC}31m`), JSON.stringify(rows[0]));
-	assert.ok(!rows[0].includes(`${ESC}31mhello`));
+	assert.ok(must(rows[0]).includes(`${D}<text>hello</c>${ESC}48;2;45;24;24m${ESC}31m`), JSON.stringify(rows[0]));
+	assert.ok(!must(rows[0]).includes(`${ESC}31mhello`));
 });
 
 test("sem truecolor (256 cores): inverse do tema; sem inverse: negrito", () => {
 	const t256 = { ...theme, getFgAnsi: () => `${ESC}38;5;70m`, getBgAnsi: () => `${ESC}48;5;22m` };
 	const diff = "-1 x hello\n+1 x hola";
-	assert.ok(run(diff, t256)[1].includes("<inv><text>hola</c></inv>"));
+	assert.ok(must(run(diff, t256)[1]).includes("<inv><text>hola</c></inv>"));
 	const { inverse: _i, ...noInv } = t256;
-	assert.ok(run(diff, noInv)[1].includes("<b><text>hola</c></b>"));
+	assert.ok(must(run(diff, noInv)[1]).includes("<b><text>hola</c></b>"));
 	const { getFgAnsi: _f, getBgAnsi: _b, ...noApi } = theme;
-	assert.ok(run(diff, noApi)[1].includes("<inv>"));
+	assert.ok(must(run(diff, noApi)[1]).includes("<inv>"));
 });
 
 test("largura: corta preservando o fundo (reset parcial) e nunca passa da largura", () => {
@@ -160,13 +162,13 @@ test("largura: corta preservando o fundo (reset parcial) e nunca passa da largur
 		bg: (c: string, t: string) => `${ESC}${BG[c]}m${t}${ESC}49m`,
 	};
 	const rows = renderDiff("+1 abcdefghijklmnopqrstuvwxyz", real, { width: 12, fitLine, visibleWidth });
-	assert.equal(visibleWidth(rows[0]), 12);
-	assert.ok(rows[0].startsWith(`${ESC}${BG.toolSuccessBg}m`));
-	assert.ok(rows[0].endsWith(`${ESC}49m`));
-	assert.ok(rows[0].includes("…"));
-	assert.ok(!rows[0].slice(0, -`${ESC}49m`.length).includes(`${ESC}0m`), "o reset total apagaria o fundo");
+	assert.equal(visibleWidth(must(rows[0])), 12);
+	assert.ok(must(rows[0]).startsWith(`${ESC}${BG.toolSuccessBg}m`));
+	assert.ok(must(rows[0]).endsWith(`${ESC}49m`));
+	assert.ok(must(rows[0]).includes("…"));
+	assert.ok(!must(rows[0]).slice(0, -`${ESC}49m`.length).includes(`${ESC}0m`), "o reset total apagaria o fundo");
 	// Linha curta é preenchida com espaços dentro do fundo.
-	assert.equal(visibleWidth(renderDiff("+1 a", real, { width: 12, fitLine, visibleWidth })[0]), 12);
+	assert.equal(visibleWidth(must(renderDiff("+1 a", real, { width: 12, fitLine, visibleWidth })[0])), 12);
 });
 
 // ── D4: fundo de diff derivado da cor do diff ────────────────────────────────
@@ -192,38 +194,38 @@ const REM = [255, 90, 90];
 test("D4: tema truecolor: add/del usam o tint mixRgb(cor do diff, fundo base, TINT) e não pedem toolSuccessBg/toolErrorBg", () => {
 	seen.length = 0;
 	const rows = run(" 9 a\n+10 b\n-11 c", tc, {}, 10);
-	assert.ok(rows[1].startsWith(tintOf(ADD)), JSON.stringify(rows[1]));
-	assert.ok(rows[2].startsWith(tintOf(REM)), JSON.stringify(rows[2]));
+	assert.ok(must(rows[1]).startsWith(tintOf(ADD)), JSON.stringify(rows[1]));
+	assert.ok(must(rows[2]).startsWith(tintOf(REM)), JSON.stringify(rows[2]));
 	assert.ok(!seen.some((c) => /toolSuccessBg|toolErrorBg/.test(c)), seen.join());
-	assert.equal(plain(rows[1]).length, 10, "preenchido até a largura");
+	assert.equal(plain(must(rows[1])).length, 10, "preenchido até a largura");
 	// o.base troca o fundo de referência do tint.
 	const b = run("+1 x", tc, { base: "toolPendingBg" }, 10)[0];
-	assert.ok(b.startsWith(`${ESC}48;2;${mixRgb(ADD, CMB, TINT).join(";")}m`));
+	assert.ok(must(b).startsWith(`${ESC}48;2;${mixRgb(ADD, CMB, TINT).join(";")}m`));
 });
 
 test("D4: tema sem getFgAnsi/getBgAnsi (ou sem truecolor): fundo nomeado como antes", () => {
 	const { getFgAnsi: _f, getBgAnsi: _b, ...noApi } = theme;
 	const rows = run("+10 b\n-11 c", noApi, {}, 10);
-	assert.ok(rows[0].startsWith("<bg:toolSuccessBg>") && rows[1].startsWith("<bg:toolErrorBg>"));
+	assert.ok(must(rows[0]).startsWith("<bg:toolSuccessBg>") && must(rows[1]).startsWith("<bg:toolErrorBg>"));
 	const t256 = { ...theme, getFgAnsi: () => `${ESC}38;5;70m`, getBgAnsi: () => `${ESC}48;5;22m` };
-	assert.ok(run("+10 b", t256, {}, 10)[0].startsWith("<bg:toolSuccessBg>"));
+	assert.ok(must(run("+10 b", t256, {}, 10)[0]).startsWith("<bg:toolSuccessBg>"));
 });
 
 test("D4: gutter na cor do diff nas linhas add/del e dim no contexto", () => {
 	const rows = run(" 9 a\n+10 b\n-11 c", theme, {}, 11);
-	assert.ok(rows[0].startsWith("  <dim> 9</c>"));
-	assert.ok(rows[1].includes("<toolDiffAdded>10</c>") && !rows[1].includes("<dim>"));
-	assert.ok(rows[2].includes("<toolDiffRemoved>11</c>") && !rows[2].includes("<dim>"));
+	assert.ok(must(rows[0]).startsWith("  <dim> 9</c>"));
+	assert.ok(must(rows[1]).includes("<toolDiffAdded>10</c>") && !must(rows[1]).includes("<dim>"));
+	assert.ok(must(rows[2]).includes("<toolDiffRemoved>11</c>") && !must(rows[2]).includes("<dim>"));
 });
 
 test("D4: ênfase de palavra mistura 30% sobre o tint da linha e volta ao tint", () => {
 	const rows = run("-2 x = 'hello'\n+2 x = 'olá, mundo'", tc, {}, 40);
 	const addT = mixRgb(ADD, CMB, TINT);
 	const S = `${ESC}48;2;${mixRgb(ADD, addT, MIXV).join(";")}m`;
-	assert.ok(rows[1].includes(`${S}<text>olá, mundo</c>${tintOf(ADD)}<text>'</c>`), JSON.stringify(rows[1]));
+	assert.ok(must(rows[1]).includes(`${S}<text>olá, mundo</c>${tintOf(ADD)}<text>'</c>`), JSON.stringify(rows[1]));
 	const remT = mixRgb(REM, CMB, TINT);
 	const D = `${ESC}48;2;${mixRgb(REM, remT, MIXV).join(";")}m`;
-	assert.ok(rows[0].includes(`${D}<text>hello</c>${tintOf(REM)}<text>'</c>`), JSON.stringify(rows[0]));
+	assert.ok(must(rows[0]).includes(`${D}<text>hello</c>${tintOf(REM)}<text>'</c>`), JSON.stringify(rows[0]));
 });
 
 test("TINT é uma fração pequena (0,16 é o teto medido pelo contraste; 0,18 falha)", () =>
@@ -258,8 +260,8 @@ test("numeração: remoção pura desloca o contexto seguinte para baixo; largur
 	);
 	// 99 (antigo) + 1 = 100: a coluna passa a 3 dígitos.
 	const wide = run("+99 n\n 99 b", theme, {}, 12).map(plain);
-	assert.ok(wide[0].startsWith("   99 + "), wide[0]);
-	assert.ok(wide[1].startsWith("  100"), wide[1]);
+	assert.ok(must(wide[0]).startsWith("   99 + "), wide[0]);
+	assert.ok(must(wide[1]).startsWith("  100"), wide[1]);
 });
 
 // ── fundo base (caixa neutra do edit) ────────────────────────────────────────
@@ -267,9 +269,9 @@ test("numeração: remoção pura desloca o contexto seguinte para baixo; largur
 test("base: contexto, separador e malformada ganham o fundo base preenchido; mudadas mantêm o tinto", () => {
 	const rows = run(" 1 a\n+2 b\n     ...\n???", theme, { base: "toolPendingBg" }, 11);
 	assert.equal(rows[0], "<bg:toolPendingBg>  <dim>1</c>    <toolDiffContext>a</c>   </bg>");
-	assert.ok(rows[1].startsWith(`${ESC}48;2;${mixRgb([48, 209, 88], [30, 30, 40], TINT).join(";")}m`)); // D4: fundo de diff derivado
-	assert.ok(rows[2].startsWith("<bg:toolPendingBg>") && plain(rows[2]).trim() === "⋯");
-	assert.ok(rows[3].startsWith("<bg:toolPendingBg>") && plain(rows[3]).length === 11);
+	assert.ok(must(rows[1]).startsWith(`${ESC}48;2;${mixRgb([48, 209, 88], [30, 30, 40], TINT).join(";")}m`)); // D4: fundo de diff derivado
+	assert.ok(must(rows[2]).startsWith("<bg:toolPendingBg>") && plain(must(rows[2])).trim() === "⋯");
+	assert.ok(must(rows[3]).startsWith("<bg:toolPendingBg>") && plain(must(rows[3])).length === 11);
 	assert.ok(!rows.join("").includes("toolErrorBg"));
 });
 
@@ -289,16 +291,16 @@ test("base: reset do realce (0m e 49m) reabre o fundo da linha; ênfase devolve 
 	const P = `${ESC}${BG.toolPendingBg}m`;
 	const hl = (l: string) => `${ESC}35m${l}${ESC}0m`;
 	const ctxRow = run(" 1 ab", real, { base: "toolPendingBg", highlight: hl }, 12)[0];
-	assert.ok(ctxRow.includes(`${ESC}0m${P}`), JSON.stringify(ctxRow));
+	assert.ok(must(ctxRow).includes(`${ESC}0m${P}`), JSON.stringify(ctxRow));
 	const hl49 = (l: string) => `${ESC}35m${l}${ESC}49m`;
-	assert.ok(run(" 1 ab", real, { base: "toolPendingBg", highlight: hl49 }, 12)[0].includes(`${ESC}49m${P}`));
+	assert.ok(must(run(" 1 ab", real, { base: "toolPendingBg", highlight: hl49 }, 12)[0]).includes(`${ESC}49m${P}`));
 	const add = run("+1 ab", real, { base: "toolPendingBg", highlight: hl }, 12)[0];
 	const T = `${ESC}48;2;${mixRgb([48, 209, 88], [30, 30, 40], TINT).join(";")}m`; // D4: fundo de diff derivado
-	assert.ok(add.includes(`${ESC}0m${T}`), JSON.stringify(add));
+	assert.ok(must(add).includes(`${ESC}0m${T}`), JSON.stringify(add));
 	// Ênfase: ao sair do trecho forte volta o tinto (nunca o neutro) e o contexto seguinte continua neutro.
 	const pair = run("-1 x = 'hello'\n+1 x = 'hola'\n 2 z", real, { base: "toolPendingBg" }, 30);
-	assert.ok(pair[1].includes(T) && !pair[1].includes(P)); // D4: fundo de diff derivado
-	assert.ok(pair[2].startsWith(P));
+	assert.ok(must(pair[1]).includes(T) && !must(pair[1]).includes(P)); // D4: fundo de diff derivado
+	assert.ok(must(pair[2]).startsWith(P));
 });
 
 // U5: parse, ênfase e realce não dependem da largura: arrastar a janela só refaz corte e preenchimento.
@@ -343,9 +345,9 @@ test("sanitização: escapa controles bidi (U+202E) e remove ANSI, CR e tags inv
 		{},
 		80,
 	).map(plain);
-	assert.ok(rows[0].includes("   bidi<U+202E>okété 日本"), rows[0]);
-	assert.ok(rows[1].includes("link<U+2066>x<U+2069>"), rows[1]);
-	assert.ok(rows[2].includes("raw<U+202E>bad"), rows[2]);
+	assert.ok(must(rows[0]).includes("   bidi<U+202E>okété 日本"), rows[0]);
+	assert.ok(must(rows[1]).includes("link<U+2066>x<U+2069>"), rows[1]);
+	assert.ok(must(rows[2]).includes("raw<U+202E>bad"), rows[2]);
 	for (const row of rows) {
 		assert.ok(!row.includes("\u202E"));
 		assert.ok(!row.includes("\r"));
@@ -366,8 +368,8 @@ test("S02R1-4: renderDiff remove OSC, CSI, SGR e C0/C1 do texto do diff antes do
 		);
 		assert.ok(!r.includes("52;c;QQ==") && !r.includes("pwn"), `mono vazou payload: ${JSON.stringify(r)}`);
 	}
-	assert.ok(monoRows[0].includes("ctxred"));
-	assert.ok(monoRows[1].includes("addval"));
+	assert.ok(must(monoRows[0]).includes("ctxred"));
+	assert.ok(must(monoRows[1]).includes("addval"));
 
 	const seenByHl: string[] = [];
 	const hl = (l: string) => {

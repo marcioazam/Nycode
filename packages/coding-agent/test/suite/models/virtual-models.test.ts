@@ -10,6 +10,11 @@ import {
 } from "../../../src/core/models/virtual-models.ts";
 import { createHarness, type Harness, type HarnessOptions } from "../harness.ts";
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 const echoTool: AgentTool = {
 	name: "echo",
 	label: "Echo",
@@ -94,8 +99,8 @@ describe("AgentSession virtual models", () => {
 		await harness.session.prompt("hello");
 
 		expect(reasons()).toEqual(["user", "retry", "continuation"]);
-		expect(requests[1].failed?.message.errorMessage).toBe("overloaded_error");
-		expect(requests[2].previous?.model.id).toBe("large");
+		expect(must(requests[1], "second request").failed?.message.errorMessage).toBe("overloaded_error");
+		expect(must(requests[2], "third request").previous?.model.id).toBe("large");
 		expect(dispatched()).toEqual(["faux/large:high", "faux/large:high"]);
 		expect(harness.session.model).toMatchObject({ provider: "router", id: "auto" });
 		expect(harness.session.thinkingLevel).toBe("high");
@@ -120,8 +125,8 @@ describe("AgentSession virtual models", () => {
 
 		expect(reasons()).toEqual(["user", "user", "retry"]);
 		// The retry reports the failed request on large next to the small response of the previous turn.
-		expect(requests[2].failed?.model.id).toBe("large");
-		expect(requests[2].previous?.model.id).toBe("small");
+		expect(must(requests[2], "third request").failed?.model.id).toBe("large");
+		expect(must(requests[2], "third request").previous?.model.id).toBe("small");
 		expect(dispatched()).toEqual(["faux/small:off", "faux/large:high"]);
 	});
 
@@ -147,8 +152,8 @@ describe("AgentSession virtual models", () => {
 		expect(harness.eventsOfType("compaction_start").map((event) => event.reason)).toEqual(["overflow"]);
 		// Compaction may fold the prompt into the summary, so the retry is not a new user turn.
 		expect(reasons()).toEqual(["user", "retry"]);
-		expect(requests[1].failed?.model.id).toBe("large");
-		expect(requests[1].failed?.message.stopReason).toBe("length");
+		expect(must(requests[1], "second request").failed?.model.id).toBe("large");
+		expect(must(requests[1], "second request").failed?.message.stopReason).toBe("length");
 	});
 
 	it("routes requests after extension messages as continuations", async () => {

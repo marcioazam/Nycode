@@ -51,7 +51,9 @@ describe("lax message content handling", () => {
 
 			const toolResults = harness.session.messages.filter((message) => message.role === "toolResult");
 			expect(toolResults).toHaveLength(1);
-			expect(toolResults[0].content).toEqual([]);
+			const toolResult = toolResults[0];
+			if (toolResult === undefined) throw new Error("missing tool result");
+			expect(toolResult.content).toEqual([]);
 			// The follow-up turn consumed the normalized tool result without crashing.
 			expect(harness.getPendingResponseCount()).toBe(0);
 		} finally {
@@ -77,7 +79,9 @@ describe("lax message content handling", () => {
 
 			const assistantMessages = harness.session.messages.filter((message) => message.role === "assistant");
 			expect(assistantMessages).toHaveLength(1);
-			expect(assistantMessages[0].content).toEqual([]);
+			const assistantMessage = assistantMessages[0];
+			if (assistantMessage === undefined) throw new Error("missing assistant message");
+			expect(assistantMessage.content).toEqual([]);
 		} finally {
 			harness.cleanup();
 		}
@@ -96,7 +100,9 @@ describe("lax message content handling", () => {
 
 			const customMessages = harness.session.messages.filter((message) => message.role === "custom");
 			expect(customMessages).toHaveLength(1);
-			expect(customMessages[0].content).toEqual([]);
+			const customMessage = customMessages[0];
+			if (customMessage === undefined) throw new Error("missing custom message");
+			expect(customMessage.content).toEqual([]);
 		} finally {
 			harness.cleanup();
 		}

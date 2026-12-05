@@ -1,6 +1,7 @@
 // Under bypass the question tool asks nobody: every question is delegated back to the model.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionContext } from "../../../src/core/extensions/types.ts";
+import { must } from "./must.ts";
 import { captureTool } from "./question-fixtures.ts";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -15,7 +16,7 @@ describe("question under bypass", () => {
 		const opts = [{ label: "a" }, { label: "b" }];
 
 		const one = await tool.execute("q1", { question: "Which?", options: opts }, undefined, undefined, ctx);
-		expect(one.content[0].text).toContain("Bypass is on");
+		expect(must(one.content[0], "content[0]").text).toContain("Bypass is on");
 		expect(one.details).toMatchObject({ question: "Which?", options: ["a", "b"], answer: "", delegated: true });
 
 		const many = await tool.execute(

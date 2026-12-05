@@ -85,7 +85,9 @@ export async function createRpcHarness(options: {
 		settingsManager: SettingsManager.create(tempDir, tempDir),
 		cwd: tempDir,
 		modelRuntime: getModelRuntime(modelRegistry),
-		resourceLoader: createTestResourceLoader({ extensionsResult: options.extensionsResult }),
+		resourceLoader: createTestResourceLoader({
+			...(options.extensionsResult !== undefined ? { extensionsResult: options.extensionsResult } : {}),
+		}),
 	});
 
 	const runtimeHost = {

@@ -139,7 +139,9 @@ describe("issue #6949 unavailable scoped models", () => {
 			],
 		});
 		harnesses.push(harness);
-		const [one, two] = harness.models;
+		const one = harness.models[0];
+		const two = harness.models[1];
+		if (one === undefined || two === undefined) throw new Error("missing harness models");
 		const enabledIds = [one, two].map((model) => `${model.provider}/${model.id}`);
 		const unavailableId = `${one.provider}/unavailable`;
 		const { context, getSelector, setScopedModels } = createInteractiveContext({

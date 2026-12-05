@@ -75,7 +75,7 @@ function createMockUI(notifications: Array<{ message: string; level?: string }> 
 		confirm: async () => false,
 		input: async () => undefined,
 		notify: (message, level) => {
-			notifications.push({ message, level });
+			notifications.push({ message, ...(level === undefined ? {} : { level }) });
 		},
 		onTerminalInput: () => () => {},
 		setStatus: () => {},
@@ -366,7 +366,8 @@ describe("Wave 3 Spine Core Integration", () => {
 
 		const compactionEnds: Array<{ errorMessage?: string }> = [];
 		session.subscribe((ev) => {
-			if (ev.type === "compaction_end") compactionEnds.push({ errorMessage: ev.errorMessage });
+			if (ev.type === "compaction_end")
+				compactionEnds.push({ ...(ev.errorMessage === undefined ? {} : { errorMessage: ev.errorMessage }) });
 		});
 
 		const runAuto = (

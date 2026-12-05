@@ -163,12 +163,11 @@ function openAIMessage(ids: string[], reasons: string[]): AssistantMessage {
 				type: "openai_input_transformations",
 				timestamp: 3,
 				details: {
-					transformations: ids.map((id, index) => ({
-						type: "reasoning",
-						id,
-						action: "removed",
-						reason: reasons[Math.min(index, reasons.length - 1)],
-					})),
+					transformations: ids.map((id, index) => {
+						const reason = reasons[Math.min(index, reasons.length - 1)];
+						if (reason === undefined) throw new Error("expected a reason for every transformation");
+						return { type: "reasoning", id, action: "removed", reason };
+					}),
 				},
 			},
 		],

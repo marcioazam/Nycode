@@ -7,6 +7,7 @@ import { AuthStorage } from "../../src/core/auth/auth-storage.ts";
 import { runMigrations } from "../../src/migrations.ts";
 
 import { createModelRegistry } from "../session-builders/in-memory-model-registry.ts";
+import { must } from "./must.ts";
 
 describe("config value env var syntax migration", () => {
 	const tempDirs: string[] = [];
@@ -62,10 +63,10 @@ describe("config value env var syntax migration", () => {
 			string,
 			Record<string, unknown>
 		>;
-		expect(migrated.anthropic.key).toBe("ANTHROPIC_API_KEY");
-		expect(migrated.openai.key).toBe("$OPENAI_API_KEY");
-		expect(migrated.opencode.key).toBe("public");
-		expect(migrated.github.access).toBe("ACCESS_TOKEN");
+		expect(must(migrated.anthropic, "anthropic auth").key).toBe("ANTHROPIC_API_KEY");
+		expect(must(migrated.openai, "openai auth").key).toBe("$OPENAI_API_KEY");
+		expect(must(migrated.opencode, "opencode auth").key).toBe("public");
+		expect(must(migrated.github, "github auth").access).toBe("ACCESS_TOKEN");
 		expect(logSpy).not.toHaveBeenCalled();
 	});
 

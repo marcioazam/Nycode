@@ -7,6 +7,8 @@ import {
 } from "../../../../src/core/compaction/index.ts";
 import { SessionManager } from "../../../../src/core/session/session-manager.ts";
 
+import { must } from "./must.ts";
+
 function assistant(text: string): AssistantMessage {
 	return {
 		role: "assistant",
@@ -63,7 +65,7 @@ describe("session context edits", () => {
 		session.appendContextEdit(targetId, null);
 		session.appendContextEdit(targetId, { content: [{ type: "text", text: "restored" }] });
 
-		const projected = session.buildSessionProjection().messages[0];
+		const projected = must(session.buildSessionProjection().messages[0], "projected message");
 		expect(projected.role).toBe("assistant");
 		if (projected.role !== "assistant") throw new Error("expected assistant");
 		expect(text(projected)).toBe("restored");

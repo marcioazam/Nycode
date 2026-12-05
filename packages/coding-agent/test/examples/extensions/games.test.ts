@@ -11,6 +11,7 @@ import type {
 	RegisteredCommand,
 	ToolDefinition,
 } from "../../../src/core/extensions/types.ts";
+import { must } from "../must.ts";
 
 interface DisposableComponent extends Component {
 	handleInput?(data: string): void;
@@ -80,7 +81,7 @@ describe("example game extensions low findings", () => {
 				currentTurn: string;
 				status: string;
 			};
-			expect(details.board[0][0]).toBe("X");
+			expect(must(must(details.board[0], "first board row")[0], "first board cell")).toBe("X");
 			expect(details.currentTurn).toBe("O");
 			expect(details.status).toBe("playing");
 		});

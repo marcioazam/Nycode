@@ -16,6 +16,8 @@ import {
 } from "../../../../src/core/session/session-manager.ts";
 import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
 
+import { must } from "./must.ts";
+
 interface ViewerTreeNode {
 	entry: SessionEntry;
 	children: ViewerTreeNode[];
@@ -170,6 +172,6 @@ describe("cyclic parentId protection in SessionManager and HTML export viewer (S
 		expect(filtered.map((f) => f.node.entry.id).sort()).toEqual(["a", "b", "c"]);
 
 		expect(typeof api.findNewestLeaf("a")).toBe("string");
-		expect(api.isLeadingSystemEntry(entries[0])).toBe(true);
+		expect(api.isLeadingSystemEntry(must(entries[0], "first entry"))).toBe(true);
 	});
 });

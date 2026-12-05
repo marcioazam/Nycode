@@ -38,9 +38,9 @@ export function createAssistant(
 	const model = harness.getModel();
 	return {
 		...fauxAssistantMessage("", {
-			stopReason: options.stopReason,
-			errorMessage: options.errorMessage,
-			timestamp: options.timestamp,
+			...(options.stopReason !== undefined ? { stopReason: options.stopReason } : {}),
+			...(options.errorMessage !== undefined ? { errorMessage: options.errorMessage } : {}),
+			...(options.timestamp !== undefined ? { timestamp: options.timestamp } : {}),
 		}),
 		api: model.api,
 		provider: model.provider,

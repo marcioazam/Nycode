@@ -197,7 +197,6 @@ describe("accounts/pool", () => {
 		expect(
 			await pool.auth.apiKey!.resolve({
 				ctx: makeAuthContext(),
-				credential: undefined,
 				signal: new AbortController().signal,
 			}),
 		).toEqual({

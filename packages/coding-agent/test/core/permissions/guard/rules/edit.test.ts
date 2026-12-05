@@ -206,6 +206,6 @@ describe("checkFile symlink containment (S01-006)", () => {
 	it("does not treat an empty cwd or project as process.cwd() in checkFile", () => {
 		const findings = checkFile(join(project, "dangling-outside-file"), "", project);
 		expect(findings).toHaveLength(1);
-		expect(findings[0][0]).toBe("ask");
+		expect(findings[0]?.[0]).toBe("ask");
 	});
 });

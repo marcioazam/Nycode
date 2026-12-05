@@ -45,11 +45,11 @@ test("S02G2R3-001: viewer formatItem strips CSI, OSC 52, DCS, C1 and C0 while pr
 			`formatItem(${item.kind}) preserves theme tags`,
 		);
 	}
-	const trLines = viewer.formatItem(items[3], plainTheme, 120);
+	const trLines = viewer.formatItem(must(items[3]), plainTheme, 120);
 	assert.equal(trLines.length, 2);
 	assert.equal(trLines[0], "  ⎿ safe");
 	assert.equal(trLines[1], "    row2");
-	const teamLines = viewer.formatItem(items[4], plainTheme, 120);
+	const teamLines = viewer.formatItem(must(items[4]), plainTheme, 120);
 	assert.equal(teamLines.join(" "), "peer hello");
 });
 
@@ -143,10 +143,10 @@ test("S02R2-12: buildRows and renderPanel strip terminal control sequences from 
 	for (const row of rows) {
 		assertClean([row.agent, row.task, row.activity, row.error ?? "", ...(row.meta ?? [])], `FleetRow(${row.id})`);
 	}
-	assert.equal(rows[0].agent, "coder");
-	assert.equal(rows[0].task, "fix bug now");
-	assert.equal(rows[0].activity, "reading src/a.ts");
-	assert.equal(rows[1].error, "boom fail");
+	assert.equal(must(rows[0]).agent, "coder");
+	assert.equal(must(rows[0]).task, "fix bug now");
+	assert.equal(must(rows[0]).activity, "reading src/a.ts");
+	assert.equal(must(rows[1]).error, "boom fail");
 
 	const panelLines = panel.renderPanel(
 		{

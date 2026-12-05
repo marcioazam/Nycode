@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Skill } from "../../../../src/core/prompts/skills.ts";
 import { createSyntheticSourceInfo } from "../../../../src/core/resources/source-info.ts";
 import { expandSkillTokens } from "../../../../src/core/skill-expansion.ts";
+import { must } from "../must.ts";
 
 describe("expandSkillTokens", () => {
 	let dir: string;
@@ -43,13 +44,14 @@ describe("expandSkillTokens", () => {
 	afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 	it("keeps the single leading case byte-identical", () => {
-		const [alpha] = skills;
+		const alpha = must(skills[0], "alpha skill");
 		expect(expand("/skill:alpha")).toBe(block(alpha, "Alpha body"));
 		expect(expand("/skill:alpha  do the thing  ")).toBe(`${block(alpha, "Alpha body")}\n\ndo the thing`);
 	});
 
 	it("expands a token in any position and several tokens in order, each skill once", () => {
-		const [alpha, beta] = skills;
+		const alpha = must(skills[0], "alpha skill");
+		const beta = must(skills[1], "beta skill");
 		expect(expand("fix it /skill:beta then /skill:alpha please")).toBe(
 			`${block(beta, "Beta body")}\n\n${block(alpha, "Alpha body")}\n\nfix it then please`,
 		);
@@ -57,7 +59,7 @@ describe("expandSkillTokens", () => {
 	});
 
 	it("keeps unknown, non-invocable and mid-word tokens as typed", () => {
-		const [alpha] = skills;
+		const alpha = must(skills[0], "alpha skill");
 		expect(expand("/skill:nope run")).toBe("/skill:nope run");
 		expect(expand("use /skill:hidden")).toBe("use /skill:hidden");
 		expect(expand("path/skill:alpha is text")).toBe("path/skill:alpha is text");
@@ -65,7 +67,8 @@ describe("expandSkillTokens", () => {
 	});
 
 	it("reports an unreadable skill and leaves its token as typed", () => {
-		skills[0] = { ...skills[0], filePath: join(dir, "missing", "SKILL.md") };
+		const alpha = must(skills[0], "alpha skill");
+		skills[0] = { ...alpha, filePath: join(dir, "missing", "SKILL.md") };
 		expect(expand("run /skill:alpha")).toBe("run /skill:alpha");
 		expect(errors).toHaveLength(1);
 	});

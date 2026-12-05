@@ -19,6 +19,7 @@ import {
 	tailCappedActions,
 } from "../../../../src/extensions/subagent/render/render.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env.ts";
+import { must } from "./must.ts";
 
 const { tmp } = fleetTestEnv("partial-output-");
 
@@ -90,7 +91,7 @@ async function withFleet(body: () => Promise<void>): Promise<void> {
 	try {
 		await body();
 	} finally {
-		process.argv[1] = savedArgv;
+		if (savedArgv !== undefined) process.argv[1] = savedArgv;
 		for (const r of store.readRecords(dir) as Rec[]) {
 			if (r.pid && r.state === "running")
 				try {
@@ -130,7 +131,7 @@ test("unit: tailCappedActions lista as tool calls e marca texto anterior às aç
 	];
 	const { actions, lastTextBeforeActions } = tailCappedActions(messages);
 	assert.equal(actions.length, 2);
-	assert.equal(actions[0].name, "bash");
+	assert.equal(must(actions[0]).name, "bash");
 	assert.equal(lastTextBeforeActions, true);
 	const summary = buildCappedRunSummary(actions, { lastTextBeforeActions });
 	assert.match(summary, /Last actions/);
@@ -277,6 +278,6 @@ test("unit: o parser JSONL do background expõe a cauda de ações sem bufferar 
 	const tail = parser.flush();
 	assert.equal(tail.text, "hi");
 	assert.equal(tail.actions.length, 1);
-	assert.equal(tail.actions[0].name, "read");
+	assert.equal(must(tail.actions[0]).name, "read");
 	assert.equal(tail.lastTextBeforeActions, true);
 });

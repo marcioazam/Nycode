@@ -11,6 +11,11 @@ import {
 
 afterEach(() => vi.restoreAllMocks());
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 describe("sanitizeProjectEnv", () => {
 	it("drops Nycode control variables and the Nycode agent dir from project env", () => {
 		const warn = vi.fn();
@@ -44,7 +49,9 @@ describe("sanitizeProjectEnv", () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		sanitizeProjectEnv({ NYCODE_SUBAGENT: "1" });
 		expect(warn).toHaveBeenCalledOnce();
-		expect(String(warn.mock.calls[0][0])).toMatch(/^nycode-env: dropping NYCODE_SUBAGENT /);
+		expect(String(must(must(warn.mock.calls[0], "calls[0]")[0], "calls[0][0]"))).toMatch(
+			/^nycode-env: dropping NYCODE_SUBAGENT /,
+		);
 	});
 
 	it("drops code-loading, routing, proxy, TLS, and provider credential keys from project env", () => {

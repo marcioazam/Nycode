@@ -9,7 +9,7 @@ import { drawerLines, validKeys } from "../../../../src/extensions/plan-mode/man
 import { PlanModal, planModalLines, planTitle } from "../../../../src/extensions/plan-mode/modal.ts";
 import { planToTodos, restoredPlanState } from "../../../../src/extensions/plan-mode/plan-tasks.ts";
 import { PlanSection } from "../../../../src/extensions/plan-mode/section.ts";
-import { fakeCtx, fakeNycode, fakeUi, type Loose, stripAnsi } from "../fake-nycode-api.ts";
+import { fakeCtx, fakeNycode, fakeUi, type Loose, must, stripAnsi } from "../fake-nycode-api.ts";
 
 const strip = stripAnsi;
 const theme = { fg: (_c: string, s: string) => s, bg: (_c: string, s: string) => s, bold: (s: string) => s };
@@ -43,7 +43,7 @@ test("planToTodos guarda os bullets como descrição e para na próxima tarefa o
 		todos[0]!.description,
 		"arquivos: utils.ts\npronto: bullets viram descrição que continua na linha de baixo\ncheck: node --test (AC1)",
 	);
-	assert.equal(todos[1].description, "ação: modal.ts"); // `- nenhum` fica depois do título ## Riscos
+	assert.equal(must(todos[1], "todo 2").description, "ação: modal.ts"); // `- nenhum` fica depois do título ## Riscos
 });
 
 test("sem bullets não há campo; prosa sem recuo e linha numerada rejeitada encerram a descrição", () => {
@@ -54,9 +54,9 @@ test("sem bullets não há campo; prosa sem recuo e linha numerada rejeitada enc
 		todos.map((t: Loose) => t.text),
 		["Primeira tarefa", "Segunda tarefa", "Terceira tarefa"],
 	);
-	assert.equal("description" in todos[0], false);
-	assert.equal("description" in todos[1], false);
-	assert.equal(todos[2].description, "continuação recuada");
+	assert.equal("description" in must(todos[0], "todo 1"), false);
+	assert.equal("description" in must(todos[1], "todo 2"), false);
+	assert.equal(must(todos[2], "todo 3").description, "continuação recuada");
 });
 
 test("descrição limitada a 1200 caracteres", () => {
@@ -119,7 +119,7 @@ test("planModalLines: título, feito/total, cada passo com descrição quebrada 
 		for (const l of lines)
 			assert.ok(visibleWidth(l) <= width, `largura ${width}: ${visibleWidth(l)} em "${strip(l)}"`);
 		const text = lines.map(strip);
-		assert.match(text[0], /^┌ PLAN 1\/4 · Modal do plano ─+┐$/);
+		assert.match(must(text[0], "title line"), /^┌ PLAN 1\/4 · Modal do plano ─+┐$/);
 		for (const want of [
 			"✓ 01  Guardar a descrição",
 			"▸ 02  Desenhar a modal",
@@ -145,8 +145,8 @@ test("planModalLines: título, feito/total, cada passo com descrição quebrada 
 		);
 		// passo sem descrição: só o título, seguido da linha em branco entre passos (nenhum bloco vazio)
 		const at = text.findIndex((l: string) => l.includes("03  Passo sem descrição"));
-		assert.match(text[at + 1], /^│\s+│$/);
-		assert.ok(text[at + 2].includes("04  Passo pulado"));
+		assert.match(must(text[at + 1], "blank line"), /^│\s+│$/);
+		assert.ok(must(text[at + 2], "step 4 line").includes("04  Passo pulado"));
 	}
 });
 
@@ -164,7 +164,7 @@ test("modal: ↓ rola, esc e q fecham, e abre o arquivo e mantém a modal", () =
 	modal.handleInput(DOWN);
 	assert.equal(modal.offset, 1);
 	const second = modal.render(60);
-	assert.equal(strip(second[1]), strip(first[2]));
+	assert.equal(strip(must(second[1], "second row")), strip(must(first[2], "first row")));
 	assert.equal(second[0], first[0]);
 	assert.equal(second.at(-2), first.at(-2)); // cabeçalho e teclas não rolam
 	modal.handleInput("\x1b[F"); // end

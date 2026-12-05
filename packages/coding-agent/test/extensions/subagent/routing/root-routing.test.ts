@@ -135,7 +135,7 @@ function boot(ctxExtra: Record<string, unknown>) {
 				leak = `cleanup: filhos vivos=${pids.filter((x) => !gone(x))} slots=${detachMod.activeAutoBatchSlots()} singles=${bgMod.activeBackgroundRuns()}`;
 			store.removeFleetDir();
 			bgMod.resetBackgroundRuns();
-			process.argv[1] = saved;
+			if (saved !== undefined) process.argv[1] = saved;
 			delete process.env.NYCODE_SUBAGENT_DEPTH;
 		}
 		assert.equal(leak, "", leak);

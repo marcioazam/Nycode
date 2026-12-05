@@ -5,6 +5,8 @@ import * as __typed_avisos_turno from "../../../src/extensions/notify/turn-outco
 import * as __typed_ui_terminal from "../../../src/extensions/ui/terminal.ts";
 
 // The rendering reads TERM: pin it so the suite does not depend on the shell it runs in.
+import { must } from "./must.ts";
+
 beforeEach(() => {
 	vi.stubEnv("TERM", "xterm-256color");
 });
@@ -95,10 +97,10 @@ test("kitty: OSC 99 com id fixo (substitui), u=0 terminou e u=1 precisa/erro, p=
 	]);
 	out.length = 0;
 	nt.enviar("sistema", "precisa", "sessão · pasta");
-	assert.ok(out[0].includes("i=nycode-1") && out[0].includes("u=1") && !out.join("").includes("u=2"));
+	assert.ok(must(out[0]).includes("i=nycode-1") && must(out[0]).includes("u=1") && !out.join("").includes("u=2"));
 	out.length = 0;
 	nt.enviar("sistema", "erro", "sessão · pasta", { rotulo: "rede" });
-	assert.ok(out[0].includes("u=1"));
+	assert.ok(must(out[0]).includes("u=1"));
 	out.length = 0;
 	nt.fechar();
 	assert.deepEqual(out, ["\x1b]99;i=nycode-1:p=close;\x1b\\"]);

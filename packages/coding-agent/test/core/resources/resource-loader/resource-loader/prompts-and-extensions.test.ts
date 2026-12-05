@@ -371,7 +371,7 @@ describe("DefaultResourceLoader", () => {
 
 			const { skills } = loader.getSkills();
 			expect(skills).toHaveLength(1);
-			expect(skills[0].name).toBe("injected");
+			expect(skills[0]?.name).toBe("injected");
 		});
 
 		it("should apply systemPromptOverride", async () => {

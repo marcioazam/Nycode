@@ -11,6 +11,10 @@ import {
 import { additionalDirContextFiles } from "../../../src/extensions/context-file-imports/sources.ts";
 
 const tempDirs: string[] = [];
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
 function mkTemp(): string {
 	const dir = realpathSync(mkdtempSync(join(tmpdir(), "nycode-nested-agents-")));
 	tempDirs.push(dir);
@@ -111,8 +115,8 @@ describe("WP-01 & WP-02: nested AGENTS.md, escaped @imports, and startup context
 		symlinkSync(join(dir, "AGENTS.md"), join(dir, "CLAUDE.md"));
 		const files = additionalDirContextFiles(dir, false);
 		expect(files).toHaveLength(1);
-		expect(files[0].path.endsWith("AGENTS.md")).toBe(true);
-		expect(files[0].content).toContain("Extra dir agents");
+		expect(must(files[0], "files[0]").path.endsWith("AGENTS.md")).toBe(true);
+		expect(must(files[0], "files[0]").content).toContain("Extra dir agents");
 	});
 
 	test("collectImports supports backslash-escaped spaces in @path targets", () => {
@@ -123,7 +127,7 @@ describe("WP-01 & WP-02: nested AGENTS.md, escaped @imports, and startup context
 
 		const imported = collectImports("See @Design\\ Docs/api\\ spec.md for details.", root, root, [root], new Set());
 		expect(imported).toHaveLength(1);
-		expect(imported[0].body).toBe("API Spec Content");
+		expect(must(imported[0], "imported[0]").body).toBe("API Spec Content");
 	});
 
 	test("loadProjectContextFiles skips empty AGENTS.override.md and warns above 32 KiB", () => {
@@ -138,7 +142,7 @@ describe("WP-01 & WP-02: nested AGENTS.md, escaped @imports, and startup context
 		const warn = vi.spyOn(console, "error").mockImplementation(() => {});
 		const files = loadProjectContextFiles({ cwd: projDir, agentDir });
 		expect(files).toHaveLength(1);
-		expect(files[0].path).toBe(join(projDir, "AGENTS.md"));
+		expect(must(files[0], "files[0]").path).toBe(join(projDir, "AGENTS.md"));
 		expect(warn).toHaveBeenCalledWith(expect.stringContaining("32768 bytes"));
 	});
 });

@@ -329,7 +329,7 @@ function loadExtension(): Recorded {
 	const api = {
 		on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) =>
 			void recorded.handlers.set(name, handler),
-		registerTool: (tool: Recorded["tool"]) => {
+		registerTool: (tool: NonNullable<Recorded["tool"]>) => {
 			recorded.tool = tool;
 		},
 		sendMessage: (msg: Recorded["sent"][number]["msg"], opts: Recorded["sent"][number]["opts"]) =>

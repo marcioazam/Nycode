@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterAll, test } from "vitest";
 import { setCwdTransaction } from "../../../src/core/cwd-switch/transaction.ts";
 import { SessionManager } from "../../../src/core/session/session-manager.ts";
+import { must } from "./must.ts";
 
 const roots: string[] = [];
 afterAll(() => {
@@ -26,7 +27,7 @@ test("sessão ainda sem arquivo: undo após append preserva entrada e reverte ca
 	assert.ok(!existsSync(file));
 
 	const tx = setCwdTransaction(sm as unknown as Parameters<typeof setCwdTransaction>[0], b);
-	assert.equal(JSON.parse(readFileSync(file, "utf8").split("\n")[0]).cwd, b);
+	assert.equal(JSON.parse(must(readFileSync(file, "utf8").split("\n")[0], "header line")).cwd, b);
 	const appended = JSON.stringify({
 		type: "message",
 		id: "m1",
@@ -37,7 +38,7 @@ test("sessão ainda sem arquivo: undo após append preserva entrada e reverte ca
 	appendFileSync(file, `${appended}\n`);
 	tx.undo();
 	assert.ok(existsSync(file));
-	assert.equal(JSON.parse(readFileSync(file, "utf8").split("\n")[0]).cwd, a);
+	assert.equal(JSON.parse(must(readFileSync(file, "utf8").split("\n")[0], "header line")).cwd, a);
 	assert.match(readFileSync(file, "utf8"), /"id":"m1"/);
 	assert.equal(sm.getCwd(), a);
 	const reopened = SessionManager.open(file);

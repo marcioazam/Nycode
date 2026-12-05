@@ -71,7 +71,7 @@ async function withFleet(body: () => Promise<void>): Promise<void> {
 	try {
 		await body();
 	} finally {
-		process.argv[1] = savedArgv;
+		if (savedArgv !== undefined) process.argv[1] = savedArgv;
 		for (const r of store.readRecords(dir) as Rec[]) {
 			if (r.pid && r.state === "running")
 				try {

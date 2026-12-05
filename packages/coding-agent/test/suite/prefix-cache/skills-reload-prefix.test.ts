@@ -13,6 +13,11 @@ import { createTestResourceLoader } from "../../session-builders/session-builder
 import { createHarness, type Harness } from "../harness.ts";
 import { assertPromptPrefixAppendOnly, checkPromptTrajectoryContinuity } from "./prefix-continuity.ts";
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 const readTool: AgentTool = {
 	name: "read",
 	label: "Read",
@@ -65,8 +70,9 @@ describe("skills reload and the request prefix", () => {
 		await harness.session.prompt("second");
 
 		expect(captured).toHaveLength(2);
-		const [before, after] = captured;
-		const head = before.messages[0];
+		const before = must(captured[0], "first request");
+		const after = must(captured[1], "second request");
+		const head = must(before.messages[0], "head message");
 		expect(head.role === "system" && head.sections?.skills).toContain("<name>alpha</name>");
 		const update = after.messages.findLast((message) => message.role === "system");
 		expect(update?.role === "system" && Object.keys(update.sections ?? {})).toEqual(["skills"]);

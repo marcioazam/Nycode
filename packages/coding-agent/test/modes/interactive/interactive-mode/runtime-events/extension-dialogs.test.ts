@@ -3,6 +3,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { InteractiveMode } from "../../../../../src/modes/interactive/interactive-mode.ts";
 import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 type DialogContext = {
 	extensionDialogs: Component[];
 	editorContainer: Container;
@@ -194,11 +199,11 @@ describe("InteractiveMode extension dialogs", () => {
 		await vi.waitFor(() => expect(dones).toHaveLength(2));
 		await vi.waitFor(() => expect(visible(context)).toContain("custom two"));
 
-		dones[1]("two");
+		must(dones[1], "done")("two");
 		await expect(second).resolves.toBe("two");
 		expect(visible(context)).toContain("custom one");
 
-		dones[0]("one");
+		must(dones[0], "done")("one");
 		await expect(first).resolves.toBe("one");
 		expect(context.focused).toBe(context.editor);
 	});
@@ -252,14 +257,14 @@ describe("InteractiveMode extension dialogs", () => {
 		await vi.waitFor(() => expect(visible(context)).toContain("loading"));
 		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension-dialog", undefined);
 
-		dones[1]("loaded");
+		must(dones[1], "done")("loaded");
 		await expect(loader).resolves.toBe("loaded");
 		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension-dialog", {
 			kind: "permission",
 			message: "Approve?",
 		});
 
-		dones[0]("yes");
+		must(dones[0], "done")("yes");
 		await expect(first).resolves.toBe("yes");
 		expect(context.focused).toBe(context.editor);
 		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension-dialog", undefined);
@@ -276,7 +281,11 @@ describe("InteractiveMode extension dialogs", () => {
 					dones.push(done);
 					return new Text(text);
 				},
-				{ overlay: true, onHandle: (handle) => handles.push(handle), blocked },
+				{
+					overlay: true,
+					onHandle: (handle) => handles.push(handle),
+					...(blocked !== undefined ? { blocked } : {}),
+				},
 			);
 
 		const first = open("first", { kind: "question", message: "First?" });
@@ -295,15 +304,15 @@ describe("InteractiveMode extension dialogs", () => {
 
 		const loader = open("loading");
 		await vi.waitFor(() => expect(context.overlays).toHaveLength(3));
-		dones[2]("loaded");
+		must(dones[2], "done")("loaded");
 		await expect(loader).resolves.toBe("loaded");
 
-		handles[0].setHidden(true);
-		dones[1]("two");
+		must(handles[0], "handle").setHidden(true);
+		must(dones[1], "done")("two");
 		await expect(second).resolves.toBe("two");
 		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension-overlay:1", undefined);
 
-		dones[0]("one");
+		must(dones[0], "done")("one");
 		await expect(first).resolves.toBe("one");
 		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension-overlay:0", undefined);
 		expect(context.programStatus.setBlocked).toHaveBeenCalledTimes(4);

@@ -102,13 +102,19 @@ describe("InteractiveMode /resume with a missing session cwd", () => {
 		const result = await interactiveModePrototype.handleResumeSession.call(context, sessionPath);
 
 		expect(result).toEqual({ cancelled: false });
-		const forkPath = switchSession.mock.calls[1][0];
+		const secondCall = switchSession.mock.calls[1];
+		if (secondCall === undefined) throw new Error("expected a second switchSession call");
+		const forkPath = secondCall[0];
 		expect(forkPath.startsWith(currentSessionDir)).toBe(true);
 		const lines = readFileSync(forkPath, "utf8").trim().split("\n");
-		const header = JSON.parse(lines[0]);
+		const headerLine = lines[0];
+		if (headerLine === undefined) throw new Error("expected a header line");
+		const header = JSON.parse(headerLine);
 		expect(header).toMatchObject({ type: "session", cwd: currentCwd, parentSession: sessionPath });
 		expect(header.id).not.toBe("orphan");
-		expect(JSON.parse(lines[1])).toMatchObject({ id: "m1" });
+		const secondLine = lines[1];
+		if (secondLine === undefined) throw new Error("expected a second line");
+		expect(JSON.parse(secondLine)).toMatchObject({ id: "m1" });
 		expect(readFileSync(sessionPath, "utf8")).toBe(original);
 		expect(showStatus).toHaveBeenCalledWith(`Forked into new session ${header.id} in ${currentCwd}`);
 	});
@@ -137,7 +143,9 @@ describe("InteractiveMode /resume with a missing session cwd", () => {
 		const result = await interactiveModePrototype.handleResumeSession.call(context, sessionPath);
 
 		expect(result).toEqual({ cancelled: true });
-		expect(existsSync(switchSession.mock.calls[1][0])).toBe(false);
+		const cancelCall = switchSession.mock.calls[1];
+		if (cancelCall === undefined) throw new Error("expected a second switchSession call");
+		expect(existsSync(cancelCall[0])).toBe(false);
 		expect(readdirSync(currentSessionDir)).toEqual([]);
 	});
 

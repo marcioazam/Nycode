@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { visibleWidth as tuiWidth } from "@nycode/tui";
 import { afterEach, beforeEach, test, vi } from "vitest";
 import * as __m1 from "../../../../../src/extensions/transcript-rendering/icons.ts";
+import { must } from "../../must.ts";
 import {
 	ansiTags,
 	base,
@@ -66,14 +67,14 @@ test("hora: tool ao vivo mostra a hora do término à direita, alinhada à largu
 	assert.doesNotMatch(rodando, /\d\d:\d\d$/);
 	on.tool_execution_end({ toolCallId: "vivo-1", toolName: "bash" });
 	const linha = semRespiro(titulo({ toolCallId: "vivo-1" }))[0];
-	const row = plain(linha).trimEnd();
+	const row = plain(must(linha)).trimEnd();
 	// antes 72 (teto do cartão); agora a largura inteira, 80.
-	assert.equal(visibleWidth(plain(linha)), 80);
+	assert.equal(visibleWidth(plain(must(linha))), 80);
 	assert.ok(
 		[hhmm(antes), hhmm(Date.now())].some((h) => row === regua("ls", h)),
 		row,
 	); // Régua Run: antes `$ ls` + espaços + hora; agora a régua `─` até a hora
-	const sem = plain(semRespiro(titulo({ toolCallId: "desconhecida" }))[0]).trimEnd();
+	const sem = plain(must(semRespiro(titulo({ toolCallId: "desconhecida" }))[0])).trimEnd();
 	assert.doesNotMatch(sem, /\d\d:\d\d$/);
 	// estreito: o cartão encolhe e a linha continua cabendo
 	assert.ok(titulo({ toolCallId: "vivo-1" }, 20).every((l: string) => visibleWidth(plain(l)) <= 20));
@@ -151,7 +152,7 @@ test("executando: nome do estado em ciano, sem animação nem redesenho por time
 	vi.advanceTimersByTime(5_000);
 	assert.equal(redesenhos, 0);
 	assert.equal(
-		plain(semRespiro(w.renderCall({}, ansiTheme, { ...c, isPartial: false }).render(80))[0]).trimEnd(),
+		plain(must(semRespiro(w.renderCall({}, ansiTheme, { ...c, isPartial: false }).render(80))[0])).trimEnd(),
 		regua("sleep 1"),
 	);
 });

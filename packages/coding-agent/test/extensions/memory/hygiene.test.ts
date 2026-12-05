@@ -12,6 +12,7 @@ import {
 } from "../../../src/extensions/memory/hygiene.ts";
 import memoryExtension, { memoryDir } from "../../../src/extensions/memory/index.ts";
 import { memoryNotice } from "../../../src/extensions/memory/notice.ts";
+import { must } from "./must.ts";
 
 describe("WP-13 (#28, #95): memory lockfile, CRLF/nested notice, hygiene audit, and commands", () => {
 	const tmpDirs: string[] = [];
@@ -186,16 +187,16 @@ describe("WP-13 (#28, #95): memory lockfile, CRLF/nested notice, hygiene audit, 
 
 		// Clean store: list has no hygiene warning, read includes [modified: ...] header.
 		const cleanList = await memTool.execute("2", { action: "list" });
-		expect(cleanList.content[0].text).not.toContain("Memory store hygiene");
+		expect(must(cleanList.content[0]).text).not.toContain("Memory store hygiene");
 
 		const readRes = await memTool.execute("3", { action: "read", name: "arch-rule" });
-		expect(readRes.content[0].text).toMatch(/^\[modified: \d{4}-\d{2}-\d{2} \(\d+d ago\)\]\n/);
+		expect(must(readRes.content[0]).text).toMatch(/^\[modified: \d{4}-\d{2}-\d{2} \(\d+d ago\)\]\n/);
 
 		// Introduce an orphan file -> list surfaces anomaly, /memory check reports deterministically without sendUserMessage.
 		const store = memoryDir(projectDir);
 		writeFileSync(path.join(store, "stray.md"), "# stray\n");
 		const dirtyList = await memTool.execute("4", { action: "list" });
-		expect(dirtyList.content[0].text).toContain("orphan topic files: stray.md");
+		expect(must(dirtyList.content[0]).text).toContain("orphan topic files: stray.md");
 
 		const cmd = commands.get("memory")!;
 		await cmd.handler("check", ctx);

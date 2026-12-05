@@ -78,11 +78,11 @@ export function makeAssistantMessage(
 }
 
 export type BaseProviderSeen = {
-	loginOptions?: LoginOptions;
-	filterProvider?: string;
-	model?: Model<Api>;
-	context?: TranscriptContext;
-	options?: StreamOptions;
+	loginOptions?: LoginOptions | undefined;
+	filterProvider?: string | undefined;
+	model?: Model<Api> | undefined;
+	context?: TranscriptContext | undefined;
+	options?: StreamOptions | undefined;
 };
 
 export function makeBaseProvider(

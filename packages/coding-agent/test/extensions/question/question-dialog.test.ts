@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { askViaOverlay } from "../../../src/extensions/question/overlay.ts";
 import type { DisplayOption } from "../../../src/extensions/question/types.ts";
 import { buildQuestionLines, questionGlyph } from "../../../src/extensions/question/view.ts";
+import { must } from "./must.ts";
 import {
 	ansi,
 	asTheme,
@@ -156,7 +157,9 @@ describe("question dialog", () => {
 		vi.stubEnv("TERM", "xterm-256color"); // kitty would take two spaces after the glyph
 		vi.stubEnv("KITTY_WINDOW_ID", "");
 		try {
-			expect(limpo(lines({ theme: ansi }))[1].startsWith(" \ueac7 pergunta · Abordagem")).toBe(true);
+			expect(must(limpo(lines({ theme: ansi }))[1], "lines[1]").startsWith(" \ueac7 pergunta · Abordagem")).toBe(
+				true,
+			);
 		} finally {
 			vi.stubEnv("NYCODE_NERD_FONT", "");
 			vi.stubEnv("NYCODE_ASCII_ICONS", "1");
@@ -190,9 +193,11 @@ describe("question dialog", () => {
 			});
 			const rec = l.filter((x) => x.includes("Esperar") && x.includes("★"));
 			expect(rec.length).toBe(1);
-			expect(rec[0].startsWith("\x1b[48;5;22m") && rec[0].endsWith("\x1b[49m")).toBe(true);
-			expect([...stripAnsi(rec[0])].length).toBe(70); // full width
-			expect(stripAnsi(rec[0])).toMatch(/★ recomendada $/);
+			expect(must(rec[0], "rec[0]").startsWith("\x1b[48;5;22m") && must(rec[0], "rec[0]").endsWith("\x1b[49m")).toBe(
+				true,
+			);
+			expect([...stripAnsi(must(rec[0], "rec[0]"))].length).toBe(70); // full width
+			expect(stripAnsi(must(rec[0], "rec[0]"))).toMatch(/★ recomendada $/);
 			expect(l.filter((x) => x.includes("\x1b[48;")).length).toBe(1);
 		}
 		// width 140: the `<tag>` theme counts as visible width; with 70 the truncation cut the </syntaxType>.

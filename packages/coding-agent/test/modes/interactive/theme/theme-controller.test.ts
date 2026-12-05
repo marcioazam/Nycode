@@ -44,7 +44,7 @@ function createController(ui: TUI, getSettingsManager: () => SettingsManager, in
 		getSettingsManager,
 		showError: vi.fn(),
 		onChanged: vi.fn(),
-		initialThemeSetting,
+		...(initialThemeSetting !== undefined ? { initialThemeSetting } : {}),
 	});
 }
 

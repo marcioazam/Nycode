@@ -11,6 +11,8 @@ import {
 	type ThinkingLevelChangeEntry,
 } from "../../../../../src/core/session/session-manager.ts";
 
+import { must } from "../must.ts";
+
 function msg(id: string, parentId: string | null, role: "user" | "assistant", text: string): SessionMessageEntry {
 	const base = { type: "message" as const, id, parentId, timestamp: "2025-01-01T00:00:00Z" };
 	if (role === "user") {
@@ -79,7 +81,7 @@ describe("buildSessionContext", () => {
 			const entries: SessionEntry[] = [msg("1", null, "user", "hello")];
 			const ctx = buildSessionContext(entries);
 			expect(ctx.messages).toHaveLength(1);
-			expect(ctx.messages[0].role).toBe("user");
+			expect(must(ctx.messages[0], "first context message").role).toBe("user");
 		});
 
 		it("simple conversation", () => {

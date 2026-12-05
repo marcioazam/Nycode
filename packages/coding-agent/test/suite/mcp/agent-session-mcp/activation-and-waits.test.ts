@@ -12,6 +12,11 @@ import { getAssistantTexts, getMessageText, getToolResult as toolResult } from "
 import { waitFor } from "./agent-session-mcp-test-support.ts";
 import { declaredToolNames, nestedToolNames, serversSection, setup, setupSlow } from "./integration-test-support.ts";
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 describe("AgentSession MCP integration", () => {
 	it("lists servers by the first line of their instructions without a configured description", async () => {
 		const { harness } = await setup("deferred", undefined, { instructions: "Docs search.\nLong guidance." });
@@ -189,11 +194,13 @@ describe("AgentSession MCP integration", () => {
 		);
 		// The first request lists the server by name; its summary follows as an appended patch.
 		expect(systemMessages).toHaveLength(2);
-		expect(systemMessages[0].sections?.[MCP_SERVERS_SECTION]).toContain("- mcp__slow (codemode)\n");
-		expect(systemMessages[1].sections).toEqual({
+		const firstSystem = must(systemMessages[0], "first system message");
+		const secondSystem = must(systemMessages[1], "second system message");
+		expect(firstSystem.sections?.[MCP_SERVERS_SECTION]).toContain("- mcp__slow (codemode)\n");
+		expect(secondSystem.sections).toEqual({
 			[MCP_SERVERS_SECTION]: expect.stringContaining("- mcp__slow (codemode): Slow docs."),
 		});
-		expect(harness.session.messages.indexOf(systemMessages[1])).toBeGreaterThan(
+		expect(harness.session.messages.indexOf(secondSystem)).toBeGreaterThan(
 			harness.session.messages.findIndex((message) => message.role === "assistant"),
 		);
 	});
@@ -390,7 +397,7 @@ return [...new Set(await Promise.all(names.map(async (name) => (await describeNa
 				message.role === "system" && (message.toolsAdded ?? []).some((tool) => tool.name === searchName),
 		);
 		expect(loadMessages).toHaveLength(1);
-		expect(loadMessages[0].toolsAdded?.map((tool) => tool.name)).toEqual([searchName]);
+		expect(must(loadMessages[0], "load message").toolsAdded?.map((tool) => tool.name)).toEqual([searchName]);
 		expect(getMessageText(toolResult(harness, searchName))).toBe("loaded guide\nloaded faq");
 		expect(calls).toEqual(['search:{"query":"loaded"}']);
 

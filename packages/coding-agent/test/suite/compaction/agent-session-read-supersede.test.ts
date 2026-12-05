@@ -94,8 +94,11 @@ describe("session wiring (NYCODE_READ_SUPERSEDE=1)", () => {
 				(m): m is ToolResultMessage => m.role === "toolResult",
 			);
 			expect(reads.map((m) => m.toolCallId)).toEqual(["r1", "r2"]);
-			expect(reads[0].content).toEqual([{ type: "text", text: SUPERSEDED_NOTICE }]);
-			expect(JSON.stringify(reads[1].content)).toContain("line one");
+			const firstRead = reads[0];
+			const secondRead = reads[1];
+			if (firstRead === undefined || secondRead === undefined) throw new Error("missing read results");
+			expect(firstRead.content).toEqual([{ type: "text", text: SUPERSEDED_NOTICE }]);
+			expect(JSON.stringify(secondRead.content)).toContain("line one");
 		} finally {
 			harness.cleanup();
 		}

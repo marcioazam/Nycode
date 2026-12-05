@@ -35,6 +35,7 @@ import { SessionManager } from "../../src/core/session/session-manager.ts";
 import type { Settings } from "../../src/core/settings/settings-manager.ts";
 import { SettingsManager } from "../../src/core/settings/settings-manager.ts";
 import type { InlineExtension, ResourceLoader } from "../../src/index.ts";
+import { must } from "./must.ts";
 import {
 	type CreateTestExtensionsResultInput,
 	createTestExtensionsResult,
@@ -160,7 +161,7 @@ function buildAssistantMessage(resp: FauxResponse): AssistantMessage {
 		model: resp.model?.id ?? FAUX_MODEL_ID,
 		usage: buildUsage(resp.usage),
 		stopReason,
-		errorMessage: resp.error,
+		...(resp.error === undefined ? {} : { errorMessage: resp.error }),
 		timestamp: Date.now(),
 	};
 }
@@ -191,14 +192,15 @@ function streamWithDeltas(stream: AssistantMessageEventStream, message: Assistan
 	stream.push({ type: "start", partial: { ...partial } });
 
 	for (let i = 0; i < message.content.length; i++) {
-		const block = message.content[i];
+		const block = must(message.content[i], "content block");
 
 		if (block.type === "thinking") {
-			partial.content = [...partial.content, { type: "thinking", thinking: "" }];
+			const streamedBlock: ThinkingContent = { type: "thinking", thinking: "" };
+			partial.content = [...partial.content, streamedBlock];
 			stream.push({ type: "thinking_start", contentIndex: i, partial: { ...partial } });
 
 			for (const chunk of chunkString(block.thinking)) {
-				(partial.content[i] as ThinkingContent).thinking += chunk;
+				streamedBlock.thinking += chunk;
 				stream.push(makeEvent("thinking_delta", i, chunk, partial));
 			}
 
@@ -209,11 +211,12 @@ function streamWithDeltas(stream: AssistantMessageEventStream, message: Assistan
 				partial: { ...partial },
 			});
 		} else if (block.type === "text") {
-			partial.content = [...partial.content, { type: "text", text: "" }];
+			const streamedBlock: TextContent = { type: "text", text: "" };
+			partial.content = [...partial.content, streamedBlock];
 			stream.push({ type: "text_start", contentIndex: i, partial: { ...partial } });
 
 			for (const chunk of chunkString(block.text)) {
-				(partial.content[i] as TextContent).text += chunk;
+				streamedBlock.text += chunk;
 				stream.push(makeEvent("text_delta", i, chunk, partial));
 			}
 
@@ -225,7 +228,8 @@ function streamWithDeltas(stream: AssistantMessageEventStream, message: Assistan
 			});
 		} else if (block.type === "toolCall") {
 			const argsJson = JSON.stringify(block.arguments);
-			partial.content = [...partial.content, { type: "toolCall", id: block.id, name: block.name, arguments: {} }];
+			const streamedBlock: ToolCall = { type: "toolCall", id: block.id, name: block.name, arguments: {} };
+			partial.content = [...partial.content, streamedBlock];
 			stream.push({ type: "toolcall_start", contentIndex: i, partial: { ...partial } });
 
 			for (const chunk of chunkString(argsJson)) {
@@ -233,7 +237,7 @@ function streamWithDeltas(stream: AssistantMessageEventStream, message: Assistan
 			}
 
 			// Final toolcall has the real parsed arguments
-			(partial.content[i] as ToolCall).arguments = block.arguments;
+			streamedBlock.arguments = block.arguments;
 			stream.push({
 				type: "toolcall_end",
 				contentIndex: i,
@@ -306,7 +310,7 @@ export function createFauxStreamFn(responses: FauxResponseInput[]): {
 		state.callCount++;
 		state.contexts.push(context);
 
-		const resp = normalizeResponse(responses[index]);
+		const resp = normalizeResponse(must(responses[index], "faux response"));
 		const message = buildAssistantMessage(resp);
 		const stream = createAssistantMessageEventStream();
 		const signal = options?.signal;

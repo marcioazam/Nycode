@@ -23,6 +23,8 @@ import { type Settings, SettingsManager } from "../../../../src/core/settings/se
 import { createModelRegistry, getModelRuntime } from "../../../session-builders/in-memory-model-registry.ts";
 import { createTestResourceLoader } from "../../../session-builders/session-builders.ts";
 
+import { must } from "./must.ts";
+
 const model: Model<"anthropic-messages"> = {
 	id: "claude-wiring-test",
 	name: "Claude wiring test",
@@ -160,8 +162,10 @@ describe("AgentSession compaction wiring", () => {
 			await internals()._checkCompaction(lastReply);
 			await flush();
 			expect(calls).toHaveLength(1);
-			expect(JSON.stringify(calls[0].context.messages.at(-1))).toContain("do not call any tool");
-			expect(calls[0].options?.sessionId).toBe(session.agent.sessionId);
+			expect(JSON.stringify(must(calls[0], "first stream call").context.messages.at(-1))).toContain(
+				"do not call any tool",
+			);
+			expect(must(calls[0], "first stream call").options?.sessionId).toBe(session.agent.sessionId);
 			expect(compactionEntry()).toBeUndefined();
 
 			await endTurnAt(155_000);
@@ -200,7 +204,7 @@ describe("AgentSession compaction wiring", () => {
 
 			await endTurnAt(155_000);
 			expect(calls).toHaveLength(1);
-			expect(JSON.stringify(calls[0].context.messages)).toContain("<conversation>");
+			expect(JSON.stringify(must(calls[0], "first stream call").context.messages)).toContain("<conversation>");
 		});
 
 		it("drops the held summary when a manual compaction rewrites the context", async () => {

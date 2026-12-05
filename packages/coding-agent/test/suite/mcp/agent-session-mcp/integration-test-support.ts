@@ -70,9 +70,9 @@ export async function setup(
 	// or tool_search.
 	const harness = await createHarness({
 		initialActiveToolNames: allowedToolNames ?? builtInTools ?? [],
-		allowedToolNames,
-		excludedToolNames,
-		sessionManager,
+		...(allowedToolNames !== undefined ? { allowedToolNames } : {}),
+		...(excludedToolNames !== undefined ? { excludedToolNames } : {}),
+		...(sessionManager !== undefined ? { sessionManager } : {}),
 		extensionFactories: [
 			...extensionFactories,
 			createCodemodeExtension(),
@@ -80,7 +80,11 @@ export async function setup(
 			createMcpExtension({
 				loadConfig: () => ({ servers: [entry], errors: [], ...configOptions }),
 				createTransport: () => {
-					const pair = createFakeServer(calls, { listTools, resources, instructions });
+					const pair = createFakeServer(calls, {
+						...(listTools !== undefined ? { listTools } : {}),
+						...(resources !== undefined ? { resources } : {}),
+						...(instructions !== undefined ? { instructions } : {}),
+					});
 					servers.push(pair.server);
 					void pair.server.start();
 					return pair.client;
@@ -145,7 +149,10 @@ export async function setupSlow(
 			createMcpExtension({
 				loadConfig: () => ({ servers: [entry], errors: [] }),
 				createTransport: () => {
-					const pair = createFakeServer(calls, { initializeDelayMs, instructions });
+					const pair = createFakeServer(calls, {
+						initializeDelayMs,
+						...(instructions !== undefined ? { instructions } : {}),
+					});
 					void pair.server.start();
 					return pair.client;
 				},

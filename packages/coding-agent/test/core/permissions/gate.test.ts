@@ -231,7 +231,8 @@ describe("guard audit trail", () => {
 		const command = "python -c \"import os; os.system('rm -rf .')\" # token=supersecretvalue123";
 		expect(await gateToolCall("bash", { command }, host("native", { hasUI: false }))).toMatchObject({ block: true });
 		const dir = join(agentDir, "audit", "guard");
-		const [file] = readdirSync(dir);
+		const file = readdirSync(dir)[0];
+		if (file === undefined) throw new Error("no audit file written");
 		expect(file).toMatch(/^\d{4}-\d{2}-\d{2}\.jsonl$/);
 		expect(statSync(dir).mode & 0o777).toBe(0o700);
 		expect(statSync(join(dir, file)).mode & 0o777).toBe(0o600);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMcpResourceToolDefinitions } from "../../../../src/extensions/mcp/resources.ts";
 import { convertMcpResult } from "../../../../src/extensions/mcp/tools.ts";
+import { must } from "./mcp-extension-test-support.ts";
 
 describe("MCP untrusted-text hardening", () => {
 	it("neutralizes forged <system-reminder> tags in MCP tool results and resource outputs while preserving clean text", async () => {
@@ -23,7 +24,7 @@ describe("MCP untrusted-text hardening", () => {
 		expect(toolDirtyText).not.toContain("\u202E");
 		expect(toolDirtyText).not.toContain("\u200B");
 
-		const [listResources, listTemplates, readResource] = createMcpResourceToolDefinitions({
+		const tools = createMcpResourceToolDefinitions({
 			exposure: "direct",
 			servers: () => [
 				{
@@ -43,6 +44,9 @@ describe("MCP untrusted-text hardening", () => {
 				},
 			],
 		});
+		const listResources = must(tools[0], "list resources tool");
+		const listTemplates = must(tools[1], "list templates tool");
+		const readResource = must(tools[2], "read resource tool");
 
 		const listOut = await listResources.execute(
 			"tc-list",

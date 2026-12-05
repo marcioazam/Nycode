@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { type LabelEntry, SessionManager } from "../../../../../src/core/session/session-manager.ts";
 
+import { must } from "../must.ts";
+
 describe("SessionManager labels", () => {
 	it("sets and gets labels", () => {
 		const session = SessionManager.inMemory();
@@ -200,7 +202,7 @@ describe("SessionManager labels", () => {
 
 		const ctx = session.buildSessionContext();
 		expect(ctx.messages).toHaveLength(1);
-		expect(ctx.messages[0].role).toBe("user");
+		expect(must(ctx.messages[0], "first context message").role).toBe("user");
 	});
 
 	it("throws when labeling non-existent entry", () => {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import * as mod from "../../../src/extensions/dev-commands/copy-code.ts";
 import devCommands from "../../../src/extensions/dev-commands/index.ts";
+import { must } from "./must.ts";
 
 const msg = (text: string) => [
 	{ type: "message", message: { role: "user", content: "x" } },
@@ -31,9 +32,9 @@ function setup(branch: any[], over: any = {}) {
 test("extractCodeBlocks: ``` e ~~~, fecho maior, sem fecho, fence curta de outro tipo", () => {
 	const b = mod.extractCodeBlocks("a\n```ts\nx\n```\n~~~\ny\n```\nz\n~~~~\n````\nq\n```\nr\n````\n```js\nabre");
 	assert.equal(b.length, 4);
-	assert.equal(b[0].code, "x");
-	assert.equal(b[1].code, "y\n```\nz");
-	assert.equal(b[2].code, "q\n```\nr");
+	assert.equal(must(b[0], "b[0]").code, "x");
+	assert.equal(must(b[1], "b[1]").code, "y\n```\nz");
+	assert.equal(must(b[2], "b[2]").code, "q\n```\nr");
 	assert.deepEqual(b[3], { lang: "js", code: "abre" });
 });
 
@@ -80,7 +81,7 @@ test("vários blocos: select copia o escolhido; cancelar não copia", async () =
 	let s = setup(msg(text), { pick: (o: string[]) => o[1] });
 	await mod.copyCode("", s.ctx, s.copy);
 	assert.deepEqual(s.copied, ["second"]);
-	assert.match(s.selects[0][0], /^1 · ts · first… \(1 linha\)$/);
+	assert.match(must(must(s.selects[0], "selects[0]")[0], "selects[0][0]"), /^1 · ts · first… \(1 linha\)$/);
 	s = setup(msg(text), { pick: () => undefined });
 	await mod.copyCode("", s.ctx, s.copy);
 	assert.equal(s.copied.length, 0);

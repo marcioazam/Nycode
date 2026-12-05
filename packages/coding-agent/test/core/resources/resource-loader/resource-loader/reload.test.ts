@@ -83,9 +83,9 @@ describe("DefaultResourceLoader", () => {
 
 			const warnings = loader.getExtensions().warnings ?? [];
 			expect(warnings).toHaveLength(1);
-			expect(warnings[0].path).toBe("npm:broken-package");
-			expect(warnings[0].warning).toMatch(/^failed to install \(.*failed with code 1\)\./);
-			expect(warnings[0].warning).toContain(
+			expect(warnings[0]?.path).toBe("npm:broken-package");
+			expect(warnings[0]?.warning).toMatch(/^failed to install \(.*failed with code 1\)\./);
+			expect(warnings[0]?.warning).toContain(
 				'Run "nycode remove npm:broken-package" to remove it from settings.json.',
 			);
 		});
@@ -106,9 +106,9 @@ describe("DefaultResourceLoader", () => {
 
 			const warnings = loader.getExtensions().warnings ?? [];
 			expect(warnings).toHaveLength(1);
-			expect(warnings[0].path).toBe("npm:broken-package");
-			expect(warnings[0].warning).toContain("Check the source and try again.");
-			expect(warnings[0].warning).not.toContain("nycode remove");
+			expect(warnings[0]?.path).toBe("npm:broken-package");
+			expect(warnings[0]?.warning).toContain("Check the source and try again.");
+			expect(warnings[0]?.warning).not.toContain("nycode remove");
 		});
 
 		// #11088
@@ -130,7 +130,7 @@ describe("DefaultResourceLoader", () => {
 
 			const warnings = loader.getExtensions().warnings ?? [];
 			expect(warnings).toHaveLength(1);
-			expect(warnings[0].warning).toContain('Run "nycode remove npm:broken-package --local"');
+			expect(warnings[0]?.warning).toContain('Run "nycode remove npm:broken-package --local"');
 		});
 
 		// #11088
@@ -149,7 +149,7 @@ describe("DefaultResourceLoader", () => {
 
 			const warnings = loader.getExtensions().warnings ?? [];
 			expect(warnings).toHaveLength(1);
-			expect(warnings[0].path).toBe("npm:broken-package");
+			expect(warnings[0]?.path).toBe("npm:broken-package");
 		});
 
 		it("should warn and continue when an extension package manifest cannot be parsed", async () => {
@@ -342,7 +342,7 @@ Project skill`,
 
 			// mergePaths processes project paths before user paths, so the project
 			// alias is the canonical survivor.
-			expect(extensionsResult.extensions[0].path).toBe(join(cwd, ".nycode", "extensions", "shared.ts"));
+			expect(extensionsResult.extensions[0]?.path).toBe(join(cwd, ".nycode", "extensions", "shared.ts"));
 		});
 
 		it("should load user extensions before trust and reuse them after trust resolves", async () => {

@@ -7,6 +7,7 @@ import { test } from "vitest";
 import { PlanSection } from "../../../../src/extensions/plan-mode/section.ts";
 import * as sec from "../../../../src/extensions/subagent/fleet-ui/section.ts";
 import { nav } from "../../../../src/extensions/subagent/section-nav/nav.ts";
+import { must } from "../fake-nycode-api.ts";
 import {
 	BAR,
 	boot,
@@ -49,20 +50,20 @@ for (const width of [80, 120, 200]) {
 		const f = h.lines(width);
 		assert.equal(f[0], "", "the group starts with a blank spacing line");
 		// Time, window and keys moved from the bar to a footer line under the table.
-		assert.match(f[1], /^Plan 3\/12\s*$/, "the tab alone");
+		assert.match(must(f[1], "tab line"), /^Plan 3\/12\s*$/, "the tab alone");
 		assert.match(f.at(-1) as string, /^00:00 · 3\/6 na tela( · o abrir plano)?$/, "footer: time and window");
-		assert.ok(!/PLAN|[▾▸]/.test(f[1]), "no chip name or fold symbol");
+		assert.ok(!/PLAN|[▾▸]/.test(must(f[1], "tab line")), "no chip name or fold symbol");
 		assert.equal(
 			f[2],
 			"━".repeat("Plan 3/12".length) + "─".repeat(width - "Plan 3/12".length),
 			"━ under the open tab, rule right below the bar",
 		);
 		assert.equal(f.length, 1 + 1 + 1 + 1 + 6 + 1, "blank, tabs, rule, table header, 6 rows, footer");
-		assert.match(f[3], /^#\s+estado\s+tarefa/);
+		assert.match(must(f[3], "header line"), /^#\s+estado\s+tarefa/);
 		assert.equal(f.filter((l) => /^[━─]{20,}$/.test(l)).length, 1, "only the bar rule, no closing rule");
-		assert.match(f[4], /^01\s+feito\s+item 1.*--:--/);
-		assert.match(f[7], /^04\s+fazendo\s+item 4.*00:00/);
-		assert.match(f[8], /^05\s+a fazer\s+item 5.*—/);
+		assert.match(must(f[4], "row 1"), /^01\s+feito\s+item 1.*--:--/);
+		assert.match(must(f[7], "row 4"), /^04\s+fazendo\s+item 4.*00:00/);
+		assert.match(must(f[8], "row 5"), /^05\s+a fazer\s+item 5.*—/);
 		for (const l of h.below.get("plan-section").render(width))
 			assert.ok(visibleWidth(l) <= width, `${width}: ${strip(l)}`);
 		const unregister = withStatusTab();
@@ -71,8 +72,12 @@ for (const width of [80, 120, 200]) {
 		const c = h.lines(width);
 		assert.equal(c.length, 3, "blank, tabs, rule: no body");
 		assert.equal(c[0], "");
-		assert.match(c[1], /^Status {3}Plan 3\/12\s*$/, "closed: the label keeps the count; the bar has no Plan detail");
-		assert.ok(!c[1].includes("▸"), "no fold symbol");
+		assert.match(
+			must(c[1], "closed bar"),
+			/^Status {3}Plan 3\/12\s*$/,
+			"closed: the label keeps the count; the bar has no Plan detail",
+		);
+		assert.ok(!must(c[1], "closed bar").includes("▸"), "no fold symbol");
 		assert.equal(
 			c[2],
 			"━".repeat("Status".length) + "─".repeat(width - "Status".length),
@@ -147,7 +152,7 @@ test("click on the body focuses Plan natively (focus:true), remembers the editor
 	assert.equal(comp.focused, true);
 	for (let i = 0; i < 4; i++) assert.equal(comp.handleMouse(sgr(WHEEL_DOWN(5, top + 4), top, 80, 8)).handled, true);
 	assert.equal(p.offset, 6, "clamped at the last page");
-	assert.match(h.lines(80)[4], /^07\s+a fazer\s+item 7/);
+	assert.match(must(h.lines(80)[4], "scrolled row"), /^07\s+a fazer\s+item 7/);
 	assert.ok(h.lines(80).some((l) => /^12\s+a fazer\s+item 12/.test(l)));
 	comp.handleMouse(sgr(WHEEL_UP(5, top + 4), top, 80, 8));
 	assert.equal(p.offset, 3);
@@ -290,10 +295,10 @@ test("progress updates, shrinking lists clamp the offset, empty removes the sect
 	let changes = 0;
 	sec.bridge.onPlanChange = () => void changes++;
 	p.update(h.ctx, items(12, 1));
-	assert.match(h.lines(80)[1], /1\/12/);
+	assert.match(must(h.lines(80)[1], "bar"), /1\/12/);
 	p.offset = 6;
 	p.update(h.ctx, items(12, 5));
-	assert.match(h.lines(80)[1], /5\/12/);
+	assert.match(must(h.lines(80)[1], "bar"), /5\/12/);
 	p.update(h.ctx, items(4, 4));
 	assert.equal(p.offset, 0);
 	assert.equal(h.lines(80).length, 1 + 1 + 1 + 1 + 4 + 1); // footer line (was the bar)
@@ -307,7 +312,7 @@ test("progress updates, shrinking lists clamp the offset, empty removes the sect
 	assert.equal(h.below.size, 0);
 	assert.equal(h.inputs.size, 0, "no listener left behind");
 	assert.ok(changes >= 3);
-	sec.bridge.onPlanChange = undefined;
+	delete sec.bridge.onPlanChange;
 });
 
 for (const [name, cmd] of [

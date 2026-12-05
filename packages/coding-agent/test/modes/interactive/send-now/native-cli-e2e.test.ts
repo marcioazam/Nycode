@@ -389,7 +389,7 @@ test("native e2e: isolation - CLI run by Node, private tmux, allowlisted environ
 	);
 	const seen = JSON.parse(r.stdout) as Record<string, string>;
 	assert.deepEqual(Object.keys(seen).sort(), ["HOME", "LANG", "PATH", "TERM", "TMPDIR"]);
-	assert.ok(seen.HOME.startsWith(root));
+	assert.ok(seen.HOME?.startsWith(root));
 	assert.ok(!JSON.stringify(seen).includes("SENTINEL") && !JSON.stringify(seen).includes("/sentinel/"));
 	// every tmux call of the harness uses the private socket and -f /dev/null
 	assert.deepEqual(tmuxArgs(["ls"]), ["-S", SOCK, "-f", "/dev/null", "ls"]);

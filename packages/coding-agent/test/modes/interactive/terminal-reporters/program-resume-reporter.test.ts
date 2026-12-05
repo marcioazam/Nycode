@@ -7,11 +7,18 @@ const TOKEN = "test-token-0123456789abcdef";
 
 type Report = { kind: "resume"; argv: string[]; cwd?: string } | { kind: "clear" };
 
+function mustArgv(body: string): string {
+	const argvText = body.match(/(?:^|:)argv=([^:]*)/)?.[1];
+	if (argvText === undefined) throw new Error("expected an argv field in the report");
+	return argvText;
+}
+
 /** Decode a report and check its mac, pid and time like a terminal would. */
 function decode(sequence: string): Report {
 	const match = /^\x1b\]7577;(.*):mac=([0-9a-f]{64})\x1b\\$/.exec(sequence);
-	expect(match).not.toBeNull();
-	const [, body, mac] = match!;
+	if (match === null) throw new Error("expected the report to match the resume protocol");
+	const [, body, mac] = match;
+	if (body === undefined || mac === undefined) throw new Error("expected the report body and mac");
 	expect(createHash("sha256").update(`${body}:${TOKEN}`).digest("hex")).toBe(mac);
 	const pairs = new Map(body.split(":").map((pair) => pair.split("=", 2) as [string, string]));
 	expect(pairs.get("pid")).toBe(String(process.pid));
@@ -21,10 +28,7 @@ function decode(sequence: string): Report {
 	const cwd = pairs.get("cwd");
 	return {
 		kind: "resume",
-		argv: body
-			.match(/(?:^|:)argv=([^:]*)/)![1]
-			.split(",")
-			.map(decodeText),
+		argv: mustArgv(body).split(",").map(decodeText),
 		...(cwd === undefined ? {} : { cwd: decodeText(cwd) }),
 	};
 }

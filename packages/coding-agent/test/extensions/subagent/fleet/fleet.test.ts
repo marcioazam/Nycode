@@ -73,8 +73,8 @@ test("transcript: capped at 4 MiB with one truncation note, later appends droppe
 		.trim()
 		.split("\n");
 	assert.equal(lines.length, 5);
-	assert.deepEqual(JSON.parse(lines[4]).text, "[transcript truncated at 4 MB]");
-	assert.equal(JSON.parse(lines[4]).kind, "note");
+	assert.deepEqual(JSON.parse(must(lines[4])).text, "[transcript truncated at 4 MB]");
+	assert.equal(JSON.parse(must(lines[4])).kind, "note");
 	rmSync(dir, { recursive: true });
 });
 
@@ -90,10 +90,10 @@ test("records: orphaned running run maps to failed, bad JSON and foreign files s
 	writeFileSync(join(dir, "note.txt"), "x");
 	const byId = Object.fromEntries(store.readRecords(dir).map((r) => [r.id, r]));
 	assert.deepEqual(Object.keys(byId).sort(), [id(3), id(4), id(5)]);
-	assert.equal(byId[id(3)].state, "failed");
-	assert.equal(byId[id(3)].error, "orphaned");
-	assert.equal(byId[id(4)].state, "running");
-	assert.equal(byId[id(5)].state, "done");
+	assert.equal(must(byId[id(3)]).state, "failed");
+	assert.equal(must(byId[id(3)]).error, "orphaned");
+	assert.equal(must(byId[id(4)]).state, "running");
+	assert.equal(must(byId[id(5)]).state, "done");
 	assert.equal(JSON.parse(readFileSync(join(dir, `${id(3)}.json`), "utf8")).state, "running");
 	assert.deepEqual(store.readRecords(join(dir, "missing")), []);
 	assert.equal(store.pidAlive(process.pid), true);
@@ -228,10 +228,10 @@ test("tracker: scripted event stream fills record and transcript; writes are thr
 		items.map((i: { kind: string }) => i.kind),
 		["user", "tool_call", "tool_result", "assistant"],
 	);
-	assert.equal(items[0].text, "hello\nworld");
-	assert.equal(items[2].isError, true);
-	assert.equal(items[2].text, "out");
-	assert.equal(items[3].text, "line1\nfinal   line  \n\n");
+	assert.equal(must(items[0]).text, "hello\nworld");
+	assert.equal(must(items[2]).isError, true);
+	assert.equal(must(items[2]).text, "out");
+	assert.equal(must(items[3]).text, "line1\nfinal   line  \n\n");
 	tr.finish({ exitCode: 0 });
 	tr.onLine(lineOf({ type: "tool_execution_start", toolName: "x", args: {} }));
 	assert.equal(readRec(dir, rid).toolCalls, 1, "ignored after finish");
@@ -351,8 +351,8 @@ test("source: send outcomes, list and transcript", () => {
 	assert.equal(src.send(id(30), "hi there"), "queued");
 	const queued = store.readInbox(dir, id(30), 0).items;
 	assert.equal(queued.length, 1);
-	assert.equal(queued[0].text, "hi there");
-	assert.equal(queued[0].id.length, 8);
+	assert.equal(must(queued[0]).text, "hi there");
+	assert.equal(must(queued[0]).id.length, 8);
 	assert.equal(src.send(id(31), "more"), "resumed");
 	assert.deepEqual(resumed, [id(31)]);
 	assert.equal(src.send(id(32), "more"), "not-running");

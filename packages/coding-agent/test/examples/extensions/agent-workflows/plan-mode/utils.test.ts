@@ -8,6 +8,7 @@ import {
 	markCompletedSteps,
 	type TodoItem,
 } from "../../../../../examples/extensions/agent-workflows/plan-mode/utils.ts";
+import { must } from "../../../must.ts";
 
 describe("isSafeCommand", () => {
 	describe("safe commands", () => {
@@ -142,9 +143,9 @@ Plan:
 
 		const items = extractTodoItems(message);
 		expect(items).toHaveLength(3);
-		expect(items[0].step).toBe(1);
-		expect(items[0].text).toBe("First step here");
-		expect(items[0].completed).toBe(false);
+		expect(must(items[0], "first item").step).toBe(1);
+		expect(must(items[0], "first item").text).toBe("First step here");
+		expect(must(items[0], "first item").completed).toBe(false);
 	});
 
 	it("handles bold Plan header", () => {
@@ -180,7 +181,7 @@ Plan:
 
 		const items = extractTodoItems(message);
 		expect(items).toHaveLength(1);
-		expect(items[0].text).toContain("proper");
+		expect(must(items[0], "first item").text).toContain("proper");
 	});
 
 	it("keeps steps that start with backticks (code-file steps)", () => {
@@ -190,7 +191,7 @@ Plan:
 
 		const items = extractTodoItems(message);
 		expect(items).toHaveLength(2);
-		expect(items[0].text).toBe("Npm install");
+		expect(must(items[0], "first item").text).toBe("Npm install");
 	});
 
 	it("extracts only the last Plan: section (thinking draft + text plan)", () => {
@@ -206,8 +207,8 @@ Plan:
 
 		const items = extractTodoItems(message);
 		expect(items).toHaveLength(2);
-		expect(items[0].text).toBe("Explore the repo structure");
-		expect(items[1].text).toBe("Index.ts — fix getTextContent");
+		expect(must(items[0], "first item").text).toBe("Explore the repo structure");
+		expect(must(items[1], "second item").text).toBe("Index.ts — fix getTextContent");
 	});
 });
 
@@ -263,9 +264,9 @@ describe("markCompletedSteps", () => {
 		const count = markCompletedSteps("[DONE:1] [DONE:3]", items);
 
 		expect(count).toBe(2);
-		expect(items[0].completed).toBe(true);
-		expect(items[1].completed).toBe(false);
-		expect(items[2].completed).toBe(true);
+		expect(must(items[0], "first item").completed).toBe(true);
+		expect(must(items[1], "second item").completed).toBe(false);
+		expect(must(items[2], "third item").completed).toBe(true);
 	});
 
 	it("returns count of completed items", () => {
@@ -281,7 +282,7 @@ describe("markCompletedSteps", () => {
 		const count = markCompletedSteps("[DONE:99]", items);
 
 		expect(count).toBe(0); // Counts only newly marked items
-		expect(items[0].completed).toBe(false);
+		expect(must(items[0], "first item").completed).toBe(false);
 	});
 
 	it("marks all remaining steps for whole-plan completion phrasings", () => {
@@ -295,6 +296,6 @@ describe("markCompletedSteps", () => {
 		const items: TodoItem[] = [{ step: 1, text: "First", completed: true }];
 
 		markCompletedSteps("[DONE:1]", items);
-		expect(items[0].completed).toBe(true);
+		expect(must(items[0], "first item").completed).toBe(true);
 	});
 });

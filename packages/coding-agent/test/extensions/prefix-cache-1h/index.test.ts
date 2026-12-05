@@ -5,6 +5,11 @@ import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import prefixCache1hExtension, { enabled, prefixTtl1h } from "../../../src/extensions/prefix-cache-1h/index.ts";
 
 const eph = () => ({ type: "ephemeral" });
+
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
 const payload = () => ({
 	tools: [{ name: "a" }, { name: "b", cache_control: eph() }],
 	system: [
@@ -37,10 +42,12 @@ describe("prefix-cache-1h", () => {
 	it("marks 1h only on tools and system; messages stay at 5 min", () => {
 		const p = payload();
 		expect(prefixTtl1h(p)).toBe(p);
-		expect(p.tools[1].cache_control).toEqual({ type: "ephemeral", ttl: "1h" });
+		expect(must(p.tools[1], "tools[1]").cache_control).toEqual({ type: "ephemeral", ttl: "1h" });
 		expect((p.tools[0] as { cache_control?: unknown }).cache_control).toBeUndefined();
 		for (const b of p.system) expect(b.cache_control).toEqual({ type: "ephemeral", ttl: "1h" });
-		expect(p.messages[0].content[0].cache_control).toEqual({ type: "ephemeral" });
+		expect(must(must(p.messages[0], "messages[0]").content[0], "content[0]").cache_control).toEqual({
+			type: "ephemeral",
+		});
 	});
 
 	it("leaves the payload alone when there is nothing to mark", () => {

@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { ENV_AGENT_DIR } from "../../../src/config.ts";
 import { createAgentSessionServices } from "../../../src/core/agent-session/agent-session-services.ts";
+import { must } from "./must.ts";
 
 const cliPath = resolve(__dirname, "../../../src/cli.ts");
 // --import takes a module specifier, not a filesystem path.
@@ -85,8 +86,9 @@ describe("models.json error", () => {
 
 		const modelsJsonDiagnostics = services.diagnostics.filter((d) => d.message.startsWith("models.json error:"));
 		expect(modelsJsonDiagnostics).toHaveLength(1);
-		expect(modelsJsonDiagnostics[0].type).toBe("warning");
-		expect(modelsJsonDiagnostics[0].message).toContain("providers.local.models.0.contextWindow");
+		const diagnostic = must(modelsJsonDiagnostics[0], "models.json diagnostic");
+		expect(diagnostic.type).toBe("warning");
+		expect(diagnostic.message).toContain("providers.local.models.0.contextWindow");
 	});
 
 	it("is written to stderr once in print mode", async () => {

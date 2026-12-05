@@ -191,11 +191,11 @@ export default function(nycode: ExtensionAPI) {
 			await loader.reload();
 
 			expect(loader.getExtensions().extensions.map((extension) => extension.path)).toEqual(["builtin:llama"]);
-			expect(loader.getExtensions().extensions[0].sourceInfo).toMatchObject({
+			expect(loader.getExtensions().extensions[0]?.sourceInfo).toMatchObject({
 				path: "builtin:llama",
 				source: "builtin",
 			});
-			expect(loader.getExtensions().extensions[0].hidden).toBe(true);
+			expect(loader.getExtensions().extensions[0]?.hidden).toBe(true);
 			expect(loaded).toEqual(["llama"]);
 		});
 

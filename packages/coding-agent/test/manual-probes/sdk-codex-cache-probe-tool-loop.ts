@@ -188,6 +188,11 @@ function createMinimalResourceLoader(systemPrompt: string): ResourceLoader {
 	};
 }
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 function average(values: number[]): number {
 	return values.length === 0 ? 0 : values.reduce((sum, value) => sum + value, 0) / values.length;
 }
@@ -196,7 +201,7 @@ function percentile(values: number[], percentileValue: number): number {
 	if (values.length === 0) return 0;
 	const sorted = [...values].sort((a, b) => a - b);
 	const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil((percentileValue / 100) * sorted.length) - 1));
-	return sorted[index];
+	return must(sorted[index], "percentile element");
 }
 
 function getWebSocketStatsSnapshot(sessionId: string): WebSocketStatsSnapshot {
@@ -370,7 +375,7 @@ async function main(): Promise<void> {
 		let turnTotal = 0;
 
 		for (let i = 0; i < assistantMessages.length; i++) {
-			const assistant = assistantMessages[i];
+			const assistant = must(assistantMessages[i], "assistant message");
 			const record: SubrequestRecord = {
 				turn,
 				subrequest: i + 1,
@@ -430,7 +435,7 @@ async function main(): Promise<void> {
 	const violations = records
 		.map((record, index) => {
 			if (index === 0) return null;
-			const previous = records[index - 1];
+			const previous = must(records[index - 1], "previous record");
 			if (record.usage.cacheRead >= previous.usage.cacheRead) return null;
 			return {
 				turn: record.turn,

@@ -4,6 +4,8 @@ import { hookContainer } from "../../../src/extensions/chat-margin/inset.ts";
 import compact, { attach, compactRender, findChat } from "../../../src/extensions/transcript-rendering/compact.ts";
 
 // Mesma forma do ToolExecutionComponent do Nycode 1.5.2 com renderShell 'self': '' + linhas; a linha 0 ignora cliques.
+import { must } from "./must.ts";
+
 const tool = (rows: string[], shell = "self") => {
 	const clicks: number[] = [];
 	return {
@@ -56,10 +58,10 @@ test("layout: alturas batem com as linhas e o clique na linha colada chega à to
 		[2, 2],
 	);
 	assert.equal(out.length, 4);
-	assert.equal(layout[0].component, first);
+	assert.equal(must(layout[0]).component, first);
 	// Linha 0 da segunda tool é agora o cabeçalho: o clique é repassado com o deslocamento do espaçador removido.
-	assert.deepEqual(layout[1].component.handleMouse?.({ y: 0, height: 2 }), { handled: true });
-	layout[1].component.handleMouse?.({ y: 1, height: 2 });
+	assert.deepEqual(must(layout[1]).component.handleMouse?.({ y: 0, height: 2 }), { handled: true });
+	must(layout[1]).component.handleMouse?.({ y: 1, height: 2 });
 	assert.deepEqual(second.clicks, [1, 2]);
 });
 

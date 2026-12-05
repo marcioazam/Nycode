@@ -12,6 +12,8 @@ import * as __m4 from "../../../../src/extensions/transcript-rendering/header.ts
 import * as __m2 from "../../../../src/extensions/transcript-rendering/motion/wordmark.ts";
 
 // The animations read TERM: pin it so the suite does not depend on the shell it runs in.
+import { must } from "../must.ts";
+
 beforeEach(() => {
 	vi.stubEnv("TERM", "xterm-256color");
 });
@@ -112,8 +114,8 @@ test("marca: desenho assentado igual à imagem de referência (grade 70 × 13 em
 				baixo: string[] = [];
 			let fundo = false;
 			for (const m of r.matchAll(/((?:\x1b\[[0-9;]*m)*)([▀▄ ])/g)) {
-				for (const sgr of m[1].matchAll(/\x1b\[([0-9;]*)m/g))
-					if (sgr[1].startsWith("48;")) fundo = true;
+				for (const sgr of must(m[1]).matchAll(/\x1b\[([0-9;]*)m/g))
+					if (must(sgr[1]).startsWith("48;")) fundo = true;
 					else if (sgr[1] === "49") fundo = false;
 				const dois = fundo;
 				cima.push(m[2] === "▀" ? "#" : ".");
@@ -179,7 +181,7 @@ test("marca: abertura letra a letra, com cursor de destaque, e assenta em ABERTU
 	assert.ok(marcaLinhas(10, c, "truecolor").join("").includes("38;2;255;0;0"), "cursor na cor de destaque");
 	assert.deepEqual(marcaLinhas(ABERTURA_MS, c, "truecolor"), marcaLinhas(Infinity, c, "truecolor"));
 	assert.ok(ABERTURA_MS < 2000, "abertura curta");
-	assert.equal(visibleWidth(marcaLinhas(100, c, "256color")[3]), MARCA_W, "256 cores: mesma largura");
+	assert.equal(visibleWidth(must(marcaLinhas(100, c, "256color")[3])), MARCA_W, "256 cores: mesma largura");
 	// Bytes por quadro: SGR só quando a cor muda (antes uma sequência por célula, ~4 KB).
 	assert.ok(marcaLinhas(Infinity, c, "truecolor").join("").length < 2500, "quadro assentado enxuto");
 	for (const r of marcaLinhas(Infinity, c, "truecolor"))
@@ -367,18 +369,25 @@ test("abertura: editor, status e rodapé sobem do fundo a partir de t0 e o embru
 		const originais = tui.children.map((c) => c.render);
 		const ab: { desde: number; t0?: number } = { desde: agora };
 		subirBase(tui, rgbTema as never, ab);
-		assert.equal(tui.children[0].render, originais[0], "documento fica de fora");
-		assert.ok(tui.children[4].render(80)[0].startsWith("\x1b[38;2;40;42;54m"), "sem t0: cor do fundo");
+		assert.equal(must(tui.children[0]).render, originais[0], "documento fica de fora");
+		assert.ok(must(must(tui.children[4]).render(80)[0]).startsWith("\x1b[38;2;40;42;54m"), "sem t0: cor do fundo");
 		ab.t0 = agora;
 		agora += BASE_MS / 2;
-		const meio = tui.children[4].render(80)[0];
+		const meio = must(must(tui.children[4]).render(80)[0]);
 		assert.ok(
-			/38;2;1[0-9]{2};/.test(meio) && strip(meio) === "Pergunte sem cor",
+			/38;2;1[0-9]{2};/.test(must(meio)) && strip(must(meio)) === "Pergunte sem cor",
 			`no meio: cor intermediária «${JSON.stringify(meio)}»`,
 		);
 		agora += BASE_MS;
-		assert.equal(tui.children[6].render(80)[0], "\x1b[38;2;200;200;210mPergunte\x1b[39m sem cor", "pronto: intacto");
-		assert.ok(!Object.hasOwn(tui.children[6], "render") || tui.children[6].render === originais[6], "embrulho saiu");
+		assert.equal(
+			must(must(tui.children[6]).render(80)[0]),
+			"\x1b[38;2;200;200;210mPergunte\x1b[39m sem cor",
+			"pronto: intacto",
+		);
+		assert.ok(
+			!Object.hasOwn(must(tui.children[6]), "render") || must(tui.children[6]).render === originais[6],
+			"embrulho saiu",
+		);
 	} finally {
 		performance.now = real;
 	}
@@ -402,12 +411,15 @@ test("reload: todos os filhos sobem do fundo desde o 1º desenho; só as última
 		const originais = tui.children.map((c) => c.render);
 		recarregar(tui, rgbTema as never, 1);
 		agora += 800; // carga da recarga: o relógio só começa no 1º desenho
-		const [antiga, visivel] = tui.children[0].render(80);
+		const [antiga, visivel] = must(tui.children[0]).render(80);
 		assert.equal(antiga, `${cor}antiga\x1b[39m`, "fora da tela: intacta");
-		assert.ok(visivel.startsWith("\x1b[38;2;40;42;54m"), `1º desenho: cor do fundo «${JSON.stringify(visivel)}»`);
-		assert.ok(tui.children[5].render(80)[0].startsWith("\x1b[38;2;40;42;54m"), "abas e rodapé também");
+		assert.ok(
+			must(visivel).startsWith("\x1b[38;2;40;42;54m"),
+			`1º desenho: cor do fundo «${JSON.stringify(visivel)}»`,
+		);
+		assert.ok(must(must(tui.children[5]).render(80)[0]).startsWith("\x1b[38;2;40;42;54m"), "abas e rodapé também");
 		agora += RECARGA_MS / 2;
-		assert.ok(/38;2;1[0-9]{2};/.test(tui.children[4].render(80)[0]), "no meio: cor intermediária");
+		assert.ok(/38;2;1[0-9]{2};/.test(must(must(tui.children[4]).render(80)[0])), "no meio: cor intermediária");
 		agora += RECARGA_MS;
 		assert.deepEqual(
 			tui.children.map((c) => c.render(80)[0]),
@@ -439,11 +451,11 @@ test("reload: quadros vazios da carga não começam o fade", () => {
 		}
 		oculto = false;
 		assert.ok(
-			tui.children[6].render(80)[0].startsWith("\x1b[38;2;40;42;54m"),
+			must(must(tui.children[6]).render(80)[0]).startsWith("\x1b[38;2;40;42;54m"),
 			"tela volta: rodapé ainda na cor do fundo",
 		);
 		agora += RECARGA_MS / 2;
-		assert.ok(/38;2;1[0-9]{2};/.test(tui.children[6].render(80)[0]), "no meio: cor intermediária");
+		assert.ok(/38;2;1[0-9]{2};/.test(must(must(tui.children[6]).render(80)[0])), "no meio: cor intermediária");
 	} finally {
 		performance.now = real;
 	}

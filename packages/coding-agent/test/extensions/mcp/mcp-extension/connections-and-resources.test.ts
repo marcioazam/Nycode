@@ -24,6 +24,7 @@ import {
 	McpServerConnection,
 	McpServerLog,
 } from "../../../../src/extensions/mcp/runtime/runtime.ts";
+import { must } from "./mcp-extension-test-support.ts";
 
 describe("MCP connections", () => {
 	const servers: InMemoryTransport[] = [];
@@ -657,14 +658,15 @@ describe("MCP resource tools (S02R1-3)", () => {
 			timeoutMs: 5000,
 			async resourcesPage(cursor) {
 				seenCursors.push(cursor);
+				const nextCursor = cursor === undefined ? " page2" : cursor === " page2" ? " " : undefined;
 				return {
 					resources: [{ uri: "file:///a ", name: "a" }],
-					nextCursor: cursor === undefined ? " page2" : cursor === " page2" ? " " : undefined,
+					...(nextCursor === undefined ? {} : { nextCursor }),
 				};
 			},
 			async resourceTemplatesPage(cursor) {
 				seenCursors.push(cursor);
-				return { resourceTemplates: [], nextCursor: undefined };
+				return { resourceTemplates: [] };
 			},
 			async allResources() {
 				return [];
@@ -677,10 +679,13 @@ describe("MCP resource tools (S02R1-3)", () => {
 				return { contents: [{ uri, text: "ok" }] };
 			},
 		};
-		const [listResources, listTemplates, readResource] = createMcpResourceToolDefinitions({
+		const tools = createMcpResourceToolDefinitions({
 			exposure: "direct",
 			servers: () => [spacedServer],
 		});
+		const listResources = must(tools[0], "list resources tool");
+		const listTemplates = must(tools[1], "list templates tool");
+		const readResource = must(tools[2], "read resource tool");
 		const dummyCtx = {} as Parameters<typeof listResources.execute>[4];
 
 		await listResources.execute("c1", { server: " docs ", cursor: " page2" }, undefined, undefined, dummyCtx);

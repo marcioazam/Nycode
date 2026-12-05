@@ -10,6 +10,11 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 function host(flags: Record<string, string | boolean>) {
 	const registered: string[] = [];
 	const handlers = new Map<string, (event: unknown, ctx: ExtensionContext) => void>();
@@ -39,7 +44,9 @@ describe("settings-flags extension", () => {
 		const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
 		handlers.get("session_start")?.({}, { ui: { notify }, hasUI: false, shutdown } as unknown as ExtensionContext);
 		expect(notify).toHaveBeenCalledWith(expect.stringContaining("Settings file not found"), "error");
-		expect(String(stderr.mock.calls[0][0])).toMatch(/^nycode: Settings file not found/);
+		expect(String(must(must(stderr.mock.calls[0], "calls[0]")[0], "calls[0][0]"))).toMatch(
+			/^nycode: Settings file not found/,
+		);
 		expect(exit).toHaveBeenCalledWith(1);
 		expect(shutdown).not.toHaveBeenCalled();
 	});

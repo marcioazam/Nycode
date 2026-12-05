@@ -14,6 +14,7 @@ import {
 	fauxModel,
 	type Harness,
 } from "./faux-session-harness.ts";
+import { must } from "./must.ts";
 
 describe("test harness", () => {
 	let harness: Harness;
@@ -90,8 +91,8 @@ describe("test harness", () => {
 
 		const assistantMessages = harness.session.messages.filter((m): m is AssistantMessage => m.role === "assistant");
 		expect(assistantMessages).toHaveLength(1);
-		expect(assistantMessages[0].stopReason).toBe("error");
-		expect(assistantMessages[0].errorMessage).toBe("something broke");
+		expect(must(assistantMessages[0], "assistant message").stopReason).toBe("error");
+		expect(must(assistantMessages[0], "assistant message").errorMessage).toBe("something broke");
 	});
 
 	it("turns a pending terminal response into an error", async () => {
@@ -104,8 +105,10 @@ describe("test harness", () => {
 
 		const assistantMessages = harness.session.messages.filter((m): m is AssistantMessage => m.role === "assistant");
 		expect(assistantMessages).toHaveLength(1);
-		expect(assistantMessages[0].stopReason).toBe("error");
-		expect(assistantMessages[0].errorMessage).toBe("Faux response ended without a stop reason");
+		expect(must(assistantMessages[0], "assistant message").stopReason).toBe("error");
+		expect(must(assistantMessages[0], "assistant message").errorMessage).toBe(
+			"Faux response ended without a stop reason",
+		);
 	});
 
 	it("retry on transient error", async () => {
@@ -123,7 +126,7 @@ describe("test harness", () => {
 
 		const retryEnds = harness.eventsOfType("auto_retry_end");
 		expect(retryEnds).toHaveLength(1);
-		expect(retryEnds[0].success).toBe(true);
+		expect(must(retryEnds[0], "retry end").success).toBe(true);
 	});
 
 	it("custom usage numbers", async () => {
@@ -159,7 +162,7 @@ describe("test harness", () => {
 		await harness.session.prompt("my question");
 
 		expect(harness.faux.contexts).toHaveLength(1);
-		const ctx = harness.faux.contexts[0];
+		const ctx = must(harness.faux.contexts[0], "captured context");
 		const userMsg = ctx.messages.find((m) => m.role === "user");
 		expect(userMsg).toBeDefined();
 	});
@@ -377,8 +380,8 @@ describe("test harness", () => {
 
 		const assistantMessages = harness.session.messages.filter((m): m is AssistantMessage => m.role === "assistant");
 		expect(assistantMessages).toHaveLength(1);
-		expect(assistantMessages[0].stopReason).toBe("aborted");
-		expect(assistantMessages[0].content).toEqual([]);
+		expect(must(assistantMessages[0], "assistant message").stopReason).toBe("aborted");
+		expect(must(assistantMessages[0], "assistant message").content).toEqual([]);
 	});
 
 	it("aborts immediately when called with an already-aborted AbortSignal", async () => {
@@ -399,9 +402,10 @@ describe("test harness", () => {
 		const result = await stream.result();
 
 		expect(events).toHaveLength(1);
-		expect(events[0].type).toBe("error");
-		if (events[0].type === "error") {
-			expect(events[0].reason).toBe("aborted");
+		const firstEvent = must(events[0], "first event");
+		expect(firstEvent.type).toBe("error");
+		if (firstEvent.type === "error") {
+			expect(firstEvent.reason).toBe("aborted");
 		}
 		expect(result.stopReason).toBe("aborted");
 		expect(result.content).toEqual([]);

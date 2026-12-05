@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { formatSkillsForPrompt, loadSkills, loadSkillsFromDir, type Skill } from "../../../src/core/prompts/skills.ts";
 import type { ResourceDiagnostic } from "../../../src/core/resources/resource-diagnostics.ts";
 import { createSyntheticSourceInfo } from "../../../src/core/resources/source-info.ts";
+import { must } from "./must.ts";
 
 const fixturesDir = resolve(__dirname, "../../fixtures/skills");
 const collisionFixturesDir = resolve(__dirname, "../../fixtures/skills-collision");
@@ -36,9 +37,9 @@ describe("skills", () => {
 			});
 
 			expect(skills).toHaveLength(1);
-			expect(skills[0].name).toBe("valid-skill");
-			expect(skills[0].description).toBe("A valid skill for testing purposes.");
-			expect(skills[0].sourceInfo.source).toBe("test");
+			expect(must(skills[0], "first skill").name).toBe("valid-skill");
+			expect(must(skills[0], "first skill").description).toBe("A valid skill for testing purposes.");
+			expect(must(skills[0], "first skill").sourceInfo.source).toBe("test");
 			expect(diagnostics).toHaveLength(0);
 		});
 
@@ -49,7 +50,7 @@ describe("skills", () => {
 			});
 
 			expect(skills).toHaveLength(1);
-			expect(skills[0].name).toBe("different-name");
+			expect(must(skills[0], "first skill").name).toBe("different-name");
 			expect(
 				diagnostics.some((d: ResourceDiagnostic) => d.message.includes("does not match parent directory")),
 			).toBe(false);
@@ -102,7 +103,7 @@ describe("skills", () => {
 			});
 
 			expect(skills).toHaveLength(1);
-			expect(skills[0].name).toBe("child-skill");
+			expect(must(skills[0], "first skill").name).toBe("child-skill");
 			expect(diagnostics).toHaveLength(0);
 		});
 
@@ -113,8 +114,8 @@ describe("skills", () => {
 			});
 
 			expect(skills).toHaveLength(1);
-			expect(skills[0].name).toBe("root-skill-preferred");
-			expect(skills[0].description).toBe("Root skill should win.");
+			expect(must(skills[0], "first skill").name).toBe("root-skill-preferred");
+			expect(must(skills[0], "first skill").description).toBe("Root skill should win.");
 			expect(diagnostics).toHaveLength(0);
 		});
 
@@ -146,8 +147,8 @@ describe("skills", () => {
 			});
 
 			expect(skills).toHaveLength(1);
-			expect(skills[0].description).toContain("\n");
-			expect(skills[0].description).toContain("This is a multiline description.");
+			expect(must(skills[0], "first skill").description).toContain("\n");
+			expect(must(skills[0], "first skill").description).toContain("This is a multiline description.");
 			expect(diagnostics).toHaveLength(0);
 		});
 
@@ -193,7 +194,7 @@ describe("skills", () => {
 			});
 
 			expect(skills).toHaveLength(1);
-			expect(skills[0].name).toBe("valid-skill");
+			expect(must(skills[0], "first skill").name).toBe("valid-skill");
 		});
 
 		it("should parse disable-model-invocation frontmatter field", () => {
@@ -203,8 +204,8 @@ describe("skills", () => {
 			});
 
 			expect(skills).toHaveLength(1);
-			expect(skills[0].name).toBe("disable-model-invocation");
-			expect(skills[0].disableModelInvocation).toBe(true);
+			expect(must(skills[0], "first skill").name).toBe("disable-model-invocation");
+			expect(must(skills[0], "first skill").disableModelInvocation).toBe(true);
 			// Should not warn about unknown field
 			expect(diagnostics.some((d: ResourceDiagnostic) => d.message.includes("unknown frontmatter field"))).toBe(
 				false,
@@ -218,7 +219,7 @@ describe("skills", () => {
 			});
 
 			expect(skills).toHaveLength(1);
-			expect(skills[0].disableModelInvocation).toBe(false);
+			expect(must(skills[0], "first skill").disableModelInvocation).toBe(false);
 		});
 	});
 
@@ -358,7 +359,7 @@ describe("skills", () => {
 				includeDefaults: true,
 			});
 			expect(skills).toHaveLength(1);
-			expect(skills[0].sourceInfo.scope).toBe("temporary");
+			expect(must(skills[0], "first skill").sourceInfo.scope).toBe("temporary");
 			expect(diagnostics).toHaveLength(0);
 		});
 
@@ -401,10 +402,10 @@ describe("skills", () => {
 				expect(tildeDiagnostics).toHaveLength(0);
 				expect(expandedDiagnostics).toHaveLength(0);
 				expect(withTilde).toHaveLength(1);
-				expect(withTilde[0].name).toBe("tilde-skill");
-				expect(withTilde[0].filePath).toBe(skillFile);
+				expect(must(withTilde[0], "tilde skill").name).toBe("tilde-skill");
+				expect(must(withTilde[0], "tilde skill").filePath).toBe(skillFile);
 				expect(withoutTilde).toHaveLength(1);
-				expect(withTilde[0].filePath).toBe(withoutTilde[0].filePath);
+				expect(must(withTilde[0], "tilde skill").filePath).toBe(must(withoutTilde[0], "expanded skill").filePath);
 			} finally {
 				vi.unstubAllEnvs();
 				rmSync(fakeHome, { recursive: true, force: true });
@@ -430,15 +431,15 @@ describe("skills", () => {
 			});
 
 			expect(skills).toHaveLength(1);
-			expect(skills[0].name).toBe("calendar");
-			expect(skills[0].description).toBe("First calendar skill.");
-			expect(skills[0].filePath).toBe(winnerPath);
+			expect(must(skills[0], "first skill").name).toBe("calendar");
+			expect(must(skills[0], "first skill").description).toBe("First calendar skill.");
+			expect(must(skills[0], "first skill").filePath).toBe(winnerPath);
 
 			const collisions = diagnostics.filter((d: ResourceDiagnostic) => d.type === "collision");
 			expect(collisions).toHaveLength(1);
-			expect(collisions[0].message).toContain("collision");
-			expect(collisions[0].path).toBe(loserPath);
-			expect(collisions[0].collision).toEqual({
+			expect(must(collisions[0], "collision diagnostic").message).toContain("collision");
+			expect(must(collisions[0], "collision diagnostic").path).toBe(loserPath);
+			expect(must(collisions[0], "collision diagnostic").collision).toEqual({
 				resourceType: "skill",
 				name: "calendar",
 				winnerPath,
@@ -470,7 +471,7 @@ describe("skills", () => {
 
 				const uniRes = loadSkillsFromDir({ dir: uniDir, source: "test" });
 				expect(uniRes.skills).toHaveLength(1);
-				expect(uniRes.skills[0].name).toBe("revisão");
+				expect(must(uniRes.skills[0], "unicode skill").name).toBe("revisão");
 				expect(uniRes.diagnostics).toHaveLength(0);
 
 				const upperRes = loadSkillsFromDir({ dir: upperDir, source: "test" });

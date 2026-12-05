@@ -177,7 +177,7 @@ describe("/handoff slash command (Achado 05)", () => {
 			registerCommand: (name: string) => commands.push(name),
 			registerTool: (tool: { name: string }) => tools.push(tool.name),
 			exec: async (_cmd: string, args: string[], opts?: { env?: NodeJS.ProcessEnv }) => {
-				execCalls.push({ args, env: opts?.env });
+				execCalls.push({ args, ...(opts?.env === undefined ? {} : { env: opts.env }) });
 				if (args.includes("--is-inside-work-tree"))
 					return { stdout: "true\n", stderr: "", code: 0, killed: false, truncated: false };
 				if (args.includes("--abbrev-ref"))

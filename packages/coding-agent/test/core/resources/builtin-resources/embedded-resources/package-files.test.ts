@@ -30,6 +30,7 @@ function packedFiles(name: string, files: string[]): string[] {
 	// npm 12 keys the result by package name, earlier versions return an array
 	const parsed = JSON.parse(out) as PackResult[] | Record<string, PackResult>;
 	const result = Array.isArray(parsed) ? parsed[0] : parsed.fixture;
+	if (result === undefined) throw new Error("npm pack output had no fixture entry");
 	return result.files.map((file) => file.path);
 }
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import * as __m1 from "../../../../src/extensions/transcript-rendering/icons.ts";
+import { must } from "../must.ts";
 import {
 	ansiPlain,
 	ansiTags,
@@ -137,18 +138,18 @@ test("status: executando e erro por nome e cor, sucesso sem rótulo; duração a
 		semRespiro(c.renderCall(args, ansiTags, ctx({ args, ...o })).render(200), 200);
 	// antes o estado abria o rodapé (`OK · 1.2s`); agora está no título e o rodapé final só tem a duração; sem nada, some.
 	const foot = (o: Record<string, unknown>) => (rows(o).length === 1 ? "" : plain(rows(o).at(-1) ?? "").trimEnd());
-	assert.ok(rows({ isPartial: true })[0].includes(tg("accent", "executando")));
+	assert.ok(must(rows({ isPartial: true })[0]).includes(tg("accent", "executando")));
 	assert.equal(foot({ isPartial: true }), `${P}executando`);
 	assert.equal(foot({ isPartial: false }), "");
-	assert.ok(rows({ isPartial: false })[0].includes(tg("success", "OK")));
-	assert.ok(rows({ isPartial: false, isError: true })[0].includes(tg("error", "Erro")));
+	assert.ok(must(rows({ isPartial: false })[0]).includes(tg("success", "OK")));
+	assert.ok(must(rows({ isPartial: false, isError: true })[0]).includes(tg("error", "Erro")));
 	for (const [o, e] of [
 		[{ isPartial: true }, "executando"],
 		[{}, "OK"],
 		[{ isError: true }, "Erro"],
 	] as const)
 		assert.ok(
-			plain(rows(o)[0]).startsWith(`▎ ${icon("bash")}${G}Bash · ${e} · x`),
+			plain(must(rows(o)[0])).startsWith(`▎ ${icon("bash")}${G}Bash · ${e} · x`),
 			"trilho, ícone, Bash e o estado logo depois",
 		); // antes `Bash ─ x`
 	assert.equal(foot({ durationMs: 1234 }), `${P}1.2s`);
@@ -196,11 +197,13 @@ test("args incompletos ou ausentes mostram …", () => {
 	// Régua Run: antes `▎ $ ls` e, preparando, `▎ $ …`; agora `Run ─ ls` e, preparando, o comando parcial (muted) + cursor (a célula final do esperado).
 	const bashPartial = (args: Record<string, unknown>, c: Record<string, unknown>) =>
 		plain(
-			semRespiro(
-				wrapped("bash")
-					.renderCall(args, ansiPlain, ctx({ args, ...c }))
-					.render(80),
-			)[0],
+			must(
+				semRespiro(
+					wrapped("bash")
+						.renderCall(args, ansiPlain, ctx({ args, ...c }))
+						.render(80),
+				)[0],
+			),
 		).trimEnd();
 	assert.equal(bashPartial({ command: "ls" }, iniciada), regua("ls", "", 80, "executando")); // antes `Bash ─ ls`
 	// Barra que respira: antes o cursor do comando chegando era `▌`; agora `▏`.
@@ -480,7 +483,7 @@ const unpainted = (line: string): string => {
 			if (!bg) out += part;
 			continue;
 		}
-		const codes = m[1] === "" ? ["0"] : m[1].split(";");
+		const codes = m[1] === "" ? ["0"] : must(m[1]).split(";");
 		for (let i = 0; i < codes.length; i++) {
 			const c = Number(codes[i]);
 			if (c === 0 || c === 49) bg = false;
@@ -613,7 +616,7 @@ const bgPerChar = (line: string): (number | null)[] => {
 			for (const _ of part) out.push(bg);
 			continue;
 		}
-		const c = m[1] === "" ? ["0"] : m[1].split(";");
+		const c = m[1] === "" ? ["0"] : must(m[1]).split(";");
 		if (c[0] === "0" || c[0] === "49") bg = null;
 		else if (c[0] === "48") bg = Number(c[2]);
 	}

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { type CustomEntry, SessionManager } from "../../../../../src/core/session/session-manager.ts";
 
+import { must } from "../must.ts";
+
 describe("SessionManager.saveCustomEntry", () => {
 	it("saves custom entries and includes them in tree traversal", () => {
 		const session = SessionManager.inMemory();
@@ -44,9 +46,9 @@ describe("SessionManager.saveCustomEntry", () => {
 		// Tree structure should be correct
 		const path = session.getBranch();
 		expect(path).toHaveLength(3);
-		expect(path[0].id).toBe(msgId);
-		expect(path[1].id).toBe(customId);
-		expect(path[2].id).toBe(msg2Id);
+		expect(must(path[0], "first path entry").id).toBe(msgId);
+		expect(must(path[1], "second path entry").id).toBe(customId);
+		expect(must(path[2], "third path entry").id).toBe(msg2Id);
 
 		// buildSessionContext should work (custom entries skipped in messages)
 		const ctx = session.buildSessionContext();

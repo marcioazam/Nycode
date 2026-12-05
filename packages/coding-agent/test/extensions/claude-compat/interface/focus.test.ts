@@ -22,6 +22,7 @@ import {
 	registerFocus,
 } from "../../../../src/extensions/claude-compat/interface/focus.ts";
 import { failingOpener, fileOpener, tmp } from "../commands/command-fixtures.ts";
+import { must } from "./must.ts";
 
 function fake(mode: "regular" | "fullscreen" = "fullscreen") {
 	const calls: string[] = [];
@@ -87,7 +88,7 @@ test("/focus on|off só sobrescreve a sessão: nada é gravado", async () => {
 	await focusCommand("off", ctx, { open, controls: () => c });
 	assert.deepEqual(calls, ["focus:true", "focus:false"]);
 	assert.equal(disk(dir), undefined);
-	assert.match(notes[0].m, /só nesta sessão \(nada foi salvo\)/);
+	assert.match(must(notes[0], "notes[0]").m, /só nesta sessão \(nada foi salvo\)/);
 });
 
 test("argumento inválido, controlador ausente e tela regular recusam sem gravar nem mudar o estado", async () => {
@@ -97,15 +98,15 @@ test("argumento inválido, controlador ausente e tela regular recusam sem gravar
 	const n1 = mkCtx(dir);
 	await focusCommand("maybe", n1.ctx, { open, controls: () => a.c });
 	assert.deepEqual(a.calls, []);
-	assert.match(n1.notes[0].m, /inválido\. Uso: \/focus/);
+	assert.match(must(n1.notes[0], "n1.notes[0]").m, /inválido\. Uso: \/focus/);
 	const n2 = mkCtx(dir);
 	await focusCommand("", n2.ctx, { open, controls: () => undefined });
-	assert.equal(n2.notes[0].m, MISSING);
+	assert.equal(must(n2.notes[0], "n2.notes[0]").m, MISSING);
 	const r = fake("regular");
 	const n3 = mkCtx(dir);
 	await focusCommand("", n3.ctx, { open, controls: () => r.c });
-	assert.equal(n3.notes[0].t, "error");
-	assert.match(n3.notes[0].m, /fullscreen/);
+	assert.equal(must(n3.notes[0], "n3.notes[0]").t, "error");
+	assert.match(must(n3.notes[0], "n3.notes[0]").m, /fullscreen/);
 	assert.equal(disk(dir), undefined);
 });
 

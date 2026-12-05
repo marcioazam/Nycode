@@ -22,7 +22,9 @@ describe("issue #7269 CLI end-of-options delimiter", () => {
 
 		harness = await createHarness();
 		harness.setResponses([fauxAssistantMessage("ok")]);
-		await harness.session.prompt(parsed.messages[0]);
+		const firstMessage = parsed.messages[0];
+		if (firstMessage === undefined) throw new Error("missing parsed message");
+		await harness.session.prompt(firstMessage);
 		expect(getUserTexts(harness)).toEqual([prompt]);
 	});
 

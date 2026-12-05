@@ -28,7 +28,7 @@ afterAll(() => {
 const agent = (name: string, tools?: string[]) => ({
 	name,
 	description: name,
-	tools,
+	...(tools !== undefined ? { tools } : {}),
 	systemPrompt: "",
 	source: "user" as const,
 	filePath: "",

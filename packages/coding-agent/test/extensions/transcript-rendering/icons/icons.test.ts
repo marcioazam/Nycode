@@ -8,6 +8,8 @@ import * as __r4 from "../../../../src/extensions/transcript-rendering/icons.ts"
 import { icon, iconGap, nerdFont } from "../../../../src/extensions/transcript-rendering/icons.ts";
 
 // The animations read TERM: pin it so the suite does not depend on the shell it runs in.
+import { must } from "../must.ts";
+
 beforeEach(() => {
 	vi.stubEnv("TERM", "xterm-256color");
 });
@@ -182,7 +184,7 @@ test("estado: glifo + cor + fundo por estado; ✕ (não ✗) no Unicode; ▲ no 
 	const t = {
 		fg,
 		bg: (c: string, s: string) => `[${c}]${s}`,
-		getBgAnsi: (c: string) => bgs[c],
+		getBgAnsi: (c: string) => must(bgs[c], c),
 		getFgAnsi: () => "\x1b[38;2;255;214;10m",
 	};
 	assert.equal(estadoGlyph("run", t, {}), "<syntaxType>●</c>");

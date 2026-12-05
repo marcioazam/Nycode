@@ -11,6 +11,11 @@ import { getMessageText, getToolResult as toolResult } from "../../harness.ts";
 import { SERVER_TOOLS, TINY_PNG_BASE64, waitFor } from "./agent-session-mcp-test-support.ts";
 import { declaredToolNames, nestedToolNames, serversSection, setup } from "./integration-test-support.ts";
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 describe("AgentSession MCP integration", () => {
 	it("keeps MCP tools when --tools names no MCP tool", async () => {
 		for (const exposure of ["codemode", "deferred"] as const) {
@@ -305,7 +310,7 @@ describe("AgentSession MCP integration", () => {
 		// Direct tools are declared to the model, codemode tools are only callable from codemode.
 		const reachable = () => (exposure === "direct" ? harness.session.getActiveToolNames() : nestedToolNames(harness));
 		const listChanged = async () => {
-			await servers[0].send({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
+			await must(servers[0], "fake server").send({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
 			await new Promise((resolve) => setTimeout(resolve, 10));
 		};
 		expect(reachable()).toContain("mcp__docs__fail");
@@ -356,9 +361,11 @@ describe("AgentSession MCP integration", () => {
 			(message): message is ToolResultMessage =>
 				message.role === "toolResult" && message.toolName === "read_mcp_resource",
 		);
-		expect(getMessageText(results[0])).toBe("# docs://pages/setup");
-		expect(results[1].isError).toBe(true);
-		expect(getMessageText(results[1])).toBe('MCP server "nope" has no resources. Servers with resources: docs');
+		const firstResult = must(results[0], "first resource result");
+		const secondResult = must(results[1], "second resource result");
+		expect(getMessageText(firstResult)).toBe("# docs://pages/setup");
+		expect(secondResult.isError).toBe(true);
+		expect(getMessageText(secondResult)).toBe('MCP server "nope" has no resources. Servers with resources: docs');
 		expect(calls).toEqual(["read:docs://pages/setup"]);
 		const annotations = harness.session.getAllTools().find((tool) => tool.name === "read_mcp_resource");
 		expect(annotations?.annotations).toEqual({ readOnlyHint: true });

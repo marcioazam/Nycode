@@ -356,7 +356,7 @@ test("F4 foreign-owner runs: hidden from fleetStatusLines, stopOwnRun refuses (f
 	store.writeRecord(dir, baseRecord(id(220), { background: true, agent: "mine" }));
 	store.writeRecord(dir, baseRecord(id(221), { background: true, agent: "theirs", ownerPid: process.ppid }));
 	assert.equal(sourceMod.fleetStatusLines().length, 1);
-	assert.match(sourceMod.fleetStatusLines()[0], new RegExp(`${id(220)} mine running`));
+	assert.match(must(sourceMod.fleetStatusLines()[0]), new RegExp(`${id(220)} mine running`));
 	assert.equal(sourceMod.stopOwnRun(id(221)), "not-owned");
 	assert.equal(store.stopOrigin(dir, id(221)), undefined);
 	assert.equal(sourceMod.stopOwnRun(id(229)), "unknown");

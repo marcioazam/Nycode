@@ -18,6 +18,7 @@ import {
 	maxSearchesPerSession,
 	resolveSearchProvider,
 } from "../../../src/extensions/web/search-providers.ts";
+import { must } from "./must.ts";
 
 const USAGE: Usage = {
 	input: 120,
@@ -146,12 +147,12 @@ describe("summarizeWithModel", () => {
 		const haiku = makeModel("anthropic", "claude-haiku-4-5");
 		const calls: Array<{ modelId: string; maxTokens?: number; prompt: string; system?: string }> = [];
 		setCompleteBackend(async (model, context, options) => {
-			const msg = context.messages[0];
+			const msg = must(context.messages[0], "message");
 			calls.push({
 				modelId: model.id,
-				maxTokens: options.maxTokens,
+				...(options.maxTokens !== undefined ? { maxTokens: options.maxTokens } : {}),
 				prompt: typeof msg.content === "string" ? msg.content : "",
-				system: context.systemPrompt,
+				...(context.systemPrompt !== undefined ? { system: context.systemPrompt } : {}),
 			});
 			return makeReply("Extracted fact");
 		});
@@ -261,9 +262,9 @@ describe("httpFetch POST/headers/body and search providers", () => {
 		await withLoopbackServer(
 			(req, res, body) => {
 				seen = {
-					method: req.method,
-					auth: req.headers.authorization,
-					accept: req.headers.accept,
+					...(req.method !== undefined ? { method: req.method } : {}),
+					...(req.headers.authorization !== undefined ? { auth: req.headers.authorization } : {}),
+					...(req.headers.accept !== undefined ? { accept: req.headers.accept } : {}),
 					body,
 				};
 				res.writeHead(200, { "content-type": "application/json" });

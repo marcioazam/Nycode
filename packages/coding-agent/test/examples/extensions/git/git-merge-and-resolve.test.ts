@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import mergeAndResolve from "../../../../examples/extensions/git/git-merge-and-resolve.ts";
 import type { ExecResult, ExtensionAPI, ExtensionContext } from "../../../../src/core/extensions/index.ts";
+import { must } from "../../must.ts";
 
 type AgentEndHandler = (event: { type: "agent_end" }, ctx: ExtensionContext) => Promise<undefined>;
 
@@ -100,7 +101,7 @@ describe("git-merge-and-resolve example", () => {
 		// Should not attempt a new fetch/merge
 		expect(exec).not.toHaveBeenCalledWith("git", ["fetch", "origin"]);
 		expect(sendUserMessage).toHaveBeenCalledTimes(1);
-		const message = sendUserMessage.mock.calls[0][0] as string;
+		const message = must(must(sendUserMessage.mock.calls[0], "sent message call")[0], "sent message");
 		expect(message).toContain("file.ts:1-5");
 	});
 
@@ -168,7 +169,9 @@ describe("git-merge-and-resolve example", () => {
 		await trigger();
 
 		expect(sendUserMessage).toHaveBeenCalledTimes(1);
-		const [message, options] = sendUserMessage.mock.calls[0];
+		const call = must(sendUserMessage.mock.calls[0], "sent message call");
+		const message = must(call[0], "sent message");
+		const options = call[1];
 		expect(message).toContain("src/index.ts:2-6 (ours 3, theirs 5)");
 		expect(message).toContain("src/index.ts:8-12 (ours 9, theirs 11)");
 		expect(options).toEqual({ deliverAs: "followUp" });
@@ -188,7 +191,7 @@ describe("git-merge-and-resolve example", () => {
 		await trigger();
 
 		expect(sendUserMessage).toHaveBeenCalledTimes(1);
-		const message = sendUserMessage.mock.calls[0][0] as string;
+		const message = must(must(sendUserMessage.mock.calls[0], "sent message call")[0], "sent message");
 		expect(message).toContain("empty-ours.ts:1-4 (ours empty, theirs 3)");
 	});
 

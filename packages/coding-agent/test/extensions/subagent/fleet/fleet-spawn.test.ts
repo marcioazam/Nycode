@@ -85,7 +85,7 @@ async function withFleet(mode: string, body: (dir: string) => Promise<void>): Pr
 	try {
 		await body(dir);
 	} finally {
-		process.argv[1] = savedArgv;
+		if (savedArgv !== undefined) process.argv[1] = savedArgv;
 		for (const r of store.readRecords(dir) as Rec[]) {
 			// Só grupos ainda vivos: o pgid de um filho que já saiu pode ter sido reusado.
 			if (r.pid && r.state === "running")
@@ -473,7 +473,7 @@ test("getNycodeInvocation: o script do processo, o runtime genérico (Nycode no 
 		);
 	} finally {
 		Object.defineProperty(process, "execPath", { value: savedExec, configurable: true });
-		process.argv[1] = savedArgv;
+		if (savedArgv !== undefined) process.argv[1] = savedArgv;
 	}
 });
 

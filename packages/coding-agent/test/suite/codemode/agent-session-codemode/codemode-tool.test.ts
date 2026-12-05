@@ -102,7 +102,7 @@ describe("AgentSession codemode tool", () => {
 			label: name,
 			description: `${name} tool`,
 			parameters: Type.Object({}),
-			outputSchema,
+			...(outputSchema !== undefined ? { outputSchema } : {}),
 			execute: async () => ({ content: [], details: {} }),
 		});
 		const process = outputTool(
@@ -389,7 +389,9 @@ describe("AgentSession codemode tool", () => {
 			"==> text 2/2 <==",
 			"after",
 		]);
-		expect(checkSavedImages(lines[2])).toBe("<saved>");
+		const imageLine = lines[2];
+		if (imageLine === undefined) throw new Error("missing image line");
+		expect(checkSavedImages(imageLine)).toBe("<saved>");
 		expect(result.content[2]).toEqual({ type: "image", data: TINY_PNG_BASE64, mimeType: "image/png" });
 	});
 

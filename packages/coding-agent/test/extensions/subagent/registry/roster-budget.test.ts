@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { formatAgentRoster } from "../../../../src/extensions/subagent/registry/registry-text.ts";
+import { must } from "./must.ts";
 
 const agents = (count: number, descriptionChars: number) =>
 	Array.from({ length: count }, (_, i) => ({
@@ -22,7 +23,7 @@ test("over budget every description shrinks by the same amount and no agent is d
 	assert.ok(roster.length <= 8000, String(roster.length));
 	// 60 agents at 200 characters pass 8,000; at 80 characters they fit.
 	assert.ok(lines.every((line, i) => line.startsWith(`- agent-${i} (user): d${i} x`)));
-	assert.equal(new Set(lines.map((line) => line.split(": ")[1].length)).size <= 2, true);
+	assert.equal(new Set(lines.map((line) => must(line.split(": ")[1]).length)).size <= 2, true);
 });
 
 test("a roster that cannot fit even without descriptions lists names only", () => {
@@ -38,6 +39,6 @@ test("the budget follows the model window: 1% of it at four characters per token
 	assert.ok(
 		formatAgentRoster(many, 1_000_000)
 			.split("\n")
-			.every((line) => line.split(": ")[1].length === 200),
+			.every((line) => must(line.split(": ")[1]).length === 200),
 	);
 });

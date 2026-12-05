@@ -44,6 +44,10 @@ const marks = (v: unknown) => JSON.stringify(v).split('"cache_control"').length 
 type Sys = {
 	system: Array<{ type: string; text: string; cache_control?: unknown }>;
 };
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
 
 for (const [name, make, nStatic] of [
 	["OAuth (2 blocos)", oauth, 2],
@@ -51,17 +55,22 @@ for (const [name, make, nStatic] of [
 ] as const) {
 	test(`splitCwd ${name}: prefixo em cache idêntico entre dois cwd, <cwd> num bloco final sem marcador`, () => {
 		const before = marks(make("/a/one"));
-		const [a, b] = ["/a/one", "/b/two/three"].map((cwd) => splitCwd(make(cwd)) as Sys);
+		const pair = ["/a/one", "/b/two/three"].map((cwd) => splitCwd(make(cwd)) as Sys);
+		const a = must(pair[0], "a");
+		const b = must(pair[1], "b");
 		assert.equal(a.system.length, nStatic + 1);
 		assert.deepEqual(a.system.slice(0, nStatic), b.system.slice(0, nStatic));
 		assert.equal(JSON.stringify(a.system.slice(0, nStatic)), JSON.stringify(b.system.slice(0, nStatic)));
 		for (const blk of a.system.slice(0, nStatic)) assert.deepEqual(blk.cache_control, CC);
-		assert.equal(a.system[nStatic - 1].text, "rules\n</skills>\n\n<mcp_servers>\n- a\n</mcp_servers>");
-		assert.deepEqual(a.system[nStatic], {
+		assert.equal(
+			must(a.system[nStatic - 1], "system block").text,
+			"rules\n</skills>\n\n<mcp_servers>\n- a\n</mcp_servers>",
+		);
+		assert.deepEqual(must(a.system[nStatic], "system block"), {
 			type: "text",
 			text: "<cwd>\n/a/one\n</cwd>",
 		});
-		assert.deepEqual(b.system[nStatic], {
+		assert.deepEqual(must(b.system[nStatic], "system block"), {
 			type: "text",
 			text: "<cwd>\n/b/two/three\n</cwd>",
 		});
@@ -75,19 +84,21 @@ test("splitCwd funciona quando <cwd> é a última seção sem quebra de linha fi
 		system: [{ type: "text", text: `rules\n</skills>\n\n<cwd>\n${cwd}\n</cwd>`, cache_control: { ...CC } }],
 		messages: [],
 	});
-	const [a, b] = ["/a/one", "/b/two"].map((cwd) => splitCwd(tailOnly(cwd)) as Sys);
+	const tailPair = ["/a/one", "/b/two"].map((cwd) => splitCwd(tailOnly(cwd)) as Sys);
+	const a = must(tailPair[0], "a");
+	const b = must(tailPair[1], "b");
 	assert.equal(a.system.length, 2);
-	assert.equal(a.system[0].text, "rules\n</skills>");
-	assert.deepEqual(a.system[0], b.system[0]);
-	assert.deepEqual(a.system[1], { type: "text", text: "<cwd>\n/a/one\n</cwd>" });
-	assert.deepEqual(b.system[1], { type: "text", text: "<cwd>\n/b/two\n</cwd>" });
+	assert.equal(must(a.system[0], "system block").text, "rules\n</skills>");
+	assert.deepEqual(must(a.system[0], "system block"), must(b.system[0], "system block"));
+	assert.deepEqual(must(a.system[1], "system block"), { type: "text", text: "<cwd>\n/a/one\n</cwd>" });
+	assert.deepEqual(must(b.system[1], "system block"), { type: "text", text: "<cwd>\n/b/two\n</cwd>" });
 
 	const trailingNewline = {
 		system: [{ type: "text", text: "rules\n\n<cwd>\n/c\n</cwd>\n", cache_control: { ...CC } }],
 	};
 	const c = splitCwd(trailingNewline) as Sys;
-	assert.equal(c.system[0].text, "rules");
-	assert.deepEqual(c.system[1], { type: "text", text: "<cwd>\n/c\n</cwd>" });
+	assert.equal(must(c.system[0], "system block").text, "rules");
+	assert.deepEqual(must(c.system[1], "system block"), { type: "text", text: "<cwd>\n/c\n</cwd>" });
 });
 
 test("splitCwd não toca tools, messages nem a ordem dos blocos, e é idempotente", () => {
@@ -95,7 +106,7 @@ test("splitCwd não toca tools, messages nem a ordem dos blocos, e é idempotent
 	const out = splitCwd(p) as ReturnType<typeof oauth>;
 	assert.deepEqual(out.tools, oauth("/x").tools);
 	assert.deepEqual(out.messages, oauth("/x").messages);
-	assert.equal(out.system[0].text, IDENTITY);
+	assert.equal(must(out.system[0], "system block").text, IDENTITY);
 	assert.equal(splitCwd(out), undefined);
 });
 
@@ -106,9 +117,9 @@ test("splitCwd também separa <cwd> quando ele é a última seção do bloco sem
 	};
 	const out = splitCwd(trailing) as Sys;
 	assert.equal(out.system.length, 2);
-	assert.equal(out.system[0].text, "rules\n</skills>");
-	assert.deepEqual(out.system[0].cache_control, CC);
-	assert.deepEqual(out.system[1], { type: "text", text: "<cwd>\n/work/wt\n</cwd>" });
+	assert.equal(must(out.system[0], "system block").text, "rules\n</skills>");
+	assert.deepEqual(must(out.system[0], "system block").cache_control, CC);
+	assert.deepEqual(must(out.system[1], "system block"), { type: "text", text: "<cwd>\n/work/wt\n</cwd>" });
 });
 
 test("splitCwd com formato inesperado não faz nada e não lança", () => {
@@ -228,7 +239,7 @@ function load(active: string[], env: Record<string, string | undefined> = {}) {
 test("sem UI: session_start desativa as duas ferramentas e desliga o título", () => {
 	const { handlers, sets, restore } = load(["read", "question", "plan_mode_complete"]);
 	try {
-		handlers.session_start({}, { hasUI: false });
+		must(handlers.session_start, "session_start")({}, { hasUI: false });
 		assert.deepEqual(sets, [["read"]]);
 		assert.equal(process.env.CLAUDE_CODE_DISABLE_TERMINAL_TITLE, "1");
 	} finally {
@@ -240,21 +251,21 @@ test("sem UI de topo: session_start tira subagent, memory e lsp_*; NYCODE_HEADLE
 	const tools = ["read", "bash", "subagent", "memory", "lsp_hover", "question"];
 	const cut = load(tools);
 	try {
-		cut.handlers.session_start({}, { hasUI: false });
+		must(cut.handlers.session_start, "session_start")({}, { hasUI: false });
 		assert.deepEqual(cut.sets, [["read", "bash"]]);
 	} finally {
 		cut.restore();
 	}
 	const all = load(tools, { NYCODE_HEADLESS_TOOLS: "all" });
 	try {
-		all.handlers.session_start({}, { hasUI: false });
+		must(all.handlers.session_start, "session_start")({}, { hasUI: false });
 		assert.deepEqual(all.sets, [["read", "bash", "subagent", "memory", "lsp_hover"]]);
 	} finally {
 		all.restore();
 	}
 	const ui = load(tools);
 	try {
-		ui.handlers.session_start({}, { hasUI: true });
+		must(ui.handlers.session_start, "session_start")({}, { hasUI: true });
 		assert.deepEqual(ui.sets, []);
 	} finally {
 		ui.restore();
@@ -262,7 +273,7 @@ test("sem UI de topo: session_start tira subagent, memory e lsp_*; NYCODE_HEADLE
 	// subagente (depth >= 1) também roda sem UI (`--mode json -p`): mantém memory e lsp_*
 	const child = load(tools, { NYCODE_SUBAGENT_DEPTH: "1" });
 	try {
-		child.handlers.session_start({}, { hasUI: false });
+		must(child.handlers.session_start, "session_start")({}, { hasUI: false });
 		assert.deepEqual(child.sets, [["read", "bash", "subagent", "memory", "lsp_hover"]]);
 	} finally {
 		child.restore();
@@ -272,7 +283,7 @@ test("sem UI de topo: session_start tira subagent, memory e lsp_*; NYCODE_HEADLE
 test("com UI: ferramentas e título intactos; escolha explícita do título vence sem UI", () => {
 	const ui = load(["read", "question", "plan_mode_complete"]);
 	try {
-		ui.handlers.session_start({}, { hasUI: true });
+		must(ui.handlers.session_start, "session_start")({}, { hasUI: true });
 		assert.deepEqual(ui.sets, []);
 		assert.equal(process.env.CLAUDE_CODE_DISABLE_TERMINAL_TITLE, undefined);
 	} finally {
@@ -280,7 +291,7 @@ test("com UI: ferramentas e título intactos; escolha explícita do título venc
 	}
 	const keep = load(["read"], { CLAUDE_CODE_DISABLE_TERMINAL_TITLE: "0" });
 	try {
-		keep.handlers.session_start({}, { hasUI: false });
+		must(keep.handlers.session_start, "session_start")({}, { hasUI: false });
 		assert.deepEqual(keep.sets, []);
 		assert.equal(process.env.CLAUDE_CODE_DISABLE_TERMINAL_TITLE, "0");
 	} finally {
@@ -295,23 +306,33 @@ test("tool_result devolve o texto novo em qualquer modo; before_provider_request
 			toolName: "plan_mode_complete",
 			content: [{ type: "text", text: "Not in plan mode; tool ignored." }],
 		};
-		assert.deepEqual(handlers.tool_result(ignored, { hasUI: true }), {
+		assert.deepEqual(must(handlers.tool_result, "tool_result")(ignored, { hasUI: true }), {
 			content: [{ type: "text", text: NO_PLAN_MODE }],
 		});
 		assert.equal(
-			handlers.tool_result({ toolName: "read", content: [{ type: "text", text: "x" }] }, { hasUI: false }),
+			must(handlers.tool_result, "tool_result")(
+				{ toolName: "read", content: [{ type: "text", text: "x" }] },
+				{ hasUI: false },
+			),
 			undefined,
 		);
 		assert.equal(
-			handlers.before_provider_request({ payload: single("/x") }, { model: { api: "openai-responses" } }),
+			must(handlers.before_provider_request, "before_provider_request")(
+				{ payload: single("/x") },
+				{ model: { api: "openai-responses" } },
+			),
 			undefined,
 		);
-		const out = handlers.before_provider_request(
+		const out = must(handlers.before_provider_request, "before_provider_request")(
 			{ payload: single("/x") },
 			{ model: { api: "anthropic-messages" } },
 		) as Sys;
 		assert.equal(out.system.length, 2);
-		assert.equal((handlers.before_provider_request({ payload: single("/x") }, {}) as Sys).system.length, 2);
+		assert.equal(
+			(must(handlers.before_provider_request, "before_provider_request")({ payload: single("/x") }, {}) as Sys)
+				.system.length,
+			2,
+		);
 	} finally {
 		restore();
 	}
@@ -320,13 +341,22 @@ test("tool_result devolve o texto novo em qualquer modo; before_provider_request
 test("sem UI o prompt de sistema ganha o bloco headless uma vez; com UI fica como está", () => {
 	const { handlers, restore } = load([]);
 	try {
-		const out = handlers.before_agent_start({ systemPrompt: "base" }, { hasUI: false }) as { systemPrompt: string };
+		const out = must(handlers.before_agent_start, "before_agent_start")(
+			{ systemPrompt: "base" },
+			{ hasUI: false },
+		) as { systemPrompt: string };
 		assert.equal(out.systemPrompt, `base\n\n${HEADLESS_PROMPT}`);
 		assert.match(HEADLESS_PROMPT, /Nobody can reply/);
 		assert.match(HEADLESS_PROMPT, /never ask for permission or confirmation to start/);
 		assert.match(HEADLESS_PROMPT, /change no file and end with your questions/);
-		assert.equal(handlers.before_agent_start({ systemPrompt: out.systemPrompt }, { hasUI: false }), undefined);
-		assert.equal(handlers.before_agent_start({ systemPrompt: "base" }, { hasUI: true }), undefined);
+		assert.equal(
+			must(handlers.before_agent_start, "before_agent_start")({ systemPrompt: out.systemPrompt }, { hasUI: false }),
+			undefined,
+		);
+		assert.equal(
+			must(handlers.before_agent_start, "before_agent_start")({ systemPrompt: "base" }, { hasUI: true }),
+			undefined,
+		);
 	} finally {
 		restore();
 	}
@@ -349,7 +379,7 @@ test("sem UI com systemPromptOptions usa addPromptSection sem forceSystemPrompt 
 	const top = load([]);
 	try {
 		const ev = makeEvent([{ name: "a" }]);
-		const ret = top.handlers.before_agent_start(ev, { hasUI: false });
+		const ret = must(top.handlers.before_agent_start, "before_agent_start")(ev, { hasUI: false });
 		assert.equal(ret, undefined);
 		assert.match(ev.systemPromptOptions.sections.headless ?? "", /Nobody can reply/);
 		assert.ok(!ev.systemPromptOptions.sections.headless?.includes("<headless>"));
@@ -361,7 +391,7 @@ test("sem UI com systemPromptOptions usa addPromptSection sem forceSystemPrompt 
 	const child = load([], { NYCODE_SUBAGENT_DEPTH: "1" });
 	try {
 		const ev = makeEvent([{ name: "a" }]);
-		const ret = child.handlers.before_agent_start(ev, { hasUI: false });
+		const ret = must(child.handlers.before_agent_start, "before_agent_start")(ev, { hasUI: false });
 		assert.equal(ret, undefined);
 		assert.ok(ev.systemPromptOptions.sections.headless);
 		assert.deepEqual(ev.systemPromptOptions.skills, [{ name: "a" }]);
@@ -372,7 +402,7 @@ test("sem UI com systemPromptOptions usa addPromptSection sem forceSystemPrompt 
 	const noFloor = load([], { NYCODE_HEADLESS_FLOOR: "0" });
 	try {
 		const ev = makeEvent([{ name: "a" }]);
-		const ret = noFloor.handlers.before_agent_start(ev, { hasUI: false });
+		const ret = must(noFloor.handlers.before_agent_start, "before_agent_start")(ev, { hasUI: false });
 		assert.equal(ret, undefined);
 		assert.deepEqual(ev.systemPromptOptions.skills, [{ name: "a" }]);
 	} finally {
@@ -406,16 +436,16 @@ const floorPayload = (text = REAL()) => ({
 test("headlessFloor troca o contrato e tira as skills; resto do prompt intacto", () => {
 	const out = headlessFloor(floorPayload(), FLOOR) as Sys;
 	assert.equal(
-		out.system[1].text,
+		must(out.system[1], "system block").text,
 		`Intro\n\n<project_context>\nProject-specific instructions and guidelines:\n\n<project_instructions path="/x/claude-home/CLAUDE.md">\n${FLOOR}\n</project_instructions>\n\n<project_instructions path="/x/rules/safety.md">\n# Safety\n</project_instructions>\n</project_context>\n\n<cwd>\n/w\n</cwd>\n\n<mcp_servers>\n- a\n</mcp_servers>`,
 	);
-	assert.equal(out.system[0].text, IDENTITY);
-	assert.deepEqual(out.system[1].cache_control, CC);
+	assert.equal(must(out.system[0], "system block").text, IDENTITY);
+	assert.deepEqual(must(out.system[1], "system block").cache_control, CC);
 });
 
 test("headlessFloor: conteúdo com $& não é interpretado como padrão", () => {
 	const out = headlessFloor(floorPayload(), "a $& b $1") as Sys;
-	assert.match(out.system[1].text, /\na \$& b \$1\n<\/project_instructions>/);
+	assert.match(must(out.system[1], "system block").text, /\na \$& b \$1\n<\/project_instructions>/);
 });
 
 test("headlessFloor aplica contrato e skills de forma independente; formato inesperado deixa intacto", () => {
@@ -427,20 +457,20 @@ test("headlessFloor aplica contrato e skills de forma independente; formato ines
 	// Sem <skills> (--no-skills): ainda substitui o contrato
 	const onlyContract = headlessFloor(floorPayload(noSkills), FLOOR, dbg) as Sys;
 	assert.ok(onlyContract);
-	assert.ok(onlyContract.system[1].text.includes(FLOOR));
-	assert.ok(!onlyContract.system[1].text.includes(BIG));
+	assert.ok(must(onlyContract.system[1], "system block").text.includes(FLOOR));
+	assert.ok(!must(onlyContract.system[1], "system block").text.includes(BIG));
 
 	// Sem contrato: ainda remove <skills>
 	const onlySkills = headlessFloor(floorPayload(noContract), FLOOR, dbg) as Sys;
 	assert.ok(onlySkills);
-	assert.ok(onlySkills.system[1].text.includes("# Other"));
-	assert.ok(!onlySkills.system[1].text.includes("available_skills"));
+	assert.ok(must(onlySkills.system[1], "system block").text.includes("# Other"));
+	assert.ok(!must(onlySkills.system[1], "system block").text.includes("available_skills"));
 
 	// Contrato vazio: remove só <skills>
 	const emptyContract = headlessFloor(floorPayload(), "", dbg) as Sys;
 	assert.ok(emptyContract);
-	assert.ok(emptyContract.system[1].text.includes(BIG));
-	assert.ok(!emptyContract.system[1].text.includes("available_skills"));
+	assert.ok(must(emptyContract.system[1], "system block").text.includes(BIG));
+	assert.ok(!must(emptyContract.system[1], "system block").text.includes("available_skills"));
 
 	const cases: unknown[] = [null, {}, { system: "x" }, floorPayload("x")];
 	for (const c of cases) {
@@ -463,7 +493,7 @@ function withConfig(file: string | null, fn: (dir: string) => void) {
 const run = (env: Record<string, string | undefined>, ctx: unknown, payload: unknown = floorPayload()) => {
 	const { handlers, restore } = load([], env);
 	try {
-		return handlers.before_provider_request({ payload }, ctx) ?? payload; // sem retorno = payload como está
+		return must(handlers.before_provider_request, "before_provider_request")({ payload }, ctx) ?? payload; // sem retorno = payload como está
 	} finally {
 		restore();
 	}
@@ -507,7 +537,7 @@ test("formato inesperado no handler: payload como está, sem lançar", () => {
 	withConfig(FLOOR, (dir) => {
 		const p = floorPayload("sem nada");
 		assert.equal(run({ NYCODE_CODING_AGENT_DIR: dir }, { hasUI: false, ...AN }, p), p);
-		assert.equal(p.system[1].text, "sem nada");
+		assert.equal(must(p.system[1], "system block").text, "sem nada");
 	});
 });
 
@@ -523,8 +553,11 @@ test("trimTools tira só todo", () => {
 
 test("trimDocs tira a seção <docs> e o resto fica; sem a seção ou sem system, payload intacto", () => {
 	const out = trimDocs(withDocs()) as Sys;
-	assert.equal(out.system[1].text, "Intro\n\n<tools>\n- read\n</tools>\n\n<headless>\nx\n</headless>");
-	assert.equal(out.system[0].text, IDENTITY);
+	assert.equal(
+		must(out.system[1], "system block").text,
+		"Intro\n\n<tools>\n- read\n</tools>\n\n<headless>\nx\n</headless>",
+	);
+	assert.equal(must(out.system[0], "system block").text, IDENTITY);
 	const none = floorPayload("sem docs");
 	assert.equal(trimDocs(none), undefined);
 	assert.equal(trimDocs({}), undefined);
@@ -560,7 +593,7 @@ test("session_start: topo sem UI tira todo; NYCODE_HEADLESS_TRIM=0, NYCODE_HEADL
 	for (const [env, hasUI, want] of cases) {
 		const { handlers, sets, restore } = load(tools, env);
 		try {
-			handlers.session_start({}, { hasUI });
+			must(handlers.session_start, "session_start")({}, { hasUI });
 			assert.deepEqual(sets.at(-1), want, JSON.stringify(env));
 		} finally {
 			restore();

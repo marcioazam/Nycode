@@ -14,6 +14,11 @@ import { McpOAuthCredentialStore } from "../../../src/extensions/mcp/oauth/oauth
 import { createHarness, createTestUiContext, getMessageText, type Harness } from "../harness.ts";
 import { startOAuthMcpServer } from "./mcp-oauth-server.ts";
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 const FIXED_PORT_BASE = 20_000;
 let nextPort = 0;
 
@@ -213,8 +218,8 @@ describe("AgentSession MCP OAuth", () => {
 
 		await harness.session.prompt("/mcp login issues");
 		expect(notifications.at(-1)).toBe('Signed in to MCP server "issues" (1 tools).');
-		expect(opened[0].searchParams.get("redirect_uri")).toBe(callbackUrl);
-		expect(opened[0].searchParams.get("scope")).toBe("issues:read");
+		expect(must(opened[0], "opened url").searchParams.get("redirect_uri")).toBe(callbackUrl);
+		expect(must(opened[0], "opened url").searchParams.get("scope")).toBe("issues:read");
 		expect(getMessageText(await callWhoami(harness))).toBe("token access-1");
 	});
 
@@ -236,12 +241,16 @@ describe("AgentSession MCP OAuth", () => {
 		const { harness, notifications, opened } = await setup("follow", { callbackUrl: "http://127.0.0.1/oauth/done" });
 		await harness.session.prompt("/mcp login issues");
 		expect(notifications.at(-1)).toBe('Signed in to MCP server "issues" (1 tools).');
-		expect(opened[0].searchParams.get("redirect_uri")).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/oauth\/done$/);
+		expect(must(opened[0], "opened url").searchParams.get("redirect_uri")).toMatch(
+			/^http:\/\/127\.0\.0\.1:\d+\/oauth\/done$/,
+		);
 
 		const port = await freePort();
 		const fixed = await setup("follow", { callbackUrl: "http://127.0.0.1/oauth/done", callbackPort: port });
 		await fixed.harness.session.prompt("/mcp login issues");
-		expect(fixed.opened[0].searchParams.get("redirect_uri")).toBe(`http://127.0.0.1:${port}/oauth/done`);
+		expect(must(fixed.opened[0], "opened url").searchParams.get("redirect_uri")).toBe(
+			`http://127.0.0.1:${port}/oauth/done`,
+		);
 	});
 
 	it("gives up on nycode mcp login after --timeout, also while the authorization server hangs", async () => {

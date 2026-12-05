@@ -6,6 +6,7 @@ import { test } from "vitest";
 import type { FleetSource, RunRecord } from "../../../../src/extensions/subagent/fleet/types.ts";
 import * as label from "../../../../src/extensions/subagent/fleet-ui/style/runtime-label.ts";
 import * as viewer from "../../../../src/extensions/subagent/fleet-ui/viewer.ts";
+import { must } from "./must.ts";
 
 const NOW = 1_000_000;
 const theme = { fg: (_c: string, s: string) => s, bold: (s: string) => s };
@@ -112,7 +113,7 @@ function viewerOf(records: RunRecord[], clock = { now: NOW }) {
 	const v = new viewer.ViewerComponent({
 		source: src as unknown as FleetSource,
 		theme: tag,
-		id: records[0].id,
+		id: must(records[0], "records[0]").id,
 		done: () => {},
 		requestRender: () => {},
 		rows: () => 20,

@@ -24,6 +24,8 @@ import { AuthStorage } from "../../../src/core/auth/auth-storage.ts";
 import { SessionManager } from "../../../src/core/session/session-manager.ts";
 import { API_KEY } from "../../session-builders/session-builders.ts";
 
+import { must } from "./must.ts";
+
 describe.skipIf(!API_KEY)("AgentSession forking", () => {
 	let session: AgentSession;
 	let runtimeHost: AgentSessionRuntime;
@@ -69,7 +71,7 @@ describe.skipIf(!API_KEY)("AgentSession forking", () => {
 				...(await createAgentSessionFromServices({
 					services,
 					sessionManager,
-					sessionStartEvent,
+					...(sessionStartEvent === undefined ? {} : { sessionStartEvent }),
 					model,
 					tools: ["read", "bash", "edit", "write"],
 				})),
@@ -95,9 +97,9 @@ describe.skipIf(!API_KEY)("AgentSession forking", () => {
 
 		const userMessages = session.getUserMessagesForForking();
 		expect(userMessages.length).toBe(1);
-		expect(userMessages[0].text).toBe("Say hello");
+		expect(must(userMessages[0], "first user message").text).toBe("Say hello");
 
-		const result = await runtimeHost.fork(userMessages[0].entryId);
+		const result = await runtimeHost.fork(must(userMessages[0], "first user message").entryId);
 		expect(result.cancelled).toBe(false);
 		session = runtimeHost.session;
 		expect(result.selectedText).toBe("Say hello");
@@ -119,7 +121,7 @@ describe.skipIf(!API_KEY)("AgentSession forking", () => {
 		expect(userMessages.length).toBe(1);
 		expect(session.messages.length).toBeGreaterThan(0);
 
-		const result = await runtimeHost.fork(userMessages[0].entryId);
+		const result = await runtimeHost.fork(must(userMessages[0], "first user message").entryId);
 		expect(result.cancelled).toBe(false);
 		session = runtimeHost.session;
 		expect(result.selectedText).toBe("Say hi");
@@ -143,14 +145,14 @@ describe.skipIf(!API_KEY)("AgentSession forking", () => {
 		const userMessages = session.getUserMessagesForForking();
 		expect(userMessages.length).toBe(3);
 
-		const secondMessage = userMessages[1];
+		const secondMessage = must(userMessages[1], "second user message");
 		const result = await runtimeHost.fork(secondMessage.entryId);
 		expect(result.cancelled).toBe(false);
 		session = runtimeHost.session;
 		expect(result.selectedText).toBe("Say two");
 
 		expect(session.messages.length).toBe(2);
-		expect(session.messages[0].role).toBe("user");
-		expect(session.messages[1].role).toBe("assistant");
+		expect(must(session.messages[0], "first session message").role).toBe("user");
+		expect(must(session.messages[1], "second session message").role).toBe("assistant");
 	}, 60000);
 });

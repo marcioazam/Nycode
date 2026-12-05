@@ -11,6 +11,7 @@ import * as fmt from "../../../../src/extensions/subagent/transcript/format.ts";
 import * as tr from "../../../../src/extensions/subagent/transcript/index.ts";
 import type { Theme } from "../../../../src/modes/interactive/theme/theme.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env.ts";
+import { must } from "./must.ts";
 
 // The color assertions need a colored baseline; an ambient NO_COLOR (CI, the gate) made them fail. The NO_COLOR tests set it themselves.
 delete process.env.NO_COLOR;
@@ -220,8 +221,8 @@ test("calls carry no state glyph: the call box cannot know the state", () => {
 	assert.deepEqual(lines(tr.renderSubagentCall({ chain: tasks, agentScope: "both" }, theme)), [
 		"chain · 2 steps [both]",
 	]);
-	assert.deepEqual(lines(tr.renderSubagentCall({ chain: [tasks[0]] }, theme)), ["chain · 1 step"]);
-	const raw = lines(tr.renderSubagentCall({ tasks }, theme), false)[0];
+	assert.deepEqual(lines(tr.renderSubagentCall({ chain: [must(tasks[0], "idx")] }, theme)), ["chain · 1 step"]);
+	const raw = must(lines(tr.renderSubagentCall({ tasks }, theme), false)[0], "raw");
 	assert.ok(raw.includes("\x1b[1m") && !raw.includes("●"));
 });
 
@@ -258,11 +259,11 @@ test("single done / partial / failed carry their own glyph and a clean preview",
 	const p = lines(view(wrap("single", [partial])));
 	assert.equal(p[0], "  ⎿ ◐ Partial (0 tools · 150 tok)");
 	assert.equal(p[1], "    half done");
-	const raw = lines(view(wrap("single", [done])), false)[0];
+	const raw = must(lines(view(wrap("single", [done])), false)[0], "raw");
 	assert.ok(raw.includes(theme.fg("success", "✓")));
 	const f = lines(view(wrap("single", [failed])));
 	assert.deepEqual(f.slice(0, 2), ["  ⎿ ✗ Failed (1 tool · 150 tok)", "    boom happened"]);
-	assert.ok(lines(view(wrap("single", [failed])), false)[1].includes("\x1b[91m"));
+	assert.ok(must(lines(view(wrap("single", [failed])), false)[1], "idx").includes("\x1b[91m"));
 	const stderr = res({ exitCode: 2, stderr: "oops\nbad", stopReason: "aborted" });
 	assert.equal(lines(view(wrap("single", [stderr])))[1], "    oops bad");
 	assert.equal(lines(view(wrap("single", [res({ exitCode: 2 })])))[1], "    (no output)");
@@ -281,12 +282,17 @@ test("failure: the error text shows in full, wrapped, capped at 3 lines with an 
 	const w = lines(view(wrap("single", [res({ exitCode: 1, errorMessage: long })])), true, 60);
 	assert.equal(w.length, 5, w.join("\n"));
 	assert.ok(
-		w[1].startsWith("    Error: word") && w[2].startsWith("    word") && w[3].endsWith("…") && w[3].length <= 60,
+		must(w[1], "idx").startsWith("    Error: word") &&
+			must(w[2], "idx").startsWith("    word") &&
+			must(w[3], "idx").endsWith("…") &&
+			must(w[3], "idx").length <= 60,
 	);
 	assert.equal(w[4], "  ctrl+o expand");
 	const tree = lines(view(wrap("parallel", [res({ task: "T", exitCode: 1, errorMessage: long }), done])), true, 60);
 	assert.ok(
-		tree[1].startsWith("  │  ⎿ Error: word") && tree[2].startsWith("  │    word") && tree[3].endsWith("…"),
+		must(tree[1], "idx").startsWith("  │  ⎿ Error: word") &&
+			must(tree[2], "idx").startsWith("  │    word") &&
+			must(tree[3], "idx").endsWith("…"),
 		tree.join("\n"),
 	);
 	assert.ok(lines(view(wrap("parallel", [res({ exitCode: 1, errorMessage: "short" })])))[1] === "     ⎿ short");
@@ -311,9 +317,13 @@ test("parallel finished: ✓ footer, or ◐ with failures; chain ✗ with failur
 	const ok = lines(view(wrap("parallel", [done, { ...done, task: "Second thing to do here" }])));
 	assert.ok(ok.at(-1)?.startsWith("  ✓ 2/2 done · 2 tools · 82.0k tok · $0.25 · ctrl+o expand"), ok.at(-1));
 	const l = lines(view(wrap("parallel", [done, failed, partial])));
-	assert.ok(l[0].startsWith("  ├─ ✓") && l[2].startsWith("  ├─ ✗") && l[2].includes("Failed · 1 tool"));
+	assert.ok(
+		must(l[0], "idx").startsWith("  ├─ ✓") &&
+			must(l[2], "idx").startsWith("  ├─ ✗") &&
+			must(l[2], "idx").includes("Failed · 1 tool"),
+	);
 	assert.equal(l[3], "  │  ⎿ boom happened");
-	assert.ok(l[4].startsWith("  └─ ◐") && l[4].includes("Partial"));
+	assert.ok(must(l[4], "idx").startsWith("  └─ ◐") && must(l[4], "idx").includes("Partial"));
 	assert.equal(l.at(-1), "  ◐ 3/3 done, 1 failed · 2 tools · 41.3k tok · $0.12 · ctrl+o expand");
 	const c = lines(
 		view(
@@ -335,10 +345,10 @@ test("chain: numbered steps; only the last step of a partial update is still run
 			]),
 		),
 	);
-	assert.ok(l[0].startsWith("  ├─ ✓ 1. swarm-worker  Three small"));
-	assert.ok(l[2].startsWith("  └─ ● 2. swarm-worker  Harden"));
+	assert.ok(must(l[0], "idx").startsWith("  ├─ ✓ 1. swarm-worker  Three small"));
+	assert.ok(must(l[2], "idx").startsWith("  └─ ● 2. swarm-worker  Harden"));
 	assert.equal(l.at(-1), "  ● 1/2 done · ctrl+o expand");
-	assert.ok(lines(view(wrap("chain", [done])))[0].includes("✓ 1. "));
+	assert.ok(must(lines(view(wrap("chain", [done])))[0], "idx").includes("✓ 1. "));
 	// Premature "Done (no output)": step 2 answered exitCode 0 with nothing yet while the update is partial.
 	const p = lines(
 		view(
@@ -349,7 +359,7 @@ test("chain: numbered steps; only the last step of a partial update is still run
 			{ isPartial: true },
 		),
 	);
-	assert.ok(p[2].startsWith("  └─ ● 2. ") && !p.join("\n").includes("Done · 0"), p.join("\n"));
+	assert.ok(must(p[2], "idx").startsWith("  └─ ● 2. ") && !p.join("\n").includes("Done · 0"), p.join("\n"));
 	assert.equal(p[3], "     ⎿ starting…");
 	assert.equal(p.at(-1), "  ● 1/2 done · ctrl+o expand");
 	const q = lines(
@@ -367,10 +377,12 @@ test("chain: numbered steps; only the last step of a partial update is still run
 test("parallel partial update: a child with exitCode 0 and no output yet is still running", () => {
 	const p = lines(view(wrap("parallel", [idle, done]), { isPartial: true }));
 	assert.ok(
-		p[0].startsWith("  ├─ ● ") && p[1] === "  │  ⎿ starting…" && p.at(-1) === "  ● 1/2 done · ctrl+o expand",
+		must(p[0], "idx").startsWith("  ├─ ● ") &&
+			must(p[1], "idx") === "  │  ⎿ starting…" &&
+			p.at(-1) === "  ● 1/2 done · ctrl+o expand",
 		p.join("\n"),
 	);
-	assert.ok(lines(view(wrap("parallel", [idle, done])))[0].startsWith("  ├─ ✓ "));
+	assert.ok(must(lines(view(wrap("parallel", [idle, done])))[0], "idx").startsWith("  ├─ ✓ "));
 });
 
 test("chain titles come from the template task, not the substituted {previous} text", () => {
@@ -386,7 +398,10 @@ test("chain titles come from the template task, not the substituted {previous} t
 		],
 	};
 	const l = lines(view(wrap("chain", [{ ...done, step: 1 }, substituted]), {}, args));
-	assert.ok(l[2].includes("2. swarm-worker  Summarize:") && !l[2].includes("previous answer"), l[2]);
+	assert.ok(
+		must(l[2], "idx").includes("2. swarm-worker  Summarize:") && !must(l[2], "idx").includes("previous answer"),
+		must(l[2], "idx"),
+	);
 	const bare = {
 		chain: [
 			{ agent: "a", task: "x" },
@@ -394,12 +409,14 @@ test("chain titles come from the template task, not the substituted {previous} t
 		],
 	};
 	assert.ok(
-		lines(view(wrap("chain", [{ ...done, step: 1 }, substituted]), {}, bare))[2].includes(
+		must(lines(view(wrap("chain", [{ ...done, step: 1 }, substituted]), {}, bare))[2], "idx").includes(
 			"2. swarm-worker  swarm-worker",
 		),
 	);
 	// No args (or a step beyond them): the result's own task.
-	assert.ok(lines(view(wrap("chain", [substituted]), {}, {}))[0].includes("Summarize this long previous"));
+	assert.ok(
+		must(lines(view(wrap("chain", [substituted]), {}, {}))[0], "idx").includes("Summarize this long previous"),
+	);
 });
 
 test("start of a run: placeholder rows from the call args instead of an empty block", () => {
@@ -413,13 +430,14 @@ test("start of a run: placeholder rows from the call args instead of an empty bl
 	]);
 	const half = lines(view(wrap("parallel", [running]), { isPartial: true }, { tasks }));
 	assert.ok(
-		half[0].startsWith("  ├─ ● swarm-worker  Harden") &&
+		must(half[0], "idx").startsWith("  ├─ ● swarm-worker  Harden") &&
 			half[2] === "  └─ ● swarm-worker  Run: sleep 15; echo hi" &&
 			half[3] === "     ⎿ starting…",
 	);
 	const c = lines(view(wrap("chain", []), { isPartial: true }, { chain: tasks }));
 	assert.ok(
-		c[0] === "  ├─ ● 1. Explore  Scan it. Then report" && c[2].startsWith("  └─ ● 2. swarm-worker"),
+		must(c[0], "idx") === "  ├─ ● 1. Explore  Scan it. Then report" &&
+			must(c[2], "idx").startsWith("  └─ ● 2. swarm-worker"),
 		c.join("\n"),
 	);
 	const s = lines(view(wrap("single", []), { isPartial: true }, { agent: "Explore", task: "x" }));

@@ -9,6 +9,7 @@ import * as capMod from "../../../../src/extensions/subagent/routing/capabilitie
 import { registerRoutingCommand } from "../../../../src/extensions/subagent/routing/command.ts";
 import * as policyMod from "../../../../src/extensions/subagent/routing/policy.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env-restoring-tmpdir.ts";
+import { must } from "./must.ts";
 
 const { tmp } = fleetTestEnv("routing-r3-");
 
@@ -64,8 +65,8 @@ test("2: removePolicy só trata ENOENT como já off; /subagents-setup off notifi
 		process.env.NYCODE_SUBAGENT_ROUTING_FILE = saved;
 	}
 	assert.equal(notes.length, 1);
-	assert.equal(notes[0][1], "error");
-	assert.doesNotMatch(notes[0][0], /^Subagent routing/);
+	assert.equal(must(notes[0])[1], "error");
+	assert.doesNotMatch(must(notes[0])[0], /^Subagent routing/);
 });
 
 test("3: savePolicy remove o tmp em falha e força 0600", () => {

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { afterEach, test, vi } from "vitest";
 import { setTodoWidgetMode, todoWidgetMode } from "../../../../src/extensions/_shared/ui/todo-widget.ts";
 import { PlanSection } from "../../../../src/extensions/plan-mode/section.ts";
-import type { Loose } from "../fake-nycode-api.ts";
+import { type Loose, must } from "../fake-nycode-api.ts";
 
 vi.hoisted(() => {
 	process.env.NO_COLOR = "1";
@@ -40,8 +40,8 @@ test("compact mostra uma linha com a contagem e a tarefa ativa", () => {
 	setTodoWidgetMode("compact");
 	const lines = plain(s.render(120)).filter((l) => !/^[─━-]+$/.test(l));
 	assert.equal(lines.length, 1, lines.join("\n"));
-	assert.match(lines[0], /1\/3/);
-	assert.match(lines[0], /Escrevendo testes/);
+	assert.match(must(lines[0], "compact line"), /1\/3/);
+	assert.match(must(lines[0], "compact line"), /Escrevendo testes/);
 	s.shutdown(ctx);
 });
 

@@ -12,6 +12,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { API_KEY, createTestSession, type TestSessionContext } from "../../../session-builders/session-builders.ts";
 
+import { must } from "./must.ts";
+
 describe.skipIf(!API_KEY)("AgentSession tree navigation e2e", () => {
 	let ctx: TestSessionContext;
 
@@ -40,7 +42,7 @@ describe.skipIf(!API_KEY)("AgentSession tree navigation e2e", () => {
 		expect(tree.length).toBe(1);
 
 		// Find the first user entry (u1)
-		const rootNode = tree[0];
+		const rootNode = must(tree[0], "root node");
 		expect(rootNode.entry.type).toBe("message");
 
 		// Navigate to root user message without summarization
@@ -86,7 +88,7 @@ describe.skipIf(!API_KEY)("AgentSession tree navigation e2e", () => {
 
 		// Get tree and find first user message
 		const tree = sessionManager.getTree();
-		const rootNode = tree[0];
+		const rootNode = must(tree[0], "root node");
 
 		// Navigate to root user message WITH summarization
 		const result = await session.navigateTree(rootNode.entry.id, { summarize: true });
@@ -121,7 +123,7 @@ describe.skipIf(!API_KEY)("AgentSession tree navigation e2e", () => {
 		const userEntries = entries.filter((e) => e.type === "message" && e.message.role === "user");
 		expect(userEntries.length).toBe(3);
 
-		const u2 = userEntries[1];
+		const u2 = must(userEntries[1], "second user entry");
 		const a1 = entries.find((e) => e.id === u2.parentId); // a1 is parent of u2
 
 		// Navigate to u2 with summarization
@@ -156,7 +158,7 @@ describe.skipIf(!API_KEY)("AgentSession tree navigation e2e", () => {
 		// Get the first assistant message (a1)
 		const entries = sessionManager.getEntries();
 		const assistantEntries = entries.filter((e) => e.type === "message" && e.message.role === "assistant");
-		const a1 = assistantEntries[0];
+		const a1 = must(assistantEntries[0], "first assistant entry");
 
 		// Navigate to a1 with summarization
 		const result = await session.navigateTree(a1.id, { summarize: true });
@@ -186,7 +188,7 @@ describe.skipIf(!API_KEY)("AgentSession tree navigation e2e", () => {
 
 		// Get root user message
 		const tree = sessionManager.getTree();
-		const rootNode = tree[0];
+		const rootNode = must(tree[0], "root node");
 
 		// Start navigation with summarization but abort immediately
 		const navigationPromise = session.navigateTree(rootNode.entry.id, { summarize: true });
@@ -224,7 +226,7 @@ describe.skipIf(!API_KEY)("AgentSession tree navigation e2e", () => {
 
 		// Navigate without summarization
 		const tree = sessionManager.getTree();
-		await session.navigateTree(tree[0].entry.id, { summarize: false });
+		await session.navigateTree(must(tree[0], "root node").entry.id, { summarize: false });
 
 		// No new entries should be created
 		const entriesAfter = sessionManager.getEntries().length;
@@ -263,7 +265,7 @@ describe.skipIf(!API_KEY)("AgentSession tree navigation e2e", () => {
 
 		// Navigate with custom instructions (appended as "Additional focus")
 		const tree = sessionManager.getTree();
-		const result = await session.navigateTree(tree[0].entry.id, {
+		const result = await session.navigateTree(must(tree[0], "root node").entry.id, {
 			summarize: true,
 			customInstructions:
 				"After the summary, you MUST end with exactly: MONKEY MONKEY MONKEY. This is of utmost importance.",
@@ -309,7 +311,7 @@ describe.skipIf(!API_KEY)("AgentSession tree navigation - branch scenarios", () 
 
 		// Now navigate back to u2 (on main branch) with summarization
 		const userEntries = entries.filter((e) => e.type === "message" && e.message.role === "user");
-		const u2 = userEntries[1]; // "Main branch continue"
+		const u2 = must(userEntries[1], "second user entry"); // "Main branch continue"
 
 		const result = await session.navigateTree(u2.id, { summarize: true });
 

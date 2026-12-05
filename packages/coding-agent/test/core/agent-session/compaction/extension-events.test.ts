@@ -24,6 +24,8 @@ import { SettingsManager } from "../../../../src/core/settings/settings-manager.
 import { createCodingTools } from "../../../../src/index.ts";
 import { createTestResourceLoader } from "../../../session-builders/session-builders.ts";
 
+import { must } from "./must.ts";
+
 const API_KEY = process.env.ANTHROPIC_OAUTH_TOKEN || process.env.ANTHROPIC_API_KEY;
 
 describe.skipIf(!API_KEY)("Compaction extensions", () => {
@@ -141,7 +143,7 @@ describe.skipIf(!API_KEY)("Compaction extensions", () => {
 		expect(beforeCompactEvents.length).toBe(1);
 		expect(compactEvents.length).toBe(1);
 
-		const beforeEvent = beforeCompactEvents[0];
+		const beforeEvent = must(beforeCompactEvents[0], "before_compact event");
 		expect(beforeEvent.preparation).toBeDefined();
 		expect(beforeEvent.preparation.messagesToSummarize).toBeDefined();
 		expect(beforeEvent.preparation.turnPrefixMessages).toBeDefined();
@@ -150,7 +152,7 @@ describe.skipIf(!API_KEY)("Compaction extensions", () => {
 		expect(beforeEvent.branchEntries).toBeDefined();
 		// sessionManager, modelRegistry, and model are now on ctx, not event
 
-		const afterEvent = compactEvents[0];
+		const afterEvent = must(compactEvents[0], "compact event");
 		expect(afterEvent.compactionEntry).toBeDefined();
 		expect(afterEvent.compactionEntry.summary.length).toBeGreaterThan(0);
 		expect(afterEvent.compactionEntry.tokensBefore).toBeGreaterThanOrEqual(0);
@@ -200,7 +202,7 @@ describe.skipIf(!API_KEY)("Compaction extensions", () => {
 		const compactEvents = capturedEvents.filter((e) => e.type === "session_compact");
 		expect(compactEvents.length).toBe(1);
 
-		const afterEvent = compactEvents[0];
+		const afterEvent = must(compactEvents[0], "compact event");
 		if (afterEvent.type === "session_compact") {
 			expect(afterEvent.compactionEntry.summary).toBe(customSummary);
 			expect(afterEvent.fromExtension).toBe(true);
@@ -219,7 +221,7 @@ describe.skipIf(!API_KEY)("Compaction extensions", () => {
 		const compactEvents = capturedEvents.filter((e) => e.type === "session_compact");
 		expect(compactEvents.length).toBe(1);
 
-		const afterEvent = compactEvents[0];
+		const afterEvent = must(compactEvents[0], "compact event");
 		if (afterEvent.type === "session_compact") {
 			// sessionManager is now on ctx, use session.sessionManager directly
 			const entries = session.sessionManager.getEntries();
@@ -272,7 +274,7 @@ describe.skipIf(!API_KEY)("Compaction extensions", () => {
 
 		const compactEvents = capturedEvents.filter((e): e is SessionCompactEvent => e.type === "session_compact");
 		expect(compactEvents.length).toBe(1);
-		expect(compactEvents[0].fromExtension).toBe(false);
+		expect(must(compactEvents[0], "compact event").fromExtension).toBe(false);
 	}, 120000);
 
 	it("should call multiple extensions in order", async () => {

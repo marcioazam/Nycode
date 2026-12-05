@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "vitest";
 import { fleetTestEnv } from "../../fleet-fixtures/fleet-env.ts";
+import { must } from "./must.ts";
 
 const { tmp } = fleetTestEnv("fleet-reload-");
 const home = join(tmp, "home");
@@ -108,7 +109,7 @@ function instance() {
 			stale = true;
 		},
 		restoreArgv: () => {
-			process.argv[1] = savedArgv;
+			if (savedArgv !== undefined) process.argv[1] = savedArgv;
 		},
 	};
 }
@@ -134,7 +135,7 @@ test('D15: /reload com tasks:[2] em curso; as duas faixas terminam e o texto ent
 				{ agent: "fake", task: "p2" },
 			],
 		});
-		assert.match(started.content[0].text, /background/i);
+		assert.match(must(started.content[0]).text, /background/i);
 		await a.reload();
 		b = instance();
 		await b.fire("session_start");
@@ -190,7 +191,7 @@ test("D15: um onPhase que lança (Nycode velho) não troca o resultado da faixa 
 		assert.equal(res.exitCode, 0);
 		assert.match(JSON.stringify(res.messages), /feito:solo/);
 	} finally {
-		process.argv[1] = savedArgv;
+		if (savedArgv !== undefined) process.argv[1] = savedArgv;
 		store.removeFleetDir();
 	}
 });

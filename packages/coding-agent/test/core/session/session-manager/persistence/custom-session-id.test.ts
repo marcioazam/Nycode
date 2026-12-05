@@ -4,6 +4,8 @@ import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SessionManager } from "../../../../../src/core/session/session-manager.ts";
 
+import { must } from "../must.ts";
+
 const UUID_V7_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 describe("SessionManager.newSession with custom id", () => {
@@ -202,7 +204,7 @@ describe("SessionManager.forkFrom", () => {
 
 			const written = readFileSync(forked.getSessionFile()!, "utf8").trimEnd().split("\n");
 			expect(written).toHaveLength(51);
-			expect(JSON.parse(written[0]).parentSession).toBe(sourcePath);
+			expect(JSON.parse(must(written[0], "written line")).parentSession).toBe(sourcePath);
 			expect(written.slice(1)).toEqual(lines.slice(1));
 			expect(forked.getEntries()).toHaveLength(50);
 		} finally {

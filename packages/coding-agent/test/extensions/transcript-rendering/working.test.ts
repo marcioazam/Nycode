@@ -17,6 +17,7 @@ import working, {
 	travaMistura,
 	truncate,
 } from "../../../src/extensions/transcript-rendering/working.ts";
+import { must } from "./must.ts";
 
 // The animations read TERM: pin it so the suite does not depend on the shell it runs in.
 beforeEach(() => {
@@ -93,15 +94,15 @@ test("frames: 10 quadros em accent; sem movimento 1 quadro accent", () => {
 test("mensagem de trabalho em ciano (syntaxType)", () => {
 	withEnv({}, () => {
 		const { handlers, calls, ctx } = setup();
-		handlers.agent_start({}, ctx);
-		handlers.agent_settled({}, ctx);
+		must(handlers.agent_start)({}, ctx);
+		must(handlers.agent_settled)({}, ctx);
 		assert.equal(calls.find((c) => c[0] === "message")?.[1], "<syntaxType>pensando · 0s · esc interrompe");
 	});
 });
 
 function setup(hasUI = true) {
 	const handlers: Record<string, (e: any, c: any) => void> = {};
-	const calls: unknown[][] = [];
+	const calls: Array<[string, ...unknown[]]> = [];
 	const ctx = {
 		hasUI,
 		ui: {
@@ -137,20 +138,20 @@ function withEnv(env: Record<string, string>, fn: () => void) {
 test("session_start: indicador animado e rótulo de raciocínio", () => {
 	withEnv({}, () => {
 		const { handlers, calls, ctx } = setup();
-		handlers.session_start({}, ctx);
-		const ind = calls[0][1] as { frames: string[]; intervalMs: number };
+		must(handlers.session_start)({}, ctx);
+		const ind = must(calls[0])[1] as { frames: string[]; intervalMs: number };
 		assert.equal(ind.frames.length, 10);
 		assert.equal(ind.intervalMs, 80);
 		// O rótulo fica no histórico de um raciocínio já terminado; "raciocinando…" parecia em andamento
-		assert.match(String(calls[1][1]), /raciocínio · clique abre$/);
+		assert.match(String(must(calls[1])[1]), /raciocínio · clique abre$/);
 	});
 });
 
 test("session_start: NYCODE_REDUCED_MOTION deixa 1 quadro", () => {
 	withEnv({ NYCODE_REDUCED_MOTION: "1" }, () => {
 		const { handlers, calls, ctx } = setup();
-		handlers.session_start({}, ctx);
-		assert.equal((calls[0][1] as { frames: string[] }).frames.length, 1);
+		must(handlers.session_start)({}, ctx);
+		assert.equal((must(calls[0])[1] as { frames: string[] }).frames.length, 1);
 	});
 });
 
@@ -165,13 +166,13 @@ test("sem UI ou em subagente não faz nada", () => {
 			"tool_execution_end",
 			"agent_settled",
 		])
-			handlers[n]({}, ctx);
+			must(handlers[n])({}, ctx);
 		assert.deepEqual(calls, []);
 	});
 	withEnv({ NYCODE_SUBAGENT: "1" }, () => {
 		const { handlers, calls, ctx } = setup();
-		handlers.session_start({}, ctx);
-		handlers.agent_start({}, ctx);
+		must(handlers.session_start)({}, ctx);
+		must(handlers.agent_start)({}, ctx);
 		assert.deepEqual(calls, []);
 	});
 });
@@ -185,25 +186,25 @@ test("turno: fases, timer de 1s e restauração", () => {
 			calls
 				.filter((c) => c[0] === "message")
 				.map((c) => (typeof c[1] === "string" ? c[1].replace(/^<syntaxType>/, "") : c[1]));
-		handlers.tool_execution_start({ toolCallId: "x", toolName: "read", args: {} }, ctx); // sem turno: ignora
+		must(handlers.tool_execution_start)({ toolCallId: "x", toolName: "read", args: {} }, ctx); // sem turno: ignora
 		assert.deepEqual(msgs(), []);
-		handlers.agent_start({}, ctx);
+		must(handlers.agent_start)({}, ctx);
 		assert.deepEqual(msgs(), ["pensando · 0s · esc interrompe"]);
 		vi.advanceTimersByTime(3040); // one frame past 3 s: the frame timer ticks every 33 ms, so 3000 ms alone lands on 2.97 s
 		assert.equal(msgs().at(-1), "pensando · 3s · esc interrompe");
-		handlers.message_update({}, ctx);
-		handlers.message_update({}, ctx);
+		must(handlers.message_update)({}, ctx);
+		must(handlers.message_update)({}, ctx);
 		vi.advanceTimersByTime(40); // the next frame renders the new phase
 		assert.equal(msgs().at(-1), "escrevendo · 3s · esc interrompe");
-		handlers.tool_execution_start({ toolCallId: "a", toolName: "read", args: { path: "a.ts" } }, ctx);
+		must(handlers.tool_execution_start)({ toolCallId: "a", toolName: "read", args: { path: "a.ts" } }, ctx);
 		assert.equal(msgs().at(-1), "read · a.ts · 3s · esc interrompe");
-		handlers.tool_execution_start({ toolCallId: "b", toolName: "bash", args: { command: "ls" } }, ctx);
+		must(handlers.tool_execution_start)({ toolCallId: "b", toolName: "bash", args: { command: "ls" } }, ctx);
 		assert.equal(msgs().at(-1), "2 ferramentas · 3s · esc interrompe");
-		handlers.tool_execution_end({ toolCallId: "a" }, ctx);
+		must(handlers.tool_execution_end)({ toolCallId: "a" }, ctx);
 		assert.equal(msgs().at(-1), "bash · ls · 3s · esc interrompe");
-		handlers.tool_execution_end({ toolCallId: "b" }, ctx);
+		must(handlers.tool_execution_end)({ toolCallId: "b" }, ctx);
 		assert.equal(msgs().at(-1), "pensando · 3s · esc interrompe");
-		handlers.agent_settled({}, ctx);
+		must(handlers.agent_settled)({}, ctx);
 		assert.equal(msgs().at(-1), undefined);
 		const n = calls.length;
 		vi.advanceTimersByTime(5000); // timer limpo: nada novo
@@ -215,9 +216,9 @@ test("session_shutdown limpa o timer; agent_start repetido não vaza", () => {
 	withEnv({}, () => {
 		vi.useFakeTimers({ toFake: ["setInterval", "Date"] });
 		const { handlers, calls, ctx } = setup();
-		handlers.agent_start({}, ctx);
-		handlers.agent_start({}, ctx);
-		handlers.session_shutdown({}, ctx);
+		must(handlers.agent_start)({}, ctx);
+		must(handlers.agent_start)({}, ctx);
+		must(handlers.session_shutdown)({}, ctx);
 		const n = calls.length;
 		vi.advanceTimersByTime(3000);
 		assert.equal(calls.length, n);
@@ -273,11 +274,11 @@ test("P05, P09 e P10 no turno: tokens do stream, aviso de travamento, dica e vol
 						.split(/<[a-zA-Z]+>/g)
 						.join(""),
 				);
-		handlers.agent_start({}, ctx);
-		handlers.message_update({ assistantMessageEvent: { type: "text_delta", delta: "x".repeat(400) } }, ctx);
+		must(handlers.agent_start)({}, ctx);
+		must(handlers.message_update)({ assistantMessageEvent: { type: "text_delta", delta: "x".repeat(400) } }, ctx);
 		vi.advanceTimersByTime(40); // the next frame renders the new phase
 		assert.equal(msgs().at(-1), "escrevendo · 0s · ↓  ~100 · esc interrompe");
-		handlers.message_end({ message: { role: "assistant", usage: { output: 130 } } }, ctx);
+		must(handlers.message_end)({ message: { role: "assistant", usage: { output: 130 } } }, ctx);
 		vi.advanceTimersByTime(40);
 		assert.equal(
 			msgs().at(-1),
@@ -293,10 +294,10 @@ test("P05, P09 e P10 no turno: tokens do stream, aviso de travamento, dica e vol
 		);
 		const ind = calls.filter((c) => c[0] === "indicator").at(-1)![1] as { frames: string[] };
 		assert.match(ind.frames[0]!, /^<warning>/, "sem truecolor no tema o spinner vai direto ao âmbar do tema");
-		handlers.tool_execution_start({ toolCallId: "t", toolName: "bash", args: { command: "npm test" } }, ctx);
+		must(handlers.tool_execution_start)({ toolCallId: "t", toolName: "bash", args: { command: "npm test" } }, ctx);
 		vi.advanceTimersByTime(20_000);
 		assert.match(msgs().at(-1)!, /^bash · npm test · 32s/, "tool longa não é travamento");
-		handlers.agent_settled({}, ctx);
+		must(handlers.agent_settled)({}, ctx);
 		assert.match(
 			(calls.filter((c) => c[0] === "indicator").at(-1)![1] as { frames: string[] }).frames[0]!,
 			/^<accent>/,
@@ -308,7 +309,7 @@ test("P01 desligado: texto fixo, sem relógio; /dicas desliga e grava", async ()
 	withEnv({ NO_PROGRESS: "1" }, () => {
 		vi.useFakeTimers({ toFake: ["setInterval", "Date"] });
 		const { handlers, calls, ctx } = setup();
-		handlers.agent_start({}, ctx);
+		must(handlers.agent_start)({}, ctx);
 		vi.advanceTimersByTime(20_000);
 		assert.deepEqual(
 			calls.filter((c) => c[0] === "message"),

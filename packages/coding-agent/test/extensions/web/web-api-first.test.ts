@@ -7,6 +7,8 @@ import { httpFetch } from "../../../src/extensions/_shared/web/web-transport.ts"
 import webExtension from "../../../src/extensions/web/index.ts";
 import { configuredSearchBackend, markdownAlternate } from "../../../src/extensions/web/search-backends.ts";
 
+import { must } from "./must.ts";
+
 vi.mock("node:dns/promises", () => ({ lookup: vi.fn(async () => [{ address: "93.184.216.34", family: 4 }]) }));
 vi.mock("../../../src/extensions/_shared/web/web-transport.ts", () => ({ httpFetch: vi.fn() }));
 
@@ -58,7 +60,7 @@ describe("web_search REST backends", () => {
 		);
 		const text = await run(load().get("web_search"), { query: "node js" });
 		expect(text).toBe("1. Node\n   https://nodejs.org\n   JS runtime");
-		const [url, opts] = fetchMock.mock.calls[0];
+		const [url, opts] = must(fetchMock.mock.calls[0]);
 		expect(url.href).toContain("api.search.brave.com");
 		expect(opts.headers?.["X-Subscription-Token"]).toBe("k-brave");
 	});
@@ -70,7 +72,7 @@ describe("web_search REST backends", () => {
 			respond(JSON.stringify({ results: [{ title: "A", url: "https://a.dev", content: "x" }] }), "application/json"),
 		);
 		await run(load().get("web_search"), { query: "q", count: 3 });
-		const opts = fetchMock.mock.calls[0][1];
+		const opts = must(fetchMock.mock.calls[0])[1];
 		expect(opts.method).toBe("POST");
 		expect(opts.headers?.Authorization).toBe("Bearer k-tav");
 		expect(JSON.parse(opts.body ?? "{}")).toEqual({ query: "q", max_results: 10 });
@@ -104,7 +106,7 @@ describe("web_fetch content negotiation (NYCODE_WEB_ALTERNATE=1)", () => {
 			)
 			.mockResolvedValueOnce(respond("# Doc in markdown", "text/markdown"));
 		expect(await run(load().get("web_fetch"), { url: "https://docs.example/doc" })).toBe("# Doc in markdown");
-		expect(fetchMock.mock.calls[1][0].href).toBe("https://docs.example/doc.md");
+		expect(must(fetchMock.mock.calls[1])[0].href).toBe("https://docs.example/doc.md");
 	});
 
 	it("falls back to /llms.txt for an empty client-rendered page", async () => {
@@ -113,7 +115,7 @@ describe("web_fetch content negotiation (NYCODE_WEB_ALTERNATE=1)", () => {
 			.mockResolvedValueOnce(respond(page("", '<div id="root"></div>'), "text/html"))
 			.mockResolvedValueOnce(respond("# Site\n- [Guide](https://spa.example/guide)", "text/plain"));
 		expect(await run(load().get("web_fetch"), { url: "https://spa.example/app" })).toContain("# Site");
-		expect(fetchMock.mock.calls[1][0].href).toBe("https://spa.example/llms.txt");
+		expect(must(fetchMock.mock.calls[1])[0].href).toBe("https://spa.example/llms.txt");
 	});
 
 	it("keeps the converted page when the extra fetch fails, and does nothing when off", async () => {

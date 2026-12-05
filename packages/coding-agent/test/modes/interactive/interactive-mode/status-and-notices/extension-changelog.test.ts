@@ -172,7 +172,8 @@ describe("InteractiveMode extension changelog", () => {
 		sourceInfo = { ...sourceInfo, origin: "top-level" };
 		expect(display()).toEqual([]);
 
-		sourceInfo = { ...sourceInfo, origin: "package", changelogPath: undefined };
+		const { changelogPath: _dropped, ...withoutChangelog } = sourceInfo;
+		sourceInfo = { ...withoutChangelog, origin: "package" };
 		expect(display()).toEqual([]);
 		expect(settingsManager.getExtensionChangelogVersion(getSourcePackageKey(sourceInfo))).toBeUndefined();
 	});

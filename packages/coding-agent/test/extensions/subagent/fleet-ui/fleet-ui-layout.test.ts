@@ -11,6 +11,7 @@ import type { FleetRow } from "../../../../src/extensions/subagent/fleet-ui/view
 import * as vm from "../../../../src/extensions/subagent/fleet-ui/view-model.ts";
 import { fleetTestEnv } from "../fleet-fixtures/fleet-env.ts";
 import type { FakeSource } from "../fleet-fixtures/fleet-ui-fixtures.ts";
+import { must } from "./must.ts";
 
 fleetTestEnv("fleet-ui-layout-test-");
 
@@ -133,16 +134,22 @@ test("task label: first line, collapsed, truncated; #n for repeated types in sta
 		rec("c", null, 1, { agent: "Explore", task: "x".repeat(300), startedAt: 7 }),
 	]);
 	const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
-	assert.deepEqual([byId.b.nth, byId.a.nth, byId.c.nth], [1, 2, 0]);
-	const la = panel.renderRow(byId.a, false, tagTheme, 300);
+	const rowA = must(byId.a, "row a");
+	const rowB = must(byId.b, "row b");
+	const rowC = must(byId.c, "row c");
+	assert.deepEqual([rowB.nth, rowA.nth, rowC.nth], [1, 2, 0]);
+	const la = panel.renderRow(rowA, false, tagTheme, 300);
 	assert.ok(la.includes("<text>general-purpose</text>") && la.includes("<dim>#2</dim>"), la);
 	assert.ok(la.includes("<task>Fix the</task>"), la);
 	assert.ok(la.indexOf("<task>") < la.indexOf("<muted>Reading files"), "task before activity");
-	assert.ok(panel.renderRow(byId.b, false, tagTheme, 300).includes("#1"));
-	assert.ok(!panel.renderRow(byId.c, false, tagTheme, 300).includes("#"));
-	const narrow = panel.renderRow(byId.c, false, theme, 60);
+	assert.ok(panel.renderRow(rowB, false, tagTheme, 300).includes("#1"));
+	assert.ok(!panel.renderRow(rowC, false, tagTheme, 300).includes("#"));
+	const narrow = panel.renderRow(rowC, false, theme, 60);
 	assert.ok(narrow.includes("…") && visibleWidth(narrow) <= 60);
-	assert.equal(vm.buildRows([rec("s", null, 1, { agent: "one" })], { now: NOW, panel: true })[0].nth, 0);
+	assert.equal(
+		must(vm.buildRows([rec("s", null, 1, { agent: "one" })], { now: NOW, panel: true })[0], "row s").nth,
+		0,
+	);
 });
 
 test("stats columns have fixed widths so values do not shift", () => {
@@ -158,7 +165,7 @@ test("stats columns have fixed widths so values do not shift", () => {
 });
 
 test("spinner: time-driven frame for running rows, static under NO_COLOR or reduced motion", () => {
-	const [row] = rowsOf([rec("a", null, 1)]);
+	const row = must(rowsOf([rec("a", null, 1)])[0], "row");
 	const spin = (f: number) => panel.renderRow(row, false, tagTheme, 300, f);
 	assert.ok(
 		spin(0).includes(`<success>${palette.SPINNER[0]}</success>`) &&
@@ -167,7 +174,7 @@ test("spinner: time-driven frame for running rows, static under NO_COLOR or redu
 	);
 	assert.deepEqual([...new Set(palette.SPINNER)].sort(), ["·", "•", "●"].sort(), "only the three dot sizes");
 	assert.ok(panel.renderRow(row, false, tagTheme, 300).includes("<text>○</text>"), "no frame: static glyph");
-	const done = rowsOf([rec("d", null, 1, { state: "failed", endedAt: NOW - 1 })], { panel: false })[0];
+	const done = must(rowsOf([rec("d", null, 1, { state: "failed", endedAt: NOW - 1 })], { panel: false })[0], "done");
 	assert.ok(
 		!panel.renderRow(done, false, tagTheme, 300, 2).includes(`<success>${palette.SPINNER[2]}</success>`),
 		"finished rows never spin",
@@ -183,7 +190,7 @@ test("spinner: time-driven frame for running rows, static under NO_COLOR or redu
 test("hint: stays on the main row when it fits, else gets its own dim line under main", () => {
 	const rows = rowsOf([rec("a", null, 1)]);
 	const idle = panel.renderPanel(viewOf(rows, { running: 1 }), theme, 80);
-	assert.match(idle[0], /main +2 running/);
+	assert.match(must(idle[0], "idle[0]"), /main +2 running/);
 	// Spec 2026-11-13 (main como raiz): a dica curta fica na linha do main também com foco; antes o foco sempre a descia.
 	const hint = "↑↓ select · enter open";
 	const fit = panel.renderPanel(
@@ -191,16 +198,16 @@ test("hint: stays on the main row when it fits, else gets its own dim line under
 		tagTheme,
 		80,
 	);
-	assert.ok(fit[0].includes(hint) && fit[1].includes("a-a"));
+	assert.ok(must(fit[0], "fit[0]").includes(hint) && must(fit[1], "fit[1]").includes("a-a"));
 	const long = `↑↓ select · enter open · →← fold · x stop · esc back · ${"z".repeat(40)}`;
 	const f = panel.renderPanel(
 		viewOf(rows, { focused: true, selectedId: "a", hint: long, hintColor: "dim" }),
 		tagTheme,
 		80,
 	);
-	assert.ok(!f[0].includes("select") && f[0].includes("main"));
-	assert.ok(f[1].includes("<dim>") && f[1].includes("↑↓ select"));
-	assert.ok(f[2].includes("a-a"));
+	assert.ok(!must(f[0], "f[0]").includes("select") && must(f[0], "f[0]").includes("main"));
+	assert.ok(must(f[1], "f[1]").includes("<dim>") && must(f[1], "f[1]").includes("↑↓ select"));
+	assert.ok(must(f[2], "f[2]").includes("a-a"));
 });
 
 // ---- main como raiz da árvore (2026-11-13) ----
@@ -247,38 +254,41 @@ test("main row: state left, stats columns line up with the agent rows at widths 
 	for (const width of [60, 100, 160]) {
 		const lines = panel.renderPanel(viewOf(rows, { main: MAIN }), theme, width);
 		for (const l of lines) assert.ok(visibleWidth(l) <= width, `@${width}: ${l}`);
-		assert.ok(lines[0].includes("● main") && lines[0].includes("thinking…"), lines[0]);
-		assert.match(lines[0], /1m 42s \| 163.0k tok \| +\$8\.79$/);
+		const line0 = must(lines[0], "lines[0]");
+		assert.ok(line0.includes("● main") && line0.includes("thinking…"), line0);
+		assert.match(line0, /1m 42s \| 163.0k tok \| +\$8\.79$/);
 		// as barras separadoras caem nas mesmas colunas do main e de cada agente
 		const bars = (l: string) => [...l].flatMap((c, i) => (c === "|" ? [i] : []));
 		if (width < 100) continue; // estreito: as linhas dos agentes derrubam o custo (e o main nunca derruba stats), então só a largura vale
 		const agentLines = lines.slice(1).filter((l: string) => l.includes("|"));
 		assert.equal(agentLines.length, 3);
-		for (const l of agentLines) assert.deepEqual(bars(l), bars(lines[0]), l);
+		for (const l of agentLines) assert.deepEqual(bars(l), bars(line0), l);
 	}
 });
 
 test("main row: hint is dropped to its own line before the stats are, unavailable values blank their column", () => {
 	const rows = rowsOf(treeRecords(), { mainRoot: true });
 	const wide = panel.renderPanel(viewOf(rows, { main: MAIN }), theme, 160);
-	assert.match(wide[0], /thinking… · 2 running · ↓ to manage +1m 42s/);
+	assert.match(must(wide[0], "wide[0]"), /thinking… · 2 running · ↓ to manage +1m 42s/);
 	const narrow = panel.renderPanel(viewOf(rows, { main: MAIN }), theme, 60);
 	assert.ok(
-		!narrow[0].includes("manage") && narrow[1].trim() === "2 running · ↓ to manage" && narrow[0].endsWith("$8.79"),
+		!must(narrow[0], "narrow[0]").includes("manage") &&
+			must(narrow[1], "narrow[1]").trim() === "2 running · ↓ to manage" &&
+			must(narrow[0], "narrow[0]").endsWith("$8.79"),
 	);
 	const idle = panel.renderPanel(viewOf(rows, { main: { state: "idle", contextTokens: 5_000 } }), theme, 100);
-	assert.match(idle[0], /idle · 2 running/);
-	assert.match(idle[0], /5\.0k tok/);
-	assert.ok(!idle[0].includes("$"), "sem custo conhecido não mostra número");
+	assert.match(must(idle[0], "idle[0]"), /idle · 2 running/);
+	assert.match(must(idle[0], "idle[0]"), /5\.0k tok/);
+	assert.ok(!must(idle[0], "idle[0]").includes("$"), "sem custo conhecido não mostra número");
 });
 
 test("main row: renders the sample tree at width 120", () => {
 	const rows = rowsOf([...treeRecords(), rec("b1", "b", 2, { startedAt: 4 })].slice(0, 3), { mainRoot: true });
 	const out = panel.renderPanel(viewOf(rows, { main: MAIN }), theme, 120).map(strip);
 	console.log(out.join("\n"));
-	assert.match(out[1], /^├─ ○ a-a/);
-	assert.match(out[2], /^│ {2}└─ ◦ a-a1²/);
-	assert.match(out[3], /^└─ ○ a-b/);
+	assert.match(must(out[1], "out[1]"), /^├─ ○ a-a/);
+	assert.match(must(out[2], "out[2]"), /^│ {2}└─ ◦ a-a1²/);
+	assert.match(must(out[3], "out[3]"), /^└─ ○ a-b/);
 });
 
 test("palette: HUD colors from config, truecolor roles, fallback and NO_COLOR", () => {

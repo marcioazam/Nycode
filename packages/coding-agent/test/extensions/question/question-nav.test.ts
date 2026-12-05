@@ -14,6 +14,7 @@ import {
 import { askViaOverlay } from "../../../src/extensions/question/overlay.ts";
 import type { DisplayOption } from "../../../src/extensions/question/types.ts";
 import { buildQuestionLines } from "../../../src/extensions/question/view.ts";
+import { must } from "./must.ts";
 import {
 	ansi,
 	asTheme,
@@ -71,7 +72,7 @@ async function ask(keys: string[], params: Params) {
 	const h = harness(keys);
 	const res = await tool.execute("id", params, undefined, undefined, h.ctx);
 	assert.deepEqual(h.q, [], "sobraram teclas");
-	return { res, trace: h.trace, text: res.content[0].text, d: res.details };
+	return { res, trace: h.trace, text: must(res.content[0], "idx").text, d: res.details };
 }
 function drive(options: DisplayOption[], multiSelect: boolean, keys: string[], batch?: Batch) {
 	const h = harness(keys);
@@ -329,18 +330,18 @@ test('←/→ preservam a resposta e restauram o foco ao revisitar; s pula; envi
 		r.text,
 		`Plano?\nUser selected: 2. T2\n\nCadastro?\nnot answered\n\nAuth?\nUser skipped this question. ${AGAIN}`,
 	);
-	assert.equal(r.d.questions[0].answer, "T2");
-	assert.equal(r.d.questions[1].pending, true);
-	assert.equal(r.d.questions[2].skipped, true);
+	assert.equal(must(r.d.questions[0], "idx").answer, "T2");
+	assert.equal(must(r.d.questions[1], "idx").pending, true);
+	assert.equal(must(r.d.questions[2], "idx").skipped, true);
 });
 
 test("abas: header (fallback Q3), ✓ ● ○ ↷, n/N; Shift+Tab volta; r escolhe a recomendada", async () => {
 	const r = await batch([K.tab, K.shiftTab, "1", "r", "2", K.enter]);
 	assert.ok(
-		r.trace[0].includes("[Plano ●]") &&
-			r.trace[0].includes("Cadastro ○") &&
-			r.trace[0].includes("Q3 ○") &&
-			r.trace[0].includes("1/3"),
+		must(r.trace[0], "idx").includes("[Plano ●]") &&
+			must(r.trace[0], "idx").includes("Cadastro ○") &&
+			must(r.trace[0], "idx").includes("Q3 ○") &&
+			must(r.trace[0], "idx").includes("1/3"),
 	);
 	assert.ok(r.trace.some((t) => t.includes("Plano ✓") && t.includes("[Cadastro ●]") && t.includes("2/3")));
 	assert.ok(r.trace.some((t) => t.includes("[Revisar]") && t.includes("Manter") && !t.includes("(Recomendado)")));
@@ -369,8 +370,8 @@ test("revisão: lista, ⏎ envia, número edita e volta à revisão, ← volta, 
 			(t) => t.includes("nota: ok") && t.includes("decide você") && t.includes("↷ pulada: o agente decide"),
 		),
 	);
-	assert.equal(nota.d.questions[0].note, "ok");
-	assert.equal(nota.d.questions[1].delegated, true);
+	assert.equal(must(nota.d.questions[0], "idx").note, "ok");
+	assert.equal(must(nota.d.questions[1], "idx").delegated, true);
 });
 
 test("esc com respostas abre a tela D: enviar as respondidas / descartar tudo / continuar", async () => {
@@ -429,7 +430,7 @@ test("remoto: resposta remota ainda ganha da local num lote (claim/settle)", asy
 		undefined,
 		h.ctx,
 	);
-	assert.ok(offer && res.content[0].text.includes("User selected: 2. T2"));
+	assert.ok(offer && must(res.content[0], "idx").text.includes("User selected: 2. T2"));
 });
 
 // ---------------------------------------------------------------------------------------------------- resultado no chat
@@ -481,8 +482,8 @@ test("a resposta confirmada de uma pergunta revisitada aparece com ✔", async (
 		undefined,
 		batch,
 	);
-	assert.ok(h.trace[0].includes("beta ✔"));
-	assert.ok(!h.trace[0].includes("alpha ✔"));
+	assert.ok(must(h.trace[0], "idx").includes("beta ✔"));
+	assert.ok(!must(h.trace[0], "idx").includes("alpha ✔"));
 	assert.equal(answer?.index, 2);
 });
 
@@ -572,5 +573,5 @@ test("S02R2-7: revisitar pergunta multiSelect em lote restaura opção cujo rót
 	assert.ok(revisited.includes("[ ] a"), `esperava [ ] a em:\n${revisited}`);
 	assert.ok(revisited.includes("[ ] b"), `esperava [ ] b em:\n${revisited}`);
 	assert.ok(revisited.includes("[x] a, b"), `esperava [x] a, b em:\n${revisited}`);
-	assert.deepEqual(r.d.questions[0].selectedIndices, [2]);
+	assert.deepEqual(must(r.d.questions[0], "idx").selectedIndices, [2]);
 });

@@ -225,7 +225,9 @@ test("falha de cancelamento NÃO é engolida: abort rejeita com a sessão já oc
 	await done;
 	assert.deepEqual(t.submits, []);
 	assert.equal(t.errors.length, 1);
-	assert.match(t.errors[0], /boom/);
+	const firstError = t.errors[0];
+	if (firstError === undefined) throw new Error("expected a visible error");
+	assert.match(firstError, /boom/);
 	assert.match(t.editor.text, /q1[\s\S]*perdeu\?[\s\S]*Y/, "capturado (fila, rascunho) e depois o digitado");
 });
 

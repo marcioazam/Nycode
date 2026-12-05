@@ -61,8 +61,8 @@ describe("accounts/alias", () => {
 		const signal = new AbortController().signal;
 
 		process.env.MULTI_ACCOUNTS_CHECK_AMBIENT = "DIRECT";
-		expect(await alias.auth.apiKey!.resolve({ ctx, credential: undefined, signal })).toBeUndefined();
-		expect(await alias.auth.apiKey!.check!({ ctx, credential: undefined, signal })).toBeUndefined();
+		expect(await alias.auth.apiKey!.resolve({ ctx, signal })).toBeUndefined();
+		expect(await alias.auth.apiKey!.check!({ ctx, signal })).toBeUndefined();
 		expect(await alias.auth.apiKey!.resolve({ ctx, credential: { type: "api_key", key: "K2" }, signal })).toEqual({
 			auth: { apiKey: "K2" },
 			source: "stored",

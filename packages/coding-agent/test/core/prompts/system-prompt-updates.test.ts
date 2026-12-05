@@ -25,6 +25,7 @@ import { SessionManager } from "../../../src/core/session/session-manager.ts";
 import { SettingsManager } from "../../../src/core/settings/settings-manager.ts";
 import type { ExtensionFactory } from "../../../src/index.ts";
 import { createHarness } from "../../suite/harness.ts";
+import { must } from "./must.ts";
 
 describe("system prompt updates", () => {
 	test("declares the prompt and tools once and reuses them across resume", async () => {
@@ -413,6 +414,8 @@ describe("project context update notes", () => {
 		expect(patch?.project_context).toBe(current.project_context);
 		expect(buildSectionUpdates(previous, { plan_mode: "x" })).toBeUndefined();
 		expect(buildSectionUpdates(previous, { project_context: null })).toBeUndefined();
-		expect(buildSectionUpdates({}, { project_context: current.project_context })).toBeUndefined();
+		expect(
+			buildSectionUpdates({}, { project_context: must(current.project_context, "project_context section") }),
+		).toBeUndefined();
 	});
 });

@@ -82,7 +82,7 @@ describe("AgentSessionRuntime hardening (S01R0-002, S01R0-003)", () => {
 				...(await createAgentSessionFromServices({
 					services,
 					sessionManager,
-					sessionStartEvent,
+					...(sessionStartEvent === undefined ? {} : { sessionStartEvent }),
 					model: runtimeOptions.model,
 				})),
 				services,

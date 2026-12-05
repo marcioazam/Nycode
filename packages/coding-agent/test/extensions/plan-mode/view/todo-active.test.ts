@@ -3,15 +3,18 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { todosToItems } from "../../../../src/extensions/plan-mode/plan-tasks.ts";
 import { activeStep, PlanTimes } from "../../../../src/extensions/plan-mode/table.ts";
+import { must } from "../fake-nycode-api.ts";
 
 const asItems = (todos: Array<{ id: number; status: string }>) =>
 	todosToItems(todos.map((t) => ({ ...t, text: `t${t.id}` })));
 
 test("todosToItems mapeia id e in_progress dos todos", () => {
-	const [a, b] = asItems([
+	const pair = asItems([
 		{ id: 3, status: "in_progress" },
 		{ id: 4, status: "pending" },
 	]);
+	const a = must(pair[0], "first item");
+	const b = must(pair[1], "second item");
 	assert.deepEqual([a.step, a.doing, a.completed], [3, true, false]);
 	assert.deepEqual([b.step, b.doing, b.completed], [4, false, false]);
 });
@@ -35,7 +38,7 @@ test("todosToItems: cancelled vira skipped, failed e blocked ficam, reason vira 
 			[undefined, undefined],
 		],
 	);
-	assert.equal(items[4].completed, true);
+	assert.equal(must(items[4], "item 5").completed, true);
 });
 
 test("(a) activeStep é o todo em andamento, não o primeiro aberto", () => {

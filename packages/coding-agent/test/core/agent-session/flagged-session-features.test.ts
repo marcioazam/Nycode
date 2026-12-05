@@ -15,6 +15,8 @@ import type { ResourceLoader } from "../../../src/index.ts";
 import { createTestResourceLoader } from "../../session-builders/session-builders.ts";
 import { createHarness, getMessageText, getToolResult, type Harness } from "../../suite/harness.ts";
 
+import { must } from "./must.ts";
+
 const echo: AgentTool = {
 	name: "echo",
 	label: "echo",
@@ -70,7 +72,7 @@ describe("subagent max-turns summary (finding 10)", () => {
 		const requests = await run(fauxAssistantMessage("summary"));
 		expect(requests).toHaveLength(3);
 		for (const request of requests.slice(0, 2)) expect(request.options?.toolChoice).toBeUndefined();
-		const last = requests[2];
+		const last = must(requests[2], "summary request");
 		expect(last.options?.toolChoice).toBe("none");
 		expect(getMessageText(last.messages.at(-1))).toContain("tools are now disabled");
 		// The instruction rides this request only; the transcript stays clean.
@@ -95,7 +97,7 @@ describe("subagent max-turns summary (finding 10)", () => {
 		delete process.env[MAX_TURNS_ENV];
 		delete process.env[MAX_TURNS_SUMMARY_ENV];
 		const requests = await run(fauxAssistantMessage("plain"));
-		const last = requests[2];
+		const last = must(requests[2], "last request");
 		expect(last.options?.toolChoice).toBeUndefined();
 		expect(getMessageText(last.messages.at(-1))).not.toContain("tools are now disabled");
 		expect(getMessageText(getToolResult(harness as Harness, "echo"))).toBe("echoed");
@@ -104,11 +106,11 @@ describe("subagent max-turns summary (finding 10)", () => {
 	it("needs both env values and a positive integer limit", async () => {
 		process.env[MAX_TURNS_ENV] = "2";
 		delete process.env[MAX_TURNS_SUMMARY_ENV];
-		expect((await run(fauxAssistantMessage("a")))[2].options?.toolChoice).toBeUndefined();
+		expect(must((await run(fauxAssistantMessage("a")))[2], "last request").options?.toolChoice).toBeUndefined();
 		harness?.cleanup();
 		process.env[MAX_TURNS_SUMMARY_ENV] = "1";
 		process.env[MAX_TURNS_ENV] = "0";
-		expect((await run(fauxAssistantMessage("b")))[2].options?.toolChoice).toBeUndefined();
+		expect(must((await run(fauxAssistantMessage("b")))[2], "last request").options?.toolChoice).toBeUndefined();
 	});
 });
 
@@ -140,7 +142,7 @@ describe("instruction diff note (finding 23)", () => {
 		// Re-applying the loadout rebuilds the prompt from the loader (reload() would also drop the faux provider).
 		harness.session.setActiveToolsByName(harness.session.getActiveToolNames());
 		await harness.session.prompt("two");
-		return contexts[1].findLast((message) => message.role === "system");
+		return must(contexts[1], "second context").findLast((message) => message.role === "system");
 	}
 
 	it("adds a diff note next to the full section when on", async () => {

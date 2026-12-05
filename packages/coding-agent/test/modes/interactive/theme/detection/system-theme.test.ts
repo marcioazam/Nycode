@@ -13,6 +13,11 @@ import {
 } from "../../../../../src/modes/interactive/theme/theme.ts";
 import type { ThemeToken } from "../../../../../src/modes/interactive/theme/theme-tokens.ts";
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`expected ${what}`);
+	return value;
+}
+
 const rgb = (hex: string): RgbColor => colorToRgb(parseColor(hex));
 const lightness = ({ r, g, b }: RgbColor) => colorToOklch(rgbColor(r, g, b)).l;
 
@@ -78,9 +83,15 @@ describe("generateSystemThemeColors", () => {
 	it("uses the terminal foreground and palette hues", () => {
 		expect(generateSystemThemeColors(DRACULA).colors.text).toBe("");
 		// Solarized's foreground is below 4.5:1 on its own background, so text is darkened.
-		expect(generateSystemThemeColors(TERMINALS.solarizedLight).colors.text).not.toBe("");
+		expect(generateSystemThemeColors(must(TERMINALS.solarizedLight, "solarizedLight terminal")).colors.text).not.toBe(
+			"",
+		);
 		const hue = ({ r, g, b }: RgbColor) => colorToOklch(rgbColor(r, g, b)).h;
-		expect(Math.abs(hue(resolved(DRACULA, "error")) - hue(DRACULA.palette![1]))).toBeLessThan(8);
+		expect(
+			Math.abs(
+				hue(resolved(DRACULA, "error")) - hue(must(must(DRACULA.palette, "dracula palette")[1], "palette red")),
+			),
+		).toBeLessThan(8);
 	});
 
 	// https://github.com/earendil-works/pi/issues/10255
@@ -93,7 +104,7 @@ describe("generateSystemThemeColors", () => {
 				.map(rgb),
 		};
 		const chroma = ({ r, g, b }: RgbColor) => colorToOklch(rgbColor(r, g, b)).c;
-		const pink = frappe.palette![5];
+		const pink = must(must(frappe.palette, "frappe palette")[5], "palette pink");
 		const accent = resolved(frappe, "accent");
 		// The accent is darker than the pink, but must not gain chroma (it was 2x before the cap).
 		expect(lightness(accent)).toBeLessThan(lightness(pink) - 0.05);

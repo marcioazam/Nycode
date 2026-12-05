@@ -22,6 +22,8 @@ import { SettingsManager } from "../../../../src/core/settings/settings-manager.
 import { createCodingTools } from "../../../../src/index.ts";
 import { API_KEY, createTestResourceLoader } from "../../../session-builders/session-builders.ts";
 
+import { must } from "./must.ts";
+
 describe.skipIf(!API_KEY)("AgentSession compaction e2e", () => {
 	let session: AgentSession;
 	let tempDir: string;
@@ -104,7 +106,7 @@ describe.skipIf(!API_KEY)("AgentSession compaction e2e", () => {
 		expect(messages.length).toBeGreaterThan(0);
 
 		// First message should be the summary (a user message with summary content)
-		const firstMsg = messages[0];
+		const firstMsg = must(messages[0], "first compacted message");
 		expect(firstMsg.role).toBe("compactionSummary");
 	}, 120000);
 
@@ -152,7 +154,7 @@ describe.skipIf(!API_KEY)("AgentSession compaction e2e", () => {
 		const compactionEntries = entries.filter((e) => e.type === "compaction");
 		expect(compactionEntries.length).toBe(1);
 
-		const compaction = compactionEntries[0];
+		const compaction = must(compactionEntries[0], "compaction entry");
 		expect(compaction.type).toBe("compaction");
 		if (compaction.type === "compaction") {
 			expect(compaction.summary.length).toBeGreaterThan(0);

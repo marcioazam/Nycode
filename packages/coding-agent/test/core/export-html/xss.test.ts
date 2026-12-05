@@ -8,6 +8,7 @@ import { exportFromFile } from "../../../src/core/export-html/index.ts";
 import { loadExportTemplateJs } from "../../../src/core/export-html/template-assets.ts";
 import { CURRENT_SESSION_VERSION, type SessionHeader } from "../../../src/core/session/session-manager.ts";
 import { initTheme } from "../../../src/modes/interactive/theme/theme.ts";
+import { must } from "./must.ts";
 
 interface ExportedViewer {
 	safeMarkedParse(text: string): string;
@@ -20,7 +21,7 @@ interface ExportedViewer {
 
 function loadExportedViewer(html: string): ExportedViewer {
 	const sessionData = html.match(/<script id="session-data" type="application\/json">([^<]+)<\/script>/)?.[1];
-	const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map((match) => match[1]);
+	const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map((match) => must(match[1], "script body"));
 	const viewer = scripts.pop();
 	if (!sessionData || !viewer) throw new Error("Missing exported session data or viewer script");
 

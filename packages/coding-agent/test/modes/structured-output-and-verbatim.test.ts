@@ -60,6 +60,7 @@ function createFakeHost(responses: AssistantMessage[], onPrompt?: () => void) {
 		prompt: vi.fn(async () => {
 			onPrompt?.();
 			const next = responses[Math.min(idx, responses.length - 1)];
+			if (next === undefined) throw new Error("expected a scripted response");
 			idx++;
 			messages.push(next);
 			for (const sub of subscribers) sub({ type: "message_end", message: next });

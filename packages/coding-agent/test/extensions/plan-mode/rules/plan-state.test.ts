@@ -9,7 +9,7 @@ import {
 	PLAN_RESET_CHOICE,
 } from "../../../../src/extensions/plan-mode/messages.ts";
 import { renderDoneTags } from "../../../../src/extensions/plan-mode/render/done-view.ts";
-import { fakeNycode, type Loose } from "../fake-nycode-api.ts";
+import { fakeNycode, type Loose, must } from "../fake-nycode-api.ts";
 
 vi.hoisted(() => {
 	process.env.NO_COLOR = "1";
@@ -57,7 +57,8 @@ function boot(branch: Loose[] = []) {
 	const turn = (text: string) => fire("turn_end", { message: say(text) });
 	const rows = (): string => strip((component?.render(200) ?? []).join("\n"));
 	const plan = () => entries.filter((e) => e.customType === "plan-mode");
-	const context = async () => JSON.stringify(await on.before_agent_start.at(-1)({}, ctx)) ?? "";
+	const context = async () =>
+		JSON.stringify(await must(on.before_agent_start?.at(-1), "before_agent_start handler")({}, ctx)) ?? "";
 	return {
 		nycode,
 		on,

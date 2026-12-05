@@ -91,7 +91,7 @@ describe("AgentSessionRuntime replacement serialization", () => {
 				...(await createAgentSessionFromServices({
 					services,
 					sessionManager,
-					sessionStartEvent,
+					...(sessionStartEvent === undefined ? {} : { sessionStartEvent }),
 					model: runtimeOptions.model,
 				})),
 				services,

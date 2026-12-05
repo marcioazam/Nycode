@@ -8,6 +8,11 @@ import { McpOAuthCredentialStore, McpServerConnection } from "../../../../src/ex
 const servers: InMemoryTransport[] = [];
 const connections: McpServerConnection[] = [];
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 /** In-memory server; `dropOn` makes the client's transport fail the first send of those methods. */
 function fakeServer(methods: string[], dropOn: string[] = [], pingErrorCode?: number) {
 	const pair = createInMemoryTransportPair();
@@ -51,7 +56,7 @@ function connect(transports: (() => ReturnType<typeof fakeServer>)[]) {
 	const connection = new McpServerConnection({
 		entry: { name: "fake", config: { command: "unused" }, source: "test" },
 		cwd: process.cwd(),
-		createTransport: () => transports[opened++](),
+		createTransport: () => must(transports[opened++], "transport factory")(),
 		credentials: new McpOAuthCredentialStore(new InMemoryAuthStorageBackend()),
 		onTools: () => {},
 	});

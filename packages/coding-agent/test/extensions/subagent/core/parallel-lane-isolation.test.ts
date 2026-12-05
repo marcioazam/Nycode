@@ -54,7 +54,7 @@ describe("runParallelMode lane failure isolation (S02G2R1-001)", () => {
 	const savedArgv = process.argv[1];
 
 	afterEach(() => {
-		process.argv[1] = savedArgv;
+		if (savedArgv !== undefined) process.argv[1] = savedArgv;
 		vi.restoreAllMocks();
 	});
 

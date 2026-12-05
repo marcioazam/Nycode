@@ -15,6 +15,11 @@ import { criarTrilha } from "../../../src/extensions/diagnostics/observability/s
 import { criarFio } from "../../../src/extensions/diagnostics/observability/wire-observer.ts";
 import { createHarness, getAssistantTexts, getMessageText, getToolResult, type Harness } from "../harness.ts";
 
+function must<T>(value: T | undefined, what: string): T {
+	if (value === undefined) throw new Error(`missing ${what}`);
+	return value;
+}
+
 describe("Wave 1 spine integration: model fallback, cache-safe /btw, dynamic boundary, and FileReadState", () => {
 	const harnesses: Harness[] = [];
 
@@ -91,9 +96,9 @@ describe("Wave 1 spine integration: model fallback, cache-safe /btw, dynamic bou
 
 			const expectedEvent: ModelFallbackEvent = {
 				type: "model_fallback",
-				fromProvider: harness.models[0].provider,
+				fromProvider: must(harness.models[0], "first model").provider,
 				fromModel: "faux-primary",
-				toProvider: harness.models[1].provider,
+				toProvider: must(harness.models[1], "second model").provider,
 				toModel: "faux-fallback",
 				reason: "refusal",
 				scope: "turn",
@@ -190,9 +195,9 @@ describe("Wave 1 spine integration: model fallback, cache-safe /btw, dynamic bou
 			expect(harness.eventsOfType("model_fallback")).toEqual([
 				{
 					type: "model_fallback",
-					fromProvider: harness.models[0].provider,
+					fromProvider: must(harness.models[0], "first model").provider,
 					fromModel: "faux-primary",
-					toProvider: harness.models[1].provider,
+					toProvider: must(harness.models[1], "second model").provider,
 					toModel: "faux-fallback",
 					reason: "overload",
 					scope: "turn",

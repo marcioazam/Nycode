@@ -93,7 +93,7 @@ describe("createAgentSession client identity", () => {
 
 		modelRegistry.registerProvider(model.provider, {
 			api: model.api,
-			headers: options.providerHeaders,
+			...(options.providerHeaders === undefined ? {} : { headers: options.providerHeaders }),
 			streamSimple: (_model, _context, providerOptions) => {
 				capturedOptions = providerOptions;
 				return createDoneStream();
