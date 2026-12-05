@@ -365,8 +365,8 @@ export async function setArchived(
 	}, context);
 }
 
-// TODO: use the tool API's models once nycode-durable exposes them
-// (earendil-works/pi#10395). Until then the host passes its Models instance. `access` gives the worker's tools by name,
+// TODO(maintainers, earendil-works/pi#10395, expires 2027-06-30): use the tool API's models once nycode-durable
+// exposes them. Until then the host passes its Models instance. `access` gives the worker's tools by name,
 // with what they declare (`P2Tool`).
 export function createSubagentExtension(
 	models: Models,

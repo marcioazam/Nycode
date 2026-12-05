@@ -67,7 +67,7 @@ export type SubagentState = {
 /**
  * The session's subagent registry. Kept on conversation 1 for every top-level conversation (the main conversation and
  * its `/tree` branches, `docs/tree.md`): subagents are session-wide and outlive branch switches.
- * TODO: this should probably be a session-scoped document; moving it there needs a migration of existing sessions.
+ * Design note: this should probably be a session-scoped document; moving it there needs a migration of existing sessions.
  */
 export const Subagents = defineDoc<SubagentState>({
 	kind: "p2.subagents",

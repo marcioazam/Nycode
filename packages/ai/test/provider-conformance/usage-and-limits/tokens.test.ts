@@ -263,7 +263,7 @@ describe("Token Statistics on Abort", () => {
 	describe.skipIf(!process.env.XIAOMI_API_KEY)("Xiaomi MiMo (API billing) Provider", () => {
 		const llm = getModel("xiaomi", "mimo-v2.6-pro");
 
-		// FIXME(xiaomi): Xiaomi's Anthropic-compatible stream does not populate
+		// Known provider limitation (xiaomi), skip reason: Xiaomi's Anthropic-compatible stream does not populate
 		// usage in the message_start event the way Anthropic does — usage only
 		// arrives at message_stop. Aborting mid-stream therefore loses input/output
 		// token counts. Non-streaming usage works (see total-tokens/).
@@ -276,7 +276,7 @@ describe("Token Statistics on Abort", () => {
 	describe.skipIf(!process.env.XIAOMI_TOKEN_PLAN_CN_API_KEY)("Xiaomi MiMo Token Plan (CN) Provider", () => {
 		const llm = getModel("xiaomi-token-plan-cn", "mimo-v2.6-pro");
 
-		// FIXME(xiaomi): see the API-billing block above — same upstream streaming
+		// Known provider limitation (xiaomi), skip reason: see the API-billing block above — same upstream streaming
 		// usage limitation applies to Token Plan endpoints.
 		it.skip("should include token stats when aborted mid-stream", { retry: 3, timeout: 30000 }, async () => {
 			await testTokensOnAbort(llm);
@@ -286,7 +286,7 @@ describe("Token Statistics on Abort", () => {
 	describe.skipIf(!process.env.XIAOMI_TOKEN_PLAN_AMS_API_KEY)("Xiaomi MiMo Token Plan (AMS) Provider", () => {
 		const llm = getModel("xiaomi-token-plan-ams", "mimo-v2.6-pro");
 
-		// FIXME(xiaomi): see the API-billing block above — same upstream streaming
+		// Known provider limitation (xiaomi), skip reason: see the API-billing block above — same upstream streaming
 		// usage limitation applies to Token Plan endpoints.
 		it.skip("should include token stats when aborted mid-stream", { retry: 3, timeout: 30000 }, async () => {
 			await testTokensOnAbort(llm);
@@ -296,7 +296,7 @@ describe("Token Statistics on Abort", () => {
 	describe.skipIf(!process.env.XIAOMI_TOKEN_PLAN_SGP_API_KEY)("Xiaomi MiMo Token Plan (SGP) Provider", () => {
 		const llm = getModel("xiaomi-token-plan-sgp", "mimo-v2.6-pro");
 
-		// FIXME(xiaomi): see the API-billing block above — same upstream streaming
+		// Known provider limitation (xiaomi), skip reason: see the API-billing block above — same upstream streaming
 		// usage limitation applies to Token Plan endpoints.
 		it.skip("should include token stats when aborted mid-stream", { retry: 3, timeout: 30000 }, async () => {
 			await testTokensOnAbort(llm);
