@@ -19,7 +19,7 @@ import { NodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import { serverCoreFacet } from "../../../src/server.ts";
 import { eventually } from "../../../test/until.ts";
 import { ThingsStore } from "../../things/contract.server.ts";
-import { assertPlans, pages, recorded } from "../../things/test/store/plans/plans.ts";
+import { assertPlans, pages, recorded } from "../../things/test/store/query-plans/plans.ts";
 import { THINGS } from "../../things/test/world/world.ts";
 import { SignInFlow, SignIns } from "../contract.server.ts";
 import { runtime, SIGN_IN } from "./support.ts";

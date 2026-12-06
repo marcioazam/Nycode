@@ -266,7 +266,7 @@ describe("workerScripts", () => {
 		after(() => rm(root, { recursive: true, force: true }));
 		await mkdir(join(root, "dir"));
 		for (const [name, text] of Object.entries(PLUGIN)) await writeFile(join(root, "dir", name), text);
-		await writeFile(join(root, "broken.worker.ts"), 'import "../missing.ts";\n');
+		await writeFile(join(root, "broken.worker.ts"), 'import "./missing.ts";\n');
 		const scripts = await workerScripts(root, context);
 		assert.deepEqual(
 			scripts.map(({ plugin, built }) => [plugin.name, built.kind]),

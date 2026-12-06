@@ -146,10 +146,10 @@ export const MUTATIONS: readonly Mutation[] = [
 	},
 	{
 		rule: "the plan check judges every read of a case on its own",
-		file: "plugins/things/test/store/plans/plans.ts",
+		file: "plugins/things/test/store/query-plans/plans.ts",
 		find: "for (const read of reads) {",
 		replace: "for (const read of reads.slice(-1)) {",
-		tests: ["plugins/things/test/store/plans/plan-check.test.ts"],
+		tests: ["plugins/things/test/store/query-plans/plan-check.test.ts"],
 	},
 	{
 		rule: "target §3: a kind's one thing is made once its kind registers",

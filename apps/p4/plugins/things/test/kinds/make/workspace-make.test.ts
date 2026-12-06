@@ -19,7 +19,6 @@ import {
 	defineFacet,
 	isChordError,
 	type NativeWatchable,
-	obj,
 	type P4Principal,
 	type Reference,
 	type TableItem,
@@ -31,9 +30,9 @@ import type { Party, Source } from "../../../contract.ts";
 import { defineThing } from "../../../kinds/kind.ts";
 import { type MakeStore, make as makeFrom } from "../../../kinds/make/make.ts";
 import { MAKE_ANY } from "../../../kinds/make/makes.ts";
-import { thingServer, workspaceServer } from "../../../kinds/serving/thing-server.ts";
+import { thingServer } from "../../../kinds/serving/thing-server.ts";
 import { PendingMakesRun } from "../../../store/jobs/pending-makes.ts";
-import { defineWorkspace, Plain, Workspace, type WorkspaceKindInfo } from "../../../workspaces/workspace.ts";
+import { Plain, Workspace, type WorkspaceKindInfo } from "../../../workspaces/workspace.ts";
 import { World } from "../../../world/world.ts";
 import { type World as TestWorld, world } from "../../world/world.ts";
 import {
@@ -55,10 +54,6 @@ import {
 
 const BY: Source = { kind: "plugin", plugin: "test" };
 
-/** A workspace kind another plugin installs (nothing else), and that plugin. */
-const Other = defineWorkspace("test.other", { leaf: true, makers: "plugin", input: obj({}) });
-const _OTHER_PLUGIN = "p4-test-other";
-
 /** The registries the probe plugin follows: the kinds' hooks and the server's workspace kinds. */
 let hooks: NativeWatchable<ReadonlyMap<string, TableItem<KindHook>>> | undefined;
 let members: NativeWatchable<ReadonlyMap<string, TableItem<WorkspaceKindInfo>>> | undefined;
@@ -73,12 +68,6 @@ const PROBE = {
 		}),
 	),
 };
-
-/** The other plugin's facet: `Other` installed, or nothing. */
-const _otherFacetOf = (installed: boolean) =>
-	defineFacet((host) => {
-		if (installed) workspaceServer(host, Other, {});
-	});
 
 let w: TestWorld;
 let store: Reference<typeof ThingsStore>;

@@ -8,10 +8,10 @@ import { type Mutation, mutate } from "../../../test/mutate.ts";
 
 const E = "plugins/environments";
 const CONTRACT = [`${E}/test/contract.test.ts`];
-const SERVER = [`${E}/test/server.test.ts`];
-const RULE = [`${E}/test/contract.server.test.ts`];
-const MACHINES = [`${E}/test/machines.test.ts`];
-const WORKER = [`${E}/test/worker.test.ts`];
+const SERVER = [`${E}/test/server/server.test.ts`];
+const RULE = [`${E}/test/server/contract.server.test.ts`];
+const MACHINES = [`${E}/test/server/machines.test.ts`];
+const WORKER = [`${E}/test/worker/worker.test.ts`];
 const LOCATION = ["plugins/harness/test/contract.test.ts"];
 
 /** The mutations, one per rule. */

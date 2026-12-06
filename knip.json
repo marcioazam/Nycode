@@ -268,7 +268,8 @@
 		"apps/p4": {
 			"entry": [
 				// node:test files of the "test", "test:bench" and "test:release" scripts
-				"test/**/*.test.ts",
+				"test/*.test.ts",
+				"test/{api,apply,base,build,data,links,page,plugins,testing,web,workers}/**/*.test.ts",
 				"plugins/*/test/**/*.test.ts",
 				"bench/test/**/*.test.ts",
 				"test/release/*.test.ts",
