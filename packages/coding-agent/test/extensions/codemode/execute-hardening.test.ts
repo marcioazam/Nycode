@@ -4,6 +4,7 @@ import { Type } from "typebox";
 import { describe, expect, it, vi } from "vitest";
 import type { ExtensionToolContext } from "../../../src/core/extensions/types.ts";
 import type { SessionEntry } from "../../../src/core/session/session-manager.ts";
+import { joinAdjacentText } from "../../../src/extensions/codemode/execute/output.ts";
 import { CODEMODE_STORE_ENTRY_TYPE, readCodemodeStore } from "../../../src/extensions/codemode/execute/store.ts";
 import { executeCodemode } from "../../../src/extensions/codemode/execute.ts";
 import { blankLiterals } from "../../../src/extensions/codemode/precheck.ts";
@@ -120,6 +121,26 @@ describe("codemode execute hardening (U02-EXT38-002)", () => {
 		expect(result.details.calls[0]?.status).toBe("error");
 		expect(result.details.calls[0]?.error).toContain("provider down");
 		expect(result.details.calls[0]?.durationMs).toBeTypeOf("number");
+	});
+
+	it("joins adjacent text with linear growth (#10678)", () => {
+		const makeItems = (count: number) => Array.from({ length: count }, () => ({ type: "text" as const, text: "x" }));
+		const measure = (count: number) => {
+			let best = Number.POSITIVE_INFINITY;
+			for (let round = 0; round < 5; round++) {
+				const items = makeItems(count);
+				const started = performance.now();
+				joinAdjacentText(items);
+				best = Math.min(best, performance.now() - started);
+			}
+			return best;
+		};
+		joinAdjacentText(makeItems(1000)); // warm up before measuring
+		const small = measure(20_000);
+		const large = measure(200_000);
+		// Ten times the input is about ten times the work when linear, and about a hundred times when quadratic.
+		// Comparing best-of-five ratios avoids the wall-clock load flakes of an absolute budget.
+		expect(large / small).toBeLessThan(30);
 	});
 
 	it("ignores malformed codemode-store entries where set is an array", () => {

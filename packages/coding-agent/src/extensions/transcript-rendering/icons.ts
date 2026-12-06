@@ -187,13 +187,20 @@ export const estadoNome = (e: Estado, theme: Pick<EstadoTheme, "fg">, nome: stri
 /** Fundo do aviso: o amarelo do tema diluído (WARN_TINT) sobre o fundo neutro das mensagens, reescalado para o brilho
  * desse fundo (o matiz muda, o contraste do texto não). Não depende dos fundos de sucesso/erro. */
 const WARN_TINT = 0.2;
-const lum = (c: number[]): number => [0.2126, 0.7152, 0.0722].reduce((a, w, k) => a + w * (c[k]! / 255) ** 2.2, 0);
-export const warnBgRgb = (base: number[], warn: number[]): number[] => {
-	const mix = base.map((b, k) => b * (1 - WARN_TINT) + warn[k]! * WARN_TINT);
+type Rgb3 = [number, number, number];
+const lum = (c: Rgb3): number =>
+	0.2126 * (c[0] / 255) ** 2.2 + 0.7152 * (c[1] / 255) ** 2.2 + 0.0722 * (c[2] / 255) ** 2.2;
+export const warnBgRgb = (base: Rgb3, warn: Rgb3): Rgb3 => {
+	const mix: Rgb3 = [
+		base[0] * (1 - WARN_TINT) + warn[0] * WARN_TINT,
+		base[1] * (1 - WARN_TINT) + warn[1] * WARN_TINT,
+		base[2] * (1 - WARN_TINT) + warn[2] * WARN_TINT,
+	];
 	const f = (lum(base) / Math.max(lum(mix), 1e-6)) ** (1 / 2.2);
-	return mix.map((v) => Math.max(0, Math.min(255, Math.round(v * f))));
+	const clampa = (v: number) => Math.max(0, Math.min(255, Math.round(v * f)));
+	return [clampa(mix[0]), clampa(mix[1]), clampa(mix[2])];
 };
-const rgbOf = (ansi: string | undefined): number[] | undefined => {
+const rgbOf = (ansi: string | undefined): Rgb3 | undefined => {
 	const m = /[34]8;2;(\d+);(\d+);(\d+)/.exec(ansi ?? "");
 	return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : undefined;
 };
@@ -206,8 +213,9 @@ const safe = <T>(f: () => T): T | undefined => {
 };
 /** Pintor de fundo do estado. Sem cor no tema devolve o texto; aviso sem truecolor cai no fundo neutro. */
 export const estadoBg = (e: Estado, theme: EstadoTheme): ((s: string) => string) => {
-	if (!theme.bg) return (s) => s;
-	const bg = (c: string, s: string) => theme.bg!(c, s); // método do Theme: precisa do `this`
+	const bgMetodo = theme.bg;
+	if (!bgMetodo) return (s) => s;
+	const bg = (c: string, s: string) => bgMetodo.call(theme, c, s); // método do Theme: precisa do `this`
 	const name = ESTADO[e].bg;
 	if (name) return (s) => bg(name, s);
 	const [base, warn] = [
@@ -259,7 +267,9 @@ export const marcaUsuario = (
 	// Corte por colunas: o maior prefixo que cabe em `teto`.
 	let fimCol = 0;
 	for (let i = 0, cols = 0; i < plano.length; ) {
-		const cp = String.fromCodePoint(plano.codePointAt(i)!);
+		const cpv = plano.codePointAt(i);
+		if (cpv === undefined) break; // i < plano.length: não acontece
+		const cp = String.fromCodePoint(cpv);
 		cols += medir(cp);
 		if (cols > teto) break;
 		i += cp.length;
@@ -284,12 +294,14 @@ function coluna(texto: string, teto: number, medir: Medir): string {
 		.flatMap((l) => {
 			if (cerca !== null) {
 				const f = FECHA_CERCA.exec(l);
-				if (f && f[1]![0] === cerca.char && f[1]!.length >= cerca.len) cerca = null;
+				const fseq = f?.[1] ?? ""; // grupo obrigatório da regex
+				if (f && fseq.charAt(0) === cerca.char && fseq.length >= cerca.len) cerca = null;
 				return [l];
 			}
 			const a = ABRE_CERCA.exec(l);
-			if (a && (a[1]![0] === "~" || !a[2]!.includes("`"))) {
-				cerca = { char: a[1]![0]!, len: a[1]!.length };
+			const [, seq = "", restoCerca = ""] = a ?? []; // grupos obrigatórios da regex
+			if (a && (seq.charAt(0) === "~" || !restoCerca.includes("`"))) {
+				cerca = { char: seq.charAt(0), len: seq.length };
 				return [l];
 			}
 			if (BLOCO_MD.test(l) || medir(l) <= teto) return [l];

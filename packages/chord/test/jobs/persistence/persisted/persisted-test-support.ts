@@ -63,16 +63,17 @@ type ImportArgs = { readonly path: string };
 export type ImportResult = { readonly count: number };
 export type ImportOutcome = Outcome<ImportArgs, ImportResult, { done: number }>;
 
-let directory: string | undefined;
+// Every directory created, so a test calling `storeFile()` twice leaks none.
+const directories: string[] = [];
 
 afterEach(async () => {
-	if (directory !== undefined) await rm(directory, { recursive: true, force: true });
-	directory = undefined;
+	for (const directory of directories.splice(0)) await rm(directory, { recursive: true, force: true });
 });
 
 /** A store file opened by `open()` again after each crash or close. */
 export async function storeFile() {
-	directory = await mkdtemp(join(tmpdir(), "chord-jobs-"));
+	const directory = await mkdtemp(join(tmpdir(), "chord-jobs-"));
+	directories.push(directory);
 	const path = join(directory, "store.sqlite");
 	return async () => await openStore(sqliteBackend(await openNodeSqliteDatabase(path)), context);
 }

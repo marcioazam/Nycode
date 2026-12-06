@@ -429,6 +429,13 @@ export default function questionnaire(nycode: ExtensionAPI) {
 				};
 			});
 
+			if (result === undefined) {
+				return {
+					content: [{ type: "text", text: "User cancelled the questionnaire" }],
+					details: { questions, answers: [], cancelled: true },
+				};
+			}
+
 			if (result.cancelled) {
 				return {
 					content: [{ type: "text", text: "User cancelled the questionnaire" }],

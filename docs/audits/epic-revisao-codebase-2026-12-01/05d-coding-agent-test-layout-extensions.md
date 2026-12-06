@@ -854,3 +854,10 @@ Nenhum até agora.
 - **Não toquei** nos testes de extensão que ficaram fora da minha lista e têm dono em outra lane: `test/mcp-manager-view.test.ts`, `test/mcp-oauth-refresh.test.ts`, `test/mcp-oauth-store.test.ts`, `test/codemode-renderer.test.ts`, `test/codemode-worker-config.test.ts`. Pela regra do espelho, o destino natural é `test/extensions/mcp/**` e `test/extensions/codemode/**`; como `mcp/` já tem 7 de 7 arquivos diretos, os de `mcp-*` teriam de ir para subdiretórios (por exemplo `mcp/oauth/`).
 - **Não mudei** nenhuma asserção, nome de teste ou lógica. Os 10 arquivos que o biome reformatou (`_shared/`) não mudaram de lógica; as únicas edições à mão estão listadas em "Depois do último lote".
 - **Risco aberto**: as lanes L05C e L05E também aplicam mapas, e a ferramenta reescreve imports no repositório inteiro; um arquivo meu pode mudar sob os pés. A prova final foi rodada depois do último lote meu, com `0 differences`; rodar de novo no fim da integração custa uma rodada de 5 a 8 minutos.
+
+## Fechamento (2026-12-05)
+
+Ripples de doc aplicadas: `docs/research/2026-12-02-observabilidade-sota.md:162` agora cita
+`packages/coding-agent/test/extensions/diagnostics/`; `apps/p2/docs/mcp-durable.md:389-390` cita
+`test/extensions/mcp/oauth/oauth-refresh.test.ts`, `test/extensions/mcp/cli/mcp-command.test.ts` e
+`test/extensions/mcp/mcp-extension/` (o arquivo único virou diretório na divisão). Status: corrigido.

@@ -8,7 +8,7 @@
 
 | ID | Sev. | Arquivo | Achado | Estado |
 | --- | --- | --- | --- | --- |
-| U02-EXT45-001 | baixa | `rpc/server/extension-ui-bridge.ts:211` | `custom()` devolve `undefined as never`: o chamador de `ctx.ui.custom<T>()` recebe `undefined` tipado como `T` no modo RPC | registrado; vem do upstream, e a extensão que chama `custom` já precisa tratar a falta de UI |
+| U02-EXT45-001 | baixa | `rpc/server/extension-ui-bridge.ts:211` | `custom()` devolve `undefined as never`: o chamador de `ctx.ui.custom<T>()` recebe `undefined` tipado como `T` no modo RPC | corrigido: `ExtensionUIContext.custom` declarado `Promise<T \| undefined>` (`core/extensions/types/ui-context.ts:141-162`); RPC e `no-op-ui` devolvem `undefined` sem cast; chamadores ajustados para cancelamento/indisponibilidade; teste "resolves custom UI as unavailable without sending a request" |
 
 ## Superfícies verificadas
 
@@ -18,7 +18,7 @@
 
 ## Tipagem estrita (ADR-0037)
 
-Nenhum `any` nem `!`; um `as never` (U02-EXT45-001).
+Nenhum `any` nem `!`; o `as never` de U02-EXT45-001 foi removido na lane de fechamento.
 
 ## O que não foi feito e por quê
 

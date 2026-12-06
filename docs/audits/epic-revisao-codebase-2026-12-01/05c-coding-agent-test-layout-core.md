@@ -641,3 +641,10 @@ Nenhum.
 - 2026-12-02 21:20: lote `settings` aplicado (8 movimentos, 12 literais). tsc limpo; Vitest `0 differences` (286/0/0).
 - 2026-12-02 21:35: lote `misc` aplicado (47 movimentos, 206 literais). Corrigido à mão: `core/http/ssl-cert-file.test.ts:9` (`join(import.meta.dirname, "fixtures", "tls")` -> `"../../fixtures", "tls"`). Auditoria de literais de dado: nenhum falso positivo novo. tsc limpo; Vitest `0 differences` (477/0/2). Todos os 9 lotes aplicados (229 movimentos; 4 arquivos já estavam no lugar). Próximo: remover diretórios vazios, estrutura, biome, check-ts-relative-imports, check-path-fragments, rodada final e compare.
 - 2026-12-02 22:05: fim. Diretórios esvaziados já removidos pelo `git mv`. Estrutura sem `over-7-code-files` em `test/core`; `check-ts-relative-imports` ok; biome `--write` em `test/core` (14 arquivos, só quebra de linha de import) e limpo; `check-path-fragments` com 1 STALE explicado; tsc limpo; rodada final `L05C-after.tsv` e `compare`: `0 differences` (3821/3/21 antes e depois). Status: completo.
+
+## Fechamento (2026-12-05)
+
+Ripples de doc aplicadas: as 6 referências `test/harness/...` de `docs/migration/nycode-core/03-mapa-de-migracao.md`
+(:94, :101, :103, :106, :107, :108) e a de `docs/migration/nycode-core/12-checklist-mestre.md:134` agora apontam para os
+caminhos reais (`test/core/...`, `test/extensions/claude-rules/context-files.test.ts`), exatamente os alvos já
+planejados na tabela acima. Status: corrigido.

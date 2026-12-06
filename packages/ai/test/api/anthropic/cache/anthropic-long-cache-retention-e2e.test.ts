@@ -1,73 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { getEnvApiKey } from "../../../../src/compat/env-api-keys.ts";
-import { type BuiltinProvider, complete, getModels, getProviders } from "../../../../src/compat.ts";
-import type { Api, KnownProvider, Model } from "../../../../src/types/model-types.ts";
+import { type BuiltinProvider, complete } from "../../../../src/compat.ts";
+import type { Model } from "../../../../src/types/model-types.ts";
 import type { ProviderStreamOptions } from "../../../../src/types/request-options.ts";
-import { resolveApiKey } from "../../../live-credentials/auth-json.ts";
+import { collectAnthropicMessagesCases, selectOneCasePerProvider } from "../../api-test-support.ts";
 
-const githubCopilotToken = await resolveApiKey("github-copilot");
-
-interface AnthropicLongCacheRetentionE2ECase {
-	name: string;
-	provider: BuiltinProvider;
-	model: Model<"anthropic-messages">;
-	apiKey: string | undefined;
-}
-
-function getE2EApiKey(provider: KnownProvider): string | undefined {
-	if (provider === "github-copilot") {
-		return githubCopilotToken;
-	}
-	return getEnvApiKey(provider);
-}
-
-function getAnthropicMessagesModels(provider: BuiltinProvider): Model<"anthropic-messages">[] {
-	const models = getModels(provider) as Model<Api>[];
-	return models.filter((model) => model.api === "anthropic-messages") as Model<"anthropic-messages">[];
-}
-
-const anthropicMessagesCases: AnthropicLongCacheRetentionE2ECase[] = getProviders().flatMap((provider) =>
-	getAnthropicMessagesModels(provider).map((model) => ({
-		name: `${provider}/${model.id}`,
-		provider,
-		model,
-		apiKey: getE2EApiKey(provider),
-	})),
-);
-
-function getProbePriority(model: Model<"anthropic-messages">): number {
-	const modelId = model.id.toLowerCase();
-	const cost = model.cost.input + model.cost.output;
-	let priority = cost;
-
-	if (modelId.includes("haiku") && (modelId.includes("4-5") || modelId.includes("4.5"))) {
-		priority -= 1000;
-	} else if (modelId.includes("sonnet") && (modelId.includes("4-") || modelId.includes("4."))) {
-		priority -= 750;
-	} else if (modelId.includes("claude") && (modelId.includes("4-") || modelId.includes("4."))) {
-		priority -= 500;
-	}
-
-	return priority;
-}
-
-function selectOneCasePerProvider(cases: AnthropicLongCacheRetentionE2ECase[]): AnthropicLongCacheRetentionE2ECase[] {
-	const byProvider = new Map<BuiltinProvider, AnthropicLongCacheRetentionE2ECase[]>();
-	for (const testCase of cases) {
-		const providerCases = byProvider.get(testCase.provider) ?? [];
-		providerCases.push(testCase);
-		byProvider.set(testCase.provider, providerCases);
-	}
-
-	return Array.from(byProvider.values()).flatMap((providerCases) => {
-		const [best] = providerCases.sort(
-			(a, b) => getProbePriority(a.model) - getProbePriority(b.model) || a.model.id.localeCompare(b.model.id),
-		);
-		return best ? [best] : [];
-	});
-}
-
-const probeCases = selectOneCasePerProvider(anthropicMessagesCases);
+const probeCases = selectOneCasePerProvider(await collectAnthropicMessagesCases());
 
 function withLongCacheRetention(model: Model<"anthropic-messages">): Model<"anthropic-messages"> {
 	return {

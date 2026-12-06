@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 /** The tools that name a file Nycode acts on. */
 const FILE_TOOLS: ReadonlySet<string> = new Set(["read", "edit", "write", "notebook_edit"]);
 
-/** The spaces Nycode folds to a plain one before resolving (Nycode dist/utils/paths). */
+/** The spaces Nycode folds to a plain one before resolving (`src/fs/paths.ts`). */
 const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
 
 /** `target` as Nycode's file tools read it before resolving against cwd: a leading @ (which

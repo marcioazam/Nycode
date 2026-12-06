@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- Store rows, schema types, write conditions and expressions read only own properties, so a column named like an `Object.prototype` member (`constructor`, `toString`) is no longer resolved through the prototype; `{ json }` values in write expressions must be canonical JSON
 - Host data operations (export, import, delete) refuse a closed host instead of writing to a store that may already serve another host
 - A reload no longer throws when an object's fate starts after plugin code of an earlier fate released its last reference: it reports the object `ended`
 - An admission `allow` value with no canonical JSON (a BigInt, a cycle) breaks the decision instead of leaving an unhandled rejection

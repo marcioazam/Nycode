@@ -138,7 +138,7 @@ export interface ExtensionUIContext {
 	/** Set the terminal window/tab title. */
 	setTitle(title: string): void;
 
-	/** Show a custom component with keyboard focus. */
+	/** Show a custom component with keyboard focus. Undefined means the host has no terminal UI for it. */
 	custom<T>(
 		factory: (
 			tui: TUI,
@@ -159,7 +159,7 @@ export interface ExtensionUIContext {
 			 */
 			blocked?: { kind: NonNullable<ProgramStatus["kind"]>; message: string };
 		},
-	): Promise<T>;
+	): Promise<T | undefined>;
 
 	/** Paste text into the editor, triggering paste handling (collapse for large content). */
 	pasteToEditor(text: string): void;

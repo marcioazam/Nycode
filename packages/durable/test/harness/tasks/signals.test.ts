@@ -1,7 +1,4 @@
 // Signals and the wakes of parked tasks: delivery results, sleeps on signals and deadlines, `any` waits, kept wakes.
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { JsonValue } from "@nycode/chord/json";
 import {
 	defineSignal,
@@ -15,11 +12,17 @@ import {
 	type WakeReason,
 } from "@nycode/durable";
 import { bigint, bytes, int, obj, str } from "@nycode/schema";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../../../src/storage/sqlite/node.ts";
 import { commitWrites } from "../../../src/testing/storage/commit-writes.ts";
+import { sqliteTempPath } from "../../support/harness-support.ts";
 import { ControlledStorage, context } from "../../support/session-support.ts";
+
 import { aborted, abortedWith, completed, eventually, openTasks } from "../../support/task-support.ts";
+
+function sqlitePath(): Promise<string> {
+	return sqliteTempPath();
+}
 
 const Answer = defineSignal({ name: "test.answer", version: 1, schema: obj({ text: str() }) });
 
@@ -67,19 +70,6 @@ async function statusOf(harness: Awaited<ReturnType<typeof openTasks>>["harness"
 /** The wake of a `pending` or `running` state. */
 function wakeOf(state: TaskState<unknown, unknown> | undefined): WakeReason | undefined {
 	return state?.status === "pending" || state?.status === "running" ? state.wake : undefined;
-}
-
-const directories = new Set<string>();
-
-afterEach(async () => {
-	for (const directory of directories) await rm(directory, { recursive: true, force: true });
-	directories.clear();
-});
-
-async function sqlitePath(): Promise<string> {
-	const directory = await mkdtemp(join(tmpdir(), "nycode-durable-signals-"));
-	directories.add(directory);
-	return join(directory, "session.sqlite");
 }
 
 describe("defineSignal", () => {

@@ -1,3 +1,4 @@
+import { createContext, Script } from "node:vm";
 import { fuzzyMatch } from "@nycode/tui";
 import type { SessionInfo } from "../../../../core/session/session-manager.ts";
 
@@ -94,10 +95,37 @@ function matchPhraseToken(session: SessionInfo, phrase: string): number | undefi
 	return undefined;
 }
 
+const REGEX_MATCH_TIMEOUT_MS = 20;
+const REGEX_MATCH_SCRIPT = new Script(
+	"(name && regex.test(name)) ? 'name' : (regex.test(id) || regex.test(messages) || regex.test(cwd)) ? 'text' : undefined",
+);
+const regexMatchSandbox: {
+	regex?: RegExp;
+	name?: string | undefined;
+	id?: string;
+	messages?: string;
+	cwd?: string;
+} = {};
+const regexMatchContext = createContext(regexMatchSandbox);
+const timedOutRegexes = new WeakSet<RegExp>();
+
 function matchRegex(session: SessionInfo, regex: RegExp): number | undefined {
-	if (session.name && regex.test(session.name)) return tierScore(TIER_NAME);
-	if (regex.test(session.id) || regex.test(session.allMessagesText) || regex.test(session.cwd)) {
-		return tierScore(TIER_TEXT);
+	if (timedOutRegexes.has(regex)) return undefined;
+	try {
+		// User regexes run on megabytes of transcript text on the TUI thread. vm's timeout is the only synchronous
+		// interruption V8 offers; a pattern past its budget is treated as non-matching instead of freezing the selector.
+		regexMatchSandbox.regex = regex;
+		regexMatchSandbox.name = session.name;
+		regexMatchSandbox.id = session.id;
+		regexMatchSandbox.messages = session.allMessagesText;
+		regexMatchSandbox.cwd = session.cwd;
+		const matched = REGEX_MATCH_SCRIPT.runInContext(regexMatchContext, { timeout: REGEX_MATCH_TIMEOUT_MS });
+		if (matched === "name") return tierScore(TIER_NAME);
+		if (matched === "text") return tierScore(TIER_TEXT);
+	} catch (error) {
+		// Invalid execution here means the user's pattern was too costly; fail closed for this session. Once one
+		// session times out, skip the pattern everywhere instead of paying the budget again for every session.
+		if ((error as NodeJS.ErrnoException).code === "ERR_SCRIPT_EXECUTION_TIMEOUT") timedOutRegexes.add(regex);
 	}
 	return undefined;
 }

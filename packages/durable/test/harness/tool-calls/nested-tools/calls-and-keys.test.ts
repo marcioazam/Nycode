@@ -26,7 +26,7 @@ import {
 	viewHistory,
 } from "../../../support/live-support.ts";
 import { context } from "../../../support/session-support.ts";
-import { aborted, deferred } from "../../../support/task-support.ts";
+import { aborted, deferred, writeTaskRecord } from "../../../support/task-support.ts";
 import {
 	call,
 	DONE,
@@ -104,7 +104,7 @@ describe("nested tool calls", () => {
 		await started.promise;
 		await harness.commit(async (tx) => {
 			const record = (await tx.task(caller!))!;
-			(tx as unknown as { setTask(value: unknown): void }).setTask({ ...record, abortRequested: true });
+			writeTaskRecord(tx, { ...record, abortRequested: true });
 		}, context);
 		marked.resolve();
 		await submission.wait(context);

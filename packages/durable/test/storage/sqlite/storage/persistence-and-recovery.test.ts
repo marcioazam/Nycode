@@ -34,7 +34,7 @@ import {
 	tempDirectories,
 } from "./storage-test-support.ts";
 
-describe("Pico SqliteStorage", () => {
+describe("Durable SqliteStorage", () => {
 	it("persists records, sequence allocation, and global ID allocation across reopen", async () => {
 		const { storage, path } = await createSqliteStorage();
 		expect(await createRoot(storage)).toBe(1);

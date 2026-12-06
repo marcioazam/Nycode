@@ -131,7 +131,7 @@ Identificador: `C-F<fase>-<n>`. A coluna "prova" diz o que tem de ser observado.
 - [x] C-F8-07 Nenhum texto embarcado cita `~/.pi`, `$CLAUDE_CONFIG_DIR` ou `claude-home`. Prova: `check-refs.py` e busca.
 - [x] C-F8-08 Hooks fase A: `guard.py`, `graph_context.py`, `hook-dispatch.sh` registrados por padrão; `test_guard.py`, fuzz e demais testes Python verdes.
 - [x] C-F8-09 Linha de status embarcada; 4 testes do HUD verdes.
-- [x] C-F8-10 `/bypass` e o atalho no motor de permissão (K11). Prova: `test/harness/permissions/bypass-command.test.ts`; evidência F8.
+- [x] C-F8-10 `/bypass` e o atalho no motor de permissão (K11). Prova: `test/core/permissions/bypass-command.test.ts`; evidência F8.
 - [x] C-F8-11 Hooks fase B: motor nativo com o mesmo veredito que `guard.py` em 100% do corpus e do fuzz. Prova: relatório do teste diferencial.
 - [x] C-F8-12 Falha do motor de permissão nega a chamada. Prova: teste de falha (`gate.test.ts`, "denies the call when the engine itself fails").
 - [x] C-F8-13 Revisão de segurança de F8 concluída.

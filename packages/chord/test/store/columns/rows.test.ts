@@ -78,12 +78,34 @@ describe("keys", () => {
 		expect(() => T.rows.key({ id: "a", n: 1 }, "get")).toThrow('unknown column "n"');
 		expect(() => T.rows.key({ id: 1 }, "get")).toThrow(args);
 	});
+
+	// U07-CH21-001: a key column read off the prototype chain is no key column.
+	it("reads a key's own fields only: inherited values and Object.prototype members are absent", () => {
+		const inherited = Object.create({ id: "inherited" }) as { readonly id?: string };
+		expect(() => T.rows.key(inherited, "get")).toThrow("is missing");
+		const Keys = defineTable("k", { version: 1, columns: { constructor: str(), x: int() }, key: ["constructor"] });
+		expect(() => Keys.rows.key({}, "get")).toThrow("is missing");
+		expect(Keys.rows.key({ constructor: "c" }, "get").params).toEqual(["c"]);
+	});
 });
 
 describe("decoding", () => {
 	it("reads booleans, leaves NULL opt columns absent and parses json cells", () => {
 		const row = T.rows.decode({ id: "a", n: 1, x: 2, b: 0, note: null, meta: '{"a":1}', meta$v: 2 }, context);
 		expect(row).toEqual({ id: "a", n: 1, x: 2, b: false, meta: { a: 1 } });
+	});
+
+	// U07-CH21-001: an absent column named like an Object.prototype member decodes as absent, not inherited.
+	it("decodes an absent column named like an Object.prototype member as absent", () => {
+		const Vehicles = defineTable("vehicles", {
+			version: 1,
+			columns: { id: str(), constructor: opt(str()) },
+			key: ["id"],
+		});
+		const row = Vehicles.rows.decode({ id: "a" }, context);
+		expect(row).toEqual({ id: "a" });
+		expect(Object.hasOwn(row, "constructor")).toBe(false);
+		expect(Vehicles.rows.decode({ id: "a", constructor: "Ford" }, context)).toEqual({ id: "a", constructor: "Ford" });
 	});
 
 	it("refuses a json cell of a newer version", () => {

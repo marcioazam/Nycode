@@ -725,7 +725,7 @@ export default function (nycode: ExtensionAPI) {
 		try {
 			const sm = ctx.sessionManager;
 			const src = () => ({ branch: sm.getBranch(), sessionDir: sm.getSessionDir() });
-			const chosen: string | undefined = await ctx.ui.custom(
+			const chosen: string | undefined = await ctx.ui.custom<string | undefined>(
 				(t, theme, _kb, done) =>
 					new PromptHistory(
 						theme,

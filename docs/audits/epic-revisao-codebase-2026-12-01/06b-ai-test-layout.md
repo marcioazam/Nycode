@@ -194,8 +194,10 @@ Mapas completos, legíveis por máquina (`old<TAB>new`, caminhos do repositório
   `join(__dirname, "data", "x")` (caminho em segmentos). Nesta lane isso pegou 9 arquivos: os três `*-model-generation`
   (falharam: 8 testes, corrigidos), `models-entry`, `lazy-module-load`, `images`, `stream`, `image-tool-result` e
   `openai-responses-tool-result-images`. O `rg` de `import.meta|"\.\."|__dirname` antes de cada lote os achou todos.
-- L06B-005 (informativo) `google-thinking-disable.test.ts` tem blocos "Anthropic thinking disable E2E" e "Google Vertex"
-  no mesmo arquivo; `anthropic-thinking-disable.test.ts` tem o seu: possível duplicação para a fase 2 de F2-A/F2-E.
+- L06B-005 `google-thinking-disable.test.ts` tem blocos "Anthropic thinking disable E2E" e "Google Vertex"
+  no mesmo arquivo; `anthropic-thinking-disable.test.ts` tem o seu. Corrigido em 2026-12-05: o harness duplicado
+  (`makeContext`/`countPongs`/`runWithoutReasoning`) virou `makeThinkingDisabledContext`, `countPongs` e
+  `runWithoutReasoning` em `test/api/api-test-support.ts:96,110,114`, importado pelos dois arquivos.
 
 ## Estrutura
 

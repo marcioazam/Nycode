@@ -359,6 +359,12 @@ export const stream: StreamFunction<"openai-completions", OpenAICompletionsOptio
 					output.rawStopReason = choice.finish_reason;
 					const finishReasonResult = mapStopReason(choice.finish_reason);
 					output.stopReason = finishReasonResult.stopReason;
+					const hasToolCalls =
+						output.content.some((block) => block.type === "toolCall") ||
+						(choice.delta?.tool_calls?.length ?? 0) > 0;
+					if (hasToolCalls && output.stopReason === "stop") {
+						output.stopReason = "toolUse";
+					}
 					if (finishReasonResult.errorMessage) {
 						output.errorMessage = finishReasonResult.errorMessage;
 					}

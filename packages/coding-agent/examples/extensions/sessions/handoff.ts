@@ -190,6 +190,11 @@ export default function (nycode: ExtensionAPI) {
 				return loader;
 			});
 
+			if (result === undefined) {
+				ctx.ui.notify("Cancelled", "info");
+				return;
+			}
+
 			switch (result.kind) {
 				case "aborted":
 					ctx.ui.notify("Cancelled", "info");

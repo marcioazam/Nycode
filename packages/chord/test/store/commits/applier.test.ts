@@ -144,3 +144,119 @@ describe("applied writes", () => {
 		});
 	});
 });
+
+describe("columns named like Object.prototype members", () => {
+	// `as const`: a literal property named `constructor` gets no contextual type from the index signature.
+	const scalar = {
+		kind: "table",
+		table: TABLE,
+		version: 1,
+		state: "ready",
+		columns: { id: { type: "str" }, constructor: { type: "str", optional: true } },
+		key: ["id"],
+		fingerprint: "t",
+	} as const as StoreWrite;
+	const jsonTable = {
+		kind: "table",
+		table: TABLE,
+		version: 1,
+		state: "ready",
+		columns: { id: { type: "str" }, constructor: { type: "json", optional: true, version: 1, fingerprint: "f" } },
+		key: ["id"],
+		fingerprint: "t",
+	} as const as StoreWrite;
+
+	// U07-CH21-004: an absent opt cell read off the prototype chain is no value.
+	it("applies a put without an opt column named like an Object.prototype member as NULL", async () => {
+		const rows = await applied(scalar, { kind: "put", table: TABLE, row: { id: "a" }, version: 1, columns: {} });
+		expect(rows).toEqual([{ id: "a", constructor: null, $v: 1 }]);
+	});
+
+	// U07-CH21-004: the version of a json cell named like an Object.prototype member is own or absent.
+	it("checks the recorded version of a json cell as an own field of the write", async () => {
+		const put = { kind: "put", table: TABLE, row: { id: "a", constructor: { x: 1 } }, version: 1 } as const;
+		expect(await rejection(applied(jsonTable, { ...put, columns: {} }))).toMatchObject({
+			code: "invalid",
+			message: expect.stringContaining("no readable version"),
+		});
+		const rows = await applied(jsonTable, { ...put, columns: { constructor: 1 } });
+		expect(rows).toEqual([{ id: "a", constructor: '{"x":1}', constructor$v: 1, $v: 1 }]);
+	});
+
+	// U07-CH21-004: a clear carries no version stamp; the column's own version is none of the prototype's business.
+	it("applies an update clearing a json column named like an Object.prototype member", async () => {
+		const rows = await applied(
+			jsonTable,
+			{
+				kind: "put",
+				table: TABLE,
+				row: { id: "a", constructor: { x: 1 } },
+				version: 1,
+				columns: { constructor: 1 },
+			},
+			{
+				kind: "update",
+				table: TABLE,
+				key: { id: "a" },
+				set: { constructor: null },
+				columns: {},
+				count: 1,
+			},
+		);
+		expect(rows).toEqual([{ id: "a", constructor: null, constructor$v: null, $v: 1 }]);
+	});
+
+	// U07-CH21-003: a condition over a column the table lacks is malformed, even named like a prototype member.
+	it("refuses a condition over a column named like an Object.prototype member the table lacks", async () => {
+		const write: StoreWrite = {
+			kind: "updateWhere",
+			table: TABLE,
+			where: { eq: ["constructor", "x"] },
+			set: { note: "x" },
+			columns: {},
+			count: 0,
+		};
+		expect(await rejection(applied(table, write))).toMatchObject({
+			code: "invalid",
+			message: expect.stringContaining("malformed condition"),
+		});
+	});
+});
+
+// U07-CH21-004: a `{json: ...}` expression carries canonical JSON only.
+describe("json expressions in recorded sets", () => {
+	it("refuses a json expression of undefined, a cycle or a BigInt", async () => {
+		const update = (value: unknown): StoreWrite => ({
+			kind: "update",
+			table: TABLE,
+			key: { id: "a" },
+			set: { note: { json: value } as never },
+			columns: {},
+			count: 1,
+		});
+		const cycle: { self?: unknown } = {};
+		cycle.self = cycle;
+		for (const write of [update(undefined), update(cycle), update({ a: 1n })]) {
+			expect(await rejection(applied(table, write))).toMatchObject({
+				code: "invalid",
+				message: expect.stringContaining("malformed expression"),
+			});
+		}
+	});
+
+	it("applies a json expression of canonical JSON", async () => {
+		const rows = await applied(
+			table,
+			{ kind: "put", table: TABLE, row: { id: "a", done: false }, version: 1, columns: {} },
+			{
+				kind: "update",
+				table: TABLE,
+				key: { id: "a" },
+				set: { note: { json: null } as never, done: true },
+				columns: {},
+				count: 1,
+			},
+		);
+		expect(rows).toEqual([{ id: "a", done: 1, note: "null", meta: null, meta$v: null, $v: 1 }]);
+	});
+});

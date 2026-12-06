@@ -198,8 +198,10 @@ function versionsOf(
 	const versions = new Map<string, number>();
 	for (const [name, column] of Object.entries(record.columns)) {
 		if (column.type !== "json" || !Object.hasOwn(write.set, name)) continue;
-		// A clear stamps `NULL` whatever the version; a value stamps its recorded version.
-		const version = write.columns[name] ?? column.version!;
+		// A clear stamps `NULL` whatever the version; a value stamps its recorded version. The stamp is an own
+		// field of the write: a column named like an `Object.prototype` member inherits nothing.
+		const stamped = Object.hasOwn(write.columns, name) ? write.columns[name] : undefined;
+		const version = stamped ?? column.version!;
 		if (!Number.isSafeInteger(version) || version < 1 || version > column.version!) {
 			throw invalid("args", `${what}: no readable version for ${JSON.stringify(name)}`);
 		}
@@ -224,9 +226,10 @@ function checkWhere(record: TableRecord, node: unknown, what: string): asserts n
 	const [[op, operand]] = Object.entries(node) as [[string, unknown]];
 	const column = (name: unknown): void => {
 		if (name === ROW_VERSION) return;
-		if (typeof name !== "string" || record.columns[name] === undefined || record.columns[name]!.type === "json") {
-			refuse();
-		}
+		// Own recorded columns only: a name the table lacks is refused, even an `Object.prototype` member's.
+		const recorded =
+			typeof name === "string" && Object.hasOwn(record.columns, name) ? record.columns[name] : undefined;
+		if (recorded === undefined || recorded.type === "json") refuse();
 	};
 	if (op === "and" || op === "or") {
 		if (!Array.isArray(operand)) return refuse();
@@ -256,7 +259,17 @@ function checkExpr(record: TableRecord, node: unknown, what: string): asserts no
 		if (typeof operand !== "string" || !Object.hasOwn(record.columns, operand)) refuse();
 		return;
 	}
-	if (op === "json") return;
+	if (op === "json") {
+		// A `{json: ...}` literal carries canonical JSON only: serializable, never `undefined` (which is no JSON).
+		let canonical = true;
+		try {
+			canonical = JSON.stringify(operand) !== undefined;
+		} catch {
+			canonical = false;
+		}
+		if (!canonical) refuse();
+		return;
+	}
 	if (!Array.isArray(operand)) return refuse();
 	if ((OPERATIONS as readonly string[]).includes(op) && operand.length === 2) {
 		for (const each of operand) checkExpr(record, each, what);
@@ -405,7 +418,8 @@ function putParams(
 	const cells = new Map<string, SqliteValue>();
 	for (const [name, column] of Object.entries(record.columns)) {
 		const where = `${what}: column ${JSON.stringify(name)}`;
-		const value = row[name];
+		// Own fields only: a cell named like an `Object.prototype` member absent from the row is `NULL`.
+		const value = Object.hasOwn(row, name) ? row[name] : undefined;
 		// A row has no explicit `null`: an absent field is `NULL`; a `json(...)` cell's `null` is the JSON value.
 		if (column.type === "json" ? !Object.hasOwn(row, name) : value === undefined) {
 			if (!column.optional) throw invalid("args", `${where} is missing`);
@@ -416,7 +430,7 @@ function putParams(
 			cells.set(name, toSqlite(checkScalar(column.type, value, where)));
 			continue;
 		}
-		const version = versions[name];
+		const version = Object.hasOwn(versions, name) ? versions[name] : undefined;
 		if (version === undefined || version > column.version!) throw invalid("args", `${where}: no readable version`);
 		cells.set(name, json(value, where));
 		cells.set(versionColumn(name), version);

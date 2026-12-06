@@ -47,7 +47,7 @@ if ((${#staged[@]} > 0)); then
       ;;
     esac
     case "$file" in
-    packages/ai/* | packages/web-ui/* | package.json | package-lock.json)
+    packages/ai/* | package.json | package-lock.json)
       need_browser=1
       ;;
     esac

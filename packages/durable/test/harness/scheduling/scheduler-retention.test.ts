@@ -8,7 +8,15 @@ import { afterEach, describe, expect, it } from "vitest";
 import { SCHEDULER_INDEX_SIZES } from "../../../src/harness/harness.ts";
 import { openNodeSqliteStorage } from "../../../src/storage/sqlite/node.ts";
 import { context } from "../../support/session-support.ts";
-import { aborted, type Deferred, deferred, eventually, openTasks, settled } from "../../support/task-support.ts";
+import {
+	aborted,
+	type Deferred,
+	deferred,
+	eventually,
+	openTasks,
+	settled,
+	writeTaskRecord,
+} from "../../support/task-support.ts";
 
 const gates = new Map<string, Deferred<void>>();
 function gate(name: string): Deferred<void> {
@@ -228,7 +236,7 @@ describe("scheduler retention", () => {
 		// Point the spawner at C, now that its ID is known.
 		await root.commit(async (tx) => {
 			const record = (await tx.task(tree.p))!;
-			(tx as unknown as { setTask(value: unknown): void }).setTask({
+			writeTaskRecord(tx, {
 				...record,
 				input: { name: "p", into: tree.c },
 			});
@@ -287,7 +295,7 @@ describe("scheduler retention", () => {
 		// P cancels; its live child keeps it holding.
 		await harness.commit(async (tx) => {
 			const record = (await tx.task(tree.p))!;
-			(tx as unknown as { setTask(value: unknown): void }).setTask({ ...record, abortRequested: true });
+			writeTaskRecord(tx, { ...record, abortRequested: true });
 		}, context);
 		await eventually(async () => (await harness.getTask(tree.keep, context))!.abortRequested);
 		const c = (await harness.conversation(tree.c, context))!;
@@ -367,7 +375,7 @@ describe("scheduler retention", () => {
 				{ name: "new" },
 				{ ownership: { kind: "conversation" }, conversationId: tree.c },
 			);
-			(tx as unknown as { setTask(value: unknown): void }).setTask({
+			writeTaskRecord(tx, {
 				...old,
 				state: { status: "terminal", outcome: { status: "completed", result: null } },
 			});
@@ -394,7 +402,7 @@ describe("scheduler retention", () => {
 		}, context);
 		await root.commit(async (tx) => {
 			const record = (await tx.task(tree.p))!;
-			(tx as unknown as { setTask(value: unknown): void }).setTask({ ...record, input: { into: tree.c } });
+			writeTaskRecord(tx, { ...record, input: { into: tree.c } });
 		}, context);
 		gate("b").resolve();
 		await harness.waitForTask(tree.b, context);
@@ -463,7 +471,7 @@ describe("scheduler retention", () => {
 		// P fails while its child runs: it holds the failed outcome, which is cancellation intent.
 		await harness.commit(async (tx) => {
 			const record = (await tx.task(tree.p))!;
-			(tx as unknown as { setTask(value: unknown): void }).setTask({
+			writeTaskRecord(tx, {
 				...record,
 				state: { status: "completing", outcome: { status: "failed", error: { message: "x" } } },
 			});

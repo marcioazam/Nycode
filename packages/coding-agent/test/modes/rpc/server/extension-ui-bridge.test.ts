@@ -84,4 +84,10 @@ describe("RPC extension UI bridge", () => {
 		await expect(select).resolves.toBeUndefined();
 		await expect(editor).resolves.toBeUndefined();
 	});
+
+	it("resolves custom UI as unavailable without sending a request", async () => {
+		const { sent, ui } = setup();
+		await expect(ui.custom(() => ({ render: () => [], invalidate: () => {} }))).resolves.toBeUndefined();
+		expect(sent).toEqual([]);
+	});
 });

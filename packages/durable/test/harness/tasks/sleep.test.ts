@@ -1,6 +1,3 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import {
 	defineExtension,
 	defineTask,
@@ -10,22 +7,15 @@ import {
 	type TaskId,
 	type Wake,
 } from "@nycode/durable";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../../../src/storage/sqlite/node.ts";
+import { sqliteTempPath } from "../../support/harness-support.ts";
 import { context, flush } from "../../support/session-support.ts";
+
 import { aborted, abortedWith, completed, eventually, openTasks } from "../../support/task-support.ts";
 
-const directories = new Set<string>();
-
-afterEach(async () => {
-	for (const directory of directories) await rm(directory, { recursive: true, force: true });
-	directories.clear();
-});
-
-async function sqlitePath(): Promise<string> {
-	const directory = await mkdtemp(join(tmpdir(), "nycode-durable-sleep-"));
-	directories.add(directory);
-	return join(directory, "session.sqlite");
+function sqlitePath(): Promise<string> {
+	return sqliteTempPath();
 }
 
 type NapState = { phase: "start" } | { phase: "after"; slept: number };

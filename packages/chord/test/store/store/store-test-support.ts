@@ -50,15 +50,16 @@ export const BROKEN: StagedWrite = {
 		step.run("INSERT INTO no_such_table VALUES (1)").then(() => [{ kind: "document.retire", id: 0, revision: 0 }]),
 };
 
-let directory: string | undefined;
+// Every directory created, so a test calling `storePath()` twice leaks none.
+const directories: string[] = [];
 
 afterEach(async () => {
-	if (directory !== undefined) await rm(directory, { recursive: true, force: true });
-	directory = undefined;
+	for (const directory of directories.splice(0)) await rm(directory, { recursive: true, force: true });
 });
 
 /** A new store file in a temporary directory, removed after the test. */
 export async function storePath(): Promise<string> {
-	directory = await mkdtemp(join(tmpdir(), "chord-store-"));
+	const directory = await mkdtemp(join(tmpdir(), "chord-store-"));
+	directories.push(directory);
 	return join(directory, "store.sqlite");
 }

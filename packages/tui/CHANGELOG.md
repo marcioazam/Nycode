@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- A truncated extended SGR color (`38;5` or `38;2;R;G`) no longer has its color parameters reread as other attributes (blink, dim, background)
 - OSC 8 links refuse targets with control characters, over 8 KiB or with a scheme other than http, https, file or mailto (shown as plain text), and window titles drop bidi and zero-width characters and are capped at 240 characters
 - Bracketed paste handles the end marker split across input chunks and a paste that never ends, so pasted text can no longer be read as typed keystrokes
 - `Markdown` removes terminal control sequences (CSI, OSC, DCS, APC, PM, SOS) and control characters from its source, so text from a model or a tool cannot reach the terminal through a rendered line; only the `transform` option may add them

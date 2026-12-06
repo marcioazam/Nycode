@@ -3,6 +3,7 @@ import { getModel, streamSimple } from "../../../../src/compat.ts";
 import type { Model } from "../../../../src/types/model-types.ts";
 import type { SimpleStreamOptions } from "../../../../src/types/request-options.ts";
 import type { Context } from "../../../../src/types/tools-and-context.ts";
+import { countPongs, runWithoutReasoning } from "../../api-test-support.ts";
 
 interface AnthropicThinkingPayload {
 	thinking?: { type: string; budget_tokens?: number; display?: string };
@@ -48,67 +49,6 @@ async function capturePayload(
 	}
 
 	return capturedPayload;
-}
-
-interface RunResult {
-	thinkingEventCount: number;
-	thinkingCharCount: number;
-	text: string;
-	contentTypes: string[];
-}
-
-function makeE2EContext(): Context {
-	return {
-		systemPrompt: "You are a precise assistant. Follow the requested output format exactly.",
-		messages: [
-			{
-				role: "user",
-				content:
-					"Before replying, carefully solve 36863 * 5279 internally. Then reply with the word pong repeated exactly 40 times, separated by single spaces. Do not add any other text.",
-				timestamp: Date.now(),
-			},
-		],
-	};
-}
-
-function countPongs(text: string): number {
-	return text.match(/\bpong\b/gi)?.length ?? 0;
-}
-
-async function runWithoutReasoning(model: Model<"anthropic-messages">): Promise<RunResult> {
-	const s = streamSimple(model, makeE2EContext(), {
-		temperature: 0,
-		maxTokens: 160,
-	});
-
-	let thinkingEventCount = 0;
-	let thinkingCharCount = 0;
-
-	for await (const event of s) {
-		if (event.type === "thinking_start" || event.type === "thinking_end") {
-			thinkingEventCount += 1;
-		}
-		if (event.type === "thinking_delta") {
-			thinkingEventCount += 1;
-			thinkingCharCount += event.delta.length;
-		}
-	}
-
-	const response = await s.result();
-	expect(response.stopReason, response.errorMessage).toBe("stop");
-
-	const text = response.content
-		.filter((block) => block.type === "text")
-		.map((block) => block.text)
-		.join("")
-		.trim();
-
-	return {
-		thinkingEventCount,
-		thinkingCharCount,
-		text,
-		contentTypes: response.content.map((block) => block.type),
-	};
 }
 
 describe("Anthropic thinking disable payload", () => {

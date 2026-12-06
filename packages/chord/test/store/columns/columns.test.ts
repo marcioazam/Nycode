@@ -64,6 +64,13 @@ describe("column descriptors", () => {
 		expect(() => describeColumns(columns(int({ default: 1.5 })), "t")).toThrow("not a int value");
 		expect(() => describeColumns(columns(str({ default: "a\0" })), "t")).toThrow("NUL");
 	});
+
+	// U07-CH21-002: a type naming an Object.prototype member is no scalar type.
+	it("refuses a schema whose type names an Object.prototype member", () => {
+		for (const type of ["constructor", "toString", "hasOwnProperty", "valueOf"]) {
+			expect(() => describeColumns({ c: { type } as never }, "t")).toThrow("expected str()");
+		}
+	});
 });
 
 describe("row types", () => {

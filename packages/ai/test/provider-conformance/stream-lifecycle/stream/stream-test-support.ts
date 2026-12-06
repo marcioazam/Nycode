@@ -7,12 +7,12 @@ import { expect } from "vitest";
 import { complete, stream } from "../../../../src/compat.ts";
 import type { ImageContent, ToolResultMessage } from "../../../../src/types/messages.ts";
 import type { Api, Model } from "../../../../src/types/model-types.ts";
-import type { StreamOptions } from "../../../../src/types/request-options.ts";
+import type { ProviderStreamOptions } from "../../../../src/types/request-options.ts";
 import type { Context, Tool } from "../../../../src/types/tools-and-context.ts";
 import { StringEnum } from "../../../../src/utils/string-enum.ts";
 import { resolveApiKey } from "../../../live-credentials/auth-json.ts";
 
-export type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;
+export type StreamOptionsWithExtras = ProviderStreamOptions;
 
 // Narrow a possibly-undefined credential the test only runs with (skipIf guards the undefined case).
 export function must<T>(value: T | undefined, what: string): T {

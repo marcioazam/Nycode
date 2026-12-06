@@ -182,7 +182,7 @@ export interface NotifyUI {
 	custom?: <T>(
 		factory: (tui: { requestRender(): void }, theme: ThemeLike, keybindings: unknown, done: (v: T) => void) => Sheet,
 		options?: CustomOptions,
-	) => Promise<T>;
+	) => Promise<T | undefined>;
 	[MARK]?: boolean;
 }
 

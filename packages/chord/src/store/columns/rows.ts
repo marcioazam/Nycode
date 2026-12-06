@@ -125,7 +125,8 @@ export class RowCodec {
 		const params: SqliteValue[] = [];
 		const stored: { [column: string]: Scalar } = {};
 		for (const column of this.#key) {
-			const value = fields[column.name];
+			// The key's own field only: an inherited value, even named like an `Object.prototype` member, is absent.
+			const value = Object.hasOwn(fields, column.name) ? fields[column.name] : undefined;
 			const where = `${this.#table}: ${what}: key column "${column.name}"`;
 			if (value === undefined) throw invalid("args", `${where} is missing`);
 			const cell = encodeScalar(column, value, where);
@@ -142,7 +143,8 @@ export class RowCodec {
 	decode(stored: { readonly [column: string]: SqliteValue }, context: Context): { [column: string]: unknown } {
 		const row: { [column: string]: unknown } = {};
 		for (const column of this.#columns) {
-			const value = stored[column.name];
+			// Own cells only: a column named like an `Object.prototype` member absent from the row is `NULL`.
+			const value = Object.hasOwn(stored, column.name) ? stored[column.name] : undefined;
 			if (value === null || value === undefined) continue;
 			if (column.type === "json") {
 				const version = stored[versionColumn(column.name)] as number;

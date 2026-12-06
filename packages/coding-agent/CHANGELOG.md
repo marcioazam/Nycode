@@ -4,6 +4,7 @@
 
 ### Breaking Changes
 
+- `ExtensionUIContext.custom()` is typed `Promise<T | undefined>`: it already resolved `undefined` where the host has no terminal UI (RPC, print), and extensions must handle it (the `handoff` example now does)
 - The `showCacheMissNotices` setting is now `notices.cacheMisses`, following upstream
 
 ### Added
@@ -154,6 +155,9 @@
 
 ### Fixed
 
+- Headless ponytail alias commands wait for the run they started: a late `agent_settled` of the previous turn no longer releases them, and a run that starts and ends between two idle polls still does
+- A `re:` session search with catastrophic backtracking is bounded by a 20 ms budget and treated as non-matching instead of freezing the selector
+- Startup settings no longer load an untrusted project's `.nycode/settings.json` before the trust decision, so it cannot choose the session directory or bypass state
 - Fixed HTML export highlighting of the Lua/R builtin `pi`: the vendored highlight.js 11.9.0 is byte-identical to the release again, and the fork rename skips `/vendor/` paths.
 - Fixed Claude `type: "mcp_tool"` hooks always failing with "no MCP server connected" and the RPC `mcp_reconnect`/`mcp_toggle` commands having no live control: the mcp extension now registers the `mcp-call` seam and the `rpc-mcp-control` slot with its connection manager (H-065).
 - Fixed session loading: a line that parses but is not an entry (`123`, `[]`, an object without an id) no longer breaks the index or the leaf, and a cyclic `parentId` chain no longer hangs `evictColdPayloads` or `appendContextEdit`.

@@ -91,21 +91,21 @@ registro do mantenedor):
   nem atalho e que a lista sai pelo evento `pi-code:todos`.
 
 Todo arquivo removido cujo comportamento precisa continuar tem um teste no destino que o cobre. Exemplo: o teste de
-`no-context-files` vira `test/harness/extensions/claude-rules/context-files.test.ts` (regra E03), que prova que
+`no-context-files` vira `test/extensions/claude-rules/context-files.test.ts` (regra E03), que prova que
 `CLAUDE.md` do projeto não entra no contexto, agora sem a extensão de contorno.
 
 ### 2.4 O que é absorvido (32 arquivos; `pi-docs` passou a mover, D-36) e onde o comportamento passa a morar
 
 | Origem | Destino do comportamento | Costura | Teste que prova |
 |---|---|---|---|
-| `bin/pi` | `cli/args/args.ts`, `settings-defaults.ts` | K3, K4 | `test/harness/core/settings-env.test.ts` (ex-`bin/test_pi_env.sh`) |
+| `bin/pi` | `cli/args/args.ts`, `settings-defaults.ts` | K3, K4 | `test/core/settings/settings-env.test.ts` (ex-`bin/test_pi_env.sh`) |
 | `settings.json.example`, `local.env.example`, `claude-home/settings.json.example` | `settings-defaults.ts`, `docs/settings.md` | K4 | Teste de esquema do pacote |
-| `patches/pi-core/cache-warm-identity.mjs` | `core/agent-session/sdk.ts:370` | K1 | `test/harness/core/cache-warm-identity.test.ts` |
+| `patches/pi-core/cache-warm-identity.mjs` | `core/agent-session/sdk.ts:370` | K1 | `test/core/agent-session/sdk/cache-warm-identity.test.ts` |
 | `patches/pi-core/mcp-close-grace.mjs` | `packages/mcp/src/transports/stdio.ts:10` | K2 | `packages/mcp/test/transports/stdio-close-grace.test.ts` |
 | 19 `*.patch` de pi-code | `src/extensions/<nome>/` (seção 3) | K5 | Os testes de cada patch (regras P07, P08, P10, P12, P14, P15) |
-| `extensions/bash-timeout/index.ts` | `core/tools/shell/bash.ts` | K8 | `test/harness/core/bash-timeout.test.ts` |
-| `extensions/compact-at-400k.ts` | `core/compaction/` | K9 | `test/harness/core/compact-threshold.test.ts` |
-| `extensions/bypass-permissions/index.ts` | `core/permissions/` | K11 | `test/harness/permissions/bypass-command.test.ts` |
+| `extensions/bash-timeout/index.ts` | `core/tools/shell/bash.ts` | K8 | `test/core/tools/shell/bash-timeout.test.ts` |
+| `extensions/compact-at-400k.ts` | `core/compaction/` | K9 | `test/core/compaction/triggers/threshold.test.ts` |
+| `extensions/bypass-permissions/index.ts` | `core/permissions/` | K11 | `test/core/permissions/bypass-command.test.ts` |
 | `extensions/syntax-check/package.json` e lock | `packages/coding-agent/package.json` | — | `check:pinned-deps` do fork |
 | `.githooks/pre-commit` | `.husky/pre-commit` | — | Commit de teste com segredo falso é barrado |
 | `patches/third-party/pi-lsp.patch` | `src/extensions/lsp/` | K5 | Testes do pi-lsp que o patch altera |

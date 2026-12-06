@@ -29,6 +29,7 @@ import {
 	resolveOutputSchemaOrExit,
 	toPrintOutputMode,
 } from "./cli/startup/startup-flags.ts";
+import { createStartupSettingsManager } from "./cli/startup/startup-settings.ts";
 import { runAuthCommand, runToolCommand } from "./cli/startup/subcommands.ts";
 import { createProjectTrustContext } from "./cli/startup-tui/project-trust.ts";
 import { shouldRunFirstTimeSetup, showFirstTimeSetup, showStartupSelector } from "./cli/startup-tui/startup-ui.ts";
@@ -69,7 +70,7 @@ import { collectSettingsDiagnostics, deduplicateDiagnostics } from "./core/setti
 import { SettingsManager } from "./core/settings/settings-manager.ts";
 import { isToolModifier } from "./core/settings/store/settings-merge.ts";
 import { type AppMode, resolveProjectTrusted } from "./core/trust/project-trust.ts";
-import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust/trust-manager.ts";
+import { hasTrustRequiringProjectResources } from "./core/trust/trust-manager.ts";
 import { builtInExtensions } from "./extensions/index.ts";
 import { sweepExpiredOutputFiles } from "./fs/output-files.ts";
 import { normalizePath } from "./fs/paths.ts";
@@ -194,7 +195,11 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 	const { migratedAuthProviders: migratedProviders, deprecationWarnings } = runMigrations(cwd);
 	time("runMigrations");
 
-	const startupSettingsManager = SettingsManager.create(cwd, agentDir);
+	const { settingsManager: startupSettingsManager, trustStore } = createStartupSettingsManager(
+		cwd,
+		agentDir,
+		parsed.projectTrustOverride,
+	);
 	// nycode: K11 --bypass/--safe, NYCODE_BYPASS_PERMISSIONS and permissions.bypass set the state both engines read
 	setBypassState(startupSettingsManager.getBypassPermissions(parsed.bypassPermissions));
 	const startupSettingsDiagnostics = collectSettingsDiagnostics(startupSettingsManager);
@@ -302,7 +307,6 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 	}
 	time("createSessionManager");
 
-	const trustStore = new ProjectTrustStore(agentDir);
 	const sessionCwd = sessionManager.getCwd();
 	const autoTrustOnReloadCwd =
 		parsed.projectTrustOverride === undefined && !hasTrustRequiringProjectResources(sessionCwd)

@@ -3,7 +3,6 @@ import type {
 	Response,
 	ResponseCreateParamsStreaming,
 	ResponseOutputItem,
-	ResponseReasoningItem,
 	ResponseStreamEvent,
 } from "openai/resources/responses/responses.js";
 import { calculateCost } from "../../../models/models.ts";
@@ -26,6 +25,7 @@ import {
 	closeGrammarToolInputJson,
 	type GrammarToolInputJsonBuffer,
 } from "../../constrained-sampling.ts";
+import { parseResponseReasoningSignature } from "./reasoning-signature.ts";
 
 function encodeTextSignatureV1(id: string, phase?: TextSignatureV1["phase"]): string {
 	const payload: TextSignatureV1 = { v: 1, id };
@@ -185,8 +185,8 @@ export async function processResponsesStream<TApi extends Api>(
 			const block = reasoningBlocksById.get(item.id);
 			if (!block?.thinkingSignature) continue;
 
-			const storedItem = JSON.parse(block.thinkingSignature) as ResponseReasoningItem;
-			if (storedItem.encrypted_content) continue;
+			const storedItem = parseResponseReasoningSignature(block.thinkingSignature);
+			if (!storedItem || storedItem.encrypted_content) continue;
 			block.thinkingSignature = JSON.stringify({
 				...storedItem,
 				encrypted_content: item.encrypted_content,

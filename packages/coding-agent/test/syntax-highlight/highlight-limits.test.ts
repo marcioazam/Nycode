@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { exceedsHighlightLimits, highlight } from "../../src/syntax-highlight/syntax-highlight.ts";
+import { describe, expect, it, vi } from "vitest";
+import { exceedsHighlightLimits, highlight, highlightJs } from "../../src/syntax-highlight/syntax-highlight.ts";
 
 // Audit 38: huge code or very long lines are shown uncolored instead of stalling highlight.js.
 describe("syntax highlight limits", () => {
@@ -11,10 +11,11 @@ describe("syntax highlight limits", () => {
 		expect(exceedsHighlightLimits(`${"y".repeat(100)}\n`.repeat(6000))).toBe(true);
 	});
 
-	it("returns oversized code unchanged and quickly", () => {
+	it("returns oversized code unchanged without invoking the highlighter", () => {
 		const minified = `var a=${"1+".repeat(100_000)}1;`;
-		const start = performance.now();
+		const spy = vi.spyOn(highlightJs, "highlight");
 		expect(highlight(minified, { language: "javascript" })).toBe(minified);
-		expect(performance.now() - start).toBeLessThan(200);
+		expect(spy).not.toHaveBeenCalled();
+		spy.mockRestore();
 	});
 });

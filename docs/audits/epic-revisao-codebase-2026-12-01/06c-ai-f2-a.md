@@ -83,8 +83,8 @@ baixa = robustez ou higiene. Todos corrigidos, exceto onde dito.
 | U06-F2A-009 | baixa | src (5 arquivos) | Erros do modo estrito (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `!`, `any`) em `anthropic-messages.ts` (~55 erros pré-divisão). | CORRIGIDO por inspeção, NÃO medido (ver Tipagem estrita) |
 | U06-F2A-010 | baixa | `anthropic-convert.ts` | `if (!tools)` e verificação `cwdMatch[1]` sem guarda: ramo morto e índice não protegido. | CORRIGIDO |
 | U06-F2A-011 | baixa | 11 arquivos de teste | Erros estritos nos testes (`undefined` passado a propriedade opcional, `array[0]` sem guarda, `!`). | CORRIGIDO (ver Tipagem estrita) |
-| U06-F2A-012 | baixa | `cache/anthropic-cache-prefix-and-checkpoints.test.ts:129` | Testa `transformMessages` (de `src/api/transform-messages.ts`) dentro do diretório de cache da Anthropic: nome e lugar não combinam. | NÃO CORRIGIDO (mover é decisão fora do escopo; ver Ripples) |
-| U06-F2A-013 | baixa | `tools/anthropic-eager-tool-input-e2e.test.ts`, `cache/anthropic-long-cache-retention-e2e.test.ts` | `selectOneCasePerProvider`, `getProbePriority` e `getE2EApiKey` duplicados nos dois testes vivos (pulados sem chave). | NÃO CORRIGIDO (extrair exigiria um 7º arquivo em `test/api/anthropic` ou helper fora do escopo) |
+| U06-F2A-012 | baixa | `test/api/transform-messages/orphan-tool-result.test.ts:115` | Testa `transformMessages` (de `src/api/transform-messages.ts`) dentro do diretório de cache da Anthropic: nome e lugar não combinam. | corrigido (caso movido para `test/api/transform-messages/`; nome inalterado) |
+| U06-F2A-013 | baixa | `tools/anthropic-eager-tool-input-e2e.test.ts`, `cache/anthropic-long-cache-retention-e2e.test.ts` | `selectOneCasePerProvider`, `getProbePriority` e `getE2EApiKey` duplicados nos dois testes vivos (pulados sem chave). | corrigido (`collectAnthropicMessagesCases` e `selectOneCasePerProvider` em `test/api/api-test-support.ts:28,67`) |
 
 Revisados sem achado: `anthropic-message-threads.ts` (estado limitado a 10 000 sessões, rejeição tratada uma vez, hash
 normaliza cache_control e conteúdo string) e `anthropic-context-management.ts` (idem, limitado; `Array.isArray` em
@@ -177,7 +177,7 @@ casos; leva alguns segundos.
 | --- | --- | --- | --- |
 | (nenhum obrigatório) | - | - | superfície pública e caminhos de import inalterados |
 | `packages/ai/src/utils/retry*` (dono de `ProviderRetryOptions`) | `maxRetries?: number` | opcional: `maxRetries?: number \| undefined` | permitiria passar `options.maxRetries` direto; hoje a lane usa spread condicional |
-| `packages/ai/test/api/transform-messages/` (a criar) | teste em `test/api/anthropic/cache/anthropic-cache-prefix-and-checkpoints.test.ts:129` | mover o caso para o diretório do transform | U06-F2A-012; só nome/lugar |
+| `packages/ai/test/api/transform-messages/` | teste em `test/api/anthropic/cache/anthropic-cache-prefix-and-checkpoints.test.ts` | aplicado em 2026-12-05: caso em `orphan-tool-result.test.ts:115` | U06-F2A-012; só nome/lugar |
 
 ## Linhas de CHANGELOG
 
@@ -207,6 +207,5 @@ chunk só. Hoje o teste de CRLF cobre as partições após cada CR de forma exau
 
 - Oito testes ficaram só em leitura parcial (marcados "parcial" no inventário): nomes dos casos e busca de `skip`, rede, `!`, `any`, `@ts-`; não apareceram no log estrito antigo.
 - Nenhum teste, `tsc`, build ou `structure.py` foi rodado (regra do dono): tudo acima de "corrigido" é por leitura.
-- U06-F2A-012 e 013 não foram corrigidos: dependem de arquivo fora do escopo ou de um 7º arquivo no diretório.
 - Não alarguei tipos públicos (`AnthropicOptions`, `ProviderRetryOptions`): ADR-0037.
 - Não toquei `package.json`, CHANGELOG nem docs fora desta lane.

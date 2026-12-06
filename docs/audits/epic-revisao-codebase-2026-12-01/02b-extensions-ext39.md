@@ -80,7 +80,7 @@
 | U02-EXT39-001 | média | `ponytail/config.ts` | `writeDefaultMode` gravava com `writeFileSync`: uma queda no meio deixava `config.json` truncado | corrigido: `writeFileAtomicSync` (dono `fs/atomic-write.ts`). A parte "symlink" da nota da lane não é defeito: o escritor do repo segue o link de propósito (dotfiles), e o teste fixa esse contrato |
 | U02-EXT39-002 | média | `ponytail/index.ts` | `childMode` olhava só `--tools`: um agente só leitura por `disallowedTools` (`--exclude-tools edit,write`, `subagent/core/child.ts:232`) herdava as regras e pagava os tokens delas | corrigido: `childCanWrite` considera as duas listas |
 | U02-EXT39-003 | baixa | `ponytail/index.ts` | `parsePonytailCommand` ignora argumentos extras (`/ponytail lite x` vira `lite`) | mantido: paridade com o upstream portado (ponytail v5.3.3) |
-| U02-EXT39-004 | baixa | `ponytail/index.ts` | `sendAlias` sem UI faz polling de 50 ms por até 60 s e deixa o waiter na fila se o turno não começar | registrado; o waiter sai no próximo `agent_settled`, impacto limitado ao modo sem UI |
+| U02-EXT39-004 | baixa | `ponytail/index.ts` | `sendAlias` sem UI faz polling de 50 ms por até 60 s e deixa o waiter na fila se o turno não começar | corrigido em `ponytail/index.ts:171-181`: o waiter só é registrado depois que o turno é observado; evento `agent_settled` anterior não o libera e timeout não deixa waiter. Teste "an alias without UI ignores agent_settled from before its run starts" (`test/extensions/ponytail/index.test.ts:235`) |
 | U02-EXT39-005 | baixa | `ponytail/instructions.ts` | o frontmatter terminava no primeiro `---` em qualquer lugar (`a---b` numa descrição cortava o corpo) | corrigido: bloco entre linhas `---` |
 
 ## TDD

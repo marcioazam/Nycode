@@ -7,7 +7,7 @@ import { createSession, type MemoryStorage, type Storage, type StorageWrite, typ
 import { describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../../../../src/storage/sqlite/node.ts";
 import { ControlledStorage, context, refusingAt } from "../../../support/session-support.ts";
-import { eventually, settled } from "../../../support/task-support.ts";
+import { eventually, settled, writeTaskRecord } from "../../../support/task-support.ts";
 import {
 	busy,
 	directories,
@@ -205,7 +205,7 @@ describe("ownership", () => {
 			}, context);
 			await session.commit(async (tx) => {
 				const record = (await tx.task(tree.owner))!;
-				(tx as unknown as { setTask(value: unknown): void }).setTask({ ...record, abortRequested, state });
+				writeTaskRecord(tx, { ...record, abortRequested, state });
 			}, context);
 			await session.close(context);
 
@@ -298,7 +298,7 @@ describe("ownership", () => {
 		const slow = await ownedChild(root, "slow");
 		await root.commit(async (tx) => {
 			const record = (await tx.task(slow.owner))!;
-			(tx as unknown as { setTask(value: unknown): void }).setTask({
+			writeTaskRecord(tx, {
 				...record,
 				input: { name: "slow", slowAbort: true },
 			});
@@ -332,7 +332,7 @@ describe("ownership", () => {
 		await eventually(async () => (await status(harness, blocked)).status === "waiting");
 		// One commit completes the dependency and marks the owner.
 		await root.commit(async (tx) => {
-			const setTask = (value: unknown) => (tx as unknown as { setTask(value: unknown): void }).setTask(value);
+			const setTask = (value: unknown) => writeTaskRecord(tx, value);
 			const completedDependency = (await tx.task(dependency))!;
 			const marked = (await tx.task(owner))!;
 			setTask({

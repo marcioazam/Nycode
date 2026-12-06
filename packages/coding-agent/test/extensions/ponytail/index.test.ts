@@ -232,6 +232,38 @@ describe("embedded ponytail extension", () => {
 		expect(finished).toBe(true);
 	});
 
+	it("an alias without UI ignores agent_settled from before its run starts", async () => {
+		const { run, command } = await fake();
+		let idle = true;
+		let finished = false;
+		const done = Promise.resolve(command("ponytail-help", "", { hasUI: false, isIdle: () => idle })).then(() => {
+			finished = true;
+		});
+		setTimeout(() => {
+			void run("agent_settled"); // the previous turn's late event, not the run this alias started
+		}, 20);
+		setTimeout(() => {
+			idle = false;
+		}, 60);
+		await new Promise((resolve) => setTimeout(resolve, 140));
+		expect(finished).toBe(false);
+		await run("agent_settled");
+		await done;
+		expect(finished).toBe(true);
+	});
+
+	it("an alias without UI settles on a run that starts and ends between two idle polls", async () => {
+		const { run, command } = await fake();
+		let finished = false;
+		const done = Promise.resolve(command("ponytail-help", "", { hasUI: false, isIdle: () => true })).then(() => {
+			finished = true;
+		});
+		await run("agent_start");
+		await run("agent_settled");
+		await done;
+		expect(finished).toBe(true);
+	});
+
 	it("top-level headless keeps the default level, honors PONYTAIL_HEADLESS_MODE, settings, PONYTAIL_DEFAULT_MODE and branch entries", async () => {
 		// bench-pr of PR #465: a headless default of "off" raised output and failed the cost rule.
 		const headlessDefault = await fake([], { hasUI: false });

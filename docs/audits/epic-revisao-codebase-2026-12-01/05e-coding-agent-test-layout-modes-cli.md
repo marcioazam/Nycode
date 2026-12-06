@@ -120,8 +120,8 @@ conforme o import); `rpc-prompt-response-semantics.test.ts` -> `modes/rpc/`; `ma
   `sdk-codex-cache-probe-tool-loop.ts` (sonda manual de cache do Codex pelo SDK; `node test/manual-probes/...`),
   `streaming-render-debug.ts` e `test-theme-colors.ts` (renomeado `theme-colors-cli.ts`; ambos com
   `node --import ./src/experimental/source-resolver.ts test/manual-probes/<arquivo>`). Nenhum teste importa nenhum deles. Foram
-  para `manual-probes/` em vez de ficar ao lado do código que exercitam porque não são testes. Achado para a fase 2: `rpc-example.ts`
-  carrega `dist/cli.js`, que o `package.json` não declara (o bin é `dist/bundle/cli.js`): provavelmente quebrado.
+  para `manual-probes/` em vez de ficar ao lado do código que exercitam porque não são testes. Achado da fase 2 corrigido na
+  lane de fechamento: `rpc-example.ts:15` carrega `dist/bundle/cli.js`, o binário que o `package.json` declara.
 - `utilities.ts` (agora `session-builders/session-builders.ts`) mistura credenciais de provedor real (`API_KEY`,
   `resolveApiKey`, `hasAuthForProvider`, `getRealAuthStorage`) com construtores de sessão e mensagens: a fase 2 divide.
 - `truncate-to-width.test.ts` testa `truncateToWidth`/`visibleWidth` de `@nycode/tui`, não código deste pacote. Foi para
@@ -401,3 +401,9 @@ Renomeações (36, além de mudar de diretório; as demais movem sem trocar o no
   `// Run:`/`Usage:` que citam o caminho do próprio arquivo.
 - A ferramenta reescreveu por engano um literal que não era caminho (`startsWith("../")` em `docs/documentation.test.ts`): revertido; o
   diff de cada lote contra o conteúdo antigo foi conferido linha a linha (`/tmp/l05e-diff.sh`).
+
+## Fechamento (2026-12-05)
+
+Ripple aplicada: `packages/coding-agent/test/suite/README.md:10` não cita mais o inexistente `test/test-harness.ts`;
+registra que o harness legado foi removido e que o sucessor é `test/session-builders/faux-session-harness.ts`.
+Status: corrigido.

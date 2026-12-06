@@ -7,7 +7,7 @@ import type { TaskId } from "@nycode/durable";
 import { describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../../../../src/storage/sqlite/node.ts";
 import { context } from "../../../support/session-support.ts";
-import { eventually, settled } from "../../../support/task-support.ts";
+import { eventually, settled, writeTaskRecord } from "../../../support/task-support.ts";
 import { directories, Hold, open, openHarness, ownedChild, Spawner, status } from "./ownership-test-support.ts";
 
 describe("ownership", () => {
@@ -366,7 +366,7 @@ describe("ownership", () => {
 			const records = [];
 			for (const id of leaves) records.push((await tx.task(id))!);
 			for (const record of records) {
-				(tx as unknown as { setTask(value: unknown): void }).setTask({
+				writeTaskRecord(tx, {
 					...record,
 					state: { status: "terminal", outcome: { status: "completed", result: null } },
 				});

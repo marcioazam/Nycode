@@ -39,7 +39,9 @@ describe("cancellation", () => {
 		await server.http.close(context);
 		expect((await answer).status).toBe(503);
 		gate.resolve();
-		await new Promise((resolve) => setTimeout(resolve, 20));
+		// The authenticator chain past the gate is in-memory promise continuations, which drain fully within one
+		// macrotask checkpoint: after one `setImmediate` the next authenticator either ran or never will.
+		await new Promise((resolve) => setImmediate(resolve));
 		expect(later).toBe(0);
 		await server.close();
 	});

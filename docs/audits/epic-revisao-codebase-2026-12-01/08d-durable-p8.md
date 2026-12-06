@@ -62,3 +62,8 @@ Nenhuma (exemplos).
 
 - 07:20Z: todos os 48 arquivos lidos; U08-P8-001 a 010 corrigidos; `biome check --write` limpo; `check-named-imports.py`
   sem faltas; relatório fechado.
+
+## Fechamento (2026-12-05)
+
+Ripple 1 ("Pico" em sqlite) fechada junto com a ripple 2 da P6a: comentário de `src/storage/sqlite/storage.ts` e
+`describe` de `test/storage/sqlite/storage/persistence-and-recovery.test.ts` agora dizem "Durable". Status: corrigido.

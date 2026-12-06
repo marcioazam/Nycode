@@ -109,7 +109,7 @@ function watchCalls(executor: SqliteExecutor, calls: CheckCalls): SqliteExecutor
 	};
 }
 
-/** Portable SQLite implementation of the Pico storage contract. */
+/** Portable SQLite implementation of the Durable storage contract. */
 export class SqliteStorage implements Storage {
 	private readonly db: SqliteDatabase;
 	private readonly schema: SqliteSchema;

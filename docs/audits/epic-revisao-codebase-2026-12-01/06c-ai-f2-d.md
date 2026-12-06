@@ -62,11 +62,13 @@ Acima de 800 linhas (medido): `openai-completions.ts` (1806), `openai-responses-
 | U06-F2D-005 | baixa | `openai-responses-shared.ts` | `` `Error Code ...` \|\| "Unknown error" ``: template string nunca é falsa | `\|\|` removido | corrigido |
 | U06-F2D-006 | baixa | completions e responses | `hasHeader`, `getClientApiKey`, `resolveCacheRetention` e o objeto de opções de retry duplicados nos dois arquivos | módulo único `request/openai-request-options.ts` | corrigido |
 | U06-F2D-007 | baixa | `openai-completions.ts` | `hasContent` com ternário de dois ramos idênticos; `as any` sem justificativa (`params`, `choice.usage`, `error.error.metadata`); duas asserções `!` em `toolCallStates.get` | `Object.assign`, tipos locais, `getToolCallState` que lança | corrigido |
-| U06-F2D-008 | baixa | 10 testes de `packages/ai/test` | `type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>` repetido (06d) | só a cópia do meu escopo (ver Tipagem estrita); as demais ficam como achado | parcial |
+| U06-F2D-008 | baixa | `test/provider-conformance/**` | `type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>` repetido (06d) | as cópias viraram alias/import do tipo dono `ProviderStreamOptions` (`src/types/request-options.ts:191`) | corrigido |
 
-Observações não corrigidas (decisão de projeto): `JSON.parse(thinkingSignature)` na conversão de mensagens Responses lança
-com assinatura malformada; completions devolve `stop` com tool calls quando o provedor envia `finish_reason: "stop"`
-(só o caminho Responses converte para `toolUse`).
+Fechamento 2026-12-05 das observações: `JSON.parse(thinkingSignature)` usa `parseResponseReasoningSignature`
+(`src/api/openai/responses/reasoning-signature.ts:4`, chamado em `convert-messages.ts:304` e `process-stream.ts:188`) e ignora
+assinatura malformada/estrangeira; coberto por `ignores a malformed stored reasoning signature instead of throwing`.
+Completions converte `finish_reason: "stop"` para `toolUse` quando há tool calls (`openai-completions.ts:362`), inclusive no
+chunk final; coberto por `maps finish_reason stop to toolUse when the stream contains tool calls`.
 
 ## TDD
 
@@ -210,10 +212,8 @@ Total: 9 arquivos fora do escopo.
 
 - Nada foi executado (OWNER RULE): tipagem estrita, testes, cobertura e estrutura continuam **não verificados**; as duas correções com teste novo não foram vistas em vermelho.
 - Não li por inteiro `openai-responses-compat.test.ts`, os demais testes de `streaming/` e `message-conversion/`, `openai-verbosity.test.ts`, `xhigh.test.ts` e os testes de completions menores; só trechos (erros estritos e varredura de padrões). Defeitos de lógica nesses arquivos podem ter passado.
-- Observações não corrigidas por serem decisão de projeto: `JSON.parse(thinkingSignature)` na conversão Responses lança com assinatura malformada; completions devolve `stop` com tool calls quando o provedor manda `finish_reason: "stop"` (só Responses converte para `toolUse`).
 - Cobertura de 80% por arquivo: `request/openai-request-options.ts` e `splitResponsesToolCallId` só passam por testes indiretos; sem medição.
 - Ripples dos importadores (tabela acima) pendentes para o orquestrador; os `epic-integration` nos dois re-exports marcam o que sai depois.
-- As outras nove cópias de `StreamOptionsWithExtras` não foram tocadas (fora do escopo).
 
 ## Diário
 

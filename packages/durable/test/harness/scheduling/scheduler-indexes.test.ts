@@ -7,7 +7,15 @@ import { createSession, defineTask, type Harness, type Storage, type TaskId, typ
 import { afterEach, describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../../../src/storage/sqlite/node.ts";
 import { context } from "../../support/session-support.ts";
-import { aborted, type Deferred, deferred, eventually, openTasks, settled } from "../../support/task-support.ts";
+import {
+	aborted,
+	type Deferred,
+	deferred,
+	eventually,
+	openTasks,
+	settled,
+	writeTaskRecord,
+} from "../../support/task-support.ts";
 
 const gates = new Map<string, Deferred<void>>();
 function gate(name: string): Deferred<void> {
@@ -98,7 +106,7 @@ describe("scheduler indexes", () => {
 		await session.commit(async (tx) => {
 			const top = (await tx.task(ids.top))!;
 			const middle = (await tx.task(ids.middle))!;
-			const set = (tx as unknown as { setTask(value: unknown): void }).setTask.bind(tx);
+			const set = (value: unknown) => writeTaskRecord(tx, value);
 			set({ ...top, abortRequested: true });
 			set({ ...middle, abortRequested: true, abortReason: "restart" });
 		}, context);

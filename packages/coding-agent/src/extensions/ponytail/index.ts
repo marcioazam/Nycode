@@ -122,7 +122,9 @@ export default function ponytailExtension(nycode: ExtensionAPI): void {
 	let isActive = false;
 	let lastCtx: ExtensionContext | undefined;
 	// Resolvers of the next agent_settled: an alias without UI waits for its run (`-p` disposes the runtime at once).
-	const settledWaiters: Array<() => void> = [];
+	// A headless alias waits for the run it started: agent_start (or a busy poll) marks it started, and only a started
+	// waiter settles, so a late agent_settled of the previous turn does not release it.
+	const settledWaiters: Array<{ started: boolean; resolve: () => void }> = [];
 
 	function syncStatus(ctx?: ExtensionContext): void {
 		if (ctx) lastCtx = ctx;
@@ -168,20 +170,29 @@ export default function ponytailExtension(nycode: ExtensionAPI): void {
 			nycode.sendUserMessage(message);
 			return;
 		}
-		const settled = new Promise<void>((resolve) => settledWaiters.push(resolve));
+		const waiter = { started: false, resolve: () => {} };
+		const settled = new Promise<void>((resolve) => {
+			waiter.resolve = resolve;
+		});
+		settledWaiters.push(waiter);
 		nycode.sendUserMessage(message);
-		const started = (async () => {
-			for (let waited = 0; waited < 60_000; waited += 50) {
-				if (!ctx.isIdle()) return true;
-				await new Promise((resolve) => setTimeout(resolve, 50));
-			}
-			return false;
-		})();
-		if (await Promise.race([settled.then(() => false), started])) await settled;
+		for (let waited = 0; !waiter.started && waited < 60_000; waited += 50) {
+			if (!ctx.isIdle()) waiter.started = true;
+			else await new Promise((resolve) => setTimeout(resolve, 50));
+		}
+		if (waiter.started) return settled;
+		settledWaiters.splice(settledWaiters.indexOf(waiter), 1);
 	}
 
+	nycode.on("agent_start", async () => {
+		for (const waiter of settledWaiters) waiter.started = true;
+	});
+
 	nycode.on("agent_settled", async () => {
-		for (const resolve of settledWaiters.splice(0)) resolve();
+		for (const waiter of settledWaiters.filter((w) => w.started)) {
+			settledWaiters.splice(settledWaiters.indexOf(waiter), 1);
+			waiter.resolve();
+		}
 	});
 
 	nycode.registerCommand("ponytail", {

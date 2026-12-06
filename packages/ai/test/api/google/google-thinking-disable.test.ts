@@ -1,82 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { getModel, streamSimple } from "../../../src/compat.ts";
+import { getModel } from "../../../src/compat.ts";
 import type { Api, Model } from "../../../src/types/model-types.ts";
-import type { SimpleStreamOptions } from "../../../src/types/request-options.ts";
-import type { Context } from "../../../src/types/tools-and-context.ts";
-
-type SimpleOptionsWithExtras = SimpleStreamOptions & Record<string, unknown>;
-
-interface RunResult {
-	thinkingEventCount: number;
-	thinkingCharCount: number;
-	text: string;
-	outputTokens: number;
-	contentTypes: string[];
-}
+import { countPongs, runWithoutReasoning, type SimpleOptionsWithExtras } from "../api-test-support.ts";
 
 interface DisableExpectations {
 	requestOptions?: SimpleOptionsWithExtras;
 	minPongs?: number;
 	maxOutputTokens?: number;
-}
-
-function makeContext(): Context {
-	return {
-		systemPrompt: "You are a precise assistant. Follow the requested output format exactly.",
-		messages: [
-			{
-				role: "user",
-				content:
-					"Before replying, carefully solve 36863 * 5279 internally. Then reply with the word pong repeated exactly 40 times, separated by single spaces. Do not add any other text.",
-				timestamp: Date.now(),
-			},
-		],
-	};
-}
-
-function countPongs(text: string): number {
-	return text.match(/\bpong\b/gi)?.length ?? 0;
-}
-
-async function runWithoutReasoning<TApi extends Api>(
-	model: Model<TApi>,
-	options: SimpleOptionsWithExtras = {},
-): Promise<RunResult> {
-	const s = streamSimple(model, makeContext(), {
-		maxTokens: 160,
-		temperature: 0,
-		...options,
-	});
-
-	let thinkingEventCount = 0;
-	let thinkingCharCount = 0;
-
-	for await (const event of s) {
-		if (event.type === "thinking_start" || event.type === "thinking_end") {
-			thinkingEventCount += 1;
-		}
-		if (event.type === "thinking_delta") {
-			thinkingEventCount += 1;
-			thinkingCharCount += event.delta.length;
-		}
-	}
-
-	const response = await s.result();
-	expect(response.stopReason, response.errorMessage).toBe("stop");
-
-	const text = response.content
-		.filter((block) => block.type === "text")
-		.map((block) => block.text)
-		.join("")
-		.trim();
-
-	return {
-		thinkingEventCount,
-		thinkingCharCount,
-		text,
-		outputTokens: response.usage.output,
-		contentTypes: response.content.map((block) => block.type),
-	};
 }
 
 async function expectThinkingDisabledE2E<TApi extends Api>(model: Model<TApi>, expectations: DisableExpectations = {}) {

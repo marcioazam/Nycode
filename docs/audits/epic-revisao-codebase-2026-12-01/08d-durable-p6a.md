@@ -94,3 +94,11 @@ Para `packages/durable/CHANGELOG.md`, `### Fixed`:
   integral de `store/*`, `indexeddb.ts`, `jsonl/storage.ts` e dos testes.
 - 07:24Z: `memory.ts` dividido; `document-rules.ts`, `scanPage` e `cursorId` com dono único; teste de conformidade do
   limite escrito antes da correção. Próximo: ler `jsonl/storage.ts` e dividi-lo; depois `indexeddb.ts`; depois testes.
+
+## Fechamento (2026-12-05)
+
+Ripple 2 ("Pico" legado) fechada: `src/storage/sqlite/storage.ts` ("the Pico storage contract" → "the Durable storage
+contract") e o `describe("Pico SqliteStorage")` de
+`test/storage/sqlite/storage/persistence-and-recovery.test.ts` renomeados para "Durable" — ambos são comentário/string
+de teste, não identificador persistido em disco, então não havia decisão de dono a esperar. `rg Pico` em
+`packages/durable/src` e `packages/durable/test` não acha mais nenhuma ocorrência. Status: corrigido.

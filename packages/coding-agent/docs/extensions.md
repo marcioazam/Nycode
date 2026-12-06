@@ -3084,7 +3084,7 @@ See [github-issue-autocomplete.ts](../examples/extensions/editor-and-chrome/gith
 
 ### Custom Components
 
-For complex UI, use `ctx.ui.custom()`. This temporarily replaces the editor with your component until `done()` is called:
+For complex UI, use `ctx.ui.custom()`. This temporarily replaces the editor with your component until `done()` is called. It resolves `undefined` where the host has no terminal UI (RPC, print), so handle that case:
 
 ```typescript
 import { truncateToWidth } from "@nycode/tui";

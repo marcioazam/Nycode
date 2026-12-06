@@ -1,6 +1,6 @@
 import { defineTask, MemoryStorage, type TaskId, type TaskInspection } from "@nycode/durable";
 import { describe, expect, it } from "vitest";
-import { chatSetup, openChat, unanswered, waitFor } from "../support/chat-support.ts";
+import { chatSetup, openChat, unanswered } from "../support/chat-support.ts";
 import { context } from "../support/session-support.ts";
 import { completed, deferred, eventually, openTasks } from "../support/task-support.ts";
 
@@ -113,7 +113,7 @@ describe("Harness.inspect()", () => {
 		await eventually(() => migrations === 1);
 		await harness.waitForTask(ids.migrating, context);
 		let running = await harness.inspect(context);
-		await waitFor(async () => {
+		await eventually(async () => {
 			running = await harness.inspect(context);
 			return (
 				stateOf(running.tasks, ids.gate)?.kind === "running" &&

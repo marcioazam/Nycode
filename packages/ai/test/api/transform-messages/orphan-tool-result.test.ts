@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { transformMessages } from "../../../src/api/transform-messages.ts";
+import { getModel } from "../../../src/compat.ts";
 import type { AssistantMessage, Message, ToolResultMessage } from "../../../src/types/messages.ts";
 import type { Model } from "../../../src/types/model-types.ts";
 
@@ -107,5 +108,65 @@ describe("Symmetric orphan toolResult normalization in transformMessages (Achado
 		const toolResults = normalized.filter((m): m is ToolResultMessage => m.role === "toolResult");
 		expect(toolResults).toHaveLength(1);
 		expect(toolResults[0]?.toolCallId).toBe("raw_id_1");
+	});
+
+	// Moved from test/api/anthropic/cache/anthropic-cache-prefix-and-checkpoints.test.ts: covers the
+	// same-provider anthropic path where a reused toolCall id spans a dropped errored turn and a valid one.
+	it("drops orphaned toolResults belonging to skipped errored/aborted assistant turns without dropping subsequent turns", () => {
+		const model = getModel("anthropic", "claude-haiku-4-5");
+		const usage = {
+			input: 0,
+			output: 0,
+			cacheRead: 0,
+			cacheWrite: 0,
+			totalTokens: 0,
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+		};
+		const erroredAssistant: AssistantMessage = {
+			role: "assistant",
+			content: [{ type: "toolCall", id: "call_dup", name: "read", arguments: { path: "a.ts" } }],
+			api: model.api,
+			provider: model.provider,
+			model: model.id,
+			usage,
+			stopReason: "error",
+			timestamp: 2,
+		};
+		const validAssistant: AssistantMessage = {
+			...erroredAssistant,
+			stopReason: "toolUse",
+			timestamp: 4,
+		};
+		const transformed = transformMessages(
+			[
+				{ role: "user", content: "go", timestamp: 1 },
+				erroredAssistant,
+				{
+					role: "toolResult",
+					toolCallId: "call_dup",
+					toolName: "read",
+					content: [{ type: "text", text: "cancelled" }],
+					isError: true,
+					timestamp: 3,
+				},
+				validAssistant,
+				{
+					role: "toolResult",
+					toolCallId: "call_dup",
+					toolName: "read",
+					content: [{ type: "text", text: "real contents" }],
+					isError: false,
+					timestamp: 5,
+				},
+			],
+			model,
+		);
+
+		expect(transformed.map((m) => m.role)).toEqual(["user", "assistant", "toolResult"]);
+		const keptResult = transformed[2];
+		expect(keptResult?.role).toBe("toolResult");
+		if (keptResult?.role === "toolResult") {
+			expect(keptResult.content).toEqual([{ type: "text", text: "real contents" }]);
+		}
 	});
 });

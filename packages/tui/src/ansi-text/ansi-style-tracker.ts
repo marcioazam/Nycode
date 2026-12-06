@@ -56,25 +56,35 @@ export class AnsiCodeTracker {
 			if (code === 38 || code === 48) {
 				// 38;5;N (256 color fg) or 38;2;R;G;B (RGB fg)
 				// 48;5;N (256 color bg) or 48;2;R;G;B (RGB bg)
-				if (parts[i + 1] === "5" && parts[i + 2] !== undefined) {
-					// 256 color: 38;5;N or 48;5;N
-					const colorCode = `${parts[i]};${parts[i + 1]};${parts[i + 2]}`;
-					if (code === 38) {
-						this.fgColor = colorCode;
+				if (parts[i + 1] === "5") {
+					// 256 color: 38;5;N or 48;5;N. A truncated sequence drops the color
+					// but still consumes the selector, or the "5" would be read as SGR blink.
+					if (parts[i + 2] !== undefined) {
+						const colorCode = `${parts[i]};${parts[i + 1]};${parts[i + 2]}`;
+						if (code === 38) {
+							this.fgColor = colorCode;
+						} else {
+							this.bgColor = colorCode;
+						}
+						i += 3;
 					} else {
-						this.bgColor = colorCode;
+						i += 2;
 					}
-					i += 3;
 					continue;
-				} else if (parts[i + 1] === "2" && parts[i + 4] !== undefined) {
-					// RGB color: 38;2;R;G;B or 48;2;R;G;B
-					const colorCode = `${parts[i]};${parts[i + 1]};${parts[i + 2]};${parts[i + 3]};${parts[i + 4]}`;
-					if (code === 38) {
-						this.fgColor = colorCode;
+				} else if (parts[i + 1] === "2") {
+					// RGB color: 38;2;R;G;B or 48;2;R;G;B. Truncated sequences consume the
+					// color parameters present so they are not read as SGR codes.
+					if (parts[i + 4] !== undefined) {
+						const colorCode = `${parts[i]};${parts[i + 1]};${parts[i + 2]};${parts[i + 3]};${parts[i + 4]}`;
+						if (code === 38) {
+							this.fgColor = colorCode;
+						} else {
+							this.bgColor = colorCode;
+						}
+						i += 5;
 					} else {
-						this.bgColor = colorCode;
+						i = parts.length;
 					}
-					i += 5;
 					continue;
 				}
 			}

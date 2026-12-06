@@ -76,6 +76,24 @@ describe("the evaluator", () => {
 		expect(applySet(set, { id: "1", a: "x", b: "y" }, "s")).toEqual({ id: "1", a: "y", b: "x" });
 	});
 
+	// U07-CH21-005: an absent column named like an Object.prototype member is NULL, never an inherited value.
+	it("treats an absent column named like an Object.prototype member as NULL", () => {
+		const empty: EvaluatedRow = {};
+		expect(matches({ isNull: "constructor" }, empty)).toBe(true);
+		expect(matches({ eq: ["constructor", "x"] }, empty)).toBe(false);
+		expect(matches({ ne: ["constructor", "x"] }, empty)).toBe(false);
+		expect(matches({ prefix: ["constructor", "x"] }, empty)).toBe(false);
+		expect(matches({ inArray: ["constructor", ["x"]] }, empty)).toBe(false);
+		// An inherited value is no cell either.
+		const inherited = Object.create({ constructor: "x" }) as EvaluatedRow;
+		expect(matches({ isNull: "constructor" }, inherited)).toBe(true);
+		// A `col` of one reads NULL: the target column is cleared, never written an inherited value.
+		const cleared = applySet({ note: { col: "constructor" } }, { note: "keep" }, "t");
+		expect(Object.hasOwn(cleared, "note")).toBe(false);
+		const own = applySet({ constructor: { col: "constructor" } }, empty, "t");
+		expect(Object.hasOwn(own, "constructor")).toBe(false);
+	});
+
 	it("leaves a value without the prefix unchanged and refuses integers outside the safe range (rule 10)", () => {
 		expect(applySet(compileSet(T, { path: replacePrefix(refs.path, "b/", "c/") }, "u"), row, "t").path).toBe("a/x");
 		expect(applySet(compileSet(T, { path: replacePrefix(refs.path, "a/", "") }, "u"), row, "t").path).toBe("x");

@@ -101,7 +101,7 @@ export interface PainelContext {
 				done: (v: T) => void,
 			) => Sheet,
 			options?: Parameters<ExtensionUIContext["custom"]>[1],
-		) => Promise<T>;
+		) => Promise<T | undefined>;
 		setEditorText?: (text: string) => void;
 	};
 }

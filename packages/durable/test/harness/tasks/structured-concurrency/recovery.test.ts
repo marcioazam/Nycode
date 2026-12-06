@@ -4,7 +4,7 @@ import { type ConversationId, createSession, type TaskId } from "@nycode/durable
 import { describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../../../../src/storage/sqlite/node.ts";
 import { context } from "../../../support/session-support.ts";
-import { eventually, openTasks, settled } from "../../../support/task-support.ts";
+import { eventually, openTasks, settled, writeTaskRecord } from "../../../support/task-support.ts";
 import {
 	COMPLETED,
 	FAILED,
@@ -135,7 +135,7 @@ describe("recovery through ownership edges", () => {
 		}, context);
 		await session.commit(async (tx) => {
 			const record = (await tx.task(tree.owner))!;
-			(tx as unknown as { setTask(value: unknown): void }).setTask({ ...record, abortRequested: true });
+			writeTaskRecord(tx, { ...record, abortRequested: true });
 		}, context);
 		await session.close(context);
 

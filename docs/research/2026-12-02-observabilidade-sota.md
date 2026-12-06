@@ -159,7 +159,7 @@ G (> 4 dias). Ganho "esperado" é estimativa minha, não medição; a coluna "co
 ## 4. Unidades de implementação
 
 Ordem = ganho esperado sobre custo. Arquivos disjuntos entre unidades (os testes ficam com a unidade dona). Testes do
-diagnóstico vivem em `packages/coding-agent/test/harness/extensions/diagnostics/`. Os ids seguem os gaps; U6 (compactação) foi fundida em U1 por dividir o mesmo arquivo. Nenhuma unidade liga rede por padrão,
+diagnóstico vivem em `packages/coding-agent/test/extensions/diagnostics/`. Os ids seguem os gaps; U6 (compactação) foi fundida em U1 por dividir o mesmo arquivo. Nenhuma unidade liga rede por padrão,
 captura conteúdo novo ou adiciona dependência. Cada uma nomeia o consumidor do sinal.
 
 | id | Objetivo (gap) | Arquivos donos | Aceite (um item) | Testes a escrever | Risco | Depende de | Consumidor |

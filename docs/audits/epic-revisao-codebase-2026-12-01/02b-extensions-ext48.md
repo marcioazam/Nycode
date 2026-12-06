@@ -8,7 +8,7 @@
 | ID | Sev. | Arquivo | Achado | Correção |
 | --- | --- | --- | --- | --- |
 | U02-EXT48-001 | média | `agent-session/agent-session-prompt.test.ts` (819 linhas) | acima do limite de 800 linhas por arquivo (a violação que a partição já listava) | o bloco "runs started by a custom message" (issues #10267, #5581; 4 testes) foi para `agent-session/agent-session-custom-message-run.test.ts` (173 linhas); o original fica com 661. O diretório passa a 7 arquivos de código, no limite |
-| U02-EXT48-002 | baixa | `codemode/agent-session-codemode/options-store-and-models.test.ts:151` | `expect(elapsed).toBeLessThan(5000)` mede tempo de parede (prova a regressão quadrática #10678, cerca de 10 s antes) | registrado; a margem de 2x sobre o caso ruim é larga e não há falha dele nos logs |
+| U02-EXT48-002 | baixa | `codemode/agent-session-codemode/options-store-and-models.test.ts:151` | `expect(elapsed).toBeLessThan(5000)` mede tempo de parede (prova a regressão quadrática #10678, cerca de 10 s antes) | corrigido: o caso fim a fim (`options-store-and-models.test.ts:138`) ficou sem orçamento de relógio; a prova de complexidade virou razão de crescimento best-of-five em `test/extensions/codemode/execute-hardening.test.ts:126` |
 
 ## Testes
 

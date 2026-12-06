@@ -164,7 +164,9 @@ function describeColumn(name: string, column: ColumnSchema, what: string): Colum
 		if (optional) throw new Error(`${what}: a host(...) column is not opt(...)`);
 		return { name, type: "str", optional, default: undefined, host };
 	}
-	const type = SCALAR_TYPES[String(fields.type)];
+	// Own members only: a type named like an `Object.prototype` member ("constructor") is no scalar type.
+	const typeName = String(fields.type);
+	const type = Object.hasOwn(SCALAR_TYPES, typeName) ? SCALAR_TYPES[typeName] : undefined;
 	if (type === undefined) throw new Error(`${what}: expected str(), int(), num(), bool(), opt(...) or json(...)`);
 	for (const key of Object.keys(fields)) {
 		if (key !== "type" && key !== "default") throw new Error(`${what}: "${key}" is not supported in a table column`);

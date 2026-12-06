@@ -7,7 +7,7 @@
 
 | ID | Sev. | Arquivo | Achado | Estado |
 | --- | --- | --- | --- | --- |
-| U02-EXT47-001 | baixa | `test/syntax-highlight/highlight-limits.test.ts:18` | `expect(performance.now() - start).toBeLessThan(200)` mede tempo de parede: sob carga (`./test.sh` em paralelo) pode falhar sem regressão. A igualdade com a entrada (linha 17) já prova que o limite cortou o realce | registrado; nenhuma falha dele nos logs (`erros-historico-logs-locais.md`). Trocar por um contador de chamadas do realçador mantém a prova sem o relógio; não aplicado para não mexer em asserção sem falha observada |
+| U02-EXT47-001 | baixa | `test/syntax-highlight/highlight-limits.test.ts:18` | `expect(performance.now() - start).toBeLessThan(200)` mede tempo de parede: sob carga (`./test.sh` em paralelo) pode falhar sem regressão. A igualdade com a entrada (linha 17) já prova que o limite cortou o realce | corrigido: o relógio saiu; `highlight-limits.test.ts:14-19` espiona `highlightJs.highlight` e prova que o realçador não é invocado, mantendo a igualdade com a entrada |
 
 ## Superfícies verificadas
 

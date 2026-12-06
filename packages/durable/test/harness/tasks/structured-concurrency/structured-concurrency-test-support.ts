@@ -1,8 +1,5 @@
 // Harness setup (removed after each test), task definitions and readers shared by the structured concurrency tests of this directory.
 
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@nycode/ai";
 import type { Context } from "@nycode/chord/context";
 import {
@@ -26,8 +23,9 @@ import {
 import { obj } from "@nycode/schema";
 import { afterEach } from "vitest";
 import { openNodeSqliteStorage } from "../../../../src/storage/sqlite/node.ts";
+import { sqliteTempPath } from "../../../support/harness-support.ts";
 import { context } from "../../../support/session-support.ts";
-import { aborted, type Deferred, deferred, openTasks } from "../../../support/task-support.ts";
+import { aborted, deferred, namedGates, openTasks, taskState, writeTaskRecord } from "../../../support/task-support.ts";
 
 // ─── A scriptable task ──────────────────────────────────────────────────────
 
@@ -47,21 +45,14 @@ type Behavior = {
 type Ending = "completed" | "failed" | "throw";
 
 const behaviors = new Map<string, Behavior>();
-const gates = new Map<string, Deferred<Ending>>();
+const gates = namedGates<Ending>();
 /** Handler starts and ends in order, such as `run:a`, `abort:a`. */
 export const log: string[] = [];
 
-export function gate(name: string): Deferred<Ending> {
-	let found = gates.get(name);
-	if (found === undefined) {
-		found = deferred<Ending>();
-		gates.set(name, found);
-	}
-	return found;
-}
+export const gate = gates.gate;
 
 export function open(name: string, ending: Ending = "completed"): void {
-	gate(name).resolve(ending);
+	gates.open(name, ending);
 }
 
 export function script(name: string, behavior: Behavior): void {
@@ -157,27 +148,21 @@ export async function openNodes(storage: Storage = new MemoryStorage()): Promise
 }
 
 export async function state(harness: Harness, id: TaskId) {
-	return (await harness.getTask(id, context))!.state;
+	return taskState(harness, id);
 }
 
 export async function outcomeOf(harness: Harness, id: TaskId): Promise<string> {
 	return (await harness.waitForTask(id, context)).state.outcome.status;
 }
 
-const directories = new Set<string>();
-
-export async function sqlitePath(): Promise<string> {
-	const directory = await mkdtemp(join(tmpdir(), "nycode-durable-structured-"));
-	directories.add(directory);
-	return join(directory, "session.sqlite");
+export function sqlitePath(): Promise<string> {
+	return sqliteTempPath();
 }
 
 afterEach(async () => {
 	behaviors.clear();
 	gates.clear();
 	log.length = 0;
-	for (const directory of directories) await rm(directory, { recursive: true, force: true });
-	directories.clear();
 });
 
 // ─── Waiting ────────────────────────────────────────────────────────────────
@@ -223,7 +208,7 @@ export async function seed(
 	await edit(async (id, patch) => {
 		await session.commit(async (tx) => {
 			const record = (await tx.task(id))!;
-			(tx as unknown as { setTask(value: unknown): void }).setTask({ ...record, ...patch });
+			writeTaskRecord(tx, { ...record, ...patch });
 		}, context);
 	}, seeded);
 	await session.close(context);

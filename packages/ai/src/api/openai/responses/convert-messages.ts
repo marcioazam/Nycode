@@ -6,7 +6,6 @@ import type {
 	ResponseInputItem,
 	ResponseInputText,
 	ResponseOutputMessage,
-	ResponseReasoningItem,
 	ResponseToolSearchOutputItemParam,
 } from "openai/resources/responses/responses.js";
 import type {
@@ -25,6 +24,7 @@ import { getSystemMessageText, renderSystemMessageUpdate } from "../../../utils/
 import { resolveTranscript, resolveTranscriptTools } from "../../../utils/transcript.ts";
 import { getGrammarToolInput } from "../../constrained-sampling.ts";
 import { transformMessages } from "../../transform-messages.ts";
+import { parseResponseReasoningSignature } from "./reasoning-signature.ts";
 import {
 	type ConvertResponsesToolsOptions,
 	convertResponsesTools,
@@ -301,8 +301,8 @@ function renderResponsesTranscript<TApi extends Api>(
 			for (const block of msg.content) {
 				if (block.type === "thinking") {
 					if (block.thinkingSignature) {
-						const reasoningItem = JSON.parse(block.thinkingSignature) as ResponseReasoningItem;
-						output.push(reasoningItem);
+						const reasoningItem = parseResponseReasoningSignature(block.thinkingSignature);
+						if (reasoningItem) output.push(reasoningItem);
 					}
 				} else if (block.type === "text") {
 					const textBlock = block as TextContent;

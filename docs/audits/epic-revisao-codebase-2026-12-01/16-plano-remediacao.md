@@ -595,6 +595,12 @@ e os itens `T*` (qualidade de teste), conferidos pelos nomes de caso e pelas ass
 - Correção proposta: trocar cada espera por um evento determinístico (um `Deferred` resolvido pelo caminho tardio, ou
   `await server.close()` seguido da asserção) e, onde só existe ausência, drenar a fila com um marcador positivo em vez de
   um tempo.
+- **corrigido** (2026-12-05, lane de fechamento): `cancellation.test.ts` drena a cadeia de autenticação por `setImmediate`
+  (as continuações são microtarefas em memória, que drenam por completo num checkpoint de macrotarefa) em vez de
+  `setTimeout(20)`; `upgrades.test.ts` usa sinal positivo — no teste do peer cru, o close do socket do peer é aguardado
+  (`closed()`, um hang é a falha determinística: o teardown nunca rodou) antes da asserção de `calls` vazio, e no teste do
+  socket da contribuição gravável um socket de controle pelo host que sai fecha (1006) provando que a reavaliação rodou
+  antes de afirmar o socket loopback aberto. `upgrades.test.ts` + `cancellation.test.ts`: 33/33 verde.
 
 ## O que não foi alcançado
 

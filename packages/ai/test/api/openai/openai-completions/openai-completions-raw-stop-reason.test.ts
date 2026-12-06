@@ -69,6 +69,27 @@ describe("OpenAI completions raw stop reasons", () => {
 		expect(message.errorMessage).toBeUndefined();
 	});
 
+	it("maps finish_reason stop to toolUse when the stream contains tool calls", async () => {
+		mockState.chunks = [
+			{
+				id: "chatcmpl-tool-stop",
+				choices: [
+					{
+						index: 0,
+						delta: { tool_calls: [{ index: 0, id: "call_1", function: { name: "read", arguments: "{}" } }] },
+						finish_reason: "stop",
+					},
+				],
+			},
+		];
+
+		const message = await streamOpenAICompletions(model, context, { apiKey: "test" }).result();
+
+		expect(message.content.some((block) => block.type === "toolCall")).toBe(true);
+		expect(message.stopReason).toBe("toolUse");
+		expect(message.rawStopReason).toBe("stop");
+	});
+
 	it("preserves raw finish reasons for provider error stops", async () => {
 		mockState.chunks = [{ id: "chatcmpl-2", choices: [{ index: 0, delta: {}, finish_reason: "content_filter" }] }];
 

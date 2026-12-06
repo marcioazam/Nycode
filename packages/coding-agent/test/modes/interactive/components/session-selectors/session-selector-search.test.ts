@@ -55,6 +55,18 @@ describe("session selector search", () => {
 		expect(result.map((s) => s.id)).toEqual(["a"]);
 	});
 
+	it("treats a regex that backtracks past its budget as non-matching", () => {
+		const sessions: SessionInfo[] = [
+			makeSession({
+				id: "catastrophic",
+				modified: new Date("2026-01-02T00:00:00.000Z"),
+				allMessagesText: `${"a".repeat(32)}b`,
+			}),
+		];
+
+		expect(filterAndSortSessions(sessions, "re:(a+)+$", "recent")).toEqual([]);
+	});
+
 	it("recent sort preserves input order", () => {
 		const sessions: SessionInfo[] = [
 			makeSession({

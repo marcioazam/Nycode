@@ -184,7 +184,7 @@ Menções simples (comentários e docs; nada quebra):
 | `P/src/extensions/_shared/util/atomic-write.ts:3` | `src/utils/atomic-write.ts` | `src/fs/atomic-write.ts` |
 | `P/src/extensions/claude-compat/lifecycle/restart.ts:59` | `cli/args.js` | `cli/args/args.js` |
 | `P/src/extensions/notify/turno.ts:41` | `modes/interactive/avisos/causas.ts` | `modes/interactive/notices/causes.ts` |
-| `P/src/core/permissions/rules/tool-target.ts:17` | `dist/utils/paths` | `dist/fs/paths` |
+| `P/src/core/permissions/rules/tool-target.ts:17` | `dist/utils/paths` | `src/fs/paths.ts` (aplicado na lane de fechamento) |
 | `packages/durable/src/env/node.ts:208` | `packages/coding-agent/src/utils/shell.ts` | `packages/coding-agent/src/process/shell.ts` |
 | `apps/p2/plugins/status/tui.ts:1`, `apps/p2/plugins/sessions/tui.ts:1`, `apps/p2/src/tui/components/{user-message-selector,tool-execution,diff,tree-selector,mermaid,skill-invocation,visual-truncate,bash-execution}.ts:1`, `apps/p2/src/runtime/tui-context.ts:28` | `interactive/components/<nome>.ts` | o subdiretório novo do mapa (proveniência de cópia) |
 | `docs/migration/nycode-core/{00,02,03,06,08}*.md`, `docs/migration/nycode-core/anexos/B-mapa-core-nycode.md`, `apps/p2/docs/{p2-tui-port,tree}.md`, `docs/research/2026-12-02-tuning-comandos-so.md:58`, `docs/harness/auditoria-core-vs-harness-2026-11-23.md:116,152` | caminhos antigos | caminhos do mapa (registros históricos: o orquestrador decide) |

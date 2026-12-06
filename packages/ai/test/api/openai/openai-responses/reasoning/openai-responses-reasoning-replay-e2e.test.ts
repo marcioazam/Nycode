@@ -83,6 +83,34 @@ describe("OpenAI Responses reasoning replay payload transformation", () => {
 		expect(input.filter((item) => item.type === "reasoning")).toHaveLength(0);
 	});
 
+	it("ignores a malformed stored reasoning signature instead of throwing", () => {
+		const model = getModel("openai", "gpt-5-mini");
+		const assistant: AssistantMessage = {
+			role: "assistant",
+			content: [{ type: "thinking", thinking: "corrupted replay state", thinkingSignature: "not-json" }],
+			api: model.api,
+			provider: model.provider,
+			model: model.id,
+			usage: emptyUsage,
+			stopReason: "stop",
+			timestamp: Date.now(),
+		};
+
+		const input = convertResponsesMessages(
+			model,
+			normalizeContext({
+				messages: [
+					{ role: "user", content: "hello", timestamp: Date.now() - 1000 },
+					assistant,
+					{ role: "user", content: "continue", timestamp: Date.now() },
+				],
+			}),
+			OPENAI_TOOL_CALL_PROVIDERS,
+		);
+
+		expect(input.filter((item) => item.type === "reasoning")).toHaveLength(0);
+	});
+
 	it("drops reasoning and fc_* item ids on same-provider different-model handoff", () => {
 		const modelA = getModel("openai", "gpt-5-mini");
 		const modelB = getModel("openai", "gpt-5.5");

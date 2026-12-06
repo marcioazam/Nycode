@@ -23,7 +23,7 @@ Read the cited line there only when a rule is disputed.
   (`packages/coding-agent/src/core/keybindings/keybindings.ts`). A new shortcut is a default there, never a hardcoded key check.
 - Color: theme tokens in `packages/coding-agent/src/modes/interactive/theme/theme-tokens.ts` (`THEME_TOKENS`); themes are
   the JSON files beside it (`tokyo-night` default, `mono` under `NO_COLOR`). Use a token, never a raw ANSI color.
-- Motion: new animation goes through `movimento()` in `packages/coding-agent/src/extensions/ui/a11y.ts` (`/movimento`,
+- Motion: new animation goes through `movimento()` in `packages/coding-agent/src/extensions/_shared/ui/a11y.ts` (`/movimento`,
   setting `terminal.reducedMotion`, `NYCODE_REDUCED_MOTION`). Older paths check on their own: the fleet panel
   (`src/extensions/subagent/fleet-ui/style/palette.ts`, `motionEnabled`) and `Loader`
   (`packages/tui/src/components/loader.ts`), which animates unconditionally.

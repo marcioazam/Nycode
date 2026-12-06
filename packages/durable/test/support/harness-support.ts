@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type {
 	AssistantMessage,
 	Message,
@@ -24,7 +27,22 @@ import {
 	type ToolRegistration,
 } from "@nycode/durable";
 import { obj } from "@nycode/schema";
+import { afterEach } from "vitest";
 import { context } from "./session-support.ts";
+
+const tempDirectories = new Set<string>();
+
+afterEach(async () => {
+	for (const directory of tempDirectories) await rm(directory, { recursive: true, force: true });
+	tempDirectories.clear();
+});
+
+/** Path of a SQLite file in a fresh temporary directory, removed after the test. */
+export async function sqliteTempPath(): Promise<string> {
+	const directory = await mkdtemp(join(tmpdir(), "nycode-durable-test-"));
+	tempDirectories.add(directory);
+	return join(directory, "session.sqlite");
+}
 
 export function tool(name: string, description = `${name} tool`): ToolRegistration {
 	return defineTool({ name, description, parameters: obj({}), execute: async () => ({ output: [] }) });

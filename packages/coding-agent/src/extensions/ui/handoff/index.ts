@@ -274,7 +274,7 @@ export async function runHandoffCommand(
 		);
 		return loader;
 	});
-	if (generation.kind === "aborted") {
+	if (generation === undefined || generation.kind === "aborted") {
 		ctx.ui.notify("Handoff cancelado.", "info");
 		return { kind: "aborted" };
 	}

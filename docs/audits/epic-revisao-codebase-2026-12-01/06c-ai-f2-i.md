@@ -32,7 +32,7 @@ Linhas depois da divisão: `src/models.ts` 26 (era 1437), `src/types.ts` 137 (er
 | U06-F2I-010 | baixa | src/model-runtime/thinking-levels.ts `clampThinkingLevel` | Acesso por índice `EXTENDED_THINKING_LEVELS[i]` (`noUncheckedIndexedAccess`). | `slice` + `find`, mesma ordem (acima, depois abaixo); comportamento coberto por `test/models/thinking-levels/*`. | corrigido |
 | U06-F2I-011 | baixa | test/provider-conformance/message-replay/tool-call-id-normalization.test.ts | `(toolCall as any).id` e `toolCall!` em dois testes ao vivo. | Guarda `if (!toolCall) throw` e uso direto do tipo estreitado. Teste ao vivo: lido, não executado. | corrigido |
 | U06-F2I-012 | baixa | src/providers/faux.ts, src/providers/faux (strict) | Acesso por índice em `message.content[index]` e `messages[index]!`; `inputLimits: undefined` explícito em `Model`. | `entries()`, `slice` e spread condicional. | corrigido |
-| U06-F2I-013 | — | src/providers/images/register-builtins.ts:32 | `import()` inline (carregamento tardio do módulo de imagens do OpenRouter). Regra do AGENTS.md proíbe import inline, mas o par `*.lazy.ts` da pasta `api/` usa o mesmo mecanismo para manter o grafo do entry `.` pequeno. | Não alterado: decisão de dono (mover para `images/openrouter-images.lazy.ts` seguindo o padrão `*.lazy.ts`). | falsificado como defeito; registrado como desvio |
+| U06-F2I-013 | — | src/providers/images/register-builtins.ts:32,39 | `import()` inline (carregamento tardio do módulo de imagens do OpenRouter). Regra do AGENTS.md proíbe import inline, mas o par `api/images/*.lazy.ts` usa o mesmo mecanismo para manter o grafo do entry `.` pequeno. | Não alterado: padrão deliberado de lazy registration; os dois imports são memoizados e convertem falha de carregamento em `AssistantImages` de erro. | falsificado |
 
 ## TDD
 
@@ -101,7 +101,7 @@ Ver `grep -n 'packages/ai/src/\(models\|types\|cli\|providers\)' docs/audits/pla
 - `cli.ts` (U06-F2I-004) sem teste: executa `main()` na importação.
 - Diretórios `src/` e `src/providers/` acima de 7 arquivos: decisão do dono (ver Estrutura).
 - Achados herdados do plano de 2026-11-27 não revalidados linha a linha.
-- U06-F2I-013 (import inline) mantido como desvio documentado.
+- U06-F2I-013 (import inline) fechado como falsificado: lazy registration deliberada, mesmo desenho dos `api/images/*.lazy.ts`.
 - Os 30 arquivos de provedor de 15 a 30 linhas foram lidos por padrão e amostra, não um a um.
 
 ## Integração pelo orquestrador (2026-12-03)

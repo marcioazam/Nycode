@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { getModel, getModels, stream } from "../../../src/compat.ts";
 import type { Api, Model } from "../../../src/types/model-types.ts";
-import type { StreamOptions } from "../../../src/types/request-options.ts";
+import type { ProviderStreamOptions } from "../../../src/types/request-options.ts";
 import type { Context } from "../../../src/types/tools-and-context.ts";
 
-type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;
+type StreamOptionsWithExtras = ProviderStreamOptions;
 
 // Narrow a possibly-undefined credential the test only runs with (skipIf guards the undefined case).
 function must<T>(value: T | undefined, what: string): T {

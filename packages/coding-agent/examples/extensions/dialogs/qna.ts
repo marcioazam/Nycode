@@ -106,7 +106,7 @@ export default function (nycode: ExtensionAPI) {
 				return loader;
 			});
 
-			if (result === null) {
+			if (result === null || result === undefined) {
 				ctx.ui.notify("Cancelled", "info");
 				return;
 			}

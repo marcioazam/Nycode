@@ -396,34 +396,37 @@ export function askReview(
 	tabs: Tab[],
 	glyph: string,
 ): Promise<ReviewOutcome | null> {
-	return ctx.ui.custom<ReviewOutcome | null>(
-		(tui: { requestRender: () => void }, theme: Theme, _kb: unknown, done: (v: ReviewOutcome | null) => void) => {
-			const answered = rows.filter((r) => r.kind === "answer" || r.kind === "delegated").length;
-			const st = { exit: 0, exiting: false };
-			return {
-				render: (width: number) =>
-					st.exiting
-						? exitLines(width, theme, answered, rows.length, st.exit)
-						: reviewLines(width, theme, glyph, tabs, rows),
-				invalidate: () => {},
-				handleInput: (data: string) => {
-					if (st.exiting) {
-						const r = exitKey(data, st);
-						if (r === "send" || r === "discard") return done(r);
-						if (r === "continue") st.exiting = false;
-					} else if (matchesKey(data, "enter")) return done("send");
-					else if (matchesKey(data, "left") || matchesKey(data, "shift+tab")) return done("prev");
-					else if (/^[1-9]$/.test(data) && Number(data) <= rows.length) return done({ edit: Number(data) - 1 });
-					else if (matchesKey(data, "escape")) {
-						if (answered === 0) return done("dismiss");
-						st.exiting = true;
-						st.exit = 0;
-					}
-					tui.requestRender();
-				},
-			};
-		},
-	);
+	// undefined means the UI is unavailable (RPC/no-UI host): the same dismissal as null.
+	return ctx.ui
+		.custom<ReviewOutcome | null>(
+			(tui: { requestRender: () => void }, theme: Theme, _kb: unknown, done: (v: ReviewOutcome | null) => void) => {
+				const answered = rows.filter((r) => r.kind === "answer" || r.kind === "delegated").length;
+				const st = { exit: 0, exiting: false };
+				return {
+					render: (width: number) =>
+						st.exiting
+							? exitLines(width, theme, answered, rows.length, st.exit)
+							: reviewLines(width, theme, glyph, tabs, rows),
+					invalidate: () => {},
+					handleInput: (data: string) => {
+						if (st.exiting) {
+							const r = exitKey(data, st);
+							if (r === "send" || r === "discard") return done(r);
+							if (r === "continue") st.exiting = false;
+						} else if (matchesKey(data, "enter")) return done("send");
+						else if (matchesKey(data, "left") || matchesKey(data, "shift+tab")) return done("prev");
+						else if (/^[1-9]$/.test(data) && Number(data) <= rows.length) return done({ edit: Number(data) - 1 });
+						else if (matchesKey(data, "escape")) {
+							if (answered === 0) return done("dismiss");
+							st.exiting = true;
+							st.exit = 0;
+						}
+						tui.requestRender();
+					},
+				};
+			},
+		)
+		.then((outcome) => outcome ?? null);
 }
 
 // ---------------------------------------------------------------------------------------------------- batch

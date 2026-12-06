@@ -18,11 +18,11 @@ import { expect } from "vitest";
 import { complete } from "../../../../src/compat.ts";
 import type { Usage } from "../../../../src/types/messages.ts";
 import type { Api, Model } from "../../../../src/types/model-types.ts";
-import type { StreamOptions } from "../../../../src/types/request-options.ts";
+import type { ProviderStreamOptions } from "../../../../src/types/request-options.ts";
 import type { Context } from "../../../../src/types/tools-and-context.ts";
 import { resolveApiKey } from "../../../live-credentials/auth-json.ts";
 
-type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;
+type StreamOptionsWithExtras = ProviderStreamOptions;
 
 // Narrow a possibly-undefined credential the test only runs with (skipIf guards the undefined case).
 export function must<T>(value: T | undefined, what: string): T {

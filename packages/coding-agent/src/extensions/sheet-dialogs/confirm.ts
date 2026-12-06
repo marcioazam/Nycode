@@ -227,7 +227,7 @@ export interface ConfirmUI {
 	custom?: <T>(
 		factory: (tui: ConfirmTui, theme: ThemeLike, keybindings: unknown, done: (result: T) => void) => CartaoConfirmar,
 		options?: CustomOptions,
-	) => Promise<T>;
+	) => Promise<T | undefined>;
 	setEditorText?: (text: string) => void;
 	[MARK]?: boolean;
 }

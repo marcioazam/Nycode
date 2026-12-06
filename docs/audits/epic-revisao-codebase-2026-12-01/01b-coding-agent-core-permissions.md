@@ -181,6 +181,7 @@ Nao alterei nenhuma: cada uma muda o que uma regra permite ou nega, ou tem custo
 - D10. 010 inclui `~/.local/bin/nycode` (ja hard-deny no Edit): o `ln -sfn ... ~/.local/bin/nycode` do README passa a ser deny para o agente via Bash.
 - D12. Alvos dinamicos em PowerShell (`Join-Path`, concatenacao, variaveis, splatting, `Start-Process -ArgumentList` abrindo outro shell, caminho vindo de pipeline em `Remove-Item -Recurse`) nao tem fecho textual: ficam `ask`/`allow` como antes. Fechar exige negar tudo que nao seja literal, com custo de fluxo.
 - D11. `NYCODE_GUARD_FAIL_OPEN=1` (so do launcher) e `curl x | tee >(sh)` (fluxo de dados) seguem fora do alcance do guard textual.
+- D13. Lacuna de escrita por interpretador (`python -c`, `perl -e`, `node -e` contornando o hard-deny do 010): o dono precisa escolher entre documentar como lacuna aceita ou negar/analisar código inline, com falsos positivos e evasão por ofuscação; a alternativa completa é confinamento do processo, não regra textual.
 
 ## Ripples fora do escopo
 
@@ -198,6 +199,6 @@ Feitos (ver TDD). Restantes: `tokenizePs` nunca lanca e e linear (entradas aleat
 - Win32: `py-path` e POSIX; `C:\...\.env` e `sub\.env` escapam de `readDenied` no Windows. Exige port de caminhos com letra de unidade, nao e remendo pequeno.
 - Casing em regras declarativas de caminho (`.ENV` em macOS/Windows): as regras sao lexicais e sensiveis a caixa por contrato documentado em `path-rules.ts`; mudar e decisao de contrato.
 - Escrita em dispositivo via symlink (`ln -s /dev/sda x; dd of=x`) e `curl -o ~/.ssh/x`: exigem seguir dados entre comandos.
-- Interpretadores (`python -c`, `perl -e`, `node -e`) continuam podendo escrever onde o 010 nega; fora da lista do dono.
+- Interpretadores (`python -c`, `perl -e`, `node -e`) continuam podendo escrever onde o 010 nega; decisão necessária registrada em D13.
 - `pwsh` como destino de `curl | pwsh` nao entrou em `SHELLS` (a sintaxe do `-c` e de PowerShell, nao bash).
 - Sequencias `{1..3}` e `{a..z}` nao sao expandidas: nao montam comando nem flag.

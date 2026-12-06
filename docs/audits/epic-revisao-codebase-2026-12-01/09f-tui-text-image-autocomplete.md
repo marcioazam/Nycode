@@ -338,3 +338,12 @@ Conferido contra o disco, não contra o texto do handback.
 - **Não verificado**: comportamento no Windows e no macOS; as propostas do relatório que não viraram correção
   (centralizar as expressões C0/C1 com T1 e T2, SGR `38;5` malformado, `SlashCommand | AutocompleteItem` distinguidos
   com `in`, que é API pública).
+
+## Fechamento (2026-12-05)
+
+U09F-SGR corrigido em `packages/tui/src/ansi-text/ansi-style-tracker.ts`: uma sequência estendida truncada consome o
+seletor e os parâmetros de cor presentes em vez de deixá-los serem relidos como códigos SGR (`38;5` sem índice não liga
+mais blink; `38;2;R;G` sem o B não vira dim/fundo). Regressão:
+`packages/tui/test/ansi-text/regression-ansi-style-tracker-malformed-color.test.ts` (3 casos; vermelho antes da
+correção: `'\x1B[5m' !== ''` e `'\x1B[2;100m' !== ''`; verde depois, `node --test`). Os demais itens de "O que não foi
+feito" seguem como estavam (decisões e cobertura).

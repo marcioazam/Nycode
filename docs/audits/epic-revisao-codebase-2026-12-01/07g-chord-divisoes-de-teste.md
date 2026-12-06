@@ -154,7 +154,9 @@ O `let directory` e o `afterEach` que apaga o diretório temporário vão para o
 e o gancho atribuem `directory`, que fica privado. O gancho registra no suíte do arquivo de teste que importa o apoio
 (o vitest avalia os imports de um arquivo durante a coleta dele); a suíte da verificação final confirma.
 Suspeito anotado para a lane CH12: `storeFile` chamado duas vezes num teste sobrescreve `directory` e o primeiro
-diretório temporário não é apagado.
+diretório temporário não é apagado. **corrigido** (2026-12-05, lane de fechamento): `persisted-test-support.ts` acumula
+todos os diretórios criados numa lista e o `afterEach` remove todos; `lifecycle`/persistidos seguem verde
+(`records-and-restarts.test.ts` 2 arquivos, 29/29 testes).
 
 | Arquivo | Linhas | Conteúdo |
 | --- | ---: | --- |
@@ -230,7 +232,8 @@ nenhum outro caso.
 Três testes repetiam as duas linhas que criam o diretório temporário e o caminho do arquivo (`directory = await
 mkdtemp(...)`, `const path = join(directory, "store.sqlite")`). Viraram `storePath()`, ao lado do `afterEach` que apaga o
 diretório; `directory` fica privado ao apoio. Mesmo suspeito anotado em `persisted`: `storePath()` chamado duas vezes
-num teste deixaria o primeiro diretório sem apagar (para a lane CH20).
+num teste deixaria o primeiro diretório sem apagar (para a lane CH20). **corrigido** (2026-12-05, lane de fechamento):
+mesma correção em `store-test-support.ts` (lista de diretórios, limpeza de todos no `afterEach`).
 
 | Arquivo | Linhas | Conteúdo |
 | --- | ---: | --- |

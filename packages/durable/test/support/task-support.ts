@@ -10,6 +10,7 @@ import {
 	type RegistryReader,
 	type ReportInfo,
 	type Storage,
+	type TaskId,
 } from "@nycode/durable";
 import { pendingWait } from "../setup/pending.ts";
 import { context, flush } from "./session-support.ts";
@@ -64,6 +65,41 @@ export async function settled(promise: Promise<unknown>): Promise<boolean> {
 	);
 	await flush();
 	return done;
+}
+
+/**
+ * Write a task record directly, seeding states only a crash leaves. `Transaction.setTask` is internal and its
+ * parameter type is not public, so the single justified cast of the package lives here.
+ */
+export function writeTaskRecord(tx: unknown, record: unknown): void {
+	(tx as { setTask(value: unknown): void }).setTask(record);
+}
+
+/** Live state of task `id` (the task exists: callers only read tasks they seeded). */
+export async function taskState(harness: Harness, id: TaskId) {
+	return (await harness.getTask(id, context))!.state;
+}
+
+/** Named one-shot gates a run waits on until the test opens them; `clear` resets them between tests. */
+export function namedGates<Ending>(): {
+	readonly gate: (name: string) => Deferred<Ending>;
+	readonly open: (name: string, ending: Ending) => void;
+	readonly clear: () => void;
+} {
+	const gates = new Map<string, Deferred<Ending>>();
+	const gate = (name: string): Deferred<Ending> => {
+		let found = gates.get(name);
+		if (found === undefined) {
+			found = deferred<Ending>();
+			gates.set(name, found);
+		}
+		return found;
+	};
+	return {
+		gate,
+		open: (name, ending) => gate(name).resolve(ending),
+		clear: () => gates.clear(),
+	};
 }
 
 /** Open a Harness whose registry holds `tasks`; failures passed to `onReport` are collected, their infos in `infos`. */

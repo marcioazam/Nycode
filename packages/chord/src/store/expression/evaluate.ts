@@ -14,6 +14,11 @@ export type EvaluatedRow = { readonly [column: string]: Scalar | JsonValue | und
 /** SQL's three-valued truth: `null` is unknown (a comparison with `NULL`). */
 type Truth = boolean | null;
 
+/** The row's own cell of `column`; an absent one, even named like an `Object.prototype` member, is `NULL`. */
+function cell(row: EvaluatedRow, column: string): Scalar | JsonValue | undefined {
+	return Object.hasOwn(row, column) ? row[column] : undefined;
+}
+
 /** Whether `row` matches `node` under SQL's rules: unknown (`NULL`) does not match. */
 export function matches(node: WhereNode, row: EvaluatedRow): boolean {
 	return truth(node, row) === true;
@@ -28,7 +33,7 @@ function truth(node: WhereNode, row: EvaluatedRow): Truth {
 		const inner = truth(node.not, row);
 		return inner === null ? null : !inner;
 	}
-	if ("isNull" in node) return row[node.isNull] === undefined;
+	if ("isNull" in node) return cell(row, node.isNull) === undefined;
 	// Only a read's condition tests `exists`, and reads run in the database (slice 14 §3.3: no second evaluator).
 	if ("exists" in node) throw new Error("exists is not evaluated in memory");
 	// The row is checked against the table the condition was compiled for: its columns hold scalars.
@@ -36,16 +41,16 @@ function truth(node: WhereNode, row: EvaluatedRow): Truth {
 		const [column, values] = node.inArray;
 		// SQL: `x IN ()` is false, for a `NULL` x too.
 		if (values.length === 0) return false;
-		const value = row[column] as Scalar | undefined;
+		const value = cell(row, column) as Scalar | undefined;
 		return value === undefined ? null : values.some((each) => compareScalar(value, each) === 0);
 	}
 	if ("prefix" in node) {
-		const value = row[node.prefix[0]] as string | undefined;
+		const value = cell(row, node.prefix[0]) as string | undefined;
 		return value === undefined ? null : value.startsWith(node.prefix[1]);
 	}
 	// The remaining nodes are the comparisons, one entry each; `Object.entries` loses that.
 	const [op, [column, operand]] = Object.entries(node)[0] as [Comparison, readonly [string, Scalar]];
-	const value = row[column] as Scalar | undefined;
+	const value = cell(row, column) as Scalar | undefined;
 	if (value === undefined) return null;
 	const order = compareScalar(value, operand);
 	switch (op) {
@@ -99,7 +104,7 @@ export function applySet(set: SetNode, row: EvaluatedRow, table: string): Evalua
 function evaluate(node: ExprNode, row: EvaluatedRow, table: string): Scalar | JsonValue | undefined {
 	if (node === null) return undefined;
 	if (typeof node !== "object") return node;
-	if ("col" in node) return row[node.col];
+	if ("col" in node) return cell(row, node.col);
 	if ("json" in node) return node.json;
 	if ("when" in node) {
 		const [condition, a, b] = node.when;

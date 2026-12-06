@@ -165,7 +165,8 @@ test("nycode-claro/nycode-escuro: mensagem do usuário tem fundo próprio, disti
 // Fundo do aviso (▲): não há token no tema; é derivado (icons.ts warnBgRgb). Mesma régua das caixas de tool.
 test("fundo derivado do aviso: texto, estado e ▲ com contraste ≥ 4.5 em cada tema colorido", async () => {
 	const { warnBgRgb } = __r1;
-	const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+	const ch = (h: string, i: number) => parseInt(h.slice(i, i + 2), 16);
+	const rgb = (h: string): [number, number, number] => [ch(h, 1), ch(h, 3), ch(h, 5)];
 	const hex = (c: number[]) => `#${c.map((n) => n.toString(16).padStart(2, "0")).join("")}`;
 	const bad: string[] = [];
 	for (const t of themes.filter((x) => x.name !== "mono")) {
@@ -216,7 +217,8 @@ test("ratio confere com valores conhecidos (WCAG)", () => {
 // D4: o fundo da linha de diff é derivado (diff.ts TINT) da cor do diff sobre customMessageBg; texto legível e barra ▎ visível.
 test("fundo derivado do diff: text/muted ≥ 4.5 e barra ≥ 3 sobre o tint, em cada tema colorido", async () => {
 	const { TINT, mixRgb } = __r2;
-	const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+	const ch = (h: string, i: number) => parseInt(h.slice(i, i + 2), 16);
+	const rgb = (h: string): [number, number, number] => [ch(h, 1), ch(h, 3), ch(h, 5)];
 	const hex = (c: number[]) => `#${c.map((n) => n.toString(16).padStart(2, "0")).join("")}`;
 	const bad: string[] = [];
 	for (const t of themes.filter((x) => x.name !== "mono")) {

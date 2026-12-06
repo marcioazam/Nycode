@@ -386,8 +386,8 @@ export async function completeMcpSignIn(options: {
   `packages/coding-agent/test/suite/mcp/mcp-oauth-server.ts` moved into nycode-mcp's tests: start then complete in two calls with one store; complete with a
   pasted URL; refresh path returns `authorized`; metadata document chosen only when the server supports it and the
   redirect is one the documents list; a mismatched `state` or redirect path is rejected; cancellation.
-- coding-agent: unchanged and green: `test/mcp-oauth-refresh.test.ts`, `test/suite/mcp/agent-session-mcp-oauth.test.ts`,
-  `test/mcp-command.test.ts`, `test/mcp-extension.test.ts`.
+- coding-agent: unchanged and green: `test/extensions/mcp/oauth/oauth-refresh.test.ts`, `test/suite/mcp/agent-session-mcp-oauth.test.ts`,
+  `test/extensions/mcp/cli/mcp-command.test.ts`, `test/extensions/mcp/mcp-extension/`.
 
 **Done when:** nycode-mcp exports the functions above; coding-agent's behavior is unchanged (its tests pass without
 edits beyond imports); both changelogs updated (`packages/mcp/CHANGELOG.md` Added, `packages/coding-agent/CHANGELOG.md`

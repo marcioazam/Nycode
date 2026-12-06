@@ -14,20 +14,12 @@ import {
 } from "@nycode/durable";
 import { afterEach } from "vitest";
 import { context } from "../../../support/session-support.ts";
-import { aborted, type Deferred, deferred, openTasks } from "../../../support/task-support.ts";
+import { aborted, deferred, namedGates, openTasks, taskState } from "../../../support/task-support.ts";
 
 /** Outcome a held task commits once its gate opens. */
 type Ending = "completed" | "failed";
-const gates = new Map<string, Deferred<Ending>>();
-
-function gate(name: string): Deferred<Ending> {
-	let found = gates.get(name);
-	if (found === undefined) {
-		found = deferred<Ending>();
-		gates.set(name, found);
-	}
-	return found;
-}
+const gates = namedGates<Ending>();
+const gate = gates.gate;
 
 /** How often each named task started its run phase. */
 export const runs = new Map<string, number>();
@@ -107,7 +99,7 @@ export const Unregistered = defineTask<{ name: string }, { phase: "hold" }, null
 });
 
 export function open(name: string, ending: Ending): void {
-	gate(name).resolve(ending);
+	gates.open(name, ending);
 }
 
 export const directories = new Set<string>();
@@ -162,7 +154,7 @@ export async function busy(conversation: Conversation, task: TaskId): Promise<vo
 }
 
 export async function status(harness: Harness, id: TaskId) {
-	return (await harness.getTask(id, context))!.state;
+	return taskState(harness, id);
 }
 
 /** A write that affects model context, so it queues while busy; a data-only write would be appended at once. */

@@ -102,3 +102,23 @@ Feita por um fork da sessão principal enquanto a conta das lanes estava em 429.
 (`check-named-imports.py`), nenhuma asserção removida, CHANGELOG aplicado. Os ripples 1 a 4 (uma espera única
 `eventually`, helpers de `setTask`, de diretório temporário e de portões em `test/support/`) vão para a lane P5b, dona
 de `test/support/**`. U08-P1B-011 fica aberto até o tsc confirmar a variância de `TaskId<R>`.
+
+## Fechamento (2026-12-05)
+
+Ripples 1 a 4 executados como higiene mecânica de teste:
+
+1. `writeTaskRecord(tx, record)` criado em `test/support/task-support.ts` com o único cast justificado; os 13 usos do
+   cast duplo nos 7 arquivos migrados (inclusive o `.bind(tx)` de scheduler-indexes e o lambda de aborts).
+   `rg 'as unknown as { setTask'` não acha mais nada fora do helper. Status: corrigido.
+2. Helper de diretório temporário `sqliteTempPath()` em `test/support/harness-support.ts` (limpeza registrada uma vez);
+   migrados os sites em escopo (`sleep.test.ts`, `signals.test.ts`, `structured-concurrency-test-support.ts`). Os demais
+   ~60 arquivos com `mkdtemp` próprio ficam fora de escopo (varredura completa continua aberta). Status: corrigido no
+   escopo.
+3. `namedGates<Ending>()` e `taskState(harness, id)` centralizados em `test/support/task-support.ts`;
+   `ownership-test-support.ts` e `structured-concurrency-test-support.ts` passam a importar (assinaturas de `gate`/`open`
+   inalteradas). Status: corrigido.
+4. `waitFor` de `test/support/chat-support.ts`: migrado o único uso claramente indevido (`inspect.test.ts` →
+   `eventually`); os demais ~27 arquivos envolvem timers/throttle/telemetria onde a espera de relógio é plausivelmente
+   intencional — auditoria arquivo a arquivo e decisão continuam abertas para o dono de `test/support` (P5b).
+
+Testes focados (vitest, a partir de packages/durable): 167 passando, 0 falhas nos arquivos tocados e consumidores.
