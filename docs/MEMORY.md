@@ -140,3 +140,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   caso "watch stops reporting once stopped" da conformidade de `durable` comparava todos os eventos com `[]` e falhava
   em `durable` e `env` (Local, Remote). Agora aceita só `overflow` antes do stop e exige zero depois. Diagnóstico:
   somar as linhas `^inotify` de `/proc/*/fdinfo/*` por processo.
+- 2026-12-06 recursão e JIT: uma função recursiva que passa a 5.000 níveis num teste pode estourar a pilha só quando
+  roda sem otimizar (quadros maiores); com a máquina carregada o V8 otimiza mais tarde e o gate falha onde o teste
+  isolado passa (`sameJson` do chord, PR #539). Reproduzir a frio num `node` novo, sem aquecer a função. E no bash,
+  `sleep` por linha num escritor de fundo é um fork por linha: sob carga ele atrasa mais que a folga de 100 ms
+  depois da saída do shell (`EXIT_STDIO_GRACE_MS`); `read -t` num pipe mudo dá a pausa sem fork.

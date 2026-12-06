@@ -26,8 +26,11 @@ describe.skipIf(process.platform === "win32")("issue #11613 bash timeout after t
 	}
 
 	it("reports the shell's exit code when background processes kept writing until the timeout", async () => {
+		// The writer paces itself with bash's own `read -t` on a pipe that stays silent, not a `sleep` per line: a loaded
+		// machine delaying that fork past the tool's 100 ms after-exit output grace let the tool finish before the
+		// timeout this case is about.
 		const message = await runExpectingTimeout(
-			"(while true; do echo tick; sleep 0.02; done) & sleep 0.2; echo boom >&2; exit 3",
+			"(exec 9< <(sleep 5); while true; do echo tick; read -t 0.02 -u 9; done) & sleep 0.2; echo boom >&2; exit 3",
 			1,
 		);
 		expect(message).toContain("boom");
