@@ -4,7 +4,8 @@ files in each directory that holds a changed code file. Files a PR does not touc
 
 The limits bind all first-party code, upstream-derived files included (owner decision
 2026-12-01; the upstream exemption list is gone). Only proven generated files and benchmark
-task data are excluded (EXCLUDED_FILES, EXCLUDED_PREFIXES).
+task data are excluded (EXCLUDED_FILES, EXCLUDED_PAYLOAD_DIRS), plus vendored third-party files
+whose content still matches their pinned upstream blob (VENDORED_FILES).
 
 Usage: changed-files.sh | structure_changed.py [--root DIR]
 Code suffixes come from scripts/ci/lint/structure/structure.py (owner of the list) when the
@@ -14,6 +15,7 @@ scanned root has it; otherwise DEFAULT_SUFFIXES, a copy kept equal by test_defau
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import sys
 from pathlib import Path, PurePosixPath
@@ -26,6 +28,12 @@ EXCLUDED_FILES = frozenset({"packages/ai/src/models.generated.ts"})
 # Benchmark task payloads: repositories the benchmark hands to the agent as they are. Loose files
 # elsewhere under bench/suites are first-party code and follow the normal limits.
 EXCLUDED_PAYLOAD_DIRS = frozenset({"repo", "hidden", "oracle"})
+# Vendored third-party files, excluded only while byte-identical to the pinned git blob id
+# (`git hash-object`), so a local edit makes them count again.
+VENDORED_FILES = {
+    # highlight.js 11.9.0 minified build (restored byte-identical in f8941dd6a).
+    "packages/coding-agent/src/core/export-html/vendor/highlight.min.js": "5d699ae6a4cfc9544a22a9ac394b01db2e5abd4f",
+}
 DEFAULT_SUFFIXES = frozenset(
     {
         ".py",
@@ -129,12 +137,27 @@ def excluded(rel: str) -> bool:
     )
 
 
+def git_blob_sha1(path: Path) -> str:
+    data = path.read_bytes()
+    # Git object ids are SHA-1 by format; this pins file content, it is not a security digest.
+    return hashlib.new(
+        "sha1", b"blob %d\0" % len(data) + data, usedforsecurity=False
+    ).hexdigest()
+
+
+def vendored(root: Path, rel: str) -> bool:
+    pin = VENDORED_FILES.get(rel)
+    return pin is not None and git_blob_sha1(root / rel) == pin
+
+
 def check(root: Path, changed: list[str], suffixes: frozenset[str]) -> list[str]:
     problems: list[str] = []
     dirs: set[Path] = set()
     for rel in changed:
         path = root / rel
         if excluded(rel) or not path.is_file() or not is_code(path, suffixes):
+            continue
+        if vendored(root, rel):
             continue
         dirs.add(path.parent)
         lines = len(path.read_text(encoding="utf-8", errors="replace").splitlines())

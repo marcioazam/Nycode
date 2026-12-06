@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parent))
 import skill_lint
@@ -211,6 +212,20 @@ class StructureChangedTest(unittest.TestCase):
         self.assertEqual(
             structure_changed.check(self.root, changed, frozenset({".ts", ".py"})), []
         )
+
+    def test_vendored_file_is_excluded_only_while_it_matches_its_pin(self) -> None:
+        rel = "packages/coding-agent/src/core/export-html/vendor/highlight.min.js"
+        self.write(rel, 900)
+        pin = structure_changed.git_blob_sha1(self.root / rel)
+        with mock.patch.dict(structure_changed.VENDORED_FILES, {rel: pin}):
+            self.assertEqual(
+                structure_changed.check(self.root, [rel], frozenset({".js"})), []
+            )
+            self.write(rel, 901)
+            self.assertEqual(
+                structure_changed.check(self.root, [rel], frozenset({".js"})),
+                [f"{rel}: 901 lines > 800"],
+            )
 
     def test_the_upstream_exemption_list_is_gone(self) -> None:
         repo = Path(__file__).resolve().parents[3]

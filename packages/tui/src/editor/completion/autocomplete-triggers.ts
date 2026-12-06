@@ -19,6 +19,7 @@ function escapeCharacterClass(value: string): string {
 
 /** Matches text before the cursor that ends in a trigger token, e.g. "see @src/fo". */
 export function buildTriggerPattern(triggerCharacters: string[]): RegExp {
+	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- trigger characters are escaped into a character class; the rest is fixed source
 	return new RegExp(
 		`${autocompleteTokenStartSource}(?:@"[^"]*|[${triggerCharacters.map(escapeCharacterClass).join("")}]${unquotedAutocompleteSuffixRegex.source})$`,
 		"u",
@@ -28,6 +29,7 @@ export function buildTriggerPattern(triggerCharacters: string[]): RegExp {
 /** Matches trigger tokens whose requests are debounced (attachment-style lookups). */
 export function buildDebouncePattern(triggerCharacters: string[]): RegExp {
 	const escapedWithoutAt = triggerCharacters.filter((character) => character !== "@").map(escapeCharacterClass);
+	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- trigger characters are escaped into a character class; the rest is fixed source
 	return new RegExp(
 		`${autocompleteTokenStartSource}(?:@(?:"[^"]*|${unquotedAutocompleteSuffixRegex.source})|[${escapedWithoutAt.join("")}]${unquotedAutocompleteSuffixRegex.source})$`,
 		"u",

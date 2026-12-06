@@ -179,6 +179,7 @@ export function resolveSchemaRef(ref: string, root: unknown): CodemodeJsonSchema
 		}
 		const key = decoded.replaceAll("~1", "/").replaceAll("~0", "~");
 		if (!isJsonObject(current) || !Object.hasOwn(current, key)) return undefined;
+		// nosemgrep: javascript.lang.security.audit.prototype-pollution.prototype-pollution-loop.prototype-pollution-loop -- read-only lookup: Object.hasOwn above rejects inherited keys and nothing is written
 		current = current[key];
 	}
 	return typeof current === "boolean" || isJsonObject(current) ? current : undefined;

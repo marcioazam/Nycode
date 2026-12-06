@@ -48,6 +48,7 @@ export function sanitizeSubagentText(raw: string): SanitizedOutput {
 	const matchedPatterns = [...matched];
 	if (matchedPatterns.length > 0) {
 		// Names escaped like the tags themselves: a raw `</subagent_report>` here would close the envelope.
+		// nosemgrep: javascript.audit.detect-replaceall-sanitization.detect-replaceall-sanitization -- not HTML: only stops a pattern name from closing the plain-text envelope tag
 		const named = matchedPatterns.map((pattern) => pattern.replaceAll("<", "&lt;")).join(", ");
 		const notice = `[harness: subagent output matched instruction-shaped pattern(s): ${named}]`;
 		sanitized = sanitized ? `${sanitized}\n${notice}` : notice;

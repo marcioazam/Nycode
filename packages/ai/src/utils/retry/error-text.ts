@@ -2,6 +2,7 @@
 // the package root re-exports whole, so these stay internal.
 
 export function buildProviderErrorPattern(patterns: readonly string[]): RegExp {
+	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- callers pass fixed module-level literal error texts, never input
 	return new RegExp(patterns.join("|"), "i");
 }
 

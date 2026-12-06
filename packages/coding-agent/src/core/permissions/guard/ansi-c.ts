@@ -20,6 +20,7 @@ const HEX_BYTE = /^[0-9a-fA-F]{1,2}/;
 
 /** `\uHHHH` and `\UHHHHHHHH`: up to `max` hex digits; an invalid code point stays literal. */
 function codePoint(source: string, max: number): { text: string; used: number } | undefined {
+	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- max is the literal 4 or 8 from the escape letter, not input
 	const digits = new RegExp(`^[0-9a-fA-F]{1,${max}}`).exec(source)?.[0];
 	if (digits === undefined) return undefined;
 	const value = Number.parseInt(digits, 16);

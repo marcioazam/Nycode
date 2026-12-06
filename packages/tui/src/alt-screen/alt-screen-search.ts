@@ -127,6 +127,7 @@ function escapeRegExp(text: string): string {
 
 function findSearchCorpusMatches(corpus: SearchCorpus, normalizedQuery: string): AltScreenSearchMatch[] {
 	if (!normalizedQuery) return [];
+	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- the query is escaped to a literal by escapeRegExp, so no backtracking construct reaches the engine
 	const expression = new RegExp(escapeRegExp(normalizedQuery), "giu");
 	const matches: AltScreenSearchMatch[] = [];
 	let spanIndex = 0;

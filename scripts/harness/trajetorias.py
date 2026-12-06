@@ -32,6 +32,7 @@ def _stable(value: Any) -> str:
 
 
 def _digest(text: str) -> str:
+    # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1 -- dedup fingerprint of local trajectories, not a security boundary; changing it would rekey stored records
     return hashlib.sha1(text.encode("utf-8", errors="replace")).hexdigest()
 
 

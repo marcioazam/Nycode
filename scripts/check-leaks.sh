@@ -12,7 +12,7 @@ CFG="$ROOT/.gitleaks.toml"
 IDFILE=${NYCODE_IDENTIFIERS:-$HOME/.config/nycode/identifiers}
 # Path regexes trufflehog must skip (it has no allowlist): fixtures, the known fake AWS key test and the
 # fake user:pass URL and PEM fixtures of the p2, bug-report, redaction, web_fetch guard, SSE fault-injection, OTLP
-# export, Azure base-URL and proxy-policy tests (same files as the .gitleaks.toml allowlists).
+# export, Azure base-URL, proxy-policy, Kimi host-override and Node proxy-URL tests (same files as the .gitleaks.toml allowlists).
 TH_EXCL=$(mktemp)
 trap 'rm -rf "$TH_EXCL" "${TMPD:-}"' EXIT
 printf '%s\n' 'scripts/fixtures/leak/' '(^|/)\.git/' '(^|/)node_modules/' \
@@ -22,7 +22,8 @@ printf '%s\n' 'scripts/fixtures/leak/' '(^|/)\.git/' '(^|/)node_modules/' \
   'packages/ai/test/telemetry/sanitize-error\.test\.ts$' 'packages/coding-agent/test/extensions/web/web-fetch-guards\.test\.ts$' \
   'packages/ai/test/api/nycode/http-sse-fault-injection\.test\.ts$' \
   'packages/ai/test/api/azure/azure-openai-base-url\.test\.ts$' 'packages/coding-agent/test/core/http/http-proxy-policy\.test\.ts$' \
-  'packages/coding-agent/test/extensions/diagnostics/observability/otlp-export\.test\.ts$' >"$TH_EXCL"
+  'packages/coding-agent/test/extensions/diagnostics/observability/otlp-export\.test\.ts$' \
+  'packages/ai/test/auth/oauth/device-code/kimi-coding-oauth\.test\.ts$' 'packages/ai/test/utils/http/node-http-proxy\.test\.ts$' >"$TH_EXCL"
 
 install_trufflehog() {
   command -v trufflehog >/dev/null 2>&1 && return 0
