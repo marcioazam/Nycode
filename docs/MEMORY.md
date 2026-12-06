@@ -131,3 +131,7 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   Node 22 faz `listen` num caminho de socket Unix maior que `sun_path` truncando o nome em vez de falhar (daemon de
   sessão em segundo plano pendurado com `ENOENT` no `chmod`; correção: recusar o caminho antes do `listen`). Falha que
   só aparece no CI: rodar o teste com o Node 22 antes de mexer no teste.
+- 2026-12-06 gitleaks: o `ci-security` roda `check-leaks.sh --history` sobre todo o histórico do head, e os commits
+  antigos ainda têm os arquivos nos caminhos de antes. Ao mover um teste listado num allowlist de `.gitleaks.toml`,
+  acrescentar o caminho novo sem tirar o antigo; trocar um pelo outro deixou o scan de árvore limpo e o de histórico
+  vermelho (PR #539). Conferência local: `LEAKS_LOG_OPTS=HEAD bash scripts/check-leaks.sh --history`.
