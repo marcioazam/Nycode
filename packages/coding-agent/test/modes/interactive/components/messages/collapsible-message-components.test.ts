@@ -82,6 +82,27 @@ describe("collapsible message components", () => {
 		expect(renderText(component)).not.toContain("skill details");
 	});
 
+	// A forged or shared session file controls the persisted skill block; OSC 52 would write the terminal clipboard.
+	test("drops terminal sequences from a restored skill name collapsed and expanded", () => {
+		const component = new SkillInvocationMessageComponent({
+			name: "skill\x1b]52;c;ZXZpbA==\x07\x1b[2Jname",
+			location: "/tmp/example-skill.md",
+			content: "skill details",
+			userMessage: undefined,
+		});
+
+		let raw = component.render(WIDTH).join("\n");
+		expect(raw).not.toContain("\x1b]52");
+		expect(raw).not.toContain("\x1b[2J");
+
+		component.setExpanded(true);
+		raw = component.render(WIDTH).join("\n");
+		expect(raw).not.toContain("\x1b]52");
+		expect(raw).not.toContain("\x1b[2J");
+		expect(renderText(component)).toContain("skill");
+		expect(renderText(component)).toContain("name");
+	});
+
 	describe("Markdown transformers", () => {
 		const seen: Array<{ markdown: string; context: MarkdownTransformContext }> = [];
 		const transformers: MarkdownTransformer[] = [

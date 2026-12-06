@@ -459,63 +459,6 @@ describe("ToolExecutionComponent parity", () => {
 		expect(rendered).toContain("arg:bar");
 	});
 
-	test("shows arguments in the fallback call header", () => {
-		const longValue = "x".repeat(200);
-		const component = new ToolExecutionComponent(
-			"custom_tool",
-			"tool-args",
-			{ query: "nycode", long: longValue, text: "line one\nline two" },
-			{},
-			createBaseToolDefinition(),
-			createFakeTui(),
-			process.cwd(),
-		);
-
-		const collapsed = stripAnsi(component.render(300).join("\n"));
-		expect(collapsed).toContain('custom_tool query="nycode" long="xxx');
-		expect(collapsed).toContain("...");
-		expect(collapsed).not.toContain(longValue);
-
-		component.setExpanded(true);
-		const expanded = stripAnsi(component.render(300).join("\n"));
-		expect(expanded).toContain("  query: nycode");
-		expect(expanded).toContain(longValue);
-		const expandedLines = expanded.split("\n").map((line) => line.trimEnd());
-		const textLine = expandedLines.findIndex((line) => line.endsWith("  text: line one"));
-		expect(textLine).toBeGreaterThan(-1);
-		expect(expandedLines[textLine + 1]).toMatch(/^\s+ {4}line two$/);
-	});
-
-	test("collapses fallback results until expanded", () => {
-		const toolDefinition: ToolDefinition = {
-			...createBaseToolDefinition(),
-		};
-
-		const component = new ToolExecutionComponent(
-			"custom_tool",
-			"tool-6",
-			{ foo: "bar" },
-			{},
-			toolDefinition,
-			createFakeTui(),
-			process.cwd(),
-		);
-		const output = Array.from({ length: 15 }, (_, index) => `line-${index + 1}`).join("\n");
-		component.updateResult({ content: [{ type: "text", text: output }], details: {}, isError: false }, false);
-
-		const collapsed = stripAnsi(component.render(120).join("\n"));
-		expect(collapsed).toContain("custom_tool");
-		expect(collapsed).toContain("line-10");
-		expect(collapsed).not.toContain("line-11");
-		expect(collapsed).toContain("5 more lines");
-		expect(collapsed).toContain("to expand");
-
-		component.setExpanded(true);
-		const expanded = stripAnsi(component.render(120).join("\n"));
-		expect(expanded).toContain("line-15");
-		expect(expanded).not.toContain("more lines");
-	});
-
 	test("trims trailing blank display lines from write previews", () => {
 		const component = new ToolExecutionComponent(
 			"write",

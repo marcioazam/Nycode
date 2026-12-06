@@ -1,9 +1,27 @@
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { unlink } from "node:fs/promises";
 
 // The TUI waits on this call: a `trash` that hangs (a prompt, a stuck desktop service) must not freeze it.
 const TRASH_TIMEOUT_MS = 10_000;
+
+interface TrashResult {
+	error?: Error;
+	stderr?: string;
+}
+
+function runTrash(args: string[]): Promise<TrashResult> {
+	return new Promise((resolve) => {
+		execFile(
+			"trash",
+			args,
+			{ encoding: "utf-8", timeout: TRASH_TIMEOUT_MS, killSignal: "SIGKILL" },
+			(error, _stdout, stderr) => {
+				resolve({ ...(error ? { error } : {}), stderr });
+			},
+		);
+	});
+}
 
 /**
  * Delete a session file, trying the `trash` CLI first, then falling back to unlink
@@ -11,13 +29,9 @@ const TRASH_TIMEOUT_MS = 10_000;
 export async function deleteSessionFile(
 	sessionPath: string,
 ): Promise<{ ok: boolean; method: "trash" | "unlink"; error?: string }> {
-	// Try `trash` first (if installed)
+	// Try `trash` first (if installed), without blocking the TUI's event loop while it runs.
 	const trashArgs = sessionPath.startsWith("-") ? ["--", sessionPath] : [sessionPath];
-	const trashResult = spawnSync("trash", trashArgs, {
-		encoding: "utf-8",
-		timeout: TRASH_TIMEOUT_MS,
-		killSignal: "SIGKILL",
-	});
+	const trashResult = await runTrash(trashArgs);
 
 	const getTrashErrorHint = (): string | null => {
 		const parts: string[] = [];
@@ -33,7 +47,7 @@ export async function deleteSessionFile(
 	};
 
 	// If trash reports success, or the file is gone afterwards, treat it as successful
-	if (trashResult.status === 0 || !existsSync(sessionPath)) {
+	if (!trashResult.error || !existsSync(sessionPath)) {
 		return { ok: true, method: "trash" };
 	}
 

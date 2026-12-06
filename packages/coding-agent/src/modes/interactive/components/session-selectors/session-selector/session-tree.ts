@@ -42,21 +42,33 @@ export function buildSessionTree(sessions: SessionInfo[]): SessionTreeNode[] {
 	}
 
 	// Session files that name each other as parent would leave every session of the loop without a root, hidden from
-	// the list: each of them is shown as a root instead.
-	const inCycle = (key: string): boolean => {
-		const seen = new Set<string>();
-		for (let parent = parentOf.get(key); parent !== undefined; parent = parentOf.get(parent)) {
-			if (parent === key) return true;
-			if (seen.has(parent)) return false;
-			seen.add(parent);
+	// the list: each of them is shown as a root instead. Each node has at most one parent, so one iterative pass over
+	// the parent chains finds the loop members in linear time (walking the chain anew per node is quadratic).
+	const visiting = new Set<string>();
+	const visited = new Set<string>();
+	const inCycle = new Set<string>();
+	for (const start of parentOf.keys()) {
+		if (visited.has(start)) continue;
+		const chain: string[] = [];
+		let current: string | undefined = start;
+		while (current !== undefined && !visited.has(current) && !visiting.has(current)) {
+			visiting.add(current);
+			chain.push(current);
+			current = parentOf.get(current);
 		}
-		return false;
-	};
+		if (current !== undefined && visiting.has(current)) {
+			for (const key of chain.slice(chain.indexOf(current))) inCycle.add(key);
+		}
+		for (const key of chain) {
+			visiting.delete(key);
+			visited.add(key);
+		}
+	}
 
 	const roots: SessionTreeNode[] = [];
 	for (const [key, node] of byPath) {
 		const parentKey = parentOf.get(key);
-		const parent = parentKey === undefined || inCycle(key) ? undefined : byPath.get(parentKey);
+		const parent = parentKey === undefined || inCycle.has(key) ? undefined : byPath.get(parentKey);
 		if (parent) {
 			parent.children.push(node);
 		} else {
@@ -64,27 +76,40 @@ export function buildSessionTree(sessions: SessionInfo[]): SessionTreeNode[] {
 		}
 	}
 
-	const updateLatestActivity = (node: SessionTreeNode): number => {
+	// Deep fork chains must not overflow the call stack: accumulate and sort iteratively.
+	const postorder: SessionTreeNode[] = [];
+	const pending: Array<{ node: SessionTreeNode; childrenVisited: boolean }> = [];
+	for (let i = roots.length - 1; i >= 0; i--) {
+		const root = roots[i];
+		if (root) pending.push({ node: root, childrenVisited: false });
+	}
+	while (pending.length > 0) {
+		const item = pending.pop();
+		if (!item) break;
+		if (item.childrenVisited) {
+			postorder.push(item.node);
+			continue;
+		}
+		pending.push({ node: item.node, childrenVisited: true });
+		for (let i = item.node.children.length - 1; i >= 0; i--) {
+			const child = item.node.children[i];
+			if (child) pending.push({ node: child, childrenVisited: false });
+		}
+	}
+
+	for (const node of postorder) {
 		let latestActivity = node.session.modified.getTime();
 		for (const child of node.children) {
-			latestActivity = Math.max(latestActivity, updateLatestActivity(child));
+			latestActivity = Math.max(latestActivity, child.latestActivity);
 		}
 		node.latestActivity = latestActivity;
-		return latestActivity;
-	};
-
-	for (const root of roots) {
-		updateLatestActivity(root);
 	}
 
 	// Sort children and roots by latest activity in each subtree (descending)
-	const sortNodes = (nodes: SessionTreeNode[]): void => {
-		nodes.sort((a, b) => b.latestActivity - a.latestActivity);
-		for (const node of nodes) {
-			sortNodes(node.children);
-		}
-	};
-	sortNodes(roots);
+	for (const node of byPath.values()) {
+		node.children.sort((a, b) => b.latestActivity - a.latestActivity);
+	}
+	roots.sort((a, b) => b.latestActivity - a.latestActivity);
 
 	return roots;
 }
@@ -94,19 +119,42 @@ export function buildSessionTree(sessions: SessionInfo[]): SessionTreeNode[] {
  */
 export function flattenSessionTree(roots: SessionTreeNode[]): FlatSessionNode[] {
 	const result: FlatSessionNode[] = [];
+	const pending: Array<{
+		node: SessionTreeNode;
+		depth: number;
+		ancestorContinues: boolean[];
+		isLast: boolean;
+	}> = [];
 
-	const walk = (node: SessionTreeNode, depth: number, ancestorContinues: boolean[], isLast: boolean): void => {
-		result.push({ session: node.session, depth, isLast, ancestorContinues });
-		// Only show continuation line for non-root ancestors
-		const continues = depth > 0 ? !isLast : false;
-		node.children.forEach((child, i) => {
-			walk(child, depth + 1, [...ancestorContinues, continues], i === node.children.length - 1);
+	for (let i = roots.length - 1; i >= 0; i--) {
+		const root = roots[i];
+		if (root) pending.push({ node: root, depth: 0, ancestorContinues: [], isLast: i === roots.length - 1 });
+	}
+
+	while (pending.length > 0) {
+		const item = pending.pop();
+		if (!item) break;
+		result.push({
+			session: item.node.session,
+			depth: item.depth,
+			isLast: item.isLast,
+			ancestorContinues: item.ancestorContinues,
 		});
-	};
-
-	roots.forEach((root, i) => {
-		walk(root, 0, [], i === roots.length - 1);
-	});
+		// Only show continuation line for non-root ancestors
+		const continues = item.depth > 0 ? !item.isLast : false;
+		const childContinues = [...item.ancestorContinues, continues];
+		for (let i = item.node.children.length - 1; i >= 0; i--) {
+			const child = item.node.children[i];
+			if (child) {
+				pending.push({
+					node: child,
+					depth: item.depth + 1,
+					ancestorContinues: childContinues,
+					isLast: i === item.node.children.length - 1,
+				});
+			}
+		}
+	}
 
 	return result;
 }

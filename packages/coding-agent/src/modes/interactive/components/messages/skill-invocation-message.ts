@@ -1,6 +1,7 @@
 import { Box, Container, Markdown, type MarkdownTheme, MouseRegion, Text } from "@nycode/tui";
 import type { ParsedSkillBlock } from "../../../../core/agent-session/prompting/skill-block.ts";
 import type { MarkdownTransformer } from "../../../../core/extensions/types.ts";
+import { sanitizeDisplayLine } from "../../mode-ui/display-text/sanitize-display-text.ts";
 import { theme } from "../../theme/instance/theme-instance.ts";
 import { getMarkdownTheme } from "../../theme/theme.ts";
 import { createMarkdownTransform } from "../markdown/markdown-transform.ts";
@@ -53,12 +54,14 @@ export class SkillInvocationMessageComponent extends Box {
 	private updateDisplay(): void {
 		this.clear();
 		const content = new Container();
+		// Persisted skill blocks are session data: their name reaches the expanded header after Markdown sanitization.
+		const skillName = sanitizeDisplayLine(this.skillBlock.name);
 
 		if (this.expanded) {
 			// Expanded: label + skill name header + full content
 			const label = theme.fg("customMessageLabel", `\x1b[1m[skill]\x1b[22m`);
 			content.addChild(new Text(label, 0, 0));
-			const header = `**${this.skillBlock.name}**\n\n`;
+			const header = `**${skillName}**\n\n`;
 			const transform = createMarkdownTransform(
 				"custom",
 				() => false,
@@ -81,7 +84,7 @@ export class SkillInvocationMessageComponent extends Box {
 			// Collapsed: single line - [skill] name (hint to expand)
 			const line =
 				theme.fg("customMessageLabel", `\x1b[1m[skill]\x1b[22m `) +
-				theme.fg("customMessageText", this.skillBlock.name) +
+				theme.fg("customMessageText", skillName) +
 				theme.fg("dim", ` (${keyText("app.tools.expand")} to expand)`);
 			content.addChild(new Text(line, 0, 0));
 		}

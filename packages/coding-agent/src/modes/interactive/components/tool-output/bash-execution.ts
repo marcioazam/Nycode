@@ -12,6 +12,7 @@ import {
 } from "../../../../core/tools/truncate.ts";
 import { stripAnsi } from "../../../../text/ansi.ts";
 import { sanitizeBinaryOutput } from "../../../../text/sanitize-invisible.ts";
+import { sanitizeDisplayLines } from "../../mode-ui/display-text/sanitize-display-text.ts";
 import { theme } from "../../theme/instance/theme-instance.ts";
 import { DynamicBorder } from "../widgets/dynamic-border.ts";
 import { keyHint, keyText } from "../widgets/keybinding-hints.ts";
@@ -144,7 +145,11 @@ export class BashExecutionComponent extends Container {
 		this.contentContainer.clear();
 
 		// Command header
-		const header = new Text(theme.fg(this.colorKey, theme.bold(`$ ${this.command}`)), this.outputPad, 0);
+		const header = new Text(
+			theme.fg(this.colorKey, theme.bold(`$ ${sanitizeDisplayLines(this.command)}`)),
+			this.outputPad,
+			0,
+		);
 		this.contentContainer.addChild(header);
 
 		// Output

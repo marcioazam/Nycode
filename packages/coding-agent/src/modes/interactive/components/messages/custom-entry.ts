@@ -2,6 +2,7 @@ import type { Component } from "@nycode/tui";
 import { Box, Container, Spacer, Text } from "@nycode/tui";
 import type { EntryRenderer } from "../../../../core/extensions/types.ts";
 import type { CustomEntry } from "../../../../core/session/session-manager.ts";
+import { sanitizeDisplayLine, sanitizeDisplayLines } from "../../mode-ui/display-text/sanitize-display-text.ts";
 import { theme } from "../../theme/instance/theme-instance.ts";
 import { keyHint, keyText } from "../widgets/keybinding-hints.ts";
 
@@ -53,9 +54,10 @@ export class CustomEntryComponent extends Container {
 		try {
 			component = this.renderer(this.entry, { expanded: this._expanded, keyText, keyHint }, theme);
 		} catch (error) {
-			const message = error instanceof Error ? error.message : String(error);
+			const message = sanitizeDisplayLines(error instanceof Error ? error.message : String(error));
+			const customType = sanitizeDisplayLine(this.entry.customType);
 			const box = new Box(this.outputPad, 1, (text) => theme.bg("customMessageBg", text));
-			box.addChild(new Text(theme.fg("error", `[${this.entry.customType}] renderer failed: ${message}`), 0, 0));
+			box.addChild(new Text(theme.fg("error", `[${customType}] renderer failed: ${message}`), 0, 0));
 			component = box;
 		}
 

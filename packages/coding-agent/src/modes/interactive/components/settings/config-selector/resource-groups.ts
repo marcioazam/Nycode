@@ -29,8 +29,6 @@ export interface ResourceItem {
 	metadata: PathMetadata;
 	resourceType: ResourceType;
 	displayName: string;
-	groupKey: string;
-	subgroupKey: string;
 }
 
 export interface ResourceSubgroup {
@@ -93,8 +91,6 @@ export function buildGroups(resolved: ResolvedPaths, agentDir: string): Resource
 				groupMap.set(groupKey, group);
 			}
 
-			const subgroupKey = `${groupKey}:${resourceType}`;
-
 			let subgroup = group.subgroups.find((sg) => sg.type === resourceType);
 			if (!subgroup) {
 				subgroup = {
@@ -123,8 +119,6 @@ export function buildGroups(resolved: ResolvedPaths, agentDir: string): Resource
 				metadata,
 				resourceType,
 				displayName,
-				groupKey,
-				subgroupKey,
 			});
 		}
 	};

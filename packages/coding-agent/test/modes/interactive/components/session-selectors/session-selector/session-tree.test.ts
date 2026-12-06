@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { SessionInfo } from "../../../../../../src/core/session/session-manager.ts";
+
+vi.mock("../../../../../../src/fs/paths.ts", async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	// Deep-chain tests build thousands of missing paths; realpath of each one would dominate the test.
+	canonicalizePath: (path: string) => path,
+}));
+
 import {
 	buildSessionTree,
 	flattenSessionTree,
@@ -47,5 +54,24 @@ describe("buildSessionTree", () => {
 	// The same file listed twice used to show twice.
 	it("shows a session listed twice once", () => {
 		expect(rows([session("a"), session("a")])).toEqual(["a"]);
+	});
+
+	it("builds a deep fork chain without overflowing the stack", () => {
+		const depth = 10_000;
+		const chain = Array.from({ length: depth }, (_, index) =>
+			session(String(index), index === 0 ? undefined : String(index - 1), index),
+		);
+
+		const roots = buildSessionTree(chain);
+		expect(roots).toHaveLength(1);
+		let node = roots.at(0);
+		let deepestDepth = 0;
+		while (node) {
+			const child = node.children.at(0);
+			if (!child) break;
+			node = child;
+			deepestDepth++;
+		}
+		expect(deepestDepth).toBe(depth - 1);
 	});
 });

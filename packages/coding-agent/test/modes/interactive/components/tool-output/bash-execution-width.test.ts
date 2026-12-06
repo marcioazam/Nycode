@@ -97,6 +97,16 @@ describe("BashExecutionComponent output sanitization", () => {
 		expect(output).not.toContain("\x07");
 		expect(output).not.toContain("\x08");
 	});
+
+	// The command comes from the model or a restored session; its terminal sequences must not reach the terminal.
+	it("drops terminal sequences from the command header", () => {
+		const component = new BashExecutionComponent("echo \x1b]52;c;ZXZpbA==\x07\x1b[2Jsecret", createTuiStub(80).stub);
+		const output = component.render(80).join("\n");
+		expect(output).not.toContain("\x1b]52");
+		expect(output).not.toContain("\x1b[2J");
+		expect(output).toContain("echo");
+		expect(output).toContain("secret");
+	});
 });
 
 // Regression test for https://github.com/earendil-works/pi/issues/12517

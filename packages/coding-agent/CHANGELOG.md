@@ -155,6 +155,8 @@
 
 ### Fixed
 
+- Shell words pasted or copied by the interactive mode are single-quoted when they start with `~`, which a POSIX shell would expand (`~`, `~user`) instead of taking literally
+- `/login` post-login model selection no longer treats provider ids inherited from `Object.prototype` (`constructor`, `toString`) as providers with a default model
 - The footer sanitizes the model id, provider and routed model id it renders: escape sequences in a remote or custom-provider catalog entry no longer reach the terminal (the selectors already sanitized theirs)
 - `web_fetch` with the default schema (experimental `webV2` off) no longer makes requests under `NYCODE_OFFLINE`; search provider responses are read bounded chunk by chunk instead of buffered whole in memory, and a `<private>` block in a memory save's description is redacted before reaching `MEMORY.md`
 - Headless ponytail alias commands wait for the run they started: a late `agent_settled` of the previous turn no longer releases them, and a run that starts and ends between two idle polls still does
@@ -378,6 +380,7 @@
 - Subagent `skills:` preloads find project `.nycode/skills` skills, nearest first, in trusted projects only, before the `.claude/skills` roots (H-027)
 - `/atalhos` no longer marks a keybinding as yours (`seu`) when the user file holds the same keys as the default in a different order: key lists are sets of alternatives and are now compared canonically
 - Nested traversal `InstructionsLoaded` events of a transitive `@import` now name the file that actually imported it as `parent_file_path` (the intermediate file), not the top nested memory file
+- Interactive components sanitize restored bash commands, skill names, custom entry types and renderer errors, and unknown tool names before display; collapsed generic tool output is capped by wrapped visual lines, session deletion no longer blocks the event loop while `trash` runs, and very deep session fork chains are built and flattened iteratively instead of overflowing the call stack (U02-EXT41-001..U02-EXT41-007)
 
 ## [2.0.3] - 2026-11-26
 

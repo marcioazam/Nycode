@@ -3,6 +3,7 @@ import type { Component } from "@nycode/tui";
 import { Box, Container, Markdown, type MarkdownTheme, Spacer, Text } from "@nycode/tui";
 import type { MarkdownTransformer, MessageRenderer } from "../../../../core/extensions/types.ts";
 import type { CustomMessage } from "../../../../core/session/messages.ts";
+import { sanitizeDisplayLine, sanitizeDisplayLines } from "../../mode-ui/display-text/sanitize-display-text.ts";
 import { theme } from "../../theme/instance/theme-instance.ts";
 import { getMarkdownTheme } from "../../theme/theme.ts";
 import { createMarkdownTransform } from "../markdown/markdown-transform.ts";
@@ -94,7 +95,7 @@ export class CustomMessageComponent extends Container {
 				}
 			} catch (error) {
 				// Fall through to default rendering, and say why, as CustomEntryComponent does.
-				rendererError = error instanceof Error ? error.message : String(error);
+				rendererError = sanitizeDisplayLines(error instanceof Error ? error.message : String(error));
 			}
 		}
 
@@ -104,10 +105,10 @@ export class CustomMessageComponent extends Container {
 		this.box.setPaddingX(this.outputPad);
 
 		// Default rendering: label + content
-		const label = theme.fg("customMessageLabel", `\x1b[1m[${this.message.customType}]\x1b[22m`);
+		const label = theme.fg("customMessageLabel", `\x1b[1m[${sanitizeDisplayLine(this.message.customType)}]\x1b[22m`);
 		this.box.addChild(new Text(label, 0, 0));
 		if (rendererError !== undefined) {
-			const failure = `[${this.message.customType}] renderer failed: ${rendererError}`;
+			const failure = `[${sanitizeDisplayLine(this.message.customType)}] renderer failed: ${rendererError}`;
 			this.box.addChild(new Text(theme.fg("error", failure), 0, 0));
 		}
 		this.box.addChild(new Spacer(1));
