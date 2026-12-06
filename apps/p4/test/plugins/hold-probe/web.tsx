@@ -1,4 +1,4 @@
-// The page holds' probe (`plugins/chrome/test/hold-boundary.test.ts`; test code): a page hold that throws while it
+// The page holds' probe (`plugins/chrome/test/frame/hold-boundary.test.ts`; test code): a page hold that throws while it
 // renders, beside one that marks the page (`data-held`), so a test sees the frame and the other hold go on.
 
 import { defineFacet } from "@earendil-works/p4/v1";

@@ -59,8 +59,8 @@ Levantamento por leitura (run 2, HEAD `6fe7959d` com edições de outras lanes e
 | `packages/durable/src/env/node.ts:166, 286, 812` | shell do Durable (espelha `process/shell.ts`, ver comentário `process/shell.ts:12`) | `windowsHide`, grupo fora do Windows | |
 | `packages/env/src/ssh/ssh-command.ts:115`, `host-keys.ts:34`, `connection/connection.ts:255` | `ssh`, `ssh-keygen`, daemon env | pipes, timeout próprio em ssh-command | |
 | `packages/chord/src/node/workers/process.ts:53`, `plugins/sources/install.ts:223`, `tui/sandbox.ts:176` | `fork` de workers (`detached: true`), `git`/`npm` com `signal`, sandbox node | | |
-| `apps/p2/plugins/models/config-value.ts:129` | `execSync(command, {shell: process.env.SHELL})` | timeout 10 s | Espelha `resolve-config-value.ts`. |
-| `apps/p2/src/hosts/tui-clipboard.ts:139`, `apps/p3/src/bin.ts:145`, `apps/p3/plugins/runner/worker-process.ts:68` | opener, supervisor, workers | `detached` | |
+| `apps/p2/plugins/models/config/config-value.ts:129` | `execSync(command, {shell: process.env.SHELL})` | timeout 10 s | Espelha `resolve-config-value.ts`. |
+| `apps/p2/src/hosts/tui/launcher/actions/tui-clipboard.ts:139`, `apps/p3/src/bin.ts:145`, `apps/p3/plugins/runner/worker-process.ts:68` | opener, supervisor, workers | `detached` | |
 | `scripts/*.mjs` (biome-check, release, profile, smoke) | `git`, `npm`, `bash` | `profile-coding-agent-node.mjs:318` usa `shell: win32` para `npm` | Ferramentas de desenvolvimento, fora do caminho do usuário. |
 
 ## 2. SOTA
@@ -171,7 +171,7 @@ não tocar `process/shell.ts`, que pertence a U9. Ordem sugerida: U1, U2, U3, U4
   do fd além de S3); versão do libuv embutida em cada Node suportado.
 - Medição de G4 (1,84 ms) é de uma máquina Linux; o custo de criar processo no Windows é maior, mas sem número verificado.
 - Fora do escopo lido: `apps/p2`, `apps/p3`, `packages/chord`, `packages/env` (só inventariados na 1.3, sem gaps
-  abertos); `apps/p2/plugins/models/config-value.ts:129` espelha `resolve-config-value.ts`.
+  abertos); `apps/p2/plugins/models/config/config-value.ts:129` espelha `resolve-config-value.ts`.
 
 ## Diário
 

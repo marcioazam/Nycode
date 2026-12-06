@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -e
 cd "$1"
-sed -i 's#@earendil-works#@nycode#g' apps/p2/src/source-resolver.ts apps/p2/test/p2/plugin-layout.test.ts apps/p2/test/p2/web-sources.test.ts packages/coding-agent/src/experimental/source-resolver.ts scripts/model-catalog/check-model-catalog-compat.mjs apps/p2-mac/scripts/package-app.sh packages/coding-agent/test/config/config.test.ts apps/p3/test/release/release.test.ts apps/p3/test/build-release.test.ts packages/chord/test/contracts/schema/constructors.test.ts packages/evals/docker/entrypoint.ts packages/coding-agent/src/core/resources/package-manager.ts apps/p3/docs/slices/26-release/walkthrough/index.html
+sed -i 's#@earendil-works#@nycode#g' apps/p2/src/source-resolver.ts apps/p2/test/p2/plugins/plugin-layout.test.ts apps/p2/test/p2/host/web-sources.test.ts packages/coding-agent/src/experimental/source-resolver.ts scripts/model-catalog/check-model-catalog-compat.mjs apps/p2-mac/scripts/package-app.sh packages/coding-agent/test/config/config.test.ts apps/p3/test/release/release.test.ts apps/p3/test/build/build-release.test.ts packages/chord/test/contracts/schema/constructors.test.ts packages/evals/docker/entrypoint.ts packages/coding-agent/src/core/resources/package-manager.ts apps/p3/docs/slices/26-release/walkthrough/index.html
 # p4 keeps upstream's package name @earendil-works/p4; only the pi-images package directory needs restoring.
 sed -i 's#includes("nycode-images")#includes("pi-images")#' apps/p4/test/release/release.test.ts
 sed -i 's#(?:badlogic|earendil-works)\\/nycode-mono#(?:badlogic|earendil-works)\\/pi-mono#' packages/coding-agent/src/self-update/changelog.ts scripts/release/release-notes.mjs
@@ -19,5 +19,5 @@ s=s.replace("""    # The release commit is pushed together with the next commit,
 """)
 open(p,'w').write(s)
 P
-sed -i 's#from marcioazam/nycode#from earendil-works/pi#' apps/p2/plugins/models/config-value.ts apps/p2/plugins/models/credentials.ts apps/p2/plugins/models/model-config.ts apps/p2/plugins/models/provider-config.ts apps/p2/plugins/prompt/context-files.ts apps/p2/plugins/prompt/templates.ts apps/p2/src/runtime/config-json.ts apps/p2/src/runtime/locked-file.ts
+sed -i 's#from marcioazam/nycode#from earendil-works/pi#' apps/p2/plugins/models/config/config-value.ts apps/p2/plugins/models/store/credentials.ts apps/p2/plugins/models/config/model-config.ts apps/p2/plugins/models/config/provider-config.ts apps/p2/plugins/prompt/input/context-files.ts apps/p2/plugins/prompt/input/templates.ts apps/p2/src/runtime/config/config-json.ts apps/p2/src/runtime/config/locked-file.ts
 sed -i 's#"name": "pi-extension-#"name": "nycode-extension-#' packages/coding-agent/examples/extensions/custom-provider-anthropic/package-lock.json packages/coding-agent/examples/extensions/gondolin/package-lock.json packages/coding-agent/examples/extensions/with-deps/package-lock.json

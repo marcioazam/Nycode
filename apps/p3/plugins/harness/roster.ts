@@ -20,7 +20,7 @@ import {
 	type TaskId,
 } from "@nycode/p3/v1/worker";
 import type { HarnessTool } from "../things/contract.worker.ts";
-import type { ModelRef } from "./agent-parts.ts";
+import type { ModelRef } from "./agent/agent-parts.ts";
 
 /** The subagents' tool: a `main` tool, so the agent's (its top-level conversations'), never a subagent's. */
 export const SUBAGENT_TOOL = "subagent";

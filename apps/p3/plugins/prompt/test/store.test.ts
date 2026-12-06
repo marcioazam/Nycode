@@ -1,7 +1,7 @@
 // The prompt store (`PromptStore`) on its own: instructions' settings merge (a setting left out keeps its value, the
 // default where never set), also with two writes at once; a set's folder is refused outside the skills root, with its
 // message; each clear removes one thing's settings only, and may run again. The plans of its queries are in
-// `apps/p3/test/plans.test.ts`.
+// `apps/p3/test/server/plans.test.ts`.
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";

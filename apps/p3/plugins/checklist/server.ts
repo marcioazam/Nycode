@@ -6,7 +6,7 @@
 
 import { defineFacet } from "@nycode/p3/v1";
 import { ThingsStore } from "../things/contract.server.ts";
-import { serveThing } from "../things/serve.ts";
+import { serveThing } from "../things/kind/serve.ts";
 import { ChecklistKind, MAX_ITEMS } from "./kind.ts";
 import { ChecklistStore, serveStore } from "./store.ts";
 

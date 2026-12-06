@@ -21,10 +21,7 @@ import {
 	type ToolExecutionApi,
 } from "@nycode/p3/v1/worker";
 import { type HarnessExtension, type HeldThing, thingHarnessPart } from "../things/contract.worker.ts";
-import type { ModelRef } from "./agent-parts.ts";
-import { SubagentsKind } from "./kind.ts";
-import { closeModels, listModels, type ModelNames, modelName, modelNames, resolveModel } from "./model-list.ts";
-import { Reporter, textOf } from "./reporter.ts";
+import type { ModelRef } from "./agent/agent-parts.ts";
 import {
 	Anchor,
 	givable,
@@ -38,6 +35,16 @@ import {
 	subagentOf,
 	toolsOf,
 } from "./roster.ts";
+import { SubagentsKind } from "./subagents/kind.ts";
+import {
+	closeModels,
+	listModels,
+	type ModelNames,
+	modelName,
+	modelNames,
+	resolveModel,
+} from "./subagents/model-list.ts";
+import { Reporter, textOf } from "./subagents/reporter.ts";
 
 /** The subagents' part: the `subagent` tool while the agent has Use of the subagents (`hasUse`). */
 export const subagentsPart = thingHarnessPart(SubagentsKind, (things) =>

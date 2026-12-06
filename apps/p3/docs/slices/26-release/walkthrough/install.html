@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>p3 slice 26: the release build</title>
+<link rel="stylesheet" href="style.css">
+
+
+</head>
+<body><div class="book">
+<div class="inner">
+<nav class="toc"><h2>Contents</h2><ol>
+<li><a href="index.html#every-file">Every File</a></li>
+<li><a href="index.html#ships">I. What Ships</a></li>
+<li><a href="#install">II. Where p3&#39;s Files Are</a></li>
+<li><a href="#bin">III. The Command Line</a></li>
+<li><a href="#running">IV. Who Runs</a></li>
+<li><a href="#trace">V. From Nothing to an Owner Link</a></li>
+<li><a href="identity.html#identity">VI. The Identity Proof</a></li>
+<li><a href="identity.html#stop">VII. Stop</a></li>
+<li><a href="identity.html#supervisor">VIII. The Supervisor</a></li>
+<li><a href="identity.html#pis">IX. Several Pis</a></li>
+<li><a href="identity.html#types">X. Types for Third-Party Plugins</a></li>
+<li><a href="memory.html#memory">XI. Session Worker Memory</a></li>
+<li><a href="memory.html#mutations">XII. What Breaks If a Line Goes</a></li>
+<li><a href="tests.html#tests">XIII. The Tests</a></li>
+<li><a href="tests.html#numbers">XIV. The Numbers</a></li>
+<li><a href="tests.html#open-points">Open Points</a></li>
+<li><a href="tests.html#how-to-run-it">Appendix A: How to Run It</a></li>
+</ol></nav><section class="chapter" id="install"><header class="opener"><div class="numeral">II</div><h2>Where p3&#39;s Files Are</h2><p class="lede">One module knows both layouts; nothing else builds a path into p3.</p></header>
+<p class="dropcap"><code>src/install.ts</code> is asked for the plugins root, the entries of the three kinds of process with their Node flags, the
+worker&#39;s V8 flags and the version. In a checkout its file is <code>src/install.ts</code>; in the release it is inside
+<code>dist/main.js</code>. Both lie directly under p3&#39;s root, which is why <code>checkPlacement</code> keeps it in <code>main.js</code>.</p>
+<pre><code><span class="tk-c">/** Whether this is a source checkout: its files are TypeScript. */</span>
+<span class="tk-k">const</span> SOURCE = <span class="tk-k">import</span>.meta.filename.<span class="tk-f">endsWith</span>(<span class="tk-s">".ts"</span>);
+
+<span class="tk-c">/** p3's root: `apps/p3` of a checkout, or the installed package. */</span>
+<span class="tk-k">const</span> ROOT = <span class="tk-f">join</span>(<span class="tk-k">import</span>.meta.dirname, <span class="tk-s">".."</span>);
+
+<span class="tk-c">/** The built-in plugins root: plugins are source in both layouts (the server builds them when it starts). */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> PLUGINS = <span class="tk-f">join</span>(ROOT, <span class="tk-s">"plugins"</span>);
+
+<span class="tk-c">/** The flags a source checkout's processes need: workspace sources resolve, and no experimental warning prints. */</span>
+<span class="tk-k">const</span> SOURCE_FLAGS = [<span class="tk-s">"--conditions=source"</span>, <span class="tk-s">"--disable-warning=ExperimentalWarning"</span>];
+
+<span class="tk-k">export</span> <span class="tk-k">const</span> WORKER_V8_FLAGS: <span class="tk-k">readonly</span> string[] = [<span class="tk-s">"--liftoff-only"</span>, <span class="tk-s">"--optimize-for-size"</span>, <span class="tk-s">"--max-semi-space-size=4"</span>];
+
+<span class="tk-k">export</span> <span class="tk-k">const</span> WORKER: <span class="tk-t">WorkerOptions</span> = SOURCE
+	? { entry: <span class="tk-f">join</span>(ROOT, <span class="tk-s">"worker.ts"</span>), execArgv: [...SOURCE_FLAGS, ...WORKER_V8_FLAGS] }
+	: {
+			entry: <span class="tk-f">join</span>(<span class="tk-k">import</span>.meta.dirname, <span class="tk-s">"worker.js"</span>),
+			execArgv: [<span class="tk-s">"--disable-warning=ExperimentalWarning"</span>, ...WORKER_V8_FLAGS],
+		};
+
+<span class="tk-c">/** Node's arguments that run the `p3` command of this install (the release's launcher filters the warnings). */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> COMMAND: <span class="tk-k">readonly</span> string[] = SOURCE
+	? [...SOURCE_FLAGS, <span class="tk-f">join</span>(ROOT, <span class="tk-s">"bin.ts"</span>)]
+	: [<span class="tk-f">join</span>(<span class="tk-k">import</span>.meta.dirname, <span class="tk-s">"p3.js"</span>)];
+
+<span class="tk-c">/** Node's arguments that run the background server's supervisor (`supervisor.ts`). */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> SUPERVISOR: <span class="tk-k">readonly</span> string[] = SOURCE
+	? [...SOURCE_FLAGS, <span class="tk-f">join</span>(ROOT, <span class="tk-s">"supervisor.ts"</span>)]
+	: [<span class="tk-f">join</span>(<span class="tk-k">import</span>.meta.dirname, <span class="tk-s">"supervisor.js"</span>)];
+
+<span class="tk-c">/** p3's version: its `package.json`'s. */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">version</span>(): string {
+	<span class="tk-k">return</span> (JSON.<span class="tk-f">parse</span>(<span class="tk-f">readFileSync</span>(<span class="tk-f">join</span>(ROOT, <span class="tk-s">"package.json"</span>), <span class="tk-s">"utf8"</span>)) <span class="tk-k">as</span> { version: string }).version;
+}</code></pre>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Checkout</th>
+<th>Release</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>this module</td>
+<td><code>apps/p3/src/install.ts</code></td>
+<td><code>…/p3/dist/main.js</code></td>
+</tr>
+<tr>
+<td><code>ROOT</code></td>
+<td><code>apps/p3</code></td>
+<td><code>node_modules/@nycode/p3</code></td>
+</tr>
+<tr>
+<td>the worker</td>
+<td><code>node --conditions=source … worker.ts</code></td>
+<td><code>node … dist/worker.js</code></td>
+</tr>
+<tr>
+<td>the command a supervisor runs</td>
+<td><code>node --conditions=source … bin.ts</code></td>
+<td><code>node dist/p3.js</code></td>
+</tr>
+<tr>
+<td><code>version()</code></td>
+<td><code>apps/p3/package.json</code></td>
+<td>the installed <code>package.json</code></td>
+</tr>
+</tbody></table>
+<p>Undone either way, the layout is caught: &quot;the source layout read as built&quot; fails the end-to-end case from source,
+&quot;the built layout read as source&quot; every launched case of the release test.</p>
+<p>The worker&#39;s entry is <code>dist/worker.js</code>, but no worker loads that file directly: Chord&#39;s workers component bundles it
+again at start into the worker base (<code>cache/worker/</code>, written after the listen), which every fork runs. Chapter XI says
+what that costs and why it stays for now.</p>
+</section>
+
+<section class="chapter" id="bin"><header class="opener"><div class="numeral">III</div><h2>The Command Line</h2><p class="lede">One file reads the command line, refuses what does not fit, and either serves or dispatches.</p></header>
+<p class="dropcap"><code>bin.ts</code>, the whole file but the usage text. The real usage:</p>
+<pre class="plain"><code>Usage: p3 [command] [--nycode &lt;name&gt; | --dir &lt;path&gt;] [--port &lt;n&gt;]
+
+A Nycode is its data directory: ~/.nycode/p3 (the default Nycode), ~/.nycode/p3/pis/&lt;name&gt; (--nycode) or any directory (--dir).
+
+Commands:
+  (none)     Start the Nycode's server in the background unless it runs; print its port and an owner link (also: start)
+  server     Run the Nycode's server in the foreground
+  status     Say whether the Nycode's server runs: its port, pid, data directory, version and start time
+  stop       Stop the Nycode's server; returns once it is gone
+  restart    Stop, then start in the background
+  list       The Pis on this machine and their state
+
+Options:
+  --nycode &lt;name&gt;   A named Nycode (lower case letters, digits, - and _)
+  --dir &lt;path&gt;  A Nycode in any directory
+  --port &lt;n&gt;    The port for this start, on 127.0.0.1 (0: a free one). Without it a Nycode listens on its own port:
+                8789 for the default Nycode, else a free one taken at its first start and kept
+  --version     Print p3's version
+  --help        Print this help</code></pre>
+<pre><code><span class="tk-c">// First: a Node too old for p3 ends here, before any other module runs.</span>
+<span class="tk-k">import</span> <span class="tk-s">"./src/minimum-node.ts"</span>;
+
+<span class="tk-k">const</span> { values, positionals } = <span class="tk-f">commandLine</span>();
+<span class="tk-k">if</span> (values.help === <span class="tk-k">true</span>) console.<span class="tk-f">log</span>(USAGE);
+<span class="tk-k">else</span> <span class="tk-k">if</span> (values.version === <span class="tk-k">true</span>) console.<span class="tk-f">log</span>(<span class="tk-f">version</span>());
+<span class="tk-k">else</span> <span class="tk-k">await</span> <span class="tk-f">run</span>(positionals, values);
+
+<span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">run</span>([command = <span class="tk-s">"start"</span>, ...rest]: <span class="tk-k">readonly</span> string[], flags: <span class="tk-t">Flags</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-k">void</span>&gt; {
+	<span class="tk-k">const</span> starts = command === <span class="tk-s">"start"</span> || command === <span class="tk-s">"server"</span> || command === <span class="tk-s">"restart"</span>;
+	<span class="tk-k">if</span> (rest.length &gt; <span class="tk-n">0</span> || (flags.nycode !== <span class="tk-k">undefined</span> &amp;&amp; flags.dir !== <span class="tk-k">undefined</span>)) <span class="tk-f">usage</span>();
+	<span class="tk-k">if</span> (flags.nycode !== <span class="tk-k">undefined</span> &amp;&amp; !<span class="tk-f">isNycodeName</span>(flags.nycode)) <span class="tk-f">usage</span>();
+	<span class="tk-c">// Digits only: a blank is no port (`Number("")` is 0, a free one).</span>
+	<span class="tk-k">if</span> (flags.port !== <span class="tk-k">undefined</span> &amp;&amp; !(starts &amp;&amp; /^\d{<span class="tk-n">1</span>,<span class="tk-n">5</span>}$/.<span class="tk-f">test</span>(flags.port) &amp;&amp; <span class="tk-t">Number</span>(flags.port) &lt;= <span class="tk-n">65535</span>)) <span class="tk-f">usage</span>();
+	<span class="tk-k">if</span> (command === <span class="tk-s">"list"</span> &amp;&amp; (flags.nycode !== <span class="tk-k">undefined</span> || flags.dir !== <span class="tk-k">undefined</span>)) <span class="tk-f">usage</span>();
+	<span class="tk-k">const</span> dataDir = <span class="tk-f">dataDirOf</span>(flags);
+	<span class="tk-k">const</span> port = flags.port === <span class="tk-k">undefined</span> ? <span class="tk-k">undefined</span> : <span class="tk-t">Number</span>(flags.port);
+	<span class="tk-k">try</span> {
+		<span class="tk-k">if</span> (command === <span class="tk-s">"server"</span>) <span class="tk-k">await</span> <span class="tk-f">serve</span>(dataDir, port);
+		<span class="tk-k">else</span> <span class="tk-k">if</span> (command === <span class="tk-s">"start"</span>) process.exitCode = <span class="tk-k">await</span> <span class="tk-f">start</span>(dataDir, port, context);
+		<span class="tk-k">else</span> <span class="tk-k">if</span> (command === <span class="tk-s">"restart"</span>) process.exitCode = <span class="tk-k">await</span> <span class="tk-f">restart</span>(dataDir, port, context);
+		<span class="tk-k">else</span> <span class="tk-k">if</span> (command === <span class="tk-s">"status"</span>) process.exitCode = <span class="tk-k">await</span> <span class="tk-f">status</span>(dataDir, context);
+		<span class="tk-k">else</span> <span class="tk-k">if</span> (command === <span class="tk-s">"stop"</span>) process.exitCode = <span class="tk-k">await</span> <span class="tk-f">stop</span>(dataDir, context);
+		<span class="tk-k">else</span> <span class="tk-k">if</span> (command === <span class="tk-s">"list"</span>) process.exitCode = <span class="tk-k">await</span> <span class="tk-f">list</span>(<span class="tk-f">defaultDataDir</span>(), context);
+		<span class="tk-k">else</span> <span class="tk-f">usage</span>();
+	} <span class="tk-k">catch</span> (error) {
+		<span class="tk-k">const</span> busy = error <span class="tk-k">instanceof</span> <span class="tk-t">ListenFailed</span> &amp;&amp; error.code === <span class="tk-s">"EADDRINUSE"</span>;
+		<span class="tk-k">const</span> message = error <span class="tk-k">instanceof</span> <span class="tk-t">Error</span> ? error.message.<span class="tk-f">replace</span>(/^startServer: /, <span class="tk-s">""</span>) : <span class="tk-t">String</span>(error);
+		console.<span class="tk-f">error</span>(
+			busy ? <span class="tk-s">`p3: port ${error.address.port} is in use; pass --port &lt;n&gt; or stop what uses it`</span> : <span class="tk-s">`p3: ${message}`</span>,
+		);
+		process.<span class="tk-f">exit</span>(<span class="tk-n">1</span>);
+	}
+}</code></pre>
+<p>Exit codes: 0; 1 for a failure (<code>status</code>: not running; <code>stop</code> of nothing is 0); 2 for a command line p3 does not
+understand. <code>--port &quot;&quot;</code>, <code> </code>, <code>x</code>, <code>-1</code>, <code>1.5</code> and a missing value are 2 (before round 1 <code>--port &quot;&quot;</code> was a free port).
+<code>--nycode Bad</code> and <code>--nycode a --dir b</code> are 2.</p>
+<h3 id="the-foreground-server">The foreground server</h3>
+<pre><code><span class="tk-c">/**
+ * Runs the server on `dataDir` in the foreground until a signal or the owner's stop over HTTP closes it. A signal
+ * during the start closes it once the start is done (the record may say `running` before the start returns): a start
+ * cut off would skip the close.
+ */</span>
+<span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">serve</span>(dataDir: string, port: number | <span class="tk-k">undefined</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-k">void</span>&gt; {
+	<span class="tk-k">const</span> started = <span class="tk-t">Promise</span>.<span class="tk-f">withResolvers</span>&lt;<span class="tk-t">App</span>&gt;();
+	<span class="tk-k">const</span> stop = (): <span class="tk-k">void</span> =&gt; <span class="tk-k">void</span> started.promise.<span class="tk-f">then</span>(close);
+	<span class="tk-k">for</span> (<span class="tk-k">const</span> signal <span class="tk-k">of</span> [<span class="tk-s">"SIGINT"</span>, <span class="tk-s">"SIGTERM"</span>] <span class="tk-k">as</span> <span class="tk-k">const</span>) process.<span class="tk-f">once</span>(signal, stop);
+	<span class="tk-k">const</span> app = <span class="tk-k">await</span> <span class="tk-f">startP3</span>(context, { dataDir, onStop: stop, ...(port === <span class="tk-k">undefined</span> ? {} : { port }) });
+	<span class="tk-c">// A supervisor hears that the server listens; its log gets no owner link (`p3` prints a fresh one).</span>
+	<span class="tk-k">const</span> supervised = process.send !== <span class="tk-k">undefined</span>;
+	console.<span class="tk-f">log</span>(<span class="tk-s">`p3 on ${app.dataDir}, port ${app.port()}${supervised ? "" : `</span>. <span class="tk-t">Open</span> ${app.<span class="tk-f">ownerLink</span>()}<span class="tk-s">`}`</span>);
+	process.send?.(<span class="tk-s">"listening"</span>);
+	started.<span class="tk-f">resolve</span>(app);
+}
+
+<span class="tk-c">/** Closes `app` and exits: 0, or 1 when the close failed. */</span>
+<span class="tk-k">function</span> <span class="tk-f">close</span>(app: <span class="tk-t">App</span>): <span class="tk-k">void</span> {
+	app.<span class="tk-f">close</span>(context).<span class="tk-f">then</span>(
+		() =&gt; process.<span class="tk-f">exit</span>(<span class="tk-n">0</span>),
+		(error: <span class="tk-k">unknown</span>) =&gt; {
+			console.<span class="tk-f">error</span>(<span class="tk-s">"p3: the close failed:"</span>, error);
+			process.<span class="tk-f">exit</span>(<span class="tk-n">1</span>);
+		},
+	);
+}</code></pre>
+<ul>
+<li><strong>The handlers go in before the start.</strong> Found in round 2: <code>stop</code> signalled a server whose record already said
+<code>running</code> before <code>bin.ts</code> had installed its handlers; Node&#39;s default action killed it without its close and
+<code>server.json</code> stayed behind. Now a signal during the start waits for the start (<code>started.promise</code>), then closes.</li>
+<li><strong><code>onStop</code></strong> is the same <code>stop</code>: the owner&#39;s <code>POST /_p3/stop</code> ends the server exactly as <code>SIGTERM</code> does.</li>
+<li><strong><code>process.send</code></strong> exists only when a supervisor forked this process with an IPC channel. The supervisor hears
+<code>&quot;listening&quot;</code> (chapter VIII), and its log never holds an owner link: plain <code>p3</code> asks the server for a fresh one.</li>
+</ul>
+<p><code>server.ts</code> is the rest of the foreground start:</p>
+<pre><code><span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">startP3</span>(
+	context: <span class="tk-t">Context</span>,
+	options: { <span class="tk-k">readonly</span> onStop: () =&gt; <span class="tk-k">void</span>; <span class="tk-k">readonly</span> dataDir?: string; <span class="tk-k">readonly</span> root?: string; <span class="tk-k">readonly</span> port?: number },
+): <span class="tk-t">Promise</span>&lt;<span class="tk-t">App</span>&gt; {
+	<span class="tk-k">const</span> host = <span class="tk-s">"127.0.0.1"</span>;
+	<span class="tk-k">return</span> <span class="tk-f">startServer</span>(
+		{
+			...(options.dataDir === <span class="tk-k">undefined</span> ? {} : { dataDir: options.dataDir }),
+			root: options.root ?? PLUGINS,
+			listen:
+				options.port === <span class="tk-k">undefined</span> ? { host, firstPort: <span class="tk-f">firstPort</span>(options.dataDir) } : { host, port: options.port },
+			version: <span class="tk-f">version</span>(),
+			worker: WORKER,
+			onStop: options.onStop,
+			onError: (error) =&gt; console.<span class="tk-f">error</span>(<span class="tk-s">"p3:"</span>, error),
+		},
+		context,
+	);
+}</code></pre>
+<h3 id="which-nycode">Which Nycode</h3>
+<p><code>src/nycode.ts</code>:</p>
+<pre><code><span class="tk-c">/** The default Nycode's port (p2 keeps 8788). Every other Nycode takes a free one at its first start. */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> DEFAULT_PORT = <span class="tk-n">8789</span>;
+
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">isNycodeName</span>(name: string): boolean {
+	<span class="tk-k">return</span> /^[a-z0-<span class="tk-n">9</span>][a-z0-<span class="tk-n">9_</span>-]{<span class="tk-n">0</span>,<span class="tk-n">31</span>}$/.<span class="tk-f">test</span>(name);
+}
+
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">dataDirOf</span>(choice: <span class="tk-t">NycodeChoice</span>): string {
+	<span class="tk-k">if</span> (choice.dir !== <span class="tk-k">undefined</span>) <span class="tk-k">return</span> <span class="tk-f">resolve</span>(choice.dir);
+	<span class="tk-k">return</span> choice.nycode === <span class="tk-k">undefined</span> ? <span class="tk-f">defaultDataDir</span>() : <span class="tk-f">join</span>(<span class="tk-f">pisRoot</span>(), choice.nycode);
+}
+
+<span class="tk-c">/** The port the Nycode on `dataDir` (the default one when `undefined`) takes at its first start; 0 is a free one. */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">firstPort</span>(dataDir: string | <span class="tk-k">undefined</span>): number {
+	<span class="tk-k">return</span> dataDir === <span class="tk-k">undefined</span> || <span class="tk-f">resolve</span>(dataDir) === <span class="tk-f">defaultDataDir</span>() ? DEFAULT_PORT : <span class="tk-n">0</span>;
+}</code></pre>
+<p>A name is a directory name as it is: no <code>/</code>, no <code>..</code>, no capital (two names differing in case would share a directory
+on macOS). <code>namedPis()</code> lists the directories under <code>~/.nycode/p3/pis/</code> that can name one.</p>
+</section>
+
+<section class="chapter" id="running"><header class="opener"><div class="numeral">IV</div><h2>Who Runs</h2><p class="lede">A record says who a process is; a lock says it still lives; a start time says it is still the same process.</p></header>
+<p class="dropcap">The question every command asks first: does a server run on this data directory, and which process is it? A file
+cannot answer it alone. A crashed server leaves <code>server.json</code> behind; its pid may belong to another process by now; its
+port may be someone else&#39;s.</p>
+<h3 id="the-two-records">The two records</h3>
+<p><code>src/kit/running.ts</code>. Each of the two processes of a Nycode (the server and its supervisor) holds a lock and writes a
+record:</p>
+<pre><code><span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">ProcessId</span> = { <span class="tk-k">readonly</span> pid: number; <span class="tk-k">readonly</span> start?: string };
+
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">ServerState</span> =
+	| { <span class="tk-k">readonly</span> state: <span class="tk-s">"starting"</span>; <span class="tk-k">readonly</span> run: string }
+	| {
+			<span class="tk-k">readonly</span> state: <span class="tk-s">"running"</span>;
+			<span class="tk-k">readonly</span> run: string;
+			<span class="tk-c">/** The Nycode's id (`nycode.json`). */</span>
+			<span class="tk-k">readonly</span> nycode: string;
+			<span class="tk-k">readonly</span> port: number;
+			<span class="tk-k">readonly</span> version: string;
+			<span class="tk-c">/** When it listened, in ms since the epoch. */</span>
+			<span class="tk-k">readonly</span> startedAt: number;
+	  };
+
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">SupervisorState</span> = { <span class="tk-k">readonly</span> state: <span class="tk-s">"starting"</span> | <span class="tk-s">"running"</span> };</code></pre>
+<p>Real records of this walkthrough&#39;s first run (chapter V):</p>
+<pre class="plain"><code>{"pid":2012381,"start":"96471968","state":"starting"}                                                  supervisor.json
+{"pid":2012392,"start":"96471971","state":"starting","run":"089edf69f04d5c8b3d4f372855a02a2b"}           server.json
+{"pid":2012392,"start":"96471971","state":"running","run":"089edf69…","nycode":"af475c34a374804c",
+ "port":8789,"version":"0.0.1","startedAt":1794915760822}                                               server.json
+{"pid":2012381,"start":"96471968","state":"running"}                                                   supervisor.json</code></pre>
+<p><code>start</code> is the process&#39;s start time in clock ticks since boot, field 22 of <code>/proc/&lt;pid&gt;/stat</code>; <code>run</code> a random id the
+server made for this start.</p>
+<h3 id="the-locks">The locks</h3>
+<pre><code><span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">takeLock</span>(
+	dataDir: string,
+	role: <span class="tk-t">Role</span>,
+	wait: number,
+	context: <span class="tk-t">Context</span>,
+): <span class="tk-t">Promise</span>&lt;<span class="tk-t">ProcessLock</span> | <span class="tk-k">undefined</span>&gt; {
+	<span class="tk-k">const</span> waited = <span class="tk-t">AbortSignal</span>.<span class="tk-f">timeout</span>(wait);
+	<span class="tk-k">try</span> {
+		<span class="tk-k">return</span> <span class="tk-k">await</span> <span class="tk-f">processLock</span>(<span class="tk-s">`p3-${role}:${dataDir}`</span>, <span class="tk-f">withAbortSignal</span>(waited, context));
+	} <span class="tk-k">catch</span> (error) {
+		<span class="tk-k">if</span> (waited.aborted) <span class="tk-k">return</span> <span class="tk-k">undefined</span>;
+		<span class="tk-k">throw</span> error;
+	}
+}</code></pre>
+<p>Chord&#39;s <code>processLock</code> binds an abstract Unix socket named after a SHA-256 of the name: the kernel frees it the moment
+the process dies, however it dies. <code>dataDir</code> is always a real path (<code>openDataDir</code> resolves it), so two names of one
+directory through a link are one lock, and two data directories are two locks: no Chord change was needed for several
+Pis.</p>
+<h3 id="holder-the-one-function-that-says-who-runs"><code>holder</code>: the one function that says who runs</h3>
+<pre><code><span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">Holder</span>&lt;R <span class="tk-k">extends</span> <span class="tk-t">Role</span>&gt; =
+	| { <span class="tk-k">readonly</span> kind: <span class="tk-s">"free"</span> }
+	| { <span class="tk-k">readonly</span> kind: <span class="tk-s">"unnamed"</span> }
+	| { <span class="tk-k">readonly</span> kind: <span class="tk-s">"named"</span>; <span class="tk-k">readonly</span> record: <span class="tk-t">RecordOf</span>&lt;R&gt; }
+	| (R <span class="tk-k">extends</span> <span class="tk-s">"server"</span> ? <span class="tk-t">Claimed</span> : <span class="tk-k">never</span>);
+
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">Claimed</span> = { <span class="tk-k">readonly</span> kind: <span class="tk-s">"claimed"</span>; <span class="tk-k">readonly</span> record: <span class="tk-t">Running</span> };
+
+<span class="tk-c">/** How long `holder` waits behind a lock's holder before it calls the lock held (a free lock is taken at once). */</span>
+<span class="tk-k">const</span> HELD_MS = <span class="tk-n">20</span>;
+
+<span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">holder</span>&lt;R <span class="tk-k">extends</span> <span class="tk-t">Role</span>&gt;(dataDir: string, role: R, context: <span class="tk-t">Context</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">Holder</span>&lt;R&gt;&gt; {
+	<span class="tk-k">const</span> lock = <span class="tk-k">await</span> <span class="tk-f">takeLock</span>(dataDir, role, HELD_MS, context);
+	<span class="tk-k">if</span> (lock !== <span class="tk-k">undefined</span>) {
+		<span class="tk-c">// Nobody holds it: whatever record is there is stale. Removed under the lock, so never a starting holder's.</span>
+		<span class="tk-k">await</span> <span class="tk-f">removeRecord</span>(dataDir, role);
+		<span class="tk-k">await</span> lock.<span class="tk-f">release</span>();
+		<span class="tk-k">return</span> { kind: <span class="tk-s">"free"</span> };
+	}
+	<span class="tk-c">// No file: the holder has not written it yet, or just left. A record of another process: a crashed holder's, which</span>
+	<span class="tk-c">// the new one has not replaced yet (its pid may be another process's by now).</span>
+	<span class="tk-k">const</span> text = <span class="tk-k">await</span> <span class="tk-f">ifExists</span>(<span class="tk-f">readFile</span>(<span class="tk-f">recordFile</span>(dataDir, role), <span class="tk-s">"utf8"</span>));
+	<span class="tk-k">const</span> record = text === <span class="tk-k">undefined</span> ? <span class="tk-k">undefined</span> : (JSON.<span class="tk-f">parse</span>(text) <span class="tk-k">as</span> <span class="tk-t">RecordOf</span>&lt;R&gt;);
+	<span class="tk-c">// A trust boundary: a file. Its pid goes into a command line (PowerShell's), its port into a request.</span>
+	<span class="tk-k">if</span> (record === <span class="tk-k">undefined</span> || !<span class="tk-t">Number</span>.<span class="tk-f">isSafeInteger</span>(record.pid) || record.pid &lt;= <span class="tk-n">0</span>) <span class="tk-k">return</span> { kind: <span class="tk-s">"unnamed"</span> };
+	<span class="tk-k">if</span> (role === <span class="tk-s">"server"</span> &amp;&amp; record.state === <span class="tk-s">"running"</span>) {
+		<span class="tk-c">// TypeScript does not narrow `R` by `role`: a claimed holder is a server's, as the check above says.</span>
+		<span class="tk-k">return</span> { kind: <span class="tk-s">"claimed"</span>, record: record <span class="tk-k">as</span> <span class="tk-t">Running</span> } <span class="tk-k">as</span> <span class="tk-t">Holder</span>&lt;R&gt;;
+	}
+	<span class="tk-k">if</span> (record.start === <span class="tk-k">undefined</span> || (<span class="tk-k">await</span> <span class="tk-f">processStart</span>(record.pid)) !== record.start) <span class="tk-k">return</span> { kind: <span class="tk-s">"unnamed"</span> };
+	<span class="tk-k">return</span> { kind: <span class="tk-s">"named"</span>, record };
+}</code></pre>
+<p>The four answers, and what a command does with each:</p>
+<table>
+<thead>
+<tr>
+<th><code>holder</code> says</th>
+<th>Situation</th>
+<th>A command</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>free</code></td>
+<td>nobody holds the lock (a record left behind is removed now)</td>
+<td>nothing runs: <code>status</code> says &quot;not running&quot;, <code>stop</code> is done</td>
+</tr>
+<tr>
+<td><code>unnamed</code></td>
+<td>the lock is held, but the record is missing, an earlier process&#39;s, or of unknown start</td>
+<td>something starts: wait; never signal it, never read its record</td>
+</tr>
+<tr>
+<td><code>named</code></td>
+<td>the lock is held and the record&#39;s pid is still the process that wrote it</td>
+<td>believe it (a starting server, a supervisor)</td>
+</tr>
+<tr>
+<td><code>claimed</code> (server only)</td>
+<td>the lock is held and the record says <code>running</code></td>
+<td>ask the server to prove it (chapter VI); then <code>named</code> or <code>unnamed</code></td>
+</tr>
+</tbody></table>
+<p>Why a running server is not checked by its start time: a start time proves the pid, but the commands then talk to the
+record&#39;s <strong>port</strong>, and a port another program holds would pass a pid check. Only the listening server can answer for
+the port (round 3, owner&#39;s decision).</p>
+<h3 id="the-start-time">The start time</h3>
+<pre><code><span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">processStart</span>(pid: number): <span class="tk-t">Promise</span>&lt;string | <span class="tk-k">undefined</span>&gt; {
+	<span class="tk-k">if</span> (process.platform === <span class="tk-s">"linux"</span> || process.platform === <span class="tk-s">"android"</span>) {
+		<span class="tk-k">const</span> stat = <span class="tk-k">await</span> <span class="tk-f">ifExists</span>(<span class="tk-f">readFile</span>(<span class="tk-s">`/proc/${pid}/stat`</span>, <span class="tk-s">"utf8"</span>));
+		<span class="tk-c">// The fields after the command's name, which is in parentheses and may hold anything: the start is field 22.</span>
+		<span class="tk-k">return</span> stat?.<span class="tk-f">slice</span>(stat.<span class="tk-f">lastIndexOf</span>(<span class="tk-s">")"</span>) + <span class="tk-n">2</span>).<span class="tk-f">split</span>(<span class="tk-s">" "</span>)[<span class="tk-n">19</span>];
+	}
+	<span class="tk-c">// Both answer for one fixed time zone and format, whoever asks: the text must be the same for every command.</span>
+	<span class="tk-k">const</span> [command, args] =
+		process.platform === <span class="tk-s">"win32"</span>
+			? [<span class="tk-s">"powershell.exe"</span>, [<span class="tk-s">"-NoProfile"</span>, <span class="tk-s">"-NonInteractive"</span>, <span class="tk-s">"-Command"</span>,
+				<span class="tk-s">`(Get-Process -Id ${pid} -ErrorAction Stop).StartTime.ToUniversalTime().ToString('o')`</span>]]
+			: [<span class="tk-s">"ps"</span>, [<span class="tk-s">"-o"</span>, <span class="tk-s">"lstart="</span>, <span class="tk-s">"-p"</span>, <span class="tk-t">String</span>(pid)]];
+	<span class="tk-k">try</span> {
+		<span class="tk-k">const</span> env = { ...process.env, TZ: <span class="tk-s">"UTC"</span>, LC_ALL: <span class="tk-s">"C"</span> };
+		<span class="tk-k">const</span> { stdout } = <span class="tk-k">await</span> <span class="tk-f">run</span>(command, args, { env, timeout: START_MS, windowsHide: <span class="tk-k">true</span> });
+		<span class="tk-k">return</span> stdout.<span class="tk-f">trim</span>() || <span class="tk-k">undefined</span>;
+	} <span class="tk-k">catch</span> {
+		<span class="tk-c">// No such process (both exit 1), no `ps` or PowerShell, or one that hung: unknown either way.</span>
+		<span class="tk-k">return</span> <span class="tk-k">undefined</span>;
+	}
+}</code></pre>
+<ul>
+<li><strong><code>lastIndexOf(&quot;)&quot;)</code>:</strong> a process&#39;s name may hold spaces and parentheses; a test names one <code>a (b) c</code>.</li>
+<li><strong><code>TZ=UTC</code>, <code>LC_ALL=C</code>:</strong> <code>ps -o lstart</code> follows the caller&#39;s time zone; a command in another zone did not know its
+own server (Astra, round 3; a test asks from three zones).</li>
+<li><strong>An unknown start names nobody.</strong> Round 3&#39;s blocking finding (Astra): two unknown starts compared equal, so on a
+machine without <code>ps</code> <code>stop</code> signalled whatever process a crashed record&#39;s pid now was. Now <code>undefined</code> never matches.</li>
+</ul>
+<h3 id="the-other-new-file-nycode-json">The other new file: <code>nycode.json</code></h3>
+<p><code>src/kit/config.ts</code>. The Nycode&#39;s id becomes part of a cookie&#39;s name, so the file is checked when read:</p>
+<pre><code><span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">openConfig</span>(path: string): <span class="tk-t">Promise</span>&lt;<span class="tk-t">NycodeConfig</span>&gt; {
+	<span class="tk-k">const</span> existing = <span class="tk-k">await</span> <span class="tk-f">readConfig</span>(path);
+	<span class="tk-k">if</span> (existing !== <span class="tk-k">undefined</span>) <span class="tk-k">return</span> existing;
+	<span class="tk-k">const</span> config = { id: <span class="tk-f">randomBytes</span>(<span class="tk-n">8</span>).<span class="tk-f">toString</span>(<span class="tk-s">"hex"</span>) };
+	<span class="tk-k">await</span> <span class="tk-f">writeConfig</span>(path, config);
+	<span class="tk-k">return</span> config;
+}
+
+<span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">readConfig</span>(path: string): <span class="tk-t">Promise</span>&lt;<span class="tk-t">NycodeConfig</span> | <span class="tk-k">undefined</span>&gt; {
+	<span class="tk-k">const</span> text = <span class="tk-k">await</span> <span class="tk-f">ifExists</span>(<span class="tk-f">readFile</span>(path, <span class="tk-s">"utf8"</span>));
+	<span class="tk-k">if</span> (text === <span class="tk-k">undefined</span>) <span class="tk-k">return</span> <span class="tk-k">undefined</span>;
+	<span class="tk-c">// A trust boundary: a file people edit. The id becomes part of a cookie's name.</span>
+	<span class="tk-k">const</span> { id, port } = JSON.<span class="tk-f">parse</span>(text) <span class="tk-k">as</span> { <span class="tk-k">readonly</span> id?: <span class="tk-k">unknown</span>; <span class="tk-k">readonly</span> port?: <span class="tk-k">unknown</span> };
+	<span class="tk-k">if</span> (<span class="tk-k">typeof</span> id !== <span class="tk-s">"string"</span> || !/^[<span class="tk-n">0</span>-9a-f]{<span class="tk-n">16</span>}$/.<span class="tk-f">test</span>(id)) <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">`${path}: "id" must be 16 hex digits`</span>);
+	<span class="tk-k">if</span> (port === <span class="tk-k">undefined</span>) <span class="tk-k">return</span> { id };
+	<span class="tk-k">if</span> (<span class="tk-k">typeof</span> port !== <span class="tk-s">"number"</span> || !<span class="tk-t">Number</span>.<span class="tk-f">isInteger</span>(port) || port &lt; <span class="tk-n">1</span> || port &gt; <span class="tk-n">65535</span>) {
+		<span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">`${path}: "port" must be a port number`</span>);
+	}
+	<span class="tk-k">return</span> { id, port };
+}</code></pre>
+<p>The layout gained three paths (<code>src/kit/layout.ts</code>): <code>config: nycode.json</code>, <code>compileCache: cache/node</code>, <code>log: logs/server.log</code>. Every file is written with <code>writeSecret</code> (mode 0600, written to a temporary file and renamed: the
+<code>.WLbb3mtM4mqA.tmp</code> lines in the traces below).</p>
+</section>
+
+<section class="chapter" id="trace"><header class="opener"><div class="numeral">V</div><h2>From Nothing to an Owner Link</h2><p class="lede">Plain p3 on a machine where no Nycode ever ran: three processes, 247 ms, through every file of the slice.</p></header>
+<p class="dropcap">The run: <code>HOME</code> an empty directory, the installed release, <code>NODE_DEBUG=p3</code> for the kit&#39;s two timing lines. A second
+process polled the data directory every 2 ms and printed each change; times are milliseconds after the command
+started.</p>
+<pre class="plain"><code>$ p3
+p3 on /tmp/s26w/home/.nycode/p3, port 8789. Open http://127.0.0.1:8789/_p3/owner#qn4J8bloUzmkg2-UkmEgLTuWITcjSMGCkM7O98iS57I
+                                                                               (the command took 247 ms)
+   86 ms  .WLbb3mtM4mqA.tmp: 54 bytes
+   90 ms  logs/
+   90 ms  supervisor.json: {"pid":2012381,"start":"96471968","state":"starting"}
+  141 ms  cache/  server/  workers/
+  141 ms  server.json: {"pid":2012392,"start":"96471971","state":"starting","run":"089edf69f04d5c8b3d4f372855a02a2b"}
+  143 ms  nycode.json: { "id": "af475c34a374804c" }
+  197 ms  owner-token: 61 bytes
+  197 ms  nycode.json: { "id": "af475c34a374804c", "port": 8789 }
+  200 ms  server.json: {"pid":2012392,…,"state":"running","run":"089edf69…","nycode":"af475c34a374804c","port":8789,…}
+  200 ms  supervisor.json: {"pid":2012381,"start":"96471968","state":"running"}
+
+logs/server.log:
+P3 2012392: server plugins built and loaded in 43 ms
+p3 on /tmp/s26w/home/.nycode/p3, port 8789
+P3 2012392: worker base built in 111 ms</code></pre>
+<figure class="fig anim"><svg viewBox="0 0 720 534" width="100%" role="img" aria-label="Plain p3 with nothing running. Three processes; the command never talks to the supervisor, only to the server, and only once the server proved itself." xmlns="http://www.w3.org/2000/svg" style="font-family:'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif;max-width:760px"><defs><marker id="f1m" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#7b7468"/></marker><marker id="f1a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#b4472f"/></marker><marker id="f1b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#2e6a8a"/></marker></defs><line x1="102" y1="52" x2="102" y2="526" stroke="#c9bfae" stroke-dasharray="3 3"/><rect x="23" y="10" width="158" height="42" rx="4" fill="#fff" stroke="#2e6a8a" stroke-width="1.5"/><text x="102" y="27" font-size="11" fill="#2a2723" text-anchor="middle">p3</text><text x="102" y="41" font-size="9.5" fill="#7b7468" text-anchor="middle">the command</text><line x1="274" y1="52" x2="274" y2="526" stroke="#c9bfae" stroke-dasharray="3 3"/><rect x="195" y="10" width="158" height="42" rx="4" fill="#fff" stroke="#c9bfae"/><text x="274" y="27" font-size="11" fill="#2a2723" text-anchor="middle">supervisor</text><text x="274" y="41" font-size="9.5" fill="#7b7468" text-anchor="middle">detached</text><line x1="446" y1="52" x2="446" y2="526" stroke="#c9bfae" stroke-dasharray="3 3"/><rect x="367" y="10" width="158" height="42" rx="4" fill="#fff" stroke="#b4472f" stroke-width="1.5"/><text x="446" y="27" font-size="11" fill="#2a2723" text-anchor="middle">p3 server</text><text x="446" y="41" font-size="9.5" fill="#7b7468" text-anchor="middle">the supervisor's child</text><line x1="618" y1="52" x2="618" y2="526" stroke="#c9bfae" stroke-dasharray="3 3"/><rect x="539" y="10" width="158" height="42" rx="4" fill="#efe9dd" stroke="#c9bfae"/><text x="618" y="27" font-size="11" fill="#2a2723" text-anchor="middle">data directory</text><text x="618" y="41" font-size="9.5" fill="#7b7468" text-anchor="middle">locks, records</text><g class="step edge" style="--i:1"><line x1="102" y1="78" x2="615" y2="78" stroke="#7b7468" marker-end="url(#f1m)"/><text x="360" y="72" font-size="10" fill="#2a2723" text-anchor="middle">holder(server), holder(supervisor): both free</text></g><g class="step edge" style="--i:2"><line x1="102" y1="110" x2="271" y2="110" stroke="#7b7468" marker-end="url(#f1m)"/><text x="188" y="104" font-size="10" fill="#2a2723" text-anchor="middle">spawn, detached (SUPERVISOR + COMMAND server --dir …)</text></g><g class="step edge" style="--i:3"><line x1="274" y1="142" x2="615" y2="142" stroke="#7b7468" marker-end="url(#f1m)"/><text x="446" y="136" font-size="10" fill="#2a2723" text-anchor="middle">lock p3-supervisor, supervisor.json starting (90 ms)</text></g><g class="step edge" style="--i:4"><line x1="274" y1="174" x2="443" y2="174" stroke="#7b7468" marker-end="url(#f1m)"/><text x="360" y="168" font-size="10" fill="#2a2723" text-anchor="middle">spawn p3 server, IPC channel</text></g><g class="step edge" style="--i:5"><line x1="446" y1="206" x2="615" y2="206" stroke="#b4472f" marker-end="url(#f1a)"/><text x="532" y="200" font-size="10" fill="#b4472f" text-anchor="middle">lock p3-server, server.json starting, run id (141 ms)</text></g><g class="step edge" style="--i:6"><path d="M446 232 h-34 v14 h32" fill="none" stroke="#7b7468" marker-end="url(#f1m)"/><text x="404" y="242" font-size="10" fill="#2a2723" text-anchor="end">layout, nycode.json, cookie, store, plugins (43 ms)</text></g><g class="step edge" style="--i:7"><line x1="446" y1="278" x2="615" y2="278" stroke="#7b7468" marker-end="url(#f1m)"/><text x="532" y="272" font-size="10" fill="#2a2723" text-anchor="middle">owner-token, listen 8789, nycode.json port, server.json running (200 ms)</text></g><g class="step edge" style="--i:8"><line x1="446" y1="310" x2="277" y2="310" stroke="#7b7468" stroke-dasharray="4 3" marker-end="url(#f1m)"/><text x="360" y="304" font-size="10" fill="#2a2723" text-anchor="middle">&quot;listening&quot; over IPC</text></g><g class="step edge" style="--i:9"><line x1="274" y1="342" x2="615" y2="342" stroke="#7b7468" marker-end="url(#f1m)"/><text x="446" y="336" font-size="10" fill="#2a2723" text-anchor="middle">supervisor.json running</text></g><g class="step edge" style="--i:10"><line x1="102" y1="374" x2="615" y2="374" stroke="#7b7468" marker-end="url(#f1m)"/><text x="360" y="368" font-size="10" fill="#2a2723" text-anchor="middle">holder(server): claimed</text></g><g class="step edge" style="--i:11"><line x1="102" y1="406" x2="443" y2="406" stroke="#b4472f" marker-end="url(#f1a)"/><text x="274" y="400" font-size="10" fill="#b4472f" text-anchor="middle">GET /_p3/identity?nonce=… (no token)</text></g><g class="step edge" style="--i:12"><line x1="446" y1="438" x2="105" y2="438" stroke="#7b7468" stroke-dasharray="4 3" marker-end="url(#f1m)"/><text x="274" y="432" font-size="10" fill="#2a2723" text-anchor="middle">run, pid, proof = HMAC(owner token, nonce)</text></g><g class="step edge" style="--i:13"><line x1="102" y1="470" x2="443" y2="470" stroke="#b4472f" marker-end="url(#f1a)"/><text x="274" y="464" font-size="10" fill="#b4472f" text-anchor="middle">same connection: POST /_p3/owner/link, Bearer owner token</text></g><g class="step edge" style="--i:14"><line x1="446" y1="502" x2="105" y2="502" stroke="#7b7468" stroke-dasharray="4 3" marker-end="url(#f1m)"/><text x="274" y="496" font-size="10" fill="#2a2723" text-anchor="middle">{ link } (247 ms)</text></g></svg><figcaption><button class="replay" type="button">Replay</button><span class="fignum">Figure 1.</span> Plain <code>p3</code> with nothing running. Three processes; the command never talks to the supervisor, only to the server, and only once the server proved itself.</figcaption></figure>
+<div class="steps"><div class="steps-head"><span class="title">Every stop, with its code</span><span class="count"></span><button class="prev" type="button">Back</button><button class="next" type="button">Next</button></div><div class="step-panel"><h4>1. <code>bin.ts</code>: plain <code>p3</code> is <code>start</code></h4><p><code>run([command = &quot;start&quot;, ...rest], flags)</code>: no positional is <code>start</code>; no <code>--nycode</code>, no <code>--dir</code>, so <code>dataDirOf</code> gives
+<code>~/.nycode/p3</code>; no <code>--port</code>, so <code>port</code> is <code>undefined</code>. Then <code>start(dataDir, undefined, context)</code> from <code>src/commands.ts</code>.</p>
+</div><div class="step-panel"><h4>2. <code>commands.ts</code>: who runs now</h4><pre><code><span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">start</span>(path: string, port: number | <span class="tk-k">undefined</span>, context: <span class="tk-t">Context</span>): <span class="tk-t">Promise</span>&lt;number&gt; {
+	<span class="tk-k">const</span> dataDir = <span class="tk-k">await</span> <span class="tk-f">openDataDir</span>(path);
+	<span class="tk-k">const</span> deadline = <span class="tk-t">Date</span>.<span class="tk-f">now</span>() + START_MS;                        <span class="tk-c">// 30 s</span>
+	<span class="tk-k">const</span> now = <span class="tk-k">await</span> <span class="tk-f">running</span>(dataDir, deadline, context);
+	<span class="tk-k">const</span> idle = now.server.kind === <span class="tk-s">"free"</span> &amp;&amp; now.supervisor.kind === <span class="tk-s">"free"</span>;
+	<span class="tk-k">const</span> logged = (<span class="tk-k">await</span> <span class="tk-f">ifExists</span>(<span class="tk-f">stat</span>(<span class="tk-f">layoutOf</span>(dataDir).log)))?.size ?? <span class="tk-n">0</span>;
+	<span class="tk-k">const</span> ours = idle ? <span class="tk-f">startSupervisor</span>(dataDir, port) : NOT_OURS;
+	<span class="tk-k">const</span> server = <span class="tk-f">listening</span>(now.server) ?? (<span class="tk-k">await</span> <span class="tk-f">serverOf</span>(dataDir, ours, logged, deadline, context));
+	<span class="tk-k">if</span> (server === <span class="tk-k">undefined</span>) <span class="tk-k">return</span> <span class="tk-n">1</span>;
+	<span class="tk-c">// The link's own question is bounded too (`ask.ts`), also when the start used all of its time.</span>
+	<span class="tk-k">const</span> link = <span class="tk-k">await</span> <span class="tk-f">ownerLink</span>(dataDir, server, <span class="tk-t">Math</span>.<span class="tk-f">max</span>(deadline, <span class="tk-t">Date</span>.<span class="tk-f">now</span>() + LINK_MS));
+	console.<span class="tk-f">log</span>(<span class="tk-s">`p3 on ${dataDir}, port ${server.port}. Open ${link}`</span>);
+	<span class="tk-k">return</span> <span class="tk-n">0</span>;
+}</code></pre>
+<p><code>openDataDir</code> makes <code>~/.nycode/p3</code> (mode 0700) and resolves its real path; it refuses the home directory, a file system&#39;s
+root and another user&#39;s directory. <code>running</code> asks <code>holder</code> for both roles. Both locks are free here, so <code>idle</code>: the
+command starts a supervisor. Only where nobody holds the directory (round 3): a server or supervisor that starts
+already holds a lock, and its server is the one to wait for.</p>
+<pre><code><span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">running</span>(dataDir: string, deadline: number, context: <span class="tk-t">Context</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">Running</span>&gt; {
+	<span class="tk-k">const</span> server = <span class="tk-k">await</span> <span class="tk-f">holder</span>(dataDir, <span class="tk-s">"server"</span>, context);
+	<span class="tk-k">const</span> named = <span class="tk-k">async</span> (record: <span class="tk-t">RunningRecord</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">ServerHolder</span>&gt; =&gt;
+		(<span class="tk-k">await</span> <span class="tk-f">proven</span>(dataDir, record, deadline)) ? { kind: <span class="tk-s">"named"</span>, record } : { kind: <span class="tk-s">"unnamed"</span> };
+	<span class="tk-k">return</span> {
+		server: server.kind === <span class="tk-s">"claimed"</span> ? <span class="tk-k">await</span> <span class="tk-f">named</span>(server.record) : server,
+		supervisor: <span class="tk-k">await</span> <span class="tk-f">holder</span>(dataDir, <span class="tk-s">"supervisor"</span>, context),
+	};
+}</code></pre>
+</div><div class="step-panel"><h4>3. <code>commands.ts</code>: the supervisor, detached</h4><pre><code><span class="tk-k">function</span> <span class="tk-f">startSupervisor</span>(dataDir: string, port: number | <span class="tk-k">undefined</span>): <span class="tk-t">Ours</span> {
+	<span class="tk-k">const</span> command = [...COMMAND, <span class="tk-s">"server"</span>, <span class="tk-s">"--dir"</span>, dataDir, ...(port === <span class="tk-k">undefined</span> ? [] : [<span class="tk-s">"--port"</span>, <span class="tk-t">String</span>(port)])];
+	<span class="tk-c">// Detached and, on Windows, without a console window of its own.</span>
+	<span class="tk-k">const</span> options = { detached: <span class="tk-k">true</span>, stdio: <span class="tk-s">"ignore"</span>, windowsHide: <span class="tk-k">true</span> } <span class="tk-k">as</span> <span class="tk-k">const</span>;
+	<span class="tk-k">const</span> spawned = <span class="tk-f">spawn</span>(process.execPath, [...SUPERVISOR, dataDir, ...command], options);
+	<span class="tk-c">// … `exited()` and `end()` for the command's own child (below)</span>
+	spawned.<span class="tk-f">unref</span>();
+}</code></pre>
+<p>In the release this spawns <code>node …/dist/supervisor.js /tmp/s26w/home/.nycode/p3 …/dist/p3.js server --dir /tmp/s26w/home/.nycode/p3</code>. Detached: the supervisor outlives the command. <code>COMMAND</code> and <code>SUPERVISOR</code> come from
+<code>src/install.ts</code>, so the release runs its own bundles and a checkout its TypeScript.</p>
+</div><div class="step-panel"><h4>4. <code>supervisor.ts</code>: its lock, its record, its log (90 ms)</h4><pre><code><span class="tk-k">const</span> [dataDir, ...command] = process.argv.<span class="tk-f">slice</span>(<span class="tk-n">2</span>);
+<span class="tk-k">const</span> lock = <span class="tk-k">await</span> <span class="tk-f">takeLock</span>(dataDir, <span class="tk-s">"supervisor"</span>, LOCK_MS, context);   <span class="tk-c">// 1 s</span>
+<span class="tk-k">if</span> (lock === <span class="tk-k">undefined</span>) process.<span class="tk-f">exit</span>(<span class="tk-n">1</span>);
+<span class="tk-k">await</span> <span class="tk-f">writeRecord</span>(dataDir, <span class="tk-s">"supervisor"</span>, { state: <span class="tk-s">"starting"</span> });
+<span class="tk-k">const</span> { log } = <span class="tk-f">layoutOf</span>(dataDir);
+<span class="tk-k">await</span> <span class="tk-f">mkdir</span>(<span class="tk-f">dirname</span>(log), { recursive: <span class="tk-k">true</span>, mode: 0o700 });
+<span class="tk-c">// The server prints into the log itself; the supervisor adds what it does.</span>
+<span class="tk-k">const</span> out = <span class="tk-f">openSync</span>(log, <span class="tk-s">"a"</span>, 0o600);</code></pre>
+<p>The trace&#39;s <code>.WLbb3mtM4mqA.tmp</code> (86 ms) is <code>writeSecret</code> writing <code>supervisor.json</code> before it renames it into place;
+<code>logs/</code> appears at 90 ms. Then <code>run()</code> spawns the server with <code>stdio: [&quot;ignore&quot;, out, out, &quot;ipc&quot;]</code>: its output goes into
+the log, and it gets an IPC channel (chapter VIII has the loop).</p>
+</div><div class="step-panel"><h4>5. <code>start-server.ts</code>: the server&#39;s lock, and at once its record (141 ms)</h4><p><code>p3 server --dir …</code> is <code>bin.ts</code>&#39;s <code>serve</code>, which calls <code>startP3</code>, which calls <code>startServer</code>. Its first step:</p>
+<pre><code><span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">openServer</span>(path: string, context: <span class="tk-t">Context</span>) {
+	<span class="tk-k">const</span> dataDir = <span class="tk-k">await</span> <span class="tk-f">openDataDir</span>(path);
+	<span class="tk-k">const</span> lock = <span class="tk-k">await</span> <span class="tk-f">takeLock</span>(dataDir, <span class="tk-s">"server"</span>, SERVER_LOCK_MS, context);   <span class="tk-c">// 1 s</span>
+	<span class="tk-k">if</span> (lock === <span class="tk-k">undefined</span>) <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">`startServer: another server runs on ${dataDir}`</span>);
+	<span class="tk-k">try</span> {
+		<span class="tk-c">// Before anything else: whoever asks who runs learns at once that this process starts, and stops trusting the</span>
+		<span class="tk-c">// record a crashed server left.</span>
+		<span class="tk-k">const</span> run = <span class="tk-f">randomBytes</span>(<span class="tk-n">16</span>).<span class="tk-f">toString</span>(<span class="tk-s">"hex"</span>);
+		<span class="tk-k">await</span> <span class="tk-f">writeRecord</span>(dataDir, <span class="tk-s">"server"</span>, { state: <span class="tk-s">"starting"</span>, run });
+		<span class="tk-k">const</span> layout = <span class="tk-k">await</span> <span class="tk-f">createLayout</span>(dataDir);
+		<span class="tk-k">const</span> config = <span class="tk-k">await</span> <span class="tk-f">openConfig</span>(layout.config);
+		<span class="tk-k">const</span> cookie = <span class="tk-f">signInCookieOf</span>(config.id, <span class="tk-k">await</span> <span class="tk-f">secretFile</span>(layout.cookieSecret));
+		<span class="tk-k">await</span> <span class="tk-f">privateStore</span>(layout.serverStore);
+		<span class="tk-k">const</span> store = <span class="tk-k">await</span> <span class="tk-f">openStore</span>(<span class="tk-f">sqliteBackend</span>(<span class="tk-k">await</span> <span class="tk-f">openNodeSqliteDatabase</span>(layout.serverStore)), context);
+		<span class="tk-k">return</span> { layout, config, cookie, store, lock, run };
+	} <span class="tk-k">catch</span> (error) {
+		<span class="tk-k">await</span> <span class="tk-f">removeRecord</span>(dataDir, <span class="tk-s">"server"</span>);
+		<span class="tk-k">await</span> lock.<span class="tk-f">release</span>();
+		<span class="tk-k">throw</span> error;
+	}
+}</code></pre>
+<p>In the trace: <code>server.json</code> <code>starting</code> and the layout&#39;s directories at 141 ms, <code>nycode.json</code> with a fresh id at 143. The
+record comes first so that a command asking meanwhile sees <code>starting</code>, not &quot;not running&quot; (round 2: <code>stop</code> answered
+&quot;not running&quot; exit 0 while a server held the lock, and that server went on to run). A failed start right after the
+lock leaves no record (tested: &quot;leaves no record and frees the lock when the start fails right after it took the
+lock&quot;).</p>
+</div><div class="step-panel"><h4>6. <code>start-server.ts</code>: the kit&#39;s facets, the plugins (43 ms)</h4><pre><code><span class="tk-k">const</span> core = [
+	{ name: <span class="tk-s">"chord.http"</span>, facet: http.facet },
+	{ name: <span class="tk-s">"p3.info"</span>, facet: <span class="tk-f">appInfoFacet</span>({ dataDir: layout.dataDir, name: NAME, version: API.versions[<span class="tk-n">0</span>]! }) },
+	{ name: <span class="tk-s">"p3.sign-ins"</span>, facet: signIns.facet },
+	{ name: <span class="tk-s">"p3.owner"</span>, facet: <span class="tk-f">ownerFacet</span>(link) },
+	{ name: <span class="tk-s">"p3.stop"</span>, facet: <span class="tk-f">stopFacet</span>(options.onStop) },
+	{ name: <span class="tk-s">"p3.identity"</span>, facet: <span class="tk-f">identityFacet</span>({ run, pid: process.pid, nycode: config.id }, () =&gt; ownerToken) },
+	...(options.facets ?? []),
+];
+<span class="tk-k">const</span> app = <span class="tk-k">new</span> <span class="tk-t">RunningApp</span>({ host, http, workers, store, plugins, lock }, layout);
+<span class="tk-k">try</span> {
+	<span class="tk-k">const</span> loading = performance.<span class="tk-f">now</span>();
+	<span class="tk-k">await</span> plugins.<span class="tk-f">load</span>(host, { kind: <span class="tk-s">"server"</span>, core, modules: API.modules }, context);
+	<span class="tk-f">debug</span>(<span class="tk-s">"server plugins built and loaded in %d ms"</span>, <span class="tk-t">Math</span>.<span class="tk-f">round</span>(performance.<span class="tk-f">now</span>() - loading));</code></pre>
+<p><code>plugins.load</code> bundles the sessions plugin&#39;s <code>server.ts</code> with esbuild (the 43 ms of <code>server plugins built and loaded in 43 ms</code>) and loads the core facets with it. <code>p3.stop</code> and <code>p3.identity</code> are this slice&#39;s; <code>p3.owner</code> gained the
+owner link route.</p>
+</div><div class="step-panel"><h4>7. <code>start-server.ts</code>: owner token, listen, port, record <code>running</code> (197–200 ms)</h4><pre><code>	ownerToken = <span class="tk-k">await</span> <span class="tk-f">ownerTokenFile</span>(layout.ownerToken, host, context);
+	<span class="tk-k">const</span> listening = <span class="tk-k">await</span> <span class="tk-t">Promise</span>.<span class="tk-f">race</span>([http.<span class="tk-f">listening</span>(context), unheard.promise]);
+	starting = <span class="tk-k">false</span>;
+	<span class="tk-k">if</span> (!(<span class="tk-s">"port"</span> <span class="tk-k">in</span> options.listen) &amp;&amp; config.port === <span class="tk-k">undefined</span>) {
+		<span class="tk-k">await</span> <span class="tk-f">writeConfig</span>(layout.config, { ...config, port: listening.port });
+	}
+	link.<span class="tk-f">listening</span>(listening);
+	app.<span class="tk-f">started</span>(link.<span class="tk-f">renew</span>(), listening);
+	<span class="tk-c">// Last: a command that reads `running` asks for an owner link at once.</span>
+	<span class="tk-k">const</span> { version } = options;
+	<span class="tk-k">const</span> running = { state: <span class="tk-s">"running"</span>, run, nycode: config.id, port: listening.port, version, startedAt: <span class="tk-t">Date</span>.<span class="tk-f">now</span>() } <span class="tk-k">as</span> <span class="tk-k">const</span>;
+	<span class="tk-k">await</span> <span class="tk-f">writeRecord</span>(layout.dataDir, <span class="tk-s">"server"</span>, running);
+} <span class="tk-k">catch</span> (error) {
+	<span class="tk-k">await</span> app.<span class="tk-f">close</span>(context);
+	<span class="tk-k">throw</span> error;
+}</code></pre>
+<p>The order is the rule: <code>owner-token</code> (197), the listen, the port into <code>nycode.json</code> (197, because this start named no port
+and the Nycode had none), the owner link made, and only then <code>server.json</code> says <code>running</code> (200). Round 2 (Sol): the record
+used to come before the owner link was ready, and plain <code>p3</code> got a 500. <code>unheard</code> is the busy-port race (chapter
+VIII).</p>
+<p>Right after, off the start&#39;s path, the worker base builds (<code>worker base built in 111 ms</code>); a worker start waits for it.</p>
+</div><div class="step-panel"><h4>8. <code>bin.ts</code> and <code>supervisor.ts</code>: &quot;listening&quot;</h4><p>The server prints <code>p3 on /tmp/s26w/home/.nycode/p3, port 8789</code> into the log (no owner link: it is supervised) and sends
+<code>&quot;listening&quot;</code> over its IPC channel. The supervisor&#39;s <code>once(&quot;message&quot;)</code> writes <code>supervisor.json</code> <code>running</code> (200 ms):
+from now on a supervisor without a server means a crash.</p>
+</div><div class="step-panel"><h4>9. <code>commands.ts</code>: the command waits for <code>running</code></h4><pre><code><span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">serverOf</span>(dataDir, ours, logged, deadline, context) {
+	<span class="tk-k">for</span> (; <span class="tk-t">Date</span>.<span class="tk-f">now</span>() &lt; deadline; <span class="tk-k">await</span> <span class="tk-f">sleep</span>(<span class="tk-n">25</span>)) {
+		<span class="tk-c">// Read before the look at the locks: a supervisor gone by then has no server still to come.</span>
+		<span class="tk-k">const</span> gone = ours.<span class="tk-f">exited</span>();
+		<span class="tk-k">const</span> { server, supervisor } = <span class="tk-k">await</span> <span class="tk-f">running</span>(dataDir, deadline, context);
+		<span class="tk-k">const</span> record = <span class="tk-f">listening</span>(server);
+		<span class="tk-k">if</span> (record !== <span class="tk-k">undefined</span>) {
+			<span class="tk-k">if</span> (supervisor.kind !== <span class="tk-s">"named"</span> || supervisor.record.pid !== ours.pid) <span class="tk-k">await</span> ours.<span class="tk-f">end</span>();
+			<span class="tk-k">return</span> record;
+		}
+		<span class="tk-k">if</span> (gone &amp;&amp; server.kind === <span class="tk-s">"free"</span> &amp;&amp; supervisor.kind === <span class="tk-s">"free"</span>) <span class="tk-k">break</span>;
+	}
+	<span class="tk-k">const</span> printed = (<span class="tk-k">await</span> <span class="tk-f">ifExists</span>(<span class="tk-f">readFile</span>(<span class="tk-f">layoutOf</span>(dataDir).log)))?.<span class="tk-f">subarray</span>(logged).<span class="tk-f">toString</span>().<span class="tk-f">trimEnd</span>() ?? <span class="tk-s">""</span>;
+	<span class="tk-f">failed</span>(<span class="tk-s">`the server on ${dataDir} did not start:\n${printed}`</span>);
+	<span class="tk-k">return</span> <span class="tk-k">undefined</span>;
+}</code></pre>
+<p>Every 25 ms: <code>holder(server)</code> says <code>unnamed</code> while there is no record, <code>named</code> with <code>starting</code>, then <code>claimed</code>; the
+claimed record goes to <code>proven</code> (chapter VI); proven, it is <code>listening</code>. If the supervisor that runs is not the one this
+command started (two <code>p3</code> at once), the command ends its own, which lost the directory (round 3). If its supervisor
+exits and nobody holds a lock, the start failed: the command prints what the log got since it began (<code>logged</code>), which
+is how the busy-port message reaches plain <code>p3</code>.</p>
+</div><div class="step-panel"><h4>10. <code>ask.ts</code> and <code>owner.ts</code>: the link (247 ms)</h4><pre><code><span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">ownerLink</span>(dataDir: string, record: <span class="tk-t">RunningRecord</span>, deadline: number): <span class="tk-t">Promise</span>&lt;string&gt; {
+	<span class="tk-k">const</span> answer = <span class="tk-k">await</span> <span class="tk-f">ask</span>(dataDir, record, { method: <span class="tk-s">"POST"</span>, path: OWNER_LINK_PATH }, deadline);
+	<span class="tk-k">const</span> { port } = record;
+	<span class="tk-k">if</span> (answer === <span class="tk-k">undefined</span>) <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">`the server on port ${port} did not answer`</span>);
+	<span class="tk-k">if</span> (answer.status !== <span class="tk-n">200</span>) <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">`the server on port ${port} gave no owner link (${answer.status})`</span>);
+	<span class="tk-k">return</span> (JSON.<span class="tk-f">parse</span>(answer.body) <span class="tk-k">as</span> { <span class="tk-k">readonly</span> link: string }).link;
+}</code></pre>
+<p><code>ask</code> opens one connection, has the server prove itself again on it, then posts with the owner token as a bearer on
+that same connection. The server&#39;s route:</p>
+<pre><code>[<span class="tk-s">`POST ${OWNER_LINK_PATH}`</span>]: {
+	handler: <span class="tk-k">async</span> (_request, ctx) =&gt;
+		ctx.principal?.kind === <span class="tk-s">"owner"</span>
+			? { kind: <span class="tk-s">"json"</span>, value: { link: link.<span class="tk-f">renew</span>() } }
+			: { kind: <span class="tk-s">"error"</span>, status: <span class="tk-n">403</span> },
+},</code></pre>
+<p><code>renew</code> makes a new one-time token and drops the previous one, as a start does. The command prints the link and
+exits 0, 247 ms after it began.</p>
+</div></div>
+<h3 id="the-second-p3">The second <code>p3</code></h3>
+<pre class="plain"><code>$ time p3
+p3 on /tmp/s26w/home/.nycode/p3, port 8789. Open http://127.0.0.1:8789/_p3/owner#PSpQCkx8gI1xKx3JWsIAyzaGsNTTIPVjVQ-gRovcy0w
+real	0m0.127s
+"pid":2012392                          (the same server)</code></pre>
+<p><code>holder(server)</code> is <code>claimed</code> at once, the proof passes, <code>listening</code> gives the record, no supervisor is started, and
+the link is fresh: the first one no longer signs in. The test (&quot;plain p3 starts the server in the background once,
+and prints a fresh owner link each time&quot;) starts two <code>p3</code> at once, then a third, and checks that the first two links
+are refused (403), the third signs in once, and the log holds no <code>Open </code>.</p>
+<h3 id="status-and-list-on-that-nycode"><code>status</code> and <code>list</code> on that Nycode</h3>
+<pre class="plain"><code>$ p3 status
+running
+  Nycode              af475c34a374804c
+  data directory  /tmp/s26w/home/.nycode/p3
+  port            8789
+  pid             2012392
+  version         0.0.1
+  started         2026-11-17T11:42:40.822Z
+  supervisor      2012381
+exit 0
+
+$ p3 list
+(default)  running  8789  /tmp/s26w/home/.nycode/p3</code></pre>
+<p>What <code>status</code> says while no server listens, from the code:</p>
+<pre><code><span class="tk-k">function</span> <span class="tk-f">notListening</span>(server: <span class="tk-t">ServerHolder</span>, supervisor: <span class="tk-t">Holder</span>&lt;<span class="tk-s">"supervisor"</span>&gt;): string {
+	<span class="tk-k">if</span> (server.kind === <span class="tk-s">"named"</span>) <span class="tk-k">return</span> <span class="tk-s">`starting (pid ${server.record.pid})`</span>;
+	<span class="tk-k">if</span> (server.kind === <span class="tk-s">"unnamed"</span>) <span class="tk-k">return</span> <span class="tk-s">"starting"</span>;
+	<span class="tk-k">if</span> (supervisor.kind === <span class="tk-s">"unnamed"</span>) <span class="tk-k">return</span> <span class="tk-s">"starting"</span>;
+	<span class="tk-k">if</span> (supervisor.kind === <span class="tk-s">"free"</span>) <span class="tk-k">return</span> <span class="tk-s">"not running"</span>;
+	<span class="tk-k">const</span> { pid, state } = supervisor.record;
+	<span class="tk-k">return</span> state === <span class="tk-s">"starting"</span> ? <span class="tk-s">`starting (supervisor ${pid})`</span> : <span class="tk-s">`restarting after a crash (supervisor ${pid})`</span>;
+}</code></pre>
+<p>The data directory afterwards, every entry 0700 or 0600:</p>
+<pre class="plain"><code>drwx------  cache/{node,worker}   logs/server.log   server/{cookie-secret,store.sqlite*}   workers/
+-rw-------  owner-token   nycode.json   server.json   supervisor.json</code></pre>
+</section>
+
+</div></div>
+<script src="script.js"></script>
+</body></html>

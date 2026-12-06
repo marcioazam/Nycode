@@ -11,7 +11,7 @@ import { defineFacet, invalid, obj, str } from "@nycode/p3/v1";
 import { defineTool, NodeExecutionEnv, type PromptSection } from "@nycode/p3/v1/worker";
 import { type HarnessSession, type HeldThing, ThingHarnessParts, thingHarnessPart } from "../things/contract.worker.ts";
 import { THIS_DEVICE_TYPE } from "./contract.ts";
-import { type Machine, MachineKind } from "./kind.ts";
+import { type Machine, MachineKind } from "./machine/kind.ts";
 
 export default defineFacet((_host, self) => {
 	self.contribute(ThingHarnessParts, machinePart);

@@ -1652,7 +1652,7 @@ describe("counting", () => {
 - One `describe` per mechanism, the `it` names the rule; shared setup in `beforeEach`.
 - Test who gets what, a grant changed while held, refusals (`refused(promise, code, key)`), `deleted` twice, reload
   while held, GC of holds and counted work ([`testing.md`](testing.md), "A kind's tests").
-- A workspace kind or several plugins: `world(context, [facets])` (`plugins/things/test/world.ts`).
+- A workspace kind or several plugins: `world(context, [facets])` (`plugins/things/test/world/world.ts`).
 - These helpers are the built-in plugins' (`apps/p4/plugins/things/test/`); a plugin of another root tests through
   `/v1/testing` (`testPlugin`, `testServer`).
 

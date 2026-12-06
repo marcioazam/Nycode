@@ -146,7 +146,7 @@ its facet.
 
 Each entry point lists p4's own names here exhaustively, types included, and names what it re-exports, each surface
 with its members or as a whole module. The base exports only what exists today (the base's names and the re-exports
-above); the item that builds a name adds it. `apps/p4/test/entry-points.test.ts` pins each entry point's runtime names
+above); the item that builds a name adds it. `apps/p4/test/api/entry-points.test.ts` pins each entry point's runtime names
 (types leave no trace at run time: the type names are this table's promise, checked by the code and tests that import
 them).
 

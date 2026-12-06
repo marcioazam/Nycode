@@ -1,4 +1,4 @@
-// The driver's test page (`test/browser.test.ts`): the page's one slot filled with what a test of the driver needs:
+// The driver's test page (`test/testing/browser.test.ts`): the page's one slot filled with what a test of the driver needs:
 // the address shown live, a button that pushes a history entry, a field whose text it echoes, and a button that logs
 // an error.
 

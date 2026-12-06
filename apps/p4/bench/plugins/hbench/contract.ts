@@ -1,4 +1,4 @@
-// The harness bench's contract (`bench/harness.ts`): a session's worker running the harness with a model provider whose
+// The harness bench's contract (`bench/harness/harness.ts`): a session's worker running the harness with a model provider whose
 // provider is nycode-ai's real Anthropic provider pointed at the bench's HTTPS stub, driven by the bench's commands.
 
 import { arr, method, num, obj, remote, Session, str } from "@earendil-works/p4/v1";

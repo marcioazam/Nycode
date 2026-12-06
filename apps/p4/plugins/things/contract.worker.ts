@@ -18,12 +18,12 @@ import type {
 	Provider,
 } from "@earendil-works/p4/v1/worker";
 import type { Harness, Submission, SubmissionId, ToolRegistration } from "@nycode/durable";
-import type { MakeFields } from "./held-make.ts";
-import type { ThingInterface } from "./interface.ts";
-import type { InterfaceRef } from "./interface-ref.ts";
-import type { AnyKind, ThingKind } from "./kind.ts";
+import type { ThingInterface } from "./kinds/interface/interface.ts";
+import type { InterfaceRef } from "./kinds/interface/interface-ref.ts";
+import type { AnyKind, ThingKind } from "./kinds/kind.ts";
+import type { MakeFields } from "./kinds/make/held-make.ts";
 
-export { makeAsAgent } from "./held-make.ts";
+export { makeAsAgent } from "./kinds/make/held-make.ts";
 export {
 	type InterfaceHarness,
 	InterfaceHarnessParts,
@@ -32,7 +32,7 @@ export {
 	type ThingHarness,
 	ThingHarnessParts,
 	thingHarness,
-} from "./thing-harness.ts";
+} from "./kinds/serving/thing-harness.ts";
 
 /**
  * One thing the agent holds: its id, the workspace it is held in, how far above the session's workspace it is linked

@@ -42,7 +42,7 @@ import { eventually, within } from "../../../test/until.ts";
 import { MACHINE_KIND } from "../../environments/contract.ts";
 import type { ModelOverride } from "../../providers/contract.ts";
 import { SessionModels } from "../../providers/contract.ts";
-import { ModelSettings, ModelSettingsKind } from "../../providers/model-settings-kind.ts";
+import { ModelSettings, ModelSettingsKind } from "../../providers/models/model-settings-kind.ts";
 import { OneThing, ThingsStore } from "../../things/contract.server.ts";
 import { CodingToolsKind } from "../../tools/kind.ts";
 

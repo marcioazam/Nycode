@@ -6,8 +6,8 @@
 import { constant, defineFacet, method, obj, type P3Principal, type PluginFacet, str } from "@nycode/p3/v1";
 import type { CreateAnswer } from "../contract.server.ts";
 import { MAKE_ANY, type Source } from "../contract.ts";
-import { defineThing, defineWorkspace } from "../kind.ts";
-import { serveThing } from "../serve.ts";
+import { defineThing, defineWorkspace } from "../kind/kind.ts";
+import { serveThing } from "../kind/serve.ts";
 
 /** What the test kind's hooks were called with, in order. */
 export const HOOKS: string[] = [];

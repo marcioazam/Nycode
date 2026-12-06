@@ -67,6 +67,7 @@ export {
 	ThinkingLevel,
 } from "../../../plugins/harness/contract.ts";
 export { MySignIn, MySignIns } from "../../../plugins/sign-in/contract.ts";
+export { Cell, CellValue, Column, Line, LineOrder, WhoMay } from "../../../plugins/things/access/who-may.ts";
 // The things layer's shared names. Its modules import this one in turn, so this module is the entry: importing
 // one of them (`contract.ts`, `interface.ts`, `messages.ts`) before this module throws a `ReferenceError`; plugins
 // import only this module, the things plugin's tests import it first (testing.md). The built-in kinds come last (below).
@@ -80,16 +81,23 @@ export {
 	sourceKey,
 	VIEW_ID_PATTERN,
 } from "../../../plugins/things/contract.ts";
-export { DefaultApp } from "../../../plugins/things/default-app.ts";
-export { Group } from "../../../plugins/things/group.ts";
 export {
 	defineInterface,
 	evolveInterface,
 	type InterfaceIdentity,
 	type ThingInterface,
-} from "../../../plugins/things/interface.ts";
-export type { InterfaceGranted, InterfaceRef } from "../../../plugins/things/interface-ref.ts";
-export { defineThing, type ThingKind } from "../../../plugins/things/kind.ts";
+} from "../../../plugins/things/kinds/interface/interface.ts";
+export type { InterfaceGranted, InterfaceRef } from "../../../plugins/things/kinds/interface/interface-ref.ts";
+export { defineThing, type ThingKind } from "../../../plugins/things/kinds/kind.ts";
+export { MAKE_ANY, type Makes, makeTick, mayMake } from "../../../plugins/things/kinds/make/makes.ts";
+export { defineMark, type Mark, type MarkValue, MyMarks } from "../../../plugins/things/lists/facts/marks.ts";
+export {
+	type DefinedSummary,
+	defineSummary,
+	type SummaryDeclaration,
+	type SummaryField,
+	type SummaryFieldRef,
+} from "../../../plugins/things/lists/facts/summary.ts";
 export {
 	AgentsPage,
 	AgentsPicker,
@@ -117,11 +125,7 @@ export {
 	ThingListRow,
 	ThingRowOrder,
 	ThingsList,
-} from "../../../plugins/things/lists.ts";
-export { Locate, LocateAnswer, PathRow } from "../../../plugins/things/locate.ts";
-export { MAKE_ANY, type Makes, makeTick, mayMake } from "../../../plugins/things/makes.ts";
-export { defineMark, type Mark, type MarkValue, MyMarks } from "../../../plugins/things/marks.ts";
-export { Person, PersonGroup, PersonInfo } from "../../../plugins/things/person.ts";
+} from "../../../plugins/things/lists/lists.ts";
 export {
 	allOf,
 	anyOf,
@@ -137,16 +141,18 @@ export {
 	SelectionSpec,
 	touchedSince,
 	unread,
-} from "../../../plugins/things/selection-spec.ts";
+} from "../../../plugins/things/lists/selections/selection-spec.ts";
+export { DefaultApp } from "../../../plugins/things/page/apps/default-app.ts";
+export { Group } from "../../../plugins/things/people/group.ts";
+export { Person, PersonGroup, PersonInfo } from "../../../plugins/things/people/person.ts";
 export {
-	type DefinedSummary,
-	defineSummary,
-	type SummaryDeclaration,
-	type SummaryField,
-	type SummaryFieldRef,
-} from "../../../plugins/things/summary.ts";
-export { Cell, CellValue, Column, Line, LineOrder, WhoMay } from "../../../plugins/things/who-may.ts";
-export { defineWorkspace, Nycode, Plain, Workspace, type WorkspaceKind } from "../../../plugins/things/workspace.ts";
+	defineWorkspace,
+	Nycode,
+	Plain,
+	Workspace,
+	type WorkspaceKind,
+} from "../../../plugins/things/workspaces/workspace.ts";
+export { Locate, LocateAnswer, PathRow } from "../../../plugins/things/world/paths/locate.ts";
 export {
 	LINK_PROTOCOL,
 	P4Principal,
@@ -305,7 +311,7 @@ export {
 	NewSessionModels,
 	ProviderRows,
 	SessionModels,
-} from "../../../plugins/providers/contract.ts";
+} from "../../../plugins/providers/contract/contract.ts";
 export { FileVaultKind, VaultV1 } from "../../../plugins/secrets/contract.ts";
 // The sessions plugin's shared names (target §9): the agent thing, the session workspace kind and its summary, the
 // session defaults, a conversation's run, where a session starts, and the nullable choices.

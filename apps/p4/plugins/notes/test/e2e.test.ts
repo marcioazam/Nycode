@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context, NotesKind, type Reference, until, withTicks } from "@earendil-works/p4/v1";
 import { within } from "../../../test/until.ts";
-import { type KindE2E, kindE2E, restarted } from "../../things/test/kind-e2e.ts";
+import { type KindE2E, kindE2E, restarted } from "../../things/test/kinds/kind-e2e.ts";
 
 let running: KindE2E | undefined;
 

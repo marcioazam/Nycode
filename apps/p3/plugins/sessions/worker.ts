@@ -7,8 +7,8 @@
 
 import { constant, defineFacet, forbidden } from "@nycode/p3/v1";
 import { SessionFacts, SessionStart, SessionWorker } from "./contract.ts";
-import { followSession } from "./follow.ts";
-import { serveHolding } from "./holding.ts";
+import { followSession } from "./worker/follow.ts";
+import { serveHolding } from "./worker/holding.ts";
 
 export default defineFacet((host) => {
 	serveHolding(host);

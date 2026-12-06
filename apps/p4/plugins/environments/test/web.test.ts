@@ -13,7 +13,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ProbeBox } from "../../../test/plugins/machines-probe/contract.ts";
 import { eventually } from "../../../test/until.ts";
-import { LOOKS, type PageWorld, pageWorld } from "../../things/test/page-world.ts";
+import { LOOKS, type PageWorld, pageWorld } from "../../things/test/page/page-world.ts";
 
 /** The machine picker's probe plugin (pageWorld's plugins are relative to `apps/p4`). */
 const MACHINES_PROBE = "test/plugins/machines-probe";

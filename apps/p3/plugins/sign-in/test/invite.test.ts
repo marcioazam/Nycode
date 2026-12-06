@@ -9,7 +9,7 @@ import { type Ctx, BACKGROUND_CONTEXT as context, Me, type P3Principal, type Ref
 import { type TestServer, testServer } from "@nycode/p3/v1/testing";
 import { within } from "../../../test/until.ts";
 import { ThingsStore } from "../../things/contract.server.ts";
-import { Workspace } from "../../things/workspace.ts";
+import { Workspace } from "../../things/workspace/workspace.ts";
 
 /** The tests' probe plugin, whose route says what a request signed in as. */
 const PROBE = fileURLToPath(new URL("../../../test/plugins/probe/", import.meta.url));

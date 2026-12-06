@@ -2,8 +2,8 @@
 // with its part, by kind name) and `things.interface-harness-parts` (the interface-wide parts, by interface name).
 
 import { defineFacet } from "@earendil-works/p4/v1";
-import { collectedByKey, collectedByPlugin } from "./collect.ts";
-import { InterfaceHarnessParts, ThingHarnessParts } from "./thing-harness.ts";
+import { collectedByKey, collectedByPlugin } from "./kinds/collect.ts";
+import { InterfaceHarnessParts, ThingHarnessParts } from "./kinds/serving/thing-harness.ts";
 
 export default defineFacet((host) => {
 	host.serve(ThingHarnessParts, {

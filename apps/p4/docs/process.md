@@ -52,7 +52,7 @@ They belong to Mario, or to another package's owner:
 
 - Chord and Durable: `packages/chord/`, `packages/durable/`;
 - p4's base code: `apps/p4/src/` (the API `apps/p4/src/api/` included);
-- p4's test harness: `apps/p4/test/support.ts`, `apps/p4/test/topology.ts`, `apps/p4/test/until.ts`;
+- p4's test harness: `apps/p4/test/support.ts`, `apps/p4/test/base/topology.ts`, `apps/p4/test/until.ts`;
 - another package's plugin: agree with its owner; its owner changes it.
 
 When your package needs a change there, write it up:

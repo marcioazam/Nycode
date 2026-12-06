@@ -27,7 +27,7 @@ import {
 	Workspace,
 	withGranted,
 } from "@nycode/p3/v1";
-import { ensureLogin, setCredential } from "../plugins/providers/logins.ts";
+import { ensureLogin, setCredential } from "../plugins/providers/login/logins.ts";
 import { FAUX_PROVIDER, FauxScript, keyOf, type Step } from "./plugins/faux-login/contract.ts";
 import { Probe } from "./plugins/probe/contract.ts";
 

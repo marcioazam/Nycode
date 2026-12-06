@@ -198,7 +198,7 @@ F4 por causa do motor de permissão (K3). "Contributing" (98) perde o link de RF
   logo: usar `nycodeLogoLines()`, trocar `pi` por `nycode` e os imports por `@nycode/*`. Fase: F7.
 - `nycode-wordmark-ansi.txt` no cabeçalho: 53 176 bytes de texto ANSI truecolor. Proposta: **proposta**: exibir só em
   terminal largo e sem `NO_COLOR`, ou em `nycode --version`; custo por exibição não medido. Fase: F7.
-- Favicon e ícones de app: `apps/p2/public/icons/*` e `apps/p2/src/web/NycodeLogo.tsx`. Proposta: fora de escopo
+- Favicon e ícones de app: `apps/p2/public/icons/*` e `apps/p2/src/web/ui/NycodeLogo.tsx`. Proposta: fora de escopo
   (D-23). Fase: —.
 - `nix/package.nix`: linhas 20, 28 e 168 citam `pi.dev` (homepage na 168). Proposta: `homepage` aponta para o
   repositório do Nycode; 20 e 28 seguem D-12 (conteúdo exato: não verificado). Fase: F11.

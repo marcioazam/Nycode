@@ -13,8 +13,8 @@ import { fileURLToPath } from "node:url";
 import { type Ctx, BACKGROUND_CONTEXT as context, type P4Principal, until } from "@earendil-works/p4/v1";
 import type { HarnessPart, HeldThing } from "@earendil-works/p4/v1/worker";
 import { within } from "../../../test/until.ts";
-import { type KindServer, kindServer, runTool, toolNames } from "../../things/test/kind-server.ts";
-import { ThingHarnessParts } from "../../things/thing-harness.ts";
+import { ThingHarnessParts } from "../../things/kinds/serving/thing-harness.ts";
+import { type KindServer, kindServer, runTool, toolNames } from "../../things/test/kinds/kind-server.ts";
 import { NotesKind } from "../contract.ts";
 import notesServer from "../server.ts";
 

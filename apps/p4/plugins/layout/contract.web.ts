@@ -7,11 +7,11 @@
 
 import { defineComponent } from "@earendil-works/p4/v1/web";
 import type { ReactNode } from "react";
-import type { PaneDrop } from "./pane-drag.ts";
-import type { PaneEdge, PaneNode } from "./tree.ts";
+import type { PaneDrop } from "./grid/pane-drag.ts";
+import type { PaneEdge, PaneNode } from "./grid/tree.ts";
 
-export { type StoredGrid, useStoredGrid } from "./grid-store.ts";
-export { type PaneDrop, startPaneDrag } from "./pane-drag.ts";
+export { type StoredGrid, useStoredGrid } from "./grid/grid-store.ts";
+export { type PaneDrop, startPaneDrag } from "./grid/pane-drag.ts";
 export {
 	activatePane,
 	closePanes,
@@ -27,7 +27,7 @@ export {
 	paneTree,
 	parsePaneTree,
 	sameTree,
-} from "./tree.ts";
+} from "./grid/tree.ts";
 
 /**
  * A pane: its id (as the tree names it), its tab's title, whether the person may close it, a header row of its own

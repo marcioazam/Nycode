@@ -63,9 +63,9 @@ API) until p4 has a plugin that shows them.
 | errors and refusals | `kind-pattern.md` §11 | `notes/store.ts:142-145`; `files/places.ts` |
 | HTTP routes | `kind-pattern.md` §12 | `files/transfers.ts:54-67` (`serveTransfers`) |
 | tests, tier by tier | `testing.md`; for a kind: "A kind's tests" | p4's base: `apps/p4/test/`; a kind: `notes/test/`; a view in a browser: `canvas/test/view.test.ts` |
-| budgets and numbers, A/B compares | `performance.md`; for a kind: "A kind's numbers"; "How to measure" for the result format and `bench:compare` | p4's base: `apps/p4/bench/skeleton.ts`; a kind: `apps/p3/bench/machine-kinds.ts` |
-| the entry points and what they export | `target-api.md` §2; `chord-practices.md`, "The API" | `apps/p4/src/api/v1/`, pinned by `apps/p4/test/entry-points.test.ts` |
-| an apply, a restart, restart needed | `target-api.md` §2; tutorial chapter 15, "Changing code while p4 runs" | `apps/p4/src/base-code.ts`, `apps/p4/test/apply.test.ts` |
+| budgets and numbers, A/B compares | `performance.md`; for a kind: "A kind's numbers"; "How to measure" for the result format and `bench:compare` | p4's base: `apps/p4/bench/base/skeleton.ts`; a kind: `apps/p3/bench/machines/machine-kinds.ts` |
+| the entry points and what they export | `target-api.md` §2; `chord-practices.md`, "The API" | `apps/p4/src/api/v1/`, pinned by `apps/p4/test/api/entry-points.test.ts` |
+| an apply, a restart, restart needed | `target-api.md` §2; tutorial chapter 15, "Changing code while p4 runs" | `apps/p4/src/apply/base-code.ts`, `apps/p4/test/apply/apply.test.ts` |
 | names | `names.md` | – |
 | how an item goes from its issue to done | `process.md` | – |
 | what went wrong before, and its fix | `chord-practices.md`, "Mistakes we made" | – |

@@ -7,8 +7,8 @@
 // Browser-safe: the API module exports it.
 
 import type { Contract, CurrentTicks, Reference, TickName } from "@nycode/chord";
-import type { ThingInterface } from "../../../plugins/things/interface.ts";
-import type { InterfaceRef } from "../../../plugins/things/interface-ref.ts";
+import type { ThingInterface } from "../../../plugins/things/kinds/interface/interface.ts";
+import type { InterfaceRef } from "../../../plugins/things/kinds/interface/interface-ref.ts";
 
 /** The names ticks `T` of `C` give directly. */
 type GivenBy<C extends Contract, T extends TickName<C>> = T extends keyof CurrentTicks<C>

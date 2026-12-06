@@ -9,7 +9,7 @@ import type { Context } from "@nycode/chord/context";
 import type { HttpRequest, ListenAddress } from "@nycode/chord/http";
 import type { JsonValue } from "@nycode/chord/json";
 import type { PluginScript, RolloutResult, RolloutStep } from "@nycode/chord/plugins";
-import type { P3Principal } from "../../app.ts";
+import type { P3Principal } from "../app.ts";
 import type { Session } from "./index.ts";
 
 export * from "@nycode/chord/http";
@@ -82,9 +82,9 @@ export {
 	ThingsStore,
 	WorkspaceRow,
 } from "../../../plugins/things/contract.server.ts";
-export { serveThing, type ThingCaller, type ThingImplementation } from "../../../plugins/things/serve.ts";
-export * from "./control.ts";
-export { terminalDaemon } from "./terminal-daemon.ts";
+export { serveThing, type ThingCaller, type ThingImplementation } from "../../../plugins/things/kind/serve.ts";
+export * from "./control/control.ts";
+export { terminalDaemon } from "./terminal/terminal-daemon.ts";
 
 /** The server's process values, for plugins: what only the base has. */
 export type ServerRuntime = {
@@ -263,7 +263,7 @@ export {
 	ModelsError,
 } from "@nycode/ai";
 export { builtinProviders, getBuiltinModelDataGeneratedAt } from "@nycode/ai/providers/all";
-export { ensureLogin, makeLogin, type ServerLogin, setCredential } from "../../../plugins/providers/logins.ts";
+export { ensureLogin, makeLogin, type ServerLogin, setCredential } from "../../../plugins/providers/login/logins.ts";
 
 // The OAuth flows inside the server's bundle, each loaded on its first use: without it nycode-ai imports them through a
 // variable specifier, which a bundle cannot follow (a sign-in or a refresh fails on its first use).

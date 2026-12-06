@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>p3 slice 1, redone: base and sessions</title>
+<link rel="stylesheet" href="style.css">
+
+
+</head>
+<body><div class="book">
+<div class="inner">
+<nav class="toc"><h2>Contents</h2><ol>
+<li><a href="index.html#every-file">Every File</a></li>
+<li><a href="index.html#principals">I. Who Is Who</a></li>
+<li><a href="index.html#api">II. What a Plugin Imports</a></li>
+<li><a href="start.html#start">III. The Server Starts</a></li>
+<li><a href="start.html#signing-in">IV. Signing In</a></li>
+<li><a href="plugin.html#plugin">V. One Plugin Owns Sessions</a></li>
+<li><a href="plugin.html#request">VI. One Request, End to End</a></li>
+<li><a href="plugin.html#workers">VII. A Worker Per Session</a></li>
+<li><a href="rename.html#rename">VIII. A Rename Reaches the Worker</a></li>
+<li><a href="rename.html#revoke">IX. A Revoke Closes One Device</a></li>
+<li><a href="rename.html#reorder">X. A Row Moves Between Pages</a></li>
+<li><a href="rename.html#before-after">XI. Before and After</a></li>
+<li><a href="rename.html#mutations">XII. What Breaks If a Line Goes</a></li>
+<li><a href="#tests">XIII. The Tests</a></li>
+<li><a href="#numbers">XIV. The Numbers</a></li>
+<li><a href="#open-points">Open Points</a></li>
+<li><a href="#the-remaining-kit-files">Appendix A: The Remaining Kit Files</a></li>
+<li><a href="#how-to-run-it">Appendix B: How to Run It</a></li>
+</ol></nav><section class="chapter" id="tests"><header class="opener"><div class="numeral">XIII</div><h2>The Tests</h2><p class="lede">65 tests of slice 1, three tiers and the kit&#39;s own, about two seconds.</p></header>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Where</th>
+<th>What runs</th>
+<th>Tests</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>plugin</td>
+<td><code>plugins/sessions/sessions.test.ts</code></td>
+<td>the server facet, built as production builds it, on one host (<code>testPlugin</code>)</td>
+<td>7</td>
+</tr>
+<tr>
+<td>topology</td>
+<td><code>test/sessions.test.ts</code></td>
+<td>server and workers as hosts in one process, linked in memory, real SQLite stores</td>
+<td>16</td>
+</tr>
+<tr>
+<td>plans</td>
+<td><code>test/server/plans.test.ts</code></td>
+<td>the store on its own SQLite; <code>EXPLAIN QUERY PLAN</code> of each statement Chord runs</td>
+<td>1</td>
+</tr>
+<tr>
+<td>kit</td>
+<td><code>test/kit/*.test.ts</code></td>
+<td>the real <code>startServer</code> on a temporary directory, HTTP requests, forked workers</td>
+<td>38</td>
+</tr>
+<tr>
+<td>end to end</td>
+<td><code>test/app.test.ts</code> (the case is <code>end-to-end.ts</code>), <code>api.test.ts</code></td>
+<td><code>startP3</code>, a WebSocket client with the owner token, a forked worker, a restart</td>
+<td>3</td>
+</tr>
+</tbody></table>
+<p>The topology is what makes most tests take milliseconds. <code>test/server/topology.ts</code>, its core: the server&#39;s route with the
+real policy, and a worker made as the kit makes one (connected first, then loaded).</p>
+<pre><code>	<span class="tk-k">async</span> <span class="tk-f">start</span>(): <span class="tk-t">Promise</span>&lt;<span class="tk-k">void</span>&gt; {
+		<span class="tk-k">const</span> context = <span class="tk-k">this</span>.#context;
+		<span class="tk-k">const</span> store = <span class="tk-k">await</span> <span class="tk-f">storeAt</span>(<span class="tk-k">this</span>.#store.kind === <span class="tk-s">"file"</span> ? <span class="tk-k">this</span>.#store.path : <span class="tk-s">":memory:"</span>, context);
+		<span class="tk-k">const</span> onError = (error: <span class="tk-t">HostError</span>) =&gt; <span class="tk-k">this</span>.#errors.<span class="tk-f">push</span>(error);
+		<span class="tk-k">const</span> server = <span class="tk-f">createHost</span>&lt;<span class="tk-t">P3Principal</span>&gt;({
+			address: <span class="tk-t">Server</span>(),
+			principal: PRINCIPALS.server,
+			store,
+			telemetry: <span class="tk-k">this</span>.#telemetry,
+			readyTimeout: READY,
+			onError,
+		});
+		<span class="tk-k">this</span>.#server = { host: server, store };
+		<span class="tk-k">const</span> route = {
+			authorize: mayReachSession,
+			admit: sessionExists,
+			resolve: (address: <span class="tk-t">Address</span>&lt;<span class="tk-k">typeof</span> <span class="tk-t">Session</span>&gt;) =&gt; <span class="tk-k">this</span>.#<span class="tk-f">worker</span>(address),
+		};
+		server.<span class="tk-f">route</span>(<span class="tk-t">Session</span>, route, context);
+		<span class="tk-k">try</span> {
+			<span class="tk-f">throwFailed</span>(<span class="tk-k">await</span> server.<span class="tk-f">load</span>([<span class="tk-k">this</span>.#info, { name: SESSIONS, facet: sessionsServer }], context));
+		} <span class="tk-k">catch</span> (error) {
+			<span class="tk-c">// Nobody gets the topology: what it opened closes here (the kit closes a failed start the same way).</span>
+			<span class="tk-k">await</span> <span class="tk-k">this</span>.<span class="tk-f">close</span>();
+			<span class="tk-k">throw</span> error;
+		}
+	}
+
+	<span class="tk-c">/** Starts the worker at `address`, as the kit does: connected first, then loaded (W6); its link for the route. */</span>
+	<span class="tk-k">async</span> #<span class="tk-f">worker</span>(address: <span class="tk-t">Address</span>&lt;<span class="tk-k">typeof</span> <span class="tk-t">Session</span>&gt;) {
+		<span class="tk-k">const</span> context = <span class="tk-k">this</span>.#context;
+		<span class="tk-k">const</span> principal = PRINCIPALS.<span class="tk-f">worker</span>(address);
+		<span class="tk-k">const</span> store = <span class="tk-k">await</span> <span class="tk-f">storeAt</span>(<span class="tk-s">":memory:"</span>, context);
+		<span class="tk-k">const</span> onError = (error: <span class="tk-t">HostError</span>) =&gt; <span class="tk-k">this</span>.#errors.<span class="tk-f">push</span>(error);
+		<span class="tk-k">const</span> host = <span class="tk-f">createHost</span>&lt;<span class="tk-t">P3Principal</span>&gt;({ address, principal, store, readyTimeout: READY, onError });
+		<span class="tk-k">const</span> facets = [{ name: <span class="tk-s">"p3.worker-info"</span>, facet: <span class="tk-f">workerInfoFacet</span>(address) }, ...WORKER_PLUGINS];
+		<span class="tk-k">this</span>.#workers.<span class="tk-f">set</span>(address.key, { host, store, facets });
+		<span class="tk-k">const</span> [up, down] = <span class="tk-f">memoryLinkPair</span>();
+		host.<span class="tk-f">connect</span>(up, { principal: PRINCIPALS.server, trusted: <span class="tk-k">true</span> }, context);
+		<span class="tk-c">// Not awaited: the route returns the link before the worker loaded (its load may wait on the server).</span>
+		<span class="tk-k">void</span> host.<span class="tk-f">load</span>(facets, context).<span class="tk-f">then</span>(
+			(report) =&gt; {
+				<span class="tk-k">if</span> (report.failed.length &gt; <span class="tk-n">0</span>) {
+					<span class="tk-k">this</span>.#errors.<span class="tk-f">push</span>({ kind: <span class="tk-s">"worker_load_failed"</span>, worker: address.key, failed: report.failed });
+				}
+			},
+			(error: <span class="tk-k">unknown</span>) =&gt;
+				<span class="tk-k">this</span>.#errors.<span class="tk-f">push</span>({ kind: <span class="tk-s">"worker_load_failed"</span>, worker: address.key, failed: [{ plugin: <span class="tk-s">""</span>, error }] }),
+		);
+		<span class="tk-k">return</span> { link: down, principal, trusted: <span class="tk-k">true</span> };
+	}</code></pre>
+<p>It can reload the sessions plugin on the server and on a worker, as an Apply will (slice 2). The reload test under
+an open list of three pages:</p>
+<pre><code>	<span class="tk-f">it</span>(<span class="tk-s">"keeps its pages across a reload of the sessions plugin"</span>, <span class="tk-k">async</span> () =&gt; {
+		<span class="tk-k">const</span> t = <span class="tk-k">await</span> <span class="tk-f">start</span>();
+		<span class="tk-k">const</span> { owner, sessions } = <span class="tk-k">await</span> <span class="tk-f">ownerSessions</span>(t);
+		<span class="tk-k">for</span> (<span class="tk-k">let</span> i = <span class="tk-n">0</span>; i &lt; <span class="tk-n">120</span>; i++) <span class="tk-k">await</span> sessions.<span class="tk-f">create</span>({ title: <span class="tk-s">`s${i}`</span> }, context);
+		<span class="tk-k">const</span> list = <span class="tk-k">await</span> owner.<span class="tk-f">get</span>(<span class="tk-t">SessionsList</span>, { ...ACTIVE, view: <span class="tk-s">"later"</span> }, context);
+		<span class="tk-k">await</span> list.<span class="tk-f">more</span>(context);
+		<span class="tk-k">await</span> list.<span class="tk-f">more</span>(context);
+		<span class="tk-k">const</span> loaded = <span class="tk-f">ids</span>(list.list.value);
+		assert.<span class="tk-f">deepEqual</span>([loaded.length, list.list.value.moreAfter], [<span class="tk-n">120</span>, <span class="tk-k">false</span>]);
+		<span class="tk-k">const</span> worker = <span class="tk-k">await</span> owner.<span class="tk-f">get</span>(<span class="tk-t">SessionWorker</span>, { session: loaded[<span class="tk-n">0</span>]! }, context);
+		<span class="tk-k">const</span> sizes: number[] = [];
+		<span class="tk-k">const</span> watch = <span class="tk-k">await</span> list.list.<span class="tk-f">watch</span>(context);
+		watch.<span class="tk-f">start</span>(<span class="tk-k">async</span> (call) =&gt; {
+			<span class="tk-k">if</span> (call.kind === <span class="tk-s">"value"</span>) sizes.<span class="tk-f">push</span>(call.value.rows.length);
+		});
+		<span class="tk-k">await</span> t.<span class="tk-f">reloadSessions</span>();
+		<span class="tk-k">await</span> <span class="tk-k">new</span> <span class="tk-t">Promise</span>((resolve) =&gt; <span class="tk-f">setTimeout</span>(resolve, <span class="tk-n">2</span>));
+		<span class="tk-k">const</span> id = <span class="tk-k">await</span> sessions.<span class="tk-f">create</span>({ title: <span class="tk-s">"after"</span> }, context);
+		<span class="tk-k">await</span> sessions.<span class="tk-f">rename</span>({ id: loaded[<span class="tk-n">0</span>]!, title: <span class="tk-s">"renamed after"</span> }, context);
+		<span class="tk-k">await</span> <span class="tk-f">until</span>(list.list, ({ rows }) =&gt; rows[<span class="tk-n">0</span>]?.id === id &amp;&amp; rows[<span class="tk-n">1</span>]?.title === <span class="tk-s">"renamed after"</span>, context);
+		<span class="tk-k">await</span> <span class="tk-f">until</span>(worker.session, (session) =&gt; session?.title === <span class="tk-s">"renamed after"</span>, context);
+		<span class="tk-k">await</span> watch.<span class="tk-f">stop</span>();
+		assert.<span class="tk-f">deepEqual</span>(<span class="tk-f">ids</span>(list.list.value), [id, ...loaded]);
+		<span class="tk-c">// No frame showed fewer rows than were loaded: the successor opened the pages the list had.</span>
+		assert.<span class="tk-f">ok</span>(sizes.length &gt; <span class="tk-n">0</span> &amp;&amp; sizes.<span class="tk-f">every</span>((size) =&gt; size &gt;= <span class="tk-n">120</span>));
+	});
+});</code></pre>
+<p>After every topology test, nothing may have failed in the background but the refusals the test asked for.</p>
+</section>
+
+<section class="chapter" id="numbers"><header class="opener"><div class="numeral">XIV</div><h2>The Numbers</h2><p class="lede">Measured by bench/slice-1.ts on slayer (Linux x64, Node 24.4.1), three runs.</p></header>
+<div class="stats"><div class="stat"><b>42 ms</b><span>server listening</span></div><div class="stat"><b>91 ms</b><span>a worker&#39;s warm start</span></div><div class="stat"><b>35.1 MiB</b><span>an idle worker&#39;s own memory (USS)</span></div><div class="stat"><b>0.7 ms</b><span>opening a list, at any size</span></div></div>
+<h3 id="what-a-worker-really-costs">What a worker really costs</h3>
+<p>USS is <code>Private_Clean + Private_Dirty</code> of <code>/proc/&lt;pid&gt;/smaps_rollup</code>: memory no other process shares. PSS adds each
+shared page divided by its sharers.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>idle worker <code>RssAnon</code> (median of 10)</td>
+<td>34.4–34.5 MiB</td>
+</tr>
+<tr>
+<td>idle worker USS (median of 10)</td>
+<td>35.1 MiB</td>
+</tr>
+<tr>
+<td>ten idle workers at once, USS in all</td>
+<td>343–351 MiB (35 each)</td>
+</tr>
+<tr>
+<td>ten idle workers at once, PSS in all</td>
+<td>383–391 MiB (38–39 each)</td>
+</tr>
+</tbody></table>
+<p>Ten cost ten times one. 100 idle session workers need about 3.5 GiB. Nearly all of it is Node and Chord loaded in
+each process: the worker&#39;s own plugin code is 13 lines.</p>
+<h3 id="the-list-and-where-its-time-goes">The list, and where its time goes</h3>
+<p>Medians of 30 runs; each run opens a fresh list (50 rows) and calls <code>more</code> once.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>1,000 sessions</th>
+<th>10,000</th>
+<th>100,000</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>over the WebSocket: open</td>
+<td>1.0–1.3 ms</td>
+<td>0.74 ms</td>
+<td>0.71–0.73 ms</td>
+</tr>
+<tr>
+<td>over the WebSocket: <code>more</code></td>
+<td>0.75 ms</td>
+<td>0.51 ms</td>
+<td>0.48 ms</td>
+</tr>
+<tr>
+<td>over the WebSocket: a trivial object held, a trivial call</td>
+<td>0.21, 0.12 ms</td>
+<td>0.17, 0.09 ms</td>
+<td>0.16, 0.09 ms</td>
+</tr>
+<tr>
+<td>on the server&#39;s host, no link: open, <code>more</code></td>
+<td>0.43, 0.25 ms</td>
+<td>0.40, 0.23 ms</td>
+<td>0.40, 0.23 ms</td>
+</tr>
+<tr>
+<td>the store&#39;s page of 51 rows alone: first, after a bookmark</td>
+<td>0.16, 0.19 ms</td>
+<td>0.14, 0.16 ms</td>
+<td>0.15, 0.17 ms</td>
+</tr>
+</tbody></table>
+<p>The 1,000 column is slower only because it runs first, on code still being compiled. The very first open after a
+start takes 2.4–3.5 ms.</p>
+<figure class="fig wide"><svg viewBox="0 0 720 148" width="100%" role="img" aria-label="One open, 0.72 ms at 100,000 sessions, by subtraction of the rows above." xmlns="http://www.w3.org/2000/svg" style="font-family:'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif;max-width:760px"><defs><marker id="f6m" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#7b7468"/></marker><marker id="f6a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#b4472f"/></marker><marker id="f6b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#2e6a8a"/></marker></defs><text x="16" y="22" font-size="10" fill="#b4472f" text-anchor="start" font-weight="600" letter-spacing="2">0.72 MS</text><rect x="16" y="36" width="116.8" height="94" rx="4" fill="#efe9dd" stroke="#c9bfae"/><text x="74.4" y="80.3" font-size="11" fill="#2a2723" text-anchor="middle">round trip</text><text x="74.4" y="94.3" font-size="9.5" fill="#7b7468" text-anchor="middle">0.12 ms</text><rect x="158.8" y="36" width="116.8" height="94" rx="4" fill="#efe9dd" stroke="#c9bfae"/><text x="217.2" y="80.3" font-size="11" fill="#2a2723" text-anchor="middle">activation</text><text x="217.2" y="94.3" font-size="9.5" fill="#7b7468" text-anchor="middle">0.04 ms</text><rect x="301.6" y="36" width="116.8" height="94" rx="4" fill="#fff" stroke="#b4472f" stroke-width="1.5"/><text x="360" y="74" font-size="11" fill="#2a2723" text-anchor="middle">the page's read</text><text x="360" y="88" font-size="9.5" fill="#7b7468" text-anchor="middle">0.15 ms: SQLite,</text><text x="360" y="100.5" font-size="9.5" fill="#7b7468" text-anchor="middle">decoding, mapping</text><rect x="444.4" y="36" width="116.8" height="94" rx="4" fill="#fff" stroke="#b4472f" stroke-width="1.5"/><text x="502.8" y="54.5" font-size="11" fill="#2a2723" text-anchor="middle">the list's</text><text x="502.8" y="68.5" font-size="11" fill="#2a2723" text-anchor="middle">object</text><text x="502.8" y="82.5" font-size="9.5" fill="#7b7468" text-anchor="middle">0.2 ms: its</text><text x="502.8" y="95" font-size="9.5" fill="#7b7468" text-anchor="middle">reference to the</text><text x="502.8" y="107.5" font-size="9.5" fill="#7b7468" text-anchor="middle">store, its page</text><text x="502.8" y="120" font-size="9.5" fill="#7b7468" text-anchor="middle">registered</text><rect x="587.2" y="36" width="116.8" height="94" rx="4" fill="#fff" stroke="#2e6a8a" stroke-width="1.5"/><text x="645.6" y="74" font-size="11" fill="#2a2723" text-anchor="middle">encode + decode</text><text x="645.6" y="88" font-size="9.5" fill="#7b7468" text-anchor="middle">0.2 ms: 50 rows,</text><text x="645.6" y="100.5" font-size="9.5" fill="#7b7468" text-anchor="middle">both ends</text><path d="M132.8 83 L156.8 83" fill="none" stroke="#7b7468" marker-end="url(#f6m)"/><path d="M275.6 83 L299.6 83" fill="none" stroke="#7b7468" marker-end="url(#f6m)"/><path d="M418.4 83 L442.4 83" fill="none" stroke="#7b7468" marker-end="url(#f6m)"/><path d="M561.2 83 L585.2 83" fill="none" stroke="#7b7468" marker-end="url(#f6m)"/></svg><figcaption><span class="fignum">Figure 6.</span> One open, 0.72 ms at 100,000 sessions, by subtraction of the rows above.</figcaption></figure>
+<p>By CPU time (a profile of 200 opens and <code>more</code>s; server and client share the bench&#39;s process; 1.25–1.32 ms for one
+open plus one <code>more</code>): the link (encoding, decoding, replicas) 0.35–0.40 ms; SQLite&#39;s statements 0.21 ms; the store
+around them 0.20 ms; socket I/O 0.21 ms; objects 0.12 ms; the list&#39;s pages 0.06 ms; the plugin&#39;s mapping 0.03 ms.
+Nothing dominates, and nothing grows with the number of sessions.</p>
+</section>
+
+<section class="chapter epilogue" id="open-points"><header class="opener"><div class="numeral">∴</div><h2>Open Points</h2><p class="lede">What the owner decided, what the slice leaves for later, and what to look at in the review.</p></header>
+<p class="dropcap"><strong>Decided for the redo (owner, 2026-11-15):</strong> the kit is typed to p3; <code>forward</code> takes the view&#39;s own members as a
+fourth argument; state and last touch get their writers with the harness (slice 3); the kit&#39;s names are p3&#39;s
+(<code>p3.info</code>, <code>p3.sign-ins</code>, the cookie <code>p3-sign-in</code>, <code>/_p3/owner</code>); the default data directory is <code>~/.nycode/p3</code>; Chord
+exports <code>memberNames</code>; a sign-in that ends closes its own links through Chord&#39;s <code>links.opened</code> close.</p>
+<p><strong>Carried to later slices:</strong></p>
+<ul>
+<li>who writes <code>state</code> and <code>lastTouch</code> after create (slice 3);</li>
+<li>archive stopping the worker and refusing its start; delete, export, import, fork (slice 18);</li>
+<li>persons, devices, pairing (slice 5); the web and terminal surfaces (slice 16); Apply and the restart mark (slice 2);</li>
+<li>one read per session instead of two, once Chord shares reads between readers;</li>
+<li><code>contribute</code> has no user yet (its first comes with slice 2 or later).</li>
+</ul>
+<p><strong>Worth a look in the review:</strong></p>
+<ul>
+<li><code>startServer</code> is one sequence of about 50 lines; splitting it would hide the order.</li>
+<li>The race test replaces Chord&#39;s composed authenticator entry through a cast, to force an order no real timing
+gives reliably.</li>
+<li>The kit closes only links its own authenticator signed in. A later authenticator (Radius sign-in) must close its
+own links when its credential ends.</li>
+<li>A <code>~/.p3</code> from the first build is not read any more; the data directory is <code>~/.nycode/p3</code>.</li>
+</ul>
+</section>
+
+<section class="chapter appendix" id="the-remaining-kit-files"><header class="opener"><div class="numeral">A</div><h2>The Remaining Kit Files</h2></header>
+<p><code>src/kit/layout.ts</code>, whole:</p>
+<pre><code><span class="tk-c">// The data directory: one fixed layout, made private at every start. `server/` holds the server's store and its cookie</span>
+<span class="tk-c">// secret, `workers/&lt;kind&gt;/&lt;address&gt;/` each worker's store, `cache/` what only saves time (`worker/`, the session</span>
+<span class="tk-c">// workers' base, written again at every start; `node/`, the workers' compile cache), `owner-token` the owner's token</span>
+<span class="tk-c">// for command-line clients. Directories are 0700 and stores 0600, also when they existed looser before (other</span>
+<span class="tk-c">// local users must not read the sign-ins in a store, nor replace it).</span>
+
+<span class="tk-c">/** The paths of a data directory. */</span>
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">Layout</span> = {
+	<span class="tk-k">readonly</span> dataDir: string;
+	<span class="tk-k">readonly</span> serverStore: string;
+	<span class="tk-k">readonly</span> cookieSecret: string;
+	<span class="tk-c">/** The session workers' base (`WorkersOptions.baseDir`): written again at every start. */</span>
+	<span class="tk-k">readonly</span> workerBase: string;
+	<span class="tk-c">/** Node's compile cache for the workers (`NODE_COMPILE_CACHE`). */</span>
+	<span class="tk-k">readonly</span> compileCache: string;
+	<span class="tk-k">readonly</span> ownerToken: string;
+};
+
+<span class="tk-c">/** The data directory unless the start script names one: `~/.nycode/p3`. */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">defaultDataDir</span>(): string {
+	<span class="tk-k">return</span> <span class="tk-f">join</span>(<span class="tk-f">homedir</span>(), <span class="tk-s">".nycode"</span>, NAME);
+}
+
+<span class="tk-c">/**
+ * The real path of the data directory `path`, made when missing (mode 0700), refused when the kit must not make it
+ * private: the home directory, a file system's root, or a directory another user owns (a clear error, instead of
+ * tightening a directory others use or failing on `EPERM`). Its mode is set on the real path, never through a link.
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">openDataDir</span>(path: string): <span class="tk-t">Promise</span>&lt;string&gt; {
+	<span class="tk-k">await</span> <span class="tk-f">mkdir</span>(path, { recursive: <span class="tk-k">true</span>, mode: 0o700 });
+	<span class="tk-k">const</span> dataDir = <span class="tk-k">await</span> <span class="tk-f">realpath</span>(path);
+	<span class="tk-k">const</span> home = <span class="tk-k">await</span> <span class="tk-f">realpath</span>(<span class="tk-f">homedir</span>());
+	<span class="tk-k">if</span> (dataDir === home || dataDir === <span class="tk-f">parse</span>(dataDir).root) {
+		<span class="tk-k">const</span> what = dataDir === home ? <span class="tk-s">"the home directory"</span> : <span class="tk-s">"a file system's root"</span>;
+		<span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">`startServer: the data directory ${dataDir} is ${what}; name a directory of p3's own`</span>);
+	}
+	<span class="tk-k">const</span> { uid } = <span class="tk-k">await</span> <span class="tk-f">stat</span>(dataDir);
+	<span class="tk-k">if</span> (process.getuid !== <span class="tk-k">undefined</span> &amp;&amp; uid !== process.<span class="tk-f">getuid</span>()) {
+		<span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">`startServer: the data directory ${dataDir} belongs to another user (uid ${uid})`</span>);
+	}
+	<span class="tk-k">return</span> dataDir;
+}
+
+<span class="tk-c">/** The layout of `dataDir` (a real path, `openDataDir`'s), its directories made private (`privateDirectory`). */</span>
+<span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">createLayout</span>(dataDir: string): <span class="tk-t">Promise</span>&lt;<span class="tk-t">Layout</span>&gt; {
+	<span class="tk-k">const</span> layout: <span class="tk-t">Layout</span> = {
+		dataDir,
+		serverStore: <span class="tk-f">join</span>(dataDir, <span class="tk-s">"server"</span>, <span class="tk-s">"store.sqlite"</span>),
+		cookieSecret: <span class="tk-f">join</span>(dataDir, <span class="tk-s">"server"</span>, <span class="tk-s">"cookie-secret"</span>),
+		workerBase: <span class="tk-f">join</span>(dataDir, <span class="tk-s">"cache"</span>, <span class="tk-s">"worker"</span>),
+		compileCache: <span class="tk-f">join</span>(dataDir, <span class="tk-s">"cache"</span>, <span class="tk-s">"node"</span>),
+		ownerToken: <span class="tk-f">join</span>(dataDir, <span class="tk-s">"owner-token"</span>),
+	};
+	<span class="tk-k">const</span> parents = [dataDir, <span class="tk-f">join</span>(dataDir, <span class="tk-s">"server"</span>), <span class="tk-f">join</span>(dataDir, <span class="tk-s">"workers"</span>), <span class="tk-f">join</span>(dataDir, <span class="tk-s">"cache"</span>)];
+	<span class="tk-k">for</span> (<span class="tk-k">const</span> dir <span class="tk-k">of</span> [...parents, layout.workerBase, layout.compileCache]) <span class="tk-k">await</span> <span class="tk-f">privateDirectory</span>(dir);
+	<span class="tk-k">return</span> layout;
+}
+
+<span class="tk-c">/** Makes `dir` (and missing parents) with mode 0700, and sets 0700 on it when it existed. */</span>
+<span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">privateDirectory</span>(dir: string): <span class="tk-t">Promise</span>&lt;<span class="tk-k">void</span>&gt; {
+	<span class="tk-k">await</span> <span class="tk-f">mkdir</span>(dir, { recursive: <span class="tk-k">true</span>, mode: 0o700 });
+	<span class="tk-k">await</span> <span class="tk-f">chmod</span>(dir, 0o700);
+}
+
+<span class="tk-c">/**
+ * Makes the store file `path` private before SQLite opens it: created empty with mode 0600 when missing (SQLite gives
+ * its journal files the database's mode), else set to 0600 with the journal files it has.
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">privateStore</span>(path: string): <span class="tk-t">Promise</span>&lt;<span class="tk-k">void</span>&gt; {
+	<span class="tk-k">await</span> (<span class="tk-k">await</span> <span class="tk-f">open</span>(path, <span class="tk-s">"a"</span>, 0o600)).<span class="tk-f">close</span>();
+	<span class="tk-k">for</span> (<span class="tk-k">const</span> file <span class="tk-k">of</span> [path, <span class="tk-s">`${path}-wal`</span>, <span class="tk-s">`${path}-shm`</span>]) {
+		<span class="tk-k">await</span> <span class="tk-f">chmod</span>(file, 0o600).<span class="tk-k">catch</span>((error: <span class="tk-t">NodeJS</span>.<span class="tk-t">ErrnoException</span>) =&gt; {
+			<span class="tk-k">if</span> (error.code !== <span class="tk-s">"ENOENT"</span>) <span class="tk-k">throw</span> error;
+		});
+	}
+}
+
+<span class="tk-c">/** The directory of the worker at `address`: `workers/&lt;kind&gt;/&lt;its key, encoded&gt;`. */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">workerDirectory</span>(dataDir: string, address: <span class="tk-t">Address</span>): string {
+	<span class="tk-k">return</span> <span class="tk-f">join</span>(dataDir, <span class="tk-s">"workers"</span>, address.kind, <span class="tk-f">encodedKey</span>(address.key));
+}
+
+<span class="tk-c">/** The longest key kept readable as a directory name; a longer one is named by its hash. */</span>
+<span class="tk-k">const</span> READABLE_KEY = <span class="tk-n">160</span>;
+
+<span class="tk-c">/**
+ * An address key as one directory name: percent-encoded (`/`, `\`, `.` and every other character a file system might
+ * treat specially included), or its SHA-256 when that is longer than `READABLE_KEY`. Capital letters are encoded too:
+ * on a case-insensitive file system (macOS) `p|A` and `p|a` would otherwise share a directory.
+ */</span>
+<span class="tk-k">function</span> <span class="tk-f">encodedKey</span>(key: string): string {
+	<span class="tk-k">const</span> encoded = <span class="tk-f">encodeURIComponent</span>(key).<span class="tk-f">replace</span>(
+		/(%[<span class="tk-n">0</span>-9A-F]{<span class="tk-n">2</span>})|[.!'()*~A-Z]/g,
+		(match, escaped: string | <span class="tk-k">undefined</span>) =&gt; escaped ?? <span class="tk-s">`%${match.charCodeAt(0).toString(16).toUpperCase()}`</span>,
+	);
+	<span class="tk-k">return</span> encoded.length &lt;= READABLE_KEY ? encoded : <span class="tk-s">`sha256-${createHash("sha256").update(key).digest("hex")}`</span>;
+}</code></pre>
+<p><code>src/kit/secrets.ts</code>, whole:</p>
+<pre><code><span class="tk-c">// Secrets of the kit: tokens from `crypto.randomBytes`, kept only as their SHA-256 hashes and compared in constant</span>
+<span class="tk-c">// time, and secret files (the cookie key, the owner token file) created with mode 0600 in one step, so no other OS user</span>
+<span class="tk-c">// and no half-written file ever reads them.</span>
+
+<span class="tk-c">/** A fresh random token of `bytes` bytes, base64url. */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">newToken</span>(bytes = <span class="tk-n">32</span>): string {
+	<span class="tk-k">return</span> <span class="tk-f">randomBytes</span>(bytes).<span class="tk-f">toString</span>(<span class="tk-s">"base64url"</span>);
+}
+
+<span class="tk-c">/** The hash a token is kept as (SHA-256, hex): what leaks from a store is no credential. */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">hashToken</span>(token: string): string {
+	<span class="tk-k">return</span> <span class="tk-f">createHash</span>(<span class="tk-s">"sha256"</span>).<span class="tk-f">update</span>(token).<span class="tk-f">digest</span>(<span class="tk-s">"hex"</span>);
+}
+
+<span class="tk-c">/** Whether `token` hashes to `hash`, compared in constant time. */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">matchesHash</span>(token: string, hash: string): boolean {
+	<span class="tk-k">const</span> given = <span class="tk-t">Buffer</span>.<span class="tk-k">from</span>(<span class="tk-f">hashToken</span>(token), <span class="tk-s">"hex"</span>);
+	<span class="tk-k">const</span> kept = <span class="tk-t">Buffer</span>.<span class="tk-k">from</span>(hash, <span class="tk-s">"hex"</span>);
+	<span class="tk-k">return</span> given.length === kept.length &amp;&amp; <span class="tk-f">timingSafeEqual</span>(given, kept);
+}
+
+<span class="tk-c">/** The secret in the file at `path`, created (mode 0600, in one step) with a fresh token when it does not exist yet. */</span>
+<span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">secretFile</span>(path: string): <span class="tk-t">Promise</span>&lt;string&gt; {
+	<span class="tk-k">const</span> existing = <span class="tk-k">await</span> <span class="tk-f">readSecret</span>(path);
+	<span class="tk-k">if</span> (existing !== <span class="tk-k">undefined</span>) <span class="tk-k">return</span> existing;
+	<span class="tk-k">const</span> secret = <span class="tk-f">newToken</span>();
+	<span class="tk-k">const</span> written = <span class="tk-k">await</span> <span class="tk-f">writeSecret</span>(path, secret, <span class="tk-s">"create"</span>);
+	<span class="tk-k">return</span> written === <span class="tk-s">"exists"</span> ? ((<span class="tk-k">await</span> <span class="tk-f">readSecret</span>(path)) ?? secret) : secret;
+}
+
+<span class="tk-c">/** The text of the secret file at `path`, or `undefined` when it does not exist. */</span>
+<span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">readSecret</span>(path: string): <span class="tk-t">Promise</span>&lt;string | <span class="tk-k">undefined</span>&gt; {
+	<span class="tk-k">try</span> {
+		<span class="tk-k">return</span> (<span class="tk-k">await</span> <span class="tk-f">readFile</span>(path, <span class="tk-s">"utf8"</span>)).<span class="tk-f">trim</span>();
+	} <span class="tk-k">catch</span> (error) {
+		<span class="tk-k">if</span> ((error <span class="tk-k">as</span> <span class="tk-t">NodeJS</span>.<span class="tk-t">ErrnoException</span>).code === <span class="tk-s">"ENOENT"</span>) <span class="tk-k">return</span> <span class="tk-k">undefined</span>;
+		<span class="tk-k">throw</span> error;
+	}
+}
+
+<span class="tk-c">/**
+ * Writes `text` to `path` with mode 0600 in one step: a temporary file of the same directory (made exclusively, 0600)
+ * linked into place (`create`: refused when `path` exists, `"exists"` returned) or renamed over it (`replace`).
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">writeSecret</span>(
+	path: string,
+	text: string,
+	mode: <span class="tk-s">"create"</span> | <span class="tk-s">"replace"</span>,
+): <span class="tk-t">Promise</span>&lt;<span class="tk-s">"written"</span> | <span class="tk-s">"exists"</span>&gt; {
+	<span class="tk-k">const</span> temporary = <span class="tk-f">join</span>(<span class="tk-f">dirname</span>(path), <span class="tk-s">`.${newToken(9)}.tmp`</span>);
+	<span class="tk-k">const</span> handle = <span class="tk-k">await</span> <span class="tk-f">open</span>(temporary, <span class="tk-s">"wx"</span>, 0o600);
+	<span class="tk-k">try</span> {
+		<span class="tk-k">await</span> handle.<span class="tk-f">writeFile</span>(<span class="tk-s">`${text}\n`</span>);
+		<span class="tk-k">await</span> handle.<span class="tk-f">sync</span>();
+	} <span class="tk-k">finally</span> {
+		<span class="tk-k">await</span> handle.<span class="tk-f">close</span>();
+	}
+	<span class="tk-k">try</span> {
+		<span class="tk-k">if</span> (mode === <span class="tk-s">"replace"</span>) {
+			<span class="tk-k">await</span> <span class="tk-f">rename</span>(temporary, path);
+			<span class="tk-k">return</span> <span class="tk-s">"written"</span>;
+		}
+		<span class="tk-k">await</span> <span class="tk-f">link</span>(temporary, path);
+		<span class="tk-k">return</span> <span class="tk-s">"written"</span>;
+	} <span class="tk-k">catch</span> (error) {
+		<span class="tk-k">if</span> ((error <span class="tk-k">as</span> <span class="tk-t">NodeJS</span>.<span class="tk-t">ErrnoException</span>).code === <span class="tk-s">"EEXIST"</span>) <span class="tk-k">return</span> <span class="tk-s">"exists"</span>;
+		<span class="tk-k">throw</span> error;
+	} <span class="tk-k">finally</span> {
+		<span class="tk-k">await</span> <span class="tk-f">unlink</span>(temporary).<span class="tk-k">catch</span>(() =&gt; {});
+	}
+}</code></pre>
+<p><code>src/kit/contribute.ts</code>, whole (p2&#39;s helper; unused in this slice, tested alone):</p>
+<pre><code><span class="tk-c">// `contribute`: an object that only contributes. A facet's own `self.contribute` takes plain values; a contribution</span>
+<span class="tk-c">// that needs a reference, a registry, a derive or a writable needs an object to declare them in. Browser-safe: the API</span>
+<span class="tk-c">// module exports it.</span>
+
+<span class="tk-c">/**
+ * Serves a host-lifetime local object named `name` with no members, whose factory only calls `register(self)`: what it
+ * contributes (routes, tools, renderers) is in its registries from the moment the object is live until it ends, fails
+ * or restarts. A contribution that needs nothing at run time belongs to the facet's own `self.contribute` instead.
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">contribute</span>(
+	host: <span class="tk-t">FacetHost</span>&lt;<span class="tk-t">P3Principal</span>&gt;,
+	name: string,
+	register: (self: <span class="tk-t">StoreSelf</span>&lt;<span class="tk-t">P3Principal</span>&gt;) =&gt; <span class="tk-k">void</span>,
+): <span class="tk-k">void</span> {
+	host.<span class="tk-f">serve</span>(<span class="tk-f">local</span>(name, { version: <span class="tk-n">1</span>, params: {}, members: {} }), (_params, self) =&gt; {
+		<span class="tk-f">register</span>(self);
+		<span class="tk-k">return</span> {};
+	});
+}</code></pre>
+<p><code>worker.ts</code>, the worker&#39;s entry, whole:</p>
+<pre><code><span class="tk-c">// A p3 session worker (decision "Base entries are named after what they are"): one process per session, started by the</span>
+<span class="tk-c">// server. The kit's `startWorker` opens the session's store, connects to the server and loads the plugins' worker</span>
+<span class="tk-c">// facets.</span>
+
+<span class="tk-f">startWorker</span>({ onError: (error) =&gt; console.<span class="tk-f">error</span>(<span class="tk-s">"p3 worker:"</span>, error) });</code></pre>
+</section>
+
+<section class="chapter appendix" id="how-to-run-it"><header class="opener"><div class="numeral">B</div><h2>How to Run It</h2></header>
+<pre><code><span class="tk-k">export</span> PATH=/home/badlogic/node-v24.<span class="tk-n">4.1</span>-linux-x64/bin:$PATH
+cd apps/p3
+npm run check                    # biome and tsc
+npm test                         # <span class="tk-n">73</span> tests, about <span class="tk-n">3</span> <span class="tk-f">s</span> (<span class="tk-n">65</span> <span class="tk-k">of</span> slice <span class="tk-n">1</span>, <span class="tk-n">8</span> <span class="tk-k">of</span> slice <span class="tk-n">26</span>)
+node --conditions=source --disable-warning=<span class="tk-t">ExperimentalWarning</span> bin.ts /tmp/p3-data        # prints the owner link
+node --conditions=source --disable-warning=<span class="tk-t">ExperimentalWarning</span> bench/slice-<span class="tk-n">1</span>.ts           # the numbers, about <span class="tk-n">12</span> s</code></pre>
+<p>The four reviews of the redo (two rounds, and the re-checks) are <code>/tmp/p3-s1-v2-r{1,2}-{opus,sol,astra,fable}.md</code> on
+slayer; the brief lists every finding with its fix.</p>
+</section>
+
+<p class="colophon">p3 slice 1 walkthrough · second edition (the redo) · 2026-11-15 · apps/p3, packages/chord</p>
+</div></div>
+<script src="script.js"></script>
+</body></html>

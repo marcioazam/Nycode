@@ -25,7 +25,7 @@ the ids change).
 **Also read (docs audit, 2026-11-14; "Chord dec." is `packages/chord/docs/decisions.md` by entry title and line, "archive" is `../archive/`, "research" is `/home/badlogic/chord-notes/research/p3-people-2026-11-13/` on slayer):**
 
 - **research:** `org-session-os-opus.md:6-19` (inventory A-J), `org-session-draft.md` (p2's lock facts).
-- **p2:** `apps/p2/src/runtime/session-lock.ts`, `tool-access.ts`, `apps/p2/plugins/mcp/placement.ts`,
+- **p2:** `apps/p2/src/runtime/session/session-lock.ts`, `tool-access.ts`, `apps/p2/plugins/mcp/instances/placement.ts`,
   `prompt/worker.ts`, `envs/schema.ts`, `sessions/` (its locks store), `views/worker.ts` (any pane kind).
 - **Chord:** `src/surfaces/languages/messages.ts` (`renderKey` 124-140, the foreign-namespace report 165-171), design §23
   "Messages and languages", §17 Registries, `src/registries/entries.ts` (`keyedEntries`).

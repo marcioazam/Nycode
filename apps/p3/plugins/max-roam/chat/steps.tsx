@@ -21,8 +21,9 @@ import {
 } from "../model/index.ts";
 import { CodeSnippet, Markdown, Timeline } from "../ui/index.ts";
 import { ICONS, Words } from "./activity.tsx";
-import styles from "./chat.module.css";
+import styles from "./conversation/conversation.module.css";
 import { imageSrc } from "./images.ts";
+import stepStyles from "./steps/steps.module.css";
 
 type Activity = Extract<ChatItem, { type: "activity" }>;
 
@@ -30,7 +31,7 @@ type Activity = Extract<ChatItem, { type: "activity" }>;
 function Code({ code }: { code: StepCode }) {
 	return (
 		<CodeSnippet
-			className={styles.stepCode}
+			className={stepStyles.stepCode}
 			language={code.language}
 			actions={<CopyButton value={code.code} aria-label="Copy" />}
 		>
@@ -70,7 +71,7 @@ function CallStep({ step, tools }: { step: Step; tools: ToolActivityTable }) {
 							<Image
 								// biome-ignore lint/suspicious/noArrayIndexKey: a result's images never change.
 								key={index}
-								className={styles.stepImage}
+								className={stepStyles.stepImage}
 								src={imageSrc(image)}
 								loading="lazy"
 								alt={`Image ${index + 1} of the result`}
@@ -180,7 +181,7 @@ export const StepsView = memo(function StepsView({
 	}, [count]);
 	if (!item)
 		return (
-			<div className={styles.stepsEmpty}>
+			<div className={stepStyles.stepsEmpty}>
 				<Text className={styles.muted}>Press a run of the agent's work in the transcript to see its steps.</Text>
 			</div>
 		);
@@ -188,7 +189,7 @@ export const StepsView = memo(function StepsView({
 	return (
 		<div
 			ref={scroller}
-			className={styles.stepsView}
+			className={stepStyles.stepsView}
 			onScroll={(event) => {
 				const element = event.currentTarget;
 				atEnd.current = element.scrollHeight - element.clientHeight - element.scrollTop <= END_SLACK;

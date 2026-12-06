@@ -20,7 +20,7 @@ import { ownerClient, ownerCookie } from "@nycode/p3/v1/testing";
 import { ThisDevice } from "../../plugins/environments/contract.ts";
 import { SessionWorker } from "../../plugins/sessions/contract.ts";
 import { Terminals, TerminalsKind } from "../../plugins/terminals/kind.ts";
-import { WorkspaceContents } from "../../plugins/things/workspace.ts";
+import { WorkspaceContents } from "../../plugins/things/workspace/workspace.ts";
 import { childrenOf, launch, newSession, nycodeOf, offline, TMP } from "../support.ts";
 import { eventually } from "../until.ts";
 

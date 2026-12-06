@@ -25,10 +25,10 @@ import {
 	type Values,
 	VERSION,
 } from "./bridge.ts";
-import { TitlebarControls } from "./controls.ts";
-import { HostLinks } from "./links.ts";
-import { PageRoute } from "./route.ts";
-import { applySafeAreas, emulateOverlay, type Overlay, withdrawLayout } from "./safe-areas.ts";
+import { TitlebarControls } from "./page/controls.ts";
+import { HostLinks } from "./page/links.ts";
+import { PageRoute } from "./page/route.ts";
+import { applySafeAreas, emulateOverlay, type Overlay, withdrawLayout } from "./page/safe-areas.ts";
 import { hostTransport, type Transport } from "./transport.ts";
 
 /**

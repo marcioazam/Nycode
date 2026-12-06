@@ -58,8 +58,8 @@ To be up to speed on this design (after a compaction or in a new session), read 
    accept path); `src/host/admission/revocation.ts`; `src/remote/provider/hold.ts` (`#bindTo`, the rebind race).
 10. **p2 as precedent** (not reused): `apps/p2/src/runtime/principals.ts` (the guest principal),
     `apps/p2/plugins/sharing/server.ts` and `store.ts` (guests, revisions, Radius email shares),
-    `apps/p2/src/runtime/session-lock.ts`, `tool-access.ts`, `durable.ts`, `apps/p2/plugins/envs/schema.ts`,
-    `apps/p2/plugins/mcp/placement.ts`, `apps/p2/plugins/prompt/worker.ts` (what p2 locks today).
+    `apps/p2/src/runtime/session/session-lock.ts`, `tool-access.ts`, `durable.ts`, `apps/p2/plugins/envs/manager/schema.ts`,
+    `apps/p2/plugins/mcp/instances/placement.ts`, `apps/p2/plugins/prompt/worker.ts` (what p2 locks today).
 11. **Research:** `apps/p3/docs/authz-research.md` (prior art; its levels and policy are superseded) and the two
     team-mode research notes `apps/p3/docs/*-teams.md` (how other agent systems handle teams and tool policies).
 12. **Reviews** (temporary, on slayer): `/tmp/apps-brief.md`, `/tmp/apps-opus.md`, `/tmp/apps-astra.md`,

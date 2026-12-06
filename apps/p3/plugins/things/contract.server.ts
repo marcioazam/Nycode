@@ -35,11 +35,11 @@ import {
 	until,
 	type Watchable,
 } from "@nycode/p3/v1";
-import type { Attachment, Probe, ProbeAttachment } from "./access.ts";
+import type { Attachment, Probe, ProbeAttachment } from "./access/access.ts";
+import type { Answer as Answered } from "./access/rules.ts";
 import { Caller, callerKeyOf, Item, ManagedBy, Party, Source } from "./contract.ts";
-import type { DefaultGrants } from "./kind.ts";
-import type { Answer as Answered } from "./rules.ts";
-import { DefaultsChoice, PartyInfo } from "./workspace.ts";
+import type { DefaultGrants } from "./kind/kind.ts";
+import { DefaultsChoice, PartyInfo } from "./workspace/workspace.ts";
 
 /** A thing: its id, kind, name, its own default view (`""`: none, item 74), who made it and when. */
 export const ThingRow = obj({

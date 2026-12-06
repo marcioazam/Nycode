@@ -866,7 +866,7 @@ host.<span class="tk-f">serve</span>(<span class="tk-t">HarnessHost</span>, (_pa
 		<span class="tk-k">return</span> list.entries.<span class="tk-f">some</span>((e) =&gt; <span class="tk-f">sameResource</span>(e.resource, resource) &amp;&amp; (e.until === <span class="tk-k">null</span> || e.until &gt; now));
 	};
 
-	<span class="tk-c">// Durable's registry, built as p2's durableRegistry (apps/p2/src/runtime/durable.ts) with `allowed` in place of</span>
+	<span class="tk-c">// Durable's registry, built as p2's durableRegistry (apps/p2/src/runtime/harness/durable.ts) with `allowed` in place of</span>
 	<span class="tk-c">// switches: rebuilt when the extensions or the list change, and every tool's execute wrapped so a call is refused</span>
 	<span class="tk-c">// when `allowed` turns false mid-phase (captured code-mode tools, nested calls included).</span>
 	<span class="tk-k">const</span> registry = self.<span class="tk-f">open</span>((ctx) =&gt; <span class="tk-f">durableRegistry</span>(extensions, resources.list, allowed, ctx), closeRegistry);

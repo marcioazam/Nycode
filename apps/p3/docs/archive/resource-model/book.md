@@ -849,7 +849,7 @@ host.serve(HarnessHost, (_params, self) => {
 		return list.entries.some((e) => sameResource(e.resource, resource) && (e.until === null || e.until > now));
 	};
 
-	// Durable's registry, built as p2's durableRegistry (apps/p2/src/runtime/durable.ts) with `allowed` in place of
+	// Durable's registry, built as p2's durableRegistry (apps/p2/src/runtime/harness/durable.ts) with `allowed` in place of
 	// switches: rebuilt when the extensions or the list change, and every tool's execute wrapped so a call is refused
 	// when `allowed` turns false mid-phase (captured code-mode tools, nested calls included).
 	const registry = self.open((ctx) => durableRegistry(extensions, resources.list, allowed, ctx), closeRegistry);

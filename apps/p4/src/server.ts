@@ -5,7 +5,7 @@
 // one runner with the plugins' wraps composed over it). A failed store (`storage_failed`) ends the server: the host
 // closed itself, so it closes and exits non-zero for the supervisor to start it again. The close releases the socket
 // last, after the store's close. The base's facet and the route's admission are exported for the test topology
-// (`test/topology.ts`).
+// (`test/base/topology.ts`).
 
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -63,17 +63,17 @@ import {
 import { createPlugins, type PluginsError, type PluginsState, type RolloutStep } from "@nycode/chord/plugins";
 import { type PageAssets, pageScripts, WEB_PREFIX, webSurface } from "@nycode/chord/surfaces";
 import { API, callerKey, KINDS, type P4Principal, SERVER, SIGNED_IN_PATH, workerPrincipal } from "./app.ts";
-import { ApplyRecords } from "./apply-records.ts";
-import { Applying } from "./applying.ts";
-import { BaseRecords, type Bases, INSTALLED_BASES } from "./base-code.ts";
-import { CurrentWorkers } from "./current-workers.ts";
-import { openDataDir, openPrivateStore, privateDirectory } from "./files.ts";
-import { WEB_ENTRY } from "./install.ts";
-import { SignInLinks } from "./links.ts";
-import { type ServerAnswer, type ServerStatus, serverSocket, takeSocket } from "./local-socket.ts";
-import { ObservedPlugins } from "./observed-plugins.ts";
-import { PluginFailures } from "./plugin-failures.ts";
-import { RouteRecovery } from "./route-recovery.ts";
+import { ApplyRecords } from "./apply/apply-records.ts";
+import { Applying } from "./apply/applying.ts";
+import { BaseRecords, type Bases, INSTALLED_BASES } from "./apply/base-code.ts";
+import { openDataDir, openPrivateStore, privateDirectory } from "./data/files.ts";
+import { WEB_ENTRY } from "./data/install.ts";
+import { type ServerAnswer, type ServerStatus, serverSocket, takeSocket } from "./data/local-socket.ts";
+import { SignInLinks } from "./links/links.ts";
+import { ObservedPlugins } from "./plugins/observed-plugins.ts";
+import { PluginFailures } from "./plugins/plugin-failures.ts";
+import { CurrentWorkers } from "./workers/current-workers.ts";
+import { RouteRecovery } from "./workers/route-recovery.ts";
 
 /** What the server's start takes. */
 export type ServerOptions = {

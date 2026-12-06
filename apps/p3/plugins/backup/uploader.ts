@@ -1,7 +1,7 @@
 // One session store's uploads to the backup target, on the session's worker: Chord's `uploadSession` from the store's
 // outbox, run by a `FlushScheduler` soon after each commit (about 200 ms after an urgent one), with the last sequence
 // the target holds kept beside the store, per target (`backup/<target id>/`). Ported from p2's backup
-// (`apps/p2/plugins/backup/uploader.ts`) without its accounts (no target here has one yet); the relay's refusals
+// (`apps/p2/plugins/backup/upload/uploader.ts`) without its accounts (no target here has one yet); the relay's refusals
 // (`uploads.ts`) become states: no target is `paused` (`no_target`), a target not reachable `retrying`, an invalid
 // one `stopped` (`invalid_target`).
 

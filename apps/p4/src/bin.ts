@@ -23,8 +23,8 @@ import {
 	openDataDir,
 	pis,
 	readConfig,
-} from "./files.ts";
-import { COMMAND, INSTALLED, PLUGINS, SUPERVISOR, version, WORKER } from "./install.ts";
+} from "./data/files.ts";
+import { COMMAND, INSTALLED, PLUGINS, SUPERVISOR, version, WORKER } from "./data/install.ts";
 import {
 	ASK_MS,
 	askServer,
@@ -34,7 +34,7 @@ import {
 	type ServerAnswer,
 	type ServerStatus,
 	type SupervisorAnswer,
-} from "./local-socket.ts";
+} from "./data/local-socket.ts";
 import { type RunningServer, startServer } from "./server.ts";
 
 const USAGE = `Usage: p4 [command] [--nycode <name> | --dir <path>] [--port <n>] [--wait <s>]

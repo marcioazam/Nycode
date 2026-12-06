@@ -16,7 +16,7 @@ The brief is filled out when the slice is next.
   `status-2026-11-09.md:63-66`; `sharing.md:98-100`; `resource-model/book.md:1397-1400`; `merged.md` §4 Q7;
   `handoff.md:78-79, 141-144`; locks table `locations.places`, `subagents.environments`.
 - **Chord dec.:** "Natives that follow a relocation (D3)" (346).
-- **p2:** `apps/p2/plugins/envs/schema.ts`, `secrets.ts`, `worker.ts`; `plugins/powershell/`;
+- **p2:** `apps/p2/plugins/envs/manager/schema.ts`, `secrets.ts`, `worker.ts`; `plugins/powershell/`;
   `apps/p2/docs/remote-envs.md`.
 
 **Open or to carry (docs audit):**

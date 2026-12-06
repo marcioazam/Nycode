@@ -1,4 +1,4 @@
-// The packages probe (`test/host-packages.test.ts`, `test/check-value.test.ts`): a web facet with no packages of its
+// The packages probe (`test/web/host-packages.test.ts`, `test/api/check-value.test.ts`): a web facet with no packages of its
 // own that imports every host package the page shares beside React and Elanor (React DOM, Marked, the eight Base UI
 // parts) and the icons `/v1/web` offers for Max roam, and renders each; it builds only while each is a host package and
 // loads only while the page hands each out. What one shared instance makes possible is shown on the page: React DOM's

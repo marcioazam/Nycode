@@ -1,4 +1,4 @@
-// The probe's page (`plugins/things/test/thing-as-page.test.ts`; test code, plain elements with `data-` hooks): the
+// The probe's page (`plugins/things/test/kinds/interface/thing-as-page.test.ts`; test code, plain elements with `data-` hooks): the
 // box registered on the page; the all-workspace view `thing-as-probe.answer`, whose piece names a thing and a gauge
 // version (`<thing>/<1|2>`) and which shows `useThingAs`'s answer for it (`data-answer`, the refusal's code, the
 // reading); and the gauge's interface view `thing-as-probe.face`, whose piece is one name and which shows the reading

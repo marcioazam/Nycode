@@ -14,7 +14,7 @@ import { BACKGROUND_CONTEXT as context, type P3Principal, until } from "@nycode/
 import { collected, eventually, within } from "../../../test/until.ts";
 import { ThingHooks } from "../../things/contract.server.ts";
 import { OPEN } from "../../things/contract.ts";
-import { ThingKinds } from "../../things/kind.ts";
+import { ThingKinds } from "../../things/kind/kind.ts";
 import { BY, type KindServer, kindServer, refused } from "../../things/test/kind-server.ts";
 import { type Checklist, ChecklistKind } from "../kind.ts";
 import checklistServer from "../server.ts";

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, type P3Principal, until } from "@nycode/p3/v1";
 import { collected, within } from "../../../test/until.ts";
 import { OneThing } from "../../things/contract.server.ts";
-import { ThingKinds } from "../../things/kind.ts";
+import { ThingKinds } from "../../things/kind/kind.ts";
 import { BY, type KindServer, kindServer, refused } from "../../things/test/kind-server.ts";
 import { type CodingTools, CodingToolsKind } from "../kind.ts";
 import toolsServer from "../server.ts";

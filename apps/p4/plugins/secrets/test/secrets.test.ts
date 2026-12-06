@@ -33,9 +33,9 @@ import {
 } from "@earendil-works/p4/v1/server";
 import { eventually } from "../../../test/until.ts";
 import { ThingsStore } from "../../things/contract.server.ts";
-import { Board, HOOKS } from "../../things/test/kinds.ts";
-import { type World, world } from "../../things/test/world.ts";
-import { ThingSecretWrites } from "../../things/thing-secrets.ts";
+import { ThingSecretWrites } from "../../things/store/thing-secrets.ts";
+import { Board, HOOKS } from "../../things/test/kinds/kinds.ts";
+import { type World, world } from "../../things/test/world/world.ts";
 import { MAX_SECRET_VALUE_BYTES } from "../contract.server.ts";
 import { EncryptedValueStore } from "../encrypted-value-store.ts";
 import secretsServer from "../server.ts";

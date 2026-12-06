@@ -20,7 +20,7 @@ import {
 	VaultBackends,
 } from "@earendil-works/p4/v1/server";
 import { eventually, within } from "../../../test/until.ts";
-import { type World, world } from "../../things/test/world.ts";
+import { type World, world } from "../../things/test/world/world.ts";
 import { FileVaultKind } from "../contract.ts";
 import { EncryptedValueStore } from "../encrypted-value-store.ts";
 import { fileVaultKeyPath } from "../file-vault.ts";

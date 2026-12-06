@@ -8,8 +8,8 @@
 import { type Ctx, type FacetHost, type P4Principal, ThingsList } from "@earendil-works/p4/v1";
 import { workspaceServer } from "@earendil-works/p4/v1/server";
 import { AgentKind, type SessionDefaults, SessionDefaultsKind, SessionWorkspace } from "./contract.ts";
-import { DefaultsStore } from "./defaults.ts";
-import { startLocation } from "./start-location.ts";
+import { DefaultsStore } from "./defaults/defaults.ts";
+import { startLocation } from "./running/start-location.ts";
 
 /** What a session starts with when no defaults are found (none made, or none at or above). */
 const NO_DEFAULTS: SessionDefaults = { model: null, location: null, shared: true, opensWith: null };

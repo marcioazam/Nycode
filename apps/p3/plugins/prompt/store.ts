@@ -19,8 +19,8 @@ import {
 	str,
 } from "@nycode/p3/v1";
 import { ServerRuntime } from "@nycode/p3/v1/server";
-import { folderPath, skillsRoot } from "./folder.ts";
 import { InstructionsSettings, InstructionsText, Language } from "./instructions-kind.ts";
+import { folderPath, skillsRoot } from "./skills/folder.ts";
 
 /** What instructions read while never configured: no text (no prompt section), in English. */
 export const UNSET_INSTRUCTIONS: InstructionsSettings = { language: "en", text: "" };

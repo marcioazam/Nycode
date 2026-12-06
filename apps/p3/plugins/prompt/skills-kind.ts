@@ -5,7 +5,7 @@
 // setting, changed with Configure where it is linked (decision 91); a set without one has no skills. No guests.
 
 import { arr, method, obj, type Static, str } from "@nycode/p3/v1";
-import { defineThing } from "../things/kind.ts";
+import { defineThing } from "../things/kind/kind.ts";
 import { messages } from "./messages.ts";
 
 /** A skill in a set's list: its name and description, from its `SKILL.md`'s front matter (no name: the folder's). */

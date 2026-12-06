@@ -12,7 +12,7 @@ service like exe.dev, over SSH or a socket), later a Cloudflare Durable Object. 
   scripts), then each changed plugin bundle as a rollout step, and its start data. A runner writes no build logic of
   its own and resolves nothing from disk.
 - One runner may host several sessions (several session hosts in one process or machine; Chord's hosts are not
-  processes, `apps/p3/test/topology.ts` already runs them in one process). Isolation between them is the runner's
+  processes, `apps/p3/test/server/topology.ts` already runs them in one process). Isolation between them is the runner's
   stated property.
 - Chord needs nothing new for it: a route's `resolve` already returns a link per address, and admission, reload and
   rollout sit above it. What is fork-specific today is the kit's workers component, which becomes the local runner.

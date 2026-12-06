@@ -4,7 +4,7 @@
 // and the agents; a Read share's guests read.
 
 import { arr, int, type ListOf, listOf, lit, method, obj, oneOf, opt, type Static, str, union } from "@nycode/p3/v1";
-import { defineThing } from "../things/kind.ts";
+import { defineThing } from "../things/kind/kind.ts";
 import { messages } from "./messages.ts";
 
 /**

@@ -5,7 +5,7 @@
 // Configure where the thing is linked (decision 91). No guests.
 
 import { obj, oneOf, type Static, str } from "@nycode/p3/v1";
-import { defineThing } from "../things/kind.ts";
+import { defineThing } from "../things/kind/kind.ts";
 import { messages } from "./messages.ts";
 
 /** An instructions text: at most 20,000 characters. */

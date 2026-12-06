@@ -23,9 +23,9 @@ import { FAUX_MODELS, FauxModelProvider } from "../../../src/api/v1/faux-model-p
 import fauxServer from "../../../src/api/v1/faux-model-provider/server.ts";
 import { scripted } from "../../../src/api/v1/faux-model-provider/worker.ts";
 import { within } from "../../../test/until.ts";
-import { ModelProviderV1 } from "../contract.ts";
-import { type ProvidersServer, providersServer } from "./server-world.ts";
-import { type WorkerWorld, workerWorld } from "./worker-world.ts";
+import { ModelProviderV1 } from "../contract/contract.ts";
+import { type ProvidersServer, providersServer } from "./server/server-world.ts";
+import { type WorkerWorld, workerWorld } from "./worker/worker-world.ts";
 
 let s: ProvidersServer;
 let worker: WorkerWorld | undefined;

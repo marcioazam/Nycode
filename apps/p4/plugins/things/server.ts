@@ -9,9 +9,9 @@
 // and the things plugin's workspace kinds `things.nycode` and `things.plain`.
 
 import { defineFacet, keyedEntries } from "@earendil-works/p4/v1";
-import { serveGives } from "./admission.ts";
+import { serveGives } from "./access/admission.ts";
+import { AccessHandles } from "./access/handle.ts";
 import {
-	AccessHandles,
 	KindHooks,
 	SecretVaultKinds,
 	Selections,
@@ -23,24 +23,24 @@ import {
 	WorkspaceKinds,
 } from "./contract.server.ts";
 import { THINGS_PLUGIN } from "./contract.ts";
-import { serveDefaultApp } from "./default-app-object.ts";
-import { serveGroup } from "./group-object.ts";
-import type { InterfaceIdentity } from "./interface.ts";
-import { kindView, ThingKindsView, workspaceKindView } from "./kinds-view.ts";
-import { serveLists } from "./list-objects.ts";
-import { serveMe } from "./me-object.ts";
-import { serveMyMarks } from "./my-marks.ts";
-import { serveOne } from "./one.ts";
-import { serveOwnerAccess } from "./owner-access.ts";
-import { servePerson } from "./person-object.ts";
-import { serveSelectionList } from "./selection-list.ts";
-import { serveStore } from "./store.ts";
-import { serveInterfaceReports } from "./thing-interface.ts";
-import { serveThingSecrets } from "./thing-secrets.ts";
-import { workspaceServer } from "./thing-server.ts";
-import { serveThingsObjects } from "./things-object.ts";
-import { Nycode, Plain } from "./workspace.ts";
-import { serveWorkspace } from "./workspace-object.ts";
+import type { InterfaceIdentity } from "./kinds/interface/interface.ts";
+import { serveOne } from "./kinds/make/one.ts";
+import { kindView, ThingKindsView, workspaceKindView } from "./kinds/serving/kinds-view.ts";
+import { serveInterfaceReports } from "./kinds/serving/thing-interface.ts";
+import { workspaceServer } from "./kinds/serving/thing-server.ts";
+import { serveMyMarks } from "./lists/facts/my-marks.ts";
+import { serveLists } from "./lists/list-objects.ts";
+import { serveSelectionList } from "./lists/selections/selection-list.ts";
+import { serveDefaultApp } from "./page/apps/default-app-object.ts";
+import { serveGroup } from "./people/objects/group-object.ts";
+import { serveMe } from "./people/objects/me-object.ts";
+import { serveOwnerAccess } from "./people/objects/owner-access.ts";
+import { servePerson } from "./people/objects/person-object.ts";
+import { serveStore } from "./store/store.ts";
+import { serveThingSecrets } from "./store/thing-secrets.ts";
+import { serveThingsObjects } from "./workspaces/things-object.ts";
+import { Nycode, Plain } from "./workspaces/workspace.ts";
+import { serveWorkspace } from "./workspaces/workspace-object.ts";
 
 export default defineFacet((host) => {
 	host.serve(ThingKinds, {

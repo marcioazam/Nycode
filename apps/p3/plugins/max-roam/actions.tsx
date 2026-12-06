@@ -13,13 +13,14 @@ import {
 } from "@earendil-works/elanor-react";
 import type { Usage } from "@nycode/ai";
 import { useMemo, useRef, useState } from "react";
-import styles from "./chat/chat.module.css";
-import { CacheDetail, ContextDetail, CostDetail, Figure } from "./chat/figures.tsx";
+import styles from "./chat/conversation/conversation.module.css";
 import { useCoarsePointer } from "./chat/media.ts";
+import { CacheDetail, ContextDetail, CostDetail, Figure } from "./chat/usage/figures.tsx";
+import usage from "./chat/usage/usage.module.css";
 import { cacheHitRate } from "./model/index.ts";
-import type { Choice } from "./model-choice.ts";
-import type { ModelFacts } from "./model-facts.ts";
-import { groupedModels, isSearch, providerOrder, recentProviders, searchedModels } from "./model-list.ts";
+import type { Choice } from "./models/model-choice.ts";
+import type { ModelFacts } from "./models/model-facts.ts";
+import { groupedModels, isSearch, providerOrder, recentProviders, searchedModels } from "./models/model-list.ts";
 import { Dropdown, SearchableDropdown, Skeleton } from "./ui/index.ts";
 import { useLoading } from "./ui/skeleton/use-loading.ts";
 
@@ -88,19 +89,19 @@ export function ModelPickers({
 					variant="ghost"
 					density="compact"
 					aria-label="Model"
-					className={styles.model}
+					className={usage.model}
 					ref={modelFocus.trigger}
 				>
-					<span className={styles.modelLabel}>
+					<span className={usage.modelLabel}>
 						{loading ? (
 							<Skeleton fit="text" loading>
 								Model name
 							</Skeleton>
 						) : (
 							<>
-								<span className={`${styles.modelName} ${arrived ?? ""}`}>{facts.name ?? "Default model"}</span>
+								<span className={`${usage.modelName} ${arrived ?? ""}`}>{facts.name ?? "Default model"}</span>
 								{facts.provider !== undefined && (
-									<span className={`${styles.modelProvider} ${arrived ?? ""}`}>({facts.provider})</span>
+									<span className={`${usage.modelProvider} ${arrived ?? ""}`}>({facts.provider})</span>
 								)}
 							</>
 						)}
@@ -159,7 +160,7 @@ export function ModelPickers({
 						variant="ghost"
 						density="compact"
 						aria-label="Thinking level"
-						className={styles.thinking}
+						className={usage.thinking}
 						ref={thinkingFocus.trigger}
 					>
 						{loading ? (
@@ -290,7 +291,7 @@ export function ConversationStatus({
 	const hitArrived = useLoading(hit === undefined).arrived ? styles.arrived : undefined;
 	const costArrived = useLoading(cost === undefined).arrived ? styles.arrived : undefined;
 	return (
-		<span className={styles.figures}>
+		<span className={usage.figures}>
 			<Figure
 				label={
 					share !== undefined && limit ? `Context: ${share}% of ${limit.toLocaleString()} tokens used` : "Context"
@@ -307,14 +308,14 @@ export function ConversationStatus({
 								: "neutral"
 					}
 					aria-hidden="true"
-					className={styles.meter}
+					className={usage.meter}
 					// The figure is a button, which takes only phrasing content: spans instead of Base UI's divs.
 					render={<span />}
 				>
-					<Meter.Track className={styles.meterTrack} render={<span />}>
-						<Meter.Indicator className={styles.meterIndicator} render={<span />} />
+					<Meter.Track className={usage.meterTrack} render={<span />}>
+						<Meter.Indicator className={usage.meterIndicator} render={<span />} />
 					</Meter.Track>
-					<Meter.Value className={styles.meterValue}>
+					<Meter.Value className={usage.meterValue}>
 						{() =>
 							used !== undefined && limit !== undefined ? (
 								<span

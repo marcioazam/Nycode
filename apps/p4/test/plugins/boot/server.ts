@@ -1,4 +1,4 @@
-// The boot smoke's plugin (`test/boot.test.ts`), in a launched Nycode's user root: the command `boot.notebook` makes a
+// The boot smoke's plugin (`test/base/boot.test.ts`), in a launched Nycode's user root: the command `boot.notebook` makes a
 // notebook in Nycode by server code, as a plugin does (`makeThing`), and answers its id and Nycode's. Nycode's id is not offered to
 // a plugin's server code before the roots' reader (`rootsOf`, ERNDL-1248), so the test reads it from the launched
 // store and leaves it in the data directory's `boot-nycode`.

@@ -58,12 +58,12 @@ import {
 	ThingHarnessParts,
 	thingHarnessPart,
 } from "../../things/contract.worker.ts";
-import { defineThing } from "../../things/kind.ts";
+import { defineThing } from "../../things/kind/kind.ts";
 import { held as heldThing } from "../../things/test/part.ts";
 import things from "../../things/worker.ts";
 import { CodingToolsKind } from "../../tools/kind.ts";
 import tools from "../../tools/worker.ts";
-import { SubagentsKind } from "../kind.ts";
+import { SubagentsKind } from "../subagents/kind.ts";
 
 /** Who the tests' inputs are from: a person. */
 export const SENDER = { kind: "person", person: "owner" } as const;

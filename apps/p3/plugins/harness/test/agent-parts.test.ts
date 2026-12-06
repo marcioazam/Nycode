@@ -10,9 +10,9 @@ import { BACKGROUND_CONTEXT as context, isChordError, obj } from "@nycode/p3/v1"
 import { defineTool } from "@nycode/p3/v1/worker";
 import { collected } from "../../../test/until.ts";
 import { type Held, type HeldThing, thingHarnessPart } from "../../things/contract.worker.ts";
-import { defineThing } from "../../things/kind.ts";
+import { defineThing } from "../../things/kind/kind.ts";
 import { SESSION } from "../../things/test/part.ts";
-import { AgentParts, type Parts } from "../agent-parts.ts";
+import { AgentParts, type Parts } from "../agent/agent-parts.ts";
 
 /** A kind whose part gives one prompt section naming its first thing. */
 const part = thingHarnessPart(defineThing("test.sample", { version: 1, ticks: {} }), ([held]) => ({

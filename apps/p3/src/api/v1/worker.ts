@@ -6,7 +6,7 @@
 
 import { registerLazyBedrockProvider } from "@nycode/ai/lazy-bedrock-provider";
 import { type ChordStore, defineRegistry, type Host } from "@nycode/chord";
-import type { P3Principal } from "../../app.ts";
+import type { P3Principal } from "../app.ts";
 
 export {
 	// For the subagents' part: a subagent's thinking level, clamped to its model.
@@ -75,7 +75,7 @@ export { NodeExecutionEnv } from "@nycode/durable/env/node";
 export { StoreStorage } from "@nycode/durable/storage/store";
 export { createCodingTools } from "@nycode/durable/tools";
 export * from "../../../plugins/harness/contract.worker.ts";
-export { loadProvider } from "./providers.ts";
+export { loadProvider } from "./providers/providers.ts";
 
 // Bedrock's request code inside the worker's bundle, loaded on its first request: without it nycode-ai imports it through
 // a variable specifier, which a bundle cannot follow.

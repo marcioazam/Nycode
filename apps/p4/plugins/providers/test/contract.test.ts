@@ -6,8 +6,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { memberNames } from "@earendil-works/p4/v1";
-import { BUILT_IN_MODEL_PROVIDERS, ModelProviderV1 } from "../contract.ts";
-import { BUILT_IN_PROVIDERS } from "../kinds.ts";
+import { BUILT_IN_MODEL_PROVIDERS, ModelProviderV1 } from "../contract/contract.ts";
+import { BUILT_IN_PROVIDERS } from "../model-provider/kinds.ts";
 
 describe("the built-in kinds", () => {
 	it("are one per built-in provider, named providers.<id>, none named like the interface", () => {

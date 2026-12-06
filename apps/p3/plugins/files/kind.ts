@@ -8,7 +8,7 @@
 // routes (transfers.ts).
 
 import { arr, bool, int, method, obj, oneOf, opt, type Static, str } from "@nycode/p3/v1";
-import { defineThing } from "../things/kind.ts";
+import { defineThing } from "../things/kind/kind.ts";
 import { messages } from "./messages.ts";
 
 /** A machine thing's id. */

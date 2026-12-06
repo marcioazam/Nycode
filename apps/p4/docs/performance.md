@@ -10,7 +10,7 @@ No session worker's USS (the memory only that process holds: what one more worke
 phase. The memory test (p3's old base's `apps/p3/old/test/release/memory.test.ts`, in git at `753bc0bb2`) checks it:
 four workers, each with Durable's harness, the coding tools, a subagent tool, real nycode-ai providers against a local
 HTTPS stub and telemetry; idle, one streamed answer, a burst of 20 turns with tool calls, five subagents streaming at
-once. p4's port is the worker part of `bench/harness.ts` ([ERNDL-1265 p4: harness reimplemented (thingHarness host,
+once. p4's port is the worker part of `bench/harness/harness.ts` ([ERNDL-1265 p4: harness reimplemented (thingHarness host,
 HarnessPlugins)](https://linear.app/earendil/issue/ERNDL-1265)): ten workers with the harness and a bench plugin whose
 model provider is nycode-ai's real Anthropic provider against a local HTTPS stub, idle, an answer, a burst of 20 turns with
 tool calls; its rows of those phases declare the budget in a release run, and a release run over it fails: only a
@@ -35,7 +35,7 @@ SDK and Node's HTTP client.
 
 What keeps it there (do not undo): each process has a bundle of its own (a worker loads none of the server's code);
 the provider SDKs are bundled and load per provider on first use; the worker's V8 flags (`WORKER_V8_FLAGS` in
-`apps/p4/src/install.ts`: `--liftoff-only`, `--optimize-for-size`, `--max-semi-space-size=4`,
+`apps/p4/src/data/install.ts`: `--liftoff-only`, `--optimize-for-size`, `--max-semi-space-size=4`,
 `--gc-memory-reducer-start-delay-ms=8000`, `--managed-zone-memory`, `--expose-gc`); the compile cache flushed after a
 worker starts; images prepared on the worker's own thread with nycode-images, whose instance is dropped a second after a
 burst of images and collected then (`gc()`), not at V8's next collection.
@@ -44,7 +44,7 @@ burst of images and collected then (`gc()`), not at V8's next collection.
 
 Code mode runs each script in a worker thread of its own, with its QuickJS VM (target §6), held while the script runs
 or waits on a gated call (nothing parks: earendil-works/pi#12026). The 55 MiB budget is for settled memory, which code
-mode keeps: `bench/codemode.ts`'s settled rows carry it, the rows while scripts run or wait are figures. Measured once
+mode keeps: `bench/harness/codemode.ts`'s settled rows carry it, the rows while scripts run or wait are figures. Measured once
 on slayer (the release, Node 26.11.1, 10 workers, settled USS, median and range, 2026-12-02, commit 507998148,
 `heavy.sh bench`, peak load 12.8):
 
@@ -96,9 +96,9 @@ rollouts) with the cold first apart:
 | an apply, nothing changed, the bases recorded | 10.8 to 11.6 ms | 7.2 to 7.3 ms (compares nothing) |
 | the server's heap after GC over 1,000 applies with base edits (no-op telemetry, bytecode never flushed) | 24,447 KiB after 1, 25,362 after 600, 25,397 after 1,000: 0.11 and 0.06 KiB per apply from 600 to 800 and 800 to 1,000 | – |
 
-The first eleven rows are `bench/skeleton.ts` and `bench/runner.ts` ([ERNDL-1295 p4 skeleton: apps/p4 from p3's
+The first eleven rows are `bench/base/skeleton.ts` and `bench/base/runner.ts` ([ERNDL-1295 p4 skeleton: apps/p4 from p3's
 base](https://linear.app/earendil/issue/ERNDL-1295), 2026-11-29 and 2026-11-30; load 2 to 11), the next three
-`bench/apply.ts` (2026-11-30, peak load 9.7), the last its `--soak` alone (2026-11-30, peak load 4.5). They predate the
+`bench/base/apply.ts` (2026-11-30, peak load 9.7), the last its `--soak` alone (2026-11-30, peak load 4.5). They predate the
 result format and `bench:compare` (below): the runner now rolls out 20 times in a full run (10 quick), and the benches
 read a server after a forced collection, so these rows are where p4 stood, and a change is judged by a compare against
 main. Since [ERNDL-1250 p4: The agent thing and SessionAgent](https://linear.app/earendil/issue/ERNDL-1250) the probe's
@@ -109,7 +109,7 @@ marked "before the apply compared the bases" were measured before the apply reco
 checkout reads and hashes each recorded base file once (about 21 µs a file; p4's bases are a few hundred files, its own
 and the Chord, Durable and nycode-ai sources they load), which is the 11 ms of "an apply, nothing changed, the bases
 recorded", and a release records none. The server's USS is half p3's: p4's `/v1/server` loads no nycode-ai provider and no
-plugin but the runner and control (below). Not measured yet: p4's release layout and the phone (`bench/skeleton.ts
+plugin but the runner and control (below). Not measured yet: p4's release layout and the phone (`bench/base/skeleton.ts
 --release` runs the release). Measured on p3 (its skeleton's release, 2026-11-21; the list on p3's sessions plugin), the
 figures p4's items compare with:
 
@@ -146,15 +146,15 @@ the harness, the coding tools and a subagent tool: never compare the two.
   SessionModels, the model picker)](https://linear.app/earendil/issue/ERNDL-1260)). p3's `/v1/server` re-exported
   nycode-ai's `providers/all` (`builtinProviders`) and its providers plugin made every provider at load, so its base server
   bundle held all of them whether the plugin was installed or not (measured on p3 at the push of its login kind,
-  `c417ecec7` against `17580b384`, releases, `bench/skeleton.ts --release`, 2026-11-26: the settled server from 72.5 to
+  `c417ecec7` against `17580b384`, releases, `bench/base/skeleton.ts --release`, 2026-11-26: the settled server from 72.5 to
   78.1 MiB USS; without the plugin still 80.8 and 87.3 MiB, the base bundle holding them). p4 declares the built-in
-  kinds and lists their sign-in methods from a constant list (`plugins/providers/kinds.ts`: ids, names and method
+  kinds and lists their sign-in methods from a constant list (`plugins/providers/model-provider/kinds.ts`: ids, names and method
   labels, pinned to nycode-ai by a test), and loads a provider at its first use (a sign-in, a request's auth, an account's
   models) through `loadProvider` (`/v1/server`, as a worker loads one), once per load of the plugin. Measured when it
   was built (this checkout's source, three launches each, the settled server after a full collection, slayer, Node
   26.11.1, 2026-12-02, through `heavy.sh test`, so a figure): 75.5, 76.1 and 75.6 MiB USS with every provider loaded at
   the facet's start, 71.2, 73.6 and 71.0 MiB with none; V8's heap 40.5 to 40.6 MiB against 37.7 to 38.3.
-  `bench/providers.ts` records a worker's heap with one provider's request code against all of them, and what the
+  `bench/kinds/providers.ts` records a worker's heap with one provider's request code against all of them, and what the
   model lists cost per session.
 - **Many workers at once** (the start pass, [ERNDL-1250 p4: The agent thing and
   SessionAgent](https://linear.app/earendil/issue/ERNDL-1250)): whenever the runner changes (a restart, a reload of the
@@ -168,14 +168,14 @@ the harness, the coding tools and a subagent tool: never compare the two.
   about a workspace reads it and every ancestor not loaded (five reads each) and a person (two); after a commit only the
   touched workspaces and persons are read again. A kinds change (a plugin with a kind loaded, reloaded or removed) reads
   every loaded workspace again, up to the forgetting budget (1,000 unwatched) plus the watched ones and their ancestors,
-  in the index's queue: the writes and questions behind it wait for it. `apps/p3/bench/things.ts` times the root and
+  in the index's queue: the writes and questions behind it wait for it. `apps/p3/bench/things/things.ts` times the root and
   leaf changes, one worker's start and the cold first question; a kind's plugin reload under load is not timed yet.
   Since slice 2 ([ERNDL-1143 2 · Workspaces: the tree, the workspace kind and its ticks, making, linking and
   hiding](https://linear.app/earendil/issue/ERNDL-1143)) a workspace's own thing is answered at itself (its own grants,
   with `makes`, `above` and each answer's `depth`), and the page's lists are probes over the index: a probe is asked
   again after every commit at or above its workspace (lists of children and roots: after every commit), so a page holds
   few of them; each runs its `prepare` reads (names, children) when asked.
-- **The access index on p4** (ERNDL-1244, `apps/p4/bench/things.ts` at main's S2: 2,000 sessions, 4,250 holds of 100
+- **The access index on p4** (ERNDL-1244, `apps/p4/bench/things/things.ts` at main's S2: 2,000 sessions, 4,250 holds of 100
   agents and 30 persons over in-memory links, each granted Read, asserted on every side; through `heavy.sh bench`,
   slayer, Node 26.11.1, medians of 3 alternated runs with no-op telemetry, counted work from one recorded run; p4
   against main's p3 things plugin; run 7, T1a's round 3; the people rows from T1b's round 3):
@@ -232,7 +232,7 @@ the harness, the coding tools and a subagent tool: never compare the two.
   parts were collected while a holder lived. No accumulating family object was identified, and the excess heap is not
   conclusively attributed; the bench now prints each run's numbers beside the medians. (Earlier runs counted a store
   reference the bench itself kept per reload, about 4.7 KiB, and the test family's build record.)
-- **The harness** (`bench/harness.ts`, slayer, the release, Node 26.11.1, 2026-11-30, one `heavy.sh bench` run, peak
+- **The harness** (`bench/harness/harness.ts`, slayer, the release, Node 26.11.1, 2026-11-30, one `heavy.sh bench` run, peak
   load 7.1; workers: median and max of 10, MiB):
 
   | What | p4 | p3's old base, recorded |
@@ -296,7 +296,7 @@ the harness, the coding tools and a subagent tool: never compare the two.
   14.6 ms, a removal's first commit 0.90 ms, a source's cleanup 1.75 ms; a family member uninstalled with 100 holders of
   its thing 10.0 ms to its last holder (8.06 in T1's polish run above: the index now also builds the make catalog again
   and asks the views where it differs).
-- **The archive** (`bench/archive.ts`, ERNDL-1379; one `heavy.sh bench` run on e2a339b1d, peak load 8.0): the largest
+- **The archive** (`bench/things/archive.ts`, ERNDL-1379; one `heavy.sh bench` run on e2a339b1d, peak load 8.0): the largest
   project of the proof, 10,188 sessions, each made by a person (put in, the maker's ticks), its agent put in and a board
   linked: 10,193 lines, 10,189 things and links, 20,380 member rows, 132,457 tick rows (about 183,000 rows). Archiving
   or restoring it (medians of 10): 3,324 ms to the write's answer (2,924 to 3,472; 3,449 on b5f4a6331), of which the
@@ -308,17 +308,17 @@ the harness, the coding tools and a subagent tool: never compare the two.
   present there: its opening (to its first page) 94.9 ms (75.9 on b5f4a6331), a session archived until the open fold
   shows it 78.9 ms (each a read of the three statements and the judging), and the heap the open fold holds 1.5 MiB after
   full collections (about 150 bytes per archived child: its row in the fold's source; nothing while closed).
-- **The machines** (`bench/environments.ts`, ERNDL-1261): in a team where the person gets answers for 200 things beside
+- **The machines** (`bench/kinds/environments.ts`, ERNDL-1261): in a team where the person gets answers for 200 things beside
   4 machines, `Machines { workspace }`'s first value, the Agents' Work withheld on a machine until an open picker shows
   it (the picker is one derive over the World's answers: no query runs, counted), the heap one open picker holds (per
   picker, 100 open), and the machine part's `env` per call on a worker beside a direct `new NodeExecutionEnv`. Targets:
   a tick change in well under a millisecond; an open picker under 2 KiB beyond Chord's own; `env` within a microsecond
   of the direct call. No numbers yet: the daily run on main records them.
-- **The address** (`bench/route.ts`, ERNDL-1254, its addresses the full paths of ERNDL-1409): a navigation as the page
+- **The address** (`bench/base/route.ts`, ERNDL-1254, its addresses the full paths of ERNDL-1409): a navigation as the page
   makes it, the address parsed into a route and its target's address formatted back, over target §21's table of
   addresses, in navigations per second and heap
   bytes allocated per navigation; `--app p3` runs p3's own `routeOf` and `targetPath` (copied into
-  `bench/support/route-p3-side.ts`, as p3 keeps `routeOf` to its module) under the same names. The budget: no slower than
+  `bench/support/p3/route-p3-side.ts`, as p3 keeps `routeOf` to its module) under the same names. The budget: no slower than
   p3 (`bench:compare -- --against p3 route`). No numbers yet: the daily run on main records them.
 - **The page's fonts:** the UI's Inter (`/fonts/inter/`, every subset by `unicode-range`, cached a day) adds about
   50.7 KB to a first page load in a latin script: 2.4 KB of stylesheet and the 48.3 KB latin file; the other subsets
@@ -338,12 +338,12 @@ What a kind's benches measure, read from the daily run once the kind lands and r
 
 | Number | Target | How | Example |
 | --- | --- | --- | --- |
-| heap per held thing over Chord's own cost | at most 2 KiB | 200 holders, after GC (no-op telemetry), against the things plugin's bare test kind, the kinds alternated, the median of 5 rounds after a first round apart | p3's `apps/p3/bench/machine-kinds.ts:1-7` (what it measures and how to run it) |
-| the worker facet with the part loaded, idle | under 0.1 MiB of heap; the worker within 55 MiB USS | the heap difference after GC; the memory test (`bench/harness.ts`'s worker part, a release run) | – |
+| heap per held thing over Chord's own cost | at most 2 KiB | 200 holders, after GC (no-op telemetry), against the things plugin's bare test kind, the kinds alternated, the median of 5 rounds after a first round apart | p3's `apps/p3/bench/machines/machine-kinds.ts:1-7` (what it measures and how to run it) |
+| the worker facet with the part loaded, idle | under 0.1 MiB of heap; the worker within 55 MiB USS | the heap difference after GC; the memory test (`bench/harness/harness.ts`'s worker part, a release run) | – |
 | a change reaching the last of 100 holders | under 10 ms | the median, the cold run apart | – |
-| opening a thing: the first page | one index read | not measured by a test yet: p3's plans test shows the first page's index (`apps/p3/test/plans.test.ts:179`), and the counted test pins the runs per write, taken after the holds are open (`apps/p3/plugins/notes/test/server.test.ts:480-506`) | – |
+| opening a thing: the first page | one index read | not measured by a test yet: p3's plans test shows the first page's index (`apps/p3/test/server/plans.test.ts:179`), and the counted test pins the runs per write, taken after the holds are open (`apps/p3/plugins/notes/test/server.test.ts:480-506`) | – |
 | what the view adds to the page bundle | measured, gzipped | – | – |
-| the kind's own (a key typed reaching the terminal, one `authorize`) | set in the issue | a bench of its own | p3's `apps/p3/bench/files-page.ts` |
+| the kind's own (a key typed reaching the terminal, one `authorize`) | set in the issue | a bench of its own | p3's `apps/p3/bench/machines/files-page.ts` |
 
 ## How to measure
 
@@ -408,14 +408,14 @@ so the 55 MiB worker budget is checked every day.
   this read +32 bytes).
 - **Heap:** read settled heap only with no-op telemetry (p4's default; never the in-memory recorder, below), after GC;
   `--no-flush-bytecode` when reading small growth per holder or per operation, and enough operations that a plateau
-  shows (`bench/apply.ts --soak` records the heap and the growth per apply out to 1,000 applies).
+  shows (`bench/base/apply.ts --soak` records the heap and the growth per apply out to 1,000 applies).
 - **Where:** slayer and the phone; source and release. Name the machine, the Node, the layout, the date and n.
 
 ### A bench and the result format
 
 A bench is `apps/p4/bench/<name>.ts`; the folder holds benches only (their helpers in `bench/support/`, the compare
 in `bench/compare/`, the benches' plugins in `bench/plugins/`), so the compare runs every file there. Model it on
-`bench/skeleton.ts`: launched processes (`support/launched.ts` stops every launched server however the bench ends),
+`bench/base/skeleton.ts`: launched processes (`support/launched.ts` stops every launched server however the bench ends),
 both layouts (`--release <dir>`), each phase timed at the boundary its name says. It records every number through the
 recorder of `bench/support/result.ts`, which prints the number's line at once and, at the end, writes all of them as
 JSON to the file `P4_BENCH_JSON` names:

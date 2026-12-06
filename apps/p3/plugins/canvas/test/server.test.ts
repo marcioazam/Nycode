@@ -24,8 +24,8 @@ import {
 import { collected, eventually, within } from "../../../test/until.ts";
 import { ThingHooks, ThingsStore } from "../../things/contract.server.ts";
 import { OPEN, type Party, type Source } from "../../things/contract.ts";
-import { defineThing, ThingKinds } from "../../things/kind.ts";
-import { serveThing } from "../../things/serve.ts";
+import { defineThing, ThingKinds } from "../../things/kind/kind.ts";
+import { serveThing } from "../../things/kind/serve.ts";
 import { BY, type KindServer, kindServer, refused } from "../../things/test/kind-server.ts";
 import { world } from "../../things/test/world.ts";
 import { Canvas, CanvasKind, type Motion, type Shape } from "../kind.ts";

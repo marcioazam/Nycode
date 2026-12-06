@@ -124,7 +124,7 @@ Design §7 states where checks therefore live: *"Authority checks live in the pe
 `authorize(principal, address): boolean`.
 
 ```ts
-// BUILT · apps/p2/src/hosts/session-workers.ts (excerpt): the route to session workers
+// BUILT · apps/p2/src/hosts/server/session-workers.ts (excerpt): the route to session workers
 authorize: (principal: P2Principal, address) =>
  principal.kind === "server" || canView(principal, address.params.id),
 principal: (address): P2Principal => ({
@@ -340,7 +340,7 @@ p2 has no users and no resources, but it has the single-user version of "what is
 A locked session (one listening to a Discord channel, say) uses only what the owner picked.
 
 ```ts
-// BUILT · apps/p2/src/runtime/session-lock.ts (excerpt)
+// BUILT · apps/p2/src/runtime/session/session-lock.ts (excerpt)
 /** Capabilities a locked session may get besides MCP servers and instructions. */
 export const LOCK_CAPABILITIES = ["ports", "conversations"] as const;
 
@@ -359,7 +359,7 @@ It is kept the Chord way: one store on the server, one per-principal object for 
 worker's variant is a derive picking its own session out of the store, chosen from the worker principal alone:
 
 ```ts
-// BUILT · apps/p2/plugins/sessions/locks.ts (excerpt)
+// BUILT · apps/p2/plugins/sessions/catalog/locks.ts (excerpt)
 host.serve(SessionLock, (_params, principal, self) => {
  const locks = self.get(SessionLocks, {});
  if (isWorker(principal)) {
@@ -378,7 +378,7 @@ On the worker, a store with a routine follows that object and commits the lock i
 where the tool guard (chapter X) and the prompt read it at each use:
 
 ```ts
-// BUILT · apps/p2/plugins/sessions/lock-worker.ts (excerpt)
+// BUILT · apps/p2/plugins/sessions/catalog/lock-worker.ts (excerpt)
 host.serve(LockMirror, (_params, self) => {
  const harness = harnessOf(self);
  const view = self.get(SessionLock, {});
@@ -538,7 +538,7 @@ The closest built piece is the registry p2's server asks whether a non-owner may
 because it is called from routes and methods, never from a factory:
 
 ```ts
-// BUILT · apps/p2/src/runtime/server.ts (excerpt)
+// BUILT · apps/p2/src/runtime/server/server.ts (excerpt)
 export type SessionAuthorizer = (principal: P2Principal, session: string, ctx: Ctx) => boolean | Promise<boolean>;
 export const SessionAccess = keyedRegistry<SessionAuthorizer>("p2.session-access");
 
@@ -1077,7 +1077,7 @@ and file tools to the location's sandbox, while the resource-model book makes ba
 The two registries the 2026-11-12 decision names:
 
 ```ts
-// BUILT · apps/p2/src/web/view-kinds.ts (excerpt)
+// BUILT · apps/p2/src/web/kinds/view-kinds.ts (excerpt)
 /** What a pane gets: the item it shows, where it shows, whether the person may change it, and its annotations. */
 export type PaneProps = {
  readonly session: string;
@@ -1094,7 +1094,7 @@ export type PaneProps = {
 export type ViewKind = { readonly Pane: ComponentType<PaneProps> };
 export const ViewKinds = keyedRegistry<ViewKind>("p2.view-kinds");
 
-// BUILT · apps/p2/src/web/artifact-kinds.ts (excerpt)
+// BUILT · apps/p2/src/web/kinds/artifact-kinds.ts (excerpt)
 export type ArtifactKind = {
  readonly title: string;
  readonly icon: ComponentType;
@@ -1288,7 +1288,7 @@ plugin's worker facet. Its core opens nycode-durable's `Harness` on the session'
 extensions from a Chord registry that host-lifetime objects and facets contribute to:
 
 ```ts
-// BUILT · apps/p2/src/runtime/durable.ts (excerpt)
+// BUILT · apps/p2/src/runtime/harness/durable.ts (excerpt)
 /**
  * Durable extensions every conversation of the worker may select, by name (host-lifetime objects contribute them). Their
  * tools declare their requirements (`P2Tool`).
@@ -1415,7 +1415,7 @@ through code mode, or through `tool_search` when code mode is off.
 ### 7: the guard, and the server
 
 ```ts
-// BUILT · apps/p2/src/runtime/tool-access.ts (excerpt)
+// BUILT · apps/p2/src/runtime/harness/tool-access.ts (excerpt)
 export type ToolAccess = {
  /**
   * Where it works: anywhere; only in the session's top-level conversations (`main`: the main conversation and its
@@ -1463,7 +1463,7 @@ prompt stays byte-identical when deferred tools appear. p2's MCP plugin makes on
 namespace, described from configuration only:
 
 ```ts
-// BUILT · apps/p2/plugins/mcp/tools.ts (excerpt)
+// BUILT · apps/p2/plugins/mcp/server/tools.ts (excerpt)
 return Object.fromEntries(
  servers.map((server) => [
   mcpExtensionName(server.name),
@@ -1568,7 +1568,7 @@ host.serve(HarnessHost, (_params, self) => {
   return list.entries.some((e) => sameResource(e.resource, resource) && (e.until === null || e.until > now));
  };
 
- // Durable's registry, built as p2's durableRegistry (apps/p2/src/runtime/durable.ts) with `allowed` in place of
+ // Durable's registry, built as p2's durableRegistry (apps/p2/src/runtime/harness/durable.ts) with `allowed` in place of
  // switches: rebuilt when the extensions or the list change, and every tool's execute wrapped so a call is refused
  // when `allowed` turns false mid-phase (captured code-mode tools, nested calls included).
  const registry = self.open((ctx) => durableRegistry(extensions, resources.list, allowed, ctx), closeRegistry);

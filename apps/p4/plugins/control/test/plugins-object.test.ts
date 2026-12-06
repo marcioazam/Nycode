@@ -18,11 +18,11 @@ import {
 	until,
 } from "@earendil-works/p4/v1";
 import { type ApplyResult, type DiscoveryRows, ServerRuntime } from "@earendil-works/p4/v1/server";
-import { FollowedValue } from "../../../src/followed-value.ts";
+import { FollowedValue } from "../../../src/plugins/followed-value.ts";
 import { eventually, within } from "../../../test/until.ts";
 import { ThingsStore } from "../../things/contract.server.ts";
 import type { Source } from "../../things/contract.ts";
-import { type World, world } from "../../things/test/world.ts";
+import { type World, world } from "../../things/test/world/world.ts";
 import controlServer from "../server.ts";
 
 const BY: Source = { kind: "plugin", plugin: "test" };

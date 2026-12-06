@@ -3,7 +3,7 @@
 // start (`one`).
 
 import { defineFacet } from "@nycode/p3/v1";
-import { serveThing } from "../things/serve.ts";
+import { serveThing } from "../things/kind/serve.ts";
 import { CodingToolsKind } from "./kind.ts";
 
 export default defineFacet((host) => {

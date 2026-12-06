@@ -5,17 +5,17 @@
 // a caller's answer for admissions off the server; `Me` and `OwnerAccess` (who the caller is, the owners' admission).
 
 import { defineFacet, keyedEntries } from "@nycode/p3/v1";
-import { serveGives } from "./admission.ts";
-import { serveMyAnswer } from "./answer.ts";
+import { serveGives } from "./access/admission.ts";
+import { serveLists } from "./access/lists.ts";
 import { AccessHandles, ThingHooks } from "./contract.server.ts";
-import { serveGroup } from "./group.ts";
-import { kindView, ThingKinds, ThingKindsView } from "./kind.ts";
-import { serveLists } from "./lists.ts";
-import { serveMe } from "./me.ts";
-import { serveOne } from "./one.ts";
-import { serveStore } from "./store.ts";
-import { serveWorkspace } from "./workspace-object.ts";
-import { serveWorkspaceKind, THINGS_PLUGIN } from "./workspaces.ts";
+import { serveMyAnswer } from "./kind/answer.ts";
+import { kindView, ThingKinds, ThingKindsView } from "./kind/kind.ts";
+import { serveOne } from "./kind/one.ts";
+import { serveGroup } from "./people/group.ts";
+import { serveMe } from "./people/me.ts";
+import { serveStore } from "./store/store.ts";
+import { serveWorkspace } from "./workspace/workspace-object.ts";
+import { serveWorkspaceKind, THINGS_PLUGIN } from "./workspace/workspaces.ts";
 
 export default defineFacet((host) => {
 	host.serve(ThingKinds, {

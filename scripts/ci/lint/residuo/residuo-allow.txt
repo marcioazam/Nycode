@@ -78,7 +78,7 @@ docs/audits/dsh-vs-nycode/* | bench/arms/pi-vanilla | produto-externo | literal 
 packages/tui/src/markdown/latex/symbol-tables.ts | \b[Pp]i: "[πΠ]" | falso-positivo | LaTeX Greek letter pi symbol mapping
 packages/tui/test/markdown/latex.test.ts | \\+[Pp]i\b | falso-positivo | LaTeX Greek letter pi test cases
 packages/tui/test/markdown/markdown-latex.test.ts | \\pi\b | falso-positivo | LaTeX Greek letter pi test cases
-apps/p2/src/web/elanor.css | \bpi\.css\b | terceiros | stylesheet shipped by @earendil-works/design-tokens
+apps/p2/src/web/markdown/elanor.css | \bpi\.css\b | terceiros | stylesheet shipped by @earendil-works/design-tokens
 docs/audits/plano-remediacao-2026-11-27.md | * | migracao | remediation audit record documenting fork-rename leftovers and upstream items
 docs/audits/kimicode-vs-nycode/* | @earendil-works/pi-tui|@mariozechner/clipboard|pi-tui|earendil-announcement | terceiros | Kimi Code package and dependency names cited by path (packages/pi-tui, @mariozechner/clipboard) and the Nycode file earendil-announcement.ts
 docs/audits/pi-extensoes-vs-nycode-r2/* | * | terceiros | comparative audit round 2 of third-party pi packages and extensions against Nycode
@@ -101,7 +101,7 @@ apps/p3-mac/NycodeKit/Tests/* | https://pi\.dev/ | terceiros | a foreign origin 
 apps/p3-windows/* | Earendil\.Nycode(\.Dev)? | protocolo | app data folder and assembly identity of the Windows app
 apps/p3-windows/* | earendil\.com | terceiros | a foreign site as navigation test data, never requested
 apps/p2/third-party/pi.LICENSE | Earendil Inc\. | legal | copyright line of the adapted MIT code
-apps/p2/test/p2/radius-client.test.ts | (https?|ws)://radius\.pi\.dev | terceiros | gateway strings in a validation test, never requested
+apps/p2/test/p2/radius/client/radius-client.test.ts | (https?|ws)://radius\.pi\.dev | terceiros | gateway strings in a validation test, never requested
 docs/audits/pente-fino-2026-11-26.md | * | migracao | pente-fino codebase audit record documenting fork-rename leftovers and upstream items
 docs/ADR.md | zacbemis/pi-antigravity-acp-provider | terceiros | upstream MIT repository the antigravity-acp provider was ported from
 packages/coding-agent/src/extensions/antigravity-acp/* | * | terceiros | MIT port of zacbemis/pi-antigravity-acp-provider keeping persisted markers and upstream provenance

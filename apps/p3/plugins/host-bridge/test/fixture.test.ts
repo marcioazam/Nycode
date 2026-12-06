@@ -14,9 +14,9 @@ import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BROWSER_SKIP, Browser } from "../../chrome/test/browser.ts";
 import { isRouteKey, readHostMessage, readPageMessage } from "../bridge.ts";
+import { HOST_MESSAGES, PAGE_MESSAGES, ROUTE_KEYS, TRACES } from "./conformance/conformance.ts";
+import { ReferenceHost } from "./conformance/reference-host.ts";
 import { fixtureFiles } from "./fixture/build.ts";
-import { HOST_MESSAGES, PAGE_MESSAGES, ROUTE_KEYS, TRACES } from "./fixture/conformance.ts";
-import { ReferenceHost } from "./fixture/reference-host.ts";
 
 /** The fixture's folder. */
 const FIXTURE = fileURLToPath(new URL("./fixture/", import.meta.url));

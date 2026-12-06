@@ -24,10 +24,10 @@ import {
 	WorkerBusy,
 	WorkerRuntime,
 } from "@nycode/p3/v1/worker";
-import { ChunkedRemote } from "./chunked-remote.ts";
 import { SessionBackup } from "./contract.ts";
-import { StoreUploads } from "./store-uploads.ts";
 import { BackupUploader } from "./uploader.ts";
+import { ChunkedRemote } from "./uploads/chunked-remote.ts";
+import { StoreUploads } from "./uploads/store-uploads.ts";
 
 export default defineFacet((host) => {
 	contribute(host, "backup.outbox", (self) => {

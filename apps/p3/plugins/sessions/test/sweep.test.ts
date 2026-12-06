@@ -22,7 +22,7 @@ import { type TestServer, testServer } from "@nycode/p3/v1/testing";
 import { newSession, nycodeOf } from "../../../test/support.ts";
 import { eventually, within } from "../../../test/until.ts";
 import type { SessionsStore } from "../contract.server.ts";
-import { sweepGone } from "../sweep.ts";
+import { sweepGone } from "../server/sweep.ts";
 
 let running: TestServer | undefined;
 

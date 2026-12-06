@@ -20,9 +20,9 @@ import {
 	type PageWorld,
 	pageWorld,
 	releaseFrames,
-} from "../../things/test/page-world.ts";
+} from "../../things/test/page/page-world.ts";
 import { SessionDefaultsKind } from "../contract.ts";
-import { DefaultsStore } from "../defaults.ts";
+import { DefaultsStore } from "../defaults/defaults.ts";
 
 /** The one thing of `kind` in `w`'s Nycode, once made. */
 async function one(w: PageWorld, kind: string): Promise<string> {

@@ -33,8 +33,8 @@ import {
 	wheelThought,
 } from "../model/index.ts";
 import { StepLabel, Ticker } from "../ui/index.ts";
-import styles from "./chat.module.css";
-import { useReveal } from "./reveal.ts";
+import styles from "./activity/activity.module.css";
+import { useReveal } from "./reveal/reveal.ts";
 
 /** The icon of each kind of step. */
 export const ICONS: Record<Kind, () => ReactNode> = {

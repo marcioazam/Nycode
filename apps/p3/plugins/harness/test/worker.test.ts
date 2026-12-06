@@ -37,7 +37,7 @@ import {
 import { FAUX_MODEL, FAUX_PROVIDER, keyOf } from "../../../test/plugins/faux-login/contract.ts";
 import fauxWorker from "../../../test/plugins/faux-login/worker.ts";
 import { eventually, within } from "../../../test/until.ts";
-import { MachineKind } from "../../environments/kind.ts";
+import { MachineKind } from "../../environments/machine/kind.ts";
 import environmentsWorker from "../../environments/worker.ts";
 import { type LoginDefinitions, SessionModels } from "../../providers/contract.ts";
 import { LoginKind } from "../../providers/kind.ts";
