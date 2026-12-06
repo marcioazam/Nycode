@@ -212,7 +212,8 @@ Vi no diff antes do commit, reverti, corrigi o parser e pus o caso no autoteste 
 | `77b2bc5c1` | erros-historico wave 3: H-065/H-047/H-037/H-053/H-004/H-005/H-023 corrigidos, H-046 parcial, H-038/H-049 falsificados, H-034/H-052/H-040.3 decisão do dono; aberto só H-063 |
 | `f8941dd6a` | export-html: highlight.min.js voltou ao blob da 11.9.0 (5d699ae), teste de pin vermelho->verde, rename.py pula /vendor/ |
 | `6d3abb6c8` | p4 biome.json schema 2.3.5 -> 2.3.15 (a info do check some); p4 npm run check exit 0 sem infos |
-| (este) | estrutura packages: 10 dirs de coding-agent (must.ts compartilhado, registry/security, interactive/external-editor, guard/ps), chord reads/plan e test/examples por conceito, HTML dos livros com book.css/js e apêndices do suspendable em página própria, ai test/models/types, env daemon agent em net/relay/service; structure.py: só a fixture de bench e apps |
+| `49b29435b` | estrutura packages: 10 dirs de coding-agent (must.ts compartilhado, registry/security, interactive/external-editor, guard/ps), chord reads/plan e test/examples por conceito, HTML dos livros com book.css/js e apêndices do suspendable em página própria, ai test/models/types, env daemon agent em net/relay/service; structure.py: só a fixture de bench e apps |
+| (este) | Stryker guard+gate: score 49,6% (5785 mortos, 3723 sobreviventes, 2165 sem cobertura); relatório 21 e proposta de escopo ao dono |
 
 Cota de Gemini esgotada nas duas contas: acp2 até 2026-12-10T19:27Z, acp com 2% semanais até 2026-12-11T03:52Z (as lanes EXT36, 37, 39 e 40 pararam por cota e deixaram relatórios parciais). As células restantes (EXT36, 37, 39, 40–49, core, AI, chord, durable) esperam as lanes; as re-exportações `// epic-integration:` (plan-mode, subagent core, settings-manager, resource-loader, package-manager) saíram: os 44 importadores apontam para o módulo dono (script `/tmp/epic-unfacade.py`).
 
