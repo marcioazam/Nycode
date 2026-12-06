@@ -8,7 +8,8 @@ export function isUnknownModel(model: Model<Api> | undefined): boolean {
 }
 
 export function hasDefaultModelProvider(providerId: string): providerId is keyof typeof defaultModelPerProvider {
-	return providerId in defaultModelPerProvider;
+	// Own keys only: `in` would also find `constructor`, `toString` and other inherited names.
+	return Object.hasOwn(defaultModelPerProvider, providerId);
 }
 
 export function llamaCppPostLoginGuidance(

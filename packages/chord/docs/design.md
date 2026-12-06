@@ -213,7 +213,7 @@ server.route(Session, {
     child.send({ id: address.params.id, init: await initFor(address.params.id) });   // the app's own start message
     return { link: ipcLink(child), principal: { kind: "worker", session: address.params.id }, trusted: true };
   },
-});
+}, ctx);
 await server.load([{ name: "@app/core", facet: coreServerFacet(config) }, ...serverPlugins], ctx);
 
 wss.on("connection", (ws, req) => {                     // an entry point: app or adapter code
@@ -251,7 +251,7 @@ server.route(Session, {
     void worker.load([{ name: "@app/core", facet: coreWorkerFacet({ id: address.params.id }) }, ...workerPlugins], ctx);
     return { link: down, principal };
   },
-});
+}, ctx);
 ```
 
 Do not pass `context.abortSignal` to `fork`: `host.close` aborts it, which kills the worker and makes Node emit an
@@ -972,7 +972,9 @@ host.serve(Notes, ({ session }, principal, admitted, self) => ({
   link protocol (adding one bumps the protocol version; a receiver rejects unknown reasons; a test pins the list):
   `invalid` (`args`, `params`, `member`, `host_address`, `reentrant`, `read_after_bulk`, `cycle`), `contract_mismatch`
   (`updating`), `forbidden` (`revoked`), `gone`, `not_ready`, `released` (`ended`, `closed`, `settled`, `version`, `discarded`; none for a holder's own release), `too_large` (`part`), `unavailable` (`locked`,
-  `park_timeout`, `busy`, `storage_failed`, `undeclared`: a registry no plugin serves here, slice 8), `aborted`. A failed check names nycode-schema's JSON Pointer path ("unknown field", "missing", else
+  `park_timeout`, `busy`, `storage_failed`, `undeclared`: a registry no plugin serves here, slice 8; `version`:
+  waiting for a dependency refused for its version, healed by the other host's reload, section 21; `reload_cycle`:
+  old work waiting on its own drain during a reload, section 21), `aborted`. A failed check names nycode-schema's JSON Pointer path ("unknown field", "missing", else
   nycode-schema's message; `~` and `/` in keys escaped as `~0`, `~1`). Plugins throw `PluginError(code, message,
   details?)` for codes of their own; anything else crosses a link as the plugin code `internal` with its message, never
   a stack or a cause; plugin errors never use Chord's codes. An error rebuilt from the wire is not copied and only its
@@ -3180,7 +3182,8 @@ host.serve(ChatStore, ({ conversation }, self) => {          // local: no princi
 
 - **Abort is a request:** `abort(id)` fires `run`'s `ctx.abortSignal`; `run` decides what it returns (a result that
   already arrived stays a success); a run ignoring the signal keeps its slot. Abort of a finishing run does nothing;
-  abort of a blocked run drops it (no `finish`, its record, key and state document go, reported; owner, 2026-10-24).
+  abort of a blocked run drops it (no `finish`, its record, key and state document go, reported `job_dropped`;
+  owner, 2026-10-24).
 - **Waiting:** `run.outcome(ctx)` resolves with the outcome once `finish` committed; the caller's abort ends only its
   wait. Across a link nobody waits on a long call: UIs watch state.
 - **`running`:** a JSON watchable, one entry per unsettled run, tagged by phase:
@@ -3251,7 +3254,7 @@ export default defineFacet((host, self) => {         // `self` (contributions) a
 ```
 
 - **Facets are typed by the app's principal (owner, 2026-10-21):** base code exports `defineFacet` already bound to its
-  `P` (`export const defineFacet = bindFacet<P>()`, next to the principal union), and every facet (server, worker,
+  `P` (chord's `defineFacet` re-exported typed for the app's `P`, next to the principal union), and every facet (server, worker,
   web, TUI) imports it from there; `host.load` accepts only facets typed for the host's `P`, so a factory's `principal`
   reads what it was granted. Nothing is checked at runtime: the principal a factory receives is the one the link stamped.
 - A plugin's per-host setup, **declarations only** (owner, 2026-10-26): `host.serve`, `self.contribute` (slice 8),
@@ -3960,7 +3963,7 @@ validation, no clone of snapshots or ops.
   replicas. **Every call made before its caller learnt of the denial is answered `forbidden/revoked`** (owner,
   2026-11-15): in flight, still waiting for a call-window slot (at the consumer, or at a relay for its upstream
   window), or crossing the `failed` on the wire; whether it had got a slot is congestion, not access. A call first
-  made after the denial meets the denied reference and gets its plain `forbidden`. `PROTOCOL_VERSION` stays 1.
+  made after the denial meets the denied reference and gets its plain `forbidden`. This changes no message or reason: `PROTOCOL_VERSION` is not bumped by it.
 - **Checks by layer:** the codec's structural decode, the `MESSAGE` envelope (skipped on trusted links), the bound
   version (ids, indexes, order), then the owners (`checkParams`, `checkArgs`, Delta's decoder).
 - **Unknown ids are ignored on both sides (Q1):** they are normal races (a `result` crossing an `abort`, a `call`
@@ -4059,13 +4062,13 @@ validation, no clone of snapshots or ops.
   binary codec flags it in the kind byte (`0x40`, beside the origin's `0x80`) and writes it as JSON after the origin;
   the text codec writes it as the last element (a hold's after `limit`, absent ones before it `null`; a call's after its
   payload, whose two fields are then positional, `null` when absent). Relays read it from the envelope and forward
-  their own span's carrier (a relay recording nothing forwards it as it came). `PROTOCOL_VERSION` stays 1.
+  their own span's carrier (a relay recording nothing forwards it as it came). `PROTOCOL_VERSION` is not bumped by it.
 - **Old work across hosts** (decision "Reload restarts every affected object; old work finishes on old code"): a
   consumer marks a `call` `old: true` when its caller is old work of a reload on its host (§21); the provider honours
   the mark only from a trusted link (it runs the call on open old attempts, as old work of its own host while it
   runs) and ignores it otherwise; a relay drops it from a downstream link that is not trusted. The binary codec flags
   it in the call's kind byte (`0x20`; on any other kind that bit makes an unknown kind); the text codec writes it as a
-  call's seventh element, after the trace carrier (`null` when absent). `PROTOCOL_VERSION` stays 1.
+  call's seventh element, after the trace carrier (`null` when absent). `PROTOCOL_VERSION` is not bumped by it.
 - **Adapted bindings get diffs** (slice 7b; decision "References are the only indirection" (5)): a consumer bound
   through `accepts` attaches to the object instance's shared mapping for its version: per member one derive of the
   instance's member through `(current) => old` (a changed member), of its whole state (a removed member), or the

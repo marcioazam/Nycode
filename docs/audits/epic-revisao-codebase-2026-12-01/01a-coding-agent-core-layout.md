@@ -318,11 +318,38 @@ Os mesmos 10 arquivos antes e depois (`test/tools.test.ts`, `test/bash-executor-
 |---|---|
 | Antes | 352 passam, 1 falha pré-existente (`session-shutdown-run-hardening > reclaims the lock of a writer process killed with SIGKILL`: "writer exited early with 1") |
 | Depois | 3 arquivos passam (11 testes); 7 arquivos não carregam: `Cannot find package '@nycode/ai/utils/retry'` (3, importado por `settings/settings-defaults.ts`) e `Cannot find package '@nycode/ai/api/anthropic-messages'` (1, de `agent-session/agent-session.ts`) |
+| Final (2026-12-05, lane R15) | 348 passam, 0 falhas: 318 nos 9 grupos + 30 no shutdown (detalhes abaixo) |
 
 Os imports que falham são os mesmos especificadores de pacote de antes dos movimentos (a ferramenta só reescreve
-especificadores relativos); o que mudou foi o pacote ai. A comparação final fica pendente até a lane do ai
-restaurar os subpaths `@nycode/ai/utils/*` e `@nycode/ai/api/*`. Cobertura: não medida (só movimentos, sem
-lógica nova).
+especificadores relativos); o que mudou foi o pacote ai. Cobertura: não medida (só movimentos, sem lógica nova).
+
+### Comparação final (2026-12-05, lane R15)
+
+Os subpaths `@nycode/ai/utils/*` e `@nycode/ai/api/*` estão restaurados em `packages/ai/package.json` (`exports`) com
+`dist/` presente; não foi preciso rodar `npm run build` em `packages/ai`. A árvore de testes foi reorganizada por
+outras lanes depois desta lane, então os 10 arquivos originais foram rodados pelos equivalentes atuais
+(`env -i PATH="$PATH" HOME=/tmp/emptyhome node ../../node_modules/vitest/dist/cli.js --run`, em `packages/coding-agent`):
+
+| Original | Equivalente atual | Resultado |
+|---|---|---|
+| `test/tools.test.ts` | `test/core/tools/tools/` (4 arquivos: split do original) | passa |
+| `test/bash-executor-truncation.test.ts` | `test/core/exec/bash-executor-truncation.test.ts` | passa |
+| `test/compaction-microcompact-and-idle.test.ts` | `test/core/compaction/microcompact-and-idle.test.ts` | passa |
+| `test/model-resolver.test.ts` | `test/core/models/model-resolver/{default-model-selection,references-and-cli-models}.test.ts` | passa |
+| `test/settings-manager.test.ts` | `test/core/settings/settings-manager/settings-manager.test.ts` | passa |
+| `test/resource-loader.test.ts` | `test/core/resources/resource-loader/` (split do original) | passa |
+| `test/session-shutdown-run-hardening.test.ts` | `test/core/audit-regressions/session-shutdown-and-run-hardening.test.ts` | passa (ver abaixo) |
+| `test/suite/regressions/extensions/loading/11156-nycode-ai-models-virtual-module.test.ts` | mesmo caminho | passa |
+| `test/output-spill-heap-guard.test.ts` | `test/core/tools/shell/output-spill-heap-guard.test.ts` | passa |
+| `test/session-wiring/wiring-units.test.ts` | `test/core/agent-session/turn/tool-aliases-and-precompute-host.test.ts` (renomeado em 5b5f692b1) | passa |
+
+Resultado: 18 arquivos, 318 testes, todos verdes numa única invocação (os 9 grupos sem o shutdown). A falha
+pré-existente de SIGKILL não existe mais: `test/core/audit-regressions/session-shutdown-and-run-hardening.test.ts`
+rodado sozinho 3 vezes, 30/30 testes verdes nas três (duração ~31-35 s cada). Causa da falha original: o teste
+`reclaims the lock of a writer process killed with SIGKILL` spawna um processo filho que importa
+`src/core/session/session-manager.ts`; com os subpaths `@nycode/ai` quebrados o filho morria ao carregar o módulo
+("writer exited early with 1"). Restaurados os subpaths, o filho sobe e o teste passa — não era defeito do teste
+nem do `SessionManager`; nada a corrigir.
 
 ## Ripples fora do escopo
 
@@ -375,6 +402,46 @@ quando o texto do arquivo usa a forma longa; o orchestrator aplica com o texto e
 
 Contagem: 32 ripples (16 de gate/config, 3 de teste, 1 de formatação, 12 de comentário/doc).
 
+### Fechamento dos 12 ripples de comentário/doc (2026-12-05, lane R15)
+
+Verificação por `rg` do caminho antigo em cada arquivo nomeado; varredura complementar de `core/<caminho>.ts`
+inexistente em docs e comentários de todo o repositório (script ad-hoc, removido).
+
+| # | Estado | Evidência |
+|---|---|---|
+| 1 | já corrigido | `AGENTS.md:38` e `.nycode/skills/terminal-design.md:23` já citam `core/keybindings/keybindings.ts` |
+| 2 | já corrigido | `.nycode/skills/add-llm-provider.md:52` e `packages/ai/README.md:2058` já citam `core/models/model-resolver.ts` |
+| 3 | já corrigido | `examples/tsconfig.json:1` já cita `core/extensions/module-loading/virtual-modules.ts` |
+| 4-6 | arquivo não existe mais | `src/extensions/contexto/` e `src/extensions/diagnostico/` sumiram na reorganização das extensões; `rg` de `context-history`, `compaction/session-limit` e `context-history/cache-miss` em `src/` não acha nada |
+| 7 | já corrigido | `src/extensions/subagent/nesting/limits.ts:3` já cita `core/subagent/` |
+| 8 | já corrigido / arquivo não existe | `skills-compat/index.ts` não existe mais e `rg "core/skills[.]ts"` em `src/` não acha nada; `output-styles/index.ts:86` já cita `dist/core/prompts/system-prompt.js` |
+| 9 | já corrigido | `examples/extensions/tools/truncated-tool.ts:14` já cita `src/core/tools/search/grep.ts` |
+| 10 | já corrigido | `rg` de `core/tools/file-read-state`, `core/tools/bash-timeout`, `core/max-turns-summary` e `core/skills.ts` nos testes não acha nada (arquivos movidos com os comentários já atualizados); único hit de `context-history` é nome de `mkdtemp`, não caminho |
+| 11 | já corrigido | os 7 arquivos de `apps/p2` já citam os caminhos novos (`core/prompts/prompt-templates.ts`, `core/keybindings/keybindings.ts`, `core/session/messages.ts`, `core/tools/renderers/format.ts`, `core/models/model-resolver.ts`, `core/prompts/skills.ts`) |
+| 12 | já corrigido nos docs listados | `packages/chord/docs/slice-7c.md`, `packages/coding-agent/docs/*.md`, `docs/ADR.md` (hits são prefixos de `scripts/session-core/*`, falso positivo), `docs/MEMORY.md` (`core/subagent/scratch.ts`, `core/prompts/skills.ts`), `apps/p2/docs/mcp-durable.md` e `apps/p3/docs/slices/07-models.md` sem caminho antigo |
+
+Não aplicados, com motivo:
+
+- `docs/migration/nycode-core/08-sincronizacao-upstream.md:156-163` (`CA/core/sdk.ts`, `CA/core/resource-loader.ts`,
+  `CA/core/system-prompt.ts`, `CA/core/tools/bash.ts`): o documento mede churn do **upstream** pi-mono
+  (`git log` de 2026-11-20 sobre caminhos do upstream); reescrever falsificaria o registro. Os artefatos operacionais
+  (`scripts/fork/seams.txt`, ripple 1-8) já usam os caminhos novos.
+- `docs/harness/pi-memory-cache-sota-2026-11-13.md` e `pi-travar-modelos-2026-11-14.md` (`core/sdk.js`,
+  `core/model-registry.js`): análise do **dist do upstream pi**; caminhos corretos para o objeto analisado.
+- `docs/research/2026-12-02-observabilidade-sota.md` e `plano-todo-sync-codemode-2026-11-25.md` (`core/run.ts`,
+  `core/modes.ts`): referem-se a `src/extensions/subagent/core/`, não a `src/core/` — falso positivo.
+
+Restos fora dos 12 itens, em arquivos de outras lanes (não editados; registrados para o orchestrator):
+
+- `apps/p3/plugins/prompt/folder.ts:70` cita `core/skills.ts` (atual: `core/prompts/skills.ts`).
+- `apps/p3/plugins/providers/catalog.ts:5` cita `core/remote-catalog-provider.ts` (atual: `core/providers/remote-catalog-provider.ts`).
+- `apps/p2/docs/p2-tui-port.md` cita `core/keybindings.ts`, `core/agent-session.ts`, `core/messages.ts`,
+  `core/prompt-templates.ts`, `core/settings-manager.ts`, `core/slash-commands.ts`, `core/tools/render-utils.ts`,
+  `core/key-id-schema.ts` — doc de port possivelmente histórico; decisão do dono de p2.
+- `docs/specs/0010-mcp-cliente-dual-era.md:133` cita `core/mcp-servers.ts` — spec datada (registro de época).
+- `packages/coding-agent/test/fixtures/before-compaction.jsonl` contém caminhos antigos: é captura de sessão
+  (dado de teste), não comentário; não se edita.
+
 ## Partição proposta para a fase 2
 
 Grupos de até cerca de 10k linhas, cada um com seus testes principais e os arquivos acima de 800 linhas.
@@ -396,8 +463,6 @@ Grupos de até cerca de 10k linhas, cada um com seus testes principais e os arqu
 ## O que não foi feito e por quê
 
 - Arquivos acima de 800 linhas: ficam para a fase 2 (contrato de layout).
-- Comparação final dos 10 testes: bloqueada pela lane do pacote ai (subpaths `@nycode/ai/utils/*` e
-  `@nycode/ai/api/*` sumiram). Rodar de novo os mesmos 10 arquivos depois que essa lane estabilizar.
 - `tools/file-mutation/atomic-write.ts` só é importado por `test/atomic-write-and-spill.test.ts` e duplica
   `src/utils/atomic-write.ts`: candidato a remoção na fase 2 (remover código pede aprovação, AGENTS.md).
 - `question/`, `mermaid/`, `codemode/` e `plan/` têm um único consumidor, uma extensão: proposta de mover para
@@ -424,3 +489,4 @@ Grupos de até cerca de 10k linhas, cada um com seus testes principais e os arqu
 - 2026-12-01: lote infra aplicado (37 movimentos, 208 literais em 113 arquivos); tsc sem erro causado pelos movimentos; check-ts-relative-imports exit 0; comentário de export-html/template.js:962 corrigido.
 - 2026-12-01: biome --write em core corrigiu 49 arquivos; nova execução limpa. Estrutura: 0 over-7 em core; 14 over-800 (fase 2).
 - 2026-12-01: 10 testes depois: 3 arquivos passam, 7 não carregam por '@nycode/ai/{utils/retry,api/anthropic-messages}' (lane do ai). Comparação final pendente. Relatório completo; handback incomplete por dependência externa.
+- 2026-12-05 (lane R15, fechamento): subpaths `@nycode/ai` restaurados; comparação final rodada pelos equivalentes atuais (testes reorganizados): 318/318 verdes nos 9 grupos. `session-shutdown-and-run-hardening` sozinho 3x: 30/30 verdes nas três — a falha de SIGKILL era efeito dos subpaths quebrados no filho spawnado, não defeito. 12 ripples de comentário/doc fechados: todos já corrigidos ou arquivos inexistentes; restos fora da lista registrados para o orchestrator.
