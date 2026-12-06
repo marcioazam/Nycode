@@ -5,6 +5,7 @@ import type { ImagesFunction, ImagesOptions } from "../../types/request-options.
 import { formatProviderError, normalizeProviderError } from "../../utils/errors/error-body.ts";
 import { readOpenRouterNativeFinishReason } from "../../utils/stream/openrouter-finish-reason.ts";
 import { sanitizeSurrogates } from "../../utils/text/sanitize-unicode.ts";
+import { stripTrailingSlashes } from "../../utils/text/text.ts";
 import { isRecord, postJsonRequest } from "../json-request.ts";
 import {
 	failImageResult,
@@ -29,7 +30,7 @@ export const generateImages: ImagesFunction<ImagesOptions> = async (
 	};
 
 	try {
-		const url = new URL("chat/completions", `${model.baseUrl.replace(/\/+$/u, "")}/`);
+		const url = new URL("chat/completions", `${stripTrailingSlashes(model.baseUrl)}/`);
 		const params = buildChatParams(model, context, options);
 		// Image generation is billed per completed image, so default to no automatic retries.
 		const body = await postJsonRequest("OpenRouter Images", url, model, params, {

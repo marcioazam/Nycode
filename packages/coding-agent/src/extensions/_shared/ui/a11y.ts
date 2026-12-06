@@ -38,7 +38,7 @@ export const sanitizarExibicao = (texto: string): string =>
 export const sanitizarTextoMarkdown = (texto: string): string => sanitizarExibicao(stripHiddenHtmlComments(texto));
 
 const SEQ_TERMINAL_TODAS =
-	/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|\u009d[^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)/g;
+	/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|\u009d[^\u0007\u001b\u009c\u009d]*(?:\u0007|\u001b\\|\u009c)/g;
 /** Plain text from untrusted sources: strip all terminal escape sequences (incl. SGR, OSC, DCS, C1)
  * and C0/C1/DEL, escape bidi controls, keeping only `\t` and `\n`. */
 export const sanitizarTextoPlano = (texto: string): string =>

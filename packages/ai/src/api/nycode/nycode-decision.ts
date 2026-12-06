@@ -7,6 +7,7 @@ import type {
 import type { Usage } from "../../types/messages.ts";
 import type { ClassifierFunction, ClassifierOptions } from "../../types/request-options.ts";
 import { formatProviderError, normalizeProviderError } from "../../utils/errors/error-body.ts";
+import { stripTrailingSlashes } from "../../utils/text/text.ts";
 import { isRecord, postClassifierRequest, requiredNumber } from "../classifiers/classifier-shared.ts";
 import { parseNycodeUsage } from "../json-request.ts";
 
@@ -123,7 +124,7 @@ export const classify: ClassifierFunction<NycodeDecisionOptions> = async (model,
 		if (images.length > 0 && !model.input.includes("image")) {
 			throw new Error(`${LABEL} model ${model.id} does not support image input`);
 		}
-		const url = new URL("decision", `${model.baseUrl.replace(/\/+$/u, "")}/`);
+		const url = new URL("decision", `${stripTrailingSlashes(model.baseUrl)}/`);
 		const requestBody: NycodeDecisionRequest = {
 			model: model.id,
 			context: {

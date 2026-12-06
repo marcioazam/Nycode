@@ -24,7 +24,7 @@ import { getProviderEnvValue } from "../../utils/provider-env.ts";
 import { AssistantMessageEventStream } from "../../utils/stream/event-stream.ts";
 import { SseDecoder } from "../../utils/stream/sse.ts";
 import { withEnvStreamIdleTimeout } from "../../utils/stream/stream-idle.ts";
-import { ownedSlice } from "../../utils/text/text.ts";
+import { ownedSlice, stripTrailingSlashes } from "../../utils/text/text.ts";
 
 export interface NycodeMessagesOptions extends StreamOptions {
 	reasoning?: ThinkingLevel;
@@ -411,7 +411,7 @@ export const stream: StreamFunction<"nycode-messages", NycodeMessagesOptions> = 
 			if (base.username || base.password) {
 				throw new Error(`Provider "${model.provider}" baseUrl must not embed URL credentials`);
 			}
-			const url = new URL(`${model.baseUrl.replace(/\/+$/u, "")}/messages`);
+			const url = new URL(`${stripTrailingSlashes(model.baseUrl)}/messages`);
 			if (options?.debug) {
 				url.searchParams.set("debug", "1");
 			}

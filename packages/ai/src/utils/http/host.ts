@@ -12,7 +12,9 @@ export function baseUrlHostIs(baseUrl: string, host: string): boolean {
 	} catch {
 		return false;
 	}
-	const expected = host.toLowerCase().replace(/\.+$/, "");
+	let end = host.length;
+	while (end > 0 && host[end - 1] === ".") end--; // linear: a `/\.+$/` replace is quadratic on long dot runs
+	const expected = host.slice(0, end).toLowerCase();
 	return hostname === expected || hostname.endsWith(`.${expected}`);
 }
 

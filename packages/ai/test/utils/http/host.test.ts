@@ -14,6 +14,16 @@ describe("baseUrlHostIs", () => {
 	});
 });
 
+describe("baseUrlHostIs trailing dots", () => {
+	// CodeQL js/polynomial-redos: the `/\.+$/` trim was quadratic on a long run of dots.
+	it("ignores trailing dots of the expected host in linear time", () => {
+		expect(baseUrlHostIs("https://api.example.com/v1", "api.example.com...")).toBe(true);
+		const start = performance.now();
+		expect(baseUrlHostIs("https://api.example.com/v1", `${".".repeat(200_000)}x`)).toBe(false);
+		expect(performance.now() - start).toBeLessThan(2_000);
+	});
+});
+
 describe("baseUrlHostHasLabelPrefix", () => {
 	it("matches a dotted label prefix", () => {
 		expect(baseUrlHostHasLabelPrefix("https://api.moonshot.cn/v1", "api.moonshot.")).toBe(true);

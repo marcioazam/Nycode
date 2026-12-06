@@ -3,6 +3,7 @@ import type { ImageApi, ImageModel } from "../../types/model-types.ts";
 import type { ImagesFunction, ImagesOptions } from "../../types/request-options.ts";
 import { formatProviderError, normalizeProviderError } from "../../utils/errors/error-body.ts";
 import { sanitizeSurrogates } from "../../utils/text/sanitize-unicode.ts";
+import { stripTrailingSlashes } from "../../utils/text/text.ts";
 import { isRecord, postJsonRequest } from "../json-request.ts";
 import {
 	failImageResult,
@@ -27,7 +28,7 @@ export const generateImages: ImagesFunction<ImagesOptions> = async (
 	};
 
 	try {
-		const url = new URL("images", `${model.baseUrl.replace(/\/+$/u, "")}/`);
+		const url = new URL("images", `${stripTrailingSlashes(model.baseUrl)}/`);
 		const params = buildParams(model, context, options);
 		// Image generation is billed per completed image, so default to no automatic retries.
 		const body = await postJsonRequest("OpenRouter Images", url, model, params, {

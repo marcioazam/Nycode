@@ -8,6 +8,7 @@ import { loadGitHubCopilotOAuth } from "../../auth/oauth/load.ts";
 import type { Credential } from "../../auth/types.ts";
 import { createProvider, isModelType, type Provider } from "../../models/models.ts";
 import type { ProviderClassifier } from "../../types/request-options.ts";
+import { stripTrailingSlashes } from "../../utils/text/text.ts";
 import { GITHUB_COPILOT_CLASSIFIER_MODELS, GITHUB_COPILOT_MODELS } from "../models/gateways/github-copilot.models.ts";
 
 type GitHubCopilotApi = "anthropic-messages" | "openai-completions" | "openai-responses";
@@ -20,7 +21,7 @@ type GitHubCopilotApi = "anthropic-messages" | "openai-completions" | "openai-re
 function copilotV1(classifier: ProviderClassifier): ProviderClassifier {
 	return {
 		classify: (model, context, options) =>
-			classifier.classify({ ...model, baseUrl: `${model.baseUrl.replace(/\/+$/u, "")}/v1` }, context, options),
+			classifier.classify({ ...model, baseUrl: `${stripTrailingSlashes(model.baseUrl)}/v1` }, context, options),
 	};
 }
 

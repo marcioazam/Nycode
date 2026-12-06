@@ -2,6 +2,7 @@ import type { AssistantImages, ImagesContext, ImagesOutputContent } from "../../
 import type { Usage } from "../../types/messages.ts";
 import type { ImagesFunction, ImagesOptions } from "../../types/request-options.ts";
 import { formatProviderError, normalizeProviderError } from "../../utils/errors/error-body.ts";
+import { stripTrailingSlashes } from "../../utils/text/text.ts";
 import { isRecord, parseNycodeUsage, postJsonRequest } from "../json-request.ts";
 
 /**
@@ -78,7 +79,7 @@ export const generateImages: ImagesFunction<NycodeImageOptions> = async (model, 
 		if (hasInputImages && !model.input.includes("image")) {
 			throw new Error(`${LABEL} model ${model.id} does not support image input`);
 		}
-		const url = new URL("image", `${model.baseUrl.replace(/\/+$/u, "")}/`);
+		const url = new URL("image", `${stripTrailingSlashes(model.baseUrl)}/`);
 		const wireOptions: NycodeImageRequest["options"] = {
 			...(options?.aspectRatio !== undefined ? { aspectRatio: options.aspectRatio } : {}),
 			...(options?.size !== undefined ? { size: options.size } : {}),

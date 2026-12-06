@@ -8,6 +8,7 @@
 
 import { sleep } from "../../../utils/abort/sleep.ts";
 import { getProviderEnvValue } from "../../../utils/provider-env.ts";
+import { stripTrailingSlashes } from "../../../utils/text/text.ts";
 import type { OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../../types.ts";
 import { oauthRequestSignal } from "../request-signal.ts";
 import { redactOAuthText, stringifyRedactedOAuthPayload, validateOAuthTokenResponse } from "../token-validation.ts";
@@ -50,7 +51,7 @@ function getOauthHost(): string {
 			"The Kimi Code OAuth host override must be an https URL (http only for localhost) without credentials",
 		);
 	}
-	return override.replace(/\/+$/, "");
+	return stripTrailingSlashes(override);
 }
 
 function formUrlEncode(fields: Record<string, string>): string {

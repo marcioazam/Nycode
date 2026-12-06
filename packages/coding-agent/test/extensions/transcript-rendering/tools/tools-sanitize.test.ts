@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { sanitizeInline } from "../../../../src/core/tools/renderers/format.ts";
 import { ansiPlain, ctx, plain, result, theme, wrapped } from "./tool-render-fixtures.ts";
 
 // U02-EXT37-001/002: the grep/find pattern and folder and the edit folder come from the model's arguments; the header
@@ -38,4 +39,11 @@ test("U02-EXT37-008: linha de erro das ferramentas sem sequências de terminal",
 			.join("\n");
 		assert.ok(!out.includes("]52;") && !out.includes("\x1b[2J"), `${name}: ${JSON.stringify(out)}`);
 	}
+});
+
+// CodeQL js/polynomial-redos on the C1 string branch: a long run of unterminated C1 introducers was quadratic.
+test("sanitizeInline tira uma sequência longa de introdutores C1 sem terminador em tempo linear", () => {
+	const start = performance.now();
+	assert.equal(sanitizeInline(`a${"\u0090".repeat(200_000)}b`), "ab");
+	assert.ok(performance.now() - start < 2_000);
 });

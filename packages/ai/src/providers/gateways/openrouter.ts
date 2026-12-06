@@ -13,6 +13,7 @@ import {
 	readBoundedResponseJson,
 } from "../../utils/errors/error-body.ts";
 import { isModelType } from "../../utils/model-operations.ts";
+import { stripTrailingSlashes } from "../../utils/text/text.ts";
 import {
 	OPENROUTER_CLASSIFIER_MODELS,
 	OPENROUTER_IMAGE_MODELS,
@@ -37,7 +38,7 @@ export async function personalizeOpenRouterCatalog(
 ): Promise<readonly AnyModel[]> {
 	const key = context.credential?.type === "oauth" ? context.credential.access : context.credential?.key;
 	if (!key) return catalog;
-	const response = await fetch(`${(context.baseUrl ?? OPENROUTER_BASE_URL).replace(/\/+$/, "")}/models/user`, {
+	const response = await fetch(`${stripTrailingSlashes(context.baseUrl ?? OPENROUTER_BASE_URL)}/models/user`, {
 		headers: { accept: "application/json", authorization: `Bearer ${key}` },
 		signal: AbortSignal.any([context.signal, AbortSignal.timeout(OPENROUTER_USER_MODELS_TIMEOUT_MS)]),
 	});

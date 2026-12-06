@@ -5,7 +5,7 @@ import {
 	readBoundedErrorResponse,
 	readBoundedResponseJson,
 } from "../../utils/errors/error-body.ts";
-import { ownedSlice } from "../../utils/text/text.ts";
+import { ownedSlice, stripTrailingSlashes } from "../../utils/text/text.ts";
 import type { ThinkingLevelMap } from "../models/model-schema.ts";
 
 const RADIUS_CONFIG_TIMEOUT_MS = 15_000;
@@ -111,7 +111,7 @@ function sanitizeRadiusGatewayConfig(config: unknown): RadiusGatewayConfig | und
 
 export function normalizeRadiusGatewayUrl(value: string): string {
 	const withScheme = /^https?:\/\//iu.test(value) ? value : `https://${value}`;
-	return withScheme.replace(/\/+$/u, "");
+	return stripTrailingSlashes(withScheme);
 }
 
 /** Normalize a configured gateway origin; there is no default, so a missing one is an error naming the variable. */

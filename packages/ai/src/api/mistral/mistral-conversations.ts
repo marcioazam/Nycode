@@ -7,6 +7,7 @@ import { readBoundedErrorResponse, safeJsonStringify, truncateErrorText } from "
 import { headersToRecord } from "../../utils/http/headers.ts";
 import { AssistantMessageEventStream } from "../../utils/stream/event-stream.ts";
 import { withEnvStreamIdleTimeout } from "../../utils/stream/stream-idle.ts";
+import { stripTrailingSlashes } from "../../utils/text/text.ts";
 import { resolveTranscript } from "../../utils/transcript.ts";
 import { buildBaseOptions } from "../simple-options.ts";
 import { transformMessages } from "../transform-messages.ts";
@@ -172,7 +173,7 @@ async function requestMistralStream(
 	options?: MistralOptions,
 ): Promise<AsyncIterable<MistralCompletionEvent>> {
 	const baseUrl = new URL(model.baseUrl);
-	baseUrl.pathname = `${baseUrl.pathname.replace(/\/+$/u, "")}/`;
+	baseUrl.pathname = `${stripTrailingSlashes(baseUrl.pathname)}/`;
 	const url = new URL("v1/chat/completions", baseUrl);
 	const headers = buildMistralHeaders(model, apiKey, options);
 	// The timeout covers only the wait for response headers. Long streams (e.g. extended thinking)

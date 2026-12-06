@@ -64,3 +64,10 @@ test("property: sanitizarTextoPlano nunca deixa ESC, controles C0/C1 (exceto tab
 		{ numRuns: 80 },
 	);
 });
+
+// CodeQL js/polynomial-redos on the OSC-in-C1 branch: a long run of unterminated U+009D was quadratic.
+test("uma sequência longa de U+009D sem terminador some em tempo linear", () => {
+	const start = performance.now();
+	assert.equal(sanitizarTextoPlano(`a${"\u009d".repeat(200_000)}b`), "ab");
+	assert.ok(performance.now() - start < 2_000);
+});
