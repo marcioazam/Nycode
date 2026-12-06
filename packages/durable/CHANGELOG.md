@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- The `edit` tool names the lines of duplicate matches and advises re-reading on a miss, and its result diff is windowed around the edits instead of diffing the whole file twice after the write
 - A task whose checkpoint names a phase its definition does not have faults with `Task <kind> has no phase "<phase>"` instead of a `TypeError` (or running an inherited `Object.prototype` method)
 - A registry listener that throws no longer keeps the other listeners (other Harnesses' schedulers) from being woken; the install or uninstall is published and the failure is thrown after every listener ran
 - `edit` refuses files that are not valid UTF-8 or contain null bytes instead of rewriting them with replacement characters, and refuses a link to a device or FIFO

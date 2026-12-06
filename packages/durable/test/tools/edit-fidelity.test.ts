@@ -7,6 +7,7 @@ import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
 import { describe, expect, it } from "vitest";
 import { type ExecutionEnv, getOrThrow } from "../../src/env/index.ts";
 import type { NodeExecutionEnv } from "../../src/env/node.ts";
+import { generateDiffString, generateEditDiff } from "../../src/tools/file-operations/edit-diff.ts";
 import { createEditTool } from "../../src/tools/index.ts";
 import { createEnv, run } from "./tools-test-support.ts";
 
@@ -118,5 +119,66 @@ describe("edit keeps what it does not edit", () => {
 			"Could not edit file: grows.txt. It changed while it was read.",
 		);
 		expect(await text(env, "grows.txt")).toBe("one\ntwo\nmore\n");
+	});
+});
+
+describe("edit errors say what the model needs to retry", () => {
+	it("names the lines of the duplicate occurrences", async () => {
+		const env = createEnv();
+		getOrThrow(await env.writeFile("dup.txt", "a\nx\nb\nc\nx\nd\n", BACKGROUND_CONTEXT));
+		await expect(edit(env, "dup.txt", [{ oldText: "x", newText: "y" }])).rejects.toThrow(
+			"Found 2 occurrences of the text in dup.txt (at lines 2, 5). The text must be unique. Include surrounding lines in oldText to match uniquely.",
+		);
+	});
+
+	it("advises re-reading the file when the text is not found", async () => {
+		const env = createEnv();
+		getOrThrow(await env.writeFile("miss.txt", "one\ntwo\n", BACKGROUND_CONTEXT));
+		await expect(edit(env, "miss.txt", [{ oldText: "three", newText: "3" }])).rejects.toThrow(
+			"Re-read the relevant line range with the read tool before retrying.",
+		);
+	});
+});
+
+describe("edit diff details come from a diff windowed around the replacements", () => {
+	it("reports the diff, patch and first changed line of one edit in the middle of a file", async () => {
+		const env = createEnv();
+		const lines = Array.from({ length: 100 }, (_, i) => `line ${String(i + 1).padStart(3, "0")}`);
+		getOrThrow(await env.writeFile("big.txt", `${lines.join("\n")}\n`, BACKGROUND_CONTEXT));
+		const result = await edit(env, "big.txt", [{ oldText: "line 050", newText: "line fifty" }]);
+		const details = result.details as { diff: string; patch: string; firstChangedLine?: number };
+		expect(details.firstChangedLine).toBe(50);
+		expect(details.diff).toContain("- 50 line 050");
+		expect(details.diff).toContain("+ 50 line fifty");
+		expect(details.patch).toContain("-line 050");
+		expect(details.patch).toContain("+line fifty");
+	});
+
+	it("numbers the hunks of two distant edits in the original and the new file", async () => {
+		const env = createEnv();
+		const lines = Array.from({ length: 200 }, (_, i) => `line ${String(i + 1).padStart(3, "0")}`);
+		getOrThrow(await env.writeFile("far.txt", `${lines.join("\n")}\n`, BACKGROUND_CONTEXT));
+		const result = await edit(env, "far.txt", [
+			{ oldText: "line 010", newText: "line ten" },
+			{ oldText: "line 190", newText: "line one-ninety" },
+		]);
+		const details = result.details as { diff: string; patch: string; firstChangedLine?: number };
+		expect(details.firstChangedLine).toBe(10);
+		expect(details.diff).toContain("-190 line 190");
+		expect(details.diff).toContain("+190 line one-ninety");
+		const hunks = details.patch.match(/^@@ -\d+,\d+ \+\d+,\d+ @@/gm) ?? [];
+		expect(hunks.length).toBe(2);
+	});
+
+	it("matches the whole-file diff of generateDiffString on a small file (generateEditDiff)", () => {
+		const base = "alpha\nbeta\ngamma\ndelta\nepsilon\nzeta\n";
+		const replacements = [{ matchIndex: base.indexOf("gamma"), matchLength: "gamma".length, newText: "GAMMA" }];
+		const next = base.replace("gamma", "GAMMA");
+		const windowed = generateEditDiff("small.txt", base, next, replacements);
+		const whole = generateDiffString(base, next);
+		expect(windowed.diff).toBe(whole.diff);
+		expect(windowed.firstChangedLine).toBe(3);
+		expect(windowed.patch).toContain("-gamma");
+		expect(windowed.patch).toContain("+GAMMA");
 	});
 });

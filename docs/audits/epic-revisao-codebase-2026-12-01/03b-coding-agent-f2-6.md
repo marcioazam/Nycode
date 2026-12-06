@@ -63,7 +63,7 @@ Caminhos próprios (sob `packages/coding-agent/src/modes/interactive/components/
 | U03-F26-039 | baixa | `test/.../login/oauth-selector.test.ts:77` | `status: undefined` em propriedade opcional (`exactOptionalPropertyTypes`) | chave omitida (mesmo efeito em tempo de execução, mesmo caso coberto) | corrigido |
 | U03-F26-040 | baixa | `test/.../model-selectors/model-selector.test.ts` ("follows the selected model...") | `{ ...snapshot[0], id }` com índice sem checagem | desestruturação com erro explícito se faltar modelo | corrigido |
 | U03-F26-041 | baixa | `test/.../model-selectors/scoped-models-selector.test.ts:42,67,182` | `harness.models[0].provider` (e `harness!`) sem checagem | acessor `firstProvider` que lança erro explícito | corrigido |
-| U03-F26-042 | info | `session-selector.ts` (`enterRenameMode`) e `session-selector-rename.test.ts:107` | o campo de renomear abre com o nome atual e o cursor no início: digitar "X" sobre "Old" dá "XOld" (o teste fixa isso) | é escolha de UI (cursor no fim ou texto selecionado seria o usual); não alterado, registrado para o dono | aberto (dono) |
+| U03-F26-042 | info | `session-selector.ts` (`enterRenameMode`) e `session-selector-rename.test.ts:107` | o campo de renomear abre com o nome atual e o cursor no início: digitar "X" sobre "Old" dá "XOld" (o teste fixa isso) | é escolha de UI (cursor no fim ou texto selecionado seria o usual); não alterado, registrado para o dono | decisão do dono (posição do cursor ao renomear) |
 | U03-F26-043 | info | `model-selector.test.ts` ("uses the configured save binding") | suspeita: o teste não chama `dispose()` e o timer de 15 s do refresh vazaria | falsificada: o caminho de salvar chama `this.dispose()` antes do callback | falsificado |
 
 ## TDD

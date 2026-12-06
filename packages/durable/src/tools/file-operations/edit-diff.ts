@@ -5,10 +5,11 @@
  * neither package may depend on the other: durable is platform-neutral (this module runs in workerd and
  * browsers) and the coding-agent original imports Node `fs` modules and the TUI diff preview. Extracting a
  * shared package is an owner decision not yet taken. The divergence, beyond the shared matching core: this
- * copy has no `replaceAll` in its `Edit` contract, no `missHint` not-found hints, no occurrence line numbers
- * and no `computeEditsDiff` with encoding detection (UTF-16 decoding); durable's `edit` instead rejects input
- * that is not valid UTF-8. Fixes to the shared core (`normalizeToLF`, `applyReplacementsToOriginal`, the fuzzy
- * matching of `applyEditsToNormalizedContent`) must be mirrored in both files.
+ * copy has no `replaceAll` in its `Edit` contract, no `missHint` not-found hints (an opt-in experiment even
+ * in the coding-agent) and no `computeEditsDiff` with encoding detection (UTF-16 decoding); durable's `edit`
+ * instead rejects input that is not valid UTF-8. Fixes to the shared core (`normalizeToLF`,
+ * `applyReplacementsToOriginal`, the fuzzy matching of `applyEditsToNormalizedContent`, the windowed
+ * `generateEditDiff`) must be mirrored in both files.
  */
 
 import * as Diff from "diff";
@@ -251,22 +252,47 @@ export function stripBom(content: string): { bom: string; text: string } {
 function getNotFoundError(path: string, editIndex: number, totalEdits: number): Error {
 	if (totalEdits === 1) {
 		return new Error(
-			`Could not find the exact text in ${path}. The old text must match exactly including all whitespace and newlines.`,
+			`Could not find the exact text in ${path}. The old text must match exactly including all whitespace and newlines. Re-read the relevant line range with the read tool before retrying.`,
 		);
 	}
 	return new Error(
-		`Could not find edits[${editIndex}] in ${path}. The oldText must match exactly including all whitespace and newlines.`,
+		`Could not find edits[${editIndex}] in ${path}. The oldText must match exactly including all whitespace and newlines. Re-read the relevant line range with the read tool before retrying.`,
 	);
 }
 
-function getDuplicateError(path: string, editIndex: number, totalEdits: number, occurrences: number): Error {
+const MAX_DUPLICATE_LINES_SHOWN = 10;
+
+function getOccurrenceLineNumbers(content: string, offsets: readonly number[]): number[] {
+	const lines: number[] = [];
+	let lineNum = 1;
+	let lastOffset = 0;
+	const limit = Math.min(offsets.length, MAX_DUPLICATE_LINES_SHOWN);
+	for (let i = 0; i < limit; i++) {
+		const idx = offsets[i];
+		if (idx === undefined) throw new Error("edit occurrence index out of bounds");
+		lineNum += countLineFeeds(content, lastOffset, idx);
+		lastOffset = idx;
+		lines.push(lineNum);
+	}
+	return lines;
+}
+
+function getDuplicateError(
+	path: string,
+	editIndex: number,
+	totalEdits: number,
+	occurrences: number,
+	lines: readonly number[],
+): Error {
+	const lineHint =
+		lines.length > 0 ? ` (at lines ${lines.join(", ")}${occurrences > lines.length ? ", ..." : ""})` : "";
 	if (totalEdits === 1) {
 		return new Error(
-			`Found ${occurrences} occurrences of the text in ${path}. The text must be unique. Please provide more context to make it unique.`,
+			`Found ${occurrences} occurrences of the text in ${path}${lineHint}. The text must be unique. Include surrounding lines in oldText to match uniquely.`,
 		);
 	}
 	return new Error(
-		`Found ${occurrences} occurrences of edits[${editIndex}] in ${path}. Each oldText must be unique. Please provide more context to make it unique.`,
+		`Found ${occurrences} occurrences of edits[${editIndex}] in ${path}${lineHint}. Each oldText must be unique. Include surrounding lines in oldText to match uniquely.`,
 	);
 }
 
@@ -338,7 +364,13 @@ export function applyEditsToNormalizedContent(
 		const [exactIndex] = exactHits;
 		if (exactIndex !== undefined) {
 			if (exactHits.length > 1) {
-				throw getDuplicateError(path, i, normalizedEdits.length, exactHits.length);
+				throw getDuplicateError(
+					path,
+					i,
+					normalizedEdits.length,
+					exactHits.length,
+					getOccurrenceLineNumbers(normalizedContent, exactHits),
+				);
 			}
 			exactMatched.push({
 				editIndex: i,
@@ -360,7 +392,13 @@ export function applyEditsToNormalizedContent(
 			throw getNotFoundError(path, i, normalizedEdits.length);
 		}
 		if (fuzzyHits.length > 1) {
-			throw getDuplicateError(path, i, normalizedEdits.length, fuzzyHits.length);
+			throw getDuplicateError(
+				path,
+				i,
+				normalizedEdits.length,
+				fuzzyHits.length,
+				getOccurrenceLineNumbers(getFuzzyContent(), fuzzyHits),
+			);
 		}
 		fuzzyMatched.push({
 			editIndex: i,
@@ -406,16 +444,42 @@ export function generateDiffString(
 	newContent: string,
 	contextLines = 4,
 ): { diff: string; firstChangedLine: number | undefined } {
-	const parts = Diff.diffLines(oldContent, newContent);
+	const lineNumWidth = String(Math.max(countLines(oldContent), countLines(newContent))).length;
+	const { output, firstChangedLine } = formatDisplayDiff(
+		Diff.diffLines(oldContent, newContent),
+		1,
+		1,
+		lineNumWidth,
+		contextLines,
+	);
+	return { diff: output.join("\n"), firstChangedLine };
+}
+
+/** Number of lines as `text.split("\n").length` counts them, without building the array. */
+function countLines(text: string): number {
+	return countLineFeeds(text, 0, text.length) + 1;
+}
+
+function countLineFeeds(text: string, start: number, end: number): number {
+	let count = 0;
+	for (let index = text.indexOf("\n", start); index !== -1 && index < end; index = text.indexOf("\n", index + 1)) {
+		count++;
+	}
+	return count;
+}
+
+/** Format jsdiff line parts as display diff lines, numbering from the given 1-based old and new lines. */
+function formatDisplayDiff(
+	parts: Diff.ChangeObject<string>[],
+	oldStartLine: number,
+	newStartLine: number,
+	lineNumWidth: number,
+	contextLines: number,
+): { output: string[]; firstChangedLine: number | undefined } {
 	const output: string[] = [];
 
-	const oldLines = oldContent.split("\n");
-	const newLines = newContent.split("\n");
-	const maxLineNum = Math.max(oldLines.length, newLines.length);
-	const lineNumWidth = String(maxLineNum).length;
-
-	let oldLineNum = 1;
-	let newLineNum = 1;
+	let oldLineNum = oldStartLine;
+	let newLineNum = newStartLine;
 	let lastWasChange = false;
 	let firstChangedLine: number | undefined;
 
@@ -523,5 +587,124 @@ export function generateDiffString(
 		}
 	}
 
-	return { diff: output.join("\n"), firstChangedLine };
+	return { output, firstChangedLine };
+}
+
+/** Display diff and unified patch of an edit, as returned in the edit tool's details. */
+export interface EditDiff {
+	diff: string;
+	patch: string;
+	/** Absent when the edit changes no line. Stored in the tool result details, so the key stays absent, not `undefined`. */
+	firstChangedLine?: number;
+}
+
+/**
+ * Unchanged lines diffed on each side of a replacement. Well above the 4 context lines shown, so jsdiff
+ * aligns a change within its window as it would over the whole file.
+ */
+const DIFF_WINDOW_MARGIN_LINES = 32;
+
+/**
+ * Diff an edit only around its replacements, so time and memory follow the size of the change instead of
+ * the file. The result matches generateDiffString and generateUnifiedPatch over the whole contents, except
+ * that jsdiff may align runs of repeated lines differently within a window.
+ */
+export function generateEditDiff(
+	path: string,
+	baseContent: string,
+	newContent: string,
+	replacements: TextReplacement[],
+	contextLines = 4,
+): EditDiff {
+	const lineNumWidth = String(Math.max(countLines(baseContent), countLines(newContent))).length;
+	const skipMarker = ` ${"".padStart(lineNumWidth, " ")} ...`;
+	const output: string[] = [];
+	const hunks: Diff.StructuredPatchHunk[] = [];
+	let firstChangedLine: number | undefined;
+	for (const window of getDiffWindows(baseContent, replacements)) {
+		const oldText = baseContent.slice(window.oldStart, window.oldEnd);
+		const newText = newContent.slice(window.newStart, window.newEnd);
+		const shown = formatDisplayDiff(
+			Diff.diffLines(oldText, newText),
+			window.oldLine + 1,
+			window.newLine + 1,
+			lineNumWidth,
+			contextLines,
+		);
+		firstChangedLine ??= shown.firstChangedLine;
+		// Both windows around a run of unchanged lines mark it as skipped; the whole-file diff shows one marker.
+		if (output.at(-1) === skipMarker && shown.output[0] === skipMarker) shown.output.shift();
+		// A loop, not push(...lines): spreading a replacement of many lines overflows the call stack.
+		for (const line of shown.output) output.push(line);
+		const patch = Diff.structuredPatch(path, path, oldText, newText, undefined, undefined, { context: contextLines });
+		for (const hunk of patch.hunks) {
+			hunks.push({ ...hunk, oldStart: hunk.oldStart + window.oldLine, newStart: hunk.newStart + window.newLine });
+		}
+	}
+	const patch = Diff.formatPatch(
+		{ oldFileName: path, newFileName: path, oldHeader: undefined, newHeader: undefined, hunks },
+		Diff.FILE_HEADERS_ONLY,
+	);
+	return { diff: output.join("\n"), patch, ...(firstChangedLine === undefined ? {} : { firstChangedLine }) };
+}
+
+/** Matching ranges of the old and new contents around one or more replacements: offsets and 0-based first lines. */
+interface DiffWindow {
+	oldStart: number;
+	oldEnd: number;
+	oldLine: number;
+	newStart: number;
+	newEnd: number;
+	newLine: number;
+}
+
+/** Start of the line that contains `offset`. */
+function lineStartBefore(text: string, offset: number): number {
+	// lastIndexOf treats a negative position as 0 and would find a line feed at offset 0.
+	return offset === 0 ? 0 : text.lastIndexOf("\n", offset - 1) + 1;
+}
+
+/** Whole-line windows with margin around the replacements, which are sorted and disjoint; overlapping windows merge. */
+function getDiffWindows(baseContent: string, replacements: TextReplacement[]): DiffWindow[] {
+	const windows: DiffWindow[] = [];
+	// Offset and line deltas of the replacements before the current one, and a line-counting cursor.
+	let offsetDelta = 0;
+	let lineDelta = 0;
+	let cursorOffset = 0;
+	let cursorLine = 0;
+	for (const replacement of replacements) {
+		const matchEnd = replacement.matchIndex + replacement.matchLength;
+		let start = lineStartBefore(baseContent, replacement.matchIndex);
+		for (let i = 0; i < DIFF_WINDOW_MARGIN_LINES && start > 0; i++) {
+			start = lineStartBefore(baseContent, start - 1);
+		}
+		let end = matchEnd;
+		for (let i = 0; i <= DIFF_WINDOW_MARGIN_LINES && end < baseContent.length; i++) {
+			const lineFeed = baseContent.indexOf("\n", i === 0 ? Math.max(matchEnd - 1, replacement.matchIndex) : end);
+			end = lineFeed === -1 ? baseContent.length : lineFeed + 1;
+		}
+		const replacementOffsetDelta = replacement.newText.length - replacement.matchLength;
+		const replacementLineDelta =
+			countLineFeeds(replacement.newText, 0, replacement.newText.length) -
+			countLineFeeds(baseContent, replacement.matchIndex, matchEnd);
+		const previous = windows.at(-1);
+		if (previous && start <= previous.oldEnd) {
+			previous.oldEnd = Math.max(previous.oldEnd, end);
+			previous.newEnd = previous.oldEnd + offsetDelta + replacementOffsetDelta;
+		} else {
+			cursorLine += countLineFeeds(baseContent, cursorOffset, start);
+			cursorOffset = start;
+			windows.push({
+				oldStart: start,
+				oldEnd: end,
+				oldLine: cursorLine,
+				newStart: start + offsetDelta,
+				newEnd: end + offsetDelta + replacementOffsetDelta,
+				newLine: cursorLine + lineDelta,
+			});
+		}
+		offsetDelta += replacementOffsetDelta;
+		lineDelta += replacementLineDelta;
+	}
+	return windows;
 }

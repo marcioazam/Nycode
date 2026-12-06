@@ -105,7 +105,7 @@ Lane F2-F, fase 2 de `packages/ai`. Base: árvore compartilhada com as outras la
 | U06-F2F-013 | baixa | utils/**, 2 testes | 38 erros da checagem estrita (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`). | Ver "Tipagem estrita". | corrigido (não medido) |
 | U06-F2F-014 | baixa | test/utils (abort, diagnostics, string-enum, jwt) | Sem teste: `combineAbortSignals`, `raceWithAbortSignal`, `sleep`, `operationSignal`, `diagnostics.ts`, `StringEnum` e a rejeição de padding no decodificador JWT. | Arquivos de teste novos. | corrigido |
 | U06-F2F-015 | baixa | test/utils/retry/request-budgets-and-stream-resilience.test.ts | Arquivo catch-all (idle, replay, leaked-thinking, retry-after, prewarm, orçamento de imagem). | Três grupos extraídos (ver "Estrutura"). Prewarm e `enforceProviderImageBudget` ficam: pertencem a F2-E. | corrigido em parte |
-| U06-F2F-016 | média | src/utils/retry/stream-replay-retry.ts + src/leak-heal-stream.ts | Se `produceStream` lança, ou a fonte termina sem `done`/`error`, a IIFE assíncrona deixa rejeição não tratada e `out` nunca completa: `result()` pendura. Exige decisão do dono: qual `AssistantMessage` sintética emitir (não há modelo disponível ali). | Não corrigido. | aberto |
+| U06-F2F-016 | média | src/utils/retry/stream-replay-retry.ts + src/models/leak-heal-stream.ts | Se `produceStream` lança, ou a fonte termina sem `done`/`error`, a IIFE assíncrona deixa rejeição não tratada e `out` nunca completa: `result()` pendura. | Decisão do orquestrador aplicada (padrão dos adaptadores): o `try`/`catch` da IIFE converte a falha em `createFailureMessage` (`src/utils/retry/stream-replay-retry.ts:48-71`; stopReason `error`, ou `aborted` com o sinal abortado; identidade do `model` da opção, da última mensagem streamada ou `"unknown"`) e a fonte sem `done`/`error` vira o erro `"Stream ended without a done or error event"`, retentável antes do conteúdo. O stream sempre termina com evento `error`/`done`; `leak-heal-stream.ts` só repassa eventos de um stream agora garantidamente terminal. Vermelho observado (2026-12-05): os dois testes estouram o timeout de 30 s com rejeição não tratada. Testes: stream-replay-retry.test.ts > "ends with an error message when produceStream throws", "ends with an error message when the stream stops without a done or error event". | corrigido |
 | U06-F2F-017 | info | identity.ts, usage/openrouter-cost.ts | `includes("openrouter.ai")` parece largo, mas o teste existente exige atribuição para base URL legada que não é URL (`not-a-url-openrouter.ai`); só cabeçalhos não secretos. | Mantido. | refutado |
 
 ## TDD
@@ -127,6 +127,7 @@ Regra do dono: nada foi executado. "Vermelho esperado" é o que a asserção dar
 | 011 | string-enum.test.ts > "keeps an empty-string default" | a propriedade `default` não existe |
 | 012, 013 | cobertos pelos testes acima e pela checagem estrita (a executar na gate) | sem teste dedicado: refatoração sem mudança de comportamento |
 | 014 | abort.test.ts, diagnostics.test.ts, string-enum.test.ts, oauth/jwt-padding.test.ts | testes de caracterização: passam antes e depois, exceto "omits fields the error does not have" e "creates a diagnostic without a details property", que exigem as propriedades ausentes (antes eram `undefined`) |
+| 016 | retry/stream-replay-retry.test.ts > "ends with an error message when produceStream throws" e "ends with an error message when the stream stops without a done or error event" | vermelho observado (2026-12-05): os dois estouram o timeout de 30 s (`result()` pendura) com rejeição não tratada (`Error: boom`; `TypeError: Cannot read properties of undefined (reading 'type')`); verde com a correção |
 
 Contagem de `it(` na divisão de request-budgets: 14 antes (8 ficam, 2 stream-idle, 2 replay, 2 leaked-thinking), 14 depois, nomes idênticos.
 
@@ -190,7 +191,7 @@ Testes lidos só em parte (nomes dos casos e trechos): `overflow.test.ts`, `erro
 | --- | --- | --- | --- |
 | packages/ai/package.json | `fast-check` não declarado (resolve por içamento de outro workspace, v4.11.0) | declarar como devDependency exata | permite os testes de propriedade listados abaixo; não escrevi nenhum para não depender de pacote não declarado |
 | packages/ai/test/utils/retry/request-budgets-and-stream-resilience.test.ts (grupos "prewarm maxTokens:0" e "enforceProviderImageBudget") | testes de `src/api/simple-options.ts` e `src/api/transform-messages.ts` em arquivo de retry | mover para a pasta de teste de F2-E | pertencem às áreas de F2-E |
-| packages/ai/src/utils/retry/stream-replay-retry.ts e src/leak-heal-stream.ts | `withReplaySafeStreamRetry` pendura se `produceStream` lança ou a fonte acaba sem `done`/`error` | decidir a mensagem sintética de erro e fechar `out` | U06-F2F-016; precisa de decisão do dono |
+| packages/ai/src/utils/retry/stream-replay-retry.ts e src/models/leak-heal-stream.ts | `withReplaySafeStreamRetry` pendura se `produceStream` lança ou a fonte acaba sem `done`/`error` | corrigido na integração: mensagem sintética de erro fecha o stream (ver U06-F2F-016 nos Achados) | U06-F2F-016 |
 | packages/ai/test/auth/oauth/jwt-and-oauth-validation.test.ts (F2-G) | só `"abcde"` no decodificador JWT | pode apontar para `test/utils/oauth/jwt-padding.test.ts` | cobertura de padding agora vive em utils |
 
 ## Candidatos a teste de propriedade
@@ -230,7 +231,6 @@ Nenhum doc de `/docs` descreve esses utilitários. Se `docs/MEMORY.md` ou o ADR 
 ## O que não foi feito e por quê
 
 - **Nada foi executado** (regra do dono): nem testes, `tsc`, build, cobertura nem o scanner de estrutura. Tipagem estrita "depois = 0" é expectativa, não medição. Vermelhos do TDD são esperados por leitura, não observados. Cobertura de 80% por arquivo não medida.
-- **U06-F2F-016** (pendura de `withReplaySafeStreamRetry`): não corrigido; falta decidir a `AssistantMessage` sintética (sem modelo disponível ali). Chamador opt-in: `src/leak-heal-stream.ts`.
 - Testes de propriedade: não escritos (`fast-check` não declarado em `packages/ai`); candidatos acima.
 - Renomear `request-budgets-and-stream-resilience.test.ts`: não feito.
 - Duplicações mantidas por serem contratos diferentes: `withCauseDetail` de `error-body.ts` vs `models-error.ts`; `safeJsonStringify` de `estimate.ts` vs `error-body.ts`; `isProviderError` usa `in` (fronteira de confiança); `?? {}` em `toolcall_end` de `stream-replay-retry.ts` (eventos de provedores arbitrários); `"messages" in context` em `estimateContextTokens` (array vs objeto); `hasToolRedefinitions` (`@deprecated`, export público).

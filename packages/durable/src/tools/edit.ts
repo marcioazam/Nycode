@@ -8,8 +8,7 @@ import {
 	applyEditsToNormalizedContent,
 	applyReplacementsToOriginal,
 	type Edit,
-	generateDiffString,
-	generateUnifiedPatch,
+	generateEditDiff,
 	normalizeToLF,
 	stripBom,
 } from "./file-operations/edit-diff.ts";
@@ -178,14 +177,9 @@ export function createEditTool(): ToolRegistration<typeof editSchema, EditToolDe
 					if (!writeResult.ok) throw editAccessError(path, writeResult.error);
 					if (context.abortSignal?.aborted) throw new Error("Operation aborted");
 
-					const diffResult = generateDiffString(baseContent, newContent);
-					const details: EditToolDetails = {
-						diff: diffResult.diff,
-						patch: generateUnifiedPatch(path, baseContent, newContent),
-						...(diffResult.firstChangedLine === undefined
-							? {}
-							: { firstChangedLine: diffResult.firstChangedLine }),
-					};
+					// The diff runs only around the replacements: diffing the whole file after the write could
+					// run out of memory on a large file and fail an edit that already happened.
+					const details: EditToolDetails = generateEditDiff(path, baseContent, newContent, replacements);
 					return {
 						output: [{ type: "text", text: `Successfully replaced ${edits.length} block(s) in ${path}.` }],
 						details,

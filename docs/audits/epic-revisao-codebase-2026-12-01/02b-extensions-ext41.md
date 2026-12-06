@@ -43,34 +43,34 @@
 | `packages/coding-agent/src/modes/interactive/components/tool-output/diff.ts` | 170 | sim | — |
 | `packages/coding-agent/src/modes/interactive/components/tool-output/tool-execution.ts` | 429 | sim | U02-EXT41-004, U02-EXT41-005 |
 | `packages/coding-agent/src/modes/interactive/components/tool-output/visual-truncate.ts` | 101 | sim | — |
-| `packages/coding-agent/test/modes/interactive/components/messages/assistant-message.test.ts` | 397 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/messages/collapsible-message-components.test.ts` | 158 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/messages/custom-message.test.ts` | 102 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/messages/extension-keybinding-hints.test.ts` | 82 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/messages/user-message.test.ts` | 88 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/session-selectors/session-selector/delete-session-file.test.ts` | 36 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/session-selectors/session-selector-path-delete.test.ts` | 406 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/session-selectors/session-selector-rename-error.test.ts` | 160 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/session-selectors/session-selector-rename.test.ts` | 164 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/session-selectors/session-selector-search.test.ts` | 320 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/session-selectors/session-selector-selection.test.ts` | 91 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/session-selectors/session-selector/session-display.test.ts` | 54 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/session-selectors/session-selector/session-tree.test.ts` | 51 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/session-selectors/tree-selector-test-support.ts` | 126 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/session-selectors/tree-selector.test.ts` | 747 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/session-selectors/tree-selector/tree-display.test.ts` | 57 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/session-selectors/user-message-selector/message-display.test.ts` | 25 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/settings/config-selector/resource-display.test.ts` | 50 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/settings/config-selector.test.ts` | 142 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/settings/settings-selector/model-labels.test.ts` | 46 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/settings/settings-selector.test.ts` | 241 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/settings/settings-submenu.test.ts` | 81 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/tool-output/bash-execution-width.test.ts` | 128 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/tool-output/code-highlighter.test.ts` | 72 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/tool-output/diff.test.ts` | 71 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/tool-output/output-pad.test.ts` | 94 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/tool-output/tool-execution.test.ts` | 778 | pendente | — |
-| `packages/coding-agent/test/modes/interactive/components/tool-output/visual-truncate.test.ts` | 43 | pendente | — |
+| `packages/coding-agent/test/modes/interactive/components/messages/assistant-message.test.ts` | 397 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/messages/collapsible-message-components.test.ts` | 158 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/messages/custom-message.test.ts` | 102 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/messages/extension-keybinding-hints.test.ts` | 82 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/messages/user-message.test.ts` | 88 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/session-selectors/session-selector/delete-session-file.test.ts` | 36 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/session-selectors/session-selector-path-delete.test.ts` | 406 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/session-selectors/session-selector-rename-error.test.ts` | 160 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/session-selectors/session-selector-rename.test.ts` | 164 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/session-selectors/session-selector-search.test.ts` | 320 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/session-selectors/session-selector-selection.test.ts` | 91 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/session-selectors/session-selector/session-display.test.ts` | 54 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/session-selectors/session-selector/session-tree.test.ts` | 51 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/session-selectors/tree-selector-test-support.ts` | 126 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/session-selectors/tree-selector.test.ts` | 747 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/session-selectors/tree-selector/tree-display.test.ts` | 57 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/session-selectors/user-message-selector/message-display.test.ts` | 25 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/settings/config-selector/resource-display.test.ts` | 50 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/settings/config-selector.test.ts` | 142 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/settings/settings-selector/model-labels.test.ts` | 46 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/settings/settings-selector.test.ts` | 241 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/settings/settings-submenu.test.ts` | 81 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/tool-output/bash-execution-width.test.ts` | 128 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/tool-output/code-highlighter.test.ts` | 72 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/tool-output/diff.test.ts` | 71 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/tool-output/output-pad.test.ts` | 94 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/tool-output/tool-execution.test.ts` | 778 | sim | — |
+| `packages/coding-agent/test/modes/interactive/components/tool-output/visual-truncate.test.ts` | 43 | sim | — |
 
 ## Achados
 
@@ -93,10 +93,11 @@ Vermelho observado pelo orquestrador (2026-12-05) com os 7 fontes revertidos par
 
 - 2026-12-05: inventário dos 64 arquivos criado antes da leitura; próxima etapa: leitura integral em grupos.
 - 2026-12-05: lidos integralmente os 35 arquivos-fonte de messages, tool-output, session-selectors e settings; próxima etapa: ler os 29 testes e confirmar os candidatos a achado.
+- 2026-12-05 (R13c): lidos integralmente os 28 arquivos de teste restantes; nenhum achado novo; rodada focada de vitest verde (27 arquivos, 185 testes); relatório fechado.
 
 ## Estrutura
 
-Não medido nesta lane de fechamento; nenhum arquivo excede 800 linhas no inventário.
+Todos os 64 arquivos (fontes e testes) abaixo de 800 linhas; o maior é `tool-execution.test.ts` com 778. Nenhum diretório de teste excede 7 arquivos de código diretos (organizados em subdiretórios por componente); nenhuma divisão necessária nesta lane.
 
 ## Mapa de renomeações
 
@@ -104,15 +105,15 @@ Nenhuma.
 
 ## Tipagem estrita
 
-Não medida ainda.
+Sem `any` nos 28 arquivos de teste. Há casts de fronteira (`as unknown as TUI`/`SettingsConfig` para stubs, `as never` ao mockar `execFile` do Node) e `!` em acesso a fixtures literais — padrão preexistente da suíte, nada introduzido nesta lane.
 
 ## Testes
 
-Não rodados ainda.
+Lane R13c (2026-12-05): os 28 arquivos da lista foram lidos integralmente e os 27 arquivos de teste rodados em vitest focado (`node ../../node_modules/vitest/dist/cli.js --run <arquivos>`, a partir de `packages/coding-agent`): 27/27 arquivos, 185/185 testes passando em ~6 s. Revisão de qualidade: sem tautologias; sem sleeps fixos como prova de ausência (o `flushAsync` de 25 ms em `session-selector-rename-error.test.ts` só drena a microtask queue e a prova vem de asserções positivas; o wait de ausência em `session-selector-path-delete.test.ts` é um poll limitado a 2 s); casos de falha reais (regex inválida, catastrophic backtracking, EACCES no rename, timeout do trash); sem vazamento de temp dirs ou timers (cleanup em `afterEach`/`finally`, timer de auto-hide cancelado via `onCancel`, `TuiMainScreen` parado em `afterAll`, timers reais restaurados).
 
 ## Achados herdados
 
-Pendente de revalidação.
+Revalidados nesta lane: os testes ligados a U02-EXT41-001 a 007 existem, provam o comportamento do achado (inclusive o caso negativo: sequências OSC ausentes da saída crua, não só do texto sem ANSI) e passam na rodada focada acima. U02-EXT41-008 era higiene sem teste de comportamento. Nenhum achado novo: os 28 arquivos de teste provam o que seus nomes dizem.
 
 ## Ripples fora do escopo
 
@@ -124,4 +125,4 @@ Nenhum até agora.
 
 ## O que não foi feito e por quê
 
-- Leitura integral em andamento.
+- Nada pendente: fontes (lane R13) e testes (lane R13c) lidos integralmente; rodada focada verde.

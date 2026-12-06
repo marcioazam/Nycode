@@ -187,7 +187,31 @@ foram atualizadas no mesmo commit.
 | id | severidade | arquivo:linha | evidência | correção | status |
 | --- | --- | --- | --- | --- | --- |
 | U08-ORQ-001 | baixa | src/truncate.ts:120 (`truncateHeadOf`) | o doc aceitava um prefixo que "tenha ao menos `maxLines` quebras de linha"; com `maxLines: 0` isso vale para o prefixo vazio, que não tem a primeira linha cujo tamanho decide `firstLineExceedsLimit`, e `utf8ByteLength(lines[0])` lançava `TypeError` (só `tools/read.ts` chama, com `maxLines` padrão 2000: latente pela API exportada) | erro explícito de pré-condição quando falta a primeira linha; doc pede `max(maxLines, 1)` quebras | corrigido teste-primeiro: `test/truncate.test.ts` "truncateHeadOf refuses a prefix without the first line..." (vermelho esperado: `TypeError` em vez da mensagem) e um teste da igualdade prometida com `truncateHead`; vermelho e verde na verificação final |
-| U08-ORQ-002 | suspeito (média) | src/tools/file-operations/edit-diff.ts | cópia divergente de `coding-agent/src/core/tools/file-mutation/edit-diff.ts` (495 contra 788 linhas; nenhum dos pacotes depende do outro): a do `coding-agent` tem checagem de sobreposição antes do casamento, finais de linha `\r` sozinhos, dicas de não-encontrado; a do durable pode ter os defeitos que aquelas correções fecharam | lanes durable e `coding-agent`: decidir o dono único (pacote comum ou um importando o outro) e comparar comportamento caso a caso | aberto |
+| U08-ORQ-002 | suspeito (média) | src/tools/file-operations/edit-diff.ts | cópia divergente de `coding-agent/src/core/tools/file-mutation/edit-diff.ts` (495 contra 788 linhas; nenhum dos pacotes depende do outro): a do `coding-agent` tem checagem de sobreposição antes do casamento, finais de linha `\r` sozinhos, dicas de não-encontrado; a do durable pode ter os defeitos que aquelas correções fecharam | lanes durable e `coding-agent`: decidir o dono único (pacote comum ou um importando o outro) e comparar comportamento caso a caso | corrigido por caso (2026-12-05, lane F2): ver a tabela caso a caso abaixo; o dono único é decisão do dono |
+
+### U08-ORQ-002 caso a caso (fechamento 2026-12-05, lane F2)
+
+Cada correção do histórico do `edit-diff` do coding-agent (`git log -p --follow`, de `1ed009e2c` a `889a21c6f`)
+contra o que o durable tinha. "Falsificado" = o durable não tinha o defeito.
+
+| caso | correção do coding-agent | durable tinha o defeito? | resultado |
+| --- | --- | --- | --- |
+| sobreposição antes do casamento | `assertNonOverlapping` sobre os casamentos exatos/fuzzy antes de aplicar (`a34c16261`) | não — já portado por P2, mesma lógica e mesma ordem | falsificado |
+| finais de linha `\r` sozinhos | `applyReplacementsToOriginal` + `getLineEndingAt` (`d448c51e2`, #11751) | não — portado por P2 (U08-P2-002), testes "keeps a lone CR..." e "keeps the CR line endings..." já existiam | falsificado |
+| casamento exato/fuzzy por edição | `exactMatched`/`fuzzyMatched` separados (`a34c16261`) | não — portado por P2 (U08-P2-003/004) | falsificado |
+| dicas de não-encontrado: linhas das duplicatas | `getOccurrenceLineNumbers` + "(at lines ...)" e "Include surrounding lines in oldText to match uniquely." (`89182bdf4`, posterior ao port de P2) | sim — erro sem as linhas e com o conselho fraco "Please provide more context" | corrigido: portado; teste "names the lines of the duplicate occurrences" (vermelho: mensagem sem "(at lines 2, 5)"; verde 14/14) |
+| dicas de não-encontrado: conselho de releitura | "Re-read the relevant line range with the read tool before retrying." (`89182bdf4`) | sim — erro de não-encontrado sem o conselho | corrigido: portado; teste "advises re-reading the file when the text is not found" (vermelho: mensagem sem o conselho; verde) |
+| diff janelado | `generateEditDiff`/`getDiffWindows` (`d448c51e2`, #11751: o diff do arquivo inteiro podia estourar a memória depois de o arquivo já ter sido gravado, falhando uma edição que aconteceu) | sim — `edit.ts` diffava o arquivo inteiro duas vezes depois da escrita | corrigido: portado o diff janelado (`generateEditDiff` em `edit-diff.ts`, `edit.ts` o usa uma vez); testes "matches the whole-file diff ... (generateEditDiff)" (vermelho: `TypeError: generateEditDiff is not a function`) e de hunks/linhas de edições distantes; a reprodução de memória/tempo não é testável em unidade (jsdiff é rápido nos casos comuns), a equivalência de saída é o que se prova |
+| `missHint` | módulo `edit-miss-hint.ts`, atrás de `experimental.editMissHint` (`d0937caec`) | não como defeito: é experimento opt-in, desligado por padrão no próprio coding-agent — o comportamento padrão dos dois é o mesmo; durable não tem canal de experimentos e portá-lo ligado seria decisão de produto | falsificado como defeito; segue divergência documentada no cabeçalho |
+| `replaceAll` | recurso do contrato `Edit` do coding-agent | não — o esquema do durable não o anuncia; lacuna de recurso, não defeito | falsificado como defeito; decisão de produto já registrada (08d-durable-p2, item 7) |
+| UTF-16 LE / BOM | `decodeEditableBuffer` edita UTF-16 (`8a5819f3e`) | não — durable recusa não-UTF-8 em vez de corromper (U08-P2-001); editar UTF-16 é recurso | falsificado como defeito; divergência documentada |
+| prévia da TUI `computeEditsDiff` | guarda de caminho e leitura UTF-16 na prévia | não — durable não tem prévia de TUI | falsificado (não se aplica) |
+
+Decisão do dono (não implementar nesta lane): o dono único da regra de casamento de edições — um pacote folha novo
+(por exemplo `@nycode/edit-text`, sem dependências além de `diff`) importado pelos dois, ou a cópia divergente fica
+com a obrigação de espelhamento que o cabeçalho de `edit-diff.ts` já declara? Enquanto não há decisão, a cópia fica
+(decisão registrada em H-057) e o cabeçalho passa a listar só `replaceAll`, `missHint` e a prévia/UTF-16 como
+divergências.
 
 Tipagem estrita (`noUncheckedIndexedAccess`) zerada em `src/tools/file-operations/edit-diff.ts` (24), `src/truncate.ts` (3) e
 nas leituras de índice de `src/storage/memory.ts` (6): `findIndex` onde o laço só procurava, iteração por valores, e
