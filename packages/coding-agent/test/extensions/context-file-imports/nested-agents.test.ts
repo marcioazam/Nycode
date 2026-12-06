@@ -146,3 +146,32 @@ describe("WP-01 & WP-02: nested AGENTS.md, escaped @imports, and startup context
 		expect(warn).toHaveBeenCalledWith(expect.stringContaining("32768 bytes"));
 	});
 });
+
+test("U02-EXT39-103: import transitivo anuncia o pai real (quem importou), não o arquivo de topo", () => {
+	const root = mkTemp();
+	const sub = join(root, "sub");
+	mkdirSync(sub, { recursive: true });
+	writeFileSync(join(sub, "CLAUDE.md"), "@mid.md\nregra");
+	writeFileSync(join(sub, "mid.md"), "@deep.md\nmeio");
+	writeFileSync(join(sub, "deep.md"), "fundo");
+
+	const loaded = new Set<string>();
+	const res = nestedContextAttachments(
+		sub,
+		{
+			home: root,
+			cwd: root,
+			realCwd: root,
+			projectRoot: root,
+			excludeGlobs: [],
+			touched: join(sub, "a.ts"),
+			launchLoaded: [],
+		},
+		loaded,
+		false,
+	);
+	const deep = res.events.find((e) => e.file_path.endsWith("deep.md"));
+	expect(deep?.parent_file_path?.endsWith("mid.md")).toBe(true);
+	const mid = res.events.find((e) => e.file_path.endsWith("mid.md"));
+	expect(mid?.parent_file_path?.endsWith("CLAUDE.md")).toBe(true);
+});

@@ -1,8 +1,12 @@
 // web_fetch guards (ZCode audit finding 24): a URL with embedded credentials is refused before any request, and the
 // private-address refusal names the host but not the address it resolved to.
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionToolContext, ToolDefinition } from "../../../src/core/extensions/types.ts";
 import webExtension from "../../../src/extensions/web/index.ts";
+
+// The test environment sets NYCODE_OFFLINE=1 (vitest.config.ts); the guard tests below need the online path.
+beforeEach(() => vi.stubEnv("NYCODE_OFFLINE", ""));
+afterEach(() => vi.unstubAllEnvs());
 
 /** The message web_fetch fails with for `url`. */
 async function failureOf(url: string): Promise<string> {
@@ -37,5 +41,26 @@ describe("web_fetch guards", () => {
 	it("refuses a private address without naming the resolved IP", async () => {
 		const message = await failureOf("https://localhost/");
 		expect(message).toBe("refusing to fetch private/internal address for localhost");
+	});
+
+	it("refuses to fetch under NYCODE_OFFLINE, the experimental.webV2 flag off", async () => {
+		vi.stubEnv("NYCODE_OFFLINE", "1");
+		const tools = new Map<string, ToolDefinition>();
+		webExtension({
+			registerTool: (tool: ToolDefinition) => tools.set(tool.name, tool),
+			getSettings: () => ({}),
+			on: () => {},
+		} as unknown as ExtensionAPI);
+		const tool = tools.get("web_fetch");
+		if (!tool) throw new Error("web_fetch was not registered");
+		const result = await tool.execute(
+			"call-1",
+			{ url: "https://example.com/" },
+			undefined,
+			undefined,
+			undefined as unknown as ExtensionToolContext,
+		);
+		const block = result.content[0];
+		expect(block?.type === "text" ? block.text : "").toBe("web_fetch is off: NYCODE_OFFLINE is set.");
 	});
 });

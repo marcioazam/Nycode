@@ -12,24 +12,24 @@
 
 | Arquivo (`packages/coding-agent/`) | Linhas iniciais | Linhas finais | Lido por inteiro | Achados |
 | --- | ---: | ---: | :---: | --- |
-| `src/extensions/transcript-rendering/frame/result-frame.ts` | 116 | 116 | pendente | — |
-| `src/extensions/transcript-rendering/frame/rise-in.ts` | 13 | 13 | pendente | — |
-| `src/extensions/transcript-rendering/mcp/mcp-line.ts` | 139 | 139 | pendente | — |
-| `src/extensions/transcript-rendering/memory/memory-line.ts` | 132 | 132 | pendente | — |
-| `src/extensions/transcript-rendering/motion/chrome.ts` | 165 | 165 | pendente | — |
-| `src/extensions/transcript-rendering/motion/motion.ts` | 368 | 368 | pendente | — |
-| `src/extensions/transcript-rendering/motion/shell.ts` | 361 | 361 | pendente | — |
-| `src/extensions/transcript-rendering/motion/streaming-text.ts` | 335 | 335 | pendente | — |
-| `src/extensions/transcript-rendering/motion/text-marks.ts` | 162 | 162 | pendente | — |
-| `src/extensions/transcript-rendering/motion/tool-live-state.ts` | 117 | 117 | pendente | — |
-| `src/extensions/transcript-rendering/motion/wordmark.ts` | 153 | 153 | pendente | — |
-| `src/extensions/transcript-rendering/question/answer-block.ts` | 154 | 154 | pendente | — |
-| `src/extensions/transcript-rendering/run/run-strip.ts` | 107 | 107 | pendente | — |
-| `test/extensions/transcript-rendering/motion/chrome.test.ts` | 100 | 100 | pendente | — |
-| `test/extensions/transcript-rendering/motion/motion.test.ts` | 284 | 284 | pendente | — |
-| `test/extensions/transcript-rendering/motion/shell.test.ts` | 174 | 174 | pendente | — |
-| `test/extensions/transcript-rendering/motion/streaming-text.test.ts` | 375 | 375 | pendente | — |
-| `test/extensions/transcript-rendering/motion/text-marks.test.ts` | 196 | 196 | pendente | — |
+| `src/extensions/transcript-rendering/frame/result-frame.ts` | 116 | 117 | sim | U02-EXT36-006 |
+| `src/extensions/transcript-rendering/frame/rise-in.ts` | 13 | 39 | sim | U02-EXT36-003 |
+| `src/extensions/transcript-rendering/mcp/mcp-line.ts` | 139 | 141 | sim | U02-EXT36-004, U02-EXT36-006 |
+| `src/extensions/transcript-rendering/memory/memory-line.ts` | 132 | 137 | sim | — |
+| `src/extensions/transcript-rendering/motion/chrome.ts` | 165 | 174 | sim | U02-EXT36-002 |
+| `src/extensions/transcript-rendering/motion/motion.ts` | 368 | 375 | sim | U02-EXT36-004, U02-EXT36-005 |
+| `src/extensions/transcript-rendering/motion/shell.ts` | 361 | 366 | sim | U02-EXT36-004 |
+| `src/extensions/transcript-rendering/motion/streaming-text.ts` | 335 | 332 | sim | U02-EXT36-007 |
+| `src/extensions/transcript-rendering/motion/text-marks.ts` | 162 | 162 | sim | — |
+| `src/extensions/transcript-rendering/motion/tool-live-state.ts` | 117 | 117 | sim | — |
+| `src/extensions/transcript-rendering/motion/wordmark.ts` | 153 | 149 | sim | U02-EXT36-004 |
+| `src/extensions/transcript-rendering/question/answer-block.ts` | 154 | 141 | sim | U02-EXT36-003, U02-EXT36-007 |
+| `src/extensions/transcript-rendering/run/run-strip.ts` | 107 | 101 | sim | U02-EXT36-001, U02-EXT36-003, U02-EXT36-006 |
+| `test/extensions/transcript-rendering/motion/chrome.test.ts` | 100 | 108 | sim | U02-EXT36-002 |
+| `test/extensions/transcript-rendering/motion/motion.test.ts` | 284 | 284 | sim | — |
+| `test/extensions/transcript-rendering/motion/shell.test.ts` | 174 | 174 | sim | — |
+| `test/extensions/transcript-rendering/motion/streaming-text.test.ts` | 375 | 385 | sim | — |
+| `test/extensions/transcript-rendering/motion/text-marks.test.ts` | 196 | 196 | sim | — |
 
 ## Achados
 
@@ -37,15 +37,15 @@ Revisão concluída pelo orquestrador em 2026-12-05 (as lanes de Gemini ficaram 
 `U02-EXT36-001..011` mas não os registrou, e a sessão guardada não os tem). Numeração refeita a partir da leitura
 integral das 13 fontes.
 
-| ID | Sev. | Arquivo | Achado | Correção |
-| --- | --- | --- | --- | --- |
-| U02-EXT36-001 | alta | `run/run-strip.ts` | `nome` e `cmd` vêm dos argumentos do modelo (`args.name`, `args.command`) e iam crus para a linha: OSC 52, OSC 8, limpeza de tela e controles bidi chegavam ao terminal. As linhas irmãs (`mcp-line`, `memory-line`, `answer-block`) já sanitizam | `sanitizarTextoPlano` numa linha só em `cmdDe` e no desenho (`plano`) |
-| U02-EXT36-002 | alta | `motion/chrome.ts` | `todoLinha` desenhava `args.action`, `args.id` e `args.text` crus | mesmo `plano` sobre ação, id e texto |
-| U02-EXT36-003 | média | `run/run-strip.ts`, `question/answer-block.ts` | a lógica "nasce uma vez por chave" (mapa, teto 300, progresso) e `NASCE_MS = 450` estavam copiadas nos dois e em `frame/rise-in.ts` | `progressoNasce` e `esmaeceLinhas` em `frame/rise-in.ts`, dono único de `NASCE_MS` |
-| U02-EXT36-004 | baixa | `motion/motion.ts` + 6 arquivos | a curva cúbica de saída estava em 5 cópias (`rise-in`, `mcp-line`, `shell`, `answer-block`, `run-strip` inline) e a de entrada e saída em 3 (`motion`, `streaming-text.tintaAlfa`, `wordmark.easeIO`) | `easeOut` e `easeInOut` exportados de `motion.ts` |
-| U02-EXT36-005 | baixa | `motion/motion.ts` | `Rgb = readonly number[]` obrigava 17 `!` de índice | justificado (2026-12-05, sem defeito de comportamento; decisão do dono se vale a tupla): a tupla espalha para `queued-messages/index.ts:153`, `header.ts:62,112`, `index.ts:167-168` e `motion.test.ts:58,61`, que produzem `number[]`; revertida para não sair da célula |
-| U02-EXT36-006 | baixa | `run/run-strip.ts`, `mcp/mcp-line.ts`, `frame/result-frame.ts` | asserções não nulas (`rec!.startedAt!`, `st.uiMcpVisto!`, `fim!`, `servidor!`, `t.bg!`, `e.sintaxe!`, `e.erro!`) contra a ADR-0037 | estreitamento por variável local; `fundoNeutro` para o `bg` opcional |
-| U02-EXT36-007 | baixa | `question/answer-block.ts`, `motion/streaming-text.ts` | `as never` para passar o tema a `dicaTecla` e a cor a `shimmerText` | removidos (os tipos já batiam) |
+| ID | Sev. | Arquivo | Achado | Correção | Status |
+| --- | --- | --- | --- | --- | --- |
+| U02-EXT36-001 | alta | `run/run-strip.ts` | `nome` e `cmd` vêm dos argumentos do modelo (`args.name`, `args.command`) e iam crus para a linha: OSC 52, OSC 8, limpeza de tela e controles bidi chegavam ao terminal. As linhas irmãs (`mcp-line`, `memory-line`, `answer-block`) já sanitizam | `sanitizarTextoPlano` numa linha só em `cmdDe` e no desenho (`plano`) | corrigido |
+| U02-EXT36-002 | alta | `motion/chrome.ts` | `todoLinha` desenhava `args.action`, `args.id` e `args.text` crus | mesmo `plano` sobre ação, id e texto | corrigido |
+| U02-EXT36-003 | média | `run/run-strip.ts`, `question/answer-block.ts` | a lógica "nasce uma vez por chave" (mapa, teto 300, progresso) e `NASCE_MS = 450` estavam copiadas nos dois e em `frame/rise-in.ts` | `progressoNasce` e `esmaeceLinhas` em `frame/rise-in.ts`, dono único de `NASCE_MS` | corrigido |
+| U02-EXT36-004 | baixa | `motion/motion.ts` + 6 arquivos | a curva cúbica de saída estava em 5 cópias (`rise-in`, `mcp-line`, `shell`, `answer-block`, `run-strip` inline) e a de entrada e saída em 3 (`motion`, `streaming-text.tintaAlfa`, `wordmark.easeIO`) | `easeOut` e `easeInOut` exportados de `motion.ts` | corrigido |
+| U02-EXT36-005 | baixa | `motion/motion.ts` | `Rgb = readonly number[]` obrigava 17 `!` de índice | a tupla espalha para `queued-messages/index.ts:153`, `header.ts:62,112`, `index.ts:167-168` e `motion.test.ts:58,61`, que produzem `number[]`; revertida para não sair da célula | decisão do dono: vale tipar `Rgb` como tupla `[number, number, number]` aceitando o ripple fora da célula? |
+| U02-EXT36-006 | baixa | `run/run-strip.ts`, `mcp/mcp-line.ts`, `frame/result-frame.ts` | asserções não nulas (`rec!.startedAt!`, `st.uiMcpVisto!`, `fim!`, `servidor!`, `t.bg!`, `e.sintaxe!`, `e.erro!`) contra a ADR-0037 | estreitamento por variável local; `fundoNeutro` para o `bg` opcional | corrigido |
+| U02-EXT36-007 | baixa | `question/answer-block.ts`, `motion/streaming-text.ts` | `as never` para passar o tema a `dicaTecla` e a cor a `shimmerText` | removidos (os tipos já batiam) | corrigido |
 
 ## TDD
 
@@ -93,10 +93,11 @@ Nenhum achado em `docs/audits/plano-remediacao-2026-11-27.md` referencia `transc
 ## O que nao foi feito e por que
 
 - Cobertura e o `./test.sh` completo ficam para o gate final do épico.
-- U02-EXT36-005 (tupla `Rgb`) não aplicado: sai da célula..
+- U02-EXT36-005 (tupla `Rgb`) não aplicado: sai da célula; virou `decisão do dono` na tabela de achados.
 
 ## Diario
 
 - 2026-12-04: Leitura integral do brief `extensions-review.md`, tabela de particao (`EXT36`), `contrato-de-lane.md`, `AGENTS.md`, ADRs `0034..0039` e relatorio modelo `01b-coding-agent-core-rest-a.md`. Inventario inicial levantado (18 arquivos, 3451 linhas) e relatorio checkpoint criado. Proximo passo: ler os arquivos de `frame/`, `mcp/`, `memory/`, `question/`, `run/` e contexto vizinho de `transcript-rendering`.
 - 2026-12-04: Concluida a leitura integral de todos os 18 arquivos proprios (`13 src` + `5 test`), de `_shared/ui/a11y.ts` e dos chamadores em `EXT37` (`tools/builtin.ts`, `tools/other-tools.ts`, `tools/cards/*.test.ts`). Revalidados os 4 achados herdados sob o antigo prefixo `ui-visual/` (`S02R5-1`, `S02R5-4`, `S02R1-2`, `S02R4-5` — todos `corrigido de fato`) e identificados `U02-EXT36-001..011`. Proximo passo: Lote 1 (`run`, `mcp`, `memory`, `question`, `frame`) — escrever testes TDD/propriedade primeiro e aplicar correcoes.
 - 2026-12-05: lane caiu sem cota; o orquestrador refez a revisão, aplicou U02-EXT36-001..004, 006, 007 com TDD e registrou 005 como pendente.
+- 2026-12-05: lane R1 (closure) releu integralmente os 18 arquivos (13 src + 5 test) contra o contrato de lane: confirmadas no código as correções de U02-EXT36-001..004, 006, 007 e os dois testes TDD (`run-strip.test.ts`, `chrome.test.ts`). Verificado que `startedAt` do registro de runs é relógio de parede (`Date.now`, `src/extensions/run/registry.ts:91`), coerente com `Date.now() - inicio` em `run-strip.ts`. Nenhum achado novo: linhas do modelo sanitizadas, caches e mapas com teto, relógio único sem vazamento (assinante que devolve false sai; `reiniciar` limpa), sem `any` nem `as never` nos arquivos próprios. Linhas da tabela de inventário viraram `sim`; 005 virou `decisão do dono` (nenhum achado fica pendente).

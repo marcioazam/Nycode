@@ -273,6 +273,15 @@ describe("memory extension", () => {
 		expect((await read("deploy#nope")).content[0]?.text).toContain("blue-green");
 	});
 
+	// B-08 reaches the index too: a <private> block in the description never lands in MEMORY.md.
+	it("redacts private blocks in the description before writing the index", async () => {
+		const { store, save } = harness();
+		await save({ name: "n", description: "deploy <private>vpn pw</private> notes", content: "x" });
+		const index = readFileSync(join(store, INDEX_FILE), "utf8");
+		expect(index).not.toContain("vpn pw");
+		expect(index).toContain("[private]");
+	});
+
 	it("never lets the memory tool write STANDING.md", async () => {
 		const { store, save } = harness();
 		expect(slugifyName("STANDING")).toBe("standing-note");

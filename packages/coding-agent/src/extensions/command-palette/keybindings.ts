@@ -89,7 +89,10 @@ export function montarLinhas(kb: KbLike): Linha[] {
 	const base: Linha[] = Object.keys(resolvidas).map((id) => {
 		const teclas = lista(resolvidas[id]);
 		const padrao = lista(kb.getDefinition(id).defaultKeys);
-		const mudou = user[id] !== undefined && norm(lista(user[id]).join(" ")) !== norm(padrao.join(" "));
+		// Key lists are sets of alternatives: the same keys in another order are still the
+		// default, so each key is canonicalized and the lists are compared sorted.
+		const canonLista = (ks: string[]): string => ks.map(canonica).sort().join(" ");
+		const mudou = user[id] !== undefined && canonLista(lista(user[id])) !== canonLista(padrao);
 		return {
 			id,
 			rotulo: ACTION_LABELS[id] ?? kb.getDefinition(id).description ?? id,

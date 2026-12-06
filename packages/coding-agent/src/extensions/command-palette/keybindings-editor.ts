@@ -10,9 +10,12 @@ import { CONTEXTS } from "./catalog.ts";
 import { OVERLAY } from "./key-help-panel.ts";
 import { canonica, fmtTecla, gravarMudancas, type Linha, montarLinhas, norm } from "./keybindings.ts";
 
-export type Resultado = { mudancas: Record<string, string | string[]> } | { json: true } | undefined;
-type Entrada = { json: true } | Linha;
-const isJson = (e: Entrada): e is { json: true } => "json" in e;
+export type Resultado =
+	| { kind: "mudancas"; mudancas: Record<string, string | string[]> }
+	| { kind: "json" }
+	| undefined;
+type Entrada = { kind: "json" } | (Linha & { kind?: undefined });
+const isJson = (e: Entrada): e is { kind: "json" } => e.kind === "json";
 const JSON_ROTULO = "Editar JSON (avançado) · /keybindings";
 const pad = (s: string, w: number) => s + " ".repeat(Math.max(0, w - visibleWidth(s)));
 const teclasDe = (l: Linha) => l.teclas.map(fmtTecla).join(" ou ") || "sem tecla";
@@ -103,7 +106,7 @@ export class Atalhos {
 				`${l.rotulo} ${l.id} ${l.teclas.map(fmtTecla).join(" ")} ${l.origem} ${CONTEXTS[l.contexto]} ${l.marca ?? ""}`,
 			),
 		);
-		return [...rows, ...(casa(JSON_ROTULO) ? [{ json: true } as const] : [])];
+		return [...rows, ...(casa(JSON_ROTULO) ? [{ kind: "json" } as const] : [])];
 	}
 
 	private atual(): Entrada | undefined {
@@ -155,7 +158,7 @@ export class Atalhos {
 			const e = this.atual();
 			if (!e) return;
 			if (isJson(e)) {
-				this.done({ json: true });
+				this.done({ kind: "json" });
 				return;
 			}
 			this.modo = "detalhe";
@@ -183,7 +186,7 @@ export class Atalhos {
 			const { tecla, colide } = this.pendente;
 			const mudancas: Record<string, string | string[]> = { [l.id]: tecla };
 			for (const c of colide) mudancas[c.id] = c.teclas.filter((k) => norm(k) !== norm(tecla));
-			this.done({ mudancas });
+			this.done({ kind: "mudancas", mudancas });
 			return;
 		}
 		if (matchesKey(data, "escape") || matchesKey(data, "ctrl+c")) {
@@ -202,7 +205,7 @@ export class Atalhos {
 		}
 		const colide = this.colisoes(l.id, tecla, l.contexto);
 		if (!colide.length) {
-			this.done({ mudancas: { [l.id]: tecla } });
+			this.done({ kind: "mudancas", mudancas: { [l.id]: tecla } });
 			return;
 		}
 		this.pendente = { tecla, id: l.id, colide };
@@ -307,7 +310,7 @@ export function registrarAtalhos(nycode: ExtensionAPI, opts: OpcoesAtalhos = {})
 				OVERLAY,
 			);
 			if (!r) return;
-			if ("json" in r) return editarJson(ctx);
+			if (r.kind === "json") return editarJson(ctx);
 			const { erros, avisos } = gravarMudancas(arquivo(), r.mudancas);
 			if (erros.length) return ctx.ui.notify(`keybindings.json não gravado:\n${erros.join("\n")}`, "error");
 			ctx.ui.notify(

@@ -218,9 +218,27 @@ function combinedSignal(signal: AbortSignal | undefined, timeoutMs: number): Abo
 	return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
+/** The body as text, cut at maxBytes — read chunk by chunk, never buffered whole: a search
+ * endpoint that streams without end (or past the bound) must not grow memory with it. */
 async function readBoundedText(response: Response, maxBytes: number): Promise<string> {
-	const bytes = new Uint8Array(await response.arrayBuffer());
-	return new TextDecoder().decode(bytes.subarray(0, maxBytes));
+	const reader = response.body?.getReader();
+	if (!reader) {
+		const bytes = new Uint8Array(await response.arrayBuffer());
+		return new TextDecoder().decode(bytes.subarray(0, maxBytes));
+	}
+	const decoder = new TextDecoder();
+	let text = "";
+	let read = 0;
+	while (read < maxBytes) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		if (!value) continue;
+		text += decoder.decode(value.subarray(0, maxBytes - read), { stream: true });
+		read += value.byteLength;
+	}
+	text += decoder.decode();
+	await reader.cancel().catch(() => {});
+	return text;
 }
 
 async function requestSearch(

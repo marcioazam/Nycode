@@ -416,6 +416,33 @@ describe("httpFetch POST/headers/body and search providers", () => {
 		).rejects.toThrow("auth failed for [REDACTED]");
 	});
 
+	it("stops reading a search response at maxBytes instead of buffering it whole", async () => {
+		// The endpoint streams without end: valid JSON, then whitespace forever (JSON.parse
+		// tolerates trailing whitespace). A read that buffers the whole body (arrayBuffer) never
+		// resolves and grows memory without bound; a bounded read cuts and cancels.
+		const json = JSON.stringify({ results: [{ title: "T", url: "https://t.dev", content: "c" }] });
+		const maxBytes = json.length + 10;
+		let first = true;
+		const stream = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				controller.enqueue(Buffer.from(first ? json : " ".repeat(256)));
+				first = false;
+			},
+		});
+		const results = await executeWebSearch(
+			{ query: "q" },
+			{ name: "tavily", apiKey: "k" },
+			{
+				userAgent: "ua",
+				timeoutMs: 5000,
+				maxBytes,
+				resolvePublicLookup: (async () => undefined) as never,
+				transport: async () => new Response(stream, { status: 200 }),
+			},
+		);
+		expect(results).toEqual([{ title: "T", url: "https://t.dev", snippet: "c" }]);
+	});
+
 	it("respects NYCODE_OFFLINE=1 and CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION", () => {
 		expect(resolveSearchProvider(undefined, { TAVILY_API_KEY: "k", NYCODE_OFFLINE: "1" })).toBeUndefined();
 		// One reading of NYCODE_OFFLINE everywhere (management-http/offline-mode.ts): true and yes too, 0 is online.

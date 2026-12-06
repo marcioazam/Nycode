@@ -589,7 +589,13 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 				// Memory is injected into every later session: hidden characters, injection and secrets never reach disk.
 				const blocked = scanBlockMessage(scanMemoryContent(`${name}\n${params.description}\n${params.content}`));
 				if (blocked) throw new Error(blocked);
-				return saveAction(indexPath, name, params.description, params.content && redactPrivate(params.content));
+				// <private> never reaches disk (B-08) — in the index line (description) as in the note itself.
+				return saveAction(
+					indexPath,
+					name,
+					params.description && redactPrivate(params.description),
+					params.content && redactPrivate(params.content),
+				);
 			}
 
 			if (params.action === "read") {

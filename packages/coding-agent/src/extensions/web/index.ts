@@ -481,7 +481,7 @@ async function fetchPageV2(
 		details: {},
 		...(usage !== undefined ? { usage } : {}),
 	});
-	if (isOfflineModeEnabled()) return reply("web_fetch is off: NYCODE_OFFLINE is set.");
+	// NYCODE_OFFLINE is refused in execute, ahead of either schema.
 	let dir: string | undefined;
 	try {
 		dir = pageCacheDir(getAgentDir());
@@ -660,6 +660,12 @@ export default function webExtension(nycode: ExtensionAPI) {
 				// than inside the fetch keeps one spelling for the cache key and the prompt text
 				// too, so http:// and https:// of the same page share a single entry.
 				const target = upgradeToHttps(params.url);
+				// Offline mode covers the default schema too, not just experimental.webV2: no request at all.
+				if (isOfflineModeEnabled())
+					return {
+						content: [{ type: "text" as const, text: "web_fetch is off: NYCODE_OFFLINE is set." }],
+						details: {},
+					};
 				if (v2) return fetchPageV2(nycode, target, params, fetchTimeoutMs(), signal, ctx);
 				const now = Date.now();
 				// The cache holds the raw markdown, so a second fetch with a different prompt

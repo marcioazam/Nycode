@@ -91,7 +91,9 @@ function nestedContextBlock(
 				file_path: entry.path,
 				memory_type: memoryTypeForPath(entry.path, load.home, load.projectRoot),
 				load_reason: "include",
-				parent_file_path: file,
+				// The file whose @line pulled this one in, as at launch: a transitive import's
+				// parent is the intermediate file, not the nested file at the top of the chain.
+				parent_file_path: entry.parent ?? file,
 			})),
 		],
 	};

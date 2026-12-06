@@ -140,7 +140,7 @@ test("Editar JSON devolve { json }", async () => {
 	const { c, feitos } = await abrir();
 	for (const ch of "json") c.handleInput(ch);
 	c.handleInput(KEY.enter);
-	assert.deepEqual(feitos, [{ json: true }]);
+	assert.deepEqual(feitos, [{ kind: "json" }]);
 });
 
 test("captura: tecla livre grava só a ação; Esc cancela; ação de extensão não muda", async () => {
@@ -153,7 +153,7 @@ test("captura: tecla livre grava só a ação; Esc cancela; ação de extensão 
 	assert.match(texto(c), /Padrão do nycode: Ctrl\+G/);
 	c.handleInput("r");
 	c.handleInput("\x1b[103;6u"); // ctrl+shift+g
-	assert.deepEqual(feitos, [{ mudancas: { "app.editor.external": "ctrl+shift+g" } }]);
+	assert.deepEqual(feitos, [{ kind: "mudancas", mudancas: { "app.editor.external": "ctrl+shift+g" } }]);
 	const b = await abrir();
 	for (const ch of "rascunho") b.c.handleInput(ch);
 	b.c.handleInput(KEY.enter);
@@ -174,7 +174,9 @@ test("captura colidindo: bloqueia com mensagem; s substitui (libera a outra); es
 	assert.match(texto(c), /s substitui/);
 	assert.deepEqual(feitos, []);
 	c.handleInput("s");
-	assert.deepEqual(feitos, [{ mudancas: { "app.editor.external": "ctrl+o", "app.tools.expand": [] } }]);
+	assert.deepEqual(feitos, [
+		{ kind: "mudancas", mudancas: { "app.editor.external": "ctrl+o", "app.tools.expand": [] } },
+	]);
 	const d = await abrir(comExpandir);
 	for (const ch of "external") d.c.handleInput(ch);
 	d.c.handleInput(KEY.enter);
@@ -191,7 +193,7 @@ test("Ctrl+N: em “sessões” é livre, mas no editor colide com a ação fixa
 	c.handleInput(KEY.enter);
 	c.handleInput("r");
 	c.handleInput("\x0e"); // ctrl+n em sessões: a ação do editor (↓) é outro contexto
-	assert.deepEqual(feitos, [{ mudancas: { "app.session.toggleNamedFilter": "ctrl+n" } }]);
+	assert.deepEqual(feitos, [{ kind: "mudancas", mudancas: { "app.session.toggleNamedFilter": "ctrl+n" } }]);
 	const b = await abrir();
 	for (const ch of "external") b.c.handleInput(ch);
 	b.c.handleInput(KEY.enter);
@@ -270,10 +272,10 @@ test("/atalhos: sem UI não abre; mudança grava e recarrega; json chama o edito
 		},
 		reload: async () => void feito.push("reload"),
 	});
-	await handler("", ctx({ mudancas: { "app.editor.external": "ctrl+shift+g" } }));
+	await handler("", ctx({ kind: "mudancas", mudancas: { "app.editor.external": "ctrl+shift+g" } }));
 	assert.deepEqual(JSON.parse(readFileSync(f, "utf8")), { "app.editor.external": "ctrl+shift+g" });
 	assert.equal(feito.at(-1), "reload");
-	await handler("", ctx({ json: true }));
+	await handler("", ctx({ kind: "json" }));
 	assert.equal(feito.at(-1), "json");
 	await handler("", ctx(undefined));
 	assert.equal(feito.at(-1), "json");
@@ -348,4 +350,12 @@ test("captura: Ctrl+C cancela como Esc, sem virar a nova tecla", async () => {
 	c.handleInput("\x03");
 	assert.match(texto(c), /Padrão do nycode: Ctrl\+G/);
 	assert.deepEqual(feitos, []);
+});
+
+test("U02-EXT39-102: as mesmas teclas do padrão em outra ordem continuam “padrão”", async () => {
+	// padrão linux de tui.editor.cursorWordLeft: ["alt+left","ctrl+left","alt+b"]; reordenado é o mesmo conjunto
+	const rs = await rows({ "tui.editor.cursorWordLeft": ["ctrl+left", "alt+b", "alt+left"] });
+	assert.equal(linha(rs, "tui.editor.cursorWordLeft").origem, "padrão");
+	const mudou = await rows({ "tui.editor.cursorWordLeft": ["alt+left", "ctrl+left", "ctrl+x"] });
+	assert.equal(linha(mudou, "tui.editor.cursorWordLeft").origem, "seu");
 });

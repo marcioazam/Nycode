@@ -37,6 +37,8 @@ const respond = (body: string, contentType: string) =>
 beforeEach(() => {
 	fetchMock.mockReset();
 	vi.mocked(lookup).mockResolvedValue([{ address: "93.184.216.34", family: 4 }] as never);
+	// The test environment sets NYCODE_OFFLINE=1 (vitest.config.ts); these cases need the online path.
+	vi.stubEnv("NYCODE_OFFLINE", "");
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -125,6 +127,7 @@ describe("web_fetch content negotiation (NYCODE_WEB_ALTERNATE=1)", () => {
 			.mockRejectedValueOnce(new Error("boom"));
 		expect(await run(load().get("web_fetch"), { url: "https://x.example/a" })).toContain("short");
 		vi.unstubAllEnvs();
+		vi.stubEnv("NYCODE_OFFLINE", ""); // unstubAllEnvs also drops this file's offline stub
 		fetchMock.mockReset();
 		fetchMock.mockResolvedValueOnce(
 			respond(page('<link rel="alternate" type="text/markdown" href="/b.md">', "<p>page</p>"), "text/html"),
