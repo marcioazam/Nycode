@@ -117,6 +117,14 @@ export class BgDaemonServer {
 	}
 
 	async start(): Promise<BgSessionMeta> {
+		// sockaddr_un.sun_path holds 108 bytes on Linux and 104 on macOS/BSD, NUL included. Node 22's libuv binds a longer
+		// path truncated to a different file instead of failing, so the socket would not be where meta.json points.
+		const maxSocketPathBytes = process.platform === "linux" ? 107 : 103;
+		if (process.platform !== "win32" && Buffer.byteLength(this.meta.socketPath) > maxSocketPathBytes) {
+			throw new Error(
+				`Background session socket path is longer than ${maxSocketPathBytes} bytes: "${this.meta.socketPath}"`,
+			);
+		}
 		ensurePrivateBgDir(path.dirname(this.meta.socketPath));
 		const lockResult = acquireSessionLock(this.meta.sessionFile, {
 			pid: process.pid,

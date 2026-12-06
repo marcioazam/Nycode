@@ -41,6 +41,7 @@
 
 ### Fixed
 
+- Mistral no longer keeps each finished call (event stream, partial messages) reachable for up to the 60 s header timeout on Node 22: the header timer is cleared when the response headers arrive.
 - OpenAI Responses: a stored reasoning signature missing the required `id` or `summary` fields is ignored instead of replayed to the API, where it failed continuation with a provider validation error
 - OpenAI Responses: a malformed or foreign stored reasoning signature is skipped instead of throwing during replay; OpenAI Completions: `finish_reason: "stop"` with tool calls maps to `toolUse`
 - Fixed polynomial regex backtracking (ReDoS) in `extractRetryAfterMs` when parsing `retry-after` hints followed by repeated whitespace

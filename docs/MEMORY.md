@@ -124,3 +124,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `feat/kimi-a2-permissoes` em `09e5583af` (único vermelho, num pacote que a branch não toca). Na rodada seguinte, com
   outra sessão carregando a máquina (load 25-29 em 24 threads), `state-fuzz.test.ts` (100 sementes, ~2 s sozinho)
   estourou os mesmos 5 s e ganhou o mesmo teto.
+- 2026-12-06 CI: os jobs `test (*)` do CI rodam Node 22 (`node-version: 22`), e a máquina local usa Node 24. Duas
+  falhas só apareciam no CI e reproduzem com o Node 22 do mise (`~/.local/share/mise/installs/node/22.*/bin/node`):
+  `AbortSignal.any([sinal, AbortSignal.timeout(ms)])` segura a chamada inteira (stream e mensagens) até o timeout
+  disparar (teste de vazamento do `mistral-conversations`; correção: timer limpo ao chegar o cabeçalho), e o libuv do
+  Node 22 faz `listen` num caminho de socket Unix maior que `sun_path` truncando o nome em vez de falhar (daemon de
+  sessão em segundo plano pendurado com `ENOENT` no `chmod`; correção: recusar o caminho antes do `listen`). Falha que
+  só aparece no CI: rodar o teste com o Node 22 antes de mexer no teste.

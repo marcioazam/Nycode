@@ -101,3 +101,17 @@ paths = [
   '''packages/coding-agent/test/antigravity-acp/fixtures/fake-agent\.mjs$''',
 ]
 regexes = ['''AIza1234567890abcdefghijkl''']
+
+[[allowlists]]
+description = "Fixed fake JWT of the sanitizeErrorText redaction test"
+condition = "AND"
+regexTarget = "line"
+paths = ['''packages/ai/test/utils/redos-linear-guards\.test\.ts$''']
+regexes = ['''eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiIxMjM0NTY3ODkwIn0\.abcdefghijklmnop''']
+
+[[allowlists]]
+description = "Setting names listed as expected eval keywords, not credentials"
+condition = "AND"
+regexTarget = "line"
+paths = ['''packages/evals/test/audit-class-b-evals\.test\.ts$''']
+regexes = ['''^\s*"maxContextTokens",$''']

@@ -178,20 +178,25 @@ async function requestMistralStream(
 	// The timeout covers only the wait for response headers. Long streams (e.g. extended thinking)
 	// must not be cut off by a fixed deadline; body stalls are left to the HTTP client idle timeout.
 	const timeoutMs = options?.timeoutMs ?? 60_000;
-	const headerTimeoutSignal = AbortSignal.timeout(timeoutMs);
+	// A timer cleared once headers arrive, not AbortSignal.timeout: on Node 22 a pending timeout signal combined with
+	// AbortSignal.any keeps the whole call (stream, partial messages) reachable until it fires.
+	const headerTimeout = new AbortController();
+	const headerTimer = setTimeout(() => headerTimeout.abort(), timeoutMs);
 	let response: Response;
 	try {
 		response = await (options?.fetch ?? globalThis.fetch)(url, {
 			method: "POST",
 			headers,
 			body: JSON.stringify(toMistralWirePayload(payload)),
-			signal: AbortSignal.any([signal, headerTimeoutSignal]),
+			signal: AbortSignal.any([signal, headerTimeout.signal]),
 		});
 	} catch (error) {
-		if (headerTimeoutSignal.aborted && !signal.aborted) {
+		if (headerTimeout.signal.aborted && !signal.aborted) {
 			throw new Error(`Mistral response headers timed out after ${timeoutMs}ms`);
 		}
 		throw error;
+	} finally {
+		clearTimeout(headerTimer);
 	}
 
 	await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);

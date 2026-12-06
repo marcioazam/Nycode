@@ -14,21 +14,6 @@ export async function collectGarbage(): Promise<void> {
 }
 
 /**
- * References still alive after collecting garbage, retrying a bounded number of times with a timer yield between tries:
- * on a loaded machine pending I/O callbacks can hold a released object for a few turns. A real leak never clears.
- */
-export async function aliveAfterCollection<T extends object>(references: WeakRef<T>[]): Promise<WeakRef<T>[]> {
-	let alive = references;
-	for (let attempt = 0; attempt < 10; attempt++) {
-		await collectGarbage();
-		alive = alive.filter((reference) => reference.deref() !== undefined);
-		if (alive.length === 0) break;
-		await new Promise((resolve) => setTimeout(resolve, 10));
-	}
-	return alive;
-}
-
-/**
  * Bytes `run` allocates on the JavaScript heap, including garbage collected while it ran: the heap growth plus what
  * every collection during the run freed.
  */
