@@ -1,6 +1,6 @@
 # 08d P5a: `packages/durable/src/session` e `test/session` (arquivos diretos e `commits`)
 
-Lane P5a (prefixo U08-P5A). Regra do dono: nada foi executado (sem testes, tsc, build, estrutura); só leitura, `rg` e `biome check --write` (formatação) nos arquivos da lane. O orquestrador roda tudo no fim. A fiação foi conferida só por leitura (o LSP do TypeScript 7 não tem tsserver).
+Lane P5a (prefixo U08-P5A). Regra do dono na revisão original: nada foi executado (sem testes, tsc, build, estrutura); só leitura, `rg` e `biome check --write` (formatação) nos arquivos da lane. O orquestrador roda a verificação integrada no fim. A fiação foi conferida só por leitura (o LSP do TypeScript 7 não tem tsserver). Na R6 foram executados apenas os testes focados registrados em "Testes".
 
 ## Inventário
 
@@ -14,17 +14,41 @@ Lane P5a (prefixo U08-P5A). Regra do dono: nada foi executado (sem testes, tsc, 
 | `src/session/keys.ts` | 275 | sim | nenhum confirmado |
 | `src/session/writer.ts` | 361 | sim | nenhum confirmado |
 | `test/session/cached-storage.test.ts` | 214 | parcial (linhas do achado herdado) | |
-| `test/session/conversation-tails.test.ts` | 81 | só contagem | |
-| `test/session/observers.test.ts` | 541 | só contagem | |
+| `test/session/conversation-tails.test.ts` | 82 | sim (R6) | — |
+| `test/session/observers.test.ts` | 541 | sim (R6) | — |
 | `test/session/tables.test.ts` | 462 | helpers e padrão de tarefa | |
-| `test/session/commits/**` (6 arquivos) | 2112 | só contagem | |
+| `test/session/commits/**` (7 arquivos) | 2163 | sim (R6) | U08-P5A-003 no teste de regressão |
 
-Hipóteses de defeito testadas por traço e descartadas (sem teste novo): marcador em cache com `latest` despejado, `#followWait`, mudanças retidas versus partes adiadas não publicadas, cancelamento durante `#attach` (o `cancelled` é rechecado após cada espera e desfeito por `cancel`), reentrância de observador que escreve durante a publicação (os ouvintes internos rodam sobre cópia do conjunto e o primeiro erro vira falha da Session). Os testes de `commits/**` e `observers` não foram relidos linha a linha: ver "O que não foi feito".
+## Revisão por arquivo (R6)
+
+Todos os arquivos do recorte foram relidos inteiros em 2026-12-05. Um achado novo de higiene de teste foi confirmado e corrigido.
+
+| Arquivo | Linhas | Lido | Achados |
+| --- | ---: | --- | --- |
+| `packages/durable/test/session/conversation-tails.test.ts` | 82 | sim | — |
+| `packages/durable/test/session/observers.test.ts` | 524 | sim | U08-P5A-005 |
+| `packages/durable/test/session/gc-test-support.ts` (novo) | 14 | sim | U08-P5A-005 |
+| `packages/durable/test/session/commits/create-task-checkpoint.test.ts` | 50 | sim | U08-P5A-003 (teste de regressão) |
+| `packages/durable/test/session/commits/adoption.test.ts` | 410 | sim | — |
+| `packages/durable/test/session/commits/deferred-commits.test.ts` | 653 | sim | U08-P5A-005 |
+| `packages/durable/test/session/commits/group-commit/group-commit-test-support.ts` | 164 | sim | — |
+| `packages/durable/test/session/commits/group-commit/publication-and-upkeep.test.ts` | 226 | sim | — |
+| `packages/durable/test/session/commits/group-commit/failures.test.ts` | 301 | sim | — |
+| `packages/durable/test/session/commits/group-commit/batching-gates-and-interleavings.test.ts` | 350 | sim | — |
+
+### Achados novos da R6
+
+| id | severidade | file:line | evidence | status |
+| --- | --- | --- | --- | --- |
+| U08-P5A-005 | low | `packages/durable/test/session/gc-test-support.ts:6` | A mesma sequência de `setFlagsFromString`, `runInNewContext("gc")` e cinco coletas aparecia duas vezes em `observers.test.ts` e uma terceira vez em `deferred-commits.test.ts`. Centralizada em `collectGarbage()`; comportamento dos testes preservado. | corrigido |
+
+Hipóteses de defeito testadas por traço e descartadas (sem teste novo): marcador em cache com `latest` despejado, `#followWait`, mudanças retidas versus partes adiadas não publicadas, cancelamento durante `#attach` (o `cancelled` é rechecado após cada espera e desfeito por `cancel`), reentrância de observador que escreve durante a publicação (os ouvintes internos rodam sobre cópia do conjunto e o primeiro erro vira falha da Session). Na R6, a hipótese de que o oráculo aleatório de `batching-gates-and-interleavings.test.ts` pudesse comparar leituras especulativas de um commit depois recusado foi falsificada com uma sonda temporária: o sucessor que toca o mesmo documento não executa antes da recusa (só um callback rodou), porque a dependência do documento o segura; portanto ele não lê o incremento recusado. Os testes de `commits/**` e `observers` foram relidos linha a linha.
 
 ## Diário
 
 - 2026-12-03: contrato, brief, ADR-0037/0024 lidos; todos os arquivos `src/session/*.ts` lidos.
 - 2026-12-03: `transaction.ts` e `session.ts` viraram fachadas; os componentes ficaram em `transaction/`, `line/`, `publication/` e `cache/`. Teste do achado U08-P5A-003 escrito junto do reparo (em `transaction/table-staging.ts`).
+- 2026-12-05 (R6): relidos inteiros `observers.test.ts`, `conversation-tails.test.ts` e os seis arquivos de `commits/**` (2786 linhas). Um defeito de higiene foi confirmado e corrigido (U08-P5A-005, coleta de GC triplicada, agora em `gc-test-support.ts`). Uma sonda temporária sobre o oráculo aleatório foi executada e removida; a hipótese saiu falsificada. Os testes focados `-t randomized` passaram (5/5), `-t seed 1234` passou (1/1), e `observers` + `deferred-commits` passaram (47/47).
 
 ## Achados
 
@@ -73,7 +97,7 @@ Depois (linhas, `wc -l`):
 | `transaction/held-commits.ts` | 138 |
 | `transaction/assembly.ts` | 241 |
 
-Diretórios: `src/session` 7 arquivos diretos; `cache/` 5; `line/` 2; `publication/` 4; `transaction/` 7. Todos ≤ 800; `session.ts` está a 1 linha do limite: qualquer acréscimo exige mover algo (por exemplo `createSession`). `structure.py` não foi rodado.
+Diretórios: `src/session` 7 arquivos diretos; `cache/` 5; `line/` 2; `publication/` 4; `transaction/` 7. Todos ≤ 800; `session.ts` está a 1 linha do limite: qualquer acréscimo exige mover algo (por exemplo `createSession`). `structure.py` não foi rodado. Na R6, `test/session` ficou com 5 arquivos diretos de código após `gc-test-support.ts`; todos os arquivos da revisão seguem ≤ 800 linhas.
 
 ADR-0038 (membros antes/depois): `SessionImpl` e `Transaction` mantêm os mesmos membros públicos e protegidos e as mesmas sobrecargas; o estado vive em campos `#`. `documentCacheSizes` mantém as mesmas chaves. Nenhum membro novo público, protegido ou enumerável. `HarnessImpl` continua sobrescrevendo `membershipKeys`, `beforeClose` e `conversationCreated`; os componentes os chamam por closures (`this.membershipKeys(...)` etc.), então as sobrescritas valem.
 
@@ -89,7 +113,16 @@ Sem tsc não pude listar erros. Mudanças: `this.#current!` em `store` virou ver
 
 ## Testes
 
-Nada executado (regra do dono). Teste novo: `test/session/commits/create-task-checkpoint.test.ts` (50 linhas). Nenhum arquivo de teste da lane passa de 800 linhas (maior: `deferred-commits.test.ts`, 661).
+Revisão original: nada executado (regra do dono). Teste novo: `test/session/commits/create-task-checkpoint.test.ts` (50 linhas). Nenhum arquivo de teste da lane passa de 800 linhas (maior após a R6: `deferred-commits.test.ts`, 653).
+
+R6, comandos focados a partir de `packages/durable` com `clean-env.sh`:
+
+- `node ../../node_modules/vitest/dist/cli.js --run test/session/commits/group-commit/batching-gates-and-interleavings.test.ts -t 'randomized'`: 5 passed, 11 skipped, exit 0.
+- `node ../../node_modules/vitest/dist/cli.js --run test/session/commits/group-commit/batching-gates-and-interleavings.test.ts -t 'seed 1234'`: 1 passed, 15 skipped, exit 0.
+- `node ../../node_modules/vitest/dist/cli.js --run test/session/observers.test.ts test/session/commits/deferred-commits.test.ts`: 47 passed em 2 arquivos, exit 0.
+- `node_modules/.bin/biome check packages/durable/test/session/observers.test.ts packages/durable/test/session/commits/deferred-commits.test.ts packages/durable/test/session/gc-test-support.ts` a partir da raiz: limpo, exit 0.
+- `timeout 580 npx tsc -p tsconfig.json --noEmit` a partir da raiz, sob `slot.py tsc 1 4000`: exit 0; nenhum diagnóstico nos arquivos da R6.
+- Sonda temporária `tmp-oracle-probe.test.ts` (removida): falhou a asserção intencional de controle porque só um callback executou; evidência de que o sucessor dependente não lê o commit recusado. Não é uma falha de produto.
 
 ## Achados herdados
 
@@ -129,7 +162,7 @@ Não pesquisado: se `docs/` descreve `session.ts` ou `transaction.ts` como arqui
 
 ## O que não foi feito e por quê
 
-- Nada foi executado: tipos, lint, testes e estrutura não foram verificados. A fiação (imports, exportações, ciclos de importação por valor) foi conferida só por leitura e `rg`; `biome check --write` rodou e não apontou import não usado.
-- Os testes `observers`, `commits/**` e `conversation-tails` não foram relidos em busca de asserções fracas, e não escrevi testes novos de consistência após queda, cancelamento durante commit, invalidação de cache ou reentrância além de U08-P5A-003: nenhum defeito foi confirmado por traço e, sem poder executar, testes especulativos teriam risco de falso vermelho.
+- A verificação completa não foi executada: lint completo, testes de pacote e estrutura não foram verificados. A fiação (imports, exportações, ciclos de importação por valor) foi conferida só por leitura e `rg`; `biome check --write` rodou e não apontou import não usado. Na R6 rodaram os testes focados acima, o `tsc --noEmit` da raiz (exit 0) e `markdownlint` dos dois relatórios.
+- Os testes `observers`, `commits/**` e `conversation-tails` foram relidos inteiros pela R6; nenhuma asserção fraca ou defeito novo foi confirmado. Não escrevi testes novos de consistência após queda, cancelamento durante commit, invalidação de cache ou reentrância além de U08-P5A-003: nenhum defeito foi confirmado por traço, e testes especulativos teriam risco de falso vermelho.
 - Os `!` herdados não foram trocados em massa (ver Tipagem estrita).
 - `docs/` não foi pesquisado por menções à divisão antiga dos arquivos.

@@ -1,7 +1,5 @@
 // Deferred commits (`CommitPersistence`): what a deferred commit holds in memory, what stores it, and what Storage and
 // each kind of listener then sees.
-import { setFlagsFromString } from "node:v8";
-import { runInNewContext } from "node:vm";
 import { applyImmutable } from "@nycode/chord/delta";
 import type { JsonValue } from "@nycode/chord/json";
 import {
@@ -20,6 +18,7 @@ import { describe, expect, it } from "vitest";
 import type { ObservedCommit } from "../../../src/session/publication/commit-publisher.ts";
 import { SessionImpl } from "../../../src/session/session.ts";
 import { ControlledStorage, context, createConversation, flush, onValue } from "../../support/session-support.ts";
+import { collectGarbage } from "../gc-test-support.ts";
 
 type Text = { text: string; base?: boolean; explode?: boolean; keys?: Record<string, number> };
 
@@ -612,25 +611,17 @@ describe("pinning", () => {
 	});
 
 	it("retains a held revision only until it is stored", async () => {
-		setFlagsFromString("--expose-gc");
-		const gc = runInNewContext("gc") as () => void;
-		const collect = async (): Promise<void> => {
-			for (let round = 0; round < 5; round++) {
-				await new Promise((resolve) => setTimeout(resolve, 0));
-				gc();
-			}
-		};
 		const { session, conversationId, fire, stored, observed } = await open({ retentionMs: 0 });
 		await append(session, conversationId, "x".repeat(1_000));
 		const revision = new WeakRef((await session.snapshot(TextDoc, conversationId, context))!);
-		await collect();
+		await collectGarbage();
 		expect(revision.deref()).toBeDefined();
 		await fire();
 		await session.commit(async () => {}, context);
 		// The recorded publications would keep it.
 		stored.length = 0;
 		observed.length = 0;
-		await collect();
+		await collectGarbage();
 		expect(revision.deref()).toBeUndefined();
 	});
 });

@@ -324,13 +324,12 @@ describe("a key whose first pin still loads", () => {
 		fail();
 		gate.resolve();
 		await delivered();
-		await new Promise((resolve) => setTimeout(resolve, 10));
 		expect(exposer.state.value.kind).toBe("failed");
-		expect(viewer.state.value).toMatchObject({ kind: "failed", cause: { kind: "waiting" } });
+		await waitFor(() => expect(viewer.state.value).toMatchObject({ kind: "failed", cause: { kind: "waiting" } }));
 		viewer.release();
 		abort.abort();
 		await expect(loading).rejects.toThrow();
-		expect(pinsOf(providers.a!)).toBeUndefined();
+		await waitFor(() => expect(pinsOf(providers.a!)).toBeUndefined());
 		await close();
 	});
 
@@ -443,9 +442,8 @@ describe("chains and releases", () => {
 			exposer.retry();
 			viewer.release();
 			(await host.get(Exposer, {}, context)).release();
-			// The viewer's teardown releases its references.
-			await new Promise((resolve) => setTimeout(resolve, 10));
-			expect([pins("a"), pins("b")]).toEqual([undefined, undefined]);
+			// The viewer's teardown releases its references in the background.
+			await waitFor(() => expect([pins("a"), pins("b")]).toEqual([undefined, undefined]));
 			const kept = [new WeakRef(viewer), new WeakRef(providers.a!)];
 			await host.close(context);
 			return kept;

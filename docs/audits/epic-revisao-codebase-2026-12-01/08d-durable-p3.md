@@ -4,7 +4,7 @@ Lane P3 da fase 2. Prefixo: U08-P3. OWNER RULE: nada roda; código e testes apen
 
 ## Inventário (linhas em 2026-12-03, depois da divisão)
 
-"Lido" = lido inteiro. Os testes NÃO foram lidos inteiros (ver "O que não foi feito").
+"Lido" = lido inteiro. A coluna dos testes reflete também a revisão R6; a tabela por arquivo abaixo é a lista definitiva.
 
 | Arquivo | Linhas | Lido | Achados |
 | --- | ---: | --- | --- |
@@ -16,11 +16,44 @@ Lane P3 da fase 2. Prefixo: U08-P3. OWNER RULE: nada roda; código e testes apen
 | src/harness/model-requests/partial-changes.ts | 185 | sim | nenhum |
 | src/harness/model-requests/prompt.ts | 158 | sim | `!` removido |
 | src/tool-search/{index,ranking,tool-search}.ts | 7/181/105 | sim | `!` removidos em ranking |
-| test/harness/model-requests/generation.test.ts | 798 | parcial | |
-| test/harness/model-requests/compaction/* | 246..650 | parcial (suporte, settings, selection) | |
-| test/harness/context/** | 47/73/359/578 | parcial (trechos) | erros estritos |
-| test/tool-search/* | 154/236 | não | |
-| test/harness/model-requests/stream-termination.test.ts (novo) | 76 | escrito por mim | |
+| test/harness/model-requests/generation.test.ts | 798 | sim (R6) | — |
+| test/harness/model-requests/compaction/* | 246..650 | sim (R6) | 002, 003 nos testes de regressão |
+| test/harness/context/** | 47/73/359/578 | sim (R6) | 006 |
+| test/tool-search/* | 154/236 | sim (R6) | — |
+| test/harness/model-requests/stream-termination.test.ts (novo) | 76 | sim (R6) | 001 |
+
+## Revisão por arquivo (R6)
+
+Todos os arquivos do recorte foram relidos inteiros em 2026-12-05. Nenhum achado novo foi confirmado.
+
+| Arquivo | Linhas | Lido | Achados |
+| --- | ---: | --- | --- |
+| `packages/durable/test/harness/model-requests/assign-json.test.ts` | 23 | sim | — |
+| `packages/durable/test/harness/model-requests/stream-termination.test.ts` | 76 | sim | U08-P3-001 (teste de regressão) |
+| `packages/durable/test/harness/model-requests/partial-changes.test.ts` | 273 | sim | — |
+| `packages/durable/test/harness/model-requests/prompt.test.ts` | 275 | sim | — |
+| `packages/durable/test/harness/model-requests/structured-output.test.ts` | 401 | sim | — |
+| `packages/durable/test/harness/model-requests/deferred-progress.test.ts` | 477 | sim | — |
+| `packages/durable/test/harness/model-requests/generation.test.ts` | 798 | sim | — |
+| `packages/durable/test/harness/model-requests/compaction/compaction-test-support.ts` | 246 | sim | — |
+| `packages/durable/test/harness/model-requests/compaction/settings-and-migrations.test.ts` | 301 | sim | U08-P3-002 (teste de regressão) |
+| `packages/durable/test/harness/model-requests/compaction/outcomes-and-recovery.test.ts` | 455 | sim | — |
+| `packages/durable/test/harness/model-requests/compaction/selection-and-manual.test.ts` | 556 | sim | U08-P3-003 (teste de regressão) |
+| `packages/durable/test/harness/model-requests/compaction/estimates-and-edge-cases.test.ts` | 617 | sim | — |
+| `packages/durable/test/harness/model-requests/compaction/thresholds.test.ts` | 650 | sim | — |
+| `packages/durable/test/harness/context/context-range.test.ts` | 47 | sim | — |
+| `packages/durable/test/harness/context/context/context-test-support.ts` | 73 | sim | U08-P3-006 |
+| `packages/durable/test/harness/context/context/view-and-baseline.test.ts` | 359 | sim | — |
+| `packages/durable/test/harness/context/context/reads-and-retention.test.ts` | 578 | sim | U08-P3-006 |
+| `packages/durable/test/tool-search/ranking.test.ts` | 154 | sim | — |
+| `packages/durable/test/tool-search/tool-search.test.ts` | 236 | sim | — |
+
+### Achados novos da R6
+
+| id | severidade | file:line | evidence | status |
+| --- | --- | --- | --- | --- |
+
+Nenhum.
 
 ## Diário
 
@@ -30,6 +63,7 @@ Lane P3 da fase 2. Prefixo: U08-P3. OWNER RULE: nada roda; código e testes apen
 - 2026-12-03 (2): corrigido em `generation.ts` (ainda não dividido): `streamResponse` não espera mais um `result()` que nunca resolve (U08-P3-001); teste novo `test/harness/model-requests/stream-termination.test.ts`; `!` de `tasks[index]`/`outcomes[index]` trocados por iteração; erros estritos de teste: `context-test-support.ts` (`hold.scan | undefined`), `reads-and-retention.test.ts` (`{ at }` condicional). Falta: `CompactionSettings` (ripple), dividir generation.ts, ler testes, outros achados.
 
 - 2026-12-03 (3): `summaryMaxTokens` (reserve 0), `truncate` sem cortar par substituto, divisão de generation.ts em `generation/` (7 arquivos), `!` removidos em prompt/ranking. Biome limpo (35 arquivos). Nada executado (OWNER RULE).
+- 2026-12-05 (R6): relidos inteiros os 19 arquivos de teste do recorte (`model-requests`, `context`, `tool-search`). Nenhum defeito novo confirmado; a tabela por arquivo acima foi completada. Nenhum teste deste recorte foi executado nesta revisão.
 
 ## Achados
 
@@ -84,7 +118,6 @@ Nenhum verificado.
 
 ## O que não foi feito
 
-- Testes não lidos inteiros: generation.test.ts (parcial), compaction (suporte/settings/selection), context (trechos); test/tool-search e demais testes de model-requests não lidos. Defeitos de teste ali podem restar.
-- Achados herdados (`plano-remediacao-2026-11-27.md`) não conferidos.
-- Candidatos a teste de propriedade: fast-check não verificado.
-- Nada executado (tsc, vitest, estrutura): OWNER RULE.
+- Achados herdados: conferidos pela R6 com `grep` dos caminhos da lane em `docs/audits/plano-remediacao-2026-11-27.md`; nenhuma linha nomeia estes caminhos.
+- Candidatos a teste de propriedade: `fast-check` resolve a partir de `packages/durable`; nenhum teste de propriedade novo foi adicionado nesta revisão de fechamento, cujo recorte era terminar a leitura dos testes.
+- Nenhum teste ou estrutura foi executado para este relatório; a verificação integrada fica com o orquestrador. O `tsc --noEmit` da raiz rodado na R6 por causa da mudança de P5a saiu com exit 0 e não apontou diagnósticos nestes arquivos, que a R6 não alterou. `markdownlint` dos dois relatórios da R6 passou.

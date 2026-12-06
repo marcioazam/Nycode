@@ -1,6 +1,4 @@
 // Tests for `Session.observeDoc()`, the synchronous observer of one document address that watches are built on.
-import { setFlagsFromString } from "node:v8";
-import { runInNewContext } from "node:vm";
 import { withAbortSignal } from "@nycode/chord/context";
 import type { WatchCall, WatchEnd } from "@nycode/chord/watch";
 import {
@@ -15,6 +13,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { SessionImpl } from "../../src/session/session.ts";
 import { ControlledStorage, context, createConversation, flush } from "../support/session-support.ts";
+import { collectGarbage } from "./gc-test-support.ts";
 
 type Counter = { count: number };
 
@@ -263,14 +262,6 @@ describe("observeDoc", () => {
 	});
 
 	it("keeps no detached observer alive", async () => {
-		setFlagsFromString("--expose-gc");
-		const gc = runInNewContext("gc") as () => void;
-		const collect = async (): Promise<void> => {
-			for (let round = 0; round < 5; round++) {
-				await new Promise((resolve) => setTimeout(resolve, 0));
-				gc();
-			}
-		};
 		const session = new SessionImpl(new MemoryStorage());
 		await add(session);
 		/** Attach an observer only the Session references; `detach` says whether to detach it before returning. */
@@ -282,12 +273,12 @@ describe("observeDoc", () => {
 		};
 		// Control: an attached observer stays, so the collection below is real.
 		const attached = await attach(false);
-		await collect();
+		await collectGarbage();
 		expect(attached.observer.deref()).toBeDefined();
 		attached.observation.detach();
 
 		const detached = await attach(true);
-		await collect();
+		await collectGarbage();
 		expect(detached.observer.deref()).toBeUndefined();
 		await flush();
 		await session.close(context);
@@ -307,14 +298,6 @@ describe("observeDoc", () => {
 		await expect(closed).rejects.toThrow("Session is closed");
 	});
 	it("keeps no value of a document retired for good, while still attached", async () => {
-		setFlagsFromString("--expose-gc");
-		const gc = runInNewContext("gc") as () => void;
-		const collect = async (): Promise<void> => {
-			for (let round = 0; round < 5; round++) {
-				await new Promise((resolve) => setTimeout(resolve, 0));
-				gc();
-			}
-		};
 		const session = new SessionImpl(new MemoryStorage());
 		const conversationId = await createConversation(session);
 		await session.commit(async (tx) => {
@@ -342,7 +325,7 @@ describe("observeDoc", () => {
 			return { observation, last: last! };
 		};
 		const { observation, last } = await retire();
-		await collect();
+		await collectGarbage();
 		expect(last.deref()).toBeUndefined();
 		observation.detach();
 		await session.close(context);

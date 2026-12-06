@@ -21,11 +21,13 @@ Os "vermelhos" abaixo são esperados por leitura do código, o orquestrador os o
 | src/host/call-context/ctx.ts | 265 | sim | |
 | src/host/call-context/root.ts | 95 | sim | |
 | test/host/reference/reference.test.ts | 734 | sim | |
-| test/host/reference/{reference-keys,reference-source,reference-events,parked,ref-state}.test.ts | 695, 710, 232, 210, 188 | só títulos e imports | |
-| test/host/admission/admission/*.test.ts, `admission-test-support.ts` | 238, 273, 288, 142, 255, 309 (dividido pelo orquestrador, ver 07g) | decisions.test.ts parcial, support por inteiro, declarations-and-links parcial | |
+| test/host/reference/reference-source.test.ts, reference-events.test.ts, parked.test.ts, ref-state.test.ts | 710, 232, 206, 193 | sim, por inteiro (fechamento R7) | |
+| test/host/reference/keys/{reference-keys,reference-keyed}.test.ts | 738, 285 | sim, por inteiro (fechamento R7) | 006 |
+| test/host/reference/reference-grants.test.ts | 639 | sim, por inteiro (fechamento R7; arquivo novo da divisão do orquestrador) | |
+| test/host/admission/admission/{decisions,declarations-and-links,lifecycle,queries-and-commits,reload}.test.ts, `admission-test-support.ts` | 583, 317, 413, 549, 302, 404 | sim, por inteiro (fechamento R7) | |
 | test/host/admission/admission/decision-values.test.ts | novo (~34) | sim | 001 |
 | test/host/reference/reference/{waits,instance-followers}.test.ts | novos (~65, ~50) | sim | testes dos módulos extraídos |
-| test/host/admission/{route-admission,revocation}.test.ts | 783, 581 | só títulos | |
+| test/host/admission/{route-admission,route-admission-fence,revocation}.test.ts, `route-admission-fixtures.ts` | 656, 369, 582, 108 | sim, por inteiro (fechamento R7) | |
 | test/host/call-context/{ctx,root}.test.ts | 342, 250 | sim | |
 
 ## Diário
@@ -37,6 +39,10 @@ Os "vermelhos" abaixo são esperados por leitura do código, o orquestrador os o
 - Achado 001 corrigido (`Decision.#read`) com teste novo.
 - Testes novos para os módulos extraídos `StateWaits` e `InstanceFollowers` (antes só cobertos por testes de integração).
 - Relatório fechado; nada rodado.
+- `2026-12-05` (fechamento R7): leitura integral de todos os testes da célula antes lidos só por título ou em parte:
+  reference-source, reference-events, parked, ref-state, keys/reference-keys, keys/reference-keyed, reference-grants,
+  os cinco admission/*.test.ts e o support, route-admission, route-admission-fence, route-admission-fixtures e
+  revocation. Um achado novo (006, determinismo de teste), corrigido; vitest focado de reference-keys verde (14/14).
 
 ## Achados
 
@@ -47,6 +53,7 @@ Os "vermelhos" abaixo são esperados por leitura do código, o orquestrador os o
 | U07-CH11-003 | info | src/host/admission/admission.ts `declare` | `.catch(() => {})` de `until` sem o porquê | comentário: a espera só rejeita no fim da referência ou no `release`, e o dono sabe disso por `moved` | corrigido (doc) |
 | U07-CH11-004 | info | src/host/reference/reference-source.ts `openWatch`, `#keep` | `!` e cast sem o porquê (ADR-0037: em chord, índice/campo garantido leva `!` com o porquê) | comentários curtos | corrigido (doc) |
 | U07-CH11-005 | medium (estrutura) | src/host/reference/reference.ts | 1231 linhas, dois conceitos (tipos do alvo/forma e a classe `Binding`) | divisão (ver Estrutura) | corrigido |
+| U07-CH11-006 | low | test/host/reference/keys/reference-keys.test.ts:327,447 | duas asserções de teardown assíncrono (release de pins) após `setTimeout` fixo de 10 ms em relógio real: exatamente a corrida com máquina carregada que `test/waiting/wait-for.ts` existe para evitar (ERNDL-1412); sob carga o pin ainda não liberado falha o teste sem defeito no código | as duas esperas viraram `waitFor` sobre a mesma asserção (helper já importado no arquivo) | corrigido |
 
 ## TDD
 
@@ -83,10 +90,17 @@ ganharam (achado 004); `override` presente onde há método de base concreta (`R
 
 ## Testes
 
-Não rodados (OWNER RULE). Nenhum teste existente foi dividido, editado ou removido (a única edição é o import de
+Não rodados pela lane original (OWNER RULE); no fechamento R7 rodou-se o focado `test/host/reference/keys/reference-keys.test.ts`: 14 passed / 0 failed. Nenhum teste existente foi dividido, editado ou removido (a única edição é o import de
 `resolveWatchable` em `reference-source.test.ts`). Testes novos: 1 (`decision-values`), 5 (`waits`), 4
 (`instance-followers`). Nenhum teste da célula carrega `dist/`. Cobertura dos arquivos novos: não medida; os módulos
 extraídos são exercidos pelos testes de integração de `reference.test.ts` e pelos dois arquivos novos.
+
+### Candidato falsificado no fechamento R7
+
+- `queries-and-commits.test.ts:121` (`Promise.race` contra `setTimeout` de 200 ms): parece a mesma corrida do achado
+  006, mas é uma guarda contra travamento, não uma asserção temporizada: com a leitura ainda falhando, o reload só
+  resolve se não esperar a leitura; sem a corrida um reload que esperasse trancaria o caso até o timeout do vitest sem
+  mensagem útil. A margem de 200 ms é folgada para trabalho em memória. Sem correção.
 
 ## Achados herdados
 
@@ -125,7 +139,7 @@ Nenhum (nenhum parser, sanitizador ou serializador próprio; `canonicalJson` é 
 
 - Nada foi rodado (OWNER RULE).
 - S04F-DIFFBASE e S04F-GIVENQUERY-BATCH seguem adiados (ver "Achados herdados").
-- Testes de `reference-*`, `parked`, `ref-state`, `route-admission` e `revocation`: só títulos lidos, sem achado.
+- Testes de `reference-*`, `parked`, `ref-state`, `route-admission` e `revocation`: lidos por inteiro no fechamento R7 (um achado, 006).
 
 ## Integração pelo orquestrador (2026-12-03)
 

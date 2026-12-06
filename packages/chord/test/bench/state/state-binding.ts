@@ -1,8 +1,9 @@
 // Benchmark of binding state-only references (decision "Events: fire-and-forget members": contracts without event
 // members pay nothing for events per binding): a same-host reference got and released on a live local object; a remote
 // reference got and released over a memory link (its hold, `bound` and `release`); and a remote reference rebound by its
-// provider (`loading`, then a fresh `bound`, applied and acknowledged). Time and heap allocated per step, medians of
-// seven bursts. The same script runs unchanged against a checkout of an earlier commit (a git worktree) for a baseline.
+// provider (`loading`, then a fresh `bound`, applied and acknowledged). Time per step and the observed heap growth
+// per step (`heapUsed` after a burst minus before it, divided by its steps: not allocated bytes, a collection may run
+// inside a burst), medians of seven bursts. The same script runs unchanged against a checkout of an earlier commit (a git worktree) for a baseline.
 // Run by hand from packages/chord (not in CI):
 //   node --conditions=source --experimental-strip-types --expose-gc test/bench/state/state-binding.ts
 import { performance } from "node:perf_hooks";

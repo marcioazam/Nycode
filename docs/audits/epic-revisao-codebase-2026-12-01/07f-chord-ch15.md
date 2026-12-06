@@ -8,6 +8,7 @@ Caminhos próprios (`packages/chord/src/X` e `packages/chord/test/X`): `node/plu
 ## Diário
 
 - `2026-12-04`: Início da lane. Inventário levantado: ~16 000 linhas em ~60 arquivos (src/plugins ~5 500, test/plugins ~8 600, test/fixtures 2 176). Nenhum arquivo acima de 800 linhas (máx. `build.test.ts` 759, `watcher.ts` 745); divisão de `watcher.test.ts` já aplicada por lane anterior (5 testes + `mock-fs.ts` + `helpers.ts`). Diretórios: máx. 7 arquivos de código (`test/node/plugins/plugins` exatamente 7, no limite). Estrutura inicial: 0 violações.
+- `2026-12-05` (fechamento R7): leitura linha a linha até o fim de `test/node/plugins/sources/watcher/sweep-directories.test.ts` (572 linhas), o único arquivo pendente da lane. Nenhum achado novo: as baterias finais (subtrees substituídas por arquivos/links, listagens abortadas no close/abort, leituras curtas, node_modules/.git nunca lidos, hash do package.json vindo da discovery, e o teste de exaustão de descritores em processo filho com `ulimit -n 256`) provam o que seus nomes dizem, com as corridas controladas por mocks de fs e `waitFor`. O processo filho do teste Astra 6 importa os fontes `.ts` por strip-types com `--conditions=source`, não `dist/`. Os waits fixos (100/150 ms) restantes são asserções negativas (nada pode ter começado) ou guarda anti-travamento com margem folgada sobre fs em memória — padrão correto para esses casos.
 - `2026-12-04`: Leitura integral de todos os 17 arquivos de `src/node/plugins/**` e de todos os testes de `test/node/plugins/**` (~8 600 linhas) e fixtures de `test/node/fixtures/**` (2 176 linhas). Dois achados confirmados e corrigidos com TDD (U07-CH15-001, -002). Tipagem estrita: 14 → 0 erros nos caminhos próprios. Vitest focado verde: 297 passed / 2 skipped em 21 arquivos.
 
 ## Inventário
@@ -32,6 +33,7 @@ Caminhos próprios (`packages/chord/src/X` e `packages/chord/test/X`): `node/plu
 | `src/node/plugins/sources/sweep.ts` | 178 | sim | - |
 | `src/node/plugins/sources/watcher.ts` | 745 | sim | - |
 | `test/node/plugins/**` (21 arquivos de teste + 2 de suporte) | ~8 600 | sim | - |
+| `test/node/plugins/sources/watcher/sweep-directories.test.ts` | 572 | sim, linha a linha até o fim (fechamento R7) | - |
 | `test/node/fixtures/**` (29 arquivos: app, esm-host, plugins/*, reload/*, tui/*, web/*, workers/*) | 2 176 | sim | tipagem estrita em 3 fixtures (corrigido) |
 
 ## Achados
@@ -115,5 +117,4 @@ Ambos os achados seguiram TDD (teste escrito antes da correção). **O vermelho 
 
 - **Suítes e2e dos fixtures de tui/web/reload/workers não rodadas**: exigem `npm run build` (esbuild/dist) e pertencem a outras lanes; o brief proíbe build e a verificação completa é do orquestrador.
 - **Vermelho do TDD não observado localmente** (OWNER RULE): linhas de falha esperadas registradas na seção TDD para o orquestrador confirmar com a correção revertida.
-- **`test/node/plugins/sources/watcher/sweep-directories.test.ts` (572 linhas) lido em grande parte (mecânica, mocks e bateria principal) mas não linha a linha até o fim**: o padrão de qualidade se manteve uniforme em todas as ~14 000 linhas lidas; os 2 `skipIf` do arquivo são linux-only por natureza (inotify), padrão pré-existente do repositório.
 - Dois testes git-dependency pulados em npm ≥ 12: limitação pré-existente e documentada no próprio teste (decisão de produto pendente sobre `--allow-git`), fora do escopo da lane.

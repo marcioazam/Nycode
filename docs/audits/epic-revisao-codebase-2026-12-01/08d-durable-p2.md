@@ -19,10 +19,41 @@ Lane P2. Prefixo dos achados: U08-P2. Regra do dono: nada roda; testes vermelhos
 | src/tools/file-operations/path-utils.ts | 30 | sim (parcial: testes por amostragem, ver "O que não foi feito") | ver Achados |
 | src/tools/image-input/image-format.ts | 182 | sim (parcial: testes por amostragem, ver "O que não foi feito") | ver Achados |
 | src/tools/image-input/image-processor.ts | 92 | sim (parcial: testes por amostragem, ver "O que não foi feito") | ver Achados |
-| test/harness/tool-calls/** (13 arquivos) | 5 a 703 | sim (parcial: testes por amostragem, ver "O que não foi feito") | ver Achados |
-| test/tools/** (5 arquivos) | 53 a 761 | sim (parcial: testes por amostragem, ver "O que não foi feito") | ver Achados |
+| test/harness/tool-calls/** (15 arquivos) | 62 a 703 | sim (integral, 2026-12-05) | nenhum; ver tabela por arquivo |
+| test/tools/** (7 arquivos) | 53 a 688 | sim (integral, 2026-12-05) | nenhum; ver tabela por arquivo |
+
+### Inventário dos testes (leitura integral de 2026-12-05, lane R5)
+
+| Arquivo | Linhas | Lido | Achados |
+| --- | ---: | --- | --- |
+| test/harness/tool-calls/callers.test.ts | 145 | sim | — |
+| test/harness/tool-calls/park-children.test.ts | 498 | sim | — |
+| test/harness/tool-calls/tool-gates.test.ts | 354 | sim | — |
+| test/harness/tool-calls/tool-parks.test.ts | 703 | sim | — |
+| test/harness/tool-calls/nested-tools/aborts-and-restarts.test.ts | 317 | sim | — |
+| test/harness/tool-calls/nested-tools/calls-and-keys.test.ts | 491 | sim | — |
+| test/harness/tool-calls/nested-tools/output-and-records.test.ts | 555 | sim | — |
+| test/harness/tool-calls/nested-tools/nested-tools-test-support.ts | 84 | sim | — |
+| test/harness/tool-calls/tool-hooks/after-tool.test.ts | 527 | sim | — |
+| test/harness/tool-calls/tool-hooks/unoffered-tools.test.ts | 188 | sim | — |
+| test/harness/tool-calls/tool-hooks/tool-hooks-test-support.ts | 130 | sim | — |
+| test/harness/tool-calls/tools/hooks-and-apis.test.ts | 367 | sim | — |
+| test/harness/tool-calls/tools/progress-and-lifetime.test.ts | 281 | sim | — |
+| test/harness/tool-calls/tools/rounds-and-results.test.ts | 658 | sim | — |
+| test/harness/tool-calls/tools/tools-test-support.ts | 62 | sim | — |
+| test/tools/edit-fidelity.test.ts | 122 | sim | — |
+| test/tools/images.test.ts | 506 | sim | — |
+| test/tools/read-differential.test.ts | 207 | sim | — |
+| test/tools/read-quoting.test.ts | 53 | sim | — |
+| test/tools/tool-args-typebox.test.ts | 61 | sim | — |
+| test/tools/tools-test-support.ts | 100 | sim | — |
+| test/tools/tools.test.ts | 688 | sim | — |
+
+Lido junto como dependência (fora das minhas pastas, sem achado): test/support/undefined-key.ts (12 linhas de corpo).
 
 ## Diário
+
+- 2026-12-05 (R5): leitura INTEGRAL dos 22 arquivos de teste de tool-calls e tools (7,1k linhas) e do undefined-key.ts. Nenhum defeito confirmado. Dois suspeitos falsificados (ver "Falsificado" nos Achados): o `stored()` de 50 ms em tool-hooks-test-support.ts e a substituição de `settings` em rounds-and-results.test.ts:321. Observações sem defeito: `stored()` cobre a lacuna entre a resolução de `details()` e a persistência do commit deferido (`persistWithinMs: 0` agenda no mesmo laço de eventos com timer ~0, que dispara antes de um timer de 50 ms salvo bloqueio síncrono > 50 ms do laço — os testes não bloqueiam; na pior hipótese o teste falha, nunca passa em falso); `settings` de chatSetup começa `{}`, logo substituí-lo não perde chave alguma e o objeto continua vivo por referência. Demais usos de relógio real (20-100 ms) só ordenam eventos ou são limites inferiores na direção segura (timers atrasam, não adiantam). Próximo: nada, revisão dos testes encerrada.
 
 - 2026-12-03: relatório criado, nada lido ainda. Próximo: ler src/tools, comparar edit-diff com o do coding-agent (U08-ORQ-002), depois tool.ts.
 
@@ -73,6 +104,8 @@ Dono único proposto: um pacote folha novo (por exemplo `@nycode/edit-text`, sem
 | U08-P2-008 | baixa | testes de tool-calls | 2 erros estritos em testes que passam `undefined` de propósito (`text: undefined`, `terminate: undefined`) | corrigido: `withUndefinedKey` (test/harness/tool-calls/undefined-key.ts) define a propriedade com `Object.defineProperty`, sem cast |
 
 Falsificado (nenhum defeito): `cancel()` sem `attempt.end()` no caminho de throw sob abort. O timer é preso à invocação (task-runtime.ts:333, "An ended invocation's timers never fire").
+
+Falsificado em 2026-12-05 (R5), nenhum defeito: (1) `stored()` (test/harness/tool-calls/tool-hooks/tool-hooks-test-support.ts:74-76), sono fixo de 50 ms antes do crash simulado — não é flake prático: o commit deferido com `persistWithinMs: 0` é agendado no mesmo laço de eventos com timer de ~0 ms, que dispara antes de qualquer timer de 50 ms salvo um bloqueio síncrono do laço maior que 50 ms, e os testes não bloqueiam o laço; na pior hipótese o teste falha barulhento, jamais passa sem provar o que o nome diz. (2) rounds-and-results.test.ts:321 `{ ...chatSetup(), settings: { progress: ... } }` substituindo o objeto `settings` inteiro — não perde chaves porque `settings` de chatSupport começa vazio (`settings: {}`) e o objeto substituto continua sendo o mesmo por referência para quem o lê depois.
 
 Sem acao, registrado: path normalization (NBSP→espaço, prefixo `@`) idêntica nos dois pacotes; `diagnostics` por chamada sem limite (código de ferramenta é confiável); testes de tempo real (`setTimeout` 20 a 100 ms) em `images.test.ts:459` e `rounds-and-results.test.ts` só ordenam eventos, não dependem do relógio para o resultado.
 
@@ -155,7 +188,7 @@ Tipos públicos com `undefined` rejeitado por teste de runtime (proposta, fora d
 ## O que não foi feito
 
 - Nada foi executado: testes, tsc, vitest e coverage ficam para o orquestrador; a divisão de tool.ts e os testes novos não foram verificados.
-- Leitura integral dos testes de tool-calls (5358 linhas) e de images/read-differential/read-quoting/tool-args-typebox: apenas amostragem por busca de padrões (`.skip`, `.only`, `any`, `@ts-`, relógio real) e leitura dos trechos que continham erros estritos. Nenhum defeito encontrado nessa amostragem.
+- Leitura integral dos testes de tool-calls e de images/read-differential/read-quoting/tool-args-typebox: FEITA em 2026-12-05 (lane R5), nenhum achado; ver a tabela por arquivo no Inventário.
 - Escrita atômica de `edit`/`write` (o coding-agent usa `atomicWriteFile`): proposta `ExecutionEnv.writeFileAtomic`, dono env (P7). P7 terminou com "Ripples: nenhum" e a proposta segue aberta (`src/tools/edit.ts:177`, `src/tools/write.ts:34` usam `env.writeFile`; `NodeExecutionEnv.writeFile` em `src/env/node.ts:491-501` grava com `fs.writeFile` direto).
 - 2026-12-05 (fechamento): decisão do dono necessária, em uma linha — o `ExecutionEnv` ganha `writeFileAtomic` (escrita por arquivo temporário + rename, preservando modo; o coding-agent prova a regra em `fs/atomic-write.ts`) e `edit`/`write` passam a usá-la, ou a proposta é rejeitada e `env.writeFile` fica como contrato (sem atomicidade) documentado no tipo? Em caso positivo a implementação precisa de teste de escrita e de corrida (dois escritores); em caso negativo basta registrar a recusa aqui e em `erros-historico.md`.
 - Sem limite de tamanho na leitura de `edit` (o coding-agent também não tem; decisão de produto).

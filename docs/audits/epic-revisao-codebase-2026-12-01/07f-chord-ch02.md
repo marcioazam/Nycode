@@ -22,10 +22,17 @@ test), `packages/chord/src/contracts/**`, `packages/chord/test/contracts/**`, `p
   `test/host/members/members.test.ts` (U07-CH09-004) desapareceram — R1 confirmado. Suíte `test/contracts`: 15
   arquivos, 301 testes, todos verdes; `test/host/members/members.test.ts`: 12/12 verde. Biome limpo nos 77 arquivos.
   Estrutura: zero violações. Fragmentos de caminho: 2 corrigidos, zero restantes. Imports relativos: limpo.
+- `2026-12-05` (fechamento R8): lidos na íntegra os 36 arquivos de `test/bench` (8 547 linhas; o inventário anterior
+  dizia 27 — contagem errada, a árvore não mudou), completando a revisão. Verificado: nenhum bench é `.test.ts` e o
+  `vitest.config.ts` não tem `include` próprio, logo nenhum roda na suíte padrão (intenção declarada nos cabeçalhos,
+  "run by hand, not in CI"); nenhum `.test.ts` importa um bench (só dois comentários citam `test/bench/store/cache.ts`
+  como onde se mede o que eles limitam). Todos os laços de medição são limitados (constantes `ROUNDS`/`STEPS`/`RUNS`);
+  os benches de admissions verificam o que medem (lançam se uma re-leitura reconstrói); `person-screens.ts` é aceitação
+  com orçamentos exatos e `process.exit(1)`. Achados: `U07-CH02-007` (corrigido), `U07-CH02-008` (decisão do dono).
 
 ## Inventário
 
-Todos os arquivos próprios foram lidos (fonte na íntegra; benches conforme a nota em "O que não foi feito"):
+Todos os arquivos próprios foram lidos na íntegra:
 
 | Arquivo | Linhas | Lido | Achados |
 |---------|-------:|------|---------|
@@ -58,10 +65,44 @@ Todos os arquivos próprios foram lidos (fonte na íntegra; benches conforme a n
 | `src/web/themes.ts` | 38 | sim | nenhum |
 | `src/web/README.md` | 53 | sim | nenhum |
 | `test/contracts/**` (16 arquivos) | 2 872 | sim | 3 erros estritos em `contract.test.ts` (corrigidos) |
-| `test/bench/**` (27 arquivos) | 8 639 | sim* | 8 erros estritos TS2379 (corrigidos) |
+| `test/bench/admissions/admission-names.ts` | 201 | sim | nenhum |
+| `test/bench/admissions/contract-declare.ts` | 88 | sim | nenhum |
+| `test/bench/admissions/hot-paths.ts` | 186 | sim | `U07-CH02-008` (padrão) |
+| `test/bench/heap/follow-heap.ts` | 150 | sim | nenhum |
+| `test/bench/heap/hold-heap.ts` | 242 | sim | nenhum |
+| `test/bench/heap/list-heap.ts` | 126 | sim | `U07-CH02-008` (padrão) |
+| `test/bench/heap/reference-heap.ts` | 63 | sim | nenhum |
+| `test/bench/node/http.ts` | 120 | sim | nenhum |
+| `test/bench/node/plugins.ts` | 151 | sim | nenhum |
+| `test/bench/node/reload.ts` | 119 | sim | `U07-CH02-008` (padrão) |
+| `test/bench/node/workers-rollout.ts` | 158 | sim | nenhum |
+| `test/bench/node/workers.ts` | 109 | sim | nenhum |
+| `test/bench/queries/bound-limit.ts` | 209 | sim | nenhum |
+| `test/bench/queries/identical-reads.ts` | 284 | sim | `U07-CH02-008` (padrão) |
+| `test/bench/queries/ordered-list.ts` | 232 | sim | nenhum |
+| `test/bench/queries/query-facade.ts` | 233 | sim | `U07-CH02-008` (padrão) |
+| `test/bench/remote/calls.ts` | 90 | sim | nenhum |
+| `test/bench/remote/compression.ts` | 164 | sim | nenhum |
+| `test/bench/remote/events.ts` | 199 | sim | `U07-CH02-008` (padrão) |
+| `test/bench/remote/links.ts` | 499 | sim | `U07-CH02-008` (padrão) |
+| `test/bench/remote/relay.ts` | 617 | sim | `U07-CH02-008` (padrão) |
+| `test/bench/remote/shared-holds.ts` | 178 | sim | `U07-CH02-008` (padrão) |
+| `test/bench/remote/telemetry.ts` | 196 | sim | nenhum |
+| `test/bench/state/derives.ts` | 73 | sim | nenhum |
+| `test/bench/state/registries.ts` | 108 | sim | nenhum |
+| `test/bench/state/state-binding.ts` | 133 | sim | `U07-CH02-007`, `U07-CH02-008` (padrão) |
+| `test/bench/store/cache.ts` | 791 | sim | nenhum |
+| `test/bench/store/commit-index.ts` | 140 | sim | nenhum |
+| `test/bench/store/jobs.ts` | 164 | sim | nenhum |
+| `test/bench/store/live-query.ts` | 92 | sim | nenhum |
+| `test/bench/store/person-screens.ts` | 730 | sim | nenhum |
+| `test/bench/store/store.ts` | 521 | sim | nenhum |
+| `test/bench/surfaces/messages.ts` | 97 | sim | nenhum |
+| `test/bench/surfaces/surfaces.ts` | 461 | sim | nenhum |
+| `test/bench/sync/sync-memory.ts` | 172 | sim | nenhum |
+| `test/bench/sync/sync-worker.ts` | 451 | sim | nenhum |
 
-\* fonte e testes de contracts lidos na íntegra linha a linha; benches lidos com atenção à estrutura e varredura
-completa de red flags — ver "O que não foi feito".
+Todos os 36 arquivos de bench foram lidos na íntegra linha a linha (8 547 linhas).
 
 ## Achados
 
@@ -73,6 +114,8 @@ completa de red flags — ver "O que não foi feito".
 | `U07-CH02-004` | low (tipagem estrita) | `test/bench/remote/{compression,events,links,telemetry}.ts`, `test/bench/store/{jobs,store}.ts` (8 erros TS2379) | Variáveis `X \| undefined` passadas a propriedades opcionais de `HostOptions` (tipo de outra lane: não alargar aqui). ADR-0037, segundo caso: espalhar condicionalmente na chamada. | `...(x === undefined ? {} : { x })` em cada chamada. | corrigido |
 | `U07-CH02-005` | low (tipagem estrita) | `test/contracts/contract/contract.test.ts:149,414,418` | TS2412 (`held.contract = undefined` em propriedade opcional) e 2× TS18048 (`table` possivelmente undefined após desestruturação de Set). | `{ contract?: object \| undefined }`; `[...tables][0]!` com o porquê (tamanho 1 assertado na linha acima — invariante decidido, `!` permitido pelo chord-v2). | corrigido |
 | `U07-CH02-006` | low | `src/contracts/contract/contract.ts:396`, `test/bench/heap/list-heap.ts:2` | Fragmentos de caminho obsoletos: `host/admission.ts` (virou diretório; `grantedSet` está em `host/admission/admission.ts:654`) e `test/bench/slice-14.ts` (arquivo inexistente; seu sucessor é o bench de aceitação do slice 14, `test/bench/store/person-screens.ts`). | Referências atualizadas. | corrigido |
+| `U07-CH02-007` | low | `test/bench/state/state-binding.ts:4` | O cabeçalho dizia "heap allocated per step", mas `measure()` mede só o crescimento observado do `heapUsed` (depois menos antes da rajada, sem `GCProfiler`): uma coleta dentro da rajada faz o número subreportar ou ir negativo. O irmão `shared-holds.ts` mede da mesma forma mas documenta honestamente ("not allocated bytes, a collection may run inside a burst"); `events.ts`/`links.ts`/`telemetry.ts`/`calls.ts`/`registries.ts` usam `GCProfiler` para medir alocação de verdade. | Cabeçalho corrigido para o que se mede (mesma redação de `shared-holds.ts`); comentário, zero efeito de runtime. | corrigido |
+| `U07-CH02-008` | low | `test/bench/remote/events.ts:165`, `test/bench/admissions/admission-names.ts:154`, `test/bench/state/state-binding.ts:117` e mais 7 arquivos | Esperas de convergência sem prazo em 11 benches (`while (!refs.every(...)) await turn()`, `await all`, `do … while (counter.received < target)`, `while (rows.length < loaded) await more()`): uma regressão no código medido trava o bench para sempre, silenciosamente, em vez de falhar — diferentemente dos `.test.ts` (vitest tem `testTimeout` de 120 s) e do próprio `surfaces.ts` (a função `until` limita a 5 s) e da espera de restart de `query-facade.ts` (prazo de 10 s), que mostram o padrão limitado no mesmo diretório. Os laços de medição em si são todos limitados; o ponto são só as esperas. Não corrigido porque a escolha depende de como o `heavy.sh` (fora do repositório) trata processos travados — timeout próprio do harness pode tornar os prazos redundantes ou conflitar com eles. | Pergunta ao dono: as esperas de convergência dos benches devem ganhar prazo com falha explícita (como `surfaces.ts:until`) ou o timeout é do `heavy.sh`? | decisão do dono |
 
 Suspeitos investigados e falsificados:
 
@@ -89,6 +132,17 @@ Suspeitos investigados e falsificados:
    poluição.
 4. **Cache `grantedMembers`**: tem teste GC completo com `FinalizationRegistry` stubado (`contract.test.ts`, "granted
    members of combinations nothing grants any more") — verde.
+5. **Recursos vazados nos benches** (`events.ts` sem `host.close` entre medições, `hot-paths.ts` sem
+   `inspector.disconnect()`, `admission-names.ts` sem release das últimas referências): falsificado como defeito
+   prático — os links são em memória (sem descritores), os hosts não têm temporizadores vivos depois de inativos e
+   cada script termina em `process.exit(0)`; as medições de heap são de alocação por passo ou de crescimento com
+   coletas explícitas, não de absoluto, então o lixo anterior não contamina os números.
+6. **`stream()` de `links.ts` espera exatamente 2 000 frames para 2 000 appends**: cada append é um commit `await`
+   sequencial, e o comportamento correto entrega um frame por commit; se um dia o runtime coalescer frames o bench
+   trava (coberto por `U07-CH02-008`) em vez de medir errado — não mede errado silenciosamente.
+7. **Benches na suíte padrão**: nenhum arquivo é `.test.ts`, o `vitest.config.ts` não altera o `include` padrão e
+   nenhum teste importa um bench; confirmado por inspeção — a exclusão é a intenção declarada nos cabeçalhos
+   ("run by hand, not in CI"), com `person-screens.ts` registrado em `docs/benchmarks.md` a cada rodada.
 
 ## TDD
 
@@ -158,12 +212,8 @@ Nenhuma.
 
 ## O que não foi feito e por quê
 
-- **Leitura linha a linha exaustiva de ~6 dos 27 arquivos de bench** (`store/person-screens.ts` 730,
-  `surfaces/surfaces.ts` 461, `sync/sync-worker.ts` 451, caudas de `queries/query-facade.ts`, `state/derives.ts`,
-  `remote/{shared-holds,telemetry,links,relay}.ts`): o orçamento da lane foi consumido pela revisão profunda da fonte
-  (5 000 linhas, onde está o risco) e dos testes de contracts. Esses arquivos são harnesses de benchmark manuais
-  (fora de CI, type-check apenas), todos do mesmo molde verificado nos ~20 lidos na íntegra; todos passaram pela
-  varredura de red flags (`any`, casts injustificados, catch vazios, `eval`, processos, TODOs — nada encontrado) e
-  pelos cabeçalhos/estrutura. Risco residual: baixo (código de medição, sem superfície de produção).
-- Nenhum teste novo adicionado: as correções são type-level ou defensivas de uma linha; nenhum comportamento de
-  runtime dos caminhos próprios mudou.
+- Nada pendente de leitura: os 36 arquivos de bench foram lidos na íntegra no fechamento R8 (2026-12-05), além da
+  fonte e dos testes de contracts já cobertos.
+- Nenhum teste novo adicionado: as correções são type-level, comentários ou defensivas de uma linha; nenhum
+  comportamento de runtime dos caminhos próprios mudou. `U07-CH02-007` é correção de comentário (verificada por
+  leitura contra o corpo de `measure()`); benches não têm harness de execução no escopo (rodam à mão, fora de CI).
