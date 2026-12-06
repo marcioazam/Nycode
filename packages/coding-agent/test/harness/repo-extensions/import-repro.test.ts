@@ -69,7 +69,7 @@ describe("resolveIssueGistId", () => {
 			}),
 		);
 
-		await expect(resolveIssueGistId("earendil-works", "pi", "123")).resolves.toBe("b4d100022aefb12f25dd2d8485e0a82a");
+		await expect(resolveIssueGistId("acme", "widgets", "123")).resolves.toBe("b4d100022aefb12f25dd2d8485e0a82a");
 	});
 
 	it("still scans when the workflow check itself fails (rate limit), preserving the old behavior", async () => {
@@ -92,6 +92,6 @@ describe("resolveIssueGistId", () => {
 			}),
 		);
 
-		await expect(resolveIssueGistId("earendil-works", "pi", "123")).resolves.toBe("b4d100022aefb12f25dd2d8485e0a82a");
+		await expect(resolveIssueGistId("acme", "widgets", "123")).resolves.toBe("b4d100022aefb12f25dd2d8485e0a82a");
 	});
 });

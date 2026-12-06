@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import { AnsiCodeTracker } from "../../src/ansi-text/ansi-style-tracker.ts";
+import { AnsiCodeTracker } from "../../../src/ansi-text/ansi-style-tracker.ts";
 
 describe("AnsiCodeTracker malformed extended color sequences", () => {
 	it("should not treat the color-space selector 5 of malformed 38;5 as blink", () => {

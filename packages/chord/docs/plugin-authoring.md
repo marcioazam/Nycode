@@ -52,11 +52,11 @@ import { Notes } from "../notes/contract.ts";
 const Stats = local("bob.stats", { version: 1, params: { project: str() }, members: { words: int() } });
 
 export default defineFacet((host, self) => {
-	self.contribute(Indexers, { name: "word count" });                 // a registry entry while the plugin is loaded
-	host.serve(Stats, ({ project }, self) => {                          // a factory, run per object
-		const notes = self.get(Notes, { project });                      // a dependency: Stats waits until Notes is live
-		return { words: self.derive([notes.text], ([text]) => text.split(/\s+/).filter(Boolean).length) };
-	});
+  self.contribute(Indexers, { name: "word count" });                 // a registry entry while the plugin is loaded
+  host.serve(Stats, ({ project }, self) => {                          // a factory, run per object
+    const notes = self.get(Notes, { project });                      // a dependency: Stats waits until Notes is live
+    return { words: self.derive([notes.text], ([text]) => text.split(/\s+/).filter(Boolean).length) };
+  });
 });
 ```
 
@@ -75,9 +75,9 @@ it without copying it, and compares by identity first: the same object is "uncha
 // person's object is not rebuilt, and nothing reports it.
 const decision = { granted: [] as string[] };
 admit: (params, principal, self) => self.derive([role], ([r]) => {
-	decision.granted.length = 0;
-	if (r === "editor") decision.granted.push("edit");
-	return allow(decision);
+  decision.granted.length = 0;
+  if (r === "editor") decision.granted.push("edit");
+  return allow(decision);
 });
 
 // Right: a new value every time.
@@ -93,9 +93,9 @@ A table has no watch. To show its rows live, the object owning it declares a liv
 
 ```ts
 host.serve(Store, (_params, self) => {                 // a local type with empty params: it may have tables
-	const items = self.table(Items);
-	const newest = self.query(items, query(Items).orderBy((i) => i.id, "desc"), 50);
-	return { items: newest, add: async (row, ctx) => self.tx(async (tx) => tx.put(items, row), ctx) };
+  const items = self.table(Items);
+  const newest = self.query(items, query(Items).orderBy((i) => i.id, "desc"), 50);
+  return { items: newest, add: async (row, ctx) => self.tx(async (tx) => tx.put(items, row), ctx) };
 });
 ```
 
@@ -118,9 +118,9 @@ sessions: queries(SessionRow, { visible: obj({ app: str(), condition: unknown() 
 
 // the table's owner: one builder per listed query; `reads` are the columns the mapping gets
 const sessions = self.queries(rows, { map: rowOf, reads: ["id", "title", "state", "lastTouch"] }, {
-	visible: ({ app, condition }) => query(Rows).where((s) => eq(s.app, app))      // index by_app (app, lastTouch)
-		.whereNode(SessionColumns, condition).orderBy((s) => s.lastTouch, "desc"),
-	one: ({ id }) => query(Rows).where((s) => eq(s.id, id)),
+  visible: ({ app, condition }) => query(Rows).where((s) => eq(s.app, app))      // index by_app (app, lastTouch)
+    .whereNode(SessionColumns, condition).orderBy((s) => s.lastTouch, "desc"),
+  one: ({ id }) => query(Rows).where((s) => eq(s.id, id)),
 });
 
 // any object on the store's host
@@ -180,8 +180,8 @@ or whole with `self.list("rows", ref.rows)`.
 
 ```ts
 rows: self.ordered(async (observer) => {
-	view.observers.add(observer);
-	return { value: view.records, detach: () => view.observers.delete(observer) };
+  view.observers.add(observer);
+  return { value: view.records, detach: () => view.observers.delete(observer) };
 }, { project: (record: Session) => ({ id: record.id, name: record.name, hidden: marks.hidden(record.id) }) }),
 
 // after a commit, inside its batch: splice the array in place, then tell it
@@ -231,14 +231,14 @@ and admission, cache those tables:
 
 ```ts
 host.serve(Store, (_params, self) => {
-	const links = self.table(Links); // indexes: { by_thing: ["thing"], by_path: ["path"], by_sort: ["workspace", "sort"] }
-	const cache = self.cache(links, {
-		indexes: { here: byEq("workspace"), byThing: byEq("thing"), under: byPrefix("path") },
-		ordered: { inOrder: { by: byEq("workspace"), order: ["sort"] } },
-	});
-	// cache.index("here").get("family"): every link in Family, synchronous, complete, anywhere on the host (live: read
-	// it now, call `get` again later)
-	return { facts: { links: cache }, link: async (row, ctx) => self.tx(async (tx) => tx.put(links, row), ctx) };
+  const links = self.table(Links); // indexes: { by_thing: ["thing"], by_path: ["path"], by_sort: ["workspace", "sort"] }
+  const cache = self.cache(links, {
+    indexes: { here: byEq("workspace"), byThing: byEq("thing"), under: byPrefix("path") },
+    ordered: { inOrder: { by: byEq("workspace"), order: ["sort"] } },
+  });
+  // cache.index("here").get("family"): every link in Family, synchronous, complete, anywhere on the host (live: read
+  // it now, call `get` again later)
+  return { facts: { links: cache }, link: async (row, ctx) => self.tx(async (tx) => tx.put(links, row), ctx) };
 });
 ```
 
@@ -247,18 +247,20 @@ host.serve(Store, (_params, self) => {
   shared index entry, 77 B per one-row entry).
   Content (texts, JSON) stays on disk: a `json(...)` column is cached only when listed, a `host(...)` column never.
 - **Keep only what you read: `map`.** The cache can hold your own compact record of each row instead of the row:
+
   ```ts
   const sessions = self.cache(t.sessions, {
-  	columns: ["id", "parent", "pathText", "kind", "attention", "touchedAt", "summary"], // what map gets, typed
-  	map: (row) => ({
-  		id: row.id, parent: row.parent, pathText: row.pathText, kind: row.kind, attention: row.attention,
-  		touched: Math.floor(row.touchedAt / 1000), // seconds: a small integer
-  		turns: row.summary.turns, // the one field of the summary you show
-  	}),
-  	intern: ["kind", "attention"], // one shared string per value, however many rows repeat it
-  	indexes: { children: byEq("parent"), underOf: byPrefix("pathText", { eq: ["kind"] }) },
+    columns: ["id", "parent", "pathText", "kind", "attention", "touchedAt", "summary"], // what map gets, typed
+    map: (row) => ({
+      id: row.id, parent: row.parent, pathText: row.pathText, kind: row.kind, attention: row.attention,
+      touched: Math.floor(row.touchedAt / 1000), // seconds: a small integer
+      turns: row.summary.turns, // the one field of the summary you show
+    }),
+    intern: ["kind", "attention"], // one shared string per value, however many rows repeat it
+    indexes: { children: byEq("parent"), underOf: byPrefix("pathText", { eq: ["kind"] }) },
   });
   ```
+
   Reads, index entries and the change feed give your records, typed by `map`. Keep the key, every column an index
   reads and every `intern` column under the column's name with the row's value (Chord checks each record and refuses
   one that doesn't, naming the field); everything else is yours to convert or leave out. Leave the row `map` gets as
@@ -268,19 +270,21 @@ host.serve(Store, (_params, self) => {
   member of a union, nested objects, array elements). `intern` works without `map` too, for `str()` columns.
 - **Keep only the live rows: `where`.** A table that flags rows (archived, 0 while live) need not keep the flagged ones
   in memory. Declare the table index the load reads by, the `where`'s columns (the key follows in every index):
+
   ```ts
   const Links = defineTable("links", {
-  	version: 1,
-  	columns: { workspace: str(), thing: str(), path: str(), archivedAt: int() },
-  	key: ["workspace", "thing"],
-  	indexes: { live: ["archivedAt"] }, // the load's index: without it the cache is refused
+    version: 1,
+    columns: { workspace: str(), thing: str(), path: str(), archivedAt: int() },
+    key: ["workspace", "thing"],
+    indexes: { live: ["archivedAt"] }, // the load's index: without it the cache is refused
   });
   const links = self.cache(self.table(Links), {
-  	where: { archivedAt: 0 }, // only live rows
-  	columns: ["workspace", "thing", "path"], // the flag need not be cached
-  	indexes: { here: byEq("workspace") },
+    where: { archivedAt: 0 }, // only live rows
+    columns: ["workspace", "thing", "path"], // the flag need not be cached
+    indexes: { here: byEq("workspace") },
   });
   ```
+
   A write that sets the flag (one bulk `updateWhere` for a whole project) takes its rows out: the feeds see each as a
   deletion, its memory goes; setting it back brings them in as inserts. Other bulk writes read back only the kept
   rows, so the archive costs them nothing. `map` never sees a row outside the `where`. A `cached(...)` member's facts
@@ -313,11 +317,13 @@ host.serve(Store, (_params, self) => {
   ran, with `commit.changes(cache)` for each of your caches (empty when the commit left it unchanged). Update a memo
   there, not in a per-table listener, which runs while a later table of the same commit is still to be told. Declare it
   before or after the caches. The same rules hold: read, don't write; a throw removes it; it ends with the attempt.
+
   ```ts
   const members = self.cache(t.members, {});
   const ticks = self.cache(t.ticks, { indexes: { of: byEq("workspace", "person") } });
   self.subscribeCommit((commit) => world.apply(commit.changes(members), commit.changes(ticks)));
   ```
+
 - **A permission and its write as one decision:** `tx.check((read) => …)` runs in the commit step before the writes,
   over the caches as the commit finds them; throw to refuse (the object stays live). A check is synchronous: it may
   not return a promise. Inside a check read through `read` (`read(cache)`, `read(ref.facts)`); a cache read directly
@@ -339,22 +345,22 @@ tick gives is there only for a caller granted a tick that gives it, a member no 
 ```ts
 // contract.ts (`import { messages } from "./messages.ts"`: see "What a plugin may import")
 export const Transcript = remote("notes.transcript", { version: 1, params: { session: str() },
-	hostAddress: ({ session }) => Session({ id: session }),
-	admission: obj({ mode: oneOf("read", "write") }),
-	state: { title: str(), history: arr(Change) },
-	methods: { say: method(str(), str()) },
-	ticks: {                                              // a tick's label: a message of the plugin's catalog
-		write: { label: messages.message("tickWrite"), gives: ["history", "say"] },   // only for writers
-		export: { label: messages.message("tickExport") },                          // a right that is no member
-	} });
+  hostAddress: ({ session }) => Session({ id: session }),
+  admission: obj({ mode: oneOf("read", "write") }),
+  state: { title: str(), history: arr(Change) },
+  methods: { say: method(str(), str()) },
+  ticks: {                                              // a tick's label: a message of the plugin's catalog
+    write: { label: messages.message("tickWrite"), gives: ["history", "say"] },   // only for writers
+    export: { label: messages.message("tickExport") },                          // a right that is no member
+  } });
 // worker.ts: `PersonHere` is a local object on the worker that follows the server's answer for this person (it
 // holds a remote object of the server, in a contract the app's API owns)
 host.serve(Transcript, (params, principal, { mode, granted }, self) => ({
-	title, history: () => self.liveQuery(...), say,                  // a given state member is a builder
+  title, history: () => self.liveQuery(...), say,                  // a given state member is a builder
 }), { admit: ({ session }, principal, self) =>
-		self.derive([self.get(PersonHere, { session, person: principal.id }).mode], ([mode]) =>
-			mode === "none" ? deny("no access")
-				: mode === "read" ? allow({ mode }) : allow({ mode, granted: ["write", "export"] })) });
+    self.derive([self.get(PersonHere, { session, person: principal.id }).mode], ([mode]) =>
+      mode === "none" ? deny("no access")
+        : mode === "read" ? allow({ mode }) : allow({ mode, granted: ["write", "export"] })) });
 ```
 
 - `admit` declares only `self.get` (and `at(key)`), `self.registry`, `self.derive` and `self.liveQuery`, and returns
@@ -434,14 +440,14 @@ entry per module, listed in the repository root's `workspaces`, so `npm install`
 
 ```json
 {
-	"name": "@acme/app",
-	"private": true,
-	"type": "module",
-	"exports": {
-		"./v3": "./src/api/v3/index.ts",
-		"./v3/web": "./src/api/v3/web.ts",
-		"./v3/worker": "./src/api/v3/worker.ts"
-	}
+  "name": "@acme/app",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./v3": "./src/api/v3/index.ts",
+    "./v3/web": "./src/api/v3/web.ts",
+    "./v3/worker": "./src/api/v3/worker.ts"
+  }
 }
 ```
 
@@ -511,8 +517,8 @@ languages"). From the app's API:
 ```ts
 // plugins/stats/messages.ts: imported by every facet that renders, and by the worker when it builds messages as data
 export const messages = defineMessages("bob.stats", {
-	en: { title: "Stats", words: (n: number) => (n === 1 ? "1 word" : `${formatNumber(n)} words`), done: (by: string) => `${by} finished` },
-	de: { title: "Statistik", words: (n) => (n === 1 ? "1 Wort" : `${formatNumber(n)} Wörter`), done: (by) => `${by} ist fertig` },
+  en: { title: "Stats", words: (n: number) => (n === 1 ? "1 word" : `${formatNumber(n)} words`), done: (by: string) => `${by} finished` },
+  de: { title: "Statistik", words: (n) => (n === 1 ? "1 Wort" : `${formatNumber(n)} Wörter`), done: (by) => `${by} ist fertig` },
 });
 ```
 
@@ -561,12 +567,12 @@ const Stats = apiV3.local("bob.stats", { version: 1, params: { project: apiV3.st
 const notesStub = apiV3.defineFacet((host) => host.serve(Notes, () => ({ text: apiV3.constant("a b c") })));
 
 const t = await testPlugin("./plugins/stats", {
-	kind: "worker",
-	kinds: ["server", "worker", "web"],                                  // the app's kinds (by default: those its files name)
-	api: { name: "@acme/app", versions: ["v3"] },
-	modules: { "@acme/app/v3": apiV3, "@acme/app/v3/worker": apiV3Worker },   // the real API modules
-	stubs: [{ name: "@acme/notes", facet: notesStub }],                   // facets serving what it uses
-	principal: { kind: "worker", project: "p1" },                          // the host's principal (optional)
+  kind: "worker",
+  kinds: ["server", "worker", "web"],                                  // the app's kinds (by default: those its files name)
+  api: { name: "@acme/app", versions: ["v3"] },
+  modules: { "@acme/app/v3": apiV3, "@acme/app/v3/worker": apiV3Worker },   // the real API modules
+  stubs: [{ name: "@acme/notes", facet: notesStub }],                   // facets serving what it uses
+  principal: { kind: "worker", project: "p1" },                          // the host's principal (optional)
 }, ctx);
 const stats = await t.host.get(Stats, { project: "p1" }, ctx);           // stats.words.value: 3
 t.contributions(apiV3Worker.Indexers);   // its entries in a registry nobody serves (the helper collects them)

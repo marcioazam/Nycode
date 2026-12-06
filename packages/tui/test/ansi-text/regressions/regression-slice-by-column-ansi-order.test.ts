@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import { sliceByColumn } from "../../src/ansi-text/ansi-text.ts";
+import { sliceByColumn } from "../../../src/ansi-text/ansi-text.ts";
 
 // https://github.com/earendil-works/pi/issues/10169
 describe("sliceByColumn ANSI order regression", () => {

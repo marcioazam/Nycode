@@ -17,8 +17,8 @@ HEAD no início: `0ed4c70f8`. Primeira execução da lane (sem relatório anteri
 | src/color/terminal-colors.ts | 91 | sim | |
 | src/image/image.ts | 167 | sim | |
 | src/image/terminal-image.ts | 851 | sim | |
-| test/ansi-text/regression-regional-indicator-width.test.ts | 52 | sim | |
-| test/ansi-text/regression-slice-by-column-ansi-order.test.ts | 17 | sim | |
+| test/ansi-text/regressions/regression-regional-indicator-width.test.ts | 52 | sim | |
+| test/ansi-text/regressions/regression-slice-by-column-ansi-order.test.ts | 17 | sim | |
 | test/ansi-text/slice-graphemes.test.ts | 23 | sim | |
 | test/ansi-text/tab-width.test.ts | 108 | sim | |
 | test/ansi-text/truncate-to-width.test.ts | 127 | sim | |
@@ -344,6 +344,6 @@ Conferido contra o disco, não contra o texto do handback.
 U09F-SGR corrigido em `packages/tui/src/ansi-text/ansi-style-tracker.ts`: uma sequência estendida truncada consome o
 seletor e os parâmetros de cor presentes em vez de deixá-los serem relidos como códigos SGR (`38;5` sem índice não liga
 mais blink; `38;2;R;G` sem o B não vira dim/fundo). Regressão:
-`packages/tui/test/ansi-text/regression-ansi-style-tracker-malformed-color.test.ts` (3 casos; vermelho antes da
+`packages/tui/test/ansi-text/regressions/regression-ansi-style-tracker-malformed-color.test.ts` (3 casos; vermelho antes da
 correção: `'\x1B[5m' !== ''` e `'\x1B[2;100m' !== ''`; verde depois, `node --test`). Os demais itens de "O que não foi
 feito" seguem como estavam (decisões e cobertura).

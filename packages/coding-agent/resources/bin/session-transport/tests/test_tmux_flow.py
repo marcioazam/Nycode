@@ -96,7 +96,16 @@ class FlowTests(support.Env):
         self.assertEqual(rc, 7, err)
         tid, rdir = self.only_run()
         self.assertEqual(st.read_record(rdir, tid)["exitCode"], 7)
-        self.assertEqual(st.cleanup_ended(self.root()), 1)
+        # The client returns once the record says ended; the tmux server and the pane may outlive it for a moment on a
+        # loaded host, and cleanup_ended rightly skips a live socket, so poll (bounded) instead of one immediate call.
+        removed = [0]
+
+        def swept() -> bool:
+            removed[0] += st.cleanup_ended(self.root())
+            return removed[0] >= 1
+
+        self.wait_for(swept, "ended transport never became removable")
+        self.assertEqual(removed[0], 1)
 
     def test_detach_attach_cycle(self) -> None:
         report, release = (

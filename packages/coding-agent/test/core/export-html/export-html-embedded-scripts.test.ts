@@ -51,7 +51,7 @@ describe("HTML export embedded scripts", () => {
 	});
 
 	// The vendored highlight.js must stay byte-identical to the release it names: a fork-wide rename once turned the
-	// Lua/R builtin `pi` into another word inside it. Pin: git blob of
+	// Lua/R builtin for the circle constant into another word inside it. Pin: git blob of
 	// https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.9.0/highlight.min.js (`git hash-object`).
 	it("keeps vendor/highlight.min.js identical to highlight.js 11.9.0", () => {
 		const bytes = readFileSync(new URL("vendor/highlight.min.js", templateDir));
