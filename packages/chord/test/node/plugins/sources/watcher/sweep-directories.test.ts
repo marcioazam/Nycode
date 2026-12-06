@@ -553,10 +553,15 @@ describe("the sweep's own mechanics (D154, D172; ERNDL-1294 rounds 3 and 4)", ()
 				].join("\n"),
 			);
 			const { stdout } = await promisify(execFile)(
-				"bash",
+				// util-linux `prlimit` caps the descriptors with no shell parsing the paths.
+				"prlimit",
 				[
-					"-c",
-					`ulimit -n 256 && ${JSON.stringify(process.execPath)} --conditions=source --experimental-strip-types --no-warnings ${JSON.stringify(script)}`,
+					"--nofile=256",
+					process.execPath,
+					"--conditions=source",
+					"--experimental-strip-types",
+					"--no-warnings",
+					script,
 				],
 				{ timeout: 30_000 },
 			);

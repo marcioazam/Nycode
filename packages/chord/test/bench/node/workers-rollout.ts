@@ -18,6 +18,7 @@ import { createHost } from "../../../src/host/index.ts";
 import * as chord from "../../../src/index.ts";
 import { createPlugins } from "../../../src/node/plugins/index.ts";
 import { createWorkers } from "../../../src/node/workers/index.ts";
+import { jsLiteral } from "../../node/js-literal.ts";
 
 const WORKERS = 20;
 const PLUGINS = 20;
@@ -43,7 +44,7 @@ async function writeBenchPlugin(root: string, n: number, label: string): Promise
 		[
 			'import { constant, defineFacet, local, str } from "@nycode/chord";',
 			`const Item = local("bench.p${n}", { version: 1, params: {}, members: { label: str() } });`,
-			`export default defineFacet((host) => host.serve(Item, () => ({ label: constant(${JSON.stringify(label)}) })));`,
+			`export default defineFacet((host) => host.serve(Item, () => ({ label: constant(${jsLiteral(label)}) })));`,
 		].join("\n"),
 	);
 }
