@@ -194,7 +194,7 @@ await store.sessions.visible.page(args, n, ctx, { after });  // { items, next? }
 - **Two forms, one mechanism.** `self.query(table, q, limit)` stays as the owner's private unnamed read: range
   `{ first: limit }`, its value the rows as today. It is kept in the same index and maintained like any read, so it
   refuses nothing (`exists` and `join` work in it). p2 and the examples use it unchanged, and its existing tests
-  (`test/store/queries/live-query.test.ts`, the reload cases of `test/host/object/object.test.ts`) are its acceptance test. `self.liveQuery` reads a named query: another object's through its reference, or the
+  (`test/store/queries/live-query.test.ts`, the reload cases of `test/host/object/object/`) are its acceptance test. `self.liveQuery` reads a named query: another object's through its reference, or the
   owner's own through the handle `self.queries` returned (a query not listed in the contract is private to its
   owner). An owner's own reads, of either form, open in its activation after its tables are prepared, as today,
   and are no dependency on itself. `self.query` given a named query, or `self.liveQuery` given a table, throws at
@@ -794,7 +794,7 @@ no row; overflow shows a prefix with `moreAfter`; the page count stays bounded.
 16. host data: `deleteHostData` with `plugin` leaves other plugins' data, in one commit; reads over its tables
     re-run.
 
-**Reload** (`test/host/reload-reads.test.ts`; each case also in the page, server and worker reload suite of
+**Reload** (`test/host/queries/named-query/reloads.test.ts`; each case also in the page, server and worker reload suite of
 design §21): no consumer factory runs again in any of them.
 17. the store's plugin alone, under two unchanged readers sharing a read, a list of three pages and another owner's
     joined read: one frame, none when equal; a write of old work during the drain is delivered; **a write admitted
@@ -842,7 +842,7 @@ between; a denied hold joined by a second reference; `host.revoke` of a denied p
 ## 11. Where it touches the source
 
 `contracts/schema/constructors.ts`, `declare.ts`, `evolve.ts`; a new `contracts/columns.ts`; `store/expression/expression.ts`, `sql.ts`,
-`evaluate.ts`, `query.ts`, `table.ts`; `store/live-query.ts` (named reads, counts, bounds, sharing), a new `store/reads/skip.ts` (the skip test and the
+`evaluate.ts`, `query.ts`, `table.ts`; `store/queries/live-query.ts` (named reads, counts, bounds, sharing), a new `store/reads/skip.ts` (the skip test and the
 probe), the index and the set bindings in `store/store.ts`; `documents/transactions/transaction.ts` (the refresh chosen in the step); a new
 `host/queries/list.ts`; `host/object/attempt.ts`, `object.ts`, `dependencies.ts`, `parked.ts`, `staging.ts`, `members.ts`,
 `reference.ts`, `reference-source.ts`, `presence.ts`, `route.ts`, `host-data.ts`; `remote/provider/hold.ts`,

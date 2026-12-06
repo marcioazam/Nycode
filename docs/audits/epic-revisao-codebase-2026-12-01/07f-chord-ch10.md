@@ -15,20 +15,41 @@ Lane CH10 da fase 2 do épico. Base: `0ed4c70f8`. Prefixo dos achados: `U07-CH10
 | packages/chord/src/host/object/native.ts | 189 | sim | |
 | packages/chord/src/host/object/object.ts | 1603 (agora 669, fachada) | sim | |
 | packages/chord/src/host/object/object/{internals,serving,outcomes,restarts,ending}.ts | novos (318, 246, 248, 310, 143) | escritos a partir do original e relidos | |
-| packages/chord/test/host/object/encapsulation.test.ts | novo | teste novo, não rodado | |
+| packages/chord/test/host/object/encapsulation.test.ts | 195 | sim | — |
 | packages/chord/src/host/object/object/{holder,served}.ts | novos (48, 58) | sim | |
 | packages/chord/src/host/object/retry-on.ts | 55 | sim | |
 | packages/chord/src/host/status/activity.ts | 56 | sim | |
 | packages/chord/src/host/status/presence.ts | 132 | sim | |
-| packages/chord/test/host/object/attempt.test.ts | 1123 | só títulos (dividido em `attempt/`) | |
-| packages/chord/test/host/object/deadline.test.ts | 42 | sim | |
-| packages/chord/test/host/object/dependencies.test.ts | 437 | só títulos | |
-| packages/chord/test/host/object/follow.test.ts | 345 | sim | |
-| packages/chord/test/host/object/native.test.ts | 333 | sim | |
-| packages/chord/test/host/object/object.test.ts | 2421 | só títulos (dividido em `object/`); `reload/restart-edges` e `object-test-support` por inteiro | |
-| packages/chord/test/host/object/retry-on.test.ts | 225 | sim | |
-| packages/chord/test/host/status/activity.test.ts | 174 | só títulos | |
-| packages/chord/test/host/status/presence.test.ts | 360 | sim | |
+| packages/chord/test/host/object/attempt/attempt-test-support.ts | 15 | sim | — |
+| packages/chord/test/host/object/attempt/declarations-and-calls.test.ts | 367 | sim | — |
+| packages/chord/test/host/object/attempt/failures-and-ending.test.ts | 390 | sim | — |
+| packages/chord/test/host/object/attempt/followed-members.test.ts | 593 | sim | — |
+| packages/chord/test/host/object/attempt/parked-and-spans.test.ts | 301 | sim | — |
+| packages/chord/test/host/object/attempt/tables-and-migrations.test.ts | 283 | sim | — |
+| packages/chord/test/host/object/deadline.test.ts | 52 | sim | — |
+| packages/chord/test/host/object/dependencies.test.ts | 479 | sim | — |
+| packages/chord/test/host/object/follow/follow-fixtures.ts | 151 | sim | — |
+| packages/chord/test/host/object/follow/follow-changing.test.ts | 620 | sim | — |
+| packages/chord/test/host/object/follow/follow-idle.test.ts | 454 | sim | — |
+| packages/chord/test/host/object/follow/follow-registry.test.ts | 564 | sim | — |
+| packages/chord/test/host/object/follow/follow-retry.test.ts | 372 | sim | — |
+| packages/chord/test/host/object/follow/follow.test.ts | 397 | sim | — |
+| packages/chord/test/host/object/native.test.ts | 336 | sim | — |
+| packages/chord/test/host/object/object/object-test-support.ts | 172 | sim | — |
+| packages/chord/test/host/object/object/cross-host-cycles.test.ts | 151 | sim | — |
+| packages/chord/test/host/object/object/failures.test.ts | 207 | sim | — |
+| packages/chord/test/host/object/object/gc.test.ts | 207 | sim | — |
+| packages/chord/test/host/object/object/lifetime.test.ts | 190 | sim | — |
+| packages/chord/test/host/object/object/parked-dependencies.test.ts | 218 | sim | — |
+| packages/chord/test/host/object/object/reload/reload-fates.test.ts | 503 | sim | — |
+| packages/chord/test/host/object/object/reload/reload-old-work.test.ts | 582 | sim | — |
+| packages/chord/test/host/object/object/reload/restart-edges.test.ts | 200 | sim | — |
+| packages/chord/test/host/object/object/reload/version-refusals.test.ts | 588 | sim | — |
+| packages/chord/test/host/object/object/reload/versions-and-grants.test.ts | 562 | sim | — |
+| packages/chord/test/host/object/object/retry-and-linger.test.ts | 199 | sim | — |
+| packages/chord/test/host/object/retry-on.test.ts | 231 | sim | — |
+| packages/chord/test/host/status/activity.test.ts | 164 | sim | — |
+| packages/chord/test/host/status/presence.test.ts | 351 | sim | — |
 
 ## Achados
 
@@ -38,6 +59,16 @@ Lane CH10 da fase 2 do épico. Base: `0ed4c70f8`. Prefixo dos achados: `U07-CH10
 | U07-CH10-002 | low | src/host/host.ts:~1033 (`#startFate`) -> src/host/object/object.ts (`#restart`, `#retryReloaded`) | S2 confirmado por rastreio de código: `#commit` -> `#startFates` inicia os destinos em sequência, síncrono. Código de plugin rodado por um destino anterior (listeners de abort disparados por `stopRoutines`/`seal`, watchers de presença depois de `object.remove` -> `host.unreferenced`) pode soltar a última referência de um objeto de destino posterior. O objeto `ended` chega em `ChordObject.reload`: `#restart` trata o estado como `live` (cast) e `#retryReloaded` faz `this.attempt()!` com `undefined`: TypeError depois do commit, com os destinos restantes sem iniciar. Variante: objeto `live` que cai para `failed` antes do restart, também não tratado | ripple em `host.ts` (abaixo): `#startFate` devolve `{ object, kind: "ended" }` quando `object.state.kind === "ended"`. Sem teste: exige código de plugin reentrante e não pude validar sem rodar | corrigido pela CH08 (`7510293cd`) |
 | U07-CH10-003 | info | src/host/object/attempt.ts, object.ts, follow.ts (asserções `!`) | S4 falsificado como bug: cada `!` é um índice ou campo garantido (`#decision!` em `#admissionMoved`, `#activation!` em `activated`, `#abandoned!` depois de `#nextChange`, `handles[0]!` em `#prepareTables`, `#members!`, `claimTable`/`claimDocuments` com store); `follow.ts` não tem nenhum | comentários curtos com o porquê (ADR-0037); `dropVersion` reescrito sem `!` | corrigido (doc) |
 | U07-CH10-004 | info | src/host/object/object.ts `#flushHeld` | S3 falsificado nos caminhos alcançáveis: `restart-edges.test.ts:141` ("leaves no timer behind when its object ends while a flush of held state is storing") já cobre o intercalamento e estava verde na linha de base; todo fim passa por `#seal` -> `attempt.seal` -> `Job.seal`. O mecanismo exato que esvazia ou bloqueia o estado preso não foi localizado | nenhuma mudança de código | falsificado (sem mudança) |
+
+## Fechamento da leitura dos testes (R9, 2026-12-05)
+
+Escopo lido por inteiro nesta retomada: os 29 arquivos atuais de `packages/chord/test/host/object/` (9.579 linhas) e
+`packages/chord/test/host/status/activity.test.ts` (164), total 9.743 linhas; `presence.test.ts` (351) também foi relido
+porque sua linha do inventário estava com a contagem antiga. A revisão percorreu correção dos interleavings, cancelamento
+e teardown, temporizadores, retenção/GC, custo, tipagem, duplicação, nomes e a correspondência entre o nome de cada teste
+e o que ele prova. Resultado: nenhum achado novo. As suspeitas de higiene que apareceram na leitura (hosts de memória sem
+`close` em casos que terminam sem trabalho vivo, restauração manual de timers e asserts históricos) foram descartadas por
+não haver defeito comportamental provado nem efeito na execução verde; nada virou achado para não fabricar cota.
 
 ## TDD
 
@@ -231,19 +262,30 @@ Nenhuma: sem mudança visível ao usuário (U07-CH10-001 só afeta um caminho se
 ## O que não foi feito e por quê
 
 - **Nada foi rodado**: nem `tsc`, nem `vitest`, nem o `structure.py`, nem a checagem de fragmentos de caminho (regra do
-  dono); só `biome check --write` nos arquivos editados, `wc -l` e scripts estáticos de leitura. As duas divisões nunca
-  foram compiladas; pontos a olhar primeiro no gate: estreitamento de `o.state` / `s.moved` / `s.admitted` depois de
-  atribuição (o original tinha os mesmos padrões), `#openerGate` (`opener.#internals`), a assinatura `<const S ...>` de
-  `declareDerive`, o `fail` do construtor de `Documents`, ciclos de importação só de tipos.
+  dono); na execução de código, só `biome check --write` nos arquivos editados, `wc -l` e scripts estáticos de leitura.
+  Nesta retomada somente o `markdownlint` do relatório rodou (limpo). As duas divisões nunca foram compiladas; pontos a
+  olhar primeiro no gate: estreitamento de `o.state` / `s.moved` / `s.admitted` depois de atribuição (o original tinha os
+  mesmos padrões), `#openerGate` (`opener.#internals`), a assinatura `<const S ...>` de `declareDerive`, o `fail` do
+  construtor de `Documents`, ciclos de importação só de tipos.
 - Carregados do original, com os comentários: os `!` em `s.members`, `s.abandoned`, `o.wakes`, `object.principal`,
   `host.store`, `o.object.attempt()!`, e o cast de `o.state` em `restart`. Nenhum `!` ou cast novo.
 - Sem teste novo além de `encapsulation.test.ts`: a divisão é mecânica e os testes existentes a cobrem.
-- Testes de `dependencies`, `activity`, `object/**` e `attempt/**` lidos só pelos títulos (nas execuções anteriores);
-  fontes `deadline`, `dependencies`, `follow`, `native`, `retry-on`, `status/*` lidas nesta.
+- Leitura pendente eliminada pela R9: todos os arquivos atuais de `test/host/object/` e `test/host/status/*.test.ts`
+  constam como `sim` no inventário; nenhum achado novo saiu dessa leitura. Fontes `deadline`, `dependencies`, `follow`,
+  `native`, `retry-on`, `status/*` tinham sido lidas nas execuções anteriores.
 - Sem ADR (fora da célula; ver "Docs a corrigir"). U07-CH10-001 já está em `79690cf42`; U07-CH10-002 foi da CH08.
 
 ## Diário
 
+- 2026-12-05 (R9): estado reconstruído do disco (HEAD `6911590ab`, relatório e árvore sem alterações nos caminhos da célula). Escopo desta retomada: ler por inteiro os 29 arquivos de `test/host/object/` e `test/host/status/activity.test.ts` (9.743 linhas), atualizar o inventário por arquivo atual e registrar achados. Leitura integral concluída dos 6 arquivos de
+`test/host/object/attempt/` (2.164 linhas): declarações/chamadas, falhas/fim, membros seguidos, estacionamento/spans e
+tabelas/migrações. Leitura integral concluída dos 12 arquivos de `test/host/object/object/` (3.873 linhas, apoio,
+vida/GC/retentativas/ciclos/falhas e os cinco de `reload/`). Suspeitos em análise, nenhum confirmado ainda. Próximo:
+`deadline`, `dependencies`, `encapsulation`, `native`, `retry-on` e `follow/`.
+- 2026-12-05 (R9, fim): leitura integral concluída: 30 arquivos do escopo restante (`test/host/object/` +
+  `test/host/status/activity.test.ts`, 9.743 linhas) e `presence.test.ts` relido (351) por contagem desatualizada.
+  Inventário por arquivo atualizado; nenhum achado novo confirmado; seção de fechamento registrada. Única checagem desta
+  retomada: markdownlint do relatório, limpo. Nenhum teste, typecheck, build ou estrutura rodado, conforme a regra do dono.
 - 2026-12-02: relatório criado; contrato, brief, regras chord-v2 e linha CH10 da partição lidos. Próximo: baseline
   (testes, tsc plano e estrito, estrutura).
 - 2026-12-02: baseline feito (203/203 verdes, tsc plano 0, estrito 2, 4 arquivos acima de 800). Sem testes de dist/,

@@ -563,7 +563,7 @@ entry (the first build's `(document_id, kind, seq)` cost (a) 15%). (d)'s burst i
 1,000 in a fresh process 2.17 vs 2.18-2.38 µs; in the full gate, HEAD's in-memory path runs warm from the persisted
 sections before it, the build's does not share as much of their code (`StoredChange`'s variants).
 
-**Durable's conversation view benchmark** (`test/benchmarks/harness/conversation-view-bench.ts`, `NYCODE_DURABLE_BENCH_STORAGE`), two runs
+**Durable's conversation view benchmark** (`packages/durable/test/benchmarks/harness/conversation-view-bench.ts`, `NYCODE_DURABLE_BENCH_STORAGE`), two runs
 each, `SqliteStorage` → `StoreStorage`: append one entry per commit 56.1-57.2 → 56.2-57.0 µs with one watch, 61.0-62.1
 → 62.7-63.1 µs with four (+2%); bursts of 50 884-888 → 891 µs; `nycode.live` only 62.7-63.0 → 65.1-66.6 µs (+4-6%); a
 long-lived watch over 20,000 appends 0.83-0.85 → 0.84-0.85 s CPU; heaps 21.5 → 21.7 MiB.
@@ -1444,7 +1444,7 @@ ending +31, −35 and −9 KiB; a round's work peaks at 11 MiB). Every cache of 
 | a granted set's names (`host/admission/admission.ts`) | the granted set | its sorted names | with the set |
 | member positions (`host/members/members.ts`) | a version's map of members | each name's position | with the version |
 | a consumer's granted sets (`remote/consumer/remote-object.ts`) | the version, then the grants' bits | the set, weakly | with the last binding that has it |
-| a plan's shape (`store/reads/read-plan.ts`) | the named query | its last shape, weakly | with the last read that has it |
+| a plan's shape (`store/reads/plan/read-plan.ts`) | the named query | its last shape, weakly | with the last read that has it |
 | the encoder's buffer (`link/codecs/binary.ts`) | one per process | bytes of the last message up to 16 KiB, no value | never: at most 16 KiB; a larger message gets a buffer of its own, which is the message's |
 | the id buffers (`host/uuid.ts`) | one per process | 16 bytes and 36 character codes, reused for every id | never: fixed size |
 

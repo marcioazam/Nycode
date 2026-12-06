@@ -53,6 +53,8 @@ function ownerFacet(edits: TableDefinition, behaviour: RunBehaviour) {
 							data: { a: body.length, b: [id] },
 							...(id === "a" ? { maybe: { n: 1.5 } } : {}),
 						});
+						// `as never`: the same body writes the v1 shape (`file`); the reader host never calls write, so the
+						// v3 typing of `edits` does not apply here and TableDefinition is version-agnostic.
 						tx.put(editsTable, { id, file: `/notes/${id}.md`, at: body.length } as never);
 					}, ctx);
 					await imports.start({ path: id }, ctx);

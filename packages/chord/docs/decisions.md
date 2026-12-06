@@ -2747,7 +2747,7 @@ validation and copies the v2 kernel added around Delta.
   which keeps the value its watches have; the batch's one frame is the state the batch left (its last value, or its
   failure), diffed from that kept value. Every change still marks its dependents (a derive may have read the value
   between two changes). It covers `failWith` and every user of the class (lists, live queries). (`state/sources/framed.ts`;
-  `test/state/sources/framed.test.ts`, `test/host/queries/list.test.ts`.)
+  `test/state/sources/framed.test.ts`, `test/host/queries/list/list.test.ts`.)
 - **A derive read between two changes of its source in one batch publishes one frame (owner, 2026-11-15; found with
   the framed source's fix, reproduced):** the same defect in `Derive.invalidate`. A derive is marked dirty by a
   change of a source; a read inside the batch (a reference of the host keeping or binding the member in that

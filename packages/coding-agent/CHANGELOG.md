@@ -155,6 +155,7 @@
 
 ### Fixed
 
+- The footer sanitizes the model id, provider and routed model id it renders: escape sequences in a remote or custom-provider catalog entry no longer reach the terminal (the selectors already sanitized theirs)
 - `web_fetch` with the default schema (experimental `webV2` off) no longer makes requests under `NYCODE_OFFLINE`; search provider responses are read bounded chunk by chunk instead of buffered whole in memory, and a `<private>` block in a memory save's description is redacted before reaching `MEMORY.md`
 - Headless ponytail alias commands wait for the run they started: a late `agent_settled` of the previous turn no longer releases them, and a run that starts and ends between two idle polls still does
 - A `re:` session search with catastrophic backtracking is bounded by a 20 ms budget and treated as non-matching instead of freezing the selector

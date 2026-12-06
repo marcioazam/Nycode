@@ -218,8 +218,9 @@ export class FooterComponent implements Component {
 
 		let statsLeft = statsParts.join(" ");
 
-		// Add model name on the right side, plus thinking level if model supports it
-		const modelName = model?.id || "no-model";
+		// Add model name on the right side, plus thinking level if model supports it.
+		// Ids and providers come from catalogs and custom provider configuration.
+		const modelName = model ? sanitizeDisplayLine(model.id) : "no-model";
 
 		let statsLeftWidth = visibleWidth(statsLeft);
 
@@ -243,13 +244,13 @@ export class FooterComponent implements Component {
 		const routed = this.session.routedModel;
 		if (routed) {
 			const level = routed.thinkingLevel ? ` • ${routed.thinkingLevel}` : "";
-			rightSideWithoutProvider += ` → ${routed.model.id}${level}`;
+			rightSideWithoutProvider += ` → ${sanitizeDisplayLine(routed.model.id)}${level}`;
 		}
 
 		// Prepend the provider in parentheses if there are multiple providers and there's enough room
 		let rightSide = rightSideWithoutProvider;
 		if (this.footerData.getAvailableProviderCount() > 1 && model) {
-			rightSide = `(${model.provider}) ${rightSideWithoutProvider}`;
+			rightSide = `(${sanitizeDisplayLine(model.provider)}) ${rightSideWithoutProvider}`;
 			if (statsLeftWidth + minPadding + visibleWidth(rightSide) > width) {
 				// Too wide, fall back
 				rightSide = rightSideWithoutProvider;

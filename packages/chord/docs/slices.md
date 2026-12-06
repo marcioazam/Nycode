@@ -108,7 +108,7 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
   (`grantedSet` in `host/admission/admission.ts`), a member order by every binding of the same members (`memberOrder` in
   `contracts/contract/contract.ts`); canonical JSON, labels and
   instance ids are flat strings (`data/principal.ts`, `host/object/object.ts`, `host/uuid.ts`); a read plan of an unjoined
-  query shares its sides and keeps exact lists (`store/reads/read-plan.ts`, `query.ts`, `read.ts`, `live-query.ts`).
+  query shares its sides and keeps exact lists (`store/reads/plan/read-plan.ts`, `query.ts`, `read.ts`, `live-query.ts`).
   `test/bench/heap/hold-heap.ts`; cost guards in `test/lists.test.ts`, `test/state/dependents.test.ts`,
   `test/host/object/object/` and `test/host/admission/admission/`.
 - **Hot paths** (built 2026-11-26 on the hold-memory pass, no slice of its own; `benchmarks.md` "Hot paths"): time,
@@ -125,9 +125,9 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
   member is its own subscriber, its encoder and pending queue made at first use, a served hold keeps its params as
   their text (`remote/provider/hold.ts`); a remote object keeps one binding without a set (`remote/bindings.ts`), makes its
   hold request per hold, and shares its granted set per version and names (`remote/consumer/consumer.ts`). A live query keeps
-  its rows' values, not the backend's rows (`store/live-query.ts`; the backend's row contract in `store/backend.ts`);
+  its rows' values, not the backend's rows (`store/queries/live-query.ts`; the backend's row contract in `store/backend.ts`);
   reads of one named query share their plan's shape, each still compiled and checked in full (`PlanShape` in
-  `store/reads/read-plan.ts`); the commit index files a value's one read without a set and files a read run again by
+  `store/reads/plan/read-plan.ts`); the commit index files a value's one read without a set and files a read run again by
   difference (`store/live-reads/read-index.ts`). What a host retains after work came and went: `test/host/retained.test.ts`
   (every cache evicts; no growth round after round). Benches `test/bench/admissions/hot-paths.ts`, `list-heap.ts`,
   `hold-heap.ts` (client heap, case 8), `commit-index.ts` (case 3).
@@ -253,7 +253,7 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
 - **A bound SQLite seeks to** (built 2026-12-02, no slice of its own; ERNDL-1406): a range's bounds leave the order
   columns the condition fixes to the bound's value (the first 30 positions; past them a bound is written whole), come
   before the condition, and a `select` continuing within a listed lead column reads in arms, every list of the
-  condition in a materialized CTE read once (`store/reads/read-plan.ts`: `ReadPlan.#written`, `#arms`, `#armsParams`,
+  condition in a materialized CTE read once (`store/reads/plan/read-plan.ts`: `ReadPlan.#written`, `#arms`, `#armsParams`,
   `BoundsLayout`, `PlanShape.filter`, `armsText`, the shape's `fixedIn`, `lead`, `rest`, `lists`; `store/expression/sql.ts`:
   `ConditionSql.list`, `inlineList`, `listJson`, `listValue`); counted through a SQLite facade (`visitCounting` in
   `test/sqlite/fake-durable-object-storage.ts`, tested in `test/sqlite/helpers.test.ts`) in `test/store/reads/read-plan.test.ts` (every range,
@@ -266,7 +266,7 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
   first `bound` it forwarded, even empty, carries `hold.rebind` (protocol 5), bound as a rebinding; a relay forwards a
   `bound` or `state` it filtered to no entry empty, its sender kept in the FIFO (`ProviderSide.answer`, `rebind`,
   `#sendAnswers`, `forward` in `remote/provider/provider.ts`; a hold's first binding and `hold.rebind` in `remote/provider/hold.ts`;
-  `RelayedHold.answeredOver` and `attach` in `remote/relay.ts`; `Path.releasedOn` in `remote/path.ts`; the field in
+  `RelayedHold.answeredOver` and `attach` in `remote/provider/relay.ts`; `Path.releasedOn` in `remote/path.ts`; the field in
   `link/protocol/message.ts`, `binary.ts`, `text.ts`); tests pinning design §3's four invariants in
   `test/remote/provider/provider/` (the describe "a hold's first bound past the window"), `hold.test.ts` ("fresh starts
   and the window", "the cost of follows", "keeps rebindings under the window"), `relay.test.ts` ("answers through a
@@ -275,7 +275,7 @@ slice spec's section citations are for orientation, not a reading limit (owner, 
   `test/link/protocol/message.test.ts` (the field in both codecs); example 14 (steps 5 and 6).
 - **A message of any namespace, formatters per options, preferences by the host's key** (built 2026-11-30, no slice of
   its own; ERNDL-1320, D280, D281, D282, D286): `renderMessage` over the bound `t.render` and the declaration
-  `defineMessages` puts on its first entry (`MessagesSource`, `surfaces/messages.ts`), kept per namespace in the index
+  `defineMessages` puts on its first entry (`MessagesSource`, `surfaces/languages/messages.ts`), kept per namespace in the index
   (`TranslationIndex.own`, `surfaces/languages/translations.ts`), formatters kept per language and options object
   (`surfaces/languages/format.ts`), `FacetHost.principalKey` (`host/facet.ts`, `staging.ts`) and picks keyed by it, stored
   under a key that is never an array index (`surfaces/preferences/preference.ts`); tests in `test/surfaces/languages/messages.test.ts`,

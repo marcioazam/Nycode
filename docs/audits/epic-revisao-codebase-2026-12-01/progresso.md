@@ -216,7 +216,8 @@ Vi no diff antes do commit, reverti, corrigi o parser e pus o caso no autoteste 
 | `8f7490721` | Stryker guard+gate: score 49,6% (5785 mortos, 3723 sobreviventes, 2165 sem cobertura); relatório 21 e proposta de escopo ao dono |
 | `e70d310f3` | fechamento das unidades: U01-SET-001 (settings de startup respeitam trust), U03-F26-038, U02-EXT39-004/45-001/47-001/48-002, ai thinkingSignature e stop com tool calls, chord CH21-001..005 e U16-002, tui SGR, durable P1B ripples, harness U15-001..003 e relatório 15; vermelho observado em cada bug (lanes + orquestrador) |
 | `e5e228c5a` | revisão integral ext36 (18 arquivos, sem achado novo) e ext39 (57 arquivos): U02-EXT39-101..103 e 201..203 corrigidos com TDD, 204 decisão do dono |
-| (este) | revisão integral durable p2 (22 arq), p3+p5a (27), chord ch11+ch15, ch02 bench (36): U08-P5A-005, U07-CH11-006, U07-CH02-007 corrigidos; U07-CH02-008 decisão do dono |
+| `6911590ab` | revisão integral durable p2 (22 arq), p3+p5a (27), chord ch11+ch15, ch02 bench (36): U08-P5A-005, U07-CH11-006, U07-CH02-007 corrigidos; U07-CH02-008 decisão do dono |
+| (este) | revisão integral chord ch10 (29+ arq, sem achado), ch01 testes + drift de caminhos em 5 docs (U07-CH01-005/006), ext40 (56 arq; U02-EXT40-001 OSC no rodapé, vermelho observado), ext42 (27 arq, sem achado) |
 
 Cota de Gemini esgotada nas duas contas: acp2 até 2026-12-10T19:27Z, acp com 2% semanais até 2026-12-11T03:52Z (as lanes EXT36, 37, 39 e 40 pararam por cota e deixaram relatórios parciais). As células restantes (EXT36, 37, 39, 40–49, core, AI, chord, durable) esperam as lanes; as re-exportações `// epic-integration:` (plan-mode, subagent core, settings-manager, resource-loader, package-manager) saíram: os 44 importadores apontam para o módulo dono (script `/tmp/epic-unfacade.py`).
 

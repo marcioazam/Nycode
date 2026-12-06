@@ -157,6 +157,26 @@ describe("FooterComponent width handling", () => {
 		expect(stripAnsi(pwdLine)).toContain("evilname");
 	});
 
+	// Model ids and providers come from catalogs and custom provider configuration: their escape sequences must not
+	// reach the terminal either.
+	it("drops terminal sequences from the model id, provider and routed model id", () => {
+		const osc52 = "\x1b]52;c;ZXZpbA==\x07";
+		const session = createSession({
+			sessionName: "",
+			modelId: `mod${osc52}`,
+			provider: `prov${osc52}`,
+			routedModel: { model: { id: `routed${osc52}` } },
+		});
+		const footer = new FooterComponent(session, createFooterData(2));
+
+		const statsLine = footer.render(160)[1] ?? "";
+
+		expect(statsLine).not.toContain("\x1b]52");
+		expect(statsLine).not.toContain("\x07");
+		expect(stripAnsi(statsLine)).toContain("mod");
+		expect(stripAnsi(statsLine)).toContain("routed");
+	});
+
 	it("keeps all lines within width for wide session names", () => {
 		const width = 93;
 		const session = createSession({ sessionName: "한글".repeat(30) });
