@@ -9,6 +9,13 @@ export function createStartupSettingsManager(
 	projectTrustOverride: boolean | undefined,
 ): { settingsManager: SettingsManager; trustStore: ProjectTrustStore } {
 	const trustStore = new ProjectTrustStore(agentDir);
-	const projectTrusted = (projectTrustOverride ?? trustStore.get(cwd)) === true;
+	let projectTrusted = (projectTrustOverride ?? trustStore.get(cwd)) === true;
+	if (!projectTrusted && projectTrustOverride === undefined && trustStore.get(cwd) === null) {
+		// Same decision as runtime project trust: with no explicit override or saved entry, the global
+		// defaultProjectTrust setting decides. Read it from global settings only, so project settings
+		// never load before the trust decision.
+		projectTrusted =
+			SettingsManager.create(cwd, agentDir, { projectTrusted: false }).getDefaultProjectTrust() === "always";
+	}
 	return { settingsManager: SettingsManager.create(cwd, agentDir, { projectTrusted }), trustStore };
 }

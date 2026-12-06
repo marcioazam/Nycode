@@ -45,6 +45,8 @@ export class SessionList implements Component, Focusable {
 	private keybindings: KeybindingsManager;
 	private showPath = false;
 	private confirmingDeletePath: string | null = null;
+	// Sessions whose async deletion has not settled yet: select/rename/delete must ignore them.
+	private deletionPendingPaths = new Set<string>();
 	private currentSessionPathKey?: string | undefined;
 	public onSelect?: (sessionPath: string) => void;
 	public onCancel?: () => void;
@@ -90,7 +92,9 @@ export class SessionList implements Component, Focusable {
 		// Handle Enter in search input - select current item
 		this.searchInput.onSubmit = () => {
 			const selected = this.filteredSessions[this.selectedIndex];
-			if (selected) this.onSelect?.(selected.session.path);
+			if (selected && !this.deletionPendingPaths.has(selected.session.path)) {
+				this.onSelect?.(selected.session.path);
+			}
 		};
 	}
 
@@ -161,6 +165,7 @@ export class SessionList implements Component, Focusable {
 	private startDeleteConfirmationForSelectedSession(): void {
 		const selected = this.filteredSessions[this.selectedIndex];
 		if (!selected) return;
+		if (this.deletionPendingPaths.has(selected.session.path)) return;
 
 		// Prevent deleting current session
 		if (this.isCurrentSessionPath(selected.session.path)) {
@@ -305,7 +310,13 @@ export class SessionList implements Component, Focusable {
 			if (kb.matches(keyData, "tui.select.confirm")) {
 				const pathToDelete = this.confirmingDeletePath;
 				this.setConfirmingDeletePath(null);
-				void this.onDeleteSession?.(pathToDelete);
+				const deletion = this.onDeleteSession?.(pathToDelete);
+				if (deletion) {
+					this.deletionPendingPaths.add(pathToDelete);
+					void deletion.finally(() => {
+						this.deletionPendingPaths.delete(pathToDelete);
+					});
+				}
 				return;
 			}
 			if (kb.matches(keyData, "tui.select.cancel")) {
@@ -349,7 +360,7 @@ export class SessionList implements Component, Focusable {
 		// Rename selected session
 		if (kb.matches(keyData, "app.session.rename")) {
 			const selected = this.filteredSessions[this.selectedIndex];
-			if (selected) {
+			if (selected && !this.deletionPendingPaths.has(selected.session.path)) {
 				this.onRenameSession?.(selected.session.path);
 			}
 			return;
@@ -388,7 +399,7 @@ export class SessionList implements Component, Focusable {
 		// Enter
 		else if (kb.matches(keyData, "tui.select.confirm")) {
 			const selected = this.filteredSessions[this.selectedIndex];
-			if (selected && this.onSelect) {
+			if (selected && this.onSelect && !this.deletionPendingPaths.has(selected.session.path)) {
 				this.onSelect(selected.session.path);
 			}
 		}

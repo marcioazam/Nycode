@@ -111,6 +111,83 @@ describe("OpenAI Responses reasoning replay payload transformation", () => {
 		expect(input.filter((item) => item.type === "reasoning")).toHaveLength(0);
 	});
 
+	it("ignores stored reasoning objects missing required fields instead of replaying them", () => {
+		const malformedSignatures = [
+			JSON.stringify({ type: "reasoning" }),
+			JSON.stringify({ type: "reasoning", id: "", summary: [] }),
+			JSON.stringify({ type: "reasoning", id: "rs_1", summary: "not-an-array" }),
+			JSON.stringify({ type: "reasoning", id: "rs_1", summary: [{ type: "summary_text", text: 5 }] }),
+			JSON.stringify({ type: "reasoning", id: "rs_1", summary: [], encrypted_content: 42 }),
+			JSON.stringify({ type: "reasoning", id: "rs_1", summary: [], content: "not-an-array" }),
+		];
+		const model = getModel("openai", "gpt-5-mini");
+		for (const thinkingSignature of malformedSignatures) {
+			const assistant: AssistantMessage = {
+				role: "assistant",
+				content: [{ type: "thinking", thinking: "corrupted replay state", thinkingSignature }],
+				api: model.api,
+				provider: model.provider,
+				model: model.id,
+				usage: emptyUsage,
+				stopReason: "stop",
+				timestamp: Date.now(),
+			};
+
+			const input = convertResponsesMessages(
+				model,
+				normalizeContext({
+					messages: [
+						{ role: "user", content: "hello", timestamp: Date.now() - 1000 },
+						assistant,
+						{ role: "user", content: "continue", timestamp: Date.now() },
+					],
+				}),
+				OPENAI_TOOL_CALL_PROVIDERS,
+			);
+
+			expect(input.filter((item) => item.type === "reasoning")).toHaveLength(0);
+		}
+	});
+
+	it("replays a well-formed stored reasoning object", () => {
+		const model = getModel("openai", "gpt-5-mini");
+		const assistant: AssistantMessage = {
+			role: "assistant",
+			content: [
+				{
+					type: "thinking",
+					thinking: "valid replay state",
+					thinkingSignature: JSON.stringify({
+						type: "reasoning",
+						id: "rs_valid",
+						summary: [{ type: "summary_text", text: "valid replay state" }],
+						encrypted_content: "encrypted-payload",
+					}),
+				},
+			],
+			api: model.api,
+			provider: model.provider,
+			model: model.id,
+			usage: emptyUsage,
+			stopReason: "stop",
+			timestamp: Date.now(),
+		};
+
+		const input = convertResponsesMessages(
+			model,
+			normalizeContext({
+				messages: [
+					{ role: "user", content: "hello", timestamp: Date.now() - 1000 },
+					assistant,
+					{ role: "user", content: "continue", timestamp: Date.now() },
+				],
+			}),
+			OPENAI_TOOL_CALL_PROVIDERS,
+		);
+
+		expect(input.filter((item) => item.type === "reasoning")).toHaveLength(1);
+	});
+
 	it("drops reasoning and fc_* item ids on same-provider different-model handoff", () => {
 		const modelA = getModel("openai", "gpt-5-mini");
 		const modelB = getModel("openai", "gpt-5.5");

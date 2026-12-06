@@ -155,6 +155,7 @@
 
 ### Fixed
 
+- The session selector no longer lets Enter open a session whose deletion is still in flight, nor a second delete or rename race it: rows with a pending async deletion ignore select, rename and delete until it settles
 - Shell words pasted or copied by the interactive mode are single-quoted when they start with `~`, which a POSIX shell would expand (`~`, `~user`) instead of taking literally
 - `/login` post-login model selection no longer treats provider ids inherited from `Object.prototype` (`constructor`, `toString`) as providers with a default model
 - The footer sanitizes the model id, provider and routed model id it renders: escape sequences in a remote or custom-provider catalog entry no longer reach the terminal (the selectors already sanitized theirs)

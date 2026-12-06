@@ -41,6 +41,7 @@
 
 ### Fixed
 
+- OpenAI Responses: a stored reasoning signature missing the required `id` or `summary` fields is ignored instead of replayed to the API, where it failed continuation with a provider validation error
 - OpenAI Responses: a malformed or foreign stored reasoning signature is skipped instead of throwing during replay; OpenAI Completions: `finish_reason: "stop"` with tool calls maps to `toolUse`
 - Fixed polynomial regex backtracking (ReDoS) in `extractRetryAfterMs` when parsing `retry-after` hints followed by repeated whitespace
 - Bedrock reports a refused proxy URL (SOCKS, or a scheme the proxy policy rejects) as an error event; before, the stream rejected unhandled and never ended

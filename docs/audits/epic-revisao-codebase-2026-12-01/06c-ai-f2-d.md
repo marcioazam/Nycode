@@ -63,6 +63,7 @@ Acima de 800 linhas (medido): `openai-completions.ts` (1806), `openai-responses-
 | U06-F2D-006 | baixa | completions e responses | `hasHeader`, `getClientApiKey`, `resolveCacheRetention` e o objeto de opções de retry duplicados nos dois arquivos | módulo único `request/openai-request-options.ts` | corrigido |
 | U06-F2D-007 | baixa | `openai-completions.ts` | `hasContent` com ternário de dois ramos idênticos; `as any` sem justificativa (`params`, `choice.usage`, `error.error.metadata`); duas asserções `!` em `toolCallStates.get` | `Object.assign`, tipos locais, `getToolCallState` que lança | corrigido |
 | U06-F2D-008 | baixa | `test/provider-conformance/**` | `type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>` repetido (06d) | as cópias viraram alias/import do tipo dono `ProviderStreamOptions` (`src/types/request-options.ts:191`) | corrigido |
+| U06-F2D-009 | baixa | `src/api/openai/responses/reasoning-signature.ts:7` `parseResponseReasoningSignature` | Aceitava qualquer objeto parseado com `type: "reasoning"`: `{"type":"reasoning"}` ou um objeto sem `id` string/array `summary` era reenviado à Responses API e a continuação falhava com erro de validação do provedor, em vez de ser ignorado (fronteira de confiança: dados de sessão persistidos). Campos obrigatórios conforme o tipo `ResponseReasoningItem` do pacote openai (`id` string, `summary` de `{type:"summary_text", text}`; `encrypted_content` string ou null e `content` array opcionais) | validação dos campos exigidos; objeto malformado devolve `undefined` (ignorado no replay) | corrigido (2026-12-05), teste novo |
 
 Fechamento 2026-12-05 das observações: `JSON.parse(thinkingSignature)` usa `parseResponseReasoningSignature`
 (`src/api/openai/responses/reasoning-signature.ts:4`, chamado em `convert-messages.ts:304` e `process-stream.ts:188`) e ignora
@@ -78,6 +79,7 @@ Nada foi executado (OWNER RULE); o vermelho abaixo é o esperado, derivado do c�
 |---|---|---|---|
 | U06-F2D-001 | `does not treat a proxy path that mentions openrouter.ai as an OpenRouter endpoint` | `test/api/openai/openai-responses/openai-responses-compat.test.ts` | `expect(captured.sessionId).toBe("session-proxy")` recebe `null`; `xSessionId` recebe `"session-proxy"` |
 | U06-F2D-002 | `sums input and output tokens when the terminal usage omits total_tokens` | `test/api/openai/openai-responses/streaming/openai-responses-terminal-event.test.ts` | `expect(output.usage.totalTokens).toBe(27)` recebe `0` |
+| U06-F2D-009 | `ignores stored reasoning objects missing required fields instead of replaying them` | `test/api/openai/openai-responses/reasoning/openai-responses-reasoning-replay-e2e.test.ts` | vermelho observado (2026-12-05): `expected [ { type: 'reasoning' } ] to have a length of +0 but got 1`; verde com a correção. Teste de contrapartida `replays a well-formed stored reasoning object` mantém o caminho válido |
 
 ## Estrutura
 

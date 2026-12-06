@@ -403,4 +403,77 @@ describe("session selector path/delete interactions", () => {
 		expect(existsSync(sessions[0]!.path)).toBe(false);
 		expect(list.getSelectedSessionPath()).toBe(sessions[1]!.path);
 	});
+
+	it("ignores select while the session deletion is pending", async () => {
+		const sessions = [makeSession({ id: "a" }), makeSession({ id: "b" })];
+		const selector = new SessionSelectorComponent(
+			async () => sessions,
+			async () => [],
+			() => {},
+			() => {},
+			() => {},
+			() => {},
+			{ keybindings },
+		);
+		await flushPromises();
+
+		const list = selector.getSessionList();
+		const deletion = createDeferred<void>();
+		list.onDeleteSession = () => deletion.promise;
+		let selectedPath: string | undefined;
+		list.onSelect = (sessionPath) => {
+			selectedPath = sessionPath;
+		};
+
+		list.handleInput(CTRL_D);
+		list.handleInput("\r"); // confirm delete: async deletion now pending
+		list.handleInput("\r"); // Enter while pending must not open the session being deleted
+
+		expect(selectedPath).toBeUndefined();
+
+		deletion.resolve();
+		await flushPromises();
+	});
+
+	it("ignores a second delete and rename while the session deletion is pending", async () => {
+		const sessions = [makeSession({ id: "a" }), makeSession({ id: "b" })];
+		const selector = new SessionSelectorComponent(
+			async () => sessions,
+			async () => [],
+			() => {},
+			() => {},
+			() => {},
+			() => {},
+			{ keybindings },
+		);
+		await flushPromises();
+
+		const list = selector.getSessionList();
+		const deletion = createDeferred<void>();
+		let deleteCalls = 0;
+		list.onDeleteSession = () => {
+			deleteCalls++;
+			return deletion.promise;
+		};
+		let renamedPath: string | undefined;
+		list.onRenameSession = (sessionPath) => {
+			renamedPath = sessionPath;
+		};
+		const confirmationChanges: Array<string | null> = [];
+		list.onDeleteConfirmationChange = (path) => confirmationChanges.push(path);
+
+		list.handleInput(CTRL_D);
+		list.handleInput("\r"); // confirm: deletion pending for sessions[0]
+		expect(deleteCalls).toBe(1);
+
+		list.handleInput(CTRL_D); // must not re-enter confirmation for the pending session
+		expect(confirmationChanges.filter((path) => path === sessions[0]!.path)).toHaveLength(1);
+
+		list.handleInput("\x12"); // ctrl+r rename: must not fire for the pending session
+		expect(renamedPath).toBeUndefined();
+
+		deletion.resolve();
+		await flushPromises();
+		expect(deleteCalls).toBe(1);
+	});
 });
