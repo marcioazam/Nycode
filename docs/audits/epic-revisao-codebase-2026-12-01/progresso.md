@@ -221,7 +221,8 @@ Vi no diff antes do commit, reverti, corrigi o parser e pus o caso no autoteste 
 | `106a5724e` | revisão integral ext43 (51 arq; U02-EXT43-001/002 com vermelho), 01a (18 arquivos 318/318, SIGKILL era subpath quebrado), 01b-resources (teste novo RES-010 com vermelho), design.md do chord (5 drifts U07-CH01-007..011) |
 | `03d46eb9c` | ext41: 35 fontes lidos, U02-EXT41-001..008 corrigidos, vermelho observado pelo orquestrador (8 falhas com HEAD, 68/68 com a correção) |
 | `834d6ba94` | fechamento: U08-ORQ-002 (3 defeitos portados com vermelho, 7 falsificados), U06-F2F-016 vermelho registrado, SET-023/P1B-011 corrigidos, SET-011/F26-042 decisão do dono; tabela de unidades: 1-10 e 13-16 verificado, 11-12 no PR de apps |
-| (este) | knip 0 de novo: 7 exports sem uso (generateUnifiedPatch do durable e 6 internos) removidos ou privados; tsc 0, durable test/tools 112/1 skip |
+| `1171d2253` | knip 0 de novo: 7 exports sem uso (generateUnifiedPatch do durable e 6 internos) removidos ou privados; tsc 0, durable test/tools 112/1 skip |
+| (este) | gate 2026-12-06: model-complete web_fetch falhava por NYCODE_OFFLINE (ripple de U02-EXT39-201; transporte é mock, allowNetwork), tool-renderer-examples estourou 30 s com host em carga 39 (60 s como os testes irmãos de sessão) |
 
 Cota de Gemini esgotada nas duas contas: acp2 até 2026-12-10T19:27Z, acp com 2% semanais até 2026-12-11T03:52Z (as lanes EXT36, 37, 39 e 40 pararam por cota e deixaram relatórios parciais). As células restantes (EXT36, 37, 39, 40–49, core, AI, chord, durable) esperam as lanes; as re-exportações `// epic-integration:` (plan-mode, subagent core, settings-manager, resource-loader, package-manager) saíram: os 44 importadores apontam para o módulo dono (script `/tmp/epic-unfacade.py`).
 

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionToolContext, ToolDefinition } from "../../../../src/core/extensions/types.ts";
 import { completeText, setCompleteBackend } from "../../../../src/extensions/_shared/model/model-complete.ts";
 import webExtension from "../../../../src/extensions/web/index.ts";
+import { allowNetwork } from "../../../vitest-environment/allow-network.ts";
 
 vi.mock("node:dns/promises", () => ({
 	lookup: vi.fn(async () => [{ address: "93.184.216.34", family: 4 }]),
@@ -77,6 +78,8 @@ describe("completeText", () => {
 	});
 
 	it("causes web_fetch to fall back to raw markdown when completeText stops on length", async () => {
+		// httpFetch is mocked above; web_fetch refuses under NYCODE_OFFLINE, which the test env sets.
+		allowNetwork();
 		setCompleteBackend(async () => assistantMessage("Truncated partial extraction", "length"));
 
 		let webFetchTool: ToolDefinition | undefined;
