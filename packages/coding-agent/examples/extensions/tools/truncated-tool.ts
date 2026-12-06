@@ -16,6 +16,8 @@
 
 import { execFileSync } from "node:child_process";
 import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { ExtensionAPI } from "@nycode/coding-agent";
 import {
 	DEFAULT_MAX_BYTES,
@@ -26,8 +28,6 @@ import {
 	withFileMutationQueue,
 } from "@nycode/coding-agent";
 import { Text } from "@nycode/tui";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { Type } from "typebox";
 
 const RgParams = Type.Object({

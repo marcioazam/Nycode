@@ -13,12 +13,12 @@
  * 2. Copy photon_rs_bg.wasm next to the executable in build:binary
  */
 
-import type * as PhotonNode from "@silvia-odwyer/photon-node";
 import type * as NodeFs from "node:fs";
 import type { PathOrFileDescriptor } from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import type * as PhotonNode from "@silvia-odwyer/photon-node";
 
 const require = createRequire(import.meta.url);
 // require, not import: the loader patches this module object's readFileSync, which an ES namespace cannot take.

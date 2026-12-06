@@ -1,5 +1,5 @@
-import path from "node:path";
 import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 export interface ChangelogEntry {
 	major: number;

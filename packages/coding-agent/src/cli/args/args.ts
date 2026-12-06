@@ -2,8 +2,8 @@
  * CLI argument parsing
  */
 
-import type { ThinkingLevel } from "@nycode/agent-core";
 import { readFileSync } from "node:fs";
+import type { ThinkingLevel } from "@nycode/agent-core";
 import type { ExtensionFlag } from "../../core/extensions/types.ts";
 import type { TuiMode } from "../../core/settings/settings-manager.ts";
 import { getToolListError } from "../../core/settings/store/settings-merge.ts";

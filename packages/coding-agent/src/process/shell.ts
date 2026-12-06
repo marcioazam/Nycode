@@ -1,6 +1,6 @@
+import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
 import { delimiter, join, posix, resolve, sep, win32 } from "node:path";
-import { spawn, spawnSync } from "node:child_process";
 import { getBinDir } from "../config.ts";
 
 export interface ShellConfig {

@@ -1,7 +1,7 @@
+import { type ChildProcess, spawn } from "node:child_process";
 import { constants } from "node:fs";
 import { access as fsAccess } from "node:fs/promises";
 import { constants as osConstants } from "node:os";
-import { type ChildProcess, spawn } from "node:child_process";
 import { type Static, Type } from "typebox";
 import { applySessionEnvDelta } from "../../../extensions/_shared/hooks/slots.ts";
 import {

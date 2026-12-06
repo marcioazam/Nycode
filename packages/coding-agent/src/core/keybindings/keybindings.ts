@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
 	type Keybinding,
 	type KeybindingDefinitions,
@@ -6,8 +8,6 @@ import {
 	TUI_KEYBINDINGS,
 	KeybindingsManager as TuiKeybindingsManager,
 } from "@nycode/tui";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { Compile } from "typebox/compile";
 import { isWSL } from "../../clipboard/wsl.ts";
 import { getAgentDir } from "../../config.ts";

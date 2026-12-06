@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { applyPatch } from "diff";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { applyPatch } from "diff";
 import { describe, expect, it } from "vitest";
 import {
 	generateDiffString,

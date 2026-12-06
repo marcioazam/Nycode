@@ -1,8 +1,8 @@
 // Live-provider test bodies shared by the stream conformance tests of this directory.
 
 import { readFileSync } from "node:fs";
-import { Type } from "typebox";
 import { fileURLToPath } from "node:url";
+import { Type } from "typebox";
 import { expect } from "vitest";
 import { complete, stream } from "../../../../src/compat.ts";
 import type { ImageContent, ToolResultMessage } from "../../../../src/types/messages.ts";

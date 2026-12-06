@@ -1,8 +1,8 @@
-import { getNativeClipboard } from "@nycode/tui";
 import { randomUUID } from "node:crypto";
 import { readFileSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { getNativeClipboard } from "@nycode/tui";
 import { baseMimeType, detectSupportedImageMimeType } from "../fs/mime.ts";
 import { convertImageBytesToPng } from "../image/image-convert.ts";
 import { runClipboardCommand } from "./clipboard-command.ts";

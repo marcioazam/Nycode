@@ -1,6 +1,6 @@
+import { existsSync, statSync } from "node:fs";
 import type { ImageContent, Message, TextContent, Usage } from "@nycode/ai";
 import { getCurrentSystemMessage } from "@nycode/ai";
-import { existsSync, statSync } from "node:fs";
 import { APP_NAME } from "../../config.ts";
 import { resolvePath } from "../../fs/paths.ts";
 import { type FinderTarget, installCwdFinders } from "../cwd-switch/finders.ts";

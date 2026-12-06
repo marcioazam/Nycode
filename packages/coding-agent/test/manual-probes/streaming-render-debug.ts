@@ -4,11 +4,11 @@
  * Run with: node --import ./src/experimental/source-resolver.ts test/manual-probes/streaming-render-debug.ts
  */
 
-import type { AssistantMessage } from "@nycode/ai";
-import { ProcessTerminal, type TUI, TuiMainScreen } from "@nycode/tui";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { AssistantMessage } from "@nycode/ai";
+import { ProcessTerminal, type TUI, TuiMainScreen } from "@nycode/tui";
 import { AssistantMessageComponent } from "../../src/modes/interactive/components/messages/assistant-message.ts";
 import { initTheme } from "../../src/modes/interactive/theme/theme.ts";
 

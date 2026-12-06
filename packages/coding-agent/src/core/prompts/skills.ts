@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import ignore from "ignore";
 import { basename, dirname, join, relative, resolve } from "node:path";
+import ignore from "ignore";
 import { CONFIG_DIR_NAME } from "../../config.ts";
 import { isPathWithin, resolvePath } from "../../fs/paths.ts";
 import { parseFrontmatter } from "../../text/frontmatter.ts";

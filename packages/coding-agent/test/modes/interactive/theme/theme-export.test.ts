@@ -1,7 +1,7 @@
-import { colorToHex, okhslColor } from "@nycode/tui";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { colorToHex, okhslColor } from "@nycode/tui";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getThemeExportColors } from "../../../../src/modes/interactive/theme/theme.ts";
 

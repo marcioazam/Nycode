@@ -20,11 +20,11 @@
  *   nycode -e ./tool-override.ts
  */
 
-import type { TextContent } from "@nycode/ai";
-import { type ExtensionAPI, getAgentDir, withFileMutationQueue } from "@nycode/coding-agent";
 import { constants, readFileSync } from "node:fs";
 import { access, appendFile, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import type { TextContent } from "@nycode/ai";
+import { type ExtensionAPI, getAgentDir, withFileMutationQueue } from "@nycode/coding-agent";
 import { Type } from "typebox";
 
 const LOG_FILE = join(getAgentDir(), "read-access.log");

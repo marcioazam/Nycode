@@ -1,7 +1,7 @@
-import { setKeybindings } from "@nycode/tui";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setKeybindings } from "@nycode/tui";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { shouldRunFirstTimeSetup } from "../../../src/cli/startup-tui/startup-ui.ts";
 import { ENV_AGENT_DIR } from "../../../src/config.ts";

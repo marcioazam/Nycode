@@ -1,10 +1,10 @@
 import type * as ChildProcess from "node:child_process";
-import type * as Crypto from "node:crypto";
-import type * as Fs from "node:fs";
-import type * as Os from "node:os";
 import { spawnSync } from "node:child_process";
+import type * as Crypto from "node:crypto";
 import { createHash, type Hash } from "node:crypto";
+import type * as Fs from "node:fs";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import type * as Os from "node:os";
 import { arch, platform, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
