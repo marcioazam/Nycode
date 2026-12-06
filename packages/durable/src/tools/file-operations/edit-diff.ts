@@ -427,14 +427,6 @@ export function applyEditsToNormalizedContent(
 	return { baseContent, newContent, replacements };
 }
 
-/** Generate a standard unified patch. */
-export function generateUnifiedPatch(path: string, oldContent: string, newContent: string, contextLines = 4): string {
-	return Diff.createTwoFilesPatch(path, path, oldContent, newContent, undefined, undefined, {
-		context: contextLines,
-		headerOptions: Diff.FILE_HEADERS_ONLY,
-	});
-}
-
 /**
  * Generate a display-oriented diff string with line numbers and context.
  * Returns both the diff string and the first changed line number (in the new file).
@@ -606,7 +598,7 @@ const DIFF_WINDOW_MARGIN_LINES = 32;
 
 /**
  * Diff an edit only around its replacements, so time and memory follow the size of the change instead of
- * the file. The result matches generateDiffString and generateUnifiedPatch over the whole contents, except
+ * the file. The result matches generateDiffString and a whole-file unified patch (`Diff.createTwoFilesPatch`), except
  * that jsdiff may align runs of repeated lines differently within a window.
  */
 export function generateEditDiff(

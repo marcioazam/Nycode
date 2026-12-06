@@ -6,7 +6,7 @@ import { rule, type ThemeLike } from "../sheet-dialogs/sheet.ts";
 import { ascii } from "../transcript-rendering/icons.ts";
 import { type KbLike, teclaEfetiva } from "./keybindings.ts";
 
-export interface Item {
+interface Item {
 	rotulo: string;
 	tecla: string;
 }
@@ -18,7 +18,7 @@ export const OVERLAY = {
 	overlay: true,
 	overlayOptions: { anchor: "bottom-center", width: "100%", maxHeight: "70%" },
 } as const;
-export const COLUNA_MIN = 60; // abaixo disso, uma coluna
+const COLUNA_MIN = 60; // abaixo disso, uma coluna
 
 const GRUPOS: [string, [string, string][]][] = [
 	[

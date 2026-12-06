@@ -93,7 +93,7 @@ export interface ThinkingDisabledRunResult {
 	contentTypes: string[];
 }
 
-export function makeThinkingDisabledContext(): Context {
+function makeThinkingDisabledContext(): Context {
 	return {
 		systemPrompt: "You are a precise assistant. Follow the requested output format exactly.",
 		messages: [

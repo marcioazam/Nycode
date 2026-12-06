@@ -8,7 +8,7 @@ import { must } from "../must.ts";
 
 // Fachada de teste do resolver de tools.ts: o tipo registrado no host (ToolRendererResolver) é mais estrito;
 // aqui ficam os tipos mínimos que os renderers internos leem (tools/base.ts), com args/resultado heterogêneos de teste.
-export type Opcoes = { expanded?: boolean | undefined; isPartial?: boolean | undefined };
+type Opcoes = { expanded?: boolean | undefined; isPartial?: boolean | undefined };
 export type Desenhos = {
 	renderCall: (args: unknown, theme: Theme, ctx: Ctx) => Component;
 	renderResult: (result: unknown, options: Opcoes, theme: Theme, ctx: Ctx) => Component;

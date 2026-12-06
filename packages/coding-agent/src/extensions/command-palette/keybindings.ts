@@ -23,7 +23,7 @@ export interface KbLike {
 	matches?(data: string, keybinding: Keybinding): boolean;
 }
 
-export type Marca = "conflito" | "intencional";
+type Marca = "conflito" | "intencional";
 export interface Linha {
 	id: string;
 	rotulo: string;
@@ -68,7 +68,7 @@ export function canonica(k: string): string {
 }
 
 /** Ações do harness que valem agora: as condicionadas somem quando o Nycode já usa a tecla (mesma regra do UiEditor). */
-export function extAtivas(kb: Pick<KbLike, "getResolvedBindings">): ExtAction[] {
+function extAtivas(kb: Pick<KbLike, "getResolvedBindings">): ExtAction[] {
 	const r = kb.getResolvedBindings();
 	return EXT_ACTIONS.filter(
 		(a) => !a.unless || !lista(r[a.unless]).some((k) => a.keys.some((x) => norm(x) === norm(k))),
