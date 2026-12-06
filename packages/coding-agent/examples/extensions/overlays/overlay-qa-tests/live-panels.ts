@@ -3,7 +3,7 @@
 import type { Theme } from "@nycode/coding-agent";
 import type { TUI } from "@nycode/tui";
 import { matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
-import { spawn } from "child_process";
+import { spawn } from "node:child_process";
 import { BaseOverlay } from "./base-overlay.ts";
 
 // Streaming overflow test - spawns real process with colored output (original crash scenario)

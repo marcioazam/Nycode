@@ -1,6 +1,6 @@
-import { existsSync, readdirSync, type Stats } from "fs";
-import { readdir, stat } from "fs/promises";
-import { basename, join } from "path";
+import { existsSync, readdirSync, type Stats } from "node:fs";
+import { readdir, stat } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { getSessionsDir } from "../../../config.ts";
 import { normalizePath, pathsEqual, resolvePath } from "../../../fs/paths.ts";
 import { matchesPrRef } from "../../worktree/pr-ref.ts";

@@ -1,8 +1,8 @@
 import { stat as fsStat } from "node:fs/promises";
 import { createInterface } from "node:readline";
-import { spawn } from "child_process";
+import { spawn } from "node:child_process";
 import { Minimatch } from "minimatch";
-import path from "path";
+import path from "node:path";
 import { type Static, Type } from "typebox";
 import { writeOutputFile } from "../../../fs/output-files.ts";
 import { ensureTool } from "../../../management-http/tools-manager.ts";

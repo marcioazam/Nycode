@@ -7,7 +7,7 @@
 			"style": {
 				"noNonNullAssertion": "off",
 				"useConst": "error",
-				"useNodejsImportProtocol": "off"
+				"useNodejsImportProtocol": "error"
 			},
 			"nursery": {
 				"noFloatingPromises": "error"

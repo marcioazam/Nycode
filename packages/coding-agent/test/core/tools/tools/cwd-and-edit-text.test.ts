@@ -1,9 +1,9 @@
 // Built-in tools: cwd resolution, and edit tool fuzzy matching and CRLF handling.
 
 import { applyPatch } from "diff";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
-import { tmpdir } from "os";
-import { join } from "path";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createEditTool, createEditToolDefinition } from "../../../../src/core/tools/file-mutation/edit.ts";
 import {

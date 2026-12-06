@@ -1,7 +1,7 @@
 // Slash-command, argument and file-path completion for the editor.
-import { readdirSync, statSync } from "fs";
-import { homedir } from "os";
-import { basename, dirname, join } from "path";
+import { readdirSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, dirname, join } from "node:path";
 import type {
 	AutocompleteItem,
 	AutocompleteProvider,

@@ -26,8 +26,8 @@ import {
 	withFileMutationQueue,
 } from "@nycode/coding-agent";
 import { Text } from "@nycode/tui";
-import { tmpdir } from "os";
-import { join } from "path";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Type } from "typebox";
 
 const RgParams = Type.Object({

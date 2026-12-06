@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync } from "fs";
-import { join } from "path";
+import { existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { getAgentDir as getDefaultAgentDir } from "../../../config.ts";
 import { normalizePath, pathsEqual, resolvePath } from "../../../fs/paths.ts";
 import { encodeLegacySessionDirName, encodeSessionDirName } from "../../cwd-switch/finders.ts";

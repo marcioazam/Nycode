@@ -1,6 +1,6 @@
-import { type ExecFileException, execFile, spawnSync } from "child_process";
-import { existsSync, type FSWatcher, readFileSync, type Stats, statSync, unwatchFile, watchFile } from "fs";
-import { dirname, join, resolve } from "path";
+import { type ExecFileException, execFile, spawnSync } from "node:child_process";
+import { existsSync, type FSWatcher, readFileSync, type Stats, statSync, unwatchFile, watchFile } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { isWSL } from "../clipboard/wsl.ts";
 import { closeWatcher, FS_WATCH_RETRY_DELAY_MS, watchWithErrorHandler } from "../fs/fs-watch.ts";
 import { cleanGitEnv, SAFE_INTERNAL_GIT_CONFIG_ARGS } from "../git/hardened-git.ts";

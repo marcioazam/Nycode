@@ -1,7 +1,7 @@
 // Split from settings-manager.test.ts (800-line limit); its own temp dir so the two files can run in parallel.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
-import { homedir } from "os";
-import { join } from "path";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
 

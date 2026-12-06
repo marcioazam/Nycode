@@ -1,8 +1,8 @@
 // Built-in tools: grep, find and ls.
 
 import { getEventListeners } from "node:events";
-import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "fs";
-import { join } from "path";
+import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createFindToolDefinition, type FindOperations } from "../../../../src/core/tools/search/find.ts";
 import { truncateHead } from "../../../../src/core/tools/truncate.ts";

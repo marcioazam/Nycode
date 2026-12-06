@@ -1,4 +1,4 @@
-import { TextDecoder } from "util";
+import { TextDecoder } from "node:util";
 
 export type DecodedEditableFile = { encoding: "utf8" | "utf16le"; rawContent: string };
 

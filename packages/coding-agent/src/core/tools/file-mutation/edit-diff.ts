@@ -2,8 +2,8 @@
  * Matching of edits against a file's text, and the preview of an edit for the TUI.
  */
 
-import { constants } from "fs";
-import { access, readFile } from "fs/promises";
+import { constants } from "node:fs";
+import { access, readFile } from "node:fs/promises";
 import { assertSafeLocalFilePath } from "../../../fs/safe-file-io.ts";
 import { splitBom } from "../../../text/bom.ts";
 import { resolveToCwd } from "../path-resolution.ts";

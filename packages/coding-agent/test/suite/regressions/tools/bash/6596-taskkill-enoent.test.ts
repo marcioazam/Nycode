@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }));
 
-vi.mock("child_process", async (importOriginal) => {
+vi.mock("node:child_process", async (importOriginal) => {
 	const actual = await importOriginal<typeof ChildProcess>();
 	return { ...actual, spawn: spawnMock };
 });

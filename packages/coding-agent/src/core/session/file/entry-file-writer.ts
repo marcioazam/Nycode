@@ -1,4 +1,4 @@
-import { randomUUID } from "crypto";
+import { randomUUID } from "node:crypto";
 import {
 	appendFileSync,
 	closeSync,
@@ -11,7 +11,7 @@ import {
 	rmSync,
 	statSync,
 	writeFileSync,
-} from "fs";
+} from "node:fs";
 import type { EntryByteLocation, FileEntry, SessionHeader } from "../entries/entry-types.ts";
 
 /** Session transcripts are owner-only, whichever write path creates the file. */

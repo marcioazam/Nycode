@@ -16,7 +16,7 @@ vi.mock("node:child_process", async (importOriginal) => {
 	const original = await importOriginal<typeof ChildProcess>();
 	return { ...original, spawn: spawnMock };
 });
-vi.mock("child_process", async (importOriginal) => {
+vi.mock("node:child_process", async (importOriginal) => {
 	const original = await importOriginal<typeof ChildProcess>();
 	return { ...original, spawn: spawnMock };
 });

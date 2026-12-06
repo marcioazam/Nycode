@@ -3,8 +3,8 @@
 import { stripVTControlCharacters } from "node:util";
 import type { TUI } from "@nycode/tui";
 import { applyPatch } from "diff";
-import { chmodSync, readFileSync, writeFileSync } from "fs";
-import { join } from "path";
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ExtensionToolContext } from "../../../../src/core/extensions/types.ts";
 import { computeEditsDiff } from "../../../../src/core/tools/file-mutation/edit-diff.ts";

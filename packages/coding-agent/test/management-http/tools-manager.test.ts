@@ -2,11 +2,11 @@ import type * as ChildProcess from "node:child_process";
 import type * as Crypto from "node:crypto";
 import type * as Fs from "node:fs";
 import type * as Os from "node:os";
-import { spawnSync } from "child_process";
-import { createHash, type Hash } from "crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "fs";
-import { arch, platform, tmpdir } from "os";
-import { basename, join } from "path";
+import { spawnSync } from "node:child_process";
+import { createHash, type Hash } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { arch, platform, tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type * as Config from "../../src/config.ts";
 import {
@@ -32,7 +32,7 @@ vi.mock("../../src/config.ts", async (importOriginal) => {
 	};
 });
 
-vi.mock("fs", async (importOriginal) => {
+vi.mock("node:fs", async (importOriginal) => {
 	const actual = await importOriginal<typeof Fs>();
 	return {
 		...actual,
@@ -40,12 +40,12 @@ vi.mock("fs", async (importOriginal) => {
 	};
 });
 
-vi.mock("crypto", async (importOriginal) => {
+vi.mock("node:crypto", async (importOriginal) => {
 	const actual = await importOriginal<typeof Crypto>();
 	return { ...actual, createHash: vi.fn(actual.createHash) };
 });
 
-vi.mock("os", async (importOriginal) => {
+vi.mock("node:os", async (importOriginal) => {
 	const actual = await importOriginal<typeof Os>();
 	return {
 		...actual,
@@ -54,7 +54,7 @@ vi.mock("os", async (importOriginal) => {
 	};
 });
 
-vi.mock("child_process", async (importOriginal) => {
+vi.mock("node:child_process", async (importOriginal) => {
 	const actual = await importOriginal<typeof ChildProcess>();
 	return {
 		...actual,

@@ -1,4 +1,4 @@
-import { existsSync } from "fs";
+import { existsSync } from "node:fs";
 import { evictEntryPayload, selectColdEntryIds } from "../entries/cold-payloads.ts";
 import { parseSessionEntryLine } from "../entries/entry-parsing.ts";
 import type { EntryByteLocation, SessionEntry } from "../entries/entry-types.ts";

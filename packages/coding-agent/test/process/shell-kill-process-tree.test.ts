@@ -12,7 +12,7 @@ const { spawnMock, spawnSyncMock } = vi.hoisted(() => ({
 	spawnSyncMock: vi.fn(),
 }));
 
-vi.mock("child_process", async (importOriginal) => ({
+vi.mock("node:child_process", async (importOriginal) => ({
 	...(await importOriginal<typeof ChildProcess>()),
 	spawn: spawnMock,
 	spawnSync: spawnSyncMock,

@@ -1,8 +1,8 @@
 import type { AgentMessage } from "@nycode/agent-core";
 import type { AssistantMessage, Usage } from "@nycode/ai/compat";
 import { getModel } from "@nycode/ai/compat";
-import { readFileSync } from "fs";
-import { join } from "path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
 	type CompactionSettings,

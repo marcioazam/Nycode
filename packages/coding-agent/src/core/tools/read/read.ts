@@ -1,8 +1,8 @@
 import type { ImageContent, ModelImageResizeOptions, TextContent } from "@nycode/ai";
-import { constants } from "fs";
-import { access as fsAccess, open as fsOpen, readFile as fsReadFile, stat as fsStat } from "fs/promises";
+import { constants } from "node:fs";
+import { access as fsAccess, open as fsOpen, readFile as fsReadFile, stat as fsStat } from "node:fs/promises";
 import { type Static, Type } from "typebox";
-import { TextDecoder } from "util";
+import { TextDecoder } from "node:util";
 import { detectSupportedImageMimeTypeFromFile, sniffBufferKind, sniffFileKind } from "../../../fs/mime.ts";
 import { assertSafeLocalFilePath, isFifoPath, readFileWithFifoGuard } from "../../../fs/safe-file-io.ts";
 import { processImage } from "../../../image/image-process.ts";

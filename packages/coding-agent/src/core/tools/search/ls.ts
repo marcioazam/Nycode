@@ -1,5 +1,5 @@
 import { readdir as fsReaddir, stat as fsStat } from "node:fs/promises";
-import nodePath from "path";
+import nodePath from "node:path";
 import { type Static, Type } from "typebox";
 import type { ExtensionContext, ToolDefinition } from "../../extensions/types.ts";
 import { pathExists, resolveToCwd } from "../path-resolution.ts";

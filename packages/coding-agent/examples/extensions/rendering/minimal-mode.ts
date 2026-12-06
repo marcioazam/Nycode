@@ -28,7 +28,7 @@ import {
 	formatReadLineRange,
 } from "@nycode/coding-agent";
 import { Text } from "@nycode/tui";
-import { homedir } from "os";
+import { homedir } from "node:os";
 
 const TERMINAL_SEQ_RE =
 	/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|[\u0090\u0098\u009d\u009e\u009f][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)/g;

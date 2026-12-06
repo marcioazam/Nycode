@@ -1,6 +1,6 @@
 // Directory walk through the fd file finder for fuzzy @ file suggestions.
 
-import { spawn } from "child_process";
+import { spawn } from "node:child_process";
 import { toDisplayPath } from "./path-prefix.ts";
 
 function escapeRegex(value: string): string {

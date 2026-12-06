@@ -1,4 +1,4 @@
-import { constants as bufferConstants } from "buffer";
+import { constants as bufferConstants } from "node:buffer";
 import {
 	appendFileSync,
 	chmodSync,
@@ -12,9 +12,9 @@ import {
 	rmSync,
 	writeFileSync,
 	writeSync,
-} from "fs";
-import { tmpdir } from "os";
-import { dirname, join } from "path";
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ENV_AGENT_DIR, getSessionsDir } from "../../../../../src/config.ts";
 import {

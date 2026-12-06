@@ -1,4 +1,4 @@
-import { randomUUID } from "crypto";
+import { randomUUID } from "node:crypto";
 import {
 	closeSync,
 	fstatSync,
@@ -9,7 +9,7 @@ import {
 	rmSync,
 	statSync,
 	writeFileSync,
-} from "fs";
+} from "node:fs";
 import { resolvePath } from "../../../fs/paths.ts";
 import { readProcessStartMarker } from "../../../process/shell.ts";
 

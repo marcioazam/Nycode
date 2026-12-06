@@ -1,5 +1,5 @@
-import { type SpawnSyncReturns, spawnSync } from "child_process";
-import { createHash } from "crypto";
+import { type SpawnSyncReturns, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
 	accessSync,
 	chmodSync,
@@ -11,10 +11,10 @@ import {
 	readFileSync,
 	renameSync,
 	rmSync,
-} from "fs";
-import { arch, platform } from "os";
-import { join } from "path";
-import { pipeline } from "stream/promises";
+} from "node:fs";
+import { arch, platform } from "node:os";
+import { join } from "node:path";
+import { pipeline } from "node:stream/promises";
 import { getBinDir, VERSION } from "../config.ts";
 import { findExecutableOnPath } from "../process/shell.ts";
 import { fetchWithRetry } from "./fetch-with-retry.ts";

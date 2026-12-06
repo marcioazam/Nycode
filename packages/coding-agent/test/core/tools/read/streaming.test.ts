@@ -1,10 +1,10 @@
-import { execFileSync } from "child_process";
-import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "fs";
-import type * as fsPromises from "fs/promises";
-import { tmpdir } from "os";
-import { join, resolve } from "path";
-import { pathToFileURL } from "url";
-import type * as util from "util";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import type * as fsPromises from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import type * as util from "node:util";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import {
 	createReadToolDefinition,
@@ -21,7 +21,7 @@ import {
 
 // Runs when the read tool decodes a chunk: the file is open and partly read, so a test can change it mid-read.
 const decodeHook = vi.hoisted(() => ({ run: undefined as (() => void) | undefined }));
-vi.mock("util", async (importOriginal) => {
+vi.mock("node:util", async (importOriginal) => {
 	const actual = await importOriginal<typeof util>();
 	class HookedTextDecoder extends actual.TextDecoder {
 		override decode(...args: Parameters<util.TextDecoder["decode"]>): string {
@@ -34,7 +34,7 @@ vi.mock("util", async (importOriginal) => {
 
 // Runs when a file is opened, so a test can abort while the read tool opens the file.
 const openHook = vi.hoisted(() => ({ run: undefined as (() => void) | undefined }));
-vi.mock("fs/promises", async (importOriginal) => {
+vi.mock("node:fs/promises", async (importOriginal) => {
 	const actual = await importOriginal<typeof fsPromises>();
 	const open: typeof actual.open = (...args) => {
 		openHook.run?.();

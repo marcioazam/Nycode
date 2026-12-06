@@ -1,5 +1,5 @@
-import { mkdir as fsMkdir, stat as fsStat } from "fs/promises";
-import { dirname } from "path";
+import { mkdir as fsMkdir, stat as fsStat } from "node:fs/promises";
+import { dirname } from "node:path";
 import { type Static, Type } from "typebox";
 import { atomicWriteFile } from "../../../fs/atomic-write.ts";
 import { assertSafeLocalFilePath } from "../../../fs/safe-file-io.ts";

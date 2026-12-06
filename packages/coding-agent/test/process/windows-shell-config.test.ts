@@ -16,7 +16,7 @@ vi.mock("node:fs", async (importOriginal) => ({
 	accessSync: accessSyncMock,
 }));
 
-vi.mock("child_process", async (importOriginal) => ({
+vi.mock("node:child_process", async (importOriginal) => ({
 	...(await importOriginal<typeof ChildProcess>()),
 	spawnSync: spawnSyncMock,
 }));

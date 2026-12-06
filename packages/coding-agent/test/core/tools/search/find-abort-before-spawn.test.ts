@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
 	spawn: vi.fn(),
 }));
 
-vi.mock("child_process", async (importOriginal) => ({
+vi.mock("node:child_process", async (importOriginal) => ({
 	...(await importOriginal<typeof childProcess>()),
 	spawn: mocks.spawn,
 }));

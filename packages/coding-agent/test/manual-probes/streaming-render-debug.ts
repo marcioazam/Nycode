@@ -6,9 +6,9 @@
 
 import type { AssistantMessage } from "@nycode/ai";
 import { ProcessTerminal, type TUI, TuiMainScreen } from "@nycode/tui";
-import { readFileSync } from "fs";
-import { dirname, join } from "path";
-import { fileURLToPath } from "url";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { AssistantMessageComponent } from "../../src/modes/interactive/components/messages/assistant-message.ts";
 import { initTheme } from "../../src/modes/interactive/theme/theme.ts";
 

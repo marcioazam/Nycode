@@ -1,8 +1,8 @@
 import type { ThinkingLevel } from "@nycode/agent-core";
 import type { Model } from "@nycode/ai";
 import type { ScrollViewScrollbar, TerminalCapabilities, WheelScrollLines } from "@nycode/tui";
-import { randomUUID } from "crypto";
-import { dirname, join } from "path";
+import { randomUUID } from "node:crypto";
+import { dirname, join } from "node:path";
 import { CONFIG_DIR_NAME, getAgentDir } from "../../config.ts";
 import { normalizePath, resolvePath } from "../../fs/paths.ts";
 import { DEFAULT_HTTP_IDLE_TIMEOUT_MS } from "../http/http-dispatcher.ts";

@@ -1,5 +1,5 @@
-import { constants } from "fs";
-import { access as fsAccess, readFile as fsReadFile, stat as fsStat } from "fs/promises";
+import { constants } from "node:fs";
+import { access as fsAccess, readFile as fsReadFile, stat as fsStat } from "node:fs/promises";
 import { type Static, Type } from "typebox";
 import { type AtomicWriteOptions, atomicWriteFile, captureFileIdentity } from "../../../fs/atomic-write.ts";
 import { assertSafeLocalFilePath } from "../../../fs/safe-file-io.ts";

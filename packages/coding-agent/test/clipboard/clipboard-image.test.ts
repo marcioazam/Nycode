@@ -1,6 +1,6 @@
 import type * as FsModule from "node:fs";
 import type { NativeClipboard } from "@nycode/tui";
-import { writeFileSync } from "fs";
+import { writeFileSync } from "node:fs";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { readClipboardImage } from "../../src/clipboard/clipboard-image.ts";
 

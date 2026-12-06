@@ -1,6 +1,6 @@
-import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from "fs";
-import { join } from "path";
-import { StringDecoder } from "string_decoder";
+import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { normalizePath, pathsEqual, resolvePath } from "../../../fs/paths.ts";
 import { parseSessionEntryLine } from "../entries/entry-parsing.ts";
 import type { EntryByteLocation, FileEntry, LoadedSessionFile, SessionHeader } from "../entries/entry-types.ts";

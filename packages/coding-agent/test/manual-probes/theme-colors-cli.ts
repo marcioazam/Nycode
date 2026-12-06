@@ -1,4 +1,4 @@
-import fs from "fs";
+import fs from "node:fs";
 import { theme } from "../../src/modes/interactive/theme/instance/theme-instance.ts";
 import { initTheme } from "../../src/modes/interactive/theme/theme.ts";
 

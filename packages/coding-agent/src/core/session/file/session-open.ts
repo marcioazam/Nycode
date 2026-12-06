@@ -1,5 +1,5 @@
-import { existsSync } from "fs";
-import { join } from "path";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { normalizePath, pathsEqual, resolvePath } from "../../../fs/paths.ts";
 import { sessionHeader } from "../entries/entry-builders.ts";
 import { assertValidSessionId, createSessionId } from "../entries/entry-ids.ts";

@@ -1,8 +1,8 @@
-import { accessSync, constants, existsSync, readFileSync, realpathSync } from "fs";
-import { createRequire } from "module";
-import { homedir } from "os";
-import { basename, dirname, join, resolve, sep, win32 } from "path";
-import { fileURLToPath } from "url";
+import { accessSync, constants, existsSync, readFileSync, realpathSync } from "node:fs";
+import { createRequire } from "node:module";
+import { homedir } from "node:os";
+import { basename, dirname, join, resolve, sep, win32 } from "node:path";
+import { fileURLToPath } from "node:url";
 import { normalizePath, pathsEqual } from "./fs/paths.ts";
 import { spawnProcessSync } from "./process/child-process.ts";
 import { stripBom } from "./text/bom.ts";

@@ -1,5 +1,5 @@
 import { uuidv7 } from "@nycode/ai";
-import { randomUUID } from "crypto";
+import { randomUUID } from "node:crypto";
 
 export function createSessionId(): string {
 	return uuidv7();

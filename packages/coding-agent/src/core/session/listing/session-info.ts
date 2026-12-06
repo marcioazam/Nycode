@@ -1,8 +1,8 @@
 import type { AgentMessage } from "@nycode/agent-core";
 import type { Message, TextContent } from "@nycode/ai";
-import { createReadStream, type Stats } from "fs";
-import { stat } from "fs/promises";
-import { createInterface } from "readline";
+import { createReadStream, type Stats } from "node:fs";
+import { stat } from "node:fs/promises";
+import { createInterface } from "node:readline";
 import { sleep } from "../../../async/sleep.ts";
 import type { PrRef } from "../../worktree/pr-ref.ts";
 import { parseSessionEntryLine } from "../entries/entry-parsing.ts";
