@@ -135,3 +135,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   antigos ainda têm os arquivos nos caminhos de antes. Ao mover um teste listado num allowlist de `.gitleaks.toml`,
   acrescentar o caminho novo sem tirar o antigo; trocar um pelo outro deixou o scan de árvore limpo e o de histórico
   vermelho (PR #539). Conferência local: `LEAKS_LOG_OPTS=HEAD bash scripts/check-leaks.sh --history`.
+- 2026-12-06 testes de watch: com o inotify da máquina esgotado (um `fff-mcp` segurava ~997 mil dos 1.048.576
+  `max_user_watches`), o watcher nativo cai para polling já no `open` e reporta um `overflow` legítimo antes do stop. O
+  caso "watch stops reporting once stopped" da conformidade de `durable` comparava todos os eventos com `[]` e falhava
+  em `durable` e `env` (Local, Remote). Agora aceita só `overflow` antes do stop e exige zero depois. Diagnóstico:
+  somar as linhas `^inotify` de `/proc/*/fdinfo/*` por processo.

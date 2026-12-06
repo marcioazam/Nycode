@@ -399,9 +399,15 @@ export function createEnvConformance(options: EnvConformanceOptions): readonly E
 			assert.ok(watcher.mode === "native" || watcher.mode === "polling", "watcher reports its mode");
 			await watcher.stop(context);
 			await watcher.stop(context);
+			// Before stop, only the overflow of a fallback to polling may arrive (a host out of inotify watches).
+			assert.ok(
+				changes.every((change) => change.kind === "overflow"),
+				JSON.stringify(changes),
+			);
+			const beforeStop = changes.length;
 			getOrThrow(await env.writeFile("file.txt", "x", context));
 			await new Promise((resolve) => setTimeout(resolve, 300));
-			assert.deepEqual(changes, []);
+			assert.deepEqual(changes.slice(beforeStop), []);
 		}),
 
 		createCase("argv exec passes arguments to the program without shell parsing", async (env) => {
