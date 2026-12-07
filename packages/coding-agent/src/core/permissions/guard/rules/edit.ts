@@ -93,13 +93,24 @@ function agentDirs(): string[] {
 	return [...dirs];
 }
 
-function isManagedControlPath(p: string): boolean {
+/** The fixed protected places with their real paths, resolved once: each `realpath` costs filesystem calls. */
+export interface ProtectedPlaces {
+	managedFiles: string[];
+	managedDirs: string[];
+	agentFiles: string[];
+	homes: string[];
+}
+
+export function protectedPlaces(): ProtectedPlaces {
 	const managed = abspath(managedSettingsFile());
 	const mcp = abspath(managedMcpPath(managed));
 	const dropIn = abspath(managedSettingsDropInDir(managed));
-	const exacts = [managed, realpath(managed), mcp, realpath(mcp)];
-	if (exacts.includes(p)) return true;
-	return inside(p, dropIn) || inside(p, realpath(dropIn));
+	return {
+		managedFiles: [managed, realpath(managed), mcp, realpath(mcp)],
+		managedDirs: [dropIn, realpath(dropIn)],
+		agentFiles: agentDirs().flatMap((dir) => AGENT_DENY_FILES.map((f) => join(dir, f))),
+		homes: homes(),
+	};
 }
 
 function isClaudeCredentialsFile(p: string, hs: string[]): boolean {
@@ -114,17 +125,17 @@ function isClaudeCredentialsFile(p: string, hs: string[]): boolean {
 }
 
 /** Hard deny: the managed policy files and the agent's own control and auth files. */
-function controlFileFinding(path: string): Finding | undefined {
-	if (isManagedControlPath(path)) return ["deny", `arquivo de política administrada protegido: ${path}`];
-	if (agentDirs().some((dir) => AGENT_DENY_FILES.some((f) => join(dir, f) === path))) {
+function controlFileFinding(path: string, places: ProtectedPlaces): Finding | undefined {
+	if (places.managedFiles.includes(path) || places.managedDirs.some((dir) => inside(path, dir)))
+		return ["deny", `arquivo de política administrada protegido: ${path}`];
+	if (places.agentFiles.includes(path)) {
 		return ["deny", `arquivo crítico do agente protegido: ${path}`];
 	}
 	return undefined;
 }
 
 /** Hard deny: credential files and folders at fixed places (the home's `.ssh`, `.aws`, ...). */
-function credentialPlaceFinding(path: string): Finding | undefined {
-	const hs = homes();
+function credentialPlaceFinding(path: string, hs: string[]): Finding | undefined {
 	if (
 		isClaudeCredentialsFile(path, hs) ||
 		hs.some((h) => HARD_DENY_HOME_FILES.some((n) => join(h, n) === path)) ||
@@ -140,8 +151,8 @@ function credentialPlaceFinding(path: string): Finding | undefined {
  * that writes there is denied as the Edit tool is; the by-name rules (`*.key`, `.env`) are left out because they
  * would catch ordinary project files written by a shell redirect.
  */
-export function protectedPlaceFinding(path: string): Finding | undefined {
-	return controlFileFinding(path) ?? credentialPlaceFinding(path);
+export function protectedPlaceFinding(path: string, places = protectedPlaces()): Finding | undefined {
+	return controlFileFinding(path, places) ?? credentialPlaceFinding(path, places.homes);
 }
 
 function sensitiveFile(path: string, bypass: boolean): Finding | undefined {
@@ -149,7 +160,7 @@ function sensitiveFile(path: string, bypass: boolean): Finding | undefined {
 	const base = basename(path);
 
 	// 1. Hard deny (immune to bypass): agent control/auth files, managed policy, secrets, private keys.
-	const control = controlFileFinding(path);
+	const control = controlFileFinding(path, protectedPlaces());
 	if (control) return control;
 	if (base === "auth.json" || base === ".credentials.json") {
 		return ["deny", `arquivo de credenciais protegido: ${path}`];
@@ -157,7 +168,7 @@ function sensitiveFile(path: string, bypass: boolean): Finding | undefined {
 	if (KEY_FILE_SUFFIXES.some((s) => base.endsWith(s)) || KEY_NAME_RE.test(base)) {
 		return ["deny", `chave/certificado protegido: ${base}`];
 	}
-	const credential = credentialPlaceFinding(path);
+	const credential = credentialPlaceFinding(path, hs);
 	if (credential) return credential;
 
 	// 2. Project `.env` / `.env.*` (non-example): denied under bypass, interactive ask otherwise.
