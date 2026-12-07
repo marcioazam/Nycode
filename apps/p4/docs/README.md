@@ -98,7 +98,7 @@ Radius still titles both with p3, their names from before the move to p4.
   a short tutorial on interfaces (one contract, many kinds, e.g. machines or model providers), which replace the
   family/member design, and on workspaces leaving the things table.
 - [p3: how to work](https://radius.earendil.com/artifact/01m8e87dp4ex0t0pdt3gptzfvh), Mario: the working process as
-  a deck (as a video: https://mariozechner.at/uploads/p3-how-to-work.mp4); the text version is `process.md`.
+  a deck (as a video: <https://mariozechner.at/uploads/p3-how-to-work.mp4>); the text version is `process.md`.
 - [Nycode Roam: the product](https://radius.earendil.com/artifact/01m8e6wx16f3b8cw0ye8awwtgz), Max: the problem Nycode Roam
   solves and how it solves it.
 - [Nycode Roam: concepts and open UI questions](https://radius.earendil.com/artifact/01m8e6x0gjexgbxtbdn1reree6), Max:

@@ -188,3 +188,6 @@ return [...found.values()];
 - No concurrency cap: what runs at once is what the script awaits together. Providers may rate-limit wide fan-outs.
 - A restart resumes the script: finished agent calls return their recorded results, running ones reattach to their conversations.
 - One-shot agents cannot be prompted from the UI; to follow up, use a persistent `subagent` instead.
+
+<!-- markdownlint-configure-file {"MD010": {"code_blocks": false}} -->
+<!-- Lint exceptions above: code samples copy tab-indented (Biome) sources. -->

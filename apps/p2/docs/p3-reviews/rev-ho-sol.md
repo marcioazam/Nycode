@@ -809,3 +809,6 @@ it('a new host lifetime object with a failing open is prepared before publicatio
 });
 
 ```
+
+<!-- markdownlint-configure-file {"MD025": false} -->
+<!-- Lint exceptions above: each chapter or part is a top-level heading. -->

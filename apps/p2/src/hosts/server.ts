@@ -673,6 +673,7 @@ export async function startServer(options: ServerOptions = {}): Promise<P2Server
 				.get(WorkerBoundary, { session }, BACKGROUND_CONTEXT)
 				.then((boundary) => boundary.release())
 				.catch((error: unknown) => {
+					// nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring -- a session id from the dev restart list p2 wrote, in a dev-only log
 					console.error(`p2 dev: cannot resume ${session}:`, error);
 					process.send?.({ type: "dev-worker", sessionId: session, running: false });
 				});

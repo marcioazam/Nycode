@@ -460,3 +460,6 @@ Ordered by value; each keeps one name and one shape across surfaces.
 11. **Core free of plugin names.** Web facets loaded from the plugin graph like the other surfaces (plugin-loading.md);
    `Route` extension data per plugin (`route.plugins[name]`); no `plugins.includes(...)` in hosts; dev-tools through a
    `DevControl` contract instead of `src/hosts/dev/dev-channel.ts`.
+
+<!-- markdownlint-configure-file {"MD010": {"code_blocks": false}} -->
+<!-- Lint exceptions above: code samples copy tab-indented (Biome) sources. -->

@@ -7,7 +7,7 @@ said since its last turn, works in its sandbox, and its answer goes back to the 
 
 Bots are global: the owner sets them up once, then links sessions to channels from the sessions themselves.
 
-1. At https://discord.com/developers/applications create an application, add a **Bot**, turn on **Message Content
+1. At <https://discord.com/developers/applications> create an application, add a **Bot**, turn on **Message Content
    Intent** (Bot → Privileged Gateway Intents), and copy the bot token.
 2. Settings › Discord lists the bots with their status. **Add bot**: paste the token, **Connect**. Discord's refusal
    (a wrong token, the intent off) shows there and nothing is kept; once Discord accepts it, the bot's sheet opens.

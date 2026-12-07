@@ -212,3 +212,6 @@ commit, and the commit is the record of what was built for it.
 - [ ] Stored data migrated, not dropped.
 - [ ] Pushed by explicit paths, every commit naming its issue's key (no closing words); video or explainer posted;
       questions on functionality and code answered; code reviewed by Armin and Mario; devices checked; team sign-off.
+
+<!-- markdownlint-configure-file {"MD029": false} -->
+<!-- Lint exceptions above: step numbers continue across sections. -->

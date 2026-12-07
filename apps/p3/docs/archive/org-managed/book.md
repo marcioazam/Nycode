@@ -18,7 +18,6 @@ colophon: p3 org-managed Pis · fifth edition, short · 2026-11-13
 
 > **Partly superseded (2026-11-13, evening):** the settings layer (`defineSetting`, managed layer) is replaced by locks and the org profile as the company layer in `apps/p3/docs/people/book.md`; enrollment, the gate and machine lock-down here stay valid.
 
-
 # The Model {.nodrop}
 
 Each person has one Nycode. An org configures its members' Pis through a **deployment profile**: a list of Earendil
@@ -208,3 +207,6 @@ in the managed Nycode, which he cannot write or debug; a patched copy he runs hi
 4. Laptops: a per-member service and signed install like Org Devices, or a Nycode under the member's own user with Radius-side checks only.
 5. What `revoked` does to a member's data on an Org Device: keep, export to the org, or delete.
 6. Which Earendil plugins ship in the system root by default, and which are installed only when a profile requires them.
+
+<!-- markdownlint-configure-file {"MD010": {"code_blocks": false}, "MD025": false} -->
+<!-- Lint exceptions above: code samples copy tab-indented (Biome) sources; each chapter or part is a top-level heading. -->

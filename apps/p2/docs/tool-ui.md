@@ -337,3 +337,6 @@ Briefly; each is a keyed registry a facet contributes to (`docs/plugin-hooks.md`
   from `src/tui/components/transcript/messages.ts` and match the stripped lines; add your renderers to `PLUGIN_TUI_RENDERERS` in
   `test/fixtures/components/tui-tools.ts`.
 - Browser tests run with `CHROMIUM_BIN` set (`.nycode/skills/p2-ui.md`, Tests).
+
+<!-- markdownlint-configure-file {"MD010": {"code_blocks": false}} -->
+<!-- Lint exceptions above: code samples copy tab-indented (Biome) sources. -->

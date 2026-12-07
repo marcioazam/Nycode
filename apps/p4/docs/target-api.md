@@ -97,7 +97,7 @@ decides who is in a workspace, ticks on a thing what a party may do with it, wor
 
 ## 2. A plugin: files, facets, imports
 
-```
+```text
 plugins/notes/
   package.json        name "@earendil-works/p4-notes", the facets it has
   contract.ts         the kind: data only (its Chord contract with its ticks, and the things layer's data), imported by
@@ -2808,7 +2808,7 @@ decided:
 An app draws the whole main area under the chrome for a path and a focus, its own way (section 21). The coding app is
 an app anchored to the workspace kind `coding.coding`, two workspace kinds in one plugin, with sessions below:
 
-```
+```text
 Nycode
 └ Coding (coding.coding)       coding tools, subagents (fixed); logins, base instructions, skills, defaults
   ├ p3 (coding.project)        defaults (folder /home/anna/p3-things), project rules

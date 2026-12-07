@@ -2,7 +2,7 @@
 
 Status: **approved by the owner** (built: plugins/history, plugins/search history methods; test/p2/history/history-tools.test.ts). Lets an agent find and re-read its own conversation's earlier entries
 after a compaction or a handoff, and hand off deliberately. Based on the evaluation of
-https://github.com/earendil-works/pi-history (commit `c26efb1`): its interface is borrowed, not its code (it is a
+<https://github.com/earendil-works/pi-history> (commit `c26efb1`): its interface is borrowed, not its code (it is a
 coding-agent extension over `sessionManager.getBranch()`, with a `slice(-0)` bug and synchronous unbounded regex).
 
 ## 1. Why it works in p2

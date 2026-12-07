@@ -136,3 +136,6 @@ The same instinct applies to loading: hold what a view needs in parallel, from v
   and a project's "+"),
   `session-start.test.ts` (one ID across retries), `tui-location.test.ts` and `tui-p4.test.ts` (`/new` opens the
   client-chosen session), `tui-fork.test.ts` (`/fork`, `/clone` open the copy).
+
+<!-- markdownlint-configure-file {"MD010": {"code_blocks": false}} -->
+<!-- Lint exceptions above: code samples copy tab-indented (Biome) sources. -->

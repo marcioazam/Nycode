@@ -1465,3 +1465,6 @@ and Sol's review of the second edition carry over: withdrawal by revision, lock-
 admin baseline for company resources, per-call admission, doors that are not tools, `null` locations, per-action
 expiry for conversation access, the calling conversation on MCP calls, revision-captured model pushes, typed session
 operations, actor as data on local calls, the default policy as its own plugin.
+
+<!-- markdownlint-configure-file {"MD010": {"code_blocks": false}, "MD025": false} -->
+<!-- Lint exceptions above: code samples copy tab-indented (Biome) sources; each chapter or part is a top-level heading. -->

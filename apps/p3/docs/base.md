@@ -229,3 +229,6 @@ in `contract.ts`, the create hook in `server/session.ts`).
 - The form that moves a conversation in a session's Settings view: carry-over of ERNDL-704.
 
 Each plugs into the registries above without a base change.
+
+<!-- markdownlint-configure-file {"MD010": {"code_blocks": false}} -->
+<!-- Lint exceptions above: code samples copy tab-indented (Biome) sources. -->

@@ -468,3 +468,6 @@ issue.
 | hook order | `implement`, `create`, `configure`, `delete`, `workspaceGone`, `one` | the pattern |
 | which defaults are written | `makers` always; `workspaces` and `stacking` only when not the default | the pattern |
 | stored shapes | never changed in place: a new version with a migration and its test | 125 |
+
+<!-- markdownlint-configure-file {"MD010": {"code_blocks": false}, "MD038": false} -->
+<!-- Lint exceptions above: code samples copy tab-indented (Biome) sources; a code span quotes a prefix with its trailing space. -->
