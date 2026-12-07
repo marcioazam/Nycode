@@ -50,7 +50,7 @@
 	border-top: 1px solid var(--line);
 }
 
-/* The pane, and a section's page in it (a plugin's sheet too: src/runtime/web.tsx, SettingsPage). */
+/* The pane, and a section's page in it (a plugin's sheet too: src/runtime/web/web.tsx, SettingsPage). */
 .settings-pane {
 	display: flex;
 	flex: 1;

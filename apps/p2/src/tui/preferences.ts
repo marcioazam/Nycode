@@ -3,7 +3,7 @@
 
 import { compile, type Schema } from "@nycode/schema";
 import type { KeybindingsConfig } from "@nycode/tui";
-import { type TuiServerPreferences, type TuiSettings, TuiSettingsSchema } from "../runtime/tui-preferences.ts";
+import { type TuiServerPreferences, type TuiSettings, TuiSettingsSchema } from "../runtime/tui/tui-preferences.ts";
 import { isPrivileged, sanitizeKeybindings } from "./keybindings.ts";
 import type { ThemeJson } from "./theme/theme.ts";
 

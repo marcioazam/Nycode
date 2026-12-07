@@ -21,17 +21,16 @@ export {
 	type UploadResult,
 	uploadSession,
 } from "@nycode/chord/sync";
-
-export * from "../../runtime/backup.ts";
-export * from "../../runtime/config-json.ts";
-export * from "../../runtime/default-model.ts";
-export * from "../../runtime/durable.ts";
-export * from "../../runtime/environments.ts";
-export { serverDirectory, sessionDirectory, userPluginsDirectory } from "../../runtime/host-dirs.ts";
-export * from "../../runtime/locked-file.ts";
-export * from "../../runtime/logs.ts";
-export * from "../../runtime/observe.ts";
-export * from "../../runtime/radius-client.ts";
-export * from "../../runtime/radius-config.ts";
-export * from "../../runtime/session-files.ts";
-export * from "../../runtime/settings.ts";
+export * from "../../runtime/config/config-json.ts";
+export * from "../../runtime/config/locked-file.ts";
+export * from "../../runtime/config/settings.ts";
+export * from "../../runtime/environments/environments.ts";
+export * from "../../runtime/environments/observe.ts";
+export * from "../../runtime/harness/default-model.ts";
+export * from "../../runtime/harness/durable.ts";
+export * from "../../runtime/net/logs.ts";
+export * from "../../runtime/radius/radius-client.ts";
+export * from "../../runtime/radius/radius-config.ts";
+export * from "../../runtime/server/backup.ts";
+export { serverDirectory, sessionDirectory, userPluginsDirectory } from "../../runtime/server/host-dirs.ts";
+export * from "../../runtime/session/session-files.ts";

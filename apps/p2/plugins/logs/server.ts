@@ -7,7 +7,7 @@ import { captureProcessLogs, type LogSnapshot, processLogs } from "@p2/app/v1/no
 import { fromOrigin, Routes, Server } from "@p2/app/v1/server";
 import { LogLineSchema, LogNotices, Logs } from "./contract.ts";
 
-/** A page's report of its own failure (src/web/app-boundary.tsx), as the route takes it: wire input. */
+/** A page's report of its own failure (src/web/app/app-boundary.tsx), as the route takes it: wire input. */
 const ClientReportSchema = obj({
 	where: str({ maxLength: 40 }),
 	message: str({ maxLength: 2000 }),
@@ -95,7 +95,7 @@ export default defineFacet((host) => {
 		);
 	});
 
-	// What pages report about themselves (src/web/app-boundary.tsx): a failure the owner's page saw is a notice; a
+	// What pages report about themselves (src/web/app/app-boundary.tsx): a failure the owner's page saw is a notice; a
 	// guest's is only logged (a guest must not fill the owner's notices). Bounded: a page sends at most a few, the
 	// server keeps at most `CLIENT_REPORTS` a minute.
 	contribute(host, "p2.client-errors", (self) => {

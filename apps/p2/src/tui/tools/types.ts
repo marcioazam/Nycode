@@ -5,9 +5,9 @@
 import type { TextContent } from "@nycode/ai";
 import type { JsonValue } from "@nycode/chord/json";
 import type { Component } from "@nycode/tui";
-import type { ImageRef } from "../../runtime/entry-images.ts";
-import type { TuiSettings } from "../../runtime/tui-preferences.ts";
-import type { NestedCall, ToolView } from "../../web/transcript.ts";
+import type { ImageRef } from "../../runtime/conversation/entry-images.ts";
+import type { TuiSettings } from "../../runtime/tui/tui-preferences.ts";
+import type { NestedCall, ToolView } from "../../web/chat/transcript.ts";
 import type { RenderContext } from "../render-context.ts";
 import type { Theme } from "../theme/theme.ts";
 

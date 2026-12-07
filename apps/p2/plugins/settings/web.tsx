@@ -1,7 +1,7 @@
 // The owner's Settings window, opened from the gear beside the sidebar's theme switch: a list of sections beside a
 // pane (on phones the list, then a section). Its own sections edit settings.json (General also the server's name, which
-// the server keeps beside it: src/runtime/server-name-file.ts); the plugins' sections (Providers,
-// Envs, ...) are their sheets, shown as pages of the window (`SettingsSections`, src/web/SettingsNav.tsx). Each
+// the server keeps beside it: src/runtime/server/server-name-file.ts); the plugins' sections (Providers,
+// Envs, ...) are their sheets, shown as pages of the window (`SettingsSections`, src/web/panels/SettingsNav.tsx). Each
 // change of settings.json is saved at once (text and number fields when they lose focus or on Enter) and shown before
 // the save returns. The command menu opens it at a section (commands.tsx).
 import {

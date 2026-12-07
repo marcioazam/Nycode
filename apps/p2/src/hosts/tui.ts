@@ -2,8 +2,14 @@
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
 import { ProcessTerminal } from "@nycode/tui";
-import { editorArgv, launcherActions } from "./tui-actions.ts";
-import { startTuiClient, type TuiClient } from "./tui-client.ts";
+import { editorArgv, launcherActions } from "./tui/launcher/actions/tui-actions.ts";
+import {
+	launcherPreferences,
+	loadLocalPreferences,
+	localPreferenceSources,
+	watchLocalPreferences,
+} from "./tui/launcher/preferences/tui-local-preferences.ts";
+import { startTuiClient, type TuiClient } from "./tui/launcher/tui-client.ts";
 import {
 	authenticateTui,
 	endedNotice,
@@ -12,16 +18,16 @@ import {
 	resumeAfterEnded,
 	saveConfig,
 	type TuiAdmission,
-} from "./tui-config.ts";
+} from "./tui/launcher/tui-config.ts";
 import {
-	launcherPreferences,
-	loadLocalPreferences,
-	localPreferenceSources,
-	watchLocalPreferences,
-} from "./tui-local-preferences.ts";
-import { RADIUS_POLL_MS, type RadiusTransport, radiusClient, radiusServer, radiusTransport } from "./tui-radius.ts";
-import { requireTuiNode } from "./tui-sandbox.ts";
-import { cookieTransport } from "./tui-transport.ts";
+	RADIUS_POLL_MS,
+	type RadiusTransport,
+	radiusClient,
+	radiusServer,
+	radiusTransport,
+} from "./tui/launcher/tui-radius.ts";
+import { cookieTransport } from "./tui/launcher/tui-transport.ts";
+import { requireTuiNode } from "./tui/tui-sandbox.ts";
 
 const ask = async (question: string): Promise<string> => {
 	const input = createInterface({ input: stdin, output: stdout });

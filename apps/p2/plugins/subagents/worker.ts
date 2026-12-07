@@ -36,8 +36,6 @@ import {
 	toolsByName,
 	workerOf,
 } from "@p2/app/v1/worker";
-import { type Child, SubagentControl, Subagents } from "./contract.ts";
-import { calledByModel, choosableTools, Subagents as Registry } from "./contract.worker.ts";
 import {
 	createSubagentExtension,
 	enableScriptTools,
@@ -46,7 +44,9 @@ import {
 	setArchived,
 	spawnEnvironments,
 	teamExtension,
-} from "./tools.ts";
+} from "./children/tools.ts";
+import { type Child, SubagentControl, Subagents } from "./contract.ts";
+import { calledByModel, choosableTools, Subagents as Registry } from "./contract.worker.ts";
 
 const READ_ONLY = "One-shot agents are read-only";
 

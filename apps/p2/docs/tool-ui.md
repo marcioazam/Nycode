@@ -23,7 +23,7 @@ from three things only: the call's arguments, its result's text, and its result'
 ## The example: `word_count`
 
 A complete plugin, `plugins/word-count/`: a tool that counts the words and lines of a text. Its files are below as
-they are in `test/fixtures/plugins/word-count/`, which `test/p2/tool-ui-example.test.ts` checks (this document shows
+they are in `test/fixtures/plugins/word-count/`, which `test/p2/plugins/tool-ui-example.test.ts` checks (this document shows
 them verbatim), runs and renders: the tool counts, the wheel's summary reads "Counted words in 2 texts", the step
 list shows each call's text and state (✗ "empty text" for the failed one), a step opens the tool's own detail, and
 the TUI draws its card.
@@ -206,7 +206,7 @@ the agent's words; `extra` follows after a dot ("Ran a script · 3 calls"). `des
 `detailsOf`, `failureOf` (a failed call's first output line), `firstLine`, `lastLine`, `fileName`, `plainText`,
 `sentence`, `parsedArgs`, `relativePath`.
 
-A `Detail` is built from the detail parts (`src/web/activity/Detail.tsx`): `InputOutput` (the two labelled
+A `Detail` is built from the detail parts (`src/web/activity/rows/Detail.tsx`): `InputOutput` (the two labelled
 sections), `DetailSection`, `CommandBlock`, `OutputBlock`, `CodeBlock`, `DiffBlock`, `LinesBlock`, `FilePath`,
 `DetailImages`, `DetailProse`, `DetailNote`, `DetailLink`, `Interrupted` (a call a restart cut short), and
 `NestedCalls` (a call's own calls as a timeline: the newest eight, the rest behind "Show all N tool calls";
@@ -239,7 +239,7 @@ follows it:
 
 A tool that runs other tools (code mode's scripts) gets their calls as `tool.calls`, from Durable's live nested
 slots while it runs (with depth, status, running output). If the tool keeps a final list in its result's `details`,
-`nestedCalls` reads it once settled; `plugins/codemode/nested.ts` does that for `details.calls` and renames code
+`nestedCalls` reads it once settled; `plugins/codemode/calls/nested.ts` does that for `details.calls` and renames code
 mode's internal tools to their script names. Its `Detail` shows them with `NestedCalls`; `repeated` words a group
 of identical calls in a row.
 
@@ -306,10 +306,10 @@ before `execute` ran.
 
 Briefly; each is a keyed registry a facet contributes to (`docs/plugin-hooks.md` lists them all):
 
-- **Web slots** (`Slots`, `src/runtime/web-core.ts`): components by slot name, e.g. `composer:<name>` (chips beside
+- **Web slots** (`Slots`, `src/runtime/web/web-core.ts`): components by slot name, e.g. `composer:<name>` (chips beside
   the composer, a `SlotList` by prefix), `sidebar-actions:<name>`, `session-actions`, `session-options`,
   `envs-actions:<name>`, `chat-attribution`, `chat-content`, `chat-bottom` (the terminal below the chat).
-- **Composer expanders** (`ComposerExpanders`, `src/runtime/composer.ts`): rewrite the composer's text before it is
+- **Composer expanders** (`ComposerExpanders`, `src/runtime/composer/composer.ts`): rewrite the composer's text before it is
   sent (the prompt plugin expands `/template` and `/skill:`).
 - **Sheets**: a component in a slot opens a route layer with `openLayer({ kind: "sheet", name, locator })` and
   renders `Sheet` while `useSheet(name)` is its own (`.nycode/skills/p2-ui.md`, Back navigation).
@@ -322,18 +322,18 @@ Briefly; each is a keyed registry a facet contributes to (`docs/plugin-hooks.md`
 ## Testing a tool's UI
 
 - **Words and summaries** (unit, no browser): build a `ToolActivityTable` with your contribution and call
-  `chatItems`, `summary`, `describe`, `stepState` from `src/web/activity/model.ts` (`test/p2/activity-model.test.ts`).
+  `chatItems`, `summary`, `describe`, `stepState` from `src/web/activity/model.ts` (`test/p2/web/activity-model.test.ts`).
   A plugin's own React modules need a browser.
 - **The chat** (browser, component fixture): a fixture under `test/fixtures/` renders a conversation view with
-  `TranscriptFixture` and your contribution (`test/fixtures/word-count.ts`); the test loads it with
+  `TranscriptFixture` and your contribution (`test/fixtures/components/word-count.ts`); the test loads it with
   `browser.loadFixture`, shows a view built from entries (an assistant message with the tool call, the tool result),
   then checks the wheel (`[data-testid=activity]`), opens the step list (`[data-testid=step]`) and a detail. Add your
-  contribution to `PLUGIN_TOOLS` in `test/fixtures/transcript.ts` so the other fixtures show it too.
+  contribution to `PLUGIN_TOOLS` in `test/fixtures/transcript/transcript.ts` so the other fixtures show it too.
 - **End to end** (browser, real server): `startFixture({ web: true })` with the fake provider; add a prompt to
-  `plugins/models/fake.ts` that makes the faux model call your tool (`SCRIPTED`, or a pattern like
+  `plugins/models/store/fake.ts` that makes the faux model call your tool (`SCRIPTED`, or a pattern like
   `codemode <script>` for code-mode tools), send it through the `Chat` contract and wait for the result, then open the session in the
-  browser (`test/p2/ui-inline-artifacts.test.ts`).
+  browser (`test/p2/artifacts/ui-inline-artifacts.test.ts`).
 - **The TUI** (Node 26): draw a transcript with `transcriptComponent(transcript, false, expanded, { renderers })`
-  from `src/tui/messages.ts` and match the stripped lines; add your renderers to `PLUGIN_TUI_RENDERERS` in
-  `test/fixtures/tui-tools.ts`.
+  from `src/tui/components/transcript/messages.ts` and match the stripped lines; add your renderers to `PLUGIN_TUI_RENDERERS` in
+  `test/fixtures/components/tui-tools.ts`.
 - Browser tests run with `CHROMIUM_BIN` set (`.nycode/skills/p2-ui.md`, Tests).

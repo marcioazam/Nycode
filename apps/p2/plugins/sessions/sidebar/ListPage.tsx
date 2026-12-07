@@ -23,10 +23,10 @@ import {
 import { useEffect, useRef, useState } from "react";
 import type { ArchivedProject } from "../../projects/contract.ts";
 import type { SearchResults } from "../../search/contract.ts";
-import { archivedProjectTarget } from "../project-commands.tsx";
+import { archivedProjectTarget } from "../ui/project-commands.tsx";
 import { type ListEntry, type ListPageData, type NewTarget, WINDOWS } from "./model.ts";
-import { NavRow } from "./NavRow.tsx";
-import { ago, pageRoute, type RowActions, SessionItem } from "./Row.tsx";
+import { NavRow } from "./rows/NavRow.tsx";
+import { ago, pageRoute, type RowActions, SessionItem } from "./rows/Row.tsx";
 
 /** What the page says under its title: the window, or what the archive holds. */
 function subtitle(data: ListPageData | undefined): string {

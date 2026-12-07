@@ -145,12 +145,12 @@ The rule I recommend has the same cost as the proposal, closes the closure and a
 
 ### Terminal out-of-graph evidence
 
-`plugins/terminals/detached.ts` computes `terminalHostVersion()` using this explicit list:
+`plugins/terminals/daemon/detached.ts` computes `terminalHostVersion()` using this explicit list:
 
 ```text
 main.ts
 log-preload.ts
-../../src/runtime/logs.ts
+../../src/runtime/net/logs.ts
 daemon.ts
 protocol.ts
 detached.ts

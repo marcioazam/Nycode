@@ -18,10 +18,10 @@ import { Hosts, Server } from "@p2/app/v1/server";
 import { Catalog, type Session } from "../sessions/contract.ts";
 import { StatusStore } from "../status/contract.ts";
 import { type Child, ChildStore } from "../subagents/contract.ts";
-import { type EnvConfig, envRevision, sandboxesOn } from "./config.ts";
 import { EnvManagers, EnvService, Envs, EnvTestSchema, SandboxSecrets } from "./contract.ts";
-import { EnvManager } from "./manager.ts";
-import { EnvStore } from "./store.ts";
+import { type EnvConfig, envRevision, sandboxesOn } from "./manager/config.ts";
+import { EnvManager } from "./manager/manager.ts";
+import { EnvStore } from "./manager/store.ts";
 
 /**
  * The sessions using environment `name`: working there, or with a subagent whose own location is there (archived

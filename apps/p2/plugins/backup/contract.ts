@@ -2,7 +2,7 @@
 // owner uploads it (one writer per store): the server its own store, each session's worker the session's
 // (`uploader.ts`). Only the server holds the remote (`BackupUploads`, a native) and every store's status (`Backup`);
 // each session's worker uploads its own store through `BackupRemote`, a slot's body streamed through the server in
-// chunks. Whether backup is on, and where to, is the runtime's (`src/runtime/backup.ts`): the hosts open stores by it.
+// chunks. Whether backup is on, and where to, is the runtime's (`src/runtime/server/backup.ts`): the hosts open stores by it.
 import { bool, bytes, int, nul, num, obj, opt, type Static, str, union } from "@nycode/schema";
 import {
 	defineRegistry,

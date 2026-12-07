@@ -39,7 +39,7 @@ import {
 	Server,
 	serveNative,
 } from "../../src/runtime/chord.ts";
-import { localOwnerSignIn } from "../../src/runtime/local-owner.ts";
+import { localOwnerSignIn } from "../../src/runtime/owner/local-owner.ts";
 import { HOST, type P2Principal, SERVER } from "../../src/runtime/principals.ts";
 import { expectGranted, follow, type HeldRef, type With, whenLive } from "../../src/runtime/refs.ts";
 import {
@@ -47,19 +47,19 @@ import {
 	type ServerParts,
 	type SessionWorkerControl,
 	serveServerRegistries,
-} from "../../src/runtime/server.ts";
-import { clientLinkPath } from "../../src/runtime/stale-page.ts";
-import { webCoreFacet } from "../../src/runtime/web-core.ts";
+} from "../../src/runtime/server/server.ts";
+import { clientLinkPath } from "../../src/runtime/server/stale-page.ts";
+import { Liveness } from "../../src/runtime/session/worker/liveness.ts";
+import { SessionLocation } from "../../src/runtime/session/worker/location.ts";
 import {
 	HarnessHost,
 	HarnessNative,
 	type HarnessParts,
-	Liveness,
-	SessionLocation,
-	serveWorkerRegistries,
 	type WorkerParts,
 	WorkerProcess,
-} from "../../src/runtime/worker.ts";
+} from "../../src/runtime/session/worker/parts.ts";
+import { serveWorkerRegistries } from "../../src/runtime/session/worker/registries.ts";
+import { webCoreFacet } from "../../src/runtime/web/web-core.ts";
 
 // Chord's test-only parts, for the test files: they import Chord only through this module (and the plugin API), so the
 // switch to Chord v2 changes these helpers rather than every test.

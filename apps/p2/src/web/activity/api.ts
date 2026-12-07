@@ -1,5 +1,7 @@
 // What plugins use to show their tools' calls in the chat (`@p2/app/v1/web`): the contribution's types, words helpers
 // and the parts a call's detail is built from. A plugin contributes its tools' `ToolActivity` to `ToolActivities`.
+
+export type { Detail, Step, StepStatus } from "./model.ts";
 export {
 	CommandBlock,
 	DetailImages,
@@ -12,10 +14,9 @@ export {
 	Interrupted,
 	NestedCalls,
 	OutputBlock,
-} from "./Detail.tsx";
+} from "./rows/Detail.tsx";
 export {
 	type Described,
-	type Detail,
 	detailsOf,
 	failureOf,
 	fileName,
@@ -26,9 +27,7 @@ export {
 	parsedArgs,
 	plainText,
 	type ResultPlacement,
-	type Step,
-	type StepStatus,
 	sentence,
 	stringOf,
 	type ToolActivity,
-} from "./model.ts";
+} from "./tools.ts";

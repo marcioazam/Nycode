@@ -9,7 +9,7 @@ import type { RollupWindow } from "../../rollups/contract.ts";
 import type { RunFailure, Work } from "../../status/contract.ts";
 import type { Child } from "../../subagents/contract.ts";
 import type { Session, SidebarWindow } from "../contract.ts";
-import { failureWords, runState } from "./run-state.ts";
+import { failureWords, runState } from "./rows/run-state.ts";
 
 /** A session as the sidebar shows it: its catalog row with its subagents, its worker's state and an operation. */
 export type SidebarRow = Session & {

@@ -1,9 +1,9 @@
 // Development notices contribute to the shared owner lane; polling never reopens a dismissed notice.
 import { useEffect, useRef, useState } from "react";
-import type { DevCommand, DevStatus } from "../../runtime/dev-protocol.ts";
-import { openLayer } from "../../runtime/web.tsx";
-import { isSuccessResult } from "../../web/notice-state.ts";
-import type { OwnerNotice } from "../../web/OwnerNotices.tsx";
+import type { DevCommand, DevStatus } from "../../runtime/net/dev-protocol.ts";
+import { openLayer } from "../../runtime/web/web.tsx";
+import { isSuccessResult } from "../../web/panels/notice-state.ts";
+import type { OwnerNotice } from "../../web/panels/OwnerNotices.tsx";
 
 export function useDevNotices(owner: boolean, connected: boolean): OwnerNotice[] {
 	const [status, setStatus] = useState<DevStatus>();

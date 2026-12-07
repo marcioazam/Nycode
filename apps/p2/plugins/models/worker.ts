@@ -1,6 +1,6 @@
 import { defineFacet, followNative } from "@p2/app/v1";
 import { HarnessConfig, workerOf } from "@p2/app/v1/worker";
-import { openResources } from "./config.ts";
+import { openResources } from "./config/config.ts";
 import { WorkerModels } from "./contract.ts";
 
 export default defineFacet((host) => {

@@ -1,6 +1,6 @@
 // The web's default key table: modifier shortcuts by binding id, starting with the command menu's. A later keybinding
 // table (and shortcuts for commands) extends it instead of checking keys in place.
-import { APPLE } from "../input-hints.ts";
+import { APPLE } from "../composer/input-hints.ts";
 
 /** A key pressed with the platform's primary modifier (Cmd on macOS, Ctrl elsewhere) and no other modifier. */
 type KeyChord = { readonly key: string };

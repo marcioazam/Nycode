@@ -10,10 +10,10 @@ import {
 	TuiSlots,
 	type TuiSurface,
 } from "@p2/app/v1/tui";
-import { completeLocation } from "./tui-location.ts";
-import { completeMove, runMove } from "./tui-move.ts";
-import { changeDirectory, PLACE, relocate } from "./tui-relocate.ts";
-import { SessionsSurface, surfaceOf } from "./tui-surface.ts";
+import { completeLocation } from "./tui/tui-location.ts";
+import { completeMove, runMove } from "./tui/tui-move.ts";
+import { changeDirectory, PLACE, relocate } from "./tui/tui-relocate.ts";
+import { SessionsSurface, surfaceOf } from "./tui/tui-surface.ts";
 
 const openSessions: TuiCommand["run"] = (ctx) => ctx.navigate("sessions");
 

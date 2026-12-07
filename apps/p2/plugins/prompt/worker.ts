@@ -38,10 +38,10 @@ import {
 	workerOf,
 } from "@p2/app/v1/worker";
 import { SessionLock } from "../sessions/contract.ts";
-import type { LoadedPrompt } from "./context-files.ts";
 import { PromptResources, type SkillInfo, type TemplateInfo } from "./contract.ts";
-import { envFiles, promptObserver } from "./environment.ts";
-import { expandPrompt } from "./templates.ts";
+import type { LoadedPrompt } from "./input/context-files.ts";
+import { envFiles, promptObserver } from "./input/environment.ts";
+import { expandPrompt } from "./input/templates.ts";
 
 /**
  * What the agent should know about the app it runs in, and where its private data lives (Nycode Mobile's app guide,
@@ -54,7 +54,7 @@ export function appGuide(app: string, dataDir: string, env?: string | null): str
 		: JSON.stringify(join(dataDir, "skills"));
 	return `You are running inside Nycode (p2, the plugin-based Nycode Mobile).
 Application source and documentation: ${JSON.stringify(app)} (not the session cwd). For app changes, first read docs/handoff.md and docs/p2-notes.md there; plugins live in plugins/<name>/. Read them only when working on the app itself.
-Private configuration/data: ${JSON.stringify(dataDir)}. Models: ${JSON.stringify(join(dataDir, "models.json"))}; settings: ${JSON.stringify(join(dataDir, "settings.json"))}; global instructions: ${JSON.stringify(join(dataDir, "AGENTS.md"))}; skills: ${skills}. Before editing, read ${JSON.stringify(join(app, "README.md"))}'s Configuration section and plugins/models/model-config.ts or src/runtime/settings.ts under the app directory. Valid configuration changes hot-reload; in-flight requests keep their captured configuration.
+Private configuration/data: ${JSON.stringify(dataDir)}. Models: ${JSON.stringify(join(dataDir, "models.json"))}; settings: ${JSON.stringify(join(dataDir, "settings.json"))}; global instructions: ${JSON.stringify(join(dataDir, "AGENTS.md"))}; skills: ${skills}. Before editing, read ${JSON.stringify(join(app, "README.md"))}'s Configuration section and plugins/models/config/model-config.ts or src/runtime/config/settings.ts under the app directory. Valid configuration changes hot-reload; in-flight requests keep their captured configuration.
 Keep auth.json, owner keys/tokens and session data private. Never print, publish or commit credentials.`;
 }
 

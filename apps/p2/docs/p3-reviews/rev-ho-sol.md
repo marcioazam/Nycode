@@ -317,7 +317,7 @@ Fix: open a fresh Durable watch per routine instance, maintaining a stable host/
 
 ## 5. P2 — Moving only Models' watcher leaves old provider code installed
 
-plugins/models/resources.ts:80-85 keeps a plugin-defined proxy; :142-148 skips unchanged fingerprints; :189-208 builds and saves an SDK model generation only when files change. provider-config.ts:263-299,330-362 installs plugin closures in provider auth/stream methods and models.getAuth.
+plugins/models/store/resources.ts:80-85 keeps a plugin-defined proxy; :142-148 skips unchanged fingerprints; :189-208 builds and saves an SDK model generation only when files change. provider-config.ts:263-299,330-362 installs plugin closures in provider auth/stream methods and models.getAuth.
 
 Trace: move watching to a restarted routine but retain the native SDK Models value and fingerprints. Reload an auth/header/stream composition fix without changing models.json. The new routine skips composition, so subsequent requests still execute G1 provider callbacks and keep G1 reachable. Registry replacement and restarting subscriptions do not replace functions stored inside the SDK object. This differs from the already-decided borrowed-native issue: it occurs on a compatible native reload with no borrowed old handle.
 
@@ -325,7 +325,7 @@ Fix: retain validated config as data, construct a fresh facade in each setup and
 
 ## 6. P2 — Old web send continuations can erase a new facet's draft
 
-plugins/web-shell/web.tsx:34-38 keeps ComposerState above the replaced main slot. src/web/composer-state.tsx:39-49 owns app-scoped setters. plugins/chat/web.tsx:591-606 unconditionally clears draft/files/reply after awaiting send.
+plugins/web-shell/web.tsx:34-38 keeps ComposerState above the replaced main slot. src/web/composer/composer-state.tsx:39-49 owns app-scoped setters. plugins/chat/web.tsx:591-606 unconditionally clears draft/files/reply after awaiting send.
 
 Trace: send A is already admitted; replace chat.web's main component in place; the unchanged web-shell keeps ComposerState; type B in the replacement component; the allowed old A continuation completes and clears B through the shared provider. Unmounting the old component does not invalidate provider-owned setters. Even a cancelled old continuation can overwrite the new component's error/pending UI.
 

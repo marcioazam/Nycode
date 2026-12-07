@@ -35,9 +35,9 @@ to `LOCAL_VARIANT` (`connection.ts:990-994`), so every call fails with `not_in_v
 
 **Today.** A caller names the host with every `get`: `get(Workspace, { session, conversation }, { at: \`session:${session}\` })`.
 p2 has 59 literal `at: "server"` and 26 `` at: `session:${id}` `` (built by hand from strings), plus `at` passed along
-as a value: the `at` option of `useObject` and `holdLingering`(`src/runtime/web.tsx:174,178`,
-`src/runtime/linger.ts:63`), the positional`at` of the TUI `watch`(`src/runtime/tui.ts:84-109`),
-`src/web/file-completion.tsx:59`, and several hundred in tests.
+as a value: the `at` option of `useObject` and `holdLingering`(`src/runtime/web/web.tsx:174,178`,
+`src/runtime/linger.ts:63`), the positional`at` of the TUI `watch`(`src/runtime/tui/tui.ts:84-109`),
+`src/web/composer/file-completion.tsx:59`, and several hundred in tests.
 
 **Problems.**
 
@@ -73,7 +73,7 @@ ctx.get(Sessions, {});
   `upgrade_required` and clients reload. References are not relocated live.
 
 Types served on session workers with an empty input get a `session` input (version bump) and check
-`host.name === \`session:${session}\`` in the factory: `WorkerBoundary`(`src/runtime/worker.ts:174`, caller
+`host.name === \`session:${session}\`` in the factory: `WorkerBoundary`(`src/runtime/session/worker.ts:174`, caller
 `plugins/sessions/server.ts:173`),`SessionTransfer`(`plugins/sessions/contract.ts:207`, callers
 `plugins/sessions/server.ts:291,300`),`PluginRemoval`(`src/hosts/plugins.ts:107`, callers
 `src/hosts/server.ts:301,333`).
@@ -93,10 +93,10 @@ of another shape, without `kind`, outside the app's type: `{ host: true }` for a
 recognizes the host principal by object identity (`principal === this.principal`, `host.ts:367,375,411`). Six places in
 p2 cast by hand: five check `(principal as { host?: unknown }).host !== "server"`
 (`plugins/search/worker.ts:167`, `plugins/conversations/worker.ts:124`, `plugins/sessions/worker.ts:67`,
-`src/runtime/worker.ts:192`, `src/hosts/plugins.ts:222`), one checks `.host === true` (`mayReach`,
-`src/runtime/server.ts:159`). p2's owner principal is confusing: `via: "device"` means the local machine,
+`src/runtime/session/worker.ts:192`, `src/hosts/plugins.ts:222`), one checks `.host === true` (`mayReach`,
+`src/runtime/server/server.ts:159`). p2's owner principal is confusing: `via: "device"` means the local machine,
 `via: "relay"` covers both Radius and remote cookie devices, `device` is optional, and the owner has no name (`authorOf`
-returns "Owner", the web prints the literal "Owner": `src/web/Chat.tsx:742,772`).
+returns "Owner", the web prints the literal "Owner": `src/web/chat/Chat.tsx:742,772`).
 
 **Change, Chord (via nycode first).** The principal type is a type parameter of the host (`createHost<P>(...)`); factories,
 `ctx`, `principalKey` and `invalidatePrincipal` receive `P` and TypeScript narrows on `kind`. Chord invents no
@@ -138,13 +138,13 @@ export type P2Principal = OwnerPrincipal | GuestPrincipal | WorkerPrincipal | Se
 - **Owner name.** Not in the principal: a link's principal is stamped once at accept, and the key decides which tabs
   share an object, so a name in it would go stale. A setting `ownerName` (default "Owner", validated) is read when
   writing: `authorOf` gets it from the worker's init values or a server value. The web renders `author.name` instead of
-  the literal "Owner" (`src/web/Chat.tsx:742,772`). Names in Durable entries already written stay as written.
-- "Revoke all remote owners" (today one pattern `{ kind: "owner", via: "relay" }`, `src/runtime/server.ts:72`) becomes
+  the literal "Owner" (`src/web/chat/Chat.tsx:742,772`). Names in Durable entries already written stay as written.
+- "Revoke all remote owners" (today one pattern `{ kind: "owner", via: "relay" }`, `src/runtime/server/server.ts:72`) becomes
   two propagating pattern calls, `access: "relay"` and `access: "device"` (patterns match equal fields; predicates do not
   propagate to child hosts, `host.ts:125`).
 - Call sites of `via`: stamping in `src/hosts/server.ts:418,426,427` (a device-cookie owner stays `access: "device"` on
   loopback), the loopback owner cookie (`src/hosts/server.ts:537`), Radius (`plugins/radius/server.ts:54`), owner
-  cookies (`plugins/devices/server.ts:56`), revocation (`src/runtime/server.ts:72`). Checks of `via === "device"`
+  cookies (`plugins/devices/server.ts:56`), revocation (`src/runtime/server/server.ts:72`). Checks of `via === "device"`
   become `access === "local"`: sharing join (`plugins/sharing/server.ts:260`), login `remote`
   (`plugins/login/server.ts:169`), owner-link minting and `canMint` (`plugins/devices/server.ts:115,170,175`).
 
@@ -155,10 +155,10 @@ sessions owned by a user or team, `canView`/`canSend` by membership. That touche
 ## 4. A `files` tool: send and open (low priority)
 
 **Today.** `send_file` (`plugins/send-file/tool.ts`) copies a snapshot and shows a download card
-(`src/web/Chat.tsx:504`). The `read`, `write` and `edit` cards already link into the workspace ("Open in workspace",
-`src/web/Chat.tsx:335-342,388,399,543`). What is missing is a tool that only points the user at a file or directory,
+(`src/web/chat/Chat.tsx:504`). The `read`, `write` and `edit` cards already link into the workspace ("Open in workspace",
+`src/web/chat/Chat.tsx:335-342,388,399,543`). What is missing is a tool that only points the user at a file or directory,
 without reading or writing it. The workspace route can show one:
-`{ workspace: { tab: "files", directory, file: { path, view: "file", line } } }` (`src/web/navigation.ts`).
+`{ workspace: { tab: "files", directory, file: { path, view: "file", line } } }` (`src/web/navigation/navigation.ts`).
 
 **Change.** One tool, `files`, with an `action`:
 
@@ -179,15 +179,15 @@ history; only for owner and full guests). TUI: no docked workspace; open it in t
 
 **Open question: old names.** Durable stores tool names in the `nycode.agent` selections (`tools`,
 `packages/durable/src/harness/documents/agent.ts`), and pending calls resolve by exact name (`packages/durable/src/harness/tool-calls/tool.ts:210`).
-Subagents store `"send_file"` in their tool list (`CODING_TOOLS`, `plugins/subagents/tools.ts:31`), and models copy
+Subagents store `"send_file"` in their tool list (`CODING_TOOLS`, `plugins/subagents/children/tools.ts:31`), and models copy
 calls from their history. An alias in the subagent registry is therefore not enough. Either keep `send_file` registered
 as a hidden compatibility tool (old arguments, unsafe replay, not offered to new configurations), or migrate the
 `nycode.agent` selections.
 
 **Touches.** Old Durable entries are named `send_file`: the web card, the TUI renderers and `/downloads`
 (`toolViews("send_file")`, `plugins/send-file/tui.ts:99`) keep rendering that name. Rename in `CODING_TOOLS` and the
-tool descriptions (`plugins/subagents/tools.ts:31,279`, `plugins/agent/tool.ts:49`), the fake provider
-(`plugins/models/fake.ts:22`) and tests.
+tool descriptions (`plugins/subagents/children/tools.ts:31,279`, `plugins/agent/tool.ts:49`), the fake provider
+(`plugins/models/store/fake.ts:22`) and tests.
 
 ## 5. `lifetime` instead of `eager`
 
@@ -222,7 +222,7 @@ not what matters: how long it lives.
 
 **Today.** A reference whose object is forcibly ended (its worker exited, a reload removed its type, access was
 revoked) goes `gone` and stays dead; the caller must `get` again. p2 does that by hand: `useObject`
-(`src/runtime/web.tsx:183`) re-acquires 500 ms after any `gone`, the TUI `watch` (`src/runtime/tui.ts:84`) retries with
+(`src/runtime/web/web.tsx:183`) re-acquires 500 ms after any `gone`, the TUI `watch` (`src/runtime/tui/tui.ts:84`) retries with
 backoff. For a lost **link** Chord already re-attaches remote references by itself (`connection.ts:939-941`, `connect`),
 so the two cases behave differently. Revocation ends objects with code `gone` (`host.ts:704`, `connection.ts:441`) and
 then closes the link (`connection.ts:445`; p2 passes no `restamp`): the browser's references go `loading` and wait for a
@@ -237,14 +237,14 @@ reconnect. p2 detects an ended share only through HTTP (`src/hosts/web/main.tsx:
   provider-side and relayed holds; they are never re-acquired with the old principal. A link whose reconnect is refused
   by authentication ends its references instead of leaving them `loading`.
 - **Failing workers.** p2's server throws a `ChordError` with a reason (`worker_failed`) for a kept start failure
-  (`src/runtime/server.ts:271,297`), so it is final. A crash after start does not block today
-  (`src/runtime/server.ts:391-393`); with re-acquire, N crashes within T become sticky like a failed start. The owner's
-  Retry (`src/runtime/server.ts:475`) clears the failure and revives the ended references of that worker.
+  (`src/runtime/server/server.ts:271,297`), so it is final. A crash after start does not block today
+  (`src/runtime/server/server.ts:391-393`); with re-acquire, N crashes within T become sticky like a failed start. The owner's
+  Retry (`src/runtime/server/server.ts:475`) clears the failure and revives the ended references of that worker.
 - **Only the origin re-acquires.** Relays (`connection.ts:183-190`) forward the loss and do not re-acquire on their own.
 - **Bindings.** A remote reference tracks the channel plus the hold's incarnation: decoders are reset, subscribers kept,
   late frames from the old incarnation ignored (`remote.ts:84-95`). `ready` belongs to one binding generation; UI hooks
   subscribe to `onStatus`. Calls while re-acquiring wait up to a deadline (the worker's `readyTimeout`, 60 s,
-  `src/runtime/server.ts:430`), then fail.
+  `src/runtime/server/server.ts:430`), then fail.
 - **References held by factories.** A re-acquired reference points to a new object: the holder's resources declared
   on it (`deps`) and its listeners on it reopen. A changed variant or fingerprint after re-acquire is emitted as a shape
   change.
@@ -262,7 +262,7 @@ by a client keeps the worker alive (holding is viewing); the per-plugin viewer c
 **Touches.** Chord: `remote.ts` (bindings, incarnations), `record.ts` (reopening dependents), `connection.ts` (reasons
 across the wire, relays), `host.ts` (`invalidatePrincipal`). p2: `linger.ts`, `useObject`/`useStatus` in `web.tsx`, the
 backoff in the TUI `watch` (`tui.ts`, lifted into Chord), the start failure reason and crash cap in
-`src/runtime/server.ts`.
+`src/runtime/server/server.ts`.
 
 ## 7. API cleanup pass: declarations by name, void methods (batch with 1, 2, 3, 5)
 

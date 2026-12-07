@@ -13,7 +13,7 @@ Their selections and annotations reach the agent with their next message. Plugin
   and `view_resolve`. Each returns a structured value. The prompt lists only the namespace's one-line description
   (code mode's section); `describeNamespace("view")` gives its instructions. Artifacts open as views through
   `artifact_open` (docs/artifacts.md).
-- **View kinds** (`ViewKinds`, `@p2/app/v1/web`, `src/web/view-kinds.ts`): a web facet contributes
+- **View kinds** (`ViewKinds`, `@p2/app/v1/web`, `src/web/kinds/view-kinds.ts`): a web facet contributes
   `{ <kind>: { Pane } }`. A pane gets `PaneProps`: `session`, `item` (what the view shows: a file, a path, an
   artifact's or a plugin item's ID), `inline` (true in the transcript, false beside it), `view` (beside the transcript
   only), `editable`, `select`, `annotations`. Kinds:
@@ -26,7 +26,7 @@ Their selections and annotations reach the agent with their next message. Plugin
 
   Each pane renders inside an error boundary (`PaneBoundary` in `Workbench.tsx`): a pane that throws shows its error in
   its own pane instead of taking the page down, and a reloaded plugin's new component starts afresh.
-- **Listable items** (`ArtifactKinds`, `src/web/artifact-kinds.ts`): plugins that keep several items per session
+- **Listable items** (`ArtifactKinds`, `src/web/kinds/artifact-kinds.ts`): plugins that keep several items per session
   contribute an artifact kind (title, icon, live `useItems`/`useCount`, optional `Row` and `useRemove`, the view kind
   that opens an item). The artifacts plugin's top-bar button counts them and its side panel lists them; a row opens the
   item as a view (docs/artifacts.md).
@@ -90,7 +90,7 @@ design docs (`rooms-v2.md`, `rooms-v3/`, `rooms-v3-model.md`) stay as history.
 
 ## Core hooks it uses
 
-- `src/web/AppLayout.tsx`: `<Slot name="workbench">` wraps the owner's notices and the `main` slot. Without the
+- `src/web/app/AppLayout.tsx`: `<Slot name="workbench">` wraps the owner's notices and the `main` slot. Without the
   plugin, the chat shows as before. The panes use `overflow: clip`, not `hidden`. A `hidden` pane would be a scroll
   container: `scrollIntoView` would scroll it, and it would reset the phone layout's `touch-action`, which the
   drawer's swipe needs.
@@ -102,10 +102,10 @@ design docs (`rooms-v2.md`, `rooms-v3/`, `rooms-v3-model.md`) stay as history.
 
 ## Tests
 
-- `test/p2/views-layout.test.ts`: the layout functions.
-- `test/p2/views.test.ts`: the tools (open, list, close, arrange, resolve; code mode only), selections and annotations
+- `test/p2/views/views-layout.test.ts`: the layout functions.
+- `test/p2/views/views.test.ts`: the tools (open, list, close, arrange, resolve; code mode only), selections and annotations
   carried once.
-- `test/p2/ui-views.test.ts`: Chromium. Panes and tabs; an html artifact written against `window.p2view` as the glyph
+- `test/p2/views/ui-views.test.ts`: Chromium. Panes and tabs; an html artifact written against `window.p2view` as the glyph
   editor is (`onState`, `setState` with a function, `select`): its state both ways and its selection chip; comments
   with highlights; a drawing over the transcript; dragging a tab beside another area; phones.
 

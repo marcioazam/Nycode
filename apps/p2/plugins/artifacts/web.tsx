@@ -35,13 +35,13 @@ import {
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { VIEWS_EDITING, Views } from "../views/contract.ts";
 import { ViewsPages } from "../views/contract.web.ts";
-import { ARTIFACT_ACTIVITIES } from "./activity.tsx";
-import { ARTIFACT_COMMANDS, ARTIFACT_PAGES, ARTIFACT_SEARCH } from "./commands.tsx";
-import { HtmlPane, MdPane } from "./panes.tsx";
+import { ARTIFACT_ACTIVITIES } from "./ui/activity.tsx";
+import { ARTIFACT_COMMANDS, ARTIFACT_PAGES, ARTIFACT_SEARCH } from "./ui/commands.tsx";
+import { HtmlPane, MdPane } from "./ui/panes.tsx";
 import "./artifacts.css";
-import { type LocalItem, PANEL, showLocally, useLocalItem } from "./local-item.ts";
-import { useArtifacts } from "./use-artifacts.ts";
-import { viewerItem, viewerLayer } from "./viewer.ts";
+import { type LocalItem, PANEL, showLocally, useLocalItem } from "./store/local-item.ts";
+import { useArtifacts } from "./ui/use-artifacts.ts";
+import { viewerItem, viewerLayer } from "./ui/viewer.ts";
 
 /** The html and md kinds: the session's artifacts of that kind, live from `Artifacts`. */
 function artifactKind(kind: "html" | "md", title: string): ArtifactKind {

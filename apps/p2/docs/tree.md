@@ -1,8 +1,8 @@
 # `/tree`: branching the main conversation
 
 nycode's `/tree` in p2 (owner decisions from the design discussion). Code: `plugins/tree/` (worker, tree panel),
-`src/runtime/main-conversation.ts`, `src/tui/components/tree-selector.ts`, `/tree` in `plugins/chat/tui.ts`, the branch
-rename sheet (`plugins/sessions/BranchSheet.tsx`, rendered by the sidebar, `plugins/sessions/web.tsx`). Tests:
+`src/runtime/conversation/main-conversation.ts`, `src/tui/components/transcript/tree-selector.ts`, `/tree` in `plugins/chat/tui.ts`, the branch
+rename sheet (`plugins/sessions/ui/BranchSheet.tsx`, rendered by the sidebar, `plugins/sessions/web.tsx`). Tests:
 `tree.test.ts`, `tui-tree.test.ts`, `ui-tree.test.ts`.
 
 ## Goal

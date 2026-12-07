@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { sendDevCommand } from "../src/hosts/dev-channel.ts";
-import { parseDevCommand } from "../src/runtime/dev-protocol.ts";
+import { sendDevCommand } from "../src/hosts/dev/dev-channel.ts";
+import { parseDevCommand } from "../src/runtime/net/dev-protocol.ts";
 
 try {
 	const args = process.argv.slice(2);

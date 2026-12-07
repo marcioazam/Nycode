@@ -3,12 +3,12 @@
 // label with the guest "unverified name" note, peer attribution, reply quote, plugin note, files and image count.
 import type { AssistantMessage } from "@nycode/ai";
 import { Box, Container, Markdown, MouseRegion, Spacer, Text } from "@nycode/tui";
-import { plainReferences } from "../../runtime/references.ts";
-import type { TuiSettings } from "../../runtime/tui-preferences.ts";
-import { createMarkdownTransform, type MarkdownTransformer } from "../../runtime/tui-renderers.ts";
-import type { Item } from "../../web/transcript.ts";
+import { plainReferences } from "../../runtime/files/references.ts";
+import type { TuiSettings } from "../../runtime/tui/tui-preferences.ts";
+import { createMarkdownTransform, type MarkdownTransformer } from "../../runtime/tui/tui-renderers.ts";
+import type { Item } from "../../web/chat/transcript.ts";
 import { lineText, type RenderContext, safeText } from "../render-context.ts";
-import { parseSkillBlock, SkillInvocationComponent } from "./skill-invocation.ts";
+import { parseSkillBlock, SkillInvocationComponent } from "./tools/skill-invocation.ts";
 
 /** Markdown options omitting `transform` when undefined (exactOptionalPropertyTypes; MarkdownOptions lives in packages/tui). */
 function withTransform(transform: ((markdown: string, availableWidth: number) => string) | undefined): {

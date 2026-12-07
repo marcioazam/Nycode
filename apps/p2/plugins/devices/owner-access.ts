@@ -28,7 +28,7 @@ async function privateWrite(path: string, content: string): Promise<void> {
 
 /**
  * Owner sessions are signed cookies, never the installation key: one per associated device, and local sessions that
- * prove a loopback client ran as the server's user (it answered a challenge with the key, `src/runtime/local-owner.ts`).
+ * prove a loopback client ran as the server's user (it answered a challenge with the key, `src/runtime/owner/local-owner.ts`).
  * Invitations and challenges stay single-use in memory. Rotating the key ends every session of both kinds.
  */
 export class OwnerAccess {

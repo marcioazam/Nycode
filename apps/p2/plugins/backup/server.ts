@@ -26,9 +26,9 @@ import {
 	SERVER_STORE,
 	sessionStoreName,
 } from "./contract.ts";
-import { describe, openTarget } from "./target.ts";
-import { BackupUploader, backupFiles, backupTargetKey, errorText, pausedWhileOff } from "./uploader.ts";
-import { openUploads } from "./uploads.ts";
+import { describe, openTarget } from "./upload/target.ts";
+import { BackupUploader, backupFiles, backupTargetKey, errorText, pausedWhileOff } from "./upload/uploader.ts";
+import { openUploads } from "./upload/uploads.ts";
 
 export default defineFacet((host) => {
 	serveNative(host, BackupNative);

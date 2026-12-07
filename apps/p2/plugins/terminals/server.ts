@@ -16,8 +16,8 @@ import { Hosts, Server, Upgrades, type WorkerState } from "@p2/app/v1/server";
 import { Catalog, SessionArchived } from "../sessions/contract.ts";
 import { ChildStore, conversationLocation } from "../subagents/contract.ts";
 import { AgentTerminals, TerminalServiceObject, TerminalServices, Terminals } from "./contract.ts";
-import type { HostCall, HostResult, TerminalRequest } from "./protocol.ts";
-import { TerminalService } from "./service.ts";
+import { TerminalService } from "./daemon/service.ts";
+import type { HostCall, HostResult, TerminalRequest } from "./protocol/protocol.ts";
 
 /** The size of a terminal the agent opens; the owner's panel resizes it to fit once it shows it. */
 const AGENT_COLS = 120;

@@ -13,20 +13,20 @@ import {
 	truncateToWidth,
 } from "@nycode/tui";
 import { defineFacet, serveKeyed } from "../runtime/chord.ts";
-import { SHELL_ENTRY } from "../runtime/shell.ts";
-import { TuiSlots } from "../runtime/tui.ts";
-import { type TuiCommand, TuiCommands, TuiSlashSources } from "../runtime/tui-commands.ts";
-import type { TuiContext } from "../runtime/tui-context.ts";
-import { TuiSettingFields } from "../runtime/tui-preferences.ts";
+import { SHELL_ENTRY } from "../runtime/conversation/shell.ts";
+import { TuiSessionPlaces, TuiSessionSources } from "../runtime/session/tui-sessions.ts";
+import { TuiSlots } from "../runtime/tui/tui.ts";
+import { type TuiCommand, TuiCommands, TuiSlashSources } from "../runtime/tui/tui-commands.ts";
+import type { TuiContext } from "../runtime/tui/tui-context.ts";
+import { TuiSettingFields } from "../runtime/tui/tui-preferences.ts";
 import {
 	TuiEntryRenderers,
 	TuiMarkdownTransformers,
 	TuiToolRendererResolvers,
 	TuiToolRenderers,
-} from "../runtime/tui-renderers.ts";
-import { TuiSessionPlaces, TuiSessionSources } from "../runtime/tui-sessions.ts";
-import { shellEntryRenderer } from "./components/bash-execution.ts";
-import { mermaidMarkdownTransformer } from "./components/mermaid.ts";
+} from "../runtime/tui/tui-renderers.ts";
+import { shellEntryRenderer } from "./components/tools/bash-execution.ts";
+import { mermaidMarkdownTransformer } from "./components/tools/mermaid.ts";
 import { builtinKeybindings, PRIVILEGED_ACTIONS } from "./keybindings.ts";
 import { formatKeyText } from "./render-context.ts";
 import { openKeybindings, openSettings } from "./settings.ts";
@@ -320,6 +320,6 @@ export const tuiCoreFacet = defineFacet((host, self) => {
 	self.contribute(TuiCommands, CORE_COMMANDS);
 	// Nycode's built-in transformer, ahead of plugin transformers ("10:…").
 	self.contribute(TuiMarkdownTransformers, { "00:mermaid": mermaidMarkdownTransformer });
-	// The host's user shell entries (`!cmd`, src/runtime/shell.ts) as Nycode's bash execution component.
+	// The host's user shell entries (`!cmd`, src/runtime/conversation/shell.ts) as Nycode's bash execution component.
 	self.contribute(TuiEntryRenderers, { [SHELL_ENTRY]: shellEntryRenderer });
 });

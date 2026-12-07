@@ -146,7 +146,7 @@ Durable pins a tool/registry snapshot for a phase, including its `beforeTool` wo
 
 ### 14. Minor — relocation needs an explicit native-owner pattern, not an assumed reopen
 
-**Location:** design §§13,29; `apps/p2/src/runtime/worker.ts:55–65`; `apps/p2/plugins/workspace/worker.ts:123–158`; p3 functionality map domains 1,9,10. **Porting/documentation gap, not an impossibility in the API.**
+**Location:** design §§13,29; `apps/p2/src/runtime/session/worker.ts:55–65`; `apps/p2/plugins/workspace/worker.ts:123–158`; p3 functionality map domains 1,9,10. **Porting/documentation gap, not an impossibility in the API.**
 
 A native handle never changes during an attempt; changing it requires restarting its owner. A session's stable identity remains the same while cwd/environment changes. A direct port which opens one watcher at `self.open` and assumes it follows the session will therefore keep watching the old location.
 
