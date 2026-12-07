@@ -998,3 +998,13 @@ arquivos versionados, ainda dava 26 achados, todos em código de app que o épic
 - Testes do p3 nos plugins tocados: 214, 182 passam; as 14 falhas são `@earendil-works/design-tokens@0.1.2` sem
   `./nycode.css` (já na base). p4 `environments` 45/45, `notes` + `bases` 40/41 (a mesma falha). `npm run check` = 0
   em p2, p3 e p4. Testes de navegador pulados (sem Chromium).
+
+## Ciclos de runtime dos apps (2026-12-07)
+
+O plan-reviewer final mediu 125 ciclos de runtime nos apps (`depcruise --config .dependency-cruiser.cjs` em `packages
+apps scripts`: p3 23, p4 102; `packages` e `scripts` em 0). A medição de 2026-12-03 tinha 2 nos apps (quebrados na
+PR #540): o p4 chegou depois, pelo sync do upstream de 2026-12-04 (`ab160f5f3`). Na base `main` `be9f19829`, com
+`npm ci --ignore-scripts` limpo e a mesma config, os apps têm 126 (p2 1, p3 25, p4 100); o +2 do p4 vem de divisões de
+arquivo que viram mais caminhos do mesmo ciclo. Decisão do dono (2026-12-07): aceitar como dívida pré-existente do
+upstream (quase toda via `plugins/things` e o barrel `src/api/v1/index.ts` do p4), para um épico separado de ciclos dos
+apps.
