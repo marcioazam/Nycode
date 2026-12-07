@@ -140,7 +140,15 @@ const namePatternSecret = (pattern: string): boolean =>
 function checkFind(args: string[], top: string, cwd: string, depth: number, feeds: boolean, hu: boolean): Finding[] {
 	const found: Finding[] = [];
 	const roots: string[] = [];
-	for (const a of args) {
+	// GNU find reads -H/-L/-P, -D <opts> and -O<level> before the roots (`find -H / -delete` empties `/`).
+	let start = 0;
+	while (start < args.length) {
+		const a = at(args, start);
+		if (a === "-D") start += 2;
+		else if (a === "-H" || a === "-L" || a === "-P" || /^-O\d*$/.test(a)) start++;
+		else break;
+	}
+	for (const a of args.slice(start)) {
 		if (a.startsWith("-") || a === "(" || a === "!") break;
 		roots.push(a);
 	}

@@ -3,13 +3,14 @@
 Medição por arquivo com `run-static.sh mutation-ts` (`STRYKER_MUTATE` no arquivo, `STRYKER_REPORT` guardando o JSON em
 `~/.local/state/nycode-mutation/reports/`), config do repositório (`scripts/ci/stryker/`), sem `--ignoreStatic` (por isso
 os totais diferem do relatório 21, que ignorava mutantes estáticos). Antes: head `c9674a26e`. Depois: árvore integrada
-com os 8 arquivos de teste novos, código de produção intocado.
+com os 8 arquivos de teste novos; o código de produção só muda na correção de `checkFind` (ver Achados), e `bash/rules.ts`
+foi medido de novo depois dela.
 
 ## Antes e depois
 
 | Arquivo (`src/core/permissions/guard/`) | Score antes | Score depois | Vivos antes | Vivos depois | Linhas justificadas |
 |---|---:|---:|---:|---:|---:|
-| `bash/rules.ts` | 49,27% | 89,56% | 588 | 121 | 81 |
+| `bash/rules.ts` | 49,27% | 89,58% | 588 | 124 | 76 |
 | `rules/git.ts` | 65,84% | 91,87% | 248 | 59 | 54 |
 | `bash/commands.ts` | 41,11% | 92,50% | 1123 | 143 | 108 |
 | `ps/powershell.ts` | 50,10% | 88,10% | 478 | 114 | 75 |
@@ -22,7 +23,7 @@ operadores fora do escopo do GOAL (`Regex`, `ArrayDeclaration`, `ArithmeticOpera
 Todo mutante vivo dos operadores `ConditionalExpression`, `EqualityOperator`, `LogicalOperator`, `BooleanLiteral`,
 `BlockStatement`, `MethodExpression` e `StringLiteral` tem uma linha na tabela de justificativas do seu arquivo, conferido
 por `check-justified.py` (fora do repositório, em `~/.local/state/nycode-mutation/bin/`) sobre a medição final:
-`missing 0` nos quatro arquivos. Os motivos aceitos são `Mensagem` (só o texto de motivo muda), `Equivalente` (mesmo
+`missing 0` nos quatro arquivos, e `extra-rows.py` confirma que nenhuma linha sobra para mutante já morto. Os motivos aceitos são `Mensagem` (só o texto de motivo muda), `Equivalente` (mesmo
 comportamento para toda entrada, com a razão), `Inalcançável` (o caminho não roda, com o porquê) e `Ambiente` (só
 distinguível controlando o hospedeiro, como `/etc/passwd` ou uma `HOME` relativa). Nenhuma linha diz "não equivalente".
 
@@ -31,14 +32,18 @@ Tabelas: `justificativas-bash-rules.md`, `justificativas-git.md`, `justificativa
 
 ## Testes
 
-1064 testes novos, só de decisão (`allow`/`ask`/`deny` ou valor devolvido), em
+1071 testes novos, só de decisão (`allow`/`ask`/`deny` ou valor devolvido), em
 `packages/coding-agent/test/core/permissions/guard/mutation/`: `git-rules.test.ts`, `powershell.test.ts`,
 `powershell-2.test.ts` e, em `bash/`, `bash-rules.test.ts`, `bash-rules-2.test.ts`, `bash-commands.test.ts`,
 `bash-commands-2.test.ts`, `bash-commands-3.test.ts`. Nenhum teste existente mudou.
 
 ## Achados
 
-- Nenhum bug real no guard: todo teste novo passou contra o código sem mudança.
+- Um bug real, achado pelo test-reviewer num teste que o fixava como esperado: `find -H / -delete` (e `-L`, `-P`,
+  `-D <opts>`, `-O<level>` antes das raízes) passava pelo guard, porque a coleta de raízes de `checkFind` parava na
+  primeira palavra com `-`. GNU find lê essas opções antes das raízes, então o comando apaga `/`. Corrigido em
+  `bash/rules.ts` com teste primeiro (5 casos vermelhos antes da correção, verdes depois); é a única mudança de código
+  de produção do épico.
 - Armadilha de medição: o Stryker escolhe os testes pelo nome. Um nome com valor que muda por processo (pid, caminho
   temporário) faz o teste que mataria o mutante nunca rodar para ele, e o mutante parece sobreviver. Os testes usam nomes
   estáveis (`$name` em linhas-objeto).

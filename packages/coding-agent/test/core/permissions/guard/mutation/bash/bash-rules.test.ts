@@ -136,10 +136,29 @@ describe("find roots and -delete", () => {
 		expect(denied("find src -delete")).toBe(false);
 	});
 
-	it("a leading option or expression operator ends the root list", () => {
-		expect(denied("find -H / -delete")).toBe(false);
+	it("an expression operator ends the root list", () => {
 		expect(denied("find ! / -delete")).toBe(false);
-		expect(denied("find ( / -delete")).toBe(false);
+		expect(denied("find -name / -delete")).toBe(false);
+	});
+
+	// GNU find reads -H/-L/-P, -D <opts> and -O<level> before the roots: `find -H / -delete` empties `/`.
+	it.each([
+		"find -H / -delete",
+		"find -L ~ -delete",
+		"find -P -L / -delete",
+		"find -D tree / -delete",
+		"find -O3 / -delete",
+	])("skips leading symlink, debug and optimisation options before the roots: %s", (cmd) => {
+		expect(denied(cmd), cmd).toBe(true);
+	});
+
+	it("a leading option does not make an ordinary root catastrophic", () => {
+		expect(denied("find -L . -delete")).toBe(false);
+		expect(denied("find -D tree src -delete")).toBe(false);
+	});
+
+	it("a find made only of leading options has no roots and is allowed", () => {
+		expect(denied("find -L")).toBe(false);
 	});
 
 	it("uses the cwd as root when none is given and a consumer follows", () => {
