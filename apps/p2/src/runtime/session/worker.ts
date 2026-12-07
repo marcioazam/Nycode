@@ -241,6 +241,7 @@ function openHarness(
 					// The conversation's location, not its agent cwd alone: a subagent's own may be on another machine.
 					env: async (target, context) =>
 						execution.value.at(await execution.value.locate(target.conversationId, context, target.read)),
+					// nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring -- report.kind is a fixed union of literal kinds
 					onReport: (report) => console.error(`durable: ${report.kind}:`, report.error),
 				},
 				ctx,

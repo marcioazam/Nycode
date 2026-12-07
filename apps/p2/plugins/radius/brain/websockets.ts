@@ -12,6 +12,7 @@ import { CHANNEL_SUBPROTOCOL, FRAME, MAX_MESSAGE_BYTES, PROTOCOL_VERSION, type R
 export function loopbackSocket(head: RequestHead, headers: Record<string, string>, target: Target): WebSocket {
 	const protocols = headers["sec-websocket-protocol"]?.split(",").map((protocol) => protocol.trim());
 	delete headers["sec-websocket-protocol"];
+	// nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket -- the target is the local p2 server on loopback; TLS ends at the Radius relay
 	return new WebSocket(`ws://${target.host}:${target.port}${head.path}`, protocols, {
 		headers,
 		maxPayload: MAX_MESSAGE_BYTES,

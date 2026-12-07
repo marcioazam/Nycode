@@ -34,6 +34,7 @@ export class Ghostty {
 				const decoder = new TextDecoder();
 				const text = decoder.decode(new Uint8Array(this.#memory.buffer, message, messageLength));
 				const name = scopeLength ? decoder.decode(new Uint8Array(this.#memory.buffer, scope, scopeLength)) : "";
+				// nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring -- debug log of the terminal library; the scope name only labels it
 				console.debug(name ? `[ghostty ${name}]` : "[ghostty]", text);
 				return undefined;
 			}),

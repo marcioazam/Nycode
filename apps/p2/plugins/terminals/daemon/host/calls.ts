@@ -244,6 +244,7 @@ async function foreground(hosted: Hosted): Promise<string | undefined> {
  */
 function waitFor(hosted: Hosted, from: number, wait: TerminalWait): Promise<NonNullable<TerminalRead["waited"]>> {
 	// A bad pattern fails the read before it waits.
+	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- matching a caller-given regular expression is the feature of a terminal wait
 	const pattern = wait.until === "match" ? new RegExp(wait.pattern ?? "", wait.ignoreCase ? "mi" : "m") : undefined;
 	return new Promise((resolve) => {
 		let quiet: ReturnType<typeof setTimeout> | undefined;
