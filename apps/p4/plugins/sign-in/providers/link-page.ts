@@ -12,7 +12,7 @@ import { messages } from "../messages.ts";
  * keeps the sign-in token the answer brings, if any, and opens the place the answer names.
  */
 export function linkPage(path: string, nonce: string): string {
-	const storage = JSON.stringify(SIGN_IN_STORAGE);
+	const storage = scriptLiteral(SIGN_IN_STORAGE);
 	return [
 		`<!doctype html><title>Nycode</title><p id=status>${messages("signingIn")}</p>`,
 		`<script nonce="${nonce}">`,
@@ -20,11 +20,11 @@ export function linkPage(path: string, nonce: string): string {
 		`const kept = localStorage.getItem(${storage});`,
 		"const headers = { 'content-type': 'application/json' };",
 		"if (kept) headers.authorization = 'Bearer ' + kept;",
-		`fetch(${JSON.stringify(path)}, { method: 'POST', headers, body: JSON.stringify({ token }) })`,
+		`fetch(${scriptLiteral(path)}, { method: 'POST', headers, body: JSON.stringify({ token }) })`,
 		"  .then((r) => r.ok ? r.json() : undefined)",
 		`  .then((answer) => { if (answer?.token) localStorage.setItem(${storage}, answer.token);`,
 		"    if (answer?.open) location.replace(answer.open);",
-		`    else document.getElementById('status').textContent = ${JSON.stringify(messages("linkUsed"))}; });`,
+		`    else document.getElementById('status').textContent = ${scriptLiteral(messages("linkUsed"))}; });`,
 		"</script>",
 	].join("\n");
 }
@@ -32,4 +32,18 @@ export function linkPage(path: string, nonce: string): string {
 /** The answer a redeemed link gets: the sign-in's token to keep (none for a browser signed in already), where to go. */
 export function linkAnswer(open: string, token?: string): HttpResponse {
 	return { kind: "json", value: token === undefined ? { open } : { token, open } };
+}
+
+/**
+ * A JavaScript string literal for `value`, safe inside the page's script element: `JSON.stringify` leaves `<`, `>`,
+ * U+2028 and U+2029 in the text, and a `<` could end the element. The same escape as `jsLiteral` in `/v1/testing`,
+ * which plugin code does not import.
+ */
+function scriptLiteral(value: string): string {
+	return JSON.stringify(value).replace(/[<>\u2028\u2029]/g, (character) => {
+		if (character === "<") return "\\u003c";
+		if (character === ">") return "\\u003e";
+		if (character === "\u2028") return "\\u2028";
+		return "\\u2029";
+	});
 }

@@ -11,7 +11,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { BROWSER_SKIP } from "@earendil-works/p4/v1/testing";
+import { BROWSER_SKIP, jsLiteral } from "@earendil-works/p4/v1/testing";
 import { BY, closeChecked, type HooksWorld, hooksWorld } from "../hooks-world.ts";
 
 let w: HooksWorld;
@@ -28,7 +28,7 @@ async function session(name: string, present: boolean): Promise<string> {
 /** Waits until every `[data-agent]` reads `text` (and there is one at least). */
 function named(text: string): Promise<void> {
 	return w.page.browser.wait(
-		`(() => { const all = [...document.querySelectorAll("[data-agent]")]; return all.length > 0 && all.every((e) => e.textContent === ${JSON.stringify(text)}); })()`,
+		`(() => { const all = [...document.querySelectorAll("[data-agent]")]; return all.length > 0 && all.every((e) => e.textContent === ${jsLiteral(text)}); })()`,
 	);
 }
 

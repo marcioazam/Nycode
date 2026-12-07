@@ -334,7 +334,7 @@ test(
 		const file = join(directory, "sessions/tui.ts");
 		const module = fileURLToPath(new URL("../../../../src/runtime/tui/tui.ts", import.meta.url));
 		const source = (label: string) =>
-			`import {tuiFacet} from ${JSON.stringify(module)};process.stdout.write("raw-output\\x1b]52;c;raw\\x07");process.stderr.write("raw-error");export default tuiFacet("sessions",()=>({render:()=>[${jsLiteral(label)}],invalidate(){},dispose(){}}));`;
+			`import {tuiFacet} from ${jsLiteral(module)};process.stdout.write("raw-output\\x1b]52;c;raw\\x07");process.stderr.write("raw-error");export default tuiFacet("sessions",()=>({render:()=>[${jsLiteral(label)}],invalidate(){},dispose(){}}));`;
 		writeFileSync(file, source("Original server facet"));
 		const fixture = await startFixture({ tuiDirectory: directory });
 		t.after(() => fixture.close());
@@ -399,7 +399,7 @@ test(
 		const file = join(directory, "sessions/tui.ts");
 		const module = fileURLToPath(new URL("../../../../src/runtime/tui/tui.ts", import.meta.url));
 		const source = (label: string, start = "") =>
-			`${start}import {tuiFacet} from ${JSON.stringify(module)};export default tuiFacet("sessions",()=>({render:()=>[${JSON.stringify(label)}],invalidate(){},dispose(){}}));`;
+			`${start}import {tuiFacet} from ${jsLiteral(module)};export default tuiFacet("sessions",()=>({render:()=>[${jsLiteral(label)}],invalidate(){},dispose(){}}));`;
 		writeFileSync(file, source("First"));
 		const fixture = await startFixture({ tuiDirectory: directory });
 		t.after(() => fixture.close());

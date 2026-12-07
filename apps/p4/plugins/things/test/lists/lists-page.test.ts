@@ -19,7 +19,7 @@ import {
 	SIGN_IN_STORAGE,
 } from "@earendil-works/p4/v1";
 import { ServerRuntime, SignIns } from "@earendil-works/p4/v1/server";
-import { BROWSER_SKIP, Browser, type OpenedPage } from "@earendil-works/p4/v1/testing";
+import { BROWSER_SKIP, Browser, jsLiteral, type OpenedPage } from "@earendil-works/p4/v1/testing";
 import { eventually } from "../../../../test/until.ts";
 import { type PageWorld, pageWorld, recordFrames, sentFrames, sentHolds } from "../page/page-world.ts";
 
@@ -294,7 +294,7 @@ describe("the list hooks", { skip: BROWSER_SKIP }, () => {
 			);
 			assert.ok(calls >= 1);
 			// Only those since, through the end the list kept (its first source's page of 50), then the rest by `more`.
-			const older = JSON.stringify(ids.slice(0, 30));
+			const older = jsLiteral(ids.slice(0, 30));
 			await shows(w.page, `a.kind === "ready" && a.rows.every((row) => !${older}.includes(row.id))`);
 			if ((await answer(w.page)).moreAfter === true) await w.page.browser.click("[data-more]");
 			await shows(w.page, `a.kind === "ready" && a.rows.length === 30 && a.moreAfter === false`);

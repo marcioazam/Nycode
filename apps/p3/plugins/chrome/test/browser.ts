@@ -33,6 +33,20 @@ export const DESKTOP: Viewport = { width: 1280, height: 900, phone: false };
 /** How long one DevTools call may take: longer than any wait a test makes (`wait` gives up after 20 s). */
 const CALL_TIMEOUT_MS = 60_000;
 
+/**
+ * A JavaScript string literal for `value`, safe to embed in an expression a page evaluates: `JSON.stringify` leaves
+ * `<`, `>`, U+2028 and U+2029 in the text, and a `<` ends a surrounding script element. The escapes read back as the
+ * same string in the page, so the evaluated expression is unchanged.
+ */
+export function jsLiteral(value: unknown): string {
+	return JSON.stringify(value).replace(/[<>\u2028\u2029]/g, (character) => {
+		if (character === "<") return "\\u003c";
+		if (character === ">") return "\\u003e";
+		if (character === "\u2028") return "\\u2028";
+		return "\\u2029";
+	});
+}
+
 /** One headless Chromium with one page. */
 export class Browser {
 	readonly #child: ChildProcess;
@@ -229,12 +243,12 @@ export class Browser {
 
 	/** The text of the first element `selector` matches (`""` when none). */
 	text(selector: string): Promise<string> {
-		return this.evaluate(`document.querySelector(${JSON.stringify(selector)})?.textContent ?? ""`);
+		return this.evaluate(`document.querySelector(${jsLiteral(selector)})?.textContent ?? ""`);
 	}
 
 	/** Clicks the first element `selector` matches at its centre, as a mouse would, once it is visible and on top. */
 	async click(selector: string): Promise<void> {
-		const at = JSON.stringify(selector);
+		const at = jsLiteral(selector);
 		await this.wait(
 			`(() => { const e = document.querySelector(${at}); if (e === null || e.disabled) return false;` +
 				" const r = e.getBoundingClientRect(); if (r.width === 0 || r.height === 0) return false;" +
@@ -252,7 +266,7 @@ export class Browser {
 	/** The box of the first element `selector` matches, in the viewport's pixels. */
 	box(selector: string): Promise<{ x: number; y: number; width: number; height: number }> {
 		return this.evaluate(
-			`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; })()`,
+			`(() => { const r = document.querySelector(${jsLiteral(selector)}).getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; })()`,
 		);
 	}
 
@@ -314,7 +328,7 @@ export class Browser {
 	 * or inside it, and it is fully opaque) and is on top: the element at its centre is it or inside it.
 	 */
 	async settled(selector: string): Promise<void> {
-		const at = JSON.stringify(selector);
+		const at = jsLiteral(selector);
 		// One wait for all three: an element still under something fading out (a dialog's backdrop) is not settled; one
 		// that stays under something fails the wait, naming it.
 		await this.wait(

@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { jsLiteral } from "@earendil-works/p4/v1/testing";
 import { eventually } from "../../../test/until.ts";
 import { onEnd, outputOf, runProcess } from "../../compare/process.ts";
 
@@ -139,7 +140,7 @@ describe("onEnd", () => {
 			const script = [
 				`import { unlinkSync } from "node:fs";`,
 				`import { onEnd } from ${JSON.stringify(PROCESS)};`,
-				`onEnd(() => unlinkSync(${JSON.stringify(data)}));`,
+				`onEnd(() => unlinkSync(${jsLiteral(data)}));`,
 				`throw new Error("unrelated failure");`,
 			].join("\n");
 			const finished = await runProcess(

@@ -51,7 +51,7 @@ import { testSignIns } from "./testing/test-sign-in.ts";
 
 export type { TestedPlugin } from "@nycode/chord/plugins";
 export type { ServerError } from "../../server.ts";
-export { BROWSER_SKIP, Browser, DESKTOP, PHONE, SHOTS, type Viewport } from "./testing/browser.ts";
+export { BROWSER_SKIP, Browser, DESKTOP, jsLiteral, PHONE, SHOTS, type Viewport } from "./testing/browser.ts";
 export { type OpenedPage, type OpenPageOptions, openPage, type PagePerson } from "./testing/open-page.ts";
 export { TEST_MODEL_PROVIDER, testModelProvider } from "./testing/test-model-provider.ts";
 

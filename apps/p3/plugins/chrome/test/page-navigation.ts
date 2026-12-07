@@ -7,7 +7,7 @@ import { eventually } from "../../../test/until.ts";
 import type { SessionDefaults, SessionRow } from "../../sessions/contract.ts";
 import { SignIns } from "../../sign-in/contract.ts";
 import { ThingsStore } from "../../things/contract.server.ts";
-import { Browser, DESKTOP, PHONE } from "./browser.ts";
+import { Browser, DESKTOP, jsLiteral, PHONE } from "./browser.ts";
 
 /** A titlebar area, as the host bridge sets it: CSS pixels of the viewport. */
 export type Area = { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
@@ -167,7 +167,7 @@ export function registerNavigationTests(usePage: UsePage): void {
 		/** The navigator's entry named `name` in Nycode: its thing's id. */
 		const entry = (name: string) =>
 			browser.evaluate<string>(
-				`[...document.querySelectorAll('[data-nav-thing]')].find((e) => e.textContent === ${JSON.stringify(name)})?.dataset.navThing`,
+				`[...document.querySelectorAll('[data-nav-thing]')].find((e) => e.textContent === ${jsLiteral(name)})?.dataset.navThing`,
 			);
 		await press(`[data-nav-workspace="${nycode}"]`);
 		await browser.wait(`[...document.querySelectorAll('[data-nav-thing]')].some((e) => e.textContent === "Files")`);
@@ -198,7 +198,7 @@ export function registerNavigationTests(usePage: UsePage): void {
 		const [files, terminals] = await Promise.all(
 			["Files", "Terminals"].map((name) =>
 				browser.evaluate<string>(
-					`[...document.querySelectorAll('[data-nav-thing]')].find((e) => e.textContent === ${JSON.stringify(name)})?.dataset.navThing`,
+					`[...document.querySelectorAll('[data-nav-thing]')].find((e) => e.textContent === ${jsLiteral(name)})?.dataset.navThing`,
 				),
 			),
 		);

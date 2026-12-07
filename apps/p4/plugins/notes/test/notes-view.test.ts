@@ -13,7 +13,7 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { BACKGROUND_CONTEXT as context, NotesKind } from "@earendil-works/p4/v1";
-import { BROWSER_SKIP, SHOTS } from "@earendil-works/p4/v1/testing";
+import { BROWSER_SKIP, jsLiteral, SHOTS } from "@earendil-works/p4/v1/testing";
 import { transform } from "esbuild";
 import * as React from "react";
 import * as jsx from "react/jsx-runtime";
@@ -144,7 +144,7 @@ async function rows(w: HooksWorld, look: Look): Promise<void> {
 	/** The row showing `text`, as a selector of its place. */
 	const row = async (text: string) => {
 		const place = await w.value<number>(
-			`[...document.querySelectorAll("[data-host] li")].findIndex((li) => li.querySelector("p")?.textContent === ${JSON.stringify(text)})`,
+			`[...document.querySelectorAll("[data-host] li")].findIndex((li) => li.querySelector("p")?.textContent === ${jsLiteral(text)})`,
 		);
 		return `[data-host] li:nth-child(${place + 1})`;
 	};

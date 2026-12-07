@@ -970,3 +970,8 @@ ramo, com os ciclos 11 e 12 e os 3 alertas do CodeQL nos apps. Merge do #540 nes
 - CI do #539 depois do merge (`8f543904b`): ci-static verde; ci-security vermelho só no semgrep, que no #539 compara com
   `main` e vê mais 7 arquivos movidos do p2 como novos (escapes HTML/XML completos, regex de glob escapado, `postMessage`
   para frame com origem opaca). `nosemgrep` com motivo em cada um.
+- CodeQL do #539 (18 alertas em código movido dos apps: 17 `js/bad-code-sanitization`, 1 `js/incomplete-sanitization`):
+  valores embutidos em código avaliado passam por `jsLiteral` (p4 exporta pela `/v1/testing`, registrado em
+  `entry-points.test.ts`; p3 no driver `browser.ts`; p2 já tinha `test/p2/dev/js-literal.ts`); a página do link de
+  sign-in (código de produção) ganhou `scriptLiteral` local com teste (vermelho com `JSON.stringify`, verde depois); o
+  regex de `build-release.test.ts` do p4 escapa todos os metacaracteres, como no p3.

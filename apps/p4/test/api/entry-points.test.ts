@@ -456,6 +456,7 @@ describe("the entry points", () => {
 			"PHONE",
 			"SHOTS",
 			"TEST_MODEL_PROVIDER",
+			"jsLiteral",
 			"openPage",
 			"testModelProvider",
 			"testPlugin",

@@ -11,13 +11,14 @@ import { CHAT_PARTICIPANT, Chat, type ChatParticipant } from "../../../../plugin
 import { SESSIONS_OWNER, Sessions } from "../../../../plugins/sessions/contract.ts";
 import { MERMAID_SCRIPT } from "../../../../src/runtime/web/mermaid-script.ts";
 import { Browser, browserTests } from "../../browser.ts";
+import { jsLiteral } from "../../dev/js-literal.ts";
 import { type Fixture, holdWith, startFixture, until } from "../../helpers.ts";
 
 const diagram = (label: string) =>
 	["# Access", "", "```mermaid", "graph TD", `  A[Owner] --> B[${label}]`, "  A --> C[Guest]", "```", ""].join("\n");
 const INVALID = ["# Broken", "", "```mermaid", "graph TD", "  A[Owner --> ((", "```", ""].join("\n");
 /** Whether the page fetched mermaid's script. */
-const MERMAID_LOADED = `performance.getEntriesByType('resource').some((entry) => entry.name.endsWith(${JSON.stringify(MERMAID_SCRIPT)}))`;
+const MERMAID_LOADED = `performance.getEntriesByType('resource').some((entry) => entry.name.endsWith(${jsLiteral(MERMAID_SCRIPT)}))`;
 /**
  * Records what the page reports as its errors (`/client-error`), except Chromium's "ResizeObserver loop completed with
  * undelivered notifications" (the notifications come the next frame).

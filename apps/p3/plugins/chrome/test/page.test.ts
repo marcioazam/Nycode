@@ -35,7 +35,7 @@ import { SessionDefaultsKind } from "../../sessions/kind.ts";
 import { DEFAULTS, DefaultsSettings } from "../../sessions/server/defaults.ts";
 import { SignIns } from "../../sign-in/contract.ts";
 import { OneThing, ThingsStore } from "../../things/contract.server.ts";
-import { BROWSER_SKIP, Browser } from "./browser.ts";
+import { BROWSER_SKIP, Browser, jsLiteral } from "./browser.ts";
 import { registerAccessTests } from "./page-access.ts";
 import { registerLifecycleTests } from "./page-lifecycle.ts";
 import { type Area, type PageContext, registerNavigationTests } from "./page-navigation.ts";
@@ -228,12 +228,12 @@ describe("the page", { skip: BROWSER_SKIP }, () => {
 	/** Sets the new-session step's folder field to `folder` as a person does (its value setter, then its input event). */
 	const setFolder = (folder: string) =>
 		browser.evaluate(
-			`(() => { const field = document.querySelector('[data-field="folder"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, ${JSON.stringify(folder)}); field.dispatchEvent(new Event("input", { bubbles: true })); })()`,
+			`(() => { const field = document.querySelector('[data-field="folder"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, ${jsLiteral(folder)}); field.dispatchEvent(new Event("input", { bubbles: true })); })()`,
 		);
 
 	/** The id of the workspace named `name` once the navigator lists it. */
 	async function madeId(name: string): Promise<string> {
-		const entry = `[...document.querySelectorAll("[data-nav-workspace]")].find((e) => e.textContent === ${JSON.stringify(name)})`;
+		const entry = `[...document.querySelectorAll("[data-nav-workspace]")].find((e) => e.textContent === ${jsLiteral(name)})`;
 		await browser.wait(`${entry} !== undefined`);
 		return browser.evaluate<string>(`${entry}.dataset.navWorkspace`);
 	}
