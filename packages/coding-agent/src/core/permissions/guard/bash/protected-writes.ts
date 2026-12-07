@@ -41,6 +41,7 @@ export function protectedWriteFindings(name: string, argv: string[], args: strin
 	for (const rawTarget of targets) {
 		const target = rawTarget.startsWith(QUOTED_PUNCT) ? rawTarget.slice(QUOTED_PUNCT.length) : rawTarget;
 		if (target === "" || target.includes("\0")) continue;
+		places ??= protectedPlaces();
 		const raw = expanduser(target);
 		const p = abspath(isabs(raw) ? raw : join(cwd || process.cwd(), raw));
 		// The real path too: a symlink to the credentials folder is the same write.
@@ -48,7 +49,7 @@ export function protectedWriteFindings(name: string, argv: string[], args: strin
 			const hit =
 				gitMetadataFinding(form) ??
 				standingFinding(form) ??
-				(modeOnly.has(rawTarget) ? undefined : protectedPlaceFinding(form, (places ??= protectedPlaces())));
+				(modeOnly.has(rawTarget) ? undefined : protectedPlaceFinding(form, places));
 			if (hit) {
 				found.push(hit);
 				break;
