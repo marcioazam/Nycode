@@ -431,7 +431,7 @@ TF = teste ausente.
 | S05B1-002 | `apps/p2/plugins/models/tui.ts` | R | `apps/p2/test/p2/tui-thinking.test.ts` |
 | S05B1-004 | `apps/p2/plugins/terminals/service.ts:364` | R | `apps/p2/test/p2/terminal-service.test.ts:99` (sem rejeição não tratada, espera o fechamento) |
 | S05B1-007 | `apps/p2/plugins/workspace/tui.ts` | R | `apps/p2/test/p2/tui-files-race.test.ts` |
-| S05B1-008 | `apps/p2/voice-server/supertonic_helper.py:30` | R | remove pontos de código astrais após tirar emojis; `apps/p2/voice-server/test/test_supertonic_helper.py:1-15` |
+| S05B1-008 | `apps/p2/voice-server/supertonic_helper.py:30` | R | remove pontos de código astrais após tirar emojis; `apps/p2/voice-server/test_supertonic_helper.py:1-15` |
 | S05B1-009 | `apps/p2/plugins/models/provider-config.ts:197-206` | R | `mergeHeaders` com chave sem distinção de caixa; teste `authHeader deduplicates ...` (`apps/p2/test/p2/*provider*.test.ts:10`) |
 | S05B1-010 | `apps/p2/plugins/artifacts/tool.ts:247-268` | R | memo `deleting` + tolerância de "No artifact" só no replay; `apps/p2/test/p2/artifacts.test.ts:382` |
 
