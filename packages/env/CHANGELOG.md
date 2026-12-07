@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- The daemon uses `serde_json` 1.0.157, fixing RUSTSEC-2026-0649 (a `RawValue` read from a map skipped JSON validation) and RUSTSEC-2026-0650 (stack overflow parsing a `Value` from untrusted input)
 - Daemon children on Windows start suspended until they are assigned to the Job Object (ZCode audit finding 20)
 - `RemoteExecutionEnv` connections over SSH to a Windows host whose profile path contains a typographic apostrophe (`O’Brien`) start the daemon: PowerShell also ends a single-quoted string at U+2018 to U+201B, which the launch and deployment commands did not escape
 - The daemon refuses an `exec` request whose `timeoutMs` or `window.minIntervalMs` is negative or too large with `EINVAL` instead of a panic that left the request unanswered
