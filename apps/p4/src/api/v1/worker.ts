@@ -89,7 +89,7 @@ export { NodeExecutionEnv } from "@nycode/durable/env/node";
 export { createFitImagesExtension } from "@nycode/durable/images/fit";
 export { StoreStorage } from "@nycode/durable/storage/store";
 export { createCodingTools, type ImageProcessor } from "@nycode/durable/tools";
-export { type MachineEnvironment, MachineEnvs } from "../../../plugins/environments/contract.worker.ts";
+export { type MachineEnvironment, MachineEnvs } from "../../../plugins/environments/contract/contract.worker.ts";
 export {
 	type Deadline,
 	HarnessPlugins,

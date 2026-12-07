@@ -5,7 +5,7 @@ import { defineFacet, Translations } from "@nycode/p3/v1";
 import { Components, componentOf } from "@nycode/p3/v1/web";
 import { PaneLayout } from "./contract.web.tsx";
 import { messages } from "./messages.ts";
-import { PaneLayout as PaneLayoutImpl } from "./pane-layout.tsx";
+import { PaneLayout as PaneLayoutImpl } from "./panes/pane-layout.tsx";
 
 export default defineFacet((_host, self) => {
 	self.contribute(Components, [componentOf(PaneLayout, PaneLayoutImpl)]);

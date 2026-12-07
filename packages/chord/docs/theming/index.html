@@ -191,7 +191,7 @@ rebuilt. Components that change shape incompatibly get a new API version, as any
 	--font: "Inter", system-ui, sans-serif;
 }</code></pre>
 <p>The app&#39;s components use only these variables, never fixed colours. A plugin does the same in its own CSS:</p>
-<pre class="plain"><code>/* plugins/notes/notes.module.css */
+<pre class="plain"><code>/* plugins/notes/page/notes.module.css */
 .card { background: color-mix(in srgb, var(--bg) 92%, var(--fg)); border-radius: var(--radius); }
 .title { color: var(--accent); font-family: var(--font); }</code></pre>
 <pre><code><span class="tk-k">import</span> styles <span class="tk-k">from</span> <span class="tk-s">"./notes.module.css"</span>;

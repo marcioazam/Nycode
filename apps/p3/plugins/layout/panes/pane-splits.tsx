@@ -6,10 +6,8 @@
 
 import { CloseIcon, useMessages } from "@nycode/p3/v1/web";
 import { Fragment, type PointerEvent as ReactPointerEvent, useRef, useState } from "react";
-import type { Pane, PaneLayoutProps } from "./contract.web.tsx";
-import { messages } from "./messages.ts";
-import { closeShownPane, showPane } from "./pane-layout.tsx";
-import styles from "./pane-splits.module.css";
+import type { Pane, PaneLayoutProps } from "../contract.web.tsx";
+import { messages } from "../messages.ts";
 import {
 	groupOf,
 	groupsOf,
@@ -20,7 +18,9 @@ import {
 	type PaneSplit,
 	resizeSplit,
 	splitPane,
-} from "./tree.ts";
+} from "../tree.ts";
+import { closeShownPane, showPane } from "./pane-layout.tsx";
+import styles from "./pane-splits.module.css";
 
 /** Where a dragged tab would drop: into a group's tab bar at an index, or on its body's edge or middle. */
 type DropTarget =

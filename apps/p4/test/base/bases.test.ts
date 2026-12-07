@@ -40,7 +40,7 @@ function ownFiles(inputs: ReadonlyMap<string, string>): string[] {
  */
 const PROMISED = [
 	"plugins/control/contract.ts",
-	"plugins/environments/contract.ts",
+	"plugins/environments/contract/contract.ts",
 	"plugins/environments/messages.ts",
 	"plugins/harness/contract.ts",
 	"plugins/notes/contract.ts",
@@ -93,7 +93,7 @@ describe("the bases", () => {
 			[
 				...PROMISED,
 				"plugins/chrome/contract.web.ts",
-				"plugins/environments/contract.web.ts",
+				"plugins/environments/contract/contract.web.ts",
 				"plugins/layout/contract.web.ts",
 				"plugins/layout/grid/grid-store.ts",
 				"plugins/layout/grid/pane-drag.ts",
@@ -152,7 +152,7 @@ describe("the bases", () => {
 			ownFiles(inputs),
 			[
 				...SHARED,
-				"plugins/environments/contract.worker.ts",
+				"plugins/environments/contract/contract.worker.ts",
 				"plugins/harness/parts/again-when.ts",
 				"plugins/harness/contract.worker.ts",
 				"plugins/providers/contract/contract.worker.ts",
@@ -178,7 +178,7 @@ describe("the bases", () => {
 			ownFiles(inputs),
 			[
 				...SHARED,
-				"plugins/environments/contract.server.ts",
+				"plugins/environments/contract/contract.server.ts",
 				"plugins/providers/contract/contract.server.ts",
 				"plugins/providers/models/list-offers.ts",
 				"plugins/secrets/contract.server.ts",

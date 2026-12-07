@@ -2,7 +2,7 @@
 // biome-ignore-all lint: generated, from code linted where it is written (nycode-schema, Chord, this plugin)
 "use strict";
 (() => {
-	// ../../packages/schema/src/builders.ts
+	// ../../packages/schema/src/builders/builders.ts
 	function str(options = {}) {
 		return { type: "string", ...options };
 	}
@@ -50,7 +50,7 @@
 		};
 	}
 
-	// ../../packages/schema/src/checks.ts
+	// ../../packages/schema/src/compile/checks.ts
 	var ALWAYS = () => true;
 	var NEVER = () => false;
 	var IS_STRING = (v) => typeof v === "string";
@@ -148,25 +148,15 @@
 	var REQUIRED = 16;
 	var INHERITED = 32;
 	function and(parts) {
-		switch (parts.length) {
-			case 0:
-				return ALWAYS;
-			case 1:
-				return parts[0];
-			case 2: {
-				const [a, b] = parts;
-				return (v) => a(v) && b(v);
-			}
-			case 3: {
-				const [a, b, c] = parts;
-				return (v) => a(v) && b(v) && c(v);
-			}
-			default:
-				return (v) => {
-					for (let i = 0; i < parts.length; i++) if (!parts[i](v)) return false;
-					return true;
-				};
-		}
+		const [a, b, c] = parts;
+		if (a === void 0) return ALWAYS;
+		if (b === void 0) return a;
+		if (c === void 0) return (v) => a(v) && b(v);
+		if (parts.length === 3) return (v) => a(v) && b(v) && c(v);
+		return (v) => {
+			for (const part of parts) if (!part(v)) return false;
+			return true;
+		};
 	}
 	function indirect(slot) {
 		return (v) => slot.check(v);
@@ -222,8 +212,9 @@
 		return leaf(9, mask, (v) => (typeBits(v) & mask) !== 0);
 	}
 	function maskedAnyCheck(mask, checks) {
-		if (checks.length === 0) return maskCheck(mask);
-		const rest = checks.length === 1 ? checks[0] : anyCheck(checks);
+		const [first, second] = checks;
+		if (first === void 0) return maskCheck(mask);
+		const rest = second === void 0 ? first : anyCheck(checks);
 		return (v) => (typeBits(v) & mask) !== 0 || rest(v);
 	}
 	function bytesCheck(min, max) {
@@ -289,7 +280,7 @@
 		return ve >= de ? (vc * 10n ** BigInt(ve - de)) % dc === 0n : vc % (dc * 10n ** BigInt(de - ve)) === 0n;
 	}
 	function decimal(x) {
-		const [mantissa, exponent = "0"] = Math.abs(x).toString().split("e");
+		const [mantissa = "0", exponent = "0"] = Math.abs(x).toString().split("e");
 		const point = mantissa.indexOf(".");
 		const fraction = point < 0 ? 0 : mantissa.length - point - 1;
 		return [BigInt(mantissa.replace(".", "")), Number(exponent) - fraction];
@@ -344,14 +335,14 @@
 				const c = f & CODE;
 				if (c !== 0 ? !leafOk(c, x, entries2[i + 1]) : !entries2[i + 1](x)) return false;
 			}
-			for (let i = 0; i < extraRequired.length; i++) if (!Object.hasOwn(o, extraRequired[i])) return false;
+			for (const key of extraRequired) if (!Object.hasOwn(o, key)) return false;
 			if (known === void 0) return true;
 			for (const k of Object.keys(o)) {
 				let matched = known.has(k);
-				for (let i = 0; i < patterns.length; i++) {
-					if (patterns[i][0].test(k)) {
+				for (const [pattern, check] of patterns) {
+					if (pattern.test(k)) {
 						matched = true;
-						if (!patterns[i][1](o[k])) return false;
+						if (!check(o[k])) return false;
 					}
 				}
 				if (!matched && additional !== void 0 && !additional(o[k])) return false;
@@ -397,7 +388,7 @@
 			const length = v.length;
 			if (length < min || length > max) return false;
 			const m = length < n ? length : n;
-			for (let i = 0; i < m; i++) if (!prefix[i](v[i])) return false;
+			for (let i = 0; i < m; i++) if (prefix[i]?.(v[i]) === false) return false;
 			if (rest === void 0) return true;
 			if (code !== 0) {
 				for (let i = n; i < length; i++) if (!leafOk(code, v[i], arg)) return false;
@@ -423,7 +414,22 @@
 	}
 	function uniqueCheck(v) {
 		const list = v;
-		for (let i = 1; i < list.length; i++) for (let j = 0; j < i; j++) if (deepEqual(list[i], list[j])) return false;
+		if (list.length <= 32) {
+			for (let i = 1; i < list.length; i++)
+				for (let j = 0; j < i; j++) if (deepEqual(list[i], list[j])) return false;
+			return true;
+		}
+		const primitives = /* @__PURE__ */ new Set();
+		const objects = [];
+		for (const item of list) {
+			if (typeof item === "object" && item !== null) {
+				for (const seen of objects) if (deepEqual(item, seen)) return false;
+				objects.push(item);
+			} else if (!(typeof item === "number" && Number.isNaN(item))) {
+				if (primitives.has(item)) return false;
+				primitives.add(item);
+			}
+		}
 		return true;
 	}
 	function enumCheck(values) {
@@ -444,14 +450,14 @@
 	}
 	function anyCheck(checks) {
 		return (v) => {
-			for (let i = 0; i < checks.length; i++) if (checks[i](v)) return true;
+			for (const check of checks) if (check(v)) return true;
 			return false;
 		};
 	}
 	function oneCheck(checks) {
 		return (v) => {
 			let n = 0;
-			for (let i = 0; i < checks.length; i++) if (checks[i](v) && ++n > 1) return false;
+			for (const check of checks) if (check(v) && ++n > 1) return false;
 			return n === 1;
 		};
 	}
@@ -465,7 +471,7 @@
 		return (v) => {
 			if (!isObject(v)) return false;
 			const tag = v[key];
-			for (let i = 0; i < tags.length; i++) if (tags[i] === tag) return checks[i](v);
+			for (let i = 0; i < tags.length; i++) if (tags[i] === tag) return checks[i]?.(v) === true;
 			return false;
 		};
 	}
@@ -489,7 +495,26 @@
 		return true;
 	}
 
-	// ../../packages/schema/src/resolver.ts
+	// ../../packages/schema/src/compile/regex-cache.ts
+	function sharedRegex(source) {
+		const hit = regexes.get(source)?.deref();
+		if (hit !== void 0) return hit;
+		let re;
+		try {
+			re = new RegExp(source, "u");
+		} catch {
+			re = new RegExp(source);
+		}
+		regexes.set(source, new WeakRef(re));
+		regexCleanup.register(re, source);
+		return re;
+	}
+	var regexes = /* @__PURE__ */ new Map();
+	var regexCleanup = new FinalizationRegistry((source) => {
+		if (regexes.get(source)?.deref() === void 0) regexes.delete(source);
+	});
+
+	// ../../packages/schema/src/compile/resolver.ts
 	var DEFAULT_BASE = "https://json-schema.invalid/root.json";
 	var Resolver = class {
 		draft;
@@ -562,7 +587,7 @@
 		find(ref, base) {
 			const uri = resolveUri(ref, base);
 			const doc = documentOf(uri);
-			const fragment = uri.length > doc.length ? decodeURIComponent(uri.slice(doc.length + 1)) : "";
+			const fragment = uri.length > doc.length ? decodeFragment(ref, uri.slice(doc.length + 1)) : "";
 			const root = this.resources.has(doc) ? this.resources.get(doc) : this.load(doc);
 			if (root === void 0) throw new Error(`Unresolved $ref ${ref} (no schema registered for ${doc})`);
 			if (fragment === "") return { node: root, base: doc };
@@ -654,29 +679,17 @@
 			return ref.startsWith("#") ? documentOf(base) + ref : ref;
 		}
 	}
+	function decodeFragment(ref, fragment) {
+		try {
+			return decodeURIComponent(fragment);
+		} catch {
+			throw new Error(`Unresolved $ref ${ref} (malformed percent-encoding)`);
+		}
+	}
 	function documentOf(uri) {
 		const hash = uri.indexOf("#");
 		return hash < 0 ? uri : uri.slice(0, hash);
 	}
-
-	// ../../packages/schema/src/shared.ts
-	function sharedRegex(source) {
-		const hit = regexes.get(source)?.deref();
-		if (hit !== void 0) return hit;
-		let re;
-		try {
-			re = new RegExp(source, "u");
-		} catch {
-			re = new RegExp(source);
-		}
-		regexes.set(source, new WeakRef(re));
-		regexCleanup.register(re, source);
-		return re;
-	}
-	var regexes = /* @__PURE__ */ new Map();
-	var regexCleanup = new FinalizationRegistry((source) => {
-		if (regexes.get(source)?.deref() === void 0) regexes.delete(source);
-	});
 
 	// ../../packages/schema/src/coerce.ts
 	var Coercer = class {
@@ -697,15 +710,40 @@
 		 * convert the same children (and all fail) would convert them once per branch, exponentially in the depth.
 		 */
 		memo = void 0;
+		repairHost;
 		constructor(compiler2, schema) {
 			this.c = compiler2;
 			this.schema = schema;
+			this.repairHost = {
+				passes: (node, base, value) => this.passes(node, base, value),
+				baseOf: (node, base) => this.baseOf(node, base),
+				resolve: (ref, base) => {
+					try {
+						return this.c.r.resolve(ref, base);
+					} catch {
+						return void 0;
+					}
+				},
+				coerceNode: (node, base, value) => this.coerceNode(node, base, value),
+				draft7: compiler2.draft === "7",
+				repaired: /* @__PURE__ */ new Map(),
+			};
 		}
 		/** `value` coerced: a copy along the changed paths only, or `value` itself when nothing changes. */
 		coerce(value) {
 			const base = this.c.r.rootBase;
-			const withoutNulls = this.dropOptionalNulls(value, this.schema, base);
-			return this.coerceTypes(this.convertOnly(withoutNulls), this.schema, base);
+			this.repairHost.repaired.clear();
+			return this.coerceNode(this.schema, base, repairValue(this.repairHost, value, this.schema, base));
+		}
+		/** Passes 1 to 3 for `value` under `node`. */
+		coerceNode(node, base, value) {
+			const withoutNulls = this.dropOptionalNulls(value, node, base);
+			try {
+				return this.coerceTypes(this.convert(node, base, withoutNulls), node, base);
+			} finally {
+				this.memo = void 0;
+				this.cuts = 0;
+			}
 		}
 		/** Pass 2 alone, as TypeBox's `Value.Convert` (the TypeBox conformance tests run it). */
 		convertOnly(value) {
@@ -819,7 +857,8 @@
 				} catch {
 					return value;
 				}
-				return isSchemaObject(target.node) ? this.reenter(target.node, target.base, value, true) : value;
+				const next = isSchemaObject(target.node) ? this.reenter(target.node, target.base, value, true) : value;
+				return this.c.draft === "7" ? next : this.convertNode(node, b, next);
 			}
 			return this.convertNode(node, b, value);
 		}
@@ -856,7 +895,11 @@
 				case "object":
 					return this.convertObject(node, b, value);
 				case void 0:
-					if (node.properties !== void 0 || node.patternProperties !== void 0) {
+					if (
+						node.properties !== void 0 ||
+						node.patternProperties !== void 0 ||
+						isSchemaObject(node.additionalProperties)
+					) {
 						return this.convertObject(node, b, value);
 					}
 					if (node.items !== void 0 || node.prefixItems !== void 0) return this.convertArray(node, b, value);
@@ -987,7 +1030,7 @@
 				out[key] = next;
 			};
 			for (const [key, property] of Object.entries(properties)) {
-				if (key in value) set(key, this.coerceTypes(value[key], property, base));
+				if (Object.hasOwn(value, key)) set(key, this.coerceTypes(value[key], property, base));
 			}
 			for (const key of Object.keys(value)) {
 				let matched = Object.hasOwn(properties, key);
@@ -1066,7 +1109,7 @@
 	}
 	function bigIntOfString(value) {
 		if (/^-?(0|[1-9]\d*)n$/.test(value)) return BigInt(value.slice(0, -1));
-		if (/^-?(0|[1-9]\d*)\.\d+$/.test(value)) return BigInt(value.split(".")[0]);
+		if (/^-?(0|[1-9]\d*)\.\d+$/.test(value)) return BigInt(value.slice(0, value.indexOf(".")));
 		if (/^-?(0|[1-9]\d*)$/.test(value)) return BigInt(value);
 		return void 0;
 	}
@@ -1174,8 +1217,133 @@
 	function isPlainObject(value) {
 		return typeof value === "object" && value !== null && !Array.isArray(value);
 	}
+	var MAX_DEPTH = 64;
+	function repairValue(host, value, node, base, depth = 0) {
+		if (depth > MAX_DEPTH || !isSchemaObject(node)) return value;
+		if (typeof value === "string") return repairString(host, value, node, base, depth);
+		if (typeof value !== "object" || value === null) return value;
+		const seen = host.repaired.get(node)?.get(value);
+		if (seen?.base === base) return seen.result;
+		const result = repairContainer(host, value, node, base, depth);
+		const byValue = host.repaired.get(node) ?? /* @__PURE__ */ new Map();
+		host.repaired.set(node, byValue);
+		byValue.set(value, { base, result });
+		return result;
+	}
+	function repairContainer(host, value, node, base, depth) {
+		const b = host.baseOf(node, base);
+		let next = value;
+		if (typeof node.$ref === "string") {
+			const target = host.resolve(node.$ref, b);
+			if (target !== void 0) next = repairValue(host, next, target.node, target.base, depth + 1);
+			if (host.draft7) return next;
+		}
+		if (Array.isArray(node.allOf))
+			for (const member of node.allOf) next = repairValue(host, next, member, b, depth + 1);
+		if (Array.isArray(node.anyOf)) next = repairUnion(host, next, node.anyOf, b, depth);
+		if (Array.isArray(node.oneOf)) next = repairUnion(host, next, node.oneOf, b, depth);
+		if (Array.isArray(next)) return repairItems(host, next, node, b, depth);
+		return repairObject(host, next, node, b, depth);
+	}
+	function repairString(host, value, node, base, depth) {
+		if (!isSchemaObject(node) || depth > MAX_DEPTH) return value;
+		const b = host.baseOf(node, base);
+		if (typeof node.$ref === "string") {
+			const target = host.resolve(node.$ref, b);
+			const viaRef = target === void 0 ? value : repairString(host, value, target.node, target.base, depth + 1);
+			if (viaRef !== value || host.draft7) return viaRef;
+		}
+		for (const key of ["anyOf", "oneOf"]) {
+			const branches = node[key];
+			if (Array.isArray(branches)) {
+				if (branches.some((branch) => host.passes(branch, b, value) === true)) return value;
+				for (const branch of branches) {
+					const repaired = repairString(host, value, branch, b, depth + 1);
+					if (repaired !== value) return repaired;
+				}
+			}
+		}
+		const kinds = containerKinds(node);
+		if (kinds === void 0) return value;
+		let parsed;
+		try {
+			parsed = JSON.parse(value);
+		} catch {
+			return value;
+		}
+		const isArray = Array.isArray(parsed);
+		if (typeof parsed !== "object" || parsed === null || (isArray ? !kinds.array : !kinds.object)) return value;
+		const candidate = host.coerceNode(node, b, repairValue(host, parsed, node, b, depth + 1));
+		return host.passes(node, b, candidate) === true ? candidate : value;
+	}
+	function containerKinds(node) {
+		if (Object.hasOwn(node, "const") || Array.isArray(node.enum)) return void 0;
+		const types = typeof node.type === "string" ? [node.type] : Array.isArray(node.type) ? node.type : [];
+		if (types.includes("string")) return void 0;
+		const object =
+			types.includes("object") ||
+			(types.length === 0 && (node.properties !== void 0 || node.patternProperties !== void 0));
+		const array =
+			types.includes("array") || (types.length === 0 && (node.items !== void 0 || node.prefixItems !== void 0));
+		return object || array ? { object, array } : void 0;
+	}
+	function repairUnion(host, value, branches, base, depth) {
+		if (branches.some((branch) => host.passes(branch, base, value) === true)) return value;
+		for (const branch of branches) {
+			const repaired = repairValue(host, value, branch, base, depth + 1);
+			if (repaired === value) continue;
+			const candidate = host.coerceNode(branch, base, repaired);
+			if (host.passes(branch, base, candidate) === true) return candidate;
+		}
+		return value;
+	}
+	function repairItems(host, items, node, base, depth) {
+		let out;
+		for (let i = 0; i < items.length; i++) {
+			const itemSchema = itemSchemaAt(node, i);
+			if (itemSchema === void 0) continue;
+			const next = repairValue(host, items[i], itemSchema, base, depth + 1);
+			if (next === items[i]) continue;
+			out ??= items.slice();
+			out[i] = next;
+		}
+		return out ?? items;
+	}
+	function repairObject(host, value, node, base, depth) {
+		const properties = isSchemaObject(node.properties) ? node.properties : {};
+		const patterns = isSchemaObject(node.patternProperties)
+			? Object.entries(node.patternProperties).map(([pattern, schema]) => [sharedRegex(pattern), schema])
+			: [];
+		const additional = isSchemaObject(node.additionalProperties) ? node.additionalProperties : void 0;
+		let out;
+		const extras = [];
+		for (const key of Object.keys(value)) {
+			const schema = Object.hasOwn(properties, key) ? properties[key] : void 0;
+			let matched = schema !== void 0;
+			let current2 = value[key];
+			if (schema !== void 0) current2 = repairValue(host, current2, schema, base, depth + 1);
+			for (const [pattern, item] of patterns) {
+				if (!pattern.test(key)) continue;
+				matched = true;
+				current2 = repairValue(host, current2, item, base, depth + 1);
+			}
+			if (!matched) {
+				if (additional !== void 0) current2 = repairValue(host, current2, additional, base, depth + 1);
+				else extras.push(key);
+			}
+			if (current2 !== value[key]) {
+				out ??= { ...value };
+				out[key] = current2;
+			}
+		}
+		if (node.additionalProperties !== false || extras.length === 0) return out ?? value;
+		const closed = { ...(out ?? value) };
+		for (const key of extras) delete closed[key];
+		const candidate = host.coerceNode(node, base, closed);
+		return host.passes(node, base, candidate) === true ? candidate : (out ?? value);
+	}
 
-	// ../../packages/schema/src/annotations.ts
+	// ../../packages/schema/src/compile/annotations.ts
 	function newAnnotations() {
 		return { props: null, allProps: false, items: 0, allItems: false, indexes: null };
 	}
@@ -1224,7 +1392,7 @@
 	function annotateAll(plain, parts) {
 		return (v, a) => {
 			if (!plain(v)) return false;
-			for (let i = 0; i < parts.length; i++) if (!parts[i](v, a)) return false;
+			for (const part of parts) if (!part(v, a)) return false;
 			return true;
 		};
 	}
@@ -1260,7 +1428,7 @@
 		return (v, a) => {
 			if (!Array.isArray(v)) return true;
 			const m = Math.min(v.length, prefix.length);
-			for (let i = 0; i < m; i++) if (!prefix[i](v[i])) return false;
+			for (let i = 0; i < m; i++) if (prefix[i]?.(v[i]) === false) return false;
 			if (rest !== void 0) {
 				for (let i = prefix.length; i < v.length; i++) if (!rest(v[i])) return false;
 				a.allItems = true;
@@ -1322,7 +1490,7 @@
 		};
 	}
 
-	// ../../packages/schema/src/compiler.ts
+	// ../../packages/schema/src/compile/compiler.ts
 	var RESTART = /* @__PURE__ */ Symbol("restart");
 	var Compiler = class {
 		r;
@@ -1453,8 +1621,8 @@
 			const lookup = this.dynamicLookup(name, (node, b) => this.check(node, b));
 			const scope = this.scope;
 			return (v) => {
-				for (let i = 0; i < scope.length; i++) {
-					const check = lookup(scope[i]);
+				for (const uri of scope) {
+					const check = lookup(uri);
 					if (check !== null) return check(v);
 				}
 				return fallback(v);
@@ -1495,7 +1663,7 @@
 				if (!isSchemaObject(node)) return void 0;
 				resolved.push(node);
 			}
-			const first = resolved[0].properties;
+			const first = resolved[0]?.properties;
 			if (!isSchemaObject(first)) return void 0;
 			for (const key of Object.keys(first)) {
 				const tags = resolved.map((s) => tagOf(s, key));
@@ -1719,8 +1887,8 @@
 			const lookup = this.dynamicLookup(name, (node, b) => this.annotating(node, b));
 			const scope = this.scope;
 			return (v, a) => {
-				for (let i = 0; i < scope.length; i++) {
-					const check = lookup(scope[i]);
+				for (const uri of scope) {
+					const check = lookup(uri);
 					if (check !== null) return check(v, a);
 				}
 				return fallback(v, a);
@@ -1823,6 +1991,8 @@
 		 * to pick the one to blame, and every branch would explain the same children again, exponentially in the depth.
 		 */
 		memo = void 0;
+		/** Stripped schema copies for `unevaluated*` checks, cached per node so `Compiler.annotatingCache` reuses them. */
+		strippedUnevaluated = /* @__PURE__ */ new WeakMap();
 		constructor(compiler2, schema) {
 			this.c = compiler2;
 			this.schema = schema;
@@ -1871,7 +2041,7 @@
 			if (Array.isArray(node.enum) && !enumCheck(node.enum)(v))
 				push("enum", `expected one of ${listValues(node.enum)}`);
 			if (Object.hasOwn(node, "const") && !constCheck(node.const)(v))
-				push("const", `expected ${JSON.stringify(node.const)}`);
+				push("const", `expected ${formatValue(node.const)}`);
 			if (typeof v === "string" && node.type !== "bytes") this.walkString(node, v, push);
 			if (v instanceof Uint8Array && node.type === "bytes") this.walkBytes(node, v, push);
 			if (typeof v === "number" || typeof v === "bigint") this.walkNumber(node, v, push);
@@ -1992,17 +2162,23 @@
 			if (typeof node.maxProperties === "number" && count > node.maxProperties) {
 				push("maxProperties", `expected at most ${node.maxProperties} properties`);
 			}
-			const dependencies = {
-				...(this.c.draft === "7" || !isSchemaObject(node.dependentRequired) ? {} : node.dependentRequired),
-				...(isSchemaObject(node.dependencies) ? node.dependencies : {}),
-			};
-			for (const [k, d] of Object.entries(dependencies)) {
-				if (!Object.hasOwn(v, k)) continue;
-				if (!Array.isArray(d)) this.walk(d, b, v, path, out);
-				else
-					for (const r of d)
+			if (this.c.draft !== "7" && isSchemaObject(node.dependentRequired)) {
+				for (const [k, list] of Object.entries(node.dependentRequired)) {
+					if (!Object.hasOwn(v, k) || !Array.isArray(list)) continue;
+					for (const r of list)
 						if (!Object.hasOwn(v, r))
 							push("dependentRequired", `required when ${k} is present`, pointer(path, r));
+				}
+			}
+			if (isSchemaObject(node.dependencies)) {
+				for (const [k, d] of Object.entries(node.dependencies)) {
+					if (!Object.hasOwn(v, k)) continue;
+					if (!Array.isArray(d)) this.walk(d, b, v, path, out);
+					else
+						for (const r of d)
+							if (!Object.hasOwn(v, r))
+								push("dependentRequired", `required when ${k} is present`, pointer(path, r));
+				}
 			}
 			if (this.c.draft !== "7" && isSchemaObject(node.dependentSchemas)) {
 				for (const [k, s] of Object.entries(node.dependentSchemas))
@@ -2068,7 +2244,7 @@
 				const better =
 					best === void 0 ||
 					declared > best.declared ||
-					(declared === best.declared && errors[0].path.length > best.errors[0].path.length);
+					(declared === best.declared && (errors[0]?.path.length ?? 0) > (best.errors[0]?.path.length ?? 0));
 				if (better) best = { errors, declared };
 			}
 			out.push(...(best?.errors ?? [{ path, keyword, message: "matches no alternative" }]));
@@ -2097,12 +2273,13 @@
 			return void 0;
 		}
 		walkUnevaluated(node, b, v, path, out) {
-			const {
-				unevaluatedProperties: unevaluatedProperties2,
-				unevaluatedItems: unevaluatedItems2,
-				$id: _id,
-				...rest
-			} = node;
+			let rest = this.strippedUnevaluated.get(node);
+			if (rest === void 0) {
+				const { unevaluatedProperties: _props, unevaluatedItems: _items, $id: _id, ...copy } = node;
+				rest = copy;
+				this.strippedUnevaluated.set(node, rest);
+			}
+			const { unevaluatedProperties: unevaluatedProperties2, unevaluatedItems: unevaluatedItems2 } = node;
 			const a = newAnnotations();
 			this.c.annotating(rest, b)(v, a);
 			if (isObject(v) && unevaluatedProperties2 !== void 0 && !a.allProps) {
@@ -2125,9 +2302,32 @@
 	};
 	var LISTED_VALUES = 20;
 	function listValues(values) {
-		if (values.length <= LISTED_VALUES) return JSON.stringify(values);
-		const listed = JSON.stringify(values.slice(0, LISTED_VALUES));
+		if (values.length <= LISTED_VALUES) return formatValue(values);
+		const listed = formatValue(values.slice(0, LISTED_VALUES));
 		return `${listed.slice(0, -1)}, ... and ${values.length - LISTED_VALUES} more]`;
+	}
+	function formatValue(value, seen = /* @__PURE__ */ new Set()) {
+		if (typeof value === "bigint") return `${value}n`;
+		if (value === null || typeof value !== "object") {
+			const encoded = JSON.stringify(value);
+			return encoded === void 0 ? String(value) : encoded;
+		}
+		if (seen.has(value)) return "[Circular]";
+		if (value instanceof Uint8Array) return `Uint8Array(${value.length})`;
+		seen.add(value);
+		try {
+			if (Array.isArray(value)) {
+				return `[${value.map((item) => (item === void 0 ? "null" : formatValue(item, seen))).join(",")}]`;
+			}
+			const entries2 = [];
+			for (const [k, v] of Object.entries(value)) {
+				if (v === void 0) continue;
+				entries2.push(`${JSON.stringify(k)}:${formatValue(v, seen)}`);
+			}
+			return `{${entries2.join(",")}}`;
+		} finally {
+			seen.delete(value);
+		}
 	}
 	function containsMessage(min, max) {
 		if (max === Number.POSITIVE_INFINITY) return `expected at least ${min} matching ${min === 1 ? "item" : "items"}`;
@@ -2221,7 +2421,7 @@
 		}
 	}
 
-	// ../../packages/chord/src/contracts/schema.ts
+	// ../../packages/chord/src/contracts/schema/constructors.ts
 	function str2(options = {}) {
 		const pattern = options.pattern === void 0 ? {} : { pattern: options.pattern };
 		return str({
@@ -2349,7 +2549,7 @@
 		});
 	}
 
-	// plugins/host-bridge/controls.ts
+	// plugins/host-bridge/page/controls.ts
 	var TitlebarControls = class {
 		#report;
 		/** Where the app's pointer is, while it is in the titlebar area, and the number the app gave it. */
@@ -2391,6 +2591,7 @@
 	};
 	var INTERACTIVE = [
 		":any-link",
+		// css pseudo-class selector text, not a type
 		"button",
 		"input",
 		"textarea",
@@ -2507,7 +2708,7 @@
 		return { x, y, width: Math.ceil(right) - x, height: Math.ceil(bottom) - y };
 	}
 
-	// plugins/host-bridge/links.ts
+	// plugins/host-bridge/page/links.ts
 	var HostLinks = class {
 		/** The link base, without a trailing `/`; `undefined` while none is given. */
 		#base;
@@ -2565,7 +2766,7 @@
 		history.replaceState(null, "", path);
 	}
 
-	// plugins/host-bridge/route.ts
+	// plugins/host-bridge/page/route.ts
 	var PageRoute = class {
 		#report;
 		/** The key reported last: a change that keeps it in its entry (a `replaceState` of the same address) is none. */
@@ -2620,7 +2821,7 @@
 		return location.pathname + location.search;
 	}
 
-	// plugins/host-bridge/safe-areas.ts
+	// plugins/host-bridge/page/safe-areas.ts
 	var PROPERTIES = [
 		["--safe-area-inset-top", (areas) => areas.insets.top],
 		["--safe-area-inset-right", (areas) => areas.insets.right],

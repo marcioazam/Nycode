@@ -3,14 +3,14 @@
 import { type Context, defineTable, type FacetHost, type P3Principal, PluginError, str } from "@nycode/p3/v1";
 import { Secrets } from "./contract.server.ts";
 import { messages } from "./messages.ts";
-import { openValue, SECRET_KEY_BYTES, type SecretBinding, sealValue } from "./sealed-value.ts";
+import { openValue, SECRET_KEY_BYTES, type SecretBinding, sealValue } from "./vault/sealed-value.ts";
 import {
 	type SecretVaultBackend,
 	type SecretVaultBackendMap,
 	SecretVaultBackends,
 	sanitizeSecretVaultError,
 	secretVaultError,
-} from "./vaults.ts";
+} from "./vault/vaults.ts";
 
 const Entries = defineTable("secrets.entries", {
 	version: 1,

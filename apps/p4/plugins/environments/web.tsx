@@ -4,7 +4,7 @@
 
 import { defineFacet, Translations } from "@earendil-works/p4/v1";
 import { BuildIcon, ComputerIcon, interfaceHeading, thingPage } from "@earendil-works/p4/v1/web";
-import { MachineV1, ThisDevice } from "./contract.ts";
+import { MachineV1, ThisDevice } from "./contract/contract.ts";
 import { messages } from "./messages.ts";
 
 export default defineFacet((_host, self) => {

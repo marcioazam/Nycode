@@ -529,8 +529,8 @@ import { defineFacet, Translations } from "@earendil-works/p4/v1";
 import { DescriptionIcon, thingPage } from "@earendil-works/p4/v1/web";
 import { NotesKind } from "./contract.ts";
 import { messages } from "./messages.ts";
-import { NotesSettings } from "./notes-settings.tsx";
-import { NotesView } from "./notes-view.tsx";
+import { NotesSettings } from "./page/notes-settings.tsx";
+import { NotesView } from "./page/notes-view.tsx";
 
 export default defineFacet((_host, self) => {
   thingPage(self, NotesKind, {
@@ -546,12 +546,12 @@ export default defineFacet((_host, self) => {
 ### `notes-view.tsx`
 
 ```tsx
-// notes/notes-view.tsx
+// notes/page/notes-view.tsx
 import { withTicks } from "@earendil-works/p4/v1";
 import { type ThingViewProps, useAction, useAgentName, useMessages, useWatch } from "@earendil-works/p4/v1/web";
 import { memo, useMemo, useState } from "react";
-import type { Author, Note, NotesKind } from "./contract.ts";
-import { messages } from "./messages.ts";
+import type { Author, Note, NotesKind } from "../contract.ts";
+import { messages } from "../messages.ts";
 
 /** The notebook: its notes for a reader, with an add box and each note's Edit and Delete for a writer. */
 export function NotesView({ ref }: ThingViewProps<typeof NotesKind>) {
@@ -650,12 +650,12 @@ function AddNote({ onAdd }: { onAdd: (text: string) => void }) {
 The Settings part: the order, which a caller with Write changes.
 
 ```tsx
-// notes/notes-settings.tsx
+// notes/page/notes-settings.tsx
 import { withTicks } from "@earendil-works/p4/v1";
 import { type ThingViewProps, useAction, useMessages, useWatch } from "@earendil-works/p4/v1/web";
 import { useId } from "react";
-import type { NotesKind, NotesOrder } from "./contract.ts";
-import { messages } from "./messages.ts";
+import type { NotesKind, NotesOrder } from "../contract.ts";
+import { messages } from "../messages.ts";
 
 /** The Settings part: the order, which a caller with Write changes. */
 export function NotesSettings({ ref }: ThingViewProps<typeof NotesKind>) {
@@ -834,3 +834,5 @@ leaves Family's list on his phone, and his open view shows "denied".
 | `HeldThing.granted.has(tick)` | which tools to offer: `granted` holds the ticks granted and the members they give |
 
 Next: [4 · Making things](04-making-things.md), where Anna and the agent make new notebooks.
+
+<!-- markdownlint-configure-file {"MD010": {"code_blocks": false}} -->

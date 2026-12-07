@@ -56,7 +56,7 @@ it("a note added leaves every other row's props as they were, its callbacks incl
 	};
 	modules["./page/texts/texts.ts"] = await load("../../things/page/texts/texts.ts", modules);
 	web.useAction = (await load("../../things/contract.web.ts", modules)).useAction;
-	const NotesView = (await load("../notes-view.tsx", modules)).NotesView as (props: unknown) => {
+	const NotesView = (await load("../page/notes-view.tsx", modules)).NotesView as (props: unknown) => {
 		props: { children: ({ type?: unknown; props: { children: RowElement[] } } | undefined)[] };
 	};
 	const note = { id: "a", text: "a", author: { kind: "server" }, at: 0 };
@@ -93,7 +93,7 @@ async function countedCopy(): Promise<{ readonly dir: string; remove(): Promise<
 	const plugin = fileURLToPath(new URL("../", import.meta.url));
 	// The plugin's files without its tests.
 	await cp(plugin, dir, { recursive: true, filter: (source) => relative(plugin, source).split(sep)[0] !== "test" });
-	const view = join(dir, "notes-view.tsx");
+	const view = join(dir, "page", "notes-view.tsx");
 	const source = await readFile(view, "utf8");
 	const anchor = "\tconst [editing, setEditing] = useState<string | undefined>(undefined);\n";
 	if (source.split(anchor).length !== 2) throw new Error("notes rows: NoteRow's anchor is not in notes-view.tsx once");

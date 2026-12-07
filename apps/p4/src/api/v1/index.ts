@@ -297,7 +297,7 @@ export {
 	Machines,
 	MachineV1,
 	ThisDevice,
-} from "../../../plugins/environments/contract.ts";
+} from "../../../plugins/environments/contract/contract.ts";
 export { NotesKind } from "../../../plugins/notes/contract.ts";
 // The providers plugin's contract (target §7, §14): the model provider interface, its built-in kinds, a model's summary
 // and the model lists.

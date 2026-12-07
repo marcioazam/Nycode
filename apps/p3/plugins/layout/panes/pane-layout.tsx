@@ -5,10 +5,10 @@
 // to the neighbour (`pane-chips.tsx`). Both forms show the same tree: what is opened on one shows on the other.
 
 import { useSyncExternalStore } from "react";
-import type { PaneLayoutProps } from "./contract.web.tsx";
+import type { PaneLayoutProps } from "../contract.web.tsx";
+import { activatePane, closePane, groupOf, groupsOf, panesOf } from "../tree.ts";
 import { PaneChips } from "./pane-chips.tsx";
 import { PaneSplits } from "./pane-splits.tsx";
-import { activatePane, closePane, groupOf, groupsOf, panesOf } from "./tree.ts";
 
 /** The layout: split and draggable from 48rem, one pane at a time under its chips on a phone. */
 export function PaneLayout(props: PaneLayoutProps) {

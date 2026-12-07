@@ -9,7 +9,7 @@ import {
 	PluginError,
 	type TableItem,
 } from "@nycode/p3/v1";
-import { messages } from "./messages.ts";
+import { messages } from "../messages.ts";
 
 /** Whether a vault can currently serve operations without disclosing a secret. */
 export type SecretVaultAvailability = "available" | "unavailable" | "user-action-required";

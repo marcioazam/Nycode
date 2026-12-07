@@ -76,7 +76,7 @@ words.
 | a tool | `<plugin>_<verb>`; in a plugin with several kinds the kind's noun (`skills_read`) | `plugins/notes/worker.ts:52` |
 | files | `kind.ts`, `store.ts`, `server.ts`, `worker.ts`, `web.tsx`, `messages.ts`, `<thing>-view.tsx`; a second concept after what it is | `kind-pattern.md`, section 1 |
 | a view's id | the kind's name while it has one view | `plugins/notes/web.tsx:17` |
-| a test hook | `data-<plugin>…` on the view's root (its mode) and on each control | `plugins/notes/notes-view.tsx:48` |
+| a test hook | `data-<plugin>…` on the view's root (its mode) and on each control | `plugins/notes/page/notes-view.tsx:48` |
 | a route | `/<plugin>/<what>` | `plugins/files/kind.ts:94` (`/files/download`) |
 | a contributing object | `<plugin>.<what>` | `plugins/files/transfers.ts:56` (`files.transfers`) |
 | a log or error text | starts with `<plugin>: ` | `plugins/notes/store.ts:178-180` |
@@ -100,3 +100,5 @@ conversation "view" against the pane "view"; p2's "workspace" (files and diffs) 
 workspace"; groupings (sidebar sections), shares, the org profile, the plugin registries (`ViewKinds`,
 `ArtifactKinds`). Lock ids must follow plugin names (`coding.bash`, `conversations.reach`, `locations.places`,
 `terminals.use` do not yet).
+
+<!-- markdownlint-configure-file {"MD038": false} -->

@@ -58,7 +58,7 @@ API) until p4 has a plugin that shows them.
 | the store, its tables and migrations | `target-api.md` §4, §23; `kind-pattern.md` §5; the rules: `chord-practices.md`, "Data" | `notes/store.ts:56-140`; a migration: `canvas/store.ts:63-81` |
 | lists and reads | `target-api.md` §14; `kind-pattern.md` §6; the rules: `chord-practices.md`, "Lists" | `notes/server.ts:72-143` |
 | the harness part and its tools | `target-api.md` §6; `kind-pattern.md` §8 | `notes/worker.ts:27-40` and the tools below it; a flag kind: `tools/worker.ts:17-25` |
-| the web facet in React: views, components, hooks, `data-*`, phone and desktop | `target-api.md` §5, §18; `kind-pattern.md` §9 | `notes/notes-view.tsx:24-178` (on Elanor, with `notes/notes.module.css`); components: `canvas/board-view.tsx` with `canvas/toolbar.tsx` |
+| the web facet in React: views, components, hooks, `data-*`, phone and desktop | `target-api.md` §5, §18; `kind-pattern.md` §9 | `notes/page/notes-view.tsx:24-178` (on Elanor, with `notes/page/notes.module.css`); components: `canvas/board-view.tsx` with `canvas/toolbar.tsx` |
 | messages and their test | `kind-pattern.md` §10 | `notes/messages.ts:11-36` |
 | errors and refusals | `kind-pattern.md` §11 | `notes/store.ts:142-145`; `files/places.ts` |
 | HTTP routes | `kind-pattern.md` §12 | `files/transfers.ts:54-67` (`serveTransfers`) |

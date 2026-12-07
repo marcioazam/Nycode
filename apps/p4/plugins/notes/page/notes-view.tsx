@@ -16,8 +16,8 @@ import {
 	useWatch,
 } from "@earendil-works/p4/v1/web";
 import { memo, useMemo, useState } from "react";
-import type { Author, Note, NotesKind } from "./contract.ts";
-import { messages } from "./messages.ts";
+import type { Author, Note, NotesKind } from "../contract.ts";
+import { messages } from "../messages.ts";
 import styles from "./notes.module.css";
 
 /** The notebook: its notes for a reader, with an add box and each note's Edit and Delete for a writer. */

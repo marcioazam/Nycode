@@ -975,3 +975,24 @@ ramo, com os ciclos 11 e 12 e os 3 alertas do CodeQL nos apps. Merge do #540 nes
   `entry-points.test.ts`; p3 no driver `browser.ts`; p2 já tinha `test/p2/dev/js-literal.ts`); a página do link de
   sign-in (código de produção) ganhou `scriptLiteral` local com teste (vermelho com `JSON.stringify`, verde depois); o
   regex de `build-release.test.ts` do p4 escapa todos os metacaracteres, como no p3.
+
+## Estrutura do repositório inteiro nos apps (2026-12-07)
+
+O gate do repositório (`structure_changed`) só olha arquivos mudados; o `structure.py` do repositório inteiro, só com
+arquivos versionados, ainda dava 26 achados, todos em código de app que o épico não tinha tocado. Decisão do dono
+(2026-12-07): dividir o que é TS e HTML e aceitar o resto.
+
+- Divididos: 7 páginas HTML de docs (`p2/docs/rooms-v3`, 6 em `p3/docs/archive`: estilo e script em arquivos ao lado,
+  capítulos em páginas, abas do `layouts/mocks` em duas páginas com `tabs.js`); 3 testes do p3 (`files/server`,
+  `harness/subagents`, `host-bridge/page`, mesmo número de casos e de asserções); diretórios `p3/plugins/layout`
+  (`panes/`), `p3/plugins/secrets` (`vault/`), `p4/plugins/environments` (`contract/`), `p4/plugins/notes` (`page/`) e
+  `p2/voice-server` (testes em `test/`; a imagem Docker fica igual). As facetas que o Chord acha pelo nome ficam na raiz
+  do plugin.
+- `host-bridge/test/fixture/stand-in.js` regenerado por `build.ts`: estava velho desde as divisões do `schema` neste
+  épico (`fixture.test.ts` falhava com "stand-in.js is stale").
+- Aceitos, com o motivo: `apps/p2-mac`, `apps/p3-mac` (Swift) e `apps/p3-windows` (C#), sem build nem teste local dessas
+  plataformas e com a decisão do dono sobre remover os apps legados em aberto; `stand-in.js` (gerado); a fixture de
+  `bench/suites` (repositório de tarefa do benchmark).
+- Testes do p3 nos plugins tocados: 214, 182 passam; as 14 falhas são `@earendil-works/design-tokens@0.1.2` sem
+  `./nycode.css` (já na base). p4 `environments` 45/45, `notes` + `bases` 40/41 (a mesma falha). `npm run check` = 0
+  em p2, p3 e p4. Testes de navegador pulados (sem Chromium).

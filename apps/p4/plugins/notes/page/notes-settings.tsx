@@ -4,8 +4,8 @@
 import { Dropdown, KeyValue, Stack, Text } from "@earendil-works/elanor-react";
 import { withTicks } from "@earendil-works/p4/v1";
 import { type ThingViewProps, useAction, useMessages, useWatch } from "@earendil-works/p4/v1/web";
-import type { NotesKind, NotesOrder } from "./contract.ts";
-import { messages } from "./messages.ts";
+import type { NotesKind, NotesOrder } from "../contract.ts";
+import { messages } from "../messages.ts";
 import styles from "./notes.module.css";
 
 /** The orders, in the order the Settings part offers them. */

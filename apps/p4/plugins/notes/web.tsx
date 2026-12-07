@@ -5,8 +5,8 @@ import { defineFacet, Translations } from "@earendil-works/p4/v1";
 import { DescriptionIcon, pluginTitle, thingPage } from "@earendil-works/p4/v1/web";
 import { NotesKind } from "./contract.ts";
 import { messages } from "./messages.ts";
-import { NotesSettings } from "./notes-settings.tsx";
-import { NotesView } from "./notes-view.tsx";
+import { NotesSettings } from "./page/notes-settings.tsx";
+import { NotesView } from "./page/notes-view.tsx";
 
 export default defineFacet((_host, self) => {
 	pluginTitle(self, { title: messages.message("plugin"), Icon: DescriptionIcon });

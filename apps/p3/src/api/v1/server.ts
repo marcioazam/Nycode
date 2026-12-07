@@ -65,7 +65,7 @@ export {
 	SecretVaultBackends,
 	type SecretVaultKey,
 	secretVaultError,
-} from "../../../plugins/secrets/vaults.ts";
+} from "../../../plugins/secrets/vault/vaults.ts";
 export * from "../../../plugins/sessions/contract.server.ts";
 // A session's worker as the server starts it: the sessions plugin's waker, and the backup's catch-up.
 export { SessionStart } from "../../../plugins/sessions/contract.ts";

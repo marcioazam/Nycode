@@ -92,7 +92,7 @@ export type { ConversationView, EntryRecord, LiveState } from "@nycode/durable";
 // page's one React DOM, which a web facet also imports as the host package `react-dom`.
 export { createPortal } from "react-dom";
 export { TopBarSlot, WorkspaceSwitcher } from "../../../plugins/chrome/contract.web.ts";
-export { useMachines } from "../../../plugins/environments/contract.web.ts";
+export { useMachines } from "../../../plugins/environments/contract/contract.web.ts";
 export {
 	activatePane,
 	closePanes,

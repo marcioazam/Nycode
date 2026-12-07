@@ -6,11 +6,11 @@
 
 import { CloseIcon, useMessages } from "@nycode/p3/v1/web";
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
-import type { Pane, PaneLayoutProps } from "./contract.web.tsx";
-import { messages } from "./messages.ts";
+import type { Pane, PaneLayoutProps } from "../contract.web.tsx";
+import { messages } from "../messages.ts";
+import { groupsOf, panesOf } from "../tree.ts";
 import styles from "./pane-chips.module.css";
 import { closeShownPane, showPane } from "./pane-layout.tsx";
-import { groupsOf, panesOf } from "./tree.ts";
 
 /** The phone's form of the layout. */
 export function PaneChips(props: PaneLayoutProps) {

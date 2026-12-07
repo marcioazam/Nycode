@@ -65,7 +65,7 @@ export {
 	machineAnswer,
 	machineAvailable,
 	machineTick,
-} from "../../../plugins/environments/contract.server.ts";
+} from "../../../plugins/environments/contract/contract.server.ts";
 // The providers plugin's model definitions by kind: where a model provider kind defines its models (target §7).
 export { type ModelDefinitionSource, ModelDefinitions } from "../../../plugins/providers/contract/contract.server.ts";
 // Whether a model provider list offers a model: the things layer's `model` requirement, the sessions plugin's choices.

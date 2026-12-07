@@ -1,7 +1,7 @@
 // Seals a secret at rest and authenticates its association with one owner, token, vault, key and revision.
 
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { MAX_SECRET_VALUE_BYTES } from "./contract.server.ts";
+import { MAX_SECRET_VALUE_BYTES } from "../contract.server.ts";
 import { secretVaultError } from "./vaults.ts";
 
 /** AES-256 key length in bytes. */

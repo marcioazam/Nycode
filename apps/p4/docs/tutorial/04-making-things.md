@@ -241,7 +241,8 @@ import { defineFacet, Translations } from "@earendil-works/p4/v1";
 import { DescriptionIcon, pluginTitle, thingPage } from "@earendil-works/p4/v1/web";
 import { NotesKind } from "./contract.ts";
 import { messages } from "./messages.ts";
-import { NotesSettings, NotesView } from "./notes-view.tsx";
+import { NotesSettings } from "./page/notes-settings.tsx";
+import { NotesView } from "./page/notes-view.tsx";
 
 export default defineFacet((_host, self) => {
   pluginTitle(self, { title: messages.message("plugin"), Icon: DescriptionIcon });   // new: the add dialog's heading
@@ -377,3 +378,5 @@ sequenceDiagram
 | the maker's ticks | the maker holds every tick that fits it, as editable rows |
 
 Next: [5 · Workspaces](05-workspaces.md), where Groceries in Family is seen from the sessions below it.
+
+<!-- markdownlint-configure-file {"MD029": false} -->

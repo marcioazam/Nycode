@@ -4,7 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { FILE_VAULT } from "./contract.server.ts";
+import { FILE_VAULT } from "../contract.server.ts";
 import { SECRET_KEY_BYTES } from "./sealed-value.ts";
 import { type SecretVaultBackend, secretVaultError } from "./vaults.ts";
 

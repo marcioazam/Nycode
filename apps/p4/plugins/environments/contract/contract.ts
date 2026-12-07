@@ -8,7 +8,7 @@
 // agents may work there. Data only: every facet imports it, and `/v1` promises it.
 
 import { arr, bool, defineInterface, defineThing, obj, oneOf, remote, Server, str } from "@earendil-works/p4/v1";
-import { messages } from "./messages.ts";
+import { messages } from "../messages.ts";
 
 /** Whether a machine can be used now. */
 export const MachineStatus = oneOf("ready", "unavailable");

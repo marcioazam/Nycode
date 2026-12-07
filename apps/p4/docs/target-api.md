@@ -652,7 +652,7 @@ kinds implement; each implementing kind is an ordinary kind (section 3), its con
 with its own (things-decisions 184).
 
 ```ts
-// environments/contract.ts: the interface (promised through /v1 for a built-in one, as built-in kinds are)
+// environments/contract/contract.ts: the interface (promised through /v1 for a built-in one, as built-in kinds are)
 export const MachineV1 = defineInterface("environments.machine", {
   version: 1,
   state:   { status: oneOf("ready", "unavailable") },                // plain: everyone let in sees it

@@ -516,7 +516,7 @@ const LOCAL: readonly Mutation[] = [
 	},
 	{
 		rule: "ERNDL-1271 moved-in: a note's row renders only when its note or the writer changes (memo)",
-		file: "plugins/notes/notes-view.tsx",
+		file: "plugins/notes/page/notes-view.tsx",
 		find: "const NoteRow = memo(function NoteRow({",
 		replace: "const NoteRow = (function NoteRow({",
 		tests: [HOOKS.rows],
@@ -524,7 +524,7 @@ const LOCAL: readonly Mutation[] = [
 	},
 	{
 		rule: "ERNDL-1271 moved-in: a row's edit callback stays while the writer and run stay",
-		file: "plugins/notes/notes-view.tsx",
+		file: "plugins/notes/page/notes-view.tsx",
 		find: "\t\t[write, run],\n\t);",
 		replace: "\t\t[write, run, list],\n\t);",
 		tests: [HOOKS.rows],

@@ -6,10 +6,10 @@
 // start location and `requires`, a move, the machine picker (`Machines`) and later Files and Terminals ask it.
 
 import { type Caller, type Context, forbidden, type Reference } from "@earendil-works/p4/v1";
-import type { Things } from "../things/contract.server.ts";
-import { callerKeyOf } from "../things/contract.ts";
+import type { Things } from "../../things/contract.server.ts";
+import { callerKeyOf } from "../../things/contract.ts";
+import { messages } from "../messages.ts";
 import { MachineV1 } from "./contract.ts";
-import { messages } from "./messages.ts";
 
 /** A caller's answer on a machine in a workspace, as the things layer gives it: absent when it gets nothing there. */
 export type MachineAnswer = { readonly ticks: readonly string[] } | undefined;

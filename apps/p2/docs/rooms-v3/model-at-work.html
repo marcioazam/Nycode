@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rooms, the simple way: thirteen use cases</title>
+<link rel="stylesheet" href="style.css">
+
+
+</head>
+<body><div class="book">
+<div class="inner">
+<section class="chapter" id="presence"><header class="opener"><div class="numeral">XI</div><h2>Cursors and Presence</h2><p class="lede">Latest values, never in the sequence, and N² once rooms get large.</p></header>
+<p class="dropcap">People see names appear as views connect, cursors moving on the same board, and highlights of others&#39; selections.
+Cursors are motion and go as events, about 20 per second; selections are latest values a joiner must see and go as
+peer state. Peer state is Chord state, which a passive receiver gets about twice per round trip, folded: right for a
+selection, too coarse for a cursor (Opus, cross-review). A departure removes the peer&#39;s state; nothing is journaled. Committing something (pinning an object) is an input; a
+selection is not.</p>
+<pre><code>pad.<span class="tk-f">addEventListener</span>(<span class="tk-s">"pointermove"</span>, (e) =&gt; room.<span class="tk-f">emit</span>({ cursor: <span class="tk-f">normalised</span>(e) }));      <span class="tk-c">// motion: events</span>
+pad.<span class="tk-f">addEventListener</span>(<span class="tk-s">"click"</span>, (e) =&gt; room.<span class="tk-f">setMine</span>({ selection: e.target.dataset.id ?? <span class="tk-k">null</span> }));   <span class="tk-c">// latest value</span>
+room.<span class="tk-f">onEvent</span>(({ <span class="tk-k">from</span>, value }) =&gt; <span class="tk-f">moveCursor</span>(<span class="tk-k">from</span>, value.cursor));
+room.<span class="tk-f">onPeerState</span>((id, value) =&gt; <span class="tk-f">paintSelection</span>(id, value?.selection));
+room.<span class="tk-f">onPeers</span>((peers) =&gt; { people.textContent = peers.<span class="tk-f">map</span>((p) =&gt; p.name).<span class="tk-f">join</span>(<span class="tk-s">", "</span>); });</code></pre>
+<p><strong>Numbers:</strong> ten peers at 20 updates per second are about 2,000 deliveries per second (all-to-all), about 300 KB/s;
+two peers about 12 KB/s. <strong>Verdict: works well</strong> for small rooms. Open: whether read-only guests may publish a cursor,
+and which ID is the public one (today a link ID, while the reconnectable editor ID is another).</p>
+</section>
+
+<section class="chapter" id="agent"><header class="opener"><div class="numeral">XII</div><h2>The Agent</h2><p class="lede">Five different operations, and one honest limit.</p></header>
+<p class="dropcap">The agent reads, sends inputs, replaces the state, merges, and asks questions. They are not five spellings of one
+thing:</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>What happens</th>
+<th>Time at 200 ms</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>read</strong>, a view open</td>
+<td>the server asks a caught-up writer for a checkpoint at the current head</td>
+<td>one view round trip, ~200 ms</td>
+</tr>
+<tr>
+<td><strong>read</strong>, no view</td>
+<td>the last checkpoint plus the raw inputs since it, labelled with both numbers; current if the tail holds only built-ins</td>
+<td>server only</td>
+</tr>
+<tr>
+<td><strong>input</strong></td>
+<td>an input by name, args checked against its schema, from <code>&quot;agent&quot;</code>; the game may still reject it as a no-op</td>
+<td>server only to sequence</td>
+</tr>
+<tr>
+<td><strong>update</strong></td>
+<td>the value becomes a new checkpoint in a new epoch; old-epoch inputs are refused; works with no view</td>
+<td>server only</td>
+</tr>
+<tr>
+<td><strong>merge</strong></td>
+<td>the built-in <code>$merge</code>, applied by the server itself when the tail holds no custom input</td>
+<td>server only</td>
+</tr>
+<tr>
+<td><strong>question</strong></td>
+<td>one view answers (&quot;what is under this region?&quot;); <code>uncertain</code> if it leaves</td>
+<td>one view round trip, ~200 ms</td>
+</tr>
+</tbody></table>
+<p>The agent&#39;s tool runs on the session&#39;s worker, next to the server, so only the view&#39;s round trip counts (Astra,
+cross-review).</p>
+<p>The limit: a server that never runs the sketch cannot hand the agent the current computed state when no view runs
+it. Astra put it as &quot;pick three of four&quot;: arbitrary derived state, a server that never runs application logic, no
+live view, and an immediate fresh read. Sketches choose the first three and label reads; data kept with built-ins gets
+the fourth for free, and data with custom rules that needs it is a plugin. <strong>Verdict: works with caveats</strong> until the read results, reset fences, agent
+request identities and a question catalogue with schemas are specified.</p>
+</section>
+
+<section class="chapter" id="guests"><header class="opener"><div class="numeral">XIII</div><h2>Read-Only Guests</h2><p class="lede">Watching is cheap and safe; hiding anything is impossible.</p></header>
+<p class="dropcap">A guest sees the same board and motion as the players and cannot move. A late guest gets the checkpoint and the tail
+and renders once it has a coherent prefix. Re-enabling a button in developer tools changes nothing: the server
+refuses the input. Revoking the share closes the guest&#39;s frame link; the game continues. Guests never pin history:
+retention is checkpoint plus tail, not &quot;keep everything until the slowest viewer catches up&quot;.</p>
+<p>&quot;Read-only&quot; is an access rule, not secrecy: every view receives every input and the whole state. Hidden cards, a
+robot&#39;s token or a private answer cannot be protected by a sketch. <strong>Numbers:</strong> an input reaches a guest in about
+200 ms; 20 guests at 100 inputs per second of 200 bytes cost about 400 KB/s. <strong>Verdict: works well</strong> for public state;
+<strong>needs a plugin</strong> for hidden information or anti-cheat.</p>
+</section>
+
+<section class="chapter" id="failures"><header class="opener"><div class="numeral">XIV</div><h2>When Things Break</h2><p class="lede">Reconnects, frozen phones, restarts, code edits and drift, one at a time.</p></header>
+<ul>
+<li><strong>A lost reply.</strong> Alice&#39;s input is sequenced as #80, her link drops before the answer. On rejoin the kit resends the
+same input identity, and deduplication must answer with #80, not append a second one. A watermark alone cannot map
+every older resend to its number: the receipts need persisting.</li>
+<li><strong>A frozen phone.</strong> Everyone else goes on. The phone&#39;s presence disappears when its link closes (Chord pings after
+15 s of silence and closes at 30 s), not when the screen locks. It is never the reason a match stalls.</li>
+<li><strong>A server restart.</strong> All views reconnect and get the saved checkpoint and tail. Inputs sequenced since the last
+save are lost and the views rewind by that much; the model does not yet name the save interval or show a &quot;saved
+through&quot; number.</li>
+<li><strong>The agent edits the HTML mid-session.</strong> The pane replaces the frame. Version 2 must not fold a version 1 sequence,
+and an old frame elsewhere must stop submitting. Changing rendering only, changing rules compatibly, and starting a
+new model are three different things the agent has to say; a migration of the checkpoint is needed for the third.</li>
+<li><strong>Drift.</strong> Compare hashes only at the same version, epoch and number. Refolding from a good checkpoint repairs a
+missed delivery; it cannot repair a nondeterministic <code>apply</code> or a bad checkpoint everyone trusts. The person needs to
+see &quot;out of sync&quot;, not a silent loop.</li>
+</ul>
+<p><strong>Verdict: works with caveats.</strong> Ordinary reconnects and frozen phones fit well; restart durability, version
+changes and repair need explicit protocols and visible states (connecting, catching up, incompatible version, reset,
+budget refused, out of sync).</p>
+</section>
+
+<section class="chapter" id="plugins"><header class="opener"><div class="numeral">XV</div><h2>Where Sketches Stop</h2><p class="lede">The son&#39;s robot, secrets, and rules that must hold with nobody watching.</p></header>
+<p class="dropcap">A sketch can show a robot plan; pressing a real motor button must be a command to a trusted owner of the device. A
+motor call inside <code>apply</code> would run in every view, again on every replay and every join. Exactly-once sequencing does
+not make a physical effect happen once. Closing every view must not remove speed limits, authentication or an
+emergency stop, and a frozen phone must never be the stop mechanism.</p>
+<p>The plugin version: the view sends a typed command to the plugin&#39;s server object, which owns the device connection,
+checks limits, records the intent, drives the device and reports &quot;accepted&quot;, &quot;rejected&quot;, &quot;done&quot; or &quot;outcome unknown&quot;
+as state. Credentials stay with that object, never in HTML, inputs, peer state or a checkpoint. The same holds without
+hardware for timers, spending limits, protected game rules, audits and authorization.</p>
+<p><strong>How a sketch grows into a plugin:</strong> keep the rendering; move validation, state transitions and effects into the
+plugin&#39;s object; replace sequenced inputs with typed command methods; expose state and events back to the view. One
+authority, never the same rule in both the reducer and the plugin. How a sandboxed sketch reaches a plugin&#39;s objects
+is not designed yet.</p>
+</section>
+
+<section class="chapter epilogue" id="what-the-model-needs"><header class="opener"><div class="numeral">∴</div><h2>What the Model Needs</h2><p class="lede">The changes the use cases found, in order of importance, and the decisions for the owner.</p></header>
+<p class="dropcap">The core holds across all thirteen cases: the server orders, every view folds, checkpoints by numbers, cursors and
+motion beside the sequence. Before building, the model needs these changes; the use cases that need each are in
+brackets.</p>
+<ol>
+<li><strong>Identity, three kinds.</strong> <code>from</code> is the editor ID (the frame), kept across reconnects, and <code>room.me === from</code>;
+<code>meta.person</code> is the authenticated principal (the owner or a guest grant, with a role); a game&#39;s <strong>seat</strong> is its own
+state, claimed and recovered explicitly, since two of the owner&#39;s devices are one person (Sol). The editor map is
+persisted. [Connect Four, Pong, RTS, poll, presence, failures]</li>
+<li><strong>Outcomes, validation, status.</strong> <code>apply</code> may return a reason; a submit resolves <code>{ seq, result }</code> after the local
+apply (a local result, not a durable one); a throwing <code>apply</code> is a no-op everywhere; the kit checks <code>args</code> in every view before <code>apply</code> (the server
+checks only the agent&#39;s inputs); a room status: connecting, catching up, incompatible version, reset, out of sync,
+budget refused. [Connect Four, glyph, whiteboard, poll, agent, guests, failures]</li>
+<li><strong>Durability and dedupe.</strong> A named save interval; accepted versus saved progress; checkpoint, tail, epoch, version
+and per-editor marks saved together; a reconnecting kit finds its own input by <code>from</code> and counter, and a checkpoint
+carries the marks, so a lost reply resolves without a receipt table; agent tool calls get a request ID.
+[Connect Four, family list, poll, agent, failures]</li>
+<li><strong>Checkpoint production and size.</strong> Cadence by tail size relative to the checkpoint, by count or by time (the idle
+rule only for small states); a fallback producer when the preferred one is frozen; a reference, not the value, to
+current views; whether a checkpoint may exceed the view-state limit with a projection as the view&#39;s state; a
+refused checkpoint visible to person and agent. [RTS, whiteboard, family list, agent, failures]</li>
+<li><strong>View assets.</strong> Read-only files of the session a frame fetches by URL, as it fetches its HTML, for large reference
+data (a font master) that should not live in the room&#39;s state, its checkpoints and every joiner&#39;s snapshot. [glyph,
+whiteboard backgrounds, RTS maps]</li>
+<li><strong>Server-applied built-ins.</strong> Precisely defined <code>set</code>, <code>delete</code>, <code>merge</code>, list append and remove, and a conditional
+<code>deleteIf</code>/<code>setIf</code> (compare-and-set on one path), applied by the server while the tail has no custom input; the
+agent reads and writes by path through the view tool; <code>view update</code> takes an expected epoch or head; <code>at</code> never
+decreases and <code>seq</code> keeps rising across epochs. [glyph, family list, agent, simple boards]</li>
+<li><strong>A persisted input catalogue.</strong> Names, descriptions and schemas per opening and version, posted by the kit, stored
+by the server, for the agent&#39;s inputs with no view open. [family list, agent, Connect Four]</li>
+<li><strong>Versions and migration.</strong> <code>view update</code> carries the new version; a <code>migrate(value, fromVersion)</code> hook in the
+first newer writer; frames of the old version fenced. [RTS, failures, glyph, agent]</li>
+<li><strong>The read contract.</strong> <code>{ value, seq, head, epoch, version, fresh or stale, saved }</code>, a timeout and another writer as
+fallback, projections of large states. [Connect Four, RTS, family list, agent]</li>
+<li><strong>Opt-in sequenced presence.</strong> <code>$joined</code>/<code>$left</code> appended by the server at its own observation, so every view
+applies them at the same number. [RTS, Connect Four, Pong]</li>
+<li><strong>Drift detection.</strong> Hashes at fixed multiples of <code>seq</code>, compared at the same version, epoch and number, in a
+kit-owned slot, throttled in large rooms; a visible notice; a lint of <code>apply</code> sources. [RTS, poll, failures]</li>
+<li><strong>Permissions and trust.</strong> Whether read-only peers may publish peer state; a scoped &quot;may submit these inputs&quot;
+right (vote-only guests); any writer&#39;s checkpoint is trusted, documented. [poll, presence, guests]</li>
+<li><strong>Questions as a catalogue</strong> with description, args schema, which view answers, and the shape of <code>uncertain</code>.
+[RTS, glyph, whiteboard, agent]</li>
+<li><strong>Agent wake-up:</strong> wait for inputs after a number instead of polling. [Connect Four, RTS, family list]</li>
+<li><strong>Kit conveniences:</strong> <code>room.pending</code>; one <code>onState</code> after a catch-up; a plain-mutation mode for simulations
+(measure a 1500-unit step first). [Pong, Connect Four, RTS, glyph, whiteboard]</li>
+<li><strong>Guidance:</strong> events for motion, peer state for latest values; event payloads named <code>value</code> (today <code>data</code>).</li>
+<li><strong>View lifecycle:</strong> the page&#39;s old <code>setState</code> fenced for room views; library save and load capture checkpoint,
+tail and version. [glyph, whiteboard, family list]</li>
+<li><strong>Text service:</strong> carets as peer state, a fresh text read, the composition fix, edit refusals reported. [notes]</li>
+<li><strong>A plugin path for sketches:</strong> an authenticated way for a sandboxed view to call a plugin&#39;s typed methods.
+[robot, and any sketch that outgrows itself]</li>
+</ol>
+<h3 id="decisions-for-the-owner">Decisions for the owner</h3>
+<ul>
+<li><strong>Build the sequenced room</strong> as the generic sketch room, replacing v1&#39;s live and log kinds and dropping v2.</li>
+<li><strong>Server-applied built-ins</strong> (Opus) or a <strong>separate server-owned document kind</strong> (Astra) for data the agent
+maintains alone, like the family list.</li>
+<li><strong>Identity:</strong> <code>from</code> (the frame) and <code>person</code> (the principal), with seats left to each game.</li>
+<li><strong>Checkpoint trust:</strong> any writer (simple; a modified client can lie) or only the owner&#39;s views (safer; stalls when
+the owner is away).</li>
+</ul>
+</section>
+
+<section class="chapter appendix" id="verdicts-at-a-glance"><header class="opener"><div class="numeral">A</div><h2>Verdicts at a Glance</h2></header>
+<table>
+<thead>
+<tr>
+<th>Use case</th>
+<th>Verdict</th>
+<th>What it needs or where it stops</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Connect Four</td>
+<td>works well</td>
+<td>seats; no-op feedback; agent waiting</td>
+</tr>
+<tr>
+<td>Pong (hybrid)</td>
+<td>works with caveats</td>
+<td>corrections up to 120 px; own prediction; seats; code fixes</td>
+</tr>
+<tr>
+<td>RTS</td>
+<td>works well</td>
+<td>per-turn inputs as in Age of Empires; seats across reloads, migration, a cheap draft</td>
+</tr>
+<tr>
+<td>Glyph editor</td>
+<td>works well</td>
+<td>path-level built-ins, path reads, a conditional delete, view assets for the base master</td>
+</tr>
+<tr>
+<td>Whiteboard</td>
+<td>works with caveats</td>
+<td>checkpoint size limit, ~150 strokes</td>
+</tr>
+<tr>
+<td>Family list</td>
+<td>works well with built-ins</td>
+<td>custom rules need a view; built-ins need precise semantics</td>
+</tr>
+<tr>
+<td>Meetup poll</td>
+<td>caveats / plugin</td>
+<td>vote rights, identity, checkpoint trust, hash cadence</td>
+</tr>
+<tr>
+<td>Shared notes</td>
+<td>works well after a fix</td>
+<td>the composition bug; caret facet for the text service</td>
+</tr>
+<tr>
+<td>Cursors, presence</td>
+<td>works well</td>
+<td>read-only peer state, public ID</td>
+</tr>
+<tr>
+<td>The agent</td>
+<td>works with caveats</td>
+<td>read freshness, reset fences, catalogue, waiting</td>
+</tr>
+<tr>
+<td>Read-only guests</td>
+<td>works well / plugin</td>
+<td>no hidden information in sketches</td>
+</tr>
+<tr>
+<td>Failures</td>
+<td>works with caveats</td>
+<td>receipts, save interval, versions, visible states</td>
+</tr>
+<tr>
+<td>Robot, secrets</td>
+<td>plugin</td>
+<td>effects and secrets never in a sketch</td>
+</tr>
+</tbody></table>
+<h3 id="numbers">Numbers</h3>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Estimate</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Tap to every view</td>
+<td>about one round trip; A to B about (R_A + R_B)/2</td>
+</tr>
+<tr>
+<td>Server per input</td>
+<td>~0.19 ms single (an isolated approximation of v1&#39;s publish path, without validation, fan-out or storage)</td>
+</tr>
+<tr>
+<td>Agent read with a view</td>
+<td>~200 ms (one view round trip; the tool runs next to the server)</td>
+</tr>
+<tr>
+<td>Joiner</td>
+<td>one checkpoint plus up to ~200 inputs; RTS ~1 s on a phone</td>
+</tr>
+<tr>
+<td>Checkpoint</td>
+<td>Connect Four 250 B, glyph 6-10 KB, RTS 60 KB, limit 256 Ki characters</td>
+</tr>
+<tr>
+<td>Cursors</td>
+<td>N² × rate: 10 peers at 20/s ≈ 2,000 deliveries/s</td>
+</tr>
+</tbody></table>
+</section>
+
+<p class="colophon">Rooms v3 use cases · third edition · 2026-11-11 · p3 session 8b6ab5cc with Opus, Astra and Sol</p>
+</div></div>
+<script src="script.js"></script>
+</body></html>
