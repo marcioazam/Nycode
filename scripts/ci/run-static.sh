@@ -5,8 +5,8 @@
 # Every step runs; the exit code is non-zero if any failed.
 # Modes: (none) = full gate; "mutation" = informational mutmut run on changed .py files;
 # "mutation-ts" = informational StrykerJS run on the permission guard and the completion gate (never fails;
-# STRYKER_MUTATE=<glob,...> narrows the mutated files, relative to packages/coding-agent; STRYKER_TIMEOUT_S, default
-# 900, bounds the run: the whole default scope has ~10.6k mutants and needs far more, so narrow it, e.g.
+# STRYKER_MUTATE=<glob,...> narrows the mutated files, relative to packages/coding-agent; STRYKER_REPORT=<path> keeps
+# a copy of the JSON report there; STRYKER_TIMEOUT_S, default 900, bounds the run: the whole default scope has ~10.6k mutants and needs far more, so narrow it, e.g.
 # STRYKER_MUTATE=src/extensions/completion-gate/index.ts).
 # Env: BASE_SHA (see changed-files.sh), RUNNER_TEMP, CI.
 set -uo pipefail
@@ -283,6 +283,7 @@ mutation_ts() {
     echo "::warning title=mutation-ts::no report produced or jq missing; not measured"
     return 0
   fi
+  [ -z "${STRYKER_REPORT:-}" ] || cp -- "$json" "$STRYKER_REPORT"
   killed=$(jq '[.files[].mutants[].status | select(. == "Killed" or . == "Timeout")] | length' "$json")
   undetected=$(jq '[.files[].mutants[].status | select(. == "Survived" or . == "NoCoverage")] | length' "$json")
   if [ $((killed + undetected)) -eq 0 ]; then
