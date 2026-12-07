@@ -155,6 +155,7 @@
 
 ### Fixed
 
+- The permission guard resolves the real paths of its fixed protected places once per Bash command instead of once per write target, so a 256 KB command naming tens of thousands of targets is judged about 6x faster (it took up to 8 s on CI runners).
 - A background session whose Unix socket path exceeds the platform limit now fails to start with a clear error instead of hanging on Node 22, where libuv bound a truncated path.
 - The session selector no longer lets Enter open a session whose deletion is still in flight, nor a second delete or rename race it: rows with a pending async deletion ignore select, rename and delete until it settles
 - Shell words pasted or copied by the interactive mode are single-quoted when they start with `~`, which a POSIX shell would expand (`~`, `~user`) instead of taking literally

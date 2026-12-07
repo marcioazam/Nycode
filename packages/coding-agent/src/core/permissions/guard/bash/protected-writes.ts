@@ -4,7 +4,13 @@
 // `Write .git/hooks/pre-commit` is.
 import type { Finding } from "../lex/tokens.ts";
 import { abspath, expanduser, isabs, join, realpath } from "../py-path.ts";
-import { gitMetadataFinding, protectedPlaceFinding, standingFinding } from "../rules/edit.ts";
+import {
+	gitMetadataFinding,
+	type ProtectedPlaces,
+	protectedPlaceFinding,
+	protectedPlaces,
+	standingFinding,
+} from "../rules/edit.ts";
 import { QUOTED_PUNCT } from "../shlex.ts";
 import { stripRedirects, targetDirs } from "./commands.ts";
 
@@ -30,6 +36,8 @@ export function protectedWriteFindings(name: string, argv: string[], args: strin
 	// `chmod` changes a mode, not content: `chmod 600 ~/.ssh/config` stays allowed (git metadata still is not).
 	const modeOnly = new Set(name === "chmod" ? operands : []);
 	const found: Finding[] = [];
+	// Resolved once per command, not per target: a 256 KB command can name tens of thousands of targets.
+	let places: ProtectedPlaces | undefined;
 	for (const rawTarget of targets) {
 		const target = rawTarget.startsWith(QUOTED_PUNCT) ? rawTarget.slice(QUOTED_PUNCT.length) : rawTarget;
 		if (target === "" || target.includes("\0")) continue;
@@ -40,7 +48,7 @@ export function protectedWriteFindings(name: string, argv: string[], args: strin
 			const hit =
 				gitMetadataFinding(form) ??
 				standingFinding(form) ??
-				(modeOnly.has(rawTarget) ? undefined : protectedPlaceFinding(form));
+				(modeOnly.has(rawTarget) ? undefined : protectedPlaceFinding(form, (places ??= protectedPlaces())));
 			if (hit) {
 				found.push(hit);
 				break;
