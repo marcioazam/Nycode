@@ -19,6 +19,7 @@ import * as Elanor from "@earendil-works/elanor-react";
 import { startPage } from "@nycode/chord/web";
 import * as v1 from "@nycode/p3/v1";
 import { type ConnectionState, contribute, defineFacet, keyedEntries, type P3Principal } from "@nycode/p3/v1";
+import * as v1primitives from "@nycode/p3/v1/primitives";
 import * as v1web from "@nycode/p3/v1/web";
 import { Components, HostProvider, PageConnection, PageRoot, useRegistry } from "@nycode/p3/v1/web";
 import * as Marked from "marked";
@@ -70,6 +71,7 @@ void startPage<P3Principal>({
 	connect: () => new WebSocket(`${location.origin.replace(/^http/, "ws")}/chord`),
 	modules: {
 		"@nycode/p3/v1": v1,
+		"@nycode/p3/v1/primitives": v1primitives,
 		"@nycode/p3/v1/web": v1web,
 		react: React,
 		"react/jsx-runtime": jsx,

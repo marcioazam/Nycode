@@ -4,10 +4,10 @@
 
 import { defineFacet } from "@earendil-works/p4/v1";
 import { NO_AGENTS, SessionAgents } from "./contract.worker.ts";
-import { serveHolding } from "./holding.ts";
-import { serveReporter } from "./reporter.ts";
-import { serveSettings } from "./settings.ts";
-import { serveStart } from "./start.ts";
+import { serveHolding } from "./worker/holding.ts";
+import { serveReporter } from "./worker/reporter.ts";
+import { serveSettings } from "./worker/settings.ts";
+import { serveStart } from "./worker/start.ts";
 
 export default defineFacet((host) => {
 	host.serve(SessionAgents, { compose: (table) => table[0]?.value ?? NO_AGENTS });

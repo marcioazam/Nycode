@@ -12,7 +12,7 @@ import { runInNewContext } from "node:vm";
 
 /** `useFollowed` and what it uses below it in `contract.web.ts`, with a hook driver of one component. */
 function driver() {
-	const file = readFileSync(new URL("../contract.web.ts", import.meta.url), "utf8");
+	const file = readFileSync(new URL("../contract/contract.web.ts", import.meta.url), "utf8");
 	const code = stripTypeScriptTypes(file.slice(file.indexOf("const NOTHING_FOLLOWED")));
 	const hooks: {
 		state: unknown[];

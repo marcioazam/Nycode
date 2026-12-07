@@ -48,7 +48,7 @@ import {
 	TargetChoice,
 } from "./contract.ts";
 import { messages } from "./messages.ts";
-import { BackupTargets, type BackupTargetType, openChoice } from "./targets.ts";
+import { BackupTargets, type BackupTargetType, openChoice } from "./targets/targets.ts";
 
 /**
  * The backup's store, once per server: whether the Nycode is backed up, where backups go, and each session's backup

@@ -2,7 +2,7 @@ import { defineFacet, forbidden, isWorker, nativeOf } from "@p2/app/v1";
 import { envRevision, listLocalDirectory } from "@p2/app/v1/node";
 import { Hosts } from "@p2/app/v1/server";
 import { EnvManagers, EnvService } from "../envs/contract.ts";
-import { isSandbox } from "../envs/schema.ts";
+import { isSandbox } from "../envs/manager/schema.ts";
 import { Catalog, SessionMoves } from "../sessions/contract.ts";
 import { AgentLocations, type EnvInfo } from "./contract.ts";
 

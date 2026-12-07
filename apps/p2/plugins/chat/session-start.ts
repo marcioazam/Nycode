@@ -11,7 +11,7 @@
  * connection is tried again, at most `GIVE_UP` times while connected.
  */
 import type { ModelChoice, NewSessionJoin } from "@p2/app/v1/web";
-import { GIVE_UP, type Outgoing, outboxOf, retryDelay } from "./outbox.ts";
+import { GIVE_UP, type Outgoing, outboxOf, retryDelay } from "./drafts/outbox.ts";
 
 /**
  * The session's ID, where and with which model it starts (as chosen at the first Send), and the messages it starts

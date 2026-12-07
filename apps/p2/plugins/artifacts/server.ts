@@ -41,8 +41,7 @@ import {
 	ReadSchema,
 	WriteSchema,
 } from "./contract.ts";
-import { FRAME_CSP, framePage } from "./frame.ts";
-import { PageRegistry } from "./pages.ts";
+import { PageRegistry } from "./store/pages.ts";
 import {
 	ArtifactStore,
 	ArtifactsSchema,
@@ -52,7 +51,8 @@ import {
 	summariesOf,
 	summaryOf,
 	VersionRows,
-} from "./store.ts";
+} from "./store/store.ts";
+import { FRAME_CSP, framePage } from "./ui/frame.ts";
 
 /** The open pages of every artifact, for the objects below (one per server). */
 const PagesNative = defineRegistry<PageRegistry, PageRegistry | undefined>("p2.artifact-pages", { version: 1 });

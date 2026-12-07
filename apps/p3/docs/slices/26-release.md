@@ -126,7 +126,7 @@ dependency; no lifecycle scripts run at install (`--ignore-scripts`; esbuild wor
 
 No shorthand: plugins import `@nycode/p3/v1`, `/v1/server`, `/v1/worker`. The workspace package
 `apps/p3/package.json` is renamed from `@p3/app` to `@nycode/p3`; every import (base code, the sessions
-plugin, tests, the bench, the test plugins written as text), the module map `API` in `src/app.ts`, and the docs
+plugin, tests, the bench, the test plugins written as text), the module map `API` in `src/api/app.ts`, and the docs
 change with it.
 
 **The shipped manifest is the workspace package's own** (decided here; it replaces decision B's generated one). The
@@ -434,7 +434,7 @@ workers component takes `dist/worker.js` as its entry.
   removes only what a run makes there (`.p3-release`, `tarballs/`, `install/`, `p3`); without `--force` a previous
   release is refused. This is stricter than `scripts/package-artifacts/package-artifacts.mjs` (which removes the whole directory with
   `--force` and allows `.artifacts/` inside the repository): p3's release must be outside the repository, and nothing
-  the script did not make is removed. `test/release-local.test.ts`, 4 tests, with the reviewers' paths.
+  the script did not make is removed. `test/build/release-local.test.ts`, 4 tests, with the reviewers' paths.
 - **The launcher's warning filter (Sol, Astra).** It no longer replaces Node's printer: it wraps
   `process.emitWarning` and drops only warnings of type `ExperimentalWarning`; every other one goes Node's way (the
   listeners others added stay, `--no-warnings`, `--redirect-warnings` and the warning codes work). The release test
@@ -581,7 +581,7 @@ workers component takes `dist/worker.js` as its entry.
 
 - **The rename.** `apps/p3/package.json` is `@nycode/p3` and is the shipped manifest, as section 1 shows it
   (`bin`, `exports` with `source`, `types` and `import`, `files`, the four dependencies pinned); the sessions plugin is
-  `@nycode/p3-sessions`. Every import, the module map `API` in `src/app.ts` and the docs changed with it
+  `@nycode/p3-sessions`. Every import, the module map `API` in `src/api/app.ts` and the docs changed with it
   (slice 1's walkthrough is left as it was, the record of slice 1). The staging directory and the generated manifest
   are gone: the build writes `apps/p3/dist/` (ignored by git) and `npm pack` runs in `apps/p3`.
 - **The lockfile:** the workspace's entry renamed, with esbuild 0.28.2 as its dependency and its `bin`; the link
@@ -809,7 +809,7 @@ restored in a copy for the comparison); "settled" is after 40 s (V8's memory red
   `--allow-net` refuses a TCP connection (`ERR_ACCESS_DENIED`; `--allow-net` came with Node 25.0.0), and `npm test`
   passes on it. Chord's terminal sandbox (slice 27) asks for 26.5.1 (`requireSandboxNode`): that release fixed
   permission-model CVEs (CVE-2026-58043 "avoid granting radix split nodes", High; two Low), which slice 27 has to weigh.
-  `test/install.test.ts` checks that the Node that runs the tests lists and accepts every flag; the launched and release
+  `test/command/install.test.ts` checks that the Node that runs the tests lists and accepts every flag; the launched and release
   tests check the worker's command line flag by flag. `src/minimum-node.ts` refuses an older Node with one line and exit
   1 (`p3: needs Node 26.3.1 or newer; this is Node …`); its version is `package.json`'s `engines`. (Before 2026-11-18:
   Node 24.4.0, each flag checked on 24.4.1 and 26.11.1, the release tests run on both; the memory test's numbers for

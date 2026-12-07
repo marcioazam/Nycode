@@ -7,7 +7,7 @@ import { defineFacet } from "@p2/app/v1";
 import { ExtensionSwitches } from "@p2/app/v1/node";
 import { Extensions, harnessOf, workerOf } from "@p2/app/v1/worker";
 import { WorkerModels } from "../models/contract.ts";
-import { RunningCalls } from "./calls.ts";
+import { RunningCalls } from "./calls/calls.ts";
 import { CODEMODE_MEMORY_LIMIT_BYTES, CodemodeRuntime } from "./contract.ts";
 
 export default defineFacet((host) => {

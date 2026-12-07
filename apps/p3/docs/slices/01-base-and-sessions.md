@@ -64,7 +64,7 @@ apps/p3/
   worker.ts                   a session worker: the kit's startWorker
   src/principals.ts           owner | person { id, name } | worker { session } | server
   src/principals.ts           (above) as a schema, `P3Principal`, and its type
-  src/app.ts                  NAME, API, KINDS, PRINCIPALS
+  src/api/app.ts                  NAME, API, KINDS, PRINCIPALS
   src/session-route.ts        who reaches a session's worker: mayReachSession, sessionExists (the route's admission)
   src/api/v1/index.ts         Chord's root re-exported, defineFacet bound to the principal, Server, Session,
                               forward, contribute
@@ -93,10 +93,10 @@ apps/p3/
     sessions.test.ts          plugin tier
   test/kit/*.test.ts          the kit's tests, ported (one file per kit file)
   test/kit/support.ts         a kit server on a temporary data directory and plugins root; requests to it
-  test/topology.ts            the test topology
+  test/server/topology.ts            the test topology
   test/until.ts, client.ts    waiting for a value; an owner client over WebSocket
   test/sessions.test.ts       topology tier
-  test/plans.test.ts          the plans of the store's named queries, as SQLite runs them
+  test/server/plans.test.ts          the plans of the store's named queries, as SQLite runs them
   test/app.test.ts            end-to-end tier (its case is test/end-to-end.ts, shared with slice 26's launched and
                               release tests)
   bench/slice-1.ts            the numbers
@@ -290,7 +290,7 @@ export function sessionExists(_principal: P3Principal, address: Address<typeof S
   walks `lastTouch`, `archived` walks it. Each list has its own index, because Chord ends every order with the key
   and a list's whole order must be its index's: `active (app, archivedAt, lastTouch)` and `archived (app,
   archivedAt)`, each followed by the key. With one index for both, SQLite sorted every archived page (review round 1,
-  Sol). `one` runs on the key. `test/plans.test.ts` reads each statement's plan from SQLite. Rows shown to others
+  Sol). `one` runs on the key. `test/server/plans.test.ts` reads each statement's plan from SQLite. Rows shown to others
   carry `null`.
 - **Writes name what they change.** `create` is a `put`; rename, archive and restore are `tx.update` of the columns
   they change (after a `tx.get` that refuses an unknown id `invalid`). So a rename runs only the reads that show that
@@ -424,7 +424,7 @@ the new:
 15. **A reload of the worker's facet:** the owner holds `SessionWorker`, the sessions plugin is reloaded on that
     worker, and a rename after it still arrives; no second worker.
 
-**Plans** (`test/plans.test.ts`): the store on a SQLite database of the test's own; the test records the statements
+**Plans** (`test/server/plans.test.ts`): the store on a SQLite database of the test's own; the test records the statements
 Chord runs over the sessions table while `active` and `archived` read their first page and the page after a bookmark
 and `one` reads, and asks SQLite's `EXPLAIN QUERY PLAN` for each: every step is a search of the query's own index
 (`active`, `archived`, the key), none sorts.
@@ -522,7 +522,7 @@ audience per contract).
 **Decided by the owner, 2026-11-15** (`decisions.md`, "Slice 1's redo"):
 
 - **A. The kit is typed to p3:** no principal parameter `P` anywhere; the kit imports `NAME`, `API`, `KINDS` and
-  `PRINCIPALS` from `src/app.ts`; `startServer` takes only what `server.ts` decides (`dataDir`, `root`, `listen`,
+  `PRINCIPALS` from `src/api/app.ts`; `startServer` takes only what `server.ts` decides (`dataDir`, `root`, `listen`,
   `workers`, `onError`); `checkOwner`, `AppInfo.owner` and the tests of "an owner the app chooses" go (p3's owner is
   `{ kind: "owner" }`); what a worker is sent at its start is its directory only.
 - **B. `forward` takes a fourth argument `own`**, the members a view implements itself (`Sessions.create` needs its
@@ -559,10 +559,10 @@ Reports: `/tmp/p3-s1-v2-r1-{opus,sol,astra,fable}.md` on slayer. Fixed:
 | a row moving between two loaded pages closed the owner's link (Astra; Chord) | fixed in Chord (`36c709e72`, `f6600b58f`); topology case 14 |
 | `forward` without `own` checked nothing (Fable, Astra, Sol) | the names of `own`'s members are a type parameter that defaults to none; `@ts-expect-error` cases |
 | a revoked sign-in kept its open links (Astra) | the kit closes them, and only them (Chord: `links.opened`'s `close`); the two-device test |
-| the archived list sorted every page (Sol) | an index per list; `test/plans.test.ts` |
+| the archived list sorted every page (Sol) | an index per list; `test/server/plans.test.ts` |
 | the lists' app filter was untested (Opus) | plugin case 3a |
 | the kit took a list of worker kinds (Fable, Opus) | one kind, `Session`: `session-workers.ts`, `App.workers` one typed component |
-| `src/app.ts` held the route's policy (Fable) | `src/session-route.ts` |
+| `src/api/app.ts` held the route's policy (Fable) | `src/session-route.ts` |
 | `SignIns` treated the principal as unknown (Fable) | a principal schema in `src/principals.ts`; the three casts are gone |
 | the worker's facet was never reloaded in a test | topology case 15 |
 | nits | `Title` and `CODING` once in `contract.ts`; the owner link's wildcard and IPv6 hosts tested; `authenticate` outside the factory; `App`'s link `undefined` until the start; the topology file's order; this brief's stale lines |

@@ -9,16 +9,16 @@
 
 import { admitOwner, defineFacet, forbidden, PluginError } from "@nycode/p3/v1";
 import { ThingsStore } from "@nycode/p3/v1/server";
-import { CatchUp, serveCatchUp } from "./catch-up.ts";
 import { Backups, BackupsList, SESSION_GONE, SessionBackup } from "./contract.ts";
-import { serveDeletions } from "./deletions.ts";
-import { BackupDevice, serveDevice } from "./device.ts";
-import { serveFolderTarget } from "./folder.ts";
 import { messages } from "./messages.ts";
-import { ServerBackup, serveServerBackup } from "./server-backup.ts";
+import { CatchUp, serveCatchUp } from "./server/catch-up.ts";
+import { serveDeletions } from "./server/deletions.ts";
+import { ServerBackup, serveServerBackup } from "./server/server-backup.ts";
 import { BackupStore, serveStore } from "./store.ts";
-import { serveTargets } from "./targets.ts";
-import { serveUploads, Uploads } from "./uploads.ts";
+import { BackupDevice, serveDevice } from "./targets/device.ts";
+import { serveFolderTarget } from "./targets/folder.ts";
+import { serveTargets } from "./targets/targets.ts";
+import { serveUploads, Uploads } from "./uploads/uploads.ts";
 
 /** How many sessions the owner's list loads at a time. */
 const PAGE = 50;

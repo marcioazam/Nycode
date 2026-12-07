@@ -129,7 +129,7 @@ Chord (the rulebook):
 
 Durable:
 - `packages/durable/docs/spec.md` (harness, conversations, tasks, extensions, `callers`, forks), and the harness entry
-  points p2 uses (`apps/p2/src/runtime/durable.ts`, `apps/p2/src/hosts/worker.ts`) as a reference of what is needed,
+  points p2 uses (`apps/p2/src/runtime/harness/durable.ts`, `apps/p2/src/hosts/worker.ts`) as a reference of what is needed,
   not of how to do it.
 
 p2 (reference only; do not port its structure):

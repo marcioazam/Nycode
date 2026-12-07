@@ -7,7 +7,7 @@
 import { type Context, defineFacet, withAbortSignal } from "@nycode/p3/v1";
 import { type MachineHost, MachineHosts, type NameEntry, reachMachine } from "../environments/contract.server.ts";
 import { givesTo } from "../things/contract.server.ts";
-import { serveThing } from "../things/serve.ts";
+import { serveThing } from "../things/kind/serve.ts";
 import { DOWNLOAD_PATH, type Entry, FilesKind, type Hit, UPLOAD_PATH } from "./kind.ts";
 import { hiddenIn, joined, must, placed, placedEntry, placedNew } from "./places.ts";
 import { serveTransfers } from "./transfers.ts";

@@ -10,8 +10,8 @@ import {
 	SessionHarness,
 	SessionSettings,
 } from "@earendil-works/p4/v1/worker";
-import { onlyContribution, pluginsByName, runSettings } from "./compose.ts";
-import { harnessRuntime } from "./runtime.ts";
+import { onlyContribution, pluginsByName, runSettings } from "./parts/compose.ts";
+import { harnessRuntime } from "./runtime/runtime.ts";
 
 export default defineFacet((host) => {
 	host.serve(HarnessPlugins, { compose: pluginsByName });

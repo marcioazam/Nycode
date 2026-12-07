@@ -1,0 +1,696 @@
+/*
+ * The main area: a session's views in a grid (views.tsx), or the new-session screen with the composer.
+ */
+.main {
+	display: flex;
+	flex: 1;
+	min-inline-size: 0;
+	min-block-size: 0;
+}
+
+/* On a phone, the header above the views (`PhoneHeader`): the main area is a column, the views below it. */
+.main[data-header] {
+	flex-direction: column;
+}
+
+.main[data-header] > :last-child {
+	flex: 1;
+	min-block-size: 0;
+}
+
+/*
+ * The phone's header: the sessions list at the start, the title in the middle of the screen (cut short with an
+ * ellipsis when long, and always centred: the two ends are as wide), a new session at the end.
+ */
+.phoneHeader {
+	display: grid;
+	flex: none;
+	grid-template-columns: var(--semantic-dimension-size-x-large) minmax(0, 1fr) var(--semantic-dimension-size-x-large);
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	/* In the tabs' band tone (ViewGrid's `--view-strip`), so header and tabs are one bar above the content, the tab in
+	   use running into it; on the page's tone the two read as two bars stacked. */
+	background: color-mix(in oklch, var(--semantic-color-background-canvas), var(--semantic-color-text-primary) 5%);
+	/* Low, one bar with the tabs (owner): 44px, the buttons' fills inside it and their touch targets reaching a little
+	   past it (52px on the page's tone had read as a second bar). */
+	block-size: calc(var(--semantic-dimension-size-large) + 2 * var(--semantic-dimension-space-padding-xx-small));
+	padding-inline: var(--semantic-dimension-space-padding-small);
+}
+
+.phoneTitle {
+	min-inline-size: 0;
+	margin: 0;
+	overflow: hidden;
+	text-align: center;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/*
+ * The chat fills the main area: the transcript scrolls in its own area and the composer stays below it. The page
+ * itself never scrolls, so what is anchored to the composer (its caret, its dropdowns) stays put while an answer
+ * streams in.
+ */
+.chat {
+	/* The space at the column's sides when the window is no wider than the column: what the composer's frame hangs
+	   into, and as much again between that frame and the window's edge. */
+	--chat-padding: calc(
+		var(--semantic-dimension-space-padding-xx-large) +
+		var(--semantic-dimension-space-padding-small)
+	);
+
+	/*
+	 * Where a wheel's icon starts, from the edge of the transcript's text: a fifth of the icon out, so the icon's
+	 * drawing (a fifth of the icon in from each side) starts where the text does.
+	 */
+	--chat-icon-start: calc(-0.2 * var(--semantic-dimension-size-icon));
+
+	/*
+	 * How far the composer's frame hangs out of the column at its sides in a wide view, so its text lines up with the
+	 * transcript's (the dock asks the composer for that below). It repeats Elanor's `--composer-text-inset`, which is
+	 * set on the composer's panel and so not readable here: the field's padding, a medium control's room around its
+	 * icon and a fifth of the icon. The conversation's other surfaces (bubbles, a wheel's fill) hang out as far, so
+	 * their edges are the frame's. On a phone the frame hangs out only a hair (below).
+	 */
+	--chat-hang: calc(
+		var(--semantic-dimension-space-padding-small) +
+		(var(--semantic-dimension-size-medium) - var(--semantic-dimension-size-icon)) /
+		2 +
+		0.2 *
+		var(--semantic-dimension-size-icon)
+	);
+	/*
+	 * How far inside the surfaces' edge the small things at the conversation's end side end (the times, a wheel's
+	 * run time and chevron): at the column's text edge, where the answers' text and the figures below the composer
+	 * end, but never closer to a bubble's edge than its padding (on a phone the edge is only a hair outside the text).
+	 */
+	--chat-time-inset: max(var(--chat-hang), var(--semantic-dimension-space-padding-large));
+
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+	min-block-size: 0;
+}
+
+/*
+ * Bubbles hang out of the column at their side as far as the composer's frame does (`--chat-hang`): their edges are
+ * the frame's. A bubble's time ends where the conversation's other times end (`--chat-time-inset`).
+ */
+.column article > time {
+	inset-inline-end: var(--chat-time-inset);
+}
+
+.column article:is([data-from="user"], [data-from="agent"], [data-from="other"]) {
+	margin-inline-end: calc(-1 * var(--chat-hang));
+}
+
+.column article:is([data-from="agent"], [data-from="other"]) {
+	margin-inline: calc(-1 * var(--chat-hang)) 0;
+}
+
+.transcript {
+	flex: 1;
+}
+
+/* The transcript bounces at its own ends, as a phone's lists do, without passing the scroll on to the page. */
+.viewport {
+	/* What is positioned inside the transcript is placed in it and scrolls with it. Without this, an element out of
+	   the flow (a wheel's hidden announcement for screen readers) is placed by the area around the transcript,
+	   reaches below the window and makes the page itself scroll. */
+	position: relative;
+	overscroll-behavior: contain;
+}
+
+/*
+ * The transcript scrolls wherever the pointer is in the main area, and its scrollbar is at the column's edge, not
+ * the window's: beside what it scrolls. It stands above the fade at the top (`.transcript::before`, owner): the fade
+ * is for the messages; the thumb is a control and stays crisp at the conversation's start.
+ */
+.scrollbar {
+	z-index: 2;
+	margin-inline-end: max(
+		0px,
+		(100% - var(--semantic-dimension-size-max-width-content-medium) - 2 * var(--chat-padding)) /
+		2
+	);
+}
+
+/*
+ * The conversation's column, in the transcript and under it: its text is no wider than reads well, and everything
+ * in it starts at its edges (the title, the messages' text, the composer's text). The composer's frame hangs out of
+ * it at the sides, into this padding.
+ */
+.column,
+.dock {
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: calc(var(--semantic-dimension-size-max-width-content-medium) + 2 * var(--chat-padding));
+	margin-inline: auto;
+	padding-inline: var(--chat-padding);
+}
+
+/* Room above the first message (the conversation has no heading): it does not start against the tabs. */
+.column {
+	padding-block-start: var(--semantic-dimension-space-padding-xxx-large);
+}
+
+/*
+ * A row of the transcript, and the space after it: part of the row, so the list measures it with the row. After the
+ * last row it keeps the transcript clear of the composer.
+ */
+.row {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+	padding-block-end: var(--semantic-dimension-space-flow-medium);
+}
+
+/*
+ * The new-session screen takes the transcript's place: what it asks stands in the conversation's column, at the
+ * middle of the room above the composer.
+ */
+.start {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	justify-content: center;
+	min-block-size: 0;
+	overflow: auto;
+}
+
+/*
+ * While the transcript loads, the shapes of a conversation stand in its place (`TranscriptSkeleton`). They fill the
+ * room between the title and the composer and no more: the column is as tall as the scroll area then, the shapes
+ * take what the title leaves, and they stand at its lower end, as a loaded conversation does (it opens at its end).
+ * What does not fit is cut at the top, where it fades out as earlier messages would scroll away.
+ */
+.column[data-loading] {
+	display: flex;
+	flex-direction: column;
+	min-block-size: 100%;
+}
+
+.filling {
+	flex: 1;
+}
+
+.loading {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	justify-content: flex-end;
+	min-block-size: 0;
+	overflow: hidden;
+	mask-image: linear-gradient(transparent, #000 35%);
+}
+
+/*
+ * What was loading arrives. In the transcript, the skeleton fades out where it stood (`leaving`, placed by web.tsx
+ * over the transcript's area) while the messages fade in under it (`arriving`), so one picture turns into the other
+ * instead of being swapped; below the composer, a name or figure fades in where its skeleton was (`arrived`). In
+ * Elanor's `fade.content` (twice a control's fade): slow enough to be seen as a change, not as a flicker. Also where
+ * the reader prefers reduced motion: a fade moves nothing (Elanor's fades keep their time then).
+ */
+.leaving {
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	pointer-events: none;
+	animation-name: leave;
+	animation-duration: var(--semantic-transition-fade-content-duration);
+	animation-timing-function: var(--semantic-transition-fade-content-timing-function);
+	animation-fill-mode: forwards;
+}
+
+.arriving,
+.arrived {
+	animation-name: arrive;
+	animation-duration: var(--semantic-transition-fade-content-duration);
+	animation-timing-function: var(--semantic-transition-fade-content-timing-function);
+	animation-fill-mode: backwards;
+}
+
+/* Below an answer (`Message.Foot`): its icons stand where the wheels' icons stand. */
+.answerFoot {
+	margin-inline-start: var(--chat-icon-start);
+}
+
+/* An answer's time ends where a bubble's time ends (`--chat-time-inset`), so the times line up. */
+.answerTime {
+	margin-inline-end: calc(var(--chat-time-inset) - var(--chat-hang));
+}
+
+/*
+ * A turn's answer with nothing before it, where the wheel waited for it (`AnswerView`): at least the wheel's height,
+ * so the one replaces the other without anything below moving; written in, it fades in over the wheel fading out,
+ * as slowly as what arrives above.
+ */
+.alone {
+	position: relative;
+	min-block-size: var(--semantic-dimension-size-large);
+}
+
+/* Its first line where the wheel's line was: in the middle of the wheel's height. */
+.aloneText {
+	padding-block-start: calc((var(--semantic-dimension-size-large) - 1lh) / 2);
+}
+
+.alone[data-handover] > :not(.handover) {
+	animation-name: arrive;
+	animation-duration: var(--semantic-transition-fade-content-duration);
+	animation-timing-function: var(--semantic-transition-fade-content-timing-function);
+	animation-fill-mode: backwards;
+}
+
+.handover {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline: 0;
+	pointer-events: none;
+	animation-name: leave;
+	animation-duration: var(--semantic-transition-fade-content-duration);
+	animation-timing-function: var(--semantic-transition-fade-content-timing-function);
+	animation-fill-mode: forwards;
+}
+
+@keyframes leave {
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes arrive {
+	from {
+		opacity: 0;
+	}
+}
+
+/*
+ * The button back to the transcript's end lies over the transcript's lower edge, in the middle of the column,
+ * above the composer. It is there only while the reader is away from the end (`data-shown`), and fades; while
+ * hidden it takes neither presses nor the keyboard's focus. Its strip lets presses beside the button through to the
+ * transcript.
+ */
+.transcript {
+	position: relative;
+}
+
+/*
+ * The transcript fades into the page at its top (owner): what scrolls up goes softly under the tabs rather than being
+ * cut at a hard edge. Over the content, not a mask, so the scrollbar keeps its whole length; the presses go through.
+ */
+.transcript::before {
+	content: "";
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline: 0;
+	z-index: 1;
+	block-size: var(--semantic-dimension-space-padding-xxx-large);
+	background: linear-gradient(var(--semantic-color-background-canvas), transparent);
+	pointer-events: none;
+}
+
+/* "Loading earlier messages…" stands below the fade, where it reads crisply while it waits at the top. */
+.loadingEarlier {
+	padding-block-start: var(--semantic-dimension-space-padding-xxx-large);
+}
+
+.toEnd {
+	position: absolute;
+	inset-block-end: var(--semantic-dimension-space-padding-small);
+	inset-inline: 0;
+	display: flex;
+	justify-content: center;
+	visibility: hidden;
+	opacity: 0;
+	pointer-events: none;
+	/* It goes a little smaller as it fades, and comes back the same way, as a popup does. */
+	transform: scale(var(--semantic-number-scale-popup));
+	transform-origin: 50% 100%;
+	transition:
+		opacity var(--semantic-transition-fade),
+		transform var(--semantic-transition-movement-popup),
+		visibility var(--semantic-transition-fade);
+}
+
+.toEnd[data-shown] {
+	visibility: visible;
+	opacity: 1;
+	transform: none;
+}
+
+.toEnd > * {
+	pointer-events: auto;
+}
+
+/*
+ * The button quoting a selection, on a touch screen, lies where the button back to the end does: over the
+ * transcript's lower edge, in the middle of the column, above the composer (and so above the keyboard), on the
+ * line of that button's fill. While that one shows it stands right above it, and moves there as a popup moves.
+ */
+.quoteDock {
+	position: absolute;
+	inset-block-end: var(--semantic-dimension-space-padding-small);
+	inset-inline: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-block-size: var(--semantic-dimension-size-x-large);
+	pointer-events: none;
+	transition: transform var(--semantic-transition-movement-popup);
+}
+
+.quoteDock[data-raised] {
+	transform: translateY(
+		calc(-1 * (var(--semantic-dimension-size-x-large) + var(--semantic-dimension-space-gap-small)))
+	);
+}
+
+.quoteDock > * {
+	pointer-events: auto;
+}
+
+/* Its button reads as a menu's item: the text's own colour (a tertiary button's is the link colour), no icon, on the
+   bar's surface, rounded as the menus are. */
+.quoteDock > * {
+	border-radius: var(--semantic-dimension-radius-large);
+}
+
+.quoteButton.quoteButton {
+	border-radius: calc(var(--semantic-dimension-radius-large) - var(--semantic-dimension-border-width-small));
+	color: var(--semantic-color-text-primary);
+}
+
+/*
+ * The drop zone (chat-view.tsx): while files are dragged over the conversation's view, a scrim over the whole view
+ * with a dashed outline inside it, an icon and "Drop files to attach" (owner's choice of three). Drawn over the view's
+ * box as it was when the files came over it (fixed: the view's own children place themselves by it). It fades in and
+ * out; while hidden it takes no pointer.
+ */
+.dropZone {
+	position: fixed;
+	z-index: var(--semantic-number-layer-overlay);
+	display: grid;
+	box-sizing: border-box;
+	padding: var(--semantic-dimension-space-padding-large);
+	background: var(--semantic-color-background-backdrop);
+	opacity: var(--semantic-number-opacity-hidden);
+	visibility: hidden;
+	pointer-events: none;
+	transition:
+		opacity var(--semantic-transition-fade),
+		visibility var(--semantic-transition-fade);
+}
+
+.dropZone[data-shown] {
+	opacity: var(--semantic-number-opacity-visible);
+	visibility: visible;
+	pointer-events: auto;
+}
+
+.dropTarget {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	border: var(--semantic-dimension-border-width-default) dashed var(--semantic-color-border-information);
+	border-radius: var(--semantic-dimension-radius-large);
+	background: var(--semantic-color-background-fill-secondary-information);
+	color: var(--semantic-color-text-on-secondary-fill-information);
+	text-align: center;
+}
+
+.dropIcon {
+	inline-size: var(--semantic-dimension-size-small);
+	block-size: var(--semantic-dimension-size-small);
+	color: var(--semantic-color-icon-on-secondary-fill-information);
+}
+
+.dropText {
+	font: var(--semantic-typography-heading-app-6);
+}
+
+/* Nothing above the composer: the transcript scrolls up to its edge. */
+.dock {
+	padding-block-end: var(--semantic-dimension-space-padding-x-large);
+}
+
+/* In a wide view the composer's field hangs into the dock's padding (`--chat-hang`), its text in line with the
+   transcript's (the transcript plugin's contract); a narrow view keeps it inside. */
+.chat:not([data-narrow]) .dock {
+	--transcript-composer-hang: 1;
+}
+
+.queued {
+	opacity: 0.6;
+}
+
+/*
+ * Whose message another agent's is, above it: a robot and the name on one line, the name cut short when long
+ * (another session's title). The icon is sized by the text (its drawing is about as tall as the letters).
+ */
+.sender {
+	flex-wrap: nowrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+}
+
+.sender > svg {
+	flex: none;
+}
+
+.sender > span {
+	overflow: hidden;
+	min-inline-size: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.marker {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	text-align: center;
+}
+
+.provider,
+.muted {
+	color: var(--semantic-color-text-secondary);
+}
+
+/*
+ * In a narrow view (a phone's, or a small view beside others: `data-narrow`, measured by `ChatView`) the composer's
+ * frame does not hang out: there is no room, and the overhang looks wrong at that size. A page's padding is enough.
+ */
+.chat[data-narrow] {
+	--chat-padding: var(--semantic-dimension-space-padding-large);
+	/* The composer's frame stands a hair outside the transcript's text (below): the surfaces' edges too. */
+	--chat-hang: var(--semantic-dimension-space-padding-xx-small);
+	/* The composer's frame is at the transcript's edge here: the wheels start at the transcript's edge, with its
+	   text. */
+	--chat-icon-start: 0px;
+}
+
+/* The transcript's text stands a hair inside the composer's frame, as the row below the composer does (clear of
+   the frame's rounded corners): the three share their edges. */
+.chat[data-narrow] .column {
+	padding-inline: calc(var(--chat-padding) + var(--semantic-dimension-space-padding-xx-small));
+}
+
+/* More room below on a phone: clear of the screen's rounded corners, and of the home indicator where the page
+   reaches under it. */
+@media (max-width: 40rem) {
+	.dock {
+		padding-block-end: max(
+			var(--semantic-dimension-space-padding-xx-large),
+			env(safe-area-inset-bottom, 0px) +
+			var(--semantic-dimension-space-padding-small)
+		);
+	}
+}
+
+/*
+ * While writing on a phone, its keyboard is up and space is short: the field stands on the keyboard, and what is
+ * below it (the pickers, the figures, the room for the screen's corners) is out of the way until the writing is done.
+ * - In a browser it goes as the field takes the focus (the browser says nothing of the keyboard before it is up).
+ * - In p2's iOS app, which says when the keyboard comes and how (`data-keyboard-app`, p2's src/web/keyboard.ts; p3
+ *   sets it nowhere yet), it goes under the keyboard instead: the dock reaches that far past the screen's end
+ *   (`--dock-under`, measured by the dock), less a little room above the keyboard, so the field goes up with the
+ *   keyboard as one. While the keyboard moves, the dock and the transcript's content are moved by transforms alone,
+ *   in the keyboard's time and on its curve, from the page laid out without the keyboard (`data-keyboard-moving`);
+ *   the page is laid out for it once it is up. The way: the keyboard's height, and the room above it, less what goes
+ *   under it.
+ */
+@media (max-width: 40rem) and (pointer: coarse) {
+	:root:not([data-keyboard-app]) .dock:has([contenteditable]:not([contenteditable="false"]):focus) {
+		padding-block-end: var(--semantic-dimension-space-padding-small);
+	}
+
+	:root:not([data-keyboard-app])
+		.dock:has([contenteditable]:not([contenteditable="false"]):focus)
+		[data-composer-footer] {
+		display: none;
+	}
+
+	:root[data-keyboard-app][data-keyboard] .dock {
+		margin-block-end: calc(-1 * (var(--dock-under, 0px) - var(--semantic-dimension-space-padding-large)));
+	}
+
+	:root[data-keyboard-moving] .dock,
+	:root[data-keyboard-moving] .column {
+		--keyboard-way: calc(
+			var(--keyboard-target, 0px) +
+			var(--semantic-dimension-space-padding-large) -
+			var(--dock-under, 0px)
+		);
+	}
+
+	:root[data-keyboard-moving="in"] .dock,
+	:root[data-keyboard-moving="in"] .column,
+	:root[data-keyboard-moving="from"] .dock,
+	:root[data-keyboard-moving="from"] .column {
+		transform: translateY(calc(-1 * var(--keyboard-way)));
+	}
+
+	:root[data-keyboard-moving="in"] .dock,
+	:root[data-keyboard-moving="in"] .column,
+	:root[data-keyboard-moving="out"] .dock,
+	:root[data-keyboard-moving="out"] .column {
+		transition: transform var(--keyboard-duration, 0ms) var(--keyboard-curve, ease);
+	}
+}
+
+/*
+ * A remark in the transcript that is a line, not a callout (a run was stopped): its icon stands where the icons of
+ * the wheels stand, so the lines that are not messages share an edge.
+ */
+.notice {
+	margin-inline-start: var(--chat-icon-start);
+}
+
+/*
+ * "Stopped" under the words written by then: as far below them as the next row is below it (the rows' gap,
+ * `--semantic-dimension-space-flow-medium`), so it stands between the two, not as the words' last line. The answer's
+ * stack already puts a small gap between them.
+ */
+.stopped {
+	margin-block-start: calc(var(--semantic-dimension-space-flow-medium) - var(--semantic-dimension-space-gap-small));
+}
+
+/* "Stopped" with no words, in the wheel's place: its line where the wheel's line was. */
+.stoppedAlone {
+	padding-block-start: calc((var(--semantic-dimension-size-large) - 1lh) / 2);
+}
+
+/*
+ * The codes of an error (its status, the provider's name for it, the request's ID), last of what opens from its
+ * notice: in the code typeface, to be told from the sentences. They are for looking up, not for reading.
+ */
+.errorCodes {
+	font-family: var(--semantic-font-family-code);
+}
+
+/*
+ * The lab (lab.tsx): its pages and what the chosen one is about, in a strip above the conversation; and, where the
+ * chat has its pickers, the model as plain text.
+ */
+.labPages {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small) var(--semantic-dimension-space-gap-medium);
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+/* More pages than a phone is wide: the row of them scrolls. */
+.labPages > :first-child {
+	max-inline-size: 100%;
+	overflow-x: auto;
+}
+
+.labAbout {
+	flex: 1 1 16rem;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+/* Below the prompt page's composer: undo and redo, and what Send would send, as written, its line breaks kept. */
+.labTools {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin-block-start: var(--semantic-dimension-space-gap-medium);
+}
+
+.labSent {
+	flex: 1;
+	min-inline-size: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	white-space: pre-wrap;
+}
+
+.labModel {
+	padding-inline: var(--semantic-dimension-space-control-padding-inline-small);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+/*
+ * A queued message's row folds away when it is taken back to the composer (`data-leaving`): its height and the room
+ * below it close, and it fades and moves a little down, towards the composer, in a disclosure's time (the page waits
+ * as long before it takes the message back: `disclosureTime`). With less motion asked for, the token is 0: it goes at
+ * once. Folding open again (the server could not withdraw it) is the same, the other way.
+ */
+.queuedSlot {
+	display: grid;
+	grid-template-rows: 1fr;
+	transition-property: grid-template-rows, padding-block-end, opacity, translate;
+	transition-duration: var(--semantic-transition-movement-disclosure-duration);
+	transition-timing-function: var(--semantic-transition-movement-disclosure-timing-function);
+}
+
+.queuedSlot[data-leaving] {
+	grid-template-rows: 0fr;
+	padding-block-end: 0;
+	opacity: 0;
+	translate: 0 var(--semantic-dimension-space-gap-medium);
+}
+
+/* Its content may be cut to nothing high while it folds, but not at its sides (a bubble hangs out of the column). */
+.queuedSlot > * {
+	min-block-size: 0;
+	overflow-y: clip;
+}
+
+/* Anyone else's queued message, as a row lays it out (`row`). */
+.queuedMessage {
+	display: flex;
+	flex-direction: column;
+}
+
+/*
+ * One of the reader's queued messages with Edit to its left, in the middle of its height, outside the faded bubble:
+ * the bubble stays at the end side, and the button takes the room the bubble leaves (it is at most 85% of the
+ * column). The message comes first in the page's order (`row-reverse`).
+ */
+.queuedRow {
+	display: flex;
+	flex-direction: row-reverse;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+}
+
+.queuedActions {
+	display: flex;
+	flex: none;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	align-items: center;
+}
+
+/* Muted, as the bubble beside it: it is there when wanted, not something to look at. */
+.queuedActions > button {
+	color: var(--semantic-color-icon-secondary);
+}

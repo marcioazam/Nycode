@@ -10,11 +10,12 @@ import {
 	useRoute,
 } from "@p2/app/v1/web";
 import { useState } from "react";
-import { terminalActivity } from "./activity.tsx";
-import { TERMINAL_COMMANDS } from "./commands.tsx";
 import { Terminals } from "./contract.ts";
-import { useNewTerminal } from "./new-terminal.ts";
-import { setTerminalPlacement, TerminalPanel, TerminalView, terminalShown, withTerminal } from "./Terminal.tsx";
+import { terminalActivity } from "./ui/activity.tsx";
+import { TERMINAL_COMMANDS } from "./ui/commands.tsx";
+import { useNewTerminal } from "./ui/new-terminal.ts";
+import { TerminalPanel, TerminalView } from "./ui/Terminal.tsx";
+import { setTerminalPlacement, terminalShown, withTerminal } from "./ui/terminal/placement.ts";
 
 function Surface({ bottom }: { bottom: boolean }) {
 	const nav = useNavigation();

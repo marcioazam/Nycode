@@ -1,5 +1,5 @@
-import { dataDirectory } from "../src/runtime/local-owner.ts";
-import { mintOwnerLink, ownerOrigin } from "../src/runtime/owner-link.ts";
+import { dataDirectory } from "../src/runtime/owner/local-owner.ts";
+import { mintOwnerLink, ownerOrigin } from "../src/runtime/owner/owner-link.ts";
 
 const args = process.argv.slice(2);
 try {

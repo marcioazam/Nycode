@@ -9,7 +9,7 @@
 
 import { arr, bool, int, lit, method, obj, opt, type Static, str, union } from "@nycode/p3/v1";
 import { TerminalRow } from "../environments/contract.ts";
-import { defineThing } from "../things/kind.ts";
+import { defineThing } from "../things/kind/kind.ts";
 import { messages } from "./messages.ts";
 
 /** A machine thing's id. */

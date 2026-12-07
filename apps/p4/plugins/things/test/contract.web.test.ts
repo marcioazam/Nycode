@@ -14,7 +14,7 @@ import { BROWSER_SKIP } from "@earendil-works/p4/v1/testing";
 import type { Action } from "@earendil-works/p4/v1/web";
 import { transform } from "esbuild";
 import { eventually } from "../../../test/until.ts";
-import { closeChecked, type HooksWorld, hooksWorld } from "./hooks-world.ts";
+import { closeChecked, type HooksWorld, hooksWorld } from "./page/hooks-world.ts";
 
 /** A call held open until the test settles it. */
 type Deferred = { readonly promise: Promise<unknown>; resolve(): void; reject(error: Error): void };
@@ -55,7 +55,7 @@ async function rendered(): Promise<{ current(): Action }> {
 		react,
 		"@earendil-works/p4/v1": { BACKGROUND_CONTEXT: {} },
 		"@earendil-works/p4/v1/web": { defineComponent: () => () => null },
-		"./texts.ts": { useErrorText: () => (error: unknown) => `failed: ${(error as Error).message}` },
+		"./page/texts/texts.ts": { useErrorText: () => (error: unknown) => `failed: ${(error as Error).message}` },
 	};
 	const module = { exports: {} as Record<string, unknown> };
 	vm.runInNewContext(code, { module, exports: module.exports, require: (id: string) => modules[id] ?? {} });

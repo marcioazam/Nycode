@@ -1,9 +1,9 @@
 import { pluginFile } from "@nycode/chord/plugins";
 import { contribute, defineFacet } from "@p2/app/v1";
 import { HarnessEnvironments, workerOf } from "@p2/app/v1/worker";
-import { isSandbox, loadEnvs } from "./config.ts";
-import { remoteSession } from "./remote-env.ts";
-import { EnvStore } from "./store.ts";
+import { isSandbox, loadEnvs } from "./manager/config.ts";
+import { remoteSession } from "./manager/remote-env.ts";
+import { EnvStore } from "./manager/store.ts";
 
 export default defineFacet((host) => {
 	contribute(host, "p2.worker-envs", (self) => {

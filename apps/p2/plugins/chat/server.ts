@@ -1,6 +1,6 @@
 // `GET /entry-image?session=…&conversation=…&entry=…&message=…&part=…`: one image of a conversation's entries, for
 // whoever may view the session. The chat view carries references to them instead of their bytes
-// (src/runtime/entry-images.ts); a page loads each image here when it shows it.
+// (src/runtime/conversation/entry-images.ts); a page loads each image here when it shows it.
 import { canView, contribute, defineFacet, ENTRY_IMAGE_PATH, withAbortSignal } from "@p2/app/v1";
 import { crossSiteRead, type RouteHandler, Routes, sendJson, serverOf } from "@p2/app/v1/server";
 import { ChatImages } from "./contract.ts";

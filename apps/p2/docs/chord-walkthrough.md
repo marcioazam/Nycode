@@ -449,7 +449,7 @@ stop();
 notes.release();
 ```
 
-In the browser, p2's React hooks (`src/runtime/web.tsx`) do the same for a component:
+In the browser, p2's React hooks (`src/runtime/web/web.tsx`) do the same for a component:
 
 ```tsx
 // plugins/notes/web.tsx

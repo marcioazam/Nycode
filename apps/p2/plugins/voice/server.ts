@@ -59,7 +59,7 @@ import {
 	SampleSchema,
 	type Voices,
 	VoicesSchema,
-} from "./protocol.ts";
+} from "./engine/protocol.ts";
 
 const ConfigSchema = obj(
 	{

@@ -16,10 +16,10 @@ import {
 } from "@earendil-works/p4/v1";
 import { within } from "../../../test/until.ts";
 import { THINGS_PLUGIN } from "../contract.ts";
-import { ThingKindsView } from "../kinds-view.ts";
-import { DEVICES, Device, Local, NO_REMOTE, REMOTE, Remote } from "./devices.ts";
-import { BOARD_PLUGIN, Board } from "./kinds.ts";
-import { type World, world } from "./world.ts";
+import { ThingKindsView } from "../kinds/serving/kinds-view.ts";
+import { DEVICES, Device, Local, NO_REMOTE, REMOTE, Remote } from "./kinds/interface/devices.ts";
+import { BOARD_PLUGIN, Board } from "./kinds/kinds.ts";
+import { type World, world } from "./world/world.ts";
 
 let w: World;
 

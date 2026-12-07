@@ -17,9 +17,10 @@ import {
 	type Watchable,
 } from "@nycode/p3/v1";
 import { builtinProviders } from "@nycode/p3/v1/server";
-import { serveThing } from "../things/serve.ts";
-import { serveBuiltinCatalogs } from "./builtin-catalogs.ts";
-import { serveCatalogStore } from "./catalog-store.ts";
+import { serveThing } from "../things/kind/serve.ts";
+import { serveBuiltinCatalogs } from "./catalog/builtin-catalogs.ts";
+import { serveCatalogStore } from "./catalog/catalog-store.ts";
+import { serveLoginCatalogs } from "./catalog/login-catalogs.ts";
 import {
 	type AccountModels,
 	LoginAccount,
@@ -30,15 +31,14 @@ import {
 } from "./contract.server.ts";
 import type { ModelOverride } from "./contract.ts";
 import { type LoginInfo, LoginKind } from "./kind.ts";
-import { modelInfos, serveLoginAccount } from "./login-account.ts";
-import { serveLoginCatalogs } from "./login-catalogs.ts";
-import { LoginProviders, serveLoginProviders } from "./login-providers.ts";
-import { ownerOf } from "./logins.ts";
-import { ModelSettingsKind } from "./model-settings-kind.ts";
-import { serveModelSettingsStore } from "./model-settings-store.ts";
-import { serveSessionModels } from "./session-models.ts";
-import { serveSignIn } from "./sign-in.ts";
-import { serveStore } from "./store.ts";
+import { modelInfos, serveLoginAccount } from "./login/login-account.ts";
+import { LoginProviders, serveLoginProviders } from "./login/login-providers.ts";
+import { ownerOf } from "./login/logins.ts";
+import { serveSignIn } from "./login/sign-in.ts";
+import { serveStore } from "./login/store.ts";
+import { ModelSettingsKind } from "./models/model-settings-kind.ts";
+import { serveModelSettingsStore } from "./models/model-settings-store.ts";
+import { serveSessionModels } from "./models/session-models.ts";
 
 export default defineFacet((host, self) => {
 	serveLoginProviders(host);

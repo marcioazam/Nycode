@@ -69,7 +69,7 @@ starting one foreground server is this slice's.
 | `tsconfig.json` | 12 | changed: `declaration: false` gone, `scripts/` included |
 | `biome.json` | 24 | changed: `scripts/` linted |
 | `README.md` | 44 | changed: the command, the package, how to build a release |
-| `src/app.ts` | 36 | changed: the API's name and module map, `@nycode/p3/v1` |
+| `src/api/app.ts` | 36 | changed: the API's name and module map, `@nycode/p3/v1` |
 | `plugins/sessions/package.json` | 5 | changed: the plugin is `@nycode/p3-sessions` |
 | `server.ts`, `worker.ts` | 37, 9 | changed: `startP3` takes `onStop` and the Nycode's port; the start script moved to `bin.ts` |
 | root `package.json` | +1 | the script `release:p3:local` |
@@ -91,8 +91,8 @@ each and are not listed.
 | `test/kit/running.test.ts`, `identity`, `stop`, `config` | 238, 50, 33, 43 | the new kit files |
 | `test/kit/start-server.test.ts`, `owner`, `sign-ins` | 172, 126, 320 | changed: busy port, the Nycode's port, a failed start's record; the owner link route; the cookie's name |
 | `test/nycode.test.ts`, `minimum-node.test.ts` | 51, 21 | Pis and their names; the oldest Node |
-| `test/build-release.test.ts` | 235 | the build into a temporary directory, and its four guards |
-| `test/release-local.test.ts` | 68 | the output directory the release script may use |
+| `test/build/build-release.test.ts` | 235 | the build into a temporary directory, and its four guards |
+| `test/build/release-local.test.ts` | 68 | the output directory the release script may use |
 | `test/release/release.test.ts` | 351 | against the install: contents, warnings, end to end, SIGTERM, every command case, a third-party plugin |
 | `test/release/memory.test.ts`, `test/memory/*` | 294; 42, 155, 209, 12 | a session worker's memory with a real Durable harness and nycode-ai against a local stub |
 | `bench/slice-1.ts` | 419 | changed: a launched server in both paths, the commands' times, memory read settled |
@@ -291,7 +291,7 @@ export function bundleOptions(dist: string) {
 
 #### The guards
 
-Four checks fail the build, each with its test in `test/build-release.test.ts` ("the build's guards"):
+Four checks fail the build, each with its test in `test/build/build-release.test.ts` ("the build's guards"):
 
 ```ts
 /** Fails when the bundle left an import to `node_modules` that is not allowed: it would be missing in an install. */
@@ -530,7 +530,7 @@ function within(path: string, directory: string): boolean {
 | a directory with your files and no `.p3-release` | never touched, also with `--force` |
 | a previous release | refused without `--force`; with it only `.p3-release`, `tarballs/`, `install/`, `p3` go |
 
-`test/release-local.test.ts`, four tests with the reviewers' paths; seven mutations of this function are caught.
+`test/build/release-local.test.ts`, four tests with the reviewers' paths; seven mutations of this function are caught.
 
 ## Where p3's Files Are {#install lede="One module knows both layouts; nothing else builds a path into p3."}
 

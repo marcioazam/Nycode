@@ -7,7 +7,7 @@ said since its last turn, works in its sandbox, and its answer goes back to the 
 
 Bots are global: the owner sets them up once, then links sessions to channels from the sessions themselves.
 
-1. At https://discord.com/developers/applications create an application, add a **Bot**, turn on **Message Content
+1. At <https://discord.com/developers/applications> create an application, add a **Bot**, turn on **Message Content
    Intent** (Bot → Privileged Gateway Intents), and copy the bot token.
 2. Settings › Discord lists the bots with their status. **Add bot**: paste the token, **Connect**. Discord's refusal
    (a wrong token, the intent off) shows there and nothing is kept; once Discord accepts it, the bot's sheet opens.
@@ -130,8 +130,8 @@ The lock holds for everyone, the owner too (p2 has no per-turn authority). Unlin
   session, reply channel, submission).
 - The bots (discord.js, a server host package: plugins cannot bundle from the app's hoisted `node_modules`) run in the
   server's host-lifetime `DiscordStore` (`fleet.ts`, one `Bot` each, `bot.ts`); the relay logic (`relay.ts`) is plain
-  code over bot and session ports, tested with fakes (`test/p2/discord.test.ts`). The sheets: `BotsSheet.tsx`,
-  `LinkSheet.tsx` (`test/p2/ui-discord.test.ts`).
+  code over bot and session ports, tested with fakes (`test/p2/discord/discord.test.ts`). The sheets: `BotsSheet.tsx`,
+  `LinkSheet.tsx` (`test/p2/discord/ui-discord.test.ts`).
 - The worker side is `DiscordIngress` (server only): `deliver` (downloads, the input), `turn` (the submission's state
   and answer), `thread` (the fork).
 

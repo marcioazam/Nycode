@@ -13,10 +13,10 @@ import { BACKGROUND_CONTEXT as context, ThingsList, ThisDevice, ticksOf, until }
 import { OneThing } from "@earendil-works/p4/v1/server";
 import { testModelProvider } from "@earendil-works/p4/v1/testing";
 import { eventually, within } from "../../../test/until.ts";
-import { TestBox } from "../../environments/test/test-machine.ts";
-import { BY, refused } from "../../things/test/kind-server.ts";
+import { TestBox } from "../../environments/test/worker/test-machine.ts";
+import { BY, refused } from "../../things/test/kinds/kind-server.ts";
 import { type SessionDefaults, SessionDefaultsKind, SessionWorkspace } from "../contract.ts";
-import { DefaultsStore } from "../defaults.ts";
+import { DefaultsStore } from "../defaults/defaults.ts";
 import { type SessionsServer, sessionsServer, WITH_MACHINES, WITH_MODELS } from "./sessions.ts";
 
 let s: SessionsServer;

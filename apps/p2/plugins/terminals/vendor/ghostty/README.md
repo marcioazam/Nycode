@@ -2,8 +2,8 @@
 
 `ghostty-vt.wasm` is [Ghostty](https://github.com/ghostty-org/ghostty)'s terminal library (VT parser, terminal state,
 render state, key encoding, formatter) built for WebAssembly. The browser renders terminals with it
-(`plugins/terminals/Terminal.tsx`), and the terminal host keeps a headless copy of every terminal for reconnecting browsers
-(`plugins/terminals/main.ts`). Both load it through `plugins/terminals/ghostty.ts`.
+(`plugins/terminals/ui/Terminal.tsx`), and the terminal host keeps a headless copy of every terminal for reconnecting browsers
+(`plugins/terminals/daemon/main.ts`). Both load it through `plugins/terminals/ghostty.ts`.
 
 - Version: libghostty-vt 1.0.1, tag `vt-1.0.1` (ghostty-org/ghostty `108cacb17ed8990840cd14abfce43d8ed8503ca1`)
 - File: the official release build `ghostty-vt-1.0.1-small.wasm` (ReleaseSmall, then `wasm-opt -O3`; needs WebAssembly

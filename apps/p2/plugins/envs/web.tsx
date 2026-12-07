@@ -1,7 +1,7 @@
 import { contribute, defineFacet } from "@p2/app/v1";
 import { closeLayers, SettingsSections, useOwner, useSheet } from "@p2/app/v1/web";
-import { EnvsPanel } from "./EnvsPanel.tsx";
-import "./style.css";
+import { EnvsPanel } from "./ui/EnvsPanel.tsx";
+import "./ui/style.css";
 
 /** The Environments sheet while it is open (the owner): on its own, or as a page of Settings. */
 function EnvsSheet() {

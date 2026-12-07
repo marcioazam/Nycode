@@ -90,7 +90,6 @@ export { createFitImagesExtension } from "@nycode/durable/images/fit";
 export { StoreStorage } from "@nycode/durable/storage/store";
 export { createCodingTools, type ImageProcessor } from "@nycode/durable/tools";
 export { type MachineEnvironment, MachineEnvs } from "../../../plugins/environments/contract.worker.ts";
-export { againWhen } from "../../../plugins/harness/again-when.ts";
 export {
 	type Deadline,
 	HarnessPlugins,
@@ -102,8 +101,9 @@ export {
 	SessionHarness,
 	SessionSettings,
 } from "../../../plugins/harness/contract.worker.ts";
+export { againWhen } from "../../../plugins/harness/parts/again-when.ts";
 // The providers plugin's request code by kind: a model provider kind's requests on the worker (target §7, §19).
-export { ModelProviderCode, type ModelProviderRequests } from "../../../plugins/providers/contract.worker.ts";
+export { ModelProviderCode, type ModelProviderRequests } from "../../../plugins/providers/contract/contract.worker.ts";
 export {
 	type AgentMade,
 	type AgentMake,
@@ -124,9 +124,9 @@ export {
 	ThingHarnessParts,
 	thingHarness,
 } from "../../../plugins/things/contract.worker.ts";
-export { admitByAgent } from "./admit-by-agent.ts";
-export { chord, withChordHost } from "./chord-scope.ts";
-export { loadProvider } from "./providers.ts";
+export { admitByAgent } from "./workers/admit-by-agent.ts";
+export { chord, withChordHost } from "./workers/chord-scope.ts";
+export { loadProvider } from "./workers/providers.ts";
 
 /** A session worker's process values, for plugins: what only the base has. */
 export type WorkerRuntime = {

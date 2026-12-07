@@ -14,7 +14,7 @@
 import type { Context } from "@nycode/p3/v1";
 import { defineComponent } from "@nycode/p3/v1/web";
 import type { ReactNode, Ref } from "react";
-import type { MessagePicturesProps } from "./message-pictures.tsx";
+import type { MessagePicturesProps } from "./entries/message-pictures.tsx";
 
 /** What the composer is placed with. */
 export type ComposerProps = {
@@ -85,8 +85,8 @@ export const REFUSED_WITH_NOTICE = "transcript.composer.refused-with-notice";
 /** The composer (see `ComposerProps`); offered by the transcript plugin's web facet. */
 export const Composer = defineComponent<ComposerProps>("transcript.composer");
 
-export type { MessagePicturesProps } from "./message-pictures.tsx";
-export { type PersonNameOf, usePersonNames } from "./person-names.ts";
+export type { MessagePicturesProps } from "./entries/message-pictures.tsx";
+export { type PersonNameOf, usePersonNames } from "./people/person-names.ts";
 
 /**
  * A message's pictures as cropped thumbnails (Elanor's `ImageGrid`, at most four, not pressable yet), placed in a

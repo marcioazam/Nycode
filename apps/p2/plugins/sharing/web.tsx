@@ -19,8 +19,8 @@ import {
 import { useEffect, useState } from "react";
 import { SHARING_COMMANDS, SHARING_PAGES } from "./commands.tsx";
 import { GuestPresence, ShareInvite, type ShareMode, Sharing } from "./contract.ts";
-import { DEFAULT_INVITE_SECONDS, INVITE_DURATIONS, validUntil } from "./durations.ts";
-import { confirmsFirst, LINK_LABEL, linkToShare, resetLink } from "./links.ts";
+import { DEFAULT_INVITE_SECONDS, INVITE_DURATIONS, validUntil } from "./links/durations.ts";
+import { confirmsFirst, LINK_LABEL, linkToShare, resetLink } from "./links/links.ts";
 
 /**
  * Two links per session (read-only; read/write: send and Stop), the people it is shared with by email, and the guests

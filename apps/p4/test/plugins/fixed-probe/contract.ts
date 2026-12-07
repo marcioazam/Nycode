@@ -1,4 +1,4 @@
-// The fixed things' page fixtures (test code, `plugins/things/test/settings-view.test.ts`): a crew, a workspace made
+// The fixed things' page fixtures (test code, `plugins/things/test/page/components/settings-view.test.ts`): a crew, a workspace made
 // with a fixed badge whose page words its fixed things' line, and a bare one made with a fixed badge whose page words
 // none (the things layer's generic line).
 

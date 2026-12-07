@@ -39,20 +39,20 @@ import {
 	type WorkerPrincipal,
 } from "@p2/app/v1";
 import { Hosts, Server, type WorkerState } from "@p2/app/v1/server";
-import type { EnvConfig } from "../envs/config.ts";
 import { EnvManagers, EnvService } from "../envs/contract.ts";
+import type { EnvConfig } from "../envs/manager/config.ts";
 import { Catalog, type Session, SessionLocks } from "../sessions/contract.ts";
 import { type Child, ChildStore } from "../subagents/contract.ts";
-import { type OwnerConfig, OwnerConfigFile, type OwnerConfigState, type OwnerServer } from "./config.ts";
+import { type OwnerConfig, OwnerConfigFile, type OwnerConfigState, type OwnerServer } from "./config/config.ts";
+import { McpCredentials } from "./connect/credentials.ts";
+import { LoopbackProbe } from "./connect/probe.ts";
+import { type OAuthServer, SIGN_IN_TIMEOUT_MS, type SignInRedirect, SignIns } from "./connect/sign-in.ts";
 import { type Instance, InstanceSchema, Mcp, McpManager, type ProjectFile } from "./contract.ts";
-import { McpCredentials } from "./credentials.ts";
-import type { ConnectEnv } from "./environments.ts";
-import { type ClientInfo, Instances, RECONNECT } from "./instances.ts";
-import { heldLease, type Lease, type ProjectSource, releaseGeneration, setLocations } from "./leases.ts";
-import { oauthServerOf, type Placement, place, type WorkEnvironments } from "./placement.ts";
-import { LoopbackProbe } from "./probe.ts";
-import { signInRoutes } from "./routes.ts";
-import { type OAuthServer, SIGN_IN_TIMEOUT_MS, type SignInRedirect, SignIns } from "./sign-in.ts";
+import type { ConnectEnv } from "./instances/environments.ts";
+import { type ClientInfo, Instances, RECONNECT } from "./instances/instances.ts";
+import { heldLease, type Lease, type ProjectSource, releaseGeneration, setLocations } from "./instances/leases.ts";
+import { oauthServerOf, type Placement, place, type WorkEnvironments } from "./instances/placement.ts";
+import { signInRoutes } from "./server/routes.ts";
 
 /** A tool call as the worker's view takes it; the manager's adds the caller. */
 type CallArgs = { location: Location; server: string; tool: string; args: Record<string, unknown> };

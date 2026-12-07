@@ -17,7 +17,7 @@ import { type Contract, BACKGROUND_CONTEXT as context, type P3Principal, until }
 import { collected, eventually, within } from "../../../test/until.ts";
 import { OneThing, ThingHooks } from "../../things/contract.server.ts";
 import { OPEN } from "../../things/contract.ts";
-import { ThingKinds } from "../../things/kind.ts";
+import { ThingKinds } from "../../things/kind/kind.ts";
 import { BY, refused } from "../../things/test/kind-server.ts";
 import { type Instructions, InstructionsKind } from "../instructions-kind.ts";
 import { type Skills, SkillsKind } from "../skills-kind.ts";

@@ -23,11 +23,11 @@ import {
 	useLinkHref,
 } from "@p2/app/v1/web";
 import { type ComponentProps, memo, type ReactNode, useEffect, useId, useState } from "react";
-import { projectTarget } from "../project-commands.tsx";
+import { projectTarget } from "../ui/project-commands.tsx";
 import { type DropActions, useSidebarDrag } from "./drag.ts";
-import { IconMarker, UnreadMark } from "./marks.tsx";
 import { type GroupSection, type NewTarget, PROJECTS, type Section, type SidebarRow } from "./model.ts";
-import { NavRow } from "./NavRow.tsx";
+import { IconMarker, UnreadMark } from "./rows/marks.tsx";
+import { NavRow } from "./rows/NavRow.tsx";
 import {
 	HiddenAttention,
 	openFrom,
@@ -37,7 +37,7 @@ import {
 	TargetNavRow,
 	Toggle,
 	useOpenedFrom,
-} from "./Row.tsx";
+} from "./rows/Row.tsx";
 import "./style.css";
 
 /** The current time, again every minute: a rollup's window passes while the sidebar is shown. */

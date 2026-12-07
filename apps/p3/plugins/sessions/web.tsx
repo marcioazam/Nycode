@@ -8,7 +8,7 @@ import { SettingsIcon } from "@nycode/p3/v1/web";
 import { ThingParts } from "../things/contract.web.tsx";
 import { SessionDefaultsKind, SessionKind } from "./kind.ts";
 import { messages } from "./messages.ts";
-import { SessionCreate, SessionIcon } from "./new-session.tsx";
+import { SessionCreate, SessionIcon } from "./ui/new-session.tsx";
 
 export default defineFacet((_host, self) => {
 	self.contribute(ThingParts, [

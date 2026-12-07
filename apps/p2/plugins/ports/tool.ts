@@ -3,7 +3,7 @@ import { bool, int, obj, opt, str, union } from "@nycode/schema";
 import type { Context } from "@p2/app/v1";
 import { literal } from "@p2/app/v1";
 import { defineP2Tool, isTopLevel, type P2Tool } from "@p2/app/v1/worker";
-import { type ForwardView, MAX_FORWARD_NAME, type PortsReply, type PortsRequest } from "./protocol.ts";
+import { type ForwardView, MAX_FORWARD_NAME, type PortsReply, type PortsRequest } from "./machine/protocol.ts";
 
 /** What the agent learns: every forward, its addresses, who opened it, and the public endpoints spelled out. */
 function describe(reply: PortsReply, self: string): string {

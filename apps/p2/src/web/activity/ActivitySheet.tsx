@@ -2,25 +2,17 @@
 // expand in place; choosing another block in the transcript replaces the panel's selection. Opening and closing it
 // participate in Back.
 import { type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { ShownImage } from "../../runtime/entry-images.ts";
-import { getNavigation, useRoute, useScrollMemory } from "../../runtime/web.tsx";
-import { ToolActivityContext, WorkingDirectory } from "../chat-context.ts";
-import type { Route } from "../navigation.ts";
-import { closePanel, SidePanel, showInSidePanel, useSidePanelShown } from "../SidePanel.tsx";
-import { clockTime, Time } from "../Time.tsx";
-import { DetailProse, StepDetail } from "./Detail.tsx";
-import { ChevronIcon, CommentIcon, SparkIcon } from "./icons.tsx";
-import { KindIcon } from "./Label.tsx";
-import {
-	argumentOf,
-	type ChatItem,
-	describe,
-	elapsed,
-	plainText,
-	sentence,
-	stepState,
-	type WheelEntry,
-} from "./model.ts";
+import type { ShownImage } from "../../runtime/conversation/entry-images.ts";
+import { getNavigation, useRoute, useScrollMemory } from "../../runtime/web/web.tsx";
+import { closePanel, SidePanel, showInSidePanel, useSidePanelShown } from "../app/SidePanel.tsx";
+import { ToolActivityContext, WorkingDirectory } from "../chat/chat-context.ts";
+import type { Route } from "../navigation/navigation.ts";
+import { clockTime, Time } from "../ui/Time.tsx";
+import type { ChatItem, WheelEntry } from "./model.ts";
+import { DetailProse, StepDetail } from "./rows/Detail.tsx";
+import { ChevronIcon, CommentIcon, SparkIcon } from "./rows/icons.tsx";
+import { KindIcon } from "./rows/Label.tsx";
+import { argumentOf, describe, elapsed, plainText, sentence, stepState } from "./tools.ts";
 import "./activity.css";
 
 type Activity = Extract<ChatItem, { type: "activity" }>;

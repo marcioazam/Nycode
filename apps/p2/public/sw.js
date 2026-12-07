@@ -1,5 +1,5 @@
 // p2's service worker: the app starts without the network, or before it answers (a cold start of the home-screen app,
-// a slow connection). It keeps only the app itself, never conversation data (that is src/web/conversation-cache.ts):
+// a slow connection). It keeps only the app itself, never conversation data (that is src/web/chat/conversation-cache.ts):
 //
 // - the page (`/`, `/s/…`, `/list/…`, `/new`; one shell for all of them): from the network first, the last one kept when the
 //   network fails or has not answered within PAGE_WAIT. Only an app page is kept (it names its bundle version), never a

@@ -26,6 +26,7 @@ import { Conversation, SendRouters } from "../chat/contract.ts";
 import { Attachments, MAX_ATTACHMENTS } from "../files/contract.ts";
 import { WorkerModels } from "../models/contract.ts";
 import { liveViews, type MessageContext, MessageContexts, VIEW_INPUT, Views } from "./contract.ts";
+import { createViewsExtension } from "./layout/tool.ts";
 import {
 	addAnnotation,
 	freeViewId,
@@ -36,8 +37,7 @@ import {
 	selectInline,
 	ViewsDoc,
 	viewContext,
-} from "./doc.ts";
-import { createViewsExtension } from "./tool.ts";
+} from "./panes/doc.ts";
 
 /** The most a selection's data may hold, as JSON: the agent reads it with `view_list`. */
 const MAX_SELECTION_DATA = 16 * 1024;

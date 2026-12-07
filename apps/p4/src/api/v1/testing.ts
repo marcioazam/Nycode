@@ -32,9 +32,9 @@ import {
 import { createNodeNycodeImages } from "@nycode/durable/images/nycode-images/node";
 import type { ImageProcessor } from "@nycode/durable/tools";
 import { API, callerKey, KINDS, type P4Principal, SERVER, workerPrincipal } from "../../app.ts";
-import { idlePluginsView } from "../../idle-plugins-view.ts";
-import { INSTALLED, PLUGINS, WORKER } from "../../install.ts";
-import { PluginFailures } from "../../plugin-failures.ts";
+import { INSTALLED, PLUGINS, WORKER } from "../../data/install.ts";
+import { idlePluginsView } from "../../plugins/idle-plugins-view.ts";
+import { PluginFailures } from "../../plugins/plugin-failures.ts";
 // The processes' own maps: a worker facet gets a worker's modules (never the server's), as in a real worker.
 import {
 	admitRoute,
@@ -47,13 +47,13 @@ import {
 	usedRunner,
 } from "../../server.ts";
 import { WORKER_MODULES, workerCoreFacet, workerEnding } from "../../worker.ts";
-import { testSignIns } from "./test-sign-in.ts";
+import { testSignIns } from "./testing/test-sign-in.ts";
 
 export type { TestedPlugin } from "@nycode/chord/plugins";
 export type { ServerError } from "../../server.ts";
-export { BROWSER_SKIP, Browser, DESKTOP, PHONE, SHOTS, type Viewport } from "./browser.ts";
-export { type OpenedPage, type OpenPageOptions, openPage, type PagePerson } from "./open-page.ts";
-export { TEST_MODEL_PROVIDER, testModelProvider } from "./test-model-provider.ts";
+export { BROWSER_SKIP, Browser, DESKTOP, PHONE, SHOTS, type Viewport } from "./testing/browser.ts";
+export { type OpenedPage, type OpenPageOptions, openPage, type PagePerson } from "./testing/open-page.ts";
+export { TEST_MODEL_PROVIDER, testModelProvider } from "./testing/test-model-provider.ts";
 
 /**
  * Which facet of a plugin a test loads: its server facet, or its worker facet on session `session`'s worker. Each gets

@@ -247,7 +247,7 @@ const SERVER_PACKAGES = /\/node_modules\/esbuild\//;
 /**
  * Chord's modules of the server's that a worker's or the supervisor's bundle must not hold, as paths under
  * `packages/chord/src/node/`: its HTTP component, the server side of its workers, its plugin builds. A module that
- * moves or is split takes its entry along; `test/build-release.test.ts` fails while an entry names no file.
+ * moves or is split takes its entry along; `test/build/build-release.test.ts` fails while an entry names no file.
  */
 export const SERVER_MODULES = [
 	"http/http.ts",

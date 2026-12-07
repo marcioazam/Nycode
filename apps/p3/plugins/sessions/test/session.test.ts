@@ -35,12 +35,12 @@ import { makeTick, OPEN, type Party, type Source } from "../../things/contract.t
 import { refused } from "../../things/test/kind-server.ts";
 import { Board, SESSION, SPACES } from "../../things/test/kinds.ts";
 import { type World, world } from "../../things/test/world.ts";
-import { Workspace } from "../../things/workspace.ts";
-import { WorkspaceKind } from "../../things/workspaces.ts";
+import { Workspace } from "../../things/workspace/workspace.ts";
+import { WorkspaceKind } from "../../things/workspace/workspaces.ts";
 import { SessionsStore } from "../contract.server.ts";
 import type { SessionDefaults } from "../contract.ts";
-import { DefaultsSettings, nearestDefaults } from "../defaults.ts";
 import { SessionDefaultsKind, SessionKind, SessionObject } from "../kind.ts";
+import { DefaultsSettings, nearestDefaults } from "../server/defaults.ts";
 import sessionsServer from "../server.ts";
 
 const BY: Source = { kind: "plugin", plugin: "test" };

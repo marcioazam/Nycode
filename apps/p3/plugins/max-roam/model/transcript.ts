@@ -14,17 +14,17 @@ import type {
 type ArtifactState = { artifacts: ArtifactInfo[] };
 
 import { type InputAuthor, inputAuthor, reportBody } from "@nycode/p3/v1";
-import { type AgentMessage, agentMessage, peerMessage } from "./support/entries.ts";
-import type { JsonValue } from "./support/json.ts";
-import type { ArtifactInfo } from "./support/schemas.ts";
+import { type AgentMessage, agentMessage, peerMessage } from "./support/messages/entries.ts";
+import type { JsonValue } from "./support/schema/json.ts";
+import type { ArtifactInfo } from "./support/schema/schemas.ts";
 
 type ConversationPeer = { id: string; title: string };
 
 import { cacheHitRate } from "./support/conversation-stats.ts";
-import { type MessageData, messageData } from "./support/input.ts";
-import type { Author } from "./support/sender.ts";
-import { SHELL_ENTRY, shellData } from "./support/shell.ts";
-import { isInterruptedError } from "./support/tool-calls.ts";
+import { type MessageData, messageData } from "./support/messages/input.ts";
+import type { Author } from "./support/messages/sender.ts";
+import { SHELL_ENTRY, shellData } from "./support/messages/shell.ts";
+import { isInterruptedError } from "./support/tools/tool-calls.ts";
 
 // Pure display model of a Durable view: tool calls are joined with their live
 // slot and result entry, so one card follows a call from request to result.

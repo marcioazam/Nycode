@@ -4,11 +4,11 @@
 
 import { defineFacet, Translations } from "@nycode/p3/v1";
 import { EditIcon } from "@nycode/p3/v1/web";
-// Other plugins' web contracts by path, never through `/v1/web` (see `board-view.tsx`).
+// Other plugins' web contracts by path, never through `/v1/web` (see `view/board-view.tsx`).
 import { PluginTitles, ThingParts, Views } from "../things/contract.web.tsx";
-import { BoardView } from "./board-view.tsx";
 import { CanvasKind } from "./kind.ts";
 import { messages } from "./messages.ts";
+import { BoardView } from "./view/board-view.tsx";
 
 export default defineFacet((_host, self) => {
 	self.contribute(Views, [

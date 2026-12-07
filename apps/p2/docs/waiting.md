@@ -25,7 +25,7 @@ Three concepts, nothing else:
 ### 1.1 The problem
 
 Durable runs hooks in extension order, and the first `block` or `sleep` of `beforeTool` stops the chain (S§5.1). p2
-installs extensions in plugin-name order (`keyedRegistry`, `src/runtime/durable.ts`), which is deliberately
+installs extensions in plugin-name order (`keyedRegistry`, `src/runtime/harness/durable.ts`), which is deliberately
 meaningless. Three things therefore go wrong today:
 
 - **An approval sees arguments that later change.** A `transform` plugin named `zz-paths` rewrites `ls foo*` after
@@ -62,7 +62,7 @@ Nothing else is needed for merging or ordering:
 ### 1.3 The contribution type
 
 ```ts
-// src/runtime/durable.ts
+// src/runtime/harness/durable.ts
 import { type Extension, type HookRegistration } from "@nycode/durable";
 
 /** Where a hook runs among all plugins' hooks; the order of the values is the order of the stages. */
@@ -84,7 +84,7 @@ plugin's claim on `beforeTool` and its release in `observe`.
 
 ### 1.4 The composer
 
-`durableRegistry` (`src/runtime/durable.ts`) builds Durable's registry from the table. It now installs each contributed
+`durableRegistry` (`src/runtime/harness/durable.ts`) builds Durable's registry from the table. It now installs each contributed
 extension once without hooks, then one extension per (stage, extension) holding that extension's hooks of that stage:
 
 ```ts
@@ -327,7 +327,7 @@ export const Waits = local("waits.worker", { version: 1, params: {}, members: { 
 value for a token it only knows by name.
 
 ```ts
-// src/runtime/worker.ts
+// src/runtime/session/worker.ts
 /** Signal tokens by name (`defineSignal`), contributed by the plugins whose tasks and hooks sleep on them. */
 export const Signals = keyedRegistry<SignalToken<unknown>>("p2.signals");
 ```
@@ -519,11 +519,11 @@ worker may exit only after something that outlives it holds that `at`, because n
 
 ### 3.2 The worker
 
-The core opens the Harness with `onWake` (`src/runtime/worker.ts`, `DurableHarness.open`). With `onWake`, Durable arms
+The core opens the Harness with `onWake` (`src/runtime/session/worker.ts`, `DurableHarness.open`). With `onWake`, Durable arms
 no timer for sleeps; the worker arms its own while it runs and reports every value:
 
 ```ts
-// src/runtime/worker.ts, the HarnessHost factory
+// src/runtime/session/worker.ts, the HarnessHost factory
 const wake = self.writable<Wake>({ active: true });   // until the first onWake: Harness.open recovers first
 let timer: ReturnType<typeof setTimeout> | undefined;
 // in DurableHarness.open's options:
@@ -649,7 +649,7 @@ function summarize(graph: TaskGraph): { tasks: number; busy: number[]; waiting: 
 
 ### 4.1 Tool cards
 
-`src/web/transcript.ts`: `ToolStatus` gains `"sleeping" | "waiting"`, passed through from `slot.status` (S§10 names
+`src/web/chat/transcript.ts`: `ToolStatus` gains `"sleeping" | "waiting"`, passed through from `slot.status` (S§10 names
 the line), and a parked card is not interrupted when the run is busy. The card shows "Waiting" with the slot's
 `until` when there is one.
 

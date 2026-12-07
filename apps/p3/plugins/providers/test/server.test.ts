@@ -30,7 +30,7 @@ import thingsServer from "../../things/server.ts";
 import { LoginStore, SignIns } from "../contract.server.ts";
 import { SignIn } from "../contract.ts";
 import { Login, LoginKind } from "../kind.ts";
-import { ensureLogin, makeLogin, setCredential } from "../logins.ts";
+import { ensureLogin, makeLogin, setCredential } from "../login/logins.ts";
 
 /** A person's principal. */
 type Person = Extract<P3Principal, { kind: "person" }>;

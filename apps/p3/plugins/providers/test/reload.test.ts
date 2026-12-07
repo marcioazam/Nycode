@@ -20,7 +20,7 @@ import type { Source } from "../../things/contract.ts";
 import type { World } from "../../things/test/world.ts";
 import { SignIn } from "../contract.ts";
 import { Login } from "../kind.ts";
-import { makeLogin } from "../logins.ts";
+import { makeLogin } from "../login/logins.ts";
 import { ownerOf, PROVIDERS, providersWorld } from "./hosts.ts";
 
 /** Who sets things up. */

@@ -12,10 +12,10 @@ import { FauxModelProvider } from "../../../src/api/v1/faux-model-provider/contr
 import fauxServer from "../../../src/api/v1/faux-model-provider/server.ts";
 import { scripted } from "../../../src/api/v1/faux-model-provider/worker.ts";
 import { within } from "../../../test/until.ts";
-import type { ModelProviderV1 } from "../contract.ts";
-import { SessionModels } from "../contract.ts";
-import { ModelsInUse } from "../models-in-use.ts";
-import { type ProvidersServer, providersServer } from "./server-world.ts";
+import type { ModelProviderV1 } from "../contract/contract.ts";
+import { SessionModels } from "../contract/contract.ts";
+import { ModelsInUse } from "../models/models-in-use.ts";
+import { type ProvidersServer, providersServer } from "./server/server-world.ts";
 
 let s: ProvidersServer;
 

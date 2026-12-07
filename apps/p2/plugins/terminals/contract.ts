@@ -10,7 +10,7 @@ import {
 	remote,
 	serverHost,
 } from "@p2/app/v1";
-import type { TerminalService } from "./service.ts";
+import type { TerminalService } from "./daemon/service.ts";
 
 const Empty = obj({});
 const Size = obj({

@@ -19,7 +19,7 @@ import {
 	type TuiSurface,
 } from "@p2/app/v1/tui";
 import { Workspace } from "./contract.ts";
-import type { WorkspaceQuery, WorkspaceResult } from "./protocol.ts";
+import type { WorkspaceQuery, WorkspaceResult } from "./env/protocol.ts";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 

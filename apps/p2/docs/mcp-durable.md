@@ -163,7 +163,7 @@ export class RemoteProcess {
   (harness extension registry, host addresses, principals, HTTP routing, login flow); do not invent parallel ones.
 - Existing p2 precedents to copy: `apps/p2/plugins/ports` (a local store plus a remote view with owner and worker
   variants), `apps/p2/plugins/locations/server.ts` (worker-only methods fenced by the worker's generation),
-  `apps/p2/plugins/terminals/main.ts` (the server opening its own nycode-env connections per environment),
+  `apps/p2/plugins/terminals/daemon/main.ts` (the server opening its own nycode-env connections per environment),
   `apps/p2/plugins/envs` (environment configuration, SSH options, host keys), `apps/p2/plugins/login` (provider OAuth
   with `remote: principal.access !== "local"`), `apps/p2/plugins/radius/relay-access.ts` (requests relayed through
   Radius), `apps/p2/plugins/powershell/worker.ts` (a deferred tool offered per conversation), `apps/p2/src/runtime/principals.ts`
@@ -565,7 +565,7 @@ export const Mcp = remote("p2.mcp", {
 `{ "env": "<name in envs.json>" }`. Until WP7, `"location"` on a remote session and `{ env }` show status `failed` with
 "environments arrive in WP7".
 
-**Tests** (`apps/p2/test/p2/mcp.test.ts`, `node --test`), with `test/transports/fixtures/stdio-server.mjs`-style fixture servers
+**Tests** (`apps/p2/test/p2/mcp/mcp.test.ts`, `node --test`), with `test/transports/fixtures/stdio-server.mjs`-style fixture servers
 copied or referenced from nycode-mcp:
 
 - owner config loads; invalid entries are reported and skipped;
@@ -589,7 +589,7 @@ dir and port, per "No hand tests on real sessions" in `apps/p2/docs/handoff.md`)
 
 - For `runOn: "location"` on a remote session and for `{ env }`, the manager opens one nycode-env `Connection` per
   environment, built from the envs plugin's configuration, SSH options and known hosts, as
-  `apps/p2/plugins/terminals/main.ts` does with `sshConnection(...)`. One connection per environment, shared by all
+  `apps/p2/plugins/terminals/daemon/main.ts` does with `sshConnection(...)`. One connection per environment, shared by all
   instances there; closed when no instance uses it.
 - Start the server with `openProcess(connection, { cwd, argv, env, onStdout, onStderr })` behind nycode-mcp's
   `PipeTransport` (WP2).

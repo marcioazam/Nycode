@@ -19,9 +19,9 @@ import { type Context, BACKGROUND_CONTEXT as context } from "@nycode/chord/conte
 import { createPluginRuntime, type PluginScript } from "@nycode/chord/plugins/runtime";
 import { crossed, crossedReport, processLock } from "@nycode/chord/workers/child";
 import { createNodeNycodeImages } from "@nycode/durable/images/nycode-images/node";
-import { type FromWorker, type ToWorker, workerControl, workerMessage } from "./api/v1/control.ts";
+import { type FromWorker, type ToWorker, workerControl, workerMessage } from "./api/v1/workers/control.ts";
 import { callerKey, type P4Principal, SERVER, workerPrincipal } from "./app.ts";
-import { openPrivateStore, privateDirectory } from "./files.ts";
+import { openPrivateStore, privateDirectory } from "./data/files.ts";
 
 /** How long a shutdown's closes get before the worker exits anyway. */
 export const FORCED_EXIT_MS = 3000;

@@ -14,17 +14,17 @@ import {
 	ModelDefinitions,
 	type ModelProviderType,
 	ModelProviderTypes,
-} from "./contract.server.ts";
-import { BUILT_IN_MODEL_PROVIDERS, ModelProviderV1 } from "./contract.ts";
-import { modelProviderFlow, serveCredentialFlows } from "./credential-flows.ts";
-import { serveCredentialSignIns } from "./credential-sign-ins.ts";
-import { BUILT_IN_PROVIDERS, type BuiltInProvider } from "./kinds.ts";
-import { serveBuiltInKind } from "./model-provider.ts";
-import { accountDefinition, serveModelProviderAccount } from "./model-provider-account.ts";
-import { serveModelProviderModels } from "./model-provider-models.ts";
-import { serveModelProviderStore } from "./model-provider-store.ts";
-import { firstByKey } from "./registries.ts";
-import { serveSessionModels } from "./session-models.ts";
+} from "./contract/contract.server.ts";
+import { BUILT_IN_MODEL_PROVIDERS, ModelProviderV1 } from "./contract/contract.ts";
+import { modelProviderFlow, serveCredentialFlows } from "./credentials/credential-flows.ts";
+import { serveCredentialSignIns } from "./credentials/credential-sign-ins.ts";
+import { BUILT_IN_PROVIDERS, type BuiltInProvider } from "./model-provider/kinds.ts";
+import { serveBuiltInKind } from "./model-provider/model-provider.ts";
+import { accountDefinition, serveModelProviderAccount } from "./model-provider/model-provider-account.ts";
+import { serveModelProviderModels } from "./model-provider/model-provider-models.ts";
+import { serveModelProviderStore } from "./model-provider/model-provider-store.ts";
+import { firstByKey } from "./model-provider/registries.ts";
+import { serveSessionModels } from "./models/session-models.ts";
 
 export default defineFacet((host, self) => {
 	thingInterface(host, ModelProviderV1);

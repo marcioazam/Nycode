@@ -19,10 +19,10 @@ import {
 } from "@earendil-works/p4/v1";
 import { callerKey, ServerRuntime, WorkerRunners } from "@earendil-works/p4/v1/server";
 import { NodeSqliteDatabase } from "@nycode/chord/sqlite/node";
-import { assertPlans, pages, recorded } from "../../things/test/plans.ts";
-import { THINGS } from "../../things/test/world.ts";
+import { assertPlans, pages, recorded } from "../../things/test/store/query-plans/plans.ts";
+import { THINGS } from "../../things/test/world/world.ts";
+import { AgentStore } from "../agent/store.ts";
 import sessionsFacet from "../server.ts";
-import { AgentStore } from "../store.ts";
 import { SESSIONS } from "./sessions.ts";
 
 const A = "sessions.store:sessions.agents";

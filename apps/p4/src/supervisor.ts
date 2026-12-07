@@ -15,8 +15,8 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { fchmodSync, openSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
-import { privateDirectory } from "./files.ts";
-import { type SupervisorAnswer, supervisorSocket, takeSocket } from "./local-socket.ts";
+import { privateDirectory } from "./data/files.ts";
+import { type SupervisorAnswer, supervisorSocket, takeSocket } from "./data/local-socket.ts";
 
 /** The wait before a crashed server starts again: 1 s, doubled for each crash in a row, at most 30 s. */
 const FIRST_DELAY_MS = 1000;

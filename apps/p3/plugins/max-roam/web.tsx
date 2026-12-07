@@ -8,8 +8,8 @@ import "./p3-scope.css";
 import { defineFacet, defineMessages, Translations } from "@nycode/p3/v1";
 import type { ThingViewProps } from "@nycode/p3/v1/web";
 import { Views } from "@nycode/p3/v1/web";
-import { RoamSessionView } from "./session-view.tsx";
-import { RoamWorkspaceView } from "./workspace-view.tsx";
+import { RoamSessionView } from "./views/session-view.tsx";
+import { RoamWorkspaceView } from "./views/workspace-view.tsx";
 
 const SESSION_KIND = "sessions.session";
 const WORKSPACE_KIND = "things.workspace";

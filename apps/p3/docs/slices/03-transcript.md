@@ -48,7 +48,7 @@ commit; a server restart keeps the transcript; branches as forks in the session'
 - **archive:** `handoff.md:65-67` (tool access), `map/book.md:239-265` (`chord()`/`ChordRoot`), `:290-295`
   (providers shape), `:853-856` (nycode-ai and Durable as worker host packages), `merged.md` §2 #6, #7, §4 Q4-Q6, Q9,
   `rundown/book.md:1524-1608` (the worker acts as itself, `authorOf`, the `<sender>` block).
-- **p2:** `apps/p2/plugins/chat/`, `drafts/`, `tree/`, `status/`; `apps/p2/src/runtime/tool-access.ts`.
+- **p2:** `apps/p2/plugins/chat/`, `drafts/`, `tree/`, `status/`; `apps/p2/src/runtime/harness/tool-access.ts`.
 - **decide:** filters versus locks (2.2 #10), `scope` and new tool fields (2.2 #11).
 
 **Open or to carry (docs audit):**

@@ -5,13 +5,13 @@
 
 import { defineFacet, Translations } from "@earendil-works/p4/v1";
 import { Components, componentOf, interfaceHeading, KeyIcon, thingPage } from "@earendil-works/p4/v1/web";
-import { BUILT_IN_MODEL_PROVIDERS, ModelProviderV1 } from "./contract.ts";
-import { ModelPicker } from "./contract.web.ts";
-import { BUILT_IN_PROVIDERS } from "./kinds.ts";
+import { BUILT_IN_MODEL_PROVIDERS, ModelProviderV1 } from "./contract/contract.ts";
+import { ModelPicker } from "./contract/contract.web.ts";
 import { messages } from "./messages.ts";
-import { ModelPickerView } from "./model-picker.tsx";
-import { modelProviderSettings } from "./model-provider-settings.tsx";
-import { signInMake } from "./sign-in-form.tsx";
+import { BUILT_IN_PROVIDERS } from "./model-provider/kinds.ts";
+import { ModelPickerView } from "./page/model-picker.tsx";
+import { modelProviderSettings } from "./page/model-provider-settings.tsx";
+import { signInMake } from "./page/sign-in-form.tsx";
 
 export default defineFacet((_host, self) => {
 	interfaceHeading(self, ModelProviderV1, { title: messages.message("modelProviders"), Icon: KeyIcon });

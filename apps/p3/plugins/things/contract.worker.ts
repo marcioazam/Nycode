@@ -16,7 +16,7 @@ import {
 	type TableItem,
 } from "@nycode/p3/v1";
 import type { ConversationId, ExecutionEnv, Extension, Provider } from "@nycode/p3/v1/worker";
-import type { ThingKind } from "./kind.ts";
+import type { ThingKind } from "./kind/kind.ts";
 
 /**
  * One thing the agent holds: its id, the workspace it is held in, the agent's reference to it (a reference has no

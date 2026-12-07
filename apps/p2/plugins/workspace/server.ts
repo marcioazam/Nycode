@@ -12,7 +12,7 @@ import {
 import { crossSiteRead, fromOrigin, type RouteHandler, Routes, sendJson, serverOf } from "@p2/app/v1/server";
 import { Catalog } from "../sessions/contract.ts";
 import { WorkspaceTransfer } from "./contract.ts";
-import { WORKSPACE_DOWNLOAD_LIMIT, WORKSPACE_READ_CHUNK, workspacePath } from "./protocol.ts";
+import { WORKSPACE_DOWNLOAD_LIMIT, WORKSPACE_READ_CHUNK, workspacePath } from "./env/protocol.ts";
 
 export default defineFacet((host) => {
 	contribute(host, "p2.workspace-routes", (self) => {

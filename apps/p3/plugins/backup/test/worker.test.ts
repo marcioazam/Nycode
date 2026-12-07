@@ -32,7 +32,7 @@ import { testPlugin } from "@nycode/p3/v1/testing";
 import { SessionHarness, WorkerBusy, WorkerRuntime } from "@nycode/p3/v1/worker";
 import { eventually } from "../../../test/until.ts";
 import { BackupStatus, SessionBackup } from "../contract.ts";
-import { MAX_PAUSE_MS } from "../pause.ts";
+import { MAX_PAUSE_MS } from "../uploads/pause.ts";
 import { followUrgent, isUrgentCommit } from "../worker.ts";
 
 /** The plugin's directory. */

@@ -46,7 +46,7 @@ import { OneThing, ThingsStore } from "../../things/contract.server.ts";
 import { type World, world } from "../../things/test/world.ts";
 import { SessionsStore } from "../contract.server.ts";
 import { ModelChoice, ThinkingLevel } from "../contract.ts";
-import { DefaultsSettings } from "../defaults.ts";
+import { DefaultsSettings } from "../server/defaults.ts";
 import sessionsServer from "../server.ts";
 
 let w: World;

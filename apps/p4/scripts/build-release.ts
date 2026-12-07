@@ -69,7 +69,7 @@ export async function buildRelease(dist: string = join(P4, "dist")): Promise<Bui
 		...supervisor.outputs,
 		...minimum.outputs,
 	};
-	checkPlacement({ outputs }, "src/install.ts", "main.js");
+	checkPlacement({ outputs }, "src/data/install.ts", "main.js");
 	checkLean(worker, "worker.js");
 	checkLean(codemode, "codemode-worker.js");
 	checkLean(supervisor, "supervisor.js");
@@ -256,7 +256,7 @@ export function checkExternals(metafile: Pick<Metafile, "inputs">): void {
 }
 
 /**
- * Fails unless the module `input` is in the output `output` of `dist/` and in no other: `src/install.ts` finds p4's
+ * Fails unless the module `input` is in the output `output` of `dist/` and in no other: `src/data/install.ts` finds p4's
  * files relative to its own file, so it must stay in `dist/main.js`, not move to a chunk or another bundle.
  */
 export function checkPlacement(metafile: Pick<Metafile, "outputs">, input: string, output: string): void {

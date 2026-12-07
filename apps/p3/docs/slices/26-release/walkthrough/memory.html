@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>p3 slice 26: the release build</title>
+<link rel="stylesheet" href="style.css">
+
+
+</head>
+<body><div class="book">
+<div class="inner">
+<nav class="toc"><h2>Contents</h2><ol>
+<li><a href="index.html#every-file">Every File</a></li>
+<li><a href="index.html#ships">I. What Ships</a></li>
+<li><a href="install.html#install">II. Where p3&#39;s Files Are</a></li>
+<li><a href="install.html#bin">III. The Command Line</a></li>
+<li><a href="install.html#running">IV. Who Runs</a></li>
+<li><a href="install.html#trace">V. From Nothing to an Owner Link</a></li>
+<li><a href="identity.html#identity">VI. The Identity Proof</a></li>
+<li><a href="identity.html#stop">VII. Stop</a></li>
+<li><a href="identity.html#supervisor">VIII. The Supervisor</a></li>
+<li><a href="identity.html#pis">IX. Several Pis</a></li>
+<li><a href="identity.html#types">X. Types for Third-Party Plugins</a></li>
+<li><a href="#memory">XI. Session Worker Memory</a></li>
+<li><a href="#mutations">XII. What Breaks If a Line Goes</a></li>
+<li><a href="tests.html#tests">XIII. The Tests</a></li>
+<li><a href="tests.html#numbers">XIV. The Numbers</a></li>
+<li><a href="tests.html#open-points">Open Points</a></li>
+<li><a href="tests.html#how-to-run-it">Appendix A: How to Run It</a></li>
+</ol></nav><section class="chapter" id="memory"><header class="opener"><div class="numeral">XI</div><h2>Session Worker Memory</h2><p class="lede">An idle worker from 30 to 18.5 MiB, its peak under load from 77 to 45: five levers, each with what it does.</p></header>
+<h3 id="the-levers">The levers</h3>
+<table>
+<thead>
+<tr>
+<th>Lever</th>
+<th>Where</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>a bundle per process</strong>, with lazy chunks</td>
+<td><code>scripts/build-release.ts</code></td>
+<td>the worker&#39;s bundle holds none of the server&#39;s code: no esbuild JS API, <code>ws</code>, Node&#39;s HTTP, Chord&#39;s HTTP component, the server side of its workers or plugin builds (<code>checkLean</code>); a lazy <code>import()</code> stays a chunk loaded only when asked for</td>
+</tr>
+<tr>
+<td><strong>provider SDKs bundled</strong> by the release build</td>
+<td><code>checkExternals</code></td>
+<td>nothing but esbuild and <code>ws</code>&#39;s accelerators is left to <code>node_modules</code>, so a worker that imports nycode-ai gets each API&#39;s SDK inside its bundle, in a lazy chunk per API, instead of loading them from <code>node_modules</code> file by file</td>
+</tr>
+<tr>
+<td><strong>Chord&#39;s worker base minified</strong> (names kept)</td>
+<td><code>packages/chord/src/node/workers/base.ts</code></td>
+<td>every worker holds the base&#39;s source text; V8 keeps a text with any non-ASCII character (a comment&#39;s <code>§</code>) as UTF-16, twice its size. About 0.4 MiB per bare worker, more with bundled SDKs</td>
+</tr>
+<tr>
+<td><strong>a warm compile cache</strong></td>
+<td><code>src/kit/worker.ts</code>: <code>flushCompileCache()</code> after the start</td>
+<td>Node writes its compile cache only at exit; flushed once a worker is up, every later worker starts from it</td>
+</tr>
+<tr>
+<td><strong>three V8 flags</strong></td>
+<td><code>WORKER_V8_FLAGS</code> in <code>src/install.ts</code></td>
+<td><code>--liftoff-only</code>: WebAssembly (undici&#39;s HTTP parser) is never compiled a second time, optimized; that compile&#39;s freed memory stayed with the process, 8 to 10 MiB with several streams. <code>--optimize-for-size</code>: a smaller heap and young generation in a burst, for a few percent of CPU. <code>--max-semi-space-size=4</code>: a young generation of at most 4 MiB a semi-space</td>
+</tr>
+</tbody></table>
+<p>Chord&#39;s change:</p>
+<pre><code>		<span class="tk-c">// Function and class names as the source has them (`name` stays what unbundled code sees).</span>
+		keepNames: <span class="tk-k">true</span>,
+		<span class="tk-c">// Minified but for the names: every worker holds the base's source text, and V8 keeps a text with any non-ASCII</span>
+		<span class="tk-c">// character (a comment's `§`) as UTF-16, twice its size.</span>
+		minifyWhitespace: <span class="tk-k">true</span>,
+		minifySyntax: <span class="tk-k">true</span>,</code></pre>
+<p>Its test, &quot;is minified but for the names: no comments, no indentation, <code>name</code> as the source has it&quot;, bundles a
+function and a class under a comment with a <code>§</code> and checks that the names survive and the comment, the tab and the
+<code>§</code> do not.</p>
+<p>The kit&#39;s change, <code>src/kit/worker.ts</code>:</p>
+<pre><code>			<span class="tk-k">const</span> core = [{ name: <span class="tk-s">"p3.worker-info"</span>, facet: <span class="tk-f">workerInfoFacet</span>(address) }];
+			<span class="tk-k">await</span> plugins.<span class="tk-f">load</span>(host, { kind: WORKER_FACET, core }, context);
+			<span class="tk-c">// Node writes its compile cache only at exit otherwise: the next workers start from this one's, warm.</span>
+			<span class="tk-f">flushCompileCache</span>();
+			options.session?.({ store, host }, context);</code></pre>
+<p><code>options.session</code> is the memory test&#39;s hook: what runs on the worker&#39;s store and host once it is up. It is a test and
+interim hook; slice 3&#39;s harness becomes an object in the worker&#39;s core facet and replaces it (Carried).</p>
+<h3 id="the-worker-only-entry-measured-alone">The worker-only entry, measured alone</h3>
+<p>From the release, three runs of each alternately, both from the same commit (the shared-chunk build restored in a
+copy). &quot;Settled&quot; is after 40 s, when V8&#39;s memory reducer has run.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>One build, shared chunk</th>
+<th>A bundle per process</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>an idle worker&#39;s USS, settled (median of 10)</td>
+<td>23.7–24.1 MiB</td>
+<td>18.7–18.9 MiB</td>
+</tr>
+<tr>
+<td>an idle worker&#39;s USS, after 1 s</td>
+<td>27.9–28.3 MiB</td>
+<td>22.6 MiB</td>
+</tr>
+<tr>
+<td>worker start, warm (median of 10)</td>
+<td>82–83 ms</td>
+<td>69–71 ms</td>
+</tr>
+<tr>
+<td>worker start, cold</td>
+<td>141–154 ms</td>
+<td>136–145 ms</td>
+</tr>
+<tr>
+<td>the worker base (what a worker loads)</td>
+<td>1,106 KiB</td>
+<td>1,020 KiB</td>
+</tr>
+<tr>
+<td>the supervisor&#39;s USS, settled</td>
+<td>16.5–20.2 MiB</td>
+<td>10.8–10.9 MiB</td>
+</tr>
+<tr>
+<td>the server&#39;s USS, settled</td>
+<td>33.5–34.2 MiB</td>
+<td>34.2–34.8 MiB</td>
+</tr>
+<tr>
+<td>process launch to listening, warm</td>
+<td>105–107 ms</td>
+<td>101–109 ms</td>
+</tr>
+<tr>
+<td>the package: tarball; <code>dist/</code> installed</td>
+<td>280 kB; 1.1 MB</td>
+<td>486 kB; 1.9 MB</td>
+</tr>
+</tbody></table>
+<p>The cost: Chord is now in the package twice (<code>main.js</code> 1.0 MB, <code>worker.js</code> 0.8 MB). For 100 idle workers about
+0.5 GiB less.</p>
+<h3 id="the-memory-test">The memory test</h3>
+<p><code>test/release/memory.test.ts</code>, run by <code>release:p3:local</code>. A server and a worker entry built with the release&#39;s own
+options and checks, the installed release&#39;s plugins, and in each of 4 workers at once a real Durable <code>Harness</code> on the
+worker&#39;s store with the coding tools, a <code>NodeExecutionEnv</code>, a prompt section, a subagent tool, and nycode-ai&#39;s real
+Anthropic and OpenAI providers against a local HTTPS stub (a certificate made by OpenSSL, trusted through
+<code>NODE_EXTRA_CA_CERTS</code>), with telemetry sent to the server every second. The schedule: idle; one streamed answer (8 KB
+over 15 s); a burst of 20 turns with read and bash tool calls, five of them on OpenAI; five subagent conversations
+streaming at once; idle after each. USS every 250 ms from <code>/proc/&lt;pid&gt;/smaps_rollup</code>:</p>
+<pre><code><span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">uss</span>(pid: number): <span class="tk-t">Promise</span>&lt;number | <span class="tk-k">undefined</span>&gt; {
+	<span class="tk-k">const</span> rollup = <span class="tk-k">await</span> <span class="tk-f">readFile</span>(<span class="tk-s">`/proc/${pid}/smaps_rollup`</span>, <span class="tk-s">"utf8"</span>).<span class="tk-k">catch</span>(() =&gt; <span class="tk-k">undefined</span>);
+	<span class="tk-k">if</span> (rollup === <span class="tk-k">undefined</span>) <span class="tk-k">return</span> <span class="tk-k">undefined</span>;
+	<span class="tk-k">const</span> kb = (field: string) =&gt; <span class="tk-t">Number</span>(<span class="tk-k">new</span> <span class="tk-t">RegExp</span>(<span class="tk-s">`^${field}:\\s+(\\d+)`</span>, <span class="tk-s">"m"</span>).<span class="tk-f">exec</span>(rollup)?.[<span class="tk-n">1</span>] ?? <span class="tk-n">0</span>);
+	<span class="tk-k">return</span> (<span class="tk-f">kb</span>(<span class="tk-s">"Private_Clean"</span>) + <span class="tk-f">kb</span>(<span class="tk-s">"Private_Dirty"</span>)) / <span class="tk-n">1024</span>;
+}</code></pre>
+<p>An idle phase ends once the worker settled, not after a fixed 40 s:</p>
+<pre><code><span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">settled</span>(samples: <span class="tk-t">Samples</span>, since: number, now: number): boolean {
+	<span class="tk-k">if</span> (now - since &gt;= SETTLE_MAX_MS) <span class="tk-k">return</span> <span class="tk-k">true</span>;                 <span class="tk-c">// 40 s</span>
+	<span class="tk-k">if</span> (now - since &lt; SETTLE_MIN_MS) <span class="tk-k">return</span> <span class="tk-k">false</span>;                 <span class="tk-c">// 12 s</span>
+	<span class="tk-k">const</span> recent = samples.<span class="tk-f">filter</span>((sample) =&gt; sample.t &gt;= now - STABLE_MS).<span class="tk-f">map</span>((sample) =&gt; sample.uss);   <span class="tk-c">// 4 s</span>
+	<span class="tk-k">return</span> recent.length &gt;= STABLE_MS / <span class="tk-n">250</span> - <span class="tk-n">1</span> &amp;&amp; <span class="tk-t">Math</span>.<span class="tk-f">max</span>(...recent) - <span class="tk-t">Math</span>.<span class="tk-f">min</span>(...recent) &lt; STABLE_MIB; <span class="tk-c">// 0.25</span>
+}</code></pre>
+<p>The worker waits for the test&#39;s <code>SIGUSR2</code> (no timer of its own). Every phase settled at 12.0–13.5 s, its readings
+within 0.2 MiB of the 40 s pauses; a run takes 80 s instead of 190. The test fails when any sample exceeds the budget,
+naming the phase, the peak and the settled values:</p>
+<pre><code><span class="tk-k">const</span> BUDGET_MIB = <span class="tk-n">55</span>;
+
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">withinBudget</span>(readings: <span class="tk-t">Readings</span>, budget: number, who: string): <span class="tk-k">void</span> {
+	assert.<span class="tk-f">ok</span>(readings.peak &lt;= budget, <span class="tk-s">`${who}: USS above ${budget} MiB: ${line(readings)}`</span>);
+}</code></pre>
+<h3 id="before-and-after-the-levers">Before and after the levers</h3>
+<p>The memory test from the release on slayer, USS in MiB, median [min–max]. Before: the same test with none of the
+levers, 3 runs × 4 workers. After: 10 runs × 4 workers.</p>
+<table>
+<thead>
+<tr>
+<th>Reading</th>
+<th>Before (n=12)</th>
+<th>With the levers (n=40)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>idle, settled</td>
+<td>30.3 [29.5–35.7]</td>
+<td>18.5 [18.0–25.4]</td>
+</tr>
+<tr>
+<td>after the first response</td>
+<td>55.8 [53.7–61.5]</td>
+<td>30.0 [28.9–34.5]</td>
+</tr>
+<tr>
+<td>burst peak</td>
+<td>77.3 [74.9–82.0]</td>
+<td>41.6 [41.0–43.8]</td>
+</tr>
+<tr>
+<td>after the burst</td>
+<td>55.6 [53.7–61.4]</td>
+<td>34.9 [34.4–37.1]</td>
+</tr>
+<tr>
+<td>5 subagents, peak</td>
+<td>67.6 [66.7–73.2]</td>
+<td>44.7 [43.4–47.6]</td>
+</tr>
+<tr>
+<td>after the subagents</td>
+<td>67.6 [66.7–73.2]</td>
+<td>44.5 [41.5–47.6]</td>
+</tr>
+<tr>
+<td>highest of a run</td>
+<td>77.3 [74.9–82.0], in the burst</td>
+<td>44.7 [43.4–47.6], after the subagents</td>
+</tr>
+</tbody></table>
+<p>The idle maximum (25.4) is each run&#39;s first worker, whose compile cache is cold; the others start from its cache.</p>
+<h3 id="the-budget">The budget</h3>
+<p>55 MiB, one for every Node p3 supports (owner). At that budget, five more runs on each Node:</p>
+<table>
+<thead>
+<tr>
+<th>Reading</th>
+<th>Node 24.4.1 (n=20)</th>
+<th>Node 26.11.1 (n=20)</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>idle, settled</td>
+<td>18.4 [17.9–25.6]</td>
+<td>20.6 [20.3–27.1]</td>
+</tr>
+<tr>
+<td>after the first response</td>
+<td>30.0 [28.8–34.5]</td>
+<td>29.5 [29.0–34.0]</td>
+</tr>
+<tr>
+<td>burst peak</td>
+<td>42.0 [41.2–43.5]</td>
+<td>42.7 [42.1–44.5]</td>
+</tr>
+<tr>
+<td>after the burst</td>
+<td>35.1 [34.5–37.1]</td>
+<td>42.3 [38.4–44.5]</td>
+</tr>
+<tr>
+<td>5 subagents, peak</td>
+<td>44.7 [43.5–46.8]</td>
+<td>47.8 [45.6–50.0]</td>
+</tr>
+<tr>
+<td>highest of a run</td>
+<td>44.7 [43.5–46.8]</td>
+<td>47.8 [45.6–50.0]</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>Not 45:</strong> 15 of 40 Node 24 workers went above it. After the five parallel streams glibc keeps about 10 MiB it
+freed (<code>malloc_info</code>: 10 to 11 MiB kept free, against 4 to 6 after the burst), while the session&#39;s data is about 4
+MiB of the heap. Measured 40 s after that phase: V8&#39;s heap 27.4 MiB committed (code, closures, contexts and shapes
+13.0, the bundles&#39; source text 2.4, data 4.1), malloc live 6.6, kept free 10.8. A forced <code>gc()</code> moves the USS by
+0.2; only <code>malloc_trim</code> returns 3 to 4 MiB. <code>GLIBC_TUNABLES=glibc.malloc.mmap_threshold=16384</code> would bring the
+phase to 33.6–36.1, and was not taken: glibc only.</li>
+<li><strong>Not 50:</strong> Node 26&#39;s workers settle about 7 MiB above Node 24&#39;s after the burst; 50 failed one Node 26 run in five
+(Opus).</li>
+<li><strong>Node 24 still catches a lost lever</strong> at 55: without <code>--liftoff-only</code> the median was 55.4, without the three flags
+65.9 (Opus).</li>
+</ul>
+<p>The flags are in <code>node --v8-options</code> on Node 24.4.1 and 26.11.1; the release tests pass on both.</p>
+</section>
+
+<section class="chapter" id="mutations"><header class="opener"><div class="numeral">XII</div><h2>What Breaks If a Line Goes</h2><p class="lede">101 rules undone one at a time in a copy; the test that fails says the rule is real.</p></header>
+<p class="dropcap">The check ran in a copy of <code>apps/p3</code> and <code>packages/chord</code> under <code>/tmp</code> (<code>/tmp/s26m-mutate.py</code> on slayer), each rule
+undone alone, the tests run, 18 runs through a rebuilt, repacked and reinstalled release. 80 rules over the three
+review rounds, then 21 more after round 4 and the memory work. A selection; the first column is the line or rule, the
+second what happens without it, the third the test that fails.</p>
+<h3 id="the-build-and-the-package">The build and the package</h3>
+<table>
+<thead>
+<tr>
+<th>The rule</th>
+<th>Without it</th>
+<th>The test that fails</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>within(…)</code> by path segments, both ways, through real paths (<code>release-local.ts</code>)</td>
+<td><code>--force</code> empties the repository or its parent</td>
+<td>&quot;is refused when it is a root, the repository, above it or inside it, also through a link, forced or not&quot;</td>
+</tr>
+<tr>
+<td>the <code>.p3-release</code> marker</td>
+<td>a directory of yours is emptied</td>
+<td>&quot;is not touched when it holds anything but a release of this script, forced or not&quot;</td>
+</tr>
+<tr>
+<td><code>for (const name of MADE)</code></td>
+<td><code>--force</code> removes everything there</td>
+<td>&quot;replaces a previous release only with --force, and removes only what the script made there&quot;</td>
+</tr>
+<tr>
+<td><code>checkExternals</code></td>
+<td>an import left to a package the install lacks</td>
+<td>&quot;refuse an import left to node_modules that the package does not ship, naming it&quot;</td>
+</tr>
+<tr>
+<td><code>checkPlacement</code></td>
+<td><code>install.ts</code> in a chunk: every path off by a directory</td>
+<td>&quot;refuse <code>src/install.ts</code> anywhere but in <code>main.js</code> alone&quot;</td>
+</tr>
+<tr>
+<td><code>checkVersions</code></td>
+<td>the bundle&#39;s Chord and the types&#39; Chord differ</td>
+<td>&quot;refuse a dependency pinned to another version than the workspace&#39;s&quot;</td>
+</tr>
+<tr>
+<td><code>checkLean</code> (imports, inputs)</td>
+<td>a worker loads the server&#39;s code</td>
+<td>&quot;refuse a worker&#39;s or the supervisor&#39;s bundle that imports or holds the server&#39;s code&quot;</td>
+</tr>
+<tr>
+<td>one build per process</td>
+<td>the shared chunk is back</td>
+<td>&quot;holds one bundle per process, …&quot;; &quot;gives a worker and the supervisor bundles that import and hold none of the server&#39;s code&quot;</td>
+</tr>
+<tr>
+<td><code>splitting: true</code></td>
+<td>lazy imports inlined into the entry</td>
+<td>&quot;keep what an entry imports lazily in a chunk of its own, out of the entry&quot;</td>
+</tr>
+<tr>
+<td>the <code>require</code> banner</td>
+<td><code>ws</code> fails at its first <code>require</code></td>
+<td>every release test that runs the command</td>
+</tr>
+<tr>
+<td><code>enableCompileCache()</code> in the launcher</td>
+<td>every start compiles the bundle again</td>
+<td>&quot;writes an executable launcher that enables the compile cache before it loads the bundle&quot;</td>
+</tr>
+<tr>
+<td>the warning filter&#39;s type check</td>
+<td>all warnings, or none, dropped</td>
+<td>&quot;drops only experimental warnings: every other warning goes Node&#39;s way, …&quot;</td>
+</tr>
+<tr>
+<td>no static import in <code>p3.js</code>; <code>tooOld</code></td>
+<td>an old Node fails deep in a module</td>
+<td>&quot;an older Node than p3 supports is refused with one line&quot;; &quot;compares versions by number, not as text&quot;</td>
+</tr>
+<tr>
+<td><code>&quot;private&quot;: true</code>, <code>types</code>, <code>src/api</code> in <code>files</code>, <code>!plugins/**/*.test.ts</code>, <code>ws</code></td>
+<td>a wrong manifest</td>
+<td>the release&#39;s &quot;ships the bundles, …&quot;, &quot;is outside the repository and resolves nothing from it&quot;, &quot;imports the three API modules at run time&quot;</td>
+</tr>
+<tr>
+<td>Chord&#39;s <code>Method</code>, <code>LiteralsSchema</code>, <code>HostKeyed</code> exports</td>
+<td>TS2883 for a contract&#39;s declaration</td>
+<td><code>npm run check</code>, Chord&#39;s declaration test, the third-party plugin&#39;s <code>tsc</code></td>
+</tr>
+<tr>
+<td><code>declarationMap</code> in the build</td>
+<td>&quot;go to definition&quot; has no target</td>
+<td>&quot;holds one bundle per process, the launcher, and the API modules compiled with their declarations&quot;</td>
+</tr>
+<tr>
+<td><code>SOURCE</code> in <code>install.ts</code> (both ways)</td>
+<td>the wrong entries and flags</td>
+<td>the end-to-end case from source; every launched release case</td>
+</tr>
+<tr>
+<td><code>version()</code> from the installed <code>package.json</code></td>
+<td><code>--version</code> lies</td>
+<td>&quot;answers --version and --help through the installed command, without a warning&quot;</td>
+</tr>
+</tbody></table>
+<h3 id="who-runs">Who runs</h3>
+<table>
+<thead>
+<tr>
+<th>The rule</th>
+<th>Without it</th>
+<th>The test that fails</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>holder</code> believes a record only under a held lock</td>
+<td>a crashed server&#39;s record is believed</td>
+<td>&quot;plain p3 starts the server …&quot;, &quot;stop returns …&quot;, &quot;a crashed server …&quot; (all hang)</td>
+</tr>
+<tr>
+<td>a stale record removed under the free lock</td>
+<td><code>server.json</code> left behind</td>
+<td>&quot;does not believe a record whose lock is free, although its process exists, and removes it&quot;</td>
+</tr>
+<tr>
+<td>the start time compared</td>
+<td>a reused pid is signalled</td>
+<td>&quot;a record of an earlier server naming another process now: that process is never signalled&quot; (source and release)</td>
+</tr>
+<tr>
+<td>an unknown start names nobody</td>
+<td>two unknowns match, a stranger is signalled</td>
+<td>&quot;names nobody whose start is unknown&quot;; &quot;stop, where no process can be identified&quot;</td>
+</tr>
+<tr>
+<td><code>lastIndexOf(&quot;)&quot;)</code>, field 22</td>
+<td>the start read wrongly, nobody matches</td>
+<td>&quot;reads the start on Linux after the command&#39;s name, whatever that name holds&quot;</td>
+</tr>
+<tr>
+<td><code>TZ=UTC</code>, <code>LC_ALL=C</code> for <code>ps</code></td>
+<td>a command in another zone does not know its server</td>
+<td>&quot;asks <code>ps</code> … in one time zone: two callers in two zones see one start&quot;</td>
+</tr>
+<tr>
+<td>PowerShell in UTC, round-trip format</td>
+<td>the same on Windows</td>
+<td>&quot;asks PowerShell on Windows, …&quot;</td>
+</tr>
+<tr>
+<td><code>starting</code> written at the lock</td>
+<td><code>stop</code> says &quot;not running&quot; while a server starts</td>
+<td>&quot;a server that holds the lock is starting: …&quot;</td>
+</tr>
+<tr>
+<td><code>running</code> written last</td>
+<td>plain <code>p3</code> gets a 500 for its link</td>
+<td>the end-to-end case (source and release)</td>
+</tr>
+<tr>
+<td>no record after a failed start</td>
+<td>a record without a holder</td>
+<td>&quot;leaves no record and frees the lock when the start fails right after it took the lock&quot;</td>
+</tr>
+<tr>
+<td><code>server.json</code> removed at close</td>
+<td>a record left after every stop</td>
+<td>&quot;status says whether a server runs …; a stopped server leaves no record&quot;</td>
+</tr>
+<tr>
+<td>a running record <code>claimed</code>, never <code>named</code> by its start</td>
+<td>a port&#39;s stranger believed</td>
+<td>&quot;a running record is the server&#39;s only once it proves itself …&quot;</td>
+</tr>
+</tbody></table>
+<h3 id="the-identity-the-connection-the-deadlines">The identity, the connection, the deadlines</h3>
+<table>
+<thead>
+<tr>
+<th>The rule</th>
+<th>Without it</th>
+<th>The test that fails</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>proves(said.proof, token, nonce)</code></td>
+<td>any program on the port is believed</td>
+<td>&quot;a running record is the server&#39;s only once it proves itself …&quot; (source and release)</td>
+</tr>
+<tr>
+<td><code>said.pid === record.pid</code></td>
+<td><code>stop</code> signals a pid the proof did not cover</td>
+<td>the same case</td>
+</tr>
+<tr>
+<td><code>said.run === record.run</code></td>
+<td>an earlier run&#39;s record is believed</td>
+<td>the same case (&quot;this Nycode&#39;s own server under a record naming an earlier run&quot;)</td>
+</tr>
+<tr>
+<td>the question carries no token</td>
+<td>the token goes to whoever listens</td>
+<td>the same case, and the reused-pid case</td>
+</tr>
+<tr>
+<td>a fresh run id per start</td>
+<td>an old record matches a new server</td>
+<td>&quot;comes with a fresh run id at each start&quot;</td>
+</tr>
+<tr>
+<td><code>NONCE.test(nonce)</code></td>
+<td>the route signs anything</td>
+<td>&quot;answers anyone its run id, pid and Nycode, with the proof for the nonce asked; a nonce that is none gets 400&quot;</td>
+</tr>
+<tr>
+<td>the token on the proven connection</td>
+<td>the token goes to the port&#39;s next holder</td>
+<td>&quot;the owner token goes only over the connection the proof came over …&quot; (source and release)</td>
+</tr>
+<tr>
+<td>a deadline for the whole request</td>
+<td>a dripping program holds <code>status</code> for ever</td>
+<td>&quot;a question has a deadline and a size: …&quot; (source and release)</td>
+</tr>
+<tr>
+<td>the 64 KiB cap</td>
+<td>a flood is read whole</td>
+<td>the same case</td>
+</tr>
+</tbody></table>
+<h3 id="stop-start-the-supervisor-pis">Stop, start, the supervisor, Pis</h3>
+<table>
+<thead>
+<tr>
+<th>The rule</th>
+<th>Without it</th>
+<th>The test that fails</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>stop</code> asks over HTTP first</td>
+<td>a stop needs a signal</td>
+<td>&quot;stop asks the server over HTTP: it needs no signal, in the foreground and in the background&quot; (source and release)</td>
+</tr>
+<tr>
+<td>no signal to a server that answered, nor its supervisor</td>
+<td>a signal on top of a clean stop</td>
+<td>the same case</td>
+</tr>
+<tr>
+<td>a supervisor between restarts is signalled</td>
+<td><code>stop</code> waits 30 s and fails</td>
+<td>&quot;a crashed server is started again by its supervisor; stop ends both&quot;</td>
+</tr>
+<tr>
+<td>the stop route is the owner&#39;s</td>
+<td>anyone stops the Nycode</td>
+<td>&quot;is refused without a sign-in and to anyone but the owner, and runs nothing then&quot;</td>
+</tr>
+<tr>
+<td><code>bin.ts</code> gives <code>onStop</code> its close</td>
+<td>the HTTP stop does nothing</td>
+<td>&quot;stop returns once the data directory is free; …&quot;</td>
+</tr>
+<tr>
+<td>the signal handlers before the start</td>
+<td>a signal during the start skips the close</td>
+<td>&quot;a signal during the start closes the server once it started&quot;</td>
+</tr>
+<tr>
+<td>a supervisor only where nobody holds the directory</td>
+<td>a second supervisor beside a running or starting one</td>
+<td>&quot;status says whether a server runs …&quot;; &quot;a server that holds the lock is starting: …&quot;</td>
+</tr>
+<tr>
+<td><code>await ours.end()</code> for a losing supervisor</td>
+<td>it starts the Nycode again after a stop</td>
+<td>&quot;two plain p3 at once leave one supervisor: …&quot;</td>
+</tr>
+<tr>
+<td>the supervisor restarts after a crash</td>
+<td>a crash ends the Nycode</td>
+<td>&quot;a crashed server is started again by its supervisor; …&quot;</td>
+</tr>
+<tr>
+<td><code>ended.code === 0</code> ends the supervisor</td>
+<td>a clean stop is restarted</td>
+<td>&quot;stop returns …&quot;, &quot;a crashed server …&quot;</td>
+</tr>
+<tr>
+<td><code>!ended.listened</code> ends it</td>
+<td>a busy port is retried every 30 s</td>
+<td>&quot;a busy port fails the start at once, in the foreground and in the background&quot;</td>
+</tr>
+<tr>
+<td><code>supervisor.json</code> says <code>running</code> after the listen</td>
+<td>a supervisor&#39;s crash looks like a first start</td>
+<td>&quot;a crashed server is started again …&quot;</td>
+</tr>
+<tr>
+<td>no owner link in a supervised log</td>
+<td>the link sits in a file</td>
+<td>&quot;plain p3 starts the server in the background once, …&quot;</td>
+</tr>
+<tr>
+<td>the <code>unheard</code> race</td>
+<td>a busy port waits for ever</td>
+<td>&quot;fails the start at once when the port is in use, with everything closed&quot;</td>
+</tr>
+<tr>
+<td>digits only for <code>--port</code></td>
+<td><code>--port &quot;&quot;</code> is a free port</td>
+<td>&quot;a command line p3 does not understand is refused with the usage&quot;</td>
+</tr>
+<tr>
+<td><code>p3-&lt;id&gt;</code> for the cookie</td>
+<td>two Pis&#39; sign-ins replace each other</td>
+<td>&quot;two Pis run side by side: …&quot; (source and release); &quot;holds the Nycode&#39;s id: two Pis on one host keep two cookies&quot;</td>
+</tr>
+<tr>
+<td>the Nycode&#39;s port kept; one start&#39;s <code>--port</code> not kept</td>
+<td>a Nycode&#39;s address moves</td>
+<td>&quot;listens on the Nycode&#39;s own port: the first start&#39;s, kept in its config; a port named for one start is not kept&quot;</td>
+</tr>
+<tr>
+<td><code>isNycodeName</code></td>
+<td>a path as a Nycode&#39;s name</td>
+<td>&quot;is named by lower case letters, digits, - and _, at most 32, and never by a path&quot;</td>
+</tr>
+</tbody></table>
+<h3 id="memory">Memory</h3>
+<table>
+<thead>
+<tr>
+<th>The rule</th>
+<th>Without it</th>
+<th>The test that fails</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>each of the three V8 flags</td>
+<td>more memory per worker</td>
+<td>&quot;closes on SIGTERM: its workers are gone …&quot; (the launched tests read the worker&#39;s command line and name the flags themselves)</td>
+</tr>
+<tr>
+<td><code>flushCompileCache()</code></td>
+<td>every worker starts cold</td>
+<td>the launched SIGTERM and SIGINT cases</td>
+</tr>
+<tr>
+<td>Chord&#39;s base minified</td>
+<td>larger worker text</td>
+<td>Chord&#39;s &quot;is minified but for the names: …&quot;</td>
+</tr>
+<tr>
+<td>the budget and its check</td>
+<td>the memory test never fails</td>
+<td>&quot;fails a worker above the budget with its phase, its peak and its settled values&quot;</td>
+</tr>
+<tr>
+<td>the settle rule&#39;s earliest end and stability</td>
+<td>idle phases end early</td>
+<td>&quot;calls a worker settled once its USS held still for 4 s, 12 s into the phase at the earliest, 40 s at the latest&quot;</td>
+</tr>
+</tbody></table>
+<p>The V8 flags first survived: the tests read <code>WORKER_V8_FLAGS</code> to know which flags to look for, and a mutation that
+shortens the list shortened the expectation too. The tests now name the flags themselves.</p>
+<h3 id="the-three-survivors">The three survivors</h3>
+<p>All three are equivalent: the code without the rule behaves the same.</p>
+<ul>
+<li><strong><code>stop</code> signalling a supervisor while its server starts.</strong> The server closes on a signal that came during its start,
+once started: the same end as waiting. The wait stays, as the owner asked.</li>
+<li><strong>The stop route calling the stop before it answers.</strong> Chord&#39;s close drains the running request, so the answer still
+goes out. The answer-first order stays.</li>
+<li><strong><code>stop</code>&#39;s questions not clipped to its own 30 s.</strong> Each question has its own bound (2 s, 10 s), so <code>stop</code> overruns
+by at most one question.</li>
+</ul>
+<p>What the check found besides: a failed case kept the test runner alive for ever (now <code>--test-force-exit</code>, bounded
+waits, <code>t.after</code> kills what a case launched); a test that wrongly passed outside a checkout named <code>Nycode</code>; the
+supervisor&#39;s fast-exit guard, which no test could tell from none once the command ends a losing supervisor (removed);
+<code>stop</code> between a crash and the restart was the same with no signal at all (the case now freezes the supervisor and
+looks for the pending signal). Untested: the supervisor&#39;s backoff beyond its first wait.</p>
+</section>
+
+</div></div>
+<script src="script.js"></script>
+</body></html>

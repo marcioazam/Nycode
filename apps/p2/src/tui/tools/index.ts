@@ -1,6 +1,6 @@
 // How a tool call is drawn: plugins register their tools' renderers (`TuiToolRenderers`, by tool name) and resolvers
 // (`TuiToolRendererResolvers`, wrapping all of them); a tool without any gets Nycode's generic card.
-import type { TuiSettings } from "../../runtime/tui-preferences.ts";
+import type { TuiSettings } from "../../runtime/tui/tui-preferences.ts";
 import type { ToolRendererResolver, ToolRenderers } from "./types.ts";
 
 /**

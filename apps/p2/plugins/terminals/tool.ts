@@ -12,6 +12,7 @@ import {
 } from "@nycode/durable";
 import { arr, bool, int, obj, opt, type Static, str, union } from "@nycode/schema";
 import { type Context, isRooted, joinPath, type Location, literal } from "@p2/app/v1";
+import type { TerminalInfoSchema, TerminalReadSchema, TerminalWaitSchema } from "./contract.ts";
 import {
 	COMMANDS,
 	CommandError,
@@ -19,8 +20,7 @@ import {
 	type TerminalCommand,
 	type WaitFor,
 	type WaitOptions,
-} from "./commands.ts";
-import type { TerminalInfoSchema, TerminalReadSchema, TerminalWaitSchema } from "./contract.ts";
+} from "./ui/commands.ts";
 
 type Info = Static<typeof TerminalInfoSchema>;
 type Read = Static<typeof TerminalReadSchema>;

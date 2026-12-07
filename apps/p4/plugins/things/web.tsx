@@ -16,7 +16,7 @@ import {
 	personView,
 	useHeld,
 } from "@earendil-works/p4/v1/web";
-import { AddThing as AddThingView } from "./add-thing.tsx";
+import { ShareAndTicks as ShareAndTicksView } from "./access/share-and-ticks.tsx";
 import {
 	AddThing,
 	FromLabel,
@@ -32,22 +32,22 @@ import {
 	WhatIsHere,
 	WhoIsHere,
 } from "./contract.web.ts";
-import { FromLabel as FromLabelView } from "./from-label.tsx";
-import { GroupView } from "./group-view.tsx";
-import { HostedViewPart } from "./hosted-view.tsx";
-import { Invite as InviteView } from "./invite-dialog.tsx";
-import { ManageDialog as ManageDialogView } from "./manage-dialog.tsx";
-import { page } from "./page-messages.ts";
-import { servePageRegistries } from "./page-registries.ts";
-import { PageViewPart } from "./page-view.tsx";
-import { PersonDetails as PersonDetailsView } from "./person-details.tsx";
-import { PersonView } from "./person-view.tsx";
-import { SettingsButton as SettingsButtonView } from "./settings-button.tsx";
-import { Settings as SettingsView } from "./settings-view.tsx";
-import { ShareAndTicks as ShareAndTicksView } from "./share-and-ticks.tsx";
-import { FramedSheet } from "./sheet-frame.tsx";
-import { WhatIsHere as WhatIsHereView } from "./what-is-here.tsx";
-import { WhoIsHere as WhoIsHereView } from "./who-is-here.tsx";
+import { SettingsButton as SettingsButtonView } from "./page/components/settings-button.tsx";
+import { Settings as SettingsView } from "./page/components/settings-view.tsx";
+import { WhatIsHere as WhatIsHereView } from "./page/components/what-is-here.tsx";
+import { WhoIsHere as WhoIsHereView } from "./page/components/who-is-here.tsx";
+import { AddThing as AddThingView } from "./page/dialogs/add-thing.tsx";
+import { ManageDialog as ManageDialogView } from "./page/dialogs/manage-dialog.tsx";
+import { FramedSheet } from "./page/dialogs/sheet-frame.tsx";
+import { servePageRegistries } from "./page/host/page-registries.ts";
+import { PageViewPart } from "./page/host/page-view.tsx";
+import { FromLabel as FromLabelView } from "./page/parts/from-label.tsx";
+import { page } from "./page/texts/page-messages.ts";
+import { HostedViewPart } from "./page/views/hosted-view.tsx";
+import { GroupView } from "./people/page/group-view.tsx";
+import { Invite as InviteView } from "./people/page/invite-dialog.tsx";
+import { PersonDetails as PersonDetailsView } from "./people/page/person-details.tsx";
+import { PersonView } from "./people/page/person-view.tsx";
 
 export default defineFacet((host, self) => {
 	servePageRegistries(host, self);

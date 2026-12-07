@@ -4,7 +4,7 @@
 // host, serves `WorkerRuntime` and `WorkerBusy`, loads the shipped plugins, says `ready` and applies reloads. It stops on
 // `WorkerRuntime.close` (saying `closed` first: a clean exit), `shutdown`, a disconnect or a signal: it closes its host,
 // then its store (which settles the queued commits), and exits 0, non-zero when a close failed or did not finish in 3 s.
-// Control messages travel beside the link's frames on the same IPC channel (`api/v1/control.ts`).
+// Control messages travel beside the link's frames on the same IPC channel (`api/v1/control/control.ts`).
 
 import { flushCompileCache } from "node:module";
 import { join } from "node:path";
@@ -14,11 +14,12 @@ import { createPluginRuntime, type PluginScript } from "@nycode/chord/plugins/ru
 import { type ProcessLock, processLock } from "@nycode/chord/workers/child";
 import * as v1 from "@nycode/p3/v1";
 import { reportError, Session } from "@nycode/p3/v1";
+import * as v1primitives from "@nycode/p3/v1/primitives";
 import * as v1worker from "@nycode/p3/v1/worker";
 import { WorkerBusy, WorkerRuntime } from "@nycode/p3/v1/worker";
-import { type FromWorker, type ToWorker, workerControl, workerMessage } from "./api/v1/control.ts";
-import { type P3Principal, SERVER, workerPrincipal } from "./app.ts";
-import { openPrivateStore, privateDirectory } from "./files.ts";
+import { type P3Principal, SERVER, workerPrincipal } from "./api/app.ts";
+import { type FromWorker, type ToWorker, workerControl, workerMessage } from "./api/v1/control/control.ts";
+import { openPrivateStore, privateDirectory } from "./data/files.ts";
 
 /** How long a shutdown's closes get before the worker exits anyway. */
 const FORCED_EXIT_MS = 3000;
@@ -157,7 +158,11 @@ function fatal(error: unknown): void {
  * The API's modules a session worker evaluates its plugins' worker facets with: this process's instances, by
  * specifier; never the server's module, which holds the HTTP stack.
  */
-export const WORKER_MODULES = { "@nycode/p3/v1": v1, "@nycode/p3/v1/worker": v1worker };
+export const WORKER_MODULES = {
+	"@nycode/p3/v1": v1,
+	"@nycode/p3/v1/primitives": v1primitives,
+	"@nycode/p3/v1/worker": v1worker,
+};
 
 /** The base's facet on a worker: it serves `WorkerRuntime` (the process values) and `WorkerBusy` (the counts' sum). */
 export function workerCoreFacet(runtime: WorkerRuntime): Facet<P3Principal> {

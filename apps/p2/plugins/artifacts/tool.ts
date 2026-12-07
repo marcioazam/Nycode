@@ -6,7 +6,7 @@ import { defineExtension, type ToolExecutionApi, type ToolNamespace } from "@nyc
 import { arr, int, obj, opt, str, unknown } from "@nycode/schema";
 import { type Context, type JsonValue, unsafe } from "@p2/app/v1";
 import { defineP2Tool, type P2Tool } from "@p2/app/v1/worker";
-import { freeViewId, openView, readViews } from "../views/doc.ts";
+import { freeViewId, openView, readViews } from "../views/panes/doc.ts";
 import {
 	ARTIFACT_ID,
 	ArtifactKindSchema,

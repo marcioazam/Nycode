@@ -209,11 +209,11 @@
 				// the plugin API (`@p2/app/v1/*` in tsconfig paths), also for plugins outside this repository
 				"src/api/v1/*.ts",
 				// imported by the generated TUI bundle entry (src/hosts/bundles.ts)
-				"src/hosts/tui-worker-runtime.ts",
+				"src/hosts/tui/tui-worker-runtime.ts",
 				// browser fixtures bundled by name (Browser.loadFixture in test/p2/browser.ts)
-				"test/fixtures/*.ts",
-				// started by path: plugins/terminals/detached.ts spawns main.ts
-				"plugins/terminals/main.ts",
+				"test/fixtures/**/*.ts",
+				// started by path: plugins/terminals/daemon/detached.ts spawns main.ts
+				"plugins/terminals/daemon/main.ts",
 				// served at /sw.js by src/hosts/web.ts
 				"public/sw.js",
 				// run by hand as their headers document (`node --import ./src/source.ts scripts/cloud-bundle.ts …` / `scripts/traces.ts …`)
@@ -236,9 +236,9 @@
 		"apps/p3": {
 			"entry": [
 				// node:test files of the "test" and "test:release" scripts
-				"test/*.test.ts",
+				"test/{api,build,command,data,server}/**/*.test.ts",
 				"test/release/*.test.ts",
-				"plugins/*/test/*.test.ts",
+				"plugins/*/test/**/*.test.ts",
 				// plugin facets, one file per kind (KINDS in src/app.ts), found by Chord's directory scan of the plugin roots
 				"plugins/*/{server,worker}.ts",
 				"plugins/*/web.tsx",
@@ -247,7 +247,7 @@
 				// esbuild entry points of scripts/build-release.ts
 				"src/{bin,worker,supervisor,minimum-node}.ts",
 				// benchmarks run by hand (docs/performance.md)
-				"bench/*.ts",
+				"bench/{,*/}*.ts",
 				// fixture plugins loaded by directory scan in the tests that pass their directory (test/support.ts PROBE, …)
 				"test/plugins/*/{server,worker}.ts",
 				"test/plugins/*/web.tsx",
@@ -256,7 +256,7 @@
 				// a plugin copied to a temp dir and loaded by discovery in relay-stand-in.test.ts
 				"plugins/host-bridge/test/relay-stand-in/server.ts",
 				// run by hand as its header documents: the mutation test of the things plugin's tests
-				"plugins/things/test/mutations.ts"
+				"plugins/things/test/mutations/mutations.ts"
 			],
 			"project": ["{src,plugins,test,scripts,bench,old}/**/*.{ts,tsx,js,mjs}"],
 			"ignore": [
@@ -269,8 +269,9 @@
 			"entry": [
 				// node:test files of the "test", "test:bench" and "test:release" scripts
 				"test/*.test.ts",
-				"plugins/*/test/*.test.ts",
-				"bench/test/*.test.ts",
+				"test/{api,apply,base,build,data,links,page,plugins,testing,web,workers}/**/*.test.ts",
+				"plugins/*/test/**/*.test.ts",
+				"bench/test/**/*.test.ts",
 				"test/release/*.test.ts",
 				// plugin facets, one file per kind (KINDS in src/app.ts), found by Chord's directory scan of the plugin roots
 				"plugins/*/{server,worker}.ts",
@@ -280,7 +281,7 @@
 				// the page's base bundle entry, built by the web surface from WEB_ENTRY (src/install.ts)
 				"src/web/page.tsx",
 				// the benchmarks run by hand (docs/performance.md); bench/compare/compare.ts comes from the "bench:compare" script
-				"bench/*.ts",
+				"bench/{base,harness,kinds,things}/*.ts",
 				// fixture plugins of the benchmarks, loaded by directory scan
 				"bench/plugins/*/{server,worker}.ts",
 				// fixture plugins loaded by directory scan in the tests (a probe directory passed to testServer/testPlugin)
@@ -290,7 +291,7 @@
 				"test/plugins/thing-as-probe/crate/{server,worker}.ts",
 				"test/plugins/thing-as-probe/crate/web.tsx",
 				// run by hand as their headers document (`heavy.sh test`): the mutation checks of each plugin's tests, testing.md rule 9
-				"plugins/*/test/mutations.ts",
+				"plugins/*/test/**/mutations.ts",
 				// fixture worker plugins of the runner's tests, loaded by discovery (plugins/runner/test/runner.test.ts)
 				"plugins/runner/test/workers/*/worker.ts"
 			],

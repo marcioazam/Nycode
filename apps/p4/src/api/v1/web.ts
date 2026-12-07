@@ -5,7 +5,7 @@
 // The built-in plugins' web contracts (target-api.md §2, §18): the things layer's (`thingPage`, `pluginTitle`, its
 // hooks and props) and the environments plugin's machine picker (`useMachines`); later items add theirs. Browser only.
 
-/// <reference path="./css.d.ts" />
+/// <reference path="../css.d.ts" />
 
 import { type ConnectionState, defineRegistry, type TableItem } from "@nycode/chord";
 import { useRegistry } from "@nycode/chord/react";
@@ -122,7 +122,7 @@ export {
 	type ModelPickerProps,
 	useNewSessionModels,
 	useSessionModels,
-} from "../../../plugins/providers/contract.web.ts";
+} from "../../../plugins/providers/contract/contract.web.ts";
 export {
 	type Action,
 	AddThing,
@@ -229,8 +229,8 @@ export {
 	workspacePage,
 	workspaceView,
 } from "../../../plugins/things/contract.web.ts";
-export { HELD_LINGER_CAP, HELD_LINGER_MS, type HeldOutcome, useHeld, useHeldAll, useHeldOutcome } from "./held.ts";
-export { type Popup, usePopup } from "./popup.ts";
+export { HELD_LINGER_CAP, HELD_LINGER_MS, type HeldOutcome, useHeld, useHeldAll, useHeldOutcome } from "./page/held.ts";
+export { type Popup, usePopup } from "./page/popup.ts";
 export {
 	type Face,
 	followLink,
@@ -247,10 +247,10 @@ export {
 	useRoute,
 	useScreenId,
 	type ViewRoute,
-} from "./route.ts";
-export { type Sheet, useSheet } from "./sheet.ts";
-export { pageSignIn, signOut } from "./sign-out.ts";
-export { useNarrowViewport } from "./viewport.ts";
+} from "./page/route.ts";
+export { type Sheet, useSheet } from "./page/sheet.ts";
+export { pageSignIn, signOut } from "./page/sign-out.ts";
+export { useNarrowViewport } from "./page/viewport.ts";
 
 /**
  * The page's root: the one component the base renders inside the page's host (the chrome plugin's: the top bar, the

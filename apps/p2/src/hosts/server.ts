@@ -6,7 +6,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { homedir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { isChordError, localeChoiceFacet, type PluginFacet, webSocketLink } from "@nycode/chord";
+import { localeChoiceFacet, type PluginFacet, webSocketLink } from "@nycode/chord";
 import { filesFacet } from "@nycode/chord/app/files";
 import { nodeCompression } from "@nycode/chord/compression";
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
@@ -14,20 +14,15 @@ import type { RolloutResult } from "@nycode/chord/plugins";
 import { webSurface } from "@nycode/chord/surfaces";
 import { telemetryIngestFacet } from "@nycode/chord/telemetry-ingest";
 import { WebSocketServer } from "ws";
-import { backupConfigured } from "../runtime/backup.ts";
-import {
-	type Ctx,
-	createHost,
-	type Host,
-	type HostError,
-	hostErrorCause,
-	hostErrorText,
-	Server,
-	Session,
-} from "../runtime/chord.ts";
-import { envDefaultModel } from "../runtime/default-model.ts";
-import { type DevCommand, type DevResult, parseDevCommand } from "../runtime/dev-protocol.ts";
-import { configureFetch } from "../runtime/fetch.ts";
+import { createHost, type Host, hostErrorText, Server, Session } from "../runtime/chord.ts";
+import { readTelemetrySetting } from "../runtime/config/settings.ts";
+import { envDefaultModel } from "../runtime/harness/default-model.ts";
+import { type DevCommand, type DevResult, parseDevCommand } from "../runtime/net/dev-protocol.ts";
+import { configureFetch } from "../runtime/net/fetch.ts";
+import { captureProcessLogs, processLogs } from "../runtime/net/logs.ts";
+import { mintOwnerLink } from "../runtime/owner/owner-link.ts";
+import { isOwner, type P2Principal, principalAttributes, SERVER } from "../runtime/principals.ts";
+import { backupConfigured } from "../runtime/server/backup.ts";
 import {
 	assertMigrated,
 	hostFiles,
@@ -35,57 +30,41 @@ import {
 	openTelemetry,
 	serverDirectory,
 	userPluginsDirectory,
-} from "../runtime/host-dirs.ts";
-import { fromOrigin, sendJson } from "../runtime/http.ts";
-import { captureProcessLogs, processLogs } from "../runtime/logs.ts";
-import { mintOwnerLink } from "../runtime/owner-link.ts";
-import { signIn } from "../runtime/page.ts";
-import { isGuest, isOwner, type P2Principal, principalAttributes, SERVER } from "../runtime/principals.ts";
-import { takeProcessLock } from "../runtime/process-lock.ts";
+} from "../runtime/server/host-dirs.ts";
+import { takeProcessLock } from "../runtime/server/process-lock.ts";
 import {
-	Authenticators,
-	findRoute,
-	PageCookies,
 	type PluginApply,
 	type PluginOutcome,
-	type RequestAccess,
-	type RequestOrigin,
-	RequestResolvers,
-	Routes,
 	type ServerResourceOptions,
 	serverCore,
 	Upgrades,
 	WorkerInitValues,
-} from "../runtime/server.ts";
-import { readTelemetrySetting } from "../runtime/settings.ts";
-import { isLinkClient, STALE_PAGE_CODE, STALE_PAGE_REASON } from "../runtime/stale-page.ts";
-import { WorkerBoundary, type WorkerInit } from "../runtime/worker.ts";
-import { type BundleInput, buildTuiBundle, type TuiBundle, tuiManifest } from "./bundles.ts";
-import { devControl } from "./dev.ts";
-import { readDevCommand, sendDevCommand, serveDevChannel } from "./dev-channel.ts";
-import { LoadedModules, loadedModuleHashes, loadedPluginFiles } from "./dev-modules.ts";
+} from "../runtime/server/server.ts";
+import { STALE_PAGE_CODE, STALE_PAGE_REASON } from "../runtime/server/stale-page.ts";
+import type { WorkerInit } from "../runtime/session/worker/parts.ts";
+import { WorkerBoundary } from "../runtime/session/worker.ts";
+import { type BundleInput, buildTuiBundle, type TuiBundle } from "./bundles.ts";
+import { devControl } from "./dev/dev.ts";
+import { sendDevCommand, serveDevChannel } from "./dev/dev-channel.ts";
+import { LoadedModules, loadedModuleHashes, loadedPluginFiles } from "./dev/dev-modules.ts";
 import {
 	createP2Plugins,
 	listPlugins,
 	listRoots,
-	type P2Plugins,
 	PLUGINS_DIRECTORY,
 	SERVER_PACKAGES,
 	selectPlugins,
 } from "./plugins.ts";
-import {
-	contentSecurityPolicy,
-	foreignBrowserRequest,
-	pageNavigation,
-	parseAllowedHosts,
-	requestOrigin,
-	sameOrigin,
-} from "./principals.ts";
-import { SessionWorkers } from "./session-workers.ts";
-import { limitedSocket, MAX_CLIENT_FRAME } from "./socket-limits.ts";
-import { tuiPreferencesFacet } from "./tui-preferences.ts";
+import { isOwnerNotice, ProtocolErrorLog, recentErrors } from "./server/logging.ts";
+import { parseAllowedHosts } from "./server/principals.ts";
+import { bundleFailures, type Rebuilt, rolledOutcomes } from "./server/reload.ts";
+import { createAccessResolver, createRequestHandler } from "./server/requests.ts";
+import { SessionWorkers } from "./server/session-workers.ts";
+import { limitedSocket, MAX_CLIENT_FRAME } from "./server/socket-limits.ts";
+import { createUpgradeHelpers } from "./server/upgrades.ts";
+import { tuiPreferencesFacet } from "./tui/launcher/preferences/tui-preferences.ts";
 import { WEB_ENTRY, WEB_RESOLUTION } from "./web/base.ts";
-import { createWeb, isAppPage, isPublicFile } from "./web.ts";
+import { createWeb } from "./web.ts";
 
 /** The p2 app directory (`apps/p2`), told to facets as `Server.info.app` and `WorkerInit.app`. */
 const APP = fileURLToPath(new URL("../../", import.meta.url));
@@ -126,25 +105,6 @@ export type P2Server = {
 	reload(plugins: readonly string[]): Promise<RolloutResult>;
 	close(): Promise<void>;
 };
-
-/** A page's refused link: the base bundle it names (`null`: none, a page from older code) and the server's. */
-type StalePage = { readonly sent: string | null; readonly current: string | undefined };
-
-/** Who a principal is, for the owner's notices: the owner's access (and device) or a guest's name and ID. */
-function principalText(principal: P2Principal): string {
-	switch (principal.kind) {
-		case "owner":
-			return principal.access === "device"
-				? `the owner's device ${principal.device}`
-				: `the owner (${principal.access})`;
-		case "guest":
-			return `guest ${principal.name} (${principal.id})`;
-		case "worker":
-			return `session ${principal.session}'s worker`;
-		default:
-			return principal.kind;
-	}
-}
 
 /** The ingest target while telemetry is off: never reached (the ingest facet admits no one then), stores nothing. */
 const NOTHING_STORED = { ingest: () => 0 };
@@ -195,7 +155,7 @@ export async function startServer(options: ServerOptions = {}): Promise<P2Server
 	const allowedHosts = options.allowedHosts ?? parseAllowedHosts(process.env.P2_ALLOWED_HOSTS);
 	// The server's Chord store (`<data>/server/store.sqlite`): persisted documents, tables and job runs of its
 	// host-lifetime objects (the catalog, shares, subagents, session lifecycle operations) and its `Files` index. It keeps
-	// an outbox while backup is configured (`src/runtime/backup.ts`), which `plugins/backup` uploads.
+	// an outbox while backup is configured (`src/runtime/server/backup.ts`), which `plugins/backup` uploads.
 	let store: Awaited<ReturnType<typeof openHostStore>>;
 	// The telemetry store (`<data>/telemetry.sqlite`, Chord's §29): the server's host records to it, the ingest facet
 	// below writes what workers and owner pages send. Only when settings.json's `telemetry` is true, read once here (a
@@ -256,6 +216,8 @@ export async function startServer(options: ServerOptions = {}): Promise<P2Server
 				BACKGROUND_CONTEXT,
 			)
 		: undefined;
+	const { resolveAccess } = createAccessResolver({ host, allowedHosts });
+	const { upgradePrincipal, stalePage, reportStalePage } = createUpgradeHelpers({ host, resolveAccess, surface });
 	// Listen first so plugins see the actual port, but capture requests/upgrades BEFORE listening.
 	// A reconnect can arrive while plugins load: without an upgrade listener Node treats it as
 	// a normal HTTP request, loses it, and leaves the browser waiting forever for its handshake.
@@ -492,7 +454,7 @@ export async function startServer(options: ServerOptions = {}): Promise<P2Server
 		try {
 			nextTuiBundle = await buildTuiBundle(next, options.tuiDirectory ?? roots);
 		} catch (error) {
-			return { kind: "failed", failed: bundleFailures(error, roots) };
+			return { kind: "failed", failed: bundleFailures(error, roots, APP) };
 		}
 		const result = await chordPlugins.rollout(
 			[
@@ -608,26 +570,6 @@ export async function startServer(options: ServerOptions = {}): Promise<P2Server
 			reloading = false;
 		}
 	};
-	/** A rollout's outcome per plugin: applied, removed, or failed with the hosts' errors. */
-	const rolledOutcomes = (rebuilt: Extract<Rebuilt, { kind: "rolled" }>): PluginOutcome[] => {
-		const hostFailures = new Map<string, string[]>();
-		const fail = (plugin: string, text: string) =>
-			hostFailures.set(plugin, [...(hostFailures.get(plugin) ?? []), text]);
-		for (const step of rebuilt.result.steps)
-			for (const each of step.hosts) {
-				if (each.kind === "reloaded")
-					for (const { plugin, error } of each.report.failed) fail(plugin, `${each.host}: ${errorText(error)}`);
-				else if (each.kind === "failed")
-					for (const plugin of rebuilt.changed) fail(plugin, `${each.host}: ${errorText(each.error)}`);
-			}
-		return [
-			...Object.keys(rebuilt.built.plugins).map((plugin) => {
-				const errors = hostFailures.get(plugin);
-				return errors ? { plugin, outcome: "failed" as const, errors } : { plugin, outcome: "applied" as const };
-			}),
-			...rebuilt.built.removed.map((plugin) => ({ plugin, outcome: "removed" as const })),
-		];
-	};
 	/** Discovery's problems (an invalid or missing `package.json`, a name another root has), as refusals. */
 	const discoveryProblems = async (): Promise<PluginOutcome[]> => {
 		const reals = await Promise.all(roots.map((root) => realpath(root).catch(() => root)));
@@ -700,221 +642,20 @@ export async function startServer(options: ServerOptions = {}): Promise<P2Server
 	};
 	process.on("message", onDevMessage);
 	const closeDevChannel = dev && !supervised ? await serveDevChannel(dataDir, execute) : undefined;
+	const handle = createRequestHandler({
+		nonce,
+		web,
+		host,
+		resolveAccess,
+		watcher,
+		supervised,
+		execute,
+		getTuiBundle,
+		plugins: () => plugins,
+	});
 
-	/**
-	 * Who sent a request: an owner session cookie (a local one only on loopback), a guest cookie, a Radius user. An owner
-	 * wins over a guest cookie in the same browser. Loopback alone proves nothing (any user of the machine reaches it):
-	 * the local owner is whoever proved to run as the server's user (`src/runtime/local-owner.ts`) or redeemed an owner
-	 * link on loopback, and holds that local session cookie. Another site's requests lose every principal in
-	 * `resolveAccess`.
-	 */
-	const authenticate = async (
-		request: IncomingMessage,
-		origin: RequestOrigin,
-		ctx: Ctx,
-	): Promise<P2Principal | undefined> => {
-		let authenticated: P2Principal | undefined;
-		for (const authenticator of (await host.registry(Authenticators, ctx)).value.values()) {
-			const principal = await authenticator(request, origin, ctx);
-			if (isOwner(principal)) return principal;
-			authenticated ??= principal;
-		}
-		return authenticated;
-	};
-	const credentialAccess = async (request: IncomingMessage, ctx: Ctx): Promise<RequestAccess | undefined> => {
-		for (const resolve of (await host.registry(RequestResolvers, ctx)).value.values()) {
-			const access = resolve(request, ctx);
-			if (
-				access?.principal === undefined &&
-				(access?.origin.relayUser !== undefined || access?.origin.relayGuest !== undefined)
-			)
-				return { principal: await authenticate(request, access.origin, ctx), origin: access.origin };
-			if (access !== undefined) return access;
-		}
-		const origin = requestOrigin(request, allowedHosts);
-		if (origin === undefined) return undefined;
-		return { principal: await authenticate(request, origin, ctx), origin };
-	};
-	/**
-	 * A browser request another site made (Fetch Metadata: cross-site, or same-site such as a page on another local
-	 * port, whose cookies SameSite does not separate) gets no principal from any credential: no fetch, module, upload
-	 * or WebSocket of a foreign page can read or drive p2 with the owner's or a guest's cookie. Only a top-level
-	 * navigation to an app page authenticates, so links into p2 open it normally. Radius-relayed requests are
-	 * authenticated per channel by Radius (and framed by its shell), not by browser cookies; requests without Fetch
-	 * Metadata (the TUI, scripts) are unaffected.
-	 */
-	const resolveAccess = async (request: IncomingMessage, ctx: Ctx): Promise<RequestAccess | undefined> => {
-		const access = await credentialAccess(request, ctx);
-		if (
-			access?.principal !== undefined &&
-			access.origin.relayShellOrigin === undefined &&
-			foreignBrowserRequest(request) &&
-			!pageNavigation(request)
-		)
-			return { ...access, principal: undefined };
-		return access;
-	};
-	const handle = (request: IncomingMessage, response: ServerResponse): void => {
-		response.setHeader("Cache-Control", "no-store");
-		response.setHeader("X-Content-Type-Options", "nosniff");
-		response.setHeader("Referrer-Policy", "no-referrer");
-		// Nothing frames the app (a response with its own CSP, e.g. an artifact preview, sets its own frame-ancestors).
-		response.setHeader("Content-Security-Policy", contentSecurityPolicy(nonce, undefined));
-		response.setHeader("X-Frame-Options", "DENY");
-		const path = new URL(request.url ?? "/", "http://localhost").pathname;
-		void host
-			.root(async (ctx) => {
-				const access = await resolveAccess(request, ctx);
-				if (access !== undefined) {
-					response.setHeader("Content-Security-Policy", contentSecurityPolicy(nonce, access.origin));
-					// The Radius shell frames the relayed UI; X-Frame-Options cannot name another origin.
-					if (access.origin.relayShellOrigin !== undefined) response.removeHeader("X-Frame-Options");
-				}
-				if (access === undefined || !sameOrigin(request, access.origin)) {
-					response.writeHead(403, { "Content-Type": "text/plain" });
-					response.end(access === undefined ? "Localhost only" : "Invalid origin");
-					return;
-				}
-				const { principal, origin } = access;
-				// Unauthenticated readiness (Nycode Mobile's /health, polled by launchers); known Hosts only.
-				if (path === "/health" && (request.method === "GET" || request.method === "HEAD")) {
-					response.writeHead(200, { "Content-Type": "application/json" });
-					response.end(request.method === "HEAD" ? undefined : JSON.stringify({ ok: true, name: "p2" }));
-					return;
-				}
-				// The installable app's public files (web.ts `PUBLIC_FILES`), for home screens that fetch them without
-				// cookies (same-origin, or without browser site headers). Not for another site's page: an image there
-				// loading p2's icon would tell it a p2 runs at that address (on localhost above all).
-				if (
-					web !== undefined &&
-					isPublicFile(path) &&
-					(request.method === "GET" || request.method === "HEAD") &&
-					!foreignBrowserRequest(request)
-				)
-					return web.handle(request, response);
-				if (path === "/__p2_dev") {
-					if (!isOwner(principal) || (request.method === "POST" && !fromOrigin(request, origin))) {
-						response.writeHead(403);
-						response.end();
-					} else if (request.method === "POST") {
-						try {
-							const command = await readDevCommand(request);
-							// A supervised restart stops this server before the supervisor answers, which cancels this request
-							// (the client saw an empty 500). Answer first; the outcome arrives as the supervisor's dev notice.
-							if (command.action === "restart" && watcher && supervised) {
-								sendJson(response, 202, { ok: true, message: "Restarting server" });
-								void execute(command);
-								return;
-							}
-							const result = await execute(command);
-							sendJson(response, result.ok ? 200 : 409, result);
-						} catch {
-							sendJson(response, 400, { ok: false, message: "Dev command failed" });
-						}
-					} else {
-						sendJson(response, 200, watcher ? { ...watcher.status(), hasLogs: plugins.includes("logs") } : null);
-					}
-					return;
-				}
-				if (path === "/__p2_tui" || /^\/__p2_tui\/[a-f0-9]{64}\.mjs$/.test(path)) {
-					if (
-						(isOwner(principal) || isGuest(principal)) &&
-						(request.method === "GET" || request.method === "HEAD")
-					) {
-						const bundle = await getTuiBundle();
-						const tui = tuiManifest(bundle);
-						if (path !== "/__p2_tui" && path !== tui.bundle) {
-							response.writeHead(404);
-							response.end();
-							return;
-						}
-						const manifest = path === "/__p2_tui";
-						response.writeHead(200, {
-							"Content-Type": manifest ? "application/json" : "text/javascript; charset=utf-8",
-						});
-						response.end(request.method === "HEAD" ? undefined : manifest ? JSON.stringify(tui) : bundle.source);
-						return;
-					}
-					if (isGuest(principal)) {
-						response.writeHead(403);
-						response.end();
-					} else signIn(request, response, 401);
-					return;
-				}
-				const route = findRoute((await host.registry(Routes, ctx)).value, request.method ?? "GET", path);
-				if (route !== undefined) return route(request, response, { principal, origin }, ctx);
-				// An owner loading the app may get renewed cookies (a local session in use does not expire).
-				if (isOwner(principal) && (request.method === "GET" || request.method === "HEAD") && isAppPage(path)) {
-					const cookies = [...(await host.registry(PageCookies, ctx)).value.values()].flatMap(
-						(cookie) => cookie(request, { principal, origin }) ?? [],
-					);
-					if (cookies.length) response.setHeader("Set-Cookie", cookies);
-				}
-				if (isOwner(principal) || (isGuest(principal) && (await web?.guestMayLoad(request, principal)))) {
-					if (web !== undefined)
-						return web.handle(request, response, { principal, shellOrigin: origin.relayShellOrigin });
-					response.writeHead(404, { "Content-Type": "text/plain" });
-					response.end("Not found");
-					return;
-				}
-				if (isGuest(principal)) {
-					response.writeHead(403, { "Content-Type": "text/plain" });
-					response.end("Forbidden");
-					return;
-				}
-				request.resume();
-				// A Radius user or guest is signed in already; owner sign-in is not for them.
-				if (origin.relayUser !== undefined || origin.relayGuest !== undefined) {
-					response.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
-					response.end("Nothing on this brain is shared with you. Ask its owner for a share link.\n");
-					return;
-				}
-				// A link from another site may arrive without the owner's cookie (Chrome launching an installed app sent
-				// none): the page loads itself once more from this origin, which sends it.
-				signIn(request, response, 401, { reload: foreignBrowserRequest(request) && pageNavigation(request) });
-			}, BACKGROUND_CONTEXT)
-			.catch((error: unknown) => {
-				console.error("p2 server: request failed", error);
-				if (!response.headersSent) response.writeHead(500, { "Content-Type": "text/plain" });
-				response.end();
-			});
-	};
 	const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_CLIENT_FRAME, perMessageDeflate: false });
-	/** The principal of an upgrade request, or undefined to refuse it. */
-	const upgradePrincipal = async (request: IncomingMessage): Promise<P2Principal | undefined> => {
-		return host.root(async (ctx) => {
-			const access = await resolveAccess(request, ctx);
-			return access !== undefined && sameOrigin(request, access.origin) ? access.principal : undefined;
-		}, BACKGROUND_CONTEXT);
-	};
 	const upgraded = new WeakMap<IncomingMessage, P2Principal>();
-	/**
-	 * A page's link from code other than the current: its `web` query names another base bundle, or it names neither a
-	 * base nor a client (`client`: the TUI, Cloud Brain's pages, scripts), a page from before pages named their base
-	 * (src/runtime/stale-page.ts). Without the web surface no page is served here and none is asked.
-	 */
-	const stalePage = async (request: IncomingMessage): Promise<StalePage | undefined> => {
-		const query = new URL(request.url ?? "/", "http://localhost").searchParams;
-		const sent = query.get("web");
-		if (surface === undefined || (sent === null && isLinkClient(query.get("client")))) return undefined;
-		const current = await surface.base();
-		if (sent === null) return { sent, current };
-		return current !== undefined && sent !== current ? { sent, current } : undefined;
-	};
-	/**
-	 * Stale pages already logged, by who and which version: each is logged once per server run. A log line, not a notice:
-	 * the page reloads by itself, so the owner has nothing to act on.
-	 */
-	const staleReported = new Set<string>();
-	const reportStalePage = (request: IncomingMessage, principal: P2Principal, { sent, current }: StalePage): void => {
-		const who = principalText(principal);
-		const agent = String(request.headers["user-agent"] ?? "unknown browser").slice(0, 200);
-		const text = `A page running an older p2 (web bundle ${sent ?? "unnamed: from before 2026-11-12"}, current ${current ?? "not built"}) tried to connect and was told to reload: ${who}, ${agent}, from ${request.socket.remoteAddress ?? "unknown address"} (WebSocket /chord).`;
-		const key = `${who}\n${agent}\n${sent}`;
-		if (staleReported.has(key)) return;
-		staleReported.add(key);
-		processLogs.append("stale-pages", "event", text);
-	};
 	// Mobile's limits: frames up to 1 MiB, 4 MiB unsent output (socket-limits.ts); Chord queues calls behind its window.
 	sockets.on("connection", (socket, request: IncomingMessage) => {
 		const principal = upgraded.get(request);
@@ -932,6 +673,7 @@ export async function startServer(options: ServerOptions = {}): Promise<P2Server
 				.get(WorkerBoundary, { session }, BACKGROUND_CONTEXT)
 				.then((boundary) => boundary.release())
 				.catch((error: unknown) => {
+					// nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring -- a session id from the dev restart list p2 wrote, in a dev-only log
 					console.error(`p2 dev: cannot resume ${session}:`, error);
 					process.send?.({ type: "dev-worker", sessionId: session, running: false });
 				});
@@ -986,91 +728,6 @@ export async function startServer(options: ServerOptions = {}): Promise<P2Server
 		},
 	};
 }
-
-/** What a rebuild did: stopped at failed builds, or rolled out (its build, the rollout, the plugins it changed). */
-type Rebuilt =
-	| {
-			readonly kind: "failed";
-			readonly failed: readonly { plugin: string; kind: string; errors: readonly string[] }[];
-	  }
-	| {
-			readonly kind: "rolled";
-			readonly built: Awaited<ReturnType<P2Plugins["plugins"]["build"]>>;
-			readonly result: RolloutResult;
-			readonly changed: readonly string[];
-	  };
-
-/** A bundle build's failure as failed facets: esbuild's errors with their files and lines, by plugin where it can tell. */
-function bundleFailures(
-	error: unknown,
-	roots: readonly string[],
-): { plugin: string; kind: string; errors: string[] }[] {
-	// esbuild's build failure (its `errors`); anything else is one message.
-	const messages = (
-		error as { errors?: { text: string; location?: { file: string; line: number; column: number } | null }[] }
-	).errors;
-	if (!Array.isArray(messages)) return [{ plugin: "bundle", kind: "web", errors: [errorText(error)] }];
-	const byPlugin = new Map<string, string[]>();
-	for (const { text, location } of messages) {
-		const file = location ? resolve(APP, location.file) : undefined;
-		const root = roots.find((each) => file?.startsWith(`${each}${sep}`));
-		// A plugin's file is named from its root (`counter/web.tsx`), as the plugin tools name it.
-		const path = file && root ? relative(root, file) : location?.file;
-		const plugin = path && root ? (path.split(sep)[0] ?? "bundle") : "bundle";
-		const where = location ? `${path}:${location.line}:${location.column}: ` : "";
-		byPlugin.set(plugin, [...(byPlugin.get(plugin) ?? []), `${where}${text}`]);
-	}
-	return [...byPlugin].map(([plugin, errors]) => ({ plugin, kind: "web", errors }));
-}
-
-/** An error's message. */
-const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-
-/** Error lines of the server's and the workers' logs since `since` (the last few). */
-function recentErrors(since: number): string[] {
-	const lines: { time: number; text: string }[] = [];
-	for (const { id } of processLogs.sources())
-		for (const line of processLogs.lines(id))
-			if (line.time >= since && (line.level === "error" || line.level === "stderr"))
-				lines.push({ time: line.time, text: `${id}: ${line.text}` });
-	return lines
-		.sort((a, b) => a.time - b.time)
-		.slice(-20)
-		.map((line) => line.text.slice(0, 2000));
-}
-
-/**
- * Whether a server host error is an owner notice: not an object that ended, a hold its factory refused (`forbidden`:
- * the caller is told) or a worker's start (the session's own notice has it).
- */
-function isOwnerNotice(error: HostError): boolean {
-	// A page or worker whose link the heartbeat closed (a sleeping laptop, a lost phone) is no news for the owner.
-	if (error.kind === "resolve_failed" || error.kind === "link_closed") return false;
-	const failure = hostErrorCause(error);
-	return !isChordError(failure, "released") && !isChordError(failure, "forbidden");
-}
-
-/**
- * Logs links' protocol errors, each text at most once a minute: an outdated client retries its refused hello every few
- * seconds, and Chord's report names no peer (its text names the peer's protocol).
- */
-class ProtocolErrorLog {
-	/** When each text was logged last, within the last minute. */
-	readonly #logged = new Map<string, number>();
-
-	/** Logs `error` unless its text was logged within the last minute. */
-	log(error: Extract<HostError, { kind: "protocol_error" }>): void {
-		const text = hostErrorText(error);
-		const now = Date.now();
-		for (const [each, at] of this.#logged) if (now - at >= PROTOCOL_ERROR_LOG_MS) this.#logged.delete(each);
-		if (this.#logged.has(text)) return;
-		this.#logged.set(text, now);
-		console.error("p2 server:", error);
-	}
-}
-
-/** How often one protocol error is logged at most. */
-const PROTOCOL_ERROR_LOG_MS = 60_000;
 
 /** How long a signalled server may take to close before it exits anyway (below `scripts/dev.mjs`'s 10 s SIGKILL). */
 const CLOSE_DEADLINE_MS = 8000;

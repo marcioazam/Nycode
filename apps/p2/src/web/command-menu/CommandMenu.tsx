@@ -13,16 +13,21 @@ import {
 	useState,
 } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { Commands, getNavigation, useHost, useRegistry, useRoute, useShownModal } from "../../runtime/web.tsx";
-import { useComposerState } from "../composer-state.tsx";
-import { type CommandMenuActions, CommandMenuContext, type CommandMenuMeta, type CommandMenuValue } from "./context.ts";
-import { Input, Target } from "./Header.tsx";
+import { Commands, getNavigation, useHost, useRegistry, useRoute, useShownModal } from "../../runtime/web/web.tsx";
+import { useComposerState } from "../composer/composer-state.tsx";
 import { matchesBinding } from "./keys.ts";
-import { List, Status } from "./List.tsx";
-import { closeMenu, dropMenuTarget, type OpenMenu, openMenu, popMenu, pushMenu, pushMenuPage } from "./layers.ts";
-import { Group, Row } from "./parts.tsx";
-import { recordRecent } from "./recents.ts";
-import { CommandTargetsContext, currentTarget, type TargetSources } from "./targets.ts";
+import { Input, Target } from "./list/Header.tsx";
+import { List, Status } from "./list/List.tsx";
+import { Group, Row } from "./list/parts.tsx";
+import {
+	type CommandMenuActions,
+	CommandMenuContext,
+	type CommandMenuMeta,
+	type CommandMenuValue,
+} from "./model/context.ts";
+import { closeMenu, dropMenuTarget, type OpenMenu, openMenu, popMenu, pushMenu, pushMenuPage } from "./model/layers.ts";
+import { recordRecent } from "./model/recents.ts";
+import { CommandTargetsContext, currentTarget, type TargetSources } from "./model/targets.ts";
 
 /**
  * Mounted once around the app's layout: holds where the target comes from (targets.ts) and listens for Cmd+K (Ctrl+K

@@ -125,10 +125,11 @@ if (values.prepare) {
 }
 const benches = positionals.length > 0 ? positionals : await benchesIn(head.dir);
 for (const name of benches) {
-	if (!(await exists(benchFile(head.dir, name)))) fail(`bench: the head has no bench ${benchFile(head.dir, name)}`);
+	if (!(await exists(await benchFile(head.dir, name))))
+		fail(`bench: the head has no bench ${await benchFile(head.dir, name)}`);
 }
 const alone: string[] = [];
-for (const name of benches) if (!(await exists(benchFile(base.dir, name)))) alone.push(name);
+for (const name of benches) if (!(await exists(await benchFile(base.dir, name)))) alone.push(name);
 
 // Every run's JSON is kept here, for the report and for a look at the rounds behind a verdict.
 const kept = await mkdtemp(join(tmpdir(), "p4-bench-compare-runs-"));
@@ -203,18 +204,36 @@ async function baseSide(ref: string): Promise<Side> {
 	return { name: "base", label: `${ref} at ${checkout.sha}`, dir: checkout.dir, args: [] };
 }
 
-/** The benches of the `apps/p4` directory `dir`: every `bench/*.ts` file (the folder holds benches only). */
-async function benchesIn(dir: string): Promise<string[]> {
+/**
+ * The benches of the `apps/p4` directory `dir`: every bench's file, a `bench/*.ts` or one level down in a domain
+ * folder (`bench/base/`, `bench/things/` and so on; the helpers stay in `bench/support/`, the compare in
+ * `bench/compare/`). Names are the files' base names.
+ */
+async function benchFiles(dir: string): Promise<ReadonlyMap<string, string>> {
+	const files = new Map<string, string>();
 	const entries = await readdir(join(dir, "bench"), { withFileTypes: true });
-	return entries
-		.filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
-		.map((entry) => entry.name.slice(0, -".ts".length))
-		.toSorted();
+	for (const entry of entries) {
+		if (entry.isFile() && entry.name.endsWith(".ts"))
+			files.set(entry.name.slice(0, -".ts".length), join(dir, "bench", entry.name));
+		if (!entry.isDirectory() || ["support", "compare", "test", "plugins"].includes(entry.name)) continue;
+		for (const inner of await readdir(join(dir, "bench", entry.name), { withFileTypes: true })) {
+			if (inner.isFile() && inner.name.endsWith(".ts"))
+				files.set(inner.name.slice(0, -".ts".length), join(dir, "bench", entry.name, inner.name));
+		}
+	}
+	return files;
+}
+
+/** The benches of the `apps/p4` directory `dir`, by name. */
+async function benchesIn(dir: string): Promise<string[]> {
+	return [...(await benchFiles(dir)).keys()].toSorted();
 }
 
 /** The file of the bench `name` in the `apps/p4` directory `dir`. */
-function benchFile(dir: string, name: string): string {
-	return join(dir, "bench", `${name}.ts`);
+async function benchFile(dir: string, name: string): Promise<string> {
+	const file = (await benchFiles(dir)).get(name);
+	if (file === undefined) throw new Error(`bench: no bench ${name} in ${dir}`);
+	return file;
 }
 
 /** The CPUs this process may run on (`taskset`'s pinning; `heavy.sh bench` gives 0-7), from Linux's `/proc`. */
@@ -273,7 +292,7 @@ async function runBench(side: Side, name: string, keep: string): Promise<Run> {
 	const began = performance.now();
 	try {
 		const flags = ["--conditions=source", "--disable-warning=ExperimentalWarning"];
-		const finished = await runProcess(process.execPath, [...flags, benchFile(side.dir, name), ...side.args], {
+		const finished = await runProcess(process.execPath, [...flags, await benchFile(side.dir, name), ...side.args], {
 			cwd: side.dir,
 			env: { ...process.env, TMPDIR: run, P4_BENCH_JSON: json, P4_BENCH_QUICK: quick ? "1" : "0" },
 			limitMs: RUN_LIMIT_MS,

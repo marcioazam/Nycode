@@ -14,8 +14,8 @@ import { durableContext } from "@p2/app/v1/node";
 import { conversationEnvironment, harnessOf, workerOf } from "@p2/app/v1/worker";
 import { LocationMoveDoc } from "../locations/contract.worker.ts";
 import { Workspace, WorkspaceBackend, WorkspaceTransfer, WorkspaceWrites } from "./contract.ts";
-import { Workspace as EnvironmentWorkspace } from "./environment.ts";
-import { workspacePath, workspaceSearchText } from "./protocol.ts";
+import { Workspace as EnvironmentWorkspace } from "./env/environment.ts";
+import { workspacePath, workspaceSearchText } from "./env/protocol.ts";
 
 export default defineFacet((host) => {
 	host.serve(WorkspaceWrites, (_params, self) => {

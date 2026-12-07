@@ -22,7 +22,7 @@ import {
 	openDataDir,
 	pis,
 	readConfig,
-} from "./files.ts";
+} from "./data/files.ts";
 import { COMMAND, PLUGINS, SUPERVISOR, version, WORKER } from "./install.ts";
 import {
 	ASK_MS,

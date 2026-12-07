@@ -5,7 +5,7 @@
 
 import { arr, bool, listOf, lit, method, nul, num, obj, opt, type Static, str, union } from "@nycode/p3/v1";
 import { Caller } from "../things/contract.ts";
-import { defineThing } from "../things/kind.ts";
+import { defineThing } from "../things/kind/kind.ts";
 import { messages } from "./messages.ts";
 
 /** The board's width in its own units: every client draws in these, whatever its screen. */

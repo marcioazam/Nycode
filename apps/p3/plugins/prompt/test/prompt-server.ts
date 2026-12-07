@@ -8,10 +8,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Context, type Contract, defineFacet } from "@nycode/p3/v1";
 import { ServerRuntime } from "@nycode/p3/v1/server";
-import type { ThingKind } from "../../things/kind.ts";
+import type { ThingKind } from "../../things/kind/kind.ts";
 import { type KindServer, kindServer } from "../../things/test/kind-server.ts";
-import { skillsRoot } from "../folder.ts";
 import promptServer from "../server.ts";
+import { skillsRoot } from "../skills/folder.ts";
 
 /** The prompt plugin's root. */
 const ROOT = fileURLToPath(new URL("../", import.meta.url));

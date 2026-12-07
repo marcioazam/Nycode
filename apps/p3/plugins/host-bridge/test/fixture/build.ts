@@ -13,7 +13,7 @@ import { writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { build, type Plugin } from "esbuild";
-import { HOST_MESSAGES, PAGE_MESSAGES, ROUTE_KEYS, TRACES } from "./conformance.ts";
+import { HOST_MESSAGES, PAGE_MESSAGES, ROUTE_KEYS, TRACES } from "../conformance/conformance.ts";
 
 /** This folder. */
 const HERE = fileURLToPath(new URL("./", import.meta.url));

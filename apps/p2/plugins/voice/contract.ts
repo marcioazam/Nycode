@@ -5,7 +5,7 @@
 
 import { bool, nul, num, obj, opt, str, union } from "@nycode/schema";
 import { local, method, param, remote, serverHost, sessionHost } from "@p2/app/v1";
-import { LanguageSchema, VoicesSchema } from "./protocol.ts";
+import { LanguageSchema, VoicesSchema } from "./engine/protocol.ts";
 
 const Id = str({ pattern: "^[A-Za-z0-9_-]{1,64}$" });
 

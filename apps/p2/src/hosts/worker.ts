@@ -15,23 +15,17 @@ import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
 import { sendWorkerTelemetry, TelemetryRecorder } from "@nycode/chord/telemetry-ingest";
 import { workerMain } from "@nycode/chord/workers/child";
 import { createNodePhotonImages } from "@nycode/durable/images/node";
-import { backupConfigured } from "../runtime/backup.ts";
 import { createHost, hostErrorText } from "../runtime/chord.ts";
-import { configureFetch } from "../runtime/fetch.ts";
-import { hostFiles, openHostStore, sessionDirectory } from "../runtime/host-dirs.ts";
-import { captureProcessLogs, processLogs } from "../runtime/logs.ts";
+import { configureFetch } from "../runtime/net/fetch.ts";
+import { captureProcessLogs, processLogs } from "../runtime/net/logs.ts";
 import { HOST, principalAttributes, SERVER } from "../runtime/principals.ts";
 import { follow } from "../runtime/refs.ts";
-import {
-	HarnessHost,
-	HarnessNative,
-	Liveness,
-	PluginLoad,
-	SessionLocation,
-	spawnLocation,
-	type WorkerInit,
-	workerCore,
-} from "../runtime/worker.ts";
+import { backupConfigured } from "../runtime/server/backup.ts";
+import { hostFiles, openHostStore, sessionDirectory } from "../runtime/server/host-dirs.ts";
+import { Liveness } from "../runtime/session/worker/liveness.ts";
+import { SessionLocation, spawnLocation } from "../runtime/session/worker/location.ts";
+import { HarnessHost, HarnessNative, PluginLoad, type WorkerInit } from "../runtime/session/worker/parts.ts";
+import { workerCore } from "../runtime/session/worker.ts";
 import { WORKER_PACKAGES } from "./host-packages.ts";
 
 // Before any provider request: see configureFetch (Node 26 HTTP/2 sessions can wedge an origin).
@@ -55,7 +49,7 @@ workerMain(
 		const stopLogs = captureProcessLogs(`session:${init.values.session.id}`);
 		onClose(() => stopLogs());
 		// The session's directory: its store (Durable's records, its `Files` index) and its files. The store keeps an
-		// outbox while backup is configured (`src/runtime/backup.ts`; turned on, it starts at the current commit and the
+		// outbox while backup is configured (`src/runtime/server/backup.ts`; turned on, it starts at the current commit and the
 		// first upload is a full copy), which `plugins/backup` uploads. Closed after the host (closers run in reverse).
 		const dir = sessionDirectory(init.dataDir, init.values.session.id);
 		const store = await openHostStore(dir, { outbox: backupConfigured() }, context);

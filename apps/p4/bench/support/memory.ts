@@ -8,7 +8,7 @@ import { readFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { GCProfiler, getHeapStatistics } from "node:v8";
-import { askServer } from "../../src/local-socket.ts";
+import { askServer } from "../../src/data/local-socket.ts";
 import type { Threshold } from "./result.ts";
 
 /** `performance.md`'s budget: no session worker's USS above 55 MiB, in any phase. */

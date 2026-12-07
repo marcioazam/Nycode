@@ -12,7 +12,7 @@ import { spawn } from "node:child_process";
 import { cp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { copyApp } from "./copied.ts";
+import { copyApp } from "./apply/copied.ts";
 
 /** One rule undone: in `file` (under `apps/p4`), `find` (once, exactly) becomes `replace`; `tests` must catch it. */
 export type Mutation = {
@@ -79,7 +79,7 @@ function run(app: string, args: readonly string[]): Promise<Outcome> {
 /** Type-checks `tests` in `app` (the copy's `apps/p4`) with the app's compiler options. */
 async function typeCheck(app: string, tests: readonly string[]): Promise<Outcome> {
 	const config = join(app, "tsconfig.mutation.json");
-	await writeFile(config, JSON.stringify({ extends: "./tsconfig.json", include: [...tests, "src/api/v1/css.d.ts"] }));
+	await writeFile(config, JSON.stringify({ extends: "./tsconfig.json", include: [...tests, "src/api/css.d.ts"] }));
 	return run(app, [join(app, "../../node_modules/typescript/bin/tsc"), "--noEmit", "-p", config]);
 }
 

@@ -4,13 +4,13 @@
 // (`MySignIns`, `mine.ts`) and a page signing itself out (`sign-out.ts`).
 
 import { defineFacet } from "@earendil-works/p4/v1";
-import { serveFlow } from "./flow.ts";
-import { serveInvite } from "./invite.ts";
-import { serveMine } from "./mine.ts";
-import { serveOwner } from "./owner.ts";
-import { serveProviders } from "./providers.ts";
-import { serveSignIns } from "./sign-ins.ts";
-import { serveSignOut } from "./sign-out.ts";
+import { serveFlow } from "./providers/flow.ts";
+import { serveInvite } from "./providers/invite.ts";
+import { serveOwner } from "./providers/owner.ts";
+import { serveProviders } from "./providers/providers.ts";
+import { serveMine } from "./sign-ins/mine.ts";
+import { serveSignIns } from "./sign-ins/sign-ins.ts";
+import { serveSignOut } from "./sign-ins/sign-out.ts";
 
 export default defineFacet((host) => {
 	serveSignIns(host);

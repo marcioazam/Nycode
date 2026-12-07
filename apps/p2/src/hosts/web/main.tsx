@@ -9,22 +9,22 @@ import * as React from "react";
 import * as jsx from "react/jsx-runtime";
 import * as ReactDom from "react-dom";
 import { createRoot } from "react-dom/client";
-import "../../web/elanor.css";
-import "../../web/style.css";
+import "../../web/markdown/elanor.css";
+import "../../web/app/style.css";
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
 import { startPage } from "@nycode/chord/web";
 import * as api from "../../api/v1/index.ts";
 import * as apiWeb from "../../api/v1/web.ts";
 import { Access } from "../../runtime/access.ts";
 import { type Host, newerPeerProtocol } from "../../runtime/chord.ts";
-import { SERVER_PART_LIMITS } from "../../runtime/link-limits.ts";
 import type { P2Principal } from "../../runtime/principals.ts";
 import { whenLive } from "../../runtime/refs.ts";
-import type { LinkClient } from "../../runtime/stale-page.ts";
-import { getNavigation, HostContext, Slot, setConnected, setShareEnded, webCoreFacet } from "../../runtime/web.tsx";
-import { AppBoundary, reportClientError, startErrorReports } from "../../web/app-boundary.tsx";
-import { startShellBridge } from "../../web/shell-bridge.ts";
-import { shellTheme, startTheme } from "../../web/theme.ts";
+import type { LinkClient } from "../../runtime/server/stale-page.ts";
+import { SERVER_PART_LIMITS } from "../../runtime/web/link-limits.ts";
+import { getNavigation, HostContext, Slot, setConnected, setShareEnded, webCoreFacet } from "../../runtime/web/web.tsx";
+import { AppBoundary, reportClientError, startErrorReports } from "../../web/app/app-boundary.tsx";
+import { startShellBridge } from "../../web/app/shell-bridge.ts";
+import { shellTheme, startTheme } from "../../web/app/theme.ts";
 import type { WEB_PACKAGES } from "./packages.ts";
 
 /** The modules the plugins' web scripts import (`WEB_PACKAGES`), one instance each: this page's. */
@@ -50,7 +50,7 @@ const shareHasEnded = (): Promise<boolean> =>
 
 /**
  * Radius Cloud Brain's page: the Chord URL Radius gives it (`#root`'s `data-nycode-bootstrap`), naming this client (p2
- * refuses a link naming neither its base bundle nor its client: src/runtime/stale-page.ts); none on p2's own pages.
+ * refuses a link naming neither its base bundle nor its client: src/runtime/server/stale-page.ts); none on p2's own pages.
  */
 function cloudChordUrl(): string | undefined {
 	const given = document.getElementById("root")?.dataset.nycodeBootstrap;

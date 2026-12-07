@@ -1,4 +1,4 @@
-// Prints traces from p2's telemetry store (`<data>/telemetry.sqlite`, src/runtime/host-dirs.ts), newest first, each as
+// Prints traces from p2's telemetry store (`<data>/telemetry.sqlite`, src/runtime/server/host-dirs.ts), newest first, each as
 // Chord's renderer prints it (a forest of spans, lengths to the microsecond). Read-only: safe while the server runs (it
 // is the store's only writer).
 //
@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { openTelemetryStore } from "@nycode/chord/telemetry-sqlite/node";
 import { renderTrace } from "@nycode/telemetry/render";
-import { telemetryStore } from "../src/runtime/host-dirs.ts";
+import { telemetryStore } from "../src/runtime/server/host-dirs.ts";
 
 const { values } = parseArgs({
 	options: {

@@ -43,13 +43,13 @@ function text(bytes: number): string {
 /** The bench's one model-provider thing: its provider is registered under its id (a model choice names it). */
 const PROVIDER = "provider-1";
 
-/** The request code's file (`bench/harness.ts` bundles nycode-ai's Anthropic provider into it). */
+/** The request code's file (`bench/harness/harness.ts` bundles nycode-ai's Anthropic provider into it). */
 const REQUEST_CODE = "request-code.cjs";
 
 /** nycode-ai's Anthropic provider, its file loaded by Node now (the SDK's own code runs at its first request). */
 function anthropic(): Promise<Provider> {
 	const path = pluginFile(REQUEST_CODE);
-	// The file is CommonJS: nycode-ai's `anthropicProvider` bundled with its SDK (`bench/harness.ts`).
+	// The file is CommonJS: nycode-ai's `anthropicProvider` bundled with its SDK (`bench/harness/harness.ts`).
 	const { anthropicProvider } = createRequire(path)(path) as { anthropicProvider: () => Provider };
 	return Promise.resolve(anthropicProvider());
 }

@@ -13,6 +13,11 @@
 			"types": "./dist/src/api/v1/index.d.ts",
 			"import": "./dist/src/api/v1/index.js"
 		},
+		"./v1/primitives": {
+			"source": "./src/api/v1/primitives.ts",
+			"types": "./dist/src/api/v1/primitives.d.ts",
+			"import": "./dist/src/api/v1/primitives.js"
+		},
 		"./v1/server": {
 			"source": "./src/api/v1/server.ts",
 			"types": "./dist/src/api/v1/server.d.ts",
@@ -39,7 +44,6 @@
 		"plugins",
 		"!plugins/*/test",
 		"src/api",
-		"src/app.ts",
 		"src/web",
 		"README.md"
 	],
@@ -49,7 +53,7 @@
 		"format": "node ../../scripts/biome-check.mjs --write",
 		"build:daemon": "node --disable-warning=ExperimentalWarning scripts/build-daemon.ts",
 		"pretest": "npm run build:daemon",
-		"test": "node --conditions=source --disable-warning=ExperimentalWarning --test --test-timeout=120000 --test-force-exit --test-reporter=dot \"test/*.test.ts\" \"plugins/*/test/*.test.ts\"",
+		"test": "node --conditions=source --disable-warning=ExperimentalWarning --test --test-timeout=120000 --test-force-exit --test-reporter=dot \"test/api/**/*.test.ts\" \"test/build/**/*.test.ts\" \"test/command/**/*.test.ts\" \"test/data/**/*.test.ts\" \"test/server/**/*.test.ts\" \"plugins/*/test/**/*.test.ts\"",
 		"test:release": "node --conditions=source --disable-warning=ExperimentalWarning --test --test-concurrency=1 --test-timeout=900000 --test-force-exit \"test/release/*.test.ts\""
 	},
 	"engines": {

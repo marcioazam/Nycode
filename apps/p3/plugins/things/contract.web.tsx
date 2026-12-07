@@ -21,7 +21,7 @@ import {
 } from "@nycode/p3/v1";
 import { defineComponent, type Target, useMessages, usePageState, useRegistry } from "@nycode/p3/v1/web";
 import { type ComponentType, useCallback, useState } from "react";
-import { page } from "./page-messages.ts";
+import { page } from "./web/page-messages.ts";
 
 export type { Target } from "@nycode/p3/v1/web";
 

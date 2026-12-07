@@ -4,17 +4,17 @@
 import { contribute, defineFacet, serveKeyed } from "@p2/app/v1";
 import { CommandPages, Commands, Slots, ToolActivities } from "@p2/app/v1/web";
 import { TranscriptEntries } from "../chat/contract.ts";
-import { VIEW_ACTIVITIES } from "./activity.tsx";
-import { VIEW_COMMANDS, VIEW_PAGES } from "./commands.tsx";
 import { VIEW_INPUT } from "./contract.ts";
 import { type ViewsPage, ViewsPages } from "./contract.web.ts";
-import { frameHandles, noteSelection, ViewKinds } from "./kinds.ts";
-import { annotateMode } from "./layout-store.ts";
-import { ChangesPane, MarkdownPane } from "./panes.tsx";
-import { ContextChip, openView, ViewActions } from "./sheet.tsx";
-import "./views.css";
-import { viewInputDisplay } from "./display.ts";
-import { Workbench } from "./Workbench.tsx";
+import { frameHandles, noteSelection, ViewKinds } from "./layout/kinds.ts";
+import { annotateMode } from "./layout/layout-store.ts";
+import { ChangesPane, MarkdownPane } from "./panes/panes.tsx";
+import { ContextChip, openView, ViewActions } from "./panes/sheet.tsx";
+import { VIEW_ACTIVITIES } from "./ui/activity.tsx";
+import { VIEW_COMMANDS, VIEW_PAGES } from "./ui/commands.tsx";
+import "./ui/views.css";
+import { viewInputDisplay } from "./panes/display.ts";
+import { Workbench } from "./ui/Workbench.tsx";
 
 /** The views plugin's page state as other plugins' web facets reach it (contract.web.ts). */
 const VIEWS_PAGE: ViewsPage = {

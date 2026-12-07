@@ -13,7 +13,7 @@ import {
 	workspacePage,
 } from "@earendil-works/p4/v1/web";
 import { AgentKind, SessionDefaultsKind, SessionWorkspace } from "./contract.ts";
-import { DefaultsMake, DefaultsSettings } from "./defaults-form.tsx";
+import { DefaultsMake, DefaultsSettings } from "./defaults/defaults-form.tsx";
 import { messages } from "./messages.ts";
 
 export default defineFacet((_host, self) => {

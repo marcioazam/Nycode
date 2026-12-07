@@ -2,6 +2,7 @@
 // its JSON to a temporary file): the tests of each bench check what its conversion to the result format declares.
 
 import { execFile } from "node:child_process";
+import { existsSync as exists } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,13 +15,17 @@ const run = promisify(execFile);
 /** This checkout's `apps/p4`. */
 const APP = fileURLToPath(new URL("../../", import.meta.url));
 
-/** What `bench/<name>.ts` with `args` wrote, run quick (bounded to 10 minutes). */
+/** What the bench `name` (a `bench/<name>.ts` or one level down in a domain folder) with `args` wrote, run quick (bounded to 10 minutes). */
 export async function quickRun(name: string, args: readonly string[] = []): Promise<BenchResult> {
 	const dir = await mkdtemp(join(tmpdir(), "p4-bench-quick-"));
 	try {
 		const json = join(dir, "result.json");
 		const flags = ["--conditions=source", "--disable-warning=ExperimentalWarning"];
-		await run(process.execPath, [...flags, join(APP, "bench", `${name}.ts`), ...args], {
+		let file = join(APP, "bench", `${name}.ts`);
+		for (const domain of ["base", "things", "kinds", "harness"]) {
+			if (!(await exists(file))) file = join(APP, "bench", domain, `${name}.ts`);
+		}
+		await run(process.execPath, [...flags, file, ...args], {
 			cwd: APP,
 			env: { ...process.env, P4_BENCH_JSON: json, P4_BENCH_QUICK: "1" },
 			timeout: 600_000,

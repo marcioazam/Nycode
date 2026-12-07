@@ -2,7 +2,7 @@
 // coding-agent core/tools/renderers/bash.ts. Durable's shell result carries no `details` (the spill path is a
 // diagnostic), so the truncation footer is not shown; the recorded duration comes from the result.
 import { Container, Spacer, Text } from "@nycode/tui";
-import { VisualLinePreview } from "../components/visual-truncate.ts";
+import { VisualLinePreview } from "../components/tools/visual-truncate.ts";
 import { keyHint, safeText } from "../render-context.ts";
 import type { Theme } from "../theme/theme.ts";
 import { getTextOutput, invalidArgText, num, str } from "./render-utils.ts";

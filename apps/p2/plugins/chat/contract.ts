@@ -26,7 +26,7 @@ import type { ActiveStats } from "@p2/app/v1/worker";
  * Durable's conversation view as clients hold it: a window over the transcript (the newest 50 to 100 entries, `before`
  * the entry just before it) and the conversation's documents; null until the watch delivered it. Clients render it
  * through `ConversationTranscript`, which pages in what lies before the window or in a gap (`Chat.entries`). Image parts
- * of its entries' messages are references (`ImageRef`, src/runtime/entry-images.ts), loaded through `ChatImages`.
+ * of its entries' messages are references (`ImageRef`, src/runtime/conversation/entry-images.ts), loaded through `ChatImages`.
  */
 const ViewSchema = unsafe<ConversationView | null>(unknown());
 
@@ -87,7 +87,7 @@ export const LiveShellSchema = obj({
 	command: str(),
 	author: AuthorSchema,
 	includeInContext: bool(),
-	/** The tail of its output (src/runtime/shell.ts limits). */
+	/** The tail of its output (src/runtime/conversation/shell.ts limits). */
 	output: str(),
 	truncated: bool(),
 	running: bool(),
@@ -142,7 +142,7 @@ const DequeueOwnResultSchema = obj({
 /**
  * An input as `Conversation.submit` takes it: the text the model reads, who wrote it, and its resolved attachments.
  * It is placed as its own entry: `entry`, or by default a `p2.input` entry whose data is the author, the text and the
- * attachments (see src/runtime/input.ts). The model message also starts with the author's sender block.
+ * attachments (see src/runtime/conversation/input.ts). The model message also starts with the author's sender block.
  */
 const SubmitSchema = obj({
 	...propertiesOf(SendSchema),

@@ -1,8 +1,8 @@
 // Code mode's TUI facet: its card in the transcript (card.ts), with the script's calls as nested.ts reads them.
 import { contribute, defineFacet } from "@p2/app/v1";
 import { type ToolRenderers, TuiToolRenderers } from "@p2/app/v1/tui";
-import { codemodeCard } from "./card.ts";
-import { scriptCalls } from "./nested.ts";
+import { scriptCalls } from "./calls/nested.ts";
+import { codemodeCard } from "./ui/card.ts";
 
 /** Code mode's card: the script, its calls (live, then its result's list) and what it printed. */
 export const codemodeRenderers: ToolRenderers = { ...codemodeCard, nestedCalls: scriptCalls };

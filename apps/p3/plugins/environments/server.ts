@@ -8,14 +8,14 @@
 import { hostname } from "node:os";
 import { admitOwner, defineFacet } from "@nycode/p3/v1";
 import { OneThing, ThingsStore } from "../things/contract.server.ts";
-import { serveThing } from "../things/serve.ts";
+import { serveThing } from "../things/kind/serve.ts";
 import { TerminalKeeper } from "./contract.terminal-host.server.ts";
 import { Environments, THIS_DEVICE_TYPE, ThisDevice } from "./contract.ts";
-import { MachineKind } from "./kind.ts";
-import { MachineInfoHere, MachineKeeper, serveMachines } from "./machines.ts";
-import { serveStore } from "./store.ts";
-import { serveTerminals } from "./terminal-host.ts";
-import { serveThisDevice, THIS_DEVICE } from "./this-device.ts";
+import { MachineKind } from "./machine/kind.ts";
+import { MachineInfoHere, MachineKeeper, serveMachines } from "./machine/machines.ts";
+import { serveStore } from "./machine/store.ts";
+import { serveThisDevice, THIS_DEVICE } from "./machine/this-device.ts";
+import { serveTerminals } from "./terminals/terminal-host.ts";
 
 export default defineFacet((host) => {
 	serveStore(host);

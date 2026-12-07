@@ -3,15 +3,15 @@
 // publisher, and the start pass with its sweep.
 
 import { defineFacet } from "@earendil-works/p4/v1";
-import { serveAgentThing } from "./agent-thing.ts";
-import { serveAgentThings } from "./agent-things.ts";
-import { serveDefaults } from "./defaults.ts";
-import { serveFacts } from "./facts.ts";
-import { serveOwnAgent } from "./own-agent.ts";
+import { serveAgentThing } from "./agent/agent-thing.ts";
+import { serveAgentThings } from "./agent/agent-things.ts";
+import { serveFacts } from "./agent/facts.ts";
+import { serveSessionAgent } from "./agent/session-agent.ts";
+import { serveStore } from "./agent/store.ts";
+import { serveDefaults } from "./defaults/defaults.ts";
+import { serveStartPass } from "./running/start-pass.ts";
 import { serveSessionWorkspace } from "./session.ts";
-import { serveSessionAgent } from "./session-agent.ts";
-import { serveStartPass } from "./start-pass.ts";
-import { serveStore } from "./store.ts";
+import { serveOwnAgent } from "./worker/own-agent.ts";
 
 export default defineFacet((host) => {
 	serveStore(host);

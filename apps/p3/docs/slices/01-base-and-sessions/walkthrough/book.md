@@ -30,7 +30,7 @@ archives and restores sessions. This is everything it consists of. Sizes are lin
 | `src/install.ts` (slice 26) | 31 | where p3's files are, in a checkout or in the built package: the plugins root, the worker's entry |
 | `apps/p3/worker.ts` | 7 | a session worker's entry: one call of the kit's `startWorker` |
 | `src/principals.ts` | 15 | who someone is: `owner`, `person`, `worker`, `server`, as a schema and its type |
-| `src/app.ts` | 32 | p3's name, API modules, facet kinds, and the principals links stamp |
+| `src/api/app.ts` | 32 | p3's name, API modules, facet kinds, and the principals links stamp |
 | `src/session-route.ts` | 22 | who reaches a session's worker: `mayReachSession`, `sessionExists` |
 | `src/api/v1/index.ts` | 26 | what every plugin imports: Chord's surface, `defineFacet`, `Server`, `Session`, `forward`, `contribute` |
 | `src/api/v1/server.ts` | 19 | for server facets: `AppInfo`, `Http`, `SessionRoute` |
@@ -71,8 +71,8 @@ plus 64 for the two helpers.
 | --- | --- | --- |
 | `plugins/sessions/sessions.test.ts` | 169 | plugin tier: the server facet alone, built as production builds it |
 | `test/sessions.test.ts` | 307 | topology tier: server and workers in one process |
-| `test/topology.ts`, `until.ts`, `client.ts` | 230, 31, 24 | the test topology; waiting for a value; an owner client over WebSocket |
-| `test/plans.test.ts` | 86 | SQLite's plan of every statement the store's queries run |
+| `test/server/topology.ts`, `until.ts`, `client.ts` | 230, 31, 24 | the test topology; waiting for a value; an owner client over WebSocket |
+| `test/server/plans.test.ts` | 86 | SQLite's plan of every statement the store's queries run |
 | `test/app.test.ts`, `end-to-end.ts`, `api.test.ts` | 33, 52, 15 | end to end: the real server, a forked worker (the case is shared with slice 26's launched and release tests); the API module |
 | `test/kit/*.test.ts` (9 files), `support.ts` | 940, 133 | the kit's tests, one file per kit file |
 | `bench/slice-1.ts` | 346 | the numbers of the last chapter (slice 26 added a launched server to it) |
@@ -143,7 +143,7 @@ export const P3Principal = union([
 export type P3Principal = Static<typeof P3Principal>;
 ```
 
-`src/app.ts` is p3's vocabulary for the kit, the entries and the tests. `PRINCIPALS.worker` turns a session's address
+`src/api/app.ts` is p3's vocabulary for the kit, the entries and the tests. `PRINCIPALS.worker` turns a session's address
 into its worker's principal: the server stamps that principal on the worker's link, so a worker cannot claim to be
 another session's.
 
@@ -1403,7 +1403,7 @@ The builder is a pure function of its arguments. Chord checks the arguments agai
 goes live.
 
 +++ 6. SQLite
-What Chord runs, as recorded from the real plugin (`test/plans.test.ts` does the same and asserts the plan):
+What Chord runs, as recorded from the real plugin (`test/server/plans.test.ts` does the same and asserts the plan):
 
 ```text
 SELECT t."id", t."title", t."app", t."creator", t."createdAt", t."state", t."lastTouch", t."archivedAt", t."creator$v"
@@ -2054,11 +2054,11 @@ Two tests had waits without a bound and hung under a mutation; both are bounded 
 | --- | --- | --- | --- |
 | plugin | `plugins/sessions/sessions.test.ts` | the server facet, built as production builds it, on one host (`testPlugin`) | 7 |
 | topology | `test/sessions.test.ts` | server and workers as hosts in one process, linked in memory, real SQLite stores | 16 |
-| plans | `test/plans.test.ts` | the store on its own SQLite; `EXPLAIN QUERY PLAN` of each statement Chord runs | 1 |
+| plans | `test/server/plans.test.ts` | the store on its own SQLite; `EXPLAIN QUERY PLAN` of each statement Chord runs | 1 |
 | kit | `test/kit/*.test.ts` | the real `startServer` on a temporary directory, HTTP requests, forked workers | 38 |
 | end to end | `test/app.test.ts` (the case is `end-to-end.ts`), `api.test.ts` | `startP3`, a WebSocket client with the owner token, a forked worker, a restart | 3 |
 
-The topology is what makes most tests take milliseconds. `test/topology.ts`, its core: the server's route with the
+The topology is what makes most tests take milliseconds. `test/server/topology.ts`, its core: the server's route with the
 real policy, and a worker made as the kit makes one (connected first, then loaded).
 
 ```ts

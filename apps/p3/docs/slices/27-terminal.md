@@ -20,12 +20,12 @@ stops until the owner takes it.
   (`src/ask.ts`, `src/kit/identity.ts`), and prints `p3 on <dir>, port <n>. Open <link>`. Slice 26's brief says the
   terminal client replaces this here.
 - **p3's kit** (`src/kit/`) was copied from Chord's kit without the web and terminal surfaces, themes, translations
-  and the locale choice (slice 1 carried them to slice 16). `KINDS` (`src/app.ts`) has `server` and `worker`; the API
+  and the locale choice (slice 1 carried them to slice 16). `KINDS` (`src/api/app.ts`) has `server` and `worker`; the API
   has `/v1`, `/v1/server`, `/v1/worker`.
 - **Sign-ins** (`src/kit/sign-ins.ts`; BUILT): the authenticator takes `Authorization: Bearer <token>` first, then the
   sign-in cookie. The owner token file (`<dataDir>/owner-token`, mode 0600, `src/kit/owner.ts`) is a device sign-in of
   the owner; every `p3` command uses it, and sends it only after the proof.
-- **Reloads** exist only in tests (`test/topology.ts`: `host.reload` with a new facet object). Apply as an object
+- **Reloads** exist only in tests (`test/server/topology.ts`: `host.reload` with a new facet object). Apply as an object
   (`AppChanges`) is slice 2.
 - **Chord** has the whole terminal stack, built in its slice 11 and used by its example `57-tui`:
   `chord/tui/launcher` (`src/node/tui/`), `chord/tui` (`src/tui/`), `chord/surfaces`' `tuiSurface`
@@ -214,7 +214,7 @@ apps/p3/
   src/commands.ts                  start: the server's record returned to its caller, the link printed by the caller
   bin.ts                           plain p3: the terminal or the link; the help text
   src/install.ts                   + TERMINAL: the terminal entry, source or dist/terminal.js
-  src/app.ts                       + KINDS.terminal
+  src/api/app.ts                       + KINDS.terminal
   src/kit/start-server.ts          + the terminal surface: its facet, its build after the listen
   src/kit/app.ts                   + the surface's base hash; + applyChanges if decision 10 says so
   scripts/build-release.ts         + dist/terminal.js, its lean check
@@ -315,7 +315,7 @@ tests do (`CHORD_TUI_NODE`).
 4. The view's list id and selection come from page state: a second mount on the same host binds the same list
    params and keeps the selection.
 
-**Topology tier** (`test/terminal.test.ts`; `test/topology.ts`'s server, a client host linked in memory that loads
+**Topology tier** (`test/terminal.test.ts`; `test/server/topology.ts`'s server, a client host linked in memory that loads
 `terminal.ts`'s core facet and the sessions plugin's terminal facet, no sandbox):
 
 1. The view shows the active sessions of an owner who made three; one renamed on the server shows the new title,
@@ -596,9 +596,9 @@ four.
    `src/node/surfaces/` (README, `tui.ts`, `surface-build.ts`, `bundle.ts`, `published.ts`, `current.ts`),
    `src/surfaces/connection.ts`, `client.ts`, `scripts.ts`; the kit's `src/node/app/app.ts` (`surfacesOf`, the bases
    after the listen, `applyChanges`); examples `56-web/tui/main.ts`, `57-tui/`; `test/node/tui/`.
-6. p3: `bin.ts`, `server.ts`, `src/commands.ts`, `src/ask.ts`, `src/install.ts`, `src/app.ts`, `src/kit/*`
+6. p3: `bin.ts`, `server.ts`, `src/commands.ts`, `src/ask.ts`, `src/install.ts`, `src/api/app.ts`, `src/kit/*`
    (`start-server.ts`, `owner.ts`, `sign-ins.ts`, `identity.ts`, `running.ts`, `app.ts`, `layout.ts`),
-   `scripts/build-release.ts`, `plugins/sessions/*`, `test/commands.ts`, `test/launched.ts`, `test/topology.ts`.
+   `scripts/build-release.ts`, `plugins/sessions/*`, `test/commands.ts`, `test/launched.ts`, `test/server/topology.ts`.
 7. p2: `docs/p2-notes.md` ("TUI", "TUI through Radius"), `docs/p2-tui-port.md` §2 to §4 and §10,
    `docs/p3-functions/models-prompt-shells.md` ("TUI shell"), `src/hosts/tui.ts`, `tui-client.ts`, `tui-config.ts`,
    `tui-transport.ts`, `tui-sandbox.ts`.

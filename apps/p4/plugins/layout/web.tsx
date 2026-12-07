@@ -5,9 +5,9 @@
 import { defineFacet, Translations } from "@earendil-works/p4/v1";
 import { Components, componentOf } from "@earendil-works/p4/v1/web";
 import { PaneLayout } from "./contract.web.ts";
-import { GridStore, GridStores } from "./grid-store.ts";
+import { GridStore, GridStores } from "./grid/grid-store.ts";
 import { messages } from "./messages.ts";
-import { PaneLayout as PaneLayoutImpl } from "./pane-layout.tsx";
+import { PaneLayout as PaneLayoutImpl } from "./panes/pane-layout.tsx";
 
 export default defineFacet((host, self) => {
 	host.serve(GridStores, { compose: ([first]) => first?.value });

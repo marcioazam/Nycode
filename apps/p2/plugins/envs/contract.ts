@@ -10,8 +10,8 @@ import {
 	remote,
 	serverHost,
 } from "@p2/app/v1";
-import type { EnvManager } from "./manager.ts";
-import { EnvConfigSchema, GondolinEnvConfigSchema, SshEnvConfigSchema } from "./schema.ts";
+import type { EnvManager } from "./manager/manager.ts";
+import { EnvConfigSchema, GondolinEnvConfigSchema, SshEnvConfigSchema } from "./manager/schema.ts";
 
 /**
  * Whether an SSH env can host sandboxes (`detail` says why or how). `docker` is no longer reported (launchers before

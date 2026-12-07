@@ -6,11 +6,11 @@ import { defineFacet, Translations } from "@nycode/p3/v1";
 import { Components, componentOf } from "@nycode/p3/v1/web";
 // Other plugins' web contracts by path, never through `/v1/web` (see `session-view.tsx`).
 import { Views } from "../things/contract.web.tsx";
-import { MessageComposer } from "./composer.tsx";
+import { MessageComposer } from "./composer/composer.tsx";
 import { Composer, MessagePictures } from "./contract.web.tsx";
-import { PictureGrid } from "./message-pictures.tsx";
+import { PictureGrid } from "./entries/message-pictures.tsx";
 import { messages } from "./messages.ts";
-import { SessionView } from "./session-view.tsx";
+import { SessionView } from "./session/session-view.tsx";
 
 /**
  * The session kind's name (the sessions plugin's `SessionKind`), whose view this is. By name: its contract file imports

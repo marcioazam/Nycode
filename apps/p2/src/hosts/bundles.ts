@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { esbuildBuild } from "@nycode/chord/plugins";
 import type { BuildOptions, Loader, Plugin } from "esbuild";
 import { type FacetKind, listRoots } from "./plugins.ts";
-import { MAX_TUI_BUNDLE } from "./tui-sandbox.ts";
+import { MAX_TUI_BUNDLE } from "./tui/tui-sandbox.ts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const pluginsDirectory = join(root, "plugins");
@@ -97,7 +97,7 @@ export async function buildTuiBundle(
 	const entries = facetFiles("tui", plugins, directory);
 	const captured = captureBundleInputs();
 	const entry = [
-		`import { setupTui } from ${JSON.stringify(join(root, "src/hosts/tui-worker-runtime.ts"))};`,
+		`import { setupTui } from ${JSON.stringify(join(root, "src/hosts/tui/tui-worker-runtime.ts"))};`,
 		...entries.map(([, file], index) => `import facet${index} from ${JSON.stringify(file)};`),
 		`export default bridge => setupTui(bridge, [${entries.map(([name], index) => `{name:${JSON.stringify(name)},facet:facet${index}}`).join(",")}]);`,
 	].join("\n");

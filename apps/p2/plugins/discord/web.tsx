@@ -14,11 +14,11 @@ import {
 	useSheet,
 } from "@p2/app/v1/web";
 import { TranscriptEntries } from "../chat/contract.ts";
-import { AddBotSheet, BotSheet, BotsSheet } from "./BotsSheet.tsx";
 import { DISCORD_BATCH, Discord } from "./contract.ts";
-import { HeldDiscord } from "./held.ts";
-import { LinkSheet } from "./LinkSheet.tsx";
-import "./style.css";
+import { HeldDiscord } from "./relay/held.ts";
+import { AddBotSheet, BotSheet, BotsSheet } from "./ui/BotsSheet.tsx";
+import { LinkSheet } from "./ui/LinkSheet.tsx";
+import "./ui/style.css";
 
 /**
  * Every Discord sheet on top: the bots' as a page of Settings, a session's link on its own. Mounted from the page's

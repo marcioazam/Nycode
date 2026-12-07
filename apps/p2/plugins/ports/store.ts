@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Subscribable } from "@p2/app/v1";
-import { FORWARD_ID, type Forward, validateForwardName, validateForwardPort } from "./protocol.ts";
+import { FORWARD_ID, type Forward, validateForwardName, validateForwardPort } from "./machine/protocol.ts";
 
 const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 const MAX_FORWARDS = 50;

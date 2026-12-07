@@ -77,7 +77,7 @@ Non-goals (v1):
   `<cwd>/.nycode/p2/settings.json` (part of the project snapshot) may only disable **project** plugins; any other key is
   ignored with a notice.
 - **Project skills and prompts:** `<cwd>/.nycode/skills` and `<cwd>/.nycode/prompts`, which p2 loads today without asking
-  (`plugins/prompt/context-files.ts`), move under the same directory trust decision (nycode parity). **Behavior
+  (`plugins/prompt/input/context-files.ts`), move under the same directory trust decision (nycode parity). **Behavior
   change:** they no longer load in untrusted directories. `AGENTS.md` files stay ungated, as in nycode.
 
 ## 4. Discovery, dependencies, names
@@ -414,7 +414,7 @@ When p2 becomes an npm package (`@earendil-works/p2`, compiled JavaScript with a
 `devDependency` and `peerDependency`; the loader checks the peer range (meaningless in repo mode, where the package
 is `p2@0.0.1`, so skipped there). Needed work: an installation-relative resolver (the source resolver reads the
 checkout's `tsconfig.json`), compiled worker and CLI entry points, and plugins that spawn source files
-(`plugins/terminals/detached.ts` starts `src/source.ts`). `apps/` is private today; publishing needs an owner decision
+(`plugins/terminals/daemon/detached.ts` starts `src/source.ts`). `apps/` is private today; publishing needs an owner decision
 (13.2).
 
 ## 10. Leaving a scope: Durable traces
@@ -520,8 +520,8 @@ Step 5 acceptance:
 
 **Removing Vite (step 4)** requires, besides the bundle itself:
 
-- `ghostty-vt.wasm?url` in `plugins/terminals/Terminal.tsx:4`: esbuild `file` loader plus an asset manifest.
-- Plugin CSS (`plugins/chat-mode/web.tsx:10`, `plugins/logs/web.tsx:16`, `plugins/terminals/Terminal.tsx:23`): one
+- `ghostty-vt.wasm?url` in `plugins/terminals/ui/Terminal.tsx:4`: esbuild `file` loader plus an asset manifest.
+- Plugin CSS (`plugins/chat-mode/web.tsx:10`, `plugins/logs/web.tsx:16`, `plugins/terminals/ui/Terminal.tsx:23`): one
   CSS file per facet bundle, linked as `<link data-facet=…>`; an in-place reload adds the new link and removes the
   old one once the new one has loaded. Without that, rules of every generation accumulate (14.4, B8).
 - `import.meta.hot` in `src/hosts/web/main.tsx` and the `/version` check: replaced by `ClientBundle`.
@@ -534,7 +534,7 @@ Step 5 acceptance:
   need `private, max-age=31536000, immutable`; HTML, bootstrap, manifests and `/__p2_web/scope` stay `no-store`.
 - JSX (`@vitejs/plugin-react` → esbuild `jsx: automatic`), tsconfig paths (esbuild reads them), CSS order.
 - Dev loop: today web edits are HMR-only and not marked dirty (p2-notes, Dev mode); the watcher must mark web facets
-  and `src/web`, `src/hosts/web`, `src/runtime/web.tsx` dirty, and Reload rebuilds and pushes. The dev tests for
+  and `src/web`, `src/hosts/web`, `src/runtime/web/web.tsx` dirty, and Reload rebuilds and pushes. The dev tests for
   "HMR-only web edits" change accordingly.
 
 **Bundle builds and cache:** measured on slayer by the reviewers: web ≈ 0.1 s, ≈ 1 MiB minified JS + 54 KiB CSS
@@ -644,14 +644,14 @@ document chat reads; send-file reads its tool calls from the `Chat` view. `insta
   `workspace/protocol.ts`, `chat/tui.ts`. Rule: contracts and side-effect-free modules only (4.2).
 - **B3 `apps/p2/src/**` is single-instance host code** (9.1): `HostContext`, `src/web` contexts, `TuiRuntime`, nycode-tui
   classes. The bundler externalizes relative paths into `src/` (9.2).
-- **B4 `import.meta.url`:** `plugins/dev-tools/worker.ts`, `plugins/prompt/worker.ts`, `plugins/terminals/detached.ts`.
+- **B4 `import.meta.url`:** `plugins/dev-tools/worker.ts`, `plugins/prompt/worker.ts`, `plugins/terminals/daemon/detached.ts`.
   Inject per file.
 - **B5 Dynamic `import()`:** none in plugin code; the base keeps resolving nycode-ai's lazy API loaders and nycode-codemode's
   worker-thread entries.
-- **B6 Top-level await:** none in facets; `plugins/terminals/main.ts` and `plugins/radius/login.ts` are process entries.
+- **B6 Top-level await:** none in facets; `plugins/terminals/daemon/main.ts` and `plugins/radius/login.ts` are process entries.
 - **B7 CommonJS and builtins:** `ws` and `yaml` become host packages; Node builtins come through a `require` the loader
   passes.
-- **B8 Web:** `?url` wasm (`plugins/terminals/Terminal.tsx`), plugin CSS (12.2 "Removing Vite"), `import.meta.hot` in
+- **B8 Web:** `?url` wasm (`plugins/terminals/ui/Terminal.tsx`), plugin CSS (12.2 "Removing Vite"), `import.meta.hot` in
   `src/hosts/web/main.tsx`.
 
 ### 14.5 Guardrails

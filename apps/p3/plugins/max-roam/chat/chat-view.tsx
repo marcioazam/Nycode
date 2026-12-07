@@ -4,7 +4,7 @@
 
 import { UploadFileIcon } from "@nycode/p3/v1/web";
 import { type CSSProperties, createContext, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import styles from "./chat.module.css";
+import styles from "./conversation/conversation.module.css";
 import { useNarrowView } from "./media.ts";
 
 /** Takes dropped files, and the names of dropped folders (which are not attached: said). */

@@ -19,7 +19,7 @@ description = "Fake user:pass URLs in redaction and argument-parsing tests"
 condition = "AND"
 regexTarget = "line"
 paths = [
-  '''apps/p2/test/p2/(logs|tui|tui-actions)\.test\.ts$''',
+  '''apps/p2/test/p2/(logs|tui|tui-actions|runtime/logs|tui/tui|tui/launcher/tui-actions)\.test\.ts$''',
   '''apps/p3-windows/[^/]+/NycodeOriginTests\.cs$''',
   '''packages/coding-agent/test/bug-report\.test\.ts$''',
   '''packages/coding-agent/test/core/bug-report/bug-report\.test\.ts$''',
@@ -71,14 +71,14 @@ regexes = [
 description = "Fake PEM block in the p2 fetch test"
 condition = "AND"
 regexTarget = "line"
-paths = ['''apps/p2/test/p2/fetch\.test\.ts$''']
+paths = ['''apps/p2/test/p2/(runtime/)?fetch\.test\.ts$''']
 regexes = ['''-----BEGIN PRIVATE KEY-----''']
 
 [[allowlists]]
 description = "generic-api-key hits in fixtures: fake tokens, JSON test vectors and recorded test sessions"
 targetRules = ["generic-api-key"]
 paths = [
-  '''apps/p2/test/p2/(devices|tui-login)\.test\.ts$''',
+  '''apps/p2/test/p2/(devices|tui-login|signin/owner/devices|tui/connect/tui-login)\.test\.ts$''',
   '''packages/ai/test/data/json-test-suite\.json$''',
   '''packages/chord/test/schema/stored/archive\.jsonl$''',
   '''packages/chord/test/node/http/upgrades\.test\.ts$''',

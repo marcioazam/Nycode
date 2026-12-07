@@ -28,10 +28,11 @@ import {
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CHAT_PARTICIPANT, Chat, type ChatParticipant } from "../chat/contract.ts";
 import { ChatMode, DEFAULT_AGENT_NAME } from "../chat-mode/contract.ts";
-import { engineLabel, languagesOf, resolved, resolveVoice, written } from "./choice.ts";
 import { VoiceMode, VoiceService } from "./contract.ts";
-import { VoiceEngine, type VoicePhase, type VoiceSettings } from "./engine.ts";
-import { DEFAULT_PAUSE, MAX_PAUSE, MIN_PAUSE, type Voices as VoiceConfig } from "./protocol.ts";
+import { VoiceEngine } from "./engine/engine.ts";
+import { DEFAULT_PAUSE, MAX_PAUSE, MIN_PAUSE, type Voices as VoiceConfig } from "./engine/protocol.ts";
+import type { VoicePhase, VoiceSettings } from "./engine/types.ts";
+import { engineLabel, languagesOf, resolved, resolveVoice, written } from "./speech/choice.ts";
 import "./style.css";
 
 const SETTINGS_KEY = "p2.voice";

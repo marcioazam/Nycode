@@ -63,9 +63,9 @@ the issues).
    when it starts: nothing registers a plugin. Copy `notes/` and rename it by `names.md`, "Names inside a plugin".
 2. **The order of work,** each file with its test before the next: `kind.ts` and `messages.ts` (sections 3 and 10;
    `test/messages.test.ts`), `store.ts` (section 5; `test/store.test.ts`), `server.ts` (sections 4, 6, 7;
-   `test/server.test.ts`), `worker.ts` (section 8; `test/worker.test.ts`), the view and `web.tsx` (section 9;
+   `test/base/server/server.test.ts`), `worker.ts` (section 8; `test/workers/worker.test.ts`), the view and `web.tsx` (section 9;
    `test/view.test.ts`), then `test/e2e.test.ts`. What each test file holds: `testing.md`, "A kind's tests".
-3. **The store's named queries** go into the plans test (`apps/p3/test/plans.test.ts`).
+3. **The store's named queries** go into the plans test (`apps/p3/test/server/plans.test.ts`).
 4. **Run** one test file with the command of `testing.md`, "Setup and commands"; `npm run check` in `apps/p3` and at
    the repository's root before you report (`process.md`, Gates).
 5. **Before you report,** go through "Before you report" at the end of this guide.
@@ -349,7 +349,7 @@ export function NotesView(props: ThingViewProps) {
 | changes | one action at a time: pending, error, run; the failure's text through `useErrorText()`. **Being changed:** `useAction` is still a local function in each view (the web API gets the shared one); until then write it as files does, on `useErrorText`. Notes and checklist carry an older copy with a `failureText` of their own: do not copy that one | `files/files-view.tsx:372-387` |
 | state across reloads | what must survive an apply of the plugin (a half-typed text, a picked tool) is `usePageState("<plugin>.<what>", …)`; plain `useState` starts over | `canvas/board-view.tsx:138`; `transcript/composer.tsx` |
 | test hooks | `data-<plugin>…` attributes on what the browser test finds: the view's mode on its root, one attribute per control | `notes/notes-view.tsx:48`, `notes/notes-view.tsx:156`; used by `canvas/test/view.test.ts:53-58` |
-| phone and desktop | every view works on both (guide 6.6): one column on a phone, the app's variables only, no fixed colours, a CSS module beside the view. Its phone or desktop form is the viewport's (`useNarrowViewport()` of `/v1/web`, known before the first render); never a form chosen by measuring its container; a look that should follow its pane reflows by a CSS container query (the pane's body is the query container; decision 188). The browser test looks at both sizes (`PHONE` 390x844 with touch, `DESKTOP` 1280x900), light and dark | `notes/notes-view.module.css`; `apps/p4/src/api/v1/browser.ts` (`PHONE`, `DESKTOP`); `canvas/test/view.test.ts:30-47` |
+| phone and desktop | every view works on both (guide 6.6): one column on a phone, the app's variables only, no fixed colours, a CSS module beside the view. Its phone or desktop form is the viewport's (`useNarrowViewport()` of `/v1/web`, known before the first render); never a form chosen by measuring its container; a look that should follow its pane reflows by a CSS container query (the pane's body is the query container; decision 188). The browser test looks at both sizes (`PHONE` 390x844 with touch, `DESKTOP` 1280x900), light and dark | `notes/notes-view.module.css`; `apps/p4/src/api/v1/testing/browser.ts` (`PHONE`, `DESKTOP`); `canvas/test/view.test.ts:30-47` |
 | controls and styles | controls are Elanor's components (`Button`, `TextArea`, `Input`, `Checkbox`, … from `@earendil-works/elanor-react`), icons come from `/v1/web`; React, React DOM, Elanor, Marked and the Base UI parts Elanor is built on are host packages (target-api.md §2), never in the plugin's `package.json`. Styles are a CSS module beside the view that uses Elanor's tokens (`var(--semantic-color-text-secondary)`, `var(--semantic-dimension-space-gap-small)`), never a fixed colour or size | `notes/notes-view.tsx:5`; `notes/notes-view.module.css:3-8` |
 | names in state | a state member never holds a sentence or an English fallback: an unnamed thing's `name` is `""` and the view renders `t("untitled")`; an author is a tagged union the view names | `notes/server.ts:40`; `notes/notes-view.tsx:233-242` |
 
@@ -468,3 +468,6 @@ issue.
 | hook order | `implement`, `create`, `configure`, `delete`, `workspaceGone`, `one` | the pattern |
 | which defaults are written | `makers` always; `workspaces` and `stacking` only when not the default | the pattern |
 | stored shapes | never changed in place: a new version with a migration and its test | 125 |
+
+<!-- markdownlint-configure-file {"MD010": {"code_blocks": false}, "MD038": false} -->
+<!-- Lint exceptions above: code samples copy tab-indented (Biome) sources; a code span quotes a prefix with its trailing space. -->

@@ -1,9 +1,9 @@
 import { arr, nul, num, obj, opt, type Static, str, union, unknown } from "@nycode/schema";
 import { defineRegistry, local, method, remote, serverHost, unsafe } from "@p2/app/v1";
 import type { MobileSettings } from "@p2/app/v1/node";
-import type { ResourceSnapshot, Resources } from "./resources.ts";
+import type { ResourceSnapshot, Resources } from "./store/resources.ts";
 
-export type { ResourceSnapshot, Resources } from "./resources.ts";
+export type { ResourceSnapshot, Resources } from "./store/resources.ts";
 
 const ModelInfoSchema = obj({
 	provider: str(),
@@ -45,7 +45,7 @@ export const Models = remote("p2.models", {
 		errors: arr(str()),
 		/** settings.json `enabledModels` patterns (empty: no scope, cycling uses every model). */
 		enabledModels: EnabledModelsSchema,
-		/** The patterns resolved against `models`, in pattern order (plugins/models/scope.ts). */
+		/** The patterns resolved against `models`, in pattern order (plugins/models/config/scope.ts). */
 		scopedModels: arr(ScopedModelSchema),
 	},
 	methods: {

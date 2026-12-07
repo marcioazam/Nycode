@@ -2,7 +2,7 @@
 // beside the terminal's and the workspace's, and the panel itself (TreePanel.tsx). The owner's only: the tree is.
 import { contribute, defineFacet } from "@p2/app/v1";
 import { BranchIcon, closePanel, openPanel, Slots, useOwner, useRoute, useSidePanelShown } from "@p2/app/v1/web";
-import { TREE_PANEL, TreePanel } from "./TreePanel.tsx";
+import { TREE_PANEL, TreePanel } from "./ui/TreePanel.tsx";
 
 /** Shows or hides the tree panel. */
 function TreeButton() {

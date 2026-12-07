@@ -1,7 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { request as httpRequest, type IncomingMessage } from "node:http";
 import { requireRadiusGateway } from "@nycode/ai/providers/radius-config";
-import { SERVER_PART_LIMITS } from "@p2/app/v1";
 import {
 	type RadiusBrainConfig,
 	radiusCredentialExpiring,
@@ -13,15 +11,27 @@ import {
 } from "@p2/app/v1/node";
 import { WebSocket } from "ws";
 import type { Forwards } from "../ports/contract.ts";
+import { type AdmissionHost, admitConnection } from "./brain/admission.ts";
+import type { Channel, Target } from "./brain/channels.ts";
+import { CLIENT_ORIGIN } from "./brain/client.ts";
+import { CONGESTION_POLL_MS } from "./brain/pipes.ts";
 import {
-	encodeRelayHeader,
-	RELAY_GUEST_HEADER,
-	RELAY_ORIGIN_HEADER,
-	RELAY_SECRET_HEADER,
-	RELAY_SHELL_HEADER,
-	RELAY_USER_HEADER,
-	type RelayAccess,
-} from "./relay-access.ts";
+	CHANNEL_HOST_SUBPROTOCOL,
+	DATA_HEADER_BYTES,
+	FLOW_SUBPROTOCOLS,
+	FRAME,
+	HOST_SUBPROTOCOLS,
+	MAX_MESSAGE_BYTES,
+	type Owner,
+	type ParsedControl,
+	PROTOCOL_VERSION,
+	parseControl,
+	REPLACED_CODE,
+	REPLACED_REASON,
+	type RequestHead,
+} from "./brain/protocol.ts";
+import { openChannelSocket, openWebSocketChannel } from "./brain/websockets.ts";
+import type { RelayAccess } from "./relay-access.ts";
 
 /**
  * p2 as a Radius brain
@@ -102,7 +112,7 @@ import {
  * socket at once. Relays that predate the parameter ignore it and answer 409,
  * which the backoff retries until the old host expires.
  *
- * Name. The server owns its name (`ServerName`, src/runtime/server-name-file.ts);
+ * Name. The server owns its name (`ServerName`, src/runtime/server/server-name-file.ts);
  * Radius keeps a copy for its shell and never changes it. Every host connect
  * carries the current name (`?name=`), which Radius records when it claims the
  * server, and a rename while connected is sent with `PUT /v1/servers/<id>/name`
@@ -140,7 +150,7 @@ import {
  * forward, and for the brain's own UI, it is refused like an unknown forward.
  *
  * Client channels. A Nycode client of the owner, the TUI launcher with `--radius`
- * (src/hosts/tui-radius.ts), connects to Radius with its own bearer credential
+ * (src/hosts/tui/launcher/tui-radius.ts), connects to Radius with its own bearer credential
  * (`nycode-server.client.v2`). Radius then opens a `ws` channel with the principal
  * but without a request or public origin: there is no browser request to
  * describe. The client's first message is its request instead, JSON
@@ -159,33 +169,8 @@ import {
  * over one channel (docs/p2-notes.md "TUI through Radius").
  */
 
-/** Offered newest first; v3 adds credit flow control for HTTP channels, v4 port forwards, v5 channel sockets. */
-const HOST_SUBPROTOCOLS = [
-	"nycode-server.host.v5",
-	"nycode-server.host.v4",
-	"nycode-server.host.v3",
-	"nycode-server.host.v2",
-];
-const FLOW_SUBPROTOCOLS = new Set(["nycode-server.host.v5", "nycode-server.host.v4", "nycode-server.host.v3"]);
-const CHANNEL_HOST_SUBPROTOCOL = "nycode-server.host.v5";
-const CHANNEL_SUBPROTOCOL = "nycode-server.channel.v1";
-/** A channel socket's direction pauses its source above this many unsent bytes, and resumes below the low mark. */
-const PIPE_HIGH_BYTES = 256 * 1024;
-const PIPE_LOW_BYTES = 64 * 1024;
-/**
- * A WebSocket message the brain carries: the largest part the server sends a page. The relay has its own limit per data
- * message (32 MiB by default since Radius ee560a41, `SERVER_MAX_DATA_MESSAGE_BYTES`), which a larger part fails at.
- */
-const MAX_MESSAGE_BYTES = SERVER_PART_LIMITS.part;
-/** The relay's default window, for relays that do not state it in `connection_open`. */
-const DEFAULT_HTTP_WINDOW = 256 * 1024;
 const CONGESTION_HIGH_BYTES = 1024 * 1024;
 const CONGESTION_LOW_BYTES = 256 * 1024;
-const CONGESTION_POLL_MS = 10;
-const PROTOCOL_VERSION = 2;
-const DATA_HEADER_BYTES = 18;
-const FRAME = { binary: 1, text: 2, end: 3 } as const;
-const BODY_CHUNK_BYTES = 256 * 1024;
 const SHELL_ORIGIN = /^https?:\/\/[^/\s]+$/;
 const RETRY_INITIAL_MS = 1_000;
 const RETRY_MAX_MS = 30_000;
@@ -196,25 +181,6 @@ const HEARTBEAT_TIMEOUT_MS = 60_000;
 const HANDSHAKE_TIMEOUT_MS = 30_000;
 /** How often the brain renews its guests' admissions: well within Radius's 10-minute lease, so one lost renewal is harmless. */
 const GUEST_RENEW_MS = 3 * 60_000;
-/** A client channel's origin while the brain's Radius origin is unknown (nobody opened it in a browser yet). */
-const CLIENT_ORIGIN = "https://radius.invalid";
-/** The relay's close of a host socket another brain with this server ID replaced (relay protocol). */
-const REPLACED_CODE = 1012;
-const REPLACED_REASON = "Server host replaced";
-/** Request headers the brain sets itself on loopback requests. */
-const DROPPED_HEADERS = new Set([
-	"host",
-	"connection",
-	"upgrade",
-	"content-length",
-	"transfer-encoding",
-	"x-radius-shell-origin",
-	RELAY_SECRET_HEADER,
-	RELAY_ORIGIN_HEADER,
-	RELAY_SHELL_HEADER,
-	RELAY_USER_HEADER,
-	RELAY_GUEST_HEADER,
-]);
 
 export type RadiusStatus =
 	/** No radius.json: this p2 is local only. Checked again periodically, so a later login connects. */
@@ -222,157 +188,6 @@ export type RadiusStatus =
 	| { status: "connecting" }
 	| { status: "connected"; serverId: string; organizationId: string; name?: string }
 	| { status: "retrying"; error: string };
-
-/**
- * Who opened a channel: a Radius principal (`email`, normalized and verified, is set for people other than the owner),
- * or a guest admitted through an invite (see "Guests"), whose `invite` is the reference this brain gave it.
- */
-type Principal =
-	| { kind: "user" | "service_account"; id: string; organization_id: string; email?: string }
-	| { kind: "guest"; id: string; invite?: string };
-/** The brain's owner: never a guest. */
-type Owner = { kind: string; id: string; organization_id: string };
-type RequestHead = { method: string; path: string; headers: [string, string][] };
-type Control =
-	| {
-			version: 2;
-			type: "connection_open";
-			connection_id: string;
-			kind: "ws" | "http" | "stream";
-			/** Absent on `stream` channels, which nobody has authenticated. */
-			principal?: Principal;
-			public_origin?: string;
-			request?: RequestHead;
-			/** HTTP channels with flow control: initial window of body bytes in each direction. */
-			window?: number;
-			/** Channels from a forward's origin: the forward ID. */
-			forward?: string;
-	  }
-	| { version: 2; type: "connection_close"; connection_id: string; code?: number }
-	| { version: 2; type: "credit"; connection_id: string; bytes: number }
-	| { version: 2; type: "ping" }
-	| { version: 2; type: "pong" };
-
-type ParsedControl = { kind: "control"; message: Control } | { kind: "reject_channel"; connectionId: string };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function parsePrincipal(value: unknown): Principal | undefined {
-	if (!isRecord(value) || typeof value.kind !== "string" || typeof value.id !== "string") return undefined;
-	if (value.kind === "guest") {
-		if (value.invite !== undefined && typeof value.invite !== "string") return undefined;
-		return {
-			kind: "guest",
-			id: value.id,
-			...(value.invite === undefined ? {} : { invite: value.invite }),
-		};
-	}
-	if (value.kind !== "user" && value.kind !== "service_account") return undefined;
-	if (typeof value.organization_id !== "string") return undefined;
-	if (value.email !== undefined && typeof value.email !== "string") return undefined;
-	return {
-		kind: value.kind,
-		id: value.id,
-		organization_id: value.organization_id,
-		...(value.email === undefined ? {} : { email: value.email }),
-	};
-}
-
-function parseRequestHead(value: unknown): RequestHead | undefined {
-	if (!isRecord(value)) return undefined;
-	if (typeof value.method !== "string" || typeof value.path !== "string" || !Array.isArray(value.headers))
-		return undefined;
-	const headers: [string, string][] = [];
-	for (const entry of value.headers) {
-		if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== "string" || typeof entry[1] !== "string")
-			return undefined;
-		headers.push([entry[0], entry[1]]);
-	}
-	return { method: value.method, path: value.path, headers };
-}
-
-function parseControl(raw: unknown): ParsedControl {
-	if (!isRecord(raw) || raw.version !== PROTOCOL_VERSION || typeof raw.type !== "string")
-		throw new Error("Invalid Radius control message");
-	if (raw.type === "ping" || raw.type === "pong")
-		return { kind: "control", message: { version: PROTOCOL_VERSION, type: raw.type } };
-	if (typeof raw.connection_id !== "string" || raw.connection_id.length === 0)
-		throw new Error("Invalid Radius control message");
-	const connectionId = raw.connection_id;
-	if (raw.type === "connection_close") {
-		if (raw.code !== undefined && (typeof raw.code !== "number" || !Number.isFinite(raw.code)))
-			throw new Error("Invalid Radius control message");
-		return {
-			kind: "control",
-			message: {
-				version: PROTOCOL_VERSION,
-				type: "connection_close",
-				connection_id: connectionId,
-				...(raw.code === undefined ? {} : { code: raw.code }),
-			},
-		};
-	}
-	if (raw.type === "credit") {
-		if (typeof raw.bytes !== "number" || !Number.isFinite(raw.bytes) || raw.bytes < 0)
-			return { kind: "reject_channel", connectionId };
-		return {
-			kind: "control",
-			message: { version: PROTOCOL_VERSION, type: "credit", connection_id: connectionId, bytes: raw.bytes },
-		};
-	}
-	if (raw.type === "connection_open") {
-		if (raw.kind !== "ws" && raw.kind !== "http" && raw.kind !== "stream")
-			return { kind: "reject_channel", connectionId };
-		if (
-			raw.window !== undefined &&
-			(typeof raw.window !== "number" || !Number.isFinite(raw.window) || raw.window < 0)
-		)
-			return { kind: "reject_channel", connectionId };
-		if (raw.public_origin !== undefined && typeof raw.public_origin !== "string")
-			return { kind: "reject_channel", connectionId };
-		if (raw.forward !== undefined && typeof raw.forward !== "string") return { kind: "reject_channel", connectionId };
-		const principal = raw.principal === undefined ? undefined : parsePrincipal(raw.principal);
-		if (raw.principal !== undefined && !principal) return { kind: "reject_channel", connectionId };
-		const request = raw.request === undefined ? undefined : parseRequestHead(raw.request);
-		if (raw.request !== undefined && !request) return { kind: "reject_channel", connectionId };
-		return {
-			kind: "control",
-			message: {
-				version: PROTOCOL_VERSION,
-				type: "connection_open",
-				connection_id: connectionId,
-				kind: raw.kind,
-				...(principal === undefined ? {} : { principal }),
-				...(raw.public_origin === undefined ? {} : { public_origin: raw.public_origin }),
-				...(request === undefined ? {} : { request }),
-				...(raw.window === undefined ? {} : { window: raw.window }),
-				...(raw.forward === undefined ? {} : { forward: raw.forward }),
-			},
-		};
-	}
-	throw new Error("Invalid Radius control message");
-}
-
-/** Where a channel's loopback connection goes. */
-type Target = {
-	host: string;
-	port: number;
-	/** Rewrites a response's `Location`; forwards map `http://localhost:<port>` to their public origin. */
-	location?: (value: string) => string;
-	/** Forwards answer with this instead of closing when nothing listens on the port. */
-	unavailable?: string;
-};
-
-type Channel = {
-	data(payload: Buffer, type: "binary" | "text" | "end"): void;
-	close(): void;
-	/** The relay's credit for response body bytes (HTTP channels with flow control). */
-	credit(bytes: number): void;
-	/** Stop or restart reading the loopback source while the socket to Radius is congested. */
-	congested(paused: boolean): void;
-};
 
 /**
  * A saved shell page in the shell's current URL form: pages saved before its URLs dropped `/brains`
@@ -410,6 +225,7 @@ export class RadiusBrain {
 	readonly #onStatus: (status: RadiusStatus) => void;
 	readonly #onOrigin: (origin: string) => void;
 	readonly #channels = new Map<string, Channel>();
+	readonly #host: AdmissionHost;
 	#socket: WebSocket | undefined;
 	/** The relay accepted `nycode-server.host.v3`. */
 	#flowControl = false;
@@ -471,6 +287,23 @@ export class RadiusBrain {
 		this.#heartbeatIdleMs = options.timing?.heartbeatIdleMs ?? HEARTBEAT_IDLE_MS;
 		this.#heartbeatTimeoutMs = options.timing?.heartbeatTimeoutMs ?? HEARTBEAT_TIMEOUT_MS;
 		this.#handshakeTimeoutMs = options.timing?.handshakeTimeoutMs ?? HANDSHAKE_TIMEOUT_MS;
+		this.#host = {
+			channels: this.#channels,
+			sendControl: (message) => this.#sendControl(message),
+			sendData: (id, payload, type) => this.#sendData(id, payload, type),
+			respond: (id, status, text) => this.#respond(id, status, text),
+			currentConfig: () => this.#currentConfig(),
+			relay: options.relay,
+			port: () => this.#port(),
+			clientOrigin: () => this.#forwards?.radiusOrigin ?? this.#config?.publicOrigin ?? CLIENT_ORIGIN,
+			handshakeTimeoutMs: this.#handshakeTimeoutMs,
+			forwards: options.forwards,
+			flowControl: () => this.#flowControl,
+			channelSockets: () => this.#channelSockets,
+			openSocket: (id, head, headers, target) => this.#openSocket(id, head, headers, target),
+			remember: (origin, shellOrigin, owner) => this.#remember(origin, shellOrigin, owner),
+			hostCongested: () => this.#congestion !== undefined,
+		};
 	}
 
 	start(): void {
@@ -521,7 +354,7 @@ export class RadiusBrain {
 	}
 
 	/**
-	 * What a request to this brain's gateway on its own behalf needs (backup, `plugins/backup/radius-remote.ts`): the gateway, this
+	 * What a request to this brain's gateway on its own behalf needs (backup, `plugins/backup/radius/radius-remote.ts`): the gateway, this
 	 * brain's server ID and a current access token, refreshed as the connection refreshes it. Rejects while not signed in.
 	 */
 	async syncAccess(): Promise<{ readonly gateway: string; readonly serverId: string; readonly token: string }> {
@@ -824,108 +657,7 @@ export class RadiusBrain {
 			this.#channels.get(message.connection_id)?.credit(message.bytes);
 			return;
 		}
-		const id = message.connection_id;
-		const principal = message.principal;
-		const isOwner =
-			principal !== undefined &&
-			principal.kind !== "guest" &&
-			principal.kind === owner.kind &&
-			principal.id === owner.id &&
-			principal.organization_id === owner.organization_id;
-		if (isOwner && message.kind === "ws" && message.request === undefined && message.forward === undefined) {
-			this.#openClientChannel(id);
-			return;
-		}
-		// Someone a session is shared with, on the brain's UI only: sharing decides what they reach.
-		const member = !isOwner && principal?.kind === "user" && !!principal.email && message.forward === undefined;
-		// Someone admitted through an invite, on the brain's UI only: sharing decides what they joined.
-		const guest = principal?.kind === "guest" && principal.invite !== undefined && message.forward === undefined;
-		// Only a public forward's origin connects without a principal; #openForward checks the forward is public.
-		const anonymous = principal === undefined && message.forward !== undefined;
-		if (
-			message.kind === "stream" ||
-			!(isOwner || member || guest || anonymous) ||
-			!message.request ||
-			!message.public_origin
-		) {
-			this.#sendControl({ version: PROTOCOL_VERSION, type: "connection_close", connection_id: id, code: 1008 });
-			return;
-		}
-		const head = message.request;
-		const window = this.#flowControl ? (message.window ?? DEFAULT_HTTP_WINDOW) : Number.POSITIVE_INFINITY;
-		const headers: Record<string, string> = {};
-		let shellOrigin = "";
-		for (const [rawName, value] of head.headers) {
-			const name = rawName.toLowerCase();
-			if (name === "x-radius-shell-origin") shellOrigin = value;
-			if (!DROPPED_HEADERS.has(name)) headers[name] = value;
-		}
-		if (message.forward !== undefined) {
-			this.#openForward(id, message.kind, message.forward, head, headers, message.public_origin, window, anonymous);
-		} else {
-			this.#remember(message.public_origin, shellOrigin, owner);
-			// The brain's UI authenticates by Radius alone: no browser cookie may make a member the owner.
-			delete headers.cookie;
-			headers[RELAY_SECRET_HEADER] = this.#relay.secret;
-			headers[RELAY_ORIGIN_HEADER] = message.public_origin;
-			headers[RELAY_SHELL_HEADER] = shellOrigin;
-			if (member && principal?.kind === "user" && principal.email)
-				headers[RELAY_USER_HEADER] = encodeRelayHeader({ id: principal.id, email: principal.email });
-			if (guest && principal?.kind === "guest" && principal.invite !== undefined)
-				headers[RELAY_GUEST_HEADER] = encodeRelayHeader({ admission: principal.id, invite: principal.invite });
-			const port = this.#port();
-			const target = { host: "127.0.0.1", port };
-			if (message.kind === "http") this.#openHttp(id, head, headers, window, target);
-			else this.#openSocket(id, head, headers, target);
-		}
-		// A channel opened while congested starts paused.
-		if (this.#congestion) this.#channels.get(id)?.congested(true);
-	}
-
-	/**
-	 * A channel from a forward's origin, relayed to the forward's port as if the browser had opened
-	 * `http://localhost:<port>`: dev servers check `Host` and `Origin` against their own address. The
-	 * `X-Forwarded-*` headers tell frameworks the public address, and make this server refuse the request
-	 * should a forward ever point at it.
-	 */
-	#openForward(
-		id: string,
-		kind: "ws" | "http",
-		forwardId: string,
-		head: RequestHead,
-		headers: Record<string, string>,
-		publicOrigin: string,
-		window: number,
-		anonymous: boolean,
-	): void {
-		const forward = this.#forwards?.get(forwardId);
-		// An anonymous visitor learns nothing about forwards that are not public: they look unknown.
-		if (!forward || forward.port === this.#port() || (anonymous && !forward.public)) {
-			if (kind === "http") this.#respond(id, 404, "This port forward does not exist (any more).\n");
-			else this.#sendControl({ version: PROTOCOL_VERSION, type: "connection_close", connection_id: id, code: 1008 });
-			return;
-		}
-		const local = `localhost:${forward.port}`;
-		const url = new URL(publicOrigin);
-		delete headers["x-radius-shell-origin"];
-		if (headers.origin === publicOrigin) headers.origin = `http://${local}`;
-		headers["x-forwarded-host"] = url.host;
-		headers["x-forwarded-proto"] = url.protocol.slice(0, -1);
-		const prefixes = [`http://${local}`, `http://127.0.0.1:${forward.port}`];
-		const target: Target = {
-			host: "localhost",
-			port: forward.port,
-			location: (value) => {
-				const prefix = prefixes.find(
-					(candidate) =>
-						value === candidate || value.startsWith(`${candidate}/`) || value.startsWith(`${candidate}?`),
-				);
-				return prefix ? `${publicOrigin}${value.slice(prefix.length)}` : value;
-			},
-			unavailable: `Nothing is listening on port ${forward.port} of this device.\n`,
-		};
-		if (kind === "http") this.#openHttp(id, head, headers, window, target);
-		else this.#openSocket(id, head, headers, target);
+		admitConnection(this.#host, owner, message);
 	}
 
 	/**
@@ -979,342 +711,9 @@ export class RadiusBrain {
 		this.#channels.get(id)?.data(frame.subarray(DATA_HEADER_BYTES), type);
 	}
 
-	/**
-	 * Tunnels one HTTP request. `window` is how many response body bytes may be in flight before the relay returns
-	 * credit (infinite without flow control). Body chunks beyond it wait here, and the loopback response is paused, so
-	 * the server only produces what the browser actually reads.
-	 */
-	#openHttp(id: string, head: RequestHead, headers: Record<string, string>, window: number, target: Target): void {
-		let available = window;
-		const pending: Buffer[] = [];
-		let source: IncomingMessage | undefined;
-		let ended = false;
-		let waitingForCredit = false;
-		let congested = false;
-		const pace = () => {
-			if (!source) return;
-			if (waitingForCredit || congested) source.pause();
-			else source.resume();
-		};
-		const flush = () => {
-			while (pending.length && available > 0) {
-				let chunk = pending[0] as Buffer;
-				if (chunk.length > available) {
-					pending[0] = chunk.subarray(available);
-					chunk = chunk.subarray(0, available);
-				} else pending.shift();
-				available -= chunk.length;
-				for (let offset = 0; offset < chunk.length; offset += BODY_CHUNK_BYTES)
-					this.#sendData(id, chunk.subarray(offset, offset + BODY_CHUNK_BYTES), FRAME.binary);
-			}
-			if (!pending.length && ended && this.#channels.has(id)) {
-				this.#sendData(id, Buffer.alloc(0), FRAME.end);
-				this.#channels.delete(id);
-			}
-			waitingForCredit = pending.length > 0;
-			pace();
-		};
-		const upstream = httpRequest(
-			{
-				host: target.host,
-				port: target.port,
-				method: head.method,
-				path: head.path,
-				headers: { ...headers, host: `${target.host}:${target.port}` },
-			},
-			(response) => {
-				source = response;
-				const responseHeaders: [string, string][] = [];
-				for (let index = 0; index + 1 < response.rawHeaders.length; index += 2) {
-					const [name, value] = response.rawHeaders.slice(index, index + 2);
-					if (name !== undefined && value !== undefined)
-						responseHeaders.push([
-							name,
-							target.location && name.toLowerCase() === "location" ? target.location(value) : value,
-						]);
-				}
-				this.#sendControl({
-					version: PROTOCOL_VERSION,
-					type: "response",
-					connection_id: id,
-					status: response.statusCode ?? 502,
-					headers: responseHeaders,
-				});
-				response.on("data", (chunk: Buffer) => {
-					pending.push(chunk);
-					flush();
-				});
-				response.on("end", () => {
-					ended = true;
-					flush();
-				});
-				pace();
-			},
-		);
-		upstream.on("error", () => {
-			if (!this.#channels.has(id)) return;
-			this.#channels.delete(id);
-			if (!source && target.unavailable) this.#respond(id, 502, target.unavailable);
-			else this.#sendControl({ version: PROTOCOL_VERSION, type: "connection_close", connection_id: id });
-		});
-		const flowControl = Number.isFinite(window);
-		this.#channels.set(id, {
-			data: (payload, type) => {
-				if (type === "end") {
-					upstream.end();
-					return;
-				}
-				// Credit the relay once the loopback request has taken the bytes, not when they arrive here.
-				const bytes = payload.length;
-				upstream.write(payload, () => {
-					if (flowControl && this.#channels.has(id))
-						this.#sendControl({ version: PROTOCOL_VERSION, type: "credit", connection_id: id, bytes });
-				});
-			},
-			close: () => upstream.destroy(),
-			credit: (bytes) => {
-				available += bytes;
-				flush();
-			},
-			congested: (paused) => {
-				congested = paused;
-				pace();
-			},
-		});
-	}
-
 	#openSocket(id: string, head: RequestHead, headers: Record<string, string>, target: Target): void {
-		if (this.#channelSockets) this.#openChannelSocket(id, head, headers, target);
-		else this.#openWebSocket(id, head, headers, target);
-	}
-
-	/** The loopback WebSocket of a channel, with the browser's subprotocols. */
-	#loopback(head: RequestHead, headers: Record<string, string>, target: Target): WebSocket {
-		const protocols = headers["sec-websocket-protocol"]?.split(",").map((protocol) => protocol.trim());
-		delete headers["sec-websocket-protocol"];
-		return new WebSocket(`ws://${target.host}:${target.port}${head.path}`, protocols, {
-			headers,
-			maxPayload: MAX_MESSAGE_BYTES,
-		});
-	}
-
-	/**
-	 * A WebSocket channel of a v5 relay: its own socket to Radius, piped to the loopback socket. Whichever side closes
-	 * first closes the other with its code. Until the channel socket is connected the relay is still waiting for it, so
-	 * a channel that ends before (its socket or the loopback failed) is refused on the host socket: the relay then fails
-	 * the client's upgrade at once instead of at its timeout.
-	 */
-	#openChannelSocket(id: string, head: RequestHead, headers: Record<string, string>, target: Target): void {
-		let ended = false;
-		let paired = false;
-		const sockets: WebSocket[] = [];
-		const end = (code: number, reason = "", tellRelay = !paired) => {
-			if (ended) return;
-			ended = true;
-			this.#channels.delete(id);
-			if (tellRelay)
-				this.#sendControl({ version: PROTOCOL_VERSION, type: "connection_close", connection_id: id, code: 1011 });
-			for (const socket of sockets) socket.close(sendableCode(code), reason);
-		};
-		this.#channels.set(id, {
-			data: () => {},
-			// The relay ended the channel itself.
-			close: () => end(1001, "", false),
-			credit: () => {},
-			congested: () => {},
-		});
-		void this.#currentConfig().then(
-			(config) => {
-				if (ended) return;
-				const channel = this.#relayChannel(config, id);
-				const upstream = this.#loopback(head, headers, target);
-				sockets.push(channel, upstream);
-				channel.on("open", () => {
-					paired = true;
-				});
-				channel.on("error", () => {});
-				upstream.on("error", () => {});
-				channel.on("close", (code, reason) => end(code, reason.toString()));
-				upstream.on("close", (code, reason) => end(code, reason.toString()));
-				pipe(channel, upstream);
-				pipe(upstream, channel);
-			},
-			() => end(1011),
-		);
-	}
-
-	/** A channel's own socket to Radius (relay protocol v5), authenticated like the host socket. */
-	#relayChannel(config: RadiusBrainConfig, id: string): WebSocket {
-		const url = new URL(`/v1/servers/${config.serverId}/channels/${id}`, config.gateway);
-		url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-		return new WebSocket(url, CHANNEL_SUBPROTOCOL, {
-			headers: { authorization: `Bearer ${config.credential.access}` },
-			maxPayload: MAX_MESSAGE_BYTES,
-			handshakeTimeout: this.#handshakeTimeoutMs,
-		});
-	}
-
-	/**
-	 * A client channel of the owner (see "Client channels"): its own socket to Radius, whose first message is the
-	 * request. Ends like `#openChannelSocket`: refused on the host socket until the channel socket is connected.
-	 */
-	#openClientChannel(id: string): void {
-		if (!this.#channelSockets) {
-			this.#sendControl({ version: PROTOCOL_VERSION, type: "connection_close", connection_id: id, code: 1008 });
-			return;
-		}
-		let ended = false;
-		let paired = false;
-		let channel: WebSocket | undefined;
-		let stop = (): void => {};
-		const end = (code: number, tellRelay = !paired) => {
-			if (ended) return;
-			ended = true;
-			this.#channels.delete(id);
-			if (tellRelay)
-				this.#sendControl({ version: PROTOCOL_VERSION, type: "connection_close", connection_id: id, code: 1011 });
-			stop();
-			// A request body may have left it paused (a full loopback request); the close handshake must read.
-			channel?.resume();
-			channel?.close(sendableCode(code));
-		};
-		this.#channels.set(id, { data: () => {}, close: () => end(1001, false), credit: () => {}, congested: () => {} });
-		void this.#currentConfig().then(
-			(config) => {
-				if (ended) return;
-				const socket = this.#relayChannel(config, id);
-				channel = socket;
-				socket.on("open", () => {
-					paired = true;
-				});
-				socket.on("error", () => {});
-				socket.on("close", (code) => end(code));
-				socket.once("message", (data: Buffer, binary) => {
-					const request = binary ? undefined : clientRequest(data);
-					if (!request) return end(1008);
-					const origin = this.#forwards?.radiusOrigin ?? this.#config?.publicOrigin ?? CLIENT_ORIGIN;
-					const headers: Record<string, string> = {};
-					for (const [rawName, value] of Object.entries(request.headers)) {
-						const name = rawName.toLowerCase();
-						if (!DROPPED_HEADERS.has(name) && name !== "cookie" && name !== "origin") headers[name] = value;
-					}
-					// The owner by Radius alone, as on the brain's UI, at the origin it reports back to the client.
-					headers[RELAY_SECRET_HEADER] = this.#relay.secret;
-					headers[RELAY_ORIGIN_HEADER] = origin;
-					headers.origin = origin;
-					const target = { host: "127.0.0.1", port: this.#port() };
-					const answer = (status: number, pairs: [string, string][] = []) =>
-						socket.send(JSON.stringify({ status, headers: pairs, origin }));
-					stop =
-						request.type === "websocket"
-							? this.#clientSocket(socket, request.path, headers, target, answer, end)
-							: this.#clientHttp(socket, request, headers, target, answer, end);
-				});
-			},
-			() => end(1011),
-		);
-	}
-
-	/** A client channel's HTTP request; returns how to abandon it. */
-	#clientHttp(
-		channel: WebSocket,
-		request: ClientChannelRequest,
-		headers: Record<string, string>,
-		target: Target,
-		answer: (status: number, headers: [string, string][]) => void,
-		end: (code: number, tellRelay?: boolean) => void,
-	): () => void {
-		const upstream = httpRequest(
-			{
-				host: target.host,
-				port: target.port,
-				method: request.method,
-				path: request.path,
-				headers: { ...headers, host: `${target.host}:${target.port}` },
-			},
-			(response) => {
-				const pairs: [string, string][] = [];
-				for (let index = 0; index + 1 < response.rawHeaders.length; index += 2)
-					pairs.push([response.rawHeaders[index]!, response.rawHeaders[index + 1]!]);
-				answer(response.statusCode ?? 502, pairs);
-				response.on("data", (chunk: Buffer) => {
-					channel.send(chunk);
-					if (!response.isPaused() && channel.bufferedAmount > PIPE_HIGH_BYTES) {
-						response.pause();
-						drained(channel, () => response.resume());
-					}
-				});
-				response.on("end", () => end(1000, false));
-				response.on("error", () => end(1011, false));
-			},
-		);
-		upstream.on("error", () => end(1011, false));
-		// The request body, then the client's text end marker.
-		channel.on("message", (data: Buffer, binary) => {
-			if (!binary) upstream.end();
-			else if (!upstream.write(data)) {
-				channel.pause();
-				upstream.once("drain", () => channel.resume());
-			}
-		});
-		return () => upstream.destroy();
-	}
-
-	/** A client channel's WebSocket: answered 101 once the loopback socket is open, then piped both ways. */
-	#clientSocket(
-		channel: WebSocket,
-		path: string,
-		headers: Record<string, string>,
-		target: Target,
-		answer: (status: number) => void,
-		end: (code: number, tellRelay?: boolean) => void,
-	): () => void {
-		const upstream = this.#loopback({ method: "GET", path, headers: [] }, headers, target);
-		upstream.on("open", () => answer(101));
-		// With this listener `ws` leaves a refused upgrade open; `end` closes it.
-		upstream.on("unexpected-response", (_request, response) => {
-			response.resume();
-			answer(response.statusCode ?? 502);
-			end(1000, false);
-		});
-		upstream.on("error", () => {});
-		upstream.on("close", (code) => end(code, false));
-		pipe(channel, upstream);
-		pipe(upstream, channel);
-		return () => upstream.terminate();
-	}
-
-	#openWebSocket(id: string, head: RequestHead, headers: Record<string, string>, target: Target): void {
-		const upstream = this.#loopback(head, headers, target);
-		const queued: { payload: Buffer; text: boolean }[] = [];
-		upstream.on("open", () => {
-			for (const item of queued.splice(0)) upstream.send(item.text ? item.payload.toString("utf8") : item.payload);
-		});
-		upstream.on("message", (data: Buffer, isBinary) => {
-			this.#sendData(id, data, isBinary ? FRAME.binary : FRAME.text);
-		});
-		const closeChannel = () => {
-			if (!this.#channels.delete(id)) return;
-			this.#sendControl({ version: PROTOCOL_VERSION, type: "connection_close", connection_id: id, code: 1000 });
-		};
-		upstream.on("close", closeChannel);
-		upstream.on("error", closeChannel);
-		this.#channels.set(id, {
-			data: (payload, type) => {
-				if (type === "end") return;
-				if (upstream.readyState === WebSocket.OPEN)
-					upstream.send(type === "text" ? payload.toString("utf8") : payload);
-				else queued.push({ payload: Buffer.from(payload), text: type === "text" });
-			},
-			close: () => upstream.close(),
-			credit: () => {},
-			congested: (paused) => {
-				// Stops reading the loopback socket; the server's own backlog checks then see a slow reader.
-				if (upstream.readyState !== WebSocket.OPEN) return;
-				if (paused) upstream.pause();
-				else upstream.resume();
-			},
-		});
+		if (this.#channelSockets) openChannelSocket(this.#host, id, head, headers, target);
+		else openWebSocketChannel(this.#host, id, head, headers, target);
 	}
 
 	#sendControl(message: object): void {
@@ -1343,79 +742,4 @@ export class RadiusBrain {
 			for (const channel of this.#channels.values()) channel.congested(false);
 		}, CONGESTION_POLL_MS);
 	}
-}
-
-/**
- * Passes `from`'s messages to `to` unchanged (text stays text), holding the few that arrive before `to` is open. While
- * `to` has more than PIPE_HIGH_BYTES unsent, `from` is not read, so a backlog stays in the TCP buffers behind it
- * instead of growing here; reading resumes below PIPE_LOW_BYTES.
- */
-function pipe(from: WebSocket, to: WebSocket): void {
-	const waiting: { data: Buffer; binary: boolean }[] = [];
-	let draining = false;
-	const send = (data: Buffer, binary: boolean) => {
-		to.send(data, { binary });
-		if (draining || to.bufferedAmount <= PIPE_HIGH_BYTES) return;
-		draining = true;
-		from.pause();
-		drained(to, () => {
-			draining = false;
-			if (from.readyState === WebSocket.OPEN) from.resume();
-		});
-	};
-	to.on("open", () => {
-		for (const item of waiting.splice(0)) send(item.data, item.binary);
-	});
-	from.on("message", (data: Buffer, binary) => {
-		if (to.readyState === WebSocket.OPEN) send(data, binary);
-		else if (to.readyState === WebSocket.CONNECTING) waiting.push({ data, binary });
-	});
-}
-
-/** Calls `then` once `socket` has at most PIPE_LOW_BYTES unsent, or is no longer open. */
-function drained(socket: WebSocket, then: () => void): void {
-	const poll = setInterval(() => {
-		if (socket.readyState === WebSocket.OPEN && socket.bufferedAmount > PIPE_LOW_BYTES) return;
-		clearInterval(poll);
-		then();
-	}, CONGESTION_POLL_MS);
-}
-
-/** A client channel's request (see "Client channels"). */
-type ClientChannelRequest = {
-	type: "http" | "websocket";
-	method: string;
-	path: string;
-	headers: Record<string, string>;
-};
-
-/** A client channel's first message, from the wire: undefined unless it is a request for a path on this server. */
-function clientRequest(data: Buffer): ClientChannelRequest | undefined {
-	let value: Partial<ClientChannelRequest>;
-	try {
-		value = JSON.parse(data.toString("utf8")) as Partial<ClientChannelRequest>;
-	} catch {
-		return undefined;
-	}
-	const headers = value.headers;
-	if (
-		(value.type !== "http" && value.type !== "websocket") ||
-		(value.type === "http" && (typeof value.method !== "string" || !/^[A-Z]{1,16}$/.test(value.method))) ||
-		typeof value.path !== "string" ||
-		!value.path.startsWith("/") ||
-		value.path.startsWith("//") ||
-		!headers ||
-		typeof headers !== "object" ||
-		Array.isArray(headers) ||
-		!Object.values(headers).every((header) => typeof header === "string")
-	)
-		return undefined;
-	return { type: value.type, method: value.method ?? "GET", path: value.path, headers };
-}
-
-/** A close code one side reported, as one the other side may send (1005 and 1006 are never sent). */
-function sendableCode(code: number): number {
-	if (code === 1005) return 1000;
-	const valid = (code >= 1000 && code <= 1014 && code !== 1004 && code !== 1006) || (code >= 3000 && code <= 4999);
-	return valid ? code : 1011;
 }

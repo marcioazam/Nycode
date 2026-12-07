@@ -18,8 +18,8 @@ import { transform } from "esbuild";
 import * as React from "react";
 import * as jsx from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
-import { BY, closeChecked, type HooksWorld, hooksWorld } from "../../things/test/hooks-world.ts";
-import { LOOKS, type Look } from "../../things/test/page-world.ts";
+import { BY, closeChecked, type HooksWorld, hooksWorld } from "../../things/test/page/hooks-world.ts";
+import { LOOKS, type Look } from "../../things/test/page/page-world.ts";
 import { NotesStore } from "../store.ts";
 
 /** A module of this repository compiled to CommonJS and run with `modules` as what it imports (by specifier). */
@@ -54,7 +54,7 @@ it("a note added leaves every other row's props as they were, its callbacks incl
 		"@earendil-works/p4/v1": { hostLanguage: () => language, withTicks: (ref: unknown) => ref },
 		"@earendil-works/p4/v1/web": web,
 	};
-	modules["./texts.ts"] = await load("../../things/texts.ts", modules);
+	modules["./page/texts/texts.ts"] = await load("../../things/page/texts/texts.ts", modules);
 	web.useAction = (await load("../../things/contract.web.ts", modules)).useAction;
 	const NotesView = (await load("../notes-view.tsx", modules)).NotesView as (props: unknown) => {
 		props: { children: ({ type?: unknown; props: { children: RowElement[] } } | undefined)[] };

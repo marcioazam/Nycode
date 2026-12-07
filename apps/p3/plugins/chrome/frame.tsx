@@ -31,13 +31,13 @@ import { type ReactNode, useEffect, useState } from "react";
 // Other plugins' web contracts by path, never through `/v1/web`: a plugin applied to a running server meets the base
 // its page started with, whose `/v1/web` may not have a newer contract yet (a component token would be `undefined`).
 import { Navigator, Settings, type Shown, TargetView, useScreenId, Views } from "../things/contract.web.tsx";
-import { Roots } from "../things/workspace.ts";
+import { Roots } from "../things/workspace/workspace.ts";
 import { CornerMenu } from "./corner-menu.tsx";
+import { ViewBoundary } from "./frame/view-boundary.tsx";
 import styles from "./frame.module.css";
 import { MePage } from "./me-page.tsx";
 import { messages } from "./messages.ts";
 import { TopBar } from "./top-bar.tsx";
-import { ViewBoundary } from "./view-boundary.tsx";
 
 /**
  * What the bar shows: the route's target, the view it chose (`?view=`, kept through the gear and Back), whether the

@@ -16,9 +16,9 @@ import {
 	SettingsList,
 	truncateToWidth,
 } from "@nycode/tui";
-import type { TuiContext } from "../runtime/tui-context.ts";
-import type { TuiSettingField, TuiSettings } from "../runtime/tui-preferences.ts";
-import { ListOverlay, type ListRow } from "./components/list-overlay.ts";
+import type { TuiContext } from "../runtime/tui/tui-context.ts";
+import type { TuiSettingField, TuiSettings } from "../runtime/tui/tui-preferences.ts";
+import { ListOverlay, type ListRow } from "./components/transcript/list-overlay.ts";
 import { builtinKeybindings, isKeyId, isPrivileged } from "./keybindings.ts";
 import { formatKeyText, lineText } from "./render-context.ts";
 import type { ThemeRef } from "./theme/ref.ts";

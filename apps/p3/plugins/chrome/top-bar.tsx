@@ -17,8 +17,8 @@ import {
 } from "@nycode/p3/v1/web";
 // Other plugins' web contracts by path, never through `/v1/web` (see `frame.tsx`).
 import { useNames } from "../things/contract.web.tsx";
-import { ThingInfo, Workspace } from "../things/workspace.ts";
-import { ConnectionStatus } from "./connection.tsx";
+import { ThingInfo, Workspace } from "../things/workspace/workspace.ts";
+import { ConnectionStatus } from "./frame/connection.tsx";
 import styles from "./frame.module.css";
 import type { ChromeProps } from "./frame.tsx";
 import { messages } from "./messages.ts";

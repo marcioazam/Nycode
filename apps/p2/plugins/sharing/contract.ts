@@ -1,6 +1,6 @@
 import { arr, bool, int, nul, num, obj, opt, type Static, str, union } from "@nycode/schema";
 import { keyedRegistry, literal, local, method, param, record, remote, serverHost } from "@p2/app/v1";
-import { MAX_INVITE_SECONDS } from "./durations.ts";
+import { MAX_INVITE_SECONDS } from "./links/durations.ts";
 
 const ModeSchema = union([literal("view"), literal("full")]);
 export type ShareMode = Static<typeof ModeSchema>;

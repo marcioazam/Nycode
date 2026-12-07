@@ -294,6 +294,7 @@ makes the thing and prepares its contents (a throw makes nothing), `deleted` aft
   input: obj({ start: opt(int({ min: 0, max: 1_000_000 })) }),
 });
 ```
+
 ```ts
 // tally/server.ts
     /** A new tally's start, before the commit that makes it; a throw makes nothing. */
@@ -594,11 +595,13 @@ export function serveAlarm(host: FacetHost<P4Principal>): void {
 // gauge/server.ts
   thingInterface(host, MeterV1);                               // one owner per interface: its history
 ```
+
 ```tsx
 // gauge/web.tsx
   interfaceHeading(self, MeterV1, { title: messages.message("meter"), Icon: BuildIcon });
   thingPage(self, ManualMeter, { title: messages.message("manual"), Icon: BuildIcon, views: [] });
 ```
+
 ```ts
 // gauge/worker.ts
   thingHarness(self, ManualMeter);
@@ -652,6 +655,7 @@ export const Team = defineWorkspace("team.team", {
   views: ["team.board"],
 });
 ```
+
 ```ts
 // team/server.ts
   workspaceServer(host, Team, {
@@ -659,6 +663,7 @@ export const Team = defineWorkspace("team.team", {
     making: async ({ input }) => (input.quiet === true ? { showsThings: false } : {}),
   });
 ```
+
 ```tsx
 // team/web.tsx
   workspacePage(self, Team, {
@@ -709,15 +714,18 @@ export const Hub = defineWorkspace("team.hub", {
   defaultTicks: { everyone: [makeTick(Team)] },
 });
 ```
+
 ```ts
 // team/server.ts
   workspaceServer(host, Hub, {});                            // no hooks: registered, so it can be made
 ```
+
 ```tsx
 // team/web.tsx
   workspacePage(self, Hub, { title: messages.message("hub"), Icon: GroupIcon });
   appView(self, { app: "team.hub", title: messages.message("hub"), Icon: GroupIcon, root: Hub, View: HubApp });
 ```
+
 ```tsx
 // team/hub-app.tsx
 export function HubApp({ root, focus, route }: AppProps) {
@@ -1260,6 +1268,7 @@ export default defineFacet((_host, self) => {
   });
 });
 ```
+
 ```ts
 // tally/worker.ts
 /** tally_add: counts a tally up. */
@@ -1333,6 +1342,7 @@ export default defineFacet((_host, self) => {
   self.contribute(Translations, messages.translations);
 });
 ```
+
 ```ts
 // tally/tally-route.ts
 /** The view's piece: no segment (the count) or `goal`; nothing is hosted below it. */
@@ -1344,6 +1354,7 @@ export const TallyRoute: RouteShape<TallyMode> = {
   format: (mode) => (mode === "goal" ? ["goal"] : []),
 };
 ```
+
 ```tsx
 // tally/tally-view.tsx
 export function TallyView({ ref, route }: ThingViewProps<typeof TallyKind, TallyMode>) {
@@ -1431,6 +1442,7 @@ also draws anywhere `?app=` names it.
 // team/web.tsx
   appView(self, { app: "team.home", title: messages.message("home"), Icon: GroupIcon, View: TeamsHome });
 ```
+
 ```tsx
 // team/overview.tsx
 /** Home (no path): the reader's topmost workspaces (Nycode's children); elsewhere, the ones below the path's workspace. */
@@ -1455,14 +1467,17 @@ pane's body is the query container.
 // team/team-board.tsx
   const narrow = useNarrowViewport();
 ```
+
 ```tsx
 // team/team-board.tsx
         {narrow && <SettingsButton workspace={workspace} />}
 ```
+
 ```tsx
 // team/team-board.tsx
       {!narrow && <WhatIsHere workspace={workspace} />}
 ```
+
 ```css
 /* team/team-board.module.css */
 /* The board's notebooks: one column, three where the pane is wide enough (the pane's body is the query container). */
@@ -1615,6 +1630,7 @@ beforeEach(async () => {
 });
 afterEach(() => k.close());
 ```
+
 ```ts
 // tally/test/server.test.ts
 describe("counting", () => {
@@ -1652,7 +1668,7 @@ describe("counting", () => {
 - One `describe` per mechanism, the `it` names the rule; shared setup in `beforeEach`.
 - Test who gets what, a grant changed while held, refusals (`refused(promise, code, key)`), `deleted` twice, reload
   while held, GC of holds and counted work ([`testing.md`](testing.md), "A kind's tests").
-- A workspace kind or several plugins: `world(context, [facets])` (`plugins/things/test/world.ts`).
+- A workspace kind or several plugins: `world(context, [facets])` (`plugins/things/test/world/world.ts`).
 - These helpers are the built-in plugins' (`apps/p4/plugins/things/test/`); a plugin of another root tests through
   `/v1/testing` (`testPlugin`, `testServer`).
 

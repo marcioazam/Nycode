@@ -17,11 +17,11 @@ import {
 	withCancel,
 } from "@earendil-works/p4/v1";
 import { eventually, within } from "../../../test/until.ts";
-import { callerOfKey } from "../callers.ts";
+import { callerOfKey } from "../access/callers.ts";
 import { Answer, abortWhen, abortWhenLost, givesTo, ThingsStore } from "../contract.server.ts";
 import type { Party, Source } from "../contract.ts";
-import { Board } from "./kinds.ts";
-import { type World, world } from "./world.ts";
+import { Board } from "./kinds/kinds.ts";
+import { type World, world } from "./world/world.ts";
 
 const BY: Source = { kind: "plugin", plugin: "test" };
 

@@ -12,7 +12,7 @@ import {
 	Session,
 } from "@p2/app/v1";
 import { Hosts, WorkerInitValues } from "@p2/app/v1/server";
-import { ChildRows } from "./children.ts";
+import { ChildRows } from "./children/children.ts";
 import { type Child, ChildStore, Subagents } from "./contract.ts";
 
 /** The most sessions whose children stay live (a live query needs a bound): every session, as the catalog's. */

@@ -1,4 +1,4 @@
-// The runner bench's worker object (`bench/runner.ts`): one per session worker, its state the version of the worker
+// The runner bench's worker object (`bench/base/runner.ts`): one per session worker, its state the version of the worker
 // plugin's script it runs (`version.ts`), so the bench sees a rollout reach every worker.
 
 import { remote, Session, str } from "@earendil-works/p4/v1";

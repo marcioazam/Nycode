@@ -30,7 +30,7 @@ import {
 	type HeldThing,
 	ThingHarnessParts,
 } from "../contract.worker.ts";
-import type { ThingKind } from "../kind.ts";
+import type { ThingKind } from "../kind/kind.ts";
 import { type Recording, type World, world } from "./world.ts";
 
 /** A person's principal. */

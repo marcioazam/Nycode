@@ -5,13 +5,13 @@
 
 import { defineFacet, Translations } from "@earendil-works/p4/v1";
 import { Components, componentOf, PageRoot, pageHold, useMe, useWorkspace } from "@earendil-works/p4/v1/web";
-import { AppReach } from "./app-reach.tsx";
 import { TopBarSlot, WorkspaceSwitcher } from "./contract.web.ts";
-import { Frame } from "./frame.tsx";
+import { Frame } from "./frame/frame.tsx";
 import { messages } from "./messages.ts";
-import { OwnerPluginsHold } from "./plugins-chip.tsx";
-import { TopBarSlotPart } from "./top-bar-slot.tsx";
-import { WorkspaceSwitcherPart } from "./workspace-switcher.tsx";
+import { AppReach } from "./switcher/app-reach.tsx";
+import { WorkspaceSwitcherPart } from "./switcher/workspace-switcher.tsx";
+import { OwnerPluginsHold } from "./top-bar/plugins-chip.tsx";
+import { TopBarSlotPart } from "./top-bar/top-bar-slot.tsx";
 
 export default defineFacet((_host, self) => {
 	self.contribute(PageRoot, Frame);

@@ -17,10 +17,10 @@ import { Chat } from "../plugins/chat/contract.ts";
 import { Sessions } from "../plugins/sessions/contract.ts";
 import { SessionStatus, WorkerControl } from "../plugins/status/contract.ts";
 import { createHost, type Host } from "../src/runtime/chord.ts";
-import { dataDirectory, localOwnerSignIn } from "../src/runtime/local-owner.ts";
+import { dataDirectory, localOwnerSignIn } from "../src/runtime/owner/local-owner.ts";
 import { SERVER } from "../src/runtime/principals.ts";
 import { expectGranted, follow, type GrantedRef, type With, whenLive } from "../src/runtime/refs.ts";
-import { clientLinkPath } from "../src/runtime/stale-page.ts";
+import { clientLinkPath } from "../src/runtime/server/stale-page.ts";
 import { type DataReport, dataReport, type SessionReport } from "./data-report.ts";
 
 /** How many of the most recently active sessions are checked besides those with subagents or shares. */

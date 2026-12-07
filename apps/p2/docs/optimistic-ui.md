@@ -25,7 +25,7 @@ its outcome.
 
 ## Web: `useOptimisticCall`
 
-`useOptimisticCall(value, apply, onError)` (`src/runtime/web.tsx`, from `@p2/app/v1/web`) is React's
+`useOptimisticCall(value, apply, onError)` (`src/runtime/web/web.tsx`, from `@p2/app/v1/web`) is React's
 `useOptimistic` plus a transition: it returns `[shown, run, pending]`.
 
 ```tsx
@@ -51,7 +51,7 @@ const [{ enabled, name }, guess] = useOptimisticCall<Shown, Partial<Shown>>(
   state that arrives with the answer.
 
 Reducers in p2 to copy from: a list edit by id (`applyRow` in sessions), add/remove/flip (`applyPort` in
-`plugins/ports/PortsPanel.tsx`), save/delete (`applyEnv` in `plugins/envs/EnvsPanel.tsx`), a replaced value (the
+`plugins/ports/ui/PortsPanel.tsx`), save/delete (`applyEnv` in `plugins/envs/ui/EnvsPanel.tsx`), a replaced value (the
 model choice in `plugins/chat/web.tsx`, the provider login state in `plugins/login/web.tsx`).
 
 ## Terminal: `scope.optimistic(read, reduce?)`
@@ -106,7 +106,7 @@ toggle(): void {
   until the move is done (a move the busy worker refused shows in the toast too). Retry shows "Retrying…" until the
   worker runs, or its error; "Rebuild search index" (`Search.rebuilds`, `/reindex`) shows it running until done or
   failed; "Save and test" shows "Working…"; `/compact` shows the compaction indicator at once.
-- **Sending** is optimistic on both sides: the web's outbox (`plugins/chat/outbox.ts`) and the terminal's send show
+- **Sending** is optimistic on both sides: the web's outbox (`plugins/chat/drafts/outbox.ts`) and the terminal's send show
   the message at once (in the queue while a run is busy, in the pending area while the conversation connects) and
   clear the editor; a refused one comes back to the editor with its error. A retry after a lost answer reuses the
   request ID, so it is admitted once.
@@ -127,12 +127,15 @@ The same instinct applies to loading: hold what a view needs in parallel, from v
 
 ## Tests
 
-- `test/p2/ui-optimistic.test.ts` (fixture `test/fixtures/optimistic.ts`): in Chromium, the guess and the pending
+- `test/p2/sessions/ui/ui-optimistic.test.ts` (fixture `test/fixtures/transcript/optimistic.ts`): in Chromium, the guess and the pending
   state while a call is held open, the server's value after it passes, the rollback and the error after a refusal.
-- `test/p2/tui-optimistic.test.ts`: in the terminal, a session rename and pin shown while their calls are held open
+- `test/p2/tui/sessions/tui-optimistic.test.ts`: in the terminal, a session rename and pin shown while their calls are held open
   and a refused rename rolled back with its error; a sent message shown at once and returned to the editor when
   refused; a running operation marking its row, a failure announced and dismissed.
 - `ui-drawer.test.ts` (a new session shows its first message and attachment at once), `ui-sidebar.test.ts` (a folder's
   and a project's "+"),
   `session-start.test.ts` (one ID across retries), `tui-location.test.ts` and `tui-p4.test.ts` (`/new` opens the
   client-chosen session), `tui-fork.test.ts` (`/fork`, `/clone` open the copy).
+
+<!-- markdownlint-configure-file {"MD010": {"code_blocks": false}} -->
+<!-- Lint exceptions above: code samples copy tab-indented (Biome) sources. -->
