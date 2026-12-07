@@ -139,6 +139,7 @@ function parseWait(command: string, value: string): WaitFor {
 	if (!match) throw new CommandError(`${command}: invalid wait: ${value} (quiet, exit, none or /regex/)`);
 	const pattern = match[1] as string;
 	try {
+		// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- validates the regular expression the user typed for a terminal wait
 		new RegExp(pattern);
 	} catch (error) {
 		throw new CommandError(`${command}: invalid regex: ${error instanceof Error ? error.message : String(error)}`);

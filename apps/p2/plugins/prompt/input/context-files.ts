@@ -56,6 +56,7 @@ export const localFiles: PromptFiles = {
 };
 
 function escapeXml(text: string): string {
+	// nosemgrep: javascript.audit.detect-replaceall-sanitization.detect-replaceall-sanitization -- a complete XML escape, & first
 	return text
 		.replaceAll("&", "&amp;")
 		.replaceAll("<", "&lt;")

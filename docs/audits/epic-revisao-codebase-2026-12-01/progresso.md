@@ -943,3 +943,30 @@ correção muda a impressão digital dos contratos que usam `map()`, ver `16-pla
 e `apps/p3/old/**` ou revisá-los; renomear `apps/p3`; as teclas fixas `shift+backspace`, `shift+delete` e `shift+space`
 em `editor.ts`; U09E-010; release e CI do `env` (daemon fora do pacote, sem `cargo fmt`/`clippy` no CI); variáveis
 novas de W2 e W3; reenviar `GOAL.txt` com `/goal`.
+
+## Apps em PR separada: #540 (2026-12-06 a 2026-12-07)
+
+Decisão do dono (2026-12-06): os 3 apps (`apps/p2`, `apps/p3`, `apps/p4`) entram numa PR própria, empilhada sobre este
+ramo, com os ciclos 11 e 12 e os 3 alertas do CodeQL nos apps. Merge do #540 neste ramo aprovado pelo dono em
+2026-12-07: `8f543904b`.
+
+- Estrutura: `structure_changed.py` sem problemas nos 3 apps; a página arquivada `p3/docs/archive/resource-model`
+  (1484 linhas) virou 3 páginas com `style.css`.
+- `npm run check` (biome + tsc) = 0 em p2, p3 e p4; knip 6.49.0 limpo nos 3 workspaces.
+- Suítes completas comparadas por nome de teste contra `a75071a02` (Node 26): p2 1119 testes (base 1073), nenhum
+  sumiu; a única regressão (testes de dev movidos resolvendo a raiz do repositório um nível acima do certo) corrigida.
+  Falhas que já existiam na base: "voice in chat mode" (rodado contra o código da base: mesmas falhas), `dev-modules`
+  (`@earendil-works/dev-probe`), `dev-reload` (reload manual), `tool-ui-example` (doc mostra `export function
+  countWords`), e as de `nycode.css` (`@earendil-works/design-tokens@0.1.2`). p3 1465/164 igual à base; p4 sem falha
+  nova.
+- Revisão de código (code-reviewer) em p3/p4 e em p2; achados corrigidos (`.gitignore` engolia `plans/`, glob de teste
+  do p4 rodava `test/release`, caminhos de mutação, tipos de `sendBinary` e `mcpHost`, fixture de `dev-modules`).
+- CI do #540: ci-security vermelho na 1ª rodada (allowlist do gitleaks com caminhos antigos; semgrep vê código movido
+  como novo) e ci-static (página HTML > 800 linhas; markdownlint nas docs tocadas). Corrigido: allowlist aceita caminhos
+  antigos e novos, `nosemgrep` com motivo nas 5 ocorrências movidas, exceções de lint por arquivo com motivo. Gate
+  local (`npm run check`, `./test.sh`) verde em `bcf8a49b3`; CI do #540 todo verde.
+- Fora do escopo, relatado: as falhas de "PI." e `dev-probe` vêm do rename Pi -> Nycode; testes de navegador pulados
+  sem Chromium (a correção de caminho de `ui-reconnect` só lida).
+- CI do #539 depois do merge (`8f543904b`): ci-static verde; ci-security vermelho só no semgrep, que no #539 compara com
+  `main` e vê mais 7 arquivos movidos do p2 como novos (escapes HTML/XML completos, regex de glob escapado, `postMessage`
+  para frame com origem opaca). `nosemgrep` com motivo em cada um.

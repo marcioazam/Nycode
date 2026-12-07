@@ -13,6 +13,7 @@ function glob(pattern: string): RegExp {
 		.replace(/[.+^${}()|[\]\\]/g, "\\$&")
 		.replace(/\*/g, ".*")
 		.replace(/\?/g, ".");
+	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- the glob is escaped above; only * and ? become wildcards
 	return new RegExp(`^${source}$`, "i");
 }
 

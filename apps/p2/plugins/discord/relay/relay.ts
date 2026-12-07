@@ -543,6 +543,7 @@ export class Relay {
 					files.push({ name: file.name, data: await this.#readFile(pending.session, file) });
 				} catch (error) {
 					console.error(
+						// nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring -- a log line; a file name with % only changes its own text
 						`p2 discord: reading ${file.name} failed:`,
 						error instanceof Error ? error.message : error,
 					);

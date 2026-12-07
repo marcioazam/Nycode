@@ -197,6 +197,7 @@ export function HtmlPane({ session, item, inline, view, editable, select, annota
 	const paneKey = view?.id ?? `inline:${id}`;
 
 	const post = useCallback((message: Record<string, unknown>) => {
+		// nosemgrep: javascript.browser.security.wildcard-postmessage-configuration.wildcard-postmessage-configuration -- the view frame is sandboxed with an opaque origin, which no target origin can name
 		frame.current?.contentWindow?.postMessage({ channel: VIEW_CHANNEL, ...message }, "*");
 	}, []);
 	const quotes = annotations

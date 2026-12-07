@@ -37,6 +37,7 @@ const LOGO = `<svg viewBox="0 0 4 4" role="img" aria-label="Nycode"><rect fill="
 const THEME = `try{if(window.parent===window&&!window.webkit?.messageHandlers?.nycodeHost){const t=localStorage.getItem("nycode-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}}catch{}`;
 
 const escapeHtml = (value: string) =>
+	// nosemgrep: javascript.audit.detect-replaceall-sanitization.detect-replaceall-sanitization -- a complete HTML escape, & first
 	value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
 /** `heading` is escaped; `body` and `script` are trusted markup written by the server. */

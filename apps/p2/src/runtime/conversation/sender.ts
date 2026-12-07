@@ -31,4 +31,5 @@ export function authorSender(author: Author): Sender {
 }
 
 const escapeAttribute = (value: string): string =>
+	// nosemgrep: javascript.audit.detect-replaceall-sanitization.detect-replaceall-sanitization -- a complete attribute escape, & first
 	value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
