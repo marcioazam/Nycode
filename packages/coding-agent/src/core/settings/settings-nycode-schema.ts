@@ -321,6 +321,18 @@ const WebSettingsSchema = Type.Object({
 		SETTINGS_DEFAULTS.web.rawWhenShort,
 	),
 	search: Type.Optional(WebSearchSettingsSchema),
+	allowedDomains: Type.Optional(
+		Type.Array(Type.String(), {
+			description:
+				"Domains (subdomains included) web_fetch and web_search may contact. Global or managed settings only; unset means no allowlist, [] denies every host. NYCODE_WEB_ALLOWED_DOMAINS adds a layer that must also allow the host.",
+		}),
+	),
+	blockedDomains: Type.Optional(
+		Type.Array(Type.String(), {
+			description:
+				"Domains (subdomains included) web_fetch and web_search refuse before any DNS lookup; wins over allowedDomains. Global or managed settings only, unioned with NYCODE_WEB_BLOCKED_DOMAINS.",
+		}),
+	),
 });
 
 const HookCommonFields = {

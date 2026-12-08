@@ -340,6 +340,26 @@ export function explainSettings(input: ExplainSettingsInput): SettingsExplainRep
 			source: sourceOf({ ...common, key: "mcp.configPath", envVar: "NYCODE_MCP_CONFIG" }),
 		},
 		{
+			key: "web.allowedDomains",
+			value: readNested(globalSettings, "web.allowedDomains") ?? null,
+			source: sourceOf({
+				...common,
+				key: "web.allowedDomains",
+				envVar: "NYCODE_WEB_ALLOWED_DOMAINS",
+				globalOnly: true,
+			}),
+		},
+		{
+			key: "web.blockedDomains",
+			value: readNested(globalSettings, "web.blockedDomains") ?? null,
+			source: sourceOf({
+				...common,
+				key: "web.blockedDomains",
+				envVar: "NYCODE_WEB_BLOCKED_DOMAINS",
+				globalOnly: true,
+			}),
+		},
+		{
 			key: "editorMode",
 			value: ny.editorMode,
 			source: sourceOf({ ...common, key: "editorMode" }),
@@ -356,6 +376,7 @@ export function explainSettings(input: ExplainSettingsInput): SettingsExplainRep
 			k === "compaction" ||
 			k === "plan" ||
 			k === "mcp" ||
+			k === "web" ||
 			k === "sandbox"
 		) {
 			continue;

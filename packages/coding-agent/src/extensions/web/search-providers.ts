@@ -10,6 +10,7 @@ import { isOfflineModeEnabled } from "../../management-http/offline-mode.ts";
 import { parseNumericEnv } from "../_shared/util/values.ts";
 import { removeTags } from "../_shared/web/html-markdown.ts";
 import { httpFetch, type TransportOptions } from "../_shared/web/web-transport.ts";
+import { domainMatches } from "./egress-policy.ts";
 
 type SearchProviderName = "tavily" | "brave" | "exa" | "searxng" | "duckduckgo";
 
@@ -104,13 +105,10 @@ export function filterByDomain(
 			return "";
 		}
 	};
-	const matches = (host: string, domain: string): boolean => {
-		const d = domain.toLowerCase().replace(/^\.+/, "");
-		return host === d || host.endsWith(`.${d}`);
-	};
 	let out = results;
-	if (allowed && allowed.length > 0) out = out.filter((r) => allowed.some((d) => matches(hostOf(r.url), d)));
-	else if (blocked && blocked.length > 0) out = out.filter((r) => !blocked.some((d) => matches(hostOf(r.url), d)));
+	if (allowed && allowed.length > 0) out = out.filter((r) => allowed.some((d) => domainMatches(hostOf(r.url), d)));
+	else if (blocked && blocked.length > 0)
+		out = out.filter((r) => !blocked.some((d) => domainMatches(hostOf(r.url), d)));
 	return out;
 }
 

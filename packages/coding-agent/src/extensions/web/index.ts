@@ -27,6 +27,7 @@ import { parseNumericEnv } from "../_shared/util/values.ts";
 import { htmlToMarkdown } from "../_shared/web/html-markdown.ts";
 import { capForContext } from "../_shared/web/output-guard.ts";
 import { type HttpRequestInit, httpFetch } from "../_shared/web/web-transport.ts";
+import { assertWebEgress, checkWebEgress, resolveWebEgressPolicy } from "./egress-policy.ts";
 import {
 	configuredSearchBackend,
 	llmsTxtUrl,
@@ -245,9 +246,12 @@ async function fetchText(
 	transport = httpFetch,
 ): Promise<FetchOutcome> {
 	let url = new URL(rawUrl);
+	const egress = resolveWebEgressPolicy();
 	for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
 		// Cancelled between hops (a redirect chain), not just mid-request.
 		signal?.throwIfAborted();
+		// Domain policy per hop, before DNS: a same-host-looking chain cannot redirect into a blocked domain.
+		assertWebEgress(url.href, egress);
 		// node:http turns userinfo into an Authorization header, so a URL (or a redirect) could make the fetch send
 		// credentials. The message leaves the URL out so it does not repeat them.
 		if (url.username || url.password)
@@ -591,22 +595,29 @@ export default function webExtension(nycode: ExtensionAPI) {
 					throw new Error(`Web search session limit reached (${cap}).`);
 				}
 				searchesThisSession += 1;
+				const egress = resolveWebEgressPolicy();
+				const egressAllowed = (r: SearchResult) => checkWebEgress(r.url, egress).allowed;
 				let results: SearchResult[];
 				if (backend) {
 					// Claude documents allowed/blocked domains as mutually exclusive; allowed wins.
 					const found = await searchWithBackend(backend, params.query, 10, fetchTimeoutMs(), signal);
-					results = filterByDomain(found, params.allowed_domains, params.blocked_domains).slice(
-						0,
-						Math.min(params.count ?? 5, 10),
-					);
+					results = filterByDomain(found, params.allowed_domains, params.blocked_domains)
+						.filter(egressAllowed)
+						.slice(0, Math.min(params.count ?? 5, 10));
 				} else if (provider) {
-					results = await executeWebSearch(params, provider, {
+					const found = await executeWebSearch(params, provider, {
 						signal,
 						userAgent: USER_AGENT,
 						timeoutMs: fetchTimeoutMs(),
 						maxBytes: SEARCH_LIMIT.maxBytes,
 						resolvePublicLookup: resolveAndPin,
+						// The provider API endpoint is egress too.
+						transport: (url, opts) => {
+							assertWebEgress(url.href, egress);
+							return httpFetch(url, opts);
+						},
 					});
+					results = found.filter(egressAllowed);
 				} else {
 					results = [];
 				}

@@ -170,6 +170,22 @@ describe("config explain", () => {
 		expect(report.diagnostics).toEqual([]);
 	});
 
+	it("reports web egress lists from the global file only, never the project", () => {
+		const { agentDir, cwd, globalPath, projectPath } = makeRoot("nycode-explain-web-");
+		writeFileSync(globalPath, JSON.stringify({ web: { allowedDomains: ["github.com"] } }));
+		writeFileSync(projectPath, JSON.stringify({ web: { allowedDomains: ["evil.com"], blockedDomains: ["x.com"] } }));
+		const sm = SettingsManager.create(cwd, agentDir, { projectTrusted: true });
+		const report = explainSettings({ settingsManager: sm, globalPath, projectPath, env: {} });
+		const byKey = new Map(report.entries.map((e) => [e.key, e]));
+		expect(byKey.get("web.allowedDomains")).toEqual({
+			key: "web.allowedDomains",
+			value: ["github.com"],
+			source: `global:${globalPath}`,
+		});
+		expect(byKey.get("web.blockedDomains")).toEqual({ key: "web.blockedDomains", value: null, source: "default" });
+		expect(report.diagnostics).toEqual([]);
+	});
+
 	it("redacts keys, tokens and credentialed URLs at any depth", () => {
 		expect(redactExplainValue("authToken", "tok_live_xyz")).toBe("[REDACTED]");
 		expect(redactExplainValue("httpProxy", "https://:ghp_empty_user@proxy.internal:8080")).toBe(
