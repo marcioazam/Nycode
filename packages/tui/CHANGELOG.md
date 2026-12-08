@@ -5,6 +5,7 @@
 ### Added
 
 - `Input.mask` renders a secret as one mask character per grapheme; `Editor.onSubmit` receives the raw text with paste markers as a second argument
+- `tui.editor.insertSpace` keybinding (default `shift+space`): the editor's fixed Shift+Space check is now configurable
 - `Input.clear()` empties the value and drops its undo history, so a cleared secret cannot be brought back with undo (extensions audit, finding 08)
 
 ### Changed

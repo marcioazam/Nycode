@@ -594,7 +594,13 @@ export class InteractiveMode {
 			initialMessages,
 		} = this.options;
 
-		this.showRuntimeDiagnostics(startupDiagnostics ?? []);
+		this.showRuntimeDiagnostics([
+			...(startupDiagnostics ?? []),
+			...this.keybindings.drainErrors().map(({ path, error }) => ({
+				type: "warning" as const,
+				message: `Invalid keybindings file ${path}: ${error.message}`,
+			})),
+		]);
 
 		if (migratedProviders && migratedProviders.length > 0) {
 			this.showWarning(`Migrated credentials to auth.json: ${migratedProviders.join(", ")}`);

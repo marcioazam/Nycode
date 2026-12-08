@@ -157,6 +157,19 @@ function createAppKeybindings(platform: NodeJS.Platform, windowsKeybindings: boo
 			defaultKeys: "ctrl+p",
 			description: "Toggle all models for provider",
 		},
+		"app.extensionDialog.up": {
+			defaultKeys: "k",
+			description: "Extension dialog: move selection up (in addition to tui.select.up)",
+		},
+		"app.extensionDialog.down": {
+			defaultKeys: "j",
+			description: "Extension dialog: move selection down (in addition to tui.select.down)",
+		},
+		// ctrl+j is the raw newline byte (\n) some terminals send for Enter.
+		"app.extensionDialog.confirm": {
+			defaultKeys: "ctrl+j",
+			description: "Extension dialog: confirm (in addition to tui.select.confirm)",
+		},
 		"app.models.reorderUp": {
 			defaultKeys: "alt+up",
 			description: "Move model up in order",
@@ -372,19 +385,27 @@ function orderKeybindingsConfig(config: Record<string, unknown>): Record<string,
 	return ordered;
 }
 
-function loadRawConfig(path: string): Record<string, unknown> | undefined {
-	if (!existsSync(path)) return undefined;
+export interface KeybindingsLoadError {
+	path: string;
+	error: Error;
+}
+
+function loadRawConfig(path: string): { raw?: Record<string, unknown>; error?: Error } {
+	if (!existsSync(path)) return {};
 	try {
 		const parsed = JSON.parse(stripBom(readFileSync(path, "utf-8"))) as unknown;
-		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
-		return parsed as Record<string, unknown>;
-	} catch {
-		return undefined;
+		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+			return { error: new Error("top-level value is not a keybindings object") };
+		}
+		return { raw: parsed as Record<string, unknown> };
+	} catch (error) {
+		return { error: error instanceof Error ? error : new Error(String(error)) };
 	}
 }
 
 export class KeybindingsManager extends TuiKeybindingsManager {
 	private configPath: string | undefined;
+	private loadErrors: KeybindingsLoadError[] = [];
 
 	constructor(userBindings: KeybindingsConfig = {}, configPath?: string) {
 		super(KEYBINDINGS, userBindings);
@@ -393,23 +414,32 @@ export class KeybindingsManager extends TuiKeybindingsManager {
 
 	static create(agentDir: string = getAgentDir()): KeybindingsManager {
 		const configPath = join(agentDir, "keybindings.json");
-		const userBindings = KeybindingsManager.loadFromFile(configPath);
-		return new KeybindingsManager(userBindings, configPath);
+		const { config, error } = KeybindingsManager.loadFromFile(configPath);
+		const manager = new KeybindingsManager(config, configPath);
+		if (error) manager.loadErrors.push({ path: configPath, error });
+		return manager;
 	}
 
 	reload(): void {
 		if (!this.configPath) return;
-		this.setUserBindings(KeybindingsManager.loadFromFile(this.configPath));
+		const { config, error } = KeybindingsManager.loadFromFile(this.configPath);
+		if (error) this.loadErrors.push({ path: this.configPath, error });
+		this.setUserBindings(config);
+	}
+
+	/** Load errors since the last drain, mirroring `SettingsManager.drainErrors`; the manager keeps the defaults. */
+	drainErrors(): KeybindingsLoadError[] {
+		return this.loadErrors.splice(0);
 	}
 
 	getEffectiveConfig(): KeybindingsConfig {
 		return this.getResolvedBindings();
 	}
 
-	private static loadFromFile(path: string): KeybindingsConfig {
-		const rawConfig = loadRawConfig(path);
-		if (!rawConfig) return {};
-		return toKeybindingsConfig(migrateKeybindingsConfig(rawConfig).config);
+	private static loadFromFile(path: string): { config: KeybindingsConfig; error?: Error } {
+		const { raw, error } = loadRawConfig(path);
+		if (!raw) return error === undefined ? { config: {} } : { config: {}, error };
+		return { config: toKeybindingsConfig(migrateKeybindingsConfig(raw).config) };
 	}
 }
 
