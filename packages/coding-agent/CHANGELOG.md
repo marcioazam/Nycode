@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### New Features
+
+- **Sandboxed shell and declarative permissions.** An opt-in OS sandbox for `bash` (`sandbox.mode: "workspace-write"`: `bwrap` on Linux, Seatbelt on macOS) and `permissions.{allow,ask,deny}` rules with `Tool(param:value)` specifiers, `dontAsk` mode and per-session approval. See [Security](docs/security.md) and [Settings](docs/settings.md).
+- **Several accounts per provider.** `/accounts` adds extra `<provider><n>` logins and opt-in account pools for Core login providers. See [Providers](docs/providers.md).
+- **Antigravity provider.** Built-in `antigravity-acp` provider that runs Google Antigravity models through `agy acp`. See [Providers](docs/providers.md).
+- **Editor integration.** `--mode acp` serves the Agent Client Protocol (Zed and other editors), and the RPC mode gains `initialize`/`control_request`, idempotent `promptId` resends and `wait`. See [CLI](docs/cli.md) and [RPC](docs/rpc.md).
+- **Cheaper long sessions.** `compaction.maxContextTokens` applies between turns, compaction summarizes over the cached prefix, `compaction.algorithmicFallback` recovers from refused or failed summaries without an LLM call, and a model-switch notice shows the uncached re-read. See [Compaction](docs/compaction.md).
+- **Headless governance and background sessions.** `--max-budget-usd`, `--max-turns`, `--bare`, `--output-schema`, `--output-last-message`, goal exit codes, CLI worktrees (`-w`) and detached `--bg` sessions. See [CLI](docs/cli.md).
+- **MCP.** A dual-era client (`initialize`, then `server/discover`), tool-definition pinning with a warning when a tool changes, a transport-error ping and retry, input-schema compaction and a 128-character tool name cap. See [MCP](docs/mcp.md).
+- **Opt-in experiments.** Eval-gated `experimental.*` settings and `NYCODE_*` flags (hashline edits, DAP `debug` tool, structured `read`, secret placeholders, `apply_patch`, `/goal --verify`) stay off by default. See [Environment variables](docs/environment-variables.md).
+
 ### Breaking Changes
 
 - `ExtensionUIContext.custom()` is typed `Promise<T | undefined>`: it already resolved `undefined` where the host has no terminal UI (RPC, print), and extensions must handle it (the `handoff` example now does)
@@ -118,6 +129,26 @@
 - The local diagnostics trail defaults to a 72 MiB rotation budget (`NYCODE_DIAG_TRACES_MAX_MB` changes the total). Successful quiet `Status` hooks below the slow-hook threshold are counted on the root span instead of becoming one span each, while slow hooks stay in the trail and compaction events carry `nycode.compact.tokens_before` and `nycode.compact.summary_chars`
 - Diagnostics model spans use the current `gen_ai.usage.cache_write.input_tokens` attribute and carry `gen_ai.response.id`; provider retries become `nycode.retry` events under the `chat` span, and tool spans carry `nycode.tool.prepare_ms` (queue, hooks and permission time before execution)
 - Ported from the 2026-12-04 snapshot (#537, ADR-0041): unknown-key warnings for `settings.json` and `mcp.json` plus `nycode config explain [--json]`; `web.allowedDomains`/`web.blockedDomains` (and `NYCODE_WEB_ALLOWED_DOMAINS`/`NYCODE_WEB_BLOCKED_DOMAINS`) egress policy for `web_fetch` and `web_search`, checked on every redirect hop and the search API endpoint; the completion gate blocks once when the turn net-added an unconditional test skip (`it.skip(`, `.only(`, `@pytest.mark.skip`, `t.Skip(`, `#[ignore]`, `@Disabled`); `context: fork` skills pass `allowed-tools`/`disallowed-tools` to the forked child (an empty list starts it with `--no-tools`); `--stats` prints a token and cost line on stderr after a text print run; diagnostics error spans carry `nycode.error.category` (`model`, `tool`, `permission`, `hook`, `mcp`, `budget`, `loop`); `PostToolBatch` hooks fire once at `turn_end` with the batch's tools and error count, and their feedback lands as one hidden message
+- `--mode acp` serves the Agent Client Protocol on stdin/stdout for editors such as Zed (`initialize`, `session/new`, `session/prompt`, `session/cancel`; stdio and HTTP MCP servers sent in `session/new` join the session); it runs the project-trust decision and honors the CLI resource flags (oh-my-pi audit finding 21, [docs](docs/cli.md))
+- `/commit <msg>` commits only the files the session changed with `edit`/`write` (`git commit --only -- <paths>`, other staged work untouched, hooks run) and `/conflicts [path]` lists merge-conflict blocks with their ours/base/theirs sides (oh-my-pi audit finding 22)
+- `/guided-goal` builds a `/goal` condition through a short interview before the goal starts (oh-my-pi audit finding 16)
+- `tools.timeouts.bash`, `.web_fetch`, `.mcp_call` and `.extension_tool_call` settings set the per-tool timeouts (oh-my-pi audit finding 07, [docs](docs/settings.md))
+- `nycode.timers` extension API: `setInterval`/`setTimeout` timers that are `unref`'d and cleared on `session_shutdown` ([docs](docs/extensions.md))
+- RPC `set_frame_limit` (opt-in, at least 16 KiB): events above the limit arrive shrunk with `truncatedFrame: true`, responses are never cut; `RpcClient.setFrameLimit` ([docs](docs/rpc-commands.md))
+- Opt-in `NYCODE_EDIT_MODE=hashline` (oh-my-pi audit finding 13): `read` shows each line as `N#TAG|text` and an `edit_lines` tool replaces a line range checked against those tags; off by default because the paired eval showed no gain over `edit`
+- Opt-in `NYCODE_DAP=1`: a deferred `debug` tool speaks the Debug Adapter Protocol (launch, breakpoints, step, stack, variables, evaluate) with `python` (debugpy) and `lldb` adapters and those in `<agent dir>/dap.json` (finding 23)
+- Opt-in `NYCODE_STRUCTURED_READ=1`: `read` opens `db.sqlite[:table]` (read-only, paged), `data.json?q=.a[0]` (dot-path, outline for a JSON file over the read limit) and `.zip`/`.tar(.gz)[:member]` with bomb limits (finding 23)
+- Opt-in `NYCODE_SECRETS_OBFUSCATE=1`: requests to the model carry `«secret:…»` placeholders instead of secrets from sensitive-looking environment variables and high-confidence token formats, and tool arguments get the real values back before the tool runs (finding 20)
+- Opt-in context savers: `NYCODE_BASH_MINIMIZE=1` condenses verbose test, `cargo`, install, build and `git` output (raw output saved, failure lines kept; finding 09), `NYCODE_READ_SUPERSEDE=1` replaces `read` results a later read of the same file covers (finding 08) and `NYCODE_SHAKE=1` moves old large text tool results to files before threshold compaction asks for a summary (finding 10)
+- Opt-in `NYCODE_LSP_LEDGER=1` (post-edit LSP text reports only errors not already shown for that file) and `NYCODE_LSP_SYMBOL=1` (`symbol` parameter on `lsp_hover`, `lsp_definition` and `lsp_references`) (finding 11)
+- Opt-in `NYCODE_SUBAGENT_TYPED=1`: `isolated` (run the call in a git worktree) and `outputSchema` (the final answer must match a JSON Schema) on the `subagent` tool (finding 15)
+- Opt-in web: `NYCODE_WEB_SEARCH_BACKEND` registers `web_search` on SearXNG, Brave, Tavily or Exa; `NYCODE_WEB_ALTERNATE=1` lets `web_fetch` read a page's markdown alternate link and the site's `/llms.txt` (finding 18)
+- Opt-in guards: `NYCODE_STREAM_EDIT_GUARD=1` stops an `edit` while it streams once a complete `oldText` is absent from the file, and `NYCODE_GENERATED_GUARD=1` refuses the first `edit`/`write` of a file with a generated-file banner (finding 14)
+- Opt-in `NYCODE_STREAM_IDLE_MS` aborts an Anthropic or OpenAI-completions stream that sends nothing for that long (retried like other timeouts), and `NYCODE_LEAK_HEAL=1` retries an empty response and moves leaked `<think>`/DSML markup out of the answer for providers other than `anthropic` and `openai` (findings 27, 29)
+- An isolated subagent starts from the parent's working tree, uncommitted changes included (untracked sensitive files excluded), and cannot write outside its worktree (Kimi audit K04, ADR-0019)
+- A git checkpoint is taken at the end of a run, and `/rewind` warns about manual edits made after it (Kimi audit K05)
+- `nycode -p "/goal ..."` exits `3` when the goal is judged impossible or blocked and `6` when its budget is exhausted, and `--output-format stream-json` also writes a `goal_result` record (Kimi audit K14, [docs](docs/cli.md))
+- `npm` package installs back up the project and roll back on failure or an unusable result; backup names outside the npm package-name grammar are refused (Kimi audit K15)
 
 ### Changed
 
@@ -156,6 +187,10 @@
 - Split `extensions/codemode/execute.ts` by responsibility into `execute/{worker-pool,store,output,discovery-globals,model-globals}.ts`, preserving all public exports
 - Internal `rg`/`fd`/`git` resolution returns absolute PATH executables memoized per process, skipping empty, relative and inside-cwd PATH entries so a binary planted in a repository cannot hijack a search or a git query on Windows; the per-call synchronous `<tool> --version` probe is gone, and cache entries are re-resolved when the binary disappears (W2 OS command tuning, G4)
 - File checkpointing stays off in sessions without UI (`-p` print/json/rpc), where `/rewind` cannot be used: no shadow repository is created and no `git` process is spawned unless the session opts in with `NYCODE_ENABLE_SDK_FILE_CHECKPOINTING=1` or a declared `fileCheckpointingEnabled: true`; interactive defaults are unchanged (gap G2 of `docs/research/2026-12-02-gaps-claude-code-pi-vanilla.md`)
+- After an edit, the LSP diagnostics wait ends 100 ms after `publishDiagnostics` (`diagnosticsWaitMs` is now a ceiling), and a late publish for an older document version is ignored (oh-my-pi audit finding 11)
+- A call to an unknown tool answers with up to 3 similar tool names; `edit` and `write` run exclusively in a parallel batch (finding 17)
+- `read` details carry the read range (`details.range`: file, lines, total); `details` never reaches the model
+- The `--mode` flag accepts `acp` next to `text`, `json` and `rpc`
 
 ### Fixed
 
@@ -395,6 +430,12 @@
 - Nested traversal `InstructionsLoaded` events of a transitive `@import` now name the file that actually imported it as `parent_file_path` (the intermediate file), not the top nested memory file
 - Interactive components sanitize restored bash commands, skill names, custom entry types and renderer errors, and unknown tool names before display; collapsed generic tool output is capped by wrapped visual lines, session deletion no longer blocks the event loop while `trash` runs, and very deep session fork chains are built and flattened iteratively instead of overflowing the call stack (U02-EXT41-001..U02-EXT41-007)
 - `NYCODE_WEB_SEARCH_BACKEND=searxng` now reaches a self-hosted/private instance: the env backend inherits the settings provider's private-origin exception for the exact configured searxng origin only, so redirects and any other URL stay validated and pinned against SSRF (U02-EXT39-204)
+- Subagent child processes escalate to SIGKILL 5 s after the group's first stop signal, and a child's stdout lines (1 MiB) and stderr (256 KiB) are bounded ([#459](https://github.com/marcioazam/Nycode/pull/459))
+- Overlapping session switches are serialized, and a missing cwd or a failed import recovery goes through the fatal handler instead of an unhandled rejection ([#459](https://github.com/marcioazam/Nycode/pull/459))
+- Closed seven native permission-gate bypasses: PowerShell spellings, `.env` and credential reads through `bash` and `grep`, `/dev/stdin` download-and-execute, `rm` with a tilde or traversal path, `write`/`edit` through a symlink outside the project and `git -C` branch detection ([#459](https://github.com/marcioazam/Nycode/pull/459))
+- Tool downloads (`fd`, `rg`) validate the release tag before building a URL ([#459](https://github.com/marcioazam/Nycode/pull/459))
+- The permission guard judges `debug launch` and `edit_lines`, and a structured `read` such as `auth.json?q=.x` no longer slips past the secret-file deny (oh-my-pi audit review R2-R4)
+- `/commit` includes files changed through `edit_lines` and no longer leaves `git add -N` entries after a failed commit (oh-my-pi audit review R6, R7)
 
 ## [2.0.3] - 2026-11-26
 

@@ -4,7 +4,7 @@
 
 ### Breaking Changes
 
-- The link protocol is version 5: a `hold` may carry `rebind: true`, which a relay sets on its upstream re-hold of a hold whose first `bound` it forwarded downstream, even empty (a route admitting it again, the path's next link); the provider binds such a hold as a push, under the flow-control window. Hosts of version 4 are refused at their `hello` ([ERNDL-1477 Chord: a hold's first answer goes past the flow-control window](https://linear.app/earendil/issue/ERNDL-1477)).
+- The link protocol is version 5 (2.0.3 spoke version 1; a peer on another version is refused): a `hold` may carry `rebind: true`, which a relay sets on its upstream re-hold of a hold whose first `bound` it forwarded downstream, even empty (a route admitting it again, the path's next link); the provider binds such a hold as a push, under the flow-control window. Hosts of version 4 are refused at their `hello` ([ERNDL-1477 Chord: a hold's first answer goes past the flow-control window](https://linear.app/earendil/issue/ERNDL-1477)).
 
 ### Added
 
