@@ -105,6 +105,7 @@ ${chalk.bold("Options:")}
   --safe, --no-bypass            Keep permission prompts for this run (overrides NYCODE_BYPASS_PERMISSIONS and settings)
   --max-budget-usd <amount>      Abort further turns once cumulative session spend reaches <amount> USD
   --max-turns <count>            Maximum number of assistant turns per prompt run
+  --stats                        Print mode, text output: one-line token and cost summary on stderr at the end
   --bare                         Minimal mode: skip user/project auto-discovery, auto-memory, non-managed hooks, and auth.json
   --safe-mode                    Troubleshooting mode: disable project trust and bypass permissions
   --restricted                   Hardened mode: lock bypass off, disable project trust and execution/network tools

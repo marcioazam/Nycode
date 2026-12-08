@@ -64,6 +64,8 @@ export interface Args {
 	maxBudgetUsd?: number;
 	/** Maximum number of assistant turns per prompt run. */
 	maxTurns?: number;
+	/** --stats: print a one-line token and cost summary to stderr at the end of a text print run. */
+	stats?: boolean;
 	/** Minimal deterministic mode skipping user/project auto-discovery and stored auth.json. */
 	bare?: boolean;
 	/** Troubleshooting mode disabling project trust and bypass permissions. */
@@ -525,6 +527,8 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 			}
 		} else if (arg === "--offline") {
 			result.offline = true;
+		} else if (arg === "--stats") {
+			result.stats = true;
 		} else if (arg === "--prompt-file") {
 			const filePath = args[i + 1];
 			if (filePath === undefined || filePath.startsWith("-")) {
