@@ -1,6 +1,6 @@
 {
 	"name": "@nycode/coding-agent",
-	"version": "2.0.3",
+	"version": "2.1.0",
 	"description": "Coding agent CLI with read, bash, edit, write tools and session management",
 	"type": "module",
 	"nycodeConfig": {
@@ -44,12 +44,12 @@
 	"dependencies": {
 		"@agentclientprotocol/sdk": "2.12.0",
 		"@modelcontextprotocol/sdk": "1.32.2",
-		"@nycode/agent-core": "2.0.3",
-		"@nycode/ai": "2.0.3",
-		"@nycode/codemode": "2.0.3",
-		"@nycode/mcp": "2.0.3",
-		"@nycode/schema": "2.0.3",
-		"@nycode/tui": "2.0.3",
+		"@nycode/agent-core": "2.1.0",
+		"@nycode/ai": "2.1.0",
+		"@nycode/codemode": "2.1.0",
+		"@nycode/mcp": "2.1.0",
+		"@nycode/schema": "2.1.0",
+		"@nycode/tui": "2.1.0",
 		"@silvia-odwyer/photon-node": "0.3.4",
 		"@vscode/tree-sitter-wasm": "0.3.1",
 		"brace-expansion": "5.1.0",
