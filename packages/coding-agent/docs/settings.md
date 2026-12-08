@@ -140,6 +140,9 @@ See [Themes](themes.md) and [Terminal Setup](terminal-setup.md) for format and p
 | `retry.provider.maxRetries` | number | `0` | Provider-level retry attempts. |
 | `retry.provider.maxRetryDelayMs` | number | `60000` | Maximum server-requested delay in milliseconds. Set to `0` to disable the limit. |
 
+| `web.allowedDomains` | string[] | None | When set, `web_fetch` and `web_search` reach only these hosts (a domain also matches its subdomains); an empty list blocks every host. Also checked on each redirect hop and on the search API endpoint. Global and managed settings only; project settings are ignored. Managed, global and `NYCODE_WEB_ALLOWED_DOMAINS` (comma-separated) lists intersect: each one that is set must allow the host. |
+| `web.blockedDomains` | string[] | None | Hosts `web_fetch` and `web_search` never reach; wins over `web.allowedDomains`. Global and managed settings only. Managed, global and `NYCODE_WEB_BLOCKED_DOMAINS` lists are joined. |
+
 Keep `retry.provider.maxRetries` at `0` unless provider-level retries are required. Provider retries can delay Nycode from handling quota and usage-limit errors itself.
 
 ## Shell

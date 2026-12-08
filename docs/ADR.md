@@ -679,3 +679,16 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   `test_every_piece_has_a_task_or_is_a_reviewed_known_gap`. Risco: a taxa da base (k12) entra como conhecida no
   e-processo. O erro dela é pequeno perto da margem de 10 pp, mas não é zero. Ligar o opt-in exige uma rodada real
   `bench-pr` com ele (não rodada: ordem do dono de 2026-12-04, só Claude Code). Rollback: desligar as variáveis.
+
+## ADR-0041: o snapshot de 2026-12-04 (#537) entra no main por port de funções, não por merge (2026-12-08, aceita)
+
+- Contexto: o PR #537 guarda um snapshot do checkout principal de 2026-12-04 (`wip/main-checkout-snapshot-2026-12-04b`)
+  que nunca foi para o main. O dono pediu o main "100% atualizado" e o merge do #537. Um merge literal dá 494
+  conflitos e reverte código que o épico #539 evoluiu depois (renomes `diagnostico/` -> `diagnostics/`,
+  `hooks/` -> `claude-hooks/`, splits de arquivos).
+- Decisão: cada função do snapshot é conferida contra o main; a que falta é portada com teste próprio, a que o main
+  já tem (ou decidiu de outro jeito) fica de fora com o motivo registrado em
+  `docs/audits/port-snapshot-537-2026-12-08/README.md`. O #537 fecha depois do merge do port.
+- Consequências: o comportamento novo fica com os nomes e a estrutura do main. Decisões já tomadas no main valem
+  sobre o snapshot: filtro de env do MCP stdio segue opt-in (`NYCODE_MCP_ENV_FILTER=1`), pinning de tools MCP
+  segue só avisando, `NYCODE_READ_DEDUP` segue desligado. Rollback: reverter os commits do port, um por função.
