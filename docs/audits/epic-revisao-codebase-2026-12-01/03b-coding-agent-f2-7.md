@@ -192,7 +192,9 @@ ESC. `parseDiffLine` (`tool-output/diff.ts`): linear e total sobre qualquer stri
 - Todos os arquivos próprios (fonte e teste) lidos por inteiro.
 - Decisão do dono: teclas fixas `"\n"`, `"j"` e `"k"` em `extension-dialogs/extension-{input,selector}.ts` (o
   `AGENTS.md` proíbe tecla fixa; tirá-las muda comportamento e pô-las nos padrões muda contrato público, a mesma
-  categoria da decisão pendente sobre as teclas fixas do editor).
+  categoria da decisão pendente sobre as teclas fixas do editor). **Decidido e implementado (2026-12-08): ids novos
+  `app.extensionDialog.up`/`down`/`confirm` com os mesmos padrões (`k`, `j`, `ctrl+j` — o byte `\n`), testes em
+  `test/modes/interactive/components/extension-dialogs/extension-dialog-keybindings.test.ts`.**
 - Decisão do dono: o título do anúncio (`earendil-announcement.ts`) diz "nycode" minúsculo; a regra de marca pede
   "Nycode", e a regra do dono diz que eu não mudo a UI do harness.
 - Decisão do dono: estreitar `ToolExecutionComponent.updateResult` ao tipo de conteúdo do agente (tiraria o último

@@ -16,6 +16,7 @@ import { hostKind, int, method, obj, remote, str } from "../../../src/contracts/
 import { defineDocument } from "../../../src/documents/index.ts";
 import { createHost, defineFacet, type Host, type Reference } from "../../../src/host/index.ts";
 import { type Link, memoryLinkPair } from "../../../src/link/index.ts";
+import { until } from "../until.ts";
 
 const STEPS = 2_000;
 const RUNS = 7;
@@ -145,7 +146,7 @@ async function fanOut(): Promise<string> {
 	const result = await measure(async () => {
 		target++;
 		await refs[0]!.bump(context);
-		while (refs.some((ref) => ref.count.value !== target)) await new Promise((resolve) => setImmediate(resolve));
+		await until(() => refs.every((ref) => ref.count.value === target), "every reference seeing the commit");
 	});
 	const steps = 200 + RUNS * STEPS;
 	const perCommit = ` ${Math.round((sent.bytes - bytes) / steps)} B, ${((encodes() - encoded) / steps).toFixed(1)} encodes |`;

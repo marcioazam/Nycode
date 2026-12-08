@@ -33,6 +33,7 @@ import * as surfaces from "../../../src/node/surfaces/index.ts";
 import * as workers from "../../../src/node/workers/index.ts";
 import { Batch } from "../../../src/state/internal.ts";
 import * as clientSurfaces from "../../../src/surfaces/index.ts";
+import { until } from "../until.ts";
 
 /** What one side measured. */
 type Side = {
@@ -138,7 +139,11 @@ async function measure(): Promise<Side> {
 	const memory: Side["memory"][number][] = [];
 	for (let index = 1; index <= PLUGIN_EDITS; index++) {
 		await writeWebPlugin(root, index % PLUGINS, index);
-		await until(() => (plugins.state.value.dirty as readonly string[]).length > 0);
+		await until(
+			() => (plugins.state.value.dirty as readonly string[]).length > 0,
+			"the watcher seeing the change",
+			5_000,
+		);
 		edits.push(await apply());
 		if (SAMPLES.has(index)) {
 			for (let round = 0; round < 5; round++) {
@@ -153,10 +158,10 @@ async function measure(): Promise<Side> {
 	const baseEdits: number[] = [];
 	for (let index = 1; index <= BASE_EDITS; index++) {
 		await writeFile(shared, `export const generation = ${index};\n`);
-		await until(() => baseChanged(plugins));
+		await until(() => baseChanged(plugins), "the watcher seeing the change", 5_000);
 		baseEdits.push(await apply());
 		await writeFile(shared, "export const generation = 0;\n");
-		await until(() => !baseChanged(plugins));
+		await until(() => !baseChanged(plugins), "the watcher seeing the change", 5_000);
 	}
 
 	web.close?.();
@@ -376,14 +381,6 @@ async function writeWebPlugin(root: string, index: number, version: number): Pro
 function baseChanged(plugins: Plugins): boolean {
 	const base: readonly string[] | boolean = plugins.state.value.base;
 	return typeof base === "boolean" ? base : base.length > 0;
-}
-
-/** Waits until `done` holds (every 5 ms, at most 5 s). */
-async function until(done: () => boolean): Promise<void> {
-	for (let waited = 0; !done(); waited += 5) {
-		if (waited > 5000) throw new Error("the watcher saw no change");
-		await new Promise((resolve) => setTimeout(resolve, 5));
-	}
 }
 
 /** Runs this checkout (A) and `other` (B) alternately, `rounds` processes each, and prints medians. */

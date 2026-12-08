@@ -64,7 +64,7 @@ OWNER RULE: nada executado (sem testes, tsc, build, coverage, structure scan); s
 | U01-SET-008 | alta | `config.ts` `resolveSandboxConfig` | as camadas `project`/`local` são lidas com o projeto confiável ou não (`extension-host.ts` não passa `includeProject`), e `sandbox.enabled=false`, `failIfUnavailable=false` e `allowUnsandboxedCommands=true` delas valiam: um repositório clonado desligava o sandbox que o usuário ligou | o escopo do repositório só aperta essas três; diagnóstico "repo scope cannot weaken the sandbox" | corrigido |
 | U01-SET-009 | média | `sandbox/runtime.ts` `ensureStarted` | uma partida que falha depois do `mkdtemp` (proxy em EADDRINUSE, CA) deixava o diretório da execução (com arquivos de credencial mascarados) e um servidor HTTP já escutando; a nova tentativa criava outro diretório e o gancho de saída só conhecia o último | `teardown()` no erro | corrigido |
 | U01-SET-010 | média | `runtime.ts` `dispose` | `dispose()` durante a partida terminava antes dela; a partida depois punha `this.proxy` e `started=true`: proxy escutando para sempre | `dispose` espera a partida em curso | corrigido |
-| U01-SET-011 | baixa | `keybindings.ts` `loadRawConfig` | keybindings.json corrompido vira vazio em silêncio | precisa de um canal de diagnóstico no `KeybindingsManager` (API) | decisão do dono (D3: canal de diagnóstico na API do `KeybindingsManager`) |
+| U01-SET-011 | baixa | `keybindings.ts` `loadRawConfig` | keybindings.json corrompido vira vazio em silêncio | `KeybindingsManager.drainErrors()` expõe `{ path, error }` (padrão `SettingsManager.drainErrors`, decisão D3 do dono 2026-12-08); o modo interativo mostra o aviso na partida e no `/reload`; o gerenciador segue com os padrões | corrigido (testes `test/core/keybindings/keybindings.test.ts` "KeybindingsManager load diagnostics") |
 | U01-SET-012 | baixa | `test/core/keybindings/keybindings.test.ts:52` | `await import(...)` inline (regra do repo); usado com `vi.resetModules` para recomputar `KEYBINDINGS` | fatorado `createDefaultKeybindings(platform, env)` em `keybindings.ts` (não re-exportado de `src/index.ts`); teste importa no topo e chama direto | corrigido |
 | U01-SET-013 | info | `settings-manager.ts` | 1529 linhas | divisão por composição (ADR-0038): `SettingsStore` em `#store`, storage, merge, migração e leitores derivados em subdiretórios; membros públicos iguais | corrigido |
 | U01-SET-014 | média | `egress-proxy.ts` `readRequestBody` | passado o limite (10 MiB + 1 KiB), o corpo virava `Buffer.alloc(max + 1)` (zeros) e, fora da SigV4, era enviado ao upstream: um upload grande chegava corrompido, com status 200 | `undefined` no estouro, resposta 413 `body-too-large` | corrigido |
@@ -201,14 +201,13 @@ Nenhum doc cita os símbolos movidos (`rg` em `docs/` e `packages/coding-agent/d
 
 - D1: o padrão `projectTrusted ?? true` de `SettingsManager.create/fromStorage` (API do SDK) carrega o projeto sem trust; inverter fecha a classe de U01-SET-001 e ripple 6, mas muda o contrato do SDK.
 - D2: um repositório (confiável ou não) soma `network.allowedDomains` ao sandbox (intencional e testado em `config.test.ts`); fechar para não confiáveis pede o ripple 3.
-- D3: canal de diagnóstico para `keybindings.json` corrompido (U01-SET-011).
+- D3: canal de diagnóstico para `keybindings.json` corrompido (U01-SET-011). **Decidido e implementado (2026-12-08): `drainErrors()` no `KeybindingsManager`, aviso no modo interativo.**
 
 ## O que não foi feito e por quê
 
 - Nada executado além de `biome check --write` nos arquivos próprios (OWNER RULE): os vermelhos em `## TDD`, a compilação e o zero de tipagem estrita não foram observados em execução e ficam para o gate de integração.
 - Em `egress-proxy.ts` e `tls-ca.ts` ficam observações sem correção: sem tempo limite de conexão ou de túnel ocioso (o SO decide), o SOCKS aceita o método `0x00` sem conferir que o cliente o ofereceu, `buildSanExtension` grava o `dNSName` em ASCII sem punycode (um host Unicode só falha o TLS), o cache de folhas é FIFO.
 - `chord/src/node/http/request/admission.ts:136` tem outro `isLoopbackAddress` por prefixo; recebe `socket.localAddress`, que o Node já entrega canônico (e `chord` não importa `coding-agent`).
-- `U01-SET-011` permanece aberto por exigir decisão de API pública no `KeybindingsManager` (D3).
 - `src/core/http/ip-address-ranges.ts`, `src/extensions/web/index.ts` e `test/core/http/ip-address-ranges.test.ts` (tocados fora da lane pelo fork anterior) não foram editados nem revertidos nesta retomada.
 
 ## Diário

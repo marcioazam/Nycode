@@ -14,6 +14,7 @@ import { type EventSource, evolve, hostKind, num, obj, remote, str } from "../..
 import { createHost, defineFacet, type Host } from "../../../src/host/index.ts";
 import { binaryCodec, memoryLinkPair } from "../../../src/link/index.ts";
 import { jsonPart } from "../../../src/link/internal.ts";
+import { until } from "../until.ts";
 
 const STEPS = 2_000;
 const RUNS = 7;
@@ -138,8 +139,7 @@ async function step(
 ): Promise<void> {
 	const target = counter.received + holders;
 	source().emit({ peer: "p", t: index, y: index / 7, v: 1 });
-	do await new Promise((resolve) => setImmediate(resolve));
-	while (counter.received < target);
+	await until(() => counter.received >= target, "every holder's listener getting the emit");
 }
 
 /** Median time (µs) and heap (B) per step, encodes per emit, for `kind` with `holders` and the provider's `adapter`. */

@@ -98,6 +98,9 @@ export const commandMethods = {
 			// Keybindings reload from the file first: the reload's session_start lets extensions (claude-compat) add their
 			// missing shortcuts in memory on top, which a later reload() would discard.
 			this.keybindings.reload();
+			for (const { path, error } of this.keybindings.drainErrors()) {
+				this.showWarning(`Invalid keybindings file ${path}: ${error.message}`);
+			}
 			await this.session.reload({ beforeSessionStart: restoreChatBeforeSessionStart });
 			restoreChatBeforeSessionStart();
 			const activeHeader = this.customHeader ?? this.builtInHeader;

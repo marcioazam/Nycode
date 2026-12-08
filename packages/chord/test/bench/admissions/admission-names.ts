@@ -15,6 +15,7 @@ import { arr, hostKind, int, local, method, obj, remote, str } from "../../../sr
 import { defineDocument } from "../../../src/documents/index.ts";
 import { allow, createHost, defineFacet, type FacetHost } from "../../../src/host/index.ts";
 import { constant } from "../../../src/state/index.ts";
+import { until } from "../until.ts";
 
 const N = Number(process.argv[2] ?? 100);
 const ROUNDS = Number(process.argv[3] ?? 60);
@@ -143,7 +144,7 @@ async function grantedAs(
 	name: string,
 	granted: boolean,
 ): Promise<void> {
-	while (!references.every((ref) => ref.granted.has(name) === granted)) await turn();
+	await until(() => references.every((ref) => ref.granted.has(name) === granted), `every reference granted ${name}`);
 }
 
 console.log(`${N} admitted objects per contract on one host, ${ROUNDS} rounds (Node ${process.versions.node})`);

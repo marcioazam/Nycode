@@ -13,6 +13,7 @@ import { PROTOCOL_VERSION } from "../../../src/data/internal.ts";
 import { createHost, defineFacet } from "../../../src/host/index.ts";
 import { binaryCodec, memoryLinkPair } from "../../../src/link/index.ts";
 import { constant } from "../../../src/state/index.ts";
+import { until, within } from "../until.ts";
 
 const STEPS = 5_000;
 const RUNS = 7;
@@ -109,7 +110,7 @@ async function rebound(): Promise<string> {
 			}),
 		);
 	const got = client.get(View, { id: "a" }, context);
-	while (hold === -1) await new Promise((resolve) => setImmediate(resolve));
+	await until(() => hold !== -1, "the client holding the view");
 	bound();
 	const view = await got;
 	const result = await measure("over a link: rebound (loading, bound)", async () => {
@@ -118,7 +119,7 @@ async function rebound(): Promise<string> {
 		});
 		b.send(binaryCodec.encode({ kind: "loading", hold }));
 		bound();
-		await ack;
+		await within(ack, "the rebind acknowledged");
 	});
 	view.release();
 	return result;

@@ -9,6 +9,8 @@
 
 ### Added
 
+- `KeybindingsManager.drainErrors()` reports a corrupted `keybindings.json` (unparseable JSON or a non-object top level) with the file path while the manager keeps the defaults; the interactive mode shows the warning at startup and on `/reload` (U01-SET-011)
+- `app.extensionDialog.up`/`down`/`confirm` keybindings (defaults `k`, `j`, `ctrl+j`): the fixed `j`/`k`/newline keys of the extension input and selector dialogs are now configurable
 - Built-in hidden skill `skill-creator` (`/skill:skill-creator`): decides whether a skill is worth writing, writes and validates it, forward-tests it with and without the skill through `nycode --mode json`, and tunes its description on train and held-out trigger evals
 - Harness hardening WP-01..16 from the 100-resource evaluation (ADR-0029): nested `AGENTS.override.md`/`AGENTS.md` discovery, context limit warnings, non-interactive shell env, `/init` and `/revise-agents-md`, skill budget/Unicode lint, two-stage compaction with secret redaction and a thrashing breaker, hook and `!` sanitization under the permission guard, subagent worktree isolation and `maxTurns` wrap-up, `web_fetch` injection framing, `/goal` turn and stagnation caps plus `--output-schema`, team `blockedBy` DAG and `releaseTask`, plan `after:` dependency lint, memory lockfile and `/memory check|consolidate`, canonical MCP ordering and `destructiveHint` gate
 - Built-in `antigravity-acp` provider (ported from zacbemis/pi-antigravity-acp-provider@755259c9, MIT): Google Antigravity models through the unmodified `agy acp` runtime over the Agent Client Protocol (`@agentclientprotocol/sdk` 2.12.0), with `/login antigravity-acp` (Google login, Gemini API key or Agent Platform), `/antigravity-acp` (runtime install and updates from the signed manifest, permissions, quota, diagnostics; alias `/gemini-acp`) and Nycode tools bridged to agy over a local MCP server. Honest client identity by default (`NYCODE_AGY_CLIENT` opts into a partner surface), agy permission mode `default` (`yolo` only under bypass), manual runtime updates, no network or process at startup, and the `antigravity_acp_permission` tool active only while an `antigravity-acp` model is selected
@@ -390,6 +392,7 @@
 - `/atalhos` no longer marks a keybinding as yours (`seu`) when the user file holds the same keys as the default in a different order: key lists are sets of alternatives and are now compared canonically
 - Nested traversal `InstructionsLoaded` events of a transitive `@import` now name the file that actually imported it as `parent_file_path` (the intermediate file), not the top nested memory file
 - Interactive components sanitize restored bash commands, skill names, custom entry types and renderer errors, and unknown tool names before display; collapsed generic tool output is capped by wrapped visual lines, session deletion no longer blocks the event loop while `trash` runs, and very deep session fork chains are built and flattened iteratively instead of overflowing the call stack (U02-EXT41-001..U02-EXT41-007)
+- `NYCODE_WEB_SEARCH_BACKEND=searxng` now reaches a self-hosted/private instance: the env backend inherits the settings provider's private-origin exception for the exact configured searxng origin only, so redirects and any other URL stay validated and pinned against SSRF (U02-EXT39-204)
 
 ## [2.0.3] - 2026-11-26
 

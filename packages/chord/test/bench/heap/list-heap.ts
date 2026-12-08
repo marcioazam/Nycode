@@ -13,6 +13,7 @@ import { int, listOf, local, method, obj, queries, str } from "../../../src/cont
 import { createHost, defineFacet } from "../../../src/host/index.ts";
 import { openNodeSqliteDatabase } from "../../../src/sqlite/node.ts";
 import { defineTable, eq, openStore, query, sqliteBackend } from "../../../src/store/index.ts";
+import { deadline } from "../until.ts";
 
 const ChildRows = defineTable("children", {
 	version: 1,
@@ -91,7 +92,11 @@ const open = async (from: number, count: number) => {
 		(await screen.list.watch(context)).start(async () => {
 			frames++;
 		});
-		while (screen.list.value.rows.length < loaded) await screen.more(context);
+		const loadedAll = deadline(`the list loading ${loaded} rows`);
+		while (screen.list.value.rows.length < loaded) {
+			loadedAll();
+			await screen.more(context);
+		}
 		kept.push(screen);
 	}
 };

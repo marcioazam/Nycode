@@ -98,7 +98,7 @@ TDD: vermelho e verde colados abaixo (execução do arquivo único, `NYCODE_TUI_
 | U09E-007 | baixa | `src/terminal/terminal.ts:24,40` | `parseKeyboardProtocolNegotiationSequence` e `KeyboardProtocolNegotiationSequence` exportados sem uso fora do arquivo (nem em `index.ts`). | export removido |
 | U09E-008 | baixa | `src/terminal/stdin-buffer.ts` (várias) | Ramos mortos: guardas `!data.startsWith(...)` sempre falsas em `isCompleteCsi/Osc/Dcs/ApcSequence`; fallback SGR idêntico à regex; ramo "meta key" igual ao retorno final; doc "Split accumulated buffer" sobre a função errada. | removidos; doc movida para `extractCompleteSequences` |
 | U09E-009 | baixa | `src/keyboard/protocol/kitty-protocol.ts:60-61,64,97,144,363` | `_lastEventType` escrito em 5 pontos e nunca lido; docs de `isKeyRelease`/`isKeyRepeat` falavam do "último evento"; regex CSI-u duplicada; `typeof shiftedKey === "number"` num `number \| undefined`. | removido, docs corrigidas, regex única `KITTY_CSI_U_REGEX`, `!== undefined` |
-| U09E-010 | baixa | `src/terminal/terminal.ts:91` | `normalizeAppleTerminalInput` é invólucro de uma linha de `normalizeNativeShiftEnterInput`, sem chamador além de 4 testes próprios (mesmas entradas já cobertas). | NÃO removido: AGENTS.md manda perguntar antes de remover código que parece intencional e removê-lo apaga 4 testes. Fica para o dono decidir |
+| U09E-010 | baixa | `src/terminal/terminal.ts:91` | `normalizeAppleTerminalInput` é invólucro de uma linha de `normalizeNativeShiftEnterInput`, sem chamador além de 4 testes próprios (mesmas entradas já cobertas). | decisão do dono (2026-12-08): removido, com os 4 testes. Cobertura caso a caso verificada antes de apagar: `("\r", true, true)` está em "rewrites Return to CSI-u Shift+Enter...", `("\r", true, false)` em "leaves Return unchanged when Shift is not pressed", `("\r", false, true)` em "leaves Return unchanged when native Shift detection is disabled" e `("\x1b[13;2u"/`"a", true, true)` em "leaves non-Return input unchanged" de `normalizeNativeShiftEnterInput` (o invólucro repassava os argumentos na mesma ordem, sem adaptação); nenhuma entrada precisou ser portada. Grep no repo inteiro (packages, apps, docs): nenhum outro chamador nem export em `index.ts`; corrigido. |
 | U09E-011 | baixa | `src/keyboard/key-ids.ts:33-64` x `protocol/key-codes.ts:3-35` | Lista de 31 símbolos duplicada (tipo `SymbolKey` e `SYMBOL_KEYS`). | `SymbolKey` derivado de `SYMBOL_KEY_LIST as const` em key-codes.ts (import type) |
 | U09E-012 | baixa | `src/keyboard/key-matching.ts:463` | `(isLetter \|\| isDigit \|\| SYMBOL_KEYS.has(key))` sempre verdadeiro dentro do bloco que já exige isso. | condição e `isDigit` órfão removidos |
 | U09E-013 | baixa | `test/terminal/regression-sigwinch-kill-eacces.test.ts:42` | Nome "preserves other error codes" contradiz a asserção (EPERM é ignorado). | renomeado "ignores other error codes such as EPERM" |
@@ -210,7 +210,7 @@ Não escritos nesta execução (fast-check resolve do pacote):
 
 ## O que não foi feito
 
-- U09E-010 (`normalizeAppleTerminalInput`) não removido: decisão do dono.
+- U09E-010 (`normalizeAppleTerminalInput`) ficou para o dono na época; o dono decidiu remover (2026-12-08) e a remoção está feita (ver a linha U09E-010).
 - Testes de propriedade acima.
 - Nativo não compilado nem executado; macOS e Windows não verificados. Suite nativa Linux pulada (Xvfb/xclip/xcb
   ausentes).
@@ -275,6 +275,8 @@ Não escritos nesta execução (fast-check resolve do pacote):
   módulos donos por `repoint-barrel-imports.py`, `keys.ts` foi apagado (item 7) e a linha dele já não estava em
   `structure-upstream.txt` (item 8). Linhas de CHANGELOG no `[Unreleased]` (a de `getDefinition` em `### Changed`).
 - Pacote inteiro depois da integração: `tests 1411 / pass 1409 / fail 0 / skipped 2`.
-- Ficam com o dono: U09E-010 (`normalizeAppleTerminalInput` sem uso; remover apaga 4 testes) e o risco de
-  `getDefinition` lançar para extensão de terceiros. O código nativo não foi compilado (macOS e Windows não
+- Ficam com o dono: o risco de
+  `getDefinition` lançar para extensão de terceiros. (U09E-010, `normalizeAppleTerminalInput` sem uso, foi decidida
+  pelo dono em 2026-12-08: removida com os 4 testes; entradas já cobertas caso a caso pelos testes de
+  `normalizeNativeShiftEnterInput`.) O código nativo não foi compilado (macOS e Windows não
   verificados).

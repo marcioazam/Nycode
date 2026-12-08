@@ -261,6 +261,7 @@ tui.editor.deleteToLineEnd|Apagar até o fim da linha
 tui.editor.yank|Colar o texto apagado
 tui.editor.yankPop|Alternar o texto apagado colado
 tui.editor.undo|Desfazer
+tui.editor.insertSpace|Inserir espaço
 tui.input.newLine|Nova linha
 tui.input.submit|Enviar
 tui.input.tab|Completar (Tab)
@@ -336,6 +337,9 @@ app.models.clearAll|Modelos: limpar todos
 app.models.toggleProvider|Modelos: alternar o provedor
 app.models.reorderUp|Modelos: mover para cima
 app.models.reorderDown|Modelos: mover para baixo
+app.extensionDialog.up|Diálogo de extensão: item anterior
+app.extensionDialog.down|Diálogo de extensão: próximo item
+app.extensionDialog.confirm|Diálogo de extensão: confirmar
 app.bg.detach|Desanexar da sessão em segundo plano`;
 
 export const ACTION_LABELS: Record<string, string> = {

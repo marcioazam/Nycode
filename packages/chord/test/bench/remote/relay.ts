@@ -17,6 +17,7 @@ import { arr, hostKind, int, local, method, obj, remote, str } from "../../../sr
 import { defineDocument } from "../../../src/documents/index.ts";
 import { createHost, defineFacet, type Host } from "../../../src/host/index.ts";
 import { type IpcPort, ipcLink, type Link, memoryLinkPair, webSocketLink } from "../../../src/link/index.ts";
+import { deadline, within } from "../until.ts";
 
 type P = { kind: "owner" } | { kind: "server" } | { kind: "worker"; session: string };
 
@@ -222,7 +223,7 @@ async function webSocketTab(on: Host<P>) {
 	const { port } = wss.address() as AddressInfo;
 	const host = await tab(webSocketLink(new WebSocket(`ws://127.0.0.1:${port}`)));
 	const close = () => new Promise((resolve) => wss.close(resolve));
-	return { tab: host, link: await accepted.promise, close };
+	return { tab: host, link: await within(accepted.promise, "the loopback WebSocket accepted"), close };
 }
 
 /** A worker with `entries` served directly to a tab over one memory link (no relay), the worker's end counted. */
@@ -273,7 +274,10 @@ async function commits(holder: Host<P>, session: string, tabLink: Counted, worke
 			frame = resolve;
 		});
 		const start = performance.now();
-		await Promise.all([view.stream(" tok", context), arrived]);
+		await Promise.all([
+			view.stream(" tok", context),
+			within(arrived, "the commit's frame through the relay", 30_000),
+		]);
 		total += performance.now() - start;
 	}
 	await watch.stop();
@@ -471,7 +475,9 @@ async function throttled(topology: "direct" | "relayed", pause: Pause): Promise<
 	void getting.then(() => {
 		bound = true;
 	});
+	const boundInTime = deadline("the tab's view bound through the throttle", 30_000);
 	while (!bound) {
+		boundInTime();
 		throttle!.step(STEP);
 		await settle();
 	}
@@ -495,7 +501,11 @@ async function throttled(topology: "direct" | "relayed", pause: Pause): Promise<
 		await settle();
 	};
 	for (let i = 0; i < 2000 / STEP; i++) await step(true, "outside");
-	while (!caughtUp()) await step(false, "outside");
+	const caughtUpInTime = deadline("the tab caught up after the first streaming", 60_000);
+	while (!caughtUp()) {
+		caughtUpInTime();
+		await step(false, "outside");
+	}
 	const heap0 = await settledHeap();
 	throttle!.stalled = pause.kind === "stall";
 	for (let i = 0; i < (pause.seconds * 1000) / STEP; i++) await step(true, "during");
@@ -571,7 +581,7 @@ async function calls(): Promise<void> {
 		done = true;
 	});
 	const during = await latencies(() => done, 100_000);
-	await burst;
+	await within(burst, "the 10,000 relayed calls", 120_000);
 	const total = performance.now() - start;
 	print(
 		"Calls through the relay (in-process worker, memory links, N = 256 per link)",

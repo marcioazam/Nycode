@@ -86,4 +86,12 @@ As chaves dos incidentes 1, 2 e 4 já foram enviadas ao provedor. Mascarar daqui
 1. OOM do kernel: houve OOMs globais em 2026-11-28 e 2026-12-02, um deles de um processo com 12 a 14 GB fora do `build.slice`. Atribuir o processo antes de escolher um teto de memória.
 2. Ponto cego da trava de conclusão: código escrito por `bash` (`sed -i`, heredoc) não conta como edição. Comparar o `git status --porcelain` do início e do fim do turno.
 3. Recibo de entrega: 61 de 431 fins de turno que afirmam push, merge ou deploy não têm, no mesmo turno, uma consulta que o prove. Falta separar os casos em que a prova veio do subagente `git-delivery`.
+   Medido de novo em 2026-12-08 (H-040.3), separando o `git-delivery`: 662 sessões em `~/.nycode/agent/sessions`,
+   5.394 turnos, 242 fins de turno com afirmação de push, merge, deploy ou publicação. 174 têm consulta direta no mesmo
+   turno (`gh pr view|checks|merge`, `gh run`, `git push|fetch|ls-remote`, `git-deliver`), 9 têm a prova num resultado
+   do `git-delivery` e 59 não têm prova no turno. Lidos à mão os 15 primeiros dos 59: nenhum é uma entrega nova sem
+   prova; são relatos de estado (o que falta, PRs abertas), negações que o padrão não pegou ("nenhuma PR foi mergeada")
+   ou um merge provado num turno anterior. Decisão: sem trava nova, porque uma regra "afirmou entrega, mostre o recibo
+   no turno" bloquearia esses relatos legítimos. O script da medição é descartável (padrão `CLAIM` e
+   `DIRECT` descritos acima) e não entra no repositório.
 4. Máscara nos resumos: levar o ofuscador aos três caminhos acima, se o dono ligar C7a.

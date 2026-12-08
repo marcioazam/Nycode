@@ -5,6 +5,7 @@
 ### Added
 
 - `Input.mask` renders a secret as one mask character per grapheme; `Editor.onSubmit` receives the raw text with paste markers as a second argument
+- `tui.editor.insertSpace` keybinding (default `shift+space`): the editor's fixed Shift+Space check is now configurable
 - `Input.clear()` empties the value and drops its undo history, so a cleared secret cannot be brought back with undo (extensions audit, finding 08)
 
 ### Changed
@@ -52,6 +53,10 @@
 - Fixed path completion treating `~name` as the home directory
 - Fixed PNG and WebP dimension parsing accepting corrupt headers, and JPEG dimension parsing missing SOF3-SOF15 frames, fill bytes and standalone markers
 - Fixed `stripTerminalSequences` keeping a stray ESC that could join the following text into a new escape sequence
+
+### Removed
+
+- `normalizeAppleTerminalInput`, a one-line wrapper of `normalizeNativeShiftEnterInput` with no caller; its tests' inputs were already covered case by case by the `normalizeNativeShiftEnterInput` tests
 
 ## [2.0.3] - 2026-11-26
 

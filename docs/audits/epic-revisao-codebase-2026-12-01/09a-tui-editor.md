@@ -158,7 +158,7 @@ Antes (1ª execução): 8 erros (todos em `src/editor/editor.ts`). Antes desta e
 
 ## O que não foi feito e por quê
 
-- Teclas fixas `shift+backspace`/`shift+delete`/`shift+space` em `editor.ts:421,425,560`: corrigir exige defaults ou id novo em `keyboard/keybindings.ts` (fora do escopo, lane T5) e muda config pública; proposto em Ripples.
+- Teclas fixas `shift+backspace`/`shift+delete`/`shift+space` em `editor.ts`: **corrigido (decisão do dono, 2026-12-08)** — `shift+backspace`/`shift+delete` já eram padrões configuráveis de `tui.editor.deleteChar{Backward,Forward}`; o `shift+space` virou o id novo `tui.editor.insertSpace` (padrão `shift+space`) e o editor passou a usar `kb.matches` (testes `test/editor/editor-insert-space-keybinding.test.ts`).
 - Regra de fim de paste compartilhada com `terminal/stdin-buffer.ts`: fora do escopo; proposto em Ripples. Resíduo de U09A-001 sem efeito de segurança hoje.
 - Testes de propriedade: só candidatos listados; o brief não pede escrevê-los.
 - Mantidos de propósito: `createTestTUI` duplicado em `text/editor-paste-wrap-regressions.test.ts` (tem a variante legacy/kitty), `return result as T` em `withUndoGroup` (seam K16), guardas redundantes de provedor no autocomplete (valor baixo).
