@@ -6,9 +6,9 @@ import type { SettingsScope } from "./storage/settings-storage.ts";
 
 export interface SettingsKeyWarning {
 	scope: SettingsScope;
-	path?: string;
+	path?: string | undefined;
 	key: string;
-	suggestion?: string;
+	suggestion?: string | undefined;
 	message: string;
 }
 
@@ -76,15 +76,15 @@ function levenshtein(a: string, b: string): number {
 	const n = b.length;
 	const dp: number[] = Array.from({ length: n + 1 }, (_, j) => j);
 	for (let i = 1; i <= m; i++) {
-		let prev = dp[0];
+		let prev = dp[0] ?? 0;
 		dp[0] = i;
 		for (let j = 1; j <= n; j++) {
-			const temp = dp[j];
-			dp[j] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[j], dp[j - 1]);
+			const temp = dp[j] ?? 0;
+			dp[j] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, temp, dp[j - 1] ?? 0);
 			prev = temp;
 		}
 	}
-	return dp[n];
+	return dp[n] ?? 0;
 }
 
 function closestKey(key: string, candidates: readonly string[]): string | undefined {
@@ -204,8 +204,8 @@ function sourceOf(opts: {
 	key: string;
 	global: Record<string, unknown>;
 	project: Record<string, unknown>;
-	globalPath?: string;
-	projectPath?: string;
+	globalPath?: string | undefined;
+	projectPath?: string | undefined;
 	envVar?: string;
 	env: Env;
 	cliFlag?: string;

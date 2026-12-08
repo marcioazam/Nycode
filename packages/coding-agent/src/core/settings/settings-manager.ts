@@ -161,6 +161,11 @@ export class SettingsManager {
 		return this.#store.drainErrors();
 	}
 
+	/** Unknown-key warnings from the last load, with a typo suggestion; they never block reading or writing. */
+	drainWarnings(): SettingsError[] {
+		return this.#store.drainWarnings();
+	}
+
 	getLastChangelogVersion(): string | undefined {
 		return this.#store.settings.lastChangelogVersion;
 	}

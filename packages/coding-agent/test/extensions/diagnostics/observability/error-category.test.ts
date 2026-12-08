@@ -83,7 +83,12 @@ describe("error category classifiers", () => {
 
 	it("records only permission denials and engine errors", () => {
 		const events: unknown[][] = [];
-		const trilha = { evento: (...a: unknown[]) => (events.push(a), { spanId: `sp${events.length}` }) };
+		const trilha = {
+			evento: (...a: unknown[]) => {
+				events.push(a);
+				return { spanId: `sp${events.length}` };
+			},
+		};
 		const denied = { fonte: "permissions", tipo: "deny", sev: 13, msg: "bash (legacy)" } as { spanId?: string } & {
 			fonte: string;
 			tipo: string;

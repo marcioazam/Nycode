@@ -79,6 +79,9 @@ describe("settings unknown-key warnings", () => {
 
 		const sm = SettingsManager.create(cwd, agentDir, { projectTrusted: true });
 		expect(sm.getNycodeSettings().editorMode).toBe("vim");
+		const probe = SettingsManager.create(cwd, agentDir, { projectTrusted: true });
+		// Not a load error: writers (claude-compat /config, package commands) refuse a file with load errors.
+		expect(probe.drainErrors()).toEqual([]);
 		const messages = collectSettingsDiagnostics(sm).map((d) => `${d.type}:${d.message}`);
 		expect(messages.some((m) => m.startsWith("warning:") && m.includes('Unknown setting "defaultModl"'))).toBe(true);
 		expect(messages.some((m) => m.includes('Unknown setting "unknownProjectKey"'))).toBe(true);

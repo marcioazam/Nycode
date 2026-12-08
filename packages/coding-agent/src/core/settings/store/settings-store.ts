@@ -105,6 +105,8 @@ export class SettingsStore {
 	private projectLoadError: Error | null;
 	private writeQueue: Promise<void> = Promise.resolve();
 	private errors: SettingsError[] = [];
+	/** Unknown keys: reported as warnings, never as load errors (a load error makes writers refuse the file). */
+	private warnings: SettingsError[] = [];
 
 	private constructor(storage: SettingsStorage, projectTrusted: boolean, paths: SettingsPaths) {
 		this.storage = storage;
@@ -129,7 +131,7 @@ export class SettingsStore {
 			const loaded = scope === "global" ? globalLoad : projectLoad;
 			if (loaded.error) continue;
 			for (const warning of validateSettingsKeys(loaded.settings as Record<string, unknown>, scope, paths[scope])) {
-				this.recordError(scope, new Error(warning.message));
+				this.warnings.push(toSettingsError(scope, new Error(warning.message), paths[scope]));
 			}
 		}
 		this.settings = mergeEffectiveSettings(this.global, this.project);
@@ -232,6 +234,12 @@ export class SettingsStore {
 	drainErrors(): SettingsError[] {
 		const drained = this.errors;
 		this.errors = [];
+		return drained;
+	}
+
+	drainWarnings(): SettingsError[] {
+		const drained = this.warnings;
+		this.warnings = [];
 		return drained;
 	}
 
