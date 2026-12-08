@@ -230,9 +230,9 @@ Nycode is a fork of the pi coding agent. Everything that used to sit outside the
 
 **Context and cost**
 
-- `context-imports`: `@file` imports in instruction files
+- `compaction-controls`: `/contexto`: per-session compaction limit
+- `context-file-imports`: `@file` imports in instruction files
 - `context-usage`: `/context`: what fills the context window
-- `contexto`: `/contexto`: per-session compaction limit
 - `docs-pointer`: Replaces the docs section of the system prompt with a one-line pointer
 - `effort-sandwich`: High reasoning effort only in the first turns of a headless run
 - `headless-lean`: Leaner prompts and fewer dead ends in `nycode -p` and JSON mode
@@ -251,44 +251,44 @@ Nycode is a fork of the pi coding agent. Everything that used to sit outside the
 - `antigravity-acp`: Antigravity models through the Agent Client Protocol
 - `devin`: Devin subscription models through the local Devin CLI sign-in
 - `fallback-chains`: Virtual models with fallback chains and per-provider concurrency
+- `gpt-base-prompt`: A base prompt written for GPT models (experimental)
 - `llama`: Local models through llama.cpp and Hugging Face downloads
 - `model-identity`: Tells the model which provider and id it runs as (experimental)
-- `model-prompt`: A base prompt written for GPT models (experimental)
-- `thinking`: Reasoning effort raised by keywords in the prompt
-- `travar-modelos`: `/travar-modelos`: locks the session to chosen models and efforts
+- `model-lock`: `/travar-modelos`: locks the session to chosen models and efforts
+- `ultrathink-keyword`: Reasoning effort raised by keywords in the prompt
 
 **Claude Code compatibility**
 
+- `claude-commands`: Custom slash commands from `commands/`
 - `claude-compat`: `/clear`, `/reset` and `/compat`
+- `claude-hooks`: Hooks from `settings.json` (PreToolUse, PostToolUse, Stop and others)
 - `claude-rules`: Path-scoped rules from `.claude/rules/`
-- `commands`: Custom slash commands from `commands/`
-- `hooks`: Hooks from `settings.json` (PreToolUse, PostToolUse, Stop and others)
+- `claude-skills`: Skills from `skills/`
 - `output-styles`: Output styles
 - `settings-flags`: `--settings` and `--setting-sources` flags
-- `skills-compat`: Skills from `skills/`
 
 **Terminal UI**
 
 - `chat-margin`: Every chat block keeps the text margin
 - `code-blocks`: Tinted code blocks with a clickable copy button
-- `comandos`: Portuguese `/` palette, `?` panel and `/atalhos`
+- `command-palette`: Portuguese `/` palette, `?` panel and `/atalhos`
 - `dev-commands`: `/copy-code` and `/keybindings`
-- `folha`: Portuguese confirmations and sheet views of `/context`, `/memory`, `/agents`, `/hooks`
 - `footer`: Footer with the extensions' status only
-- `hook-msgs`: Compact hook status lines
+- `hook-message-view`: Compact hook status lines
 - `image-open`: Click an image in the transcript to open it
 - `notify`: End-of-turn notification, bell and title
+- `queued-messages`: Queued-message view for steering and follow-ups
 - `session-title`: Automatic session titles
+- `sheet-dialogs`: Portuguese confirmations and sheet views of `/context`, `/memory`, `/agents`, `/hooks`
 - `status-line`: The `calm` status line (HUD) and custom status-line commands
 - `sticky-prompt`: The last user message stays pinned above the transcript
+- `transcript-rendering`: Tool cards, header wordmark, motion and compact views
 - `ui`: `/diff`, `/rename`, editor, history and handoff
-- `ui-visual`: Tool cards, header wordmark, motion and compact views
-- `up-dequeue`: Queued-message view for steering and follow-ups
 
 **Diagnostics**
 
-- `diagnostico`: `/diagnostico`: records notifications, console output and external events
-- `processos`: `/ps`: the session's process tree with memory use
+- `diagnostics`: `/diagnostico`: records notifications, console output and external events
+- `process-tree`: `/ps`: the session's process tree with memory use
 <!-- /readme:extensions -->
 
 </details>
