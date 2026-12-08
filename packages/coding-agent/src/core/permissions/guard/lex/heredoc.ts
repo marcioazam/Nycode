@@ -102,33 +102,20 @@ function headAt(cmd: string, i: number): RegExpExecArray | null {
 	return HEREDOC_HEAD_RE.exec(cmd);
 }
 
-/** Positions of `$( )` and backticks in an unquoted heredoc: the shell runs those, the rest of the body is text. */
+/**
+ * Positions of `$( )` and backticks in an unquoted heredoc: the shell runs those, the rest of the body is text.
+ * Quotes are literal in a heredoc body (`'$(cmd)'` still runs `cmd`); only a backslash escapes.
+ */
 function substKeep(cmd: string, start: number, end: number): Set<number> {
 	const keep = new Set<number>();
 	let i = start;
-	let quote = "";
 	const mark = (from: number, to: number): void => {
 		for (let k = from; k <= to; k++) keep.add(k);
 	};
 	while (i < end) {
 		const c = cmd.charAt(i);
-		if (quote === "'") {
-			if (c === "'") quote = "";
-			i++;
-			continue;
-		}
 		if (c === "\\") {
 			i += 2;
-			continue;
-		}
-		if (c === "'") {
-			quote = "'";
-			i++;
-			continue;
-		}
-		if (c === '"') {
-			quote = quote === '"' ? "" : '"';
-			i++;
 			continue;
 		}
 		if (c === "`") {
@@ -224,7 +211,11 @@ export function maskText(cmd: string): string {
 	for (let i = 0; i < out.length; i++) {
 		const c = at(out, i);
 		if (quote) {
-			if (c === quote && (quote === "'" || at(out, i - 1) !== "\\")) quote = "";
+			// Inside double quotes a backslash escapes the next character (`\"` and `\\`): mask both.
+			if (quote === '"' && c === "\\") {
+				out[i] = "x";
+				if (i + 1 < out.length) out[++i] = "x";
+			} else if (c === quote) quote = "";
 			else out[i] = "x";
 		} else if (c === "'" || c === '"') {
 			quote = c;

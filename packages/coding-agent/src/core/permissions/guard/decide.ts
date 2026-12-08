@@ -179,7 +179,8 @@ const ALL_PATH_WRITE_CMDS = new Set([
 
 function escapesToMain(rawTarget: string, baseCwd: string, mainRoot: string, worktreeRoot: string): boolean {
 	const cleaned = rawTarget.trim().replace(/^['"]|['"]$/g, "");
-	if (!cleaned || cleaned === "-" || cleaned.startsWith("$")) return false;
+	// A `-` target is a file named `-` (`> -`); callers drop stdio `-` operands (`cd -`, flags) before calling.
+	if (!cleaned || cleaned.startsWith("$")) return false;
 	const abs = canonicalOrNearest(path.resolve(baseCwd, cleaned));
 	return isWithinDir(abs, mainRoot) && !isWithinDir(abs, worktreeRoot);
 }
@@ -190,8 +191,20 @@ function escapesToMain(rawTarget: string, baseCwd: string, mainRoot: string, wor
  * `isWithinDir(abs, mainRoot) && !isWithinDir(abs, worktreeRoot)` so nested worktrees inside
  * `mainRoot` never false-positive while relative/flag/redirect escapes are all blocked.
  */
-function shellEscapesWorktree(cmd: string, cwd: string, worktreeRoot: string, mainRoot: string): boolean {
+function shellEscapesWorktree(
+	cmd: string,
+	cwd: string,
+	worktreeRoot: string,
+	mainRoot: string,
+): "deny" | "ask" | undefined {
 	let curCwd = canonicalOrNearest(cwd);
+	// A `$VAR` redirect target written from a cwd inside main may land in main: its value is unknown here.
+	let unknownTarget = false;
+	const noteUnknown = (target: string) => {
+		if (/^['"]?\$/.test(target) && isWithinDir(curCwd, mainRoot) && !isWithinDir(curCwd, worktreeRoot)) {
+			unknownTarget = true;
+		}
+	};
 	const parsedSegments = segments(tokenize(joinContinuations(cmd)));
 
 	for (const [rawArgv] of parsedSegments) {
@@ -201,7 +214,8 @@ function shellEscapesWorktree(cmd: string, cwd: string, worktreeRoot: string, ma
 			const tok = at(rawArgv, i);
 			if (REDIRECT_OUT_TOKENS.has(tok)) {
 				const target = rawArgv[i + 1];
-				if (target && escapesToMain(target, curCwd, mainRoot, worktreeRoot)) return true;
+				if (target && escapesToMain(target, curCwd, mainRoot, worktreeRoot)) return "deny";
+				if (target) noteUnknown(target);
 				i++;
 				continue;
 			}
@@ -209,7 +223,8 @@ function shellEscapesWorktree(cmd: string, cwd: string, worktreeRoot: string, ma
 			if (attached && !tok.includes("=")) {
 				const attachedTarget = attached[1];
 				if (attachedTarget === undefined) throw new Error("redirect match without target");
-				if (escapesToMain(attachedTarget, curCwd, mainRoot, worktreeRoot)) return true;
+				if (escapesToMain(attachedTarget, curCwd, mainRoot, worktreeRoot)) return "deny";
+				noteUnknown(attachedTarget);
 				continue;
 			}
 			argv.push(tok);
@@ -228,7 +243,7 @@ function shellEscapesWorktree(cmd: string, cwd: string, worktreeRoot: string, ma
 			if (eq > 0 && /^[A-Za-z_]\w*$/.test(tok.slice(0, eq))) {
 				const key = tok.slice(0, eq);
 				const val = tok.slice(eq + 1);
-				if (ENV_WORKTREE_KEYS.has(key) && escapesToMain(val, curCwd, mainRoot, worktreeRoot)) return true;
+				if (ENV_WORKTREE_KEYS.has(key) && escapesToMain(val, curCwd, mainRoot, worktreeRoot)) return "deny";
 				idx++;
 				continue;
 			}
@@ -257,7 +272,7 @@ function shellEscapesWorktree(cmd: string, cwd: string, worktreeRoot: string, ma
 				break;
 			}
 			if (target && target !== "-") {
-				if (escapesToMain(target, curCwd, mainRoot, worktreeRoot)) return true;
+				if (escapesToMain(target, curCwd, mainRoot, worktreeRoot)) return "deny";
 				curCwd = canonicalOrNearest(path.resolve(curCwd, target.replace(/^['"]|['"]$/g, "")));
 			}
 			continue;
@@ -269,13 +284,13 @@ function shellEscapesWorktree(cmd: string, cwd: string, worktreeRoot: string, ma
 				const a = at(args, i);
 				if (a === "-C" || a === "--git-dir" || a === "--work-tree") {
 					const target = args[++i];
-					if (target && escapesToMain(target, curCwd, mainRoot, worktreeRoot)) return true;
+					if (target && escapesToMain(target, curCwd, mainRoot, worktreeRoot)) return "deny";
 				} else if (a.startsWith("-C") && a.length > 2) {
-					if (escapesToMain(a.slice(2), curCwd, mainRoot, worktreeRoot)) return true;
+					if (escapesToMain(a.slice(2), curCwd, mainRoot, worktreeRoot)) return "deny";
 				} else if (a.startsWith("--git-dir=")) {
-					if (escapesToMain(a.slice("--git-dir=".length), curCwd, mainRoot, worktreeRoot)) return true;
+					if (escapesToMain(a.slice("--git-dir=".length), curCwd, mainRoot, worktreeRoot)) return "deny";
 				} else if (a.startsWith("--work-tree=")) {
-					if (escapesToMain(a.slice("--work-tree=".length), curCwd, mainRoot, worktreeRoot)) return true;
+					if (escapesToMain(a.slice("--work-tree=".length), curCwd, mainRoot, worktreeRoot)) return "deny";
 				}
 			}
 			continue;
@@ -284,7 +299,7 @@ function shellEscapesWorktree(cmd: string, cwd: string, worktreeRoot: string, ma
 		// 5. Direct mutating file commands targeting paths inside mainRoot outside worktreeRoot.
 		if (cmdName === "dd") {
 			for (const a of args) {
-				if (a.startsWith("of=") && escapesToMain(a.slice(3), curCwd, mainRoot, worktreeRoot)) return true;
+				if (a.startsWith("of=") && escapesToMain(a.slice(3), curCwd, mainRoot, worktreeRoot)) return "deny";
 			}
 			continue;
 		}
@@ -299,18 +314,18 @@ function shellEscapesWorktree(cmd: string, cwd: string, worktreeRoot: string, ma
 				}
 				if (!afterDoubleDash && (a === "-t" || /^-(?:target-directory|destination)$/i.test(a))) {
 					const target = args[++i];
-					if (target && escapesToMain(target, curCwd, mainRoot, worktreeRoot)) return true;
+					if (target && escapesToMain(target, curCwd, mainRoot, worktreeRoot)) return "deny";
 					continue;
 				}
 				if (!afterDoubleDash && a.startsWith("--target-directory=")) {
-					if (escapesToMain(a.slice("--target-directory=".length), curCwd, mainRoot, worktreeRoot)) return true;
+					if (escapesToMain(a.slice("--target-directory=".length), curCwd, mainRoot, worktreeRoot)) return "deny";
 					continue;
 				}
 				if (!afterDoubleDash && a.startsWith("-")) continue;
 				positionals.push(a);
 			}
 			const dest = positionals.at(-1);
-			if (dest && escapesToMain(dest, curCwd, mainRoot, worktreeRoot)) return true;
+			if (dest && escapesToMain(dest, curCwd, mainRoot, worktreeRoot)) return "deny";
 			continue;
 		}
 		if (cmdName === "sed") {
@@ -319,30 +334,31 @@ function shellEscapesWorktree(cmd: string, cwd: string, worktreeRoot: string, ma
 			);
 			if (inPlace) {
 				for (const a of args) {
-					if (!a.startsWith("-") && escapesToMain(a, curCwd, mainRoot, worktreeRoot)) return true;
+					if (!a.startsWith("-") && escapesToMain(a, curCwd, mainRoot, worktreeRoot)) return "deny";
 				}
 			}
 			continue;
 		}
 		if (ALL_PATH_WRITE_CMDS.has(cmdName)) {
 			for (const a of args) {
-				if (!a.startsWith("-") && escapesToMain(a, curCwd, mainRoot, worktreeRoot)) return true;
+				if (!a.startsWith("-") && escapesToMain(a, curCwd, mainRoot, worktreeRoot)) return "deny";
 			}
 		}
 	}
 
-	return false;
+	return unknownTarget ? "ask" : undefined;
 }
 
 /**
  * Enforce `isolation: worktree` confinement when `NYCODE_WORKTREE_ROOT` and `NYCODE_MAIN_REPO_ROOT`
- * are both set and distinct: block edits and shell commands targeting the main checkout outside the worktree.
+ * are both set and distinct: block edits and shell commands targeting the main checkout outside the worktree, and
+ * ask for a `$VAR` redirect written from a cwd inside main.
  */
 function checkWorktreeEscape(
 	call: GuardCall,
 	cwd: string,
 	env: Record<string, string | undefined> = process.env,
-): Extract<GuardVerdict, { kind: "deny" }> | undefined {
+): Extract<GuardVerdict, { kind: "deny" | "ask" }> | undefined {
 	const wtRaw = env.NYCODE_WORKTREE_ROOT?.trim();
 	const mainRaw = env.NYCODE_MAIN_REPO_ROOT?.trim();
 	if (!wtRaw || !mainRaw) return undefined;
@@ -366,10 +382,17 @@ function checkWorktreeEscape(
 	if (call.tool === "Bash" || call.tool === "PowerShell" || (call.tool === "run" && call.input.action === "start")) {
 		const cmd = text(call.input.command);
 		if (!cmd) return undefined;
-		if (shellEscapesWorktree(cmd, cwd, worktreeRoot, mainRoot)) {
+		const shellEscape = shellEscapesWorktree(cmd, cwd, worktreeRoot, mainRoot);
+		if (shellEscape === "deny") {
 			return {
 				kind: "deny",
 				reason: `Bloqueado pelo guard: subagente isolado em worktree não pode executar comandos no checkout principal (${mainRoot})`,
+			};
+		}
+		if (shellEscape === "ask") {
+			return {
+				kind: "ask",
+				reason: `Confirmação necessária: redirecionamento para variável com a pasta atual no checkout principal (${mainRoot})`,
 			};
 		}
 	}
@@ -380,10 +403,10 @@ function checkWorktreeEscape(
 export function evaluateNativeGuard(call: GuardCall): NativeGuardEvaluation {
 	const cwd = call.cwd || process.cwd();
 	const project = call.project || cwd;
-	const worktreeDeny = checkWorktreeEscape(call, cwd);
-	if (worktreeDeny) {
-		return { nativeDeny: worktreeDeny.reason, nativeAsks: [], modeVerdict: worktreeDeny };
-	}
+	const worktree = checkWorktreeEscape(call, cwd);
+	// Worktree confinement answers before modes and bypass: neither waives it.
+	if (worktree?.kind === "deny") return { nativeDeny: worktree.reason, nativeAsks: [], modeVerdict: worktree };
+	if (worktree) return { nativeAsks: [worktree.reason], modeVerdict: worktree };
 	const found = findings(call, cwd, project);
 	if (found === undefined) return { nativeAsks: [], modeVerdict: { kind: "allow" } };
 	if (!Array.isArray(found)) {
