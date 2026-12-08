@@ -289,6 +289,52 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 		return content === event.content ? own : { content };
 	});
 
+	// PostToolBatch: fires once at turn_end after the turn's batch of tool calls finished, with every call's name and
+	// error state; zero overhead when unconfigured. Feedback lands as one hidden custom message after the batch.
+	nycode.on("turn_end", async (event, ctx) => {
+		if (event.toolResults.length === 0) return undefined;
+		const matchers = getConfig().PostToolBatch;
+		if (!matchers || matchers.length === 0) return undefined;
+		const names = new Set<string>();
+		const tools = event.toolResults.map((result) => {
+			const translated = mcpAliases.get(result.toolName) ?? claudeToolName(result.toolName);
+			names.add(result.toolName);
+			if (translated) names.add(translated);
+			return {
+				tool_use_id: result.toolCallId,
+				tool_name: translated ?? result.toolName,
+				nycode_tool_name: result.toolName,
+				is_error: result.isError,
+			};
+		});
+		const commands = matchingCommands(matchers, [...names]);
+		if (commands.length === 0) return undefined;
+		const payload = {
+			hook_event_name: "PostToolBatch",
+			turn_index: event.turnIndex,
+			tool_count: tools.length,
+			error_count: tools.filter((item) => item.is_error).length,
+			tools,
+		};
+		const run = boundRunner(ctx);
+		const results = await Promise.all(commands.map((command) => run(command, payload, timeoutMs(command))));
+		surfaceSystemMessages(results, hookSink(ctx, "PostToolBatch"));
+		stopRun(ctx, continueFalseReason(results));
+		const feedback = results.flatMap((result) => postToolFeedback(result, "PostToolBatch", false));
+		if (feedback.length === 0) return undefined;
+		return {
+			entries: [
+				...event.entries,
+				{
+					type: "custom_message",
+					customType: "hook-post-tool-batch",
+					content: feedback.join("\n"),
+					display: false,
+				},
+			],
+		};
+	});
+
 	// Claude's PreToolUse for Bash, extended to a command the user runs directly with the
 	// `!`/`!!` prefix. Nycode fires user_bash before executing it, and the model never sees it,
 	// so without this a guard that blocks `git push -f` from the model would not stop the
