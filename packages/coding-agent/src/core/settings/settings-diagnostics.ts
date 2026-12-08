@@ -2,10 +2,15 @@ import type { AgentSessionRuntimeDiagnostic } from "../agent-session/agent-sessi
 import type { SettingsManager } from "./settings-manager.ts";
 
 export function collectSettingsDiagnostics(settingsManager: SettingsManager): AgentSessionRuntimeDiagnostic[] {
-	return settingsManager.drainErrors().map(({ scope, path, error }) => ({
-		type: "warning",
+	const errors = settingsManager.drainErrors().map(({ scope, path, error }) => ({
+		type: "warning" as const,
 		message: path ? `Invalid settings file ${path}: ${error.message}` : `Invalid ${scope} settings: ${error.message}`,
 	}));
+	const unknownKeys = settingsManager.drainWarnings().map(({ scope, path, error }) => ({
+		type: "warning" as const,
+		message: `${path ?? `${scope} settings`}: ${error.message}`,
+	}));
+	return [...errors, ...unknownKeys];
 }
 
 /**

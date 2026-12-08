@@ -411,6 +411,13 @@ describe("parseArgs", () => {
 		});
 	});
 
+	describe("--stats flag", () => {
+		test("parses --stats and leaves it unset by default", () => {
+			expect(parseArgs(["--stats", "-p", "hi"]).stats).toBe(true);
+			expect(parseArgs(["-p", "hi"]).stats).toBeUndefined();
+		});
+	});
+
 	describe("--tui-mode flag", () => {
 		test.each(["regular", "fullscreen"] as const)("parses %s mode", (mode) => {
 			const result = parseArgs(["--tui-mode", mode]);

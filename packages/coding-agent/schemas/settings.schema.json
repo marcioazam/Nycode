@@ -2296,6 +2296,20 @@
               "description": "Custom endpoint URL for the configured web search provider (for example SearXNG)."
             }
           }
+        },
+        "allowedDomains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Domains (subdomains included) web_fetch and web_search may contact. Global or managed settings only; unset means no allowlist, [] denies every host. NYCODE_WEB_ALLOWED_DOMAINS adds a layer that must also allow the host."
+        },
+        "blockedDomains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Domains (subdomains included) web_fetch and web_search refuse before any DNS lookup; wins over allowedDomains. Global or managed settings only, unioned with NYCODE_WEB_BLOCKED_DOMAINS."
         }
       }
     },

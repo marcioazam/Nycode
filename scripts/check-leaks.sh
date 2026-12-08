@@ -12,13 +12,14 @@ CFG="$ROOT/.gitleaks.toml"
 IDFILE=${NYCODE_IDENTIFIERS:-$HOME/.config/nycode/identifiers}
 # Path regexes trufflehog must skip (it has no allowlist): fixtures, the known fake AWS key test and the
 # fake user:pass URL and PEM fixtures of the p2, bug-report, redaction, web_fetch guard, SSE fault-injection, OTLP
-# export, Azure base-URL, proxy-policy, Kimi host-override and Node proxy-URL tests (same files as the .gitleaks.toml allowlists).
+# export, Azure base-URL, proxy-policy, config-explain redaction, Kimi host-override and Node proxy-URL tests (same files as the .gitleaks.toml allowlists).
 TH_EXCL=$(mktemp)
 trap 'rm -rf "$TH_EXCL" "${TMPD:-}"' EXIT
 printf '%s\n' 'scripts/fixtures/leak/' '(^|/)\.git/' '(^|/)node_modules/' \
   'apps/p2/test/p2/(runtime/(logs|fetch)|tui/tui|tui/launcher/tui-actions)\.test\.ts$' \
   'apps/p3-windows/[^/]+/NycodeOriginTests\.cs$' \
   'packages/coding-agent/test/core/bug-report/bug-report\.test\.ts$' \
+  'packages/coding-agent/test/core/settings/settings-explain\.test\.ts$' \
   'packages/ai/test/telemetry/sanitize-error\.test\.ts$' 'packages/coding-agent/test/extensions/web/web-fetch-guards\.test\.ts$' \
   'packages/ai/test/api/nycode/http-sse-fault-injection\.test\.ts$' \
   'packages/ai/test/api/azure/azure-openai-base-url\.test\.ts$' 'packages/coding-agent/test/core/http/http-proxy-policy\.test\.ts$' \

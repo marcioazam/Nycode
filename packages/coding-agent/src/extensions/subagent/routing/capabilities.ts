@@ -18,7 +18,7 @@ const strings = (value: unknown): string[] | undefined =>
 		: undefined;
 
 /** Does the agent's grant `entry` (an exact name or a `prefix*` pattern) cover the requested name? */
-const covers = (entry: string, name: string): boolean =>
+export const covers = (entry: string, name: string): boolean =>
 	entry.endsWith("*") ? fold(name).startsWith(fold(entry.slice(0, -1))) : fold(entry) === fold(name);
 
 export interface Narrowed {

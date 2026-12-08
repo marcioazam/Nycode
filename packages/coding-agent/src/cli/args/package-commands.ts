@@ -47,13 +47,15 @@ export function getPackageCommandUsage(command: PackageCommand): string {
 	}
 }
 
-export const CONFIG_COMMAND_USAGE = `${APP_NAME} config [-l] [--approve|--no-approve]`;
+export const CONFIG_COMMAND_USAGE = `${APP_NAME} config [explain [--json]] [-l] [--approve|--no-approve]`;
 
 export function printConfigCommandHelp(): void {
 	console.log(`${chalk.bold("Usage:")}
   ${CONFIG_COMMAND_USAGE}
 
-Open the resource configuration TUI to enable or disable package resources.
+Open the resource configuration TUI to enable or disable package resources,
+or run "${APP_NAME} config explain [--json]" to inspect effective settings,
+their source (default/global/project/env/cli), and config warnings.
 Without -l, starts in global settings (~/${CONFIG_DIR_NAME}/agent/settings.json).
 Press Tab in the TUI to switch between global and project-local modes.
 
@@ -61,6 +63,8 @@ Options:
   -l, --local       Edit project overrides (${CONFIG_DIR_NAME}/settings.json)
   -a, --approve     Trust project-local files for this command with -l
   -na, --no-approve Ignore project-local files for this command with -l
+  explain           Show effective settings, their source, and unknown-key warnings (read-only)
+  --json            Emit JSON output (with "config explain")
 `);
 }
 

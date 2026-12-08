@@ -49,6 +49,7 @@ Nycode resolves `@path` from the current working directory. The working director
 | `--mode json` | Run the supplied prompts, write JSONL events to stdout, then exit |
 | `--mode rpc` | Read JSONL commands from stdin and write responses and events to stdout until shutdown |
 | `--mode acp` | Serve the [Agent Client Protocol](https://agentclientprotocol.com) on stdin/stdout for editors such as Zed until stdin closes. Supported: `initialize`, `session/new` (absolute `cwd`), `session/prompt` (text, image, resource and resource_link blocks; message, thought and tool-call updates) and `session/cancel`; stdio and HTTP MCP servers sent in `session/new` join the session next to `mcp.json`. Not offered: `session/load`, SSE MCP servers and client file/terminal bridges |
+| `--stats` | In text print mode, write one summary line (tokens, cache, cost, turns) to stderr after the run; stdout keeps only the answer |
 | `--export <input> [output]` | Export a session file to HTML and exit; derive the destination when `output` is omitted |
 
 RPC mode rejects `@file` arguments. JSON and RPC modes reserve stdout for protocol records. See [JSON Event Stream](json.md) and [RPC Protocol](rpc.md).
@@ -282,6 +283,7 @@ See [Nycode Packages](packages.md) for source formats, filtering, installation, 
 | List configured packages | `nycode list` |
 | Remove a package and its settings entry | `nycode remove <source>` |
 | Configure which package resources load | `nycode config` |
+| Show where each setting comes from and which keys are unknown | `nycode config explain [--json]` |
 
 Add `--local` or `-l` to `install`, `remove`, `uninstall`, or `config` to use project settings instead of global settings.
 

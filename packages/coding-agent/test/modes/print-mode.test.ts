@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { AssistantMessage, ImageContent } from "@nycode/ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SessionShutdownEvent } from "../../src/index.ts";
-import { runPrintMode } from "../../src/modes/print-mode.ts";
+import { formatStatsLine, runPrintMode } from "../../src/modes/print-mode.ts";
 
 type EmitEvent = SessionShutdownEvent;
 
@@ -109,6 +109,42 @@ describe("runPrintMode", () => {
 		expect(session.prompt).toHaveBeenCalledWith("Say done", { images });
 		expect(session.extensionRunner.emit).toHaveBeenCalledTimes(1);
 		expect(session.extensionRunner.emit).toHaveBeenCalledWith({ type: "session_shutdown", reason: "quit" });
+	});
+
+	it("prints the --stats line on stderr in text format only", async () => {
+		const stats = {
+			sessionFile: undefined,
+			sessionId: "s",
+			userMessages: 1,
+			assistantMessages: 2,
+			toolCalls: 3,
+			toolResults: 3,
+			totalMessages: 6,
+			tokens: { input: 10, output: 5, cacheRead: 100, cacheWrite: 7, total: 122 },
+			cost: 0.012345,
+		};
+		const line = "[stats] cost=$0.0123 tokens=122 (in=10 out=5 cache_read=100 cache_write=7) turns=2 tools=3";
+		expect(formatStatsLine(stats)).toBe(line);
+		for (const [options, printed] of [
+			[{ mode: "text", stats: true }, true],
+			[{ mode: "text" }, false],
+			[{ mode: "json", stats: true }, false],
+		] as const) {
+			const runtimeHost = createRuntimeHost(createAssistantMessage({ text: "done" }));
+			Object.assign(runtimeHost.session, { getSessionStats: () => stats });
+			vi.spyOn(process.stdout, "write").mockImplementation(((
+				_chunk: string | Uint8Array,
+				encodingOrCb?: BufferEncoding | ((err?: Error | null) => void),
+				cb?: (err?: Error | null) => void,
+			) => {
+				(typeof encodingOrCb === "function" ? encodingOrCb : cb)?.(null);
+				return true;
+			}) as typeof process.stdout.write);
+			const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+			await runPrintMode(runtimeHost as unknown as Parameters<typeof runPrintMode>[0], options);
+			expect(errorSpy.mock.calls.some((call) => call[0] === line)).toBe(printed);
+			vi.restoreAllMocks();
+		}
 	});
 
 	it("emits session_shutdown in json mode", async () => {

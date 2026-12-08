@@ -11,7 +11,7 @@
 import { closeSync, constants, ftruncateSync, openSync, writeSync } from "node:fs";
 import type { AssistantMessage, ImageContent } from "@nycode/ai";
 import type { AgentSessionRuntime } from "../core/agent-session/agent-session-runtime.ts";
-import type { PromptOptions } from "../core/agent-session/agent-session-types.ts";
+import type { PromptOptions, SessionStats } from "../core/agent-session/agent-session-types.ts";
 import { goalExitCode, goalResultFromMessages } from "../core/goal/result.ts";
 import { flushRawStdout, waitForRawStdoutBackpressure, writeRawStdout } from "../core/lifecycle/output-guard.ts";
 import { createProcessShutdown } from "../core/lifecycle/process-shutdown.ts";
@@ -62,6 +62,14 @@ export interface PrintModeOptions {
 	initialImages?: ImageContent[] | undefined;
 	/** `--output-last-message <file>`: write the final answer's text here; opened before the first turn. */
 	outputLastMessage?: string | undefined;
+	/** `--stats`: one-line token and cost summary on stderr at the end of a text-format run. */
+	stats?: boolean | undefined;
+}
+
+/** The `--stats` line: cost in USD, tokens by kind, assistant turns and tool calls (subagent usage included). */
+export function formatStatsLine(s: SessionStats): string {
+	const t = s.tokens;
+	return `[stats] cost=$${s.cost.toFixed(4)} tokens=${t.total} (in=${t.input} out=${t.output} cache_read=${t.cacheRead} cache_write=${t.cacheWrite}) turns=${s.assistantMessages} tools=${s.toolCalls}`;
 }
 
 /**
@@ -383,6 +391,7 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 			if (isStreamJson) writeRawStdout(`${JSON.stringify({ type: "goal_result", ...goalResult })}\n`);
 		}
 
+		if (options.stats && effectiveFormat === "text") console.error(formatStatsLine(session.getSessionStats()));
 		return exitCode;
 	} catch (error: unknown) {
 		const message = error instanceof Error ? error.message : String(error);

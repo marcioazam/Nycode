@@ -24,6 +24,11 @@ export interface AgentRunRequest {
 	/** Run with the full toolset instead of the read-only hook shape, for
 	 * context: fork skills. */
 	fullTools?: boolean;
+	/** A context: fork skill's `allowed-tools`: the child keeps only these (intersected with the agent's own
+	 * `tools`); an empty list means no tools. */
+	allowedTools?: string[];
+	/** A context: fork skill's `disallowed-tools`, added to the agent's own. */
+	disallowedTools?: string[];
 	/** Aborts the run at the hook's deadline. */
 	signal?: AbortSignal;
 }

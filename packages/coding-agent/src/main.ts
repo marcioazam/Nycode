@@ -721,6 +721,7 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 				initialMessage,
 				initialImages,
 				outputLastMessage: parsed.outputLastMessage,
+				stats: parsed.stats,
 			});
 			stopThemeWatcher();
 			restoreStdout();

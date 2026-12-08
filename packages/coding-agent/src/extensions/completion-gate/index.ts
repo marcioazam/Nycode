@@ -15,13 +15,15 @@
  * `|| true`, `$?`), no failure marker in the output (quality audit 2026-12-01, Q-01). Limits: a check of another file
  * or language still counts, and code changed only through `bash` is not seen. Blocks at most once per turn (a `custom`
  * entry `completion-gate`). Stays out of `subagent` workers, whose orchestrator runs the gate, and of plan mode.
- * `harness.completionGate` (NYCODE_COMPLETION_GATE wins) switches it off. On failure, releases.
+ * It also blocks once when the turn net-added an unconditional skip marker to a test file (test-skips.ts), even after a
+ * passing check. `harness.completionGate` (NYCODE_COMPLETION_GATE wins) switches it off. On failure, releases.
  */
 
 import { tmpdir } from "node:os";
 import { isAbsolute, relative, resolve } from "node:path";
 import type { AgentBeforeSettleEvent, ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
+import { detectAddedTestSkips, type TestEditCall } from "./test-skips.ts";
 
 type Entry = Record<string, any>;
 export type CompletionDecision = { action: "none" } | { action: "block"; files: string[]; message: string };
@@ -197,6 +199,8 @@ export function decideCompletionGate(entries: Entry[], cwd: string = process.cwd
 	let lastPass = -1;
 	let bgGateLaunchAt = -1;
 	const edited = new Set<string>();
+	const testEdits: (TestEditCall & { id: string })[] = [];
+	const failedCallIds = new Set<string>();
 	const pending = new Map<string, { at: number; kind: CheckKind; call: Entry }>();
 	let lastRed: { at: number; command: string; reason: string } | undefined;
 	const recordRed = (at: number, call: Entry, reason: string) => {
@@ -210,6 +214,8 @@ export function decideCompletionGate(entries: Entry[], cwd: string = process.cwd
 		if (e.type === "custom" && e.customType === "completion-gate") return { action: "none" }; // already blocked this turn
 		for (const b of calls(e)) {
 			const file = String(b.arguments?.path ?? b.arguments?.file_path ?? "");
+			if ((b.name === "edit" || b.name === "write") && file)
+				testEdits.push({ id: String(b.id), name: b.name, path: file, args: b.arguments ?? {} });
 			if ((b.name === "edit" || b.name === "write") && CODE.test(file) && !isScratch(file, cwd)) {
 				lastEdit = i;
 				edited.add(file);
@@ -219,6 +225,7 @@ export function decideCompletionGate(entries: Entry[], cwd: string = process.cwd
 			}
 		}
 		if (role(e) === "toolResult") {
+			if (e.message?.isError === true) failedCallIds.add(String(e.message.toolCallId));
 			const check = pending.get(String(e.message?.toolCallId));
 			if (check) {
 				const text = textOf(e);
@@ -257,6 +264,18 @@ export function decideCompletionGate(entries: Entry[], cwd: string = process.cwd
 				lastPass = Math.max(lastPass, bgGateLaunchAt);
 			}
 		}
+	}
+	const addedSkips = detectAddedTestSkips(testEdits.filter((call) => !failedCallIds.has(call.id)));
+	if (addedSkips.length > 0) {
+		const summary = addedSkips.map((item) => `${item.file} (${item.markers.join(", ")})`).join("; ");
+		return {
+			action: "block",
+			files: addedSkips.map((item) => item.file).slice(-5),
+			message:
+				`Completion gate: unconditional test-skip/disable marker(s) added this turn (${summary}). ` +
+				"Re-enable the skipped tests and re-run verification, or say explicitly why disabling them is intentional. " +
+				"This gate blocks once per turn.",
+		};
 	}
 	if (lastEdit < 0 || lastPass > lastEdit) return { action: "none" };
 

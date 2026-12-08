@@ -209,12 +209,23 @@ function readConfigFile(path: string, scope: "global" | "project", state: McpCon
 		errors.push(`${path}: expected an object with an "mcpServers" object`);
 		return;
 	}
+	for (const key of Object.keys(parsed)) {
+		if (MCP_FILE_TOP_KEYS.has(key)) continue;
+		errors.push(
+			key === "mcp_servers" || key === "servers"
+				? `${path}: unknown top-level key "${key}" — did you mean "mcpServers"?`
+				: `${path}: unknown top-level key "${key}" (expected: mcpServers, autoEnableCodemode, autoEnableToolSearch)`,
+		);
+	}
 	if (typeof parsed.autoEnableCodemode === "boolean") state.autoEnableCodemode = parsed.autoEnableCodemode;
 	else if (parsed.autoEnableCodemode !== undefined) errors.push(`${path}: autoEnableCodemode must be a boolean`);
 	if (typeof parsed.autoEnableToolSearch === "boolean") state.autoEnableToolSearch = parsed.autoEnableToolSearch;
 	else if (parsed.autoEnableToolSearch !== undefined) errors.push(`${path}: autoEnableToolSearch must be a boolean`);
 	applyServerEntries(parsed.mcpServers ?? {}, path, scope, state);
 }
+
+/** Top-level keys an `mcp.json` file may hold; any other key is reported (a typo would silently drop servers). */
+const MCP_FILE_TOP_KEYS = new Set(["$schema", "mcpServers", "autoEnableCodemode", "autoEnableToolSearch"]);
 
 function discoverEnabledPlugins(agentDir: string): InstalledPlugin[] {
 	if (resolve(agentDir) === resolve(getAgentDir())) return installedPlugins(homedir());
