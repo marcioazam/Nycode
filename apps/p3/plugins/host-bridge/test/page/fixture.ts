@@ -133,10 +133,14 @@ export function show(value: unknown): string {
 	return send("hello", value);
 }
 
+/** `value` as a JavaScript literal safe to splice into page code: JSON with `<`, `>`, `/` and line separators escaped. */
+const literal = (value: unknown): string =>
+	JSON.stringify(value).replace(/[<>/\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+
 /** The app's message of `kind` with `value` as its current values, the next number. */
 export function send(kind: "values" | "hello", value: unknown): string {
 	const capabilities = kind === "hello" ? `, capabilities: ["pointer"]` : "";
-	return `(() => { window.__current = ${JSON.stringify(value)}; dispatchEvent(new CustomEvent("nycode-host", { detail: { kind: "${kind}", version: 1, sequence: ++window.__sequence, values: window.__current${capabilities} } })); })()`;
+	return `(() => { window.__current = ${literal(value)}; dispatchEvent(new CustomEvent("nycode-host", { detail: { kind: "${kind}", version: 1, sequence: ++window.__sequence, values: window.__current${capabilities} } })); })()`;
 }
 
 /** A page expression: whether `box` (a page expression) is `r`. */
@@ -282,7 +286,7 @@ export const move = (at: Point | null) => browser.evaluate(pointer(at));
  */
 export const place = (make: string, css: string, parent = DRAG_BAR) =>
 	browser.evaluate(
-		`(() => { const e = ${make}; e.style.cssText = ${JSON.stringify(`position: fixed; z-index: 99999; ${css}`)}; ${parent}.append(e); })()`,
+		`(() => { const e = ${make}; e.style.cssText = ${literal(`position: fixed; z-index: 99999; ${css}`)}; ${parent}.append(e); })()`,
 	);
 
 /** Waits until the page settled: what it queued so far has run. */
