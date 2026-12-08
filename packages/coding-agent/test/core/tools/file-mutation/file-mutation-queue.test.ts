@@ -1,7 +1,7 @@
 import { access, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEditTool } from "../../../../src/core/tools/file-mutation/edit.ts";
 import {
 	withFileMutationQueue,
@@ -291,8 +291,8 @@ describe("withOrderedFileMutationQueues", () => {
 		const second = withOrderedFileMutationQueues([b, a], async () => {
 			order.push("second");
 		});
-		await delay(10);
-		expect(order).toEqual(["first"]);
+		// Lock acquisition resolves paths on disk first: wait for it instead of a fixed delay (flaked under load).
+		await vi.waitFor(() => expect(order).toEqual(["first"]), { timeout: 2000 });
 		gate.resolve();
 		expect(await resolvesWithin(Promise.all([first, second]), 1000)).toBe(true);
 		expect(order).toEqual(["first", "second"]);
