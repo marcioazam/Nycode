@@ -2858,6 +2858,7 @@
   "skill:ponytail-review",
   "skill:pr-review",
   "skill:security-audit",
+  "skill:skill-creator",
   "tool:antigravity_acp_permission",
   "tool:compaction_archive",
   "tool:context_search",
@@ -3008,7 +3009,7 @@
   "tool:workflow",
   "tool:write"
  ],
- "sha256": "b572356f2e7e46dfe17f503eb0d2bcc965606b0fe562b8420334eb1db4d7a7f3",
+ "sha256": "feec6cf615370686617825055c426e672d5208a014bc4855419fed40d2e0b9e8",
  "tasks": {
   "s1/out-arch-boundary-01": {
    "cost": 0.01108,
