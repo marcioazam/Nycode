@@ -10,6 +10,8 @@
 - `Agent` options and fields `toolNameAliases` and `maxOutputTokenContinuations`, passed to every loop run (OpenCode audit findings 01 and 09)
 - `AgentLoopConfig.toolNameAliases`: names other harnesses use for a registered tool (`Bash` -> `bash`), tried only when no tool has the exact name of the call. The call runs with the resolved tool, the result says which name was used, and the transcript keeps the original name and id (OpenCode audit finding 01)
 - `AgentRequestUpdate.toolChoice`: tool selection for one request only; `"none"` keeps the tool definitions, and so the provider's cached prefix, but forbids calls. Nycode uses it for the tool-less summary turn of a subagent that reaches `maxTurns` (finding 10)
+- `AgentTool.concurrency` (`"shared"` or `"exclusive"`): an exclusive tool is a barrier in a parallel batch; nycode marks `edit` and `write` exclusive (oh-my-pi audit finding 17)
+- A call to a tool name that is not registered answers with up to 3 similar tool names (oh-my-pi audit finding 17)
 
 ### Changed
 
