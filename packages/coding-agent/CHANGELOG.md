@@ -158,6 +158,7 @@
 
 ### Fixed
 
+- Fixed the fleet HUD palette replacing its prototype when the `claude-hud` config has a `__proto__` color: the name is now kept as an ordinary color entry.
 - The permission guard checks a `$( )` or backtick inside single quotes in an unquoted heredoc body (`cat <<EOF` / `'$(rm -rf /)'` / `EOF`): quotes are literal there and the shell runs it, but the guard treated it as quoted text and allowed it.
 - The permission guard's self-kill check (`pgrep -f <own line> | xargs kill`) is no longer skipped when an escaped `\"` inside double quotes comes before it: the quote masking closed the string at the escaped quote and blanked the command that follows.
 - An isolated subagent whose cwd is inside the main checkout now gets a confirmation prompt for a redirect to a variable (`echo x > $OUT`): the guard cannot know whether the value lands in main. Modes and bypass do not waive it.

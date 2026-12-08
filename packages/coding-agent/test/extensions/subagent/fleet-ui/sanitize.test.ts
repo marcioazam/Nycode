@@ -303,6 +303,14 @@ test("property: palette.parseColors handles arbitrary input and yields valid RGB
 	);
 });
 
+// A "__proto__" color name (fast-check seed -236347464 on #539 CI) is kept as a color and never becomes the prototype.
+test("palette.parseColors keeps a __proto__ color as an own entry without touching the prototype", () => {
+	const parsed = palette.parseColors('{"colors":{"__proto__":"#000000","task":"#010203"}}');
+	assert.deepEqual(Object.keys(parsed).sort(), ["__proto__", "task"]);
+	assert.equal(Object.getPrototypeOf(parsed), Object.prototype);
+	assert.deepEqual(parsed.task, [1, 2, 3]);
+});
+
 // Property test: panel.descendantCount always terminates in [0, records.length - 1] on arbitrary graphs including cycles.
 test("property: panel.descendantCount terminates within [0, n - 1] for any parent graph", () => {
 	fc.assert(
