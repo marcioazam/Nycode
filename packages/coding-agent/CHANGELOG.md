@@ -120,6 +120,7 @@
 
 ### Changed
 
+- The guard asks before a Bash copy into a project secrets file (`cp`, `install`, `rsync` or `scp` with a `.env` / `.env.*` destination other than the example suffixes), as the Edit tool does; a redirect into `.env` stays free.
 - Synchronized with upstream `v1.8.0` and the unreleased upstream `main` (`b31a891949ca`), including the dual-era MCP client: `initialize` first, `server/discover` when the server refuses it; `NYCODE_MCP_PROTOCOL_VERSION=2026-07-28` speaks only the stateless revision
 - Enabled the Biome noFloatingPromises rule; intentional fire-and-forget calls are now marked with void
 - Bypass (`NYCODE_BYPASS_PERMISSIONS=1`, `--bypass`, `/bypass`) asks nothing: `question` delegates every question back to the model, `enter_plan_mode` is skipped without a confirmation, a plan accepted by `plan_mode_complete` executes at once without the "what next?" menu, and a PreToolUse hook's `ask` is approved without a prompt. Deny rules, the guard's deny list and `_meta["anthropic/requiresUserInteraction"]` still apply

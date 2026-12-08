@@ -26,7 +26,7 @@ uma linha `Ambiente`. `decide.ts` foi medido de novo depois da decisão do dono 
 | a | `bash/read-scan.ts` | 24,20% | 94,07% | 639 | 50 |
 | a | `bash/self-kill.ts` | 40,87% | 92,17% | 68 | 9 |
 | a | `bash/inline-code.ts` | 73,08% | 89,56% | 49 | 19 |
-| a | `bash/protected-writes.ts` | 73,33% | 98,67% | 20 | 1 |
+| a | `bash/protected-writes.ts` | 73,33% | 94,95% | 20 | 5 |
 | b | `modes/classify.ts` | 21,31% | 91,91% | 827 | 85 |
 | b | `modes/paths.ts` | 20,97% | 95,16% | 196 | 12 |
 | b | `modes/glob.ts` | 41,53% | 91,94% | 145 | 20 |
@@ -39,7 +39,7 @@ uma linha `Ambiente`. `decide.ts` foi medido de novo depois da decisão do dono 
 | c | `ps/syntax.ts` | 64,97% | 93,83% | 261 | 46 |
 | c | `ps/paths.ts` | 58,05% | 89,08% | 73 | 19 |
 | c | `ps/cmd-exe.ts` | 59,02% | 86,89% | 25 | 8 |
-| c | `rules/edit.ts` | 45,01% | 91,45% | 193 | 30 |
+| c | `rules/edit.ts` | 45,01% | 91,53% | 193 | 30 |
 | c | `rules/read.ts` | 58,81% | 90,45% | 138 | 32 |
 | d | `lex/braces.ts` | 81,97% | 91,80% | 33 | 15 |
 | d | `lex/heredoc.ts` | 44,03% | 87,90% | 314 | 65 |
@@ -63,7 +63,7 @@ Todo mutante vivo de `ConditionalExpression`, `EqualityOperator`, `LogicalOperat
 
 | Tabela | Mensagem | Equivalente | Inalcançável | Ambiente |
 |---|---:|---:|---:|---:|
-| `justificativas-fase-2-a.md` | 8 | 38 | 4 | 1 |
+| `justificativas-fase-2-a.md` | 9 | 38 | 4 | 1 |
 | `justificativas-fase-2-b.md` | 25 | 103 | 17 | 4 |
 | `justificativas-fase-2-c.md` | 28 | 77 | 15 | 17 |
 | `justificativas-fase-2-d.md` | 21 | 161 | 38 | 2 |
@@ -124,6 +124,10 @@ Decisão do dono (2026-12-08): `echo x > $OUT` num subagente isolado com a pasta
 liberado, porque o guard não conhece o valor da variável. Agora pede confirmação (`ask`), e nem os modos nem o bypass
 dispensam essa pergunta. Negar bloquearia também `> $TMPDIR/x`. Teste vermelho antes da correção em
 `mutation/b/decide.test.ts`.
+
+Decisão do dono (2026-12-08): uma cópia para `.env` / `.env.*` (`cp`, `install`, `rsync`, `scp`) pede confirmação,
+como o Edit (`bash/protected-writes.ts`); `bash/protected-writes.ts` e `rules/edit.ts` foram medidos de novo depois
+(`envc-pw`, `envc-edit`).
 
 Mantido: `echo x ">../main/r.txt"` é negado sem ser um redirecionamento real, bloqueio a mais do lado seguro.
 
