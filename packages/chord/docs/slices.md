@@ -551,21 +551,6 @@ deleted (the slice's spec and code are the record). Moved here from `carry-over.
 - **Small items** (30 to 60 B each): an open query's compiled-plan wrapper, a given query's argument wrapper, a read
   plan's equality entries; a consumer's `#move` batch closure and list copy (about 0.3 KiB of garbage per move).
 
-### References: contract deviations the Nycode audit found (pente-fino, 2026-11-27)
-
-Latent today (commits are synchronous and lifecycle transitions promise-chained, so neither case is reachable);
-both are landmines for a future synchronous lifecycle transition and contract violations of `design.md` either way:
-
-- **Move diffs are computed from the member's current value, not the last delivered one** (`host/reference/reference-source.ts`,
-  `bind()`): `design.md` (the reference-source move semantics, ~line 1055) has the diff base the value the watches
-  last saw. With the base the current value instead, a value changing twice inside one commit window would deliver a
-  diff against a state the remote never had, corrupting the replica. Fix direction: track and use the last delivered
-  value as the diff base. (Audit finding S04F-DIFFBASE.)
-- **`GivenQuery` move callbacks run inside the batch, not after it** (`host/reference/reference/instance-followers.ts`
-  `InstanceFollowers.told`, from `retarget()` in `host/reference/reference.ts`): the documented contract has move callbacks delivered after the batch. Consumers tolerate both today;
-  the contract and the mechanics diverge. Fix direction: defer `moved()` to the batch flush. (Audit finding
-  S04F-GIVENQUERY-BATCH.)
-
 ### Any slice (lifetimes)
 
 - **An ended attempt kept by plugin code keeps its object's past** (found in the events build, pre-existing): code that

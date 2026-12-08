@@ -33,6 +33,7 @@
 - A `waiting` failure's root cause is found through the cause chain, so blocker labels containing `": "` no longer corrupt it
 - The plugin sandbox's runtime `require` refuses the bare API name, as the build does, instead of latching an empty API version that broke later versioned requires
 - Plugin dependency installation keeps only the 64 KiB tail of npm and git output for its error message instead of all of it
+- A reference member moving to another instance diffs from the last frame its watches were given, not the member's current value when the move happens in the same batch as undelivered changes; a named query's move callback now runs at the batch's flush
 
 ## [2.0.3] - 2026-11-26
 
