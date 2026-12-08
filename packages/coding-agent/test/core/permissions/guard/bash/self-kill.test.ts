@@ -24,3 +24,13 @@ describe("matchesSelf", () => {
 		expect(Date.now() - start).toBeLessThan(2000);
 	});
 });
+
+describe("checkSelfKill after escaped quotes", () => {
+	// An escaped `\"` inside double quotes does not close the string: the self-kill after it still runs in bash.
+	it.each([
+		{ name: "escaped double quote", cmd: 'echo "a\\"" ; pgrep -f echo | xargs kill ; echo "x"' },
+		{ name: "escaped backslash", cmd: 'echo "a\\\\" ; pgrep -f echo | xargs kill' },
+	])("$name", ({ cmd }) => {
+		expect(checkSelfKill(cmd, cmd)).toEqual([["deny", expect.any(String)]]);
+	});
+});

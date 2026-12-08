@@ -15,6 +15,8 @@ export default mergeConfig(
 			// settings) leak into each other and fail its initial run, which aborts it: only the pure guard tests run.
 			// The wall-clock size-limit test also fails on instrumented code.
 			exclude: ["test/core/permissions/guard/pathological-inputs.test.ts"],
+			// Instrumented code runs about 15x slower: the deep-nesting PowerShell case (2 s) passes 30 s under Stryker.
+			testTimeout: 120_000,
 			reporters: ["dot"],
 		},
 	}),
