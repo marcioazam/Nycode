@@ -30,6 +30,7 @@ bench/arms.toml | CLAUDE_CONFIG_DIR | produto-externo | profile of the Claude Co
 bench/capabilities.toml | .pi/agent | produto-externo | where the pi docs of the measured version live
 bench/contract/* | .pi/agent,CLAUDE_CONFIG_DIR | produto-externo | contract check of the arms: pi arms keep <stage>/.pi/agent
 bench/harbor/* | .pi/agent | produto-externo | Harbor agents that run the Nycode and pi vanilla in the task container
+packages/coding-agent/test/core/permissions/guard/mutation/b/*.test.ts | sed -i | produto-externo | guard tests of GNU sed in-place edits, the command the permission guard classifies
 bench/metrics/README.md | sed -i | produto-externo | names `sed -i` as a write command of the measured agent
 bench/runners.py | .pi/agent | produto-externo | runner of the pi-based arms (run_pi.py)
 bench/tests/* | .pi/agent | produto-externo | tests of the pi arms and Harbor agents
