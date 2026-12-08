@@ -85,6 +85,9 @@ describe("scopeAgentTools", () => {
 		const scoped = scopeAgentTools({ ...base, tools: ["read", "bash"] }, { allowedTools: ["read", "write"] });
 		expect(scoped.tools).toEqual(["read"]);
 		expect(scopeAgentTools(base, { allowedTools: ["grep"] }).tools).toEqual(["grep"]);
+		expect(
+			scopeAgentTools({ ...base, tools: ["mcp__gh__*"] }, { allowedTools: ["mcp__gh__issue", "bash"] }).tools,
+		).toEqual(["mcp__gh__issue"]);
 	});
 
 	it("unions disallowed tools", () => {

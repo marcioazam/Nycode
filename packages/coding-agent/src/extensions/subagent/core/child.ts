@@ -32,6 +32,7 @@ import {
 	readBoundedRegularFile,
 	withPreloadedSkills,
 } from "../registry/agents.ts";
+import { covers } from "../routing/capabilities.ts";
 /** The system prompt for Claude's experimental `type: "agent"` hooks: the subagent
  * inspects with read-only tools and returns the same JSON decision a command hook's
  * stdout carries. A hook-supplied `systemPrompt` is appended after it. */
@@ -69,7 +70,11 @@ export function scopeAgentTools(
 	return {
 		...agent,
 		...(allowedTools
-			? { tools: agent.tools ? agent.tools.filter((tool) => allowedTools.includes(tool)) : allowedTools }
+			? {
+					tools: agent.tools
+						? allowedTools.filter((name) => agent.tools?.some((entry) => covers(entry, name)))
+						: allowedTools,
+				}
 			: {}),
 		...(disallowedTools?.length
 			? { disallowedTools: [...new Set([...(agent.disallowedTools ?? []), ...disallowedTools])] }
