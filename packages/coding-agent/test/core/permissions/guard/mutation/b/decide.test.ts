@@ -520,13 +520,19 @@ describe("worktree escape shell redirections", () => {
 	])("$name is not a worktree escape", ({ command }) => {
 		expect(shellKind(command)).toBe("allow");
 	});
+	it("allows an empty redirect target with the cwd inside main", () => {
+		expect(shellKind('echo x > ""', "Bash", mainRepo)).toBe("allow");
+	});
+	it("allows a literal redirect outside both roots with the cwd inside main", () => {
+		expect(shellKind("echo x > ../outside/r.txt", "Bash", mainRepo)).toBe("allow");
+	});
 	it.each([
 		{ name: "shell expansion redirect target", command: "echo x > $OUT" },
-		{ name: "empty redirect target", command: 'echo x > ""' },
-	])("$name with the cwd inside main is allowed", ({ command }) => {
-		// Accepted gap, owner decision pending: the guard cannot know a variable's value, so `> $OUT` stays allowed
-		// even when it would expand into main (`OUT=../main; echo x > $OUT/r.txt`).
-		expect(shellKind(command, "Bash", mainRepo)).toBe("allow");
+		{ name: "attached shell expansion redirect", command: "echo x >$OUT/r.txt" },
+		{ name: "quoted shell expansion redirect", command: 'echo x > "$OUT"' },
+	])("$name asks with the cwd inside main", ({ command }) => {
+		// The guard cannot know the variable's value: `OUT=r.txt` would write into main (owner decision 2026-12-08).
+		expect(shellKind(command, "Bash", mainRepo)).toBe("ask");
 	});
 	it("denies a dash redirect target with the cwd inside main", () => {
 		// `> -` creates a file named `-` in the cwd; unlike `cd -` or a `tee -` operand it is not stdout

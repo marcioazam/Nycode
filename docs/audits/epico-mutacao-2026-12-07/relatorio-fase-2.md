@@ -7,7 +7,8 @@ do grupo e `STRYKER_REPORT` guardando o JSON fora do repositório (`~/.local/sta
 Antes: head `28f0ac778` (fase 1). Depois: árvore integrada com os testes novos e as três correções de código descritas
 em Achados. Os quatro grupos foram medidos na árvore integrada. No grupo c, a remedição integrada deixou vivo um mutante
 que a medição da lane matava (`rules/edit.ts` 279:32): ele só morre quando o `TMPDIR` do runner não é `/tmp`, e ganhou
-uma linha `Ambiente`.
+uma linha `Ambiente`. `decide.ts` foi medido de novo depois da decisão do dono sobre `> $OUT` (Achados), na medição
+`p2-int3-b-decide`.
 
 ## Mudanças na medição
 
@@ -30,7 +31,7 @@ uma linha `Ambiente`.
 | b | `modes/paths.ts` | 20,97% | 95,16% | 196 | 12 |
 | b | `modes/glob.ts` | 41,53% | 91,94% | 145 | 20 |
 | b | `modes/decide.ts` | 22,33% | 83,01% | 160 | 35 |
-| b | `decide.ts` | 26,80% | 93,96% | 549 | 45 |
+| b | `decide.ts` | 26,80% | 93,44% | 549 | 51 |
 | b | `audit.ts` | 78,26% | 82,61% | 10 | 8 |
 | b | `fail-open.ts` | 40,00% | 60,00% | 3 | 2 |
 | c | `py-path.ts` | 66,79% | 86,79% | 93 | 37 |
@@ -63,7 +64,7 @@ Todo mutante vivo de `ConditionalExpression`, `EqualityOperator`, `LogicalOperat
 | Tabela | Mensagem | Equivalente | Inalcançável | Ambiente |
 |---|---:|---:|---:|---:|
 | `justificativas-fase-2-a.md` | 8 | 38 | 4 | 1 |
-| `justificativas-fase-2-b.md` | 24 | 102 | 17 | 4 |
+| `justificativas-fase-2-b.md` | 25 | 103 | 17 | 4 |
 | `justificativas-fase-2-c.md` | 28 | 77 | 15 | 17 |
 | `justificativas-fase-2-d.md` | 21 | 161 | 38 | 2 |
 
@@ -119,11 +120,12 @@ Três bugs reais, cada um com teste vermelho antes da correção e entrada no CH
    aspas e liberado. No corpo de um heredoc as aspas são literais e o shell executa a substituição (conferido no bash com
    um comando inofensivo). Impacto de segurança: comando destrutivo liberado.
 
-Para decisão do dono:
+Decisão do dono (2026-12-08): `echo x > $OUT` num subagente isolado com a pasta atual dentro do checkout principal era
+liberado, porque o guard não conhece o valor da variável. Agora pede confirmação (`ask`), e nem os modos nem o bypass
+dispensam essa pergunta. Negar bloquearia também `> $TMPDIR/x`. Teste vermelho antes da correção em
+`mutation/b/decide.test.ts`.
 
-- `echo x > $OUT` num subagente isolado com a pasta atual dentro do checkout principal é liberado: o guard não conhece o
-  valor da variável. Negar todo destino `$VAR` bloquearia também `> $TMPDIR/x`.
-- `echo x ">../main/r.txt"` é negado sem ser um redirecionamento real: bloqueio a mais, do lado seguro.
+Mantido: `echo x ">../main/r.txt"` é negado sem ser um redirecionamento real, bloqueio a mais do lado seguro.
 
 ## Riscos
 

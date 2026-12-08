@@ -1,6 +1,6 @@
 # Justificativas da fase 2, grupo b (`guard/modes/`, `decide`, `audit`, `fail-open`)
 
-Mutantes vivos dos operadores do escopo na medição integrada `p2-int-b`, um arquivo por seção.
+Mutantes vivos dos operadores do escopo na medição integrada `p2-int-b` (`decide.ts`: `p2-int3-b-decide`, depois da decisão sobre `> $OUT`), um arquivo por seção.
 
 ## `modes/classify.ts`
 
@@ -153,21 +153,23 @@ Mutantes vivos dos operadores do escopo na medição integrada `p2-int-b`, um ar
 | 113:4 | StringLiteral | `""` | Mensagem: o rótulo `"Find"` só aparece interpolado na mensagem de deny de listagem (`${label} em área de segredos`), não na decisão |
 | 118:85 | StringLiteral | `""` | Mensagem: idem para o rótulo `"LS"` — só texto da mensagem |
 | 141:8 | ConditionalExpression | `false` | Inalcançável: a subida de `canonicalOrNearest` para em `realpathSync("/")`, que sempre tem sucesso em Linux, antes de `parent === cur` poder disparar — o retorno de fallback nunca executa nos dois cotejos |
-| 212:9 | ConditionalExpression | `false` | Equivalente: a regex `/^(?:\d\|&)?(?:>>\|>\|\|<>\|>)(.+)$/` sempre captura um grupo não-vazio quando casa, então `attachedTarget === undefined` já é sempre falso — forçar `false` não muda nada |
-| 212:55 | StringLiteral | `""` | Inalcançável: o throw nunca dispara porque `(.+)` da regex sempre captura; o texto (vazio ou não) nunca aparece |
-| 229:8 | EqualityOperator | `eq >= 0` | Equivalente: só difere de `eq > 0` quando `eq === 0` (token começa com `=`), caso em que a chave `tok.slice(0, 0)` é `""` e falha no regex `/^[A-Za-z_]\w*$/` do mesmo jeito — a ramificação não é tomada nos dois cotejos |
-| 274:38 | ConditionalExpression | `true` | Equivalente: o comprimento extra só importaria para `a === "-C"` exato, capturado pela primeira ramificação antes deste `else if`; nos argumentos que aqui chegam o length já é maior que 2 |
-| 274:38 | EqualityOperator | `a.length >= 2` | Equivalente: só difere de `> 2` para `a.length === 2` com prefixo `-C`, ou seja `a === "-C"` exato — que é capturado pela primeira ramificação (`a === "-C"`) e nunca chega ao `else if` |
-| 319:12 | ConditionalExpression | `false` | Equivalente: `a === "-i"` é redundante com o disjunto seguinte `a.startsWith("-i")`, que já cobre o `-i` exato — o `inPlace` é detectado nos dois cotejos |
-| 352:6 | ConditionalExpression | `false` | Equivalente: com `worktreeRoot === mainRoot` a conjunção `isWithinDir(abs, mainRoot) && !isWithinDir(abs, worktreeRoot)` é sempre falsa (todo alvo dentro de um está dentro do outro), então nenhum deny sairia de qualquer forma — o early-return não muda decisão |
-| 369:7 | ConditionalExpression | `false` | Equivalente: para comando vazio `shellEscapesWorktree("")` não produz segmentos (`tokenize("")` é `[]`), o laço não executa e a função retorna `false`, caindo no mesmo `return undefined` final |
-| 391:10 | ConditionalExpression | `true` | Equivalente: o único veredito não-array que `findings` produz é o deny de ação desconhecida da tool `run` — `found.kind` já é sempre `"deny"` nesse ponto |
-| 403:36 | ConditionalExpression | `true` | Equivalente: todas as regras de `CHILD_NON_WAIVABLE` disparam só em nível ask e sempre com id (verificado em `rules/git.ts` e `rules/edit.ts`), então `CHILD_NON_WAIVABLE.has(f[2])` implica `f[0] === "ask" && f[2] !== undefined` — forçar os operandos internos não muda o filtro |
-| 403:36 | LogicalOperator | `f[0] === "ask" \|\| f[2] !== undefined` | Equivalente: pela mesma invariante, quando `CHILD_NON_WAIVABLE.has(f[2])` é verdade os dois primeiros operandos também são — `(A \|\| B) && C` e `(A && B) && C` coincidem para todo finding que o guard produz |
-| 403:54 | ConditionalExpression | `true` | Equivalente: idem — `has(f[2])` verdadeiro implica `f[2]` definido, então o operando do meio é redundante no filtro |
-| 405:19 | StringLiteral | `` ` `` | Mensagem: só o texto da razão de deny em subagente, não a decisão |
-| 361:13 | StringLiteral | `` ` `` | Mensagem: só o texto da razão de deny de escrita no checkout principal |
-| 373:13 | StringLiteral | `` ` `` | Mensagem: só o texto da razão de deny de comando no checkout principal |
+| 218:9 | ConditionalExpression | `true` | Equivalente: sem alvo, `noteUnknown(undefined)` testa a regex contra `"undefined"`, que não começa com `$`, e um alvo vazio também não casa; nada muda. |
+| 225:9 | ConditionalExpression | `false` | Equivalente: a regex `/^(?:\d\|&)?(?:>>\|>\|\|<>\|>)(.+)$/` sempre captura um grupo não-vazio quando casa, então `attachedTarget === undefined` já é sempre falso — forçar `false` não muda nada |
+| 225:55 | StringLiteral | `""` | Inalcançável: o throw nunca dispara porque `(.+)` da regex sempre captura; o texto (vazio ou não) nunca aparece |
+| 243:8 | EqualityOperator | `eq >= 0` | Equivalente: só difere de `eq > 0` quando `eq === 0` (token começa com `=`), caso em que a chave `tok.slice(0, 0)` é `""` e falha no regex `/^[A-Za-z_]\w*$/` do mesmo jeito — a ramificação não é tomada nos dois cotejos |
+| 288:38 | ConditionalExpression | `true` | Equivalente: o comprimento extra só importaria para `a === "-C"` exato, capturado pela primeira ramificação antes deste `else if`; nos argumentos que aqui chegam o length já é maior que 2 |
+| 288:38 | EqualityOperator | `a.length >= 2` | Equivalente: só difere de `> 2` para `a.length === 2` com prefixo `-C`, ou seja `a === "-C"` exato — que é capturado pela primeira ramificação (`a === "-C"`) e nunca chega ao `else if` |
+| 333:12 | ConditionalExpression | `false` | Equivalente: `a === "-i"` é redundante com o disjunto seguinte `a.startsWith("-i")`, que já cobre o `-i` exato — o `inPlace` é detectado nos dois cotejos |
+| 367:6 | ConditionalExpression | `false` | Equivalente: com `worktreeRoot === mainRoot` a conjunção `isWithinDir(abs, mainRoot) && !isWithinDir(abs, worktreeRoot)` é sempre falsa (todo alvo dentro de um está dentro do outro), então nenhum deny sairia de qualquer forma — o early-return não muda decisão |
+| 384:7 | ConditionalExpression | `false` | Equivalente: para comando vazio `shellEscapesWorktree("")` não produz segmentos (`tokenize("")` é `[]`), o laço não executa e a função retorna `false`, caindo no mesmo `return undefined` final |
+| 395:13 | StringLiteral | <code>``</code> | Mensagem: esvazia o texto do motivo do `ask`; o tipo da decisão continua `ask`. |
+| 413:10 | ConditionalExpression | `true` | Equivalente: o único veredito não-array que `findings` produz é o deny de ação desconhecida da tool `run` — `found.kind` já é sempre `"deny"` nesse ponto |
+| 425:36 | ConditionalExpression | `true` | Equivalente: todas as regras de `CHILD_NON_WAIVABLE` disparam só em nível ask e sempre com id (verificado em `rules/git.ts` e `rules/edit.ts`), então `CHILD_NON_WAIVABLE.has(f[2])` implica `f[0] === "ask" && f[2] !== undefined` — forçar os operandos internos não muda o filtro |
+| 425:36 | LogicalOperator | `f[0] === "ask" \|\| f[2] !== undefined` | Equivalente: pela mesma invariante, quando `CHILD_NON_WAIVABLE.has(f[2])` é verdade os dois primeiros operandos também são — `(A \|\| B) && C` e `(A && B) && C` coincidem para todo finding que o guard produz |
+| 425:54 | ConditionalExpression | `true` | Equivalente: idem — `has(f[2])` verdadeiro implica `f[2]` definido, então o operando do meio é redundante no filtro |
+| 427:19 | StringLiteral | `` ` `` | Mensagem: só o texto da razão de deny em subagente, não a decisão |
+| 376:13 | StringLiteral | `` ` `` | Mensagem: só o texto da razão de deny de escrita no checkout principal |
+| 389:13 | StringLiteral | `` ` `` | Mensagem: só o texto da razão de deny de comando no checkout principal |
 
 ## `audit.ts`
 
