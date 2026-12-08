@@ -151,6 +151,11 @@ function credentialPlaceFinding(path: string, hs: string[]): Finding | undefined
  * that writes there is denied as the Edit tool is; the by-name rules (`*.key`, `.env`) are left out because they
  * would catch ordinary project files written by a shell redirect.
  */
+/** A project secrets file name: `.env` or `.env.*`, except the example suffixes. */
+export function isEnvSecretName(base: string): boolean {
+	return (base === ".env" || base.startsWith(".env.")) && !ENV_SAFE_SUFFIXES.some((s) => base.endsWith(s));
+}
+
 export function protectedPlaceFinding(path: string, places = protectedPlaces()): Finding | undefined {
 	return controlFileFinding(path, places) ?? credentialPlaceFinding(path, places.homes);
 }
@@ -172,7 +177,7 @@ function sensitiveFile(path: string, bypass: boolean): Finding | undefined {
 	if (credential) return credential;
 
 	// 2. Project `.env` / `.env.*` (non-example): denied under bypass, interactive ask otherwise.
-	if ((base === ".env" || base.startsWith(".env.")) && !ENV_SAFE_SUFFIXES.some((s) => base.endsWith(s))) {
+	if (isEnvSecretName(base)) {
 		return [bypass ? "deny" : "ask", `arquivo de segredos ${base}`];
 	}
 

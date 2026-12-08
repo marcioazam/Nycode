@@ -48,7 +48,9 @@ Tabelas: `justificativas-bash-rules.md`, `justificativas-git.md`, `justificativa
   temporário) faz o teste que mataria o mutante nunca rodar para ele, e o mutante parece sobreviver. Os testes usam nomes
   estáveis (`$name` em linhas-objeto).
 - Fora do escopo, para o dono: `cp`/`scp`/`rsync` com destino `.env` ou `/proc/self/environ` não são negados; as regras
-  de escrita protegida cobrem só lugares fixos (`~/.ssh`, `.git`). Os comentários indicam que é intencional.
+  de escrita protegida cobrem só lugares fixos (`~/.ssh`, `.git`). Os comentários indicam que é intencional. Decisão do
+  dono (2026-12-08): uma cópia para `.env` / `.env.*` (`cp`, `install`, `rsync`, `scp`) pede confirmação, como o Edit;
+  o redirecionamento para `.env` segue livre (`bash/protected-writes.ts`).
 
 ## Riscos
 

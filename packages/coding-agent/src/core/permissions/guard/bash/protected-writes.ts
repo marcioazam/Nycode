@@ -1,11 +1,13 @@
 // Bash commands that write a path the Edit tool protects: git's own metadata (`.git/hooks`, `.git/config`, refs, HEAD),
 // the user-only STANDING.md of the memory store, and the fixed credential and control places (`~/.ssh`, the agent's
 // settings.json, managed policy). `echo x > .git/hooks/pre-commit` is denied as
-// `Write .git/hooks/pre-commit` is.
+// `Write .git/hooks/pre-commit` is. A copy into a project secrets file (`cp x .env`) asks, as the Edit tool does; a
+// redirect into `.env` stays free (shell scripts write ordinary files named that way).
 import type { Finding } from "../lex/tokens.ts";
-import { abspath, expanduser, isabs, join, realpath } from "../py-path.ts";
+import { abspath, basename, expanduser, isabs, join, realpath } from "../py-path.ts";
 import {
 	gitMetadataFinding,
+	isEnvSecretName,
 	type ProtectedPlaces,
 	protectedPlaceFinding,
 	protectedPlaces,
@@ -19,6 +21,9 @@ const WRITE_REDIRECTS = new Set([">", ">>", ">|", "&>", "&>>", "<>"]);
 const EVERY_OPERAND = new Set(["rm", "unlink", "tee", "touch", "truncate", "chmod", "shred"]);
 /** Commands whose last operand (or `-t DIR`) is the destination. */
 const LAST_OPERAND = new Set(["cp", "mv", "install", "ln"]);
+/** Copy commands whose last operand is the destination of a secrets-file check (`host:path` is remote). */
+const COPY_DESTINATION = new Set([...LAST_OPERAND, "rsync", "scp"]);
+const REMOTE_RE = /^[^/]*:/;
 
 /** Findings of `name args` (and the redirections of `argv`) that write a protected path. */
 export function protectedWriteFindings(name: string, argv: string[], args: string[], cwd: string): Finding[] {
@@ -36,6 +41,10 @@ export function protectedWriteFindings(name: string, argv: string[], args: strin
 	// `chmod` changes a mode, not content: `chmod 600 ~/.ssh/config` stays allowed (git metadata still is not).
 	const modeOnly = new Set(name === "chmod" ? operands : []);
 	const found: Finding[] = [];
+	const copyTarget = COPY_DESTINATION.has(name) && targetDirs(args).length === 0 ? operands.at(-1) : undefined;
+	if (copyTarget !== undefined && !REMOTE_RE.test(copyTarget) && isEnvSecretName(basename(copyTarget))) {
+		found.push(["ask", `cópia para arquivo de segredos ${copyTarget}`]);
+	}
 	// Resolved once per command, not per target: a 256 KB command can name tens of thousands of targets.
 	let places: ProtectedPlaces | undefined;
 	for (const rawTarget of targets) {

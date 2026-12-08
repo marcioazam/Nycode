@@ -1,6 +1,6 @@
 # Justificativas da fase 2, grupo c (`guard/ps/`, `guard/rules/`, `py-path`, `index-at`)
 
-Mutantes vivos dos operadores do escopo nas medições integradas `p2-int-c-py`, `p2-int-c-ps` e `p2-int-c-rules`, um arquivo por seção. O grupo c foi medido com `--ignoreStatic` (o tempo estourava sem ele): mutantes estáticos aparecem como Ignored e não têm linha.
+Mutantes vivos dos operadores do escopo nas medições integradas `p2-int-c-py`, `p2-int-c-ps` e `p2-int-c-rules` (`rules/edit.ts`: `envc-edit`, depois da regra de cópia para `.env`), um arquivo por seção. O grupo c foi medido com `--ignoreStatic` (o tempo estourava sem ele): mutantes estáticos aparecem como Ignored e não têm linha.
 
 ## `py-path.ts`
 
@@ -122,28 +122,28 @@ Mutantes vivos dos operadores do escopo nas medições integradas `p2-int-c-py`,
 | 130:19 | StringLiteral | <code>``</code> | Mensagem: só o texto do achado de política administrada some; o nível `deny` e a comparação com `managedFiles`/`managedDirs` continuam iguais. |
 | 132:19 | StringLiteral | <code>``</code> | Mensagem: a descrição do arquivo crítico do agente é a única alteração; a decisão `deny` não depende desse texto. |
 | 144:19 | StringLiteral | <code>``</code> | Mensagem: o mutante esvazia a explicação de credenciais em lugar protegido, sem alterar o retorno de nível `deny`. |
-| 166:19 | StringLiteral | <code>``</code> | Mensagem: `auth.json`/`.credentials.json` continuam negados pelo basename; apenas a frase entregue ao usuário é perdida. |
-| 169:19 | StringLiteral | <code>``</code> | Mensagem: a classificação de chave/certificado continua `deny`; o template vazio altera somente a justificativa textual. |
-| 183:16 | MethodExpression | `path.split("/")` | Equivalente: `sensitiveFile` recebe formas já normalizadas por `abspath`/`realpath`; segmentos vazios internos não existem e o segmento inicial vazio da raiz nunca está em `ASK_PATH_DIR_SEGMENTS`. |
-| 188:18 | StringLiteral | <code>``</code> | Mensagem: diretórios sensíveis continuam produzindo `ask`; o mutante remove apenas o rótulo legível do diretório. |
-| 199:86 | StringLiteral | `"Stryker was here!"` | Equivalente: para um caminho terminado em `/.git`, tanto `""` quanto a string mutante fogem de `config` e `hooks`, caindo no mesmo achado genérico de metadados. |
-| 202:19 | StringLiteral | <code>``</code> | Mensagem: hooks/config de `.git` seguem com nível `deny` e tag `fs.git-hooks`; só a explicação em português é apagada. |
-| 203:17 | StringLiteral | <code>``</code> | Mensagem: o achado genérico de metadados permanece `ask` com a mesma tag; o texto é a única diferença. |
-| 211:67 | MethodExpression | `path` | Equivalente: o caminho completo de `STANDING.md` sempre contém `/memory/` quando o arquivo está nesse diretório, então o regex casa com ou sem remover o sufixo do nome. |
-| 213:18 | StringLiteral | <code>``</code> | Mensagem: a proteção de `STANDING.md` continua `deny` e sua tag estável permanece; apenas a frase explicativa é zerada. |
-| 233:32 | ConditionalExpression | `false` | Equivalente: quando `real === p`, incluir o mesmo caminho duas vezes em `candidates` não muda nenhum `some`/`every` nem a primeira finding escolhida. |
-| 238:70 | BooleanLiteral | `true` | Equivalente: `isSensitivePath` reduz o achado a booleano; para `.env` o bypass escolhe entre `ask` e `deny`, mas ambos contam igualmente como sensível. |
-| 258:21 | StringLiteral | <code>``</code> | Mensagem: a negação de escrita fora da worktree isolada permanece `deny`; somente a explicação com a raiz é removida. |
-| 264:6 | ConditionalExpression | `true` | Equivalente: com `excludes` vazio o corpo passa a executar, mas `matchesPathRules` sobre uma lista vazia é falso para todo candidato, levando ao mesmo fluxo. |
-| 264:6 | EqualityOperator | `excludes.length >= 0` | Equivalente: `length` nunca é negativo; a inclusão do caso zero só avalia regras vazias, que não podem casar. |
-| 268:17 | StringLiteral | <code>``</code> | Mensagem: a exclusão bloqueada continua `deny`; o template vazio atinge só a justificativa. |
-| 269:16 | StringLiteral | <code>``</code> | Mensagem: a exclusão não bloqueada continua `ask`; a decisão não usa o texto fora do projeto. |
-| 277:20 | StringLiteral | <code>``</code> | Mensagem: o bloqueio de escrita fora dos diretórios permanece `deny`, com apenas a frase removida. |
-| 279:32 | StringLiteral | `""` | Ambiente: troca a raiz `/tmp` por `""` (o diretório do processo, via `relative`); quando `tempDir()` já é `/tmp` a raiz literal só repete a seguinte e o mutante não muda nada. O teste "allows temp writes" o mata quando o `TMPDIR` do runner aponta para outro lugar (medição da lane), e não na medição integrada, em que `tmpdir()` é `/tmp` |
-| 281:38 | ConditionalExpression | `true` | Mensagem: escolher sempre `p` em vez de incluir `-> real` muda só a representação do caminho na mensagem de `ask`. |
-| 281:38 | ConditionalExpression | `false` | Mensagem: escolher sempre a forma composta altera apenas como o mesmo destino é descrito na finding de fora do projeto. |
-| 281:38 | EqualityOperator | `real !== p` | Mensagem: inverter a comparação troca as duas grafias da mesma rota na mensagem; o nível `ask` e o alcance da regra não mudam. |
-| 281:55 | StringLiteral | <code>``</code> | Mensagem: o mutante esvazia a forma composta `p -> real`, mas não altera quando esse achado `ask` é emitido. |
+| 171:19 | StringLiteral | <code>``</code> | Mensagem: `auth.json`/`.credentials.json` continuam negados pelo basename; apenas a frase entregue ao usuário é perdida. |
+| 174:19 | StringLiteral | <code>``</code> | Mensagem: a classificação de chave/certificado continua `deny`; o template vazio altera somente a justificativa textual. |
+| 188:16 | MethodExpression | `path.split("/")` | Equivalente: `sensitiveFile` recebe formas já normalizadas por `abspath`/`realpath`; segmentos vazios internos não existem e o segmento inicial vazio da raiz nunca está em `ASK_PATH_DIR_SEGMENTS`. |
+| 193:18 | StringLiteral | <code>``</code> | Mensagem: diretórios sensíveis continuam produzindo `ask`; o mutante remove apenas o rótulo legível do diretório. |
+| 204:86 | StringLiteral | `"Stryker was here!"` | Equivalente: para um caminho terminado em `/.git`, tanto `""` quanto a string mutante fogem de `config` e `hooks`, caindo no mesmo achado genérico de metadados. |
+| 207:19 | StringLiteral | <code>``</code> | Mensagem: hooks/config de `.git` seguem com nível `deny` e tag `fs.git-hooks`; só a explicação em português é apagada. |
+| 208:17 | StringLiteral | <code>``</code> | Mensagem: o achado genérico de metadados permanece `ask` com a mesma tag; o texto é a única diferença. |
+| 216:67 | MethodExpression | `path` | Equivalente: o caminho completo de `STANDING.md` sempre contém `/memory/` quando o arquivo está nesse diretório, então o regex casa com ou sem remover o sufixo do nome. |
+| 218:18 | StringLiteral | <code>``</code> | Mensagem: a proteção de `STANDING.md` continua `deny` e sua tag estável permanece; apenas a frase explicativa é zerada. |
+| 238:32 | ConditionalExpression | `false` | Equivalente: quando `real === p`, incluir o mesmo caminho duas vezes em `candidates` não muda nenhum `some`/`every` nem a primeira finding escolhida. |
+| 243:70 | BooleanLiteral | `true` | Equivalente: `isSensitivePath` reduz o achado a booleano; para `.env` o bypass escolhe entre `ask` e `deny`, mas ambos contam igualmente como sensível. |
+| 263:21 | StringLiteral | <code>``</code> | Mensagem: a negação de escrita fora da worktree isolada permanece `deny`; somente a explicação com a raiz é removida. |
+| 269:6 | ConditionalExpression | `true` | Equivalente: com `excludes` vazio o corpo passa a executar, mas `matchesPathRules` sobre uma lista vazia é falso para todo candidato, levando ao mesmo fluxo. |
+| 269:6 | EqualityOperator | `excludes.length >= 0` | Equivalente: `length` nunca é negativo; a inclusão do caso zero só avalia regras vazias, que não podem casar. |
+| 273:17 | StringLiteral | <code>``</code> | Mensagem: a exclusão bloqueada continua `deny`; o template vazio atinge só a justificativa. |
+| 274:16 | StringLiteral | <code>``</code> | Mensagem: a exclusão não bloqueada continua `ask`; a decisão não usa o texto fora do projeto. |
+| 282:20 | StringLiteral | <code>``</code> | Mensagem: o bloqueio de escrita fora dos diretórios permanece `deny`, com apenas a frase removida. |
+| 284:32 | StringLiteral | `""` | Ambiente: troca a raiz `/tmp` por `""` (o diretório do processo, via `relative`); quando `tempDir()` já é `/tmp` a raiz literal só repete a seguinte e o mutante não muda nada. O teste "allows temp writes" o mata quando o `TMPDIR` do runner aponta para outro lugar (medição da lane), e não na medição integrada, em que `tmpdir()` é `/tmp` |
+| 286:38 | ConditionalExpression | `true` | Mensagem: escolher sempre `p` em vez de incluir `-> real` muda só a representação do caminho na mensagem de `ask`. |
+| 286:38 | ConditionalExpression | `false` | Mensagem: escolher sempre a forma composta altera apenas como o mesmo destino é descrito na finding de fora do projeto. |
+| 286:38 | EqualityOperator | `real !== p` | Mensagem: inverter a comparação troca as duas grafias da mesma rota na mensagem; o nível `ask` e o alcance da regra não mudam. |
+| 286:55 | StringLiteral | <code>``</code> | Mensagem: o mutante esvazia a forma composta `p -> real`, mas não altera quando esse achado `ask` é emitido. |
 
 ## `rules/read.ts`
 

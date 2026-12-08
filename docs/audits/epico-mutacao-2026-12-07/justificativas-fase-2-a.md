@@ -1,6 +1,7 @@
 # Justificativas da fase 2, grupo a (`guard/bash/`)
 
-Mutantes vivos dos operadores do escopo na medição final `p2-a-fin`, um arquivo por seção.
+Mutantes vivos dos operadores do escopo na medição final `p2-a-fin` (`bash/protected-writes.ts`: `envc-pw`, depois da regra de cópia para `.env`), um arquivo por
+seção.
 
 ## `bash/read-scan.ts`
 
@@ -72,3 +73,4 @@ Mutantes vivos dos operadores do escopo na medição final `p2-a-fin`, um arquiv
 
 | linha:col | Operador | mutação | motivo |
 |---|---|---|---|
+| 46:22 | StringLiteral | <code>``</code> | Mensagem: esvazia o texto do motivo da cópia para `.env`; o nível continua `ask`. |
