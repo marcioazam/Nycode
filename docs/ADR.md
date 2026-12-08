@@ -649,3 +649,33 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: `types.ts`, `session-manager.ts` (que faz `export * from "./session-api.ts"`) e `session-api.ts`
   continuam pontos de import; quem cria um símbolo novo nesses domínios o define no módulo dono e o acrescenta à
   fachada.
+||||||| ab160f5f3
+
+## ADR-0040: bench-pr adaptativo com e-processo pareado, opt-in (2026-12-04, proposta)
+
+- Contexto: todo PR funcional roda o tier `pr` inteiro (58 runs no olhar 1, mais as extensões dos olhares 2 e 3),
+  cerca de US$ 4,40 quando o gate precisa do olhar 2. A spec `docs/bench/spec-panorama-bench-pr-adaptativo-2026-12-04.md`
+  (parte B) pede seleção por tarefa e um teste sequencial que pare cedo sem perder regressão.
+- Opções: (a) a variante da spec: mudança core roda o tier `pr` inteiro mais TB 2.1 fast (n45, k1) em todo PR;
+  (b) variante adotada: o olhar 1 do tier `pr` passa por um e-processo pareado contra a base `main`; se ele não
+  decide, o gate de hoje continua do mesmo diretório (olhares 2 e 3); TB 2.1 fast vai para o noturno, uma vez por
+  noite com merge funcional; (c) manter só o gate de hoje.
+- Decisão: (b), opt-in (`BENCH_PR_ADAPTIVE=1` no `bench-pr.sh`, `BENCH_NIGHTLY_TB21_FAST=1` no noturno). O replay sem
+  custo (`python3 -m bench.cli pr-replay`, `docs/bench/pr-replay-2026-12-04.json`) sobre os 5 últimos PRs
+  funcionais mais as 2 rodadas FAIL guardadas (#428 segurança, #465 custo) deu US$ 28,44 hoje, US$ 15,95 em (b)
+  (-43,9%) e US$ 104,15 em (a) (+266%), com 2 de 2 regressões pegas e 0 falso alarme nas três. Nas 74 rodadas
+  reproduzíveis: US$ 225,67, US$ 159,31 (-29,4%) e US$ 953,11. (a) fica descartada pelo custo: TB 2.1 fast custa
+  ~US$ 12,60 por PR, três vezes o PR inteiro.
+- Regras (bench/gate.py `eprocess`, `adaptive`; bench/classify/select.py `plan`): alfa 0,10; FAIL quando o e-valor de
+  dano ou de custo (razão > 1,10) passa de 10; PASS só com e-valor de não inferioridade (margem -10 pp) acima de 10,
+  10 runs ou mais, nenhuma falha de segurança, nenhuma falha em tarefa limpa na base e razão de custo pareada <= 1,10.
+  Mudança core (runtime compartilhado, prompts, contexto, modelos, dependências, arquivo fora do mapa, mapa ou
+  sentinelas com selo quebrado, PR que mexe nas entradas da seleção) usa a margem sem escala. Peça isolada usa as
+  3-6 tarefas que mais a exercitam mais 4 sentinelas congeladas, k2, com a margem escalada pela população
+  (piso -0,5). Segurança roda todos os casos `sec-*` em k3. O último anel é sempre o tier `pr` (o gate de hoje).
+- Consequências: o mapa peça->tarefa vem dos traces guardados do Nycode; hoje só `tool:bash` e `tool:read` têm
+  tarefa, e as outras 53 peças estão em `known_uncovered` (rodam como core). Toda a economia do replay vem da
+  decisão no olhar 1 em mudanças core. Uma peça nova sem tarefa e fora de `known_uncovered` falha
+  `test_every_piece_has_a_task_or_is_a_reviewed_known_gap`. Risco: a taxa da base (k12) entra como conhecida no
+  e-processo. O erro dela é pequeno perto da margem de 10 pp, mas não é zero. Ligar o opt-in exige uma rodada real
+  `bench-pr` com ele (não rodada: ordem do dono de 2026-12-04, só Claude Code). Rollback: desligar as variáveis.

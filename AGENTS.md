@@ -52,6 +52,12 @@ Binding for Chord v2 (`packages/chord/`), when writing and when reviewing: read 
 - Terminal UI work (`packages/tui`, interactive mode, themes, CLI output): load [.nycode/skills/terminal-design.md](.nycode/skills/terminal-design.md); for review, the `tui-design-reviewer` agent.
 - Repo harness pieces live in `.nycode/` (skills, agents, prompts, extensions, rules). The repository has no `.claude/` (ADR-0021). `scripts/harness/repo/git_guard.py` denies the git commands the Git section forbids when the developer's user settings run it as a PreToolUse hook.
 
+## README
+
+- Every PR reviews `README.md` in the same change: the feature list, the extension catalogue, the package table, install and permissions text, and the benchmark section. Update what the change made stale; the README shows only the current state.
+- The generated parts are not edited by hand: `python3 scripts/ci/lint/readme/readme_blocks.py --write` renders the package table (`packages/*/package.json`) and the extension catalogue (`scripts/ci/lint/readme/extensions.json`; adding or removing a built-in extension needs an entry there), and `python3 -m bench.cli publish --render` renders the benchmark blocks. `ci-static` fails on drift.
+- Benchmark numbers follow the honesty rule in `CONTRIBUTING.md`; a new comparison round replaces the "How it compares" tables.
+
 ## Reviews
 
 - When reviewers (subagents or other sessions) report while others are still reviewing, do not summarize or relay their findings piecemeal. Wait until every report is in, then give one report that covers all of them.

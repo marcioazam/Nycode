@@ -61,4 +61,28 @@ if [[ $rc -eq 0 ]]; then
     echo "bench-nightly: no release tag with a baseline: drift not checked" >&2
   fi
 fi
+
+# TB 2.1 fast (opt-in, ADR-0040): core PRs no longer run it per PR; the nightly runs it once when functional merges
+# landed since the last fast round (bench affects, fail closed). sota run takes $STATE/lock itself: release ours first.
+if [[ ${BENCH_NIGHTLY_TB21_FAST:-0} == 1 ]]; then
+  last_f=$STATE/nightly/tb21-fast.last
+  last=$(cat "$last_f" 2>/dev/null || true)
+  fn=functional
+  if [[ -n $last ]]; then
+    fn=$(cd "$wt" && python3 bench/run.py affects --base "$last" --head "$sha" 2>/dev/null | head -1) || fn=functional
+  fi
+  if [[ $fn == non-functional ]]; then
+    echo "bench-nightly: TB 2.1 fast skipped (no functional merge since ${last:0:12})"
+  else
+    exec 9>&-
+    fast=$STATE/nightly/tb21-fast-$(date +%Y-%m-%d)
+    frc=0
+    (cd "$wt" && python3 bench/run.py sota run --suite sota_tb21 --arms nycode --model "$MODEL" --n 45 --k 1 \
+      --budget-usd "${BENCH_TB21_FAST_BUDGET:-15}" --verifier-mode "${BENCH_TB21_VERIFIER_MODE:?set BENCH_TB21_VERIFIER_MODE}" \
+      --out "$fast") || frc=$?
+    (cd "$wt" && python3 bench/run.py sota report --round "$fast" --suite sota_tb21 --out "$fast/report.md" --json "$fast/verdict.json") || true
+    echo "bench-nightly: TB 2.1 fast main ${sha:0:12} -> $fast (exit $frc)"
+    [[ $frc -eq 0 ]] && echo "$sha" >"$last_f"
+  fi
+fi
 exit "$rc"
