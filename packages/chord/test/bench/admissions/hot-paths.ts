@@ -15,6 +15,7 @@ import { defineDocument } from "../../../src/documents/index.ts";
 import { allow, createHost, defineFacet } from "../../../src/host/index.ts";
 import { memoryLinkPair } from "../../../src/link/index.ts";
 import { constant } from "../../../src/state/index.ts";
+import { until } from "../until.ts";
 
 const N = Number(process.argv[2] ?? 170);
 const ROUNDS = Number(process.argv[3] ?? 60);
@@ -159,8 +160,8 @@ const settledOne = (ref: (typeof references)[number]) =>
  */
 const settled = async (count: number, withExport: boolean): Promise<void> => {
 	exporting = withExport;
-	while (built < count) await turn();
-	while (!references.every(settledOne)) await turn();
+	await until(() => built >= count, `the server rebuilding ${count} objects`);
+	await until(() => references.every(settledOne), "every reference live with its grant");
 };
 
 let before = built;

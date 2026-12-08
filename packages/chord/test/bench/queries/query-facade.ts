@@ -19,6 +19,7 @@ import { arr, bool, local, method, obj, queries, str } from "../../../src/contra
 import { createHost, defineFacet, type FacetHost, type Self } from "../../../src/host/index.ts";
 import { openNodeSqliteDatabase } from "../../../src/sqlite/node.ts";
 import { defineTable, inArray, openStore, query, sqliteBackend } from "../../../src/store/index.ts";
+import { until, within } from "../until.ts";
 
 const [via = "direct", nArg = "1000", writesArg = "21"] = process.argv.slice(2);
 const N = Number(nArg);
@@ -184,7 +185,7 @@ async function changes(writes: number, prefix: string): Promise<{ total: number;
 		const runsBefore = runs;
 		const started = performance.now();
 		await persons.renameAll(want, context);
-		await all;
+		await within(all, "every reader seeing the rename", 30_000);
 		results.push({ total: last - started, runs: runs - runsBefore });
 	}
 	return results;
@@ -201,9 +202,7 @@ const restartStarted = performance.now();
 const restarted =
 	via === "direct" ? [storePlugin(), plugins.facades, readersPlugin] : [plugins.store, facadesPlugin(), readersPlugin];
 await host.reload(restarted, context);
-const deadline = performance.now() + 10_000;
-while (runs - runsBeforeRestart < N && performance.now() < deadline)
-	await new Promise((resolve) => setImmediate(resolve));
+await until(() => runs - runsBeforeRestart >= N, "every reader reading its successor after the restart", 10_000);
 const restartMs = performance.now() - restartStarted;
 const restartRuns = runs - runsBeforeRestart;
 const after = await changes(WRITES, "a");

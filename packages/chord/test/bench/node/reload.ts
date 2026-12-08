@@ -11,6 +11,7 @@ import { int, local, method, obj } from "../../../src/contracts/index.ts";
 import { defineDocument } from "../../../src/documents/index.ts";
 import { createHost, defineFacet, type Facet, type Host, type Reference } from "../../../src/host/index.ts";
 import { constant } from "../../../src/state/index.ts";
+import { until } from "../until.ts";
 
 const PLUGINS = 20;
 const OBJECTS = 1_000;
@@ -93,9 +94,10 @@ async function run(name: string, counts: readonly number[], native: boolean): Pr
 		const started = performance.now();
 		await host.reload(set, context);
 		const resolved = performance.now();
-		while (reloaded.some((ref) => ref.state.value.kind !== "live" || ref.label.value !== round)) {
-			await new Promise((resolve) => setImmediate(resolve));
-		}
+		await until(
+			() => reloaded.every((ref) => ref.state.value.kind === "live" && ref.label.value === round),
+			"every reloaded object live again",
+		);
 		const allLive = performance.now();
 		if (round > 2) {
 			reloads.push(resolved - started);

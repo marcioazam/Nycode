@@ -23,6 +23,7 @@ import type { Op } from "../../../src/delta/index.ts";
 import { createHost, defineFacet, type FollowAttachment, type FollowObserver } from "../../../src/host/index.ts";
 import { openNodeSqliteDatabase } from "../../../src/sqlite/node.ts";
 import { defineTable, openStore, query, sqliteBackend } from "../../../src/store/index.ts";
+import { within } from "../until.ts";
 
 const mode = (["sql", "whole", "whole-sql"] as const).find((name) => name === process.argv[2]) ?? "ordered";
 /** The rows live in the SQLite table (else in the in-memory index). */
@@ -183,7 +184,7 @@ const timed = async (change: () => Promise<unknown>, framed: boolean): Promise<n
 		: undefined;
 	const start = performance.now();
 	await change();
-	if (all !== undefined) await all;
+	if (all !== undefined) await within(all, "every screen getting its frame", 30_000);
 	else await settle();
 	waiting = undefined;
 	return performance.now() - start;

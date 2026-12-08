@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- The benches' convergence waits are bounded: a regression in the measured code now fails the bench explicitly (shared `test/bench/until.ts`, 10 s by default) instead of hanging it forever
 - `sameJson` (a decision's and a cached member's comparison of a value read again) no longer overflows the stack on values nested thousands deep while V8 still runs it unoptimized: past 1,000 levels it walks the rest from a list
 - Store rows, schema types, write conditions and expressions read only own properties, so a column named like an `Object.prototype` member (`constructor`, `toString`) is no longer resolved through the prototype; `{ json }` values in write expressions must be canonical JSON
 - Host data operations (export, import, delete) refuse a closed host instead of writing to a store that may already serve another host

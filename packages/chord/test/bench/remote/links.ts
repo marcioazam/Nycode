@@ -14,6 +14,7 @@ import { createHost, defineFacet, type Host, type RefState } from "../../../src/
 import { type Codec, type Link, memoryLinkPair } from "../../../src/link/index.ts";
 import { binaryCodec, type Message, textCodec } from "../../../src/link/internal.ts";
 import type { NativeWatchable } from "../../../src/watch.ts";
+import { within } from "../until.ts";
 
 const Server = hostKind("server");
 
@@ -294,7 +295,7 @@ async function commits(
 		});
 		const start = performance.now();
 		await write(store, i);
-		await arrived;
+		await within(arrived, "the commit's frame", 30_000);
 		return performance.now() - start;
 	};
 	for (let i = 0; i < WARM_UP_COMMITS; i++) await commit(runs + i);
@@ -327,7 +328,7 @@ async function stream(codec: Codec): Promise<void> {
 	const bytes0 = down.bytes;
 	const start = performance.now();
 	for (let i = 0; i < 2_000; i++) await store.stream(" tok", counting);
-	await done.promise;
+	await within(done.promise, "the 2,000 streamed frames", 30_000);
 	record("streamed reply, 2,000 appends: time per append", codec, ms((performance.now() - start) / 2_000));
 	record(
 		"streamed reply: bytes per append, total",
@@ -416,7 +417,7 @@ async function live(state: NativeWatchable<RefState>): Promise<void> {
 	watch.start(async (call) => {
 		if (call.kind === "value" && call.value.kind === "live") done.resolve();
 	});
-	await done.promise;
+	await within(done.promise, "the reference live again");
 	await watch.stop();
 }
 
@@ -457,7 +458,11 @@ async function parkedCalls(codec: Codec): Promise<void> {
 		pings.length = 0;
 		const next = await relink(server, client, link, codec);
 		// The link is connected but not yet live: every call below parks until the re-hold is bound.
-		const results = await Promise.all(Array.from({ length: 1_000 }, (_, n) => files.ping({ n }, BACKGROUND_CONTEXT)));
+		const results = await within(
+			Promise.all(Array.from({ length: 1_000 }, (_, n) => files.ping({ n }, BACKGROUND_CONTEXT))),
+			"the 1,000 parked calls flushed",
+			30_000,
+		);
 		time += performance.now() - next.start;
 		ordered &&= pings.every((n, index) => n === index) && results.every((result, index) => result === index + 1);
 		link = next.down;

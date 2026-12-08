@@ -32,6 +32,7 @@ import { createHost, defineFacet, type Host } from "../../../src/host/index.ts";
 import { type Link, memoryLinkPair } from "../../../src/link/index.ts";
 import { openNodeSqliteDatabase } from "../../../src/sqlite/node.ts";
 import { defineTable, eq, openStore, query, sqliteBackend } from "../../../src/store/index.ts";
+import { within } from "../until.ts";
 
 const [readKind = "list", where = "remote", load = "notes", nArg = "100", writesArg = "21"] = process.argv.slice(2);
 const N = Number(nArg);
@@ -243,7 +244,7 @@ for (let w = 0; w < WRITES; w++) {
 		? notes.add({ id, text: expected, at: id }, context)
 		: notes.tick({ id: seed, done }, context));
 	const wrote = performance.now() - started;
-	await all;
+	await within(all, "every holder seeing the write", 30_000);
 	const total = Math.max(...last) - started;
 	const counters: Record<string, number> = {};
 	for (const [k, v] of sums) if (v !== (before.get(k) ?? 0)) counters[k] = v - (before.get(k) ?? 0);

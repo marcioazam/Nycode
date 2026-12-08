@@ -12,6 +12,7 @@ import type { FromWorker } from "../../../src/node/workers/coordination/control.
 import { createWorkers } from "../../../src/node/workers/index.ts";
 import { WorkerProcess } from "../../../src/node/workers/process.ts";
 import { Control } from "../../node/fixtures/workers/control.ts";
+import { within } from "../until.ts";
 
 const RUNS = 7;
 const WORKERS = 20;
@@ -62,7 +63,7 @@ for (let run = 0; run < RUNS; run++) {
 		scripts,
 		lock: `bench:${process.pid}:${run}`,
 	});
-	await done.promise;
+	await within(done.promise, "the forked worker ready", 30_000);
 	started.push(times.started!);
 	ready.push(times.ready!);
 	child.kill();
