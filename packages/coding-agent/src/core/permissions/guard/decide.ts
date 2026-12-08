@@ -179,7 +179,8 @@ const ALL_PATH_WRITE_CMDS = new Set([
 
 function escapesToMain(rawTarget: string, baseCwd: string, mainRoot: string, worktreeRoot: string): boolean {
 	const cleaned = rawTarget.trim().replace(/^['"]|['"]$/g, "");
-	if (!cleaned || cleaned === "-" || cleaned.startsWith("$")) return false;
+	// A `-` target is a file named `-` (`> -`); callers drop stdio `-` operands (`cd -`, flags) before calling.
+	if (!cleaned || cleaned.startsWith("$")) return false;
 	const abs = canonicalOrNearest(path.resolve(baseCwd, cleaned));
 	return isWithinDir(abs, mainRoot) && !isWithinDir(abs, worktreeRoot);
 }

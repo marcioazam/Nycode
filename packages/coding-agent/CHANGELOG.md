@@ -155,6 +155,9 @@
 
 ### Fixed
 
+- The permission guard checks a `$( )` or backtick inside single quotes in an unquoted heredoc body (`cat <<EOF` / `'$(rm -rf /)'` / `EOF`): quotes are literal there and the shell runs it, but the guard treated it as quoted text and allowed it.
+- The permission guard's self-kill check (`pgrep -f <own line> | xargs kill`) is no longer skipped when an escaped `\"` inside double quotes comes before it: the quote masking closed the string at the escaped quote and blanked the command that follows.
+- An isolated subagent whose cwd is inside the main checkout can no longer write there with a `-` redirect target (`echo x > -` creates a file named `-`; the worktree-escape check used to skip it as stdin/stdout).
 - The permission guard denies `find -delete` on a root, home or system directory also when GNU find's leading options (`-H`, `-L`, `-P`, `-D <opts>`, `-O<level>`) come before the roots: `find -H / -delete` used to pass.
 - The permission guard resolves the real paths of its fixed protected places once per Bash command instead of once per write target, so a 256 KB command naming tens of thousands of targets is judged about 6x faster (it took up to 8 s on CI runners).
 - A background session whose Unix socket path exceeds the platform limit now fails to start with a clear error instead of hanging on Node 22, where libuv bound a truncated path.

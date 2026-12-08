@@ -130,6 +130,10 @@ const CATASTROPHIC_DENY = [
 	// a heredoc a shell reads still runs
 	"bash <<EOF\nrm -rf /\nEOF",
 	"cat <<EOF | sh\necho x > /dev/sda\nEOF",
+	// quotes are literal in an unquoted heredoc body: the shell still runs a quoted `$( )` or backtick
+	"cat <<EOF\n'$(rm -rf /)'\nEOF",
+	"cat <<EOF\n'`rm -rf /`'\nEOF",
+	"cat <<EOF\n\"x\" '$(rm -rf /)'\nEOF",
 ];
 
 // Allowed under bypass: legitimate neighbours of the cases above (`rm -r` and `git push` are asks without bypass).

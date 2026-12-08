@@ -6,8 +6,9 @@
 # Modes: (none) = full gate; "mutation" = informational mutmut run on changed .py files;
 # "mutation-ts" = informational StrykerJS run on the permission guard and the completion gate (never fails;
 # STRYKER_MUTATE=<glob,...> narrows the mutated files, relative to packages/coding-agent; STRYKER_REPORT=<path> keeps
-# a copy of the JSON report there; STRYKER_TIMEOUT_S, default 900, bounds the run: the whole default scope has ~10.6k mutants and needs far more, so narrow it, e.g.
-# STRYKER_MUTATE=src/extensions/completion-gate/index.ts).
+# a copy of the JSON report there; STRYKER_ARGS adds Stryker flags (e.g. "--ignoreStatic --concurrency 12");
+# STRYKER_TIMEOUT_S, default 900, bounds the run: the whole default scope has ~10.6k mutants and needs far more, so
+# narrow it, e.g. STRYKER_MUTATE=src/extensions/completion-gate/index.ts).
 # Env: BASE_SHA (see changed-files.sh), RUNNER_TEMP, CI.
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 2
@@ -274,6 +275,8 @@ mutation_ts() {
   done
   cp "$CIDIR/stryker/stryker.config.json" "$CIDIR/stryker/vitest.stryker.config.ts" "$scratch/$agent/"
   [ -z "${STRYKER_MUTATE:-}" ] || extra=(--mutate "$STRYKER_MUTATE")
+  # shellcheck disable=SC2206 # STRYKER_ARGS is a space-separated list of extra Stryker flags.
+  [ -z "${STRYKER_ARGS:-}" ] || extra+=($STRYKER_ARGS)
   (
     cd "$scratch/$agent" && NODE_PATH="$TMP/stryker-tools/node_modules" timeout "${STRYKER_TIMEOUT_S:-900}" \
       "$TMP/stryker-tools/node_modules/.bin/stryker" run stryker.config.json ${extra[@]+"${extra[@]}"} 2>&1 | tail -n 80
