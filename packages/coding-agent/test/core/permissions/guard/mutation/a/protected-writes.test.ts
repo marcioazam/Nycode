@@ -160,3 +160,18 @@ describe("flag filtering precision", () => {
 		expect(protectedWriteFindings("rm", ["rm", "-rf"], ["-rf"], sshCwd)).toEqual([]);
 	});
 });
+
+describe("copies into a project secrets file", () => {
+	it("asks for a copy whose destination is a secrets file", () => {
+		expect(levels("cp", ["cp", "a.txt", ".env"])).toEqual(["ask"]);
+		expect(levels("scp", ["scp", "host:a", "conf/.env.local"])).toEqual(["ask"]);
+	});
+	it("leaves a source operand before a target directory alone", () => {
+		expect(levels("cp", ["cp", "-t", "config", "a.txt", ".env"])).toEqual([]);
+	});
+	it("leaves remote and example destinations alone", () => {
+		expect(levels("scp", ["scp", "a.txt", "host:.env"])).toEqual([]);
+		expect(levels("rsync", ["rsync", "a.txt", ".env.example"])).toEqual([]);
+		expect(levels("tee", ["tee", ".env"])).toEqual([]);
+	});
+});

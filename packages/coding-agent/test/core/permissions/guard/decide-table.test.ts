@@ -22,6 +22,10 @@ const bash = (command: string, bypass = false) =>
 	decide({ tool: "Bash", input: { command }, cwd: PROJECT, project: PROJECT, bypass }).kind;
 
 const ALLOW = [
+	"cp template.txt .env.example",
+	"rsync -a src/ .env.sample",
+	"scp .env.example host:.env",
+	"cp notes.txt .envelope",
 	"ls -la",
 	"git status",
 	"git diff HEAD~1",
@@ -60,6 +64,12 @@ const ASK = [
 	"yarn publish",
 	"cd x && sudo make install",
 	"ls; rm -r tmp",
+	// A copy into a project secrets file asks, as the Edit tool does (only the safe suffixes stay free).
+	"cp .env.example .env",
+	"cp secrets.txt config/.env.local",
+	"install -m 600 template .env",
+	"rsync -a backup/prod.env .env.production",
+	"scp host:conf/prod.env .env",
 ];
 
 const DENY = [
