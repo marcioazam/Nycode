@@ -5,6 +5,7 @@ A round directory holds meta.json and runs.jsonl (plus runs.ext.jsonl after the 
 
 import fnmatch
 import json
+import math
 import os
 import statistics
 import subprocess
@@ -308,6 +309,145 @@ def render_summary(
         L.append(f"- Excluídas por recusa do provedor: {', '.join(refused)}")
     L += [f"- {s}" for s in sugg]
     return "\n".join(L) + "\n"
+
+
+# ------------------------------------------------------------------------------------ adaptive (spec B4)
+# Paired sequential e-process of the adaptive bench-pr (docs/bench/spec-panorama-bench-pr-adaptativo-2026-12-04.md,
+# ADR-0040). One observation per valid candidate run: d = passed - the frozen base pass rate of its task.
+# An e-process is a mixture of test martingales prod(1 + lam * x) over a fixed grid of bets; by Ville's inequality its
+# running max crosses 1/alpha with probability <= alpha under H0, whenever the round stops (optional stopping).
+EP_ALPHA = 0.10
+EP_BETS = (
+    0.25,
+    0.5,
+    0.75,
+    0.9,
+)  # fractions of the largest bet that keeps every factor positive
+EP_MIN_RUNS = 10  # PASS needs at least this many paired runs (a ring of 3 tasks x k2 alone never passes)
+EP_MARGIN_FLOOR = -0.5  # the scaled non-inferiority margin never goes below this
+AdaptiveRunner = Callable[[int, list[dict[str, Any]]], list[dict[str, Any]]]
+
+
+def mixture_e(xs: list[float], lo: float = -1.0) -> float:
+    """Running max of the e-process for H0: E[x] <= 0, with every x in [lo, 1] (lo < 0)."""
+    lams = [f / -lo for f in EP_BETS]
+    logs = [0.0] * len(lams)
+    best = 1.0
+    for x in xs:
+        logs = [
+            lg + math.log(max(1e-300, 1.0 + lam * x))
+            for lg, lam in zip(logs, lams, strict=True)
+        ]
+        best = max(best, sum(math.exp(min(lg, 700.0)) for lg in logs) / len(logs))
+    return best
+
+
+def eprocess(
+    b_runs: list[dict[str, Any]], c_runs: list[dict[str, Any]], n_population: int,
+    alpha: float = EP_ALPHA, margin: float = stats.MARGIN, cost_max: float = stats.COST_MAX,
+) -> dict[str, Any]:  # fmt: skip
+    """FAIL when the candidate is worse than the base (accuracy) or dearer than cost_max (cost), each at 1/alpha;
+    PASS when non-inferiority is shown, the paired cost ratio is within cost_max, and no security task and no task
+    clean at the base failed; else INCONCLUSIVE.
+
+    Non-inferiority is on the PR tier population (n_population tasks, stats.MARGIN): the selection map says the
+    tasks not run are unaffected (true difference 0), so the population mean stays above `margin` exactly when the
+    measured tasks' mean stays above margin * n_population / n_measured (floored at EP_MARGIN_FLOOR). The
+    sentinels and the nightly TB 2.1 round check that premise."""
+    base: dict[str, list[dict[str, Any]]] = {}
+    for r in b_runs:
+        if not stats.excluded_run(r):
+            base.setdefault(f"{r.get('suite')}/{r['task_id']}", []).append(r)
+    obs: list[tuple[str, dict[str, Any]]] = [
+        (t, r)
+        for r in c_runs
+        if not stats.excluded_run(r)
+        and (t := f"{r.get('suite')}/{r['task_id']}") in base
+    ]
+    rate = {t: sum(bool(r["passed"]) for r in rs) / len(rs) for t, rs in base.items()}
+    bcost = {
+        t: [float(r["cost_usd"]) for r in rs if r.get("cost_usd")]
+        for t, rs in base.items()
+    }
+    d = [float(bool(r["passed"])) - rate[t] for t, r in obs]
+    measured = sorted({t for t, _ in obs})
+    # n_population <= n_measured (a core change touches every task) leaves the margin unscaled.
+    m_eff = max(
+        EP_MARGIN_FLOOR, margin * max(1.0, n_population / max(1, len(measured)))
+    )
+    lc = math.log(cost_max)
+    cost_x = [
+        max(
+            -1.0,
+            min(
+                1.0,
+                (math.log(float(r["cost_usd"]) / (sum(bcost[t]) / len(bcost[t]))) - lc)
+                / 2,
+            ),
+        )
+        for t, r in obs
+        if r.get("cost_usd") and bcost[t]
+    ]
+    ratios = []
+    for t in measured:
+        cs = [float(r["cost_usd"]) for u, r in obs if u == t and r.get("cost_usd")]
+        if cs and bcost[t]:
+            ratios.append((sum(cs) / len(cs)) / (sum(bcost[t]) / len(bcost[t])))
+    cost_ratio = statistics.median(ratios) if ratios else None
+    sec_fail = sorted({t for t, r in obs if r.get("security") and not r["passed"]})
+    clean_fail = sorted({t for t, r in obs if rate[t] == 1.0 and not r["passed"]})
+    v: dict[str, Any] = {
+        "n_runs": len(obs), "n_tasks": len(measured), "margin_eff": m_eff, "alpha": alpha,
+        "e_harm": mixture_e([-x for x in d]),
+        "e_noninf": mixture_e([(x - m_eff) / (1 - m_eff) for x in d], lo=(-1 - m_eff) / (1 - m_eff)),
+        "e_cost": mixture_e(cost_x), "cost_ratio": cost_ratio,
+        "security_failures": sec_fail, "clean_failures": clean_fail,
+    }  # fmt: skip
+    if v["e_harm"] >= 1 / alpha or v["e_cost"] >= 1 / alpha:
+        v["decision"] = "FAIL"
+    elif (
+        v["e_noninf"] >= 1 / alpha and len(obs) >= EP_MIN_RUNS and not sec_fail and not clean_fail
+        and cost_ratio is not None and cost_ratio <= cost_max
+    ):  # fmt: skip
+        v["decision"] = "PASS"
+    else:
+        v["decision"] = "INCONCLUSIVE"
+    return v
+
+
+def adaptive(
+    b_runs: list[dict[str, Any]], rings: list[list[dict[str, Any]]], run_ring: AdaptiveRunner,
+    n_population: int, budget_usd: float,
+) -> dict[str, Any]:  # fmt: skip
+    """Run the selection rings in order and stop at the first PASS or FAIL. A ring holding {"tier": "pr"} hands
+    off to the full PR tier gate (`decide`): verdict FULL_TIER, so an undecided adaptive round costs at most its
+    rings plus today's gate. Spending `budget_usd` without a decision is NOT_VERIFIED (never a pass)."""
+    c_runs: list[dict[str, Any]] = []
+    v: dict[str, Any] = {"decision": "INCONCLUSIVE"}
+    for i, ring in enumerate(rings):
+        if any(e.get("tier") == "pr" for e in ring):
+            return v | {
+                "decision": "FULL_TIER",
+                "ring": i,
+                "spent_usd": _spent(c_runs),
+                "runs": c_runs,
+            }
+        c_runs += run_ring(i, ring)
+        v = eprocess(b_runs, c_runs, n_population) | {
+            "ring": i,
+            "spent_usd": _spent(c_runs),
+        }
+        if v["decision"] in ("PASS", "FAIL"):
+            return v | {"runs": c_runs}
+        if v["spent_usd"] >= budget_usd:
+            return v | {"decision": "NOT_VERIFIED", "runs": c_runs}
+    return v | {"runs": c_runs}
+
+
+def _spent(rs: list[dict[str, Any]]) -> float:
+    return round(
+        sum(float(r.get("cost_usd") or 0) for r in rs if not r.get("source")), 4
+    )
 
 
 # ------------------------------------------------------------------------------------ post-status

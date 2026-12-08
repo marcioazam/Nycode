@@ -160,6 +160,30 @@ mesmo quando a PR não muda nada do que essas tarefas exercitam.
   horas também apaga essas sequências dentro de saídas de ferramenta, então uma mudança só nelas passa por `same`. O
   risco restante é o que a auditoria mede, não zero. Ativar o pulo é decisão do dono, depois do modo sombra.
 
+## bench-pr adaptativo (opt-in, ADR-0040, 2026-12-04)
+
+Desligado por padrão. Liga com `BENCH_PR_ADAPTIVE=1` no env file do `bench-pr.service`. O replay e a decisão estão
+no ADR-0040.
+
+- Mapa: `docs/bench/pieces-map.json` (arquivo -> peça pelo grafo de imports do esbuild; peça -> tarefa pelos traces
+  guardados do Nycode; taxa e custo por tarefa da `baseline-main`) e `docs/bench/pr-sentinels.json` (4 sentinelas
+  estratificadas, sorteadas uma vez, semente 20261204). Os dois são selados (sha256): um selo quebrado vira core.
+- Regenerar o mapa depois de uma nova base ou de uma peça nova:
+  `NYCODE_BUNDLE_GRAPH=/tmp/graph.json npm run build`, depois
+  `python3 -m bench.cli pieces-map --graph /tmp/graph.json --round <rodada base guardada>`. Sai 1 quando há peça
+  nova sem tarefa; `--accept-uncovered` a registra em `known_uncovered` (ela roda como core), decisão de revisão.
+  As sentinelas não são sorteadas de novo; trocar exige apagar o arquivo no PR.
+- Ver o plano de um diff: `python3 -m bench.cli pr-plan --main origin/main --head HEAD`.
+- No `bench-pr.sh`: `pr-adaptive` roda os anéis. Sai 0/1/4/5 com `verdict.json` `adaptive: true` (o script publica
+  como hoje) ou 10, e aí o fluxo de hoje (`run --resume` + `gate`) continua no mesmo diretório. Qualquer outra saída
+  é erro, nunca PASS.
+- Replay sem custo: `python3 -m bench.cli pr-replay --legacy-base ~/.local/state/bench/baseline-nycode-2026-11-24
+  --out docs/bench/pr-replay-<data>.json`. Sai 0 só se pegar todas as regressões guardadas, sem falso alarme e com
+  custo menor.
+- TB 2.1 fast: `BENCH_NIGHTLY_TB21_FAST=1` e `BENCH_TB21_VERIFIER_MODE` no noturno. Roda n45 k1 do braço `nycode`
+  quando houve merge funcional desde a última rodada fast (`$STATE/nightly/tb21-fast.last`), teto
+  `BENCH_TB21_FAST_BUDGET` (US$ 15).
+
 ## Recursos do S2 e suíte s3 (2026-12-01)
 
 A Anthropic mediu cerca de 6 pontos de diferença no Terminal-Bench 2.0 só por CPU e memória do contêiner. O Harbor
@@ -942,6 +966,17 @@ não é pareada no tempo: diga isso no relatório. Nunca misture OAuth e chave d
 | 42 tarefas (S1–S5), k12 | `pi-vanilla` (pi 1.5.2) k12; `cc-vanilla` k2 | `ref-k12/pi-vanilla`; `baseline-2026-11/sonnet/cc-vanilla` | 2026-11-14/15, Sonnet 5.5 |
 | Suíte difícil (12 tarefas, k3) | `cc-vanilla`, `pi-vanilla` | `hard-2026-11/{cc-vanilla,pi-vanilla,pi-vanilla-new4}` | 2026-11-15, Sonnet 5.5 |
 | Terminal-Bench 2.0, amostra 1 (24 tarefas, k1, semente 20261115) | `cc-vanilla`, `pi-vanilla` | `tb2-sample-2026-11/{cc-vanilla,pi-vanilla}` (lista em `tasks.txt`) | 2026-11-15, Sonnet 5.5, esforço padrão |
+
+Em 2026-12-04, às 13:48, uma limpeza de disco pedida pelo dono (outra sessão) apagou as 50 pastas de novembro do
+estado local, e com elas todos os diretórios da tabela acima. O que sobrou:
+
+- **42 tarefas:** os `runs.jsonl` versionados em `docs/bench/baseline-vanilla-2026-11/{sonnet,opus,tb41}/<braço>/`.
+  Têm acerto, custo e tempo por run, mas não as transcrições, então as métricas de processo e de honestidade não
+  podem ser recalculadas.
+- **Suíte difícil:** os agregados de `docs/bench/sota-2026-11-25.md`.
+- **Amostra 1 do TB 2.0:** só o texto dos relatórios.
+
+Uma tarefa sem `runs.jsonl` versionado conta como não medida para a regra de não repetir.
 
 ## nycode: braços, tier `smoke` e modo de paridade (F3)
 

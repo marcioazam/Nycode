@@ -114,7 +114,7 @@ wait_pr_head() {
 
 # $1 pr number, $2 head sha
 run_pr() {
-  local n=$1 sha=$2 wt=$STATE/wt/$2 out=$STATE/runs/$2 base rc=0 state desc cached=0
+  local n=$1 sha=$2 wt=$STATE/wt/$2 out=$STATE/runs/$2 base rc=0 state desc cached=0 adaptive_done=0
   git -C "$STATE/repo" fetch --quiet origin "$sha"
   git -C "$STATE/repo" worktree add --quiet --detach "$wt" "$sha"
   post() { (cd "$wt" && python3 bench/run.py post-status --pr "$n" --sha "${3:-$sha}" --state "$1" --description "$2"); }
@@ -182,6 +182,27 @@ run_pr() {
     cleanup
     return 0
   else
+    # Adaptive bench-pr (opt-in, ADR-0040): the selection rings under the e-process decide first; exit 10 hands the
+    # round to today's flow below, which resumes from the look-1 runs the core ring already measured.
+    if [[ ${BENCH_PR_ADAPTIVE:-0} == 1 ]]; then
+      (cd "$wt" && python3 -m bench.cli pr-adaptive --main main --head "$sha" --base "$base" --out "$out" --model "$MODEL" --budget-usd "$BUDGET") >"$out/summary.md" || rc=$?
+      local av=""
+      [[ -f $out/verdict.json ]] && av=$(jq -r 'select(.adaptive == true) | .verdict // empty' "$out/verdict.json" 2>/dev/null)
+      case "$rc:$av" in
+      10:) rc=0 ;;
+      0:PASS | 1:FAIL | 4:NOT_COMPARABLE | 5:NOT_VERIFIED)
+        (cd "$wt" && python3 -m bench.cli cache-store --out "$out") >&2 || true
+        adaptive_done=1
+        ;;
+      *)
+        post error "bench-pr adaptativo falhou (exit $rc)" || true
+        cleanup
+        return 0
+        ;;
+      esac
+    fi
+  fi
+  if [[ $cached == 0 && $adaptive_done == 0 ]]; then
     (cd "$wt" && python3 bench/run.py run --arm nycode --tier pr --model "$MODEL" --budget-usd "$BUDGET" --out "$out" --resume) || rc=$?
     if [[ $rc -ne 0 && $rc -ne 5 ]]; then
       post error "run falhou (exit $rc)" || true

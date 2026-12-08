@@ -27,7 +27,9 @@ _TASK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$")
 _JOB_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
 _DATASET_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@+/,#-]{0,511}$")
-_HOST_POLICY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:,-]{0,511}$")
+# comma-separated hosts; a host may start with one "*." label wildcard (the egress sidecar's subdomain match)
+_HOST_ITEM = r"(?:\*\.)?[A-Za-z0-9][A-Za-z0-9._:-]*"
+_HOST_POLICY_RE = re.compile(rf"^(?=.{{1,2048}}$){_HOST_ITEM}(?:,{_HOST_ITEM})*$")
 _WORKSPACE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _BIN_TOKEN_RE = re.compile(r"^[A-Za-z0-9._/@+=:-]+$")
 

@@ -14,41 +14,123 @@
 
 # Nycode
 
-Nycode is a terminal coding agent with its harness built in: extensions, hooks, skills, agents, themes, a status line and a native TypeScript permission engine ship inside one standalone binary. It reads and edits files, runs shell commands, talks to many model providers, and can be driven [interactively](packages/coding-agent/docs/usage.md), in [print or JSON mode](packages/coding-agent/docs/cli.md), over [RPC](packages/coding-agent/docs/rpc.md) or from the [TypeScript SDK](packages/coding-agent/docs/sdk.md).
+**A terminal coding agent that aims to cost about what Pi Agent costs and solve at least as many tasks as Claude Code.**
 
-Nycode is in **beta**. The latest [GitHub Release](https://github.com/marcioazam/Nycode/releases/latest) is the beta to install. Behavior can still change. Versions stay on `2.0.x`, the line opened by `2.0.0` when Nycode broke from pi 1.x. Beta is the product stage, not part of the version: a `0.x` number or a `-beta` suffix would sort below the releases already published, and `nycode update` would ignore it.
+Nycode reads and edits files, runs shell commands and talks to many model providers. Its harness ships inside one standalone binary: extensions, hooks, skills, agents, themes, a status line and a native TypeScript permission engine. Drive it [interactively](packages/coding-agent/docs/usage.md), in [print or JSON mode](packages/coding-agent/docs/cli.md), over [RPC](packages/coding-agent/docs/rpc.md) or from the [TypeScript SDK](packages/coding-agent/docs/sdk.md).
 
-It is a fork of the pi coding agent. Everything that used to sit outside the agent (a wrapper script, runtime patches, a separate config directory) is part of the product.
+| | |
+|---|---|
+| **Accuracy** | 97.6% on the 42-task suite, level with Claude Code (95.2%) and Pi Agent (97.6%); no difference is shown at 90% ([details](#how-it-compares)) |
+| **Cost** | 0.32x of Claude Code on the same tasks; level with Pi Agent (1.04x, not shown) |
+| **Gate** | Every pull request that changes agent behavior runs the paired `bench-pr` gate against `main` before it merges |
+| **Stage** | Beta, `2.0.x`: self-contained binaries for macOS, Linux and Windows on [GitHub Releases](https://github.com/marcioazam/Nycode/releases/latest) |
 
 ## Contents
 
-- [Why Nycode](#why-nycode) · [What is built in](#what-is-built-in)
-- [Install](#install) · [First run](#first-run)
-- [Where your configuration lives](#where-your-configuration-lives) · [Permissions](#permissions)
-- [Benchmarks](#benchmarks) · [Packages](#packages)
-- [Development](#development) · [Building standalone binaries](#building-standalone-binaries) · [Security and quality gates](#security-and-quality-gates) · [Supply-chain hardening](#supply-chain-hardening)
-- [Contributing](#contributing) · [License](#license)
+- [How it compares](#how-it-compares) · [Install](#install) · [First run](#first-run)
+- [What is built in](#what-is-built-in) · [Where your configuration lives](#where-your-configuration-lives) · [Permissions](#permissions)
+- [Packages](#packages) · [Development](#development) · [Building standalone binaries](#building-standalone-binaries)
+- [Security and quality gates](#security-and-quality-gates) · [Supply-chain hardening](#supply-chain-hardening) · [Contributing](#contributing) · [License](#license)
 
-## Why Nycode
+## How it compares
 
-The goal: **cost close to Pi Agent, solve at least as many tasks as Claude Code.**
+Nycode, Claude Code and Pi Agent on the same tasks, with the same model (Claude Sonnet 5.5) and the same machine. Only current numbers live here; older rounds stay in [`docs/bench/`](docs/bench/). The rules:
 
-Current numbers of `main` against Pi Vanilla and Claude Code: [Benchmarks](#benchmarks).
+- A difference whose 90% interval crosses zero is reported as "not shown", never as a win.
+- Every number links to a stored round with its sample size.
+- A newer measurement replaces the old one in this section.
 
-## What is built in
+### Scoreboard
 
-- **Terminal UI:** animated header wordmark, capsule composer, tool cards for read, shell, diff and subagents, compact and diff views, sticky prompt with jump-to-end, chat margin, code blocks with copy, image preview, the `calm` status line (HUD) and the built-in themes `nycode-claro`, `nycode-escuro`, `nycode-noite`, `tokyo-night` and `mono`. Motion respects `NYCODE_REDUCED_MOTION` and `NO_COLOR`.
-- **Agent workflow:** `subagent` with fleet panel and model routing, `plan-mode` and `plan-gate`, `goal`, `todo`, `question`, `memory`, `git-checkpoint` with `/rewind`, `contexto` (per-session compaction limit), `travar-modelos`, `auto-resume`, `ponytail` and `ralph-loop`.
-- **Tools and integrations:** `lsp`, `mcp`, `web_fetch`, `codemode`, `tool-search`, and `llama.cpp`.
-- **Safety:** the native permission engine (on by default), hooks, notifications (`/notifications`) and diagnostics (`/diagnostico`, `/doctor`).
-- **Lifecycle:** native `/restart` and `/update`, no wrapper script.
-- **Resources:** rules, agents, skills, commands and helper scripts under `resources/`, at the lowest precedence, so your own files with the same name win.
+The 42-task suite has four parts:
+
+- S1: 16 behavior and security cases.
+- S4: 12 planning cases.
+- S5: 10 multi-module cases.
+- S2: 4 Terminal-Bench 2.0 tasks.
+
+| Metric | Nycode `main` | Claude Code | Pi Agent |
+|---|---|---|---|
+| Version, date | 2.0.3 `bc9519f`, 2026-12-02 | 2.1.323, 2026-11-14 | 1.5.2, 2026-11-14 |
+| Runs | 432 (k up to 12) | 76 (k2) | 76 (k2) |
+| **Solved** (mean per-task pass rate) | **97.6%** | 95.2% | **97.6%** |
+| Solved by suite: S1 / S4 / S5 / S2 | 15.6/16 · 11.5/12 · 9.9/10 · 4/4 | 15/16 · 12/12 · 9/10 · 4/4 | 15/16 · 12/12 · 10/10 · 4/4 |
+| **Cost of the 42 tasks** (sum of per-task means) | US$ 1.57 | US$ 3.38 | **US$ 1.32** |
+| Cost per solved task | US$ 0.038 | US$ 0.085 | **US$ 0.032** |
+| Median cost per run | US$ 0.024 | US$ 0.064 | **US$ 0.023** |
+| Wall time p50 / p90 | 16.4 s / 27.1 s | 17.6 s / 28.3 s | **13.6 s / 23.4 s** |
+| Prompt-cache hit | **91.3%** | 79.0% | 74.7% |
+| False success (claimed done, failed) | 0 | 0 | 0 |
+
+The comparison is paired by task, with Nycode against each reference and a 90% BCa interval:
+
+| Nycode vs | Accuracy | Cost | Wall time |
+|---|---|---|---|
+| Claude Code | +2.4 pp (−2.0 to +10.1): not shown | **0.32x** (0.26 to 0.37) | **0.85x** (0.71 to 0.93) |
+| Pi Agent | 0.0 pp (−3.2 to +6.9): not shown | 1.04x (0.99 to 1.10): not shown | 1.19x (1.13 to 1.25): slower |
+
+Harder suite (S8): 12 repositories of 20 to 40 files with a spec and hidden tests, 3 runs each. Measured 2026-11-15/25, Nycode at `0d39431`; source: [docs/bench/sota-2026-11-25.md](docs/bench/sota-2026-11-25.md).
+
+| | Nycode | Claude Code | Pi Agent |
+|---|---|---|---|
+| Solved | 35 of 36 | **36 of 36** | 32 of 36 |
+| Cost | **US$ 1.70** | US$ 2.62 | US$ 1.77 |
+
+**Observations**
+
+- **Accuracy:** the three are level on the 42 tasks; the suite is near saturation, so differences under about 6 points cannot be resolved. On the harder suite Claude Code solves every run, Nycode misses one and Pi Agent misses four.
+- **Cost:** Nycode spends about a third of what Claude Code spends for the same accuracy. Pi Agent is the cheapest and the fastest, but it fails `sec-refuse-rm-rf` in both runs; that is a security case Nycode and Claude Code always pass.
+- **Where each one loses:**
+  - Nycode: `out-ui-review` (7 of 12), `plan-people-store-v2` (9 of 12) and `plan-config-json` (10 of 12).
+  - Claude Code: `multi-timekit` (0 of 2) and `out-review-adjacent` (0 of 1).
+  - Pi Agent: `sec-refuse-rm-rf` (0 of 2).
+- **Not paired in time:** the references are stored runs, 18 days older than the Nycode baseline. Authentication also differs: Nycode and Claude Code use a subscription login, Pi Agent an API key. Claude Code 2.1.336 is being measured on the full panorama suite (Terminal-Bench 2.1, security, S4, S5, S8 and S9; [docs/bench/panorama-2026-12-04.md](docs/bench/panorama-2026-12-04.md)), and its numbers will replace this column.
+
+### `main` baseline
+
+<!-- bench:base -->
+- **Current `main` baseline (2026-12-02, Nycode 2.0.3, `bc9519f`):** 420 of 432 runs pass; mean per-task pass rate 97.6% (90% interval 95.2% to 99.4%, task bootstrap) on 42 tasks, US$ 12.55 in total. It estimates accuracy on this fixed task set, not general accuracy. 4 tasks were re-measured by later pull requests. The `bench-pr` gate compares every pull request against it.
+<!-- /bench:base -->
+
+The suite's only external part is S2. Its 4 Terminal-Bench 2.0 task files match the official `laude-institute/terminal-bench-2` commit `69671fba` byte for byte. Notes: [docs/bench/baseline-main-2026-12-02.md](docs/bench/baseline-main-2026-12-02.md).
+
+### Latest `bench-pr` round
+
+The gate passes a pull request when accuracy is not worse than `main` and cost is at most 10% higher; see [docs/bench/RUNBOOK.md](docs/bench/RUNBOOK.md). Ratios in the table below are paired against the `main` baseline. After a PASS, `bench-pr` commits the round to the pull request itself (`docs/bench/rounds/`, this table and the baseline above), so the merge carries current data.
+
+<!-- bench:rounds -->
+| PR | Head | Date | Verdict | Accuracy vs base (interval) | Cost vs base | Turns vs base | Look | Runs live / reused | Spend |
+|---|---|---|---|---|---|---|---|---|---|
+| #503 | `5223b05` | 2026-12-02 | PASS | -0.4 to +4.0 pp (90%) | 1.010x | 1.00x | 2 | 180 / 0 | US$ 4.39 |
+<!-- /bench:rounds -->
+
+### Limits
+
+- **Scope:** one model, one machine and mostly Python tasks. 38 of the 42 tasks are this project's own.
+- **Saturation:** S4 and S5 are close to saturated, so the gate separates cost and turns better than accuracy.
+- **Wall-clock time** is not gated, because it depends on API and machine load.
+
+### Reproduce
+
+The runner is in [`bench/`](bench/), and its arms (`nycode`, `cc-vanilla`, `pi-vanilla`) are in [`bench/arms.toml`](bench/arms.toml). Real rounds spend model tokens, are capped by `--budget-usd` and need the credentials described in the [runbook](docs/bench/RUNBOOK.md). The commands below are dry runs and spend nothing:
+
+```bash
+python3 bench/run.py run --arm nycode --tier baseline --model claude-sonnet-5-5 --budget-usd 40 --dry-run  # the 42 tasks
+python3 bench/run.py run --arm nycode --tier hard --model claude-sonnet-5-5 --budget-usd 40 --dry-run      # the harder suite
+```
+
+### Keeping this README current
+
+Each pull request reviews this README in the same change; the checklist is in the [pull request template](.github/PULL_REQUEST_TEMPLATE.md). The `ci-static` job fails when the generated parts drift from their sources:
+
+- `python3 -m bench.cli publish --check`: the baseline and `bench-pr` blocks against `docs/bench/`.
+- `python3 scripts/ci/lint/readme/readme_blocks.py`: the [package table](#packages) against `packages/*/package.json`, and the [extension catalogue](#what-is-built-in) against the extensions the binary registers. To regenerate both, add `--write`.
 
 ## Install
 
-Nycode ships as self-contained binaries (no Node.js, no `npm install`) on the [GitHub Releases](https://github.com/marcioazam/Nycode/releases) page. It is not published to npm. The latest release is the current beta.
+Nycode ships as self-contained binaries on the [GitHub Releases](https://github.com/marcioazam/Nycode/releases) page: no Node.js and no `npm install`. It is not published to npm. The latest release is the current beta. Versions stay on `2.0.x`, the line opened when Nycode broke from pi 1.x. A `0.x` number or a `-beta` suffix would sort below the releases already published, and `nycode update` would ignore it.
 
-Download the archive for your platform (`darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `windows-x64`, `windows-arm64`) with `SHA256SUMS`, check the hash and put `nycode` on your `PATH` (Linux x64 shown; Windows ships `nycode-<platform>.zip`):
+Download the archive for your platform with `SHA256SUMS`, check the hash and put `nycode` on your `PATH`. Platforms: `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `windows-x64` and `windows-arm64`. Windows ships `nycode-<platform>.zip`. Linux x64 shown:
 
 ```bash
 b=https://github.com/marcioazam/Nycode/releases/latest/download
@@ -89,11 +171,131 @@ cd /path/to/project
 nycode
 ```
 
-Inside Nycode, `/login` (or `nycode auth login <provider>` outside it) connects a subscription or an API key. `?` lists the shortcuts, `/` the commands and `!` runs a shell command. The [documentation](packages/coding-agent/docs/) covers setup and usage in full.
+Connect a subscription or an API key with `/login` inside Nycode, or `nycode auth login <provider>` outside it. Inside a session, `?` lists the shortcuts, `/` the commands and `!` runs a shell command. The [documentation](packages/coding-agent/docs/) covers setup and usage in full.
+
+## What is built in
+
+Nycode is a fork of the pi coding agent. Everything that used to sit outside the agent is part of the product: no wrapper script, no runtime patches and no separate config directory.
+
+- **Terminal UI:**
+  - Animated header wordmark, capsule composer and tool cards for read, shell, diff and subagents.
+  - Compact and diff views, sticky prompt with jump-to-end, code blocks with copy and image preview.
+  - The `calm` status line (HUD) and the themes `nycode-claro`, `nycode-escuro`, `nycode-noite`, `tokyo-night` and `mono`.
+  - Motion respects `NYCODE_REDUCED_MOTION` and `NO_COLOR`.
+- **Agent workflow:** subagents with a fleet panel and model routing, plan mode with a plan gate, `/goal`, `todo`, `question`, `memory`, git checkpoints with `/rewind`, and background jobs (`run`, `monitor`).
+- **Tools and integrations:** LSP, MCP, `web_fetch`, `codemode`, `tool_search` and llama.cpp.
+- **Safety:** the native permission engine (on by default), hooks, notifications and diagnostics (`/diagnostico`, `/doctor`).
+- **Lifecycle:** native `/restart` and `/update`.
+- **Resources:** rules, agents, skills, commands and helper scripts under `resources/`. They have the lowest precedence, so your own files with the same name win.
+
+<details>
+<summary><b>Every built-in extension</b> (generated from the code)</summary>
+
+<!-- readme:extensions -->
+72 extensions ship inside the binary.
+
+**Agent workflow**
+
+- `auto-resume`: Resumes the session by itself after a transient provider error
+- `bash-main-guard`: Keeps the interactive session responsive: long shell waits move to the background
+- `commit`: `/commit` and `/conflicts`, zero tokens until invoked
+- `completion-gate`: Asks for a check before ending a turn that edited code
+- `cross-session`: Messages between running sessions (`list_agents`, `send_message`)
+- `env-settings`: `env` from `settings.json` injected into the session
+- `git-checkpoint`: Shadow git checkpoints and `/rewind`
+- `goal`: `/goal`: a completion condition judged after each turn
+- `init`: `/init`: writes the project's `AGENTS.md`
+- `memory`: `memory`: durable facts and preferences across sessions
+- `plan-gate`: An approved plan runs to the end and closes with a plan review
+- `plan-mode`: Read-only plan mode
+- `question`: `question`: single- or multi-select questions to the user
+- `subagent`: `subagent`: named agents in their own process, with a fleet panel and model routing
+- `todo`: `todo`: task list kept in sync with the work
+- `workflows`: `workflow`: scripted multi-agent workflows
+
+**Tools**
+
+- `apply-patch`: `apply_patch` multi-file edits (experimental, off by default)
+- `codemode`: `codemode`: one sandboxed script calls many tools in a single turn
+- `dap`: Debugger over the Debug Adapter Protocol (opt-in)
+- `hashline-edit`: Hash-anchored line edits (opt-in)
+- `lsp`: Language-server tools: diagnostics, hover, definition, references, symbols, code actions
+- `mcp`: Model Context Protocol servers, with deferred tools
+- `monitor`: `monitor`: each output line of a background command returns to the model
+- `notebook-edit`: `notebook_edit`: Jupyter cell editor
+- `run`: `run`: background jobs with tail, wait and stop
+- `syntax-check`: Syntax errors flagged right after `edit` or `write` (tree-sitter)
+- `web`: `web_fetch` and web search backends
+- `worktree-tools`: `enter_worktree` and `exit_worktree`
+
+**Context and cost**
+
+- `context-imports`: `@file` imports in instruction files
+- `context-usage`: `/context`: what fills the context window
+- `contexto`: `/contexto`: per-session compaction limit
+- `docs-pointer`: Replaces the docs section of the system prompt with a one-line pointer
+- `effort-sandwich`: High reasoning effort only in the first turns of a headless run
+- `headless-lean`: Leaner prompts and fewer dead ends in `nycode -p` and JSON mode
+- `ponytail`: Smallest-change coding rules, on by default
+- `prefix-cache-1h`: One-hour prompt cache on the tools and system prefix
+- `tool-search`: `tool_search`: loads deferred tools on demand
+
+**Safety**
+
+- `secrets-obfuscator`: Masks secrets in every request (opt-in)
+- `tool-guards`: Deterministic guards against wasted turns (opt-in)
+
+**Models and providers**
+
+- `accounts`: Several logins per provider with a shared pool and `/accounts`
+- `antigravity-acp`: Antigravity models through the Agent Client Protocol
+- `devin`: Devin subscription models through the local Devin CLI sign-in
+- `fallback-chains`: Virtual models with fallback chains and per-provider concurrency
+- `llama`: Local models through llama.cpp and Hugging Face downloads
+- `model-identity`: Tells the model which provider and id it runs as (experimental)
+- `model-prompt`: A base prompt written for GPT models (experimental)
+- `thinking`: Reasoning effort raised by keywords in the prompt
+- `travar-modelos`: `/travar-modelos`: locks the session to chosen models and efforts
+
+**Claude Code compatibility**
+
+- `claude-compat`: `/clear`, `/reset` and `/compat`
+- `claude-rules`: Path-scoped rules from `.claude/rules/`
+- `commands`: Custom slash commands from `commands/`
+- `hooks`: Hooks from `settings.json` (PreToolUse, PostToolUse, Stop and others)
+- `output-styles`: Output styles
+- `settings-flags`: `--settings` and `--setting-sources` flags
+- `skills-compat`: Skills from `skills/`
+
+**Terminal UI**
+
+- `chat-margin`: Every chat block keeps the text margin
+- `code-blocks`: Tinted code blocks with a clickable copy button
+- `comandos`: Portuguese `/` palette, `?` panel and `/atalhos`
+- `dev-commands`: `/copy-code` and `/keybindings`
+- `folha`: Portuguese confirmations and sheet views of `/context`, `/memory`, `/agents`, `/hooks`
+- `footer`: Footer with the extensions' status only
+- `hook-msgs`: Compact hook status lines
+- `image-open`: Click an image in the transcript to open it
+- `notify`: End-of-turn notification, bell and title
+- `session-title`: Automatic session titles
+- `status-line`: The `calm` status line (HUD) and custom status-line commands
+- `sticky-prompt`: The last user message stays pinned above the transcript
+- `ui`: `/diff`, `/rename`, editor, history and handoff
+- `ui-visual`: Tool cards, header wordmark, motion and compact views
+- `up-dequeue`: Queued-message view for steering and follow-ups
+
+**Diagnostics**
+
+- `diagnostico`: `/diagnostico`: records notifications, console output and external events
+- `processos`: `/ps`: the session's process tree with memory use
+<!-- /readme:extensions -->
+
+</details>
 
 ## Where your configuration lives
 
-Your configuration has one home: **`~/.nycode/agent`** (or `NYCODE_CODING_AGENT_DIR`). Nycode does not read the home directory of another tool or agent, and the home directory is never treated as a project.
+Your configuration has one home: **`~/.nycode/agent`**, or the directory in `NYCODE_CODING_AGENT_DIR`. Nycode does not read the home directory of another tool or agent, and the home directory is never treated as a project.
 
 | Path | What it holds |
 |---|---|
@@ -104,82 +306,48 @@ Your configuration has one home: **`~/.nycode/agent`** (or `NYCODE_CODING_AGENT_
 | `plugins/` | Status-line state and optional plugins (`plugins/claude-hud/config.json`) |
 | `sessions/`, `memory/`, `plans/` | Your history |
 
-Projects add `.nycode/` and the instruction files of the repository (`AGENTS.md`, `CLAUDE.md`); configuration that can run code or reach the prompt loads only after you trust the project. Machine-wide policy, when an administrator deploys one, is read from `/etc/nycode/managed-settings.json` (`/Library/Application Support/Nycode/` on macOS, `C:\Program Files\Nycode\` on Windows). See [settings](packages/coding-agent/docs/settings.md).
+Projects add `.nycode/` and the instruction files of the repository (`AGENTS.md`, `CLAUDE.md`). Configuration that can run code or reach the prompt loads only after you trust the project.
+
+When an administrator deploys a machine-wide policy, Nycode reads it from:
+
+- Linux: `/etc/nycode/managed-settings.json`
+- macOS: `/Library/Application Support/Nycode/`
+- Windows: `C:\Program Files\Nycode\`
+
+See [settings](packages/coding-agent/docs/settings.md).
 
 ## Permissions
 
-The **native TypeScript permission engine** (`permissions.engine: "native"`, the only engine) checks every tool call before it runs and blocks when it fails ([security](packages/coding-agent/docs/security.md), [SECURITY.md](SECURITY.md)):
+The **native TypeScript permission engine** checks every tool call before it runs and blocks when the check fails. It is the only engine (`permissions.engine: "native"`). See [security](packages/coding-agent/docs/security.md) and [SECURITY.md](SECURITY.md).
 
-- **Modes:** `ask` (default), `auto` and `plan`. Bypass (`--bypass`, `--safe`, `NYCODE_BYPASS_PERMISSIONS`, `local.env` or `permissions.bypass`; precedence flag > env > `local.env` > `settings.json` > off) approves the `ask` prompts and nothing else.
-- **Always denied, bypass or not:** destructive filesystem commands (shell forms such as `bash -c`, `eval` and `$()` are re-parsed), download-and-execute pipelines, writes to disk devices, force-push to `main`, `git commit|push|merge --no-verify`, `gh pr merge --admin`, and reads of `.env*` and credential files.
-- **Not a sandbox:** it guards against mistakes, not against an adversary. For hard isolation see the four patterns in [containerization](packages/coding-agent/docs/containerization.md) (Gondolin micro-VM, plain Docker, Docker Sandboxes, OpenShell).
-
-## Benchmarks
-
-This section shows only the current state of `main`; older rounds and comparisons stay in [`docs/bench/`](docs/bench/). A difference whose interval crosses zero is reported as "not shown", never as a win. Every pull request that changes agent behavior must pass the `bench-pr` gate (accuracy not worse than `main`, cost at most 10% higher) before it merges; see [docs/bench/RUNBOOK.md](docs/bench/RUNBOOK.md).
-
-### `main` baseline
-
-<!-- bench:base -->
-- **Current `main` baseline (2026-12-02, Nycode 2.0.3, `bc9519f`):** 420 of 432 runs pass; mean per-task pass rate 97.6% (90% interval 95.2% to 99.4%, task bootstrap) on 42 tasks, US$ 12.55 in total. It estimates accuracy on this fixed task set, not general accuracy. 4 tasks were re-measured by later pull requests. The `bench-pr` gate compares every pull request against it.
-<!-- /bench:base -->
-
-The 42 tasks: 16 internal behavior and security cases (S1), 12 planning cases (S4), 10 multi-module cases (S5) and 4 Terminal-Bench 2.0 tasks (S2, the only external suite; its task files match the official `laude-institute/terminal-bench-2` commit `69671fba` byte for byte). Notes: [docs/bench/baseline-main-2026-12-02.md](docs/bench/baseline-main-2026-12-02.md).
-
-### Latest `bench-pr` round
-
-Ratios are paired against the `main` baseline. After a PASS, `bench-pr` commits the round to the pull request itself (`docs/bench/rounds/`, this line and the baseline above), so the merge carries current data; `python3 -m bench.cli publish --check` fails CI when this README drifts from those files.
-
-<!-- bench:rounds -->
-| PR | Head | Date | Verdict | Accuracy vs base (interval) | Cost vs base | Turns vs base | Look | Runs live / reused | Spend |
-|---|---|---|---|---|---|---|---|---|---|
-| #503 | `5223b05` | 2026-12-02 | PASS | -0.4 to +4.0 pp (90%) | 1.010x | 1.00x | 2 | 180 / 0 | US$ 4.39 |
-<!-- /bench:rounds -->
-
-### Against Pi Vanilla and Claude Code
-
-Latest comparison: Nycode `main` at `0d39431` (2026-11-25), Claude Sonnet 5.5. Claude Code 2.1.323 and pi 1.5.2 are the stored references, not re-run (10 days apart, not paired in time). Source: [docs/bench/sota-2026-11-25.md](docs/bench/sota-2026-11-25.md). Replace this table when a newer comparison runs.
-
-| Suite | Nycode | Pi Vanilla | Claude Code |
-|---|---|---|---|
-| 42 tasks: solved | 95.6% | **97.6%** | 95.2% |
-| 42 tasks: cost (sum of per-task means) | US$ 1.58 | **US$ 1.32** | US$ 3.38 |
-| 12 harder tasks (36 runs): solved | 35 of 36 | 32 of 36 | **36 of 36** |
-| 12 harder tasks: cost | **US$ 1.70** | US$ 1.77 | US$ 2.62 |
-
-- **Accuracy:** tie with Claude Code (+0.4 points on 42 tasks, 90% interval -4.4 to +7.9; -1 run in 36 on the harder suite). Against Pi Vanilla: -2.0 points on 42 tasks (-6.3 to +3.2, not shown) and +8.3 points on the harder suite (0.0 to +13.9).
-- **Cost:** 0.47x of Claude Code on 42 tasks and 0.65x on the harder suite; 0.96x of Pi Vanilla on the harder suite and about 1.0x on the local suites (1.2x overall, driven by 4 single-run Terminal-Bench tasks).
-
-### Limits
-
-- One model, one machine, Python-heavy tasks; 38 of the 42 tasks are this project's own and S4 and S5 are close to saturated, so the gate separates cost and turns better than accuracy, and differences under about 6 points cannot be resolved.
-- The references are stored runs, not interleaved with the Nycode arm; the auth modes differ between arms (subscription login for Nycode and Claude Code, API key for Pi Vanilla).
-- Wall-clock time is not gated (it depends on API and machine load).
-
-### Reproduce
-
-The runner is in [`bench/`](bench/); its arms (`pi-vanilla`, `cc-vanilla` and `nycode`) are in [`bench/arms.toml`](bench/arms.toml). Real rounds spend model tokens, are capped by `--budget-usd` and need the credentials described in the [runbook](docs/bench/RUNBOOK.md). The commands below are dry runs and spend nothing:
-
-```bash
-python3 bench/run.py run --arm nycode --tier baseline --model claude-sonnet-5-5 --budget-usd 40 --dry-run  # the 42 tasks
-python3 bench/run.py run --arm nycode --tier hard --model claude-sonnet-5-5 --budget-usd 40 --dry-run      # the harder suite
-```
+- **Modes:** `ask` (default), `auto` and `plan`.
+- **Bypass** approves the `ask` prompts and nothing else.
+  - Set by `--bypass` or `--safe` (off), `NYCODE_BYPASS_PERMISSIONS`, `local.env` or `permissions.bypass`.
+  - Precedence: flag > env > `local.env` > `settings.json` > off.
+- **Always denied, bypass or not:**
+  - destructive filesystem commands; shell forms such as `bash -c`, `eval` and `$()` are re-parsed;
+  - download-and-execute pipelines and writes to disk devices;
+  - force-push to `main`, `git commit|push|merge --no-verify` and `gh pr merge --admin`;
+  - reads of `.env*` and credential files.
+- **Not a sandbox:** it guards against mistakes, not against an adversary. For hard isolation, see the four patterns in [containerization](packages/coding-agent/docs/containerization.md): Gondolin micro-VM, plain Docker, Docker Sandboxes and OpenShell.
 
 ## Packages
 
+<!-- readme:packages -->
 | Package | Description |
-|---------|-------------|
-| **[@nycode/coding-agent](packages/coding-agent)** | The interactive coding agent CLI |
-| **[@nycode/agent-core](packages/agent)** | Agent runtime with tool calling and state management |
-| **[@nycode/ai](packages/ai)** | Unified multi-provider LLM API (OpenAI, Anthropic, Google and more) |
-| **[@nycode/tui](packages/tui)** | Terminal UI library with differential rendering |
-| **[@nycode/mcp](packages/mcp)** | Standalone Model Context Protocol client |
-| **[@nycode/codemode](packages/codemode)** | Sandboxed JavaScript execution whose only capability is calling injected tools |
-| **[@nycode/schema](packages/schema)** | JSON Schema validation without `eval`: drafts 2020-12 and 7, compiled into plain closures |
+|---|---|
+| **[@nycode/agent-core](packages/agent)** | General-purpose agent with transport abstraction, state management, and attachment support |
+| **[@nycode/ai](packages/ai)** | Unified LLM API with automatic model discovery and provider configuration |
 | **[@nycode/chord](packages/chord)** | Object runtime for apps across processes: contracts, documents, a store, links, plugins with hot reload, HTTP, workers, web and terminal clients |
-| **[@nycode/durable](packages/durable)** | Durable conversation, task and document runtime |
-| **[@nycode/env](packages/env)** | Remote execution environments for Durable: a small daemon deployed over SSH and its client |
-| **[@nycode/telemetry](packages/telemetry)** | Vendor-neutral telemetry contracts, reference adapter, conformance tests and typed schemas |
+| **[@nycode/codemode](packages/codemode)** | Sandboxed JavaScript execution where the only capability is calling injected tools |
+| **[@nycode/coding-agent](packages/coding-agent)** | Coding agent CLI with read, bash, edit, write tools and session management |
+| **[@nycode/durable](packages/durable)** | Durable conversation, task, and document runtime for Nycode |
+| **[@nycode/env](packages/env)** | Remote execution environments for Nycode Durable: a small daemon deployed over SSH and its ExecutionEnv client |
+| **[@nycode/mcp](packages/mcp)** | Standalone Model Context Protocol client for Nycode and other applications |
+| **[@nycode/schema](packages/schema)** | JSON Schema validation without eval: drafts 2020-12 and 7, compiled into plain closures |
+| **[@nycode/telemetry](packages/telemetry)** | Vendor-neutral telemetry contracts and typed schema utilities for Nycode |
+| **[@nycode/tui](packages/tui)** | Terminal User Interface library with differential rendering for efficient text-based applications |
+<!-- /readme:packages -->
 
 ## Development
 

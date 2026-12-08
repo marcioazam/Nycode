@@ -494,3 +494,20 @@ def test_prepare_harbor_trial_oauth_mode_and_empty_key_rejection(
     assert penv["ANTHROPIC_OAUTH_TOKEN"] == "oauth-secret-tok"
     assert "BENCH_CC_CREDENTIALS" not in penv
     assert "UNRELATED" not in penv
+
+
+def test_host_policy_accepts_the_tb21_allowlist_and_rejects_injection() -> None:
+    from bench.harbor import sota_cli
+
+    hosts = sota_cli._TB21_PKG_HOSTS
+    assert len("nodejs.org," + hosts) > 512 and "*.us.archive.org" in hosts
+    for spec in ("nodejs.org," + hosts, "allowlist:" + hosts):
+        assert sota_exec.validate_host_policy(spec) == spec
+    setup = sota_cli.DEFAULT_SOTA_SUITES["sota_tb21"]["setup_allowed_hosts"]
+    assert {"nodejs.org", "downloads.claude.ai", "registry.npmjs.org"} <= set(
+        setup.split(",")
+    )
+    assert sota_exec.validate_host_policy(setup) == setup
+    for bad in ("a.org,*", "a.org;rm", "*a.org", "a.org $(x)", "-x", "a" * 2049):
+        with pytest.raises(ValueError):
+            sota_exec.validate_host_policy(bad)
