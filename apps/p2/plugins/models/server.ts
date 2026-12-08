@@ -1,8 +1,8 @@
 import { defineFacet, deriveTyped, followNative, forbidden, isOwner } from "@p2/app/v1";
 import { Server, serverOf } from "@p2/app/v1/server";
-import { openResources, resourceState } from "./config.ts";
+import { openResources, resourceState } from "./config/config.ts";
+import { resolveModelScope } from "./config/scope.ts";
 import { ModelConfig, ModelResources, Models } from "./contract.ts";
-import { resolveModelScope } from "./scope.ts";
 
 export default defineFacet((host) => {
 	host.serve(ModelResources, { compose: (table) => table[0]?.value });

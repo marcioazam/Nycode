@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { LoginModels } from "../../providers/contract.ts";
-import { modelFacts } from "../model-facts.ts";
+import { modelFacts } from "../models/model-facts.ts";
 
 const LOGIN = "login-1";
 const MODELS: readonly LoginModels[] = [

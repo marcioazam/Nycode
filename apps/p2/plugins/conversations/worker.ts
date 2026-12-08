@@ -227,7 +227,12 @@ function queryOf(args: ToolArgs): Query | string {
 	if (!args.to?.trim()) return `${args.action} needs a destination ID (to).`;
 	if (args.action !== "send") return { action: args.action, to: args.to };
 	if (!args.message?.trim()) return "send needs a message.";
-	return { action: "send", to: args.to, message: args.message, followUp: args.followUp };
+	return {
+		action: "send",
+		to: args.to,
+		message: args.message,
+		...(args.followUp === undefined ? {} : { followUp: args.followUp }),
+	};
 }
 
 /** The tool's text for the broker's reply. */

@@ -7,7 +7,7 @@ import { literal, method, param, remote, sessionHost } from "@p2/app/v1";
 export const PREVIEW_LENGTH = 200;
 
 /** One message of the tree: a user message or an assistant answer with text. */
-export const TreeNodeSchema = obj({
+const TreeNodeSchema = obj({
 	/** The entry's ID (Session-global, so unique across branches). */
 	entry: int({ minimum: 1 }),
 	/** The node before it on its branch, or null for the first message. */
@@ -21,9 +21,9 @@ export const TreeNodeSchema = obj({
 export type TreeNode = Static<typeof TreeNodeSchema>;
 
 /** A branch's label; null shows the session title (conversation 1's default, `MainDoc`). */
-export const BranchLabelSchema = union([str(), nul()]);
+const BranchLabelSchema = union([str(), nul()]);
 
-export const TreeSchema = obj({
+const TreeSchema = obj({
 	/** In entry ID order, so a parent always comes before its children. */
 	nodes: arr(TreeNodeSchema),
 	/** The top-level conversations and their labels, in creation order. */

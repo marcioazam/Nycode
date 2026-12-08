@@ -20,7 +20,7 @@ import {
 	type TaskId,
 } from "@nycode/p3/v1/worker";
 import type { HarnessTool } from "../things/contract.worker.ts";
-import type { ModelRef } from "./agent-parts.ts";
+import type { ModelRef } from "./agent/agent-parts.ts";
 
 /** The subagents' tool: a `main` tool, so the agent's (its top-level conversations'), never a subagent's. */
 export const SUBAGENT_TOOL = "subagent";
@@ -196,7 +196,7 @@ export function modelText(ref: ModelRef): string {
 }
 
 /** The reference `text` names, if it has the form `provider/modelId`. */
-export function modelRef(text: string): ModelRef | undefined {
+function modelRef(text: string): ModelRef | undefined {
 	const slash = text.indexOf("/");
 	return slash > 0 ? { provider: text.slice(0, slash), modelId: text.slice(slash + 1) } : undefined;
 }
@@ -206,7 +206,7 @@ export function levelOf(agent: Pick<Subagent, "model" | "thinkingLevel">, models
 	const ref = modelRef(agent.model);
 	const model = ref === undefined ? undefined : models.getModel(ref.provider, ref.modelId);
 	const thinkingLevel = model === undefined ? agent.thinkingLevel : clampThinkingLevel(model, agent.thinkingLevel);
-	return { model: ref, thinkingLevel };
+	return { ...(ref === undefined ? {} : { model: ref }), thinkingLevel };
 }
 
 /** A message's request id: its reporter and the generation it was sent in (`subagent:<reporter>:<generation>`). */

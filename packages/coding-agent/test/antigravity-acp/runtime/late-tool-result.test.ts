@@ -31,10 +31,7 @@ describe("Pi results arriving after the ACP prompt ended", () => {
 	] as const)(
 		"recovers %s after %s (cancel recovery: %s)",
 		async (request, scenario, cancel) => {
-			let ended!: () => void;
-			const originalEnded = new Promise<void>((resolve) => {
-				ended = resolve;
-			});
+			const { promise: originalEnded, resolve: ended } = Promise.withResolvers<void>();
 			const controller = new AbortController();
 			let prompts = 0;
 			const runtime = new AntigravityRuntime((options) => {

@@ -122,7 +122,7 @@ and that is decided, not a gap:
 
 The agent is Durable's harness in the session's worker (plugin `harness`). **It gets exactly the things it holds**:
 the session's worker holds a reference to each thing its workspace gives its agent, as the agent (`AgentThings` on
-the server, read from the things index; the holding in `sessions/holding.ts`), and publishes them in `HeldThings`
+the server, read from the things index; the holding in `sessions/worker/holding.ts`), and publishes them in `HeldThings`
 (the things plugin's `contract.worker.ts`), each kind's list nearest last. The harness calls each kind's harness part
 with them:
 
@@ -216,9 +216,9 @@ packages of the `web` kind, so a third party's plugin type-checks against the ve
 ## Examples
 
 A kind's whole plugin, small: `plugins/checklist/` (its kind in `kind.ts`, its store, `serveThing` in `server.ts`, its
-view in `checklist-view.tsx`, `Views` and `ThingParts` in `web.tsx`, its harness part in `worker.ts` where it has
+view in `view/checklist-view.tsx`, `Views` and `ThingParts` in `web.tsx`, its harness part in `worker.ts` where it has
 tools). A kind with motion and agent tools: `plugins/canvas/`. A workspace kind: `plugins/sessions/` (`defineWorkspace`
-in `contract.ts`, the create hook in `session.ts`).
+in `contract.ts`, the create hook in `server/session.ts`).
 
 ## Out of the base, for later packages
 
@@ -229,3 +229,6 @@ in `contract.ts`, the create hook in `session.ts`).
 - The form that moves a conversation in a session's Settings view: carry-over of ERNDL-704.
 
 Each plugs into the registries above without a base change.
+
+<!-- markdownlint-configure-file {"MD010": {"code_blocks": false}} -->
+<!-- Lint exceptions above: code samples copy tab-indented (Biome) sources. -->

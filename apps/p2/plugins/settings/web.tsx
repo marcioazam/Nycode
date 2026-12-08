@@ -1,7 +1,7 @@
 // The owner's Settings window, opened from the gear beside the sidebar's theme switch: a list of sections beside a
 // pane (on phones the list, then a section). Its own sections edit settings.json (General also the server's name, which
-// the server keeps beside it: src/runtime/server-name-file.ts); the plugins' sections (Providers,
-// Envs, ...) are their sheets, shown as pages of the window (`SettingsSections`, src/web/SettingsNav.tsx). Each
+// the server keeps beside it: src/runtime/server/server-name-file.ts); the plugins' sections (Providers,
+// Envs, ...) are their sheets, shown as pages of the window (`SettingsSections`, src/web/panels/SettingsNav.tsx). Each
 // change of settings.json is saved at once (text and number fields when they lose focus or on Enter) and shown before
 // the save returns. The command menu opens it at a section (commands.tsx).
 import {
@@ -41,11 +41,20 @@ import { type MobileSettings, Settings } from "./contract.ts";
 import { OWN_SECTIONS, type OwnSection } from "./sections.ts";
 import "./settings.css";
 
-/** A change of top-level settings: each one's new value, `undefined` back to its default (removed from the file). */
-type Change = Partial<MobileSettings>;
-type Stream = NonNullable<MobileSettings["stream"]>;
-type Retry = NonNullable<MobileSettings["retry"]>;
-type Compaction = NonNullable<MobileSettings["compaction"]>;
+/** A patch whose `undefined` fields mean removal, so they are present on purpose. */
+type Patch<T> = { [K in keyof T]?: T[K] | undefined };
+type Stream = Patch<NonNullable<MobileSettings["stream"]>>;
+type Retry = Patch<NonNullable<MobileSettings["retry"]>>;
+type Compaction = Patch<NonNullable<MobileSettings["compaction"]>>;
+/**
+ * A change of top-level settings: each one's new value, `undefined` back to its default (removed from the file).
+ * The groups are their patched forms: every field of one may be `undefined` on purpose (back to its default).
+ */
+type Change = Omit<Patch<MobileSettings>, "stream" | "retry" | "compaction"> & {
+	stream?: Stream | undefined;
+	retry?: Retry | undefined;
+	compaction?: Compaction | undefined;
+};
 
 const DETAILS = [1, 2, 3, 4] as const;
 const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
@@ -59,7 +68,7 @@ const NO_AUTOCORRECT = { autoCapitalize: "off", autoCorrect: "off", spellCheck: 
  * One setting group (`stream`, `retry`, `compaction`: every field optional) with the fields in `change` replaced;
  * `undefined` when no field is left (the group is removed).
  */
-function patched<T extends object>(group: T | undefined, change: T): T | undefined {
+function patched<T extends object>(group: T | undefined, change: Patch<T>): Patch<T> | undefined {
 	const next = { ...group, ...change };
 	return Object.values(next).some((value) => value !== undefined) ? next : undefined;
 }
@@ -140,7 +149,9 @@ function SettingsWindow() {
 				))}
 				<hr className="settings-nav-break" />
 				{sections.map(([name, { label, title, Shown }]) => {
-					const item = <SettingsNavItem key={name} name={name} label={label} title={title} />;
+					const item = (
+						<SettingsNavItem key={name} name={name} label={label} {...(title === undefined ? {} : { title })} />
+					);
 					return Shown ? <Shown key={name}>{item}</Shown> : item;
 				})}
 			</nav>
@@ -161,7 +172,7 @@ function SettingsSection({ id }: { id: OwnSection }) {
 		(reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not save the settings"),
 		[],
 	);
-	const [settings, guess] = useOptimisticCall<MobileSettings | undefined, Change>(
+	const [settings, guess] = useOptimisticCall<Change | undefined, Change>(
 		loaded,
 		(value, change) => value && { ...value, ...change },
 		onError,

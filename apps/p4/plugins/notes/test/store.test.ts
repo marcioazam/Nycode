@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/p4/v1";
-import { kindServer } from "../../things/test/kind-server.ts";
+import { kindServer } from "../../things/test/kinds/kind-server.ts";
 import { NotesKind } from "../contract.ts";
 import notesServer from "../server.ts";
 import { NotesStore } from "../store.ts";

@@ -1,0 +1,187 @@
+// The things kinds's interface's slice of the mutation check (`../../mutations.ts`; testing.md rule 9).
+
+import type { Mutation } from "../../../../../test/mutate.ts";
+
+const T = "plugins/things";
+
+/** The mutations of the things kinds's interface, one per rule or fix. */
+export const MUTATIONS: readonly Mutation[] = [
+	{
+		rule: "ERNDL-1346: an interface's identity covers whom each tick is for",
+		file: `${T}/kinds/interface/interface.ts`,
+		find: "members: { contract: lit(contract.fingerprint), audiences: obj(audiences) },",
+		replace: "members: { contract: lit(contract.fingerprint) },",
+		tests: [`${T}/test/kinds/interface/interface.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346: an interface step maps exactly what it changed",
+		file: `${T}/kinds/interface/interface.ts`,
+		find: "if (!Object.hasOwn(given, key)) throw new Error(",
+		replace: "if (false) throw new Error(",
+		tests: [`${T}/test/kinds/interface/interface.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346: a method's arguments map up in the steps' order",
+		file: `${T}/kinds/interface/interface-accepts.ts`,
+		find: "...(args.length === 0 ? {} : { args: compose(args) }),",
+		replace: "...(args.length === 0 ? {} : { args: compose(args.toReversed()) }),",
+		tests: [`${T}/test/kinds/interface/interface-accepts.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346: a member removed and added again is left to each kind",
+		file: `${T}/kinds/interface/interface-accepts.ts`,
+		find: "if (!Object.hasOwn(this.dataAt(version - 1).state, member)) return undefined;",
+		replace: "",
+		tests: [`${T}/test/kinds/interface/interface-accepts.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346: a version is served without the kind's mappings only when nothing is left",
+		file: `${T}/kinds/interface/interface-accepts.ts`,
+		find: "if (mine === undefined) return kindOnly.size === 0 && composed.left.size === 0 ? composed.table : undefined;",
+		replace: "if (mine === undefined) return composed.table;",
+		tests: [`${T}/test/kinds/interface/interface-accepts.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346: the kind maps only what its interface leaves",
+		file: `${T}/kinds/interface/interface-accepts.ts`,
+		find: "if (composed.table[section] !== undefined && Object.hasOwn(composed.table[section], member)) {",
+		replace: "if (false) {",
+		tests: [`${T}/test/kinds/interface/interface-accepts.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346: a gap the interface leaves is the kind's to fill",
+		file: `${T}/kinds/interface/interface-accepts.ts`,
+		find: "if (mine[section] === undefined || !Object.hasOwn(mine[section], name)) {",
+		replace: "if (false) {",
+		tests: [`${T}/test/kinds/interface/interface-accepts.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346: a version with a refusal is not bindable",
+		file: `${T}/kinds/interface/interface-accepts.ts`,
+		find: "&& !refuses(accepts[contract.version]!)",
+		replace: "",
+		tests: [`${T}/test/kinds/interface/interface-accepts.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346 s1: a name is the interface's for an older version only while it is one now or absent from the kind",
+		file: `${T}/kinds/interface/interface-accepts.ts`,
+		find: "\t\t[...memberSet(chain.dataAt(from))].filter((member) => ifaceNow.has(member) || !kindNow.has(member)),",
+		replace: "\t\t[...memberSet(chain.dataAt(from)), ...ifaceNow],",
+		tests: [`${T}/test/kinds/interface/interface-accepts.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346 s1: a removed member's state at its removal is reconstructed through later removals",
+		file: `${T}/kinds/interface/interface-accepts.ts`,
+		find: "needed.set(version, removes ? new Set(Object.keys(state)) : below);",
+		replace: "needed.set(version, below);",
+		tests: [`${T}/test/kinds/interface/interface-accepts.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346 s1: the reconstructed state has name",
+		file: `${T}/kinds/interface/interface-accepts.ts`,
+		find: 'Object.hasOwn(state, "name") ? { name: state.name } : {}',
+		replace: "{}",
+		tests: [`${T}/test/kinds/interface/interface-accepts.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346 s1: a current member not granted stays absent in the reconstructed state",
+		file: `${T}/kinds/interface/interface-accepts.ts`,
+		find: "if (!kept || Object.hasOwn(state, name)) then[name] = value(state);",
+		replace: "then[name] = value(state);",
+		tests: [`${T}/test/kinds/interface/interface-accepts.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346 s1: an interface step edits no name",
+		file: `${T}/kinds/interface/interface.ts`,
+		find: '\t\t\tif (args[0] === "name" && NAME_EDITS.has(edit)) {',
+		replace: "\t\t\tif (false) {",
+		tests: [`${T}/test/kinds/interface/interface.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346 s1: an interface step's mappings fit both versions (types)",
+		file: `${T}/kinds/interface/interface.ts`,
+		find: "type MappingsFit<M, S> = M extends S\n\t? [ExtraKeys<M, S>] extends [never]\n\t\t? unknown\n\t\t: MappingsRefused<S>",
+		replace:
+			"type MappingsFit<M, S> = M extends S\n\t? [never] extends [never]\n\t\t? unknown\n\t\t: MappingsRefused<S>",
+		tests: [`${T}/test/kinds/interface/interface.test.ts`],
+		types: true,
+	},
+	{
+		rule: "ERNDL-1346 s1: a kind's unknown accepts section reaches Chord",
+		file: `${T}/kinds/interface/interface-accepts.ts`,
+		find: "\treturn {\n\t\t...mine,\n\t\tstate:",
+		replace: "\treturn {\n\t\tstate:",
+		tests: [`${T}/test/kinds/interface/interface-accepts.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346 s1: a method mapping has only args, result or call",
+		file: `${T}/kinds/interface/interface.ts`,
+		find: '\t\tif (key !== "args" && key !== "result" && key !== "call") throw new Error(',
+		replace: "\t\tif (false) throw new Error(",
+		tests: [`${T}/test/kinds/interface/interface.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346 s4: a holder binds only a version implementing exactly its identity (fingerprint too)",
+		file: `${T}/kinds/interface/binding.ts`,
+		find: " || face.fingerprint !== wants.fingerprint)",
+		replace: ")",
+		tests: [`${T}/test/kinds/interface/thing-as.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346 s4: a holder binds the newest fitting served version",
+		file: `${T}/kinds/interface/binding.ts`,
+		find: "for (let at = served.length - 1; at >= 0; at--) {",
+		replace: "for (let at = 0; at < served.length; at++) {",
+		tests: [`${T}/test/kinds/interface/thing-as.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346 s4: a holder's copy its installed owner declares otherwise is refused",
+		file: `${T}/kinds/interface/binding.ts`,
+		find: "if (owner !== undefined && contradicts(wants, owner.value.versions)) {",
+		replace: "if (false) {",
+		tests: [`${T}/test/kinds/interface/thing-as.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346 s4: the same interface version with another fingerprint is interface_mismatch, not interface_version",
+		file: `${T}/kinds/interface/binding.ts`,
+		find: "if (has.includes(wants.version)) {",
+		replace: "if (false) {",
+		tests: [`${T}/test/kinds/interface/thing-as.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346 s4: the server's holder tells a thing of a kind no plugin registers: uninstalled",
+		file: `${T}/kinds/interface/thing-as.ts`,
+		find: 'const kind = answer?.kind ?? (caller.kind === "server" ? await storedKind(thing, ctx) : undefined);',
+		replace: "const kind = answer?.kind;",
+		tests: [`${T}/test/kinds/interface/thing-as.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346 s4: a holder reports a refusal once per registration of the kind",
+		file: `${T}/kinds/interface/thing-as.ts`,
+		find: "if (item !== undefined && !reported.has(item.value)) {",
+		replace: "if (item !== undefined) {",
+		tests: [`${T}/test/kinds/interface/thing-as.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346 s4: a copy is contradicted where its owner's history has that version with another fingerprint",
+		file: `${T}/kinds/interface/interface.ts`,
+		find: "return declared !== undefined && declared.fingerprint !== face.fingerprint;",
+		replace: "return false;",
+		tests: [`${T}/test/kinds/interface/thing-as.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346 s4: a version the installed owner lacks contradicts nothing (interface_version, not interface_mismatch)",
+		file: `${T}/kinds/interface/interface.ts`,
+		find: "return declared !== undefined && declared.fingerprint !== face.fingerprint;",
+		replace: "return declared?.fingerprint !== face.fingerprint;",
+		tests: [`${T}/test/kinds/interface/thing-as.test.ts`],
+	},
+	{
+		rule: "ERNDL-1346 s5: a holder binds the served version by its own handle, not by its number",
+		file: `${T}/kinds/interface/thing-as.ts`,
+		find: "return (await ctx.get(chosen.binding.contract, { workspace, thing } as never))",
+		replace:
+			"return (await ctx.get(item!.value.versions[chosen.binding.version - 1]!.contract, { workspace, thing } as never))",
+		tests: [`${T}/test/kinds/interface/thing-as.test.ts`],
+	},
+];

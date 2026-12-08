@@ -1,32 +1,34 @@
 // The keys of the Session line: what a commit writes and a job reads, so a read of an unpublished write waits for it.
 import type { Context } from "@nycode/chord/context";
 import type { JsonValue } from "@nycode/chord/json";
-import { addressId } from "../documents.ts";
+import { addressId } from "../definitions/documents.ts";
+import type { CommitResult } from "../session-types.ts";
 import type {
-	CommitResult,
-	ConversationId,
 	ConversationQuery,
-	ConversationRecord,
 	Cursor,
 	DocumentAddress,
-	DocumentId,
 	DocumentPoint,
 	DocumentQuery,
-	DocumentRecord,
-	EntryId,
 	EntryQuery,
-	EntryRecord,
-	Id,
 	Page,
-	Seq,
 	Storage,
 	StorageWrite,
 	StoredDocument,
-	SubmissionId,
 	SubmissionQuery,
+	TaskQuery,
+} from "../storage/types.ts";
+import type {
+	ConversationId,
+	ConversationRecord,
+	DocumentId,
+	DocumentRecord,
+	EntryId,
+	EntryRecord,
+	Id,
+	Seq,
+	SubmissionId,
 	SubmissionRecord,
 	TaskId,
-	TaskQuery,
 	TaskRecord,
 } from "../types.ts";
 
@@ -43,7 +45,7 @@ export function conversationKey(id: ConversationId): string {
 }
 
 /** An entry record. */
-export function entryKey(id: EntryId): string {
+function entryKey(id: EntryId): string {
 	return `entry:${id}`;
 }
 
@@ -53,12 +55,12 @@ export function appendKey(id: ConversationId): string {
 }
 
 /** A submission record. */
-export function submissionKey(id: SubmissionId): string {
+function submissionKey(id: SubmissionId): string {
 	return `sub:${id}`;
 }
 
 /** The submission a conversation's request ID names. */
-export function requestKey(conversationId: ConversationId, requestId: string): string {
+function requestKey(conversationId: ConversationId, requestId: string): string {
 	return `req:${conversationId}:${requestId}`;
 }
 

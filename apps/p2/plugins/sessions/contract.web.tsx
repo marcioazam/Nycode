@@ -5,17 +5,15 @@
 import { sharedContext } from "@p2/app/v1/web";
 import type { SidebarRow } from "./sidebar/model.ts";
 
+export { IconMarker, NycodeDots, UnreadMark } from "./sidebar/rows/marks.tsx";
+export { NavRow } from "./sidebar/rows/NavRow.tsx";
 export {
 	commandSession,
 	NotArchived,
 	openPanelIn,
 	useCommandSession,
 	useOpenFromMenu,
-	useSessions,
-} from "./command-session.tsx";
-export { IconMarker, NycodeDots, UnreadMark } from "./sidebar/marks.tsx";
-export type { SidebarRow } from "./sidebar/model.ts";
-export { NavRow } from "./sidebar/NavRow.tsx";
+} from "./ui/command-session.tsx";
 
 export type DrawerRows = {
 	/** Every row of the sidebar, with its worker state, including the ones listed apart. */

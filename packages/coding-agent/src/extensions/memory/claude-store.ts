@@ -56,7 +56,8 @@ export function claudeMemoryDir(project: string): string {
 export function claudeFrontmatter(content: string, name: string, description: string): string {
 	const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
 	const eol = match?.[0].includes("\r\n") ? "\r\n" : "\n";
-	const lines = match ? (match[1] === "" ? [] : match[1].split(/\r?\n/)) : [];
+	const frontmatter = match?.[1] ?? "";
+	const lines = match ? (frontmatter === "" ? [] : frontmatter.split(/\r?\n/)) : [];
 	const rest = match ? content.slice(match[0].length) : `\n\n${content}`;
 	const has = (key: string): boolean => lines.some((line) => line.startsWith(`${key}:`));
 	const added = [

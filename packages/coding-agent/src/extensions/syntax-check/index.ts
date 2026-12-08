@@ -112,7 +112,7 @@ const readSmall = (p: string): string | null => {
 	}
 };
 
-export function message(e: SyntaxError, isNew: boolean): string {
+function message(e: SyntaxError, isNew: boolean): string {
 	const tail = isNew ? "in the new file." : "The file parsed cleanly before this change.";
 	return `Syntax check (tree-sitter): parse error at ${e.line}:${e.column} — ${e.text}. ${tail}`;
 }

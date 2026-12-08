@@ -1,12 +1,26 @@
 // Wrappers and download detection: `env`, `nice`, `timeout`... and sudo are peeled off a segment, and a segment that
 // downloads or decodes data is tagged. Port of the last part of permissions/parse.py.
+import { at } from "../index-at.ts";
 import { basename } from "../py-path.ts";
 import { maskHeredocs } from "./heredoc.ts";
 import { segments } from "./segments.ts";
 import { extractSubstitutions, FETCH_SUBST, PLAIN_SUBST } from "./substitutions.ts";
 import { shortFlags, tokenize } from "./tokens.ts";
 
-export const SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh", "fish"]);
+export const SHELLS = new Set([
+	"sh",
+	"bash",
+	"zsh",
+	"dash",
+	"ksh",
+	"fish",
+	"ash",
+	"csh",
+	"tcsh",
+	"mksh",
+	"rbash",
+	"posh",
+]);
 const FETCHERS = new Set(["curl", "wget"]);
 const PRIV = new Set(["sudo", "su", "doas"]);
 /** `env -S` expansions of one segment. */
@@ -16,6 +30,7 @@ const INTERP_RE = /^(python[\p{Nd}.]*|perl|ruby|node)$/u;
 const FETCH_HINT_RE = /\b(curl|wget)\b|base64\s+-\w*[dD]|--decode|xxd\s+-\w*r|openssl\s+enc/;
 
 type Positional = "" | "duration" | "one" | "mask";
+
 const WRAPPERS = new Map<string, [Set<string>, Positional]>([
 	["env", [new Set(["-u", "-C", "-S", "--unset", "--chdir", "--split-string"]), ""]],
 	["nice", [new Set(["-n", "--adjustment"]), ""]],
@@ -52,8 +67,8 @@ const PRIV_VALUE_OPTS = new Set([
 
 function suCommand(args: string[]): string | undefined {
 	for (let k = 0; k < args.length; k++) {
-		const a = args[k];
-		if ((a === "-c" || a === "--command") && k + 1 < args.length) return args[k + 1];
+		const a = at(args, k);
+		if ((a === "-c" || a === "--command") && k + 1 < args.length) return at(args, k + 1);
 		if (a.startsWith("--command=")) return a.slice(a.indexOf("=") + 1);
 	}
 	return undefined;
@@ -66,7 +81,7 @@ export function stripPrefixes(input: string[]): [string[], boolean] {
 	let i = 0;
 	let expansions = 0;
 	while (i < argv.length) {
-		const w = argv[i];
+		const w = at(argv, i);
 		const base = basename(w);
 		const wrapper = WRAPPERS.get(base);
 		if (ASSIGN_RE.test(w)) {
@@ -78,8 +93,8 @@ export function stripPrefixes(input: string[]): [string[], boolean] {
 				if (su !== undefined) return [["sh", "-c", su], true];
 			}
 			i++;
-			while (i < argv.length && argv[i].startsWith("-")) {
-				const flag = argv[i];
+			while (i < argv.length && at(argv, i).startsWith("-")) {
+				const flag = at(argv, i);
 				i++;
 				if (base !== "su" && PRIV_VALUE_OPTS.has(flag) && i < argv.length) i++;
 			}
@@ -88,8 +103,8 @@ export function stripPrefixes(input: string[]): [string[], boolean] {
 			i++;
 			let listGiven = false;
 			let broke = false;
-			while (i < argv.length && argv[i].startsWith("-")) {
-				const flag = argv[i];
+			while (i < argv.length && at(argv, i).startsWith("-")) {
+				const flag = at(argv, i);
 				i++;
 				const eqAt = flag.indexOf("=");
 				const key = eqAt < 0 ? flag : flag.slice(0, eqAt);
@@ -101,7 +116,7 @@ export function stripPrefixes(input: string[]): [string[], boolean] {
 					if (gluedS) {
 						val = flag.slice(2);
 					} else if (!eq && i < argv.length) {
-						val = argv[i];
+						val = at(argv, i);
 						i++;
 					}
 					expansions++;
@@ -118,7 +133,7 @@ export function stripPrefixes(input: string[]): [string[], boolean] {
 				if (
 					positional === "one" ||
 					(positional === "mask" && !listGiven) ||
-					(positional === "duration" && /^[\p{Nd}.]/u.test(argv[i]))
+					(positional === "duration" && /^[\p{Nd}.]/u.test(at(argv, i)))
 				)
 					i++;
 			}
@@ -132,7 +147,7 @@ export function stripPrefixes(input: string[]): [string[], boolean] {
 /** True when the segment downloads or decodes data (curl, wget, base64 -d, xxd -r, openssl enc -d). */
 export function fetchTag(real: string[]): boolean {
 	if (real.length === 0) return false;
-	const name = basename(real[0]);
+	const name = basename(at(real, 0));
 	const args = real.slice(1);
 	const flags = shortFlags(args);
 	if (FETCHERS.has(name)) return true;

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { CompatSchemasByApi } from "@nycode/ai/providers/compat-schema";
 import { ModelInputLimitsSchema } from "@nycode/ai/providers/model-schema";
 import type { TSchema } from "typebox";
-import { ModelsJsonSchemas } from "../src/core/model-config.ts";
+import { ModelsJsonSchemas } from "../src/core/models/model-config.ts";
 
 const packageDirectory = fileURLToPath(new URL("..", import.meta.url));
 const generatedComment =
@@ -90,7 +90,9 @@ const referenceArtifacts: readonly ReferenceArtifact[] = [
 			},
 			...[...compatSchemaApis].map(([schema, [api, ...aliases]]) => ({
 				heading: `### \`${api}\``,
-				intro: aliases.length > 0 ? `Also applies to ${formatList(aliases.map((alias) => `\`${alias}\``))}.` : undefined,
+				...(aliases.length > 0
+					? { intro: `Also applies to ${formatList(aliases.map((alias) => `\`${alias}\``))}.` }
+					: {}),
 				schema,
 				collapsed: ["openRouterRouting", "vercelGatewayRouting"],
 			})),

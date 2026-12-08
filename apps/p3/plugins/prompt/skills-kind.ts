@@ -5,7 +5,7 @@
 // setting, changed with Configure where it is linked (decision 91); a set without one has no skills. No guests.
 
 import { arr, method, obj, type Static, str } from "@nycode/p3/v1";
-import { defineThing } from "../things/kind.ts";
+import { defineThing } from "../things/kind/kind.ts";
 import { messages } from "./messages.ts";
 
 /** A skill in a set's list: its name and description, from its `SKILL.md`'s front matter (no name: the folder's). */
@@ -21,7 +21,7 @@ export const SkillText = obj({ text: str(), files: arr(str()) });
 export type SkillText = Static<typeof SkillText>;
 
 /** What Use gives: the members an agent with Use is granted. */
-export const SKILLS_USES = ["read"] as const;
+const SKILLS_USES = ["read"] as const;
 
 /** A set of skills: the list and the folder, plain; Use gives `read`. */
 export const SkillsKind = defineThing("prompt.skills", {

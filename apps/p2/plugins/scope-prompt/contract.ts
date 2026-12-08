@@ -5,7 +5,7 @@ import { obj, str } from "@nycode/schema";
 import { method, param, remote, sessionHost } from "@p2/app/v1";
 
 /** A scope block for the message with `requestId`: the text the model reads, and the note the transcript shows. */
-export const StageSchema = obj({
+const StageSchema = obj({
 	requestId: str({ minLength: 1, maxLength: 200 }),
 	block: str({ minLength: 1, maxLength: 20_000 }),
 	note: str({ minLength: 1, maxLength: 300 }),

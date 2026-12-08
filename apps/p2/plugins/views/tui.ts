@@ -2,7 +2,7 @@
 import { contribute, defineFacet } from "@p2/app/v1";
 import { TranscriptEntries } from "../chat/contract.ts";
 import { VIEW_INPUT } from "./contract.ts";
-import { viewInputDisplay } from "./display.ts";
+import { viewInputDisplay } from "./panes/display.ts";
 
 export default defineFacet((host) => {
 	contribute(host, "p2.tui-views", (self) => {

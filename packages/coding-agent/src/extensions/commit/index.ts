@@ -12,7 +12,7 @@
 import { readFile } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
-import { resolveToCwd } from "../../core/tools/path-utils.ts";
+import { resolveToCwd } from "../../core/tools/path-resolution.ts";
 import { findConflicts, formatConflicts } from "./conflicts.ts";
 
 /** Tools whose successful result means the session wrote the file at `input.path` (edit_lines: hashline mode). */
@@ -117,7 +117,7 @@ export function parsePorcelain(output: string): Map<string, string> {
 	const fields = output.split("\0");
 	for (let i = 0; i < fields.length; i++) {
 		const field = fields[i];
-		if (field.length < 4) continue;
+		if (field === undefined || field.length < 4) continue;
 		const code = field.slice(0, 2);
 		files.set(field.slice(3), code);
 		// A rename or copy is followed by its source path, which is not a separate change.

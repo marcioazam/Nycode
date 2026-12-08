@@ -12,7 +12,7 @@ import { isRecord } from "../../../extensions/_shared/util/values.ts";
 export const AGENT_PERMISSIONS_ENV = "NYCODE_AGENT_PERMISSIONS";
 
 /** One agent's rules. `default` narrows nothing and is read as unset. */
-export interface AgentLayerRules {
+interface AgentLayerRules {
 	allow: string[];
 	ask: string[];
 	deny: string[];

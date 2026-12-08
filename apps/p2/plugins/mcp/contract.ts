@@ -54,7 +54,7 @@ export type Instance = Static<typeof InstanceSchema>;
  * one per server: returning to a loopback callback on the p2 host, or to p2's `/mcp/callback` route. No URL, state or
  * code.
  */
-export const SignInSchema = obj({
+const SignInSchema = obj({
 	id: str(),
 	server: str(),
 	via: oneOf(["loopback", "route"]),
@@ -222,9 +222,6 @@ export const Mcp = remote("p2.mcp", {
 
 /** The owner's view of the MCP servers. */
 export type McpOwnerView = RefWith<typeof Mcp, (typeof MCP_OWNER)[number]>;
-
-/** A session worker's view of its MCP servers. */
-export type McpWorkerView = RefWith<typeof Mcp, (typeof MCP_WORKER)[number]>;
 
 /** The p2 page that signs the owner in to HTTP server `server` (relative: it opens on the origin the viewer uses). */
 export function signInLink(server: string): string {

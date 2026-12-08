@@ -13,7 +13,7 @@ import {
 	type Watchable,
 } from "@nycode/p3/v1";
 import { ThingsStore } from "../things/contract.server.ts";
-import { serveThing } from "../things/serve.ts";
+import { serveThing } from "../things/kind/serve.ts";
 import { type Note, NotesKind, type NotesOrder, type NotesPage, type NotesSettings } from "./kind.ts";
 import { DEFAULT_SETTINGS, NotesStore, type StoredNote, serveStore } from "./store.ts";
 

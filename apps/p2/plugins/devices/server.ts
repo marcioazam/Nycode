@@ -163,7 +163,7 @@ export default defineFacet((host) => {
 					: accessResource.value.localCookie(origin.port);
 				sendJson(response, 200, { ok: true }, { "Set-Cookie": cookie });
 			},
-			// Local sign-in (src/runtime/local-owner.ts): a challenge, then its answer under the owner key.
+			// Local sign-in (src/runtime/owner/local-owner.ts): a challenge, then its answer under the owner key.
 			[`POST ${LOCAL_CHALLENGE_PATH}`]: (request, response, { origin }) => {
 				request.resume();
 				if (origin.remote) {

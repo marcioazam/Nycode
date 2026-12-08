@@ -5,7 +5,7 @@ description: Orchestrate many one-shot subagents from a code mode script (tools.
 
 # Workflows: orchestrating one-shot agents from code mode
 
-A workflow is a code mode script that runs many one-shot agents (`tools.agent`) and combines their results. The plan lives in the script: loops, branching and intermediate results stay in script variables, and only the script's return value reaches the main conversation. Needs p2's `codemode` and `agent` plugins, both loaded by default (see [p2 notes](p2-notes.md), **One-shot agents**). `test/p2/workflows.test.ts` runs every pattern below against the fake provider.
+A workflow is a code mode script that runs many one-shot agents (`tools.agent`) and combines their results. The plan lives in the script: loops, branching and intermediate results stay in script variables, and only the script's return value reaches the main conversation. Needs p2's `codemode` and `agent` plugins, both loaded by default (see [p2 notes](p2-notes.md), **One-shot agents**). `test/p2/acceptance/workflows.test.ts` runs every pattern below against the fake provider.
 
 ```js
 const value = await tools.agent({
@@ -188,3 +188,6 @@ return [...found.values()];
 - No concurrency cap: what runs at once is what the script awaits together. Providers may rate-limit wide fan-outs.
 - A restart resumes the script: finished agent calls return their recorded results, running ones reattach to their conversations.
 - One-shot agents cannot be prompted from the UI; to follow up, use a persistent `subagent` instead.
+
+<!-- markdownlint-configure-file {"MD010": {"code_blocks": false}} -->
+<!-- Lint exceptions above: code samples copy tab-indented (Biome) sources. -->

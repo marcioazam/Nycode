@@ -48,7 +48,7 @@ export const SelectionSchema = obj({
 export type Selection = Static<typeof SelectionSchema>;
 
 /** One view of a session: what it is (its kind and the item it shows), its title and the person's selection. */
-export const ViewSchema = obj({
+const ViewSchema = obj({
 	id: Id,
 	kind: ViewKindNameSchema,
 	/** `markdown`: the file, relative to the workspace; `changes`: only changes below this path; a plugin's item ID. */
@@ -65,7 +65,7 @@ export type View = Static<typeof ViewSchema>;
 const StrokeSchema = arr(num({ minimum: -1, maximum: 2 }), { maxItems: 4000 });
 
 /** What an annotation says, as a person makes it: a comment on text, text to remove, or a drawing over a pane. */
-export const AnnotationInputSchema = union([
+const AnnotationInputSchema = union([
 	obj({
 		kind: literal("comment"),
 		view: Id,
@@ -111,22 +111,22 @@ export type Annotation = Static<typeof AnnotationSchema>;
  * adopts it once.
  */
 export const ArrangementSchema = obj({ layout: unsafe<JsonValue>(unknown()), stamp: num() });
-export type Arrangement = Static<typeof ArrangementSchema>;
+type Arrangement = Static<typeof ArrangementSchema>;
 
 /**
  * What the person selected in an item shown in the transcript (an artifact a script showed there): no view holds it,
  * so the session keeps it by the item's kind and ID, one per item.
  */
-export const InlineSelectionSchema = obj({
+const InlineSelectionSchema = obj({
 	kind: ViewKindNameSchema,
 	item: ViewItemSchema,
 	title: str({ minLength: 1, maxLength: 120 }),
 	selection: SelectionSchema,
 });
-export type InlineSelection = Static<typeof InlineSelectionSchema>;
+type InlineSelection = Static<typeof InlineSelectionSchema>;
 
 /** What `selectInline` takes: the item and its selection (`null` clears it). */
-export const SelectInlineSchema = obj({
+const SelectInlineSchema = obj({
 	kind: ViewKindNameSchema,
 	item: ViewItemSchema,
 	title: str({ minLength: 1, maxLength: 120 }),
@@ -150,7 +150,7 @@ export type ViewsState = {
 export const liveViews = (state: Readonly<ViewsState>): View[] => state.views.filter((view) => view.kind !== "custom");
 
 /** What a person opens from the Views sheet or the artifacts sheet: a Markdown file, the changes, a plugin's item. */
-export const OpenSchema = obj({
+const OpenSchema = obj({
 	kind: ViewKindNameSchema,
 	item: opt(ViewItemSchema),
 	title: opt(str({ minLength: 1, maxLength: 120 })),

@@ -2,6 +2,7 @@
 // splits, so its string literals are judged here. A literal naming a secret denies like Read; when the code hands text
 // to a shell (os.system, subprocess, child_process, backticks) each literal, and all of them joined, is judged as Bash;
 // a call that deletes files asks. Harmless one-liners (`python -c "print(1+1)"`) stay allowed.
+import { at } from "../index-at.ts";
 import type { Finding } from "../lex/tokens.ts";
 import { secretReadFinding } from "./commands.ts";
 
@@ -20,6 +21,7 @@ const VALUE_FLAGS: ReadonlyMap<string, readonly string[]> = new Map([
 	["perl", ["-I", "-M", "-m"]],
 ]);
 const FAMILY_RE = /^(python|node|ruby|perl)/;
+
 // One unambiguous quantifier per alternative keeps the scan linear on hostile text.
 const LITERAL_RE = /'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g;
 const SHELL_EXEC_RE =
@@ -33,9 +35,9 @@ export function inlineCode(name: string, args: string[]): string | undefined {
 	if (family === undefined) return undefined;
 	const flags = CODE_FLAGS.get(family) ?? [];
 	const valueFlags = VALUE_FLAGS.get(family) ?? [];
-	const shortChars = flags.filter((f) => f.length === 2).map((f) => f[1]);
+	const shortChars = flags.filter((f) => f.length === 2).map((f) => f.charAt(1));
 	for (let i = 0; i < args.length; i++) {
-		const a = args[i];
+		const a = at(args, i);
 		if (a === "--" || !a.startsWith("-")) return undefined;
 		const eq = a.indexOf("=");
 		if (a.startsWith("--") && eq > 0 && flags.includes(a.slice(0, eq))) return a.slice(eq + 1);
@@ -48,7 +50,7 @@ export function inlineCode(name: string, args: string[]): string | undefined {
 		if (a.startsWith("--") || valueFlags.includes(a.slice(0, 2))) continue;
 		// a short cluster: `-Bc CODE` and `-pe CODE` (only code flags after it) or `-cCODE` (the code attached)
 		for (let k = 1; k < a.length; k++) {
-			if (!shortChars.includes(a[k])) continue;
+			if (!shortChars.includes(a.charAt(k))) continue;
 			const tail = a.slice(k + 1);
 			return [...tail].every((c) => shortChars.includes(c)) ? args[i + 1] : tail;
 		}

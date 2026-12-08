@@ -64,7 +64,7 @@ apps/p3/
   worker.ts                   a session worker: the kit's startWorker
   src/principals.ts           owner | person { id, name } | worker { session } | server
   src/principals.ts           (above) as a schema, `P3Principal`, and its type
-  src/app.ts                  NAME, API, KINDS, PRINCIPALS
+  src/api/app.ts                  NAME, API, KINDS, PRINCIPALS
   src/session-route.ts        who reaches a session's worker: mayReachSession, sessionExists (the route's admission)
   src/api/v1/index.ts         Chord's root re-exported, defineFacet bound to the principal, Server, Session,
                               forward, contribute
@@ -93,10 +93,10 @@ apps/p3/
     sessions.test.ts          plugin tier
   test/kit/*.test.ts          the kit's tests, ported (one file per kit file)
   test/kit/support.ts         a kit server on a temporary data directory and plugins root; requests to it
-  test/topology.ts            the test topology
+  test/server/topology.ts            the test topology
   test/until.ts, client.ts    waiting for a value; an owner client over WebSocket
   test/sessions.test.ts       topology tier
-  test/plans.test.ts          the plans of the store's named queries, as SQLite runs them
+  test/server/plans.test.ts          the plans of the store's named queries, as SQLite runs them
   test/app.test.ts            end-to-end tier (its case is test/end-to-end.ts, shared with slice 26's launched and
                               release tests)
   bench/slice-1.ts            the numbers
@@ -165,11 +165,11 @@ writes that once.
 forward(store, Remote, variant, own?)   // => { variant, members }
 
 host.serve(Sessions, (_params, principal, self) => {
-	if (principal.kind !== "owner") throw forbidden("sessions: the owner's");
-	const store = self.get(SessionsStore, {});
-	return forward(store, Sessions, "owner", {
-		create: ({ title }, ctx) => store.create({ title: title ?? "", creator: { kind: "owner" } }, ctx),
-	});
+ if (principal.kind !== "owner") throw forbidden("sessions: the owner's");
+ const store = self.get(SessionsStore, {});
+ return forward(store, Sessions, "owner", {
+  create: ({ title }, ctx) => store.create({ title: title ?? "", creator: { kind: "owner" } }, ctx),
+ });
 });
 ```
 
@@ -202,28 +202,28 @@ export const SessionState = oneOf("working", "waiting", "settled", "failed");
 export const Title = str({ max: 200 });
 export const CODING = "coding";                 // every session's app until apps exist (slice 5)
 export const SessionRow = obj({ id: str(), title: Title, app: str(), creator: Creator, createdAt: num(),
-	state: SessionState, lastTouch: num(), archivedAt: union([num(), nul()]) });
+ state: SessionState, lastTouch: num(), archivedAt: union([num(), nul()]) });
 
 /** What the owner does with sessions. */
 export const Sessions = remote("sessions.sessions", { version: 1, params: {}, hostAddress: () => Server(),
-	variants: { owner: { methods: { create: method(obj({ title: opt(Title) }), str()),
-		rename: method(obj({ id: str(), title: Title })), archive: method(obj({ id: str() })),
-		restore: method(obj({ id: str() })) } } } });
+ variants: { owner: { methods: { create: method(obj({ title: opt(Title) }), str()),
+  rename: method(obj({ id: str(), title: Title })), archive: method(obj({ id: str() })),
+  restore: method(obj({ id: str() })) } } } });
 /** One screen's list of an app's sessions, active or archived: `view` is the screen's own id. */
 export const SessionsList = remote("sessions.list", { version: 1,
-	params: { app: str(), set: oneOf("active", "archived"), view: str() }, hostAddress: () => Server(),
-	variants: { owner: { state: { list: obj({ rows: arr(SessionRow), moreAfter: bool() }) }, methods: { more: method() } } } });
+ params: { app: str(), set: oneOf("active", "archived"), view: str() }, hostAddress: () => Server(),
+ variants: { owner: { state: { list: obj({ rows: arr(SessionRow), moreAfter: bool() }) }, methods: { more: method() } } } });
 /** A session's row for its own worker, which holds it as itself; `null` for a session the server does not know. */
 export const SessionFacts = remote("sessions.facts", { version: 1, params: {}, hostAddress: () => Server(),
-	variants: { worker: { state: { session: union([SessionRow, nul()]) } } } });
+ variants: { worker: { state: { session: union([SessionRow, nul()]) } } } });
 /** A session's worker as the owner sees it: the row it follows. */
 export const SessionWorker = remote("sessions.worker", { version: 1, params: { session: str() },
-	hostAddress: ({ session }) => Session({ id: session }),
-	variants: { owner: { state: { session: union([SessionRow, nul()]) } } } });
+ hostAddress: ({ session }) => Session({ id: session }),
+ variants: { owner: { state: { session: union([SessionRow, nul()]) } } } });
 
 // src/api/v1/server.ts: owned by the API, because the route (base code, never reloaded) reads it
 export const SessionRoute = local("p3.session-route", { version: 1, params: { session: str() },
-	members: { exists: bool() } });
+ members: { exists: bool() } });
 ```
 
 One audience per contract: `Sessions` and `SessionsList` are the owner's, `SessionFacts` a worker's, `SessionWorker`
@@ -232,52 +232,52 @@ the owner's on a worker; each has one variant, named after its audience. A perso
 ```ts
 // plugins/sessions/server.ts
 const Rows = defineTable("sessions.rows", { version: 1,
-	columns: { id: host(Session), title: str(), app: str(), creator: json(Creator, { version: 1 }), createdAt: int(),
-		state: str(), lastTouch: int(), archivedAt: int() },                   // 0: not archived
-	key: ["id"], indexes: { active: ["app", "archivedAt", "lastTouch"], archived: ["app", "archivedAt"] } });
+ columns: { id: host(Session), title: str(), app: str(), creator: json(Creator, { version: 1 }), createdAt: int(),
+  state: str(), lastTouch: int(), archivedAt: int() },                   // 0: not archived
+ key: ["id"], indexes: { active: ["app", "archivedAt", "lastTouch"], archived: ["app", "archivedAt"] } });
 
 // plugins/sessions/contract.server.ts
 export const SessionsStore = local("sessions.store", { version: 1, params: {}, members: {
-	sessions: queries(SessionRow, { active: obj({ app: str() }), archived: obj({ app: str() }), one: obj({ id: str() }) }),
-	create: method(obj({ title: str(), creator: Creator }), str()), rename: …, archive: …, restore: … } });
+ sessions: queries(SessionRow, { active: obj({ app: str() }), archived: obj({ app: str() }), one: obj({ id: str() }) }),
+ create: method(obj({ title: str(), creator: Creator }), str()), rename: …, archive: …, restore: … } });
 
 host.serve(SessionsStore, (_params, self) => {
-	const rows = self.table(Rows);
-	const sessions = self.queries(rows, { map: shown }, {
-		// index active: app and archivedAt fixed, ordered by lastTouch, then the key
-		active: ({ app }) => query(Rows).where((s) => and(eq(s.app, app), eq(s.archivedAt, 0))).orderBy((s) => s.lastTouch, "desc"),
-		// index archived: app fixed, a range of archivedAt in its order, then the key
-		archived: ({ app }) => query(Rows).where((s) => and(eq(s.app, app), gt(s.archivedAt, 0))).orderBy((s) => s.archivedAt, "desc"),
-		// the key
-		one: ({ id }) => query(Rows).where((s) => eq(s.id, Session({ id }))),
-	});
-	return { sessions, create: …tx.put…, rename: …tx.update(rows, key, { title })…, archive: …{ archivedAt: now }…, restore: …{ archivedAt: 0 }… };
+ const rows = self.table(Rows);
+ const sessions = self.queries(rows, { map: shown }, {
+  // index active: app and archivedAt fixed, ordered by lastTouch, then the key
+  active: ({ app }) => query(Rows).where((s) => and(eq(s.app, app), eq(s.archivedAt, 0))).orderBy((s) => s.lastTouch, "desc"),
+  // index archived: app fixed, a range of archivedAt in its order, then the key
+  archived: ({ app }) => query(Rows).where((s) => and(eq(s.app, app), gt(s.archivedAt, 0))).orderBy((s) => s.archivedAt, "desc"),
+  // the key
+  one: ({ id }) => query(Rows).where((s) => eq(s.id, Session({ id }))),
+ });
+ return { sessions, create: …tx.put…, rename: …tx.update(rows, key, { title })…, archive: …{ archivedAt: now }…, restore: …{ archivedAt: 0 }… };
 });
 host.serve(Sessions, …forward(store, Sessions, "owner", { create }));                          // above
 host.serve(SessionsList, ({ app, set }, principal, self) => {                                  // the owner's
-	const list = self.list("sessions", [[self.get(SessionsStore, {}).sessions[set], { app }]], { first: 50 });
-	return { variant: "owner", members: { list: list.value, more: (ctx) => list.more(ctx) } };
+ const list = self.list("sessions", [[self.get(SessionsStore, {}).sessions[set], { app }]], { first: 50 });
+ return { variant: "owner", members: { list: list.value, more: (ctx) => list.more(ctx) } };
 });
 host.serve(SessionFacts, (_params, principal, self) => {                                       // a worker's
-	const found = self.liveQuery(self.get(SessionsStore, {}).sessions.one, { id: principal.session }, { first: 1 });
-	return { variant: "worker", members: { session: self.derive([found], ([f]) => f.rows[0] ?? null) } };
+ const found = self.liveQuery(self.get(SessionsStore, {}).sessions.one, { id: principal.session }, { first: 1 });
+ return { variant: "worker", members: { session: self.derive([found], ([f]) => f.rows[0] ?? null) } };
 });
 host.serve(SessionRoute, ({ session }, self) => {                                              // local, per session
-	const found = self.liveQuery(self.get(SessionsStore, {}).sessions.one, { id: session }, { first: 1 });
-	return { exists: self.derive([found], ([f]) => f.rows.length === 1) };
+ const found = self.liveQuery(self.get(SessionsStore, {}).sessions.one, { id: session }, { first: 1 });
+ return { exists: self.derive([found], ([f]) => f.rows.length === 1) };
 });
 
 // plugins/sessions/worker.ts
 host.serve(SessionWorker, (_params, principal, self) => {
-	if (principal.kind !== "owner") throw forbidden("sessions: the owner's");
-	return forward(self.get(SessionFacts, {}), SessionWorker, "owner");
+ if (principal.kind !== "owner") throw forbidden("sessions: the owner's");
+ return forward(self.get(SessionFacts, {}), SessionWorker, "owner");
 });
 
 // src/session-route.ts: the session route's admission (the kit gives it to `createWorkers`, the test topology to
 // `host.route`)
 export function sessionExists(_principal: P3Principal, address: Address<typeof Session>, self: AdmitSelf) {
-	const route = self.get(SessionRoute, { session: address.params.id });
-	return self.derive([route.exists], ([exists]) => (exists ? allow(null) : deny("no such session")));
+ const route = self.get(SessionRoute, { session: address.params.id });
+ return self.derive([route.exists], ([exists]) => (exists ? allow(null) : deny("no such session")));
 }
 ```
 
@@ -286,11 +286,11 @@ export function sessionExists(_principal: P3Principal, address: Address<typeof S
 - **The row is the session.** One table row per session, keyed by its address (a `host(Session)` column, so a later
   export, import or delete of a session carries it). No facts document: nothing is written twice.
 - **`archivedAt` is 0 while a session is not archived.** Key, index and order columns are non-`opt` `str` or `int`
-  (`packages/chord/src/store/table.ts`), and both lists need `archivedAt` in the index: `active` fixes it at 0 and
+  (`packages/chord/src/store/tables/table.ts`), and both lists need `archivedAt` in the index: `active` fixes it at 0 and
   walks `lastTouch`, `archived` walks it. Each list has its own index, because Chord ends every order with the key
   and a list's whole order must be its index's: `active (app, archivedAt, lastTouch)` and `archived (app,
   archivedAt)`, each followed by the key. With one index for both, SQLite sorted every archived page (review round 1,
-  Sol). `one` runs on the key. `test/plans.test.ts` reads each statement's plan from SQLite. Rows shown to others
+  Sol). `one` runs on the key. `test/server/plans.test.ts` reads each statement's plan from SQLite. Rows shown to others
   carry `null`.
 - **Writes name what they change.** `create` is a `put`; rename, archive and restore are `tx.update` of the columns
   they change (after a `tx.get` that refuses an unknown id `invalid`). So a rename runs only the reads that show that
@@ -424,7 +424,7 @@ the new:
 15. **A reload of the worker's facet:** the owner holds `SessionWorker`, the sessions plugin is reloaded on that
     worker, and a rename after it still arrives; no second worker.
 
-**Plans** (`test/plans.test.ts`): the store on a SQLite database of the test's own; the test records the statements
+**Plans** (`test/server/plans.test.ts`): the store on a SQLite database of the test's own; the test records the statements
 Chord runs over the sessions table while `active` and `archived` read their first page and the page after a bookmark
 and `one` reads, and asks SQLite's `EXPLAIN QUERY PLAN` for each: every step is a search of the query's own index
 (`active`, `archived`, the key), none sorts.
@@ -522,7 +522,7 @@ audience per contract).
 **Decided by the owner, 2026-11-15** (`decisions.md`, "Slice 1's redo"):
 
 - **A. The kit is typed to p3:** no principal parameter `P` anywhere; the kit imports `NAME`, `API`, `KINDS` and
-  `PRINCIPALS` from `src/app.ts`; `startServer` takes only what `server.ts` decides (`dataDir`, `root`, `listen`,
+  `PRINCIPALS` from `src/api/app.ts`; `startServer` takes only what `server.ts` decides (`dataDir`, `root`, `listen`,
   `workers`, `onError`); `checkOwner`, `AppInfo.owner` and the tests of "an owner the app chooses" go (p3's owner is
   `{ kind: "owner" }`); what a worker is sent at its start is its directory only.
 - **B. `forward` takes a fourth argument `own`**, the members a view implements itself (`Sessions.create` needs its
@@ -559,10 +559,10 @@ Reports: `/tmp/p3-s1-v2-r1-{opus,sol,astra,fable}.md` on slayer. Fixed:
 | a row moving between two loaded pages closed the owner's link (Astra; Chord) | fixed in Chord (`36c709e72`, `f6600b58f`); topology case 14 |
 | `forward` without `own` checked nothing (Fable, Astra, Sol) | the names of `own`'s members are a type parameter that defaults to none; `@ts-expect-error` cases |
 | a revoked sign-in kept its open links (Astra) | the kit closes them, and only them (Chord: `links.opened`'s `close`); the two-device test |
-| the archived list sorted every page (Sol) | an index per list; `test/plans.test.ts` |
+| the archived list sorted every page (Sol) | an index per list; `test/server/plans.test.ts` |
 | the lists' app filter was untested (Opus) | plugin case 3a |
 | the kit took a list of worker kinds (Fable, Opus) | one kind, `Session`: `session-workers.ts`, `App.workers` one typed component |
-| `src/app.ts` held the route's policy (Fable) | `src/session-route.ts` |
+| `src/api/app.ts` held the route's policy (Fable) | `src/session-route.ts` |
 | `SignIns` treated the principal as unknown (Fable) | a principal schema in `src/principals.ts`; the three casts are gone |
 | the worker's facet was never reloaded in a test | topology case 15 |
 | nits | `Title` and `CODING` once in `contract.ts`; the owner link's wildcard and IPv6 hosts tested; `authenticate` outside the factory; `App`'s link `undefined` until the start; the topology file's order; this brief's stale lines |

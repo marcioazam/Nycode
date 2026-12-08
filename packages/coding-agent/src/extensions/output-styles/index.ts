@@ -26,7 +26,7 @@ import { getBuiltinStylesDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
 import { isFlagEnabled } from "../_shared/commands/command-file.ts";
 import { parseClaudeFrontmatter } from "../_shared/commands/frontmatter.ts";
-import { addPromptSection, replaceDefaultInstructions } from "../_shared/commands/prompt-options.ts";
+import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 import { isProjectApproved } from "../_shared/project/project-approval.ts";
 import { ancestorDirs } from "../_shared/project/project-root.ts";
 import { cliSettings } from "../_shared/settings/cli-settings.ts";
@@ -73,7 +73,7 @@ export function parseStyle(content: string, fallbackName: string): OutputStyle {
 /** Claude's `force-for-plugin` (plugin output styles only): the first loaded style
  * carrying it applies automatically, overriding the outputStyle setting. The
  * caller passes only plugin-loaded styles. */
-export function forcedPluginStyle(styles: OutputStyle[]): OutputStyle | undefined {
+function forcedPluginStyle(styles: OutputStyle[]): OutputStyle | undefined {
 	return styles.find((style) => style.forceForPlugin);
 }
 
@@ -83,18 +83,18 @@ export function forcedPluginStyle(styles: OutputStyle[]): OutputStyle | undefine
 
 /** The last line of Nycode's default coding instructions. Everything after it (append
  * text, project context, skills, cwd, other extensions' additions) survives a style
- * replacement. Tracks Nycode's dist/core/system-prompt.js; a canary test pins it. */
-export const CODING_BASE_MARKER =
+ * replacement. Tracks Nycode's dist/core/prompts/system-prompt.js; a canary test pins it. */
+const CODING_BASE_MARKER =
 	"- Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.";
 /** The same line on hosts before upstream 1.5, which peerDependencies still admit. */
-export const LEGACY_CODING_BASE_MARKER =
+const LEGACY_CODING_BASE_MARKER =
 	"- Always read Nycode .md files completely and follow links to related docs (e.g., tui.md for TUI API details)";
 
 function styleText(style: OutputStyle): string {
 	return `## Output Style: ${style.name}\n\n${style.body}`;
 }
 
-export const DEFAULT_STYLE_NAME = "Default";
+const DEFAULT_STYLE_NAME = "Default";
 
 /** Apply a style per Claude semantics: replace the coding instructions unless the
  * style keeps them; fall back to appending when the marker is absent. */
@@ -114,7 +114,7 @@ export function applyStyle(systemPrompt: string, style: OutputStyle): string {
  * directory is included only for trusted projects, since its style body is injected
  * verbatim into the system prompt.
  */
-export function styleDirs(cwd: string, trusted: boolean): string[] {
+function styleDirs(cwd: string, trusted: boolean): string[] {
 	const dirs = [path.join(userConfigDir(), "output-styles")];
 	// Claude loads every .claude/output-styles between cwd and the repository root, using
 	// the one closest to cwd for a name clash. loadStyles keys by name and later dirs win,
@@ -129,7 +129,7 @@ export function styleDirs(cwd: string, trusted: boolean): string[] {
  * default scan (Claude Code semantics). Plugins are user-installed, so user scope
  * alone decides; they rank below the user's and project's own styles.
  */
-export function pluginStyleDirs(home: string): string[] {
+function pluginStyleDirs(home: string): string[] {
 	return installedPlugins(home).flatMap((plugin) => {
 		const declared = plugin.manifest.outputStyles;
 		const dirs = Array.isArray(declared) ? declared : [typeof declared === "string" ? declared : "output-styles"];
@@ -159,7 +159,7 @@ function readStyleFile(dir: string, entry: string): OutputStyle | undefined {
 }
 
 /** All output styles, project entries overriding user entries of the same name. */
-export function loadStyles(dirs: string[]): OutputStyle[] {
+function loadStyles(dirs: string[]): OutputStyle[] {
 	const byName = new Map<string, OutputStyle>();
 	for (const dir of dirs) {
 		let entries: string[];
@@ -183,7 +183,7 @@ export function settingsFiles(cwd: string, home: string, trusted: boolean): stri
 }
 
 /** The managed `outputStyle` override when set in managed-settings.json (non-empty string). */
-export function readManagedStyleName(managed: Record<string, unknown> = readManagedSettings()): string | undefined {
+function readManagedStyleName(managed: Record<string, unknown> = readManagedSettings()): string | undefined {
 	if (typeof managed.outputStyle !== "string") return undefined;
 	const trimmed = managed.outputStyle.trim();
 	return trimmed.length > 0 ? trimmed : undefined;
@@ -204,7 +204,7 @@ export function readActiveStyleName(
 	return name;
 }
 
-export function styleForName(styles: OutputStyle[], name: string | undefined): OutputStyle | undefined {
+function styleForName(styles: OutputStyle[], name: string | undefined): OutputStyle | undefined {
 	if (!name || name.toLowerCase() === DEFAULT_STYLE_NAME.toLowerCase()) return undefined;
 	return styles.find((style) => style.name === name);
 }
@@ -273,11 +273,24 @@ export default function outputStylesExtension(nycode: ExtensionAPI) {
 			return;
 		}
 		const text = styleText(active);
-		if (
-			active.keepCodingInstructions
-				? addPromptSection(event, "output_style", text)
-				: replaceDefaultInstructions(event, text)
-		)
+		const promptEvent = {
+			get systemPrompt() {
+				return event.systemPrompt;
+			},
+			...(event.systemPromptOptions?.sections === undefined
+				? {}
+				: { systemPromptOptions: { sections: event.systemPromptOptions.sections } }),
+		};
+		const replaceInstructions = (): boolean => {
+			const options = event.systemPromptOptions;
+			if (options?.customPrompt || options?.sections === undefined) return false;
+			const before = event.systemPrompt;
+			options.customPrompt = text;
+			if (event.systemPrompt !== before) return true;
+			delete options.customPrompt;
+			return false;
+		};
+		if (active.keepCodingInstructions ? addPromptSection(promptEvent, "output_style", text) : replaceInstructions())
 			return;
 		return { systemPrompt: applyStyle(event.systemPrompt, active) };
 	});

@@ -1,0 +1,285 @@
+/*
+ * The pickers below the composer are as wide as their value, with no cap of their own (owner: no width token fits a
+ * cap, and none is needed): the figures stand at the row's far end, so a long name pushes nothing out. Where the row
+ * is too narrow for everything (a phone), the model's name gives way first, cut short, and the thinking level, one
+ * short word, keeps its width.
+ */
+.model {
+	flex: 0 1 auto;
+}
+
+/*
+ * The model's name and its provider in brackets after it (owner), as Nycode's terminal shows "(provider) model". In a
+ * narrow view, where the row is tight, the provider is left out (the list still shows it); elsewhere, where the row is
+ * still too tight, the provider is cut short first, then the name. Decided by the view's width, not by measuring what
+ * fits: measuring while the window is resized made resizing lag.
+ */
+.modelLabel {
+	display: flex;
+	column-gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.modelName {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.modelProvider {
+	flex: 0 1000 auto;
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--semantic-color-text-secondary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.thinking {
+	flex: none;
+}
+
+/*
+ * The figures (context, cache, cost) at the end of the composer's footer, unwrapped, as in Elanor's composer example:
+ * tertiary text, tabular figures so they hold still as they change, inset by a small control's padding so they end
+ * where the footer's controls end their text. Each is a ghost control: pressed, it opens more about itself
+ * (figures.tsx), its fill reaching `--figure-reach` past its text on `::before`. Their texts stand twice that apart,
+ * so two fills never meet; on a phone, where they stand closer, the reach is half.
+ */
+.figures {
+	--figure-reach: var(--semantic-dimension-space-control-padding-inline-small);
+
+	display: flex;
+	flex: none;
+	flex-wrap: nowrap;
+	align-items: baseline;
+	gap: calc(2 * var(--figure-reach));
+	margin-inline: auto var(--semantic-dimension-space-control-padding-inline-small);
+	overflow: visible;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+
+/* The context's meter inline, as in Elanor's composer example: its value on the figures' baseline, its short, thin
+   track centred on the line. */
+.meter {
+	display: inline-flex;
+	align-items: baseline;
+	gap: var(--semantic-dimension-space-control-gap-large);
+}
+
+.meterTrack {
+	flex: none;
+	align-self: center;
+	inline-size: var(--semantic-dimension-size-x-large);
+	block-size: var(--semantic-dimension-size-xxx-small);
+}
+
+/* The indicator is a span here (actions.tsx): as a block it takes the track's height and its set width. */
+.meterIndicator {
+	display: block;
+}
+
+/* The value uses the figures' font, not the meter's. */
+.meterValue {
+	font: inherit;
+}
+
+/* A neutral meter takes the primary border's colour, as the figures beside it (Elanor's is a chart's fill); warning
+   and negative keep Elanor's colours, forced colours the system's. */
+@media not (forced-colors: active) {
+	.meter[data-semantic="neutral"] .meterIndicator {
+		background: var(--semantic-color-border-primary);
+	}
+}
+
+.figure {
+	position: relative;
+	isolation: isolate;
+	display: flex;
+	align-items: center;
+	min-inline-size: 0;
+	padding: var(--semantic-dimension-space-control-padding-block-small) 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.figure::before {
+	content: "";
+	position: absolute;
+	z-index: var(--semantic-number-layer-background);
+	inset-block: 0;
+	inset-inline: calc(-1 * var(--figure-reach));
+	border-radius: var(--semantic-dimension-radius-small);
+	transition: background-color var(--semantic-transition-feedback);
+}
+
+.figure > * {
+	margin-inline: 0;
+}
+
+/* The figure's target is as wide as its fill. */
+.figure::after {
+	content: "";
+	position: absolute;
+	inset-block: 0;
+	inset-inline: calc(-1 * var(--figure-reach));
+}
+
+@media (hover: hover) {
+	.figure:hover::before {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}
+
+.figure:active::before,
+.figure[data-popup-open]::before {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+.figure:focus-visible {
+	outline: none;
+}
+
+.figure:focus-visible::before {
+	outline: var(--semantic-dimension-border-width-focus-ring) solid var(--semantic-color-focus-ring);
+	outline-offset: var(--semantic-dimension-border-width-medium);
+}
+
+/* The popover with a figure in detail: on a surface, as the pickers' popups, a little wider than a popover's text. */
+.figuresPopup.figuresPopup {
+	inline-size: min(18rem, var(--available-width));
+	padding: var(--semantic-dimension-space-padding-large);
+	border-radius: var(--semantic-dimension-radius-medium);
+	outline-color: var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-surface);
+	box-shadow: var(--semantic-shadow-popup);
+}
+
+/* A figure in detail: its parts' colours, the same in its bar and its rows (and for the same kind in each). */
+.figureSection {
+	--figure-1: var(--semantic-color-background-fill-data-viz-100);
+	--figure-2: var(--semantic-color-background-fill-data-viz-400);
+	--figure-3: var(--semantic-color-background-fill-data-viz-200);
+	--figure-4: var(--semantic-color-background-fill-data-viz-700);
+
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	font: var(--semantic-typography-ui-secondary);
+	font-variant-numeric: tabular-nums;
+}
+
+.figureSection [data-part="system"],
+.figureSection [data-part="read"] {
+	--figure: var(--figure-1);
+}
+
+.figureSection [data-part="tools"],
+.figureSection [data-part="written"] {
+	--figure: var(--figure-2);
+}
+
+.figureSection [data-part="conversation"],
+.figureSection [data-part="input"] {
+	--figure: var(--figure-3);
+}
+
+.figureSection [data-part="output"] {
+	--figure: var(--figure-4);
+}
+
+/* The section's name, and its headline figure at the end, larger. */
+.figureHead {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-medium);
+	color: var(--semantic-color-text-secondary);
+}
+
+.figureHeadline {
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-heading-app-6);
+	font-variant-numeric: tabular-nums;
+}
+
+/* The parts side by side in one rounded bar, each in its colour, a hair apart; the room left is the track. */
+.figureBar {
+	display: flex;
+	gap: 2px;
+	block-size: 6px;
+	overflow: hidden;
+	border-radius: var(--semantic-dimension-radius-full);
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.figureBar > span {
+	min-inline-size: 2px;
+	background: var(--figure);
+}
+
+.figureBar > [data-part="rest"] {
+	min-inline-size: 0;
+	background: none;
+}
+
+/* A row per part: a dot in its colour and its name, its figure at the end. */
+.figureRows {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	margin: 0;
+}
+
+.figureRows > div {
+	display: flex;
+	align-items: baseline;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.figureRows dt {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	color: var(--semantic-color-text-secondary);
+}
+
+.figureRows dt::before {
+	flex: none;
+	inline-size: 8px;
+	block-size: 8px;
+	border-radius: var(--semantic-dimension-radius-full);
+	background: var(--figure);
+	content: "";
+}
+
+.figureRows dd {
+	margin: 0;
+	color: var(--semantic-color-text-primary);
+}
+
+/* The row about the whole has no dot: its name starts where the parts' names do. */
+.figureRows > [data-part="foot"] dt::before {
+	background: none;
+}
+
+.figureOf {
+	color: var(--semantic-color-text-secondary);
+}
+
+/* Narrow-view overrides; `data-narrow` is ChatView’s width marker. */
+[data-narrow] .modelProvider {
+	display: none;
+}
+[data-narrow] .meterTrack {
+	inline-size: var(--semantic-dimension-size-medium);
+}
+[data-narrow] .figures {
+	--figure-reach: var(--semantic-dimension-space-control-padding-inline-x-small);
+}

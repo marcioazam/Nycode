@@ -12,7 +12,7 @@ export interface SuiteFile {
 }
 
 /** A schema with values and whether each is valid. */
-export interface SuiteGroup {
+interface SuiteGroup {
 	readonly description: string;
 	readonly schema: JsonSchema;
 	readonly tests: readonly { readonly description: string; readonly data: unknown; readonly valid: boolean }[];

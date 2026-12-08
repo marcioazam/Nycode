@@ -18,8 +18,8 @@ import {
 	type PromptSection,
 	thingHarness,
 } from "@earendil-works/p4/v1/worker";
-import { MachineV1, ThisDevice } from "./contract.ts";
-import { type MachineEnvironment, MachineEnvs } from "./contract.worker.ts";
+import { MachineV1, ThisDevice } from "./contract/contract.ts";
+import { type MachineEnvironment, MachineEnvs } from "./contract/contract.worker.ts";
 
 /** A machine the agent holds, of any kind. */
 type Machine = InterfaceHeld<typeof MachineV1>;

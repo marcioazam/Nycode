@@ -4,7 +4,7 @@
 
 import { method, nul, obj, opt, union } from "@nycode/p3/v1";
 import { MAKE_ANY } from "../things/contract.ts";
-import { defineThing, defineWorkspace } from "../things/kind.ts";
+import { defineThing, defineWorkspace } from "../things/kind/kind.ts";
 import {
 	ConversationLocation,
 	Location,

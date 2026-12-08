@@ -19,7 +19,7 @@ const USAGE = `Usage: npm run release:p4:local -- --out <dir> [--force] [--skip-
                 p4's tarball) and p4 (a link to the installed command)
   --force       Replace the release a previous run left in <dir>
   --skip-test   Do not run the release test against the install
-  --bench       Run bench/skeleton.ts and bench/harness.ts (the worker's 55 MiB memory test) against the install
+  --bench       Run bench/base/skeleton.ts and bench/harness/harness.ts (the worker's 55 MiB memory test) against the install
                 afterwards`;
 
 /** The file that marks a directory as a release this script made: only such a directory is ever emptied. */
@@ -163,7 +163,7 @@ if (import.meta.main) {
 	if (!values["skip-test"]) run(["npm", "run", "test:release"], install);
 	if (values.bench) {
 		const flags = ["--conditions=source", "--disable-warning=ExperimentalWarning"];
-		for (const bench of ["bench/skeleton.ts", "bench/harness.ts"])
+		for (const bench of ["bench/base/skeleton.ts", "bench/harness/harness.ts"])
 			run([process.execPath, ...flags, bench, "--release", out], install);
 	}
 	console.log(

@@ -16,7 +16,7 @@ import {
 } from "@nycode/p3/v1";
 import { ThingsStore } from "../things/contract.server.ts";
 import type { Caller } from "../things/contract.ts";
-import { serveThing } from "../things/serve.ts";
+import { serveThing } from "../things/kind/serve.ts";
 import { CanvasKind, type Mover, type Pointer } from "./kind.ts";
 import { BoardMotion, serveMotion } from "./motion.ts";
 import { CanvasStore, serveStore } from "./store.ts";

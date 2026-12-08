@@ -8,7 +8,7 @@ import { FileError } from "@nycode/p3/v1/server";
 import { type MachineHost, MachineTypes, type Pty, type PtyOptions } from "../contract.server.ts";
 
 /** A fake program in a terminal: what it was given, and `say`/`exit` to make it answer. */
-export type FakePty = Pty & {
+type FakePty = Pty & {
 	readonly options: PtyOptions;
 	readonly typed: string[];
 	size: [number, number];

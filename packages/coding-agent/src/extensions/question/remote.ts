@@ -14,14 +14,14 @@ import {
 } from "./types.ts";
 
 /** In-process, question-owned offer; arbitrary custom TUI components are not sent. */
-export const REMOTE_QUESTION_CHANNEL = "nycode:question:v1";
-export type RemoteQuestionOutcome =
+const REMOTE_QUESTION_CHANNEL = "nycode:question:v1";
+type RemoteQuestionOutcome =
 	| { action: "answer"; indices: number[] }
 	| { action: "text"; text: string }
 	| { action: "cancel" }
 	| { action: "pass" };
 
-export interface RemoteQuestionOffer {
+interface RemoteQuestionOffer {
 	version: 1;
 	requestId: string;
 	sessionId: string;
@@ -65,10 +65,11 @@ function remoteAnswer(
 	const indices: unknown = Array.isArray(raw) ? [...raw] : undefined;
 	if (!validIndices(indices, options.length, multiSelect)) return undefined;
 	const checked = options.map((_, index) => indices.includes(index + 1));
+	const firstIndex = indices[0];
 	const value: QuestionAnswer = {
 		answer: selectedLabels(options, checked),
 		wasCustom: false,
-		...(multiSelect ? {} : { index: indices[0] }),
+		...(multiSelect || firstIndex === undefined ? {} : { index: firstIndex }),
 	};
 	if (multiSelect) {
 		recordSelectedIndices(
@@ -110,12 +111,13 @@ export function offerRemoteQuestion(
 	const abort = (): void => settle(null);
 	signal?.addEventListener("abort", abort, { once: true });
 
+	const header = shortHeader(params.header);
 	const offer: RemoteQuestionOffer = {
 		version: 1,
 		requestId: randomUUID(),
 		sessionId: ctx.sessionManager.getSessionId(),
 		question: params.question,
-		header: shortHeader(params.header),
+		...(header !== undefined ? { header } : {}),
 		options: params.options.map(({ label, description }) => ({
 			label,
 			...(description === undefined ? {} : { description }),

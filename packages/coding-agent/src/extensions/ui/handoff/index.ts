@@ -7,19 +7,23 @@
  */
 
 import type { Api, Context, Model } from "@nycode/ai";
-import { serializeConversation } from "../../../core/compaction/utils.ts";
+import { serializeConversation } from "../../../core/compaction/summary/summarization-input.ts";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../../core/extensions/types.ts";
 import { scanMemoryContent } from "../../../core/memory/content-scanner.ts";
-import { convertToLlm } from "../../../core/messages.ts";
-import { type SessionEntry, sessionEntryToContextMessages } from "../../../core/session-manager.ts";
-import { BorderedLoader } from "../../../modes/interactive/components/bordered-loader.ts";
-import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../../utils/git.ts";
-import { SAFE_GIT_READONLY_FLAGS, safeGitEnv } from "../../../utils/git-safe.ts";
+import { convertToLlm } from "../../../core/session/messages.ts";
+import { type SessionEntry, sessionEntryToContextMessages } from "../../../core/session/session-manager.ts";
+import {
+	SAFE_GIT_READONLY_FLAGS,
+	SAFE_INTERNAL_GIT_CONFIG_ARGS,
+	safeGitEnv,
+	scrubRepoLocalGitEnv,
+} from "../../../git/hardened-git.ts";
+import { BorderedLoader } from "../../../modes/interactive/components/widgets/bordered-loader.ts";
 import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 
-export const MAX_HANDOFF_TRANSCRIPT_CHARS = 120_000;
+const MAX_HANDOFF_TRANSCRIPT_CHARS = 120_000;
 
-export const HANDOFF_SYSTEM_PROMPT = `You prepare a clean session handoff brief for a developer starting a fresh coding session.
+const HANDOFF_SYSTEM_PROMPT = `You prepare a clean session handoff brief for a developer starting a fresh coding session.
 Produce concise, factual Markdown with EXACTLY these 5 headings:
 
 ## Objetivo
@@ -64,7 +68,7 @@ type HandoffGeneration =
 	| { readonly kind: "aborted" }
 	| { readonly kind: "error"; readonly message: string };
 
-export type HandoffCompleteFn = (
+type HandoffCompleteFn = (
 	model: Model<Api>,
 	context: Context,
 	options: { cacheRetention: "none"; signal?: AbortSignal },
@@ -149,8 +153,8 @@ export function scanHandoffDraft(draft: string): HandoffScanOutcome {
 /** Append read-only provenance metadata (Git snapshot and source session path) to the generated brief. */
 export function buildHandoffBrief(params: {
 	readonly draft: string;
-	readonly git?: GitHandoffSnapshot;
-	readonly sourceSessionFile?: string;
+	readonly git?: GitHandoffSnapshot | undefined;
+	readonly sourceSessionFile?: string | undefined;
 }): string {
 	const provenance: string[] = [];
 	if (params.git) {
@@ -175,7 +179,7 @@ async function defaultCompleteHandoff(
 	let text = "";
 	const stream = ctx.modelRegistry.streamSimple(model, context, {
 		cacheRetention: "none",
-		signal,
+		...(signal ? { signal } : {}),
 	});
 	for await (const event of stream) {
 		if (signal?.aborted) {
@@ -270,7 +274,7 @@ export async function runHandoffCommand(
 		);
 		return loader;
 	});
-	if (generation.kind === "aborted") {
+	if (generation === undefined || generation.kind === "aborted") {
 		ctx.ui.notify("Handoff cancelado.", "info");
 		return { kind: "aborted" };
 	}
@@ -291,10 +295,11 @@ export async function runHandoffCommand(
 		return { kind: "blocked", reason: initialScan.reason, ruleId: initialScan.ruleId };
 	}
 
+	const sourceSessionFile = ctx.sessionManager.getSessionFile();
 	const preparedBrief = buildHandoffBrief({
 		draft: generatedDraft,
-		git,
-		sourceSessionFile: ctx.sessionManager.getSessionFile(),
+		...(git ? { git } : {}),
+		...(sourceSessionFile ? { sourceSessionFile } : {}),
 	});
 
 	const reviewed = await ctx.ui.editor(
@@ -315,7 +320,7 @@ export async function runHandoffCommand(
 	const approvedBrief = reviewed.trim();
 	const parentSession = ctx.sessionManager.getSessionFile();
 	const sessionOutcome = await ctx.newSession({
-		parentSession,
+		...(parentSession ? { parentSession } : {}),
 		withSession: async (nextCtx) => {
 			await nextCtx.sendUserMessage(approvedBrief);
 		},

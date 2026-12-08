@@ -6,12 +6,12 @@
 
 import { contribute, defineFacet, type Provider } from "@earendil-works/p4/v1";
 import { loadProvider, SessionSettings, thingHarness } from "@earendil-works/p4/v1/worker";
-import { BUILT_IN_MODEL_PROVIDERS, ModelProviderV1 } from "./contract.ts";
-import { ModelProviderCode, type ModelProviderRequests } from "./contract.worker.ts";
-import { BUILT_IN_PROVIDERS } from "./kinds.ts";
-import { ModelsInUse } from "./models-in-use.ts";
-import { firstByKey } from "./registries.ts";
-import { modelsList } from "./tools.ts";
+import { BUILT_IN_MODEL_PROVIDERS, ModelProviderV1 } from "./contract/contract.ts";
+import { ModelProviderCode, type ModelProviderRequests } from "./contract/contract.worker.ts";
+import { BUILT_IN_PROVIDERS } from "./model-provider/kinds.ts";
+import { firstByKey } from "./model-provider/registries.ts";
+import { ModelsInUse } from "./models/models-in-use.ts";
+import { modelsList } from "./models/tools.ts";
 
 export default defineFacet((host, self) => {
 	host.serve(ModelProviderCode, { compose: firstByKey((entry: ModelProviderRequests) => entry.kind) });

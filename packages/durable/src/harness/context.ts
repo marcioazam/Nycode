@@ -1,9 +1,10 @@
 import type { AssistantMessage, Message, ToolCall, ToolResultMessage } from "@nycode/ai";
 import type { Context } from "@nycode/chord/context";
-import { SystemEntry } from "../entries.ts";
+import { SystemEntry } from "../definitions/entries.ts";
 import { idFromNumber } from "../ids.ts";
 import type { SessionImpl } from "../session/session.ts";
-import type { ContextEdit, ConversationId, Cursor, EntryId, EntryQuery, EntryRecord, Storage } from "../types.ts";
+import type { Cursor, EntryQuery, Storage } from "../storage/types.ts";
+import type { ContextEdit, ConversationId, EntryId, EntryRecord } from "../types.ts";
 import type { ContextView } from "./types.ts";
 
 const SCAN_PAGE_SIZE = 256;
@@ -11,7 +12,7 @@ const EXCLUDED_STOP_REASONS: ReadonlySet<AssistantMessage["stopReason"]> = new S
 const MISSING_RESULT_TEXT = "Tool result unavailable: history ends before this call completed.";
 
 /** Head marker and newest visible entry that fix one committed context range. */
-export type ContextBounds = {
+type ContextBounds = {
 	readonly head: (EntryRecord & { readonly head: EntryId }) | undefined;
 	readonly tail: EntryId;
 };
@@ -22,7 +23,7 @@ export type ContextBounds = {
  * on the Session line; entries at or below the tail are immutable, so `deriveContext()` can then scan them off the
  * line.
  */
-export async function captureContextBounds(
+async function captureContextBounds(
 	session: SessionImpl,
 	storage: Storage,
 	conversationId: ConversationId,
@@ -147,7 +148,7 @@ export async function readContext(
  * H = newest visible head marker; the range runs from `H.head` (or transcript start) through the tail. Per target,
  * the newest edit in the range wins. Context entries are H followed by the range's non-head entries.
  */
-export async function deriveContext(
+async function deriveContext(
 	storage: Storage,
 	conversationId: ConversationId,
 	bounds: ContextBounds | undefined,

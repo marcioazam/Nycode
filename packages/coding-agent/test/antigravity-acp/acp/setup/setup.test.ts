@@ -2,7 +2,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-
 import {
 	latestManifestRelease,
 	readBundledRuntimeManifest,
@@ -15,6 +14,7 @@ import {
 	updateAntigravityAcpRuntime,
 	validateRuntimeArchiveEntries,
 } from "../../../../src/extensions/antigravity-acp/acp/setup/setup.ts";
+import { must } from "../../must.ts";
 
 const directories: string[] = [];
 afterEach(() => {
@@ -39,7 +39,10 @@ describe("external runtime ownership", () => {
 });
 
 describe("managed runtime archive validation", () => {
-	const asset = latestManifestRelease(readBundledRuntimeManifest()).platforms["linux-x86_64"]!;
+	const asset = must(
+		latestManifestRelease(readBundledRuntimeManifest()).platforms["linux-x86_64"],
+		"linux-x86_64 asset",
+	);
 	const entries = [
 		{ type: "File" as const, path: asset.binaryName, compressionMethod: 8, uncompressedSize: asset.binaryBytes },
 		{ type: "File" as const, path: asset.harnessName, compressionMethod: 8, uncompressedSize: asset.harnessBytes },
@@ -50,14 +53,20 @@ describe("managed runtime archive validation", () => {
 	});
 
 	it("rejects extra, traversing, or incorrectly sized members", () => {
-		expect(() => validateRuntimeArchiveEntries([...entries, { ...entries[0]!, path: "extra" }], asset)).toThrow(
-			"unexpected number",
-		);
 		expect(() =>
-			validateRuntimeArchiveEntries([{ ...entries[0]!, path: "../agy_acp_server.par" }, entries[1]!], asset),
+			validateRuntimeArchiveEntries([...entries, { ...must(entries[0], "first entry"), path: "extra" }], asset),
+		).toThrow("unexpected number");
+		expect(() =>
+			validateRuntimeArchiveEntries(
+				[{ ...must(entries[0], "first entry"), path: "../agy_acp_server.par" }, must(entries[1], "second entry")],
+				asset,
+			),
 		).toThrow("unexpected, unsafe");
 		expect(() =>
-			validateRuntimeArchiveEntries([{ ...entries[0]!, uncompressedSize: 1 }, entries[1]!], asset),
+			validateRuntimeArchiveEntries(
+				[{ ...must(entries[0], "first entry"), uncompressedSize: 1 }, must(entries[1], "second entry")],
+				asset,
+			),
 		).toThrow("unexpected, unsafe");
 	});
 });

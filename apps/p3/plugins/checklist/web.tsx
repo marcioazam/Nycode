@@ -7,9 +7,9 @@ import { CheckIcon } from "@nycode/p3/v1/web";
 // Other plugins' web contracts by path, never through `/v1/web`: a plugin applied to a running server meets the base
 // its page started with, whose `/v1/web` may not have a newer contract yet.
 import { PluginTitles, ThingParts, Views } from "../things/contract.web.tsx";
-import { ChecklistView } from "./checklist-view.tsx";
 import { ChecklistKind } from "./kind.ts";
 import { messages } from "./messages.ts";
+import { ChecklistView } from "./view/checklist-view.tsx";
 
 export default defineFacet((_host, self) => {
 	self.contribute(Views, [

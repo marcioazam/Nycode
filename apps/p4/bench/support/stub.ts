@@ -1,5 +1,5 @@
 // A local stand-in for Anthropic's Messages API and OpenAI's Responses API over HTTPS (a self-signed certificate made
-// for the bench), streaming server-sent events, for the harness bench's memory rows (`bench/harness.ts`; from p3's old
+// for the bench), streaming server-sent events, for the harness bench's memory rows (`bench/harness/harness.ts`; from p3's old
 // memory test, `753bc0bb2:apps/p3/old/test/memory/stub.ts`). No real provider, no keys, no network: nycode-ai's
 // providers, their SDKs and Node's `fetch` (undici, TLS) run as they would. The last user text picks the answer:
 // `[stream]` a slow 8 KB text (about 15 s), `[spawn:N]` N calls of the `subagent` tool, `[tool:read]` or
@@ -75,7 +75,7 @@ const WORDS = "the quick brown fox jumps over a lazy dog while the compiler chec
 );
 
 /** About `bytes` of text. */
-export function words(bytes: number): string {
+function words(bytes: number): string {
 	let out = "";
 	for (let i = 0; out.length < bytes; i++) out += `${WORDS[i % WORDS.length]}${i % 17 === 16 ? ".\n" : " "}`;
 	return out;

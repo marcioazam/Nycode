@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { applyTemplate, applyTemplateArray, applyTemplateRecord } from "./template.ts";
 import type { CommandConfig, PathPlaceholders, ResolvedCommand } from "./types.ts";
 
-export function expandHome(input: string): string {
+function expandHome(input: string): string {
 	if (input === "~") return process.env.HOME ?? input;
 	if (input.startsWith("~/")) return path.join(process.env.HOME ?? "~", input.slice(2));
 	return input;
@@ -22,10 +22,13 @@ export function normalizeRelativePath(inputPath: string): string {
 
 export function isSubPathOrSame(parent: string, child: string): boolean {
 	const relative = path.relative(parent, child);
-	return relative === "" || (!!relative && !relative.startsWith("..") && !path.isAbsolute(relative));
+	return (
+		relative === "" ||
+		(!!relative && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
+	);
 }
 
-export function markerExists(candidateDir: string, marker: string): boolean {
+function markerExists(candidateDir: string, marker: string): boolean {
 	return fs.existsSync(path.resolve(candidateDir, marker));
 }
 
@@ -74,7 +77,7 @@ function resolveConfigPath(config: string | undefined, root: string, baseValues:
 	return path.isAbsolute(expanded) ? path.normalize(expanded) : path.resolve(root, expanded);
 }
 
-export function createPathPlaceholders(options: {
+function createPathPlaceholders(options: {
 	workspace: string;
 	root: string;
 	file: string;
@@ -92,14 +95,14 @@ export function createPathPlaceholders(options: {
 	return { workspace, root, file, relFile, dir, relDir, config, configDir };
 }
 
-export function resolveExecutable(bin: string, root: string): string {
+function resolveExecutable(bin: string, root: string): string {
 	const expanded = expandHome(bin);
 	if (path.isAbsolute(expanded)) return path.normalize(expanded);
 	if (expanded.includes("/") || expanded.includes("\\")) return path.resolve(root, expanded);
 	return expanded;
 }
 
-export function resolveWorkingDirectory(cwd: string | undefined, root: string, values: PathPlaceholders): string {
+function resolveWorkingDirectory(cwd: string | undefined, root: string, values: PathPlaceholders): string {
 	if (!cwd) return root;
 	const templated = applyTemplate(cwd, values);
 	const expanded = expandHome(templated);
@@ -125,17 +128,18 @@ export function resolveCommand(
 		workspace: options.workspace,
 		root: options.root,
 		file: options.file,
-		config: configPath,
+		...(configPath !== undefined ? { config: configPath } : {}),
 	});
+	const env = applyTemplateRecord(command.env, values);
 
 	return {
 		id,
 		bin: resolveExecutable(applyTemplate(command.bin, values), options.root),
 		args: applyTemplateArray(command.args, values),
 		cwd: resolveWorkingDirectory(command.cwd, options.root, values),
-		env: applyTemplateRecord(command.env, values),
-		timeoutMs: command.timeoutMs,
-		configPath,
+		...(env !== undefined ? { env } : {}),
+		...(command.timeoutMs !== undefined ? { timeoutMs: command.timeoutMs } : {}),
+		...(configPath !== undefined ? { configPath } : {}),
 		placeholders: values,
 	};
 }

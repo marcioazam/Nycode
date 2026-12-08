@@ -121,7 +121,7 @@ export function ticksAt(spec: Case, version: number): ReadonlyMap<string, readon
 }
 
 /** Each tick of version `from` mapped to the ticks of version `to` it became (`tickMapping`'s images). */
-export function imagesOf(spec: Case, from: number, to: number): ReadonlyMap<string, readonly string[]> {
+function imagesOf(spec: Case, from: number, to: number): ReadonlyMap<string, readonly string[]> {
 	const images = new Map([...ticksAt(spec, from).keys()].map((tick): [string, readonly string[]] => [tick, [tick]]));
 	const ticks = new Map(ticksAt(spec, from));
 	for (let at = from; at < to; at++) {

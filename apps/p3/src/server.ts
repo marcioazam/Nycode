@@ -5,7 +5,7 @@
 // one runner with the plugins' wraps composed over it). A failed store (`storage_failed`) ends the server: the host
 // closed itself, so it closes and exits non-zero for the supervisor to start it again. The close releases the socket
 // last, after the store's close. The base's facet and the route's admission are exported for the test topology
-// (`test/topology.ts`).
+// (`test/server/topology.ts`).
 
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -43,6 +43,7 @@ import { createPlugins, type PluginsError, type PluginsState, type RolloutStep }
 import { type PageAssets, pageScripts, WEB_PREFIX, webSurface } from "@nycode/chord/surfaces";
 import * as v1 from "@nycode/p3/v1";
 import { MyAnswer, reportError, Server, Session, SessionKind, until } from "@nycode/p3/v1";
+import * as v1primitives from "@nycode/p3/v1/primitives";
 import * as v1server from "@nycode/p3/v1/server";
 import {
 	LinkOpened,
@@ -55,8 +56,8 @@ import {
 	type WorkerRunnerWrap,
 	WorkerRunnerWraps,
 } from "@nycode/p3/v1/server";
-import { API, callerKey, KINDS, type P3Principal, SERVER, workerPrincipal } from "./app.ts";
-import { openDataDir, openPrivateStore, privateDirectory } from "./files.ts";
+import { API, callerKey, KINDS, type P3Principal, SERVER, workerPrincipal } from "./api/app.ts";
+import { openDataDir, openPrivateStore, privateDirectory } from "./data/files.ts";
 import { WEB_ENTRY } from "./install.ts";
 import { type ServerAnswer, type ServerStatus, serverSocket, takeSocket } from "./local-socket.ts";
 
@@ -429,7 +430,11 @@ async function answer(request: unknown, answering: Answering, context: Context):
 }
 
 /** The API's modules the server evaluates its plugins' server facets with: this process's instances, by specifier. */
-export const SERVER_MODULES = { "@nycode/p3/v1": v1, "@nycode/p3/v1/server": v1server };
+export const SERVER_MODULES = {
+	"@nycode/p3/v1": v1,
+	"@nycode/p3/v1/primitives": v1primitives,
+	"@nycode/p3/v1/server": v1server,
+};
 
 /**
  * The base's facet: it serves `ServerRuntime` (the process values), `WorkerRunners` (the one runner: the first by
@@ -536,7 +541,7 @@ function pageHtml(nonce: string, assets: PageAssets): string {
 }
 
 /** The stylesheets every page of p3 links before its own: Elanor's fonts and the `nycode` brand's tokens. */
-export const ELANOR_STYLESHEETS = ["/fonts/elanor/mallos-serif.css", "/fonts/elanor/commit-mono.css", "/tokens.css"];
+const ELANOR_STYLESHEETS = ["/fonts/elanor/mallos-serif.css", "/fonts/elanor/commit-mono.css", "/tokens.css"];
 
 /** The content types of Elanor's files the server serves. */
 const MIME_TYPES: Readonly<Record<string, string>> = {
@@ -551,7 +556,7 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
  * and the `nycode` brand's tokens at `/tokens.css`, read from the installed packages once at the start: stable
  * URLs every page links, the owner link's too, public (fonts and colors are no secret).
  */
-export async function elanorAssets(): Promise<ReadonlyMap<string, { readonly mime: string; readonly bytes: Buffer }>> {
+async function elanorAssets(): Promise<ReadonlyMap<string, { readonly mime: string; readonly bytes: Buffer }>> {
 	const require = createRequire(import.meta.url);
 	const fontRoot = dirname(require.resolve("@earendil-works/elanor-fonts/mallos-serif.css"));
 	const files = ["mallos-serif.css", "commit-mono.css"];

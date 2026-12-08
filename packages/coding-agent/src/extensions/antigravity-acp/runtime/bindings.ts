@@ -27,7 +27,7 @@ export interface PendingPermission {
 	timer: ReturnType<typeof setTimeout>;
 }
 
-export interface PendingPiTool {
+interface PendingPiTool {
 	invocation: PiToolInvocation;
 	/** Resolve the MCP request and release its bounded work-watchdog hold. */
 	resolve: (result: CallToolResult) => void;
@@ -179,7 +179,8 @@ export function findPermissionResult(context: Context, requestId: string): Permi
 		if (
 			details?.kind === PERMISSION_RESULT_KIND &&
 			details.requestId === requestId &&
-			typeof details.cancelled === "boolean"
+			typeof details.cancelled === "boolean" &&
+			(details.optionId === undefined || typeof details.optionId === "string")
 		) {
 			return details as PermissionToolResult;
 		}

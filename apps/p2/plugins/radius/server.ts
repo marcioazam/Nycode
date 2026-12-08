@@ -1,7 +1,7 @@
 import { defineFacet, nativeOf, serveNative } from "@p2/app/v1";
 import { RequestResolvers, Server, ServerName, ShareUrls } from "@p2/app/v1/server";
 import { BackupTargets } from "../backup/contract.ts";
-import { isTerminalSyncError, RadiusSyncRemote } from "../backup/radius-remote.ts";
+import { isTerminalSyncError, RadiusSyncRemote } from "../backup/radius/radius-remote.ts";
 import { ForwardStore, ForwardsNative } from "../ports/contract.ts";
 import { type ShareInviter, ShareInviters, Shares } from "../sharing/contract.ts";
 import { RadiusBrain, type RadiusStatus } from "./brain.ts";

@@ -3,7 +3,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
 /** Devin web app: hosts the CLI sign-in page. */
-export const WEBAPP_URL = "https://app.devin.ai";
+const WEBAPP_URL = "https://app.devin.ai";
 
 /** A PKCE code verifier or CSRF state: 32 random bytes, base64url. */
 export function randomToken(): string {

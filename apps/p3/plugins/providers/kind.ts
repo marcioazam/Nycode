@@ -6,7 +6,7 @@
 // `authorize`'s, which only the session's worker gets.
 
 import { arr, map, method, nul, obj, oneOf, opt, type Static, str, union } from "@nycode/p3/v1";
-import { defineThing } from "../things/kind.ts";
+import { defineThing } from "../things/kind/kind.ts";
 import { ModelInfo, SignInMethod } from "./contract.ts";
 import { messages } from "./messages.ts";
 

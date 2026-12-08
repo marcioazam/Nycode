@@ -1,0 +1,237 @@
+/* Motion */
+.spinner {
+	display: inline-block;
+	width: 12px;
+	height: 12px;
+	border: 1px solid var(--line);
+	border-top-color: var(--muted);
+	border-radius: 50%;
+	animation: spin 0.8s linear infinite;
+}
+/* The loaded history's top edge (Earlier messages, loading, Start of conversation): one height in every state, a
+   spinner that fades in while a page loads. */
+.history-edge {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--s2);
+	height: var(--control-sm);
+	color: var(--faint);
+	font-size: var(--fs-xs);
+}
+button.history-edge {
+	width: 100%;
+	color: var(--muted);
+	transition: color 0.3s;
+}
+button.history-edge:hover:not(:disabled) {
+	color: var(--text);
+}
+.history-edge .spinner {
+	opacity: 0;
+	transition: opacity 0.3s;
+}
+/* Loading is shown by the spinner and a dimmer label, not the disabled buttons' fade. */
+button.history-edge:disabled {
+	opacity: 1;
+}
+.history-edge.loading {
+	color: var(--faint);
+}
+.history-edge.loading .spinner {
+	opacity: 1;
+}
+/* Block-level, so auto margins centre it in any container (panels, sheets, the hero). It shows only when loading takes
+   a moment: a fast load (a conversation kept on the device) never flashes it. */
+.spinner.large {
+	display: block;
+	flex: none;
+	width: 24px;
+	height: 24px;
+	margin: var(--s5) auto;
+	animation:
+		spin 0.8s linear infinite,
+		spinner-appear 0.2s ease-out 0.4s backwards;
+}
+@keyframes spinner-appear {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes pulse {
+	50% {
+		opacity: 0.35;
+	}
+}
+@keyframes shimmer {
+	to {
+		background-position: -200% 0;
+	}
+}
+@keyframes slide {
+	from {
+		transform: translateY(100%);
+	}
+}
+@keyframes pop {
+	from {
+		opacity: 0;
+		transform: scale(0.98);
+	}
+}
+@keyframes fade {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.drawer,
+	.drawer-scrim,
+	.sheet,
+	.command-menu,
+	.scrim,
+	.toast,
+	.to-bottom {
+		animation: none;
+		transition: none;
+	}
+}
+
+/* Envs panel. */
+.env-form .field {
+	display: flex;
+	flex-direction: column;
+	margin-bottom: 0;
+}
+.env-row {
+	display: flex;
+	gap: var(--s3);
+}
+.env-row > .field {
+	flex: 1;
+	min-width: 0;
+}
+.env-row > .env-port {
+	flex: 0 0 6rem;
+}
+.check {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--s2);
+	font-size: var(--fs-sm);
+}
+.env-test {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s2);
+	margin-top: var(--s3);
+}
+.env-test p {
+	margin: 0;
+}
+.env-fingerprint {
+	overflow-wrap: anywhere;
+}
+
+/* The lock of a sandboxed location, in the top bar's location line. */
+.title-lock {
+	display: inline-flex;
+	margin-right: 3px;
+	vertical-align: -1px;
+}
+/* Touch targets: on a coarse pointer every list row and small control is at least one --row (44px) tall. The
+   transcript's own rows keep their rhythm (.row, TranscriptRow.gap in Chat.tsx). */
+@media (pointer: coarse) {
+	.workspace-row,
+	.foot-button,
+	.text-action,
+	.detail-more,
+	.queued > div,
+	.file-completion > [role="option"],
+	.send-options [role="menuitem"] {
+		min-height: var(--row);
+	}
+	/* No keyboard to press them with. */
+	.send-options kbd {
+		display: none;
+	}
+	.foot-button {
+		height: var(--row);
+	}
+	.file-completion > [role="option"] {
+		align-items: center;
+	}
+	.queue-remove,
+	.comment-nav .icon-button,
+	.line-comment .icon-button {
+		width: var(--row);
+		height: var(--row);
+	}
+	.terminal-keys button {
+		height: var(--control);
+		min-width: var(--control);
+	}
+	/* The command menu's chip ×: a full target around its 16px glyph box without growing the chip. The row's bottom
+	   padding holds the target's lower half, so it never reaches the input below. */
+	.command-context {
+		padding-bottom: var(--s3);
+	}
+	.command-chip-remove::after {
+		position: absolute;
+		inset: calc((16px - var(--row)) / 2);
+		content: "";
+	}
+}
+
+/* A setting that applies at once (Switch.tsx): its label, and Elanor's switch at the row's end. */
+.switch-row {
+	display: flex;
+	align-items: center;
+	gap: var(--s3);
+	min-height: var(--row);
+	font-size: var(--fs-sm);
+	cursor: pointer;
+}
+.switch-label {
+	flex: 1;
+	min-width: 0;
+}
+
+/* The Nycode macOS app (apps/p2-mac, in progress) shows the page under its transparent title bar, the window buttons over
+   its top left corner. It sets data-shell="macos" and --shell-inset-start (the buttons' width) on <html>, and marks the
+   bars at that corner with data-shell-corner, whichever layout or plugin put them there: their content starts after
+   the buttons. */
+:root[data-shell="macos"] [data-shell-corner] {
+	padding-left: var(--shell-inset-start);
+}
+
+/* Mermaid diagrams in Markdown (Mermaid.tsx): drawn at their own size, a wide one scrolls inside its block. */
+.mermaid-diagram {
+	max-width: 100%;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+}
+.mermaid-diagram svg {
+	display: block;
+	margin-inline: auto;
+}
+/* Labels as written (the prose's own text styles stay out of the drawing). */
+.mermaid-diagram text {
+	text-transform: none;
+}
+.mermaid-error {
+	margin-top: var(--s2);
+	color: var(--muted);
+	font-size: var(--fs-sm);
+}

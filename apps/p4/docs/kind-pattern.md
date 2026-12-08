@@ -63,9 +63,9 @@ the issues).
    when it starts: nothing registers a plugin. Copy `notes/` and rename it by `names.md`, "Names inside a plugin".
 2. **The order of work,** each file with its test before the next: `kind.ts` and `messages.ts` (sections 3 and 10;
    `test/messages.test.ts`), `store.ts` (section 5; `test/store.test.ts`), `server.ts` (sections 4, 6, 7;
-   `test/server.test.ts`), `worker.ts` (section 8; `test/worker.test.ts`), the view and `web.tsx` (section 9;
+   `test/base/server/server.test.ts`), `worker.ts` (section 8; `test/workers/worker.test.ts`), the view and `web.tsx` (section 9;
    `test/view.test.ts`), then `test/e2e.test.ts`. What each test file holds: `testing.md`, "A kind's tests".
-3. **The store's named queries** go into the plans test (`apps/p3/test/plans.test.ts`).
+3. **The store's named queries** go into the plans test (`apps/p3/test/server/plans.test.ts`).
 4. **Run** one test file with the command of `testing.md`, "Setup and commands"; `npm run check` in `apps/p3` and at
    the repository's root before you report (`process.md`, Gates).
 5. **Before you report,** go through "Before you report" at the end of this guide.
@@ -93,11 +93,11 @@ plugins/<plugin>/
 | --- | --- |
 | One concept per file, named after it. A second concept is the reason for a file, size never is (a file may be long; three files of four lines are one file) | `prompt/set.ts` (one served object), `files/places.ts` (where a path is), `canvas/pointers.ts` |
 | `kind.ts` holds the `defineThing` and everything only the kind needs (its schemas, its `…_WRITES` constants). A plugin with several kinds names each `<noun>-kind.ts` | `notes/kind.ts`; `prompt/instructions-kind.ts`, `prompt/skills-kind.ts` |
-| `contract.ts` exists only for what other plugins import, and imports nothing but the API | `environments/contract.ts` (`environments/contract.ts:10` `MACHINE_KIND`, imported by `terminals/kind.ts`) |
+| `contract.ts` exists only for what other plugins import, and imports nothing but the API | `environments/contract/contract.ts` (`environments/contract/contract.ts:10` `MACHINE_KIND`, imported by `terminals/kind.ts`) |
 | The store's local contract lives in `store.ts` while only this plugin reads it; it moves to `contract.server.ts` as soon as another plugin or the API reads it (decision 120) | `notes/store.ts:38-64`; `providers/contract.server.ts` |
-| `server.ts`, `worker.ts`, `web.tsx` are facets: they declare (`host.serve`, `serveThing`, `self.contribute`) and hold the kind's own part of that host; a view, a route, a second served object get a file | `notes/server.ts:23-64`, `notes/web.tsx:14-27` with `notes/notes-view.tsx` |
+| `server.ts`, `worker.ts`, `web.tsx` are facets: they declare (`host.serve`, `serveThing`, `self.contribute`) and hold the kind's own part of that host; a view, a route, a second served object get a file | `notes/server.ts:23-64`, `notes/web.tsx:14-27` with `notes/page/notes-view.tsx` |
 | A view that grows is split into components, one file each, named after what they draw | `canvas/board-view.tsx`, `canvas/toolbar.tsx`, `canvas/drawing.tsx` |
-| Web-only files are `.tsx` beside `web.tsx`; views are `<thing>-view.tsx` ("view", never "pane": `names.md`) | `notes/notes-view.tsx`, `checklist/checklist-view.tsx` |
+| Web-only files are `.tsx` beside `web.tsx`; views are `<thing>-view.tsx` ("view", never "pane": `names.md`) | `notes/page/notes-view.tsx`, `checklist/checklist-view.tsx` |
 | Tests sit in the plugin's `test/`, one file per source file, plus `e2e.test.ts`; stand-ins shared by several test files are a file there without `.test` | `notes/test/`; `environments/test/fake-machine.ts` |
 
 **The built-in plugins by shape** (what to copy from which, and what is still rough in each): `README.md`, "The
@@ -118,7 +118,7 @@ examples".
   Example: `notes/store.ts:107-109` (why `at` is made unique).
 - **Every named query's builder names its index** in a comment. Example: `notes/store.ts:122`.
 - **A cast or a runtime check carries its reason**: the invariant TypeScript cannot say, or the trust boundary it
-  serves. Example: `notes/notes-view.tsx:123-124`, `terminals/attach.ts:36`.
+  serves. Example: `notes/page/notes-view.tsx:123-124`, `terminals/attach.ts:36`.
 - Order in a file: imports, exported types and schemas, the public entry first, its helpers below in the order used,
   constants right above their first user. In a facet file the `export default defineFacet` is the entry.
 - Decisions are cited by number ("decision 97"), issues by key.
@@ -181,7 +181,7 @@ export const Notes = NotesKind.contract;
   implement (`defineThing(name, { implements, ... })`): each implementing kind is an ordinary kind with its own store,
   views, Settings, Make, part and ticks, its contract the interface's members merged with its own; its owner registers
   the interface (`thingInterface`) and consumers hold things through it (`thingAs`) without naming a kind. On main p3
-  still has a family's registry of types (`environments/contract.server.ts:98-111`, `MachineType`, `MachineTypes`;
+  still has a family's registry of types (`environments/contract/contract.server.ts:98-111`, `MachineType`, `MachineTypes`;
   `environments/this-device.ts:26-39`); p4 has no such registry. Rules and API: `target-api.md` section 7.
 - **A workspace kind** is declared with `defineWorkspace` and gets the workspace ticks. In p4 (things-decisions 185) a
   workspace is no thing: its line is in `things.workspaces`, its workspace kind is data with hooks (`workspaceServer`)
@@ -204,7 +204,7 @@ Helpers follow below the facet in the order used (`notes/server.ts:70-128`).
 | hooks | in this order, the order of `ThingImplementation` (`things/serve.ts:30-55`): `implement`, `create`, `configure`, `delete`, `workspaceGone`, `one` | `prompt/server.ts:26-51` |
 | `implement` | returns every member; a grantable state or event member is a builder `() => …`, a method a function (guide 5.1). It gets data and forwards to the store with the thing's id; no logic of the store in it | `notes/server.ts:29-49`; a builder: `terminals/server.ts:64-68` |
 | no access check | no test of a principal, no table of who may, no second check of the caller's access to this thing (guide 5.2). A flag tick is read from `granted`. `caller` is data for authorship only (5.3), stored as the things plugin's `Caller` union, never as a text key | flags: `canvas/server.ts:60-67`; `notes/store.ts:29` (`author: Caller`) |
-| a method naming another thing | the one exception (guide 5.2): it checks the caller's answer on that thing and refuses with a message. Files and Terminals do it for a machine | `environments/contract.server.ts:143-149` (`checkMachine`; `reachMachine` below it), used in `files/server.ts:29` |
+| a method naming another thing | the one exception (guide 5.2): it checks the caller's answer on that thing and refuses with a message. Files and Terminals do it for a machine | `environments/contract/contract.server.ts:143-149` (`checkMachine`; `reachMachine` below it), used in `files/server.ts:29` |
 | `create` | writes what a new thing needs under the new id, from an input the kind's `create.input` schema already checked; a throw makes nothing (guide 5.6) | `providers/server.ts:65-71` |
 | `delete` | the store's `clear`; plus what the kind keeps outside its store (connections, programs) (guide 5.7) | `notes/server.ts:60-62`; `terminals/server.ts:104-106` |
 | values | a value handed to Chord is never changed afterwards: an unchanged value is handed again as it is, a changed one is a new object (guide 5.8); no state in a module (5.9): what outlives a call is in an object, what others need in a registry | `notes/server.ts:128-135` |
@@ -242,7 +242,7 @@ its items. A `self.list` is each caller's own and runs once per holder.
 moreAfter }`) with the method `more`. `implement` makes the caller's list from the store's named query
 (`notes/server.ts:38`), hands out `list.value` (here with the authors' names laid over, `notes/server.ts:105-117`,
 `withNames`) and forwards `more` to
-`list.more(ctx)`. The view shows `list.rows` and a More button while `list.moreAfter` (`notes/notes-view.tsx:68-78`).
+`list.more(ctx)`. The view shows `list.rows` and a More button while `list.moreAfter` (`notes/page/notes-view.tsx:68-78`).
 The agent's tool pages with `page`, a plain method read now (`notes/server.ts:80-99`), so its hold does not grow.
 
 | What is read | How | Example |
@@ -318,10 +318,10 @@ export default defineFacet((_host, self) => {
 
 **Worked example: notes.** `web.tsx` only contributes (`notes/web.tsx:14-27`): the view to `Views`, the kind's title
 and icon to `ThingParts`, the plugin's title to `PluginTitles`, the catalogs to `Translations`. The view
-`notes/notes-view.tsx:33-82` (`NotesView`) holds the notebook as the person, narrows the reference by what Write
+`notes/page/notes-view.tsx:33-82` (`NotesView`) holds the notebook as the person, narrows the reference by what Write
 gives, and draws four states before the list: denied, unavailable, loading, empty. Its parts are components below it
-in the same file (`notes/notes-view.tsx:133-166`, `notes/notes-view.tsx:169-230`); each change goes through one action
-(`notes/notes-view.tsx:96-116`).
+in the same file (`notes/page/notes-view.tsx:133-166`, `notes/page/notes-view.tsx:169-230`); each change goes through one action
+(`notes/page/notes-view.tsx:96-116`).
 
 ```tsx
 export function NotesView(props: ThingViewProps) {
@@ -340,18 +340,18 @@ export function NotesView(props: ThingViewProps) {
 | Point | Rule | Example |
 | --- | --- | --- |
 | registries | `Views` (0 to n per kind), `ThingParts` once per kind from its own plugin, `PluginTitles`, and `Translations` (from `/v1`). The three things registries are imported from `../things/contract.web.tsx` by path on main; being changed to `/v1/web` (decision 139) | `notes/web.tsx:14-27`; the entries' types: `things/contract.web.tsx:55-70` (`ViewEntry`, `Views`), `things/contract.web.tsx:105-111` |
-| the view | `function <Thing>View(props: ThingViewProps)` (`{ workspace, thing }`). It holds the thing as the person and narrows by ticks: `withTicks(live, "write")`, `live?.addItem`. It never asks who the person is (guide 6.4). Controls exist only while their member does, on the same hold | `notes/notes-view.tsx:33-82`; two ticks: `checklist/checklist-view.tsx:35-36` |
-| states | denied (`state.cause.kind === "denied"`), unavailable (failed or ended), loading (`live === undefined`), empty: each a message | `notes/notes-view.tsx:42-43` |
+| the view | `function <Thing>View(props: ThingViewProps)` (`{ workspace, thing }`). It holds the thing as the person and narrows by ticks: `withTicks(live, "write")`, `live?.addItem`. It never asks who the person is (guide 6.4). Controls exist only while their member does, on the same hold | `notes/page/notes-view.tsx:33-82`; two ticks: `checklist/checklist-view.tsx:35-36` |
+| states | denied (`state.cause.kind === "denied"`), unavailable (failed or ended), loading (`live === undefined`), empty: each a message | `notes/page/notes-view.tsx:42-43` |
 | what it draws | its thing only: no configuration, no list of who may, no navigation (guide 6.5) | notes |
-| components | a part of the view is a function component below the view, in the same file while it is small; a view that grows is split into files, each component given only what it draws and callbacks. A component other plugins place is a `defineComponent` token, never a `Views` entry | `notes/notes-view.tsx:169-230`; split: `canvas/board-view.tsx:125-201` with `canvas/toolbar.tsx:31-79`; tokens: `things/contract.web.tsx:138` |
-| hooks of the API (`/v1/web`) | `useHold(Contract, params)`, `useLive(ref)`, `useRefState(ref)`, `useWatch(member)`, `useMessages(messages)`, `usePageState(key, initial)` | `notes/notes-view.tsx:34-41` |
+| components | a part of the view is a function component below the view, in the same file while it is small; a view that grows is split into files, each component given only what it draws and callbacks. A component other plugins place is a `defineComponent` token, never a `Views` entry | `notes/page/notes-view.tsx:169-230`; split: `canvas/board-view.tsx:125-201` with `canvas/toolbar.tsx:31-79`; tokens: `things/contract.web.tsx:138` |
+| hooks of the API (`/v1/web`) | `useHold(Contract, params)`, `useLive(ref)`, `useRefState(ref)`, `useWatch(member)`, `useMessages(messages)`, `usePageState(key, initial)` | `notes/page/notes-view.tsx:34-41` |
 | shared hooks of the things plugin | `useErrorText()` (a failed call's text for the person: the refusal's message in their language, else the error's text), `useMessageText()` (a message that came as data), `useNames()` (a thing's or a party's name), `useScreenId()` (the id a list's params take) | `things/contract.web.tsx:196-203`, `things/contract.web.tsx:182`, `things/contract.web.tsx:223`, `things/contract.web.tsx:25` |
 | changes | one action at a time: pending, error, run; the failure's text through `useErrorText()`. **Being changed:** `useAction` is still a local function in each view (the web API gets the shared one); until then write it as files does, on `useErrorText`. Notes and checklist carry an older copy with a `failureText` of their own: do not copy that one | `files/files-view.tsx:372-387` |
 | state across reloads | what must survive an apply of the plugin (a half-typed text, a picked tool) is `usePageState("<plugin>.<what>", …)`; plain `useState` starts over | `canvas/board-view.tsx:138`; `transcript/composer.tsx` |
-| test hooks | `data-<plugin>…` attributes on what the browser test finds: the view's mode on its root, one attribute per control | `notes/notes-view.tsx:48`, `notes/notes-view.tsx:156`; used by `canvas/test/view.test.ts:53-58` |
-| phone and desktop | every view works on both (guide 6.6): one column on a phone, the app's variables only, no fixed colours, a CSS module beside the view. Its phone or desktop form is the viewport's (`useNarrowViewport()` of `/v1/web`, known before the first render); never a form chosen by measuring its container; a look that should follow its pane reflows by a CSS container query (the pane's body is the query container; decision 188). The browser test looks at both sizes (`PHONE` 390x844 with touch, `DESKTOP` 1280x900), light and dark | `notes/notes-view.module.css`; `apps/p4/src/api/v1/browser.ts` (`PHONE`, `DESKTOP`); `canvas/test/view.test.ts:30-47` |
-| controls and styles | controls are Elanor's components (`Button`, `TextArea`, `Input`, `Checkbox`, … from `@earendil-works/elanor-react`), icons come from `/v1/web`; React, React DOM, Elanor, Marked and the Base UI parts Elanor is built on are host packages (target-api.md §2), never in the plugin's `package.json`. Styles are a CSS module beside the view that uses Elanor's tokens (`var(--semantic-color-text-secondary)`, `var(--semantic-dimension-space-gap-small)`), never a fixed colour or size | `notes/notes-view.tsx:5`; `notes/notes-view.module.css:3-8` |
-| names in state | a state member never holds a sentence or an English fallback: an unnamed thing's `name` is `""` and the view renders `t("untitled")`; an author is a tagged union the view names | `notes/server.ts:40`; `notes/notes-view.tsx:233-242` |
+| test hooks | `data-<plugin>…` attributes on what the browser test finds: the view's mode on its root, one attribute per control | `notes/page/notes-view.tsx:48`, `notes/page/notes-view.tsx:156`; used by `canvas/test/view.test.ts:53-58` |
+| phone and desktop | every view works on both (guide 6.6): one column on a phone, the app's variables only, no fixed colours, a CSS module beside the view. Its phone or desktop form is the viewport's (`useNarrowViewport()` of `/v1/web`, known before the first render); never a form chosen by measuring its container; a look that should follow its pane reflows by a CSS container query (the pane's body is the query container; decision 188). The browser test looks at both sizes (`PHONE` 390x844 with touch, `DESKTOP` 1280x900), light and dark | `notes/notes-view.module.css`; `apps/p4/src/api/v1/testing/browser.ts` (`PHONE`, `DESKTOP`); `canvas/test/view.test.ts:30-47` |
+| controls and styles | controls are Elanor's components (`Button`, `TextArea`, `Input`, `Checkbox`, … from `@earendil-works/elanor-react`), icons come from `/v1/web`; React, React DOM, Elanor, Marked and the Base UI parts Elanor is built on are host packages (target-api.md §2), never in the plugin's `package.json`. Styles are a CSS module beside the view that uses Elanor's tokens (`var(--semantic-color-text-secondary)`, `var(--semantic-dimension-space-gap-small)`), never a fixed colour or size | `notes/page/notes-view.tsx:5`; `notes/notes-view.module.css:3-8` |
+| names in state | a state member never holds a sentence or an English fallback: an unnamed thing's `name` is `""` and the view renders `t("untitled")`; an author is a tagged union the view names | `notes/server.ts:40`; `notes/page/notes-view.tsx:233-242` |
 
 ## 10. Messages (`messages.ts`)
 
@@ -359,7 +359,7 @@ export function NotesView(props: ThingViewProps) {
 `untitled` (titles), the view's texts, one key per refusal a person can cause (`noNote`, `gone`), and a function for
 what needs arguments or a date (`written`, through `formatTime`). The kind uses a message as the tick's label
 (`notes/kind.ts:84`), the store as a refusal's message (`notes/store.ts:101-105`), the view renders with `t`
-(`notes/notes-view.tsx:41`), and the web facet contributes the catalogs (`notes/web.tsx:26`). The test is two lines:
+(`notes/page/notes-view.tsx:41`), and the web facet contributes the catalogs (`notes/web.tsx:26`). The test is two lines:
 `notes/test/messages.test.ts:7-11` with `checkCatalog` (`things/test/catalog.ts:8-28`): every key has a text, and a
 second catalog renders in its place.
 
@@ -384,7 +384,7 @@ view still carries a local copy, `failureText`). The test asserts the code and t
 | --- | --- | --- |
 | a caller without the tick | nothing to write: the grantable member does not exist on their object, the plain members stay. A caller given nothing here gets no object: the things plugin's admission denies with its message | `things/admission.ts:67` |
 | a person's bad argument, or a state that refuses (a full list, a hidden path, a thing that is gone) | `invalid("args", "<plugin>: <English, for logs>", { message: messages.message("<key>", …) })`; one small function per refusal used twice | `notes/store.ts:178-180`; `files/places.ts:59-82` |
-| a caller who may not use another thing | `forbidden("<plugin>: …", { message })` | `environments/contract.server.ts:143-149` |
+| a caller who may not use another thing | `forbidden("<plugin>: …", { message })` | `environments/contract/contract.server.ts:143-149` |
 | a result type from below (`Result<T, FileError>`) | one function turns it into the refusal the caller sees | `files/places.ts:76-79` with `files/places.ts:82-86` |
 | the model, in a tool | section 8: thrown `invalid` / `forbidden`, English | `notes/worker.ts:141-145` |
 | a route's caller | a status, never a body that says why: 400 for a query that names nothing, 403 for a caller not let in, 404 for what is not there | `terminals/attach.ts:35-46` |
@@ -468,3 +468,6 @@ issue.
 | hook order | `implement`, `create`, `configure`, `delete`, `workspaceGone`, `one` | the pattern |
 | which defaults are written | `makers` always; `workspaces` and `stacking` only when not the default | the pattern |
 | stored shapes | never changed in place: a new version with a migration and its test | 125 |
+
+<!-- markdownlint-configure-file {"MD010": {"code_blocks": false}, "MD038": false} -->
+<!-- Lint exceptions above: code samples copy tab-indented (Biome) sources; a code span quotes a prefix with its trailing space. -->

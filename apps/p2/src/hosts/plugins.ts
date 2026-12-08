@@ -21,19 +21,19 @@ import { WEB_PACKAGES } from "./web/packages.ts";
 export type PluginName = string;
 export type FacetKind = "server" | "worker" | "web" | "tui";
 /** Facet files of one plugin (absolute paths). */
-export type PluginFacets = Readonly<Partial<Record<FacetKind, string>>>;
+type PluginFacets = Readonly<Partial<Record<FacetKind, string>>>;
 export type PluginListing = ReadonlyMap<PluginName, PluginFacets>;
 
 export const PLUGINS_DIRECTORY = fileURLToPath(new URL("../../plugins/", import.meta.url));
 /** p2's base code: a change asks for a restart (`plugins.state.base`). */
-export const BASE_DIRECTORY = fileURLToPath(new URL("../", import.meta.url));
+const BASE_DIRECTORY = fileURLToPath(new URL("../", import.meta.url));
 const FACET_KINDS = ["server", "worker", "web", "tui"] as const;
 
 /** Where pages load web facets' assets from (the web surface's). */
-export const WEB_ASSETS = `${WEB_PREFIX}assets/`;
+const WEB_ASSETS = `${WEB_PREFIX}assets/`;
 
 /** p2's plugin API: one version so far. */
-export const API = { name: "@p2/app", versions: ["v1"] } as const;
+const API = { name: "@p2/app", versions: ["v1"] } as const;
 
 /**
  * The host packages of server facets: the API's kind-neutral, Node and server modules, the shared packages, and

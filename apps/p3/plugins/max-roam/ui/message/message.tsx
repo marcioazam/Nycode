@@ -10,9 +10,9 @@ import styles from "./message.module.css";
  * Who a message is from: the reader (`user`), another person (`other`), another agent writing to the model as a person
  * would (`agent`: a subagent, the agent of another conversation), the model, or the app itself (failures, markers).
  */
-export type MessageFrom = "user" | "other" | "agent" | "assistant" | "system";
+type MessageFrom = "user" | "other" | "agent" | "assistant" | "system";
 
-export type MessageRootState = { readonly from: MessageFrom };
+type MessageRootState = { readonly from: MessageFrom };
 
 export interface MessageRootProps extends useRender.ComponentProps<"article", MessageRootState> {
 	/**

@@ -6,11 +6,11 @@
  */
 
 interface PromptOptions {
-	customPrompt?: string;
+	customPrompt?: string | undefined;
 	sections?: Record<string, string>;
 }
 
-interface PromptEvent {
+export interface PromptEvent {
 	systemPrompt: string;
 	systemPromptOptions?: PromptOptions;
 }

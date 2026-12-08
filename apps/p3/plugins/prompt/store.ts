@@ -19,14 +19,14 @@ import {
 	str,
 } from "@nycode/p3/v1";
 import { ServerRuntime } from "@nycode/p3/v1/server";
-import { folderPath, skillsRoot } from "./folder.ts";
 import { InstructionsSettings, InstructionsText, Language } from "./instructions-kind.ts";
+import { folderPath, skillsRoot } from "./skills/folder.ts";
 
 /** What instructions read while never configured: no text (no prompt section), in English. */
 export const UNSET_INSTRUCTIONS: InstructionsSettings = { language: "en", text: "" };
 
 /** A set of skills' settings: its folder, relative to the Nycode's skills root (`""`: none, no skills). */
-export const SkillsSettings = obj({ folder: str() });
+const SkillsSettings = obj({ folder: str() });
 
 /** The prompt plugin's settings, once per server: each kind's as a named query, and the writes. */
 export const PromptStore = local("prompt.store", {

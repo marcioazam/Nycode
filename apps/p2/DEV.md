@@ -47,7 +47,7 @@ with other host workers. These restrictions precede the bundle import and are te
 
 All downloaded output is untrusted: it must pass the launcher's bounded, complete-sequence terminal allowlist.
 Never forward raw worker output, logs, exceptions, OSC/clipboard/title/hyperlinks or image protocols. Local file,
-clipboard, browser, editor and job-control capabilities exist only as launcher actions (`src/hosts/tui-actions.ts`):
+clipboard, browser, editor and job-control capabilities exist only as launcher actions (`src/hosts/tui/launcher/actions/tui-actions.ts`):
 each needs an explicit, launcher-owned user grant (the visitor's own key, or a confirmation in the launcher-drawn
 consent screen of the exact data) with validated data, never a server-provided path, a credentialed URL or a
 simulated prompt. Adding one follows p2-tui-port.md sections 3.1-3.5.

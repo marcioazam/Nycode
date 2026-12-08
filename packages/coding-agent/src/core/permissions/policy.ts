@@ -31,12 +31,12 @@ import { AGENT_PERMISSIONS_ENV, parseAgentPermissions } from "./rules/agent-laye
 import { claudeToolName } from "./rules/claude-tool-names.ts";
 import { type CompiledPermissionRules, compilePermissionRules, isToolFullyDenied } from "./rules/evaluate.ts";
 
-export type PermissionDefaultMode = "default" | "acceptEdits" | "plan" | "dontAsk" | "bypassPermissions";
+type PermissionDefaultMode = "default" | "acceptEdits" | "plan" | "dontAsk" | "bypassPermissions";
 
 /** What the agent layer (`NYCODE_AGENT_PERMISSIONS`) does beyond its rules: it can only narrow the session. */
-export interface AgentRestriction {
+interface AgentRestriction {
 	/** Overrides the session mode and switches bypass off for this process. */
-	mode?: "dontAsk" | "plan";
+	mode?: "dontAsk" | "plan" | undefined;
 	/** The value was unreadable: allow rules are ignored so that only reads and read-only commands pass. */
 	failClosed: boolean;
 	/**
@@ -50,7 +50,7 @@ export interface EffectivePermissionPolicy {
 	engine: string;
 	rules: CompiledPermissionRules;
 	agent: AgentRestriction;
-	defaultMode?: PermissionDefaultMode;
+	defaultMode?: PermissionDefaultMode | undefined;
 	additionalDirectories: string[];
 	blockWritesOutsideWorkingDirectories: boolean;
 	workingDirectoriesExclude: string[];
@@ -70,12 +70,12 @@ interface ParsedLayer {
 	allow: string[];
 	ask: string[];
 	deny: string[];
-	defaultMode?: PermissionDefaultMode;
+	defaultMode?: PermissionDefaultMode | undefined;
 	additionalDirectories: string[];
-	blockWritesOutsideWorkingDirectories?: boolean;
+	blockWritesOutsideWorkingDirectories?: boolean | undefined;
 	workingDirectoriesExclude: string[];
-	allowManagedPermissionRulesOnly?: boolean;
-	disableBypassPermissionsMode?: boolean;
+	allowManagedPermissionRulesOnly?: boolean | undefined;
+	disableBypassPermissionsMode?: boolean | undefined;
 }
 
 const VALID_DEFAULT_MODES: ReadonlySet<string> = new Set([
@@ -87,11 +87,6 @@ const VALID_DEFAULT_MODES: ReadonlySet<string> = new Set([
 ]);
 
 const sessionAddDirsSlot = sharedSlot<() => string[]>("session-add-dirs");
-
-/** Allows live `/add-dir` session state to contribute additional working directories to the gate. */
-export function setSessionAdditionalDirsReader(read: (() => string[]) | undefined): void {
-	sessionAddDirsSlot.set(read);
-}
 
 const warnedProjectExternalDir = new Set<string>();
 const policyCache = new Map<string, EffectivePermissionPolicy>();

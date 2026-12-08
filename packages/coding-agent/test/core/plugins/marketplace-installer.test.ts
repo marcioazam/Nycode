@@ -54,6 +54,7 @@ describe("Safe marketplace installer, ZIP security, git-subdir, renames, secrets
 		const goodPluginZip = createZipBuffer([
 			{
 				path: "index.ts",
+				// fixture plugin source: real-world plugins are loosely typed
 				data: `export default function (api: any): void {
 					api.on("turn_start", () => {});
 					api.registerTool({ name: "hello_tool", label: "Hello", description: "Hi", parameters: { type: "object", properties: {} }, execute: async () => ({ content: [], details: {} }) });
@@ -191,6 +192,7 @@ describe("Safe marketplace installer, ZIP security, git-subdir, renames, secrets
 		fs.mkdirSync(srcDir, { recursive: true });
 		fs.writeFileSync(
 			path.join(srcDir, "index.ts"),
+			// fixture plugin source: real-world plugins are loosely typed
 			'export default function(api: any) { api.on("agent_start", () => {}); }\n',
 			"utf-8",
 		);
@@ -254,6 +256,7 @@ describe("Safe marketplace installer, ZIP security, git-subdir, renames, secrets
 		const cleanDir = makeTempDir("nycode-valid-dir-");
 		fs.writeFileSync(
 			path.join(cleanDir, "plugin.ts"),
+			// fixture plugin source: real-world plugins are loosely typed
 			'export default function(api: any): void { api.on("session_start", () => {}); }\n',
 		);
 		const report = validatePluginDirectory(cleanDir);

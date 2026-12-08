@@ -9,7 +9,7 @@ import type { AssistantMessage } from "@nycode/ai";
 import type { ComponentType } from "react";
 import type { Item, NestedCall, ToolView } from "../transcript.ts";
 
-export type StepStatus = "running" | "done" | "error";
+type StepStatus = "running" | "done" | "error";
 /** One tool call of an activity. */
 export type Step = { id: string; tool: ToolView; status: StepStatus };
 /**
@@ -125,7 +125,7 @@ const withNested = new WeakMap<ToolActivityTable, WeakMap<ToolView, ToolView>>()
  * A call with its own calls as its tool's contribution reads them (`ToolActivity.nestedCalls`: a script's final list
  * from its result), else as Durable showed them (`tool.calls`).
  */
-export function resolveNested(tool: ToolView, tools: ToolActivityTable): ToolView {
+function resolveNested(tool: ToolView, tools: ToolActivityTable): ToolView {
 	const own = tools.get(tool.name)?.nestedCalls;
 	if (!own) return tool;
 	const resolved = withNested.get(tools) ?? new WeakMap<ToolView, ToolView>();
@@ -580,7 +580,7 @@ export type Kind =
 /** A step's words: a verb and what it acted on, styled by what that is (a file, a command, the agent's words). */
 export type Label = { kind: Kind; verb?: string; object?: string; style?: "file" | "code" | "words"; extra?: string };
 /** A step for the sheet: its label in the past tense and, if there is more to say, a description. */
-export type Described = { label: Label; description?: string; mono?: boolean };
+export type Described = { label: Label; description?: string | undefined; mono?: boolean };
 
 /**
  * How a tool's calls show in the chat, contributed by the plugin that owns the tool (`ToolActivities`, keyed by tool
@@ -676,12 +676,6 @@ export function live(step: Step, tools: ToolActivityTable): Label {
 	return step.status === "running" && running ? running(step) : describe(step, tools).label;
 }
 
-/** A call's main argument for its row in the sheet. */
-export function argumentOf(tool: ToolView, tools: ToolActivityTable, cwd: string | undefined): string {
-	const own = tools.get(tool.name)?.argument;
-	return own ? own(tool, cwd) : shortArgument(tool);
-}
-
 /** A call's input for its step's detail: its tool's, or its arguments as JSON (none when it has none). */
 export function stepInput(tool: ToolView, tools: ToolActivityTable): StepCode | null {
 	const own = tools.get(tool.name)?.input;
@@ -710,17 +704,6 @@ export function elapsed(ms: number): string {
 	return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
 }
 
-/** A step's state for its row in the sheet: done with its time, how it failed, running. */
-export function stepState(step: Step, tools: ToolActivityTable): string {
-	const { tool } = step;
-	if (step.status === "running") return "● running";
-	if (step.status === "error")
-		return `✗ ${tool.status === "interrupted" ? "interrupted" : (tools.get(tool.name)?.failure?.(tool) ?? "failed")}`;
-	const ms = tool.durationMs;
-	if (ms === undefined) return "✓";
-	return `✓ ${ms < 1000 ? `${Math.round(ms)}ms` : ms < 60_000 ? `${(ms / 1000).toFixed(1)}s` : elapsed(ms)}`;
-}
-
 /** The summary's words for a tool without its own: "used web_fetch", "used web_fetch 3 times". */
 const usedTool = (name: string) => (count: number) => (count === 1 ? `used ${name}` : `used ${name} ${count} times`);
 
@@ -741,86 +724,4 @@ export function summary(steps: readonly Step[], tools: ToolActivityTable, { fail
 	const parts = [...counts.values()].map(({ words, count }) => words(count));
 	const errors = failures ? steps.filter((step) => step.status === "error").length : 0;
 	return `${capitalized(parts.join(", ") || "done")}${errors ? ` · ${errors} failed` : ""}`;
-}
-
-/** A tool's arguments, parsed when a settled list kept them as JSON text (cut texts stay unparsed). */
-export const parsedArgs = (args: NestedCall["args"]): Record<string, unknown> => {
-	if (typeof args !== "string") return args;
-	try {
-		const value: unknown = JSON.parse(args);
-		return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-	} catch {
-		return {};
-	}
-};
-
-export const callStatus = (status: string): StepStatus =>
-	status === "error" || status === "interrupted" ? "error" : status === "done" ? "done" : "running";
-
-/** Consecutive calls of a script with the same tool and arguments, as one timeline entry. */
-export type CallGroup = {
-	key: string;
-	calls: NestedCall[];
-	label: Label;
-	description?: string;
-	mono?: boolean;
-	status: StepStatus;
-};
-
-/** A nested call as a call of its own, for its tool's words. */
-const nestedTool = (call: NestedCall): ToolView => ({
-	id: call.id,
-	name: call.name,
-	args: parsedArgs(call.args),
-	status: call.status,
-	output: "",
-	images: [],
-});
-
-/**
- * A call's own calls (a script's), repeated identical calls in a row merged: 20 test runs are one entry, described by
- * the calling tool's words for repeats (`parent`: its name).
- */
-export function groupCalls(calls: readonly NestedCall[], tools: ToolActivityTable, parent: string): CallGroup[] {
-	const groups: CallGroup[] = [];
-	for (const call of calls) {
-		const last = groups.at(-1);
-		const first = last?.calls[0];
-		if (
-			last &&
-			first &&
-			first.depth === call.depth &&
-			first.name === call.name &&
-			JSON.stringify(parsedArgs(first.args)) === JSON.stringify(parsedArgs(call.args))
-		) {
-			last.calls.push(call);
-			continue;
-		}
-		const status = callStatus(call.status);
-		const { label, mono } = describe({ id: call.id, status, tool: nestedTool(call) }, tools);
-		// A call another call made (a subagent's read inside a script) says so: the list does not indent.
-		groups.push({
-			key: call.id,
-			calls: [call],
-			label: call.depth ? { ...label, extra: "nested" } : label,
-			...(mono ? { mono } : {}),
-			...(call.error ? { description: call.error } : {}),
-			status,
-		});
-	}
-	const repeated = tools.get(parent)?.repeated;
-	for (const group of groups) {
-		const statuses = group.calls.map((call) => callStatus(call.status));
-		group.status = statuses.includes("running") ? "running" : statuses.includes("error") ? "error" : "done";
-		if (group.calls.length > 1) {
-			const failed = statuses.filter((status) => status === "error").length;
-			group.description = repeated
-				? repeated(group.calls.length, failed)
-				: summary(
-						group.calls.map((call, index) => ({ id: call.id, tool: nestedTool(call), status: statuses[index]! })),
-						tools,
-					);
-		} else if (!group.description && group.calls[0]?.output) group.description = lastLine(group.calls[0].output);
-	}
-	return groups;
 }

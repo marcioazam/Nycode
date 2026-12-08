@@ -92,13 +92,13 @@ export function fingerprintOf(
 }
 
 /** How long a script may run, and how much memory its VM may take. */
-export const RUN_TIMEOUT_MS = 5_000;
+const RUN_TIMEOUT_MS = 5_000;
 export const RUN_MEMORY_BYTES = 64 * 1024 * 1024;
 
 const MENTION_FIELDS = { query: str({ minLength: 1, maxLength: 500 }), since: opt(num()) };
 
 /** A `mentions(query, { since })` call of a script: what it asked the search index. */
-export const MentionSchema = obj(MENTION_FIELDS);
+const MentionSchema = obj(MENTION_FIELDS);
 export type Mention = Static<typeof MentionSchema>;
 
 /** The sandbox global behind `mentions`, called with the run's token and the call (`isMentionCall`). */

@@ -4,8 +4,8 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { Tool } from "@nycode/ai";
 import { Type } from "typebox";
 import { describe, expect, it, vi } from "vitest";
-
 import { PiMcpBridge } from "../../../src/extensions/antigravity-acp/mcp/bridge.ts";
+import { must } from "../must.ts";
 
 const tools: Tool[] = [
 	{
@@ -115,7 +115,7 @@ describe("PiMcpBridge", () => {
 	});
 
 	it("keeps a pending tool alive past the client timeout with increasing progress", async () => {
-		let releaseCall!: () => void;
+		let releaseCall: (() => void) | undefined;
 		const bridge = new PiMcpBridge({
 			tools,
 			progressKeepaliveMs: 25,
@@ -150,9 +150,12 @@ describe("PiMcpBridge", () => {
 			// Without resetTimeoutOnProgress or keepalives, this exceeds timeout: 500.
 			await new Promise((resolve) => setTimeout(resolve, 650));
 			expect(
-				progressEvents.every((entry, index) => index === 0 || entry.progress > progressEvents[index - 1]!.progress),
+				progressEvents.every(
+					(entry, index) =>
+						index === 0 || entry.progress > must(progressEvents[index - 1], "previous progress").progress,
+				),
 			).toBe(true);
-			releaseCall();
+			must(releaseCall, "release call")();
 			const result = await pending;
 			expect(result.content).toEqual([{ type: "text", text: "finished" }]);
 			const countAtCompletion = progressEvents.length;

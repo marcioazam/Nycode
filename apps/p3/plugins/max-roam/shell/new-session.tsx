@@ -8,8 +8,8 @@
 
 import { Field, Input, Stack } from "@earendil-works/elanor-react";
 import type { ReactNode } from "react";
-import styles from "../chat/chat.module.css";
 import { ChatView } from "../chat/chat-view.tsx";
+import styles from "../chat/conversation/conversation.module.css";
 
 /**
  * The new-session screen: where the session will work. What to say goes into the composer below (`children`), the

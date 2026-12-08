@@ -4,8 +4,8 @@
 // order (the order, then the key fields not in it) and compares rows by it, for Chord's windows and its providers alike.
 
 import type { JsonValue } from "../json.ts";
-import type { Schema, Static } from "./schema.ts";
-import { type Snapshot, snapshotSchema } from "./snapshot.ts";
+import type { Schema, Static } from "./schema/constructors.ts";
+import { type Snapshot, snapshotSchema } from "./schema/snapshot.ts";
 
 /** What `ordered` takes besides the row schema. */
 export type OrderedOptions<Row> = {
@@ -18,7 +18,7 @@ export type OrderedOptions<Row> = {
 };
 
 /** A value an order field holds: a string, a number or a boolean. */
-export type OrderValue = string | number | boolean;
+type OrderValue = string | number | boolean;
 
 /** Where a list over an ordered member ends: its end row's values of the effective order, in order. */
 export type OrderedEnd = readonly OrderValue[];
@@ -78,7 +78,7 @@ export function ordered<S extends Schema>(row: S, options: OrderedOptions<Static
 export type RowFields = { readonly [field: string]: unknown };
 
 /** Compares two rows of `data` by its effective order. */
-export function compareRows(data: OrderedData, a: RowFields, b: RowFields): number {
+function compareRows(data: OrderedData, a: RowFields, b: RowFields): number {
 	const { order } = data;
 	for (let at = 0; at < order.length; at++) {
 		const field = order[at]!;

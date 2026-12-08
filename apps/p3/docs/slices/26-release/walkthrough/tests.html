@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>p3 slice 26: the release build</title>
+<link rel="stylesheet" href="style.css">
+
+
+</head>
+<body><div class="book">
+<div class="inner">
+<nav class="toc"><h2>Contents</h2><ol>
+<li><a href="index.html#every-file">Every File</a></li>
+<li><a href="index.html#ships">I. What Ships</a></li>
+<li><a href="install.html#install">II. Where p3&#39;s Files Are</a></li>
+<li><a href="install.html#bin">III. The Command Line</a></li>
+<li><a href="install.html#running">IV. Who Runs</a></li>
+<li><a href="install.html#trace">V. From Nothing to an Owner Link</a></li>
+<li><a href="identity.html#identity">VI. The Identity Proof</a></li>
+<li><a href="identity.html#stop">VII. Stop</a></li>
+<li><a href="identity.html#supervisor">VIII. The Supervisor</a></li>
+<li><a href="identity.html#pis">IX. Several Pis</a></li>
+<li><a href="identity.html#types">X. Types for Third-Party Plugins</a></li>
+<li><a href="memory.html#memory">XI. Session Worker Memory</a></li>
+<li><a href="memory.html#mutations">XII. What Breaks If a Line Goes</a></li>
+<li><a href="#tests">XIII. The Tests</a></li>
+<li><a href="#numbers">XIV. The Numbers</a></li>
+<li><a href="#open-points">Open Points</a></li>
+<li><a href="#how-to-run-it">Appendix A: How to Run It</a></li>
+</ol></nav><section class="chapter" id="tests"><header class="opener"><div class="numeral">XIII</div><h2>The Tests</h2><p class="lede">134 from source in about 12 s; 33 against the install in about 91 s.</p></header>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>Runs</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>npm test</code> in <code>apps/p3</code></td>
+<td>134 tests, about 12 s; in a row and four suites at once</td>
+<td>the command&#39;s 20 cases and <code>stop</code> without identities; the launched server; the build and its guards into a temporary directory; the output directory; Pis, who runs, the config, the owner&#39;s stop, the identity, the oldest Node; slice 1&#39;s tests</td>
+</tr>
+<tr>
+<td><code>npm run test:release</code> (by <code>release:p3:local</code>, decision E)</td>
+<td>33 tests, about 91 s, the memory test&#39;s 80 s among them</td>
+<td>the install&#39;s contents and files; the three API modules imported at run time; <code>--version</code> and <code>--help</code>; the warnings; the end-to-end case outside the repository; <code>SIGTERM</code> with a worker and its V8 flags; every command case again; the third-party plugin; the memory test</td>
+</tr>
+<tr>
+<td>Node 26.11.1</td>
+<td>30 of the 33</td>
+<td>all but the memory test</td>
+</tr>
+<tr>
+<td>Chord</td>
+<td>3,879 tests</td>
+<td>its whole suite, with the two new tests</td>
+</tr>
+</tbody></table>
+<h3 id="how-the-command-39-s-cases-are-driven">How the command&#39;s cases are driven</h3>
+<p>The cases are written once (<code>test/commands.ts</code>) against a <code>Cli</code>: a home directory of the test&#39;s own and a function
+that runs <code>p3</code>. <code>commands.test.ts</code> gives it the source command, <code>release.test.ts</code> the installed one:</p>
+<pre><code><span class="tk-c">/** The command that starts p3 from this checkout: Node with the flags that run its TypeScript, and `bin.ts`. */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> SOURCE: <span class="tk-k">readonly</span> string[] = [
+	process.execPath, <span class="tk-s">"--conditions=source"</span>, <span class="tk-s">"--disable-warning=ExperimentalWarning"</span>,
+	<span class="tk-f">fileURLToPath</span>(<span class="tk-k">new</span> <span class="tk-f">URL</span>(<span class="tk-s">"../bin.ts"</span>, <span class="tk-k">import</span>.meta.url)),
+];
+
+<span class="tk-c">/** The command that starts the release installed in `install` (a directory with `node_modules/`). */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">releaseOf</span>(install: string): <span class="tk-k">readonly</span> string[] {
+	<span class="tk-k">return</span> [process.execPath, <span class="tk-f">join</span>(install, <span class="tk-s">"node_modules"</span>, <span class="tk-s">"@nycode"</span>, <span class="tk-s">"p3"</span>, <span class="tk-s">"dist"</span>, <span class="tk-s">"p3.js"</span>)];
+}</code></pre>
+<p>The races are made deterministic by holding a process still, never by sleeping. <code>test/gate.ts</code> is a preload
+(<code>node --import</code>) that patches <code>fs.promises</code> where the kit finds it:</p>
+<pre><code>fs.promises.rename = <span class="tk-k">async</span> (<span class="tk-k">from</span>, to) =&gt; {
+	<span class="tk-k">const</span> record = <span class="tk-t">String</span>(to).<span class="tk-f">endsWith</span>(<span class="tk-s">"/server.json"</span>) ? <span class="tk-f">stateOf</span>(<span class="tk-k">from</span>) : <span class="tk-k">undefined</span>;
+	<span class="tk-k">if</span> (at === <span class="tk-s">"lock"</span> &amp;&amp; record === <span class="tk-s">"starting"</span>) <span class="tk-k">await</span> <span class="tk-f">hold</span>();
+	<span class="tk-k">await</span> <span class="tk-f">rename</span>(<span class="tk-k">from</span>, to);
+	<span class="tk-k">if</span> (at === <span class="tk-s">"running"</span> &amp;&amp; record === <span class="tk-s">"running"</span>) <span class="tk-k">await</span> <span class="tk-f">hold</span>();
+};
+fs.promises.readFile = (<span class="tk-k">async</span> (path: fs.<span class="tk-t">PathLike</span>, ...rest: []) =&gt; {
+	<span class="tk-k">if</span> (at === <span class="tk-s">"plugins"</span> &amp;&amp; <span class="tk-t">String</span>(path).<span class="tk-f">endsWith</span>(<span class="tk-s">"/plugins/sessions/package.json"</span>)) <span class="tk-k">await</span> <span class="tk-f">hold</span>();
+	<span class="tk-k">return</span> <span class="tk-f">readFile</span>(path, ...rest);
+}) <span class="tk-k">as</span> <span class="tk-k">typeof</span> readFile;
+fs.promises.rm = <span class="tk-k">async</span> (path, options) =&gt; {
+	<span class="tk-k">if</span> (at === <span class="tk-s">"supervisor-exit"</span> &amp;&amp; supervisor &amp;&amp; <span class="tk-t">String</span>(path).<span class="tk-f">endsWith</span>(<span class="tk-s">"/supervisor.json"</span>)) <span class="tk-k">await</span> <span class="tk-f">hold</span>();
+	<span class="tk-k">return</span> <span class="tk-f">rm</span>(path, options);
+};
+<span class="tk-f">syncBuiltinESMExports</span>();</code></pre>
+<p><code>hold()</code> writes the pid into <code>&lt;gate&gt;/held</code> and waits until <code>&lt;gate&gt;/go-&lt;pid&gt;</code> exists. Five points: <code>lock</code> (before the
+<code>starting</code> record is in place), <code>plugins</code>, <code>running</code> (the record says <code>running</code>, the start has not returned),
+<code>supervisor</code> (before its lock), <code>supervisor-exit</code> (before it lets its lock go). The same preload works for the source
+and the release: Node loads it, not p3. Chapter VII&#39;s held run used it against the install.</p>
+<h3 id="the-cases-by-name">The cases, by name</h3>
+<p>All twenty, each run from source and from the install:</p>
+<ol>
+<li>status says whether a server runs and what it is; a stopped server leaves no record</li>
+<li>plain p3 starts the server in the background once, and prints a fresh owner link each time</li>
+<li>stop returns once the data directory is free; restart keeps the port and the sessions</li>
+<li>a crashed server is started again by its supervisor; stop ends both</li>
+<li>a record whose process exists is not believed while nobody holds the lock</li>
+<li>a supervisor starting its server: status says so, and plain p3 waits for that server</li>
+<li>a server that holds the lock is starting: status says so, stop and plain p3 wait for it to run</li>
+<li>a record of an earlier server naming another process now: that process is never signalled</li>
+<li>the record says running only once the owner link is ready: plain p3 gets one at once</li>
+<li>a supervisor starting its server again after a crash: stop waits for that server to run</li>
+<li>a signal during the start closes the server once it started</li>
+<li>stop asks the server over HTTP: it needs no signal, in the foreground and in the background</li>
+<li>two plain p3 at once leave one supervisor: a stop right after leaves nothing that starts again</li>
+<li>a running record is the server&#39;s only once it proves itself: another program, a replayed proof, another run</li>
+<li>the owner token goes only over the connection the proof came over: a server that closes takes it nowhere</li>
+<li>a question has a deadline and a size: a program that drips or floods holds no command</li>
+<li>an older Node than p3 supports is refused with one line, before anything runs</li>
+<li>a busy port fails the start at once, in the foreground and in the background</li>
+<li>two Pis run side by side: their own ports, sessions and sign-in cookies; stopping one leaves the other</li>
+<li>a command line p3 does not understand is refused with the usage</li>
+</ol>
+<p>Under load (four suites at once, three times) 11 of 12 runs failed before round 3&#39;s fixes (waits on an extra
+supervisor&#39;s lifetime; the default Nycode&#39;s case on port 8789, which another run or a real Nycode may hold). After them 12 of
+12 pass, and 10 serial runs pass. The default Nycode&#39;s case now starts with <code>--port 0</code>.</p>
+</section>
+
+<section class="chapter" id="numbers"><header class="opener"><div class="numeral">XIV</div><h2>The Numbers</h2><p class="lede">Source and release side by side, on slayer, Node 24.4.1.</p></header>
+<p class="dropcap"><code>bench/slice-1.ts</code> against a launched server; <code>--release &lt;install&gt;</code> for the release. The first part&#39;s table, three
+runs each, launch numbers medians of five:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Source</th>
+<th>Release</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>process launch to listening, cold (empty compile cache)</td>
+<td>480–483 ms</td>
+<td>125–137 ms</td>
+</tr>
+<tr>
+<td>process launch to listening, warm</td>
+<td>154–157 ms</td>
+<td>100–127 ms</td>
+</tr>
+<tr>
+<td>server <code>RssAnon</code> (alone, 11 workers running)</td>
+<td>76.0–77.8 MiB</td>
+<td>39.8–43.9 MiB</td>
+</tr>
+<tr>
+<td>worker start, cold / warm</td>
+<td>212–256 / 90–92 ms</td>
+<td>152–217 / 79–81 ms</td>
+</tr>
+<tr>
+<td>the list at 100,000 sessions: open, <code>more</code></td>
+<td>0.63, 0.45 ms</td>
+<td>0.62, 0.45 ms</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>Cold, the release is 3.6 times faster:</strong> no type stripping, four files instead of several hundred modules. Warm
+the gap is small: the compile cache already serves the source path&#39;s stripped modules.</li>
+<li><strong>The server needs half:</strong> it no longer keeps every module&#39;s source and the type stripper.</li>
+<li><strong>The list does not move:</strong> the same code.</li>
+</ul>
+<p>The commands, after all three parts (one run, load average about 10 on 32 cores):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Source</th>
+<th>Release</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>p3</code>: a background start, to its owner link (median of 20)</td>
+<td>398 ms</td>
+<td>252 ms</td>
+</tr>
+<tr>
+<td><code>p3</code> again: the running server&#39;s fresh link</td>
+<td>161 ms</td>
+<td>90 ms</td>
+</tr>
+<tr>
+<td><code>p3 status</code></td>
+<td>170 ms</td>
+<td>109 ms</td>
+</tr>
+<tr>
+<td><code>p3 stop</code>, until the directory is free</td>
+<td>197 ms</td>
+<td>133 ms</td>
+</tr>
+<tr>
+<td>the supervisor&#39;s USS</td>
+<td>23.2 MiB</td>
+<td>16.3 MiB (10.8 settled, with the bundle of its own)</td>
+</tr>
+</tbody></table>
+<p><code>status</code> from the release is about 110 ms, of which the answer itself (two lock probes, a file, one HTTP question) is a
+few milliseconds: the rest is Node&#39;s start and loading <code>main.js</code>.</p>
+<h3 id="what-every-start-builds">What every start builds</h3>
+<p>Nothing built is kept between starts (decision &quot;No build cache&quot;). Measured with <code>NODE_DEBUG=p3</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Every start</th>
+<th>Source</th>
+<th>Release</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>the server&#39;s plugins built and loaded (before the listen)</td>
+<td>27 ms</td>
+<td>32–34 ms</td>
+</tr>
+<tr>
+<td>the worker base built (after the listen; the first worker waits for it)</td>
+<td>134–138 ms</td>
+<td>114–121 ms</td>
+</tr>
+</tbody></table>
+<p>The plugin build is one esbuild call per facet: with one plugin a quarter of a warm launch, and it grows with the
+number of plugins; with the 60 or so p3 will have, a cache on disk would pay. The worker base costs the same in both
+paths because Chord bundles the entry again even when it already is a bundle; a release could hand Chord a ready base
+(a Chord change, Carried).</p>
+</section>
+
+<section class="chapter epilogue" id="open-points"><header class="opener"><div class="numeral">∴</div><h2>Open Points</h2><p class="lede">What the owner decided, what is carried, and what to look at in the review.</p></header>
+<h3 id="decided-by-the-owner-during-the-slice">Decided by the owner during the slice</h3>
+<ul>
+<li>The package name, <code>@nycode/p3</code>, private until publishing; the built-in plugin <code>@nycode/p3-sessions</code>.</li>
+<li>The workspace&#39;s <code>package.json</code> is the shipped one; the lockfile change is allowed (shown before the commit).</li>
+<li>Chord exports the types a contract&#39;s declaration needs (decision F).</li>
+<li><code>ws</code> a dependency, pinned to Chord&#39;s 8.21.0.</li>
+<li>The commands, the background server as supervisor, <code>server.json</code>, several Pis.</li>
+<li><code>p3 stop</code> asks over HTTP first; the server proves who it is by an HMAC of a nonce keyed by the owner token (choice B).</li>
+<li>The worker-only entry; the memory levers; the budget of 55 MiB on every Node.</li>
+<li>The test hooks <code>startWorker({ session })</code> and <code>startServer({ facets })</code>.</li>
+</ul>
+<h3 id="carried">Carried</h3>
+<ul>
+<li>Publishing the lockstep version of Chord, nycode-schema and nycode-telemetry that p3&#39;s types need (npm&#39;s 1.5.2 predates
+them), and p3&#39;s own version joining it; publishing from CI, a CHANGELOG for p3; an install lock for installers.</li>
+<li>A build cache on disk (decided against for now), or a ready worker base in the release (a Chord change).</li>
+<li>A Bun or single-file binary; the terminal client behind plain <code>p3</code> (slice 27); a restart requested from the page
+(slice 2); starting a Nycode at boot; the web and terminal bundles in the package (slice 16).</li>
+<li>Slice 3 replaces <code>startWorker({ session })</code> with the harness as an object in the worker&#39;s core facet.</li>
+<li>What Node 26 holds after a burst (about 7 MiB above Node 24).</li>
+<li><strong>Windows, not run natively:</strong> the Windows branches (PowerShell&#39;s start time, <code>windowsHide</code>, HTTP stop) were run on
+Linux by selecting them; the suite reads <code>/proc</code> and needs a POSIX shell; Chord&#39;s <code>processLock</code> on named pipes;
+<code>release:p3:local</code> there; the data directory&#39;s privacy (0700 and 0600 do nothing there: the owner token, and so the
+identity proof, rest on the profile directory&#39;s ACL); a supervisor a command ends on Windows is terminated at once,
+and a child server it had started stays.</li>
+</ul>
+<h3 id="worth-a-look-in-the-review">Worth a look in the review</h3>
+<ul>
+<li><strong>The package&#39;s size.</strong> Chord is in it twice (<code>main.js</code>, <code>worker.js</code>), and Chord&#39;s installed package is 15 MB of
+sources and declarations for the types alone. Bundling the declarations into p3&#39;s package was not done.</li>
+<li><strong>The identity proof&#39;s scope:</strong> other users on the machine. The owner&#39;s own processes read the token file anyway.</li>
+<li><strong>The supervisor&#39;s backoff</strong> beyond its first wait has no test.</li>
+</ul>
+</section>
+
+<section class="chapter appendix" id="how-to-run-it"><header class="opener"><div class="numeral">A</div><h2>How to Run It</h2></header>
+<pre><code><span class="tk-k">export</span> PATH=/home/badlogic/node-v24.<span class="tk-n">4.1</span>-linux-x64/bin:$PATH
+cd /home/badlogic/nycode
+
+# <span class="tk-k">from</span> source
+node --conditions=source --disable-warning=<span class="tk-t">ExperimentalWarning</span> apps/p3/bin.ts            # plain p3
+node --conditions=source --disable-warning=<span class="tk-t">ExperimentalWarning</span> apps/p3/bin.ts server --dir /tmp/nycode-a
+
+# the release: build, pack, install outside the repository, run the release tests
+npm run release:p3:local -- --out /tmp/p3-release --force      # [--skip-test] [--bench]
+/tmp/p3-release/p3 --version
+/tmp/p3-release/p3                 # start the <span class="tk-k">default</span> <span class="tk-t">Nycode</span> <span class="tk-k">in</span> the background, print its owner link
+/tmp/p3-release/p3 status
+/tmp/p3-release/p3 list
+/tmp/p3-release/p3 stop
+
+# the tests
+cd apps/p3 &amp;&amp; npm test                                          # <span class="tk-n">134</span> tests, about <span class="tk-n">12</span> s
+<span class="tk-t">P3_RELEASE</span>=/tmp/p3-release/install npm run test:release         # what release:p3:local runs
+npm run build                                                   # dist/ only
+
+# start timings
+NODE_DEBUG=p3 /tmp/p3-release/p3 server --dir /tmp/nycode-a</code></pre>
+<p>The traces in this walkthrough ran with <code>HOME=/tmp/s26w/home</code> so that no real Nycode was touched.</p>
+</section>
+
+<p class="colophon">p3 slice 26 walkthrough · first edition · 2026-11-17 · apps/p3, packages/chord</p>
+</div></div>
+<script src="script.js"></script>
+</body></html>

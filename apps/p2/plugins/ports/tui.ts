@@ -1,4 +1,4 @@
-// The ports tool's card in the TUI, after the web card (src/web/Chat.tsx `ports`): action, port, name and public flag,
+// The ports tool's card in the TUI, after the web card (src/web/chat/Chat.tsx `ports`): action, port, name and public flag,
 // the tool's text, and the forward's addresses as text once opened. Opening them in a browser is a launcher capability
 // (p2-tui-port.md section 3.5); OSC 8 hyperlinks stay stripped. `/ports` (P11f) is the web's ports panel.
 
@@ -20,7 +20,7 @@ import {
 	TuiToolRenderers,
 } from "@p2/app/v1/tui";
 import { PORTS_OWNER, Ports, type PortsOwner } from "./contract.ts";
-import type { ForwardView } from "./protocol.ts";
+import type { ForwardView } from "./machine/protocol.ts";
 
 /** Only Radius forward addresses (the web card's pattern): never arbitrary server-reported URLs. */
 const FORWARD = /^https?:\/\/(?:fwd|pub)--[0-9a-f]{32}--[a-z0-9]+\.[^/\s]+\/$/;
@@ -68,7 +68,12 @@ function applyPort(forwards: ForwardView[], guess: PortGuess): ForwardView[] {
 	if (guess.kind === "add")
 		return [
 			...forwards,
-			{ id: guess.key, port: guess.port, ...(guess.name ? { name: guess.name } : {}), public: guess.public },
+			{
+				id: guess.key,
+				port: guess.port,
+				...(guess.name ? { name: guess.name } : {}),
+				...(guess.public !== undefined ? { public: guess.public } : {}),
+			},
 		];
 	if (guess.kind === "remove") return forwards.filter((forward) => forward.id !== guess.id);
 	return forwards.map((forward) => (forward.id === guess.id ? { ...forward, public: guess.open } : forward));

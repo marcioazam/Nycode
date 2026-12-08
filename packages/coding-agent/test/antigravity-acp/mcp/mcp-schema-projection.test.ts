@@ -3,12 +3,12 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { Tool } from "@nycode/ai";
 import { Type } from "typebox";
 import { describe, expect, it, vi } from "vitest";
-
 import {
 	PiMcpBridge,
 	piToolFingerprint,
 	planToolProjection,
 } from "../../../src/extensions/antigravity-acp/mcp/bridge.ts";
+import { must } from "../must.ts";
 
 const raw = (schema: unknown): Tool["parameters"] => schema as Tool["parameters"];
 const route: Tool = {
@@ -21,11 +21,13 @@ const route: Tool = {
 function tool(parameters: unknown, name = "probe"): Tool {
 	return { name, description: name, parameters: raw(parameters) };
 }
-function projectedSchema(input: Tool): Record<string, any> {
-	const [rows, omissions] = JSON.parse(piToolFingerprint([input]));
+function projectedSchema(input: Tool): Record<string, unknown> {
+	const [rows, omissions]: [[string, string, Record<string, unknown>][], unknown[]] = JSON.parse(
+		piToolFingerprint([input]),
+	);
 	expect(omissions).toEqual([]);
 	expect(rows).toHaveLength(1);
-	return rows[0][2];
+	return must(rows[0], "projection row")[2];
 }
 function omitted(parameters: unknown, reason: string): void {
 	const input = tool(parameters);
@@ -135,10 +137,8 @@ describe("MCP schema projection", () => {
 
 	it("keeps typeless nested schemas typeless instead of inferring contradictory types", () => {
 		const value = { const: 5, items: { type: "string" } };
-		expect(projectedSchema(tool(property(value))).properties.value).toEqual({
-			const: 5,
-			enum: [5],
-			items: { type: "string" },
+		expect(must(projectedSchema(tool(property(value))).properties, "projected properties")).toEqual({
+			value: { const: 5, enum: [5], items: { type: "string" } },
 		});
 	});
 

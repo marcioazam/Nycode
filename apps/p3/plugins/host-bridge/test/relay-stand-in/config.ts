@@ -27,7 +27,7 @@ export type ConfigRead =
 	| { readonly kind: "invalid"; readonly path: string; readonly reason: string };
 
 /** The file's name in the data directory. */
-export const CONFIG_FILE = "relay-stand-in.json";
+const CONFIG_FILE = "relay-stand-in.json";
 
 /** Reads `<dataDir>/relay-stand-in.json`. */
 export async function readConfig(dataDir: string): Promise<ConfigRead> {

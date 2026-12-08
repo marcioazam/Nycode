@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/p4/v1";
 import { type Browser, type OpenedPage, openPage, type Viewport } from "@earendil-works/p4/v1/testing";
 import { ThingsStore } from "../../things/contract.server.ts";
-import type { StoreWrites } from "../../things/test/page-world.ts";
+import type { StoreWrites } from "../../things/test/page/page-world.ts";
 import {
 	at,
 	historyMoves,
@@ -20,7 +20,7 @@ import {
 	recordHistory,
 	type Tree,
 	type Who,
-} from "../../things/test/test-app-page.ts";
+} from "../../things/test/page/test-app-page.ts";
 
 export { at, historyMoves, pathTo, personOf, recordHistory, type StoreWrites, type Tree, type Who };
 
@@ -95,9 +95,6 @@ export async function holdFrames(browser: Browser, when = "true"): Promise<void>
 		};
 	})()`);
 }
-
-/** Resolves once the page has painted its next frame. */
-export const PAINTED = "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))";
 
 /** What the chrome says when signing out failed, and when the server refused to end the sign-in. */
 export const SIGN_OUT_FAILED = "Signing out didn't work. Check the connection and try again.";

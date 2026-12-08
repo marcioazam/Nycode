@@ -26,12 +26,12 @@ import {
 import { Server, Session } from "@nycode/p3/v1";
 import type { ServerRuntime, WorkerState } from "@nycode/p3/v1/server";
 import { SignIns } from "../../../plugins/sign-in/contract.ts";
-import { API, KINDS, type P3Principal, SERVER, workerPrincipal } from "../../app.ts";
 import { PLUGINS, WORKER } from "../../install.ts";
 import { ASK_MS, askServer } from "../../local-socket.ts";
 // The processes' own maps: a worker facet gets a worker's modules (never the server's), as in a real worker.
 import { admitRoute, IDLE_MS, SERVER_MODULES, type ServerError, serverCoreFacet, startServer } from "../../server.ts";
 import { WORKER_MODULES, workerCoreFacet } from "../../worker.ts";
+import { API, KINDS, type P3Principal, SERVER, workerPrincipal } from "../app.ts";
 
 export type { TestedPlugin } from "@nycode/chord/plugins";
 export type { ServerError } from "../../server.ts";
@@ -438,7 +438,8 @@ export async function ownerCookie(dataDir: string, port: number, context: Contex
 		method: "POST",
 		headers: { "content-type": "application/json" },
 		body: JSON.stringify({ token }),
-		signal: context.abortSignal,
+		// `signal: undefined` is no signal; the fetch type takes only a present one.
+		...(context.abortSignal === undefined ? {} : { signal: context.abortSignal }),
 	});
 	const cookie = signedIn.headers.get("set-cookie")?.split(";")[0];
 	if (!signedIn.ok || cookie === undefined) throw new Error(`ownerCookie: the sign-in failed: ${signedIn.status}`);

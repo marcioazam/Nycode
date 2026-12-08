@@ -33,7 +33,7 @@ export type ReplyTo = Static<typeof ReplyToSchema>;
  * A chat entry's data: a person's message (author stamped by the worker, attachments as the session's upload IDs),
  * perhaps answering another.
  */
-export const ChatMessageSchema = obj(
+const ChatMessageSchema = obj(
 	{
 		...propertiesOf(MessageDataSchema),
 		replyTo: opt(ReplyToSchema),
@@ -43,7 +43,7 @@ export const ChatMessageSchema = obj(
 export type ChatMessage = Static<typeof ChatMessageSchema>;
 
 /** A mention entry's data: what the person wrote, and the IDs of the chat entries its digest passed on to Nycode. */
-export const MentionSchema = obj(
+const MentionSchema = obj(
 	{
 		...propertiesOf(ChatMessageSchema),
 		included: arr(int()),
@@ -64,7 +64,7 @@ export const mention = (data: unknown): Mention | undefined => (isMention(data) 
  * ("Nycode", "Claude"). Letters, digits, `_` and `-`, starting with a letter.
  */
 export const DEFAULT_AGENT_NAME = "Nycode";
-export const AgentNameSchema = str({ pattern: "^[A-Za-z][A-Za-z0-9_-]{0,31}$" });
+const AgentNameSchema = str({ pattern: "^[A-Za-z][A-Za-z0-9_-]{0,31}$" });
 
 /** The mention of the agent called `name`: `@` and the name in lower case ("@nycode", "@claude"). */
 export const mentionToken = (name: string): string => `@${name.toLowerCase()}`;
@@ -76,9 +76,8 @@ const escapeName = (name: string): string => name.replace(/[.*+?^${}()|[\]\\]/g,
  * `@<name>` in any case, as a word of its own: with the default, "@nycode", "@Nycode," and "(@PI)" mention; "@pizza" and "me@nycode"
  * do not.
  */
-export const mentionPattern = (name = DEFAULT_AGENT_NAME): RegExp =>
+const mentionPattern = (name = DEFAULT_AGENT_NAME): RegExp =>
 	new RegExp(`(?<![\\p{L}\\p{N}_@])@${escapeName(name)}(?![\\p{L}\\p{N}_-])`, "iu");
-export const MENTION = mentionPattern();
 export const mentionsAgent = (text: string, name = DEFAULT_AGENT_NAME): boolean => mentionPattern(name).test(text);
 
 /**

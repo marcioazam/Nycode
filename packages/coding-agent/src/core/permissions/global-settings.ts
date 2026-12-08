@@ -4,8 +4,8 @@
 // settings, and the gate and those extensions must take the engine from the same place.
 import { readFileSync } from "node:fs";
 import { getSettingsPath } from "../../config.ts";
-import { resolveNycodeSettings } from "../settings-nycode.ts";
-import type { Settings } from "../settings-schema.ts";
+import { resolveNycodeSettings } from "../settings/settings-nycode.ts";
+import type { Settings } from "../settings/settings-schema.ts";
 
 /** The global settings.json; empty when it is missing or unreadable, so the embedded defaults (guard on) apply. */
 export function readGlobalSettings(): Settings {
@@ -19,7 +19,7 @@ export function readGlobalSettings(): Settings {
 }
 
 /** The permission engine `global` (readGlobalSettings) names, or the default. */
-export const engineOf = (global: Settings): string => resolveNycodeSettings(global, process.env).permissions.engine;
+const engineOf = (global: Settings): string => resolveNycodeSettings(global, process.env).permissions.engine;
 
 /** `permissions.engine` from the global settings only; the one source of the gate and of the hooks extension. */
 export const globalPermissionsEngine = (): string => engineOf(readGlobalSettings());

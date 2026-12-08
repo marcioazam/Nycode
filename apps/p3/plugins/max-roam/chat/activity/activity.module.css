@@ -1,0 +1,171 @@
+/*
+ * A run of the agent's work: one line, the wheel taking its width and the run's time at its end. Quieter than the
+ * messages around it (secondary text), and quieter still once the run is over.
+ */
+.activity {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	block-size: var(--semantic-dimension-size-large);
+	/* Its icon's drawing starts where the text does (`--chat-icon-start`). */
+	margin-inline-start: var(--chat-icon-start);
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.activity[data-state="done"] {
+	color: var(--semantic-color-text-secondary);
+}
+
+/*
+ * Under the pointer the line shows that it can be turned: a ghost control's fill behind it, and a finished run's
+ * words in full colour. The fill is out of the flow, so nothing moves; it is a control's height, and reaches as
+ * far past the icon as the composer's frame reaches past its text (the field's padding and the text's indent), and
+ * as far past the line's end: in a wide view its edges are the frame's.
+ */
+.activity {
+	--chat-wheel-fill: calc(
+		var(--semantic-dimension-space-padding-small) +
+		var(--semantic-dimension-space-padding-small)
+	);
+
+	position: relative;
+	isolation: isolate;
+	/* Its end (the run's time, the chevron) where a bubble's time ends and an answer's (`--chat-time-inset`): the
+	   conversation's ends line up. */
+	margin-inline-end: calc(var(--chat-time-inset) - var(--chat-hang));
+	transition: color var(--semantic-transition-feedback);
+}
+
+.activity::before {
+	position: absolute;
+	z-index: var(--semantic-number-layer-background);
+	inset-block: calc((100% - var(--semantic-dimension-size-medium)) / 2);
+	/* At its end the fill reaches the surfaces' edge (the composer frame's), past the line's end (`.activity`). */
+	inset-inline: calc(-1 * var(--chat-wheel-fill)) calc(-1 * var(--chat-time-inset));
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-ghost-neutral);
+	content: "";
+	pointer-events: none;
+	transition: background-color var(--semantic-transition-feedback);
+}
+
+@media (hover: hover) {
+	.activity:hover {
+		color: var(--semantic-color-text-primary);
+	}
+
+	.activity:hover::before {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}
+
+/* While it is held (turned by dragging), as a pressed control; and while more about it is showing. */
+.activity[data-open]::before,
+.activity:has(:active)::before {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+/* One step shows; the ones before and after roll through the line (Elanor's Ticker stands three steps tall). */
+.wheel {
+	min-block-size: 0;
+}
+
+/*
+ * Only the step in front: in a line this low the Ticker's own fade would leave the steps before and after as cut
+ * slivers at its edges, so its drum (the Ticker's one child) fades out closer to the middle.
+ */
+.wheel > :first-child {
+	mask-image: linear-gradient(transparent 20%, #000 35%, #000 65%, transparent 80%);
+}
+
+/*
+ * The steps' icons are a step smaller than the interface's, as the icons below an answer (`--answer-icon`), and
+ * stand where those stand: in the middle of a small icon button's place (with a mouse; on a touch screen those stand
+ * at the text's edge, as the wheel's line does).
+ */
+.wheel svg {
+	inline-size: var(--semantic-dimension-size-x-small);
+	block-size: var(--semantic-dimension-size-x-small);
+}
+
+@media (pointer: fine) {
+	.wheel svg {
+		margin-inline-start: calc((var(--semantic-dimension-size-small) - var(--semantic-dimension-size-x-small)) / 2);
+	}
+}
+
+/* A finished run's summary has no icon: its words start where the transcript's text does (the line itself starts
+   where the icons stand, `--chat-icon-start`). */
+.done {
+	padding-inline-start: calc(-1 * var(--chat-icon-start));
+}
+
+/*
+ * A working run's newest thought, below its wheel (`ThoughtLines`): close under the wheel's line, in the type of the
+ * quiet lines around it (secondary text and colour). Five lines, starting with its first; a longer one the reader
+ * scrolls, faded at the edge with more beyond it. A new thought fades in. The transcript keeps the room a longer one
+ * took (VirtualList's `holdEnd`): nothing at the end moves down when a shorter one, or the text, takes its place.
+ */
+.thought {
+	/* The colour its letters fade in to (`useReveal`). */
+	--reveal-color: var(--semantic-color-text-secondary);
+
+	max-block-size: 5lh;
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+	animation: arrive var(--semantic-transition-fade-duration) var(--semantic-transition-fade-timing-function) backwards;
+}
+
+/* Its own scroll area, which keeps its scrolling at its ends (the transcript does not take over), without a bar. */
+.thought {
+	overflow-x: hidden;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: none;
+}
+
+.thought::-webkit-scrollbar {
+	display: none;
+}
+
+.thought > span {
+	display: block;
+}
+
+/* Faded at an edge with more words beyond it: below, still to come; above, rolled past. */
+.thought[data-more] {
+	mask-image: linear-gradient(#000 calc(100% - 1lh), transparent);
+}
+
+.thought[data-above] {
+	mask-image: linear-gradient(transparent, #000 1lh);
+}
+
+.thought[data-above][data-more] {
+	mask-image: linear-gradient(transparent, #000 1lh, #000 calc(100% - 1lh), transparent);
+}
+
+/* The small chevron at the line's end: pressed, the line goes to the run's steps. */
+.wheelMore {
+	flex: none;
+	inline-size: var(--semantic-dimension-size-x-small);
+	block-size: var(--semantic-dimension-size-x-small);
+	margin-inline-start: calc(-1 * var(--semantic-dimension-space-gap-x-small));
+	/* Its drawing's end, not its box's, on the line where the times end: the chevron leaves 35.8% of its icon free
+	   at its end (Material's 616 of 960). */
+	margin-inline-end: calc(-0.358 * var(--semantic-dimension-size-x-small));
+	color: var(--semantic-color-icon-secondary);
+}
+
+.elapsed {
+	flex: none;
+	/* Clear of the step's words, which run up to it when they are long. */
+	margin-inline-start: var(--semantic-dimension-space-gap-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}

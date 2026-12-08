@@ -50,15 +50,15 @@ state** in its own store, and the worker **follows** it:
 
 ```ts
 export const PendingEdits = remote("p2.session-pending-edits", {
-	version: 1, params: {}, hostAddress: () => Server(),
-	state: { edits: arr(PendingEditSchema) },
+ version: 1, params: {}, hostAddress: () => Server(),
+ state: { edits: arr(PendingEditSchema) },
 });
 
 // worker
 self.on(pending.edits, async ({ value: edits }, ctx) => {
-	if (edits.length === 0) return;
-	const state = await applyEdits(harness().durable, edits, ctx);
-	await sessions.describeSelf({ ...state, applied: edits.at(-1)!.revision }, ctx);
+ if (edits.length === 0) return;
+ const state = await applyEdits(harness().durable, edits, ctx);
+ await sessions.describeSelf({ ...state, applied: edits.at(-1)!.revision }, ctx);
 });
 ```
 
@@ -157,4 +157,4 @@ ownership table in the description.
 Happy paths are the least interesting tests. For a change like moving data between hosts, test: the worker starting
 in the middle of an edit; an edit while the worker is stopped, then a crash before it starts; a report racing an edit;
 how many reports and pushes one message causes (a cost test). Contract changes keep the released versions working
-(`evolve` with `accepts`, `test/p2/contract-versions.test.ts`).
+(`evolve` with `accepts`, `test/p2/plugins/contract-versions.test.ts`).

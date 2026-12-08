@@ -53,7 +53,7 @@ function useMinute(): number {
 	return now;
 }
 
-export function SessionList({ sessions, selected, onSelect, onNew, onRename, onArchive }: ShellData) {
+function SessionList({ sessions, selected, onSelect, onNew, onRename, onArchive }: ShellData) {
 	const touch = useMedia(TOUCH);
 	const now = useMinute();
 	return (

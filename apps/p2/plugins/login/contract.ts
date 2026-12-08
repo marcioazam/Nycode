@@ -14,7 +14,7 @@ import { literal, local, method, propertiesOf, remote, serverHost, unsafe } from
 
 const AuthTypeSchema = union([literal("api_key"), literal("oauth")]);
 
-export const ProviderSchema = obj({
+const ProviderSchema = obj({
 	id: str(),
 	name: str(),
 	loginMethods: arr(obj({ type: AuthTypeSchema, label: str() })),
@@ -23,7 +23,7 @@ export const ProviderSchema = obj({
 });
 
 /** The login in progress or just finished (one at a time). Credentials never appear here. */
-export const LoginStateSchema = obj({
+const LoginStateSchema = obj({
 	attemptId: str(),
 	providerId: str(),
 	authType: AuthTypeSchema,

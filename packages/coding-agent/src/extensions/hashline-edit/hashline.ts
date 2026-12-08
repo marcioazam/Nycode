@@ -46,7 +46,10 @@ export function applyLineEdit(content: string, edit: LineEdit): string {
 		[startLine, edit.startTag],
 		[endLine, edit.endTag],
 	] as const) {
-		const actual = lineTag(lines[line - 1]);
+		const targetLine = lines[line - 1];
+		if (targetLine === undefined)
+			throw new Error(`Invalid range ${startLine}-${endLine} (file has ${lines.length} lines)`);
+		const actual = lineTag(targetLine);
 		// Models copy the tag as displayed (`27#8e3f|`), so `#8e3f` and `8E3F` name the same tag.
 		const wanted = tag.replace(/^#/, "").toLowerCase();
 		if (actual !== wanted)

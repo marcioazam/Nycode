@@ -1,8 +1,8 @@
-import type { ProviderEnv } from "../types.ts";
-import { operationSignal, raceWithAbortSignal } from "../utils/abort.ts";
-import { ModelsError } from "../utils/models-error.ts";
+import type { ProviderEnv } from "../types/request-options.ts";
+import { operationSignal, raceWithAbortSignal } from "../utils/abort/abort.ts";
+import { ModelsError } from "../utils/errors/models-error.ts";
 
-export { ModelsError, type ModelsErrorCode } from "../utils/models-error.ts";
+export { ModelsError, type ModelsErrorCode } from "../utils/errors/models-error.ts";
 
 import type {
 	ApiKeyAuth,
@@ -17,11 +17,11 @@ import type {
 } from "./types.ts";
 
 export interface AuthResolutionOverrides {
-	apiKey?: string;
-	env?: ProviderEnv;
+	apiKey?: string | undefined;
+	env?: ProviderEnv | undefined;
 	/** Require this much remaining OAuth-token validity; defaults to five minutes. */
 	minOAuthValidityMs?: number;
-	signal?: AbortSignal;
+	signal?: AbortSignal | undefined;
 }
 
 /**
@@ -61,7 +61,7 @@ async function resolveProviderAuthWithSignal(
 			{
 				type: "api_key",
 				key: overrides.apiKey,
-				env: overrides.env,
+				...(overrides.env === undefined ? {} : { env: overrides.env }),
 			},
 			signal,
 		);
@@ -148,11 +148,11 @@ export function isTerminalOAuthRefreshError(error: unknown): boolean {
 
 export interface UnauthorizedRecoveryOptions {
 	/** Access token or API key used on the request that returned HTTP 401. */
-	readonly failedApiKey?: string;
+	readonly failedApiKey?: string | undefined;
 	/** Authorization header value used on the request that returned HTTP 401, when `apiKey` is header-carried. */
-	readonly failedAuthorizationHeader?: string;
-	readonly env?: ProviderEnv;
-	readonly signal?: AbortSignal;
+	readonly failedAuthorizationHeader?: string | undefined;
+	readonly env?: ProviderEnv | undefined;
+	readonly signal?: AbortSignal | undefined;
 }
 
 function extractBearerToken(headerValue: string | undefined): string | undefined {
@@ -355,7 +355,11 @@ async function resolveApiKey(
 	signal: AbortSignal,
 ): Promise<AuthResult | undefined> {
 	try {
-		return await apiKey.resolve({ ctx: authContext, credential, signal });
+		return await apiKey.resolve({
+			ctx: authContext,
+			...(credential === undefined ? {} : { credential }),
+			signal,
+		});
 	} catch (error) {
 		throw new ModelsError("auth", `API key auth failed for provider ${providerId}`, { cause: error });
 	}

@@ -3,7 +3,7 @@
  * (MIT, see LICENSE). The rules join the system prompt as the `ponytail` section, at the level of the session
  * (`/ponytail lite|full|ultra|off|status|default <level>`; default `full`, PONYTAIL_DEFAULT_MODE or the config file).
  * A subagent child inherits the parent's level, kept only by agents that can write (`tools:` with edit or write, or no
- * tools restriction); PONYTAIL_SUBAGENT_MATCHER (unanchored, case-insensitive regex over the agent name) overrides that
+ * tools restriction, and `disallowedTools` not removing both); PONYTAIL_SUBAGENT_MATCHER (unanchored, case-insensitive regex over the agent name) overrides that
  * rule when set. The six `ponytail*` skills are embedded resources.
  */
 
@@ -53,27 +53,34 @@ export function subagentName(argv: readonly string[]): string | null {
 
 /** The `--tools` allowlist the subagent extension passes to a child (its agent's `tools:` frontmatter, already
  * normalized); null when the agent has no tools restriction and so inherits every tool. */
-export function childTools(argv: readonly string[]): string[] | null {
-	const i = argv.indexOf("--tools");
+export function childTools(argv: readonly string[], flag: "--tools" | "--exclude-tools" = "--tools"): string[] | null {
+	const i = argv.indexOf(flag);
 	const list = i >= 0 ? argv[i + 1] : undefined;
 	return list === undefined ? null : list.split(",").map((tool) => tool.trim());
 }
+
+/** Whether the child keeps `edit` or `write`: allowed by `--tools` (absent = all) and not removed by `--exclude-tools`
+ * (the agent's `disallowedTools`, U02-EXT39-002). */
+const childCanWrite = (argv: readonly string[]): boolean => {
+	const allowed = childTools(argv);
+	const excluded = childTools(argv, "--exclude-tools") ?? [];
+	return ["edit", "write"].some((t) => (allowed === null || allowed.includes(t)) && !excluded.includes(t));
+};
 
 /** The level of a child process: the parent's, turned off for an agent that cannot write. `matcher`
  * (PONYTAIL_SUBAGENT_MATCHER) is an explicit override: when set, only agents whose name it matches keep the level,
  * and an unparseable name or a bad regex keeps it. Without it, the agent keeps the level when its tools include
  * `edit` or `write`, or when it has no tools restriction. */
 export function childMode(options: {
-	parentMode?: string;
-	matcher?: string;
+	parentMode?: string | undefined;
+	matcher?: string | undefined;
 	argv: readonly string[];
 	fallback: PonytailMode;
 }): PonytailMode {
 	const mode = normalizePersistedMode(options.parentMode) ?? options.fallback;
 	if (mode === "off") return mode;
 	if (!options.matcher) {
-		const tools = childTools(options.argv);
-		return tools === null || tools.some((tool) => tool === "edit" || tool === "write") ? mode : "off";
+		return childCanWrite(options.argv) ? mode : "off";
 	}
 	const name = subagentName(options.argv);
 	if (name === null) return mode;
@@ -115,7 +122,9 @@ export default function ponytailExtension(nycode: ExtensionAPI): void {
 	let isActive = false;
 	let lastCtx: ExtensionContext | undefined;
 	// Resolvers of the next agent_settled: an alias without UI waits for its run (`-p` disposes the runtime at once).
-	const settledWaiters: Array<() => void> = [];
+	// A headless alias waits for the run it started: agent_start (or a busy poll) marks it started, and only a started
+	// waiter settles, so a late agent_settled of the previous turn does not release it.
+	const settledWaiters: Array<{ started: boolean; resolve: () => void }> = [];
 
 	function syncStatus(ctx?: ExtensionContext): void {
 		if (ctx) lastCtx = ctx;
@@ -161,20 +170,29 @@ export default function ponytailExtension(nycode: ExtensionAPI): void {
 			nycode.sendUserMessage(message);
 			return;
 		}
-		const settled = new Promise<void>((resolve) => settledWaiters.push(resolve));
+		const waiter = { started: false, resolve: () => {} };
+		const settled = new Promise<void>((resolve) => {
+			waiter.resolve = resolve;
+		});
+		settledWaiters.push(waiter);
 		nycode.sendUserMessage(message);
-		const started = (async () => {
-			for (let waited = 0; waited < 60_000; waited += 50) {
-				if (!ctx.isIdle()) return true;
-				await new Promise((resolve) => setTimeout(resolve, 50));
-			}
-			return false;
-		})();
-		if (await Promise.race([settled.then(() => false), started])) await settled;
+		for (let waited = 0; !waiter.started && waited < 60_000; waited += 50) {
+			if (!ctx.isIdle()) waiter.started = true;
+			else await new Promise((resolve) => setTimeout(resolve, 50));
+		}
+		if (waiter.started) return settled;
+		settledWaiters.splice(settledWaiters.indexOf(waiter), 1);
 	}
 
+	nycode.on("agent_start", async () => {
+		for (const waiter of settledWaiters) waiter.started = true;
+	});
+
 	nycode.on("agent_settled", async () => {
-		for (const resolve of settledWaiters.splice(0)) resolve();
+		for (const waiter of settledWaiters.filter((w) => w.started)) {
+			settledWaiters.splice(settledWaiters.indexOf(waiter), 1);
+			waiter.resolve();
+		}
 	});
 
 	nycode.registerCommand("ponytail", {

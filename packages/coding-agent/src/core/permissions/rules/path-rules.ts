@@ -38,7 +38,7 @@ function parseBraceGroup(pattern: string, open: number): BraceGroup | null {
 	let optionStart = open + 1;
 	const options: string[] = [];
 	for (let i = open + 1; i < pattern.length; i += 1) {
-		const ch = pattern[i];
+		const ch = pattern.charAt(i);
 		if (ch === "{") depth += 1;
 		else if (ch === "," && depth === 1) {
 			options.push(pattern.slice(optionStart, i));
@@ -83,10 +83,10 @@ function expandBraces(pattern: string): string[] | null {
  * directly after the opening (or after a leading negation) is a literal member. */
 function bracketEnd(pattern: string, start: number): number {
 	let i = start + 1;
-	if (pattern[i] === "!" || pattern[i] === "^") i += 1;
-	if (pattern[i] === "]") i += 1;
+	if (pattern.charAt(i) === "!" || pattern.charAt(i) === "^") i += 1;
+	if (pattern.charAt(i) === "]") i += 1;
 	for (; i < pattern.length; i += 1) {
-		if (pattern[i] === "]") return i;
+		if (pattern.charAt(i) === "]") return i;
 	}
 	return -1;
 }
@@ -115,9 +115,9 @@ function isBuildableClass(source: string): boolean {
  * directories, a bare double star crosses segments, and a single `*` stays within
  * one. Returns the regex source and the index after the run. */
 function translateStar(pattern: string, i: number): { source: string; next: number } {
-	if (pattern[i + 1] === "*") {
-		const prevSlash = i === 0 || pattern[i - 1] === "/";
-		if (prevSlash && pattern[i + 2] === "/") return { source: "(?:[^/]+/)*", next: i + 3 };
+	if (pattern.charAt(i + 1) === "*") {
+		const prevSlash = i === 0 || pattern.charAt(i - 1) === "/";
+		if (prevSlash && pattern.charAt(i + 2) === "/") return { source: "(?:[^/]+/)*", next: i + 3 };
 		return { source: ".*", next: i + 2 };
 	}
 	return { source: "[^/]*", next: i + 1 };
@@ -126,9 +126,9 @@ function translateStar(pattern: string, i: number): { source: string; next: numb
 /** The regex source for the construct at `i` and the index after it, or null when the
  * pattern is invalid there and so matches nothing. */
 function translateAt(pattern: string, i: number): { source: string; next: number } | null {
-	const ch = pattern[i];
-	if (ch === "\\" && (pattern[i + 1] === "[" || pattern[i + 1] === "]"))
-		return { source: escapeRegExp(pattern[i + 1]), next: i + 2 };
+	const ch = pattern.charAt(i);
+	const next = pattern.charAt(i + 1);
+	if (ch === "\\" && (next === "[" || next === "]")) return { source: escapeRegExp(next), next: i + 2 };
 	if (ch === "[") {
 		const end = bracketEnd(pattern, i);
 		if (end === -1) return null;
@@ -160,8 +160,12 @@ export function globToRegExpSource(pattern: string): string {
 	const alternatives = expandBraces(pattern) ?? [pattern];
 	const sources = alternatives.map(translateGlob);
 	if (sources.includes(null)) return NEVER_MATCH;
-	if (sources.length === 1) return sources[0] as string;
-	return `(?:${sources.join("|")})`;
+	const complete = sources.map((source) => {
+		if (source === null) throw new Error("glob translation invariant failed");
+		return source;
+	});
+	if (complete.length === 1) return complete[0] ?? NEVER_MATCH;
+	return `(?:${complete.join("|")})`;
 }
 
 type ResolvedRule = { kind: "absolute"; glob: string } | { kind: "anchored"; anchor: string; glob: string };
@@ -182,14 +186,6 @@ export interface CompiledGlob {
 	regex: RegExp;
 }
 
-let globsCompiled = 0;
-let globsEvaluated = 0;
-
-/** Test seam: cumulative compiled-glob work. */
-export function globCompileStats(): { compiled: number; evaluated: number } {
-	return { compiled: globsCompiled, evaluated: globsEvaluated };
-}
-
 /** Claude's shared list budget: rule patterns past ~1000 compiled entries are ignored. */
 const LIST_PATTERN_BUDGET = 1000;
 
@@ -203,7 +199,6 @@ export function compileGlobs(globs: string[]): CompiledGlob[] {
 		if (glob.startsWith("./")) glob = glob.slice(2);
 		else if (glob.startsWith("/")) glob = glob.slice(1);
 		if (glob.endsWith("/")) glob += "**";
-		globsCompiled += 1;
 		// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- globToRegExpSource escapes every literal glob character
 		compiled.push({ regex: new RegExp(`^${globToRegExpSource(glob)}$`) });
 	}
@@ -212,7 +207,6 @@ export function compileGlobs(globs: string[]): CompiledGlob[] {
 
 /** Whether a root-relative path matches at least one compiled glob. No globs means no match. */
 export function matchesCompiledGlobs(relPath: string, globs: CompiledGlob[]): boolean {
-	globsEvaluated += 1;
 	const posix = relPath.split(path.sep).join("/");
 	return globs.some((glob) => glob.regex.test(posix));
 }
@@ -223,7 +217,7 @@ const toPosix = (target: string): string => {
 };
 
 /** Drop a drive from a RESOLVED rule on Windows so it meets toPosix-stripped targets. */
-export function stripRuleDrive(rule: string, windows: boolean): string {
+function stripRuleDrive(rule: string, windows: boolean): string {
 	if (!windows) return rule;
 	return rule.replace(/^([A-Za-z]):\//, "/").replace(/^\/[A-Za-z]\//, "/");
 }

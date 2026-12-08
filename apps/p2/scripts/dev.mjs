@@ -2,8 +2,8 @@ import { fork } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { serveDevChannel } from "../src/hosts/dev-channel.ts";
-import { capturePublishedLogs } from "../src/runtime/logs.ts";
+import { serveDevChannel } from "../src/hosts/dev/dev-channel.ts";
+import { capturePublishedLogs } from "../src/runtime/net/logs.ts";
 
 // Source saves never restart this process or its child. The private channel/SIGUSR2 request explicit restarts.
 const root = process.cwd();

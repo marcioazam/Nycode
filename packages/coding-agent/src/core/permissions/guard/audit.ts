@@ -3,7 +3,7 @@
 // 1,024 characters and its secrets redacted before writing; files past the retention are pruned once per day.
 import * as fs from "node:fs";
 import { join } from "node:path";
-import { redactSecretsText } from "../../../utils/redact-secrets.ts";
+import { redactSecretsText } from "../../../text/redact-secrets.ts";
 import type { GuardRuleId } from "./lex/tokens.ts";
 
 /** One audited decision. */
@@ -18,7 +18,7 @@ export interface GuardAuditRecord {
 }
 
 /** Days a daily file is kept. */
-export const GUARD_AUDIT_RETENTION_DAYS = 14;
+const GUARD_AUDIT_RETENTION_DAYS = 14;
 const MAX_SUBJECT = 1024;
 const DAY_FILE_RE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
 const DAY_MS = 86_400_000;

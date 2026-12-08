@@ -21,7 +21,7 @@
  */
 
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
-import { sanitizeSessionTitle } from "../../core/session-manager.ts";
+import { sanitizeSessionTitle } from "../../core/session/session-manager.ts";
 import { resolveSmallFastModel } from "../_shared/model/fast-model.ts";
 import { completeText } from "../_shared/model/model-complete.ts";
 import { contentText } from "../_shared/util/values.ts";
@@ -36,7 +36,7 @@ const MAX_PROMPT_CHARS = 1000;
 
 /** Text of the first user message in the branch, or empty when the run carried no user text
  * (for example a slash-command-only turn), in which case there is nothing to title from. */
-export function firstUserText(ctx: ExtensionContext): string {
+function firstUserText(ctx: ExtensionContext): string {
 	for (const entry of ctx.sessionManager.getBranch()) {
 		if (entry?.type === "message" && entry.message.role === "user") {
 			return contentText(entry.message.content, " ").trim();
@@ -56,8 +56,8 @@ const TRAILING_PUNCTUATION = ".,;:!?";
 function trimBothEnds(value: string, chars: string): string {
 	let start = 0;
 	let end = value.length;
-	while (start < end && chars.includes(value[start])) start++;
-	while (end > start && chars.includes(value[end - 1])) end--;
+	while (start < end && chars.includes(value.charAt(start))) start++;
+	while (end > start && chars.includes(value.charAt(end - 1))) end--;
 	return value.slice(start, end);
 }
 
@@ -65,7 +65,7 @@ function trimBothEnds(value: string, chars: string): string {
  * /[chars]+$/g backtracks super-linearly on a long trailing run (S8786). */
 function trimTrailing(value: string, chars: string): string {
 	let end = value.length;
-	while (end > 0 && chars.includes(value[end - 1])) end--;
+	while (end > 0 && chars.includes(value.charAt(end - 1))) end--;
 	return value.slice(0, end);
 }
 

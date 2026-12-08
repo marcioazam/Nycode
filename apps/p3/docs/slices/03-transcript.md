@@ -12,7 +12,7 @@ nycode-durable.
 **Depends on:** slices 1 and 2.
 
 **Read first, in full:** design.md §17 (registries), §20, §24; `packages/chord/src/registries/README.md`;
-`packages/durable/docs/spec.md`; Durable's `src/harness/harness.ts`, `src/harness/registry-reader.ts`,
+`packages/durable/docs/spec.md`; Durable's `src/harness/harness.ts`, `src/harness/extensions/registry-reader.ts`,
 `src/storage/store/storage.ts`; nycode-ai's `src/providers/faux.ts`; p2's `src/runtime/durable.ts`, `src/hosts/worker.ts`
 and `docs/tree.md` as a reference of what is needed. From the archive: `map/book.md` (The Harness and its decision 1,
 The Fake Model, Chat, Reloads and Restarts), `base-inventory/explainer/book.md` (The Harness, What Is Offered),
@@ -48,7 +48,7 @@ commit; a server restart keeps the transcript; branches as forks in the session'
 - **archive:** `handoff.md:65-67` (tool access), `map/book.md:239-265` (`chord()`/`ChordRoot`), `:290-295`
   (providers shape), `:853-856` (nycode-ai and Durable as worker host packages), `merged.md` §2 #6, #7, §4 Q4-Q6, Q9,
   `rundown/book.md:1524-1608` (the worker acts as itself, `authorOf`, the `<sender>` block).
-- **p2:** `apps/p2/plugins/chat/`, `drafts/`, `tree/`, `status/`; `apps/p2/src/runtime/tool-access.ts`.
+- **p2:** `apps/p2/plugins/chat/`, `drafts/`, `tree/`, `status/`; `apps/p2/src/runtime/harness/tool-access.ts`.
 - **decide:** filters versus locks (2.2 #10), `scope` and new tool fields (2.2 #11).
 
 **Open or to carry (docs audit):**

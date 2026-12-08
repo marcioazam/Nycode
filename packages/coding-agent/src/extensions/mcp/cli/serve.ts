@@ -10,8 +10,9 @@ import {
 } from "@nycode/mcp";
 import { APP_NAME, VERSION } from "../../../config.ts";
 import type { ExtensionContext } from "../../../core/extensions/types.ts";
-import { validateMcpServerConfig } from "../../../core/mcp-servers.ts";
+import { validateMcpServerConfig } from "../../../core/mcp/mcp-servers.ts";
 import { type GateHost, gateToolCall } from "../../../core/permissions/gate.ts";
+import { createWriteTool } from "../../../core/tools/file-mutation/write.ts";
 import {
 	createBashTool,
 	createEditTool,
@@ -20,8 +21,7 @@ import {
 	createLsTool,
 	createReadTool,
 } from "../../../core/tools/index.ts";
-import { createWriteTool } from "../../../core/tools/write.ts";
-import { ProjectTrustStore } from "../../../core/trust-manager.ts";
+import { ProjectTrustStore } from "../../../core/trust/trust-manager.ts";
 import { addMcpServerConfig, type LoadedMcpConfig, type McpServerEntry } from "../config.ts";
 
 export interface ServeMcpOptions {
@@ -78,7 +78,7 @@ function buildLocalTools(cwd: string, allowedNames: ReadonlySet<string>): AgentT
 }
 
 /** Build `McpServerToolDefinition` wrappers over built-in local tools gated by `gateToolCall`. */
-export function createServeTools(options: { cwd: string; tools?: readonly string[] }): McpServerToolDefinition[] {
+function createServeTools(options: { cwd: string; tools?: readonly string[] }): McpServerToolDefinition[] {
 	const cwd = resolve(options.cwd);
 	const allowed = new Set(options.tools && options.tools.length > 0 ? options.tools : [...DEFAULT_SERVE_TOOLS]);
 	const host = buildGateHost(cwd);
@@ -127,14 +127,17 @@ export function createServeTools(options: { cwd: string; tools?: readonly string
 	});
 }
 
-export function createNycodeMcpStdioServer(options: ServeMcpOptions): StdioMcpServer {
-	const tools = createServeTools({ cwd: options.cwd, tools: options.tools });
+function createNycodeMcpStdioServer(options: ServeMcpOptions): StdioMcpServer {
+	const tools = createServeTools({
+		cwd: options.cwd,
+		...(options.tools !== undefined ? { tools: options.tools } : {}),
+	});
 	return createStdioMcpServer({
 		serverInfo: { name: APP_NAME, version: VERSION },
 		tools,
-		input: options.input,
-		output: options.output,
-		onError: options.onError,
+		...(options.input !== undefined ? { input: options.input } : {}),
+		...(options.output !== undefined ? { output: options.output } : {}),
+		...(options.onError !== undefined ? { onError: options.onError } : {}),
 	});
 }
 
@@ -149,7 +152,12 @@ export async function serveMcpStdio(options: ServeMcpOptions): Promise<number> {
 	const server = createNycodeMcpStdioServer({ ...options, cwd, input });
 	server.start();
 	await new Promise<void>((resolveDone) => {
+		let finished = false;
 		const finish = () => {
+			if (finished) return;
+			finished = true;
+			input.off("end", finish);
+			input.off("close", finish);
 			void server.stop().finally(resolveDone);
 		};
 		input.once("end", finish);

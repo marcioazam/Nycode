@@ -3,12 +3,12 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { getThemesDir } from "../../../config.ts";
-import { stripBom } from "../../../utils/text.ts";
+import { stripBom } from "../../../text/bom.ts";
 import type { ValidatedThemeJson } from "./theme-schema.ts";
 
-export const NYCODE_THEME_NAMES = ["tokyo-night", "mono", "nycode-claro", "nycode-escuro", "nycode-noite"] as const;
+const NYCODE_THEME_NAMES = ["tokyo-night", "mono", "nycode-claro", "nycode-escuro", "nycode-noite"] as const;
 
-export const DEFAULT_THEME = "tokyo-night";
+const DEFAULT_THEME = "tokyo-night";
 
 /**
  * The theme setting a session starts with: `--theme` wins, then the saved setting (undefined here, so the controller

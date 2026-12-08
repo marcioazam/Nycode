@@ -136,7 +136,7 @@ Factories/staging cannot read a new native handle's `.value`. Registry compositi
 
 ### 13. Major — pinned Durable phases and sealing a reloaded sandbox conflict for delayed tool entry
 
-**Location:** decision log “Code mode in p3 drains its sandbox in close”; design §§13,17,24; `packages/durable/src/harness/tool.ts:115–176,413`; `scheduler.ts:1320–1337`; `apps/p2/plugins/codemode/worker.ts:37–55`. **Design integration gap.**
+**Location:** decision log “Code mode in p3 drains its sandbox in close”; design §§13,17,24; `packages/durable/src/harness/tool-calls/tool.ts:115–176,413`; `scheduler.ts:1320–1337`; `apps/p2/plugins/codemode/worker.ts:37–55`. **Design integration gap.**
 
 Durable pins a tool/registry snapshot for a phase, including its `beforeTool` work. The proposed native reload seals the old sandbox, drains scripts already running, then closes it. A phase can hold the old entry without having started its script yet. “New scripts start on the new sandbox through the registry” is not true for that already-pinned entry.
 
@@ -146,7 +146,7 @@ Durable pins a tool/registry snapshot for a phase, including its `beforeTool` wo
 
 ### 14. Minor — relocation needs an explicit native-owner pattern, not an assumed reopen
 
-**Location:** design §§13,29; `apps/p2/src/runtime/worker.ts:55–65`; `apps/p2/plugins/workspace/worker.ts:123–158`; p3 functionality map domains 1,9,10. **Porting/documentation gap, not an impossibility in the API.**
+**Location:** design §§13,29; `apps/p2/src/runtime/session/worker.ts:55–65`; `apps/p2/plugins/workspace/worker.ts:123–158`; p3 functionality map domains 1,9,10. **Porting/documentation gap, not an impossibility in the API.**
 
 A native handle never changes during an attempt; changing it requires restarting its owner. A session's stable identity remains the same while cwd/environment changes. A direct port which opens one watcher at `self.open` and assumes it follows the session will therefore keep watching the old location.
 

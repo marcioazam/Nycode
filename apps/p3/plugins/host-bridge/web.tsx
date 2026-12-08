@@ -2,8 +2,8 @@
 // spec every host implements: ERNDL-1474). In a browser it does nothing.
 
 import { contribute, defineFacet } from "@nycode/p3/v1";
+import { withdrawLayout } from "./page/safe-areas.ts";
 import { pageBridge } from "./page-bridge.ts";
-import { withdrawLayout } from "./safe-areas.ts";
 
 export default defineFacet((host) => {
 	contribute(host, "host-bridge.page", (self) => {

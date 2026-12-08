@@ -3,7 +3,7 @@
 /** Largest unary response (catalog, JWT) accepted. */
 export const MAX_UNARY_BYTES = 16 * 1024 * 1024;
 /** Largest error or exchange body read for a message. */
-export const MAX_ERROR_BODY_BYTES = 64 * 1024;
+const MAX_ERROR_BODY_BYTES = 64 * 1024;
 
 /** Reads `response` fully; throws when the body exceeds `maxBytes`. */
 export async function readBodyCapped(response: Response, maxBytes: number): Promise<Buffer> {

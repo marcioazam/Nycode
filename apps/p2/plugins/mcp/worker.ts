@@ -47,7 +47,7 @@ import {
 	type McpOffer,
 	type McpReach,
 	offeredInstances,
-} from "./tools.ts";
+} from "./server/tools.ts";
 
 /** How long to wait before setting the locations again after a failure. */
 const RETRY_MS = 2000;

@@ -4,12 +4,13 @@ import os from "node:os";
 import path from "node:path";
 import { type Context, clampMaxTokensToContext, isContextOverflow, normalizeContext } from "@nycode/ai";
 import { describe, expect, it, vi } from "vitest";
-import { estimateContextTokens } from "../../../../ai/src/utils/estimate.ts";
+import { estimateContextTokens } from "../../../../ai/src/utils/usage/estimate.ts";
 import { AcpSessionStore } from "../../../src/extensions/antigravity-acp/acp/setup/session-store.ts";
 import {
 	PERMISSION_RESULT_KIND,
 	PERMISSION_TOOL_NAME,
 } from "../../../src/extensions/antigravity-acp/runtime/runtime.ts";
+import { must } from "../must.ts";
 import { drain, model, roots, sessionInstructions, setup, tools, turn, user } from "./safety-support.ts";
 
 // Synthetic ACP processes only: no Google account or real agent actions.
@@ -110,7 +111,7 @@ describe("early lifecycle and setup cancellation", () => {
 		expect(events.map((event) => event.type)).toEqual(["error"]);
 		expect(writer.message.stopReason).toBe("aborted");
 		expect(writer.message.content).toEqual([]);
-		await vi.waitFor(() => expect(connections[0]!.process.alive).toBe(false));
+		await vi.waitFor(() => expect(must(connections[0], "connection 0").process.alive).toBe(false));
 	});
 
 	it("does not start work for a pre-aborted request", async () => {
@@ -317,8 +318,8 @@ describe("context size from usage_update", () => {
 				runtime.stream(pricedModel, { messages }, { sessionId: "captured-usage", apiKey: "test-key" }),
 			);
 			expect(message.stopReason).toBe("stop");
-			const context = contexts[index]!;
-			const counters = billed[index]!;
+			const context = must(contexts[index], "context");
+			const counters = must(billed[index], "billed counters");
 			expect(message.usage.totalTokens).toBe(context);
 			expect(message.usage.output).toBe(counters.output);
 			expect(message.usage.reasoning).toBe(counters.reasoning);
@@ -360,8 +361,8 @@ describe("slash commands", () => {
 		expect(message.stopReason).toBe("stop");
 		expect(message.content.filter((block) => block.type === "text")).toEqual([{ type: "text", text: "Hello" }]);
 		const [prompt] = entries().filter((entry) => entry.method === "session/prompt");
-		const texts = (prompt!.prompt as { type: string; text?: string }[]).flatMap((block) =>
-			block.type === "text" ? [block.text!] : [],
+		const texts = (must(prompt, "prompt entry").prompt as { type: string; text?: string }[]).flatMap((block) =>
+			block.type === "text" ? [must(block.text, "text block")] : [],
 		);
 		const joined = texts.join("").trim();
 		expect(joined).not.toBe("/logout");
@@ -380,12 +381,12 @@ describe("session lifecycle", () => {
 
 		await runtime.closeSession("A");
 
-		await connections[0]!.process.exited;
-		expect(connections[1]!.process.alive).toBe(true);
+		await must(connections[0], "connection 0").process.exited;
+		expect(must(connections[1], "connection 1").process.alive).toBe(true);
 		expect(store.get("A")).toBeDefined();
 		const next = await turn(runtime, [user("b"), first, user("next", 2)], "B");
 		expect(next.stopReason).toBe("stop");
-		expect((await runtime.snapshot()).processes[0]?.pid).toBe(connections[1]!.process.pid);
+		expect((await runtime.snapshot()).processes[0]?.pid).toBe(must(connections[1], "connection 1").process.pid);
 		expect(connections).toHaveLength(2);
 	});
 
@@ -402,7 +403,7 @@ describe("session lifecycle", () => {
 
 		await drained;
 		expect(events.at(-1)).toMatchObject({ type: "error", reason: "aborted" });
-		await connections[0]!.process.exited;
+		await must(connections[0], "connection 0").process.exited;
 		expect((await runtime.snapshot()).bindings).toBe(0);
 	});
 
@@ -474,9 +475,9 @@ describe("session lifecycle", () => {
 		const { runtime, connections } = setup(undefined, "yolo", store, { idleMs: 60 });
 		const first = await turn(runtime, [user("a")], "idle-a");
 		expect(first.stopReason).toBe("stop");
-		expect(connections[0]!.process.alive).toBe(true);
+		expect(must(connections[0], "connection 0").process.alive).toBe(true);
 
-		await connections[0]!.process.exited;
+		await must(connections[0], "connection 0").process.exited;
 		await vi.waitFor(async () => expect((await runtime.snapshot()).bindings).toBe(0));
 		expect(store.get("idle-a")).toBeDefined();
 
@@ -509,10 +510,10 @@ describe("session lifecycle", () => {
 		await turn(runtime, [user("s2")], "S2");
 		await turn(runtime, [user("s3")], "S3");
 
-		await connections[0]!.process.exited;
-		expect(connections[0]!.process.alive).toBe(false);
-		expect(connections[1]!.process.alive).toBe(true);
-		expect(connections[2]!.process.alive).toBe(true);
+		await must(connections[0], "connection 0").process.exited;
+		expect(must(connections[0], "connection 0").process.alive).toBe(false);
+		expect(must(connections[1], "connection 1").process.alive).toBe(true);
+		expect(must(connections[2], "connection 2").process.alive).toBe(true);
 		expect((await runtime.snapshot()).bindings).toBe(2);
 	});
 
@@ -555,7 +556,7 @@ describe("session lifecycle", () => {
 			(runtime as unknown as { idleMs: number }).idleMs = 0;
 			await (runtime as unknown as { evictForCapacity: () => Promise<void> }).evictForCapacity();
 			await (runtime as unknown as { evictExpiredBindings: () => Promise<void> }).evictExpiredBindings();
-			expect(connections[0]!.process.alive).toBe(true);
+			expect(must(connections[0], "connection 0").process.alive).toBe(true);
 		} finally {
 			releaseMode();
 		}

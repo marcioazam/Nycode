@@ -29,7 +29,7 @@ P2_FAKE=1 npm start          # http://127.0.0.1:8788, data in ~/.nycode/p2
 | --- | --- | --- |
 | `P2_DATA_DIR` | `~/.nycode/p2` | data directory: `server/` and `sessions/<id>/` (see **Host stores and files**), `settings.json`, `models.json`, `envs.json`, `projects.json` (imported once, see Projects), `mcp.json`, `mcp-auth.json`, `auth.json`, `radius.json`, `forwards.json` |
 | `PORT` | `8788` | listen port (loopback only), so p2 never collides with nycode-mobile on 8787 |
-| `P2_FAKE` | unset | `1`: the faux provider (`faux/faux-1`, echoes the prompt; `slow …` streams long; `rename-session <title>` calls the tool; `subagent`, `subagent-bad`, `subagent-answer`, `subagent-configure`, `subagent-send`, `subagent-archive`, `subagent-status` exercise subagents, `subagent <json>` calls the tool with those arguments, as do `team <json>`, `history_search|read|handoff <json>`, `location_envs|dirs|move <json>`, `tool_search <json>`, `terminal <json>` and `mcp__<server>__<tool> <json>`; `codemode` runs a script calling bash and read, `codemode-restart` one whose slow middle call a restart interrupts, `codemode <script>` runs that script; `artifact` runs a script writing the html artifact `demo` and showing it; `view_<name> <json>` and `artifact_<name> <json>` call those tools directly (refused: they are code mode only); `steps` makes a turn of thinking, calls and words, `inline-steps` one with an inline artifact between two calls; `json <text>` answers exactly `<text>`; a one-shot agent whose task is not `json …`/`slow…` answers a small value matching its schema) |
+| `P2_FAKE` | unset | `1`: the faux provider (`faux/faux-1`, echoes the prompt; `slow …` streams long; `rename-session <title>` calls the tool; `subagent`, `subagent-bad`, `subagent-answer`, `subagent-configure`, `subagent-send`, `subagent-archive`, `subagent-status` exercise subagents, `subagent <json>` calls the tool with those arguments, as do `team <json>`, `history_search\|read\|handoff <json>`, `location_envs\|dirs\|move <json>`, `tool_search <json>`, `terminal <json>` and `mcp__<server>__<tool> <json>`; `codemode` runs a script calling bash and read, `codemode-restart` one whose slow middle call a restart interrupts, `codemode <script>` runs that script; `artifact` runs a script writing the html artifact `demo` and showing it; `view_<name> <json>` and `artifact_<name> <json>` call those tools directly (refused: they are code mode only); `steps` makes a turn of thinking, calls and words, `inline-steps` one with an inline artifact between two calls; `json <text>` answers exactly `<text>`; a one-shot agent whose task is not `json …`/`slow…` answers a small value matching its schema) |
 | `P2_IDLE_MS` | `300000` | idle time before a session worker stops |
 | `P2_PROVIDER`, `P2_MODEL` | unset | default model for new sessions after settings.json's `defaultModel` (both or neither; Nycode Mobile's `NYCODE_MOBILE_PROVIDER`/`NYCODE_MOBILE_MODEL` work too) |
 | `P2_RADIUS` | unset | `0`: disable the outbound Radius brain connection even when signed in |
@@ -54,7 +54,7 @@ P2_FAKE=1 npm start          # http://127.0.0.1:8788, data in ~/.nycode/p2
   page asks `/_chord/web/base` alongside the reconnect (never before it: one check at a time, a drop while one runs
   asks nothing more), and another base stops the reconnecting and reloads the page. No polling. A page's link names its base
   (`/chord?web=<base>`); every other client names itself (`?client=tui`, `cloud`, `script` for scripts and tests;
-  `src/runtime/stale-page.ts`). The server refuses a link naming another base, or neither a base nor a known client (a
+  `src/runtime/server/stale-page.ts`). The server refuses a link naming another base, or neither a base nor a known client (a
   page from before 2026-11-12, which would re-hold types removed since), at once (close code 4001; the page reloads)
   and the server logs (source `stale-pages`, a log line, not a notice: nothing to act on) who it was: the owner's
   access or device, or the guest, the browser and its address. A TUI launcher from before the marker is refused too (it retries until updated). The last four plugin sets' files stay served. Web facets must not share module state with
@@ -92,7 +92,7 @@ P2_FAKE=1 npm start          # http://127.0.0.1:8788, data in ~/.nycode/p2
 - Headless Chromium on Termux: `chromium-browser --headless=new --no-sandbox --no-zygote --single-process
   --remote-debugging-port=<port> --user-data-dir=<tmp>`; without `--no-zygote --single-process` every navigation
   fails with `net::ERR_ABORTED`. Drive it over CDP (`Page.navigate`, `Runtime.evaluate`).
-- Browser tests (`test/p2/ui-parity.test.ts`) find Chromium through `CHROMIUM_BIN`. On a Linux server without a
+- Browser tests (`test/p2/ui/ui-parity.test.ts`) find Chromium through `CHROMIUM_BIN`. On a Linux server without a
   system Chromium or root, a wrapper can run the Playwright image's Chromium with host networking, as the calling
   user, with `/tmp` shared for profiles (as on slayer: `CHROMIUM_BIN=~/.local/bin/chromium-docker`):
   `docker run --rm -i --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -v /tmp:/tmp
@@ -178,7 +178,7 @@ the p2 checkout (docs/agent-plugins.md). Tool upgrades are not automatically rep
 a crash. For runtime edits, use the explicit CLI `--restart` command instead. Do not invoke the owner server's
 controls from tests: use disposable data dirs and independent supervisors.
 
-`test/p2/dev.test.ts` uses a disposable checkout, fake provider and port 0: dirty-only saves, explicit button and
+`test/p2/dev/dev.test.ts` uses a disposable checkout, fake provider and port 0: dirty-only saves, explicit button and
 CLI reloads/refusals, hot additions/removals during streaming, private channel isolation, web edits (dirty, then a
 new content-named bundle on Reload; non-plugin bundle inputs ask for a restart), manual runtime restarts,
 unseen-worker restoration and no duplicate inputs. `dev-tools.test.ts` covers owner attribution, denial and tool
@@ -194,7 +194,7 @@ npm run owner-link -- https://nycode.example   # on the server machine, print a 
 ```
 
 On direct HTTP loopback the launcher first tries a valid saved owner cookie, then signs in as the local owner with
-the owner key of `P2_DATA_DIR` (default `~/.nycode/p2`; `src/runtime/local-owner.ts`) and saves nothing. Without a
+the owner key of `P2_DATA_DIR` (default `~/.nycode/p2`; `src/runtime/owner/local-owner.ts`) and saves nothing. Without a
 readable key, against a server with another data directory, or behind a proxy marker, it prints why and prompts for a
 link. When every owner is signed out while it runs, a local sign-in signs in again with the new key. The default is always `http://127.0.0.1:$PORT` (8788 unset), not `P2_PUBLIC_URL`.
 Remote URLs require HTTPS. `--owner-link <link>` (or `P2_TUI_OWNER_LINK`) redeems only a same-origin `/owner#<token>`
@@ -259,7 +259,7 @@ components keyed by the shared display items (`src/tui/components/`), nycode's t
 tool-execution.ts`, nycode's generic card for a tool without renderers, the shared shell card in `src/tui/tools/shell.ts`),
 and plugin contributions through `TuiToolRenderers` (the tools' own cards, from the plugins that own them: bash, read,
 write, edit (the result's diff), grep/find/ls in `coding-tools`, `powershell`, code mode in `codemode`),
-`TuiToolRendererResolvers`, `TuiEntryRenderers` and `TuiMarkdownTransformers` (`src/runtime/tui-renderers.ts`). Drafts, pending send IDs and reading positions are kept per viewed
+`TuiToolRendererResolvers`, `TuiEntryRenderers` and `TuiMarkdownTransformers` (`src/runtime/tui/tui-renderers.ts`). Drafts, pending send IDs and reading positions are kept per viewed
 (session, conversation); the reading position stays put while output grows or older history is prepended.
 
 nycode's defaults (rebindable in nycode's `keybindings.json` or p2 prefs; `/hotkeys` lists all with conflicts):
@@ -303,7 +303,7 @@ The owner explicitly accepts denial of service to that server's TUI process. The
 rapid/native allocation can outrun sampling, and host memory exhaustion or Node vulnerabilities remain residual
 risks. No OS sandbox or secure-eval-worker dependency is used. Keep Node patched.
 
-`test/p2/tui.test.ts` retains bare-host rendering and cookie authentication coverage. `tui-isolation.test.ts` runs
+`test/p2/tui/tui.test.ts` retains bare-host rendering and cookie authentication coverage. `tui-isolation.test.ts` runs
 escape attempts on Node 26 (permission drop before evaluation, fs/JSON/require/file import, net/fetch/WebSocket,
 child/worker/bindings, env, inspector, snapshots, environment data/BroadcastChannel, signaling/report/priority,
 loader registration, inherited descriptors, raw streams, huge
@@ -332,7 +332,7 @@ Node 26 (`~/.local/bin/node26`).
   host })` and `nativeFacet(R, value)`. `root(fn)` runs as `principal`; `client(principal)` is a memory-linked client
   the host stamps with that principal, `clientWith(principal, facets)` one that loaded facets (TUI facets);
   `reload(facets)` replaces the loaded facets; `beforeLoad(host)` declares routes (a session host behind the server's
-  route: `test/p2/tui-fixture.ts`).
+  route: `test/p2/tui/tui-fixture.ts`).
 - **Integration:** `startFixture({ plugins })` runs exactly the named plugins (default: all built-ins) with the fake
   provider, temporary data and workspace, port 0 and no web bundle unless `web: true`. Name every plugin the test
   needs (chat needs conversations, drafts, envs, files, models, search, sessions, status and subagents).
@@ -372,9 +372,9 @@ p2 runs on Chord v2 (`packages/chord`, `docs/design.md` there); the port's notes
 
 - **Placement:** two host kinds (`src/runtime/chord.ts`): `Server` and `Session({ id })`. A remote contract names
   where it lives with `hostAddress` (`serverHost`, `sessionHost`); a worker serves only its own session, so factories
-  no longer compare `host.name`. The session workers are Chord's `createWorkers` (`src/hosts/session-workers.ts`:
+  no longer compare `host.name`. The session workers are Chord's `createWorkers` (`src/hosts/server/session-workers.ts`:
   generations, logs and notices, relocation and pauses on `stop`/`retry`).
-- **Host stores and files** (per-host stores; laid out as the app kit lays out its hosts, `src/runtime/host-dirs.ts`):
+- **Host stores and files** (per-host stores; laid out as the app kit lays out its hosts, `src/runtime/server/host-dirs.ts`):
   every host has its own Chord store and files directory, private (directories 0700, stores 0600). The server:
   `<data>/server/store.sqlite` and `<data>/server/files/`; each session: `<data>/sessions/<id>/store.sqlite` and
   `<data>/sessions/<id>/files/`. Every store keeps an outbox only while backup is on (**Backup**): turned on, it
@@ -382,9 +382,9 @@ p2 runs on Chord v2 (`packages/chord`, `docs/design.md` there); the port's notes
   too, share-link tokens included (open: whether those tables should stay out of it).
   Projects will be another host kind of the same shape. Both hosts load the app kit's `Files` (`chord.app.files`,
   `filesFacet` from `@nycode/chord/app/files`); a session's Durable runs on its store through `StoreStorage`
-  under the owner name `p2.durable` (`src/runtime/session-store.ts`), beside `Files`' tables. Plugins reach `Files`
+  under the owner name `p2.durable` (`src/runtime/session/session-store.ts`), beside `Files`' tables. Plugins reach `Files`
   with `self.get(Files, {})` / `ctx.get(Files, {})` (`@p2/app/v1/node`), never a path; a session's spaces are
-  `uploads` and `downloads` (`src/runtime/session-files.ts`; artifacts written before 2026-11-12 stay in a space
+  `uploads` and `downloads` (`src/runtime/session/session-files.ts`; artifacts written before 2026-11-12 stay in a space
   `artifacts`, unused: the artifacts plugin keeps them on the server now, docs/artifacts.md).
   The session catalog (`Catalog`) is the server store's table `p2.catalog:sessions`, one row per session keyed by its
   address (`host(Session)`, decision "Documents and table rows can belong to a host"): everything about a session needed
@@ -400,17 +400,17 @@ p2 runs on Chord v2 (`packages/chord`, `docs/design.md` there); the port's notes
   server's mirror of the spaces' summaries (`FileSummaries`) is gone: nothing used it. A data directory in the older
   layout (`server.sqlite`, `sessions/<id>.sqlite`,
   `artifacts/`, `downloads/`) is refused at start: `npm run migrate-data` moves it (below).
-- **Migration** (`npm run migrate-data -- [--dry-run] [--data <dir>]`, `scripts/migrate-data.ts`): offline (refused
+- **Migration** (`npm run migrate-data -- [--dry-run] [--data <dir>]`, `scripts/migrate/migrate-data.ts`): offline (refused
   while a server holds the data directory's lock, which it takes). The server's store is copied to `server/store.sqlite`
   and verified (equal exports); `catalog.sqlite` (schema 1 to 4) is written into that store's catalog table in one
   transaction, read back from the store reopened and compared, then moved to `pre-catalog-backup/`; `shares.sqlite`
   (schema 1 and 2) and `subagents.sqlite` go the same way into `Shares`' and `ChildStore`'s tables, then to
-  `pre-server-data-backup/` (`scripts/migrate-server-data.ts`; an own-cwd child is placed on its session's environment)
-  (`scripts/migrate-catalog.ts`; a table that holds rows already is not written again); each session is built in `sessions/.<id>.migrating/` from a copy of its old store:
-  Durable's records replayed into `StoreStorage` in seq order (`scripts/migrate-durable.ts`: seqs renumbered in order,
+  `pre-server-data-backup/` (`scripts/migrate/migrate-server-data.ts`; an own-cwd child is placed on its session's environment)
+  (`scripts/migrate/migrate-catalog.ts`; a table that holds rows already is not written again); each session is built in `sessions/.<id>.migrating/` from a copy of its old store:
+  Durable's records replayed into `StoreStorage` in seq order (`scripts/migrate/migrate-durable.ts`: seqs renumbered in order,
   ids kept, the allocator past the old next id) and its artifacts (same version numbers), uploads and downloads (same
   ids, as keys; each file's time from the old file's modification time, through `Files`' `created` for imports) written
-  into its `Files` (`scripts/migrate-files.ts`); then verified (every record read through
+  into its `Files` (`scripts/migrate/migrate-files.ts`); then verified (every record read through
   Durable's `Storage` from both, every file byte for byte), renamed into place, and only then its old files moved to
   `pre-files-backup/` (same relative paths). `uploads/<session>/` stays: it is where this machine materializes
   attachments now, and old transcripts name those paths. A crash redoes the session it was in; a second run skips
@@ -421,7 +421,7 @@ p2 runs on Chord v2 (`packages/chord`, `docs/design.md` there); the port's notes
   The entry imports only the worker's side (`@nycode/chord/workers/child`, `src/hosts/host-packages.ts`), so a
   fork loads no esbuild and no server API; nycode-ai's provider SDKs load with their first request. It registers nycode-ai's
   lazy OAuth flows and Bedrock (`registerLazyOAuthFlows`, `registerLazyBedrockProvider`): chunks of the snapshot, not
-  nycode-ai's source files (`test/p2/worker-base.test.ts`, `worker-oauth.test.ts`).
+  nycode-ai's source files (`test/p2/sessions/worker/worker-base.test.ts`, `worker-oauth.test.ts`).
 - **Worker failures:** a failed start stays failed (status error, Retry) and its holders wait (`failed { waiting }`,
   `whenLive` does not reject: tests use `failureOf`). A running worker that crashes is restarted for its holders, at
   most five times a minute per session; the next crash waits for Retry. A worker stays alive while objects
@@ -476,7 +476,7 @@ p2 runs on Chord v2 (`packages/chord`, `docs/design.md` there); the port's notes
   bumps a contract a client holds must keep serving the old version: write the history with `evolve` (the released
   version as the base, verbatim, so old bundles' fingerprints match) and give the provider an `accepts` table mapping
   current state and results back (`Sessions` v3/v4, `Catalog` v2/v3, `SessionTree` v1/v2, `Envs` v1/v2;
-  `test/p2/contract-versions.test.ts` binds the released declarations). Without it, old clients wait unbound
+  `test/p2/plugins/contract-versions.test.ts` binds the released declarations). Without it, old clients wait unbound
   (`contract_mismatch`) until they reload. Exception: grantable members replaced variants (Chord slice 15, commit
   `43bb1900c`), and versions declared with variants cannot be declared any more, so every remote contract restarted
   as a new base then (version bumped, no `accepts`); clients from before reload once. `Catalog` (local) kept its
@@ -543,7 +543,7 @@ npm start
   a per-resource secret checked by the plugin's `RequestResolvers` contribution; the host stamps an owner
   principal with `access: "relay"`, a remote origin, and normal same-origin checks. They may sign in to model providers,
   but cannot mint local tokens or receive a local owner cookie. Credentials never reach web state.
-- **Server name** (core: `ServerName` in `src/runtime/server.ts`, `ServerNameSettings` for Settings, General): the
+- **Server name** (core: `ServerName` in `src/runtime/server/server.ts`, `ServerNameSettings` for Settings, General): the
   owner's name in `identity.json` while one is set, else the device's name read at start. The server owns it; Radius
   keeps a copy for its shell: `?name=` on every host connect and `PUT /v1/servers/<id>/name` on a rename while
   connected, so a rename never reconnects (which would drop every channel). A failed or offline rename goes with the
@@ -578,7 +578,7 @@ npm start
   removes any archived-session forwards left by an interrupted archive. A remote-environment session cannot open
   (mobile's message names the env); list and close work. The transcript shows mobile's `ports` card (summary,
   **Open … →** / **Public link →** from `details.forward`).
-- **Radius machines' forwards** (`plugins/ports/machine-forwards.ts`): a session working on a Radius machine
+- **Radius machines' forwards** (`plugins/ports/machine/machine-forwards.ts`): a session working on a Radius machine
   (`envs.json` type `radius`, [guide](remote-envs.md#radius-machines)) opens and closes forwards on that machine: its
   agent keeps them and Radius relays their origins to it, so `ports` there talks to the agent (`forwards`,
   `forwardSet`, `forwardRemove`) over the server's connection to it (`EnvManager.agentRequest`), with the same
@@ -589,22 +589,22 @@ npm start
   `p2.ports-machine-cleanups`; a routine removes its tagged forwards from every Radius machine and keeps the sessions
   a machine could not take, throwing (`routine_failed`) so the failure is reported; it runs again at the next archive
   and at server start. SSH environments and sandboxes still refuse `open`.
-- `test/p2/ports.test.ts` covers persistence, validation, ownership, fake-provider tool calls, reload, guest denial
-  and archive cleanup. `test/p2/radius.test.ts` uses only a disposable localhost fake gateway/relay: remote-owner
+- `test/p2/ports/ports.test.ts` covers persistence, validation, ownership, fake-provider tool calls, reload, guest denial
+  and archive cleanup. `test/p2/radius/radius.test.ts` uses only a disposable localhost fake gateway/relay: remote-owner
   admission and provider access, HTTP credit in both directions, congestion, forwards, redirects, WebSockets,
   unavailable ports and anonymous public/private gates. All listeners use port 0 and private temporary data.
 
 ### Machines through Radius
 
 A Radius machine (`envs.json` `{ "type": "radius", "server" }`, [guide](remote-envs.md#radius-machines)) is reached
-through the same client channel the TUI launcher uses: `radiusClientChannel` in `src/runtime/radius-client.ts` opens
+through the same client channel the TUI launcher uses: `radiusClientChannel` in `src/runtime/radius/radius-client.ts` opens
 `/v1/servers/<server>/connect` with `nycode-server.client.v2`, here with the owner credential of the data directory's
 `radius.json` (`ownerRadiusAccess`, one per data directory and process: read at every connect, refreshed in memory,
 never written: Radius does not rotate refresh tokens, and the brain saves its own). The brain, the TUI launcher and the
 owner access share one refresh implementation (`radiusCredentials`). The channel's first message is the head `{ type: "nycode-env", token }`;
 then it carries nycode-env's byte stream (`Connection`'s `transport` option in packages/env). The agent, not this server,
 answers it, so the brain plays no part: it works with `P2_RADIUS=0`. Every machine of the owner at Radius is an
-environment: the server lists them with the same credential (`plugins/envs/radius-machines.ts`; at start, every five
+environment: the server lists them with the same credential (`plugins/envs/radius/radius-machines.ts`; at start, every five
 minutes and on `refreshMachines`) and keeps envs.json's Radius entries equal to the listing (`syncMachineEnvs` in
 `config.ts`; an entry sessions use outlives its machine's removal). Deleting one removes the machine at Radius first.
 `Envs` v5 adds the `machines` state (the last listing), `refreshMachines`, `enroll` and `install` (the agent installed
@@ -629,11 +629,11 @@ second, and every request (owner check, manifest, bundle, downloads, uploads) an
 connection setup. The proper form keeps one connection per launcher and carries all of its requests and its chord
 link over it: every message labelled with the request it belongs to, both sides sorting them, and large transfers
 taking turns with the chord link so a download cannot hold up live output. Then the 1 s bundle check returns.
-`test/p2/radius.test.ts` and `test/p2/tui-radius.test.ts` cover client channels with the same fake relay.
+`test/p2/radius/radius.test.ts` and `test/p2/tui/connect/tui-radius.test.ts` cover client channels with the same fake relay.
 
 ## Browser navigation
 
-`src/web/navigation.ts` is an independent, minimized copy of Nycode Mobile's stack. `src/runtime/web.tsx` exposes
+`src/web/navigation/navigation.ts` is an independent, minimized copy of Nycode Mobile's stack. `src/runtime/web/web.tsx` exposes
 `useNavigation()` and `useRoute()` to plugins. Routes contain a session/conversation, named sheet/viewer layers
 (with small string locators), the workspace location, and an optional bottom terminal; or, instead of a session, a
 sidebar rollup's or group's list (`page`). Only the top modal shows. The stack and per-area scroll positions persist in this
@@ -650,7 +650,7 @@ tab's sessionStorage; URLs identify conversations (`/s/<id>` and `/s/<id>/c/<con
   content fetch is authorized by its route, so a link (also another site's) cannot open a sheet that acts. Not yet
   links: the "Back to main conversation" and parent-session buttons, peer-message attributions, Discord's bound
   sessions.
-- **Framed by the Radius shell** (`src/web/shell-bridge.ts`). Through Radius the app runs in a frame of the shell
+- **Framed by the Radius shell** (`src/web/app/shell-bridge.ts`). Through Radius the app runs in a frame of the shell
   (`radius.earendil.com/nycode/<organization>/<brain>`) on the brain's origin. The page names the shell's origin
   (`<meta name="p2-shell-origin">`, relayed requests only), and the bridge speaks the frame's side of the shell's
   `nycode-shell` channel: `ready` on load, the route's `routeHref` as `location` after every navigation, and the shell's
@@ -658,17 +658,17 @@ tab's sessionStorage; URLs identify conversations (`/s/<id>` and `/s/<id>/c/<con
   (`…/nycode/acme/<brain>/s/<id>`), not the frame's. The shell only replaces its URL with each report; the app's history
   entries stay the tab's, so Back moves the frame. Messages go to the shell's origin only; nothing is posted when the
   page is not framed or not relayed. The shell's side and the contract: Radius,
-  `client/src/views/nycode-shell/frame-bridge.ts`. `test/p2/shell-bridge.test.ts` (origins, reports, base, theme
-  messages) and `test/p2/ui-shell-frame.test.ts` (the real bundle framed by a stand-in shell on another site:
+  `client/src/views/nycode-shell/frame-bridge.ts`. `test/p2/web/shell-bridge.test.ts` (origins, reports, base, theme
+  messages) and `test/p2/ui/ui-shell-frame.test.ts` (the real bundle framed by a stand-in shell on another site:
   mirrored URL, links, one history entry per step, Back and Forward, the shell's theme).
-- **Theme** (`src/web/theme.ts`). The light/dark preference lives in the outermost host, and the page picks a backend at
+- **Theme** (`src/web/app/theme.ts`). The light/dark preference lives in the outermost host, and the page picks a backend at
   startup: `native` when p2-mac's `window.webkit.messageHandlers.nycodeHost` exists (the app's `appearance`; `theme` and
   `set-theme` messages with replies, `nycode-host-theme` events; "system" resolves with `matchMedia`, which follows the
   app's appearance), `shell` when the Radius shell frames the page (the meta, a plain origin, and a parent) and its
   `hello` carries `theme` (the shell's `nycode-theme`; the page applies the shell's resolved `scheme`, sends `set-theme`,
   takes the `theme` echo), else `local` (the origin's localStorage `nycode-theme`, as before). Hosted pages never read or
   write their own stored value; the first-paint scripts skip it by the same rule (the app page's in `src/hosts/web.ts`;
-  the server pages' in `src/runtime/page.ts` skip it in any frame, since the CSP lets only the shell frame them). Picks
+  the server pages' in `src/runtime/web/page.ts` skip it in any frame, since the CSP lets only the shell frame them). Picks
   apply at once and the host's answer wins; two quick picks never flicker back: the shell answers each `set-theme`
   with one `theme`, and the page drops `theme` messages until its last pick's answer (the count resets on `hello`);
   with p2-mac it ignores `nycode-host-theme` while a `set-theme` is unanswered and takes the latest request's answer.
@@ -690,9 +690,9 @@ tab's sessionStorage; URLs identify conversations (`/s/<id>` and `/s/<id>/c/<con
   hint, before the first frame, `hello`, p2-mac's first answer), an unchanged scheme, a hidden page, reduced motion or
   without the API; a change during a fade starts a new one, and a fade's late DOM change shows the latest scheme.
   Nothing theme-related keys off `prefers-color-scheme` once `data-color-scheme` is set (Elanor's tokens use it only
-  without the attribute), so the old snapshot is the old theme. `test/p2/theme.test.ts` (backends, races, picks and
-  the hint before `hello`, fades), `test/p2/first-paint.test.ts` (both first-paint scripts, the hint),
-  `test/p2/ui-shell-frame.test.ts` and `test/p2/ui-theme-fade.test.ts` (a pick fades in Chrome, the first paint not).
+  without the attribute), so the old snapshot is the old theme. `test/p2/settings/theme.test.ts` (backends, races, picks and
+  the hint before `hello`, fades), `test/p2/sessions/lifecycle/first-paint.test.ts` (both first-paint scripts, the hint),
+  `test/p2/ui/ui-shell-frame.test.ts` and `test/p2/settings/ui-theme-fade.test.ts` (a pick fades in Chrome, the first paint not).
 - `push`: one step at the tap; `replace`: lateral changes and server/startup corrections. A correction can pass
   its captured route as `replace(next, expected)` so it cannot overwrite a later queued destination.
 - `close`: whole-modal ×/scrim/Escape, or a sheet/file parent; `reset`: workspace tabs, dropping visited files/commits.
@@ -706,7 +706,7 @@ tab's sessionStorage; URLs identify conversations (`/s/<id>` and `/s/<id>/c/<con
 - Conversation destinations in the same session retain the workspace tab and terminal placement, but reset
   file/commit/search locations and never carry the request to start a terminal; another session opens with its own
   panels (below). Server events never push.
-- **Panels per session** (`src/web/session-panels.ts`): the right-hand panels (the workspace and its tab, the terminal
+- **Panels per session** (`src/web/navigation/session-panels.ts`): the right-hand panels (the workspace and its tab, the terminal
   below the chat or on the workspace's Terminal tab, the side panel's plugin panel or activity) belong to the session
   they were opened in. Problem: they used to stay open across a session switch, so a terminal opened in one session
   also opened in the next. Now every route change remembers its session's panels in `localStorage` `p2-session-panels`
@@ -727,7 +727,7 @@ tab's sessionStorage; URLs identify conversations (`/s/<id>` and `/s/<id>/c/<con
   terminal host and coming back reattaches from a VT snapshot (Terminals). A link that opens a viewer (`?viewer=`,
   branch `artifact-newtab`) shows it above the session's restored panels; on phones the side panel waits beneath it
   (`useSidePanelShown`). Test: `ui-session-panels.test.ts`.
-- **Drawer swipe** (`src/web/drawer-swipe.ts`, phone layout only): with no modal open, a drag toward the inline end
+- **Drawer swipe** (`src/web/gestures/drawer-swipe.ts`, phone layout only): with no modal open, a drag toward the inline end
   (rightward; leftward in RTL) anywhere on the chat column (`main`) drags the drawer open; a drag toward the inline
   start on the open drawer or scrim drags it closed. Not on the workspace panel, which is full screen above the
   drawer on phones. A touch is a scroll or a swipe, never both: the browser sends one cancelable `touchmove` after
@@ -754,7 +754,7 @@ the session) and answers with the outcome: once the worker runs, or rejecting `w
 start, so the button shows pending and then the result; drafts and attachments stay intact. Creating a session
 navigates to its view before awaiting the worker, so a failed first start also has a visible recovery screen.
 
-**The page never goes blank** (`src/web/app-boundary.tsx`): the React root renders inside `AppBoundary`, which shows
+**The page never goes blank** (`src/web/app/app-boundary.tsx`): the React root renders inside `AppBoundary`, which shows
 a failure with **Reload** and **Reset this device's saved state for this session** (localStorage keys naming the
 session, its panels, its cached conversations, the tab's navigation and draft, the service worker's kept page).
 Render failures, uncaught errors and rejections, and failures a view pane's boundary catches are reported to
@@ -777,7 +777,7 @@ locator is the source ID (`session:<id>` for a failed worker); opening it never 
 changes replace the route, so Back/reload retain the selected worker. Guests and workers cannot acquire `Logs`:
 the contract has only an owner variant and the factory independently checks the authenticated principal.
 
-`src/runtime/logs.ts` keeps a process-scoped diagnostics buffer across compatible facet reloads: 1000 lines and
+`src/runtime/net/logs.ts` keeps a process-scoped diagnostics buffer across compatible facet reloads: 1000 lines and
 256 KiB of text per source, at most 128 recently active sources. Individual lines over 16 KiB are omitted, as are
 partial stream lines over 64 KiB. Complete UTF-8 lines are assembled before redaction, including split writes.
 Provider credentials, resolved config/header values, secret environment variables, owner keys/tokens, OAuth
@@ -809,7 +809,7 @@ was on fails `forbidden` at once and stops sending, never waits unbound), `Worke
 false (the worker's host has no recorder and sends nothing), no page is marked, every host uses Chord's NOOP adapter,
 and `Traces` answers `unavailable` "telemetry is off (settings.json telemetry)" (the pane and the tools show it;
 `telemetry-off.test.ts`). On: the server records to `<data>/telemetry.sqlite`
-(`openTelemetry`, `src/runtime/host-dirs.ts`; Chord's SQLite store, 7 days, a queue of 10,000 spans, a flush every
+(`openTelemetry`, `src/runtime/server/host-dirs.ts`; Chord's SQLite store, 7 days, a queue of 10,000 spans, a flush every
 second; its own private file, never in a backup), its only writer. Each session worker records in memory (its host's
 spans and metrics, and Durable's `nycode.durable.*` and nycode-ai's `nycode.ai.*`: the Harness gets the same adapter) and sends
 to the server's `WorkerTelemetry` every second and when it closes (`src/hosts/worker.ts`), stamped `chord.host:
@@ -853,7 +853,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   - Items the reports mark intentional (owner links, sharing revisions, no heartbeat lease, sticky failed starts, the
     "Session unavailable" screen, the Devices sheet, `/s/<id>/c/<n>` URLs, the extra p2 fake triggers) stay as decided.
 - **Beyond Nycode Mobile:**
-  - **Composer file completion** (p2-tui-port.md P7c, `src/web/file-completion.tsx`, `src/runtime/completion.ts`): in a
+  - **Composer file completion** (p2-tui-port.md P7c, `src/web/composer/file-completion.tsx`, `src/runtime/composer/completion.ts`): in a
     session's composer, `@` after a token boundary opens a list of the session directory's files and folders (the
     `file-index` plugin, ranked like nycode's `@`), and Tab on a path-like token completes it from that directory. While the
     list is open, Enter/Tab apply, the arrows move and Escape closes it, ahead of send and stop; closed, the composer
@@ -892,7 +892,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   `tui-chat.ts`). Base code imports no plugin code; only the page's shared components (`model-choice.ts`) read
   plugin contract types (`import type`). A plugin's own files stay in the plugin, assets
   included (`plugins/terminals/vendor/ghostty`). Facets use no `import.meta`: the p2 app directory is start data
-  (`Server.info.app`, `WorkerInit.app`). The terminal host (`plugins/terminals/main.ts`) is its own program, not a
+  (`Server.info.app`, `WorkerInit.app`). The terminal host (`plugins/terminals/daemon/main.ts`) is its own program, not a
   facet, and imports base code directly. `plugin-layout.test.ts` builds every server, worker, TUI and web facet with
   Chord v2's `buildFacet` against the API.
 - **Runtime registries and locals** (`src/runtime`): `Routes` (HTTP by `METHOD /path`, exact path), `WorkerInitValues`
@@ -928,7 +928,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   `powershell` tool is offered (the agent's `tools`/`modelTools`) to each conversation whose location's machine runs
   Windows and that has `bash`, re-decided after commits and moves. Tests: `locations.test.ts`,
   `relocate-worker.test.ts` (PowerShell per agent), `powershell.test.ts`, `envs.test.ts` (listing an SSH env).
-- **Agent locations:** every conversation works at a location `{ env, cwd }` (`src/runtime/location.ts`, browser-safe).
+- **Agent locations:** every conversation works at a location `{ env, cwd }` (`src/runtime/environments/location.ts`, browser-safe).
   The main conversation works at the session's (the catalog's `env` and `cwd`); a subagent spawned without a cwd and
   every one-shot agent follow it dynamically; a subagent spawned with a cwd stores its own location, `{ env: the
   caller's environment, cwd }`, in its `p2.subagents` registry entry (`location`), fixed for its lifetime. The
@@ -1116,7 +1116,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
     ones apart. Rollup order never follows activity. The sidebar waits for `Projects` before it shows the owner's
     sections (a session would otherwise show without a project, then jump into its group).
   - **View** (`Sidebar.tsx`, `Row.tsx`, `ListPage.tsx`, `RollupSheet.tsx`), on Elanor's `Sidebar` and
-    `SideNavigation` and icons (re-exported by `src/web/navigation-components.ts`; a plugin's web build reaches icons
+    `SideNavigation` and icons (re-exported by `src/web/navigation/navigation-components.ts`; a plugin's web build reaches icons
     only through the host packages). Every row is a `NavRow`: a marker column as wide as an icon (an item's status, a
     project's folder icon or a sandbox's lock; kept when empty; a rollup has none), the label (a link; an action:
     restoring an archived session; or, with `expanded`, the control that shows or hides what is below the row, Elanor's
@@ -1283,9 +1283,9 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   and the TUI's `watch` go where the contract places the input. `WorkerBoundary`, `SessionTransfer`
   and `PluginRemoval` (version 2) take a `session` input for that. Moving a type is a contract break.
 - **Authors** are assigned by the worker from the principal and stored in the input's entry data (`p2.input`,
-  `src/runtime/input.ts`); a peer session's message is a `p2.peer-message` entry, a subagent's report or `team`
-  message a `p2.agent-message` entry (`src/runtime/entries.ts`). Their model message starts with a
-  `<sender kind="owner|guest|session|subagent" …/>` block (`src/runtime/sender.ts`, values escaped; a subagent's
+  `src/runtime/conversation/input.ts`); a peer session's message is a `p2.peer-message` entry, a subagent's report or `team`
+  message a `p2.agent-message` entry (`src/runtime/conversation/entries.ts`). Their model message starts with a
+  `<sender kind="owner|guest|session|subagent" …/>` block (`src/runtime/conversation/sender.ts`, values escaped; a subagent's
   text follows as `[<intent>] <text>`), which the preamble explains and nothing reads back: readers use the entry data.
   Stop/dequeue restore text only to its author; removing a queued input (×,
   no restore) discards it, as in Nycode Mobile. Stop is Durable's `Conversation.abort()`, which withdraws the queue in the
@@ -1293,7 +1293,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   others' to their drafts; `conversations stop`, which has no author, gives all to drafts). Peer and subagent messages
   are submitted with `onAbort: "keep"`, since their senders cannot take them back: they stay queued, as after a failed
   run, and go with the next input. A main agent's queued task for a subagent is withdrawn (its reporter says so).
-- **Windowed conversation view** (`plugins/chat/worker.ts`, `src/web/history.ts`, `src/runtime/conversation-stats.ts`):
+- **Windowed conversation view** (`plugins/chat/worker.ts`, `src/web/navigation/history.ts`, `src/runtime/conversation/conversation-stats.ts`):
   `Chat.view` is Durable's view with image references: a window over the transcript (the fork-aware history in entry
   ID order, head markers in place), the newest 50 entries, then appends, back to 50 past 100, `before` the entry just
   before it. The
@@ -1306,7 +1306,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   (`button.history-edge.earlier`), filled a page at a time while it is rendered (the virtual list renders rows near
   the viewport) and on a tap; in the TUI a muted "Load more" line, filled while it is in view. Reply quotes and search
   hits load earlier pages or gaps until their entry is there (`loadThrough`). The active context's numbers (context
-  tokens, latest usage) are `Chat.stats`, kept in the worker by `ContextTally` (`src/runtime/conversation-stats.ts`)
+  tokens, latest usage) are `Chat.stats`, kept in the worker by `ContextTally` (`src/runtime/conversation/conversation-stats.ts`)
   from the entries the window appends: the latest counted response's reported usage plus nycode-ai's estimate of what
   follows it, about 4 µs per appended entry. Partials are `nycode.live` changes and append no entry, so streaming costs
   nothing here. It reads the whole context (`Conversation.context()`, a scan of every active entry: 13 to 18 ms at
@@ -1314,7 +1314,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   sheet reads `ChatCosts`, from `context()` when it opens. Measured with 3,000 seeded entries (fake provider, slayer):
   opening sends 50 entries (125 KiB, 14 ms) instead of 101 (251 KiB, 33 ms); paging to the start 30 pages, 244 ms
   (before: 29, 186 ms); building the whole transcript 1.3 ms (before: 10.9 ms).
-- **Image references** (`src/runtime/entry-images.ts`, `plugins/chat/server.ts`): the view's and `Chat.entries`'s
+- **Image references** (`src/runtime/conversation/entry-images.ts`, `plugins/chat/server.ts`): the view's and `Chat.entries`'s
   image parts are `{ type: "image", mimeType, src, width, height }` instead of base64 data; pages load them from
   `GET /entry-image?session&conversation&entry&message&part` (viewers of the session only, same-site, cached as
   immutable), which reads the entry through `ChatImages` on the worker. Why: a window of 50 entries with screenshots
@@ -1330,7 +1330,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   and `reset`. A blocking compaction failure that ended the run shows once (its compaction notice). p2 no longer
   writes `app.model-error` entries (they projected unanswered inputs before Durable had `runFailure`); stored ones
   still render.
-- **Sheet swipe** (`src/web/sheet-swipe.ts`, phones only, below 700px where sheets are bottom sheets): a downward
+- **Sheet swipe** (`src/web/gestures/sheet-swipe.ts`, phones only, below 700px where sheets are bottom sheets): a downward
   drag on a sheet's top edge (a grip above its header, and the header; both `touch-action: none`) always moves
   it with the finger and fades its scrim; release closes it on a downward fling (> 0.3 px/ms) or past 30% of its
   height, else it settles back; the route closes when the slide out ends. Owner decision (as iOS's sheets and Elanor's
@@ -1338,7 +1338,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   content, and once that reaches its top the same finger pulls the sheet on (`resume` in drag-gesture.ts: a touch left
   to the page offered again at each move). Fields and `touch-action: none` elements keep their touches; the content
   has no rubber band at its top (`overscroll-behavior-y: none`). Upward pulls give 20%. Both swipes share the drag
-  mechanics (`src/web/drag-gesture.ts`: following one touch, deciding its axis within 35 degrees and owning it with
+  mechanics (`src/web/gestures/drag-gesture.ts`: following one touch, deciding its axis within 35 degrees and owning it with
   cancelable moves, release velocity, settle timing); each supplies where it may start, which direction it takes, how
   it paints and what release means.
 - **Arriving messages** (`useArriving` in `Chat.tsx`): rows appended after the previous last row while the transcript
@@ -1348,17 +1348,17 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   answer, the transcript glides up by the appended rows' height (`#glide` in `use-chat-scroll.ts`: a 0.32 s transform
   animation on `.messages`, at most a viewport) instead of jumping. A transcript appearing fades in (0.18 s), and large
   spinners show only after 0.4 s, so a fast load (a kept conversation) never flashes one. All off with reduced motion.
-- **Reopening the last conversation** (`resumeRoute` in `src/web/navigation.ts`): the installed app (standalone display
+- **Reopening the last conversation** (`resumeRoute` in `src/web/navigation/navigation.ts`): the installed app (standalone display
   mode, iOS `navigator.standalone`) launching at `/` reopens the conversation open when it was last used (recorded on
   navigation and when the page is hidden, `localStorage` `p2-last-conversation`) if that was less than 2 hours ago.
   The new-session screen forgets it; a browser tab opening `/` and a launch with another address are unaffected;
   signing out forgets it.
-- **Home and the new-session screen** (`Route` in `src/web/navigation.ts`): home is `/`, a route without `session`,
+- **Home and the new-session screen** (`Route` in `src/web/navigation/navigation.ts`): home is `/`, a route without `session`,
   `page` and `newSession`; the chat shows the `home` slot there (the Familiar's, which replaces the route with its
   session), else the new-session screen. The new-session screen is `/new` (`NEW_SESSION`, `openNewSession`): the
   sidebar's "New session" row and a group's "+" open it, and a session archived or removed while viewed is replaced by
   it.
-- **The location picker** (`plugins/envs/DirectoryPicker.tsx`, shared as `contract.web.tsx`; README, Locations): one
+- **The location picker** (`plugins/envs/ui/DirectoryPicker.tsx`, shared as `contract.web.tsx`; README, Locations): one
   sheet "Location" for a new session's location (the hero's `.cwd-pick`, Change working directory… on the new-session
   screen, New session…'s Select folder…), moving a session (the top bar's location, the Session sheet, Change working
   directory…: "Move session to …" for another machine, leaving a sandbox confirmed) and a project's folder (layers
@@ -1373,7 +1373,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   listings are cached by machine and path (`QueryCache`) and requested with the tap; loading and errors show inline.
   Type and rhythm are the sidebar's (Elanor's UI text, 28px rows a list gap apart). The command menu's New session…
   page lists folders by name with the machine and parent folder as suffix (`This device · ~/nycode/apps`).
-- **Conversations kept on the device** (`src/web/conversation-cache.ts`, IndexedDB, the owner's browser only): the
+- **Conversations kept on the device** (`src/web/chat/conversation-cache.ts`, IndexedDB, the owner's browser only): the
   transcript's newest entries without a gap among them (up to 4 MB) as a window (`before` the entry just before them),
   with the documents but without the live run and queue, and the measured row heights, of the 20 most recently used
   conversations, saved a second after changes and when the page is hidden. A page opening a conversation shows the
@@ -1388,11 +1388,11 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
 - **Elanor** (Earendil's design system): `@earendil-works/elanor-react`, `design-tokens` and `elanor-fonts` from npm
   (`elanor-react` brings `elanor-icons-react`, and Base UI). The repository's `.npmrc` exempts `@earendil-works/*`
   from its two-day `min-release-age`, so a new Elanor release installs at once.
-  `src/web/elanor.css` loads the fonts (Mallos Serif, Commit Mono), the nycode brand's tokens and the components' styles,
+  `src/web/markdown/elanor.css` loads the fonts (Mallos Serif, Commit Mono), the nycode brand's tokens and the components' styles,
   before `style.css`. Cascade layers: `p2-reset` (p2's element resets in `style.css`), then `elanor` (all of
   Elanor's styles), then p2's unlayered rules. The tokens follow `<html data-color-scheme>`, set with `data-theme`
   (`theme.ts`, and the page's inline script). Fonts are files of the base bundle's assets (`.woff2`, `font/woff2`).
-- **Markdown in Elanor's components** (`src/web/ElanorMarkdown.tsx`): `Markdown.tsx` renders through a component map
+- **Markdown in Elanor's components** (`src/web/markdown/ElanorMarkdown.tsx`): `Markdown.tsx` renders through a component map
   (`MarkdownComponents`, `MarkdownComponentsContext`; `{}` renders plain elements), Elanor's by default: `Prose` with
   its flow spacing, `Text`, `Heading`, `List`, `Link`, `Table`, `CodeSnippet` with Copy, a read-only `Checkbox` for
   task items. p2's parser, its safety (raw HTML as text) and its streaming are unchanged. `elanor-markdown.css` sets
@@ -1405,7 +1405,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   everything else goes to the network untouched. Nycode Mobile had none because it would have kept stale code across Vite
   HMR and restarts; p2 serves no source modules (dev mode included), so every kept file is content-named and the page
   never wins over the network. Signing out deletes its caches.
-- **Sending never waits** (`plugins/chat/outbox.ts`): Send clears the composer and the message shows at once as it
+- **Sending never waits** (`plugins/chat/drafts/outbox.ts`): Send clears the composer and the message shows at once as it
   will look (a person's message, or a queued input while a run is busy), whether or not the page is connected. A
   per-conversation outbox sends in order whenever the conversation's chat object is live, each message with its own
   request ID, so a retry after a lost answer is admitted once. Refusals (`forbidden`, `invalid`, a rejected upload) and
@@ -1433,7 +1433,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   `display: contents` element) through a portal. Changing screens never replaces the composer's textarea, so it keeps
   its focus and a phone's keyboard. Slots wrapping a screen start with the plugin registry's known table
   (`knownRegistry`), so a screen mounts once, not again when its wrappers arrive a render later.
-- **Virtual transcript** (`src/web/use-chat-scroll.ts`, `virtual-list.ts`, `row-estimate.ts`, `scroll-gesture.ts`;
+- **Virtual transcript** (`src/web/chat/use-chat-scroll.ts`, `virtual-list.ts`, `row-estimate.ts`, `scroll-gesture.ts`;
   after TanStack Virtual and react-virtuoso, without depending on either): the web transcript renders only the rows
   near the viewport (one viewport of overscan each way, everything up to the first row near the list's start) between
   two spacers rendered with the rows. Rows carry their spacing as padding, so a row's border box is all it adds. The
@@ -1480,7 +1480,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
 - **Backup** (`plugins/backup`; Chord's decision "Sync serves backup: a full copy after the head, a deleted remote copy
   starts over"): copies of the server's store and every session's store on a backup remote, so a lost machine loses
   nothing it uploaded. `P2_BACKUP=radius` (the Radius this server is signed in to, offered by `plugins/radius` through
-  `BackupTargets`) or `P2_BACKUP_DIR=<path>` (a folder); `src/runtime/backup.ts` reads them where the hosts open their
+  `BackupTargets`) or `P2_BACKUP_DIR=<path>` (a folder); `src/runtime/server/backup.ts` reads them where the hosts open their
   stores, the rest is the plugin's. Rules:
   - **One writer per store:** the server uploads its own store, each session's worker the session's (through the
     server's `BackupRemote`, in pieces of 1 MiB; only the server holds the remote). Soon after each commit: 200 ms after
@@ -1521,7 +1521,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
     never write one session's history.
   - **Not in a backup:** file contents (only their index rows), and sessions whose worker never runs after backup is
     turned on.
-- **Sharing** (`plugins/sharing`): `Shares` (server local; its tables in the server's store, `plugins/sharing/store.ts`:
+- **Sharing** (`plugins/sharing`): `Shares` (server local; its tables in the server's store, `plugins/sharing/links/store.ts`:
   links and grants keyed by their session's address (`host(Session)`), guests with a revision; its lists are live
   queries over them), `Presence` (connected
   guests: derived from `host.references(GuestPresence)`, design §19), `GuestPresence` (held by a guest page's web
@@ -1531,7 +1531,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   `Authenticators` registry (guest cookie) and `SessionAccess` (guests reach only their session at the current
   revision). Guest names are unique per session ("Alice (3)"), as in apps/mobile. The web share sheet is a
   `session-actions` slot in the chat top bar, held in the navigation stack; Back closes it and reload restores it.
-  `test/p2/sharing.test.ts` covers guests over WebSocket; `ui-drawer.test.ts` a read-only guest page behind HTTPS.
+  `test/p2/sharing/sharing.test.ts` covers guests over WebSocket; `ui-drawer.test.ts` a read-only guest page behind HTTPS.
 - **Files** (`plugins/files`): `POST /upload?session=&name=` (owner or read/write guest of the session; exact
   same-origin `Origin`; 25 MiB) streams into the session's `Files` (space `uploads`, path `<id>-<name>`, key the
   upload's UUID, `source` `owner` or `guest:<id>`) through the worker's `SessionFiles` (server only, chunked; a failed
@@ -1541,12 +1541,12 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   `~/.nycode/p2/uploads/<session>/`) and, when the receiving conversation works on another environment, into
   `~/.nycode/p2/uploads/<session>/` there. The message's text places its files: a reference
   `![name](attachment:<upload id>)` (images) or `[name](attachment:<upload id>)` (other files) counts when its ID is one
-  of the message's attachments (`src/runtime/references.ts`). The model reads each file where it is referenced, marked
+  of the message's attachments (`src/runtime/files/references.ts`). The model reads each file where it is referenced, marked
   as Codex marks local images: `<image name=[Image #N] path="<copy>">`, the image (from this machine's copy, when the
   model accepts images, fitted to its limits before submission with the worker's image processor,
   `WorkerParts.images`, Durable's `fitImage`), what fitting changed or why it is left out, `</image>`; other files as
   `<file name=[File #N] path="<copy>" />`; a second reference as `[Image #N]` alone; unreferenced uploads (the TUI,
-  Discord) after the text. The web composer (`plugins/chat/draft-editor.tsx`) shows references as pills: files are
+  Discord) after the text. The web composer (`plugins/chat/drafts/draft-editor.tsx`) shows references as pills: files are
   placed at the caret or a drop's point, moved by dragging or the pill's menu (Earlier, Later, Remove), and every
   change, typing and pills alike, goes through the composer's own undo history (`draft-history.ts`); the browser's
   undo (keys, Edit menu, iOS shake) never runs. Picked files are referenced by their local keys until the send
@@ -1567,7 +1567,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   composer. A worker-local cache per conversation (`FileIndexCache`) builds from `WorkspaceBackend`'s `files` query
   (git ls-files or the bounded walk, `truncated` surfaced), derives directories from paths,
   and rebuilds lazily when `changes` advanced (at most once a second). Cwd-relative only (`~`, absolute and `..`
-  complete nothing). Text handling shared by both UIs: `src/runtime/completion.ts`. p2-tui-port.md sections 8, 10.2.
+  complete nothing). Text handling shared by both UIs: `src/runtime/composer/completion.ts`. p2-tui-port.md sections 8, 10.2.
 - **Workspace** (`plugins/workspace`): owner/read-write-guest `Workspace({ session, conversation })` queries a
   worker-local backend shared by that conversation's viewers. Owns its environment-backed workspace
   reader, types/path/glob helpers, fuzzy filename ranking and `WorkspaceFile` (safe previews, inline diffs,
@@ -1710,9 +1710,9 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   sections beside a pane on wide screens (General when none is chosen; choosing replaces the step), on phones the
   list and then a section (a new step; Back returns to the list). Its own sections (General, Models, Agent, Requests,
   Compaction: the layer's locator) edit settings.json. The plugins' sections are their sheets: a plugin contributes
-  `SettingsSections` (`src/runtime/web-core.ts`) once, keyed by its sheet layer's name, with `label`, `title`,
+  `SettingsSections` (`src/runtime/web/web-core.ts`) once, keyed by its sheet layer's name, with `label`, `title`,
   `order` (the list sorts by it, then by key), `Sheet` (renders its sheet while the route opens it; the app's layout
-  keeps every one mounted, `SettingsSectionSheets` in `src/web/SettingsNav.tsx`) and optionally `Shown` (Voice: only
+  keeps every one mounted, `SettingsSectionSheets` in `src/web/panels/SettingsNav.tsx`) and optionally `Shown` (Voice: only
   with a speech service). The section is that sheet's layer right above `settings`. The owner's page holds the small
   owner-only objects of the sections from its start, in components mounted all along, and hands the sections that
   reference (a new `useObject` would be a new hold, a round trip): `Settings` and `ServerNameSettings` (the gear,
@@ -1720,13 +1720,13 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   `held.ts`). Not held ahead: `Envs` and `Ports` (derived from the session catalog: re-sent as sessions change),
   `Mcp` (the servers' tool lists), Logs (lines), Traces (calls only). Measured with a 150 ms round trip: General
   470 ms → 20 ms, Discord 160 → 8 ms, Devices 326 → 160 ms (its token is a call). While the window is open, every `Sheet` renders as a page in
-  its pane (`SettingsPane`, `src/web/settings-embed.ts`): its title and Back, no scrim or × of its own (the window's
+  its pane (`SettingsPane`, `src/web/panels/settings-embed.ts`): its title and Back, no scrim or × of its own (the window's
   close everything), `sheet-body` kept for the plugin's styles. The same sheets opened elsewhere (Sign in to a
   provider, a session's logs or Discord link) stay sheets of their own.
   Owner-only `Settings` shows `ModelConfig`'s settings and settings.json's load error; `update({ set, unset })`
   validates `set` as a partial settings.json (closed schema), reloads the file, merges the change into it (top-level
   keys, groups such as `stream` whole) and saves it through `ModelResources`, answering after the reload
-  (`settings.test.ts`, `ui-settings.test.ts`). Selects and switches save at once (`Switch`, `src/web/Switch.tsx`:
+  (`settings.test.ts`, `ui-settings.test.ts`). Selects and switches save at once (`Switch`, `src/web/ui/Switch.tsx`:
   settings that apply at once are switches, checkboxes are for forms that submit); text and number fields on blur
   or Enter; an empty field or "Default" removes the setting.
 - **Devices** (`plugins/devices`): `npm run owner-link [base-url]` signs in as the local owner, calls the local-owner
@@ -1744,7 +1744,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   and cannot mint invitations; redeemed on loopback they are local sessions. Compatible reloads keep invitations; restarts invalidate them but keep cookies/revocations.
   Tests use only temporary directories and port 0, with no real provider requests (`devices`, `proxy-marker`, `tui`,
   and the fragment-link browser regression in `ui-parity.test.ts`).
-- **Loopback owner** (`plugins/devices`, `src/runtime/local-owner.ts`): loopback alone proves nothing on a shared
+- **Loopback owner** (`plugins/devices`, `src/runtime/owner/local-owner.ts`): loopback alone proves nothing on a shared
   machine, so the local owner (`access: "local"`) is a signed session cookie, the devices cookie with a `local.` kind
   (`p2_owner_<port>=local.<id>.<expiry>.<sig>`, HttpOnly, SameSite=Lax, never Secure, accepted only on loopback). A
   browser gets it by redeeming an owner link on loopback (the startup token pasted into the sign-in page, `npm run owner-link`); clients on the host
@@ -1785,7 +1785,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
 - **send_file** (`plugins/send-file`): owns its native tool, reading through the conversation's
   execution environment and saving immutable snapshots into the session's files (space `downloads`, `source: "agent"`).
   Directory sources and files over 25 MiB fail. The existing authorized `/download` route serves snapshots even
-  after source deletion or plugin reload. `test/p2/send-file.test.ts` and the files integration tests cover it.
+  after source deletion or plugin reload. `test/p2/files/send-file.test.ts` and the files integration tests cover it.
   The artifacts plugin supplies the file viewer.
 - **Views** (`plugins/views`, `docs/views.md`): panes beside the transcript that the person and the agent share
   (a workspace Markdown file, the working tree's changes, artifacts, plugin kinds; `View.item` says what a view shows),
@@ -1804,7 +1804,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   item (`SidePanel`, `Route.panel` "artifacts": docked on the right from 700px like a run's activity, which it replaces
   and which replaces it; a sheet on phones), where a row opens the item as a view, or for a read-only guest shows it in
   the panel. Dragging a docked side panel's left edge resizes it; every side panel shares that width, kept per browser
-  (`p2-side-panel-width`; `useDragSize` in `src/web/drag-size.ts`, which the sidebar, workspace and terminal use too;
+  (`p2-side-panel-width`; `useDragSize` in `src/web/gestures/drag-size.ts`, which the sidebar, workspace and terminal use too;
   frames take no pointer events during the drag). Html pages run in a sandboxed frame from `/artifact-frame` with the
   `window.p2view` bridge (state per artifact, selection, regions, console lines, the agent's code); new page errors go
   with the next message. The chat-content slot still supplies the transcript's card contexts and the sent-file viewer
@@ -1822,7 +1822,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   principal. The server brokers the sender's ID/title from the catalog, checks archive around startup/admission
   and receipts, and scopes deduplication to sender + Durable tool task/call. Calls are short and cancellable;
   cancellation after admission does not undo remote work. Final answers never auto-forward. Owner peer labels
-  navigate to roots (restoring archives); guests get plain labels. `test/p2/conversations.test.ts` covers list/send/
+  navigate to roots (restoring archives); guests get plain labels. `test/p2/sessions/conversations.test.ts` covers list/send/
   answer, peer replies, restart deduplication, concurrent cross-sends, busy answers, follow-ups,
   invalid destinations, reload, guest turns, child tool exclusion and inaccessible public ingress.
 - **Familiar** (`plugins/familiar`): one long-running session above the others that keeps track of them and starts,
@@ -1875,7 +1875,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   anchor conversations and exactly-once background reporter tasks, model/thinking/tool validation). The worker
   facet (an object of lifetime "host") contributes it to `Extensions` and catches up child metadata after relevant commits, retrying
   acknowledged reports on errors/reload. Server `ChildStore` persists the list as one row per session in the server's store, keyed by its address
-  (`plugins/subagents/children.ts`); worker
+  (`plugins/subagents/children/children.ts`); worker
   generation fences late reports. Owner `Subagents` readers see every session; guests see only their own. Reading
   the list does not start/hold a worker. The sidebar expands children (latest entry first), with working marks;
   `/s/<id>/c/<conversation>` opens an independent chat, draft and model control. A parent link returns to the root.
@@ -1895,13 +1895,13 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   inside the script's own call). Names are never removed by the worker: Durable ignores a name whose tool is gone. A
   `send` takes away what the caller can no longer give (its tools changed). The registry records the chosen names
   (`ConversationConfigured` records the agent's choosable tools after a browser change). Requirements are looked up
-  by name in the worker's `Extensions` (`toolsByName`). `test/p2/subagents.test.ts` covers bad models, configured
+  by name in the worker's `Extensions` (`toolsByName`). `test/p2/subagents/subagents.test.ts` covers bad models, configured
   spawn, one report, answer retrieval, configuration, independent history, reload during child work, idle restart,
   guest reads, sidebar persistence across server restart, and tools: validation against the caller's tools, the
   default with code mode on and off, a script calling a coding tool, `agent` (also with code mode) and MCP tools
   installed after the spawn; `tool-access.test.ts` the resolution rules; `terminal-tool.test.ts` a subagent's script
   opening a window at its own location.
-- **Tool requirements** (`src/runtime/tool-access.ts`): a plugin declares them on its tool (`P2Tool`, `defineP2Tool`):
+- **Tool requirements** (`src/runtime/harness/tool-access.ts`): a plugin declares them on its tool (`P2Tool`, `defineP2Tool`):
   `scope` (`"any"` default; `"main"`: only top-level conversations, for tools acting on the session as a whole:
   `subagent`, `rename_session`, `conversations`, `ports`, `sidebar_rollups`; `"subagent"`: given to subagents only,
   `team`) and `locked` (in a locked session: `pass` default, `never`, or a capability the owner picked: `ports`,
@@ -1909,12 +1909,12 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   `durableRegistry`), so no tool checks them itself. There is no per-turn authority (removed: the owner decided, as for
   p3, that "who started this turn" is illusory against prompt injection): whoever may send input in a session may have
   its agent use every tool it has. What a session's agents reach is decided by its tool selection (subagent and
-  one-shot `tools`), its location (a sandbox) and its lock. `test/p2/tool-access.test.ts`, `dev-tools.test.ts`.
+  one-shot `tools`), its location (a sandbox) and its lock. `test/p2/harness/tool-access.test.ts`, `dev-tools.test.ts`.
 - **Code mode** (`plugins/codemode`): the worker facet registers Durable's `codemode` extension
   (`createCodemodeExtension`, tool `codemode`, callers `["model"]`, replay-safe) in `Extensions`. One sandbox per worker
   (`CodemodeSandbox`, 256 MiB VM heap: `CODEMODE_MEMORY_LIMIT_BYTES`, kept constant because it is part of the VM
   fingerprint a resumed script must match) is a native of `CodemodeRuntime`: a reload opens a new sandbox and drains
-  the old one (it closes once its running calls ended), so scripts running in it go on. Removing the plugin by a reload first ends its running calls (`plugins/codemode/calls.ts`:
+  the old one (it closes once its running calls ended), so scripts running in it go on. Removing the plugin by a reload first ends its running calls (`plugins/codemode/calls/calls.ts`:
   each reports "Code mode was removed while this script ran." in its output, then is aborted through Durable's
   `abortTask`, which ends its script and nested calls and settles it with an error), then closes the sandbox (VMs and
   worker threads end); the turn goes on without the tool. A worker stop (`Liveness.stopping`) skips that step, so
@@ -1997,13 +1997,13 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   every tool's `structuredOutput` the server's `CallToolResult` without `_meta` (`createMcpResultSchema`), so scripts
   get it whole as in nycode. Without code mode,
   `tool_search` is installed by the worker's registry (`durableRegistry`: once, while code mode is off and any extension
-  has a deferred tool the model may call; MCP's and the terminal tool share it). Tests: `mcp.test.ts` (manager and views on a bare host with `test/fixtures/mcp-server.mjs` and
+  has a deferred tool the model may call; MCP's and the terminal tool share it). Tests: `mcp.test.ts` (manager and views on a bare host with `test/fixtures/components/mcp-server.mjs` and
   an HTTP fixture; projects, where sessions work, and an environment through the debug nycode-env daemon, skipped without
   it: `npm run build:daemon` in `packages/env`, or `NYCODE_ENV_DAEMON`), `mcp-instances.test.ts` (the supervisor with a
   short backoff), `mcp-leases.test.ts`, `mcp-environments.test.ts`, `mcp-project.test.ts`,
   `mcp-windows-command.test.ts`, `mcp-tools.test.ts`, `mcp-worker.test.ts` (fake provider: a project file, `tool_search`,
   a call, a relocation, a subagent's project server kept out of the main conversation, the `mcp_servers` section).
-- **MCP sign-in** (`plugins/mcp/sign-in.ts`, `routes.ts`, `probe.ts`, `pages.ts`, `credentials.ts`; as built:
+- **MCP sign-in** (`plugins/mcp/connect/sign-in.ts`, `routes.ts`, `probe.ts`, `pages.ts`, `credentials.ts`; as built:
   `docs/mcp-durable.md` section 4.7): HTTP servers without an `Authorization` header use OAuth with nycode-mcp's auth
   provider (stored tokens, refreshed, never a browser) and credentials in `<P2_DATA_DIR>/mcp-auth.json` (0600, keyed like
   nycode's). Owners sign in at `GET /mcp/sign-in/<server>` (the web MCP sheet opens it in a new tab): the local owner's
@@ -2034,9 +2034,9 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   (`<script call ID>/c<n>`); the subagents worker reports them as `Child` rows with `kind: "agent"`, `callId`, the
   label as name and `lastEntryId: 0`. Their entries do not wake the report task (no ChildStore write per commit; only
   the sidebar orders by activity). Read-only: the subagents plugin contributes `ReadOnlyConversations`
-  (`src/runtime/worker.ts`), which `Chat.send`/`dequeue`/`configure` consult (`forbidden`, "One-shot agents are
+  (`src/runtime/session/worker.ts`), which `Chat.send`/`dequeue`/`configure` consult (`forbidden`, "One-shot agents are
   read-only"); `stop` stays allowed, and `SubagentControl.archive` refuses them. Web: the sidebar skips them; the code
-  mode card's nested `agent` row is a button opening the conversation (`OneShotAgents` context, `src/web/Chat.tsx`);
+  mode card's nested `agent` row is a button opening the conversation (`OneShotAgents` context, `src/web/chat/Chat.tsx`);
   the child view shows the `agent` tag and a subagent bar ("One-shot agent of a script · read-only · Tools: …") with
   Stop while it works, the scroll-to-bottom button (otherwise carried by the composer), and no composer or model chip. The TUI's nested rows show the label (else the prompt).
   `agent.test.ts` covers parallel agents, retries, no reports, listing and read-only refusals; `ui-agents.test.ts` the
@@ -2056,7 +2056,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   configured as the child's `nycode.agent` cwd and stored as `location: { env: the caller's environment, cwd }` on its
   `p2.subagents` agent (fixed; any other action with a cwd: "Only spawn takes a cwd."). Spawn details carry `cwd`
   and, on a remote environment, `env`; `status` shows "· in env:/path"; `Child.location` reaches the sidebar list
-  (`ChildStore`). The Harness (`src/runtime/worker.ts`) gives Durable each conversation's environment at its location
+  (`ChildStore`). The Harness (`src/runtime/session/worker.ts`) gives Durable each conversation's environment at its location
   (`Harness.environments`: one machine per environment, one environment per directory, all cleaned up with the
   session's). `WorkspaceBackend` opens at the viewed conversation's location, and uploads write through
   `WorkspaceWrites.write({ location, upload })` (one workspace per environment, still serialized). The watch locates
@@ -2064,7 +2064,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   With Nycode Mobile 78056b34e: at every worker start and every in-place relocation the Harness moves the root and every
   conversation that follows the session whose `nycode.agent` cwd differs to the session's cwd, in one commit, before it
   is live (so nothing runs or resumes in a stale cwd). The followers come from the `ConversationLocations` local
-  (`src/runtime/worker.ts`), served lazily by the subagents plugin (`placeSubagents`: subagents without a registry
+  (`src/runtime/session/worker.ts`), served lazily by the subagents plugin (`placeSubagents`: subagents without a registry
   `location`, one-shot agents) and without a Harness dependency (it gets the opening Durable Harness as an
   argument). No timing assumption: the worker passes `serveHarness` a promise resolved once `host.load` has
   installed every plugin, the Harness awaits it, then gets the provider and awaits its activation; an unserved type
@@ -2081,7 +2081,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
 - **Code mode setting (owner decision, differs from Nycode Mobile):** `settings.json` accepts Nycode Mobile's `codemode`
   boolean, but p2 defaults it to on (mobile: off). `false` uninstalls the `codemode` extension live in every worker
   without unloading the plugin: the worker's `WorkerModels` exposes its current settings, and the codemode facet
-  registers a switch in `ExtensionSwitches` (`src/runtime/durable.ts`), which leaves switched-off extensions out of
+  registers a switch in `ExtensionSwitches` (`src/runtime/harness/durable.ts`), which leaves switched-off extensions out of
   the Durable registry snapshots (a running script keeps its pinned tool). The `agent` tool stays installed (Nycode Mobile
   uninstalls it with code mode); it is described only in code mode's listing. Durable 8bb180bec's code mode (prompt section
   listing callable tools, `models.*` through internal `nycode.codemode.*` tools, coding-agent result layout) uses its
@@ -2089,17 +2089,17 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   set, so internal tools never appear; nested-call rows show them by their script name (`models.classify`).
   `codemode-setting.test.ts` toggles it live; `durable-registry.test.ts` covers switches.
 - **Code mode's calls** (copied from Nycode Mobile): the core knows nested calls only as Durable shows them
-  (`ToolView.calls` in `src/web/transcript.ts`: live from `nycode.live.nestedTools`, grouped by the model-issued call,
+  (`ToolView.calls` in `src/web/chat/transcript.ts`: live from `nycode.live.nestedTools`, grouped by the model-issued call,
   depth from the `parentCallId` chain, then the last list this browser saw). Code mode's contributions read the rest
-  (`plugins/codemode/nested.ts`, `nestedCalls` in `ToolActivity` and the TUI's `ToolRenderers`): settled from the
+  (`plugins/codemode/calls/nested.ts`, `nestedCalls` in `ToolActivity` and the TUI's `ToolRenderers`): settled from the
   result's `details.calls` (Durable's `CodemodeToolDetails`), live ones of internal tools by their script name. On the
   web the script is a step of its turn's activity (below): "Ran a script · N calls, k failed" with the script's first
   comment; its detail shows the script (highlighted JS, Show all past twelve lines), its calls as a timeline (repeated
   identical calls in a row merged, "N runs, k failed" from code mode's `repeated`; a call's own calls marked "nested")
   and the output; a call opens its input (a command line for bash, PowerShell and the terminal: their `CallInput`) and
-  output, a one-shot agent's call its conversation. The TUI card (`plugins/codemode/card.ts`) shows the script and the
+  output, a one-shot agent's call its conversation. The TUI card (`plugins/codemode/ui/card.ts`) shows the script and the
   newest eight calls by depth, all with Ctrl+O. `codemode-card.test.ts` covers grouping/depth, the details mapping, the
-  TUI and the browser (fixture `test/fixtures/codemode-card.ts`).
+  TUI and the browser (fixture `test/fixtures/components/codemode-card.ts`).
 - **Tool calls in the chat: a run's activity** (ported from the p2-elanor branch's redesign, `src/web/activity/`;
   reshaped by owner decisions after it). The agent's responses between two people's messages (or markers, failures,
   gaps) are one turn (`chatItems` in `model.ts`). Its thinking blocks and texts stay in the transcript in their order
@@ -2134,7 +2134,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   summaries, grouped calls), `ui-activity.test.ts` (the sheet, its layers and Back, the wide dialog, a mixed turn, a
   long run opening at its end), and the browser tests that open steps (`codemode-card`, `nested-calls`, `ui-agents`,
   `failed-turns`, `ui-mobile-fixes`).
-- **Haptics** (`src/web/haptics.ts`): in p2's iOS app only (p2-ios, Capacitor with its Haptics plugin), through the
+- **Haptics** (`src/web/gestures/haptics.ts`): in p2's iOS app only (p2-ios, Capacitor with its Haptics plugin), through the
   bridge Capacitor injects into the page; in a browser nothing (owner decision: no `navigator.vibrate` on Android for
   now). `lightTap` (a light impact) when a message is sent; `tick` at each detent of an activity wheel, whether the
   reader rolls it (drag, mouse wheel, arrow keys) or a new step rolls in: iOS's selection feedback, as its picker
@@ -2159,7 +2159,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   turn keeps its one wheel. `activity-model.test.ts` covers the levels, `ui-detail.test.ts` the transcript and the
   sheet as the setting changes live, and the answer arriving once.
 - **Tools' look comes from their plugins** (owner decision: no tool-specific code in `src/web`). A plugin's web facet
-  contributes `ToolActivity` entries, keyed by tool name, to the `ToolActivities` registry (`src/runtime/web-core.ts`;
+  contributes `ToolActivity` entries, keyed by tool name, to the `ToolActivities` registry (`src/runtime/web/web-core.ts`;
   type in `src/web/activity/model.ts`, the parts a detail is built from in `src/web/activity/api.ts`, all through
   `@p2/app/v1/web`): its words on the wheel and in the sheet (`describe`, `running`: a `Kind` from the activity's icon
   vocabulary, a verb, an object, an extra), the row's main argument, a failure word ("exit 1"), its words in a run's
@@ -2177,8 +2177,8 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   contribution (an MCP tool, `team`) reads as its name and first short string argument with the generic icon ("used
   web_fetch", "used web_fetch 3 times" in a summary), its detail the input as JSON and the output; PowerShell
   contributes only its `CallInput`. Tool declarations and schemas carry nothing for this. Tests: `activity-model.test.ts` (contributed and generic words, summaries), `ui-activity.test.ts` (a
-  plugin's detail and the generic one), the fixtures' table (`test/fixtures/transcript.ts`, `PLUGIN_TOOLS`).
-- **Incoming messages** (`Incoming` in `src/web/Chat.tsx`): every message that is neither the owner's nor the agent's
+  plugin's detail and the generic one), the fixtures' table (`test/fixtures/transcript/transcript.ts`, `PLUGIN_TOOLS`).
+- **Incoming messages** (`Incoming` in `src/web/chat/Chat.tsx`): every message that is neither the owner's nor the agent's
   own (a subagent's answer, question, note or failure, `p2.agent-message`; another session's, `p2.peer-message`; a
   guest's input or chat message) has one shape: a header line "icon name · what · time" (answered, asks, wrote,
   failed, (guest) wrote), muted but the name, and the body as Markdown indented under the name, cut after about eight
@@ -2187,7 +2187,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   conversation in this session, another session's header that session (owner only); both are navigation steps, so
   Back returns. A guest's has no target. The body is never a link. The owner's messages keep the bubble; inputs
   without an author (a main agent's task in a subagent's conversation) too. A sent one has its time, Edit and Copy
-  below it (owner decision: timestamps quiet, in the action rows; `src/web/Time.tsx`, absolute: the clock today, the
+  below it (owner decision: timestamps quiet, in the action rows; `src/web/ui/Time.tsx`, absolute: the clock today, the
   date before it on other days, the full moment as tooltip; no "n minutes ago", which would need a ticking clock).
   Not done: "Answered: …" under an answered subagent question (no data links a `team` question to the main agent's
   later `subagent send`). Test: `ui-incoming.test.ts`.
@@ -2201,7 +2201,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   app's `public/` files, the bundle manifest and files from the current or briefly retained bundle generations
   (`src/hosts/web.ts`); other web-host paths are 403. Authorized plugin routes retain their own guest permissions.
   Raw filesystem source paths are never served directly; bundle source maps are available as bundle files. `/chord`
-  sockets (`src/hosts/socket-limits.ts`): frames up to 1 MiB (Chord's part limit too), no limit on calls in progress (owner decision:
+  sockets (`src/hosts/server/socket-limits.ts`): frames up to 1 MiB (Chord's part limit too), no limit on calls in progress (owner decision:
   Chord v2 has none), more than 4 MiB unsent output beyond the frame being sent
   terminates it, socket errors never crash the server. Terminal sockets keep their own 1 MiB frames and 8 MiB
   backlog. A provider login belongs to the owner principal that started it: only it sees, answers, cancels or
@@ -2209,7 +2209,7 @@ call, hold, method, relay and activation; nothing is measured or walked for it. 
   cannot.
 - **Reuse** of apps/mobile: none. Adapted implementations live beside their plugins; shared backend helpers live
   in `src/runtime`, shared browser code in `src/web`. p2 is an independent npm workspace with pinned dependencies.
-  `src/web/style.css` is a copy of mobile's stylesheet; terminal and environment styles live beside their plugins.
+  `src/web/app/style.css` is a copy of mobile's stylesheet; terminal and environment styles live beside their plugins.
   Web tests verify guest access to bundle files and rejection of raw backend, mobile and private-data paths.
 - **Nycode Mobile UI parity:** the web UI copies Nycode Mobile's components, markup and styles; native Chord
   locators/references, leases, permission checks and byte channels replace mobile's transport (no mobile imports, no

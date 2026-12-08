@@ -7,13 +7,13 @@
  * Nycode) mostra na linha de tools as chaves que marca em `absorbed` (o 📋 do plano) e o footer as omite.
  * `folded` (set by the HUD while its widget is folded): the footer then shows nothing.
  * Os status são separados por " · " em dim.
- * Espelha dist/modes/interactive/components/footer.js do upstream 1.5.2; custo e contexto seguem em /session e no HUD.
+ * Espelha dist/modes/interactive/components/input-area/footer.js do upstream 1.5.2; custo e contexto seguem em /session e no HUD.
  */
 import { truncateToWidth } from "@nycode/tui";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
-import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
 import { movimento, noColor } from "../_shared/ui/a11y.ts";
-import { assinarQuadro } from "../ui-visual/motion/motion.ts";
+import { assinarQuadro } from "../transcript-rendering/motion/motion.ts";
 import { statsLine } from "./stats.ts";
 
 const rgbDe = (ansi: string | undefined) =>
@@ -23,7 +23,7 @@ const rgbDe = (ansi: string | undefined) =>
 		.map(Number);
 type TemaRgb = { fg(c: string, t: string): string; getFgAnsi?(c: string): string; getBgAnsi?(c: string): string };
 /** Separador quase invisível: borderMuted misturado 90% ao customMessageBg; sem RGB no tema, borderMuted. */
-export function fraca(theme: TemaRgb, s: string): string {
+function fraca(theme: TemaRgb, s: string): string {
 	if (noColor()) return theme.fg("borderMuted", s);
 	try {
 		const a = rgbDe(theme.getFgAnsi?.("borderMuted")),
@@ -55,13 +55,14 @@ const hsl = (h: number): string => {
 	};
 	return `${f(0)};${f(8)};${f(4)}`;
 };
-export const arcoIris = (texto: string, fase: number, semCor = false): string =>
+const arcoIris = (texto: string, fase: number, semCor = false): string =>
 	semCor
 		? texto
 		: [...texto].map((ch, i, a) => `\x1b[38;2;${hsl((((i / a.length - fase) % 1) + 1) % 1)}m${ch}`).join("");
 
 /** Embrulha o render dos widgets abaixo do editor (tui.children[5]): tira a linha vazia do topo e, enquanto houver `(max)` na
  * tela, o relógio único redesenha. */
+// `any[]`: positional reach into the TUI's internal widget tree to monkeypatch a render method; no exported type
 function arcoNoHud(tui: { children?: any[]; requestRender?: () => void }): void {
 	const wb = tui?.children?.[5];
 	if (!wb || typeof wb.render !== "function" || wb[EMBRULHO]) return;
@@ -70,7 +71,7 @@ function arcoNoHud(tui: { children?: any[]; requestRender?: () => void }): void 
 		ativo = false,
 		nosso = false;
 	wb[EMBRULHO] = true;
-	// Editor mais perto das abas: as abas do Nycode (fleet-ui/chrome.ts) abrem com uma linha vazia; ela sai.
+	// Editor mais perto das abas: as abas do Nycode (fleet-ui/style/chrome.ts) abrem com uma linha vazia; ela sai.
 	const semVazia = (ls: string[]): string[] => (ls[0] === "" ? ls.slice(1) : ls);
 	wb.render = (w: number): string[] =>
 		semVazia(orig(w)).map((l: string) => {

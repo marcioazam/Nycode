@@ -24,7 +24,7 @@ export const HISTORY_READ = "history_read";
 export const HISTORY_HANDOFF = "history_handoff";
 
 /** At most this much text per `history_read` call (about 12k tokens); later entries are cut. */
-export const READ_BUDGET = 50_000;
+const READ_BUDGET = 50_000;
 /** A rendered entry's text in a card's list. */
 const PREVIEW = 200;
 
@@ -39,7 +39,7 @@ export type HistorySearch = (
 	context: Context,
 ) => Promise<HistoryHits>;
 
-export type HistoryRole = "user" | "assistant" | "marker";
+type HistoryRole = "user" | "assistant" | "marker";
 /** An entry as the history tools show it. */
 export type HistoryEntry = { entry: number; role: HistoryRole; author?: string; text: string };
 

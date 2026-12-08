@@ -1,8 +1,8 @@
 # History tools for p2: spec
 
-Status: **approved by the owner** (built: plugins/history, plugins/search history methods; test/p2/history-tools.test.ts). Lets an agent find and re-read its own conversation's earlier entries
+Status: **approved by the owner** (built: plugins/history, plugins/search history methods; test/p2/history/history-tools.test.ts). Lets an agent find and re-read its own conversation's earlier entries
 after a compaction or a handoff, and hand off deliberately. Based on the evaluation of
-https://github.com/earendil-works/pi-history (commit `c26efb1`): its interface is borrowed, not its code (it is a
+<https://github.com/earendil-works/pi-history> (commit `c26efb1`): its interface is borrowed, not its code (it is a
 coding-agent extension over `sessionManager.getBranch()`, with a `slice(-0)` bug and synchronous unbounded regex).
 
 ## 1. Why it works in p2
@@ -85,7 +85,7 @@ All three are registered by a new plugin `plugins/history/` (worker facet) as on
 - **Guests:** search and read return only what a viewer of the conversation can already see in its transcript, so they
   are allowed in guest-initiated turns. `history_handoff` is allowed in every turn (the agent decides; nothing is lost,
   history stays readable).
-- **Subagents:** add `history_search` and `history_read` to the subagents' tool selection (`plugins/subagents/tools.ts`)
+- **Subagents:** add `history_search` and `history_read` to the subagents' tool selection (`plugins/subagents/children/tools.ts`)
   and to one-shot agents (read-only); `history_handoff` for subagents only (a one-shot agent does not hand off).
 - **Prompt section** (short): "After a compaction or handoff, earlier details are not in your context but still
   stored. Search with history_search, then read only what you need with history_read (mode tail for what came right
@@ -123,7 +123,7 @@ On the web each call is a step of its turn's activity (`src/web/activity/`: its 
 | --- | --- | --- |
 | `plugins/history/` (worker facet, three tools, prompt section) | 3 | 350–500 |
 | search plugin: worker query method and SQL bounds | 2 | 100–150 |
-| web cards (`src/web/Chat.tsx`) | 1 | 100–150 |
+| web cards (`src/web/chat/Chat.tsx`) | 1 | 100–150 |
 | TUI cards (`plugins/history/tui.ts`) | 1 | 80–120 |
 | subagent tool selections | 1 | ~10 |
 | total | ~8 | ~650–950 |

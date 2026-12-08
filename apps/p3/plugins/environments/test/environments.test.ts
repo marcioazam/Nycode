@@ -27,8 +27,8 @@ import { ThingHarnessParts } from "../../things/contract.worker.ts";
 import thingsServer from "../../things/server.ts";
 import { MachineHosts, reachMachine } from "../contract.server.ts";
 import { MACHINE_KIND } from "../contract.ts";
-import { Machine, MachineKind } from "../kind.ts";
-import { MachinesStore } from "../store.ts";
+import { Machine, MachineKind } from "../machine/kind.ts";
+import { MachinesStore } from "../machine/store.ts";
 import { fakeMachine, fakeType } from "./fake-machine.ts";
 import { seeded } from "./seeded.ts";
 

@@ -8,7 +8,7 @@
 // `.sidebar-section.headless`, inside `.sidebar-nav[data-drag]`.
 import { type CommandTarget, openCommandMenu } from "@p2/app/v1/web";
 import { useEffect, useRef } from "react";
-import { projectTarget } from "../project-commands.tsx";
+import { projectTarget } from "../ui/project-commands.tsx";
 
 /** What a drop does: a session to a project (null: to none), or a project before another one (null: to the end). */
 export type DropActions = {

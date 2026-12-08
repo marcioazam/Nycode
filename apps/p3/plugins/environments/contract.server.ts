@@ -11,7 +11,7 @@
 import { type Context, defineRegistry, forbidden, type MessageData, type Schema, type TableItem } from "@nycode/p3/v1";
 import type { ExecutionEnv, FileError, Result } from "@nycode/p3/v1/server";
 import type { Caller } from "../things/contract.ts";
-import { messages } from "./messages.ts";
+import { messages } from "./catalog/messages.ts";
 
 /**
  * How a terminal starts: its folder, its size, and where its output goes (raw bytes, in order; each array is handed

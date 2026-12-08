@@ -32,7 +32,7 @@ import { Extensions, harnessOf, isTopLevel, mainConversation } from "@p2/app/v1/
 import { Conversation } from "../chat/contract.ts";
 import { Attachments } from "../files/contract.ts";
 import { offeredBy } from "../send-file/contract.ts";
-import { mirrorLock } from "../sessions/lock-worker.ts";
+import { mirrorLock } from "../sessions/catalog/lock-worker.ts";
 import { Subagents } from "../subagents/contract.worker.ts";
 import { DISCORD_BATCH, DiscordIngress } from "./contract.ts";
 
@@ -292,7 +292,7 @@ async function download(
 	);
 	if (begun.kind === "exists") return file.key;
 	try {
-		const response = await fetch(file.url, { signal: ctx.abortSignal });
+		const response = await fetch(file.url, ctx.abortSignal === undefined ? {} : { signal: ctx.abortSignal });
 		if (!response.ok || !response.body) throw new Error(`Download failed: ${response.status}`);
 		let offset = 0;
 		// The parts of the next upload chunk, joined once it is full, so each byte is copied once.

@@ -8,23 +8,23 @@
  * memories through the memory tool (save / read / delete / list).
  */
 
-import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { Type } from "typebox";
+import { isBareMode } from "../../cli/args/bare-mode.ts";
 import { getAgentDir } from "../../config.ts";
 import { StringEnum } from "../../core/extensions/nycode-ai-extension-view.ts";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
 import { scanBlockMessage, scanMemoryContent } from "../../core/memory/content-scanner.ts";
 import { redactPrivate, sectionOf } from "../../core/memory/fts-index.ts";
 import { readStanding, STANDING_FILE, standingCommand, standingPromptText } from "../../core/memory/standing.ts";
-import { SettingsManager } from "../../core/settings-manager.ts";
-import { experimentalEnabled } from "../../core/settings-nycode.ts";
-import { withOrderedFileMutationQueues } from "../../core/tools/file-mutation-queue.ts";
-import { isBareMode } from "../../utils/bare-mode.ts";
-import { escapeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
+import { SettingsManager } from "../../core/settings/settings-manager.ts";
+import { experimentalEnabled } from "../../core/settings/settings-nycode.ts";
+import { withOrderedFileMutationQueues } from "../../core/tools/file-mutation/file-mutation-queue.ts";
+import { spawnProcess } from "../../process/child-process.ts";
+import { escapeSystemReminderTags } from "../../text/sanitize-invisible.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 import { isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
 import { repoRoot } from "../_shared/project/project-root.ts";
@@ -69,7 +69,7 @@ function normalizeCwd(cwd: string): string {
 /** Readable dashed path plus a short digest of the real path. The digest is what makes
  * the slug injective: every separator becomes a dash, so /a/b, /a-b and \a\b share a
  * dashed form and would otherwise share one store. */
-export function projectSlug(cwd: string): string {
+function projectSlug(cwd: string): string {
 	const normalized = normalizeCwd(cwd);
 	const readable = normalized.replace(/[/\\]/g, "-").replace(/^-+/, "-");
 	const digest = createHash("sha256").update(normalized).digest("hex").slice(0, 8);
@@ -122,10 +122,10 @@ export function autoMemoryEnabled(setting: unknown, env: NodeJS.ProcessEnv): boo
 /** Set or replace the ISO 8601 `modified:` field inside a memory's YAML frontmatter.
  * Files without frontmatter are returned untouched: Claude never adds frontmatter to
  * a file that has none. */
-export function stampModified(content: string, iso: string): string {
+function stampModified(content: string, iso: string): string {
 	const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
 	if (!match) return content;
-	const inner = match[1];
+	const inner = match[1] ?? "";
 	const rest = content.slice(match[0].length);
 	const withoutModified = inner
 		.split("\n")
@@ -166,7 +166,7 @@ const sanitizeMemoryText = (text: string): string =>
 /** The index content that actually loads: YAML frontmatter and block-level HTML
  * comments are stripped, so they neither show in the prompt nor count toward the
  * 200-line / 25KB read limits, matching Claude Code. */
-export function stripNonLoaded(text: string): string {
+function stripNonLoaded(text: string): string {
 	return removeComments(text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, ""));
 }
 
@@ -174,7 +174,7 @@ export function stripNonLoaded(text: string): string {
  * formats can orphan a user's memories on upgrade: the released digest-of-cwd slug
  * (before the store was anchored on the repository root, so a subdirectory session
  * resolved to a different dir), and the pre-digest slug. Newest format first. */
-export function migrateLegacyStore(cwd: string): void {
+function migrateLegacyStore(cwd: string): void {
 	const current = memoryDir(cwd);
 	if (fs.existsSync(current)) return;
 	const base = path.join(getAgentDir(), "memory");
@@ -194,21 +194,6 @@ export function migrateLegacyStore(cwd: string): void {
 		}
 		return;
 	}
-}
-
-/** Whether adding this memory would push the index past what a session can load.
- * Claude reports an explicit error instead of silently writing a memory that will
- * never be seen; replacing an existing entry is not growth. */
-export function indexWouldOverflow(index: string, name: string, description: string): boolean {
-	// Editing an entry that already exists is always allowed: it adds no entry, and
-	// refusing it would strand a user whose index is already at the bound with no way
-	// to revise their way back under it. An over-long description is bounded anyway,
-	// since the injected index is capped at read time.
-	const isUpdate = index.split("\n").some((entry) => entry.startsWith(entryPrefix(name)));
-	if (isUpdate) return false;
-	// Only the loaded content counts: frontmatter and comments are stripped first.
-	const next = stripNonLoaded(upsertIndexLine(index, name, description));
-	return indexLines(next).length > INDEX_MAX_LINES || Buffer.byteLength(next, "utf-8") > INDEX_MAX_BYTES;
 }
 
 /** Where the index stands against the read limits, measured on the loaded content
@@ -360,16 +345,16 @@ export function slugifyName(name: string): string {
 const entryPrefix = (name: string): string => `- [${name}](${name}.md):`;
 
 /** Add or replace this memory's line in the index, keyed by its markdown link target. */
-export function upsertIndexLine(index: string, name: string, description: string): string {
+function upsertIndexLine(index: string, name: string, description: string): string {
 	// One line per memory: a newline in the description would break line-based matching.
 	const line = `${entryPrefix(name)} ${description.replace(/\s+/g, " ").trim()}`;
 	const lines = index.split("\n").filter((l) => l.trim().length > 0 && !l.startsWith(entryPrefix(name)));
-	if (lines.length === 0 || !lines[0].startsWith("#")) lines.unshift("# Memory index");
+	if (!lines[0]?.startsWith("#")) lines.unshift("# Memory index");
 	lines.push(line);
 	return `${lines.join("\n")}\n`;
 }
 
-export function removeIndexLine(index: string, name: string): string {
+function removeIndexLine(index: string, name: string): string {
 	const lines = index.split("\n").filter((l) => l.trim().length > 0 && !l.startsWith(entryPrefix(name)));
 	return lines.length > 0 ? `${lines.join("\n")}\n` : "";
 }
@@ -441,7 +426,7 @@ export function readMemorySettings(
  * An absent file starts from an empty object so the toggle still lands. A file that is
  * PRESENT but unparseable is refused, not overwritten: clobbering it would destroy the
  * user's hooks, env and permissions config. The caller surfaces the returned failure. */
-export function setAutoMemoryEnabledSetting(value: boolean): { ok: true } | { ok: false; error: string } {
+function setAutoMemoryEnabledSetting(value: boolean): { ok: true } | { ok: false; error: string } {
 	const dir = userConfigDir();
 	const file = path.join(dir, "settings.json");
 	let current: Record<string, unknown> = {};
@@ -604,7 +589,13 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 				// Memory is injected into every later session: hidden characters, injection and secrets never reach disk.
 				const blocked = scanBlockMessage(scanMemoryContent(`${name}\n${params.description}\n${params.content}`));
 				if (blocked) throw new Error(blocked);
-				return saveAction(indexPath, name, params.description, params.content && redactPrivate(params.content));
+				// <private> never reaches disk (B-08) — in the index line (description) as in the note itself.
+				return saveAction(
+					indexPath,
+					name,
+					params.description && redactPrivate(params.description),
+					params.content && redactPrivate(params.content),
+				);
 			}
 
 			if (params.action === "read") {
@@ -737,6 +728,23 @@ function pickerEntry({ label, file }: { label: string; file: string }): string {
 	return `${label}: ${file}`;
 }
 
+// Windows editor words split on whitespace outside double quotes; backslashes are literal (unlike POSIX shlex).
+function windowsEditorCommandWords(command: string): string[] {
+	const words: string[] = [];
+	let word = "";
+	let inQuotes = false;
+	for (const ch of command) {
+		if (ch === '"') inQuotes = !inQuotes;
+		else if (!inQuotes && /\s/.test(ch) && word !== "") {
+			words.push(word);
+			word = "";
+		} else if (inQuotes || !/\s/.test(ch)) word += ch;
+	}
+	if (inQuotes) return command.split(" ");
+	if (word !== "") words.push(word);
+	return words;
+}
+
 /**
  * /memory edit: open a memory file in the user's editor, as Claude does. The editor gets the
  * terminal (Nycode's TUI stopped and restarted around it, as Nycode's own external editor does) and
@@ -771,11 +779,10 @@ async function editMemoryFile(ctx: ExtensionCommandContext, store: string): Prom
 			tui.requestRender(true);
 			done(exit);
 		};
-		const [editor, ...editorArgs] = command.split(" ");
-		// nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true -- the editor comes from the user's own $VISUAL/$EDITOR; the shell is only used on win32, as in modes/interactive/external-editor.ts
-		const child = spawn(editor, [...editorArgs, picked.file], {
+		const words = process.platform === "win32" ? windowsEditorCommandWords(command) : command.split(" ");
+		const [editor = "", ...editorArgs] = words;
+		const child = spawnProcess(editor, [...editorArgs, picked.file], {
 			stdio: "inherit",
-			shell: process.platform === "win32",
 		});
 		child.on("error", () => finish(null));
 		child.on("close", (exit) => finish(exit));

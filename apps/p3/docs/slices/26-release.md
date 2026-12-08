@@ -28,9 +28,9 @@ features in this area and what p3 does with each:
 | data migrations (`migrate-*.ts`) | none: p3 starts empty |
 
 **coding-agent** is the model for packaging (read for this brief: `packages/coding-agent/package.json`,
-`scripts/build-coding-agent-bundle.mjs`, `scripts/package-files.mjs`, `scripts/local-release.mjs` with
+`scripts/build/build-coding-agent-bundle.mjs`, `scripts/package-files.mjs`, `scripts/release/local-release.mjs` with
 `package-artifacts.mjs`, `local-package-install.mjs` and `npm-command.mjs`, `.nycode/skills/release.md`,
-`scripts/generate-coding-agent-install-lock.mjs`). What p3 takes from it, and what not:
+`scripts/package-artifacts/generate-coding-agent-install-lock.mjs`). What p3 takes from it, and what not:
 
 | coding-agent | p3 |
 | --- | --- |
@@ -126,7 +126,7 @@ dependency; no lifecycle scripts run at install (`--ignore-scripts`; esbuild wor
 
 No shorthand: plugins import `@nycode/p3/v1`, `/v1/server`, `/v1/worker`. The workspace package
 `apps/p3/package.json` is renamed from `@p3/app` to `@nycode/p3`; every import (base code, the sessions
-plugin, tests, the bench, the test plugins written as text), the module map `API` in `src/app.ts`, and the docs
+plugin, tests, the bench, the test plugins written as text), the module map `API` in `src/api/app.ts`, and the docs
 change with it.
 
 **The shipped manifest is the workspace package's own** (decided here; it replaces decision B's generated one). The
@@ -135,22 +135,22 @@ says the same in development and in the release, as Chord's and coding-agent's d
 
 ```json
 {
-	"name": "@nycode/p3",
-	"version": "0.0.1",
-	"private": true,
-	"type": "module",
-	"bin": { "p3": "dist/p3.js" },
-	"exports": {
-		"./v1": { "source": "./src/api/v1/index.ts", "types": "./dist/api/v1/index.d.ts", "import": "./dist/api/v1/index.js" },
-		"./v1/server": { "source": "./src/api/v1/server.ts", "types": "./dist/api/v1/server.d.ts", "import": "./dist/api/v1/server.js" },
-		"./v1/worker": { "source": "./src/api/v1/worker.ts", "types": "./dist/api/v1/worker.d.ts", "import": "./dist/api/v1/worker.js" }
-	},
-	"files": ["dist", "plugins", "!plugins/**/*.test.ts", "src/api", "src/kit/forward.ts", "src/kit/contribute.ts", "src/kit/info.ts", "src/principals.ts", "README.md"],
-	"engines": { "node": ">=24.4.0" },
-	"dependencies": {
-		"@nycode/chord": "1.5.2", "@nycode/schema": "1.5.2", "@nycode/telemetry": "1.5.2",
-		"esbuild": "0.28.2"
-	}
+ "name": "@nycode/p3",
+ "version": "0.0.1",
+ "private": true,
+ "type": "module",
+ "bin": { "p3": "dist/p3.js" },
+ "exports": {
+  "./v1": { "source": "./src/api/v1/index.ts", "types": "./dist/api/v1/index.d.ts", "import": "./dist/api/v1/index.js" },
+  "./v1/server": { "source": "./src/api/v1/server.ts", "types": "./dist/api/v1/server.d.ts", "import": "./dist/api/v1/server.js" },
+  "./v1/worker": { "source": "./src/api/v1/worker.ts", "types": "./dist/api/v1/worker.d.ts", "import": "./dist/api/v1/worker.js" }
+ },
+ "files": ["dist", "plugins", "!plugins/**/*.test.ts", "src/api", "src/kit/forward.ts", "src/kit/contribute.ts", "src/kit/info.ts", "src/principals.ts", "README.md"],
+ "engines": { "node": ">=24.4.0" },
+ "dependencies": {
+  "@nycode/chord": "1.5.2", "@nycode/schema": "1.5.2", "@nycode/telemetry": "1.5.2",
+  "esbuild": "0.28.2"
+ }
 }
 ```
 
@@ -204,7 +204,7 @@ reference to 'Method' from '../../../../node_modules/@nycode/chord/src/contracts
 ```
 
 The cause is not the workspace symlink. Chord declares the types `Method` (what `method(...)` returns) and
-`LiteralsSchema` (what `oneOf(...)` returns) in `src/contracts/schema.ts` and exports neither from its entry point.
+`LiteralsSchema` (what `oneOf(...)` returns) in `src/contracts/schema/constructors.ts` and exports neither from its entry point.
 A contract's type is inferred and contains them, so TypeScript cannot write that type down by any import a consumer
 could use. A third-party plugin that emits declarations would hit the same error in an install (not yet tried
 there; the acceptance test turns declarations on to see it); today's API modules pass only because none of them
@@ -314,7 +314,7 @@ file) **and the process exists** (`kill(pid, 0)`).
   so with one name the second Nycode's sign-in would replace the first's.
 - **Locks cannot collide across data directories, checked:** p3's lock names contain the data directory's real path
   (`p3-server:<dataDir>`, `p3-worker:<dataDir>:<address>`), and Chord's `processLock` hashes the whole name (SHA-256,
-  128 bits of it) into the abstract socket's name (`packages/chord/src/node/workers/lock.ts`). Two data directories
+  128 bits of it) into the abstract socket's name (`packages/chord/src/node/workers/coordination/lock.ts`). Two data directories
   are two names. **No Chord change.**
 - Everything else is per data directory already: the store, the cookie secret, the owner token file, the workers'
   directories, the worker base and the compile cache.
@@ -432,9 +432,9 @@ workers component takes `dist/worker.js` as its entry.
   exists is resolved through links, so a link to the repository's parent is refused too). It writes a marker file,
   `.p3-release`, into its output; a directory that is not empty and has no marker is never touched, and `--force`
   removes only what a run makes there (`.p3-release`, `tarballs/`, `install/`, `p3`); without `--force` a previous
-  release is refused. This is stricter than `scripts/package-artifacts.mjs` (which removes the whole directory with
+  release is refused. This is stricter than `scripts/package-artifacts/package-artifacts.mjs` (which removes the whole directory with
   `--force` and allows `.artifacts/` inside the repository): p3's release must be outside the repository, and nothing
-  the script did not make is removed. `test/release-local.test.ts`, 4 tests, with the reviewers' paths.
+  the script did not make is removed. `test/build/release-local.test.ts`, 4 tests, with the reviewers' paths.
 - **The launcher's warning filter (Sol, Astra).** It no longer replaces Node's printer: it wraps
   `process.emitWarning` and drops only warnings of type `ExperimentalWarning`; every other one goes Node's way (the
   listeners others added stay, `--no-warnings`, `--redirect-warnings` and the warning codes work). The release test
@@ -581,7 +581,7 @@ workers component takes `dist/worker.js` as its entry.
 
 - **The rename.** `apps/p3/package.json` is `@nycode/p3` and is the shipped manifest, as section 1 shows it
   (`bin`, `exports` with `source`, `types` and `import`, `files`, the four dependencies pinned); the sessions plugin is
-  `@nycode/p3-sessions`. Every import, the module map `API` in `src/app.ts` and the docs changed with it
+  `@nycode/p3-sessions`. Every import, the module map `API` in `src/api/app.ts` and the docs changed with it
   (slice 1's walkthrough is left as it was, the record of slice 1). The staging directory and the generated manifest
   are gone: the build writes `apps/p3/dist/` (ignored by git) and `npm pack` runs in `apps/p3`.
 - **The lockfile:** the workspace's entry renamed, with esbuild 0.28.2 as its dependency and its `bin`; the link
@@ -809,7 +809,7 @@ restored in a copy for the comparison); "settled" is after 40 s (V8's memory red
   `--allow-net` refuses a TCP connection (`ERR_ACCESS_DENIED`; `--allow-net` came with Node 25.0.0), and `npm test`
   passes on it. Chord's terminal sandbox (slice 27) asks for 26.5.1 (`requireSandboxNode`): that release fixed
   permission-model CVEs (CVE-2026-58043 "avoid granting radix split nodes", High; two Low), which slice 27 has to weigh.
-  `test/install.test.ts` checks that the Node that runs the tests lists and accepts every flag; the launched and release
+  `test/command/install.test.ts` checks that the Node that runs the tests lists and accepts every flag; the launched and release
   tests check the worker's command line flag by flag. `src/minimum-node.ts` refuses an older Node with one line and exit
   1 (`p3: needs Node 26.3.1 or newer; this is Node …`); its version is `package.json`'s `engines`. (Before 2026-11-18:
   Node 24.4.0, each flag checked on 24.4.1 and 26.11.1, the release tests run on both; the memory test's numbers for

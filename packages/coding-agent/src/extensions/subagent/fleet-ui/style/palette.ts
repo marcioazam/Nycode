@@ -41,18 +41,21 @@ export const spinnerAt = (now: number): number => Math.floor(now / SPINNER_MS) %
 
 /** Valid `#rrggbb` entries of the config's `colors`; anything else is ignored. */
 export function parseColors(text: string): Colors {
-	const out: Colors = {};
+	const out: [string, Colors[string]][] = [];
 	try {
-		const colors = (JSON.parse(text) as { colors?: Record<string, unknown> } | null)?.colors;
-		if (!colors || typeof colors !== "object") return out;
+		const parsed: unknown = JSON.parse(text);
+		if (!parsed || typeof parsed !== "object" || !("colors" in parsed)) return {};
+		const colors = parsed.colors;
+		if (!colors || typeof colors !== "object") return {};
 		for (const [key, value] of Object.entries(colors)) {
 			const m = typeof value === "string" ? /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(value) : null;
-			if (m) out[key] = [parseInt(m[1]!, 16), parseInt(m[2]!, 16), parseInt(m[3]!, 16)];
+			if (m?.[1] && m[2] && m[3]) out.push([key, [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)]]);
 		}
 	} catch {
 		// missing or invalid config: no HUD colors
 	}
-	return out;
+	// fromEntries defines own properties: a "__proto__" name stays a color instead of replacing the prototype.
+	return Object.fromEntries(out);
 }
 
 let cached: Colors | undefined;

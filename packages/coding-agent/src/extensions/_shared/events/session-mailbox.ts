@@ -20,7 +20,7 @@ import type { ExtensionAPI } from "../../../core/extensions/types.ts";
 import { sharedSlot } from "../seams/shared-slot.ts";
 
 /** Delivers on `nycode`; `startsTurn` is false until the current session has had a turn. */
-export type Delivery = (nycode: ExtensionAPI, startsTurn: boolean) => void;
+type Delivery = (nycode: ExtensionAPI, startsTurn: boolean) => void;
 
 interface Box {
 	current: ExtensionAPI | undefined;

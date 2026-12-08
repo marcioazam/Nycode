@@ -21,10 +21,11 @@ import {
 	type Who,
 } from "./case.ts";
 import { contractsOf } from "./plugins.ts";
-import { type Failure, run } from "./runner.ts";
+import type { Failure } from "./run-state.ts";
+import { run } from "./runner.ts";
 
 /** A seeded generator of numbers in [0, 1) (mulberry32). */
-export function random(seed: number): () => number {
+function random(seed: number): () => number {
 	let state = seed >>> 0;
 	return () => {
 		state = (state + 0x6d2b79f5) >>> 0;
@@ -248,7 +249,7 @@ export function generate(seed: number, count: number, limits: Limits): Case {
  * the grantable members it added and may rename, split, remove (when what it gives stays given) or change (move a
  * member to another tick) ticks, so whether a member is given never changes (D153 Q2).
  */
-export function generateTicks(rand: () => number, spec: Case): TickEdit[][] {
+function generateTicks(rand: () => number, spec: Case): TickEdit[][] {
 	const pick = <T>(list: readonly T[]): T => list[Math.floor(rand() * list.length)]!;
 	const chance = (p: number) => rand() < p;
 	let fresh = 0;
@@ -344,7 +345,7 @@ export function generateTicks(rand: () => number, spec: Case): TickEdit[][] {
 }
 
 /** The keyed contract's history: one or two keyed members and plain ones, up to `limits.versions` versions. */
-export function generateKeyed(rand: () => number, limits: Limits): KeyedCase {
+function generateKeyed(rand: () => number, limits: Limits): KeyedCase {
 	const members = ["k0", "k1", "t0", "t1"].filter((_, index) => index === 0 || rand() < 0.6);
 	const versions: Edit[][] = [
 		members
@@ -408,7 +409,7 @@ export async function shrink(spec: Case, failure: Failure, seed: number): Promis
 }
 
 /** `spec` with only the accepted versions and choices its providers can use (what shrinking leaves over). */
-export function tidy(spec: Case): Case {
+function tidy(spec: Case): Case {
 	const steps = spec.steps.map((step): Step => {
 		if (step.kind !== "serve") return step;
 		const versions = step.accepts.versions.filter((version) => version < step.version);
@@ -427,7 +428,7 @@ export function tidy(spec: Case): Case {
 }
 
 /** `spec` without step `index`; a hold's consumer goes with all its steps. */
-export function withoutStep(spec: Case, index: number): Case {
+function withoutStep(spec: Case, index: number): Case {
 	const step = spec.steps[index]!;
 	if (step.kind === "hold" || step.kind === "khold")
 		return { ...spec, steps: spec.steps.filter((other) => idOf(other) !== step.id) };
@@ -435,7 +436,7 @@ export function withoutStep(spec: Case, index: number): Case {
 }
 
 /** The consumer a step names, if any. */
-export function idOf(step: Step): number | undefined {
+function idOf(step: Step): number | undefined {
 	switch (step.kind) {
 		case "hold":
 		case "release":
@@ -449,7 +450,7 @@ export function idOf(step: Step): number | undefined {
 }
 
 /** `spec` without member `name`: its edits, grants and value steps. */
-export function withoutMember(spec: Case, name: string): Case {
+function withoutMember(spec: Case, name: string): Case {
 	const steps = spec.steps.flatMap((step): Step[] => {
 		if (step.kind === "value" || step.kind === "kput") return step.member === name ? [] : [step];
 		if (step.kind === "decide" && step.decision.kind === "allow")
@@ -476,7 +477,7 @@ export function withoutMember(spec: Case, name: string): Case {
 }
 
 /** `spec` without version `version` (2 or later): its edits merged into nothing, later versions renumbered. */
-export function withoutVersion(spec: Case, version: number): Case | undefined {
+function withoutVersion(spec: Case, version: number): Case | undefined {
 	const renumber = (v: number) => (v >= version ? v - 1 : v);
 	const versions = spec.versions.filter((_, index) => index !== version - 1);
 	const ticks = spec.ticks.filter((_, index) => index !== version - 1);
@@ -537,9 +538,9 @@ export function describeCase(spec: Case): string {
 	return lines.join("\n");
 }
 
-export const SCHEMA_NAMES = ["str", "{v}", "[str]"];
+const SCHEMA_NAMES = ["str", "{v}", "[str]"];
 
-export function describeStep(step: Step): string {
+function describeStep(step: Step): string {
 	const accepting = (accepts: AcceptsSpec) => {
 		const choices = Object.entries(accepts.choices).map(([key, choice]) => `${key} ${choice}`);
 		return `accepting [${accepts.versions}]${choices.length > 0 ? ` (${choices.join(", ")})` : ""}`;

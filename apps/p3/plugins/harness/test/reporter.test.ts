@@ -9,8 +9,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@nycode/p3/v1";
-import { SUBAGENT_TASKS } from "../reporter.ts";
 import { Subagents } from "../roster.ts";
+import { SUBAGENT_TASKS } from "../subagents/reporter.ts";
 
 /** The reporter task's phase `name`, as the scheduler calls it. */
 function phase(name: "deliver" | "withdraw") {

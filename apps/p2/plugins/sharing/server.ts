@@ -53,7 +53,7 @@ import {
 	peopleOf,
 	ShareStore,
 	sortedLinks,
-} from "./store.ts";
+} from "./links/store.ts";
 
 /** Registers the join routes, the guest cookie and Radius authenticators, and guest session access. */
 

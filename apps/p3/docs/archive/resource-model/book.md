@@ -849,7 +849,7 @@ host.serve(HarnessHost, (_params, self) => {
 		return list.entries.some((e) => sameResource(e.resource, resource) && (e.until === null || e.until > now));
 	};
 
-	// Durable's registry, built as p2's durableRegistry (apps/p2/src/runtime/durable.ts) with `allowed` in place of
+	// Durable's registry, built as p2's durableRegistry (apps/p2/src/runtime/harness/durable.ts) with `allowed` in place of
 	// switches: rebuilt when the extensions or the list change, and every tool's execute wrapped so a call is refused
 	// when `allowed` turns false mid-phase (captured code-mode tools, nested calls included).
 	const registry = self.open((ctx) => durableRegistry(extensions, resources.list, allowed, ctx), closeRegistry);
@@ -1465,3 +1465,6 @@ and Sol's review of the second edition carry over: withdrawal by revision, lock-
 admin baseline for company resources, per-call admission, doors that are not tools, `null` locations, per-action
 expiry for conversation access, the calling conversation on MCP calls, revision-captured model pushes, typed session
 operations, actor as data on local calls, the default policy as its own plugin.
+
+<!-- markdownlint-configure-file {"MD010": {"code_blocks": false}, "MD025": false} -->
+<!-- Lint exceptions above: code samples copy tab-indented (Biome) sources; each chapter or part is a top-level heading. -->

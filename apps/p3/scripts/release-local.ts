@@ -12,7 +12,7 @@ import { execFileSync } from "node:child_process";
 import { chmod, copyFile, mkdir, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
-import { terminalDaemon } from "../src/api/v1/terminal-daemon.ts";
+import { terminalDaemon } from "../src/api/v1/terminal/terminal-daemon.ts";
 import { buildRelease, P3, REPOSITORY, type WorkspacePackage, workspacePackage } from "./build-release.ts";
 
 const USAGE = `Usage: npm run release:p3:local -- --out <dir> [--force] [--skip-test] [--bench]

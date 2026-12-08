@@ -8,6 +8,7 @@
 import { type TUnsafe, Type } from "typebox";
 
 export * from "@nycode/ai/compat";
+/** @public intentional re-exports of the extensions' type surface, documented in docs/extensions.md */
 export type { Static, TSchema } from "typebox";
 export { Type };
 

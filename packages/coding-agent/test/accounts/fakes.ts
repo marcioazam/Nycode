@@ -13,9 +13,9 @@ import {
 	type TranscriptContext,
 } from "@nycode/ai";
 import type { ExtensionAPI, ExtensionContext } from "../../src/core/extensions/types.ts";
-import type { ModelRegistry } from "../../src/core/model-registry.ts";
-import type { AuthStatus } from "../../src/core/provider-composer.ts";
-import { VIRTUAL_MODEL_API } from "../../src/core/virtual-models.ts";
+import type { ModelRegistry } from "../../src/core/models/model-registry.ts";
+import { VIRTUAL_MODEL_API } from "../../src/core/models/virtual-models.ts";
+import type { AuthStatus } from "../../src/core/providers/provider-composer.ts";
 import type { POOL_ACCOUNT, PoolAssistantMessage } from "../../src/extensions/accounts/pool.ts";
 
 export function makeTranscriptContext(messages: Message[] = []): TranscriptContext {
@@ -78,11 +78,11 @@ export function makeAssistantMessage(
 }
 
 export type BaseProviderSeen = {
-	loginOptions?: LoginOptions;
-	filterProvider?: string;
-	model?: Model<Api>;
-	context?: TranscriptContext;
-	options?: StreamOptions;
+	loginOptions?: LoginOptions | undefined;
+	filterProvider?: string | undefined;
+	model?: Model<Api> | undefined;
+	context?: TranscriptContext | undefined;
+	options?: StreamOptions | undefined;
 };
 
 export function makeBaseProvider(
@@ -184,7 +184,7 @@ export function makeAuthContext(envMap: Record<string, string | undefined> = {},
 	};
 }
 
-export type RegisteredFakeCommand = {
+type RegisteredFakeCommand = {
 	description?: string;
 	getArgumentCompletions?: (prefix: string) => Array<{ value: string; label: string }> | null;
 	handler: (args: string, ctx: ExtensionContext) => Promise<void> | void;

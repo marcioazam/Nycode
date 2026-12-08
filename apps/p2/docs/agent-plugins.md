@@ -11,7 +11,7 @@ built-in plugins could be changed, only by owner-started turns, and only in dev 
 
 ## How it works
 
-1. **The user plugin root**, `<data>/plugins/` (`userPluginsDirectory`, `src/runtime/host-dirs.ts`), is a second
+1. **The user plugin root**, `<data>/plugins/` (`userPluginsDirectory`, `src/runtime/server/host-dirs.ts`), is a second
    Chord plugins root after `apps/p2/plugins/` (`createP2Plugins`, `src/hosts/plugins.ts`). It is loaded and watched
    like the built-in root on the server, every worker, the web and the TUI bundles. A built-in wins a name clash
    (`listRoots`: the first root wins; discovery reports the clash). The server creates the directory at start (mode
@@ -38,7 +38,7 @@ built-in plugins could be changed, only by owner-started turns, and only in dev 
    artifact kind (`ArtifactKinds`), so the artifacts side panel lists them and opens them as views.
 5. **Guidance** is a skill, `plugins/agent-plugins/skills/writing-p2-plugins/SKILL.md`, with a complete, tested
    example next to it (`example/counter/`: a shared counter with presence, a wave event, a pane and a code-mode
-   tool). Plugins' skills come from the worker registry `PluginSkills` (`src/runtime/plugin-skills.ts`, exported by
+   tool). Plugins' skills come from the worker registry `PluginSkills` (`src/runtime/harness/plugin-skills.ts`, exported by
    `@p2/app/v1/worker`), keyed by plugin, `{ dir }` (a facet passes `pluginFile("skills")`). The prompt plugin lists
    them in `<available_skills>` after the environment's and the project's skills (the first skill of a name wins),
    counted as global skills (a locked session gets them only with its global instructions), and **only for
@@ -66,7 +66,7 @@ built-in plugins could be changed, only by owner-started turns, and only in dev 
 
 ## Tests
 
-`test/p2/agent-plugins.test.ts`: a subagent at `local:<root>` copies the example with `bash` and applies it with
+`test/p2/agent/agent-plugins.test.ts`: a subagent at `local:<root>` copies the example with `bash` and applies it with
 `reload_plugins` (server object, event, presence, the code-mode tool and its namespace in the prompt, the view kind, the web script in the pages' combined file);
 an edit reloads in place; build errors with file and line, refusals (a built-in's name, an unknown plugin);
 `pluginFile` in the user root and its skills listed after the project's; a subagent given other tools cannot reload;

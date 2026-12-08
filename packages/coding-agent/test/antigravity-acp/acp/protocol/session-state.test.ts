@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-
 import {
 	decodeSessionState,
 	findSessionSelector,
@@ -7,6 +6,7 @@ import {
 	sessionModes,
 	splitSessionModelId,
 } from "../../../../src/extensions/antigravity-acp/acp/protocol/session-state.ts";
+import { must } from "./must.ts";
 
 function splitState(id = "thinking_level") {
 	return decodeSessionState({
@@ -166,7 +166,7 @@ describe("ACP session compatibility", () => {
 		const state = splitState(id);
 		expect(findSessionSelector(state, "thought_level")?.id).toBe(id);
 		expect(sessionModels(state)?.currentModelId).toBe("gemini-a-high");
-		for (const model of sessionModels(state)!.availableModels) {
+		for (const model of must(sessionModels(state), "session models").availableModels) {
 			expect(splitSessionModelId(state, model.modelId)).toEqual({
 				base: "gemini-a",
 				effort: model.modelId.slice("gemini-a-".length),
@@ -192,7 +192,7 @@ describe("ACP session compatibility", () => {
 
 	it("retains legacy labels, the off tier included, for a complete compatible inventory", () => {
 		const state = splitState();
-		const legacy = sessionModels(state)!
+		const legacy = must(sessionModels(state), "session models")
 			.availableModels.map((model) => ({ ...model, name: `Legacy ${model.name}` }))
 			.reverse();
 		state.models = { currentModelId: "stale", availableModels: legacy };
@@ -220,7 +220,7 @@ describe("ACP session compatibility", () => {
 
 	it("preserves native qualified IDs and gives exact IDs precedence over splitting", () => {
 		const state = splitState();
-		const selector = findSessionSelector(state, "model")!;
+		const selector = must(findSessionSelector(state, "model"), "model selector");
 		selector.options = [
 			{ value: "gemini-a", name: "Gemini A" },
 			{ value: "gemini-a-off", name: "Native Off" },

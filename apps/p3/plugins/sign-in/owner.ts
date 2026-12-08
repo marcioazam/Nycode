@@ -12,7 +12,7 @@ import { answer, issue, linkPage } from "./link.ts";
 const OWNER_LINK_MS = 10 * 60_000;
 
 /** The owner link's page and post. */
-export const OWNER_PATH = "/_p3/owner";
+const OWNER_PATH = "/_p3/owner";
 
 /** Serves the owner link's page and post, and the command `owner-link`, on `host`. */
 export function serveOwner(host: FacetHost<P3Principal>): void {

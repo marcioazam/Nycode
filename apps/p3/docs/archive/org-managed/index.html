@@ -136,7 +136,7 @@ plugins plus their settings, each preset (the member may change it) or locked. T
 stays locked until its first sync with Radius has delivered and applied the signed profile; after that it starts from
 its cached copy and follows changes live. Radius shows the plugins as features with forms generated from their declared
 settings, so Acme&#39;s admin configures &quot;Agent sandboxes&quot; and &quot;Sharing&quot;, not plugins. p2 already has the hard parts
-(Gondolin sandboxes in <code>apps/p2/plugins/envs</code>, session locks in <code>apps/p2/src/runtime/session-lock.ts</code>); p3 needs the base
+(Gondolin sandboxes in <code>apps/p2/plugins/envs</code>, session locks in <code>apps/p2/src/runtime/session/session-lock.ts</code>); p3 needs the base
 that lets an org set them.</p>
 </section>
 

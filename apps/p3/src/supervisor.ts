@@ -16,7 +16,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { closeSync, fchmodSync, fstatSync, openSync, readSync, renameSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
-import { privateDirectory } from "./files.ts";
+import { privateDirectory } from "./data/files.ts";
 import { type SupervisorAnswer, supervisorSocket, takeSocket } from "./local-socket.ts";
 
 /** A bounded log writer for `logs/server.log` that rotates to `server.log.previous`. */

@@ -35,7 +35,7 @@ session workers           one process per session: host at Session({ id }), its 
   does not, and no worker reaches another session's worker (`apps/p4/src/server.ts`).
 - **Reload:** applying a plugin's new code restarts its live objects on that code; documents and tables stay; running
   calls finish on the old code. Server first, then workers, then clients. Base code (`src/`, the API, Chord) changes
-  only with a restart: an apply answers "restart needed" with the changed files (`apps/p4/src/base-code.ts`).
+  only with a restart: an apply answers "restart needed" with the changed files (`apps/p4/src/apply/base-code.ts`).
   Everything a plugin keeps across a reload is in its store.
 - **The base** (`apps/p4/src/`) is only what must exist before plugins load: per host kind a bootstrap (`server.ts`: the
   data directory's socket, `server.sock`, which is the lock and the command's channel (`local-socket.ts`); the store,
@@ -87,7 +87,7 @@ session workers           one process per session: host at Session({ id }), its 
 ## The API (`@earendil-works/p4/v1`)
 
 What each entry point holds is target-api.md §2; what each exports today is pinned by
-`apps/p4/test/entry-points.test.ts` (the base exports only what exists; each item adds its names). The base's own:
+`apps/p4/test/api/entry-points.test.ts` (the base exports only what exists; each item adds its names). The base's own:
 
 | Module | What you get |
 | --- | --- |
@@ -291,8 +291,8 @@ internal member is added next).
   may be wiped (decision 144). From that deploy stored data survives updates (decision 125): no data directory is
   deleted for a new build, and nothing is changed in place, however small the change and however short the old shape was
   on main. Every changed stored definition then comes with its migration and a test of it: `evolveTable` to a new
-  version for a table (p3's `apps/p3/plugins/sessions/store.ts`, `RowsV2`), `migrate(old, from)` for a `json` column
-  (`apps/p3/plugins/sessions/defaults.ts`) and for a document (`packages/chord/src/documents/README.md`). A contract
+  version for a table (p3's `apps/p3/plugins/sessions/server/store.ts`, `RowsV2`), `migrate(old, from)` for a `json` column
+  (`apps/p3/plugins/sessions/server/defaults.ts`) and for a document (`packages/chord/src/documents/README.md`). A contract
   whose members change bumps its `version`: that is the wire's version, nothing stored migrates with it. The migrations
   are collapsed once before the first release ([ERNDL-1192 A clean first release: collapse migrations and reset stored
   versions to 1](https://linear.app/earendil/issue/ERNDL-1192)).
@@ -355,7 +355,7 @@ internal member is added next).
 **Releases** (p4 runs from the checkout and as an installed release; both must work)
 - Plugins ship as source and are built at start; their tests live in their `test/` folder (the release leaves it
   out).
-- Node flags go into the worker's `execArgv` (`apps/p4/src/install.ts`), never only into `npm test`.
+- Node flags go into the worker's `execArgv` (`apps/p4/src/data/install.ts`), never only into `npm test`.
 - A package that changes what the release ships runs `npm run release:p4:local` (`testing.md`).
 - A release marks its own plugins root installed (Chord's `installed`: listed once, never watched or read at an apply)
   and records no base; a checkout passes nothing (`install.ts`'s `installed`).
@@ -473,3 +473,6 @@ are target-api §2 to §6, the kind in `contract.ts`, `thingServer`, `thingHarne
 | A contribution object declared the server object it reads (`self.get(OwnAgent, ...)`): an object contributes only once what it declares is live, so until the server answered the registry had no entry and the harness, reading none, went on without it | hold that object inside the object's routine (`self.onLive`: `host.hold`, released when the routine ends), so the contribution stands from the facet's load and says "not yet" itself (the sessions plugin's holding and settings follower, ERNDL-1250) |
 | A hand-made barrier between the start pass's starts and its sweep (a turn per runner, a cursor, a cancel per turn) for an order nothing required | state the invariant that makes the order needless (the sweep deletes only sessions with no agent thing's row; every start is of a session with one) and test it; build a barrier only for a rule that needs one (ERNDL-1250) |
 | A form's save, once answered, cleared each field whose value equalled what it sent: an edit made while the save was under way, back to that value, was lost | number each edit; an answer clears a field only while its edit is the one that save sent (the session defaults' form, ERNDL-1250) |
+
+<!-- markdownlint-configure-file {"MD010": {"code_blocks": false}} -->
+<!-- Lint exceptions above: code samples copy tab-indented (Biome) sources. -->

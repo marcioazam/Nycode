@@ -13,7 +13,7 @@ import { LocationMoveDoc } from "./contract.worker.ts";
 /** How many folders a listing shows. */
 const MAX_LISTED = 200;
 
-export type LocationServer = {
+type LocationServer = {
 	envs(context: Context): Promise<EnvInfo[]>;
 	directories(env: string | null, path: string, context: Context): Promise<DirectoryListing>;
 };

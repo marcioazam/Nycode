@@ -13,9 +13,6 @@ const bridge = (): CapacitorBridge | undefined => {
 	return capacitor?.isNativePlatform?.() && capacitor.nativePromise ? capacitor : undefined;
 };
 
-/** Whether the page runs in the iOS app, with its native haptics. */
-export const hasNativeHaptics = (): boolean => bridge() !== undefined;
-
 /**
  * What is felt: `selection` a wheel passing an item (iOS's picker tick), `light` and `medium` a tap of a weight
  * (a button's press, a tab picked up), `success`, `warning` and `error` iOS's notifications.

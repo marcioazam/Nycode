@@ -3,7 +3,7 @@
 import { arr, obj, opt, type Static, str, union } from "@nycode/schema";
 import { literal, method, param, remote, sessionHost } from "@p2/app/v1";
 
-export const TemplateInfoSchema = obj({
+const TemplateInfoSchema = obj({
 	name: str(),
 	description: str(),
 	argumentHint: opt(str()),
@@ -11,7 +11,7 @@ export const TemplateInfoSchema = obj({
 	source: union([literal("global"), literal("project")]),
 });
 export type TemplateInfo = Static<typeof TemplateInfoSchema>;
-export const SkillInfoSchema = obj({ name: str(), description: str() });
+const SkillInfoSchema = obj({ name: str(), description: str() });
 export type SkillInfo = Static<typeof SkillInfoSchema>;
 
 /**

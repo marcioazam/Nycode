@@ -37,7 +37,7 @@ export function externalImportKey(cwd: string): string {
 }
 
 /** The store file, inside Nycode's agent directory (tests relocate that through NYCODE_CODING_AGENT_DIR). */
-export function externalImportStorePath(agentDir: string = getAgentDir()): string {
+function externalImportStorePath(agentDir: string = getAgentDir()): string {
 	return path.join(agentDir, "nycode-external-imports.json");
 }
 
@@ -55,7 +55,8 @@ function readStore(storePath: string): Record<string, unknown> {
  * Only a boolean counts: anything else in the file reads as unasked, so a corrupt
  * entry re-asks rather than silently allowing or silently refusing forever. */
 export function externalImportDecision(root: string, storePath: string = externalImportStorePath()): boolean | null {
-	const value = readStore(storePath)[root];
+	const store = readStore(storePath);
+	const value = Object.hasOwn(store, root) ? store[root] : undefined;
 	return typeof value === "boolean" ? value : null;
 }
 

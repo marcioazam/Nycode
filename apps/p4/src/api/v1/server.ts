@@ -65,11 +65,11 @@ export {
 	machineAnswer,
 	machineAvailable,
 	machineTick,
-} from "../../../plugins/environments/contract.server.ts";
+} from "../../../plugins/environments/contract/contract.server.ts";
 // The providers plugin's model definitions by kind: where a model provider kind defines its models (target §7).
-export { type ModelDefinitionSource, ModelDefinitions } from "../../../plugins/providers/contract.server.ts";
+export { type ModelDefinitionSource, ModelDefinitions } from "../../../plugins/providers/contract/contract.server.ts";
 // Whether a model provider list offers a model: the things layer's `model` requirement, the sessions plugin's choices.
-export { listOffers } from "../../../plugins/providers/list-offers.ts";
+export { listOffers } from "../../../plugins/providers/models/list-offers.ts";
 export { MAX_SECRET_VALUE_BYTES, Secrets, withSecret } from "../../../plugins/secrets/contract.server.ts";
 export { type VaultBackend, VaultBackends } from "../../../plugins/secrets/vault-backends.ts";
 export {
@@ -79,7 +79,7 @@ export {
 	type SignInRoute,
 	SignIns,
 } from "../../../plugins/sign-in/contract.server.ts";
-export { callerOf, callerOfPrincipal } from "../../../plugins/things/callers.ts";
+export { callerOf, callerOfPrincipal } from "../../../plugins/things/access/callers.ts";
 export {
 	abortWhenLost,
 	givesTo,
@@ -99,27 +99,27 @@ export type {
 	WorkspaceMaking,
 	WorkspaceMakingAnswer,
 	WorkspaceThing,
-} from "../../../plugins/things/hooks.ts";
-export { serveMarks } from "../../../plugins/things/my-marks.ts";
-export { admitOwner } from "../../../plugins/things/owner-access.ts";
-export type { Requirement } from "../../../plugins/things/requires.ts";
-export { serveSelections } from "../../../plugins/things/selection-list.ts";
-export { type InterfaceHolder, thingAs } from "../../../plugins/things/thing-as.ts";
-export { thingInterface } from "../../../plugins/things/thing-interface.ts";
+} from "../../../plugins/things/kinds/hooks.ts";
+export { type InterfaceHolder, thingAs } from "../../../plugins/things/kinds/interface/thing-as.ts";
+export type { Requirement } from "../../../plugins/things/kinds/make/requires.ts";
+export { thingInterface } from "../../../plugins/things/kinds/serving/thing-interface.ts";
 export {
 	type ThingAccepts,
 	type ThingImplementArgs,
 	type ThingImplementation,
 	thingServer,
 	workspaceServer,
-} from "../../../plugins/things/thing-server.ts";
-export { makeThing, makeWorkspace, setRowFacts } from "../../../plugins/things/things-object.ts";
+} from "../../../plugins/things/kinds/serving/thing-server.ts";
+export { serveMarks } from "../../../plugins/things/lists/facts/my-marks.ts";
+export { serveSelections } from "../../../plugins/things/lists/selections/selection-list.ts";
+export { admitOwner } from "../../../plugins/things/people/objects/owner-access.ts";
+export { makeThing, makeWorkspace, setRowFacts } from "../../../plugins/things/workspaces/things-object.ts";
 export { callerKey } from "../../app.ts";
 // `/v1`'s, here too: a server facet checks its own trust boundaries with it, as every host does.
 export { checkValue } from "./check-value.ts";
-export * from "./control.ts";
-export { loadProvider } from "./providers.ts";
-export { SessionAgent } from "./session-agent.ts";
+export * from "./workers/control.ts";
+export { loadProvider } from "./workers/providers.ts";
+export { SessionAgent } from "./workers/session-agent.ts";
 
 /** The server's process values, for plugins: what only the base has. */
 export type ServerRuntime = {

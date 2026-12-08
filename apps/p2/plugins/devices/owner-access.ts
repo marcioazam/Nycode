@@ -7,7 +7,7 @@ import { cookieValue, localOwnerProof } from "@p2/app/v1/server";
 /** An owner session of a browser or client: an associated device's, or the local owner's (loopback only). */
 export type OwnerSession = { readonly kind: "device" | "local"; readonly id: string; readonly expires: number };
 
-export const ownerCookieName = (port: number): string => `p2_owner_${port}`;
+const ownerCookieName = (port: number): string => `p2_owner_${port}`;
 const TOKEN_LIFETIME = 10 * 60_000;
 const CHALLENGE_LIFETIME = 60_000;
 const COOKIE_LIFETIME = 30 * 24 * 60 * 60_000;
@@ -28,7 +28,7 @@ async function privateWrite(path: string, content: string): Promise<void> {
 
 /**
  * Owner sessions are signed cookies, never the installation key: one per associated device, and local sessions that
- * prove a loopback client ran as the server's user (it answered a challenge with the key, `src/runtime/local-owner.ts`).
+ * prove a loopback client ran as the server's user (it answered a challenge with the key, `src/runtime/owner/local-owner.ts`).
  * Invitations and challenges stay single-use in memory. Rotating the key ends every session of both kinds.
  */
 export class OwnerAccess {

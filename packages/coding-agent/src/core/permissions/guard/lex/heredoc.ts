@@ -1,14 +1,20 @@
 // Heredoc masking and the fork bomb: the body of a heredoc is text unless a shell reads it. Port of permissions/parse.py.
+import { at } from "../index-at.ts";
 import { stripSpaceTab } from "./tokens.ts";
 
 const HEREDOC_HEAD_RE = /<<[-~]?[ \t]*(['"]?)([\p{L}\p{N}_]+)\1/uy;
 const SHELL_WORD_RE =
 	/(?<![\p{L}\p{N}_.-])(?:(?:ba|z|da|k|fi)?sh|source|eval)(?![\p{L}\p{N}_])(?!\.)|(?<![\p{L}\p{N}_.-])\.(?![\p{L}\p{N}_.-])/gu;
 const BOMB_OPEN_RE = /\(\)\s*\{/g;
-const BOMB_BODY_RE = /\s*(\S{1,64}?)\s*\|\s*(\S{1,64}?)\s*&\s*\}/uy;
+const BOMB_KEYWORD_RE = /\bfunction\s+([^\s(){};&|]{1,64})\s*(?:\(\)\s*)?\{/g;
+const BOMB_NAME_AT_END_RE = /([^\s(){};&|]{1,64})$/;
+/** A job-control `&`: not `&&`, `>&`, `&>` or `|&`. */
+const BACKGROUND_AMP_RE = /(?<![&>|])&(?![&>])/;
+/** How far into a function body the fork bomb check looks. */
+const BOMB_WINDOW = 256;
 const WORD_START = " \t\n;&|(";
 
-export const commentStart = (cmd: string, i: number): boolean => i === 0 || WORD_START.includes(cmd[i - 1]);
+export const commentStart = (cmd: string, i: number): boolean => i === 0 || WORD_START.includes(cmd.charAt(i - 1));
 
 /** Where each line's text (stripped of spaces and tabs) appears, so a heredoc terminator is found by bisection. */
 export class LineIndex {
@@ -18,11 +24,11 @@ export class LineIndex {
 	constructor(cmd: string) {
 		const lines = cmd.split("\n");
 		for (let idx = 0; idx < lines.length; idx++) {
-			this.offsets.push(this.offsets[this.offsets.length - 1] + lines[idx].length + 1);
-			const s = stripSpaceTab(lines[idx]);
+			this.offsets.push(at(this.offsets, this.offsets.length - 1) + at(lines, idx).length + 1);
+			const s = stripSpaceTab(at(lines, idx));
 			if (s) {
-				const at = this.where.get(s);
-				if (at) at.push(idx);
+				const linesAt = this.where.get(s);
+				if (linesAt) linesAt.push(idx);
 				else this.where.set(s, [idx]);
 			}
 		}
@@ -34,7 +40,7 @@ export class LineIndex {
 		let hi = this.offsets.length;
 		while (lo < hi) {
 			const mid = (lo + hi) >> 1;
-			if (pos < this.offsets[mid]) hi = mid;
+			if (pos < at(this.offsets, mid)) hi = mid;
 			else lo = mid + 1;
 		}
 		return lo - 1;
@@ -47,10 +53,10 @@ export class LineIndex {
 		let hi = lines.length;
 		while (lo < hi) {
 			const mid = (lo + hi) >> 1;
-			if (lines[mid] < firstLine) lo = mid + 1;
+			if (at(lines, mid) < firstLine) lo = mid + 1;
 			else hi = mid;
 		}
-		return lo < lines.length ? lines[lo] : undefined;
+		return lo < lines.length ? at(lines, lo) : undefined;
 	}
 }
 
@@ -60,7 +66,7 @@ export function matchParen(cmd: string, start: number, lazy: LineIndex[]): numbe
 	let depth = 1;
 	let quote = "";
 	while (i < cmd.length) {
-		const c = cmd[i];
+		const c = cmd.charAt(i);
 		if (quote === "'") {
 			if (c === "'") quote = "";
 		} else if (c === "\\") {
@@ -69,12 +75,17 @@ export function matchParen(cmd: string, start: number, lazy: LineIndex[]): numbe
 			if (c === '"') quote = "";
 		} else if (c === "'" || c === '"') {
 			quote = c;
-		} else if (c === "<" && cmd.startsWith("<<", i) && (i === 0 || cmd[i - 1] !== "<") && headAt(cmd, i)) {
-			const head = headAt(cmd, i) as RegExpExecArray;
-			if (lazy.length === 0) lazy.push(new LineIndex(cmd));
-			const term = lazy[0].terminator(head[2], lazy[0].lineOf(i) + 1);
-			i = term !== undefined ? lazy[0].offsets[term + 1] - 1 : i + head[0].length;
-			continue;
+		} else if (c === "<" && cmd.startsWith("<<", i) && (i === 0 || cmd.charAt(i - 1) !== "<")) {
+			const head = headAt(cmd, i);
+			if (head) {
+				if (lazy.length === 0) lazy.push(new LineIndex(cmd));
+				const first = at(lazy, 0);
+				const tag = head[2];
+				if (tag === undefined) throw new Error("heredoc head without terminator tag");
+				const term = first.terminator(tag, first.lineOf(i) + 1);
+				i = term !== undefined ? at(first.offsets, term + 1) - 1 : i + head[0].length;
+				continue;
+			}
 		} else if (c === "(") {
 			depth++;
 		} else if (c === ")") {
@@ -91,45 +102,32 @@ function headAt(cmd: string, i: number): RegExpExecArray | null {
 	return HEREDOC_HEAD_RE.exec(cmd);
 }
 
-/** Positions of `$( )` and backticks in an unquoted heredoc: the shell runs those, the rest of the body is text. */
+/**
+ * Positions of `$( )` and backticks in an unquoted heredoc: the shell runs those, the rest of the body is text.
+ * Quotes are literal in a heredoc body (`'$(cmd)'` still runs `cmd`); only a backslash escapes.
+ */
 function substKeep(cmd: string, start: number, end: number): Set<number> {
 	const keep = new Set<number>();
 	let i = start;
-	let quote = "";
 	const mark = (from: number, to: number): void => {
 		for (let k = from; k <= to; k++) keep.add(k);
 	};
 	while (i < end) {
-		const c = cmd[i];
-		if (quote === "'") {
-			if (c === "'") quote = "";
-			i++;
-			continue;
-		}
+		const c = cmd.charAt(i);
 		if (c === "\\") {
 			i += 2;
 			continue;
 		}
-		if (c === "'") {
-			quote = "'";
-			i++;
-			continue;
-		}
-		if (c === '"') {
-			quote = quote === '"' ? "" : '"';
-			i++;
-			continue;
-		}
 		if (c === "`") {
 			let j = i + 1;
-			while (j < end && cmd[j] !== "`") j += cmd[j] === "\\" ? 2 : 1;
+			while (j < end && cmd.charAt(j) !== "`") j += cmd.charAt(j) === "\\" ? 2 : 1;
 			if (j < end) {
 				mark(i, j);
 				i = j + 1;
 				continue;
 			}
 		}
-		if (c === "$" && i + 1 < end && cmd[i + 1] === "(") {
+		if (c === "$" && i + 1 < end && cmd.charAt(i + 1) === "(") {
 			const j = matchParen(cmd, i + 2, []);
 			if (j >= 0 && j < end) {
 				mark(i, j);
@@ -162,7 +160,7 @@ export function maskHeredocs(cmd: string): string {
 	let quote = "";
 	let i = 0;
 	while (i < n) {
-		const c = cmd[i];
+		const c = cmd.charAt(i);
 		const jumpTo = c === "\n" ? jump.get(i) : undefined;
 		if (jumpTo !== undefined) {
 			i = jumpTo;
@@ -180,19 +178,21 @@ export function maskHeredocs(cmd: string): string {
 			const nl = cmd.indexOf("\n", i);
 			i = nl < 0 ? n : nl;
 			continue;
-		} else if (c === "<" && (i === 0 || cmd[i - 1] !== "<") && cmd.startsWith("<<", i)) {
+		} else if (c === "<" && (i === 0 || cmd.charAt(i - 1) !== "<") && cmd.startsWith("<<", i)) {
 			const head = headAt(cmd, i);
 			if (head) {
 				const headLine = index.lineOf(i);
 				const first = nextLine.get(headLine) ?? headLine + 1;
-				const term = index.terminator(head[2], first);
+				const tag = head[2];
+				if (tag === undefined) throw new Error("heredoc head without terminator tag");
+				const term = index.terminator(tag, first);
 				if (term !== undefined) {
 					nextLine.set(headLine, term + 1);
-					jump.set(offsets[headLine + 1] - 1, offsets[term + 1] - 1);
-					if (!shellOnLine(cmd, offsets[headLine], offsets[headLine + 1] - 1)) {
-						const keep = head[1] ? new Set<number>() : substKeep(cmd, offsets[first], offsets[term]);
-						for (let p = offsets[first]; p < offsets[term]; p++)
-							if (out[p] !== "\n" && !keep.has(p)) out[p] = " ";
+					jump.set(at(offsets, headLine + 1) - 1, at(offsets, term + 1) - 1);
+					if (!shellOnLine(cmd, at(offsets, headLine), at(offsets, headLine + 1) - 1)) {
+						const keep = head[1] ? new Set<number>() : substKeep(cmd, at(offsets, first), at(offsets, term));
+						for (let p = at(offsets, first); p < at(offsets, term); p++)
+							if (at(out, p) !== "\n" && !keep.has(p)) out[p] = " ";
 					}
 				}
 				i += head[0].length;
@@ -209,9 +209,13 @@ export function maskText(cmd: string): string {
 	const out = [...maskHeredocs(cmd)];
 	let quote = "";
 	for (let i = 0; i < out.length; i++) {
-		const c = out[i];
+		const c = at(out, i);
 		if (quote) {
-			if (c === quote && (quote === "'" || out[i - 1] !== "\\")) quote = "";
+			// Inside double quotes a backslash escapes the next character (`\"` and `\\`): mask both.
+			if (quote === '"' && c === "\\") {
+				out[i] = "x";
+				if (i + 1 < out.length) out[++i] = "x";
+			} else if (c === quote) quote = "";
 			else out[i] = "x";
 		} else if (c === "'" || c === '"') {
 			quote = c;
@@ -220,15 +224,39 @@ export function maskText(cmd: string): string {
 	return out.join("");
 }
 
-/** `name(){ name|name& }` for any name. One pass: each `(){` looks at a short window only. */
+/** The text of the function body that opens at `from` (just after its `{`), up to the matching `}` or the window. */
+function functionBody(text: string, from: number): string {
+	let depth = 0;
+	const end = Math.min(text.length, from + BOMB_WINDOW);
+	for (let i = from; i < end; i++) {
+		if (text.charAt(i) === "{") depth++;
+		else if (text.charAt(i) === "}" && depth-- === 0) return text.slice(from, i);
+	}
+	return text.slice(from, end);
+}
+
+/** A body that calls its own function twice and puts a call in the background doubles the processes on every call. */
+function recursesInBackground(body: string, name: string): boolean {
+	const calls = body.split(/[\s;&|()<>]+/).filter((word) => word === name).length;
+	return calls >= 2 && BACKGROUND_AMP_RE.test(body);
+}
+
+/**
+ * A function that calls itself at least twice with a background job in its body: the classic colon bomb, `f(){ f&f& }`,
+ * `function f { f|f& }`, `f(){ true; f|f& }`. One pass: each opening looks at a short window only.
+ */
 export function forkBomb(text: string): boolean {
 	BOMB_OPEN_RE.lastIndex = 0;
 	for (let m = BOMB_OPEN_RE.exec(text); m !== null; m = BOMB_OPEN_RE.exec(text)) {
 		let j = m.index;
-		while (j > 0 && " \t\n\r\f\v".includes(text[j - 1])) j--;
-		BOMB_BODY_RE.lastIndex = m.index + m[0].length;
-		const b = BOMB_BODY_RE.exec(text);
-		if (b && b[1] === b[2] && text.slice(0, j).endsWith(b[1])) return true;
+		while (j > 0 && " \t\n\r\f\v".includes(text.charAt(j - 1))) j--;
+		const name = BOMB_NAME_AT_END_RE.exec(text.slice(Math.max(0, j - 65), j))?.[1];
+		if (name !== undefined && recursesInBackground(functionBody(text, m.index + m[0].length), name)) return true;
+	}
+	BOMB_KEYWORD_RE.lastIndex = 0;
+	for (let m = BOMB_KEYWORD_RE.exec(text); m !== null; m = BOMB_KEYWORD_RE.exec(text)) {
+		const name = m[1];
+		if (name !== undefined && recursesInBackground(functionBody(text, m.index + m[0].length), name)) return true;
 	}
 	return false;
 }

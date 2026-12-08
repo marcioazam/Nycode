@@ -20,15 +20,18 @@ function readWorktreeSettings(nycode: ExtensionAPI): WorktreeSettings {
 	const raw = (nycode.getSettings() as { worktree?: unknown } | undefined)?.worktree;
 	if (!raw || typeof raw !== "object") return {};
 	const rec = raw as Record<string, unknown>;
+	const sparsePaths = Array.isArray(rec.sparsePaths)
+		? rec.sparsePaths.filter((x): x is string => typeof x === "string")
+		: undefined;
+	const symlinkDirectories = Array.isArray(rec.symlinkDirectories)
+		? rec.symlinkDirectories.filter((x): x is string => typeof x === "string")
+		: undefined;
+	const bgIsolation = rec.bgIsolation === "worktree" || rec.bgIsolation === "shared" ? rec.bgIsolation : undefined;
 	return {
-		baseRef: typeof rec.baseRef === "string" ? rec.baseRef : undefined,
-		sparsePaths: Array.isArray(rec.sparsePaths)
-			? rec.sparsePaths.filter((x): x is string => typeof x === "string")
-			: undefined,
-		symlinkDirectories: Array.isArray(rec.symlinkDirectories)
-			? rec.symlinkDirectories.filter((x): x is string => typeof x === "string")
-			: undefined,
-		bgIsolation: rec.bgIsolation === "worktree" || rec.bgIsolation === "shared" ? rec.bgIsolation : undefined,
+		...(typeof rec.baseRef === "string" ? { baseRef: rec.baseRef } : {}),
+		...(sparsePaths !== undefined ? { sparsePaths } : {}),
+		...(symlinkDirectories !== undefined ? { symlinkDirectories } : {}),
+		...(bgIsolation !== undefined ? { bgIsolation } : {}),
 	};
 }
 
@@ -123,13 +126,14 @@ export default function worktreeToolsExtension(nycode: ExtensionAPI): void {
 			}
 
 			const settings = readWorktreeSettings(nycode);
+			const baseRef = params.baseRef ?? settings.baseRef;
 			const result = await createWorktree({
 				repoCwd: cwd,
-				name: params.name,
-				dir: params.path,
-				baseRef: params.baseRef ?? settings.baseRef,
-				sparsePaths: settings.sparsePaths,
-				symlinkDirectories: settings.symlinkDirectories,
+				...(params.name !== undefined ? { name: params.name } : {}),
+				...(params.path !== undefined ? { dir: params.path } : {}),
+				...(baseRef !== undefined ? { baseRef } : {}),
+				...(settings.sparsePaths !== undefined ? { sparsePaths: settings.sparsePaths } : {}),
+				...(settings.symlinkDirectories !== undefined ? { symlinkDirectories: settings.symlinkDirectories } : {}),
 				projectTrusted: ctx.isProjectTrusted(),
 			});
 			if (result.kind === "error") {

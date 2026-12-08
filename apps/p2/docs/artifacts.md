@@ -80,12 +80,12 @@ There is no migration: artifacts written before 2026-11-12 stay in the session's
 
 ## Tests
 
-- `test/p2/artifacts.test.ts`: the tools; the frame route; a page's state whole for page and agent; code run in an open
+- `test/p2/artifacts/artifacts.test.ts`: the tools; the frame route; a page's state whole for page and agent; code run in an open
   page; errors with the next message, once; a read-only guest reads; export and delete carry the data.
-- `test/p2/ui-inline-artifacts.test.ts`: Chromium. Markdown and html in place, fitted and capped at 70vh, for a guest
+- `test/p2/artifacts/ui-inline-artifacts.test.ts`: Chromium. Markdown and html in place, fitted and capped at 70vh, for a guest
   too; a page scrolled out and back in keeps its height and the reader's place; an inline counter page changed and
   selected by the owner (saved, carried) and read-only for a guest; a deleted artifact.
-- `test/p2/ui-views.test.ts`: the glyph-editor-style page's state and selection round trip.
-- `test/p2/ui-viewers-search.test.ts`, `ui-command-menu-sharing.test.ts`: the side panel, the commands, a reader
+- `test/p2/views/ui-views.test.ts`: the glyph-editor-style page's state and selection round trip.
+- `test/p2/views/ui-viewers-search.test.ts`, `ui-command-menu-sharing.test.ts`: the side panel, the commands, a reader
   opening one in the side panel.
-- `test/p2/fork-clone.test.ts`, `tui-p11.test.ts`.
+- `test/p2/sessions/worker/fork-clone.test.ts`, `tui-p11.test.ts`.

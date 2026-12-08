@@ -18,13 +18,7 @@ import {
 	ThinkingLevelSchema,
 } from "@p2/app/v1";
 
-export {
-	isThinkingLevel,
-	ModelRefSchema,
-	THINKING_LEVELS,
-	type ThinkingLevel,
-	ThinkingLevelSchema,
-} from "@p2/app/v1";
+export { isThinkingLevel } from "@p2/app/v1";
 
 /** A session row's fields before `/tree` (`Catalog` v2). */
 const SESSION_FIELDS = {
@@ -86,7 +80,7 @@ export const MAX_TITLE = 120;
 const Id = obj({ id: str() });
 const Title = str({ minLength: 1, maxLength: MAX_TITLE });
 
-export const CreateSchema = obj({
+const CreateSchema = obj({
 	env: opt(union([str({ pattern: "^[a-z0-9][a-z0-9_-]{0,31}$" }), nul()])),
 	createDirectory: opt(bool()),
 	cwd: str({ minLength: 1 }),
@@ -96,13 +90,13 @@ export const CreateSchema = obj({
 });
 
 /** A session ID: a UUID, chosen by the server or by the client (so a page can navigate before the answer). */
-export const SessionIdSchema = str({ pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" });
+const SessionIdSchema = str({ pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" });
 
 /** `Sessions.create` from version 6: `id`, the new session's ID chosen by the caller (default a new one). */
-export const CreateArgsSchema = obj({ ...propertiesOf(CreateSchema), id: opt(SessionIdSchema) });
+const CreateArgsSchema = obj({ ...propertiesOf(CreateSchema), id: opt(SessionIdSchema) });
 
 /** A lifecycle operation: what runs as a job after its method answered. */
-export const OperationKindSchema = union([literal("relocate"), literal("clone"), literal("fork"), literal("archive")]);
+const OperationKindSchema = union([literal("relocate"), literal("clone"), literal("fork"), literal("archive")]);
 
 /**
  * A lifecycle operation of a session in progress or failed (`Sessions.operations`): `session` the session it acts on,

@@ -1,7 +1,5 @@
 import type { AssistantMessage, Usage } from "@nycode/ai";
-import type { AgentSessionEvent } from "../core/agent-session.ts";
-
-export type { SessionWritesLostEvent } from "../core/session-store/types.ts";
+import type { AgentSessionEvent } from "../core/agent-session/agent-session-types.ts";
 
 type WithoutPartial<T> = T extends { partial: unknown } ? Omit<T, "partial"> : T;
 
@@ -30,13 +28,13 @@ export interface SubagentMessageDeltaEvent {
 }
 
 /** Hook lifecycle events emitted in `stream-json` mode when `--include-hook-events` is active. */
-export interface HookStartedEvent {
+interface HookStartedEvent {
 	type: "hook_started";
 	hookEvent: string;
 	matcher?: string;
 }
 
-export interface HookResponseEvent {
+interface HookResponseEvent {
 	type: "hook_response";
 	hookEvent: string;
 	matcher?: string;
@@ -69,12 +67,6 @@ export interface PrintJsonResult {
 
 /** Session event shape emitted by the JSON and RPC stdout protocols. */
 export type JsonAgentSessionEvent = Exclude<AgentSessionEvent, { type: "message_update" }> | JsonMessageUpdateEvent;
-
-export type HeadlessStreamEvent =
-	| JsonAgentSessionEvent
-	| SubagentMessageDeltaEvent
-	| HookLifecycleEvent
-	| PrintJsonResult;
 
 type HeadlessEventHub = {
 	subagentListeners: Set<(event: SubagentMessageDeltaEvent) => void>;
@@ -158,12 +150,13 @@ export function buildPrintJsonResult(input: {
 	}>;
 	subtype: PrintJsonResult["subtype"];
 	isError: boolean;
-	sessionId?: string;
+	// Optional inputs may be undefined (ADR-0037): each is read with a truthiness or `!== undefined` check.
+	sessionId?: string | undefined;
 	durationMs: number;
 	structuredOutput?: unknown;
-	structuredOutputErrors?: string[];
-	terminalReason?: string;
-	resultText?: string;
+	structuredOutputErrors?: string[] | undefined;
+	terminalReason?: string | undefined;
+	resultText?: string | undefined;
 }): PrintJsonResult {
 	let inputTokens = 0;
 	let outputTokens = 0;

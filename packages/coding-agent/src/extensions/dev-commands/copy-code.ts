@@ -1,7 +1,7 @@
 /** /copy-code [N]: copia um bloco de código da última resposta do assistente. */
 
+import { copyToClipboard } from "../../clipboard/clipboard.ts";
 import type { ExtensionCommandContext } from "../../core/extensions/types.ts";
-import { copyToClipboard } from "../../utils/clipboard.ts";
 
 export interface CodeBlock {
 	lang: string;
@@ -15,11 +15,12 @@ export function extractCodeBlocks(text: string): CodeBlock[] {
 	for (const line of text.split("\n")) {
 		if (!open) {
 			const m = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)/.exec(line);
-			if (m) open = { ch: m[1][0], len: m[1].length, lang: m[2], lines: [] };
+			const fence = m?.[1];
+			if (m && fence !== undefined) open = { ch: fence.charAt(0), len: fence.length, lang: m[2] ?? "", lines: [] };
 			continue;
 		}
 		const c = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
-		if (c && c[1][0] === open.ch && c[1].length >= open.len) {
+		if (c && c[1]?.charAt(0) === open.ch && (c[1]?.length ?? 0) >= open.len) {
 			blocks.push({ lang: open.lang, code: open.lines.join("\n") });
 			open = undefined;
 		} else open.lines.push(line);
@@ -33,13 +34,19 @@ const lineCount = (b: CodeBlock): string => {
 	return `${n} linha${n === 1 ? "" : "s"}`;
 };
 
-export function describeBlock(b: CodeBlock, i: number): string {
-	const first = b.code.split("\n")[0].slice(0, 40);
+function describeBlock(b: CodeBlock, i: number): string {
+	const first = (b.code.split("\n")[0] ?? "").slice(0, 40);
 	return `${i + 1} · ${b.lang || "texto"} · ${first}… (${lineCount(b)})`;
 }
 
+/** Entrada de um ramo de sessão como `lastAssistantText` a lê: só estes campos são usados. */
+export interface AssistantBranchEntry {
+	type?: string;
+	message?: { role?: string; content?: string | Array<{ type?: string; text?: string }> | undefined };
+}
+
 /** Texto da última mensagem do assistente no ramo atual, ou undefined. */
-export function lastAssistantText(branch: any[]): string | undefined {
+export function lastAssistantText(branch: readonly AssistantBranchEntry[]): string | undefined {
 	for (let i = branch.length - 1; i >= 0; i--) {
 		const e = branch[i];
 		if (e?.type !== "message" || e.message?.role !== "assistant") continue;
@@ -47,8 +54,8 @@ export function lastAssistantText(branch: any[]): string | undefined {
 		if (typeof c === "string") return c;
 		return Array.isArray(c)
 			? c
-					.filter((p: any) => p?.type === "text")
-					.map((p: any) => p.text ?? "")
+					.filter((p) => p?.type === "text")
+					.map((p) => p.text ?? "")
 					.join("\n")
 			: "";
 	}
@@ -79,6 +86,7 @@ export async function copyCode(
 		n = labels.indexOf(pick) + 1;
 	}
 	const block = blocks[n - 1];
+	if (block === undefined) return; // unreachable: n foi validado contra blocks.length
 	try {
 		await copy(block.code);
 	} catch (e) {

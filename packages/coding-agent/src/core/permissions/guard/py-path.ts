@@ -1,7 +1,9 @@
 // Python path and string helpers the guard rules depend on, ported by behavior: the native engine keeps the verdicts of
 // the former Python guard on every input, and Node's `path` and `String` differ from Python's at the edges.
+
 import * as fs from "node:fs";
 import * as os from "node:os";
+import { at } from "./index-at.ts";
 
 /** The inside of a character class for Python's `\s` (`str.isspace`): JS `\s` differs at \x1c-\x1f, \x85 and \ufeff. */
 export const PY_SPACE =
@@ -72,7 +74,7 @@ function passwdHome(name: string): string | undefined {
 	}
 	for (const line of passwd.split("\n")) {
 		const fields = line.split(":");
-		if (fields[0] === name && fields.length > 5) return fields[5];
+		if (fields[0] === name && fields.length > 5) return at(fields, 5);
 	}
 	return undefined;
 }
@@ -177,7 +179,7 @@ export function nativeRealpath(targetPath: string): string {
 		try {
 			const resolved = fs.realpathSync.native(cur);
 			let out = resolved;
-			for (let i = tail.length - 1; i >= 0; i--) out = join(out, tail[i]);
+			for (let i = tail.length - 1; i >= 0; i--) out = join(out, at(tail, i));
 			return normpath(out);
 		} catch {
 			// Keep climbing until an existing ancestor is found.

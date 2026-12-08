@@ -8,24 +8,24 @@ import { type Mutation, mutate } from "../../../test/mutate.ts";
 
 const E = "plugins/environments";
 const CONTRACT = [`${E}/test/contract.test.ts`];
-const SERVER = [`${E}/test/server.test.ts`];
-const RULE = [`${E}/test/contract.server.test.ts`];
-const MACHINES = [`${E}/test/machines.test.ts`];
-const WORKER = [`${E}/test/worker.test.ts`];
+const SERVER = [`${E}/test/server/server.test.ts`];
+const RULE = [`${E}/test/server/contract.server.test.ts`];
+const MACHINES = [`${E}/test/server/machines.test.ts`];
+const WORKER = [`${E}/test/worker/worker.test.ts`];
 const LOCATION = ["plugins/harness/test/contract.test.ts"];
 
 /** The mutations, one per rule. */
 const MUTATIONS: readonly Mutation[] = [
 	{
 		rule: "a machine's people get Use by default",
-		file: `${E}/contract.ts`,
+		file: `${E}/contract/contract.ts`,
 		find: 'defaultTicks: { everyone: ["use"], agents: ["work"] },',
 		replace: 'defaultTicks: { agents: ["work"] },',
 		tests: CONTRACT,
 	},
 	{
 		rule: "a share's guests get nothing on a machine",
-		file: `${E}/contract.ts`,
+		file: `${E}/contract/contract.ts`,
 		find: 'defaultTicks: { everyone: ["use"], agents: ["work"] },',
 		replace: 'defaultTicks: { everyone: ["use"], agents: ["work"], guests: ["use"] },',
 		tests: SERVER,
@@ -33,7 +33,7 @@ const MUTATIONS: readonly Mutation[] = [
 	},
 	{
 		rule: "This device is made only by its plugin",
-		file: `${E}/contract.ts`,
+		file: `${E}/contract/contract.ts`,
 		find: 'makers: "plugin",',
 		replace: 'makers: "people",',
 		tests: SERVER,
@@ -49,21 +49,21 @@ const MUTATIONS: readonly Mutation[] = [
 	},
 	{
 		rule: "the machine rule asks Use of a person, not any answer",
-		file: `${E}/contract.server.ts`,
+		file: `${E}/contract/contract.server.ts`,
 		find: 'case "person":\n\t\t\treturn "use";',
 		replace: 'case "person":\n\t\t\treturn "edit";',
 		tests: RULE,
 	},
 	{
 		rule: "the server always may use a machine",
-		file: `${E}/contract.server.ts`,
+		file: `${E}/contract/contract.server.ts`,
 		find: "return tick === undefined || answer?.ticks.includes(tick) === true;",
 		replace: "return tick !== undefined && answer?.ticks.includes(tick) === true;",
 		tests: RULE,
 	},
 	{
 		rule: "a refusal says no Work to an agent let in otherwise",
-		file: `${E}/contract.server.ts`,
+		file: `${E}/contract/contract.server.ts`,
 		find: 'caller.kind === "agent" ? "noWork" : "noUse"',
 		replace: '"noUse"',
 		tests: RULE,
@@ -84,7 +84,7 @@ const MUTATIONS: readonly Mutation[] = [
 	},
 	{
 		rule: "useMachines answers the machines by name (in a browser)",
-		file: `${E}/contract.web.ts`,
+		file: `${E}/contract/contract.web.ts`,
 		find: "[...machines].sort(compareNames)",
 		replace: "machines",
 		tests: [`${E}/test/web.test.ts`],

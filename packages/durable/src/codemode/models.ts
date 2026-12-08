@@ -12,12 +12,12 @@ import type { AnyModel, ClassifierContext, ImagesContext, Models, ModelType, Mod
 import type { Context } from "@nycode/chord/context";
 import type { JsonValue } from "@nycode/chord/json";
 import { obj, unknown } from "@nycode/schema";
-import { defineTool } from "../harness/define.ts";
+import { defineTool } from "../harness/extensions/define.ts";
 import type { ToolRegistration } from "../harness/types.ts";
 
 /** Reserved names of code mode's internal tools; they are never listed to scripts or the model. */
 export const CODEMODE_INTERNAL_PREFIX = "nycode.codemode.";
-export const CLASSIFY_TOOL = `${CODEMODE_INTERNAL_PREFIX}models.classify`;
+const CLASSIFY_TOOL = `${CODEMODE_INTERNAL_PREFIX}models.classify`;
 export const GENERATE_IMAGES_TOOL = `${CODEMODE_INTERNAL_PREFIX}models.generateImages`;
 
 /** The global a script calls, by internal tool. */
@@ -34,14 +34,14 @@ export const CATALOG_GLOBALS = [
 ] as const;
 
 /** `models.classify()` and `models.generateImages()` calls one script may have in flight; the rest wait. */
-export const MAX_CONCURRENT_MODEL_CALLS = 4;
+const MAX_CONCURRENT_MODEL_CALLS = 4;
 
 const MODEL_RATE_LIMIT_PATTERN =
 	/(?<![a-z0-9])429(?![a-z0-9])|rate[\s_-]?limit|too many requests|"(?:error_)?code"\s*:\s*"?(?:1302|1303|1305)(?![0-9])/i;
 const MODEL_AUTH_STOP_PATTERN =
 	/\b(?:401|403)\b.*(?:unauthorized|authentication_error|invalid[_\s-]?api[_\s-]?key|invalid token)|"type"\s*:\s*"authentication_error"|"(?:error_)?code"\s*:\s*"?(?:1001|1002|1003|1004|1006|3006|3007)(?![0-9])/i;
 
-export function isModelCallRateLimited(errorText: string | undefined): boolean {
+function isModelCallRateLimited(errorText: string | undefined): boolean {
 	return typeof errorText === "string" && MODEL_RATE_LIMIT_PATTERN.test(errorText);
 }
 
@@ -291,4 +291,61 @@ export function createModelTools(): ToolRegistration[] {
 		},
 	});
 	return [classify as unknown as ToolRegistration, generateImages as unknown as ToolRegistration];
+}
+
+/**
+ * The window of `models.classify()`/`generateImages()` calls one script has in flight: AIMD, shrinking by a quarter on
+ * a rate limit (once per epoch) and growing by one after a window's worth of successes in the current epoch.
+ */
+export class ModelCallWindow {
+	private calls = 0;
+	private limit = MAX_CONCURRENT_MODEL_CALLS;
+	private epoch = 0;
+	private lastReducedEpoch = -1;
+	private epochSuccesses = 0;
+	private readonly waiters: (() => void)[] = [];
+
+	/** Waits for a slot unless `stopped`; the epoch the call runs in, for `feedback`. */
+	async acquire(stopped: () => boolean): Promise<number> {
+		while (this.calls >= this.limit && !stopped()) {
+			await new Promise<void>((resolve) => this.waiters.push(resolve));
+		}
+		this.calls++;
+		return this.epoch;
+	}
+
+	release(): void {
+		this.calls = Math.max(0, this.calls - 1);
+		this.wake();
+	}
+
+	/** Adjusts the window by the outcome of a call that ran in `observedEpoch` (`errText` undefined: it succeeded). */
+	feedback(observedEpoch: number, errText: string | undefined): void {
+		if (isModelCallRateLimited(errText)) {
+			if (observedEpoch > this.lastReducedEpoch) {
+				const reduced = Math.floor(this.limit * 0.75);
+				this.limit = Math.max(1, reduced === this.limit && this.limit > 1 ? this.limit - 1 : reduced);
+				this.lastReducedEpoch = observedEpoch;
+				this.epoch = Math.max(this.epoch + 1, observedEpoch + 1);
+				this.epochSuccesses = 0;
+			}
+			return;
+		}
+		if (errText !== undefined || observedEpoch !== this.epoch || this.limit >= MAX_CONCURRENT_MODEL_CALLS) return;
+		this.epochSuccesses++;
+		if (this.epochSuccesses >= this.limit) {
+			this.limit = Math.min(MAX_CONCURRENT_MODEL_CALLS, this.limit + 1);
+			this.epochSuccesses = 0;
+			this.wake();
+		}
+	}
+
+	/** Lets every waiter go, as when the script stops. */
+	wakeAll(): void {
+		while (this.waiters.length > 0) this.waiters.shift()?.();
+	}
+
+	private wake(): void {
+		while (this.calls < this.limit && this.waiters.length > 0) this.waiters.shift()?.();
+	}
 }

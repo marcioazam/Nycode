@@ -2,8 +2,8 @@
 // identity and screen, display toggles, and per-identity drafts, pending send IDs and reading positions (P0c).
 // The state comes from the previous bundle, which may be older: everything is validated, and the version-1 format
 // (session-keyed drafts, a line offset) is migrated.
-import { identityKey, type TuiRuntime } from "../runtime/tui.ts";
-import type { TranscriptAnchor } from "./components/transcript.ts";
+import { identityKey, type TuiRuntime } from "../runtime/tui/tui.ts";
+import type { TranscriptAnchor } from "./components/transcript/transcript.ts";
 
 export type TuiSnapshot = {
 	version: 2;

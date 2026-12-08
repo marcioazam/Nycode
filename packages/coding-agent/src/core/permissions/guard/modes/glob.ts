@@ -14,14 +14,14 @@ type Token =
 function tokens(pattern: string): Token[] {
 	const out: Token[] = [];
 	for (let i = 0; i < pattern.length; i++) {
-		const c = pattern[i];
+		const c = pattern.charAt(i);
 		if (c === "*") out.push({ kind: "star" });
 		else if (c === "?") out.push({ kind: "one" });
 		else if (c === "[") {
 			let j = i + 1;
-			if (j < pattern.length && pattern[j] === "!") j++;
-			if (j < pattern.length && pattern[j] === "]") j++;
-			while (j < pattern.length && pattern[j] !== "]") j++;
+			if (j < pattern.length && pattern.charAt(j) === "!") j++;
+			if (j < pattern.length && pattern.charAt(j) === "]") j++;
+			while (j < pattern.length && pattern.charAt(j) !== "]") j++;
 			if (j >= pattern.length) {
 				out.push({ kind: "char", c });
 				continue;
@@ -31,10 +31,10 @@ function tokens(pattern: string): Token[] {
 			if (neg) body = body.slice(1);
 			const items: [string, string][] = [];
 			for (let k = 0; k < body.length; k++) {
-				if (body[k + 1] === "-" && k + 2 < body.length) {
-					if (body[k] <= body[k + 2]) items.push([body[k], body[k + 2]]);
+				if (body.charAt(k + 1) === "-" && k + 2 < body.length) {
+					if (body.charAt(k) <= body.charAt(k + 2)) items.push([body.charAt(k), body.charAt(k + 2)]);
 					k += 2;
-				} else items.push([body[k], body[k]]);
+				} else items.push([body.charAt(k), body.charAt(k)]);
 			}
 			out.push({ kind: "set", neg, items });
 			i = j;
@@ -58,11 +58,13 @@ function matchComponent(pattern: Token[], name: string): boolean {
 	let starP = -1;
 	let starN = 0;
 	while (n < chars.length) {
+		const ch = chars[n];
+		if (ch === undefined) throw new Error("glob character index out of bounds");
 		const t = pattern[p];
 		if (t !== undefined && t.kind === "star") {
 			starP = p++;
 			starN = n;
-		} else if (t !== undefined && one(t, chars[n])) {
+		} else if (t !== undefined && one(t, ch)) {
 			p++;
 			n++;
 		} else if (starP >= 0) {

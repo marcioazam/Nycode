@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-
 import {
 	FALLBACK_MODELS,
 	projectModels,
@@ -8,6 +7,7 @@ import {
 	splitEffortSuffix,
 } from "../../../src/extensions/antigravity-acp/models.ts";
 import { createAntigravityProvider } from "../../../src/extensions/antigravity-acp/provider.ts";
+import { must } from "../must.ts";
 
 describe("projectModels", () => {
 	it("keeps Flash as the conservative offline default while allowing explicit Argon selection", () => {
@@ -65,10 +65,10 @@ describe("projectModels", () => {
 		expect(models.map((model) => model.id)).toEqual(["gemini-3.8-flash", "gemini-3.1-pro"]);
 		expect(models[0]?.thinkingLevelMap?.off).toBeNull();
 		expect(models[0]?.thinkingLevelMap?.medium).toBe("gemini-3.8-flash-medium");
-		expect(resolveAcpModelId(models[0]!, "low")).toBe("gemini-3.8-flash-low");
-		expect(resolveAcpModelId(models[0]!, "high")).toBe("gemini-3.8-flash-high");
+		expect(resolveAcpModelId(must(models[0], "first model"), "low")).toBe("gemini-3.8-flash-low");
+		expect(resolveAcpModelId(must(models[0], "first model"), "high")).toBe("gemini-3.8-flash-high");
 		expect(models[1]?.thinkingLevelMap?.medium).toBeNull();
-		expect(resolveAcpModelId(models[1]!, "medium")).toBe("gemini-pro-agent");
+		expect(resolveAcpModelId(must(models[1], "second model"), "medium")).toBe("gemini-pro-agent");
 	});
 
 	it.each([
@@ -84,9 +84,9 @@ describe("projectModels", () => {
 		for (const level of ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const) {
 			expect(models[0]?.thinkingLevelMap?.[level]).toBe(level === effort ? id : null);
 			// Unsupported programmatic levels still select the advertised ID.
-			expect(resolveAcpModelId(models[0]!, level === "off" ? undefined : level)).toBe(id);
+			expect(resolveAcpModelId(must(models[0], "first model"), level === "off" ? undefined : level)).toBe(id);
 		}
-		expect(resolveAcpModelId(models[0]!, undefined)).toBe(id);
+		expect(resolveAcpModelId(must(models[0], "first model"), undefined)).toBe(id);
 	});
 
 	it("exposes additional Argon tiers only when the server advertises them", () => {
@@ -96,15 +96,16 @@ describe("projectModels", () => {
 		]);
 		expect(models.map((model) => model.id)).toEqual(["gemini-4-argon"]);
 		expect(models[0]?.thinkingLevelMap?.low).toBeNull();
-		expect(resolveAcpModelId(models[0]!, "medium")).toBe("gemini-4-argon-medium");
-		expect(resolveAcpModelId(models[0]!, "high")).toBe("gemini-4-argon-high");
+		expect(resolveAcpModelId(must(models[0], "first model"), "medium")).toBe("gemini-4-argon-medium");
+		expect(resolveAcpModelId(must(models[0], "first model"), "high")).toBe("gemini-4-argon-high");
 	});
 
 	it("maps every effort to the single advertised ID of a Gemini or Claude model without effort variants", () => {
 		for (const id of ["gemini-unknown", "claude-opus-5.5"]) {
 			const [model] = projectModels([{ modelId: id, name: id }]);
 			expect(model?.reasoning).toBe(true);
-			for (const level of ["low", "medium", "high"] as const) expect(resolveAcpModelId(model!, level)).toBe(id);
+			for (const level of ["low", "medium", "high"] as const)
+				expect(resolveAcpModelId(must(model, "projected model"), level)).toBe(id);
 		}
 	});
 
@@ -112,7 +113,7 @@ describe("projectModels", () => {
 		const [model] = projectModels([{ modelId: "gpt-oss-120b", name: "GPT-OSS 120B (Medium)" }]);
 		expect(model?.reasoning).toBe(false);
 		expect(model?.thinkingLevelMap).toBeUndefined();
-		expect(resolveAcpModelId(model!, "high")).toBe("gpt-oss-120b");
+		expect(resolveAcpModelId(must(model, "projected model"), "high")).toBe("gpt-oss-120b");
 	});
 
 	it("registers separate Google-account and API-key login methods", async () => {
@@ -138,24 +139,24 @@ describe("restoreModels", () => {
 	it("round-trips a discovered catalog through JSON persistence", () => {
 		const restored = restoreModels(JSON.parse(JSON.stringify(discovered)) as unknown[]);
 		expect(restored).toEqual(discovered);
-		expect(resolveAcpModelId(restored[0]!, "high")).toBe("gemini-4-carbon-high");
+		expect(resolveAcpModelId(must(restored[0], "restored model"), "high")).toBe("gemini-4-carbon-high");
 		expect(restored[1]).toMatchObject({ id: "gemini-next-preview", reasoning: true });
 		expect(restored[2]).toMatchObject({ id: "gpt-oss-120b", reasoning: false });
 	});
 
 	it("rebuilds entries with current rates and limits instead of trusting stored values", () => {
 		const stale = {
-			...discovered[0]!,
+			...must(discovered[0], "carbon model"),
 			cost: { input: 99, output: 99, cacheRead: 99, cacheWrite: 99 },
 			contextWindow: 1,
 		};
 		const [restored] = restoreModels([stale]);
-		expect(restored?.cost).toEqual(discovered[0]!.cost);
-		expect(restored?.contextWindow).toBe(discovered[0]!.contextWindow);
+		expect(restored?.cost).toEqual(must(discovered[0], "carbon model").cost);
+		expect(restored?.contextWindow).toBe(must(discovered[0], "carbon model").contextWindow);
 	});
 
 	it("skips foreign, malformed, duplicate and tierless entries", () => {
-		const carbon = discovered[0]!;
+		const carbon = must(discovered[0], "carbon model");
 		const restored = restoreModels([
 			null,
 			"gemini-4-carbon",

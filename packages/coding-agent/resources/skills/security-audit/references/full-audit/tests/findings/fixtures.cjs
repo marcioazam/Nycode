@@ -149,4 +149,4 @@ function rejectMutation(factory, mutate) {
 }
 
 
-module.exports = { assert, fs, os, path, test, schema, validatorPath, CLI_TIMEOUT_MS, HOSTILE_CLI_TIMEOUT_MS, HAS_SAFE_INPUT_OPEN, TERMINAL_CONTROL_PAYLOAD, TERMINAL_CONTROL_BYTES, source, evidence, confirmed, needsValidation, rejected, errorsFor, runCli, cliOutput, assertNoInjectedControlBytes, producerShapedFindings, rejectMutation, LIMITS, collect, collectSchemaErrors, validateDocument, spawnSync };
+module.exports = { assert, fs, os, path, test, schema, validatorPath, CLI_TIMEOUT_MS, HOSTILE_CLI_TIMEOUT_MS, HAS_SAFE_INPUT_OPEN, TERMINAL_CONTROL_PAYLOAD, source, evidence, confirmed, needsValidation, rejected, errorsFor, runCli, cliOutput, assertNoInjectedControlBytes, producerShapedFindings, rejectMutation, LIMITS, collect, collectSchemaErrors, validateDocument, spawnSync };

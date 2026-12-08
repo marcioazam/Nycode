@@ -5,7 +5,7 @@
 import type { HttpRequestInit } from "../_shared/web/web-transport.ts";
 
 /** One search hit, as web_search prints it. */
-export interface BackendResult {
+interface BackendResult {
 	title: string;
 	url: string;
 	snippet: string;
@@ -14,6 +14,12 @@ export interface BackendResult {
 /** A configured REST search backend: how to ask and how to read the answer. */
 export interface SearchBackend {
 	name: "searxng" | "brave" | "tavily" | "exa";
+	/**
+	 * The admin-configured origin exempt from public-address validation (U02-EXT39-204), as the
+	 * settings provider allows for its searxng endpoint: the env variable carries the same trust.
+	 * Only this exact origin is exempt; redirects anywhere else stay validated and pinned.
+	 */
+	allowPrivateOrigin?: string;
 	request(query: string, count: number): { url: string; init: HttpRequestInit };
 	parse(json: unknown): BackendResult[];
 }
@@ -43,8 +49,17 @@ export function configuredSearchBackend(env: Env = process.env): SearchBackend |
 const JSON_HEADERS = { Accept: "application/json" };
 
 function searxng(baseUrl: string): SearchBackend {
+	// A malformed URL fails at fetch time with its own error; it must not keep the
+	// extension from loading, so the origin stays undefined and nothing is exempt.
+	let origin: string | undefined;
+	try {
+		origin = new URL(baseUrl).origin;
+	} catch {
+		origin = undefined;
+	}
 	return {
 		name: "searxng",
+		...(origin !== undefined && origin !== "null" ? { allowPrivateOrigin: origin } : {}),
 		request: (query) => ({
 			url: `${baseUrl.replace(/\/+$/, "")}/search?format=json&q=${encodeURIComponent(query)}`,
 			init: { method: "GET", headers: JSON_HEADERS },

@@ -12,7 +12,7 @@ import {
 	takeUserQueues,
 } from "./queues.ts";
 
-export const WAIT_MS = 10_000;
+const WAIT_MS = 10_000;
 export const CHORD_MS = 3000;
 const POLL_MS = 10;
 const CTRL_X = "\x18";

@@ -1,6 +1,6 @@
 import type { Context } from "@nycode/chord/context";
 import { bool, num, obj, opt, type Static, str } from "@nycode/schema";
-import { defineTool } from "../harness/define.ts";
+import { defineTool } from "../harness/extensions/define.ts";
 import type { ToolExecutionApi, ToolExecutionResult, ToolRegistration } from "../harness/types.ts";
 import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES } from "../truncate.ts";
 import { requireEnv } from "./env.ts";
@@ -37,7 +37,7 @@ const shellStructuredOutputSchema = obj(
 
 export type BashToolInput = Static<typeof bashSchema>;
 export type PowerShellToolInput = Static<typeof powershellSchema>;
-export type ShellStructuredOutput = Static<typeof shellStructuredOutputSchema>;
+type ShellStructuredOutput = Static<typeof shellStructuredOutputSchema>;
 
 /** A command about to run, which `prepare` may change: the script, its working directory and environment. */
 export interface BashExecution {

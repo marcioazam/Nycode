@@ -26,15 +26,15 @@ import type { ActiveStats } from "@p2/app/v1/worker";
  * Durable's conversation view as clients hold it: a window over the transcript (the newest 50 to 100 entries, `before`
  * the entry just before it) and the conversation's documents; null until the watch delivered it. Clients render it
  * through `ConversationTranscript`, which pages in what lies before the window or in a gap (`Chat.entries`). Image parts
- * of its entries' messages are references (`ImageRef`, src/runtime/entry-images.ts), loaded through `ChatImages`.
+ * of its entries' messages are references (`ImageRef`, src/runtime/conversation/entry-images.ts), loaded through `ChatImages`.
  */
-export const ViewSchema = unsafe<ConversationView | null>(unknown());
+const ViewSchema = unsafe<ConversationView | null>(unknown());
 
 /** Numbers about the conversation's active context, which the window does not hold; null until computed. */
 export const StatsSchema = unsafe<ActiveStats | null>(unknown());
 
 /** One response's cost, for the cost sheet (`Chat.costs`). */
-export const AssistantCostSchema = obj({
+const AssistantCostSchema = obj({
 	entryId: str(),
 	timestamp: num(),
 	cost: num(),
@@ -51,7 +51,7 @@ const AuthorSchema = obj({
 	name: str(),
 });
 
-export const SendSchema = obj({
+const SendSchema = obj({
 	text: str({ maxLength: 1_000_000 }),
 	/** Client-chosen; a retried send with the same ID is admitted once (scoped to the author). */
 	requestId: str({ minLength: 1, maxLength: 200 }),
@@ -66,15 +66,10 @@ export const SendSchema = obj({
 	replyTo: opt(int({ minimum: 1 })),
 });
 
-export {
-	type EntriesPage,
-	EntriesPageSchema,
-	EntriesQuerySchema,
-	MAX_ENTRIES_PAGE,
-} from "@p2/app/v1";
+export type { EntriesPage } from "@p2/app/v1";
 
 /** What `Chat.configure` takes: a known thinking level (version 2). */
-export const ConfigureSchema = obj({
+const ConfigureSchema = obj({
 	model: opt(ModelRefSchema),
 	thinkingLevel: opt(ThinkingLevelSchema),
 });
@@ -92,7 +87,7 @@ export const LiveShellSchema = obj({
 	command: str(),
 	author: AuthorSchema,
 	includeInContext: bool(),
-	/** The tail of its output (src/runtime/shell.ts limits). */
+	/** The tail of its output (src/runtime/conversation/shell.ts limits). */
 	output: str(),
 	truncated: bool(),
 	running: bool(),
@@ -102,11 +97,11 @@ export const LiveShellSchema = obj({
 });
 export type LiveShell = Static<typeof LiveShellSchema>;
 /** The conversation's user shell command; null when none. */
-export const ShellStateSchema = union([LiveShellSchema, nul()]);
+const ShellStateSchema = union([LiveShellSchema, nul()]);
 export type ShellState = Static<typeof ShellStateSchema>;
 /** Nycode's text when a second command is started while one runs (interactive-mode `isBashRunning`). */
 export const SHELL_BUSY = "A bash command is already running. Press Esc to cancel it first.";
-export const ShellSchema = obj({
+const ShellSchema = obj({
 	command: str({ minLength: 1, maxLength: 100_000 }),
 	/** `!` (true): the output joins the agent's context; `!!` (false): display only. */
 	includeInContext: bool(),
@@ -119,7 +114,7 @@ export const ShellSchema = obj({
  * a footer needs for the context percentage and a picker for the thinking levels. Null without a model, or when the
  * model is not in the server's catalog.
  */
-export const ModelMetaSchema = obj({
+const ModelMetaSchema = obj({
 	provider: str(),
 	modelId: str(),
 	name: str(),
@@ -130,16 +125,16 @@ export const ModelMetaSchema = obj({
 export type ModelMeta = Static<typeof ModelMetaSchema>;
 const ModelStateSchema = union([ModelMetaSchema, nul()]);
 
-export const CompactSchema = obj({
+const CompactSchema = obj({
 	/** Extra instructions for the summary (`/compact <instructions>`). */
 	instructions: opt(str({ maxLength: 10_000 })),
 });
-export const ResetSchema = obj({
+const ResetSchema = obj({
 	/** Text the new context starts with (a handoff note), as a user message. */
 	handoff: opt(str({ maxLength: 100_000 })),
 });
 /** `dequeueOwn`: the caller's queued texts in submission order, and how many of theirs raced (placed or withdrawn). */
-export const DequeueOwnResultSchema = obj({
+const DequeueOwnResultSchema = obj({
 	restored: arr(str()),
 	skipped: int({ minimum: 0 }),
 });
@@ -147,9 +142,9 @@ export const DequeueOwnResultSchema = obj({
 /**
  * An input as `Conversation.submit` takes it: the text the model reads, who wrote it, and its resolved attachments.
  * It is placed as its own entry: `entry`, or by default a `p2.input` entry whose data is the author, the text and the
- * attachments (see src/runtime/input.ts). The model message also starts with the author's sender block.
+ * attachments (see src/runtime/conversation/input.ts). The model message also starts with the author's sender block.
  */
-export const SubmitSchema = obj({
+const SubmitSchema = obj({
 	...propertiesOf(SendSchema),
 	author: AuthorSchema,
 	/** The input's own entry kind and data, for a plugin's inputs (chat-mode's `chat.mention`). */
@@ -162,14 +157,14 @@ export const SubmitSchema = obj({
 export type Submit = Static<typeof SubmitSchema>;
 
 /** One image part of an entry: the entry, the message in its `model`, the part in that message's content. */
-export const ImagePlaceSchema = obj({
+const ImagePlaceSchema = obj({
 	entry: int({ minimum: 1 }),
 	message: int({ minimum: 0 }),
 	part: int({ minimum: 0 }),
 });
 
 /** An image part's bytes as the entry holds them: base64 `data`. */
-export const ImageBytesSchema = obj({ mimeType: str(), data: str() });
+const ImageBytesSchema = obj({ mimeType: str(), data: str() });
 
 /**
  * One Durable conversation of this worker (host-internal, shared by every viewer): its view mirrored from a Durable

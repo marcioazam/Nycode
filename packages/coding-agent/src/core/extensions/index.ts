@@ -2,23 +2,15 @@
  * Extension system for lifecycle events and custom tools.
  */
 
-export type { SlashCommandInfo, SlashCommandSource } from "../slash-commands.ts";
-export type { SourceInfo } from "../source-info.ts";
+export type { SlashCommandInfo, SlashCommandSource } from "../resources/slash-commands.ts";
+export type { SourceInfo } from "../resources/source-info.ts";
 export {
 	createExtensionRuntime,
 	discoverAndLoadExtensions,
 	loadExtensionFromFactory,
-	loadExtensions,
 } from "./loader.ts";
-export { createManagedTimers, ManagedTimers } from "./managed-timers.ts";
-export type {
-	ExtensionErrorListener,
-	ForkHandler,
-	NavigateTreeHandler,
-	NewSessionHandler,
-	ShutdownHandler,
-	SwitchSessionHandler,
-} from "./runner.ts";
+export type { ShutdownHandler } from "./runner/state.ts";
+export type { ExtensionErrorListener } from "./runner.ts";
 export { ExtensionRunner } from "./runner.ts";
 export type {
 	AfterProviderResponseEvent,
@@ -31,14 +23,11 @@ export type {
 	// Re-exports
 	AgentToolResult,
 	AgentToolUpdateCallback,
-	AppendEntryHandler,
-	AppendUsageHandler,
 	// App keybindings (for custom editors)
 	AppKeybinding,
 	AutocompleteProviderFactory,
 	// Events - Tool (ToolCallEvent types)
 	BashToolCallEvent,
-	BashToolResultEvent,
 	BeforeAgentStartCustomEvent,
 	BeforeAgentStartEvent,
 	BeforeAgentStartEventResult,
@@ -65,10 +54,8 @@ export type {
 	CustomEntryDraft,
 	CustomMessageEntryDraft,
 	CustomToolCallEvent,
-	CustomToolResultEvent,
 	EditorFactory,
 	EditToolCallEvent,
-	EditToolResultEvent,
 	// Message and Entry Rendering
 	EntryRenderer,
 	EntryRenderOptions,
@@ -99,13 +86,7 @@ export type {
 	ExtensionVirtualModel,
 	ExtensionWidgetOptions,
 	FindToolCallEvent,
-	FindToolResultEvent,
-	GetActiveToolsHandler,
-	GetAllToolsHandler,
-	GetCommandsHandler,
-	GetThinkingLevelHandler,
 	GrepToolCallEvent,
-	GrepToolResultEvent,
 	InlineExtension,
 	// Events - Input
 	InputEvent,
@@ -115,7 +96,6 @@ export type {
 	KeybindingsManager,
 	LoadExtensionsResult,
 	LsToolCallEvent,
-	LsToolResultEvent,
 	MarkdownMessageType,
 	MarkdownTransformContext,
 	MarkdownTransformer,
@@ -134,7 +114,6 @@ export type {
 	ModelSelectSource,
 	NormalizedBuildSystemPromptOptions,
 	PowerShellToolCallEvent,
-	PowerShellToolResultEvent,
 	ProjectTrustContext,
 	ProjectTrustEvent,
 	ProjectTrustEventDecision,
@@ -145,7 +124,6 @@ export type {
 	ProviderModelConfig,
 	ProviderStreamEvent,
 	ReadToolCallEvent,
-	ReadToolResultEvent,
 	// Commands
 	RegisteredCommand,
 	RegisteredTool,
@@ -154,8 +132,6 @@ export type {
 	// Events - Resources
 	ResourcesDiscoverEvent,
 	ResourcesDiscoverResult,
-	SendMessageHandler,
-	SendUserMessageHandler,
 	SessionBeforeCompactEvent,
 	SessionBeforeCompactResult,
 	SessionBeforeForkEvent,
@@ -173,10 +149,6 @@ export type {
 	// Events - Session
 	SessionStartEvent,
 	SessionTreeEvent,
-	SetActiveToolsHandler,
-	SetLabelHandler,
-	SetModelHandler,
-	SetThinkingLevelHandler,
 	TerminalInputHandler,
 	ThinkingLevelSelectEvent,
 	ToolAnnotations,
@@ -215,7 +187,6 @@ export type {
 	WidgetPlacement,
 	WorkingIndicatorOptions,
 	WriteToolCallEvent,
-	WriteToolResultEvent,
 } from "./types.ts";
 // Type guards
 export {

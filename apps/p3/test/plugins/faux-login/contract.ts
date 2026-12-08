@@ -28,10 +28,7 @@ export const FAUX_NAME = "Faux";
 export const FAUX_MODEL = "faux-model";
 
 /** One part of a scripted answer: text, or a tool call (its arguments as JSON text). */
-export const Reply = union([
-	obj({ kind: lit("text"), text: str() }),
-	obj({ kind: lit("tool"), name: str(), args: str() }),
-]);
+const Reply = union([obj({ kind: lit("text"), text: str() }), obj({ kind: lit("tool"), name: str(), args: str() })]);
 
 /**
  * A scripted answer: given to the first request whose last message (the user's text, or a tool result's) contains

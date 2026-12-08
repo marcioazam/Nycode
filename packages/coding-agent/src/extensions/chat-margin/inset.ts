@@ -111,8 +111,8 @@ export function wrapInstance(
 }
 
 /** Marca o render do hook: `pre` passa os filhos novos por onChild; `prev` é o render que ele encadeia (a compactação das tools usa os dois). */
-export const HOOK = Symbol.for("nycode.chat-margin.hook");
-export type HookInfo = { pre: (self: ContainerLike) => void; prev: unknown };
+const HOOK = Symbol.for("nycode.chat-margin.hook");
+type HookInfo = { pre: (self: ContainerLike) => void; prev: unknown };
 /** Container da TUI: filhos e render encadeável. */
 export type ContainerLike = { children: unknown[]; render: (this: ContainerLike, width: number) => string[] };
 

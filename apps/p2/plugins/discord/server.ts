@@ -21,12 +21,12 @@ import {
 import { optionalText, stripJsonComments } from "@p2/app/v1/node";
 import { Routes, Server, serverOf } from "@p2/app/v1/server";
 import { EnvService } from "../envs/contract.ts";
-import { isSandbox } from "../envs/schema.ts";
+import { isSandbox } from "../envs/manager/schema.ts";
 import { Catalog, SessionLocks, SessionMoves } from "../sessions/contract.ts";
 import { StatusStore } from "../status/contract.ts";
+import { FIRST_BOT, Fleet } from "./bots/fleet.ts";
 import { BindingSchema, Discord, DiscordIngress, DiscordStore, PendingSchema } from "./contract.ts";
-import { FIRST_BOT, Fleet } from "./fleet.ts";
-import { Relay, type RelayState, type SessionPort } from "./relay.ts";
+import { Relay, type RelayState, type SessionPort } from "./relay/relay.ts";
 
 const State = defineDocument("p2.discord-bindings", {
 	schema: obj({ bindings: record(BindingSchema), pending: record(PendingSchema) }),

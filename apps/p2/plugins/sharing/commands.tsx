@@ -24,8 +24,8 @@ import {
 import { type ReactNode, useMemo } from "react";
 import { SESSIONS_OWNER, Sessions } from "../sessions/contract.ts";
 import { ShareInvite, type ShareMode, Sharing } from "./contract.ts";
-import { DEFAULT_INVITE_SECONDS, INVITE_DURATIONS } from "./durations.ts";
-import { confirmsFirst, LINK_LABEL, linkToShare, resetLink } from "./links.ts";
+import { DEFAULT_INVITE_SECONDS, INVITE_DURATIONS } from "./links/durations.ts";
+import { confirmsFirst, LINK_LABEL, linkToShare, resetLink } from "./links/links.ts";
 
 /** The commands, by id. */
 export const SHARING_COMMANDS: Readonly<Record<string, Command>> = {

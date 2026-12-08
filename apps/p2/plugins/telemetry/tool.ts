@@ -27,7 +27,7 @@ export type TelemetryBackend = {
 };
 
 /** The namespace of the telemetry tools in code mode. */
-export const TELEMETRY_NAMESPACE: ToolNamespace = {
+const TELEMETRY_NAMESPACE: ToolNamespace = {
 	name: "telemetry",
 	description:
 		'The owner\'s traces and metrics: telemetry_find_traces, telemetry_get_trace, telemetry_find_metrics (describeNamespace("telemetry") gives their declarations).',

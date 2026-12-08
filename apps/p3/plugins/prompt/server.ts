@@ -4,9 +4,9 @@
 // skills, watched) and `read`, a skill's text, read from the Nycode's disk when asked for.
 
 import { defineFacet } from "@nycode/p3/v1";
-import { serveThing } from "../things/serve.ts";
+import { serveThing } from "../things/kind/serve.ts";
 import { InstructionsKind, type InstructionsSettings } from "./instructions-kind.ts";
-import { SkillSet, serveSet } from "./set.ts";
+import { SkillSet, serveSet } from "./skills/set.ts";
 import { SkillsKind } from "./skills-kind.ts";
 import { PromptStore, serveStore, UNSET_INSTRUCTIONS } from "./store.ts";
 

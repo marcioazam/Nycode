@@ -2,14 +2,14 @@
  * One-time migrations that run on startup.
  */
 
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import chalk from "chalk";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "fs";
-import { dirname, join } from "path";
 import { CONFIG_DIR_NAME, getAgentDir, getBinDir } from "./config.ts";
 import { encodeSessionDirName } from "./core/cwd-switch/finders.ts";
-import { migrateKeybindingsConfig } from "./core/keybindings.ts";
-import { resolvePath } from "./utils/paths.ts";
-import { stripBom } from "./utils/text.ts";
+import { migrateKeybindingsConfig } from "./core/keybindings/keybindings.ts";
+import { resolvePath } from "./fs/paths.ts";
+import { stripBom } from "./text/bom.ts";
 
 const MIGRATION_GUIDE_URL =
 	"https://github.com/marcioazam/Nycode/blob/main/packages/coding-agent/CHANGELOG.md#extensions-migration";
@@ -20,7 +20,7 @@ const EXTENSIONS_DOC_URL = "https://github.com/marcioazam/Nycode/blob/main/packa
  *
  * @returns Array of provider names that were migrated
  */
-export function migrateAuthToAuthJson(): string[] {
+function migrateAuthToAuthJson(): string[] {
 	const agentDir = getAgentDir();
 	const authPath = join(agentDir, "auth.json");
 	const oauthPath = join(agentDir, "oauth.json");
@@ -83,7 +83,7 @@ export function migrateAuthToAuthJson(): string[] {
  *
  * See: https://github.com/earendil-works/pi-mono/issues/320
  */
-export function migrateSessionsFromAgentRoot(): void {
+function migrateSessionsFromAgentRoot(): void {
 	const agentDir = getAgentDir();
 
 	// Find all .jsonl files directly in agentDir (not in subdirectories)

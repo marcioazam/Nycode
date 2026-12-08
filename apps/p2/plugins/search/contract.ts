@@ -2,7 +2,7 @@ import { arr, bool, int, nul, num, obj, opt, type Static, str, union } from "@ny
 import { literal, local, method, param, propertiesOf, record, remote, serverHost, sessionHost } from "@p2/app/v1";
 
 /** One committed user or assistant message of a session conversation, as indexed. */
-export const IndexedMessageSchema = obj({
+const IndexedMessageSchema = obj({
 	conversationId: num(),
 	entryId: num(),
 	role: union([literal("user"), literal("assistant")]),
@@ -19,9 +19,9 @@ const MessageHitSchema = obj({
 	/** A bounded snippet around the match. */
 	text: str(),
 });
-export const SearchHitSchema = obj({ ...propertiesOf(MessageHitSchema), title: str() });
+const SearchHitSchema = obj({ ...propertiesOf(MessageHitSchema), title: str() });
 
-export const SearchResultsSchema = obj({
+const SearchResultsSchema = obj({
 	/** Sessions whose title or working directory contains the query, in sidebar order. */
 	sessions: arr(str()),
 	/** Best message matches first (at most 41: the drawer shows 40 and whether there are more). */
@@ -44,7 +44,7 @@ const BatchSchema = obj({
 });
 
 /** A conversation's own matches, for the history tools: entry, role and a bounded snippet. */
-export const HistoryHitsSchema = obj({
+const HistoryHitsSchema = obj({
 	hits: arr(
 		obj({
 			entryId: num(),

@@ -5,7 +5,7 @@
  * Usage: node validate-coverage-ledger.cjs <path-to-coverage-ledger.json>
  */
 
-const { VISIBLE_CONTENT, PATH_FORBIDDEN_CHARACTER, WINDOWS_RESERVED_COMPONENT, UNSAFE_DIAGNOSTIC_CHARACTER, safeQuote, hasVisibleProse, isSafeRelativePath } = require("./shared/safe-text.cjs");
+const { VISIBLE_CONTENT, PATH_FORBIDDEN_CHARACTER, WINDOWS_RESERVED_COMPONENT, UNSAFE_DIAGNOSTIC_CHARACTER, hasVisibleProse, isSafeRelativePath } = require("./shared/safe-text.cjs");
 const { LIMITS } = require("./coverage/limits.cjs");
 const { canonicalCoverageId, encodeCanonicalRef, isSafeAgentId } = require("./coverage/identity.cjs");
 const { preflightJsonText } = require("./coverage/preflight.cjs");
@@ -72,8 +72,6 @@ module.exports = {
   isSafeAgentId,
   isSafeRelativePath,
   preflightJsonText,
-  readFileWithinLimit,
-  safeQuote,
   validateDocument,
 };
 

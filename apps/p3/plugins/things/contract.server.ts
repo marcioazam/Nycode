@@ -35,11 +35,11 @@ import {
 	until,
 	type Watchable,
 } from "@nycode/p3/v1";
-import type { Attachment, Probe, ProbeAttachment } from "./access.ts";
+import type { Attachment, Probe, ProbeAttachment } from "./access/access.ts";
+import type { Answer as Answered } from "./access/rules.ts";
 import { Caller, callerKeyOf, Item, ManagedBy, Party, Source } from "./contract.ts";
-import type { DefaultGrants } from "./kind.ts";
-import type { Answer as Answered } from "./rules.ts";
-import { DefaultsChoice, PartyInfo } from "./workspace.ts";
+import type { DefaultGrants } from "./kind/kind.ts";
+import { DefaultsChoice, PartyInfo } from "./workspace/workspace.ts";
 
 /** A thing: its id, kind, name, its own default view (`""`: none, item 74), who made it and when. */
 export const ThingRow = obj({
@@ -70,19 +70,19 @@ export const WorkspaceRow = obj({
 export type WorkspaceRow = Static<typeof WorkspaceRow>;
 
 /** A thing linked into a workspace, with its kind. */
-export const LinkRow = obj({ workspace: str(), thing: str(), of: str() });
+const LinkRow = obj({ workspace: str(), thing: str(), of: str() });
 
 /** A party put into a workspace, and who put it there. */
-export const WorkspaceMemberRow = obj({ workspace: str(), party: Party, source: Source });
+const WorkspaceMemberRow = obj({ workspace: str(), party: Party, source: Source });
 
 /** A thing or party from above, shown or hidden in a workspace by hand. */
-export const SwitchRow = obj({ workspace: str(), item: Item, shown: bool() });
+const SwitchRow = obj({ workspace: str(), item: Item, shown: bool() });
 
 /**
  * One row of a grant (item 112): one source's tick on a thing for a party, written in a workspace, given or withheld,
  * with the thing's kind and the kind's ticks version it was written at. `tick` is a tick of the kind or `OPEN`.
  */
-export const GrantRow = obj({
+const GrantRow = obj({
 	workspace: str(),
 	thing: str(),
 	kind: str(),
@@ -109,16 +109,16 @@ export const GrantInput = obj({
 export type GrantInput = Static<typeof GrantInput>;
 
 /** A person: their id, name, whether they have the owner flag, and who made them. */
-export const PersonRow = obj({ person: str(), name: str(), owner: bool(), madeBy: Source });
+const PersonRow = obj({ person: str(), name: str(), owner: bool(), madeBy: Source });
 
 /** A group: its id, name, who changes its members, and whether it is outside. */
-export const GroupRow = obj({ group: str(), name: str(), managedBy: ManagedBy, outside: bool() });
+const GroupRow = obj({ group: str(), name: str(), managedBy: ManagedBy, outside: bool() });
 
 /** A party with a group's own tick. */
-export const GroupManagerRow = obj({ group: str(), party: Party });
+const GroupManagerRow = obj({ group: str(), party: Party });
 
 /** A person in a group, as one source put them there, with whether the group is outside. */
-export const GroupMemberRow = obj({ group: str(), person: str(), source: Source, outside: bool() });
+const GroupMemberRow = obj({ group: str(), person: str(), source: Source, outside: bool() });
 
 /**
  * What a caller gets for one thing: its ticks (perhaps none: here without ticks, R10; never a reserved tick), the
@@ -155,7 +155,7 @@ export const PersonName = obj({ person: str(), name: str() });
 export type PersonName = Static<typeof PersonName>;
 
 /** A person in a group as the group's page lists them: with their name. */
-export const GroupMemberNameRow = obj({ group: str(), person: str(), name: str(), source: Source });
+const GroupMemberNameRow = obj({ group: str(), person: str(), name: str(), source: Source });
 
 /** The things plugin's store: every table's rows as named queries (each a key or index search), and every write. */
 export const ThingsStore = local("things.store", {

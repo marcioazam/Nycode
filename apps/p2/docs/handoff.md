@@ -37,7 +37,7 @@ replacing the old facet/service runtime and the `nycode-client`, `nycode-protoco
 
 - **Checkout:** `~/nycode`, branch `main` (Node 26.3.1). Old data: `~/.nycode/mobile` (keep it: imported history refers to
   attachments there) and `~/.nycode/p2.trial-oct10` (a leftover, deletable). The TUI's Node check (26.5.1 or newer) may be
-  lowered to 26.3.1 locally in `src/hosts/tui-sandbox.ts`, uncommitted; leave it alone when updating.
+  lowered to 26.3.1 locally in `src/hosts/tui/tui-sandbox.ts`, uncommitted; leave it alone when updating.
 - **p2** runs as the runit service `$PREFIX/var/service/p2` (termux-services; `sv status|restart
   $PREFIX/var/service/p2`; logs in `$PREFIX/var/log/p2/current`). Its `run` script takes the wake lock, sets
   `PORT=8787`, `P2_DATA_DIR=~/.nycode/p2`, `P2_ALLOWED_HOSTS=pim.ngrok.pro`, `P2_PUBLIC_URL=https://pim.ngrok.pro`, and

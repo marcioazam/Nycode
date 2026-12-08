@@ -2,7 +2,7 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import styles from "./marker.module.css";
 
-export type MarkerState = { readonly active: boolean };
+type MarkerState = { readonly active: boolean };
 
 export interface MarkerProps extends useRender.ComponentProps<"div", MarkerState> {
 	/** What the marker says is happening now (a summary being written): its words breathe until it is over. */

@@ -8,7 +8,7 @@ import { defineFacet, Translations } from "@nycode/p3/v1";
 import { ThingParts } from "../things/contract.web.tsx";
 import { LoginKind } from "./kind.ts";
 import { messages } from "./messages.ts";
-import { ModelSettingsKind } from "./model-settings-kind.ts";
+import { ModelSettingsKind } from "./models/model-settings-kind.ts";
 
 export default defineFacet((_host, self) => {
 	self.contribute(ThingParts, [

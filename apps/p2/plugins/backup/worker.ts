@@ -6,9 +6,9 @@ import type { CommitPublication } from "@nycode/durable";
 import { defineFacet, INPUT_ENTRY, local, untilAborted } from "@p2/app/v1";
 import { backupTarget, processLogs, sessionDirectory } from "@p2/app/v1/node";
 import { harnessOf, workerOf } from "@p2/app/v1/worker";
-import { ChunkedRemote } from "./chunked-remote.ts";
 import { BackupRemote, isTerminalBackupError, sessionStoreName } from "./contract.ts";
-import { BackupUploader, backupFiles, backupTargetKey, errorText, pausedWhileOff } from "./uploader.ts";
+import { ChunkedRemote } from "./radius/chunked-remote.ts";
+import { BackupUploader, backupFiles, backupTargetKey, errorText, pausedWhileOff } from "./upload/uploader.ts";
 
 /** The worker's backup of its store, for the worker's life. */
 const StoreBackup = local("p2.store-backup", { version: 1, params: {}, members: {} });

@@ -8,7 +8,7 @@ import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
 /** A request the fake received. */
-export type CatalogHit = {
+type CatalogHit = {
 	readonly provider: string;
 	readonly search: string;
 	readonly userAgent: string | undefined;

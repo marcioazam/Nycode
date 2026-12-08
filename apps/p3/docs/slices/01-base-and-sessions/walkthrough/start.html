@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>p3 slice 1, redone: base and sessions</title>
+<link rel="stylesheet" href="style.css">
+
+
+</head>
+<body><div class="book">
+<div class="inner">
+<nav class="toc"><h2>Contents</h2><ol>
+<li><a href="index.html#every-file">Every File</a></li>
+<li><a href="index.html#principals">I. Who Is Who</a></li>
+<li><a href="index.html#api">II. What a Plugin Imports</a></li>
+<li><a href="#start">III. The Server Starts</a></li>
+<li><a href="#signing-in">IV. Signing In</a></li>
+<li><a href="plugin.html#plugin">V. One Plugin Owns Sessions</a></li>
+<li><a href="plugin.html#request">VI. One Request, End to End</a></li>
+<li><a href="plugin.html#workers">VII. A Worker Per Session</a></li>
+<li><a href="rename.html#rename">VIII. A Rename Reaches the Worker</a></li>
+<li><a href="rename.html#revoke">IX. A Revoke Closes One Device</a></li>
+<li><a href="rename.html#reorder">X. A Row Moves Between Pages</a></li>
+<li><a href="rename.html#before-after">XI. Before and After</a></li>
+<li><a href="rename.html#mutations">XII. What Breaks If a Line Goes</a></li>
+<li><a href="tests.html#tests">XIII. The Tests</a></li>
+<li><a href="tests.html#numbers">XIV. The Numbers</a></li>
+<li><a href="tests.html#open-points">Open Points</a></li>
+<li><a href="tests.html#the-remaining-kit-files">Appendix A: The Remaining Kit Files</a></li>
+<li><a href="tests.html#how-to-run-it">Appendix B: How to Run It</a></li>
+</ol></nav><section class="chapter" id="start"><header class="opener"><div class="numeral">III</div><h2>The Server Starts</h2><p class="lede">A command and one function decide four things; the kit does the rest, in an order that matters.</p></header>
+<p class="dropcap"><code>server.ts</code>, whole: <code>startP3</code> is what tests and the command call.</p>
+<pre><code><span class="tk-c">// The p3 server (decision "Base entries are named after what they are"): `startP3` gives the kit what the start</span>
+<span class="tk-c">// decides (the data directory, the plugins root, the port, the session worker's entry), the kit does the rest. The</span>
+<span class="tk-c">// command that calls it is `bin.ts`.</span>
+
+<span class="tk-c">/** p3's port: p2 keeps 8788. */</span>
+<span class="tk-k">const</span> PORT = <span class="tk-n">8789</span>;
+
+<span class="tk-c">/** Starts p3 on `dataDir` (`~/.nycode/p3` by default) with its built-in plugins from `root`, listening on `port`. */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">startP3</span>(
+	context: <span class="tk-t">Context</span>,
+	options: { <span class="tk-k">readonly</span> dataDir?: string; <span class="tk-k">readonly</span> root?: string; <span class="tk-k">readonly</span> port?: number } = {},
+): <span class="tk-t">Promise</span>&lt;<span class="tk-t">App</span>&gt; {
+	<span class="tk-k">return</span> <span class="tk-f">startServer</span>(
+		{
+			...(options.dataDir === <span class="tk-k">undefined</span> ? {} : { dataDir: options.dataDir }),
+			root: options.root ?? PLUGINS,
+			listen: { host: <span class="tk-s">"127.0.0.1"</span>, port: options.port ?? PORT },
+			worker: WORKER,
+			onError: (error) =&gt; console.<span class="tk-f">error</span>(<span class="tk-s">"p3:"</span>, error),
+		},
+		context,
+	);
+}</code></pre>
+<p>The start script is <code>bin.ts</code>, the <code>p3</code> command. Slice 26 moved it here from <code>server.ts</code> (which until then started
+the server when run as a script), so that the same file runs from source and, bundled, as the released package&#39;s
+command. Whole:</p>
+<pre><code><span class="tk-c">// The `p3` command: starts the server and prints the owner link. The same file runs from a source checkout</span>
+<span class="tk-c">// (`node --conditions=source bin.ts`) and, bundled, as the installed package's `p3`. It closes the server on SIGINT and</span>
+<span class="tk-c">// SIGTERM, so workers stop and the data directory's lock is free at once.</span>
+
+<span class="tk-k">const</span> USAGE = <span class="tk-s">`Usage: p3 [dataDir] [--port &lt;n&gt;]
+
+Starts the p3 server on dataDir (default: ~/.nycode/p3) and prints the owner link.
+
+Options:
+  --port &lt;n&gt;   The port to listen on, on 127.0.0.1 (default: 8789; 0: a free one)
+  --version    Print p3's version
+  --help       Print this help`</span>;
+
+<span class="tk-k">const</span> { values, positionals } = <span class="tk-f">parseArgs</span>({
+	options: { port: { <span class="tk-k">type</span>: <span class="tk-s">"string"</span> }, version: { <span class="tk-k">type</span>: <span class="tk-s">"boolean"</span> }, help: { <span class="tk-k">type</span>: <span class="tk-s">"boolean"</span> } },
+	allowPositionals: <span class="tk-k">true</span>,
+});
+<span class="tk-k">if</span> (values.help === <span class="tk-k">true</span>) {
+	console.<span class="tk-f">log</span>(USAGE);
+} <span class="tk-k">else</span> <span class="tk-k">if</span> (values.version === <span class="tk-k">true</span>) {
+	console.<span class="tk-f">log</span>(<span class="tk-f">version</span>());
+} <span class="tk-k">else</span> {
+	<span class="tk-k">const</span> port = values.port === <span class="tk-k">undefined</span> ? <span class="tk-k">undefined</span> : <span class="tk-t">Number</span>(values.port);
+	<span class="tk-c">// A trust boundary: the command line.</span>
+	<span class="tk-k">if</span> (positionals.length &gt; <span class="tk-n">1</span> || (port !== <span class="tk-k">undefined</span> &amp;&amp; !(<span class="tk-t">Number</span>.<span class="tk-f">isInteger</span>(port) &amp;&amp; port &gt;= <span class="tk-n">0</span> &amp;&amp; port &lt;= <span class="tk-n">65535</span>))) {
+		console.<span class="tk-f">error</span>(USAGE);
+		process.<span class="tk-f">exit</span>(<span class="tk-n">2</span>);
+	}
+	<span class="tk-k">const</span> [dataDir] = positionals;
+	<span class="tk-k">const</span> app = <span class="tk-k">await</span> <span class="tk-f">startP3</span>(context, {
+		...(dataDir === <span class="tk-k">undefined</span> ? {} : { dataDir }),
+		...(port === <span class="tk-k">undefined</span> ? {} : { port }),
+	});
+	console.<span class="tk-f">log</span>(<span class="tk-s">`p3 on ${app.dataDir}. Open ${app.ownerLink()}`</span>);
+	<span class="tk-k">for</span> (<span class="tk-k">const</span> signal <span class="tk-k">of</span> [<span class="tk-s">"SIGINT"</span>, <span class="tk-s">"SIGTERM"</span>] <span class="tk-k">as</span> <span class="tk-k">const</span>) {
+		process.<span class="tk-f">once</span>(signal, () =&gt; <span class="tk-k">void</span> app.<span class="tk-f">close</span>(context).<span class="tk-k">finally</span>(() =&gt; process.<span class="tk-f">exit</span>(<span class="tk-n">0</span>)));
+	}
+}</code></pre>
+<p><code>src/install.ts</code> (slice 26) answers where p3&#39;s own files are, so that neither <code>server.ts</code> nor the kit builds such a
+path. In a checkout the worker&#39;s entry is <code>worker.ts</code>, run with the flag that resolves workspace sources:</p>
+<pre><code><span class="tk-c">// Where p3's own files are. p3 runs from a source checkout (TypeScript, with the condition `source`: development,</span>
+<span class="tk-c">// the tests) or from its built package (`dist/`, JavaScript: the release). Base code asks here for the plugins root,</span>
+<span class="tk-c">// the worker's entry and the version, and never builds such a path itself. In both layouts this module's directory</span>
+<span class="tk-c">// (`src/`, or `dist/` once bundled into `dist/main.js`) lies directly under p3's root.</span>
+
+<span class="tk-c">/** Whether this is a source checkout: its files are TypeScript. */</span>
+<span class="tk-k">const</span> SOURCE = <span class="tk-k">import</span>.meta.filename.<span class="tk-f">endsWith</span>(<span class="tk-s">".ts"</span>);
+
+<span class="tk-c">/** p3's root: `apps/p3` of a checkout, or the installed package. */</span>
+<span class="tk-k">const</span> ROOT = <span class="tk-f">join</span>(<span class="tk-k">import</span>.meta.dirname, <span class="tk-s">".."</span>);
+
+<span class="tk-c">/** The built-in plugins root: plugins are source in both layouts (the server builds them when it starts). */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> PLUGINS = <span class="tk-f">join</span>(ROOT, <span class="tk-s">"plugins"</span>);
+
+<span class="tk-c">/**
+ * How a session's worker starts: the source entry with the flag that resolves workspace sources, or the built one.
+ * Neither prints Node's experimental warnings (type stripping, `node:sqlite`).
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> WORKER: <span class="tk-t">WorkerOptions</span> = SOURCE
+	? { entry: <span class="tk-f">join</span>(ROOT, <span class="tk-s">"worker.ts"</span>), execArgv: [<span class="tk-s">"--conditions=source"</span>, <span class="tk-s">"--disable-warning=ExperimentalWarning"</span>] }
+	: { entry: <span class="tk-f">join</span>(<span class="tk-k">import</span>.meta.dirname, <span class="tk-s">"worker.js"</span>), execArgv: [<span class="tk-s">"--disable-warning=ExperimentalWarning"</span>] };
+
+<span class="tk-c">/** p3's version: its `package.json`'s. */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">version</span>(): string {
+	<span class="tk-c">// p3's own manifest: the checkout's, or the one the release build generated.</span>
+	<span class="tk-k">return</span> (JSON.<span class="tk-f">parse</span>(<span class="tk-f">readFileSync</span>(<span class="tk-f">join</span>(ROOT, <span class="tk-s">"package.json"</span>), <span class="tk-s">"utf8"</span>)) <span class="tk-k">as</span> { version: string }).version;
+}</code></pre>
+<figure class="fig wide"><svg viewBox="0 0 720 353" width="100%" role="img" aria-label="What a start makes, in order. The accent boxes are p3's kit; the others are Chord's components, used as they are." xmlns="http://www.w3.org/2000/svg" style="font-family:'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif;max-width:760px"><defs><marker id="f1m" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#7b7468"/></marker><marker id="f1a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#b4472f"/></marker><marker id="f1b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#2e6a8a"/></marker></defs><text x="16" y="22" font-size="10" fill="#7b7468" text-anchor="start" font-weight="600" letter-spacing="2">ON DISK</text><text x="16" y="144" font-size="10" fill="#b4472f" text-anchor="start" font-weight="600" letter-spacing="2">IN THE PROCESS</text><text x="16" y="277" font-size="10" fill="#b4472f" text-anchor="start" font-weight="600" letter-spacing="2">CORE FACETS, LOADED WITH THE PLUGINS</text><rect x="19" y="36" width="210" height="44" rx="4" fill="#efe9dd" stroke="#c9bfae"/><text x="124" y="55.3" font-size="11" fill="#2a2723" text-anchor="middle">lock</text><text x="124" y="69.3" font-size="9.5" fill="#7b7468" text-anchor="middle">one server per data directory</text><rect x="255" y="36" width="210" height="44" rx="4" fill="#fff" stroke="#b4472f" stroke-width="1.5"/><text x="360" y="55.3" font-size="11" fill="#2a2723" text-anchor="middle">layout</text><text x="360" y="69.3" font-size="9.5" fill="#7b7468" text-anchor="middle">directories 0700, stores 0600</text><rect x="491" y="36" width="210" height="44" rx="4" fill="#efe9dd" stroke="#c9bfae"/><text x="596" y="55.3" font-size="11" fill="#2a2723" text-anchor="middle">server store</text><text x="596" y="69.3" font-size="9.5" fill="#7b7468" text-anchor="middle">SQLite</text><rect x="16" y="158" width="152.5" height="55" rx="4" fill="#efe9dd" stroke="#c9bfae"/><text x="92.3" y="176.5" font-size="11" fill="#2a2723" text-anchor="middle">host</text><text x="92.3" y="190.5" font-size="9.5" fill="#7b7468" text-anchor="middle">at `Server()`, acts as the</text><text x="92.3" y="203" font-size="9.5" fill="#7b7468" text-anchor="middle">server</text><rect x="194.5" y="158" width="152.5" height="55" rx="4" fill="#efe9dd" stroke="#c9bfae"/><text x="270.8" y="176.5" font-size="11" fill="#2a2723" text-anchor="middle">HTTP</text><text x="270.8" y="190.5" font-size="9.5" fill="#7b7468" text-anchor="middle">`/chord` links, deny by</text><text x="270.8" y="203" font-size="9.5" fill="#7b7468" text-anchor="middle">default</text><rect x="373" y="158" width="152.5" height="55" rx="4" fill="#efe9dd" stroke="#c9bfae"/><text x="449.3" y="182.8" font-size="11" fill="#2a2723" text-anchor="middle">plugins</text><text x="449.3" y="196.8" font-size="9.5" fill="#7b7468" text-anchor="middle">builds `plugins/*`</text><rect x="551.5" y="158" width="152.5" height="55" rx="4" fill="#fff" stroke="#b4472f" stroke-width="1.5"/><text x="627.8" y="182.8" font-size="11" fill="#2a2723" text-anchor="middle">session workers</text><text x="627.8" y="196.8" font-size="9.5" fill="#7b7468" text-anchor="middle">route + fork</text><rect x="19" y="291" width="210" height="44" rx="4" fill="#fff" stroke="#b4472f" stroke-width="1.5"/><text x="124" y="310.3" font-size="11" fill="#2a2723" text-anchor="middle">p3.info</text><text x="124" y="324.3" font-size="9.5" fill="#7b7468" text-anchor="middle" font-family="Menlo,monospace">AppInfo</text><rect x="255" y="291" width="210" height="44" rx="4" fill="#fff" stroke="#b4472f" stroke-width="1.5"/><text x="360" y="310.3" font-size="11" fill="#2a2723" text-anchor="middle">p3.sign-ins</text><text x="360" y="324.3" font-size="9.5" fill="#7b7468" text-anchor="middle">`SignIns`, authenticator</text><rect x="491" y="291" width="210" height="44" rx="4" fill="#fff" stroke="#b4472f" stroke-width="1.5"/><text x="596" y="310.3" font-size="11" fill="#2a2723" text-anchor="middle">p3.owner</text><text x="596" y="324.3" font-size="9.5" fill="#7b7468" text-anchor="middle">the owner link</text><path d="M229 58 L253 58" fill="none" stroke="#7b7468" marker-end="url(#f1m)"/><rect x="227.5" y="41" width="29.1" height="13" fill="#fbf8f2" opacity=".92"/><text x="242" y="51" font-size="9.5" fill="#7b7468" text-anchor="middle">then</text><path d="M465 58 L489 58" fill="none" stroke="#7b7468" marker-end="url(#f1m)"/><rect x="463.5" y="41" width="29.1" height="13" fill="#fbf8f2" opacity=".92"/><text x="478" y="51" font-size="9.5" fill="#7b7468" text-anchor="middle">then</text><path d="M168.5 185.5 L192.5 185.5" fill="none" stroke="#7b7468" marker-end="url(#f1m)"/><path d="M347 185.5 L371 185.5" fill="none" stroke="#7b7468" marker-end="url(#f1m)"/><path d="M525.5 185.5 L549.5 185.5" fill="none" stroke="#7b7468" marker-end="url(#f1m)"/></svg><figcaption><span class="fignum">Figure 1.</span> What a start makes, in order. The accent boxes are p3&#39;s kit; the others are Chord&#39;s components, used as they are.</figcaption></figure>
+<p><code>src/kit/start-server.ts</code>, whole. Read <code>startServer</code> top to bottom: it is the order of a start.</p>
+<pre><code><span class="tk-c">// `startServer`: the p3 server. It opens the server's part of the data directory (its lock, the layout, the cookie</span>
+<span class="tk-c">// secret, the store), creates the server host, Chord's HTTP component, its plugins component over p3's built-in root</span>
+<span class="tk-c">// and the session workers, loads the server's plugins with the kit's own facets (the start data, sign-ins, the owner</span>
+<span class="tk-c">// link), and gives its caller the running app. Right after the listen, off the start's path, it builds the workers'</span>
+<span class="tk-c">// base.</span>
+
+<span class="tk-c">/** What a start cost, printed with `NODE_DEBUG=p3` (nothing is formatted without it). */</span>
+<span class="tk-k">const</span> debug = <span class="tk-f">debuglog</span>(<span class="tk-s">"p3"</span>);
+
+<span class="tk-c">/** What `startServer` takes: what the start script decides. */</span>
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">ServerOptions</span> = {
+	<span class="tk-c">/** The data directory (no environment variables): `~/.nycode/p3` by default. */</span>
+	<span class="tk-k">readonly</span> dataDir?: string;
+	<span class="tk-c">/** p3's built-in plugins root: a plugin of it failing stops the start. */</span>
+	<span class="tk-k">readonly</span> root: string;
+	<span class="tk-c">/** Where the server listens. */</span>
+	<span class="tk-k">readonly</span> listen: <span class="tk-t">ListenAddress</span>;
+	<span class="tk-c">/** How a session's worker starts. */</span>
+	<span class="tk-k">readonly</span> worker: <span class="tk-t">WorkerOptions</span>;
+	<span class="tk-k">readonly</span> onError: (error: <span class="tk-t">AppError</span>) =&gt; <span class="tk-k">void</span>;
+};
+
+<span class="tk-c">/**
+ * Starts the p3 server: resolves once its plugins are loaded and it listens. A failing plugin of the root (or a
+ * problem discovery reports there) rejects with the plugins component's `PluginError`, everything closed. The session
+ * workers' base is built right after the listen, from the files as they are then: a worker start waits for it.
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">startServer</span>(options: <span class="tk-t">ServerOptions</span>, context: <span class="tk-t">Context</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-t">App</span>&gt; {
+	<span class="tk-k">const</span> { layout, cookieSecret, store, lock } = <span class="tk-k">await</span> <span class="tk-f">openServer</span>(
+		<span class="tk-f">resolve</span>(options.dataDir ?? <span class="tk-f">defaultDataDir</span>()),
+		context,
+	);
+	<span class="tk-k">const</span> { onError } = options;
+	<span class="tk-k">const</span> signIns = <span class="tk-f">createSignIns</span>(cookieSecret);
+	<span class="tk-k">const</span> host = <span class="tk-f">createHost</span>&lt;<span class="tk-t">P3Principal</span>&gt;({
+		address: <span class="tk-t">Server</span>(),
+		principal: PRINCIPALS.server,
+		store,
+		onError: (error) =&gt; <span class="tk-f">onError</span>({ kind: <span class="tk-s">"host"</span>, error }),
+	});
+	<span class="tk-k">const</span> http = <span class="tk-f">createHttp</span>(
+		host,
+		{
+			listen: options.listen,
+			links: { path: <span class="tk-s">"/chord"</span>, opened: signIns.opened },
+			onError: (error) =&gt; <span class="tk-f">onError</span>({ kind: <span class="tk-s">"http"</span>, error }),
+		},
+		context,
+	);
+	<span class="tk-k">const</span> plugins = <span class="tk-f">createPlugins</span>(
+		{
+			roots: [{ path: <span class="tk-f">resolve</span>(options.root), required: <span class="tk-k">true</span> }],
+			api: { name: API.name, versions: API.versions },
+			kinds: <span class="tk-t">Object</span>.<span class="tk-f">fromEntries</span>(
+				<span class="tk-t">Object</span>.<span class="tk-f">entries</span>(KINDS).<span class="tk-f">map</span>(([name, { platform }]) =&gt; [name, { platform, hostPackages: <span class="tk-f">apiModules</span>(name) }]),
+			),
+			onError: (error) =&gt; <span class="tk-f">onError</span>({ kind: <span class="tk-s">"plugins"</span>, error }),
+		},
+		context,
+	);
+	<span class="tk-k">const</span> server = { host, store, plugins };
+	<span class="tk-k">const</span> workers = <span class="tk-f">sessionWorkers</span>(
+		options.worker,
+		server,
+		layout,
+		(error) =&gt; <span class="tk-f">onError</span>({ kind: <span class="tk-s">"workers"</span>, error }),
+		context,
+	);
+	<span class="tk-k">const</span> link = <span class="tk-k">new</span> <span class="tk-t">OwnerLink</span>();
+	<span class="tk-k">const</span> core = [
+		{ name: <span class="tk-s">"chord.http"</span>, facet: http.facet },
+		{ name: <span class="tk-s">"p3.info"</span>, facet: <span class="tk-f">appInfoFacet</span>({ dataDir: layout.dataDir, name: NAME, version: API.versions[<span class="tk-n">0</span>]! }) },
+		{ name: <span class="tk-s">"p3.sign-ins"</span>, facet: signIns.facet },
+		{ name: <span class="tk-s">"p3.owner"</span>, facet: <span class="tk-f">ownerFacet</span>(link) },
+	];
+	<span class="tk-k">const</span> app = <span class="tk-k">new</span> <span class="tk-t">RunningApp</span>({ host, http, workers, store, plugins, lock }, layout);
+	<span class="tk-k">try</span> {
+		<span class="tk-k">const</span> loading = performance.<span class="tk-f">now</span>();
+		<span class="tk-k">await</span> plugins.<span class="tk-f">load</span>(host, { kind: <span class="tk-s">"server"</span>, core, modules: API.modules }, context);
+		<span class="tk-f">debug</span>(<span class="tk-s">"server plugins built and loaded in %d ms"</span>, <span class="tk-t">Math</span>.<span class="tk-f">round</span>(performance.<span class="tk-f">now</span>() - loading));
+		<span class="tk-k">await</span> <span class="tk-f">ownerTokenFile</span>(layout.ownerToken, host, context);
+		app.<span class="tk-f">started</span>(link.<span class="tk-f">renew</span>(), <span class="tk-k">await</span> http.<span class="tk-f">listening</span>(context));
+	} <span class="tk-k">catch</span> (error) {
+		<span class="tk-k">await</span> app.<span class="tk-f">close</span>(context);
+		<span class="tk-k">throw</span> error;
+	}
+	<span class="tk-c">// Not awaited: the server answers meanwhile. `build` never rejects; a failure after the close is dropped.</span>
+	<span class="tk-k">const</span> building = performance.<span class="tk-f">now</span>();
+	<span class="tk-k">void</span> workers.<span class="tk-f">build</span>().<span class="tk-f">then</span>((built) =&gt; {
+		<span class="tk-f">debug</span>(<span class="tk-s">"worker base built in %d ms"</span>, <span class="tk-t">Math</span>.<span class="tk-f">round</span>(performance.<span class="tk-f">now</span>() - building));
+		<span class="tk-k">if</span> (built.kind === <span class="tk-s">"failed"</span> &amp;&amp; !app.<span class="tk-f">closing</span>()) <span class="tk-f">onError</span>({ kind: <span class="tk-s">"base_build"</span>, error: built.error });
+	});
+	<span class="tk-k">return</span> app;
+}
+
+<span class="tk-c">/** The API's modules a facet of kind `kind` may import: the shared and the kind's own module of every version. */</span>
+<span class="tk-k">function</span> <span class="tk-f">apiModules</span>(kind: string): string[] {
+	<span class="tk-k">return</span> API.versions.<span class="tk-f">flatMap</span>((version) =&gt; [<span class="tk-s">`${API.name}/${version}`</span>, <span class="tk-s">`${API.name}/${version}/${kind}`</span>]);
+}
+
+<span class="tk-c">/** How long a second server waits for the data directory's lock before it is refused. */</span>
+<span class="tk-k">const</span> SERVER_LOCK_MS = <span class="tk-n">1000</span>;
+
+<span class="tk-c">/**
+ * The server's own part of the data directory `path`: its lock (one server per data directory, by its real path: a
+ * second one, also through a symbolic link, would share its stores and secrets), the layout made private, the cookie
+ * secret and the server's store; the lock released when the rest fails.
+ */</span>
+<span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">openServer</span>(
+	path: string,
+	context: <span class="tk-t">Context</span>,
+): <span class="tk-t">Promise</span>&lt;{ layout: <span class="tk-t">Layout</span>; cookieSecret: string; store: <span class="tk-t">Store</span>; lock: <span class="tk-t">ProcessLock</span> }&gt; {
+	<span class="tk-k">const</span> dataDir = <span class="tk-k">await</span> <span class="tk-f">openDataDir</span>(path);
+	<span class="tk-k">const</span> waited = <span class="tk-t">AbortSignal</span>.<span class="tk-f">timeout</span>(SERVER_LOCK_MS);
+	<span class="tk-k">const</span> lock = <span class="tk-k">await</span> <span class="tk-f">processLock</span>(<span class="tk-s">`${NAME}-server:${dataDir}`</span>, <span class="tk-f">withAbortSignal</span>(waited, context)).<span class="tk-k">catch</span>(
+		(error: <span class="tk-k">unknown</span>) =&gt; {
+			<span class="tk-k">throw</span> waited.aborted ? <span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">`startServer: another server runs on ${dataDir}`</span>) : error;
+		},
+	);
+	<span class="tk-k">try</span> {
+		<span class="tk-k">const</span> layout = <span class="tk-k">await</span> <span class="tk-f">createLayout</span>(dataDir);
+		<span class="tk-k">const</span> cookieSecret = <span class="tk-k">await</span> <span class="tk-f">secretFile</span>(layout.cookieSecret);
+		<span class="tk-k">await</span> <span class="tk-f">privateStore</span>(layout.serverStore);
+		<span class="tk-k">const</span> store = <span class="tk-k">await</span> <span class="tk-f">openStore</span>(<span class="tk-f">sqliteBackend</span>(<span class="tk-k">await</span> <span class="tk-f">openNodeSqliteDatabase</span>(layout.serverStore)), context);
+		<span class="tk-k">return</span> { layout, cookieSecret, store, lock };
+	} <span class="tk-k">catch</span> (error) {
+		<span class="tk-k">await</span> lock.<span class="tk-f">release</span>();
+		<span class="tk-k">throw</span> error;
+	}
+}</code></pre>
+<p>Four things in it are decisions, not plumbing:</p>
+<ul>
+<li><strong>The lock comes first</strong> and is by the directory&#39;s real path: a second server on the same data, also through a
+symbolic link, is refused after one second.</li>
+<li><strong><code>links.opened: signIns.opened</code></strong>: the kit hears every link the HTTP component accepts. Chapter IX needs it.</li>
+<li><strong>A plugin of the root that fails stops the start</strong> (<code>required: true</code>), and everything opened is closed: <code>app</code> is
+made before the load so that the <code>catch</code> can close it.</li>
+<li><strong>The worker base is built after the listen, not awaited.</strong> The server answers at once; the first worker start
+waits for the build if it is still running.</li>
+</ul>
+<p>The two <code>debug(…)</code> lines are slice 26&#39;s: with <code>NODE_DEBUG=p3</code> the kit prints what the plugin builds and the worker
+base cost at a start; without it nothing is formatted.</p>
+<p><code>src/kit/app.ts</code>: what <code>startP3</code> returns, and the close order.</p>
+<pre><code><span class="tk-c">// The running app: what `startServer` gives its caller. The server's host, its session workers, the data directory,</span>
+<span class="tk-c">// the owner's link of this start and token file, and the close.</span>
+
+<span class="tk-c">/**
+ * What the kit reports: from its host, its HTTP component, its workers or its plugins, or the session workers' base
+ * that did not build after the start (`base_build`: the server runs on, workers fail their start).
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">AppError</span> =
+	| { <span class="tk-k">readonly</span> kind: <span class="tk-s">"host"</span>; <span class="tk-k">readonly</span> error: <span class="tk-t">HostError</span> }
+	| { <span class="tk-k">readonly</span> kind: <span class="tk-s">"http"</span>; <span class="tk-k">readonly</span> error: <span class="tk-t">HttpError</span> }
+	| { <span class="tk-k">readonly</span> kind: <span class="tk-s">"workers"</span>; <span class="tk-k">readonly</span> error: <span class="tk-t">WorkersError</span> }
+	| { <span class="tk-k">readonly</span> kind: <span class="tk-s">"plugins"</span>; <span class="tk-k">readonly</span> error: <span class="tk-t">PluginsError</span> }
+	| { <span class="tk-k">readonly</span> kind: <span class="tk-s">"base_build"</span>; <span class="tk-k">readonly</span> error: <span class="tk-k">unknown</span> };
+
+<span class="tk-c">/** A running p3 server. */</span>
+<span class="tk-k">export</span> <span class="tk-k">interface</span> <span class="tk-t">App</span> {
+	<span class="tk-k">readonly</span> host: <span class="tk-t">Host</span>&lt;<span class="tk-t">P3Principal</span>&gt;;
+	<span class="tk-c">/** The session workers: their state, `stop` and `retry`. */</span>
+	<span class="tk-k">readonly</span> workers: <span class="tk-t">Workers</span>&lt;<span class="tk-k">typeof</span> <span class="tk-t">Session</span>&gt;;
+	<span class="tk-c">/** The data directory. */</span>
+	<span class="tk-k">readonly</span> dataDir: string;
+	<span class="tk-c">/** The owner link of this start (single use, 10 minutes): `http://127.0.0.1:&lt;port&gt;/_p3/owner#&lt;token&gt;`. */</span>
+	<span class="tk-f">ownerLink</span>(): string;
+	<span class="tk-c">/** The owner token file's path (a device sign-in of the owner, mode 0600). */</span>
+	<span class="tk-k">readonly</span> ownerTokenFile: string;
+	<span class="tk-c">/** Closes the HTTP component, the workers, the host, the store, the plugins and the data directory's lock. */</span>
+	<span class="tk-f">close</span>(context: <span class="tk-t">Context</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-k">void</span>&gt;;
+}
+
+<span class="tk-c">/** What a running app is made of and closes. */</span>
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">AppParts</span> = {
+	<span class="tk-k">readonly</span> host: <span class="tk-t">Host</span>&lt;<span class="tk-t">P3Principal</span>&gt;;
+	<span class="tk-k">readonly</span> http: <span class="tk-t">HttpComponent</span>&lt;<span class="tk-t">P3Principal</span>&gt;;
+	<span class="tk-k">readonly</span> workers: <span class="tk-t">Workers</span>&lt;<span class="tk-k">typeof</span> <span class="tk-t">Session</span>&gt;;
+	<span class="tk-k">readonly</span> store: <span class="tk-t">Store</span>;
+	<span class="tk-k">readonly</span> plugins: <span class="tk-t">Plugins</span>;
+	<span class="tk-k">readonly</span> lock: <span class="tk-t">ProcessLock</span>;
+};
+
+<span class="tk-c">/** The `App` of `startServer`: made before the server's plugins load, so a failed start closes what it opened. */</span>
+<span class="tk-k">export</span> <span class="tk-k">class</span> <span class="tk-t">RunningApp</span> <span class="tk-k">implements</span> <span class="tk-t">App</span> {
+	<span class="tk-k">readonly</span> host: <span class="tk-t">Host</span>&lt;<span class="tk-t">P3Principal</span>&gt;;
+	<span class="tk-k">readonly</span> workers: <span class="tk-t">Workers</span>&lt;<span class="tk-k">typeof</span> <span class="tk-t">Session</span>&gt;;
+	<span class="tk-k">readonly</span> dataDir: string;
+	<span class="tk-k">readonly</span> ownerTokenFile: string;
+	<span class="tk-k">readonly</span> #parts: <span class="tk-t">AppParts</span>;
+	<span class="tk-c">/** The owner link, once the server listens. */</span>
+	#link: string | <span class="tk-k">undefined</span>;
+	#closing: <span class="tk-t">Promise</span>&lt;<span class="tk-k">void</span>&gt; | <span class="tk-k">undefined</span>;
+
+	<span class="tk-f">constructor</span>(parts: <span class="tk-t">AppParts</span>, layout: { <span class="tk-k">readonly</span> dataDir: string; <span class="tk-k">readonly</span> ownerToken: string }) {
+		<span class="tk-k">this</span>.host = parts.host;
+		<span class="tk-k">this</span>.workers = parts.workers;
+		<span class="tk-k">this</span>.dataDir = layout.dataDir;
+		<span class="tk-k">this</span>.ownerTokenFile = layout.ownerToken;
+		<span class="tk-k">this</span>.#parts = parts;
+	}
+
+	<span class="tk-c">/** The start finished: the owner link's token and the address it names (the one listened on). */</span>
+	<span class="tk-f">started</span>(token: string, listening: <span class="tk-t">ListenAddress</span>): <span class="tk-k">void</span> {
+		<span class="tk-k">this</span>.#link = <span class="tk-s">`http://${linkHost(listening.host)}:${listening.port}${OWNER_PATH}#${token}`</span>;
+	}
+
+	<span class="tk-f">ownerLink</span>(): string {
+		<span class="tk-k">if</span> (<span class="tk-k">this</span>.#link === <span class="tk-k">undefined</span>) <span class="tk-k">throw</span> <span class="tk-k">new</span> <span class="tk-t">Error</span>(<span class="tk-s">"ownerLink: the server has not started"</span>);
+		<span class="tk-k">return</span> <span class="tk-k">this</span>.#link;
+	}
+
+	<span class="tk-c">/** Whether the app is closing or closed: what runs after the start reports nothing more. */</span>
+	<span class="tk-f">closing</span>(): boolean {
+		<span class="tk-k">return</span> <span class="tk-k">this</span>.#closing !== <span class="tk-k">undefined</span>;
+	}
+
+	<span class="tk-f">close</span>(context: <span class="tk-t">Context</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-k">void</span>&gt; {
+		<span class="tk-k">this</span>.#closing ??= <span class="tk-k">this</span>.#<span class="tk-f">close</span>(context);
+		<span class="tk-k">return</span> <span class="tk-k">this</span>.#closing;
+	}
+
+	<span class="tk-c">/**
+	 * The close, in order: HTTP (it drains requests the host's close would seal), workers, host, store, the plugins'
+	 * watcher, then the data directory's lock.
+	 */</span>
+	<span class="tk-k">async</span> #<span class="tk-f">close</span>(context: <span class="tk-t">Context</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-k">void</span>&gt; {
+		<span class="tk-k">const</span> { http, workers, host, store, plugins, lock } = <span class="tk-k">this</span>.#parts;
+		<span class="tk-k">await</span> http.<span class="tk-f">close</span>(context);
+		<span class="tk-k">await</span> workers.<span class="tk-f">close</span>(context);
+		<span class="tk-k">await</span> host.<span class="tk-f">close</span>(context);
+		<span class="tk-k">await</span> store.<span class="tk-f">close</span>(context);
+		plugins.<span class="tk-f">close</span>();
+		<span class="tk-k">await</span> lock.<span class="tk-f">release</span>();
+	}
+}
+
+<span class="tk-c">/** The host of the owner link for the address listened on: loopback for a wildcard, an IPv6 address in brackets. */</span>
+<span class="tk-k">function</span> <span class="tk-f">linkHost</span>(host: string): string {
+	<span class="tk-k">if</span> (host === <span class="tk-s">"0.0.0.0"</span> || host === <span class="tk-s">""</span>) <span class="tk-k">return</span> <span class="tk-s">"127.0.0.1"</span>;
+	<span class="tk-k">if</span> (host === <span class="tk-s">"::"</span>) <span class="tk-k">return</span> <span class="tk-s">"[::1]"</span>;
+	<span class="tk-k">return</span> host.<span class="tk-f">includes</span>(<span class="tk-s">":"</span>) ? <span class="tk-s">`[${host}]`</span> : host;
+}</code></pre>
+<p>The data directory, as <code>src/kit/layout.ts</code> makes it (the file is in the appendix):</p>
+<pre class="plain"><code>~/.nycode/p3/                        0700, like every directory below
+  server/store.sqlite            the server's store, 0600 (sessions, sign-ins)
+  server/cookie-secret           0600
+  workers/session/&lt;address&gt;/     one per session: store.sqlite
+  cache/worker/                  the worker base, written again at every start
+  cache/node/                    Node's compile cache for the workers
+  owner-token                    0600</code></pre>
+</section>
+
+<section class="chapter" id="signing-in"><header class="opener"><div class="numeral">IV</div><h2>Signing In</h2><p class="lede">No owner by loopback alone. A link printed at start, a token file, a cookie; all three are sign-ins.</p></header>
+<p class="dropcap">A <strong>sign-in</strong> is a row in one document: an id, the hash of a secret, a principal. The token a client holds is
+<code>&lt;id&gt;.&lt;secret&gt;</code>; the server never stores the secret.</p>
+<p><code>src/kit/sign-ins.ts</code>, first part: the object&#39;s contract and its document.</p>
+<pre><code><span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">SignInKind</span> = <span class="tk-s">"browser"</span> | <span class="tk-s">"device"</span>;
+
+<span class="tk-c">/** The kit's sign-ins (one per server): issue, verify, revoke, and the watchable list of them. */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">SignIns</span> = <span class="tk-f">local</span>(<span class="tk-s">"p3.sign-ins"</span>, {
+	version: <span class="tk-n">1</span>,
+	params: {},
+	members: {
+		<span class="tk-c">/** The sign-ins: never a token or a hash. */</span>
+		list: <span class="tk-f">arr</span>(
+			<span class="tk-f">obj</span>({
+				id: <span class="tk-f">str</span>(),
+				label: <span class="tk-f">str</span>(),
+				kind: <span class="tk-f">oneOf</span>(<span class="tk-s">"browser"</span>, <span class="tk-s">"device"</span>),
+				principal: <span class="tk-t">P3Principal</span>,
+				created: <span class="tk-f">num</span>(),
+				lastUsed: <span class="tk-f">num</span>(),
+			}),
+		),
+		<span class="tk-c">/**
+		 * A new sign-in for `principal`: its id, its token (shown once, kept only hashed) and the sign-in cookie carrying
+		 * it for a browser (`Set-Cookie`; `secure` for a remote one).
+		 */</span>
+		issue: <span class="tk-f">method</span>(
+			<span class="tk-f">obj</span>({ principal: <span class="tk-t">P3Principal</span>, label: <span class="tk-f">str</span>(), kind: <span class="tk-f">oneOf</span>(<span class="tk-s">"browser"</span>, <span class="tk-s">"device"</span>), secure: <span class="tk-f">opt</span>(<span class="tk-f">bool</span>()) }),
+			<span class="tk-f">obj</span>({ id: <span class="tk-f">str</span>(), token: <span class="tk-f">str</span>(), cookie: <span class="tk-f">str</span>() }),
+		),
+		<span class="tk-c">/** The principal `token` authenticates as, or `null` (unknown, revoked, expired, malformed). */</span>
+		verify: <span class="tk-f">method</span>(<span class="tk-f">str</span>(), <span class="tk-f">union</span>([<span class="tk-t">P3Principal</span>, <span class="tk-f">nul</span>()])),
+		<span class="tk-c">/** Ends sign-in `id` at once: its token authenticates nothing more, and its open links are closed. */</span>
+		revoke: <span class="tk-f">method</span>(<span class="tk-f">str</span>()),
+	},
+});
+
+<span class="tk-c">/** The name of the sign-in cookie. */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> SIGN_IN_COOKIE = <span class="tk-s">"p3-sign-in"</span>;
+
+<span class="tk-c">/** The stored sign-ins: by id, each with its secret's hash and its principal. */</span>
+<span class="tk-k">const</span> <span class="tk-t">SignInsDocument</span> = <span class="tk-f">defineState</span>(<span class="tk-s">"p3.sign-ins"</span>, {
+	schema: <span class="tk-f">obj</span>({
+		signIns: <span class="tk-f">map</span>(
+			<span class="tk-f">obj</span>({
+				hash: <span class="tk-f">str</span>(),
+				label: <span class="tk-f">str</span>(),
+				kind: <span class="tk-f">oneOf</span>(<span class="tk-s">"browser"</span>, <span class="tk-s">"device"</span>),
+				principal: <span class="tk-t">P3Principal</span>,
+				created: <span class="tk-f">num</span>(),
+				lastUsed: <span class="tk-f">num</span>(),
+			}),
+		),
+	}),
+	version: <span class="tk-n">1</span>,
+	initial: () =&gt; ({ signIns: {} }),
+	persist: <span class="tk-k">true</span>,
+	checkpointWhen: (_value, _ops, { deltasSinceBase }) =&gt; deltasSinceBase &gt;= <span class="tk-n">50</span>,
+});</code></pre>
+<p>The facet. It serves <code>SignIns</code> and contributes two things to Chord&#39;s HTTP component: an authenticator (who is this
+request?) and a wrap that renews a browser&#39;s cookie.</p>
+<pre><code><span class="tk-c">/** How long a sign-in lives unused: 400 days, as its cookie. */</span>
+<span class="tk-k">const</span> SIGN_IN_IDLE_MS = <span class="tk-n">400</span> * <span class="tk-n">24</span> * <span class="tk-n">60</span> * <span class="tk-n">60_000</span>;
+
+<span class="tk-c">/** The facet of `createSignIns`. */</span>
+<span class="tk-k">function</span> <span class="tk-f">signInsFacet</span>(cookieSecret: string, links: <span class="tk-t">SignInLinks</span>): <span class="tk-t">Facet</span>&lt;<span class="tk-t">P3Principal</span>&gt; {
+	<span class="tk-k">return</span> <span class="tk-f">defineFacet</span>&lt;<span class="tk-t">P3Principal</span>&gt;((host) =&gt;
+		host.<span class="tk-f">serve</span>(<span class="tk-t">SignIns</span>, (_params, self) =&gt; {
+			<span class="tk-k">const</span> document = self.<span class="tk-f">state</span>(<span class="tk-t">SignInsDocument</span>);
+			links.<span class="tk-f">serve</span>((id) =&gt; {
+				<span class="tk-k">const</span> signIns = document.value.signIns;
+				<span class="tk-k">return</span> <span class="tk-t">Object</span>.<span class="tk-f">hasOwn</span>(signIns, id) &amp;&amp; <span class="tk-t">Date</span>.<span class="tk-f">now</span>() - signIns[id]!.lastUsed &lt;= SIGN_IN_IDLE_MS;
+			});
+			<span class="tk-c">/** Ends sign-in `id`: removed from the store, then its open links closed. */</span>
+			<span class="tk-k">const</span> end = <span class="tk-k">async</span> (id: string, context: <span class="tk-t">Context</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-k">null</span>&gt; =&gt; {
+				<span class="tk-k">await</span> document.<span class="tk-f">change</span>((draft) =&gt; {
+					<span class="tk-k">delete</span> draft.signIns[id];
+				}, context);
+				links.<span class="tk-f">close</span>(id);
+				<span class="tk-k">return</span> <span class="tk-k">null</span>;
+			};
+			<span class="tk-k">const</span> authenticate = (token: string, context: <span class="tk-t">Context</span>) =&gt; <span class="tk-f">authenticated</span>(document, token, end, context);
+			self.<span class="tk-f">contribute</span>(<span class="tk-t">Authenticators</span>, (request, context) =&gt; {
+				<span class="tk-k">const</span> token = <span class="tk-f">requestToken</span>(request, cookieSecret);
+				<span class="tk-k">const</span> principal = token === <span class="tk-k">undefined</span> ? <span class="tk-k">undefined</span> : <span class="tk-f">authenticate</span>(token, context);
+				<span class="tk-c">// A token that authenticates names its sign-in.</span>
+				<span class="tk-k">if</span> (principal !== <span class="tk-k">undefined</span>) links.<span class="tk-f">signedIn</span>(request, <span class="tk-f">signInOf</span>(token!)!);
+				<span class="tk-k">return</span> principal;
+			});
+			self.<span class="tk-f">contribute</span>(<span class="tk-t">Http</span>, { wraps: [<span class="tk-f">rollingCookie</span>(cookieSecret, authenticate)] });
+			<span class="tk-k">return</span> {
+				list: self.<span class="tk-f">derive</span>([document], ([value]) =&gt;
+					<span class="tk-t">Object</span>.<span class="tk-f">entries</span>(value.signIns).<span class="tk-f">map</span>(([id, { hash: _, ...shown }]) =&gt; ({ id, ...shown })),
+				),
+				issue: <span class="tk-k">async</span> ({ principal, label, kind, secure }, ctx) =&gt; {
+					<span class="tk-k">const</span> id = <span class="tk-f">newToken</span>(<span class="tk-n">12</span>);
+					<span class="tk-k">const</span> secret = <span class="tk-f">newToken</span>(<span class="tk-n">32</span>);
+					<span class="tk-k">const</span> now = <span class="tk-t">Date</span>.<span class="tk-f">now</span>();
+					<span class="tk-k">await</span> document.<span class="tk-f">change</span>((draft) =&gt; {
+						draft.signIns[id] = { hash: <span class="tk-f">hashToken</span>(secret), label, kind, principal, created: now, lastUsed: now };
+					}, ctx);
+					<span class="tk-k">const</span> token = <span class="tk-s">`${id}.${secret}`</span>;
+					<span class="tk-c">// Only whether the browser is remote matters to the cookie (`Secure`).</span>
+					<span class="tk-k">const</span> provenance: <span class="tk-t">Provenance</span> = secure === <span class="tk-k">true</span> ? { kind: <span class="tk-s">"remote"</span>, host: <span class="tk-s">""</span> } : { kind: <span class="tk-s">"local"</span> };
+					<span class="tk-k">return</span> { id, token, cookie: <span class="tk-f">signInCookie</span>(token, { provenance }, cookieSecret) };
+				},
+				verify: <span class="tk-k">async</span> (token, ctx) =&gt; <span class="tk-f">authenticate</span>(token, ctx) ?? <span class="tk-k">null</span>,
+				revoke: end,
+			};
+		}),
+	);
+}</code></pre>
+<p>What authenticating a token does. Note the three exits that answer &quot;nobody&quot;: no such id, a wrong secret (compared in
+constant time), unused for 400 days.</p>
+<pre><code><span class="tk-c">/** How often a sign-in's `lastUsed` is written at most: once a minute (not one commit per request). */</span>
+<span class="tk-k">const</span> TOUCH_MS = <span class="tk-n">60_000</span>;
+
+<span class="tk-c">/**
+ * The principal `token` authenticates as among `document`'s sign-ins, or `undefined`. It touches the sign-in it names,
+ * or ends it (`end`) when it was unused too long; neither is awaited: the request goes on, and a write that fails is
+ * made again by a later request.
+ */</span>
+<span class="tk-k">function</span> <span class="tk-f">authenticated</span>(
+	document: <span class="tk-t">HandleOf</span>&lt;<span class="tk-k">typeof</span> <span class="tk-t">SignInsDocument</span>&gt;,
+	token: string,
+	end: (id: string, context: <span class="tk-t">Context</span>) =&gt; <span class="tk-t">Promise</span>&lt;<span class="tk-k">null</span>&gt;,
+	context: <span class="tk-t">Context</span>,
+): <span class="tk-t">P3Principal</span> | <span class="tk-k">undefined</span> {
+	<span class="tk-k">const</span> id = <span class="tk-f">signInOf</span>(token);
+	<span class="tk-c">// A trust boundary: `id` is the client's (`Object.hasOwn`: no inherited member is a sign-in).</span>
+	<span class="tk-k">const</span> signIns = document.value.signIns;
+	<span class="tk-k">if</span> (id === <span class="tk-k">undefined</span> || !<span class="tk-t">Object</span>.<span class="tk-f">hasOwn</span>(signIns, id)) <span class="tk-k">return</span> <span class="tk-k">undefined</span>;
+	<span class="tk-k">const</span> signIn = signIns[id]!;
+	<span class="tk-k">if</span> (!<span class="tk-f">matchesHash</span>(token.<span class="tk-f">slice</span>(id.length + <span class="tk-n">1</span>), signIn.hash)) <span class="tk-k">return</span> <span class="tk-k">undefined</span>;
+	<span class="tk-k">const</span> now = <span class="tk-t">Date</span>.<span class="tk-f">now</span>();
+	<span class="tk-k">if</span> (now - signIn.lastUsed &gt; SIGN_IN_IDLE_MS) {
+		<span class="tk-k">void</span> <span class="tk-f">end</span>(id, context).<span class="tk-k">catch</span>(() =&gt; {});
+		<span class="tk-k">return</span> <span class="tk-k">undefined</span>;
+	}
+	<span class="tk-k">if</span> (now - signIn.lastUsed &gt; TOUCH_MS) {
+		<span class="tk-k">const</span> touch = document.<span class="tk-f">change</span>((draft) =&gt; {
+			<span class="tk-k">if</span> (<span class="tk-t">Object</span>.<span class="tk-f">hasOwn</span>(draft.signIns, id)) draft.signIns[id]!.lastUsed = now;
+		}, context);
+		<span class="tk-k">void</span> touch.<span class="tk-k">catch</span>(() =&gt; {});
+	}
+	<span class="tk-k">return</span> signIn.principal;
+}
+
+<span class="tk-c">/** The id of the sign-in a token `&lt;id&gt;.&lt;secret&gt;` names, or `undefined` for a text that is no token. */</span>
+<span class="tk-k">function</span> <span class="tk-f">signInOf</span>(token: string): string | <span class="tk-k">undefined</span> {
+	<span class="tk-k">const</span> dot = token.<span class="tk-f">indexOf</span>(<span class="tk-s">"."</span>);
+	<span class="tk-k">return</span> dot &gt; <span class="tk-n">0</span> ? token.<span class="tk-f">slice</span>(<span class="tk-n">0</span>, dot) : <span class="tk-k">undefined</span>;
+}
+
+<span class="tk-c">/** The token `request` carries: its bearer token first, else its sign-in cookie signed with `secret`. */</span>
+<span class="tk-k">function</span> <span class="tk-f">requestToken</span>(request: <span class="tk-t">HttpRequest</span>, secret: string): string | <span class="tk-k">undefined</span> {
+	<span class="tk-k">const</span> header = request.headers.<span class="tk-f">get</span>(<span class="tk-s">"authorization"</span>);
+	<span class="tk-k">const</span> bearer = header === <span class="tk-k">null</span> ? <span class="tk-k">null</span> : /^<span class="tk-t">Bearer</span>\s+(\S+)$/i.<span class="tk-f">exec</span>(header);
+	<span class="tk-k">return</span> bearer?.[<span class="tk-n">1</span>] ?? <span class="tk-f">readCookie</span>(request, SIGN_IN_COOKIE, secret);
+}</code></pre>
+<p>The cookie and its renewal:</p>
+<pre><code><span class="tk-c">/**
+ * The sign-in cookie carrying `token` for a browser of `request`'s provenance: it lives as long as the sign-in does
+ * unused (400 days, renewed by `rollingCookie`).
+ */</span>
+<span class="tk-k">function</span> <span class="tk-f">signInCookie</span>(token: string, request: <span class="tk-t">Pick</span>&lt;<span class="tk-t">HttpRequest</span>, <span class="tk-s">"provenance"</span>&gt;, secret: string): string {
+	<span class="tk-k">return</span> <span class="tk-f">cookie</span>(SIGN_IN_COOKIE, token, { secret, request, maxAge: SIGN_IN_IDLE_MS / <span class="tk-n">1000</span> });
+}
+
+<span class="tk-c">/** How old a sign-in cookie gets before a response renews it: a day. */</span>
+<span class="tk-k">const</span> ROLL_MS = <span class="tk-n">24</span> * <span class="tk-n">60</span> * <span class="tk-n">60_000</span>;
+
+<span class="tk-c">/**
+ * The wrap around every route renewing the sign-in cookie a request signed in with once it is older than a day: the
+ * response sets it again with a fresh signed expiry, so a browser used within every 400 days stays signed in. Not when
+ * the route sets a cookie itself, nor for a token that no longer authenticates.
+ */</span>
+<span class="tk-k">function</span> <span class="tk-f">rollingCookie</span>(
+	secret: string,
+	authenticate: (token: string, context: <span class="tk-t">Context</span>) =&gt; <span class="tk-t">P3Principal</span> | <span class="tk-k">undefined</span>,
+): <span class="tk-t">HttpWrap</span> {
+	<span class="tk-k">return</span> {
+		name: <span class="tk-s">"p3.rolling-cookie"</span>,
+		phase: <span class="tk-s">"headers"</span>,
+		scope: <span class="tk-s">"all"</span>,
+		wrap: <span class="tk-k">async</span> (request, next, ctx) =&gt; {
+			<span class="tk-k">const</span> response = <span class="tk-k">await</span> <span class="tk-f">next</span>(request);
+			<span class="tk-k">const</span> sets = <span class="tk-t">Object</span>.<span class="tk-f">keys</span>(response.headers ?? {}).<span class="tk-f">some</span>((name) =&gt; name.<span class="tk-f">toLowerCase</span>() === <span class="tk-s">"set-cookie"</span>);
+			<span class="tk-k">if</span> (ctx.principal === <span class="tk-k">undefined</span> || sets) <span class="tk-k">return</span> response;
+			<span class="tk-k">const</span> signed = <span class="tk-f">readSignedCookie</span>(request, SIGN_IN_COOKIE, secret);
+			<span class="tk-k">if</span> (signed?.expires === <span class="tk-k">undefined</span> || signed.expires - <span class="tk-t">Date</span>.<span class="tk-f">now</span>() &gt; SIGN_IN_IDLE_MS - ROLL_MS) <span class="tk-k">return</span> response;
+			<span class="tk-k">if</span> (<span class="tk-f">authenticate</span>(signed.value, ctx) === <span class="tk-k">undefined</span>) <span class="tk-k">return</span> response;
+			<span class="tk-k">const</span> renewed = <span class="tk-f">signInCookie</span>(signed.value, request, secret);
+			<span class="tk-k">return</span> { ...response, headers: { ...response.headers, <span class="tk-s">"Set-Cookie"</span>: renewed } };
+		},
+	};
+}</code></pre>
+<p>The part of the file about open links (<code>createSignIns</code>, <code>SignInLinks</code>) is in chapter IX, where it is used.</p>
+<h3 id="the-owner-39-s-two-ways-in">The owner&#39;s two ways in</h3>
+<p><code>src/kit/owner.ts</code>, whole. The link&#39;s token is in the URL&#39;s fragment, which a browser never sends, so it reaches no
+log. <code>consume</code> uses the token up whether or not it has expired.</p>
+<pre><code><span class="tk-c">// The owner's sign-in: no owner by loopback alone. At each start the kit makes a one-time owner link (a random token,</span>
+<span class="tk-c">// single use, valid 10 minutes, the previous one dropped); the start script prints it. Its page reads the token from</span>
+<span class="tk-c">// the URL's fragment (never sent to a server, so never in a log) and posts it; the post consumes it and sets a browser</span>
+<span class="tk-c">// sign-in cookie for the owner. The owner token file (mode 0600) carries a device sign-in of the owner for</span>
+<span class="tk-c">// command-line clients on the same machine.</span>
+
+<span class="tk-c">/** How long an owner link is valid: 10 minutes. */</span>
+<span class="tk-k">const</span> OWNER_LINK_MS = <span class="tk-n">10</span> * <span class="tk-n">60_000</span>;
+
+<span class="tk-c">/** The owner link's one-time token: made at each start (the previous one dropped), consumed by its first use. */</span>
+<span class="tk-k">export</span> <span class="tk-k">class</span> <span class="tk-t">OwnerLink</span> {
+	#hash: string | <span class="tk-k">undefined</span>;
+	#expires = <span class="tk-n">0</span>;
+
+	<span class="tk-c">/** A fresh token (the previous one no longer valid), valid for 10 minutes. */</span>
+	<span class="tk-f">renew</span>(): string {
+		<span class="tk-k">const</span> token = <span class="tk-f">newToken</span>();
+		<span class="tk-k">this</span>.#hash = <span class="tk-f">hashToken</span>(token);
+		<span class="tk-k">this</span>.#expires = <span class="tk-t">Date</span>.<span class="tk-f">now</span>() + OWNER_LINK_MS;
+		<span class="tk-k">return</span> token;
+	}
+
+	<span class="tk-c">/** Whether `token` is the current one and has not expired; it is used up either way when it matches. */</span>
+	<span class="tk-f">consume</span>(token: string): boolean {
+		<span class="tk-k">const</span> hash = <span class="tk-k">this</span>.#hash;
+		<span class="tk-k">if</span> (hash === <span class="tk-k">undefined</span> || !<span class="tk-f">matchesHash</span>(token, hash)) <span class="tk-k">return</span> <span class="tk-k">false</span>;
+		<span class="tk-k">this</span>.#hash = <span class="tk-k">undefined</span>;
+		<span class="tk-k">return</span> <span class="tk-t">Date</span>.<span class="tk-f">now</span>() &lt; <span class="tk-k">this</span>.#expires;
+	}
+}
+
+<span class="tk-c">/** The path of the owner link's page and post. */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> OWNER_PATH = <span class="tk-s">"/_p3/owner"</span>;
+
+<span class="tk-c">/**
+ * The kit's facet for the owner link: `GET /_p3/owner`, a page posting the fragment's token, and `POST /_p3/owner`,
+ * which consumes it and answers with a sign-in cookie of the owner.
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">ownerFacet</span>(link: <span class="tk-t">OwnerLink</span>): <span class="tk-t">Facet</span>&lt;<span class="tk-t">P3Principal</span>&gt; {
+	<span class="tk-k">return</span> <span class="tk-f">defineFacet</span>&lt;<span class="tk-t">P3Principal</span>&gt;((_host, self) =&gt;
+		self.<span class="tk-f">contribute</span>(<span class="tk-t">Http</span>, {
+			routes: {
+				[<span class="tk-s">`GET ${OWNER_PATH}`</span>]: {
+					<span class="tk-k">public</span>: <span class="tk-k">true</span>,
+					handler: <span class="tk-k">async</span> (request) =&gt; ({ kind: <span class="tk-s">"html"</span>, body: <span class="tk-f">ownerPage</span>(request.nonce) }),
+				},
+				[<span class="tk-s">`POST ${OWNER_PATH}`</span>]: {
+					<span class="tk-k">public</span>: <span class="tk-k">true</span>,
+					handler: <span class="tk-k">async</span> (request, ctx) =&gt; {
+						<span class="tk-k">const</span> body = (<span class="tk-k">await</span> request.<span class="tk-f">json</span>()) <span class="tk-k">as</span> { <span class="tk-k">readonly</span> token?: <span class="tk-k">unknown</span> } | <span class="tk-k">null</span>;
+						<span class="tk-c">// A trust boundary: anyone may post here.</span>
+						<span class="tk-k">if</span> (<span class="tk-k">typeof</span> body?.token !== <span class="tk-s">"string"</span> || !link.<span class="tk-f">consume</span>(body.token))
+							<span class="tk-k">return</span> { kind: <span class="tk-s">"error"</span>, status: <span class="tk-n">403</span> };
+						<span class="tk-k">const</span> signIns = <span class="tk-k">await</span> ctx.<span class="tk-f">get</span>(<span class="tk-t">SignIns</span>, {});
+						<span class="tk-k">const</span> secure = request.provenance.kind !== <span class="tk-s">"local"</span>;
+						<span class="tk-k">const</span> owner = {
+							principal: PRINCIPALS.owner,
+							label: <span class="tk-s">"owner browser"</span>,
+							kind: <span class="tk-s">"browser"</span>,
+							secure,
+						} <span class="tk-k">as</span> <span class="tk-k">const</span>;
+						<span class="tk-k">const</span> issued = <span class="tk-k">await</span> signIns.<span class="tk-f">issue</span>(owner, ctx);
+						<span class="tk-k">return</span> { kind: <span class="tk-s">"json"</span>, value: <span class="tk-s">"signed in"</span>, headers: { <span class="tk-s">"Set-Cookie"</span>: issued.cookie } };
+					},
+				},
+			},
+		}),
+	);
+}
+
+<span class="tk-c">/** The owner link's page: its script (the response's nonce) posts the fragment's token, then opens p3. */</span>
+<span class="tk-k">function</span> <span class="tk-f">ownerPage</span>(nonce: string): string {
+	<span class="tk-k">return</span> [
+		<span class="tk-s">"&lt;!doctype html&gt;&lt;title&gt;Sign in&lt;/title&gt;&lt;p id=status&gt;Signing in…&lt;/p&gt;"</span>,
+		<span class="tk-s">`&lt;script nonce="${nonce}"&gt;`</span>,
+		<span class="tk-s">"const token = location.hash.slice(1); history.replaceState(null, '', location.pathname);"</span>,
+		<span class="tk-s">`fetch(${JSON.stringify(OWNER_PATH)}, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) })`</span>,
+		<span class="tk-s">"  .then((r) =&gt; { if (r.ok) location.replace('/'); else document.getElementById('status').textContent = 'This link is used up or expired.'; });"</span>,
+		<span class="tk-s">"&lt;/script&gt;"</span>,
+	].<span class="tk-f">join</span>(<span class="tk-s">"\n"</span>);
+}
+
+<span class="tk-c">/**
+ * The owner token file at `path`: kept when its token still authenticates as the owner (its sign-in exists, its secret
+ * matches, it has not expired; its mode set to 0600 again), else a new device sign-in of the owner written there (mode
+ * 0600, in one step). Its token, for the start script.
+ */</span>
+<span class="tk-k">export</span> <span class="tk-k">async</span> <span class="tk-k">function</span> <span class="tk-f">ownerTokenFile</span>(path: string, host: <span class="tk-t">Host</span>&lt;<span class="tk-t">P3Principal</span>&gt;, context: <span class="tk-t">Context</span>): <span class="tk-t">Promise</span>&lt;string&gt; {
+	<span class="tk-k">const</span> existing = <span class="tk-k">await</span> <span class="tk-f">readSecret</span>(path);
+	<span class="tk-k">return</span> host.<span class="tk-f">root</span>(<span class="tk-k">async</span> (ctx) =&gt; {
+		<span class="tk-k">const</span> signIns = <span class="tk-k">await</span> ctx.<span class="tk-f">get</span>(<span class="tk-t">SignIns</span>, {});
+		<span class="tk-k">if</span> (existing !== <span class="tk-k">undefined</span>) {
+			<span class="tk-k">if</span> ((<span class="tk-k">await</span> signIns.<span class="tk-f">verify</span>(existing, ctx))?.kind === <span class="tk-s">"owner"</span>) {
+				<span class="tk-k">await</span> <span class="tk-f">chmod</span>(path, 0o600);
+				<span class="tk-k">return</span> existing;
+			}
+		}
+		<span class="tk-k">const</span> owner = { principal: PRINCIPALS.owner, label: <span class="tk-s">"owner token file"</span>, kind: <span class="tk-s">"device"</span> } <span class="tk-k">as</span> <span class="tk-k">const</span>;
+		<span class="tk-k">const</span> { token } = <span class="tk-k">await</span> signIns.<span class="tk-f">issue</span>(owner, ctx);
+		<span class="tk-k">await</span> <span class="tk-f">writeSecret</span>(path, token, existing === <span class="tk-k">undefined</span> ? <span class="tk-s">"create"</span> : <span class="tk-s">"replace"</span>);
+		<span class="tk-k">return</span> token;
+	}, context);
+}</code></pre>
+<p><code>src/kit/secrets.ts</code> (appendix) makes the tokens (<code>crypto.randomBytes</code>), hashes them (SHA-256) and writes secret
+files in one step with mode 0600.</p>
+</section>
+
+</div></div>
+<script src="script.js"></script>
+</body></html>

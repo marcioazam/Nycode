@@ -21,7 +21,7 @@ import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { ApplyAnswer } from "@earendil-works/p4/v1/server";
-import { askServer } from "../../src/local-socket.ts";
+import { askServer } from "../../src/data/local-socket.ts";
 import { childrenOf, launch, PROBE } from "../support.ts";
 import { eventually } from "../until.ts";
 

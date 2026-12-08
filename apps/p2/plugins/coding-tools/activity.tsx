@@ -26,6 +26,10 @@ import {
 /** Commands that search: they read as "Searched". */
 const SEARCH = /^\s*(rg|grep|egrep|fgrep|find|fd|ag|ack)\b/;
 const extension = (path: string) => /\.([a-z0-9]+)$/i.exec(path)?.[1];
+const languageProp = (path: string) => {
+	const language = extension(path);
+	return language === undefined ? {} : { language };
+};
 const pathOf = (step: Step) => stringOf(step.tool.args.path);
 
 function BashDetail({ step }: { step: Step }) {
@@ -119,7 +123,7 @@ function ReadDetail({ step }: { step: Step }) {
 				) : step.status === "error" ? (
 					<OutputBlock output={tool.output} failed />
 				) : (
-					<LinesBlock lines={readLines(tool.output.trimEnd())} language={extension(pathOf(step))} />
+					<LinesBlock lines={readLines(tool.output.trimEnd())} {...languageProp(pathOf(step))} />
 				)
 			}
 		/>
@@ -164,7 +168,7 @@ function ChangeDetail({ step }: { step: Step }) {
 				) : diff ? (
 					<DiffBlock diff={diff} language={path} />
 				) : (
-					<CodeBlock code={stringOf(tool.args.content) || tool.output} language={extension(path)} />
+					<CodeBlock code={stringOf(tool.args.content) || tool.output} {...languageProp(path)} />
 				)
 			}
 		/>

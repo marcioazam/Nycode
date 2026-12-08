@@ -6,11 +6,12 @@
  */
 
 import type { LookupFunction } from "node:net";
+import { isOfflineModeEnabled } from "../../management-http/offline-mode.ts";
 import { parseNumericEnv } from "../_shared/util/values.ts";
 import { removeTags } from "../_shared/web/html-markdown.ts";
 import { httpFetch, type TransportOptions } from "../_shared/web/web-transport.ts";
 
-export type SearchProviderName = "tavily" | "brave" | "exa" | "searxng" | "duckduckgo";
+type SearchProviderName = "tavily" | "brave" | "exa" | "searxng" | "duckduckgo";
 
 export interface WebSearchSettings {
 	provider?: SearchProviderName;
@@ -22,7 +23,7 @@ export interface WebSearchSettings {
 export interface ResolvedSearchProvider {
 	name: SearchProviderName;
 	apiKey?: string;
-	endpoint?: string;
+	endpoint?: string | undefined;
 }
 
 export interface SearchResult {
@@ -38,10 +39,10 @@ export interface WebSearchParams {
 	blocked_domains?: string[];
 }
 
-export type SearchTransport = (url: URL, opts: TransportOptions) => Promise<Response>;
+type SearchTransport = (url: URL, opts: TransportOptions) => Promise<Response>;
 
 export interface WebSearchExecuteOptions {
-	signal?: AbortSignal;
+	signal?: AbortSignal | undefined;
 	userAgent: string;
 	timeoutMs: number;
 	maxBytes?: number;
@@ -66,20 +67,22 @@ const ENTITIES: Record<string, string> = {
 	"&nbsp;": " ",
 };
 
-export function decodeEntities(text: string): string {
+function decodeEntities(text: string): string {
 	return text.replace(/&(?:amp|lt|gt|quot|#x27|#39|nbsp);/g, (m) => ENTITIES[m] ?? m);
 }
 
-export function stripTags(html: string): string {
+function stripTags(html: string): string {
 	return decodeEntities(removeTags(html)).replace(/\s+/g, " ").trim();
 }
 
 /** Resolve DuckDuckGo's redirect links (/l/?uddg=<encoded>) to the target URL. */
-export function resolveResultUrl(href: string): string {
+function resolveResultUrl(href: string): string {
 	const match = /[?&]uddg=([^&]+)/.exec(href);
 	if (match) {
+		const encoded = match[1];
+		if (encoded === undefined) return href;
 		try {
-			return decodeURIComponent(match[1]);
+			return decodeURIComponent(encoded);
 		} catch {
 			return href;
 		}
@@ -111,19 +114,24 @@ export function filterByDomain(
 	return out;
 }
 
-export function parseSearchResults(html: string, limit: number): SearchResult[] {
+function parseSearchResults(html: string, limit: number): SearchResult[] {
 	const results: SearchResult[] = [];
 	const anchorPattern = /<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
 	const snippetPattern = /<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>/;
 	const anchors = [...html.matchAll(anchorPattern)];
 	for (let i = 0; i < anchors.length && results.length < limit; i++) {
 		const match = anchors[i];
-		const url = resolveResultUrl(match[1]);
-		const title = stripTags(match[2]);
+		if (match === undefined) continue;
+		const capturedUrl = match[1];
+		const capturedTitle = match[2];
+		if (capturedUrl === undefined || capturedTitle === undefined) continue;
+		const url = resolveResultUrl(capturedUrl);
+		const title = stripTags(capturedTitle);
 		if (!title || url.includes("duckduckgo.com/y.js")) continue;
 		const block = html.slice((match.index ?? 0) + match[0].length, anchors[i + 1]?.index ?? html.length);
 		const snippet = snippetPattern.exec(block);
-		results.push({ title, url, snippet: snippet ? stripTags(snippet[1]) : "" });
+		const capturedSnippet = snippet?.[1];
+		results.push({ title, url, snippet: capturedSnippet !== undefined ? stripTags(capturedSnippet) : "" });
 	}
 	return results;
 }
@@ -144,7 +152,7 @@ export function resolveSearchProvider(
 	settings?: WebSearchSettings,
 	env: Readonly<Record<string, string | undefined>> = process.env,
 ): ResolvedSearchProvider | undefined {
-	if (env.NYCODE_OFFLINE === "1") return undefined;
+	if (isOfflineModeEnabled(env)) return undefined;
 
 	const envKey = (defaultVar: string): string | undefined => {
 		const name = settings?.apiKeyEnv?.trim() || defaultVar;
@@ -210,9 +218,27 @@ function combinedSignal(signal: AbortSignal | undefined, timeoutMs: number): Abo
 	return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
+/** The body as text, cut at maxBytes — read chunk by chunk, never buffered whole: a search
+ * endpoint that streams without end (or past the bound) must not grow memory with it. */
 async function readBoundedText(response: Response, maxBytes: number): Promise<string> {
-	const bytes = new Uint8Array(await response.arrayBuffer());
-	return new TextDecoder().decode(bytes.subarray(0, maxBytes));
+	const reader = response.body?.getReader();
+	if (!reader) {
+		const bytes = new Uint8Array(await response.arrayBuffer());
+		return new TextDecoder().decode(bytes.subarray(0, maxBytes));
+	}
+	const decoder = new TextDecoder();
+	let text = "";
+	let read = 0;
+	while (read < maxBytes) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		if (!value) continue;
+		text += decoder.decode(value.subarray(0, maxBytes - read), { stream: true });
+		read += value.byteLength;
+	}
+	text += decoder.decode();
+	await reader.cancel().catch(() => {});
+	return text;
 }
 
 async function requestSearch(
@@ -231,9 +257,9 @@ async function requestSearch(
 	const response = await transport(url, {
 		method: opts.method,
 		headers: opts.headers,
-		body: opts.body,
+		...(opts.body !== undefined ? { body: opts.body } : {}),
 		signal: combinedSignal(exec.signal, exec.timeoutMs),
-		lookup,
+		...(lookup !== undefined ? { lookup } : {}),
 		userAgent: exec.userAgent,
 		allowPrivateEndpoint: allowPrivate,
 		skipHttpsUpgrade: allowPrivate,

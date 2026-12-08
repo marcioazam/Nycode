@@ -29,7 +29,10 @@ export default defineFacet((host) => {
 					// `?principal=user:u1`: the traces with a span for that principal (`principalAttributes`).
 					const principal = request.query.get("principal");
 					const attributes = principal === null ? undefined : { "chord.principal": principal };
-					const { traces } = await telemetry.value.findTraces({ limit: RECENT, attributes });
+					const { traces } = await telemetry.value.findTraces({
+						limit: RECENT,
+						...(attributes === undefined ? {} : { attributes }),
+					});
 					return { kind: "json", value: traces.map(({ traceId, spans }) => summaryOf(traceId, spans)) };
 				},
 				"GET /api/traces/:id": async (request, ctx) => {

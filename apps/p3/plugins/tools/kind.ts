@@ -3,7 +3,7 @@
 // each giving Durable's tool of its name; people use the tools through the agent. A new link gives the agents all
 // four; no guests. A workspace hides the tools, or withholds a tick (Bash in a shared session).
 
-import { defineThing } from "../things/kind.ts";
+import { defineThing } from "../things/kind/kind.ts";
 import { messages } from "./messages.ts";
 
 /** The coding tools: no members of their own; each tick is a flag the agent's harness part reads. */

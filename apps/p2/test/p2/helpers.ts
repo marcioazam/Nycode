@@ -39,7 +39,7 @@ import {
 	Server,
 	serveNative,
 } from "../../src/runtime/chord.ts";
-import { localOwnerSignIn } from "../../src/runtime/local-owner.ts";
+import { localOwnerSignIn } from "../../src/runtime/owner/local-owner.ts";
 import { HOST, type P2Principal, SERVER } from "../../src/runtime/principals.ts";
 import { expectGranted, follow, type HeldRef, type With, whenLive } from "../../src/runtime/refs.ts";
 import {
@@ -47,24 +47,23 @@ import {
 	type ServerParts,
 	type SessionWorkerControl,
 	serveServerRegistries,
-} from "../../src/runtime/server.ts";
-import { clientLinkPath } from "../../src/runtime/stale-page.ts";
-import { webCoreFacet } from "../../src/runtime/web-core.ts";
+} from "../../src/runtime/server/server.ts";
+import { clientLinkPath } from "../../src/runtime/server/stale-page.ts";
+import { Liveness } from "../../src/runtime/session/worker/liveness.ts";
+import { SessionLocation } from "../../src/runtime/session/worker/location.ts";
 import {
 	HarnessHost,
 	HarnessNative,
 	type HarnessParts,
-	Liveness,
-	SessionLocation,
-	serveWorkerRegistries,
 	type WorkerParts,
 	WorkerProcess,
-} from "../../src/runtime/worker.ts";
+} from "../../src/runtime/session/worker/parts.ts";
+import { serveWorkerRegistries } from "../../src/runtime/session/worker/registries.ts";
+import { webCoreFacet } from "../../src/runtime/web/web-core.ts";
 
 // Chord's test-only parts, for the test files: they import Chord only through this module (and the plugin API), so the
 // switch to Chord v2 changes these helpers rather than every test.
 export { binaryCodec, ChordError, memoryLinkPair } from "@nycode/chord";
-export { BACKGROUND_CONTEXT } from "@nycode/chord/context";
 
 /** Chord's reports of mistakes that would wait (a request nobody serves, a registry without provider): always a bug. */
 const MISTAKES = new Set(["registry_undeclared", "unbound_long", "transaction_cancelled"]);
@@ -263,7 +262,7 @@ export type Cell<T> = {
 };
 
 /** What a stub factory gets: its object's `self`, plus `state` for in-memory state members. */
-export type StubSelf = Self & {
+type StubSelf = Self & {
 	state<T>(initial: T): Cell<T>;
 };
 
@@ -271,10 +270,10 @@ export type StubSelf = Self & {
  * A stub factory: `(params, principal, self)` returning its members, flat, as v1 factories did. Methods may return
  * nothing; cells come from `self.state`.
  */
-export type StubFactory = (params: never, principal: P2Principal, self: StubSelf) => Record<string, unknown>;
+type StubFactory = (params: never, principal: P2Principal, self: StubSelf) => Record<string, unknown>;
 
 /** What a stub of a contract with ticks grants: the tick names, or the tick names for a principal. */
-export type StubGrants = readonly string[] | ((principal: P2Principal) => readonly string[]);
+type StubGrants = readonly string[] | ((principal: P2Principal) => readonly string[]);
 
 /**
  * A stub is a contract plus its members, or a factory of them; for a contract with ticks, also the ticks its admission

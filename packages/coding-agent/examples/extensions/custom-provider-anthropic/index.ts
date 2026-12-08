@@ -165,7 +165,7 @@ async function refreshAnthropicToken(credentials: OAuthCredentials, signal: Abor
 }
 
 // =============================================================================
-// Streaming Implementation (simplified from packages/ai/src/api/anthropic-messages.ts)
+// Streaming Implementation (simplified from packages/ai/src/api/anthropic/anthropic-messages.ts)
 // =============================================================================
 
 // Claude Code tool names for OAuth stealth mode
@@ -199,7 +199,12 @@ function sanitizeSurrogates(text: string): string {
 
 function convertContentBlocks(
 	content: (TextContent | ImageContent)[],
-): string | Array<{ type: "text"; text: string } | { type: "image"; source: any }> {
+):
+	| string
+	| Array<
+			| { type: "text"; text: string }
+			| { type: "image"; source: { type: "base64"; media_type: string; data: string } }
+	  > {
 	const hasImages = content.some((c) => c.type === "image");
 	if (!hasImages) {
 		return sanitizeSurrogates(content.map((c) => (c as TextContent).text).join("\n"));
@@ -226,11 +231,13 @@ function convertContentBlocks(
 	return blocks;
 }
 
+// wire params kept loose: cache_control is patched into blocks below and media types are arbitrary strings; neither fits the SDK param union
 function convertMessages(messages: Message[], isOAuth: boolean, _tools?: Tool[]): any[] {
-	const params: any[] = [];
+	const params: any[] = []; // same loose wire shape as the return type, see above
 
 	for (let i = 0; i < messages.length; i++) {
 		const msg = messages[i];
+		if (msg === undefined) continue;
 
 		if (msg.role === "user") {
 			if (typeof msg.content === "string") {
@@ -243,7 +250,7 @@ function convertMessages(messages: Message[], isOAuth: boolean, _tools?: Tool[])
 						? { type: "text" as const, text: sanitizeSurrogates(item.text) }
 						: {
 								type: "image" as const,
-								source: { type: "base64" as const, media_type: item.mimeType as any, data: item.data },
+								source: { type: "base64" as const, media_type: item.mimeType as any, data: item.data }, // mimeType is an arbitrary string; the SDK wants its literal media-type union
 							},
 				);
 				if (blocks.length > 0) {
@@ -258,7 +265,7 @@ function convertMessages(messages: Message[], isOAuth: boolean, _tools?: Tool[])
 				} else if (block.type === "thinking" && block.thinking.trim()) {
 					if ((block as ThinkingContent).thinkingSignature) {
 						blocks.push({
-							type: "thinking" as any,
+							type: "thinking",
 							thinking: sanitizeSurrogates(block.thinking),
 							signature: (block as ThinkingContent).thinkingSignature!,
 						});
@@ -278,7 +285,12 @@ function convertMessages(messages: Message[], isOAuth: boolean, _tools?: Tool[])
 				params.push({ role: "assistant", content: blocks });
 			}
 		} else if (msg.role === "toolResult") {
-			const toolResults: any[] = [];
+			const toolResults: Array<{
+				type: string;
+				tool_use_id: string;
+				content: ReturnType<typeof convertContentBlocks>;
+				is_error: boolean;
+			}> = [];
 			toolResults.push({
 				type: "tool_result",
 				tool_use_id: msg.toolCallId,
@@ -287,7 +299,7 @@ function convertMessages(messages: Message[], isOAuth: boolean, _tools?: Tool[])
 			});
 
 			let j = i + 1;
-			while (j < messages.length && messages[j].role === "toolResult") {
+			while (j < messages.length && messages[j]?.role === "toolResult") {
 				const nextMsg = messages[j] as ToolResultMessage;
 				toolResults.push({
 					type: "tool_result",
@@ -316,14 +328,15 @@ function convertMessages(messages: Message[], isOAuth: boolean, _tools?: Tool[])
 	return params;
 }
 
+// wire tool params kept loose: input_schema is rebuilt from arbitrary JSON Schema objects, see the casts below
 function convertTools(tools: Tool[], isOAuth: boolean): any[] {
 	return tools.map((tool) => ({
 		name: isOAuth ? toClaudeCodeName(tool.name) : tool.name,
 		description: tool.description,
 		input_schema: {
 			type: "object",
-			properties: (tool.parameters as any).properties || {},
-			required: (tool.parameters as any).required || [],
+			properties: (tool.parameters as any).properties || {}, // parameters is any JSON Schema object; its properties key isn't in the type
+			required: (tool.parameters as any).required || [], // same: any JSON Schema object
 		},
 	}));
 }
@@ -380,7 +393,7 @@ function streamCustomAnthropic(
 
 			// Configure client based on auth type
 			const betaFeatures = ["fine-grained-tool-streaming-2025-05-14", "interleaved-thinking-2025-05-14"];
-			const clientOptions: any = {
+			const clientOptions: ConstructorParameters<typeof Anthropic>[0] = {
 				baseURL: model.baseUrl,
 				dangerouslyAllowBrowser: true,
 			};
@@ -470,8 +483,8 @@ function streamCustomAnthropic(
 				if (event.type === "message_start") {
 					output.usage.input = event.message.usage.input_tokens || 0;
 					output.usage.output = event.message.usage.output_tokens || 0;
-					output.usage.cacheRead = (event.message.usage as any).cache_read_input_tokens || 0;
-					output.usage.cacheWrite = (event.message.usage as any).cache_creation_input_tokens || 0;
+					output.usage.cacheRead = event.message.usage.cache_read_input_tokens || 0;
+					output.usage.cacheWrite = event.message.usage.cache_creation_input_tokens || 0;
 					output.usage.totalTokens =
 						output.usage.input + output.usage.output + output.usage.cacheRead + output.usage.cacheWrite;
 					calculateCost(model, output.usage);
@@ -523,7 +536,7 @@ function streamCustomAnthropic(
 							partial: output,
 						});
 					} else if (event.delta.type === "signature_delta" && block.type === "thinking") {
-						block.thinkingSignature = (block.thinkingSignature || "") + (event.delta as any).signature;
+						block.thinkingSignature = (block.thinkingSignature || "") + event.delta.signature;
 					}
 				} else if (event.type === "content_block_stop") {
 					const open = openBlocks.get(event.index);

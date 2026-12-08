@@ -20,7 +20,7 @@ import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { BridgeStart, LauncherMessage, SandboxMessage } from "../../tui/bridge.ts";
+import type { BridgeStart, LauncherMessage, SandboxMessage } from "../../tui/launcher-link/bridge.ts";
 import { FrameReader, launcherFrame, MAX_PIPE_FRAME, startFrame } from "./pipe.ts";
 
 /** The largest base bundle a sandbox runs: 8 MiB. */
@@ -35,7 +35,7 @@ export const MAX_BUNDLE = 8 * 1024 * 1024;
  * `cluster`, `worker_threads`, `sqlite`, `inspector`, `vm`, `v8`, `os`, `module`, `process`, `perf_hooks`, `wasi`,
  * `repl`, `readline`, `trace_events` or anything else.
  */
-export const SANDBOX_BUILTINS: readonly string[] = [
+const SANDBOX_BUILTINS: readonly string[] = [
 	"assert",
 	"assert/strict",
 	"buffer",

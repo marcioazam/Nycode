@@ -108,7 +108,7 @@ function detectAppearance(foregrounds: Color[], backgrounds: Color[]): ThemeAppe
 }
 
 /** Dark or light from the terminal's background, then its scheme report, then dark. */
-export function detectTerminalTheme(terminal: TerminalState): TerminalTheme {
+function detectTerminalTheme(terminal: TerminalState): TerminalTheme {
 	const { background, foreground } = terminal.colors;
 	if (background) return terminalAppearance(background, foreground);
 	return terminal.scheme ?? "dark";
@@ -173,10 +173,10 @@ export class Theme {
 		bgColors: Pick<ThemeColorValues<string | number>, ThemeBg>,
 		options: {
 			mode: TerminalColorMode;
-			terminal?: TerminalState;
-			name?: string;
-			appearance?: ThemeAppearance;
-			dim?: readonly ThemeColor[];
+			terminal?: TerminalState | undefined;
+			name?: string | undefined;
+			appearance?: ThemeAppearance | undefined;
+			dim?: readonly ThemeColor[] | undefined;
 		},
 	) {
 		this.name = options.name;
@@ -409,7 +409,7 @@ export function parseAutoThemeSetting(
 	return lightTheme && darkTheme ? { lightTheme, darkTheme } : undefined;
 }
 
-export function resolveThemeSetting(setting: string | undefined, terminalTheme: TerminalTheme): string | undefined {
+function resolveThemeSetting(setting: string | undefined, terminalTheme: TerminalTheme): string | undefined {
 	const pair = parseAutoThemeSetting(setting);
 	if (pair) return terminalTheme === "light" ? pair.lightTheme : pair.darkTheme;
 	if (setting?.includes("/")) return undefined;

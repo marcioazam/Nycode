@@ -36,7 +36,7 @@ const SPAN_KEY = "nycode-sqlite-span";
 const TRACE_KEY = "nycode-sqlite-trace";
 
 /** The metric interval. */
-export const INTERVAL_MS = 10_000;
+const INTERVAL_MS = 10_000;
 
 /**
  * Records spans and metrics in memory for its owner, who takes them in batches (`take`, then `release` once they are

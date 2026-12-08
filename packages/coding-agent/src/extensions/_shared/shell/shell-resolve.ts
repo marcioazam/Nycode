@@ -76,7 +76,7 @@ function isProjectTooling(dir: string, cwd: string): boolean {
 	const relative = path.relative(cwd, dir);
 	if (relative === "") return true;
 	// Lexical containment: `..tools/...` is a directory inside cwd, only `..` itself or
-	// `../...` leaves it (the shape claude-rules.ts's containment check spells out).
+	// `../...` leaves it (the shape core/permissions/rules/path-rules.ts's containment check spells out).
 	if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return false;
 	return relative.split(path.sep).some((segment) => PROJECT_TOOLING_DIRS.has(segment));
 }
@@ -84,7 +84,7 @@ function isProjectTooling(dir: string, cwd: string): boolean {
 /** Git Bash in Claude's documented order, or undefined when none is installed.
  * `installRoots` is the default install location list, a parameter so tests on a
  * Windows host that has Git there can still exercise the later rules. */
-export function resolveGitBash(
+function resolveGitBash(
 	env: Record<string, string | undefined> = process.env,
 	cwd: string = process.cwd(),
 	installRoots: string[] = DEFAULT_GIT_ROOTS,
@@ -107,7 +107,7 @@ export function resolveGitBash(
 /** Claude rewrites these three placeholders in a PowerShell shell-form command to
  * PowerShell's `${env:NAME}` form; the bare `$NAME` spelling is left alone (PowerShell
  * reads it as an undefined variable, which Claude only warns about). */
-export const toPowershellPlaceholders = (command: string): string =>
+const toPowershellPlaceholders = (command: string): string =>
 	command.replace(
 		/\$\{(CLAUDE_PROJECT_DIR|CLAUDE_PLUGIN_ROOT|CLAUDE_PLUGIN_DATA)\}/g,
 		(_match, name: string) => `\${env:${name}}`,

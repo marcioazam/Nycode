@@ -462,7 +462,7 @@ older entries that say `docs/<file>` or `apps/p3/docs/<file>` now are `apps/p3/d
     `packages/durable`; an agent that needs a change there writes it up (the problem, an example, the change it needs)
     and tells its user to take it to Mario.
   - **p3's shared base and test code belong to Mario:** `src/kit`, `src/api`, `src/bootstrap`, `src/install.ts`, the
-    test harnesses (`test/topology.ts`, `test/launched.ts`, `test/commands.ts`); changes there go to him.
+    test harnesses (`test/server/topology.ts`, `test/launched.ts`, `test/commands.ts`); changes there go to him.
   - **The whole team audits.** Whoever pushes a package posts a short video or explainer on its Linear issue and in
     #packages on Discord; the team signs off.
   - **Browser testing beyond headless Chromium is manual, by people with the devices, and part of the sign-off:** Safari

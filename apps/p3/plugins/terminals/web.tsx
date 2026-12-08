@@ -9,7 +9,7 @@ import { TerminalIcon } from "@nycode/p3/v1/web";
 import { PluginTitles, ThingParts, Views } from "../things/contract.web.tsx";
 import { TerminalsKind } from "./kind.ts";
 import { messages } from "./messages.ts";
-import { TerminalsView } from "./terminals-view.tsx";
+import { TerminalsView } from "./screen/terminals-view.tsx";
 
 export default defineFacet((_host, self) => {
 	self.contribute(Views, [

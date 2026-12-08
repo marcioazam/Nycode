@@ -2,7 +2,7 @@
 // Input): characters show as dots, the value is never rendered, echoed after submit, kept in history or snapshotted,
 // and it is wiped from the component as soon as it is handed over.
 import { type Component, CURSOR_MARKER, decodePrintableKey, type Focusable, truncateToWidth } from "@nycode/tui";
-import type { SelectorContext } from "./selectors.ts";
+import type { SelectorContext } from "./transcript/selectors.ts";
 
 const PASTE_START = "\x1b[200~";
 const PASTE_END = "\x1b[201~";

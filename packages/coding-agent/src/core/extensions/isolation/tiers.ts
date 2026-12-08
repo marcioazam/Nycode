@@ -4,16 +4,15 @@
  * and prepend policy guard preventing `user` tier from loosening deny/ask verdicts.
  */
 
-import {
-	EXTENSION_TIERS,
-	type Extension,
-	type ExtensionContext,
-	type ExtensionMiddlewareControl,
-	type ExtensionOrigin,
-	type ExtensionOriginSource,
-	type ExtensionTier,
-	type ToolCallEvent,
-	type ToolCallEventResult,
+import type {
+	Extension,
+	ExtensionContext,
+	ExtensionMiddlewareControl,
+	ExtensionOrigin,
+	ExtensionOriginSource,
+	ExtensionTier,
+	ToolCallEvent,
+	ToolCallEventResult,
 } from "../types.ts";
 
 const TIER_RANK: Record<ExtensionTier, number> = {
@@ -26,11 +25,11 @@ const TIER_RANK: Record<ExtensionTier, number> = {
 
 const DEFAULT_BUDGET_MS = 30_000;
 
-export function tierRank(tier: ExtensionTier): number {
+function tierRank(tier: ExtensionTier): number {
 	return TIER_RANK[tier];
 }
 
-export function canJumpTier(tier: ExtensionTier): boolean {
+function canJumpTier(tier: ExtensionTier): boolean {
 	return tier === "prepend" || tier === "builtin" || tier === "core";
 }
 
@@ -48,11 +47,11 @@ export function createExtensionOrigin(params: {
 	});
 }
 
-export function resolveExtensionTier(ext: Extension): ExtensionTier {
+function resolveExtensionTier(ext: Extension): ExtensionTier {
 	return ext.origin?.tier ?? ext.tier ?? "builtin";
 }
 
-export function resolveExtensionOrigin(ext: Extension): ExtensionOrigin {
+function resolveExtensionOrigin(ext: Extension): ExtensionOrigin {
 	if (ext.origin) return ext.origin;
 	const tier = resolveExtensionTier(ext);
 	const source: ExtensionOriginSource = ext.path.startsWith("builtin:") ? "builtin" : "user";
@@ -85,14 +84,14 @@ export function sortExtensionsByTier(extensions: readonly Extension[]): Extensio
 		.map((entry) => entry.ext);
 }
 
-export interface TieredHandlerEntry {
+interface TieredHandlerEntry {
 	ext: Extension;
 	tier: ExtensionTier;
 	origin: ExtensionOrigin;
 	handler: (...args: unknown[]) => Promise<unknown>;
 }
 
-export function collectTieredHandlers(extensions: readonly Extension[], eventType: string): TieredHandlerEntry[] {
+function collectTieredHandlers(extensions: readonly Extension[], eventType: string): TieredHandlerEntry[] {
 	const ordered = sortExtensionsByTier(extensions);
 	const entries: TieredHandlerEntry[] = [];
 	for (const ext of ordered) {
@@ -133,8 +132,8 @@ export async function dispatchTieredToolCall(
 	const allowUserOverrideDeny = options.allowUserOverrideDeny === true;
 
 	const runFrom = async (index: number, currentEvent: ToolCallEvent): Promise<ToolCallEventResult | undefined> => {
-		if (index >= entries.length) return undefined;
 		const entry = entries[index];
+		if (entry === undefined) return undefined;
 		let nextCalled = false;
 		let innerResult: ToolCallEventResult | undefined;
 
@@ -169,11 +168,10 @@ export async function dispatchTieredToolCall(
 						),
 					);
 				}
-				let jumpIndex = index + 1;
-				while (jumpIndex < entries.length && tierRank(entries[jumpIndex].tier) < targetRank) {
-					jumpIndex++;
-				}
-				return invokeNext(jumpIndex, overrideEvent);
+				const innerIndex = entries.findIndex(
+					(candidate, at) => at > index && tierRank(candidate.tier) >= targetRank,
+				);
+				return invokeNext(innerIndex === -1 ? entries.length : innerIndex, overrideEvent);
 			},
 			origin: entry.origin,
 			get budgetMs(): number {
@@ -210,34 +208,3 @@ export async function dispatchTieredToolCall(
 
 	return runFrom(0, event);
 }
-
-/**
- * Helper to create a prepend-tier policy guard handler that re-checks or skips user tier
- * when a deny/ask decision applies.
- */
-export function createPrependPolicyGuard(
-	evaluate: (
-		event: ToolCallEvent,
-		ctx: ExtensionContext,
-	) => Promise<ToolCallEventResult | undefined> | ToolCallEventResult | undefined,
-): (
-	event: ToolCallEvent,
-	ctx: ExtensionContext,
-	next?: ExtensionMiddlewareControl<ToolCallEvent, ToolCallEventResult | undefined>,
-) => Promise<ToolCallEventResult | undefined> {
-	return async (event, ctx, next) => {
-		const verdict = await evaluate(event, ctx);
-		if (verdict?.block) {
-			return verdict;
-		}
-		if (!next) return verdict;
-		const userResult = await next(event);
-		if (userResult?.block) return userResult;
-		// Verify authoritative inner decision cannot be weakened by user-tier mutations.
-		const recheck = await evaluate(event, ctx);
-		if (recheck?.block) return recheck;
-		return userResult;
-	};
-}
-
-export { EXTENSION_TIERS };

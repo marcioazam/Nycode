@@ -32,7 +32,9 @@ export function play(
 ): void {
 	if (command) {
 		try {
-			spawnFn(command[0], command.slice(1), { stdio: "ignore", detached: true }).unref();
+			const bin = command[0];
+			if (bin === undefined) throw new Error("empty player command");
+			spawnFn(bin, command.slice(1), { stdio: "ignore", detached: true }).unref();
 			return;
 		} catch {
 			// falls back to the bell

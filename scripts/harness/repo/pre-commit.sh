@@ -15,7 +15,7 @@ while IFS= read -r -d '' file; do
   acmr+=("$file")
 done < <(git diff --cached --name-only --diff-filter=ACMR -z)
 
-if ! node scripts/check-lockfile-commit.mjs; then
+if ! node scripts/checks/check-lockfile-commit.mjs; then
   exit 1
 fi
 
@@ -47,7 +47,7 @@ if ((${#staged[@]} > 0)); then
       ;;
     esac
     case "$file" in
-    packages/ai/* | packages/web-ui/* | package.json | package-lock.json)
+    packages/ai/* | package.json | package-lock.json)
       need_browser=1
       ;;
     esac

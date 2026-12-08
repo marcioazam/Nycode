@@ -31,9 +31,10 @@ export const agentActivity: ToolActivity = {
 	describe(step) {
 		const label = stringOf(step.tool.args.label);
 		const prompt = plainText(sentence(stringOf(step.tool.args.prompt)));
+		const description = failureOf(step) ?? (label ? prompt : undefined);
 		return {
 			label: { kind: "agent", verb: "Asked an agent", object: label || prompt, style: "file" },
-			description: failureOf(step) ?? (label ? prompt : undefined),
+			...(description === undefined ? {} : { description }),
 		};
 	},
 	running: (step) => ({

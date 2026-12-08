@@ -4,12 +4,12 @@
 // (`agent-things.ts`). Who may do what in a session is the things plugin's: its workspace's grants.
 
 import { defineFacet } from "@nycode/p3/v1";
-import { serveAgentThings } from "./agent-things.ts";
-import { serveDefaultsKind } from "./defaults.ts";
-import { serveFacts } from "./facts.ts";
-import { serveSessionKind } from "./session.ts";
-import { serveStore } from "./store.ts";
-import { serveWaker } from "./waker.ts";
+import { serveAgentThings } from "./server/agent-things.ts";
+import { serveDefaultsKind } from "./server/defaults.ts";
+import { serveFacts } from "./server/facts.ts";
+import { serveSessionKind } from "./server/session.ts";
+import { serveStore } from "./server/store.ts";
+import { serveWaker } from "./server/waker.ts";
 
 export default defineFacet((host) => {
 	serveStore(host);

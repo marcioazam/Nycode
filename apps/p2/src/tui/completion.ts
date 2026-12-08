@@ -16,7 +16,7 @@ import {
 	pathCompletion,
 	pathItems,
 	shouldTriggerFileCompletion,
-} from "../runtime/completion.ts";
+} from "../runtime/composer/completion.ts";
 
 /** What the provider needs from a session's FileIndex (a live `FileIndex` reader reference satisfies it). */
 export type FileSource = {

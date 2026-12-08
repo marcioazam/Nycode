@@ -13,8 +13,9 @@
 //   height does not change; that row's content fades in as the thought fades out (`.row[data-handoff]`). The space it
 //   does not need goes once another row follows it (which takes the space) or, closing smoothly, when the turn ends.
 import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
-import { SparkIcon } from "./icons.tsx";
-import { type ChatItem, plainText, type Words } from "./model.ts";
+import type { ChatItem, Words } from "./model.ts";
+import { SparkIcon } from "./rows/icons.tsx";
+import { plainText } from "./tools.ts";
 
 /** The largest height each wheel's slot reached, by row key: kept across remounts and handed to the next row. */
 export type SlotHeights = Map<string, number>;
@@ -39,7 +40,15 @@ export function handoff(
 }
 
 /** The slot below a wheel: `thought` while it works (`wheelThought`), the handoff once it is done. */
-export function ThoughtSlot({ rowKey, thought, working }: { rowKey: string; thought?: Words; working: boolean }) {
+export function ThoughtSlot({
+	rowKey,
+	thought,
+	working,
+}: {
+	rowKey: string;
+	thought?: Words | undefined;
+	working: boolean;
+}) {
 	const shared = useContext(SlotHeightsContext);
 	const [own] = useState<SlotHeights>(() => new Map());
 	const heights = shared ?? own;

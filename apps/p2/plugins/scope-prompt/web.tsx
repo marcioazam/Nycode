@@ -4,10 +4,10 @@
 // changes. The worker facet carries a prompt's scope with its message (`ScopeStage`).
 import { contribute, defineFacet } from "@p2/app/v1";
 import { Commands, Slots } from "@p2/app/v1/web";
-import { SCOPE_COMMANDS } from "./commands.tsx";
-import { ScopePrompt } from "./Overlay.tsx";
-import { ScopeToggle } from "./Toggle.tsx";
-import "./style.css";
+import { SCOPE_COMMANDS } from "./ui/commands.tsx";
+import { ScopePrompt } from "./ui/Overlay.tsx";
+import { ScopeToggle } from "./ui/Toggle.tsx";
+import "./ui/style.css";
 
 export default defineFacet((host) => {
 	contribute(host, "p2.web-scope-prompt", (self) => {

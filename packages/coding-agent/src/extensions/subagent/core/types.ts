@@ -7,7 +7,7 @@ import type { Message } from "@nycode/ai";
 
 import type { AgentScope } from "../registry/agents.ts";
 
-export interface UsageStats {
+interface UsageStats {
 	input: number;
 	output: number;
 	cacheRead: number;
@@ -26,8 +26,8 @@ export interface SingleResult {
 	stderr: string;
 	usage: UsageStats;
 	model?: string;
-	stopReason?: string;
-	errorMessage?: string;
+	stopReason?: string | undefined;
+	errorMessage?: string | undefined;
 	step?: number;
 	/** Claude's partial marker: the run stopped at its maxTurns limit. */
 	partial?: boolean;

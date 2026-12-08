@@ -6,7 +6,7 @@ import { defineExtension, type ToolExecutionApi, type ToolNamespace } from "@nyc
 import { arr, int, obj, opt, str, unknown } from "@nycode/schema";
 import { type Context, type JsonValue, unsafe } from "@p2/app/v1";
 import { defineP2Tool, type P2Tool } from "@p2/app/v1/worker";
-import { freeViewId, openView, readViews } from "../views/doc.ts";
+import { freeViewId, openView, readViews } from "../views/panes/doc.ts";
 import {
 	ARTIFACT_ID,
 	ArtifactKindSchema,
@@ -51,7 +51,7 @@ const PAGE_API = [
 ].join("\n");
 
 /** The namespace of the artifact tools in code mode. */
-export const ARTIFACT_NAMESPACE: ToolNamespace = {
+const ARTIFACT_NAMESPACE: ToolNamespace = {
 	name: "artifact",
 	description: "Artifacts (html, md) of this session: write, edit, show inline or beside the chat.",
 	instructions: [
@@ -66,7 +66,7 @@ export const ARTIFACT_NAMESPACE: ToolNamespace = {
 };
 
 /** The tools' result details: the artifact a call acted on (`artifact_show`'s inline card reads them). */
-export type ArtifactDetails = { kind?: "html" | "md"; id?: string; version?: number };
+type ArtifactDetails = { kind?: "html" | "md"; id?: string; version?: number };
 
 /** A tool of the set: code mode only, its outcome a structured value and one line of text. */
 function artifactTool<A extends object>(tool: {

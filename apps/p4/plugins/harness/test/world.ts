@@ -54,7 +54,7 @@ import thingsWorker from "../../things/worker.ts";
 import harnessWorker from "../worker.ts";
 
 /** The test worker's session. */
-export const SESSION = "s1";
+const SESSION = "s1";
 
 /** The harness plugin as a worker loads it. */
 export const HARNESS: PluginFacet<P4Principal> = { name: "@earendil-works/p4-harness", facet: harnessWorker };

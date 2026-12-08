@@ -47,14 +47,24 @@ async function readAll(
 	}
 }
 
+/** Call the optional `listFiles`, which `options.listFiles` declares present for the cases that use it. */
+function listFilesOf(
+	env: ExecutionEnv,
+	path: string,
+	options: ListFilesOptions | undefined,
+	contextValue: Context,
+): ReturnType<NonNullable<ExecutionEnv["listFiles"]>> {
+	if (env.listFiles === undefined) throw new Error("The environment does not implement listFiles");
+	return env.listFiles(path, options, contextValue);
+}
+
 /** A listing as `<kind letter> <path>` lines (`f`, `d`, `l`), with its truncation. */
 async function listed(
 	env: ExecutionEnv,
 	path: string,
 	options?: ListFilesOptions,
 ): Promise<{ entries: string[]; truncated: boolean }> {
-	if (env.listFiles === undefined) throw new Error("The environment does not implement listFiles");
-	const listing = getOrThrow(await env.listFiles(path, options, context));
+	const listing = getOrThrow(await listFilesOf(env, path, options, context));
 	const letter = { file: "f", directory: "d", symlink: "l" } as const;
 	return {
 		entries: listing.entries.map((entry) => `${letter[entry.kind]} ${entry.path}`),
@@ -389,9 +399,15 @@ export function createEnvConformance(options: EnvConformanceOptions): readonly E
 			assert.ok(watcher.mode === "native" || watcher.mode === "polling", "watcher reports its mode");
 			await watcher.stop(context);
 			await watcher.stop(context);
+			// Before stop, only the overflow of a fallback to polling may arrive (a host out of inotify watches).
+			assert.ok(
+				changes.every((change) => change.kind === "overflow"),
+				JSON.stringify(changes),
+			);
+			const beforeStop = changes.length;
 			getOrThrow(await env.writeFile("file.txt", "x", context));
 			await new Promise((resolve) => setTimeout(resolve, 300));
-			assert.deepEqual(changes, []);
+			assert.deepEqual(changes.slice(beforeStop), []);
 		}),
 
 		createCase("argv exec passes arguments to the program without shell parsing", async (env) => {
@@ -551,15 +567,15 @@ export function createEnvConformance(options: EnvConformanceOptions): readonly E
 				// Each entry counts its path plus two bytes.
 				assert.deepEqual(await listed(env, ".", { maxBytes: 6 }), { entries: ["f a", "f b"], truncated: true });
 				assert.deepEqual(await listed(env, ".", { maxEntries: 0 }), { entries: [], truncated: true });
-				assert.strictEqual(errorCode(await env.listFiles!(".", { maxEntries: -1 }, context)), "invalid");
-				assert.strictEqual(errorCode(await env.listFiles!(".", { timeoutMs: 1.5 }, context)), "invalid");
+				assert.strictEqual(errorCode(await listFilesOf(env, ".", { maxEntries: -1 }, context)), "invalid");
+				assert.strictEqual(errorCode(await listFilesOf(env, ".", { timeoutMs: 1.5 }, context)), "invalid");
 			}),
 
 			createCase("listFiles fails on missing directories, files, and aborts", async (env) => {
 				getOrThrow(await env.writeFile("file.txt", "", context));
-				assert.strictEqual(errorCode(await env.listFiles!("missing", undefined, context)), "not_found");
-				assert.strictEqual(errorCode(await env.listFiles!("file.txt", undefined, context)), "not_directory");
-				assert.strictEqual(errorCode(await env.listFiles!(".", undefined, abortedContext())), "aborted");
+				assert.strictEqual(errorCode(await listFilesOf(env, "missing", undefined, context)), "not_found");
+				assert.strictEqual(errorCode(await listFilesOf(env, "file.txt", undefined, context)), "not_directory");
+				assert.strictEqual(errorCode(await listFilesOf(env, ".", undefined, abortedContext())), "aborted");
 			}),
 		);
 	}

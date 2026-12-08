@@ -16,8 +16,8 @@ import {
 	type Watchable,
 } from "@earendil-works/p4/v1";
 import { AGENTS, callerOfPrincipal, givesTo } from "@earendil-works/p4/v1/server";
-import { type MachineAnswer, machineAvailable } from "./contract.server.ts";
-import { Machines, MachineV1 } from "./contract.ts";
+import { type MachineAnswer, machineAvailable } from "./contract/contract.server.ts";
+import { Machines, MachineV1 } from "./contract/contract.ts";
 import { messages } from "./messages.ts";
 
 /** Serves `Machines` on `host`: for a person or an agent present in the workspace. */

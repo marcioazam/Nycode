@@ -4,7 +4,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { getBuiltinResourcesRoot } from "../../core/builtin-resources.ts";
+import { getBuiltinResourcesRoot } from "../../core/resources/builtin-resources.ts";
 import { DEFAULT_MODE, normalizeMode, normalizePersistedMode } from "./config.ts";
 
 /** Drops the frontmatter, and the intensity-table rows and worked examples of the other levels. A bullet whose label
@@ -12,7 +12,7 @@ import { DEFAULT_MODE, normalizeMode, normalizePersistedMode } from "./config.ts
 export function filterSkillBodyForMode(body: unknown, mode: unknown): string {
 	const effectiveMode = normalizeMode(mode) ?? DEFAULT_MODE;
 	return String(body ?? "")
-		.replace(/^---[\s\S]*?---\s*/, "")
+		.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)\s*/, "") // a block between `---` lines (U02-EXT39-005)
 		.split(/\r?\n/)
 		.filter((line) => {
 			const table = /^\|\s*\*\*(.+?)\*\*\s*\|/.exec(line);
@@ -27,7 +27,7 @@ export function filterSkillBodyForMode(body: unknown, mode: unknown): string {
 }
 
 /** The short rules used when the embedded SKILL.md cannot be read: the body of the skill without its level table. */
-export function getFallbackInstructions(mode: string): string {
+function getFallbackInstructions(mode: string): string {
 	return `PONYTAIL MODE ACTIVE — level: ${mode}
 
 Switch level: \`/ponytail lite|full|ultra\`. Off: "stop ponytail" or "normal mode".

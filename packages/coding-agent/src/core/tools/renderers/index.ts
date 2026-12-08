@@ -10,26 +10,16 @@ import type { ToolRenderers } from "../../extensions/types.ts";
 import type { ToolName } from "../index.ts";
 import { createShellRenderers } from "./bash.ts";
 import { editRenderers } from "./edit.ts";
-import { findRenderers } from "./find.ts";
-import { grepRenderers } from "./grep.ts";
-import { lsRenderers } from "./ls.ts";
 import { readRenderers } from "./read.ts";
+import { findRenderers } from "./search/find.ts";
+import { grepRenderers } from "./search/grep.ts";
+import { lsRenderers } from "./search/ls.ts";
 import { writeRenderers } from "./write.ts";
 
 export type { ToolRenderers };
 
-export {
-	createShellRenderers,
-	editRenderers,
-	findRenderers,
-	grepRenderers,
-	lsRenderers,
-	readRenderers,
-	writeRenderers,
-};
-
 /** Renderers for every built-in tool, keyed by tool name. */
-export function createAllToolRenderers(): Record<ToolName, ToolRenderers> {
+function createAllToolRenderers(): Record<ToolName, ToolRenderers> {
 	return {
 		read: readRenderers,
 		bash: createShellRenderers("$"),

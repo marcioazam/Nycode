@@ -1,7 +1,7 @@
 // Files' search walk (files/server.ts `searched`) and a folder's pages (`paged`), over a stand-in machine whose host
 // hides one folder of the test's own and counts its reads: a hidden folder and `.git` are not entered, a search that
 // found more than it answers says so, a cancelled search fails rather than answering what it found so far, and a page
-// of a big folder costs one listing and one read per entry shown (the time it takes: bench/files-page.ts).
+// of a big folder costs one listing and one read per entry shown (the time it takes: bench/machines/files-page.ts).
 
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";

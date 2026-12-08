@@ -2,7 +2,7 @@
 // owner uploads it (one writer per store): the server its own store, each session's worker the session's
 // (`uploader.ts`). Only the server holds the remote (`BackupUploads`, a native) and every store's status (`Backup`);
 // each session's worker uploads its own store through `BackupRemote`, a slot's body streamed through the server in
-// chunks. Whether backup is on, and where to, is the runtime's (`src/runtime/backup.ts`): the hosts open stores by it.
+// chunks. Whether backup is on, and where to, is the runtime's (`src/runtime/server/backup.ts`): the hosts open stores by it.
 import { bool, bytes, int, nul, num, obj, opt, type Static, str, union } from "@nycode/schema";
 import {
 	defineRegistry,
@@ -33,7 +33,7 @@ const StatusCommon = { syncedHead: opt(int()), at: num() };
  * Where one store's backup stands, by what the owner has to do: nothing (`synced`, `uploading`, `paused`), nothing yet
  * (`retrying`), or act (`stopped`). The cause is a tagged `reason`.
  */
-export const BackupStatusSchema = union([
+const BackupStatusSchema = union([
 	/** Everything committed is uploaded, as far as the last upload saw. */
 	obj({ state: literal("synced"), ...StatusCommon }),
 	obj({ state: literal("uploading"), ...StatusCommon }),
@@ -97,7 +97,7 @@ export const Backup = local("p2.backup", {
 });
 
 /** `begin`'s answer, as `BackupUploads` gives it. */
-export type Begun =
+type Begun =
 	| { readonly kind: "upload"; readonly upload: string }
 	| { readonly kind: "result"; readonly result: PutBatchResult };
 

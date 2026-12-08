@@ -1,17 +1,17 @@
 # `/tree`: branching the main conversation
 
 nycode's `/tree` in p2 (owner decisions from the design discussion). Code: `plugins/tree/` (worker, tree panel),
-`src/runtime/main-conversation.ts`, `src/tui/components/tree-selector.ts`, `/tree` in `plugins/chat/tui.ts`, the branch
-rename sheet (`plugins/sessions/BranchSheet.tsx`, rendered by the sidebar, `plugins/sessions/web.tsx`). Tests:
+`src/runtime/conversation/main-conversation.ts`, `src/tui/components/transcript/tree-selector.ts`, `/tree` in `plugins/chat/tui.ts`, the branch
+rename sheet (`plugins/sessions/ui/BranchSheet.tsx`, rendered by the sidebar, `plugins/sessions/web.tsx`). Tests:
 `tree.test.ts`, `tui-tree.test.ts`, `ui-tree.test.ts`.
 
 ## Goal
 
-nycode's `/tree` (`packages/coding-agent/src/core/agent-session.ts` `navigateTree`, `components/tree-selector.ts`) moves
+nycode's `/tree` (`packages/coding-agent/src/core/agent-session/agent-session.ts` `navigateTree`, `components/tree-selector.ts`) moves
 the session's position to an earlier entry; the next message starts a new branch there, and old branches stay
 reachable. Example:
 
-```
+```text
 1 "add login"   2 answer   3 "use OAuth"   4 answer
 /tree, pick 3 → continue after 2, editor holds "use OAuth"
 5 "add password reset"   → the model sees 1, 2, 5
@@ -110,7 +110,7 @@ so a branch after the last answer is made with the next message instead: "send i
 idle, or Send's menu). It keeps an idea apart without writing a throwaway message first, and leaves no empty
 branch behind when the owner changes their mind.
 
-```
+```text
 1 "add login"  2 answer            ← main conversation 1, ends at 2
 Alt+Enter "what about OAuth?"
 → conversation 3 forked at 2, labelled "what about OAuth?", becomes main; the message is sent there
@@ -162,7 +162,7 @@ The web's view of the whole tree, as a table of contents beside the transcript (
 `tree-actions`, beside the terminal's and the workspace's) opens it in the side panel (`Route.panel` "tree"; a sheet
 on phones). The owner's only, as `SessionTree` is.
 
-```
+```text
 first / Echo: first
     [Session title] second / Echo: second    ← conversation 1, inset under the turn it left, secondary colour
 ┃ [Current: retry] other / Echo: other         ← the current branch at the top level; ┃ the turn in view

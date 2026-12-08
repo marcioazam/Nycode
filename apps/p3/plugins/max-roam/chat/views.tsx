@@ -9,7 +9,7 @@
 // pure functions below. The types the source took from ../views/contract.ts (SessionLayout, isSessionLayout,
 // PluginView, Arrangement, pluginViewKey, TRANSCRIPT_VIEW) are copied here, marked below.
 
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { ViewLayout } from "../ui/index.ts";
 
 type Layout = ViewLayout.ViewGridLayout;
@@ -48,14 +48,14 @@ export type PluginView = {
 export type Arrangement = { layout: unknown; stamp: number };
 
 /** The ID a plugin view has in an arrangement: its own, prefixed (the transcript and the steps view have fixed IDs). */
-export const pluginViewKey = (id: string): string => `plugin:${id}`;
+const pluginViewKey = (id: string): string => `plugin:${id}`;
 
 /** The transcript's ID where the agent names views (`view_arrange`): the chat is no plugin view, but is arranged too. */
-export const TRANSCRIPT_VIEW = "transcript";
+const TRANSCRIPT_VIEW = "transcript";
 
 // PORT: the source checked a saved layout with the contract's compiled schema (`isSessionLayout`); this structural
 // check keeps `fromSaved` safe without the old app's schema compiler.
-export function isSessionLayout(value: unknown): value is SessionLayout {
+function isSessionLayout(value: unknown): value is SessionLayout {
 	if (typeof value !== "object" || value === null) return false;
 	const layout = value as Record<string, unknown>;
 	if (layout.version !== 1 || !Array.isArray(layout.views)) return false;
@@ -95,8 +95,8 @@ export function isSessionLayout(value: unknown): value is SessionLayout {
 export type View = SessionLayout["views"][number]["view"];
 
 /** The transcript and the steps view: one of each per session, so they have fixed IDs. */
-export const TRANSCRIPT = "transcript";
-export const STEPS = "steps";
+const TRANSCRIPT = "transcript";
+const STEPS = "steps";
 
 /** A session's views and their arrangement, as the grid takes them. */
 export interface Views {
@@ -146,26 +146,9 @@ export function toSaved({ grid, views, shown, arranged }: Views): SessionLayout 
 	};
 }
 
-/** A change is saved this long (ms) after the last one: a resize changes the arrangement many times a second. */
-export const SAVE_AFTER = 400;
-
 // PORT: `useSessionViews` is not ported (data wiring: the server-kept arrangement). This page-local stand-in keeps
 // the same shape — `[views, change]` — so the wiring layer can swap in a server-backed version; here a change shows
 // at once and lives only as long as the page.
-export function useLocalViews(): readonly [Views, (change: (views: Views) => Views) => void] {
-	const [views, setViews] = useState<Views>(DEFAULT);
-	const change = useCallback((edit: (views: Views) => Views) => {
-		setViews((before) => edit(before));
-	}, []);
-	return [views, change];
-}
-
-/** Opens the transcript again (all views were closed). */
-export const openTranscript = (views: Views): Views => ({
-	...views,
-	grid: ViewLayout.open(views.grid, TRANSCRIPT),
-	views: new Map(views.views).set(TRANSCRIPT, { kind: "transcript" }),
-});
 
 /**
  * Shows the steps of the run `item`: in the steps view, opened if it is not there. Where views show one at a time,

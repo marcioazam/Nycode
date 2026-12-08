@@ -22,13 +22,13 @@ import { ServerRuntime, type WorkerRunner, WorkerRunners, WorkerRunnerWraps } fr
 import fauxServer from "../../../src/api/v1/faux-model-provider/server.ts";
 import { usedRunner } from "../../../src/server.ts";
 import environmentsServer from "../../environments/server.ts";
-import { BOXES } from "../../environments/test/test-machine.ts";
+import { BOXES } from "../../environments/test/worker/test-machine.ts";
 import providersServer from "../../providers/server.ts";
-import { BY, type KindServer, kindServer } from "../../things/test/kind-server.ts";
-import type { Recording } from "../../things/test/world.ts";
+import { BY, type KindServer, kindServer } from "../../things/test/kinds/kind-server.ts";
+import type { Recording } from "../../things/test/world/world.ts";
+import { AgentStore } from "../agent/store.ts";
 import { AgentKind, SessionStart } from "../contract.ts";
 import sessionsFacet from "../server.ts";
-import { AgentStore } from "../store.ts";
 
 /** The environments plugin and a second machine kind (`test.box`): This device in Nycode, boxes people make. */
 export const WITH_MACHINES: readonly PluginFacet<P4Principal>[] = [

@@ -164,16 +164,16 @@ lands, it is made again if deleted). Server code finds it with `OneThing { kind 
 The environments plugin gains the interface and This device's kind; a new plugin, ssh, adds a second kind. File by
 file.
 
-### `environments/contract.ts`: the interface and This device
+### `environments/contract/contract.ts`: the interface and This device
 
 The interface lives in the plugin's `contract.ts`: data only, imported by every facet of the plugin; plugins that
 implement it get it through `/v1`, where p4 promises every built-in kind and interface.
 
 ```ts
-// environments/contract.ts: what every machine is (the interface), and this device's kind.
+// environments/contract/contract.ts: what every machine is (the interface), and this device's kind.
 
 import { arr, bool, defineInterface, defineThing, obj, oneOf, remote, Server, str } from "@earendil-works/p4/v1";
-import { messages } from "./messages.ts";
+import { messages } from "../messages.ts";
 
 /** Whether a machine can be used. */
 export const MachineStatus = oneOf("ready", "unavailable");
@@ -399,7 +399,7 @@ function envsByKind(
   environment it gave is on); it never reads the location a second time, which a move in between could change. With no
   machine held the part gives only the prompt, saying commands cannot run.
 - **The part never knows a kind:** This device's Node environment is its kind's `MachineEnvs` entry (the owner's
-  worker registry in `environments/contract.worker.ts`, `{ kind, env(thing, location, ctx) }` entries keyed by kind,
+  worker registry in `environments/contract/contract.worker.ts`, `{ kind, env(thing, location, ctx) }` entries keyed by kind,
   through `/v1/worker` for other machine plugins). A kind without an entry gives no environment, and the prompt says
   so. Two plugins contributing one kind's entry: the first by plugin name keeps it, the second is reported.
 - **Why Node only for This device.** The worker runs on the same device as the server. Running a remote machine's
@@ -661,7 +661,6 @@ function sameLocation(a: Location | null, b: Location | null): boolean {
 - The coding plugin's `messages.ts` gains `agentsWorkHere` and `notUsable`. The new-session form
   ([chapter 11](11-sessions.md)) and the project's make step ([chapter 12](12-an-app.md)) use the picker.
 
-
 ## What happens when Anna adds build-box
 
 *Making an SSH host: the page picks the kind under the Machines group and its Make step hands over the input; the
@@ -715,7 +714,7 @@ The environments plugin later adds the machine's operating system to every machi
 version:
 
 ```ts
-// environments/contract.ts: version 2 adds `os`, every kind's to fill
+// environments/contract/contract.ts: version 2 adds `os`, every kind's to fill
 export const MachineV2 = evolveInterface(MachineV1, (e) => e.addState("os", oneOf("linux", "macos", "windows")));
 
 // ssh/contract.ts: the SSH host moves to it in its own next version

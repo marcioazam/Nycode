@@ -125,10 +125,7 @@ export const CatalogEntry = obj({ models: arr(unknown()), lastModified: num(), e
 export type CatalogEntry = Static<typeof CatalogEntry>;
 
 /** A provider's stored catalog and its revision (a new one whenever its body changes), by provider id. */
-export const CatalogRow = obj({ provider: str(), entry: CatalogEntry, revision: str() });
-
-/** A provider's stored catalog, by provider id (see `CatalogRow`). */
-export type CatalogRow = Static<typeof CatalogRow>;
+const CatalogRow = obj({ provider: str(), entry: CatalogEntry, revision: str() });
 
 /** When a provider's catalog was last answered (`checkedAt`) and last failed (`failedAt`; 0: never). */
 export const CatalogStatus = obj({ checkedAt: num(), failedAt: num() });
@@ -157,10 +154,7 @@ export const CatalogStore = local("providers.catalog-store", {
 });
 
 /** A model settings thing's overrides, by its id. */
-export const ModelSettingsRow = obj({ thing: str(), overrides: arr(ModelOverride) });
-
-/** A model settings thing's overrides (see `ModelSettingsRow`). */
-export type ModelSettingsRow = Static<typeof ModelSettingsRow>;
+const ModelSettingsRow = obj({ thing: str(), overrides: arr(ModelOverride) });
 
 /** The model settings things' overrides (`model-settings-store.ts`), one row per thing. */
 export const ModelSettingsStore = local("providers.model-settings-store", {

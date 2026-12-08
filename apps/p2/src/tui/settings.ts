@@ -16,9 +16,9 @@ import {
 	SettingsList,
 	truncateToWidth,
 } from "@nycode/tui";
-import type { TuiContext } from "../runtime/tui-context.ts";
-import type { TuiSettingField, TuiSettings } from "../runtime/tui-preferences.ts";
-import { ListOverlay, type ListRow } from "./components/list-overlay.ts";
+import type { TuiContext } from "../runtime/tui/tui-context.ts";
+import type { TuiSettingField, TuiSettings } from "../runtime/tui/tui-preferences.ts";
+import { ListOverlay, type ListRow } from "./components/transcript/list-overlay.ts";
 import { builtinKeybindings, isKeyId, isPrivileged } from "./keybindings.ts";
 import { formatKeyText, lineText } from "./render-context.ts";
 import type { ThemeRef } from "./theme/ref.ts";
@@ -359,7 +359,7 @@ export function openSettings(ctx: TuiContext, pluginFields: ReadonlyMap<string, 
 }
 
 /** Waits for one key and turns it into Nycode's key id (`ctrl+k`, `alt+enter`); Esc cancels. */
-export class KeyCapture implements Component, Focusable {
+class KeyCapture implements Component, Focusable {
 	focused = false;
 	private readonly ctx: TuiContext;
 	private readonly title: string;

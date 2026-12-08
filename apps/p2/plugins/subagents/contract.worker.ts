@@ -19,10 +19,10 @@ import {
 } from "@nycode/durable";
 import type { Context, Location } from "@p2/app/v1";
 import type { P2Tool } from "@p2/app/v1/worker";
+import { closeModels } from "./children/model-list.ts";
 import { modelRefOf } from "./contract.ts";
-import { closeModels } from "./model-list.ts";
 
-export const THINKING = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+const THINKING = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 export const TEAM_TOOL = "team";
 
 export type Subagent = {
@@ -51,7 +51,7 @@ export type Subagent = {
 	archived?: true;
 };
 /** A code mode script's one-shot agent (plugins/agent), listed for inspection from the script's tool card. */
-export type OneShot = {
+type OneShot = {
 	conversationId: ConversationId;
 	label: string;
 	model: string;
@@ -67,7 +67,7 @@ export type SubagentState = {
 /**
  * The session's subagent registry. Kept on conversation 1 for every top-level conversation (the main conversation and
  * its `/tree` branches, `docs/tree.md`): subagents are session-wide and outlive branch switches.
- * TODO: this should probably be a session-scoped document; moving it there needs a migration of existing sessions.
+ * Design note: this should probably be a session-scoped document; moving it there needs a migration of existing sessions.
  */
 export const Subagents = defineDoc<SubagentState>({
 	kind: "p2.subagents",

@@ -13,13 +13,13 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { BACKGROUND_CONTEXT as context, NotesKind } from "@earendil-works/p4/v1";
-import { BROWSER_SKIP, SHOTS } from "@earendil-works/p4/v1/testing";
+import { BROWSER_SKIP, jsLiteral, SHOTS } from "@earendil-works/p4/v1/testing";
 import { transform } from "esbuild";
 import * as React from "react";
 import * as jsx from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
-import { BY, closeChecked, type HooksWorld, hooksWorld } from "../../things/test/hooks-world.ts";
-import { LOOKS, type Look } from "../../things/test/page-world.ts";
+import { BY, closeChecked, type HooksWorld, hooksWorld } from "../../things/test/page/hooks-world.ts";
+import { LOOKS, type Look } from "../../things/test/page/page-world.ts";
 import { NotesStore } from "../store.ts";
 
 /** A module of this repository compiled to CommonJS and run with `modules` as what it imports (by specifier). */
@@ -54,9 +54,9 @@ it("a note added leaves every other row's props as they were, its callbacks incl
 		"@earendil-works/p4/v1": { hostLanguage: () => language, withTicks: (ref: unknown) => ref },
 		"@earendil-works/p4/v1/web": web,
 	};
-	modules["./texts.ts"] = await load("../../things/texts.ts", modules);
+	modules["./page/texts/texts.ts"] = await load("../../things/page/texts/texts.ts", modules);
 	web.useAction = (await load("../../things/contract.web.ts", modules)).useAction;
-	const NotesView = (await load("../notes-view.tsx", modules)).NotesView as (props: unknown) => {
+	const NotesView = (await load("../page/notes-view.tsx", modules)).NotesView as (props: unknown) => {
 		props: { children: ({ type?: unknown; props: { children: RowElement[] } } | undefined)[] };
 	};
 	const note = { id: "a", text: "a", author: { kind: "server" }, at: 0 };
@@ -93,7 +93,7 @@ async function countedCopy(): Promise<{ readonly dir: string; remove(): Promise<
 	const plugin = fileURLToPath(new URL("../", import.meta.url));
 	// The plugin's files without its tests.
 	await cp(plugin, dir, { recursive: true, filter: (source) => relative(plugin, source).split(sep)[0] !== "test" });
-	const view = join(dir, "notes-view.tsx");
+	const view = join(dir, "page", "notes-view.tsx");
 	const source = await readFile(view, "utf8");
 	const anchor = "\tconst [editing, setEditing] = useState<string | undefined>(undefined);\n";
 	if (source.split(anchor).length !== 2) throw new Error("notes rows: NoteRow's anchor is not in notes-view.tsx once");
@@ -144,7 +144,7 @@ async function rows(w: HooksWorld, look: Look): Promise<void> {
 	/** The row showing `text`, as a selector of its place. */
 	const row = async (text: string) => {
 		const place = await w.value<number>(
-			`[...document.querySelectorAll("[data-host] li")].findIndex((li) => li.querySelector("p")?.textContent === ${JSON.stringify(text)})`,
+			`[...document.querySelectorAll("[data-host] li")].findIndex((li) => li.querySelector("p")?.textContent === ${jsLiteral(text)})`,
 		);
 		return `[data-host] li:nth-child(${place + 1})`;
 	};

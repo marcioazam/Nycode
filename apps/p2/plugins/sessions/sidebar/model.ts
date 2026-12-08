@@ -9,7 +9,7 @@ import type { RollupWindow } from "../../rollups/contract.ts";
 import type { RunFailure, Work } from "../../status/contract.ts";
 import type { Child } from "../../subagents/contract.ts";
 import type { Session, SidebarWindow } from "../contract.ts";
-import { failureWords, runState } from "./run-state.ts";
+import { failureWords, runState } from "./rows/run-state.ts";
 
 /** A session as the sidebar shows it: its catalog row with its subagents, its worker's state and an operation. */
 export type SidebarRow = Session & {
@@ -21,12 +21,12 @@ export type SidebarRow = Session & {
 	worker: {
 		busy: number[];
 		work: Readonly<Record<string, Work>>;
-		error?: string;
-		failure?: RunFailure;
-		unread?: boolean;
+		error?: string | undefined;
+		failure?: RunFailure | undefined;
+		unread?: boolean | undefined;
 	};
 	/** A lifecycle operation of the session: running (`label` only), or failed with its error and a Dismiss. */
-	operation?: { readonly label: string; readonly error?: string; readonly dismiss?: () => void };
+	operation?: { readonly label: string; readonly error?: string; readonly dismiss?: () => void } | undefined;
 };
 
 /**
@@ -113,7 +113,7 @@ export function keyPart(text: string): string {
 const live = (rows: readonly SidebarRow[]) => rows.filter((row) => !row.archivedAt);
 
 /** The live project `row` belongs to: the one the owner put it in (none for an archived project's). */
-export const projectOf = (row: SidebarRow, { projects, memberships }: RollupContext): Project | undefined => {
+const projectOf = (row: SidebarRow, { projects, memberships }: RollupContext): Project | undefined => {
 	const name = memberships[row.id];
 	return name === undefined ? undefined : projects.find((project) => project.name === name);
 };
@@ -432,7 +432,7 @@ export function sectionsOf(
 export type ListEntry = { readonly row: SidebarRow; readonly aged: boolean };
 
 /** A group of a list page: its sessions, and where its "+" starts a new one. */
-export type ListGroup = Omit<Group, "members"> & { readonly entries: readonly ListEntry[] };
+type ListGroup = Omit<Group, "members"> & { readonly entries: readonly ListEntry[] };
 
 /** A list page: a flat list of sessions, or groups with theirs, of one rollup or one of its groups. */
 export type ListPageData = {
@@ -490,7 +490,7 @@ export function listPageOf(
 		group && {
 			...base,
 			name: group.name,
-			target: group.target,
+			...(group.target === undefined ? {} : { target: group.target }),
 			content: { layout: "sessions", entries: entries(group.members) },
 		}
 	);

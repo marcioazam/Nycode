@@ -7,10 +7,8 @@ export type {
 	ContextMenuRootActions,
 	ContextMenuRootChangeEventDetails,
 	ContextMenuRootProps,
-	ContextMenuTriggerProps,
 	MenuItemProps,
 	MenuPopupProps,
-	MenuSeparatorProps,
 } from "./context-menu.tsx";
 
 export const ContextMenu = {

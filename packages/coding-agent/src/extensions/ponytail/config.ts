@@ -7,12 +7,13 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { writeFileAtomicSync } from "../../fs/atomic-write.ts";
 import { isRecord } from "../_shared/util/values.ts";
 
 export const DEFAULT_MODE = "full";
 const VALID_MODES = ["off", "compact", "lite", "full", "ultra", "review"] as const;
 export const RUNTIME_MODES = ["off", "lite", "full", "ultra"] as const;
-export const HEADLESS_MODES = ["off", "compact", "lite", "full"] as const;
+const HEADLESS_MODES = ["off", "compact", "lite", "full"] as const;
 export type RuntimeMode = (typeof RUNTIME_MODES)[number];
 export type HeadlessPonytailMode = (typeof HEADLESS_MODES)[number];
 export type PonytailMode = (typeof VALID_MODES)[number];
@@ -112,6 +113,7 @@ export function writeDefaultMode(mode: unknown): RuntimeMode | null {
 	if (!normalized) return null;
 	const file = configPath();
 	fs.mkdirSync(path.dirname(file), { recursive: true });
-	fs.writeFileSync(file, JSON.stringify({ ...readConfig(), defaultMode: normalized }, null, 2), "utf8");
+	// Temp file + rename: a crash never leaves a truncated config, and a planted symlink is replaced, not followed.
+	writeFileAtomicSync(file, JSON.stringify({ ...readConfig(), defaultMode: normalized }, null, 2));
 	return normalized;
 }

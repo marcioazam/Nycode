@@ -4,7 +4,7 @@
 // everyone there and Tick for the agents; a Read share's guests read. It has no settings.
 
 import { arr, bool, method, obj, type Static, str } from "@nycode/p3/v1";
-import { defineThing } from "../things/kind.ts";
+import { defineThing } from "../things/kind/kind.ts";
 import { messages } from "./messages.ts";
 
 /** An item's text: 1 to 500 characters. */

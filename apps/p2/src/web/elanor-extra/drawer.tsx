@@ -252,7 +252,7 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 type PageState = { depth: number; current: boolean; onBack: () => void; backLabel: string; closeLabel: string };
 const PageContext = createContext<PageState | null>(null);
 
-export interface DrawerStackProps extends Omit<DrawerContentProps, "children"> {
+interface DrawerStackProps extends Omit<DrawerContentProps, "children"> {
 	/** Goes back a page: remove the last page. Called by the back button and by a swipe towards the inline end. */
 	onBack: () => void;
 	/** The back button's accessible name. Default "Back". */
@@ -430,7 +430,7 @@ function DrawerStack({
 	);
 }
 
-export interface DrawerPageProps extends Omit<ComponentPropsWithRef<"div">, "title"> {
+interface DrawerPageProps extends Omit<ComponentPropsWithRef<"div">, "title"> {
 	/** The page's title in its header, on one line. The first page's title is the drawer's `Drawer.Title`. */
 	title: ReactNode;
 	/**

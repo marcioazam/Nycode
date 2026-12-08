@@ -207,7 +207,7 @@ is plain English in the code.
 
 The plugin's files after this chapter:
 
-```
+```text
 plugins/notes/
   package.json      the package
   messages.ts       every text a person sees
@@ -505,7 +505,7 @@ import { defineFacet, Translations } from "@earendil-works/p4/v1";
 import { DescriptionIcon, thingPage } from "@earendil-works/p4/v1/web";
 import { NotesKind } from "./contract.ts";
 import { messages } from "./messages.ts";
-import { NotesView } from "./notes-view.tsx";
+import { NotesView } from "./page/notes-view.tsx";
 
 export default defineFacet((_host, self) => {
   thingPage(self, NotesKind, {
@@ -530,11 +530,11 @@ export default defineFacet((_host, self) => {
 Plain HTML, so the example shows only the API; a real plugin uses the design system's components.
 
 ```tsx
-// notes/notes-view.tsx
+// notes/page/notes-view.tsx
 import { type ThingViewProps, useAction, useAgentName, useMessages, useWatch } from "@earendil-works/p4/v1/web";
 import { memo, useState } from "react";
-import { type Author, type Note, NotesKind } from "./contract.ts";
-import { messages } from "./messages.ts";
+import { type Author, type Note, NotesKind } from "../contract.ts";
+import { messages } from "../messages.ts";
 
 /** The notebook: an add box for a caller with Write, then the notes, newest first. */
 export function NotesView({ ref }: ThingViewProps<typeof NotesKind>) {

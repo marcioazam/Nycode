@@ -1,6 +1,6 @@
 import { bool, int, num, obj, opt, str, union, unknown } from "@nycode/schema";
 import { LocationSchema, literal, local, method, param, remote, sessionHost, unsafe } from "@p2/app/v1";
-import type { WorkspaceBytes, WorkspaceResult } from "./protocol.ts";
+import type { WorkspaceBytes, WorkspaceResult } from "./env/protocol.ts";
 
 const Path = str({ maxLength: 4096 });
 const Commit = str({ pattern: "^[0-9a-f]{7,64}$" });

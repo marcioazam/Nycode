@@ -245,7 +245,7 @@ function jsonFile(path: string): Record<string, unknown> | undefined {
 }
 
 /** The differences between two reports, as `path: before -> after` lines. */
-export function compareReports(before: unknown, after: unknown, path = ""): string[] {
+function compareReports(before: unknown, after: unknown, path = ""): string[] {
 	if (JSON.stringify(before) === JSON.stringify(after)) return [];
 	const objects =
 		before !== null &&

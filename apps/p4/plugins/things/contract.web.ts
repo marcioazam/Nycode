@@ -14,50 +14,16 @@ import { BACKGROUND_CONTEXT, type Context, type Contract, type P4Principal } fro
 import { defineComponent, type OnPiece, type Target, useHost } from "@earendil-works/p4/v1/web";
 import { type ReactNode, useCallback, useState } from "react";
 import type { Party } from "./contract.ts";
-import { type MakeFields, makeThrough } from "./held-make.ts";
-import type { AnyKind, ThingKind } from "./kind.ts";
-import type { ListOf } from "./lists-page.ts";
-import type { PageShown } from "./page-view.ts";
-import { useErrorText } from "./texts.ts";
-import { Workspace } from "./workspace.ts";
+import type { AnyKind, ThingKind } from "./kinds/kind.ts";
+import { type MakeFields, makeThrough } from "./kinds/make/held-make.ts";
+import type { ListOf } from "./lists/lists-page.ts";
+import type { PageShown } from "./page/host/page-view.ts";
+import { useErrorText } from "./page/texts/texts.ts";
+import { Workspace } from "./workspaces/workspace.ts";
 
-export { keepsApp } from "./app-order.ts";
-export {
-	type AppProps,
-	Apps,
-	type AppView,
-	appView,
-	type RegisteredApp,
-	type RegisteredApps,
-} from "./apps.ts";
-export { compareNames, matchesWords } from "./fold.ts";
-export type { MakeProps } from "./hooks.ts";
-export { useHostedRoute } from "./hosted-route.ts";
-export { InHostedView, useHostedView } from "./hosted-view-scope.ts";
-export {
-	type ListFrom,
-	type ListOf,
-	type ListScreen,
-	type PagedHold,
-	useAgentsPicker,
-	useArchived,
-	useDescendants,
-	useLinkable,
-	useLocate,
-	useManagedThings,
-	usePeople,
-	usePicker,
-	useSelection,
-	useThings,
-	type WholeHold,
-} from "./lists-page.ts";
-export { type Names, useAgentName, useNames } from "./names.ts";
-export { type PageHoldEntry, PageHolds, pageHold } from "./page-holds.ts";
-export { type PageContent, PageHostBinding, type PageShown, usePageView } from "./page-view.ts";
-export { type PathRows, usePathRows } from "./path-rows.ts";
-export { useGroup, useMe, usePerson } from "./people-page.ts";
-export { messageOf, useErrorText, useMessageText } from "./texts.ts";
-export { type InterfaceHold, useThingAs } from "./thing-as-page.ts";
+export { useWhoMay, type WhoMayHold, type WhoMayParties } from "./access/who-may-page.ts";
+export type { MakeProps } from "./kinds/hooks.ts";
+export { type InterfaceHold, useThingAs } from "./kinds/interface/thing-as-page.ts";
 export {
 	headingOf,
 	type InterfaceHeading,
@@ -86,10 +52,50 @@ export {
 	type WorkspacePageParts,
 	WorkspacePages,
 	workspacePage,
-} from "./thing-page.ts";
-export { KindMake, type KindMakeProps, ThingPart, type ThingPartProps } from "./thing-part.ts";
-export { type Shown, useViewChoices, useViewOrder, type ViewChoice, type ViewPick } from "./use-view-order.ts";
-export { useOpenWorkspace, useViewHost, type ViewHost, ViewHostProvider } from "./view-host.ts";
+} from "./kinds/serving/thing-page.ts";
+export { compareNames, matchesWords } from "./lists/fold.ts";
+export {
+	type ListFrom,
+	type ListOf,
+	type ListScreen,
+	type PagedHold,
+	useAgentsPicker,
+	useArchived,
+	useDescendants,
+	useLinkable,
+	useLocate,
+	useManagedThings,
+	usePeople,
+	usePicker,
+	useSelection,
+	useThings,
+	type WholeHold,
+} from "./lists/lists-page.ts";
+export { keepsApp } from "./page/apps/app-order.ts";
+export {
+	type AppProps,
+	Apps,
+	type AppView,
+	appView,
+	type RegisteredApp,
+	type RegisteredApps,
+} from "./page/apps/apps.ts";
+export { type PageHoldEntry, PageHolds, pageHold } from "./page/host/page-holds.ts";
+export { type PageContent, PageHostBinding, type PageShown, usePageView } from "./page/host/page-view.ts";
+export { type PathRows, usePathRows } from "./page/host/path-rows.ts";
+export { KindMake, type KindMakeProps, ThingPart, type ThingPartProps } from "./page/parts/thing-part.ts";
+export { type Names, useAgentName, useNames } from "./page/texts/names.ts";
+export { messageOf, useErrorText, useMessageText } from "./page/texts/texts.ts";
+export { useHostedRoute } from "./page/views/hosted-route.ts";
+export { InHostedView, useHostedView } from "./page/views/hosted-view-scope.ts";
+export {
+	type Shown,
+	useViewChoices,
+	useViewOrder,
+	type ViewChoice,
+	type ViewPick,
+} from "./page/views/use-view-order.ts";
+export { useOpenWorkspace, useViewHost, type ViewHost, ViewHostProvider } from "./page/views/view-host.ts";
 export {
 	type GroupViewProps,
 	groupView,
@@ -98,8 +104,8 @@ export {
 	type WorkspaceView,
 	type WorkspaceViewProps,
 	workspaceView,
-} from "./views.ts";
-export { useWhoMay, type WhoMayHold, type WhoMayParties } from "./who-may-page.ts";
+} from "./page/views/views.ts";
+export { useGroup, useMe, usePerson } from "./people/page/people-page.ts";
 
 /** What `HostedView` takes: the target, the view (an id its host resolved), its piece, and where its changes go. */
 export type HostedViewProps = {
@@ -141,7 +147,9 @@ export type SettingsTarget =
 export const Settings = defineComponent<{ readonly target: SettingsTarget }>("things.settings");
 
 /** Things here and from above, with their switches and the workspace's default; `of` narrows them to a kind. */
-export const WhatIsHere = defineComponent<{ readonly workspace: string; readonly of?: ListOf }>("things.what-is-here");
+export const WhatIsHere = defineComponent<{ readonly workspace: string; readonly of?: ListOf | undefined }>(
+	"things.what-is-here",
+);
 
 /** People here and from above, with their switches, Take out, Invite, Make group and Add. */
 export const WhoIsHere = defineComponent<{ readonly workspace: string }>("things.who-is-here");
@@ -149,7 +157,7 @@ export const WhoIsHere = defineComponent<{ readonly workspace: string }>("things
 /** The add dialog: make what `makes` offers, or link what may be linked; `of` narrows both to a kind or interface. */
 export const AddThing = defineComponent<{
 	readonly workspace: string;
-	readonly of?: ListOf;
+	readonly of?: ListOf | undefined;
 	readonly onAdded: (thing: string) => void;
 	readonly onClose: () => void;
 }>("things.add-thing");
@@ -164,9 +172,9 @@ export type PartyKind = Party["kind"];
 export const ShareAndTicks = defineComponent<{
 	readonly workspace: string;
 	readonly thing: string;
-	readonly layout?: "table" | "cards";
-	readonly ticks?: readonly string[];
-	readonly parties?: readonly PartyKind[];
+	readonly layout?: "table" | "cards" | undefined;
+	readonly ticks?: readonly string[] | undefined;
+	readonly parties?: readonly PartyKind[] | undefined;
 }>("things.share-and-ticks");
 
 /** What is here, or the Share dialog of one thing (its Who may), in a sheet. */

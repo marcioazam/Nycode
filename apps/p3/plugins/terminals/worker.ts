@@ -9,8 +9,8 @@
 import { defineFacet, forbidden, int, invalid, lit, obj, opt, str, union } from "@nycode/p3/v1";
 import { defineExtension, defineTool } from "@nycode/p3/v1/worker";
 import { type HarnessSession, type HeldThing, ThingHarnessParts, thingHarnessPart } from "../things/contract.worker.ts";
+import { plain } from "./agent/plain.ts";
 import { MAX_WAIT, QUIET, TerminalId, type Terminals, TerminalsKind } from "./kind.ts";
-import { plain } from "./plain.ts";
 
 export default defineFacet((_host, self) => {
 	self.contribute(ThingHarnessParts, terminalsPart);

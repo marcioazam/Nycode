@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Subscribable } from "@p2/app/v1";
-import { FORWARD_ID, type Forward, validateForwardName, validateForwardPort } from "./protocol.ts";
+import { FORWARD_ID, type Forward, validateForwardName, validateForwardPort } from "./machine/protocol.ts";
 
 const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 const MAX_FORWARDS = 50;
@@ -95,7 +95,7 @@ export class Forwards {
 		port: number,
 		name: string | undefined,
 		reserved: readonly number[],
-		options: { public?: boolean; session?: string } = {},
+		options: { public?: boolean | undefined; session?: string | undefined } = {},
 	): Promise<Forward> {
 		validateForwardPort(port);
 		if (reserved.includes(port)) throw new Error("This is Nycode's own port; it is already reachable through Radius");

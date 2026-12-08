@@ -6,21 +6,13 @@
 //! - `agent`: the relay host itself, what the service runs.
 //! - `status`, `uninstall`.
 
-mod channel;
 mod forwards;
-mod http;
 mod log;
-#[cfg(unix)]
-mod login_env;
 mod net;
-mod oauth;
-mod origin;
-mod proxy;
 mod relay;
 mod service;
 mod state;
 mod visitors;
-mod ws;
 
 pub use forwards::Forwards;
 
@@ -169,7 +161,7 @@ fn enroll(options: &Options) -> Result<AgentConfig, String> {
         Some(code) => redeem(&origin, code, known, name.as_deref())?,
         None => {
             let server_id = new_server_id();
-            let grant = oauth::device_flow(&origin, &server_id, |url, code| {
+            let grant = net::oauth::device_flow(&origin, &server_id, |url, code| {
                 eprintln!(
                     "To register this machine with Radius, open {url} and confirm the code {code}"
                 );
@@ -213,14 +205,14 @@ fn redeem(
     code: &str,
     known: Option<String>,
     name: Option<&str>,
-) -> Result<(String, oauth::Grant), String> {
+) -> Result<(String, net::oauth::Grant), String> {
     let mut fresh = known.is_none();
     let mut server_id = known.unwrap_or_else(new_server_id);
     // Each answer leads to at most one other ID: a mismatch names the bound one, a claim asks for a new one.
     for _ in 0..3 {
-        match oauth::redeem_code(origin, code, &server_id, name) {
+        match net::oauth::redeem_code(origin, code, &server_id, name) {
             Ok(grant) => return Ok((server_id, grant)),
-            Err(oauth::TokenError::Claimed) if !fresh => {
+            Err(net::oauth::TokenError::Claimed) if !fresh => {
                 let new = new_server_id();
                 eprintln!(
                     "The code enrolls a new machine: the server ID changes from {server_id} to {new}"
@@ -228,7 +220,7 @@ fn redeem(
                 server_id = new;
                 fresh = true;
             }
-            Err(oauth::TokenError::Mismatch(bound)) if bound != server_id => server_id = bound,
+            Err(net::oauth::TokenError::Mismatch(bound)) if bound != server_id => server_id = bound,
             Err(error) => return Err(format!("enrollment: {error}")),
         }
     }
@@ -418,7 +410,7 @@ fn run_agent(options: &Options) -> Result<(), String> {
     // First, while no other thread runs: changing the environment is not thread-safe, and threads inherit the
     // signal mask the exit handler sets.
     #[cfg(unix)]
-    let login = login_env::adopt();
+    let login = service::login_env::adopt();
     let config = state
         .agent()?
         .ok_or("not enrolled: run nycode-env install or nycode-env enroll first")?;

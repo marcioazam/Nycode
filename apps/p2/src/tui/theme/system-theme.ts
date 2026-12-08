@@ -268,23 +268,14 @@ const PANELS: ThemeBg[] = [
 	"searchMatchBg",
 	"customMessageBg",
 ];
-const THINKING: ThemeColor[] = [
-	"thinkingOff",
-	"thinkingMinimal",
-	"thinkingLow",
-	"thinkingMedium",
-	"thinkingHigh",
-	"thinkingXhigh",
-	"thinkingMax",
-];
-const THINKING_LEVELS: Level[] = [
-	"thinking0",
-	"thinking1",
-	"thinking2",
-	"thinking3",
-	"thinking4",
-	"thinking5",
-	"thinking6",
+const THINKING: [ThemeColor, Level][] = [
+	["thinkingOff", "thinking0"],
+	["thinkingMinimal", "thinking1"],
+	["thinkingLow", "thinking2"],
+	["thinkingMedium", "thinking3"],
+	["thinkingHigh", "thinking4"],
+	["thinkingXhigh", "thinking5"],
+	["thinkingMax", "thinking6"],
 ];
 
 const each = (tokens: ThemeToken[], on: Surface[], level: Level): Rule[] =>
@@ -335,7 +326,7 @@ const RULES: Rule[] = [
 	...each(["mdQuoteBorder", "mdHr"], ["background", ...MESSAGE_PANELS, ...TOOL_PANELS], "readable"),
 	{ token: "scrollbarTrack", on: ["background"], level: "track" },
 	{ token: "scrollbarThumb", on: ["scrollbarTrack"], level: "thumb" },
-	...THINKING.map((token, index): Rule => ({ token, on: ["background"], level: THINKING_LEVELS[index] })),
+	...THINKING.map(([token, level]): Rule => ({ token, on: ["background"], level })),
 ];
 
 /** Relaxation compresses levels stronger than this one toward it before weakening all levels. */
@@ -370,14 +361,14 @@ const SOLVE_ORDER: ThemeToken[] = (() => {
 // ============================================================================
 
 export interface SystemThemeInput {
-	foreground?: RgbColor;
-	background?: RgbColor;
+	foreground?: RgbColor | undefined;
+	background?: RgbColor | undefined;
 	/** ANSI colors 0-15. */
-	palette?: RgbColor[];
+	palette?: RgbColor[] | undefined;
 	/** Saturation multiplier from 0 (grayscale) to 1. The first frame renders in grayscale until colors arrive. */
-	saturation?: number;
+	saturation?: number | undefined;
 	/** Appearance when the terminal did not report its background, e.g. from its light/dark report or COLORFGBG. */
-	appearanceHint?: ThemeAppearance;
+	appearanceHint?: ThemeAppearance | undefined;
 }
 
 export interface SystemThemeColors {
@@ -394,7 +385,7 @@ function oklabLightness(color: RgbColor): number {
 }
 
 /** WCAG 2 relative luminance. */
-export function relativeLuminance({ r, g, b }: RgbColor): number {
+function relativeLuminance({ r, g, b }: RgbColor): number {
 	const linear = (channel: number) => {
 		const value = channel / 255;
 		return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
@@ -489,7 +480,10 @@ export function generateSystemThemeColors(input: SystemThemeInput): SystemThemeC
 			const { min, max } = family.saturation;
 			return okhslColor(family.hue, (min + (max - min) * bellWeight(lightness)) * saturation, lightness);
 		}
-		return anchored(palette[TOKEN_SLOTS[token] ?? family.slot], family, lightness, saturation);
+		// Slots are small constants and `palette` has exactly 16 entries; the check only narrows.
+		const source = palette[TOKEN_SLOTS[token] ?? family.slot];
+		if (source === undefined) throw new Error("palette slot out of range");
+		return anchored(source, family, lightness, saturation);
 	};
 
 	/**

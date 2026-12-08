@@ -9,7 +9,7 @@ import { DescriptionIcon } from "@nycode/p3/v1/web";
 import { PluginTitles, ThingParts, Views } from "../things/contract.web.tsx";
 import { NotesKind } from "./kind.ts";
 import { messages } from "./messages.ts";
-import { NotesView } from "./notes-view.tsx";
+import { NotesView } from "./view/notes-view.tsx";
 
 export default defineFacet((_host, self) => {
 	self.contribute(Views, [

@@ -9,8 +9,8 @@ import {
 	useOwner,
 	useSheet,
 } from "@p2/app/v1/web";
-import { portsActivity } from "./activity.tsx";
-import { PortsPanel } from "./PortsPanel.tsx";
+import { portsActivity } from "./ui/activity.tsx";
+import { PortsPanel } from "./ui/PortsPanel.tsx";
 
 function PortsButton() {
 	return (

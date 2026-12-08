@@ -6,21 +6,23 @@ export { runAcpMode } from "./acp/acp-mode.ts";
 export { InteractiveMode, type InteractiveModeOptions } from "./interactive/interactive-mode.ts";
 export type { JsonAgentSessionEvent } from "./json-event.ts";
 export { type PrintModeOptions, runPrintMode } from "./print-mode.ts";
+export type {
+	ModelInfo,
+	RpcClientEvent,
+	RpcClientOptions,
+	RpcControlHandler,
+	RpcEventListener,
+	RpcUIHandler,
+} from "./rpc/client/client-types.ts";
+export { RpcClient } from "./rpc/client/rpc-client.ts";
 export {
-	type ModelInfo,
-	RpcClient,
-	type RpcClientEvent,
-	type RpcClientOptions,
-	type RpcControlHandler,
-	type RpcEventListener,
-	type RpcUIHandler,
-} from "./rpc/rpc-client.ts";
-export {
-	collectSlashCommands,
-	RpcControlPlane,
-	type RpcMcpControl,
-	rpcMcpControlSlot,
-} from "./rpc/rpc-control.ts";
+	type SpareClaimOptions,
+	SpareRpcPool,
+	type SpareRpcPoolOptions,
+	startupRpcClient,
+	WarmRpcClient,
+} from "./rpc/client/warm-client.ts";
+export { RpcControlPlane, type RpcMcpControl } from "./rpc/rpc-control.ts";
 export { runRpcMode } from "./rpc/rpc-mode.ts";
 export type {
 	RpcCommand,
@@ -47,10 +49,3 @@ export type {
 	RpcSlashCommand,
 	RpcStopTaskResult,
 } from "./rpc/rpc-types.ts";
-export {
-	type SpareClaimOptions,
-	SpareRpcPool,
-	type SpareRpcPoolOptions,
-	startupRpcClient,
-	WarmRpcClient,
-} from "./rpc/warm-client.ts";

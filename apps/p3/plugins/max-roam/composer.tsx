@@ -7,7 +7,7 @@ import { useComponent } from "@nycode/p3/v1/web";
 import { useLayoutEffect, useRef } from "react";
 // Other plugins' web contracts by path, never through `/v1/web` (see the transcript plugin's `session-view.tsx`).
 import { Composer, type ComposerProps } from "../transcript/contract.web.tsx";
-import styles from "./chat/chat.module.css";
+import styles from "./chat/conversation/conversation.module.css";
 
 /** The transcript's `Composer` in the dock; each child of `footer` is an item of the row below the field. */
 export function RoamComposer(props: ComposerProps) {

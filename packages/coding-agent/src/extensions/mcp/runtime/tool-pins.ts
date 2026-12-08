@@ -15,7 +15,7 @@ function stableJson(value: unknown): string {
 	return JSON.stringify(value) ?? "null";
 }
 
-export function hashToolDefinition(tool: McpTool): string {
+function hashToolDefinition(tool: McpTool): string {
 	// `title` is shown to the model when a tool has no description.
 	const { name, title, description, inputSchema, outputSchema, annotations } = tool;
 	return createHash("sha256")

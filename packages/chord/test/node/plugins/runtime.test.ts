@@ -18,7 +18,7 @@ import {
 	type PluginScript,
 } from "../../../src/node/plugins/index.ts";
 import { defineRegistry } from "../../../src/registries/index.ts";
-import { rejection } from "../../support.ts";
+import { rejection } from "../../support/observation.ts";
 import { jsLiteral } from "../js-literal.ts";
 import { HOST_PACKAGES, tempRoot, writePlugin } from "./support.ts";
 
@@ -191,7 +191,7 @@ describe("runs", () => {
 			[
 				'import { defineFacet, defineRegistry } from "@nycode/chord";',
 				'const Revision = defineRegistry("test.revision", { version: 1 });',
-				`export default defineFacet((host, self) => self.contribute(Revision, ${JSON.stringify(value)}));`,
+				`export default defineFacet((host, self) => self.contribute(Revision, ${jsLiteral(value)}));`,
 			].join("\n");
 		await plugin(root, "a", "", contributing("old"));
 		const runtime = createPluginRuntime();

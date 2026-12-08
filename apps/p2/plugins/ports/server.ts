@@ -28,8 +28,8 @@ import {
 	openMachinePort,
 	removeMachineForwards,
 	setMachinePublic,
-} from "./machine-forwards.ts";
-import { forwardView, type PortsReply, type PortsRequest, validateForwardName } from "./protocol.ts";
+} from "./machine/machine-forwards.ts";
+import { forwardView, type PortsReply, type PortsRequest, validateForwardName } from "./machine/protocol.ts";
 import { Forwards } from "./store.ts";
 
 const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));

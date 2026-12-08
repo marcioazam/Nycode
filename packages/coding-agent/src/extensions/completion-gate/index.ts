@@ -20,15 +20,11 @@
 
 import { tmpdir } from "node:os";
 import { isAbsolute, relative, resolve } from "node:path";
-import type { ExtensionAPI } from "../../core/extensions/types.ts";
-import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import type { AgentBeforeSettleEvent, ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
+import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
 
 type Entry = Record<string, any>;
-export interface CompletionDecision {
-	action: "none" | "block";
-	files?: string[];
-	message?: string;
-}
+export type CompletionDecision = { action: "none" } | { action: "block"; files: string[]; message: string };
 
 const CODE =
 	/\.(py|pyi|ts|tsx|mts|cts|js|jsx|mjs|cjs|go|rs|java|kt|kts|scala|rb|php|c|h|cc|cpp|hpp|cs|swift|dart|lua|sh|bash|zsh|sql|tf|proto|vue|svelte|astro|zig|ex|exs|erl|hs|ml|r|jl|nim)$/i;
@@ -135,7 +131,7 @@ function isPassingGateRunnerOutput(text: string): boolean {
 }
 
 /** Why a check result that the tool reported as successful still did not pass; undefined when it passed. */
-export function checkFailure(call: Entry, text: string): string | undefined {
+function checkFailure(call: Entry, text: string): string | undefined {
 	if (call.name === "subagent") {
 		const exit = text.match(GATE_RED)?.[0];
 		return exit && `the gate-runner reported \`${exit}\``;
@@ -190,9 +186,10 @@ export function decideCompletionGate(entries: Entry[], cwd: string = process.cwd
 	let start = 0;
 	let planMode = false;
 	for (let i = 0; i < entries.length; i++) {
-		if (role(entries[i]) === "user") start = i + 1;
-		if (entries[i].type === "custom" && entries[i].customType === "plan-mode")
-			planMode = entries[i].data?.enabled === true;
+		const entry = entries[i];
+		if (entry === undefined) continue;
+		if (role(entry) === "user") start = i + 1;
+		if (entry.type === "custom" && entry.customType === "plan-mode") planMode = entry.data?.enabled === true;
 	}
 	if (planMode) return { action: "none" };
 
@@ -209,6 +206,7 @@ export function decideCompletionGate(entries: Entry[], cwd: string = process.cwd
 	};
 	for (let i = start; i < entries.length; i++) {
 		const e = entries[i];
+		if (e === undefined) continue;
 		if (e.type === "custom" && e.customType === "completion-gate") return { action: "none" }; // already blocked this turn
 		for (const b of calls(e)) {
 			const file = String(b.arguments?.path ?? b.arguments?.file_path ?? "");
@@ -246,7 +244,9 @@ export function decideCompletionGate(entries: Entry[], cwd: string = process.cwd
 			const header = BG_HEADER.exec(text);
 			let isPassingBg = false;
 			if (header) {
-				const [, agentName, runState, body] = header;
+				const agentName = header[1] ?? "";
+				const runState = header[2] ?? "";
+				const body = header[3] ?? "";
 				isPassingBg =
 					agentName === "gate-runner" && runState.toLowerCase() === "done" && isPassingGateRunnerOutput(body);
 			} else {
@@ -273,7 +273,7 @@ export function decideCompletionGate(entries: Entry[], cwd: string = process.cwd
 
 export default function completionGateExtension(nycode: ExtensionAPI): void {
 	if (process.env.NYCODE_SUBAGENT === "1") return; // workers: the orchestrator verifies
-	nycode.on("agent_before_settle", async (event: any, ctx: any) => {
+	nycode.on("agent_before_settle", async (event: AgentBeforeSettleEvent, ctx: ExtensionContext) => {
 		try {
 			if (!resolveNycodeSettings(nycode.getSettings(), process.env).harness.completionGate) return;
 			const decision = decideCompletionGate(ctx.sessionManager.getBranch() as Entry[], ctx.cwd);

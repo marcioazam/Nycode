@@ -7,9 +7,9 @@ import { BuildIcon } from "@nycode/p3/v1/web";
 // Other plugins' web contracts by path, never through `/v1/web`: a plugin applied to a running server meets the base
 // its page started with, whose `/v1/web` may not have a newer contract yet.
 import { PluginTitles, ThingParts, Views } from "../things/contract.web.tsx";
-import { MachineKind } from "./kind.ts";
-import { MachineView } from "./machine-view.tsx";
-import { messages } from "./messages.ts";
+import { messages } from "./catalog/messages.ts";
+import { MachineKind } from "./machine/kind.ts";
+import { MachineView } from "./web/machine-view.tsx";
 
 export default defineFacet((_host, self) => {
 	self.contribute(Views, [

@@ -17,7 +17,7 @@ export const ProjectSchema = obj({ name: str(), places: arr(ProjectPlaceSchema) 
 export type Project = Static<typeof ProjectSchema>;
 
 /** An archived project: it and the sessions it had then are in the Archive until it is restored. */
-export const ArchivedProjectSchema = obj({ name: str(), places: arr(ProjectPlaceSchema), archivedAt: num() });
+const ArchivedProjectSchema = obj({ name: str(), places: arr(ProjectPlaceSchema), archivedAt: num() });
 export type ArchivedProject = Static<typeof ArchivedProjectSchema>;
 
 const Name = str({ minLength: 1, maxLength: 64 });

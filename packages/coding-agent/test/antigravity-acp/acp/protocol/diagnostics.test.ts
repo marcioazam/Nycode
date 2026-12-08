@@ -10,6 +10,7 @@ import {
 	DIAGNOSTIC_FILE_COUNT,
 } from "../../../../src/extensions/antigravity-acp/acp/protocol/diagnostics.ts";
 import { AntigravityAcpError } from "../../../../src/extensions/antigravity-acp/acp/protocol/errors.ts";
+import { must } from "./must.ts";
 
 const roots: string[] = [];
 const root = () => {
@@ -54,9 +55,9 @@ describe("private bounded ACP diagnostics", () => {
 			}),
 		).rejects.toThrow("PRIVATE_ERROR");
 		log.exit(0, null);
-		const output = fs.readFileSync(log.filePath!, "utf8");
+		const output = fs.readFileSync(must(log.filePath, "diagnostics file path"), "utf8");
 		expect(output).not.toContain("PRIVATE_");
-		const events = records(log.filePath!);
+		const events = records(must(log.filePath, "diagnostics file path"));
 		expect(events).toContainEqual(
 			expect.objectContaining({ event: "identity", name: "Antigravity ACP Server", version: "1.5.17" }),
 		);
@@ -73,19 +74,19 @@ describe("private bounded ACP diagnostics", () => {
 			}),
 		);
 		if (process.platform !== "win32") {
-			expect(fs.statSync(log.filePath!).mode & 0o777).toBe(0o600);
-			expect(fs.statSync(path.dirname(log.filePath!)).mode & 0o777).toBe(0o700);
+			expect(fs.statSync(must(log.filePath, "diagnostics file path")).mode & 0o777).toBe(0o600);
+			expect(fs.statSync(path.dirname(must(log.filePath, "diagnostics file path"))).mode & 0o777).toBe(0o700);
 		}
 	});
 
 	it("caps a noisy file and ignores writes after close", () => {
 		const log = new AcpDiagnostics(true, root());
 		for (let i = 0; i < 6000; i++) log.stderr("HTTP 429 retrying in 2s");
-		const size = fs.statSync(log.filePath!).size;
+		const size = fs.statSync(must(log.filePath, "diagnostics file path")).size;
 		expect(size).toBeGreaterThan(DIAGNOSTIC_FILE_BYTES / 2);
 		expect(size).toBeLessThanOrEqual(DIAGNOSTIC_FILE_BYTES);
 		log.exit(0, null);
-		expect(fs.statSync(log.filePath!).size).toBe(size);
+		expect(fs.statSync(must(log.filePath, "diagnostics file path")).size).toBe(size);
 	});
 
 	it("retains only recent owned logs and leaves unrelated files alone", () => {
@@ -128,9 +129,9 @@ describe("connection diagnostic integration", () => {
 		} finally {
 			await connection.close();
 		}
-		const output = fs.readFileSync(connection.diagnosticsPath!, "utf8");
+		const output = fs.readFileSync(must(connection.diagnosticsPath, "diagnostics path"), "utf8");
 		expect(output).not.toMatch(/PRIVATE_|TEST_SECRET/);
-		const events = records(connection.diagnosticsPath!);
+		const events = records(must(connection.diagnosticsPath, "diagnostics path"));
 		for (const operation of ["initialize", "authenticate", "session/new", "session/prompt"]) {
 			expect(events).toContainEqual(expect.objectContaining({ event: "operation_start", operation }));
 			expect(events).toContainEqual(expect.objectContaining({ event: "operation_end", operation, outcome: "ok" }));
@@ -165,8 +166,12 @@ describe("connection diagnostic integration", () => {
 		} finally {
 			await connection.close();
 		}
-		expect(records(connection.diagnosticsPath!)).toContainEqual(expect.objectContaining({ event: "cancel" }));
-		expect(fs.readFileSync(connection.diagnosticsPath!, "utf8")).not.toContain("PRIVATE_REQUEST");
+		expect(records(must(connection.diagnosticsPath, "diagnostics path"))).toContainEqual(
+			expect.objectContaining({ event: "cancel" }),
+		);
+		expect(fs.readFileSync(must(connection.diagnosticsPath, "diagnostics path"), "utf8")).not.toContain(
+			"PRIVATE_REQUEST",
+		);
 	});
 
 	it("records failed initialize timing and closes cleanly", async () => {
@@ -184,7 +189,7 @@ describe("connection diagnostic integration", () => {
 		} finally {
 			await connection.close();
 		}
-		expect(records(connection.diagnosticsPath!)).toContainEqual(
+		expect(records(must(connection.diagnosticsPath, "diagnostics path"))).toContainEqual(
 			expect.objectContaining({
 				event: "operation_end",
 				operation: "initialize",

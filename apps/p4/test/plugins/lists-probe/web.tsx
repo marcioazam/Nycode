@@ -129,7 +129,7 @@ function Probe({ probe, query, w }: { readonly probe: string; readonly query: UR
 }
 
 /** The filters the address sets. */
-function filters(query: URLSearchParams): { of?: ListOf; from?: ListFrom } {
+function filters(query: URLSearchParams): { of?: ListOf | undefined; from?: ListFrom | undefined } {
 	const from = query.get("from");
 	return {
 		of: query.get("of") === "notes" ? NotesKind : undefined,

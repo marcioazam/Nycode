@@ -14,7 +14,7 @@ export interface McpToolResult {
 	isError: boolean;
 }
 
-export type McpToolCaller = (server: string, tool: string, input: Record<string, unknown>) => Promise<McpToolResult>;
+type McpToolCaller = (server: string, tool: string, input: Record<string, unknown>) => Promise<McpToolResult>;
 
 const slot = sharedSlot<McpToolCaller>("mcp-tool-caller");
 

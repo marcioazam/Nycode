@@ -31,9 +31,9 @@ export function Verb({ ref, render, ...props }: StepLabelVerbProps) {
 }
 
 /** What a step acts on: a file's name, a line of code such as a command, or words. */
-export type StepLabelTargetKind = "file" | "code" | "words";
+type StepLabelTargetKind = "file" | "code" | "words";
 
-export type StepLabelTargetState = { readonly kind: StepLabelTargetKind };
+type StepLabelTargetState = { readonly kind: StepLabelTargetKind };
 
 export interface StepLabelTargetProps extends useRender.ComponentProps<"span", StepLabelTargetState> {
 	/** `code` sets it in the code typeface. Renders `data-kind`. */

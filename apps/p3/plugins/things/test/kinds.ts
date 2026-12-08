@@ -6,8 +6,8 @@
 import { constant, defineFacet, method, obj, type P3Principal, type PluginFacet, str } from "@nycode/p3/v1";
 import type { CreateAnswer } from "../contract.server.ts";
 import { MAKE_ANY, type Source } from "../contract.ts";
-import { defineThing, defineWorkspace } from "../kind.ts";
-import { serveThing } from "../serve.ts";
+import { defineThing, defineWorkspace } from "../kind/kind.ts";
+import { serveThing } from "../kind/serve.ts";
 
 /** What the test kind's hooks were called with, in order. */
 export const HOOKS: string[] = [];
@@ -52,7 +52,7 @@ export const Board = defineThing("test.board", {
 export const BOARD_PLUGIN = "p3-test-board";
 
 /** The test kind's plugin: `Board` served, its members answering their names. */
-export const boardFacet = defineFacet((host) => {
+const boardFacet = defineFacet((host) => {
 	serveThing(host, Board, {
 		implement: ({ thing }, { caller }) => {
 			BUILDS.push(caller.kind === "person" ? caller.person : caller.kind === "agent" ? caller.session : "server");
@@ -126,7 +126,7 @@ export const Defaults = defineThing("test.defaults", {
 export const SPACES_PLUGIN = "p3-test-spaces";
 
 /** The workspace tests' kinds served: the session kind with hooks that record, the login, the defaults. */
-export const spacesFacet = defineFacet((host) => {
+const spacesFacet = defineFacet((host) => {
 	serveThing(host, TestSession, {
 		implement: ({ thing }) => ({ title: constant(thing) }),
 		create: async ({ thing, workspace, by }) => {

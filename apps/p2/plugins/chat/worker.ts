@@ -64,6 +64,7 @@ import { type Attachment, Attachments } from "../files/contract.ts";
 import { WorkerModels } from "../models/contract.ts";
 import { Sessions } from "../sessions/contract.ts";
 import { StatusReport } from "../status/contract.ts";
+import { ShellCommands, serveShellCommands } from "./commands/shell.ts";
 import {
 	CHAT_PARTICIPANT,
 	Chat,
@@ -76,7 +77,6 @@ import {
 	SendRouters,
 	StatsSchema,
 } from "./contract.ts";
-import { ShellCommands, serveShellCommands } from "./shell.ts";
 
 /** Who wrote a queued input and what they typed, from its entry data; tool-originated input has none. */
 function restoredInput(item: InboxItem): { author: Author; text: string } | undefined {

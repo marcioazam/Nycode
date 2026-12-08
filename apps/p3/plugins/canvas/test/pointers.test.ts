@@ -1,4 +1,4 @@
-// A board's motion on the page as data (`pointers.ts`): the sender sends the newest motion only, one call at a time and
+// A board's motion on the page as data (`view/pointers.ts`): the sender sends the newest motion only, one call at a time and
 // one per `SEND_GAP_MS` (mocked timers), sends nothing without a target and goes on after a failed send; the others
 // on the board follow the events, told apart by their fields (an agent and a person of the same id are two), the
 // caller's own left out, a mover keeping their place and key, a leave removing them; pointers that stood still for
@@ -16,7 +16,7 @@ import {
 	SEND_GAP_MS,
 	STILL_MS,
 	stillThere,
-} from "../pointers.ts";
+} from "../view/pointers.ts";
 
 /** A short stroke. */
 const STROKE: Shape = { kind: "line", color: "#000000", width: 8, points: [0, 0, 1, 1] };

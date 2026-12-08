@@ -5,7 +5,6 @@
 
 import { defineFacet, keyedEntries, type TableItem, Translations } from "@nycode/p3/v1";
 import { Components, componentOf, FolderIcon } from "@nycode/p3/v1/web";
-import { AddThingDialog } from "./add-thing.tsx";
 import {
 	AddThing,
 	Invite,
@@ -19,13 +18,14 @@ import {
 	Views,
 	viewsKey,
 } from "./contract.web.tsx";
-import { InviteDialog } from "./invite-dialog.tsx";
-import { messages } from "./messages.ts";
-import { NavigatorTree } from "./navigator.tsx";
-import { page } from "./page-messages.ts";
-import { SettingsView } from "./settings-view.tsx";
-import { TargetView as TargetViewImpl } from "./target-view.tsx";
-import { WorkspaceKind } from "./workspaces.ts";
+import { messages } from "./kind/messages.ts";
+import { AddThingDialog } from "./web/add-thing.tsx";
+import { InviteDialog } from "./web/invite-dialog.tsx";
+import { NavigatorTree } from "./web/navigator.tsx";
+import { page } from "./web/page-messages.ts";
+import { SettingsView } from "./web/settings/settings-view.tsx";
+import { TargetView as TargetViewImpl } from "./web/target-view.tsx";
+import { WorkspaceKind } from "./workspace/workspaces.ts";
 
 export default defineFacet((host, self) => {
 	host.serve(Views, { compose: (table) => groupViews(table) });

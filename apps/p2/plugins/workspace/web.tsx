@@ -18,10 +18,10 @@ import { useEffect, useState } from "react";
 import { CHAT_PARTICIPANT, Chat } from "../chat/contract.ts";
 import { Sessions } from "../sessions/contract.ts";
 import { conversationLocation, Subagents } from "../subagents/contract.ts";
-import { WORKSPACE_COMMANDS } from "./commands.tsx";
 import { Workspace } from "./contract.ts";
-import { withWorkspace } from "./tabs.ts";
-import { WorkspacePanel as MobileWorkspacePanel } from "./Workspace.tsx";
+import { WORKSPACE_COMMANDS } from "./ui/commands.tsx";
+import { withWorkspace } from "./ui/tabs.ts";
+import { WorkspacePanel as MobileWorkspacePanel } from "./ui/Workspace.tsx";
 
 function WorkspaceButton() {
 	const nav = useNavigation();

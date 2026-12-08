@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, type P4Principal, type Reference, until } from "@earendil-works/p4/v1";
 import { collected, eventually, within } from "../../../test/until.ts";
 import { KindHooks, ThingKinds } from "../../things/contract.server.ts";
-import { BY, type KindServer, kindServer, type Person, refused } from "../../things/test/kind-server.ts";
+import { BY, type KindServer, kindServer, type Person, refused } from "../../things/test/kinds/kind-server.ts";
 import { NotesKind } from "../contract.ts";
 import notesServer from "../server.ts";
 import { NotesStore } from "../store.ts";

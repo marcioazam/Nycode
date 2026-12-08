@@ -7,7 +7,7 @@
  */
 
 export const DEFAULT_PREFIX_STAGGER_MS = 5_000;
-export const MAX_PREFIX_STAGGER_MS = 60_000;
+const MAX_PREFIX_STAGGER_MS = 60_000;
 
 export function resolvePrefixStaggerMs(overrideMs?: number, env: NodeJS.ProcessEnv = process.env): number {
 	if (overrideMs !== undefined && Number.isFinite(overrideMs) && overrideMs >= 0) {
@@ -40,7 +40,8 @@ export class PrefixCacheStagger {
 	private readonly groups = new Map<string, StaggerGroup>();
 
 	constructor(staggerMs: number = resolvePrefixStaggerMs()) {
-		this.staggerMs = Math.max(0, Math.min(Math.floor(staggerMs), MAX_PREFIX_STAGGER_MS));
+		const finiteMs = Number.isFinite(staggerMs) ? staggerMs : DEFAULT_PREFIX_STAGGER_MS;
+		this.staggerMs = Math.max(0, Math.min(Math.floor(finiteMs), MAX_PREFIX_STAGGER_MS));
 	}
 
 	/**
@@ -64,7 +65,7 @@ export class PrefixCacheStagger {
 
 		const existing = this.groups.get(groupKey);
 		if (!existing) {
-			let resolveGate!: () => void;
+			let resolveGate: (() => void) | undefined;
 			const promise = new Promise<void>((resolve) => {
 				resolveGate = resolve;
 			});
@@ -78,7 +79,7 @@ export class PrefixCacheStagger {
 						clearTimeout(group.timer);
 						group.timer = undefined;
 					}
-					resolveGate();
+					resolveGate?.();
 				},
 				timer: undefined,
 			};

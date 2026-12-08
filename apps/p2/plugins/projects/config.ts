@@ -49,7 +49,7 @@ export function parsePlaces(name: string, places: unknown): Project["places"] {
 	});
 }
 
-export function projectsPath(directory: string): string {
+function projectsPath(directory: string): string {
 	return join(directory, "projects.json");
 }
 

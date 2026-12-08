@@ -12,8 +12,8 @@ import { gzip } from "node:zlib";
 import type { HttpResponse } from "@nycode/chord/http";
 import { type PageAssets, pageScripts, WEB_PREFIX, type WebSurface } from "@nycode/chord/surfaces";
 import type { Ctx } from "../runtime/chord.ts";
-import { MERMAID_SCRIPT } from "../runtime/mermaid-script.ts";
 import { type GuestPrincipal, isOwner, type P2Principal } from "../runtime/principals.ts";
+import { MERMAID_SCRIPT } from "../runtime/web/mermaid-script.ts";
 
 /** What an outdated page asks before reconnecting (another one: it reloads), signed in or not. */
 const BASE_PATH = `${WEB_PREFIX}base`;
@@ -96,7 +96,7 @@ function page(nonce: string, base: string, assets: PageAssets, viewer: Viewer, t
 		<meta name="apple-mobile-web-app-capable" content="yes" />${
 			shellOrigin === undefined
 				? ""
-				: `\n\t\t<!-- The Radius shell framing this page (src/web/shell-bridge.ts). -->\n\t\t<meta name="p2-shell-origin" content="${escapeAttribute(shellOrigin)}" />`
+				: `\n\t\t<!-- The Radius shell framing this page (src/web/app/shell-bridge.ts). -->\n\t\t<meta name="p2-shell-origin" content="${escapeAttribute(shellOrigin)}" />`
 		}
 		<title>Nycode</title>
 		<style>
@@ -111,9 +111,9 @@ function page(nonce: string, base: string, assets: PageAssets, viewer: Viewer, t
 		</style>
 		<script nonce="${nonce}">
 			{
-				// The preference is the host's when the Radius shell frames the page or p2-mac shows it (src/web/theme.ts):
+				// The preference is the host's when the Radius shell frames the page or p2-mac shows it (src/web/app/theme.ts):
 				// the page's stored one is not read, and the shell's hint or the system's scheme stands until the host says.
-				// The same check as shellFrame() in src/web/shell-bridge.ts; src/runtime/page.ts has the server pages' version.
+				// The same check as shellFrame() in src/web/app/shell-bridge.ts; src/runtime/web/page.ts has the server pages' version.
 				const shell = document.querySelector('meta[name="p2-shell-origin"]')?.content;
 				let framed = false;
 				try {

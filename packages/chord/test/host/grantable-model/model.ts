@@ -141,7 +141,7 @@ export function expected(spec: Case, world: World, consumer: Consumer, memory: M
 }
 
 /** A view from what the reference remembers: until first live every grantable member is there (slice 15 §1.4). */
-export function remembered(spec: Case, consumer: Consumer, memory: Memory, status: Status): View {
+function remembered(spec: Case, consumer: Consumer, memory: Memory, status: Status): View {
 	const members: Record<string, MemberView> = {};
 	for (const [member] of membersAt(spec, consumer.version)) {
 		const { kind, grantable } = poolOf(spec, member);
@@ -178,7 +178,7 @@ export function expectedCall(
 }
 
 /** Whether `provider` refuses a state or event member of `version` (§27), which refuses the version. */
-export function refusesVersion(spec: Case, provider: NonNullable<World["provider"]>, version: number): boolean {
+function refusesVersion(spec: Case, provider: NonNullable<World["provider"]>, version: number): boolean {
 	return [...membersAt(spec, version).keys()].some((member) => {
 		const need = needOf(spec, version, provider.version, member).kind;
 		const refused = provider.accepts.choices[`${version}:${member}`] === "refuse";
@@ -221,7 +221,7 @@ export function expectedEvents(spec: Case, world: World, consumer: Consumer, vie
 }
 
 /** The keyed contract's provider and its documents (by member, by key): what consumers of it see. */
-export type KeyedWorld = {
+type KeyedWorld = {
 	provider: { readonly version: number; readonly accepts: AcceptsSpec } | undefined;
 	docs: Record<string, Record<string, string>>;
 };
@@ -260,7 +260,7 @@ export function whoOf(consumer: Consumer): Who {
 	return consumer.at === "local" ? "server" : "owner";
 }
 
-export function baseOf(world: World, member: string): string {
+function baseOf(world: World, member: string): string {
 	return world.base[member] ?? `${member}.0`;
 }
 

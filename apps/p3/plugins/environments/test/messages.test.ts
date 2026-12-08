@@ -2,7 +2,7 @@
 
 import { describe, it } from "node:test";
 import { checkCatalog } from "../../things/test/catalog.ts";
-import { messages } from "../messages.ts";
+import { messages } from "../catalog/messages.ts";
 
 describe("the environments plugin's messages", () => {
 	it("has a text for every key, and a second catalog renders in its place (guide 8.9)", () => {

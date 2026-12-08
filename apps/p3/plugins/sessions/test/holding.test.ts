@@ -28,14 +28,14 @@ import { collected, within } from "../../../test/until.ts";
 import { ThingsStore } from "../../things/contract.server.ts";
 import type { Party, Source } from "../../things/contract.ts";
 import { type Held, HeldThings, ThingHarnessParts, thingHarnessPart } from "../../things/contract.worker.ts";
-import { defineThing } from "../../things/kind.ts";
-import { serveThing } from "../../things/serve.ts";
+import { defineThing } from "../../things/kind/kind.ts";
+import { serveThing } from "../../things/kind/serve.ts";
 import { Board } from "../../things/test/kinds.ts";
 import { type World, world } from "../../things/test/world.ts";
 import thingsWorker from "../../things/worker.ts";
-import { serveAgentThings } from "../agent-things.ts";
 import { AgentThings } from "../contract.ts";
-import { serveHolding } from "../holding.ts";
+import { serveAgentThings } from "../server/agent-things.ts";
+import { serveHolding } from "../worker/holding.ts";
 
 const BY: Source = { kind: "plugin", plugin: "test" };
 

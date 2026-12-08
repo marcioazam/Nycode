@@ -26,6 +26,10 @@ export type GuestPathResolver = (localCwd: string, inputPath: string) => string;
 
 type EntryKind = "symlink" | "dir" | "file" | "other";
 
+function signalOptions(signal: AbortSignal | undefined): { signal?: AbortSignal } {
+	return signal === undefined ? {} : { signal };
+}
+
 type IgnoreRule = {
 	baseDir: string;
 	regex: RegExp;
@@ -196,7 +200,10 @@ async function readIgnoreRulesInDir(
 		if (presentEntries && !presentEntries.has(filename)) continue;
 		if (signal?.aborted) throw new Error("Operation aborted");
 		try {
-			const content = await vm.fs.readFile(path.posix.join(dir, filename), { encoding: "utf8", signal });
+			const content = await vm.fs.readFile(path.posix.join(dir, filename), {
+				encoding: "utf8",
+				...signalOptions(signal),
+			});
 			rules.push(...parseIgnoreRules(content, dir));
 		} catch (error) {
 			if (signal?.aborted) throw new Error("Operation aborted");
@@ -213,7 +220,7 @@ function isInsideGuestWorkspace(guestPath: string): boolean {
 
 async function hasGitEntry(vm: VM, dir: string, signal?: AbortSignal): Promise<boolean> {
 	try {
-		await vm.fs.access(path.posix.join(dir, ".git"), { signal });
+		await vm.fs.access(path.posix.join(dir, ".git"), { ...signalOptions(signal) });
 		return true;
 	} catch {
 		if (signal?.aborted) throw new Error("Operation aborted");
@@ -257,7 +264,7 @@ async function classifyGuestEntries(
 		try {
 			const result = await vm.exec(["/bin/sh", "-c", ENTRY_CLASSIFIER_SCRIPT, "_", ...batch], {
 				cwd: dir,
-				signal,
+				...signalOptions(signal),
 			});
 			if (signal?.aborted) throw new Error("Operation aborted");
 			if (result.exitCode !== 0) return undefined;
@@ -279,14 +286,14 @@ async function classifyGuestEntries(
 	return kinds;
 }
 
-export async function walkGuestFiles(
+async function walkGuestFiles(
 	vm: VM,
 	root: string,
 	visit: (guestPath: string, relativePath: string) => Promise<boolean>,
 	signal?: AbortSignal,
 ): Promise<boolean> {
 	if (signal?.aborted) throw new Error("Operation aborted");
-	const rootStat = await vm.fs.stat(root, { signal });
+	const rootStat = await vm.fs.stat(root, { ...signalOptions(signal) });
 	if (!rootStat.isDirectory()) return visit(root, path.posix.basename(root));
 
 	const visitedDirs = new Set<string>();
@@ -300,7 +307,7 @@ export async function walkGuestFiles(
 		inheritedRules: readonly IgnoreRule[],
 	): Promise<boolean> => {
 		if (signal?.aborted) throw new Error("Operation aborted");
-		const entries = await vm.fs.listDir(dir, { signal });
+		const entries = await vm.fs.listDir(dir, { ...signalOptions(signal) });
 		const entrySet = new Set(entries);
 		const localRules = await readIgnoreRulesInDir(vm, dir, entrySet, signal);
 		const dirRules = localRules.length > 0 ? [...inheritedRules, ...localRules] : inheritedRules;
@@ -321,7 +328,7 @@ export async function walkGuestFiles(
 				kind = kinds[i]!;
 			} else {
 				try {
-					const entryStat = await vm.fs.stat(guestPath, { signal });
+					const entryStat = await vm.fs.stat(guestPath, { ...signalOptions(signal) });
 					if (entryStat.isDirectory()) {
 						kind = "dir";
 						if (entryStat.ino !== 0) dirIdentity = `${entryStat.dev}:${entryStat.ino}`;
@@ -343,7 +350,7 @@ export async function walkGuestFiles(
 				if (isIgnoredPath(guestPath, true, dirRules)) continue;
 				if (dirIdentity === undefined) {
 					try {
-						const dirStat = await vm.fs.stat(guestPath, { signal });
+						const dirStat = await vm.fs.stat(guestPath, { ...signalOptions(signal) });
 						if (dirStat.ino !== 0) dirIdentity = `${dirStat.dev}:${dirStat.ino}`;
 					} catch {
 						if (signal?.aborted) throw new Error("Operation aborted");
@@ -386,7 +393,7 @@ export function createGondolinFindOps(
 	return {
 		exists: async (filePath) => {
 			try {
-				await vm.fs.access(toGuestPath(localCwd, filePath), { signal });
+				await vm.fs.access(toGuestPath(localCwd, filePath), { ...signalOptions(signal) });
 				return true;
 			} catch {
 				if (signal?.aborted) throw new Error("Operation aborted");
@@ -458,7 +465,7 @@ async function scanGuestFileStream(
 ): Promise<boolean> {
 	let stream: Awaited<ReturnType<VM["fs"]["readFileStream"]>>;
 	try {
-		stream = await vm.fs.readFileStream(guestPath, { signal });
+		stream = await vm.fs.readFileStream(guestPath, { ...signalOptions(signal) });
 	} catch {
 		if (signal?.aborted) throw new Error("Operation aborted");
 		return true;
@@ -584,7 +591,7 @@ export async function executeGondolinGrep(
 	signal?: AbortSignal,
 ): Promise<TextToolResult<GrepToolDetails>> {
 	const root = toGuestPath(localCwd, params.path ?? ".");
-	const rootStat = await vm.fs.stat(root, { signal });
+	const rootStat = await vm.fs.stat(root, { ...signalOptions(signal) });
 	const rootIsDirectory = rootStat.isDirectory();
 	const contextLines =
 		params.context !== undefined && Number.isFinite(params.context) && params.context > 0

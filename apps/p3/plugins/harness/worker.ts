@@ -40,11 +40,11 @@ import {
 	WorkerRuntime,
 } from "@nycode/p3/v1/worker";
 import { type HarnessLocation, type Held, HeldThings, ThingHarnessParts } from "../things/contract.worker.ts";
-import { activityOf, serialized } from "./activity.ts";
-import { AgentParts, type ModelRef, type Parts } from "./agent-parts.ts";
-import { SubagentsKind } from "./kind.ts";
-import { recordUse, SUBAGENT_TASKS } from "./reporter.ts";
+import { activityOf, serialized } from "./agent/activity.ts";
+import { AgentParts, type ModelRef, type Parts } from "./agent/agent-parts.ts";
 import { adoptConversationRosters } from "./roster.ts";
+import { SubagentsKind } from "./subagents/kind.ts";
+import { recordUse, SUBAGENT_TASKS } from "./subagents/reporter.ts";
 import { hasUse, subagentsPart } from "./subagents.ts";
 
 /** The harness of the session, once per worker: no members, it only contributes. */

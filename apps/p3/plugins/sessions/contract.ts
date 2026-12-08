@@ -20,7 +20,7 @@ import {
 	type Static,
 	str,
 	union,
-} from "@nycode/p3/v1";
+} from "@nycode/p3/v1/primitives";
 
 /**
  * What a session's agent is doing:

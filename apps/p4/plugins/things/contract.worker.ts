@@ -18,12 +18,12 @@ import type {
 	Provider,
 } from "@earendil-works/p4/v1/worker";
 import type { Harness, Submission, SubmissionId, ToolRegistration } from "@nycode/durable";
-import type { MakeFields } from "./held-make.ts";
-import type { ThingInterface } from "./interface.ts";
-import type { InterfaceRef } from "./interface-ref.ts";
-import type { AnyKind, ThingKind } from "./kind.ts";
+import type { ThingInterface } from "./kinds/interface/interface.ts";
+import type { InterfaceRef } from "./kinds/interface/interface-ref.ts";
+import type { AnyKind, ThingKind } from "./kinds/kind.ts";
+import type { MakeFields } from "./kinds/make/held-make.ts";
 
-export { makeAsAgent } from "./held-make.ts";
+export { makeAsAgent } from "./kinds/make/held-make.ts";
 export {
 	type InterfaceHarness,
 	InterfaceHarnessParts,
@@ -32,7 +32,7 @@ export {
 	type ThingHarness,
 	ThingHarnessParts,
 	thingHarness,
-} from "./thing-harness.ts";
+} from "./kinds/serving/thing-harness.ts";
 
 /**
  * One thing the agent holds: its id, the workspace it is held in, how far above the session's workspace it is linked
@@ -128,15 +128,13 @@ export type HarnessEffects = Pick<Harness, "commit" | "snapshot" | "inspect"> & 
 	agent(id: ConversationId, context: Context): Promise<Agent | undefined>;
 };
 
-export type { PromptSection };
-
 /** What the things of one kind give the agent together (target §6, every field optional). */
 export type HarnessPart = {
 	/** The part's code-mode namespace, listed while the part is installed, also before it has tools. */
 	readonly namespace?: Extension["namespace"];
 	readonly tools?: readonly HarnessTool[];
 	/** Prompt sections, rendered at each request. */
-	readonly prompt?: PromptSection | readonly PromptSection[];
+	readonly prompt?: PromptSection | readonly PromptSection[] | undefined;
 	/** Durable task definitions, always installed (stored work survives a withhold). */
 	readonly tasks?: Extension["tasks"];
 	/** Runs once after install, before work resumes and before the part's new tasks are installed. */

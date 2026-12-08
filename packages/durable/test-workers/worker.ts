@@ -17,7 +17,7 @@ import { openDurableObjectSqliteStorage } from "@nycode/durable/storage/sqlite/c
 const context = BACKGROUND_CONTEXT;
 
 /** Sleeps until `at`, then completes with the Harness time it woke at. */
-export const Reminder = defineTask<{ at: number }, { phase: "wait" } | { phase: "deliver" }, number>({
+const Reminder = defineTask<{ at: number }, { phase: "wait" } | { phase: "deliver" }, number>({
 	name: "test.reminder",
 	version: 1,
 	initial: () => ({ phase: "wait" }),
@@ -34,7 +34,7 @@ export const Reminder = defineTask<{ at: number }, { phase: "wait" } | { phase: 
 /** Scripted model responses, kept in storage so a new instance continues the script: `hang` waits for an abort. */
 type Script = { responses: string[]; next: number };
 
-export const HEARTBEAT_MS = 60_000;
+const HEARTBEAT_MS = 60_000;
 
 export class TestSession extends DurableObject {
 	readonly #state: DurableObjectState;

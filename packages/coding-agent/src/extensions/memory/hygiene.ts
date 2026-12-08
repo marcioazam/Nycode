@@ -5,7 +5,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-export const STALE_MEMORY_DAYS = 30;
+const STALE_MEMORY_DAYS = 30;
 
 const LOCK_FILE = ".memory.lock";
 const DEFAULT_LOCK_TIMEOUT_MS = 5_000;
@@ -14,7 +14,7 @@ const LOCK_RETRY_MS = 15;
 const INDEX_MAX_LINES = 200;
 const INDEX_MAX_BYTES = 25_000;
 
-export interface StaleMemoryNote {
+interface StaleMemoryNote {
 	file: string;
 	modified: string;
 	ageDays: number;

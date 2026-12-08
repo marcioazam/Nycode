@@ -4,7 +4,7 @@
 
 import { constant, defineFacet } from "@earendil-works/p4/v1";
 import { thingInterface, thingServer } from "@earendil-works/p4/v1/server";
-import { MachineV1, ThisDevice } from "./contract.ts";
+import { MachineV1, ThisDevice } from "./contract/contract.ts";
 import { serveMachines } from "./machines.ts";
 
 export default defineFacet((host) => {

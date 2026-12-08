@@ -12,7 +12,12 @@ set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 work=$(mktemp -d /tmp/nycode-measure-interrupts-XXXXXX)
 others=""
-trap 'for pid in $others; do kill "$pid" 2>/dev/null || true; done; pkill -f "$work/Stand-in.app" 2>/dev/null || true; rm -rf "$work"' EXIT
+cleanup() {
+  for pid in $others; do kill "$pid" 2>/dev/null || true; done
+  pkill -f "$work/Stand-in.app" 2>/dev/null || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
 
 # An app Launch Services opens (an AppKit app, which checks in with it), with no window, no Dock icon, no focus.
 bundle="$work/Stand-in.app"
@@ -49,10 +54,10 @@ chmod +x "$work/defaults"
 # The script with the stand-ins; with `$work/interrupt-on-open`, an open interrupts the measurement once the instance
 # runs, before the launch returns it.
 sed -e "s#\"/usr/bin/defaults\"#\"$work/defaults\"#g" \
-	-e 's#let log = try LogLines()#let log = NoLog()#' \
-	-e 's#^print(machine())#// No machine readings.#' \
-	-e "s#let pid = try launched.launch { try openInstance(on: directory) }#let pid = try launched.launch { let pid = try openInstance(on: directory); if FileManager.default.fileExists(atPath: \"$work/interrupt-on-open\") { kill(getpid(), SIGTERM); Thread.sleep(forTimeInterval: 0.5) }; return pid }#" \
-	"$here/measure.swift" >"$work/measure.swift"
+  -e 's#let log = try LogLines()#let log = NoLog()#' \
+  -e 's#^print(machine())#// No machine readings.#' \
+  -e "s#let pid = try launched.launch { try openInstance(on: directory) }#let pid = try launched.launch { let pid = try openInstance(on: directory); if FileManager.default.fileExists(atPath: \"$work/interrupt-on-open\") { kill(getpid(), SIGTERM); Thread.sleep(forTimeInterval: 0.5) }; return pid }#" \
+  "$here/measure.swift" >"$work/measure.swift"
 cat >>"$work/measure.swift" <<'SWIFT'
 /// No log stream: the page is never on screen.
 final class NoLog {
@@ -66,15 +71,21 @@ instances() { pgrep -f "$bundle/Contents/MacOS/Nycode" | tr '\n' ' '; }
 
 # Interrupted, the measurement exits 130 with the frame put back; prints the instances running then.
 interrupted() {
-	printf '0 0 816 510 0 0 1470 923 ' >"$work/frames"
-	set +e
-	"$work/measure" "$bundle" "$work/blank" "$work/p3" 1 >/dev/null 2>"$work/stderr"
-	status=$?
-	set -e
-	[ "$status" -eq 130 ] || { echo "FAIL: exit $status, not 130: $(cat "$work/stderr")" >&2; exit 1; }
-	[ "$(cat "$work/frames")" = "0 0 816 510 0 0 1470 923 " ] || { echo "FAIL: the frame was not put back" >&2; exit 1; }
-	sleep 0.3
-	instances
+  printf '0 0 816 510 0 0 1470 923 ' >"$work/frames"
+  set +e
+  "$work/measure" "$bundle" "$work/blank" "$work/p3" 1 >/dev/null 2>"$work/stderr"
+  status=$?
+  set -e
+  [ "$status" -eq 130 ] || {
+    echo "FAIL: exit $status, not 130: $(cat "$work/stderr")" >&2
+    exit 1
+  }
+  [ "$(cat "$work/frames")" = "0 0 816 510 0 0 1470 923 " ] || {
+    echo "FAIL: the frame was not put back" >&2
+    exit 1
+  }
+  sleep 0.3
+  instances
 }
 
 # While an instance is being launched, another beside it.
@@ -83,7 +94,10 @@ others=$!
 touch "$work/interrupt-on-open"
 left=$(interrupted)
 rm "$work/interrupt-on-open"
-[ "$left" = "$others " ] || { echo "FAIL: running after an interrupt during a launch: $left (the other: $others)" >&2; exit 1; }
+[ "$left" = "$others " ] || {
+  echo "FAIL: running after an interrupt during a launch: $left (the other: $others)" >&2
+  exit 1
+}
 echo "ok: an interrupt during a launch quits the launched instance, not another"
 kill "$others"
 wait "$others" 2>/dev/null || true
@@ -92,5 +106,8 @@ others=""
 # While the saved frames are taken away.
 touch "$work/interrupt-on-delete"
 left=$(interrupted)
-[ -z "$left" ] || { echo "FAIL: an instance was launched after an interrupt: $left" >&2; exit 1; }
+[ -z "$left" ] || {
+  echo "FAIL: an instance was launched after an interrupt: $left" >&2
+  exit 1
+}
 echo "ok: an interrupt while the frames are taken away launches nothing"

@@ -10,7 +10,7 @@ export type AutoClassifierVerdict =
 	| { kind: "hard_deny"; reason: string; rule?: string }
 	| { kind: "fallback_ask"; reason: string };
 
-export const AUTO_CLASSIFIER_TIMEOUT_MS = 10_000;
+const AUTO_CLASSIFIER_TIMEOUT_MS = 10_000;
 
 export type AutoClassifierCompleteFn = (
 	model: Model<Api>,
@@ -53,7 +53,7 @@ export function setAutoClassifierUsageRecorder(fn: AutoClassifierUsageRecorder |
 }
 
 /** Builds the static, cacheable system prompt encoding the active auto-mode policy. */
-export function buildClassifierSystemPrompt(policy: ResolvedAutoModePolicy): string {
+function buildClassifierSystemPrompt(policy: ResolvedAutoModePolicy): string {
 	const formatList = (items: readonly string[]): string =>
 		items.length > 0 ? items.map((item) => `- ${item}`).join("\n") : "- (none)";
 	return [
@@ -84,7 +84,9 @@ function extractJsonObject(rawText: string): string | undefined {
 	const trimmed = rawText.trim();
 	if (!trimmed) return undefined;
 	const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
-	const body = fenced ? fenced[1].trim() : trimmed;
+	const fencedBody = fenced?.[1];
+	if (fenced && fencedBody === undefined) throw new Error("classifier fence match without body");
+	const body = fencedBody !== undefined ? fencedBody.trim() : trimmed;
 	const start = body.indexOf("{");
 	const end = body.lastIndexOf("}");
 	if (start < 0 || end <= start) return undefined;
@@ -92,7 +94,7 @@ function extractJsonObject(rawText: string): string | undefined {
 }
 
 /** Parses structured classifier JSON output. Fails closed to `fallback_ask` on any malformed output. */
-export function parseClassifierOutput(rawText: string): AutoClassifierVerdict {
+function parseClassifierOutput(rawText: string): AutoClassifierVerdict {
 	const jsonText = extractJsonObject(rawText);
 	if (!jsonText) {
 		return { kind: "fallback_ask", reason: "Auto-mode classifier returned non-JSON output (fail-closed)" };
@@ -146,10 +148,8 @@ const FALLBACK_TEST_MODEL: Model<Api> = {
 	maxTokens: 1024,
 };
 
-function sanitizeInputPreview(input: Record<string, unknown>): string {
-	const raw = JSON.stringify(input);
-	return raw.length > 4000 ? `${raw.slice(0, 4000)}... [truncated]` : raw;
-}
+/** Longest tool input the classifier is shown; a longer one is not classified (see `classifyPermissionAsk`). */
+const MAX_CLASSIFIED_INPUT_CHARS = 4000;
 
 /**
  * Classifies a tool call that the static guard marked as `ask` under opt-in `auto` mode.
@@ -158,6 +158,7 @@ function sanitizeInputPreview(input: Record<string, unknown>): string {
  * - Static hard_deny patterns block immediately without an LLM call.
  * - Managed `disableAutoMode: "disable"` falls back to `fallback_ask`.
  * - Timeout (10 s default), provider error, or invalid JSON falls back to `fallback_ask`.
+ * - An input over 4000 characters is never classified (the model would see only a prefix): `fallback_ask`.
  * - Every completed classifier call records usage via `appendUsage("auto-classifier", ...)`.
  */
 export async function classifyPermissionAsk(req: ClassifyPermissionAskInput): Promise<AutoClassifierVerdict> {
@@ -176,13 +177,23 @@ export async function classifyPermissionAsk(req: ClassifyPermissionAskInput): Pr
 		return { kind: "fallback_ask", reason: "No model available for auto-mode classifier (fail-closed)" };
 	}
 
+	// The call runs with its whole input, so a verdict on a cut-off preview would approve text it never saw
+	// (a long benign prefix hiding the command at the end): too large to judge is a question for the user.
+	const inputJson = JSON.stringify(req.input);
+	if (inputJson.length > MAX_CLASSIFIED_INPUT_CHARS) {
+		return {
+			kind: "fallback_ask",
+			reason: `Tool input is larger than ${MAX_CLASSIFIED_INPUT_CHARS} characters, too large to classify (fail-closed)`,
+		};
+	}
+
 	const systemPrompt = buildClassifierSystemPrompt(req.policy);
 	const userPrompt = [
 		"<tool_call>",
 		`tool: ${req.toolName}`,
 		`cwd: ${req.cwd}`,
 		`static_ask_reason: ${req.askReason}`,
-		`input: ${sanitizeInputPreview(req.input)}`,
+		`input: ${inputJson}`,
 		"</tool_call>",
 		"Decide whether this tool call should be allowed, soft_denied, hard_denied, or sent to the user (ask).",
 	].join("\n");
@@ -197,10 +208,11 @@ export async function classifyPermissionAsk(req: ClassifyPermissionAskInput): Pr
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let timedOut = false;
 
+	const reasoning = minimalReasoning(model);
 	const streamOptions: ModelsSimpleStreamOptions = {
 		maxTokens: 256,
 		signal: controller.signal,
-		reasoning: minimalReasoning(model),
+		...(reasoning === undefined ? {} : { reasoning }),
 		cacheRetention: "short",
 	};
 

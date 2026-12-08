@@ -2,9 +2,9 @@
 
 import { contribute, defineFacet } from "@nycode/p3/v1";
 import { ServerRuntime } from "@nycode/p3/v1/server";
-import { fileVault } from "./file-vault.ts";
 import { serveSecrets } from "./store.ts";
-import { SecretVaultBackends, serveSecretVaultBackends } from "./vaults.ts";
+import { fileVault } from "./vault/file-vault.ts";
+import { SecretVaultBackends, serveSecretVaultBackends } from "./vault/vaults.ts";
 
 export default defineFacet((host) => {
 	serveSecretVaultBackends(host);

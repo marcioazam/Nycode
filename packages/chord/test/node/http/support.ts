@@ -176,7 +176,7 @@ export function nextMessage(socket: WebSocket): Promise<string> {
 }
 
 /** The text messages `socket` receives, from now on, in order: `next()` waits for the next one. */
-export function messagesOf(socket: WebSocket): { next(): Promise<string> } {
+function messagesOf(socket: WebSocket): { next(): Promise<string> } {
 	const queued: string[] = [];
 	const waiting: ((text: string) => void)[] = [];
 	socket.on("message", (data) => {

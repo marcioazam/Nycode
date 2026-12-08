@@ -23,7 +23,7 @@ const MaxTurnsSchema = Type.Integer({
 	description: "Maximum assistant turns for this subagent run (1-200; overrides agent frontmatter).",
 });
 
-export const TaskItem = Type.Object({
+const TaskItem = Type.Object({
 	agent: Type.String({ description: "Name of the agent to invoke" }),
 	task: Type.String({ description: "Task to delegate to the agent" }),
 	cwd: Type.Optional(Type.String({ description: "Working directory for the agent process" })),
@@ -31,7 +31,7 @@ export const TaskItem = Type.Object({
 	maxTurns: Type.Optional(MaxTurnsSchema),
 });
 
-export const ChainItem = Type.Object({
+const ChainItem = Type.Object({
 	agent: Type.String({ description: "Name of the agent to invoke" }),
 	task: Type.String({ description: "Task with optional {previous} placeholder for prior output" }),
 	cwd: Type.Optional(Type.String({ description: "Working directory for the agent process" })),

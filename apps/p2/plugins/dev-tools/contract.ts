@@ -11,7 +11,7 @@ const PluginOutcomeSchema = obj({
 });
 
 /** What a reload did: per plugin, and the errors logged meanwhile; `refused`: nothing was tried, why. */
-export const PluginReloadResultSchema = obj({
+const PluginReloadResultSchema = obj({
 	refused: opt(str()),
 	plugins: arr(PluginOutcomeSchema),
 	logs: arr(str()),

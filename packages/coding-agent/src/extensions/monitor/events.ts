@@ -11,7 +11,7 @@ export const DEFAULT_DEADLINE_MS = 5 * 60_000;
 export const MAX_DEADLINE_MS = 30 * 60_000;
 export const MIN_DEADLINE_MS = 1_000;
 export const BATCH_WINDOW_MS = 200;
-export const MAX_LINE_CHARS = 500;
+const MAX_LINE_CHARS = 500;
 export const MAX_EVENT_CHARS = 3_000;
 const MAX_PARTIAL_CHARS = 1_048_576;
 export const FLOOD_BURST = 10;
@@ -20,9 +20,9 @@ export const SUPPRESSION_LIMIT_MS = 30_000;
 const TRUNCATED = "...(truncated)";
 
 /** Monotonic milliseconds: a wall clock stepped back would refill nothing, or everything. */
-export const monotonic = (): number => performance.now();
+const monotonic = (): number => performance.now();
 
-export const suppressionNotice = (count: number): string =>
+const suppressionNotice = (count: number): string =>
 	`[${count} events suppressed: output rate too high. Consider using task_stop to restart this monitor with a more selective filter.]`;
 
 export interface EventGate {
@@ -49,15 +49,17 @@ export function eventGate(o: {
 	let suppressed = 0;
 	let suppressedSince: number | undefined;
 	let lastEventAt = now();
-	const refill = (): void => {
-		const gained = Math.floor((now() - refilledAt) / refillMs);
+	let stopped = false;
+	const refill = (at: number): void => {
+		const gained = Math.floor((at - refilledAt) / refillMs);
 		if (gained <= 0) return;
 		tokens = Math.min(capacity, tokens + gained);
 		refilledAt += gained * refillMs;
 	};
 	const admit = (): boolean => {
+		if (stopped) return false;
 		const at = now();
-		refill();
+		refill(at);
 		// Suppression is unbroken until the monitor was quiet for three refills or its allowance is whole again.
 		if (at - lastEventAt > refillMs * 3 || tokens === capacity) suppressedSince = undefined;
 		lastEventAt = at;
@@ -74,12 +76,16 @@ export function eventGate(o: {
 	return {
 		admit,
 		offer(event) {
+			if (stopped) return;
 			if (admit()) return o.send(event);
-			const lasted = now() - (suppressedSince ?? now());
-			if (lasted > limitMs)
+			const at = now();
+			const lasted = at - (suppressedSince ?? at);
+			if (lasted > limitMs) {
+				stopped = true;
 				o.stop(
 					`[Monitor stopped: too much output (${suppressed} events suppressed over ${Math.round(lasted / 1000)}s). Restart with a more selective source.]`,
 				);
+			}
 		},
 	};
 }

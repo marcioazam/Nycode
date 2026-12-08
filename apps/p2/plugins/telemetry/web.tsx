@@ -17,7 +17,7 @@ import {
 import { useState } from "react";
 import { VIEWS_EDITING, Views } from "../views/contract.ts";
 import { ViewsPages } from "../views/contract.web.ts";
-import { ViewKinds } from "../views/kinds.ts";
+import { ViewKinds } from "../views/layout/kinds.ts";
 import { TracesBrowser } from "./traces.tsx";
 import "./traces.css";
 

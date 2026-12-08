@@ -43,7 +43,7 @@ export function resolveAntigravityAcpLaunch(): AntigravityLaunch {
 	);
 }
 
-export type AntigravityAuthStatus =
+type AntigravityAuthStatus =
 	| "api-key-env"
 	| "oauth-refreshable"
 	| "configured-not-authenticated"
@@ -134,9 +134,13 @@ export function clearAntigravityCredentials(directory: string): void {
 function directOrWrapper(command: string, source: AntigravityLaunch["source"]): AntigravityLaunch {
 	try {
 		const fd = fs.openSync(command, "r");
+		let count = 0;
 		const bytes = Buffer.alloc(64);
-		const count = fs.readSync(fd, bytes, 0, bytes.length, 0);
-		fs.closeSync(fd);
+		try {
+			count = fs.readSync(fd, bytes, 0, bytes.length, 0);
+		} finally {
+			fs.closeSync(fd);
+		}
 		if (bytes.subarray(0, count).toString("utf8").startsWith("#!")) {
 			return { command, args: [], source };
 		}
@@ -154,7 +158,7 @@ function directOrWrapper(command: string, source: AntigravityLaunch["source"]): 
 }
 
 /** 0700 glog directory; files older than LOG_RETENTION_MS are pruned at launch (glog never rotates across runs). */
-export function privateLogDirectory(root = resolveConfigRoot(), now = Date.now()): string {
+function privateLogDirectory(root = resolveConfigRoot(), now = Date.now()): string {
 	const directory = path.join(root, "logs");
 	fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
 	fs.chmodSync(directory, 0o700);

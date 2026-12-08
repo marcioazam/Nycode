@@ -12,7 +12,7 @@ import { realpathOr } from "../../extensions/_shared/util/values.ts";
 import type { SandboxConfig } from "./config.ts";
 import type { MaskedFileBinding } from "./credentials.ts";
 
-export const DEFAULT_SANDBOX_EXEC_PATH = "/usr/bin/sandbox-exec";
+const DEFAULT_SANDBOX_EXEC_PATH = "/usr/bin/sandbox-exec";
 
 export type MacosProbeResult = { kind: "available"; sandboxExecPath: string } | { kind: "unavailable"; reason: string };
 
@@ -27,12 +27,12 @@ export interface MacosSeatbeltProfileOptions {
 }
 
 export interface MacosSeatbeltBuildOptions extends MacosSeatbeltProfileOptions {
-	sandboxExecPath?: string;
+	sandboxExecPath?: string | undefined;
 	command: string;
 	cwd: string;
 	env: NodeJS.ProcessEnv;
-	caEnvVars?: Record<string, string>;
-	shellPath?: string;
+	caEnvVars?: Record<string, string> | undefined;
+	shellPath?: string | undefined;
 }
 
 export interface MacosSeatbeltInvocation {

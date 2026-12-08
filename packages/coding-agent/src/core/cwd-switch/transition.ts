@@ -3,14 +3,14 @@
 
 import { statSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
-import { hasTrustRequiringProjectResources, ProjectTrustStore } from "../trust-manager.ts";
+import { hasTrustRequiringProjectResources, ProjectTrustStore } from "../trust/trust-manager.ts";
 import { type CwdSessionManager, type CwdTransaction, setCwdTransaction } from "./transaction.ts";
 
 /** Marker read by the `directory` extension: the transition exists in this core. */
 export const MARK = Symbol.for("nycode.session-cwd");
 (globalThis as Record<symbol, unknown>)[MARK] = { version: 1 };
 
-export interface CwdInfo {
+interface CwdInfo {
 	ok: boolean;
 	cwd?: string;
 	reason?: string;
@@ -40,7 +40,10 @@ export interface TransitionHost {
 	sessionManager: CwdSessionManager & { setCwd?: never };
 	runtimeHost: {
 		cwd: string;
-		services: { agentDir: string; settingsManager?: { projectTrusted?: boolean; getDefaultProjectTrust?(): string } };
+		services: {
+			agentDir: string;
+			settingsManager?: { isProjectTrusted(): boolean; getDefaultProjectTrust?(): string };
+		};
 		switchSession(path: string, options: unknown): Promise<{ cancelled: boolean }>;
 	};
 	clearStatusIndicator?(): void;
@@ -52,7 +55,7 @@ export const hooks = { argv: (): string[] => process.argv.slice(2) };
 const approves = (argv: string[]) => argv.some((a) => a === "--approve" || a === "-a");
 
 interface Pre {
-	needs?: boolean;
+	needs?: boolean | undefined;
 	policy: boolean;
 	refuse?: string;
 }
@@ -108,7 +111,7 @@ export async function sessionCwdTransition(
 	});
 	// Single rule of the success info (callback and final return); `pre` is only read when the callback runs, already assigned.
 	const okInfo = (): CwdInfo => {
-		const trusted = rt.services.settingsManager?.projectTrusted !== false;
+		const trusted = rt.services.settingsManager?.isProjectTrusted() !== false;
 		const info: CwdInfo = { ok: true, cwd: rt.cwd, trusted };
 		return !trusted && pre.policy && pre.needs !== false ? { ...info, policy: true } : info;
 	};
@@ -168,7 +171,7 @@ export async function sessionCwdTransition(
 		return refuse("cancelado por uma extensão (session_before_switch)");
 	}
 	// Trust observed AFTER (native state of the new runtime): not trusted + resources requiring trust + no policy = refusal.
-	const trusted = rt.services.settingsManager?.projectTrusted !== false;
+	const trusted = rt.services.settingsManager?.isProjectTrusted() !== false;
 	if (!trusted && pre.needs !== false && !pre.policy) {
 		return rollback(`confiança recusada para ${target}: /cd cancelado; sessão mantida em ${tx.previous}`);
 	}

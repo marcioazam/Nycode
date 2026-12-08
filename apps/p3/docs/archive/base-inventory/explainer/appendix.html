@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nycode Roam: what the base must enable</title>
+<link rel="stylesheet" href="style.css">
+
+
+</head>
+<body><div class="book">
+<div class="inner">
+<section class="chapter appendix" id="the-seventeen-pieces"><header class="opener"><div class="numeral">A</div><h2>The Seventeen Pieces</h2></header>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Piece</th>
+<th>Host</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>Chord substrate</td>
+<td>all</td>
+<td>exists</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Session service and catalog</td>
+<td>server</td>
+<td>needed</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Session metadata store</td>
+<td>server</td>
+<td>decided</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Harness: extensions + filters, phases</td>
+<td>worker</td>
+<td>needed</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Model providers and environments as contributions</td>
+<td>worker</td>
+<td>needed</td>
+</tr>
+<tr>
+<td>6</td>
+<td>One input path</td>
+<td>worker</td>
+<td>needed</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Observation facade, read-only reader</td>
+<td>worker, server</td>
+<td>needed</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Wake bridge and liveness</td>
+<td>worker, server</td>
+<td>needed</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Suspendable work</td>
+<td>Durable</td>
+<td>designed</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Questions</td>
+<td>worker, server</td>
+<td>needed</td>
+</tr>
+<tr>
+<td>11</td>
+<td>UI composition</td>
+<td>page, terminal</td>
+<td>needed</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Files, HTTP, sockets, authenticators</td>
+<td>server</td>
+<td>exists</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Secrets and settings</td>
+<td>server</td>
+<td>needed</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Platform bindings</td>
+<td>kit</td>
+<td>needed</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Backup, restore, export</td>
+<td>kit, supervisor</td>
+<td>needed, format decided</td>
+</tr>
+<tr>
+<td>16</td>
+<td>Tunnel ingress, public origin</td>
+<td>kit</td>
+<td>needed</td>
+</tr>
+<tr>
+<td>17</td>
+<td>The agent&#39;s typed surface</td>
+<td>worker</td>
+<td>direction</td>
+</tr>
+</tbody></table>
+</section>
+
+<section class="chapter appendix" id="acceptance-tests"><header class="opener"><div class="numeral">B</div><h2>Acceptance Tests</h2></header>
+<ol>
+<li>A chat connector alone receives two duplicate webhooks while the worker is stopped: one input, one reply.</li>
+<li>Racing first Discord messages create one session, closed, its filters active before the first model request.</li>
+<li>Home and triage, installed independently: triage opens a session from an analysis, Home follows it.</li>
+<li>A second layout and a third-party panel replace the default shell with no server change.</li>
+<li>An approval suspends a tool and the worker stops; a withdrawn permission refuses the late answer at dispatch.</li>
+<li>A future task survives a worker exit and a server restart and resumes on time with no client.</li>
+<li>Stats recover from their own cursor; opening the dashboard starts no idle worker.</li>
+<li>A reader cannot submit or reach a secret; revocation ends live references.</li>
+<li>A whole instance restored on a clean machine shows missing plugins and accounts as repair steps.</li>
+<li>One session exported, imported elsewhere, its environment and providers resolved, continued.</li>
+</ol>
+</section>
+
+<p class="colophon">Nycode Roam base inventory · explainer, second edition (types and worked features) · 2026-11-09</p>
+</div></div>
+<script src="script.js"></script>
+</body></html>

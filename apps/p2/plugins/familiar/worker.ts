@@ -79,7 +79,8 @@ export default defineFacet((host) => {
 		 * model without a prompt cache, which nothing warms either.
 		 */
 		const cacheGoneAt = (answeredAt: number, model: Model<Api>, stream: HarnessSettings["stream"]) => {
-			const ttl = getPromptCacheTtlMs(model, { cacheRetention: stream?.cacheRetention });
+			const cacheRetention = stream?.cacheRetention;
+			const ttl = getPromptCacheTtlMs(model, cacheRetention === undefined ? {} : { cacheRetention });
 			if (ttl === undefined) return answeredAt;
 			const warming =
 				(settings.settings.value.cacheWarming ?? "idle") === "idle" ? CACHE_WARMING_MAX_IDLE_AGE_MS : 0;

@@ -29,7 +29,7 @@ export type Transport = {
 };
 
 /** Takes a host's message from `origin` (`undefined`: the app's); the message checked, or `undefined`: no valid one. */
-export type Received = (message: unknown, origin: string | undefined) => HostMessage | undefined;
+type Received = (message: unknown, origin: string | undefined) => HostMessage | undefined;
 
 /** The page's transport to its host, or `undefined` without a host (a browser tab, a same-origin frame). */
 export function hostTransport(): Transport | undefined {

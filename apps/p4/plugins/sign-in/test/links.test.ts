@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/p4/v1";
 import { testServer } from "@earendil-works/p4/v1/testing";
 import { ThingsStore } from "../../things/contract.server.ts";
-import { kindE2E } from "../../things/test/kind-e2e.ts";
+import { kindE2E } from "../../things/test/kinds/kind-e2e.ts";
 import { SignIns } from "../contract.server.ts";
 
 /** A WebSocket to the server's links endpoint offering `protocols`, once it opened or failed. */

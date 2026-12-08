@@ -8,6 +8,7 @@ import {
 	PERMISSION_RESULT_KIND,
 	PERMISSION_TOOL_NAME,
 } from "../../../src/extensions/antigravity-acp/runtime/runtime.ts";
+import { must } from "../must.ts";
 import { drain, model, sessionInstructions, setup, tools, turn, user } from "./safety-support.ts";
 
 describe("abort cleanup", () => {
@@ -365,7 +366,12 @@ describe("quota exhaustion", () => {
 		expect(message.stopReason).toBe("error");
 		expect(message.errorMessage).toMatch(/^Antigravity quota exceeded for \S+\. Resets at \S+\.$/u);
 		expect(message.errorMessage).not.toMatch(/\b429\b|rate limit|try again in|reset in/iu);
-		const resetAt = Date.parse(/Resets at (\S+)\.$/u.exec(message.errorMessage!)![1]!);
+		const resetAt = Date.parse(
+			must(
+				must(/Resets at (\S+)\.$/u.exec(must(message.errorMessage, "error message")), "reset match")[1],
+				"reset time",
+			),
+		);
 		expect(Math.abs(resetAt - (Date.now() + 231 * 60_000))).toBeLessThan(60_000);
 		const snapshot = await runtime.snapshot();
 		expect(snapshot.bindings).toBe(1);
@@ -461,12 +467,16 @@ describe("context handoff transport", () => {
 		expect(response.stopReason).toBe("stop");
 		const prompts = entries().filter((entry) => entry.method === "session/prompt");
 		expect(prompts).toHaveLength(1);
-		const prompt = prompts[0]!.prompt as Array<{ type: string; resource?: { text?: string }; text?: string }>;
+		const prompt = must(prompts[0], "prompt entry").prompt as Array<{
+			type: string;
+			resource?: { text?: string };
+			text?: string;
+		}>;
 		expect(prompt).toContainEqual({ type: "text", text: "ACTIVE_REQUEST" });
 		expect(prompt).toContainEqual(image);
-		const reconstruction = prompt[0]!.resource!.text!;
+		const reconstruction = must(must(must(prompt[0], "first block").resource, "resource").text, "resource text");
 		// Instructions travel in the session metadata (latest section wins), never in the reconstruction.
-		const instructions = sessionInstructions(entries()).at(-1)!;
+		const instructions = must(sessionInstructions(entries()).at(-1), "instructions");
 		expect(instructions).toContain("BASE_RULE");
 		expect(instructions).toContain("NEW_RULE");
 		expect(instructions).toContain("UPDATED_RULE");
@@ -549,14 +559,20 @@ describe("tool projection diagnostics", () => {
 		expect(bridge.fingerprint).toBe(piToolFingerprint(active));
 		expect(piToolFingerprint(active)).not.toBe(piToolFingerprint(active.slice(0, 64)));
 		const invalid = new PiMcpBridge({
-			tools: [...active, active[0]!, { name: "bad", description: "bad", parameters: Type.String() }],
+			tools: [
+				...active,
+				must(active[0], "active tool"),
+				{ name: "bad", description: "bad", parameters: Type.String() },
+			],
 			onCall: async () => ({ content: [] }),
 		});
 		expect(invalid.omissions).toEqual([
 			{ name: "t0", reason: "duplicate or invalid projected name" },
 			{ name: "bad", reason: expect.stringContaining("not_object") },
 		]);
-		expect(piToolFingerprint(tools)).not.toBe(piToolFingerprint([{ ...tools[0]!, description: "changed" }]));
+		expect(piToolFingerprint(tools)).not.toBe(
+			piToolFingerprint([{ ...must(tools[0], "first tool"), description: "changed" }]),
+		);
 		expect(piToolFingerprint(tools)).not.toBe(
 			piToolFingerprint([...tools, { name: "bad", description: "bad", parameters: Type.String() }]),
 		);

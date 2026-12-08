@@ -4,7 +4,7 @@ import { registerColor } from "./color.ts";
 import { registerFocus } from "./focus.ts";
 import { registerTranscript } from "./transcript.ts";
 
-export function registerInterfaceCommands(nycode: ExtensionAPI): void {
+function registerInterfaceCommands(nycode: ExtensionAPI): void {
 	registerFocus(nycode);
 	registerColor(nycode);
 	registerTranscript(nycode);

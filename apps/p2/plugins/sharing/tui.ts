@@ -16,7 +16,7 @@ import { BACKGROUND_CONTEXT, follow, live, whenLive } from "@p2/app/v1";
 import type { TuiCommand, TuiContext } from "@p2/app/v1/tui";
 import { confirm, grantNotice, ListOverlay, type ListRow, lineText, TuiScope, tuiFacet } from "@p2/app/v1/tui";
 import { GuestPresence, ShareInvite, type ShareMode, Sharing } from "./contract.ts";
-import { DEFAULT_INVITE_SECONDS, INVITE_DURATIONS, validUntil } from "./durations.ts";
+import { DEFAULT_INVITE_SECONDS, INVITE_DURATIONS, validUntil } from "./links/durations.ts";
 
 const LABEL: Record<ShareMode, string> = { view: "Read-only", full: "Read/write" };
 type Link = { mode: ShareMode; token: string; url: string };

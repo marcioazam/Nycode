@@ -1,24 +1,24 @@
 // p3's API, version 1, for every host kind (`@nycode/p3/v1`): Chord's plugin surface re-exported once (so a
 // plugin that needs one more of Chord's exports never forces an API change), `defineFacet` typed with p3's
-// principals, p3's host kinds, and the helpers for plugins: `forward` (`forward.ts`), `withGranted` (`granted.ts`),
-// `contribute`, `until` and `reportError`. Plugins import this module, never Chord: their builds leave it out and each process passes its own
-// instance in. Browser-safe: no Node module.
+// principals, p3's host kinds, and the helpers for plugins: `forward` (`references/forward.ts`), `withGranted`
+// (`references/granted.ts`), `contribute`, `until` and `reportError`. Plugins import this module, never Chord: their
+// builds leave it out and each process passes its own instance in. Browser-safe: no Node module. The built-in contracts
+// this barrel re-exports import the leaf `@nycode/p3/v1/primitives` instead, so their use of the host kinds and Chord's
+// surface is no runtime import cycle.
 
 import {
 	defineFacet as chordFacet,
 	type FacetHost,
 	type FacetSelf,
-	hostKind,
 	isChordError,
 	local,
 	type Schema,
 	type StoreSelf,
-	str,
 } from "@nycode/chord";
 import type { Context } from "@nycode/chord/context";
 import type { NativeWatchable } from "@nycode/chord/watch";
 import { compile, type JsonSchema, type Validator } from "@nycode/schema";
-import type { P3Principal } from "../../app.ts";
+import type { P3Principal } from "../app.ts";
 
 // nycode-ai's types of providers and their auth, for every kind's facets (a value of them comes from `/v1/server` or
 // `/v1/worker`).
@@ -53,7 +53,7 @@ export type { NativeWatchable } from "@nycode/chord/watch";
 // own files, re-exported; a plugin built against `/v1` keeps v1's contracts.
 export * from "../../../plugins/environments/contract.ts";
 export * from "../../../plugins/harness/contract.ts";
-export { LoginProviders } from "../../../plugins/providers/login-providers.ts";
+export { LoginProviders } from "../../../plugins/providers/login/login-providers.ts";
 // The sessions plugin's: what a session is as data, its kinds, the admission of a session's objects on its worker;
 // what only its own facets use (`AgentThings`) stays out; `SessionStart` is server code's (`/v1/server`).
 export {
@@ -69,8 +69,8 @@ export {
 	SessionWorker,
 	ThinkingLevel,
 } from "../../../plugins/sessions/contract.ts";
-export { followSession } from "../../../plugins/sessions/follow.ts";
 export { SessionDefaultsKind, SessionKind, SessionObject } from "../../../plugins/sessions/kind.ts";
+export { followSession } from "../../../plugins/sessions/worker/follow.ts";
 // The things plugin's: declaring a kind, whom a grant names, a caller's answer off the server, and what a page and an
 // agent hold of a workspace, who the caller is and the owners' admission; its internals (the index's keys, the kinds'
 // views) stay out.
@@ -99,23 +99,19 @@ export {
 	type ThingKind,
 	TickFor,
 	type Workspaces,
-} from "../../../plugins/things/kind.ts";
-export * from "../../../plugins/things/workspace.ts";
+} from "../../../plugins/things/kind/kind.ts";
+export * from "../../../plugins/things/workspace/workspace.ts";
 export * from "../../../plugins/transcript/contract.ts";
-export { callerKey, P3Principal } from "../../app.ts";
-export { forward } from "./forward.ts";
-export { type With, withGranted } from "./granted.ts";
+export { callerKey, P3Principal } from "../app.ts";
+// p3's host kinds live in the primitive leaf so promised contracts can use them without importing this barrel.
+export { Server, Session } from "./primitives.ts";
+export { forward } from "./references/forward.ts";
+export { type With, withGranted } from "./references/granted.ts";
 
 /** Defines a facet of p3: its factories get p3's principals. */
 export function defineFacet(setup: (host: FacetHost<P3Principal>, self: FacetSelf) => void) {
 	return chordFacet<P3Principal>(setup);
 }
-
-/** The server: one per Nycode. */
-export const Server = hostKind("server");
-
-/** A session: a worker process of its own, with its own store. */
-export const Session = hostKind("session", { id: str() });
 
 /**
  * Serves a host-lifetime local object named `name` with no members, whose factory only calls `register(self)`: what it

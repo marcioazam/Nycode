@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>p3: what a session may use</title>
+<link rel="stylesheet" href="style.css">
+
+
+</head>
+<body><div class="book">
+<section class="chapter" id="groupings"><header class="opener"><div class="numeral">IV</div><h2>Where Things Appear</h2><p class="lede">Groupings show things; the few that carry a list register it with the resources plugin; a project from the inside.</p></header>
+<p class="dropcap">A grouping is any plugin&#39;s object that shows things: <strong>recent</strong> (per user, from what each opened), <strong>folders</strong>
+(computed from where sessions work), <strong>projects</strong> (curated), a <strong>Discord channel</strong>, a mirrored <strong>SAML group</strong>. A
+session appears in any number of them, and appearing grants nothing. Groupings that only show need nothing from core.</p>
+<p>A <strong>grouping with resources</strong> keeps a list in its own plugin and tells the resources plugin how to read and change it,
+through one server registry:</p>
+<pre><code><span class="tk-c">// plugins/resources/contract.ts</span>
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">GroupingDefinition</span> = { <span class="tk-k">readonly</span> name: string };
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">defineGrouping</span>(name: string): <span class="tk-t">GroupingDefinition</span>;
+<span class="tk-k">export</span> <span class="tk-k">function</span> <span class="tk-f">groupingOf</span>(definition: <span class="tk-t">GroupingDefinition</span>, id: string): <span class="tk-t">GroupingRef</span>;
+
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">MemberRef</span> = { <span class="tk-k">readonly</span> kind: <span class="tk-s">"user"</span>; <span class="tk-k">readonly</span> user: <span class="tk-t">UserId</span> } | { <span class="tk-k">readonly</span> kind: <span class="tk-s">"grouping"</span>; <span class="tk-k">readonly</span> grouping: <span class="tk-t">GroupingRef</span> };
+
+<span class="tk-c">// plugins/resources/contract.server.ts</span>
+<span class="tk-c">/** What a grouping plugin tells the resources plugin; groupings that only show contribute nothing. */</span>
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">GroupingRegistration</span> = {
+	<span class="tk-k">readonly</span> grouping: <span class="tk-t">GroupingDefinition</span>;
+	<span class="tk-c">/** Who is in each grouping, by grouping id: for who sees its sessions, and for the policy's rules. */</span>
+	<span class="tk-k">readonly</span> members?: <span class="tk-t">KeyedWatchable</span>&lt;<span class="tk-k">readonly</span> <span class="tk-t">MemberRef</span>[]&gt;;
+	<span class="tk-c">/** Only on a grouping with resources. */</span>
+	<span class="tk-k">readonly</span> resources?: {
+		<span class="tk-k">readonly</span> lists: <span class="tk-t">KeyedWatchable</span>&lt;<span class="tk-k">readonly</span> <span class="tk-t">ListEntry</span>[]&gt;;            <span class="tk-c">// by grouping id</span>
+		<span class="tk-f">mayBring</span>(actor: <span class="tk-t">UserId</span>, id: string): boolean;                    <span class="tk-c">// the list side of bringing</span>
+		<span class="tk-f">mayRemove</span>(actor: <span class="tk-t">UserId</span>, id: string): boolean;                   <span class="tk-c">// maintainers taking something out</span>
+		<span class="tk-f">mayJoin</span>(actor: <span class="tk-t">UserId</span>, id: string): boolean;                     <span class="tk-c">// making it a session's source</span>
+		<span class="tk-f">add</span>(id: string, entry: <span class="tk-t">ListEntry</span>, ctx: <span class="tk-t">Ctx</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-k">void</span>&gt;;
+		<span class="tk-f">remove</span>(id: string, resource: <span class="tk-t">ResourceRef</span>, ctx: <span class="tk-t">Ctx</span>): <span class="tk-t">Promise</span>&lt;<span class="tk-k">void</span>&gt;;
+	};
+};
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">Groupings</span> = defineRegistry&lt;<span class="tk-k">readonly</span> <span class="tk-t">GroupingRegistration</span>[], <span class="tk-t">ReadonlyMap</span>&lt;string, <span class="tk-t">GroupingRegistration</span>&gt;&gt;(
+	<span class="tk-s">"p3.groupings"</span>, { version: <span class="tk-n">1</span> });</code></pre>
+<p>The resources plugin reads <code>lists</code> for <code>SessionList</code>, calls <code>mayBring</code>/<code>add</code> from <code>MyResources.bring</code> and <code>remove</code>
+from <code>remove</code> and <code>withdraw</code>; core&#39;s <code>Members</code> object expands every registration&#39;s <code>members</code> (cutting cycles) for
+visibility and for policy rules.</p>
+<h3 id="a-project">A project</h3>
+<pre><code><span class="tk-c">// plugins/projects/contract.ts: what the page needs</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">Project</span> = <span class="tk-f">defineGrouping</span>(<span class="tk-s">"projects.project"</span>);
+
+<span class="tk-c">/** One project as a signed-in member sees it. Actions say what this user may do now (live, not a variant). */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">ProjectView</span> = <span class="tk-f">remote</span>(<span class="tk-s">"projects.view"</span>, {
+	version: <span class="tk-n">1</span>,
+	params: { id: <span class="tk-f">str</span>() },
+	hostAddress: () =&gt; <span class="tk-t">Server</span>(),
+	variants: {
+		user: {
+			state: { project: <span class="tk-f">nullable</span>(<span class="tk-t">ProjectState</span>) },   <span class="tk-c">// { title, members, list: ListEntry[], sessions: SessionRef[], actions }</span>
+			methods: { rename: <span class="tk-f">method</span>(<span class="tk-f">obj</span>({ title: <span class="tk-f">str</span>() })), addMember: <span class="tk-f">method</span>(<span class="tk-f">obj</span>({ member: <span class="tk-t">MemberRefSchema</span> })) },
+		},
+	},
+});
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">Projects</span> = <span class="tk-f">remote</span>(<span class="tk-s">"projects.mine"</span>, {
+	version: <span class="tk-n">1</span>,
+	params: {},
+	hostAddress: () =&gt; <span class="tk-t">Server</span>(),
+	variants: { user: { state: { projects: <span class="tk-f">arr</span>(<span class="tk-t">ProjectSummary</span>) }, methods: { create: <span class="tk-f">method</span>(<span class="tk-f">obj</span>({ title: <span class="tk-f">str</span>() }), <span class="tk-f">str</span>()) } } },
+});</code></pre>
+<pre><code><span class="tk-c">// plugins/projects/server.ts</span>
+<span class="tk-k">const</span> <span class="tk-t">ProjectRows</span> = <span class="tk-f">defineTable</span>(<span class="tk-s">"projects.rows"</span>, {
+	version: <span class="tk-n">1</span>,
+	columns: { id: <span class="tk-f">str</span>(), title: <span class="tk-f">str</span>(), maintainers: <span class="tk-f">json</span>(<span class="tk-f">arr</span>(<span class="tk-f">str</span>()), { version: <span class="tk-n">1</span> }) },
+	key: [<span class="tk-s">"id"</span>],
+});
+<span class="tk-k">const</span> <span class="tk-t">Lists</span> = <span class="tk-f">defineState</span>(<span class="tk-s">"projects.lists"</span>, { schema: <span class="tk-f">arr</span>(<span class="tk-t">ListEntry</span>), version: <span class="tk-n">1</span>, keyed: <span class="tk-k">true</span>, persist: <span class="tk-k">true</span>, initial: () =&gt; [], checkpointWhen: () =&gt; <span class="tk-k">true</span> });
+<span class="tk-k">const</span> <span class="tk-t">Members</span> = <span class="tk-f">defineState</span>(<span class="tk-s">"projects.members"</span>, { schema: <span class="tk-f">arr</span>(<span class="tk-t">MemberRefSchema</span>), version: <span class="tk-n">1</span>, keyed: <span class="tk-k">true</span>, persist: <span class="tk-k">true</span>, initial: () =&gt; [], checkpointWhen: () =&gt; <span class="tk-k">true</span> });
+
+<span class="tk-c">/** The projects plugin's server store (host lifetime): its tables, its registration, its writes. */</span>
+<span class="tk-k">const</span> <span class="tk-t">ProjectStore</span> = <span class="tk-f">local</span>(<span class="tk-s">"projects.store"</span>, { version: <span class="tk-n">1</span>, params: {}, members: { <span class="tk-c">/* rows, create, rename, addMember */</span> } });
+
+<span class="tk-k">export</span> <span class="tk-k">default</span> <span class="tk-f">defineFacet</span>((host) =&gt; {
+	host.<span class="tk-f">serve</span>(<span class="tk-t">ProjectStore</span>, (_params, self) =&gt; {
+		<span class="tk-k">const</span> rows = self.<span class="tk-f">table</span>(<span class="tk-t">ProjectRows</span>);
+		<span class="tk-k">const</span> lists = self.<span class="tk-f">state</span>(<span class="tk-t">Lists</span>);
+		<span class="tk-k">const</span> members = self.<span class="tk-f">state</span>(<span class="tk-t">Members</span>);
+		<span class="tk-k">const</span> access = self.<span class="tk-f">get</span>(<span class="tk-t">Access</span>, {});
+		<span class="tk-k">const</span> isMember = (user: <span class="tk-t">UserId</span>, id: string) =&gt; <span class="tk-f">expanded</span>(members, id).<span class="tk-f">includes</span>(user);
+		<span class="tk-k">const</span> isMaintainer = (user: <span class="tk-t">UserId</span>, id: string) =&gt; <span class="tk-f">maintainersOf</span>(rows, id).<span class="tk-f">includes</span>(user);
+
+		self.<span class="tk-f">contribute</span>(<span class="tk-t">Groupings</span>, [{
+			grouping: <span class="tk-t">Project</span>,
+			members,
+			resources: {
+				lists,
+				mayBring: isMember,
+				mayRemove: isMaintainer,
+				mayJoin: isMember,
+				add: (id, entry, ctx) =&gt; lists.<span class="tk-f">change</span>(id, (draft) =&gt; { draft.<span class="tk-f">push</span>(entry); }, ctx),
+				remove: (id, resource, ctx) =&gt; lists.<span class="tk-f">change</span>(id, (draft) =&gt; <span class="tk-f">removeEntry</span>(draft, resource), ctx),
+			},
+		}]);
+
+		<span class="tk-k">return</span> {
+			create: <span class="tk-k">async</span> ({ actor, title }, ctx) =&gt; {
+				<span class="tk-k">await</span> access.<span class="tk-f">require</span>({ kind: <span class="tk-s">"create-grouping"</span>, actor, grouping: <span class="tk-t">Project</span>, baseline: ALLOW }, ctx);
+				<span class="tk-k">const</span> id = <span class="tk-f">newId</span>();
+				<span class="tk-k">await</span> self.<span class="tk-f">tx</span>(<span class="tk-k">async</span> (tx) =&gt; {
+					tx.<span class="tk-f">put</span>(rows, { id, title, maintainers: [actor] });
+					(<span class="tk-k">await</span> tx.<span class="tk-f">draft</span>(members, id)).<span class="tk-f">push</span>({ kind: <span class="tk-s">"user"</span>, user: actor });
+				}, ctx);
+				<span class="tk-k">return</span> id;
+			},
+			addMember: <span class="tk-k">async</span> ({ actor, id, member }, ctx) =&gt; {
+				<span class="tk-k">await</span> access.<span class="tk-f">require</span>({ kind: <span class="tk-s">"add-member"</span>, actor, to: <span class="tk-f">groupingOf</span>(<span class="tk-t">Project</span>, id), member, baseline: <span class="tk-f">allowIf</span>(<span class="tk-f">isMaintainer</span>(actor, id)) }, ctx);
+				<span class="tk-k">await</span> members.<span class="tk-f">change</span>(id, (draft) =&gt; { draft.<span class="tk-f">push</span>(member); }, ctx);
+			},
+		};
+	});
+	<span class="tk-c">// ProjectView and Projects: per-user views over the store and the catalog (sessions whose source is the project).</span>
+});</code></pre>
+<p>A project&#39;s sessions are a query: catalog rows whose source names the project. The session points up, never the
+project down, so no two projects can both equip a session.</p>
+<h3 id="who-sees-a-session">Who sees a session</h3>
+<p>The sessions plugin&#39;s catalog view for a user shows a session when the user owns it, it is shared with them (the
+session&#39;s own people list), or they are a member of its source grouping (<code>Members</code>). Seeing is not every operation:
+the sessions plugin keeps <code>mayView</code>, <code>maySend</code> (owner, shared with send, members of the source grouping) and <code>isOwner</code>
+per session and user, and uses them as baselines for its typed operations (send, shell, reset, configure, set source).</p>
+<div class="note review"><b class="tag">Decision for the owner: showing sessions a project does not equip</b><p>Linking a Nycode session to Discord makes it use the channel&#39;s list, and it leaves Nycode. Both reviewers propose that a
+project may also keep plain &quot;shown here&quot; references to such sessions, granting nothing.</p>
+</div>
+</section>
+
+<section class="chapter" id="policy"><header class="opener"><div class="numeral">V</div><h2>Who May</h2><p class="lede">One replaceable policy, typed requests, asked by core at the moment something happens.</p></header>
+<pre><code><span class="tk-c">// plugins/policy/contract.server.ts: core</span>
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">Decision</span> = { <span class="tk-k">readonly</span> kind: <span class="tk-s">"allow"</span> } | { <span class="tk-k">readonly</span> kind: <span class="tk-s">"deny"</span>; <span class="tk-k">readonly</span> reason: <span class="tk-t">MessageData</span> };
+
+<span class="tk-c">/** Everything core asks. Definitions are compared by name with `isOf`; operations with `isOperation`. */</span>
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">Request</span> =
+	| { <span class="tk-k">readonly</span> kind: <span class="tk-s">"create-resource"</span>; <span class="tk-k">readonly</span> actor: <span class="tk-t">UserId</span>; <span class="tk-k">readonly</span> definition: <span class="tk-t">ResourceDefinition</span>; <span class="tk-k">readonly</span> owner: <span class="tk-t">UserId</span> }
+	| { <span class="tk-k">readonly</span> kind: <span class="tk-s">"create-grouping"</span>; <span class="tk-k">readonly</span> actor: <span class="tk-t">UserId</span>; <span class="tk-k">readonly</span> grouping: <span class="tk-t">GroupingDefinition</span> }
+	| { <span class="tk-k">readonly</span> kind: <span class="tk-s">"bring"</span>; <span class="tk-k">readonly</span> actor: <span class="tk-t">UserId</span>; <span class="tk-k">readonly</span> resource: <span class="tk-t">ResourceRef</span>; <span class="tk-k">readonly</span> owner: <span class="tk-t">UserId</span>; <span class="tk-k">readonly</span> into: <span class="tk-t">ListRef</span>; <span class="tk-k">readonly</span> until: number | <span class="tk-k">null</span> }
+	| { <span class="tk-k">readonly</span> kind: <span class="tk-s">"set-source"</span>; <span class="tk-k">readonly</span> actor: <span class="tk-t">UserId</span>; <span class="tk-k">readonly</span> session: <span class="tk-t">SessionRow</span>; <span class="tk-k">readonly</span> source: <span class="tk-t">ResourceSource</span> }
+	| { <span class="tk-k">readonly</span> kind: <span class="tk-s">"add-member"</span>; <span class="tk-k">readonly</span> actor: <span class="tk-t">UserId</span>; <span class="tk-k">readonly</span> member: <span class="tk-t">MemberRef</span>; <span class="tk-k">readonly</span> to: <span class="tk-t">GroupingRef</span> }
+	| { <span class="tk-k">readonly</span> kind: <span class="tk-s">"use"</span>; <span class="tk-k">readonly</span> session: <span class="tk-t">SessionRow</span>; <span class="tk-k">readonly</span> resource: <span class="tk-t">ResourceRef</span>; <span class="tk-k">readonly</span> owner: <span class="tk-t">UserId</span> }
+	| { <span class="tk-k">readonly</span> kind: <span class="tk-s">"administer"</span>; <span class="tk-k">readonly</span> actor: <span class="tk-t">UserId</span> }
+	| { <span class="tk-k">readonly</span> kind: <span class="tk-s">"call"</span>; <span class="tk-k">readonly</span> actor: <span class="tk-t">UserId</span>; match&lt;C <span class="tk-k">extends</span> <span class="tk-t">RemoteContract</span>, M <span class="tk-k">extends</span> <span class="tk-t">MethodName</span>&lt;C&gt;&gt;(op: <span class="tk-t">Operation</span>&lt;C, M&gt;):
+			{ <span class="tk-k">readonly</span> target: <span class="tk-t">ParamsOf</span>&lt;C&gt;; <span class="tk-k">readonly</span> args: <span class="tk-t">ArgsOf</span>&lt;C, M&gt; } | <span class="tk-k">undefined</span> };
+
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">Policy</span> = { <span class="tk-f">decide</span>(request: <span class="tk-t">Request</span>, baseline: <span class="tk-t">Decision</span>): <span class="tk-t">Decision</span> };
+<span class="tk-c">/** Exactly one provider; zero, two or a failed one compose to deny-all, never to the default. */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">Policies</span> = <span class="tk-f">defineRegistry</span>&lt;<span class="tk-t">Policy</span>, <span class="tk-t">Policy</span>&gt;(<span class="tk-s">"p3.policy"</span>, { version: <span class="tk-n">1</span> });
+
+<span class="tk-c">/** Asks the policy for plugins that own a write (a project's create, a guarded configuration change). */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">Access</span> = <span class="tk-f">local</span>(<span class="tk-s">"p3.access"</span>, { version: <span class="tk-n">1</span>, params: {}, members: { require: <span class="tk-f">method</span>(<span class="tk-t">RequestData</span>) } });
+<span class="tk-k">export</span> <span class="tk-k">function</span> guard&lt;C <span class="tk-k">extends</span> <span class="tk-t">RemoteContract</span>, M <span class="tk-k">extends</span> <span class="tk-t">MethodName</span>&lt;C&gt;&gt;(
+	access: <span class="tk-t">Ref</span>&lt;<span class="tk-k">typeof</span> <span class="tk-t">Access</span>&gt;, actor: <span class="tk-t">UserId</span>, op: <span class="tk-t">Operation</span>&lt;C, M&gt;, target: <span class="tk-t">ParamsOf</span>&lt;C&gt;, args: <span class="tk-t">ArgsOf</span>&lt;C, M&gt;, baseline: <span class="tk-t">Decision</span>, ctx: <span class="tk-t">Ctx</span>,
+): <span class="tk-t">Promise</span>&lt;<span class="tk-k">void</span>&gt;;</code></pre>
+<ul>
+<li><strong>The default policy</strong> is <code>(_request, baseline) =&gt; baseline</code>, its own plugin, installed explicitly. Baselines come
+from the facts the asking code has: the owner rule, a grouping&#39;s <code>mayBring</code>, the session owner, the users plugin&#39;s
+admin flag, allow for <code>use</code> unless the definition says otherwise.</li>
+<li><strong>Hard rules come first and no policy changes them:</strong> nobody creates a resource owned by another person; workers
+never change lists or create resources.</li>
+<li><strong>Plugins never see which policy is installed.</strong> They ask through <code>Access</code> with a baseline from their own facts.</li>
+<li><strong>The rules plugin</strong> is the policy a company installs: rules &quot;members of grouping G may create MCP servers&quot;, edited
+on a settings screen that reads the creators registry for the definitions and any plugin&#39;s groupings for G. A
+permission with rules is restricted to their members; one without keeps the baseline.</li>
+<li><strong>Answers reach pages as view state:</strong> <code>MyResources.creatable</code> is a derive over the registered definitions, the
+policy value and the user&#39;s memberships. An admin adding research to the MCP rule commits the rules document, the
+rules plugin sets its policy writable, the registry recomposes, the derive recomputes, Cristina&#39;s picker gains the
+MCP creator; nothing polls.</li>
+</ul>
+</section>
+
+<section class="chapter" id="worker"><header class="opener"><div class="numeral">VI</div><h2>On the Worker</h2><p class="lede">The worker gets its session&#39;s list; the harness keys extensions by resource and checks at compose time and at every call.</p></header>
+<pre><code><span class="tk-c">// plugins/resources/contract.ts</span>
+<span class="tk-c">/** A session worker's view of its list: the worker's principal names the session. */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">SessionResources</span> = <span class="tk-f">remote</span>(<span class="tk-s">"p3.resources.session"</span>, {
+	version: <span class="tk-n">1</span>,
+	params: {},
+	hostAddress: () =&gt; <span class="tk-t">Server</span>(),
+	variants: { worker: { state: { list: <span class="tk-t">SessionListSchema</span> } } },
+});
+
+<span class="tk-c">// plugins/resources/server.ts</span>
+host.<span class="tk-f">serve</span>(<span class="tk-t">SessionResources</span>, (_params, principal, self) =&gt; {
+	<span class="tk-k">if</span> (principal.kind !== <span class="tk-s">"worker"</span>) <span class="tk-k">throw</span> <span class="tk-f">forbidden</span>(<span class="tk-s">"session workers only"</span>);
+	<span class="tk-k">return</span> { variant: <span class="tk-s">"worker"</span>, members: { list: self.<span class="tk-f">get</span>(<span class="tk-t">SessionList</span>, { session: principal.session }).list } };
+});</code></pre>
+<p>The harness plugin owns the <code>Extensions</code> registry; contributions are pairs of a resource and the Durable extension
+that needs it:</p>
+<pre><code><span class="tk-c">// plugins/harness/contract.worker.ts</span>
+<span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">HarnessExtension</span> = <span class="tk-k">readonly</span> [resource: <span class="tk-t">ResourceRef</span>, extension: <span class="tk-t">Extension</span>];
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">Extensions</span> = defineRegistry&lt;
+	<span class="tk-k">readonly</span> <span class="tk-t">HarnessExtension</span>[] | <span class="tk-t">Watchable</span>&lt;<span class="tk-k">readonly</span> <span class="tk-t">HarnessExtension</span>[]&gt;, <span class="tk-t">ExtensionTable</span>
+&gt;(<span class="tk-s">"harness.extensions"</span>, { version: <span class="tk-n">1</span> });</code></pre>
+<pre><code><span class="tk-c">// plugins/harness/worker.ts</span>
+host.<span class="tk-f">serve</span>(<span class="tk-t">Extensions</span>, { compose: (table, { report }) =&gt; <span class="tk-f">byResource</span>(table, report) });   <span class="tk-c">// one extension per resource key</span>
+
+host.<span class="tk-f">serve</span>(<span class="tk-t">HarnessHost</span>, (_params, self) =&gt; {
+	<span class="tk-k">const</span> extensions = self.<span class="tk-f">registry</span>(<span class="tk-t">Extensions</span>);
+	<span class="tk-k">const</span> resources = self.<span class="tk-f">get</span>(<span class="tk-t">SessionResources</span>, {});
+
+	<span class="tk-c">/** Whether `resource` may be used now: the server link live, the list ready, the entry there and not expired. */</span>
+	<span class="tk-k">const</span> allowed = (resource: <span class="tk-t">ResourceRef</span>): boolean =&gt; {
+		<span class="tk-k">if</span> (resources.state.value.kind !== <span class="tk-s">"live"</span>) <span class="tk-k">return</span> <span class="tk-k">false</span>;              <span class="tk-c">// a lost link keeps last values, not permission</span>
+		<span class="tk-k">const</span> list = resources.list.value;
+		<span class="tk-k">if</span> (list.kind !== <span class="tk-s">"ready"</span>) <span class="tk-k">return</span> <span class="tk-k">false</span>;
+		<span class="tk-k">const</span> now = <span class="tk-t">Date</span>.<span class="tk-f">now</span>();
+		<span class="tk-k">return</span> list.entries.<span class="tk-f">some</span>((e) =&gt; <span class="tk-f">sameResource</span>(e.resource, resource) &amp;&amp; (e.until === <span class="tk-k">null</span> || e.until &gt; now));
+	};
+
+	<span class="tk-c">// Durable's registry, built as p2's durableRegistry (apps/p2/src/runtime/harness/durable.ts) with `allowed` in place of</span>
+	<span class="tk-c">// switches: rebuilt when the extensions or the list change, and every tool's execute wrapped so a call is refused</span>
+	<span class="tk-c">// when `allowed` turns false mid-phase (captured code-mode tools, nested calls included).</span>
+	<span class="tk-k">const</span> registry = self.<span class="tk-f">open</span>((ctx) =&gt; <span class="tk-f">durableRegistry</span>(extensions, resources.list, allowed, ctx), closeRegistry);
+	<span class="tk-c">// ...Durable opens with `registry`</span>
+	<span class="tk-k">return</span> {};
+});</code></pre>
+<p>Doors that are not tools check the same list at their own entry: the composer&#39;s <code>!cmd</code> needs <code>Bash</code> on the list and a
+location; a cache warmer re-checks its provider before every refresh; terminal and voice channels re-check on use.</p>
+</section>
+
+<section class="chapter" id="tools"><header class="opener"><div class="numeral">VII</div><h2>Tools</h2><p class="lede">A plugin that brings its tools: three lines on the server and the worker.</p></header>
+<pre><code><span class="tk-c">// plugins/coding-tools/contract.ts</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">FileTools</span> = <span class="tk-f">defineResource</span>(<span class="tk-s">"coding-tools.files"</span>);
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">Bash</span> = <span class="tk-f">defineResource</span>(<span class="tk-s">"coding-tools.bash"</span>);
+
+<span class="tk-c">// plugins/coding-tools/server.ts</span>
+<span class="tk-k">export</span> <span class="tk-k">default</span> <span class="tk-f">defineFacet</span>((host, self) =&gt; {
+	self.<span class="tk-f">contribute</span>(<span class="tk-t">InstanceResources</span>, [<span class="tk-t">FileTools</span>, <span class="tk-t">Bash</span>]);
+});
+
+<span class="tk-c">// plugins/coding-tools/worker.ts</span>
+<span class="tk-k">export</span> <span class="tk-k">default</span> <span class="tk-f">defineFacet</span>((host, self) =&gt; {
+	self.<span class="tk-f">contribute</span>(<span class="tk-t">Extensions</span>, [
+		[<span class="tk-t">FileTools</span>, <span class="tk-f">defineExtension</span>({ name: <span class="tk-s">"files"</span>, tools: [read, write, edit] })],
+		[<span class="tk-t">Bash</span>, <span class="tk-f">defineExtension</span>({ name: <span class="tk-s">"bash"</span>, tools: [bash] })],
+	]);
+});</code></pre>
+<ol>
+<li>Installed, <code>coding-tools.files</code> and <code>coding-tools.bash</code> exist in the resources plugin&#39;s index, owned by <code>INSTANCE</code>.</li>
+<li>Every defaults session&#39;s list includes them; the Discord channel&#39;s hand-picked list does not.</li>
+<li>The harness admits each extension while its resource is on the session&#39;s list. In the Discord session the model
+never sees a bash tool.</li>
+</ol>
+<p>A third-party plugin&#39;s tool works the same way and is in every defaults session&#39;s next turn. Splitting bash from the
+file tools is the plugin&#39;s choice: two resources, two extensions.</p>
+</section>
+
+<section class="chapter" id="mcp"><header class="opener"><div class="numeral">VIII</div><h2>MCP End to End</h2><p class="lede">Resources people create, a store on the server, a per-session view, extensions that follow it, and the page.</p></header>
+<h3 id="contract-ts-what-more-than-one-facet-uses">contract.ts: what more than one facet uses</h3>
+<pre><code><span class="tk-c">// plugins/mcp/contract.ts</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">McpServer</span> = <span class="tk-f">defineResource</span>(<span class="tk-s">"mcp.server"</span>);
+
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">Transport</span> = <span class="tk-f">union</span>([
+	<span class="tk-f">obj</span>({ kind: <span class="tk-f">lit</span>(<span class="tk-s">"http"</span>), url: <span class="tk-f">str</span>() }),                                               <span class="tk-c">// no location</span>
+	<span class="tk-f">obj</span>({ kind: <span class="tk-f">lit</span>(<span class="tk-s">"server-stdio"</span>), command: <span class="tk-f">str</span>(), args: <span class="tk-f">arr</span>(<span class="tk-f">str</span>()) }),                 <span class="tk-c">// the p3 machine; admin by baseline</span>
+	<span class="tk-f">obj</span>({ kind: <span class="tk-f">lit</span>(<span class="tk-s">"checkout"</span>), env: <span class="tk-t">ResourceRef</span>, dir: <span class="tk-f">str</span>(), entry: <span class="tk-f">str</span>(), digest: <span class="tk-f">str</span>() }),   <span class="tk-c">// an enabled .nycode/mcp.json entry</span>
+]);
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">McpConfig</span> = <span class="tk-f">obj</span>({ name: <span class="tk-f">str</span>(), transport: <span class="tk-t">Transport</span>, lifetime: <span class="tk-f">oneOf</span>(<span class="tk-s">"session"</span>, <span class="tk-s">"shared"</span>) });
+
+<span class="tk-c">/** A signed-in user's MCP: their servers, and the methods behind the creation sheet and the detail panels. */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">McpServers</span> = <span class="tk-f">remote</span>(<span class="tk-s">"mcp.servers"</span>, {
+	version: <span class="tk-n">1</span>,
+	params: {},
+	hostAddress: () =&gt; <span class="tk-t">Server</span>(),
+	variants: {
+		user: {
+			state: { servers: <span class="tk-f">arr</span>(<span class="tk-t">ServerInfo</span>) },     <span class="tk-c">// id, name, transport (no secrets), status, tools, owner</span>
+			methods: {
+				create: <span class="tk-f">method</span>(<span class="tk-f">obj</span>({ owner: <span class="tk-f">str</span>(), config: <span class="tk-t">McpConfig</span> }), <span class="tk-t">ResourceRef</span>),
+				configure: <span class="tk-f">method</span>(<span class="tk-f">obj</span>({ id: <span class="tk-f">str</span>(), config: <span class="tk-t">McpConfig</span> })),
+				signIn: <span class="tk-f">method</span>(<span class="tk-f">obj</span>({ id: <span class="tk-f">str</span>() }), <span class="tk-t">SignInStart</span>),
+				remove: <span class="tk-f">method</span>(<span class="tk-f">obj</span>({ id: <span class="tk-f">str</span>() })),
+			},
+		},
+	},
+});
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">CreateMcp</span> = <span class="tk-f">operation</span>(<span class="tk-t">McpServers</span>, <span class="tk-s">"create"</span>);
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">ConfigureMcp</span> = <span class="tk-f">operation</span>(<span class="tk-t">McpServers</span>, <span class="tk-s">"configure"</span>);
+
+<span class="tk-c">/** A session worker's MCP: the servers on its list, and calls the server runs. */</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">SessionMcp</span> = <span class="tk-f">remote</span>(<span class="tk-s">"mcp.session"</span>, {
+	version: <span class="tk-n">1</span>,
+	params: {},
+	hostAddress: () =&gt; <span class="tk-t">Server</span>(),
+	variants: {
+		worker: {
+			state: { servers: <span class="tk-f">arr</span>(<span class="tk-t">SessionServer</span>) },  <span class="tk-c">// { resource, name, tools }</span>
+			methods: { call: <span class="tk-f">method</span>(<span class="tk-f">obj</span>({ server: <span class="tk-f">str</span>(), conversation: <span class="tk-f">int</span>(), tool: <span class="tk-f">str</span>(), args: <span class="tk-k">unknown</span>() }), <span class="tk-t">CallResult</span>) },
+		},
+	},
+});</code></pre>
+<h3 id="server-ts-the-store-the-user-39-s-view-the-session-view">server.ts: the store, the user&#39;s view, the session view</h3>
+<pre><code><span class="tk-c">// plugins/mcp/server.ts</span>
+<span class="tk-k">const</span> <span class="tk-t">Configs</span> = <span class="tk-f">defineTable</span>(<span class="tk-s">"mcp.configs"</span>, { version: <span class="tk-n">1</span>, columns: { id: <span class="tk-f">str</span>(), owner: <span class="tk-f">str</span>(), config: <span class="tk-f">json</span>(<span class="tk-t">McpConfig</span>, { version: <span class="tk-n">1</span> }) }, key: [<span class="tk-s">"id"</span>] });
+
+<span class="tk-c">/** The MCP store (server only, host lifetime): configurations, secrets, the supervisor of clients and processes. */</span>
+<span class="tk-k">const</span> <span class="tk-t">McpStore</span> = <span class="tk-f">local</span>(<span class="tk-s">"mcp.store"</span>, {
+	version: <span class="tk-n">1</span>,
+	params: {},
+	members: {
+		servers: <span class="tk-f">map</span>(<span class="tk-t">ServerInfo</span>),                                  <span class="tk-c">// by id; no secrets</span>
+		add: <span class="tk-f">method</span>(<span class="tk-f">obj</span>({ id: <span class="tk-f">str</span>(), owner: <span class="tk-f">str</span>(), config: <span class="tk-t">McpConfig</span> })),
+		call: <span class="tk-f">method</span>(<span class="tk-f">obj</span>({ id: <span class="tk-f">str</span>(), session: <span class="tk-f">str</span>(), at: <span class="tk-f">nullable</span>(<span class="tk-t">Location</span>), tool: <span class="tk-f">str</span>(), args: <span class="tk-k">unknown</span>() }), <span class="tk-t">CallResult</span>),
+	},
+});
+
+<span class="tk-k">export</span> <span class="tk-k">default</span> <span class="tk-f">defineFacet</span>((host) =&gt; {
+	host.<span class="tk-f">serve</span>(<span class="tk-t">McpStore</span>, (_params, self) =&gt; {
+		<span class="tk-k">const</span> configs = self.<span class="tk-f">table</span>(<span class="tk-t">Configs</span>);
+		<span class="tk-k">const</span> supervisor = self.<span class="tk-f">open</span>((ctx) =&gt; <span class="tk-k">new</span> <span class="tk-t">McpSupervisor</span>(ctx), (s) =&gt; s.<span class="tk-f">close</span>());   <span class="tk-c">// processes, OAuth, refresh</span>
+		<span class="tk-c">/* servers: a follow of the supervisor's status and tools; add: tx.put(configs, ...); call: supervisor.call */</span>
+	});
+
+	host.<span class="tk-f">serve</span>(<span class="tk-t">McpServers</span>, (_params, principal, self) =&gt; {
+		<span class="tk-k">if</span> (principal.kind !== <span class="tk-s">"user"</span>) <span class="tk-k">throw</span> <span class="tk-f">forbidden</span>(<span class="tk-s">"users only"</span>);
+		<span class="tk-k">const</span> resources = self.<span class="tk-f">get</span>(<span class="tk-t">Resources</span>, {});
+		<span class="tk-k">const</span> access = self.<span class="tk-f">get</span>(<span class="tk-t">Access</span>, {});
+		<span class="tk-k">const</span> store = self.<span class="tk-f">get</span>(<span class="tk-t">McpStore</span>, {});
+		<span class="tk-k">return</span> {
+			variant: <span class="tk-s">"user"</span>,
+			members: {
+				servers: self.<span class="tk-f">derive</span>([store.servers], ([all]) =&gt; <span class="tk-t">Object</span>.<span class="tk-f">values</span>(all).<span class="tk-f">filter</span>((s) =&gt; <span class="tk-f">visibleTo</span>(s, principal.id))),
+				create: <span class="tk-k">async</span> ({ owner, config }, ctx) =&gt; {
+					<span class="tk-c">// Running code on the server machine needs an admin by baseline; a company policy may say otherwise.</span>
+					<span class="tk-k">await</span> <span class="tk-f">guard</span>(access, principal.id, <span class="tk-t">CreateMcp</span>, {}, { owner, config }, <span class="tk-f">transportBaseline</span>(config, principal), ctx);
+					<span class="tk-k">const</span> resource = <span class="tk-k">await</span> resources.<span class="tk-f">create</span>({ actor: principal.id, owner, definition: <span class="tk-t">McpServer</span>, label: config.name }, ctx);
+					<span class="tk-k">await</span> store.<span class="tk-f">add</span>({ id: resource.id!, owner, config }, ctx);
+					<span class="tk-k">return</span> resource;
+				},
+				configure: <span class="tk-k">async</span> ({ id, config }, ctx) =&gt; { <span class="tk-c">/* owner only; guard(ConfigureMcp) with the new transport; update */</span> },
+				signIn: <span class="tk-k">async</span> ({ id }, ctx) =&gt; { <span class="tk-c">/* owner only: start the OAuth flow; tokens stay in the store */</span> },
+				remove: <span class="tk-k">async</span> ({ id }, ctx) =&gt; { <span class="tk-c">/* owner only: delete config, then resources.forget(...) */</span> },
+			},
+		};
+	});
+
+	host.<span class="tk-f">serve</span>(<span class="tk-t">SessionMcp</span>, (_params, principal, self) =&gt; {
+		<span class="tk-k">if</span> (principal.kind !== <span class="tk-s">"worker"</span>) <span class="tk-k">throw</span> <span class="tk-f">forbidden</span>(<span class="tk-s">"session workers only"</span>);
+		<span class="tk-k">const</span> list = self.<span class="tk-f">get</span>(<span class="tk-t">SessionList</span>, { session: principal.session }).list;
+		<span class="tk-k">const</span> store = self.<span class="tk-f">get</span>(<span class="tk-t">McpStore</span>, {});
+		<span class="tk-k">const</span> locations = self.<span class="tk-f">get</span>(<span class="tk-t">ConversationLocations</span>, {});        <span class="tk-c">// sessions plugin: where each conversation works</span>
+
+		<span class="tk-c">// The session's MCP servers: list entries of McpServer whose config the store has.</span>
+		<span class="tk-k">const</span> servers = self.<span class="tk-f">derive</span>([list, store.servers], ([current, all]) =&gt;
+			current.kind !== <span class="tk-s">"ready"</span> ? [] : current.entries.<span class="tk-f">flatMap</span>(({ resource }) =&gt;
+				<span class="tk-f">isOf</span>(resource, <span class="tk-t">McpServer</span>) &amp;&amp; all[resource.id!] !== <span class="tk-k">undefined</span>
+					? [{ resource, name: all[resource.id!].name, tools: all[resource.id!].tools }] : []));
+
+		<span class="tk-k">return</span> {
+			variant: <span class="tk-s">"worker"</span>,
+			members: {
+				servers,
+				call: <span class="tk-k">async</span> ({ server, conversation, tool, args }, ctx) =&gt; {
+					<span class="tk-c">// Checked here at every call: on the list now, not expired; a checkout server only where this conversation works.</span>
+					<span class="tk-k">const</span> entry = <span class="tk-f">onList</span>(list.value, <span class="tk-f">resourceOf</span>(<span class="tk-t">McpServer</span>, server));
+					<span class="tk-k">if</span> (entry === <span class="tk-k">undefined</span>) <span class="tk-k">throw</span> <span class="tk-f">forbidden</span>(messages.<span class="tk-f">message</span>(<span class="tk-s">"notOnList"</span>));
+					<span class="tk-k">const</span> at = locations.<span class="tk-k">of</span>(principal.session, conversation);
+					<span class="tk-k">return</span> store.<span class="tk-f">call</span>({ id: server, session: principal.session, at, tool, args }, ctx);
+				},
+			},
+		};
+	});
+});</code></pre>
+<h3 id="worker-ts-extensions-that-follow-the-server">worker.ts: extensions that follow the server</h3>
+<pre><code><span class="tk-c">// plugins/mcp/worker.ts</span>
+<span class="tk-k">export</span> <span class="tk-k">default</span> <span class="tk-f">defineFacet</span>((host) =&gt; {
+	host.<span class="tk-f">serve</span>(<span class="tk-t">McpInSession</span>, (_params, self) =&gt; {
+		<span class="tk-k">const</span> mcp = self.<span class="tk-f">get</span>(<span class="tk-t">SessionMcp</span>, {});
+		<span class="tk-k">const</span> extensions = self.<span class="tk-f">writable</span>&lt;<span class="tk-k">readonly</span> <span class="tk-t">HarnessExtension</span>[]&gt;([]);
+		self.<span class="tk-f">contribute</span>(<span class="tk-t">Extensions</span>, extensions);
+		<span class="tk-c">// The server pushes `servers` again whenever the session's list or a server's tools change.</span>
+		self.<span class="tk-f">on</span>(mcp.servers, ({ value }) =&gt; extensions.<span class="tk-f">set</span>(value.<span class="tk-f">map</span>((server) =&gt; [
+			server.resource,
+			<span class="tk-f">mcpExtension</span>(server, (tool, args, api, ctx) =&gt;
+				mcp.<span class="tk-f">call</span>({ server: server.resource.id!, conversation: api.conversationId, tool, args }, ctx)),
+		] <span class="tk-k">as</span> <span class="tk-k">const</span>)));
+		<span class="tk-k">return</span> {};
+	});
+});</code></pre>
+<h3 id="when-colin-withdraws-linear-from-project-nycode">When Colin withdraws Linear from project Nycode</h3>
+<ol>
+<li><code>MyResources.withdraw</code> raises Linear&#39;s revision in the index and asks the projects plugin to remove the entry.</li>
+<li><code>SessionList</code> for every Nycode session recomputes without Linear; <code>SessionMcp.servers</code> recomputes and is pushed.</li>
+<li>The worker&#39;s <code>self.on</code> replaces the extensions; the harness also stops admitting Linear&#39;s.</li>
+<li>A call already on its way reaches <code>SessionMcp.call</code> and is refused there. Output already in the transcript stays.</li>
+</ol>
+<p>Processes stay per session by default (<code>lifetime: &quot;session&quot;</code>), as in p2; <code>shared</code> keeps one per resource and
+placement. Credentials and OAuth refresh never leave the store.</p>
+</section>
+
+<section class="chapter" id="discord"><header class="opener"><div class="numeral">IX</div><h2>Discord End to End</h2><p class="lede">A bot the company owns, a channel that is a grouping with a list, and access to one session for an hour.</p></header>
+<p class="dropcap">Three plugins meet here: discord (the bot, the channel grouping, ingress), conversations (the tool and access to
+another session), and the resources plugin (lists).</p>
+<h3 id="the-bot-a-company-resource-an-admin-creates">The bot: a company resource an admin creates</h3>
+<pre><code><span class="tk-c">// plugins/discord/contract.ts</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">DiscordBot</span> = <span class="tk-f">defineResource</span>(<span class="tk-s">"discord.bot"</span>);
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">DiscordChannel</span> = <span class="tk-f">defineGrouping</span>(<span class="tk-s">"discord.channel"</span>);     <span class="tk-c">// id: "&lt;bot id&gt;:&lt;channel id&gt;"</span>
+
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">DiscordAdmin</span> = <span class="tk-f">remote</span>(<span class="tk-s">"discord.admin"</span>, {
+	version: <span class="tk-n">1</span>,
+	params: {},
+	hostAddress: () =&gt; <span class="tk-t">Server</span>(),
+	variants: {
+		user: {
+			state: { bots: <span class="tk-f">arr</span>(<span class="tk-t">BotInfo</span>), links: <span class="tk-f">arr</span>(<span class="tk-t">LinkInfo</span>) },
+			methods: {
+				createBot: <span class="tk-f">method</span>(<span class="tk-f">obj</span>({ owner: <span class="tk-f">str</span>(), token: <span class="tk-f">str</span>(), name: <span class="tk-f">str</span>() }), <span class="tk-t">ResourceRef</span>),
+				link: <span class="tk-f">method</span>(<span class="tk-f">obj</span>({ bot: <span class="tk-f">str</span>(), channel: <span class="tk-f">str</span>(), session: <span class="tk-f">str</span>() })),
+				unlink: <span class="tk-f">method</span>(<span class="tk-f">obj</span>({ bot: <span class="tk-f">str</span>(), channel: <span class="tk-f">str</span>() })),
+			},
+		},
+	},
+});</code></pre>
+<p><code>createBot</code> calls <code>resources.create({ actor, owner: INSTANCE, definition: DiscordBot, ... })</code>: only an admin passes
+the owner rule. The token stays in the discord plugin&#39;s server store.</p>
+<h3 id="the-channel-a-grouping-with-a-list">The channel: a grouping with a list</h3>
+<pre><code><span class="tk-c">// plugins/discord/server.ts (inside the discord store, host lifetime)</span>
+self.<span class="tk-f">contribute</span>(<span class="tk-t">Groupings</span>, [{
+	grouping: <span class="tk-t">DiscordChannel</span>,
+	resources: {
+		lists: channelLists,                                       <span class="tk-c">// keyed by channel id, persisted</span>
+		mayBring: (actor, id) =&gt; <span class="tk-f">linkOf</span>(id)?.by === actor || <span class="tk-f">isAdmin</span>(actor),
+		mayRemove: (actor, id) =&gt; <span class="tk-f">linkOf</span>(id)?.by === actor || <span class="tk-f">isAdmin</span>(actor),
+		mayJoin: (actor, id) =&gt; <span class="tk-f">isAdmin</span>(actor) || <span class="tk-f">linkOf</span>(id)?.by === actor,
+		add: (id, entry, ctx) =&gt; channelLists.<span class="tk-f">change</span>(id, (d) =&gt; { d.<span class="tk-f">push</span>(entry); }, ctx),
+		remove: (id, resource, ctx) =&gt; channelLists.<span class="tk-f">change</span>(id, (d) =&gt; <span class="tk-f">removeEntry</span>(d, resource), ctx),
+	},
+}]);</code></pre>
+<p><strong>Linking</strong> a channel to session S2 (<code>DiscordAdmin.link</code>), in order:</p>
+<ol>
+<li>Prepare the channel&#39;s list: the company&#39;s model provider and <code>conversations.tool</code>; nothing else.</li>
+<li>Ask the sessions plugin to set S2&#39;s source to <code>{ kind: &quot;grouping&quot;, grouping: groupingOf(DiscordChannel, id) }</code>
+(<code>SessionCatalog.setSource</code>, with the session side and the channel&#39;s <code>mayJoin</code> checked) and S2&#39;s location to <code>null</code>:
+no machine.</li>
+<li>Start ingress. Discord people are not users; their messages are inputs authored &quot;Lena · Discord&quot;, and like every
+sender they drive the whole list.</li>
+</ol>
+<p><strong>Unlinking</strong> stops ingress first, then restores the previous source if the actor may still set it, else leaves S2 an
+own list of the authorized entries.</p>
+<h3 id="the-conversations-tool-and-access-to-one-session">The conversations tool and access to one session</h3>
+<pre><code><span class="tk-c">// plugins/conversations/contract.ts</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">ConversationsTool</span> = <span class="tk-f">defineResource</span>(<span class="tk-s">"conversations.tool"</span>);    <span class="tk-c">// brought: the tool, reaching same-source sessions</span>
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">ConversationAccess</span> = <span class="tk-f">defineResource</span>(<span class="tk-s">"conversations.access"</span>); <span class="tk-c">// created: access to one session, chosen actions</span>
+
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">AccessConfig</span> = <span class="tk-f">obj</span>({ target: <span class="tk-f">str</span>(), actions: <span class="tk-f">arr</span>(<span class="tk-f">oneOf</span>(<span class="tk-s">"answer"</span>, <span class="tk-s">"send"</span>)) });
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">Accesses</span> = <span class="tk-f">remote</span>(<span class="tk-s">"conversations.accesses"</span>, {
+	version: <span class="tk-n">1</span>,
+	params: {},
+	hostAddress: () =&gt; <span class="tk-t">Server</span>(),
+	variants: { user: { state: { accesses: <span class="tk-f">arr</span>(<span class="tk-t">AccessInfo</span>) }, methods: { create: <span class="tk-f">method</span>(<span class="tk-f">obj</span>({ config: <span class="tk-t">AccessConfig</span> }), <span class="tk-t">ResourceRef</span>) } } },
+});
+<span class="tk-k">export</span> <span class="tk-k">const</span> <span class="tk-t">SessionConversations</span> = <span class="tk-f">remote</span>(<span class="tk-s">"conversations.session"</span>, {
+	version: <span class="tk-n">1</span>,
+	params: {},
+	hostAddress: () =&gt; <span class="tk-t">Server</span>(),
+	variants: {
+		worker: {
+			state: { targets: <span class="tk-f">arr</span>(<span class="tk-t">Target</span>) },                                  <span class="tk-c">// { session, title, actions }: what the tool lists</span>
+			methods: {
+				send: <span class="tk-f">method</span>(<span class="tk-f">obj</span>({ to: <span class="tk-f">str</span>(), message: <span class="tk-f">str</span>(), requestId: <span class="tk-f">str</span>() })),
+				answer: <span class="tk-f">method</span>(<span class="tk-f">obj</span>({ to: <span class="tk-f">str</span>() }), <span class="tk-t">AnswerResult</span>),
+			},
+		},
+	},
+});</code></pre>
+<pre><code><span class="tk-c">// plugins/conversations/server.ts</span>
+self.<span class="tk-f">contribute</span>(<span class="tk-t">InstanceResources</span>, [<span class="tk-t">ConversationsTool</span>]);
+
+host.<span class="tk-f">serve</span>(<span class="tk-t">Accesses</span>, (_params, principal, self) =&gt; {
+	<span class="tk-c">/* create: baseline "the actor may send in the target" (the sessions plugin's maySend); guard; then
+	   resources.create({ actor, owner: actor, definition: ConversationAccess, label: `${title} · answers` });
+	   store.add({ id, config }) */</span>
+});
+
+host.<span class="tk-f">serve</span>(<span class="tk-t">SessionConversations</span>, (_params, principal, self) =&gt; {
+	<span class="tk-k">const</span> list = self.<span class="tk-f">get</span>(<span class="tk-t">SessionList</span>, { session: principal.session }).list;
+	<span class="tk-k">const</span> store = self.<span class="tk-f">get</span>(<span class="tk-t">AccessStore</span>, {});                               <span class="tk-c">// server only: configs by resource id</span>
+	<span class="tk-k">const</span> catalog = self.<span class="tk-f">get</span>(<span class="tk-t">SessionCatalog</span>, {});
+	<span class="tk-k">const</span> targets = self.<span class="tk-f">derive</span>([list, store.configs, catalog.visible], targetsOf);   <span class="tk-c">// display only</span>
+
+	<span class="tk-c">/** The entry behind one call: the tool for a same-source target, else an access naming target and action, live. */</span>
+	<span class="tk-k">const</span> authorize = (to: string, action: <span class="tk-s">"answer"</span> | <span class="tk-s">"send"</span>) =&gt; {
+		<span class="tk-k">const</span> current = list.value;
+		<span class="tk-k">if</span> (current.kind !== <span class="tk-s">"ready"</span>) <span class="tk-k">throw</span> <span class="tk-f">forbidden</span>(messages.<span class="tk-f">message</span>(<span class="tk-s">"listUnavailable"</span>));
+		<span class="tk-k">const</span> now = <span class="tk-t">Date</span>.<span class="tk-f">now</span>();
+		<span class="tk-k">const</span> live = current.entries.<span class="tk-f">filter</span>((e) =&gt; e.until === <span class="tk-k">null</span> || e.until &gt; now);
+		<span class="tk-k">if</span> (live.<span class="tk-f">some</span>((e) =&gt; <span class="tk-f">isOf</span>(e.resource, <span class="tk-t">ConversationsTool</span>)) &amp;&amp; <span class="tk-f">sameSource</span>(catalog.<span class="tk-f">row</span>(principal.session), catalog.<span class="tk-f">row</span>(to))) <span class="tk-k">return</span>;
+		<span class="tk-k">const</span> grant = live.<span class="tk-f">find</span>((e) =&gt; <span class="tk-f">isOf</span>(e.resource, <span class="tk-t">ConversationAccess</span>) &amp;&amp;
+			store.<span class="tk-f">config</span>(e.resource.id!)?.target === to &amp;&amp; store.<span class="tk-f">config</span>(e.resource.id!)!.actions.<span class="tk-f">includes</span>(action));
+		<span class="tk-k">if</span> (grant === <span class="tk-k">undefined</span>) <span class="tk-k">throw</span> <span class="tk-f">forbidden</span>(messages.<span class="tk-f">message</span>(<span class="tk-s">"noAccess"</span>, action));
+		<span class="tk-f">requireStillAllowed</span>(grant.owner, to, action);                       <span class="tk-c">// the access owner may still send in the target</span>
+	};
+	<span class="tk-k">return</span> {
+		variant: <span class="tk-s">"worker"</span>,
+		members: {
+			targets,
+			send: <span class="tk-k">async</span> ({ to, message, requestId }, ctx) =&gt; { <span class="tk-f">authorize</span>(to, <span class="tk-s">"send"</span>); <span class="tk-k">return</span> broker.<span class="tk-f">send</span>({ <span class="tk-k">from</span>: principal.session, to, message, requestId }, ctx); },
+			answer: <span class="tk-k">async</span> ({ to }, ctx) =&gt; { <span class="tk-f">authorize</span>(to, <span class="tk-s">"answer"</span>); <span class="tk-k">return</span> broker.<span class="tk-f">answer</span>({ to }, ctx); },
+		},
+	};
+});
+
+<span class="tk-c">/** Same source: defaults sessions of the same owner, sessions of the same grouping; an own list peers with nobody. */</span>
+<span class="tk-k">function</span> <span class="tk-f">sameSource</span>(a: <span class="tk-t">SessionRow</span>, b: <span class="tk-t">SessionRow</span>): boolean {
+	<span class="tk-k">if</span> (a.id === b.id) <span class="tk-k">return</span> <span class="tk-k">false</span>;
+	<span class="tk-k">switch</span> (a.source.kind) {
+		<span class="tk-k">case</span> <span class="tk-s">"defaults"</span>: <span class="tk-k">return</span> b.source.kind === <span class="tk-s">"defaults"</span> &amp;&amp; a.owner === b.owner;
+		<span class="tk-k">case</span> <span class="tk-s">"grouping"</span>: <span class="tk-k">return</span> b.source.kind === <span class="tk-s">"grouping"</span> &amp;&amp; <span class="tk-f">sameGrouping</span>(a.source.grouping, b.source.grouping);
+		<span class="tk-k">case</span> <span class="tk-s">"own"</span>: <span class="tk-k">return</span> <span class="tk-k">false</span>;
+	}
+}</code></pre>
+<pre><code><span class="tk-c">// plugins/conversations/worker.ts: one extension, keyed by the tool; its targets come from the server view</span>
+self.<span class="tk-f">contribute</span>(<span class="tk-t">Extensions</span>, [[<span class="tk-t">ConversationsTool</span>, <span class="tk-f">conversationsExtension</span>(session)]]);</code></pre>
+<h3 id="an-hour-of-answers-from-quot-release-notes-draft-quot">An hour of answers from &quot;Release notes draft&quot;</h3>
+<ol>
+<li>Mario opens S2 (the Support bot session), Resources panel, <strong>Add resource</strong>, picks <strong>Access to a session</strong>.</li>
+<li>The conversations creator sheet asks: which session (from those he may send in), which actions (<code>answer</code>), how
+long (one hour). It calls <code>Accesses.create</code>: the baseline &quot;Mario may send in the target&quot; passes; core creates the
+resource owned by Mario.</li>
+<li>The picker brings it into the channel&#39;s list with <code>until</code> = now + 1 h: the resource side passes (Mario owns it),
+the list side passes (Mario made the link).</li>
+<li>S2&#39;s <code>SessionList</code> gains the entry; <code>SessionConversations.targets</code> lists one session with <code>answer</code>; the tool shows
+one target.</li>
+<li>Tom (Discord) asks Nycode to tell the release session to hurry up: <code>send</code> is refused by <code>authorize</code>; Lena&#39;s question is
+answered from the release session&#39;s latest answer.</li>
+<li>At the deadline the entry leaves the list; a call a second later is refused by <code>authorize</code> against the current
+time, whatever the worker still shows.</li>
+</ol>
+<p>S2&#39;s list never holds bash, a machine or an MCP server, so none of them exist in that session.</p>
+</section>
+
+</div>
+
+</body></html>

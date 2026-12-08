@@ -14,7 +14,7 @@ import { createHost, defineFacet } from "../../../src/host/index.ts";
 import { webSocketLink } from "../../../src/link/index.ts";
 import { Http, type HttpContribution } from "../../../src/node/http/index.ts";
 import { limitedSocket } from "../../../src/node/http/upgrades.ts";
-import { expectCollected, settledHeap } from "../../support.ts";
+import { expectCollected, settledHeap } from "../../support/observation.ts";
 import { closeOf, context, contributing, nextMessage, send, served, socketTo, type TestPrincipal } from "./support.ts";
 
 const Server = hostKind("server");
@@ -302,7 +302,10 @@ describe("revocation", () => {
 		const handler = (): void => {};
 		const tunnel = defineFacet<TestPrincipal>((host) =>
 			host.serve(Tunnel, (_, self) => {
-				const contribution = self.writable<HttpContribution>({ hosts: [], sockets: { "/own": handler } });
+				const contribution = self.writable<HttpContribution>({
+					hosts: ["t.example.com"],
+					sockets: { "/own": handler },
+				});
 				self.contribute(Http, contribution);
 				return {
 					name: async (hosts) => {
@@ -315,8 +318,12 @@ describe("revocation", () => {
 		const server = await served({ "@app/tunnel": tunnel });
 		const handle = await server.host.get(Tunnel, {}, context);
 		const socket = await socketTo(server.port, "/own", { "x-principal": "owner" });
-		await handle.name(["t.example.com"], context);
-		await new Promise((resolve) => setTimeout(resolve, 50));
+		// The control: a socket through the host that leaves. Its close is the positive signal the re-evaluation
+		// ran; the loopback socket evaluated in the same pass must have survived it.
+		const control = await socketTo(server.port, "/own", { "x-principal": "owner", host: "t.example.com" });
+		const controlClosed = closeOf(control);
+		await handle.name([], context);
+		expect((await controlClosed).code).toBe(1006);
 		expect(socket.readyState).toBe(socket.OPEN);
 		socket.close();
 		await server.close();
@@ -332,12 +339,16 @@ describe("revocation", () => {
 		const server = await served({ "@app/sockets": sockets, "@app/tunnel": tunnel });
 		const throughHost = await rawSocket(server.port, "t.example", "/echo");
 		const local = await rawSocket(server.port, `localhost:${server.port}`, "/echo");
+		// The close of the peer's socket is the positive signal the teardown ran: once the server-side socket is
+		// gone, anything written either before or after can never reach the handler.
+		const hostGone = closed(throughHost);
 		await server.host.reload(server.facets({ "@app/sockets": sockets }), context);
 		throughHost.write(frame("after the host left"));
-		await new Promise((resolve) => setTimeout(resolve, 50));
+		await hostGone;
+		const localGone = closed(local);
 		await server.host.reload(server.facets({}), context);
 		local.write(frame("after the contribution left"));
-		await new Promise((resolve) => setTimeout(resolve, 50));
+		await localGone;
 		expect(calls).toEqual([]);
 		throughHost.destroy();
 		local.destroy();
@@ -506,6 +517,11 @@ describe("GC", () => {
 		await server.close();
 	});
 });
+
+/** Resolves when `socket` closes (a hang is the deterministic failure: the teardown never ran). */
+function closed(socket: Socket): Promise<void> {
+	return new Promise((resolve) => socket.once("close", resolve));
+}
 
 /** A raw TCP client upgraded to the plugin socket `path` through `host` as the owner. */
 async function rawSocket(port: number, host: string, path: string): Promise<Socket> {

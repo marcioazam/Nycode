@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { MachineV1, memberNames, ThisDevice, ticksOf } from "@earendil-works/p4/v1";
-import { TestBox } from "./test-machine.ts";
+import { TestBox } from "./worker/test-machine.ts";
 
 /** A contract's ticks: name, label key, audience as the kind records it, what it gives (sorted). */
 const ticks = (Kind: typeof ThisDevice | typeof TestBox) =>

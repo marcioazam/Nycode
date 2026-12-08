@@ -60,16 +60,13 @@ const POLICY = {
  * A conversation's own compaction (Durable's `CompactionSettings`), checked at the wire: the policy, and overrides by
  * exact `"provider/modelId"`.
  */
-export const CompactionSettings = obj({ ...POLICY, modelOverrides: opt(map(obj(POLICY))) });
-
-/** A conversation's own compaction (see `CompactionSettings`). */
-export type CompactionSettings = Static<typeof CompactionSettings>;
+const CompactionSettings = obj({ ...POLICY, modelOverrides: opt(map(obj(POLICY))) });
 
 /** A conversation's own compaction: one chosen, or cleared (`null`: back to the run settings). */
 export const CompactionOrNull = union([CompactionSettings, nul()]);
 
 /** What a busy conversation does now: generating, running tools (by name), compacting, or other work. */
-export const Step = union([
+const Step = union([
 	obj({ kind: lit("thinking") }),
 	obj({ kind: lit("tools"), names: arr(str()) }),
 	obj({ kind: lit("compacting") }),
@@ -77,7 +74,7 @@ export const Step = union([
 ]);
 
 /** A busy conversation's work: since when its run runs, its tool rounds so far (`nycode.live.run.turns`), its step. */
-export const Work = obj({ since: int({ min: 0 }), rounds: int({ min: 0 }), step: Step });
+const Work = obj({ since: int({ min: 0 }), rounds: int({ min: 0 }), step: Step });
 
 /**
  * A conversation's run, from Durable's committed `nycode.live` (spec §8.2), as the worker's reporter maps it: busy while a
@@ -204,7 +201,7 @@ export const SessionSummary = defineSummary({
 export type SessionSummary = Static<typeof SessionSummary.schema>;
 
 /** A view's id, or none (`null`: the workspace kind's first). */
-export const ViewOrNull = union([str({ pattern: VIEW_ID_PATTERN }), nul()]);
+const ViewOrNull = union([str({ pattern: VIEW_ID_PATTERN }), nul()]);
 
 /**
  * A session (target §9): a leaf workspace with its own agents, made by people and by agents with Make; its make input

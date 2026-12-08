@@ -48,8 +48,14 @@ export const CoordinatorRows = defineTable("project_coordinators", {
 	indexes: { by_session: ["session"] },
 });
 
+type ProjectColumns = NonNullable<(typeof ProjectRows)["~columns"]>;
+type ProjectKey = NonNullable<(typeof ProjectRows)["~key"]>;
+
 /** Every project in the owner's order. */
-export const BY_POSITION = query(ProjectRows).orderBy((row) => row.position, "asc");
+export const BY_POSITION: ReturnType<typeof query<ProjectColumns, ProjectKey>> = query(ProjectRows).orderBy(
+	(row) => row.position,
+	"asc",
+);
 
 type RowsOf<T> = T extends Table<infer C, readonly string[]> ? RowOf<C> : never;
 

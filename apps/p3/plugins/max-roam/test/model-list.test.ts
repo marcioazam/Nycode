@@ -11,7 +11,7 @@ import {
 	recentProviders,
 	searchedModels,
 	usedProvider,
-} from "../model-list.ts";
+} from "../models/model-list.ts";
 
 const MODELS: readonly ListedModel[] = [
 	{ id: "a/opus-4-1", provider: "Anthropic", name: "Claude Opus 4.1", model: "opus-4-1" },

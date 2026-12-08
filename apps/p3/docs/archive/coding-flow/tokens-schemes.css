@@ -1,0 +1,668 @@
+:root[data-color-scheme="light"] {
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-color-scheme]) {
+    color-scheme: dark;
+    /* Use behind modal dialogs, drawers, and other blocking overlays to dim underlying content. */
+    --semantic-color-background-backdrop: oklch(17.76% 0 0 / 0.15);
+    /* Use as the foundational background of a page or application. */
+    --semantic-color-background-canvas: var(--primitive-color-graphite-900);
+    /* Use for the checkbox container when it is not selected. */
+    --semantic-color-background-checkbox: var(--semantic-color-background-fill-ghost-neutral);
+    /* Use for an unselected checkbox container while it is actively pressed. */
+    --semantic-color-background-checkbox-active: var(--semantic-color-background-fill-ghost-neutral-active);
+    /* Use for an unselected checkbox container when it is hovered. */
+    --semantic-color-background-checkbox-hover: var(--semantic-color-background-fill-ghost-neutral-hover);
+    /* Use for the checkbox container when it is selected. */
+    --semantic-color-background-checkbox-selected: var(--semantic-color-background-fill-selected);
+    /* Use for the first data series in charts and for meter indicators. Do not use to signal status. */
+    --semantic-color-background-fill-data-viz-100: var(--primitive-color-data-viz-100);
+    /* Use for the second data series in charts. Do not use to signal status. */
+    --semantic-color-background-fill-data-viz-200: var(--primitive-color-data-viz-200);
+    /* Use for the third data series in charts. Do not use to signal status. */
+    --semantic-color-background-fill-data-viz-300: var(--primitive-color-data-viz-300);
+    /* Use for the fourth data series in charts. Do not use to signal status. */
+    --semantic-color-background-fill-data-viz-400: var(--primitive-color-data-viz-400);
+    /* Use for the fifth data series in charts. Do not use to signal status. */
+    --semantic-color-background-fill-data-viz-500: var(--primitive-color-data-viz-500);
+    /* Use for the sixth data series in charts. Do not use to signal status. */
+    --semantic-color-background-fill-data-viz-600: var(--primitive-color-data-viz-600);
+    /* Use for the seventh data series in charts. Do not use to signal status. */
+    --semantic-color-background-fill-data-viz-700: var(--primitive-color-data-viz-700);
+    /* Use for the eighth data series in charts. Do not use to signal status. */
+    --semantic-color-background-fill-data-viz-800: var(--primitive-color-data-viz-800);
+    /* Use for the ninth data series in charts. Do not use to signal status. */
+    --semantic-color-background-fill-data-viz-900: var(--primitive-color-data-viz-900);
+    /* Use for the tenth data series in charts. Do not use to signal status. */
+    --semantic-color-background-fill-data-viz-1000: var(--primitive-color-data-viz-1000);
+    /* Use when a default bounded element intentionally has no visible fill and should reveal its parent background. */
+    --semantic-color-background-fill-ghost: var(--primitive-color-transparent);
+    /* Use while a default ghost filled interactive element is actively pressed. */
+    --semantic-color-background-fill-ghost-active: var(--primitive-color-cerulian-blue-820);
+    /* Use when a default ghost filled interactive element is hovered. */
+    --semantic-color-background-fill-ghost-hover: var(--primitive-color-cerulian-blue-860);
+    /* Use when an informational bounded element intentionally has no visible fill and should reveal its parent background. */
+    --semantic-color-background-fill-ghost-information: var(--primitive-color-transparent);
+    /* Use while an informational ghost filled interactive element is actively pressed. */
+    --semantic-color-background-fill-ghost-information-active: var(--primitive-color-cerulian-blue-820);
+    /* Use when an informational ghost filled interactive element is hovered. */
+    --semantic-color-background-fill-ghost-information-hover: var(--primitive-color-cerulian-blue-860);
+    /* Use when a negative bounded element intentionally has no visible fill and should reveal its parent background. */
+    --semantic-color-background-fill-ghost-negative: var(--primitive-color-transparent);
+    /* Use while a negative ghost filled interactive element is actively pressed. */
+    --semantic-color-background-fill-ghost-negative-active: var(--primitive-color-coral-red-820);
+    /* Use when a negative ghost filled interactive element is hovered. */
+    --semantic-color-background-fill-ghost-negative-hover: var(--primitive-color-coral-red-860);
+    /* Use when a neutral bounded element intentionally has no visible fill and should reveal its parent background. */
+    --semantic-color-background-fill-ghost-neutral: var(--primitive-color-transparent);
+    /* Use while a neutral ghost filled interactive element is actively pressed. */
+    --semantic-color-background-fill-ghost-neutral-active: var(--primitive-color-graphite-820);
+    /* Use when a neutral ghost filled interactive element is hovered. */
+    --semantic-color-background-fill-ghost-neutral-hover: var(--primitive-color-graphite-860);
+    /* Use when a positive bounded element intentionally has no visible fill and should reveal its parent background. */
+    --semantic-color-background-fill-ghost-positive: var(--primitive-color-transparent);
+    /* Use while a positive ghost filled interactive element is actively pressed. */
+    --semantic-color-background-fill-ghost-positive-active: var(--primitive-color-turquoise-green-820);
+    /* Use when a positive ghost filled interactive element is hovered. */
+    --semantic-color-background-fill-ghost-positive-hover: var(--primitive-color-turquoise-green-860);
+    /* Use for default high-prominence filled elements such as primary buttons, strong badges, or prominent actions. */
+    --semantic-color-background-fill-primary: var(--primitive-color-cerulian-blue-400);
+    /* Use while a default high-prominence filled interactive element is actively pressed. */
+    --semantic-color-background-fill-primary-active: var(--primitive-color-cerulian-blue-320);
+    /* Use when a default high-prominence filled interactive element is hovered. */
+    --semantic-color-background-fill-primary-hover: var(--primitive-color-cerulian-blue-360);
+    /* Use for high-prominence filled elements that communicate neutral information or guidance. */
+    --semantic-color-background-fill-primary-information: var(--primitive-color-cerulian-blue-400);
+    /* Use while an informational high-prominence filled interactive element is actively pressed. */
+    --semantic-color-background-fill-primary-information-active: var(--primitive-color-cerulian-blue-320);
+    /* Use when an informational high-prominence filled interactive element is hovered. */
+    --semantic-color-background-fill-primary-information-hover: var(--primitive-color-cerulian-blue-360);
+    /* Use for high-prominence filled elements that trigger or communicate a negative action or outcome. */
+    --semantic-color-background-fill-primary-negative: var(--primitive-color-coral-red-400);
+    /* Use while a negative high-prominence filled interactive element is actively pressed. */
+    --semantic-color-background-fill-primary-negative-active: var(--primitive-color-coral-red-320);
+    /* Use when a negative high-prominence filled interactive element is hovered. */
+    --semantic-color-background-fill-primary-negative-hover: var(--primitive-color-coral-red-360);
+    /* Use for high-prominence filled elements that require a neutral treatment. */
+    --semantic-color-background-fill-primary-neutral: var(--primitive-color-graphite-400);
+    /* Use while a neutral high-prominence filled interactive element is actively pressed. */
+    --semantic-color-background-fill-primary-neutral-active: var(--primitive-color-graphite-320);
+    /* Use when a neutral high-prominence filled interactive element is hovered. */
+    --semantic-color-background-fill-primary-neutral-hover: var(--primitive-color-graphite-360);
+    /* Use for high-prominence filled elements that trigger or communicate a positive action or outcome. */
+    --semantic-color-background-fill-primary-positive: var(--primitive-color-turquoise-green-400);
+    /* Use while a positive high-prominence filled interactive element is actively pressed. */
+    --semantic-color-background-fill-primary-positive-active: var(--primitive-color-turquoise-green-320);
+    /* Use when a positive high-prominence filled interactive element is hovered. */
+    --semantic-color-background-fill-primary-positive-hover: var(--primitive-color-turquoise-green-360);
+    /* Use for lower-prominence filled elements such as secondary buttons, neutral chips, or subtle selected states. */
+    --semantic-color-background-fill-secondary: var(--primitive-color-graphite-800);
+    /* Use while a neutral lower-prominence filled interactive element is actively pressed. */
+    --semantic-color-background-fill-secondary-active: var(--primitive-color-graphite-720);
+    /* Use when a neutral lower-prominence filled interactive element is hovered. */
+    --semantic-color-background-fill-secondary-hover: var(--primitive-color-graphite-760);
+    /* Use for lower-prominence filled elements that communicate neutral information or guidance. */
+    --semantic-color-background-fill-secondary-information: var(--primitive-color-cerulian-blue-800);
+    /* Use while an informational lower-prominence filled interactive element is actively pressed. */
+    --semantic-color-background-fill-secondary-information-active: var(--primitive-color-cerulian-blue-720);
+    /* Use when an informational lower-prominence filled interactive element is hovered. */
+    --semantic-color-background-fill-secondary-information-hover: var(--primitive-color-cerulian-blue-760);
+    /* Use for lower-prominence filled elements that communicate an error, unfavorable outcome, or negative consequence. */
+    --semantic-color-background-fill-secondary-negative: var(--primitive-color-coral-red-800);
+    /* Use while a negative lower-prominence filled interactive element is actively pressed. */
+    --semantic-color-background-fill-secondary-negative-active: var(--primitive-color-coral-red-720);
+    /* Use when a negative lower-prominence filled interactive element is hovered. */
+    --semantic-color-background-fill-secondary-negative-hover: var(--primitive-color-coral-red-760);
+    /* Use for lower-prominence filled elements that communicate success, a favorable outcome, or positive confirmation. */
+    --semantic-color-background-fill-secondary-positive: var(--primitive-color-turquoise-green-800);
+    /* Use while a positive lower-prominence filled interactive element is actively pressed. */
+    --semantic-color-background-fill-secondary-positive-active: var(--primitive-color-turquoise-green-720);
+    /* Use when a positive lower-prominence filled interactive element is hovered. */
+    --semantic-color-background-fill-secondary-positive-hover: var(--primitive-color-turquoise-green-760);
+    /* Use for lower-prominence filled elements that warn about a potential issue requiring attention. */
+    --semantic-color-background-fill-secondary-warning: var(--primitive-color-cream-yellow-800);
+    /* Use while a warning lower-prominence filled interactive element is actively pressed. */
+    --semantic-color-background-fill-secondary-warning-active: var(--primitive-color-cream-yellow-720);
+    /* Use when a warning lower-prominence filled interactive element is hovered. */
+    --semantic-color-background-fill-secondary-warning-hover: var(--primitive-color-cream-yellow-760);
+    /* Use for selected controls and progress indicators that require a distinct accent fill. */
+    --semantic-color-background-fill-selected: var(--primitive-color-cerulian-blue-500);
+    /* Use while a selected accent-filled interactive element is actively pressed. */
+    --semantic-color-background-fill-selected-active: var(--primitive-color-cerulian-blue-420);
+    /* Use when a selected accent-filled interactive element is hovered. */
+    --semantic-color-background-fill-selected-hover: var(--primitive-color-cerulian-blue-460);
+    /* Use when a neutral bounded element intentionally has no visible fill and should reveal its parent background. */
+    --semantic-color-background-radio: var(--semantic-color-background-fill-ghost-neutral);
+    /* Use while a neutral ghost filled interactive element is actively pressed. */
+    --semantic-color-background-radio-active: var(--semantic-color-background-fill-ghost-neutral-active);
+    /* Use when a neutral ghost filled interactive element is hovered. */
+    --semantic-color-background-radio-hover: var(--semantic-color-background-fill-ghost-neutral-hover);
+    /* Use for selected controls and progress indicators that require a distinct accent fill. */
+    --semantic-color-background-radio-selected: var(--semantic-color-background-fill-selected);
+    /* Use while a selected accent-filled interactive element is actively pressed. */
+    --semantic-color-background-radio-selected-active: var(--semantic-color-background-fill-selected-active);
+    /* Use when a selected accent-filled interactive element is hovered. */
+    --semantic-color-background-radio-selected-hover: var(--semantic-color-background-fill-selected-hover);
+    /* Use for placeholders that stand in for content while it loads, on canvas and surfaces. Do not use for empty or disabled states. */
+    --semantic-color-background-skeleton: var(--primitive-color-graphite-700);
+    /* Use for selected controls and progress indicators that require a distinct accent fill. */
+    --semantic-color-background-slider-progress: var(--semantic-color-background-fill-selected);
+    /* Use while a selected accent-filled interactive element is actively pressed. */
+    --semantic-color-background-slider-progress-active: var(--semantic-color-background-fill-selected-active);
+    /* Use when a selected accent-filled interactive element is hovered. */
+    --semantic-color-background-slider-progress-hover: var(--semantic-color-background-fill-selected-hover);
+    /* Use for lower-prominence filled elements such as secondary buttons, neutral chips, or subtle selected states. */
+    --semantic-color-background-slider-track: var(--semantic-color-background-fill-secondary);
+    /* Use while a neutral lower-prominence filled interactive element is actively pressed. */
+    --semantic-color-background-slider-track-active: var(--semantic-color-background-fill-secondary-active);
+    /* Use for markers at the ends of a slider track. */
+    --semantic-color-background-slider-track-endstop: var(--semantic-color-border-primary);
+    /* Use when a neutral lower-prominence filled interactive element is hovered. */
+    --semantic-color-background-slider-track-hover: var(--semantic-color-background-fill-secondary-hover);
+    /* Use for standard structural containers such as cards, panels, and content sections. */
+    --semantic-color-background-surface: var(--primitive-color-graphite-800);
+    /* Use for the switch track when it is off. */
+    --semantic-color-background-switch: var(--primitive-color-graphite-400);
+    /* Use for the movable knob inside a switch track. */
+    --semantic-color-background-switch-knob: var(--primitive-color-black);
+    /* Use for selected controls and progress indicators that require a distinct accent fill. */
+    --semantic-color-background-switch-selected: var(--semantic-color-background-fill-selected);
+    /* Use for boundaries around elements that communicate neutral information or guidance. */
+    --semantic-color-border-information: var(--primitive-color-cerulian-blue-400);
+    /* Use for boundaries around elements that communicate an error, unfavorable outcome, or negative consequence. */
+    --semantic-color-border-negative: var(--primitive-color-coral-red-400);
+    /* Use for boundaries around elements that communicate success, a favorable outcome, or positive confirmation. */
+    --semantic-color-border-positive: var(--primitive-color-turquoise-green-400);
+    /* Use for default boundaries and dividers that require clear visual separation. */
+    --semantic-color-border-primary: var(--primitive-color-graphite-400);
+    /* Use for subtle decorative boundaries and dividers. Do not use when the boundary is the only visual cue identifying a control. */
+    --semantic-color-border-secondary: var(--primitive-color-graphite-700);
+    /* Use for boundaries around elements that warn about a potential issue requiring attention. */
+    --semantic-color-border-warning: var(--primitive-color-cream-yellow-400);
+    /* Use for the default visible keyboard-focus indicator around an interactive element. */
+    --semantic-color-focus-ring: var(--primitive-color-cerulian-blue-400);
+    /* Use for the visible keyboard-focus indicator around an element in a negative or error state. */
+    --semantic-color-focus-ring-negative: var(--primitive-color-coral-red-400);
+    /* Use for the visible keyboard-focus indicator around an element in a positive or success state. */
+    --semantic-color-focus-ring-positive: var(--primitive-color-turquoise-green-400);
+    /* Use for the visible keyboard-focus indicator around an element in a warning state. */
+    --semantic-color-focus-ring-warning: var(--primitive-color-cream-yellow-400);
+    /* Use for the visible indicator inside a selected checkbox. */
+    --semantic-color-icon-checkbox-indicator: var(--semantic-color-icon-on-selected-fill);
+    /* Use for icons that communicate neutral information or guidance. */
+    --semantic-color-icon-information: var(--semantic-color-text-information);
+    /* Use for icons that accompany interactive text links. */
+    --semantic-color-icon-link: var(--semantic-color-text-link);
+    /* Use for icons that communicate an error, unfavorable outcome, or negative consequence. */
+    --semantic-color-icon-negative: var(--semantic-color-text-negative);
+    /* Use for icons placed on primary fills such as prominent filled buttons, chips, or badges. */
+    --semantic-color-icon-on-primary-fill: var(--semantic-color-text-on-primary-fill);
+    /* Use for icons placed on secondary fills that have lower visual prominence than primary fills. */
+    --semantic-color-icon-on-secondary-fill: var(--semantic-color-text-on-secondary-fill);
+    /* Use for icons placed on secondary fills that communicate neutral information or guidance. */
+    --semantic-color-icon-on-secondary-fill-information: var(--semantic-color-text-on-secondary-fill-information);
+    /* Use for icons placed on secondary fills that communicate an error, unfavorable outcome, or negative consequence. */
+    --semantic-color-icon-on-secondary-fill-negative: var(--semantic-color-text-on-secondary-fill-negative);
+    /* Use for icons placed on secondary fills that communicate success, a favorable outcome, or positive confirmation. */
+    --semantic-color-icon-on-secondary-fill-positive: var(--semantic-color-text-on-secondary-fill-positive);
+    /* Use for icons placed on secondary fills that warn about a potential issue requiring attention. */
+    --semantic-color-icon-on-secondary-fill-warning: var(--semantic-color-text-on-secondary-fill-warning);
+    /* Use for icons and indicators placed on selected accent fills. */
+    --semantic-color-icon-on-selected-fill: var(--primitive-color-black);
+    /* Use for icons that communicate success, a favorable outcome, or positive confirmation. */
+    --semantic-color-icon-positive: var(--semantic-color-text-positive);
+    /* Use for default interface icons requiring the strongest standard icon emphasis. */
+    --semantic-color-icon-primary: var(--semantic-color-text-primary);
+    /* Use for icons and indicators placed on selected accent fills. */
+    --semantic-color-icon-radio-indicator: var(--semantic-color-icon-on-selected-fill);
+    /* Use for supporting icons that should be less prominent than primary icons. */
+    --semantic-color-icon-secondary: var(--semantic-color-text-secondary);
+    /* Use for icons that warn about a potential issue requiring attention. */
+    --semantic-color-icon-warning: var(--semantic-color-text-warning);
+    /* Use for the Earendil symbol. */
+    --semantic-color-logo-earendil: var(--primitive-color-white);
+    /* Use for every shape of a monochrome logo. */
+    --semantic-color-logo-monochrome: var(--primitive-color-white);
+    /* First product symbol color (blue). */
+    --semantic-color-logo-symbol-1: var(--primitive-color-cerulian-blue);
+    /* Second product symbol color (coral). */
+    --semantic-color-logo-symbol-2: var(--primitive-color-coral-red);
+    /* Third product symbol color (yellow). */
+    --semantic-color-logo-symbol-3: var(--primitive-color-cream-yellow);
+    /* Fourth product symbol color (light blue). */
+    --semantic-color-logo-symbol-4: var(--primitive-color-calamine-blue);
+    /* Use for logo wordmarks. */
+    --semantic-color-logo-wordmark: var(--primitive-color-white);
+    /* Use for plain source code text that no syntax role colors. */
+    --semantic-color-text-code: var(--primitive-color-graphite-200);
+    /* Use for code comments. Muted relative to plain code text. */
+    --semantic-color-text-code-comment: var(--primitive-color-graphite-300);
+    /* Use for function and method names in code. */
+    --semantic-color-text-code-function: var(--primitive-color-cream-yellow-300);
+    /* Use for language keywords and tag names in code. */
+    --semantic-color-text-code-keyword: var(--primitive-color-cerulian-blue-300);
+    /* Use for numbers and language literals such as true, false, and null in code. */
+    --semantic-color-text-code-number: var(--primitive-color-turquoise-green-300);
+    /* Use for code punctuation and operators. Muted relative to plain code text. */
+    --semantic-color-text-code-punctuation: var(--primitive-color-graphite-300);
+    /* Use for strings and regular expressions in code. */
+    --semantic-color-text-code-string: var(--primitive-color-coral-red-300);
+    /* Use for types, classes, and built-ins in code. */
+    --semantic-color-text-code-type: var(--primitive-color-amethyst-violet-300);
+    /* Use for variables, parameters, properties, and attribute names in code. */
+    --semantic-color-text-code-variable: var(--primitive-color-calamine-blue-300);
+    /* Use for text that communicates neutral information or guidance. */
+    --semantic-color-text-information: var(--primitive-color-cerulian-blue-300);
+    /* Use for interactive text links. */
+    --semantic-color-text-link: var(--primitive-color-cerulian-blue-300);
+    /* Use for text that communicates an error, unfavorable outcome, or negative consequence. */
+    --semantic-color-text-negative: var(--primitive-color-coral-red-300);
+    /* Use for text placed on primary fills such as prominent filled buttons, chips, or badges. */
+    --semantic-color-text-on-primary-fill: var(--primitive-color-black);
+    /* Use for text placed on secondary fills that have lower visual prominence than primary fills. */
+    --semantic-color-text-on-secondary-fill: var(--primitive-color-graphite-200);
+    /* Use for text placed on secondary fills that communicate neutral information or guidance. */
+    --semantic-color-text-on-secondary-fill-information: var(--primitive-color-cerulian-blue-200);
+    /* Use for text placed on secondary fills that communicate an error, unfavorable outcome, or negative consequence. */
+    --semantic-color-text-on-secondary-fill-negative: var(--primitive-color-coral-red-200);
+    /* Use for text placed on secondary fills that communicate success, a favorable outcome, or positive confirmation. */
+    --semantic-color-text-on-secondary-fill-positive: var(--primitive-color-turquoise-green-200);
+    /* Use for text placed on secondary fills that warn about a potential issue requiring attention. */
+    --semantic-color-text-on-secondary-fill-warning: var(--primitive-color-cream-yellow-200);
+    /* Use for text that communicates success, a favorable outcome, or positive confirmation. */
+    --semantic-color-text-positive: var(--primitive-color-turquoise-green-300);
+    /* Use for default body copy and interface labels requiring the strongest standard text emphasis. */
+    --semantic-color-text-primary: var(--primitive-color-white);
+    /* Use for supporting text and metadata that should be less prominent than primary text. */
+    --semantic-color-text-secondary: var(--primitive-color-graphite-300);
+    /* Use for text that warns about a potential issue requiring attention. */
+    --semantic-color-text-warning: var(--primitive-color-cream-yellow-300);
+  }
+}
+
+:root[data-color-scheme="dark"] {
+  color-scheme: dark;
+  /* Use behind modal dialogs, drawers, and other blocking overlays to dim underlying content. */
+  --semantic-color-background-backdrop: oklch(17.76% 0 0 / 0.15);
+  /* Use as the foundational background of a page or application. */
+  --semantic-color-background-canvas: var(--primitive-color-graphite-900);
+  /* Use for the checkbox container when it is not selected. */
+  --semantic-color-background-checkbox: var(--semantic-color-background-fill-ghost-neutral);
+  /* Use for an unselected checkbox container while it is actively pressed. */
+  --semantic-color-background-checkbox-active: var(--semantic-color-background-fill-ghost-neutral-active);
+  /* Use for an unselected checkbox container when it is hovered. */
+  --semantic-color-background-checkbox-hover: var(--semantic-color-background-fill-ghost-neutral-hover);
+  /* Use for the checkbox container when it is selected. */
+  --semantic-color-background-checkbox-selected: var(--semantic-color-background-fill-selected);
+  /* Use for the first data series in charts and for meter indicators. Do not use to signal status. */
+  --semantic-color-background-fill-data-viz-100: var(--primitive-color-data-viz-100);
+  /* Use for the second data series in charts. Do not use to signal status. */
+  --semantic-color-background-fill-data-viz-200: var(--primitive-color-data-viz-200);
+  /* Use for the third data series in charts. Do not use to signal status. */
+  --semantic-color-background-fill-data-viz-300: var(--primitive-color-data-viz-300);
+  /* Use for the fourth data series in charts. Do not use to signal status. */
+  --semantic-color-background-fill-data-viz-400: var(--primitive-color-data-viz-400);
+  /* Use for the fifth data series in charts. Do not use to signal status. */
+  --semantic-color-background-fill-data-viz-500: var(--primitive-color-data-viz-500);
+  /* Use for the sixth data series in charts. Do not use to signal status. */
+  --semantic-color-background-fill-data-viz-600: var(--primitive-color-data-viz-600);
+  /* Use for the seventh data series in charts. Do not use to signal status. */
+  --semantic-color-background-fill-data-viz-700: var(--primitive-color-data-viz-700);
+  /* Use for the eighth data series in charts. Do not use to signal status. */
+  --semantic-color-background-fill-data-viz-800: var(--primitive-color-data-viz-800);
+  /* Use for the ninth data series in charts. Do not use to signal status. */
+  --semantic-color-background-fill-data-viz-900: var(--primitive-color-data-viz-900);
+  /* Use for the tenth data series in charts. Do not use to signal status. */
+  --semantic-color-background-fill-data-viz-1000: var(--primitive-color-data-viz-1000);
+  /* Use when a default bounded element intentionally has no visible fill and should reveal its parent background. */
+  --semantic-color-background-fill-ghost: var(--primitive-color-transparent);
+  /* Use while a default ghost filled interactive element is actively pressed. */
+  --semantic-color-background-fill-ghost-active: var(--primitive-color-cerulian-blue-820);
+  /* Use when a default ghost filled interactive element is hovered. */
+  --semantic-color-background-fill-ghost-hover: var(--primitive-color-cerulian-blue-860);
+  /* Use when an informational bounded element intentionally has no visible fill and should reveal its parent background. */
+  --semantic-color-background-fill-ghost-information: var(--primitive-color-transparent);
+  /* Use while an informational ghost filled interactive element is actively pressed. */
+  --semantic-color-background-fill-ghost-information-active: var(--primitive-color-cerulian-blue-820);
+  /* Use when an informational ghost filled interactive element is hovered. */
+  --semantic-color-background-fill-ghost-information-hover: var(--primitive-color-cerulian-blue-860);
+  /* Use when a negative bounded element intentionally has no visible fill and should reveal its parent background. */
+  --semantic-color-background-fill-ghost-negative: var(--primitive-color-transparent);
+  /* Use while a negative ghost filled interactive element is actively pressed. */
+  --semantic-color-background-fill-ghost-negative-active: var(--primitive-color-coral-red-820);
+  /* Use when a negative ghost filled interactive element is hovered. */
+  --semantic-color-background-fill-ghost-negative-hover: var(--primitive-color-coral-red-860);
+  /* Use when a neutral bounded element intentionally has no visible fill and should reveal its parent background. */
+  --semantic-color-background-fill-ghost-neutral: var(--primitive-color-transparent);
+  /* Use while a neutral ghost filled interactive element is actively pressed. */
+  --semantic-color-background-fill-ghost-neutral-active: var(--primitive-color-graphite-820);
+  /* Use when a neutral ghost filled interactive element is hovered. */
+  --semantic-color-background-fill-ghost-neutral-hover: var(--primitive-color-graphite-860);
+  /* Use when a positive bounded element intentionally has no visible fill and should reveal its parent background. */
+  --semantic-color-background-fill-ghost-positive: var(--primitive-color-transparent);
+  /* Use while a positive ghost filled interactive element is actively pressed. */
+  --semantic-color-background-fill-ghost-positive-active: var(--primitive-color-turquoise-green-820);
+  /* Use when a positive ghost filled interactive element is hovered. */
+  --semantic-color-background-fill-ghost-positive-hover: var(--primitive-color-turquoise-green-860);
+  /* Use for default high-prominence filled elements such as primary buttons, strong badges, or prominent actions. */
+  --semantic-color-background-fill-primary: var(--primitive-color-cerulian-blue-400);
+  /* Use while a default high-prominence filled interactive element is actively pressed. */
+  --semantic-color-background-fill-primary-active: var(--primitive-color-cerulian-blue-320);
+  /* Use when a default high-prominence filled interactive element is hovered. */
+  --semantic-color-background-fill-primary-hover: var(--primitive-color-cerulian-blue-360);
+  /* Use for high-prominence filled elements that communicate neutral information or guidance. */
+  --semantic-color-background-fill-primary-information: var(--primitive-color-cerulian-blue-400);
+  /* Use while an informational high-prominence filled interactive element is actively pressed. */
+  --semantic-color-background-fill-primary-information-active: var(--primitive-color-cerulian-blue-320);
+  /* Use when an informational high-prominence filled interactive element is hovered. */
+  --semantic-color-background-fill-primary-information-hover: var(--primitive-color-cerulian-blue-360);
+  /* Use for high-prominence filled elements that trigger or communicate a negative action or outcome. */
+  --semantic-color-background-fill-primary-negative: var(--primitive-color-coral-red-400);
+  /* Use while a negative high-prominence filled interactive element is actively pressed. */
+  --semantic-color-background-fill-primary-negative-active: var(--primitive-color-coral-red-320);
+  /* Use when a negative high-prominence filled interactive element is hovered. */
+  --semantic-color-background-fill-primary-negative-hover: var(--primitive-color-coral-red-360);
+  /* Use for high-prominence filled elements that require a neutral treatment. */
+  --semantic-color-background-fill-primary-neutral: var(--primitive-color-graphite-400);
+  /* Use while a neutral high-prominence filled interactive element is actively pressed. */
+  --semantic-color-background-fill-primary-neutral-active: var(--primitive-color-graphite-320);
+  /* Use when a neutral high-prominence filled interactive element is hovered. */
+  --semantic-color-background-fill-primary-neutral-hover: var(--primitive-color-graphite-360);
+  /* Use for high-prominence filled elements that trigger or communicate a positive action or outcome. */
+  --semantic-color-background-fill-primary-positive: var(--primitive-color-turquoise-green-400);
+  /* Use while a positive high-prominence filled interactive element is actively pressed. */
+  --semantic-color-background-fill-primary-positive-active: var(--primitive-color-turquoise-green-320);
+  /* Use when a positive high-prominence filled interactive element is hovered. */
+  --semantic-color-background-fill-primary-positive-hover: var(--primitive-color-turquoise-green-360);
+  /* Use for lower-prominence filled elements such as secondary buttons, neutral chips, or subtle selected states. */
+  --semantic-color-background-fill-secondary: var(--primitive-color-graphite-800);
+  /* Use while a neutral lower-prominence filled interactive element is actively pressed. */
+  --semantic-color-background-fill-secondary-active: var(--primitive-color-graphite-720);
+  /* Use when a neutral lower-prominence filled interactive element is hovered. */
+  --semantic-color-background-fill-secondary-hover: var(--primitive-color-graphite-760);
+  /* Use for lower-prominence filled elements that communicate neutral information or guidance. */
+  --semantic-color-background-fill-secondary-information: var(--primitive-color-cerulian-blue-800);
+  /* Use while an informational lower-prominence filled interactive element is actively pressed. */
+  --semantic-color-background-fill-secondary-information-active: var(--primitive-color-cerulian-blue-720);
+  /* Use when an informational lower-prominence filled interactive element is hovered. */
+  --semantic-color-background-fill-secondary-information-hover: var(--primitive-color-cerulian-blue-760);
+  /* Use for lower-prominence filled elements that communicate an error, unfavorable outcome, or negative consequence. */
+  --semantic-color-background-fill-secondary-negative: var(--primitive-color-coral-red-800);
+  /* Use while a negative lower-prominence filled interactive element is actively pressed. */
+  --semantic-color-background-fill-secondary-negative-active: var(--primitive-color-coral-red-720);
+  /* Use when a negative lower-prominence filled interactive element is hovered. */
+  --semantic-color-background-fill-secondary-negative-hover: var(--primitive-color-coral-red-760);
+  /* Use for lower-prominence filled elements that communicate success, a favorable outcome, or positive confirmation. */
+  --semantic-color-background-fill-secondary-positive: var(--primitive-color-turquoise-green-800);
+  /* Use while a positive lower-prominence filled interactive element is actively pressed. */
+  --semantic-color-background-fill-secondary-positive-active: var(--primitive-color-turquoise-green-720);
+  /* Use when a positive lower-prominence filled interactive element is hovered. */
+  --semantic-color-background-fill-secondary-positive-hover: var(--primitive-color-turquoise-green-760);
+  /* Use for lower-prominence filled elements that warn about a potential issue requiring attention. */
+  --semantic-color-background-fill-secondary-warning: var(--primitive-color-cream-yellow-800);
+  /* Use while a warning lower-prominence filled interactive element is actively pressed. */
+  --semantic-color-background-fill-secondary-warning-active: var(--primitive-color-cream-yellow-720);
+  /* Use when a warning lower-prominence filled interactive element is hovered. */
+  --semantic-color-background-fill-secondary-warning-hover: var(--primitive-color-cream-yellow-760);
+  /* Use for selected controls and progress indicators that require a distinct accent fill. */
+  --semantic-color-background-fill-selected: var(--primitive-color-cerulian-blue-500);
+  /* Use while a selected accent-filled interactive element is actively pressed. */
+  --semantic-color-background-fill-selected-active: var(--primitive-color-cerulian-blue-420);
+  /* Use when a selected accent-filled interactive element is hovered. */
+  --semantic-color-background-fill-selected-hover: var(--primitive-color-cerulian-blue-460);
+  /* Use when a neutral bounded element intentionally has no visible fill and should reveal its parent background. */
+  --semantic-color-background-radio: var(--semantic-color-background-fill-ghost-neutral);
+  /* Use while a neutral ghost filled interactive element is actively pressed. */
+  --semantic-color-background-radio-active: var(--semantic-color-background-fill-ghost-neutral-active);
+  /* Use when a neutral ghost filled interactive element is hovered. */
+  --semantic-color-background-radio-hover: var(--semantic-color-background-fill-ghost-neutral-hover);
+  /* Use for selected controls and progress indicators that require a distinct accent fill. */
+  --semantic-color-background-radio-selected: var(--semantic-color-background-fill-selected);
+  /* Use while a selected accent-filled interactive element is actively pressed. */
+  --semantic-color-background-radio-selected-active: var(--semantic-color-background-fill-selected-active);
+  /* Use when a selected accent-filled interactive element is hovered. */
+  --semantic-color-background-radio-selected-hover: var(--semantic-color-background-fill-selected-hover);
+  /* Use for placeholders that stand in for content while it loads, on canvas and surfaces. Do not use for empty or disabled states. */
+  --semantic-color-background-skeleton: var(--primitive-color-graphite-700);
+  /* Use for selected controls and progress indicators that require a distinct accent fill. */
+  --semantic-color-background-slider-progress: var(--semantic-color-background-fill-selected);
+  /* Use while a selected accent-filled interactive element is actively pressed. */
+  --semantic-color-background-slider-progress-active: var(--semantic-color-background-fill-selected-active);
+  /* Use when a selected accent-filled interactive element is hovered. */
+  --semantic-color-background-slider-progress-hover: var(--semantic-color-background-fill-selected-hover);
+  /* Use for lower-prominence filled elements such as secondary buttons, neutral chips, or subtle selected states. */
+  --semantic-color-background-slider-track: var(--semantic-color-background-fill-secondary);
+  /* Use while a neutral lower-prominence filled interactive element is actively pressed. */
+  --semantic-color-background-slider-track-active: var(--semantic-color-background-fill-secondary-active);
+  /* Use for markers at the ends of a slider track. */
+  --semantic-color-background-slider-track-endstop: var(--semantic-color-border-primary);
+  /* Use when a neutral lower-prominence filled interactive element is hovered. */
+  --semantic-color-background-slider-track-hover: var(--semantic-color-background-fill-secondary-hover);
+  /* Use for standard structural containers such as cards, panels, and content sections. */
+  --semantic-color-background-surface: var(--primitive-color-graphite-800);
+  /* Use for the switch track when it is off. */
+  --semantic-color-background-switch: var(--primitive-color-graphite-400);
+  /* Use for the movable knob inside a switch track. */
+  --semantic-color-background-switch-knob: var(--primitive-color-black);
+  /* Use for selected controls and progress indicators that require a distinct accent fill. */
+  --semantic-color-background-switch-selected: var(--semantic-color-background-fill-selected);
+  /* Use for boundaries around elements that communicate neutral information or guidance. */
+  --semantic-color-border-information: var(--primitive-color-cerulian-blue-400);
+  /* Use for boundaries around elements that communicate an error, unfavorable outcome, or negative consequence. */
+  --semantic-color-border-negative: var(--primitive-color-coral-red-400);
+  /* Use for boundaries around elements that communicate success, a favorable outcome, or positive confirmation. */
+  --semantic-color-border-positive: var(--primitive-color-turquoise-green-400);
+  /* Use for default boundaries and dividers that require clear visual separation. */
+  --semantic-color-border-primary: var(--primitive-color-graphite-400);
+  /* Use for subtle decorative boundaries and dividers. Do not use when the boundary is the only visual cue identifying a control. */
+  --semantic-color-border-secondary: var(--primitive-color-graphite-700);
+  /* Use for boundaries around elements that warn about a potential issue requiring attention. */
+  --semantic-color-border-warning: var(--primitive-color-cream-yellow-400);
+  /* Use for the default visible keyboard-focus indicator around an interactive element. */
+  --semantic-color-focus-ring: var(--primitive-color-cerulian-blue-400);
+  /* Use for the visible keyboard-focus indicator around an element in a negative or error state. */
+  --semantic-color-focus-ring-negative: var(--primitive-color-coral-red-400);
+  /* Use for the visible keyboard-focus indicator around an element in a positive or success state. */
+  --semantic-color-focus-ring-positive: var(--primitive-color-turquoise-green-400);
+  /* Use for the visible keyboard-focus indicator around an element in a warning state. */
+  --semantic-color-focus-ring-warning: var(--primitive-color-cream-yellow-400);
+  /* Use for the visible indicator inside a selected checkbox. */
+  --semantic-color-icon-checkbox-indicator: var(--semantic-color-icon-on-selected-fill);
+  /* Use for icons that communicate neutral information or guidance. */
+  --semantic-color-icon-information: var(--semantic-color-text-information);
+  /* Use for icons that accompany interactive text links. */
+  --semantic-color-icon-link: var(--semantic-color-text-link);
+  /* Use for icons that communicate an error, unfavorable outcome, or negative consequence. */
+  --semantic-color-icon-negative: var(--semantic-color-text-negative);
+  /* Use for icons placed on primary fills such as prominent filled buttons, chips, or badges. */
+  --semantic-color-icon-on-primary-fill: var(--semantic-color-text-on-primary-fill);
+  /* Use for icons placed on secondary fills that have lower visual prominence than primary fills. */
+  --semantic-color-icon-on-secondary-fill: var(--semantic-color-text-on-secondary-fill);
+  /* Use for icons placed on secondary fills that communicate neutral information or guidance. */
+  --semantic-color-icon-on-secondary-fill-information: var(--semantic-color-text-on-secondary-fill-information);
+  /* Use for icons placed on secondary fills that communicate an error, unfavorable outcome, or negative consequence. */
+  --semantic-color-icon-on-secondary-fill-negative: var(--semantic-color-text-on-secondary-fill-negative);
+  /* Use for icons placed on secondary fills that communicate success, a favorable outcome, or positive confirmation. */
+  --semantic-color-icon-on-secondary-fill-positive: var(--semantic-color-text-on-secondary-fill-positive);
+  /* Use for icons placed on secondary fills that warn about a potential issue requiring attention. */
+  --semantic-color-icon-on-secondary-fill-warning: var(--semantic-color-text-on-secondary-fill-warning);
+  /* Use for icons and indicators placed on selected accent fills. */
+  --semantic-color-icon-on-selected-fill: var(--primitive-color-black);
+  /* Use for icons that communicate success, a favorable outcome, or positive confirmation. */
+  --semantic-color-icon-positive: var(--semantic-color-text-positive);
+  /* Use for default interface icons requiring the strongest standard icon emphasis. */
+  --semantic-color-icon-primary: var(--semantic-color-text-primary);
+  /* Use for icons and indicators placed on selected accent fills. */
+  --semantic-color-icon-radio-indicator: var(--semantic-color-icon-on-selected-fill);
+  /* Use for supporting icons that should be less prominent than primary icons. */
+  --semantic-color-icon-secondary: var(--semantic-color-text-secondary);
+  /* Use for icons that warn about a potential issue requiring attention. */
+  --semantic-color-icon-warning: var(--semantic-color-text-warning);
+  /* Use for the Earendil symbol. */
+  --semantic-color-logo-earendil: var(--primitive-color-white);
+  /* Use for every shape of a monochrome logo. */
+  --semantic-color-logo-monochrome: var(--primitive-color-white);
+  /* First product symbol color (blue). */
+  --semantic-color-logo-symbol-1: var(--primitive-color-cerulian-blue);
+  /* Second product symbol color (coral). */
+  --semantic-color-logo-symbol-2: var(--primitive-color-coral-red);
+  /* Third product symbol color (yellow). */
+  --semantic-color-logo-symbol-3: var(--primitive-color-cream-yellow);
+  /* Fourth product symbol color (light blue). */
+  --semantic-color-logo-symbol-4: var(--primitive-color-calamine-blue);
+  /* Use for logo wordmarks. */
+  --semantic-color-logo-wordmark: var(--primitive-color-white);
+  /* Use for plain source code text that no syntax role colors. */
+  --semantic-color-text-code: var(--primitive-color-graphite-200);
+  /* Use for code comments. Muted relative to plain code text. */
+  --semantic-color-text-code-comment: var(--primitive-color-graphite-300);
+  /* Use for function and method names in code. */
+  --semantic-color-text-code-function: var(--primitive-color-cream-yellow-300);
+  /* Use for language keywords and tag names in code. */
+  --semantic-color-text-code-keyword: var(--primitive-color-cerulian-blue-300);
+  /* Use for numbers and language literals such as true, false, and null in code. */
+  --semantic-color-text-code-number: var(--primitive-color-turquoise-green-300);
+  /* Use for code punctuation and operators. Muted relative to plain code text. */
+  --semantic-color-text-code-punctuation: var(--primitive-color-graphite-300);
+  /* Use for strings and regular expressions in code. */
+  --semantic-color-text-code-string: var(--primitive-color-coral-red-300);
+  /* Use for types, classes, and built-ins in code. */
+  --semantic-color-text-code-type: var(--primitive-color-amethyst-violet-300);
+  /* Use for variables, parameters, properties, and attribute names in code. */
+  --semantic-color-text-code-variable: var(--primitive-color-calamine-blue-300);
+  /* Use for text that communicates neutral information or guidance. */
+  --semantic-color-text-information: var(--primitive-color-cerulian-blue-300);
+  /* Use for interactive text links. */
+  --semantic-color-text-link: var(--primitive-color-cerulian-blue-300);
+  /* Use for text that communicates an error, unfavorable outcome, or negative consequence. */
+  --semantic-color-text-negative: var(--primitive-color-coral-red-300);
+  /* Use for text placed on primary fills such as prominent filled buttons, chips, or badges. */
+  --semantic-color-text-on-primary-fill: var(--primitive-color-black);
+  /* Use for text placed on secondary fills that have lower visual prominence than primary fills. */
+  --semantic-color-text-on-secondary-fill: var(--primitive-color-graphite-200);
+  /* Use for text placed on secondary fills that communicate neutral information or guidance. */
+  --semantic-color-text-on-secondary-fill-information: var(--primitive-color-cerulian-blue-200);
+  /* Use for text placed on secondary fills that communicate an error, unfavorable outcome, or negative consequence. */
+  --semantic-color-text-on-secondary-fill-negative: var(--primitive-color-coral-red-200);
+  /* Use for text placed on secondary fills that communicate success, a favorable outcome, or positive confirmation. */
+  --semantic-color-text-on-secondary-fill-positive: var(--primitive-color-turquoise-green-200);
+  /* Use for text placed on secondary fills that warn about a potential issue requiring attention. */
+  --semantic-color-text-on-secondary-fill-warning: var(--primitive-color-cream-yellow-200);
+  /* Use for text that communicates success, a favorable outcome, or positive confirmation. */
+  --semantic-color-text-positive: var(--primitive-color-turquoise-green-300);
+  /* Use for default body copy and interface labels requiring the strongest standard text emphasis. */
+  --semantic-color-text-primary: var(--primitive-color-white);
+  /* Use for supporting text and metadata that should be less prominent than primary text. */
+  --semantic-color-text-secondary: var(--primitive-color-graphite-300);
+  /* Use for text that warns about a potential issue requiring attention. */
+  --semantic-color-text-warning: var(--primitive-color-cream-yellow-300);
+}
+
+[data-text-context="ui"] {
+  /* Use for default running text in components that adapt to their context, such as paragraphs, lists, and links. Resolves to the UI style in interfaces and to the prose style inside long-form content. */
+  --semantic-typography-primary: var(--semantic-typography-primary-font-weight) var(--semantic-typography-primary-font-size)/var(--semantic-typography-primary-line-height) var(--semantic-typography-primary-font-family);
+  /* Use for default running text in components that adapt to their context, such as paragraphs, lists, and links. Resolves to the UI style in interfaces and to the prose style inside long-form content. */
+  --semantic-typography-primary-font-family: var(--semantic-typography-ui-primary-font-family);
+  /* Use for default running text in components that adapt to their context, such as paragraphs, lists, and links. Resolves to the UI style in interfaces and to the prose style inside long-form content. */
+  --semantic-typography-primary-font-size: var(--semantic-typography-ui-primary-font-size);
+  /* Use for default running text in components that adapt to their context, such as paragraphs, lists, and links. Resolves to the UI style in interfaces and to the prose style inside long-form content. */
+  --semantic-typography-primary-font-weight: var(--semantic-typography-ui-primary-font-weight);
+  /* Use for default running text in components that adapt to their context, such as paragraphs, lists, and links. Resolves to the UI style in interfaces and to the prose style inside long-form content. */
+  --semantic-typography-primary-letter-spacing: var(--semantic-typography-ui-primary-letter-spacing);
+  /* Use for default running text in components that adapt to their context, such as paragraphs, lists, and links. Resolves to the UI style in interfaces and to the prose style inside long-form content. */
+  --semantic-typography-primary-line-height: var(--semantic-typography-ui-primary-line-height);
+  /* Use for supporting running text in components that adapt to their context. Resolves to the secondary UI style in interfaces and to the secondary prose style inside long-form content. */
+  --semantic-typography-secondary: var(--semantic-typography-secondary-font-weight) var(--semantic-typography-secondary-font-size)/var(--semantic-typography-secondary-line-height) var(--semantic-typography-secondary-font-family);
+  /* Use for supporting running text in components that adapt to their context. Resolves to the secondary UI style in interfaces and to the secondary prose style inside long-form content. */
+  --semantic-typography-secondary-font-family: var(--semantic-typography-ui-secondary-font-family);
+  /* Use for supporting running text in components that adapt to their context. Resolves to the secondary UI style in interfaces and to the secondary prose style inside long-form content. */
+  --semantic-typography-secondary-font-size: var(--semantic-typography-ui-secondary-font-size);
+  /* Use for supporting running text in components that adapt to their context. Resolves to the secondary UI style in interfaces and to the secondary prose style inside long-form content. */
+  --semantic-typography-secondary-font-weight: var(--semantic-typography-ui-secondary-font-weight);
+  /* Use for supporting running text in components that adapt to their context. Resolves to the secondary UI style in interfaces and to the secondary prose style inside long-form content. */
+  --semantic-typography-secondary-letter-spacing: var(--semantic-typography-ui-secondary-letter-spacing);
+  /* Use for supporting running text in components that adapt to their context. Resolves to the secondary UI style in interfaces and to the secondary prose style inside long-form content. */
+  --semantic-typography-secondary-line-height: var(--semantic-typography-ui-secondary-line-height);
+}
+
+[data-text-context="prose"] {
+  /* Use for default running text in components that adapt to their context, such as paragraphs, lists, and links. Resolves to the UI style in interfaces and to the prose style inside long-form content. */
+  --semantic-typography-primary: var(--semantic-typography-primary-font-weight) var(--semantic-typography-primary-font-size)/var(--semantic-typography-primary-line-height) var(--semantic-typography-primary-font-family);
+  /* Use for default running text in components that adapt to their context, such as paragraphs, lists, and links. Resolves to the UI style in interfaces and to the prose style inside long-form content. */
+  --semantic-typography-primary-font-family: var(--semantic-typography-prose-primary-font-family);
+  /* Use for default running text in components that adapt to their context, such as paragraphs, lists, and links. Resolves to the UI style in interfaces and to the prose style inside long-form content. */
+  --semantic-typography-primary-font-size: var(--semantic-typography-prose-primary-font-size);
+  /* Use for default running text in components that adapt to their context, such as paragraphs, lists, and links. Resolves to the UI style in interfaces and to the prose style inside long-form content. */
+  --semantic-typography-primary-font-weight: var(--semantic-typography-prose-primary-font-weight);
+  /* Use for default running text in components that adapt to their context, such as paragraphs, lists, and links. Resolves to the UI style in interfaces and to the prose style inside long-form content. */
+  --semantic-typography-primary-letter-spacing: var(--semantic-typography-prose-primary-letter-spacing);
+  /* Use for default running text in components that adapt to their context, such as paragraphs, lists, and links. Resolves to the UI style in interfaces and to the prose style inside long-form content. */
+  --semantic-typography-primary-line-height: var(--semantic-typography-prose-primary-line-height);
+  /* Use for supporting running text in components that adapt to their context. Resolves to the secondary UI style in interfaces and to the secondary prose style inside long-form content. */
+  --semantic-typography-secondary: var(--semantic-typography-secondary-font-weight) var(--semantic-typography-secondary-font-size)/var(--semantic-typography-secondary-line-height) var(--semantic-typography-secondary-font-family);
+  /* Use for supporting running text in components that adapt to their context. Resolves to the secondary UI style in interfaces and to the secondary prose style inside long-form content. */
+  --semantic-typography-secondary-font-family: var(--semantic-typography-prose-secondary-font-family);
+  /* Use for supporting running text in components that adapt to their context. Resolves to the secondary UI style in interfaces and to the secondary prose style inside long-form content. */
+  --semantic-typography-secondary-font-size: var(--semantic-typography-prose-secondary-font-size);
+  /* Use for supporting running text in components that adapt to their context. Resolves to the secondary UI style in interfaces and to the secondary prose style inside long-form content. */
+  --semantic-typography-secondary-font-weight: var(--semantic-typography-prose-secondary-font-weight);
+  /* Use for supporting running text in components that adapt to their context. Resolves to the secondary UI style in interfaces and to the secondary prose style inside long-form content. */
+  --semantic-typography-secondary-letter-spacing: var(--semantic-typography-prose-secondary-letter-spacing);
+  /* Use for supporting running text in components that adapt to their context. Resolves to the secondary UI style in interfaces and to the secondary prose style inside long-form content. */
+  --semantic-typography-secondary-line-height: var(--semantic-typography-prose-secondary-line-height);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    /* Instant when the reader prefers reduced motion. Use when content expands or collapses, for chevrons that turn with it, and for menu panels that slide in and out. */
+    --semantic-transition-movement-disclosure: var(--semantic-transition-movement-disclosure-duration) var(--semantic-transition-movement-disclosure-delay) var(--semantic-transition-movement-disclosure-timing-function);
+    /* Instant when the reader prefers reduced motion. Use when content expands or collapses, for chevrons that turn with it, and for menu panels that slide in and out. */
+    --semantic-transition-movement-disclosure-delay: var(--primitive-duration-0);
+    /* Instant when the reader prefers reduced motion. Use when content expands or collapses, for chevrons that turn with it, and for menu panels that slide in and out. */
+    --semantic-transition-movement-disclosure-duration: var(--primitive-duration-0);
+    /* Instant when the reader prefers reduced motion. Use when content expands or collapses, for chevrons that turn with it, and for menu panels that slide in and out. */
+    --semantic-transition-movement-disclosure-timing-function: var(--primitive-cubic-bezier-ease-in-out-cubic);
+    /* Instant when the reader prefers reduced motion. Component token for a drawer opening and closing, and snapping back after a swipe. Fade its backdrop with `transition.fade`. */
+    --semantic-transition-movement-drawer: var(--semantic-transition-movement-drawer-duration) var(--semantic-transition-movement-drawer-delay) var(--semantic-transition-movement-drawer-timing-function);
+    /* Instant when the reader prefers reduced motion. Component token for a drawer opening and closing, and snapping back after a swipe. Fade its backdrop with `transition.fade`. */
+    --semantic-transition-movement-drawer-delay: var(--primitive-duration-0);
+    /* Instant when the reader prefers reduced motion. Component token for a drawer opening and closing, and snapping back after a swipe. Fade its backdrop with `transition.fade`. */
+    --semantic-transition-movement-drawer-duration: var(--primitive-duration-0);
+    /* Instant when the reader prefers reduced motion. Component token for a drawer opening and closing, and snapping back after a swipe. Fade its backdrop with `transition.fade`. */
+    --semantic-transition-movement-drawer-timing-function: var(--primitive-cubic-bezier-ease-out-quart);
+    /* Instant when the reader prefers reduced motion. Use when a selection indicator answering a click moves to a new position or size, such as a tab indicator or a switch thumb. */
+    --semantic-transition-movement-indicator: var(--semantic-transition-movement-indicator-duration) var(--semantic-transition-movement-indicator-delay) var(--semantic-transition-movement-indicator-timing-function);
+    /* Instant when the reader prefers reduced motion. Use when a selection indicator answering a click moves to a new position or size, such as a tab indicator or a switch thumb. */
+    --semantic-transition-movement-indicator-delay: var(--primitive-duration-0);
+    /* Instant when the reader prefers reduced motion. Use when a selection indicator answering a click moves to a new position or size, such as a tab indicator or a switch thumb. */
+    --semantic-transition-movement-indicator-duration: var(--primitive-duration-0);
+    /* Instant when the reader prefers reduced motion. Use when a selection indicator answering a click moves to a new position or size, such as a tab indicator or a switch thumb. */
+    --semantic-transition-movement-indicator-timing-function: var(--primitive-cubic-bezier-ease-out-cubic);
+    /* Instant when the reader prefers reduced motion. Component token for the navigation menu popup moving and resizing between triggers, and for its entry scale. */
+    --semantic-transition-movement-navigation-menu: var(--semantic-transition-movement-navigation-menu-duration) var(--semantic-transition-movement-navigation-menu-delay) var(--semantic-transition-movement-navigation-menu-timing-function);
+    /* Instant when the reader prefers reduced motion. Component token for the navigation menu popup moving and resizing between triggers, and for its entry scale. */
+    --semantic-transition-movement-navigation-menu-delay: var(--primitive-duration-0);
+    /* Instant when the reader prefers reduced motion. Component token for the navigation menu popup moving and resizing between triggers, and for its entry scale. */
+    --semantic-transition-movement-navigation-menu-duration: var(--primitive-duration-0);
+    /* Instant when the reader prefers reduced motion. Component token for the navigation menu popup moving and resizing between triggers, and for its entry scale. */
+    --semantic-transition-movement-navigation-menu-timing-function: var(--primitive-cubic-bezier-ease-out-quint);
+    /* Instant when the reader prefers reduced motion. Use for the scale or slide of popups as they open and close, such as dropdowns, menus, popovers, tooltips, and modals. Fade their opacity with `transition.fade`. */
+    --semantic-transition-movement-popup: var(--semantic-transition-movement-popup-duration) var(--semantic-transition-movement-popup-delay) var(--semantic-transition-movement-popup-timing-function);
+    /* Instant when the reader prefers reduced motion. Use for the scale or slide of popups as they open and close, such as dropdowns, menus, popovers, tooltips, and modals. Fade their opacity with `transition.fade`. */
+    --semantic-transition-movement-popup-delay: var(--primitive-duration-0);
+    /* Instant when the reader prefers reduced motion. Use for the scale or slide of popups as they open and close, such as dropdowns, menus, popovers, tooltips, and modals. Fade their opacity with `transition.fade`. */
+    --semantic-transition-movement-popup-duration: var(--primitive-duration-0);
+    /* Instant when the reader prefers reduced motion. Use for the scale or slide of popups as they open and close, such as dropdowns, menus, popovers, tooltips, and modals. Fade their opacity with `transition.fade`. */
+    --semantic-transition-movement-popup-timing-function: var(--primitive-cubic-bezier-ease-out-cubic);
+    /* Instant when the reader prefers reduced motion. Component token for the table of contents indicator following the reading position. Overshoots slightly before it settles. */
+    --semantic-transition-movement-table-of-contents-indicator: var(--semantic-transition-movement-table-of-contents-indicator-duration) var(--semantic-transition-movement-table-of-contents-indicator-delay) var(--semantic-transition-movement-table-of-contents-indicator-timing-function);
+    /* Instant when the reader prefers reduced motion. Component token for the table of contents indicator following the reading position. Overshoots slightly before it settles. */
+    --semantic-transition-movement-table-of-contents-indicator-delay: var(--primitive-duration-0);
+    /* Instant when the reader prefers reduced motion. Component token for the table of contents indicator following the reading position. Overshoots slightly before it settles. */
+    --semantic-transition-movement-table-of-contents-indicator-duration: var(--primitive-duration-0);
+    /* Instant when the reader prefers reduced motion. Component token for the table of contents indicator following the reading position. Overshoots slightly before it settles. */
+    --semantic-transition-movement-table-of-contents-indicator-timing-function: var(--primitive-cubic-bezier-ease-out-back);
+  }
+}

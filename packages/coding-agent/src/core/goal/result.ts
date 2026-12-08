@@ -6,7 +6,7 @@
 /** Custom message type the goal's transcript lines (kickoff, verdicts, check-ins) carry. */
 export const GOAL_MESSAGE = "goal";
 
-export type GoalResultState = "met" | "impossible" | "budget" | "paused";
+type GoalResultState = "met" | "impossible" | "budget" | "paused";
 
 export interface GoalResult {
 	state: GoalResultState;
@@ -14,16 +14,8 @@ export interface GoalResult {
 	iterations: number;
 }
 
-export const GOAL_IMPOSSIBLE_EXIT_CODE = 3;
-export const GOAL_BUDGET_EXIT_CODE = 6;
-
-/** The shape of the goal extension's message details that this reads (`GoalMessageDetails` in `goal-ui.ts`). */
-interface GoalDetails {
-	kind: string;
-	cause?: "impossible" | "budget";
-	turn?: number;
-	summary?: { iterations: number };
-}
+const GOAL_IMPOSSIBLE_EXIT_CODE = 3;
+const GOAL_BUDGET_EXIT_CODE = 6;
 
 interface TranscriptMessage {
 	role: string;
@@ -31,26 +23,46 @@ interface TranscriptMessage {
 	details?: unknown;
 }
 
+function readFiniteNumber(value: unknown): number | undefined {
+	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function readSummaryIterations(details: Record<string, unknown>): number {
+	const summary = details.summary;
+	if (typeof summary !== "object" || summary === null || !("iterations" in summary)) return 0;
+	return readFiniteNumber(summary.iterations) ?? 0;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+	return typeof value === "object" && value !== null && !Array.isArray(value)
+		? (value as Record<string, unknown>)
+		: undefined;
+}
+
 /** The last goal outcome in `messages`; undefined when no goal was set or it was cleared. */
 export function goalResultFromMessages(messages: readonly TranscriptMessage[]): GoalResult | undefined {
 	let result: GoalResult | undefined;
 	for (const message of messages) {
 		if (message.role !== "custom" || message.customType !== GOAL_MESSAGE) continue;
-		const details = message.details as GoalDetails | undefined;
-		switch (details?.kind) {
+		const details = asRecord(message.details);
+		const kind = typeof details?.kind === "string" ? details.kind : undefined;
+		if (!details || !kind) continue;
+		switch (kind) {
 			case "set":
 				result = { state: "paused", iterations: 0 };
 				break;
 			case "not_met":
-				if (result?.state === "paused") result = { state: "paused", iterations: details.turn ?? result.iterations };
+				if (result?.state === "paused") {
+					result = { state: "paused", iterations: readFiniteNumber(details.turn) ?? result.iterations };
+				}
 				break;
 			case "achieved":
-				result = { state: "met", iterations: details.summary?.iterations ?? 0 };
+				result = { state: "met", iterations: readSummaryIterations(details) };
 				break;
 			case "failed":
 				result = {
 					state: details.cause === "budget" ? "budget" : "impossible",
-					iterations: details.summary?.iterations ?? 0,
+					iterations: readSummaryIterations(details),
 				};
 				break;
 			case "cleared":

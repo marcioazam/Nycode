@@ -20,10 +20,10 @@ import {
 	type TerminalOwner,
 } from "../environments/contract.terminal-host.server.ts";
 import { givesTo } from "../things/contract.server.ts";
-import { serveThing } from "../things/serve.ts";
+import { serveThing } from "../things/kind/serve.ts";
 import { QUIET, SOCKET_PATH, TerminalsKind } from "./kind.ts";
 import { messages } from "./messages.ts";
-import { serveSocket } from "./socket.ts";
+import { serveSocket } from "./socket/socket.ts";
 
 /** How many terminals one workspace has open at most. */
 const MAX_TERMINALS = 20;

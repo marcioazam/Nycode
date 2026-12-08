@@ -152,7 +152,7 @@ export default defineFacet((host) => {
 									title: sender.title,
 									requestId,
 									message,
-									followUp,
+									...(followUp === undefined ? {} : { followUp }),
 								},
 								ctx,
 							),

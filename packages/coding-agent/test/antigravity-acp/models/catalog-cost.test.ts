@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-
 import {
 	costRatesFor,
 	FALLBACK_MODELS,
@@ -8,6 +7,7 @@ import {
 	splitEffortSuffix,
 } from "../../../src/extensions/antigravity-acp/models.ts";
 import { usageFromPrompt } from "../../../src/extensions/antigravity-acp/stream/usage.ts";
+import { must } from "../must.ts";
 
 describe("costRatesFor", () => {
 	it("matches models.dev catalog rates for the flash family, including effort-qualified ids", () => {
@@ -59,7 +59,10 @@ describe("costRatesFor", () => {
 
 describe("usageFromPrompt cost accounting", () => {
 	it("prices the turn from the model's catalog rates", () => {
-		const flash = FALLBACK_MODELS.find((model) => model.id === "gemini-3.8-flash")!;
+		const flash = must(
+			FALLBACK_MODELS.find((model) => model.id === "gemini-3.8-flash"),
+			"gemini-3.8-flash fallback",
+		);
 		const usage = usageFromPrompt(
 			{ stopReason: "end_turn", usage: { inputTokens: 1_000_000, outputTokens: 1000, totalTokens: 1_001_000 } },
 			flash,
@@ -74,7 +77,10 @@ describe("usageFromPrompt cost accounting", () => {
 		["net", 1_500_000, 1_000_000],
 		["legacy gross", 1_000_000, 500_000],
 	] as const)("prices cache reads at the discounted rate for %s input", (_format, totalTokens, expectedInput) => {
-		const flash = FALLBACK_MODELS.find((model) => model.id === "gemini-3.8-flash")!;
+		const flash = must(
+			FALLBACK_MODELS.find((model) => model.id === "gemini-3.8-flash"),
+			"gemini-3.8-flash fallback",
+		);
 		const usage = usageFromPrompt(
 			{
 				stopReason: "end_turn",
@@ -123,8 +129,14 @@ describe("xhigh tier handling", () => {
 	});
 
 	it("resolves xhigh to the xhigh id when present and clamps to high otherwise", () => {
-		const hydrogen = FALLBACK_MODELS.find((model) => model.id === "gemini-4-hydrogen")!;
-		const argon = FALLBACK_MODELS.find((model) => model.id === "gemini-4-argon")!;
+		const hydrogen = must(
+			FALLBACK_MODELS.find((model) => model.id === "gemini-4-hydrogen"),
+			"gemini-4-hydrogen fallback",
+		);
+		const argon = must(
+			FALLBACK_MODELS.find((model) => model.id === "gemini-4-argon"),
+			"gemini-4-argon fallback",
+		);
 		expect(resolveAcpModelId(hydrogen, "xhigh")).toBe("gemini-4-hydrogen-xhigh");
 		expect(resolveAcpModelId(argon, "xhigh")).toBe("gemini-4-argon-high");
 		expect(resolveAcpModelId(argon, "high")).toBe("gemini-4-argon-high");

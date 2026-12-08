@@ -19,9 +19,9 @@ import { OneThing } from "../../things/contract.server.ts";
 import type { HarnessContribution, HarnessExtension, HarnessLocation } from "../../things/contract.worker.ts";
 import { BY, type KindServer, kindServer, refused } from "../../things/test/kind-server.ts";
 import { MACHINE_KIND } from "../contract.ts";
-import { type Machine, MachineKind } from "../kind.ts";
+import { type Machine, MachineKind } from "../machine/kind.ts";
+import { MachinesStore } from "../machine/store.ts";
 import environmentsServer from "../server.ts";
-import { MachinesStore } from "../store.ts";
 import { fakeMachine, fakeType } from "./fake-machine.ts";
 import { seeded } from "./seeded.ts";
 

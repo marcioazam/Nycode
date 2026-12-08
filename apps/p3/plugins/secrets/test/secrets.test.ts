@@ -21,7 +21,7 @@ import {
 import { ServerRuntime } from "@nycode/p3/v1/server";
 import { FILE_VAULT, MAX_SECRET_VALUE_BYTES, Secrets, withSecret } from "../contract.server.ts";
 import secretsServer from "../server.ts";
-import { type SecretVaultAvailability, type SecretVaultBackend, SecretVaultBackends } from "../vaults.ts";
+import { type SecretVaultAvailability, type SecretVaultBackend, SecretVaultBackends } from "../vault/vaults.ts";
 
 const OWNER = "thing:owner";
 const OTHER_OWNER = "thing:other";
