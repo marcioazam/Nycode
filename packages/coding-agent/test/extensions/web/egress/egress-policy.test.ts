@@ -1,9 +1,9 @@
 // web.allowedDomains / web.blockedDomains egress policy for web_fetch and web_search (port of #537 C05).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ExtensionAPI, ExtensionToolContext, ToolDefinition } from "../../../src/core/extensions/types.ts";
-import { checkWebEgress, domainMatches, resolveWebEgressPolicy } from "../../../src/extensions/web/egress-policy.ts";
-import webExtension from "../../../src/extensions/web/index.ts";
-import { filterByDomain } from "../../../src/extensions/web/search-providers.ts";
+import type { ExtensionAPI, ExtensionToolContext, ToolDefinition } from "../../../../src/core/extensions/types.ts";
+import { checkWebEgress, domainMatches, resolveWebEgressPolicy } from "../../../../src/extensions/web/egress-policy.ts";
+import webExtension from "../../../../src/extensions/web/index.ts";
+import { filterByDomain } from "../../../../src/extensions/web/search-providers.ts";
 
 beforeEach(() => vi.stubEnv("NYCODE_OFFLINE", ""));
 afterEach(() => vi.unstubAllEnvs());
