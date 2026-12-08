@@ -99,6 +99,10 @@
       "$ref": "#/$defs/KeybindingValue",
       "description": "Undo"
     },
+    "tui.editor.insertSpace": {
+      "$ref": "#/$defs/KeybindingValue",
+      "description": "Insert a regular space"
+    },
     "tui.input.newLine": {
       "$ref": "#/$defs/KeybindingValue",
       "description": "Insert newline"
@@ -354,6 +358,18 @@
     "app.models.toggleProvider": {
       "$ref": "#/$defs/KeybindingValue",
       "description": "Toggle all models for provider"
+    },
+    "app.extensionDialog.up": {
+      "$ref": "#/$defs/KeybindingValue",
+      "description": "Extension dialog: move selection up (in addition to tui.select.up)"
+    },
+    "app.extensionDialog.down": {
+      "$ref": "#/$defs/KeybindingValue",
+      "description": "Extension dialog: move selection down (in addition to tui.select.down)"
+    },
+    "app.extensionDialog.confirm": {
+      "$ref": "#/$defs/KeybindingValue",
+      "description": "Extension dialog: confirm (in addition to tui.select.confirm)"
     },
     "app.models.reorderUp": {
       "$ref": "#/$defs/KeybindingValue",

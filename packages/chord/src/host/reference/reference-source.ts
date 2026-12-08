@@ -89,7 +89,7 @@ export class ReferenceSource extends Source implements Dependent {
 	#passed: Set<Subscriber> | undefined;
 	/** What its watches had at a re-bind (`Shown`), until the re-bind's frame. */
 	#framed: { readonly shown: Shown } | undefined;
-	/** What its watches were given last, while one is subscribed; the first subscriber resets it (`subscribe`). */
+	/** What its watches were given last, while one is subscribed; the first subscriber sets it, the last clears it. */
 	#delivered: Shown = NOTHING;
 	/** Its passive copy of the bound member's frames, made only while it has subscribers (`#track`). */
 	#tracker: Subscriber | undefined;
@@ -282,6 +282,8 @@ export class ReferenceSource extends Source implements Dependent {
 			state.source.unsubscribe(subscriber);
 			if (this.#passed.size === 0) state.source.unsubscribe(this.#track());
 		}
+		// Unwatched, it keeps no frame: the last one would retain what it held (rows, objects) past a pause.
+		if (this.#passed.size === 0) this.#delivered = NOTHING;
 		this.unfollow();
 	}
 
@@ -486,7 +488,7 @@ export class ReferenceSource extends Source implements Dependent {
 
 	/** A call of its own (a move's frame, a failure) to its watches and subscribers. */
 	#call(call: WatchCall<JsonValue>, context: Context): void {
-		this.#delivered = call.kind === "value" ? call.value : TOLD;
+		if (this.watched) this.#delivered = call.kind === "value" ? call.value : TOLD;
 		if (this.#passed !== undefined) for (const subscriber of this.#passed) subscriber.advance(call, context);
 	}
 
