@@ -89,6 +89,10 @@ export class ReferenceSource extends Source implements Dependent {
 	#passed: Set<Subscriber> | undefined;
 	/** What its watches had at a re-bind (`Shown`), until the re-bind's frame. */
 	#framed: { readonly shown: Shown } | undefined;
+	/** What its watches were given last, while one is subscribed; the first subscriber resets it (`subscribe`). */
+	#delivered: Shown = NOTHING;
+	/** Its passive copy of the bound member's frames, made only while it has subscribers (`#track`). */
+	#tracker: Subscriber | undefined;
 	/** Its reference: what a read throws while it never had a value (its failure, `not_ready`, or `released`). */
 	readonly #owner: SourceOwner;
 	/**
@@ -258,9 +262,15 @@ export class ReferenceSource extends Source implements Dependent {
 	override subscribe(subscriber: Subscriber): void {
 		this.#passed ??= new Set();
 		if (this.#passed.has(subscriber)) return;
+		const first = this.#passed.size === 0;
 		this.#passed.add(subscriber);
+		if (first) this.#delivered = this.#shown();
 		const state = this.#state;
-		if (state.kind === "bound" && state.source instanceof Source) state.source.subscribe(subscriber);
+		if (state.kind === "bound" && state.source instanceof Source) {
+			// This source listens with its subscribers only to know what the last frame they were given was.
+			if (first) state.source.subscribe(this.#track());
+			state.source.subscribe(subscriber);
+		}
 		this.follow();
 	}
 
@@ -268,8 +278,23 @@ export class ReferenceSource extends Source implements Dependent {
 	override unsubscribe(subscriber: Subscriber): void {
 		if (this.#passed?.delete(subscriber) !== true) return;
 		const state = this.#state;
-		if (state.kind === "bound" && state.source instanceof Source) state.source.unsubscribe(subscriber);
+		if (state.kind === "bound" && state.source instanceof Source) {
+			state.source.unsubscribe(subscriber);
+			if (this.#passed.size === 0) state.source.unsubscribe(this.#track());
+		}
 		this.unfollow();
+	}
+
+	/** Its subscriber of the bound member that only records what the members' frames delivered. */
+	#track(): Subscriber {
+		this.#tracker ??= {
+			advance: (call) => {
+				this.#delivered = call.kind === "value" ? call.value : TOLD;
+			},
+			end: () => {},
+			endAfterDelivery: () => {},
+		};
+		return this.#tracker;
 	}
 
 	/** The bound member changed: its dependents are marked (its frames reach the subscribers directly). */
@@ -316,7 +341,7 @@ export class ReferenceSource extends Source implements Dependent {
 		const state = this.#state;
 		if (state.kind === "ended" || (state.kind === "bound" && state.source === source)) return;
 		this.#leave();
-		if (this.watched) this.#framed = { shown: this.#shown() };
+		if (this.watched) this.#framed = { shown: this.#delivered };
 		this.#state = { kind: "bound", source };
 		this.#hook(source);
 		// Marks the derives downstream: a failed one recomputes too (self-healing).
@@ -461,6 +486,7 @@ export class ReferenceSource extends Source implements Dependent {
 
 	/** A call of its own (a move's frame, a failure) to its watches and subscribers. */
 	#call(call: WatchCall<JsonValue>, context: Context): void {
+		this.#delivered = call.kind === "value" ? call.value : TOLD;
 		if (this.#passed !== undefined) for (const subscriber of this.#passed) subscriber.advance(call, context);
 	}
 
@@ -485,6 +511,7 @@ export class ReferenceSource extends Source implements Dependent {
 	#hook(source: DeriveSource): void {
 		if (!(source instanceof Source)) return;
 		source.dependents.add(this);
+		if (this.watched) source.subscribe(this.#track());
 		if (this.#passed !== undefined) for (const subscriber of this.#passed) source.subscribe(subscriber);
 		if (this.followers > 0) source.follow();
 	}
@@ -496,6 +523,7 @@ export class ReferenceSource extends Source implements Dependent {
 		const { source } = state;
 		if (!(source instanceof Source)) return;
 		source.dependents.delete(this);
+		if (this.watched) source.unsubscribe(this.#track());
 		if (this.#passed !== undefined) for (const subscriber of this.#passed) source.unsubscribe(subscriber);
 		if (this.followers > 0) source.unfollow();
 	}

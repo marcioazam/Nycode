@@ -3,11 +3,14 @@
 // live; a commit of the store's owner publishes the diff in its batch; arguments may follow a value; a reader whose
 // read cannot run parks and heals; refused arguments break it; the mapping gets only the declared columns.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { arr, bool, int, local, method, obj, queries, str } from "../../../src/contracts/index.ts";
 import { ChordError } from "../../../src/data/index.ts";
 import { createHost, defineFacet, type FacetHost, type HostError, type StoreSelf } from "../../../src/host/index.ts";
+import { NamedQueryHandle, type QueryIdentity, type ResolvedQuery } from "../../../src/host/queries/named-query.ts";
+import { GivenQuery } from "../../../src/host/queries/query-reader.ts";
+import { Batch } from "../../../src/state/internal.ts";
 import { eq } from "../../../src/store/expression/expression.ts";
 import { LiveQuery } from "../../../src/store/queries/live-query.ts";
 import { query } from "../../../src/store/queries/query.ts";
@@ -624,5 +627,40 @@ describe("memory", () => {
 		await host.close(context);
 		await store.close(context);
 		await expectCollected(...mine);
+	});
+});
+
+/** A handle only for `GivenQuery`'s delivery timing: every change concerns it. */
+class TestHandle extends NamedQueryHandle {
+	readonly label = "test.query";
+
+	identity(): QueryIdentity {
+		return { provider: "test", member: undefined, name: "query" };
+	}
+
+	resolve(): ResolvedQuery {
+		return { kind: "failed", error: new Error("no query") };
+	}
+
+	follow(): void {}
+
+	unfollow(): void {}
+
+	concerns(): boolean {
+		return true;
+	}
+}
+
+describe("a given query's move callback", () => {
+	it("runs at the batch's flush, not inside the batch that moved it", () => {
+		const batch = new Batch(() => {}, undefined);
+		const given = new GivenQuery(new TestHandle(), { kind: "fixed", value: {} }, batch);
+		const moved = vi.fn();
+		given.follow({ moved, gone: () => {} });
+		batch.commit(() => {
+			given.queriesChanged({ kind: "instance" });
+			expect(moved).not.toHaveBeenCalled();
+		}, context);
+		expect(moved).toHaveBeenCalledTimes(1);
 	});
 });

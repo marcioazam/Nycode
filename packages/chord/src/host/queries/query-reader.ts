@@ -490,8 +490,14 @@ export class GivenQuery implements Given<NamedTarget>, Dependent, QueryFollower 
 	/** What its handle's reference reads changed: its reader reads again, or keeps its value, when it concerns it. */
 	queriesChanged(change: QueriesChange): void {
 		if (!this.handle.concerns(change)) return;
-		if (change.kind === "gone") this.#follower?.gone();
-		else this.#follower?.moved();
+		if (change.kind === "gone") {
+			this.#follower?.gone();
+		} else if (this.#batch.running) {
+			// A move inside a batch reaches the reader once the batch delivered its frames.
+			this.#batch.flushing(() => this.#follower?.moved());
+		} else {
+			this.#follower?.moved();
+		}
 	}
 
 	/** The arguments' source changed in the current batch: compared once the batch delivered (no compute here). */

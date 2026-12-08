@@ -12,9 +12,11 @@ import { allow, createHost, defineFacet, type Reference, type Self, type StoreSe
 import { ChordObject } from "../../../src/host/object/object.ts";
 import { resolveWatchable } from "../../../src/host/reference/reference/member-handles.ts";
 import { ReferenceSource } from "../../../src/host/reference/reference-source.ts";
+import type { JsonValue } from "../../../src/json.ts";
 import { Replica } from "../../../src/remote/consumer/replica.ts";
 import { constant } from "../../../src/state/index.ts";
-import { Batch, type Source, type Subscriber } from "../../../src/state/internal.ts";
+import { Batch, FramedSource, type Source, type Subscriber } from "../../../src/state/internal.ts";
+import type { WatchCall } from "../../../src/watch.ts";
 import { failLive, loaded, Server } from "../../support/hosts.ts";
 import { linked, transported } from "../../support/links.ts";
 import {
@@ -30,6 +32,17 @@ import {
 import { holdNextCommit, memoryStore } from "../../support/stores.ts";
 
 const attempted = instancesOf(ChordObject, "attempt");
+
+/** A framed member a reference-source test sets directly. */
+class Changing extends FramedSource {
+	constructor(batch: Batch) {
+		super(batch, { label: "changing", report: () => {} });
+	}
+
+	put(value: JsonValue): void {
+		this.set(value);
+	}
+}
 
 const List = defineDocument("list", { schema: obj({ items: arr(str()) }), version: 1, initial: () => ({ items: [] }) });
 const Store = local("app.store", {
@@ -326,6 +339,40 @@ describe("re-binding when a new attempt goes live", () => {
 		expect(shown.label.value).toBe("new");
 		expect(frames).toEqual([{ kind: "value", value: "new", ops: [["r", "new"]], retired: false }]);
 		await host.close(context);
+	});
+
+	it("diffs a move from the last delivered value, not a change the batch had not delivered", () => {
+		const batch = new Batch(() => {}, undefined);
+		const before = { x: 0, y: 0 };
+		const after = { x: 1, y: 2 };
+		const member = new Changing(batch);
+		const target = new Changing(batch);
+		const owner = { none: () => new ChordError({ code: "not_ready", message: "none" }) };
+		const source = new ReferenceSource(batch, owner);
+		batch.commit(() => {
+			member.put(before);
+			target.put(after);
+			source.bind(member);
+		}, context);
+		const calls: WatchCall<JsonValue>[] = [];
+		source.subscribe({
+			advance: (call) => void calls.push(call),
+			end: () => {},
+			endAfterDelivery: () => {},
+		});
+		batch.commit(() => {
+			member.put({ x: 1, y: 0 });
+			member.put({ x: 1, y: 1 });
+			source.bind(target);
+		}, context);
+		expect(calls).toHaveLength(1);
+		const [call] = calls;
+		if (call?.kind !== "value") throw new Error("no value call");
+		expect(call.value).toEqual(after);
+		expect(call.ops).toEqual([
+			["s", ["x"], 1],
+			["s", ["y"], 2],
+		]);
 	});
 });
 
