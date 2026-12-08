@@ -1,4 +1,5 @@
 import { backupCorruptFileOnceSync } from "../../../fs/atomic-write.ts";
+import { validateSettingsKeys } from "../settings-explain.ts";
 import type { Settings } from "../settings-schema.ts";
 import {
 	type SettingsError,
@@ -122,6 +123,14 @@ export class SettingsStore {
 		if (projectLoad.error) {
 			if (paths.project) backupCorruptFileOnceSync(paths.project);
 			this.recordError("project", projectLoad.error);
+		}
+		// Unknown keys warn (with a typo suggestion) and never block the load.
+		for (const scope of ["global", "project"] as const) {
+			const loaded = scope === "global" ? globalLoad : projectLoad;
+			if (loaded.error) continue;
+			for (const warning of validateSettingsKeys(loaded.settings as Record<string, unknown>, scope, paths[scope])) {
+				this.recordError(scope, new Error(warning.message));
+			}
 		}
 		this.settings = mergeEffectiveSettings(this.global, this.project);
 	}

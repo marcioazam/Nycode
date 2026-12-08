@@ -15,6 +15,7 @@ import { selectConfig } from "./cli/startup-tui/config-selector.ts";
 import { createProjectTrustContext } from "./cli/startup-tui/project-trust.ts";
 import {
 	APP_NAME,
+	CONFIG_DIR_NAME,
 	detectInstallMethod,
 	getAgentDir,
 	getConfiguredSelfUpdateArgv,
@@ -27,9 +28,11 @@ import { ModelRuntime } from "./core/models/model-runtime.ts";
 import { DefaultPackageManager } from "./core/resources/package-manager.ts";
 import { formatPackageInstallWarning, isBuiltinExtension } from "./core/resources/resource-loader/extension-loading.ts";
 import { DefaultResourceLoader } from "./core/resources/resource-loader.ts";
+import { explainSettings, formatSettingsExplain } from "./core/settings/settings-explain.ts";
 import { SettingsManager } from "./core/settings/settings-manager.ts";
 import { type AppMode, resolveProjectTrusted } from "./core/trust/project-trust.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust/trust-manager.ts";
+import { loadMcpConfig } from "./extensions/mcp/config.ts";
 import { isOfflineModeEnabled } from "./management-http/offline-mode.ts";
 import { RELEASES_URL } from "./management-http/version-check.ts";
 import { getActiveManagedInstallRoot, runManagedSelfUpdate } from "./self-update/managed-install.ts";
@@ -157,6 +160,10 @@ export async function handleConfigCommand(
 	const [command, ...rest] = args;
 	if (command !== "config") {
 		return false;
+	}
+
+	if (rest[0] === "explain") {
+		return explainConfigCommand(rest.slice(1), runtimeOptions);
 	}
 
 	if (rest.includes("-h") || rest.includes("--help")) {
@@ -513,4 +520,45 @@ export async function handlePackageCommand(
 		process.exitCode = 1;
 		return true;
 	}
+}
+
+/** `config explain [--json]`: read-only report of effective settings, their source, and config warnings. */
+async function explainConfigCommand(args: string[], runtimeOptions: PackageCommandRuntimeOptions): Promise<boolean> {
+	let asJson = false;
+	let projectTrustOverride: boolean | undefined;
+	for (const arg of args) {
+		if (arg === "-h" || arg === "--help") {
+			printConfigCommandHelp();
+			return true;
+		} else if (arg === "--json") {
+			asJson = true;
+		} else if (arg === "-a" || arg === "--approve") {
+			projectTrustOverride = true;
+		} else if (arg === "-na" || arg === "--no-approve") {
+			projectTrustOverride = false;
+		} else {
+			console.error(chalk.red(`Unknown option ${arg} for "config explain".`));
+			console.error(chalk.dim(`Usage: ${CONFIG_COMMAND_USAGE}`));
+			process.exitCode = 1;
+			return true;
+		}
+	}
+	const cwd = process.cwd();
+	const agentDir = getAgentDir();
+	const { settingsManager } = await createCommandSettingsManager({
+		cwd,
+		agentDir,
+		projectTrustOverride,
+		useSavedProjectTrustOnly: true,
+		extensionFactories: runtimeOptions.extensionFactories,
+	});
+	const mcp = loadMcpConfig({ agentDir, cwd, projectTrusted: settingsManager.isProjectTrusted() });
+	const report = explainSettings({
+		settingsManager,
+		globalPath: join(agentDir, "settings.json"),
+		projectPath: join(cwd, CONFIG_DIR_NAME, "settings.json"),
+		mcpDiagnostics: mcp.errors,
+	});
+	console.log(asJson ? JSON.stringify(report, null, 2) : formatSettingsExplain(report));
+	return true;
 }
