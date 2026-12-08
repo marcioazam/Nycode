@@ -1,6 +1,6 @@
 # Justificativas da fase 2, grupo c (`guard/ps/`, `guard/rules/`, `py-path`, `index-at`)
 
-Mutantes vivos dos operadores do escopo nas medições finais `p2-c-fin2-py`, `p2-c-fin-ps` e `p2-c-fin-rules`, um arquivo por seção. O grupo c foi medido com `--ignoreStatic` (o tempo estourava sem ele): mutantes estáticos aparecem como Ignored e não têm linha.
+Mutantes vivos dos operadores do escopo nas medições integradas `p2-int-c-py`, `p2-int-c-ps` e `p2-int-c-rules`, um arquivo por seção. O grupo c foi medido com `--ignoreStatic` (o tempo estourava sem ele): mutantes estáticos aparecem como Ignored e não têm linha.
 
 ## `py-path.ts`
 
@@ -139,6 +139,7 @@ Mutantes vivos dos operadores do escopo nas medições finais `p2-c-fin2-py`, `p
 | 268:17 | StringLiteral | <code>``</code> | Mensagem: a exclusão bloqueada continua `deny`; o template vazio atinge só a justificativa. |
 | 269:16 | StringLiteral | <code>``</code> | Mensagem: a exclusão não bloqueada continua `ask`; a decisão não usa o texto fora do projeto. |
 | 277:20 | StringLiteral | <code>``</code> | Mensagem: o bloqueio de escrita fora dos diretórios permanece `deny`, com apenas a frase removida. |
+| 279:32 | StringLiteral | `""` | Ambiente: troca a raiz `/tmp` por `""` (o diretório do processo, via `relative`); quando `tempDir()` já é `/tmp` a raiz literal só repete a seguinte e o mutante não muda nada. O teste "allows temp writes" o mata quando o `TMPDIR` do runner aponta para outro lugar (medição da lane), e não na medição integrada, em que `tmpdir()` é `/tmp` |
 | 281:38 | ConditionalExpression | `true` | Mensagem: escolher sempre `p` em vez de incluir `-> real` muda só a representação do caminho na mensagem de `ask`. |
 | 281:38 | ConditionalExpression | `false` | Mensagem: escolher sempre a forma composta altera apenas como o mesmo destino é descrito na finding de fora do projeto. |
 | 281:38 | EqualityOperator | `real !== p` | Mensagem: inverter a comparação troca as duas grafias da mesma rota na mensagem; o nível `ask` e o alcance da regra não mudam. |

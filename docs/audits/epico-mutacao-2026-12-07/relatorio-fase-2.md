@@ -5,8 +5,9 @@ em quatro grupos. Mesmo método da fase 1 (`relatorio.md`): `run-static.sh mutat
 do grupo e `STRYKER_REPORT` guardando o JSON fora do repositório (`~/.local/state/nycode-mutation/reports/`).
 
 Antes: head `28f0ac778` (fase 1). Depois: árvore integrada com os testes novos e as três correções de código descritas
-em Achados. Os grupos a, b e d foram medidos na árvore integrada; o grupo c foi medido no worktree da lane, com os mesmos
-testes e o mesmo código (nenhuma correção toca os arquivos do grupo c).
+em Achados. Os quatro grupos foram medidos na árvore integrada. No grupo c, a remedição integrada deixou vivo um mutante
+que a medição da lane matava (`rules/edit.ts` 279:32): ele só morre quando o `TMPDIR` do runner não é `/tmp`, e ganhou
+uma linha `Ambiente`.
 
 ## Mudanças na medição
 
@@ -63,7 +64,7 @@ Todo mutante vivo de `ConditionalExpression`, `EqualityOperator`, `LogicalOperat
 |---|---:|---:|---:|---:|
 | `justificativas-fase-2-a.md` | 8 | 38 | 4 | 1 |
 | `justificativas-fase-2-b.md` | 24 | 102 | 17 | 4 |
-| `justificativas-fase-2-c.md` | 28 | 77 | 15 | 16 |
+| `justificativas-fase-2-c.md` | 28 | 77 | 15 | 17 |
 | `justificativas-fase-2-d.md` | 21 | 161 | 38 | 2 |
 
 Nenhuma linha usa `Fora do recorte`, e nenhuma diz "não equivalente". Cada motivo descreve o seu mutante: um motivo genérico
@@ -128,5 +129,5 @@ Para decisão do dono:
 
 - `Equivalente` e `Ambiente` seguem sendo raciocínio sobre o código; o desafio empírico só derruba as erradas que o corpus
   alcança.
-- As 23 linhas `Ambiente` dependem do hospedeiro (symlinks, `/etc/passwd`, `tmpdir()` igual a `/tmp`).
+- As 24 linhas `Ambiente` dependem do hospedeiro (symlinks, `/etc/passwd`, `tmpdir()` igual a `/tmp`).
 - O grupo c foi medido com `--ignoreStatic`, então seus mutantes estáticos não têm prova nem justificativa.
