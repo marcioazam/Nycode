@@ -452,7 +452,7 @@ Entregue desde o checkpoint 4 (o que cada handback diz; a conferência contra o 
 
 | Lane | Relatório | Entrega | Conferência do orquestrador |
 |------|-----------|---------|-----------------------------|
-| T1 editor | `09a` | 8 achados corrigidos, 1 falsificado; área 237/237 | feita (ripples de `keybindings.ts` esperam o dono) |
+| T1 editor | `09a` | 8 achados corrigidos, 1 falsificado; área 237/237 | feita (ripples de `keybindings.ts` resolvidos 2026-12-08) |
 | T3 runtime, layout | `09c` | 5 defeitos por TDD; `tui.ts` dividido | feita (seção no relatório; 3 vermelhos reobservados) |
 | T4 tela alternativa | `09d` | 5 defeitos por TDD; `tui-alt-screen.ts` 1873 -> 776 | feita (3 vermelhos reobservados) |
 | T5 teclado, terminal | `09e` | 13 achados; U09E-010 espera o dono | feita (3 vermelhos reobservados) |
@@ -566,7 +566,9 @@ a integração:
   `shift+backspace` e `shift+delete` como teclas padrão de `tui.editor.deleteChar{Backward,Forward}`: `shift+backspace`
   já é o padrão de `app.queue.drop` no `coding-agent` (`core/keybindings/keybindings.ts:89`), então o padrão novo
   cria conflito de atalho: decisão do dono, junto com `shift+space` (id novo). As três teclas fixas em `editor.ts`
-  continuam e são achado aberto contra a regra do `AGENTS.md`. Commit `018d373b6`.
+  continuam e são achado aberto contra a regra do `AGENTS.md`. Commit `018d373b6`. **Resolvido 2026-12-08: o dono
+  decidiu o id novo `tui.editor.insertSpace` (padrão `shift+space`); `shift+backspace`/`shift+delete` já eram padrões
+  configuráveis e não ganharam tecla extra.**
 - `fast-check` declarado como devDependency fixa (4.11.0) em `agent`, `codemode`, `evals`, `mcp`, `schema`, `telemetry` e
   `tui` (ADR-0034; lockfile com só as sete entradas de workspace; install-lock sem mudança). Commit `598b5a56a`. As
   lanes desses pacotes passam a poder escrever testes de propriedade.
@@ -677,7 +679,7 @@ Pendente da integração:
 | 3 | L06A | `packages/ai/{src,catalog}` layout | `06a-ai-src-layout.md` | entregue em parte: `src` (22) e `src/providers` (96) dependem de decisão do dono |
 | 3 | L08 | `packages/durable` layout (testes; fonte já movida) | `08a`, `08b-durable-test-layout.md` | entregue (fase 2: P1a a P8) |
 | 3-5 | L02A | `packages/coding-agent/src/extensions` nomes | `02a-coding-agent-extensions-names.md` | entregue: 15 de 15 diretórios (lotes 04, 08, 16 e 17 aplicados pelo orquestrador); relatório a fechar |
-| 3-6 | T1 a T6 | `packages/tui` fase 2 | `09a` a `09f` | **verificadas e integradas** (checkpoint 7 `018d373b6`; 25 vermelhos reobservados; pacote 1409/1411, 2 pulados); ficam com o dono as teclas fixas de `editor.ts` e U09E-010 |
+| 3-6 | T1 a T6 | `packages/tui` fase 2 | `09a` a `09f` | **verificadas e integradas** (checkpoint 7 `018d373b6`; 25 vermelhos reobservados; pacote 1409/1411, 2 pulados); fica com o dono U09E-010 (teclas fixas de `editor.ts` corrigidas 2026-12-08: `tui.editor.insertSpace`) |
 | 5-6 | L05C, L05D, L05E, L05F | testes do `coding-agent` (layout) | `05c` a `05f` | **provadas** pela suíte inteira (940 arquivos, 9353/56 antes e depois); L05F feita pelo orquestrador; `test/harness/` dissolvido |
 | 5 | L06B | testes do `ai` (layout) | `06b` | **provada** pela suíte inteira (2125/880); ripples aplicados |
 | 5-6 | L14A, L14B | bench núcleo; contratos e métricas | `14a`, `14b` | parciais (2 correções em `stats.py`; 6 + 12 suspeitas abertas); relançamento após a volta da conta |
@@ -796,8 +798,8 @@ Em curso:
   único no relatório da P2 (o `edit` do durable recusa UTF-16, o do `coding-agent` edita UTF-16 LE); (4) `fast-check`
   não declarado no `package.json` do chord (decisão de dependência, ADR); (5) comentário em português em
   `test/modes/interactive/ui-controls/index.test.ts:229` e em `extensions/chat-margin/index.ts:138`; (6) dono: F2-6
-  U03-F26-038 (regex do próprio usuário) e U03-F26-042 (cursor do renomear), F2-7 teclas fixas dos diálogos de extensão
-  e "nycode" minúsculo no anúncio.
+  U03-F26-038 (regex do próprio usuário) e U03-F26-042 (cursor do renomear) e "nycode" minúsculo no anúncio (as
+  teclas fixas dos diálogos de extensão da F2-7 foram corrigidas 2026-12-08: `app.extensionDialog.up/down/confirm`).
 - [x] 2026-12-03 ~13:30Z: integradas CORE-AS (`agent-session.ts` 6096 -> 657 por composição, 84 membros públicos
   iguais, 4 defeitos), CORE-PERM (11 achados, 4 altos: `$'..'` e chaves escondiam comandos do guard, truncamento do
   classificador do modo auto, `notebook_edit` sem guard), CORE-TOOLS (6 defeitos, cabeçalhos dos renderers saneados,
@@ -940,8 +942,7 @@ Fechamento:
 Decisões do dono pendentes: S04R2-2 (o `map()` do chord não valida valores sob chaves com terminador de linha; toda
 correção muda a impressão digital dos contratos que usam `map()`, ver `16-plano-remediacao.md`); os dois diretórios do
 `ai` que não chegam a 7 arquivos; remover `apps/p2`, `apps/p2-mac`
-e `apps/p3/old/**` ou revisá-los; renomear `apps/p3`; as teclas fixas `shift+backspace`, `shift+delete` e `shift+space`
-em `editor.ts`; U09E-010; release e CI do `env` (daemon fora do pacote, sem `cargo fmt`/`clippy` no CI); variáveis
+e `apps/p3/old/**` ou revisá-los; renomear `apps/p3`; U09E-010; release e CI do `env` (daemon fora do pacote, sem `cargo fmt`/`clippy` no CI); variáveis
 novas de W2 e W3; reenviar `GOAL.txt` com `/goal`.
 
 ## Apps em PR separada: #540 (2026-12-06 a 2026-12-07)

@@ -117,13 +117,13 @@ export class ExtensionSelectorComponent extends Container {
 		const kb = getKeybindings();
 		if (kb.matches(keyData, "app.tools.expand")) {
 			this.onToggleToolsExpanded?.();
-		} else if (kb.matches(keyData, "tui.select.up") || keyData === "k") {
+		} else if (kb.matches(keyData, "tui.select.up") || kb.matches(keyData, "app.extensionDialog.up")) {
 			this.selectedIndex = Math.max(0, this.selectedIndex - 1);
 			this.updateList();
-		} else if (kb.matches(keyData, "tui.select.down") || keyData === "j") {
+		} else if (kb.matches(keyData, "tui.select.down") || kb.matches(keyData, "app.extensionDialog.down")) {
 			this.selectedIndex = Math.min(this.options.length - 1, this.selectedIndex + 1);
 			this.updateList();
-		} else if (kb.matches(keyData, "tui.select.confirm") || keyData === "\n") {
+		} else if (kb.matches(keyData, "tui.select.confirm") || kb.matches(keyData, "app.extensionDialog.confirm")) {
 			if (Date.now() < this.confirmAllowedAt) return;
 			const selected = this.options[this.selectedIndex];
 			if (selected) this.onSelectCallback(selected);

@@ -71,6 +71,66 @@ describe("KeybindingsManager file loading and validation", () => {
 	});
 });
 
+// U01-SET-011: a corrupted keybindings.json silently became empty; the manager now reports it through drainErrors().
+describe("KeybindingsManager load diagnostics", () => {
+	it("reports a diagnostic naming the file for unparseable JSON and keeps the defaults", () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "keybindings-corrupt-"));
+		tempDirs.push(dir);
+		const file = path.join(dir, "keybindings.json");
+		fs.writeFileSync(file, "{ not valid json");
+
+		const manager = KeybindingsManager.create(dir);
+
+		const errors = manager.drainErrors();
+		expect(errors).toHaveLength(1);
+		expect(errors[0]?.path).toBe(file);
+		expect(errors[0]?.error.message.length).toBeGreaterThan(0);
+		// Defaults still apply.
+		expect(manager.getUserBindings()).toEqual({});
+		expect(manager.getEffectiveConfig()["app.interrupt"]).toBe("escape");
+		// The channel drains.
+		expect(manager.drainErrors()).toEqual([]);
+	});
+
+	it("reports a diagnostic for a top-level JSON array", () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "keybindings-array-diag-"));
+		tempDirs.push(dir);
+		fs.writeFileSync(path.join(dir, "keybindings.json"), JSON.stringify(["ctrl+a"]));
+
+		const manager = KeybindingsManager.create(dir);
+
+		expect(manager.drainErrors()).toHaveLength(1);
+		expect(manager.getUserBindings()).toEqual({});
+	});
+
+	it("reports no diagnostic for a valid or missing file", () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "keybindings-ok-"));
+		tempDirs.push(dir);
+		fs.writeFileSync(path.join(dir, "keybindings.json"), JSON.stringify({ "app.interrupt": "ctrl+x" }));
+
+		expect(KeybindingsManager.create(dir).drainErrors()).toEqual([]);
+
+		const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), "keybindings-missing-"));
+		tempDirs.push(emptyDir);
+		expect(KeybindingsManager.create(emptyDir).drainErrors()).toEqual([]);
+	});
+
+	it("reports a diagnostic when reload() reads a corrupted file", () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "keybindings-reload-"));
+		tempDirs.push(dir);
+		const file = path.join(dir, "keybindings.json");
+		fs.writeFileSync(file, JSON.stringify({ "app.interrupt": "ctrl+x" }));
+		const manager = KeybindingsManager.create(dir);
+		manager.drainErrors();
+
+		fs.writeFileSync(file, "{ broken");
+		manager.reload();
+
+		expect(manager.drainErrors()).toHaveLength(1);
+		expect(manager.getUserBindings()).toEqual({});
+	});
+});
+
 describe("Windows keybinding defaults", () => {
 	beforeEach(() => {
 		mocks.isWSL.mockReset();
