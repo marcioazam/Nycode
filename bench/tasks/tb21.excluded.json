@@ -1,0 +1,10 @@
+{
+  "terminal-bench/build-cython-ext": "upstream defect: pyknotid tests fail under the oracle solution",
+  "terminal-bench/caffe-cifar-10": "upstream defect: oracle leaves mean.binaryproto missing",
+  "terminal-bench/git-multibranch": "upstream defect: verifier needs tmux, absent in the image",
+  "terminal-bench/mcmc-sampling-stan": "upstream defect: RcppParallel 6.2.1 needs cmake, absent in the image",
+  "terminal-bench/portfolio-optimization": "upstream defect: oracle solution fails its own tests",
+  "terminal-bench/protein-assembly": "data drift: oracle finds no emission==610 protein in the live FPbase/RCSB data (hosts allowed)",
+  "terminal-bench/qemu-alpine-ssh": "upstream defect: oracle solution fails its own tests",
+  "terminal-bench/qemu-startup": "upstream defect: debian-security 404 for curl, then test.sh lacks curl/uvx"
+}

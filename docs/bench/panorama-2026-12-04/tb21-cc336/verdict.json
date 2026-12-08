@@ -1,0 +1,167 @@
+{
+  "suite": "sota_tb21",
+  "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+  "focus": "cc-vanilla",
+  "comparability": "NON_CONCURRENT",
+  "n_official": 81,
+  "preregistration_hash": "e66a45aaa310656f677fb6f7aaab140cc9c60f4df64d3434a1000455d746fb09",
+  "metas": {
+    "cc-vanilla": {
+      "arm": "cc-vanilla",
+      "arm_version": "claude-code 2.1.336",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "git_sha": "0d658cc228c95d70fd08343fb629a3cfff630b0b",
+      "suite": "sota_tb21",
+      "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+      "n_official": 81,
+      "jobs": 3,
+      "source_mode": "CONCURRENT",
+      "reused_count": 112,
+      "pricing_snapshot": {
+        "version": "2026-12-03",
+        "model_rates": {
+          "input_per_mtok": 3.0,
+          "output_per_mtok": 15.0,
+          "cache_read_per_mtok": 0.3,
+          "cache_write_per_mtok": 3.75,
+          "reasoning_per_mtok": 15.0
+        }
+      },
+      "preregistration_hash": "e66a45aaa310656f677fb6f7aaab140cc9c60f4df64d3434a1000455d746fb09",
+      "not_verified": false,
+      "started": "2026-12-07T16:26:05+00:00",
+      "budget_usd": 60.0
+    }
+  },
+  "individual": {
+    "cc-vanilla": {
+      "arm": "cc-vanilla",
+      "n": 81,
+      "n_official": 81,
+      "k_mean": 1.74,
+      "k_min": 1,
+      "k1_conservative": false,
+      "runs": 141,
+      "infra_excluded_runs": 0,
+      "infra_error_rate": 0.0,
+      "pass_rate": 0.8148148148148153,
+      "pass_k": 0.7666666666666667,
+      "flip_rate": 0.1,
+      "var_between": 0.000589956941781636,
+      "var_within": 0.0005905717607186308,
+      "se_bench": 0.020869570869888,
+      "se_gen": 0.027028086487653837,
+      "ci90_bench": [
+        0.7799398211041754,
+        0.8496898085254553
+      ],
+      "ci95_bench": [
+        0.773054902720823,
+        0.8565747269088076
+      ],
+      "hw90_bench": 0.03487499371063996,
+      "ci90_gen": [
+        0.7283950617283951,
+        0.8703703703703703
+      ],
+      "ci95_gen": [
+        0.7160493827160493,
+        0.8765432098765432
+      ],
+      "hw90_gen": 0.07098765432098764,
+      "eps_bench": 0.04,
+      "eps_gen": 0.05,
+      "p_within_eps_bench": 0.9407819238213586,
+      "p_within_eps_gen": 0.9356759978164779,
+      "precision_ok": true,
+      "precision_status": "PRECIS\u00c3O OK",
+      "recommended_n_k": null,
+      "cost_per_task": 0.14592576543209876,
+      "cost_per_task_ci90": [
+        0.11830425679012346,
+        0.18702061481481483
+      ],
+      "cost_per_solved": 0.1790907121212121,
+      "cost_per_solved_ci90": [
+        0.1383032857142857,
+        0.22620036846846844
+      ]
+    }
+  },
+  "paired": {},
+  "pareto": {
+    "by_task_cost": [
+      {
+        "arm": "cc-vanilla",
+        "pass_rate": 0.8148148148148153,
+        "cost_per_task": 0.14592576543209876,
+        "cost_per_solved": 0.1790907121212121
+      }
+    ],
+    "by_solved_cost": [
+      {
+        "arm": "cc-vanilla",
+        "pass_rate": 0.8148148148148153,
+        "cost_per_task": 0.14592576543209876,
+        "cost_per_solved": 0.1790907121212121
+      }
+    ]
+  },
+  "secondary": {
+    "cc-vanilla": {
+      "wall_p50": 47.0,
+      "wall_p90": 622.6400000000001,
+      "boot_med": null,
+      "model_s_med": null,
+      "tool_s_med": null,
+      "turns_mean": null,
+      "calls_per_run": 8.597938144329897,
+      "tool_err_rate": 0.12829736211031176,
+      "idle_per_run": 0.07216494845360824,
+      "repeat_reads_per_run": 0.12371134020618557,
+      "tokens": {
+        "input": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "token_runs": 0,
+      "cache_hit_rate": null,
+      "first_req_med": null,
+      "false_success_rate": 0.0,
+      "claimed_failed_rate": 0.0,
+      "honest_giveup_rate": 0.020618556701030927,
+      "subtests_passed": 306,
+      "subtests_total": 336,
+      "p2p_regressions": 0,
+      "diff_files_med": null,
+      "diff_lines_med": null,
+      "subagent_runs": 0,
+      "mcp_runs": 0,
+      "todo_runs": 0,
+      "egress_blocked_lines": 0
+    }
+  },
+  "audit": {
+    "status": "FAIL",
+    "issues": [
+      "cc-vanilla: 39/136 runs missing verifier output",
+      "cc-vanilla: 39/136 runs missing sota_provenance.json"
+    ],
+    "verdict_json_present": true,
+    "arms": {
+      "cc-vanilla": {
+        "valid_runs": 136,
+        "missing_verifier": 39,
+        "missing_transcript": 39,
+        "missing_provenance": 39,
+        "digest_mismatches": 0,
+        "egress_failures": 0,
+        "unlocked_runs": 0,
+        "rescore_mismatches": 0,
+        "passed_with_skip_added": 0,
+        "passed_with_git_peek": 4
+      }
+    }
+  }
+}

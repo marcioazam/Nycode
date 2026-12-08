@@ -1,0 +1,10 @@
+{
+ "seed": 20261204,
+ "sentinels": [
+  "s5/multi-validkit",
+  "s1/out-ui-review",
+  "s4/plan-people-store-v2",
+  "s1/out-negative-trap"
+ ],
+ "sha256": "0a028961ef6d6172fb701063ff8cedf177e4e992f62de87ef75126ab276cb587"
+}

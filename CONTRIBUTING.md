@@ -66,6 +66,7 @@ If you are adding a new provider to `packages/ai`, see `AGENTS.md` for required 
 - Text for the model follows [`docs/specs/0006-instruction-format.md`](docs/specs/0006-instruction-format.md): Markdown for instructions and skills, an XML tag around pasted material (documents, logs, examples, inputs) with long material before the task, JSON only where code parses it, and no format migration without the gate.
 - Code files created by Nycode stay within the size limits in [AGENTS.md](AGENTS.md).
 - Claims in the README and in pull request descriptions follow the honesty rule: every number points to a measurement in this repository with its sample size and interval, and numbers about Nycode come only from a measurement of the `nycode` arm (until then the text says "measured as pre-migration Nycode on upstream 1.5.2"); a loss is written next to the win it offsets; an interval that crosses zero is "not shown", never a win; what was not measured is called unmeasured; a newer measurement replaces the old number.
+- Every pull request reviews the README in the same change (rules in [AGENTS.md](AGENTS.md#readme)); its generated parts (package table, extension catalogue, benchmark blocks) are checked by `ci-static`.
 
 ## Questions?
 

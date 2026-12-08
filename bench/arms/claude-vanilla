@@ -20,4 +20,4 @@ else
   CLAUDE_CODE_OAUTH_TOKEN=$(bench_oauth_token)
   unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
 fi
-exec "${BENCH_CC_BIN:-$HOME/.local/share/claude/versions/2.1.323}" "$@"
+exec "${BENCH_CC_BIN:-$HOME/.local/share/claude/versions/2.1.336}" "$@"
