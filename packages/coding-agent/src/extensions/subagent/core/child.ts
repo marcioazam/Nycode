@@ -57,6 +57,26 @@ export function forkAgent(request: Pick<AgentRunRequest, "model" | "systemPrompt
 	};
 }
 
+/** `agent` narrowed by a fork skill's tool frontmatter; never widened. shortcut: a scoped grant such as
+ * `Bash(git:*)` reaches the child as the whole tool (the scope is enforced only inline); upgrade when a fork
+ * skill needs argument scopes. */
+export function scopeAgentTools(
+	agent: AgentConfig,
+	request: Pick<AgentRunRequest, "allowedTools" | "disallowedTools">,
+): AgentConfig {
+	const { allowedTools, disallowedTools } = request;
+	if (!allowedTools && !disallowedTools?.length) return agent;
+	return {
+		...agent,
+		...(allowedTools
+			? { tools: agent.tools ? agent.tools.filter((tool) => allowedTools.includes(tool)) : allowedTools }
+			: {}),
+		...(disallowedTools?.length
+			? { disallowedTools: [...new Set([...(agent.disallowedTools ?? []), ...disallowedTools])] }
+			: {}),
+	};
+}
+
 /** A throwaway agent config for one agent-hook run: read-only inspection tools, the
  * hook's model (a fast default when unset), and the decision-returning system prompt. */
 export function buildHookAgent(request: Pick<AgentRunRequest, "model" | "systemPrompt">): AgentConfig {
@@ -226,8 +246,9 @@ export function agentInvocationArgs(agent: AgentConfig, aliasModel?: string): st
 	// Claude's mcp__<server> / mcp__* patterns expand against the parent's MCP roster;
 	// without this a server-level deny removed nothing (fail open) and a server-level
 	// grant granted nothing.
-	if (agent.tools && agent.tools.length > 0)
-		args.push("--tools", expandMcpToolPatterns(agent.tools, knownMcpAliases).join(","));
+	// An empty list (a fork skill's `allowed-tools: []`, or an intersection left with nothing) means no tools.
+	if (agent.tools?.length === 0) args.push("--no-tools");
+	else if (agent.tools) args.push("--tools", expandMcpToolPatterns(agent.tools, knownMcpAliases).join(","));
 	if (agent.disallowedTools && agent.disallowedTools.length > 0)
 		args.push("--exclude-tools", expandMcpToolPatterns(agent.disallowedTools, knownMcpAliases).join(","));
 	// Built-in Explore and Plan omit CLAUDE.md, and any agent declaring `omitClaudeMd: true` skips context files too.

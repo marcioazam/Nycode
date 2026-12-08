@@ -403,10 +403,7 @@ const forkResults = sessionMailbox("skill-fork-results");
 /** Start a forked skill in the background and hand its result to the conversation when it
  * completes. The promise has no awaiter, so the catch keeps a delivery that throws from
  * surfacing as an unhandled rejection, which exits Nycode. */
-function startForkedSkill(
-	ctx: ExtensionContext,
-	fork: { name: string; filePath: string; expanded: string; agentName: string | undefined; model?: string },
-): { action: "handled" } {
+function startForkedSkill(ctx: ExtensionContext, fork: ForkedSkill): { action: "handled" } {
 	runningForks.add(fork.name);
 	try {
 		ctx.ui.notify(
@@ -417,7 +414,7 @@ function startForkedSkill(
 		runningForks.delete(fork.name);
 		throw error;
 	}
-	void runForkedSkill(fork.name, fork.filePath, fork.expanded, fork.agentName, fork.model)
+	void runForkedSkill(fork)
 		.then((result) =>
 			forkResults.deliver((current, startsTurn) =>
 				current.sendMessage(
@@ -431,24 +428,32 @@ function startForkedSkill(
 	return { action: "handled" };
 }
 
+/** One context: fork skill run. `allowedTools`/`disallowedTools` are the skill's frontmatter, so the
+ * child gets no tool the skill would not have inline. */
+interface ForkedSkill {
+	name: string;
+	filePath: string;
+	expanded: string;
+	agentName: string | undefined;
+	model?: string;
+	allowedTools?: string[];
+	disallowedTools?: string[];
+}
+
 /** Claude's context: fork run: the expanded skill content becomes the prompt that
  * drives a subagent, without the conversation history. Never rejects: a failed run
  * is reported in the returned block. */
-async function runForkedSkill(
-	name: string,
-	filePath: string,
-	expanded: string,
-	agentName: string | undefined,
-	model?: string,
-	signal?: AbortSignal,
-): Promise<{ action: "transform"; text: string }> {
-	const resolvedAgent = agentName || "general-purpose";
+async function runForkedSkill(fork: ForkedSkill, signal?: AbortSignal): Promise<{ action: "transform"; text: string }> {
+	const { name, filePath, expanded, model } = fork;
+	const resolvedAgent = fork.agentName || "general-purpose";
 	try {
 		const raw = await runAgent({
 			prompt: expanded,
 			fullTools: true,
 			agent: resolvedAgent,
 			...(model && model.toLowerCase() !== "inherit" ? { model } : {}),
+			...(fork.allowedTools ? { allowedTools: fork.allowedTools } : {}),
+			...(fork.disallowedTools?.length ? { disallowedTools: fork.disallowedTools } : {}),
 			...(signal ? { signal } : {}),
 		});
 		const output = sanitizeSubagentOutput(raw, { agent: resolvedAgent }).text;
@@ -579,16 +584,18 @@ async function expandSkillInvocation(
 		return { action: "handled" };
 	}
 	if (fork) {
-		const agentName = typeof frontmatter.agent === "string" ? frontmatter.agent.trim() : undefined;
-		if (!backgrounds) return runForkedSkill(name, found.filePath, expanded, agentName, parsed.model, options.signal);
-		// startForkedSkill takes the reservation over: its completion finally releases it.
-		return startForkedSkill(ctx, {
+		const forked: ForkedSkill = {
 			name,
 			filePath: found.filePath,
 			expanded,
-			agentName,
+			agentName: typeof frontmatter.agent === "string" ? frontmatter.agent.trim() : undefined,
 			...(parsed.model ? { model: parsed.model } : {}),
-		});
+			...(parsed.allowedTools ? { allowedTools: parsed.allowedTools } : {}),
+			...(parsed.disallowedTools ? { disallowedTools: parsed.disallowedTools } : {}),
+		};
+		if (!backgrounds) return runForkedSkill(forked, options.signal);
+		// startForkedSkill takes the reservation over: its completion finally releases it.
+		return startForkedSkill(ctx, forked);
 	}
 	await turnScope?.apply(parsed, ctx, found.filePath, pluginSkill?.plugin);
 	return {

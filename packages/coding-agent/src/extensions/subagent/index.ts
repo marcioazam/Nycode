@@ -36,7 +36,7 @@ import { sharedSlot } from "../_shared/seams/shared-slot.ts";
 import { sanitizeSubagentOutput, sanitizeSubagentText } from "../_shared/util/sanitize-output.ts";
 import { skillDirs } from "../claude-skills/index.ts";
 import { announceExternalFinish } from "../todo/external.ts";
-import { bindPlanModeChannel, buildHookAgent, forkAgent, setKnownMcpAliases } from "./core/child.ts";
+import { bindPlanModeChannel, buildHookAgent, forkAgent, scopeAgentTools, setKnownMcpAliases } from "./core/child.ts";
 import { runBackgroundMode, wantsBackground } from "./core/modes/background.ts";
 import { runForkMode, validateForkParams } from "./core/modes/fork.ts";
 import { checkProjectAgentGate, type ModeContext } from "./core/modes.ts";
@@ -311,7 +311,10 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 			const named = request.agent
 				? discoverAgents(hookCwd, hookAgentScope).agents.find((a) => a.name === request.agent)
 				: undefined;
-			const agent = named ?? (request.fullTools ? forkAgent(request) : buildHookAgent(request));
+			const agent = scopeAgentTools(
+				named ?? (request.fullTools ? forkAgent(request) : buildHookAgent(request)),
+				request,
+			);
 			const result = await runSingleAgent({
 				defaultCwd: hookCwd,
 				agents: [agent],
