@@ -1,6 +1,6 @@
 {
 	"name": "@nycode/ai",
-	"version": "2.0.3",
+	"version": "2.1.0",
 	"description": "Unified LLM API with automatic model discovery and provider configuration",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -754,8 +754,8 @@
 		"@anthropic-ai/sdk": "0.137.0",
 		"@aws-sdk/client-bedrock-runtime": "3.1178.0",
 		"@aws-sdk/credential-provider-node": "3.972.99",
-		"@nycode/schema": "2.0.3",
-		"@nycode/telemetry": "2.0.3",
+		"@nycode/schema": "2.1.0",
+		"@nycode/telemetry": "2.1.0",
 		"@google/genai": "3.6.1",
 		"@smithy/node-http-handler": "4.14.2",
 		"@smithy/types": "4.20.0",

@@ -1,6 +1,6 @@
 {
 	"name": "@nycode/agent-core",
-	"version": "2.0.3",
+	"version": "2.1.0",
 	"description": "General-purpose agent with transport abstraction, state management, and attachment support",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -23,8 +23,8 @@
 		"prepublishOnly": "npm run build"
 	},
 	"dependencies": {
-		"@nycode/ai": "2.0.3",
-		"@nycode/schema": "2.0.3"
+		"@nycode/ai": "2.1.0",
+		"@nycode/schema": "2.1.0"
 	},
 	"keywords": [
 		"ai",
@@ -44,8 +44,8 @@
 		"node": ">=22.19.0"
 	},
 	"devDependencies": {
-		"@nycode/codemode": "2.0.3",
-		"@nycode/mcp": "2.0.3",
+		"@nycode/codemode": "2.1.0",
+		"@nycode/mcp": "2.1.0",
 		"@types/node": "22.20.7",
 		"fast-check": "4.11.0",
 		"vitest": "4.1.12"
