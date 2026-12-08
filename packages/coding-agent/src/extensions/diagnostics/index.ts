@@ -54,6 +54,7 @@ import { caminhosDiagnostico, registrarContexto } from "./diagnostic-context.ts"
 import { type Achado, abreviarHome, formatarDoctor, verificar } from "./doctor.ts";
 import { chave, criarRegistro, type Entrada, lerCaixa, redigir } from "./issue-log.ts";
 import { createRawApiBodyCapture } from "./observability/body-capture.ts";
+import { classifyToolError, ERROR_CATEGORY_ATTR, recordPermissionError } from "./observability/error-category.ts";
 import { criarExportadorSessao, registrarEventosTrilha, registrarHookNaTrilha } from "./observability/otel-config.ts";
 import { createOtlpMetricsBuffer } from "./observability/schema.ts";
 import {
@@ -427,7 +428,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 						if (e.tipo === "hook" && d && typeof d === "object") {
 							seguro(hookParaTrilha)(e, d as Record<string, unknown>);
 							if (e.quieto && e.sev < 13) return; // hook que deu certo fica só na trilha
-						}
+						} else seguro(recordPermissionError)(trilha, e);
 						capturar(e);
 					} catch {}
 				};
@@ -551,14 +552,21 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	const laco = criarGuardaLaco(lerLimiteLaco(env));
 	nycode.on("tool_call", (e) => {
 		try {
-			const motivo = laco.aoChamar(String(e?.toolCallId), String(e?.toolName ?? "ferramenta"), e?.input);
+			const nome = String(e?.toolName ?? "ferramenta");
+			const motivo = laco.aoChamar(String(e?.toolCallId), nome, e?.input);
 			if (motivo === undefined) return undefined;
+			const ev = trilha.evento(
+				"nycode.loop_block",
+				{ [ERROR_CATEGORY_ATTR]: "loop", "gen_ai.tool.name": nome },
+				motivo.slice(0, 300),
+			);
 			capturar({
 				sev: 13,
 				fonte: "detector",
 				tipo: "tool-em-laco-bloqueio",
-				msg: `tool ${String(e?.toolName)} bloqueada: chamada idêntica repetida`,
+				msg: `tool ${nome} bloqueada: chamada idêntica repetida`,
 				detalhe: motivo,
+				spanId: ev.spanId,
 			});
 			return { block: true, reason: motivo };
 		} catch {
@@ -576,7 +584,10 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 				spansTool.delete(e.toolCallId);
 				trilha.fechar(
 					id,
-					typeof e?.durationMs === "number" ? { "nycode.tool.duration_ms": e.durationMs } : undefined,
+					{
+						...(typeof e?.durationMs === "number" ? { "nycode.tool.duration_ms": e.durationMs } : {}),
+						...(e?.isError ? { [ERROR_CATEGORY_ATTR]: classifyToolError(String(e?.toolName ?? "")) } : {}),
+					},
 					e?.isError ? "erro na ferramenta" : undefined,
 				);
 			}
@@ -629,7 +640,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 			seguro(() =>
 				trilha.evento(
 					"session_compact_failed",
-					{ "nycode.compact.reason": String(e?.reason ?? "") },
+					{ "nycode.compact.reason": String(e?.reason ?? ""), [ERROR_CATEGORY_ATTR]: "budget" },
 					redigir(String(msg)).slice(0, 300),
 				),
 			)();

@@ -6,6 +6,7 @@ import type { ExtensionAPI } from "../../../core/extensions/types.ts";
 import { readManagedSettings } from "../../_shared/settings/managed-settings.ts";
 import { eventoModelo, MAX_LINHA, type SubagenteEvento, seguro } from "../base.ts";
 import { type Entrada, redigir } from "../issue-log.ts";
+import { ERROR_CATEGORY_ATTR } from "./error-category.ts";
 import { criarExportador, lerTetoTrilhaBytes } from "./otlp-export.ts";
 import { type Attrs, type criarTrilha, lerLimites } from "./span-trail.ts";
 
@@ -299,6 +300,7 @@ export function registrarHookNaTrilha(trilha: Trilha, e: Entrada, d: Record<stri
 	if (e.detalhe) a["nycode.hook.stderr"] = redigir(e.detalhe).slice(0, MAX_LINHA);
 	const nome = `nycode.hook ${evento}`;
 	const erro = e.sev >= 13 ? redigir(e.msg).slice(0, 300) : undefined;
+	if (erro !== undefined) a[ERROR_CATEGORY_ATTR] = "hook";
 	e.spanId = (
 		typeof d.durMs === "number" && d.durMs >= 0 ? trilha.medido(nome, d.durMs, a, erro) : trilha.evento(nome, a, erro)
 	).spanId;

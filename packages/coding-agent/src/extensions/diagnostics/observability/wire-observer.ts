@@ -4,6 +4,7 @@ import type { ExtensionAPI, ExtensionContext } from "../../../core/extensions/ty
 import { eventoModelo, MARCA_FIO, mensagem, seguro } from "../base.ts";
 import { redigir } from "../issue-log.ts";
 import type { RawApiBodyCapture } from "./body-capture.ts";
+import { classifyModelError, ERROR_CATEGORY_ATTR } from "./error-category.ts";
 import type { DiagTypedMetrics } from "./schema.ts";
 import type { Attrs, criarTrilha } from "./span-trail.ts";
 
@@ -153,6 +154,7 @@ export function criarFio(d: DepsFio): Fio {
 						? String(msg.errorMessage ?? "erro sem mensagem")
 						: undefined;
 			const erroRedigido = bruto === undefined ? undefined : redigir(bruto).slice(0, 500);
+			if (bruto !== undefined) a[ERROR_CATEGORY_ATTR] = classifyModelError(bruto);
 			trilha.fechar(id, a, erroRedigido);
 
 			try {
