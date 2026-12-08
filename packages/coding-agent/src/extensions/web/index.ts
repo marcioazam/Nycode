@@ -241,6 +241,7 @@ async function fetchText(
 	timeoutMs: number,
 	signal?: AbortSignal,
 	init?: HttpRequestInit,
+	allowPrivateOrigin?: string,
 	transport = httpFetch,
 ): Promise<FetchOutcome> {
 	let url = new URL(rawUrl);
@@ -251,13 +252,18 @@ async function fetchText(
 		// credentials. The message leaves the URL out so it does not repeat them.
 		if (url.username || url.password)
 			throw new Error("refusing to fetch a URL with embedded credentials (user:pass@)");
-		// Resolve, validate and pin per hop: a redirect target gets the same guarantee.
-		const lookup = await resolveAndPin(url);
+		// Resolve, validate and pin per hop: a redirect target gets the same guarantee. The single
+		// exemption is an admin-configured origin (a self-hosted SearXNG, U02-EXT39-204), exactly as
+		// the settings search provider allows: a hop to any other origin — redirects included — stays
+		// validated and pinned.
+		const privateEndpoint = allowPrivateOrigin !== undefined && url.origin === allowPrivateOrigin;
+		const lookup = privateEndpoint ? undefined : await resolveAndPin(url);
 		const response = await transport(url, {
 			signal: hopSignal(timeoutMs, signal),
-			lookup,
+			...(lookup !== undefined ? { lookup } : {}),
 			userAgent: USER_AGENT,
 			...init,
+			...(privateEndpoint ? { allowPrivateEndpoint: true, skipHttpsUpgrade: true } : {}),
 		});
 		if (response.status >= 300 && response.status < 400) {
 			const hop = redirectTarget(response, url, rawUrl, crossHost);
@@ -426,7 +432,7 @@ async function searchWithBackend(
 	signal: AbortSignal | undefined,
 ): Promise<SearchResult[]> {
 	const { url, init } = backend.request(query, count);
-	const outcome = await fetchText(url, "report", SEARCH_LIMIT, timeoutMs, signal, init);
+	const outcome = await fetchText(url, "report", SEARCH_LIMIT, timeoutMs, signal, init, backend.allowPrivateOrigin);
 	if (outcome.kind === "redirect") throw new Error(`${backend.name} search redirected to ${outcome.to}`);
 	let json: unknown;
 	try {
