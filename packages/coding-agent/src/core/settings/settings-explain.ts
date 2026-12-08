@@ -194,8 +194,10 @@ export function redactExplainValue(keyPath: string, value: unknown): unknown {
 function readNested(obj: Record<string, unknown>, path: string): unknown {
 	let cur: unknown = obj;
 	for (const part of path.split(".")) {
-		if (!isPlainRecord(cur) || !(part in cur)) return undefined;
-		cur = cur[part];
+		// Own properties only: an inherited key (`constructor`, `__proto__`) is never a setting.
+		const own = isPlainRecord(cur) ? Object.getOwnPropertyDescriptor(cur, part) : undefined;
+		if (!own) return undefined;
+		cur = own.value;
 	}
 	return cur;
 }
