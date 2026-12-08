@@ -80,12 +80,47 @@ describe("web_search REST backends", () => {
 		expect(JSON.parse(opts.body ?? "{}")).toEqual({ query: "q", max_results: 10 });
 	});
 
-	it("never reaches a backend that resolves to a private address", async () => {
+	// U02-EXT39-204: the env backend inherits the settings provider's private-origin exception
+	// for the configured searxng origin only.
+	it("fetches a configured private searxng instance without public pinning", async () => {
 		vi.stubEnv("NYCODE_WEB_SEARCH_BACKEND", "searxng");
-		vi.stubEnv("NYCODE_SEARXNG_URL", "https://search.internal");
+		vi.stubEnv("NYCODE_SEARXNG_URL", "http://search.internal:8080");
 		vi.mocked(lookup).mockResolvedValue([{ address: "10.0.0.5", family: 4 }] as never);
-		await expect(run(load().get("web_search"), { query: "q" })).rejects.toThrow();
-		expect(fetchMock).not.toHaveBeenCalled();
+		fetchMock.mockResolvedValueOnce(
+			respond(JSON.stringify({ results: [{ title: "T", url: "https://t.dev", content: "s" }] }), "application/json"),
+		);
+		const text = await run(load().get("web_search"), { query: "q" });
+		expect(text).toBe("1. T\n   https://t.dev\n   s");
+		const [url, opts] = must(fetchMock.mock.calls[0]);
+		expect(url.href).toBe("http://search.internal:8080/search?format=json&q=q");
+		expect(opts.allowPrivateEndpoint).toBe(true);
+		expect(opts.skipHttpsUpgrade).toBe(true);
+		expect(opts.lookup).toBeUndefined();
+	});
+
+	it("still validates a redirect hop outside the configured searxng origin", async () => {
+		vi.stubEnv("NYCODE_WEB_SEARCH_BACKEND", "searxng");
+		vi.stubEnv("NYCODE_SEARXNG_URL", "http://search.internal:8080");
+		vi.mocked(lookup).mockResolvedValue([{ address: "10.0.0.5", family: 4 }] as never);
+		// Same hostname but another port: followed (same host), yet a different origin,
+		// so the hop is resolved and pinned — and refused when it resolves private.
+		fetchMock.mockResolvedValueOnce(
+			new Response(null, { status: 301, headers: { location: "http://search.internal:9090/search" } }),
+		);
+		await expect(run(load().get("web_search"), { query: "q" })).rejects.toThrow(
+			/refusing to fetch private\/internal address/,
+		);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("reports a cross-host redirect instead of following it", async () => {
+		vi.stubEnv("NYCODE_WEB_SEARCH_BACKEND", "searxng");
+		vi.stubEnv("NYCODE_SEARXNG_URL", "http://search.internal:8080");
+		fetchMock.mockResolvedValueOnce(
+			new Response(null, { status: 302, headers: { location: "http://169.254.169.254/latest/meta-data" } }),
+		);
+		await expect(run(load().get("web_search"), { query: "q" })).rejects.toThrow(/searxng search redirected to/);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
 	});
 
 	it("parses each backend's wire shape and skips malformed rows", () => {

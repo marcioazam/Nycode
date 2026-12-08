@@ -389,6 +389,7 @@
 - `/atalhos` no longer marks a keybinding as yours (`seu`) when the user file holds the same keys as the default in a different order: key lists are sets of alternatives and are now compared canonically
 - Nested traversal `InstructionsLoaded` events of a transitive `@import` now name the file that actually imported it as `parent_file_path` (the intermediate file), not the top nested memory file
 - Interactive components sanitize restored bash commands, skill names, custom entry types and renderer errors, and unknown tool names before display; collapsed generic tool output is capped by wrapped visual lines, session deletion no longer blocks the event loop while `trash` runs, and very deep session fork chains are built and flattened iteratively instead of overflowing the call stack (U02-EXT41-001..U02-EXT41-007)
+- `NYCODE_WEB_SEARCH_BACKEND=searxng` now reaches a self-hosted/private instance: the env backend inherits the settings provider's private-origin exception for the exact configured searxng origin only, so redirects and any other URL stay validated and pinned against SSRF (U02-EXT39-204)
 
 ## [2.0.3] - 2026-11-26
 
