@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { Connection, isConnectionLost, RemoteError, type Transport, type TransportEvents } from "../../src/index.ts";
 import { daemon } from "../daemon/daemon-binary.ts";
 import { type ScriptedBehavior, scriptedDaemon } from "../daemon/scripted-daemon-command.ts";
@@ -226,6 +226,26 @@ describe("Connection of a ready daemon", () => {
 		expect(isConnectionLost(outcome)).toBe(true);
 		expect(outcome.message).toBe("Corrupt frame from nycode-env");
 	});
+
+	it("still times out a daemon that stopped answering", async () => {
+		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date", "performance"] });
+		try {
+			const connection = connectScripted("silent-after-hello");
+			await connection.info();
+			// The request is sent on a later microtask; the async advance lets it go out before the silence check runs.
+			const pending = connection.request("lstat", { path: "/" }).then(
+				() => undefined,
+				(error: unknown) => error,
+			);
+			await vi.advanceTimersByTimeAsync(35_000);
+			const outcome = await pending;
+			if (!(outcome instanceof Error)) throw new Error("The request did not fail");
+			expect(isConnectionLost(outcome)).toBe(true);
+			expect(outcome.message).toBe("nycode-env connection timed out");
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });
 
 describe("Connection over a transport", () => {
@@ -266,6 +286,26 @@ describe("Connection over a transport", () => {
 		expect(logged).toContain("relay banner");
 		connection.close();
 		expect(opened.map((state) => state.closed)).toEqual([true]);
+	});
+
+	it("keeps the session when the wall clock jumps", async () => {
+		// `setSystemTime` moves `Date` only; `performance.now()` follows just the timers advanced.
+		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date", "performance"] });
+		try {
+			const opened: Array<{ closed: boolean; end: (reason: string) => void }> = [];
+			const connection = new Connection({ transport: pipeTransport(opened) });
+			connections.push(connection);
+			const info = await connection.info();
+			vi.setSystemTime(Date.now() + 120_000);
+			// One ping interval: the silence check runs, and a teardown would close the transport right away.
+			vi.advanceTimersByTime(5_000);
+			expect(opened.map((state) => state.closed)).toEqual([false]);
+			const { json } = await connection.request("lstat", { path: info.home });
+			expect(json.kind).toBe("directory");
+			expect(opened.length).toBe(1);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("fails requests as lost with the transport's reason when it ends, and opens a new one at the next", async () => {

@@ -632,3 +632,17 @@ fn main() {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // A wall clock reads about 1.8e12 ms (milliseconds since 1970): a step of it would end or keep a session.
+    #[test]
+    fn measures_silence_on_a_clock_of_its_own() {
+        let start = now_ms();
+        assert!(start < 86_400_000, "now_ms() read {start}: a wall clock");
+        thread::sleep(Duration::from_millis(20));
+        assert!(now_ms() >= start + 20);
+    }
+}

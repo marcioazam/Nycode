@@ -219,6 +219,7 @@ impl Pending {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::frame::MAX_PAYLOAD;
 
     fn window(max_bytes: usize, max_lines: usize) -> Window {
         Window {
@@ -269,11 +270,33 @@ mod tests {
         assert!(events.iter().any(|event| event.skipped.is_some()));
     }
 
-    // The window's sizes come from the wire: the largest the client can send must not overflow the counts.
+    // Held output reaches four windows before `push` trims it; what one delivery carries must fit in a frame.
     #[test]
-    fn takes_the_largest_window_the_wire_holds() {
-        let largest = json!({ "maxBytes": u64::MAX, "maxLines": u64::MAX, "minIntervalMs": 0, "bytesPerSecond": 1 });
-        let mut pending = Pending::new(Window::from_json(&largest).unwrap().unwrap());
+    fn takes_at_most_the_window_plus_a_character() {
+        let mut pending = Pending::new(window(1000, 1_000_000));
+        pending.push("stdout", "x".repeat(2000));
+        pending.push("stderr", "y".repeat(2000));
+        let events = pending.take();
+        assert!(events.iter().all(|event| event.text.len() <= 1004));
+        assert!(events.iter().any(|event| event.skipped.is_some()));
+        assert_eq!(total(&events).0, 4000);
+    }
+
+    // The window's sizes come from the wire: one larger than a frame is ignored, and the largest kept must not
+    // overflow the counts.
+    #[test]
+    fn ignores_a_window_larger_than_a_frame() {
+        let wire = |max_bytes: u64| json!({ "maxBytes": max_bytes, "maxLines": u64::MAX, "minIntervalMs": 0, "bytesPerSecond": 1 });
+        assert!(Window::from_json(&wire(u64::MAX)).unwrap().is_none());
+        assert!(
+            Window::from_json(&wire((MAX_PAYLOAD - 3) as u64))
+                .unwrap()
+                .is_none()
+        );
+        let largest = Window::from_json(&wire((MAX_PAYLOAD - 4) as u64))
+            .unwrap()
+            .unwrap();
+        let mut pending = Pending::new(largest);
         pending.push("stdout", "a\n".into());
         let texts: Vec<_> = pending.take().into_iter().map(|event| event.text).collect();
         assert_eq!(texts, ["a\n"]);

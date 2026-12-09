@@ -1,7 +1,7 @@
 // The running agent as a relay host: its host connection, env channels running nycode-env sessions, forward
 // management over a channel and the channels and origins it refuses.
 
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { getOrThrow } from "@nycode/durable/env";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -21,13 +21,28 @@ import {
 	until,
 } from "../fixtures/agent-shared.ts";
 
+/** The threads of a Linux process running a native watcher: notify's "notify-rs inotify loop", cut to 15 bytes. */
+function notifyThreads(pid: number): number {
+	let count = 0;
+	for (const task of readdirSync(`/proc/${pid}/task`)) {
+		try {
+			if (readFileSync(`/proc/${pid}/task/${task}/comm`, "utf8").startsWith("notify-rs")) count++;
+		} catch {
+			// The thread ended between the listing and the read.
+		}
+	}
+	return count;
+}
+
 describe.skipIf(process.platform === "win32")("nycode-env agent: relay host", () => {
 	let relay: FakeRelay;
 	let state: string;
+	let agentPid = 0;
 	beforeAll(async () => {
 		const running = await enrolledAgent();
 		relay = running.relay;
 		state = running.state;
+		agentPid = running.agent.child.pid ?? 0;
 	}, 60_000);
 
 	it("connects with its token, the host protocol, replace and its name", async () => {
@@ -127,6 +142,28 @@ describe.skipIf(process.platform === "win32")("nycode-env agent: relay host", ()
 		await second.running.catch(() => {});
 		await until(() => !alive(second.pid), "the second command to be killed");
 	}, 30_000);
+
+	// The agent outlives its channels: a watcher left running keeps a thread and an inotify instance until it exits.
+	it.skipIf(process.platform !== "linux")(
+		"stops a session's watchers when its channel ends",
+		async () => {
+			expect(agentPid).toBeGreaterThan(0);
+			const before = notifyThreads(agentPid);
+			const connection = new Connection({ command: [process.execPath, bridge, relay.clientUrl("owner")] });
+			const env = new RemoteExecutionEnv({
+				connection,
+				id: "nycode-env:agent-watch",
+				cwd: stateDir(),
+				watch: { mode: "native" },
+			});
+			getOrThrow(await env.watch([{ path: "." }], () => {}, context));
+			await until(() => notifyThreads(agentPid) > before, "the watcher thread");
+			// Closing sends no cancel: only the end of the channel can stop the watcher.
+			connection.close();
+			await until(() => notifyThreads(agentPid) === before, "the watcher thread to end");
+		},
+		30_000,
+	);
 
 	it("manages forwards over an env channel", async () => {
 		const connection = new Connection({ command: [process.execPath, bridge, relay.clientUrl("owner")] });

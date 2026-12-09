@@ -57,6 +57,33 @@ describe("RemoteExecutionEnv", () => {
 		expect(tail.length > 1000 || tail.split("\n").length - 1 > 20).toBe(true);
 	}, 60_000);
 
+	it("keeps the output of a large window within the frame limit", async () => {
+		const { env } = environment();
+		const total = 30_000_000;
+		const maxBytes = 8 * 1024 * 1024;
+		let delivered = 0;
+		let skipped = 0;
+		let largest = 0;
+		// The command writes all its output long before the 10 s interval ends: the delivery at its exit is one frame.
+		const result = await env.exec(
+			[process.execPath, "-e", `process.stdout.write(Buffer.alloc(${total}, 120))`],
+			{
+				window: { maxBytes, maxLines: 1_000_000_000, minIntervalMs: 10_000, bytesPerSecond: 1e12 },
+				onOutput: (text: string, _context, info: ShellOutputInfo) => {
+					const bytes = Buffer.byteLength(text);
+					delivered += bytes;
+					largest = Math.max(largest, bytes);
+					if (info.skipped) skipped += info.skipped.bytes;
+				},
+			},
+			context,
+		);
+		expect(getOrThrow(result).exitCode).toBe(0);
+		expect(delivered + skipped).toBe(total);
+		expect(skipped).toBeGreaterThan(0);
+		expect(largest).toBeLessThanOrEqual(maxBytes + 4);
+	}, 60_000);
+
 	it("aborts commands cancelled right after they are sent", async () => {
 		const { env } = environment();
 		const started = Date.now();
