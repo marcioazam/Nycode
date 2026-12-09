@@ -118,6 +118,34 @@ function createInstruments(adapter: TelemetryMetrics) {
 
 const instrumentCache = new WeakMap<TelemetryMetrics, ReturnType<typeof createInstruments>>();
 
+/** Runs one call into the caller-supplied adapter; telemetry must never change the model request. */
+function safely(call: () => void): void {
+	try {
+		call();
+	} catch {
+		// Dropped without logging: this package has no logger, and a failed call must not skip the ones after it.
+	}
+}
+
+// The span promise belongs to the adapter: its rejection is the adapter's failure, never the caller's.
+const dropRejection = () => {};
+
+/** The request's instruments, cached per metrics adapter; an adapter that throws gets no-op instruments. */
+function instrumentsFor(telemetry: TelemetrySpan | undefined): ReturnType<typeof createInstruments> {
+	try {
+		const adapter = telemetry?.metrics ?? NOOP_TELEMETRY_METRICS;
+		let instruments = instrumentCache.get(adapter);
+		if (!instruments) {
+			instruments = createInstruments(adapter);
+			instrumentCache.set(adapter, instruments);
+		}
+		return instruments;
+	} catch {
+		// A throwing metrics getter or instrument factory leaves the request without metrics.
+		return createInstruments(NOOP_TELEMETRY_METRICS);
+	}
+}
+
 export function observeModelRequest(
 	requestedModel: Model<Api>,
 	options: { telemetry?: TelemetrySpan; reasoning?: unknown } | undefined,
@@ -125,14 +153,9 @@ export function observeModelRequest(
 ): LazyStreamObserver {
 	const started = performance.now();
 	const attributes = { provider: requestedModel.provider, model: requestedModel.id };
-	const adapter = options?.telemetry?.metrics ?? NOOP_TELEMETRY_METRICS;
-	let instruments = instrumentCache.get(adapter);
-	if (!instruments) {
-		instruments = createInstruments(adapter);
-		instrumentCache.set(adapter, instruments);
-	}
-	const { requestDuration, firstChunkDuration, tokens, cost } = instruments;
-	let span!: RequestSpan;
+	const { requestDuration, firstChunkDuration, tokens, cost } = instrumentsFor(options?.telemetry);
+	// Stays undefined when the adapter never calls the span callback.
+	let span: RequestSpan | undefined;
 	let finish!: () => void;
 	let first = true;
 	const toolChars = new Map<number, number>();
@@ -149,62 +172,81 @@ export function observeModelRequest(
 		...(typeof options?.reasoning === "string" ? { reasoning: options.reasoning } : {}),
 	};
 	const start = createTypedSpanStarter(options?.telemetry ?? NOOP_TELEMETRY_CONTEXT, [AI_TELEMETRY_SCHEMA]);
-	if (poll) void start("nycode.ai.poll", startAttributes, run);
-	else void start("nycode.ai.request", startAttributes, run);
+	safely(() => {
+		if (poll) void start("nycode.ai.poll", startAttributes, run).catch(dropRejection);
+		else void start("nycode.ai.request", startAttributes, run).catch(dropRejection);
+	});
 
 	return {
 		onEvent(event) {
 			if (first) {
 				first = false;
-				span.addEvent("nycode.ai.first_chunk");
-				firstChunkDuration.record(performance.now() - started, attributes, span);
+				safely(() => span?.addEvent("nycode.ai.first_chunk"));
+				safely(() => firstChunkDuration.record(performance.now() - started, attributes, span));
 			}
 			if (event.type === "toolcall_delta") {
 				toolChars.set(event.contentIndex, (toolChars.get(event.contentIndex) ?? 0) + event.delta.length);
 			} else if (event.type === "text_end" || event.type === "thinking_end") {
-				span.addEvent("nycode.ai.block", {
-					type: event.type === "text_end" ? "text" : "thinking",
-					index: event.contentIndex,
-					chars: event.content.length,
-				});
+				safely(() =>
+					span?.addEvent("nycode.ai.block", {
+						type: event.type === "text_end" ? "text" : "thinking",
+						index: event.contentIndex,
+						chars: event.content.length,
+					}),
+				);
 			} else if (event.type === "toolcall_end") {
 				const chars = toolChars.get(event.contentIndex) ?? 0;
 				toolChars.delete(event.contentIndex);
-				span.addEvent("nycode.ai.block", {
-					type: "tool_call",
-					index: event.contentIndex,
-					chars,
-					tool: event.toolCall.name,
-				});
+				safely(() =>
+					span?.addEvent("nycode.ai.block", {
+						type: "tool_call",
+						index: event.contentIndex,
+						chars,
+						tool: event.toolCall.name,
+					}),
+				);
 			}
 		},
 		onResult(message) {
-			if (message) {
-				span.setAttributes({
-					stop: message.stopReason,
-					"usage.input": message.usage.input,
-					"usage.output": message.usage.output,
-					"usage.cache_read": message.usage.cacheRead,
-					"usage.cache_write": message.usage.cacheWrite,
-					"cost.total": message.usage.cost.total,
-					...(message.responseId === undefined ? {} : { "response.id": message.responseId }),
-				});
-				if (message.stopReason === "error") {
-					span.setStatus({
-						status: "error",
-						error: { name: "provider_error", message: sanitizeErrorText(message.errorMessage ?? "", 500) },
-					});
+			try {
+				if (message) {
+					safely(() =>
+						span?.setAttributes({
+							stop: message.stopReason,
+							"usage.input": message.usage.input,
+							"usage.output": message.usage.output,
+							"usage.cache_read": message.usage.cacheRead,
+							"usage.cache_write": message.usage.cacheWrite,
+							"cost.total": message.usage.cost.total,
+							...(message.responseId === undefined ? {} : { "response.id": message.responseId }),
+						}),
+					);
+					if (message.stopReason === "error") {
+						safely(() =>
+							span?.setStatus({
+								status: "error",
+								error: { name: "provider_error", message: sanitizeErrorText(message.errorMessage ?? "", 500) },
+							}),
+						);
+					}
+					safely(() =>
+						requestDuration.record(
+							performance.now() - started,
+							{ ...attributes, stop: message.stopReason },
+							span,
+						),
+					);
+					if (!poll || (message.stopReason !== "pending" && message.stopReason !== "deferred")) {
+						safely(() => tokens.add(message.usage.input, { ...attributes, kind: "input" }));
+						safely(() => tokens.add(message.usage.output, { ...attributes, kind: "output" }));
+						safely(() => tokens.add(message.usage.cacheRead, { ...attributes, kind: "cache_read" }));
+						safely(() => tokens.add(message.usage.cacheWrite, { ...attributes, kind: "cache_write" }));
+						safely(() => cost.add(message.usage.cost.total, attributes));
+					}
 				}
-				requestDuration.record(performance.now() - started, { ...attributes, stop: message.stopReason }, span);
-				if (!poll || (message.stopReason !== "pending" && message.stopReason !== "deferred")) {
-					tokens.add(message.usage.input, { ...attributes, kind: "input" });
-					tokens.add(message.usage.output, { ...attributes, kind: "output" });
-					tokens.add(message.usage.cacheRead, { ...attributes, kind: "cache_read" });
-					tokens.add(message.usage.cacheWrite, { ...attributes, kind: "cache_write" });
-					cost.add(message.usage.cost.total, attributes);
-				}
+			} finally {
+				finish();
 			}
-			finish();
 		},
 	};
 }
