@@ -433,7 +433,7 @@ const floorPayload = (text = REAL()) => ({
 	],
 });
 
-test("headlessFloor trata o título embarcado `(Nycode)` e o `(nycode)` da 2.0.3 como o `(pi)`", () => {
+test("headlessFloor trata o título embarcado `(Nycode)` e o `(nycode)` da 2.0.3 como o título de origem", () => {
 	for (const title of ["(Nycode)", "(nycode)"]) {
 		const text = REAL().replace("# Working contract (pi)", `# Working contract ${title}`);
 		const out = headlessFloor(floorPayload(text), FLOOR) as Sys;
