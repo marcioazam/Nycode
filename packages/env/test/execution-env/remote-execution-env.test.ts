@@ -84,6 +84,27 @@ describe("RemoteExecutionEnv", () => {
 		expect(largest).toBeLessThanOrEqual(maxBytes + 4);
 	}, 60_000);
 
+	it("streams the output of a window larger than a frame as without one", async () => {
+		const { env } = environment();
+		let output = "";
+		let skipped = false;
+		// Applied, a window of no lines would replace all but the last newline by a skip.
+		const result = await env.exec(
+			["sh", "-c", "printf 'a\\nb\\nc\\n'"],
+			{
+				window: { maxBytes: 16_711_677, maxLines: 0, minIntervalMs: 0, bytesPerSecond: 1e12 },
+				onOutput: (text: string, _context, info: ShellOutputInfo) => {
+					output += text;
+					if (info.skipped) skipped = true;
+				},
+			},
+			context,
+		);
+		expect(getOrThrow(result).exitCode).toBe(0);
+		expect(output).toBe("a\nb\nc\n");
+		expect(skipped).toBe(false);
+	}, 30_000);
+
 	it("aborts commands cancelled right after they are sent", async () => {
 		const { env } = environment();
 		const started = Date.now();

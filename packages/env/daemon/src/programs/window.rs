@@ -231,6 +231,7 @@ impl Pending {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::frame::{EVENT, Frame, write_frame};
 
     fn window(max_bytes: usize, max_lines: usize) -> Window {
         Window {
@@ -311,6 +312,24 @@ mod tests {
         pending.push("stdout", "a\n".into());
         let texts: Vec<_> = pending.take().into_iter().map(|event| event.text).collect();
         assert_eq!(texts, ["a\n"]);
+    }
+
+    // At the largest window, a cut inside a 4-byte character keeps that character: the delivery fills a frame's payload,
+    // and its frame still goes out.
+    #[test]
+    fn fills_a_frame_at_the_largest_window() {
+        let wire = json!({ "maxBytes": MAX_PAYLOAD - 4, "maxLines": u64::MAX, "minIntervalMs": 0, "bytesPerSecond": 1e12 });
+        let mut pending = Pending::new(Window::from_json(&wire).unwrap().unwrap());
+        pending.push("stdout", "😀".repeat(MAX_PAYLOAD / 4 + 1));
+        let mut events = pending.take();
+        assert_eq!(events.len(), 1);
+        let event = events.remove(0);
+        assert_eq!(event.text.len(), MAX_PAYLOAD);
+        let skip = json!({ "bytes": 4, "newlines": 0, "endsWithNewline": false });
+        assert_eq!(event.skipped, Some(skip));
+        let json = json!({ "kind": "output", "stream": event.stream, "skipped": event.skipped });
+        let frame = Frame::with_payload(EVENT, 1, json, event.text.into_bytes());
+        write_frame(&mut Vec::new(), &frame).unwrap();
     }
 
     #[test]

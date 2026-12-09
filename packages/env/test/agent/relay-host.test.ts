@@ -150,6 +150,7 @@ describe.skipIf(process.platform === "win32")("nycode-env agent: relay host", ()
 			expect(agentPid).toBeGreaterThan(0);
 			const before = notifyThreads(agentPid);
 			const connection = new Connection({ command: [process.execPath, bridge, relay.clientUrl("owner")] });
+			defer(() => connection.close());
 			const env = new RemoteExecutionEnv({
 				connection,
 				id: "nycode-env:agent-watch",
