@@ -86,6 +86,7 @@ docs/audits/engenharia-harness-pesquisa/fontes* | \bPi\b|oh-my-pi | terceiros | 
 docs/audits/engenharia-harness-pesquisa/medicao.md | pi-vanilla|agent/pi\.txt | produto-externo | literal names of the stored benchmark arm and of the Harbor trace file the measurement read
 docs/audits/epic-revisao-codebase-2026-12-01/* | * | migracao | record of the 2026-12 codebase review: rename maps, lane reports and ripples quote the upstream names and paths they deal with
 docs/research/2026-12-02-gaps-claude-code-pi-vanilla.md | * | produto-externo | research that compares Nycode with the pi and Claude Code reference arms names both products throughout
+docs/research/2026-12-09-* | \b[Pp]i\b|pi-[a-z]+ | produto-externo | research of the 2026-12-09 benchmark goal compares Nycode with the Pi and Claude Code reference arms, task by task
 docs/research/2026-12-02-observabilidade-sota.md | \bpi\b|pi-observabilidade | produto-externo | observability research cites the upstream agent's session format and docs as a source
 knip.json | @earendil-works/elanor-fonts | terceiros | npm name of a third-party font package imported from CSS
 packages/* | linear\.app/earendil/issue/ERNDL-\d+ | upstream | issue links of the upstream team's Linear workspace cited by docs and decisions
