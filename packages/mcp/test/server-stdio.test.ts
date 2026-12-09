@@ -2,6 +2,7 @@ import { PassThrough } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import {
 	createStdioMcpServer,
+	JSON_RPC_ERROR_CODES,
 	LATEST_PROTOCOL_VERSION,
 	McpClient,
 	type McpServerToolDefinition,
@@ -202,6 +203,24 @@ describe("StdioMcpServer framing", () => {
 			await new Promise((resolve) => setTimeout(resolve, 100));
 			expect(replies).toEqual([{ jsonrpc: "2.0", id: 2, result: {} }]);
 		}
+		await server.stop();
+	});
+
+	it("still answers a tools/call that fails without cancellation", async () => {
+		const { input, server, replies } = startEchoServer([
+			{
+				name: "fails",
+				inputSchema: { type: "object" },
+				execute: async () => {
+					throw new Error("boom");
+				},
+			},
+		]);
+		input.write(`${JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "fails" } })}\n`);
+		await vi.waitFor(() => expect(replies).toHaveLength(1));
+		expect(replies).toEqual([
+			{ jsonrpc: "2.0", id: 3, error: { code: JSON_RPC_ERROR_CODES.internalError, message: "boom" } },
+		]);
 		await server.stop();
 	});
 
