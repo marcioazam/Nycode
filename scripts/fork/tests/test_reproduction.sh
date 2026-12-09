@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Reproduction test (08 section 10.1, item 5): P (all.sh, biome included) applied to the upstream side of the fork
 # base must give the tree of the rename commit, apart from what the fork added by hand in that commit (NOTICE,
-# docs/fork/). The one normalization: the rename commit says `marcioazam/nycode-cli` where P now emits
+# docs/fork/). The rename commit predates the removal of the upstream directories Nycode does not ship (all.sh), so
+# that removal and the lock regeneration are applied to it first. The one normalization: the rename commit says
+# `marcioazam/nycode-cli` where P now emits
 # `marcioazam/nycode` (the repository was renamed in #195, after that commit; the rule is in rename.py and post*.sh),
 # so that string is rewritten in the rename commit's text files, biome.sh re-flows the lines that got shorter, and the
 # affected lines are counted. Nothing else is
@@ -38,6 +40,14 @@ git worktree add --detach -q "$tmp/r" "$rename"
 bash "$here/../all.sh" "$tmp/p" >/dev/null
 git -C "$tmp/p" add -A
 ptree=$(git -C "$tmp/p" write-tree)
+
+# The rename side gets the same treatment as P (all.sh) before the trees are compared.
+git -C "$tmp/r" rm -q -r --ignore-unmatch apps packages/chord packages/durable packages/env
+(cd "$tmp/r" && node "$here/../update-lock.mjs" >"$tmp/lock.log" 2>&1) || {
+  tail -20 "$tmp/lock.log" >&2
+  exit 1
+}
+(cd "$tmp/r" && node scripts/generate-coding-agent-install-lock.mjs)
 
 old='marcioazam/nycode-cli'
 lines=$(git -C "$tmp/r" grep -I -h -- "$old" | wc -l)

@@ -286,11 +286,11 @@ The adapter is safe to use as an ordinary `TelemetryContext`, but storage is unb
 
 ## Stored Telemetry
 
-`TelemetryStore` separates querying from recording. Both `InMemoryTelemetryContext` and `@nycode/chord/telemetry-sqlite` implement it:
+`TelemetryStore` separates querying from recording. `InMemoryTelemetryContext` implements it:
 
 - `findTraces(query?)` returns complete locally stored traces, newest trace start first. Filters include the earliest stored span's `name`, inclusive `startMin`/`startMax`, `errors: true`, and scalar `attributes`. All requested attributes must match one span, anywhere in the trace. Pages default to 20 traces; pass the returned opaque `cursor` with the same filters to continue. Equal start times are ordered by trace ID. A `cursor` the store did not issue is rejected with `Invalid trace cursor`.
 - `getTrace(traceId)` returns a trace or `undefined`.
-- `findMetrics({ name, startMin?, startMax?, attributes? })` returns metric rows with count, sum, minimum, and maximum. Time bounds are inclusive interval-start times. The in-memory adapter maps each raw measurement to a count-one row in its ten-second interval; SQLite aggregates measurements per series and interval.
+- `findMetrics({ name, startMin?, startMax?, attributes? })` returns metric rows with count, sum, minimum, and maximum. Time bounds are inclusive interval-start times. The in-memory adapter maps each raw measurement to a count-one row in its ten-second interval.
 
 Only settled spans are returned. A trace ID is the root's globally unique span ID (`<recorder UUID>:<counter>`) and propagates with the parent identity. Stores return the spans available locally: remote or expired parents can be absent, and a child can appear before its parent settles. Pagination is not a snapshot across requests; late settlements and retention can change a trace's earliest stored span. SQLite reads committed rows without implicitly flushing.
 
@@ -506,15 +506,13 @@ Package ownership is intentionally split:
 
 - `@nycode/telemetry` owns the vendor-neutral contract, no-op and in-memory reference contexts, schema utilities, and adapter conformance suite;
 - `@nycode/ai` accepts a parent `TelemetrySpan` through `telemetry` in provider request options and exports `AI_TELEMETRY_SCHEMA` from its root and `./models` entry points;
-- `@nycode/durable` exports `DURABLE_TELEMETRY_SCHEMA` for short task-handler and submission spans, events, and metrics;
 - `@nycode/agent-core` retains its existing agent-loop and session instrumentation and schemas.
 
 ```typescript
 import { AI_TELEMETRY_SCHEMA } from '@nycode/ai/models';
-import { DURABLE_TELEMETRY_SCHEMA } from '@nycode/durable';
 ```
 
-The AI and Durable schemas use nycode-owned `nycode.ai.*` and `nycode.durable.*` names. Adapters may translate them to backend conventions without changing the emitted Nycode vocabulary.
+The AI schema uses nycode-owned `nycode.ai.*` names. Adapters may translate them to backend conventions without changing the emitted Nycode vocabulary.
 
 ## Security and Portability
 

@@ -35,31 +35,15 @@ if ! npm run check; then
   exit 1
 fi
 
-# p2 has its own check (own biome.json, TypeScript 5.9; apps/ is outside the root Biome and tsc configs).
-# apps/ exists only in nycode-private.
-need_p2=0
 need_browser=0
 if ((${#staged[@]} > 0)); then
   for file in "${staged[@]}"; do
-    case "$file" in
-    apps/p2/* | packages/* | package.json | package-lock.json | tsconfig.json | tsconfig.base.json)
-      need_p2=1
-      ;;
-    esac
     case "$file" in
     packages/ai/* | package.json | package-lock.json)
       need_browser=1
       ;;
     esac
   done
-fi
-
-if [[ "$need_p2" -eq 1 && -d apps/p2 ]]; then
-  echo "Checking apps/p2..."
-  if ! npm --prefix apps/p2 run check; then
-    echo "apps/p2 checks failed." >&2
-    exit 1
-  fi
 fi
 
 if [[ "$need_browser" -eq 1 ]]; then

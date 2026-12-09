@@ -33,7 +33,7 @@ function formatValidationPath(pointer: string): string {
  * @param tools Array of tool definitions
  * @param toolCall The tool call from the LLM
  * @returns The validated arguments, typed `any`: a tool's parameter schema is known only at run time and callers
- * (`@nycode/agent`, `@nycode/durable`) type the arguments themselves
+ * (`@nycode/agent`) type the arguments themselves
  * @throws Error if tool is not found or validation fails
  */
 // Return typed `any` on purpose: a tool's parameter schema is known only at run time; callers type the arguments themselves.

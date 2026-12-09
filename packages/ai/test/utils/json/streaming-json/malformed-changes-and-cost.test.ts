@@ -89,7 +89,7 @@ describe("StreamingJsonParser malformed text", () => {
 	});
 });
 
-/** A copy of a value kept current by applying the parser's changes, as a writer such as Durable keeps one. */
+/** A copy of a value kept current by applying the parser's changes, as a writer keeps one. */
 class Mirror {
 	value: JsonValue | undefined = undefined;
 
