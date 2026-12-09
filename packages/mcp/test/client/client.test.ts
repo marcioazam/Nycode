@@ -18,6 +18,32 @@ async function connect(): Promise<{ client: McpClient; server: TestServer }> {
 	return { client, server };
 }
 
+/** Sends `notifications/progress` for `request` every `everyMs` until the returned function runs. */
+function sendProgress(server: TestServer, request: { params?: unknown }, everyMs: number): () => void {
+	const token = ((request.params as Record<string, unknown>)._meta as Record<string, unknown>).progressToken;
+	let progress = 0;
+	const ticker = setInterval(() => {
+		progress++;
+		void server.transport.send({
+			jsonrpc: "2.0",
+			method: "notifications/progress",
+			params: { progressToken: token, progress },
+		});
+	}, everyMs);
+	return () => clearInterval(ticker);
+}
+
+/** Records how `promise` settles, so a fake-timer test asserts on it without awaiting it. */
+function track(promise: Promise<unknown>): { settled: boolean; value: unknown } {
+	const state: { settled: boolean; value: unknown } = { settled: false, value: undefined };
+	const settle = (value: unknown) => {
+		state.settled = true;
+		state.value = value;
+	};
+	void promise.then(settle, settle);
+	return state;
+}
+
 afterEach(() => {
 	vi.useRealTimers();
 });
@@ -159,6 +185,84 @@ describe("McpClient", () => {
 		await vi.advanceTimersByTimeAsync(40);
 		expect(await result).toEqual({ content: [{ type: "text", text: "done" }] });
 		expect(progress).toHaveBeenCalledWith({ progressToken: 2, progress: 1, total: 2 });
+		await client.close();
+	});
+
+	it("caps the whole request even while progress keeps renewing the timeout", async () => {
+		vi.useFakeTimers();
+		const { client, server } = await connect();
+		server.setHandler("tools/call", (request) => {
+			sendProgress(server, request, 40);
+			return new Promise(() => {});
+		});
+		const call = track(client.callTool("busy", {}, { timeoutMs: 50, maxTotalTimeoutMs: 200, onProgress: () => {} }));
+		await vi.advanceTimersByTimeAsync(199);
+		expect(call.settled).toBe(false);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(call.value).toBeInstanceOf(McpTimeoutError);
+		expect((call.value as McpTimeoutError).timeoutMs).toBe(200);
+		expect(server.messages).toContainEqual({
+			jsonrpc: "2.0",
+			method: "notifications/cancelled",
+			params: { requestId: 2, reason: "Request timed out" },
+		});
+		vi.clearAllTimers();
+		await client.close();
+	});
+
+	it("caps progress at one hour by default, or at the request timeout when longer", async () => {
+		vi.useFakeTimers();
+		const { client, server } = await connect();
+		server.setHandler("tools/call", (request) => {
+			sendProgress(server, request, 1_000_000);
+			return new Promise(() => {});
+		});
+		for (const [timeoutMs, capMs] of [
+			[2_000_000, 3_600_000],
+			[7_200_000, 7_200_000],
+		] as const) {
+			const call = track(client.callTool("long", {}, { timeoutMs, onProgress: () => {} }));
+			await vi.advanceTimersByTimeAsync(capMs - 1);
+			expect(call.settled).toBe(false);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(call.value).toBeInstanceOf(McpTimeoutError);
+			expect((call.value as McpTimeoutError).timeoutMs).toBe(capMs);
+		}
+		vi.clearAllTimers();
+		await client.close();
+	});
+
+	it("arms no timer when timeoutMs is Infinity", async () => {
+		vi.useFakeTimers();
+		const { client, server } = await connect();
+		server.setHandler("tools/call", () => new Promise(() => {}));
+		const call = track(client.callTool("forever", {}, { timeoutMs: Number.POSITIVE_INFINITY }));
+		await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
+		expect(call.settled).toBe(false);
+		await client.close();
+	});
+
+	it("lets progress extend a request with no total cap when maxTotalTimeoutMs is not positive and finite", async () => {
+		vi.useFakeTimers();
+		const { client, server } = await connect();
+		let respond = () => {};
+		server.setHandler("tools/call", (request) => {
+			const stop = sendProgress(server, request, 40);
+			return new Promise((resolve) => {
+				respond = () => {
+					stop();
+					resolve({ content: [] });
+				};
+			});
+		});
+		for (const maxTotalTimeoutMs of [Number.POSITIVE_INFINITY, 0]) {
+			const call = track(client.callTool("long", {}, { timeoutMs: 50, maxTotalTimeoutMs, onProgress: () => {} }));
+			await vi.advanceTimersByTimeAsync(400);
+			expect(call.settled).toBe(false);
+			respond();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(call.value).toEqual({ content: [] });
+		}
 		await client.close();
 	});
 

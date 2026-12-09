@@ -58,6 +58,12 @@ export type McpExtensionResultHandler = (
 export interface McpRequestOptions {
 	signal?: AbortSignal;
 	timeoutMs?: number;
+	/**
+	 * Cap on the whole request, which progress notifications do not extend (MCP lifecycle, Timeouts).
+	 * Not finite or ≤ 0: no cap. Ignored when `timeoutMs` disables the timeout. Default: the larger of one
+	 * hour and `timeoutMs`.
+	 */
+	maxTotalTimeoutMs?: number;
 	/** Maximum total items returned across all pages of a paginated list request. */
 	maxItems?: number;
 	onProgress?: (progress: ProgressNotification) => void;
@@ -101,6 +107,9 @@ export interface PendingRequest {
 	reject: (reason: unknown) => void;
 	timeoutMs: number;
 	timer: ReturnType<typeof setTimeout> | undefined;
+	/** Cap on the whole request: `totalTimer` starts once, and progress does not restart it. */
+	totalTimeoutMs: number;
+	totalTimer: ReturnType<typeof setTimeout> | undefined;
 	signal: AbortSignal | undefined;
 	onAbort: () => void;
 	/** Aborted when the request settles, so the transport does not dispatch (or retry) it afterwards. */
