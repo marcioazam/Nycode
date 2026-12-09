@@ -25,7 +25,7 @@ dependem da palavra do dono.
 - [x] 8. Hardening do docker run e /artifacts fechado
 - [x] 9. Tirar 2 casos tautológicos do audit-class-b
 - [x] 10. README: limite, hardening e imagem
-- [ ] 11. E2E Docker sem custo
+- [x] 11. E2E Docker sem custo
 - [ ] 12. Revisão de código e segurança do diff
 - [ ] 13. Commits e gate único
 - [ ] 14. Revisão do plano executado
@@ -218,6 +218,39 @@ F12, em `packages/evals`, com `node ../../node_modules/vitest/dist/cli.js --run 
 - Verde, depois da correção: `test/entrypoint.test.ts` e `test/docker.test.ts` juntos dão `Tests 25 passed (25)`.
 - `tsc --noEmit -p packages/evals/tsconfig.json` sai 0. O `--listFilesOnly` mostra `vitest.base.ts` nesse projeto e no `tsconfig.json` raiz. O Biome não checa `vitest.base.ts`, que está fora de `files.includes` desde antes desta branch.
 - O `node_modules` real continua no lugar depois do teste. O `rmSync` recursivo apaga o link, não o alvo.
+
+E2E sem custo, em 2026-12-09 entre 22:19Z e 22:31Z, com Docker 29.1.3 rootful, cgroup v2 e driver systemd.
+
+- Preparação: `AGENT=$(mktemp -d)` com um `auth.json` 0600 contendo `leak_e2e_anthropic` e `leak_e2e_other`. O sha256 era `69b08037…`. O `TMPDIR` não estava definido, então a cópia filtrada vai para `/tmp`.
+- (b) Primeira rodada, na head `a9cdd76ff`: as 2 imagens foram construídas, e a descoberta caiu no F12 (acima). Mesmo assim:
+  - `rg -l leak_e2e packages/evals/.eval` saiu 1, sem resultado;
+  - o sha256 não mudou, e não sobrou diretório `nycode-eval-auth-*`;
+  - os 3 caminhos do run ficaram com `1000:1000`.
+- (b) Depois do F12, na head `844b42a8a`: `NYCODE_CODING_AGENT_DIR=$AGENT npm run eval:docs -w packages/evals -- --provider anthropic --model claude-haiku-5-5 -t "adds the model"` saiu 1 em 114 s.
+  - Gerou `discovery/{without_docs,with_docs}/discovered-tests.json`.
+  - `observations.jsonl` tem os 2 braços com `"outcome":"errored"`. Cada `tasks/*/vitest.json` tem 1 caso `failed` com `Error: 401 authentication_error: invalid x-api-key`. O 401 mostra que a cópia filtrada chegou ao provedor.
+  - `report.txt` diz `Pairs 0/1 eligible` e "Pass rate withheld because pairs are blocked". O segundo braço rodou depois do primeiro falhar, ou seja, a coorte seguiu.
+  - `find <run> -printf '%U:%G'` dá 24 caminhos, todos `1000:1000`, que é o `id -u`:`id -g`.
+  - `rg -l leak_e2e packages/evals/.eval` saiu 1. O sha256 do `auth.json` continua `69b08037…`. Sobraram 0 diretórios `/tmp/nycode-eval-auth-*`.
+- (c) Com `NYCODE_EVAL_TASK_TIMEOUT_MS=1`, saiu 1 em 6 s.
+  - O stderr do contêiner mostra `Error: /usr/local/bin/node failed to run or exceeded its 1 ms limit.` com `[cause]: Error: spawnSync /usr/local/bin/node ETIMEDOUT`, e o host mostra `without_docs eval discovery failed.`.
+  - Não há `discovered-tests.json`, e `discovery/without_docs` ficou com `1000:1000`.
+- (d) Com `NYCODE_EVAL_TASK_TIMEOUT_MS=abc`, saiu 1 em 4 s, com `Error: NYCODE_EVAL_TASK_TIMEOUT_MS must be a positive integer.` e nenhuma linha do vitest no log. `discovery/without_docs` ficou com `1000:1000`.
+- Depois de (c) e (d), que saíram por exceção não tratada no host, sobraram 0 diretórios `nycode-eval-auth-*`: o listener de `exit` roda nesse caminho também.
+- (e) `docker ps -a | rg nycode-evals`: nada, depois de cada rodada.
+- (a) `docker run --rm --entrypoint node <imagem> --version` deu `v26.15.0` nas 2 imagens.
+- (f) As flags de AC10, mais `--read-only` e `--entrypoint sh`, na imagem `with_docs`, deram `CapEff: 00000000000000eb`, `NoNewPrivs: 1`, `1024` e `4294967296`.
+- (g) Prova do parágrafo do Ctrl-C no README. Rodei `docker run -d --rm --entrypoint node <with_docs> -e 'require("node:child_process").spawnSync("sleep", ["30"])'`:
+  - depois de `docker kill --signal INT`, `State.Running` continuou `true`;
+  - depois de `--signal TERM`, também `true`;
+  - depois de `docker kill` (SIGKILL), o contêiner sumiu.
+- `npm run clean -w packages/evals` saiu 0 sem sudo e apagou `packages/evals/.eval`. Apaguei `$AGENT` com `rm -r`, e o `git status` ficou limpo.
+- Cobertura dos ACs:
+  - AC3 e AC4: (a), (b).
+  - AC7: (c) prova o SIGKILL e a saída sem relatório na descoberta. O estouro de um braço não foi provocado no E2E, porque a descoberta e o braço levam cerca de 1,6 s cada e um limite entre os dois seria instável. Esse caminho fica com os testes de `runBounded`, de `runTask` sem `vitest.json` e com `src/cli.ts:96-99`.
+  - AC8: (d). AC9: (b), (c), (d). AC10: (f). AC11: (b) e os testes de `requireEvalAuthFile`.
+  - AC13: (b), com os artefatos só do host e o diretório 0700 criado pelo host.
+  - AC16: (c) e (d) na descoberta, e o teste de `dockerArgs` nos braços. AC17: (b), (c), (d).
 
 ## Surpresas
 
