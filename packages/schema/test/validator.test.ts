@@ -176,6 +176,12 @@ describe("values", () => {
 		]);
 	});
 
+	it("checks multipleOf of integers past 2^53 by their exact value", () => {
+		// Every quotient past 2^53 reads as an integer, so only the remainder tells: 2 ** 60 % 1000 is 976.
+		expect(compile({ multipleOf: 16 }).check(2 ** 60)).toBe(true);
+		expect(compile({ multipleOf: 1000 }).check(2 ** 60)).toBe(false);
+	});
+
 	it("checks a detached check function", () => {
 		const { check } = compile(read);
 		expect([{ path: "a" }, { path: 1 }].filter(check)).toEqual([{ path: "a" }]);
