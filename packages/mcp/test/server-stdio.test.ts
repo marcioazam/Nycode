@@ -1,6 +1,12 @@
 import { PassThrough } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
-import { createStdioMcpServer, LATEST_PROTOCOL_VERSION, McpClient, PipeTransport } from "../src/index.ts";
+import {
+	createStdioMcpServer,
+	LATEST_PROTOCOL_VERSION,
+	McpClient,
+	type McpServerToolDefinition,
+	PipeTransport,
+} from "../src/index.ts";
 
 describe("StdioMcpServer", () => {
 	it("serves initialize, ping, tools/list, tools/call, and notifications/cancelled over stdio streams", async () => {
@@ -116,19 +122,22 @@ describe("StdioMcpServer", () => {
 });
 
 describe("StdioMcpServer framing", () => {
-	function startEchoServer() {
+	function startEchoServer(extraTools: McpServerToolDefinition[] = []) {
 		const input = new PassThrough();
 		const output = new PassThrough();
+		const errors: Error[] = [];
 		const server = createStdioMcpServer({
 			serverInfo: { name: "framing", version: "1.0.0" },
 			input,
 			output,
+			onError: (error) => errors.push(error),
 			tools: [
 				{
 					name: "echo",
 					inputSchema: { type: "object" },
 					execute: async (args) => ({ content: [{ type: "text", text: String(args.text) }] }),
 				},
+				...extraTools,
 			],
 		});
 		server.start();
@@ -140,7 +149,7 @@ describe("StdioMcpServer framing", () => {
 			text = lines.pop() ?? "";
 			for (const line of lines) replies.push(JSON.parse(line));
 		});
-		return { input, server, replies };
+		return { input, server, replies, errors };
 	}
 
 	it("decodes a multibyte character split across two chunks", async () => {
@@ -162,6 +171,49 @@ describe("StdioMcpServer framing", () => {
 		input.write("{not json\n");
 		await vi.waitFor(() => expect(replies).toHaveLength(2));
 		expect(replies.map((reply) => (reply as { error: { code: number } }).error.code)).toEqual([-32600, -32700]);
+		await server.stop();
+	});
+
+	it("sends no result or error for a tools/call the client cancelled", async () => {
+		const { input, server, replies } = startEchoServer([
+			{
+				name: "slow",
+				inputSchema: { type: "object" },
+				// Ignores the signal and answers anyway.
+				execute: () => new Promise((resolve) => setTimeout(() => resolve({ content: [] }), 50)),
+			},
+			{
+				name: "abortable",
+				inputSchema: { type: "object" },
+				execute: (_args, { signal }) =>
+					new Promise((_resolve, reject) => {
+						signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+					}),
+			},
+		]);
+		for (const name of ["slow", "abortable"]) {
+			replies.length = 0;
+			input.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name } })}\n`);
+			input.write(
+				`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 1 } })}\n`,
+			);
+			input.write(`${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "ping" })}\n`);
+			await vi.waitFor(() => expect(replies).toHaveLength(1));
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			expect(replies).toEqual([{ jsonrpc: "2.0", id: 2, result: {} }]);
+		}
+		await server.stop();
+	});
+
+	it("reports a line over 16 MiB once and drops it through its newline", async () => {
+		const { input, server, replies, errors } = startEchoServer();
+		const mebibyte = "x".repeat(1024 * 1024);
+		for (let chunk = 0; chunk < 17; chunk++) input.write(mebibyte);
+		input.write(`${"x".repeat(1024)}\n`);
+		input.write(`${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "ping" })}\n`);
+		await vi.waitFor(() => expect(replies).toHaveLength(1));
+		expect(replies).toEqual([{ jsonrpc: "2.0", id: 2, result: {} }]);
+		expect(errors.map((error) => error.message)).toEqual(["MCP stdio server line exceeded 16777216 bytes"]);
 		await server.stop();
 	});
 });

@@ -55,6 +55,10 @@ export class StdioMcpServer {
 	private readonly onError: ((error: Error) => void) | undefined;
 	private readonly inFlight = new Map<JsonRpcId, AbortController>();
 	private buffer = "";
+	/** UTF-8 bytes of the line in `buffer`. */
+	private bufferBytes = 0;
+	/** The current line exceeded MAX_LINE_BYTES: drop text through its newline. */
+	private discarding = false;
 	/** Keeps a multibyte character split across chunks until its last byte arrives. */
 	private readonly decoder = new StringDecoder("utf8");
 	private running = false;
@@ -108,20 +112,31 @@ export class StdioMcpServer {
 
 	private handleChunk(chunk: Buffer | string): void {
 		const text = typeof chunk === "string" ? chunk : this.decoder.write(chunk);
-		this.buffer += text;
-		if (Buffer.byteLength(this.buffer, "utf8") > MAX_LINE_BYTES) {
+		// Only the new text is scanned and counted, so a long line arriving in many chunks stays linear.
+		let start = 0;
+		while (true) {
+			const nl = text.indexOf("\n", start);
+			this.appendToLine(text.slice(start, nl === -1 ? undefined : nl));
+			if (nl === -1) return;
+			start = nl + 1;
+			const line = this.discarding ? "" : this.buffer.replace(/\r$/, "").trim();
 			this.buffer = "";
-			this.onError?.(new Error(`MCP stdio server line exceeded ${MAX_LINE_BYTES} bytes`));
+			this.bufferBytes = 0;
+			this.discarding = false;
+			if (line) void this.handleLine(line);
+		}
+	}
+
+	private appendToLine(text: string): void {
+		if (this.discarding) return;
+		this.bufferBytes += Buffer.byteLength(text, "utf8");
+		if (this.bufferBytes <= MAX_LINE_BYTES) {
+			this.buffer += text;
 			return;
 		}
-		while (true) {
-			const nl = this.buffer.indexOf("\n");
-			if (nl === -1) break;
-			const line = this.buffer.slice(0, nl).replace(/\r$/, "").trim();
-			this.buffer = this.buffer.slice(nl + 1);
-			if (!line) continue;
-			void this.handleLine(line);
-		}
+		this.buffer = "";
+		this.discarding = true;
+		this.onError?.(new Error(`MCP stdio server line exceeded ${MAX_LINE_BYTES} bytes`));
 	}
 
 	private async handleLine(line: string): Promise<void> {
@@ -213,7 +228,10 @@ export class StdioMcpServer {
 					this.inFlight.set(req.id, controller);
 					try {
 						const result = await tool.execute(args, { signal: controller.signal });
-						this.send({ jsonrpc: "2.0", id: req.id, result });
+						// A cancelled request gets no response, not even its error (MCP cancellation).
+						if (!controller.signal.aborted) this.send({ jsonrpc: "2.0", id: req.id, result });
+					} catch (err) {
+						if (!controller.signal.aborted) throw err;
 					} finally {
 						this.inFlight.delete(req.id);
 					}
