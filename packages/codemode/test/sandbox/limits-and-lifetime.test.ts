@@ -165,5 +165,81 @@ describeEachBackend(({ createSandbox, newSandbox }) => {
 			`);
 			expect(result).toMatchObject({ ok: true, value: ["RangeError", true] });
 		});
+
+		// quickjs-wasi 3.7.0 (#65, QuickJS-NG 0.18.0): running out of memory can no longer be caught, so the script's
+		// catch and finally blocks are skipped and the execution ends.
+		it("ends a script that runs out of memory without running its catch or finally", async () => {
+			const sandbox = newSandbox({ memoryLimitBytes: 8 * 1024 * 1024, timeoutMs: 30_000 });
+			// The catch drops the array first, so a version that runs it ends with "survived" instead of a second failure.
+			const result = await sandbox.execute(`
+				let a = [];
+				try { for (;;) a.push("x".repeat(1 << 20) + a.length); }
+				catch { a = null; text("caught"); }
+				finally { a = null; text("finally ran"); }
+				return "survived";
+			`);
+			expect(result).toMatchObject({
+				ok: false,
+				error: { kind: "sandbox", message: expect.stringContaining("out of memory") },
+			});
+			expect(result.output).toEqual([]);
+		});
+
+		it("ends a script that runs out of memory after an await", async () => {
+			const sandbox = newSandbox({ memoryLimitBytes: 8 * 1024 * 1024, timeoutMs: 30_000 });
+			const result = await sandbox.execute(
+				'await null; const a = []; for (;;) a.push("x".repeat(1 << 20) + a.length);',
+			);
+			expect(result).toMatchObject({
+				ok: false,
+				error: { kind: "sandbox", message: expect.stringContaining("out of memory") },
+			});
+		});
+
+		// QuickJS-NG #1835, fixed in 0.18.0 (#1844): freeing a WeakMap whose symbol values are also its keys crashed in
+		// the WeakMap finalizer. The programs are those of tests/bug1835.js at the v0.18.0 tag, with `assert` inlined
+		// (https://github.com/quickjs-ng/quickjs/blob/v0.18.0/tests/bug1835.js, read 2026-12-09).
+		it.each([
+			[
+				"a symbol value that is also a key",
+				`function f() {
+					var o = {};
+					var m = new WeakMap(), b = Symbol("b");
+					m.set(o, b);
+					m.set(b, 1);
+					if (m.get(o) !== b || m.get(b) !== 1) throw new Error("lost a value");
+					b = undefined;
+					m = undefined;
+				}
+				f();
+				return "ok";`,
+			],
+			[
+				"a chain of symbol keys",
+				`function g() {
+					var o = {};
+					var m = new WeakMap(), a = Symbol("a"), b = Symbol("b"), c = Symbol("c");
+					m.set(o, a);
+					m.set(a, b);
+					m.set(b, c);
+					m.set(c, 1);
+					a = b = c = undefined;
+					m = undefined;
+				}
+				g();
+				return "ok";`,
+			],
+			[
+				"symbol keys that point at each other until the VM is freed",
+				`const m = new WeakMap();
+				const a = Symbol("a"), b = Symbol("b");
+				m.set(a, b);
+				m.set(b, a);
+				if (m.get(a) !== b || m.get(b) !== a) throw new Error("lost a value");
+				return "ok";`,
+			],
+		])("frees a WeakMap with %s", async (_name, code) => {
+			expect(await createSandbox().execute(code)).toMatchObject({ ok: true, value: "ok" });
+		});
 	});
 });
