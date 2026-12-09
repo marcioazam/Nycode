@@ -966,6 +966,8 @@ não é pareada no tempo: diga isso no relatório. Nunca misture OAuth e chave d
 | 42 tarefas (S1–S5), k12 | `pi-vanilla` (pi 1.5.2) k12; `cc-vanilla` k2 | `ref-k12/pi-vanilla`; `baseline-2026-11/sonnet/cc-vanilla` | 2026-11-14/15, Sonnet 5.5 |
 | Suíte difícil (12 tarefas, k3) | `cc-vanilla`, `pi-vanilla` | `hard-2026-11/{cc-vanilla,pi-vanilla,pi-vanilla-new4}` | 2026-11-15, Sonnet 5.5 |
 | Terminal-Bench 2.0, amostra 1 (24 tarefas, k1, semente 20261115) | `cc-vanilla`, `pi-vanilla` | `tb2-sample-2026-11/{cc-vanilla,pi-vanilla}` (lista em `tasks.txt`) | 2026-11-15, Sonnet 5.5, esforço padrão |
+| Terminal-Bench 2.1 (81 tarefas, k2) | `cc-vanilla` (2.1.336), `pi-vanilla` (1.8.0) | `sota-tb21-cc336-complete-20261208`, `sota-tb21-pi180-20261208`; versionados em `docs/bench/panorama-2026-12-08/tb21-*` | 2026-12-04/09, Sonnet 5.5, esforço `medium` |
+| Suítes internas S8, S9, S11, S1 `sec-*`, S4 + S5 (49 tarefas, k2/k3) | `cc-vanilla` (2.1.336), `pi-vanilla` (1.8.0) | `pano-cc336-*`, `pano-pi180-20261208-*`; versionados em `docs/bench/panorama-2026-12-08/internal/` | 2026-12-08, Sonnet 5.5 |
 
 Em 2026-12-04, às 13:48, uma limpeza de disco pedida pelo dono (outra sessão) apagou as 50 pastas de novembro do
 estado local, e com elas todos os diretórios da tabela acima. O que sobrou:

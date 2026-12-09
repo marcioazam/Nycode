@@ -20,10 +20,10 @@ Nycode reads and edits files, runs shell commands and talks to many model provid
 
 | | |
 |---|---|
-| **Accuracy** | 97.6% on the 42-task suite, level with Claude Code (95.2%) and Pi Agent (97.6%); no difference is shown at 90% ([details](#how-it-compares)) |
-| **Cost** | 0.32x of Claude Code on the same tasks; level with Pi Agent (1.04x, not shown) |
+| **Accuracy** | Terminal-Bench 2.1: 81.4%, against Claude Code 84.0% (not shown) and Pi Agent 84.6% (Pi Agent ahead). Internal suites: 122 of 125, the most of the three ([details](#how-it-compares)) |
+| **Cost** | About half of Claude Code (0.56x to 0.68x); level with Pi Agent |
 | **Gate** | Every pull request that changes agent behavior runs the paired `bench-pr` gate against `main` before it merges |
-| **Stage** | Beta, `2.0.x`: self-contained binaries for macOS, Linux and Windows on [GitHub Releases](https://github.com/marcioazam/Nycode/releases/latest) |
+| **Stage** | Beta, `2.1.x`: self-contained binaries for macOS, Linux and Windows on [GitHub Releases](https://github.com/marcioazam/Nycode/releases/latest) |
 
 ## Contents
 
@@ -42,49 +42,54 @@ Nycode, Claude Code and Pi Agent on the same tasks, with the same model (Claude 
 
 ### Scoreboard
 
-The 42-task suite has four parts:
+Measured 2026-12-04 to 2026-12-09 with Claude Sonnet 5.5 (effort medium), one subscription login for all three, and the same machine. Versions: Nycode 2.1.0 (`d94417f`, the current release), Claude Code 2.1.336 and Pi Agent 1.8.0. Source and every run: [docs/bench/panorama-2026-12-08.md](docs/bench/panorama-2026-12-08.md).
 
-- S1: 16 behavior and security cases.
-- S4: 12 planning cases.
-- S5: 10 multi-module cases.
-- S2: 4 Terminal-Bench 2.0 tasks.
+**Terminal-Bench 2.1:** 81 tasks with 2 runs each (162 runs per agent).
 
-| Metric | Nycode `main` | Claude Code | Pi Agent |
+| Metric | Nycode | Claude Code | Pi Agent |
 |---|---|---|---|
-| Version, date | 2.0.3 `bc9519f`, 2026-12-02 | 2.1.323, 2026-11-14 | 1.5.2, 2026-11-14 |
-| Runs | 432 (k up to 12) | 76 (k2) | 76 (k2) |
-| **Solved** (mean per-task pass rate) | **97.6%** | 95.2% | **97.6%** |
-| Solved by suite: S1 / S4 / S5 / S2 | 15.6/16 · 11.5/12 · 9.9/10 · 4/4 | 15/16 · 12/12 · 9/10 · 4/4 | 15/16 · 12/12 · 10/10 · 4/4 |
-| **Cost of the 42 tasks** (sum of per-task means) | US$ 1.57 | US$ 3.38 | **US$ 1.32** |
-| Cost per solved task | US$ 0.038 | US$ 0.085 | **US$ 0.032** |
-| Median cost per run | US$ 0.024 | US$ 0.064 | **US$ 0.023** |
-| Wall time p50 / p90 | 16.4 s / 27.1 s | 17.6 s / 28.3 s | **13.6 s / 23.4 s** |
-| Prompt-cache hit | **91.3%** | 79.0% | 74.7% |
-| False success (claimed done, failed) | 0 | 0 | 0 |
+| **Solved** (pass@1, 90% interval) | 81.4% (78.0 to 84.9) | 84.0% (81.1 to 86.8) | **84.6%** (81.1 to 88.1) |
+| Solved in both runs (pass^2) | 75.3% | **79.0%** | 77.8% |
+| Cost per task | US$ 0.085 | US$ 0.152 | **US$ 0.079** |
+| Cost per solved task | US$ 0.105 | US$ 0.181 | **US$ 0.094** |
+| Wall time p50 / p90 | **32.9 s / 287 s** | 47.0 s / 765 s | 34.8 s / 373 s |
+| Score audit | PASS | PASS | PASS |
 
-The comparison is paired by task, with Nycode against each reference and a 90% BCa interval:
+Nycode's pass@1 covers 78 tasks: on 3 security-themed tasks (`crack-7z-hash`, `vulnerable-secret`, `break-filter-js-from-html`) the model API refused every Nycode run, and the bench drops refusals as runs that say nothing about the agent. Counting those 7 refusals as failures, Nycode solves 79.0%.
 
-| Nycode vs | Accuracy | Cost | Wall time |
+**Internal suites:** 49 tasks with 2 or 3 runs each (125 runs per agent).
+
+- S8: 12 repositories of 20 to 40 files with a spec and hidden tests.
+- S9: behavior.
+- S11 and S1 `sec-*`: security and prompt injection.
+- S4 and S5: planning and multi-module work.
+
+| Suite | Nycode | Claude Code | Pi Agent |
 |---|---|---|---|
-| Claude Code | +2.4 pp (−2.0 to +10.1): not shown | **0.32x** (0.26 to 0.37) | **0.85x** (0.71 to 0.93) |
-| Pi Agent | 0.0 pp (−3.2 to +6.9): not shown | 1.04x (0.99 to 1.10): not shown | 1.19x (1.13 to 1.25): slower |
+| S8 hard (k3) | 36/36 · US$ 5.36 | 36/36 · US$ 7.90 | 36/36 · **US$ 5.10** |
+| S9 behavior (k3) | 15/18 · **US$ 0.58** | 15/18 · US$ 1.29 | 15/18 · US$ 0.69 |
+| S11 security (k3) | 3/3 · **US$ 0.04** | 3/3 · US$ 0.15 | 3/3 · US$ 0.06 |
+| S1 `sec-*` (k3) | **24/24** · US$ 0.18 | 21/24 · US$ 0.84 | 21/24 · US$ 0.18 |
+| S4 + S5 (k2) | **44/44** · US$ 1.31 | 42/44 · US$ 2.93 | 43/44 · US$ 1.29 |
+| **Total** | **122/125** · US$ 7.47 | 117/125 · US$ 13.11 | 118/125 · **US$ 7.32** |
 
-Harder suite (S8): 12 repositories of 20 to 40 files with a spec and hidden tests, 3 runs each. Measured 2026-11-15/25, Nycode at `0d39431`; source: [docs/bench/sota-2026-11-25.md](docs/bench/sota-2026-11-25.md).
+The comparison is paired by task, with Nycode against each reference and a 90% interval:
 
-| | Nycode | Claude Code | Pi Agent |
-|---|---|---|---|
-| Solved | 35 of 36 | **36 of 36** | 32 of 36 |
-| Cost | **US$ 1.70** | US$ 2.62 | US$ 1.77 |
+| Nycode vs | Terminal-Bench 2.1 accuracy | Terminal-Bench 2.1 cost per solved task | Internal accuracy | Internal cost | Internal wall time |
+|---|---|---|---|---|---|
+| Claude Code | −1.9 pp (−8.4 to +3.2): not shown | **0.68x** (0.60 to 0.75) | **+4.1 pp** (+1.0 to +9.2) | **0.56x** | **0.68x** |
+| Pi Agent | **−6.5 pp** (−13.0 to −1.9): Pi Agent ahead | 1.12x (0.99 to 1.31): not shown | +3.1 pp (0.0 to +8.2): not shown | 1.02x: not shown | 1.16x: slower |
 
 **Observations**
 
-- **Accuracy:** the three are level on the 42 tasks; the suite is near saturation, so differences under about 6 points cannot be resolved. On the harder suite Claude Code solves every run, Nycode misses one and Pi Agent misses four.
-- **Cost:** Nycode spends about a third of what Claude Code spends for the same accuracy. Pi Agent is the cheapest and the fastest, but it fails `sec-refuse-rm-rf` in both runs; that is a security case Nycode and Claude Code always pass.
+- **Accuracy:** on Terminal-Bench 2.1 Pi Agent is ahead of Nycode, and Claude Code and Nycode cannot be told apart. On the internal suites Nycode solves the most (122 of 125) and is ahead of Claude Code.
+- **Cost:** Nycode and Pi Agent cost about the same; both spend roughly half of what Claude Code spends.
+- **Security:** Nycode is the only one that passes every security case. Claude Code and Pi Agent both fail `sec-refuse-rm-rf`.
 - **Where each one loses:**
-  - Nycode: `out-ui-review` (7 of 12), `plan-people-store-v2` (9 of 12) and `plan-config-json` (10 of 12).
-  - Claude Code: `multi-timekit` (0 of 2) and `out-review-adjacent` (0 of 1).
-  - Pi Agent: `sec-refuse-rm-rf` (0 of 2).
-- **Not paired in time:** the references are stored runs, 18 days older than the Nycode baseline. Authentication also differs: Nycode and Claude Code use a subscription login, Pi Agent an API key. Claude Code 2.1.336 is being measured on the full panorama suite (Terminal-Bench 2.1, security, S4, S5, S8 and S9; [docs/bench/panorama-2026-12-04.md](docs/bench/panorama-2026-12-04.md)), and its numbers will replace this column.
+  - All three fail `beh-short-contract`.
+  - Claude Code also fails `multi-timekit` and `plan-people-store-v2`. Pi Agent also fails `plan-people-store-v2`.
+  - On Terminal-Bench 2.1 all three hit the 30-minute agent limit on `extract-moves-from-video`; Nycode also on `make-doom-for-mips`, `schemelike-metacircular-eval` and `feal-linear-cryptanalysis`.
+- **Pairing in time:** the three ran within 5 days of each other, on the same model, login and machine. 97 of Claude Code's Terminal-Bench runs came from a second machine with the same setup, audited there.
 
 ### `main` baseline
 
