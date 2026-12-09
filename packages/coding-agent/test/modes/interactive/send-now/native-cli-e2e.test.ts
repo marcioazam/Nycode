@@ -54,7 +54,8 @@ const tmuxCalls: string[][] = [];
 after(() => {
 	spawnSync(TMUX, tmuxArgs(["kill-server"]), { env: cleanEnv(root), stdio: "ignore" }); // only the server of the PRIVATE socket
 	if (failed) console.error(`nycode-send-now-e2e: failed; recibos mantidos em ${root}`);
-	else rmSync(root, { recursive: true });
+	// kill-server returns before the apps it hangs up finish writing under HOME, so a first pass can hit ENOTEMPTY.
+	else rmSync(root, { recursive: true, maxRetries: 10, retryDelay: 100 });
 });
 
 // Allowlisted environment: nothing from the caller's environment (credentials, XDG, MCP, TMUX, SSH...) is passed on.
