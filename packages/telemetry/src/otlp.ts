@@ -167,7 +167,7 @@ export function toOtlpTraces(
 									? span.status.message !== undefined
 										? { code: span.status.code, message: span.status.message }
 										: { code: span.status.code }
-									: { code: 1 },
+									: { code: 0 },
 						})),
 					},
 				],

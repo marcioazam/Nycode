@@ -91,6 +91,30 @@ describe("OTLP JSON serializers and OTel env parsers", () => {
 		});
 	});
 
+	it("writes a span without a status as Unset, the OTLP default", () => {
+		const spans: OtlpSpanInput[] = [
+			{
+				traceId: "0123456789abcdef0123456789abcdef",
+				spanId: "0123456789abcdef",
+				name: "s",
+				startTimeMs: 0,
+				endTimeMs: 1,
+			},
+			{
+				traceId: "0123456789abcdef0123456789abcdef",
+				spanId: "0123456789abcde0",
+				name: "s",
+				startTimeMs: 0,
+				endTimeMs: 1,
+				status: { code: 1 },
+			},
+		];
+		const out = toOtlpTraces(spans, {}) as {
+			resourceSpans: Array<{ scopeSpans: Array<{ spans: Array<{ status: unknown }> }> }>;
+		};
+		expect(out.resourceSpans[0]!.scopeSpans[0]!.spans.map((span) => span.status)).toEqual([{ code: 0 }, { code: 1 }]);
+	});
+
 	it("serializes MetricsData for counter, upDownCounter, and histogram with explicit buckets", () => {
 		const metrics: OtlpMetricInput[] = [
 			{
