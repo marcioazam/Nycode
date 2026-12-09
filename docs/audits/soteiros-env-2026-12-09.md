@@ -25,7 +25,8 @@ decisão na aprovação (A1), e o dono o aprovou. Se o #556 entrar, este trabalh
 - [x] 9. Docs: protocolo, CHANGELOG, MEMORY, registro: `5a65b9e4f`
 - [x] 10. Gate único (gate-runner): `8e909cd21`; (a) e (j) de novo no head final `2ee352dd0`
 - [x] 11. Revisão de código e de segurança: `d2c636f3e`, `0cc849079`
-- [ ] 12. Revisão do plano (plan-reviewer)
+- [x] 12. Revisão do plano (plan-reviewer): `PLAN_REVIEW: complete` no head `c060c6c33` (`gemini-4-hydrogen`), sem
+  achado aberto; a única lacuna é a tarefa 13, pendente pela ordem do plano
 - [ ] 13. Entrega (PR aberto, sem merge) e captura
 
 ## Feito
@@ -381,9 +382,12 @@ decisão que um fato ou uma regra força; A# é uma escolha, com a certeza e a b
   - Um commit novo nas tarefas 11 a 13 roda de novo as checagens da tarefa 10 que ele afeta, registradas na
     Verificação, e a tarefa 12 roda de novo no head novo. Um commit só do registro roda de novo (a) e (j), como manda
     a tarefa 10; o resultado desse último par fica no corpo do PR e na resposta final.
-  - A caixa 11 é marcada no commit que registra a reverificação. As caixas 12 e 13 ficam desmarcadas aqui, porque
-    marcá-las mudaria o head que o plan-reviewer e o gate aprovaram. O veredito do plan-reviewer vai no corpo do PR; o
-    número do PR e os jobs do CI, na resposta final.
+  - A caixa 11 é marcada no commit que registra a reverificação. A regra do plan-gate manda marcar no registro a
+    caixa de cada passo concluído, o que vence a ideia anterior de deixar 12 e 13 desmarcadas para não mudar o head
+    revisado. A 12 é marcada num commit só do registro depois do veredito, e o gate do `ship` (`npm run check` e
+    `scripts/ci/local.sh`) roda no head desse commit antes do push. A 13 é marcada num último commit só do registro,
+    depois do PR e da captura, publicado pelo git-delivery. O veredito do plan-reviewer vai também no corpo do PR; o
+    número do PR e os jobs do CI, na caixa 13 e na resposta final.
   - Tarefa 12: o plan-reviewer termina com `PLAN_REVIEW: complete` ou `PLAN_REVIEW: incomplete`
     (`~/.nycode/agent/agents/plan-reviewer.md`), e vale `complete`, não o PASS que o plano cita. O brief leva a raiz
     do worktree, a base `2e2649f4e`, o tier T3, o plano, este registro e os logs do gate.
