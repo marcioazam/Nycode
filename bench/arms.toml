@@ -159,6 +159,9 @@ profile = "arm nycode with NYCODE_COMPACT_AT=1000000 (no compaction limit inside
 stage_prefix = "bench-nycode"
 env = { NYCODE_COMPACT_AT = "1000000" }
 
+# Prompt arm (2026-12-09 goal, hypothesis 6: does the headless ponytail section make runs stop before verifying?):
+# same stage and build as `nycode`, compared with the control `nycode` on Terminal-Bench 2.1 (`bench/run.py sota run`).
+
 [nycode-ponytail-off]
 bin = "arms/nycode"
 runner = "run_pi.py"
