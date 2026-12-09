@@ -41,6 +41,28 @@ describe("sanitizeErrorText and telemetry error redaction", () => {
 		expect(sanitized.length).toBeLessThanOrEqual(400);
 	});
 
+	it.each([
+		['{"api_key":"abcd1234efgh"}', "abcd1234efgh", '{"api_key":"<redacted>"}'], // gitleaks:allow (fake credential the redaction must mask)
+		['{"password":"correct horse battery"}', "horse", '{"password":"<redacted>"}'], // gitleaks:allow (fake credential the redaction must mask)
+		['{"secret":"abc"}', "abc", '{"secret":"<redacted>"}'],
+		['{\\"api_key\\":\\"abcd1234efgh\\"}', "abcd1234efgh", '{\\"api_key\\":\\"<redacted>\\"}'], // gitleaks:allow (fake credential the redaction must mask)
+		['{"api_key":"abcd12', "abcd12", '{"api_key":"<redacted>"'], // gitleaks:allow (fake credential the redaction must mask)
+	])("redacts the whole JSON secret value of %s", (text, secret, expected) => {
+		const sanitized = sanitizeErrorText(text, 1000);
+		expect(sanitized).not.toContain(secret);
+		expect(sanitized).toBe(expected);
+	});
+
+	it("keeps the structure of JSON around a redacted secret, escaped JSON included", () => {
+		const text = JSON.stringify({ error: JSON.stringify({ password: 'a"b c', model: "gpt" }) });
+		expect(JSON.parse(JSON.parse(sanitizeErrorText(text, 1000)).error)).toEqual({
+			password: "<redacted>",
+			model: "gpt",
+		});
+		expect(sanitizeErrorText('{"password": "x y", "model": "gpt"}', 1000)).toContain('"model": "gpt"');
+		expect(sanitizeErrorText('{"password":""}', 1000)).toBe('{"password":""}');
+	});
+
 	// CodeQL js/polynomial-redos on #455: repeated BEGIN headers without an END made the PEM pattern quadratic.
 	it("redacts PEM blocks in linear time, unterminated ones included", () => {
 		const start = performance.now();
