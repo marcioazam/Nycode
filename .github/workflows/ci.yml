@@ -117,6 +117,15 @@ jobs:
         if: matrix.name == 'other'
         run: npm run build:daemon --workspace packages/env
 
+      # From daemon/ so its toolchain and config apply.
+      - name: Check the nycode-env daemon
+        if: matrix.name == 'other'
+        working-directory: packages/env/daemon
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+
       - name: Test
         env:
           SUITE: ${{ matrix.name }}
