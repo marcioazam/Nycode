@@ -181,3 +181,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `--no-nycode-cache`. Evidência: `test_build_harbor_env_passes_host_nycode_bundle` e
   `test_nycode_cache_never_reuses_runs_of_another_bundle`; rodada `iter1b-refusal-20261209` (4 linhas
   `reused_from_cache`).
+- 2026-12-09 ci: `scripts/ci/run-static.sh` põe `~/.local/bin` na frente do `PATH`, então um `mypy` instalado como
+  ferramenta do uv (`~/.local/bin/mypy`) vence o venv do CI. Sem `pytest` nesse ambiente, todo teste Python alterado
+  falha o `mypy --strict (changed)` com `import-not-found` e `untyped-decorator`, que o CI (venv de
+  `scripts/ci/requirements-ci.txt`) não mostra. Correção local: `uv tool install --force mypy==<versão do
+  requirements-ci.txt> --with pytest==<idem> --with types-pyyaml==<idem>`. Evidência: gate local do #558 em
+  `97a5c6c87` (19 erros) contra o mesmo `mypy` no venv do CI (0).
