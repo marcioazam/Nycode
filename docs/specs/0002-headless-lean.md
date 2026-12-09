@@ -112,6 +112,15 @@ fora do Terminal-Bench) e sem relação com `bash`, a dica de timeout/background
 corte e do produto: `personal.md` (~2.500 tok) é do overlay do dono; reduzi-lo é decisão dele.
 `PI_HEADLESS_TRIM=0` desliga; `codemode` fica.
 
+## Item 9: `bash` sem `run_in_background` (2026-12-09)
+
+Sem UI, `backgroundAllowed` recusa todo comando em segundo plano, mas o esquema de `bash` (e `powershell`) ainda
+oferecia `run_in_background`. Com o esquema estrito do Anthropic todo parâmetro é obrigatório, então o modelo o
+escrevia em 1.036 de 1.039 chamadas do TB 2.1 (panorama 2026-12-08) e 2 chamadas viraram erro. Sem UI, de topo ou em
+subagente, o pedido ao Anthropic leva o esquema sem o parâmetro; o esquema da ferramenta não muda (objeto novo no
+payload). Fork snapshot fica de fora, como nos outros itens. Medição e certeza:
+[docs/research/2026-12-09-bash-sem-background.md](../research/2026-12-09-bash-sem-background.md).
+
 ## Limites conhecidos
 
 - O modo plano é detectado pelo `argv` (`--plan`, prompt `/plan ...`): um `/plan` enviado por stdin não é visto e
