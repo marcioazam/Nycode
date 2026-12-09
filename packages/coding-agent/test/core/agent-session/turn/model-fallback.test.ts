@@ -153,6 +153,72 @@ describe("model-fallback", () => {
 			expect(target).toBeUndefined();
 		});
 
+		describe("Sonnet 5.5 default refusal fallback edges", () => {
+			const refusalOf = (model: string, category: string) =>
+				makeAssistantMessage({
+					model,
+					rawStopReason: "refusal",
+					stopDetails: { type: "refusal", category, explanation: "blocked" },
+				});
+			const sonnet55Dated = makeModel("anthropic", "claude-sonnet-5-5-20261120");
+			const lockWithoutSonnet5 = JSON.stringify({
+				version: 1,
+				models: { "anthropic/claude-sonnet-5-5": ["medium"], "anthropic/claude-sonnet-4-6": ["medium"] },
+			});
+			const cases: Array<{
+				name: string;
+				current: Model<Api>;
+				category: string;
+				env?: NodeJS.ProcessEnv;
+				contextTokens?: number;
+				refusalTargetPattern?: string;
+				want: Model<Api> | undefined;
+			}> = [
+				{ name: "frontier_llm reroutes too", current: sonnet55, category: "frontier_llm", want: sonnet5 },
+				{ name: "a dated 5.5 id reroutes", current: sonnet55Dated, category: "cyber", want: sonnet5 },
+				{
+					name: "NYCODE_MODEL_LOCK without claude-sonnet-5 blocks it, with no other default",
+					current: sonnet55,
+					category: "cyber",
+					env: { NYCODE_MODEL_LOCK: lockWithoutSonnet5 },
+					want: undefined,
+				},
+				{
+					name: "a context larger than claude-sonnet-5's window blocks it",
+					current: sonnet55,
+					category: "cyber",
+					contextTokens: 250_000,
+					want: undefined,
+				},
+				{
+					name: "an explicit refusalTargetPattern wins over the default",
+					current: sonnet55,
+					category: "cyber",
+					refusalTargetPattern: "anthropic/claude-sonnet-4-6",
+					want: sonnet46,
+				},
+			];
+			for (const c of cases) {
+				it(c.name, () => {
+					const decision = decideModelFallback({
+						currentModel: c.current,
+						message: refusalOf(c.current.id, c.category),
+						refusalPolicy: "turn",
+						refusalTargetPattern: c.refusalTargetPattern,
+						availableModels: [c.current, sonnet5, sonnet46],
+						alreadyFellBackThisTurn: false,
+						contextTokens: c.contextTokens,
+						env: c.env ?? {},
+					});
+					expect(decision).toEqual(
+						c.want
+							? { kind: "switch", target: c.want, reason: "refusal", scope: "turn", refusalCategory: c.category }
+							: { kind: "none" },
+					);
+				});
+			}
+		});
+
 		it("prefers non-dated alias over dated snapshot at the same version", () => {
 			const target = resolveDefaultRefusalFallback(opus5, [opus5, sonnet45Dated, sonnet45]);
 			expect(target).toBe(sonnet45);
