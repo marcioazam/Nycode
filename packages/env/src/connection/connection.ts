@@ -130,7 +130,8 @@ class Session {
 	chunks: Buffer[] = [];
 	buffered = 0;
 	synced = false;
-	lastSeen = Date.now();
+	/** Monotonic: a wall clock step must neither end a session nor keep a silent one. */
+	lastSeen = performance.now();
 	timer: ReturnType<typeof setInterval> | undefined;
 	live = true;
 	stderrTail = "";
@@ -320,7 +321,7 @@ export class Connection {
 		);
 		session.timer = setInterval(() => {
 			this.#write(session, encodeFrame(PING, 0, {}));
-			if (Date.now() - session.lastSeen > SILENCE_LIMIT_MS) {
+			if (performance.now() - session.lastSeen > SILENCE_LIMIT_MS) {
 				this.#teardown(session, connectionLost("nycode-env connection timed out"));
 			}
 		}, PING_INTERVAL_MS);
@@ -368,7 +369,7 @@ export class Connection {
 
 	#onData(session: Session, chunk: Buffer): void {
 		if (!session.live) return;
-		session.lastSeen = Date.now();
+		session.lastSeen = performance.now();
 		session.chunks.push(chunk);
 		session.buffered += chunk.length;
 		if (!session.synced) {
