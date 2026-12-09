@@ -14,7 +14,7 @@ decisão na aprovação (A1), e o dono o aprovou. Se o #556 entrar, este trabalh
 
 ## Progresso
 
-- [x] 1. Revisar plano, criar worktree e registro (a revisão T3 passou para antes do gate, Log de decisões)
+- [x] 1. Revisar plano, criar worktree e registro (a revisão T3 rodou depois do gate, na tarefa 11; Log de decisões)
 - [x] 2. Escrever os testes que falham (um commit): `ade8fcbaa`
 - [x] 3. F1: cancelar requisições no fim da sessão: `580d6946b`
 - [x] 4. F2: relógio monotônico no daemon e relay: `515cbfcf9`
@@ -23,8 +23,8 @@ decisão na aprovação (A1), e o dono o aprovou. Se o #556 entrar, este trabalh
 - [x] 7. Toolchain 1.100.1, cargo em daemon/ e CI: `f1e5d46b7`
 - [x] 8. Bumps de patch das crates: `a0ce36903`
 - [x] 9. Docs: protocolo, CHANGELOG, MEMORY, registro: `5a65b9e4f`
-- [ ] 10. Gate único (gate-runner)
-- [ ] 11. Revisão de código e de segurança
+- [x] 10. Gate único (gate-runner): `8e909cd21`; (a) e (j) de novo no head final `2ee352dd0`
+- [x] 11. Revisão de código e de segurança: `d2c636f3e`, `0cc849079`
 - [ ] 12. Revisão do plano (plan-reviewer)
 - [ ] 13. Entrega (PR aberto, sem merge) e captura
 
@@ -43,6 +43,7 @@ dos testes (`ade8fcbaa`), e fica em Verificação.
 | 7. Toolchain e CI | o pin 1.96.0 não valia: `build:daemon` e o globalSetup do vitest rodavam o cargo de `packages/env` com `--manifest-path`, e o globalSetup ainda perdia o `AWS_LC_SYS_USE_SYSTEM=0`. Nenhum job rodava fmt, clippy ou os testes do daemon | pin 1.100.1; `build:daemon` é `cd daemon && cargo build --locked`; o globalSetup roda o cargo com `cwd` em `daemon/`; o job `test (other)` ganhou o passo "Check the nycode-env daemon" (fmt `--check`, clippy `--locked --all-targets -D warnings`, test `--locked`) | AC6 e AC7 na tarefa 10: `release: 1.100.1` no `target/.rustc_info.json` e os três comandos do passo; o AC6 também no CI do PR |
 | 8. Crates | rustls 0.23.46, libc 0.2.190, ignore 0.4.33 e encoding_rs 0.8.42; serde 1.0.229, retirado (yanked) do crates.io em 2026-12-08 | rustls 0.23.48, libc 0.2.191, ignore 0.4.35 (com globset 0.4.20 → 0.4.22) e encoding_rs 0.8.44. O lock só mudou versão e checksum dessas 5 crates. Na tarefa 10 (D7), serde, serde_core e serde_derive foram para 1.0.230, também só versão e checksum | `cargo build --locked`, `cargo audit` sem aviso e os testes do daemon na tarefa 10 |
 | 9. Docs | `protocol.md` não dizia como o daemon lê os campos da janela, e a entrada 2.1.0 do CHANGELOG dizia que um `minIntervalMs` negativo dá `EINVAL` | `protocol.md` com as regras da janela; `[Unreleased]` com 2 Changed e 4 Fixed; a entrada `2026-12-09 env` no `docs/MEMORY.md`; este registro | só docs, conferidas com o código |
+| 11. Revisão | o t1 deixava a conexão aberta se falhasse antes do `close()`; nenhum teste levava a maior janela ao teto de um frame, nem uma janela ignorada pelo `exec`; `docs/agent.md` dizia que o heartbeat usa o relógio de parede; `protocol.md` não dizia que o `EINVAL` do `minIntervalMs` vem antes da regra do `maxBytes` | `defer` no t1; `fills_a_frame_at_the_largest_window` em `window.rs`: um corte dentro de um caractere de 4 bytes entrega exatamente `MAX_PAYLOAD`, e o `write_frame` aceita o frame; um E2E em `remote-execution-env.test.ts`: com `maxBytes` 16711677 e `maxLines` 0, a saída chega inteira e sem `skipped`; as duas docs corrigidas. Commits `d2c636f3e` e `0cc849079` | testes de caracterização: o comportamento já estava corrigido pelo F3, então não há fase vermelha; verdes na reverificação |
 
 ## Não feito
 
@@ -73,6 +74,24 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`, rel
 - **Lint de Windows no CI** (`cargo clippy --target x86_64-pc-windows-msvc`, instrução manual em
   `apps/p2/docs/mcp-durable.md:32-33`). Pede o target msvc e que o build script do aws-lc-sys rode no Linux, o que
   não foi verificado.
+- **Escrita sem timeout no heartbeat** (SR-1 da revisão, de antes desta mudança). Depois do handshake, o socket do
+  relay fica bloqueante com `set_write_timeout(None)` (`daemon/src/agent/relay/ws.rs:102`), e `Socket::send` segura o
+  lock do WebSocket (`:153-154`). Se o link cai com o buffer de envio cheio, o `ping` do heartbeat bloqueia e o corte
+  de 60 s não chega: a conexão morta fica até o kernel desistir (`tcp_retries2`). Alvo: timeout de escrita no socket
+  do relay, ou `TCP_USER_TIMEOUT` (tcp(7)) no Linux.
+- **Regravação na guarda do heartbeat** (CR-1 da revisão, `daemon/src/agent/relay/mod.rs:322-326`). Com o relógio
+  monotônico do F2, a guarda só dispara quando a thread de recepção grava um tempo entre as duas leituras. O corpo
+  vem da época do relógio de parede: regrava `now` em `last_received`, o que regride o tempo guardado por esse
+  intervalo e encurta o corte de 60 s na mesma medida. Alvo: só `continue` na guarda, com um teste, quando o heartbeat
+  tiver um relógio que o teste controle (A16).
+- **Cancelamento durante a varredura do watch** (SR-4 da revisão). `FileWatcher::scan_directory`
+  (`daemon/src/watch/scan.rs:93`) não consulta o cancelamento: um `cancel`, também o do fim da sessão (F1), espera a
+  varredura acabar. Alvo: consultar o cancelamento entre diretórios.
+- **`cargo audit` fora do CI e o `RUSTUP_TOOLCHAIN` do ambiente** (SR-5 da revisão). O CI não roda `cargo audit`, e o
+  serde retirado só apareceu no gate local (D7). Alvo: `cargo audit --deny warnings` no passo do daemon, numa
+  mudança própria. Um `RUSTUP_TOOLCHAIN` no ambiente vence o `rust-toolchain.toml` (`docs/MEMORY.md`), e o
+  `build:daemon` e o globalSetup não o limpam: essa é a precedência do rustup, e um override explícito é escolha de
+  quem o define. O CI não o define.
 
 ### Notas (hipóteses ou reforço, não são achados)
 
@@ -88,6 +107,10 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`, rel
   - Perfil release sem `overflow-checks` nem `panic=abort`.
   - `build.rs` lê a versão de forma ingênua.
   - Truncamento de `LARGEST as usize` em 32 bits; nenhum alvo de 32 bits é compilado hoje.
+  - `Pending::trim` (`daemon/src/programs/window.rs:149-154`) guarda a posição de cada `\n` do primeiro segmento num
+    `Vec<usize>`. Com a maior janela e saída só de `\n`, até 4 janelas (uns 64 MiB) viram uns 512 MiB transitórios,
+    além das cópias `prefix` e `removed` (`:163`, `:130`); e o `mpsc::channel` do `exec` (`exec.rs:416`) não tem
+    limite. Buscar de trás (`rmatch_indices`) e só contar o texto que sai limitariam a memória (SR-2 da revisão).
 - TLS e dependências:
   - webpki-roots em vez do verificador da plataforma.
   - Feature `tls12` ligada.
@@ -158,6 +181,9 @@ consulta não mostrava: o serde retirado e o notify 8.2.2 (Surpresas).
 - Relógios: `Instant` é monotônico, e a std não especifica se conta a suspensão.
   <https://doc.rust-lang.org/std/time/struct.Instant.html>. `performance.now()` é monotônico.
   <https://developer.mozilla.org/en-US/docs/Web/API/Performance/now>
+  - Na std 1.100.1, o `Instant` lê `clock_gettime` com `CLOCK_MONOTONIC` no UNIX (tabela da mesma página), e no Linux
+    esse relógio "does not count time that the system is suspended" (clock_gettime(2), lido na tarefa 11). Isso apoia
+    o texto novo de `docs/agent.md` sobre o heartbeat. <https://man7.org/linux/man-pages/man2/clock_gettime.2.html>
 - inotify(7): `max_user_instances` limita as instâncias por usuário (F1).
   <https://man7.org/linux/man-pages/man7/inotify.7.html>. fsync(2): o fsync de um arquivo não garante a entrada do
   diretório (adiado). <https://man7.org/linux/man-pages/man2/fsync.2.html>
@@ -228,13 +254,81 @@ Desvios do gate:
   de novo sobre os mesmos lcov.
 - (k): o exit 1 vem de achados fora do que o plano mede, que são os arquivos tocados e as pastas deles.
 
+Depois do commit `2ee352dd0`, que só mudou este registro, (a) e (j) rodaram de novo nele (`/tmp/env-gate-final.sh`,
+logs em `/tmp/env-gate-logs/final/`): `npm run check` saiu com 0, sem nada reformatado, e `scripts/ci/local.sh` saiu
+com 0 (196 s).
+
+### Reverificação depois da revisão (tarefa 11)
+
+Os commits `d2c636f3e` e `0cc849079` mudaram três arquivos de teste e duas docs. As checagens da tarefa 10 que eles
+afetam rodaram de novo no head `0cc849079`, sem `RUSTUP_TOOLCHAIN`, por `/tmp/env-review-verify.sh` (logs em
+`/tmp/env-gate-logs/review/`).
+
+| Passo | Exit | Resultado |
+|:-|:-|:-|
+| (a) `npm run check` | 0 | nada reformatado; só este registro modificado |
+| (d) fmt, clippy, test e audit do daemon | 0, 0, 0, 0 | 57 testes passam, `fills_a_frame_at_the_largest_window` entre eles; o audit leu 105 crates, sem aviso |
+| (e) vitest dos 3 arquivos | 0 | 47 de 47, com o E2E novo e o t1 com `defer` |
+| AC7 pelo globalSetup | 0 | `connection.test.ts` (23 de 23) com um `CARGO_TARGET_DIR` novo: o globalSetup compilou as 73 crates do daemon; `release: 1.100.1` no `.rustc_info.json` e `rustc version 1.100.1` no `.comment` do binário |
+| (f) `./test.sh` | 0 | no env, 191 passam e os mesmos 2 ficam pulados |
+| (k) `structure.py` | 1 | 399 achados, nenhum nos 19 arquivos tocados nem nas 15 pastas deles |
+| (l) `affects` | 0 | `functional` |
+| (i) entradas | | `git diff --stat 8e909cd21 HEAD` em `src/` e `daemon/src/`: só as 19 linhas do teste novo de `window.rs`, no módulo `#[cfg(test)]`; nenhuma linha medida mudou, e a cobertura do gate vale |
+| AC9 | 0 | `[Unreleased]` com 2 Changed e 4 Fixed; as 12 linhas de achado em Resultados; `16711676` em `protocol.md`; as duas entradas `2026-12-09 env` em `docs/MEMORY.md` |
+
+Não rodaram de novo, porque os commits não os afetam: (b), porque nenhum `src/` do TypeScript mudou; (c), coberto
+pelo build do globalSetup; o check do p2 de (g), porque o p2 não importa testes nem docs; (h), porque os testes novos
+são de caracterização; (m), porque nenhum manifest mudou. (a), (j) e a varredura de vazamentos de (g) rodam de novo
+no commit deste registro (regras da tarefa 11, no Log).
+
+## Revisões (tarefa 11)
+
+As três rodaram em paralelo às 20:04, só leitura, com esforço high, sobre `git diff origin/main...HEAD` no head
+`2ee352dd0`: a revisão T3 do plano (agente Plan, `gemini-4-hydrogen`), a de código (code-reviewer, `gemini-4-neon`) e a
+de segurança (security-reviewer, `gemini-4-carbon`). Vereditos: `T3: FAIL` (3 HIGH, todos de processo e registro),
+`REVIEW: PASS` e `SECURITY: PASS`.
+
+| Achado | Severidade | Concordo | Destino |
+|:-|:-|:-|:-|
+| T3: (a) e (j) do head final fora do registro, a caixa 10 desmarcada e o AC9 sem checagem executada | HIGH | sim | corrigido: Verificação e AC9 |
+| T3: o brief do git-delivery da tarefa 13 sem a autorização literal nem as flags, e o `ship --no-merge` não espera o CI | HIGH | sim | regra no Log (tarefa 13) |
+| T3: a tarefa 12 espera `PLAN_REVIEW: PASS`, mas o plan-reviewer emite `complete` ou `incomplete` e pede raiz, base e tier | HIGH | sim | regra no Log (tarefa 12) |
+| T3: o AC7 sem evidência do globalSetup do vitest | MEDIUM | sim | corrigido: Verificação |
+| T3: nenhuma regra para reverificar depois de um commit novo nem para marcar as caixas 11 a 13 | MEDIUM | sim | regra no Log |
+| T3: o registro dizia que a T3 rodava antes do gate e também que o gate veio antes dela | MEDIUM | sim | corrigido: Progresso, Surpresas e Log |
+| T3: sem critério para corrigir ou adiar MEDIUM e LOW | LOW | sim | regra no Log |
+| T3: o AC5 só com teste unitário | LOW | sim | corrigido: E2E em `remote-execution-env.test.ts` |
+| CR-1: o corpo da guarda do heartbeat ainda regrava `last_received` | LOW | sim, no diagnóstico | Não feito (A16) |
+| CR-2: `apps/p3/scripts/build-daemon.ts` ainda usa `--manifest-path` | LOW | sim | já estava em Não feito |
+| CR-3: os testes da janela só usam ASCII e não escrevem o frame no teto | LOW | sim | corrigido: `fills_a_frame_at_the_largest_window` |
+| CR-4: o t1 não fecha a conexão se falhar antes do `close()` | LOW | sim | corrigido: `defer` |
+| SR-1: o `ping` do heartbeat pode bloquear num socket sem timeout de escrita | nota | sim | Não feito (de antes desta mudança) |
+| SR-1b: `docs/agent.md` ainda dizia que o heartbeat usa o relógio de parede | nota | sim, falha do F2 na doc | corrigido |
+| SR-2: memória transitória de `Pending::trim` | nota | sim | Notas |
+| SR-3: o `EINVAL` do `minIntervalMs` vem antes da regra do `maxBytes`, e `protocol.md` não dizia | nota | sim | corrigido |
+| SR-4: o `scan_directory` não consulta o cancelamento | nota | sim | Não feito |
+| SR-5: o CI não roda `cargo audit`, e um `RUSTUP_TOOLCHAIN` no ambiente vence o arquivo | nota | sim | Não feito |
+
+A revisão de código conferiu, sem achado:
+
+- o lock de `controls` no fim da sessão: nada se registra depois que o `serve_frames` volta, e não há deadlock;
+- o `0` inicial do relógio monotônico: nenhum código o trata como sentinela, e as subtrações são protegidas;
+- o limite de frame da janela: payload de no máximo `MAX_PAYLOAD`, e cabeçalho de no máximo 143 bytes contra 64 KiB de
+  folga;
+- os grupos de troca de chave do TLS e o lock;
+- a troca de teste, sem asserção vazia.
+
+A de segurança não achou nada explorável nas quatro fronteiras: a janela vinda do cliente, as sessões e o heartbeat
+do agente, as dependências, e o CI com o toolchain.
+
 ## Surpresas
 
 - A revisão T3 de contexto novo não rodou durante o planejamento: todos os modelos da política de subagentes
   (`antigravity-acp2/gemini-4-neon`, `gemini-4-carbon` e `gemini-4-hydrogen`) deram `quota exceeded` até
   2026-12-09T23:03Z. O plano a moveu para o começo da tarefa 1, antes de qualquer mudança.
 - No começo da execução (18:54) a cota ainda não tinha voltado. O dono mandou continuar. Pelo A7, a sessão principal
-  escreve as tarefas 2 a 9, e a revisão T3 roda quando a cota voltar (timer às 20:04), antes do gate.
+  escreveu as tarefas 2 a 9. A revisão T3 ficou para quando a cota voltasse, antes do gate, mas rodou depois dele, às
+  20:04, com as revisões da tarefa 11 (Log de decisões, desvios da tarefa 10).
 - O ambiente desta sessão tem `RUSTUP_TOOLCHAIN=stable`, que vence o `rust-toolchain.toml` em qualquer cwd (rustup
   1.29.3, `rustup show active-toolchain`: "overridden by environment variable RUSTUP_TOOLCHAIN"). O `cargo fmt` e o
   `cargo update` das tarefas 2 a 8 rodaram com o estável local (1.100.0). O gate roda o cargo com
@@ -257,8 +351,9 @@ O plano é um arquivo da sessão. Por isso as decisões que valem para o código
 decisão que um fato ou uma regra força; A# é uma escolha, com a certeza e a base.
 
 - Desvio da tarefa 1: a revisão T3 de contexto novo não rodou antes das mudanças. Todos os modelos da política estavam
-  sem cota, e o dono mandou continuar. Ela roda quando a cota voltar, antes do gate (tarefa 10). Um achado que mude
-  escopo, contrato ou AC para o trabalho e vai ao dono; os demais entram na tarefa afetada.
+  sem cota, e o dono mandou continuar. Ela ficou para quando a cota voltasse, antes do gate (tarefa 10), mas rodou
+  depois dele, com as revisões da tarefa 11 (desvios da tarefa 10). Um achado que mude escopo, contrato ou AC para o
+  trabalho e vai ao dono; os demais entram na tarefa afetada.
 - Desvio da tarefa 2, t2b: o plano avançava o relógio falso de forma síncrona logo depois de `request()`. Mas o
   `request()` só envia o pedido numa microtask posterior (`await` do `#connect()`, `connection.ts:205`). Um avanço
   síncrono derrubaria a sessão antes do envio, e o pedido falharia com "connection lost", não com "timed out". O teste
@@ -275,9 +370,28 @@ decisão que um fato ou uma regra força; A# é uma escolha, com a certeza e a b
     5 GB livres, e um worktree com `node_modules` e o `target` do daemon passa de 2 GB.
   - O gate rodou por um script na sessão principal (`/tmp/env-gate-run.sh`), com os comandos do plano, um log e um
     exit por passo. O gate-runner é um modelo da mesma política sem cota, e o script não decide nada.
-  - O gate começou às 19:27, antes da revisão T3: a cota só volta às 20:03, e o vermelho já tinha rodado. A revisão
-    roda depois. Um achado que mude código volta às checagens afetadas e ao gate final no head novo, como manda a
-    tarefa 10 para uma falha.
+  - O gate começou às 19:27, antes da revisão T3: a cota só voltava às 20:03, e o vermelho já tinha rodado. A revisão
+    rodou às 20:04, com as da tarefa 11. Um achado que mude código volta às checagens afetadas e ao gate final no
+    head novo, como manda a tarefa 10 para uma falha.
+- Regras da tarefa 11 em diante, pedidas pela revisão T3:
+  - MEDIUM e LOW: corrige quando é barato, está no escopo e um teste ou uma checagem executada o cobre; senão vai a
+    Não feito, com o motivo.
+  - As correções da revisão (um `defer`, dois testes e duas docs) foram feitas pela sessão principal, não pelo
+    swarm-worker: são edições pequenas, e um brief custaria mais que elas.
+  - Um commit novo nas tarefas 11 a 13 roda de novo as checagens da tarefa 10 que ele afeta, registradas na
+    Verificação, e a tarefa 12 roda de novo no head novo. Um commit só do registro roda de novo (a) e (j), como manda
+    a tarefa 10; o resultado desse último par fica no corpo do PR e na resposta final.
+  - A caixa 11 é marcada no commit que registra a reverificação. As caixas 12 e 13 ficam desmarcadas aqui, porque
+    marcá-las mudaria o head que o plan-reviewer e o gate aprovaram. O veredito do plan-reviewer vai no corpo do PR; o
+    número do PR e os jobs do CI, na resposta final.
+  - Tarefa 12: o plan-reviewer termina com `PLAN_REVIEW: complete` ou `PLAN_REVIEW: incomplete`
+    (`~/.nycode/agent/agents/plan-reviewer.md`), e vale `complete`, não o PASS que o plano cita. O brief leva a raiz
+    do worktree, a base `2e2649f4e`, o tier T3, o plano, este registro e os logs do gate.
+  - Tarefa 13: o brief do git-delivery leva a autorização literal (a aprovação do plano, cuja tarefa 13 pede o PR
+    aberto, sem merge), o worktree, a branch, a base `main` e o comando `git-deliver --repo <worktree> ship --base main
+    --check check="npm run check" --check local="bash scripts/ci/local.sh" --no-merge --title <título> --body-file
+    <arquivo>`. Com `--no-merge`, o `ship` para depois do publish e pula ci, merge, sync e cleanup
+    (`git_deliver.py:317-326`); a espera do CI é um passo à parte: `git-deliver --repo <worktree> ci --pr <N>`.
 - D1 (F1): no fim de `run_session`, depois de `kill_all`, chamar `cancel(false)` em cada controle vivo, coletados antes
   para soltar o lock. Forçada: `cancel(true)` só marca `killed`, e o laço do watch só olha `aborted`
   (`watch/mod.rs:101`, a cada `CANCEL_POLL`). Rejeitado soltar o `Server`: o watcher segura um `Arc` dele.
@@ -336,6 +450,10 @@ decisão que um fato ou uma regra força; A# é uma escolha, com a certeza e a b
   #958 depende de reuso de handle no Windows e já era possível antes.
 - A15 (~85%): as 20 crates transitivas com versão compatível mais nova ficam fora (Não feito): cada uma é código
   novo a revisar, o `cargo audit` não acusa nenhuma, e o cargo está fora do Dependabot por decisão do dono.
+- A16 (~85%): a regravação de `last_received` no corpo da guarda do heartbeat (CR-1 da revisão) fica. Com o relógio
+  monotônico, a guarda só dispara quando a thread de recepção grava entre as duas leituras, e regravar `now` regride
+  o tempo guardado só por esse intervalo, contra o corte de 60 s. Um teste da corrida pede um `Host` com `Agent` e
+  `Socket`, ou um relógio injetável, e o critério da tarefa 11 adia o que não se testa barato. O D2 fica.
 
 ## Resultados
 
@@ -358,15 +476,15 @@ decisão que um fato ou uma regra força; A# é uma escolha, com a certeza e a b
 
 | AC | Estado | Evidência |
 |:-|:-|:-|
-| AC1, watcher do canal termina em até 15 s | atendido | t1, vermelho em `ade8fcbaa` e verde em `8e909cd21` |
+| AC1, watcher do canal termina em até 15 s | atendido | t1, vermelho em `ade8fcbaa` e verde em `8e909cd21`; com o `defer` da tarefa 11, verde de novo em `0cc849079` |
 | AC2, salto de 120 s mantém o transporte | atendido | t2, vermelho e verde |
 | AC3, relógio monotônico no daemon e no relay | atendido | t3, vermelho e verde; o relay usa `crate::now_ms()` (D2) |
 | AC4, 30 000 000 bytes com janela de 8 MiB | atendido | t5, vermelho e verde |
-| AC5, janela maior que um frame é ignorada | atendido | t4, vermelho e verde; `protocol.md` |
+| AC5, janela maior que um frame é ignorada | atendido | t4, vermelho e verde; `protocol.md`; o E2E da tarefa 11 (`maxBytes` 16711677 pelo `RemoteExecutionEnv`), verde na reverificação |
 | AC6, fmt, clippy e test do daemon com Rust 1.100.1 | atendido localmente; falta o CI do PR | passo (d); no CI, o passo "Check the nycode-env daemon" |
-| AC7, toolchain e config de `daemon/` | atendido | `release: 1.100.1` no `.rustc_info.json` e `rustc version 1.100.1` no `.comment` do binário (c) |
+| AC7, toolchain e config de `daemon/` | atendido | `release: 1.100.1` no `.rustc_info.json` e `rustc version 1.100.1` no `.comment` do binário (c); o mesmo no build do globalSetup do vitest, num target novo (reverificação) |
 | AC8, versões no lock, build e audit limpos | atendido | as 4 versões no `Cargo.lock`; `cargo build --locked` (c); `cargo audit` sem aviso (d), depois do D7 |
-| AC9, registro, protocolo, CHANGELOG e MEMORY | atendido na tarefa 9 | este registro, `protocol.md`, `[Unreleased]`, `docs/MEMORY.md` |
+| AC9, registro, protocolo, CHANGELOG e MEMORY | atendido | este registro, `protocol.md`, `[Unreleased]` e `docs/MEMORY.md`, conferidos na reverificação |
 | AC10, daemon calado cai depois de 30 s | atendido | t2b, verde em `ade8fcbaa` e em `8e909cd21` |
 
 ### Scorecard (D6)
@@ -376,12 +494,12 @@ decisão que um fato ou uma regra força; A# é uma escolha, com a certeza e a b
 | Runtime e dependências | lacuna | lacuna menor | rustls, libc, ignore e encoding_rs no último patch (F6, tarefa 8) e o serde fora da versão retirada (D7); ficam o notify 8.2.2 (A14), notify 9 e windows-sys 0.101 (majors), 20 crates transitivas atrás (A15) e o Node 22 do CI |
 | Arquitetura | sem lacuna conhecida | sem lacuna conhecida | leitura de todas as pastas do pacote |
 | Linguagem | lacuna (F4, F5) | sem lacuna conhecida no Linux | toolchain 1.100.1 aplicado, fmt e clippy `-D warnings` no CI (tarefa 7); o lint de Windows ficou adiado |
-| Erros e caminhos de falha | lacuna (F1, F2, F3; V3 adiado) | lacuna menor | F1, F2 e F3 corrigidos com teste (tarefas 3 a 6); ficam V3, o fsync do diretório pai e o SIGTERM sem conferir o pid |
-| Segurança | sem achado explorável; notas | igual | TLS com X25519MLKEM768 primeiro, aws-lc-rs e webpki; argv endurecido; RustSec limpo nas versões fixadas; notas em Não feito |
+| Erros e caminhos de falha | lacuna (F1, F2, F3; V3 adiado) | lacuna menor | F1, F2 e F3 corrigidos com teste (tarefas 3 a 6); ficam V3, o fsync do diretório pai e o SIGTERM sem conferir o pid, e, da revisão, o `ping` sem timeout de escrita (SR-1), a guarda do heartbeat (CR-1) e o cancelamento na varredura do watch (SR-4) |
+| Segurança | sem achado explorável; notas | igual | TLS com X25519MLKEM768 primeiro, aws-lc-rs e webpki; argv endurecido; RustSec limpo nas versões fixadas; notas em Não feito; a revisão de segurança da tarefa 11 não achou nada explorável |
 | Dados e contratos | lacuna (F3, F7) | sem lacuna conhecida | frames de saída dentro do limite e regras da janela em `protocol.md` (tarefas 6 e 9) |
 | Desempenho | não avaliado | não avaliado | nada foi medido |
 | Observabilidade | nota | nota | logs em texto; `eprint!` com EPIPE |
-| Testes e gates | lacuna (F4) | lacuna menor | `cargo test` do daemon no CI (tarefa 7); ficam fuzzing, mutação e o E2E de salto de relógio no daemon |
+| Testes e gates | lacuna (F4) | lacuna menor | `cargo test` do daemon no CI (tarefa 7); ficam fuzzing, mutação, o E2E de salto de relógio no daemon e o `cargo audit` fora do CI (SR-5) |
 | Entrega e cadeia de suprimentos | actions fixadas por SHA; cargo fora do Dependabot por decisão do dono | igual | `ci.yml`; nota do dono |
-| Documentação | lacuna (F7) | sem lacuna conhecida | `protocol.md` e `[Unreleased]` (tarefa 9) |
+| Documentação | lacuna (F7) | sem lacuna conhecida | `protocol.md` e `[Unreleased]` (tarefa 9); o heartbeat monotônico em `agent.md` e a ordem do `EINVAL` em `protocol.md` (tarefa 11) |
 | Web UI | não se aplica | não se aplica | o pacote não tem interface |
