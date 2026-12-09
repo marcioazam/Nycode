@@ -24,7 +24,7 @@ dependem da palavra do dono.
 - [x] 7. Limite por braço e posse em finally
 - [x] 8. Hardening do docker run e /artifacts fechado
 - [x] 9. Tirar 2 casos tautológicos do audit-class-b
-- [ ] 10. README: limite, hardening e imagem
+- [x] 10. README: limite, hardening e imagem
 - [ ] 11. E2E Docker sem custo
 - [ ] 12. Revisão de código e segurança do diff
 - [ ] 13. Commits e gate único
@@ -109,6 +109,8 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`. As 
 - Docker: `docker run --init`; documentação do docker-node sobre PID 1, que não responde a SIGINT sem handler; pid_namespaces(7), sobre sinais para o init vindos de um namespace ancestral.
 - Dependabot: `github/docs` `content/code-security/reference/supply-chain-security/dependabot-options-reference.md`. Docker aceita `cooldown.default-days`, mas não `semver-*-days`. No dependabot-core, `file_fetcher.rb` usa `DOCKER_REGEXP = /dockerfile|containerfile/i`, e `file_parser.rb` pula arquivos sem `FROM`.
 - vitest 4.1.12 (código instalado): o RPC do worker sem timeout (`rpc.MzXet3jl.js:117`); `fetch` e `transform` expostos ao worker (`cli-api.B0Pz1_R7.js:2743-2786`); cópias temporárias do forks pool (`:1013-1029`, `cacheFs = true` em `:3126`); env do fork montado de `process.env` e `test.env` (`:3715-3722`).
+- Docker rootless: `docs.docker.com/engine/security/rootless/tips/` (2026-12-09). "Limiting resources with cgroup-related `docker run` flags such as `--cpus`, `--memory`, `--pids-limit` is supported only when running with cgroup v2 and systemd." e "When these conditions are not satisfied, rootless mode ignores the cgroup-related `docker run` flags."
+- Sinais no Node v26.15.0 (fonte da tag, 2026-12-09): `doc/api/process.md:669-672` diz que SIGTERM e SIGINT têm handlers padrão que restauram o terminal e saem com `128 + signal number`. Em `src/node.cc`, `SignalExit` (`:187-190`) só chama `ResetStdio()` e `raise(signo)`, e é registrado para os 2 sinais com `SA_RESETHAND` (`:484`, `:623-624`).
 
 ## Verificação
 
@@ -178,9 +180,30 @@ Comando, em `packages/evals`: `node ../../node_modules/vitest/dist/cli.js --run 
 - Em `packages/evals`, `node ../../node_modules/vitest/dist/cli.js --run --config vitest.test.config.ts test/audit-class-b-evals.test.ts`: `Tests 1 passed (1)`. O `vitest list` mostra só "Achado 26 (…) exists and follows describeEval + harness contracts", ou seja, 1 caso por spec.
 - Biome sem diagnóstico. Diff: 44 linhas removidas, nenhuma adicionada.
 
+### Tarefa 10 (head `4c2e1f125` mais a edição)
+
+Releitura do README contra o código. Cada afirmação nova aponta para a linha que a sustenta:
+
+- Imagem: `docker/Dockerfile:1` e `:21` (`FROM node:26-slim@sha256:d1bc497d…`, estágios `builder` e `evaluator`). Dependabot: `.github/dependabot.yml:54-64`, a entrada `docker` em `/packages/evals/docker`, mensal, com `ignore` de `version-update:semver-major`.
+- Limite:
+  - `docker/entrypoint.ts:85`, `resolveTaskTimeoutMs`: sem a variável, 1_800_000 ms (30 min). Com ela, `parseId` exige inteiro positivo (`src/input-validation.ts:3-8`).
+  - `:94-106`, `runBounded`, com `timeout` e `killSignal: "SIGKILL"`.
+  - `:147`, a primeira linha de `runEntrypoint`, antes de qualquer `chown` ou vitest.
+  - O repasse à descoberta e a cada braço fica em `src/docker.ts:137-139`.
+- `errored`: `src/cli.ts:96-99` usa `erroredObservation` quando não há `vitest.json`; em `src/report.ts`, `:101-102` levam um caso `failed` a `errored`, e `:118-119` montam a observação. Um limite inválido derruba a descoberta: `src/docker.ts:177` lança `${variant} eval discovery failed.` antes de planejar os braços.
+- Ctrl-C: `docker/entrypoint.ts:211-213` põe `restoreArtifactOwnership("/artifacts", …)` no `finally` de `runBounded`. O `docker run` sem `-t` repassa o sinal ao PID 1 (`--sig-proxy`, ligado por padrão). O handler nativo do Node volta a disposição a `SIG_DFL` e re-levanta o sinal (Pesquisa), e o kernel ignora esse sinal para o init do namespace de PID (pid_namespaces(7)). A prova empírica fica na tarefa 11.
+- Endurecimento: `src/docker.ts:111-124`, com as flags e a lista de `--cap-add`. O comportamento do Docker rootless está na Pesquisa.
+- Credencial: `src/docker.ts:67-98`, `requireEvalAuthFile`.
+  - Copia só a entrada do provedor para `mkdtempSync(join(tmpdir(), "nycode-eval-auth-"))`, que cria o diretório com modo 0700.
+  - Grava o arquivo com modo `0600` e `flag: "wx"`, e `process.once("exit")` apaga o diretório.
+  - O mount `readonly` está em `src/docker.ts:146`.
+- markdownlint (`scripts/ci/markdownlint.jsonc`) no README e no registro: exit 0.
+
 ## Surpresas
 
 - Tarefa 2: o primeiro tsc de `packages/evals` deu 44 erros `TS2307 Cannot find module '../../data/*.json'`, todos em `packages/ai`. Os dados de modelo são gerados e ficam no `.gitignore` (`packages/ai/src/providers/data/`). Depois de `npm run generate:models`, o tsc deu 0 erros. O CI roda `npm run build`, que gera esses dados, antes do `npm run check` (`.github/workflows/ci.yml:43,46`). O tsc raiz depende dos mesmos dados. Os erros reais em `evals/`, `docker/` e configs eram 0.
 - Tarefa 6: depois das 2 chamadas de `subagent` que falharam por cota (com `cwd` neste worktree), apareceu `skills/system/run-workflow/SKILL.md` não rastreado na raiz do worktree. O arquivo é idêntico (`cmp`) a `~/.nycode/agent/skills/system/run-workflow/SKILL.md`, então o harness o materializa no `cwd` do subagente. Apaguei só esse arquivo e os diretórios vazios. O checkout principal tem um `skills/` não rastreado igual, de 2026-11-27, que não toquei. Isso é defeito do harness e fica fora do escopo.
+- Tarefa 10: o plano dizia que o Docker rootless ou o cgroup v1 "pode rejeitar" `--memory` e `--pids-limit`. A documentação do Docker diz que o modo rootless ignora essas flags sem cgroup v2 e systemd, e o README diz isso.
+- Tarefa 10: o entrypoint não fica "sem handler" de SIGINT, porque o Node registra um handler nativo. Esse handler só re-levanta o sinal com a disposição padrão, e o init do namespace ignora o sinal. Por isso o README descreve o efeito: o PID 1 não morre pela ação padrão de um sinal. O `docker stop` também entrou no README, porque manda SIGKILL depois de 10 s e assim pula a devolução da posse, como já dizia o Não feito.
 
 ## Resultados
