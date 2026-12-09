@@ -15,7 +15,7 @@
 
 - The Radius provider no longer imports a model catalog stored in the OAuth credential (`gatewayConfig`); the catalog comes from the models store or the gateway
 - Removed the startup migrations and their deprecation warnings (`oauth.json` and `settings.json` API keys into `auth.json`, sessions from the agent root, `commands` to `prompts`, `tools/` binaries to `bin/`, the deprecated `tools/` directory notice, un-namespaced keybinding names); `keybindings.json` is no longer rewritten
-- Removed the settings keys `queueMode`, `websockets` and `retry.maxDelayMs` from the schema; they are no longer mapped to `steeringMode`, `transport` and `retry.provider.maxRetryDelayMs`, and an old `skills` object is no longer converted to the list form. A settings file that still holds any of them loads and ignores them
+- Removed the settings keys `queueMode`, `websockets` and `retry.maxDelayMs` from the schema; they are no longer mapped to `steeringMode`, `transport` and `retry.provider.maxRetryDelayMs`, and an old `skills` object is no longer converted to the list form. A settings file that still holds any of them loads and ignores them; at startup the three keys get the generic `Unknown setting` warning
 - Removed `scripts/migrate-sessions.sh` and the `.v<N>.bak` backup that session migration wrote
 - Removed the fallback that read MCP OAuth credentials stored under the server URL alone, the key older versions wrote. A server whose credentials sit under that key needs a new sign-in (`/mcp` or `nycode mcp login`)
 - Removed the `codemode-deferred` MCP exposure alias. A server or `toolExposure` entry that still uses it fails validation with an error that lists the allowed values (`codemode`, `deferred`, `direct`, `hidden`); use `codemode`

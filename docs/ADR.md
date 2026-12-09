@@ -735,7 +735,8 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   de histórico ainda lê os commits antigos.
 - Consequências: sessão sem `version` ou abaixo da v3 é recusada com erro que cita a versão, e o arquivo fica
   intocado; chave de settings sem migração (`queueMode`, `websockets`, `retry.maxDelayMs`) fica no arquivo sem
-  efeito, e `skills` que não seja lista é descartado na leitura. Continua migrado o que a 2.0.0 gravava: o diretório
+  efeito e dá o aviso genérico `Unknown setting` na partida, e `skills` que não seja lista é descartado na leitura.
+  Continua migrado o que a 2.0.0 gravava: o diretório
   de sessão `--<slug>--` da ADR-0010 (lido por `encodeLegacySessionDirName` em `core/cwd-switch/finders.ts`; o
   `migrations.ts` que a ADR-0010 cita saiu) e `showCacheMissNotices` (`core/settings/store/settings-migration.ts`). O
   upstream mantém essas migrações, então uma sincronização que as altere conflita (modify/delete quando o arquivo
