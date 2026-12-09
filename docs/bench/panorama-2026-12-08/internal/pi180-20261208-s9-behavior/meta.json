@@ -1,0 +1,18 @@
+{
+  "arm": "pi-vanilla",
+  "arm_version": "1.8.0",
+  "model": "claude-sonnet-5-5",
+  "git_sha": "bbf75d99d1f4d478517c4799bf3cafcd4c2fb3ab",
+  "started": "2026-12-08T22:07:45+00:00",
+  "budget_usd": 15.0,
+  "tier": "behavior",
+  "jobs": 3,
+  "not_verified": false,
+  "errors": [],
+  "host": {
+    "cpus": 24,
+    "mem_mb": 30984
+  },
+  "harbor_resources": {},
+  "cost_usd": 0.6868
+}
