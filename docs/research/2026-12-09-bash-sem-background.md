@@ -69,3 +69,27 @@ criadas antes de a sessão saber se tem UI.
 Mais de 90% de que a mudança não piora nada e reduz tokens: o parâmetro só levava a erro sem UI, o modelo não pode
 mais escrevê-lo (esquema estrito com `additionalProperties: false`) e o esquema da ferramenta fica intacto. O ganho é
 pequeno; a medida é a contagem de tokens por chamada e de erros, não o acerto.
+
+## Medida (2026-12-09)
+
+Rodada `iter5-nobg-20261209`: TB 2.1, as 4 tarefas da iteração 4 (build-pmars, configure-git-webserver,
+crack-7z-hash, largest-eigenval), k2, execuções novas, build integ `3379696ea` (iterações 1, 4 e 5).
+
+| Medida | iter4 (sem o item 9) | iter5 (com o item 9) |
+|---|---|---|
+| Acerto | 8/8 | 7/8 |
+| US$ | 0,73 | 0,36 |
+| p50 (s) | 120 | 87 |
+| Chamadas `bash` com `run_in_background` | 94 de 94 | 0 de 65 |
+| Caracteres de argumento por chamada `bash` | 353 | 272 |
+| Erros de ferramenta fora `nonzero exit` | 4 (guard) | 3 (guard) |
+
+A falha é build-pmars r0: o modelo baixou só o `orig.tar.xz` e não extraiu `debian/`, que o teste exige
+(`test_debian_source_used`). O comando de build, o binário e o teste sem X11 passaram. A tarefa deu 2/2 nos três braços
+do panorama e na iteração 4. Nada na falha passa pelo esquema do `bash`: é variância de estratégia. Custo e p50 menores
+vêm sobretudo de crack-7z-hash com menos requisições (74 contra 104 no total); a amostra não separa isso do item 9.
+
+## Decisão
+
+Manter. O alvo medido (parâmetro inútil e tokens de argumento) caiu como previsto, sem erro novo, e a única falha não
+tem mecanismo ligado à mudança.
