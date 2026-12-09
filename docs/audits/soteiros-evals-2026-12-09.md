@@ -20,7 +20,7 @@ dependem da palavra do dono.
 - [x] 3. Remover --experimental-strip-types
 - [x] 4. Imagem node:26-slim com digest do dia
 - [x] 5. Dependabot docker e comentário do vitest-evals
-- [ ] 6. Credencial filtrada no host, erro sem eco
+- [x] 6. Credencial filtrada no host, erro sem eco
 - [ ] 7. Limite por braço e posse em finally
 - [ ] 8. Hardening do docker run e /artifacts fechado
 - [ ] 9. Tirar 2 casos tautológicos do audit-class-b
@@ -83,6 +83,7 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`. As 
 - D12: os commits não levam escopo de pacote (`fix:`, `docs:`), porque `evals` não está na lista de escopos do AGENTS.md. O gate e o Dependabot usam `fix(ci):`.
 - D13 (dono, rodada 3): a filtragem fica no host, porque a RPC root do vitest (F5) alcança o mount. Isso substitui a filtragem no entrypoint que o plano previa antes. Opções rejeitadas: passar a credencial por stdin (`docker run -i`, com diff maior) e manter o desenho anterior.
 - Tarefas 2 a 5 na sessão principal: o plano as dava a um `swarm-worker`, mas cada edição tinha até 4 linhas (e o tsc já passava), então o degrau 1 da skill `swarm-orchestration` vale (edição em contexto menor que o brief).
+- Tarefa 6 em diante na sessão principal (2026-12-09 22:10Z): o `swarm-worker` com o brief da tarefa 6 falhou por cota (`gemini-4-neon-medium` e `gemini-4-carbon-medium`, reset às 23:03:45Z). A skill `swarm-orchestration` manda a unidade de alto risco (segredos, segurança, concorrência) começar no nível da sessão, e as tarefas 6, 7 e 8 são desse tipo. A crítica independente fica com os revisores de contexto novo da tarefa 12.
 - Revisão do plano (T3): o `security-reviewer` de contexto novo não rodou, porque os 3 modelos de subagente (antigravity neon, carbon e hydrogen) estavam sem cota em 2026-12-09 21:25Z. Fiz a revisão adversarial na sessão principal, com cada ponto conferido no código. Ela levou a D13, ao F5 e ao F7 refeitos e às notas abaixo. A tarefa 12 revisa o diff com contexto novo.
 
 ## Não feito
@@ -134,8 +135,21 @@ Preenchida tarefa a tarefa: comando, resultado e head.
 - As chaves seguem a referência de opções do Dependabot (`github/docs`, `dependabot-options-reference.md`, 2026-12-09): o Docker aceita `cooldown.default-days`, mas não `semver-*-days`. Nenhum script do repositório valida o `dependabot.yml` além do parse.
 - O comentário do ignore do vitest-evals dá os 2 motivos de D3: o esquema v2 do relatório na 0.17.0, que só uma rodada paga prova, e o peer `vitest >=5 <6` da 0.18.x.
 
+### Tarefa 6 (head `ede37e0ef` mais a edição)
+
+Comando, em `packages/evals`: `node ../../node_modules/vitest/dist/cli.js --run --config vitest.test.config.ts test/docker.test.ts`.
+
+- Vermelho, com o `src/docker.ts` de `ede37e0ef` e o teste novo: `Tests 3 failed | 4 passed (7)`.
+  - "copies only the selected provider's entry…": `expected '{"anthropic":{"type":"api_key","key":…' not to contain 'leak_other'`. O caminho devolvido era o `auth.json` do host.
+  - "removes the filtered copy's directory…": `expected undefined to be defined`, porque nada registrava o listener de `exit`.
+  - "rejects invalid JSON without echoing…": a cadeia de `cause` trazia `Unexpected token 'l', ..."thropic": leak_secre"... is not valid JSON`, ou seja, o V8 cita a entrada (F6).
+  - As 4 linhas de rejeição (arquivo ausente, array, null, provedor ausente) já passavam e ficam como guarda.
+- Verde, depois da correção: `Tests 7 passed (7)`. Biome sem diagnóstico nos 2 arquivos; `tsc --noEmit -p packages/evals/tsconfig.json` sai 0.
+- A leitura do arquivo fica fora do `try`. Assim, um `EACCES` sai com o erro do fs, que cita só o caminho, e não como "not valid JSON".
+
 ## Surpresas
 
 - Tarefa 2: o primeiro tsc de `packages/evals` deu 44 erros `TS2307 Cannot find module '../../data/*.json'`, todos em `packages/ai`. Os dados de modelo são gerados e ficam no `.gitignore` (`packages/ai/src/providers/data/`). Depois de `npm run generate:models`, o tsc deu 0 erros. O CI roda `npm run build`, que gera esses dados, antes do `npm run check` (`.github/workflows/ci.yml:43,46`). O tsc raiz depende dos mesmos dados. Os erros reais em `evals/`, `docker/` e configs eram 0.
+- Tarefa 6: depois das 2 chamadas de `subagent` que falharam por cota (com `cwd` neste worktree), apareceu `skills/system/run-workflow/SKILL.md` não rastreado na raiz do worktree. O arquivo é idêntico (`cmp`) a `~/.nycode/agent/skills/system/run-workflow/SKILL.md`, então o harness o materializa no `cwd` do subagente. Apaguei só esse arquivo e os diretórios vazios. O checkout principal tem um `skills/` não rastreado igual, de 2026-11-27, que não toquei. Isso é defeito do harness e fica fora do escopo.
 
 ## Resultados

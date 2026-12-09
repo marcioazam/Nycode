@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { DocumentationVariant, EvalTask } from "./plan.ts";
@@ -73,11 +73,13 @@ export function requireEvalAuthFile(provider: string): string {
 	);
 	if (!existsSync(path) || !statSync(path).isFile())
 		throw new Error(`Eval authentication file does not exist: ${path}`);
+	const text = readFileSync(path, "utf8");
 	let credentials: unknown;
 	try {
-		credentials = JSON.parse(readFileSync(path, "utf8"));
-	} catch (error) {
-		throw new Error(`Eval authentication file is invalid: ${path}`, { cause: error });
+		credentials = JSON.parse(text);
+	} catch {
+		// No cause: V8's SyntaxError message quotes the input, which may hold a secret.
+		throw new Error(`Eval authentication file is not valid JSON: ${path}`);
 	}
 	if (
 		typeof credentials !== "object" ||
@@ -87,7 +89,13 @@ export function requireEvalAuthFile(provider: string): string {
 	) {
 		throw new Error(`Eval authentication file has no credential for provider ${provider}.`);
 	}
-	return path;
+	// The model's code can reach the mounted file, so the containers get only the selected provider's entry.
+	const entry: unknown = Reflect.get(credentials, provider);
+	const directory = mkdtempSync(join(tmpdir(), "nycode-eval-auth-"));
+	process.once("exit", () => rmSync(directory, { recursive: true, force: true }));
+	const filteredPath = join(directory, "auth.json");
+	writeFileSync(filteredPath, JSON.stringify({ [provider]: entry }), { mode: 0o600, flag: "wx" });
+	return filteredPath;
 }
 
 function dockerArgs(
