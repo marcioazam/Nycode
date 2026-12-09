@@ -427,6 +427,24 @@ export function expandMcpToolPatterns(
 	return [...new Set(expanded)];
 }
 
+/** `expandMcpToolPatterns` for a deny list, which must fail closed: the parent's roster misses a server
+ * that is still connecting there but connected in the child. Wildcard and server-wide entries therefore
+ * also stay as patterns for the child's matcher, sanitized like registered tool names (`my-srv` is
+ * `my_srv`). Exact tool entries get no pattern, so one never becomes a prefix. Over-denying is fine. */
+export function expandMcpDenyPatterns(
+	entries: string[],
+	aliases: ReadonlyArray<{ nycode: string; claude: string }>,
+): string[] {
+	const patterns = entries.flatMap((entry) => {
+		if (!entry.toLowerCase().startsWith("mcp__")) return [];
+		const sanitized = entry.replace(/[^A-Za-z0-9_*]/g, "_");
+		if (entry.includes("*")) return [entry, sanitized];
+		// `mcp__<server>` is server-wide; an exact `mcp__<server>__<tool>` gets no pattern.
+		return entry.slice("mcp__".length).includes("__") ? [] : [`${sanitized}__*`];
+	});
+	return [...new Set([...expandMcpToolPatterns(entries, aliases), ...patterns])];
+}
+
 /** Claude's `maxTurns`: a positive integer cap on the subagent's agentic turns.
  * Anything else (0, negative, non-number) is ignored, so the run is uncapped. */
 function parseMaxTurns(raw: unknown): number | undefined {

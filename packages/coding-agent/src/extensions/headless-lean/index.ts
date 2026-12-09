@@ -44,9 +44,9 @@ type Debug = (message: string) => void;
 const CWD = /(?:\n\n)?(<cwd>\n[^\n]*\n<\/cwd>)(?:(?=\n\n)|\n*$)/;
 // o core monta cada contrato como <project_instructions path="..."> ...conteúdo... </project_instructions> e a lista de
 // skills como seção <skills> (introdução + <available_skills>); ver system-prompt.ts e skills.ts do core.
-// o título é `(pi)` no Nycode pré-migração e `(Nycode)` no contrato embarcado; os dois valem
+// o título é `(pi)` no Nycode pré-migração, `(nycode)` na 2.0.3 e `(Nycode)` no contrato embarcado; todos valem
 const CONTRACT =
-	/(<project_instructions path="[^"]*">\n)# Working contract \((?:pi|nycode)\)\n[\s\S]*?(\n<\/project_instructions>)/;
+	/(<project_instructions path="[^"]*">\n)# Working contract \((?:pi|[Nn]ycode)\)\n[\s\S]*?(\n<\/project_instructions>)/;
 const SKILLS =
 	/<skills>\n\s*The following skills provide[\s\S]*?<available_skills>[\s\S]*?<\/available_skills>\n<\/skills>\n*/;
 const DOCS = /<docs>\n[\s\S]*?<\/docs>\n*/;

@@ -27,6 +27,7 @@ import { launcherNoteArgs } from "../handback/index.ts";
 import {
 	type AgentConfig,
 	type AgentMemoryScope,
+	expandMcpDenyPatterns,
 	expandMcpToolPatterns,
 	MAX_AGENT_FILE_BYTES,
 	readBoundedRegularFile,
@@ -165,7 +166,7 @@ export function withMemoryTools(tools: string[] | undefined): string[] | undefin
 	return [...tools, ...MEMORY_TOOLS.filter((tool) => !tools.includes(tool))];
 }
 
-/** The child's --append-system-prompt body: the skills-preloaded prompt plus the
+/** The child's --system-prompt body: the skills-preloaded prompt plus the
  * agent memory section, without a stray separator when either part is empty. */
 export function childPromptBody(agent: AgentConfig, skillRoots: string[], memorySection: string | undefined): string {
 	const prompt = withPreloadedSkills(agent.systemPrompt, agent.skills, skillRoots);
@@ -255,7 +256,7 @@ export function agentInvocationArgs(agent: AgentConfig, aliasModel?: string): st
 	if (agent.tools?.length === 0) args.push("--no-tools");
 	else if (agent.tools) args.push("--tools", expandMcpToolPatterns(agent.tools, knownMcpAliases).join(","));
 	if (agent.disallowedTools && agent.disallowedTools.length > 0)
-		args.push("--exclude-tools", expandMcpToolPatterns(agent.disallowedTools, knownMcpAliases).join(","));
+		args.push("--exclude-tools", expandMcpDenyPatterns(agent.disallowedTools, knownMcpAliases).join(","));
 	// Built-in Explore and Plan omit CLAUDE.md, and any agent declaring `omitClaudeMd: true` skips context files too.
 	if (
 		agent.omitClaudeMd === true ||

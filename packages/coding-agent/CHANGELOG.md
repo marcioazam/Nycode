@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The read-only built-in agents (`Explore`, `Plan`, `code-reviewer`, `gate-runner`, `plan-reviewer`, `security-reviewer`) no longer inherit MCP tools, which could write (Linear, browser, desktop): their `disallowedTools` now include `mcp__*`
+- A subagent's `disallowedTools` entries `mcp__*`, `mcp__<server>` and `mcp__<server>__*` also stay as patterns in the child's `--exclude-tools`, so a server the parent had not connected yet is denied too
+- `headless-lean` now recognizes the embedded `# Working contract (Nycode)` title, so the short headless contract replaces it
+- The `mcp_servers` prompt section no longer lists a connected server when `--tools`/`--exclude-tools` leave the session none of its tools
+
 ## [2.1.0] - 2026-12-08
 
 ### New Features
