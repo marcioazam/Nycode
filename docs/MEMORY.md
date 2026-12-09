@@ -169,3 +169,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-12-08 knip: workspace cujo `exports` aponta para `dist/` precisa listar as fontes das entradas em `entry` no
   `knip.json`. Sem isso, o modo `--include-entry-exports` não acusou nenhum export público do telemetry (escondia 36).
   Evidência: `knip.json`, workspace `packages/telemetry`; `docs/audits/zero-legado-2026-12-08/README.md`, tarefa 10.
+- 2026-12-08 ci-static: tocar arquivo shell ou `.md` do upstream (fora das costuras ativas) faz o `shfmt -i 2` e o
+  `markdownlint` checarem o arquivo inteiro, que tem tabs do upstream (`test.sh`, `packages/mcp/README.md`). Prefira
+  não editar o arquivo; se a edição for necessária, registre a exceção (regra 2 da seção 7 do 08 proíbe reformatar).
+  Evidência: `docs/audits/zero-legado-2026-12-08/README.md`, seção Gate.
+- 2026-12-08 fork: `scripts/fork/tests/test_reproduction.sh` toma do commit upstream os arquivos `/vendor/` do lado de
+  `f523ebd25`, porque o `rename.py` pula `/vendor/` desde o #539 e o commit de renome guardou `ldexp nycode cos` no
+  `highlight.min.js`. Evidência: `scripts/fork/rename.py:23`; seção 4.3 do 08.

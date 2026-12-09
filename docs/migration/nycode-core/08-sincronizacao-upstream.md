@@ -317,9 +317,11 @@ Mudança de regra: o #195 (`f76fb03b9`) renomeou o repositório para `marcioazam
 
 Teste: `scripts/fork/tests/test_reproduction.sh` aplica `P` a `073b0bae8` (lado upstream da base) e compara com a árvore de
 `f523ebd25`. O commit de renome é anterior à ADR-0042, então o lado de `f523ebd25` perde antes os mesmos diretórios que
-`P` descarta e tem os locks regenerados. Única normalização de texto: `marcioazam/nycode-cli` vira `marcioazam/Nycode`
-no lado de `f523ebd25` (98 linhas), com o `biome` reformatando as linhas que encurtam; nenhum outro caminho é excluído,
-locks inclusos. Medido em 2026-11-21, 13 a 19 s:
+`P` descarta e tem os locks regenerados. Duas normalizações, ambas contadas no log: `marcioazam/nycode-cli` vira
+`marcioazam/Nycode` no lado de `f523ebd25` (98 linhas), com o `biome` reformatando as linhas que encurtam; e, desde que
+o #539 pôs `/vendor/` nos caminhos que o `rename.py` pula (builds de terceiros byte a byte; o commit de renome tinha
+trocado `pi` dentro do `highlight.min.js`), os arquivos `/vendor/` do lado de `f523ebd25` vêm do commit upstream.
+Nenhum outro caminho é excluído, locks inclusos. Medido em 2026-11-21, 13 a 19 s:
 
 | Execução | Resultado |
 |---|---|

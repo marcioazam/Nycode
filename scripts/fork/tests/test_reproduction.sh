@@ -2,12 +2,12 @@
 # Reproduction test (08 section 10.1, item 5): P (all.sh, biome included) applied to the upstream side of the fork
 # base must give the tree of the rename commit, apart from what the fork added by hand in that commit (NOTICE,
 # docs/fork/). The rename commit predates the removal of the upstream directories Nycode does not ship (all.sh), so
-# that removal and the lock regeneration are applied to it first. The one normalization: the rename commit says
-# `marcioazam/nycode-cli` where P now emits
-# `marcioazam/nycode` (the repository was renamed in #195, after that commit; the rule is in rename.py and post*.sh),
-# so that string is rewritten in the rename commit's text files, biome.sh re-flows the lines that got shorter, and the
-# affected lines are counted. Nothing else is
-# excluded: package-lock.json and install-lock/ are compared too. Exit 0 = reproduced; exit 1 = the measured
+# that removal and the lock regeneration are applied to it first. Two normalizations, both counted: (1) the rename
+# commit says `marcioazam/nycode-cli` where P now emits `marcioazam/nycode` (the repository was renamed in #195, after
+# that commit; the rule is in rename.py and post*.sh), so that string is rewritten in the rename commit's text files
+# and biome.sh re-flows the lines that got shorter; (2) rename.py skips `/vendor/` since #539 (byte-identical third-party
+# builds; the rename commit had renamed `pi` inside highlight.min.js), so every `/vendor/` file the rename commit has is
+# taken from the upstream commit. Nothing else is excluded: package-lock.json and install-lock/ are compared too. Exit 0 = reproduced; exit 1 = the measured
 # difference is printed (M = content differs, D = only P has the path, A = only the rename commit has it).
 # Needs `npm ci --ignore-scripts` (the caller's biome). About 20 s. Not part of the CI.
 # Usage: test_reproduction.sh [--rename SHA (default f523ebd25)] [--upstream SHA (default <rename>^^2)]
@@ -53,12 +53,18 @@ old='marcioazam/nycode-cli'
 lines=$(git -C "$tmp/r" grep -I -h -- "$old" | wc -l)
 (cd "$tmp/r" && git grep -I -l -z -- "$old" | xargs -0 -r sed -i "s#$old#marcioazam/nycode#g")
 bash "$here/../biome.sh" "$tmp/r" >/dev/null # the shorter URL can fit lines that were wrapped
+mapfile -t -d '' vendor < <(git -C "$tmp/r" ls-files -z -- ':(glob)**/vendor/**')
+for f in "${vendor[@]}"; do
+  if git -C "$tmp/r" cat-file -e "$upstream:$f" 2>/dev/null; then git -C "$tmp/r" checkout -q "$upstream" -- "$f"; fi
+done
+vendored=$(git -C "$tmp/r" diff --name-only HEAD -- ':(glob)**/vendor/**' | wc -l)
 git -C "$tmp/r" add -A
 rtree=$(git -C "$tmp/r" write-tree)
 git diff --no-renames --name-status "$ptree" "$rtree" >"$tmp/diff.txt"
 
 echo "upstream $upstream  rename $rename  elapsed=$((SECONDS - start))s"
 echo "normalized $old -> marcioazam/nycode on the rename side: $lines lines"
+echo "normalized /vendor/ files taken from upstream on the rename side: $vendored"
 for s in M D A; do echo "$s: $(grep -c "^$s	" "$tmp/diff.txt" || true)"; done
 echo "lock files that differ: $(grep -cE '	(package-lock.json|packages/coding-agent/install-lock/)' "$tmp/diff.txt" || true)"
 bad=$(grep -vE '^A	(NOTICE|docs/fork/)' "$tmp/diff.txt" || true)

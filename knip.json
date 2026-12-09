@@ -129,7 +129,7 @@
 		},
 		"packages/telemetry": {
 			// package.json exports point at dist/; these are their sources
-			"entry": ["src/{index,render}.ts", "src/testing/index.ts"],
+			"entry": ["src/{index,render}.ts"],
 			"project": ["{src,test}/**/*.ts"],
 			"node": false
 		},

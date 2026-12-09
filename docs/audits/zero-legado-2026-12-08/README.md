@@ -22,7 +22,7 @@ Registro da execução do plano `zero-legado` que o dono aprovou em 2026-12-08: 
 - [x] 10. Remover dependências e commitar a fatia 2
 - [x] 11. Atualizar docs vivos e ADRs
 - [x] 12. Podar registros e commitar a fatia 3
-- [ ] 13. Gate único no head
+- [x] 13. Gate único no head
 - [ ] 14. Corrigir falhas e repetir o gate
 - [ ] 15. Checar diff e revisar código
 - [ ] 16. Revisão do plano
@@ -117,6 +117,9 @@ Registro da execução do plano `zero-legado` que o dono aprovou em 2026-12-08: 
   - h. `docs/harness/research` e `docs/migration/nycode-core` são linhas do mapa de pastas de `docs/README.md` e contam como raiz de área: citar a pasta não protege tudo abaixo dela. Sem isso, o desvio c faria o mapa (`harness/research/`) guardar a pasta inteira.
   - i. Caminho relativo com parte de pasta (sem `./` ou `../` no início) também resolve a partir das pastas acima de quem cita e de cada raiz de área: `erros-historico.md:54` cita `travas-terceiro-2026-12-02/README.md:88` relativo a `docs/audits/`. A pós-checagem achou o caso; o arquivo voltou da base e o fecho foi refeito.
 - Este registro ganhou uma linha em `scripts/ci/lint/residuo/residuo-allow.txt` (`docs/audits/zero-legado-2026-12-08/* | * | upstream`), no molde das linhas de outros registros (épico de revisão, `plano-remediacao-2026-11-27.md`): ele cita os pacotes, aliases, caminhos e issues do upstream por trás de cada REMOVED e KEPT (`@earendil-works/pi-agent-old`, o bug do pi v0.30.0, a referência pi #10212, os links pi-mono), e trocar esses nomes tiraria a evidência. O gate fica igual no resto do repositório. Na ADR-0043, "herdado do pi" virou "herdado do upstream".
+- Tarefa 13, antes do gate: o E2E de AC5 mostrou que `queueMode`, `websockets` e `retry.maxDelayMs` num `settings.json` dão o aviso genérico `Warning: <arquivo>: Unknown setting "<chave>"` na partida (saída 0; o objeto `skills` some calado). AC5 pede partir sem erro e sem aplicar a chave: aviso não é erro, e calar chave velha seria outro shim de legado. O CHANGELOG do coding-agent e a ADR-0043 passaram a citar o aviso (`36a26677a`). O gate roda nesse SHA.
+- Tarefa 13: o gate-runner (haiku, high) não abriu: a conta estourou a cota (429, espera pedida de 3781 s). A sessão principal rodou os comandos do plano num script (`/tmp/zl/gate.sh`, via `run start`), um por vez, com log, código de saída e segundos por check e `git status --porcelain` depois dos checks 1 a 4 e no fim. Sem o teto de 25 minutos do subagente, `local.sh --mutation` rodou como o plano pede (`CI_LOCAL_MAX_S=3600`); o recurso de mutação separada não foi preciso.
+- Tarefa 13, TUI (AC4): tmux com HOME vazio e cwd vazio; no cwd do worktree a primeira tela é a pergunta de confiança do projeto, que não é aviso de depreciação nem espera de migração.
 
 ## Ledger
 
@@ -373,7 +376,7 @@ knip 6.49.0 no worktree com as lanes 7, 8 e 9 aplicadas, antes do commit da fati
 - `docs/PRD.md` não cita o cluster nem o código removido: nada a mudar. `AGENTS.md:85` já cita `scripts/package-artifacts/generate-coding-agent-install-lock.mjs`. `.nycode/skills/add-llm-provider.md:54` cita `docs/providers.md` relativo ao pacote (`packages/coding-agent/docs/providers.md` existe) e fica.
 - Varredura de caminhos velhos (sensor em /tmp: caminhos em crase e links dos docs vivos e dos documentos 08 e 11, cada alvo conferido com `git cat-file -e` na base): 79 ocorrências. 17 são caminhos que este branch apagou, todos do cluster (ADR 5, RUNBOOK 1, MEMORY 2, 08 4, 11 5). As outras 62 já não existiam na base: caminhos de projeto do usuário, especificadores de import, nomes de branch e histórico de ADR; só a H-026 (`MEMORY.md:88`) era desatualização real. Corrigidos RUNBOOK e MEMORY; os do ADR, do 08 e do 11 são histórico ou foram tratados acima.
 - Nomes removidos nos docs vivos (sensor em /tmp: os REMOVED de `d6-exports.tsv` e os identificadores das linhas REMOVED deste registro, buscados como palavra): nenhum nome que sumiu do código é citado. Os 33 que aparecem ainda existem no código (re-export tirado de outra entrada, como os nomes do telemetry que saíram do `@nycode/ai` e seguem em `@nycode/telemetry`) ou são palavras comuns.
-- Buscas do AC1 depois da tarefa: nenhum doc vivo aparece. Fora de registros, ADR, gitleaks e seções lançadas sobram ruído (`env` de ambiente, `durable` adjetivo, `apps` comum, `chord` de atalho de teclado, o prefixo `nycode-env:` do env-settings, a keyword `durable-objects` do codemode) e os comandos do pipeline de fork que descartam o cluster (`scripts/fork/{all.sh,rename.py,tests/test_reproduction.sh}`). O gate da tarefa 13 refaz a contagem.
+- Buscas do AC1 depois da tarefa: nenhum doc vivo aparece. Fora de registros, ADR, gitleaks e seções lançadas sobram ruído (`env` de ambiente, `durable` adjetivo, `apps` comum, `chord` de atalho de teclado, o prefixo `nycode-env:` do env-settings, a keyword `durable-objects` do codemode) e os comandos do pipeline de fork que descartam o cluster (`scripts/fork/{all.sh,rename.py,tests/test_reproduction.sh}`). O gate da tarefa 13 refaz a contagem. Depois da tarefa 14 entra também `test.sh:77` (comentário `nycode-env` do arquivo do upstream, KEPT na seção Gate).
 - Check: `rg -n '^(<<<<<<<|\|{7}|>>>>>>>)' docs` vazio.
 
 ### Tarefa 12: registros podados
@@ -432,7 +435,45 @@ Todo diretório de 1º e 2º nível no SHA base. Tarefa 2 = buscas do cluster; 3
 
 ## Gate
 
-(tarefa 13: comando, código de saída e SHA)
+### Rodada 1 (tarefa 13)
+
+Head `36a26677a9c35d46395c3d91613de606fd455ccf`, base `60db16d9ca089b8adb9c7b9713193ffe66604035` (= `origin/main`). Pre-commit das fatias: f3 (`33106231a`) e f3b (`36a26677a`) com saída 0. `git status --porcelain` vazio depois dos checks 1 a 4 e no fim; HEAD igual no começo e no fim; `models.generated.ts` sem mudança.
+
+| # | Check | Saída | Segundos | Nota |
+|---|---|---|---|---|
+| 01 | `npm ci --ignore-scripts` | 0 | 2 | 0 vulnerabilidades |
+| 02 | `npm run build` | 0 | 6 | bundle 95 arquivos, 15,0 MiB |
+| 03 | `npm run check` | 0 | 19 | biome sem correção |
+| 04 | `env TMPDIR=/tmp ./test.sh` | 0 | 156 | |
+| 05 | `npm run check:released-changelogs` | 0 | | seções lançadas iguais a v2.1.0 |
+| 06 | `npm run test:mcp-conformance` | 0 | 51 | sem regressão; 2 casos corrigidos desde a linha de base (`sep-2352-reregister-on-as-change`, `nycode-client`) |
+| 07 | `node scripts/dependencies/npm-audit.mjs` | 0 | | nada aceito acima de moderate |
+| 08 | `npm audit signatures --omit=dev` | 0 | | 55 atestações verificadas |
+| 09 | `BASE_SHA=<base> CI_LOCAL_MAX_S=3600 bash scripts/ci/local.sh --mutation` | **1** | 312 | ci-static falhou (`shfmt -d` e `markdownlint` dos alterados); pytest 1185 ok, diff-cover 100%, ci-security ok (85 s, com docker), instruction-budget ok, ci-mutation ok (122 s) |
+| 10 | `npx --yes knip@6.49.0 --no-progress` | 0 | | 1 dica de configuração: `src/testing/index.ts` redundante no `entry` do telemetry em `knip.json` |
+| 11 | `bash scripts/fork/tests/test_reproduction.sh` | **1** | | 1 caminho difere: `M packages/coding-agent/src/core/export-html/vendor/highlight.min.js` |
+| 12 | `all.sh` do head num worktree de `upstream/main` (`3a298874e`) | 0 | 8 | 5683 caminhos mudados por `P` |
+| 13 | `all.sh` da base no mesmo upstream (vermelho esperado) | 0 | | vermelho reproduzido: `all.sh` da base saiu 2 (`sed: can't read apps/p2/...` e outros 8) |
+| 14 | E2E do CLI (`dist/bundle/cli.js`, HOME vazio, offline) | 0 | | `E2E_FAIL=0`: `--help` e `--version` sem aviso de depreciação; chaves removidas: saída 0 e só `Unknown setting`; sessões v1 e v2 recusadas com "Unsupported old session format vN (min supported: v3)" e arquivo intacto; v3 exportada |
+| 15 | TUI em tmux (80x24, HOME e cwd vazios) | 0 | | `TUI_FAIL=0`; tela principal "nycode 2.1.0", sem aviso nem espera de tecla |
+| 16 | buscas do AC1 (`/tmp/zl/ac1.py`) | 0 | | classes: gitleaks 17, ADR 9, registros 18845, seções lançadas 2, outros 144 (ruído já classificado na tarefa 11) |
+| 17 | `git grep -n -I '@deprecated'` | 0 | | 22 linhas: docs, registros e os KEPT de `ai/src/compat.ts:61-67`, `ai/src/images/image-models.ts:29` e a palavra-chave do JSON Schema no codemode (AC11) |
+| 18 | `python3 bench/run.py affects --base origin/main --head HEAD` | 0 | | `functional` |
+| 19 | `structure.py` (contrato) | 1 | | 2 achados, os mesmos 2 da base (`highlight.min.js` acima de 800 linhas, `bench/suites/behavior/beh-long-checklist/repo/inventory` acima de 7); nenhum novo, nenhum em caminho alterado |
+
+Diagnóstico das falhas (corrigidas na tarefa 14):
+
+- `shfmt -d`: só `test.sh`. É arquivo do upstream com tabs (`test.sh` da base é igual ao da imagem `R`); a fatia 1 tirou dele as linhas 77-78 (`RUSTUP_HOME` e `CARGO_HOME` do daemon do env), e o `ci-static` passou a checar o arquivo inteiro. A regra 2 da seção 7 do 08 proíbe reformatar arquivo do upstream.
+- `markdownlint`: só `packages/mcp/README.md`, 75 erros MD010 (tab), 59 deles já na base. É README do upstream com exemplos TypeScript em tabs; a tarefa 5 trocou o exemplo de `@nycode/env` por `node:child_process`, e o arquivo inteiro entrou no check.
+- `test_reproduction.sh`: o #539 (`6df0983fc`, antes da base) pôs `/vendor/` em `SKIP_PATH_PARTS` de `scripts/fork/rename.py:23`, então o renome de hoje deixa `ldexp pi cos` no `highlight.min.js`, e o commit de renome `f523ebd25` guardou `ldexp nycode cos` (o erro de renome que o #539 consertou). A causa é anterior a este branch (não rodei o teste da base para confirmar).
+- `structure.py` sai 1 com os 2 achados herdados; o contrato é não criar achado novo, e não criou.
+
+### Correções (tarefa 14)
+
+- KEPT: `test.sh:77-78` - `RUSTUP_HOME` e `CARGO_HOME` para o daemon do env; contrato vivo: arquivo do upstream igual à imagem `R` (regra 2 da seção 7 do 08). Voltou ao conteúdo da base: as duas linhas não fazem mal (o `test.sh` passou sem elas e passa com elas), e tirá-las fazia o `shfmt` checar o arquivo inteiro do upstream. Isso desfaz a linha `test.sh:77-78` da tarefa 2.
+- `scripts/ci/markdownlint.jsonc`: `packages/mcp/README.md` entra em `ignores`, no molde dos CHANGELOGs do upstream já ignorados. Os 59 tabs da base estão nos exemplos TypeScript, no estilo do repo; destabá-los reformataria o arquivo do upstream (regra 2), e reverter a troca do exemplo deixaria o README apontando para `@nycode/env`, que este branch apaga (AC1). É a única exclusão nova de gate deste branch; o resto do repo segue checado.
+- `scripts/fork/tests/test_reproduction.sh`, contrato velho e novo. Velho: uma normalização (`marcioazam/nycode-cli`), e todo o resto da árvore de `f523ebd25` tinha de bater com `P`. Novo: mais uma, os arquivos `/vendor/` do lado de `f523ebd25` vêm do commit upstream, contados no log. Motivo: desde o #539 o `rename.py` pula `/vendor/` (o `P` de hoje deixa `ldexp pi cos`), e o commit de renome guardou o erro que o #539 consertou (`ldexp nycode cos`). Sem isso o teste exigiria reintroduzir o erro. Vermelho: check 11 da rodada 1; verde: o mesmo comando depois da mudança (`M: 0`, 4 arquivos `/vendor/` normalizados, "reproduced"). O texto do teste na seção 4.3 do 08 foi junto.
+- `knip.json`: a dica do knip tirou `src/testing/index.ts` do `entry` do telemetry (o knip já o acha pelo `exports` do `package.json`); `knip` saiu 0 sem dica.
 
 ## Resultados
 
