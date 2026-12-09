@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Two different schemas that claim one identifier (an `$id`, or an `$anchor` or `$dynamicAnchor` name in one resource) throw `Ambiguous identifier <uri>: two different schemas claim it` when the schema compiles, as JSON Schema 2020-12 Core §9.1.2 says a validator should, instead of silently resolving references to the last one indexed. With `unresolvedRefs: "reject"`, a reference to that identifier compiles as `false` (`unresolved reference <ref>`) and a `$dynamicRef` whose dynamic scope meets an ambiguous `$dynamicAnchor` rejects every value. One schema object met in several places, or equal copies of it, stay valid
+
 ## [2.1.0] - 2026-12-08
 
 ### Added

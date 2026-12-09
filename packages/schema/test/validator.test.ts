@@ -397,6 +397,92 @@ describe("unresolved references", () => {
 	});
 });
 
+describe("ambiguous identifiers", () => {
+	// Two different schemas with one URI: JSON Schema 2020-12 Core §9.1.2 says validators SHOULD raise an error.
+	const twoIds = {
+		type: "object",
+		properties: { a: { $ref: "https://example.com/x" }, n: { type: "integer" } },
+		$defs: {
+			x1: { $id: "https://example.com/x", type: "string" },
+			x2: { $id: "https://example.com/x", type: "number" },
+		},
+	};
+	// One anchor name twice in a resource, through $anchor or $dynamicAnchor (§8.2.2).
+	const twoAnchors = (keyword: "$anchor" | "$dynamicAnchor") => ({
+		$id: "https://example.com/root",
+		properties: { a: { $ref: "#A" } },
+		$defs: { a1: { $anchor: "A", type: "string" }, a2: { [keyword]: "A", type: "number" } },
+	});
+	const twoDraft7Ids = {
+		$id: "https://example.com/root",
+		properties: { a: { $ref: "#foo" } },
+		definitions: { f1: { $id: "#foo", type: "string" }, f2: { $id: "#foo", type: "number" } },
+	};
+	// The dynamic scope of the items' $dynamicRef starts at the root, where two schemas declare the anchor.
+	const twoDynamicAnchors = {
+		$id: "https://example.com/root",
+		$ref: "list",
+		$defs: {
+			text: { $dynamicAnchor: "item", type: "string" },
+			number: { $dynamicAnchor: "item", type: "number" },
+			list: {
+				$id: "list",
+				type: "array",
+				items: { $dynamicRef: "#item" },
+				$defs: { item: { $dynamicAnchor: "item" } },
+			},
+		},
+	};
+
+	it("throw when the schema compiles, by default", () => {
+		expect(() => compile(twoIds)).toThrow(
+			"Ambiguous identifier https://example.com/x: two different schemas claim it",
+		);
+		for (const keyword of ["$anchor", "$dynamicAnchor"] as const) {
+			expect(() => compile(twoAnchors(keyword))).toThrow("Ambiguous identifier https://example.com/root#A");
+		}
+		expect(() => compile(twoDraft7Ids, { draft: "7" })).toThrow("Ambiguous identifier https://example.com/root#foo");
+		expect(() => compile(twoDynamicAnchors)).toThrow("Ambiguous identifier https://example.com/root#item");
+	});
+
+	it("accept one schema met twice, or two equal copies", () => {
+		const x = { $id: "https://example.com/x", type: "string" };
+		const reused = { properties: { a: { $ref: "https://example.com/x" }, b: x }, $defs: { x } };
+		const copies = { properties: { a: { $ref: "https://example.com/x" } }, $defs: { x1: x, x2: structuredClone(x) } };
+		for (const schema of [reused, copies]) {
+			const validator = compile(schema);
+			expect(validator.check({ a: "s", b: "t" })).toBe(true);
+			expect(validator.check({ a: 1 })).toBe(false);
+		}
+	});
+
+	it("reject only values at their references with unresolvedRefs: reject", () => {
+		const validator = compile(twoIds, { unresolvedRefs: "reject" });
+		expect(validator.check({ n: 1 })).toBe(true);
+		expect(validator.check({ n: 1.5 })).toBe(false);
+		expect(validator.check({ a: 1 })).toBe(false);
+		expect(validator.errors({ a: 1 })).toEqual([
+			{ path: "/a", keyword: "$ref", message: "unresolved reference https://example.com/x" },
+		]);
+		expect(compile(twoIds, { unresolvedRefs: "reject", coerce: true }).parse({ a: "1" })).toEqual({
+			ok: false,
+			errors: [{ path: "/a", keyword: "$ref", message: "unresolved reference https://example.com/x" }],
+		});
+		for (const keyword of ["$anchor", "$dynamicAnchor"] as const) {
+			expect(compile(twoAnchors(keyword), { unresolvedRefs: "reject" }).check({ a: 1 })).toBe(false);
+		}
+		expect(compile(twoDraft7Ids, { draft: "7", unresolvedRefs: "reject" }).check({ a: 1 })).toBe(false);
+	});
+
+	it("reject the values a $dynamicRef finds at an ambiguous anchor with unresolvedRefs: reject", () => {
+		const validator = compile(twoDynamicAnchors, { unresolvedRefs: "reject" });
+		expect(validator.check([])).toBe(true);
+		expect(validator.check([1])).toBe(false);
+		expect(validator.check(["s"])).toBe(false);
+		expect(validator.errors([1])).not.toEqual([]);
+	});
+});
+
 describe("leaf checks inlined by object and array loops", () => {
 	const leaves: [object, unknown[]][] = [
 		[{ const: "a" }, ["a", "b", 1, null]],
