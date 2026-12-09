@@ -33,6 +33,7 @@ RUN chmod -R go-rwx \
       /repo/packages/evals/vitest.evals.config.ts \
     && mkdir -p /run/nycode-eval-secrets \
     && chmod 0700 /run/nycode-eval-secrets
+# nosemgrep: dockerfile.security.missing-user-entrypoint.missing-user-entrypoint -- root on purpose: the harness drops to UID 65532 (see above)
 ENTRYPOINT ["node", "docker/entrypoint.ts"]
 
 FROM evaluator AS without_docs
