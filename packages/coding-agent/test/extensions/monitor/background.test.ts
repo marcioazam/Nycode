@@ -1,16 +1,16 @@
 // Upstream parity (1.8–1.10): Claude Code's background commands on Nycode. bash run_in_background starts a run of
 // the shared registry, task_stop stops it, Claude's BASH_*_TIMEOUT_MS env vars move the timeout policy, the guard and
 // Bash-matched hooks judge a monitor command as Bash, and the monitor tool shapes stdout lines into rate-limited events.
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import fc from "fast-check";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getBinDir } from "../../../src/config.ts";
 import type { ExtensionAPI, ExtensionToolContext } from "../../../src/core/extensions/types.ts";
 import { createBashToolDefinition } from "../../../src/core/tools/shell/bash.ts";
 import { applyBashTimeout, decideTimeout } from "../../../src/core/tools/shell/bash-timeout.ts";
-import { backgroundShell } from "../../../src/extensions/_shared/seams/background-shell.ts";
+import { backgroundShell, backgroundShellAdopt } from "../../../src/extensions/_shared/seams/background-shell.ts";
 import { claudePreCall } from "../../../src/extensions/claude-hooks/claude-tools.ts";
 import { runPreToolUse } from "../../../src/extensions/claude-hooks/decisions.ts";
 import {
@@ -22,6 +22,7 @@ import {
 	MIN_DEADLINE_MS,
 } from "../../../src/extensions/monitor/events.ts";
 import monitorExtension from "../../../src/extensions/monitor/index.ts";
+import runExtension from "../../../src/extensions/run/index.ts";
 import { sharedRegistry } from "../../../src/extensions/run/registry.ts";
 import { registerTaskSurface } from "../../../src/extensions/run/tool.ts";
 
@@ -51,7 +52,8 @@ describe("timeout policy env", () => {
 	it("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 stops a command at its timeout instead of backgrounding it", () => {
 		process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS = "1";
 		try {
-			expect(applyBashTimeout("make", 5, "id", true).command).toBe("make");
+			// 300 s, not a probe: under 120 s the command stops at its timeout anyway (ADR-0044).
+			expect(applyBashTimeout("make", 300, "id", true).command).toBe("make");
 		} finally {
 			delete process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS;
 		}
@@ -60,6 +62,14 @@ describe("timeout policy env", () => {
 
 describe("bash run_in_background", () => {
 	const ui = { cwd: dir, hasUI: true } as unknown as ExtensionToolContext;
+	const loadRunExtension = (): void =>
+		runExtension({
+			registerTool: () => () => {},
+			on: () => () => {},
+			sendMessage() {},
+			getSettings: () => ({}),
+			events: { emit() {}, on: () => () => {} },
+		} as unknown as ExtensionAPI);
 
 	it("refuses without the run extension or a UI instead of blocking in the foreground", async () => {
 		const bash = createBashToolDefinition(dir);
@@ -91,6 +101,48 @@ describe("bash run_in_background", () => {
 		expect(textOf(result)).toContain(
 			"Command running in background with ID: r1. Output is being written to: /tmp/r1.log",
 		);
+	});
+
+	// The main session moves waiting calls here (ADR-0044): they must run with the env the bash tool built (session
+	// env, spawnHook), as in the foreground.
+	it("starts the run with the bash tool's env through the run extension's starter", async () => {
+		loadRunExtension();
+		try {
+			const bash = createBashToolDefinition(dir, {
+				spawnHook: (spawn) => ({ ...spawn, env: { ...spawn.env, NYCODE_HOOK_ENV: "from-hook" } }),
+			});
+			const result = await bash.execute(
+				"t",
+				{ command: 'printf "[%s]" "$NYCODE_HOOK_ENV"', run_in_background: true },
+				undefined,
+				undefined,
+				ui,
+			);
+			const id = /with ID: (\S+)\. Output/.exec(textOf(result))?.[1];
+			const rec = id === undefined ? undefined : sharedRegistry().get(id);
+			if (!rec?.logPath) throw new Error(`no run started: ${textOf(result)}`);
+			await vi.waitFor(() => expect(rec.state).toBe("done"), { timeout: 5000 });
+			expect(readFileSync(rec.logPath, "utf8")).toContain("[from-hook]");
+		} finally {
+			backgroundShell.set(undefined);
+			backgroundShellAdopt.set(undefined);
+		}
+	});
+
+	// StartBackground's options are optional: a caller that passes none still gets a run, with the shell's env.
+	it("starts a run through the run extension's starter when the caller passes no options", async () => {
+		loadRunExtension();
+		try {
+			const start = backgroundShell.get();
+			if (!start) throw new Error("the run extension registered no starter");
+			const rec = sharedRegistry().get(start("echo started-without-options", dir).id);
+			if (!rec?.logPath) throw new Error("no run started");
+			await vi.waitFor(() => expect(rec.state).toBe("done"), { timeout: 5000 });
+			expect(readFileSync(rec.logPath, "utf8")).toContain("started-without-options");
+		} finally {
+			backgroundShell.set(undefined);
+			backgroundShellAdopt.set(undefined);
+		}
 	});
 });
 

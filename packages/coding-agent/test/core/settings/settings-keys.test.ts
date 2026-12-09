@@ -130,11 +130,12 @@ const rows: Row[] = [
 	{
 		key: "tools.bash.backgroundOnTimeout",
 		env: "NYCODE_BASH_TIMEOUT_BG",
-		def: false,
-		set: true,
+		// On since ADR-0044 (a timeout of 120 s or more keeps the command running in the background).
+		def: true,
+		set: false,
 		invalid: "yes",
-		envRaw: "0",
-		envExpected: false,
+		envRaw: "1",
+		envExpected: true,
 	},
 	{
 		key: "todo.staleReminder",

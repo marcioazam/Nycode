@@ -41,6 +41,7 @@ export default function run(nycode: ExtensionAPI): void {
 			cwd,
 			awaited: true,
 			...(opts?.shell !== undefined ? { shell: opts.shell } : {}),
+			...(opts?.env !== undefined ? { env: opts.env } : {}),
 		});
 		return { id: rec.id, logPath: rec.logPath ?? "" };
 	});

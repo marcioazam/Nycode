@@ -173,3 +173,17 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   de novembro, com todas as rodadas dos braços de referência. Só sobra o que está no git (`docs/bench/**/runs.jsonl`,
   sem transcrições). Toda rodada de referência nova versiona o `runs.jsonl` em `docs/bench/`. Evidência: RUNBOOK,
   parágrafo depois de "Referências guardadas".
+- 2026-12-09 bench: o bench não mede o que só vale na sessão interativa: ele roda o Nycode em `-p`. Lá o
+  `bash-main-guard` não atua (`isMainInteractive` pede `hasUI`), e o bash não adota timeout (`backgroundAllowed`
+  pede `hasUI`). Isso se mede pelo censo das sessões gravadas em `~/.nycode/agent/sessions`, antes e depois. O
+  script está em `docs/audits/cursor-agent-architecture-2026-12-09/README.md`. Evidência: `bench/runners.py:448`
+  (`-p --mode json`), `extensions/_shared/ui/main-session.ts`, `extensions/_shared/seams/background-shell.ts`.
+- 2026-12-09 sandbox: o sandbox de SO (`sandbox.mode: "workspace-write"`, bwrap ou Seatbelt) embrulha só o bash em
+  primeiro plano. `run start` e `run_in_background` sobem o comando pela extensão `run`, que aplica só o sandbox de
+  runtime (`sandbox.enabled`), e sem o filtro seccomp que o bash em primeiro plano recebe (`supportsSeccompFd`, fd 3).
+  Quem manda algo para segundo plano precisa checar os dois sandboxes, como faz `canRunInBackground`. Os shells do
+  `run` escrevem direto no log e seguem vivos quando o Nycode sai. O processo adotado no timeout mantém os pipes de
+  saída com o Nycode: depois da saída morre na próxima escrita (SIGPIPE), e um que não escreve fica órfão.
+  Evidência: `core/permissions/os-sandbox.ts` (`wrapShellConfigWithOsSandbox`, chamado só em
+  `core/tools/shell/bash.ts`), `core/sandbox/runtime.ts` (`wrapBashOperations`), `extensions/run/shell.ts`
+  (`startShell`, `adoptRunningProcess`), `extensions/run/section.ts` (`shutdown`).

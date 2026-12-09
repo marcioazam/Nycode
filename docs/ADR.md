@@ -692,3 +692,66 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: o comportamento novo fica com os nomes e a estrutura do main. Decisões já tomadas no main valem
   sobre o snapshot: filtro de env do MCP stdio segue opt-in (`NYCODE_MCP_ENV_FILTER=1`), pinning de tools MCP
   segue só avisando, `NYCODE_READ_DEDUP` segue desligado. Rollback: reverter os commits do port, um por função.
+
+## ADR-0044: espera longa do bash vai para segundo plano em vez de ser recusada ou morta (2026-12-09, proposta)
+
+- Contexto: o censo de 678 sessões gravadas (`docs/audits/cursor-agent-architecture-2026-12-09/README.md`) achou
+  119 recusas do `bash-main-guard` por timeout acima do teto (75 sessões) e 139 por espera em primeiro plano
+  (80 sessões). Cada recusa custa um turno e o modelo costuma tentar a mesma espera de novo. Achou também 80
+  timeouts de bash, 31 deles com 120 s ou mais. Nesses o comando morre e o trabalho se perde. A dica de timeout
+  ensina `while kill -0`, que a sessão principal recusa. A adoção pelo registro de runs existia atrás de
+  `tools.bash.backgroundOnTimeout` (desligado) e derrubava o processo quando o registro estava no limite de 8 runs
+  vivos (`reg.add` lançava dentro do timer).
+- Opções: (a) manter recusas e opt-in. (b) Mover para segundo plano onde um run pode começar e recusar só onde não
+  pode. (c) Mover sempre: sem a extensão `run` o bash lança "Background commands are not available", então seria a
+  mesma recusa com outro texto. (d) Adotar todo timeout: 49 dos 80 são sondas abaixo de 120 s (60 s: 23, 30 s: 12,
+  10 s: 4), em que o modelo escolheu parar o comando (servidor subido com `timeout: 5` para ler o log).
+- Decisão: (b). O guarda põe `run_in_background: true` na chamada que esperaria (sleep de 30 s ou mais, laço de
+  consulta, timeout acima do teto) quando `canRunInBackground` vale:
+  - a ferramenta é o bash (ou powershell) embutido. O de uma extensão pode não abrir segundo plano: o de
+    `examples/extensions/tools/ssh.ts` lança "not available", e o modelo repetiria a espera;
+  - quem chamou foi o modelo, não um script (`parentToolCallId`). O script leria o início do run como comando
+    terminado com código 0;
+  - o starter da extensão `run` está registrado, a sessão tem UI e `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` não é `1`;
+  - nenhum sandbox embrulha o shell. O de SO (`sandbox.mode`) embrulha só o shell em primeiro plano (`bash.ts`), e o
+    run não o aplica: promover tiraria o comando do bwrap sem o usuário ver. O de runtime (`sandbox.enabled`) abre o
+    run sem o filtro seccomp do primeiro plano (`run/shell.ts`).
+
+  Senão recusa com a saída que existe: `run start` com a extensão, `nohup <cmd> > log 2>&1 &` sem ela. O run recebe
+  o ambiente que o bash montou (ambiente da sessão, `spawnHook`), como em primeiro plano.
+  `tools.bash.backgroundOnTimeout` passa a ligado, com piso de 120 s (`BACKGROUND_MIN_TIMEOUT_S`, o padrão do guarda
+  e o do Claude Code). Numa sessão só a adoção pelo registro move o comando, e nunca numa chamada feita por um
+  script, pelo mesmo motivo. O trap do shell fica para quem chama o bash sem contexto: numa sessão com a extensão
+  `run` desligada ele mandaria toda saída para um log. A dica de timeout aponta `run_in_background: true` onde
+  `canRunInBackground` vale. Falha da adoção vira timeout normal com o motivo na mensagem e sem dica: a mesma causa
+  (registro cheio) recusaria o `run_in_background`, e o `while kill -0` da receita `nohup` a sessão principal recusa.
+- Consequências: `-p` e subagentes não mudam (sem UI não há adoção; com contexto não há trap). Por isso o bench
+  não mede esta mudança, e rodadas estão paradas por ordem do dono (2026-12-04). A predição da spec 0008 passa
+  para o censo (script no registro da auditoria). Depois de instalado, recusas do guarda onde a extensão `run` está
+  carregada devem cair perto de zero, e timeouts de 120 s ou mais devem virar "Still running after". Se isso não
+  acontecer, ou aparecerem órfãos ou o limite de 8 runs: `tools.bash.backgroundOnTimeout: false` ou
+  `NYCODE_BASH_TIMEOUT_BG=0` desliga a adoção, e reverter o commit desliga a promoção. Limites:
+  - Comando promovido que sobe job próprio com `&` deixa o job fora do registro e o marcador de pid no log, como
+    `run start` hoje.
+  - O powershell e o sandbox de runtime param no timeout, como antes.
+  - Com `sandbox.mode: "workspace-write"` o guarda e a dica ficam como antes. O processo adotado no timeout continua
+    dentro do bwrap, porque foi criado nele.
+  - Com `bash.mainGuard.timeoutSec` abaixo de 120, a chamada padrão vira sonda.
+  - O input reescrito passa de novo pelo schema e pelo gate de permissão, como a reescrita de `timeout` que o
+    guarda já fazia.
+  - Os hooks `PreToolUse` rodam antes do guarda e veem o input sem a promoção. Um hook que barra
+    `run_in_background` não a barra. A chave que desliga o segundo plano é `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`.
+  - O comando adotado ou promovido aparece na seção Run, avisa ao terminar e para com `task_stop`. Antes, o timeout
+    o matava. Quando o Nycode sai:
+    - o promovido segue vivo, como um `run start`: escreve direto no log, e os shells do `run` ficam destacados de
+      propósito;
+    - o adotado mantém os pipes de saída com o Nycode (`bash.ts`). Morre na próxima escrita (SIGPIPE), e um que
+      não escreve mais fica órfão.
+  - `/new` e `/resume` limpam o registro sem parar os processos (`resetSession`). O run some da seção Run, o
+    `task_stop` não o acha e ele sai da conta do limite de 8, mas segue rodando. Quando termina, o aviso com o fim
+    do log cai na sessão nova e pode abrir um turno lá (`reg.finish` recebe o registro guardado no processo). Já
+    era assim com `run start`.
+  - Numa sessão montada pelo SDK com `baseToolsOverride`, o registro rotula as ferramentas `builtin`, mas o bash
+    não recebe o contexto (`createToolDefinitionFromAgentTool`) e não abre segundo plano, como já acontecia com o
+    `run_in_background` explícito. Com UI e o `run`, a espera promovida e a dica levam a "not available". Nenhum
+    caminho do produto usa `baseToolsOverride`.

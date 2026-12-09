@@ -4,6 +4,8 @@
  * time, after every permission check and hook has seen the real command.
  */
 import type { ChildProcess } from "node:child_process";
+import type { OsSandboxSettings } from "../../../core/permissions/os-sandbox.ts";
+import { getActiveSandboxRuntime } from "../../../core/sandbox/runtime.ts";
 import { sharedSlot } from "./shared-slot.ts";
 
 interface StartBackgroundOptions {
@@ -51,3 +53,21 @@ export const sendNowDetach = sharedSlot<DetachLongRunningWork>("send-now-detach"
  * could receive the finish notice. */
 export const backgroundAllowed = (hasUI: boolean | undefined, env: NodeJS.ProcessEnv = process.env): boolean =>
 	hasUI === true && env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS !== "1";
+
+/**
+ * A bash or powershell call may be sent to the background (`run_in_background`): it goes to the built-in tool (an
+ * extension's replacement may not start a background run), the model made it (a script's nested call would read the
+ * start as a finished command), the run extension registered its starter, background tasks are allowed (the bash
+ * tool's own check), and no sandbox wraps the shell: `sandbox.mode` wraps only the foreground shell, and under
+ * `sandbox.enabled` a background run loses the seccomp filter of the foreground one (run/shell.ts).
+ */
+export const canRunInBackground = (
+	call: { hasUI: boolean | undefined; sandboxMode: OsSandboxSettings["mode"]; builtinTool: boolean; nested: boolean },
+	env: NodeJS.ProcessEnv = process.env,
+): boolean =>
+	call.builtinTool &&
+	!call.nested &&
+	call.sandboxMode === "off" &&
+	getActiveSandboxRuntime()?.isEnabled() !== true &&
+	backgroundShell.get() !== undefined &&
+	backgroundAllowed(call.hasUI, env);

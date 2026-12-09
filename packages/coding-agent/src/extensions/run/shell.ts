@@ -286,6 +286,8 @@ export interface StartOptions {
 	awaited?: boolean;
 	shellPath?: string;
 	shell?: "bash" | "powershell";
+	/** Environment of the command (the bash tool's, for `run_in_background`); default: the shell environment. */
+	env?: NodeJS.ProcessEnv;
 }
 
 const label = (command: string): string => command.replace(/\s+/g, " ").trim().slice(0, 80);
@@ -344,7 +346,7 @@ export function startShell(reg: RunRegistry, opts: StartOptions): RunRecord {
 			child.unref();
 			closeFdOnce();
 		};
-		const env: NodeJS.ProcessEnv = { ...getShellEnv(), ...NON_INTERACTIVE_SHELL_ENV };
+		const env: NodeJS.ProcessEnv = { ...(opts.env ?? getShellEnv()), ...NON_INTERACTIVE_SHELL_ENV };
 		const sandbox = getActiveSandboxRuntime();
 		if (sandbox?.getStatus().enabled) {
 			void sandbox
