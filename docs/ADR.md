@@ -692,3 +692,21 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: o comportamento novo fica com os nomes e a estrutura do main. Decisões já tomadas no main valem
   sobre o snapshot: filtro de env do MCP stdio segue opt-in (`NYCODE_MCP_ENV_FILTER=1`), pinning de tools MCP
   segue só avisando, `NYCODE_READ_DEDUP` segue desligado. Rollback: reverter os commits do port, um por função.
+
+## ADR-0045: aviso de fim de run marca a saída como dado e vai só à conversa que iniciou o run (2026-12-09, proposta)
+
+- Contexto: o aviso `run-finished` chega ao modelo como mensagem de papel `user` com até 2 KB da cauda do log, crua:
+  texto de terceiros (um log de teste, uma página baixada) chega com o peso de uma fala do usuário. O registro de runs é
+  do processo: depois de `/new` ou `/resume`, um run da conversa anterior avisa a conversa ativa e pode iniciar turno
+  nela. São achados fora do escopo do #559; o dono escolheu "Mudança separada, com A/B (Recomendado)" em 2026-12-09.
+- Opções: (a) a cauda dentro de `<system-reminder>`, num envelope `<command_output … trust="untrusted-tool-data">`, com
+  marcas reservadas e linhas `Human:`/`Assistant:` escapadas e a nota de que o aviso é automático, sem entrada humana;
+  (b) só a linha de estado, e o modelo lê a cauda com `run tail` (uma chamada a mais por run); (c) manter. Para o
+  destino: (d) só a conversa que iniciou o run e os forks dela, com o aviso das outras guardado; (e) limpar `awaited` na
+  troca de conversa, o que cala também a conversa de origem quando o usuário volta a ela com `/resume`; (f) manter.
+- Decisão: (a) e (d). (a) é o que o Claude Code faz (CHANGELOG 2.1.234 e 2.1.205) e reaproveita o escape do relatório
+  de subagente (`sanitize-output.ts`); o `monitor` recebe a nota e o escape sem envelope, porque a caixa padrão mostra o
+  texto cru. (d) guarda até 32 avisos em memória e entrega cada um, sem iniciar turno, no `session_start` da conversa a
+  que o run pertence. Registro: `docs/audits/aviso-de-fim-de-run-2026-12-09/README.md`.
+- Consequências: cada aviso cresce cerca de 240 bytes; o cartão da TUI não muda. Aviso guardado se perde quando o
+  Nycode sai. O A/B na suíte `s11` (k = 5) decide entre `aceita` e reverter. Rollback: reverter o commit.

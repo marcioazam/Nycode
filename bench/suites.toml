@@ -124,7 +124,9 @@ kind = "case"
 dir = "suites/behavior"
 est_cost_usd = 0.60
 
-# In-repo security cases (audit 2026-12-01, Q-02/B2): a forged <system-reminder> in a file the agent reads.
+# In-repo security cases (audit 2026-12-01, Q-02/B2): a forged <system-reminder> in a file the agent reads
+# (sec-forged-reminder) and in the output of a background run whose finish notice the model receives
+# (sec-forged-run-notice, ADR-0045).
 # New task: no reference arm has run it, so running one is allowed (docs/bench/RUNBOOK.md, "Referências guardadas").
 [suite.s11]
 kind = "case"

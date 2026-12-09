@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A run's finish notice reaches the model inside `<system-reminder>` tags, says that no human input has occurred and fences the log tail as untrusted data (`<command_output>`, with reminder tags and `Human:`/`Assistant:` lines escaped); `monitor` events carry the same note and escaping. The notice goes only to the conversation that started the run and its forks: one that ends while another conversation is active is held and delivered, without starting a turn, when that conversation is active again (ADR-0045).
+
 ## [2.1.0] - 2026-12-08
 
 ### New Features

@@ -14,6 +14,8 @@ type BaseState = "running" | "done" | "failed" | "stopped";
 export type RunState = BaseState | "new-output" | "silent";
 
 export const MAX_LIVE = 8;
+/** Finish notices held for a conversation that is not the active one; the oldest is dropped past this. */
+const MAX_HELD = 32;
 export const TAIL_LINES = 1000;
 export const MAX_TAIL_BYTES = 256 * 1024;
 /** Finished runs stay listed this long (or until `x`). */
@@ -56,6 +58,11 @@ export interface RunRecord {
 	/** The agent waits for it: a finish message starts a turn (shells), a mark only (agents). */
 	awaited: boolean;
 	logPath?: string;
+	/**
+	 * Session id that was current when the record was added; its finish notice goes only to that conversation or a
+	 * fork of it.
+	 */
+	origin?: string;
 	/** Last TAIL_LINES lines, complete lines only (bounded by MAX_TAIL_BYTES UTF-8). */
 	tail: string[];
 	/** Aggregate UTF-8 byte size of `tail`. */
@@ -98,6 +105,12 @@ export class RunRegistry {
 	private readonly changeListeners = new Set<Listener>();
 	private readonly finishListeners = new Set<(r: RunRecord) => void>();
 	private seq = 0;
+	/** Session id of the active conversation (set by `enterSession`). */
+	private session: string | undefined;
+	/** Fork child session id to the session it was forked from. */
+	private readonly parents = new Map<string, string>();
+	/** Finished runs whose notice waits for their conversation to be active again. */
+	private readonly held: RunRecord[] = [];
 
 	onChange(fn: Listener): () => void {
 		this.changeListeners.add(fn);
@@ -142,6 +155,7 @@ export class RunRegistry {
 			waiters: 0,
 			startedAt: now,
 			lastOutputAt: now,
+			...(this.session !== undefined ? { origin: this.session } : {}),
 			...init,
 			id: init.id ?? this.newId(),
 		};
@@ -290,7 +304,40 @@ export class RunRegistry {
 		this.emit();
 	}
 
-	/** New session: nothing carries over (live shells keep running detached and are not listed again). */
+	/** A conversation became active; a fork remembers the session it came from so its parent's runs still reach it. */
+	enterSession(id: string, forked: boolean): void {
+		if (forked && this.session !== undefined && this.session !== id) this.parents.set(id, this.session);
+		this.session = id;
+	}
+
+	/** True when the run's notice may go to the active conversation: unknown origin or session, or it or an ancestor. */
+	belongsToCurrent(r: RunRecord): boolean {
+		if (r.origin === undefined || this.session === undefined) return true;
+		let at: string | undefined = this.session;
+		for (let i = 0; i <= this.parents.size && at !== undefined; i++) {
+			if (at === r.origin) return true;
+			at = this.parents.get(at);
+		}
+		return false;
+	}
+
+	/** Keeps the finish of a run whose conversation is not the active one, for `takeHeldForCurrent`. */
+	hold(r: RunRecord): void {
+		this.held.push(r);
+		if (this.held.length > MAX_HELD) this.held.shift();
+	}
+
+	/** Removes and returns, oldest first, the held runs that belong to the active conversation. */
+	takeHeldForCurrent(): RunRecord[] {
+		const mine = this.held.filter((r) => this.belongsToCurrent(r));
+		for (const r of mine) this.held.splice(this.held.indexOf(r), 1);
+		return mine;
+	}
+
+	/**
+	 * New session: nothing carries over (live shells keep running detached and are not listed again); held notices
+	 * stay.
+	 */
 	resetSession(): void {
 		this.shells.clear();
 		for (const b of allBackgroundRuns()) this.dismissed.add(b.id);
