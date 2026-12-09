@@ -368,7 +368,8 @@ export class McpClient {
 					remainingMs === undefined ? options : { ...options, timeoutMs: remainingMs },
 				);
 			} catch (error) {
-				if (error instanceof McpTimeoutError && remainingMs !== undefined) {
+				// The page's own timeout stands for the list's; the page's cap reports its own value.
+				if (error instanceof McpTimeoutError && error.timeoutMs === remainingMs) {
 					throw new McpTimeoutError(totalTimeoutMs);
 				}
 				throw error;

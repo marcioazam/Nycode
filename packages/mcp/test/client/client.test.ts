@@ -134,6 +134,16 @@ describe("McpClient", () => {
 		expect(await client.listTools()).toEqual([edge]);
 		expect(() => normalizeMcpInputSchema(edge.inputSchema)).not.toThrow();
 		expect(() => createMcpResultSchema(edge.outputSchema)).not.toThrow();
+
+		// Arrays count like objects: 128 levels pass, 129 fail.
+		const nested = (levels: number, wrap: (inner: unknown) => unknown) => {
+			let value: unknown;
+			for (let level = 3; level <= levels; level++) value = wrap(value);
+			return { name: "nested", inputSchema: { type: "object", default: value } };
+		};
+		expect(isTool(nested(128, (inner) => [inner]))).toBe(true);
+		expect(() => isTool(nested(129, (inner) => [inner]))).toThrow(McpError);
+		expect(() => isTool(nested(129, (inner) => ({ a: inner })))).toThrow(McpError);
 		await client.close();
 	});
 
@@ -296,6 +306,17 @@ describe("McpClient", () => {
 			await vi.advanceTimersByTimeAsync(0);
 			expect(call.value).toEqual({ content: [] });
 		}
+		await client.close();
+	});
+
+	it("reports the cap of a list page, not the list timeout, when the cap fires first", async () => {
+		vi.useFakeTimers();
+		const { client, server } = await connect();
+		server.setHandler("tools/list", () => new Promise(() => {}));
+		const listing = track(client.listTools({ timeoutMs: 500, maxTotalTimeoutMs: 20 }));
+		await vi.advanceTimersByTimeAsync(20);
+		expect(listing.value).toBeInstanceOf(McpTimeoutError);
+		expect((listing.value as McpTimeoutError).timeoutMs).toBe(20);
 		await client.close();
 	});
 

@@ -59,9 +59,10 @@ export interface McpRequestOptions {
 	signal?: AbortSignal;
 	timeoutMs?: number;
 	/**
-	 * Cap on the whole request, which progress notifications do not extend (MCP lifecycle, Timeouts).
-	 * Not finite or ≤ 0: no cap. Ignored when `timeoutMs` disables the timeout. Default: the larger of one
-	 * hour and `timeoutMs`.
+	 * Cap on the whole request, which progress notifications do not extend (MCP lifecycle, Timeouts). Like the
+	 * official SDK's `maxTotalTimeout`, it applies to each JSON-RPC request: each page of a list method and each
+	 * round of a stateless call get their own. Not finite or ≤ 0: no cap. Ignored when `timeoutMs` disables the
+	 * timeout. Default: the larger of one hour and `timeoutMs`.
 	 */
 	maxTotalTimeoutMs?: number;
 	/** Maximum total items returned across all pages of a paginated list request. */
