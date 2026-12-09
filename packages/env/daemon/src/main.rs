@@ -593,8 +593,13 @@ fn run_session<W: Write>(
     );
     let result = serve_frames(&server, &mut input);
     ended.store(true, Ordering::SeqCst);
-    // However input ended, the client is gone: stop everything it started.
+    // However input ended, the client is gone: stop everything it started and every request still running: a watcher
+    // runs until cancelled, and an agent outlives its sessions.
     kill_all(&server.groups);
+    let controls: Vec<Arc<Control>> = server.controls.lock().unwrap().values().cloned().collect();
+    for control in controls {
+        control.cancel(false);
+    }
     output.close();
     let _ = writer.join();
     result
