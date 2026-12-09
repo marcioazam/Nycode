@@ -26,7 +26,7 @@ dependem da palavra do dono.
 - [x] 9. Tirar 2 casos tautológicos do audit-class-b
 - [x] 10. README: limite, hardening e imagem
 - [x] 11. E2E Docker sem custo
-- [ ] 12. Revisão de código e segurança do diff
+- [x] 12. Revisão de código e segurança do diff
 - [ ] 13. Commits e gate único
 - [ ] 14. Revisão do plano executado
 - [ ] 15. PR sem merge, memória e vault
@@ -95,10 +95,15 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`. As 
   - Rejeitado: levar `packages/ai/package.json` para a imagem, porque quebra o `assertWorkspace`, que só aceita `evals` em `/repo/packages`.
   - Rejeitado: separar o config da imagem do config do host, porque o diff fica maior em `install-runtime.mjs`, `entrypoint.ts` e nos scripts.
   - O #556 muda `vitest.base.ts` só nas linhas 24-55 e 88-119 da base. Esta correção muda as linhas 1 e 74-78.
+- D15 (sessão principal, revisão da tarefa 12): `--memory-swap 4g`, igual ao `--memory`, deixa os contêineres sem swap (SR-2).
+  - Só com `--memory 4g`, o contêiner podia usar mais 4 GiB de swap, porque o Docker dá tanto swap quanto o `--memory` quando o host tem swap (Pesquisa). Este host tem um `/swapfile` de 32G, com 26,3G em uso.
+  - Na imagem, `memory.swap.max` dava `4294967296` só com `--memory 4g` e foi a `0` com `--memory-swap 4g`. No E2E repetido, os 4 contêineres têm `MemorySwap` igual a `Memory`.
+  - A flag só se soma às do AC10, que continua valendo.
 - Tarefas 2 a 5 na sessão principal: o plano as dava a um `swarm-worker`, mas cada edição tinha até 4 linhas (e o tsc já passava), então o degrau 1 da skill `swarm-orchestration` vale (edição em contexto menor que o brief).
 - Tarefa 6 em diante na sessão principal (2026-12-09 22:10Z): o `swarm-worker` com o brief da tarefa 6 falhou por cota (`gemini-4-neon-medium` e `gemini-4-carbon-medium`, reset às 23:03:45Z). A skill `swarm-orchestration` manda a unidade de alto risco (segredos, segurança, concorrência) começar no nível da sessão, e as tarefas 6, 7 e 8 são desse tipo. A crítica independente fica com os revisores de contexto novo da tarefa 12.
 - Tarefa 7, teste do limite: o plano pedia `-e "for(;;){}"` com 200 ms. O filho do teste ignora SIGTERM e gira por no máximo 10 s, e o limite é de 1 s. Com o laço infinito, a mutação sem `timeout` ou sem `killSignal` travaria a suíte, porque o `spawnSync` bloqueia o worker e o timeout do vitest não dispara; com o laço limitado, ela falha. O 1 s dá tempo de o filho instalar o handler de SIGTERM antes do kill, mesmo numa máquina lenta, e assim a mutação sem `killSignal` fica vermelha de verdade.
 - Revisão do plano (T3): o `security-reviewer` de contexto novo não rodou, porque os 3 modelos de subagente (antigravity neon, carbon e hydrogen) estavam sem cota em 2026-12-09 21:25Z. Fiz a revisão adversarial na sessão principal, com cada ponto conferido no código. Ela levou a D13, ao F5 e ao F7 refeitos e às notas abaixo. A tarefa 12 revisa o diff com contexto novo.
+- Tarefa 12: o `swarm-worker` `bg-71b1869c` (antigravity neon, effort medium) fez a rodada 1 de correções, e eu a conferi na sessão principal: li o diff, vi o mesmo vermelho com a mutação que tira a correção e rodei o verde. Os revisores não rodaram de novo, porque a rodada soma 26 linhas novas e 7 removidas, e o `plan-reviewer` da tarefa 14 lê o diff final.
 
 ## Não feito
 
@@ -111,6 +116,13 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`. As 
 - Um módulo carregado depois do `setuid` ganha uma cópia 0644 nova, que `protectTransformedModules` (`src/harness.ts:136-158`) não protege.
 - Se o processo do host morrer por sinal (Ctrl-C), a cópia filtrada da credencial sobra em `$TMPDIR/nycode-eval-auth-*`, com modo 0600 e legível só pelo usuário.
 - Sem `--init` (D9). `docker stop` ou `docker kill` pula a devolução da posse, porque o PID 1 está bloqueado no `spawnSync`.
+- `FOWNER` fica no `--cap-add` (`src/docker.ts:117`), embora o `security-reviewer` o ache sobrando (SR-1).
+  - A lista de capabilities é decisão do dono (D4) e está no AC10.
+  - Com `CHOWN`, a fase root pode tomar a posse de qualquer arquivo e agir como dona, então tirar `FOWNER` não reduz o que ela alcança.
+  - O sandbox não fica com nenhuma: o `process.setuid` para 65532 (`src/harness.ts:179`) esvazia os conjuntos permitido, efetivo e ambiente (capabilities(7), Pesquisa).
+  - Só uma rodada paga, em que as ferramentas do modelo criam arquivos do 65532, provaria que nenhum caminho da fase root precisa dele.
+- A corrida entre `existsSync`/`statSync` e `readFileSync` em `requireEvalAuthFile` (`src/docker.ts:74-76`, SR-3). As 2 checagens são anteriores à branch (`7d07ffec8`), e só quem já escreve no diretório do agente do host, ou seja, o próprio usuário confiável, alcança a janela. Nenhuma mensagem de erro leva conteúdo do arquivo (D11).
+- Se `restoreArtifactOwnership` lançar no `finally` de `runBounded` (`docker/entrypoint.ts:114-116`), essa exceção toma o lugar da do estouro no stderr. O contêiner sai com 1 nos 2 casos.
 
 ## Pesquisa (2026-12-09)
 
@@ -121,6 +133,8 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`. As 
 - vitest 4.1.12 (código instalado): o RPC do worker sem timeout (`rpc.MzXet3jl.js:117`); `fetch` e `transform` expostos ao worker (`cli-api.B0Pz1_R7.js:2743-2786`); cópias temporárias do forks pool (`:1013-1029`, `cacheFs = true` em `:3126`); env do fork montado de `process.env` e `test.env` (`:3715-3722`).
 - Docker rootless: `docs.docker.com/engine/security/rootless/tips/` (2026-12-09). "Limiting resources with cgroup-related `docker run` flags such as `--cpus`, `--memory`, `--pids-limit` is supported only when running with cgroup v2 and systemd." e "When these conditions are not satisfied, rootless mode ignores the cgroup-related `docker run` flags."
 - Sinais no Node v26.15.0 (fonte da tag, 2026-12-09): `doc/api/process.md:669-672` diz que SIGTERM e SIGINT têm handlers padrão que restauram o terminal e saem com `128 + signal number`. Em `src/node.cc`, `SignalExit` (`:187-190`) só chama `ResetStdio()` e `raise(signo)`, e é registrado para os 2 sinais com `SA_RESETHAND` (`:484`, `:623-624`).
+- Docker, `docs.docker.com/engine/containers/resource_constraints/`, seção "`--memory-swap` details" (2026-12-09): "If `--memory-swap` is unset, and `--memory` is set, the container can use as much swap as the `--memory` setting, if the host has swap memory configured." e "If `--memory-swap` is set to the same value as `--memory`, and `--memory` is set to a positive integer, the container doesn't have access to swap."
+- capabilities(7), do pacote `manpages` 6.17-1 do host (2026-12-09), seção "Effect of user ID changes on capabilities": "If one or more of the real, effective, or saved set user IDs was previously 0, and as a result of the UID changes all of these IDs have a nonzero value, then all capabilities are cleared from the permitted, effective, and ambient capability sets." Na mesma página, `CAP_CHOWN` é "Make arbitrary changes to file UIDs and GIDs", e `CAP_FOWNER` contorna as checagens que exigem ser dono do arquivo (`chmod(2)`, `utime(2)`, ACLs, sticky bit).
 
 ## Verificação
 
@@ -252,6 +266,50 @@ E2E sem custo, em 2026-12-09 entre 22:19Z e 22:31Z, com Docker 29.1.3 rootful, c
   - AC13: (b), com os artefatos só do host e o diretório 0700 criado pelo host.
   - AC16: (c) e (d) na descoberta, e o teste de `dockerArgs` nos braços. AC17: (b), (c), (d).
 
+### Tarefa 12 (revisão na head `4c6d877e9`, correções em `056ea694f`)
+
+Revisores de contexto novo, só leitura, com os briefs `/tmp/t12-brief-code.md` e `/tmp/t12-brief-security.md`:
+
+- As primeiras chamadas falharam por cota: neon às 22:32Z, hydrogen às 22:38Z e carbon às 22:40Z. Esperei até 23:06Z, e os 2 revisores rodaram em `antigravity-acp2/gemini-4-neon` com effort high.
+- `code-reviewer`: `APPROVE`, com 3 achados menores. Rodou os 4 arquivos de teste de `packages/evals` (48 testes) e o tsc, que saiu 0.
+- `security-reviewer`: `APPROVE`, com 4 achados baixos. Rodou 3 arquivos de teste (47 testes).
+- Minha revisão na sessão principal não achou nada bloqueante. A nota sobre o `finally` de `runBounded` foi para o Não feito.
+
+| Achado | Onde, na head `4c6d877e9` | Destino |
+| --- | --- | --- |
+| CR-1: o fallback `= []` esconde uma terceira chamada que falta, e o `--env` não é conferido antes da imagem | `test/docker.test.ts:167-170` | Corrigido: `optionsBeforeImage` e `expect(calls).toHaveLength(3)` |
+| CR-2: com `indexOf` em -1, o `slice(0, -1)` passa a conferir quase todos os argumentos | `test/docker.test.ts:140-141` | Corrigido: `optionsBeforeImage` exige índice maior que 0 |
+| CR-3: o teste do F12 não confere `result.error` | `test/entrypoint.test.ts:153-160` | Corrigido |
+| SR-1: `FOWNER` sobrando | `src/docker.ts:117` | Não feito, com o motivo |
+| SR-2: sem `--memory-swap` | `src/docker.ts:123-124` | Corrigido (D15) |
+| SR-3: corrida entre `existsSync`/`statSync` e `readFileSync` | `src/docker.ts:74-76` | Não feito, com o motivo |
+| SR-4: o teste não confere `--read-only` nem o mount `readonly` da credencial | `test/docker.test.ts:135-155` | Corrigido |
+
+Rodada 1 de correções (de no máximo 2), no `swarm-worker` `bg-71b1869c`, em `packages/evals` com `node ../../node_modules/vitest/dist/cli.js --run --config vitest.test.config.ts`:
+
+- Vermelho, só com os testes novos: `Tests 1 failed | 24 passed (25)`. Falha "hardens the container before the image name…" com `AssertionError: expected [ 'run --rm', …(44) ] to deeply equal ArrayContaining{…}`, porque falta `--memory-swap 4g`.
+- Verde: `test/docker.test.ts` com `test/entrypoint.test.ts` dá `Tests 25 passed (25)`, e os 4 arquivos de teste dão `Tests 48 passed (48)`.
+- `tsc --noEmit -p packages/evals/tsconfig.json` saiu 0, o Biome nos 3 arquivos TS saiu 0 e o markdownlint no README saiu 0. `scripts/check-leaks.sh --staged` deu gitleaks, trufflehog e identifiers limpos.
+- Mutações em `src/docker.ts` (`/tmp/t12-mutate.sh`). Todas deixam `test/docker.test.ts` vermelho pela asserção certa, e o `cmp` confirma o arquivo restaurado:
+  - sem `--memory-swap 4g`: o mesmo vermelho do worker;
+  - sem `--read-only`: `expected [ 'run', '--rm', …(44) ] to include '--read-only'`;
+  - mount da credencial sem `readonly`: `expected [ 'run --rm', …(46) ] to deeply equal ArrayContaining{…}`;
+  - nome da imagem logo depois de `run`: 2 testes falham, com `expected [ 'run' ] to include '--read-only'` e `expected 'run' to contain '--env NYCODE_EVAL_TASK_TIMEOUT_MS=5000'`;
+  - sem o nome da imagem: os mesmos 2 testes falham, com `expected -1 to be greater than 0`.
+- Swap, à mão, na imagem `with_docs` da tarefa 11 (`sha256:9360834d1a32`): só com `--memory 4g`, `memory.max` e `memory.swap.max` deram `4294967296`; com `--memory-swap 4g`, `memory.swap.max` deu `0`. O `swapon --show` do host mostra `/swapfile` com 32G, 26,3G em uso.
+
+E2E (b) repetido na head `056ea694f` (`/tmp/t12-b.sh`), com um `auth.json` falso igual ao da tarefa 11. Um watcher de `docker events` grava o `HostConfig` de cada contêiner que sobe.
+
+- Primeira rodada (run de 23:20:46Z): saiu 1 em 60 s e reconstruiu as 2 imagens, criadas às 23:21:16Z e 23:21:27Z. O watcher falhou (Surpresas).
+- Segunda rodada (run de 23:22:15Z), com o watcher corrigido: saiu 1 em 13 s. Os 4 contêineres (descoberta e braço, nas 2 variantes) subiram com `Memory=4294967296 MemorySwap=4294967296 PidsLimit=1024 ReadonlyRootfs=true CapDrop=[ALL] CapAdd=[CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_KILL CAP_SETGID CAP_SETUID] SecurityOpt=[no-new-privileges]`. O `MemorySwap` do Docker soma memória e swap, então ser igual a `Memory` quer dizer swap zero.
+- As 2 rodadas repetiram o resultado da tarefa 11:
+  - `discovered-tests.json` nas 2 variantes;
+  - os 2 braços `errored`, com `401 authentication_error: invalid x-api-key`, e `Pairs 0/1 eligible`;
+  - 24 caminhos com `1000:1000`, e `rg -l leak_e2e packages/evals/.eval` saiu 1;
+  - o sha256 do `auth.json` ficou `69b08037…`, sobraram 0 diretórios `nycode-eval-auth-*` e nenhum contêiner.
+- Limpeza: `npm run clean -w packages/evals` saiu 0, apaguei os 2 `$AGENT` com `rm -r`, não sobrou processo `docker events` e o `git status` ficou limpo.
+- Cobertura dos ACs: o teste de `dockerArgs` passa a fixar `--read-only`, `--memory-swap 4g` e o mount `readonly` da credencial (AC10, AC11), e o `HostConfig` mostra o AC10 nos contêineres reais.
+
 ## Surpresas
 
 - Tarefa 2: o primeiro tsc de `packages/evals` deu 44 erros `TS2307 Cannot find module '../../data/*.json'`, todos em `packages/ai`. Os dados de modelo são gerados e ficam no `.gitignore` (`packages/ai/src/providers/data/`). Depois de `npm run generate:models`, o tsc deu 0 erros. O CI roda `npm run build`, que gera esses dados, antes do `npm run check` (`.github/workflows/ci.yml:43,46`). O tsc raiz depende dos mesmos dados. Os erros reais em `evals/`, `docker/` e configs eram 0.
@@ -259,5 +317,6 @@ E2E sem custo, em 2026-12-09 entre 22:19Z e 22:31Z, com Docker 29.1.3 rootful, c
 - Tarefa 10: o plano dizia que o Docker rootless ou o cgroup v1 "pode rejeitar" `--memory` e `--pids-limit`. A documentação do Docker diz que o modo rootless ignora essas flags sem cgroup v2 e systemd, e o README diz isso.
 - Tarefa 10: o entrypoint não fica "sem handler" de SIGINT, porque o Node registra um handler nativo. Esse handler só re-levanta o sinal com a disposição padrão, e o init do namespace ignora o sinal. Por isso o README descreve o efeito: o PID 1 não morre pela ação padrão de um sinal. O `docker stop` também entrou no README, porque manda SIGKILL depois de 10 s e assim pula a devolução da posse, como já dizia o Não feito.
 - Tarefa 11: o E2E achou o F12. As 2 imagens foram construídas no Node 26 sem erro, mas a descoberta `without_docs` caiu em `failed to load config from /repo/packages/evals/vitest.evals.config.ts`, com `ENOENT: no such file or directory, open '/repo/packages/ai/package.json'`. O defeito vem do #539 e já está na base `2e2649f4e`: o `eval:docs` não roda na `main` desde então.
+- Tarefa 12: no Docker 29.1.3, `docker events --format '{{.ID}}'` falha com `can't evaluate field ID in type *events.Message`. O ID do contêiner está em `{{.Actor.ID}}`.
 
 ## Resultados
