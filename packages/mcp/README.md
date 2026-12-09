@@ -29,7 +29,7 @@ For a remote server, use `new StreamableHttpTransport({ url, headers })`. Fetch 
 
 An MCP transport owns framing and I/O. It delivers individual JSON-RPC messages to `McpClient`; the client owns request correlation, initialization, timeouts, cancellation, server requests, and protocol-level helpers.
 
-A request fails with `McpTimeoutError` after `timeoutMs` without a response (default: the client's `requestTimeoutMs`, 30 seconds). With `onProgress`, each progress notification restarts that timer, up to `maxTotalTimeoutMs` for the whole request (default: the larger of one hour and `timeoutMs`). A `timeoutMs` that is not finite or is ≤ 0 turns both limits off; such a `maxTotalTimeoutMs` removes only the cap.
+A request fails with `McpTimeoutError` after `timeoutMs` without a response (default: the client's `requestTimeoutMs`, 30 seconds). With `onProgress`, each progress notification restarts that timer, up to `maxTotalTimeoutMs` for the whole request (default: the larger of one hour and `timeoutMs`). A `timeoutMs` that is not finite or is ≤ 0 turns both limits off; such a `maxTotalTimeoutMs` removes only the cap. Like the official SDK's `maxTotalTimeout`, the cap applies to each JSON-RPC request: each page of a list method (whose `timeoutMs` spans all pages) and each round of a stateless call get their own.
 
 ### Protocol versions
 

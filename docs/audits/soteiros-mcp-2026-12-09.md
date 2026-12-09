@@ -93,6 +93,14 @@ Itens que só entram no relatório (D2), por serem do repositório, regidos por 
 - O backoff de reconexão não tem jitter (`streamable-http.ts:595-596`); o SDK também não tem.
 - O upstream tem `3775f0fa2` (2026-12-07, checagem de schema declarável, blocos de conteúdo com título), uma feature fora deste escopo.
 - Notas: `pipe.write` ignora backpressure (o `McpPipe.write` devolve `void`); a página de texto do callback OAuth não manda `cache-control: no-store` (a de HTML manda); o `provider.state()` reaproveita o `oauthState` guardado, e o PKCE protege contra CSRF (RFC 9700 §2.1).
+- Da revisão de segurança da tarefa 10, só relatório, porque o comportamento já existia no main (D9):
+  - S1: `retry: 0` com evento `data:` vazio e o stream fechado faz o cliente reconectar a cada ~1 ms (143 GETs em 200 ms na sonda do revisor). O evento sem dado marca `received` e zera as tentativas, então o `maxRetries` nunca chega. A spec manda respeitar o `retry`, e o evento de priming com o stream fechado é legítimo (polling por SSE); um piso de atraso é decisão do dono.
+  - S3 (1): `discoverProtectedResourceMetadata` e `discoverOAuthServerInfo`, exportadas, aceitam qualquer esquema em `options.resourceMetadataUrl`, e o `fetchSameOrigin` confere o protocolo só nos redirects. O caminho não confiável (`WWW-Authenticate`) já passa pelo filtro do F-D.
+  - S3 (2): a descoberta aceita `http:` fora do loopback em `resource_metadata` e em `authorization_servers`. Em `resource_metadata` isso é legítimo (servidor MCP http na rede local). Em `authorization_servers`, o `secureEndpoint` (`flow.ts:146-150`) já recusa todo endpoint http fora do loopback, e a RFC 8414 exige issuer https: recusar esse AS antes do GET de metadata não quebraria fluxo que hoje complete. Fica como continuação barata.
+  - S3 (3): até 3 GETs em `authorization_servers[0]` antes de o `selectResource` (`flow.ts:450`) conferir o `resource`.
+  - S4: com o teto por pedido JSON-RPC (D10), as rodadas `input_required` de um pedido stateless (até 16) e o reenvio do `callTool` depois de `-32020` ganham cada um o seu teto.
+  - S5: a guarda de profundidade cobre só o `isTool`. Um recurso com 20 000 níveis em `annotations` passa no `isResource`, e o `JSON.stringify` de `resources.ts:184` (coding-agent) lança `RangeError`. Esse `JSON.stringify` roda só dentro do `execute` das ferramentas de recurso, então vira erro da ferramenta, não queda do processo.
+  - S8 (resto): o `StdioMcpServer` não tem disjuntor para rajadas de linhas longas ou inválidas (o `JsonRpcLineReader` tem) e decodifica o trecho descartado. Quem escreve nele é o processo que o iniciou.
 
 ## Pesquisa (2026-12-09)
 
@@ -157,6 +165,24 @@ Tudo rodou no worktree, sobre commits, na sessão principal: o plano previa o `g
   - cobertura do `packages/mcp`: exit 0, 35 arquivos e 262 testes.
   - `doces.py`: exit 0, `DOCE`.
 - No head `446e55d42`: `client.test.ts` deu 21 de 21, o Biome não corrigiu nada, e `npx tsc --noEmit | rg packages/mcp` não imprimiu nada.
+- Revisões (tarefa 10): `code-reviewer` e `security-reviewer` em `antigravity-acp2/gemini-4-neon` (high), sobre o head `9afa8fc84`. A primeira tentativa, às 22:51 UTC, falhou por cota; as duas rodaram depois da renovação, às 23:05 UTC.
+  - code-reviewer: aprovado com ressalvas menores. Os 4 achados, todos de severidade baixa, foram corrigidos (D9):
+    - C1: depois de o `onError` chamar `stop()`, o resto do chunk ainda rodava `handleLine` e a ferramenta. Agora o laço para quando `this.running` fica falso.
+    - C2: o `listAll` trocava todo `McpTimeoutError` de página pelo `timeoutMs` da lista. Com `maxTotalTimeoutMs` 20 e `timeoutMs` 500, a falha aos 20 ms dizia 500. Agora só o timeout ocioso da página vira o da lista.
+    - C3: o teste de cancelamento do stdio dependia de timers reais (50 ms contra 100 ms). Agora a ferramenta lenta termina por uma promise que o teste resolve, e um `setImmediate` mais um ping marcam o fim.
+    - C4: o teste de profundidade ganhou as fronteiras 128 e 129 para arrays e 129 para objetos.
+  - security-reviewer: REQUER ALTERAÇÕES, com 5 achados médios e 3 baixos. Corrigidos: S2, S6 e a parte de `stop()` do S8. Documentado: o escopo por pedido do teto (S4, D10). Só relatório: S1, S3, as rodadas e o reenvio do S4, S5, o resto do S8 (Não feito) e o S7, que é o A2.
+    - S2: o `nestsDeeperThan` empilhava uma tupla por filho e copiava os arrays. A sonda `/tmp/mcp-depth-heap.ts` mede o `isTool` numa entrada de 16 000 056 bytes, com `enum` de 8 milhões de zeros, no Node 24.22.3. Antes: 710 a 713 MB de heap, RSS de 1026 MB e 562 a 621 ms; com `--max-old-space-size=200`, o processo morre por OOM (exit 134). Depois: 0 MB de heap, RSS de 243 a 245 MB e 23 a 24 ms, e passa com o mesmo limite. Agora há um frame por contêiner aberto, e os arrays são lidos no lugar. Um valor com contêineres compartilhados (que não é JSON parseado) é percorrido uma vez por caminho.
+    - S6: a espera para retomar um stream de resposta ouvia só o sinal do transporte. Agora ouve também o do pedido, e um pedido com timeout ou cancelado solta o timer e o listener na hora.
+    - S8, parte do `stop()`: o estado de enquadramento (`buffer`, `bufferBytes`, `discarding` e o `StringDecoder`) não era zerado, e um reinício herdava a linha parada.
+  - Vermelho antes das correções, no head `9afa8fc84` com os testes novos: 4 falhas e 29 aprovados de 33 em `server-stdio.test.ts`, `client.test.ts` e `streamable-http-retry.test.ts`.
+    - C1: `expected true to be false`, porque a ferramenta rodou depois do `stop()`.
+    - Reinício: `-32700` para a linha parcial, e o ping depois da linha longa sem resposta.
+    - C2: `expected 500 to be 20`.
+    - S6: `expected 1 to be +0`, com o timer ainda pendente depois do abort.
+    - O teste reescrito do C3 e as fronteiras do C4 passaram, como previsto.
+  - Verde depois: 59 de 59 nos 4 arquivos (com `streamable-http.test.ts`), o Biome não corrigiu nada, e o `tsc` ficou limpo no mcp.
+  - Mutações, cada uma restaurada por cópia e conferida por hash: sem a guarda do resultado cancelado, sem a do erro cancelado, com `>` no lugar de `>=` na profundidade, sem o `decoder.end()` do `stop()` e sem o sinal do pedido no `sleep`. Todas deixam o seu teste vermelho pelo motivo previsto.
 - O `./test.sh` e o `local.sh` rodam de novo no head final da tarefa 10, antes do push.
 - ripple-hunt sobre o diff: os achados no coding-agent foram corrigidos (D6), e não há marcador de conflito.
 - markdownlint (`markdownlint-cli2` com `scripts/ci/markdownlint.jsonc`) neste registro, no README do mcp e em `packages/coding-agent/docs/mcp.md`: exit 0.
@@ -173,6 +199,8 @@ Tudo rodou no worktree, sobre commits, na sessão principal: o plano previa o `g
 - Depois do `npm run build`, o `structure.py` conta a saída de build (`dist/` e `target/`): 354 dos 367 achados.
 - A cobertura de linhas do diff deu 100%, mas a de ramos mostrou um braço sem teste: o `throw` do `catch` novo do `StdioMcpServer`. Veja D8.
 - A cota do Gemini continuou esgotada durante o gate, que rodou na sessão principal.
+- A primeira tentativa das revisões (22:51 UTC) também falhou por cota; a cota voltou às 23:05 UTC.
+- As revisões acharam dois defeitos do próprio trabalho que os testes e a cobertura de 100% do diff não pegavam: a checagem de profundidade nova amplificava a memória ~56 vezes numa entrada larga (S2), e o `stop()` chamado pelo `onError` no meio de um chunk não parava o laço (C1).
 
 ## Log de decisões
 
@@ -196,6 +224,13 @@ Tudo rodou no worktree, sobre commits, na sessão principal: o plano previa o `g
   - "still answers a tools/call that fails without cancellation" (`server-stdio.test.ts`) cobre o braço que a cobertura de ramos achou sem teste.
   - O teste do `timeoutMs` que não arma timer passou a cobrir também 0 e -1, como diz o AC7. Antes cobria só Infinity.
   - Os dois passam com o `src` do main, porque o comportamento já existia. A mutação de cada um os deixa vermelhos (Verificação).
+- D9: triagem das revisões da tarefa 10.
+  - Corrigir o que é defeito das mudanças desta branch ou consequência delas: C1 a C4, S2, S6 e a parte de `stop()` do S8.
+  - Documentar o escopo do teto (D10).
+  - Só relatar o que já existia no main (S1, S3, as rodadas e o reenvio do S4, S5 e o resto do S8) e o S7, que é o A2.
+- D10: o `maxTotalTimeoutMs` vale por pedido JSON-RPC, como o `maxTotalTimeout` do SDK v1.x. Cada página de um método de lista e cada rodada stateless ganham o seu, e o `timeoutMs` de um método de lista continua valendo para todas as páginas, como já era. O JSDoc, o README e o CHANGELOG dizem isso.
+  - Alternativa rejeitada: um teto para a lista inteira. Mudaria a semântica da opção e poria mais lógica de prazo no `client.ts` (790 de 800 linhas).
+  - Numa lista, o progresso só estende uma página se quem chama passar `onProgress`.
 - Suposições (o bypass recusou as perguntas, então valem as recomendações, marcadas com ⚠ para o veto do dono no PR):
   - A1 ⚠ (~70%): nova opção `maxTotalTimeoutMs` em `McpRequestOptions`, com padrão igual ao maior entre 1 h e `timeoutMs`. Um valor não finito ou menor ou igual a 0 desliga o teto. Alternativas rejeitadas: só a opção, sem padrão; só relatar.
   - A2 ⚠ (~75%): sem `code_challenge_methods_supported`, o fluxo segue com S256. É um desvio consciente do MUST da spec, porque o SDK v1.x faz o mesmo e o Entra ID não publica o campo. Só entram testes. Alternativas rejeitadas: recusar; recusar com exceção por config.
@@ -208,6 +243,7 @@ Tudo rodou no worktree, sobre commits, na sessão principal: o plano previa o `g
 ## Resultados
 
 - Cada correção de código (tarefas 2 a 6) ficou vermelha com o `src` do main e verde no head, e o PKCE (tarefa 7) tem a prova por mutação. O gate passou depois das correções D7 e do registro, com a ressalva do `structure.py` em modo repositório (Verificação).
+- As revisões da tarefa 10 trouxeram 12 achados: 7 corrigidos com teste vermelho antes e verde depois (C1 a C4, S2, S6 e o `stop()` do S8), 1 documentado (o escopo do teto, D10) e o resto só relatado (Não feito).
 - Critérios de aceitação:
 
 | AC | Estado | Evidência |
@@ -233,14 +269,14 @@ Tudo rodou no worktree, sobre commits, na sessão principal: o plano previa o `g
 | Dimensão | Estado | Base |
 |:-|:-|:-|
 | Runtime e dependências | lacuna (repositório, D2) | sem mudança: `engines` e CI no Node 22; `cross-spawn` 7.1.2 |
-| Arquitetura | SOTA | os timers saíram para `client/timeouts.ts`; o `client.ts` tem 789 de 800 linhas; a raiz do pacote alcança 26 arquivos (D7) |
+| Arquitetura | SOTA | os timers saíram para `client/timeouts.ts`; o `client.ts` tem 790 de 800 linhas; a raiz do pacote alcança 26 arquivos (D7) |
 | Linguagem e idiomas | SOTA | F-B corrigido |
 | Erros e caminhos de falha | sem lacuna conhecida no escopo | F-A, F-B e F-F corrigidos com teste; 49 de 49 braços de ramo novos cobertos |
-| Segurança | lacuna menor | F-D e F-E corrigidos; F-C coberto por teste, com o desvio A2 aberto ao veto; https-only e bloqueio de IP privado ficam em Não feito |
+| Segurança | lacuna menor | F-D e F-E corrigidos; F-C coberto por teste, com o desvio A2 aberto ao veto; S2 e S6 da revisão corrigidos; https-only, bloqueio de IP privado, S1, S3, S5 e o resto do S8 ficam em Não feito |
 | Dados e contratos | lacuna menor | `maxTotalTimeoutMs` é aditivo; o teto padrão de 1 h muda o comportamento de pedidos longos com progresso (A1, no CHANGELOG em Changed); o A3 recusa a lista inteira |
-| Desempenho | não avaliada | o F-G foi corrigido por construção, com leitura linear, mas nada foi medido |
+| Desempenho | avaliada em parte | a checagem de profundidade foi medida (S2: de 710 MB e ~590 ms para 0 MB e 23 ms numa entrada de 16 MB); o F-G foi corrigido por construção, com leitura linear, sem medição |
 | Observabilidade | não avaliada | o pacote não tem telemetria por design |
-| Testes e gates | lacuna menor | vermelho e verde em cada correção, mais 3 mutações; as 18 esperas de tempo real continuam |
+| Testes e gates | lacuna menor | vermelho e verde em cada correção, mais 8 mutações; o teste de cancelamento do stdio deixou de esperar em tempo real (C3), e as outras esperas de tempo real continuam |
 | Entrega e cadeia de suprimentos | não avaliada | é do repositório |
 | Web UI | não se aplica | o pacote não tem interface |
 | Documentação | sem lacuna conhecida | README e CHANGELOG do mcp; doc, schema e CHANGELOG do coding-agent (D6) |
