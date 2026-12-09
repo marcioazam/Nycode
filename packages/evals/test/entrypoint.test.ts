@@ -157,6 +157,7 @@ describe("eval image config (soteiros F12)", () => {
 				timeout: 30_000,
 			});
 
+			expect(result.error).toBeUndefined();
 			expect(result.status, result.stderr).toBe(0);
 		} finally {
 			// Removes the node_modules link itself, never its target.

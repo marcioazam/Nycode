@@ -122,6 +122,9 @@ function dockerArgs(
 		"1024",
 		"--memory",
 		"4g",
+		// Equal to --memory, so the container gets no swap on top of its 4g.
+		"--memory-swap",
+		"4g",
 		"--tmpfs",
 		"/tmp:rw,exec,mode=1777",
 		"--tmpfs",

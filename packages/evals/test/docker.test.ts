@@ -103,14 +103,24 @@ describe("eval docker run arguments (soteiros F1, F4, F7)", () => {
 		runNumber: 1,
 	};
 
+	const images = {
+		without_docs: { name: "eval-without-docs:local", id: "without" },
+		with_docs: { name: "eval-with-docs:local", id: "with" },
+	};
+
 	function dockerContext(): ReturnType<typeof createDockerContext> {
 		const artifactDirectory = mkdtempSync(join(tmpdir(), "nycode-eval-artifacts-"));
 		temporaryDirectories.push(artifactDirectory);
-		const images = {
-			without_docs: { name: "eval-without-docs:local", id: "without" },
-			with_docs: { name: "eval-with-docs:local", id: "with" },
-		};
 		return createDockerContext(images, artifactDirectory, "/tmp/auth.json", "anthropic", "claude-haiku-5-5", 1);
+	}
+
+	/** The `docker run` options: the arguments before the image name, since Docker hands the rest to the entrypoint. */
+	function optionsBeforeImage(args: readonly string[]): string[] {
+		const imageIndex = args.findIndex(
+			(argument) => argument === images.without_docs.name || argument === images.with_docs.name,
+		);
+		expect(imageIndex).toBeGreaterThan(0);
+		return args.slice(0, imageIndex);
 	}
 
 	/** Fakes `docker run`: exits with `status` and, when asked, writes the report into the /artifacts bind source. */
@@ -138,14 +148,17 @@ describe("eval docker run arguments (soteiros F1, F4, F7)", () => {
 		runTask(dockerContext(), task);
 
 		const [args = []] = dockerCalls();
-		const beforeImage = args.slice(0, args.indexOf("eval-with-docs:local"));
+		const beforeImage = optionsBeforeImage(args);
 		const pairs = beforeImage.map((argument, index) => `${argument} ${beforeImage[index + 1]}`);
+		expect(beforeImage).toContain("--read-only");
 		expect(pairs).toEqual(
 			expect.arrayContaining([
 				"--security-opt no-new-privileges",
 				"--cap-drop ALL",
 				"--pids-limit 1024",
 				"--memory 4g",
+				"--memory-swap 4g",
+				"--mount type=bind,source=/tmp/auth.json,target=/run/nycode-eval-secrets/auth.json,readonly",
 			]),
 		);
 		expect(
@@ -164,7 +177,9 @@ describe("eval docker run arguments (soteiros F1, F4, F7)", () => {
 		vi.stubEnv("NYCODE_EVAL_TASK_TIMEOUT_MS", undefined);
 		runTask(context, task);
 
-		const [discovery = [], bounded = [], unbounded = []] = dockerCalls().map((args) => args.join(" "));
+		const calls = dockerCalls().map((args) => optionsBeforeImage(args).join(" "));
+		expect(calls).toHaveLength(3);
+		const [discovery, bounded, unbounded] = calls;
 		expect(discovery).toContain("--env NYCODE_EVAL_TASK_TIMEOUT_MS=5000");
 		expect(bounded).toContain("--env NYCODE_EVAL_TASK_TIMEOUT_MS=5000");
 		expect(unbounded).not.toContain("NYCODE_EVAL_TASK_TIMEOUT_MS");
