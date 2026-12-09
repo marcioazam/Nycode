@@ -173,3 +173,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   de novembro, com todas as rodadas dos braços de referência. Só sobra o que está no git (`docs/bench/**/runs.jsonl`,
   sem transcrições). Toda rodada de referência nova versiona o `runs.jsonl` em `docs/bench/`. Evidência: RUNBOOK,
   parágrafo depois de "Referências guardadas".
+- 2026-12-09 codemode: no quickjs-wasi 3.7.1, um erro não capturável dentro de um job de promise (OOM depois de um
+  `await`) faz `qjs_execute_pending_job()` devolver < 0 com o erro pendente na VM. O dreno de `vm.ts` lança
+  `new JSException(vm.getException())`, como o `executePendingJobs()` da biblioteca; um `new Error(...)` genérico
+  some com o `InternalError: out of memory`. Evidência: `limits-and-lifetime.test.ts`, "ends a script that runs out
+  of memory after an await", vermelho nos 3 backends com `Error: Promise job failed` (registro
+  `docs/audits/soteiros-codemode-2026-12-09.md`).

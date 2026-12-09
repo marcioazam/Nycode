@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- A script that runs past `memoryLimitBytes` now ends with `InternalError: out of memory` and `kind: "sandbox"` (was `"script"`; an out-of-memory while the source compiles stays `"script"`), even inside `try`/`catch`/`finally` or after an `await`; its `catch` and `finally` blocks no longer run (quickjs-wasi 3.7.0, QuickJS-NG 0.18.0). The output emitted before the failure is kept
+- `InlineCodemodeSandbox` and `RemoteCodemodeSandbox` now throw when `interruptBudget` is not a positive safe integer, instead of interrupting the script at its first poll (`0`, a negative number, `NaN`), rounding a fraction down, or never interrupting it (`Infinity`, `2 ** 53` and above)
+
+### Changed
+
+- Updated `quickjs-wasi` from 3.6.4 to 3.7.1 (QuickJS-NG 0.18.0). The VM fingerprint changes with it, so callers that compare fingerprints (such as workflow journals) refuse runs recorded with 3.6.4
+- `schemaToType` renders a schema's own type together with its `anyOf`, `oneOf` or `allOf` (`Own & (A | B)`) instead of dropping one of them, renders a schema with only `required` as `unknown`, and renders `prefixItems` with a typed `items` as an open tuple (`[A, B, ...Array<T>]`)
+
+### Fixed
+
+- `RemoteCodemodeSandbox` ends the execution as a sandbox failure when the remote sends a `failure` without a valid error, instead of reporting success, and copies only `kind`, `message`, `name` and `stack` of a valid one
+- A message from the sandbox VM with a field of the wrong type (for example a `call` with a non-integer `id`) now ends the execution with `Sandbox bridge broken: malformed <type> message: <field>` instead of being recorded
+- The store keeps `__proto__` as an own key: `load("__proto__")` returns the snapshot's value, and a `store("__proto__", v)` write reaches `storeWrites.set` as an own key instead of being dropped or set as its prototype
+- `serveCodemodeRemote` uses its own interrupt budget when a request names one that is not a positive safe integer, instead of timing out at the first poll
+- Freeing a `WeakMap` whose symbol values are also its keys no longer crashes the VM (QuickJS-NG #1835)
+
 ## [2.1.0] - 2026-12-08
 
 ### Added
