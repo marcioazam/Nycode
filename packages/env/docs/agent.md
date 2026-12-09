@@ -90,8 +90,9 @@ Radius (`packages/gateway/src/servers/protocol.ts`).
 
 - It connects `wss://<gateway>/v1/servers/<serverId>/connect?replace=1&name=<name>` with `Authorization: Bearer
   <access token>`, offering only `nycode-server.host.v5`. The name is the configured one, else the host name.
-- Heartbeat: a `ping` after 20 s without any message from the relay, the connection counts as lost after 60 s
-  (wall-clock time, so a sleep is noticed at once). Reconnects back off from 1 s, doubling, to 30 s.
+- Heartbeat: a `ping` after 20 s without any message from the relay, the connection counts as lost after 60 s, on a
+  monotonic clock: a change of the wall clock does not count. On Linux that clock stops while the machine sleeps, so a
+  connection lost during a sleep is noticed up to 60 s after waking. Reconnects back off from 1 s, doubling, to 30 s.
 - Replacement: a host closed with 1012 "Server host replaced" was replaced by another agent with the same server ID;
   it reconnects without `replace`, so the relay answers 409 until the other one is gone, and replaces again once it
   is connected.

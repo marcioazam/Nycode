@@ -135,9 +135,9 @@ replaced by `skipped { bytes, newlines, endsWithNewline }` on the next event, wh
 of 0 or more), or whose `maxBytes` exceeds 16711676 (a frame's largest payload less the 4 bytes of one character), is
 ignored: output flows as without one, so every output frame fits the frame limit. Out-of-range fields are clamped:
 `maxLines` above 2^60 counts as 2^60, a negative `minIntervalMs` as 0 and a `bytesPerSecond` below 1 as 1; only a
-`minIntervalMs` above 2147483647 fails with `EINVAL`. The result is `{ exitCode, spillPath? }`; failures are errors
-with codes `timeout` or `aborted` (carrying `spillPath`), `shell_unavailable`, `spawn_error`, or `unknown` (spill
-failure).
+`minIntervalMs` above 2147483647 fails with `EINVAL`, also in a window whose `maxBytes` would have it ignored. The
+result is `{ exitCode, spillPath? }`; failures are errors with codes `timeout` or `aborted` (carrying `spillPath`),
+`shell_unavailable`, `spawn_error`, or `unknown` (spill failure).
 
 `watch { targets, mode?, pollIntervalMs?, maxDirectories? }` runs Durable's `NodeFileWatcher` in the daemon. `targets`
 are `{ path, recursive, exclude: { hidden, names } }`. Once coverage is established, an event `{ kind: "ready", mode }`
