@@ -5,6 +5,8 @@
 ### Fixed
 
 - Two different schemas that claim one identifier (an `$id`, or an `$anchor` or `$dynamicAnchor` name in one resource) throw `Ambiguous identifier <uri>: two different schemas claim it` when the schema compiles, as JSON Schema 2020-12 Core §9.1.2 says a validator should, instead of silently resolving references to the last one indexed. With `unresolvedRefs: "reject"`, a reference to that identifier compiles as `false` (`unresolved reference <ref>`) and a `$dynamicRef` whose dynamic scope meets an ambiguous `$dynamicAnchor` rejects every value. One schema object met in several places, or equal copies of it, stay valid
+- `multipleOf` is exact for integers past 2^53: `1e20` is no longer a multiple of 3, which it was because the quotient `1e20 / 3` rounds to an integer
+- The `iri` and `iri-reference` formats reject what RFC 3987 forbids and the URL parser accepts: a second `@` in the authority (`http://a@b@example.com/`), `[` or `]` after the authority (`http://example.com/[::1]`), and, in an `iri-reference` without a scheme, a `:` in the first path segment (`â:b`)
 
 ## [2.1.0] - 2026-12-08
 
