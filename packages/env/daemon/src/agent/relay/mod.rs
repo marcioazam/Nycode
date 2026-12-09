@@ -270,7 +270,7 @@ fn serve(agent: &Arc<Agent>, socket: Arc<Socket>) -> (u16, String) {
         socket: socket.clone(),
         channels: Mutex::new(HashMap::new()),
         closed: AtomicBool::new(false),
-        last_received: AtomicU64::new(log::now_ms()),
+        last_received: AtomicU64::new(crate::now_ms()),
     });
     {
         let host = host.clone();
@@ -281,7 +281,7 @@ fn serve(agent: &Arc<Agent>, socket: Arc<Socket>) -> (u16, String) {
             Ok(message) => message,
             Err(error) => break (1006, error.to_string()),
         };
-        host.last_received.store(log::now_ms(), Ordering::SeqCst);
+        host.last_received.store(crate::now_ms(), Ordering::SeqCst);
         match message {
             WsMessage::Text(text) => match serde_json::from_str::<Value>(text.as_str()) {
                 Ok(control) => host.control(&control),
@@ -316,9 +316,9 @@ fn heartbeat(host: &Host) {
     let mut last_ping = 0u64;
     while !host.closed.load(Ordering::SeqCst) {
         thread::sleep(HEARTBEAT_TICK);
-        let now = log::now_ms();
+        let now = crate::now_ms();
         let received = host.last_received.load(Ordering::SeqCst);
-        // A backward clock step would otherwise stop pings and the timeout until it caught up.
+        // The receiving thread may store a later time between the two reads; start over from now.
         if now < received.max(last_ping) {
             host.last_received.store(now, Ordering::SeqCst);
             last_ping = now;
