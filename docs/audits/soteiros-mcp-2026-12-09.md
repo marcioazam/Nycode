@@ -13,7 +13,7 @@ A execução roda no worktree `fix/mcp-soteiros-2026-12-09`, criado de `origin/m
 - [x] 5. StdioMcpServer: cancelamento e linha longa
 - [x] 6. Ignorar `resource_metadata` fora de http(s)
 - [x] 7. Testes das recusas de PKCE (F-C)
-- [ ] 8. README, CHANGELOG e registro (F-H)
+- [x] 8. README, CHANGELOG e registro (F-H)
 - [ ] 9. Gate único no head commitado
 - [ ] 10. Revisões e PR aberto sem merge
 - [ ] 11. Memória e captura no IA-Brain
@@ -73,6 +73,13 @@ Sem achados: `naming.ts`, `output-limit.ts`, `model-content.ts`, `server-config.
 
 | Tarefa | Antes | Depois | Teste (vermelho antes da correção) |
 |:-|:-|:-|:-|
+| 2. Atrasos de timer (F-B) | o `armTimeout` do cliente e o `sleep()` do Streamable HTTP passavam o atraso cru ao `setTimeout`, e o Node dispara em 1 ms um atraso acima de 2147483647 ms | `MAX_TIMER_DELAY_MS` em `transport.ts`; os dois cortam o atraso nele, com comentário `shortcut:` (A4) | `streamable-http-retry.test.ts` (só 1 GET em 200 ms depois de `retry: 3000000000`) e "keeps waiting when the timeout exceeds the timer limit" (`client.test.ts`). Vermelho previsto: os dois |
+| 3. Teto total (F-A) | cada `notifications/progress` rearmava o `timeoutMs`, sem teto | `maxTotalTimeoutMs` em `McpRequestOptions`, com padrão igual ao maior entre 1 h e `timeoutMs` (A1). Os timers saíram para `src/client/timeouts.ts` (`armRequestTimers`), porque o `client.ts` passaria de 800 linhas | 4 testes com fake timers em `client.test.ts`: (a) teto de 200 ms com progresso a cada 40 ms, e o `notifications/cancelled`; (b) o padrão de 1 h com `timeoutMs` de 2 000 000, e o teto igual ao `timeoutMs` de 2 h; (c) `timeoutMs` Infinity sem timer; (d) `maxTotalTimeoutMs` Infinity e 0 sem teto. Vermelho previsto: (a) e (b) |
+| 4. Profundidade (F-E) | uma entrada de `tools/list` passava com qualquer profundidade | `nestsDeeperThan`, iterativa, e `MAX_TOOL_DEPTH = 128` no `isTool`; o `tools/list` falha com `-32600` que nomeia a ferramenta (A3) | "rejects tools/list entries nested deeper than 128 levels without recursing": 100 camadas (202 níveis) pelo `listTools`, 5000 camadas direto no `isTool`, e 63 camadas (128 níveis) aceitas e processadas pelo `normalizeMcpInputSchema` e pelo `createMcpResultSchema`. Vermelho previsto: as duas primeiras partes |
+| 5. `StdioMcpServer` (F-F e F-G) | respondia com resultado ou erro a um `tools/call` cancelado; cada chunk recontava os bytes e rebuscava o `\n` no buffer inteiro, e depois do estouro a cauda da linha virava `-32700` | resultado e erro só saem sem o abort; o `handleChunk` lê só o texto novo, soma `bufferBytes` e, acima de 16 MiB, chama o `onError` uma vez e descarta até o `\n` | "sends no result or error for a tools/call the client cancelled" (ferramentas `slow` e `abortable`) e "reports a line over 16 MiB once and drops it through its newline" (`server-stdio.test.ts`). Vermelho previsto: os dois |
+| 6. `resource_metadata` (F-D) | `parseWwwAuthenticate` aceitava URL de qualquer esquema | só http(s), pelo `isHttpUrl` de `oauth/types.ts`; o resto conta como ausente | `test/oauth/discovery.test.ts`: `file:`, `data:` e `javascript:` ignorados, e a URL https mantida. Vermelho previsto: o caso dos três esquemas |
+| 7. PKCE (F-C) | as recusas de `flow.ts:206-211` e o caminho sem `code_challenge_methods_supported` não tinham teste | só testes; o código segue o A2 | `test/oauth/pkce.test.ts`: sem `code` em `response_types_supported`, só `plain` em `code_challenge_methods_supported`, e o campo ausente com `code_challenge` igual ao SHA-256 do `codeVerifier`. Verdes antes e depois; a prova de que pegam regressão é a mutação da tarefa 9 |
+| 8. Docs (F-H) | o README dizia que o pacote não dependia de outros pacotes Nycode, não citava o teto e punha servidores e tasks fora do núcleo | o README cita `@nycode/schema` e `cross-spawn`, explica `timeoutMs` e `maxTotalTimeoutMs`, lista recursos, prompts, tasks, elicitation, `listen` e o `createStdioMcpServer`, e deixa fora só batch, HTTP+SSE legado e sampling. O `[Unreleased]` do CHANGELOG tem Added, Changed e Fixed | só docs: o `rg` do AC16 não acha `other nycode packages` nem `servers, sampling, and tasks` |
 
 ## Não feito
 
@@ -115,6 +122,7 @@ Itens que só entram no relatório (D2), por serem do repositório, regidos por 
 - Suposições (o bypass recusou as perguntas, então valem as recomendações, marcadas com ⚠ para o veto do dono no PR):
   - A1 ⚠ (~70%): nova opção `maxTotalTimeoutMs` em `McpRequestOptions`, com padrão igual ao maior entre 1 h e `timeoutMs`. Um valor não finito ou menor ou igual a 0 desliga o teto. Alternativas rejeitadas: só a opção, sem padrão; só relatar.
   - A2 ⚠ (~75%): sem `code_challenge_methods_supported`, o fluxo segue com S256. É um desvio consciente do MUST da spec, porque o SDK v1.x faz o mesmo e o Entra ID não publica o campo. Só entram testes. Alternativas rejeitadas: recusar; recusar com exceção por config.
+    - Evidência: `src/client/auth.ts` do SDK v1.x só recusa quando a lista existe sem S256, e a metadata de `login.microsoftonline.com/common/v2.0/.well-known/openid-configuration` não traz o campo (Pesquisa). O teste "proceeds with S256 when the server does not list code challenge methods" fixa o desvio, com o motivo no comentário.
   - A3 ⚠ (~80%): uma entrada de `tools/list` com mais de 128 níveis JSON falha o `tools/list` inteiro com `McpError` `-32600` que nomeia a ferramenta, como já faz o nome reservado. Alternativa rejeitada: descartar só a ferramenta.
   - A4 (~95%): `MAX_TIMER_DELAY_MS = 2_147_483_647`, exportado de `src/transports/transport.ts`. Um atraso maior é cortado para ele (~24,8 dias), com comentário `shortcut:`.
   - A5 (~90%): o F-A usa dois timers por pedido, o ocioso (rearmado pelo progresso) e o total (armado uma vez), sem relógio de parede.

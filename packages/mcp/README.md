@@ -1,6 +1,6 @@
 # @nycode/mcp
 
-A small, standalone Model Context Protocol client. It does not depend on the official MCP SDK or other nycode packages.
+A small Model Context Protocol client. It does not depend on the official MCP SDK; its runtime dependencies are `@nycode/schema`, for the config schema, and `cross-spawn`, to start stdio servers.
 
 The package provides a transport-neutral client core, stdio and Streamable HTTP transports, a stdio transport over a pipe to a program started elsewhere, and an in-memory testing transport.
 
@@ -28,6 +28,8 @@ await client.close();
 For a remote server, use `new StreamableHttpTransport({ url, headers })`. Fetch can be injected for proxying or custom networking.
 
 An MCP transport owns framing and I/O. It delivers individual JSON-RPC messages to `McpClient`; the client owns request correlation, initialization, timeouts, cancellation, server requests, and protocol-level helpers.
+
+A request fails with `McpTimeoutError` after `timeoutMs` without a response (default: the client's `requestTimeoutMs`, 30 seconds). With `onProgress`, each progress notification restarts that timer, up to `maxTotalTimeoutMs` for the whole request (default: the larger of one hour and `timeoutMs`). A `timeoutMs` that is not finite or is ≤ 0 turns both limits off; such a `maxTotalTimeoutMs` removes only the cap.
 
 ### Protocol versions
 
@@ -219,17 +221,22 @@ const StdioEntrySchema = obj({ ...mcpStdioServerProperties, ...mcpServerBaseProp
 - ping
 - paginated `tools/list`
 - `tools/call`, including structured content
-- progress notifications and timeout renewal
+- tool tasks: `tools/call` with `task`, `tasks/get`, `tasks/result`, `tasks/update`, and `tasks/cancel`
+- paginated `resources/list` and `resources/templates/list`, and `resources/read`
+- paginated `prompts/list`, and `prompts/get`
+- progress notifications, timeout renewal, and a cap on the whole request
 - request cancellation
+- `subscriptions/listen` on the stateless revision (`listen`)
 - Streamable HTTP sessions, the server-to-client GET stream with reconnection, and resumption of dropped response streams with `Last-Event-ID`
 - stdio shutdown per the spec (close stdin, then SIGTERM, then SIGKILL), applied to the server's whole process group
 - stdio over a caller-provided pipe (`PipeTransport`)
-- server `ping` and `roots/list` requests
+- server `ping`, `roots/list`, and `elicitation/create` (with `onElicitation`) requests
 - logging and tool-list-change notifications through the generic notification API
 - OAuth protected-resource and authorization-server discovery
 - PKCE authorization code flow, dynamic client registration, token refresh (one refresh shared by concurrent 401s), and step-up authorization for `insufficient_scope`
+- a minimal stdio server (`createStdioMcpServer`) with `initialize`, `ping`, `tools/list`, `tools/call`, and cancellation
 
-Batch JSON-RPC messages, legacy HTTP+SSE, servers, sampling, and tasks are outside the initial core.
+Batch JSON-RPC messages, the legacy HTTP+SSE transport, and sampling are outside the core.
 
 ## Testing
 
