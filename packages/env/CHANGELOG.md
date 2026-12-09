@@ -5,7 +5,7 @@
 ### Changed
 
 - The daemon builds and is checked with Rust 1.100.1: `build:daemon` and the test setup run cargo in `daemon/`, so its `rust-toolchain.toml` and `.cargo/config.toml` apply; CI runs `cargo fmt`, `cargo clippy -D warnings` and `cargo test` on it
-- The daemon uses rustls 0.23.48, libc 0.2.191, ignore 0.4.35 and encoding_rs 0.8.44
+- The daemon uses rustls 0.23.48, libc 0.2.191, ignore 0.4.35, encoding_rs 0.8.44 and serde 1.0.230 (1.0.229 was yanked)
 
 ### Fixed
 
