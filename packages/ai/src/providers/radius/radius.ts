@@ -9,6 +9,7 @@ import { isModelType } from "../../utils/model-operations.ts";
 import {
 	getRadiusAllModelsFromConfig,
 	getRadiusModels,
+	isSecureRadiusUrl,
 	loadRadiusGatewayConfig,
 	normalizeRadiusGatewayUrl,
 } from "./radius-config.ts";
@@ -49,6 +50,7 @@ export function radiusProvider(options: RadiusProviderOptions): Provider<"nycode
 				const restored = stored.models.filter(
 					(model): model is RadiusModel =>
 						model.provider === id &&
+						isSecureRadiusUrl(model.baseUrl) &&
 						(isModelType(model, "chat") || isModelType(model, "classifier") || isModelType(model, "image")),
 				);
 				if (
