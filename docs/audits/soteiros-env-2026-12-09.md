@@ -166,7 +166,67 @@ consulta não mostrava: o serde retirado e o notify 8.2.2 (Surpresas).
 
 ## Verificação
 
-Preenchida na tarefa 10.
+Gate da tarefa 10 no head `8e909cd21`, com `TMPDIR=/tmp` e sem `RUSTUP_TOOLCHAIN`: vale o arquivo de toolchain de
+`daemon/`, como no CI. O script `/tmp/env-gate-run.sh` grava um log e um exit por passo; os logs estão em
+`~/.cache/env-gate-logs-2026-12-09/`.
+
+A primeira rodada, no head `5a65b9e4f`, saiu com 0 de (a) a (e), mas o `cargo audit` avisou 3 crates retiradas
+(serde, serde_core e serde_derive 1.0.229). Ela parou durante o (f), o D7 entrou, e o gate recomeçou no head novo.
+
+| Passo | Comando | Exit | Resultado |
+|:-|:-|:-|:-|
+| (a) | `npm run check` | 0 | nada reformatado (`git status` limpo) |
+| (b) | `npm run build` | 0 | |
+| (c) | `npm run build:daemon --workspace packages/env` | 0 | `release: 1.100.1` no `.rustc_info.json`; o `.comment` do binário (`readelf -p`) diz `rustc version 1.100.1` |
+| (d) | `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked`, `cargo audit` | 0, 0, 0, 0 | 56 testes passam; o audit não acha vulnerabilidade nem aviso |
+| (e) | vitest dos 3 arquivos alterados | 0 | 46 de 46 |
+| (f) | `./test.sh` | 0 | no env, 190 passam e 2 ficam pulados: `agent-launchd` (só macOS) e `ssh-external` (pede um host externo) |
+| (g) | `npm --prefix apps/p2 run check` e `scripts/check-leaks.sh --staged` nos arquivos do diff | 0, 0 | desvio abaixo |
+| (h) | vermelho no commit dos testes, `ade8fcbaa` | | abaixo |
+| (i) | cobertura das linhas adicionadas | 0 | abaixo; desvio abaixo |
+| (j) | `bash scripts/ci/local.sh` | 0 | `ci-static` (112 s), `ci-security` (97 s) e `instruction-budget` |
+| (k) | `structure.py --project-root . --json` | 1 | os 399 achados ficam fora do diff (artefatos em `dist/` e `daemon/target/`, pastas do upstream); nenhum nos 18 arquivos tocados nem nas 15 pastas deles; o maior arquivo tocado, `relay/mod.rs`, tem 729 linhas |
+| (l) | `bench/run.py affects --base origin/main --head HEAD` | 0 | `functional` (`connection.ts` e `package.json`); sem bench-pr e sem waiver (D5) |
+| (m) | `max_stable_version` do crates.io | 0 | rustls 0.23.48, libc 0.2.191, ignore 0.4.35 e encoding_rs 0.8.44, iguais aos pins |
+
+Vermelho (h), em `/var/tmp/env-red` com Rust 1.100.1; `npm ci`, `npm run build` e o worktree saíram com 0.
+
+- `cargo test --locked`: 53 passam e 3 falham, cada um pela causa prevista:
+  - t3 `measures_silence_on_a_clock_of_its_own`: `now_ms() read 1796855035527: a wall clock`;
+  - t4 `takes_at_most_the_window_plus_a_character`: falha `events.iter().all(|event| event.text.len() <= 1004)`;
+  - t4 `ignores_a_window_larger_than_a_frame`: falha `Window::from_json(&wire(u64::MAX)).unwrap().is_none()`.
+- vitest dos 3 arquivos: 43 passam e 3 falham; o t2b passa, como deve:
+  - t1: `timed out waiting for the watcher thread to end` (15 125 ms);
+  - t2: `expected [ true ] to deeply equal [ false ]`;
+  - t5: `nycode-env connection timed out` (35 012 ms).
+
+Cobertura (i): linhas adicionadas fora dos módulos de teste, com registro `DA` no lcov (llvm-cov no Rust, v8 no
+TypeScript).
+
+| Arquivo | Cobertas | Sem `DA` (comentários, `use`, declarações) |
+|:-|:-|:-|
+| `daemon/src/main.rs` | 4 de 4 (100%) | 9 |
+| `daemon/src/agent/relay/mod.rs` | 3 de 3 (100%) | 1 |
+| `daemon/src/programs/window.rs` | 9 de 9 (100%) | 8 |
+| `src/connection/connection.ts` | 3 de 3 (100%) | 1 |
+
+O contador de `main.rs:601` (`control.cancel(false)`) veio como 18446744073709551573, ou seja 2^64 − 43: um contador
+derivado que deu negativo, que não é uma contagem real. Essa linha fica como não medida, e a evidência de que ela roda
+é o t1, vermelho sem o F1 e verde com ele. O A8 previa linhas sem medição no relay, mas as 3 linhas dele foram
+medidas.
+
+Desvios do gate:
+
+- (g): o plano mandava `npm --prefix apps/p2 ci --ignore-scripts` antes do check. O `apps/p2` é workspace da raiz e
+  não tem lockfile próprio, e o npm recusou com `EUSAGE`. O pre-commit roda só `npm --prefix apps/p2 run check`
+  (`scripts/harness/repo/pre-commit.sh:57-63`), e o `npm ci` da raiz já instala as dependências do p2. A paridade
+  ganhou a varredura de vazamentos que o pre-commit faz nos arquivos do commit (`:22-29`).
+- (i): o `daemon/target` não tem `CACHEDIR.TAG`, provavelmente porque o rust-analyzer criou a pasta antes do cargo.
+  O `cargo llvm-cov clean` a recusou, o cargo reaproveitou os binários sem instrumentação e não saiu nenhum
+  `.profraw`. A medição rodou de novo com `CARGO_TARGET_DIR=/var/tmp/env-cov-target` (113 `.profraw`). O script de
+  medição comparava os caminhos do lcov só pelo fim, e os do vitest são relativos ao pacote; corrigido, ele rodou
+  de novo sobre os mesmos lcov.
+- (k): o exit 1 vem de achados fora do que o plano mede, que são os arquivos tocados e as pastas deles.
 
 ## Surpresas
 
@@ -298,16 +358,16 @@ decisão que um fato ou uma regra força; A# é uma escolha, com a certeza e a b
 
 | AC | Estado | Evidência |
 |:-|:-|:-|
-| AC1, watcher do canal termina em até 15 s | a conferir na tarefa 10 | t1 |
-| AC2, salto de 120 s mantém o transporte | a conferir na tarefa 10 | t2 |
-| AC3, relógio monotônico no daemon e no relay | a conferir na tarefa 10 | t3 |
-| AC4, 30 000 000 bytes com janela de 8 MiB | a conferir na tarefa 10 | t5 |
-| AC5, janela maior que um frame é ignorada | a conferir na tarefa 10 | t4 e `protocol.md` |
-| AC6, fmt, clippy e test do daemon com Rust 1.100.1 | a conferir na tarefa 10 e no CI do PR | passo "Check the nycode-env daemon" |
-| AC7, toolchain e config de `daemon/` | a conferir na tarefa 10 | `release: 1.100.1` no `target/.rustc_info.json` |
-| AC8, versões no lock, build e audit limpos | a conferir na tarefa 10 | `Cargo.lock`, `cargo build --locked`, `cargo audit` |
+| AC1, watcher do canal termina em até 15 s | atendido | t1, vermelho em `ade8fcbaa` e verde em `8e909cd21` |
+| AC2, salto de 120 s mantém o transporte | atendido | t2, vermelho e verde |
+| AC3, relógio monotônico no daemon e no relay | atendido | t3, vermelho e verde; o relay usa `crate::now_ms()` (D2) |
+| AC4, 30 000 000 bytes com janela de 8 MiB | atendido | t5, vermelho e verde |
+| AC5, janela maior que um frame é ignorada | atendido | t4, vermelho e verde; `protocol.md` |
+| AC6, fmt, clippy e test do daemon com Rust 1.100.1 | atendido localmente; falta o CI do PR | passo (d); no CI, o passo "Check the nycode-env daemon" |
+| AC7, toolchain e config de `daemon/` | atendido | `release: 1.100.1` no `.rustc_info.json` e `rustc version 1.100.1` no `.comment` do binário (c) |
+| AC8, versões no lock, build e audit limpos | atendido | as 4 versões no `Cargo.lock`; `cargo build --locked` (c); `cargo audit` sem aviso (d), depois do D7 |
 | AC9, registro, protocolo, CHANGELOG e MEMORY | atendido na tarefa 9 | este registro, `protocol.md`, `[Unreleased]`, `docs/MEMORY.md` |
-| AC10, daemon calado cai depois de 30 s | a conferir na tarefa 10 | t2b, verde antes e depois |
+| AC10, daemon calado cai depois de 30 s | atendido | t2b, verde em `ade8fcbaa` e em `8e909cd21` |
 
 ### Scorecard (D6)
 
