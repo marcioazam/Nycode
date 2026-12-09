@@ -54,6 +54,11 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`. As 
 - FINDING: packages/evals/package.json:11 - usa `--experimental-strip-types`, como `Dockerfile:36`. Esse alias não tem efeito desde o Node 24.12/25.2; target: type stripping estável, ligado por padrão desde o 22.18 (nodejs.org/api/typescript.html v26.15.0; nodejs/node#60600, 2026-12-09). F9, baixa.
 - FINDING: .github/dependabot.yml:45 - o ignore do vitest-evals diz "0.18.x requires vitest >=5", mas 0.16 e 0.17 aceitam o vitest 4. O bloqueio real da 0.17.0 é o esquema v2 do relatório; target: comentário com o motivo real (notas da versão 0.17.0 do vitest-evals, #104, 2026-12-09). F10, baixa.
 - FINDING: packages/evals/test/audit-class-b-evals.test.ts:43 - 2 casos tautológicos (linhas 43-48 e 82-111): um confere o tamanho de um array constante, o outro confere que o nome devolvido é o nome passado; target: o teste verifica o comportamento, não a fixture (D6). F11, baixa.
+- FINDING: vitest.base.ts:76 - desde o #539 (`6df0983fc`), o config base lê `packages/ai/package.json` ao ser importado.
+  - A imagem de eval leva `vitest.base.ts` sem `packages/ai` (`docker/install-runtime.mjs:58-62`; `docker/entrypoint.ts:49` exige `/repo/packages` só com `evals`).
+  - O `vitest.evals.config.ts` importa o base mesmo no contêiner, onde só usa `evalConfig` (linha 67).
+  - Por isso toda descoberta de `eval:docs` cai com `ENOENT`. O achado veio do E2E da tarefa 11, não da leitura.
+  - Target: o config da imagem carrega no layout que a imagem leva, como o README promete ("Discovers the selected cases in both images", `packages/evals/README.md`, 2026-12-09). F12, alta.
 
 ## Log de decisões
 
@@ -85,6 +90,11 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`. As 
   - O erro não leva `cause` nem conteúdo do arquivo. Não há helper novo, porque há um só chamador.
 - D12: os commits não levam escopo de pacote (`fix:`, `docs:`), porque `evals` não está na lista de escopos do AGENTS.md. O gate e o Dependabot usam `fix(ci):`.
 - D13 (dono, rodada 3): a filtragem fica no host, porque a RPC root do vitest (F5) alcança o mount. Isso substitui a filtragem no entrypoint que o plano previa antes. Opções rejeitadas: passar a credencial por stdin (`docker run -i`, com diff maior) e manter o desenho anterior.
+- D14 (sessão principal, 2026-12-09): o F12 entra nesta PR. Sem ele, o E2E da tarefa 11 não passa da descoberta, e o defeito está no caminho `eval:docs` auditado.
+  - A correção é a menor: `vitest.base.ts` só lê o manifesto do `ai` se ele existe. Sem o manifesto, não cria esses aliases, que a imagem não usa. O teste de regressão fica em `test/entrypoint.test.ts`, porque `test/` já tem 7 arquivos de código.
+  - Rejeitado: levar `packages/ai/package.json` para a imagem, porque quebra o `assertWorkspace`, que só aceita `evals` em `/repo/packages`.
+  - Rejeitado: separar o config da imagem do config do host, porque o diff fica maior em `install-runtime.mjs`, `entrypoint.ts` e nos scripts.
+  - O #556 muda `vitest.base.ts` só nas linhas 24-55 e 88-119 da base. Esta correção muda as linhas 1 e 74-78.
 - Tarefas 2 a 5 na sessão principal: o plano as dava a um `swarm-worker`, mas cada edição tinha até 4 linhas (e o tsc já passava), então o degrau 1 da skill `swarm-orchestration` vale (edição em contexto menor que o brief).
 - Tarefa 6 em diante na sessão principal (2026-12-09 22:10Z): o `swarm-worker` com o brief da tarefa 6 falhou por cota (`gemini-4-neon-medium` e `gemini-4-carbon-medium`, reset às 23:03:45Z). A skill `swarm-orchestration` manda a unidade de alto risco (segredos, segurança, concorrência) começar no nível da sessão, e as tarefas 6, 7 e 8 são desse tipo. A crítica independente fica com os revisores de contexto novo da tarefa 12.
 - Tarefa 7, teste do limite: o plano pedia `-e "for(;;){}"` com 200 ms. O filho do teste ignora SIGTERM e gira por no máximo 10 s, e o limite é de 1 s. Com o laço infinito, a mutação sem `timeout` ou sem `killSignal` travaria a suíte, porque o `spawnSync` bloqueia o worker e o timeout do vitest não dispara; com o laço limitado, ela falha. O 1 s dá tempo de o filho instalar o handler de SIGTERM antes do kill, mesmo numa máquina lenta, e assim a mutação sem `killSignal` fica vermelha de verdade.
@@ -199,11 +209,22 @@ Releitura do README contra o código. Cada afirmação nova aponta para a linha 
   - O mount `readonly` está em `src/docker.ts:146`.
 - markdownlint (`scripts/ci/markdownlint.jsonc`) no README e no registro: exit 0.
 
+### Tarefa 11 (head `a9cdd76ff` mais as edições)
+
+F12, em `packages/evals`, com `node ../../node_modules/vitest/dist/cli.js --run --config vitest.test.config.ts test/entrypoint.test.ts`:
+
+- O caso novo monta num diretório temporário os 4 arquivos que `install-runtime.mjs` leva (`package.json`, `vitest.base.ts`, `packages/evals/package.json`, `packages/evals/vitest.evals.config.ts`), mais um symlink para o `node_modules`. Depois roda `node vitest.evals.config.ts` com `NYCODE_EVAL_CONTAINER=1`.
+- Vermelho, com o `vitest.base.ts` da base: `Tests 1 failed | 13 passed (14)`, com `ENOENT: no such file or directory, open '<tmp>/packages/ai/package.json'`, o mesmo sintoma do contêiner.
+- Verde, depois da correção: `test/entrypoint.test.ts` e `test/docker.test.ts` juntos dão `Tests 25 passed (25)`.
+- `tsc --noEmit -p packages/evals/tsconfig.json` sai 0. O `--listFilesOnly` mostra `vitest.base.ts` nesse projeto e no `tsconfig.json` raiz. O Biome não checa `vitest.base.ts`, que está fora de `files.includes` desde antes desta branch.
+- O `node_modules` real continua no lugar depois do teste. O `rmSync` recursivo apaga o link, não o alvo.
+
 ## Surpresas
 
 - Tarefa 2: o primeiro tsc de `packages/evals` deu 44 erros `TS2307 Cannot find module '../../data/*.json'`, todos em `packages/ai`. Os dados de modelo são gerados e ficam no `.gitignore` (`packages/ai/src/providers/data/`). Depois de `npm run generate:models`, o tsc deu 0 erros. O CI roda `npm run build`, que gera esses dados, antes do `npm run check` (`.github/workflows/ci.yml:43,46`). O tsc raiz depende dos mesmos dados. Os erros reais em `evals/`, `docker/` e configs eram 0.
 - Tarefa 6: depois das 2 chamadas de `subagent` que falharam por cota (com `cwd` neste worktree), apareceu `skills/system/run-workflow/SKILL.md` não rastreado na raiz do worktree. O arquivo é idêntico (`cmp`) a `~/.nycode/agent/skills/system/run-workflow/SKILL.md`, então o harness o materializa no `cwd` do subagente. Apaguei só esse arquivo e os diretórios vazios. O checkout principal tem um `skills/` não rastreado igual, de 2026-11-27, que não toquei. Isso é defeito do harness e fica fora do escopo.
 - Tarefa 10: o plano dizia que o Docker rootless ou o cgroup v1 "pode rejeitar" `--memory` e `--pids-limit`. A documentação do Docker diz que o modo rootless ignora essas flags sem cgroup v2 e systemd, e o README diz isso.
 - Tarefa 10: o entrypoint não fica "sem handler" de SIGINT, porque o Node registra um handler nativo. Esse handler só re-levanta o sinal com a disposição padrão, e o init do namespace ignora o sinal. Por isso o README descreve o efeito: o PID 1 não morre pela ação padrão de um sinal. O `docker stop` também entrou no README, porque manda SIGKILL depois de 10 s e assim pula a devolução da posse, como já dizia o Não feito.
+- Tarefa 11: o E2E achou o F12. As 2 imagens foram construídas no Node 26 sem erro, mas a descoberta `without_docs` caiu em `failed to load config from /repo/packages/evals/vitest.evals.config.ts`, com `ENOENT: no such file or directory, open '/repo/packages/ai/package.json'`. O defeito vem do #539 e já está na base `2e2649f4e`: o `eval:docs` não roda na `main` desde então.
 
 ## Resultados

@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
 	assertInternalDependenciesHideDocumentation,
@@ -126,6 +127,39 @@ describe("eval docker entrypoint restoreArtifactOwnership (soteiros F2)", () => 
 				"NYCODE_EVAL_ARTIFACT_UID must be a non-negative integer.",
 			);
 		} finally {
+			rmSync(root, { recursive: true });
+		}
+	});
+});
+
+describe("eval image config (soteiros F12)", () => {
+	// Regression of #539: vitest.base.ts read packages/ai/package.json on import, and every eval:docs discovery failed.
+	it("loads vitest.evals.config.ts in the image's /repo layout, which has no other workspace package", () => {
+		const repositoryRoot = resolve(import.meta.dirname, "../../..");
+		const root = mkdtempSync(join(tmpdir(), "nycode-eval-image-root-"));
+		try {
+			// The files docker/install-runtime.mjs stages next to node_modules, minus the eval sources.
+			mkdirSync(join(root, "packages", "evals"), { recursive: true });
+			for (const file of [
+				"package.json",
+				"vitest.base.ts",
+				"packages/evals/package.json",
+				"packages/evals/vitest.evals.config.ts",
+			]) {
+				copyFileSync(join(repositoryRoot, file), join(root, file));
+			}
+			symlinkSync(join(repositoryRoot, "node_modules"), join(root, "node_modules"));
+
+			const result = spawnSync(process.execPath, ["vitest.evals.config.ts"], {
+				cwd: join(root, "packages", "evals"),
+				env: { ...process.env, NYCODE_EVAL_CONTAINER: "1" },
+				encoding: "utf8",
+				timeout: 30_000,
+			});
+
+			expect(result.status, result.stderr).toBe(0);
+		} finally {
+			// Removes the node_modules link itself, never its target.
 			rmSync(root, { recursive: true });
 		}
 	});
