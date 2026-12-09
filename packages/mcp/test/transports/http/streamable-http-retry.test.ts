@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { StreamableHttpTransport } from "../../../src/index.ts";
 import { closeServers, readBody, startServer } from "../../http-test-server.ts";
 
-afterEach(closeServers);
+afterEach(() => {
+	vi.useRealTimers();
+	return closeServers();
+});
 
 describe("StreamableHttpTransport reconnect delay", () => {
 	// Node fires a timer above 2^31-1 ms after 1 ms, so such an SSE `retry` turned into a reconnect loop.
@@ -26,6 +29,29 @@ describe("StreamableHttpTransport reconnect delay", () => {
 		await vi.waitFor(() => expect(gets()).toBeGreaterThan(0));
 		await new Promise((resolve) => setTimeout(resolve, 200));
 		expect(gets()).toBe(1);
+		await transport.close();
+	});
+
+	it("stops waiting to resume a response stream once its request is aborted", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		const methods: string[] = [];
+		const transport = new StreamableHttpTransport({
+			url: "http://mcp.test/",
+			openGetStream: false,
+			// The stream ends with an event ID and no response, so the transport waits `retry` to resume it.
+			fetch: async (_input, init) => {
+				methods.push(init?.method ?? "GET");
+				return new Response("id: 1\nretry: 1000\ndata:\n\n", { headers: { "content-type": "text/event-stream" } });
+			},
+		});
+		await transport.start();
+		const request = new AbortController();
+		await transport.send({ jsonrpc: "2.0", id: 1, method: "tools/call" }, { signal: request.signal });
+		await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+		request.abort();
+		expect(vi.getTimerCount()).toBe(0);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(methods).toEqual(["POST"]);
 		await transport.close();
 	});
 });
