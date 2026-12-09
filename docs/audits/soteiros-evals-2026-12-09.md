@@ -23,7 +23,7 @@ dependem da palavra do dono.
 - [x] 6. Credencial filtrada no host, erro sem eco
 - [x] 7. Limite por braço e posse em finally
 - [x] 8. Hardening do docker run e /artifacts fechado
-- [ ] 9. Tirar 2 casos tautológicos do audit-class-b
+- [x] 9. Tirar 2 casos tautológicos do audit-class-b
 - [ ] 10. README: limite, hardening e imagem
 - [ ] 11. E2E Docker sem custo
 - [ ] 12. Revisão de código e segurança do diff
@@ -68,6 +68,9 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`. As 
   - `/artifacts` fechado ao UID 65532 e sem `NYCODE_EVAL_ARTIFACT_DIR`.
 - D5 (dono): a verificação usa só o E2E sem custo. Nenhuma rodada paga.
 - D6 (dono): remover os 2 casos tautológicos e manter o caso que lê a eval.
+  - Contrato antigo de `test/audit-class-b-evals.test.ts`: 3 casos. O primeiro conferia que a constante `AUDIT_EVAL_SPECS` tinha 1 item, o achado 26 e 1 arquivo, ou seja, a própria fixture. O segundo lia a eval. O terceiro montava 2 harnesses e um `StructuredOutputJudge` e conferia que o nome devolvido era o nome passado e que `run` era função.
+  - Contrato novo: só o caso que lê `evals/compaction-algorithmic-fallback.eval.ts` e confere imports, `describeEval`, o harness, `judgeThreshold: null`, o par baseline/candidate, os invariantes de TS e os marcadores do achado.
+  - Motivo: os 2 casos removidos passam com qualquer código de produção, porque só relem a fixture ou ecoam o argumento. Também saíram os campos `expectedTools` e `suitePrefix`, que só o terceiro caso lia, e os imports de `vitest-evals` e `../src/harness.ts`.
 - D7 (dono): o lock das dependências do avaliador fica só no relatório.
 - D8: o limite fica dentro do contêiner.
   - `runBounded` usa `spawnSync` com `timeout` e `killSignal: "SIGKILL"`, e devolve a posse em `finally`.
@@ -168,7 +171,12 @@ Comando, em `packages/evals`: `node ../../node_modules/vitest/dist/cli.js --run 
   - "passes NYCODE_EVAL_TASK_TIMEOUT_MS…": `expected 'run --rm --read-only --tmpfs /tmp:rw,…' to contain '--env NYCODE_EVAL_TASK_TIMEOUT_MS=5000'`.
   - "returns the report path only when…" e "throws when discovery exits non-zero" já passavam e ficam como guarda.
 - Verde: `test/docker.test.ts`, `test/entrypoint.test.ts` e `test/harness.test.ts` juntos dão `Tests 46 passed (46)`. O `harness.test.ts:113` continua a testar a regra do prefixo `NYCODE_EVAL_*`. Biome limpo depois do `--write` (só quebra de linha); `tsc --noEmit -p packages/evals/tsconfig.json` sai 0.
-- `rg -n "NYCODE_EVAL_ARTIFACT_DIR" packages/evals/src packages/evals/docker`: sem resultado. O único `chownTree("/artifacts", …)` que restou é o de `restoreArtifactOwnership`, para o UID do host. Em `/artifacts` só escreve o processo principal do vitest, que roda como root (`--json=/artifacts/discovered-tests.json` e `--outputFile=/artifacts/vitest.json` em `docker/entrypoint.ts`).
+- `rg -n "NYCODE_EVAL_ARTIFACT_DIR" packages/evals/src packages/evals/docker`: sem resultado (exit 1). O único `chownTree("/artifacts", …)` que restou é o de `restoreArtifactOwnership`, para o UID do host. Em `/artifacts` só escreve o processo principal do vitest, que roda como root (`--json=/artifacts/discovered-tests.json` e `--outputFile=/artifacts/vitest.json` em `docker/entrypoint.ts`).
+
+### Tarefa 9 (head `324ea8604` mais a edição)
+
+- Em `packages/evals`, `node ../../node_modules/vitest/dist/cli.js --run --config vitest.test.config.ts test/audit-class-b-evals.test.ts`: `Tests 1 passed (1)`. O `vitest list` mostra só "Achado 26 (…) exists and follows describeEval + harness contracts", ou seja, 1 caso por spec.
+- Biome sem diagnóstico. Diff: 44 linhas removidas, nenhuma adicionada.
 
 ## Surpresas
 
