@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	type CodemodeRemote,
 	type CodemodeRemoteExchange,
+	type CodemodeRemoteMessage,
 	type CodemodeRemoteRequest,
 	type CodemodeServeOptions,
 	InlineCodemodeSandbox,
@@ -12,6 +13,12 @@ import {
 import { isHostToWorkerMessage, isWorkerToHostMessage } from "../src/runtime/quickjs/protocol.ts";
 
 const wasm = loadQuickJSWasm();
+
+/**
+ * Interrupt budgets that are not a positive safe integer. 0, a negative number, NaN and 0.5 interrupted the script at
+ * its first poll; Infinity and 2 ** 53 (where `++polls` stops counting) never ran out.
+ */
+const INVALID_BUDGETS = [0, -1, 0.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53];
 
 /** An in-process remote that records what crosses the boundary, cloned as Workers RPC would. */
 function recordingRemote(options: Partial<CodemodeServeOptions> = {}) {
@@ -32,6 +39,15 @@ function recordingRemote(options: Partial<CodemodeServeOptions> = {}) {
 		},
 	};
 	return { remote, exchanges, served };
+}
+
+/** A remote that sends `messages` in one exchange instead of running a VM, as a broken or hostile one could. */
+function forgedRemote(messages: unknown[]): CodemodeRemote {
+	return {
+		async execute(_request, exchange) {
+			await exchange(messages as CodemodeRemoteMessage[]);
+		},
+	};
 }
 
 describe("InlineCodemodeSandbox", () => {
@@ -55,6 +71,17 @@ describe("InlineCodemodeSandbox", () => {
 		const result = await sandbox.execute("for (;;) { for (let i = 0; i < 1e5; i++); await tools.tick(); }");
 		expect(result).toMatchObject({ ok: false, error: { kind: "timeout" } });
 		expect(result.calls.length).toBeGreaterThan(1);
+	});
+
+	it("rejects an interrupt budget that is not a positive safe integer", () => {
+		for (const interruptBudget of INVALID_BUDGETS) {
+			expect(() => new InlineCodemodeSandbox({ wasm, interruptBudget }), String(interruptBudget)).toThrow(
+				`interruptBudget must be a positive safe integer, got ${interruptBudget}`,
+			);
+		}
+		for (const interruptBudget of [1, 1e9]) {
+			expect(() => new InlineCodemodeSandbox({ wasm, interruptBudget }), String(interruptBudget)).not.toThrow();
+		}
 	});
 });
 
@@ -123,6 +150,36 @@ describe("RemoteCodemodeSandbox", () => {
 		}
 	});
 
+	it("rejects an interrupt budget that is not a positive safe integer", () => {
+		const { remote } = recordingRemote();
+		for (const interruptBudget of INVALID_BUDGETS) {
+			expect(
+				() => new RemoteCodemodeSandbox({ remote: () => remote, interruptBudget }),
+				String(interruptBudget),
+			).toThrow(`interruptBudget must be a positive safe integer, got ${interruptBudget}`);
+		}
+		for (const interruptBudget of [1, 1e9]) {
+			expect(
+				() => new RemoteCodemodeSandbox({ remote: () => remote, interruptBudget }),
+				String(interruptBudget),
+			).not.toThrow();
+		}
+	});
+
+	it("applies the remote's interrupt budget when the request names one that is not a positive safe integer", async () => {
+		// The sandbox refuses such a budget, so the request is forged on the way to the remote, which has no limits of
+		// its own: its budget is `DEFAULT_INTERRUPT_BUDGET`.
+		for (const interruptBudget of [Number.NaN, 0]) {
+			const { remote } = recordingRemote();
+			const forged: CodemodeRemote = {
+				execute: (request, exchange) => remote.execute({ ...request, interruptBudget }, exchange),
+			};
+			const sandbox = new RemoteCodemodeSandbox({ remote: () => forged });
+			const result = await sandbox.execute('for (let i = 0; i < 1e6; i++); return "done"');
+			expect(result, String(interruptBudget)).toMatchObject({ ok: true, value: "done" });
+		}
+	});
+
 	it("tells the remote to stop when the caller aborts", async () => {
 		const { remote, served } = recordingRemote();
 		let started: () => void = () => {};
@@ -175,6 +232,34 @@ describe("RemoteCodemodeSandbox", () => {
 			error: { kind: "sandbox", message: "Failed to reach the remote sandbox: no binding" },
 		});
 	});
+
+	// A failure without an error used to end the execution as a success, and any other error was passed on as it came.
+	it.each([
+		["no error", { type: "failure" }],
+		["a null error", { type: "failure", error: null }],
+		["an error that is not an object", { type: "failure", error: "x" }],
+		["an unknown kind", { type: "failure", error: { kind: "boom", message: "m" } }],
+		["a message that is not a string", { type: "failure", error: { kind: "script", message: 5 } }],
+		["a name that is not a string", { type: "failure", error: { kind: "script", message: "m", name: 5 } }],
+		["a stack that is not a string", { type: "failure", error: { kind: "script", message: "m", stack: 5 } }],
+	])("fails as a sandbox error when the remote sends a failure with %s", async (_name, failure) => {
+		const sandbox = new RemoteCodemodeSandbox({ remote: () => forgedRemote([failure]) });
+		expect(await sandbox.execute("return 1")).toMatchObject({
+			ok: false,
+			error: { kind: "sandbox", message: "Remote sandbox sent a malformed failure" },
+		});
+	});
+
+	it("keeps only the known fields of a remote's failure", async () => {
+		const error = { kind: "timeout", message: "budget", name: "Error", stack: "Error: budget", extra: 1 };
+		const sandbox = new RemoteCodemodeSandbox({ remote: () => forgedRemote([{ type: "failure", error }]) });
+		expect(await sandbox.execute("return 1")).toEqual({
+			ok: false,
+			error: { kind: "timeout", message: "budget", name: "Error", stack: "Error: budget" },
+			output: [],
+			calls: [],
+		});
+	});
 });
 
 describe("bridge message guards", () => {
@@ -189,5 +274,27 @@ describe("bridge message guards", () => {
 			expect(isWorkerToHostMessage(value), JSON.stringify(value)).toBe(false);
 			expect(isHostToWorkerMessage(value), JSON.stringify(value)).toBe(false);
 		}
+	});
+
+	// The tag guards check only `type`. A forged message stops the execution before its fields are used, so its output
+	// item or call is not recorded and the valid `done` after it is ignored.
+	it.each([
+		["call", "id", { type: "call", id: "x", target: "tool", name: "echo", args: "{}" }],
+		["output", "item", { type: "output", item: 5 }],
+		["crash", "message", { type: "crash", message: 5 }],
+		["done", "value", { type: "done", ok: true, value: 5, writes: "[]" }],
+		["idle", "seq", { type: "idle", seq: -1, issued: 0 }],
+	])("fail the execution on a %s message whose %s has the wrong type", async (type, field, message) => {
+		const done = { type: "done", ok: true, value: '"ok"', writes: "[]" };
+		const sandbox = new RemoteCodemodeSandbox({ remote: () => forgedRemote([message, done]) });
+		expect(await sandbox.execute("return 1")).toMatchObject({
+			ok: false,
+			error: {
+				kind: "sandbox",
+				message: expect.stringMatching(`^Sandbox bridge broken: malformed ${type} message: ${field}\\.`),
+			},
+			output: [],
+			calls: [],
+		});
 	});
 });

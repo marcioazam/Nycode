@@ -65,5 +65,21 @@ describeEachBackend(({ createSandbox, newSandbox }) => {
 			expect(() => newSandbox({ globals: [{ name: "store", execute }] })).toThrow(/Invalid global/);
 			expect(() => newSandbox({ globals: [{ name: "load", execute }] })).toThrow(/Invalid global/);
 		});
+
+		// Assigning to `__proto__` on a plain object sets its prototype: the snapshot lost the key, and a write replaced
+		// the prototype of `storeWrites.set` (CWE-1321).
+		it("keeps __proto__ as a key of its own", async () => {
+			const sandbox = createSandbox();
+			const result = await sandbox.execute(
+				'const seen = load("__proto__"); store("__proto__", { polluted: true }); return seen',
+				{ store: Object.fromEntries([["__proto__", 1]]) },
+			);
+			expect(result).toMatchObject({ ok: true, value: 1 });
+			if (!result.ok) return;
+			const { set } = result.storeWrites;
+			expect(Object.hasOwn(set, "__proto__")).toBe(true);
+			expect(Object.getOwnPropertyDescriptor(set, "__proto__")?.value).toEqual({ polluted: true });
+			expect(Object.getPrototypeOf(set)).toBe(Object.prototype);
+		});
 	});
 });
