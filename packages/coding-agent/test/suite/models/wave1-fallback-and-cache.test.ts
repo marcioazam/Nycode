@@ -125,6 +125,45 @@ describe("Wave 1 spine integration: model fallback, cache-safe /btw, dynamic bou
 			expect(modelChangesAfter).toBe(modelChangesBefore);
 		});
 
+		it("falls back on a mid-stream refusal without running or resending its partial tool call", async () => {
+			const harness = await createHarness({
+				models: [
+					{ id: "faux-primary", reasoning: false },
+					{ id: "faux-fallback", reasoning: false },
+				],
+				fallbackModel: "faux-fallback",
+				settings: { retry: { enabled: false }, fallback: { onRefusal: "turn" } },
+			});
+			harnesses.push(harness);
+
+			const fallbackContexts: Context[] = [];
+			harness.setResponses([
+				{
+					...fauxAssistantMessage([fauxToolCall("write", { path: "refused.txt", content: "partial" })], {
+						stopReason: "error",
+						errorMessage: "Cyber safeguards flagged this message.",
+					}),
+					rawStopReason: "refusal",
+					stopDetails: { type: "refusal", category: "cyber", explanation: "flagged" },
+				},
+				(ctx) => {
+					fallbackContexts.push(ctx);
+					return fauxAssistantMessage("answered by fallback");
+				},
+			]);
+
+			await harness.session.prompt("Analyze the binary");
+
+			expect(harness.eventsOfType("model_fallback").map((event) => event.toModel)).toEqual(["faux-fallback"]);
+			expect(getAssistantTexts(harness).at(-1)).toBe("answered by fallback");
+			expect(() => readFileSync(join(harness.tempDir, "refused.txt"))).toThrow();
+			const resent = must(fallbackContexts[0], "fallback context").messages;
+			expect(resent.some((m) => m.role === "toolResult")).toBe(false);
+			expect(
+				resent.some((m) => m.role === "assistant" && m.content.some((block) => block.type === "toolCall")),
+			).toBe(false);
+		});
+
 		it("persists model switch on session-scoped refusal fallback and enforces max 1 fallback per turn", async () => {
 			const harness = await createHarness({
 				models: [
