@@ -18,7 +18,7 @@ dependem da palavra do dono.
 - [x] 1. Criar worktree, branch e registro
 - [x] 2. Cobrir evals/, docker/ e configs no check
 - [x] 3. Remover --experimental-strip-types
-- [ ] 4. Imagem node:26-slim com digest do dia
+- [x] 4. Imagem node:26-slim com digest do dia
 - [ ] 5. Dependabot docker e comentário do vitest-evals
 - [ ] 6. Credencial filtrada no host, erro sem eco
 - [ ] 7. Limite por braço e posse em finally
@@ -82,7 +82,7 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`. As 
   - O erro não leva `cause` nem conteúdo do arquivo. Não há helper novo, porque há um só chamador.
 - D12: os commits não levam escopo de pacote (`fix:`, `docs:`), porque `evals` não está na lista de escopos do AGENTS.md. O gate e o Dependabot usam `fix(ci):`.
 - D13 (dono, rodada 3): a filtragem fica no host, porque a RPC root do vitest (F5) alcança o mount. Isso substitui a filtragem no entrypoint que o plano previa antes. Opções rejeitadas: passar a credencial por stdin (`docker run -i`, com diff maior) e manter o desenho anterior.
-- Tarefas 2 e 3 na sessão principal: o plano as dava a um `swarm-worker`, mas cada edição tinha até 4 linhas (e o tsc já passava), então o degrau 1 da skill `swarm-orchestration` vale (edição em contexto menor que o brief).
+- Tarefas 2, 3 e 4 na sessão principal: o plano as dava a um `swarm-worker`, mas cada edição tinha até 4 linhas (e o tsc já passava), então o degrau 1 da skill `swarm-orchestration` vale (edição em contexto menor que o brief).
 - Revisão do plano (T3): o `security-reviewer` de contexto novo não rodou, porque os 3 modelos de subagente (antigravity neon, carbon e hydrogen) estavam sem cota em 2026-12-09 21:25Z. Fiz a revisão adversarial na sessão principal, com cada ponto conferido no código. Ela levou a D13, ao F5 e ao F7 refeitos e às notas abaixo. A tarefa 12 revisa o diff com contexto novo.
 
 ## Não feito
@@ -120,6 +120,13 @@ Preenchida tarefa a tarefa: comando, resultado e head.
 
 - `rg -n "experimental-strip-types" packages/evals`: sem resultado (exit 1). A linha do script era a 12 de `packages/evals/package.json`, não a 11 do plano.
 - `env -u NYCODE_PROVIDER -u NYCODE_MODEL npm run eval:docs -w packages/evals`: o npm roda `node src/cli.ts` e sai 1 com `Error: Set NYCODE_PROVIDER and NYCODE_MODEL, or pass --provider and --model.` em `src/cli-options.ts:67:34`. O TS roda sem a flag no Node 24.22.3 local; a imagem sobe na tarefa 11.
+
+### Tarefa 4 (head `48cdc620c` mais a edição)
+
+- `https://hub.docker.com/v2/repositories/library/node/tags/26-slim` (2026-12-09 22:0xZ): `digest` `sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818`, `tag_last_pushed` 2026-12-09T17:52:29Z. Manifesto amd64 `sha256:162e49f4…`.
+- `docker buildx imagetools inspect node:26-slim`: o mesmo digest do índice OCI.
+- `rg -c "^FROM node:26-slim@sha256:d1bc497d… AS " packages/evals/docker/Dockerfile`: 2 (`AS builder` e `AS evaluator`).
+- `docker run --rm node:26-slim@sha256:d1bc497d… node --version`: `v26.15.0`.
 
 ## Surpresas
 
