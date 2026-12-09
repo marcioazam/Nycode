@@ -22,7 +22,7 @@ decisão na aprovação (A1), e o dono o aprovou. Se o #556 entrar, este trabalh
 - [x] 6. F3: janela cabe num frame: `723b702e2`
 - [x] 7. Toolchain 1.100.1, cargo em daemon/ e CI: `f1e5d46b7`
 - [x] 8. Bumps de patch das crates: `a0ce36903`
-- [ ] 9. Docs: protocolo, CHANGELOG, MEMORY, registro
+- [x] 9. Docs: protocolo, CHANGELOG, MEMORY, registro: `5a65b9e4f`
 - [ ] 10. Gate único (gate-runner)
 - [ ] 11. Revisão de código e de segurança
 - [ ] 12. Revisão do plano (plan-reviewer)
@@ -41,7 +41,7 @@ dos testes (`ade8fcbaa`), e fica em Verificação.
 | 5. F2, `Connection` | `lastSeen` e a checagem de silêncio usavam `Date.now()`. Um salto para a frente fazia teardown, e um para trás desligava a detecção | `performance.now()` nos três pontos; nenhum `Date.now()` sobra em `src/` | t2; t2b é a guarda de que um daemon calado ainda cai |
 | 6. F3 | `take()` entregava tudo o que estava retido, até 4×(maxBytes+1) bytes, sem aparar. Com `maxBytes` de uns 4 MiB ou mais, o frame passava de 16 MiB, o `write_frame` falhava, o `Output` fechava e o cliente perdia a conexão. `maxBytes` até 2^60 era aceito | `take()` apara antes de entregar: no máximo a janela e um caractere (maxBytes+4 bytes). Uma janela com `maxBytes` acima de `MAX_PAYLOAD - 4` (16711676) é ignorada (`Ok(None)`), depois de validar o `minIntervalMs` | t4 (`takes_at_most_the_window_plus_a_character`, `ignores_a_window_larger_than_a_frame`) e t5 (30 000 000 bytes com janela de 8 MiB) |
 | 7. Toolchain e CI | o pin 1.96.0 não valia: `build:daemon` e o globalSetup do vitest rodavam o cargo de `packages/env` com `--manifest-path`, e o globalSetup ainda perdia o `AWS_LC_SYS_USE_SYSTEM=0`. Nenhum job rodava fmt, clippy ou os testes do daemon | pin 1.100.1; `build:daemon` é `cd daemon && cargo build --locked`; o globalSetup roda o cargo com `cwd` em `daemon/`; o job `test (other)` ganhou o passo "Check the nycode-env daemon" (fmt `--check`, clippy `--locked --all-targets -D warnings`, test `--locked`) | AC6 e AC7 na tarefa 10: `release: 1.100.1` no `target/.rustc_info.json` e os três comandos do passo; o AC6 também no CI do PR |
-| 8. Crates | rustls 0.23.46, libc 0.2.190, ignore 0.4.33 e encoding_rs 0.8.42 | rustls 0.23.48, libc 0.2.191, ignore 0.4.35 (com globset 0.4.20 → 0.4.22) e encoding_rs 0.8.44. O lock só mudou versão e checksum dessas 5 crates | `cargo build --locked`, `cargo audit` e os testes do daemon na tarefa 10 |
+| 8. Crates | rustls 0.23.46, libc 0.2.190, ignore 0.4.33 e encoding_rs 0.8.42; serde 1.0.229, retirado (yanked) do crates.io em 2026-12-08 | rustls 0.23.48, libc 0.2.191, ignore 0.4.35 (com globset 0.4.20 → 0.4.22) e encoding_rs 0.8.44. O lock só mudou versão e checksum dessas 5 crates. Na tarefa 10 (D7), serde, serde_core e serde_derive foram para 1.0.230, também só versão e checksum | `cargo build --locked`, `cargo audit` sem aviso e os testes do daemon na tarefa 10 |
 | 9. Docs | `protocol.md` não dizia como o daemon lê os campos da janela, e a entrada 2.1.0 do CHANGELOG dizia que um `minIntervalMs` negativo dá `EINVAL` | `protocol.md` com as regras da janela; `[Unreleased]` com 2 Changed e 4 Fixed; a entrada `2026-12-09 env` no `docs/MEMORY.md`; este registro | só docs, conferidas com o código |
 
 ## Não feito
@@ -58,6 +58,13 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`, rel
   diretório chegou ao disco (fsync(2)). Alvo: `File::open(parent)?.sync_all()` no Unix.
 - **SIGTERM sem conferir a identidade do pid** em `daemon/src/agent/service/mod.rs:131-160`. Alvo: confirmar que o
   pid ainda é o do agente antes de sinalizar.
+- **notify 8.2.2** (A14), patch da linha fixada. Corrige um deadlock no shutdown do watcher no Windows (#958) e,
+  no 8.2.1, a limpeza de caminhos apagados no `INotifyWatcher` (#720). Fica adiado porque o 8.2.1 troca o backend
+  FSEvents do macOS (`fsevent-sys` por `objc2-core-foundation` e `objc2-core-services`), e nada aqui compila ou roda
+  macOS. Alvo: notify 8.2.2 numa mudança própria, com build de macOS e Windows.
+- **Manutenção do lockfile** (A15). `cargo update --dry-run --verbose` em `daemon/` acha 20 crates transitivas com
+  versão compatível mais nova (cc 1.13.0, http 1.6.0 e syn 3.0.10, entre outras), sem advisory no `cargo audit`.
+  Alvo: um `cargo update` revisado crate a crate, numa mudança própria.
 - **notify 9.0.0 e windows-sys 0.101.0.** São majors com quebras de API, e pedem rodar macOS e Windows, que o CI não
   roda.
 - **Node 22 no CI**, quando o LTS ativo é o 26. É política do repositório inteiro.
@@ -109,7 +116,8 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`, rel
 ## Pesquisa (2026-12-09)
 
 As versões vieram da API do crates.io no planejamento e foram conferidas de novo na tarefa 8, sem mudança. As demais
-fontes primárias são do planejamento e responderam HTTP 200 na tarefa 9.
+fontes primárias são do planejamento e responderam HTTP 200 na tarefa 9. O gate da tarefa 10 achou o que essa
+consulta não mostrava: o serde retirado e o notify 8.2.2 (Surpresas).
 
 - Versões das crates, API do crates.io (`max_stable_version`, tarefa 8): rustls 0.23.48 (2026-12-03), libc 0.2.191,
   ignore 0.4.35 e encoding_rs 0.8.44. <https://crates.io/api/v1/crates/rustls>
@@ -123,8 +131,17 @@ fontes primárias são do planejamento e responderam HTTP 200 na tarefa 9.
   - encoding_rs 0.8.43 e 0.8.44 (README do crate): correções de decoder na borda do buffer de saída e no BOM. O UB só
     existe com `simd-accel`, que não está ligado. <https://github.com/hsivonen/encoding_rs>
   - libc 0.2.191: só adições. <https://github.com/rust-lang/libc/blob/libc-0.2/CHANGELOG.md>
-  - notify 9.0.0: MSRV 1.91 e várias quebras de API, sem patch na linha 8.2.x.
-    <https://github.com/notify-rs/notify/blob/main/CHANGELOG.md>
+  - notify 9.0.0: MSRV 1.91 e várias quebras de API. <https://github.com/notify-rs/notify/blob/main/CHANGELOG.md>.
+    A linha 8.2.x tem patches no branch `v8_maintenance`, que o planejamento não viu: 8.2.1 (2026-10-25: MSRV 1.85,
+    backend FSEvents do macOS sobre objc2, windows-sys 0.61, limpeza do inotify #720) e 8.2.2 (2026-11-08: MSRV
+    1.88, deadlock no shutdown do watcher no Windows #958).
+    <https://github.com/notify-rs/notify/releases/tag/notify-8.2.1>,
+    <https://github.com/notify-rs/notify/releases/tag/notify-8.2.2>
+  - serde, serde_core e serde_derive 1.0.229 foram retirados em 2026-12-08T22:55Z, para que o resolver de fallback
+    de MSRV do Cargo não os escolha para Rust abaixo de 1.71; não há advisory. O 1.0.230 (2026-12-08, publicado por
+    dtolnay, rust-version 1.71) só tira `#[automatically_derived]` de impls inerentes e alinha o rust-version.
+    <https://github.com/serde-rs/serde/issues/3088>, <https://github.com/serde-rs/serde/releases/tag/v1.0.230>,
+    <https://crates.io/api/v1/crates/serde>
 - Rust 1.100.1 é o estável, de 2026-11-27. <https://github.com/rust-lang/rust/blob/main/RELEASES.md>. A imagem
   ubuntu-24.04 20261129.29.1 traz Rust 1.100.1 e rustup 1.29.3.
   <https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md>
@@ -165,6 +182,14 @@ Preenchida na tarefa 10.
 - Pela mesma variável, o `target/.rustc_info.json` com `toolchains/stable-…` que o plano citou como evidência do F5
   não separa as duas causas. A evidência limpa veio de `env -u RUSTUP_TOOLCHAIN rustup show active-toolchain`:
   `stable-… (default)` em `packages/env` e `1.100.1-… (overridden by '…/daemon/rust-toolchain.toml')` em `daemon/`.
+- O `cargo audit` do gate (tarefa 10) avisou que serde, serde_core e serde_derive 1.0.229 foram retirados do
+  crates.io em 2026-12-08, véspera da auditoria. O lock do `origin/main` já os tinha, e o planejamento só conferiu
+  as dependências diretas. O exit do `cargo audit` foi 0: aviso de crate retirada não falha sem `--deny warnings`.
+  Os três foram para 1.0.230 (D7), e o gate recomeçou no head novo.
+- A pesquisa do planejamento disse que a linha 8.2.x do notify não tinha patch. Tem: 8.2.1 e 8.2.2, no branch
+  `v8_maintenance`. O `max_stable_version` do crates.io dá 9.0.0 e esconde a linha fixada; o
+  `cargo update --dry-run --verbose` mostra `Unchanged notify v8.2.0 (available: v8.2.2)`. O notify ficou adiado
+  (A14), e uma entrada nova do `docs/MEMORY.md` registra como achar esses patches.
 
 ## Log de decisões
 
@@ -185,6 +210,14 @@ decisão que um fato ou uma regra força; A# é uma escolha, com a certeza e a b
   `MAX_PAYLOAD - 4` aceito, sem estourar as contagens com `maxLines` `u64::MAX`. Motivo: nenhum frame carrega uma
   entrega maior que `MAX_PAYLOAD`, e o Durable permite ao ambiente omitir a janela (A10). A parte do teste antigo que
   continua valendo, as contagens sem overflow, segue no teste novo.
+- Desvios da tarefa 10:
+  - O vermelho (h) rodou em `/var/tmp/env-red`, não em `/tmp/env-red`: o `/tmp` desta máquina é um tmpfs de 10 GB com
+    5 GB livres, e um worktree com `node_modules` e o `target` do daemon passa de 2 GB.
+  - O gate rodou por um script na sessão principal (`/tmp/env-gate-run.sh`), com os comandos do plano, um log e um
+    exit por passo. O gate-runner é um modelo da mesma política sem cota, e o script não decide nada.
+  - O gate começou às 19:27, antes da revisão T3: a cota só volta às 20:03, e o vermelho já tinha rodado. A revisão
+    roda depois. Um achado que mude código volta às checagens afetadas e ao gate final no head novo, como manda a
+    tarefa 10 para uma falha.
 - D1 (F1): no fim de `run_session`, depois de `kill_all`, chamar `cancel(false)` em cada controle vivo, coletados antes
   para soltar o lock. Forçada: `cancel(true)` só marca `killed`, e o laço do watch só olha `aborted`
   (`watch/mod.rs:101`, a cada `CANCEL_POLL`). Rejeitado soltar o `Server`: o watcher segura um `Arc` dele.
@@ -203,6 +236,10 @@ decisão que um fato ou uma regra força; A# é uma escolha, com a certeza e a b
   TDD e verificação única).
 - D5: sem bench-pr e sem waiver; PR aberto; merge só com a palavra do dono; Git remoto só pelo git-delivery.
 - D6: o scorecard está em Resultados.
+- D7 (tarefa 10): serde, serde_core e serde_derive de 1.0.229 para 1.0.230, só no lock
+  (`cargo update -p serde -p serde_core -p serde_derive`), com checksums iguais aos da API do crates.io. Forçada pelo
+  AC8, que pede `cargo audit` limpo, e o gate achou o 1.0.229 retirado. As três crates são travadas na mesma versão,
+  por isso sobem juntas.
 - A1 (~55%): o dono quer as correções no env mesmo com o #556 aberto, que apaga `packages/env`. A aprovação do plano
   respondeu essa pergunta. Revalidada nas tarefas 1 e 13 com `gh pr view 556`; se estiver MERGED, PLAN BLOCKED.
 - A2 (~90%): o CI instala sozinho o 1.100.1 com rustfmt e clippy ao rodar o cargo em `daemon/` (rustup 1.29.3 na
@@ -232,6 +269,13 @@ decisão que um fato ou uma regra força; A# é uma escolha, com a certeza e a b
 - A12 (~95%): só os 4 patches; os majors ficam adiados.
 - A13 (~90%): a suspensão não conta no `Instant` (a std não especifica). Depois de acordar, o silêncio é detectado de
   30 a 60 s mais tarde, e um kill falso custaria os comandos do usuário, que é pior.
+- A14 (~75%, base: as release notes do notify 8.2.1 e 8.2.2 em Pesquisa): o notify fica em 8.2.0, embora o 8.2.2
+  seja patch. O 8.2.1 troca o backend FSEvents do macOS, e nada aqui compila ou roda macOS. O A12 tinha excluído o
+  notify pela premissa errada de que só havia o major; com ela corrigida, a exclusão vale pelo risco de plataforma.
+  O F1 soma um caminho de shutdown do watcher (fim da sessão) ao cancelamento que o cliente já fazia; o deadlock do
+  #958 depende de reuso de handle no Windows e já era possível antes.
+- A15 (~85%): as 20 crates transitivas com versão compatível mais nova ficam fora (Não feito): cada uma é código
+  novo a revisar, o `cargo audit` não acusa nenhuma, e o cargo está fora do Dependabot por decisão do dono.
 
 ## Resultados
 
@@ -246,6 +290,8 @@ decisão que um fato ou uma regra força; A# é uma escolha, com a certeza e a b
 - FINDING: packages/env/package.json:27 - `build:daemon` roda o cargo fora de `daemon/`, e o pin do toolchain não vale; target: Rust 1.100.1 aplicado pelo `rust-toolchain.toml` (RELEASES.md, <https://github.com/rust-lang/rust/blob/main/RELEASES.md>; rustup Overrides, <https://rust-lang.github.io/rustup/overrides.html>, 2026-12-09)
 - FINDING: packages/env/test/daemon/build-daemon.ts:9 - o globalSetup do vitest roda o cargo fora de `daemon/`: perde o pin e o `AWS_LC_SYS_USE_SYSTEM=0`; target: cargo com cwd em `daemon/` (Cargo, Hierarchical structure, <https://doc.rust-lang.org/cargo/reference/config.html>, 2026-12-09)
 - FINDING: packages/env/daemon/Cargo.toml:9 - encoding_rs, ignore, rustls e libc atrás do último patch; target: encoding_rs 0.8.44, ignore 0.4.35, rustls 0.23.48, libc 0.2.191 (API do crates.io, <https://crates.io/api/v1/crates/rustls>, 2026-12-09)
+- FINDING: packages/env/daemon/Cargo.toml:12 - notify fixado em 8.2.0, atrás do 8.2.2 da mesma linha, que corrige um deadlock no shutdown do watcher no Windows e a limpeza de caminhos apagados no inotify; target: notify 8.2.2 (release notify-8.2.2, <https://github.com/notify-rs/notify/releases/tag/notify-8.2.2>, 2026-12-09)
+- FINDING: packages/env/daemon/Cargo.lock:574 - serde, serde_core e serde_derive 1.0.229 foram retirados do crates.io em 2026-12-08, e o `cargo audit` avisa; target: serde 1.0.230 (API do crates.io, <https://crates.io/api/v1/crates/serde>; serde-rs/serde#3088, 2026-12-09)
 - FINDING: packages/env/CHANGELOG.md:16 - a entrada 2.1.0 diz que um `window.minIntervalMs` negativo dá `EINVAL`, mas o daemon usa 0 (`window.rs:37`); target: docs iguais ao código (rubrica soteiros, Documentação, 2026-12-09)
 
 ### Critérios de aceitação
@@ -267,7 +313,7 @@ decisão que um fato ou uma regra força; A# é uma escolha, com a certeza e a b
 
 | Dimensão | Na auditoria | Depois deste trabalho | Base |
 |:-|:-|:-|:-|
-| Runtime e dependências | lacuna | lacuna menor | as crates estão no último patch (F6, tarefa 8); ficam notify 9 e windows-sys 0.101 (majors) e o Node 22 do CI |
+| Runtime e dependências | lacuna | lacuna menor | rustls, libc, ignore e encoding_rs no último patch (F6, tarefa 8) e o serde fora da versão retirada (D7); ficam o notify 8.2.2 (A14), notify 9 e windows-sys 0.101 (majors), 20 crates transitivas atrás (A15) e o Node 22 do CI |
 | Arquitetura | sem lacuna conhecida | sem lacuna conhecida | leitura de todas as pastas do pacote |
 | Linguagem | lacuna (F4, F5) | sem lacuna conhecida no Linux | toolchain 1.100.1 aplicado, fmt e clippy `-D warnings` no CI (tarefa 7); o lint de Windows ficou adiado |
 | Erros e caminhos de falha | lacuna (F1, F2, F3; V3 adiado) | lacuna menor | F1, F2 e F3 corrigidos com teste (tarefas 3 a 6); ficam V3, o fsync do diretório pai e o SIGTERM sem conferir o pid |

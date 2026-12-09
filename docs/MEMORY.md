@@ -180,3 +180,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   ambiente vence o arquivo em qualquer cwd; o `./test.sh` não o repassa. Evidência: com `env -u RUSTUP_TOOLCHAIN`,
   `rustup show active-toolchain` (rustup 1.29.3) dá `stable-… (default)` em `packages/env` e `1.100.1-… (overridden
   by '…/daemon/rust-toolchain.toml')` em `daemon/`; com a variável, `overridden by environment variable`.
+- 2026-12-09 env: o `max_stable_version` da API do crates.io dá só a linha mais nova de uma crate e esconde os patches
+  da linha fixada: para o notify deu 9.0.0, e o 8.2.2 (branch `v8_maintenance`) passou despercebido na auditoria. Os
+  patches compatíveis com os pins de `daemon/Cargo.toml` e as crates retiradas aparecem com `cargo update --dry-run
+  --verbose` (`Unchanged notify v8.2.0 (available: v8.2.2)`) e `cargo audit` (`Warning: yanked`), ambos em `daemon/`.
+  Evidência: `docs/audits/soteiros-env-2026-12-09.md`, Surpresas.
