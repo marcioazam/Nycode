@@ -16,7 +16,7 @@ auditoria.
 - [x] 3. Trocar quickjs-wasi para 3.7.1 exato
 - [x] 4. Contrato do OOM: dreno, docs e teste
 - [x] 5. Validar falhas remotas e campos da ponte
-- [x] 6. Store: __proto__ como chave própria
+- [x] 6. Store: `__proto__` como chave própria
 - [x] 7. interruptBudget: validar e tratar no serve
 - [x] 8. Declarações: tipo próprio e tuplas
 - [x] 9. Docs do pacote conferidas com o código
@@ -320,6 +320,10 @@ O plano é um arquivo da sessão. Por isso as decisões que valem para o código
   - Tarefa 9: o bullet **Budget.** diz que 0, um negativo ou NaN parariam o script na primeira consulta, e que Infinity nunca o pararia. Não cita frações, porque 1,5 só para na segunda consulta. O README lista os imports do wasm sem citar versão; este registro liga a lista ao 3.7.1.
   - Tarefa 10: a asserção que exige o `quickjs-wasi` entre os imports nus entrou depois do defeito semeado, para a checagem das `dependencies` não passar com um conjunto vazio.
   - Tarefa 12: as correções da revisão foram só as ligadas ao diff. Os arquivos editados já estavam no mapa de commits: os dois testes de OOM no C1, `declarations.ts` e o teste no C3, `README.md` e `sandbox-api.ts` no C4, o CHANGELOG do codemode no C6.
+  - Tarefa 14: o `run-static.sh` do head com os 6 commits falhou em três passos.
+    - O markdownlint acusou MD050 neste registro: o `__proto__` sem crase na linha 6 do Progresso virou negrito com sublinhado, e os `**` depois dele ficaram inconsistentes. A correção (crase) entrou num sétimo commit, fora do D14.
+    - O `pytest + coverage` e o `diff-cover` falharam por ambiente: o `coverage` de `~/.local/bin` é uma ferramenta do uv sem pytest (`No module named 'pytest'`), e sem o `coverage.xml` o diff-cover não roda.
+    - Por isso o gate do head commitado usa o `scripts/ci/local.sh`, como no #561. Ele roda o `run-static.sh` com um HOME descartável e um venv com os pacotes fixados por hash, e roda também o ci-security e o instruction-budget.
 
 ## Resultados
 
