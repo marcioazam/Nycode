@@ -127,6 +127,10 @@ payload). Fork snapshot fica de fora, como nos outros itens. Medição e certeza
   a ferramenta fica inativa nessa execução.
 - A linha `Graph: ... has no codegraph index` continua nas execuções sem interface (fora desta mudança).
 - O ganho de cache só aparece quando sessões novas começam em diretórios diferentes dentro do TTL do cache.
+- Item 9 e fork: o filho de um fork refaz os esquemas pelo `activeTools` do snapshot e mantém `run_in_background`,
+  então o filho de um pai sem UI erra o cache na primeira requisição. No padrão isso não ocorre: o topo sem UI não tem
+  `subagent` (item 7), logo não há fork nem subagente que faça fork. Com `tools=all` ou `trim=false` o fork já
+  divergia do pai pelo piso e pelo `trimDocs`.
 - Ferramentas removidas só na sessão `pi -p` de topo e só com uso medido zero: `memory` e `lsp_*` (item 7) e
   `todo` (item 8); `codemode`, `edit` e `write` ficam (`subagent` sai no item 7).
 
