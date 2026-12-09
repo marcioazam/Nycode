@@ -725,6 +725,14 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   `run` desligada ele mandaria toda saída para um log. A dica de timeout aponta `run_in_background: true` onde
   `canRunInBackground` vale. Falha da adoção vira timeout normal com o motivo na mensagem e sem dica: a mesma causa
   (registro cheio) recusaria o `run_in_background`, e o `while kill -0` da receita `nohup` a sessão principal recusa.
+
+  `/new`, `/resume` e fork mantêm no registro os shells vivos do `run` (`run start`, `run_in_background`, `nohup`
+  detectado); `resetSession` tira os encerrados e os que têm processo e já estão parando (o `monitor` para os
+  watches dele na troca; os sinais escalonados do `stopRun` os encerram sem o registro). Um registro sem processo
+  (chamada MCP) fica: o pedido de parada não o alcança, e ele segue vivo. É o que o Claude Code faz: a tarefa em segundo
+  plano segue rodando e na lista depois do `/clear` (CHANGELOG 2.1.319). O run segue na seção Run, o `task_stop` o
+  acha e ele conta no limite de 8; o aviso do fim cai na sessão ativa, como antes. Antes, o registro era limpo e o
+  run seguia rodando fora da seção, sem `task_stop` e fora da conta do limite.
 - Consequências: `-p` e subagentes não mudam (sem UI não há adoção; com contexto não há trap). Por isso o bench
   não mede esta mudança, e rodadas estão paradas por ordem do dono (2026-12-04). A predição da spec 0008 passa
   para o censo (script no registro da auditoria). Depois de instalado, recusas do guarda onde a extensão `run` está
@@ -747,10 +755,6 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
       propósito;
     - o adotado mantém os pipes de saída com o Nycode (`bash.ts`). Morre na próxima escrita (SIGPIPE), e um que
       não escreve mais fica órfão.
-  - `/new` e `/resume` limpam o registro sem parar os processos (`resetSession`). O run some da seção Run, o
-    `task_stop` não o acha e ele sai da conta do limite de 8, mas segue rodando. Quando termina, o aviso com o fim
-    do log cai na sessão nova e pode abrir um turno lá (`reg.finish` recebe o registro guardado no processo). Já
-    era assim com `run start`.
   - Numa sessão montada pelo SDK com `baseToolsOverride`, o registro rotula as ferramentas `builtin`, mas o bash
     não recebe o contexto (`createToolDefinitionFromAgentTool`) e não abre segundo plano, como já acontecia com o
     `run_in_background` explícito. Com UI e o `run`, a espera promovida e a dica levam a "not available". Nenhum

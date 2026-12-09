@@ -1,8 +1,8 @@
 /**
  * Run section registry (local patch): one list for the shells the `run` tool starts, the ones detected from the
  * bash tool (nohup / trailing `&`) and the background subagents (read from subagent/fleet/background.ts, never copied:
- * the state stays there). Pure bookkeeping, no UI and no process control. In memory only: a new session starts empty
- * (live shells keep running, detached, and are not listed again).
+ * the state stays there). Pure bookkeeping, no UI and no process control. In memory only: a new session keeps only
+ * the live shells.
  */
 import { allBackgroundRuns, type BackgroundRun, backgroundRun } from "../subagent/fleet/background.ts";
 import { fleetSourceForUi } from "../subagent/fleet/source.ts";
@@ -290,9 +290,16 @@ export class RunRegistry {
 		this.emit();
 	}
 
-	/** New session: nothing carries over (live shells keep running detached and are not listed again). */
+	/**
+	 * New session (/new, /resume, fork): finished shells and every agent row go. Live shells stay, as Claude Code keeps
+	 * background tasks running and listed after /clear: the Run section shows them, task_stop finds them and they count
+	 * toward MAX_LIVE. Their finish reaches the session active at that moment. A shell with a process that is already
+	 * stopping goes too (monitor stops its watches on the switch): stopRun's staged signals end it without the record.
+	 * One without a process (an MCP call) stays: a stop request reaches nothing, so it is still live.
+	 */
 	resetSession(): void {
-		this.shells.clear();
+		for (const [id, r] of this.shells)
+			if (r.state !== "running" || (r.stopRequested && r.pid !== undefined)) this.shells.delete(id);
 		for (const b of allBackgroundRuns()) this.dismissed.add(b.id);
 		for (const f of this.fleetLanes(this.now())) this.dismissed.add(f.id);
 		this.awaitedAgents.clear();

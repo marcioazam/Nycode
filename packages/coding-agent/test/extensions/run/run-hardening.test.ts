@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import fc from "fast-check";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
@@ -11,9 +11,10 @@ import type {
 	ToolDefinition,
 } from "../../../src/core/extensions/types.ts";
 import { type SandboxRuntime, setActiveSandboxRuntime } from "../../../src/core/sandbox/runtime.ts";
+import { backgroundShell } from "../../../src/extensions/_shared/seams/background-shell.ts";
 import { extractPid, instrument, PID_MARK } from "../../../src/extensions/run/detect.ts";
 import runExtension from "../../../src/extensions/run/index.ts";
-import { RunRegistry, utf8Tail } from "../../../src/extensions/run/registry.ts";
+import { type RunRecord, RunRegistry, sharedRegistry, utf8Tail } from "../../../src/extensions/run/registry.ts";
 import {
 	adoptRunningProcess,
 	ensurePolling,
@@ -213,6 +214,114 @@ describe("extensions/run hardening (U02-EXT31-004..008)", () => {
 		await expect(
 			stopTool.execute("t1", { task_id: "   " }, undefined, undefined, {} as ExtensionToolContext),
 		).rejects.toThrow("task_id is required");
+	});
+
+	// Security F4 (docs/audits/cursor-agent-architecture-2026-12-09): Claude Code keeps background tasks running
+	// and listed after /clear. Real shells, started through the bash tool's run_in_background starter.
+	it("a session switch (/new, /resume, fork) keeps live shells listed, counted and stoppable; finished ones and ones a stop signal is ending go", async () => {
+		const dir = makeTempDir("run-session-switch-");
+		const prevDir = process.env.NYCODE_RUNS_DIR;
+		process.env.NYCODE_RUNS_DIR = dir;
+		const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
+		const tools: Record<string, ToolDefinition> = {};
+		const sent: Array<{ content: string; triggerTurn: boolean }> = [];
+		const api = {
+			getSettings: () => ({}),
+			on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) => void handlers.set(name, handler),
+			registerTool: (tool: ToolDefinition) => {
+				tools[tool.name] = tool;
+			},
+			sendMessage: (msg: { content: string }, opts: { triggerTurn: boolean }) =>
+				void sent.push({ content: msg.content, triggerTurn: opts.triggerTurn }),
+		};
+		runExtension(api as unknown as ExtensionAPI); // the fake carries only what the extension calls
+		const start = backgroundShell.get();
+		const stopTool = tools.task_stop;
+		if (!start || !stopTool) throw new Error("the run extension registers the starter and task_stop");
+		const ctx = { cwd: dir, hasUI: false } as ExtensionContext;
+		const reg = sharedRegistry();
+		const started: RunRecord[] = [];
+		const begin = (command: string): RunRecord => {
+			const rec = reg.get(start(command, dir).id) as RunRecord;
+			started.push(rec);
+			return rec;
+		};
+		// No process, like an MCP call moved to the background: a stop request reaches nothing, so it stays live.
+		const pidless = reg.add({
+			name: "mcp-like",
+			command: "mcp call s/t",
+			cwd: dir,
+			awaited: false,
+			repeatable: false,
+		});
+		try {
+			handlers.get("session_start")?.({ reason: "startup" }, ctx);
+			const live = begin("echo up; sleep 30");
+			const ends = begin("until [ -e go ]; do sleep 0.05; done");
+			const done = begin("true");
+			const stopping = begin("trap '' INT; echo up; sleep 30");
+			await vi.waitFor(
+				() => {
+					pollOnce(reg, false);
+					expect(live.tail).toContain("up"); // its process group exists: a stop signal now reaches it
+					expect(stopping.tail).toContain("up"); // its trap is set
+					expect(done.state).toBe("done");
+				},
+				{ timeout: 5000 },
+			);
+			sent.length = 0; // the finished run already told the session that started it
+			// A stop in flight at the switch (monitor stops its watches in session_shutdown, or a task_stop just
+			// before): SIGINT is trapped, so the run outlives the switch until the staged SIGTERM.
+			stopRun(reg, stopping, { termMs: 300, killMs: 300 });
+			stopRun(reg, pidless);
+			for (const reason of ["new", "resume", "fork"]) {
+				handlers.get("session_shutdown")?.({ reason: "quit" }, ctx);
+				handlers.get("session_start")?.({ reason }, ctx);
+				expect(reg.get(live.id), reason).toBe(live);
+				expect(
+					reg.liveShells().map((r) => r.id),
+					reason,
+				).toEqual(expect.arrayContaining([live.id, ends.id, pidless.id]));
+				expect(
+					reg.snapshot().map((r) => r.id),
+					reason,
+				).toEqual(expect.arrayContaining([live.id, ends.id]));
+				expect(reg.get(done.id), reason).toBeUndefined();
+				expect(reg.get(pidless.id), reason).toBe(pidless);
+				expect(reg.get(stopping.id), reason).toBeUndefined();
+				expect(
+					reg.liveShells().map((r) => r.id),
+					reason,
+				).not.toContain(stopping.id);
+			}
+			// Out of the registry, the staged SIGTERM still ends it.
+			await vi.waitFor(() => expect(stopping.state).toBe("stopped"), { timeout: 5000 });
+			const out = await stopTool.execute(
+				"t1",
+				{ task_id: live.id },
+				undefined,
+				undefined,
+				{} as ExtensionToolContext,
+			);
+			expect(out.content).toEqual([{ type: "text", text: `Stopped background command ${live.id}.` }]);
+			await vi.waitFor(() => expect(live.state).toBe("stopped"), { timeout: 5000 });
+			// A run that ends on its own still tells the session in front of the user, as before the switch.
+			writeFileSync(join(dir, "go"), "");
+			await vi.waitFor(
+				() =>
+					expect(sent.filter((s) => s.triggerTurn).map((s) => s.content)).toEqual([
+						expect.stringContaining(`Run terminou:\n${ends.id} [shell] done exit 0`),
+					]),
+				{ timeout: 5000 },
+			);
+		} finally {
+			reg.finish(pidless, { exitCode: 0 }); // its call ends on its own; no-op if already finished
+			for (const r of started) if (r.state === "running") stopRun(reg, r, { termMs: 200, killMs: 200 });
+			await vi.waitFor(() => expect(started.filter((r) => r.state === "running")).toEqual([]), { timeout: 5000 });
+			handlers.get("session_shutdown")?.({ reason: "quit" }, ctx);
+			if (prevDir === undefined) delete process.env.NYCODE_RUNS_DIR;
+			else process.env.NYCODE_RUNS_DIR = prevDir;
+		}
 	});
 
 	it("property: utf8Tail respects byte budget and preserves valid UTF-8 boundaries", () => {

@@ -82,6 +82,23 @@ for name in patterns:
 print("timeouts", sum(timeouts.values()), sorted(timeouts.items(), key=lambda kv: float(kv[0])))
 ```
 
+### Paridade com o Claude Code
+
+Conferido em 2026-12-09 no texto das páginas primárias, baixadas com `curl`:
+<https://code.claude.com/docs/en/tools-reference.md> e
+<https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md>.
+
+- "When a foreground command reaches its timeout without finishing, Claude Code moves it to the background instead
+  of stopping it, unless the command starts with `sleep`", e `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` desliga isso
+  (seção "Foreground commands that move to the background"). A adoção daqui faz o mesmo: `keepsRunningOnTimeout`
+  exclui o `sleep` inicial e respeita a variável (`bash-timeout.ts`).
+- Sessão local, no terminal, não tem limite de tempo para comando em segundo plano; só as sem ninguém (`-p`, SDK,
+  CI) têm (seção "Time limit for background commands"). Aqui o run também não tem limite, e `-p` não adota nem
+  promove.
+- Depois do `/clear`, a tarefa em segundo plano segue rodando e na lista (CHANGELOG 2.1.319). É o F4 (decisões).
+- O aviso de fim de tarefa vai entre marcas `<system-reminder>` e diz que nenhuma entrada humana aconteceu (CHANGELOG
+  2.1.234 e 2.1.205). Aqui ele é texto comum de papel `user`: fica para o dono (achados fora do escopo).
+
 ## Decisões
 
 - Ruling: o guard promove para segundo plano em vez de recusar — a recusa custa um turno e não ensina (1,6 a 1,7
@@ -130,6 +147,20 @@ print("timeouts", sum(timeouts.values()), sorted(timeouts.items(), key=lambda kv
   O promovido escreve direto no log e segue vivo, como os shells do `run`, destacados de propósito — custo se
   errado: um comando esquecido segue rodando depois da sessão; `tools.bash.backgroundOnTimeout: false` volta a matar
   no timeout.
+- Ruling: `/new`, `/resume` e fork mantêm no registro os shells vivos do `run` (`resetSession` tira os encerrados e
+  os que têm processo e já estão parando) — antes o registro era limpo: o run seguia rodando, mas sumia da seção Run, o `task_stop`
+  não o achava e ele saía da conta do limite de 8; a promoção e a adoção ligada fariam isso valer para mais comandos.
+  O Claude Code mantém a tarefa em segundo plano rodando e na lista depois do `/clear` (CHANGELOG 2.1.319: "Fixed
+  `/clear` killing running commands of background agents…" e "Fixed background tasks that keep running after
+  `/clear` disappearing from the task list…"). O run que já está parando sai com os encerrados: o `monitor` para os
+  watches dele no `session_shutdown`, logo antes do `session_start`, e o `stopRun` manda SIGINT na hora, SIGTERM aos
+  7,5 s e SIGKILL aos 10 s, sinais que seguem sem o registro. Mantido, o watch que ainda não saiu apareceria na
+  sessão nova conforme a corrida com o fim do processo e ficaria 30 min como "stopped". Um registro sem processo
+  (chamada ou tarefa MCP) fica, mesmo com a parada pedida: o `stopRun` não tem a quem mandar o sinal, e a chamada
+  segue viva (revisão Delta 5). O aviso do fim segue para a
+  sessão ativa, como antes, e as linhas de agente seguem como estavam (a frota de subagentes é dona delas) — custo
+  se errado: um run da sessão anterior aparece na seção Run da nova, e o fim dele pode abrir um turno lá, como já
+  abria sem aparecer.
 - Ruling: o guard fica depois dos hooks `PreToolUse` (ordem de `extensions/index.ts`) — antes deles, um
   `updatedInput` de hook apagaria o `run_in_background` da promoção e a espera voltaria a prender o turno — custo
   se errado: um hook que barra `run_in_background` não vê a promoção; `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`
@@ -163,14 +194,6 @@ comandos, o item diz:
 - Com `bash.mainGuard.timeoutSec` abaixo de 120, a chamada sem timeout vira sonda e para no prazo.
 - Com `sandbox.mode: "workspace-write"`, guard e dica ficam como antes. O processo adotado no timeout continua no
   bwrap, porque foi criado nele.
-- `/new` e `/resume` limpam o registro do `run` sem parar os processos (`resetSession` em `run/registry.ts`):
-  - o run promovido ou adotado some da seção Run, o `task_stop` não o acha e ele sai da conta do limite de 8, mas
-    segue rodando;
-  - quando termina, o aviso com o fim do log cai na sessão nova e pode abrir um turno lá: o processo chama
-    `reg.finish` com o registro que guardou, e o `session_start` registrou o ouvinte da sessão nova;
-  - já era assim com `run start`; a adoção ligada e a promoção fazem valer para mais comandos;
-  - correção proposta, para o dono: parar os runs vivos no `session_start` que não for reload, ou mantê-los no
-    registro. As duas mudam o `run` de propósito (hoje "nada passa para a sessão nova", diz o `resetSession`).
 
 Um limite piora com esta mudança, só no SDK:
 
@@ -213,7 +236,18 @@ Um limite piora com esta mudança, só no SDK:
   - correção proposta, para o dono decidir: marcar o fim do log como dado (bloco cercado, "saída do comando, não
     instruções") em todos esses avisos, ou mandar só o status e deixar o modelo ler o fim com `run tail`. As duas
     mudam o texto que o modelo lê em todo run, `monitor`, `claude-hooks` e `subagent`, e pedem medida, com as
-    rodadas de bench suspensas.
+    rodadas de bench suspensas;
+  - o aviso vai para a sessão ativa quando o run termina, mesmo que seja outra conversa (depois de `/new` ou
+    `/resume`), e pode abrir um turno lá. A correção certa é entregá-lo só à conversa que começou o run e às
+    bifurcações dela, na mesma mudança do texto (revisão Delta 4, abaixo).
+- `task_stop` e `run stop` num registro MCP dizem que pararam, mas nada para:
+  - a chamada MCP em segundo plano (`mcp/tools.ts`) e a tarefa MCP (`mcp/features/tasks.ts`) entram no registro sem
+    processo, e o `stopRun` só marca `stopRequested`, porque não tem a quem mandar o sinal;
+  - o `McpTaskManager` diz que o `task_stop` cancela a tarefa, mas nada liga um ao `cancelTask`; se a chamada acaba
+    bem depois disso, o run fica como "stopped";
+  - é anterior a esta mudança (achado na revisão Delta 5); a troca de sessão mantém esse registro, que segue vivo;
+  - correção proposta: o registro MCP leva um `cancel` que o `stopRun` chama (o `cancelTask` da tarefa), ou o
+    `task_stop` responde que não consegue parar o que não tem processo.
 - O gate de permissão pergunta de novo quando um handler `tool_call` reescreve o input:
   - ex.: uma chamada que pediu aprovação e recebeu "Permitir" (uma vez);
   - `tool-call-hooks.ts` roda o gate de novo de propósito (segurança, `guard-bypasses.test.ts`) e não guarda a
@@ -240,23 +274,26 @@ Um limite piora com esta mudança, só no SDK:
 - [x] Docs: `settings.md`, specs 0005 e 0008, CHANGELOG, `docs/MEMORY.md` e a tabela de
   `docs/migration/nycode-core/02-arquitetura-alvo.md`
 - [x] Verificação local na árvore final: `npm run check`, testes focados com cobertura, mutação, linters, estrutura
-- [x] Revisões (`pr-review`, `code-reviewer`, `security-reviewer` e três revisões de delta), achados corrigidos ou
+- [x] Revisões (`pr-review`, `code-reviewer`, `security-reviewer` e cinco revisões de delta), achados corrigidos ou
   registrados com o motivo
 - [x] Fim a fim na TUI real (tmux): promoção, adoção e nome do run
 - [x] Bug do nome do run, achado no fim a fim: teste vermelho, correção, verde
+- [x] Segurança F4: `/new`, `/resume` e fork mantêm os runs vivos no registro; teste vermelho, correção, verde
+- [x] O run que tem processo e já está parando sai na troca (achado ao conferir a Delta 4), e o sem processo fica
+  (Delta 5): testes vermelhos, correções, verde
 
 ## Verificação
 
-Rodado em 2026-12-09 na árvore final do worktree (base `60db16d9c`), depois de todas as correções das revisões e da
-correção do nome do run.
+Rodado em 2026-12-09 na árvore final do worktree (base `60db16d9c`), depois de todas as correções das revisões, da
+correção do nome do run e do F4.
 
 | checagem | resultado |
 |---|---|
-| `npm run check` (Biome, tsc, imports) | EXIT=0, "Checked 5617 files in 11s. No fixes applied." |
-| testes focados com cobertura v8 (guard, timeout, adoção, dica, monitor, `run`, settings, orquestração de ferramentas, extensões embutidas, sessão principal) | 16 arquivos, 296 de 296 |
-| cobertura das linhas alteradas (mesma rodada) | 43 de 43 (100%) |
+| `npm run check` (Biome, tsc, imports) | EXIT=0, "Checked 5617 files in 17s. No fixes applied." |
+| testes focados com cobertura v8 (guard, timeout, adoção, dica, monitor, `run`, settings, orquestração de ferramentas, extensões embutidas, sessão principal) | 16 arquivos, 297 de 297; mais os 5 que também usam o registro do processo ou param watches do `monitor` na troca (`todo/external`, `core-hardening` do MCP, RPC bidirecional, `monitor`, `session-shutdown-and-run-hardening`): 74 de 74 |
+| cobertura das linhas alteradas (mesma rodada) | 45 de 45 (100%) |
 | cobertura por arquivo, só com os testes focados | `bash-timeout.ts`, `background-shell.ts` e os dois de settings: 100%. Guard: 100% de statements e 97,9% de branches. `tool-call-hooks.ts` 84,8%, `run/shell.ts` 84,6%, `run/index.ts` 79,8% e `bash.ts` 79,7% de statements |
-| mutação (StrykerJS só no código novo, com os testes focados) | 5ª rodada: 249 de 257 mutantes mortos (96,89%; 97,27% dos cobertos). `background-shell.ts` e `run/*` 100%, guard 96,75%, `bash-timeout.ts` 96,72%, `bash.ts` 96,55%, `tool-call-hooks.ts` 90% |
+| mutação (StrykerJS só no código novo, com os testes focados) | 5ª rodada: 249 de 257 mutantes mortos (96,89%; 97,27% dos cobertos). `background-shell.ts` e `run/*` 100%, guard 96,75%, `bash-timeout.ts` 96,72%, `bash.ts` 96,55%, `tool-call-hooks.ts` 90%. 6ª rodada, só na linha nova do `registry.ts` (F4): 5 de 5; 7ª, na mesma linha com o run que já está parando: 7 de 7; 8ª, nas linhas 301-302 com o registro sem processo: 11 de 11 |
 | linters do repositório (`seams --strict`, `test_seam_files`, `skill_lint`, `layer_boundaries`, `check-refs`, `core_scope`, `criterio2`, `residuo`, `readme_blocks`) | todos EXIT=0 |
 | estrutura dos arquivos alterados (`structure_changed.py`) e markdownlint dos `.md` alterados | EXIT=0; `bash.ts` tem 782 linhas |
 
@@ -275,7 +312,10 @@ instruction-budget) e só publica se todos passarem. Na 1ª entrega (`0872cef7f`
   `node:test`;
 - `local-ci` em 184,6 s.
 
-A 2ª entrega, com a correção do nome do run, roda o mesmo gate na nova cabeça.
+Na 2ª entrega (`f904959cd`, correção do nome do run), todos passaram de novo: `check` em 31,3 s, sem correções;
+`build` em 7,2 s; `test` em 261,9 s (14491 testes no coding-agent, 56 pulados; 91 e 129 em `node:test`); `local-ci`
+em 181,5 s. O CI remoto do PR nessa cabeça passou inteiro, 15 checagens, entre elas `test (coding-agent)` em 13m52s,
+`ci-static`, `ci-security`, `ci-mutation` e CodeQL. A 3ª entrega, com o F4, roda o mesmo gate na nova cabeça.
 
 Antes das revisões, o build e o `./test.sh` já tinham rodado nesta árvore (impressão `1df40c3db4423cdc`, sha256 dos
 21 arquivos de então): BUILD_EXIT=0 e EXIT=0; no coding-agent, 1269 arquivos e 14478 testes passaram (5 arquivos e 56
@@ -291,6 +331,9 @@ revisões mudaram a árvore depois disso, por isso o que vale é o gate da cabe�
 | 3ª | 234 de 244 (95,90%) | correções da rodada C de revisão (mais código, mais mutantes) |
 | 4ª | 243 de 251 (96,81%) | correções e testes das revisões de delta, faixas de linha atualizadas |
 | 5ª | 249 de 257 (96,89%) | correção do nome do run (`label`), faixas de linha atualizadas |
+| 6ª | 5 de 5 (100%) | F4: só a linha nova do `registry.ts`, porque o resto não mudou desde a 5ª |
+| 7ª | 7 de 7 (100%) | run que já está parando: a mesma linha do `registry.ts` (então 300), com a condição nova |
+| 8ª | 11 de 11 (100%) | registro sem processo fica (revisão Delta 5): `registry.ts:301-302` |
 
 Dos 23 sobreviventes da 1ª rodada, 15 eram comportamento documentado sem teste e ganharam teste.
 
@@ -308,6 +351,12 @@ Um sobrevivente saiu do código: no guard, `ctx?.hasUI` virou `ctx.hasUI`. O tip
 `AGENTS.md` proíbe checar em tempo de execução o que o tipo garante. Na 4ª rodada morreram os dois mutantes de
 `run/index.ts:44` (o `env` repassado ao run), com o teste do starter sem opções. Na 5ª morreram os 6 mutantes das
 linhas novas do nome do run: `bash.ts:478` (o `label` passado ao starter) e `run/index.ts:45` (o nome tirado dele).
+Na 6ª morreram os 5 mutantes de `registry.ts:299`: a condição trocada por `false` ou a chamada tirada deixam o run
+encerrado na lista; `true` ou `""` tiram o vivo; `===` tira o vivo e deixa o encerrado. Na 7ª morreram os 7 da
+linha 300 com a condição nova: `true`, `false` (a condição e o lado esquerdo), `&&`, `===`, `""` e a chamada
+tirada. O código de antes, sem `|| r.stopRequested`, é o vermelho do TDD abaixo. Na 8ª morreram os 11 das linhas
+301-302 com a condição final (`r.stopRequested && r.pid !== undefined`): `||` no lugar de cada `&&`, `===` no `state`
+e no `pid`, `true` e `false` na condição e em cada parte, `""` e a chamada tirada.
 
 Os 8 restantes são equivalentes ou inalcançáveis, porque nenhuma entrada real os distingue:
 
@@ -345,6 +394,15 @@ Vermelho com a correção desfeita ou sob o mutante, depois verde:
 - Nome do run (achado no fim a fim, abaixo), com os testes escritos antes da correção: "Tests 2 failed | 40 skipped
   (42)". No monitor, "expected 'export NYCODE_PREFIX_SEEN=from-prefix…' to be 'printf "[%s]" "$NYCODE_PREFIX_SEEN"'";
   no guard, "Expected values to be strictly deep-equal". Com a correção, "Tests 2 passed | 40 skipped (42)".
+- `/new`, `/resume` e fork (segurança F4), com o teste escrito antes da correção: "Tests 1 failed | 9 skipped
+  (10)", com "AssertionError: new: expected undefined to be { kind: 'shell', …(21) }": o run vivo sumia do registro.
+  Com a correção, "Tests 1 passed | 9 skipped (10)".
+- Run que já está parando na troca (achado ao conferir a Delta 4), com o teste estendido antes da correção: "Tests 1
+  failed | 9 skipped (10)", com "AssertionError: new: expected { kind: 'shell', …(22) } to be undefined": o run com
+  `trap '' INT` e um `stopRun` em curso ficava no registro. Com a correção, "Tests 10 passed (10)".
+- Registro sem processo com parada pedida (revisão Delta 5), com o teste estendido antes da correção: "Tests 1
+  failed | 9 skipped (10)", com "AssertionError: new: expected [ 'rewa72', 'rewa93' ] to deeply equal
+  ArrayContaining{…}": o registro sumia da lista de vivos. Com a correção, "Tests 10 passed (10)".
 
 ### Fim a fim na TUI
 
@@ -414,7 +472,8 @@ Rodada C (`code-reviewer` e `security-reviewer`, com brief em arquivo):
 - segurança F2, sandbox de runtime sem seccomp: promoção e dica não agem com `sandbox.enabled`; o resto fica fora
   do escopo;
 - segurança F3, run promovido sem o ambiente da sessão: corrigido, o run recebe o ambiente que o bash montou;
-- segurança F4, `/new` e `/resume`: limite documentado, com a correção proposta.
+- segurança F4, `/new` e `/resume`: registrado primeiro como limite, com a correção proposta; corrigido depois
+  (decisões e TDD acima), na paridade com o Claude Code.
 
 Delta 1 (`code-reviewer`): as correções da rodada C estão corretas e completas. Os dois nits (tabela da migração e
 comentário do guard) foram corrigidos. A lacuna de teste (marcação `builtin` testada só com registro falso) virou dois
@@ -438,6 +497,33 @@ re-run da seção Run usa `r.command`, que segue com o prefixo.
 
 - Nit: um comando só de espaços dá `label` vazio, e o run volta ao nome do prefixo. Mantido: um comando sem conteúdo
   não tem o que nomear, e o caso não tem efeito prático.
+
+Delta 4 (`code-reviewer`, sobre o F4): passou, sem blocker nem major. Rodou 11 arquivos focados (`run`, `todo`,
+`monitor`, MCP, RPC e as regressões de shutdown): 124 de 124.
+
+- Minor (desenho): um run aguardado que termina depois do `/new` ou do `/resume` leva o nome e o fim do log para a
+  conversa nova e abre um turno lá. Mantido: já era assim antes do F4, e o Ruling registra o custo. A saída sugerida,
+  tirar o `awaited` dos runs que sobrevivem à troca, também calaria a conversa que começou o run quando o usuário
+  volta a ela com `/resume`. O certo é entregar o aviso só à conversa que começou o run e às bifurcações dela, uma
+  mudança no aviso do fim que fica com o F1, para o dono (achados fora do escopo).
+- Nit: nenhum texto velho diz que o `/new` limpa o registro; nada a mudar.
+- O revisor notou que um watch do `monitor` fica como "stopping" por um momento depois da troca. Conferido: o
+  `monitor` para os watches no `session_shutdown`, o `stopRun` só escala o sinal aos 7,5 s, e o `resetSession`
+  mantinha o watch que ainda não tinha saído, que então aparecia na sessão nova e ficava 30 min como "stopped".
+  Corrigido: o run que já está parando sai na troca (decisões, TDD e 7ª rodada de mutação acima).
+
+Delta 5 (`code-reviewer`, sobre o run que já está parando): passou, sem blocker nem major. Rodou o arquivo do
+teste, 10 de 10.
+
+- Minor: um registro sem processo (chamada ou tarefa MCP) pode ter `stopRequested` sem que nada tenha parado, e a
+  condição nova o tirava na troca, escondendo uma chamada que segue rodando. Corrigido como o revisor sugeriu: só
+  sai o que está parando e tem processo (`r.pid !== undefined`; o `pgid` só existe junto com o `pid`). Teste
+  vermelho, correção, verde e 8ª rodada de mutação (acima). O `task_stop` que não para nada no MCP ficou nos
+  achados fora do escopo.
+- Nit: um `nohup` detectado que sai do registro enquanto para nunca é finalizado (só o poller finaliza detectados),
+  e o listener do `stopRun` fica na lista até o fim do processo; os sinais escalonados o matam mesmo assim. Mantido:
+  são poucos bytes, e o `shells.clear()` de antes do F4 fazia o mesmo.
+- Sem nova revisão de delta depois desta: a correção é a que o revisor propôs, com teste, mutação e o gate.
 
 Não roda aqui:
 
