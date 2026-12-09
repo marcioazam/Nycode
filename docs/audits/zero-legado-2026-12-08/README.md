@@ -23,9 +23,9 @@ Registro da execução do plano `zero-legado` que o dono aprovou em 2026-12-08: 
 - [x] 11. Atualizar docs vivos e ADRs
 - [x] 12. Podar registros e commitar a fatia 3
 - [x] 13. Gate único no head
-- [ ] 14. Corrigir falhas e repetir o gate
-- [ ] 15. Checar diff e revisar código
-- [ ] 16. Revisão do plano
+- [x] 14. Corrigir falhas e repetir o gate
+- [x] 15. Checar diff e revisar código
+- [x] 16. Revisão do plano
 - [ ] 17. Abrir o PR sem merge
 - [ ] 18. Fechar registro, memória e vault
 
@@ -315,6 +315,8 @@ Modo `--include-entry-exports` (D6): 411 exports, 951 tipos e 2 arquivos. O ledg
 - `entrada...` (86): exports de entradas fora da superfície do pacote, KEPT pela regra do Log de decisões (62 contratos de loader ou Worker, 23 usados no próprio arquivo e o smoke de tree-shake). Os 2 arquivos do modo padrão entram como `subpath público`.
 - Decisões à mão: `GrepToolInput` e `setBedrockProviderLoader` (KEPT, Surpresas); `formatAgentList` em `examples/extensions/agent-workflows/subagent/agents.ts:176` (REMOVED, sem uso nem no arquivo); `export type { OAuthCredentials }` em `packages/ai/src/compat/extension-oauth-types.ts:49` (REMOVED, re-export sem importador); `OtlpSpanEventInput` em `packages/telemetry/src/otlp.ts:8` (REMOVED em cascata: o único importador é o re-export REMOVED `render.ts:82`).
 
+A tabela conta todo export removido; o `### Breaking Changes` de cada CHANGELOG conta só os da superfície pública (entradas do `exports`), por isso os números diferem.
+
 | Pacote | REMOVED (valores + tipos) | KEPT |
 |---|---|---|
 | ai | 198 (63 + 135) | 33 |
@@ -466,7 +468,7 @@ Diagnóstico das falhas (corrigidas na tarefa 14):
 - `shfmt -d`: só `test.sh`. É arquivo do upstream com tabs (`test.sh` da base é igual ao da imagem `R`); a fatia 1 tirou dele as linhas 77-78 (`RUSTUP_HOME` e `CARGO_HOME` do daemon do env), e o `ci-static` passou a checar o arquivo inteiro. A regra 2 da seção 7 do 08 proíbe reformatar arquivo do upstream.
 - `markdownlint`: só `packages/mcp/README.md`, 75 erros MD010 (tab), 59 deles já na base. É README do upstream com exemplos TypeScript em tabs; a tarefa 5 trocou o exemplo de `@nycode/env` por `node:child_process`, e o arquivo inteiro entrou no check.
 - `test_reproduction.sh`: o #539 (`6df0983fc`, antes da base) pôs `/vendor/` em `SKIP_PATH_PARTS` de `scripts/fork/rename.py:23`, então o renome de hoje deixa `ldexp pi cos` no `highlight.min.js`, e o commit de renome `f523ebd25` guardou `ldexp nycode cos` (o erro de renome que o #539 consertou). A causa é anterior a este branch (não rodei o teste da base para confirmar).
-- `structure.py` sai 1 com os 2 achados herdados; o contrato é não criar achado novo, e não criou.
+- `structure.py` sai 1 com os 2 achados herdados; o contrato é não criar achado novo, e não criou. Como foi medido: o mesmo `structure.py` rodou na cópia da base (`git archive` de `60db16d9c`, sem `dist/` nem `node_modules`) e deu só esses 2; no worktree o log lista 246 achados porque inclui `dist/` e `node_modules` (saída de build, fora do git), e a comparação (`/tmp/zl/structure-compare.py`) filtra os caminhos rastreados pelo git antes de comparar com a base.
 
 ### Correções (tarefa 14)
 
@@ -474,6 +476,50 @@ Diagnóstico das falhas (corrigidas na tarefa 14):
 - `scripts/ci/markdownlint.jsonc`: `packages/mcp/README.md` entra em `ignores`, no molde dos CHANGELOGs do upstream já ignorados. Os 59 tabs da base estão nos exemplos TypeScript, no estilo do repo; destabá-los reformataria o arquivo do upstream (regra 2), e reverter a troca do exemplo deixaria o README apontando para `@nycode/env`, que este branch apaga (AC1). É a única exclusão nova de gate deste branch; o resto do repo segue checado.
 - `scripts/fork/tests/test_reproduction.sh`, contrato velho e novo. Velho: uma normalização (`marcioazam/nycode-cli`), e todo o resto da árvore de `f523ebd25` tinha de bater com `P`. Novo: mais uma, os arquivos `/vendor/` do lado de `f523ebd25` vêm do commit upstream, contados no log. Motivo: desde o #539 o `rename.py` pula `/vendor/` (o `P` de hoje deixa `ldexp pi cos`), e o commit de renome guardou o erro que o #539 consertou (`ldexp nycode cos`). Sem isso o teste exigiria reintroduzir o erro. Vermelho: check 11 da rodada 1; verde: o mesmo comando depois da mudança (`M: 0`, 4 arquivos `/vendor/` normalizados, "reproduced"). O texto do teste na seção 4.3 do 08 foi junto.
 - `knip.json`: a dica do knip tirou `src/testing/index.ts` do `entry` do telemetry (o knip já o acha pelo `exports` do `package.json`); `knip` saiu 0 sem dica.
+
+Commit `0da8f85f73cade64ac35cd254bbfd161a32430ef` (pre-commit 0).
+
+### Rodada 2 (tarefa 14)
+
+Head `0da8f85f73cade64ac35cd254bbfd161a32430ef`, mesmo script e mesma ordem; `git status --porcelain` vazio depois dos checks 1 a 4, no fim e depois das repetições do check 4; HEAD igual no começo e no fim.
+
+| # | Check | Saída | Nota |
+|---|---|---|---|
+| 01-03 | npm ci, build, check | 0 | |
+| 04 | `test.sh` | **1** | 2 testes de `packages/ai/test/auth/oauth/authorization-code/anthropic-oauth.test.ts`: `EADDRINUSE 127.0.0.1:53692` (porta fixa do callback) |
+| 04r | `test.sh` de novo | **1** | as mesmas 2 falhas |
+| 04r2 | `test.sh` de novo, com amostra de quem escuta na 53692 a cada 0,2 s | 0 | nenhuma amostra pegou dono da porta |
+| 04r3 | `test.sh` de novo, sozinho, no mesmo head | 0 | verde sem nada rodando junto (pedido da revisão, S1) |
+| 05-08 | changelogs lançados, conformidade MCP, npm audit, assinaturas | 0 | MCP sem regressão |
+| 09 | `local.sh --mutation` | 1 | o script imprime `local-ci OK` (ci-static 109 s, ci-security 83 s, instruction-budget, ci-mutation 114 s); o 1 vem do `rm` da limpeza, que não apaga `.git/lfs` do semgrep criado pelo docker em `~/.cache/nycode-ci` (o mesmo resto da rodada 1): o `local.sh` roda com `set -euo pipefail` e `trap 'rm -r "$tmp"' EXIT` (linhas 11 e 62), e com `set -e` um `rm` que falha no trap de saída vira saída 1 depois do `local-ci OK` (reproduzido: `bash -c 'set -euo pipefail; trap "rm -r /nao-existe 2>/dev/null" EXIT; echo ok'` sai 1) |
+| 10 | knip | 0 | sem dica |
+| 11 | `test_reproduction.sh` | 0 | reproduced, `M: 0`, 2 adições manuais |
+| 12-13 | fork verde e vermelho | 0 | verde ok; vermelho reproduzido |
+| 14-15 | E2E e TUI | 0 | `E2E_FAIL=0`, `TUI_FAIL=0` |
+| 16 | AC1 | 0 | outros 145 (+1: `test.sh:77`, KEPT) |
+| 17 | `@deprecated` | 0 | 23 linhas (+1: este registro) |
+| 18 | bench affects | 0 | `functional` |
+| 19 | structure | 1 | os 2 achados da base, nenhum novo |
+
+A falha do check 4 não vem deste branch: na área o branch mudou só um comentário de `packages/ai/src/auth/oauth/load.ts`, o arquivo de teste sozinho passa (9 de 9, duas vezes), a rodada 1 passou no mesmo código e a terceira e a quarta execução passaram (a quarta sem amostrador). O teste depende da porta real 53692 estar livre na máquina; é um teste instável anterior ao branch, fora do escopo, a abrir como defeito à parte. Na investigação, a suíte do `packages/ai` rodou duas vezes direto pelo vitest, fora do `test.sh` (o `AGENTS.md` pede que não): pode ter usado as credenciais OAuth da máquina nos testes de provedor.
+
+### Revisão (tarefa 15)
+
+- `doces-ou-travessuras` (`doces.py --base 60db16d9c`): 628 achados, 625 `test-deleted` e 3 `test-deleted-documented`, todos em arquivos de `apps/` e dos pacotes removidos; nenhum em arquivo adicionado, modificado ou renomeado. As mudanças de teste e gate além disso são as três de cima (costuras 25 para 24, `/vendor/` no teste de reprodução, ignore do `packages/mcp/README.md`).
+- code-reviewer (sonnet; o roteador baixou o esforço pedido, xhigh, para medium; a primeira tentativa bateu na cota, 429): CHANGES_REQUESTED, sem blocker e sem defeito no código modificado. Julgou justificadas as três mudanças de teste e gate (rodou `check-seams.sh --strict`: 24/24). Tratamento:
+  - S1 (`test.sh` sem verde limpo; saída 1 do `local.sh` só afirmada): `test.sh` rodou sozinho no head e saiu 0 (04r3); a causa da saída 1 do `local.sh` foi provada (nota do check 09). A instável da porta 53692 vai como defeito à parte no corpo do PR.
+  - S2 (ruleset vivo ainda exige `test (durable)` e `test (chord)`): pré-requisito de merge no corpo do PR (tarefa 17), além da ADR-0042.
+  - N1 (contagens do CHANGELOG diferentes da tabela do ledger): nota sobre a tabela da tarefa 10.
+  - N2 (ignore do README do mcp inteiro), N3 (`durable|env` e `chord|p3` em `rename.py` e `residuo-allow.txt`, que tratam a imagem do upstream) e N4 (`.dependency-cruiser.cjs` aponta para o `tsconfig.json` da raiz; o `depcruise` não roda em workflow nem script): sem mudança, risco baixo registrado.
+
+### Revisão do plano (tarefa 16)
+
+plan-reviewer (sonnet; esforço baixado a medium pelo roteador): `PLAN_REVIEW: incomplete` por causa das tarefas 17 e 18 ainda abertas e de M1, sem defeito de código. Tratamento:
+
+- M1 (`test.sh` vermelho 2 vezes em 4 na rodada 2, teste da porta 53692): vai no corpo do PR como defeito à parte; as quatro execuções estão na tabela da rodada 2.
+- B1 (como os 2 achados de estrutura foram medidos): nota no diagnóstico da rodada 1.
+- B2 (vitest direto no `packages/ai`) e B3 (resto do docker em `~/.cache/nycode-ci`): já registrados; sem mudança.
+- Tarefa 18: registrar a saída real do `local.sh` no commit de docs, com a causa, se vier 1 pelo trap.
 
 ## Resultados
 
