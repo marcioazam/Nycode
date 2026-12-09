@@ -263,13 +263,15 @@ describe("McpClient", () => {
 		await client.close();
 	});
 
-	it("arms no timer when timeoutMs is Infinity", async () => {
+	it("arms no timer when timeoutMs is not positive and finite", async () => {
 		vi.useFakeTimers();
 		const { client, server } = await connect();
 		server.setHandler("tools/call", () => new Promise(() => {}));
-		const call = track(client.callTool("forever", {}, { timeoutMs: Number.POSITIVE_INFINITY }));
-		await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
-		expect(call.settled).toBe(false);
+		for (const timeoutMs of [Number.POSITIVE_INFINITY, 0, -1]) {
+			const call = track(client.callTool("forever", {}, { timeoutMs }));
+			await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
+			expect(call.settled).toBe(false);
+		}
 		await client.close();
 	});
 
