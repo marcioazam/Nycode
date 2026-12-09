@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+	createMcpResultSchema,
 	DEFAULT_MAX_LIST_ITEMS,
 	JSON_RPC_ERROR_CODES,
 	LATEST_PROTOCOL_VERSION,
@@ -7,7 +8,9 @@ import {
 	McpClient,
 	McpError,
 	McpTimeoutError,
+	normalizeMcpInputSchema,
 } from "../../src/index.ts";
+import { isTool } from "../../src/server-result-validation.ts";
 
 import { createServer, type TestServer } from "./test-server.ts";
 
@@ -42,6 +45,13 @@ function track(promise: Promise<unknown>): { settled: boolean; value: unknown } 
 	};
 	void promise.then(settle, settle);
 	return state;
+}
+
+/** `k` object layers around a string schema: `2k + 1` levels, one more as a property of a tool. */
+function nestSchema(k: number): Record<string, unknown> {
+	let schema: Record<string, unknown> = { type: "string" };
+	for (let layer = 0; layer < k; layer++) schema = { type: "object", properties: { a: schema } };
+	return schema;
 }
 
 afterEach(() => {
@@ -103,6 +113,27 @@ describe("McpClient", () => {
 				annotations: { readOnlyHint: true },
 			},
 		]);
+		await client.close();
+	});
+
+	it("rejects tools/list entries nested deeper than 128 levels without recursing", async () => {
+		const { client, server } = await connect();
+		const tool = (k: number) => ({ name: `deep_${k}`, inputSchema: nestSchema(k), outputSchema: nestSchema(k) });
+		server.setHandler("tools/list", () => ({ tools: [tool(100)] }));
+		await expect(client.listTools()).rejects.toMatchObject({
+			name: "McpError",
+			code: JSON_RPC_ERROR_CODES.invalidRequest,
+			message: 'MCP tool "deep_100" nests deeper than 128 levels',
+		});
+		// Far deeper than a recursive walk survives.
+		expect(() => isTool(tool(5_000))).toThrow(McpError);
+
+		// 63 layers: the tool nests exactly 128 levels, which the schema consumers still handle.
+		const edge = tool(63);
+		server.setHandler("tools/list", () => ({ tools: [edge] }));
+		expect(await client.listTools()).toEqual([edge]);
+		expect(() => normalizeMcpInputSchema(edge.inputSchema)).not.toThrow();
+		expect(() => createMcpResultSchema(edge.outputSchema)).not.toThrow();
 		await client.close();
 	});
 

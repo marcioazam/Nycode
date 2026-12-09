@@ -18,6 +18,9 @@ const MAX_MCP_META_BYTES = 1024 * 1024;
 const MAX_MCP_TEXT_META_BYTES = 64 * 1024;
 const MAX_MCP_TOTAL_TEXT_CHARS = 500_000;
 const MAX_CURSOR_BYTES = 64 * 1024;
+// Tool schemas reach recursive walkers (input normalization, result schemas, `JSON.stringify`), so a deeper
+// entry would overflow the stack; MCP 2026-07-28 (JSON Schema Usage) asks for a bound such as a maximum depth.
+const MAX_TOOL_DEPTH = 128;
 
 export function validateInitializeResult(value: unknown): InitializeResult {
 	if (
@@ -64,8 +67,23 @@ export const isTool = (tool: Record<string, unknown>) => {
 	if (isReservedMcpName(tool.name)) {
 		throw invalid(`Reserved MCP tool name "${tool.name}" is not allowed`);
 	}
+	if (nestsDeeperThan(tool, MAX_TOOL_DEPTH)) {
+		throw invalid(`MCP tool "${tool.name}" nests deeper than ${MAX_TOOL_DEPTH} levels`);
+	}
 	return true;
 };
+
+/** Whether objects and arrays in `value` nest deeper than `max` levels, `value` being level 1. Iterative. */
+function nestsDeeperThan(value: unknown, max: number): boolean {
+	const stack: [unknown, number][] = [[value, 1]];
+	for (let next = stack.pop(); next; next = stack.pop()) {
+		const [node, level] = next;
+		if (typeof node !== "object" || node === null) continue;
+		if (level > max) return true;
+		for (const child of Object.values(node)) stack.push([child, level + 1]);
+	}
+	return false;
+}
 // `name` is required by the spec, but some servers omit it; the URI stands in.
 export const isResource = (resource: Record<string, unknown>) =>
 	typeof resource.uri === "string" && (resource.name === undefined || typeof resource.name === "string");

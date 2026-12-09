@@ -9,7 +9,7 @@ A execução roda no worktree `fix/mcp-soteiros-2026-12-09`, criado de `origin/m
 - [x] 1. Worktree, dependências e registro da auditoria
 - [x] 2. Limitar atrasos de timer a 2^31-1 ms (F-B)
 - [x] 3. Teto total do pedido apesar do progresso (F-A)
-- [ ] 4. Limitar profundidade em tools/list (F-E)
+- [x] 4. Limitar profundidade em tools/list (F-E)
 - [ ] 5. StdioMcpServer: cancelamento e linha longa
 - [ ] 6. Ignorar `resource_metadata` fora de http(s)
 - [ ] 7. Testes das recusas de PKCE (F-C)
@@ -103,6 +103,8 @@ Itens que só entram no relatório (D2), por serem do repositório, regidos por 
 ## Surpresas
 
 - As 5 lanes de auditoria (Gemini) e a revisão P7 do plano não rodaram: a cota da Antigravity esgotou todas as variantes (neon high e medium, hydrogen high, carbon high) até 2026-12-09 23:03 UTC. A regra do dono proíbe subagente Claude, então a sessão principal fez a auditoria e a auto-revisão do plano.
+- Sonda do F-E (tarefa 4, `node` 24 com os fontes `.ts`): um schema de 20 000 camadas `{ type: "object", properties: { a: … } }` tem 740 017 bytes, abaixo do teto de 16 MiB por mensagem, e o `JSON.parse` o aceita. O `normalizeMcpInputSchema`, o `createMcpResultSchema` e o próprio `JSON.stringify` lançam `RangeError: Maximum call stack size exceeded`. O achado fica em média.
+- A spec 2026-07-28 (`basic/index`, Composition-Keyword Resource Use) pede "reasonable bounds, such as a maximum schema depth" sem número; o 128 é escolha deste trabalho (A3).
 
 ## Log de decisões
 
