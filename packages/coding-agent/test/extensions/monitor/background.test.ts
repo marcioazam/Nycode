@@ -144,6 +144,27 @@ describe("bash run_in_background", () => {
 			backgroundShellAdopt.set(undefined);
 		}
 	});
+
+	// The session runs every command after its prefix (shellCommandPrefix, longer than a run's 80-character name). The
+	// run is named after the command the model asked for, as an adopted run is, so the Run section tells runs apart.
+	it("names the run after the requested command, not the prefix the bash tool runs first", async () => {
+		loadRunExtension();
+		try {
+			const bash = createBashToolDefinition(dir, { commandPrefix: "export NYCODE_PREFIX_SEEN=from-prefix" });
+			const command = 'printf "[%s]" "$NYCODE_PREFIX_SEEN"';
+			const result = await bash.execute("t", { command, run_in_background: true }, undefined, undefined, ui);
+			const id = /with ID: (\S+)\. Output/.exec(textOf(result))?.[1];
+			const rec = id === undefined ? undefined : sharedRegistry().get(id);
+			if (!rec?.logPath) throw new Error(`no run started: ${textOf(result)}`);
+			expect(rec.name).toBe(command);
+			await vi.waitFor(() => expect(rec.state).toBe("done"), { timeout: 5000 });
+			// The prefix still runs first.
+			expect(readFileSync(rec.logPath, "utf8")).toContain("[from-prefix]");
+		} finally {
+			backgroundShell.set(undefined);
+			backgroundShellAdopt.set(undefined);
+		}
+	});
 });
 
 describe("task_stop", () => {

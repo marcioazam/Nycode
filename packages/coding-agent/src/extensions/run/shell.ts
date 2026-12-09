@@ -290,7 +290,8 @@ export interface StartOptions {
 	env?: NodeJS.ProcessEnv;
 }
 
-const label = (command: string): string => command.replace(/\s+/g, " ").trim().slice(0, 80);
+/** A run's name from a command: one line, at most 80 characters. */
+export const label = (command: string): string => command.replace(/\s+/g, " ").trim().slice(0, 80);
 
 function resolveStartShellConfig(opts: StartOptions): ShellConfig {
 	if (opts.shell === "powershell") return getPowerShellConfig();

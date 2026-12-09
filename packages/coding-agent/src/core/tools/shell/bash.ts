@@ -475,7 +475,11 @@ export function createShellToolDefinition(
 					);
 				const bgCommand = commandPrefix ? `${commandPrefix}\n${requestedCommand}` : requestedCommand;
 				const bgSpawn = resolveSpawnContext(bgCommand, ctx?.cwd || cwd, spawnHook, exposeSessionEnvironment, ctx);
-				const run = start(bgSpawn.command, bgSpawn.cwd, { shell: shellKind, env: bgSpawn.env });
+				const run = start(bgSpawn.command, bgSpawn.cwd, {
+					shell: shellKind,
+					env: bgSpawn.env,
+					label: requestedCommand,
+				});
 				const output = `Command running in background with ID: ${run.id}. Output is being written to: ${run.logPath}. You will be notified when it completes; use task_stop to stop it.`;
 				const structuredContent: BashToolOutput = { output, truncated: false, exit_code: 0, wall_time_seconds: 0 };
 				return { content: [{ type: "text", text: output }], details: undefined, structuredContent };

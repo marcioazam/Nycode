@@ -378,8 +378,10 @@ async function sessionBashCall(command: string, options: HarnessOptions, start: 
 // é o da sessão (sem `tools`): um AgentTool passado em `tools` vira baseToolsOverride e não recebe o contexto.
 test("sessão real: a espera do bash embutido roda em segundo plano", async () => {
 	const started: string[] = [];
-	const record = (command: string) => {
+	const labels: Array<string | undefined> = [];
+	const record: StartBackground = (command, _cwd, options) => {
 		started.push(command);
+		labels.push(options?.label);
 		return starter();
 	};
 	const text = await sessionBashCall("sleep 60; ls", {}, record);
@@ -387,6 +389,8 @@ test("sessão real: a espera do bash embutido roda em segundo plano", async () =
 	// The session's non-interactive prefix (export GIT_EDITOR=true ...) comes first, as in the foreground.
 	assert.equal(started.length, 1);
 	assert.match(started[0] ?? "", /^export GIT_EDITOR=true .*\nsleep 60; ls$/);
+	// The run is named after the requested command, not after the prefix (Run section, finish notice).
+	assert.deepEqual(labels, ["sleep 60; ls"]);
 });
 
 test("sessão real: a espera do bash de uma extensão é recusada com a saída, sem rodar", async () => {

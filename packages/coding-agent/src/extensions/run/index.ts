@@ -8,7 +8,7 @@ import { announceExternalFinish, announceExternalStart } from "../todo/external.
 import { extractPid, type Instrumented, instrument, releaseNonce } from "./detect.ts";
 import { type RunRecord, sharedRegistry, utf8Tail } from "./registry.ts";
 import { RunSection } from "./section.ts";
-import { adoptRunningProcess, registerDetected, startShell } from "./shell.ts";
+import { adoptRunningProcess, label, registerDetected, startShell } from "./shell.ts";
 import { line, registerRunTool, registerTaskSurface } from "./tool.ts";
 
 const MAX_CONSECUTIVE_AUTO_WAKES = 8;
@@ -42,6 +42,7 @@ export default function run(nycode: ExtensionAPI): void {
 			awaited: true,
 			...(opts?.shell !== undefined ? { shell: opts.shell } : {}),
 			...(opts?.env !== undefined ? { env: opts.env } : {}),
+			...(opts?.label !== undefined ? { name: label(opts.label) } : {}),
 		});
 		return { id: rec.id, logPath: rec.logPath ?? "" };
 	});

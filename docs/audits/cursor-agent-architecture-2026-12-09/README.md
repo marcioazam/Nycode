@@ -240,30 +240,42 @@ Um limite piora com esta mudança, só no SDK:
 - [x] Docs: `settings.md`, specs 0005 e 0008, CHANGELOG, `docs/MEMORY.md` e a tabela de
   `docs/migration/nycode-core/02-arquitetura-alvo.md`
 - [x] Verificação local na árvore final: `npm run check`, testes focados com cobertura, mutação, linters, estrutura
-- [x] Revisões (`pr-review`, `code-reviewer`, `security-reviewer` e duas revisões de delta), achados corrigidos ou
+- [x] Revisões (`pr-review`, `code-reviewer`, `security-reviewer` e três revisões de delta), achados corrigidos ou
   registrados com o motivo
+- [x] Fim a fim na TUI real (tmux): promoção, adoção e nome do run
+- [x] Bug do nome do run, achado no fim a fim: teste vermelho, correção, verde
 
 ## Verificação
 
-Rodado em 2026-12-09 na árvore final do worktree (base `60db16d9c`), depois de todas as correções das revisões.
+Rodado em 2026-12-09 na árvore final do worktree (base `60db16d9c`), depois de todas as correções das revisões e da
+correção do nome do run.
 
 | checagem | resultado |
 |---|---|
 | `npm run check` (Biome, tsc, imports) | EXIT=0, "Checked 5617 files in 11s. No fixes applied." |
-| testes focados com cobertura v8 (guard, timeout, adoção, dica, monitor, `run`, settings, orquestração de ferramentas, extensões embutidas, sessão principal) | 16 arquivos, 295 de 295 |
-| cobertura das linhas alteradas (mesma rodada) | 41 de 41 (100%) |
+| testes focados com cobertura v8 (guard, timeout, adoção, dica, monitor, `run`, settings, orquestração de ferramentas, extensões embutidas, sessão principal) | 16 arquivos, 296 de 296 |
+| cobertura das linhas alteradas (mesma rodada) | 43 de 43 (100%) |
 | cobertura por arquivo, só com os testes focados | `bash-timeout.ts`, `background-shell.ts` e os dois de settings: 100%. Guard: 100% de statements e 97,9% de branches. `tool-call-hooks.ts` 84,8%, `run/shell.ts` 84,6%, `run/index.ts` 79,8% e `bash.ts` 79,7% de statements |
-| mutação (StrykerJS só no código novo, com os testes focados) | 4ª rodada: 243 de 251 mutantes mortos (96,81%; 97,20% dos cobertos). `background-shell.ts` e `run/*` 100%, guard 96,75%, `bash-timeout.ts` 96,72%, `bash.ts` 96,43%, `tool-call-hooks.ts` 90% |
+| mutação (StrykerJS só no código novo, com os testes focados) | 5ª rodada: 249 de 257 mutantes mortos (96,89%; 97,27% dos cobertos). `background-shell.ts` e `run/*` 100%, guard 96,75%, `bash-timeout.ts` 96,72%, `bash.ts` 96,55%, `tool-call-hooks.ts` 90% |
 | linters do repositório (`seams --strict`, `test_seam_files`, `skill_lint`, `layer_boundaries`, `check-refs`, `core_scope`, `criterio2`, `residuo`, `readme_blocks`) | todos EXIT=0 |
-| estrutura dos arquivos alterados (`structure_changed.py`) e markdownlint dos `.md` alterados | EXIT=0; `bash.ts` tem 778 linhas |
+| estrutura dos arquivos alterados (`structure_changed.py`) e markdownlint dos `.md` alterados | EXIT=0; `bash.ts` tem 782 linhas |
 
 A regra de cobertura do repositório é a do diff (`run-static.sh`, no gate). `bash.ts` e `run/index.ts` ficam abaixo
 de 80% por arquivo só com o subconjunto focado; são arquivos anteriores, e todas as linhas que esta mudança toca estão
 cobertas.
 
-Gate completo na cabeça do PR: o `git-deliver` integra o `origin/main` (o #557, só `README.md` e `docs/bench/`),
-roda `npm run check`, `npm run build`, `TMPDIR=/tmp ./test.sh` e `scripts/ci/local.sh` (ci-static com a cobertura do
-diff do `run-static.sh`, ci-security, instruction-budget) e só publica se todos passarem.
+Gate completo na cabeça do PR: o `git-deliver` integra o `origin/main`, roda `npm run check`, `npm run build`,
+`TMPDIR=/tmp ./test.sh` e `scripts/ci/local.sh` (ci-static com a cobertura do diff do `run-static.sh`, ci-security,
+instruction-budget) e só publica se todos passarem. Na 1ª entrega (`0872cef7f`, já com o #557, que só muda
+`README.md` e `docs/bench/`), todos passaram:
+
+- `check` em 27,9 s, sem correções;
+- `build` em 6,7 s;
+- `test` em 264,6 s: no coding-agent, 14490 testes passaram em 1269 arquivos (56 pulados), e 129 de 129 em
+  `node:test`;
+- `local-ci` em 184,6 s.
+
+A 2ª entrega, com a correção do nome do run, roda o mesmo gate na nova cabeça.
 
 Antes das revisões, o build e o `./test.sh` já tinham rodado nesta árvore (impressão `1df40c3db4423cdc`, sha256 dos
 21 arquivos de então): BUILD_EXIT=0 e EXIT=0; no coding-agent, 1269 arquivos e 14478 testes passaram (5 arquivos e 56
@@ -278,6 +290,7 @@ revisões mudaram a árvore depois disso, por isso o que vale é o gate da cabe�
 | 2ª | 190 de 197 (96,45%) | 15 testes novos e o `ctx?.hasUI` trocado |
 | 3ª | 234 de 244 (95,90%) | correções da rodada C de revisão (mais código, mais mutantes) |
 | 4ª | 243 de 251 (96,81%) | correções e testes das revisões de delta, faixas de linha atualizadas |
+| 5ª | 249 de 257 (96,89%) | correção do nome do run (`label`), faixas de linha atualizadas |
 
 Dos 23 sobreviventes da 1ª rodada, 15 eram comportamento documentado sem teste e ganharam teste.
 
@@ -293,7 +306,8 @@ Dos 23 sobreviventes da 1ª rodada, 15 eram comportamento documentado sem teste 
 
 Um sobrevivente saiu do código: no guard, `ctx?.hasUI` virou `ctx.hasUI`. O tipo já garante o `ctx`, e o
 `AGENTS.md` proíbe checar em tempo de execução o que o tipo garante. Na 4ª rodada morreram os dois mutantes de
-`run/index.ts:44` (o `env` repassado ao run), com o teste do starter sem opções.
+`run/index.ts:44` (o `env` repassado ao run), com o teste do starter sem opções. Na 5ª morreram os 6 mutantes das
+linhas novas do nome do run: `bash.ts:478` (o `label` passado ao starter) e `run/index.ts:45` (o nome tirado dele).
 
 Os 8 restantes são equivalentes ou inalcançáveis, porque nenhuma entrada real os distingue:
 
@@ -301,7 +315,7 @@ Os 8 restantes são equivalentes ou inalcançáveis, porque nenhuma entrada real
   bash que respondeu está no registro. O `?.` fica porque `Map.get` pode devolver `undefined` para o TypeScript.
 - `bash-timeout.ts:64`, `c.type === "text"` trocado por `true`, e `.text?.` trocado por `.text.`: bloco que não é
   texto não tem `text`, e bloco de texto sempre tem.
-- `bash.ts:498`, `shellKind === "bash"` trocado por `true`: o powershell nunca recebe `backgroundOnTimeout`
+- `bash.ts:502`, `shellKind === "bash"` trocado por `true`: o powershell nunca recebe `backgroundOnTimeout`
   (`PowerShellToolOptions` não tem a opção, e `createShellToolDefinition` não sai pelo índice do pacote).
 - guard `:34` e `:53`, o `typeof` trocado por uma constante: `Number.isFinite` e `> 0` dão o mesmo resultado, e o
   schema já valida `timeout_s`. O `typeof` fica para o TypeScript estreitar o tipo.
@@ -328,6 +342,29 @@ Vermelho com a correção desfeita ou sob o mutante, depois verde:
   "Tests 1 failed | 51 skipped (52)", com `"adopts": true`.
 - Cadeia inteira (a mensagem real do bash depois da adoção que falhou, lida pela dica): sob o mutante sem
   `!says(NOT_MOVED_TO_BACKGROUND)`, "Tests 1 failed | 8 skipped (9)"; com o código real, 9 de 9.
+- Nome do run (achado no fim a fim, abaixo), com os testes escritos antes da correção: "Tests 2 failed | 40 skipped
+  (42)". No monitor, "expected 'export NYCODE_PREFIX_SEEN=from-prefix…' to be 'printf "[%s]" "$NYCODE_PREFIX_SEEN"'";
+  no guard, "Expected values to be strictly deep-equal". Com a correção, "Tests 2 passed | 40 skipped (42)".
+
+### Fim a fim na TUI
+
+O Nycode desta árvore (`nycode-test.sh`) rodou numa sessão tmux com `anthropic/claude-haiku-5-5`, `--thinking low` e
+`--no-session`, em `/tmp/bashbg-e2e`. Cada pedido mandava o modelo chamar o bash uma vez, só com o comando.
+
+| cenário | o que se viu |
+|---|---|
+| promoção: `sleep 40; echo e2e-done` | o resultado foi "Command running in background with ID: ra3ap1…" e o status mostrou "Run 1". O run terminou em 0:40, e o aviso de fim abriu um turno: "The background run finished: ra3ap1 exited 0 after 40 seconds, and its output was e2e-done." |
+| adoção: um `python3` que imprime de 0 a 149, um número por segundo, sem timeout pedido | aos 120 s, "[bash-timeout] Still running after 120s: moved to background with ID: rgq8s2…". O processo seguiu até a linha 149 do log e saiu com 0: "The background run rgq8s2 finished with exit 0. Its last line is 149…" |
+| nome do run, depois da correção: `sleep 31; echo e2e-label` | promovido (rirvu1). O card do fim se chamou "Bash · OK · sleep 31; echo e2e-label", em 0:31, e o modelo respondeu "Concluído: rirvu1 saiu com código 0 e imprimiu e2e-label." |
+
+Achado: na promoção, o card do fim se chamava
+`export GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true GIT_MERGE_AUTOEDIT=no GIT_PAGER=`. O nome de um run são os 80
+primeiros caracteres do comando, e o bash roda o prefixo da sessão (`shellCommandPrefix`, mais longo que isso) antes
+de todo comando. Todo run do bash tinha então o mesmo nome, na seção Run e no aviso de fim que o modelo lê (`line`,
+em `run/tool.ts`). O erro já existia no `run_in_background` explícito; a promoção o torna o caminho comum.
+
+Correção: o bash passa ao starter o comando pedido (`label`), e o run leva o nome dele, como o run adotado já fazia.
+O prefixo continua rodando antes (teste acima). Na adoção, os cards já traziam o comando `python3`.
 
 ### Revisões
 
@@ -391,6 +428,16 @@ Delta 2 (`code-reviewer`): passou, sem blocker, major ou minor.
 - Nit: "o adaptador é igual ao do upstream" não era verificável. Verificado em `upstream/main` `46559dbf2`
   (2026-12-09) e citado acima.
 - Lacuna: nenhum teste ligava a mensagem real do bash à dica. Fechada no teste da adoção que lança (TDD acima).
+
+Fim a fim (acima): todo run do bash tinha o prefixo da sessão como nome. Corrigido depois de o teste falhar (TDD
+acima).
+
+Delta 3 (`code-reviewer`, sobre a correção do nome do run): passou, sem blocker, major ou minor. Conferiu que o starter
+tem um só chamador (o bash, com o powershell pelo mesmo ramo) e que ninguém lê o nome esperando o comando inteiro: o
+re-run da seção Run usa `r.command`, que segue com o prefixo.
+
+- Nit: um comando só de espaços dá `label` vazio, e o run volta ao nome do prefixo. Mantido: um comando sem conteúdo
+  não tem o que nomear, e o caso não tem efeito prático.
 
 Não roda aqui:
 

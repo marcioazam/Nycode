@@ -12,6 +12,7 @@
 
 - A bash timeout no longer throws out of the timer when the run registry is at its limit of 8 live runs. The command stops like a normal timeout and the message says why it could not move to the background, without the timeout hint to retry there.
 - A bash `run_in_background` command runs with the environment the bash tool built (session environment, `spawnHook`), as in the foreground, instead of the plain shell environment.
+- A bash command run in the background (`run_in_background`, or a wait the main session moves there) is named after the requested command in the Run section and in the finish notice. Before, every such run had the same name: the first 80 characters of `shellCommandPrefix`, which the bash tool runs before each command.
 
 ## [2.1.0] - 2026-12-08
 

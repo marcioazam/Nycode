@@ -187,3 +187,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   Evidência: `core/permissions/os-sandbox.ts` (`wrapShellConfigWithOsSandbox`, chamado só em
   `core/tools/shell/bash.ts`), `core/sandbox/runtime.ts` (`wrapBashOperations`), `extensions/run/shell.ts`
   (`startShell`, `adoptRunningProcess`), `extensions/run/section.ts` (`shutdown`).
+- 2026-12-09 bash: o comando que o bash roda começa pelo `shellCommandPrefix` da sessão (`export GIT_EDITOR=true …`,
+  mais de 80 caracteres), que vem antes do comando pedido. Um nome tirado do comando que roda sai igual para todos:
+  os runs de `run_in_background` se chamavam todos `export GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true …` (o nome de um
+  run são os 80 primeiros caracteres) até o bash passar o comando pedido no `label`. Nome ou rótulo vem do comando
+  pedido (`requestedCommand`). Evidência: `core/settings/settings-defaults.ts` (`shellCommandPrefix`),
+  `core/tools/shell/bash.ts` (`bgCommand`, `label: requestedCommand`), `extensions/run/shell.ts` (`label`).

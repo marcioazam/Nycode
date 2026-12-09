@@ -11,6 +11,8 @@ import { sharedSlot } from "./shared-slot.ts";
 interface StartBackgroundOptions {
 	shell?: "bash" | "powershell";
 	env?: NodeJS.ProcessEnv;
+	/** The command as the caller asked for it, which names the run (the command that runs may carry a prefix). */
+	label?: string;
 }
 
 interface AdoptBackgroundProcessInput {
