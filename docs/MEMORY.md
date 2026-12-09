@@ -173,3 +173,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   de novembro, com todas as rodadas dos braços de referência. Só sobra o que está no git (`docs/bench/**/runs.jsonl`,
   sem transcrições). Toda rodada de referência nova versiona o `runs.jsonl` em `docs/bench/`. Evidência: RUNBOOK,
   parágrafo depois de "Referências guardadas".
+- 2026-12-09 env: o rustup e o Cargo só leem `packages/env/daemon/rust-toolchain.toml` e `daemon/.cargo/config.toml`
+  com o cwd em `daemon/`: o rustup procura o arquivo de toolchain a partir do diretório atual, e o Cargo procura a
+  config no diretório atual e nos pais, não no do manifesto. Um `cargo build --manifest-path daemon/Cargo.toml` rodado
+  de fora usa o toolchain padrão e, sem `--config`, perde o `AWS_LC_SYS_USE_SYSTEM=0`. Um `RUSTUP_TOOLCHAIN` no
+  ambiente vence o arquivo em qualquer cwd; o `./test.sh` não o repassa. Evidência: com `env -u RUSTUP_TOOLCHAIN`,
+  `rustup show active-toolchain` (rustup 1.29.3) dá `stable-… (default)` em `packages/env` e `1.100.1-… (overridden
+  by '…/daemon/rust-toolchain.toml')` em `daemon/`; com a variável, `overridden by environment variable`.

@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The daemon builds and is checked with Rust 1.100.1: `build:daemon` and the test setup run cargo in `daemon/`, so its `rust-toolchain.toml` and `.cargo/config.toml` apply; CI runs `cargo fmt`, `cargo clippy -D warnings` and `cargo test` on it
+- The daemon uses rustls 0.23.48, libc 0.2.191, ignore 0.4.35 and encoding_rs 0.8.44
+
+### Fixed
+
+- `nycode-env agent` stops a session's file watchers when its channel ends, instead of keeping a thread and an inotify instance per watcher until it exits
+- The daemon, the agent's relay heartbeat and `Connection` measure silence on a monotonic clock: a wall clock step no longer ends sessions or the relay connection, nor hides a silent peer
+- An `exec` output window of about 4 MiB or more no longer produces an output frame above the 16 MiB limit, which lost the connection; a window larger than a frame (`maxBytes` above 16711676) is ignored
+- `docs/protocol.md` states how the daemon reads the fields of an `exec` window; contrary to the 2.1.0 entry, a negative `window.minIntervalMs` counts as 0 instead of failing with `EINVAL`
+
 ## [2.1.0] - 2026-12-08
 
 ### Changed

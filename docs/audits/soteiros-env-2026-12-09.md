@@ -15,13 +15,13 @@ decisão na aprovação (A1), e o dono o aprovou. Se o #556 entrar, este trabalh
 ## Progresso
 
 - [x] 1. Revisar plano, criar worktree e registro (a revisão T3 passou para antes do gate, Log de decisões)
-- [ ] 2. Escrever os testes que falham (um commit)
-- [ ] 3. F1: cancelar requisições no fim da sessão
-- [ ] 4. F2: relógio monotônico no daemon e relay
-- [ ] 5. F2: relógio monotônico no Connection
-- [ ] 6. F3: janela cabe num frame
-- [ ] 7. Toolchain 1.100.1, cargo em daemon/ e CI
-- [ ] 8. Bumps de patch das crates
+- [x] 2. Escrever os testes que falham (um commit): `ade8fcbaa`
+- [x] 3. F1: cancelar requisições no fim da sessão: `580d6946b`
+- [x] 4. F2: relógio monotônico no daemon e relay: `515cbfcf9`
+- [x] 5. F2: relógio monotônico no Connection: `0a4a07900`
+- [x] 6. F3: janela cabe num frame: `723b702e2`
+- [x] 7. Toolchain 1.100.1, cargo em daemon/ e CI: `f1e5d46b7`
+- [x] 8. Bumps de patch das crates: `a0ce36903`
 - [ ] 9. Docs: protocolo, CHANGELOG, MEMORY, registro
 - [ ] 10. Gate único (gate-runner)
 - [ ] 11. Revisão de código e de segurança
@@ -30,15 +30,122 @@ decisão na aprovação (A1), e o dono o aprovou. Se o #556 entrar, este trabalh
 
 ## Feito
 
-Preenchido na tarefa 9.
+Os caminhos são relativos a `packages/env`. O vermelho de cada teste é observado na tarefa 10, num worktree no commit
+dos testes (`ade8fcbaa`), e fica em Verificação.
+
+| Tarefa | Antes | Depois | Teste (vermelho antes da correção) |
+|:-|:-|:-|:-|
+| 2. Testes | nenhum teste cobria um watcher depois do fim de um canal do agente, um salto do relógio de parede ou uma janela maior que um quarto de frame | t1 em `test/agent/relay-host.test.ts`; t2 e t2b em `test/connection/connection.test.ts`; t5 em `test/execution-env/remote-execution-env.test.ts`; t3 em `daemon/src/main.rs`; t4 em `daemon/src/programs/window.rs` | t1: a thread `notify-rs` não termina. t2: o transporte fecha (`[true]`). t3: `now_ms()` lê o relógio de parede. t4: um pedaço de 2000 bytes sem `skipped`, e `Some` para `maxBytes` `u64::MAX`. t5: conexão perdida uns 35 s depois. t2b fica verde antes e depois (guarda do AC10) |
+| 3. F1 | o fim de `run_session` matava os grupos e fechava a saída sem cancelar `server.controls`. O `watch` de um canal do agente seguia com sua thread, sua instância inotify e o `Arc<Server>` (handles abertos) até o agente sair | depois do `kill_all`, os controles vivos são copiados (o lock é solto antes) e cada um recebe `cancel(false)`. Isso marca `aborted`, e o laço do watch para na próxima consulta (100 ms) | t1 |
+| 4. F2, daemon e relay | `now_ms()` de `main.rs` e o heartbeat do relay liam `SystemTime`. Um salto de 30 s ou mais encerrava a sessão com `kill_all`, e um de 60 s ou mais derrubava o relay e todos os canais | `now_ms()` conta milissegundos desde a primeira chamada num `OnceLock<Instant>`. O relay usa `crate::now_ms()`. `log::now_ms` segue no relógio de parede, porque timestamps, `updatedAt` e a expiração do token são datas | t3 |
+| 5. F2, `Connection` | `lastSeen` e a checagem de silêncio usavam `Date.now()`. Um salto para a frente fazia teardown, e um para trás desligava a detecção | `performance.now()` nos três pontos; nenhum `Date.now()` sobra em `src/` | t2; t2b é a guarda de que um daemon calado ainda cai |
+| 6. F3 | `take()` entregava tudo o que estava retido, até 4×(maxBytes+1) bytes, sem aparar. Com `maxBytes` de uns 4 MiB ou mais, o frame passava de 16 MiB, o `write_frame` falhava, o `Output` fechava e o cliente perdia a conexão. `maxBytes` até 2^60 era aceito | `take()` apara antes de entregar: no máximo a janela e um caractere (maxBytes+4 bytes). Uma janela com `maxBytes` acima de `MAX_PAYLOAD - 4` (16711676) é ignorada (`Ok(None)`), depois de validar o `minIntervalMs` | t4 (`takes_at_most_the_window_plus_a_character`, `ignores_a_window_larger_than_a_frame`) e t5 (30 000 000 bytes com janela de 8 MiB) |
+| 7. Toolchain e CI | o pin 1.96.0 não valia: `build:daemon` e o globalSetup do vitest rodavam o cargo de `packages/env` com `--manifest-path`, e o globalSetup ainda perdia o `AWS_LC_SYS_USE_SYSTEM=0`. Nenhum job rodava fmt, clippy ou os testes do daemon | pin 1.100.1; `build:daemon` é `cd daemon && cargo build --locked`; o globalSetup roda o cargo com `cwd` em `daemon/`; o job `test (other)` ganhou o passo "Check the nycode-env daemon" (fmt `--check`, clippy `--locked --all-targets -D warnings`, test `--locked`) | AC6 e AC7 na tarefa 10: `release: 1.100.1` no `target/.rustc_info.json` e os três comandos do passo; o AC6 também no CI do PR |
+| 8. Crates | rustls 0.23.46, libc 0.2.190, ignore 0.4.33 e encoding_rs 0.8.42 | rustls 0.23.48, libc 0.2.191, ignore 0.4.35 (com globset 0.4.20 → 0.4.22) e encoding_rs 0.8.44. O lock só mudou versão e checksum dessas 5 crates | `cargo build --locked`, `cargo audit` e os testes do daemon na tarefa 10 |
+| 9. Docs | `protocol.md` não dizia como o daemon lê os campos da janela, e a entrada 2.1.0 do CHANGELOG dizia que um `minIntervalMs` negativo dá `EINVAL` | `protocol.md` com as regras da janela; `[Unreleased]` com 2 Changed e 4 Fixed; a entrada `2026-12-09 env` no `docs/MEMORY.md`; este registro | só docs, conferidas com o código |
 
 ## Não feito
 
-Preenchido na tarefa 9.
+As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`, relativas a `packages/env`.
+
+### Adiados, com alvo
+
+- **V3 (baixa).** Depois que o filho é colhido (`daemon/src/programs/exec.rs:652-655`), o grupo segue em `groups` até
+  o `registered.forget` (`:673`), durante a espera de `EXIT_STDIO_GRACE`. Um `kill_all` ou um `cancel` nessa janela
+  sinaliza o grupo pelo pid, que no Unix pode já ter sido reutilizado. Alvo: tirar o grupo de `groups` antes de
+  colher, ou observar a saída sem colher (`waitid` com `WNOWAIT`, POSIX).
+- **Fsync do diretório pai** em `daemon/src/agent/state.rs:178-202`. Depois do `rename`, nada garante que a entrada do
+  diretório chegou ao disco (fsync(2)). Alvo: `File::open(parent)?.sync_all()` no Unix.
+- **SIGTERM sem conferir a identidade do pid** em `daemon/src/agent/service/mod.rs:131-160`. Alvo: confirmar que o
+  pid ainda é o do agente antes de sinalizar.
+- **notify 9.0.0 e windows-sys 0.101.0.** São majors com quebras de API, e pedem rodar macOS e Windows, que o CI não
+  roda.
+- **Node 22 no CI**, quando o LTS ativo é o 26. É política do repositório inteiro.
+- **`apps/p3/scripts/build-daemon.ts:34-48`** compila de fora de `daemon/` e ignora o pin, pela mesma causa do F5.
+  Fica fora porque `apps/` está fora do check da raiz e o dono decidiu deixar o #556 removê-lo.
+- **Lint de Windows no CI** (`cargo clippy --target x86_64-pc-windows-msvc`, instrução manual em
+  `apps/p2/docs/mcp-durable.md:32-33`). Pede o target msvc e que o build script do aws-lc-sys rode no Linux, o que
+  não foi verificado.
+
+### Notas (hipóteses ou reforço, não são achados)
+
+- Daemon:
+  - `daemon/src/output.rs` enfileira frames depois de fechar.
+  - `daemon/src/agent/relay/mod.rs:666-668` só loga uma falha de `write_credentials`.
+  - Overflow possível em `from_secs_f64` no oauth.
+  - `read_line` sem limite em `daemon/src/agent/net/http.rs:128-134`.
+  - Viés de módulo em `daemon/src/agent/forwards.rs:316-326`.
+  - `+=` de crédito em `daemon/src/agent/relay/proxy.rs:162-165`.
+  - `eprint!` em `daemon/src/agent/log.rs:33` entra em pânico com EPIPE.
+  - `watch` com `pollIntervalMs: 0` gira a CPU.
+  - Perfil release sem `overflow-checks` nem `panic=abort`.
+  - `build.rs` lê a versão de forma ingênua.
+  - Truncamento de `LARGEST as usize` em 32 bits; nenhum alvo de 32 bits é compilado hoje.
+- TLS e dependências:
+  - webpki-roots em vez do verificador da plataforma.
+  - Feature `tls12` ligada.
+  - `ring` está no lockfile, mas não é compilado.
+  - O osv-scanner só falha em HIGH e CRITICAL.
+  - O Dependabot não cobre cargo, por decisão do dono.
+- Cliente TypeScript:
+  - `#nextId` pode passar de u32.
+  - O backpressure do stdin é ignorado.
+  - `startProgram` não tem evento `started`.
+  - O stdout do `runSsh` não tem limite.
+  - Permissões da pasta de deploy.
+  - Buffer de linha sem limite em `RemoteTextLineReader`.
+  - `bin/` sem empacotamento (`src/ssh/daemon-deployment.ts:17-29`).
+- Logs em texto, sem estrutura.
+
+### Não avaliado
+
+- Windows e macOS em execução.
+- O TLS do gateway Radius real.
+- Fuzzing e mutação.
+- Medição de desempenho.
+- E2E de salto de relógio no daemon: pede `CAP_SYS_TIME` ou libfaketime. O t3 confere a fonte do relógio, e o t2
+  confere o salto no cliente.
 
 ## Pesquisa (2026-12-09)
 
-Preenchida na tarefa 9.
+As versões vieram da API do crates.io no planejamento e foram conferidas de novo na tarefa 8, sem mudança. As demais
+fontes primárias são do planejamento e responderam HTTP 200 na tarefa 9.
+
+- Versões das crates, API do crates.io (`max_stable_version`, tarefa 8): rustls 0.23.48 (2026-12-03), libc 0.2.191,
+  ignore 0.4.35 e encoding_rs 0.8.44. <https://crates.io/api/v1/crates/rustls>
+  - O ignore 0.4.35 saiu por Trusted Publishing de BurntSushi/ripgrep (run 45080939891, sha 669cb4c7). A mudança
+    corrige espaços finais em padrões gitignore (#3477), como o Git faz.
+    <https://github.com/BurntSushi/ripgrep/blob/master/CHANGELOG.md>
+  - rustls 0.23.48: P-384 antes de X25519 e P-256 na ordem padrão, sem efeito aqui (`daemon/src/agent/net/mod.rs:209-228`
+    fixa `kx_groups`), e `ring` depreciado. O 0.23.47 corrige o GHSA-2mjx-qc3c-rqvc, que só afeta servidor com early
+    data. <https://github.com/rustls/rustls/releases/tag/v%2F0.23.48>,
+    <https://github.com/rustls/rustls/security/advisories/GHSA-2mjx-qc3c-rqvc>
+  - encoding_rs 0.8.43 e 0.8.44 (README do crate): correções de decoder na borda do buffer de saída e no BOM. O UB só
+    existe com `simd-accel`, que não está ligado. <https://github.com/hsivonen/encoding_rs>
+  - libc 0.2.191: só adições. <https://github.com/rust-lang/libc/blob/libc-0.2/CHANGELOG.md>
+  - notify 9.0.0: MSRV 1.91 e várias quebras de API, sem patch na linha 8.2.x.
+    <https://github.com/notify-rs/notify/blob/main/CHANGELOG.md>
+- Rust 1.100.1 é o estável, de 2026-11-27. <https://github.com/rust-lang/rust/blob/main/RELEASES.md>. A imagem
+  ubuntu-24.04 20261129.29.1 traz Rust 1.100.1 e rustup 1.29.3.
+  <https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md>
+- Node: o 26 é LTS ativo desde 2026-10-28, e o 22 fica em manutenção até 2027-04-30.
+  <https://nodejs.org/en/about/previous-releases>
+- RustSec: tudo o que está fixado já tem as correções (serde_json 0659; rustls 0285, 0346, 0349; webpki 0382, 0104;
+  aws-lc-sys 0044 a 0048; rand 0097). <https://rustsec.org/advisories/>
+- Causa do F5:
+  - rustup, "Overrides": a precedência é a sobrescrita `+toolchain`, depois o `RUSTUP_TOOLCHAIN`, depois a sobrescrita
+    de diretório, depois o arquivo `rust-toolchain.toml`, "preferred by their proximity to the current directory".
+    <https://rust-lang.github.io/rustup/overrides.html>
+  - Cargo, "Hierarchical structure": "It looks for configuration files in the current directory and all parent
+    directories." <https://doc.rust-lang.org/cargo/reference/config.html>
+- Relógios: `Instant` é monotônico, e a std não especifica se conta a suspensão.
+  <https://doc.rust-lang.org/std/time/struct.Instant.html>. `performance.now()` é monotônico.
+  <https://developer.mozilla.org/en-US/docs/Web/API/Performance/now>
+- inotify(7): `max_user_instances` limita as instâncias por usuário (F1).
+  <https://man7.org/linux/man-pages/man7/inotify.7.html>. fsync(2): o fsync de um arquivo não garante a entrada do
+  diretório (adiado). <https://man7.org/linux/man-pages/man2/fsync.2.html>
+- Fake timers do vitest 4.1.12 (`node_modules/vitest/dist/chunks/test.DNmyFkvJ.js:2120-2161,2734-2754`):
+  `setSystemTime` move `Date` e mantém `performance.now` (A5).
 
 ## Verificação
 
@@ -51,15 +158,124 @@ Preenchida na tarefa 10.
   2026-12-09T23:03Z. O plano a moveu para o começo da tarefa 1, antes de qualquer mudança.
 - No começo da execução (18:54) a cota ainda não tinha voltado. O dono mandou continuar. Pelo A7, a sessão principal
   escreve as tarefas 2 a 9, e a revisão T3 roda quando a cota voltar (timer às 20:04), antes do gate.
+- O ambiente desta sessão tem `RUSTUP_TOOLCHAIN=stable`, que vence o `rust-toolchain.toml` em qualquer cwd (rustup
+  1.29.3, `rustup show active-toolchain`: "overridden by environment variable RUSTUP_TOOLCHAIN"). O `cargo fmt` e o
+  `cargo update` das tarefas 2 a 8 rodaram com o estável local (1.100.0). O gate roda o cargo com
+  `env -u RUSTUP_TOOLCHAIN`, como no CI, e o `./test.sh` já não repassa a variável (`env -i`, `test.sh:78,87`).
+- Pela mesma variável, o `target/.rustc_info.json` com `toolchains/stable-…` que o plano citou como evidência do F5
+  não separa as duas causas. A evidência limpa veio de `env -u RUSTUP_TOOLCHAIN rustup show active-toolchain`:
+  `stable-… (default)` em `packages/env` e `1.100.1-… (overridden by '…/daemon/rust-toolchain.toml')` em `daemon/`.
 
 ## Log de decisões
 
-O plano é um arquivo da sessão. Por isso as decisões que valem para o código ficam copiadas aqui (tarefa 9).
+O plano é um arquivo da sessão. Por isso as decisões que valem para o código ficam copiadas aqui (tarefa 9). D# é
+decisão que um fato ou uma regra força; A# é uma escolha, com a certeza e a base.
 
 - Desvio da tarefa 1: a revisão T3 de contexto novo não rodou antes das mudanças. Todos os modelos da política estavam
   sem cota, e o dono mandou continuar. Ela roda quando a cota voltar, antes do gate (tarefa 10). Um achado que mude
   escopo, contrato ou AC para o trabalho e vai ao dono; os demais entram na tarefa afetada.
+- Desvio da tarefa 2, t2b: o plano avançava o relógio falso de forma síncrona logo depois de `request()`. Mas o
+  `request()` só envia o pedido numa microtask posterior (`await` do `#connect()`, `connection.ts:205`). Um avanço
+  síncrono derrubaria a sessão antes do envio, e o pedido falharia com "connection lost", não com "timed out". O teste
+  usa `await vi.advanceTimersByTimeAsync(35_000)`, que cede ao event loop antes do primeiro timer. O handler de erro
+  entra antes do avanço (`.then(() => undefined, (error) => error)`, como os testes vizinhos), porque uma rejeição
+  sem handler durante o avanço seria um `unhandledRejection`.
+- Contrato de teste trocado (tarefa 2): `takes_the_largest_window_the_wire_holds` aceitava `maxBytes` `u64::MAX` e o
+  reduzia a 2^60. Virou `ignores_a_window_larger_than_a_frame`: `None` para `u64::MAX` e para `MAX_PAYLOAD - 3`, e
+  `MAX_PAYLOAD - 4` aceito, sem estourar as contagens com `maxLines` `u64::MAX`. Motivo: nenhum frame carrega uma
+  entrega maior que `MAX_PAYLOAD`, e o Durable permite ao ambiente omitir a janela (A10). A parte do teste antigo que
+  continua valendo, as contagens sem overflow, segue no teste novo.
+- D1 (F1): no fim de `run_session`, depois de `kill_all`, chamar `cancel(false)` em cada controle vivo, coletados antes
+  para soltar o lock. Forçada: `cancel(true)` só marca `killed`, e o laço do watch só olha `aborted`
+  (`watch/mod.rs:101`, a cada `CANCEL_POLL`). Rejeitado soltar o `Server`: o watcher segura um `Arc` dele.
+- D2 (F2): `now_ms()` de `main.rs` passa a ser monotônico (`OnceLock<Instant>`). O relay usa `crate::now_ms()`, item
+  privado da raiz e por isso visível em todo o crate. O `Connection` usa `performance.now()`.
+  - `log::now_ms` continua no relógio de parede: timestamps, `updatedAt` e expiração de token (`relay/mod.rs:637`) são
+    datas.
+  - A guarda `now < received.max(last_ping)` de `relay/mod.rs:321-326` fica: a thread de recepção pode gravar um tempo
+    posterior entre as duas leituras, e sem a guarda `now - received` estoura. Só o comentário muda.
+  - Forçada: `Instant` é o relógio monotônico portátil da std, e o daemon roda em Linux, macOS e Windows. Rejeitado
+    `CLOCK_BOOTTIME` via libc, que só existe no Linux.
+- D3 (F7): só docs. A seção 2.1.0 do CHANGELOG é imutável (AGENTS.md, Changelog), então vai uma linha corretiva em
+  `[Unreleased]`, e as regras da janela entram em `protocol.md`.
+- D4: um commit só com os testes, depois um commit por unidade. O vermelho é observado no gate, num worktree no commit
+  dos testes, com a causa certa. Nada de build ou teste antes do gate, além de checagens estáticas rápidas (contrato:
+  TDD e verificação única).
+- D5: sem bench-pr e sem waiver; PR aberto; merge só com a palavra do dono; Git remoto só pelo git-delivery.
+- D6: o scorecard está em Resultados.
+- A1 (~55%): o dono quer as correções no env mesmo com o #556 aberto, que apaga `packages/env`. A aprovação do plano
+  respondeu essa pergunta. Revalidada nas tarefas 1 e 13 com `gh pr view 556`; se estiver MERGED, PLAN BLOCKED.
+- A2 (~90%): o CI instala sozinho o 1.100.1 com rustfmt e clippy ao rodar o cargo em `daemon/` (rustup 1.29.3 na
+  imagem).
+- A3 (~70%): o clippy 1.100.1 acusa só lints mecânicos, com a regra de A11. Validada na tarefa 10.
+- A4 (~85%): a thread do watcher chama-se "notify-rs inotify loop" (notify 8.2.0, `inotify.rs:124`), e o `comm` a
+  corta em 15 bytes.
+- A5 (~90%): `vi.setSystemTime` não move `performance.now` (fonte em Pesquisa).
+- A6 (~85%): nenhum chamador conhecido usa janela maior que um frame; o Durable passa o `limits.maxBytes` da ferramenta
+  (`durable/src/harness/tool-calls/attempt.ts:146`).
+- A7 (~75%): os subagentes voltam com a cota, por volta das 20:03. Sem eles, a sessão principal implementa e registra
+  aqui. Aconteceu: a sessão principal escreveu as tarefas 2 a 9.
+- A8 (~60%): as linhas trocadas em `relay/mod.rs` e no fim de `run_session` podem ficar sem medição de cobertura,
+  embora o t1 as execute: os agentes da suíte morrem por SIGKILL (`agent-shared.ts:68`). Medido na tarefa 10.
+- A9 (~80%): escopo = registro, mais F1 a F7 corrigidos com teste primeiro, mais PR aberto sem merge, como as
+  auditorias de `ai` (#561) e `codemode` (#566).
+- A10 (~85%): `take()` apara antes de entregar, e uma janela com `maxBytes` acima de `MAX_PAYLOAD - 4` (16711676) é
+  ignorada (`Ok(None)`). Base: `protocol.md` diz que o evento com `skipped` leva toda a saída depois dele; o Durable
+  permite omitir a janela, e o `NodeExecutionEnv` já a ignora.
+  - Rejeitado limitar `maxBytes` a um teto: o daemon pularia texto que ainda está na cauda que o chamador mantém.
+  - Rejeitado partir o evento: quebraria "carries all output after it" (`protocol.md`).
+  - Sem ADR: é correção dentro do contrato, e a regra foi para `protocol.md`.
+- A11 (~90%): pin `1.100.1`; o cargo roda em `daemon/` (`build:daemon` e o globalSetup do vitest); um passo de CI
+  roda fmt, clippy `-D warnings` e test, com o comando de `apps/p2/docs/mcp-durable.md:31-32`. Lint de clippy:
+  correção mecânica, com o mesmo comportamento. Se a correção mudar comportamento: `#[expect(clippy::<lint>, reason =
+  "…")]` no menor escopo, listado aqui; nunca `allow` no crate.
+- A12 (~95%): só os 4 patches; os majors ficam adiados.
+- A13 (~90%): a suspensão não conta no `Instant` (a std não especifica). Depois de acordar, o silêncio é detectado de
+  30 a 60 s mais tarde, e um kill falso custaria os comandos do usuário, que é pior.
 
 ## Resultados
 
-Preenchidos na tarefa 9.
+### Achados
+
+- FINDING: packages/env/daemon/src/main.rs:594 - o fim de `run_session` não cancela `server.controls`, e o `watch` de um canal do agente fica com sua thread `notify-rs` e sua instância inotify até o agente sair; target: cancelar toda requisição viva quando a sessão acaba (rubrica soteiros, "cancellation honored"; inotify(7) `max_user_instances`, <https://man7.org/linux/man-pages/man7/inotify.7.html>, 2026-12-09)
+- FINDING: packages/env/daemon/src/main.rs:87 - o silêncio da sessão é medido no relógio de parede, e um salto de 30 s ou mais encerra a sessão com `kill_all`; target: relógio monotônico para durações (std `Instant`, <https://doc.rust-lang.org/std/time/struct.Instant.html>, 2026-12-09)
+- FINDING: packages/env/daemon/src/agent/relay/mod.rs:273 - o heartbeat do relay usa o relógio de parede, e um salto de 60 s ou mais derruba o relay e todos os canais; target: relógio monotônico para durações (std `Instant`, <https://doc.rust-lang.org/std/time/struct.Instant.html>, 2026-12-09)
+- FINDING: packages/env/src/connection/connection.ts:133 - o `Connection` mede o silêncio com `Date.now()`: um salto para a frente faz teardown, e um para trás desliga a detecção; target: `performance.now()` (MDN, <https://developer.mozilla.org/en-US/docs/Web/API/Performance/now>, 2026-12-09)
+- FINDING: packages/env/daemon/src/programs/window.rs:180 - `take()` entrega até 4×(maxBytes+1) bytes sem aparar, e com `maxBytes` de uns 4 MiB ou mais o frame passa de 16 MiB e a conexão cai; target: todo frame dentro de `MAX_FRAME` (`packages/env/docs/protocol.md`, enquadramento, 2026-12-09)
+- FINDING: .github/workflows/ci.yml:116 - nenhum job roda `cargo fmt`, `clippy` ou os testes do daemon, só o build; target: formatter, linter e testes em todo PR (rubrica soteiros, Linguagem e Testes; comando de `apps/p2/docs/mcp-durable.md:31-33`, 2026-12-09)
+- FINDING: packages/env/package.json:27 - `build:daemon` roda o cargo fora de `daemon/`, e o pin do toolchain não vale; target: Rust 1.100.1 aplicado pelo `rust-toolchain.toml` (RELEASES.md, <https://github.com/rust-lang/rust/blob/main/RELEASES.md>; rustup Overrides, <https://rust-lang.github.io/rustup/overrides.html>, 2026-12-09)
+- FINDING: packages/env/test/daemon/build-daemon.ts:9 - o globalSetup do vitest roda o cargo fora de `daemon/`: perde o pin e o `AWS_LC_SYS_USE_SYSTEM=0`; target: cargo com cwd em `daemon/` (Cargo, Hierarchical structure, <https://doc.rust-lang.org/cargo/reference/config.html>, 2026-12-09)
+- FINDING: packages/env/daemon/Cargo.toml:9 - encoding_rs, ignore, rustls e libc atrás do último patch; target: encoding_rs 0.8.44, ignore 0.4.35, rustls 0.23.48, libc 0.2.191 (API do crates.io, <https://crates.io/api/v1/crates/rustls>, 2026-12-09)
+- FINDING: packages/env/CHANGELOG.md:16 - a entrada 2.1.0 diz que um `window.minIntervalMs` negativo dá `EINVAL`, mas o daemon usa 0 (`window.rs:37`); target: docs iguais ao código (rubrica soteiros, Documentação, 2026-12-09)
+
+### Critérios de aceitação
+
+| AC | Estado | Evidência |
+|:-|:-|:-|
+| AC1, watcher do canal termina em até 15 s | a conferir na tarefa 10 | t1 |
+| AC2, salto de 120 s mantém o transporte | a conferir na tarefa 10 | t2 |
+| AC3, relógio monotônico no daemon e no relay | a conferir na tarefa 10 | t3 |
+| AC4, 30 000 000 bytes com janela de 8 MiB | a conferir na tarefa 10 | t5 |
+| AC5, janela maior que um frame é ignorada | a conferir na tarefa 10 | t4 e `protocol.md` |
+| AC6, fmt, clippy e test do daemon com Rust 1.100.1 | a conferir na tarefa 10 e no CI do PR | passo "Check the nycode-env daemon" |
+| AC7, toolchain e config de `daemon/` | a conferir na tarefa 10 | `release: 1.100.1` no `target/.rustc_info.json` |
+| AC8, versões no lock, build e audit limpos | a conferir na tarefa 10 | `Cargo.lock`, `cargo build --locked`, `cargo audit` |
+| AC9, registro, protocolo, CHANGELOG e MEMORY | atendido na tarefa 9 | este registro, `protocol.md`, `[Unreleased]`, `docs/MEMORY.md` |
+| AC10, daemon calado cai depois de 30 s | a conferir na tarefa 10 | t2b, verde antes e depois |
+
+### Scorecard (D6)
+
+| Dimensão | Na auditoria | Depois deste trabalho | Base |
+|:-|:-|:-|:-|
+| Runtime e dependências | lacuna | lacuna menor | as crates estão no último patch (F6, tarefa 8); ficam notify 9 e windows-sys 0.101 (majors) e o Node 22 do CI |
+| Arquitetura | sem lacuna conhecida | sem lacuna conhecida | leitura de todas as pastas do pacote |
+| Linguagem | lacuna (F4, F5) | sem lacuna conhecida no Linux | toolchain 1.100.1 aplicado, fmt e clippy `-D warnings` no CI (tarefa 7); o lint de Windows ficou adiado |
+| Erros e caminhos de falha | lacuna (F1, F2, F3; V3 adiado) | lacuna menor | F1, F2 e F3 corrigidos com teste (tarefas 3 a 6); ficam V3, o fsync do diretório pai e o SIGTERM sem conferir o pid |
+| Segurança | sem achado explorável; notas | igual | TLS com X25519MLKEM768 primeiro, aws-lc-rs e webpki; argv endurecido; RustSec limpo nas versões fixadas; notas em Não feito |
+| Dados e contratos | lacuna (F3, F7) | sem lacuna conhecida | frames de saída dentro do limite e regras da janela em `protocol.md` (tarefas 6 e 9) |
+| Desempenho | não avaliado | não avaliado | nada foi medido |
+| Observabilidade | nota | nota | logs em texto; `eprint!` com EPIPE |
+| Testes e gates | lacuna (F4) | lacuna menor | `cargo test` do daemon no CI (tarefa 7); ficam fuzzing, mutação e o E2E de salto de relógio no daemon |
+| Entrega e cadeia de suprimentos | actions fixadas por SHA; cargo fora do Dependabot por decisão do dono | igual | `ci.yml`; nota do dono |
+| Documentação | lacuna (F7) | sem lacuna conhecida | `protocol.md` e `[Unreleased]` (tarefa 9) |
+| Web UI | não se aplica | não se aplica | o pacote não tem interface |
