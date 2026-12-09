@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- A run's finish notice reaches the model inside `<system-reminder>` tags, says that no human input has occurred and fences the log tail as untrusted data (`<command_output>`, with reminder tags and `Human:`/`Assistant:` lines escaped); `monitor` events carry the same note and escaping. The notice goes only to the conversation that started the run and its forks: one that ends while another conversation is active is held and delivered, without starting a turn, when that conversation is active again (ADR-0045).
+- A run's finish notice reaches the model inside `<system-reminder>` tags, says that no human input has occurred and fences the log tail as untrusted data (`<command_output>`, with reminder tags and `Human:`/`Assistant:` lines escaped); `monitor` events, including the last output sent with the end notice, carry the same note and escaping. The notice goes to the conversation that started the run: live when it is active, otherwise held and delivered, without starting a turn, when it is active again; a fork gets it live only for runs started before the fork. A run that finishes while Nycode switches conversations no longer loses its notice. Once two conversations have been live at the same time in one process (ACP sessions), every live one gets every notice, as before (ADR-0045).
 
 ## [2.1.0] - 2026-12-08
 

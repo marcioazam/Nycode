@@ -173,3 +173,11 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   de novembro, com todas as rodadas dos braços de referência. Só sobra o que está no git (`docs/bench/**/runs.jsonl`,
   sem transcrições). Toda rodada de referência nova versiona o `runs.jsonl` em `docs/bench/`. Evidência: RUNBOOK,
   parágrafo depois de "Referências guardadas".
+- 2026-12-09 extensões: o ACP liga várias conversas no mesmo processo. Cada `session/new` chama `bindExtensions` com
+  instâncias novas das extensões e mantém as anteriores ligadas: o `AgentSession.dispose()` que o ACP chama no
+  `session/load` de um id aberto e na saída não emite `session_shutdown` (só o `AgentSessionRuntime` emite, na troca
+  de conversa e no `dispose` dele). Estado de extensão no nível do processo (registro de runs, `backgroundShell`) vê
+  então mais de uma conversa ligada ao mesmo tempo, o que não acontece na TUI, no `-p` nem no RPC. Evidência:
+  `modes/acp/acp-mode.ts` (`openSession`, `loadSession` e o fim de `runAcpMode`), `AgentSession.dispose` e
+  `AgentSessionRuntime.dispose` em `core/agent-session/`, teste (l) de
+  `test/extensions/run/conversation-targeting.test.ts`.

@@ -1,8 +1,8 @@
 /**
  * Run (local patch): the `run` tool, detection of nohup/`&` in the bash tool and the Run section under Plan.
  * One registry for shells and background subagents (registry.ts); the finish of a run the agent awaits starts a turn.
- * The finish notice goes only to the conversation that started the run (or a fork of it): one that ends while another
- * conversation is active is held and delivered, without a turn, when the user comes back.
+ * The finish notice goes to the conversation that started the run, and live to a fork of it made after the start: one
+ * that ends while that conversation is not live is held and delivered there, without a turn, when it starts again.
  */
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { backgroundShell, backgroundShellAdopt } from "../_shared/seams/background-shell.ts";
@@ -10,7 +10,7 @@ import { fenceCommandOutput } from "../_shared/util/sanitize-output.ts";
 import { wrapSystemReminder } from "../_shared/util/system-reminder.ts";
 import { announceExternalFinish, announceExternalStart } from "../todo/external.ts";
 import { extractPid, type Instrumented, instrument, releaseNonce } from "./detect.ts";
-import { type RunRecord, sharedRegistry, utf8Tail } from "./registry.ts";
+import { notifiesOnFinish, type RunRecord, sharedRegistry, utf8Tail } from "./registry.ts";
 import { RunSection } from "./section.ts";
 import { adoptRunningProcess, registerDetected, startShell } from "./shell.ts";
 import { line, registerRunTool, registerTaskSurface } from "./tool.ts";
@@ -70,7 +70,8 @@ export default function run(nycode: ExtensionAPI): void {
 	});
 	/** toolCallId → what tool_call changed, read back by tool_result. */
 	const pending = new Map<string, Instrumented & { cwd: string }>();
-	let offFinish: (() => void) | undefined;
+	/** Takes this instance's conversation out of the registry's live ones. */
+	let leave: (() => void) | undefined;
 	let consecutiveAutoWakes = 0;
 	/** A reminder without a turn: the finish of a run nobody awaits (or stopped by the model / over wakeup budget). */
 	const sendQuiet = (content: string): void => {
@@ -110,7 +111,7 @@ export default function run(nycode: ExtensionAPI): void {
 			// stale session: nobody to tell
 		}
 		// Suppress automatic turn wakeups when unawaited, actively waited on, or explicitly stopped (`run stop`).
-		if (!r.awaited || r.waiters > 0 || r.stopRequested) {
+		if (!notifiesOnFinish(r)) {
 			if (reminder) sendQuiet(reminder);
 			return;
 		}
@@ -130,24 +131,18 @@ export default function run(nycode: ExtensionAPI): void {
 
 	nycode.on("session_start", (event, ctx: ExtensionContext) => {
 		if (event.reason !== "reload") reg.resetSession();
-		reg.enterSession(ctx.sessionManager.getSessionId(), event.reason === "fork");
+		const id = ctx.sessionManager.getSessionId();
 		consecutiveAutoWakes = 0;
-		offFinish?.();
-		offFinish = reg.onFinish((r) => {
-			if (r.kind !== "shell") return;
-			if (!reg.belongsToCurrent(r)) {
-				reg.hold(r);
-				return;
-			}
-			announce(r, true);
-		});
-		for (const r of reg.takeHeldForCurrent()) announce(r, false);
+		leave?.();
+		leave = reg.enterSession(id, event.reason === "fork", (r) => announce(r, true));
+		for (const r of reg.takeHeld(id)) announce(r, false);
 		section.start(ctx);
 	});
 
 	nycode.on("session_shutdown", (_event, ctx: ExtensionContext) => {
-		offFinish?.();
-		offFinish = undefined;
+		// Until its next session_start this conversation is not live: the finish of one of its runs is held for it.
+		leave?.();
+		leave = undefined;
 		for (const inst of pending.values()) releaseNonce(inst.nonce);
 		pending.clear();
 		section.shutdown(ctx);

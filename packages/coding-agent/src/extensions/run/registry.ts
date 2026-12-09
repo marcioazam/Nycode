@@ -14,7 +14,7 @@ type BaseState = "running" | "done" | "failed" | "stopped";
 export type RunState = BaseState | "new-output" | "silent";
 
 export const MAX_LIVE = 8;
-/** Finish notices held for a conversation that is not the active one; the oldest is dropped past this. */
+/** Finish notices held for a conversation that is not live; the oldest is dropped past this. */
 const MAX_HELD = 32;
 export const TAIL_LINES = 1000;
 export const MAX_TAIL_BYTES = 256 * 1024;
@@ -59,8 +59,8 @@ export interface RunRecord {
 	awaited: boolean;
 	logPath?: string;
 	/**
-	 * Session id that was current when the record was added; its finish notice goes only to that conversation or a
-	 * fork of it.
+	 * Session id of the conversation that started last when the record was added; its finish notice goes to that
+	 * conversation or a fork of it (`RunRegistry.reaches`).
 	 */
 	origin?: string;
 	/** Last TAIL_LINES lines, complete lines only (bounded by MAX_TAIL_BYTES UTF-8). */
@@ -92,6 +92,9 @@ export interface RunRecord {
 	decoder?: { write(b: Buffer): string; end(): string };
 }
 
+/** A finish of `r` sends a `run-finished` message: awaited, no `wait` in flight (it reads the result), not stopped. */
+export const notifiesOnFinish = (r: RunRecord): boolean => r.awaited && r.waiters === 0 && !r.stopRequested;
+
 type Listener = () => void;
 
 export class RunRegistry {
@@ -105,11 +108,22 @@ export class RunRegistry {
 	private readonly changeListeners = new Set<Listener>();
 	private readonly finishListeners = new Set<(r: RunRecord) => void>();
 	private seq = 0;
-	/** Session id of the active conversation (set by `enterSession`). */
+	/** Session id of the conversation that started last (`enterSession`): the parent of a fork. */
 	private session: string | undefined;
-	/** Fork child session id to the session it was forked from. */
-	private readonly parents = new Map<string, string>();
-	/** Finished runs whose notice waits for their conversation to be active again. */
+	/** Fork child session id to the session it was forked from and when (registry clock). */
+	private readonly parents = new Map<string, { from: string; at: number }>();
+	/**
+	 * Live conversations, from their `session_start` to their `session_shutdown`: session id to what delivers a finish
+	 * notice there. A process can serve several at once (ACP sessions).
+	 */
+	private readonly live = new Map<string, (r: RunRecord) => void>();
+	/**
+	 * Two conversations were live at the same time (ACP sessions, an SDK host). From then on `origin` names the session
+	 * that started last, not always the caller's (this registry and the bash background seam are process-wide), so every
+	 * live conversation gets every notice and none is held, as before origins.
+	 */
+	private shared = false;
+	/** Finished runs whose notice waits for their conversation to be live again. */
 	private readonly held: RunRecord[] = [];
 
 	onChange(fn: Listener): () => void {
@@ -222,6 +236,7 @@ export class RunRegistry {
 		else rec.state = result.exitCode === 0 ? "done" : "failed";
 		this.emit();
 		for (const fn of [...this.finishListeners]) fn(rec);
+		this.route(rec);
 	}
 
 	/** Every run, live first (by start) then finished (by end); agents come from background.ts; finished ones past KEEP_MS go. */
@@ -304,32 +319,54 @@ export class RunRegistry {
 		this.emit();
 	}
 
-	/** A conversation became active; a fork remembers the session it came from so its parent's runs still reach it. */
-	enterSession(id: string, forked: boolean): void {
-		if (forked && this.session !== undefined && this.session !== id) this.parents.set(id, this.session);
+	/**
+	 * A conversation became live (its `session_start`): `deliver` gets each finish meant for it until the returned
+	 * function runs (its `session_shutdown`). A fork remembers the conversation it came from, and when, so the runs its
+	 * parent started before the fork still reach it.
+	 */
+	enterSession(id: string, forked: boolean, deliver: (r: RunRecord) => void): () => void {
+		if (forked && this.session !== undefined && this.session !== id)
+			this.parents.set(id, { from: this.session, at: this.now() });
 		this.session = id;
+		this.live.set(id, deliver);
+		if (this.live.size > 1) this.shared = true;
+		return () => void this.live.delete(id);
 	}
 
-	/** True when the run's notice may go to the active conversation: unknown origin or session, or it or an ancestor. */
-	belongsToCurrent(r: RunRecord): boolean {
-		if (r.origin === undefined || this.session === undefined) return true;
-		let at: string | undefined = this.session;
-		for (let i = 0; i <= this.parents.size && at !== undefined; i++) {
-			if (at === r.origin) return true;
-			at = this.parents.get(at);
+	/**
+	 * True when the finish of `r` goes live to conversation `id`: the run's own conversation, or a fork of it (directly
+	 * or through other forks) made after the run started. A run without origin (added before any conversation started)
+	 * reaches every one.
+	 */
+	reaches(r: RunRecord, id: string): boolean {
+		if (r.origin === undefined) return true;
+		let at = id;
+		// The fork out of the run's conversation decides: a fork shares only what happened there before it.
+		let forkedAt = Number.POSITIVE_INFINITY;
+		for (let i = 0; i <= this.parents.size; i++) {
+			if (at === r.origin) return r.startedAt <= forkedAt;
+			const link = this.parents.get(at);
+			if (link === undefined) return false;
+			at = link.from;
+			forkedAt = link.at;
 		}
 		return false;
 	}
 
-	/** Keeps the finish of a run whose conversation is not the active one, for `takeHeldForCurrent`. */
-	hold(r: RunRecord): void {
+	/**
+	 * Sends a finish to each live conversation it reaches (to every one once `shared`). One whose own conversation is
+	 * not live (another one is active, or a switch is under way) is held for it when it sends a message.
+	 */
+	private route(r: RunRecord): void {
+		for (const [id, deliver] of [...this.live]) if (this.shared || this.reaches(r, id)) deliver(r);
+		if (this.shared || r.origin === undefined || this.live.has(r.origin) || !notifiesOnFinish(r)) return;
 		this.held.push(r);
 		if (this.held.length > MAX_HELD) this.held.shift();
 	}
 
-	/** Removes and returns, oldest first, the held runs that belong to the active conversation. */
-	takeHeldForCurrent(): RunRecord[] {
-		const mine = this.held.filter((r) => this.belongsToCurrent(r));
+	/** Removes and returns, oldest first, the held finishes of conversation `id`. */
+	takeHeld(id: string): RunRecord[] {
+		const mine = this.held.filter((r) => r.origin === id);
 		for (const r of mine) this.held.splice(this.held.indexOf(r), 1);
 		return mine;
 	}
