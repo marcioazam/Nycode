@@ -711,9 +711,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             if "BENCH_CC_CREDENTIALS" not in os.environ:
                 p.error("BENCH_CC_CREDENTIALS is required for a real run")
-            # Preflight: a dying token fails every run silently (baseline 2026-11-14). It reads once and fails fast;
-            # bench_oauth_token's wait of up to 40 min for a refresh is for a token that expires mid-round.
-            try:
+            # Preflight reads once and fails fast: a dying token fails every run silently (baseline 2026-11-14);
+            try:  # bench_oauth_token's wait of up to 40 min for a refresh is for a token that expires mid-round
                 oauth_token("_bench_oauth_token_once")
             except subprocess.CalledProcessError as e:
                 p.error(f"OAuth preflight failed: {(e.stderr or '').strip()[-300:]}")
