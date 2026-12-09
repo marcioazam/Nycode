@@ -10,13 +10,13 @@ The package provides a transport-neutral client core, stdio and Streamable HTTP 
 import { McpClient, StdioTransport } from "@nycode/mcp";
 
 const transport = new StdioTransport({
-	command: "npx",
-	args: ["-y", "@modelcontextprotocol/server-filesystem", "/workspace"],
+  command: "npx",
+  args: ["-y", "@modelcontextprotocol/server-filesystem", "/workspace"],
 });
 const client = new McpClient({
-	name: "my-client",
-	version: "1.0.0",
-	roots: [{ uri: "file:///workspace", name: "workspace" }],
+  name: "my-client",
+  version: "1.0.0",
+  roots: [{ uri: "file:///workspace", name: "workspace" }],
 });
 
 await client.connect(transport);
@@ -50,17 +50,17 @@ MCP extensions (such as `io.modelcontextprotocol/files` for file uploads) are de
 
 ```typescript
 const client = new McpClient({
-	name: "my-app",
-	version: "1.0.0",
-	capabilities: { extensions: { "io.modelcontextprotocol/files": { upload: {} } } },
+  name: "my-app",
+  version: "1.0.0",
+  capabilities: { extensions: { "io.modelcontextprotocol/files": { upload: {} } } },
 });
 await client.connect(transport);
 const result = await client.callTool("save_to_folder", args, {
-	onExtensionResult: async ({ resultType, uploads, requestState }, { signal }) => {
-		if (resultType !== "upload_required" || typeof requestState !== "string") throw new Error("Unexpected result");
-		await uploadFiles(uploads, signal); // the host checks the targets and sends the bytes
-		return { requestState };
-	},
+  onExtensionResult: async ({ resultType, uploads, requestState }, { signal }) => {
+    if (resultType !== "upload_required" || typeof requestState !== "string") throw new Error("Unexpected result");
+    await uploadFiles(uploads, signal); // the host checks the targets and sends the bytes
+    return { requestState };
+  },
 });
 ```
 
@@ -75,7 +75,7 @@ import { openProcess } from "@nycode/env";
 import { PipeTransport } from "@nycode/mcp";
 
 const transport = new PipeTransport({
-	open: (handlers) => openProcess(connection, { cwd, argv, ...handlers }),
+  open: (handlers) => openProcess(connection, { cwd, argv, ...handlers }),
 });
 await client.connect(transport);
 ```
@@ -93,17 +93,17 @@ import type { AgentTool } from "@nycode/agent-core";
 import { toLlmContent } from "@nycode/mcp";
 
 const tools: AgentTool[] = (await client.listTools()).map((tool) => ({
-	// Providers allow at most 64 characters of [A-Za-z0-9_-].
-	name: `mcp_${tool.name}`.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64),
-	label: tool.title ?? tool.name,
-	description: tool.description ?? tool.name,
-	// Providers require an object schema, and some reject one without `properties`.
-	parameters: { ...tool.inputSchema, type: "object", properties: tool.inputSchema.properties ?? {} },
-	execute: async (_toolCallId, params, signal) => {
-		const result = await client.callTool(tool.name, params as Record<string, unknown>, { signal });
-		// MCP reports tool failures in the result instead of as a protocol error.
-		return { content: toLlmContent(result), details: undefined, isError: result.isError === true };
-	},
+  // Providers allow at most 64 characters of [A-Za-z0-9_-].
+  name: `mcp_${tool.name}`.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64),
+  label: tool.title ?? tool.name,
+  description: tool.description ?? tool.name,
+  // Providers require an object schema, and some reject one without `properties`.
+  parameters: { ...tool.inputSchema, type: "object", properties: tool.inputSchema.properties ?? {} },
+  execute: async (_toolCallId, params, signal) => {
+    const result = await client.callTool(tool.name, params as Record<string, unknown>, { signal });
+    // MCP reports tool failures in the result instead of as a protocol error.
+    return { content: toLlmContent(result), details: undefined, isError: result.isError === true };
+  },
 }));
 ```
 
@@ -118,45 +118,45 @@ The [mcp-codemode example](https://github.com/marcioazam/nycode/tree/main/packag
 ```typescript
 import { McpClient, StreamableHttpTransport } from "@nycode/mcp";
 import {
-	adaptOAuthProvider,
-	authorizeMcp,
-	McpOAuthAuthorizationRequiredError,
-	McpOAuthProvider,
-	OAuthCallbackServer,
+  adaptOAuthProvider,
+  authorizeMcp,
+  McpOAuthAuthorizationRequiredError,
+  McpOAuthProvider,
+  OAuthCallbackServer,
 } from "@nycode/mcp/oauth";
 
 const serverUrl = "https://mcp.example.com/mcp";
 const callback = await OAuthCallbackServer.listen();
 let authorizationUrl: URL | undefined;
 const oauth = new McpOAuthProvider({
-	serverUrl,
-	redirectUrl: callback.redirectUrl,
-	clientMetadata: { client_name: "My MCP client" },
-	onRedirect: (url) => {
-		authorizationUrl = url;
-	},
+  serverUrl,
+  redirectUrl: callback.redirectUrl,
+  clientMetadata: { client_name: "My MCP client" },
+  onRedirect: (url) => {
+    authorizationUrl = url;
+  },
 });
 
 const connect = () => {
-	const client = new McpClient({ name: "my-client", version: "1.0.0" });
-	return {
-		client,
-		connected: client.connect(
-			new StreamableHttpTransport({ url: serverUrl, authProvider: adaptOAuthProvider(oauth) }),
-		),
-	};
+  const client = new McpClient({ name: "my-client", version: "1.0.0" });
+  return {
+    client,
+    connected: client.connect(
+      new StreamableHttpTransport({ url: serverUrl, authProvider: adaptOAuthProvider(oauth) }),
+    ),
+  };
 };
 
 const first = connect();
 try {
-	await first.connected;
+  await first.connected;
 } catch (error) {
-	if (!(error instanceof McpOAuthAuthorizationRequiredError)) throw error;
-	const state = await oauth.state();
-	const result = callback.waitForCallback(state);
-	// Open authorizationUrl in the user's browser here.
-	const { code } = await result;
-	await authorizeMcp(oauth, { serverUrl, authorizationCode: code });
+  if (!(error instanceof McpOAuthAuthorizationRequiredError)) throw error;
+  const state = await oauth.state();
+  const result = callback.waitForCallback(state);
+  // Open authorizationUrl in the user's browser here.
+  const { code } = await result;
+  await authorizeMcp(oauth, { serverUrl, authorizationCode: code });
 }
 
 const { client, connected } = connect();
@@ -175,10 +175,10 @@ import { completeMcpSignIn, responseFromRedirectUrl, startMcpSignIn } from "@nyc
 const signIn = { serverUrl, store, settings: {}, redirectUrl: "https://app.example/mcp/callback", clientName: "My app" };
 const started = await startMcpSignIn(signIn);
 if (started.kind === "redirect") {
-	// Send the browser to started.authorizationUrl; keep `started` until the response arrives.
-	// Later, a callback route builds { code, state, iss } from its query; a pasted URL goes through:
-	const response = responseFromRedirectUrl(pastedUrl, started);
-	await completeMcpSignIn({ ...signIn, authorization: started, response });
+  // Send the browser to started.authorizationUrl; keep `started` until the response arrives.
+  // Later, a callback route builds { code, state, iss } from its query; a pasted URL goes through:
+  const response = responseFromRedirectUrl(pastedUrl, started);
+  await completeMcpSignIn({ ...signIn, authorization: started, response });
 }
 ```
 
@@ -194,11 +194,11 @@ The OAuth implementation is adapted from the MIT-licensed Model Context Protocol
 import { validateMcpServerConfig } from "@nycode/mcp";
 
 for (const [name, entry] of Object.entries(file.mcpServers)) {
-	const result = validateMcpServerConfig(name, entry);
-	if (result.kind === "invalid") errors.push(result.error);
-	else if (result.config.shared !== undefined && typeof result.config.shared !== "boolean") {
-		errors.push(`server "${name}": shared must be a boolean`);
-	} else servers.set(name, result);
+  const result = validateMcpServerConfig(name, entry);
+  if (result.kind === "invalid") errors.push(result.error);
+  else if (result.config.shared !== undefined && typeof result.config.shared !== "boolean") {
+    errors.push(`server "${name}": shared must be a boolean`);
+  } else servers.set(name, result);
 }
 ```
 
