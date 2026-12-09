@@ -26,8 +26,8 @@ Registro da execução do plano `zero-legado` que o dono aprovou em 2026-12-08: 
 - [x] 14. Corrigir falhas e repetir o gate
 - [x] 15. Checar diff e revisar código
 - [x] 16. Revisão do plano
-- [ ] 17. Abrir o PR sem merge
-- [ ] 18. Fechar registro, memória e vault
+- [x] 17. Abrir o PR sem merge
+- [x] 18. Fechar registro, memória e vault
 
 ## Decisões do dono
 
@@ -523,4 +523,9 @@ plan-reviewer (sonnet; esforço baixado a medium pelo roteador): `PLAN_REVIEW: i
 
 ## Resultados
 
-(tarefa 18)
+- PR #556 (`fix!: zero legado: remove unused apps, chord/durable/env and legacy code`), aberto para `main`, sem merge; head `77ec57fbe4c42c3336fad9e9e0764175eebd6c7d`. O git-deliver exigiu uma prova própria de gate no head publicado: `npm run check` (0, 23 s) e `env TMPDIR=/tmp ./test.sh` (0, 193 s) em `77ec57fbe`. Os commits `531202811` e `77ec57fbe` depois do head do gate (`0da8f85f7`) só mudam este registro; o segundo tira o nome antigo do repositório que o scan de identificadores do pre-commit acusou no primeiro.
+- Diff contra a base `60db16d9c`: 5694 arquivos, +4008 e −1.049.546 linhas.
+- AC1 a AC12 e AC14 atendidos com a evidência da seção Gate; AC13 atendido (PR aberto, sem merge).
+- Pendências do dono, no corpo do PR: aplicar `.github/rulesets/main.json` ao ruleset vivo (sai `test (durable)` e `test (chord)`); bench-pr não rodado e sem waiver (`affects` = `functional`); `npm deprecate` dos pacotes apagados, se publicados; o merge.
+- Defeitos fora do escopo, a abrir à parte: `anthropic-oauth.test.ts` depende da porta real 53692 livre (2 falhas em 5 execuções do `test.sh` no mesmo código); o `trap` de saída do `scripts/ci/local.sh` sai 1 quando o `rm` não apaga arquivos do docker em `~/.cache/nycode-ci`.
+- Sem legado conhecido restante depois das buscas do AC1, do knip, do `@deprecated` e dos sensores das tarefas 3, 4 e 6; o que ficou está nas linhas KEPT do ledger.
