@@ -170,9 +170,9 @@ def render_plan(
 # ----------------------------------------------------------------------------------------- exec
 
 
-def oauth_token() -> str:
+def oauth_token(reader: str = "bench_oauth_token") -> str:
     p = subprocess.run(
-        ["bash", "-c", f'. "{BENCH}/arms/oauth-token.sh"; bench_oauth_token'],
+        ["bash", "-c", f'. "{BENCH}/arms/oauth-token.sh"; {reader}'],
         capture_output=True, text=True, check=True,
     )  # fmt: skip
     return p.stdout.strip()
@@ -711,8 +711,10 @@ def main(argv: list[str] | None = None) -> int:
         else:
             if "BENCH_CC_CREDENTIALS" not in os.environ:
                 p.error("BENCH_CC_CREDENTIALS is required for a real run")
-            try:  # preflight: a dying token fails every run silently (baseline 2026-11-14)
-                oauth_token()
+            # Preflight: a dying token fails every run silently (baseline 2026-11-14). It reads once and fails fast;
+            # bench_oauth_token's wait of up to 40 min for a refresh is for a token that expires mid-round.
+            try:
+                oauth_token("_bench_oauth_token_once")
             except subprocess.CalledProcessError as e:
                 p.error(f"OAuth preflight failed: {(e.stderr or '').strip()[-300:]}")
         out = (

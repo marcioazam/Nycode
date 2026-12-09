@@ -173,3 +173,11 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   de novembro, com todas as rodadas dos braços de referência. Só sobra o que está no git (`docs/bench/**/runs.jsonl`,
   sem transcrições). Toda rodada de referência nova versiona o `runs.jsonl` em `docs/bench/`. Evidência: RUNBOOK,
   parágrafo depois de "Referências guardadas".
+- 2026-12-09 bench: `sota run` só repassa ao Harbor as variáveis de `ALLOWED_HOST_ENV_KEYS`
+  (`bench/harbor/sota_exec.py`); sem `NYCODE_BUNDLE` na lista, o agente instalava `/tmp/nycode-bundle.tgz` em vez do
+  bundle pedido. O cache de execuções do Nycode tinha como chave só o commit do repo de bench, então uma rodada com
+  outro bundle reaproveitava execuções de um bundle anterior; a chave agora inclui o sha256 do bundle
+  (`_nycode_build_key` em `bench/sota/interleave.py`). Medida de mudança no produto com bundle próprio usa também
+  `--no-nycode-cache`. Evidência: `test_build_harbor_env_passes_host_nycode_bundle` e
+  `test_nycode_cache_never_reuses_runs_of_another_bundle`; rodada `iter1b-refusal-20261209` (4 linhas
+  `reused_from_cache`).

@@ -4,7 +4,7 @@ Core guarantees:
   1. Reference Vault (owner economy rule): `cc-vanilla` and `pi-vanilla` trials already stored
      for (suite, dataset_digest, model, effort, task_id, rep) are reused at US$ 0 and never
      re-executed unless `force_rerun_ref=True`.
-  2. Nycode Build Cache: identical (git_sha, overlay_sha, model, effort, suite, task_id, rep)
+  2. Nycode Build Cache: identical (git_sha, bundle sha256, model, effort, suite, task_id, rep)
      verified trials are reused across retries/rebases at US$ 0 when `use_nycode_cache=True`.
   3. Interleaved Wave Execution: wave 0 runs k=1, wave 1 completes k=2, etc., with seeded
      random arm order per task inside each stratified batch, single-queue lock, hard USD budget
@@ -54,6 +54,19 @@ def _git_sha() -> str:
         check=False,
     )
     return proc.stdout.strip() or "unknown"
+
+
+def _nycode_build_key(git_sha: str) -> str:
+    """Nycode cache key: the bench checkout plus the sha256 of the bundle the container installs (build and overlay;
+    NYCODE_BUNDLE, else bench/harbor/nycode_agent.py's default path). The git sha alone let a round with another
+    bundle reuse this one's runs (iteration 1b, 2026-12-09)."""
+    bundle = Path(os.environ.get("NYCODE_BUNDLE", "/tmp/nycode-bundle.tgz"))
+    digest = (
+        hashlib.sha256(bundle.read_bytes()).hexdigest()[:12]
+        if bundle.is_file()
+        else "no-bundle"
+    )
+    return f"{git_sha[:12]}-{digest}"
 
 
 def _lock_path() -> Path:
@@ -487,6 +500,7 @@ def run_sota(
     rstore = ref_store or official.ReferenceStore()
     ncache = nycode_cache or official.ReferenceStore(official.default_nycode_cache())
     git_sha = _git_sha()
+    build_key = _nycode_build_key(git_sha)
 
     # Load already-stored reference runs (cc-vanilla, pi-vanilla) and resume/cache runs at US$ 0
     runs_by_arm: dict[str, list[dict[str, Any]]] = {a: [] for a in arms}
@@ -528,7 +542,6 @@ def run_sota(
             else:
                 arm_sources[arm] = "CONCURRENT"
         elif use_nycode_cache and arm.startswith("nycode"):
-            build_key = f"{git_sha[:12]}"
             cached, _ = ncache.load_valid(
                 suite, dataset_ref, model, effort, arm, build_key=build_key
             )
@@ -715,7 +728,7 @@ def run_sota(
                                 [r],
                                 {"git_sha": git_sha},
                                 trial_sources=trial_map,
-                                build_key=git_sha[:12],
+                                build_key=build_key,
                             )
                     if spent >= budget_usd:
                         not_verified = True

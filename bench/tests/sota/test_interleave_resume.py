@@ -33,7 +33,9 @@ def _row(task_id: str, rep: int, error: str | None, cost: float) -> dict[str, An
     }
 
 
-def _round(tmp_path: Path, executor: Any, resume: bool) -> dict[str, Any]:
+def _round(
+    tmp_path: Path, executor: Any, resume: bool, out: str = "round"
+) -> dict[str, Any]:
     return interleave.run_sota(
         suite="sota_tb21",
         suite_cfg={"dataset": MANIFEST["dataset"], "seed": 7},
@@ -48,7 +50,7 @@ def _round(tmp_path: Path, executor: Any, resume: bool) -> dict[str, Any]:
         batch_size=4,
         jobs=1,
         budget_usd=100.0,
-        out_dir=tmp_path / "round",
+        out_dir=tmp_path / out,
         executor=executor,
         use_lock=False,
         resume=resume,
@@ -113,3 +115,27 @@ def test_resume_keeps_timeouts_reruns_infra_and_skips_stale_job_names(
     ]  # timeout and refusal rows are results, kept
     assert second[0][1] != stale_job  # the stale Harbor dir name is not reused
     assert second[0][1].startswith("wave-0-2-")
+
+
+def test_nycode_cache_never_reuses_runs_of_another_bundle(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Iteration 1b (2026-12-09) reused runs of an older bundle: the key was the bench checkout's git sha only."""
+    ran: list[str] = []
+
+    def ex(
+        arm: str, t: str, rep: int, arm_out: Path, job: str
+    ) -> tuple[dict[str, Any], Path | None]:
+        ran.append(t)
+        return _row(t, rep, None, 1.0), None
+
+    (tmp_path / "a.tgz").write_bytes(b"bundle a")
+    (tmp_path / "b.tgz").write_bytes(b"bundle b")
+    counts = []
+    for bundle, out in (("a.tgz", "r1"), ("b.tgz", "r2"), ("a.tgz", "r3")):
+        monkeypatch.setenv("NYCODE_BUNDLE", str(tmp_path / bundle))
+        ran.clear()
+        _round(tmp_path, ex, resume=False, out=out)
+        counts.append(len(ran))
+    # bundle b runs fresh; bundle a again reuses its own cache
+    assert counts == [4, 4, 0]
