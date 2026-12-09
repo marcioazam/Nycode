@@ -178,7 +178,12 @@ def build_wave_schedule(
         order_tasks = wave_task_order(tasks, rep, seed)
         if rep >= 1 and wave2_n is not None and wave2_n < len(order_tasks):
             order_tasks = order_tasks[:wave2_n]
-        step = min(max(1, batch_size), 15) if rep >= 1 else max(1, batch_size)
+        # Local runtime override (owner 2026-12-08, no early stop): the 15 cap only serves adaptive stopping.
+        step = (
+            min(max(1, batch_size), int(os.environ.get("BENCH_WAVE2_STEP", "15")))
+            if rep >= 1
+            else max(1, batch_size)
+        )
         for i in range(0, len(order_tasks), step):
             chunk = order_tasks[i : i + step]
             batch_items: list[tuple[str, str, int]] = []
@@ -497,7 +502,8 @@ def run_sota(
                 if not line.strip():
                     continue
                 r = json.loads(line)
-                if not r.get("error"):
+                # A paid task failure (agent timeout) is a result; only infra errors are retried.
+                if not runners.is_infra(r):
                     key = (str(r["task_id"]), int(r["rep"]))
                     if key not in skip_keys[arm] and key in target_set:
                         runs_by_arm[arm].append(r)
@@ -667,8 +673,15 @@ def run_sota(
                     if not_verified or spent >= budget_usd:
                         not_verified = True
                         return
-                    seq_counter[0] += 1
-                    job_name = f"wave-{rep}-{seq_counter[0]}-{official._slug(t)[:24]}"
+                    # A resumed round restarts the counter: skip names an earlier attempt left, or Harbor
+                    # returns that attempt's stale result instead of running the trial.
+                    while True:
+                        seq_counter[0] += 1
+                        job_name = (
+                            f"wave-{rep}-{seq_counter[0]}-{official._slug(t)[:24]}"
+                        )
+                        if not (out_dir / "arms" / arm / "harbor" / job_name).exists():
+                            break
                 r, trial_dir = run_fn(arm, t, rep, out_dir / "arms" / arm, job_name)
                 with lock:
                     runs_by_arm[arm].append(r)

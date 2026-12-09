@@ -35,6 +35,7 @@ Pré-requisitos no PATH: `gh` autenticado como o dono do repositório, `git`, `j
 | `BENCH_BASELINE_MAIN` | não | diretório do baseline da main (braço `nycode` desde 2026-11-24); sem ele o poster extrai `docs/bench/baseline-main/` da `origin/main` |
 | `BENCH_STATE` | não | estado e clone (default `~/.local/state/bench`) |
 | `BENCH_NIGHTLY_BUDGET` | não | teto em US$ do nightly (default 30) |
+| `BENCH_WAVE2_STEP` | não | teto do micro-lote da onda 2 em `bench/sota/interleave.py` (default 15; valores maiores desligam na prática o lote curto do early stop) |
 | `BENCH_MODEL` | não | modelo fixo da rodada (default `claude-sonnet-5-5`) |
 | `BENCH_JOBS` | não | paralelismo da rodada (default 4); tem de ser igual ao `jobs` do `baseline-main` (hoje 6), senão o gate dá NOT_COMPARABLE |
 | `BENCH_PR_BUDGET` | não | teto em US$ da rodada de PR (default 12) |

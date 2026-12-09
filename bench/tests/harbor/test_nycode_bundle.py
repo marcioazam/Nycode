@@ -147,3 +147,23 @@ def test_bundle_finds_the_launcher_in_a_large_tarball(tmp_path: Path) -> None:
         (docs / f"page-{i:05d}-{'x' * 40}.md").write_text("x")
     r = _bundle(repo, stage, tmp_path / "b.tgz")
     assert r.returncode == 0, r.stderr
+
+
+def test_bundle_allows_example_sessions_dir_but_refuses_a_real_sessions_dir(
+    tmp_path: Path,
+) -> None:
+    repo, stage = _fixture(tmp_path)
+    ex = repo / "packages/coding-agent/examples/extensions/sessions"
+    ex.mkdir(parents=True)
+    (ex / "x.ts").write_text("export {}")
+    out = tmp_path / "b.tgz"
+    r = _bundle(repo, stage, out)
+    assert r.returncode == 0, r.stderr
+    with tarfile.open(out) as t:
+        assert ".local/lib/nycode/examples/extensions/sessions/x.ts" in t.getnames()
+    # the same directory name outside examples/ is still session data
+    docs_sessions = repo / "packages/coding-agent/docs/sessions"
+    docs_sessions.mkdir()
+    (docs_sessions / "s.jsonl").write_text("{}")
+    r = _bundle(repo, stage, tmp_path / "c.tgz")
+    assert r.returncode == 1 and "BUNDLE ASSERT FAILED" in r.stderr

@@ -7,6 +7,16 @@
 #   BENCH_CC_CREDENTIALS (default ~/.claude/.credentials.json). Nothing is copied or refreshed here;
 #   refuses when fewer than 30 min remain so a benchmark batch does not die mid-run.
 bench_oauth_token() {
+  # Local bench patch 2026-12-09: inside the <30 min window wait for Claude Code to refresh (it refreshes only near
+  # expiry) instead of failing the trial and crashing the round; capped at 40 min.
+  for _ in $(seq 1 40); do
+    _bench_oauth_token_once 2>/dev/null && return 0
+    (cd /tmp && timeout 120 claude -p --model claude-haiku-5-5 "Reply with: ok" >/dev/null 2>&1)
+    sleep 60
+  done
+  _bench_oauth_token_once
+}
+_bench_oauth_token_once() {
   BENCH_CC_CREDENTIALS="${BENCH_CC_CREDENTIALS:-$HOME/.claude/.credentials.json}" python3 - <<'PY'
 import json, os, sys, time
 o = json.load(open(os.environ["BENCH_CC_CREDENTIALS"]))["claudeAiOauth"]
