@@ -3,11 +3,12 @@
 //! replaced by counts. Delivery follows the caller's commit pace, and waits while an earlier frame is still unsent.
 
 use crate::errors::Failure;
+use crate::frame::MAX_PAYLOAD;
 use crate::programs::exec::milliseconds;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
-/// Largest window size kept: any larger holds all output the same way, and the counts on it cannot overflow.
+/// Largest line count kept: any larger holds all output the same way, and the counts on it cannot overflow.
 const LARGEST: u64 = 1 << 60;
 
 #[derive(Clone, Copy)]
@@ -19,8 +20,8 @@ pub struct Window {
 }
 
 impl Window {
-    /// The window of an `exec` request; `None` without one or with a field missing, `EINVAL` for an interval out of
-    /// range.
+    /// The window of an `exec` request; `None` without one, with a field missing or with `maxBytes` larger than one
+    /// frame carries, `EINVAL` for an interval out of range.
     pub fn from_json(json: &Value) -> Result<Option<Window>, Failure> {
         let field = |key: &str| json.get(key).and_then(Value::as_f64);
         let (Some(max_bytes), Some(max_lines), Some(min_interval), Some(bytes_per_second)) = (
@@ -31,10 +32,16 @@ impl Window {
         ) else {
             return Ok(None);
         };
+        let min_interval = milliseconds(min_interval.max(0.0), "window.minIntervalMs")?;
+        // A delivery carries up to the window and a character (4 bytes): a larger window could not be sent in one
+        // frame, so its output streams as it comes.
+        if max_bytes > (MAX_PAYLOAD - 4) as u64 {
+            return Ok(None);
+        }
         Ok(Some(Window {
-            max_bytes: max_bytes.min(LARGEST) as usize,
+            max_bytes: max_bytes as usize,
             max_lines: max_lines.min(LARGEST) as usize,
-            min_interval: milliseconds(min_interval.max(0.0), "window.minIntervalMs")?,
+            min_interval,
             bytes_per_second: bytes_per_second.max(1.0),
         }))
     }
@@ -178,6 +185,11 @@ impl Pending {
 
     /// Deliver everything held: one event carrying the skip and all text after it, or one event per segment.
     pub fn take(&mut self) -> Vec<Event> {
+        // `push` lets four windows accumulate before it trims; trimmed, a delivery is at most the window and a
+        // character, so it fits in a frame.
+        if !self.segments.is_empty() {
+            self.trim();
+        }
         let segments = std::mem::take(&mut self.segments);
         let delivered = self.bytes;
         self.bytes = 0;
@@ -219,7 +231,6 @@ impl Pending {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frame::MAX_PAYLOAD;
 
     fn window(max_bytes: usize, max_lines: usize) -> Window {
         Window {
