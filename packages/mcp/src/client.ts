@@ -78,7 +78,7 @@ import {
 	validateReadResourceResult,
 	validateTask,
 } from "./server-result-validation.ts";
-import type { McpTransport } from "./transports/transport.ts";
+import { MAX_TIMER_DELAY_MS, type McpTransport } from "./transports/transport.ts";
 
 export {
 	DEFAULT_MAX_LIST_ITEMS,
@@ -719,9 +719,13 @@ export class McpClient {
 	private armTimeout(id: JsonRpcId, entry: PendingRequest): void {
 		if (entry.timer) clearTimeout(entry.timer);
 		if (!Number.isFinite(entry.timeoutMs) || entry.timeoutMs <= 0) return;
-		entry.timer = setTimeout(() => {
-			this.cancelPending(id, new McpTimeoutError(entry.timeoutMs), entry.cancellable, "Request timed out");
-		}, entry.timeoutMs);
+		// shortcut: a timeout above ~24.8 days fires then; re-arm if anyone needs longer.
+		entry.timer = setTimeout(
+			() => {
+				this.cancelPending(id, new McpTimeoutError(entry.timeoutMs), entry.cancellable, "Request timed out");
+			},
+			Math.min(entry.timeoutMs, MAX_TIMER_DELAY_MS),
+		);
 	}
 
 	private cancelPending(id: JsonRpcId, error: unknown, notifyServer: boolean, reason?: string): void {

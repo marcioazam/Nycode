@@ -7,7 +7,7 @@ A execução roda no worktree `fix/mcp-soteiros-2026-12-09`, criado de `origin/m
 ## Progresso
 
 - [x] 1. Worktree, dependências e registro da auditoria
-- [ ] 2. Limitar atrasos de timer a 2^31-1 ms (F-B)
+- [x] 2. Limitar atrasos de timer a 2^31-1 ms (F-B)
 - [ ] 3. Teto total do pedido apesar do progresso (F-A)
 - [ ] 4. Limitar profundidade em tools/list (F-E)
 - [ ] 5. StdioMcpServer: cancelamento e linha longa

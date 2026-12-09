@@ -180,6 +180,14 @@ describe("McpClient", () => {
 		await client.close();
 	});
 
+	// Node fires a timer above 2^31-1 ms after 1 ms, so such a timeout used to fail the request at once.
+	it("keeps waiting when the timeout exceeds the timer limit", async () => {
+		const { client, server } = await connect();
+		server.setHandler("tools/call", () => new Promise((resolve) => setTimeout(() => resolve({ content: [] }), 50)));
+		expect(await client.callTool("slow", {}, { timeoutMs: 3_000_000_000 })).toEqual({ content: [] });
+		await client.close();
+	});
+
 	it("reports transport errors without failing pending requests", async () => {
 		const { clientTransport, server } = await createServer();
 		const client = new McpClient({ name: "test-client", version: "1.0.0" });

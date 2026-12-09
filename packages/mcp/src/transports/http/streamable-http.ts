@@ -17,6 +17,7 @@ import {
 import { STATELESS_PROTOCOL_VERSION } from "../../protocol/types.ts";
 import {
 	DEFAULT_MAX_MESSAGE_BYTES,
+	MAX_TIMER_DELAY_MS,
 	type McpTransport,
 	type McpTransportSendOptions,
 	TransportEvents,
@@ -613,10 +614,14 @@ export class StreamableHttpTransport extends TransportEvents implements McpTrans
 				clearTimeout(timer);
 				resolve(false);
 			};
-			const timer = setTimeout(() => {
-				signal.removeEventListener("abort", onAbort);
-				resolve(true);
-			}, ms);
+			const timer = setTimeout(
+				() => {
+					signal.removeEventListener("abort", onAbort);
+					resolve(true);
+				},
+				// shortcut: a server `retry` or backoff above ~24.8 days waits that long; loop if anyone needs longer.
+				Math.min(ms, MAX_TIMER_DELAY_MS),
+			);
 			// A reconnect wait alone does not keep the process alive.
 			timer.unref?.();
 			signal.addEventListener("abort", onAbort, { once: true });
