@@ -73,14 +73,23 @@ export const isTool = (tool: Record<string, unknown>) => {
 	return true;
 };
 
-/** Whether objects and arrays in `value` nest deeper than `max` levels, `value` being level 1. Iterative. */
+/**
+ * Whether objects and arrays in `value` nest deeper than `max` levels, `value` being level 1. Iterative, with one
+ * frame per open container and arrays read in place, so memory follows the depth, not the width. A value that
+ * shares containers (not parsed JSON) is walked once per path.
+ */
 function nestsDeeperThan(value: unknown, max: number): boolean {
-	const stack: [unknown, number][] = [[value, 1]];
-	for (let next = stack.pop(); next; next = stack.pop()) {
-		const [node, level] = next;
-		if (typeof node !== "object" || node === null) continue;
-		if (level > max) return true;
-		for (const child of Object.values(node)) stack.push([child, level + 1]);
+	const open: { children: unknown[]; next: number }[] = [];
+	const enter = (node: unknown): boolean => {
+		if (typeof node !== "object" || node === null) return false;
+		if (open.length >= max) return true;
+		open.push({ children: Array.isArray(node) ? node : Object.values(node), next: 0 });
+		return false;
+	};
+	if (enter(value)) return true;
+	for (let frame = open.at(-1); frame; frame = open.at(-1)) {
+		if (frame.next === frame.children.length) open.pop();
+		else if (enter(frame.children[frame.next++])) return true;
 	}
 	return false;
 }
