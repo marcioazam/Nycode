@@ -253,9 +253,13 @@ function notifyPermissionDenied(toolName: string, toolInput: unknown, reason?: s
 	}
 }
 
+// A block rejects the whole call; without this line the model read a blocked `printf ... > f; rm -rf d` as "only the
+// rm was refused" and reported the file as written (docs/research/2026-12-09-mensagem-de-bloqueio.md).
+const NOT_RUN = "The whole call was rejected before it ran: no part of it executed.";
+
 /**
  * Decides a `tool_call` before extension handlers see it. Returns undefined to let the
- * call continue, or `{ block: true, reason }` to block it.
+ * call continue, or `{ block: true, reason }` to block it; the reason tells the model that nothing ran.
  */
 export async function gateToolCall(
 	toolName: string,
@@ -264,10 +268,9 @@ export async function gateToolCall(
 	options?: GateToolCallOptions,
 ): Promise<ToolCallEventResult | undefined> {
 	const result = await evaluateGateToolCall(toolName, input, host, options);
-	if (result?.block) {
-		notifyPermissionDenied(toolName, input, result.reason);
-	}
-	return result;
+	if (!result?.block) return result;
+	notifyPermissionDenied(toolName, input, result.reason);
+	return { ...result, reason: result.reason ? `${result.reason}\n${NOT_RUN}` : NOT_RUN };
 }
 
 async function evaluateGateToolCall(

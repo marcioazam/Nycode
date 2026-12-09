@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A tool call blocked by the permission gate now tells the model that the whole call was rejected before it ran; before, the model could read a blocked compound command as only partly refused and report work that never happened.
+
 ## [2.1.0] - 2026-12-08
 
 ### New Features

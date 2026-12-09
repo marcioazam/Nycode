@@ -95,6 +95,19 @@ describe("gateToolCall", () => {
 		expect(result).toEqual({ block: true, reason: expect.stringContaining("Bloqueado pelo guard") });
 	});
 
+	// TB 2.1 crack-7z-hash (docs/research/2026-12-09-mensagem-de-bloqueio.md): the model read a block of
+	// `printf ... > file; rm -rf dir` as "only the rm was refused" and reported the file as written.
+	it("says that no part of a blocked compound command ran", async () => {
+		const command = "printf honeybear > /tmp/gate-project/solution.txt; rm -rf /tmp/gate-project/secrets";
+		const result = await gateToolCall("bash", { command }, host("native", { hasUI: true }));
+		expect(result).toEqual({
+			block: true,
+			reason: expect.stringMatching(
+				/^Bloqueado pelo guard: .*\nThe whole call was rejected before it ran: no part of it executed\.$/s,
+			),
+		});
+	});
+
 	it("denies reading a secret and keeps denying under bypass", async () => {
 		setBypassState(true);
 		const result = await gateToolCall("read", { path: "~/.ssh/id_rsa" }, host("native", { hasUI: true }));
@@ -273,7 +286,8 @@ describe("permission state change during a confirmation", () => {
 		const result = await gateToolCall("bash", { command: "sudo ls" }, host("native", { hasUI: true, confirm }));
 		expect(result).toEqual({
 			block: true,
-			reason: "Permission mode changed during confirmation; retry under the current mode.",
+			reason:
+				"Permission mode changed during confirmation; retry under the current mode.\nThe whole call was rejected before it ran: no part of it executed.",
 		});
 	});
 
