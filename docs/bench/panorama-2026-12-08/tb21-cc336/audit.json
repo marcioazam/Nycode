@@ -1,0 +1,22 @@
+{
+  "status": "FAIL",
+  "issues": [
+    "cc-vanilla: 97/160 runs missing verifier output",
+    "cc-vanilla: 97/160 runs missing sota_provenance.json"
+  ],
+  "verdict_json_present": true,
+  "arms": {
+    "cc-vanilla": {
+      "valid_runs": 160,
+      "missing_verifier": 97,
+      "missing_transcript": 97,
+      "missing_provenance": 97,
+      "digest_mismatches": 0,
+      "egress_failures": 0,
+      "unlocked_runs": 0,
+      "rescore_mismatches": 0,
+      "passed_with_skip_added": 0,
+      "passed_with_git_peek": 3
+    }
+  }
+}

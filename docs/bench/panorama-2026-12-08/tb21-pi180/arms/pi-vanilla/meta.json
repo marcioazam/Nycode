@@ -1,0 +1,27 @@
+{
+  "arm": "pi-vanilla",
+  "arm_version": "pi 1.8.0",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "git_sha": "bbf75d99d1f4d478517c4799bf3cafcd4c2fb3ab",
+  "suite": "sota_tb21",
+  "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+  "n_official": 81,
+  "jobs": 6,
+  "source_mode": "CONCURRENT",
+  "reused_count": 106,
+  "pricing_snapshot": {
+    "version": "2026-12-03",
+    "model_rates": {
+      "input_per_mtok": 3.0,
+      "output_per_mtok": 15.0,
+      "cache_read_per_mtok": 0.3,
+      "cache_write_per_mtok": 3.75,
+      "reasoning_per_mtok": 15.0
+    }
+  },
+  "preregistration_hash": "76e139133f4c2b2b7ad6fdddd590984f20eb86ed64f9315e35c5a6795d3fd407",
+  "not_verified": false,
+  "started": "2026-12-09T05:23:47+00:00",
+  "budget_usd": 100.0
+}
