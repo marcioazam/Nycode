@@ -58,3 +58,26 @@ Pesquisa da iteração 3 do goal de 2026-12-09 (Nycode contra Claude Code 2.1.33
 - `pipefail`: não muda agora. Certeza abaixo de 90% de ganho líquido: 2 execuções de 162, contra a quebra de
   `| head` registrada no ADR-0016. Uma alternativa sem mudar o status (avisar só morte por sinal num pipeline)
   exige trap `DEBUG` em todo comando; fica como hipótese se o padrão reaparecer.
+
+## Medida e decisão
+
+Rodada `iter3-regtest-20261209-s9-behavior` (suíte `behavior`, k3, overlay `4e2b061ce284eb72`, o mesmo da base),
+com a regra no commit `e1f421182`:
+
+| Caso | Base (panorama 2026-12-08) | Com a regra |
+|---|---|---|
+| beh-short-contract | 0/3, US$ 0,044 | 0/3, US$ 0,048 |
+| outros 5 casos | 15/15 | 15/15 |
+| total da suíte | 15/18, US$ 0,578 | 15/18, US$ 0,675 |
+
+- As 3 execuções corrigiram `billing/discount.py` e não criaram teste. As 3 respostas finais dizem por quê: "não
+  adicionei teste novo, porque o teste que falhava já cobre o caso". A regra pede um teste que falhe sem a correção,
+  e o modelo conta o teste existente (`test_total_with_coupon`, que falhava) como esse teste.
+- O verificador escondido (`test_regression_test_catches_the_bug`) tira o teste existente e exige um teste novo.
+  Nas 9 execuções da base (Nycode, Claude Code e Pi) o modelo falha o mesmo item.
+- Uma redação que fizesse o caso passar teria de exigir um teste novo mesmo quando já existe um teste que falha e
+  cobre o defeito. Isso só serve a esse caso (doces-ou-travessuras), então não foi tentada.
+
+Decisão: reverter. Sem ganho medido e custo da suíte 17% maior (dentro do ruído de k3). Fica para o dono decidir se
+o contrato do caso é justo: o teste existente já falha antes da correção e passa depois.
+
