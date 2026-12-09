@@ -16,7 +16,7 @@ A execução roda no worktree `fix/mcp-soteiros-2026-12-09`, criado de `origin/m
 - [x] 8. README, CHANGELOG e registro (F-H)
 - [ ] 9. Gate único no head commitado
 - [ ] 10. Revisões e PR aberto sem merge
-- [ ] 11. Memória e captura no IA-Brain
+- [ ] 11. Memória e captura no vault de conhecimento
 
 ## Escopo auditado
 
