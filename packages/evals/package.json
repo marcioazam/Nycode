@@ -9,7 +9,7 @@
 		"eval:host": "vitest run --config vitest.evals.config.ts --project host",
 		"eval:audit": "vitest run --config vitest.evals.config.ts --project audit",
 		"eval:edit": "vitest run --config vitest.evals.config.ts --project edit",
-		"eval:docs": "node --experimental-strip-types src/cli.ts",
+		"eval:docs": "node src/cli.ts",
 		"test": "vitest run --config vitest.test.config.ts"
 	},
 	"devDependencies": {

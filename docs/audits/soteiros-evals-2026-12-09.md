@@ -17,7 +17,7 @@ dependem da palavra do dono.
 
 - [x] 1. Criar worktree, branch e registro
 - [x] 2. Cobrir evals/, docker/ e configs no check
-- [ ] 3. Remover --experimental-strip-types
+- [x] 3. Remover --experimental-strip-types
 - [ ] 4. Imagem node:26-slim com digest do dia
 - [ ] 5. Dependabot docker e comentário do vitest-evals
 - [ ] 6. Credencial filtrada no host, erro sem eco
@@ -82,7 +82,7 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`. As 
   - O erro não leva `cause` nem conteúdo do arquivo. Não há helper novo, porque há um só chamador.
 - D12: os commits não levam escopo de pacote (`fix:`, `docs:`), porque `evals` não está na lista de escopos do AGENTS.md. O gate e o Dependabot usam `fix(ci):`.
 - D13 (dono, rodada 3): a filtragem fica no host, porque a RPC root do vitest (F5) alcança o mount. Isso substitui a filtragem no entrypoint que o plano previa antes. Opções rejeitadas: passar a credencial por stdin (`docker run -i`, com diff maior) e manter o desenho anterior.
-- Tarefa 2 na sessão principal: o plano a dava a um `swarm-worker`, mas a edição tinha 4 linhas e o tsc já passava, então o degrau 1 da skill `swarm-orchestration` vale (edição em contexto menor que o brief).
+- Tarefas 2 e 3 na sessão principal: o plano as dava a um `swarm-worker`, mas cada edição tinha até 4 linhas (e o tsc já passava), então o degrau 1 da skill `swarm-orchestration` vale (edição em contexto menor que o brief).
 - Revisão do plano (T3): o `security-reviewer` de contexto novo não rodou, porque os 3 modelos de subagente (antigravity neon, carbon e hydrogen) estavam sem cota em 2026-12-09 21:25Z. Fiz a revisão adversarial na sessão principal, com cada ponto conferido no código. Ela levou a D13, ao F5 e ao F7 refeitos e às notas abaixo. A tarefa 12 revisa o diff com contexto novo.
 
 ## Não feito
@@ -115,6 +115,11 @@ Preenchida tarefa a tarefa: comando, resultado e head.
 - `node scripts/biome-check.mjs` (sem `--write`) com os 3 globs novos: EXIT=0, sem diagnóstico.
 - Prova do gate: com `const planted: number = "x";` no fim de `packages/evals/evals/smoke.eval.ts`, o tsc sai 1 com `smoke.eval.ts(20,7): error TS2322: Type 'string' is not assignable to type 'number'.`. Depois de restaurar, `git diff --exit-code -- packages/evals/evals/smoke.eval.ts` sai 0.
 - Em `packages/evals`, `NYCODE_PROVIDER=anthropic NYCODE_MODEL=claude-haiku-5-5 node ../../node_modules/vitest/dist/cli.js list --config vitest.evals.config.ts --project host --project edit --project audit`: EXIT=0, 66 linhas de casos.
+
+### Tarefa 3 (head `6c2f19dea` mais a edição)
+
+- `rg -n "experimental-strip-types" packages/evals`: sem resultado (exit 1). A linha do script era a 12 de `packages/evals/package.json`, não a 11 do plano.
+- `env -u NYCODE_PROVIDER -u NYCODE_MODEL npm run eval:docs -w packages/evals`: o npm roda `node src/cli.ts` e sai 1 com `Error: Set NYCODE_PROVIDER and NYCODE_MODEL, or pass --provider and --model.` em `src/cli-options.ts:67:34`. O TS roda sem a flag no Node 24.22.3 local; a imagem sobe na tarefa 11.
 
 ## Surpresas
 

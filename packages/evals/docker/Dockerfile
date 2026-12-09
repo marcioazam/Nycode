@@ -33,7 +33,7 @@ RUN chmod -R go-rwx \
       /repo/packages/evals/vitest.evals.config.ts \
     && mkdir -p /run/nycode-eval-secrets \
     && chmod 0700 /run/nycode-eval-secrets
-ENTRYPOINT ["node", "--experimental-strip-types", "docker/entrypoint.ts"]
+ENTRYPOINT ["node", "docker/entrypoint.ts"]
 
 FROM evaluator AS without_docs
 COPY --from=without-docs-install /opt/evaluator/install/node_modules /repo/node_modules
