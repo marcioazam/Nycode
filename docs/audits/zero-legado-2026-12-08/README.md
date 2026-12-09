@@ -19,9 +19,9 @@ Registro da execução do plano `zero-legado` que o dono aprovou em 2026-12-08: 
 - [x] 7. Limpar ai/agent/codemode/mcp/schema/telemetry
 - [x] 8. Limpar coding-agent
 - [x] 9. Limpar tui/evals/scripts/bench/.nycode/raiz
-- [ ] 10. Remover dependências e commitar a fatia 2
-- [ ] 11. Atualizar docs vivos e ADRs
-- [ ] 12. Podar registros e commitar a fatia 3
+- [x] 10. Remover dependências e commitar a fatia 2
+- [x] 11. Atualizar docs vivos e ADRs
+- [x] 12. Podar registros e commitar a fatia 3
 - [ ] 13. Gate único no head
 - [ ] 14. Corrigir falhas e repetir o gate
 - [ ] 15. Checar diff e revisar código
@@ -101,6 +101,22 @@ Registro da execução do plano `zero-legado` que o dono aprovou em 2026-12-08: 
 - O slug pré-digest da memória e o replay legado do todo ganharam entrada em `### Removed` do coding-agent, além das que o brief pedia: mudam comportamento visível.
 - `schemas/settings.schema.json` e `schemas/mcp.schema.json` foram regenerados com o gerador do pacote (`node --import ./src/experimental/source-resolver.ts scripts/generate-schemas.ts`, em `packages/coding-agent`); os outros 3 schemas saíram idênticos, inclusive `models.schema.json` depois da mudança da lane 7 em `compat-schema.ts`.
 - As entradas de D6 nos CHANGELOGs seguem o estilo das entradas lançadas (sem ponto final) e têm o mesmo texto em todos os pacotes.
+- A ADR-0038 fica `aceita`, um desvio do plano, que a dava como sem objeto: a decisão vale para toda classe exportada cujas instâncias chegam a código de plugin, extensão ou SDK, e só os exemplos dela (`Attempt`, `ChordObject`, o scheduler do durable, o teste de encapsulamento do chord) saíram com o cluster. A ADR-0042 registra isso.
+- O texto da ADR-0010 fica como está. A ADR-0043 registra que o `migrations.ts` citado saiu e que a pasta legada `--<slug>--` continua lida por `encodeLegacySessionDirName` (`packages/coding-agent/src/core/cwd-switch/finders.ts:29`, `src/core/session/file/session-dirs.ts:33`), como pede o AC12.
+- ADRs antigas que citam o cluster (ADR-0003, ADR-0021, ADR-0036, ADR-0037, ADR-0038) não são reescritas: o `ADR.md` manda registrar a mudança numa entrada nova, e a ADR-0042 diz o que perdeu objeto.
+- Os documentos 08 e 11 de `docs/migration/nycode-core/` são registros (exceção do AC1), mas recebem as atualizações da tarefa 11: o 08 é o procedimento de sincronização em uso e o 11 é o índice das decisões D-NN para o qual o `ADR.md` aponta. As medições históricas ficam como foram feitas.
+- A regra nova de resolução do 08 (linhas do que o Nycode não publica) entra como 6, depois da 5, porque `docs/fork/sync-pr-template.md:37` cita a "regra 5"; a antiga 6 vira 7.
+- Tarefa 12, desvios da regra de citação do plano. Todos protegem mais: os 96 apagados estão contidos nos 704 que a regra literal apagaria (o script roda nos dois modos).
+  - a. `docs/harness/third-party/**` (9 arquivos: cópias de LICENSE, `research-core.md` e o README do knowledge-work-plugins) não é candidato: é material de licença e atribuição, e `packages/coding-agent/resources/agents/{code-reviewer,security-reviewer}.md` citam `addy-agent-skills/LICENSE` e `agent-research-20260920/research-core.md`.
+  - b. As partes vivas do harness pessoal (`~/.nycode/agent/{AGENTS.md,agents,skills,ref,instructions,extensions,extensions.disabled,hooks,bin,prompts}`, sem `node_modules` e `.git`) contam como fonte de citação; registros pessoais, transcrições, sessões e planos não. Ex.: `hooks/vendor/ecc-gateguard-4adeee6732/PROVENANCE.md` cita `docs/harness/research/juizes-agentic-coding-2026-12-03.md`, que pelo fecho guarda mais 5 registros da pasta.
+  - c. Caminho relativo em texto (com `/` ou extensão) conta, resolvido a partir da pasta de quem cita e de `docs/`: o `ADR.md` cita `harness/repo-harness-sota-2026-11-26.md`, `bench/plano-evals-flags-2026-12-03.md` e `specs/0010-mcp-cliente-dual-era.md` sem o `docs/`.
+  - d. Normalização estendida: sufixo de linha (`:12`), extensão omitida, prefixo de id numérico (`docs/migration/nycode-core/09` em `bench/classify/affects.py`, `nycode-core/08` na memória) e nome `.md` citado para o que é pasta, só dentro de uma área (a memória cita `docs/bench/panorama-2026-12-04-pi.md`; o registro é a pasta `panorama-2026-12-04-pi/`, a rodada Pi 1.8.0 do #552 da base de A10).
+  - e. Caminho antigo ou parcial casa pelo nome do arquivo quando o nome é distintivo (2 hífens ou mais e 12 caracteres ou mais), único entre os registros, fora de URL e sem arquivo real no caminho citado. Código cita registros movidos pelo caminho velho: `fleet-ui/style/runtime-label.ts:4` e `fleet-spawn.test.ts:140` citam `docs/subagent-model-effort.md` (hoje em `docs/harness/`); `bench/tasks/tb2.excluded.json` cita `docs/external-eval-terminal-bench-2026-11-13.md`; `knip.json:59` cita `06b-ai-test-layout.md` do épico de revisão; `ADR.md:636` cita `07f-chord-ch10.md`; `ADR.md:118` cita `achados/31-auto-mode-classificador-opt-in-e-plan-clear-context.md`; `resources/skills/plan-workflow/SKILL.md` cita `docs/research/2026-11-plan-sota.md` (hoje em `docs/harness/research/`).
+  - f. `ADR.md:14` cita a faixa "`specs/0001` a `specs/0009`": protege as specs 0001 a 0009, não só as duas pontas.
+  - g. A10 por nome: nota da memória que dá trabalho pendente num registro sem escrever o caminho `docs/` protege o registro. São a fase 3 da mutação (`docs/audits/epico-mutacao-2026-12-07/`), as 16 decisões do dono pendentes em `erros-historico.md` e a lista de `progresso.md` do épico de revisão (`docs/audits/epic-revisao-codebase-2026-12-01/`) e a trilha 4 da auditoria ZCode (`docs/audits/zcode-vs-nycode/`). Pelo fecho, o épico guarda também `codex-vs-nycode`, `kimicode-vs-nycode`, o catálogo de modelos aposentados, `auditoria-core-vs-harness-2026-11-23.md`, os dois registros de `docs/research/` e `travas-terceiro-2026-12-02/`.
+  - h. `docs/harness/research` e `docs/migration/nycode-core` são linhas do mapa de pastas de `docs/README.md` e contam como raiz de área: citar a pasta não protege tudo abaixo dela. Sem isso, o desvio c faria o mapa (`harness/research/`) guardar a pasta inteira.
+  - i. Caminho relativo com parte de pasta (sem `./` ou `../` no início) também resolve a partir das pastas acima de quem cita e de cada raiz de área: `erros-historico.md:54` cita `travas-terceiro-2026-12-02/README.md:88` relativo a `docs/audits/`. A pós-checagem achou o caso; o arquivo voltou da base e o fecho foi refeito.
+- Este registro ganhou uma linha em `scripts/ci/lint/residuo/residuo-allow.txt` (`docs/audits/zero-legado-2026-12-08/* | * | upstream`), no molde das linhas de outros registros (épico de revisão, `plano-remediacao-2026-11-27.md`): ele cita os pacotes, aliases, caminhos e issues do upstream por trás de cada REMOVED e KEPT (`@earendil-works/pi-agent-old`, o bug do pi v0.30.0, a referência pi #10212, os links pi-mono), e trocar esses nomes tiraria a evidência. O gate fica igual no resto do repositório. Na ADR-0043, "herdado do pi" virou "herdado do upstream".
 
 ## Ledger
 
@@ -337,9 +353,42 @@ knip 6.49.0 no worktree com as lanes 7, 8 e 9 aplicadas, antes do commit da fati
 - CHANGELOG: ai passa a 63 valores e 101 tipos, telemetry a 8 tipos e tui a 21 valores e 40 tipos. coding-agent e mcp não mudam: os nomes das cascatas já contavam pelos re-exports públicos que o D6 tirou.
 - Checagens rápidas (não substituem o gate da tarefa 13): Biome nos 9 arquivos TS editados (limpo) e parse JSONC do `knip.json`.
 
+### Tarefa 11: docs vivos e ADRs
+
+- `docs/ADR.md`: sai a linha de marcador de conflito `|||||||` entre a ADR-0039 e a ADR-0040, que já estava na base; entram a ADR-0042 (D1, substitui a D-23, tira a K25) e a ADR-0043 (D2, D3, D5, D6, A3, A10 e A11). As duas citam este registro.
+- `docs/README.md`: saem do mapa de pacotes as linhas de chord, durable e env, e sai o parágrafo de `apps/`.
+- `docs/bench/RUNBOOK.md`: saem `apps/**` (D-23) da lista de não funcionais e `packages/env/daemon` do L0, como em `bench/classify/affects.py` depois da lane 9.
+- `docs/ci-local.md`: sai a cauda duplicada (o fragmento solto e os três últimos itens repetidos), que já estava na base.
+- `docs/MEMORY.md`:
+  - a entrada da H-026 (`import-repro`) passa a descrever a correção viva: `repoRunsIssueAnalysis` e o erro explícito sem o workflow;
+  - saem as entradas que só descreviam código apagado: `app.test.ts` do chord, `persisted.test.ts` e `state-fuzz.test.ts` do chord, a conformidade de watch do durable e do env e os dois casos de `codemode.test.ts` (que eram de `apps/p2` e `apps/p4`);
+  - a de 2026-12-02 sobre testes que dependiam do relógio fica só com `init-failure-retry.test.ts`; a do #475 perde o caminho de `apps/p2`, a do #451 perde os nomes de teste e a de recursão perde o `sameJson` do chord;
+  - entram 5 entradas de 2026-12-08: alvos do pipeline de fork no layout do upstream, pasta `extraneous` no lock depois de apagar um workspace, worktree novo (dados de modelo, `build:offline`, hook que não roda), aumento de módulo e `entry` do knip para exports que apontam para `dist/`.
+- `docs/migration/nycode-core/11-decisoes-e-pendencias.md`: a D-23 passa a "substituída pela ADR-0042". As pendências resolvidas que citam o cluster (P-15, P-21, P-24, P-26) e o histórico da D-60 ficam.
+- `docs/migration/nycode-core/08-sincronizacao-upstream.md`:
+  - K1..K24 no cabeçalho, na tabela da seção 4.1 e na regra 4 da seção 6; saem a linha e o parágrafo da K25;
+  - `P` (seção 4.3.1) com o descarte de `apps`, `packages/chord`, `packages/durable` e `packages/env`, sem o `post2.sh` e com o `biome.sh` só na raiz; o teste de reprodução aplica o mesmo descarte e regenera os locks no lado do commit de renome;
+  - regra 6 nova na seção 6: o `package.json` da imagem mantém os workspaces `apps/*` e do exemplo de tutorial do chord, o build do chord e `release:p4:local`, e a fusão fica com o lado do Nycode nessas linhas;
+  - a K12 deixa de apontar para o `migrations.ts`, e o aceite da seção 10.1 pede 24 de 24 costuras.
+- `docs/PRD.md` não cita o cluster nem o código removido: nada a mudar. `AGENTS.md:85` já cita `scripts/package-artifacts/generate-coding-agent-install-lock.mjs`. `.nycode/skills/add-llm-provider.md:54` cita `docs/providers.md` relativo ao pacote (`packages/coding-agent/docs/providers.md` existe) e fica.
+- Varredura de caminhos velhos (sensor em /tmp: caminhos em crase e links dos docs vivos e dos documentos 08 e 11, cada alvo conferido com `git cat-file -e` na base): 79 ocorrências. 17 são caminhos que este branch apagou, todos do cluster (ADR 5, RUNBOOK 1, MEMORY 2, 08 4, 11 5). As outras 62 já não existiam na base: caminhos de projeto do usuário, especificadores de import, nomes de branch e histórico de ADR; só a H-026 (`MEMORY.md:88`) era desatualização real. Corrigidos RUNBOOK e MEMORY; os do ADR, do 08 e do 11 são histórico ou foram tratados acima.
+- Nomes removidos nos docs vivos (sensor em /tmp: os REMOVED de `d6-exports.tsv` e os identificadores das linhas REMOVED deste registro, buscados como palavra): nenhum nome que sumiu do código é citado. Os 33 que aparecem ainda existem no código (re-export tirado de outra entrada, como os nomes do telemetry que saíram do `@nycode/ai` e seguem em `@nycode/telemetry`) ou são palavras comuns.
+- Buscas do AC1 depois da tarefa: nenhum doc vivo aparece. Fora de registros, ADR, gitleaks e seções lançadas sobram ruído (`env` de ambiente, `durable` adjetivo, `apps` comum, `chord` de atalho de teclado, o prefixo `nycode-env:` do env-settings, a keyword `durable-objects` do codemode) e os comandos do pipeline de fork que descartam o cluster (`scripts/fork/{all.sh,rename.py,tests/test_reproduction.sh}`). O gate da tarefa 13 refaz a contagem.
+- Check: `rg -n '^(<<<<<<<|\|{7}|>>>>>>>)' docs` vazio.
+
 ### Tarefa 12: registros podados
 
-(a preencher)
+- Regra do plano (citação normalizada e fecho até ponto fixo) com os desvios a a i do Log de decisões, aplicada por um script em /tmp sobre a base mais as edições da tarefa 11. Fontes de citação: arquivos rastreados fora dos candidatos (menos as listas de A11 e este registro), a memória do projeto (A10) e as partes vivas do harness pessoal (desvio b).
+- Contagem: 1370 candidatos (fora os 9 de `docs/harness/third-party/`), 1274 protegidos, 96 apagados. A regra literal apagaria 704; os 608 que só os desvios guardam são o épico de revisão (290, com o `.md` irmão), `kimicode-vs-nycode` (152), `codex-vs-nycode` (78), `zcode-vs-nycode` (41), `docs/harness/research/` (13), `epico-mutacao-2026-12-07` (12), `docs/harness/third-party/` (7), `dsh-vs-nycode` (2) e 13 avulsos: o catálogo de modelos aposentados, `travas-terceiro-2026-12-02/README.md`, `docs/bench/plano-evals-flags-2026-12-03.md`, os dois de `docs/research/`, as specs 0008 e 0010 e `docs/harness/{README,goal,auditoria-core-vs-harness-2026-11-23,external-eval-terminal-bench-2026-11-13,repo-harness-sota-2026-11-26,subagent-model-effort}.md`.
+- Apagados (96), todos presentes no SHA base `60db16d9c` (restaurar com `git checkout 60db16d9c -- <caminho>`):
+  - `docs/audits/pi-extensoes-vs-nycode-r2/` inteiro (69: 7 na raiz, `achados/` 6, `dados/` 6, `fichas/` 50);
+  - de `docs/audits/pi-extensoes-vs-nycode/`, 17 de 69 (os 52 que ficam são os que `bench/arms.toml` alcança por `execucao.md`): `README.md`, `categorias.md`, `fontes.md`, `matriz.md`, `plano-execucao.md`, `ranking.md`, `rejeitados.md`, `fichas/21-betterwright.md`, `fichas/26-pi-powerline-footer.md` e 8 de `dados/` (`2026-11-29-{exclusoes-e-anomalias,familias-colapsadas,github-metrics,npm-downloads-manifest,ranking-100}.csv` e `2026-11-29-{mcp-summary,ranking-100,sensibilidade}.json`);
+  - `docs/harness/`: `nomes-claude-limpeza-2026-11-25.md`, `plan-sota-2026-11.md`, `plano-execucao-nucleo-harness-pessoal-2026-11-24.md`, `processos-da-sessao-2026-11-25.md`, `subagent-paridade-pre-migracao-2026-11-24.md` e `third-party-adoptions-2026-11-13.md` (registro de adoção, sem texto de licença);
+  - `docs/harness/research/`: `agentic-code-harness-cli-sota-2026-12-03.md`, `avaliacao-sota-cli-harness-2026-12-03.md`, `deep-research-report-cli-agents-2026-12-03.md` e `skill-creator-find-skills-2026-12-04.md`.
+- Listas de exceção (A11): sai de `scripts/ci/lint/residuo/residuo-allow.txt` a linha de `docs/audits/pi-extensoes-vs-nycode-r2/*`. A de `docs/audits/pi-extensoes-vs-nycode/*` fica: ainda cobre linhas dos 52 que ficam, e o `residuo.py` falha com linha que não cobre nada. `.leak-allow`, `criterio2-allow.txt`, `scripts/refs-allow.txt`, o `TH_EXCL` de `scripts/check-leaks.sh` e `scripts/ci/markdownlint.jsonc` não citam registro apagado; `.gitleaks.toml` e `.gitleaksignore` ficam inteiros e também não citam.
+- Pós-checagem (sensor em /tmp): `rg -F` dos 96 caminhos, das 4 pastas que ficaram vazias (`docs/audits/pi-extensoes-vs-nycode-r2` e as 3 subpastas), de 81 nomes de arquivo distintivos e de 265 caminhos parciais (sufixos com pasta que nenhum arquivo rastreado tem), no repositório (`--hidden`, sem `.git`), na memória do projeto e nas partes vivas do harness pessoal. A primeira rodada achou `docs/audits/epic-revisao-codebase-2026-12-01/erros-historico.md:54` citando `travas-terceiro-2026-12-02/README.md`: o arquivo voltou da base, a regra ganhou o desvio i e o fecho refeito passou de 97 a 96 apagados. A segunda rodada não acha nada fora deste registro.
+- `residuo.py` acusou 13 linhas novas, 12 deste registro e 1 da ADR-0043 (Log de decisões).
+- Checks: `python3 scripts/check-refs.py` 0; `python3 scripts/ci/lint/residuo/residuo.py` 0; `python3 scripts/ci/lint/criterio2/criterio2.py` 0; pós-checagem vazia. O pre-commit da fatia 3 fica na seção Gate.
 
 ## Matriz de cobertura
 

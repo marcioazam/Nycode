@@ -2,7 +2,7 @@
 
 Política para o Nycode continuar recebendo o upstream durante e depois da migração. O registro do fork
 (`docs/fork/2026-11-20-fork-do-pi.md`) não tem esta política (lido inteiro em 2026-11-20); este documento a cria.
-Decisões citadas: [D-06, D-07](11-decisoes-e-pendencias.md). Costuras K1..K25: [02, seção 4](02-arquitetura-alvo.md).
+Decisões citadas: [D-06, D-07](11-decisoes-e-pendencias.md). Costuras K1..K24: [02, seção 4](02-arquitetura-alvo.md).
 Estado: **proposta, ferramentas criadas** (C-F6-17, PR A, 2026-11-21). Existem `scripts/fork/{all,image,test_reproduction}.sh`,
 `scripts/fork/seams.txt`, `scripts/ci/seams/check-seams.sh`, `docs/fork/sync-pr-template.md` e `docs/fork/syncs/`; o job
 `merge-policy` já existe (`.github/workflows/merge-policy.yml`). Nenhuma sincronização foi feita ainda: o restante
@@ -141,7 +141,7 @@ primeiras sincronizações.
 Costura é uma edição do Nycode dentro de arquivo do upstream. A lista é fechada: são as 24 de
 [02, seção 4](02-arquitetura-alvo.md), mais as costuras do renome (seção 4.3).
 
-### 4.1 Tabela de costuras K1..K25
+### 4.1 Tabela de costuras K1..K24
 
 Frequência medida em 2026-11-20 com `git log --oneline --since='3 months ago' 073b0ba -- <arquivo>` (só commits do
 upstream, antes do renome; inclui merges; coluna 1m = `--since='1 month ago'`). Sem a ponta `073b0ba` o comando pedido
@@ -179,7 +179,8 @@ Abreviação: `CA` = `packages/coding-agent/src`; `core/` e `cli/` abaixo são d
 | K23 | `packages/coding-agent/src/modes/interactive/interactive-mode.ts` | Uma linha no início de `handleResumeSession` (desvio) | 91 / 25 | 0 (região: `handleResumeSession`) | médio |
 | K23 | `packages/coding-agent/src/core/session/session-manager.ts` | Uma chamada `installCwdFinders(SessionManager)` depois da classe | 17 / 6 | 0 (região: `export class SessionManager`) | médio |
 | K24 | `packages/coding-agent/src/cli.ts` | Uma chamada `launch(...)` em `cli.ts`; o corpo antigo vive em `cli/run.ts` | 1 / 0 | 0 (região: `launch`) | médio |
-| K25 | `packages/env/daemon/src/{exec,process,pty,output}.rs`, `sys/{mod,unix,windows}.rs`, `Cargo.toml` | Um parâmetro `drain` nos leitores e, nos três laços de comando, `drain.store(true)` no lugar do `break` após o silêncio; funções `drain_pipe`/`drain_terminal` | a conferir no próximo sync | a conferir | médio |
+
+A K25 (daemon Rust de `packages/env`) saiu com o pacote em 2026-12-08 (ADR-0042).
 
 Legenda: 3m/1m = commits em 3 meses e em 1 mês; Região = commits dos 3 meses cujo diff casa o termo (aproximação por
 `git log -G`); n. med. = região não medida; indef. = ponto do gancho ainda não decidido.
@@ -242,8 +243,8 @@ Para cada costura: como reduzir (arquivo novo e chamada única) e o teste que fa
 - **K10.** API pública em arquivos novos de `packages/tui/src/`, mais uma linha de exportação. O snapshot de rolagem expõe `isFollowingEnd` e `replaceScrollToEndIndicator` troca o rótulo de voltar ao fim (campo privado do `TuiAltScreen` deixa de ser `readonly`, com marcador K10). Teste: teste da API e
   `check-entry-graphs` do repositório (documento: anexo B, seção 1).
 - **K11.** Motor inteiro em `core/permissions/`; o gancho é uma chamada. Teste: diferencial dos dois motores (D-08).
-- **K12.** `migrations/from-pi.ts`; a chamada (`runMigrateCommand`) está em `main.ts`, no ramo `args[0] === "migrate"`, e não
-  em `migrations.ts` como a arquitetura alvo previa. Teste: `from-pi-apply.test.ts` e os demais de `test/harness/migrations/`.
+- **K12.** `migrations/from-pi.ts`; a chamada (`runMigrateCommand`) está em `main.ts`, no ramo `args[0] === "migrate"`. A
+  arquitetura alvo a previa no `migrations.ts` do upstream, que saiu em 2026-12-08 (ADR-0043). Teste: `from-pi-apply.test.ts` e os demais de `test/harness/migrations/`.
 - **K13.** JSON não aceita comentário: marcador só em `seams.txt`. Teste: `check-package-install` falha sem
   `resources/` no pacote (documento: arquitetura alvo, seção 8).
 - **K14.** Uma string: marcador na linha. Teste: `--version` e `--help` com `HOME` isolado (critério do registro do
@@ -258,7 +259,6 @@ Para cada costura: como reduzir (arquivo novo e chamada única) e o teste que fa
 - **K22.** Duas chamadas `installSendNow(this)` marcadas `// nycode: K22` em `interactive-mode.ts` (início de `setupKeyHandlers()` e depois de `clearExtensionTerminalInputListeners()` na reinicialização da UI de extensões), uma linha na tabela de ajuda e cinco entradas (`app.message.sendNow`, `app.message.sendNowChord`, `app.queue.drop`, `app.queue.selectPrev`, `app.queue.selectNext`) em `DEFAULT_APP_KEYBINDINGS`, marcadas `// nycode: K22` em `core/keybindings/keybindings.ts`. A lógica fica em `modes/interactive/send-now/`. No merge, reaplicar as linhas marcadas. Teste: `packages/coding-agent/test/modes/interactive/send-now/index.test.ts`.
 - **K23.** Duas linhas marcadas `// nycode: K23`: o desvio no início de `handleResumeSession` em `interactive-mode.ts` (`hasSessionCwd(options)`) e `installCwdFinders(SessionManager)` depois da classe em `session-manager.ts`, que troca `list`, `continueRecent` e `findById` da pasta padrão pelo cwd do cabeçalho (pasta explícita segue nativa). A lógica fica em `core/cwd-switch/`. No merge, reaplicar as linhas marcadas. Teste: `packages/coding-agent/test/core/cwd-switch/transition-and-finders.test.ts`.
 - **K24.** O arquivo `cli.ts` passa a conter só a chamada `launch(process.argv.slice(2));` marcada `// nycode: K24`. O corpo antigo (`setupCli` e `main`) foi para `cli/run.ts`, carregado sob demanda por `core/lifecycle/launch.ts` depois que o supervisor decide (o pai supervisor não carrega o CLI inteiro). No merge, se o upstream mudar `cli.ts`, o conteúdo novo vai para `cli/run.ts` e a chamada fica. Teste: `packages/coding-agent/test/core/lifecycle/supervisor.test.ts`.
-- **K25.** Depois que o programa sai, o daemon esperava 100 ms de silêncio e então parava os leitores; um leitor que o sistema não escalonava nesse intervalo perdia o que ainda estava no pipe (P-21). Agora o laço marca `drain` e os leitores (já não bloqueantes) leem o que o pipe tem, no máximo 1 MiB (`DRAIN_LIMIT`), e terminam; só então o comando se encerra. Unix: leituras não bloqueantes até `WouldBlock`; Windows: `PeekNamedPipe` diz quantos bytes há. No merge, se o upstream mudar os três laços, reaplicar `drain.store(true)` no ramo do silêncio e o parâmetro `drain`. Testes: `process::tests` e `sys::unix::drain_tests` em `packages/env/daemon/src`.
 
 ### 4.3 Costuras do renome
 
@@ -300,13 +300,14 @@ com custo controlado) fica sem dono.
 
 #### 4.3.1 Pipeline versionado e reprodução medida (C-F6-17, 2026-11-21)
 
-`scripts/fork/all.sh ROOT` é o `P`: remove os 14 workflows da Earendil, roda `rename.py`, `post.sh`, `post2.sh`, regenera
-os locks e roda o `biome` (`scripts/fork/biome.sh`: `biome check --write` na raiz, em `apps/p2` e em `apps/p3`), numa árvore
+`scripts/fork/all.sh ROOT` é o `P`: remove os 14 workflows da Earendil e os diretórios que o Nycode não publica
+(`git rm -q -r --ignore-unmatch apps packages/chord packages/durable packages/env`, ADR-0042), roda `rename.py` e
+`post.sh`, regenera os locks e roda o `biome` (`scripts/fork/biome.sh`: `biome check --write` na raiz), numa árvore
 git limpa e sem caminhos fixos em `/tmp`. O `biome` é o do repositório que chama (`node_modules/.bin/biome`, versão fixada
 no `package.json`; `npm ci --ignore-scripts` antes); sem ele o script falha com mensagem. O `biome` faz parte de `P` por
-decisão do plano (2026-11-21): o renome do fork o rodou, e recalcular `P(U)` no `merge-policy` o inclui. `post2.sh` repete
-os dois últimos `sed` de `post.sh` (idempotente). `scripts/fork/image.sh --upstream U --prev R_prev --branch NOME` gera `R`
-num worktree temporário (pais `R_prev` e `U`; trailers `Upstream-Commit` e `Rename-Pipeline`, este o sha256 de
+decisão do plano (2026-11-21): o renome do fork o rodou, e recalcular `P(U)` no `merge-policy` o inclui. O `post2.sh`, que
+repetia os dois últimos `sed` de `post.sh` (um deles em `apps/p2`), saiu em 2026-12-08.
+`scripts/fork/image.sh --upstream U --prev R_prev --branch NOME` gera `R` num worktree temporário (pais `R_prev` e `U`; trailers `Upstream-Commit` e `Rename-Pipeline`, este o sha256 de
 `all.sh`, `biome.sh`, `post*.sh` e `rename.py` concatenados em ordem `LC_ALL=C`, mais a versão do `biome` fixado;
 qualquer mudança de P muda o trailer).
 
@@ -315,8 +316,10 @@ Mudança de regra: o #195 (`f76fb03b9`) renomeou o repositório para `marcioazam
 (seção "Quando o script de renome muda").
 
 Teste: `scripts/fork/tests/test_reproduction.sh` aplica `P` a `073b0bae8` (lado upstream da base) e compara com a árvore de
-`f523ebd25`. Única normalização: `marcioazam/nycode-cli` vira `marcioazam/Nycode` no lado de `f523ebd25` (98 linhas), com
-o `biome` reformatando as linhas que encurtam; nenhum caminho é excluído, locks inclusos. Medido em 2026-11-21, 13 a 19 s:
+`f523ebd25`. O commit de renome é anterior à ADR-0042, então o lado de `f523ebd25` perde antes os mesmos diretórios que
+`P` descarta e tem os locks regenerados. Única normalização de texto: `marcioazam/nycode-cli` vira `marcioazam/Nycode`
+no lado de `f523ebd25` (98 linhas), com o `biome` reformatando as linhas que encurtam; nenhum outro caminho é excluído,
+locks inclusos. Medido em 2026-11-21, 13 a 19 s:
 
 | Execução | Resultado |
 |---|---|
@@ -452,14 +455,20 @@ Ordem de resolução quando há conflito (regra de cada arquivo, nesta ordem):
 3. **`CHANGELOG.md` de qualquer pacote**: o renome os pula, então a imagem os traz iguais aos do upstream. Aceitar o
    texto do upstream como vem; reaplicar abaixo de `## [Unreleased]` as entradas do Nycode (D-19). Seções de versões
    lançadas são imutáveis.
-4. **Costuras K1..K25**: resolver mantendo a linha com o marcador `// nycode: K<n>`; conferir com
+4. **Costuras K1..K24**: resolver mantendo a linha com o marcador `// nycode: K<n>`; conferir com
    `scripts/ci/seams/check-seams.sh` e o teste da costura (seção 4.2).
 5. **Arquivos do fork que não vêm do upstream** (`NOTICE`, `docs/fork/2026-11-20-fork-do-pi.md`): manter o nosso. A
    imagem não os tem, porque `P` não os cria; já `R_prev = f523ebd25` os tem, então a primeira fusão os vê como
    apagados no lado do upstream e dá conflito modify/delete (medido no ensaio de 2026-11-21). Só a primeira fusão:
    depois `R_prev` é uma imagem, que não os tem, e o conflito some. Resolver com `git checkout --ours -- <arquivo>` e
    `git add`.
-6. **Todo o resto**: aceitar o upstream, salvo se o arquivo for da lista de base de estrutura (seção 7).
+6. **Linhas do que o Nycode não publica** (ADR-0042): `P` apaga `apps/`, `packages/chord`, `packages/durable` e
+   `packages/env`, mas não edita o `package.json` da raiz, que na imagem continua com os workspaces `apps/*` e do
+   exemplo de tutorial do chord, o build do chord em `build` e `build:offline` e `release:p4:local`. Manter o lado do
+   Nycode nessas linhas e aceitar o upstream no resto do arquivo; idem nos outros arquivos herdados que o Nycode editou
+   ao apagar esses diretórios (`biome.json`, `tsconfig.json`, `vitest.base.ts`, `test.sh`, `.github/workflows/ci.yml`,
+   `scripts/sync-versions.js` e outros). Só conflita quando o upstream muda a mesma região.
+7. **Todo o resto**: aceitar o upstream, salvo se o arquivo for da lista de base de estrutura (seção 7).
 
 Depois da resolução:
 
@@ -585,7 +594,7 @@ sincronização e tempo de uma hora ou menos; é proposta, a ser recalibrada com
 2. `merge-policy` passou nas duas, recalculando `P(U)`; uma terceira rodada de teste negativo (merge commit sem imagem
    válida) foi reprovada pelo job.
 3. `npm run check` e `./test.sh` verdes na ponta do ramo de cada sincronização.
-4. `check-seams.sh` com 14 de 14.
+4. `check-seams.sh` com 24 de 24.
 5. Pipeline de renome versionado em `scripts/fork/` (PC-1) e teste de reprodução do `f523ebd25` verde.
 6. Duas sincronizações dentro do atraso máximo de 14 dias.
 

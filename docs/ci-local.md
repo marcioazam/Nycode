@@ -47,11 +47,3 @@ substitui. Por isso os checks obrigatórios do ruleset não fixam mais o GitHub 
   exercitado com uma falha real de cobrança.
 - **Contrapartida aceita:** qualquer credencial com escrita no repositório consegue publicar esses status.
 - Nunca use `--admin` nem desligue a proteção da branch.
-repo view`.
-- **Um check remoto vermelho não é coberto por um status local verde.** Quando existem um check do Actions e um
-  status com o mesmo nome, o GitHub exige os dois. Se a cobrança fizer os jobs falharem na partida, desligue os
-  workflows (`gh workflow disable ci-static.yml`, idem `ci-security.yml` e `instruction-budget.yml`) e publique um
-  commit novo, para que o head não carregue o check falho; religue quando a cobrança voltar. Este caminho não foi
-  exercitado com uma falha real de cobrança.
-- **Contrapartida aceita:** qualquer credencial com escrita no repositório consegue publicar esses status.
-- Nunca use `--admin` nem desligue a proteção da branch.

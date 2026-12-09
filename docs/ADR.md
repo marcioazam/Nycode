@@ -649,7 +649,6 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: `types.ts`, `session-manager.ts` (que faz `export * from "./session-api.ts"`) e `session-api.ts`
   continuam pontos de import; quem cria um símbolo novo nesses domínios o define no módulo dono e o acrescenta à
   fachada.
-||||||| ab160f5f3
 
 ## ADR-0040: bench-pr adaptativo com e-processo pareado, opt-in (2026-12-04, proposta)
 
@@ -692,3 +691,53 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: o comportamento novo fica com os nomes e a estrutura do main. Decisões já tomadas no main valem
   sobre o snapshot: filtro de env do MCP stdio segue opt-in (`NYCODE_MCP_ENV_FILTER=1`), pinning de tools MCP
   segue só avisando, `NYCODE_READ_DEDUP` segue desligado. Rollback: reverter os commits do port, um por função.
+
+## ADR-0042: `apps/`, chord, durable e env saem do repositório e da imagem do upstream (2026-12-08, aceita)
+
+- Contexto: o dono pediu zero legado no repositório inteiro, apagando o que não é usado. `apps/` (p2, p2-mac, p3,
+  p3-mac, p3-windows, p4) e `packages/{chord,durable,env}` vêm do upstream; o Nycode não os publica, o binário não usa
+  nenhum e nenhum pacote que fica os importa (tarefa 2 de `docs/audits/zero-legado-2026-12-08/README.md`). Custavam
+  jobs de CI (`test (durable)`, `test (chord)`, o build do daemon Rust do env), entradas no lockfile e regras de
+  harness (Chord v2, p2, p3).
+- Opções: (a) mantê-los como vieram, fora dos gates (D-23 de `migration/nycode-core/11-decisoes-e-pendencias.md`);
+  (b) apagá-los e deixar cada sincronização com o upstream trazê-los de volta; (c) apagá-los e descartá-los também
+  na imagem do upstream que a sincronização monta.
+- Decisão: (c), que substitui a D-23. `scripts/fork/all.sh` (o `P` de `migration/nycode-core/08-sincronizacao-upstream.md`)
+  roda `git rm -q -r --ignore-unmatch apps packages/chord packages/durable packages/env` logo depois de remover os
+  workflows do upstream, e `scripts/fork/tests/test_reproduction.sh` faz o mesmo no lado do commit de renome antes de
+  comparar as árvores. A costura K25 (daemon do env) sai de `scripts/fork/seams.txt`, que fica com 24.
+- Consequências: a imagem sai sem esses diretórios, mas com o `package.json` do upstream (workspaces `apps/*` e do
+  exemplo de tutorial do chord, o build do chord em `build` e `build:offline`, `release:p4:local`). A fusão mantém o
+  lado do Nycode nessas linhas e conflita quando o upstream muda a mesma região, como nos outros arquivos herdados que
+  esta mudança editou (regra de resolução na seção 6 do documento 08). A rule de estilo do Chord v2 das ADR-0003 e
+  ADR-0021 sai com o pacote, e as partes do `chord` nas ADR-0036 (`miniflare`) e ADR-0037 (índices) ficam sem objeto.
+  A ADR-0038 continua valendo para toda classe exportada cujas instâncias chegam a código de plugin, extensão ou
+  SDK; só os exemplos dela saíram. `.github/rulesets/main.json` já não exige `test (durable)` nem `test (chord)`, mas
+  o ruleset vivo do GitHub só muda quando o dono o aplicar, e isso é condição de merge. Rollback: reverter a fatia 1
+  (`d964d2a04`), que devolve diretórios, lockfile, CI e regras.
+
+## ADR-0043: legado sai quando nenhuma versão lançada do Nycode gravou o formato (2026-12-08, aceita)
+
+- Contexto: o código herdado do upstream mantém migrações e API `@deprecated` de formatos que nenhuma versão lançada do
+  Nycode gravou (sessões v1 e v2, chaves antigas de settings, nomes de keybinding sem namespace, aliases de API,
+  credenciais em chaves antigas), exports públicos sem consumidor e registros datados em `docs/` que nada cita.
+- Opções: (a) manter tudo que o upstream mantém; (b) tirar só o legado que o próprio Nycode criou; (c) tirar também o
+  herdado, medindo pelo que as versões lançadas do Nycode gravaram e pelo que alguém usa.
+- Decisão: (c). Código herdado entra no escopo, inclusive API exportada `@deprecated`, que sai com entrada em Breaking
+  Changes; na superfície em migração `@nycode/ai/compat` (`packages/ai/src/compat.ts` e `compat/**`), membro com
+  chamador no repositório ou no harness pessoal fica. Uma migração de formato gravado (settings, sessão, keybindings,
+  credenciais, arquivos em disco) sai só se nenhuma versão lançada do Nycode (2.0.0 a 2.1.0) gravou ou documentou o
+  formato como atual; a evidência são as árvores dos tags `v2.0.0` a `v2.1.0` e as seções lançadas dos CHANGELOGs.
+  Um export público sai quando não tem uso no repositório nem no harness pessoal e nenhum doc do pacote o cita, com
+  entrada em Breaking Changes. Um registro datado em `docs/{audits,bench,harness,migration,specs,fork,research,perf}`
+  sai quando nada o cita (doc vivo, arquivo rastreado fora de `docs/` ou a memória do projeto no harness pessoal), e
+  a entrada dele em lista de exceção sai junto; `.gitleaks.toml` e `.gitleaksignore` ficam inteiros, porque o scan
+  de histórico ainda lê os commits antigos.
+- Consequências: sessão sem `version` ou abaixo da v3 é recusada com erro que cita a versão, e o arquivo fica
+  intocado; chave de settings sem migração (`queueMode`, `websockets`, `retry.maxDelayMs`) fica no arquivo sem
+  efeito, e `skills` que não seja lista é descartado na leitura. Continua migrado o que a 2.0.0 gravava: o diretório
+  de sessão `--<slug>--` da ADR-0010 (lido por `encodeLegacySessionDirName` em `core/cwd-switch/finders.ts`; o
+  `migrations.ts` que a ADR-0010 cita saiu) e `showCacheMissNotices` (`core/settings/store/settings-migration.ts`). O
+  upstream mantém essas migrações, então uma sincronização que as altere conflita (modify/delete quando o arquivo
+  saiu inteiro), e o conflito se resolve mantendo a remoção. Ledger por item em `docs/audits/zero-legado-2026-12-08/README.md`. Rollback: reverter a fatia 2
+  (`722467662`); os registros podados voltam do commit base `60db16d9c`.
