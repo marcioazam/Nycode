@@ -23,9 +23,9 @@ npm install @nycode/schema
 import { compile, int, obj, oneOf, opt, type Static, str } from "@nycode/schema";
 
 const Read = obj({
-	path: str({ description: "Path to the file", minLength: 1 }),
-	offset: opt(int({ minimum: 1 })),
-	mode: oneOf(["text", "binary"]),
+  path: str({ description: "Path to the file", minLength: 1 }),
+  offset: opt(int({ minimum: 1 })),
+  mode: oneOf(["text", "binary"]),
 });
 type Read = Static<typeof Read>; // { path: string; mode: "text" | "binary"; offset?: number }
 
@@ -102,11 +102,11 @@ TypeBox kinds (`Intersect`, `Cyclic`, `Ref`, ...) give `unknown` where they stan
 import { formats } from "@nycode/schema/formats";
 
 const validator = compile(schema, {
-	draft: "7", // "2020-12" (default) or "7"
-	formats, // check `format`; without it `format` is an annotation, as 2020-12 specifies
-	schemas: { "https://example.com/point.json": point }, // documents for $refs to other documents, by URI
-	unresolvedRefs: "reject", // a $ref that names nothing rejects values at its place; default "throw"
-	coerce: true, // adds coerce() and parse(), see Coercion
+  draft: "7", // "2020-12" (default) or "7"
+  formats, // check `format`; without it `format` is an annotation, as 2020-12 specifies
+  schemas: { "https://example.com/point.json": point }, // documents for $refs to other documents, by URI
+  unresolvedRefs: "reject", // a $ref that names nothing rejects values at its place; default "throw"
+  coerce: true, // adds coerce() and parse(), see Coercion
 });
 ```
 
@@ -122,7 +122,10 @@ servers, whose references may dangle.
 Two different schemas that claim one URI, by `$id` or by an `$anchor` or `$dynamicAnchor` name in one resource, throw
 `Ambiguous identifier <uri>: two different schemas claim it` when the schema compiles (JSON Schema 2020-12 Core
 §9.1.2). With `unresolvedRefs: "reject"`, a reference to that URI compiles as `false` instead, like one that names
-nothing. One schema object met in several places, or equal copies of it, is one schema.
+nothing. One schema object met in several places, or equal copies of it, is one schema. The check runs when the
+compiler indexes identifiers, at the first reference or `$id` it meets (for a document of `schemas`, at the first
+reference to it), so an ambiguity no reference can reach may compile without the error. A key of `schemas` claims
+nothing: an `$id` with the same URI can replace that document without the error.
 
 ### TypeBox schemas
 
