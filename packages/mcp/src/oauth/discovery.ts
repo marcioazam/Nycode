@@ -11,6 +11,7 @@ import { createSameOriginFetch } from "../transports/http/same-origin-fetch.ts";
 import { OAuthIssuerMismatchError } from "./errors.ts";
 import {
 	type AuthorizationServerMetadata,
+	isHttpUrl,
 	type OAuthChallenge,
 	type OAuthProtectedResourceMetadata,
 	type OAuthServerInfo,
@@ -40,11 +41,10 @@ export function parseWwwAuthenticate(header: string | null): OAuthChallenge {
 	const scheme = header.trimStart().split(/\s+/, 1)[0]?.toLowerCase();
 	if (scheme !== "bearer" && scheme !== "dpop") return {};
 	const resourceMetadata = field(header, "resource_metadata");
-	// A value that is not a URL is ignored, like an absent one.
-	const resourceMetadataUrl =
-		resourceMetadata && URL.canParse(resourceMetadata) ? new URL(resourceMetadata) : undefined;
+	// A value that is not an http(s) URL is ignored, like an absent one: discovery fetches it.
+	const url = resourceMetadata && URL.canParse(resourceMetadata) ? new URL(resourceMetadata) : undefined;
 	return {
-		resourceMetadataUrl,
+		resourceMetadataUrl: url && isHttpUrl(url) ? url : undefined,
 		scope: field(header, "scope"),
 		error: field(header, "error"),
 		errorDescription: field(header, "error_description"),

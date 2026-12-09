@@ -11,7 +11,7 @@ A execução roda no worktree `fix/mcp-soteiros-2026-12-09`, criado de `origin/m
 - [x] 3. Teto total do pedido apesar do progresso (F-A)
 - [x] 4. Limitar profundidade em tools/list (F-E)
 - [x] 5. StdioMcpServer: cancelamento e linha longa
-- [ ] 6. Ignorar `resource_metadata` fora de http(s)
+- [x] 6. Ignorar `resource_metadata` fora de http(s)
 - [ ] 7. Testes das recusas de PKCE (F-C)
 - [ ] 8. README, CHANGELOG e registro (F-H)
 - [ ] 9. Gate único no head commitado
