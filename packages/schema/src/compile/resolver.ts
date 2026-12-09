@@ -99,9 +99,12 @@ export class Resolver {
 		return this.unresolved.has(resolveUri(ref, base));
 	}
 
-	/** The schema of the `$dynamicAnchor` at `uri`; one that two different schemas claim lets no value pass. */
+	/**
+	 * The schema of the `$dynamicAnchor` at `uri`; one that two different schemas claim lets no value pass. A name only
+	 * `$anchor`s make ambiguous is no dynamic anchor, so the dynamic scope passes over it.
+	 */
 	dynamicAnchor(uri: string): SchemaObject | undefined {
-		return this.ambiguous.has(uri) ? NOTHING : this.dynamicAnchors.get(uri);
+		return this.ambiguous.has(uri) && this.dynamicAnchors.has(uri) ? NOTHING : this.dynamicAnchors.get(uri);
 	}
 
 	private find(ref: string, base: string): Resolved {
