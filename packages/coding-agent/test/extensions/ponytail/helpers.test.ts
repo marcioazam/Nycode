@@ -160,12 +160,17 @@ describe("instructions", () => {
 		expect(text).not.toContain("name: x");
 	});
 
+	// beh-short-contract (docs/research/2026-12-09-teste-de-regressao.md): a bug fix leaves a regression test.
+	const REGRESSION_TEST_RULE =
+		"If the repository has tests, add one that fails on the old code and passes with the fix, unless the task limits the files you may change.";
+
 	it("builds the rules from the embedded skill, and review points at its own skill", () => {
 		const full = getPonytailInstructions("full");
 		expect(full).toMatch(/^PONYTAIL MODE ACTIVE — level: full\n\n/);
 		expect(full).toContain("## The smallest complete change");
 		expect(full).toContain("`shortcut: <the limit>, <when to upgrade>`");
 		expect(full).not.toContain("`ponytail:`");
+		expect(full).toContain(REGRESSION_TEST_RULE);
 		expect(full).not.toContain("| **ultra**");
 		expect(getPonytailInstructions("review")).toBe(
 			"PONYTAIL MODE ACTIVE — level: review. Behavior defined by /ponytail-review skill.",
@@ -176,6 +181,7 @@ describe("instructions", () => {
 		const text = getPonytailInstructions("ultra", join(xdg, "missing", "SKILL.md"));
 		expect(text).toContain("level: ultra");
 		expect(text).toContain("## The smallest complete change");
+		expect(text).toContain(REGRESSION_TEST_RULE);
 		expect(text).toContain("`shortcut: <the limit>, <when to upgrade>`");
 	});
 

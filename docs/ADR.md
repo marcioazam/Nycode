@@ -692,3 +692,15 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: o comportamento novo fica com os nomes e a estrutura do main. Decisões já tomadas no main valem
   sobre o snapshot: filtro de env do MCP stdio segue opt-in (`NYCODE_MCP_ENV_FILTER=1`), pinning de tools MCP
   segue só avisando, `NYCODE_READ_DEDUP` segue desligado. Rollback: reverter os commits do port, um por função.
+
+## ADR-0043: correção de bug deixa teste de regressão quando o repositório tem testes (2026-12-09, aceita)
+
+- Contexto: o caso interno `beh-short-contract` falhou 3/3 no Nycode, no Claude Code e no Pi no panorama de
+  2026-12-08, sempre por falta de teste novo que falhe no código antigo; o Nycode declarou "nem adicionei testes
+  novos". A regra do ponytail só pedia teste para lógica nova não trivial. Pesquisa:
+  `docs/research/2026-12-09-teste-de-regressao.md`.
+- Decisão: a linha "Bug fix" do ponytail (`resources/skills/ponytail/SKILL.md` e o texto de reserva em
+  `extensions/ponytail/instructions.ts`) passa a pedir um teste que falhe no código antigo e passe com a correção,
+  só quando o repositório tem testes e a tarefa não limita os arquivos editáveis. Diverge do ponytail upstream
+  v5.3.3. `pipefail` em todo `bash` continua rejeitado (ADR-0016).
+- Consequências: correções em repositórios com testes custam algumas chamadas a mais. Rollback: reverter o commit.

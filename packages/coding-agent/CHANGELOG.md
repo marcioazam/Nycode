@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Ponytail's bug-fix rule now asks for a regression test that fails on the old code and passes with the fix when the repository has tests and the task does not limit which files may change.
+
 ## [2.1.0] - 2026-12-08
 
 ### New Features
