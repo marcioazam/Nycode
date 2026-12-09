@@ -108,7 +108,9 @@ function sharedServerFields() {
 		timeout: opt(
 			annotated(mcpServerBaseProperties.timeout.schema, {
 				default: 60,
-				description: "Per-request timeout in seconds. Progress notifications from the server reset it.",
+				description:
+					"Per-request timeout in seconds. Progress notifications from the server reset it, up to one hour " +
+					"per request, or this timeout when that is longer.",
 			}),
 		),
 		exposure: opt(mcpExposure({ description: "How the server's tools reach the model.", default: "codemode" })),

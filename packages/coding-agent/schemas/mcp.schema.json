@@ -52,7 +52,7 @@
                 "timeout": {
                   "type": "number",
                   "exclusiveMinimum": 0,
-                  "description": "Per-request timeout in seconds. Progress notifications from the server reset it.",
+                  "description": "Per-request timeout in seconds. Progress notifications from the server reset it, up to one hour per request, or this timeout when that is longer.",
                   "default": 60
                 },
                 "protocol": {
@@ -154,7 +154,7 @@
                 "timeout": {
                   "type": "number",
                   "exclusiveMinimum": 0,
-                  "description": "Per-request timeout in seconds. Progress notifications from the server reset it.",
+                  "description": "Per-request timeout in seconds. Progress notifications from the server reset it, up to one hour per request, or this timeout when that is longer.",
                   "default": 60
                 },
                 "protocol": {

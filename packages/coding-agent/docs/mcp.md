@@ -67,7 +67,7 @@ HTTP servers use `url`, `headers`, `oauth` (see [Authenticate with OAuth](#authe
 
 Both server types support:
 
-- `timeout`: per-request timeout in seconds (default 60). Progress notifications reset it.
+- `timeout`: per-request timeout in seconds (default 60). Progress notifications reset it, up to one hour per request, or `timeout` when that is longer.
 - `protocol`: `"2026-07-28"` to speak only the stateless MCP revision (see [Protocol versions](#protocol-versions)). Default: `"auto"`.
 - `enabled: false`: keep the entry without connecting to it.
 - `exposure` and `toolExposure`: control how tools reach the model (see [Control tool exposure](#control-tool-exposure)).

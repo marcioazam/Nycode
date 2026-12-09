@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- An MCP tool call whose server keeps sending progress ends after one hour, or after the server's `timeout` when that is longer; before, progress kept the call open without limit (`@nycode/mcp` `maxTotalTimeoutMs`)
+
 ## [2.1.0] - 2026-12-08
 
 ### New Features
