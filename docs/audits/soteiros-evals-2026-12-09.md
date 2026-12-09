@@ -1,0 +1,123 @@
+# Auditoria SOTA de `packages/evals` (2026-12-09)
+
+O dono pediu para auditar `packages/evals` com a skill `soteiros`, em todas as pastas (`src/`, `evals/`, `docker/`,
+`test/` e configs), e corrigir o que ele aprovasse. A auditoria leu `origin/main` `2e2649f4e`, e eu reli no código cada
+achado.
+
+O plano aprovado está em `~/.nycode/agent/plans/2026-12-09-01a25c64.md`. Esse arquivo pertence à sessão e o próximo
+plano o sobrescreve, então este registro copia as decisões que valem para o código. O plano é de nível T3 e passou por 3
+rodadas de perguntas ao dono.
+
+A execução roda no worktree `../nycode-soteiros-evals`, irmão do checkout principal, na branch
+`fix/evals-soteiros-2026-12-09`, criada a partir de `origin/main` `2e2649f4e`, o mesmo commit da auditoria. A branch não tem upstream: quem define o destino é o
+`git-delivery`. A autorização em vigor cobre commits na branch, push e PR sem merge. Merge, rodada de bench-pr e waiver
+dependem da palavra do dono.
+
+## Progresso
+
+- [x] 1. Criar worktree, branch e registro
+- [x] 2. Cobrir evals/, docker/ e configs no check
+- [ ] 3. Remover --experimental-strip-types
+- [ ] 4. Imagem node:26-slim com digest do dia
+- [ ] 5. Dependabot docker e comentário do vitest-evals
+- [ ] 6. Credencial filtrada no host, erro sem eco
+- [ ] 7. Limite por braço e posse em finally
+- [ ] 8. Hardening do docker run e /artifacts fechado
+- [ ] 9. Tirar 2 casos tautológicos do audit-class-b
+- [ ] 10. README: limite, hardening e imagem
+- [ ] 11. E2E Docker sem custo
+- [ ] 12. Revisão de código e segurança do diff
+- [ ] 13. Commits e gate único
+- [ ] 14. Revisão do plano executado
+- [ ] 15. PR sem merge, memória e vault
+
+## Glossário
+
+- Braço: uma execução isolada `(caso, variante, repetição)` num contêiner novo.
+- Coorte: todos os braços planejados de uma invocação de `eval:docs`.
+- UID 65532: o usuário sem privilégio para o qual o harness cai antes de o modelo agir.
+- Fase root: o entrypoint e o vitest antes do `setuid`, que preparam diretórios, credencial e sandbox.
+- E2E sem custo: um `eval:docs` real com `auth.json` falso (`leak_*`). O provedor responde 401 e nada é cobrado.
+
+## Achados
+
+As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`. As fontes foram acessadas em 2026-12-09.
+
+- FINDING: packages/evals/docker/entrypoint.ts:163 - o vitest roda sem limite de tempo. Um laço síncrono no código que o modelo escreve trava o braço e a coorte, porque o vitest 4.1.12 desliga o timeout do RPC (`vitest/dist/chunks/rpc.MzXet3jl.js:117`, `timeout: -1`); target: filho com limite rígido, `spawnSync` com `timeout` e `killSignal` (nodejs.org/api/child_process.html, 2026-12-09). F1, alta.
+- FINDING: packages/evals/docker/entrypoint.ts:124 - um erro depois do chown para 65532 (falha do spawn, ou estouro do limite) pula a devolução da posse nas linhas 164-175, e o `.eval/` fica com dono 65532 ou root; target: devolver a posse em `finally` (nodejs.org/api/child_process.html, 2026-12-09). F2, média.
+- FINDING: package.json:20 - o `check` raiz não passa `tsc` nem Biome em `packages/evals/evals/**`, `docker/**` e `*.config.ts` (`biome.json:30-46`). O U10F-002 passou por essa lacuna (`docs/audits/epic-revisao-codebase-2026-12-01/10f-evals.md:66,202`); target: todo TS próprio sob `tsc --noEmit` e Biome no CI, como o irmão `tsc --noEmit -p packages/coding-agent/examples/tsconfig.json` (typescriptlang.org/docs/handbook/compiler-options.html, 2026-12-09). F3, média.
+- FINDING: packages/evals/src/docker.ts:100 - o `docker run` não tem NNP, cap-drop nem limites, e o código do modelo roda em processo com `child_process`; target: regras #3, #4 e #7 do OWASP Docker Security Cheat Sheet (cheatsheetseries.owasp.org/cheatsheets/Docker_Security_Cheat_Sheet.html, 2026-12-09). F4, média.
+- FINDING: packages/evals/src/docker.ts:123 - o host monta o `auth.json` inteiro durante todo o braço; o entrypoint o copia (`entrypoint.ts:122`), e o worker faz parse do arquivo todo. O código do modelo roda nesse worker (`evals/docs/extensions.docs.eval.ts:50`, `reload`) e pode pedir ao vitest principal, que roda como root, para ler qualquer arquivo pela RPC (`globalThis.__vitest_worker__.rpc.fetch`; `vitest/dist/chunks/init.k9zZ9sLh.js:233`, `cli-api.B0Pz1_R7.js:973-1014,2743-2757`, sem checagem de `fs.allow`). O forks pool devolve uma cópia 0644 (`cli-api.B0Pz1_R7.js:1013-1029,3126`). Isso foi lido no código, não executado; target: segredo restrito ao que cada carga precisa (OWASP Secrets Management Cheat Sheet §2.3, "scoped strictly to the specific secrets and operations required for each workload", 2026-12-09). F5, média.
+- FINDING: packages/evals/src/docker.ts:80 - o `SyntaxError` do `JSON.parse` vai como `cause`, e o V8 cita a entrada nessa mensagem. Um `auth.json` malformado pode ecoar uma credencial no terminal; target: OWASP Logging Cheat Sheet, "Data to exclude: Access tokens; Authentication passwords; Encryption keys and other primary secrets" (2026-12-09). F6, baixa.
+- FINDING: packages/evals/docker/entrypoint.ts:124 - `/artifacts` recebe chown para o 65532 sem que nada escreva ali como 65532. O código do modelo pode encher o disco do host pela bind mount, que não tem limite (o tmpfs conta no `--memory`), ou plantar um symlink `vitest.json` que o host segue (`src/docker.ts:175-176`). `NYCODE_EVAL_ARTIFACT_DIR` (`src/docker.ts:110`) não tem leitor; target: regra #8 do OWASP Docker Security Cheat Sheet, volumes com o mínimo de escrita (2026-12-09). F7, média.
+- FINDING: packages/evals/docker/Dockerfile:1 - usa `node:24-slim`, a LTS de manutenção, fixada por digest sem atualizador (linhas 1 e 21); target: a LTS ativa `node:26-slim` por digest e Dependabot `docker` (cronograma do nodejs.org: Node 26 é Active LTS desde 2026-10-28; OWASP Docker #13; github/docs `dependabot-options-reference.md`, 2026-12-09). F8, média.
+- FINDING: packages/evals/package.json:11 - usa `--experimental-strip-types`, como `Dockerfile:36`. Esse alias não tem efeito desde o Node 24.12/25.2; target: type stripping estável, ligado por padrão desde o 22.18 (nodejs.org/api/typescript.html v26.15.0; nodejs/node#60600, 2026-12-09). F9, baixa.
+- FINDING: .github/dependabot.yml:45 - o ignore do vitest-evals diz "0.18.x requires vitest >=5", mas 0.16 e 0.17 aceitam o vitest 4. O bloqueio real da 0.17.0 é o esquema v2 do relatório; target: comentário com o motivo real (notas da versão 0.17.0 do vitest-evals, #104, 2026-12-09). F10, baixa.
+- FINDING: packages/evals/test/audit-class-b-evals.test.ts:43 - 2 casos tautológicos (linhas 43-48 e 82-111): um confere o tamanho de um array constante, o outro confere que o nome devolvido é o nome passado; target: o teste verifica o comportamento, não a fixture (D6). F11, baixa.
+
+## Log de decisões
+
+- D1 (dono, 2026-12-09): `node:26-slim` com o digest do dia da execução nos dois `FROM`. Os prebuilds do tui são N-API (`packages/tui/native/napi.h`).
+- D2 (dono): Dependabot `docker` para `/packages/evals/docker`, mensal, com cooldown de 7 dias, sem majors e com o rótulo `dependencies` (R36).
+- D3 (dono): o vitest-evals fica em 0.15.0, e o comentário do ignore passa a dar o motivo real.
+- D4 (dono): hardening completo:
+  - NNP;
+  - `--cap-drop ALL` mais `--cap-add` CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETUID e SETGID;
+  - `--pids-limit 1024` e `--memory 4g`;
+  - credencial só do provedor escolhido, filtrada no host (D13);
+  - `/artifacts` fechado ao UID 65532 e sem `NYCODE_EVAL_ARTIFACT_DIR`.
+- D5 (dono): a verificação usa só o E2E sem custo. Nenhuma rodada paga.
+- D6 (dono): remover os 2 casos tautológicos e manter o caso que lê a eval.
+- D7 (dono): o lock das dependências do avaliador fica só no relatório.
+- D8: o limite fica dentro do contêiner.
+  - `runBounded` usa `spawnSync` com `timeout` e `killSignal: "SIGKILL"`, e devolve a posse em `finally`.
+  - O padrão é 30 min: até 4 × 300 s entre ganchos e teste, mais a partida.
+  - `NYCODE_EVAL_TASK_TIMEOUT_MS`, lido por `parseId`, sobrescreve o padrão. O host a repassa quando está definida, e o entrypoint a valida antes de qualquer chown.
+  - Rejeitado: timeout no host com `--init`, porque o tini mataria o entrypoint antes do chown.
+- D9: sem `--init`. Com o entrypoint como PID 1, um Ctrl-C deixa o braço terminar sozinho e devolver a posse. Um handler de SIGINT não ajudaria, porque só roda depois que o `spawnSync` volta.
+- D10: o gate segue o padrão irmão, com `tsc -p` no `check` e 3 globs no `biome.json`. O `include` do `tsconfig.json` raiz não muda, porque o #556 edita essa linha.
+- D11: `requireEvalAuthFile` lê o `auth.json` do host e exige um objeto JSON com a chave própria do provedor.
+  - Grava só essa entrada num arquivo 0600 (`flag: "wx"`) dentro de `mkdtempSync(join(tmpdir(), "nycode-eval-auth-"))`, que cria o diretório 0700.
+  - Registra `process.once("exit", …)` com `rmSync` e devolve o caminho filtrado.
+  - O erro não leva `cause` nem conteúdo do arquivo. Não há helper novo, porque há um só chamador.
+- D12: os commits não levam escopo de pacote (`fix:`, `docs:`), porque `evals` não está na lista de escopos do AGENTS.md. O gate e o Dependabot usam `fix(ci):`.
+- D13 (dono, rodada 3): a filtragem fica no host, porque a RPC root do vitest (F5) alcança o mount. Isso substitui a filtragem no entrypoint que o plano previa antes. Opções rejeitadas: passar a credencial por stdin (`docker run -i`, com diff maior) e manter o desenho anterior.
+- Tarefa 2 na sessão principal: o plano a dava a um `swarm-worker`, mas a edição tinha 4 linhas e o tsc já passava, então o degrau 1 da skill `swarm-orchestration` vale (edição em contexto menor que o brief).
+- Revisão do plano (T3): o `security-reviewer` de contexto novo não rodou, porque os 3 modelos de subagente (antigravity neon, carbon e hydrogen) estavam sem cota em 2026-12-09 21:25Z. Fiz a revisão adversarial na sessão principal, com cada ponto conferido no código. Ela levou a D13, ao F5 e ao F7 refeitos e às notas abaixo. A tarefa 12 revisa o diff com contexto novo.
+
+## Não feito
+
+- vitest-evals 0.17 (D3) e typebox 1.4.8, que é um bump do repositório inteiro.
+- Dependências transitivas do avaliador sem lock (`docker/install-runtime.mjs:27-39`, D7). O `npm install` não tem timeout total, mas o `fetch-timeout` do npm limita cada requisição.
+- `readTaskObservation` engole a causa do erro de parse (`src/report.ts:141-144`).
+- O refresh OAuth feito no contêiner não volta ao host (hipótese A7, pré-existente).
+- A credencial do provedor escolhido continua ao alcance do código do modelo, na memória do worker e pela RPC (risco residual).
+- A mesma RPC deixa o código do modelo, rodando em processo, ler fontes do avaliador que só o root lê (outras evals e oráculos). Fechar isso exige rodar as extensões fora do worker.
+- Um módulo carregado depois do `setuid` ganha uma cópia 0644 nova, que `protectTransformedModules` (`src/harness.ts:136-158`) não protege.
+- Se o processo do host morrer por sinal (Ctrl-C), a cópia filtrada da credencial sobra em `$TMPDIR/nycode-eval-auth-*`, com modo 0600 e legível só pelo usuário.
+- Sem `--init` (D9). `docker stop` ou `docker kill` pula a devolução da posse, porque o PID 1 está bloqueado no `spawnSync`.
+
+## Pesquisa (2026-12-09)
+
+- Node: type stripping (nodejs.org/api/typescript.html v26.15.0; nodejs/node#60600); cronograma de releases (Node 26 é Active LTS desde 2026-10-28); `child_process.spawnSync` com `timeout` e `killSignal`.
+- OWASP Docker Security Cheat Sheet, regras #3, #4, #7, #8 e #13; OWASP Secrets Management Cheat Sheet §2.3; OWASP Logging Cheat Sheet, "Data to exclude".
+- Docker: `docker run --init`; documentação do docker-node sobre PID 1, que não responde a SIGINT sem handler; pid_namespaces(7), sobre sinais para o init vindos de um namespace ancestral.
+- Dependabot: `github/docs` `content/code-security/reference/supply-chain-security/dependabot-options-reference.md`. Docker aceita `cooldown.default-days`, mas não `semver-*-days`. No dependabot-core, `file_fetcher.rb` usa `DOCKER_REGEXP = /dockerfile|containerfile/i`, e `file_parser.rb` pula arquivos sem `FROM`.
+- vitest 4.1.12 (código instalado): o RPC do worker sem timeout (`rpc.MzXet3jl.js:117`); `fetch` e `transform` expostos ao worker (`cli-api.B0Pz1_R7.js:2743-2786`); cópias temporárias do forks pool (`:1013-1029`, `cacheFs = true` em `:3126`); env do fork montado de `process.env` e `test.env` (`:3715-3722`).
+
+## Verificação
+
+Preenchida tarefa a tarefa: comando, resultado e head.
+
+### Tarefa 2 (base `2e2649f4e`)
+
+- `node_modules/.bin/tsc --noEmit -p packages/evals/tsconfig.json`: EXIT=0, 0 erros, 2,83 s. Esse é o custo extra do `check`.
+- `node scripts/biome-check.mjs` (sem `--write`) com os 3 globs novos: EXIT=0, sem diagnóstico.
+- Prova do gate: com `const planted: number = "x";` no fim de `packages/evals/evals/smoke.eval.ts`, o tsc sai 1 com `smoke.eval.ts(20,7): error TS2322: Type 'string' is not assignable to type 'number'.`. Depois de restaurar, `git diff --exit-code -- packages/evals/evals/smoke.eval.ts` sai 0.
+- Em `packages/evals`, `NYCODE_PROVIDER=anthropic NYCODE_MODEL=claude-haiku-5-5 node ../../node_modules/vitest/dist/cli.js list --config vitest.evals.config.ts --project host --project edit --project audit`: EXIT=0, 66 linhas de casos.
+
+## Surpresas
+
+- Tarefa 2: o primeiro tsc de `packages/evals` deu 44 erros `TS2307 Cannot find module '../../data/*.json'`, todos em `packages/ai`. Os dados de modelo são gerados e ficam no `.gitignore` (`packages/ai/src/providers/data/`). Depois de `npm run generate:models`, o tsc deu 0 erros. O CI roda `npm run build`, que gera esses dados, antes do `npm run check` (`.github/workflows/ci.yml:43,46`). O tsc raiz depende dos mesmos dados. Os erros reais em `evals/`, `docker/` e configs eram 0.
+
+## Resultados
