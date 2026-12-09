@@ -22,7 +22,7 @@ dependem da palavra do dono.
 - [x] 5. Dependabot docker e comentário do vitest-evals
 - [x] 6. Credencial filtrada no host, erro sem eco
 - [x] 7. Limite por braço e posse em finally
-- [ ] 8. Hardening do docker run e /artifacts fechado
+- [x] 8. Hardening do docker run e /artifacts fechado
 - [ ] 9. Tirar 2 casos tautológicos do audit-class-b
 - [ ] 10. README: limite, hardening e imagem
 - [ ] 11. E2E Docker sem custo
@@ -158,6 +158,17 @@ Comando, em `packages/evals`: `node ../../node_modules/vitest/dist/cli.js --run 
   - Sem `timeout`: 1 vermelho, `expected undefined to be an instance of Error`. O filho rodou os 10 s e saiu 0.
   - Sem `killSignal`: 1 vermelho, `expected 10022 to be less than 5000`. O SIGTERM foi ignorado.
   - Sem `finally` (cleanup só no caminho de sucesso): 2 vermelhos, `expected "vi.fn()" to be called 1 times, but got 0 times`, no estouro e no comando inexistente.
+
+### Tarefa 8 (head `ecbc315e5` mais a edição)
+
+Comando, em `packages/evals`: `node ../../node_modules/vitest/dist/cli.js --run --config vitest.test.config.ts test/docker.test.ts`, com `vi.mock("node:child_process")` e um `docker run` falso.
+
+- Vermelho, com o `src/docker.ts` de `ecbc315e5` e os testes novos: `Tests 2 failed | 9 passed (11)`.
+  - "hardens the container…": `expected [ 'run --rm', …(26) ] to deeply equal ArrayContaining{…}`. Não havia nenhuma das flags.
+  - "passes NYCODE_EVAL_TASK_TIMEOUT_MS…": `expected 'run --rm --read-only --tmpfs /tmp:rw,…' to contain '--env NYCODE_EVAL_TASK_TIMEOUT_MS=5000'`.
+  - "returns the report path only when…" e "throws when discovery exits non-zero" já passavam e ficam como guarda.
+- Verde: `test/docker.test.ts`, `test/entrypoint.test.ts` e `test/harness.test.ts` juntos dão `Tests 46 passed (46)`. O `harness.test.ts:113` continua a testar a regra do prefixo `NYCODE_EVAL_*`. Biome limpo depois do `--write` (só quebra de linha); `tsc --noEmit -p packages/evals/tsconfig.json` sai 0.
+- `rg -n "NYCODE_EVAL_ARTIFACT_DIR" packages/evals/src packages/evals/docker`: sem resultado. O único `chownTree("/artifacts", …)` que restou é o de `restoreArtifactOwnership`, para o UID do host. Em `/artifacts` só escreve o processo principal do vitest, que roda como root (`--json=/artifacts/discovered-tests.json` e `--outputFile=/artifacts/vitest.json` em `docker/entrypoint.ts`).
 
 ## Surpresas
 

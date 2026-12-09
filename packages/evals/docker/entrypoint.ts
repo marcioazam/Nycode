@@ -170,7 +170,6 @@ function runEntrypoint(): void {
 	const authSource = "/run/nycode-eval-secrets/auth.json";
 	if (existsSync(authSource)) copyFileSync(authSource, join(agentDir, "auth.json"));
 	chownTree(agentDir, sandboxUid, sandboxGid);
-	chownTree("/artifacts", sandboxUid, sandboxGid);
 	process.env.HOME = "/tmp/nycode-eval-bootstrap";
 	process.env.USERPROFILE = process.env.HOME;
 	process.env.NYCODE_CODING_AGENT_DIR = agentDir;

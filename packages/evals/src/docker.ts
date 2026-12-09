@@ -109,19 +109,34 @@ function dockerArgs(
 		"run",
 		"--rm",
 		"--read-only",
+		// OWASP Docker #3, #4, #7. Root phase: chown, host-owned mounts, chmod, signals, drop to the sandbox user.
+		"--security-opt",
+		"no-new-privileges",
+		"--cap-drop",
+		"ALL",
+		...["CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETUID", "SETGID"].flatMap((capability) => [
+			"--cap-add",
+			capability,
+		]),
+		"--pids-limit",
+		"1024",
+		"--memory",
+		"4g",
 		"--tmpfs",
 		"/tmp:rw,exec,mode=1777",
 		"--tmpfs",
 		"/repo/node_modules/.vite-temp:rw,exec,mode=1777",
 		"--mount",
 		`type=bind,source=${outputDirectory},target=/artifacts`,
-		...environment("NYCODE_EVAL_ARTIFACT_DIR", "/artifacts"),
 		...environment("NYCODE_EVAL_RUNS_PER_VARIANT", String(context.runsPerVariant)),
 		...environment("NYCODE_EVAL_SANDBOX_UID", "65532"),
 		...environment("NYCODE_EVAL_SANDBOX_GID", "65532"),
 		...environment("NYCODE_PROVIDER", context.provider),
 		...environment("NYCODE_MODEL", context.model),
 	];
+	const taskTimeoutMs = process.env.NYCODE_EVAL_TASK_TIMEOUT_MS;
+	// The entrypoint validates it before any work, so a bad value fails the discovery before any task runs.
+	if (taskTimeoutMs !== undefined) args.push(...environment("NYCODE_EVAL_TASK_TIMEOUT_MS", taskTimeoutMs));
 	if (typeof process.getuid === "function" && typeof process.getgid === "function") {
 		args.push(
 			...environment("NYCODE_EVAL_ARTIFACT_UID", String(process.getuid())),
