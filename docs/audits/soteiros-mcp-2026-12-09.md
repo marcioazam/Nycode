@@ -2,7 +2,7 @@
 
 Pedido do dono: rodar a skill `soteiros` em todas as pastas de `packages/mcp` (`/soteiros packages/mcp rodar em todas pasta`). A auditoria leu `origin/main` `2e2649f4e`. As 5 lanes só de leitura (Gemini) caíram na cota, então a sessão principal leu cada módulo e releu cada achado no código. O plano aprovado (T3) ficou em `~/.nycode/agent/plans/2026-12-09-01a25c9d.md`. Esse arquivo é da sessão e o próximo plano o regrava, então as decisões que valem para o código estão copiadas no Log de decisões.
 
-A execução roda no worktree `fix/mcp-soteiros-2026-12-09`, criado de `origin/main` `2e2649f4e`, o mesmo commit da auditoria. O PR fica aberto, sem merge, sem rodada de bench-pr e sem waiver (D3).
+A execução roda no worktree `fix/mcp-soteiros-2026-12-09`, criado de `origin/main` `2e2649f4e`, o mesmo commit da auditoria. O PR #568 fica aberto, sem merge, sem rodada de bench-pr e sem waiver (D3).
 
 ## Progresso
 
@@ -15,8 +15,8 @@ A execução roda no worktree `fix/mcp-soteiros-2026-12-09`, criado de `origin/m
 - [x] 7. Testes das recusas de PKCE (F-C)
 - [x] 8. README, CHANGELOG e registro (F-H)
 - [x] 9. Gate único no head commitado
-- [ ] 10. Revisões e PR aberto sem merge
-- [ ] 11. Memória e captura no vault de conhecimento
+- [x] 10. Revisões e PR aberto sem merge
+- [x] 11. Memória e captura no vault de conhecimento
 
 ## Escopo auditado
 
@@ -80,6 +80,7 @@ Sem achados: `naming.ts`, `output-limit.ts`, `model-content.ts`, `server-config.
 | 6. `resource_metadata` (F-D) | `parseWwwAuthenticate` aceitava URL de qualquer esquema | só http(s), pelo `isHttpUrl` de `oauth/types.ts`; o resto conta como ausente | `test/oauth/discovery.test.ts`: `file:`, `data:` e `javascript:` ignorados, e a URL https mantida. Vermelho no main: o caso dos três esquemas |
 | 7. PKCE (F-C) | as recusas de `flow.ts:206-211` e o caminho sem `code_challenge_methods_supported` não tinham teste | só testes; o código segue o A2 | `test/oauth/pkce.test.ts`: sem `code` em `response_types_supported`, só `plain` em `code_challenge_methods_supported`, e o campo ausente com `code_challenge` igual ao SHA-256 do `codeVerifier`. Verdes antes e depois; sem `flow.ts:206-211` (mutação da tarefa 9), os 2 de recusa ficam vermelhos |
 | 8. Docs (F-H) | o README dizia que o pacote não dependia de outros pacotes Nycode, não citava o teto e punha servidores e tasks fora do núcleo | o README cita `@nycode/schema` e `cross-spawn`, explica `timeoutMs` e `maxTotalTimeoutMs`, lista recursos, prompts, tasks, elicitation, `listen` e o `createStdioMcpServer`, e deixa fora só batch, HTTP+SSE legado e sampling. O `[Unreleased]` do CHANGELOG tem Added, Changed e Fixed | só docs: o `rg` do AC16 não acha `other nycode packages` nem `servers, sampling, and tasks` |
+| 10. Revisões (C1, C2, S2, S6 e o `stop()` do S8) | depois de o `onError` parar o servidor, o resto do chunk ainda rodava, e o `stop()` guardava a linha parada; o `listAll` trocava o timeout do teto pelo da lista; a checagem de profundidade empilhava uma tupla por filho e copiava os arrays; a espera para retomar um stream de resposta ouvia só o transporte | o laço do `handleChunk` para quando `this.running` fica falso, e o `stop()` zera o enquadramento; o `listAll` só troca o timeout ocioso da página; o `nestsDeeperThan` tem um frame por contêiner aberto; o `sleep(ms, request?)` ouve os dois sinais | "handles no later line of a chunk once onError stopped the server" e "drops the unfinished line at stop(), so a restarted server reads fresh input" (`server-stdio.test.ts`), "reports the cap of a list page, not the list timeout, when the cap fires first" (`client.test.ts`) e "stops waiting to resume a response stream once its request is aborted" (`streamable-http-retry.test.ts`). Vermelhos antes: os 4. O S2 tem a sonda de heap (Verificação) |
 
 ## Não feito
 
@@ -183,7 +184,23 @@ Tudo rodou no worktree, sobre commits, na sessão principal: o plano previa o `g
     - O teste reescrito do C3 e as fronteiras do C4 passaram, como previsto.
   - Verde depois: 59 de 59 nos 4 arquivos (com `streamable-http.test.ts`), o Biome não corrigiu nada, e o `tsc` ficou limpo no mcp.
   - Mutações, cada uma restaurada por cópia e conferida por hash: sem a guarda do resultado cancelado, sem a do erro cancelado, com `>` no lugar de `>=` na profundidade, sem o `decoder.end()` do `stop()` e sem o sinal do pedido no `sleep`. Todas deixam o seu teste vermelho pelo motivo previsto.
-- O `./test.sh` e o `local.sh` rodam de novo no head final da tarefa 10, antes do push.
+- Gate final no head `ad8a6fb9a`, das 23:36 às 23:50 UTC, na sessão principal, com o mesmo script das rodadas anteriores. A árvore `6f2256b07` ficou limpa do começo ao fim, e o `origin/main` seguia em `2e2649f4e`:
+  - `npm run build`: exit 0 em 16 s.
+  - `npm run check`: exit 0 em 54 s, e a árvore ficou limpa.
+  - cobertura v8 do `packages/mcp`: exit 0, 35 arquivos e 266 testes, com 94,78% das linhas e 85,58% dos ramos.
+  - cobertura do diff de `packages/mcp/src`: 63 de 63 linhas executáveis novas e 65 de 67 braços de ramo. Os 2 braços sem teste:
+    - `server-result-validation.ts:89`, o `return true` da raiz no `nestsDeeperThan`: só acontece com `max <= 0`, e o único chamador, o `isTool`, passa 128. Fica para a função cumprir o que o nome diz.
+    - `streamable-http.ts:611`, o `sleep()` que devolve `false` na hora para um sinal já abortado: o stream de resposta confere os dois sinais logo antes, sem `await` no meio, e o laço do GET só chega aí quando o transporte fecha e o stream termina sem erro. A mesma checagem já existia no main, fora do diff.
+  - `TMPDIR=/tmp ./test.sh`: exit 0 em 536 s. O mcp deu 266 de 266, e o coding-agent 14444 aprovados e 56 pulados.
+  - `npm --prefix apps/p2 run check`: exit 0 em 25 s.
+  - `scripts/ci/local.sh`: exit 0 em 191 s (ci-static em 104 s, ci-security em 87 s e instruction-budget).
+  - `check-leaks.sh --staged` nos 21 arquivos alterados: exit 0.
+  - `structure_changed.py`: exit 0, `21 changed files, 0 problems`.
+  - `doces.py --base origin/main`: exit 0, `DOCE`.
+  - `bench/run.py affects`: exit 0, `functional` (9 arquivos de fonte).
+  - `structure.py --project-root .`, depois do gate: exit 1, com os mesmos 367 achados (354 de build ou dependência e os 13 antigos fora dos diretórios tocados).
+- O `git-delivery` (Gemini) publicou o head `ad8a6fb9a` e abriu o PR #568, sem merge. O gate do `git-deliver ship` foi um script que confere este resumo contra o head, a árvore e o `origin/main` do momento.
+- Depois do PR entrou um commit que muda só este registro (PR, Progresso, este gate e a tarefa 10 em Feito). Para ele rodaram o markdownlint e o `check-leaks.sh --staged`, e o gate do `git-deliver` conferiu que, desde o `ad8a6fb9a`, só este arquivo mudou. O gate completo não rodou de novo.
 - ripple-hunt sobre o diff: os achados no coding-agent foram corrigidos (D6), e não há marcador de conflito.
 - markdownlint (`markdownlint-cli2` com `scripts/ci/markdownlint.jsonc`) neste registro, no README do mcp e em `packages/coding-agent/docs/mcp.md`: exit 0.
 
@@ -200,7 +217,7 @@ Tudo rodou no worktree, sobre commits, na sessão principal: o plano previa o `g
 - A cobertura de linhas do diff deu 100%, mas a de ramos mostrou um braço sem teste: o `throw` do `catch` novo do `StdioMcpServer`. Veja D8.
 - A cota do Gemini continuou esgotada durante o gate, que rodou na sessão principal.
 - A primeira tentativa das revisões (22:51 UTC) também falhou por cota; a cota voltou às 23:05 UTC.
-- As revisões acharam dois defeitos do próprio trabalho que os testes e a cobertura de 100% do diff não pegavam: a checagem de profundidade nova amplificava a memória ~56 vezes numa entrada larga (S2), e o `stop()` chamado pelo `onError` no meio de um chunk não parava o laço (C1).
+- As revisões acharam dois defeitos do próprio trabalho que os testes e a cobertura de 100% do diff não pegavam: a checagem de profundidade nova ocupava ~710 MB de heap para checar uma entrada de 16 MB (S2), e o `stop()` chamado pelo `onError` no meio de um chunk não parava o laço (C1).
 
 ## Log de decisões
 
@@ -242,7 +259,7 @@ Tudo rodou no worktree, sobre commits, na sessão principal: o plano previa o `g
 
 ## Resultados
 
-- Cada correção de código (tarefas 2 a 6) ficou vermelha com o `src` do main e verde no head, e o PKCE (tarefa 7) tem a prova por mutação. O gate passou depois das correções D7 e do registro, com a ressalva do `structure.py` em modo repositório (Verificação).
+- Cada correção de código (tarefas 2 a 6) ficou vermelha com o `src` do main e verde no head, e o PKCE (tarefa 7) tem a prova por mutação. O gate final passou no head `ad8a6fb9a`, depois das correções das revisões, com a ressalva do `structure.py` em modo repositório (Verificação).
 - As revisões da tarefa 10 trouxeram 12 achados: 7 corrigidos com teste vermelho antes e verde depois (C1 a C4, S2, S6 e o `stop()` do S8), 1 documentado (o escopo do teto, D10) e o resto só relatado (Não feito).
 - Critérios de aceitação:
 
@@ -261,8 +278,8 @@ Tudo rodou no worktree, sobre commits, na sessão principal: o plano previa o `g
 | AC13, `resource_metadata` | atendido | `discovery.test.ts` |
 | AC14 e AC15, PKCE | atendidos | `pkce.test.ts` e a mutação de `flow.ts:206-211` |
 | AC16, README | atendido | o `rg` do AC16 não acha nada; o README cita `@nycode/schema`, a superfície real e `maxTotalTimeoutMs` |
-| AC17, registro e CHANGELOG | atendido na branch | este registro e o `[Unreleased]` do mcp e do coding-agent; a entrega é a tarefa 10 |
-| AC18, gate | atendido, com ressalvas | `npm run check`, `./test.sh` e `local.sh` com exit 0; cobertura do diff de 100% das linhas e dos ramos. O `structure.py` dá exit 1 só por saída de build e por 13 achados antigos fora dos diretórios tocados, e o `structure_changed.py` do repositório dá exit 0. O `./test.sh` e o `local.sh` rodam de novo no head do PR |
+| AC17, registro e CHANGELOG | atendido | este registro e o `[Unreleased]` do mcp e do coding-agent, no PR #568 |
+| AC18, gate | atendido, com ressalvas | gate final no `ad8a6fb9a`: `npm run check`, `./test.sh` e `local.sh` com exit 0; cobertura do diff de 100% das linhas (63 de 63) e de 97% dos braços de ramo (65 de 67). O `structure.py` dá exit 1 só por saída de build e por 13 achados antigos fora dos diretórios tocados, e o `structure_changed.py` do repositório dá exit 0. O commit seguinte muda só este registro |
 
 - Scorecard soteiros do `packages/mcp` depois das mudanças:
 
@@ -271,7 +288,7 @@ Tudo rodou no worktree, sobre commits, na sessão principal: o plano previa o `g
 | Runtime e dependências | lacuna (repositório, D2) | sem mudança: `engines` e CI no Node 22; `cross-spawn` 7.1.2 |
 | Arquitetura | SOTA | os timers saíram para `client/timeouts.ts`; o `client.ts` tem 790 de 800 linhas; a raiz do pacote alcança 26 arquivos (D7) |
 | Linguagem e idiomas | SOTA | F-B corrigido |
-| Erros e caminhos de falha | sem lacuna conhecida no escopo | F-A, F-B e F-F corrigidos com teste; 49 de 49 braços de ramo novos cobertos |
+| Erros e caminhos de falha | sem lacuna conhecida no escopo | F-A, F-B e F-F corrigidos com teste, e C1, C2 e S6 da revisão também; 65 de 67 braços de ramo novos cobertos, e os 2 sem teste estão em Verificação |
 | Segurança | lacuna menor | F-D e F-E corrigidos; F-C coberto por teste, com o desvio A2 aberto ao veto; S2 e S6 da revisão corrigidos; https-only, bloqueio de IP privado, S1, S3, S5 e o resto do S8 ficam em Não feito |
 | Dados e contratos | lacuna menor | `maxTotalTimeoutMs` é aditivo; o teto padrão de 1 h muda o comportamento de pedidos longos com progresso (A1, no CHANGELOG em Changed); o A3 recusa a lista inteira |
 | Desempenho | avaliada em parte | a checagem de profundidade foi medida (S2: de 710 MB e ~590 ms para 0 MB e 23 ms numa entrada de 16 MB); o F-G foi corrigido por construção, com leitura linear, sem medição |
