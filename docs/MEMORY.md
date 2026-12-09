@@ -173,8 +173,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   de novembro, com todas as rodadas dos braços de referência. Só sobra o que está no git (`docs/bench/**/runs.jsonl`,
   sem transcrições). Toda rodada de referência nova versiona o `runs.jsonl` em `docs/bench/`. Evidência: RUNBOOK,
   parágrafo depois de "Referências guardadas".
-- 2026-12-09 bench: `beh-short-contract` (suíte `behavior`) falha 0/3 nos três braços (Nycode, Claude Code, Pi) no
-  mesmo item, `test_regression_test_catches_the_bug`: o modelo corrige o código mas não cria teste, porque o teste
+- 2026-12-09 bench: `beh-short-contract` (suíte `behavior`) falha 0/3 nos três braços do panorama de 2026-12-08
+  no mesmo item, `test_regression_test_catches_the_bug`: o modelo corrige o código mas não cria teste, porque o teste
   existente (`test_total_with_coupon`) já falhava antes da correção. Uma regra de teste de regressão no ponytail
   (commit `e1f421182`, revertido) não mudou nada: 0/3 → 0/3, e o modelo respondeu que o teste existente já cobre o
   caso. Evidência: `~/.local/state/bench/iter3-regtest-20261209-s9-behavior` e
