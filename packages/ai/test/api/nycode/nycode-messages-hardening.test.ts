@@ -242,3 +242,208 @@ describe("nycode-messages connection release", () => {
 		await vi.waitFor(() => expect(requestSignal?.aborted).toBe(true));
 	});
 });
+
+// Wire-event shape hardening: every known event type is checked where the JSON enters, so a malformed event ends the
+// stream with an error that names it instead of leaking a wrong-typed value into the message.
+describe("nycode-messages wire event shape", () => {
+	const textStart = { type: "text_start", contentIndex: 0 };
+	const toolStart = { type: "toolcall_start", contentIndex: 0, id: "call_1", toolName: "read" };
+	const goodToolCall = { type: "toolCall", id: "call_1", name: "read", arguments: { path: "a" } };
+	const done = { type: "done", reason: "stop", usage };
+
+	it("rejects a content event without contentIndex and keeps no block", async () => {
+		const message = await run(respond(sse([{ type: "text_start" }, done])));
+
+		expect(message.stopReason).toBe("error");
+		expect(message.errorMessage).toContain("Invalid contentIndex undefined in nycode-messages text_start event");
+		expect(message.content).toEqual([]);
+	});
+
+	it("rejects a toolcall_start whose id is not a string", async () => {
+		const message = await run(respond(sse([{ ...toolStart, id: 1 }, done])));
+
+		expect(message.stopReason).toBe("error");
+		expect(message.errorMessage).toBe("Invalid nycode-messages toolcall_start event: id is not a string");
+	});
+
+	it("copies a toolcall_end field by field, so an own __proto__ key never reaches the block", async () => {
+		const end =
+			'{"type":"toolcall_end","contentIndex":0,"toolCall":{"type":"toolCall","id":"call_1","name":"read",' +
+			'"arguments":{"path":"a"},"__proto__":{"polluted":true}}}';
+		const body = `${sse([toolStart])}data: ${end}\n\n${sse([done])}`;
+
+		const message = await run(respond(body));
+
+		expect(message.stopReason, message.errorMessage).toBe("stop");
+		expect(Object.getPrototypeOf(message.content[0])).toBe(Object.prototype);
+		expect(message.content[0]).not.toHaveProperty("polluted");
+		expect(message.content[0]).toEqual({ type: "toolCall", id: "call_1", name: "read", arguments: { path: "a" } });
+	});
+
+	it("copies the optional tool call fields when present", async () => {
+		const toolCall = { ...goodToolCall, thoughtSignature: "sig", namespace: "ns", argumentsError: "bad" };
+		const message = await run(respond(sse([toolStart, { type: "toolcall_end", contentIndex: 0, toolCall }, done])));
+
+		expect(message.stopReason, message.errorMessage).toBe("stop");
+		expect(message.content[0]).toEqual(toolCall);
+	});
+
+	it.each([
+		[
+			"a done reason outside the allowed set",
+			{ ...done, reason: "tired" },
+			/done event: reason "tired" is not one of/,
+		],
+		["a done usage that is empty", { ...done, usage: {} }, /done event: usage\.input is not a finite non-negative/],
+		["a done responseModel that is not a string", { ...done, responseModel: 5 }, /done event: responseModel is not/],
+		[
+			"an error reason outside the allowed set",
+			{ type: "error", reason: "stop", usage },
+			/error event: reason "stop"/,
+		],
+		["a done reason of the error event", { ...done, reason: "error" }, /done event: reason "error" is not one of/],
+		[
+			"an errorMessage that is not a string",
+			{ type: "error", reason: "error", usage, errorMessage: 3 },
+			/errorMessage/,
+		],
+		["a null optional field", { ...done, responseId: null }, /done event: responseId is not a string/],
+		[
+			"a negative usage field",
+			{ ...done, usage: { ...usage, totalTokens: -1 } },
+			/done event: usage\.totalTokens is not a finite non-negative number/,
+		],
+		[
+			"a negative cost field",
+			{ ...done, usage: { ...usage, cost: { ...usage.cost, total: -1 } } },
+			/usage\.cost\.total is not a finite non-negative number/,
+		],
+		["a usage without cost", { ...done, usage: { ...usage, cost: undefined } }, /usage\.cost is not an object/],
+		[
+			"an invalid optional usage field",
+			{ ...done, usage: { ...usage, cacheWrite1h: -1 } },
+			/usage\.cacheWrite1h is not a finite non-negative number/,
+		],
+		[
+			"a non-boolean totalFromProvider",
+			{ ...done, usage: { ...usage, cost: { ...usage.cost, totalFromProvider: "yes" } } },
+			/usage\.cost\.totalFromProvider is not a boolean/,
+		],
+		["a rewrite that is not an object", { ...done, rewrite: 1 }, /done event: rewrite is not an object/],
+		[
+			"a malformed rewrite",
+			{ ...done, rewrite: { policyId: "p", policyVersion: "1", changed: true } },
+			/done event: rewrite\.policyVersion is not a finite number/,
+		],
+	])("ends the stream with an error for %s", async (_name, event, expected) => {
+		const message = await run(respond(sse([event])));
+
+		expect(message.stopReason).toBe("error");
+		expect(message.errorMessage).toMatch(expected);
+	});
+
+	it.each([
+		[
+			"a text_delta whose delta is not a string",
+			{ type: "text_delta", contentIndex: 0, delta: 1 },
+			/text_delta event: delta/,
+		],
+		[
+			"a text_end whose content is not a string",
+			{ type: "text_end", contentIndex: 0, content: 1 },
+			/text_end event: content/,
+		],
+		[
+			"a text_end whose contentSignature is not a string",
+			{ type: "text_end", contentIndex: 0, content: "a", contentSignature: 1 },
+			/text_end event: contentSignature/,
+		],
+		["a text_delta without contentIndex", { type: "text_delta", delta: "a" }, /Invalid contentIndex undefined/],
+		[
+			"a text_delta with a negative contentIndex",
+			{ type: "text_delta", contentIndex: -1, delta: "a" },
+			/Invalid contentIndex -1/,
+		],
+		[
+			"a toolcall_start whose toolName is not a string",
+			{ ...toolStart, toolName: 1 },
+			/toolcall_start event: toolName/,
+		],
+		[
+			"a toolcall_delta whose delta is not a string",
+			{ type: "toolcall_delta", contentIndex: 0, delta: 1 },
+			/toolcall_delta event: delta/,
+		],
+		[
+			"a toolcall_end without toolCall",
+			{ type: "toolcall_end", contentIndex: 0 },
+			/toolcall_end event: toolCall is not an object/,
+		],
+		[
+			"a toolCall without type",
+			{ type: "toolcall_end", contentIndex: 0, toolCall: { id: "c", name: "read", arguments: {} } },
+			/toolcall_end event: toolCall\.type is not "toolCall"/,
+		],
+		[
+			"a toolCall with array arguments",
+			{ type: "toolcall_end", contentIndex: 0, toolCall: { ...goodToolCall, arguments: [] } },
+			/toolcall_end event: toolCall\.arguments is not an object/,
+		],
+		[
+			"a toolCall whose thoughtSignature is not a string",
+			{ type: "toolcall_end", contentIndex: 0, toolCall: { ...goodToolCall, thoughtSignature: 1 } },
+			/toolCall\.thoughtSignature is not a string/,
+		],
+	])("ends the stream with an error for %s", async (_name, event, expected) => {
+		const message = await run(respond(sse([textStart, event])));
+
+		expect(message.stopReason).toBe("error");
+		expect(message.errorMessage).toMatch(expected);
+	});
+
+	it.each([
+		[
+			"a thinking_delta whose delta is not a string",
+			{ type: "thinking_delta", contentIndex: 0, delta: 1 },
+			/thinking_delta event: delta/,
+		],
+		[
+			"a thinking_end whose content is not a string",
+			{ type: "thinking_end", contentIndex: 0, content: 1 },
+			/thinking_end event: content/,
+		],
+		[
+			"a thinking_end whose redacted is not a boolean",
+			{ type: "thinking_end", contentIndex: 0, content: "a", redacted: "no" },
+			/thinking_end event: redacted is not a boolean/,
+		],
+	])("ends the stream with an error for %s", async (_name, event, expected) => {
+		const message = await run(respond(sse([{ type: "thinking_start", contentIndex: 0 }, event])));
+
+		expect(message.stopReason).toBe("error");
+		expect(message.errorMessage).toMatch(expected);
+	});
+
+	it("accepts a full valid stream with optional fields and extra fields", async () => {
+		const full = {
+			type: "done",
+			reason: "toolUse",
+			usage: { ...usage, cacheWrite1h: 0, reasoning: 1, imageOutput: 0, firstTokenMs: 5, streamMs: 9 },
+			responseId: "r",
+			responseModel: "m",
+			providerThinkingLevel: "high",
+			rewrite: {
+				policyId: "p",
+				policyVersion: 1,
+				changed: true,
+				tokenCountChange: -3,
+				messageCountChange: 0,
+				systemPromptChanged: false,
+			},
+			extra: 1,
+		};
+		const message = await run(respond(sse([{ type: "start" }, textStart, full])));
+
+		expect(message.stopReason, message.errorMessage).toBe("toolUse");
+	});
+});

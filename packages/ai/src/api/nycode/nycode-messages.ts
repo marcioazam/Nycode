@@ -176,6 +176,20 @@ function appendRewriteDiagnostic(message: AssistantMessage, rewrite: NycodeMessa
 	});
 }
 
+type ContentEvent = Extract<NycodeMessagesEvent, { contentIndex: number }>;
+
+const CONTENT_EVENT_TYPES: ReadonlySet<string> = new Set<ContentEvent["type"]>([
+	"text_start",
+	"text_delta",
+	"text_end",
+	"thinking_start",
+	"thinking_delta",
+	"thinking_end",
+	"toolcall_start",
+	"toolcall_delta",
+	"toolcall_end",
+]);
+
 function createEventConverter(model: Model<"nycode-messages">) {
 	const partial: AssistantMessage = {
 		role: "assistant",
@@ -192,14 +206,13 @@ function createEventConverter(model: Model<"nycode-messages">) {
 		new Error(`nycode-messages ${event.type} event does not match a ${expected} block`);
 
 	const convert = (event: NycodeMessagesEvent): AssistantMessageEvent => {
-		// Wire input: `in` is the only way to tell a content event from an unknown event type the backend may add.
-		if ("contentIndex" in event) {
-			// The index comes from the wire and keys the content array: `__proto__` would reach Array.prototype, and a huge
-			// index would make a sparse array of billions of holes. A start adds the next block; other events need one.
-			const index: unknown = event.contentIndex;
+		if (CONTENT_EVENT_TYPES.has(event.type)) {
+			// The parser checked that the index is a non-negative integer; here it must also fit the content array, or a
+			// huge index would make a sparse array of billions of holes. A start adds the next block; other events need one.
+			const index = (event as ContentEvent).contentIndex;
 			const limit = event.type.endsWith("_start") ? partial.content.length : partial.content.length - 1;
-			if (typeof index !== "number" || !Number.isInteger(index) || index < 0 || index > limit) {
-				throw new Error(`Invalid contentIndex ${JSON.stringify(index)} in nycode-messages ${event.type} event`);
+			if (index > limit) {
+				throw new Error(`Invalid contentIndex ${index} in nycode-messages ${event.type} event`);
 			}
 		}
 		switch (event.type) {
@@ -286,7 +299,14 @@ function createEventConverter(model: Model<"nycode-messages">) {
 			case "toolcall_end": {
 				const block = partial.content[event.contentIndex];
 				if (block?.type !== "toolCall") throw blockMismatch(event, "toolCall");
-				Object.assign(block, event.toolCall);
+				// Field by field: an own `__proto__` key of the wire object must not reach the block.
+				const { toolCall } = event;
+				block.id = toolCall.id;
+				block.name = toolCall.name;
+				block.arguments = toolCall.arguments;
+				if (toolCall.thoughtSignature !== undefined) block.thoughtSignature = toolCall.thoughtSignature;
+				if (toolCall.namespace !== undefined) block.namespace = toolCall.namespace;
+				if (toolCall.argumentsError !== undefined) block.argumentsError = toolCall.argumentsError;
 				toolArguments.delete(event.contentIndex);
 				return { type: "toolcall_end", contentIndex: event.contentIndex, toolCall: block, partial };
 			}
@@ -306,6 +326,135 @@ function oversizedSseError(): Error {
 	return new Error(`nycode-messages SSE event exceeded ${MAX_SSE_CHARS} characters`);
 }
 
+const FIELD_KINDS = {
+	string: ["a string", (value: unknown) => typeof value === "string"],
+	boolean: ["a boolean", (value: unknown) => typeof value === "boolean"],
+	number: ["a finite number", (value: unknown) => typeof value === "number" && Number.isFinite(value)],
+	count: [
+		"a finite non-negative number",
+		(value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0,
+	],
+	object: ["an object", (value: unknown) => typeof value === "object" && value !== null && !Array.isArray(value)],
+} as const;
+type FieldSpec = Record<string, keyof typeof FIELD_KINDS>;
+
+/** Throws an error naming the event and the field; an optional field is checked only when it is not `undefined`. */
+function checkFields(
+	type: string,
+	path: string,
+	value: Record<string, unknown>,
+	required: FieldSpec,
+	optional: FieldSpec = {},
+): void {
+	const present = Object.entries(optional).filter(([field]) => value[field] !== undefined);
+	for (const [field, kind] of [...Object.entries(required), ...present]) {
+		const [description, isValid] = FIELD_KINDS[kind];
+		if (!isValid(value[field])) {
+			throw new Error(`Invalid nycode-messages ${type} event: ${path}${field} is not ${description}`);
+		}
+	}
+}
+
+const OPTIONAL_RESPONSE_FIELDS: FieldSpec = {
+	responseId: "string",
+	responseModel: "string",
+	providerThinkingLevel: "string",
+};
+const DELTA_FIELDS = { required: { delta: "string" } } as const;
+// Fields checked per known event type; `contentIndex` and the structured fields (toolCall, usage, rewrite) are
+// checked separately.
+const EVENT_FIELDS = new Map<string, { required?: FieldSpec; optional?: FieldSpec }>([
+	["text_delta", DELTA_FIELDS],
+	["thinking_delta", DELTA_FIELDS],
+	["toolcall_delta", DELTA_FIELDS],
+	["text_end", { required: { content: "string" }, optional: { contentSignature: "string" } }],
+	["thinking_end", { required: { content: "string" }, optional: { contentSignature: "string", redacted: "boolean" } }],
+	["toolcall_start", { required: { id: "string", toolName: "string" } }],
+	["done", { optional: OPTIONAL_RESPONSE_FIELDS }],
+	["error", { optional: { ...OPTIONAL_RESPONSE_FIELDS, errorMessage: "string" } }],
+]);
+const TERMINAL_REASONS: Record<string, readonly string[]> = {
+	done: ["stop", "length", "toolUse"],
+	error: ["error", "aborted"],
+};
+const USAGE_COUNTS: FieldSpec = {
+	input: "count",
+	output: "count",
+	cacheRead: "count",
+	cacheWrite: "count",
+	totalTokens: "count",
+};
+const OPTIONAL_USAGE_COUNTS: FieldSpec = {
+	cacheWrite1h: "count",
+	reasoning: "count",
+	imageOutput: "count",
+	firstTokenMs: "count",
+	streamMs: "count",
+};
+const COST_COUNTS: FieldSpec = {
+	input: "count",
+	output: "count",
+	cacheRead: "count",
+	cacheWrite: "count",
+	total: "count",
+};
+
+function checkTerminalEvent(type: string, event: Record<string, unknown>): void {
+	const reasons = TERMINAL_REASONS[type] ?? [];
+	if (!reasons.includes(event.reason as string)) {
+		throw new Error(
+			`Invalid nycode-messages ${type} event: reason ${JSON.stringify(event.reason)} is not one of ${reasons.join(", ")}`,
+		);
+	}
+	// The parser already checked that `usage` is an object.
+	const usage = event.usage as Record<string, unknown>;
+	checkFields(type, "usage.", usage, { ...USAGE_COUNTS, cost: "object" }, OPTIONAL_USAGE_COUNTS);
+	checkFields(type, "usage.cost.", usage.cost as Record<string, unknown>, COST_COUNTS, {
+		totalFromProvider: "boolean",
+	});
+	checkFields(type, "", event, {}, { rewrite: "object" });
+	if (event.rewrite !== undefined) {
+		checkFields(type, "rewrite.", event.rewrite as Record<string, unknown>, {
+			policyId: "string",
+			policyVersion: "number",
+			changed: "boolean",
+			tokenCountChange: "number",
+			messageCountChange: "number",
+			systemPromptChanged: "boolean",
+		});
+	}
+}
+
+function checkToolCall(event: Record<string, unknown>): void {
+	checkFields("toolcall_end", "", event, { toolCall: "object" });
+	const toolCall = event.toolCall as Record<string, unknown>;
+	if (toolCall.type !== "toolCall") {
+		throw new Error('Invalid nycode-messages toolcall_end event: toolCall.type is not "toolCall"');
+	}
+	checkFields(
+		"toolcall_end",
+		"toolCall.",
+		toolCall,
+		{ id: "string", name: "string", arguments: "object" },
+		{ thoughtSignature: "string", namespace: "string", argumentsError: "string" },
+	);
+}
+
+/** Wire input: checks the shape of every event type this client knows; a type it does not know is forwarded as it came. */
+function checkKnownEvent(type: string, event: Record<string, unknown>): void {
+	if (CONTENT_EVENT_TYPES.has(type)) {
+		// The index keys the content array: `__proto__` would reach Array.prototype. The range check is in the converter.
+		const index = event.contentIndex;
+		if (typeof index !== "number" || !Number.isInteger(index) || index < 0) {
+			throw new Error(`Invalid contentIndex ${JSON.stringify(index)} in nycode-messages ${type} event`);
+		}
+	}
+	const fields = EVENT_FIELDS.get(type);
+	if (fields) checkFields(type, "", event, fields.required ?? {}, fields.optional);
+	if (type === "toolcall_end") checkToolCall(event);
+	if (type === "done" || type === "error") checkTerminalEvent(type, event);
+}
+
 function parseNycodeMessagesEvent(data: string): NycodeMessagesEvent | undefined {
 	const parsed: unknown = JSON.parse(data);
 	if (parsed === null) {
@@ -323,8 +472,7 @@ function parseNycodeMessagesEvent(data: string): NycodeMessagesEvent | undefined
 	) {
 		throw new Error(`Invalid nycode-messages ${parsed.type} event: it has no usage`);
 	}
-	// Wire input: the fields of each type are checked when the converter applies the event, and a type this client
-	// does not know is forwarded as it came.
+	checkKnownEvent(parsed.type, parsed as Record<string, unknown>);
 	return parsed as NycodeMessagesEvent;
 }
 
