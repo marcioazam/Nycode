@@ -99,6 +99,11 @@ export class StdioMcpServer {
 			controller.abort("Server stopped");
 		}
 		this.inFlight.clear();
+		// A restart reads fresh input: drop the unfinished line and any split character.
+		this.buffer = "";
+		this.bufferBytes = 0;
+		this.discarding = false;
+		this.decoder.end();
 	}
 
 	private send(message: object): void {
@@ -114,7 +119,8 @@ export class StdioMcpServer {
 		const text = typeof chunk === "string" ? chunk : this.decoder.write(chunk);
 		// Only the new text is scanned and counted, so a long line arriving in many chunks stays linear.
 		let start = 0;
-		while (true) {
+		// `onError` or a tool may stop the server midway; the rest of the chunk is then dropped.
+		while (this.running) {
 			const nl = text.indexOf("\n", start);
 			this.appendToLine(text.slice(start, nl === -1 ? undefined : nl));
 			if (nl === -1) return;
