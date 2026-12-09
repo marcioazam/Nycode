@@ -65,7 +65,6 @@ packages/coding-agent/resources/commands/ralph-loop.md:marcioazam
 packages/coding-agent/schemas/settings.schema.json:marcioazam
 packages/coding-agent/test/core/permissions/guard/decide-table.test.ts:/home/guard-test-user
 packages/coding-agent/test/core/lifecycle/local-env.test.ts:/home/(u|fulano|me2?|badlogic)/?
-packages/coding-agent/src/migrations.ts:github\.com/marcioazam/[Nn]ycode/blob/main/
 packages/ai/CHANGELOG.md:github\.com/marcioazam/[Nn]ycode
 # 2026-12-02 codebase-review epic (docs/audits/epic-revisao-codebase-2026-12-01): files it moved or edited. Every line
 # was already at the base commit except the last two entries (a `/home/i` regular expression literal in a new test, and
@@ -109,7 +108,6 @@ packages/coding-agent/test/extensions/claude-skills/skill-tool-and-nested.test.t
 packages/coding-agent/test/core/audit-regressions/cli-bridge.test.ts:"/home/u[/"]
 packages/coding-agent/test/extensions/context-usage/context-view.test.ts:parseInfo\(text, "/home/u"\)
 packages/coding-agent/test/extensions/sheet-dialogs/info.test.ts:/home/u[/"]
-packages/coding-agent/test/entry-points/package-manager-cli/package-command-paths.test.ts:github\.com/(repos/)?marcioazam/[Nn]ycode/releases
 packages/coding-agent/test/fs/paths.test.ts:"/home/me[2/"]
 packages/coding-agent/test/core/agent-session/sdk/models/client-identity.test.ts:"HTTP-Referer": "https://github\.com/marcioazam/[Nn]ycode"
 packages/coding-agent/test/management-http/version-check.test.ts:(latest-release api of |api\.github\.com/repos/)marcioazam/[Nn]ycode

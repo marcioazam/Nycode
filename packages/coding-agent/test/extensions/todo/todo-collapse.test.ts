@@ -268,45 +268,27 @@ test("renderResult: sem details, erro, mutação, start e list (curto/expandido/
 	assert.ok(!full.join().includes("more"));
 });
 
-test("replay: snapshot do provedor, legado (done) e details vazios de chamada falha", async () => {
-	const legacyResult = (details: unknown) => ({
-		type: "message",
-		message: { role: "toolResult", toolName: "todo", details },
-	});
-	const b = boot([
-		legacyResult({
-			todos: [
-				{ id: 1, text: "old", done: true },
-				{ id: 2, text: "new" },
-			],
-			nextId: 3,
-		}),
-		legacyResult({}), // falha persistida como details: {}
-		{ type: "message", message: { role: "user" } },
-		{ type: "message", message: { role: "toolResult", toolName: "other", details: { todos: [], nextId: 1 } } },
-	]);
-	b.trigger("session_start", {});
-	const r = await b.run({ action: "list" });
-	assert.deepEqual(r.details.todos, [
-		{ id: 1, status: "completed", text: "old" },
-		{ id: 2, status: "pending", text: "new" },
-	]);
-	assert.equal(r.details.nextId, 3);
-});
-
-test("replay: snapshot do provedor supera resultados legados posteriores", async () => {
-	const legacy = {
+test("replay: só o snapshot do provedor conta; entrada sem lista e resultados diretos de tool são ignorados", async () => {
+	const directResult = (toolName: string) => ({
 		type: "message",
 		message: {
 			role: "toolResult",
-			toolName: "todo",
-			details: { todos: [{ id: 7, text: "legacy", status: "pending" }], nextId: 8 },
+			toolName,
+			details: { todos: [{ id: 7, text: "direct", status: "pending" }], nextId: 8 },
 		},
-	};
-	const b = boot([snap([todo(1, "in_progress", "real", "Real")], 2), legacy]);
+	});
+	const b = boot([
+		directResult("todo"), // antes do primeiro snapshot
+		snap([todo(1, "in_progress", "real", "Real"), todo(2, "pending", "new")], 3),
+		{ type: "custom", customType: "nycode:todo", data: {} }, // snapshot sem lista
+		directResult("todo"), // depois do snapshot
+		directResult("other"),
+		{ type: "message", message: { role: "user" } },
+	]);
 	b.trigger("session_start", {});
-	assert.equal(await b.text({ action: "list" }), "[>] #1: real");
-	assert.equal(await b.text({ action: "add", text: "n" }), "Added todo #2: n");
+	const r = await b.run({ action: "list" });
+	assert.deepEqual(r.details.todos, [todo(1, "in_progress", "real", "Real"), todo(2, "pending", "new")]);
+	assert.equal(r.details.nextId, 3);
 });
 
 test("session_tree/session_compact refazem o replay; ctx obsoleto mantém o estado; outro erro propaga", async () => {
@@ -341,12 +323,11 @@ test("session_tree/session_compact refazem o replay; ctx obsoleto mantém o esta
 	assert.throws(() => b.trigger("session_compact", {}, broken), /disk on fire/);
 });
 
-test("normalizeTodo: status explícito, done legado e padrão pending", () => {
+test("normalizeTodo: status explícito e padrão pending", () => {
 	assert.deepEqual(
 		mod.normalizeTodo({ id: 1, text: "a", status: "in_progress", activeForm: "A" }),
 		todo(1, "in_progress", "a", "A"),
 	);
-	assert.deepEqual(mod.normalizeTodo({ id: 2, text: "b", done: true }), { id: 2, text: "b", status: "completed" });
 	assert.deepEqual(mod.normalizeTodo({ id: 3, text: "c" }), { id: 3, text: "c", status: "pending" });
 });
 

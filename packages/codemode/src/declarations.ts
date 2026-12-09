@@ -5,7 +5,7 @@ export { toCodemodeIdentifier };
 
 const INDENT = "  ";
 /** Largest rendered input type, in characters, before it becomes `unknown`. */
-export const DEFAULT_INPUT_SCHEMA_MAX_CHARS = 16_000;
+const DEFAULT_INPUT_SCHEMA_MAX_CHARS = 16_000;
 /** Local `$ref` expansions per rendered schema, so shared definitions cannot blow up the output. */
 const MAX_REF_EXPANSIONS = 32;
 /** Nesting past which a type renders as `unknown`: real schemas stay far below it, and a hostile one cannot overflow the stack. */

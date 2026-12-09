@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Removed the 16 deprecated per-API stream aliases from `@nycode/ai/compat`: `streamAnthropic`, `streamSimpleAnthropic`, `streamAzureOpenAIResponses`, `streamSimpleAzureOpenAIResponses`, `streamGoogle`, `streamSimpleGoogle`, `streamGoogleVertex`, `streamSimpleGoogleVertex`, `streamMistral`, `streamSimpleMistral`, `streamOpenAICodexResponses`, `streamSimpleOpenAICodexResponses`, `streamOpenAICompletions`, `streamSimpleOpenAICompletions`, `streamOpenAIResponses` and `streamSimpleOpenAIResponses`. Use `stream` and `streamSimple` from `@nycode/ai/api/<api>` (for example `@nycode/ai/api/anthropic-messages`), or the `<api>Api()` factories
+- Removed `getImageProviders` and `getImageModels` from `@nycode/ai/compat`. Use `Models.getProviders()`, `getBuiltinImageModels` from `@nycode/ai/providers/all`, or `Models.getModelsOfType("image")`
+- Removed `hasToolRedefinitions`; no replacement
+- Removed `decodeLegacyToolCallReasoningDetail` from `@nycode/ai/api/openai-completions-reasoning`; no replacement
+- Removed `getRadiusModels` and `requireRadiusGateway` from `@nycode/ai/providers/radius-config`; no replacement (`getRadiusModelsFromConfig`, `normalizeRadiusGatewayUrl` and `loadRadiusGatewayConfig` stay)
+- Removed 63 values and 101 types (the ones named above included) from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
+
+### Removed
+
+- The openai-completions replay no longer reads an encrypted `reasoning_details` entry stored in a tool call's `thoughtSignature` (the format sessions used before details moved to the thinking block); only the thinking-block signature is replayed
+- The Radius provider no longer imports a model catalog stored in the OAuth credential (`gatewayConfig`); the catalog comes from the models store or the gateway. The models store cache identity of a credential without `gatewayConfig` is unchanged
+
 ## [2.1.0] - 2026-12-08
 
 ### Added

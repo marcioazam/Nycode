@@ -316,13 +316,13 @@ export function createLocalBashOperations(options?: {
 	return createLocalShellOperations("bash", () => getShellConfig(options?.shellPath), resolveSandbox);
 }
 
-export interface BashSpawnContext {
+interface BashSpawnContext {
 	command: string;
 	cwd: string;
 	env: NodeJS.ProcessEnv;
 }
 
-export type BashSpawnHook = (context: BashSpawnContext) => BashSpawnContext;
+type BashSpawnHook = (context: BashSpawnContext) => BashSpawnContext;
 
 function resolveSpawnContext(
 	command: string,

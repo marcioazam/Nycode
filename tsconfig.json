@@ -75,7 +75,6 @@
 			"@nycode/ai/dist/*": ["./packages/ai/src/*"],
 			"@nycode/agent-core": ["./packages/agent/src/index.ts"],
 			"@nycode/coding-agent": ["./packages/coding-agent/src/index.ts"],
-			"@nycode/coding-agent/hooks": ["./packages/coding-agent/src/core/hooks/index.ts"],
 			"@nycode/coding-agent/*": ["./packages/coding-agent/src/*"],
 			"typebox": ["./node_modules/typebox"],
 			"@nycode/tui": ["./packages/tui/src/index.ts"],
@@ -83,5 +82,5 @@
 		}
 	},
 	"include": ["scripts/model-catalog/model-catalog-protocol.ts", "scripts/model-catalog/model-catalog-protocol.test.ts", ".nycode/extensions/**/*.ts", "packages/*/src/**/*", "packages/*/test/**/*", "packages/ai/catalog/**/*", "packages/coding-agent/examples/**/*", "packages/agent/examples/**/*"],
-	"exclude": ["**/dist/**", "import/**", "packages/coding-agent/examples/extensions/**", "packages/coding-agent/test/suite/regressions/extensions/runtime-events/8261-subagent-project-trust.test.ts", "packages/coding-agent/test/examples/extensions/agent-workflows/subagent.test.ts"]
+	"exclude": ["**/dist/**", "packages/coding-agent/examples/extensions/**", "packages/coding-agent/test/suite/regressions/extensions/runtime-events/8261-subagent-project-trust.test.ts", "packages/coding-agent/test/examples/extensions/agent-workflows/subagent.test.ts"]
 }

@@ -107,7 +107,7 @@ export const mcpOAuthProperties = {
 	),
 } satisfies Properties;
 
-export const McpOAuthSchema = obj(mcpOAuthProperties, {
+const McpOAuthSchema = obj(mcpOAuthProperties, {
 	description: "OAuth client settings for servers that do not support dynamic client registration.",
 });
 
@@ -157,14 +157,8 @@ export const McpHttpServerSchema = obj(
 	{ description: "A server reached over Streamable HTTP." },
 );
 
-/** OAuth client settings for servers that do not support dynamic client registration. */
-export type McpOAuthConfig = Static<typeof McpOAuthSchema>;
-
 /** A server started as a local program that speaks MCP over stdin and stdout. */
 export type McpStdioServerConfig = Static<typeof McpStdioServerSchema>;
 
 /** A server reached over Streamable HTTP. */
 export type McpHttpServerConfig = Static<typeof McpHttpServerSchema>;
-
-/** One entry of the `mcpServers` shape: a stdio or a Streamable HTTP server. */
-export type McpServerConfig = McpStdioServerConfig | McpHttpServerConfig;

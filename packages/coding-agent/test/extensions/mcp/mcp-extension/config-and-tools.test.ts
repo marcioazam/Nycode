@@ -134,10 +134,11 @@ describe("MCP config", () => {
 				autoEnableCodemode: false,
 				mcpServers: {
 					later: { command: "x", exposure: "deferred" },
-					// `codemode-deferred` is an alias for `codemode`.
-					scripts: { command: "x", exposure: "codemode-deferred", toolExposure: { a: "codemode-deferred" } },
+					scripts: { command: "x", exposure: "codemode", toolExposure: { a: "codemode" } },
 					off: { command: "x", exposure: "hidden" },
 					wrong: { command: "x", exposure: "model-only" },
+					removedAlias: { command: "x", exposure: "codemode-deferred" },
+					removedToolAlias: { command: "x", toolExposure: { a: "codemode-deferred" } },
 					described: { command: "x", description: "Docs search" },
 					badDescription: { command: "x", description: 1 },
 				},
@@ -157,6 +158,10 @@ describe("MCP config", () => {
 		expect(untrusted.servers[3]?.config.description).toBe("Docs search");
 		expect(untrusted.errors).toEqual([
 			expect.stringContaining('server "wrong": exposure must be one of'),
+			expect.stringContaining(
+				'server "removedAlias": exposure must be one of "codemode", "deferred", "direct", "hidden"',
+			),
+			expect.stringContaining('server "removedToolAlias": toolExposure "a" must be one of'),
 			expect.stringContaining('server "badDescription": description must be a string'),
 		]);
 

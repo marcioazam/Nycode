@@ -1,6 +1,6 @@
 import type { CodemodeWasmModule } from "../wasm.ts";
 
-export interface CodemodeToolContext {
+interface CodemodeToolContext {
 	/**
 	 * Aborted when the script finishes (including unawaited calls), the
 	 * execution times out, the caller aborts, or the sandbox is closed.
@@ -56,7 +56,7 @@ export interface CodemodeCall {
 	durationMs: number;
 }
 
-export type CodemodeErrorKind =
+type CodemodeErrorKind =
 	/** The script threw or failed to parse. `name` and `stack` come from the script's error. */
 	| "script"
 	/**

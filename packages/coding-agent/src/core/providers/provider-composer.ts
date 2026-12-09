@@ -49,12 +49,9 @@ interface ExtensionOAuthConfig {
 	name: string;
 	/** Whether access through this auth method is backed by a provider subscription. */
 	isSubscription?: boolean;
-	/** @deprecated Retained for extension source compatibility; ignored by canonical auth flows. */
-	usesCallbackServer?: boolean;
 	login(callbacks: OAuthLoginCallbacks): Promise<OAuthCredentials>;
 	refreshToken(credentials: OAuthCredentials, signal: AbortSignal): Promise<OAuthCredentials>;
 	getApiKey(credentials: OAuthCredentials): string;
-	modifyModels?(models: Model<Api>[], credentials: OAuthCredentials): Model<Api>[];
 }
 
 /** Input type for the extension registerProvider API. */
@@ -312,28 +309,17 @@ export function composeModelProvider(
 	extension: ProviderConfigInput | undefined,
 ): Provider {
 	const config = modelConfig.getProvider(providerId);
-	let extensionOAuthCredential: OAuthCredentials | undefined;
 	let refreshedExtensionModels: ProviderConfigInput["models"];
 	const currentExtension = (): ProviderConfigInput | undefined =>
 		extension && refreshedExtensionModels ? { ...extension, models: refreshedExtensionModels } : extension;
 	// models.json modelOverrides are the topmost user-config layer: they apply once,
-	// after custom-model upserts, extension model replacement, and legacy OAuth projection.
+	// after custom-model upserts and extension model replacement.
 	const getAllModels = (): AnyModel[] => {
-		let models = applyExtension(
+		const models = applyExtension(
 			providerId,
 			applyModelsJson(providerId, getAllProviderModels(base), config),
 			currentExtension(),
 		);
-		if (extensionOAuthCredential && extension?.oauth?.modifyModels) {
-			// The extension hook is chat-only; other model types pass through untouched.
-			models = [
-				...extension.oauth.modifyModels(
-					models.filter((model) => isModelType(model, "chat")),
-					extensionOAuthCredential,
-				),
-				...models.filter((model) => !isModelType(model, "chat")),
-			];
-		}
 		return models.map((model) => {
 			const override = getModelOverride(config, model.id);
 			return override && isModelType(model, "chat") ? applyModelOverride(model, override) : model;
@@ -374,8 +360,7 @@ export function composeModelProvider(
 		);
 
 	const baseUrl = extension?.baseUrl ?? config?.baseUrl ?? base?.baseUrl;
-	const refreshModelsAuth =
-		extension?.refreshModels || extension?.oauth?.modifyModels ? undefined : base?.refreshModelsAuth;
+	const refreshModelsAuth = extension?.refreshModels ? undefined : base?.refreshModelsAuth;
 	const baseFilterModels = base?.filterModels;
 	const baseFilterAllModels = base?.filterAllModels;
 	const provider: Provider = {
@@ -388,14 +373,13 @@ export function composeModelProvider(
 		getAllModels,
 		// Extension hooks read context.credential, so they need the default credential refresh.
 		...(refreshModelsAuth !== undefined ? { refreshModelsAuth } : {}),
-		...(base?.refreshModels || extension?.refreshModels || extension?.oauth?.modifyModels
+		...(base?.refreshModels || extension?.refreshModels
 			? {
 					refreshModels: async (context: RefreshModelsContext) => {
 						await base?.refreshModels?.(context);
 						let refreshed: NonNullable<ProviderConfigInput["models"]> | undefined;
 						if (extension?.refreshModels) refreshed = await extension.refreshModels(context);
 						if (context.signal.aborted) return;
-						const oauthCredential = context.credential?.type === "oauth" ? context.credential : undefined;
 						await context.publish({
 							update: () => {
 								if (refreshed) {
@@ -406,7 +390,6 @@ export function composeModelProvider(
 									});
 									refreshedExtensionModels = refreshed;
 								}
-								extensionOAuthCredential = oauthCredential;
 							},
 						});
 					},

@@ -255,11 +255,6 @@
         {
           "const": "hidden",
           "description": "Registered but unreachable."
-        },
-        {
-          "const": "codemode-deferred",
-          "deprecated": true,
-          "description": "Alias for \"codemode\"."
         }
       ]
     },

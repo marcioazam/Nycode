@@ -1,39 +1,23 @@
 // Core session management
 
-export { type Args, parseArgs, type RegisteredExtensionFlagMap, reconcileExtensionFlags } from "./cli/args/args.ts";
 // Clipboard utilities
-export { copyToClipboard } from "./clipboard/clipboard.ts";
 // Config paths
 export {
 	CONFIG_DIR_NAME,
 	getAgentDir,
 	getDocsPath,
 	getExamplesPath,
-	getPackageDir,
 	getReadmePath,
 	VERSION,
 } from "./config.ts";
 export { AgentSession } from "./core/agent-session/agent-session.ts";
-export type {
-	AgentSessionConfig,
-	AgentSessionEvent,
-	AgentSessionEventListener,
-	ModelCycleResult,
-	PromptOptions,
-	SessionStats,
-} from "./core/agent-session/agent-session-types.ts";
-export { type ParsedSkillBlock, parseSkillBlock } from "./core/agent-session/prompting/skill-block.ts";
+export type { AgentSessionEvent } from "./core/agent-session/agent-session-types.ts";
 // SDK for programmatic usage
 export {
 	AgentSessionRuntime,
-	type AgentSessionRuntimeDiagnostic,
 	type AgentSessionServices,
-	type CreateAgentSessionFromServicesOptions,
 	type CreateAgentSessionOptions,
-	type CreateAgentSessionResult,
 	type CreateAgentSessionRuntimeFactory,
-	type CreateAgentSessionRuntimeResult,
-	type CreateAgentSessionServicesOptions,
 	// Factory
 	createAgentSession,
 	createAgentSessionFromServices,
@@ -47,282 +31,68 @@ export {
 	createGrepTool,
 	createLsTool,
 	createPowerShellTool,
-	createReadOnlyTools,
 	createReadTool,
 	createWriteTool,
 	type PromptTemplate,
 } from "./core/agent-session/sdk.ts";
-export {
-	type BuildWarmEphemeralRequestOptions,
-	buildWarmEphemeralRequest,
-	hasWarmSessionPrefix,
-	type RunEphemeralTurnOptions,
-	runEphemeralTurn,
-	type WarmEphemeralRequest,
-} from "./core/agent-session/turn/ephemeral-turn.ts";
-export {
-	type CredentialPoolAccountMeta,
-	type CredentialPoolEntry,
-	type PooledCredential,
-	readStoredCredential,
-	type StoredAuthEntry,
-} from "./core/auth/auth-storage.ts";
-export {
-	CREDENTIAL_PIN_ENTRY,
-	type CredentialPinData,
-	credentialPinHash,
-	getBranchCredentialPins,
-} from "./core/auth/credential-pin.ts";
+export { readStoredCredential } from "./core/auth/auth-storage.ts";
 // Compaction
 export {
-	type BranchPreparation,
-	type BranchSummaryResult,
-	type CollectEntriesResult,
-	type CompactionResult,
-	type CutPointResult,
-	calculateContextTokens,
 	collectEntriesForBranchSummary,
 	compact,
-	DEFAULT_COMPACTION_SETTINGS,
-	estimateTokens,
-	type FileOperations,
-	findCutPoint,
-	findTurnStartIndex,
-	type GenerateBranchSummaryOptions,
 	generateBranchSummary,
 	generateSummary,
 	generateSummaryWithUsage,
-	getLastAssistantUsage,
 	prepareBranchEntries,
 	serializeConversation,
-	shouldCompact,
 } from "./core/compaction/index.ts";
-export { createEventBus, type EventBus, type EventBusController } from "./core/event-bus.ts";
 // Extension system
 export type {
-	AfterProviderResponseEvent,
-	AgentActivityOutcome,
-	AgentBeforeSettleEvent,
-	AgentBeforeSettleEventResult,
-	AgentEndEvent,
-	AgentSettledEvent,
-	AgentStartEvent,
 	AgentToolResult,
-	AgentToolUpdateCallback,
-	AppKeybinding,
-	AutocompleteProviderFactory,
-	BashToolCallEvent,
-	BeforeAgentStartCustomEvent,
-	BeforeAgentStartEvent,
-	BeforeAgentStartEventResult,
-	BeforeAgentStartUserEvent,
-	BeforeProviderHeadersEvent,
-	BeforeProviderRequestEvent,
-	BeforeProviderRequestEventResult,
-	BoundaryContextPreview,
-	BoundaryResult,
-	BoundaryState,
 	BuildSystemPromptOptions,
-	CacheWarmingDecisionEvent,
-	CacheWarmingDecisionEventResult,
-	CompactionEntryDraft,
-	CompactOptions,
-	ContextEditEntryDraft,
-	ContextEvent,
-	ContextEventResult,
-	ContextUsage,
-	ContextWithSystemEvent,
-	CustomEntryDraft,
-	CustomMessageEntryDraft,
-	CustomToolCallEvent,
-	EditToolCallEvent,
-	EntryRenderer,
-	EntryRenderOptions,
-	ExecOptions,
-	ExecResult,
-	ExecuteToolOptions,
 	Extension,
-	ExtensionActions,
 	ExtensionAPI,
 	ExtensionCommandContext,
-	ExtensionCommandContextActions,
 	ExtensionContext,
-	ExtensionContextActions,
 	ExtensionError,
 	ExtensionEvent,
 	ExtensionFactory,
-	ExtensionFlag,
-	ExtensionHandler,
-	ExtensionRuntime,
-	ExtensionShortcut,
 	ExtensionToolContext,
 	ExtensionUIContext,
-	ExtensionUIDialogOptions,
-	ExtensionVirtualModel,
-	ExtensionWidgetOptions,
-	FindToolCallEvent,
-	GrepToolCallEvent,
 	InlineExtension,
 	InputEvent,
-	InputEventResult,
-	InputSource,
-	KeybindingHints,
 	KeybindingsManager,
-	LoadExtensionsResult,
-	LsToolCallEvent,
-	MarkdownMessageType,
-	MarkdownTransformContext,
-	MarkdownTransformer,
-	MarkdownTransformerOptions,
-	MarkdownTransformerRegistration,
-	McpServersChangeEvent,
-	MessageEndEvent,
-	MessageEndEventResult,
-	MessageRenderer,
-	MessageRenderOptions,
-	MessageStartEvent,
-	MessageUpdateEvent,
-	ModelFallbackEvent,
-	ModelSelectEvent,
-	ModelSelectSource,
-	NormalizedBuildSystemPromptOptions,
-	PowerShellToolCallEvent,
-	ProjectTrustContext,
-	ProjectTrustEvent,
-	ProjectTrustEventDecision,
 	ProjectTrustEventResult,
-	ProjectTrustHandler,
 	ProviderConfig,
-	ProviderModelConfig,
-	ProviderStreamEvent,
-	ReadToolCallEvent,
-	RegisteredCommand,
-	RegisteredTool,
-	ResolvedCommand,
-	ResourcesDiscoverEvent,
-	ResourcesDiscoverResult,
 	SessionBeforeCompactEvent,
-	SessionBeforeCompactResult,
 	SessionBeforeForkEvent,
-	SessionBeforeForkResult,
 	SessionBeforeSwitchEvent,
-	SessionBeforeSwitchResult,
 	SessionBeforeTreeEvent,
-	SessionBeforeTreeResult,
-	SessionBoundaryDraft,
-	SessionCompactEvent,
-	SessionCompactFailedEvent,
-	SessionInfoChangedEvent,
 	SessionShutdownEvent,
 	SessionStartEvent,
-	SessionTreeEvent,
 	SlashCommandInfo,
-	SlashCommandSource,
-	SourceInfo,
-	TerminalInputHandler,
-	ThinkingLevelSelectEvent,
-	ToolAnnotations,
-	ToolCallEvent,
-	ToolCallEventResult,
 	ToolDefinition,
-	ToolExecutionEndEvent,
 	ToolExecutionMode,
-	ToolExecutionStartEvent,
-	ToolExecutionUpdateEvent,
-	ToolExposure,
 	ToolInfo,
-	ToolLoadout,
-	ToolLoadoutChanges,
-	ToolNamespace,
-	ToolRendererResolver,
-	ToolRenderers,
-	ToolRenderResultOptions,
-	ToolResultEvent,
-	ToolResultEventResult,
 	TurnEndEvent,
-	TurnEndEventResult,
-	TurnStartEvent,
-	UIPromptEndEvent,
-	UIPromptKind,
-	UIPromptStartEvent,
-	UsageRecord,
-	UserBashEvent,
-	UserBashEventResult,
-	WidgetPlacement,
 	WorkingIndicatorOptions,
-	WriteToolCallEvent,
 } from "./core/extensions/index.ts";
 export {
 	createExtensionRuntime,
 	defineTool,
-	discoverAndLoadExtensions,
 	ExtensionRunner,
 	isBashToolResult,
-	isEditToolResult,
-	isFindToolResult,
-	isGrepToolResult,
-	isLsToolResult,
-	isPowerShellToolResult,
-	isReadToolResult,
 	isToolCallEventType,
-	isWriteToolResult,
-	wrapRegisteredTool,
-	wrapRegisteredTools,
 } from "./core/extensions/index.ts";
-export { createManagedTimers, ManagedTimers } from "./core/extensions/managed-timers.ts";
 // Footer data provider (git branch + extension statuses - data not otherwise available to extensions)
-export type { ReadonlyFooterDataProvider } from "./core/footer-data-provider.ts";
-export type { RegisteredMcpServer } from "./core/mcp/mcp-servers.ts";
 export { ModelRegistry } from "./core/models/model-registry.ts";
-export {
-	type ModelScopeDiagnostic,
-	type PathScopedModelsRule,
-	type ResolveCliModelResult,
-	type ResolveModelScopeResult,
-	resolveCliModel,
-	resolveModelScopeWithDiagnostics,
-	resolvePathScopedModels,
-	type ScopedModel,
-} from "./core/models/model-resolver.ts";
-export {
-	type CreateModelRuntimeOptions,
-	CredentialSynchronizationError,
-	type CredentialSynchronizationOperation,
-	ModelRuntime,
-	type ModelRuntimeAuthOverrides,
-} from "./core/models/model-runtime.ts";
-export {
-	type ModelRoute,
-	type ModelRouteReason,
-	type ModelRouteRequest,
-	VIRTUAL_MODEL_STATE_ENTRY,
-	type VirtualModelDefinition,
-	type VirtualModelStateData,
-} from "./core/models/virtual-models.ts";
-export type { CacheWarmerOptions, CacheWarmingDecision, CacheWarmingStatus } from "./core/prompt-cache/cache-warmer.ts";
-// Skills
-export {
-	formatSkillsForPrompt,
-	type LoadSkillsFromDirOptions,
-	type LoadSkillsResult,
-	loadSkills,
-	loadSkillsFromDir,
-	type Skill,
-	type SkillFrontmatter,
-} from "./core/prompts/skills.ts";
-export { dedupeContainedContextFiles } from "./core/prompts/system-prompt.ts";
+export { ModelRuntime } from "./core/models/model-runtime.ts";
 export type {
-	PackageInstallFailure,
-	PackageManager,
-	PathMetadata,
-	ProgressCallback,
-	ProgressEvent,
-	ResolvedPaths,
-	ResolvedResource,
-} from "./core/resources/package-manager/types.ts";
-export { DefaultPackageManager } from "./core/resources/package-manager.ts";
-export type { ResourceCollision, ResourceDiagnostic } from "./core/resources/resource-diagnostics.ts";
-export { loadProjectContextFiles } from "./core/resources/resource-loader/context-files.ts";
+	ModelRoute,
+	ModelRouteRequest,
+} from "./core/models/virtual-models.ts";
+// Skills
+export type { Skill } from "./core/prompts/skills.ts";
 export type { ResourceLoader } from "./core/resources/resource-loader/types.ts";
 export { DefaultResourceLoader } from "./core/resources/resource-loader.ts";
 export { createSyntheticSourceInfo } from "./core/resources/source-info.ts";
@@ -333,78 +103,28 @@ export {
 	buildSessionContext,
 	buildSessionProjection,
 	type CompactionEntry,
-	type ContextEditableContent,
 	type ContextEditEntry,
-	CURRENT_SESSION_VERSION,
 	type CustomEntry,
 	type CustomMessageEntry,
-	type FileEntry,
-	getLatestCompactionEntry,
 	type ModelChangeEntry,
-	migrateSessionEntries,
-	type NewSessionOptions,
-	type ProjectedSessionEntry,
-	type PrRef,
-	parseSessionEntries,
-	type SessionContext,
 	type SessionEntry,
 	type SessionEntryBase,
 	type SessionHeader,
-	type SessionInfo,
 	type SessionInfoEntry,
 	SessionManager,
 	type SessionMessageEntry,
-	type SessionProjection,
-	type SessionTreeNode,
-	sessionEntryToContextMessages,
 	type ThinkingLevelChangeEntry,
 } from "./core/session/session-manager.ts";
-export {
-	type ConformanceContractResult,
-	runSessionStoreConformance,
-	type SessionStoreConformanceOptions,
-} from "./core/session/store/conformance.ts";
-export { LocalFileSessionStore, type LocalFileSessionStoreOptions } from "./core/session/store/file-store.ts";
-export { InMemorySessionStore, type InMemorySessionStoreOptions } from "./core/session/store/memory-store.ts";
-export {
-	TranscriptMirrorBatcher,
-	type TranscriptMirrorBatcherOptions,
-} from "./core/session/store/mirror-batcher.ts";
+export { runSessionStoreConformance } from "./core/session/store/conformance.ts";
+export { LocalFileSessionStore } from "./core/session/store/file-store.ts";
+export { InMemorySessionStore } from "./core/session/store/memory-store.ts";
+export { TranscriptMirrorBatcher } from "./core/session/store/mirror-batcher.ts";
 export { foldSessionSummary } from "./core/session/store/summary.ts";
-export type {
-	SessionKey,
-	SessionListItem,
-	SessionStore,
-	SessionStoreEntry,
-	SessionStoreFlushMode,
-	SessionSummaryData,
-	SessionSummaryRecord,
-	SessionWritesLostEvent,
-} from "./core/session/store/types.ts";
-export {
-	type CacheWarmingMode,
-	type CompactionModelOverride,
-	type CompactionSettings,
-	type DefaultProjectTrust,
-	type FullscreenExitOutput,
-	type ImageSettings,
-	type PackageSource,
-	type QuietStartup,
-	type RetrySettings,
-	SettingsManager,
-	type SettingsManagerCreateOptions,
-	type TuiMode,
-} from "./core/settings/settings-manager.ts";
-export { generateDiffString, generateUnifiedPatch } from "./core/tools/file-mutation/diff/display-diff.ts";
-export type { EditDiffResult } from "./core/tools/file-mutation/edit-diff.ts";
+export { SettingsManager } from "./core/settings/settings-manager.ts";
 // Tools
 export {
 	type BashOperations,
-	type BashSpawnContext,
-	type BashSpawnHook,
 	type BashToolDetails,
-	type BashToolInput,
-	type BashToolOptions,
 	createBashToolDefinition,
 	createEditToolDefinition,
 	createFindToolDefinition,
@@ -412,185 +132,74 @@ export {
 	createLocalBashOperations,
 	createLocalPowerShellOperations,
 	createLsToolDefinition,
-	createPowerShellToolDefinition,
 	createReadToolDefinition,
 	createWriteToolDefinition,
 	DEFAULT_MAX_BYTES,
 	DEFAULT_MAX_LINES,
 	type EditOperations,
 	type EditToolDetails,
-	type EditToolInput,
-	type EditToolOptions,
 	type FindOperations,
 	type FindToolDetails,
-	type FindToolInput,
-	type FindToolOptions,
 	formatSize,
 	type GrepOperations,
 	type GrepToolDetails,
 	type GrepToolInput,
-	type GrepToolOptions,
 	type LsOperations,
 	type LsToolDetails,
-	type LsToolInput,
-	type LsToolOptions,
 	type PowerShellOperations,
-	type PowerShellSpawnContext,
-	type PowerShellSpawnHook,
 	type PowerShellToolDetails,
-	type PowerShellToolInput,
-	type PowerShellToolOptions,
 	type ReadOperations,
 	type ReadToolDetails,
-	type ReadToolInput,
-	type ReadToolOptions,
-	type ToolsOptions,
-	type TruncationOptions,
 	type TruncationResult,
 	truncateHead,
 	truncateLine,
 	truncateTail,
 	type WriteOperations,
-	type WriteToolInput,
-	type WriteToolOptions,
 	withFileMutationQueue,
 } from "./core/tools/index.ts";
 export { formatReadLineRange } from "./core/tools/renderers/format.ts";
 export {
-	resolveToolTimeoutMs,
-	TOOL_TIMEOUTS_MS,
-	type ToolTimeoutBounds,
-	type ToolTimeoutKind,
-} from "./core/tools/timeouts.ts";
-export {
-	hasTrustRequiringProjectResources,
-	type ProjectTrustDecision,
-	ProjectTrustStore,
-	type ProjectTrustStoreEntry,
-	type ProjectTrustUpdate,
-} from "./core/trust/trust-manager.ts";
-export {
 	type Accounts,
-	accountsConfigPath,
-	type Meta as AccountsMeta,
 	readAccounts,
 } from "./extensions/accounts/config.ts";
 // apply_patch tool (OpenCode audit finding 17), for the edit-format eval
 export { createApplyPatchTool } from "./extensions/apply-patch/tool.ts";
-export type { CodemodeStoreEntryData } from "./extensions/codemode/execute/store.ts";
 // Built-in extensions. The CLI loads them; SDK sessions add them to their extension factories.
-export { type CodemodeExtensionOptions, createCodemodeExtension } from "./extensions/codemode/index.ts";
-export type { CodemodeToolDetails } from "./extensions/codemode/tool.ts";
+export { createCodemodeExtension } from "./extensions/codemode/index.ts";
 // Hashline edit format (audit finding 13), for the edit-format eval
-export { applyLineEdit, formatTagged, type LineEdit, lineTag } from "./extensions/hashline-edit/hashline.ts";
+export { applyLineEdit, formatTagged, lineTag } from "./extensions/hashline-edit/hashline.ts";
 export { builtInExtensions } from "./extensions/index.ts";
-export type { LoadedMcpConfig, McpExposure, McpServerConfig, McpServerEntry } from "./extensions/mcp/config.ts";
-export { createMcpExtension, type McpExtensionOptions, type McpTransportFactory } from "./extensions/mcp/index.ts";
+export { createMcpExtension } from "./extensions/mcp/index.ts";
 export { createToolSearchExtension } from "./extensions/tool-search/index.ts";
-export { detectSupportedImageMimeTypeFromFile } from "./fs/mime.ts";
-export { convertToPng } from "./image/image-convert.ts";
-export { formatDimensionNote, type ResizedImage, resizeImage } from "./image/resize/image-resize.ts";
 // Main entry point
-export { type MainOptions, main } from "./main.ts";
+export { main } from "./main.ts";
 // Run modes for programmatic SDK usage
 export {
 	InteractiveMode,
-	type InteractiveModeOptions,
 	type JsonAgentSessionEvent,
 	type ModelInfo,
-	type PrintModeOptions,
 	RpcClient,
-	type RpcClientEvent,
-	type RpcClientOptions,
-	type RpcCommand,
-	type RpcCommandType,
-	type RpcContextUsageBreakdown,
-	type RpcControlCancelRequest,
-	type RpcControlHandler,
 	RpcControlPlane,
-	type RpcControlRequest,
-	type RpcControlRequestPayload,
-	type RpcControlResponse,
-	type RpcControlResponsePayload,
-	type RpcEventListener,
-	type RpcExtensionUIRequest,
-	type RpcExtensionUIResponse,
-	type RpcHookEvent,
-	type RpcHookRegistration,
-	type RpcInitializeCapabilities,
-	type RpcInitializeData,
-	type RpcMcpControl,
-	type RpcMcpReconnectResult,
-	type RpcMcpServerStatus,
-	type RpcMcpToggleResult,
-	type RpcPermissionModeResult,
-	type RpcPromptErrorEvent,
-	type RpcResponse,
-	type RpcSessionState,
-	type RpcSlashCommand,
-	type RpcStopTaskResult,
-	type RpcUIHandler,
-	runPrintMode,
-	runRpcMode,
-	type SpareClaimOptions,
 	SpareRpcPool,
-	type SpareRpcPoolOptions,
 	startupRpcClient,
 	WarmRpcClient,
 } from "./modes/index.ts";
 // UI components for extensions
 export {
-	ArminComponent,
-	AssistantMessageComponent,
-	BashExecutionComponent,
 	BorderedLoader,
-	BranchSummaryMessageComponent,
-	CompactionSummaryMessageComponent,
 	CustomEditor,
-	type CustomEditorOptions,
-	CustomMessageComponent,
 	DynamicBorder,
-	ExtensionEditorComponent,
-	ExtensionInputComponent,
-	ExtensionSelectorComponent,
-	FooterComponent,
 	keyHint,
 	keyText,
-	LoginDialogComponent,
-	ModelSelectorComponent,
-	OAuthSelectorComponent,
-	type RenderDiffOptions,
 	rawKeyHint,
-	renderDiff,
-	SessionSelectorComponent,
-	type SettingsCallbacks,
-	type SettingsConfig,
-	SettingsSelectorComponent,
-	ShowImagesSelectorComponent,
-	SkillInvocationMessageComponent,
-	ThemeSelectorComponent,
-	ThinkingSelectorComponent,
-	ToolExecutionComponent,
-	type ToolExecutionOptions,
-	TreeSelectorComponent,
-	truncateToVisualLines,
-	UserMessageComponent,
-	UserMessageSelectorComponent,
-	type VisualTruncateResult,
 } from "./modes/interactive/components/index.ts";
 export { highlightCode } from "./modes/interactive/theme/highlight/code-highlight.ts";
 export { getLanguageFromPath } from "./modes/interactive/theme/highlight/language-from-path.ts";
 // Theme utilities for custom tools and extensions
 export {
 	getMarkdownTheme,
-	getSelectListTheme,
 	getSettingsListTheme,
-	initTheme,
 	Theme,
-	type ThemeAppearance,
-	type ThemeStyle,
 } from "./modes/interactive/theme/theme.ts";
-export type { ThemeBg, ThemeColor, ThemeToken } from "./modes/interactive/theme/theme-tokens.ts";
 // Shell utilities
-export { getPowerShellConfig, getShellConfig, SHELL_COMMAND_ENV_VAR, type ShellConfig } from "./process/shell.ts";
-export { parseFrontmatter, stripFrontmatter } from "./text/frontmatter.ts";
+export { parseFrontmatter } from "./text/frontmatter.ts";

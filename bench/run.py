@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bench: orchestrator for the S1-S7 benchmark (record docs/bench/pi-harness-ci-2026-11-13.md).
+"""bench: orchestrator for the S1-S7 benchmark (runbook docs/bench/RUNBOOK.md).
 
   run          run a tier for one arm (--dry-run prints the plan and the estimated cost, runs nothing)
   gate         paired verdict of a candidate round against the frozen base round + summary (bench/gate.py)
@@ -327,7 +327,7 @@ def _harbor_step(
         return cmd
 
     return runners.run_harbor(
-        [], jobs, s["suite"], env, chunks, left, make, splits, sink, workers=n
+        jobs, s["suite"], env, chunks, left, make, splits, sink, workers=n
     )
 
 

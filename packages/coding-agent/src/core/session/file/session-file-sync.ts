@@ -69,10 +69,10 @@ export class SessionFileSync {
 	}
 
 	/** Replace the file with `entries`; the byte map of the new file takes over once the rename succeeded. */
-	rewrite(file: string, entries: readonly FileEntry[], sessionId: string, backupFromVersion?: number): void {
+	rewrite(file: string, entries: readonly FileEntry[], sessionId: string): void {
 		ensureSessionDir(dirname(file));
 		this.acquire(file, sessionId);
-		const written = rewriteEntriesFile(file, entries, backupFromVersion);
+		const written = rewriteEntriesFile(file, entries);
 		this.locations = written.locations;
 		this.size = written.size;
 	}

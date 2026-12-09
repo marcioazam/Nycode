@@ -11,7 +11,7 @@ export interface StackEntryOptions {
 	visible?: (viewport: LayoutViewport) => boolean;
 }
 
-export interface StackEntry extends StackEntryOptions {
+interface StackEntry extends StackEntryOptions {
 	component: Component;
 }
 

@@ -20,20 +20,19 @@ afterEach(() => {
 	for (const dir of tempDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-// U01-SET-007: the legacy-name check used `in`, so an inherited name (`constructor`, `toString`) was "migrated" to
-// the inherited function, and a `__proto__` key set the prototype of the migrated config.
+// U01-SET-007: a key named like an inherited member (`constructor`, `toString`) or `__proto__` stays an own key of
+// the config and never sets its prototype.
 describe("migrateKeybindingsConfig with prototype-named keys", () => {
 	it("keeps a key named like an Object.prototype member as it is", () => {
-		const { config, migrated } = migrateKeybindingsConfig({ constructor: "ctrl+x", toString: "ctrl+y" });
+		const config = migrateKeybindingsConfig({ constructor: "ctrl+x", toString: "ctrl+y" });
 
-		expect(migrated).toBe(false);
 		expect(Object.keys(config).sort()).toEqual(["constructor", "toString"]);
 		expect(config.constructor).toBe("ctrl+x");
 	});
 
 	it("keeps a __proto__ key an own key instead of setting the prototype", () => {
 		const raw: Record<string, unknown> = JSON.parse('{"__proto__": {"app.interrupt": "ctrl+c"}}');
-		const { config } = migrateKeybindingsConfig(raw);
+		const config = migrateKeybindingsConfig(raw);
 
 		expect(Object.getPrototypeOf(config)).toBe(Object.prototype);
 		expect(Object.hasOwn(config, "__proto__")).toBe(true);

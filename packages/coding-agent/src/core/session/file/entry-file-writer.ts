@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import {
 	appendFileSync,
 	closeSync,
-	copyFileSync,
 	existsSync,
 	fsyncSync,
 	openSync,
@@ -49,15 +48,8 @@ export function createEntriesFile(path: string, entries: readonly FileEntry[]): 
 	}
 }
 
-/**
- * Replace the session file with `entries` through a synced temp file and an atomic rename. With
- * `backupFromVersion`, the previous file is first copied to `<file>.v<N>.bak` unless a backup exists.
- */
-export function rewriteEntriesFile(
-	path: string,
-	entries: readonly FileEntry[],
-	backupFromVersion?: number,
-): WrittenEntries {
+/** Replace the session file with `entries` through a synced temp file and an atomic rename. */
+export function rewriteEntriesFile(path: string, entries: readonly FileEntry[]): WrittenEntries {
 	const tmpPath = `${path}.nycode-tmp-${process.pid}-${randomUUID().slice(0, 8)}`;
 	let fd: number | undefined;
 	try {
@@ -66,12 +58,6 @@ export function rewriteEntriesFile(
 		fsyncSync(fd);
 		closeSync(fd);
 		fd = undefined;
-		if (backupFromVersion !== undefined && existsSync(path)) {
-			const bakPath = `${path}.v${backupFromVersion}.bak`;
-			if (!existsSync(bakPath)) {
-				copyFileSync(path, bakPath);
-			}
-		}
 		renameSync(tmpPath, path);
 		return written;
 	} catch (err) {

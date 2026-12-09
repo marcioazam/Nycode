@@ -21,7 +21,7 @@ import {
 } from "./tool-call-execution.ts";
 
 /** Default sliding-window concurrency cap for parallel tool spans. */
-export const DEFAULT_MAX_PARALLEL_TOOL_CALLS = 10;
+const DEFAULT_MAX_PARALLEL_TOOL_CALLS = 10;
 
 export type ExecutedToolCallBatch = {
 	messages: ToolResultMessage[];

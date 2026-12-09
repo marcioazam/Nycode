@@ -19,7 +19,7 @@ export interface ImageContent {
 	_meta?: Record<string, unknown>;
 }
 
-export interface AudioContent {
+interface AudioContent {
 	type: "audio";
 	data: string;
 	mimeType: string;
@@ -27,7 +27,7 @@ export interface AudioContent {
 	_meta?: Record<string, unknown>;
 }
 
-export interface ResourceLinkContent {
+interface ResourceLinkContent {
 	type: "resource_link";
 	uri: string;
 	name: string;
@@ -53,7 +53,7 @@ export interface BlobResourceContents {
 	_meta?: Record<string, unknown>;
 }
 
-export interface EmbeddedResourceContent {
+interface EmbeddedResourceContent {
 	type: "resource";
 	resource: TextResourceContents | BlobResourceContents;
 	annotations?: ContentAnnotations;

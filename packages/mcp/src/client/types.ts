@@ -49,7 +49,7 @@ export interface McpClientOptions extends Implementation {
  * Answers a result whose `resultType` an MCP extension defines (`upload_required`, say) and returns the
  * `requestState` to send the request again with. Throwing fails the request without sending it again.
  */
-export type McpExtensionResultHandler = (
+type McpExtensionResultHandler = (
 	/** The whole result, including `resultType`, as the server sent it (unchecked). */
 	result: Record<string, unknown>,
 	context: { signal: AbortSignal },

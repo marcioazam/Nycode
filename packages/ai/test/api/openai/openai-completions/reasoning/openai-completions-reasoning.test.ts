@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	type CompletionsThinkingSignature,
-	decodeLegacyToolCallReasoningDetail,
 	decodeThinkingSignature,
 	encodeThinkingSignature,
 } from "../../../../../src/api/openai/completions/reasoning/openai-completions-reasoning.ts";
@@ -53,12 +52,6 @@ describe("openai-completions thinking signature", () => {
 		const parse = vi.spyOn(JSON, "parse");
 		decodeThinkingSignature("reasoning_content");
 		decodeThinkingSignature("anthropic-signature");
-		decodeLegacyToolCallReasoningDetail("google-thought-signature");
 		expect(parse).not.toHaveBeenCalled();
-	});
-
-	it("reads encrypted details stored on tool calls by older sessions", () => {
-		expect(decodeLegacyToolCallReasoningDetail(JSON.stringify(encryptedDetail))).toEqual(encryptedDetail);
-		expect(decodeLegacyToolCallReasoningDetail(JSON.stringify({ ...encryptedDetail, id: "" }))).toBeUndefined();
 	});
 });

@@ -9,7 +9,7 @@
 {
 	"$schema": "https://unpkg.com/knip@6/schema.json",
 	// Programs the code runs that come with the operating system or the user's machine, not from npm.
-	"ignoreBinaries": ["openssl", "script", "rg", "bwrap", "sandbox-exec", "wl-copy", "trash", "cc", "nycode"],
+	"ignoreBinaries": ["openssl", "rg", "bwrap", "sandbox-exec", "wl-copy", "trash", "cc", "nycode"],
 	"workspaces": {
 		".": {
 			"entry": [
@@ -47,7 +47,10 @@
 		"packages/ai": {
 			"entry": [
 				// package.json exports and bin point at dist/; these are their sources
-				"src/{index,cli,models,session-resources,compat,oauth,bedrock-provider,bun-oauth,lazy-bedrock-provider,lazy-oauth}.ts",
+				"src/{index,cli,session-resources,compat,oauth}.ts",
+				"src/models/models.ts",
+				"src/bedrock/{bedrock-provider,lazy-bedrock-provider}.ts",
+				"src/auth/{bun-oauth,lazy-oauth}.ts",
 				"src/{providers,api,utils}/*.ts",
 				// the grouped modules, each behind an explicit "./api/<name>" or "./utils/<name>" exports key
 				"src/{api,utils}/*/*.ts",
@@ -125,6 +128,8 @@
 			"node": false
 		},
 		"packages/telemetry": {
+			// package.json exports point at dist/; these are their sources
+			"entry": ["src/{index,render}.ts", "src/testing/index.ts"],
 			"project": ["{src,test}/**/*.ts"],
 			"node": false
 		},

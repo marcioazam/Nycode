@@ -15,10 +15,10 @@ Registro da execução do plano `zero-legado` que o dono aprovou em 2026-12-08: 
 - [x] 3. Inventariar legado nos pacotes que ficam
 - [x] 4. Inventariar scripts, bench, .nycode e raiz
 - [x] 5. Apagar apps, chord, durable e env
-- [ ] 6. Rodar sensores de sem uso pós-cluster
-- [ ] 7. Limpar ai/agent/codemode/mcp/schema/telemetry
-- [ ] 8. Limpar coding-agent
-- [ ] 9. Limpar tui/evals/scripts/bench/.nycode/raiz
+- [x] 6. Rodar sensores de sem uso pós-cluster
+- [x] 7. Limpar ai/agent/codemode/mcp/schema/telemetry
+- [x] 8. Limpar coding-agent
+- [x] 9. Limpar tui/evals/scripts/bench/.nycode/raiz
 - [ ] 10. Remover dependências e commitar a fatia 2
 - [ ] 11. Atualizar docs vivos e ADRs
 - [ ] 12. Podar registros e commitar a fatia 3
@@ -66,6 +66,13 @@ Registro da execução do plano `zero-legado` que o dono aprovou em 2026-12-08: 
 - O pipeline de fork já estava quebrado na base. A reestruturação de 2026-12-08 (`6df0983fc`) reescreveu `scripts/fork/all.sh:32` e 7 alvos de `scripts/fork/post.sh` (linhas 4, 7, 8 e 10) para o layout deste repositório, mas esses comandos rodam na árvore do upstream, que mantém o layout dele (ex.: `scripts/generate-coding-agent-install-lock.mjs`, `scripts/release-notes.mjs`). Com `set -e`, o all.sh aborta no primeiro `sed -i` sem alvo. Evidência: `git cat-file -e` em upstream/main e em `073b0bae8`; os 13 alvos não-cluster da versão da sincronização `ab160f5f3` existem nas duas árvores, e 7 dos de HEAD não.
 - `.github/rulesets/main.json` exige `test (durable)` e `test (chord)`, e nenhum job aplica esse arquivo ao GitHub.
 - O primeiro `npm install --package-lock-only --ignore-scripts` depois do `git rm` tirou o link `node_modules/@todo/app`, mas deixou a pasta `packages/chord/test/examples/61-tutorial` no lock, marcada `extraneous`. A segunda passada a removeu e a terceira não mudou nada. Saldo do lock: 108 `name@version` a menos, nenhum novo (`lock-check`); as 204 linhas adicionadas são pacotes que já estavam aninhados e subiram para `node_modules/` (ex.: `@earendil-works/gondolin`, dev do coding-agent). O install-lock do coding-agent não mudou.
+- O `@nycode/ai` publica todo arquivo de `src/{providers,api,utils}/**` pelos subpaths curinga `./providers/*`, `./api/*` e `./utils/*` (`packages/ai/package.json`), então para o D6 esses arquivos também são entrada pública.
+- O knip não liga o workspace do exemplo `packages/coding-agent/examples/extensions/gondolin/` ao pacote: o import de `GrepToolInput` em `search.ts:4` não contou, e o nome saiu como sem uso. Só o sensor de imports da tarefa 6 achou.
+- O knip não conta os imports de um arquivo que ele julga sem uso. `packages/ai/src/bedrock/lazy-bedrock-provider.ts` (subpath público que a entrada velha do `knip.json:50` esconde) importa `setBedrockProviderLoader`, e o D6 marcou o nome como REMOVED. O codemod não o tocou (a declaração não tinha uso no próprio arquivo e ficou para a lane), e a lane 7 achou o consumidor. O sensor da tarefa 6 também o perdeu: pulava os `import` relativos dentro de arquivos de entrada. O nome passou a KEPT, e o ai ficou com 63 valores nas Breaking Changes.
+- `.leak-allow` tinha uma entrada para `packages/coding-agent/src/migrations.ts`, que a lane 8 apagou; com a entrada que já estava órfã na base, a lane 9 tira as duas (as entradas cujo caminho não existe).
+- Docs que citam `migrations.ts` ou `runMigrations` depois da lane 8: `docs/ADR.md:152` (ADR-0010), `docs/migration/nycode-core/06-guia-de-execucao.md:351` e `08-sincronizacao-upstream.md:246` (tarefa 11), `03-mapa-de-migracao.md:319` e `anexos/B-mapa-core-nycode.md:30` (registros da tarefa 12).
+- Com o workspace do telemetry sem `entry` no `knip.json`, o modo D6 da tarefa 6 não acusou nenhum export de `packages/telemetry/src/index.ts`. A checagem da tarefa 10 com todos os alvos públicos como entrada achou 36 linhas (6 REMOVED e 30 KEPT), e o `knip.json` ganhou as entradas. A correção das entradas do ai pela lane 9 expôs mais 4 pares: `ModelsErrorCode` (dois saltos) e os dois `registerLazy*`.
+- O `tsc --noEmit` do pre-commit da fatia 2 falhou com 119 erros TS2345, todos em `keyof Keybindings`. O D6 tinha tirado o export de `Keybindings` (`packages/tui/src/keyboard/keybindings.ts:8` e o re-export de `packages/tui/src/index.ts`), e `packages/coding-agent/src/core/keybindings/keybindings.ts:229` aumenta essa interface com `declare module "@nycode/tui"`. Aumento de módulo não é import: nem o knip nem o sensor de imports da tarefa 6 o veem. Sem o export, o aumento não se funde com a interface do tui, e as chaves `app.*` saem de `keyof Keybindings`. O nome voltou a KEPT (a JSDoc o declara ponto de extensão). Os outros `declare module` de `@nycode/...` do repositório aumentam `CustomAgentMessages` (`packages/coding-agent/src/core/session/messages.ts:72` e o README do agent), que segue exportado; o harness pessoal não tem nenhum.
 
 ## Log de decisões
 
@@ -80,7 +87,20 @@ Registro da execução do plano `zero-legado` que o dono aprovou em 2026-12-08: 
 - Os 7 itens da rechecagem (Surpresas) passam de KEPT a REMOVED, cada um com a evidência no ledger da tarefa 3.
 - Os 8 caminhos do pipeline de fork (Surpresas) voltam aos da sincronização `ab160f5f3` na fatia 1: o AC7 exige o all.sh com saída 0 numa árvore de upstream/main, e os arquivos já são editados na tarefa 5. O vermelho é observado na tarefa 13, rodando o post.sh da base numa árvore renomeada do upstream.
 - `.github/rulesets/main.json` perde os dois checks do cluster. O ruleset vivo segue exigindo-os até o dono aplicar o arquivo (`gh api`), o que fica como condição de merge no corpo do PR.
+- D6 vale por par (entrada, nome): o re-export que nenhum consumidor importa pela entrada sai, mesmo que a definição tenha uso interno; a definição perde o `export` quando ainda é usada no arquivo e some quando não é. Um nome KEPT numa linha fica KEPT em todos os saltos da cadeia de re-export.
+- Os namespaces que o binário entrega às extensões (`packages/coding-agent/src/core/extensions/module-loading/virtual-modules.ts`; o do coding-agent é registrado em `src/cli/run.ts:3` e `src/rpc-entry.ts:5`) publicam a mesma superfície das entradas e não contam como uso. Extensão de terceiro que use um nome REMOVED quebra; é isso que as Breaking Changes avisam.
+- Export de entrada fora da superfície do pacote (exemplos, `resources/`, bench do schema, `.nycode/extensions`, smoke de tree-shake) fica quando é contrato do loader (`default` de extensão, módulo e classe de Durable Object do Worker) ou quando o próprio arquivo o usa: tirar o `export` não apaga código, o D6 não cobre esses arquivos e o knip no modo padrão não os acusa. Sai só o que nem o próprio arquivo usa.
+- O D6 mecânico foi aplicado pela sessão principal no início da tarefa 7, para as três lanes, com um codemod que lê o ledger e acha cada export pelo nome: 1085 itens em 95 arquivos (960 especificadores tirados de listas `export { ... }` e 125 declarações que perderam só o `export`). Depois, Biome nos arquivos tocados e a remoção de 4 imports que só serviam ao re-export. Ficaram para as lanes as 43 declarações que nem o próprio arquivo usa e 11 comentários de seção órfãos em `packages/coding-agent/src/core/extensions/index.ts`. Editar à mão cerca de 1100 especificadores custaria mais e erraria mais. As cascatas entre arquivos (export de origem que só o re-export removido usava) ficam para a nova rodada do knip na tarefa 10.
+- As contagens das Breaking Changes do D6 são nomes públicos distintos por pacote, não linhas do ledger (um nome re-exportado em duas entradas conta uma vez): ai 63 valores e 101 tipos; agent 3 e 7; codemode 8 e 31; coding-agent 93 e 299; mcp 14 e 61; schema 5 tipos; telemetry 8 tipos; tui 21 e 40 (contagens depois da tarefa 10). `formatAgentList` (exemplo) e `ExplainedSetting` (módulo interno) não são públicos e ficam fora.
+- `getImageProviders`, `getImageModels` e `streamAnthropic` são KEPT no ledger do D6 só porque `packages/ai/README.md` os cita; a tarefa 3 os remove (D2), e a lane 7 tira as citações junto.
 - `test/fixtures/before-compaction.jsonl` é o único fixture sem uso; os fixtures do claude-hooks são lidos por `PostToolUse-${name}.json` (`packages/coding-agent/test/extensions/claude-hooks/core-notes.test.ts:79,98`).
+- A lane 8 rodou em dois construtores seguidos (itens 1 a 7, depois 8 a 18 do brief), para caber no contexto de cada um. Os arquivos que ficaram inteiros sem uso foram apagados pela sessão principal: `src/migrations.ts`, `test/migrations/` (2 testes e o `must.ts` deles), `test/core/session/session-manager/persistence/migration.test.ts`, `scripts/migrate-sessions.sh`, `test/scripts/migrate-sessions.test.ts`, `test/fixtures/before-compaction.jsonl` e `src/modes/interactive/components/settings/{show-images-selector,theme-selector}.ts` (a classe era o arquivo inteiro e só o re-export público a importava).
+- Sessão abaixo da v3 (AC6): `validateSessionHeaderVersion` recusa com `Unsupported old session format vN (min supported: v3) in <arquivo>`, no molde do erro de versão futura; cabeçalho sem `version` conta como v1. O arquivo fica intocado. O backup `.v<N>.bak` só era gravado antes de uma migração (`backupFromVersion` em `src/core/session/file/entry-file-writer.ts`) e saiu junto. Teste novo: `test/core/session/session-manager/persistence/session-version.test.ts`.
+- Chaves de settings removidas (AC5): `queueMode`, `websockets` e `retry.maxDelayMs` ficam no arquivo, sem efeito. `parseSettingsText` ganhou uma regra: `skills` que não seja lista (o objeto antigo, string, `null`) é descartado na leitura, para `getSkillPaths` não quebrar; a próxima gravação tira o objeto do arquivo. Teste novo: `test/core/settings/settings-removed-keys.test.ts`.
+- Sem a leitura da raiz global do npm, ficaram sem uso e saíram também `runCommandSync` (`src/core/resources/package-manager/command-runner.ts`, com a entrada em `commandOps`) e os campos `globalNpmRoot` e `globalNpmRootCommandKey` de `PackageManagerState`; `resolveManagedNpmPackagePath` perdeu o `export` (só o próprio arquivo a usa). Os testes que só cobriam isso saíram: 4 casos de `npm-command.test.ts` (raiz do npm com troca de `npmCommand` e 3 da lista global do pnpm) e o caso de `runCommandSync` em `sources-and-paths.test.ts`.
+- O slug pré-digest da memória e o replay legado do todo ganharam entrada em `### Removed` do coding-agent, além das que o brief pedia: mudam comportamento visível.
+- `schemas/settings.schema.json` e `schemas/mcp.schema.json` foram regenerados com o gerador do pacote (`node --import ./src/experimental/source-resolver.ts scripts/generate-schemas.ts`, em `packages/coding-agent`); os outros 3 schemas saíram idênticos, inclusive `models.schema.json` depois da mudança da lane 7 em `compat-schema.ts`.
+- As entradas de D6 nos CHANGELOGs seguem o estilo das entradas lançadas (sem ponto final) e têm o mesmo texto em todos os pacotes.
 
 ## Ledger
 
@@ -219,7 +239,9 @@ Caminhos relativos a `packages/coding-agent/`.
 - KEPT (robustez): `src/core/session/file/session-open.ts:85` (carga completa quando o scan limitado estoura), `src/core/session/file/entry-file.ts:158` (`cwd` validado na leitura do arquivo), `src/extensions/auto-resume/index.ts:435` (ramo sem o card de avisos de `src/modes/interactive/notices/boxes.ts:169`) e `src/process/shell.ts:17,42` (WSL legado do Windows).
 - KEPT: `src/self-update/changelog.ts:13,70` - links pi-mono nos CHANGELOGs lançados (inferido).
 - KEPT (não legado): `src/extensions/code-blocks/languages.ts` (dados gerados), `src/core/http/ip-address-ranges.ts` (faixas IPv6 depreciadas pela IANA), `src/core/session/entries/entry-types.ts:77` (campo opcional), `.cmd` shims em `src/extensions/lsp/{process,client}.ts` e `src/extensions/dap/client.ts:96`, `src/extensions/claude-skills/index.ts:344`, `src/self-update/managed-install.ts:85` e `src/process/shell.ts:163`; e "backward" ou "shimmer" em `src/modes/**`, `src/core/agent-session/**`, `src/core/compaction/**` e `src/extensions/transcript-rendering/**` (teclas `cycleBackward`, animação, iteração reversa).
-- KEPT: todo marcador `nycode: K<n>` (K4 em `settings-schema.ts`, K11 e K12 em `main.ts`, K22 em `keybindings.ts` e os demais); depois da lane 8, `check-seams --strict` imprime `seams 24/24`.
+- KEPT: todo marcador `nycode: K<n>` (K4 em `settings-schema.ts`, K11 e K12 em `main.ts`, K22 em `keybindings.ts` e os demais); depois da lane 8, `check-seams --strict` imprime `seams 24/24` (conferido).
+
+Checagens rápidas depois da lane 8 (não substituem o gate da tarefa 13): Biome limpo nos 156 arquivos TS e JSON tocados; o sensor de imports e re-exports da tarefa 6 acusa os mesmos 12 falsos positivos da base; nenhum import relativo novo aponta para arquivo inexistente (os 3 que sobram são strings de teste e config, iguais aos da base); `rg -n -i 'deprecat|migrat'` em `src/main.ts` e `src/modes/interactive/interactive-mode.ts` não acha nada.
 
 #### Lane 9 (pacotes): tui e evals
 
@@ -233,10 +255,10 @@ Sensores: `ruff check --isolated --select F401,F841,UP --target-version py312` (
 - REMOVED: `tsconfig.json:118`, `packages/coding-agent/tsconfig.examples.json:7` e `packages/coding-agent/examples/tsconfig.json:222-223` - alias `@nycode/coding-agent/hooks` para `src/core/hooks/index.ts`, que não existe.
 - REMOVED: `tsconfig.json:123-124` - alias `@earendil-works/pi-agent-old` para `packages/agent-old`, que não existe (sai na tarefa 5).
 - REMOVED: `tsconfig.json:128` - `"import/**"` em `exclude`; o diretório não existe.
-- REMOVED: `bench/arms.toml:1`, `bench/run.py:2` e `bench/suites.toml:1` - os comentários citam `docs/bench/README.md`, que não existe; passam a citar `docs/bench/RUNBOOK.md`.
+- REMOVED: `bench/arms.toml:1`, `bench/run.py:2` e `bench/suites.toml:1` - os comentários citam `docs/bench/README.md` (arms.toml) e `docs/bench/pi-harness-ci-2026-11-13.md` (run.py e suites.toml), que não existem; passam a citar `docs/bench/RUNBOOK.md`.
 - REMOVED: `bench/runners.py:365` - parâmetro `cmd_base` sem uso (vulture); chamadores: `bench/run.py:329` e `bench/tests/test_runners.py:219,225,231,262,273,291,305,333,482`.
 - REMOVED: `bench/sota/interleave.py:356` - `k_planned` sem uso (vulture); chamador: :731-743.
-- REMOVED: `.leak-allow:129` - entrada cujo arquivo não existe mais.
+- REMOVED: `.leak-allow:129` - entrada cujo arquivo não existe mais. A lane 9 tirou também a entrada de `packages/coding-agent/src/migrations.ts`, que a lane 8 apagou; depois dela, toda entrada aponta para um caminho que existe.
 - REMOVED: `scripts/build-binaries.sh:4` - o comentário cita `.github/workflows/build-binaries.yml`, que não existe; passa a citar `publish.yml`.
 - REMOVED: `.github/codeql/codeql-config.yml` e `config-file:` em `.github/workflows/codeql.yml:45` - o arquivo só excluía caminhos do cluster (A11).
 - REMOVED (tarefa 11): `docs/ADR.md:652` (marcador de merge `||||||| ab160f5f3`) e `docs/ci-local.md:50-57` (trecho duplicado).
@@ -245,11 +267,75 @@ Sensores: `ruff check --isolated --select F401,F841,UP --target-version py312` (
 - KEPT (falso positivo do vulture): `bench/contract/test_contract_check.py:235,254` (fixture do pytest), `bench/faults/test_run.py:30` (assinatura de lambda) e `bench/harbor/locked_docker.py:126` (assinatura de override).
 - KEPT (usados): `nycode-no-env.keys` (`nycode-test.sh:19`, `scripts/dev/nycode-no-env.test.mjs:25`), `nycode-test.{sh,ps1,bat}` (`README.md:165,360`, `packages/coding-agent/README.md:62`), `.pre-commit-config.yaml` (`bench/classify/affects.py:63`) e `.husky/pre-commit` (chama `scripts/harness/repo/pre-commit.sh`).
 - KEPT: `scripts/fork/rename.py` (A12).
-- Fora de escopo: `bench/suites/**` (dados de tarefa).
+- Fora de escopo: `bench/suites/**` (dados de tarefa); `bench/suites/README.md:4` também cita o registro inexistente `docs/bench/pi-harness-ci-2026-11-13.md`.
+- Fora de escopo: `bench/tasks/tb2.excluded.json:2,6` - o motivo da exclusão (dado, não comentário) cita `docs/external-eval-terminal-bench-2026-11-13.md`, que não existe; fica como está (achado da lane 9).
+- Fora de escopo: `docs/bench/pieces-map.json` - artefato gerado por `python3 -m bench.cli pieces-map` a partir do grafo do esbuild e de uma rodada base guardada (`docs/bench/RUNBOOK.md:168-173`); ainda lista caminhos do layout anterior à reorganização dos pacotes (ex.: `packages/ai/src/legacy-api-aliases.ts`, achado da lane 7). Regenerar exige rodada de bench, que este plano não roda.
+
+Checagens rápidas depois da lane 9 (não substituem o gate da tarefa 13): `ruff format --check` e `ruff check` nos 4 arquivos Python editados (limpos), `python3 -m py_compile` neles, parse JSONC de `tsconfig.json`, `knip.json` e dos dois tsconfig do coding-agent, e `bash -n scripts/build-binaries.sh`.
 
 ### Tarefa 6: sensores de sem uso
 
-(a preencher)
+knip 6.49.0 (`npx --yes knip@6.49.0 --no-progress --reporter json`) no head da fatia 1 (`d964d2a04`), com `dist/` construído e os dados de modelo hidratados, nos modos padrão, `--production` e `--include-entry-exports`.
+
+Modo padrão (o do AC14), 4 itens:
+
+- KEPT: `packages/ai/src/auth/lazy-oauth.ts` e `packages/ai/src/bedrock/lazy-bedrock-provider.ts` - arquivos acusados como sem uso; contrato vivo: subpaths `./lazy-oauth` e `./lazy-bedrock-provider` (`packages/ai/package.json:314-320`), citados em `packages/ai/README.md:1852-1853`. O falso positivo vem da entrada velha `src/{...,lazy-bedrock-provider,lazy-oauth}.ts` em `knip.json:50`, que a lane 9 aponta para os caminhos reais.
+- REMOVED: `packages/ai/src/providers/radius/radius-config.ts:118` - `requireRadiusGateway`, público pelo subpath `./providers/radius-config` e sem chamador no repo, no harness e nos docs (D6; lane 7).
+- REMOVED: `packages/coding-agent/src/core/settings/settings-explain.ts:15` - o `export` de `ExplainedSetting`, usado só no próprio arquivo (linhas 22 e 276; lane 8).
+- REMOVED: `knip.json` `ignoreBinaries: ["script"]` - dica de configuração do knip: a entrada não serve mais (lane 9).
+
+Modo `--production`: KEPT para tudo.
+
+- 27 dependências de ai, coding-agent, mcp e tui: cada uma tem import no `src` do pacote. `@silvia-odwyer/photon-node` é `import type` mais carga preguiçosa por `createRequire` (`packages/coding-agent/src/image/photon.ts:18-28`); `vscode-jsonrpc` tem import de valor em `src/extensions/lsp/client.ts:5`. O falso positivo vem de o `knip.json` não marcar entradas de produção com `!`.
+- `packages/coding-agent/examples/extensions/gondolin/search.ts` e as dependências dos workspaces de exemplo (`@anthropic-ai/sdk`, `ms`, `@earendil-works/gondolin`): exemplo não é código de produção.
+
+Modo `--include-entry-exports` (D6): 411 exports, 951 tipos e 2 arquivos. O ledger, uma linha por candidata com evidência, está em [d6-exports.tsv](d6-exports.tsv): 1364 linhas na tarefa 6 e 1409 com as 45 da tarefa 10, que a tabela e as contagens abaixo já incluem. Evidências:
+
+- `D6`: export público sem import no repo, sem uso em `~/.nycode/agent/{extensions,extensions.disabled,hooks,bin}` e sem citação nos docs do pacote. Público é alvo de `exports`, `main` ou `bin` do `package.json` (com `dist/` mapeado para `src/` e subpaths curinga expandidos), o fecho `export *` desses alvos ou nome que uma entrada re-exporta pelo nome. Docs do pacote são todo `*.md` do pacote, menos `CHANGELOG.md` e `test/**`.
+- `doc:<caminho>` (176) e `harness:<dir>` (3): KEPT pela citação ou pelo uso.
+- `entrada...` (86): exports de entradas fora da superfície do pacote, KEPT pela regra do Log de decisões (62 contratos de loader ou Worker, 23 usados no próprio arquivo e o smoke de tree-shake). Os 2 arquivos do modo padrão entram como `subpath público`.
+- Decisões à mão: `GrepToolInput` e `setBedrockProviderLoader` (KEPT, Surpresas); `formatAgentList` em `examples/extensions/agent-workflows/subagent/agents.ts:176` (REMOVED, sem uso nem no arquivo); `export type { OAuthCredentials }` em `packages/ai/src/compat/extension-oauth-types.ts:49` (REMOVED, re-export sem importador); `OtlpSpanEventInput` em `packages/telemetry/src/otlp.ts:8` (REMOVED em cascata: o único importador é o re-export REMOVED `render.ts:82`).
+
+| Pacote | REMOVED (valores + tipos) | KEPT |
+|---|---|---|
+| ai | 198 (63 + 135) | 33 |
+| agent | 11 (4 + 7) | 3 |
+| codemode | 60 (10 + 50) | 24 |
+| coding-agent | 682 (150 + 532) | 151 |
+| mcp | 100 (18 + 82) | 5 |
+| schema | 5 (0 + 5) | 10 |
+| telemetry | 9 (0 + 9) | 32 |
+| tui | 73 (22 + 51) | 7 |
+| `.nycode`, `scripts` | 0 | 6 |
+| Total | 1138 (267 + 871) | 271 |
+
+Checagem de falso negativo, com um sensor próprio fora do repo:
+
+- Parse de todo `import`/`export ... from` do repo, pastas ocultas e `bench/` incluídos, por par (entrada, nome). Achou um consumidor real, `GrepToolInput`; os outros acertos eram os saltos da própria cadeia de re-export. A primeira versão pulava também os `import` relativos dentro de arquivos de entrada e perdeu `setBedrockProviderLoader` (Surpresas); corrigida, achou só esse consumidor a mais.
+- Depois do codemod e de cada lane, um segundo sensor confere que todo `import { }` e `export { } from` estático do repo ainda acha o nome no módulo de destino (direto, por lista ou por cadeia `export *`). Ele resolve `@nycode/ai` dos exemplos para a view de extensões, como faz `packages/coding-agent/examples/tsconfig.json`. Na base ele acusa 12 falsos positivos (`export const` com desestruturação e um import dentro de uma string de teste); depois do codemod e da lane 7, os mesmos 12 e nenhum novo.
+- Nomes usados como string nos testes (chaves de `vi.mock` com `importOriginal`, alvos de `vi.spyOn(namespace, "X")`) não estão entre os REMOVED.
+- Ampliar os docs do pacote de `README.md` + `docs/**` para todo `*.md` do pacote não mudou nenhum veredito. Nenhum nome KEPT tem linha REMOVED em outro salto.
+
+Remoção: o re-export sai da lista; a definição perde o `export` ou some (Log de decisões); as cascatas aparecem na nova rodada do knip na tarefa 10. Lane 7: ai, agent, codemode, mcp, schema e telemetry. Lane 8: coding-agent. Lane 9: tui e `knip.json`.
+
+### Tarefa 10: nova rodada do knip e dependências
+
+knip 6.49.0 no worktree com as lanes 7, 8 e 9 aplicadas, antes do commit da fatia 2.
+
+- Modo padrão (AC14): antes das edições, 5 nomes em 4 arquivos, todos cascata das lanes; depois, nenhum item (saída 0).
+- Modo `--include-entry-exports`: 9 pares (arquivo, nome) fora do ledger. São os 5 do modo padrão e mais 4 que a correção das entradas do ai no `knip.json` (lane 9) expôs: `ModelsErrorCode` em `packages/ai/src/models/models.ts:2` e no salto `src/auth/resolve.ts:5`, `registerLazyOAuthFlows` e `registerLazyBedrockProvider`.
+- Lacunas do sensor, testadas com configs temporárias fora do repo que somam entradas ao `knip.json`:
+  - o fecho `export *` das entradas públicas (5 arquivos do agent e 18 do ai) não trouxe nada novo;
+  - todos os alvos públicos dos `package.json` (`exports`, `main`, `types` e `bin`, com `dist/` mapeado para `src/`) trouxeram só o telemetry: 36 linhas, 31 em `src/index.ts` e 5 nos saltos de `src/memory.ts` e `src/metrics.ts` (Surpresas). O workspace do telemetry no `knip.json` ganhou `entry` com as três fontes públicas (`src/{index,render}.ts` e `src/testing/index.ts`).
+- Veredito das 45 linhas novas do ledger (13 REMOVED, 1 valor e 12 tipos; 32 KEPT), cada nome conferido como na tarefa 6 (import no repo, harness pessoal e docs do pacote):
+  - REMOVED em cascata (5): `createReadOnlyTools` (`packages/coding-agent/src/core/tools/index.ts:135`; declaração apagada, só os re-exports que o D6 tirou a usavam), `BashSpawnContext` e `BashSpawnHook` (`packages/coding-agent/src/core/tools/shell/bash.ts:319,325`; os últimos importadores eram os aliases do PowerShell, lane 8), `McpExtensionResultHandler` (`packages/mcp/src/client/types.ts:52`) e `OpenAIEncryptedReasoningDetail` (`packages/ai/src/api/openai/completions/reasoning/openai-completions-reasoning.ts:21`, subpath público; o outro uso era `decodeLegacyToolCallReasoningDetail`, lane 7). Os quatro tipos perderam só o `export`.
+  - REMOVED por D6 (8): `ModelsErrorCode` sai de `@nycode/ai/models` e, pelo `export *` de `packages/ai/src/index.ts:56`, de `@nycode/ai`; segue em `@nycode/ai/utils/models-error` (`src/utils/errors/models-error.ts:3`). No telemetry, 6 tipos perderam o `export`: `RetryTelemetryLayer`, `SkillTelemetryScope`, `SkillInvocationType`, `SandboxTelemetryMode`, `SandboxTelemetryOutcome` e `StructuredSpanEventInput`. Ficam declarados, porque as interfaces exportadas do arquivo os usam.
+  - KEPT (32): `registerLazyOAuthFlows` e `registerLazyBedrockProvider` (citados em `packages/ai/README.md`) e 30 linhas do telemetry, 25 nomes citados em `packages/telemetry/README.md`.
+- Depois das edições e das 45 linhas, o modo `--include-entry-exports` com o `knip.json` do repo acha 265 pares (263 antes da volta de `Keybindings`), todos no ledger; o modo padrão segue com 0.
+- Dependências: o modo padrão não acusa dependência sem uso em nenhum workspace. Nada sai; `package-lock.json` e o install-lock do coding-agent não mudam.
+- Pre-commit da fatia 2: o primeiro `tsc --noEmit` falhou com 119 erros por causa do aumento de módulo de `Keybindings` (Surpresas). O export voltou em `packages/tui/src/keyboard/keybindings.ts:8` e no re-export de `packages/tui/src/index.ts`, e as duas linhas do ledger passaram de REMOVED a KEPT. Depois disso, `tsc --noEmit` da raiz e de `packages/coding-agent/examples/tsconfig.json` saíram com 0.
+- CHANGELOG: ai passa a 63 valores e 101 tipos, telemetry a 8 tipos e tui a 21 valores e 40 tipos. coding-agent e mcp não mudam: os nomes das cascatas já contavam pelos re-exports públicos que o D6 tirou.
+- Checagens rápidas (não substituem o gate da tarefa 13): Biome nos 9 arquivos TS editados (limpo) e parse JSONC do `knip.json`.
 
 ### Tarefa 12: registros podados
 
@@ -257,11 +343,11 @@ Sensores: `ruff check --isolated --select F401,F841,UP --target-version py312` (
 
 ## Matriz de cobertura
 
-Todo diretório de 1º e 2º nível no SHA base. Tarefa 2 = buscas do cluster; 3 = sensor rg de legado nos pacotes; 4 = ruff, vulture e rg em scripts, bench, `.nycode`, `.github` e raiz; 6 = knip (a preencher na tarefa 6); 11 e 12 = docs.
+Todo diretório de 1º e 2º nível no SHA base. Tarefa 2 = buscas do cluster; 3 = sensor rg de legado nos pacotes; 4 = ruff, vulture e rg em scripts, bench, `.nycode`, `.github` e raiz; 6 = knip nos modos padrão, `--production` e `--include-entry-exports` (ledger em `d6-exports.tsv`), com a nova rodada da tarefa 10 nos mesmos diretórios; 11 e 12 = docs.
 
 | Diretório | Tarefas | Resultado |
 |---|---|---|
-| raiz (arquivos soltos) | 2, 4, 6 | edições do cluster (tarefa 5); `tsconfig.json:118,123-124,128` e `.leak-allow:129` REMOVED; `nycode-no-env.keys`, `nycode-test.{sh,ps1,bat}` e `.pre-commit-config.yaml` KEPT |
+| raiz (arquivos soltos) | 2, 4, 6 | edições do cluster (tarefa 5); `tsconfig.json:118,123-124,128` e `.leak-allow:129` REMOVED; `nycode-no-env.keys`, `nycode-test.{sh,ps1,bat}` e `.pre-commit-config.yaml` KEPT; `knip.json:50` e `ignoreBinaries` (knip, lane 9); `entry` do telemetry no `knip.json` (tarefa 10) |
 | `.github` | 2, 4 | `VULNERABILITY_REPORT.yml` KEPT |
 | `.github/DISCUSSION_TEMPLATE`, `.github/ISSUE_TEMPLATE` | 2, 4 | sem candidata |
 | `.github/codeql` | 2, 4 | `codeql-config.yml` REMOVED (A11) |
@@ -270,7 +356,7 @@ Todo diretório de 1º e 2º nível no SHA base. Tarefa 2 = buscas do cluster; 3
 | `.husky` | 2, 4 | `pre-commit` KEPT |
 | `.nycode` | 2, 4 | ver as linhas abaixo |
 | `.nycode/agents`, `.nycode/git`, `.nycode/npm`, `.nycode/prompts` | 2, 4 | sem candidata |
-| `.nycode/extensions` | 2, 4, 6 | `import-repro.ts:246-269` KEPT |
+| `.nycode/extensions` | 2, 4, 6 | `import-repro.ts:246-269` KEPT; knip: 5 exports de entrada KEPT |
 | `.nycode/rules` | 2, 4 | `chord-v2.md` REMOVED (tarefa 5) |
 | `.nycode/skills` | 2, 4 | `p2-ui.md` REMOVED e `add-llm-provider.md:25` (tarefa 5) |
 | `apps` e `apps/{p2,p2-mac,p3,p3-mac,p3-windows,p4}` | D1 | REMOVED inteiros (tarefa 5) |
@@ -286,11 +372,11 @@ Todo diretório de 1º e 2º nível no SHA base. Tarefa 2 = buscas do cluster; 3
 | `docs/audits` | 2, 12 | 342 registros citam o cluster; poda na tarefa 12 |
 | `docs/{bench,fork,harness,migration,perf,research,specs}` | 2, 11, 12 | `docs/bench/RUNBOOK.md` é doc vivo; 22 registros citam o cluster; 08 e 11 da migração atualizados na tarefa 11 |
 | `packages` | 2, 3, 6 | ver as linhas abaixo |
-| `packages/{ai,agent,codemode,mcp,schema,telemetry}` | 2, 3, 6 | lane 7 |
-| `packages/coding-agent` | 2, 3, 6 | lane 8 |
-| `packages/{tui,evals}` | 2, 3, 6 | lane 9; tui só KEPT, evals sem candidata |
+| `packages/{ai,agent,codemode,mcp,schema,telemetry}` | 2, 3, 6 | lane 7; knip: 383 REMOVED e 107 KEPT |
+| `packages/coding-agent` | 2, 3, 6 | lane 8; knip: 682 REMOVED e 151 KEPT |
+| `packages/{tui,evals}` | 2, 3, 6 | lane 9; legado: tui só KEPT, evals sem candidata; knip: tui 73 REMOVED e 7 KEPT, evals sem item |
 | `packages/{chord,durable,env}` | D1 | REMOVED inteiros (tarefa 5) |
-| `scripts` | 2, 4, 6 | `build-binaries.sh:4` REMOVED; `check-leaks.sh` e `sync-versions.js` (tarefa 5) |
+| `scripts` | 2, 4, 6 | `build-binaries.sh:4` REMOVED; `check-leaks.sh` e `sync-versions.js` (tarefa 5); knip: `browser-smoke/agent-treeshake-smoke-entry.ts:10` KEPT |
 | `scripts/fork` | 2 | edições da tarefa 5; fora do inventário de legado da tarefa 4 pelo plano; `rename.py` fica (A12) |
 | `scripts/{browser-smoke,checks,ci,dependencies,harness,package-artifacts,release}` | 2, 4, 6 | edições da tarefa 5 |
 | `scripts/{biome,build,changelog,dev,fixtures,model-catalog,package-install,session-core,session-reports}` | 2, 4, 6 | sem candidata |

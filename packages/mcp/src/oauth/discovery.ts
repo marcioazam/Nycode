@@ -63,7 +63,7 @@ async function fetchMetadata(
 	});
 }
 
-export async function discoverProtectedResourceMetadata(
+async function discoverProtectedResourceMetadata(
 	serverUrl: string | URL,
 	options: {
 		resourceMetadataUrl?: string | URL | undefined;
@@ -99,7 +99,7 @@ export async function discoverProtectedResourceMetadata(
 	return parseProtectedResourceMetadata(await readOAuthJson(response));
 }
 
-export function buildAuthorizationServerDiscoveryUrls(
+function buildAuthorizationServerDiscoveryUrls(
 	authorizationServerUrl: string | URL,
 ): { url: URL; type: "oauth" | "oidc" }[] {
 	const issuer = new URL(authorizationServerUrl);
@@ -191,7 +191,7 @@ export async function discoverOAuthServerInfo(
 	};
 }
 
-export function resourceUrlFromServerUrl(value: string | URL): URL {
+function resourceUrlFromServerUrl(value: string | URL): URL {
 	const url = new URL(value);
 	url.hash = "";
 	return url;

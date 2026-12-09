@@ -29,10 +29,7 @@ export * from "./portable.ts";
 const quickjsWasm = quickjsWasmImport as unknown as CodemodeWasmModule;
 
 /** Default VM memory limit of {@link CodemodeSandboxDurableObject}. Isolates have 128 MB in total. */
-export const DEFAULT_REMOTE_MEMORY_LIMIT_BYTES = 32 * 1024 * 1024;
-
-/** `quickjs-wasi/quickjs.wasm`, compiled by Wrangler. */
-export const cloudflareQuickJSWasm: CodemodeWasmModule = quickjsWasm;
+const DEFAULT_REMOTE_MEMORY_LIMIT_BYTES = 32 * 1024 * 1024;
 
 /** `InlineCodemodeSandbox` with the QuickJS module Wrangler bundled. */
 export function createInlineCodemodeSandbox(options: Omit<InlineCodemodeSandboxOptions, "wasm"> = {}) {

@@ -42,7 +42,7 @@ import {
 	readOAuthJson,
 } from "./types.ts";
 
-export type AddClientAuthentication = (
+type AddClientAuthentication = (
 	headers: Headers,
 	params: URLSearchParams,
 	url: string | URL,

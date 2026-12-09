@@ -117,9 +117,6 @@
 			"@nycode/coding-agent": [
 				"../../../packages/coding-agent/src/index.ts"
 			],
-			"@nycode/coding-agent/hooks": [
-				"../../../packages/coding-agent/src/core/hooks/index.ts"
-			],
 			"@nycode/coding-agent/*": [
 				"../../../packages/coding-agent/src/*"
 			],

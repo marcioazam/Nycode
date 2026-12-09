@@ -78,8 +78,6 @@ export function renderTrace(spans: readonly StoredSpan[]): string {
 export type {
 	OtlpLogRecord,
 	OtlpMetricInput,
-	OtlpScopeInfo,
-	OtlpSpanEventInput,
 	OtlpSpanInput,
 } from "./otlp.ts";
 export {

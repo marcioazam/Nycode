@@ -17,7 +17,7 @@ export type OverlayAnchor =
 /**
  * Margin configuration for overlays
  */
-export interface OverlayMargin {
+interface OverlayMargin {
 	top?: number;
 	right?: number;
 	bottom?: number;
@@ -70,7 +70,7 @@ export interface OverlayOptions {
 }
 
 /** Options for {@link OverlayHandle.unfocus}. */
-export interface OverlayUnfocusOptions {
+interface OverlayUnfocusOptions {
 	/** Explicit target to focus after releasing this overlay. */
 	target: Component | null;
 }

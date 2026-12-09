@@ -426,11 +426,6 @@
               "description": "Per-provider in-process concurrency limit keyed by provider id or \"*\"."
             }
           }
-        },
-        "maxDelayMs": {
-          "type": "number",
-          "description": "Legacy retry delay setting. Use provider.maxRetryDelayMs instead.",
-          "deprecated": true
         }
       }
     },
@@ -575,29 +570,10 @@
       "description": "Stable installation UUID, generated when authentication first needs it. Global only."
     },
     "skills": {
-      "anyOf": [
-        {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        {
-          "type": "object",
-          "properties": {
-            "enableSkillCommands": {
-              "type": "boolean"
-            },
-            "customDirectories": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          "deprecated": true
-        }
-      ],
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
       "description": "Local skill file paths or directories."
     },
     "prompts": {
@@ -2712,25 +2688,6 @@
         }
       },
       "description": "Environment variables exported to hooks and the status line command."
-    },
-    "queueMode": {
-      "anyOf": [
-        {
-          "type": "string",
-          "const": "all"
-        },
-        {
-          "type": "string",
-          "const": "one-at-a-time"
-        }
-      ],
-      "description": "Legacy setting migrated to steeringMode.",
-      "deprecated": true
-    },
-    "websockets": {
-      "type": "boolean",
-      "description": "Legacy setting migrated to transport.",
-      "deprecated": true
     },
     "showCacheMissNotices": {
       "type": "boolean",

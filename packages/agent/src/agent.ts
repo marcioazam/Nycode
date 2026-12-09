@@ -80,7 +80,7 @@ type MutableAgentState = Omit<AgentState, "isStreaming" | "streamingMessage" | "
 };
 
 /** Initial state for {@link Agent}. `systemPrompt` and `tools` become the leading system message unless `messages` already starts with one. */
-export type AgentInitialState = Partial<
+type AgentInitialState = Partial<
 	Omit<AgentState, "pendingToolCalls" | "isStreaming" | "streamingMessage" | "errorMessage">
 >;
 

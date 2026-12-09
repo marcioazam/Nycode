@@ -28,7 +28,6 @@ import type { ConvertCompletionsMessagesOptions } from "./options.ts";
 import {
 	type ChatCompletionAssistantMessageParamWithReasoning,
 	type CompletionsThinkingSignature,
-	decodeLegacyToolCallReasoningDetail,
 	decodeThinkingSignature,
 } from "./reasoning/reasoning-details.ts";
 
@@ -201,7 +200,7 @@ export function convertMessages(
 
 			const thinkingBlocks = msg.content.filter(isThinkingContentBlock);
 			const toolCalls = msg.content.filter(isToolCallBlock);
-			const reasoningReplay = resolveReasoningReplay(thinkingBlocks, toolCalls);
+			const reasoningReplay = resolveReasoningReplay(thinkingBlocks);
 
 			const nonEmptyThinkingBlocks = thinkingBlocks.filter((block) => block.thinking.trim().length > 0);
 			const [firstThinkingBlock] = nonEmptyThinkingBlocks;
@@ -418,21 +417,13 @@ export function convertTools(
 }
 
 /**
- * The reasoning replay data of one assistant message: the first `reasoning_details` (or, for older sessions, the
- * encrypted details on its tool calls), else the latest Copilot `reasoning_opaque`, else the reasoning field of
- * the first thinking block with text.
+ * The reasoning replay data of one assistant message: the first `reasoning_details`, else the latest Copilot
+ * `reasoning_opaque`, else the reasoning field of the first thinking block with text.
  */
-function resolveReasoningReplay(
-	thinkingBlocks: ThinkingContent[],
-	toolCalls: ToolCall[],
-): CompletionsThinkingSignature | undefined {
+function resolveReasoningReplay(thinkingBlocks: ThinkingContent[]): CompletionsThinkingSignature | undefined {
 	const signatures = thinkingBlocks.map((block) => decodeThinkingSignature(block.thinkingSignature));
 	const details = signatures.find((signature) => signature?.kind === "details");
 	if (details) return details;
-	const legacyDetails = toolCalls
-		.map((toolCall) => decodeLegacyToolCallReasoningDetail(toolCall.thoughtSignature))
-		.filter((detail) => detail !== undefined);
-	if (legacyDetails.length > 0) return { kind: "details", details: legacyDetails };
 	const opaque = signatures.findLast((signature) => signature?.kind === "opaque");
 	if (opaque) return opaque;
 	const firstWithTextIndex = thinkingBlocks.findIndex((block) => block.thinking.trim().length > 0);

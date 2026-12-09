@@ -11,10 +11,9 @@ import { KeybindingsManager } from "../../../src/core/keybindings/keybindings.ts
 import claudeCompatExtension from "../../../src/extensions/claude-compat/index.ts";
 import { addMissingClaudeKeybindings, mergeKeybindings } from "../../../src/extensions/claude-compat/shortcuts.ts";
 import diagnosticsExtension from "../../../src/extensions/diagnostics/index.ts";
-import { runMigrations } from "../../../src/migrations.ts";
 import { createHarness, createTestUiContext, type Harness } from "../../suite/harness.ts";
 
-describe("fresh install keybindings migration and builtin shortcuts (s06-001)", () => {
+describe("fresh install keybindings and builtin shortcuts (s06-001)", () => {
 	const tempDirs: string[] = [];
 	const harnesses: Harness[] = [];
 	const previousAgentDir = process.env[ENV_AGENT_DIR];
@@ -39,7 +38,6 @@ describe("fresh install keybindings migration and builtin shortcuts (s06-001)", 
 	// Boots the app's KeybindingsManager (global, as interactive mode does) and a session with claude-compat + diagnostics.
 	async function startFreshSession(agentDir: string) {
 		process.env[ENV_AGENT_DIR] = agentDir;
-		runMigrations(agentDir);
 		const keybindings = KeybindingsManager.create(agentDir);
 		setKeybindings(keybindings);
 		const harness = await createHarness({ extensionFactories: [claudeCompatExtension, diagnosticsExtension] });
@@ -151,10 +149,8 @@ describe("fresh install keybindings migration and builtin shortcuts (s06-001)", 
 		expect(fs.existsSync(keybindingsPath)).toBe(false);
 
 		process.env[ENV_AGENT_DIR] = agentDir;
-		runMigrations(agentDir);
 
-		// The migration never creates the file; the claude-compat command writes it (simulated here).
-		expect(fs.existsSync(keybindingsPath)).toBe(false);
+		// The file is absent on a fresh install; the claude-compat command writes it (simulated here).
 		fs.writeFileSync(keybindingsPath, `${JSON.stringify(mergeKeybindings({}), null, 2)}\n`, "utf-8");
 		const saved = JSON.parse(fs.readFileSync(keybindingsPath, "utf-8")) as Record<string, unknown>;
 		expect(saved["app.tools.expand"]).toBe("alt+o");
@@ -203,7 +199,6 @@ describe("fresh install keybindings migration and builtin shortcuts (s06-001)", 
 		fs.writeFileSync(keybindingsPath, `${JSON.stringify(userConfig, null, 2)}\n`, "utf-8");
 
 		process.env[ENV_AGENT_DIR] = agentDir;
-		runMigrations(agentDir);
 
 		const saved = JSON.parse(fs.readFileSync(keybindingsPath, "utf-8")) as Record<string, unknown>;
 		expect(saved).toEqual(userConfig);

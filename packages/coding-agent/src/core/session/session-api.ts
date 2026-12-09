@@ -1,8 +1,7 @@
 import type { SessionManager } from "./session-manager.ts";
 
-export type { PrRef } from "../worktree/manager.ts";
 export { assertValidSessionId } from "./entries/entry-ids.ts";
-export { migrateSessionEntries, parseSessionEntries } from "./entries/entry-parsing.ts";
+export { parseSessionEntries } from "./entries/entry-parsing.ts";
 // What session-manager.ts re-exports from the modules that define it (ADR-0039).
 export type {
 	BranchSummaryEntry,
@@ -14,9 +13,7 @@ export type {
 	FileEntry,
 	LabelEntry,
 	ModelChangeEntry,
-	NewSessionOptions,
 	ProjectedSessionEntry,
-	SessionContext,
 	SessionEntry,
 	SessionEntryBase,
 	SessionHeader,

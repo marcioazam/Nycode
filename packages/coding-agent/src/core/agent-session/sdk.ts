@@ -39,7 +39,6 @@ import {
 	createGrepTool,
 	createLsTool,
 	createPowerShellTool,
-	createReadOnlyTools,
 	createReadTool,
 	createWriteTool,
 } from "../tools/index.ts";
@@ -150,7 +149,6 @@ export * from "./agent-session-runtime.ts";
 export {
 	// Tool factories (for custom cwd)
 	createCodingTools,
-	createReadOnlyTools,
 	createReadTool,
 	createBashTool,
 	createEditTool,
