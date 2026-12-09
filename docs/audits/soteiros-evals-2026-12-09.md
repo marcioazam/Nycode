@@ -21,7 +21,7 @@ dependem da palavra do dono.
 - [x] 4. Imagem node:26-slim com digest do dia
 - [x] 5. Dependabot docker e comentário do vitest-evals
 - [x] 6. Credencial filtrada no host, erro sem eco
-- [ ] 7. Limite por braço e posse em finally
+- [x] 7. Limite por braço e posse em finally
 - [ ] 8. Hardening do docker run e /artifacts fechado
 - [ ] 9. Tirar 2 casos tautológicos do audit-class-b
 - [ ] 10. README: limite, hardening e imagem
@@ -84,6 +84,7 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`. As 
 - D13 (dono, rodada 3): a filtragem fica no host, porque a RPC root do vitest (F5) alcança o mount. Isso substitui a filtragem no entrypoint que o plano previa antes. Opções rejeitadas: passar a credencial por stdin (`docker run -i`, com diff maior) e manter o desenho anterior.
 - Tarefas 2 a 5 na sessão principal: o plano as dava a um `swarm-worker`, mas cada edição tinha até 4 linhas (e o tsc já passava), então o degrau 1 da skill `swarm-orchestration` vale (edição em contexto menor que o brief).
 - Tarefa 6 em diante na sessão principal (2026-12-09 22:10Z): o `swarm-worker` com o brief da tarefa 6 falhou por cota (`gemini-4-neon-medium` e `gemini-4-carbon-medium`, reset às 23:03:45Z). A skill `swarm-orchestration` manda a unidade de alto risco (segredos, segurança, concorrência) começar no nível da sessão, e as tarefas 6, 7 e 8 são desse tipo. A crítica independente fica com os revisores de contexto novo da tarefa 12.
+- Tarefa 7, teste do limite: o plano pedia `-e "for(;;){}"` com 200 ms. O filho do teste ignora SIGTERM e gira por no máximo 10 s, e o limite é de 1 s. Com o laço infinito, a mutação sem `timeout` ou sem `killSignal` travaria a suíte, porque o `spawnSync` bloqueia o worker e o timeout do vitest não dispara; com o laço limitado, ela falha. O 1 s dá tempo de o filho instalar o handler de SIGTERM antes do kill, mesmo numa máquina lenta, e assim a mutação sem `killSignal` fica vermelha de verdade.
 - Revisão do plano (T3): o `security-reviewer` de contexto novo não rodou, porque os 3 modelos de subagente (antigravity neon, carbon e hydrogen) estavam sem cota em 2026-12-09 21:25Z. Fiz a revisão adversarial na sessão principal, com cada ponto conferido no código. Ela levou a D13, ao F5 e ao F7 refeitos e às notas abaixo. A tarefa 12 revisa o diff com contexto novo.
 
 ## Não feito
@@ -146,6 +147,17 @@ Comando, em `packages/evals`: `node ../../node_modules/vitest/dist/cli.js --run 
   - As 4 linhas de rejeição (arquivo ausente, array, null, provedor ausente) já passavam e ficam como guarda.
 - Verde, depois da correção: `Tests 7 passed (7)`. Biome sem diagnóstico nos 2 arquivos; `tsc --noEmit -p packages/evals/tsconfig.json` sai 0.
 - A leitura do arquivo fica fora do `try`. Assim, um `EACCES` sai com o erro do fs, que cita só o caminho, e não como "not valid JSON".
+
+### Tarefa 7 (head `8ba5b5617` mais a edição)
+
+Comando, em `packages/evals`: `node ../../node_modules/vitest/dist/cli.js --run --config vitest.test.config.ts test/entrypoint.test.ts`.
+
+- Vermelho antes da implementação: `Tests 10 failed | 3 passed`. Os 10 casos novos falharam porque `resolveTaskTimeoutMs`, `runBounded` e `restoreArtifactOwnership` não existiam.
+- Verde: `Tests 13 passed (13)`, em 1,12 s. Junto com `test/docker.test.ts`: `Tests 20 passed (20)`. Biome sem diagnóstico; `tsc --noEmit -p packages/evals/tsconfig.json` sai 0.
+- Prova de mutação (`/tmp/t7-mutate.sh`): cada mutação foi feita sozinha no `docker/entrypoint.ts`, e o arquivo foi restaurado depois de cada uma. No fim, `cmp` com a cópia deu idêntico.
+  - Sem `timeout`: 1 vermelho, `expected undefined to be an instance of Error`. O filho rodou os 10 s e saiu 0.
+  - Sem `killSignal`: 1 vermelho, `expected 10022 to be less than 5000`. O SIGTERM foi ignorado.
+  - Sem `finally` (cleanup só no caminho de sucesso): 2 vermelhos, `expected "vi.fn()" to be called 1 times, but got 0 times`, no estouro e no comando inexistente.
 
 ## Surpresas
 
