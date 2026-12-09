@@ -19,7 +19,7 @@ dependem da palavra do dono.
 - [x] 2. Cobrir evals/, docker/ e configs no check
 - [x] 3. Remover --experimental-strip-types
 - [x] 4. Imagem node:26-slim com digest do dia
-- [ ] 5. Dependabot docker e comentário do vitest-evals
+- [x] 5. Dependabot docker e comentário do vitest-evals
 - [ ] 6. Credencial filtrada no host, erro sem eco
 - [ ] 7. Limite por braço e posse em finally
 - [ ] 8. Hardening do docker run e /artifacts fechado
@@ -82,7 +82,7 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`. As 
   - O erro não leva `cause` nem conteúdo do arquivo. Não há helper novo, porque há um só chamador.
 - D12: os commits não levam escopo de pacote (`fix:`, `docs:`), porque `evals` não está na lista de escopos do AGENTS.md. O gate e o Dependabot usam `fix(ci):`.
 - D13 (dono, rodada 3): a filtragem fica no host, porque a RPC root do vitest (F5) alcança o mount. Isso substitui a filtragem no entrypoint que o plano previa antes. Opções rejeitadas: passar a credencial por stdin (`docker run -i`, com diff maior) e manter o desenho anterior.
-- Tarefas 2, 3 e 4 na sessão principal: o plano as dava a um `swarm-worker`, mas cada edição tinha até 4 linhas (e o tsc já passava), então o degrau 1 da skill `swarm-orchestration` vale (edição em contexto menor que o brief).
+- Tarefas 2 a 5 na sessão principal: o plano as dava a um `swarm-worker`, mas cada edição tinha até 4 linhas (e o tsc já passava), então o degrau 1 da skill `swarm-orchestration` vale (edição em contexto menor que o brief).
 - Revisão do plano (T3): o `security-reviewer` de contexto novo não rodou, porque os 3 modelos de subagente (antigravity neon, carbon e hydrogen) estavam sem cota em 2026-12-09 21:25Z. Fiz a revisão adversarial na sessão principal, com cada ponto conferido no código. Ela levou a D13, ao F5 e ao F7 refeitos e às notas abaixo. A tarefa 12 revisa o diff com contexto novo.
 
 ## Não feito
@@ -127,6 +127,12 @@ Preenchida tarefa a tarefa: comando, resultado e head.
 - `docker buildx imagetools inspect node:26-slim`: o mesmo digest do índice OCI.
 - `rg -c "^FROM node:26-slim@sha256:d1bc497d… AS " packages/evals/docker/Dockerfile`: 2 (`AS builder` e `AS evaluator`).
 - `docker run --rm node:26-slim@sha256:d1bc497d… node --version`: `v26.15.0`.
+
+### Tarefa 5 (head `99c5ad839` mais a edição)
+
+- `python3 -c 'import yaml; yaml.safe_load(open(".github/dependabot.yml"))'`: EXIT=0. A última entrada é `docker` em `/packages/evals/docker`, mensal, `cooldown.default-days: 7`, rótulo `dependencies` e `ignore` de `version-update:semver-major` para `"*"`.
+- As chaves seguem a referência de opções do Dependabot (`github/docs`, `dependabot-options-reference.md`, 2026-12-09): o Docker aceita `cooldown.default-days`, mas não `semver-*-days`. Nenhum script do repositório valida o `dependabot.yml` além do parse.
+- O comentário do ignore do vitest-evals dá os 2 motivos de D3: o esquema v2 do relatório na 0.17.0, que só uma rodada paga prova, e o peer `vitest >=5 <6` da 0.18.x.
 
 ## Surpresas
 
