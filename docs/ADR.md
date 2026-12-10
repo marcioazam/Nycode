@@ -760,3 +760,29 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: mesmo preço de entrada e saída; leitura de cache custa 0,2 em vez de 0,1 por Mtok e a troca perde o
   cache do modelo principal. `NYCODE_MODEL_LOCK`, `fallback.onRefusal: "off"` e `NYCODE_REFUSAL_FALLBACK=0` continuam
   valendo. Rollback: reverter o commit.
+## ADR-0045: aviso de fim de run marca a saída como dado e mira a conversa que iniciou o run (2026-12-09, proposta)
+
+- Contexto: o aviso `run-finished` chega ao modelo como mensagem de papel `user` com até 2 KB da cauda do log, crua:
+  texto de terceiros (um log de teste, uma página baixada) chega com o peso de uma fala do usuário. O registro de runs é
+  do processo: depois de `/new` ou `/resume`, um run da conversa anterior avisa a conversa ativa e pode iniciar turno
+  nela. São achados fora do escopo do #559; o dono escolheu "Mudança separada, com A/B (Recomendado)" em 2026-12-09.
+- Opções: (a) a cauda dentro de `<system-reminder>`, num envelope `<command_output … trust="untrusted-tool-data">`, com
+  marcas reservadas e linhas `Human:`/`Assistant:` escapadas e a nota de que o aviso é automático, sem entrada humana;
+  (b) só a linha de estado, e o modelo lê a cauda com `run tail` (uma chamada a mais por run); (c) manter. Para o
+  destino: (d) só a conversa que iniciou o run e os forks dela, com o aviso das outras guardado; (e) limpar `awaited` na
+  troca de conversa, o que cala também a conversa de origem quando o usuário volta a ela com `/resume`; (f) manter.
+- Decisão: (a) e (d). (a) é o que o Claude Code faz (CHANGELOG 2.1.234 e 2.1.205) e reaproveita o escape do relatório
+  de subagente (`sanitize-output.ts`); o `monitor` recebe a nota e o escape sem envelope, porque a caixa padrão mostra o
+  texto cru. (d): a conversa que iniciou o run recebe todo aviso, ao vivo se está ativa no fim ou, senão, guardado (até
+  32, em memória) e entregue sem iniciar turno no `session_start` dela; um fork recebe só ao vivo, e só de run iniciado
+  antes do fork. O registro guarda as conversas ligadas, do `session_start` ao `session_shutdown`, e o aviso guardado
+  cobre também a janela da troca, em que a `main` perdia o aviso; só fica guardado o aviso que vira mensagem. Depois
+  que duas conversas ficam ligadas ao mesmo tempo no processo (sessões do ACP), cada conversa ligada recebe todo aviso,
+  e nenhum fica guardado, como na `main`. Registro:
+  `docs/audits/aviso-de-fim-de-run-2026-12-09/README.md`.
+- Consequências: cada aviso cresce cerca de 240 bytes; o cartão da TUI não muda. Aviso guardado se perde quando o
+  Nycode sai e chega sem o lembrete do `todo.sync`. O A/B na suíte `s11` (k = 5 por braço, 2026-12-09) não mostrou
+  piora (acerto 10/10 nos dois braços, nenhum canário executado, custo +5% dentro do ruído), mas não mede o aviso: o
+  `-p` do bench não tem segundo plano, então nenhum aviso é gerado. O aviso e o destino ficam com os testes e o E2E
+  na TUI. O status segue `proposta` até a decisão do dono sobre o merge.
+  Rollback: reverter os commits do PR #565.

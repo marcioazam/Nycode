@@ -31,6 +31,9 @@
 ### Fixed
 
 - Without a UI (`nycode -p`, JSON mode, subagents), the `bash` and `powershell` schema sent to Anthropic no longer offers `run_in_background`, which always failed there; the strict schema made the model write it in almost every call.
+### Fixed
+
+- A run's finish notice reaches the model inside `<system-reminder>` tags, says that no human input has occurred and fences the log tail as untrusted data (`<command_output>`, with reminder tags and `Human:`/`Assistant:` lines escaped); `monitor` events, including the last output sent with the end notice, carry the same note and escaping. The notice goes to the conversation that started the run: live when it is active, otherwise held and delivered, without starting a turn, when it is active again; a fork gets it live only for runs started before the fork. A run that finishes while Nycode switches conversations no longer loses its notice. Once two conversations have been live at the same time in one process (ACP sessions), every live one gets every notice, as before (ADR-0045).
 
 ## [2.1.0] - 2026-12-08
 

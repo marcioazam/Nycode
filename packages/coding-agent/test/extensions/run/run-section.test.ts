@@ -340,7 +340,12 @@ function loadExtension(): Recorded {
 }
 
 const ctx = (ui?: unknown): ExtensionContext =>
-	({ cwd: tmp, hasUI: ui !== undefined, ui }) as unknown as ExtensionContext;
+	({
+		cwd: tmp,
+		hasUI: ui !== undefined,
+		ui,
+		sessionManager: { getSessionId: () => "run-section-test" },
+	}) as unknown as ExtensionContext;
 
 describe("extension run", () => {
 	it("awaited: ao terminar, sendMessage com triggerTurn; wait em curso suprime a mensagem", async () => {

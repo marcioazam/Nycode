@@ -30,8 +30,14 @@ const FIM = "run-finished";
 const FIM_LINHA =
 	/^(\S+) \[\w+\] (\S+)((?: exit -?\d+| sinal \S+| terminou)?) · ([\d:]+) · (.*?)(?: · aguardado)?(?: · log (.+))?$/;
 const fimDe = (content: string) => {
-	const [, cab = "", ...resto] = content.split("\n");
+	const [, cab = "", ...todas] = content.split("\n");
 	const m = FIM_LINHA.exec(cab);
+	// New format: the output sits between `<command_output ...>` and `</command_output>` (the neutralized tail cannot
+	// hold either at the start of a line); the old one has the output right after the status line.
+	const abre = todas.findIndex((l) => l.startsWith("<command_output "));
+	const dentro = abre < 0 ? todas : todas.slice(abre + 1);
+	const fecha = abre < 0 ? -1 : dentro.findIndex((l) => l.startsWith("</command_output>"));
+	const resto = fecha < 0 ? dentro : dentro.slice(0, fecha);
 	return m
 		? {
 				id: m[1]!,

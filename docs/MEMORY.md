@@ -190,3 +190,11 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `scripts/ci/requirements-ci.txt`) não mostra. Correção local: `uv tool install --force mypy==<versão do
   requirements-ci.txt> --with pytest==<idem> --with types-pyyaml==<idem>`. Evidência: gate local do #558 em
   `97a5c6c87` (19 erros) contra o mesmo `mypy` no venv do CI (0).
+- 2026-12-09 extensões: o ACP liga várias conversas no mesmo processo. Cada `session/new` chama `bindExtensions` com
+  instâncias novas das extensões e mantém as anteriores ligadas: o `AgentSession.dispose()` que o ACP chama no
+  `session/load` de um id aberto e na saída não emite `session_shutdown` (só o `AgentSessionRuntime` emite, na troca
+  de conversa e no `dispose` dele). Estado de extensão no nível do processo (registro de runs, `backgroundShell`) vê
+  então mais de uma conversa ligada ao mesmo tempo, o que não acontece na TUI, no `-p` nem no RPC. Evidência:
+  `modes/acp/acp-mode.ts` (`openSession`, `loadSession` e o fim de `runAcpMode`), `AgentSession.dispose` e
+  `AgentSessionRuntime.dispose` em `core/agent-session/`, teste (l) de
+  `test/extensions/run/conversation-targeting.test.ts`.

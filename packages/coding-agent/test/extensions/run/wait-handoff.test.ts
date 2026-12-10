@@ -134,7 +134,14 @@ describe("run wait handoff (experimental.runWaitHandoff)", () => {
 			sendMessage: (msg: Sent["msg"], opts: Sent["opts"]) => void sent.push({ msg, opts }),
 		};
 		runExtension(api as unknown as ExtensionAPI); // the fake carries only what the extension calls
-		handlers.get("session_start")?.({ reason: "startup" }, { cwd: tmp, hasUI: false });
+		handlers.get("session_start")?.(
+			{ reason: "startup" },
+			{
+				cwd: tmp,
+				hasUI: false,
+				sessionManager: { getSessionId: () => "wait-handoff-test" },
+			},
+		);
 		const main = { hasUI: true, cwd: tmp };
 		const run = got.tool as RunTool;
 		const started = await run.execute(
