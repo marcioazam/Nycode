@@ -28,6 +28,9 @@
 ### Fixed
 
 - A tool call blocked by the permission gate now tells the model that the whole call was rejected before it ran; before, the model could read a blocked compound command as only partly refused and report work that never happened.
+### Fixed
+
+- Without a UI (`nycode -p`, JSON mode, subagents), the `bash` and `powershell` schema sent to Anthropic no longer offers `run_in_background`, which always failed there; the strict schema made the model write it in almost every call.
 
 ## [2.1.0] - 2026-12-08
 
