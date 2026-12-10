@@ -113,6 +113,13 @@ obrigatórios, qualquer mudança em `packages/`.
 - O gate roda na sessão principal, não no gate-runner do plano: os três modelos Gemini da política de roteamento
   ficaram sem cota até 2026-12-10 04:03 UTC, e o dono proíbe subagente Claude (regra de 2026-12-03). O git-delivery
   e o plan-reviewer esperam a cota voltar.
+- Segundo gate final, em 9e028d0ec, reprovou no `ci-gates` (625 s): o pytest do `ci-static` roda com HOME
+  descartável, sem identidade git, e os 12 casos de `test_verify_all.py` caíram no `git commit` do `setUp` (exit
+  128); na máquina passavam pelo `~/.gitconfig`. Vermelho reproduzido com `env -i PATH="$PATH" HOME=$(mktemp -d)`
+  (12 falham). Correção: `GIT_ENV` fixa identidade e isola a configuração global em toda chamada ao git do teste;
+  12/12 passam com HOME vazio e com o normal, e os 3 de `git-hooks.test.mjs` também com HOME vazio. Fato novo em
+  `docs/MEMORY.md`. O resto do gate desse head passou: `check` (58 s), `ci-security`, `instruction-budget`,
+  `ci-mutation`.
 
 ## Progresso
 

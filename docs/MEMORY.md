@@ -173,3 +173,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   de novembro, com todas as rodadas dos braços de referência. Só sobra o que está no git (`docs/bench/**/runs.jsonl`,
   sem transcrições). Toda rodada de referência nova versiona o `runs.jsonl` em `docs/bench/`. Evidência: RUNBOOK,
   parágrafo depois de "Referências guardadas".
+- 2026-12-10 ci: o `scripts/ci/local.sh` roda cada gate com HOME descartável (`local.sh:73`), então o pytest do
+  `ci-static` não tem identidade git nem `~/.gitconfig`. Um teste Python que faz `git commit` num repositório temporário
+  passa na máquina de quem desenvolve e falha no gate com exit 128 (`Author identity unknown`). O teste fixa a
+  identidade e isola a configuração (`GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`, `GIT_AUTHOR_*`,
+  `GIT_COMMITTER_*`) em toda chamada ao git. Evidência: `GIT_ENV` em `scripts/harness/repo/test_verify_all.py`; 12/12
+  falham com `env -i PATH="$PATH" HOME=$(mktemp -d)` sem ele e passam com ele.

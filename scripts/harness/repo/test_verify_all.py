@@ -20,10 +20,26 @@ case " $FAIL " in *" {name} "*) exit 7 ;; esac
 NODE_PASSTHROUGH = 'if [ "$1" = -p ]; then exec "$REAL_NODE" "$@"; fi\n'
 CHECK_CALLS = ["node scripts/biome-check.mjs", "npm run lint"]
 MODEL_DATA = "packages/ai/src/providers/data"
+# Hermetic git: the CI gates run with a throwaway HOME (no identity), and a developer's global config (signing, hooks)
+# must not leak in either.
+GIT_ENV = {
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_AUTHOR_NAME": "t",
+    "GIT_AUTHOR_EMAIL": "t@example.invalid",
+    "GIT_COMMITTER_NAME": "t",
+    "GIT_COMMITTER_EMAIL": "t@example.invalid",
+}
 
 
 def git(repo: Path, *args: str) -> None:
-    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+    subprocess.run(
+        ["git", *args],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        env={**os.environ, **GIT_ENV},
+    )
 
 
 class VerifyAll(unittest.TestCase):
@@ -35,15 +51,12 @@ class VerifyAll(unittest.TestCase):
         self.calls = self.tmp / "calls.log"
         self.env = {
             **os.environ,
+            **GIT_ENV,
             "PATH": f"{self.tmp / 'bin'}:{os.environ['PATH']}",
             "CALLS": str(self.calls),
             "REAL_NODE": shutil.which("node") or "node",
             "FAIL": "",
             "BASE_SHA": "",
-            "GIT_AUTHOR_NAME": "t",
-            "GIT_AUTHOR_EMAIL": "t@example.invalid",
-            "GIT_COMMITTER_NAME": "t",
-            "GIT_COMMITTER_EMAIL": "t@example.invalid",
         }
         self.write(
             "scripts/harness/repo/verify-all.sh", (HERE / "verify-all.sh").read_text()
