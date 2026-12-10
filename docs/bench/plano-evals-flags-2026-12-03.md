@@ -43,7 +43,7 @@ Onda 1: cerca de US$ 65. Um braço com várias chaves que perder vira ablação 
 | `experimental.freezeMemorySnapshot`, `imageOffloadOnOverflow`, `emptyResponseRetry`, `sessionSearch`, `anchoredContextDelta`, `subagentForkContext` | dsh 08, 09, 11, 15, 32, 10 | `s10`, `s5` |
 | `NYCODE_READ_SUPERSEDE`, `NYCODE_LSP_LEDGER`, `NYCODE_LSP_SYMBOL`, `NYCODE_CACHE_PREWARM`, `NYCODE_STREAM_EDIT_GUARD`, `NYCODE_GENERATED_GUARD`, `NYCODE_WEB_ALTERNATE`, `NYCODE_SECRETS_OBFUSCATE`, `NYCODE_STRUCTURED_READ`, `NYCODE_DAP`, `NYCODE_LEAK_HEAL` | ohmypi 08, 11, 12, 14, 18, 20, 23, 29 | `s8`, `s10`, `s11` |
 | `NYCODE_AUTOCOMPACT_BREAKER`, `NYCODE_READ_DEDUP`, `NYCODE_CODEMODE_PRECHECK`, `NYCODE_SUBAGENT_STALL_WARN`, `NYCODE_COMPACT_PTL_RETRY`, `NYCODE_OUTPUT_TOKEN_CONTINUE`, `NYCODE_EDIT_MATCHERS`, `NYCODE_SUBAGENT_HEADLESS_SETTLE`, `NYCODE_SUBAGENT_HANDBACK_FRAME`, `NYCODE_STRICT_SCHEMA_FOLD`, `NYCODE_STRICT_PROVIDER_SCOPE` | zcode 07, 09, 14, 15, 22, 23, 24, 25, 26 | `s5`, `s10` |
-| `compaction.algorithmicFallback` (padrão `true` proposto no #515), `calibrateCharsPerToken` | pi-ext r2 06 | `s10` |
+| `compaction.algorithmicFallback` (padrão `true` desde o #515; ADR-0026 aceita sem esta medição em 2026-12-10), `calibrateCharsPerToken` | pi-ext r2 06 | `s10` |
 | `NYCODE_MCP_ENV_FILTER` | pi-ext B-11 | compatibilidade com os servidores MCP reais (sem custo de modelo) |
 
 Agrupar por suíte: um braço por linha da tabela, cerca de US$ 6,50 a 13 cada; onda 2 inteira perto de US$ 50.
