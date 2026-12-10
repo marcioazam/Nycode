@@ -300,7 +300,7 @@ test("replay: sessão gravada pela v2.0.0 (snapshots pi-code:todo, resultados de
 		result([todo(1, "pending", "a")], 2),
 		{ type: "custom", customType: "pi-code:todo", data: { todos: [todo(9, "pending", "ignored")], nextId: 10 } },
 		result([todo(1, "completed", "a"), todo(2, "in_progress", "b", "Doing b")], 3),
-		result({}, 0), // falha persistida como details: {}
+		{ type: "message", message: { role: "toolResult", toolName: "todo", details: {} } }, // falha persistida como details: {}
 	]);
 	b.trigger("session_start", {});
 	const r = await b.run({ action: "list" });
