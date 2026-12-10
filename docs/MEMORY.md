@@ -203,3 +203,7 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   testes não pegam. Regex de lista fixa vai como literal; quando ela precisa ser dinâmica, `nosemgrep` com o motivo,
   como em `packages/tui/src/editor/completion/autocomplete-triggers.ts:22`. Evidência:
   `docs/audits/soteiros-coding-agent-2026-12-09.md`, D29.
+- 2026-12-09 chord: `holds.test.ts` "costs about as much per member at 16,384 members as at 256" compara tempos
+  (teto de 3,25 na razão) e falhou com a suíte inteira rodando junto com gates de outras sessões: 6,70 com load 54.
+  Isolado passou 3 de 3 com load perto de 40. Se ele falhar num gate, rode-o sozinho antes de suspeitar do diff.
+  Evidência: `docs/audits/soteiros-coding-agent-2026-12-09.md`, D30.

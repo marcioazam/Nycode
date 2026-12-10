@@ -217,6 +217,12 @@ da auditoria, então nenhuma âncora de linha mudou).
   código. Provas: a versão anterior e a nova dão os mesmos blocos em 200 mil casos aleatórios, os testes de web
   passam (9 arquivos, 69 testes) e o semgrep com a mesma imagem e as mesmas configs acha 3 pontos na versão anterior
   e 0 na nova. O gate inteiro roda de novo no head novo.
+- D30 (execução, tarefa 35): o terceiro gate, no head `658c92a21`, deu verde em tudo, inclusive o `ci-security`, menos
+  o `check-leaks --tree` já conhecido (nenhum achado nos arquivos do diff) e um teste do chord, pacote que este diff
+  não toca. `holds.test.ts` ("costs about as much per member at 16,384 members as at 256") compara tempos, e a razão
+  deu 6,70 para o teto de 3,25 com a máquina em load 54, por gates de outras sessões em paralelo. Isolado, ele passou
+  3 de 3 com load perto de 40, e passou nos dois gates anteriores. Fica fora do escopo: relatado ao dono, não
+  corrigido, com uma entrada nova no MEMORY. O gate inteiro roda de novo no head novo depois que a carga baixar.
 - Suposições do plano: A1 (~95%) o `await isProjectApproved(ctx)` no `session_start` só espera o prompt, porque os
   handlers são aguardados; A2 (~95%) undici 8.14.1 não exige mudança de código; A3 (~85%) `BUN_BE_BUN=1` faz o binário
   compilado rodar `-e` (validada na tarefa 3); A4 (~92%) vscode-jsonrpc 10 só muda o caminho de import; A5 (~70%) a cota
@@ -233,8 +239,9 @@ commits de código por módulo, 1 da correção do gate (D29) e os de docs.
   com teste novo ou estendido. A tarefa 2 subiu 4 dependências e o Bun do workflow de publicação; 3 ficaram para
   depois do cooldown do `.npmrc` (D15).
 - Docs: CHANGELOG do coding-agent (Breaking MCP-01 com migração, Changed das dependências, um Fixed por achado),
-  ADR-0046 (D1, D14) e 6 entradas no MEMORY (cooldown do npm, `--approve`, teto de timer do Node, `BUN_BE_BUN`, env do
-  Windows sem caixa e caminho do gerador do install-lock).
+  ADR-0046 (D1, D14) e 8 entradas no MEMORY (cooldown do npm, `--approve`, teto de timer do Node, `BUN_BE_BUN`, env do
+  Windows sem caixa, caminho do gerador do install-lock, regex não literal no semgrep e teste de tempo do chord sob
+  carga).
 - Medidas de desempenho nesta máquina: o regex antigo do extrator HTML levou 857 ms com 40 mil `<nav>` sem
   fechamento (cresce ao quadrado, ~21 s com 200 mil); o varredor novo leva ~17 ms com 200 mil. O `stripAnsi` antigo
   levou ~5,2 s com 100 mil inícios de OSC, o novo menos de 1 ms (D22).
