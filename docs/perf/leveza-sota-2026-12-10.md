@@ -79,8 +79,8 @@ suposições ⚠, vetáveis pelo dono.
 - [ ] 3. status-line: nada sem UI
 - [ ] 4. claude-skills: overrides 1x por passada
 - [ ] 5. Fábricas e session_start pela medição
-- [ ] 6. Binário: receita de produção do Bun
-- [ ] 7. CI: Bun 1.4.5 na publicação
+- [x] 6. Binário: receita de produção do Bun
+- [x] 7. CI: Bun 1.4.5 na publicação
 - [x] 8. Memo do contexto de fronteira se ≥5%
 - [ ] 9. fleet-ui: tick só com linhas
 - [ ] 10. Rodada A/B e lista de aprovação
@@ -240,3 +240,36 @@ Retomada de uma cópia da maior sessão ≤10 MB (9,35 MB, 476 linhas), 20 promp
   (limiar de 5%).
 - 2026-12-09 23:40: os itens por turno achados fora do plano vão para "Achados adiados", com evidência: clone do
   `emitContext` mais hash, spawn do git-checkpoint e timer de GC do Bun.
+- 2026-12-09 23:55: a cota Antigravity acabou para todos os modelos e esforços permitidos (neon, hydrogen e carbon
+  em high, medium e low; volta em 2026-12-10T04:03Z). A regra do dono proíbe subagente Claude. As tarefas 6 e 7 são
+  edições de uma linha e foram feitas na sessão principal (commits 6d2634b89 e 9b0044b0b). As tarefas 3, 4, 5 e 9
+  esperam os workers.
+- 2026-12-09 23:55: na tarefa 6 o ganho e o smoke ficam para a rodada A/B (AC6). A doc do Bun v1.4.5 também descreve
+  `--bytecode-order`, um PGO do layout do bytecode ("cold start went from 1.0s to 0.53s and memory at startup dropped
+  by 40 MB" num CLI grande). Fica fora do plano porque exige gravar um perfil no pipeline de release. Vai como
+  próxima alavanca, com medida local se a rodada A/B tiver folga.
+- 2026-12-10 00:05: desvio de ordem. A preparação da rodada A/B (tarefa 10) começou antes das tarefas 3, 4, 5 e 9,
+  enquanto a cota não volta. Uma worktree destacada em `~/.cache/leveza-ab` (base 2e2649f4e, `npm ci` e
+  `build:offline`) gera os artefatos de cada alavanca: bundle npm sob node e binário Bun pelo `build:binary` do
+  próprio commit. Só `packages/coding-agent` muda entre os commits medidos, e o script de build falha se outro pacote
+  diferir da base. Os dados de modelo do `packages/ai`, gerados e fora do git, vêm da worktree integ (742bf1890),
+  cujo catálogo e `src` são iguais aos da base; a cópia do checkout principal (5845b49b6) quebrou o `tsc`. Nenhuma
+  medida é tomada antes de todas as alavancas estarem prontas, para que a rodada fique intercalada e próxima no
+  tempo.
+- 2026-12-10 00:25: tarefa 6, tamanho (AC6). A receita completa (`--minify --keep-names --sourcemap`, commit
+  6d2634b89) deixou o binário 3,19 MB maior: 169.552.048 B contra 166.365.360 B da base. Variantes sobre o mesmo
+  `dist` (`/tmp/leveza/binvar.sh`; o runtime do Bun 1.4.5 ocupa 107.394.952 B):
+
+  | Flags além de `--compile --bytecode` | Binário (B) | Diferença da base |
+  |---|---|---|
+  | nenhuma (base) | 166.365.360 | 0 |
+  | `--minify` | 155.687.088 | −10,68 MB |
+  | `--minify --keep-names` | 155.691.184 | −10,67 MB |
+  | `--minify --keep-names --sourcemap` | 169.552.048 | +3,19 MB |
+  | `--minify-whitespace --minify-syntax` | 160.270.512 | −6,09 MB |
+  | `--sourcemap` | 181.180.592 | +14,82 MB |
+
+  O sourcemap embutido custa 13,9 MB, mais do que o minify economiza. Decisão: sai `--sourcemap` (commit próprio,
+  rótulo t6b no A/B), e `--keep-names` fica (4 KB) para manter o `.name` de funções e classes. Custo: no binário,
+  linha e coluna dos stack traces apontam para o código minificado, e o log de crash e o bug report herdam isso. Os
+  nomes de função continuam. A base também não tinha sourcemap; o bundle npm não muda.
