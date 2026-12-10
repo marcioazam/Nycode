@@ -26,13 +26,22 @@ export {
 	NOOP_TELEMETRY_METRICS,
 } from "@nycode/telemetry";
 export type {
+	OtlpAnyValue,
+	OtlpKeyValue,
 	OtlpLogRecord,
+	OtlpLogsData,
 	OtlpMetricInput,
+	OtlpMetricsData,
+	OtlpMetricsOptions,
 	OtlpScopeInfo,
 	OtlpSpanEventInput,
 	OtlpSpanInput,
+	OtlpTracesData,
 } from "@nycode/telemetry/render";
 export {
+	encodeOtlpLogs,
+	encodeOtlpMetrics,
+	encodeOtlpTraces,
 	parseOtelHeaders,
 	parseOtelResourceAttributes,
 	toOtlpLogs,

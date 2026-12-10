@@ -165,6 +165,10 @@
           "path": "environment-variables.md"
         },
         {
+          "title": "Observability",
+          "path": "observability.md"
+        },
+        {
           "title": "Keybindings",
           "path": "keybindings.md"
         },

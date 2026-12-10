@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `McpRequestOptions.meta`: extra `params._meta` entries for a request (W3C `traceparent`, say); the client's own keys (`progressToken`, the stateless revision's metadata) win over them
+
 ## [2.1.0] - 2026-12-08
 
 ### Added

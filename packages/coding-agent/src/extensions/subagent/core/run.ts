@@ -28,7 +28,8 @@ import {
 	withStructuredOutputTool,
 	writeForkSession,
 } from "../delegation.ts";
-import { childRunEnv, traceparentEnv, turnKillLimit } from "../env/child-env.ts";
+import { traceparentEnv } from "../../_shared/trace/trace-seams.ts";
+import { childRunEnv, turnKillLimit } from "../env/child-env.ts";
 import { currentFleetDir, fleetChildEnv, stopOrigin } from "../fleet/store.ts";
 import { configuredRuntime, finishExitCode, startTracking, stopNote, toolCallScope } from "../fleet/tracker.ts";
 import { FORK_PREFIX_1H_ENV, FORK_SNAPSHOT_ENV, type ForkSnapshotManifest } from "../fork/fork-snapshot.ts";

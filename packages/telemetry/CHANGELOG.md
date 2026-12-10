@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- `encodeOtlpTraces`, `encodeOtlpMetrics` and `encodeOtlpLogs`: OTLP/HTTP binary (`application/x-protobuf`) encoding of the `toOtlp*` payloads per opentelemetry-proto v1.12.0, without a protobuf dependency
+- `toOtlpMetrics` takes `{ temporality: "delta" | "cumulative" }` (default delta); `OtlpLogRecord.eventName` is written as the LogRecord `eventName`
+
+### Changed
+
+- `toOtlpTraces`, `toOtlpMetrics` and `toOtlpLogs` return typed payloads (`OtlpTracesData`, `OtlpMetricsData`, `OtlpLogsData`) instead of `object`
+
 ## [2.1.0] - 2026-12-08
 
 ### Added

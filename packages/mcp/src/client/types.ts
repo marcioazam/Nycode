@@ -62,6 +62,11 @@ export interface McpRequestOptions {
 	maxItems?: number;
 	onProgress?: (progress: ProgressNotification) => void;
 	onExtensionResult?: McpExtensionResultHandler;
+	/**
+	 * Extra `params._meta` entries for the request (W3C `traceparent`, say). Keys the params already carry in `_meta`
+	 * win, and the client's own keys (`progressToken`, the stateless revision's metadata) are set over both.
+	 */
+	meta?: Readonly<Record<string, unknown>>;
 }
 
 /** An open `subscriptions/listen` stream of a server on the stateless revision. */

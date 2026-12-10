@@ -39,6 +39,7 @@ import { writeOutputFile } from "../../fs/output-files.ts";
 import { VisualLinePreview } from "../../modes/interactive/components/tool-output/visual-truncate.ts";
 import { keyHint } from "../../modes/interactive/components/widgets/keybinding-hints.ts";
 import { neutralizeSystemReminderTags } from "../../text/sanitize-invisible.ts";
+import { remoteTraceparent } from "../_shared/trace/trace-seams.ts";
 import { errorMessage, isRecord } from "../_shared/util/values.ts";
 import { sharedRegistry } from "../run/registry.ts";
 import type { McpExposure } from "./config.ts";
@@ -249,12 +250,15 @@ export function createMcpToolDefinition(options: {
 		namespace: options.namespace,
 		...(annotations ? { annotations } : {}),
 		...createMcpToolRenderers(label),
-		async execute(_toolCallId, params, signal, onUpdate, ctx) {
+		async execute(toolCallId, params, signal, onUpdate, ctx) {
 			const client = await options.getClient();
 			const maxResultSizeChars = readMaxResultSizeChars(tool);
 			const retryOnTransportDrop = Boolean(tool.annotations?.readOnlyHint || tool.annotations?.idempotentHint);
+			// W3C trace context in the reserved `_meta.traceparent` (MCP 2026-07-28), so the server's spans join this call's.
+			const traceparent = remoteTraceparent.get()?.(toolCallId);
 			const callPromise = client.callTool(tool.name, (params ?? {}) as Record<string, unknown>, {
 				...(signal !== undefined ? { signal } : {}),
+				...(traceparent === undefined ? {} : { meta: { traceparent } }),
 				timeoutMs: options.timeoutMs,
 				retryOnTransportDrop,
 				onProgress: (progress) => {

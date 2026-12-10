@@ -10,6 +10,7 @@ import {
 	backgroundShell,
 	getBackgroundShellAdopt,
 } from "../../../extensions/_shared/seams/background-shell.ts";
+import { traceparentEnv } from "../../../extensions/_shared/trace/trace-seams.ts";
 import { writeOutputFile } from "../../../fs/output-files.ts";
 import { wrapSpawnWithMemoryLimit } from "../../../process/cgroup-memory.ts";
 import { waitForChildProcess } from "../../../process/child-process.ts";
@@ -330,6 +331,7 @@ function resolveSpawnContext(
 	spawnHook: BashSpawnHook | undefined,
 	exposeSessionEnvironment: boolean,
 	ctx: ExtensionContext | undefined,
+	toolCallId: string,
 ): BashSpawnContext {
 	const env = { ...getShellEnv() };
 	applySessionEnvDelta(env);
@@ -352,6 +354,8 @@ function resolveSpawnContext(
 		}
 		if (ctx.thinkingLevel) env.NYCODE_REASONING_LEVEL = ctx.thinkingLevel;
 	}
+	// The command's spans (a nested Nycode, any OTel-instrumented tool) nest under this call's `execute_tool` span.
+	Object.assign(env, traceparentEnv(toolCallId));
 	const baseContext: BashSpawnContext = { command, cwd, env };
 	return spawnHook ? spawnHook(baseContext) : baseContext;
 }
@@ -449,7 +453,14 @@ export function createShellToolDefinition(
 						"Background commands are not available in this session. Run the command in the foreground, with a timeout if it may not exit.",
 					);
 				const bgCommand = commandPrefix ? `${commandPrefix}\n${requestedCommand}` : requestedCommand;
-				const bgSpawn = resolveSpawnContext(bgCommand, ctx?.cwd || cwd, spawnHook, exposeSessionEnvironment, ctx);
+				const bgSpawn = resolveSpawnContext(
+					bgCommand,
+					ctx?.cwd || cwd,
+					spawnHook,
+					exposeSessionEnvironment,
+					ctx,
+					toolCallId,
+				);
 				const run = start(bgSpawn.command, bgSpawn.cwd, { shell: shellKind, env: bgSpawn.env });
 				const output = `Command running in background with ID: ${run.id}. Output is being written to: ${run.logPath}. You will be notified when it completes; use task_stop to stop it.`;
 				const structuredContent: BashToolOutput = { output, truncated: false, exit_code: 0, wall_time_seconds: 0 };
@@ -479,6 +490,7 @@ export function createShellToolDefinition(
 				spawnHook,
 				exposeSessionEnvironment,
 				ctx,
+				toolCallId,
 			);
 			const output = new OutputAccumulator({ tempFilePrefix: config.tempFilePrefix });
 			let acceptingOutput = true;

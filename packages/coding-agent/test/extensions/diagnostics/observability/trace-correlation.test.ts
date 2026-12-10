@@ -235,11 +235,12 @@ const detector = (t: ReturnType<typeof cria>) =>
 		.filter((x) => x.source === "detector")
 		.map((x) => [x["error.type"], x.severityNumber, x.body]);
 
-test("diag.jsonl leva trace_id e span_id do span ativo: raiz, turno, tool, chamada de modelo e hook", async () => {
+test("diag.jsonl leva trace_id e span_id do span ativo: turno, tool, chamada de modelo e hook", async () => {
 	const t = cria();
 	t.start();
-	t.ui.notify("antes do agente", "warning"); // sem turno: raiz
+	t.ui.notify("antes do agente", "warning"); // fora de invocação: nenhum span ativo, nenhum id
 	t.h("agent_start", {});
+	const traceId = t.env.TRACEPARENT?.split("-")[1]; // o trace da invocação
 	t.h("turn_start", { turnIndex: 0 });
 	t.ui.notify("no turno", "warning");
 	t.h("tool_execution_start", { toolCallId: "c1", toolName: "bash" });
@@ -267,12 +268,17 @@ test("diag.jsonl leva trace_id e span_id do span ativo: raiz, turno, tool, chama
 	await t.fim();
 	const sp = t.traces();
 	const log = t.log();
-	const traceId = t.env.TRACEPARENT?.split("-")[1];
 	assert.ok(traceId);
-	assert.ok(log.length >= 7 && log.every((l) => l.trace_id === traceId && /^[0-9a-f]{16}$/.test(l.span_id ?? "")));
-	assert.ok(sp.every((s) => s.traceId === traceId));
+	const antes = log.find((l) => l.body === "antes do agente");
+	assert.deepEqual([antes?.trace_id, antes?.span_id], [undefined, undefined]);
+	const naInvocacao = log.filter((l) => l !== antes);
+	assert.ok(
+		naInvocacao.length >= 6 &&
+			naInvocacao.every((l) => l.trace_id === traceId && /^[0-9a-f]{16}$/.test(l.span_id ?? "")),
+	);
+	// session_start e session_shutdown ficam fora da invocação, cada um no seu trace.
+	assert.ok(sp.filter((s) => !s.name.startsWith("session_")).every((s) => s.traceId === traceId));
 	const spanDe = (body: string) => sp.find((s) => s.spanId === log.find((l) => l.body === body)?.span_id)?.name;
-	assert.equal(spanDe("antes do agente"), "nycode");
 	assert.equal(spanDe("no turno"), "turn");
 	assert.equal(spanDe("durante a tool"), "execute_tool bash");
 	assert.equal(spanDe("tool falhou"), "execute_tool bash"); // o erro aponta para a tool que falhou, já fechada
@@ -288,6 +294,33 @@ test("diag.jsonl leva trace_id e span_id do span ativo: raiz, turno, tool, chama
 	);
 });
 
+// Review finding of the 2026-12-10 observability change: a run that fails mid-tool (Agent.handleRunFailure) or a shutdown
+// mid-turn ends the invocation without tool_execution_end or turn_end.
+test("an invocation cut mid-tool closes its turn and tool with the root; the next prompt correlates to its own trace", async () => {
+	const t = cria();
+	t.start();
+	t.h("agent_start", {});
+	const trace1 = t.env.TRACEPARENT?.split("-")[1];
+	t.h("turn_start", { turnIndex: 0 });
+	t.h("turn_start", { turnIndex: 1 }); // the first turn never got turn_end
+	t.h("tool_execution_start", { toolCallId: "cortada", toolName: "bash" });
+	t.h("agent_end", {});
+	t.h("agent_start", {});
+	const trace2 = t.env.TRACEPARENT?.split("-")[1];
+	t.ui.notify("no prompt seguinte", "warning");
+	t.h("agent_end", {});
+	await t.fim();
+	const sp = t.traces();
+	const cortada = sp.find((s) => s.name === "execute_tool bash");
+	assert.ok(trace1 && trace2 && trace1 !== trace2);
+	assert.equal(cortada?.traceId, trace1);
+	assert.deepEqual(cortada?.attributes.find((a) => a.key === "nycode.tool.interrupted")?.value, { boolValue: true });
+	const turnos = sp.filter((s) => s.name === "turn");
+	assert.equal(turnos.length, 2);
+	assert.ok(turnos.every((s) => s.traceId === trace1));
+	assert.equal(t.log().find((l) => l.body === "no prompt seguinte")?.trace_id, trace2);
+});
+
 test("painel: detalhe do registro mostra trace e span; crash de outra execução fica sem ids", async () => {
 	const t = cria();
 	writeFileSync(
@@ -297,10 +330,11 @@ test("painel: detalhe do registro mostra trace e span; crash de outra execução
 		]),
 	);
 	t.start();
+	t.h("agent_start", {});
+	const traceId = t.env.TRACEPARENT?.split("-")[1];
 	t.ui.notify("falha", "error");
 	await t.cmd("diagnostico").handler("", t.ctx);
 	t.painel().handleInput("\r");
-	const traceId = t.env.TRACEPARENT?.split("-")[1];
 	assert.ok(traceId);
 	assert.ok(
 		t
@@ -320,11 +354,17 @@ test("/diagnostico trace: avisa o trace id e os dois arquivos; completa os subco
 	const t = cria({ HOME: "/home/fulano" });
 	t.start();
 	const cmd = t.cmd("diagnostico");
+	const arquivos = `trilha: ${join(t.d, "diag", "traces.jsonl")} · registro: ${join(t.d, "diag", "diag.jsonl")}`;
+	await cmd.handler("trace", t.ctx);
+	assert.equal(t.notices.at(-1)?.[0], `trace nenhum ainda (o próximo prompt abre um) · ${arquivos}`);
+	// Depois de um prompt: o trace dele.
+	t.h("agent_start", {});
+	const traceId = t.env.TRACEPARENT?.split("-")[1];
+	t.h("agent_end", {});
 	await cmd.handler("trace", t.ctx);
 	const notice = t.notices.at(-1);
 	assert.ok(notice);
 	const [msg, tipo] = notice;
-	const traceId = t.env.TRACEPARENT?.split("-")[1];
 	assert.equal(tipo, "info");
 	assert.equal(
 		msg,

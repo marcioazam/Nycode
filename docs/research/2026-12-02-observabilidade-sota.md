@@ -357,3 +357,14 @@ emitem esses eventos até U3 repassar `onRetry`; o teste usa o faux provider cha
 
 Checagens da lane U1/U2: vitest focado `3 passed`/`33 passed`; toda `test/extensions/diagnostics` `14 passed`/`192
 passed`; biome sem correções nos 7 arquivos; `tsc --noEmit -p tsconfig.json` na raiz exit 0.
+
+## Status (2026-12-10)
+
+- U12 feito pela auditoria soteiros de 2026-12-10 (`docs/audits/soteiros-observabilidade-2026-12-10.md`, A4): as
+  chamadas MCP levam `params._meta.traceparent` quando há exportação OTLP de traces, sem opt-in separado.
+- U3 não foi feito, de propósito: o CLI não define `maxRetries` (0 por padrão em `retryProviderRequest`), então o
+  repasse de `onRetry` não teria efeito; as repetições reais são do `AgentSession` (`auto_retry_*`) e aparecem como
+  spans `chat` com erro. Fica para quando algum caminho de produção ligar o retry no provedor.
+- Também vieram da mesma auditoria: um trace por prompt, exportador OTLP com `http/protobuf`, retry, gzip e as
+  variáveis padrão, métricas em segundos com TTFT, `EventName` nos logs, `TRACEPARENT` do span da tool no bash e
+  redação no `/debug`.

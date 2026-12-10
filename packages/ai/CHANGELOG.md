@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Re-exported the typed OTLP/JSON payloads (`OtlpTracesData`, `OtlpMetricsData`, `OtlpLogsData`, `OtlpAnyValue`, `OtlpKeyValue`, `OtlpMetricsOptions`) and the protobuf encoders (`encodeOtlpTraces`, `encodeOtlpMetrics`, `encodeOtlpLogs`) from `@nycode/telemetry/render`
+
 ## [2.1.0] - 2026-12-08
 
 ### Added

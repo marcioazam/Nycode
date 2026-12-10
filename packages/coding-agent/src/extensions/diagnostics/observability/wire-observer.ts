@@ -26,6 +26,8 @@ type UsoLike = {
 	cacheWrite?: unknown;
 	cacheWrite1h?: unknown;
 	cost?: CostLike;
+	/** Milliseconds from the request to the first streamed token (`Usage.firstTokenMs`). */
+	firstTokenMs?: unknown;
 };
 type MensagemLike = {
 	usage?: UsoLike;
@@ -133,6 +135,10 @@ export function criarFio(d: DepsFio): Fio {
 			const cacheWrite1h = typeof u?.cacheWrite1h === "number" ? u.cacheWrite1h : undefined;
 			const cacheWrite5m = cacheWrite !== undefined ? Math.max(0, cacheWrite - (cacheWrite1h ?? 0)) : undefined;
 			const costUsd = typeof u?.cost?.total === "number" && Number.isFinite(u.cost.total) ? u.cost.total : undefined;
+			const ttftMs =
+				typeof u?.firstTokenMs === "number" && Number.isFinite(u.firstTokenMs) && u.firstTokenMs >= 0
+					? u.firstTokenMs
+					: undefined;
 
 			if (inputTokens !== undefined) a["gen_ai.usage.input_tokens"] = inputTokens;
 			if (outputTokens !== undefined) a["gen_ai.usage.output_tokens"] = outputTokens;
@@ -141,6 +147,7 @@ export function criarFio(d: DepsFio): Fio {
 			if (cacheWrite1h !== undefined) a["nycode.usage.cache_creation_1h.input_tokens"] = cacheWrite1h;
 			if (cacheWrite5m !== undefined) a["nycode.usage.cache_creation_5m.input_tokens"] = cacheWrite5m;
 			if (costUsd !== undefined) a["nycode.usage.cost_usd"] = costUsd;
+			if (ttftMs !== undefined) a["nycode.llm.time_to_first_token_ms"] = ttftMs;
 			if (typeof msg?.stopReason === "string") a["gen_ai.response.finish_reasons"] = msg.stopReason;
 			if (typeof msg?.responseId === "string" && msg.responseId) a["gen_ai.response.id"] = msg.responseId;
 			if (typeof msg?.responseModel === "string" && msg.responseModel) {
@@ -155,7 +162,9 @@ export function criarFio(d: DepsFio): Fio {
 						: undefined;
 			const erroRedigido = bruto === undefined ? undefined : redigir(bruto).slice(0, 500);
 			if (bruto !== undefined) a[ERROR_CATEGORY_ATTR] = classifyModelError(bruto);
-			trilha.fechar(id, a, erroRedigido);
+			// Correlation reads the ids of the span itself: the trail's current trace may already be another prompt's.
+			const span = trilha.fechar(id, a, erroRedigido);
+			const ids = span ? { traceId: span.traceId, spanId: span.spanId } : {};
 
 			try {
 				if (metricas) {
@@ -178,7 +187,11 @@ export function criarFio(d: DepsFio): Fio {
 							subagent,
 						});
 					}
-					metricas.histogram("nycode.llm.duration_ms").record(durMs, { provider, model: modelId });
+					metricas.histogram("nycode.llm.duration").record(durMs / 1000, { provider, model: modelId });
+					if (ttftMs !== undefined)
+						metricas
+							.histogram("nycode.llm.time_to_first_token")
+							.record(ttftMs / 1000, { provider, model: modelId });
 					if (bruto !== undefined) {
 						metricas.counter("nycode.api.errors").add(1, {
 							provider,
@@ -209,10 +222,10 @@ export function criarFio(d: DepsFio): Fio {
 						timeMs: endedAt,
 						severityNumber: bruto !== undefined ? 17 : 9,
 						severityText: bruto !== undefined ? "ERROR" : "INFO",
+						eventName: bruto !== undefined ? "nycode.api_error" : "nycode.api_request",
 						body: bruto !== undefined ? "api_error" : "api_request",
 						attributes: logAttrs,
-						traceId: trilha.traceId,
-						spanId: id,
+						...ids,
 					});
 				}
 			} catch {
@@ -223,8 +236,7 @@ export function criarFio(d: DepsFio): Fio {
 				if (bodyCapture) {
 					const reqId = bodyCapture.takeLastRequestId();
 					bodyCapture.recordResponse(reqId, msg ?? (erroRedigido ? { error: erroRedigido } : null), {
-						traceId: trilha.traceId,
-						spanId: id,
+						...ids,
 						provider,
 						model: modelId,
 						usage: u,

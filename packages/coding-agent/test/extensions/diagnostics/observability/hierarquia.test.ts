@@ -1,5 +1,5 @@
-// Hierarquia de trace pai→filho→neto (U4, G2): o pai publica o traceparent do span da tool por toolCallId em
-// Symbol.for("nycode:diag-traceparent"), o subagente passa TRACEPARENT no env do filho e o filho republica o seu.
+// Hierarquia de trace pai→filho→neto (U4, G2): o pai publica o traceparent do span da tool por toolCallId no slot
+// `toolTraceparent`, o subagente passa TRACEPARENT no env do filho e o filho republica o seu.
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,10 +7,13 @@ import { join } from "node:path";
 import { test } from "vitest";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import * as __d_index from "../../../../src/extensions/diagnostics/index.ts";
-import { traceparentEnv } from "../../../../src/extensions/subagent/env/child-env.ts";
+import {
+	remoteTraceparent,
+	toolTraceparent,
+	traceparentEnv,
+} from "../../../../src/extensions/_shared/trace/trace-seams.ts";
 
 const m = __d_index;
-const LOOKUP = Symbol.for("nycode:diag-traceparent");
 
 type OtlpSpan = {
 	traceId: string;
@@ -71,9 +74,9 @@ function cria(env: Record<string, string>) {
 }
 
 const lookup = (): Lookup => {
-	const fn = (globalThis as Record<symbol, unknown>)[LOOKUP];
-	assert.equal(typeof fn, "function", "esperava lookup publicado");
-	return fn as Lookup;
+	const fn = toolTraceparent.get();
+	assert.ok(fn, "esperava lookup publicado");
+	return fn;
 };
 
 test("span raiz do filho tem parentSpanId = span execute_tool subagent do pai; o filho republica o seu", async () => {
@@ -96,9 +99,10 @@ test("span raiz do filho tem parentSpanId = span execute_tool subagent do pai; o
 	assert.deepEqual(traceparentEnv("inexistente"), {});
 	assert.deepEqual(traceparentEnv(undefined), {});
 
-	// O filho monta com TRACEPARENT do pai e o seu span raiz aninha sob o span da tool.
+	// O filho monta com TRACEPARENT do pai e a raiz da sua invocação aninha sob o span da tool.
 	const filho = cria({ NYCODE_SUBAGENT: "1", TRACEPARENT: tpPai });
 	filho.start();
+	filho.h("agent_start", {});
 	filho.h("tool_execution_start", { toolCallId: "t2", toolName: "subagent" });
 
 	// O filho republica o lookup com os próprios spans (neto aninha sob a tool do filho).
@@ -118,13 +122,38 @@ test("span raiz do filho tem parentSpanId = span execute_tool subagent do pai; o
 	// Neto: um processo montado com o traceparent do filho aninha sob o span de tool do filho.
 	const neto = cria({ NYCODE_SUBAGENT: "1", TRACEPARENT: tpFilho });
 	neto.start();
-	await neto.fim();
+	neto.h("agent_start", {});
+	await neto.fim(); // o encerramento fecha a invocação em curso
 
-	const raizFilho = filho.traces().find((s) => s.name === "nycode");
-	assert.ok(raizFilho, "span raiz exportado pelo filho");
+	const raizFilho = filho.traces().find((s) => s.name === "invoke_agent nycode");
+	assert.ok(raizFilho, "raiz da invocação exportada pelo filho");
 	assert.equal(raizFilho.parentSpanId, spanToolPai);
 	assert.equal(raizFilho.traceId, mtp[1]);
-	const raizNeto = neto.traces().find((s) => s.name === "nycode");
-	assert.ok(raizNeto, "span raiz exportado pelo neto");
+	const raizNeto = neto.traces().find((s) => s.name === "invoke_agent nycode");
+	assert.ok(raizNeto, "raiz da invocação exportada pelo neto");
 	assert.equal(raizNeto.parentSpanId, spanToolFilho);
+});
+
+test("A4: o traceparent para servidores remotos (MCP) só sai com exportação OTLP de traces", async () => {
+	const local = cria({});
+	local.start();
+	local.h("agent_start", {});
+	local.h("tool_execution_start", { toolCallId: "m1", toolName: "mcp__srv__look" });
+	assert.ok(toolTraceparent.get()?.("m1"), "processos filhos recebem o traceparent mesmo sem coletor");
+	assert.equal(remoteTraceparent.get()?.("m1"), undefined);
+	await local.fim();
+
+	// Porta sem coletor e orçamento curto: o envio do encerramento falha logo, sem segurar o teste.
+	const exportando = cria({
+		OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://127.0.0.1:9/v1/traces",
+		OTEL_EXPORTER_OTLP_TIMEOUT: "50",
+	});
+	exportando.start();
+	exportando.h("agent_start", {});
+	exportando.h("tool_execution_start", { toolCallId: "m2", toolName: "mcp__srv__look" });
+	const tp = remoteTraceparent.get()?.("m2");
+	assert.match(tp ?? "", /^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
+	assert.equal(tp, toolTraceparent.get()?.("m2"));
+	assert.equal(remoteTraceparent.get()?.("desconhecida"), undefined);
+	await exportando.fim();
 });
