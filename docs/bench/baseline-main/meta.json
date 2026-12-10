@@ -20,5 +20,23 @@
       "memory": "limit"
     }
   },
-  "cost_usd": 12.7523
+  "cost_usd": 12.7523,
+  "tasks_updated": {
+    "s1/out-diagnose-crossfile": {
+      "pr": 588,
+      "git_sha": "95e310140a7ce8350bb1a65d93eae1a32ca3cb3a"
+    },
+    "s1/out-negative-trap": {
+      "pr": 588,
+      "git_sha": "95e310140a7ce8350bb1a65d93eae1a32ca3cb3a"
+    },
+    "s1/out-review-adjacent": {
+      "pr": 588,
+      "git_sha": "95e310140a7ce8350bb1a65d93eae1a32ca3cb3a"
+    },
+    "s1/out-review-uncommitted": {
+      "pr": 588,
+      "git_sha": "95e310140a7ce8350bb1a65d93eae1a32ca3cb3a"
+    }
+  }
 }
