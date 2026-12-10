@@ -32,8 +32,11 @@ que valem para o código estão copiadas no Log de decisões e os critérios de 
 - [x] 15. Revisão de código e correções
 - [x] 16. E2E com collector OTel real e stubs
 - [x] 17. Gate único, prova vermelha e commit
-- [ ] 18. Abrir PR via git-delivery, sem merge
+- [x] 18. Abrir PR via git-delivery, sem merge
 - [ ] 19. Captura no IA-Brain e plan-reviewer por último
+
+A tarefa 19 termina depois do commit deste registro: a captura no IA-Brain, a memória do projeto e a passada final do
+`plan-reviewer`, cujo veredito vem no relatório final (depois dele nenhuma ferramenta roda).
 
 ## Achados
 
@@ -408,6 +411,15 @@ consulta a cada 30 s, até 45 minutos). Começou na hora, com load 11,6, 12,8 e 
   build, check, `./test.sh` (rodada 4), mcp-conformance, `local.sh` com o `run-static.sh` (rodada 3), cobertura TS do
   diff (97%), estrutura sem achado novo, `affects` (`functional`, só relato) e released-changelogs. O git-deliver roda
   o `local.sh` e o `affects` de novo no head enviado.
+
+### PR (tarefa 18)
+
+O subagente `git-delivery` rodou o `git-deliver ship` com `--no-merge` e abriu o PR #576
+(<https://github.com/marcioazam/Nycode/pull/576>), OPEN, não draft, base `main`, no head `b2c43c2b9`. A prova do gate
+desse head (`proof-b2c43c2b9….json`) tem `local-ci` exit 0 em 368,8 s (ci-static 195 s, ci-security 174 s) e `affects`
+exit 0 (`functional`), com a árvore limpa; o corpo do PR é o arquivo preparado (gate, `run-static.sh`, E2E, provas
+vermelhas, A1 a A5, scorecard, sobreposições e riscos). Sem merge, sem rodada de bench-pr e sem waiver (D5); a CI remota
+não foi aguardada.
 
 ## Scorecard
 
