@@ -28,7 +28,7 @@ dependem da palavra do dono.
 - [x] 11. E2E Docker sem custo
 - [x] 12. Revisão de código e segurança do diff
 - [x] 13. Commits e gate único
-- [ ] 14. Revisão do plano executado
+- [x] 14. Revisão do plano executado
 - [ ] 15. PR sem merge, memória e vault
 
 ## Glossário
@@ -355,6 +355,18 @@ Cobertura das linhas alteradas:
 - Os arquivos de teste e o `Dockerfile` não entram na conta.
 
 Os 2 fatos da tarefa 13 em Surpresas foram também para o `docs/MEMORY.md`, entre as linhas 160 e 161, longe dos trechos que o #556 muda nesse arquivo.
+
+### Tarefa 14 (revisão na head `22a0bb635`)
+
+- Antes da revisão, o `local.sh` e o `affects` rodaram de novo na head `22a0bb635`, que só acrescenta este registro e o `docs/MEMORY.md`.
+  - `local.sh`: 0 em 263 s, com `ci-static`, `ci-security` e `instruction-budget` ok.
+  - `affects`: 0, `functional`, com a mesma única linha `F`.
+- O `plan-reviewer` rodou em contexto novo (`antigravity-acp2/gemini-4-neon`, esforço high). Recebeu o plano, este registro, o diff `2e2649f4e...HEAD`, os logs do gate e os do E2E. A primeira resposta veio sem a linha de veredito. Retomada, a mesma rodada fechou com `PLAN_REVIEW: complete`.
+- O relatório confere as tarefas 1 a 13, os 17 ACs, os 8 desvios e as restrições duras, e não traz achado.
+  - Na head, rodou de novo os 3 arquivos de teste alterados, com 26 de 26 passando, e o `check-refs.py`, que saiu 0.
+  - Julgou válida a medição por `NODE_V8_COVERAGE` e `--configLoader native`: cada arquivo executável alterado cobre todas as linhas alteradas.
+  - Não achou test gaming nos 3 arquivos de teste.
+- O `git merge-tree` contra a head de cada PR aberta em 2026-12-09 não deu conflito. Além do #556, o #561 mexe em `vitest.base.ts`, e o #558, o #559, o #565, o #566 e o #569 mexem em `docs/MEMORY.md`.
 
 ## Surpresas
 
