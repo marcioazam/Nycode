@@ -516,7 +516,8 @@ def run_sota(
                 if not line.strip():
                     continue
                 r = json.loads(line)
-                # A paid task failure (agent timeout) is a result; only infra errors are retried.
+                # A paid task failure (agent timeout with cost) is a result; infra errors and unpaid failures
+                # (runners.is_infra: no cost_usd) are retried.
                 if not runners.is_infra(r):
                     key = (str(r["task_id"]), int(r["rep"]))
                     if key not in skip_keys[arm] and key in target_set:

@@ -167,3 +167,12 @@ def test_bundle_allows_example_sessions_dir_but_refuses_a_real_sessions_dir(
     (docs_sessions / "s.jsonl").write_text("{}")
     r = _bundle(repo, stage, tmp_path / "c.tgz")
     assert r.returncode == 1 and "BUNDLE ASSERT FAILED" in r.stderr
+
+
+def test_bundle_refuses_credentials_inside_examples(tmp_path: Path) -> None:
+    repo, stage = _fixture(tmp_path)
+    ex = repo / "packages/coding-agent/examples/extensions/demo"
+    ex.mkdir(parents=True)
+    (ex / "auth.json").write_text("{}")
+    r = _bundle(repo, stage, tmp_path / "b.tgz")
+    assert r.returncode == 1 and "examples/extensions/demo/auth.json" in r.stderr

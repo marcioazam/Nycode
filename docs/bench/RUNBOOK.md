@@ -41,6 +41,7 @@ Pré-requisitos no PATH: `gh` autenticado como o dono do repositório, `git`, `j
 | `BENCH_PR_BUDGET` | não | teto em US$ da rodada de PR (default 12) |
 
 O token OAuth da conta de benchmark só é renovado entre braços, nunca durante um braço: a renovação revoga o token que os contêineres em execução copiaram (2026-11-16: 5 execuções do braço Claude Code com 401 "OAuth token revoked").
+Exceção (2026-12-09, PR #558): quando faltam menos de 30 min, `bench_oauth_token` chama `claude -p` (modelo `BENCH_OAUTH_REFRESH_MODEL`, padrão `claude-haiku-5-5`, sob uma trava para chamadas paralelas) para o Claude Code renovar o token e espera até `BENCH_OAUTH_WAIT_S` segundos (padrão 2400) ou 40 tentativas. Essa renovação pode revogar o token de execuções em andamento, que já iam expirar em menos de 30 min; sem ela a rodada caía inteira.
 Braços Nycode podem rodar em paralelo: cada rodada grava o próprio pacote em `<out>/nycode-bundle.tgz`.
 
 Modo chave de API (opcional, todos os braços): `BENCH_API_KEY_FILE=<arquivo com a chave>` cobra o crédito de API em vez do plano e dispensa `BENCH_CC_CREDENTIALS`.

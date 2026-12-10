@@ -23,7 +23,7 @@ def _creds(path: Path, ttl_s: int, token: str) -> None:
     )
 
 
-def _run(tmp: Path, creds: Path) -> subprocess.CompletedProcess[str]:
+def _run(tmp: Path, creds: Path, wait_s: str = "") -> subprocess.CompletedProcess[str]:
     bindir = tmp / "bin"
     bindir.mkdir(exist_ok=True)
     script(bindir / "sleep", 'echo "$1" >>"$STUB_LOG"\n')
@@ -39,6 +39,8 @@ def _run(tmp: Path, creds: Path) -> subprocess.CompletedProcess[str]:
         "STUB_LOG": str(tmp / "log"),
         "REFRESHED": str(tmp / "fresh.json"),
     }
+    if wait_s:
+        env["BENCH_OAUTH_WAIT_S"] = wait_s
     return subprocess.run(
         ["bash", "-c", f'. "{SH}"; bench_oauth_token'],
         env=env,
@@ -73,3 +75,13 @@ def test_never_refreshed_token_fails_after_40_attempts(tmp_path: Path) -> None:
     r = _run(tmp_path, creds)
     assert r.returncode != 0 and "expires in <30 min" in r.stderr
     assert (tmp_path / "log").read_text().split().count("claude") == 40
+
+
+def test_wait_is_capped_by_wall_clock_and_announced(tmp_path: Path) -> None:
+    creds = tmp_path / "c.json"
+    _creds(creds, 600, "tok-old")
+    _creds(tmp_path / "fresh.json", 600, "tok-old")
+    r = _run(tmp_path, creds, wait_s="0")
+    assert r.returncode != 0 and "expires in <30 min" in r.stderr
+    assert "waiting for Claude Code to refresh" in r.stderr
+    assert not (tmp_path / "log").exists()  # past the deadline: no refresh call

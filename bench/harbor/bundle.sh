@@ -51,8 +51,12 @@ tar --sort=name -czf "$TMP_OUT" -C "$STAGE" .nycode/agent .local/lib/nycode
 
 # Assert: no credential-looking path inside, and the launcher is there.
 list=$(tar -tzf "$TMP_OUT")
-# examples/ is tracked source (examples/extensions/sessions/ is example code, not session data).
-bad=$(printf '%s\n' "$list" | grep -v '^\.local/lib/nycode/examples/' | grep -E '(^|/)(auth\.json|models\.json|mcp-auth\.json|trust\.json|credentials\.json|\.credentials\.json|secrets\.env|id_rsa|id_ed25519)[^/]*$|(^|/)\.ssh(/|$)|(^|/)\.env|\.bak|(^|/)(sessions|__pycache__)(/|$)' || true)
+# Credential-shaped paths are refused everywhere; a sessions/ or __pycache__/ directory only outside examples/,
+# which is tracked source (examples/extensions/sessions/ is example code, not session data).
+bad=$(
+  printf '%s\n' "$list" | grep -E '(^|/)(auth\.json|models\.json|mcp-auth\.json|trust\.json|credentials\.json|\.credentials\.json|secrets\.env|id_rsa|id_ed25519)[^/]*$|(^|/)\.ssh(/|$)|(^|/)\.env|\.bak' || true
+  printf '%s\n' "$list" | grep -v '^\.local/lib/nycode/examples/' | grep -E '(^|/)(sessions|__pycache__)(/|$)' || true
+)
 if [ -n "$bad" ]; then
   echo "BUNDLE ASSERT FAILED: forbidden paths inside $OUT:" >&2
   printf '%s\n' "$bad" | head -20 >&2
