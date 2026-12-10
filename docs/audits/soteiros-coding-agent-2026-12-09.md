@@ -210,6 +210,13 @@ da auditoria, então nenhuma âncora de linha mudou).
   progresso. O passo `pytest + coverage` do `run-static.sh` solto achou o `coverage` do uv sem pytest, a causa de
   ambiente já vista no #566. Os dois textos foram reescritos, o passo estático do gate passou a ser
   `scripts/ci/local.sh` (venv com pacotes fixados) e o gate inteiro roda de novo no head novo.
+- D29 (execução, tarefa 35): o segundo gate, no head `aa5c69986`, deu verde em tudo menos o `ci-security` do
+  `local.sh`: o semgrep (`detect-non-literal-regexp`, <https://sg.run/gr65>) acusou o `new RegExp` montado de string
+  no scanner da tarefa 13 (`src/core/web/extract.ts`). A correção (`dafc13a36`) usa só literais, sem `nosemgrep`: a
+  regex de abertura é um literal passado em cada chamada, e uma regex de fechamento genérica compara o nome da tag em
+  código. Provas: a versão anterior e a nova dão os mesmos blocos em 200 mil casos aleatórios, os testes de web
+  passam (9 arquivos, 69 testes) e o semgrep com a mesma imagem e as mesmas configs acha 3 pontos na versão anterior
+  e 0 na nova. O gate inteiro roda de novo no head novo.
 - Suposições do plano: A1 (~95%) o `await isProjectApproved(ctx)` no `session_start` só espera o prompt, porque os
   handlers são aguardados; A2 (~95%) undici 8.14.1 não exige mudança de código; A3 (~85%) `BUN_BE_BUN=1` faz o binário
   compilado rodar `-e` (validada na tarefa 3); A4 (~92%) vscode-jsonrpc 10 só muda o caminho de import; A5 (~70%) a cota
@@ -220,7 +227,7 @@ da auditoria, então nenhuma âncora de linha mudou).
 
 Vermelho/verde observado nas 28 tarefas de código, todos na asserção esperada (tarefa 33, D24; detalhe no ledger), e
 nas correções R1a e R1b da revisão (tarefa 34, D26). O ledger dá o commit local de cada achado (tarefa 35): 7
-commits de código por módulo e 1 de docs.
+commits de código por módulo, 1 da correção do gate (D29) e os de docs.
 
 - Entraram no código 31 achados em 28 tarefas (4-31): MCP-01 (crítico), 14 altos e o resto médio ou baixo, cada um
   com teste novo ou estendido. A tarefa 2 subiu 4 dependências e o Bun do workflow de publicação; 3 ficaram para
@@ -332,7 +339,7 @@ Vermelho/verde das tarefas 33 e 34; commit da tarefa 35 (checkpoint local por m�
 | L13-03 | 10 | `src/extensions/plan-mode/policy/bash-allowlist.ts:175` | `test/extensions/plan-mode/plan-hardening.test.ts` | vermelho: `isSafeCommand` aceita `uniq -` e `uniq --`; verde | `c16b82eab` |
 | L1-03 | 11 | `src/core/permissions/guard/rules/edit.ts:155,163` | `test/core/permissions/guard/rules/edit.test.ts` | vermelho: no darwin `.ENV` não gera achado (`[]`); verde | `a7043f8f2` |
 | L10-01/02 | 12 | `src/core/export-html/scripts/02-filters-and-format.js:186`, `03-rendering.js:390` | `test/core/export-html/xss.test.ts` | vermelho: `' javascript:alert(1)'` não é null e `<img` cru no HTML; verde | `a7043f8f2` |
-| L4-02 | 13 | `src/core/web/extract.ts:63` | `test/core/web/hardening.test.ts` | vermelho: 20,6 s com 200 mil `<nav>` (teto 5 s); verde | `a7043f8f2` |
+| L4-02 | 13 | `src/core/web/extract.ts:63` | `test/core/web/hardening.test.ts` | vermelho: 20,6 s com 200 mil `<nav>` (teto 5 s); verde | `a7043f8f2`, `dafc13a36` |
 | L6-02 | 14 | `src/extensions/web/index.ts:501` | `test/extensions/web/web-fetch-guards.test.ts` | vermelho: devolve a página do cache em vez de recusar; verde | `c16b82eab` |
 | L7-01 | 15 | `src/extensions/claude-hooks/runners.ts:447` | `test/extensions/claude-hooks/http-hook-cap.test.ts` | vermelho: o servidor B recebe 1 requisição; verde | `c16b82eab` |
 | L3-01 | 16 | `src/core/background-sessions/store.ts:266` | `test/core/background-sessions/hardening.test.ts` | vermelho: o release apaga o lock do foreground; verde | `76cf454e0` |

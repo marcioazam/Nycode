@@ -198,3 +198,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `scripts/package-artifacts/generate-coding-agent-install-lock.mjs` (`npm run install-lock:coding-agent`, e
   `check:install-lock:coding-agent` no `npm run check`). Docs antigos citam
   `scripts/generate-coding-agent-install-lock.mjs`, que não existe mais. Evidência: `package.json:27,50`.
+- 2026-12-09 ci: o semgrep do `ci-security` (`p/default`, só achados novos desde a base) falha em todo `new RegExp`
+  montado de template ou variável (`detect-non-literal-regexp`), mesmo com entrada fixa, e o `npm run check` e os
+  testes não pegam. Regex de lista fixa vai como literal; quando ela precisa ser dinâmica, `nosemgrep` com o motivo,
+  como em `packages/tui/src/editor/completion/autocomplete-triggers.ts:22`. Evidência:
+  `docs/audits/soteiros-coding-agent-2026-12-09.md`, D29.
