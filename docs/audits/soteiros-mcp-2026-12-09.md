@@ -205,6 +205,7 @@ Tudo rodou no worktree, sobre commits, na sessão principal: o plano previa o `g
   - O teste do AC1 esperava 200 ms, e o AC1 e os Números fixos do plano dizem 300 ms. O teste passou a esperar 300 ms. Com isso, deu verde no head (2 de 2 no arquivo) e vermelho com o corte do F-B tirado do `sleep()` (`expected 252 to be 1`). O fonte foi restaurado e conferido por hash, e o Biome não corrigiu nada.
   - O corpo do PR não dizia que as lanes de auditoria e a revisão P7 do plano não rodaram no Gemini por cota (D4). A linha entrou em "Not in this PR".
 - O commit seguinte muda só esse teste e este registro. O gate do `git-deliver` conferiu que nada mais mudou desde o `ad8a6fb9a` e rodou o arquivo de teste, o Biome nele, o markdownlint, o `check-leaks.sh --staged` e o `doces.py`.
+- O plan-gate da sessão exige o gate completo depois da última edição, então o head do PR que traz esta linha passa de novo por todos os checks do gate final, agora pelo `gate-runner` (Gemini), antes da última revisão do plano. Os números dessa rodada ficam na seção Verification do PR #568.
 - ripple-hunt sobre o diff: os achados no coding-agent foram corrigidos (D6), e não há marcador de conflito.
 - markdownlint (`markdownlint-cli2` com `scripts/ci/markdownlint.jsonc`) neste registro, no README do mcp e em `packages/coding-agent/docs/mcp.md`: exit 0.
 
@@ -283,7 +284,7 @@ Tudo rodou no worktree, sobre commits, na sessão principal: o plano previa o `g
 | AC14 e AC15, PKCE | atendidos | `pkce.test.ts` e a mutação de `flow.ts:206-211` |
 | AC16, README | atendido | o `rg` do AC16 não acha nada; o README cita `@nycode/schema`, a superfície real e `maxTotalTimeoutMs` |
 | AC17, registro e CHANGELOG | atendido | este registro e o `[Unreleased]` do mcp e do coding-agent, no PR #568 |
-| AC18, gate | atendido, com ressalvas | gate final no `ad8a6fb9a`: `npm run check`, `./test.sh` e `local.sh` com exit 0; cobertura do diff de 100% das linhas (63 de 63) e de 97% dos braços de ramo (65 de 67). O `structure.py` dá exit 1 só por saída de build e por 13 achados antigos fora dos diretórios tocados, e o `structure_changed.py` do repositório dá exit 0. O commit seguinte muda só este registro |
+| AC18, gate | atendido, com ressalvas | gate final no `ad8a6fb9a`: `npm run check`, `./test.sh` e `local.sh` com exit 0; cobertura do diff de 100% das linhas (63 de 63) e de 97% dos braços de ramo (65 de 67). O `structure.py` dá exit 1 só por saída de build e por 13 achados antigos fora dos diretórios tocados, e o `structure_changed.py` do repositório dá exit 0. Depois dele, os commits mudam só este registro e a espera do teste do AC1, e o gate completo roda de novo no head do PR (Verificação) |
 
 - Scorecard soteiros do `packages/mcp` depois das mudanças:
 
