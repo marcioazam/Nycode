@@ -245,6 +245,21 @@ describe("nycode-messages connection release", () => {
 
 // Wire-event shape hardening: every known event type is checked where the JSON enters, so a malformed event ends the
 // stream with an error that names it instead of leaking a wrong-typed value into the message.
+describe("nycode-messages error event with unusable usage", () => {
+	it.each([
+		["an empty usage", {}],
+		["a usage without cost", { ...usage, cost: undefined }],
+	])("keeps the gateway errorMessage with %s", async (_name, badUsage) => {
+		const message = await run(
+			respond(sse([{ type: "error", reason: "error", usage: badUsage, errorMessage: "gateway overloaded" }])),
+		);
+
+		expect(message.stopReason).toBe("error");
+		expect(message.errorMessage).toBe("gateway overloaded");
+		expect(message.usage.totalTokens).toBe(0);
+	});
+});
+
 describe("nycode-messages wire event shape", () => {
 	const textStart = { type: "text_start", contentIndex: 0 };
 	const toolStart = { type: "toolcall_start", contentIndex: 0, id: "call_1", toolName: "read" };
