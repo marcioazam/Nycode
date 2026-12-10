@@ -1,10 +1,11 @@
 import type { SpanAttributes, StoredSpan } from "./index.ts";
 
-// C0 and C1 control characters and DEL: a stored id, name or message may come from another process (a carrier), so
-// none reaches a terminal or a viewer raw.
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
+// C0 and C1 control characters, DEL, the bidi controls (Unicode Bidi_Control, which reorder text: CVE-2021-42574) and
+// the line and paragraph separators: a stored id, name or message may come from another process (a carrier), so none
+// reaches a terminal or a viewer raw.
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g;
 
-/** `text` with every control character written as a `\uXXXX` escape. */
+/** `text` with every character `CONTROL` matches written as a `\uXXXX` escape. */
 function escaped(text: string): string {
 	return text.replace(CONTROL, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
@@ -14,7 +15,10 @@ function microseconds(ms: number): number {
 	return Math.round(ms * 1000) / 1000;
 }
 
-/** Defined attributes as ` key=<JSON value>`. JSON escapes C0 only, so DEL and C1 in a value are escaped after it. */
+/**
+ * Defined attributes as ` key=<JSON value>`. JSON escapes C0 only, so DEL, C1, bidi controls and the line and
+ * paragraph separators in a value are escaped after it.
+ */
 function formatAttributes(attributes: Readonly<SpanAttributes> = {}): string {
 	return Object.entries(attributes)
 		.filter(([, value]) => value !== undefined)
@@ -24,8 +28,9 @@ function formatAttributes(attributes: Readonly<SpanAttributes> = {}): string {
 
 /**
  * Render stored spans as a chronological forest, treating absent parents as roots (and the spans of a parent cycle,
- * which has none, from its earliest span). Lengths of time are milliseconds to the microsecond. Control characters in
- * ids, names, attribute keys and values and error messages are escaped.
+ * which has none, from its earliest span). Lengths of time are milliseconds to the microsecond. Control characters,
+ * bidi controls and the line and paragraph separators in ids, names, attribute keys and values and error messages
+ * are escaped.
  */
 export function renderTrace(spans: readonly StoredSpan[]): string {
 	const byId = new Map(spans.map((span) => [span.id, span]));

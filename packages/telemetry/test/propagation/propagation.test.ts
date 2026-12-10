@@ -21,7 +21,9 @@ describe("propagation and links", () => {
 		const output = execFileSync(
 			process.execPath,
 			[fileURLToPath(new URL("./propagation-worker.ts", import.meta.url)), JSON.stringify(carrier)],
-			{ encoding: "utf8" },
+			// Bounded so a hung child fails the test instead of blocking the run; vitest already fails a test past
+			// its 5 s timeout.
+			{ encoding: "utf8", timeout: 10_000 },
 		);
 		const recorded = JSON.parse(output) as RecordedTelemetrySpan[];
 		expect(recorded).toHaveLength(1);

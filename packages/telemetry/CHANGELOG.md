@@ -5,6 +5,11 @@
 ### Breaking Changes
 
 - Removed 8 types from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
+- `toOtlpTraces` writes a span without `status` as Unset (`code: 0`), the OTLP default, instead of Ok (`code: 1`); pass `status: { code: 1 }` to keep Ok
+
+### Fixed
+
+- `renderTrace` escapes bidi controls (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) and the line and paragraph separators (U+2028, U+2029) as `\uXXXX`, so text from another process cannot reorder or split a rendered line
 
 ## [2.1.0] - 2026-12-08
 
