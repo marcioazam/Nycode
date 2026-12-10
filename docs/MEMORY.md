@@ -173,3 +173,28 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   de novembro, com todas as rodadas dos braços de referência. Só sobra o que está no git (`docs/bench/**/runs.jsonl`,
   sem transcrições). Toda rodada de referência nova versiona o `runs.jsonl` em `docs/bench/`. Evidência: RUNBOOK,
   parágrafo depois de "Referências guardadas".
+- 2026-12-09 deps: o `.npmrc` tem `min-release-age=2` (exceto `@earendil-works/*`): o npm só instala versão publicada
+  há mais de 2 dias, e pedir uma mais nova falha com `ETARGET` ("No matching version found") mesmo com ela no
+  registro. Um bump de dependência espera esse prazo. Evidência: `.npmrc:2-3`;
+  `docs/audits/soteiros-coding-agent-2026-12-09.md`, D15.
+- 2026-12-09 confiança: `--approve`/`-a` só põe `projectTrustOverride` e não grava decisão. Num projeto com forma
+  Claude (`.claude/`, `.mcp.json`) que `hasTrustRequiringProjectResources` não vê, `isProjectApproved` ainda exige
+  decisão salva ou o prompt, e sem UI nega: `nycode -p --approve` não liga hooks, comandos, regras nem servidores
+  MCP desse projeto (ADR-0046). Evidência: em `packages/coding-agent/src/`, `cli/args/args.ts:437-438` e
+  `extensions/_shared/project/project-approval.ts:160-172`.
+- 2026-12-09 runtime: `setTimeout` com atraso acima de 2147483647 ms (cerca de 24,8 dias) dispara depois de 1 ms,
+  com `TimeoutOverflowWarning`. Timer calculado de uma data vinda de fora (header de reset, expiração) precisa de
+  teto. Evidência: <https://nodejs.org/api/timers.html#settimeoutcallback-delay-args>;
+  `packages/coding-agent/src/extensions/status-line/index.ts:431-432`.
+- 2026-12-09 binário: no binário Bun compilado, `process.execPath` é o próprio Nycode, e `process.execPath -e <script>`
+  roda o entrypoint dele (lá `-e` é `--extension`) em vez de avaliar o script. Filho que precisa do runtime JS vai com
+  `BUN_BE_BUN=1` na env quando `isBunBinary`; o Node ignora a variável. Evidência: spike com Bun 1.4.5 em
+  `docs/audits/soteiros-coding-agent-2026-12-09.md`, D16; `packages/coding-agent/src/fs/safe-file-io.ts:180`.
+- 2026-12-09 env: no Windows o nome de variável de ambiente não tem caixa (`Path`, `PATH` e `path` são a mesma), e o
+  `process.env` do Node segue o SO. Lista de bloqueio de nomes de env compara sem caixa, ou `node_options` passa onde
+  `NODE_OPTIONS` cai. Evidência: <https://nodejs.org/api/process.html#processenv>;
+  `packages/coding-agent/src/extensions/env-settings/index.ts:221` (`isRepoHostileEnvKey`).
+- 2026-12-09 install-lock: o gerador de `packages/coding-agent/install-lock/` é
+  `scripts/package-artifacts/generate-coding-agent-install-lock.mjs` (`npm run install-lock:coding-agent`, e
+  `check:install-lock:coding-agent` no `npm run check`). Docs antigos citam
+  `scripts/generate-coding-agent-install-lock.mjs`, que não existe mais. Evidência: `package.json:27,50`.
