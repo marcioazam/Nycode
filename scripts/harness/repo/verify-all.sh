@@ -75,6 +75,8 @@ fast() {
     return
   fi
   # shortcut: native Biome binary only (biome-check.mjs's WASM fallback is for Termux); pr runs the full check.
+  # shortcut: Biome reads each file from disk, so a partly staged file is checked as on disk, not as committed (CI's
+  # check catches the rest); check `git checkout-index` copies if partial staging becomes common.
   step biome node_modules/.bin/biome check --error-on-warnings --no-errors-on-unmatched -- "${code[@]}"
 }
 

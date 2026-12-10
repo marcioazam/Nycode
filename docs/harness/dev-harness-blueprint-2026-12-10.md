@@ -88,7 +88,8 @@ obrigatórios, qualquer mudança em `packages/`.
 - Modo `check` acrescentado ao script: lê a cadeia `check` do `package.json` e roda sem o `--write`; se a cadeia
   deixar de começar pelo passo do Biome, falha em vez de adivinhar.
 - `fast` usa o binário nativo do Biome (o fallback WASM do `biome-check.mjs` é para Termux); o `pr` roda o check
-  completo. Atalho anotado no código.
+  completo. O Biome lê o arquivo do disco, então um arquivo staged só em parte é conferido como está no disco, não
+  como vai no commit; o check do CI pega o que escapar. Os dois atalhos estão anotados no código.
 - Ponte `CLAUDE.md` não criada: ADR-0021 (Claude Code vanilla, sem `.claude/`). Reverter isso pede uma ADR nova.
 - `AGENTS.md`: Changelog e Dependências foram para `CONTRIBUTING.md` (seções `#changelog` e
   `#dependencies-and-install-security`); regras de revisão de PR, issues, comentários e fechamento por commit foram
@@ -97,6 +98,21 @@ obrigatórios, qualquer mudança em `packages/`.
 - Testes: `scripts/harness/repo/test_verify_all.py` (12 casos, repositório git descartável com stubs) e
   `scripts/checks/git-hooks.test.mjs` (renomeado de `pre-commit-stdin.test.mjs`; 3 casos com os hooks reais,
   incluindo stdin do `git lfs pre-push` e parada antes do LFS quando o verify falha).
+- Desvios da tarefa 1 em relação ao plano, por desenho:
+  - O teste é `scripts/harness/repo/test_verify_all.py` (pytest), não `scripts/verify-all.test.mjs`: fica ao lado do
+    script, no padrão do `test_git_guard.py`, e o pytest do `ci-static` roda essa pasta. O `test:scripts` só acha
+    `scripts/*/*.test.mjs` (um nível), então um `.test.mjs` ali nunca rodaria.
+  - Sem a flag `--print`: o teste roda o script de verdade num repositório descartável, com stubs que registram cada
+    chamada, e prova ordem, parada no primeiro erro e árvore intacta, o que uma lista impressa não provaria; o script
+    não ganha código só para teste. O caso do arquivo mal formatado roda no repositório real (AC5 em Evidência),
+    porque o Biome de verdade precisa do `node_modules` e do `biome.json` dele.
+  - O `fast` lê só o índice. Fora do hook, sem nada staged, os passos de arquivo saem como `skipped`: o que já está
+    commitado (`BASE...HEAD`) é entrada do `pr`, que roda o check inteiro e os gates do `local.sh` sobre o diff, e
+    repetir lockfile, vazamento e Biome ali duplicaria o `pr`.
+  - Passo sem entrada não roda e aparece como `skipped (motivo)`, nunca `passed` (AC1, `CI-04`).
+  - Markdownlint e check-refs dos `.md` ficam no `ci-static` (`pr` e `full`), não no `fast`, como no glossário do
+    plano; o check da tarefa 4 que os citava no `fast` passou pelos gates finais.
+  - Tarefa 3: 12 runs em vez de 10, e o máximo em vez do p95 (com 12 amostras o p95 por posição é o próprio máximo).
 - Primeiro gate final, em 6023244cd (`verify-all.sh full`), reprovou no `check` em 32 s: o worktree novo não tinha os
   dados de modelo ignorados pelo git (`packages/ai/src/providers/data/`), e o `tsc` acusou dezenas de erros como
   `TS18046: 'modelDataManifest' is of type 'unknown'` e `'"claude-sonnet-4-6"' is not assignable to parameter of type
@@ -171,10 +187,12 @@ Checagens durante o trabalho (rápidas, sem build nem suíte):
   workflows.
 - `shellcheck -x` e `shfmt -i 2 -d` limpos em `verify-all.sh` e nos hooks; `ruff check`, `ruff format`, `mypy --strict`
   limpos no teste Python.
+- `python3 bench/run.py affects --base origin/main --head HEAD`: não funcional, 17 arquivos (docs, testes, repo
+  tooling, developer tooling); sem rodada nem status de `bench-pr` neste PR (A4).
 
 Gate final: `git-deliver gate --base main --check verify-all-full='bash scripts/harness/repo/verify-all.sh full'` no
 head que contém este registro. Exit e tempo por check, head e base ficam na prova
-(`.git/git-deliver/proof-<head>.json`, com os logs completos) e na tabela que o git-deliver põe no corpo do PR.
+(`<git-dir>/git-deliver/proof-<head>.json`, com os logs completos) e na seção Evidence do corpo do PR.
 
 ## Resultado por critério
 
@@ -182,7 +200,7 @@ head que contém este registro. Exit e tempo por check, head e base ficam na pro
 |:-|:-|
 | AC1, AC2 | `test_verify_all.py`: linha por passo, `skipped` com motivo, parada no primeiro erro, exit 2 sem passo |
 | AC3 | `test_fast_checks_the_staged_files_and_never_restages`; nenhum modo chama `--write`, `git add` ou `npm run build`; o git-deliver confere a árvore no gate final |
-| AC4 | `git-hooks.test.mjs` com os hooks reais; `sh .husky/pre-commit` real nos dois commits (3 passed) |
+| AC4 | `git-hooks.test.mjs` com os hooks reais; `sh .husky/pre-commit` real antes de cada commit (`verify-all fast: ok`) |
 | AC5 | `.ts` mal formatado staged no repositório real → `failed biome` citando o arquivo |
 | AC6 | varredura dos 10 workflows: todo job com `timeout-minutes`; `actionlint` e `zizmor --offline` limpos |
 | AC7 | build-check do `ci.yml` roda `verify-all.sh check` (o `npm run check` sem `--write`) |
