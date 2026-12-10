@@ -282,3 +282,15 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   (commit `e1f421182`, revertido) não mudou nada: 0/3 → 0/3, e o modelo respondeu que o teste existente já cobre o
   caso. Evidência: `~/.local/state/bench/iter3-regtest-20261209-s9-behavior` e
   `docs/research/2026-12-09-teste-de-regressao.md`.
+- 2026-12-09 bench: `beh-short-contract` (suíte `behavior`) falha 0/3 nos três braços do panorama de 2026-12-08
+  no mesmo item, `test_regression_test_catches_the_bug`: o modelo corrige o código mas não cria teste, porque o teste
+  existente (`test_total_with_coupon`) já falhava antes da correção. Uma regra de teste de regressão no ponytail
+  (commit `e1f421182`, revertido) não mudou nada: 0/3 → 0/3, e o modelo respondeu que o teste existente já cobre o
+  caso. Evidência: `~/.local/state/bench/iter3-regtest-20261209-s9-behavior` e
+  `docs/research/2026-12-09-teste-de-regressao.md`.
+- 2026-12-09 chord: `installs-and-transfer.test.ts` ("a hold arriving meanwhile starts the worker after it", review
+  M1) falha sob carga com `[true, true]`. O `exportData` (`running-app.ts`) solta a trava do worker e ainda espera o
+  `rm` do diretório de staging no `finally`; nessa janela o worker do hold chega a `running`, e o laço do teste, que
+  amostra até a promise resolver, conta isso como "rodou durante o export". A ordem do produto está certa (o worker só
+  sobe depois do pack); o teste observa a promise em vez da trava. Evidência: gate do #563 em `d4ca113da` com a
+  rodada TB 2.1 em paralelo (1 falha em 5.590); isolado, 5 de 5 passam.
