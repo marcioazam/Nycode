@@ -162,11 +162,13 @@ for platform in "${PLATFORMS[@]}"; do
     # --bytecode --format=esm: JSC bytecode is precompiled into the binary, so startup skips parsing
     # the 11 MiB bundle (nycode --version 0.25 s -> 0.05 s, docs/perf/render-leveza-2026-11-24.md). Bytecode needs
     # the Bun that made it; the executable embeds that same Bun (bun docs/bundler/index.mdx, "Bytecode").
+    # --minify --keep-names --sourcemap: Bun's production recipe (docs/bundler/executables.mdx, v1.4.5); --keep-names
+    # keeps function and class .name, and the embedded zstd sourcemap keeps stack traces on the original source.
     if [[ "$platform" == windows-* ]]; then
-        bun build --compile --bytecode --format=esm --no-compile-autoload-bunfig --no-compile-autoload-dotenv --compile-autoload-package-json --external @aws-sdk/client-s3 --target="$bun_target" ./dist/bun/cli.js ./src/image/resize/image-resize-worker.ts ./src/extensions/codemode/worker.ts --outfile "$OUTPUT_DIR/$platform/nycode.exe"
+        bun build --compile --bytecode --minify --keep-names --sourcemap --format=esm --no-compile-autoload-bunfig --no-compile-autoload-dotenv --compile-autoload-package-json --external @aws-sdk/client-s3 --target="$bun_target" ./dist/bun/cli.js ./src/image/resize/image-resize-worker.ts ./src/extensions/codemode/worker.ts --outfile "$OUTPUT_DIR/$platform/nycode.exe"
         python3 "$REPO_ROOT/scripts/ci/release/binary_headers.py" verify --platform "$platform" "$OUTPUT_DIR/$platform/nycode.exe"
     else
-        bun build --compile --bytecode --format=esm --no-compile-autoload-bunfig --no-compile-autoload-dotenv --compile-autoload-package-json --external @aws-sdk/client-s3 --target="$bun_target" ./dist/bun/cli.js ./src/image/resize/image-resize-worker.ts ./src/extensions/codemode/worker.ts --outfile "$OUTPUT_DIR/$platform/nycode"
+        bun build --compile --bytecode --minify --keep-names --sourcemap --format=esm --no-compile-autoload-bunfig --no-compile-autoload-dotenv --compile-autoload-package-json --external @aws-sdk/client-s3 --target="$bun_target" ./dist/bun/cli.js ./src/image/resize/image-resize-worker.ts ./src/extensions/codemode/worker.ts --outfile "$OUTPUT_DIR/$platform/nycode"
         python3 "$REPO_ROOT/scripts/ci/release/binary_headers.py" verify --platform "$platform" "$OUTPUT_DIR/$platform/nycode"
     fi
 done
