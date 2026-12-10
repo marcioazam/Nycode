@@ -535,3 +535,16 @@ Evidência medida, sem edição neste branch. O próximo passo de cada item é h
   com UI (o payload do comando só existe para a linha da UI), então o contexto ganha `hasUI: true`, como os contextos
   falsos de `fallback.test.ts`, `assembled-display.test.ts` e `plan-section-fixtures.ts`. Nenhuma asserção mudou. A
   prova vermelha da tarefa 3 rodou só `headless.test.ts`, por isso a falha só apareceu aqui.
+- 2026-12-10 02:20: tarefa 11, desvio de executor. O gate roda pelo `git-deliver gate` (agente git-delivery), não
+  pelo gate-runner. O `publish` do git-deliver só aceita uma prova verde e limpa do próprio git-deliver para o head
+  exato, então gate-runner e git-deliver rodariam o gate duas vezes, cada uma de 15 a 30 min com a máquina carregada.
+  - Checagens: `npm run build:offline` (os testes de Chord e Durable leem `dist/`), `npm run check`, `./test.sh`,
+    `scripts/ci/local.sh` e a cobertura TS do diff (`/tmp/leveza/ts-cov.sh`: vitest com v8 e diff-cover ≥80 contra
+    a base; falha se um dos 4 arquivos alterados faltar no relatório). O `structure (changed)` roda dentro do
+    `local.sh`.
+  - O `structure.py` rodou na sessão principal: nenhum achado nos caminhos alterados (o maior arquivo tem 704 linhas e
+    `test/extensions/claude-skills` está no limite, com 7 arquivos) e 355 achados anteriores fora deles.
+  - Cobertura: o AGENTS.md do repositório mede os 80% no diff ("Own files need at least 80% coverage, measured on
+    the diff"). O pré-voo no head 553a968d7 deu 93% (73 linhas, 5 sem cobertura em `claude-skills/index.ts`). Por
+    arquivo inteiro, em linhas: `command-file.ts` 93,2%, `claude-skills/index.ts` 85,0%, `skill-tool.ts` 82,2% e
+    `status-line/index.ts` 74,3%. As linhas que este branch muda no `status-line/index.ts` estão 100% cobertas.
