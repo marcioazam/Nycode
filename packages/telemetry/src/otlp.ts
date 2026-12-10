@@ -5,7 +5,7 @@ export interface OtlpScopeInfo {
 	readonly version?: string;
 }
 
-interface OtlpSpanEventInput {
+export interface OtlpSpanEventInput {
 	readonly name: string;
 	readonly timeMs: number;
 	readonly attributes?: Readonly<SpanAttributes>;
