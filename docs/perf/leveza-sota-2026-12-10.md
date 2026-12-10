@@ -527,3 +527,11 @@ Evidência medida, sem edição neste branch. O próximo passo de cada item é h
 - 2026-12-10 01:58: aceitação ao fim da tarefa 10. AC1, AC2, AC3, AC4, AC5 e AC8 estão atendidos. AC6 e AC7 não, porque
   as alavancas saíram por AC5. O AC9 não se aplica, já que a tarefa 8 ficou sem edição. O AC10 fica com o gate
   (tarefa 11).
+- 2026-12-10 02:20: tarefa 11, o pré-voo da cobertura TS (`/tmp/leveza/ts-cov.sh`) achou os 6 testes de
+  `test/extensions/status-line/provider.test.ts` vermelhos ("o status line não gravou o payload"). O contexto falso
+  compartilhado do arquivo não tinha `hasUI`, campo obrigatório de `ExtensionContext`
+  (`src/core/extensions/types/context.ts:42`). Na base o `session_start` rodava o comando antes de checar `hasUI`; desde
+  a tarefa 3 ele retorna sem UI antes do comando, e o contexto falso virou um contexto sem UI. O arquivo testa o caminho
+  com UI (o payload do comando só existe para a linha da UI), então o contexto ganha `hasUI: true`, como os contextos
+  falsos de `fallback.test.ts`, `assembled-display.test.ts` e `plan-section-fixtures.ts`. Nenhuma asserção mudou. A
+  prova vermelha da tarefa 3 rodou só `headless.test.ts`, por isso a falha só apareceu aqui.
