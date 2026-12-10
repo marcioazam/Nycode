@@ -414,6 +414,19 @@ Evidência medida, sem edição neste branch. O próximo passo de cada item é h
     5017d79ab); o código sob teste age certo e cai numa porta livre. Repro: `/tmp/leveza/oauth-port-repro.sh`.
     Próximo passo (hipótese): o teste recebe a porta preferida ou usa uma porta efêmera. Dono: testes do ai (fora
     do escopo, A2).
+14. **`runtime-safety-abort.test.ts` do antigravity-acp depende de uma folga de 20 ms.** O runtime devolve as
+    chamadas de ferramenta ao loop do agente em lotes, um por resposta (a "fatia" do código). O caso "resumes a
+    bridge call and a permission request raised by the same inference together" (`:102-111`) espera a chamada da
+    ponte MCP e o pedido de permissão na mesma fatia. O fixture (`test/antigravity-acp/fixtures/fake-agent.mjs`)
+    manda o pedido pelo stdio 20 ms depois de conectar o cliente MCP (`:368`, `:633-634`), antes mesmo de enviar o
+    `tools/call` pelo HTTP (`:635`). Se o runtime processa a permissão primeiro, ela fecha a fatia
+    (`runtime/binding-pool.ts:431-435`), e `requestPiTool` (`:372`) recusa com erro a chamada da ponte que chega
+    depois. No gate 5 (head 42330abf6, carga até 17) a fatia saiu só com a permissão. Repro
+    (`/tmp/leveza/acp-race-repro.sh` e `acp-race-repro2.sh`): 8/8 verdes ociosa ou com 3 laços de CPU dividindo um
+    núcleo com o teste; com cota de CPU no cgroup do teste, 1/6 vermelho a 25% e 3/6 a 10%, com a mesma mensagem.
+    Próximo passo (hipótese): o fixture só pede a permissão depois que o runtime registra a chamada da ponte; e
+    conferir se a recusa da chamada atrasada também atinge o produto sob carga, onde o agente ACP receberia um erro.
+    Dono: testes e runtime do antigravity-acp (fora do escopo).
 
 ## Surpresas
 
@@ -616,3 +629,19 @@ Evidência medida, sem edição neste branch. O próximo passo de cada item é h
     com outro processo segurando a porta; 9/9 de novo depois de soltá-la.
   - Decisão: o teste não muda neste branch (o ai fica fora do escopo, A2) e vai para os achados (item 13). O gate
     inteiro roda de novo no head novo, com a porta 53692 conferida livre antes do lançamento.
+- 2026-12-10 11:21: gate 5 no head 42330abf6, lançado às 10:56 com carga 8,3, que subiu até 17 com sessões de
+  outros projetos. `build`, `check`, `local-ci` e `ts-coverage` passaram. O `test` caiu em 1 caso de
+  `packages/coding-agent/test/antigravity-acp/runtime/runtime-safety-abort.test.ts`, que passou no gate 4.
+  - Fora do diff: `git diff 2e2649f4e..HEAD` vazio em `src/extensions/antigravity-acp` e `test/antigravity-acp`;
+    o grafo de imports do teste (esbuild, 545 arquivos, `binding-pool.ts` como controle) não tem nenhum dos 4
+    arquivos de `src/` mudados.
+  - Causa: corrida de 20 ms no fixture entre a chamada da ponte MCP (HTTP) e o pedido de permissão (stdio); sob
+    carga a permissão chega antes e a primeira fatia sai só com ela (achado 14).
+  - Repro: 3 laços de CPU dividindo um núcleo com o teste não bastaram (8/8 verdes); a um quarto de núcleo, o
+    caminho do `tools/call` ainda coube nos 20 ms. Uma cota de CPU só no cgroup do teste
+    (`systemd-run --user --scope -p CPUQuota=`) para os processos dele por dezenas de ms, como numa máquina
+    carregada, sem carregar os núcleos das outras sessões: 1/6 vermelho a 25% e 3/6 a 10%, com a mesma mensagem.
+  - Decisão: o teste não muda neste branch e vai para os achados (item 14). O gate 6 roda no head deste registro e
+    só lança com as cargas de 1 e de 5 minutos abaixo de 12 (a de 5 minutos evita lançar numa pausa curta de um
+    período carregado). Para o head medido não andar a cada falha alheia ao diff, uma falha assim no gate 6 fica só
+    no corpo do PR, com diagnóstico, e o gate roda de novo no mesmo head.
