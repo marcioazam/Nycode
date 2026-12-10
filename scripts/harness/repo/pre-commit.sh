@@ -15,6 +15,24 @@ while IFS= read -r -d '' file; do
   acmr+=("$file")
 done < <(git diff --cached --name-only --diff-filter=ACMR -z)
 
+# Snapshot files with unstaged changes so checks cannot silently stage them.
+partial=()
+partial_hash=()
+if ((${#acmr[@]} > 0)); then
+  for file in "${acmr[@]}"; do
+    if [[ -f "$file" ]]; then
+      rc=0
+      git --literal-pathspecs diff --quiet -- "$file" || rc=$?
+      if ((rc == 1)); then
+        partial+=("$file")
+        partial_hash+=("$(git hash-object --no-filters -- "$file")")
+      elif ((rc != 0)); then
+        exit "$rc"
+      fi
+    fi
+  done
+fi
+
 if ! node scripts/checks/check-lockfile-commit.mjs; then
   exit 1
 fi
@@ -70,11 +88,32 @@ if [[ "$need_browser" -eq 1 ]]; then
   fi
 fi
 
-# Restage files that were previously staged and may have been modified by formatting.
-if ((${#staged[@]} > 0)); then
-  for file in "${staged[@]}"; do
-    if [[ -f "$file" ]]; then
-      git add -- "$file"
+# Abort before restaging if checks rewrote a partially staged file.
+if ((${#partial[@]} > 0)); then
+  for i in "${!partial[@]}"; do
+    file="${partial[i]}"
+    if [[ ! -f "$file" ]] || [[ "$(git hash-object --no-filters -- "$file")" != "${partial_hash[i]}" ]]; then
+      echo "pre-commit: checks rewrote $file, which has unstaged changes; review it, stage it and commit again" >&2
+      exit 1
+    fi
+  done
+fi
+
+# Restage fully staged ACMR files that checks may have reformatted, skipping partials and deletions.
+if ((${#acmr[@]} > 0)); then
+  for file in "${acmr[@]}"; do
+    is_partial=0
+    if ((${#partial[@]} > 0)); then
+      for p in "${partial[@]}"; do
+        if [[ "$p" == "$file" ]]; then
+          is_partial=1
+          break
+        fi
+      done
+    fi
+    if ((is_partial == 0)) && [[ -f "$file" ]]; then
+      # Literal: a glob pathspec such as a[1].txt would also stage the unstaged edits of a1.txt.
+      git --literal-pathspecs add -- "$file"
     fi
   done
 fi
