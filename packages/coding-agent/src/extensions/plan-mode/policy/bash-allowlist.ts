@@ -165,14 +165,17 @@ function writesThroughRedirect(segment: string): boolean {
 }
 
 /** uniq [INPUT [OUTPUT]] writes its second operand. An option's value (-f N, -s N, -w N)
- * is not an operand. */
+ * is not an operand; `-` names stdin and every argument after `--` is an operand. */
 function uniqWrites(args: string[]): boolean {
 	let operands = 0;
+	let endOfOptions = false;
 	for (let i = 0; i < args.length; i++) {
 		const arg = args[i];
 		if (arg === undefined) continue;
-		if (arg === "-f" || arg === "-s" || arg === "-w") i++;
-		else if (!arg.startsWith("-")) operands++;
+		if (endOfOptions) operands++;
+		else if (arg === "--") endOfOptions = true;
+		else if (arg === "-f" || arg === "-s" || arg === "-w") i++;
+		else if (arg === "-" || !arg.startsWith("-")) operands++;
 	}
 	return operands >= 2;
 }

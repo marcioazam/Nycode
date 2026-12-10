@@ -16,6 +16,7 @@ const CREDENTIAL_PATTERNS: RegExp[] = [
 // The password of `scheme://user:password@host`.
 const URL_PASSWORD = /\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:([^\s@/]{6,})@/gi;
 const PLACEHOLDER = /«secret:[0-9a-f]{12}»/g;
+const IS_PLACEHOLDER = /^«secret:[0-9a-f]{12}»$/;
 // Strings at these keys are identifiers or signed data: changing them breaks replay or cache.
 const SKIP_KEYS = new Set([
 	"id",
@@ -54,9 +55,10 @@ export class SecretObfuscator {
 		let out = text;
 		for (const secret of this.known) if (out.includes(secret)) out = out.split(secret).join(this.placeholder(secret));
 		for (const pattern of CREDENTIAL_PATTERNS) out = out.replace(pattern, (match) => this.placeholder(match));
-		return out.replace(URL_PASSWORD, (whole, password: string) =>
-			whole.replace(`:${password}@`, `:${this.placeholder(password)}@`),
-		);
+		return out.replace(URL_PASSWORD, (whole, password: string) => {
+			if (IS_PLACEHOLDER.test(password)) return whole;
+			return whole.replace(`:${password}@`, `:${this.placeholder(password)}@`);
+		});
 	}
 
 	/** A deep copy of `value` with every eligible string masked; unchanged values keep their identity. */

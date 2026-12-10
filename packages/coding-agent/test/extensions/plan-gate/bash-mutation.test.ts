@@ -44,12 +44,14 @@ afterEach(() => {
 
 describe("Finding 31: plan-gate bash mutation invalidation", () => {
 	it("invalidates PLAN_REVIEW: complete after mutating bash commands", () => {
+		// L13-01/02: quoted '(npm test)' must not spoof a check segment
 		for (const cmd of [
 			"echo x > a.ts",
 			'python3 -c \'open("a.ts", "w").write("x")\'',
 			["sed", "-i", "'s/a/b/' src/app.ts"].join(" "),
 			"mv old.ts new.ts",
 			"npx biome check --write .",
+			"touch '(npm test)'",
 		]) {
 			expect(isMutatingBashCommand(cmd)).toBe(true);
 			const decision = decidePlanGate([

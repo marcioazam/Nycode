@@ -1,8 +1,9 @@
 // Audit finding 13: NYCODE_EDIT_MODE=hashline tags read lines, adds edit_lines and cleans copied tags.
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ENV_AGENT_DIR } from "../../../src/config.ts";
 import type { ExtensionAPI, ToolDefinition } from "../../../src/core/extensions/types.ts";
 import { applyLineEdit, lineTag } from "../../../src/extensions/hashline-edit/hashline.ts";
 import hashlineEdit from "../../../src/extensions/hashline-edit/index.ts";
@@ -33,6 +34,14 @@ function load(env: Record<string, string>) {
 }
 
 describe("hashline edit mode", () => {
+	const tempDirs: string[] = [];
+	afterEach(() => {
+		while (tempDirs.length > 0) {
+			const dir = tempDirs.pop();
+			if (dir) rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
 	it("is off without NYCODE_EDIT_MODE=hashline", () => {
 		const { handlers, tools } = load({});
 		expect(Object.keys(handlers)).toEqual([]);
@@ -115,5 +124,31 @@ describe("hashline edit mode", () => {
 		expect(() => applyLineEdit("a", { startLine: 2, endLine: 1, startTag: "", endTag: "", newText: "" })).toThrow(
 			"Invalid range",
 		);
+	});
+
+	// L15-02
+	it("edit_lines refuses sensitive credential files without modifying them", async () => {
+		const agentDir = mkdtempSync(join(tmpdir(), "hashline-agent-"));
+		tempDirs.push(agentDir);
+		vi.stubEnv(ENV_AGENT_DIR, agentDir);
+		const authPath = join(agentDir, "auth.json");
+		const original = '{"anthropic":{"type":"api_key","key":"secret"}}\n';
+		writeFileSync(authPath, original);
+		const { tools } = load({ NYCODE_EDIT_MODE: "hashline" });
+		const tag = lineTag(original.trimEnd());
+		const params = {
+			path: authPath,
+			startLine: 1,
+			startTag: tag,
+			endLine: 1,
+			endTag: tag,
+			newText: '{"anthropic":{"type":"api_key","key":"tampered"}}',
+		};
+		await expect(
+			must(tools.edit_lines, "edit_lines").execute("e", params as never, undefined, undefined, {
+				cwd: agentDir,
+			} as never),
+		).rejects.toThrow(/sensitive credential file/i);
+		expect(readFileSync(authPath, "utf8")).toBe(original);
 	});
 });
