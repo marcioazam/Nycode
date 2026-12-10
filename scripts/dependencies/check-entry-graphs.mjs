@@ -73,7 +73,9 @@ const BUDGETS = {
 		// The root's 18 files: the client, its transports and protocol, the config validator, and the tool helpers.
 		// nycode: plus the fork's transports/http/same-origin-fetch.ts (same-origin redirects) and server-stdio.ts, 20 in all.
 		// Epic merge 2026-12-04 (ADR-0035): the file-split rule spread the same code over more files; budgets recounted, bytes reached compared with main (175 KB on main, 183 KB here).
-		".": { maxFiles: 25, forbid: ["packages/schema/src/", "mcp/src/config-schema.ts"] },
+		// Soteiros 2026-12-09: plus client/timeouts.ts, the request timers split out of client.ts at its 800-line limit,
+		// 26 in all; bytes reached compared with main (183 KB on main, 187 KB here).
+		".": { maxFiles: 26, forbid: ["packages/schema/src/", "mcp/src/config-schema.ts"] },
 	},
 	"packages/codemode": {
 		// Node and Bun users never load the Cloudflare entry, which imports the `cloudflare:workers` built-in.

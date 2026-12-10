@@ -18,6 +18,9 @@ const MAX_MCP_META_BYTES = 1024 * 1024;
 const MAX_MCP_TEXT_META_BYTES = 64 * 1024;
 const MAX_MCP_TOTAL_TEXT_CHARS = 500_000;
 const MAX_CURSOR_BYTES = 64 * 1024;
+// Tool schemas reach recursive walkers (input normalization, result schemas, `JSON.stringify`), so a deeper
+// entry would overflow the stack; MCP 2026-07-28 (JSON Schema Usage) asks for a bound such as a maximum depth.
+const MAX_TOOL_DEPTH = 128;
 
 export function validateInitializeResult(value: unknown): InitializeResult {
 	if (
@@ -64,8 +67,32 @@ export const isTool = (tool: Record<string, unknown>) => {
 	if (isReservedMcpName(tool.name)) {
 		throw invalid(`Reserved MCP tool name "${tool.name}" is not allowed`);
 	}
+	if (nestsDeeperThan(tool, MAX_TOOL_DEPTH)) {
+		throw invalid(`MCP tool "${tool.name}" nests deeper than ${MAX_TOOL_DEPTH} levels`);
+	}
 	return true;
 };
+
+/**
+ * Whether objects and arrays in `value` nest deeper than `max` levels, `value` being level 1. Iterative, with one
+ * frame per open container and arrays read in place, so memory follows the depth, not the width. A value that
+ * shares containers (not parsed JSON) is walked once per path.
+ */
+function nestsDeeperThan(value: unknown, max: number): boolean {
+	const open: { children: unknown[]; next: number }[] = [];
+	const enter = (node: unknown): boolean => {
+		if (typeof node !== "object" || node === null) return false;
+		if (open.length >= max) return true;
+		open.push({ children: Array.isArray(node) ? node : Object.values(node), next: 0 });
+		return false;
+	};
+	if (enter(value)) return true;
+	for (let frame = open.at(-1); frame; frame = open.at(-1)) {
+		if (frame.next === frame.children.length) open.pop();
+		else if (enter(frame.children[frame.next++])) return true;
+	}
+	return false;
+}
 // `name` is required by the spec, but some servers omit it; the URI stands in.
 export const isResource = (resource: Record<string, unknown>) =>
 	typeof resource.uri === "string" && (resource.name === undefined || typeof resource.name === "string");
