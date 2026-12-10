@@ -60,8 +60,8 @@ This file is the repository contract for humans and agents. The repository map l
 
 ## Commands
 
-- After code changes (not docs): `npm run check` (full output, no tail). Fix all errors, warnings, and infos before committing. Does not run tests. It runs Biome with `--write`, so it reformats files in place.
-- Full verification before a commit is `npm run check` and `./test.sh`. Own files need at least 80% coverage, measured on the diff (`scripts/ci/run-static.sh`, which diffs committed `BASE..HEAD`: commit before running it or it checks nothing); there is no retroactive coverage requirement for upstream code. In a repository phase of `pre-launch` (`.project-phase`), only critical modules block.
+- One read-only entry point verifies everything (`scripts/harness/repo/verify-all.sh`, [docs/ci-local.md](docs/ci-local.md)): `fast` (staged files; the pre-commit hook), `pr` (`check` plus the CI gates; the pre-push hook), `full` (`pr` with mutation, `npm run build:offline` and `./test.sh`; the full verification before a commit; a fresh checkout first runs `npm run hydrate:model-data`). It never formats: after code changes (not docs) run `npm run check` (full output, no tail), which runs Biome with `--write` and reformats files in place, and fix all errors, warnings, and infos before committing.
+- Own files need at least 80% coverage, measured on the diff (`scripts/ci/run-static.sh`, which diffs committed `BASE..HEAD`: commit before running it or it checks nothing); there is no retroactive coverage requirement for upstream code. In a repository phase of `pre-launch` (`.project-phase`), only critical modules block.
 - `npx vitest` run directly in `packages/coding-agent` gets a throwaway `HOME` and loses the shell's `NYCODE_*` variables and provider keys (`vitest.config.ts`), so it never writes to `~/.nycode/agent` or calls a real provider. `NYCODE_TEST_LIVE=1` keeps the keys for the live tests. Its tests run offline (`NYCODE_OFFLINE=1`); a test that needs the network calls `allowNetwork()` from `test/vitest-environment/allow-network.ts`.
 - Run `npm run build` whenever something needs built output (`dist/`): tests or benchmarks that import built packages. Never use it to type check or lint: that is `npm run check`, the preferred check.
 - Never run `npm test` unless requested by the user.
@@ -72,18 +72,10 @@ This file is the repository contract for humans and agents. The repository map l
 - If you create or modify a test file, run it and iterate on test or implementation until it passes.
 - For `packages/*/test` (including `packages/coding-agent/test/suite/`, which uses `test/suite/harness.ts` + the faux provider), use no real provider APIs, keys, or paid tokens. Only `bench/` spends tokens, under an explicit `--budget-usd`.
 - Never rerun a vanilla reference bench arm (Claude Code or the upstream agent) on a task it already ran (owner rule 2026-11-25, cost): compare `nycode` against the stored references listed in `docs/bench/RUNBOOK.md` ("Referências guardadas") and run a reference arm only on tasks missing there, or when the owner explicitly asks for that round.
-- When regressions tests for fixing a github issue, add a comment with the github issue number next to the test.
 - For ad-hoc scripts, `write` them to a temp file (e.g. `/tmp`), run, edit if needed, remove when done. Don't embed multi-line scripts in `bash` commands.
 - Commit only when the user asks, or when the task carries an explicit delivery authorization.
-
-## Dependency and Install Security
-
-- Treat npm dep and lockfile changes as reviewed code. Direct registry deps, including internal workspace deps, stay pinned to exact versions.
-- When updating `undici`, you MUST read its changelog/release notes for the target version and evaluate whether any changes may affect functionality before applying the update.
-- Hydrate/update locally with `npm install --ignore-scripts`; clean/CI-style with `npm ci --ignore-scripts`. Don't run lifecycle scripts unless the user asks.
-- If dep metadata changes, refresh `package-lock.json` with `npm install --package-lock-only --ignore-scripts`.
-- If `packages/coding-agent/install-lock/` needs regen, run `node scripts/package-artifacts/generate-coding-agent-install-lock.mjs` (verify with `--check` or `npm run check`). New deps with lifecycle scripts require review and an explicit allowlist entry in that script; never add one silently.
-- Pre-commit blocks lockfile commits unless `NYCODE_ALLOW_LOCKFILE_CHANGE=1`. Don't bypass unless the user wants the lockfile change committed.
+- Before changing a dependency, the lockfile or `packages/coding-agent/install-lock/`, read [CONTRIBUTING.md](CONTRIBUTING.md#dependencies-and-install-security) and follow it (exact pins, `--ignore-scripts`, `undici` release notes, lockfile commit gate).
+- Changelog entries (`packages/*/CHANGELOG.md`, `## [Unreleased]` only): follow [CONTRIBUTING.md](CONTRIBUTING.md#changelog).
 
 ## Git
 
@@ -116,51 +108,15 @@ When opening or merging PRs:
 - `bench-pr` is a required check on `main` (`.github/rulesets/main.json`). Always check whether the diff affects functional product behavior (`python3 bench/run.py affects --base main --head HEAD`, classified fail-closed by `bench/classify/affects.py`) and never treat a PR as merge-ready without `bench-pr` at `success` on the final head integrated with `main`.
 - Functional PRs require a passing `bench-pr` round (`bench/tools/bench-pr.sh --pr <N>` or the local `bench-pr.timer`, following the single-queue rule in `docs/bench/RUNBOOK.md`). Non-functional PRs still require the posted `bench-pr` `success` status (`não funcional, sem rodada`). Never bypass `bench-pr`.
 
-When reviewing PRs:
+Reviewing PRs, creating issues, posting comments and closing issues by commit: load [.nycode/skills/github-work.md](.nycode/skills/github-work.md) and follow its rules (never move the worktree to a PR branch unless asked; comments via `--body-file` with the AI disclaimer line).
 
-- Do not run `gh pr checkout`, `git switch`, or otherwise move the worktree to the PR branch unless the user explicitly asks.
-- Use `gh pr view`, `gh pr diff`, `gh api`, and local `git show`/`git diff` against fetched refs to inspect PR metadata, commits, and patches without changing branches.
-- If you need PR file contents, fetch/read them into temporary files or use `git show <ref>:<path>` without switching branches.
+## Area guides
 
-When creating issues:
+Load the guide before working in its area and follow it:
 
-- Add `pkg:*` labels for affected packages (`pkg:agent`, `pkg:ai`, `pkg:coding-agent`, `pkg:tui`); use all that apply.
-
-When posting issue/PR comments:
-
-- Write the comment to a temp file and post with `gh issue/pr comment --body-file` (never multi-line markdown via `--body`).
-- Keep comments concise, technical, in the user's tone.
-- End every AI-posted comment with the AI-generated disclaimer line specified by the originating prompt (e.g. "This comment is AI-generated by `/wr`").
-
-When closing issues via commit:
-
-- Include `fixes #<number>` or `closes #<number>` in the message so merging auto-closes the issue. For multiple issues, repeat the keyword per issue (`closes #1, closes #2`); a shared keyword (`closes #1, #2`) only closes the first.
-
-## Testing Nycode Interactive Mode with tmux
-
-For testing Nycode's interactive mode, load and follow [.nycode/skills/interactive-testing.md](.nycode/skills/interactive-testing.md).
-
-## Changelog
-
-Location: `packages/*/CHANGELOG.md` (one per package). Maintainers and agents edit `## [Unreleased]`; external contributors do not (the maintainer records the entry on merge). There is no root `CHANGELOG.md`.
-
-Sections under `## [Unreleased]`: `### Breaking Changes` (API changes requiring migration), `### Added`, `### Changed`, `### Fixed`, `### Removed`.
-
-Rules:
-
-- All new entries go under `## [Unreleased]`. Read the full section first and append to existing subsections; never duplicate them.
-- Released version sections (e.g. `## [0.12.2]`) are immutable; never modify them.
-- Do not create changelog entries when the work targets a branch other than `main`
-
-Attribution:
-
-- Internal (from issues): `Fixed foo bar ([#123](https://github.com/OWNER/REPO/issues/123))`
-- External contributions: `Added feature X ([#456](https://github.com/OWNER/REPO/pull/456) by [@username](https://github.com/username))`
+- Testing Nycode's interactive mode with tmux: [.nycode/skills/interactive-testing.md](.nycode/skills/interactive-testing.md).
+- Release preparation, publishing, verification, or recovery: [.nycode/skills/release.md](.nycode/skills/release.md).
 
 ## Languages
 
 Documents under `docs/` are in Portuguese (pt-BR). Root files (`README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `AGENTS.md`), code comments and text for the model are in English.
-
-## Releasing
-
-For release preparation, publishing, verification, or recovery, load and follow [.nycode/skills/release.md](.nycode/skills/release.md).

@@ -66,9 +66,6 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-12-01 bench: os trechos do `README.md` entre `<!-- bench:base -->` e `<!-- bench:rounds -->` (e os
   fechamentos `<!-- /bench:... -->`) são gerados a partir de `docs/bench`; edição à mão falha o `ci-static`
   (`python3 -m bench.cli publish --check`). Regravar com `publish --render`. Evidência: `bench/publish/readme.py`.
-- 2026-11-26 harness: `.nycode/extensions/*.ts` fica fora do `tsconfig.json` e do `biome.json`, então o
-  `npm run check` não verifica tipos nem formato dessas extensões. Evidência: `include` do `tsconfig.json` e
-  `files.includes` do `biome.json`.
 - 2026-11-26 ci: `scripts/ci/instruction_budget.py` só mede `packages/coding-agent/resources/{instructions,rules,skills,agents}`
   (de skills e agents, só `name` e `description`); o harness do repositório não conta. Evidência: o próprio script.
 - 2026-11-26 changelog: seções lançadas linkam issues e PRs do repositório upstream; entradas novas do Nycode linkam
@@ -214,3 +211,16 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   some com o `InternalError: out of memory`. Evidência: `limits-and-lifetime.test.ts`, "ends a script that runs out
   of memory after an await", vermelho nos 3 backends com `Error: Promise job failed` (registro
   `docs/audits/soteiros-codemode-2026-12-09.md`).
+- 2026-12-10 ci: o `scripts/ci/local.sh` roda cada gate com HOME descartável (`local.sh:73`), então o pytest do
+  `ci-static` não tem identidade git nem `~/.gitconfig`. Um teste Python que faz `git commit` num repositório temporário
+  passa na máquina de quem desenvolve e falha no gate com exit 128 (`Author identity unknown`). O teste fixa a
+  identidade e isola a configuração (`GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`, `GIT_AUTHOR_*`,
+  `GIT_COMMITTER_*`) em toda chamada ao git. Evidência: `GIT_ENV` em `scripts/harness/repo/test_verify_all.py`; 12/12
+  falham com `env -i PATH="$PATH" HOME=$(mktemp -d)` sem ele e passam com ele.
+- 2026-12-10 testes: o caso "resumes a bridge call and a permission request raised by the same inference together" de
+  `packages/coding-agent/test/antigravity-acp/runtime/runtime-safety-abort.test.ts` falha sob carga com `expected echo
+  and permission calls, got [antigravity_acp_permission]`. O `fixtures/fake-agent.mjs` manda o pedido de permissão pelo
+  ACP 20 ms depois de chamar a ferramenta pelo bridge MCP; quando a chamada do bridge chega depois, o pedido de
+  permissão fecha a fatia sozinho (`requestPermission` em `runtime/binding-pool.ts`) e o teste só vê a permissão. Uma
+  falha desse caso no `./test.sh` não aponta para a mudança em teste. Evidência: falhou no gate de um branch sem diff
+  em `packages/`; 0/20 falhas em série e 1/72 com 24 execuções em paralelo (`vitest --run <arquivo> -t <nome>`).

@@ -786,3 +786,22 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   `-p` do bench não tem segundo plano, então nenhum aviso é gerado. O aviso e o destino ficam com os testes e o E2E
   na TUI. O status segue `proposta` até a decisão do dono sobre o merge.
   Rollback: reverter os commits do PR #565.
+## ADR-0042: ponto único de verificação e hooks somente leitura; timeouts de CI medidos acima de 5 min (2026-12-10, aceita)
+
+- Contexto: o SOTA Repository Guide (`CI-03`, `CI-20`) pede um ponto único `fast|pr|full`, verificação somente
+  leitura e jobs de CI com `timeout-minutes` de até 5 min. O pre-commit rodava `npm run check` inteiro (Biome com
+  `--write` e novo `git add` de tudo o que estava staged, inclusive edições não staged), o build-check do CI também
+  formatava em vez de reprovar, e os 3 jobs do `ci.yml` não tinham limite (default de 360 min).
+- Opções: (a) só documentar os comandos; (b) um script fino que chama os comandos existentes, usado por hooks e CI;
+  (c) levar a lógica dos workflows para o script. Para os timeouts: fatiar os jobs até 5 min, ou limite medido.
+- Decisão: (b), `scripts/harness/repo/verify-all.sh check|fast|pr|full`: `fast` no pre-commit (lockfile, vazamento
+  e Biome dos arquivos staged), `pr` no pre-push novo (check sem `--write`, p2 quando a mudança o alcança e
+  `scripts/ci/local.sh`), `check` no build-check. Timeouts de cerca de 2x o job mais lento dos 12 últimos runs
+  verdes do `ci.yml` no main (2026-12-04 a 2026-12-09; máximos: build-check 3,5 min, test (coding-agent)
+  13,4 min, mcp-conformance 2,2 min): 10, 30 e 5 min. O teto de 5 min do guia fica sem efeito nesses jobs: build e
+  testes do monorepo levam mais que isso, e fatiar mudaria os nomes dos checks obrigatórios do ruleset.
+- Consequências: o commit fica em segundos e não muda a árvore; tsc e os gates do CI passam para o push, de 4 a
+  6,5 min a mais por push (medido em dois gates finais: `check` de 31 a 62 s e `scripts/ci/local.sh` de 217 a 321 s,
+  com a máquina em carga de 4 a 33). O pre-push também roda `git lfs pre-push`, que o `core.hooksPath=.husky/_`
+  deixava sem efeito. Formatação fora do padrão passa a reprovar o CI. Os limites precisam de nova medição quando
+  um job crescer. Registro: `harness/dev-harness-blueprint-2026-12-10.md`. Rollback: reverter o PR.
