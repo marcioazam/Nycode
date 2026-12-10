@@ -1,7 +1,7 @@
 # Recusas do Sonnet 5.5 no TB 2.1: fallback para o Sonnet 5 (2026-12-09)
 
 Pesquisa da iteração 1 do goal de 2026-12-09 (Nycode contra Claude Code 2.1.336 e Pi 1.8.0 no panorama de
-2026-12-08). Decisão registrada no ADR-0042.
+2026-12-08). Decisão registrada no ADR-0048.
 
 ## Perguntas
 

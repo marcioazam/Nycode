@@ -61,6 +61,6 @@ Vale só para quem desenvolve neste checkout; carrega depois que o projeto é ma
 | extensões | `.nycode/extensions/` |
 | rules | `.nycode/rules/` (lidas pelo ponteiro do `AGENTS.md`) |
 | guarda de git | `scripts/harness/repo/git_guard.py`, rodado como hook PreToolUse pelas settings do usuário (ADR-0021) |
-| hooks git | `.husky/pre-commit` e `.husky/pre-push`, que chamam `scripts/harness/repo/verify-all.sh` (ADR-0042) |
+| hooks git | `.husky/pre-commit` e `.husky/pre-push`, que chamam `scripts/harness/repo/verify-all.sh` (ADR-0049) |
 
 Desenho e evidência: `harness/repo-harness-sota-2026-11-26.md`.

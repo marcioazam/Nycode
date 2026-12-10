@@ -63,7 +63,7 @@ sistema e as mesmas ferramentas. Nada roda: só a próxima mensagem é classific
 
 ## Bench parcial
 
-Rodada `iter4-guardmsg-20261209`: TB 2.1, k2, com o build de integração (fallback de recusa da ADR-0042 mais esta
+Rodada `iter4-guardmsg-20261209`: TB 2.1, k2, com o build de integração (fallback de recusa da ADR-0048 mais esta
 mudança), `--no-nycode-cache`, nas 4 tarefas com bloqueio do guard na base ou na iter1b.
 
 | Tarefa | Base Nycode 2.1.0 | iter1b (só fallback) | iter4 (fallback + mensagem) | Pi 1.8.0 | Claude Code 2.1.336 |

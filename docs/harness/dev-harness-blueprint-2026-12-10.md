@@ -7,7 +7,7 @@ harness de **desenvolvimento** do Nycode: hooks git, `scripts/`, `.github/workfl
 `.nycode/` e `docs/`. O harness do produto (`packages/coding-agent/resources`, extensões, runtime) fica fora.
 
 Worktree: `~/source/nycode-dev-harness`, branch `chore/dev-harness-blueprint`, base `origin/main` 2e2649f4e.
-Decisão registrada: ADR-0042 em `docs/ADR.md`.
+Decisão registrada: ADR-0049 em `docs/ADR.md`.
 
 ## Decisões
 
@@ -53,7 +53,7 @@ obrigatórios, qualquer mudança em `packages/`.
 |:-|:-|:-|
 | `CI-03` ponto único `fast\|pr\|full` | `npm run check`, `./test.sh`, `scripts/ci/local.sh` e o hook, separados | `scripts/harness/repo/verify-all.sh`; hooks e build-check o chamam |
 | `CI-04` omitir o que não tem entrada | o hook não dizia o que pulava | linhas `skipped` com motivo |
-| `CI-20`/`GH-CI-04` `timeout-minutes` | 3 jobs do `ci.yml` sem limite (default de 360 min) | 10/30/5 min medidos + ADR-0042 |
+| `CI-20`/`GH-CI-04` `timeout-minutes` | 3 jobs do `ci.yml` sem limite (default de 360 min) | 10/30/5 min medidos + ADR-0049 |
 | `scripts-contract` verificação somente leitura | hook rodava Biome com `--write` e `git add` de tudo o que estava staged | `fast`, `check` e `pr` só leem |
 | build-check reprova formatação | `npm run check` formatava no runner e passava | `verify-all.sh check` reprova |
 | `DOC-05` `AGENTS.md` ~100-150 linhas | 187 linhas | 131 |
@@ -146,7 +146,7 @@ obrigatórios, qualquer mudança em `packages/`.
 - Quarto gate final, em a558bc0fb (a nova execução informada), passou: exit 0 em 642 s (`check` 31 s, `ci-gates`
   217 s, `build` 9 s, `test` 385 s; coding-agent com 14.444 passando, 56 pulados e nenhuma falha). O PR não abriu
   logo: às 02:50 UTC, e de novo às 03:12, toda faixa Gemini tentada (neon, carbon, hydrogen) estava sem cota até 04:03.
-  Na espera, a revisão própria do diff achou dois textos errados, corrigidos só em docs: o ADR-0042 dizia "cerca
+  Na espera, a revisão própria do diff achou dois textos errados, corrigidos só em docs: o ADR-0049 dizia "cerca
   de 2 min a mais por push" (estimativa do plano), mas os gates mediram `check` de 31 a 62 s e `scripts/ci/local.sh`
   de 217 a 321 s, de 4 a 6,5 min; e o `docs/MEMORY.md` tinha uma entrada de 2026-11-26 dizendo que o `npm run check`
   não cobre `.nycode/extensions/*.ts`, mas o `tsconfig.json` e o `biome.json` incluem a pasta desde o #539 (entrada

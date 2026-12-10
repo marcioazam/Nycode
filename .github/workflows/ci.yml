@@ -20,8 +20,8 @@ concurrency:
 jobs:
   build-check:
     runs-on: ubuntu-24.04
-    # Limits are about 2x the slowest successful job on main (docs/ADR.md, ADR-0042).
-    timeout-minutes: 15
+    # Limits are about 2x the slowest successful job on main (docs/ADR.md, ADR-0049).
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -133,7 +133,7 @@ jobs:
 
   mcp-conformance:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:

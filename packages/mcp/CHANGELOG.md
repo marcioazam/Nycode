@@ -5,9 +5,11 @@
 ### Breaking Changes
 
 - Removed 14 values and 61 types from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
+
 ### Added
 
 - `McpRequestOptions.maxTotalTimeoutMs` caps each JSON-RPC request as a whole (a list page, a stateless round), progress notifications included (MCP lifecycle, Timeouts)
+- `McpRequestOptions.meta`: extra `params._meta` entries for a request (W3C `traceparent`, say); the client's own keys (`progressToken`, the stateless revision's metadata) win over them
 
 ### Changed
 
@@ -20,9 +22,6 @@
 - `tools/list` fails with Invalid Request (-32600) naming the tool when an entry nests objects and arrays deeper than 128 levels; before, the entry passed and overflowed the stack of `normalizeMcpInputSchema()`, `createMcpResultSchema()` and `JSON.stringify`
 - `StdioMcpServer` sends no result or error for a `tools/call` the client cancelled, and drops a line over 16 MiB through its newline after one `onError`; before, the rest of that line was answered with Parse error (-32700). Each input chunk is scanned once instead of the whole buffered line. `stop()` drops an unfinished line, and no later line of the chunk being read runs once `onError` or a tool stops the server
 - `parseWwwAuthenticate` ignores a `resource_metadata` URL that is not http(s) (`file:`, `data:`, `javascript:`), like an absent one, so OAuth discovery never fetches it
-### Added
-
-- `McpRequestOptions.meta`: extra `params._meta` entries for a request (W3C `traceparent`, say); the client's own keys (`progressToken`, the stateless revision's metadata) win over them
 
 ## [2.1.0] - 2026-12-08
 

@@ -11,44 +11,32 @@
 - Removed the `readFile` field of `GrepOperations`; grep reads context lines from ripgrep and never called it. No replacement
 - Removed 93 values and 299 types (the ones named above included) from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
 
-### Removed
+### Added
 
-- The Radius provider no longer imports a model catalog stored in the OAuth credential (`gatewayConfig`); the catalog comes from the models store or the gateway
-- Removed the startup migrations and their deprecation warnings (`oauth.json` and `settings.json` API keys into `auth.json`, sessions from the agent root, `commands` to `prompts`, `tools/` binaries to `bin/`, the deprecated `tools/` directory notice, un-namespaced keybinding names); `keybindings.json` is no longer rewritten
-- Removed the settings keys `queueMode`, `websockets` and `retry.maxDelayMs` from the schema; they are no longer mapped to `steeringMode`, `transport` and `retry.provider.maxRetryDelayMs`, and an old `skills` object is no longer converted to the list form. A settings file that still holds any of them loads and ignores them; at startup the three keys get the generic `Unknown setting` warning
-- Removed `scripts/migrate-sessions.sh` and the `.v<N>.bak` backup that session migration wrote
-- Removed the fallback that read MCP OAuth credentials stored under the server URL alone, the key older versions wrote. A server whose credentials sit under that key needs a new sign-in (`/mcp` or `nycode mcp login`)
-- Removed the `codemode-deferred` MCP exposure alias. A server or `toolExposure` entry that still uses it fails validation with an error that lists the allowed values (`codemode`, `deferred`, `direct`, `hidden`); use `codemode`
-- Removed the lookup of npm packages installed by hand in the global npm root (including the pnpm global list). Only packages in the managed npm directory of the user or the project are read; install them again with `nycode install npm:<name>`
-- Removed the move of a memory store kept under the pre-digest project slug (the project path with separators turned into dashes) to the current slug
-- Removed the todo replay of tool results recorded before the `nycode:todo` snapshot entries and of the pre-status `done` flag; an unknown status still reads as `pending`
-### Fixed
+- OTLP exporter settings from the standard variables: `OTEL_EXPORTER_OTLP_{PROTOCOL,TIMEOUT,COMPRESSION}` and their per-signal forms, `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE`, `OTEL_METRIC_EXPORT_INTERVAL` and `OTEL_SDK_DISABLED`; `/doctor` warns about `grpc`, invalid values and the unsupported TLS file variables
+- OTLP export retries network errors and HTTP 408/429/502/503/504 with `Retry-After` or exponential backoff and jitter within the export timeout, sends gzip bodies on request and a `Nycode-OTLP-Exporter-JavaScript/<version>` User-Agent
+- `bash` and `powershell` commands get the `TRACEPARENT` of their `execute_tool` span; MCP `tools/call` requests carry `params._meta.traceparent` when OTLP trace export is configured
+- `nycode.llm.time_to_first_token` histogram and `nycode.llm.time_to_first_token_ms` on `chat` spans; `error.type` on failed spans; model-call log records carry the `EventName` `nycode.api_request` / `nycode.api_error`
+- [Observability](docs/observability.md) documents the trace model, the exported signals, the environment variables and the local files
 
-- A `cyber` or `frontier_llm` refusal from `claude-sonnet-5-5` now reruns on `claude-sonnet-5` when no fallback is configured, matching Anthropic's documented Sonnet 5.5 fallback; before, the run ended on the refusal. A refusal that arrives mid-stream after a partial tool call now falls back too; the partial call never runs and is dropped from the context.
-### Fixed
-
-- A tool call blocked by the permission gate now tells the model that the whole call was rejected before it ran; before, the model could read a blocked compound command as only partly refused and report work that never happened.
-### Fixed
-
-- Without a UI (`nycode -p`, JSON mode, subagents), the `bash` and `powershell` schema sent to Anthropic no longer offers `run_in_background`, which always failed there; the strict schema made the model write it in almost every call.
-### Fixed
-
-- A run's finish notice reaches the model inside `<system-reminder>` tags, says that no human input has occurred and fences the log tail as untrusted data (`<command_output>`, with reminder tags and `Human:`/`Assistant:` lines escaped); `monitor` events, including the last output sent with the end notice, carry the same note and escaping. The notice goes to the conversation that started the run: live when it is active, otherwise held and delivered, without starting a turn, when it is active again; a fork gets it live only for runs started before the fork. A run that finishes while Nycode switches conversations no longer loses its notice. Once two conversations have been live at the same time in one process (ACP sessions), every live one gets every notice, as before (ADR-0045).
 ### Changed
 
 - Codemode scripts that run out of memory now end with an error, even inside `try`/`catch`; their `catch` and `finally` blocks no longer run (`quickjs-wasi` 3.7.1, QuickJS-NG 0.18.0)
 - Workflow journals recorded before the `quickjs-wasi` 3.7.1 update are refused on resume, because the sandbox fingerprint changed and a replay on the new VM could differ
-### Changed
-
 - An MCP tool call whose server keeps sending progress ends after one hour, or after the server's `timeout` when that is longer; before, progress kept the call open without limit (`@nycode/mcp` `maxTotalTimeoutMs`)
 - Project MCP servers (`.mcp.json`, `.nycode/mcp.json`) start only when the project is approved: a saved trust decision or a yes to the trust prompt, the same gate project Claude hooks, commands, rules and agents already use (ADR-0046; MCP Security Best Practices 2026-07-28, "Local MCP Server Compromise"). Without a UI and without a saved decision they stay off, and `--approve`/`-a` records no decision, so `nycode -p` in a repository that ships only `.mcp.json` no longer starts its servers. Migration: approve the project once in interactive mode. A saved approval also covers the project's root `.mcp.json`, as it already covered `.nycode/mcp.json`: adding or changing that file asks again, and projects that ship one are asked once after this update. User servers in `~/.nycode/agent/mcp.json` are unchanged
-
-### Changed
-
 - Dependencies: undici 8.14.1 (13 upstream advisories, including ProxyAgent no longer mutating the `headers` option), diff 9.0.0, vscode-jsonrpc 10.0.2 (the LSP client imports `vscode-jsonrpc/node`, the only subpath 9.0 and later export) and brace-expansion 5.1.4; release binaries build with Bun 1.4.5
+- Release binaries are built with Bun 1.4.5 (was 1.4.4).
+- `tools.bash.backgroundOnTimeout` is on by default. In an interactive session with the `run` extension, a bash command that hits a timeout of 120 s or more keeps running in the background and reports when it finishes, instead of being killed. Shorter timeouts are probes and still stop the command. Print mode, subagents and calls another tool makes (a script) are unchanged (ADR-0044).
+- In the main interactive session, `bash-main-guard` runs a call that would hold the turn in the background (`run_in_background`) instead of refusing it. That covers a `sleep` of 30 s or more, a polling loop, or a timeout above `bash.mainGuard.capSec`. It refuses where no background run can start, an extension replaced the tool, another tool made the call, or a sandbox is on: a background run does not apply the OS sandbox (`sandbox.mode`) nor the seccomp filter of the runtime sandbox (`sandbox.enabled`). The refusal names a way out that works there.
+- The bash timeout hint points to `run_in_background: true` where the guard would run the call in the background, instead of a `while kill -0` loop the main session refuses.
 
 ### Fixed
 
+- A `cyber` or `frontier_llm` refusal from `claude-sonnet-5-5` now reruns on `claude-sonnet-5` when no fallback is configured, matching Anthropic's documented Sonnet 5.5 fallback; before, the run ended on the refusal. A refusal that arrives mid-stream after a partial tool call now falls back too; the partial call never runs and is dropped from the context.
+- A tool call blocked by the permission gate now tells the model that the whole call was rejected before it ran; before, the model could read a blocked compound command as only partly refused and report work that never happened.
+- Without a UI (`nycode -p`, JSON mode, subagents), the `bash` and `powershell` schema sent to Anthropic no longer offers `run_in_background`, which always failed there; the strict schema made the model write it in almost every call.
+- A run's finish notice reaches the model inside `<system-reminder>` tags, says that no human input has occurred and fences the log tail as untrusted data (`<command_output>`, with reminder tags and `Human:`/`Assistant:` lines escaped); `monitor` events, including the last output sent with the end notice, carry the same note and escaping. The notice goes to the conversation that started the run: live when it is active, otherwise held and delivered, without starting a turn, when it is active again; a fork gets it live only for runs started before the fork. A run that finishes while Nycode switches conversations no longer loses its notice. Once two conversations have been live at the same time in one process (ACP sessions), every live one gets every notice, as before (ADR-0045).
 - Settings load while another process holds their lock instead of failing and keeping the file as a corrupt backup; a write still needs the lock. A new global settings directory is created owner-only (0700)
 - Concurrent appends to one session transcript run one at a time, so the session summary counts every entry
 - A nested tool call to a `concurrency: "exclusive"` tool waits for the other exclusive calls, as a call to a sequential tool already did
@@ -79,17 +67,6 @@
 - Diagnostics traces are one trace per prompt: each `agent_start` opens an `invoke_agent nycode` root (with `gen_ai.conversation.id`), there is no process root span any more, an inherited `TRACEPARENT` is honored outside the TUI and in subagents only, and Nycode's own `TRACEPARENT` names the root only while the prompt runs. See [Observability](docs/observability.md)
 - The OTLP metrics `nycode.tool.duration_ms` and `nycode.llm.duration_ms` (ms) are now `nycode.tool.duration` and `nycode.llm.duration` (seconds), and metric temporality defaults to cumulative (`OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta` keeps delta); metrics are exported every `OTEL_METRIC_EXPORT_INTERVAL`, on a session change and at shutdown instead of at every turn
 - OTLP export defaults to `http/protobuf`; set `OTEL_EXPORTER_OTLP_PROTOCOL=http/json` for the previous JSON bodies
-
-### Added
-
-- OTLP exporter settings from the standard variables: `OTEL_EXPORTER_OTLP_{PROTOCOL,TIMEOUT,COMPRESSION}` and their per-signal forms, `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE`, `OTEL_METRIC_EXPORT_INTERVAL` and `OTEL_SDK_DISABLED`; `/doctor` warns about `grpc`, invalid values and the unsupported TLS file variables
-- OTLP export retries network errors and HTTP 408/429/502/503/504 with `Retry-After` or exponential backoff and jitter within the export timeout, sends gzip bodies on request and a `Nycode-OTLP-Exporter-JavaScript/<version>` User-Agent
-- `bash` and `powershell` commands get the `TRACEPARENT` of their `execute_tool` span; MCP `tools/call` requests carry `params._meta.traceparent` when OTLP trace export is configured
-- `nycode.llm.time_to_first_token` histogram and `nycode.llm.time_to_first_token_ms` on `chat` spans; `error.type` on failed spans; model-call log records carry the `EventName` `nycode.api_request` / `nycode.api_error`
-- [Observability](docs/observability.md) documents the trace model, the exported signals, the environment variables and the local files
-
-### Fixed
-
 - Shutdown waits for OTLP sends still in flight (up to 2 s), so the spans of the last `-p` prompt are no longer lost
 - `/debug` redacts credentials in the screen lines and session messages it writes, including values under secret-named JSON keys and lines whose highlighting splits a key from its value; the crash log and `/bug` also redact the JSON form `"password": "…"`
 - Log, body-capture and diagnostics records correlate with the trace of their own span instead of the process trace
@@ -97,32 +74,28 @@
 - OTLP export failures name the signal and the endpoint origin instead of the full URL, so a credential in the endpoint path or query string no longer reaches `diag.jsonl`; an invalid OTLP header is left out of the request and reported by name instead of failing the whole export and quoting its value
 - OTLP export writes the local `traces.jsonl` before any network wait and sends traces, metrics and logs in parallel, so a slow collector path for one signal no longer costs the others their shutdown budget; periodic metric exports no longer overlap, and nothing is sent after the exporter shut down
 - A prompt that ends mid-tool or mid-turn (a failed run, a shutdown) closes its open tool and turn spans with it (`nycode.tool.interrupted`), so they are exported and later records no longer correlate with them
-### Changed
-
-- Release binaries are built with Bun 1.4.5 (was 1.4.4).
-
-### Fixed
-
 - Print and JSON mode runs, subagents included, no longer run the `statusLine` command, arm its refresh timer or watch the settings files, and no longer leave an orphan `node` process behind.
 - Skill discovery reads and parses each skill file once per startup pass and resolves the `skillOverrides` chain once per catalog build, which lowers startup CPU and peak memory with large skill catalogs.
-### Changed
-
-- `tools.bash.backgroundOnTimeout` is on by default. In an interactive session with the `run` extension, a bash command that hits a timeout of 120 s or more keeps running in the background and reports when it finishes, instead of being killed. Shorter timeouts are probes and still stop the command. Print mode, subagents and calls another tool makes (a script) are unchanged (ADR-0044).
-- In the main interactive session, `bash-main-guard` runs a call that would hold the turn in the background (`run_in_background`) instead of refusing it. That covers a `sleep` of 30 s or more, a polling loop, or a timeout above `bash.mainGuard.capSec`. It refuses where no background run can start, an extension replaced the tool, another tool made the call, or a sandbox is on: a background run does not apply the OS sandbox (`sandbox.mode`) nor the seccomp filter of the runtime sandbox (`sandbox.enabled`). The refusal names a way out that works there.
-- The bash timeout hint points to `run_in_background: true` where the guard would run the call in the background, instead of a `while kill -0` loop the main session refuses.
-
-### Fixed
-
 - A bash timeout no longer throws out of the timer when the run registry is at its limit of 8 live runs. The command stops like a normal timeout and the message says why it could not move to the background, without the timeout hint to retry there.
 - A bash `run_in_background` command runs with the environment the bash tool built (session environment, `spawnHook`), as in the foreground, instead of the plain shell environment.
 - A bash command run in the background (`run_in_background`, or a wait the main session moves there) is named after the requested command in the Run section and in the finish notice. Before, every such run had the same name: the first 80 characters of `shellCommandPrefix`, which the bash tool runs before each command.
 - `/new`, `/resume` and fork keep live runs (`run start`, bash `run_in_background`, a detected `nohup`) in the Run section, as Claude Code keeps background tasks running and listed after `/clear`. Before, the run kept running but left the Run section, `task_stop` could not find it and it no longer counted toward the limit of 8 live runs. Finished runs and runs whose process is already being stopped (a `monitor` watch ends on the switch) still go, and a run's finish notice still reaches the active session.
-### Fixed
-
 - The read-only built-in agents (`Explore`, `Plan`, `code-reviewer`, `gate-runner`, `plan-reviewer`, `security-reviewer`) no longer inherit MCP tools, which could write (Linear, browser, desktop): their `disallowedTools` now include `mcp__*`
 - A subagent's `disallowedTools` entries `mcp__*`, `mcp__<server>` and `mcp__<server>__*` also stay as patterns in the child's `--exclude-tools`, so a server the parent had not connected yet is denied too
 - `headless-lean` now recognizes the embedded `# Working contract (Nycode)` title, so the short headless contract replaces it
 - The `mcp_servers` prompt section no longer lists a connected server when `--tools`/`--exclude-tools` leave the session none of its tools
+
+### Removed
+
+- The Radius provider no longer imports a model catalog stored in the OAuth credential (`gatewayConfig`); the catalog comes from the models store or the gateway
+- Removed the startup migrations and their deprecation warnings (`oauth.json` and `settings.json` API keys into `auth.json`, sessions from the agent root, `commands` to `prompts`, `tools/` binaries to `bin/`, the deprecated `tools/` directory notice, un-namespaced keybinding names); `keybindings.json` is no longer rewritten
+- Removed the settings keys `queueMode`, `websockets` and `retry.maxDelayMs` from the schema; they are no longer mapped to `steeringMode`, `transport` and `retry.provider.maxRetryDelayMs`, and an old `skills` object is no longer converted to the list form. A settings file that still holds any of them loads and ignores them; at startup the three keys get the generic `Unknown setting` warning
+- Removed `scripts/migrate-sessions.sh` and the `.v<N>.bak` backup that session migration wrote
+- Removed the fallback that read MCP OAuth credentials stored under the server URL alone, the key older versions wrote. A server whose credentials sit under that key needs a new sign-in (`/mcp` or `nycode mcp login`)
+- Removed the `codemode-deferred` MCP exposure alias. A server or `toolExposure` entry that still uses it fails validation with an error that lists the allowed values (`codemode`, `deferred`, `direct`, `hidden`); use `codemode`
+- Removed the lookup of npm packages installed by hand in the global npm root (including the pnpm global list). Only packages in the managed npm directory of the user or the project are read; install them again with `nycode install npm:<name>`
+- Removed the move of a memory store kept under the pre-digest project slug (the project path with separators turned into dashes) to the current slug
+- Removed the todo replay of tool results recorded before the `nycode:todo` snapshot entries and of the pre-status `done` flag; an unknown status still reads as `pending`
 
 ## [2.1.0] - 2026-12-08
 

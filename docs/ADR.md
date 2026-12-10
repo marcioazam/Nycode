@@ -742,7 +742,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   upstream mantém essas migrações, então uma sincronização que as altere conflita (modify/delete quando o arquivo
   saiu inteiro), e o conflito se resolve mantendo a remoção. Ledger por item em `docs/audits/zero-legado-2026-12-08/README.md`. Rollback: reverter a fatia 2
   (`722467662`); os registros podados voltam do commit base `60db16d9c`.
-## ADR-0042: fallback padrão de recusa Sonnet 5.5 -> Sonnet 5 em `cyber` e `frontier_llm` (2026-12-09, aceita)
+## ADR-0048: fallback padrão de recusa Sonnet 5.5 -> Sonnet 5 em `cyber` e `frontier_llm` (2026-12-09, aceita)
 
 - Contexto: no panorama de 2026-12-08 (TB 2.1), 7 execuções do Nycode terminaram em recusa `cyber` do Sonnet 5.5
   (`crack-7z-hash`, `vulnerable-secret`, `break-filter-js-from-html`, uma de `feal-differential-cryptanalysis`). O
@@ -786,7 +786,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   `-p` do bench não tem segundo plano, então nenhum aviso é gerado. O aviso e o destino ficam com os testes e o E2E
   na TUI. O status segue `proposta` até a decisão do dono sobre o merge.
   Rollback: reverter os commits do PR #565.
-## ADR-0042: ponto único de verificação e hooks somente leitura; timeouts de CI medidos acima de 5 min (2026-12-10, aceita)
+## ADR-0049: ponto único de verificação e hooks somente leitura; timeouts de CI medidos acima de 5 min (2026-12-10, aceita)
 
 - Contexto: o SOTA Repository Guide (`CI-03`, `CI-20`) pede um ponto único `fast|pr|full`, verificação somente
   leitura e jobs de CI com `timeout-minutes` de até 5 min. O pre-commit rodava `npm run check` inteiro (Biome com

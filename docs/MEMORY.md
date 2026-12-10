@@ -193,7 +193,7 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   git) nem `dist/`; antes de knip, testes ou bench rodar `npm ci --ignore-scripts`, `npm run hydrate:model-data` e
   `npm run build:offline` (o `build` regenera arquivos rastreados de modelo). O `core.hooksPath` (`.husky/_`) vem da
   config git comum e aponta para um diretório gerado que o worktree não tem: ali o `git commit` não roda o
-  pre-commit, e `bash scripts/harness/repo/pre-commit.sh` roda à mão. Evidência: `git config --get core.hooksPath`.
+  pre-commit, e `bash scripts/harness/repo/verify-all.sh fast` roda à mão. Evidência: `git config --get core.hooksPath`.
 - 2026-12-08 exports: aumento de módulo não é import. `packages/coding-agent/src/core/keybindings/keybindings.ts`
   aumenta `Keybindings` com `declare module "@nycode/tui"`, e nem o knip nem um sensor de imports veem esse uso; sem o
   `export` no tui, o aumento não se funde e o `tsc` acusou 119 erros TS2345 em `keyof Keybindings`. Antes de tirar o
@@ -291,11 +291,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `HOME=/tmp` (`run-security.sh:156`): como root, deixava em `~/.cache/nycode-ci` arquivos que só saem com `sudo`. As
   ferramentas do gate local ficam em `bin-<hash de install-tools.sh>` (`local.sh:17`), então um bump de pin reinstala
   todas. Evidência: `scripts/checks/regressions/test_ci_cleanup.py`.
-- 2026-12-10 scripts: o pre-commit não restagia arquivo com trecho não staged. Quando o `npm run check` reescreve um
-  desses arquivos, o hook sai 1 ("checks rewrote …") sem tocar no índice; é preciso revisar o arquivo, dar `git add` e
-  commitar de novo (`scripts/harness/repo/pre-commit.sh:18-34,91-100`). O `check-leaks.sh --staged` varre uma cópia
-  do índice (`git checkout-index`, `:172`), não a árvore de trabalho. Evidência:
-  `scripts/checks/pre-commit-stdin.test.mjs` e `scripts/checks/regressions/test_check_leaks.py`.
+- 2026-12-10 scripts: o `check-leaks.sh --staged` varre uma cópia do índice (`git checkout-index`), não a árvore de
+  trabalho. Evidência: `scripts/checks/regressions/test_check_leaks.py`.
 - 2026-12-09 tui: o marked decodifica referências numéricas (`&#27;`, `&#x9b;`, `&#13;`) no `inlineText`, depois do
   `sanitizeMarkdownSource` que o `Markdown` roda na fonte (`packages/tui/src/markdown/markdown.ts:108`). Limpar só a
   fonte deixa um controle C0 ou C1 escrito como referência chegar ao terminal: o token também precisa ser limpo

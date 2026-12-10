@@ -11,17 +11,10 @@
 - Removed `getRadiusModels` and `requireRadiusGateway` from `@nycode/ai/providers/radius-config`; no replacement (`getRadiusModelsFromConfig`, `normalizeRadiusGatewayUrl` and `loadRadiusGatewayConfig` stay)
 - Removed 63 values and 101 types (the ones named above included) from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
 
-### Removed
-
-- The openai-completions replay no longer reads an encrypted `reasoning_details` entry stored in a tool call's `thoughtSignature` (the format sessions used before details moved to the thinking block); only the thinking-block signature is replayed
-- The Radius provider no longer imports a model catalog stored in the OAuth credential (`gatewayConfig`); the catalog comes from the models store or the gateway. The models store cache identity of a credential without `gatewayConfig` is unchanged
 ### Added
 
 - Re-exported the typed OTLP/JSON payloads (`OtlpTracesData`, `OtlpMetricsData`, `OtlpLogsData`, `OtlpAnyValue`, `OtlpKeyValue`, `OtlpMetricsOptions`) and the protobuf encoders (`encodeOtlpTraces`, `encodeOtlpMetrics`, `encodeOtlpLogs`) from `@nycode/telemetry/render`
 - Radius: the gateway URL and the `baseUrl` that `/v1/config` returns must use `https:` (or `http:` only on `localhost`, `127.0.0.1` or `[::1]`) and carry no credentials. Any other gateway is refused before the API key or OAuth tokens leave: on config load, login and refresh. Restored models with an insecure `baseUrl` are dropped. `normalizeRadiusGatewayUrl` still never throws, so startup is unaffected; move a plain-http gateway to https (soteiros audit 2026-12-09)
-
-### Added
-
 - `parseRetryAfterHeaders` (`@nycode/ai/utils/provider-retry`): reads `retry-after-ms`, then `retry-after` (seconds or HTTP-date). An empty, negative, unreadable or infinite value returns `undefined`
 - `isLoopbackHostname` (`@nycode/ai/utils/host`), shared by the Radius and Kimi transport checks
 - `isSecureRadiusUrl` and `assertSecureRadiusGateway` (`@nycode/ai/providers/radius-config`)
@@ -40,6 +33,11 @@
 - OpenAI Codex and the GitHub Copilot login fall back to their own backoff on a negative, empty or unreadable `Retry-After`. Before, a negative value made both retry at once, Codex did the same on an empty `retry-after-ms`, and Copilot gave up on an unreadable value. Copilot also honors `retry-after-ms`
 - Anthropic: a thrown non-`Error` value (a BigInt or a cyclic object, for example from `onPayload`) ends the stream with an error message instead of leaving it open. Values that serialize keep their JSON in the message
 - A telemetry adapter that throws, rejects or never calls the span callback no longer breaks or alters the model stream, and the token and cost counters still record. The adapter failure is dropped without a log
+
+### Removed
+
+- The openai-completions replay no longer reads an encrypted `reasoning_details` entry stored in a tool call's `thoughtSignature` (the format sessions used before details moved to the thinking block); only the thinking-block signature is replayed
+- The Radius provider no longer imports a model catalog stored in the OAuth credential (`gatewayConfig`); the catalog comes from the models store or the gateway. The models store cache identity of a credential without `gatewayConfig` is unchanged
 
 ## [2.1.0] - 2026-12-08
 
