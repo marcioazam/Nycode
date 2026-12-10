@@ -192,40 +192,23 @@ export function registerFleetUi(
 				const has = controller.rows().length > 0;
 				if (has || shown) render();
 				shown = has;
-				if (has) armTick();
 			});
 		};
-		let timer: ReturnType<typeof setInterval> | undefined;
-		const stopTick = (): void => {
-			if (timer === undefined) return;
-			clearInterval(timer);
-			timer = undefined;
-		};
-		const tick = () => {
+		subscribe();
+		const timer = setInterval(() => {
 			subscribe(); // getSource() may only start answering after session_start
 			ticks += 1;
 			// Animation frames re-render without reading the fleet again; idle ticks keep the old 1 s cadence.
 			if (lastView?.frame !== undefined && lastView.running > 0) return render();
 			if (ticks % IDLE_EVERY !== 0) return;
 			const view = controller.view();
-			if (view.rows.some((r) => r.state === "running") || view.rows.length > 0 || view.finished > 0) {
-				render();
-			} else if (subscribedTo !== undefined) {
-				// Nothing to draw: sleep until the fleet source reports rows; its listener re-arms the tick.
-				stopTick();
-			}
-		};
-		const armTick = (): void => {
-			if (timer !== undefined) return;
-			timer = setInterval(tick, TICK_MS);
-			timer.unref?.();
-		};
-		subscribe();
-		armTick();
+			if (view.rows.some((r) => r.state === "running") || view.rows.length > 0 || view.finished > 0) render();
+		}, TICK_MS);
+		timer.unref?.();
 		cleanup = () => {
 			offInput();
 			offChange?.();
-			stopTick();
+			clearInterval(timer);
 			nav.unregister("subagents");
 			ctx.ui.setWidget(WIDGET_KEY, undefined);
 		};
