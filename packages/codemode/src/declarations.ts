@@ -31,6 +31,8 @@ const UPPER_BOUNDS = new Set(["maximum", "exclusiveMaximum", "maxLength", "maxIt
 const MAX_TAG_CHARS = 80;
 /** Characters that end a `//` comment. */
 const LINE_TERMINATORS = /[\r\n\u2028\u2029]/g;
+/** Keywords that give a schema a type of its own, which applies together with its `anyOf`, `oneOf` or `allOf`. */
+const OWN_TYPE_KEYWORDS = ["type", "properties", "additionalProperties", "items", "prefixItems"];
 
 export interface RenderDeclarationsOptions {
 	tools?: readonly CodemodeTool[];
@@ -128,11 +130,20 @@ function union(types: string[]): string {
 	return unique.length === 0 ? "never" : unique.join(" | ");
 }
 
+/** `A & B`, with each union in parentheses. `unknown` parts add nothing and drop out, and so do repeated parts. */
+function intersection(types: string[]): string {
+	const known = [...new Set(types)].filter((type) => type !== "unknown");
+	if (known.length === 0) return "unknown";
+	return known.map((type) => (type.includes(" | ") ? `(${type})` : type)).join(" & ");
+}
+
 /**
  * Convert a JSON Schema to a TypeScript type expression: objects on one line (`{ a: string; b?: number; }`) with properties sorted by name,
  * or one property per line with `//` comments when a property has a description or constraints the
- * type cannot express (`// @integer @minimum 1 @default 20`); `Array<T>` for arrays. Local references
- * (`#/$defs/...`, `#/definitions/...`) resolve against `schema`; recursive and remote references
+ * type cannot express (`// @integer @minimum 1 @default 20`); `Array<T>` for arrays, and `[A, B, ...Array<T>]` for
+ * `prefixItems` followed by `items`. A schema with a type of its own next to an `anyOf`, `oneOf` or `allOf` renders as
+ * its own type intersected with the combinator's (`Own & (A | B)`). Local references (`#/$defs/...`,
+ * `#/definitions/...`) resolve against `schema`; recursive and remote references
  * render as `unknown`. A result longer than `maxChars` is rendered again without the constraint tags,
  * and renders as `unknown` if it is still too long.
  */
@@ -217,12 +228,19 @@ function typeOf(schema: unknown, context: SchemaContext): string {
 	if (Array.isArray(schema.enum)) return union(schema.enum.map((value) => JSON.stringify(value) ?? "unknown"));
 
 	const variants = Array.isArray(schema.anyOf) ? schema.anyOf : Array.isArray(schema.oneOf) ? schema.oneOf : undefined;
-	if (variants) return union(variants.map((variant) => toType(variant, context)));
-	if (Array.isArray(schema.allOf)) {
-		const parts = schema.allOf.map((part) => toType(part, context)).filter((part) => part !== "unknown");
-		return parts.length === 0
-			? "unknown"
-			: parts.map((part) => (part.includes(" | ") ? `(${part})` : part)).join(" & ");
+	const combined = variants
+		? union(variants.map((variant) => toType(variant, context)))
+		: Array.isArray(schema.allOf)
+			? intersection(schema.allOf.map((part) => toType(part, context)))
+			: undefined;
+	if (combined !== undefined) {
+		// The schema's own keywords apply too: `{ type: "string", anyOf: [{ format: "email" }, { format: "uri" }] }` is a
+		// string, and the properties next to an `allOf` of `if`/`then` conditions stay.
+		const own = OWN_TYPE_KEYWORDS.some((keyword) => schema[keyword] !== undefined)
+			? typeOf({ ...schema, anyOf: undefined, oneOf: undefined, allOf: undefined }, context)
+			: "unknown";
+		if (own === "unknown") return combined;
+		return combined === "unknown" ? own : intersection([own, combined]);
 	}
 
 	const type = schema.type;
@@ -242,9 +260,7 @@ function typeOf(schema: unknown, context: SchemaContext): string {
 		case "object":
 			return objectType(schema, context);
 		case undefined:
-			if ("properties" in schema || "additionalProperties" in schema || "required" in schema) {
-				return objectType(schema, context);
-			}
+			if ("properties" in schema || "additionalProperties" in schema) return objectType(schema, context);
 			if ("items" in schema || "prefixItems" in schema) return arrayType(schema, context);
 			return "unknown";
 		default:
@@ -253,16 +269,17 @@ function typeOf(schema: unknown, context: SchemaContext): string {
 }
 
 function arrayType(schema: Record<string, unknown>, context: SchemaContext): string {
-	if (schema.items !== undefined && !Array.isArray(schema.items)) {
-		return `Array<${toType(schema.items, context)}>`;
+	const { items, prefixItems } = schema;
+	// Drafts before 2020-12 put a tuple in `items`; 2020-12 puts it in `prefixItems`, and `items` types the elements after it.
+	const tuple = Array.isArray(prefixItems) ? prefixItems : Array.isArray(items) ? items : [];
+	if (tuple.length === 0) {
+		return items === undefined || Array.isArray(items) ? "unknown[]" : `Array<${toType(items, context)}>`;
 	}
-	const tuple = Array.isArray(schema.prefixItems)
-		? schema.prefixItems
-		: Array.isArray(schema.items)
-			? schema.items
-			: [];
-	if (tuple.length > 0) return `[${tuple.map((item) => toType(item, context)).join(", ")}]`;
-	return "unknown[]";
+	const elements = tuple.map((item) => toType(item, context));
+	// The tuple stays closed when the rest has no type of its own: `items` missing, `true`, `false`, unknown or never.
+	const rest = Array.isArray(prefixItems) && items !== undefined ? toType(items, context) : "unknown";
+	if (rest !== "unknown" && rest !== "never") elements.push(`...Array<${rest}>`);
+	return `[${elements.join(", ")}]`;
 }
 
 function descriptionOf(property: unknown): string {

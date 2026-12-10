@@ -13,8 +13,10 @@ sandbox must be a separate Worker, and which limits apply.
 
 ## Try it locally
 
-Install `@nycode/codemode` and `wrangler` in each directory, then start both Workers in
-one process:
+`@nycode/codemode` is a workspace of this repository and is not published to npm. In a checkout, run
+`npm ci --ignore-scripts && npm run build` at the root: both Workers resolve the package through the root's
+`node_modules`, and `npx` downloads Wrangler, which the repository does not install. Then start both Workers in one
+process from this directory:
 
 ```sh
 npx wrangler dev -c agent/wrangler.jsonc -c sandbox/wrangler.jsonc
@@ -29,3 +31,11 @@ Deploy the sandbox first, because the agent's binding refers to it by name:
 (cd sandbox && npx wrangler deploy)
 (cd agent && npx wrangler deploy)
 ```
+
+The `agent` Worker runs the body of any POST request as a script, without authentication (`agent/src/index.ts`).
+Its configuration has no routes, so `wrangler deploy` publishes it on a public `*.workers.dev` URL:
+[`workers_dev`](https://developers.cloudflare.com/workers/wrangler/configuration/) defaults to `true` without routes.
+Anyone who finds that URL can run scripts on your account. Put the Worker behind authentication, such as
+[Cloudflare Access](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/#manage-access-to-workersdev),
+or give it no public URL with `"workers_dev": false` and `"preview_urls": false` in `agent/wrangler.jsonc`, as the
+sandbox Worker does.

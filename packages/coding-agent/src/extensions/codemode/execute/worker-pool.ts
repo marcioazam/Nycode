@@ -6,8 +6,8 @@ import { DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS } from "@nycode/codemode";
 
 /**
  * Heap limit for the QuickJS VM. The worker shares Nycode's process, so without a limit a runaway
- * script can grow to wasm32's 4 GiB and take the session down. Overruns throw
- * `InternalError: out of memory` inside the script.
+ * script can grow to wasm32's 4 GiB and take the session down. An overrun ends the script with
+ * `InternalError: out of memory`; its `catch` and `finally` blocks do not run.
  */
 export const CODEMODE_MEMORY_LIMIT_BYTES = 256 * 1024 * 1024;
 

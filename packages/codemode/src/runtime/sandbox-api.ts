@@ -115,7 +115,7 @@ export interface CodemodeSandboxBaseOptions {
 	 * Functions exposed as top-level identifiers instead of on `tools`, for host helpers such as
 	 * attaching an image to the result. They behave like tools (JSON round trip, promise result)
 	 * but are not recorded in `result.calls`. Names must be identifiers and may not shadow the
-	 * built-in globals (`tools`, `ALL_TOOLS`, `console`, `text`, `image`, `exit`, `store`, `load`).
+	 * built-in globals (`tools`, `ALL_TOOLS`, `console`, `text`, `image`, `exit`, `globalThis`, `store`, `load`).
 	 */
 	globals?: CodemodeTool[];
 	/**
@@ -127,9 +127,10 @@ export interface CodemodeSandboxBaseOptions {
 	timeoutMs?: number;
 	/**
 	 * Maximum memory the QuickJS VM may allocate, from 1 to 4294967295 bytes (the sandbox throws for
-	 * any other number, which QuickJS would read as no limit or as another one). Allocations beyond it
-	 * fail inside the script as `InternalError: out of memory`. Default: no limit beyond wasm32's 4 GiB
-	 * address space.
+	 * any other number, which QuickJS would read as no limit or as another one). Allocations beyond the
+	 * limit end the execution with `InternalError: out of memory` and `kind: "sandbox"` (`kind: "script"` when the
+	 * source is still compiling); the script's `catch` and `finally` blocks do not run. Default: no limit beyond
+	 * wasm32's 4 GiB address space.
 	 */
 	memoryLimitBytes?: number;
 }
