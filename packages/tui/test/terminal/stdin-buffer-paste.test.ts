@@ -320,4 +320,148 @@ describe("StdinBuffer Bracketed Paste", () => {
 
 		assert.deepStrictEqual(pastes, []);
 	});
+
+	it("caps pasteBuffer and emits bounded paste without markers when trailing bytes follow an end marker", (t) => {
+		t.mock.timers.enable({ apis: ["setTimeout"] });
+		const guarded = new StdinBuffer({ maxPasteSize: 1024, pasteTimeout: 500, timeout: 10 });
+		const pastes: string[] = [];
+		const sequences: string[] = [];
+		guarded.on("paste", (data) => pastes.push(data));
+		guarded.on("data", (seq) => sequences.push(seq));
+		const internal = guarded as unknown as { pasteBuffer: string };
+
+		try {
+			guarded.process("\x1b[200~a\x1b[201~b");
+			assert.ok(internal.pasteBuffer.length <= 1124);
+			for (let i = 0; i < 100; i++) {
+				guarded.process("x".repeat(100));
+				assert.ok(internal.pasteBuffer.length <= 1124);
+			}
+
+			t.mock.timers.tick(2000);
+			assert.strictEqual(pastes.length, 1);
+			assert.ok(pastes[0]!.length <= 1024);
+			assert.strictEqual(pastes[0]!.includes("\x1b[200~"), false);
+			assert.strictEqual(pastes[0]!.includes("\x1b[201~"), false);
+			assert.strictEqual(
+				sequences.some((seq) => seq.includes("x")),
+				false,
+			);
+		} finally {
+			guarded.destroy();
+		}
+	});
+
+	it("caps pasteBuffer when repeated end markers with short tails exceed maxPasteSize", (t) => {
+		t.mock.timers.enable({ apis: ["setTimeout"] });
+		const guarded = new StdinBuffer({ maxPasteSize: 1024, pasteTimeout: 500, timeout: 10 });
+		const pastes: string[] = [];
+		guarded.on("paste", (data) => pastes.push(data));
+		const internal = guarded as unknown as { pasteBuffer: string };
+		const chunk = `\x1b[201~${"y".repeat(94)}`;
+
+		try {
+			guarded.process("\x1b[200~a");
+			assert.ok(internal.pasteBuffer.length <= 1124);
+			for (let i = 0; i < 100; i++) {
+				guarded.process(chunk);
+				assert.ok(internal.pasteBuffer.length <= 1124);
+			}
+
+			t.mock.timers.tick(2000);
+			assert.strictEqual(pastes.length, 1);
+			assert.ok(pastes[0]!.length <= 1024);
+			assert.strictEqual(pastes[0]!.includes("\x1b[200~"), false);
+			assert.strictEqual(pastes[0]!.includes("\x1b[201~"), false);
+		} finally {
+			guarded.destroy();
+		}
+	});
+
+	it("treats up to 4096 trailing bytes after an end marker as keys when maxPasteSize is larger", (t) => {
+		t.mock.timers.enable({ apis: ["setTimeout"] });
+		const guarded = new StdinBuffer({ maxPasteSize: 8192, pasteTimeout: 500, timeout: 10 });
+		const pastes: string[] = [];
+		const sequences: string[] = [];
+		guarded.on("paste", (data) => pastes.push(data));
+		guarded.on("data", (seq) => sequences.push(seq));
+
+		try {
+			guarded.process(`\x1b[200~a\x1b[201~${"x".repeat(4096)}`);
+			t.mock.timers.tick(2000);
+			assert.deepStrictEqual(pastes, ["a"]);
+			assert.strictEqual(sequences.length, 4096);
+			assert.ok(sequences.every((seq) => seq === "x"));
+		} finally {
+			guarded.destroy();
+		}
+	});
+
+	it("treats 4097 trailing bytes after an end marker as paste content when maxPasteSize is larger", (t) => {
+		t.mock.timers.enable({ apis: ["setTimeout"] });
+		const guarded = new StdinBuffer({ maxPasteSize: 8192, pasteTimeout: 500, timeout: 10 });
+		const pastes: string[] = [];
+		const sequences: string[] = [];
+		guarded.on("paste", (data) => pastes.push(data));
+		guarded.on("data", (seq) => sequences.push(seq));
+
+		try {
+			guarded.process(`\x1b[200~a\x1b[201~${"x".repeat(4097)}`);
+			t.mock.timers.tick(2000);
+			assert.deepStrictEqual(pastes, [`a${"x".repeat(4097)}`]);
+			assert.deepStrictEqual(sequences, []);
+		} finally {
+			guarded.destroy();
+		}
+	});
+
+	it("closes paste after deferred-end overflow and emits following keys", (t) => {
+		t.mock.timers.enable({ apis: ["setTimeout"] });
+		const guarded = new StdinBuffer({ maxPasteSize: 8192, pasteTimeout: 500, timeout: 10 });
+		const pastes: string[] = [];
+		const sequences: string[] = [];
+		guarded.on("paste", (data) => pastes.push(data));
+		guarded.on("data", (seq) => sequences.push(seq));
+
+		try {
+			guarded.process(`\x1b[200~a\x1b[201~${"x".repeat(4097)}`);
+			guarded.process("\x1b[201~ok");
+			t.mock.timers.tick(2000);
+			assert.deepStrictEqual(pastes, [`a${"x".repeat(4097)}`]);
+			assert.deepStrictEqual(sequences, ["o", "k"]);
+		} finally {
+			guarded.destroy();
+		}
+	});
+
+	it("emits a paste that closes at exact maxPasteSize without losing content", (t) => {
+		t.mock.timers.enable({ apis: ["setTimeout"] });
+		const guarded = new StdinBuffer({ maxPasteSize: 8192, pasteTimeout: 500, timeout: 10 });
+		const pastes: string[] = [];
+		const sequences: string[] = [];
+		guarded.on("paste", (data) => pastes.push(data));
+		guarded.on("data", (seq) => sequences.push(seq));
+
+		try {
+			guarded.process(`\x1b[200~${"b".repeat(8192)}\x1b[201~`);
+			assert.deepStrictEqual(pastes, ["b".repeat(8192)]);
+			assert.deepStrictEqual(sequences, []);
+		} finally {
+			guarded.destroy();
+		}
+	});
+
+	it("strips ESC when single-pass marker removal leaves a reconstructed paste marker", () => {
+		processInput("\x1b[200~X\x1b[20\x1b[201~1~Y\x1b[201~");
+
+		assert.deepStrictEqual(emittedPaste, ["X[201~Y"]);
+		assert.deepStrictEqual(emittedSequences, []);
+	});
+
+	it("strips ESC when single-pass marker removal leaves a reconstructed start marker", () => {
+		processInput("\x1b[200~X\x1b[20\x1b[201~0~Y\x1b[201~");
+
+		assert.deepStrictEqual(emittedPaste, ["X[200~Y"]);
+		assert.deepStrictEqual(emittedSequences, []);
+	});
 });
