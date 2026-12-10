@@ -90,6 +90,7 @@ export function allocateImageId(): number {
 	return Math.floor(Math.random() * 0x7fffffff) + 1;
 }
 
+/** Encode Kitty graphics; `base64Data` is embedded raw and must be pure RFC 4648 base64 (`renderImage` checks it). */
 export function encodeKitty(
 	base64Data: string,
 	options: {
@@ -157,6 +158,7 @@ export function deleteAllKittyPlacements(): string {
 	return "\x1b_Ga=d,d=a,q=2\x1b\\";
 }
 
+/** Encode iTerm2 image; `base64Data` is embedded raw and must be pure RFC 4648 base64 (`renderImage` checks it). */
 export function encodeITerm2(
 	base64Data: string,
 	options: {
@@ -185,6 +187,9 @@ export function encodeITerm2(
 	return `\x1b]1337;File=${params.join(";")}:${base64Data}\x07`;
 }
 
+// Kitty and iTerm2 image payloads are base64 (RFC 4648); rejecting other bytes blocks escape injection.
+const BASE64_PAYLOAD = /^[A-Za-z0-9+/]+={0,2}$/;
+
 export function renderImage(
 	base64Data: string,
 	imageDimensions: ImageDimensions,
@@ -193,6 +198,9 @@ export function renderImage(
 	const caps = getCapabilities();
 
 	if (!caps.images) {
+		return null;
+	}
+	if (!BASE64_PAYLOAD.test(base64Data)) {
 		return null;
 	}
 

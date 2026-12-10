@@ -3,10 +3,13 @@ import assert from "node:assert";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { stripTerminalSequences } from "../../src/ansi-text/ansi-text.ts";
+import { Image } from "../../src/image/image.ts";
 import {
 	hyperlink,
 	imageFallback,
 	isSafeHyperlinkTarget,
+	renderImage,
 	resetCapabilitiesCache,
 	setCapabilities,
 } from "../../src/image/terminal-image.ts";
@@ -60,6 +63,71 @@ describe("imageFallback", () => {
 			resetCapabilitiesCache();
 		}
 	});
+
+	it("strips terminal sequences and control characters from mimeType and filename", () => {
+		setCapabilities({ images: null, trueColor: false, hyperlinks: false });
+		try {
+			const result = imageFallback("image/png\x1b]2;X\x07", undefined, "a\x1b]2;Y\x07.png");
+			assert.ok(!result.includes("\x1b") && !result.includes("\x07"), result);
+			assert.strictEqual(result, "[Image: a.png [image/png]]");
+			const withControls = imageFallback("image/png\n", undefined, "a\r\nb.png");
+			assert.strictEqual(withControls, "[Image: a b.png [image/png ]]");
+		} finally {
+			resetCapabilitiesCache();
+		}
+	});
+
+	it("sanitizes visible text while percent-encoding control bytes in file hyperlinks", () => {
+		setCapabilities({ images: null, trueColor: false, hyperlinks: true });
+		try {
+			const result = imageFallback("image/png", undefined, "/tmp/a\x1b]2;Y\x07.png");
+			assert.ok(!result.includes("\x1b]2;") && !result.includes("\x07"), result);
+			assert.ok(result.includes("\x1b]8;;file:///tmp/a%1B%5D2;Y%07.png\x1b\\"), result);
+			assert.strictEqual(stripTerminalSequences(result), "[Image: /tmp/a.png [image/png]]");
+		} finally {
+			resetCapabilitiesCache();
+		}
+	});
+});
+
+describe("renderImage", () => {
+	for (const protocol of ["kitty", "iterm2"] as const) {
+		it(`rejects non-base64 payload and accepts valid base64 for ${protocol}`, () => {
+			setCapabilities({ images: protocol, trueColor: false, hyperlinks: false });
+			try {
+				assert.strictEqual(renderImage("QUJD\x1b]2;PWNED\x07", { widthPx: 1, heightPx: 1 }), null);
+				assert.strictEqual(renderImage("QUJD\nAAAA", { widthPx: 1, heightPx: 1 }), null);
+				assert.strictEqual(renderImage("QU-D", { widthPx: 1, heightPx: 1 }), null);
+				assert.strictEqual(renderImage("", { widthPx: 1, heightPx: 1 }), null);
+				assert.strictEqual(renderImage("=", { widthPx: 1, heightPx: 1 }), null);
+				assert.strictEqual(renderImage("QU=D", { widthPx: 1, heightPx: 1 }), null);
+				assert.strictEqual(renderImage("QUJD===", { widthPx: 1, heightPx: 1 }), null);
+				assert.ok(renderImage("QUJD", { widthPx: 1, heightPx: 1 }) !== null);
+				assert.ok(renderImage("QUJD==", { widthPx: 1, heightPx: 1 }) !== null);
+			} finally {
+				resetCapabilitiesCache();
+			}
+		});
+	}
+});
+
+describe("Image", () => {
+	for (const protocol of ["kitty", "iterm2"] as const) {
+		it(`falls back to sanitized text when ${protocol} image data contains escape sequences`, () => {
+			setCapabilities({ images: protocol, trueColor: false, hyperlinks: false });
+			try {
+				const image = new Image("QUJD\x1b]2;PWNED\x07", "image/png", { fallbackColor: (value) => value });
+				const lines = image.render(80);
+				assert.strictEqual(lines.length, 1);
+				const [line = ""] = lines;
+				assert.match(line, /^\[Image: /);
+				assert.ok(!line.includes("\x1b") && !line.includes("\x07"), line);
+				assert.ok(!line.includes("\x1b_G") && !line.includes("\x1b]1337"), line);
+			} finally {
+				resetCapabilitiesCache();
+			}
+		});
+	}
 });
 
 describe("hyperlink", () => {
