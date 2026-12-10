@@ -120,6 +120,13 @@ obrigatórios, qualquer mudança em `packages/`.
   12/12 passam com HOME vazio e com o normal, e os 3 de `git-hooks.test.mjs` também com HOME vazio. Fato novo em
   `docs/MEMORY.md`. O resto do gate desse head passou: `check` (58 s), `ci-security`, `instruction-budget`,
   `ci-mutation`.
+- Terceiro gate final, em 7b952b568, passou `check` (62 s), `ci-gates` (321 s) e `build` (25 s) e reprovou no `test`
+  (543 s) com 1 falha em 14.500: o caso de `runtime-safety-abort.test.ts` do antigravity-acp que espera a chamada do
+  bridge e o pedido de permissão na mesma fatia. Sem relação com o diff (nenhum arquivo em `packages/`). Reproduzido
+  sob carga, 1/72 com 24 execuções em paralelo e 0/20 em série (carga da máquina entre 25 e 33 com outras sessões):
+  corrida de 20 ms no `fake-agent.mjs` entre o bridge MCP e o pedido de permissão ACP. Corrigir o teste fica fora do
+  escopo (`packages/`); o defeito foi para o `docs/MEMORY.md` e para o relatório final. Uma nova execução informada do
+  gate roda no head seguinte; se a falha voltar, o plano para e o dono decide.
 
 ## Progresso
 

@@ -179,3 +179,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   identidade e isola a configuração (`GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1`, `GIT_AUTHOR_*`,
   `GIT_COMMITTER_*`) em toda chamada ao git. Evidência: `GIT_ENV` em `scripts/harness/repo/test_verify_all.py`; 12/12
   falham com `env -i PATH="$PATH" HOME=$(mktemp -d)` sem ele e passam com ele.
+- 2026-12-10 testes: o caso "resumes a bridge call and a permission request raised by the same inference together" de
+  `packages/coding-agent/test/antigravity-acp/runtime/runtime-safety-abort.test.ts` falha sob carga com `expected echo
+  and permission calls, got [antigravity_acp_permission]`. O `fixtures/fake-agent.mjs` manda o pedido de permissão pelo
+  ACP 20 ms depois de chamar a ferramenta pelo bridge MCP; quando a chamada do bridge chega depois, o pedido de
+  permissão fecha a fatia sozinho (`requestPermission` em `runtime/binding-pool.ts`) e o teste só vê a permissão. Uma
+  falha desse caso no `./test.sh` não aponta para a mudança em teste. Evidência: falhou no gate de um branch sem diff
+  em `packages/`; 0/20 falhas em série e 1/72 com 24 execuções em paralelo (`vitest --run <arquivo> -t <nome>`).
