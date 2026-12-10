@@ -83,7 +83,7 @@ Achado, teste que o prova e módulo do commit. A coluna Commit é preenchida na 
 | L3-01 | 11 | `test/tui/render/render-output.test.ts` | logs | `05245ea53` |
 | L4-01 | 12 | `test/editor/completion/editor-autocomplete-menu.test.ts` | editor | `6ffddb771` |
 | L3-04 e L5-05 | 13 | `tui-alt-screen-overlay-input.test.ts` e `tui-alt-screen-selection.test.ts` | cliques | `6ffddb771` |
-| L6-04 | 15 | o `rg` do check da tarefa 15 | docs | o commit `docs(tui)` |
+| L6-04 | 15 | o `rg` do check da tarefa 15 | docs | `92265ff59` |
 
 ## Não feito
 
@@ -334,9 +334,9 @@ Acessadas pelas lanes em 2026-12-09 e não relidas aqui. Sustentam só itens de 
   `.rst`.
 - As lanes L3 e L4 terminaram parciais (turnos esgotados e compactação de contexto). O que ficou de fora está em NOT
   ASSESSED.
-- Durante a onda apareceu, não rastreado na raiz do worktree, `skills/system/run-workflow/SKILL.md`: cópia byte a byte de
-  uma skill do harness, gravada por um runtime de subagente (o checkout principal tem a mesma pasta desde 2026-11-27). Foi
-  apagada (arquivo e pastas vazias, sem `-r`) e não entra no PR.
+- Durante a onda apareceu, não rastreado na raiz do worktree, `./skills/system/run-workflow/SKILL.md`: cópia byte a
+  byte de uma skill do harness, gravada por um runtime de subagente (o checkout principal tem a mesma pasta desde
+  2026-11-27). Foi apagada (arquivo e pastas vazias, sem `-r`) e não entra no PR.
 - O ataque Myanmar do plano (U+102B) não dá vermelho: o `Intl.Segmenter` põe cada U+102B num cluster próprio. O ataque
   fiel usa U+1031 (Log de decisões).
 - Na tarefa 6, o caso 2 do probe (marcador de fim em cada pedaço de 4 KiB) segue perto de 1 s mesmo com o código novo:
@@ -355,6 +355,10 @@ Acessadas pelas lanes em 2026-12-09 e não relidas aqui. Sustentam só itens de 
   `assert.deepStrictEqual(emittedSequences, [])` estreita o array para `never[]`; o `node --test` só apaga os tipos, então
   o teste da tarefa 5 passava. Correção só de tipo, com a mesma asserção em runtime:
   `assert.deepStrictEqual<string[]>(emittedSequences, [])`.
+- Ainda na tarefa 18, o `scripts/ci/local.sh` do `git-deliver gate` no head `92265ff59` falhou só no `check-refs`: o
+  `scripts/check-refs.py` lê os `docs/` e cobra que toda skill citada exista em `packages/coding-agent/resources/skills`,
+  e este registro citava a skill de testes do harness do usuário e o caminho da cópia solta da raiz do worktree. Os dois
+  trechos foram reescritos num commit `docs(tui)` novo, e o gate inteiro rodou de novo no head novo.
 
 ## Log de decisões
 
@@ -467,8 +471,8 @@ O plano é um arquivo da sessão. Por isso as decisões que valem para o código
 - Tarefa 15: `rg -n "VirtualTerminal|Ctrl\+Enter" packages/tui/README.md` sem achado (exit 1); `rg -n "^### Fixed"
   packages/tui/CHANGELOG.md` com achado; markdownlint 0.24.1 com a config do repo nos `.md` alterados.
 - Tarefa 16:
-  - `python3 doces.py --base 2e2649f4e643e7df62b17261e817f09a24bcb4b8` (skill `doces-ou-travessuras`) na árvore
-    inteira, não rastreados inclusos: `verdict: DOCE (no findings)`, exit 0.
+  - `python3 doces.py --base 2e2649f4e643e7df62b17261e817f09a24bcb4b8` (`doces-ou-travessuras`, do harness do
+    usuário) na árvore inteira, não rastreados inclusos: `verdict: DOCE (no findings)`, exit 0.
   - Revisões em `gemini-4-hydrogen` (xhigh), com um brief só: security e code "aprovado com ressalvas", test
     "reprovado". Achados e destino em Resultados (Revisões).
   - Lane R1-A: vermelho do F1 observado antes da correção (teste "discards an oversized Kitty reply header exceeding
