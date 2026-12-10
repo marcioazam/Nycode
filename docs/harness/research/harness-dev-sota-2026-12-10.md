@@ -10,17 +10,18 @@ Escopo: o harness do repositório (`docs/README.md`, "Harness do repositório"):
 agentes, rules), os gates em `scripts/`, o CI e `docs/`. Fora do escopo: o harness embutido no binário
 (`packages/coding-agent/resources`) e o núcleo.
 
-Base: este trabalho empilha sobre o PR #573 (`f4bbdde4f`, `harness/dev-harness-blueprint-2026-12-10.md`, ADR-0042),
-que entregou o pipeline: ponto único de verificação (`verify-all.sh`), hooks somente leitura e timeouts de CI. Aqui
-entra o que faltava depois dele: o que o agente lê em toda sessão, os agentes e as skills do próprio repositório e os
-sensores mecânicos desse material. Decisão: ADR-0043.
+Base: este trabalho partiu do PR #573 (`f4bbdde4f`, `harness/dev-harness-blueprint-2026-12-10.md`), que entregou o
+pipeline: ponto único de verificação (`verify-all.sh`), hooks somente leitura e timeouts de CI. O #573 entrou no
+`main` pelo #582 (`e8433dfdb`, 2026-12-10) como ADR-0049, e este ramo foi fundido com o `main` depois disso. Aqui
+entra o que faltava: o que o agente lê em toda sessão, os agentes e as skills do próprio repositório e os sensores
+mecânicos desse material. Decisão: ADR-0050.
 
 ## Resumo
 
 - 6 achados medidos neste repositório (F1 a F6), 7 decisões (D1 a D7) e 8 alternativas rejeitadas.
 - Peças novas: 3 agentes somente leitura (`bench-reviewer`, `upstream-scout`, `doc-gardener`), 1 skill
   (`upstream-sync`), 1 teste de ponteiros e o grupo `repo` no orçamento de instruções.
-- Custo fixo: +457 tokens por chamada (grupo `repo` de 4.838 para 5.295), cerca de US$ 12 a cada 20 dias, 0,2% do
+- Custo fixo: +456 tokens por chamada (grupo `repo` de 4.417 para 4.873), cerca de US$ 12 a cada 20 dias, 0,2% do
   gasto medido. Os agentes só custam quando chamados.
 - Teste de resposta conhecida, com a chave registrada antes das execuções: o `upstream-scout` acertou 8 de 8
   vereditos, o `bench-reviewer` achou os 2 defeitos plantados em 4 de 4 trials e o `doc-gardener` v2 achou 23 de 24
@@ -59,7 +60,7 @@ sensores mecânicos desse material. Decisão: ADR-0043.
 | commits no `main` desde 2026-11-10 | 82; 28 tocam `bench/` (34%), 5 deles são `fix`; 8 citam o upstream |
 | custo do `AGENTS.md` | cerca de US$ 110 a cada 20 dias (cerca de 2% do gasto) |
 | crescimento do `AGENTS.md` | +9,6% em 7 dias (16.196 para 17.749 B, `cff75d524` para `a80ad39da`); 15.155 B na base deste trabalho |
-| orçamento de instruções (bytes/3,5) | produto 2.026 tokens com teto; harness do repositório 4.838 tokens sem teto |
+| orçamento de instruções (bytes/3,5) | produto 2.026 tokens com teto; harness do repositório 4.838 tokens sem teto (4.417 no `main` depois da fusão) |
 
 ## Achados
 
@@ -75,7 +76,7 @@ sensores mecânicos desse material. Decisão: ADR-0043.
   ADR-0012 e ADR-0040.
 - F3. O orçamento de instruções (`scripts/ci/instruction_budget.py`) media só o produto. O que toda sessão neste
   checkout carrega a mais (o `AGENTS.md` inteiro e o catálogo das skills e dos agentes de `.nycode/`) somava 4.838
-  tokens, 2,4 vezes o produto, sem teto.
+  tokens na base (4.417 no `main` depois da fusão), mais de 2 vezes o produto, sem teto.
 - F4. Não havia agente para as duas áreas de maior retrabalho.
   - Bench: 34% dos commits. As regras estão espalhadas por `bench-sota.md`, `benchmark-selection.md`,
     `CONTRIBUTING.md` e o RUNBOOK de 84 KB.
@@ -97,7 +98,9 @@ sensores mecânicos desse material. Decisão: ADR-0043.
     o `sota_tb21` tem digest.
   - O `sota_swe_pro` usa o SWE-bench Pro v1 do registro do Harbor, retratado com cerca de 30% de tarefas quebradas
     (`bench/suites.toml`, s3), e a skill não avisava.
-  - O `08` e o modelo de PR de sincronização falavam em 14 costuras; `check-seams.sh` imprime `seams 25/25`.
+  - O `08` e o modelo de PR de sincronização falavam em 14 costuras; `check-seams.sh` imprimia `seams 25/25` na
+    base `f4bbdde4f` e imprime `seams 24/24` depois da fusão com o `main`, onde a K25 saiu com o `packages/env`
+    (ADR-0042).
   - A métrica 9.3 e a regra 7.1 do `08` excluíam `resources/` e `import/` da raiz, que não existem. O pathspec não
     excluía nada.
   - O `08` citava números de linha do `generate:models` que mudaram.
@@ -371,18 +374,18 @@ Itens do C4 ("stale" quer dizer que o agente marcou o item como obsoleto, com ev
 | Hook ou extensão de guarda de git no repositório | o `git_guard.py` já roda pelas settings do usuário (ADR-0021); uma segunda guarda duplicaria a primeira |
 | Dividir `docs/ADR.md` em um arquivo por decisão | o MADR recomenda, mas não há medição de ganho para agentes; só blogs não lidos |
 | Agentes por papel (planner, implementer, tester) | "the subagents spent more tokens on coordination than on actual work" (Anthropic 2026-01); Cognition |
-| Mais skills de repositório, ou um `gate-runner` do repositório | o ganho das skills cai a partir de 4 por tarefa (SkillsBench) e skills parecidas interferem (2610.11647); o `gate-runner` pessoal já roda o ponto único `verify-all.sh` (ADR-0042), e seus vermelhos foram em maioria de ambiente |
+| Mais skills de repositório, ou um `gate-runner` do repositório | o ganho das skills cai a partir de 4 por tarefa (SkillsBench) e skills parecidas interferem (2610.11647); o `gate-runner` pessoal já roda o ponto único `verify-all.sh` (ADR-0049), e seus vermelhos foram em maioria de ambiente |
 
 ## Custo de contexto
 
 | peça | tokens por chamada |
 |:-|:-|
-| `AGENTS.md`: 3 linhas novas | +153 |
+| `AGENTS.md`: 2 linhas novas e uma frase | +152 |
 | descrição do `bench-reviewer` | 72 |
 | descrição do `upstream-scout` | 72 |
 | descrição do `doc-gardener` | 85 |
 | descrição da skill `upstream-sync` | 75 |
-| total do grupo `repo` | +457 (de 4.838 para 5.295, +9,4%) |
+| total do grupo `repo` | +456 (de 4.417 para 4.873, +10,3%; na base `f4bbdde4f`, +457 de 4.838) |
 
 - São 0,25% do contexto p50 de uma chamada (180.161 tokens).
 - Na taxa efetiva medida para o `AGENTS.md` (US$ 110 por 4.330 tokens a cada 20 dias), dão cerca de US$ 12 a cada 20
@@ -415,7 +418,6 @@ Itens do C4 ("stale" quer dizer que o agente marcou o item como obsoleto, com ev
 - O teto usa a estimativa bytes/3,5; o tokenizador novo conta cerca de 30% a mais
   (<https://platform.claude.com/docs/en/about-claude/pricing>). Como o teto compara o grupo com ele mesmo, a escala
   não muda a decisão.
-- Este trabalho empilha sobre o PR #573, ainda aberto.
 
 ## Verificação
 

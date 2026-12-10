@@ -72,11 +72,11 @@ const DIAG_TELEMETRY_SCHEMA = defineTelemetrySchema({
 				},
 			},
 		},
-		"nycode.tool.duration_ms": {
+		"nycode.tool.duration": {
 			kind: "histogram",
-			description: "Tool execution duration in milliseconds",
-			unit: "ms",
-			boundaries: [10, 50, 200, 1000, 5000, 30000],
+			description: "Tool execution duration",
+			unit: "s",
+			boundaries: [0.01, 0.05, 0.2, 1, 5, 30],
 			attributes: {
 				"tool.name": { type: "string", description: "Tool name", required: true, cardinality: "low" },
 				is_error: {
@@ -87,11 +87,21 @@ const DIAG_TELEMETRY_SCHEMA = defineTelemetrySchema({
 				},
 			},
 		},
-		"nycode.llm.duration_ms": {
+		"nycode.llm.duration": {
 			kind: "histogram",
-			description: "LLM request duration in milliseconds",
-			unit: "ms",
-			boundaries: [100, 500, 2000, 5000, 15000, 60000],
+			description: "LLM request duration",
+			unit: "s",
+			boundaries: [0.1, 0.5, 2, 5, 15, 60],
+			attributes: {
+				provider: { type: "string", description: "Provider name", required: true, cardinality: "low" },
+				model: { type: "string", description: "Model identifier", required: true, cardinality: "low" },
+			},
+		},
+		"nycode.llm.time_to_first_token": {
+			kind: "histogram",
+			description: "Time from the LLM request to its first streamed token",
+			unit: "s",
+			boundaries: [0.1, 0.5, 1, 2.5, 5, 10, 30],
 			attributes: {
 				provider: { type: "string", description: "Provider name", required: true, cardinality: "low" },
 				model: { type: "string", description: "Model identifier", required: true, cardinality: "low" },
@@ -146,10 +156,19 @@ function cleanAttributes(attributes: SpanAttributes | undefined): SpanAttributes
 	return out;
 }
 
-export function createOtlpMetricsBuffer(agora: () => number = Date.now): {
+/**
+ * Aggregates metric points until the exporter collects them. Delta: each `flush` returns what was recorded since the
+ * previous one and starts over. Cumulative: the points stay, each `flush` returns their totals since the series
+ * started, ending at the collection time, and only `reset` (a new session, so a new resource) starts over.
+ */
+export function createOtlpMetricsBuffer(
+	agora: () => number = Date.now,
+	temporalidade: "delta" | "cumulative" = "delta",
+): {
 	metrics: TelemetryMetrics;
 	typed: DiagTypedMetrics;
 	flush(): OtlpMetricInput[];
+	reset(): void;
 } {
 	const points = new Map<string, AggregatePoint>();
 
@@ -229,12 +248,14 @@ export function createOtlpMetricsBuffer(agora: () => number = Date.now): {
 		metrics,
 		typed,
 		flush(): OtlpMetricInput[] {
+			const cumulativo = temporalidade === "cumulative";
+			const coleta = agora();
 			const out: OtlpMetricInput[] = [];
 			for (const p of points.values()) {
 				out.push({
 					intervalMs: p.startTimeMs,
 					startTimeMs: p.startTimeMs,
-					endTimeMs: p.endTimeMs,
+					endTimeMs: cumulativo ? coleta : p.endTimeMs,
 					name: p.name,
 					kind: p.kind,
 					...(p.unit !== undefined ? { unit: p.unit } : {}),
@@ -245,11 +266,15 @@ export function createOtlpMetricsBuffer(agora: () => number = Date.now): {
 					min: p.min,
 					max: p.max,
 					...(p.boundaries !== undefined ? { boundaries: p.boundaries } : {}),
-					...(p.bucketCounts !== undefined ? { bucketCounts: p.bucketCounts } : {}),
+					// A copy: a cumulative point keeps counting while the export is still serializing this one.
+					...(p.bucketCounts !== undefined ? { bucketCounts: [...p.bucketCounts] } : {}),
 				});
 			}
-			points.clear();
+			if (!cumulativo) points.clear();
 			return out;
+		},
+		reset(): void {
+			points.clear();
 		},
 	};
 }

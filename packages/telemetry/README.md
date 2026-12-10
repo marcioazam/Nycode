@@ -286,13 +286,13 @@ The adapter is safe to use as an ordinary `TelemetryContext`, but storage is unb
 
 ## Stored Telemetry
 
-`TelemetryStore` separates querying from recording. Both `InMemoryTelemetryContext` and `@nycode/chord/telemetry-sqlite` implement it:
+`TelemetryStore` separates querying from recording. `InMemoryTelemetryContext` implements it:
 
 - `findTraces(query?)` returns complete locally stored traces, newest trace start first. Filters include the earliest stored span's `name`, inclusive `startMin`/`startMax`, `errors: true`, and scalar `attributes`. All requested attributes must match one span, anywhere in the trace. Pages default to 20 traces; pass the returned opaque `cursor` with the same filters to continue. Equal start times are ordered by trace ID. A `cursor` the store did not issue is rejected with `Invalid trace cursor`.
 - `getTrace(traceId)` returns a trace or `undefined`.
-- `findMetrics({ name, startMin?, startMax?, attributes? })` returns metric rows with count, sum, minimum, and maximum. Time bounds are inclusive interval-start times. The in-memory adapter maps each raw measurement to a count-one row in its ten-second interval; SQLite aggregates measurements per series and interval.
+- `findMetrics({ name, startMin?, startMax?, attributes? })` returns metric rows with count, sum, minimum, and maximum. Time bounds are inclusive interval-start times. The in-memory adapter maps each raw measurement to a count-one row in its ten-second interval.
 
-Only settled spans are returned. A trace ID is the root's globally unique span ID (`<recorder UUID>:<counter>`) and propagates with the parent identity. Stores return the spans available locally: remote or expired parents can be absent, and a child can appear before its parent settles. Pagination is not a snapshot across requests; late settlements and retention can change a trace's earliest stored span. SQLite reads committed rows without implicitly flushing.
+Only settled spans are returned. A trace ID is the root's globally unique span ID (`<recorder UUID>:<counter>`) and propagates with the parent identity. Stores return the spans available locally: remote or expired parents can be absent, and a child can appear before its parent settles. Pagination is not a snapshot across requests; late settlements and retention can change a trace's earliest stored span.
 
 `StoredSpan` includes epoch-millisecond `startedMs`/`endedMs`, event offsets in `timeMs`, and links carrying both target `traceId` and `spanId`. Duration uses a monotonic clock; wall clocks across processes may disagree. Merge spans from several stores by trace ID; parent relationships, not timestamp containment, define the tree.
 
@@ -305,11 +305,11 @@ const page = await telemetry.findTraces({ errors: true, limit: 10 });
 for (const trace of page.traces) console.log(renderTrace(trace.spans));
 ```
 
-`renderTrace()` accepts stored spans, deduplicates IDs, treats absent parents as roots (the spans of a parent cycle are rendered from their earliest span), and prints attributes, durations, statuses, event offsets, and cross-trace links. Control characters (C0, DEL and C1) in ids, names, attribute keys and values, and error messages are escaped as `\uXXXX`. It never follows links or queries a store.
+`renderTrace()` accepts stored spans, deduplicates IDs, treats absent parents as roots (the spans of a parent cycle are rendered from their earliest span), and prints attributes, durations, statuses, event offsets, and cross-trace links. Control characters (C0, DEL and C1), bidi controls (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) and the line and paragraph separators (U+2028, U+2029) in ids, names, attribute keys and values, and error messages are escaped as `\uXXXX`. It never follows links or queries a store.
 
 ### OTLP export and operational spans
 
-The same subpath serializes stored data as OTLP/HTTP JSON: `toOtlpTraces(spans, resource, scope?)`, `toOtlpMetrics(metrics, resource, scope?)` and `toOtlpLogs(logs, resource, scope?)` return the payload object, and `parseOtelResourceAttributes(env)` and `parseOtelHeaders(env)` read `OTEL_RESOURCE_ATTRIBUTES` and `OTEL_EXPORTER_OTLP_HEADERS`. Times keep their microsecond resolution; integers outside the safe range are written as doubles; a histogram without per-bucket counts that fit its boundaries is one `(-inf, +inf)` bucket with no `explicitBounds`.
+The same subpath serializes stored data as OTLP/HTTP JSON: `toOtlpTraces(spans, resource, scope?)`, `toOtlpMetrics(metrics, resource, scope?, { temporality }?)` and `toOtlpLogs(logs, resource, scope?)` return the typed payload (`OtlpTracesData`, `OtlpMetricsData`, `OtlpLogsData`), and `parseOtelResourceAttributes(env)` and `parseOtelHeaders(env)` read `OTEL_RESOURCE_ATTRIBUTES` and `OTEL_EXPORTER_OTLP_HEADERS`. Times keep their microsecond resolution; integers outside the safe range are written as doubles; a histogram without per-bucket counts that fit its boundaries is one `(-inf, +inf)` bucket with no `explicitBounds`. Metrics are delta (`aggregationTemporality` 1) unless `temporality: "cumulative"` asks for 2, and a log record's `eventName` goes to the LogRecord `eventName`. `encodeOtlpTraces`, `encodeOtlpMetrics` and `encodeOtlpLogs` turn those payloads into OTLP/HTTP binary (`application/x-protobuf`) bytes, following the opentelemetry-proto v1.12.0 field numbers, without a protobuf dependency; a trace or span id that is not hex throws. A span without `status` is written as Unset (`code: 0`), the OTLP default.
 
 The root entry adds builders for operational span attributes (`createRetrySpanAttributes`, `createSkillInvocationAttributes`, `createSandboxOutcomeAttributes`, with `OPERATIONAL_TELEMETRY_SCHEMA` for typed starters) and `recordStructuredSpan(collector, options)`, which builds a sanitized `StoredSpan` and hands it to a `TelemetryCollector` (`createTelemetryCollector({ maxSpans })` keeps the latest spans in memory). Labels lose control characters and are capped at 256 UTF-16 units; attributes whose key names a secret-like segment (`token`, `password`, `prompt`, `command`, `body`, `code`, ...) are dropped, except `status.code` and `exit.code` keys.
 
@@ -506,15 +506,13 @@ Package ownership is intentionally split:
 
 - `@nycode/telemetry` owns the vendor-neutral contract, no-op and in-memory reference contexts, schema utilities, and adapter conformance suite;
 - `@nycode/ai` accepts a parent `TelemetrySpan` through `telemetry` in provider request options and exports `AI_TELEMETRY_SCHEMA` from its root and `./models` entry points;
-- `@nycode/durable` exports `DURABLE_TELEMETRY_SCHEMA` for short task-handler and submission spans, events, and metrics;
 - `@nycode/agent-core` retains its existing agent-loop and session instrumentation and schemas.
 
 ```typescript
 import { AI_TELEMETRY_SCHEMA } from '@nycode/ai/models';
-import { DURABLE_TELEMETRY_SCHEMA } from '@nycode/durable';
 ```
 
-The AI and Durable schemas use nycode-owned `nycode.ai.*` and `nycode.durable.*` names. Adapters may translate them to backend conventions without changing the emitted Nycode vocabulary.
+The AI schema uses nycode-owned `nycode.ai.*` names. Adapters may translate them to backend conventions without changing the emitted Nycode vocabulary.
 
 ## Security and Portability
 

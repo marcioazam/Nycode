@@ -21,7 +21,6 @@ export * from "./api/openai/openai-completions.lazy.ts";
 export * from "./api/openai/openai-responses.lazy.ts";
 export * from "./api/openai-codex/openai-codex-responses.lazy.ts";
 export * from "./compat/env-api-keys.ts";
-export * from "./compat/legacy-api-aliases.ts";
 export * from "./images/image-models.ts";
 export * from "./images/images.ts";
 export * from "./images/images-api-registry.ts";
@@ -68,13 +67,13 @@ export const getModels = getBuiltinModels;
 /** @deprecated Static catalog read. Use `getBuiltinProviders` from "@nycode/ai/providers/all" or `Models.getProviders()`. */
 export const getProviders = getBuiltinProviders;
 
-export type ApiStreamFunction = (
+type ApiStreamFunction = (
 	model: Model<Api>,
 	context: TranscriptContext,
 	options?: StreamOptions,
 ) => AssistantMessageEventStream;
 
-export type ApiStreamSimpleFunction = (
+type ApiStreamSimpleFunction = (
 	model: Model<Api>,
 	context: TranscriptContext,
 	options?: SimpleStreamOptions,
@@ -141,10 +140,6 @@ export function getApiProvider(api: Api): ApiProviderInternal | undefined {
 	return apiProviderRegistry.get(api)?.provider;
 }
 
-export function getApiProviders(): ApiProviderInternal[] {
-	return Array.from(apiProviderRegistry.values(), (entry) => entry.provider);
-}
-
 export function unregisterApiProviders(sourceId: string): void {
 	for (const [api, entry] of apiProviderRegistry.entries()) {
 		if (entry.sourceId === sourceId) {
@@ -195,7 +190,7 @@ const builtinApiProviderInstances = new Map<Api, ReturnType<typeof getApiProvide
  * clobbering existing entries: compat may load after a test or extension has
  * already registered an override for a builtin api id.
  */
-export function registerBuiltInApiProviders(): void {
+function registerBuiltInApiProviders(): void {
 	for (const [api, streams] of BUILTIN_APIS) {
 		if (!getApiProvider(api)) {
 			registerApiProvider({ api, stream: streams.stream, streamSimple: streams.streamSimple });

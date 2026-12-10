@@ -151,8 +151,7 @@ test("confirm changes nothing and the turn state reads the items", async () => {
 	assert.ok(b.emitted.some(([c]) => c === TODO_TURN_STATE_CHANNEL));
 });
 
-test("replay: legacy done, missing reason and unknown status", async () => {
-	assert.deepEqual(normalizeTodo({ id: 1, text: "a", done: true }), { id: 1, text: "a", status: "completed" });
+test("replay: missing reason and unknown status", async () => {
 	assert.equal(normalizeTodo({ id: 1, text: "a", status: "failed", reason: "x" }).reason, "x");
 	assert.equal(normalizeTodo({ id: 1, text: "a", status: "weird" }).status, "pending");
 	const b = boot([
@@ -162,7 +161,7 @@ test("replay: legacy done, missing reason and unknown status", async () => {
 			data: {
 				todos: [
 					{ id: 1, text: "a", status: "blocked", reason: "r" },
-					{ id: 2, text: "b", done: true },
+					{ id: 2, text: "b", status: "weird" },
 				],
 				nextId: 3,
 			},
@@ -171,7 +170,7 @@ test("replay: legacy done, missing reason and unknown status", async () => {
 	const r = await b.run({ action: "list" });
 	assert.deepEqual(
 		r.details.todos.map((t) => t.status),
-		["blocked", "completed"],
+		["blocked", "pending"],
 	);
 });
 

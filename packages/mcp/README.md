@@ -66,14 +66,30 @@ const result = await client.callTool("save_to_folder", args, {
 
 ### Stdio servers started elsewhere
 
-`PipeTransport` speaks MCP's stdio framing over a program that something else starts, for example on another machine. `open` starts the program, connects its stdout and stderr to the given handlers, and returns an `McpPipe` (`write`, `closeStdin`, `close` to kill, and an `exited` promise). `@nycode/env`'s `openProcess()` returns one, without an adapter:
+`PipeTransport` speaks MCP's stdio framing over a program that something else starts, for example on another machine. `open` starts the program, connects its stdout and stderr to the given handlers, and returns an `McpPipe` (`write`, `closeStdin`, `close` to kill, and an `exited` promise). A local program with `node:child_process`:
 
 ```typescript
-import { openProcess } from "@nycode/env";
-import { PipeTransport } from "@nycode/mcp";
+import { spawn } from "node:child_process";
+import { type McpPipe, PipeTransport } from "@nycode/mcp";
 
 const transport = new PipeTransport({
-	open: (handlers) => openProcess(connection, { cwd, argv, ...handlers }),
+	open: (handlers) =>
+		new Promise<McpPipe>((resolve, reject) => {
+			const child = spawn(command, args, { stdio: "pipe" });
+			child.stdout.on("data", handlers.onStdout);
+			child.stderr.on("data", handlers.onStderr);
+			child.stdin.on("error", () => {}); // writes racing the program's exit fail with EPIPE
+			const exited = new Promise<number | null>((done) => child.once("close", done));
+			child.once("error", reject);
+			child.once("spawn", () =>
+				resolve({
+					write: (data) => child.stdin.write(data),
+					closeStdin: () => child.stdin.end(),
+					close: () => child.kill("SIGKILL"),
+					exited,
+				}),
+			);
+		}),
 });
 await client.connect(transport);
 ```

@@ -137,6 +137,46 @@ describe("streamProxy with a malformed response", () => {
 		expect(cancelled).toBe(true);
 	});
 
+	it("fails the response on a tool call carrying a __proto__ key, leaving the block's prototype alone", async () => {
+		// JSON.parse keeps `__proto__` as an own key, which JSON.stringify of an object literal cannot produce.
+		const toolCallEnd =
+			'{"type":"toolcall_end","contentIndex":0,"toolCall":{"type":"toolCall","id":"call_1","name":"lookup","arguments":{},"__proto__":{"polluted":true}}}';
+		const lines = [
+			JSON.stringify({ type: "start" }),
+			JSON.stringify({ type: "toolcall_start", contentIndex: 0, id: "call_1", toolName: "lookup" }),
+			toolCallEnd,
+			JSON.stringify({ type: "done", reason: "toolUse", usage }),
+		];
+
+		const result = await resultOf(new Response(lines.map((line) => `data: ${line}\n\n`).join(""), { status: 200 }));
+
+		expect(result.stopReason).toBe("error");
+		expect(result.errorMessage).toBe('Malformed proxy event "toolcall_end": toolCall must not carry a __proto__ key');
+		expect(Object.getPrototypeOf(result.content[0])).toBe(Object.prototype);
+	});
+
+	it("fails a stream line that grows past 100 MiB instead of buffering it", async () => {
+		const chunk = new TextEncoder().encode("x".repeat(1024 * 1024));
+		let sent = 0;
+		let cancelled = false;
+		const body = new ReadableStream<Uint8Array>({
+			pull(controller) {
+				// The reader passes the bound at the 101st MiB; the 102nd keeps the body open, so the failure must cancel it.
+				if (sent++ < 102) controller.enqueue(chunk);
+				else controller.close();
+			},
+			cancel() {
+				cancelled = true;
+			},
+		});
+
+		const result = await resultOf(new Response(body, { status: 200 }));
+
+		expect(result.stopReason).toBe("error");
+		expect(result.errorMessage).toBe("Proxy error: a stream line exceeds 104857600 characters");
+		expect(cancelled).toBe(true);
+	});
+
 	it("skips an event type it does not know, so a newer server keeps working", async () => {
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 

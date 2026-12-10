@@ -129,7 +129,7 @@ ganha a atribuição e o commit de origem.
 | `folha` | `~/.pi/agent/extensions/folha/` (camada local) | N2 | Confirmações seguras em português, saídas `/context /memory /agents /hooks` em folha e `/painel`; depende de `ui/a11y.ts` (`movimento`) (D-56) | F12 |
 | `chat-margin` | `~/.pi/agent/extensions/chat-margin/` (camada local) | N2 | Todo bloco com fundo do chat respeita a margem do texto (`outputPad`); embrulha `render`/`handleMouse` dos componentes do chat; usa `isImageLine` do `@nycode/tui` (K15) (D-56) | F12 |
 | `travar-modelos` | `~/.pi/agent/extensions/travar-modelos/` (camada local) | N2 | `/travar-modelos`: obriga a sessão a usar só os modelos e esforços escolhidos; separada do roteamento de subagentes (só reaproveita o seletor `subagent/routing/setup-ui.ts`) (D-56) | F12 |
-| `bash-main-guard` | `~/.pi/agent/extensions/bash-main-guard/` (camada local) | N2 | Na sessão principal interativa o bash não prende o turno: padrão de 120 s, teto de 600 s, sleep longo e laço de consulta recusados, `run wait` limitado a 30 s (D-57) (D-56) | F12 |
+| `bash-main-guard` | `~/.pi/agent/extensions/bash-main-guard/` (camada local) | N2 | Na sessão principal interativa o bash não prende o turno: padrão de 120 s, teto de 600 s, sleep longo, laço de consulta e timeout acima do teto vão para segundo plano onde ele pode começar e, onde não pode, são recusados (**ADR-0044**; antes, sempre recusados), `run wait` limitado a 30 s (D-57) (D-56) | F12 |
 | `avisos` | `~/.pi/agent/extensions/avisos/` (camada local) | N2 | Dono dos sinais de fim de turno: notificação, som, progresso na aba do terminal e o painel `/avisos` (D-56) | F12 |
 | `comandos` | `~/.pi/agent/extensions/comandos/` (camada local) | N2 | Paleta do `/` em pt-BR, painel `?` e `/atalhos` (ver, buscar e mudar atalhos); a ponte `__nycodeHarnessComandos` serve o editor (D-56) | F12 |
 | `contexto` | `~/.pi/agent/extensions/contexto/` (camada local) | N2 | Limite de compactação por sessão (`/contexto 400k`, restaurado ao retomar) e resumo anterior condensado quando passa de `NYCODE_COMPACT_SUMMARY_MAX` caracteres (D-57, D-58) (D-56) | F12 |
@@ -215,7 +215,7 @@ retrocompatibilidade não pedida); a conversão é feita uma vez por `nycode mig
 | `PI_SUBAGENT_RESPAWN` | `subagent.respawn` | `NYCODE_SUBAGENT_RESPAWN` | conforme o harness Nycode |
 | `PI_CODE_SUBAGENT`, `PI_CODE_SUBAGENT_DEPTH` | interno (marca de processo filho) | `NYCODE_SUBAGENT`, `NYCODE_SUBAGENT_DEPTH` | — |
 | `PI_HEADLESS_LEAN`, `_TRIM`, `_TOOLS`, `_FLOOR` | `harness.headless.{lean,trim,tools,floor}` | `NYCODE_HEADLESS_*` | conforme a 0002 |
-| `PI_BASH_TIMEOUT_BG` | `tools.bash.backgroundOnTimeout` | `NYCODE_BASH_TIMEOUT_BG` | desligado |
+| `PI_BASH_TIMEOUT_BG` | `tools.bash.backgroundOnTimeout` | `NYCODE_BASH_TIMEOUT_BG` | ligado (**ADR-0044**; antes, desligado) |
 | `PI_TODO_SYNC` | `todo.staleReminder` | `NYCODE_TODO_SYNC` | ligado |
 | `PI_PREFIX_CACHE_1H` | `harness.prefixCache1h` | `NYCODE_PREFIX_CACHE_1H` | ligado no interativo |
 | `PI_AUTO_RESUME` | `harness.autoResume` | `NYCODE_AUTO_RESUME` | ligado |

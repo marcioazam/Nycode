@@ -25,6 +25,7 @@
 import {
 	type HostToWorkerMessage,
 	isWorkerToHostMessage,
+	malformedField,
 	type VmStartData,
 	type WorkerToHostMessage,
 } from "./quickjs/protocol.ts";
@@ -114,18 +115,20 @@ export function isMemoryLimit(bytes: number): boolean {
 }
 
 function serializeStore(store: Readonly<Record<string, unknown>> | undefined): Record<string, string> {
-	const serialized: Record<string, string> = {};
+	const entries: [string, string][] = [];
 	for (const [key, value] of Object.entries(store ?? {})) {
 		const json = JSON.stringify(value);
-		if (json !== undefined) serialized[key] = json;
+		if (json !== undefined) entries.push([key, json]);
 	}
-	return serialized;
+	// Defines each key as an own property: assigning to `__proto__` would set the prototype and drop the key.
+	return Object.fromEntries(entries);
 }
 
 /**
  * The prelude that serializes values for the host runs in the same VM as the script, so a script
  * that patches built-ins (for example `Array.prototype.toJSON`) can make it send malformed data.
- * Payloads that do not decode throw this error, and the execution fails as a sandbox error.
+ * Payloads that do not decode, and messages with a field of the wrong type, throw this error, and
+ * the execution fails as a sandbox error.
  */
 class BridgeError extends Error {}
 
@@ -141,6 +144,7 @@ function parseStoreWrites(json: string): CodemodeStoreWrites {
 	const entries = parseBridgeJson(json, "store writes");
 	if (!Array.isArray(entries)) throw new BridgeError("store writes are not an array");
 	const writes: CodemodeStoreWrites = { set: {}, delete: [] };
+	const set: [string, unknown][] = [];
 	for (const entry of entries) {
 		if (
 			!Array.isArray(entry) ||
@@ -151,8 +155,10 @@ function parseStoreWrites(json: string): CodemodeStoreWrites {
 		}
 		const [key, value] = entry as [string, string?];
 		if (value === undefined) writes.delete.push(key);
-		else writes.set[key] = parseBridgeJson(value, `store value for ${JSON.stringify(key)}`);
+		else set.push([key, parseBridgeJson(value, `store value for ${JSON.stringify(key)}`)]);
 	}
+	// Defines each key as an own property: assigning to `__proto__` would replace the prototype of `writes.set`.
+	writes.set = Object.fromEntries(set);
 	return writes;
 }
 
@@ -366,6 +372,8 @@ class Execution {
 	private handleMessage(message: unknown): void {
 		if (this.finished) return;
 		if (!isWorkerToHostMessage(message)) throw new BridgeError("unknown message from the worker");
+		const field = malformedField(message);
+		if (field !== undefined) throw new BridgeError(`malformed ${message.type} message: ${field}`);
 		switch (message.type) {
 			case "output":
 				this.output.push(message.item);

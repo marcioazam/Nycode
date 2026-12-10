@@ -1,5 +1,5 @@
 // Public entry `@nycode/ai/models`: the implementation lives in ./model-runtime/.
-export { ModelsError, type ModelsErrorCode } from "../auth/resolve.ts";
+export { ModelsError } from "../auth/resolve.ts";
 export { type CreateProviderOptions, createProvider } from "../model-runtime/create-provider.ts";
 export { calculateCost } from "../model-runtime/model-cost.ts";
 export { hasApi, modelsAreEqual } from "../model-runtime/model-identity.ts";

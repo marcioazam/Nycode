@@ -150,6 +150,19 @@ describe("builders", () => {
 		expect(check({ tree: { name: "a", children: [{ name: "b", children: [{ name: 3 }] }] } })).toBe(false);
 	});
 
+	it("reject one id on two recursive schemas with different bodies", () => {
+		type List = { value: number; next: List | null };
+		type Nest = Nest[];
+		const list = recursive<List>("Node", (self) => obj({ value: num(), next: nullable(self) }));
+		const nest = recursive<Nest>("Node", (self) => arr(self));
+		expect(() => compile(obj({ list, nest }))).toThrow(
+			/^Ambiguous identifier \S+\/Node: two different schemas claim it$/,
+		);
+		// The same recursive schema met twice is one schema.
+		const { check } = compile(obj({ list, again: list }));
+		expect(check({ list: { value: 1, next: null }, again: { value: 2, next: { value: 3, next: null } } })).toBe(true);
+	});
+
 	it("compile into checks with the declared semantics", () => {
 		const validator = compile(obj({ name: str({ minLength: 1 }), tags: opt(arr(str(), { uniqueItems: true })) }));
 		expect(validator.check({ name: "a" })).toBe(true);

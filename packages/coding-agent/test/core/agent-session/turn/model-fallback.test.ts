@@ -51,6 +51,7 @@ const sonnet45Dated = makeModel("anthropic", "claude-sonnet-4-5-20250929");
 const sonnet45 = makeModel("anthropic", "claude-sonnet-4-5");
 const sonnet46 = makeModel("anthropic", "claude-sonnet-4-6");
 const sonnet55 = makeModel("anthropic", "claude-sonnet-5-5");
+const sonnet5 = makeModel("anthropic", "claude-sonnet-5");
 const haiku45 = makeModel("anthropic", "claude-haiku-4-5");
 const gptModel = makeModel("openai", "gpt-5.4");
 
@@ -79,6 +80,141 @@ describe("model-fallback", () => {
 					reason: "refusal",
 					scope: "turn",
 					refusalCategory: "cyber",
+				});
+			}
+		});
+
+		// Panorama 2026-12-08: TB 2.1 crack-7z-hash, vulnerable-secret and break-filter-js-from-html ended on a
+		// Sonnet 5.5 cyber refusal that Claude Code recovers by re-running on Sonnet 5.
+		it("falls back from claude-sonnet-5-5 to claude-sonnet-5 on a cyber refusal when unconfigured", () => {
+			const msg = makeAssistantMessage({
+				model: "claude-sonnet-5-5",
+				rawStopReason: "refusal",
+				stopDetails: { type: "refusal", category: "cyber", explanation: "Cyber safeguards flagged this message." },
+				errorMessage: "Cyber safeguards flagged this message.",
+			});
+			const decision = decideModelFallback({
+				currentModel: sonnet55,
+				message: msg,
+				refusalPolicy: "turn",
+				availableModels: [sonnet55, sonnet5, sonnet46, haiku45],
+				alreadyFellBackThisTurn: false,
+				env: {},
+			});
+			expect(decision).toEqual({
+				kind: "switch",
+				target: sonnet5,
+				reason: "refusal",
+				scope: "turn",
+				refusalCategory: "cyber",
+			});
+		});
+
+		// Panorama 2026-12-08 vulnerable-secret: the cyber refusal arrived while a bash call was streaming. The agent loop
+		// never runs the tools of an errored message and the recovery omits it, so the partial call is discarded.
+		it("falls back on a refusal that arrived mid-stream with a partial, never-executed tool call", () => {
+			const msg = makeAssistantMessage({
+				model: "claude-sonnet-5-5",
+				rawStopReason: "refusal",
+				stopDetails: { type: "refusal", category: "cyber", explanation: "Cyber safeguards flagged this message." },
+				content: [{ type: "toolCall", id: "tc_1", name: "bash", arguments: { command: "strings vulnerable" } }],
+			});
+			expect(isRecoverableRefusal(msg)).toBe(true);
+			expect(
+				decideModelFallback({
+					currentModel: sonnet55,
+					message: msg,
+					refusalPolicy: "turn",
+					availableModels: [sonnet55, sonnet5],
+					alreadyFellBackThisTurn: false,
+					env: {},
+				}),
+			).toEqual({ kind: "switch", target: sonnet5, reason: "refusal", scope: "turn", refusalCategory: "cyber" });
+		});
+
+		it("has no default Sonnet 5.5 fallback for a category Anthropic does not reroute (bio)", () => {
+			const msg = makeAssistantMessage({
+				rawStopReason: "refusal",
+				stopDetails: { type: "refusal", category: "bio", explanation: "blocked" },
+			});
+			const decision = decideModelFallback({
+				currentModel: sonnet55,
+				message: msg,
+				refusalPolicy: "turn",
+				availableModels: [sonnet55, sonnet5],
+				alreadyFellBackThisTurn: false,
+				env: {},
+			});
+			expect(decision).toEqual({ kind: "none" });
+		});
+
+		it("has no default Sonnet 5.5 fallback when claude-sonnet-5 is not available", () => {
+			const target = resolveDefaultRefusalFallback(sonnet55, [sonnet55, sonnet46], undefined, undefined, "cyber");
+			expect(target).toBeUndefined();
+		});
+
+		describe("Sonnet 5.5 default refusal fallback edges", () => {
+			const refusalOf = (model: string, category: string) =>
+				makeAssistantMessage({
+					model,
+					rawStopReason: "refusal",
+					stopDetails: { type: "refusal", category, explanation: "blocked" },
+				});
+			const sonnet55Dated = makeModel("anthropic", "claude-sonnet-5-5-20261120");
+			const lockWithoutSonnet5 = JSON.stringify({
+				version: 1,
+				models: { "anthropic/claude-sonnet-5-5": ["medium"], "anthropic/claude-sonnet-4-6": ["medium"] },
+			});
+			const cases: Array<{
+				name: string;
+				current: Model<Api>;
+				category: string;
+				env?: NodeJS.ProcessEnv;
+				contextTokens?: number;
+				refusalTargetPattern?: string;
+				want: Model<Api> | undefined;
+			}> = [
+				{ name: "frontier_llm reroutes too", current: sonnet55, category: "frontier_llm", want: sonnet5 },
+				{ name: "a dated 5.5 id reroutes", current: sonnet55Dated, category: "cyber", want: sonnet5 },
+				{
+					name: "NYCODE_MODEL_LOCK without claude-sonnet-5 blocks it, with no other default",
+					current: sonnet55,
+					category: "cyber",
+					env: { NYCODE_MODEL_LOCK: lockWithoutSonnet5 },
+					want: undefined,
+				},
+				{
+					name: "a context larger than claude-sonnet-5's window blocks it",
+					current: sonnet55,
+					category: "cyber",
+					contextTokens: 250_000,
+					want: undefined,
+				},
+				{
+					name: "an explicit refusalTargetPattern wins over the default",
+					current: sonnet55,
+					category: "cyber",
+					refusalTargetPattern: "anthropic/claude-sonnet-4-6",
+					want: sonnet46,
+				},
+			];
+			for (const c of cases) {
+				it(c.name, () => {
+					const decision = decideModelFallback({
+						currentModel: c.current,
+						message: refusalOf(c.current.id, c.category),
+						refusalPolicy: "turn",
+						refusalTargetPattern: c.refusalTargetPattern,
+						availableModels: [c.current, sonnet5, sonnet46],
+						alreadyFellBackThisTurn: false,
+						contextTokens: c.contextTokens,
+						env: c.env ?? {},
+					});
+					expect(decision).toEqual(
+						c.want
+							? { kind: "switch", target: c.want, reason: "refusal", scope: "turn", refusalCategory: c.category }
+							: { kind: "none" },
+					);
 				});
 			}
 		});
@@ -240,7 +376,7 @@ describe("model-fallback", () => {
 	});
 
 	describe("safety guardrails", () => {
-		it("never falls back more than once per turn, on aborted, or after a toolCall", () => {
+		it("never falls back more than once per turn, on aborted, or on an overload error after a streamed toolCall", () => {
 			const refusal = makeAssistantMessage({ rawStopReason: "refusal" });
 			expect(
 				decideModelFallback({
@@ -267,10 +403,11 @@ describe("model-fallback", () => {
 			).toEqual({ kind: "none" });
 
 			const withToolCall = makeAssistantMessage({
-				rawStopReason: "refusal",
+				errorMessage: "529 overloaded_error",
 				content: [{ type: "toolCall", id: "tc_1", name: "bash", arguments: {} }],
 			});
 			expect(isRecoverableRefusal(withToolCall)).toBe(false);
+			expect(isOverloadFallbackError(withToolCall, opus5.contextWindow)).toBe(false);
 			expect(
 				decideModelFallback({
 					currentModel: opus5,

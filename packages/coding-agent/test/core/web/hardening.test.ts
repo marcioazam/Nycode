@@ -4,9 +4,10 @@ import { join } from "node:path";
 import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ByteLruCache } from "../../../src/core/web/byte-lru-cache.ts";
-import { escapeUntrustedFence, stripDataUris } from "../../../src/core/web/extract.ts";
+import { escapeUntrustedFence, extractDocument, stripDataUris } from "../../../src/core/web/extract.ts";
 import { readPage, slicePage, writePage } from "../../../src/core/web/page-cache.ts";
 import { pdfText } from "../../../src/core/web/pdf.ts";
+import { htmlToMarkdown } from "../../../src/extensions/_shared/web/html-markdown.ts";
 
 let root: string;
 
@@ -82,5 +83,47 @@ describe("Web hardening (U01-RA-013)", () => {
 			}),
 			{ numRuns: 60 },
 		);
+	});
+
+	// L4-02
+	it("L4-02: handles ~200k unclosed <nav> tags in linear time without ReDoS", () => {
+		const pathological = `${"<nav>".repeat(200_000)}<p>hello</p>`;
+		const start = performance.now();
+		const doc = extractDocument(pathological, "text/html");
+		const elapsedMs = performance.now() - start;
+		expect(doc.kind).toBe("markdown");
+		expect(elapsedMs).toBeLessThan(5_000);
+	});
+
+	// L4-02
+	it("L4-02: matches legacy regex chrome/main extraction on well-formed HTML", () => {
+		const OLD_CHROME = /<(nav|aside|header|footer|form|noscript|svg|dialog)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+		const OLD_MAIN = /<(article|main)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi;
+		const oracle = (html: string) => {
+			const stripChrome = (s: string) => s.replace(OLD_CHROME, "");
+			let best: string | undefined;
+			for (const match of html.matchAll(OLD_MAIN)) {
+				const inner = stripChrome(match[2] ?? "");
+				if (!best || inner.length > best.length) best = inner;
+			}
+			const main = best && htmlToMarkdown(best).trim().length >= 400 ? best : undefined;
+			const text = stripDataUris(htmlToMarkdown(main ?? stripChrome(html)));
+			return {
+				kind: "markdown" as const,
+				text,
+				source: main ? ("main-content" as const) : ("linear-fallback" as const),
+			};
+		};
+
+		const longBody = "<p>Readable article paragraph with enough characters to clear the threshold. ".repeat(10);
+		const samples = [
+			`<html><body><NAV>top</nav ><header>hdr</header><MAIN><aside>side</aside>${longBody}<svg><path/></svg></main><footer>ftr</footer></body></html>`,
+			`<article>short</article><article>${longBody}<form><input/></form><dialog>dlg</dialog><noscript>ns</noscript></article>`,
+			`<nav>links</nav><main>cookie</main><p>fallback body</p>`,
+			`<p>plain html without chrome or main</p>`,
+		];
+		for (const html of samples) {
+			expect(extractDocument(html, "text/html")).toEqual(oracle(html));
+		}
 	});
 });

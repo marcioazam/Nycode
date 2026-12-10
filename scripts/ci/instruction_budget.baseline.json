@@ -9,11 +9,10 @@
     ".nycode/skills/benchmark-selection.md": 67,
     ".nycode/skills/github-work.md": 67,
     ".nycode/skills/interactive-testing.md": 50,
-    ".nycode/skills/p2-ui.md": 71,
     ".nycode/skills/release.md": 52,
     ".nycode/skills/terminal-design.md": 71,
     ".nycode/skills/upstream-sync.md": 75,
-    "AGENTS.md": 4483,
+    "AGENTS.md": 4132,
     "packages/coding-agent/resources/agents/Explore.md": 46,
     "packages/coding-agent/resources/agents/Plan.md": 44,
     "packages/coding-agent/resources/agents/code-reviewer.md": 44,
@@ -37,6 +36,6 @@
     "packages/coding-agent/resources/skills/security-audit/SKILL.md": 74,
     "packages/coding-agent/resources/skills/skill-creator/SKILL.md": 74
   },
-  "total": 7321,
+  "total": 6899,
   "version": 1
 }

@@ -29,7 +29,7 @@ O gate de benchmark não entra aqui: o `bench/tools/bench-pr.sh` já roda nesta 
 
 ## Ponto único: `verify-all.sh`
 
-`scripts/harness/repo/verify-all.sh` é a entrada única de verificação de hooks, CI e quem desenvolve (ADR-0042). Só
+`scripts/harness/repo/verify-all.sh` é a entrada única de verificação de hooks, CI e quem desenvolve (ADR-0049). Só
 lê: nunca formata, refaz o stage nem publica. Imprime `passed`, `failed` ou `skipped` (com o motivo) por passo e
 para no primeiro que falha.
 

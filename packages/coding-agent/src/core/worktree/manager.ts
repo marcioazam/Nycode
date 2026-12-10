@@ -180,8 +180,8 @@ export async function createWorktree(opts: CreateWorktreeOptions): Promise<Creat
 			(await resolveDefaultBaseRef(repoRoot, opts.baseRef));
 		fs.mkdirSync(path.dirname(dir), { recursive: true });
 		// Create without checkout, then populate with repo-local filter drivers neutralized so none runs while files
-		// are written (hooks are off for every call).
-		await git(repoRoot, "worktree", "add", "--no-checkout", "-b", branch, dir, baseRef);
+		// are written (hooks are off for every call). `--end-of-options`: a baseRef such as `--lock` stays a ref.
+		await git(repoRoot, "worktree", "add", "--no-checkout", "-b", branch, "--end-of-options", dir, baseRef);
 		worktreeAdded = true;
 		const overrides = await localFilterOverrides(repoRoot);
 		if (opts.sparsePaths && opts.sparsePaths.length > 0) {

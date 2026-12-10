@@ -587,6 +587,14 @@ describe("decodePrintableKey", () => {
 		assert.strictEqual(decodePrintableKey("\x1b[126u"), "~");
 		assert.strictEqual(decodePrintableKey("\x1b[160u"), "\u00a0");
 	});
+
+	it("returns undefined without throwing for Kitty codepoints above U+10FFFF", () => {
+		assert.strictEqual(decodeKittyPrintable("\x1b[1114112u"), undefined);
+	});
+
+	it("returns undefined without throwing for modifyOtherKeys codepoints above U+10FFFF", () => {
+		assert.strictEqual(decodePrintableKey("\x1b[27;2;1114112~"), undefined);
+	});
 });
 
 describe("parseKey", () => {

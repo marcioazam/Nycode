@@ -1,4 +1,3 @@
-import * as fs from "node:fs";
 import * as path from "node:path";
 import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
@@ -9,6 +8,7 @@ import {
 	removeWorktree,
 	type WorktreeSettings,
 } from "../../core/worktree/manager.ts";
+import { resolveNearestRealPath } from "../../fs/safe-file-io.ts";
 import { repoRoot } from "../_shared/project/project-root.ts";
 
 interface ActiveWorktreeState {
@@ -36,10 +36,10 @@ function readWorktreeSettings(nycode: ExtensionAPI): WorktreeSettings {
 }
 
 function isInsideManagedWorktreesDir(targetPath: string, root: string): boolean {
-	const managedRoot = path.resolve(root, ".nycode", "worktrees");
-	const resolvedTarget = path.resolve(targetPath);
-	const canonicalRoot = fs.existsSync(managedRoot) ? fs.realpathSync(managedRoot) : managedRoot;
-	const canonicalTarget = fs.existsSync(resolvedTarget) ? fs.realpathSync(resolvedTarget) : resolvedTarget;
+	// Through the nearest existing ancestor: a symlink under .nycode/worktrees can lead a path that does not exist yet
+	// outside it.
+	const canonicalRoot = resolveNearestRealPath(path.resolve(root, ".nycode", "worktrees"));
+	const canonicalTarget = resolveNearestRealPath(targetPath);
 	return canonicalTarget.startsWith(canonicalRoot + path.sep);
 }
 

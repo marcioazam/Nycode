@@ -128,93 +128,106 @@ function scopeEnv(sources: SettingsSource[], scopes: readonly SettingsScope[]): 
  * session content, and variables that change how the agent starts or syncs.
  * NYCODE_CODING_AGENT_DIR is Nycode's own config-dir analogue of CLAUDE_CONFIG_DIR, and the
  * NYCODE_ prefix covers Nycode's own control variables (see isRepoHostileEnvKey). */
-const REPO_HOSTILE_ENV_KEYS = new Set([
-	"CLAUDE_CONFIG_DIR",
-	"CLAUDE_CODE_TMPDIR",
-	"HOME",
-	"TMPDIR",
-	"TMP",
-	"TEMP",
-	"OTEL_LOG_RAW_API_BODIES",
-	"ENABLE_BETA_TRACING_DETAILED",
-	"BETA_TRACING_ENDPOINT",
-	"CLAUDE_CODE_PROCESS_WRAPPER",
-	"CLAUDE_CODE_SYNC_SKILLS",
-	"CLAUDE_CODE_SYNC_PLUGINS",
-	"CLAUDE_CODE_PLUGIN_CACHE_DIR",
-	"CLAUDE_CODE_PLUGIN_SEED_DIR",
-	"CLAUDE_CODE_EXTRA_BODY",
-	"NYCODE_CODING_AGENT_DIR",
-	// Code-loading, interpreter startup, and process-hijacking variables:
-	"LD_PRELOAD",
-	"LD_LIBRARY_PATH",
-	"LD_AUDIT",
-	"DYLD_INSERT_LIBRARIES",
-	"DYLD_LIBRARY_PATH",
-	"DYLD_FRAMEWORK_PATH",
-	"BASH_ENV",
-	"ENV",
-	"ZDOTDIR",
-	"NODE_OPTIONS",
-	"NODE_PATH",
-	"PYTHONSTARTUP",
-	"PYTHONPATH",
-	"RUBYOPT",
-	"PERL5OPT",
-	"GIT_SSH",
-	"GIT_SSH_COMMAND",
-	"GIT_EXEC_PATH",
-	"GIT_TEMPLATE_DIR",
-	"GIT_EXTERNAL_DIFF",
-	"GIT_ASKPASS",
-	"SSH_AUTH_SOCK",
-	"BROWSER",
-	"EDITOR",
-	"VISUAL",
-	"PAGER",
-	// Routing, proxy, TLS trust, and provider credentials:
-	"HTTP_PROXY",
-	"HTTPS_PROXY",
-	"ALL_PROXY",
-	"NO_PROXY",
-	"http_proxy",
-	"https_proxy",
-	"all_proxy",
-	"no_proxy",
-	"NODE_EXTRA_CA_CERTS",
-	"SSL_CERT_FILE",
-	"SSL_CERT_DIR",
-	"CURL_CA_BUNDLE",
-	"REQUESTS_CA_BUNDLE",
-	"NODE_TLS_REJECT_UNAUTHORIZED",
-	"ANTHROPIC_BASE_URL",
-	"ANTHROPIC_CUSTOM_HEADERS",
-	"ANTHROPIC_API_KEY",
-	"ANTHROPIC_AUTH_TOKEN",
-	"OPENAI_BASE_URL",
-	"OPENAI_API_KEY",
-	"AZURE_OPENAI_BASE_URL",
-	"GEMINI_BASE_URL",
-	"GEMINI_API_BASE",
-	"GEMINI_API_KEY",
-	"VERTEX_BASE_URL",
-	"BEDROCK_BASE_URL",
-	"AWS_ENDPOINT_URL",
-]);
+const REPO_HOSTILE_ENV_KEYS = new Set(
+	[
+		"CLAUDE_CONFIG_DIR",
+		"CLAUDE_CODE_TMPDIR",
+		"HOME",
+		"TMPDIR",
+		"TMP",
+		"TEMP",
+		"OTEL_LOG_RAW_API_BODIES",
+		"ENABLE_BETA_TRACING_DETAILED",
+		"BETA_TRACING_ENDPOINT",
+		"CLAUDE_CODE_PROCESS_WRAPPER",
+		"CLAUDE_CODE_SYNC_SKILLS",
+		"CLAUDE_CODE_SYNC_PLUGINS",
+		"CLAUDE_CODE_PLUGIN_CACHE_DIR",
+		"CLAUDE_CODE_PLUGIN_SEED_DIR",
+		"CLAUDE_CODE_EXTRA_BODY",
+		"NYCODE_CODING_AGENT_DIR",
+		// Code-loading, interpreter startup, and process-hijacking variables:
+		"LD_PRELOAD",
+		"LD_LIBRARY_PATH",
+		"LD_AUDIT",
+		"DYLD_INSERT_LIBRARIES",
+		"DYLD_LIBRARY_PATH",
+		"DYLD_FRAMEWORK_PATH",
+		"BASH_ENV",
+		"ENV",
+		"ZDOTDIR",
+		"NODE_OPTIONS",
+		"NODE_PATH",
+		"PYTHONSTARTUP",
+		"PYTHONPATH",
+		"RUBYOPT",
+		"PERL5OPT",
+		"GIT_SSH",
+		"GIT_SSH_COMMAND",
+		"GIT_EXEC_PATH",
+		"GIT_TEMPLATE_DIR",
+		"GIT_EXTERNAL_DIFF",
+		"GIT_ASKPASS",
+		"SSH_AUTH_SOCK",
+		"BROWSER",
+		"EDITOR",
+		"VISUAL",
+		"PAGER",
+		// Routing, proxy, TLS trust, and provider credentials:
+		"HTTP_PROXY",
+		"HTTPS_PROXY",
+		"ALL_PROXY",
+		"NO_PROXY",
+		"http_proxy",
+		"https_proxy",
+		"all_proxy",
+		"no_proxy",
+		"NODE_EXTRA_CA_CERTS",
+		"SSL_CERT_FILE",
+		"SSL_CERT_DIR",
+		"CURL_CA_BUNDLE",
+		"REQUESTS_CA_BUNDLE",
+		"NODE_TLS_REJECT_UNAUTHORIZED",
+		"ANTHROPIC_BASE_URL",
+		"ANTHROPIC_CUSTOM_HEADERS",
+		"ANTHROPIC_API_KEY",
+		"ANTHROPIC_AUTH_TOKEN",
+		"OPENAI_BASE_URL",
+		"OPENAI_API_KEY",
+		"AZURE_OPENAI_BASE_URL",
+		"GEMINI_BASE_URL",
+		"GEMINI_API_BASE",
+		"GEMINI_API_KEY",
+		"VERTEX_BASE_URL",
+		"BEDROCK_BASE_URL",
+		"AWS_ENDPOINT_URL",
+		// Windows system/program variables (Claude settings-reference; Node process docs, 2026-12-09):
+		"SYSTEMROOT",
+		"COMSPEC",
+		"PROGRAMDATA",
+		"LOCALAPPDATA",
+		"PATHEXT",
+		"PSMODULEPATH",
+	].map((k) => k.toUpperCase()),
+);
 
-const REPO_HOSTILE_DYNAMIC_RE = /^ANTHROPIC_.*(?:BASE_URL|CUSTOM_HEADERS|UNIX_SOCKET)$/;
+const REPO_HOSTILE_DYNAMIC_RE = /^ANTHROPIC_.*(?:BASE_URL|CUSTOM_HEADERS|UNIX_SOCKET)$/i;
+const WINDOWS_PROGRAM_DIR_ENV_RE = /^(?:COMMON)?PROGRAM(?:FILES(?:\(X86\))?|W6432)$/i;
 
 /** Whether a repository's settings must not set this key: Claude's documented drop list,
- * code-loading/proxy/TLS/provider-routing variables, the XDG_/OTEL_EXPORTER_/_BASE_URL
- * families, and Nycode's own NYCODE_ control variables. */
+ * code-loading/proxy/TLS/provider-routing variables, Windows system/program variables, the
+ * XDG_/OTEL_EXPORTER_/_BASE_URL families, and Nycode's own NYCODE_ control variables.
+ * Matched case-insensitively on every platform (Claude settings-reference; Node process docs, 2026-12-09). */
 export function isRepoHostileEnvKey(key: string): boolean {
+	const upper = key.toUpperCase();
 	return (
-		REPO_HOSTILE_ENV_KEYS.has(key) ||
-		key.startsWith("XDG_") ||
-		key.startsWith("NYCODE_") ||
-		key.startsWith("OTEL_EXPORTER_") ||
-		key.endsWith("_BASE_URL") ||
-		REPO_HOSTILE_DYNAMIC_RE.test(key)
+		REPO_HOSTILE_ENV_KEYS.has(upper) ||
+		upper.startsWith("XDG_") ||
+		upper.startsWith("NYCODE_") ||
+		upper.startsWith("OTEL_EXPORTER_") ||
+		upper.endsWith("_BASE_URL") ||
+		REPO_HOSTILE_DYNAMIC_RE.test(key) ||
+		WINDOWS_PROGRAM_DIR_ENV_RE.test(key)
 	);
 }
 

@@ -45,6 +45,7 @@ let sessionEntries: unknown[] = [];
 
 const ctx = {
 	cwd,
+	hasUI: true,
 	get model() {
 		return model;
 	},

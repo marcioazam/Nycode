@@ -216,19 +216,19 @@ done
     def make(chunk: list[str], job: str) -> list[str]:
         return rn.harbor_cmd("ds", [], job, jobs, chunk, k=1)
 
-    rs, exhausted = rn.run_harbor([], jobs, "s2", {}, [["a"], ["b"], ["c"]], 1.0, make)
+    rs, exhausted = rn.run_harbor(jobs, "s2", {}, [["a"], ["b"], ["c"]], 1.0, make)
     assert [r["task_id"] for r in rs] == [
         "a",
         "b",
     ] and exhausted  # 0.6 + 0.6 >= 1.0: third chunk never starts
     seen: list[list[str]] = []
     rs, exhausted = rn.run_harbor(
-        [], jobs, "s2", {}, [["a"], ["b"]], 5.0, make, None,
+        jobs, "s2", {}, [["a"], ["b"]], 5.0, make, None,
         lambda got: seen.append([r["task_id"] for r in got]),
     )  # fmt: skip
     assert len(rs) == 2 and not exhausted
     assert seen == [["a"], ["b"]]  # each chunk reaches the sink as it ends
-    rs, _ = rn.run_harbor([], tmp_path / "empty", "s9", {}, [["q"]], 5.0, make)
+    rs, _ = rn.run_harbor(tmp_path / "empty", "s9", {}, [["q"]], 5.0, make)
     assert rs[0]["error"].startswith("harbor exit") and not rs[0]["passed"]
 
 
@@ -260,7 +260,7 @@ def test_run_harbor_sliding_window_order_and_sink(tmp_path: Path) -> None:
             release_a.write_text("go")
 
     rs, exhausted = rn.run_harbor(
-        [], tmp_path / "jobs", "s2", {}, [[t] for t in "abcd"], 99.0,
+        tmp_path / "jobs", "s2", {}, [[t] for t in "abcd"], 99.0,
         _sleepy_make(tmp_path, {}, gates={"a": release_a}), None, sink, workers=2,
     )  # fmt: skip
     assert not exhausted and [r["task_id"] for r in rs] == ["a", "b", "c", "d"]  # fmt: skip
@@ -271,7 +271,7 @@ def test_run_harbor_sliding_window_order_and_sink(tmp_path: Path) -> None:
 def test_run_harbor_budget_stops_new_starts(tmp_path: Path) -> None:
     secs = {t: 0.05 for t in "abcdefgh"}
     rs, exhausted = rn.run_harbor(
-        [], tmp_path / "jobs", "s2", {}, [[t] for t in secs], 1.0,
+        tmp_path / "jobs", "s2", {}, [[t] for t in secs], 1.0,
         _sleepy_make(tmp_path, secs, cost=0.6), workers=2,
     )  # fmt: skip
     started = (tmp_path / "started").read_text().split()
@@ -289,7 +289,7 @@ def test_run_harbor_infra_streak_stops_new_starts(tmp_path: Path) -> None:
         ]
 
     rs, stopped = rn.run_harbor(
-        [], tmp_path / "jobs", "s2", {}, [[t] for t in secs], 99.0, make, workers=2
+        tmp_path / "jobs", "s2", {}, [[t] for t in secs], 99.0, make, workers=2
     )
     n = len((tmp_path / "started").read_text().split())
     assert stopped and rn.INFRA_STREAK <= n <= rn.INFRA_STREAK + 1 and len(rs) == n
@@ -302,7 +302,7 @@ def test_run_harbor_empty_task_list_is_one_run(tmp_path: Path) -> None:
         calls.append(chunk)
         return ["bash", "-c", f"echo started >> {tmp_path}/started"]
 
-    rn.run_harbor([], tmp_path / "jobs", "s2", {}, [[]], 99.0, make, workers=4)
+    rn.run_harbor(tmp_path / "jobs", "s2", {}, [[]], 99.0, make, workers=4)
     assert calls == [[]]
 
 
@@ -330,7 +330,7 @@ echo '{{"task_name":"a","verifier_result":{{"rewards":{{"reward":1.0}}}},"agent_
     def make(chunk: list[str], job: str) -> list[str]:
         return rn.harbor_cmd("ds", [], job, jobs, chunk, k=1)
 
-    rs, _ = rn.run_harbor([], jobs, "s2", {}, [["a"]], 5.0, make)
+    rs, _ = rn.run_harbor(jobs, "s2", {}, [["a"]], 5.0, make)
     assert len(rs) == 1 and rs[0]["passed"] and not rs[0].get("error")
 
 
@@ -479,7 +479,7 @@ def test_run_harbor_stops_after_five_infra_in_a_row(
         return rn.harbor_cmd("ds", [], job, jobs, chunk, k=1)
 
     chunks = [[f"t{i}"] for i in range(9)]
-    rs, stopped = rn.run_harbor([], jobs, "s2", {}, chunks, 99.0, make)
+    rs, stopped = rn.run_harbor(jobs, "s2", {}, chunks, 99.0, make)
     assert len(rs) == 5 and stopped
 
 

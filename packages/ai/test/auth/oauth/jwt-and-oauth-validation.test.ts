@@ -246,6 +246,16 @@ describe("RFC 6749 OAuth validation and token secret redaction (Achado 30)", () 
 		expect(form).toContain("grant_type=x");
 	});
 
+	it.each([
+		["a Bearer token", '{"detail":"Bearer abcdefghijklmnop"}', "abcdefghijklmnop"],
+		["a form field", '{"detail":"refresh_token=leak_f"}', "leak_f"],
+		["a JSON field", '{"detail":"{\\"access_token\\":\\"abc123\\"}"}', "abc123"],
+	])("redacts %s inside the string values of a JSON payload", (_name, text, leak) => {
+		const cleaned = redactOAuthText(text);
+		expect(cleaned).not.toContain(leak);
+		expect(typeof JSON.parse(cleaned).detail).toBe("string");
+	});
+
 	it("preserves previous refresh_token on RFC 6749 §6 refresh across OpenAI Codex, Anthropic, Radius, Kimi, and xAI", async () => {
 		const signal = new AbortController().signal;
 		const codexJwt = createBase64UrlJwt({

@@ -1,4 +1,7 @@
 import assert from "node:assert";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import { describe, it, mock } from "node:test";
 import { setKittyProtocolActive } from "../../src/keyboard/protocol/kitty-protocol.ts";
 import {
@@ -448,6 +451,74 @@ describe("ProcessTerminal dimensions", () => {
 			} else {
 				process.env.LINES = previousLines;
 			}
+		}
+	});
+});
+
+describe("ProcessTerminal drainInput", () => {
+	it("terminates on monotonic clock even when Date.now is frozen", async () => {
+		const terminal = new ProcessTerminal();
+		const previousDateNow = Date.now;
+		const previousOn = process.stdin.on;
+		const previousRemoveListener = process.stdin.removeListener;
+		let onData: (() => void) | undefined;
+		let raceTimer: ReturnType<typeof setTimeout> | undefined;
+
+		try {
+			Date.now = () => 1_000_000;
+			process.stdin.on = ((event: string | symbol, listener: (...args: unknown[]) => void) => {
+				if (event === "data") onData = listener as () => void;
+				return process.stdin;
+			}) as typeof process.stdin.on;
+			process.stdin.removeListener = (() => process.stdin) as typeof process.stdin.removeListener;
+
+			const drainPromise = terminal.drainInput(2000, 20);
+			assert.ok(onData);
+			onData();
+
+			const outcome = await Promise.race([
+				drainPromise.then(() => "drained" as const),
+				new Promise<"timeout">((resolve) => {
+					raceTimer = setTimeout(() => resolve("timeout"), 1000);
+				}),
+			]);
+			Date.now = previousDateNow;
+			await drainPromise;
+			assert.equal(outcome, "drained");
+		} finally {
+			if (raceTimer !== undefined) clearTimeout(raceTimer);
+			Date.now = previousDateNow;
+			process.stdin.on = previousOn;
+			process.stdin.removeListener = previousRemoveListener;
+		}
+	});
+});
+
+describe("ProcessTerminal write log", () => {
+	it("creates NYCODE_TUI_WRITE_LOG with mode 0600", () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nycode-tui-log-"));
+		const logFile = path.join(dir, "write.log");
+		const previousLog = process.env.NYCODE_TUI_WRITE_LOG;
+		const previousWrite = process.stdout.write;
+		let previousUmask: number | undefined;
+
+		try {
+			previousUmask = process.umask(0o022);
+			process.env.NYCODE_TUI_WRITE_LOG = logFile;
+			process.stdout.write = (() => true) as typeof process.stdout.write;
+
+			const terminal = new ProcessTerminal();
+			terminal.write("x");
+			assert.equal(fs.readFileSync(logFile, "utf8"), "x");
+			if (process.platform !== "win32") {
+				assert.equal(fs.statSync(logFile).mode & 0o077, 0);
+			}
+		} finally {
+			if (previousUmask !== undefined) process.umask(previousUmask);
+			process.stdout.write = previousWrite;
+			if (previousLog === undefined) delete process.env.NYCODE_TUI_WRITE_LOG;
+			else process.env.NYCODE_TUI_WRITE_LOG = previousLog;
+			fs.rmSync(dir, { recursive: true, force: true });
 		}
 	});
 });

@@ -40,10 +40,6 @@ This file is the repository contract for humans and agents. The repository map l
 - Every first-party code file, upstream-derived ones included, stays under 800 lines, with at most 7 code files per directory (`scripts/ci/lint/structure_changed.py` checks the files a change touches)
 - Never modify `packages/ai/src/models.generated.ts` directly; update the catalog definitions in `packages/ai/catalog/` instead (see its README), then regenerate. Including the resulting `models.generated.ts` diff is always OK, even if regeneration includes unrelated upstream model metadata changes. The generated model data in `packages/ai/src/providers/data/` is gitignored: never stage it, and don't look for it in git history.
 
-## Chord v2 Code Style
-
-Binding for Chord v2 (`packages/chord/`), when writing and when reviewing: read [.nycode/rules/chord-v2.md](.nycode/rules/chord-v2.md) in full first.
-
 ## Repo Harness and Docs
 
 - Map of the repository, docs and this harness: [docs/README.md](docs/README.md). Product goal and limits: [docs/PRD.md](docs/PRD.md).
@@ -66,11 +62,10 @@ Binding for Chord v2 (`packages/chord/`), when writing and when reviewing: read 
 
 - One read-only entry point verifies everything (`scripts/harness/repo/verify-all.sh`, [docs/ci-local.md](docs/ci-local.md)): `fast` (staged files; the pre-commit hook), `pr` (`check` plus the CI gates; the pre-push hook), `full` (`pr` with mutation, `npm run build:offline` and `./test.sh`; the full verification before a commit; a fresh checkout first runs `npm run hydrate:model-data`). It never formats: after code changes (not docs) run `npm run check` (full output, no tail), which runs Biome with `--write` and reformats files in place, and fix all errors, warnings, and infos before committing.
 - Own files need at least 80% coverage, measured on the diff (`scripts/ci/run-static.sh`, which diffs committed `BASE..HEAD`: commit before running it or it checks nothing); there is no retroactive coverage requirement for upstream code. In a repository phase of `pre-launch` (`.project-phase`), only critical modules block.
-- `npx vitest` run directly in `packages/coding-agent` gets a throwaway `HOME` and loses the shell's `NYCODE_*` variables and provider keys (`vitest.config.ts`), so it never writes to `~/.nycode/agent` or calls a real provider. `NYCODE_TEST_LIVE=1` keeps the keys for the live tests. Its tests run offline (`NYCODE_OFFLINE=1`); a test that needs the network calls `allowNetwork()` from `test/vitest-environment/allow-network.ts`.
-- `apps/p2` is outside the root check and the root tests. After p2 changes also run `cd apps/p2 && npm run check`; p2's suite is `cd apps/p2 && npm test` (TUI tests need Node 26, browser tests need `CHROMIUM_BIN`).
-- Run `npm run build` whenever something needs built output (`dist/`): tests or benchmarks that import built packages, Durable's workerd suite. The full suites of Chord and Durable need it: Chord's tests that start Node processes or bundle with esbuild load workspace packages from `dist/` (the rest run from source by its vitest config), and Durable imports nycode-ai's `utils/*`, which have no source export. Never use it to type check or lint: that is `npm run check`, the preferred check.
+- `npx vitest` run directly in `packages/coding-agent` or `packages/ai` gets a throwaway `HOME` and loses the shell's `NYCODE_*` variables and provider credentials (`scrubTestSessionEnv` in `vitest.base.ts`), so it never writes to `~/.nycode/agent` or calls a real provider. `NYCODE_TEST_LIVE=1` keeps the credentials for the live tests, and in `packages/ai` also the real `HOME`, whose `~/.nycode/agent/auth.json` those tests read. The coding-agent tests run offline (`NYCODE_OFFLINE=1`); a test that needs the network calls `allowNetwork()` from `test/vitest-environment/allow-network.ts`.
+- Run `npm run build` whenever something needs built output (`dist/`): tests or benchmarks that import built packages. Never use it to type check or lint: that is `npm run check`, the preferred check.
 - Never run `npm test` unless requested by the user.
-- Never run the full vitest suite directly: it includes e2e tests that activate when endpoint/auth env vars are present. `./test.sh` from the repo root is the authorized full non-e2e run (empty env, throwaway `HOME`). It runs `scripts/*/*.test.*` and `packages/*`, not `apps/`. Otherwise run specific tests from the package root:
+- Never run the full vitest suite directly: it includes e2e tests that activate when endpoint/auth env vars are present. `./test.sh` from the repo root is the authorized full non-e2e run (empty env, throwaway `HOME`). It runs `scripts/*/*.test.*` and `packages/*`. Otherwise run specific tests from the package root:
   - Vitest: `node "$(git rev-parse --show-toplevel)/node_modules/vitest/dist/cli.js" --run test/specific.test.ts` (one case: add `-t "name"`)
   - `packages/tui` (`node:test`): `node --test test/specific.test.ts` (one case: `--test-name-pattern "name"`)
   - `packages/coding-agent` also has `node:test` files outside vitest: `resources/**/*.test.cjs` and `test/resources/statusline/*.test.mjs`.
@@ -92,7 +87,7 @@ Committing:
 - Stage explicit paths (`git add <path1> <path2>`); never `git add -A` / `git add .`.
 - Before committing, run `git status` and verify you are only staging your files.
 - `packages/ai/src/models.generated.ts` may always be included alongside your files.
-- Message format: `{feat,fix,docs}[(scope)]: <commit message> (optionally multiple lines)`, with `!` before `:` for a breaking change. Scopes are the package names (`ai`, `tui`, `agent`, `coding-agent`, `mcp`, `durable`, `chord`, `env`, `schema`, `telemetry`, `codemode`) plus `harness`, `bench`, `ci`, `resources`. Message is informative and concise. Pull request titles follow the same format (squash merge uses them).
+- Message format: `{feat,fix,docs}[(scope)]: <commit message> (optionally multiple lines)`, with `!` before `:` for a breaking change. Scopes are the package names (`ai`, `tui`, `agent`, `coding-agent`, `mcp`, `schema`, `telemetry`, `codemode`) plus `harness`, `bench`, `ci`, `resources`. Message is informative and concise. Pull request titles follow the same format (squash merge uses them).
 
 Never run (destroys other agents' work or bypasses checks):
 
@@ -119,10 +114,6 @@ Reviewing PRs, creating issues, posting comments and closing issues by commit: l
 
 Load the guide before working in its area and follow it:
 
-- p2 plugin code (`apps/p2` server and worker facets, contracts, stores): read [apps/p2/docs/plugin-practices.md](apps/p2/docs/plugin-practices.md) in full, before writing or reviewing.
-- p2's web UI (`apps/p2`): [.nycode/skills/p2-ui.md](.nycode/skills/p2-ui.md).
-- p4 (`apps/p4`: its base, its plugins, its docs): [apps/p4/docs/README.md](apps/p4/docs/README.md), then the guides it lists, in its order, in full, and the target API it names.
-- p3 (Nycode Roam) packages in `apps/p3`: [apps/p3/docs/README.md](apps/p3/docs/README.md), then the guides it lists, in its order, in full. p3's guides moved to `apps/p4/docs/` with the target API; its README points there.
 - Testing Nycode's interactive mode with tmux: [.nycode/skills/interactive-testing.md](.nycode/skills/interactive-testing.md).
 - Release preparation, publishing, verification, or recovery: [.nycode/skills/release.md](.nycode/skills/release.md).
 - Writing or reviewing `bench/` or `docs/bench/`: [.nycode/rules/bench-sota.md](.nycode/rules/bench-sota.md) in full; for review, the `bench-reviewer` agent.

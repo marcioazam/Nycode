@@ -557,6 +557,5 @@ export async function createAgentSessionRuntime(
 export {
 	type AgentSessionRuntimeDiagnostic,
 	type AgentSessionServices,
-	type CreateAgentSessionServicesOptions,
 	createAgentSessionServices,
 } from "./agent-session-services.ts";

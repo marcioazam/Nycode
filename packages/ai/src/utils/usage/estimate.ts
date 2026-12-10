@@ -13,7 +13,7 @@ export interface ContextUsageEstimate {
 	lastUsageIndex: number | null;
 }
 
-export const DEFAULT_CHARS_PER_TOKEN = 3.5;
+const DEFAULT_CHARS_PER_TOKEN = 3.5;
 const CHARS_PER_TOKEN = DEFAULT_CHARS_PER_TOKEN;
 const ESTIMATED_IMAGE_CHARS = 4800;
 
@@ -150,7 +150,7 @@ export function deepSeekImageTokens(width: number, height: number): number {
 	return result.numTokens;
 }
 
-export function calculateContextTokens(usage: Usage): number {
+function calculateContextTokens(usage: Usage): number {
 	return usage.totalTokens || usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
 }
 

@@ -15,6 +15,7 @@ import { isBareMode } from "../../cli/args/bare-mode.ts";
 import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionContext, ExtensionFactory } from "../../core/extensions/types.ts";
 import type { ModelRegistry } from "../../core/models/model-registry.ts";
+import { isProjectApproved } from "../_shared/project/project-approval.ts";
 import { cliSettings } from "../_shared/settings/cli-settings.ts";
 import { managedMcpPath, readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
@@ -51,7 +52,6 @@ import {
 } from "./session/state.ts";
 import { createMcpToolRegistry } from "./session/tool-registry.ts";
 
-export type { McpTransportFactory } from "./runtime/runtime.ts";
 export { MAX_SERVERS_SECTION_CHARS, MCP_SERVERS_SECTION, renderServersSection };
 
 export interface McpExtensionOptions {
@@ -244,8 +244,10 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			setEnabled: controller.setEnabled,
 		});
 
-		nycode.on("session_start", (_event, ctx) => {
-			const loaded = (options.loadConfig ?? ((c) => defaultLoadConfig(c, nycode)))(ctx);
+		nycode.on("session_start", async (_event, ctx) => {
+			const loaded = options.loadConfig
+				? options.loadConfig(ctx)
+				: defaultLoadConfig(ctx, await isProjectApproved(ctx), nycode);
 			configErrors = loaded.errors;
 			projectConfig = loaded.projectConfig;
 			managedExclusive = loaded.managedExclusive === true;
@@ -342,7 +344,15 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 		nycode.on("before_agent_start", async (event, ctx) => {
 			await waitForDirectServers(ctx);
 			const { sections } = event.systemPromptOptions;
-			const section = renderServersSection(servers);
+			// The session registers only the tools --tools and --exclude-tools allow: a connected server none of
+			// whose tools is among them is unusable here, so the model is not told about it.
+			const available = new Set(nycode.getAllTools().map((tool) => tool.name));
+			const section = renderServersSection(
+				servers.filter((server) => {
+					const tools = toolRegistry.toolsOf(server.entry.name);
+					return tools.size === 0 || [...tools].some((name) => available.has(name));
+				}),
+			);
 			if (section) sections[MCP_SERVERS_SECTION] = section;
 			else delete sections[MCP_SERVERS_SECTION];
 		});
@@ -420,13 +430,13 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 	};
 }
 
-function defaultLoadConfig(ctx: ExtensionContext, nycode?: ExtensionAPI): LoadedMcpConfig {
+function defaultLoadConfig(ctx: ExtensionContext, projectTrusted: boolean, nycode?: ExtensionAPI): LoadedMcpConfig {
 	const cli = cliSettings();
 	const configPath = nycode?.getSettings().mcp?.configPath;
 	return loadMcpConfig({
 		agentDir: getAgentDir(),
 		cwd: ctx.cwd,
-		projectTrusted: ctx.isProjectTrusted(),
+		projectTrusted,
 		...(configPath !== undefined ? { configPath } : {}),
 		...(cli.mcp !== undefined ? { cliMcp: cli.mcp } : {}),
 		cliErrors: cli.errors,

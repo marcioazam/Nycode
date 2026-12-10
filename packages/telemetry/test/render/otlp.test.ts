@@ -51,24 +51,7 @@ describe("OTLP JSON serializers and OTel env parsers", () => {
 				status: { code: 2, message: "boom" },
 			},
 		];
-		const out = toOtlpTraces(spans, { "service.name": "nycode" }, { name: "nycode.diagnostico" }) as {
-			resourceSpans: Array<{
-				resource: { attributes: Array<{ key: string; value: Record<string, unknown> }> };
-				scopeSpans: Array<{
-					scope: { name: string };
-					spans: Array<{
-						name: string;
-						kind: number;
-						parentSpanId?: string;
-						startTimeUnixNano: string;
-						endTimeUnixNano: string;
-						attributes: Array<{ key: string; value: Record<string, unknown> }>;
-						events?: Array<{ name: string }>;
-						status: { code: number; message?: string };
-					}>;
-				}>;
-			}>;
-		};
+		const out = toOtlpTraces(spans, { "service.name": "nycode" }, { name: "nycode.diagnostico" });
 
 		const json = JSON.stringify(out);
 		expect(() => JSON.parse(json)).not.toThrow();
@@ -89,6 +72,28 @@ describe("OTLP JSON serializers and OTel env parsers", () => {
 		expect(attrMap["nycode.tags"]).toEqual({
 			arrayValue: { values: [{ stringValue: "a" }, { stringValue: "b" }] },
 		});
+	});
+
+	it("writes a span without a status as Unset, the OTLP default", () => {
+		const spans: OtlpSpanInput[] = [
+			{
+				traceId: "0123456789abcdef0123456789abcdef",
+				spanId: "0123456789abcdef",
+				name: "s",
+				startTimeMs: 0,
+				endTimeMs: 1,
+			},
+			{
+				traceId: "0123456789abcdef0123456789abcdef",
+				spanId: "0123456789abcde0",
+				name: "s",
+				startTimeMs: 0,
+				endTimeMs: 1,
+				status: { code: 1 },
+			},
+		];
+		const out = toOtlpTraces(spans, {});
+		expect(out.resourceSpans[0]!.scopeSpans[0]!.spans.map((span) => span.status)).toEqual([{ code: 0 }, { code: 1 }]);
 	});
 
 	it("serializes MetricsData for counter, upDownCounter, and histogram with explicit buckets", () => {
@@ -142,24 +147,7 @@ describe("OTLP JSON serializers and OTel env parsers", () => {
 			},
 		];
 
-		const out = toOtlpMetrics(metrics, { "service.name": "nycode" }) as {
-			resourceMetrics: Array<{
-				scopeMetrics: Array<{
-					metrics: Array<{
-						name: string;
-						sum?: { isMonotonic: boolean; dataPoints: Array<{ asInt?: string; asDouble?: number }> };
-						histogram?: {
-							dataPoints: Array<{
-								count: string;
-								sum: number;
-								explicitBounds: number[];
-								bucketCounts: string[];
-							}>;
-						};
-					}>;
-				}>;
-			}>;
-		};
+		const out = toOtlpMetrics(metrics, { "service.name": "nycode" });
 		const list = out.resourceMetrics[0]!.scopeMetrics[0]!.metrics;
 		expect(list.map((m) => m.name)).toEqual([
 			"nycode.token.usage",
@@ -200,17 +188,7 @@ describe("OTLP JSON serializers and OTel env parsers", () => {
 				},
 			],
 			{},
-		) as {
-			resourceSpans: Array<{
-				scopeSpans: Array<{
-					spans: Array<{
-						startTimeUnixNano: string;
-						endTimeUnixNano: string;
-						events?: Array<{ timeUnixNano: string }>;
-					}>;
-				}>;
-			}>;
-		};
+		);
 		const [fast, broken] = out.resourceSpans[0]?.scopeSpans[0]?.spans ?? [];
 		expect(fast?.startTimeUnixNano).toBe("1700000000000250000");
 		expect(fast?.endTimeUnixNano).toBe("1700000000000751000");
@@ -250,12 +228,8 @@ describe("OTLP JSON serializers and OTel env parsers", () => {
 					},
 				],
 				{},
-			) as {
-				resourceMetrics: Array<{
-					scopeMetrics: Array<{ metrics: Array<{ histogram: { dataPoints: unknown[] } }> }>;
-				}>;
-			};
-			return out.resourceMetrics[0]?.scopeMetrics[0]?.metrics[0]?.histogram.dataPoints[0];
+			);
+			return out.resourceMetrics[0]?.scopeMetrics[0]?.metrics[0]?.histogram?.dataPoints[0];
 		};
 		expect(point({ boundaries: [50, 200] })).toMatchObject({ count: "3", explicitBounds: [], bucketCounts: ["3"] });
 		expect(point({ boundaries: [50, 200], bucketCounts: [1, 2] })).toMatchObject({
@@ -281,22 +255,33 @@ describe("OTLP JSON serializers and OTel env parsers", () => {
 				spanId: "0123456789abcdef",
 			},
 		];
-		const out = toOtlpLogs(logs, { "service.name": "nycode" }) as {
-			resourceLogs: Array<{
-				scopeLogs: Array<{
-					logRecords: Array<{
-						body: { stringValue: string };
-						severityNumber?: number;
-						traceId?: string;
-						spanId?: string;
-					}>;
-				}>;
-			}>;
-		};
+		const out = toOtlpLogs(logs, { "service.name": "nycode" });
 		const rec = out.resourceLogs[0]!.scopeLogs[0]!.logRecords[0]!;
 		expect(rec.body).toEqual({ stringValue: "api_request" });
 		expect(rec.severityNumber).toBe(9);
 		expect(rec.traceId).toBe("0123456789abcdef0123456789abcdef");
 		expect(rec.spanId).toBe("0123456789abcdef");
+		expect(rec.eventName).toBeUndefined();
+	});
+
+	it("writes a log record's event name to the EventName field, keeping the body", () => {
+		const out = toOtlpLogs([{ timeMs: 0, eventName: "nycode.api_request", body: "api_request" }], {});
+		const rec = out.resourceLogs[0]?.scopeLogs[0]?.logRecords[0];
+		expect(rec?.eventName).toBe("nycode.api_request");
+		expect(rec?.body).toEqual({ stringValue: "api_request" });
+	});
+
+	it("writes delta temporality by default and cumulative when asked, for sums and histograms", () => {
+		const metrics: OtlpMetricInput[] = [
+			{ intervalMs: 0, name: "calls", kind: "counter", attributes: {}, count: 1, sum: 1, min: 1, max: 1 },
+			{ intervalMs: 0, name: "duration", kind: "histogram", attributes: {}, count: 1, sum: 2, min: 2, max: 2 },
+		];
+		const temporalities = (options?: { temporality?: "delta" | "cumulative" }): number[] =>
+			(toOtlpMetrics(metrics, {}, undefined, options).resourceMetrics[0]?.scopeMetrics[0]?.metrics ?? []).map(
+				(metric) => (metric.sum ?? metric.histogram)?.aggregationTemporality ?? 0,
+			);
+		expect(temporalities()).toEqual([1, 1]);
+		expect(temporalities({ temporality: "delta" })).toEqual([1, 1]);
+		expect(temporalities({ temporality: "cumulative" })).toEqual([2, 2]);
 	});
 });

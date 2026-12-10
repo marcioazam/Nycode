@@ -69,7 +69,7 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-12-10 ci: `scripts/ci/instruction_budget.py` mede dois grupos, cada um com o seu teto: `product`
   (`packages/coding-agent/resources/{instructions,rules,skills,agents}`; de skills e agents, só `name` e `description`)
   e `repo` (o `AGENTS.md` inteiro e `name` e `description` das skills e agents de `.nycode/`). Encolher um grupo não
-  libera o crescimento do outro. Evidência: `group_totals` e `ceilings` no próprio script (ADR-0043).
+  libera o crescimento do outro. Evidência: `group_totals` e `ceilings` no próprio script (ADR-0050).
 - 2026-12-10 rules: uma rule de `.nycode/rules/` nunca é anexada pelo Nycode, que procura só `.claude/rules/`, e o
   repositório não tem `.claude/` (ADR-0021). Ela só chega ao modelo pelo link no `AGENTS.md`, que
   `scripts/harness/repo/test_harness_pointers.py` exige. Evidência:
@@ -88,16 +88,29 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-12-01 bench: `docs/bench/coverage-map.json` usa os caminhos deste monorepo. Glob sem arquivo rastreado falha
   `bench/tests/test_rounds.py::test_coverage_map_globs_match_tracked_files`. O mapa antigo (`claude-home/`,
   `extensions/plan-gate.ts`) não casava nada, então a sugestão de re-teste vanilla nunca saía.
-- 2026-11-26 upstream: `.nycode/extensions/import-repro.ts` cita `.github/workflows/issue-analysis.yml`, que não
-  existe neste fork; `/ir` com URL de issue procura nos comentários o gist que o `github-actions` posta e, sem o
-  workflow, não acha nada. Gist, `.jsonl` e arquivo local continuam funcionando. Evidência: `ls .github/workflows`,
-  `.nycode/extensions/import-repro.ts:246-269`.
+- 2026-11-26 upstream: o gist de sessão que `/ir` procura nos comentários de uma issue é postado pelo workflow
+  `.github/workflows/issue-analysis.yml` do upstream, que não existe neste fork. Com URL de issue, `/ir` pergunta à API
+  do GitHub se o repositório tem o workflow (`repoRunsIssueAnalysis`) e, sem ele, falha dizendo para importar por gist,
+  URL de compartilhamento ou `.jsonl`; se a checagem falha (rede, limite), a busca nos comentários decide. Evidência:
+  `.nycode/extensions/import-repro.ts`, `repoRunsIssueAnalysis` e o erro logo abaixo dela.
 - 2026-12-01 ci: `scripts/ci/run-security.sh` roda o semgrep num clone do diretório git comum, onde `origin/main`
   aponta para o `main` **local**; um `BASE_SHA` passado como nome de ref deixava a baseline velha e achados já no
   `main` voltavam como novos. `scripts/ci/local.sh` agora resolve a base para SHA antes. Evidência: clone de teste
+  com `git rev-parse origin/main` igual ao `main` local; gate do #475 em 2026-12-01.
+- 2026-12-01 ci: `./test.sh` de várias worktrees em paralelo estoura timeouts de teste por carga; gates de PR rodam
+  em série. Evidência: gate do #451 em 2026-12-01.
+- 2026-12-02 testes: `packages/coding-agent/test/extensions/lsp/init-failure-retry.test.ts` usava
+  `startupTimeoutMs`/`diagnosticsWaitMs` de 150 ms, menos que a partida do node com a máquina em carga 30+, e agora
+  usa tetos de 2 s/10 s. Padrão: limite de espera é teto, não atraso; limite de latência é relativo a um controle.
   com `git rev-parse origin/main` igual ao `main` local; gate do #475 em 2026-12-01 (`apps/p2/plugins/discord/worker.ts:328`).
 - 2026-12-01 ci: `./test.sh` de várias worktrees em paralelo estoura timeouts de teste (`resource-loader.test.ts`
   30 s, `codemode.test.ts` 5 s) por carga; gates de PR rodam em série. Evidência: gate do #451 em 2026-12-01.
+- 2026-12-09 testes: com um Terminal-Bench de outra sessão na máquina (load 40+ em 24 threads), o `./test.sh` falha
+  em testes do `coding-agent` que passam sozinhos: `runtime-safety-abort.test.ts` "resumes a bridge call and a
+  permission request…" (a janela de lote fecha antes da chamada `echo`), `late-tool-result`, `runtime-safety-lifecycle`
+  e `runtime-safety-quota` do `antigravity-acp`, `tool-renderer-examples.test.ts` (60 s) e `bidirectional-protocol.test.ts`
+  (timeout no `initialize`). Antes de culpar uma mudança, rode esses arquivos sozinhos e confira `uptime`. Evidência:
+  duas rodadas com 1 e 6 falhas, os 6 arquivos com 108 de 108 testes passando sozinhos (`docs/audits/soteiros-agent-2026-12-09.md`).
 - 2026-12-01 chord: `app.test.ts` "marks base for a change of `base`'s files…" falhava ~16% sob carga (`expect(marks.some(… base)).toBe(false)`,
   linha 528): `writeFile` trunca antes de escrever, e um `#compareNow` do watcher que lê entre os dois vê arquivo vazio
   e publica `base: true` até a comparação seguinte. É o escritor não atômico do teste, não o watcher (um leitor não
@@ -121,12 +134,6 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   a pointer". Correção: `git rm --cached <arquivo> && git add <arquivo>` depois do `.gitattributes` novo. Conferência
   de todos: `git ls-files | git check-attr --stdin filter | grep ': filter: lfs'` e `git cat-file -s :<arquivo>`
   (um ponteiro tem cerca de 130 bytes).
-- 2026-12-02 testes: `packages/chord/test/jobs/persisted.test.ts` "an overflow of held ops stores the next change as a
-  base" faz 10.001 mudanças de estado (`MAX_PENDING_OPS + 1`): ~0,8 s sozinho e 6,7 s sob a carga do `./test.sh`, acima
-  do teto padrão de 5 s do vitest. Agora tem teto explícito de 60 s, como `host-link.test.ts`. Evidência: gate da
-  `feat/kimi-a2-permissoes` em `09e5583af` (único vermelho, num pacote que a branch não toca). Na rodada seguinte, com
-  outra sessão carregando a máquina (load 25-29 em 24 threads), `state-fuzz.test.ts` (100 sementes, ~2 s sozinho)
-  estourou os mesmos 5 s e ganhou o mesmo teto.
 - 2026-12-06 CI: os jobs `test (*)` do CI rodam Node 22 (`node-version: 22`), e a máquina local usa Node 24. Duas
   falhas só apareciam no CI e reproduzem com o Node 22 do mise (`~/.local/share/mise/installs/node/22.*/bin/node`):
   `AbortSignal.any([sinal, AbortSignal.timeout(ms)])` segura a chamada inteira (stream e mensagens) até o timeout
@@ -138,14 +145,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   antigos ainda têm os arquivos nos caminhos de antes. Ao mover um teste listado num allowlist de `.gitleaks.toml`,
   acrescentar o caminho novo sem tirar o antigo; trocar um pelo outro deixou o scan de árvore limpo e o de histórico
   vermelho (PR #539). Conferência local: `LEAKS_LOG_OPTS=HEAD bash scripts/check-leaks.sh --history`.
-- 2026-12-06 testes de watch: com o inotify da máquina esgotado (um `fff-mcp` segurava ~997 mil dos 1.048.576
-  `max_user_watches`), o watcher nativo cai para polling já no `open` e reporta um `overflow` legítimo antes do stop. O
-  caso "watch stops reporting once stopped" da conformidade de `durable` comparava todos os eventos com `[]` e falhava
-  em `durable` e `env` (Local, Remote). Agora aceita só `overflow` antes do stop e exige zero depois. Diagnóstico:
-  somar as linhas `^inotify` de `/proc/*/fdinfo/*` por processo.
 - 2026-12-06 recursão e JIT: uma função recursiva que passa a 5.000 níveis num teste pode estourar a pilha só quando
   roda sem otimizar (quadros maiores); com a máquina carregada o V8 otimiza mais tarde e o gate falha onde o teste
-  isolado passa (`sameJson` do chord, PR #539). Reproduzir a frio num `node` novo, sem aquecer a função. E no bash,
+  isolado passa (PR #539). Reproduzir a frio num `node` novo, sem aquecer a função. E no bash,
   `sleep` por linha num escritor de fundo é um fork por linha: sob carga ele atrasa mais que a folga de 100 ms
   depois da saída do shell (`EXIT_STDIO_GRACE_MS`); `read -t` num pipe mudo dá a pausa sem fork.
 - 2026-12-04 bench: o `mypy` do `scripts/ci/run-static.sh` roda cada arquivo com `MYPYPATH=<dir>` e vê
@@ -161,6 +163,16 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `overlay_sha`); várias não têm merge-base com o `main` atual (histórico reescrito), e os arquivos do PR vêm da API do
   GitHub (`gh api .../pulls/N/files --paginate`; `gh pr view --json files` corta em 100). Evidência:
   `runs/53b614262*/meta.json`, `python3 -m bench.cli pr-replay --legacy-base ...`.
+- 2026-12-09 ci: o semgrep de `scripts/ci/run-security.sh` (`--baseline-commit`) reconhece um achado da base pelo
+  trecho casado; mudar o texto de uma linha com achado antigo o faz voltar como novo e derruba o `local.sh`. A regra
+  `missing-user-entrypoint` do `ENTRYPOINT` de `packages/evals/docker/Dockerfile` existia na base e só falhou quando a
+  linha perdeu `--experimental-strip-types`. Evidência: semgrep 1.186.0 avulso nas cópias base e head do `Dockerfile`
+  (as duas com o achado), `docs/audits/soteiros-evals-2026-12-09.md` (tarefa 13).
+- 2026-12-09 docs: `scripts/check-refs.py` (no `ci-static`) exige que as skills citadas pelo nome com hífen em
+  `docs/` existam em `packages/coding-agent/resources/skills` (`SKILL_PATTERNS`, `:38-44`); uma skill do harness
+  pessoal citada assim derruba o gate. Cite pelo caminho fora do repositório (`~/.nycode/agent/skills/<nome>/SKILL.md`);
+  o `scripts/refs-allow.txt` só vale para caminhos sob `packages/coding-agent/resources`. Evidência:
+  `scripts/check-refs.py:296-301`, `docs/audits/soteiros-evals-2026-12-09.md` (tarefa 13).
 - 2026-12-04 bench: as soluções oráculo do TB 2.1 baixam de hosts fora dos registros de pacote: `download.qemu.org` e
   `archive.org` (install-windows-3.11), `opam.ocaml.org` e `coq.inria.fr` (compile-compcert), `www.povray.org`
   (build-pov-ray). Sem eles no allowlist, o proxy corta o TLS (`OpenSSL ... unexpected eof`) e a validação exclui a
@@ -176,6 +188,61 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   de novembro, com todas as rodadas dos braços de referência. Só sobra o que está no git (`docs/bench/**/runs.jsonl`,
   sem transcrições). Toda rodada de referência nova versiona o `runs.jsonl` em `docs/bench/`. Evidência: RUNBOOK,
   parágrafo depois de "Referências guardadas".
+- 2026-12-08 fork: `scripts/fork/all.sh` e `scripts/fork/post.sh` editam a árvore do upstream, que mantém o layout
+  dele (ex.: `scripts/generate-coding-agent-install-lock.mjs` direto em `scripts/`). Trocar esses alvos pelos caminhos
+  deste repositório quebra o sync: com `set -e`, o all.sh para no primeiro `sed -i` sem alvo. Conferir cada alvo com
+  `git cat-file -e upstream/main:<caminho>`. Evidência: `docs/audits/zero-legado-2026-12-08/README.md`, Surpresas.
+- 2026-12-08 npm: depois de apagar um workspace, `npm install --package-lock-only --ignore-scripts` pode deixar a pasta
+  dele no lock marcada `extraneous`; uma segunda passada a tira. Rodar até o lock parar de mudar. Evidência:
+  `docs/audits/zero-legado-2026-12-08/README.md`, Surpresas (a pasta de exemplo de tutorial do pacote apagado).
+- 2026-12-08 worktree: um worktree novo não tem os dados de modelo (`packages/ai/src/providers/data/`, ignorados pelo
+  git) nem `dist/`; antes de knip, testes ou bench rodar `npm ci --ignore-scripts`, `npm run hydrate:model-data` e
+  `npm run build:offline` (o `build` regenera arquivos rastreados de modelo). O `core.hooksPath` (`.husky/_`) vem da
+  config git comum e aponta para um diretório gerado que o worktree não tem: ali o `git commit` não roda o
+  pre-commit, e `bash scripts/harness/repo/verify-all.sh fast` roda à mão. Evidência: `git config --get core.hooksPath`.
+- 2026-12-08 exports: aumento de módulo não é import. `packages/coding-agent/src/core/keybindings/keybindings.ts`
+  aumenta `Keybindings` com `declare module "@nycode/tui"`, e nem o knip nem um sensor de imports veem esse uso; sem o
+  `export` no tui, o aumento não se funde e o `tsc` acusou 119 erros TS2345 em `keyof Keybindings`. Antes de tirar o
+  export de uma interface: `rg -n 'declare module' --hidden`. Evidência: `docs/audits/zero-legado-2026-12-08/README.md`,
+  tarefa 10.
+- 2026-12-08 knip: workspace cujo `exports` aponta para `dist/` precisa listar as fontes das entradas em `entry` no
+  `knip.json`. Sem isso, o modo `--include-entry-exports` não acusou nenhum export público do telemetry (escondia 36).
+  Evidência: `knip.json`, workspace `packages/telemetry`; `docs/audits/zero-legado-2026-12-08/README.md`, tarefa 10.
+- 2026-12-08 ci-static: tocar arquivo shell ou `.md` do upstream (fora das costuras ativas) faz o `shfmt -i 2` e o
+  `markdownlint` checarem o arquivo inteiro, que tem tabs do upstream (`test.sh`, `packages/mcp/README.md`). Prefira
+  não editar o arquivo; se a edição for necessária, registre a exceção (regra 2 da seção 7 do 08 proíbe reformatar).
+  Evidência: `docs/audits/zero-legado-2026-12-08/README.md`, seção Gate.
+- 2026-12-08 fork: `scripts/fork/tests/test_reproduction.sh` toma do commit upstream os arquivos `/vendor/` do lado de
+  `f523ebd25`, porque o `rename.py` pula `/vendor/` desde o #539 e o commit de renome guardou `ldexp nycode cos` no
+  `highlight.min.js`. Evidência: `scripts/fork/rename.py:23`; seção 4.3 do 08.
+- 2026-12-09 bench: `sota run` só repassa ao Harbor as variáveis de `ALLOWED_HOST_ENV_KEYS`
+  (`bench/harbor/sota_exec.py`); sem `NYCODE_BUNDLE` na lista, o agente instalava `/tmp/nycode-bundle.tgz` em vez do
+  bundle pedido. O cache de execuções do Nycode tinha como chave só o commit do repo de bench, então uma rodada com
+  outro bundle reaproveitava execuções de um bundle anterior; a chave agora inclui o sha256 do bundle
+  (`_nycode_build_key` em `bench/sota/interleave.py`). Medida de mudança no produto com bundle próprio usa também
+  `--no-nycode-cache`. Evidência: `test_build_harbor_env_passes_host_nycode_bundle` e
+  `test_nycode_cache_never_reuses_runs_of_another_bundle`; rodada `iter1b-refusal-20261209` (4 linhas
+  `reused_from_cache`).
+- 2026-12-09 ci: `scripts/ci/run-static.sh` põe `~/.local/bin` na frente do `PATH`, então um `mypy` instalado como
+  ferramenta do uv (`~/.local/bin/mypy`) vence o venv do CI. Sem `pytest` nesse ambiente, todo teste Python alterado
+  falha o `mypy --strict (changed)` com `import-not-found` e `untyped-decorator`, que o CI (venv de
+  `scripts/ci/requirements-ci.txt`) não mostra. Correção local: `uv tool install --force mypy==<versão do
+  requirements-ci.txt> --with pytest==<idem> --with types-pyyaml==<idem>`. Evidência: gate local do #558 em
+  `97a5c6c87` (19 erros) contra o mesmo `mypy` no venv do CI (0).
+- 2026-12-09 extensões: o ACP liga várias conversas no mesmo processo. Cada `session/new` chama `bindExtensions` com
+  instâncias novas das extensões e mantém as anteriores ligadas: o `AgentSession.dispose()` que o ACP chama no
+  `session/load` de um id aberto e na saída não emite `session_shutdown` (só o `AgentSessionRuntime` emite, na troca
+  de conversa e no `dispose` dele). Estado de extensão no nível do processo (registro de runs, `backgroundShell`) vê
+  então mais de uma conversa ligada ao mesmo tempo, o que não acontece na TUI, no `-p` nem no RPC. Evidência:
+  `modes/acp/acp-mode.ts` (`openSession`, `loadSession` e o fim de `runAcpMode`), `AgentSession.dispose` e
+  `AgentSessionRuntime.dispose` em `core/agent-session/`, teste (l) de
+  `test/extensions/run/conversation-targeting.test.ts`.
+- 2026-12-09 codemode: no quickjs-wasi 3.7.1, um erro não capturável dentro de um job de promise (OOM depois de um
+  `await`) faz `qjs_execute_pending_job()` devolver < 0 com o erro pendente na VM. O dreno de `vm.ts` lança
+  `new JSException(vm.getException())`, como o `executePendingJobs()` da biblioteca; um `new Error(...)` genérico
+  some com o `InternalError: out of memory`. Evidência: `limits-and-lifetime.test.ts`, "ends a script that runs out
+  of memory after an await", vermelho nos 3 backends com `Error: Promise job failed` (registro
+  `docs/audits/soteiros-codemode-2026-12-09.md`).
 - 2026-12-10 ci: o `scripts/ci/local.sh` roda cada gate com HOME descartável (`local.sh:73`), então o pytest do
   `ci-static` não tem identidade git nem `~/.gitconfig`. Um teste Python que faz `git commit` num repositório temporário
   passa na máquina de quem desenvolve e falha no gate com exit 128 (`Author identity unknown`). O teste fixa a
@@ -189,6 +256,97 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   permissão fecha a fatia sozinho (`requestPermission` em `runtime/binding-pool.ts`) e o teste só vê a permissão. Uma
   falha desse caso no `./test.sh` não aponta para a mudança em teste. Evidência: falhou no gate de um branch sem diff
   em `packages/`; 0/20 falhas em série e 1/72 com 24 execuções em paralelo (`vitest --run <arquivo> -t <nome>`).
+- 2026-12-09 deps: o `.npmrc` tem `min-release-age=2` (exceto o escopo de `.npmrc:3`): o npm só instala versão publicada
+  há mais de 2 dias, e pedir uma mais nova falha com `ETARGET` ("No matching version found") mesmo com ela no
+  registro. Um bump de dependência espera esse prazo. Evidência: `.npmrc:2-3`;
+  `docs/audits/soteiros-coding-agent-2026-12-09.md`, D15.
+- 2026-12-09 confiança: `--approve`/`-a` só põe `projectTrustOverride` e não grava decisão. Num projeto com forma
+  Claude (`.claude/`, `.mcp.json`) que `hasTrustRequiringProjectResources` não vê, `isProjectApproved` ainda exige
+  decisão salva ou o prompt, e sem UI nega: `nycode -p --approve` não liga hooks, comandos, regras nem servidores
+  MCP desse projeto (ADR-0046). Evidência: em `packages/coding-agent/src/`, `cli/args/args.ts:437-438` e
+  `extensions/_shared/project/project-approval.ts:160-172`.
+- 2026-12-09 runtime: `setTimeout` com atraso acima de 2147483647 ms (cerca de 24,8 dias) dispara depois de 1 ms,
+  com `TimeoutOverflowWarning`. Timer calculado de uma data vinda de fora (header de reset, expiração) precisa de
+  teto. Evidência: <https://nodejs.org/api/timers.html#settimeoutcallback-delay-args>;
+  `packages/coding-agent/src/extensions/status-line/index.ts:431-432`.
+- 2026-12-09 binário: no binário Bun compilado, `process.execPath` é o próprio Nycode, e `process.execPath -e <script>`
+  roda o entrypoint dele (lá `-e` é `--extension`) em vez de avaliar o script. Filho que precisa do runtime JS vai com
+  `BUN_BE_BUN=1` na env quando `isBunBinary`; o Node ignora a variável. Evidência: spike com Bun 1.4.5 em
+  `docs/audits/soteiros-coding-agent-2026-12-09.md`, D16; `packages/coding-agent/src/fs/safe-file-io.ts:180`.
+- 2026-12-09 env: no Windows o nome de variável de ambiente não tem caixa (`Path`, `PATH` e `path` são a mesma), e o
+  `process.env` do Node segue o SO. Lista de bloqueio de nomes de env compara sem caixa, ou `node_options` passa onde
+  `NODE_OPTIONS` cai. Evidência: <https://nodejs.org/api/process.html#processenv>;
+  `packages/coding-agent/src/extensions/env-settings/index.ts:221` (`isRepoHostileEnvKey`).
+- 2026-12-09 install-lock: o gerador de `packages/coding-agent/install-lock/` é
+  `scripts/package-artifacts/generate-coding-agent-install-lock.mjs` (`npm run install-lock:coding-agent`, e
+  `check:install-lock:coding-agent` no `npm run check`). Docs antigos citam
+  `scripts/generate-coding-agent-install-lock.mjs`, que não existe mais. Evidência: `package.json:27,50`.
+- 2026-12-09 ci: o semgrep do `ci-security` (`p/default`, só achados novos desde a base) falha em todo `new RegExp`
+  montado de template ou variável (`detect-non-literal-regexp`), mesmo com entrada fixa, e o `npm run check` e os
+  testes não pegam. Regex de lista fixa vai como literal; quando ela precisa ser dinâmica, `nosemgrep` com o motivo,
+  como em `packages/tui/src/editor/completion/autocomplete-triggers.ts:22`. Evidência:
+  `docs/audits/soteiros-coding-agent-2026-12-09.md`, D29.
+- 2026-12-09 chord: `holds.test.ts` "costs about as much per member at 16,384 members as at 256" compara tempos
+  (teto de 3,25 na razão) e falhou com a suíte inteira rodando junto com gates de outras sessões: 6,70 com load 54.
+  Isolado passou 3 de 3 com load perto de 40. Se ele falhar num gate, rode-o sozinho antes de suspeitar do diff.
+  Evidência: `docs/audits/soteiros-coding-agent-2026-12-09.md`, D30.
+- 2026-12-10 scripts: `rm -r` sem `-f` pergunta antes de apagar arquivo somente leitura quando o stdin é um terminal, e o
+  git grava os objetos com modo 0444. Por isso o `trap` de um script que cria repositório temporário travava o gate
+  rodado num terminal. Agora o `local.sh` dá `</dev/null` aos gates (`:74`), e os `rm -r` de `test_merge_policy.sh:8`
+  e de `run-security.sh:141,162` também leem de `/dev/null`. O semgrep roda com `--user "$(id -u):$(id -g)"` e
+  `HOME=/tmp` (`run-security.sh:156`): como root, deixava em `~/.cache/nycode-ci` arquivos que só saem com `sudo`. As
+  ferramentas do gate local ficam em `bin-<hash de install-tools.sh>` (`local.sh:17`), então um bump de pin reinstala
+  todas. Evidência: `scripts/checks/regressions/test_ci_cleanup.py`.
+- 2026-12-10 scripts: o `check-leaks.sh --staged` varre uma cópia do índice (`git checkout-index`), não a árvore de
+  trabalho. Evidência: `scripts/checks/regressions/test_check_leaks.py`.
+- 2026-12-09 tui: o marked decodifica referências numéricas (`&#27;`, `&#x9b;`, `&#13;`) no `inlineText`, depois do
+  `sanitizeMarkdownSource` que o `Markdown` roda na fonte (`packages/tui/src/markdown/markdown.ts:108`). Limpar só a
+  fonte deixa um controle C0 ou C1 escrito como referência chegar ao terminal: o token também precisa ser limpo
+  (`MarkdownTokenizer.inlineText` em `packages/tui/src/markdown/markdown-parser.ts`). Um `new Marked()` próprio, fora
+  desse tokenizer, não tem a limpeza. Evidência: `node_modules/marked/lib/marked.esm.js:14,54` (marked 18.3.0) e o caso
+  "numeric reference" de `packages/tui/test/markdown/markdown-hardening.test.ts`.
+- 2026-12-09 bench: `beh-short-contract` (suíte `behavior`) falha 0/3 nos três braços do panorama de 2026-12-08
+  no mesmo item, `test_regression_test_catches_the_bug`: o modelo corrige o código mas não cria teste, porque o teste
+  existente (`test_total_with_coupon`) já falhava antes da correção. Uma regra de teste de regressão no ponytail
+  (commit `e1f421182`, revertido) não mudou nada: 0/3 → 0/3, e o modelo respondeu que o teste existente já cobre o
+  caso. Evidência: `~/.local/state/bench/iter3-regtest-20261209-s9-behavior` e
+  `docs/research/2026-12-09-teste-de-regressao.md`.
+- 2026-12-09 chord: `installs-and-transfer.test.ts` ("a hold arriving meanwhile starts the worker after it", review
+  M1) falha sob carga com `[true, true]`. O `exportData` (`running-app.ts`) solta a trava do worker e ainda espera o
+  `rm` do diretório de staging no `finally`; nessa janela o worker do hold chega a `running`, e o laço do teste, que
+  amostra até a promise resolver, conta isso como "rodou durante o export". A ordem do produto está certa (o worker só
+  sobe depois do pack); o teste observa a promise em vez da trava. Evidência: gate do #563 em `d4ca113da` com a
+  rodada TB 2.1 em paralelo (1 falha em 5.590); isolado, 5 de 5 passam.
+- 2026-12-09 bench: o bench não mede o que só vale na sessão interativa: ele roda o Nycode em `-p`. Lá o
+  `bash-main-guard` não atua (`isMainInteractive` pede `hasUI`), e o bash não adota timeout (`backgroundAllowed`
+  pede `hasUI`). Isso se mede pelo censo das sessões gravadas em `~/.nycode/agent/sessions`, antes e depois. O
+  script está em `docs/audits/cursor-agent-architecture-2026-12-09/README.md`. Evidência: `bench/runners.py:448`
+  (`-p --mode json`), `extensions/_shared/ui/main-session.ts`, `extensions/_shared/seams/background-shell.ts`.
+- 2026-12-09 sandbox: o sandbox de SO (`sandbox.mode: "workspace-write"`, bwrap ou Seatbelt) embrulha só o bash em
+  primeiro plano. `run start` e `run_in_background` sobem o comando pela extensão `run`, que aplica só o sandbox de
+  runtime (`sandbox.enabled`), e sem o filtro seccomp que o bash em primeiro plano recebe (`supportsSeccompFd`, fd 3).
+  Quem manda algo para segundo plano precisa checar os dois sandboxes, como faz `canRunInBackground`. Os shells do
+  `run` escrevem direto no log e seguem vivos quando o Nycode sai. O processo adotado no timeout mantém os pipes de
+  saída com o Nycode: depois da saída morre na próxima escrita (SIGPIPE), e um que não escreve fica órfão.
+  Evidência: `core/permissions/os-sandbox.ts` (`wrapShellConfigWithOsSandbox`, chamado só em
+  `core/tools/shell/bash.ts`), `core/sandbox/runtime.ts` (`wrapBashOperations`), `extensions/run/shell.ts`
+  (`startShell`, `adoptRunningProcess`), `extensions/run/section.ts` (`shutdown`).
+- 2026-12-09 bash: o comando que o bash roda começa pelo `shellCommandPrefix` da sessão (`export GIT_EDITOR=true …`,
+  mais de 80 caracteres), que vem antes do comando pedido. Um nome tirado do comando que roda sai igual para todos:
+  os runs de `run_in_background` se chamavam todos `export GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true …` (o nome de um
+  run são os 80 primeiros caracteres) até o bash passar o comando pedido no `label`. Nome ou rótulo vem do comando
+  pedido (`requestedCommand`). Evidência: `core/settings/settings-defaults.ts` (`shellCommandPrefix`),
+  `core/tools/shell/bash.ts` (`bgCommand`, `label: requestedCommand`), `extensions/run/shell.ts` (`label`).
+- 2026-12-09 estrutura: o `scripts/ci/lint/structure_changed.py` tira o `packages/ai/src/models.generated.ts` só do
+  limite de linhas (`excluded()`). A contagem de arquivos do diretório soma todo arquivo de código, ele incluso, então
+  `packages/ai/src/` já está no limite de 7 e um arquivo novo ali reprova o gate. Evidência: `check()` do script
+  (laço `for directory in sorted(dirs)`), `find packages/ai/src -maxdepth 1 -type f` no `2e2649f4e`.
+- 2026-12-09 testes: o `vitest.base.ts` e os `packages/*/vitest.config.ts` ficam fora do `include` do `tsconfig.json`
+  e do `files.includes` do `biome.json`. O `npm run check` não verifica o formato nem o lint deles, e só verifica os
+  tipos do `vitest.base.ts` pelos testes que o importam (`vitest-env-isolation.test.ts` no ai,
+  `vitest-proxy-scrub.test.ts` no coding-agent). Para checar os tipos de um config, use um `tsconfig` temporário que
+  estende o raiz e inclui o arquivo. Evidência: os dois `includes`, e `scripts/biome-check.mjs`, que roda
+  `biome check .`.
 - 2026-12-10 bench: o `BENCH_PR_SCOPED=1` que o `bench/classify/scope.py` imprimia para diff isolado (#533) nunca foi
   lido pelo `bench/tools/bench-pr.sh`, e o `scoped_gate` do mesmo arquivo não tem chamador fora dos testes: todo PR
   funcional roda o tier `pr` inteiro. Contrato antigo do modo `pr_scoped`: custo das suítes afetadas e economia de até

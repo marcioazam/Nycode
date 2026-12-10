@@ -56,7 +56,7 @@ function positiveInteger(value: string | undefined): number | undefined {
 	return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
 }
 
-export function isAppleTerminalSession(): boolean {
+function isAppleTerminalSession(): boolean {
 	return process.platform === "darwin" && process.env.TERM_PROGRAM === "Apple_Terminal";
 }
 
@@ -466,17 +466,18 @@ export class ProcessTerminal implements Terminal {
 		const previousHandler = this.inputHandler;
 		this.inputHandler = undefined;
 
-		let lastDataTime = Date.now();
+		// Use monotonic clock so system wall-clock jumps cannot stall or shorten drainInput.
+		let lastDataTime = performance.now();
 		const onData = () => {
-			lastDataTime = Date.now();
+			lastDataTime = performance.now();
 		};
 
 		process.stdin.on("data", onData);
-		const endTime = Date.now() + maxMs;
+		const endTime = performance.now() + maxMs;
 
 		try {
 			while (true) {
-				const now = Date.now();
+				const now = performance.now();
 				const timeLeft = endTime - now;
 				if (timeLeft <= 0) break;
 				if (now - lastDataTime >= idleMs) break;
@@ -561,7 +562,8 @@ export class ProcessTerminal implements Terminal {
 		process.stdout.write(data);
 		if (this.writeLogPath) {
 			try {
-				fs.appendFileSync(this.writeLogPath, data, { encoding: "utf8" });
+				// Terminal write logs may capture typed secrets; keep owner-only permissions (CWE-532, CWE-732).
+				fs.appendFileSync(this.writeLogPath, data, { encoding: "utf8", mode: 0o600 });
 			} catch {
 				// Ignore logging errors
 			}

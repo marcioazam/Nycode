@@ -332,7 +332,8 @@ export class TuiMainScreen extends TuiBase implements TUI {
 			const logPath = path.join(redrawLogDirectory, "nycode-tui-debug.log");
 			const msg = `[${new Date().toISOString()}] fullRender: ${reason} (prev=${this.previousLines.length}, new=${newLines.length}, height=${height})\n`;
 			fs.mkdirSync(path.dirname(logPath), { recursive: true });
-			fs.appendFileSync(logPath, msg);
+			// Owner-only permissions so debug logs cannot be read by other local users.
+			fs.appendFileSync(logPath, msg, { mode: 0o600 });
 		};
 
 		// First render - just output everything without clearing (assumes clean screen)
@@ -574,7 +575,8 @@ export class TuiMainScreen extends TuiBase implements TUI {
 				"=== buffer ===",
 				`[${output.length} chars written in bounded chunks]`,
 			].join("\n");
-			fs.writeFileSync(debugPath, debugData);
+			// Owner-only permissions because render dumps contain transcript text.
+			fs.writeFileSync(debugPath, debugData, { mode: 0o600 });
 		}
 
 		output.flush();

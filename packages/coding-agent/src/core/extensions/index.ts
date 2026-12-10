@@ -2,159 +2,72 @@
  * Extension system for lifecycle events and custom tools.
  */
 
-export type { SlashCommandInfo, SlashCommandSource } from "../resources/slash-commands.ts";
-export type { SourceInfo } from "../resources/source-info.ts";
+export type { SlashCommandInfo } from "../resources/slash-commands.ts";
 export {
 	createExtensionRuntime,
-	discoverAndLoadExtensions,
 	loadExtensionFromFactory,
 } from "./loader.ts";
 export type { ShutdownHandler } from "./runner/state.ts";
 export type { ExtensionErrorListener } from "./runner.ts";
 export { ExtensionRunner } from "./runner.ts";
 export type {
-	AfterProviderResponseEvent,
 	AgentActivityOutcome,
-	AgentBeforeSettleEvent,
-	AgentBeforeSettleEventResult,
-	AgentEndEvent,
-	AgentSettledEvent,
-	AgentStartEvent,
 	// Re-exports
 	AgentToolResult,
-	AgentToolUpdateCallback,
-	// App keybindings (for custom editors)
-	AppKeybinding,
 	AutocompleteProviderFactory,
-	// Events - Tool (ToolCallEvent types)
-	BashToolCallEvent,
-	BeforeAgentStartCustomEvent,
 	BeforeAgentStartEvent,
-	BeforeAgentStartEventResult,
-	BeforeAgentStartUserEvent,
-	BeforeProviderHeadersEvent,
-	BeforeProviderRequestEvent,
-	BeforeProviderRequestEventResult,
 	BoundaryContextPreview,
-	BoundaryResult,
-	BoundaryState,
 	BuildSystemPromptOptions,
-	CacheWarmingDecisionEvent,
-	CacheWarmingDecisionEventResult,
-	CompactionEntryDraft,
-	// Context
-	CompactOptions,
-	ContextEditEntryDraft,
-	// Events - Agent
-	ContextEvent,
-	// Event Results
-	ContextEventResult,
 	ContextUsage,
-	ContextWithSystemEvent,
-	CustomEntryDraft,
-	CustomMessageEntryDraft,
-	CustomToolCallEvent,
 	EditorFactory,
-	EditToolCallEvent,
-	// Message and Entry Rendering
-	EntryRenderer,
-	EntryRenderOptions,
-	ExecOptions,
 	ExecResult,
 	ExecuteToolOptions,
 	Extension,
-	ExtensionActions,
 	// API
 	ExtensionAPI,
 	ExtensionCommandContext,
 	ExtensionCommandContextActions,
 	ExtensionContext,
-	ExtensionContextActions,
 	// Errors
 	ExtensionError,
 	ExtensionEvent,
 	ExtensionFactory,
-	ExtensionFlag,
-	ExtensionHandler,
 	ExtensionMode,
-	// Runtime
-	ExtensionRuntime,
-	ExtensionShortcut,
 	ExtensionToolContext,
 	ExtensionUIContext,
 	ExtensionUIDialogOptions,
-	ExtensionVirtualModel,
 	ExtensionWidgetOptions,
-	FindToolCallEvent,
-	GrepToolCallEvent,
 	InlineExtension,
 	// Events - Input
 	InputEvent,
 	InputEventResult,
 	InputSource,
-	KeybindingHints,
 	KeybindingsManager,
 	LoadExtensionsResult,
-	LsToolCallEvent,
-	MarkdownMessageType,
-	MarkdownTransformContext,
 	MarkdownTransformer,
-	MarkdownTransformerOptions,
-	MarkdownTransformerRegistration,
-	McpServersChangeEvent,
 	// Events - Message
 	MessageEndEvent,
-	MessageEndEventResult,
-	MessageRenderer,
-	MessageRenderOptions,
 	MessageStartEvent,
 	MessageUpdateEvent,
 	ModelFallbackEvent,
-	ModelSelectEvent,
-	ModelSelectSource,
-	NormalizedBuildSystemPromptOptions,
-	PowerShellToolCallEvent,
 	ProjectTrustContext,
-	ProjectTrustEvent,
-	ProjectTrustEventDecision,
 	ProjectTrustEventResult,
-	ProjectTrustHandler,
 	// Provider Registration
 	ProviderConfig,
-	ProviderModelConfig,
-	ProviderStreamEvent,
-	ReadToolCallEvent,
-	// Commands
-	RegisteredCommand,
-	RegisteredTool,
 	ReplacedSessionContext,
-	ResolvedCommand,
-	// Events - Resources
-	ResourcesDiscoverEvent,
-	ResourcesDiscoverResult,
 	SessionBeforeCompactEvent,
 	SessionBeforeCompactResult,
 	SessionBeforeForkEvent,
-	SessionBeforeForkResult,
 	SessionBeforeSwitchEvent,
-	SessionBeforeSwitchResult,
 	SessionBeforeTreeEvent,
 	SessionBeforeTreeResult,
 	SessionBoundaryDraft,
 	SessionCompactEvent,
 	SessionCompactFailedEvent,
 	SessionEvent,
-	SessionInfoChangedEvent,
 	SessionShutdownEvent,
 	// Events - Session
 	SessionStartEvent,
-	SessionTreeEvent,
-	TerminalInputHandler,
-	ThinkingLevelSelectEvent,
-	ToolAnnotations,
-	// Events - Tool
-	ToolCallEvent,
-	ToolCallEventResult,
 	// Tools
 	ToolDefinition,
 	// Events - Tool Execution
@@ -166,39 +79,17 @@ export type {
 	ToolExposure,
 	ToolInfo,
 	ToolLoadout,
-	ToolLoadoutChanges,
-	ToolNamespace,
-	ToolRendererResolver,
-	ToolRenderers,
-	ToolRenderResultOptions,
-	ToolResultEvent,
-	ToolResultEventResult,
 	TreePreparation,
 	TurnEndEvent,
-	TurnEndEventResult,
 	TurnStartEvent,
-	UIPromptEndEvent,
-	UIPromptKind,
-	UIPromptStartEvent,
-	UsageRecord,
 	// Events - User Bash
-	UserBashEvent,
 	UserBashEventResult,
-	WidgetPlacement,
 	WorkingIndicatorOptions,
-	WriteToolCallEvent,
 } from "./types.ts";
 // Type guards
 export {
 	defineTool,
 	isBashToolResult,
-	isEditToolResult,
-	isFindToolResult,
-	isGrepToolResult,
-	isLsToolResult,
-	isPowerShellToolResult,
-	isReadToolResult,
 	isToolCallEventType,
-	isWriteToolResult,
 } from "./types.ts";
-export { wrapRegisteredTool, wrapRegisteredTools } from "./wrapper.ts";
+export { wrapRegisteredTools } from "./wrapper.ts";

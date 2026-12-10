@@ -155,6 +155,15 @@ describe("find with searchV2", () => {
 		expect(text(await find().execute("f", { pattern: "*.md", cursor }))).toContain("Invalid cursor");
 	});
 
+	// L2-05: a limit above Number.MAX_SAFE_INTEGER reached fd as "--max-results 1e+300", which fd rejects.
+	it("clamps a huge limit to a count fd accepts", async () => {
+		const out = text(await find().execute("f", { pattern: "*.ts", limit: 1e300 }));
+
+		expect(out).toContain("src/auth.ts");
+		expect(out).toContain("src/util.ts");
+		expect(out).not.toContain("Next page");
+	});
+
 	it("cuts weak results through custom operations too", async () => {
 		const weak = Array.from({ length: 12 }, (_, i) => `node_modules/p/f${i}.js`);
 		const tool = createFindTool(repo, {

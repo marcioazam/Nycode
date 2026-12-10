@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
+import { saveAuthFile } from "./auth/oauth/auth-file.ts";
 import type { AuthPrompt, OAuthCredential, Provider } from "./index.ts";
 import { builtinProviders } from "./providers/all.ts";
 
@@ -20,14 +21,6 @@ function loadAuth(): Record<string, OAuthCredential> {
 	if (!existsSync(AUTH_FILE)) return {};
 	// A corrupt file fails the login: returning {} would overwrite it and lose the other providers' credentials.
 	return JSON.parse(readFileSync(AUTH_FILE, "utf-8")) as Record<string, OAuthCredential>;
-}
-
-function saveAuth(auth: Record<string, OAuthCredential>): void {
-	// OAuth tokens: written to a new owner-only file, then renamed over the old one, so no reader sees a partial file and
-	// a file an older version created with wider permissions is replaced.
-	const temporaryFile = `${AUTH_FILE}.${process.pid}.tmp`;
-	writeFileSync(temporaryFile, JSON.stringify(auth, null, 2), { encoding: "utf-8", mode: 0o600 });
-	renameSync(temporaryFile, AUTH_FILE);
 }
 
 async function answerPrompt(rl: ReturnType<typeof createInterface>, authPrompt: AuthPrompt): Promise<string> {
@@ -75,7 +68,7 @@ async function login(providerId: string): Promise<void> {
 		);
 		const auth = loadAuth();
 		auth[providerId] = credential;
-		saveAuth(auth);
+		saveAuthFile(AUTH_FILE, auth);
 		console.log(`\nCredentials saved to ${AUTH_FILE}`);
 	} finally {
 		rl.close();

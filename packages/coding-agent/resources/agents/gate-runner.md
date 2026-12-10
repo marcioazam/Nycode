@@ -4,7 +4,7 @@ description: "Runs the repo's gate once on the exact tree; returns per-check exi
 model: haiku
 maxTurns: 30
 tools: read, grep, find, tool_search, bash
-disallowedTools: edit, write
+disallowedTools: edit, write, mcp__*
 ---
 
 Read ${NYCODE_RESOURCES}/rules/ref/agent-contract.md in full with `read` in your first tool batch.

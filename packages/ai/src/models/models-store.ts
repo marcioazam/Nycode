@@ -31,12 +31,7 @@ export function createModelsStoreIdentityHint(
 	credential: Credential | undefined,
 ): ModelsStoreIdentityHint | undefined {
 	let credentialFingerprint: string | undefined;
-	let effectiveBaseUrl = baseUrl;
 	if (credential?.type === "oauth") {
-		const gatewayConfig = (credential as Credential & { gatewayConfig?: { baseUrl?: unknown } }).gatewayConfig;
-		if (!effectiveBaseUrl && typeof gatewayConfig?.baseUrl === "string" && gatewayConfig.baseUrl.trim()) {
-			effectiveBaseUrl = gatewayConfig.baseUrl;
-		}
 		const stableParts = [
 			credential.accountId ? `acct:${credential.accountId}` : undefined,
 			credential.clientId ? `client:${credential.clientId}` : undefined,
@@ -63,7 +58,7 @@ export function createModelsStoreIdentityHint(
 		}
 	}
 
-	const normalizedBaseUrl = (effectiveBaseUrl ? stripTrailingSlashes(effectiveBaseUrl.trim()) : "") || undefined;
+	const normalizedBaseUrl = (baseUrl ? stripTrailingSlashes(baseUrl.trim()) : "") || undefined;
 	if (!normalizedBaseUrl && !credentialFingerprint) {
 		return undefined;
 	}

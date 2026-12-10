@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryModelsStore } from "@nycode/ai";
+import { getRadiusModelsFromConfig } from "@nycode/ai/providers/radius-config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthStorage } from "../../../../src/core/auth/auth-storage.ts";
 import { ModelRuntime } from "../../../../src/core/models/model-runtime.ts";
@@ -9,16 +10,6 @@ import { RADIUS_PROVIDER_ID } from "../../../../src/core/providers/radius/radius
 import { planRadiusMcpServer } from "../../../../src/core/providers/radius/radius-mcp.ts";
 import { resetInstalledPluginsCache } from "../../../../src/extensions/_shared/settings/plugins.ts";
 import { allowNetwork } from "../../../vitest-environment/allow-network.ts";
-
-function radiusOAuthCredential(gatewayBaseUrl: string) {
-	return {
-		type: "oauth" as const,
-		access: "access-token",
-		refresh: "refresh-token",
-		expires: Date.now() + 60 * 60 * 1000,
-		gatewayConfig: radiusConfig(gatewayBaseUrl),
-	};
-}
 
 function radiusConfig(baseUrl: string) {
 	return {
@@ -55,22 +46,6 @@ afterEach(() => {
 });
 
 describe("Radius provider", () => {
-	it("restores the legacy credential catalog without network access", async () => {
-		const runtime = await ModelRuntime.create({
-			credentials: AuthStorage.inMemory({
-				[RADIUS_PROVIDER_ID]: radiusOAuthCredential("https://radius.example.com/v1"),
-			}),
-			modelsStore: new InMemoryModelsStore(),
-			modelsPath: null,
-			allowModelNetwork: false,
-		});
-
-		const model = runtime.getModel(RADIUS_PROVIDER_ID, "auto");
-		expect(model).toMatchObject({ api: "nycode-messages", baseUrl: "https://radius.example.com/v1" });
-		expect(runtime.getProvider(RADIUS_PROVIDER_ID)?.name).toBe("Radius");
-		expect(runtime.hasConfiguredAuth(RADIUS_PROVIDER_ID)).toBe(true);
-	});
-
 	it("fetches and stores the catalog for configured Radius auth", async () => {
 		vi.spyOn(globalThis, "fetch").mockImplementation(
 			async () =>
@@ -105,15 +80,30 @@ describe("Radius provider", () => {
 
 	it("does not refresh catalogs over the network by default", async () => {
 		const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("unexpected catalog fetch"));
+		const modelsStore = new InMemoryModelsStore();
+		await modelsStore.write(RADIUS_PROVIDER_ID, {
+			models: getRadiusModelsFromConfig(RADIUS_PROVIDER_ID, radiusConfig("https://radius.example.com/v1")),
+			checkedAt: Date.now(),
+		});
 		const runtime = await ModelRuntime.create({
 			credentials: AuthStorage.inMemory({
-				[RADIUS_PROVIDER_ID]: radiusOAuthCredential("https://radius.example.com/v1"),
+				[RADIUS_PROVIDER_ID]: {
+					type: "oauth",
+					access: "access-token",
+					refresh: "refresh-token",
+					expires: Date.now() + 60 * 60 * 1000,
+				},
 			}),
-			modelsStore: new InMemoryModelsStore(),
+			modelsStore,
 			modelsPath: null,
 		});
 
-		expect(runtime.getModel(RADIUS_PROVIDER_ID, "auto")).toBeDefined();
+		expect(runtime.getModel(RADIUS_PROVIDER_ID, "auto")).toMatchObject({
+			api: "nycode-messages",
+			baseUrl: "https://radius.example.com/v1",
+		});
+		expect(runtime.getProvider(RADIUS_PROVIDER_ID)?.name).toBe("Radius");
+		expect(runtime.hasConfiguredAuth(RADIUS_PROVIDER_ID)).toBe(true);
 		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 

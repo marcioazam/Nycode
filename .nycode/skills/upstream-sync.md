@@ -5,8 +5,8 @@ description: "Sync Nycode with upstream earendil-works/pi, port an upstream chan
 
 # Upstream sync and upstream-first checks
 
-Nycode is a renamed fork of `earendil-works/pi` (git remote `upstream`). The policy, the seams K1..K25 and the rename
-pipeline are in `docs/migration/nycode-core/08-sincronizacao-upstream.md` (49 KB: open the section you need by its
+Nycode is a renamed fork of `earendil-works/pi` (git remote `upstream`). The policy, the seams K1..K24 and the rename
+pipeline are in `docs/migration/nycode-core/08-sincronizacao-upstream.md` (52 KB: open the section you need by its
 heading, not the whole file). Every finished sync has a record in `docs/fork/syncs/`; the newest one lists the
 decisions taken, the upstream tests adapted and the upstream defects already known. The PR body is
 `docs/fork/sync-pr-template.md`.

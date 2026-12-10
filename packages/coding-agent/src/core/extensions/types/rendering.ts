@@ -49,7 +49,7 @@ export interface MarkdownTransformerRegistration {
 	messageTypes: ReadonlySet<MarkdownMessageType>;
 }
 
-export interface EntryRenderOptions extends KeybindingHints {
+interface EntryRenderOptions extends KeybindingHints {
 	expanded: boolean;
 }
 

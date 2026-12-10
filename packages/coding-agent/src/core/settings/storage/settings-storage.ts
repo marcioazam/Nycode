@@ -30,6 +30,8 @@ export function toSettingsError(scope: SettingsScope, error: unknown, path?: str
  * it is owner-only; a project file is meant to be shared with the repository and keeps the default mode.
  */
 const NEW_FILE_MODE: Record<SettingsScope, number> = { global: 0o600, project: 0o666 };
+/** Mode of a directory created for a settings file: owner-only for the global one, like the file it holds. */
+const NEW_DIR_MODE: Record<SettingsScope, number> = { global: 0o700, project: 0o777 };
 
 export class FileSettingsStorage implements SettingsStorage {
 	private globalSettingsPath: string;
@@ -77,7 +79,17 @@ export class FileSettingsStorage implements SettingsStorage {
 		let release: (() => void) | undefined;
 		try {
 			if (existsSync(dir)) {
-				release = this.acquireLockSyncWithRetry(path);
+				try {
+					release = this.acquireLockSyncWithRetry(path);
+				} catch (error) {
+					// Another process holds the lock: a read-only call still reads, because writers replace the file by
+					// rename and a lock-free read never sees half of it. A write keeps needing the lock.
+					const code = (error as { code?: unknown } | null)?.code;
+					if (code !== "ELOCKED" || fn(existsSync(path) ? readFileSync(path, "utf-8") : undefined) !== undefined) {
+						throw error;
+					}
+					return;
+				}
 				const current = existsSync(path) ? readFileSync(path, "utf-8") : undefined;
 				const next = fn(current);
 				if (next !== undefined) {
@@ -91,7 +103,7 @@ export class FileSettingsStorage implements SettingsStorage {
 			if (next === undefined) {
 				return;
 			}
-			mkdirSync(dir, { recursive: true });
+			mkdirSync(dir, { recursive: true, mode: NEW_DIR_MODE[scope] });
 			release = this.acquireLockSyncWithRetry(path);
 			if (existsSync(path)) {
 				next = fn(readFileSync(path, "utf-8"));

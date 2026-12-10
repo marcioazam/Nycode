@@ -683,6 +683,8 @@ export default function webExtension(nycode: ExtensionAPI) {
 						content: [{ type: "text" as const, text: "web_fetch is off: NYCODE_OFFLINE is set." }],
 						details: {},
 					};
+				// Enforce domain egress policy before disk (v2) and in-memory cache reads.
+				assertWebEgress(target, resolveWebEgressPolicy());
 				if (v2) return fetchPageV2(nycode, target, params, fetchTimeoutMs(), signal, ctx);
 				const now = Date.now();
 				// The cache holds the raw markdown, so a second fetch with a different prompt

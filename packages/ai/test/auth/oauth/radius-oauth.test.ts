@@ -27,6 +27,26 @@ function interaction(loginMethod: "browser" | "device-code", events: AuthEvent[]
 	};
 }
 
+/** A 1 MiB response body served in 64 KiB pulls; `pulled()` reports the bytes read so far. */
+function oversizedBody(status: number): { response: Response; pulled: () => number } {
+	const chunkBytes = 64 * 1024;
+	let sent = 0;
+	const stream = new ReadableStream<Uint8Array>(
+		{
+			pull(controller) {
+				if (sent >= chunkBytes * 16) {
+					controller.close();
+					return;
+				}
+				controller.enqueue(new Uint8Array(chunkBytes).fill(120));
+				sent += chunkBytes;
+			},
+		},
+		{ highWaterMark: 0 },
+	);
+	return { response: new Response(stream, { status }), pulled: () => sent };
+}
+
 describe("Radius OAuth", () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
@@ -116,6 +136,33 @@ describe("Radius OAuth", () => {
 		expect(fetchMock).toHaveBeenCalledOnce();
 	});
 
+	it("refuses to refresh through an insecure gateway before any request", async () => {
+		const fetchMock = vi.fn();
+		vi.stubGlobal("fetch", fetchMock);
+
+		const oauth = createRadiusOAuth({ name: "Radius", gateway: "http://radius.example" });
+		await expect(
+			oauth.refresh(
+				{ type: "oauth", access: "old-access", refresh: "old-refresh", expires: 0 },
+				new AbortController().signal,
+			),
+		).rejects.toThrow("The Radius gateway must be an https URL");
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it("refuses to log in through an insecure gateway before prompting", async () => {
+		const fetchMock = vi.fn();
+		vi.stubGlobal("fetch", fetchMock);
+		const prompt = vi.fn(async () => "device-code");
+
+		const oauth = createRadiusOAuth({ name: "Radius", gateway: "https://user:pw@radius.example" });
+		await expect(oauth.login({ signal: new AbortController().signal, prompt, notify: () => {} })).rejects.toThrow(
+			"The Radius gateway must be an https URL",
+		);
+		expect(prompt).not.toHaveBeenCalled();
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
 	it("discovers only the interactive browser authorization endpoint", async () => {
 		const fetchMock = vi.fn(async (input: unknown) => {
 			expect(requestUrl(input)).toBe(`${GATEWAY}/v1/oauth`);
@@ -126,6 +173,35 @@ describe("Radius OAuth", () => {
 		const oauth = createRadiusOAuth({ name: "Radius", gateway: GATEWAY });
 		await expect(oauth.login(interaction("browser"))).rejects.toThrow(`Invalid Radius OAuth config from ${GATEWAY}`);
 		expect(fetchMock).toHaveBeenCalledOnce();
+	});
+
+	it("reads an oversized discovery error body only up to the cap", async () => {
+		const body = oversizedBody(500);
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => body.response),
+		);
+
+		const oauth = createRadiusOAuth({ name: "Radius", gateway: GATEWAY });
+		await expect(oauth.login(interaction("browser"))).rejects.toThrow(/Could not load Radius OAuth config.*500/u);
+		expect(body.pulled()).toBeLessThanOrEqual(512 * 1024);
+	});
+
+	it("reads an oversized token error body only up to the cap", async () => {
+		const body = oversizedBody(400);
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => body.response),
+		);
+
+		const oauth = createRadiusOAuth({ name: "Radius", gateway: GATEWAY });
+		await expect(
+			oauth.refresh(
+				{ type: "oauth", access: "old-access", refresh: "old-refresh", expires: 0 },
+				new AbortController().signal,
+			),
+		).rejects.toThrow("Radius OAuth token request failed");
+		expect(body.pulled()).toBeLessThanOrEqual(512 * 1024);
 	});
 
 	it("rejects an authorization endpoint that is not an http(s) URL", async () => {

@@ -4,9 +4,9 @@ Fail closed: any path not proven non-functional is functional. The lists are the
 docs/migration/nycode-core/09 §3.2 (D-21); the rule record is docs/bench/RUNBOOK.md.
 
 non-functional = docs, repo tooling (CI, hooks, release checks), the benchmark's own infra, tests, licence and dotfiles,
-`apps/**` (outside the gates, D-23), pure-UI paths (themes, statusline, the TUI package, interactive mode, HTML
-export, visual extensions; D-64) and developer tooling the arm never loads (`DEV`, checked against the esbuild
-metafile of every arm build by `misclassified_inputs`).
+pure-UI paths (themes, statusline, the TUI package, interactive mode, HTML export, visual extensions; D-64) and
+developer tooling the arm never loads (`DEV`, checked against the esbuild metafile of every arm build by
+`misclassified_inputs`).
 functional on purpose = `packages/*/src/**` of any extension, markdown included (copy-assets copies src/**/*.md
 prompts into dist and config.ts reads them at run time), minus tests and the UI extensions, everything under
 `packages/*/resources/{agents,skills,commands,rules,instructions,hooks}/` (prompts, even markdown), package.json and
@@ -70,7 +70,6 @@ REPO = (
     "LICENSE",
     "NOTICE",
 )
-APPS = ("apps/*",)  # D-23: outside the gates
 SRC = ("packages/*/src/*",)
 TESTS = ("packages/*/test/*",)
 TEST_NAMES = ("*.test.ts", "*.test.mjs", "test_*.py", "*_test.py", "test_*.sh")
@@ -90,7 +89,6 @@ DEV = (
     ".claude/*",
     ".nycode/*",
     "packages/evals/*",
-    "packages/env/daemon/*",
 )
 # Read by bench/arms/nycode at run time although its directory is DEV.
 ARM_INPUTS = ("packages/coding-agent/examples/config/mcp.json",)
@@ -130,8 +128,6 @@ def classify_path(p: str) -> tuple[bool, str]:
         return False, "docs"
     if _any(p, REPO):
         return False, "repo tooling"
-    if _any(p, APPS):
-        return False, "apps outside the gates"
     if _seg_any(p, DEV):
         return False, "developer tooling outside the arm"
     if _any(

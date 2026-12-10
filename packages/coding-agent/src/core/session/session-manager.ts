@@ -9,11 +9,7 @@ import { DEFAULT_EVICT_COLD_MIN_BYTES } from "./entries/cold-payloads.ts";
 import * as build from "./entries/entry-builders.ts";
 import { type NewEntryBase, sessionHeader } from "./entries/entry-builders.ts";
 import { assertValidSessionId, createSessionId, generateId } from "./entries/entry-ids.ts";
-import {
-	migrateToCurrentVersion,
-	retainIdentifiedEntries,
-	validateSessionHeaderVersion,
-} from "./entries/entry-parsing.ts";
+import { retainIdentifiedEntries, validateSessionHeaderVersion } from "./entries/entry-parsing.ts";
 import {
 	findSessionHeader,
 	hasConversation,
@@ -218,12 +214,9 @@ export class SessionManager {
 
 		if (header) {
 			this.sessionId = header.id;
-			const migratedFrom = migrateToCurrentVersion(entries, this.sessionFile);
-			// After migration (v1 entries only get their ids there): a line without an id cannot be indexed.
+			validateSessionHeaderVersion(header, this.sessionFile);
+			// A line without an id cannot be indexed.
 			this.fileEntries = retainIdentifiedEntries(entries);
-			if (migratedFrom !== null) {
-				this._rewriteFile(migratedFrom);
-			}
 		} else {
 			this.newSession(options);
 			this.fileEntries = this.fileEntries.concat(retainIdentifiedEntries(entries));
@@ -242,11 +235,11 @@ export class SessionManager {
 		} = indexEntries(this.fileEntries));
 	}
 
-	private _rewriteFile(backupFromVersion?: number): void {
+	private _rewriteFile(): void {
 		if (!this.persist || !this.sessionFile) return;
 		this.#file.acquire(this.sessionFile, this.sessionId);
 		this.#payloads.rehydrateAll();
-		this.#file.rewrite(this.sessionFile, this.fileEntries, this.sessionId, backupFromVersion);
+		this.#file.rewrite(this.sessionFile, this.fileEntries, this.sessionId);
 	}
 
 	isPersisted(): boolean {

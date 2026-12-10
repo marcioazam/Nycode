@@ -54,6 +54,8 @@ async function replay(dir: string, antes: boolean) {
 		{ on: (nome: string, handler: (e?: unknown) => void) => handlers.set(nome, handler) } as unknown as ExtensionAPI,
 		t.trilha,
 	);
+	// Uma invocação: os contadores dos Status quietos vão para a raiz dela quando fecha.
+	const raiz = t.trilha.abrirRaiz("invoke_agent nycode");
 	const attrsHook = (durMs: number) => ({
 		"nycode.hook.command": "statusline.js",
 		"nycode.hook.exit_code": 0,
@@ -84,7 +86,7 @@ async function replay(dir: string, antes: boolean) {
 		willRetry: false,
 		compactionEntry: { tokensBefore: 12345, summary: "x".repeat(120) },
 	});
-	t.trilha.fechar(t.trilha.raizId);
+	t.trilha.fechar(raiz);
 	await t.exp.descarregar();
 	return t.arquivo;
 }
@@ -113,7 +115,7 @@ test("U1: Status quieto vira contador, Status lento e compactação continuam na
 	const compact = spans.find((s) => s.name === "session_compact");
 	assert.equal(attr(compact, "nycode.compact.tokens_before")?.intValue, "12345");
 	assert.equal(attr(compact, "nycode.compact.summary_chars")?.intValue, "120");
-	const raiz = spans.find((s) => s.name === "nycode");
+	const raiz = spans.find((s) => s.name === "invoke_agent nycode");
 	assert.equal(attr(raiz, "nycode.hook.status.quiet.count")?.intValue, "30");
 });
 
@@ -124,7 +126,7 @@ test("U1: NYCODE_DIAG_TRACES_MAX_MB limita a rotação e valor inválido cai no 
 	const grande = "x".repeat(200 * 1024);
 	for (let i = 0; i < 7; i++) {
 		t.exp.enfileirar({
-			traceId: t.trilha.traceId,
+			traceId: "a".repeat(32),
 			spanId: `${i}`.padStart(16, "0"),
 			nome: "grande",
 			tipo: "evento",

@@ -12,8 +12,8 @@ const NON_VISION_USER_IMAGE_PLACEHOLDER = "(image omitted: model does not suppor
 const NON_VISION_TOOL_IMAGE_PLACEHOLDER = "(tool image omitted: model does not support images)";
 const ERROR_TOOL_IMAGE_PLACEHOLDER = "(image attached after the tool results)";
 const BUDGET_OMITTED_IMAGE_PLACEHOLDER = "(image omitted: provider request image budget exceeded)";
-export const DEFAULT_ANTHROPIC_MAX_IMAGES_PER_REQUEST = 100;
-export const DEFAULT_MAX_IMAGE_REQUEST_BYTES = 25 * 1024 * 1024;
+const DEFAULT_ANTHROPIC_MAX_IMAGES_PER_REQUEST = 100;
+const DEFAULT_MAX_IMAGE_REQUEST_BYTES = 25 * 1024 * 1024;
 
 /** An error tool result split into a text-only result and the images to send after the tool results. */
 export interface SplitErrorToolResult {

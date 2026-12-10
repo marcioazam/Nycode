@@ -4,7 +4,7 @@ import * as path from "node:path";
 import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ExtensionAPI, ExtensionToolContext, ToolDefinition } from "../../../src/core/extensions/types.ts";
-import { createWorkflowsExtension } from "../../../src/extensions/workflows/index.ts";
+import { createDefaultExecutor, createWorkflowsExtension } from "../../../src/extensions/workflows/index.ts";
 import { canonicalJson, WorkflowJournal, workflowJournalPath } from "../../../src/extensions/workflows/journal.ts";
 import { runDeterministicWorkflow } from "../../../src/extensions/workflows/runner.ts";
 import { DEFAULT_PREFIX_STAGGER_MS, PrefixCacheStagger } from "../../../src/extensions/workflows/stagger.ts";
@@ -152,5 +152,23 @@ describe("workflows hardening", () => {
 			}),
 			{ numRuns: 100 },
 		);
+	});
+
+	// L5-04a: every workflow agent call sent agent "general-purpose", which the subagent tool refuses with fork: true.
+	it("default executor sends a fork without an agent and a plain call with the default agent", async () => {
+		const calls: unknown[] = [];
+		const execute = createDefaultExecutor(async (_name, args) => {
+			calls.push(args);
+			return { result: { content: [{ type: "text", text: "done" }] }, isError: false };
+		});
+		const hooks = { signal: new AbortController().signal, onFirstStreamEvent: () => {}, attempt: 1, phasePath: "" };
+
+		await execute({ prompt: "forked", fork: true }, hooks);
+		await execute({ prompt: "plain" }, hooks);
+
+		expect(calls).toEqual([
+			{ task: "forked", fork: true },
+			{ agent: "general-purpose", task: "plain" },
+		]);
 	});
 });

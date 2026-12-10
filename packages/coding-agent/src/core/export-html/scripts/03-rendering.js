@@ -387,7 +387,7 @@
             if (msg.cancelled) {
               html += '<div style="color: var(--warning)">(cancelled)</div>';
             } else if (msg.exitCode !== 0 && msg.exitCode !== null) {
-              html += `<div style="color: var(--error)">(exit ${msg.exitCode})</div>`;
+              html += `<div style="color: var(--error)">(exit ${escapeHtml(String(msg.exitCode))})</div>`;
             }
             html += '</div>';
             return html;
@@ -421,8 +421,8 @@
         if (entry.type === 'compaction') {
           return `<div class="compaction" id="${entryDomId}" onclick="if(window.getSelection().toString())return;this.classList.toggle('expanded')">
             <div class="compaction-label">[compaction]</div>
-            <div class="compaction-collapsed">Compacted from ${entry.tokensBefore.toLocaleString()} tokens</div>
-            <div class="compaction-content"><strong>Compacted from ${entry.tokensBefore.toLocaleString()} tokens</strong>\n\n${escapeHtml(entry.summary)}</div>
+            <div class="compaction-collapsed">Compacted from ${escapeHtml(String(entry.tokensBefore.toLocaleString()))} tokens</div>
+            <div class="compaction-content"><strong>Compacted from ${escapeHtml(String(entry.tokensBefore.toLocaleString()))} tokens</strong>\n\n${escapeHtml(entry.summary)}</div>
           </div>`;
         }
 

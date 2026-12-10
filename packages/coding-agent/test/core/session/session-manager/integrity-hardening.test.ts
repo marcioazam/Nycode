@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -174,8 +174,8 @@ describe("SessionManager integrity (U01-SESS-001..005, 016)", () => {
 		expect(JSON.stringify(entry)).not.toContain("A".repeat(200));
 	});
 
-	// 016: forking a v1 file wrote a v3 header over entries that were never migrated (no ids).
-	it("migrates a legacy source before forking it", () => {
+	// 016: forking a v1 file wrote a v3 header over entries that were never migrated (no ids); a v1 source is refused.
+	it("refuses to fork a legacy source and writes no fork", () => {
 		const source = write("v1.jsonl", [
 			JSON.stringify({ type: "session", id: "legacy", timestamp: "2026-01-01T00:00:00.000Z", cwd: "/tmp" }),
 			JSON.stringify({
@@ -190,13 +190,9 @@ describe("SessionManager integrity (U01-SESS-001..005, 016)", () => {
 			}),
 		]);
 
-		const forked = SessionManager.forkFrom(source, "/tmp", join(dir, "forks"));
-		forked.dispose();
-
-		const entries = forked.getEntries();
-		expect(entries).toHaveLength(2);
-		expect(entries[0]?.parentId).toBeNull();
-		expect(entries[1]?.parentId).toBe(entries[0]?.id);
-		expect(readdirSync(join(dir, "forks")).filter((name) => name.endsWith(".jsonl"))).toHaveLength(1);
+		expect(() => SessionManager.forkFrom(source, "/tmp", join(dir, "forks"))).toThrow(
+			/^Unsupported old session format v1 \(min supported: v3\) in .*v1\.jsonl$/,
+		);
+		expect(existsSync(join(dir, "forks"))).toBe(false);
 	});
 });

@@ -56,6 +56,14 @@ describe("redactSecretsText", () => {
 		expect(redactSecretsText(text)).toBe(text);
 	});
 
+	// Review finding of the 2026-12-10 observability change: a JSON document in a message or tool result.
+	it("redacts the JSON form of a secret-named key, its value quoted", () => {
+		const text = `{"password": "${fake("hunter", "2secret")}", 'token':'${fake("abcd", "efghij")}', "tokens": 123456789}`;
+		const out = redactSecretsText(text);
+		expect(out).toBe(`{"password": "<redacted>", 'token':'<redacted>', "tokens": 123456789}`);
+		expect(redactSecretsText(out)).toBe(out);
+	});
+
 	it("stays linear on hostile input", () => {
 		const hostile = `${"Bearer ".repeat(20_000)}${"https://a:".repeat(20_000)}${"token= ".repeat(20_000)}`;
 		const start = performance.now();

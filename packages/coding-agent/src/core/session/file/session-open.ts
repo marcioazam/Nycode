@@ -3,11 +3,7 @@ import { join } from "node:path";
 import { normalizePath, pathsEqual, resolvePath } from "../../../fs/paths.ts";
 import { sessionHeader } from "../entries/entry-builders.ts";
 import { assertValidSessionId, createSessionId } from "../entries/entry-ids.ts";
-import {
-	migrateToCurrentVersion,
-	retainIdentifiedEntries,
-	validateSessionHeaderVersion,
-} from "../entries/entry-parsing.ts";
+import { retainIdentifiedEntries, validateSessionHeaderVersion } from "../entries/entry-parsing.ts";
 import { findSessionHeader } from "../entries/entry-queries.ts";
 import type { FileEntry, LoadedSessionFile, NewSessionOptions, SessionHeader } from "../entries/entry-types.ts";
 import type { SessionKey, SessionStore } from "../store/types.ts";
@@ -43,9 +39,8 @@ export function writeForkedSession(
 	if (!sourceHeader) {
 		throw new Error(`Cannot fork: source session has no header: ${resolvedSourcePath}`);
 	}
+	// The fork's header is written as the current version, so the source must be current too.
 	validateSessionHeaderVersion(sourceHeader, resolvedSourcePath);
-	// The fork's header is written as the current version, so its entries must be current too.
-	migrateToCurrentVersion(sourceEntries, resolvedSourcePath);
 
 	const dir = sessionDir ? normalizePath(sessionDir) : getDefaultSessionDir(resolvedTargetCwd);
 	ensureSessionDir(dir);

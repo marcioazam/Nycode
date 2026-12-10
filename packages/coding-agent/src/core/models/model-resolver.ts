@@ -418,7 +418,7 @@ function buildFallbackModel(providerModels: [Model<Api>, ...Model<Api>[]], model
 	};
 }
 
-export interface ModelScopeDiagnostic {
+interface ModelScopeDiagnostic {
 	type: "warning";
 	code: "no-match" | "invalid-thinking-level" | "ambiguous";
 	message: string;

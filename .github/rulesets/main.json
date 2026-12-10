@@ -28,8 +28,6 @@
         "required_status_checks": [
           { "context": "build-check" },
           { "context": "test (coding-agent)" },
-          { "context": "test (durable)" },
-          { "context": "test (chord)" },
           { "context": "test (other)" },
           { "context": "mcp-conformance" },
           { "context": "ci-static" },

@@ -1,9 +1,0 @@
-/* p2's stylesheet, sliced by domain into the files of `style/` (each holds contiguous sections of the one original
-   sheet; cascade order is the imports' order here, the sheets' original byte order). Imported by src/hosts/web/main.tsx. */
-@import "./style/base.css";
-@import "./style/transcript.css";
-@import "./style/workspace.css";
-@import "./style/review.css";
-@import "./style/composer.css";
-@import "./style/chrome.css";
-@import "./style/feedback.css";

@@ -33,7 +33,7 @@ export interface ExtensionUIDialogOptions {
 }
 
 /** Placement for extension widgets. */
-export type WidgetPlacement = "aboveEditor" | "belowEditor";
+type WidgetPlacement = "aboveEditor" | "belowEditor";
 
 /** Options for extension widgets. */
 export interface ExtensionWidgetOptions {
@@ -42,7 +42,7 @@ export interface ExtensionWidgetOptions {
 }
 
 /** Raw terminal input listener for extensions. */
-export type TerminalInputHandler = (data: string) => { consume?: boolean; data?: string } | undefined;
+type TerminalInputHandler = (data: string) => { consume?: boolean; data?: string } | undefined;
 
 /** Working indicator configuration for the interactive streaming loader. */
 export interface WorkingIndicatorOptions {

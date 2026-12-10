@@ -38,8 +38,10 @@ def test_harbor_dir_holds_the_pi_vanilla_api_agent() -> None:
     assert (rb.HARBOR_DIR / "pi_vanilla_api_agent.py").is_file()
 
 
+# A variant arm (same arms/nycode stage, extra env) must bundle this checkout too, not fall back to /tmp/nycode-bundle.tgz.
+@pytest.mark.parametrize("arm", ["nycode", "nycode-ponytail-off"])
 def test_nycode_step_bundles_the_stage_and_runs_the_nycode_agent(
-    tmp_path: Path, monkeypatch: MP
+    arm: str, tmp_path: Path, monkeypatch: MP
 ) -> None:
     stage, hd = _stage(tmp_path), tmp_path / "hd"
     hd.mkdir()
@@ -58,7 +60,7 @@ def test_nycode_step_bundles_the_stage_and_runs_the_nycode_agent(
     monkeypatch.setattr(rb, "oauth_token", lambda: "tok")
     steps = rb.build_plan("pr", rb.load_toml(BENCH / "suites.toml"), ["s2"], k=1)
     out = tmp_path / "o"
-    rb._harbor_step(steps[0], "nycode", "m", out, 5.0)
+    rb._harbor_step(steps[0], arm, "m", out, 5.0)
     bundle = out / "nycode-bundle.tgz"
     assert (tmp_path / "bundled").read_text().split() == [str(stage), str(bundle)]
     calls = [f.read_text().splitlines() for f in seen.iterdir()]

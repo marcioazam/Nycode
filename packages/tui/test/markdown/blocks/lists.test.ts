@@ -1,5 +1,6 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
+import { visibleWidth } from "../../../src/ansi-text/ansi-text.ts";
 import { resetCapabilitiesCache, setCapabilities } from "../../../src/image/terminal-image.ts";
 import { Markdown } from "../../../src/markdown/markdown.ts";
 import type { MarkdownTheme } from "../../../src/markdown/markdown-types.ts";
@@ -301,6 +302,26 @@ describe("Markdown component", () => {
 			const lines = markdown.render(24).map((line) => stripAnsi(line).trimEnd());
 
 			assert.deepStrictEqual(lines, ["- ```ts", "    alpha beta gamma", "  delta epsilon zeta", "  ```"]);
+		});
+
+		it("should keep line count linear when nested lists and blockquotes exceed the width", () => {
+			const k = 13;
+			const markdown = new Markdown(`${"- > ".repeat(k)}x`, 0, 0, defaultMarkdownTheme);
+
+			const lines = markdown.render(20);
+
+			assert.ok(lines.length <= k + 1, `Expected at most ${k + 1} lines, got ${lines.length}`);
+			assert.ok(lines.every((line) => visibleWidth(line) <= 20));
+		});
+
+		it("should drop list markers once the prefix leaves no column for content", () => {
+			const markdown = new Markdown("- a\n  - b\n    - c", 0, 0, defaultMarkdownTheme);
+
+			const rawLines = markdown.render(5);
+			const lines = rawLines.map((line) => stripAnsi(line).trimEnd());
+
+			assert.deepStrictEqual(lines, ["- a", "b", "c"]);
+			assert.ok(rawLines.every((line) => visibleWidth(line) <= 5));
 		});
 	});
 });

@@ -119,13 +119,13 @@ export interface AgentEndEvent {
 
 export type AgentActivityOutcome = "completed" | "aborted" | "error";
 
-export interface CustomEntryDraft {
+interface CustomEntryDraft {
 	type: "custom";
 	customType: string;
 	data?: unknown;
 }
 
-export interface CustomMessageEntryDraft {
+interface CustomMessageEntryDraft {
 	type: "custom_message";
 	customType: string;
 	content: string | (TextContent | ImageContent)[];
@@ -133,13 +133,13 @@ export interface CustomMessageEntryDraft {
 	details?: unknown;
 }
 
-export interface ContextEditEntryDraft {
+interface ContextEditEntryDraft {
 	type: "context_edit";
 	targetId: string;
 	replacement: ContextEditEntry["replacement"];
 }
 
-export interface CompactionEntryDraft {
+interface CompactionEntryDraft {
 	type: "compaction";
 	summary: string;
 	/** Null creates a self-retaining compaction that keeps no preceding entries. */
@@ -162,7 +162,7 @@ export interface BoundaryContextPreview {
 	canContinue: boolean;
 }
 
-export interface BoundaryState {
+interface BoundaryState {
 	entries: SessionBoundaryDraft[];
 	continue: boolean;
 	context: BoundaryContextPreview;
@@ -282,7 +282,7 @@ export interface ToolExecutionEndEvent {
 // Model Events
 // ============================================================================
 
-export type ModelSelectSource = "set" | "cycle" | "restore";
+type ModelSelectSource = "set" | "cycle" | "restore";
 
 /** Fired when a new model is selected */
 export interface ModelSelectEvent {

@@ -108,6 +108,18 @@ export function sanitizeErrorText(text: string, maxChars = 500): string {
 			/\b(?:sk-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b/g,
 			"<redacted>",
 		)
+		// JSON fields, plain and escaped inside a string (`\"key\":\"value\"`), with the keys of the key=value pattern below
+		// (change them together). The value runs to its closing quote or the end of a truncated text. In the escaped form `\"`
+		// closes the value, `\\\"` is a quote inside it, `\\x` an inner escape and `\x` an outer one: each unit starts
+		// differently, so no quantifier is ambiguous and matching stays linear.
+		.replace(
+			/("(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|authorization)"\s*:\s*)"(?:[^"\\]|\\[\s\S])+(?:"|$)/gi,
+			'$1"<redacted>"',
+		)
+		.replace(
+			/(\\"(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|authorization)\\"\s*:\s*)\\"(?:[^"\\]|\\\\(?:\\["\\]|[^"\\])|\\[^"\\])+(?:\\"|$)/gi,
+			'$1\\"<redacted>\\"',
+		)
 		.replace(
 			/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|authorization)\s*[:=]\s*["']?)(?!(?:Bearer|Basic)\b|<redacted>|%3Credacted%3E)([^\s"'&,;}{]{6,})/gi,
 			"$1<redacted>",

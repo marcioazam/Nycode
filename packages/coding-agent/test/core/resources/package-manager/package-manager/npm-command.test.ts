@@ -554,46 +554,6 @@ describe("DefaultPackageManager", () => {
 			);
 		});
 
-		it("should use npmCommand argv for npm root lookup and invalidate cached root when npmCommand changes", () => {
-			setSettingsManager(
-				SettingsManager.inMemory({
-					npmCommand: ["mise", "exec", "node@20", "--", "npm"],
-				}),
-			);
-			setPackageManager(
-				new DefaultPackageManager({
-					cwd: tempDir,
-					agentDir,
-					settingsManager,
-				}),
-			);
-
-			const root20 = join(tempDir, "node20", "lib", "node_modules");
-			const root22 = join(tempDir, "node22", "lib", "node_modules");
-			mkdirSync(join(root20, "@scope", "pkg"), { recursive: true });
-
-			const runCommandSyncSpy = vi.spyOn(commandOps, "runCommandSync").mockImplementation((command, args) => {
-				if (command !== "mise") {
-					throw new Error(`unexpected command ${command}`);
-				}
-				if (args[1] === "node@20") {
-					return root20;
-				}
-				if (args[1] === "node@22") {
-					return root22;
-				}
-				throw new Error(`unexpected args ${args.join(" ")}`);
-			});
-
-			expect(packageManager.getInstalledPath("npm:@scope/pkg", "user")).toBe(join(root20, "@scope", "pkg"));
-			expect(runCommandSyncSpy).toHaveBeenNthCalledWith(1, "mise", ["exec", "node@20", "--", "npm", "root", "-g"]);
-
-			settingsManager.setNpmCommand(["mise", "exec", "node@22", "--", "npm"]);
-
-			expect(packageManager.getInstalledPath("npm:@scope/pkg", "user")).toBeUndefined();
-			expect(runCommandSyncSpy).toHaveBeenNthCalledWith(2, "mise", ["exec", "node@22", "--", "npm", "root", "-g"]);
-		});
-
 		it("should install user npm packages into the nycode-managed npm root", async () => {
 			setSettingsManager(
 				SettingsManager.inMemory({
@@ -610,9 +570,6 @@ describe("DefaultPackageManager", () => {
 			);
 
 			const packagePath = join(agentDir, "npm", "node_modules", "pnpm-pkg");
-			vi.spyOn(commandOps, "runCommandSync").mockImplementation(() => {
-				throw new Error("legacy lookup unavailable");
-			});
 			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockImplementation(async (command, args) => {
 				expect(command).toBe("pnpm");
 				expect(args).toEqual([
@@ -641,100 +598,6 @@ describe("DefaultPackageManager", () => {
 			).toBe(true);
 			expect(runCommandSpy).toHaveBeenCalledTimes(1);
 			expect(packageManager.getInstalledPath("npm:pnpm-pkg", "user")).toBe(packagePath);
-		});
-
-		it("should load legacy pnpm global package paths from pnpm list output", async () => {
-			setSettingsManager(
-				SettingsManager.inMemory({
-					npmCommand: ["pnpm"],
-					packages: ["npm:pnpm-pkg"],
-				}),
-			);
-			setPackageManager(
-				new DefaultPackageManager({
-					cwd: tempDir,
-					agentDir,
-					settingsManager,
-				}),
-			);
-
-			const pnpmRoot = join(tempDir, "pnpm", "global", "v11");
-			const packagePath = join(pnpmRoot, "20-hash", "node_modules", "pnpm-pkg");
-			mkdirSync(join(packagePath, "extensions"), { recursive: true });
-			writeFileSync(join(packagePath, "package.json"), JSON.stringify({ name: "pnpm-pkg", version: "1.0.0" }));
-			writeFileSync(join(packagePath, "extensions", "index.ts"), "export default function() {};");
-
-			vi.spyOn(commandOps, "runCommandSync").mockImplementation((command, args) => {
-				if (command !== "pnpm") {
-					throw new Error(`unexpected command ${command}`);
-				}
-				if (args.join(" ") === "list -g --depth 0 --json") {
-					return JSON.stringify([
-						{
-							path: pnpmRoot,
-							dependencies: { "pnpm-pkg": { version: "1.0.0", path: packagePath } },
-						},
-					]);
-				}
-				throw new Error(`unexpected args ${args.join(" ")}`);
-			});
-			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockResolvedValue(undefined);
-
-			const result = await packageManager.resolve();
-
-			expect(
-				result.extensions.some((r) => r.path === join(packagePath, "extensions", "index.ts") && r.enabled),
-			).toBe(true);
-			expect(runCommandSpy).not.toHaveBeenCalled();
-			expect(packageManager.getInstalledPath("npm:pnpm-pkg", "user")).toBe(packagePath);
-		});
-
-		it("should resolve wrapped pnpm global package paths from pnpm list output", () => {
-			setSettingsManager(
-				SettingsManager.inMemory({
-					npmCommand: ["mise", "exec", "node@20", "--", "pnpm"],
-				}),
-			);
-			setPackageManager(
-				new DefaultPackageManager({
-					cwd: tempDir,
-					agentDir,
-					settingsManager,
-				}),
-			);
-
-			const pnpmRoot = join(tempDir, "pnpm", "global", "v11");
-			const packagePath = join(pnpmRoot, "20-hash", "node_modules", "pnpm-pkg");
-			mkdirSync(packagePath, { recursive: true });
-
-			vi.spyOn(commandOps, "runCommandSync").mockImplementation((command, args) => {
-				expect(command).toBe("mise");
-				if (args.join(" ") === "exec node@20 -- pnpm list -g --depth 0 --json") {
-					return JSON.stringify([{ path: pnpmRoot, dependencies: { "pnpm-pkg": { path: packagePath } } }]);
-				}
-				throw new Error(`unexpected args ${args.join(" ")}`);
-			});
-
-			expect(packageManager.getInstalledPath("npm:pnpm-pkg", "user")).toBe(packagePath);
-		});
-
-		it("should ignore malformed legacy pnpm global package lists", () => {
-			setSettingsManager(
-				SettingsManager.inMemory({
-					npmCommand: ["pnpm"],
-				}),
-			);
-			setPackageManager(
-				new DefaultPackageManager({
-					cwd: tempDir,
-					agentDir,
-					settingsManager,
-				}),
-			);
-
-			vi.spyOn(commandOps, "runCommandSync").mockReturnValue("not json");
-
-			expect(packageManager.getInstalledPath("npm:pnpm-pkg", "user")).toBeUndefined();
 		});
 	});
 });

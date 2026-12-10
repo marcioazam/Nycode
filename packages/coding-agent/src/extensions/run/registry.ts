@@ -1,8 +1,8 @@
 /**
  * Run section registry (local patch): one list for the shells the `run` tool starts, the ones detected from the
  * bash tool (nohup / trailing `&`) and the background subagents (read from subagent/fleet/background.ts, never copied:
- * the state stays there). Pure bookkeeping, no UI and no process control. In memory only: a new session starts empty
- * (live shells keep running, detached, and are not listed again).
+ * the state stays there). Pure bookkeeping, no UI and no process control. In memory only: a new session keeps only
+ * the live shells.
  */
 import { allBackgroundRuns, type BackgroundRun, backgroundRun } from "../subagent/fleet/background.ts";
 import { fleetSourceForUi } from "../subagent/fleet/source.ts";
@@ -14,6 +14,8 @@ type BaseState = "running" | "done" | "failed" | "stopped";
 export type RunState = BaseState | "new-output" | "silent";
 
 export const MAX_LIVE = 8;
+/** Finish notices held for a conversation that is not live; the oldest is dropped past this. */
+const MAX_HELD = 32;
 export const TAIL_LINES = 1000;
 export const MAX_TAIL_BYTES = 256 * 1024;
 /** Finished runs stay listed this long (or until `x`). */
@@ -56,6 +58,11 @@ export interface RunRecord {
 	/** The agent waits for it: a finish message starts a turn (shells), a mark only (agents). */
 	awaited: boolean;
 	logPath?: string;
+	/**
+	 * Session id of the conversation that started last when the record was added; its finish notice goes to that
+	 * conversation or a fork of it (`RunRegistry.reaches`).
+	 */
+	origin?: string;
 	/** Last TAIL_LINES lines, complete lines only (bounded by MAX_TAIL_BYTES UTF-8). */
 	tail: string[];
 	/** Aggregate UTF-8 byte size of `tail`. */
@@ -85,6 +92,9 @@ export interface RunRecord {
 	decoder?: { write(b: Buffer): string; end(): string };
 }
 
+/** A finish of `r` sends a `run-finished` message: awaited, no `wait` in flight (it reads the result), not stopped. */
+export const notifiesOnFinish = (r: RunRecord): boolean => r.awaited && r.waiters === 0 && !r.stopRequested;
+
 type Listener = () => void;
 
 export class RunRegistry {
@@ -98,6 +108,23 @@ export class RunRegistry {
 	private readonly changeListeners = new Set<Listener>();
 	private readonly finishListeners = new Set<(r: RunRecord) => void>();
 	private seq = 0;
+	/** Session id of the conversation that started last (`enterSession`): the parent of a fork. */
+	private session: string | undefined;
+	/** Fork child session id to the session it was forked from and when (registry clock). */
+	private readonly parents = new Map<string, { from: string; at: number }>();
+	/**
+	 * Live conversations, from their `session_start` to their `session_shutdown`: session id to what delivers a finish
+	 * notice there. A process can serve several at once (ACP sessions).
+	 */
+	private readonly live = new Map<string, (r: RunRecord) => void>();
+	/**
+	 * Two conversations were live at the same time (ACP sessions, an SDK host). From then on `origin` names the session
+	 * that started last, not always the caller's (this registry and the bash background seam are process-wide), so every
+	 * live conversation gets every notice and none is held, as before origins.
+	 */
+	private shared = false;
+	/** Finished runs whose notice waits for their conversation to be live again. */
+	private readonly held: RunRecord[] = [];
 
 	onChange(fn: Listener): () => void {
 		this.changeListeners.add(fn);
@@ -142,6 +169,7 @@ export class RunRegistry {
 			waiters: 0,
 			startedAt: now,
 			lastOutputAt: now,
+			...(this.session !== undefined ? { origin: this.session } : {}),
 			...init,
 			id: init.id ?? this.newId(),
 		};
@@ -208,6 +236,7 @@ export class RunRegistry {
 		else rec.state = result.exitCode === 0 ? "done" : "failed";
 		this.emit();
 		for (const fn of [...this.finishListeners]) fn(rec);
+		this.route(rec);
 	}
 
 	/** Every run, live first (by start) then finished (by end); agents come from background.ts; finished ones past KEEP_MS go. */
@@ -290,9 +319,69 @@ export class RunRegistry {
 		this.emit();
 	}
 
-	/** New session: nothing carries over (live shells keep running detached and are not listed again). */
+	/**
+	 * A conversation became live (its `session_start`): `deliver` gets each finish meant for it until the returned
+	 * function runs (its `session_shutdown`). A fork remembers the conversation it came from, and when, so the runs its
+	 * parent started before the fork still reach it.
+	 */
+	enterSession(id: string, forked: boolean, deliver: (r: RunRecord) => void): () => void {
+		if (forked && this.session !== undefined && this.session !== id)
+			this.parents.set(id, { from: this.session, at: this.now() });
+		this.session = id;
+		this.live.set(id, deliver);
+		if (this.live.size > 1) this.shared = true;
+		return () => void this.live.delete(id);
+	}
+
+	/**
+	 * True when the finish of `r` goes live to conversation `id`: the run's own conversation, or a fork of it (directly
+	 * or through other forks) made after the run started. A run without origin (added before any conversation started)
+	 * reaches every one.
+	 */
+	reaches(r: RunRecord, id: string): boolean {
+		if (r.origin === undefined) return true;
+		let at = id;
+		// The fork out of the run's conversation decides: a fork shares only what happened there before it.
+		let forkedAt = Number.POSITIVE_INFINITY;
+		for (let i = 0; i <= this.parents.size; i++) {
+			if (at === r.origin) return r.startedAt <= forkedAt;
+			const link = this.parents.get(at);
+			if (link === undefined) return false;
+			at = link.from;
+			forkedAt = link.at;
+		}
+		return false;
+	}
+
+	/**
+	 * Sends a finish to each live conversation it reaches (to every one once `shared`). One whose own conversation is
+	 * not live (another one is active, or a switch is under way) is held for it when it sends a message.
+	 */
+	private route(r: RunRecord): void {
+		for (const [id, deliver] of [...this.live]) if (this.shared || this.reaches(r, id)) deliver(r);
+		if (this.shared || r.origin === undefined || this.live.has(r.origin) || !notifiesOnFinish(r)) return;
+		this.held.push(r);
+		if (this.held.length > MAX_HELD) this.held.shift();
+	}
+
+	/** Removes and returns, oldest first, the held finishes of conversation `id`. */
+	takeHeld(id: string): RunRecord[] {
+		const mine = this.held.filter((r) => r.origin === id);
+		for (const r of mine) this.held.splice(this.held.indexOf(r), 1);
+		return mine;
+	}
+
+	/**
+	 * New session (/new, /resume, fork): finished shells and every agent row go; held notices stay. Live shells stay, as
+	 * Claude Code keeps background tasks running and listed after /clear: the Run section shows them, task_stop finds
+	 * them and they count toward MAX_LIVE; their finish is routed to the conversation that started them (route). A
+	 * shell with a process that is already stopping goes too (monitor stops its watches on the switch): stopRun's
+	 * staged signals end it without the record. One without a process (an MCP call) stays: a stop request reaches
+	 * nothing, so it is still live.
+	 */
 	resetSession(): void {
-		this.shells.clear();
+		for (const [id, r] of this.shells)
+			if (r.state !== "running" || (r.stopRequested && r.pid !== undefined)) this.shells.delete(id);
 		for (const b of allBackgroundRuns()) this.dismissed.add(b.id);
 		for (const f of this.fleetLanes(this.now())) this.dismissed.add(f.id);
 		this.awaitedAgents.clear();

@@ -2,8 +2,8 @@
  * Automatic model fallback decision logic for transient overload errors and provider refusals.
  *
  * Pure policy module: enforces max-1-fallback-per-turn, abort safety, 0-delta overload guard,
- * `NYCODE_MODEL_LOCK`, context-window fit, and default Anthropic Opus/Mythos/Fable -> Sonnet
- * refusal fallback resolution.
+ * `NYCODE_MODEL_LOCK`, context-window fit, and default Anthropic refusal fallback resolution
+ * (Opus/Mythos/Fable -> latest Sonnet; Sonnet 5.5 -> Sonnet 5 for cyber and frontier_llm).
  */
 
 import { type Api, type AssistantMessage, isContextOverflow, isRetryableAssistantError, type Model } from "@nycode/ai";
@@ -36,14 +36,15 @@ export interface DecideModelFallbackParams {
 
 const ANTHROPIC_REFUSAL_SOURCE_PATTERN = /opus|mythos|fable/i;
 const ANTHROPIC_SONNET_PATTERN = /^claude-sonnet-/i;
+// Anthropic's documented Sonnet 5.5 fallback (same price): its cyber and frontier_llm refusals rerun on Sonnet 5;
+// bio has none (https://platform.claude.com/docs/en/build-with-claude/fallback-credit, Sonnet 5.5 migration guide).
+const SONNET_55_PATTERN = /^claude-sonnet-5-5(?:-\d{8})?$/;
+const SONNET_55_FALLBACK_ID = "claude-sonnet-5";
+const SONNET_55_FALLBACK_CATEGORIES: ReadonlySet<string> = new Set(["cyber", "frontier_llm"]);
 const OVERLOAD_529_PATTERN = /(?<![a-z0-9])529(?![a-z0-9])/i;
 
 function isSameModel(a: Model<Api>, b: Model<Api>): boolean {
 	return a.provider === b.provider && a.id === b.id;
-}
-
-function hasToolCall(message: AssistantMessage): boolean {
-	return message.content.some((block) => block.type === "toolCall");
 }
 
 function hasStreamedOutput(message: AssistantMessage): boolean {
@@ -55,9 +56,13 @@ function hasStreamedOutput(message: AssistantMessage): boolean {
 	);
 }
 
-/** True when the provider halted with a refusal or safety-filter stop reason without calling tools. */
+/**
+ * True when the provider halted with a refusal or safety-filter stop reason. A tool call streamed before a mid-stream
+ * refusal is partial: the agent loop never runs the tools of an errored message and the recovery omits it, as
+ * Anthropic requires ("treat any partial output as incomplete and discard it").
+ */
 export function isRecoverableRefusal(message: AssistantMessage): boolean {
-	if (message.stopReason !== "error" || hasToolCall(message)) return false;
+	if (message.stopReason !== "error") return false;
 	return (
 		message.rawStopReason === "refusal" ||
 		message.rawStopReason === "sensitive" ||
@@ -146,16 +151,28 @@ export function resolveFallbackPattern(
 	);
 }
 
-/** Default refusal fallback for Anthropic Opus/Mythos/Fable: latest allowed `claude-sonnet-*`. */
+/**
+ * Default refusal fallback for Anthropic: Opus/Mythos/Fable -> latest allowed `claude-sonnet-*`;
+ * Sonnet 5.5 -> `claude-sonnet-5` for a cyber or frontier_llm refusal.
+ */
 export function resolveDefaultRefusalFallback(
 	currentModel: Model<Api>,
 	availableModels: readonly Model<Api>[],
 	lock?: Trava,
 	contextTokens?: number,
+	refusalCategory?: string | null,
 ): Model<Api> | undefined {
-	if (currentModel.provider !== "anthropic" || !ANTHROPIC_REFUSAL_SOURCE_PATTERN.test(currentModel.id)) {
-		return undefined;
+	if (currentModel.provider !== "anthropic") return undefined;
+	if (SONNET_55_PATTERN.test(currentModel.id)) {
+		if (!refusalCategory || !SONNET_55_FALLBACK_CATEGORIES.has(refusalCategory)) return undefined;
+		return availableModels.find(
+			(model) =>
+				model.provider === "anthropic" &&
+				model.id === SONNET_55_FALLBACK_ID &&
+				isAllowedCandidate(model, currentModel, lock, contextTokens),
+		);
 	}
+	if (!ANTHROPIC_REFUSAL_SOURCE_PATTERN.test(currentModel.id)) return undefined;
 	const candidates = availableModels
 		.filter(
 			(model) =>
@@ -206,7 +223,6 @@ export function decideModelFallback(params: DecideModelFallbackParams): Fallback
 
 	if (alreadyFellBackThisTurn) return { kind: "none" };
 	if (message.stopReason !== "error") return { kind: "none" };
-	if (hasToolCall(message)) return { kind: "none" };
 
 	const env = params.env ?? process.env;
 	const lock = deEnv(env);
@@ -228,7 +244,13 @@ export function decideModelFallback(params: DecideModelFallbackParams): Fallback
 				target = configuredFallback;
 			}
 		} else {
-			target = resolveDefaultRefusalFallback(currentModel, availableModels, lock.trava, contextTokens);
+			target = resolveDefaultRefusalFallback(
+				currentModel,
+				availableModels,
+				lock.trava,
+				contextTokens,
+				message.stopDetails?.category,
+			);
 		}
 		if (!target) return { kind: "none" };
 		return {

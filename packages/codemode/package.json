@@ -67,7 +67,7 @@
 		"node": ">=22.19.0"
 	},
 	"dependencies": {
-		"quickjs-wasi": "3.6.4"
+		"quickjs-wasi": "3.7.1"
 	},
 	"devDependencies": {
 		"fast-check": "4.11.0",

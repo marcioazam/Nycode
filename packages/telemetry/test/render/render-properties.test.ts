@@ -8,8 +8,8 @@ const anyText = fc
 	.array(fc.integer({ min: 0, max: 0xffff }), { maxLength: 40 })
 	.map((units) => String.fromCharCode(...units));
 
-/** Raw control characters other than the newline that separates the lines of a rendering. */
-const RAW_CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/;
+/** Raw control, bidi control and line and paragraph separator characters, except the newline between rendered lines. */
+const RAW_CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
 
 describe("renderTrace properties", () => {
 	it("renders every span once, on its own line, with no raw control character, whatever the parents", () => {
@@ -88,13 +88,11 @@ describe("OTLP time properties", () => {
 						},
 					],
 					{},
-				) as {
-					resourceSpans: [{ scopeSpans: [{ spans: [{ startTimeUnixNano: string; endTimeUnixNano: string }] }] }];
-				};
-				const [span] = out.resourceSpans[0].scopeSpans[0].spans;
+				);
+				const span = out.resourceSpans[0]?.scopeSpans[0]?.spans[0];
 				const expected = (BigInt(microseconds) * 1000n).toString();
-				expect(span.startTimeUnixNano).toBe(expected);
-				expect(span.endTimeUnixNano).toBe(expected);
+				expect(span?.startTimeUnixNano).toBe(expected);
+				expect(span?.endTimeUnixNano).toBe(expected);
 			}),
 		);
 	});

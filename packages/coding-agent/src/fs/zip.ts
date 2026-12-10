@@ -68,5 +68,6 @@ function createZipArchive(entries: readonly ZipEntry[]): Buffer {
 }
 
 export function writeZipArchive(filePath: string, entries: readonly ZipEntry[]): Promise<void> {
-	return writeFile(filePath, createZipArchive(entries));
+	// Bug reports can carry the session transcript: owner-only, like the transcript itself.
+	return writeFile(filePath, createZipArchive(entries), { mode: 0o600 });
 }

@@ -25,7 +25,7 @@ nem rebase). Preencha todos os campos; campo sem valor medido leva "não medido"
 | 9.2 | Arquivos em conflito (`git diff --name-only --diff-filter=U` logo depois do `git merge`) | |
 | 9.3 | Delta próprio (`git diff --stat upstream-renamed/<sha12>..HEAD` sem `packages/coding-agent/resources/`, `bench/`, `scripts/fork/`, `docs/`) | |
 | 9.4 | Atraso (`git rev-list --count <U do registro mais novo>..refs/remotes/upstream/main` depois do `git fetch upstream`; nunca a partir de `origin/main`, ver a nota da seção 9 do 08) | |
-| 9.5 | Costuras intactas (`bash scripts/ci/seams/check-seams.sh`) | seams N/25 |
+| 9.5 | Costuras intactas (`bash scripts/ci/seams/check-seams.sh`) | seams N/24 |
 | 9.6 | Resoluções reaproveitadas pelo `rerere` | |
 
 Arquivos em conflito e regra aplicada a cada um (ordem da seção 6 do 08):

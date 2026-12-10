@@ -2,14 +2,14 @@ import type { JsonObject } from "./json.ts";
 import type { ImageContent, TextContent, Usage } from "./messages.ts";
 import type { ClassifierApi, ImageApi, ProviderId } from "./model-types.ts";
 
-export type ImagesInputContent = TextContent | ImageContent;
+type ImagesInputContent = TextContent | ImageContent;
 export type ImagesOutputContent = TextContent | ImageContent;
 
 export interface ImagesContext {
 	input: ImagesInputContent[];
 }
 
-export type ImagesStopReason = "stop" | "error" | "aborted";
+type ImagesStopReason = "stop" | "error" | "aborted";
 
 export interface AssistantImages {
 	api: ImageApi;
@@ -23,19 +23,19 @@ export interface AssistantImages {
 	timestamp: number; // Unix timestamp in milliseconds
 }
 
-export interface ClassifierChoiceQuestion {
+interface ClassifierChoiceQuestion {
 	type: "choice";
 	instructions: string;
 	criteria: Record<string, string>;
 }
 
-export interface ClassifierScoreQuestion {
+interface ClassifierScoreQuestion {
 	type: "score";
 	instructions: string;
 	criteria: string[];
 }
 
-export interface ClassifierBoolQuestion {
+interface ClassifierBoolQuestion {
 	type: "bool";
 	instructions: string;
 	criteria: { true: string; false: string };
@@ -53,26 +53,26 @@ export interface ClassifierContext {
 	questions: Record<string, ClassifierQuestion>;
 }
 
-export interface ClassifierChoiceAnswer {
+interface ClassifierChoiceAnswer {
 	type: "choice";
 	choice: string;
 	probabilities: Record<string, number>;
 	confidence: number;
 }
 
-export interface ClassifierScoreAnswer {
+interface ClassifierScoreAnswer {
 	type: "score";
 	score: number;
 	confidence: number;
 }
 
-export interface ClassifierBoolAnswer {
+interface ClassifierBoolAnswer {
 	type: "bool";
 	probability: number;
 }
 
 export type ClassifierAnswer = ClassifierChoiceAnswer | ClassifierScoreAnswer | ClassifierBoolAnswer;
-export type ClassifierStopReason = "stop" | "error" | "aborted";
+type ClassifierStopReason = "stop" | "error" | "aborted";
 
 export interface ClassifierResult {
 	api: ClassifierApi;

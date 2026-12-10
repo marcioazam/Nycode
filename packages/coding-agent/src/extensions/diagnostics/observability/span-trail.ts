@@ -19,7 +19,6 @@ export interface Span {
 export interface OpcoesTrilha {
 	max?: number;
 	agora?: () => number;
-	traceparent?: string;
 	id?: (bytes: number) => string;
 	aoFechar?: (s: Span) => void;
 }
@@ -36,20 +35,37 @@ export function lerTraceparent(v: string | undefined): { traceId: string; spanId
 	return { traceId, spanId };
 }
 
+/**
+ * One trace per invocation: `abrirRaiz` opens a prompt's root (in a new trace, or as a child of the honored W3C input,
+ * in its trace) and every span without a known parent goes under it. Outside an invocation a span goes under the honored
+ * input or, without one, opens a trace of its own.
+ */
 export function criarTrilha(o: OpcoesTrilha = {}) {
 	const max = o.max ?? 500;
 	const agora = o.agora ?? Date.now;
 	const id = o.id ?? ((b: number) => randomBytes(b).toString("hex"));
-	const recebido = lerTraceparent(o.traceparent);
-	const traceId = recebido?.traceId ?? id(16);
 	const emAberto = new Map<string, Span>(); // ordem de inserção = do mais antigo ao mais novo
 	const contadores = new Map<string, number>();
 	let anel: Span[] = [];
+	let entrada: { traceId: string; spanId: string } | undefined;
+	let raiz: Span | undefined;
+	let ultimoTrace: string | undefined;
 
-	const novo = (nome: string, attrs: Attrs | undefined, parentId: string | undefined, spanId: string): Span => ({
-		traceId,
-		spanId,
-		...(parentId !== undefined ? { parentId } : {}),
+	/** An open span, else the most recent closed one with that id still in the ring. */
+	const achar = (spanId: string): Span | undefined =>
+		emAberto.get(spanId) ?? anel.findLast((s) => s.spanId === spanId);
+	/** A known explicit parent; else the root in progress; else the honored input; else none (a new trace). */
+	const lugar = (parentId: string | undefined): { traceId: string; parentId?: string } => {
+		const pai = parentId === undefined ? undefined : achar(parentId);
+		if (pai) return { traceId: pai.traceId, parentId: pai.spanId };
+		if (raiz) return { traceId: raiz.traceId, parentId: raiz.spanId };
+		if (entrada) return { traceId: entrada.traceId, parentId: entrada.spanId };
+		return { traceId: id(16) };
+	};
+	const novo = (nome: string, attrs: Attrs | undefined, onde: { traceId: string; parentId?: string }): Span => ({
+		traceId: onde.traceId,
+		spanId: id(8),
+		...(onde.parentId !== undefined ? { parentId: onde.parentId } : {}),
 		nome,
 		tipo: "span",
 		inicio: agora(),
@@ -62,26 +78,39 @@ export function criarTrilha(o: OpcoesTrilha = {}) {
 			o.aoFechar?.(s);
 		} catch {} // um observador com defeito não derruba a trilha
 	};
-
-	const raiz = novo("nycode", undefined, recebido?.spanId, id(8));
-	emAberto.set(raiz.spanId, raiz);
-	const raizId = raiz.spanId;
+	const abrirSpan = (s: Span): string => {
+		emAberto.set(s.spanId, s);
+		if (emAberto.size > MAX_ABERTOS) {
+			// drop the oldest one that is not the root in progress
+			for (const k of emAberto.keys())
+				if (k !== raiz?.spanId) {
+					emAberto.delete(k);
+					break;
+				}
+		}
+		return s.spanId;
+	};
 
 	return {
-		traceId,
-		raizId,
+		/** The current trace: the open root's, else the last closed root's, else the honored input's. */
+		get traceId(): string | undefined {
+			return raiz?.traceId ?? ultimoTrace ?? entrada?.traceId;
+		},
+		/** The honored W3C input (TRACEPARENT of whoever started the process); invalid or absent = none. */
+		definirEntrada(traceparent: string | undefined): void {
+			entrada = lerTraceparent(traceparent);
+		},
+		/** An invocation's root: a new trace, or the honored input's as its child. The caller closes the previous one first. */
+		abrirRaiz(nome: string, attrs?: Attrs): string {
+			raiz = novo(
+				nome,
+				attrs,
+				entrada ? { traceId: entrada.traceId, parentId: entrada.spanId } : { traceId: id(16) },
+			);
+			return abrirSpan(raiz);
+		},
 		abrir(nome: string, attrs?: Attrs, parentId?: string): string {
-			const s = novo(nome, attrs, parentId ?? raizId, id(8));
-			emAberto.set(s.spanId, s);
-			if (emAberto.size > MAX_ABERTOS) {
-				// descarta o mais antigo que não seja a raiz
-				for (const k of emAberto.keys())
-					if (k !== raizId) {
-						emAberto.delete(k);
-						break;
-					}
-			}
-			return s.spanId;
+			return abrirSpan(novo(nome, attrs, lugar(parentId)));
 		},
 		fechar(spanId: string, attrs?: Attrs, erro?: string): Span | undefined {
 			const s = emAberto.get(spanId);
@@ -94,19 +123,22 @@ export function criarTrilha(o: OpcoesTrilha = {}) {
 			if (s.nome.startsWith("execute_tool ") && typeof duracaoTool === "number") {
 				s.attrs["nycode.tool.prepare_ms"] = s.durMs - duracaoTool;
 			}
-			if (spanId === raizId) {
+			if (s === raiz) {
 				for (const [chave, n] of contadores) s.attrs[`${chave}.count`] = n;
+				contadores.clear();
+				ultimoTrace = s.traceId;
+				raiz = undefined;
 			}
 			if (erro !== undefined) s.erro = erro;
 			guardar(s);
 			return s;
 		},
-		/** Contador agregado persistido como `<chave>.count` no span raiz quando ele fecha. */
+		/** Aggregate counter written as `<chave>.count` on the next root that closes. */
 		contar(chave: string): void {
 			contadores.set(chave, (contadores.get(chave) ?? 0) + 1);
 		},
 		evento(nome: string, attrs?: Attrs, erro?: string, parentId?: string): Span {
-			const s = novo(nome, attrs, parentId ?? raizId, id(8));
+			const s = novo(nome, attrs, lugar(parentId));
 			s.tipo = "evento";
 			s.fim = s.inicio;
 			s.durMs = 0;
@@ -116,7 +148,7 @@ export function criarTrilha(o: OpcoesTrilha = {}) {
 		},
 		/** Evento com duração conhecida (hook que já terminou): span fechado com início recuado em `durMs`. */
 		medido(nome: string, durMs: number, attrs?: Attrs, erro?: string): Span {
-			const s = novo(nome, attrs, raizId, id(8));
+			const s = novo(nome, attrs, lugar(undefined));
 			s.fim = s.inicio;
 			s.inicio = s.fim - durMs;
 			s.durMs = durMs;
@@ -125,9 +157,15 @@ export function criarTrilha(o: OpcoesTrilha = {}) {
 			return s;
 		},
 		recentes: (): Span[] => anel.slice(),
-		/** Spans ainda abertos (raiz incluída), do mais antigo ao mais novo. */
+		/** Spans still open (the root in progress included), oldest first. */
 		abertos: (): Span[] => [...emAberto.values()],
-		traceparent: (spanId?: string): string => `00-${traceId}-${spanId ?? raizId}-01`,
+		/** W3C traceparent of a known span, or of the root in progress without `spanId`; undefined without a span. */
+		traceparent(spanId?: string): string | undefined {
+			const s = spanId === undefined ? raiz : achar(spanId);
+			return s ? `00-${s.traceId}-${s.spanId}-01` : undefined;
+		},
+		/** Trace of a known span (open or still in the ring). */
+		traceIdDe: (spanId: string): string | undefined => achar(spanId)?.traceId,
 		resumo() {
 			let erros = 0;
 			let tokensEntrada = 0;

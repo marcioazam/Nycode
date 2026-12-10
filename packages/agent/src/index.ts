@@ -5,8 +5,6 @@ export { DEFAULT_AGENT_IDENTITY } from "./provider-request/assistant-response-st
 export * from "./provider-request/replay-policy.ts";
 export type { ProxyAssistantMessageEvent } from "./proxy/proxy-event-parser.ts";
 export * from "./proxy/stream-proxy.ts";
-export { DEFAULT_MAX_PARALLEL_TOOL_CALLS } from "./tool-calls/tool-call-batch.ts";
-export { type RunToolCallOptions, runToolCall, type ToolCallHooks } from "./tool-calls/tool-call-execution.ts";
+export { runToolCall } from "./tool-calls/tool-call-execution.ts";
 export { ensureUniqueToolCallIds, MAX_TOOL_CALL_ID_LENGTH } from "./tool-calls/tool-call-ids.ts";
-export { formatToolNotFoundMessage, suggestToolNames } from "./tool-calls/tool-not-found.ts";
 export * from "./types.ts";

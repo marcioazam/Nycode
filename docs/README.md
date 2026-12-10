@@ -42,15 +42,9 @@ Pacotes (`packages/`, workspace npm, `@nycode/*`):
 | `tui` | biblioteca de interface de terminal com renderização diferencial |
 | `mcp` | cliente Model Context Protocol |
 | `codemode` | execução JavaScript em sandbox que só chama ferramentas injetadas |
-| `chord` | runtime de objetos entre processos (Chord v2, em fatias: `chord/docs/slices.md`) |
-| `durable` | runtime durável de conversas, tarefas e documentos |
-| `env` | ambientes remotos de execução do Durable (daemon via SSH) |
 | `schema` | validação JSON Schema sem `eval` |
 | `telemetry` | contratos de telemetria neutros de fornecedor |
 | `evals` | avaliações |
-
-Apps (`apps/`, fora do `npm run check` e do `./test.sh` da raiz): `p2` (protótipo experimental), `p2-mac` (cliente
-macOS do p2), `p3` (Nycode Roam: um Nycode por pessoa; comece por `apps/p3/docs/README.md`).
 
 Ferramentas: `scripts/ci/` (gates, `run-static.sh`, lint de estrutura), `scripts/harness/` (gates de UI, utilitários
 do harness, `repo/` com os hooks do repositório), `bench/` (suítes de benchmark).
@@ -65,9 +59,9 @@ Vale só para quem desenvolve neste checkout; carrega depois que o projeto é ma
 | agentes | `.nycode/agents/` |
 | comandos (prompts) | `.nycode/prompts/` |
 | extensões | `.nycode/extensions/` |
-| rules | `.nycode/rules/`, lidas só pelo link no `AGENTS.md`; `scripts/harness/repo/test_harness_pointers.py` exige o link (ADR-0043) |
+| rules | `.nycode/rules/`, lidas só pelo link no `AGENTS.md`; `scripts/harness/repo/test_harness_pointers.py` exige o link (ADR-0050) |
 | guarda de git | `scripts/harness/repo/git_guard.py`, rodado como hook PreToolUse pelas settings do usuário (ADR-0021) |
-| hooks git | `.husky/pre-commit` e `.husky/pre-push`, que chamam `scripts/harness/repo/verify-all.sh` (ADR-0042) |
-| orçamento de instruções | `scripts/ci/instruction_budget.py`: grupos `product` (`packages/coding-agent/resources`) e `repo` (`AGENTS.md` e o catálogo de `.nycode/`), com um teto cada (ADR-0043) |
+| hooks git | `.husky/pre-commit` e `.husky/pre-push`, que chamam `scripts/harness/repo/verify-all.sh` (ADR-0049) |
+| orçamento de instruções | `scripts/ci/instruction_budget.py`: grupos `product` (`packages/coding-agent/resources`) e `repo` (`AGENTS.md` e o catálogo de `.nycode/`), com um teto cada (ADR-0050) |
 
 Desenho e evidência: `harness/repo-harness-sota-2026-11-26.md` e `harness/research/harness-dev-sota-2026-12-10.md`.

@@ -3,7 +3,7 @@
 import type { TUI } from "../tui/tui.ts";
 import { TuiAltScreen } from "./tui-alt-screen.ts";
 
-export interface PrimaryScrollRect {
+interface PrimaryScrollRect {
 	x: number;
 	y: number;
 	width: number;

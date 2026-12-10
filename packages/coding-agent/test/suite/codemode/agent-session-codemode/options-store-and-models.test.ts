@@ -91,17 +91,22 @@ describe("codemode options and store", () => {
 		]);
 	});
 
-	it("limits script memory so runaway allocations fail inside the script", async () => {
+	// quickjs-wasi 3.7.0 (#65, QuickJS-NG 0.18.0) made running out of memory uncatchable. Before, the script caught
+	// `InternalError: out of memory` and went on; now the limit ends the script, and its catch block does not run.
+	it("ends a script that runs out of memory, even inside try/catch", async () => {
 		const harness = await setup();
 		const result = await run(
 			harness,
-			'// @options: {"timeout_ms": 30000}\nlet a = [];\ntry { while (true) a.push("x".repeat(1 << 20) + a.length); } catch (error) { const n = a.length; a = null; return { n, error: String(error) }; }',
+			'// @options: {"timeout_ms": 30000}\nlet a = [];\ntry { while (true) { a.push("x".repeat(1 << 20) + a.length); if (a.length % 16 === 0) text(String(a.length)); } } catch { a = null; text("caught"); }',
 		);
-		expect(result.isError).toBe(false);
-		const { n, error } = JSON.parse(resultText(result)) as { n: number; error: string };
-		expect(error).toContain("out of memory");
+		expect(result.isError).toBe(true);
+		const output = resultText(result);
+		expect(output).toContain("out of memory");
+		expect(output).not.toMatch(/^caught$/m);
 		// Each entry holds at least 1 MiB, so the limit stops the script well before wasm32's 4 GiB.
-		expect(n).toBeLessThan(512);
+		const printed = (output.match(/^\d+$/gm) ?? []).map(Number);
+		expect(printed.length).toBeGreaterThan(0);
+		expect(Math.max(...printed)).toBeLessThan(512);
 	});
 
 	it("truncates output to the token budget and spills the full text", async () => {

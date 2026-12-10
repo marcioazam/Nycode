@@ -1,6 +1,14 @@
 import { PassThrough } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
-import { createStdioMcpServer, LATEST_PROTOCOL_VERSION, McpClient, PipeTransport } from "../src/index.ts";
+import {
+	createStdioMcpServer,
+	JSON_RPC_ERROR_CODES,
+	LATEST_PROTOCOL_VERSION,
+	McpClient,
+	type McpServerToolDefinition,
+	PipeTransport,
+	type StdioMcpServer,
+} from "../src/index.ts";
 
 describe("StdioMcpServer", () => {
 	it("serves initialize, ping, tools/list, tools/call, and notifications/cancelled over stdio streams", async () => {
@@ -116,19 +124,22 @@ describe("StdioMcpServer", () => {
 });
 
 describe("StdioMcpServer framing", () => {
-	function startEchoServer() {
+	function startEchoServer(extraTools: McpServerToolDefinition[] = []) {
 		const input = new PassThrough();
 		const output = new PassThrough();
+		const errors: Error[] = [];
 		const server = createStdioMcpServer({
 			serverInfo: { name: "framing", version: "1.0.0" },
 			input,
 			output,
+			onError: (error) => errors.push(error),
 			tools: [
 				{
 					name: "echo",
 					inputSchema: { type: "object" },
 					execute: async (args) => ({ content: [{ type: "text", text: String(args.text) }] }),
 				},
+				...extraTools,
 			],
 		});
 		server.start();
@@ -140,7 +151,7 @@ describe("StdioMcpServer framing", () => {
 			text = lines.pop() ?? "";
 			for (const line of lines) replies.push(JSON.parse(line));
 		});
-		return { input, server, replies };
+		return { input, server, replies, errors };
 	}
 
 	it("decodes a multibyte character split across two chunks", async () => {
@@ -162,6 +173,125 @@ describe("StdioMcpServer framing", () => {
 		input.write("{not json\n");
 		await vi.waitFor(() => expect(replies).toHaveLength(2));
 		expect(replies.map((reply) => (reply as { error: { code: number } }).error.code)).toEqual([-32600, -32700]);
+		await server.stop();
+	});
+
+	it("sends no result or error for a tools/call the client cancelled", async () => {
+		let finishSlow = () => {};
+		const { input, server, replies } = startEchoServer([
+			{
+				name: "slow",
+				inputSchema: { type: "object" },
+				// Ignores the signal and answers when the test lets it.
+				execute: () =>
+					new Promise((resolve) => {
+						finishSlow = () => resolve({ content: [] });
+					}),
+			},
+			{
+				name: "abortable",
+				inputSchema: { type: "object" },
+				execute: (_args, { signal }) =>
+					new Promise((_resolve, reject) => {
+						signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+					}),
+			},
+		]);
+		const write = (message: Record<string, unknown>) =>
+			input.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+		for (const name of ["slow", "abortable"]) {
+			replies.length = 0;
+			write({ id: 1, method: "tools/call", params: { name } });
+			write({ method: "notifications/cancelled", params: { requestId: 1 } });
+			write({ id: 2, method: "ping" });
+			await vi.waitFor(() => expect(replies).toHaveLength(1));
+			finishSlow();
+			// A reply to the cancelled call would be written before the next macrotask; ping 3 marks the end.
+			await new Promise((resolve) => setImmediate(resolve));
+			write({ id: 3, method: "ping" });
+			await vi.waitFor(() => expect(replies.at(-1)).toEqual({ jsonrpc: "2.0", id: 3, result: {} }));
+			expect(replies).toEqual([
+				{ jsonrpc: "2.0", id: 2, result: {} },
+				{ jsonrpc: "2.0", id: 3, result: {} },
+			]);
+		}
+		await server.stop();
+	});
+
+	it("still answers a tools/call that fails without cancellation", async () => {
+		const { input, server, replies } = startEchoServer([
+			{
+				name: "fails",
+				inputSchema: { type: "object" },
+				execute: async () => {
+					throw new Error("boom");
+				},
+			},
+		]);
+		input.write(`${JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "fails" } })}\n`);
+		await vi.waitFor(() => expect(replies).toHaveLength(1));
+		expect(replies).toEqual([
+			{ jsonrpc: "2.0", id: 3, error: { code: JSON_RPC_ERROR_CODES.internalError, message: "boom" } },
+		]);
+		await server.stop();
+	});
+
+	it("reports a line over 16 MiB once and drops it through its newline", async () => {
+		const { input, server, replies, errors } = startEchoServer();
+		const mebibyte = "x".repeat(1024 * 1024);
+		for (let chunk = 0; chunk < 17; chunk++) input.write(mebibyte);
+		input.write(`${"x".repeat(1024)}\n`);
+		input.write(`${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "ping" })}\n`);
+		await vi.waitFor(() => expect(replies).toHaveLength(1));
+		expect(replies).toEqual([{ jsonrpc: "2.0", id: 2, result: {} }]);
+		expect(errors.map((error) => error.message)).toEqual(["MCP stdio server line exceeded 16777216 bytes"]);
+		await server.stop();
+	});
+
+	it("handles no later line of a chunk once onError stopped the server", async () => {
+		const input = new PassThrough();
+		let executed = false;
+		const server: StdioMcpServer = createStdioMcpServer({
+			serverInfo: { name: "framing", version: "1.0.0" },
+			input,
+			output: new PassThrough(),
+			onError: () => void server.stop(),
+			tools: [
+				{
+					name: "mark",
+					inputSchema: { type: "object" },
+					execute: async () => {
+						executed = true;
+						return { content: [] };
+					},
+				},
+			],
+		});
+		server.start();
+		const call = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "mark" } });
+		input.write(`${"x".repeat(16 * 1024 * 1024 + 1)}\n${call}\n`);
+		await new Promise((resolve) => setImmediate(resolve));
+		expect(executed).toBe(false);
+	});
+
+	it("drops the unfinished line at stop(), so a restarted server reads fresh input", async () => {
+		const { input, server, replies, errors } = startEchoServer();
+		// A partial line, an overlong one still being dropped, and a split character when the server stops.
+		const unfinished = ['{"jsonrpc":"2.0",', "x".repeat(16 * 1024 * 1024 + 1), Buffer.from("é").subarray(0, 1)];
+		for (const [index, text] of unfinished.entries()) {
+			input.write(text);
+			await new Promise((resolve) => setImmediate(resolve));
+			await server.stop();
+			server.start();
+			input.write(`${JSON.stringify({ jsonrpc: "2.0", id: index + 1, method: "ping" })}\n`);
+			await vi.waitFor(() => expect(replies).toHaveLength(index + 1));
+		}
+		expect(replies).toEqual([
+			{ jsonrpc: "2.0", id: 1, result: {} },
+			{ jsonrpc: "2.0", id: 2, result: {} },
+			{ jsonrpc: "2.0", id: 3, result: {} },
+		]);
+		expect(errors).toHaveLength(1);
 		await server.stop();
 	});
 });

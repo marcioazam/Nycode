@@ -505,7 +505,7 @@ export function supportsGoogleStrictToolSampling<T extends GoogleApiType>(model:
 }
 
 /** Map tool choice string to Gemini FunctionCallingConfigMode. */
-export function mapToolChoice(choice: string): FunctionCallingConfigMode {
+function mapToolChoice(choice: string): FunctionCallingConfigMode {
 	switch (choice) {
 		case "auto":
 			return FunctionCallingConfigMode.AUTO;

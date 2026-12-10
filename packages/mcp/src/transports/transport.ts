@@ -2,6 +2,9 @@ import { type JsonRpcMessage, toError } from "../protocol/jsonrpc.ts";
 
 export const DEFAULT_MAX_MESSAGE_BYTES = 16 * 1024 * 1024;
 
+/** Largest delay `setTimeout` honors; Node fires a longer delay after 1 ms. */
+export const MAX_TIMER_DELAY_MS = 2_147_483_647;
+
 export type McpTransportMessageListener = (message: JsonRpcMessage) => void;
 export type McpTransportErrorListener = (error: Error) => void;
 export type McpTransportCloseListener = () => void;

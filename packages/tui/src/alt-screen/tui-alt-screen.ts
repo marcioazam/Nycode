@@ -582,7 +582,7 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 	}
 
 	private getComponentClickCount(target: TuiMouseDispatchTarget, x: number, y: number): number {
-		const now = Date.now();
+		const now = performance.now();
 		const previous = this.lastComponentClick;
 		const count =
 			previous &&

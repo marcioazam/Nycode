@@ -160,8 +160,8 @@ const ToolsSettingsSchema = Type.Object({
 	bash: Type.Optional(
 		Type.Object({
 			backgroundOnTimeout: flag(
-				"Keep a command that hits its timeout running in the background. NYCODE_BASH_TIMEOUT_BG takes precedence.",
-				false,
+				"Keep a command that hits a timeout of 120 s or more running in the background, in a session with a UI. NYCODE_BASH_TIMEOUT_BG takes precedence.",
+				SETTINGS_DEFAULTS.tools.bash.backgroundOnTimeout,
 			),
 		}),
 	),
@@ -241,7 +241,7 @@ const BashSettingsSchema = Type.Object({
 	mainGuard: Type.Optional(
 		Type.Object({
 			enabled: flag(
-				"In the main interactive session, cap the bash timeout and refuse sleeps of 30 s or more and polling loops, so control returns to you. Subagents and print mode are not affected.",
+				"In the main interactive session, cap the bash timeout and send sleeps of 30 s or more, polling loops and timeouts above the cap to the background, or refuse them where they cannot go there, so control returns to you. Subagents and print mode are not affected.",
 				SETTINGS_DEFAULTS.bash.mainGuard.enabled,
 			),
 			timeoutSec: Type.Optional(
@@ -254,7 +254,8 @@ const BashSettingsSchema = Type.Object({
 			capSec: Type.Optional(
 				Type.Integer({
 					minimum: 1,
-					description: "Longest timeout in seconds a bash call may ask for, in the main session.",
+					description:
+						"Longest timeout in seconds of a bash call in the foreground, in the main session; a longer one runs in the background or is refused.",
 					default: SETTINGS_DEFAULTS.bash.mainGuard.capSec,
 				}),
 			),

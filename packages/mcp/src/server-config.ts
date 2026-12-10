@@ -24,13 +24,6 @@ import { isReservedMcpName } from "./naming.ts";
 import { STATELESS_PROTOCOL_VERSION } from "./protocol/types.ts";
 import { isLoopbackHost } from "./transports/http/same-origin-fetch.ts";
 
-export type {
-	McpHttpServerConfig,
-	McpOAuthConfig,
-	McpServerConfig,
-	McpStdioServerConfig,
-} from "./config-schema.ts";
-
 /**
  * A validated server entry, tagged with its transport, or why it is invalid. The config is the entry
  * as given: fields the validator does not know are kept, unchecked, for the caller to check.

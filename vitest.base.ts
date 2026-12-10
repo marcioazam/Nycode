@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
@@ -21,35 +21,33 @@ export function scrubAmbientTestProxyEnv(env: NodeJS.ProcessEnv = process.env): 
 	}
 }
 
+/**
+ * Strips the session's environment from the one the test workers inherit. ./test.sh already starts them from an empty
+ * environment, but a shell inside Nycode exports its session's NYCODE_* (bypass, permission mode) and provider keys,
+ * which put real providers in the model list and once sent billed requests from unit tests. NYCODE_TEST_LIVE=1 keeps
+ * the credentials for the live tests.
+ */
+export function scrubTestSessionEnv(env: NodeJS.ProcessEnv = process.env): void {
+	for (const name of Object.keys(env)) {
+		const isSessionVar = name.startsWith("NYCODE_") && name !== "NYCODE_TEST_LIVE" && name !== "NYCODE_NO_LOCAL_LLM";
+		// AWS_EC2_METADATA_DISABLED is no credential: ./test.sh sets it so the AWS SDK never queries the EC2 metadata
+		// endpoint, and dropping it would weaken the isolation.
+		const isCredential =
+			!env.NYCODE_TEST_LIVE &&
+			name !== "AWS_EC2_METADATA_DISABLED" &&
+			(/_(API_KEY|TOKEN)$/.test(name) || name.startsWith("AWS_") || name === "GOOGLE_APPLICATION_CREDENTIALS");
+		if (isSessionVar || isCredential) delete env[name];
+	}
+}
+
 scrubAmbientTestProxyEnv();
 
 export const workspaceSourcePaths = {
-	chordIndex: fileURLToPath(new URL("./packages/chord/src/index.ts", import.meta.url)),
-	chordContext: fileURLToPath(new URL("./packages/chord/src/context/index.ts", import.meta.url)),
-	chordDelta: fileURLToPath(new URL("./packages/chord/src/delta/index.ts", import.meta.url)),
-	chordJson: fileURLToPath(new URL("./packages/chord/src/json.ts", import.meta.url)),
-	chordWatch: fileURLToPath(new URL("./packages/chord/src/watch.ts", import.meta.url)),
-	chordOutput: fileURLToPath(new URL("./packages/chord/src/output.ts", import.meta.url)),
-	chordSqlite: fileURLToPath(new URL("./packages/chord/src/sqlite/index.ts", import.meta.url)),
-	chordSqliteNode: fileURLToPath(new URL("./packages/chord/src/sqlite/node.ts", import.meta.url)),
-	chordSqliteCloudflare: fileURLToPath(new URL("./packages/chord/src/sqlite/cloudflare.ts", import.meta.url)),
-	chordTelemetrySqlite: fileURLToPath(new URL("./packages/chord/src/telemetry-sqlite/index.ts", import.meta.url)),
-	chordHttp: fileURLToPath(new URL("./packages/chord/src/node/http/index.ts", import.meta.url)),
-	chordWorkers: fileURLToPath(new URL("./packages/chord/src/node/workers/index.ts", import.meta.url)),
-	chordPlugins: fileURLToPath(new URL("./packages/chord/src/node/plugins/index.ts", import.meta.url)),
-	chordPluginsRuntime: fileURLToPath(new URL("./packages/chord/src/node/plugins/runtime.ts", import.meta.url)),
-	chordApp: fileURLToPath(new URL("./packages/chord/src/node/app/index.ts", import.meta.url)),
-	chordWeb: fileURLToPath(new URL("./packages/chord/src/web/index.ts", import.meta.url)),
-	chordSurfaces: fileURLToPath(new URL("./packages/chord/src/node/surfaces/index.ts", import.meta.url)),
-	chordReact: fileURLToPath(new URL("./packages/chord/src/react/index.ts", import.meta.url)),
-	chordTui: fileURLToPath(new URL("./packages/chord/src/tui/index.ts", import.meta.url)),
-	chordTuiLauncher: fileURLToPath(new URL("./packages/chord/src/node/tui/index.ts", import.meta.url)),
 	telemetryIndex: fileURLToPath(new URL("./packages/telemetry/src/index.ts", import.meta.url)),
 	telemetryRender: fileURLToPath(new URL("./packages/telemetry/src/render.ts", import.meta.url)),
 	telemetryTesting: fileURLToPath(new URL("./packages/telemetry/src/testing/index.ts", import.meta.url)),
 	schemaIndex: fileURLToPath(new URL("./packages/schema/src/index.ts", import.meta.url)),
 	schemaFormats: fileURLToPath(new URL("./packages/schema/src/formats/index.ts", import.meta.url)),
-	envIndex: fileURLToPath(new URL("./packages/env/src/index.ts", import.meta.url)),
 	mcpIndex: fileURLToPath(new URL("./packages/mcp/src/index.ts", import.meta.url)),
 	mcpConfigSchema: fileURLToPath(new URL("./packages/mcp/src/config-schema.ts", import.meta.url)),
 	mcpOAuth: fileURLToPath(new URL("./packages/mcp/src/oauth/index.ts", import.meta.url)),
@@ -72,10 +70,13 @@ export const workspaceSourcePaths = {
 /**
  * Aliases for the `@nycode/ai` subpaths whose source lives in a topic subdirectory (`./utils/retry` is
  * `src/utils/retry/retry.ts`). The package's `exports` map owns that mapping: `./dist/<path>.js` is `src/<path>.ts`.
+ * The eval image ships this file without `packages/ai` (`packages/evals/docker/install-runtime.mjs`) and uses none
+ * of these aliases, so there a missing manifest yields none.
  */
-const aiManifest: { exports: Record<string, { import: string }> } = JSON.parse(
-	readFileSync(new URL("./packages/ai/package.json", import.meta.url), "utf8"),
-);
+const aiManifestUrl = new URL("./packages/ai/package.json", import.meta.url);
+const aiManifest: { exports: Record<string, { import: string }> } = existsSync(aiManifestUrl)
+	? JSON.parse(readFileSync(aiManifestUrl, "utf8"))
+	: { exports: {} };
 const aiGroupedSubpathAliases = Object.entries(aiManifest.exports)
 	.filter(([subpath]) => /^\.\/(?:api|utils|providers)\/[^*]+$/.test(subpath) || /^\.\/[^*/]+$/.test(subpath))
 	.map(([subpath, target]) => ({
@@ -88,32 +89,11 @@ const aiGroupedSubpathAliases = Object.entries(aiManifest.exports)
 export default defineConfig({
 	resolve: {
 		alias: [
-			{ find: /^@nycode\/chord$/, replacement: workspaceSourcePaths.chordIndex },
-			{ find: /^@nycode\/chord\/context$/, replacement: workspaceSourcePaths.chordContext },
-			{ find: /^@nycode\/chord\/delta$/, replacement: workspaceSourcePaths.chordDelta },
-			{ find: /^@nycode\/chord\/json$/, replacement: workspaceSourcePaths.chordJson },
-			{ find: /^@nycode\/chord\/watch$/, replacement: workspaceSourcePaths.chordWatch },
-			{ find: /^@nycode\/chord\/output$/, replacement: workspaceSourcePaths.chordOutput },
-			{ find: /^@nycode\/chord\/sqlite$/, replacement: workspaceSourcePaths.chordSqlite },
-			{ find: /^@nycode\/chord\/sqlite\/node$/, replacement: workspaceSourcePaths.chordSqliteNode },
-			{ find: /^@nycode\/chord\/sqlite\/cloudflare$/, replacement: workspaceSourcePaths.chordSqliteCloudflare },
-			{ find: /^@nycode\/chord\/telemetry-sqlite$/, replacement: workspaceSourcePaths.chordTelemetrySqlite },
-			{ find: /^@nycode\/chord\/http$/, replacement: workspaceSourcePaths.chordHttp },
-			{ find: /^@nycode\/chord\/workers$/, replacement: workspaceSourcePaths.chordWorkers },
-			{ find: /^@nycode\/chord\/plugins$/, replacement: workspaceSourcePaths.chordPlugins },
-			{ find: /^@nycode\/chord\/plugins\/runtime$/, replacement: workspaceSourcePaths.chordPluginsRuntime },
-			{ find: /^@nycode\/chord\/app$/, replacement: workspaceSourcePaths.chordApp },
-			{ find: /^@nycode\/chord\/web$/, replacement: workspaceSourcePaths.chordWeb },
-			{ find: /^@nycode\/chord\/surfaces$/, replacement: workspaceSourcePaths.chordSurfaces },
-			{ find: /^@nycode\/chord\/react$/, replacement: workspaceSourcePaths.chordReact },
-			{ find: /^@nycode\/chord\/tui$/, replacement: workspaceSourcePaths.chordTui },
-			{ find: /^@nycode\/chord\/tui\/launcher$/, replacement: workspaceSourcePaths.chordTuiLauncher },
 			{ find: /^@nycode\/telemetry$/, replacement: workspaceSourcePaths.telemetryIndex },
 			{ find: /^@nycode\/telemetry\/render$/, replacement: workspaceSourcePaths.telemetryRender },
 			{ find: /^@nycode\/telemetry\/testing$/, replacement: workspaceSourcePaths.telemetryTesting },
 			{ find: /^@nycode\/schema$/, replacement: workspaceSourcePaths.schemaIndex },
 			{ find: /^@nycode\/schema\/formats$/, replacement: workspaceSourcePaths.schemaFormats },
-			{ find: /^@nycode\/env$/, replacement: workspaceSourcePaths.envIndex },
 			{ find: /^@nycode\/mcp$/, replacement: workspaceSourcePaths.mcpIndex },
 			{ find: /^@nycode\/mcp\/config-schema$/, replacement: workspaceSourcePaths.mcpConfigSchema },
 			{ find: /^@nycode\/mcp\/oauth$/, replacement: workspaceSourcePaths.mcpOAuth },

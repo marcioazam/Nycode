@@ -1,16 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { normalizeToolCallId } from "../../../src/api/anthropic/anthropic-convert.ts";
 import { transformMessages } from "../../../src/api/transform-messages.ts";
 import type { AssistantMessage, Message, ToolCall } from "../../../src/types/messages.ts";
 import type { Model } from "../../../src/types/model-types.ts";
-
-// Normalize function matching what anthropic.ts uses
-function anthropicNormalizeToolCallId(
-	id: string,
-	_model: Model<"anthropic-messages">,
-	_source: AssistantMessage,
-): string {
-	return id.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64);
-}
 
 function makeCopilotClaudeModel(): Model<"anthropic-messages"> {
 	return {
@@ -87,7 +79,7 @@ describe("OpenAI to Anthropic session migration for Copilot Claude", () => {
 			},
 		];
 
-		const result = transformMessages(messages, model, anthropicNormalizeToolCallId);
+		const result = transformMessages(messages, model, normalizeToolCallId);
 		const assistantMsg = result.find((m) => m.role === "assistant") as AssistantMessage;
 		const toolCall = assistantMsg.content.find((b) => b.type === "toolCall") as ToolCall;
 
@@ -108,7 +100,7 @@ describe("OpenAI to Anthropic session migration for Copilot Claude", () => {
 			]),
 		];
 
-		const result = transformMessages(messages, model, anthropicNormalizeToolCallId);
+		const result = transformMessages(messages, model, normalizeToolCallId);
 		const lastMessage = result[result.length - 1];
 
 		expect(lastMessage).toMatchObject({
@@ -138,7 +130,7 @@ describe("OpenAI to Anthropic session migration for Copilot Claude", () => {
 			},
 		];
 
-		const result = transformMessages(messages, model, anthropicNormalizeToolCallId);
+		const result = transformMessages(messages, model, normalizeToolCallId);
 		const syntheticResults = result.filter((message) => message.role === "toolResult" && message.isError);
 
 		expect(syntheticResults).toHaveLength(1);

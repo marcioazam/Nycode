@@ -187,6 +187,28 @@ describe("renderTrace", () => {
 		expect(rendered).toContain('text="\\u0085"');
 	});
 
+	it("escapes bidi controls and line separators but not right-to-left letters", () => {
+		const bidi = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u2028\u2029";
+		const shown =
+			"\\u061c\\u200e\\u200f\\u202a\\u202b\\u202c\\u202d\\u202e\\u2066\\u2067\\u2068\\u2069\\u2028\\u2029";
+		const rendered = renderTrace([
+			span("root", {
+				name: `name${bidi}`,
+				attributes: { [`key${bidi}`]: `value${bidi}`, rtl: "\u05e9\u05dc\u05d5\u05dd" },
+				events: [{ name: `event${bidi}`, timeMs: 1, attributes: {} }],
+				links: [{ traceId: `trace${bidi}`, spanId: `span${bidi}` }],
+				status: { status: "error", error: { name: `error${bidi}`, message: `message${bidi}` } },
+			}),
+		]);
+		expect(rendered).not.toMatch(/[\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/);
+		expect(rendered).toContain(`name${shown}`);
+		expect(rendered).toContain(`key${shown}="value${shown}"`);
+		expect(rendered).toContain(`· event${shown}`);
+		expect(rendered).toContain(`→ link trace trace${shown} span span${shown}`);
+		expect(rendered).toContain(`error${shown}: message${shown}`);
+		expect(rendered).toContain('rtl="\u05e9\u05dc\u05d5\u05dd"');
+	});
+
 	it("omits attributes whose value is undefined", () => {
 		expect(renderTrace([span("root", { attributes: { gone: undefined, kept: 1 } })])).toBe("root kept=1 (10ms)");
 	});

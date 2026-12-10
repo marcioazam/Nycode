@@ -20,7 +20,10 @@ function boot(withRun = false) {
 	const fake = fakeNycode();
 	todoExtension(fake.nycode);
 	if (withRun) runExtension(fake.nycode);
-	const ctx = fakeCtx({ cwd: process.cwd() });
+	const ctx = fakeCtx({
+		cwd: process.cwd(),
+		sessionManager: { getEntries: () => [], getBranch: () => [], getSessionId: () => "todo-external-test" },
+	});
 	for (const h of fake.handlers.session_start ?? []) h({ reason: "startup" }, ctx);
 	const list = async () =>
 		(await fake.tools.todo.execute("t", { action: "list" }, undefined, undefined, ctx)).details.todos as Loose[];
@@ -93,6 +96,14 @@ describe("run extension", () => {
 		assert.equal(b.fake.sent.length, 1);
 		assert.match(b.fake.sent[0]?.content ?? "", /Run terminou/);
 		assert.match(b.fake.sent[0]?.content ?? "", /todo fail id=/);
+		assert.match(b.fake.sent[0]?.content ?? "", /\(build, exit 2\)/);
+	});
+	test("a run whose exit code is unknown (a detected shell) reads as exit ?", () => {
+		const b = boot(true);
+		const { reg, rec } = startRun(b, false);
+		reg.finish(rec, {});
+		assert.equal(b.fake.sent.length, 1);
+		assert.match(b.fake.sent[0]?.content ?? "", /\(build, exit \?\)/);
 	});
 	test("unawaited run: a quiet reminder message, no turn", async () => {
 		const b = boot(true);
@@ -110,7 +121,9 @@ describe("run extension", () => {
 		reg.finish(rec, { exitCode: 0 });
 		reg.finish(rec2, { exitCode: 0 });
 		assert.equal(b.fake.sent.length, 1);
-		assert.doesNotMatch(b.fake.sent[0]?.content ?? "", /todo|system-reminder/);
+		assert.doesNotMatch(b.fake.sent[0]?.content ?? "", /todo/);
+		// only the notice's own block: no second reminder block appended
+		assert.equal(b.fake.sent[0]?.content.match(/<system-reminder>/g)?.length, 1);
 	});
 
 	test("a run that already finished at tool_result gets no item (it would wait forever)", async () => {

@@ -1,5 +1,7 @@
 /** /doctor puro e só leitura: tudo o que é externo entra por `d`. Nunca grava, nunca corrige, nunca inclui segredos. */
 
+import { resolveOtlpEnv } from "./observability/otel-config.ts";
+
 export type Estado = "ok" | "aviso" | "erro";
 export type Achado = { id: string; estado: Estado; titulo: string; detalhe?: string; correcao?: string };
 type Fs = {
@@ -217,12 +219,19 @@ function trava(d: Entrada): Achado[] {
 }
 
 function otlp(d: Entrada): Achado[] {
+	const cfg = resolveOtlpEnv(d.env);
+	const avisos = cfg.warnings.map((w) => ach("otlp", "aviso", w));
+	if (cfg.sdkDisabled)
+		return [
+			ach("otlp", "aviso", "OTEL_SDK_DISABLED=true: exportação OTLP desligada", "traces.jsonl continua local"),
+			...avisos,
+		];
 	const v = d.env.OTEL_EXPORTER_OTLP_ENDPOINT;
-	if (!v) return [ach("otlp", "ok", "exportação só local")];
+	if (!v) return [ach("otlp", "ok", "exportação só local"), ...avisos];
 	try {
 		const u = new URL(v);
 		if (u.protocol === "http:" || u.protocol === "https:")
-			return [ach("otlp", "ok", `exportação OTLP para ${u.origin}`)];
+			return [ach("otlp", "ok", `exportação OTLP para ${u.origin}`), ...avisos];
 	} catch {
 		/* cai no erro */
 	}
@@ -234,6 +243,7 @@ function otlp(d: Entrada): Achado[] {
 			undefined,
 			"use http(s)://host:porta",
 		),
+		...avisos,
 	];
 }
 

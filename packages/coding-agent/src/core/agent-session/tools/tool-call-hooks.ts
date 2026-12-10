@@ -12,6 +12,7 @@ import {
 	runToolCall,
 } from "@nycode/agent-core";
 import { validateToolArguments } from "@nycode/ai";
+import { canRunInBackground } from "../../../extensions/_shared/seams/background-shell.ts";
 import { normalizeToolResultImages } from "../../../image/tool-result-images.ts";
 import type { ExecuteToolOptions } from "../../extensions/index.ts";
 import { gateToolCall } from "../../permissions/gate.ts";
@@ -139,7 +140,14 @@ export class ToolCallHooks {
 		const hookedContent =
 			parentToolCallId === undefined ? await capToolResultContent(toolCall.name, rawContent) : rawContent;
 		// nycode: K8 timeout hint as its own block, after the extension hooks (parity with the pre-migration Nycode extension)
-		const hinted = withTimeoutHint(toolCall.name, effectiveIsError, hookedContent);
+		const hinted = withTimeoutHint(toolCall.name, effectiveIsError, hookedContent, () =>
+			canRunInBackground({
+				hasUI: runner.hasUI(),
+				sandboxMode: this.#s.settingsManager.getNycodeSettings().sandbox.mode,
+				builtinTool: this.#s.toolDefinitions.get(toolCall.name)?.sourceInfo.source === "builtin",
+				nested: parentToolCallId !== undefined,
+			}),
+		);
 		const loopNote =
 			parentToolCallId === undefined && this.#s.experimental("loopGuard")
 				? this.#s.toolLoopGuard.record(toolCall.name, args)

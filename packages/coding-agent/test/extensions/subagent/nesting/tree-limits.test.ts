@@ -22,7 +22,12 @@ import {
 import { subagentParams } from "../../../../src/extensions/subagent/core/params.ts";
 import { watchRun } from "../../../../src/extensions/subagent/nesting/limits.ts";
 import type { AgentConfig } from "../../../../src/extensions/subagent/registry/agents.ts";
-import { resolveSpawn, setRoutingSession } from "../../../../src/extensions/subagent/routing/apply.ts";
+import {
+	clampToSpawnLimits,
+	resolveSpawn,
+	setRoutingSession,
+} from "../../../../src/extensions/subagent/routing/apply.ts";
+import { ALLOWED_TOOLS_ENV } from "../../../../src/extensions/subagent/routing/capabilities.ts";
 import { registerSurfaceGuard } from "../../../../src/extensions/tool-guards/surface-guard.ts";
 
 const dirs: string[] = [];
@@ -117,6 +122,24 @@ describe("tool ceiling", () => {
 		const flagged = resolveSpawn(agent, undefined, brief, env);
 		expect(flagged.env[TOOL_CEILING_ENV]).toBe("read,write,bash");
 		expect(JSON.parse(flagged.env[EDIT_SURFACES_ENV] ?? "[]")).toEqual(["src/a/**", "docs/x.md"]);
+	});
+
+	// L5-01
+	it("clampToSpawnLimits cuts memory-added tools to the parent allowlist and tool ceiling", () => {
+		const agent: AgentConfig = {
+			name: "w",
+			description: "",
+			systemPrompt: "",
+			source: "user",
+			filePath: "/w.md",
+			tools: ["read", "grep", "write", "edit"],
+		};
+		expect(
+			clampToSpawnLimits(agent, { [ALLOWED_TOOLS_ENV]: JSON.stringify(["read", "grep", "subagent"]) }).tools,
+		).toEqual(["read", "grep"]);
+		expect(
+			clampToSpawnLimits({ ...agent, tools: ["read", "write"] }, { [TOOL_CEILING_ENV]: "read,bash" }).tools,
+		).toEqual(["read"]);
 	});
 });
 

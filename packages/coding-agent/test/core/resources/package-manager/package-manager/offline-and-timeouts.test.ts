@@ -126,41 +126,6 @@ describe("DefaultPackageManager", () => {
 			expect(runCommandSpy).not.toHaveBeenCalled();
 		});
 
-		it("should migrate legacy user npm installs into the managed npm root during update", async () => {
-			const legacyRoot = join(tempDir, "legacy-global", "node_modules");
-			const legacyPath = join(legacyRoot, "legacy-pkg");
-			const managedPath = join(agentDir, "npm", "node_modules", "legacy-pkg");
-			mkdirSync(legacyPath, { recursive: true });
-			writeFileSync(join(legacyPath, "package.json"), JSON.stringify({ name: "legacy-pkg", version: "1.0.0" }));
-			settingsManager.setPackages(["npm:legacy-pkg"]);
-
-			vi.spyOn(npmOps, "getGlobalNpmRoot").mockReturnValue(legacyRoot);
-			const runCommandCaptureSpy = vi.spyOn(commandOps, "runCommandCapture").mockResolvedValue('"1.0.0"');
-			const runCommandSpy = vi.spyOn(commandOps, "runCommand").mockImplementation(async (command, args) => {
-				expect(command).toBe("npm");
-				expect(args).toEqual([
-					"install",
-					"legacy-pkg@latest",
-					"--prefix",
-					realpathSync(join(agentDir, "npm")),
-					"--legacy-peer-deps",
-					"--no-audit",
-					"--no-fund",
-					"--ignore-scripts",
-				]);
-				mkdirSync(managedPath, { recursive: true });
-				writeFileSync(join(managedPath, "package.json"), JSON.stringify({ name: "legacy-pkg", version: "1.0.0" }));
-			});
-
-			expect(packageManager.getInstalledPath("npm:legacy-pkg", "user")).toBe(legacyPath);
-
-			await packageManager.update("npm:legacy-pkg");
-
-			expect(runCommandCaptureSpy).not.toHaveBeenCalled();
-			expect(runCommandSpy).toHaveBeenCalledTimes(1);
-			expect(packageManager.getInstalledPath("npm:legacy-pkg", "user")).toBe(managedPath);
-		});
-
 		it("should batch npm updates per scope and run git updates in parallel while skipping pinned npm and current packages", async () => {
 			const userOldPath = join(agentDir, "npm", "node_modules", "user-old");
 			const userCurrentPath = join(agentDir, "npm", "node_modules", "user-current");

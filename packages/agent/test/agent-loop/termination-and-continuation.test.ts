@@ -437,3 +437,80 @@ describe("default stream function compatibility", () => {
 		}
 	});
 });
+
+// Before the rejection handler, a throwing hook left these streams open forever and its rejection unhandled.
+describe("agentLoop streams when a hook breaks its no-throw contract", () => {
+	const unexpectedStreamCall = () => {
+		throw new Error("Unexpected stream call");
+	};
+
+	it("ends the stream with an error message and agent_end", { timeout: 5_000 }, async () => {
+		const context: AgentContext = { messages: [], tools: [] };
+		const config: AgentLoopConfig = {
+			model: createModel(),
+			convertToLlm: () => {
+				throw new Error("convert failed");
+			},
+		};
+
+		const stream = agentLoop([createUserMessage("Hello")], context, config, undefined, unexpectedStreamCall);
+		const events: AgentEvent[] = [];
+		for await (const event of stream) events.push(event);
+
+		expect(events.map((event) => event.type)).toEqual([
+			"agent_start",
+			"turn_start",
+			"message_start",
+			"message_end",
+			"message_start",
+			"message_end",
+			"turn_end",
+			"agent_end",
+		]);
+		const messages = await stream.result();
+		expect(messages).toHaveLength(1);
+		expect(messages[0]).toMatchObject({
+			role: "assistant",
+			stopReason: "error",
+			errorMessage: "convert failed",
+			model: "mock",
+		});
+	});
+
+	it("ends a continued run as aborted when the caller aborted before the hook threw", { timeout: 5_000 }, async () => {
+		const controller = new AbortController();
+		const context: AgentContext = { messages: [createUserMessage("Hello")], tools: [] };
+		const config: AgentLoopConfig = {
+			model: createModel(),
+			convertToLlm: identityConverter,
+			transformContext: async () => {
+				controller.abort();
+				throw new Error("transform failed");
+			},
+		};
+
+		const stream = agentLoopContinue(context, config, controller.signal, unexpectedStreamCall);
+		const events: AgentEvent[] = [];
+		for await (const event of stream) events.push(event);
+
+		expect(events.at(-1)?.type).toBe("agent_end");
+		const [message] = await stream.result();
+		expect(message).toMatchObject({ role: "assistant", stopReason: "aborted", errorMessage: "transform failed" });
+	});
+
+	it("reports a stream function that throws a value that is not an Error", { timeout: 5_000 }, async () => {
+		const context: AgentContext = { messages: [], tools: [] };
+		const config: AgentLoopConfig = { model: createModel(), convertToLlm: identityConverter };
+		const throwString = () => {
+			throw "provider down";
+		};
+
+		const stream = agentLoop([createUserMessage("Hello")], context, config, undefined, throwString);
+		for await (const _event of stream) {
+			// drain
+		}
+
+		const [message] = await stream.result();
+		expect(message).toMatchObject({ role: "assistant", stopReason: "error", errorMessage: "provider down" });
+	});
+});

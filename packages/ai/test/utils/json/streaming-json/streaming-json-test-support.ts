@@ -271,7 +271,7 @@ export function read32(text: string): number {
 	return Math.abs(hash) + 1;
 }
 
-/** Asserts `value` is plain, finite JSON data: what consumers such as Durable's strict JSON copy accept. */
+/** Asserts `value` is plain, finite JSON data: what a strict JSON copy accepts. */
 export function expectJson(value: JsonValue | undefined, label: string): void {
 	if (value === undefined || value === null || typeof value === "string" || typeof value === "boolean") return;
 	if (typeof value === "number") {

@@ -4,17 +4,26 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { resolveNycodeSettings } from "../../../../src/core/settings/settings-nycode.ts";
-import { type BashOperations, createBashTool } from "../../../../src/core/tools/shell/bash.ts";
+import {
+	type BashOperations,
+	createBashTool,
+	createBashToolDefinition,
+} from "../../../../src/core/tools/shell/bash.ts";
 import {
 	applyBashTimeout,
+	BACKGROUND_MIN_TIMEOUT_S,
 	DEFAULT_TIMEOUT_S,
 	decideTimeout,
+	keepsRunningOnTimeout,
 	MAX_TIMEOUT_S,
+	NOT_MOVED_TO_BACKGROUND,
 	withTimeoutHint,
 	wrapForBackground,
 } from "../../../../src/core/tools/shell/bash-timeout.ts";
+import { createPowerShellToolDefinition } from "../../../../src/core/tools/shell/powershell.ts";
+import { backgroundShellAdopt } from "../../../../src/extensions/_shared/seams/background-shell.ts";
 
 describe("decideTimeout", () => {
 	it.each([undefined, 0, -5, Number.NaN, Number.POSITIVE_INFINITY])("%s becomes the default", (v) => {
@@ -83,25 +92,93 @@ describe("bash tool timeout policy", () => {
 
 describe("withTimeoutHint", () => {
 	const timedOut = [{ type: "text" as const, text: "out\n\nCommand timed out after 5 seconds" }];
-
-	it("appends the hint as its own last text block on a bash timeout error", () => {
-		const out = withTimeoutHint("bash", true, timedOut);
+	/** The hint block appended to a bash timeout, after checking it is the last, separate text block. */
+	const hintOf = (canBackground: boolean): string => {
+		const out = withTimeoutHint("bash", true, timedOut, () => canBackground);
 		expect(out).toHaveLength(2);
 		expect(out[0]).toBe(timedOut[0]);
 		const hint = out[1] as { type: string; text: string };
 		expect(hint.type).toBe("text");
-		expect(hint.text).toMatch(new RegExp(`${MAX_TIMEOUT_S} s`));
-		expect(hint.text).toMatch(/nohup/);
-		expect(hint.text).toMatch(/while kill -0 \S+ 2>\/dev\/null; do sleep \d+; done/);
-		expect(hint.text).not.toMatch(/\bpoll\b/);
+		return hint.text;
+	};
+
+	it("appends the nohup hint as its own last text block where no background run can start", () => {
+		const text = hintOf(false);
+		expect(text).toMatch(new RegExp(`${MAX_TIMEOUT_S} s`));
+		expect(text).toMatch(/nohup/);
+		expect(text).toMatch(/while kill -0 \S+ 2>\/dev\/null; do sleep \d+; done/);
+		expect(text).not.toMatch(/\bpoll\b/);
+	});
+
+	// The main session refuses the `while kill -0` loop (bash-main-guard), so there the hint names the background run.
+	it("points to run_in_background, with no waiting loop, where a background run can start", () => {
+		const text = hintOf(true);
+		expect(text).toMatch(/run_in_background: true/);
+		expect(text).toMatch(/notified when it finishes/);
+		expect(text).not.toMatch(/nohup|kill -0|while /);
 	});
 
 	it.each([
 		["another tool", "read", true, timedOut],
 		["a non-error result", "bash", false, timedOut],
 		["another bash error", "bash", true, [{ type: "text" as const, text: "exit 1" }]],
-	])("leaves %s untouched", (_n, tool, isError, content) => {
-		expect(withTimeoutHint(tool, isError, content)).toBe(content);
+	])("leaves %s untouched without asking whether a background run can start", (_n, tool, isError, content) => {
+		const canBackground = vi.fn(() => true);
+		expect(withTimeoutHint(tool, isError, content, canBackground)).toBe(content);
+		expect(canBackground).not.toHaveBeenCalled();
+	});
+
+	// The cause of a failed adoption (a full run registry) would refuse a run_in_background retry the same way, and the
+	// main session refuses the nohup recipe's wait: the message already says why.
+	it("adds no hint when the command could not move to the background", () => {
+		const content = [
+			{
+				type: "text" as const,
+				text: `Command timed out after 120 seconds. ${NOT_MOVED_TO_BACKGROUND}: limite de 8 runs vivos atingido`,
+			},
+		];
+		const canBackground = vi.fn(() => true);
+		expect(withTimeoutHint("bash", true, content, canBackground)).toBe(content);
+		expect(canBackground).not.toHaveBeenCalled();
+	});
+
+	it("finds the timeout in any text block of the result", () => {
+		const content = [
+			{ type: "text" as const, text: "partial output" },
+			{ type: "text" as const, text: "Command timed out after 5 seconds" },
+		];
+		const out = withTimeoutHint("bash", true, content, () => false);
+		expect(out).toHaveLength(3);
+		expect((out[2] as { text: string }).text).toMatch(/^\[bash-timeout\] Timeouts are capped/);
+	});
+});
+
+describe("keepsRunningOnTimeout", () => {
+	it("keeps a command running from a timeout of 120 s up", () => {
+		expect(BACKGROUND_MIN_TIMEOUT_S).toBe(120);
+		expect(keepsRunningOnTimeout("make", BACKGROUND_MIN_TIMEOUT_S)).toBe(true);
+		expect(keepsRunningOnTimeout("make", MAX_TIMEOUT_S)).toBe(true);
+	});
+
+	// `&&` and `&>` are no background list, and only a leading `sleep` is a plain wait.
+	it.each([
+		["a chained build", "make && make test"],
+		["a redirect of both streams", "make &>build.log"],
+		["a build with a short pause after it", "make && sleep 5"],
+	])("keeps %s running", (_n, command) => {
+		expect(keepsRunningOnTimeout(command, DEFAULT_TIMEOUT_S)).toBe(true);
+	});
+
+	it.each([
+		["a probe just under the threshold", "make", BACKGROUND_MIN_TIMEOUT_S - 1],
+		["a 60 s probe", "npm run dev", 60],
+		["an empty command", "  ", DEFAULT_TIMEOUT_S],
+		["a command already in the background", "srv &", DEFAULT_TIMEOUT_S],
+		["a command already in the background, with blanks after the &", "srv & ", DEFAULT_TIMEOUT_S],
+		["a plain wait", "sleep 300; echo done", DEFAULT_TIMEOUT_S],
+		["a plain wait after leading blanks", "  sleep 300; echo done", DEFAULT_TIMEOUT_S],
+	])("stops %s at its timeout", (_n, command, seconds) => {
+		expect(keepsRunningOnTimeout(command, seconds)).toBe(false);
 	});
 });
 
@@ -163,33 +240,134 @@ describe("background mode", () => {
 	});
 
 	it("applyBashTimeout leaves the command alone when background mode is off", () => {
-		expect(applyBashTimeout("ls", 30, "c", false)).toEqual({ command: "ls", timeout: 30 });
+		expect(applyBashTimeout("ls", 300, "c", false)).toEqual({ command: "ls", timeout: 300 });
 	});
 
-	it("applyBashTimeout wraps, adds 60 s and skips a trailing & or a leading sleep when on", () => {
-		const a = applyBashTimeout("make all", 30, "call:1/x", true);
+	it("applyBashTimeout wraps from 120 s, adds 60 s and skips a probe, a trailing & or a leading sleep when on", () => {
+		const a = applyBashTimeout("make all", 300, "call:1/x", true);
 		expect(a.command).toMatch(/make all/);
 		expect(a.command).toMatch(/nycode-bg\/call_1_x\.log/);
-		expect(a.timeout).toBe(90);
+		expect(a.timeout).toBe(360);
+		expect(applyBashTimeout("make", BACKGROUND_MIN_TIMEOUT_S, "c", true).timeout).toBe(BACKGROUND_MIN_TIMEOUT_S + 60);
+		expect(applyBashTimeout("make", 60, "c", true)).toEqual({ command: "make", timeout: 60 });
+		// A default below the threshold (tools.timeouts.bash) is a probe too.
+		expect(applyBashTimeout("make", undefined, "c", true, 60)).toEqual({ command: "make", timeout: 60 });
 		expect(applyBashTimeout("srv &", undefined, "c", true).command).toBe("srv &");
 		expect(applyBashTimeout("sleep 5; echo", undefined, "c", true).command).toBe("sleep 5; echo");
 		expect(applyBashTimeout("  ", undefined, "c", true).command).toBe("  ");
 		expect(applyBashTimeout("make", undefined, "c", true).timeout).toBe(DEFAULT_TIMEOUT_S + 60);
 	});
 
-	it("the bash tool wraps the command when created with backgroundOnTimeout", async () => {
-		const { tool, seen } = fakeTool({ backgroundOnTimeout: true });
-		await tool.execute("c:5", { command: "make", timeout: 30 });
-		expect(seen.command).toMatch(/__nycodebg_p/);
-		expect(seen.timeout).toBe(90);
+	it("applyBashTimeout stops at the timeout under CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1", () => {
+		vi.stubEnv("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "1");
+		expect(applyBashTimeout("make", 300, "c", true)).toEqual({ command: "make", timeout: 300 });
 	});
 
-	it("reads the flag from the Nycode settings resolver (env NYCODE_BASH_TIMEOUT_BG > settings > off)", () => {
+	it("the bash tool without a session context wraps a command whose timeout is 120 s or more", async () => {
+		const { tool, seen } = fakeTool({ backgroundOnTimeout: true });
+		await tool.execute("c:5", { command: "make", timeout: 300 });
+		expect(seen.command).toMatch(/__nycodebg_p/);
+		expect(seen.timeout).toBe(360);
+		await tool.execute("c:6", { command: "make", timeout: 30 });
+		expect(seen).toEqual({ command: "make", timeout: 30 });
+	});
+
+	it("reads the flag from the Nycode settings resolver (env NYCODE_BASH_TIMEOUT_BG > settings > on)", () => {
 		const flag = (settings: Parameters<typeof resolveNycodeSettings>[0], env: Record<string, string>) =>
 			resolveNycodeSettings(settings, env).tools.bash.backgroundOnTimeout;
-		expect(flag({}, {})).toBe(false);
-		expect(flag({ tools: { bash: { backgroundOnTimeout: true } } }, {})).toBe(true);
-		expect(flag({ tools: { bash: { backgroundOnTimeout: true } } }, { NYCODE_BASH_TIMEOUT_BG: "0" })).toBe(false);
-		expect(flag({}, { NYCODE_BASH_TIMEOUT_BG: "1" })).toBe(true);
+		expect(flag({}, {})).toBe(true);
+		expect(flag({ tools: { bash: { backgroundOnTimeout: false } } }, {})).toBe(false);
+		expect(flag({ tools: { bash: { backgroundOnTimeout: false } } }, { NYCODE_BASH_TIMEOUT_BG: "1" })).toBe(true);
+		expect(flag({}, { NYCODE_BASH_TIMEOUT_BG: "0" })).toBe(false);
+	});
+});
+
+/** What the shell tool hands its operations in a session: whether a timeout may move the command to the run registry. */
+describe("background on timeout in a session", () => {
+	afterEach(() => backgroundShellAdopt.set(undefined));
+	const sessionCtx = (hasUI: boolean) =>
+		({
+			hasUI,
+			cwd: tmpdir(),
+			sessionManager: { getSessionId: () => "s1", getSessionFile: () => undefined },
+		}) as never;
+	const adoptIntoRegistry = () => ({ id: "r1", logPath: join(tmpdir(), "r1.log") });
+	const recordingOps = (seen: {
+		command?: string;
+		timeout?: number | undefined;
+		adopts?: boolean;
+	}): BashOperations => ({
+		exec: async (command, _cwd, { timeout, onTimeoutAdopt }) => {
+			seen.command = command;
+			seen.timeout = timeout;
+			seen.adopts = onTimeoutAdopt !== undefined;
+			return { exitCode: 0 };
+		},
+	});
+	async function handed(params: { command: string; timeout?: number }, ctx: unknown, on = true) {
+		const seen: { command?: string; timeout?: number | undefined; adopts?: boolean } = {};
+		const tool = createBashToolDefinition(tmpdir(), { backgroundOnTimeout: on, operations: recordingOps(seen) });
+		await tool.execute("m1", params, undefined, undefined, ctx as never);
+		return seen;
+	}
+
+	it("a session with a UI and the run extension adopts a command whose timeout is 120 s or more", async () => {
+		backgroundShellAdopt.set(adoptIntoRegistry);
+		expect(await handed({ command: "make", timeout: 300 }, sessionCtx(true))).toEqual({
+			command: "make",
+			timeout: 300,
+			adopts: true,
+		});
+		expect((await handed({ command: "make" }, sessionCtx(true))).adopts).toBe(true);
+		expect((await handed({ command: "make", timeout: 120 }, sessionCtx(true))).adopts).toBe(true);
+	});
+
+	it.each([
+		["a probe timeout (60 s)", { command: "make", timeout: 60 }, true, true],
+		["a session without a UI (-p, subagents)", { command: "make", timeout: 300 }, false, true],
+		["a session without the run extension", { command: "make", timeout: 300 }, true, false],
+		["a command already in the background", { command: "srv &", timeout: 300 }, true, true],
+	])("stops %s at its timeout, command untouched", async (_n, params, hasUI, runLoaded) => {
+		if (runLoaded) backgroundShellAdopt.set(adoptIntoRegistry);
+		expect(await handed(params, sessionCtx(hasUI))).toEqual({ ...params, adopts: false });
+	});
+
+	it("stops it when background tasks are off (CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1) or the setting is off", async () => {
+		backgroundShellAdopt.set(adoptIntoRegistry);
+		expect((await handed({ command: "make", timeout: 300 }, sessionCtx(true), false)).adopts).toBe(false);
+		vi.stubEnv("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "1");
+		expect(await handed({ command: "make", timeout: 300 }, sessionCtx(true))).toEqual({
+			command: "make",
+			timeout: 300,
+			adopts: false,
+		});
+	});
+
+	// The floor applies to the timeout the call gets, also when it is the configured default (tools.timeouts.bash).
+	it("stops a command at a configured default under 120 s instead of adopting it", async () => {
+		backgroundShellAdopt.set(adoptIntoRegistry);
+		const seen: { command?: string; timeout?: number | undefined; adopts?: boolean } = {};
+		const tool = createBashToolDefinition(tmpdir(), {
+			backgroundOnTimeout: true,
+			defaultTimeoutMs: 60_000,
+			operations: recordingOps(seen),
+		});
+		await tool.execute("m1", { command: "make" }, undefined, undefined, sessionCtx(true));
+		expect(seen).toEqual({ command: "make", timeout: 60, adopts: false });
+	});
+
+	it("without a context (a direct caller) the shell trap keeps the command running instead", async () => {
+		const bash = await handed({ command: "make", timeout: 300 }, undefined);
+		expect(bash.adopts).toBe(false);
+		expect(bash.command).toMatch(/__nycodebg_p/);
+		expect(bash.timeout).toBe(360);
+	});
+
+	it("powershell, built as the session builds it (no backgroundOnTimeout option), stops at its timeout", async () => {
+		backgroundShellAdopt.set(adoptIntoRegistry);
+		const seen: { command?: string; timeout?: number | undefined; adopts?: boolean } = {};
+		const tool = createPowerShellToolDefinition(tmpdir(), { operations: recordingOps(seen) });
+		await tool.execute("p1", { command: "Get-Process", timeout: 300 }, undefined, undefined, sessionCtx(true));
+		expect(seen).toEqual({ command: "Get-Process", timeout: 300, adopts: false });
 	});
 });

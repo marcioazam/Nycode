@@ -52,7 +52,7 @@ export const NON_RETRYABLE_FATAL_ERROR_PATTERN = buildProviderErrorPattern([
 	"invalid_function_parameters",
 ]);
 
-export const WEBSOCKET_MESSAGE_TOO_LARGE_PATTERN = buildProviderErrorPattern([
+const WEBSOCKET_MESSAGE_TOO_LARGE_PATTERN = buildProviderErrorPattern([
 	"WebsocketMessageTooLarge",
 	"websocket_message_too_large",
 	"message.?too.?(?:big|large)",

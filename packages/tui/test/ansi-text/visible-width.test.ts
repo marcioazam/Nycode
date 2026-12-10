@@ -1,4 +1,5 @@
 import assert from "node:assert";
+import { performance } from "node:perf_hooks";
 import { describe, it } from "node:test";
 import fc from "fast-check";
 import {
@@ -51,6 +52,24 @@ describe("visibleWidth", () => {
 		assert.strictEqual(visibleWidth("\x1b[?25l\x1b[2 qhi\x1b[?25h"), 2);
 		assert.strictEqual(visibleWidth("\x1b[1A日本\x1b[s"), 4);
 		assert.strictEqual(stripTerminalSequences("\x1b[1Ahello\x1b[s"), "hello");
+	});
+
+	it("measures a cluster with repeated VS16 marks without backtracking", () => {
+		const input = `${"\uFE0F".repeat(25)}\u{1F3FB}`;
+		const start = performance.now();
+		const width = visibleWidth(input);
+		const elapsed = performance.now() - start;
+		assert.strictEqual(width, 2);
+		assert.ok(elapsed < 250, `visibleWidth took ${elapsed.toFixed(1)}ms`);
+	});
+
+	it("measures a cluster with repeated Myanmar spacing marks without backtracking", () => {
+		const input = `${"\u1031".repeat(26)}\u{1F3FB}`;
+		const start = performance.now();
+		const width = visibleWidth(input);
+		const elapsed = performance.now() - start;
+		assert.strictEqual(width, 2);
+		assert.ok(elapsed < 250, `visibleWidth took ${elapsed.toFixed(1)}ms`);
 	});
 });
 

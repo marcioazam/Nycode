@@ -163,12 +163,6 @@ const RetrySettingsSchema = Type.Object({
 		}),
 	),
 	provider: Type.Optional(ProviderRetrySettingsSchema),
-	maxDelayMs: Type.Optional(
-		Type.Number({
-			description: "Legacy retry delay setting. Use provider.maxRetryDelayMs instead.",
-			deprecated: true,
-		}),
-	),
 });
 
 const TerminalSettingsSchema = Type.Object({
@@ -339,21 +333,6 @@ const PackageSourceSchema = Type.Union(
 	},
 );
 
-const StringArraySchema = Type.Array(Type.String());
-const SkillsInputSchema = Type.Union(
-	[
-		StringArraySchema,
-		Type.Object(
-			{
-				enableSkillCommands: Type.Optional(Type.Boolean()),
-				customDirectories: Type.Optional(StringArraySchema),
-			},
-			{ deprecated: true },
-		),
-	],
-	{ description: "Local skill file paths or directories." },
-);
-
 export const SettingsSchema = Type.Object(
 	{
 		$schema: Type.Optional(Type.String({ description: "JSON Schema reference." })),
@@ -466,7 +445,7 @@ export const SettingsSchema = Type.Object(
 				description: "Stable installation UUID, generated when authentication first needs it. Global only.",
 			}),
 		),
-		skills: Type.Optional(SkillsInputSchema),
+		skills: Type.Optional(Type.Array(Type.String(), { description: "Local skill file paths or directories." })),
 		prompts: Type.Optional(
 			Type.Array(Type.String(), { description: "Local prompt template file paths or directories." }),
 		),
@@ -610,15 +589,6 @@ export const SettingsSchema = Type.Object(
 		),
 		// nycode: K4 harness and permissions keys live in settings-nycode-schema.ts, composed here by one line
 		...NycodeSettingsProperties,
-		queueMode: Type.Optional(
-			Type.Union([Type.Literal("all"), Type.Literal("one-at-a-time")], {
-				description: "Legacy setting migrated to steeringMode.",
-				deprecated: true,
-			}),
-		),
-		websockets: Type.Optional(
-			Type.Boolean({ description: "Legacy setting migrated to transport.", deprecated: true }),
-		),
 		showCacheMissNotices: Type.Optional(
 			Type.Boolean({
 				description: "Legacy setting migrated to notices.",
@@ -635,8 +605,6 @@ export interface CompactionModelOverride extends Static<typeof CompactionModelOv
 export interface MicrocompactSettings extends Static<typeof MicrocompactSettingsSchema> {}
 export interface ContextManagementSettings extends Static<typeof ContextManagementSettingsSchema> {}
 export interface CompactionSettings extends Static<typeof CompactionSettingsSchema> {}
-export interface RetrySettings extends Omit<Static<typeof RetrySettingsSchema>, "maxDelayMs"> {}
-export interface ImageSettings extends Static<typeof ImageSettingsSchema> {}
 export interface ThinkingBudgetsSettings extends Static<typeof ThinkingBudgetsSettingsSchema> {}
 export type MermaidRenderingMode = NonNullable<Static<typeof MarkdownSettingsSchema>["mermaid"]>;
 export interface WarningSettings extends Static<typeof WarningSettingsSchema> {}
@@ -650,8 +618,4 @@ export type PackageSource = Static<typeof PackageSourceSchema>;
 export type FullscreenExitOutput = NonNullable<SettingsInput["fullscreenExitOutput"]>;
 export type TuiMode = NonNullable<SettingsInput["tuiMode"]>;
 export type CacheWarmingMode = NonNullable<SettingsInput["cacheWarming"]>;
-export interface Settings
-	extends Omit<SettingsInput, "queueMode" | "retry" | "showCacheMissNotices" | "skills" | "websockets"> {
-	retry?: RetrySettings;
-	skills?: string[];
-}
+export interface Settings extends Omit<SettingsInput, "showCacheMissNotices"> {}

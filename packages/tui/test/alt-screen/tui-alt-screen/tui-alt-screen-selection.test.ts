@@ -348,6 +348,53 @@ describe("TuiAltScreen", () => {
 		tui.stop();
 	});
 
+	it("measures word-selection click intervals on the monotonic clock", async () => {
+		const copied: string[] = [];
+		const terminal = new RecordingTerminal(20, 2);
+		const tui = new TuiAltScreen(terminal, undefined, undefined, {
+			copySelection: async (text) => {
+				copied.push(text);
+				return true;
+			},
+		});
+		tui.addChild(new Text("zero alpha beta", 0, 0));
+		const previousNow = Object.getOwnPropertyDescriptor(performance, "now");
+		const realDateNow = Date.now;
+		let monotonicNow = 100;
+
+		try {
+			tui.start();
+			await terminal.waitForRender();
+			Object.defineProperty(performance, "now", { value: () => monotonicNow, configurable: true });
+			Date.now = () => 1_000_000;
+
+			terminal.sendInput("\x1b[<0;6;1M");
+			terminal.sendInput("\x1b[<0;6;1m");
+			monotonicNow += 501;
+			terminal.sendInput("\x1b[<0;6;1M");
+			terminal.sendInput("\x1b[<0;6;1m");
+			await terminal.waitForRender();
+			assert.strictEqual(tui.hasActiveSelection(), false);
+			assert.deepStrictEqual(copied, []);
+
+			monotonicNow += 500;
+			terminal.sendInput("\x1b[<0;6;1M");
+			terminal.sendInput("\x1b[<0;6;1m");
+			await terminal.waitForRender();
+			assert.strictEqual(tui.hasActiveSelection(), true);
+			assert.deepStrictEqual(copied, ["alpha"]);
+		} finally {
+			if (previousNow) {
+				Object.defineProperty(performance, "now", previousNow);
+			} else {
+				Reflect.deleteProperty(performance, "now");
+			}
+			Date.now = realDateNow;
+			tui.stop();
+		}
+		assert.deepStrictEqual(Object.getOwnPropertyDescriptor(performance, "now"), previousNow);
+	});
+
 	it("does not repaint idle or zero-width selections on focus loss", async () => {
 		const terminal = new RecordingTerminal(20, 4);
 		const tui = new TuiAltScreen(terminal);

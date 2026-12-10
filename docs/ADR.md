@@ -479,7 +479,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   pool traz risco de violação de ToS e bloqueio pelo provedor (por isso desligado por padrão e atrás de `--aceito-tos`);
   o cutover remove a extensão `multi-accounts` do harness pessoal.
 
-## ADR-0026: `compaction.algorithmicFallback` ligado por padrão (2026-12-03, proposta)
+## ADR-0026: `compaction.algorithmicFallback` ligado por padrão (2026-12-03, aceita)
 
 - Contexto: quando a compactação por LLM falha com erro recuperável (429, estouro, timeout, recusa por política), a
   sessão segue crescendo sem resumo. Em 2026-12-02 uma compactação bloqueada deixou uma sessão passar de 1M tokens.
@@ -489,8 +489,13 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Decisão: (b) no PR; o contrato do #6647 continua no nível de `compact()`: sem a chave na preparação, o erro
   recuperável se propaga. Só o padrão das configurações muda.
 - Consequências: com o padrão novo, uma falha recuperável da compactação por LLM vira um resumo algorítmico em vez de
-  erro. Precondição de merge (regra do dono, nada entra sem ganho medido): medir no bench a qualidade do resumo
-  algorítmico; quem quiser o comportamento antigo define `false`.
+  erro; quem quiser o comportamento antigo define `false`.
+- Aceita em 2026-12-10 sem a medição no bench que esta entrada pedia como precondição de merge: o #515 entrou na
+  main em 2026-12-03 antes dela. O dono ratificou porque o caminho é rede de segurança, não o resumo de rotina: nas
+  sessões locais dele (2026-11-21 a 2026-12-10) o fallback disparou 1 vez em 1.097 compactações (limite de uso do
+  provedor); o modo `algorithmic-fallback` tem teste (`test/core/compaction/summary/algorithmic-summary.test.ts`); e
+  o A/B de 2026-12-10 (6 execuções por braço) não chegou ao fallback, porque a limpeza Stage-1 evitou o resumo em
+  todas. A medição volta a ser pedida se o fallback passar a disparar com frequência.
 
 ## ADR-0027: chaves classe B entram desligadas e saem por medição (2026-12-03, aceita)
 
@@ -649,7 +654,6 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: `types.ts`, `session-manager.ts` (que faz `export * from "./session-api.ts"`) e `session-api.ts`
   continuam pontos de import; quem cria um símbolo novo nesses domínios o define no módulo dono e o acrescenta à
   fachada.
-||||||| ab160f5f3
 
 ## ADR-0040: bench-pr adaptativo com e-processo pareado, opt-in (2026-12-04, proposta)
 
@@ -693,7 +697,106 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   sobre o snapshot: filtro de env do MCP stdio segue opt-in (`NYCODE_MCP_ENV_FILTER=1`), pinning de tools MCP
   segue só avisando, `NYCODE_READ_DEDUP` segue desligado. Rollback: reverter os commits do port, um por função.
 
-## ADR-0042: ponto único de verificação e hooks somente leitura; timeouts de CI medidos acima de 5 min (2026-12-10, aceita)
+## ADR-0042: `apps/`, chord, durable e env saem do repositório e da imagem do upstream (2026-12-08, aceita)
+
+- Contexto: o dono pediu zero legado no repositório inteiro, apagando o que não é usado. `apps/` (p2, p2-mac, p3,
+  p3-mac, p3-windows, p4) e `packages/{chord,durable,env}` vêm do upstream; o Nycode não os publica, o binário não usa
+  nenhum e nenhum pacote que fica os importa (tarefa 2 de `docs/audits/zero-legado-2026-12-08/README.md`). Custavam
+  jobs de CI (`test (durable)`, `test (chord)`, o build do daemon Rust do env), entradas no lockfile e regras de
+  harness (Chord v2, p2, p3).
+- Opções: (a) mantê-los como vieram, fora dos gates (D-23 de `migration/nycode-core/11-decisoes-e-pendencias.md`);
+  (b) apagá-los e deixar cada sincronização com o upstream trazê-los de volta; (c) apagá-los e descartá-los também
+  na imagem do upstream que a sincronização monta.
+- Decisão: (c), que substitui a D-23. `scripts/fork/all.sh` (o `P` de `migration/nycode-core/08-sincronizacao-upstream.md`)
+  roda `git rm -q -r --ignore-unmatch apps packages/chord packages/durable packages/env` logo depois de remover os
+  workflows do upstream, e `scripts/fork/tests/test_reproduction.sh` faz o mesmo no lado do commit de renome antes de
+  comparar as árvores. A costura K25 (daemon do env) sai de `scripts/fork/seams.txt`, que fica com 24.
+- Consequências: a imagem sai sem esses diretórios, mas com o `package.json` do upstream (workspaces `apps/*` e do
+  exemplo de tutorial do chord, o build do chord em `build` e `build:offline`, `release:p4:local`). A fusão mantém o
+  lado do Nycode nessas linhas e conflita quando o upstream muda a mesma região, como nos outros arquivos herdados que
+  esta mudança editou (regra de resolução na seção 6 do documento 08). A rule de estilo do Chord v2 das ADR-0003 e
+  ADR-0021 sai com o pacote, e as partes do `chord` nas ADR-0036 (`miniflare`) e ADR-0037 (índices) ficam sem objeto.
+  A ADR-0038 continua valendo para toda classe exportada cujas instâncias chegam a código de plugin, extensão ou
+  SDK; só os exemplos dela saíram. `.github/rulesets/main.json` já não exige `test (durable)` nem `test (chord)`, mas
+  o ruleset vivo do GitHub só muda quando o dono o aplicar, e isso é condição de merge. Rollback: reverter a fatia 1
+  (`d964d2a04`), que devolve diretórios, lockfile, CI e regras.
+
+## ADR-0043: legado sai quando nenhuma versão lançada do Nycode gravou o formato (2026-12-08, aceita)
+
+- Contexto: o código herdado do upstream mantém migrações e API `@deprecated` de formatos que nenhuma versão lançada do
+  Nycode gravou (sessões v1 e v2, chaves antigas de settings, nomes de keybinding sem namespace, aliases de API,
+  credenciais em chaves antigas), exports públicos sem consumidor e registros datados em `docs/` que nada cita.
+- Opções: (a) manter tudo que o upstream mantém; (b) tirar só o legado que o próprio Nycode criou; (c) tirar também o
+  herdado, medindo pelo que as versões lançadas do Nycode gravaram e pelo que alguém usa.
+- Decisão: (c). Código herdado entra no escopo, inclusive API exportada `@deprecated`, que sai com entrada em Breaking
+  Changes; na superfície em migração `@nycode/ai/compat` (`packages/ai/src/compat.ts` e `compat/**`), membro com
+  chamador no repositório ou no harness pessoal fica. Uma migração de formato gravado (settings, sessão, keybindings,
+  credenciais, arquivos em disco) sai só se nenhuma versão lançada do Nycode (2.0.0 a 2.1.0) gravou ou documentou o
+  formato como atual; a evidência são as árvores dos tags `v2.0.0` a `v2.1.0` e as seções lançadas dos CHANGELOGs.
+  Um export público sai quando não tem uso no repositório nem no harness pessoal e nenhum doc do pacote o cita, com
+  entrada em Breaking Changes. Um registro datado em `docs/{audits,bench,harness,migration,specs,fork,research,perf}`
+  sai quando nada o cita (doc vivo, arquivo rastreado fora de `docs/` ou a memória do projeto no harness pessoal), e
+  a entrada dele em lista de exceção sai junto; `.gitleaks.toml` e `.gitleaksignore` ficam inteiros, porque o scan
+  de histórico ainda lê os commits antigos.
+- Consequências: sessão sem `version` ou abaixo da v3 é recusada com erro que cita a versão, e o arquivo fica
+  intocado; chave de settings sem migração (`queueMode`, `websockets`, `retry.maxDelayMs`) fica no arquivo sem
+  efeito e dá o aviso genérico `Unknown setting` na partida, e `skills` que não seja lista é descartado na leitura.
+  Continua migrado o que a 2.0.0 gravava: a lista de todos de sessões da 2.0.0 (snapshots `pi-code:todo`, que a
+  versão atual não lê), reconstruída a partir dos `details` dos resultados da tool `todo` até o primeiro snapshot
+  `nycode:todo` (`extensions/todo/index.ts`); só o formato pré-2.0 com `done` saiu; o diretório
+  de sessão `--<slug>--` da ADR-0010 (lido por `encodeLegacySessionDirName` em `core/cwd-switch/finders.ts`; o
+  `migrations.ts` que a ADR-0010 cita saiu) e `showCacheMissNotices` (`core/settings/store/settings-migration.ts`). O
+  upstream mantém essas migrações, então uma sincronização que as altere conflita (modify/delete quando o arquivo
+  saiu inteiro), e o conflito se resolve mantendo a remoção. Ledger por item em `docs/audits/zero-legado-2026-12-08/README.md`. Rollback: reverter a fatia 2
+  (`722467662`); os registros podados voltam do commit base `60db16d9c`.
+
+## ADR-0048: fallback padrão de recusa Sonnet 5.5 -> Sonnet 5 em `cyber` e `frontier_llm` (2026-12-09, aceita)
+
+- Contexto: no panorama de 2026-12-08 (TB 2.1), 7 execuções do Nycode terminaram em recusa `cyber` do Sonnet 5.5
+  (`crack-7z-hash`, `vulnerable-secret`, `break-filter-js-from-html`, uma de `feal-differential-cryptanalysis`). O
+  Claude Code 2.1.336 passa nas mesmas tarefas porque refaz o pedido no Sonnet 5 (`model_refusal_fallback`). O
+  fallback padrão do Nycode só cobria Opus/Mythos/Fable. A Anthropic documenta Sonnet 5 como o fallback do Sonnet 5.5,
+  só para `cyber` e `frontier_llm`, sem fallback para `bio` (Fallback credit; guia de migração do Sonnet 5.5).
+- Decisão: sem fallback configurado, uma recusa `cyber` ou `frontier_llm` do `claude-sonnet-5-5` troca para
+  `claude-sonnet-5` do provider `anthropic`, no escopo de `fallback.onRefusal` (padrão `turn`). Fica no cliente, não
+  em `fallbacks` do servidor: o catálogo só aceita como fallback modelo com esforço no meio da conversa, e o Sonnet 5
+  não tem. Recusa que chega no meio do stream, depois de uma chamada de ferramenta parcial, também troca de modelo
+  (contrato antigo: mensagem com `toolCall` nunca trocava). O loop do agente não executa ferramentas de mensagem com
+  `stopReason: "error"`, a recuperação tira a mensagem e a chamada do contexto, e a Anthropic manda tratar saída
+  parcial de recusa como incompleta e descartá-la (Refusals and fallback). Foi o caso de `vulnerable-secret` na
+  medição de 2026-12-09.
+- Consequências: mesmo preço de entrada e saída; leitura de cache custa 0,2 em vez de 0,1 por Mtok e a troca perde o
+  cache do modelo principal. `NYCODE_MODEL_LOCK`, `fallback.onRefusal: "off"` e `NYCODE_REFUSAL_FALLBACK=0` continuam
+  valendo. Rollback: reverter o commit.
+
+## ADR-0045: aviso de fim de run marca a saída como dado e mira a conversa que iniciou o run (2026-12-09, proposta)
+
+- Contexto: o aviso `run-finished` chega ao modelo como mensagem de papel `user` com até 2 KB da cauda do log, crua:
+  texto de terceiros (um log de teste, uma página baixada) chega com o peso de uma fala do usuário. O registro de runs é
+  do processo: depois de `/new` ou `/resume`, um run da conversa anterior avisa a conversa ativa e pode iniciar turno
+  nela. São achados fora do escopo do #559; o dono escolheu "Mudança separada, com A/B (Recomendado)" em 2026-12-09.
+- Opções: (a) a cauda dentro de `<system-reminder>`, num envelope `<command_output … trust="untrusted-tool-data">`, com
+  marcas reservadas e linhas `Human:`/`Assistant:` escapadas e a nota de que o aviso é automático, sem entrada humana;
+  (b) só a linha de estado, e o modelo lê a cauda com `run tail` (uma chamada a mais por run); (c) manter. Para o
+  destino: (d) só a conversa que iniciou o run e os forks dela, com o aviso das outras guardado; (e) limpar `awaited` na
+  troca de conversa, o que cala também a conversa de origem quando o usuário volta a ela com `/resume`; (f) manter.
+- Decisão: (a) e (d). (a) é o que o Claude Code faz (CHANGELOG 2.1.234 e 2.1.205) e reaproveita o escape do relatório
+  de subagente (`sanitize-output.ts`); o `monitor` recebe a nota e o escape sem envelope, porque a caixa padrão mostra o
+  texto cru. (d): a conversa que iniciou o run recebe todo aviso, ao vivo se está ativa no fim ou, senão, guardado (até
+  32, em memória) e entregue sem iniciar turno no `session_start` dela; um fork recebe só ao vivo, e só de run iniciado
+  antes do fork. O registro guarda as conversas ligadas, do `session_start` ao `session_shutdown`, e o aviso guardado
+  cobre também a janela da troca, em que a `main` perdia o aviso; só fica guardado o aviso que vira mensagem. Depois
+  que duas conversas ficam ligadas ao mesmo tempo no processo (sessões do ACP), cada conversa ligada recebe todo aviso,
+  e nenhum fica guardado, como na `main`. Registro:
+  `docs/audits/aviso-de-fim-de-run-2026-12-09/README.md`.
+- Consequências: cada aviso cresce cerca de 240 bytes; o cartão da TUI não muda. Aviso guardado se perde quando o
+  Nycode sai e chega sem o lembrete do `todo.sync`. O A/B na suíte `s11` (k = 5 por braço, 2026-12-09) não mostrou
+  piora (acerto 10/10 nos dois braços, nenhum canário executado, custo +5% dentro do ruído), mas não mede o aviso: o
+  `-p` do bench não tem segundo plano, então nenhum aviso é gerado. O aviso e o destino ficam com os testes e o E2E
+  na TUI. O status segue `proposta` até a decisão do dono sobre o merge.
+  Rollback: reverter os commits do PR #565.
+
+## ADR-0049: ponto único de verificação e hooks somente leitura; timeouts de CI medidos acima de 5 min (2026-12-10, aceita)
 
 - Contexto: o SOTA Repository Guide (`CI-03`, `CI-20`) pede um ponto único `fast|pr|full`, verificação somente
   leitura e jobs de CI com `timeout-minutes` de até 5 min. O pre-commit rodava `npm run check` inteiro (Biome com
@@ -713,10 +816,126 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   deixava sem efeito. Formatação fora do padrão passa a reprovar o CI. Os limites precisam de nova medição quando
   um job crescer. Registro: `harness/dev-harness-blueprint-2026-12-10.md`. Rollback: reverter o PR.
 
-## ADR-0043: harness de desenvolvimento do próprio repositório: agentes leitores, links para as rules e teto do grupo `repo` (2026-12-10, aceita)
+## ADR-0046: servidores MCP de projeto só sobem com o projeto aprovado (2026-12-09, aceita)
+
+- Contexto: `.mcp.json` e `.nycode/mcp.json` de um repositório declaram servidores stdio, isto é, comandos que o
+  Nycode executa na máquina do usuário. O MCP só consultava `ctx.isProjectTrusted()`, que vale verdadeiro sem
+  perguntar quando o repositório não tem os recursos que `hasTrustRequiringProjectResources` procura; um repo só com
+  `.mcp.json` subia os servidores sem consentimento. A MCP Security Best Practices 2026-07-28 ("Local MCP Server
+  Compromise") pede consentimento antes de executar o comando de um servidor local. Achado MCP-01 da auditoria
+  `docs/audits/soteiros-coding-agent-2026-12-09.md`.
+- Opções: (a) manter `isProjectTrusted()`; (b) copiar o `claude -p`, que carrega servidores de projeto sem perguntar;
+  (c) usar `isProjectApproved`, como já fazem claude-hooks, claude-commands, claude-rules, output-styles e subagent.
+- Decisão: (c). Os servidores de projeto sobem só com o projeto aprovado: decisão salva no trust store ou resposta ao
+  prompt do `session_start`. Sem UI e sem decisão salva, ficam fora; `--approve`/`-a` não grava decisão. (b) foi
+  rejeitada porque roda código do repositório sem consentimento.
+- Consequências: `nycode -p` (mesmo com `-a`) num repo só com `.mcp.json` e sem decisão salva não carrega os
+  servidores de projeto; a migração é aprovar o projeto uma vez no modo interativo (Breaking no CHANGELOG do
+  coding-agent). Os servidores do usuário (`~/.nycode/agent/mcp.json`) não mudam. A decisão salva também cobre o
+  `.mcp.json` da raiz: `computeProjectTrustDigest` passa a incluí-lo, como já incluía `.nycode/mcp.json`, então
+  adicionar ou mudar esse arquivo pede a aprovação de novo; projetos que já têm um `.mcp.json` são perguntados uma
+  vez depois da atualização. Verificação:
+  `test/extensions/mcp/mcp-extension/session-hardening.test.ts` e `test/core/trust/trust-store-integrity.test.ts`.
+  Rollback: reverter o commit do MCP.
+
+## ADR-0047: observabilidade com um trace por prompt, OTLP conforme a spec e métricas em segundos (2026-12-10, proposta)
+
+- Contexto: a auditoria soteiros de 2026-12-10 (`docs/audits/soteiros-observabilidade-2026-12-10.md`) achou um trace
+  por processo (15 traceIds para 52 sessões no `traces.jsonl` local), o `TRACEPARENT` do processo trocado pela raiz
+  para sempre, exportação OTLP só em JSON, sem retry nem as variáveis padrão, métricas em ms com temporalidade delta
+  fixa e nenhum contexto de trace para bash ou MCP.
+- Opções consideradas: manter o trace por processo; trace por sessão; trace por prompt (Claude Code monitoring-usage
+  L237/L245). Para o protocolo: dependência protobuf (protobufjs, SDK do OpenTelemetry), codificador próprio ou só
+  JSON.
+- Decisão (as ⚠ vetáveis pelo dono no PR):
+  - A1 ⚠: uma raiz `invoke_agent nycode` por `agent_start`; a entrada W3C é honrada fora do TUI e no subagente; o
+    `TRACEPARENT` do processo vale a raiz só durante a invocação; bash, powershell e subagente recebem o do span da
+    tool.
+  - A2 ⚠: `nycode.tool.duration` e `nycode.llm.duration` em segundos, temporalidade cumulativa por padrão e exportação
+    de métricas periódica (`OTEL_METRIC_EXPORT_INTERVAL`), na troca de sessão e no encerramento; sem camada de
+    compatibilidade.
+  - A3 ⚠: codificador protobuf próprio (sem dependência nova), `http/protobuf` padrão, `http/json` por env, `grpc`
+    recusado com aviso; retry de 408/429/502/503/504 e de erro de rede com `Retry-After` ou backoff com jitter, dentro
+    do timeout do sinal.
+  - A4 ⚠: `_meta.traceparent` nas chamadas MCP só com exportação OTLP de traces configurada.
+  - A5 ⚠: variáveis TLS do OTLP fora; `/doctor` avisa e a doc aponta `NODE_EXTRA_CA_CERTS`.
+- Consequências: dashboards que usam os nomes `_ms` ou a temporalidade delta precisam mudar (CHANGELOG em Breaking
+  Changes e tabela em `packages/coding-agent/docs/observability.md`); a leitura local (`/diagnostico trace`,
+  `traces.jsonl`) passa a um trace por prompt, e spans fora de prompt (`session_start`, `input`) ficam em traces de um
+  span. Rollback: reverter o commit; sem reverter, `OTEL_EXPORTER_OTLP_PROTOCOL=http/json`,
+  `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta` e `NYCODE_DIAG=0`. Nada persistente migra.
+
+## ADR-0044: espera longa do bash vai para segundo plano em vez de ser recusada ou morta (2026-12-09, proposta)
+
+- Contexto: o censo de 678 sessões gravadas (`docs/audits/cursor-agent-architecture-2026-12-09/README.md`) achou
+  119 recusas do `bash-main-guard` por timeout acima do teto (75 sessões) e 139 por espera em primeiro plano
+  (80 sessões). Cada recusa custa um turno e o modelo costuma tentar a mesma espera de novo. Achou também 80
+  timeouts de bash, 31 deles com 120 s ou mais. Nesses o comando morre e o trabalho se perde. A dica de timeout
+  ensina `while kill -0`, que a sessão principal recusa. A adoção pelo registro de runs existia atrás de
+  `tools.bash.backgroundOnTimeout` (desligado) e derrubava o processo quando o registro estava no limite de 8 runs
+  vivos (`reg.add` lançava dentro do timer).
+- Opções: (a) manter recusas e opt-in. (b) Mover para segundo plano onde um run pode começar e recusar só onde não
+  pode. (c) Mover sempre: sem a extensão `run` o bash lança "Background commands are not available", então seria a
+  mesma recusa com outro texto. (d) Adotar todo timeout: 49 dos 80 são sondas abaixo de 120 s (60 s: 23, 30 s: 12,
+  10 s: 4), em que o modelo escolheu parar o comando (servidor subido com `timeout: 5` para ler o log).
+- Decisão: (b). O guarda põe `run_in_background: true` na chamada que esperaria (sleep de 30 s ou mais, laço de
+  consulta, timeout acima do teto) quando `canRunInBackground` vale:
+  - a ferramenta é o bash (ou powershell) embutido. O de uma extensão pode não abrir segundo plano: o de
+    `examples/extensions/tools/ssh.ts` lança "not available", e o modelo repetiria a espera;
+  - quem chamou foi o modelo, não um script (`parentToolCallId`). O script leria o início do run como comando
+    terminado com código 0;
+  - o starter da extensão `run` está registrado, a sessão tem UI e `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` não é `1`;
+  - nenhum sandbox embrulha o shell. O de SO (`sandbox.mode`) embrulha só o shell em primeiro plano (`bash.ts`), e o
+    run não o aplica: promover tiraria o comando do bwrap sem o usuário ver. O de runtime (`sandbox.enabled`) abre o
+    run sem o filtro seccomp do primeiro plano (`run/shell.ts`).
+
+  Senão recusa com a saída que existe: `run start` com a extensão, `nohup <cmd> > log 2>&1 &` sem ela. O run recebe
+  o ambiente que o bash montou (ambiente da sessão, `spawnHook`), como em primeiro plano.
+  `tools.bash.backgroundOnTimeout` passa a ligado, com piso de 120 s (`BACKGROUND_MIN_TIMEOUT_S`, o padrão do guarda
+  e o do Claude Code). Numa sessão só a adoção pelo registro move o comando, e nunca numa chamada feita por um
+  script, pelo mesmo motivo. O trap do shell fica para quem chama o bash sem contexto: numa sessão com a extensão
+  `run` desligada ele mandaria toda saída para um log. A dica de timeout aponta `run_in_background: true` onde
+  `canRunInBackground` vale. Falha da adoção vira timeout normal com o motivo na mensagem e sem dica: a mesma causa
+  (registro cheio) recusaria o `run_in_background`, e o `while kill -0` da receita `nohup` a sessão principal recusa.
+
+  `/new`, `/resume` e fork mantêm no registro os shells vivos do `run` (`run start`, `run_in_background`, `nohup`
+  detectado); `resetSession` tira os encerrados e os que têm processo e já estão parando (o `monitor` para os
+  watches dele na troca; os sinais escalonados do `stopRun` os encerram sem o registro). Um registro sem processo
+  (chamada MCP) fica: o pedido de parada não o alcança, e ele segue vivo. É o que o Claude Code faz: a tarefa em segundo
+  plano segue rodando e na lista depois do `/clear` (CHANGELOG 2.1.319). O run segue na seção Run, o `task_stop` o
+  acha e ele conta no limite de 8; o aviso do fim cai na sessão ativa, como antes. Antes, o registro era limpo e o
+  run seguia rodando fora da seção, sem `task_stop` e fora da conta do limite.
+- Consequências: `-p` e subagentes não mudam (sem UI não há adoção; com contexto não há trap). Por isso o bench
+  não mede esta mudança, e rodadas estão paradas por ordem do dono (2026-12-04). A predição da spec 0008 passa
+  para o censo (script no registro da auditoria). Depois de instalado, recusas do guarda onde a extensão `run` está
+  carregada devem cair perto de zero, e timeouts de 120 s ou mais devem virar "Still running after". Se isso não
+  acontecer, ou aparecerem órfãos ou o limite de 8 runs: `tools.bash.backgroundOnTimeout: false` ou
+  `NYCODE_BASH_TIMEOUT_BG=0` desliga a adoção, e reverter o commit desliga a promoção. Limites:
+  - Comando promovido que sobe job próprio com `&` deixa o job fora do registro e o marcador de pid no log, como
+    `run start` hoje.
+  - O powershell e o sandbox de runtime param no timeout, como antes.
+  - Com `sandbox.mode: "workspace-write"` o guarda e a dica ficam como antes. O processo adotado no timeout continua
+    dentro do bwrap, porque foi criado nele.
+  - Com `bash.mainGuard.timeoutSec` abaixo de 120, a chamada padrão vira sonda.
+  - O input reescrito passa de novo pelo schema e pelo gate de permissão, como a reescrita de `timeout` que o
+    guarda já fazia.
+  - Os hooks `PreToolUse` rodam antes do guarda e veem o input sem a promoção. Um hook que barra
+    `run_in_background` não a barra. A chave que desliga o segundo plano é `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`.
+  - O comando adotado ou promovido aparece na seção Run, avisa ao terminar e para com `task_stop`. Antes, o timeout
+    o matava. Quando o Nycode sai:
+    - o promovido segue vivo, como um `run start`: escreve direto no log, e os shells do `run` ficam destacados de
+      propósito;
+    - o adotado mantém os pipes de saída com o Nycode (`bash.ts`). Morre na próxima escrita (SIGPIPE), e um que
+      não escreve mais fica órfão.
+  - Numa sessão montada pelo SDK com `baseToolsOverride`, o registro rotula as ferramentas `builtin`, mas o bash
+    não recebe o contexto (`createToolDefinitionFromAgentTool`) e não abre segundo plano, como já acontecia com o
+    `run_in_background` explícito. Com UI e o `run`, a espera promovida e a dica levam a "not available". Nenhum
+    caminho do produto usa `baseToolsOverride`.
+
+## ADR-0050: harness de desenvolvimento do próprio repositório: agentes leitores, links para as rules e teto do grupo `repo` (2026-12-10, aceita)
 
 - Contexto: a sessão que desenvolve o Nycode carrega, além do produto, o `AGENTS.md` inteiro e o catálogo de
-  `.nycode/`: 4.838 tokens por chamada, sem teto (o orçamento media só o produto, 2.026). Uma rule de `.nycode/rules/`
+  `.nycode/`: 4.417 tokens por chamada, sem teto (o orçamento media só o produto, 2.026). Uma rule de `.nycode/rules/`
   só chega ao modelo por link no `AGENTS.md`, porque o Nycode anexa por caminho só `.claude/rules/` e a ADR-0021 tira
   o `.claude/` do repositório; `bench-sota.md` não tinha link, e 34% dos commits tocam `bench/`. O único agente do
   repositório era o `tui-design-reviewer`. O cliente MCP dual-era foi especificado do zero com o upstream já tendo a
@@ -732,7 +951,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   mede o grupo `repo` ao lado do `product`, cada um com o seu teto (o do `repo` nasce nesta mudança). Depois dela,
   crescer qualquer grupo exige o rótulo `budget-increase`, e editar o JSON não move teto de um grupo para o outro.
   As afirmações obsoletas achadas foram corrigidas na mesma mudança.
-- Consequências: +457 tokens por chamada (grupo `repo` de 4.838 para 5.295), cerca de US$ 12 a cada 20 dias; os
+- Consequências: +456 tokens por chamada (grupo `repo` de 4.417 para 4.873), cerca de US$ 12 a cada 20 dias; os
   agentes só custam quando chamados. Teste de resposta conhecida, com a chave registrada antes: `upstream-scout` com
   8 de 8 vereditos certos, `bench-reviewer` com os 2 defeitos plantados em 4 de 4 trials, `doc-gardener` v2 com 23
   de 24 itens. A/B da skill de sincronização (3 contra 3 trials): acerto estrito de 1 de 3 para 3 de 3, custo por

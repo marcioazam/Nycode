@@ -125,9 +125,9 @@ trufflehog_history() {
 # p/bash does not exist in the registry (404): shell is covered by p/default, p/command-injection.
 # Pre-existing findings (13 on 2026-11-13, listed in the task record) do not block: with BASE_SHA
 # semgrep reports only findings introduced since that commit; without it the whole tree is scanned.
-# The official image, pinned by digest (semgrep 1.186.0, Docker Hub semgrep/semgrep): the PyPI
+# The official image, pinned by digest (semgrep 1.188.0, Docker Hub semgrep/semgrep): the PyPI
 # wheel pins mcp==1.29.0 and opentelemetry-api~=1.37.0, which carry open advisories.
-SEMGREP_IMAGE=${SEMGREP_IMAGE:-semgrep/semgrep:1.186.0@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1}
+SEMGREP_IMAGE=${SEMGREP_IMAGE:-semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8}
 # The repo is mounted read-only; --baseline-commit rewrites the work tree, so it scans a private copy.
 semgrep_scan() {
   command -v docker >/dev/null || {
@@ -138,7 +138,8 @@ semgrep_scan() {
   case $base in '' | 0000000000000000000000000000000000000000) ;; *)
     args=(--baseline-commit "$base")
     src=$TMP/semgrep-src
-    [ ! -d "$src" ] || rm -r "$src"
+    # shellcheck disable=SC2217 # rm reads stdin: it prompts for read-only git objects when stdin is a terminal
+    [ ! -d "$src" ] || rm -r "$src" </dev/null
     cp -a . "$src" || return 1
     # In a linked worktree .git is a file pointing outside the mount: give the copy a self-contained repo at HEAD.
     if [ -f "$src/.git" ]; then
@@ -153,12 +154,14 @@ semgrep_scan() {
   # GIT_LFS_SKIP_SMUDGE: baseline checkout must not fetch the product binaries. This runner
   # cannot reach the LFS media host, and a failed smudge makes semgrep exit 2.
   docker run --rm --volume "$src:/src:$mode" --workdir /src \
+    --user "$(id -u):$(id -g)" --env HOME=/tmp \
     --env SEMGREP_SEND_METRICS=off --env GIT_LFS_SKIP_SMUDGE=1 \
     --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0=/src \
     "$SEMGREP_IMAGE" semgrep scan --error --metrics=off --disable-version-check --quiet \
     --config p/default --config p/python --config p/typescript --config p/command-injection --config p/github-actions \
     --exclude scripts/fixtures/leak "${args[@]}" . || rc=$?
-  [ "$mode" = rw ] && rm -r "$src"
+  # shellcheck disable=SC2217 # rm reads stdin: it prompts for read-only git objects when stdin is a terminal
+  [ "$mode" = rw ] && rm -r "$src" </dev/null
   return "$rc"
 }
 
