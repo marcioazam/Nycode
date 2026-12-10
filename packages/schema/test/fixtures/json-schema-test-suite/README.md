@@ -1,6 +1,6 @@
 # JSON-Schema-Test-Suite (subset)
 
-From https://github.com/json-schema-org/JSON-Schema-Test-Suite at commit
+From <https://github.com/json-schema-org/JSON-Schema-Test-Suite> at commit
 `245a45abc90190c0bff04d97e6d2b541b4bb9f12` (2026-11-03), the head of its `legacy` branch, unmodified, under its MIT
 license (`LICENSE`). It is the last commit with this layout: `main` has since moved to a unified one
 (`validation/tests/`, with per-test-case `compatibility` and `externalSchemas`), which `test/suite.ts` does not read.

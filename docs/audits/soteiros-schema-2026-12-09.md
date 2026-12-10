@@ -72,7 +72,7 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`, sal
 - Limites que ficam no D16:
   - um `multipleOf` fracionário com quociente acima de 2^53 segue dando falso positivo: `1e20` passa com `multipleOf: 0.3`. É anterior a este trabalho, e o caminho decimal que fecharia o caso erra inteiros exatos (D16);
   - o parser WHATWG ainda aceita `[` e `]` no userinfo (`http://us[er@host/`), que a RFC 3987 proíbe e o formato `uri` já rejeita. Nenhum teste da suíte cobre isso.
-- O spawn da lane U3 criou, na raiz do worktree (o `cwd` do subagente), uma cópia de `~/.nycode/agent/skills/system/run-workflow/SKILL.md` no mesmo caminho relativo. O arquivo foi removido. É do harness, fora do pacote.
+- O spawn da lane U3 criou, na raiz do worktree (o `cwd` do subagente), uma cópia de `~/.nycode/agent/skills/system/run-workflow/SKILL.md` no mesmo caminho relativo. O arquivo foi removido. É do harness, fora do pacote. O primeiro spawn do `gate-runner` (tarefa 12) criou o mesmo arquivo, e o preflight dele parou com `?? skills/`. O arquivo foi removido de novo, e o segundo spawn rodou num `cwd` descartável em `/tmp`.
 
 ### Achados do plano (fora do escopo, ou sem alvo SOTA com fonte)
 
@@ -202,6 +202,12 @@ Fontes primárias, com a tarefa que cada uma sustenta:
   - `structure`: `python3 /tmp/schema-structure-new.py`, o `structure.py` no repo inteiro, falhando só com violação num arquivo ou pasta do diff. Antes do gate, ele achou 13 violações, todas antigas e fora do diff (`apps/`, `bench/` e o `highlight.min.js` vendorizado), e o `structure.py` sozinho sai com código 1 por elas;
   - `affects`: `python3 bench/run.py affects --base origin/main --head HEAD`, que deu `functional` antes do gate.
   - Os resultados ficam no corpo do PR, e não num commit novo: um commit depois do gate mudaria o head da prova.
+  - Primeira rodada, no `efdc1e0f6`, pelo `gate-runner` (gemini-4-carbon high), das 23:50Z às 23:59Z:
+    - `build` 0 (6,5 s), `check` 0 (29,8 s), `test` 0 (329,0 s), `coverage` 0 (1,4 s), `structure` 0 (0,7 s) e `affects` 0 (0,1 s, `functional`);
+    - `local-ci` 1 (182,8 s): o `ci-static` falhou só no passo `markdownlint (changed)`, com MD034 no README da suíte vendorizada (D21). O `ci-security` (81 s) e o `instruction-budget` (1 s) passaram;
+    - na cobertura, o `checks.ts` deu 99,61% das linhas, o `compiler.ts` 97,91%, o `resolver.ts` 97,32% e o `iri.ts` 100%. O `iri-reference.ts` não apareceu na tabela: quando detecta um agente, o vitest 4.1.12 liga o `skipFull` do reporter `text` e esconde o arquivo com 100% em tudo. O agregado de `formats/uri` (21 de 23 ramos, contra 17 de 19 do `iri.ts`) mostra que ele foi medido. Depois disso, o `/tmp/schema-coverage.sh` passou a listar cada arquivo pelo `json-summary`. Rodado assim antes do commit da correção, com os mesmos fontes, deu exit 0 e 100% das linhas no `iri-reference.ts`;
+    - o `structure` deu 366 violações e nenhuma no diff: as 13 antigas, versionadas, e 353 na saída de build que o git ignora (`packages/*/dist` e `packages/env/daemon/target`), criada pelo build e pelos testes do próprio gate;
+    - a correção do MD034 entrou num commit novo, e o gate final roda no head novo.
 
 ## Surpresas
 
@@ -254,8 +260,9 @@ O plano é um arquivo da sessão. Por isso as decisões que valem para o código
     - pelo D12, o TR5 fixa o `path` e a `keyword` do `$dynamicRef` no recurso da âncora ambígua, sem o texto.
   - Os commits novos vêm depois do `4d2c4b710`, porque o rebase é proibido: um `fix(schema)` para o CR1 e os testes de ambiguidade, outro `fix(schema)` para as bordas do TR4 e um `docs(schema)` para o README e este registro.
   - Decidido com bypass ligado; pode ser vetado.
-- D21: o `run-static.sh` passa o markdownlint nos arquivos `.md` inteiros do diff, e o `check-refs.py` e o `residuo.py` em todo o `docs/`. Por isso, este PR corrige o que esses lints acham nos dois documentos que ele muda.
+- D21: o `run-static.sh` passa o markdownlint nos arquivos `.md` inteiros do diff, e o `check-refs.py` e o `residuo.py` em todo o `docs/`. Por isso, este PR corrige o que esses lints acham nos documentos que ele muda.
   - O README do pacote tinha 8 tabs nos blocos de código (MD010, linhas 26-28 e 105-109), os mesmos do `origin/main`. Viraram 2 espaços, a indentação mais comum nos outros READMEs do repo.
+  - O README da suíte vendorizada (`test/fixtures/json-schema-test-suite/README.md`) tinha uma URL nua na linha 3 (MD034), também do `origin/main`. A checagem da tarefa 11 passou o markdownlint só no README do pacote e neste registro, e a primeira rodada do gate achou o erro. A URL ganhou `<>`.
   - Este registro citava o caminho de uma skill do harness pessoal, uma skill entre crases e o escopo npm de um pacote de terceiros. As três frases foram reescritas sem mudar o sentido, em vez de ganhar exceção no `scripts/refs-allow.txt` ou no `scripts/ci/lint/residuo/residuo-allow.txt`.
   - Decidido com bypass ligado; pode ser vetado.
 - Suposições:
