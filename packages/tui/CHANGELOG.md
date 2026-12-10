@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Markdown numeric character references that decode to terminal control characters (`&#27;`, `&#x1b;`, `&#x9b;`, `&#13;`) are stripped from rendered text, like raw control characters in the source. Before, marked decoded them after the source sanitizer and the escape reached the terminal (tui audit, L2b-01)
+- Nested lists and blockquotes deeper than the width drop the list marker once it leaves no column for content, so the output grows linearly with the depth instead of quadratically (tui audit, L2b-03)
+- An incomplete input sequence longer than 4096 characters no longer grows the pending input buffer without bound: without a terminal reply header, or with a header of 4096 characters or more, it is discarded; a reply keeps its header and stays pending until its terminator, losing its middle (tui audit, L1-01)
+- Bracketed paste keeps the paste buffer within `maxPasteSize` plus one chunk: more than 4096 bytes (or `maxPasteSize`, if smaller) after an end marker, or a paste with a deferred end above `maxPasteSize`, become truncated paste content instead of keystrokes, while the few bytes after a real end marker still arrive as keys. A paste that still holds a paste marker after marker removal (`"X\x1b[20" + "\x1b[201~" + "1~Y"`) is emitted without its ESC bytes (tui audit, L1-01)
+- `ProcessTerminal.drainInput` and the alt-screen multi-click and word-selection intervals use the monotonic clock (`performance.now()`), so a wall-clock jump can no longer stall the drain or merge separate clicks (tui audit, L1-07, L3-04)
+- Log files created through `NYCODE_TUI_WRITE_LOG`, `NYCODE_TUI_DEBUG` and `NYCODE_TUI_DEBUG_REDRAW` get mode 0600, like the crash log; a file that already exists keeps its mode (tui audit, L3-01)
+- `visibleWidth` measures a grapheme cluster of many VS16 or Myanmar spacing marks in linear time; the old width regexes backtracked exponentially, and a cluster of 26 marks took about a second (tui audit, L2a-01)
+- Kitty and iTerm2 image data outside the base64 alphabet (RFC 4648, up to two trailing `=`) renders as the text fallback instead of being written inside the image escape sequence, so base64 with line breaks or base64url now falls back to text. The fallback drops terminal sequences and control characters from the file name and MIME type (tui audit, L2a-03)
+- The editor's autocomplete menu shows each run of control characters in an item's label or description as one space (file names come from disk); accepting the item still passes the provider's original item to `applyCompletion` (tui audit, L4-01)
+- Tests pin that Kitty and modifyOtherKeys sequences with a code point above U+10FFFF decode to `undefined` instead of throwing (tui audit, L5-04)
+- README: the overlay options example no longer repeats keys, the newline keys match `tui.input.newLine`, `VirtualTerminal` (not exported) is gone, the large-paste marker rule is complete, and the debug logging section covers `NYCODE_TUI_DEBUG` and `NYCODE_TUI_DEBUG_REDRAW` (tui audit, L6-04)
+
 ## [2.1.0] - 2026-12-08
 
 ### Added

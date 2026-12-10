@@ -173,3 +173,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   de novembro, com todas as rodadas dos braços de referência. Só sobra o que está no git (`docs/bench/**/runs.jsonl`,
   sem transcrições). Toda rodada de referência nova versiona o `runs.jsonl` em `docs/bench/`. Evidência: RUNBOOK,
   parágrafo depois de "Referências guardadas".
+- 2026-12-09 tui: o marked decodifica referências numéricas (`&#27;`, `&#x9b;`, `&#13;`) no `inlineText`, depois do
+  `sanitizeMarkdownSource` que o `Markdown` roda na fonte (`packages/tui/src/markdown/markdown.ts:108`). Limpar só a
+  fonte deixa um controle C0 ou C1 escrito como referência chegar ao terminal: o token também precisa ser limpo
+  (`MarkdownTokenizer.inlineText` em `packages/tui/src/markdown/markdown-parser.ts`). Um `new Marked()` próprio, fora
+  desse tokenizer, não tem a limpeza. Evidência: `node_modules/marked/lib/marked.esm.js:14,54` (marked 18.3.0) e o caso
+  "numeric reference" de `packages/tui/test/markdown/markdown-hardening.test.ts`.
