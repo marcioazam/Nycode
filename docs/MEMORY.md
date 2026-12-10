@@ -85,45 +85,26 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-12-01 bench: `docs/bench/coverage-map.json` usa os caminhos deste monorepo. Glob sem arquivo rastreado falha
   `bench/tests/test_rounds.py::test_coverage_map_globs_match_tracked_files`. O mapa antigo (`claude-home/`,
   `extensions/plan-gate.ts`) não casava nada, então a sugestão de re-teste vanilla nunca saía.
-- 2026-11-26 upstream: `.nycode/extensions/import-repro.ts` cita `.github/workflows/issue-analysis.yml`, que não
-  existe neste fork; `/ir` com URL de issue procura nos comentários o gist que o `github-actions` posta e, sem o
-  workflow, não acha nada. Gist, `.jsonl` e arquivo local continuam funcionando. Evidência: `ls .github/workflows`,
-  `.nycode/extensions/import-repro.ts:246-269`.
+- 2026-11-26 upstream: o gist de sessão que `/ir` procura nos comentários de uma issue é postado pelo workflow
+  `.github/workflows/issue-analysis.yml` do upstream, que não existe neste fork. Com URL de issue, `/ir` pergunta à API
+  do GitHub se o repositório tem o workflow (`repoRunsIssueAnalysis`) e, sem ele, falha dizendo para importar por gist,
+  URL de compartilhamento ou `.jsonl`; se a checagem falha (rede, limite), a busca nos comentários decide. Evidência:
+  `.nycode/extensions/import-repro.ts`, `repoRunsIssueAnalysis` e o erro logo abaixo dela.
 - 2026-12-01 ci: `scripts/ci/run-security.sh` roda o semgrep num clone do diretório git comum, onde `origin/main`
   aponta para o `main` **local**; um `BASE_SHA` passado como nome de ref deixava a baseline velha e achados já no
   `main` voltavam como novos. `scripts/ci/local.sh` agora resolve a base para SHA antes. Evidência: clone de teste
-  com `git rev-parse origin/main` igual ao `main` local; gate do #475 em 2026-12-01 (`apps/p2/plugins/discord/worker.ts:328`).
-- 2026-12-01 ci: `./test.sh` de várias worktrees em paralelo estoura timeouts de teste (`resource-loader.test.ts`
-  30 s, `codemode.test.ts` 5 s) por carga; gates de PR rodam em série. Evidência: gate do #451 em 2026-12-01.
-- 2026-12-01 chord: `app.test.ts` "marks base for a change of `base`'s files…" falhava ~16% sob carga (`expect(marks.some(… base)).toBe(false)`,
-  linha 528): `writeFile` trunca antes de escrever, e um `#compareNow` do watcher que lê entre os dois vê arquivo vazio
-  e publica `base: true` até a comparação seguinte. É o escritor não atômico do teste, não o watcher (um leitor não
-  distingue truncamento de edição); o teste agora regrava por `rename`. Evidência: 19/120 falhas antes, 0/120 depois
-  (8 loops paralelos do teste isolado); `packages/chord/src/node/plugins/sources/watcher.ts:328`.
-- 2026-12-02 testes: três testes dependiam do relógio e falhavam com a máquina em carga 30+. `eventually`
-  (`packages/durable/test/support/task-support.ts`) desistia após 200 turnos de `setTimeout(0)` (~200 ms) e agora exige também
-  10 s; `tools-images.test.ts` "prepares in a worker thread" comparava a maior pausa do event loop com 100 ms
-  absolutos e agora usa o mínimo de 3 medições contra metade da pausa inline (mesma carga); `init-failure-retry.test.ts`
-  usava `startupTimeoutMs`/`diagnosticsWaitMs` de 150 ms, menos que a partida do node sob carga, e agora usa tetos de
-  2 s/10 s. Padrão: limite de espera é teto, não atraso; limite de latência é relativo a um controle. Evidência:
-  `codemode.test.ts` "records a count…" falhou 2/20 sob 24 laços de CPU, 0/20 depois.
-- 2026-12-02 testes: `codemode.test.ts` "times a script out across a restart…" usava `timeout_ms: 300`, que também
-  arma o timer real da VM; sob carga o script estourava antes de chegar ao `tools.hold` e o `restart` esperava o
-  `hold` para sempre (timeout de 5 s no `./test.sh`). Agora o prazo é 60 s e o reinício avança o relógio da Harness
-  (`setup.now`) além dele. Evidência: 16/20 falhas sob 24 laços de CPU na A1 e 6/10 numa worktree sem mudança no
-  durable, 0/20 depois.
+  com `git rev-parse origin/main` igual ao `main` local; gate do #475 em 2026-12-01.
+- 2026-12-01 ci: `./test.sh` de várias worktrees em paralelo estoura timeouts de teste por carga; gates de PR rodam
+  em série. Evidência: gate do #451 em 2026-12-01.
+- 2026-12-02 testes: `packages/coding-agent/test/extensions/lsp/init-failure-retry.test.ts` usava
+  `startupTimeoutMs`/`diagnosticsWaitMs` de 150 ms, menos que a partida do node com a máquina em carga 30+, e agora
+  usa tetos de 2 s/10 s. Padrão: limite de espera é teto, não atraso; limite de latência é relativo a um controle.
 - 2026-12-03 git LFS: mover um arquivo LFS com `git mv` e trocar a linha dele no `.gitattributes` no mesmo commit gravou
   o binário inteiro (`doom.wasm`, 380 KB, no checkpoint 3 do épico, `ab68d66dd`) em vez do ponteiro de 131 bytes: o
   arquivo foi para o índice antes de o caminho novo ter `filter=lfs`. Sintoma: `git archive` avisa "should have been
   a pointer". Correção: `git rm --cached <arquivo> && git add <arquivo>` depois do `.gitattributes` novo. Conferência
   de todos: `git ls-files | git check-attr --stdin filter | grep ': filter: lfs'` e `git cat-file -s :<arquivo>`
   (um ponteiro tem cerca de 130 bytes).
-- 2026-12-02 testes: `packages/chord/test/jobs/persisted.test.ts` "an overflow of held ops stores the next change as a
-  base" faz 10.001 mudanças de estado (`MAX_PENDING_OPS + 1`): ~0,8 s sozinho e 6,7 s sob a carga do `./test.sh`, acima
-  do teto padrão de 5 s do vitest. Agora tem teto explícito de 60 s, como `host-link.test.ts`. Evidência: gate da
-  `feat/kimi-a2-permissoes` em `09e5583af` (único vermelho, num pacote que a branch não toca). Na rodada seguinte, com
-  outra sessão carregando a máquina (load 25-29 em 24 threads), `state-fuzz.test.ts` (100 sementes, ~2 s sozinho)
-  estourou os mesmos 5 s e ganhou o mesmo teto.
 - 2026-12-06 CI: os jobs `test (*)` do CI rodam Node 22 (`node-version: 22`), e a máquina local usa Node 24. Duas
   falhas só apareciam no CI e reproduzem com o Node 22 do mise (`~/.local/share/mise/installs/node/22.*/bin/node`):
   `AbortSignal.any([sinal, AbortSignal.timeout(ms)])` segura a chamada inteira (stream e mensagens) até o timeout
@@ -135,14 +116,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   antigos ainda têm os arquivos nos caminhos de antes. Ao mover um teste listado num allowlist de `.gitleaks.toml`,
   acrescentar o caminho novo sem tirar o antigo; trocar um pelo outro deixou o scan de árvore limpo e o de histórico
   vermelho (PR #539). Conferência local: `LEAKS_LOG_OPTS=HEAD bash scripts/check-leaks.sh --history`.
-- 2026-12-06 testes de watch: com o inotify da máquina esgotado (um `fff-mcp` segurava ~997 mil dos 1.048.576
-  `max_user_watches`), o watcher nativo cai para polling já no `open` e reporta um `overflow` legítimo antes do stop. O
-  caso "watch stops reporting once stopped" da conformidade de `durable` comparava todos os eventos com `[]` e falhava
-  em `durable` e `env` (Local, Remote). Agora aceita só `overflow` antes do stop e exige zero depois. Diagnóstico:
-  somar as linhas `^inotify` de `/proc/*/fdinfo/*` por processo.
 - 2026-12-06 recursão e JIT: uma função recursiva que passa a 5.000 níveis num teste pode estourar a pilha só quando
   roda sem otimizar (quadros maiores); com a máquina carregada o V8 otimiza mais tarde e o gate falha onde o teste
-  isolado passa (`sameJson` do chord, PR #539). Reproduzir a frio num `node` novo, sem aquecer a função. E no bash,
+  isolado passa (PR #539). Reproduzir a frio num `node` novo, sem aquecer a função. E no bash,
   `sleep` por linha num escritor de fundo é um fork por linha: sob carga ele atrasa mais que a folga de 100 ms
   depois da saída do shell (`EXIT_STDIO_GRACE_MS`); `read -t` num pipe mudo dá a pausa sem fork.
 - 2026-12-04 bench: o `mypy` do `scripts/ci/run-static.sh` roda cada arquivo com `MYPYPATH=<dir>` e vê
@@ -173,3 +149,30 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   de novembro, com todas as rodadas dos braços de referência. Só sobra o que está no git (`docs/bench/**/runs.jsonl`,
   sem transcrições). Toda rodada de referência nova versiona o `runs.jsonl` em `docs/bench/`. Evidência: RUNBOOK,
   parágrafo depois de "Referências guardadas".
+- 2026-12-08 fork: `scripts/fork/all.sh` e `scripts/fork/post.sh` editam a árvore do upstream, que mantém o layout
+  dele (ex.: `scripts/generate-coding-agent-install-lock.mjs` direto em `scripts/`). Trocar esses alvos pelos caminhos
+  deste repositório quebra o sync: com `set -e`, o all.sh para no primeiro `sed -i` sem alvo. Conferir cada alvo com
+  `git cat-file -e upstream/main:<caminho>`. Evidência: `docs/audits/zero-legado-2026-12-08/README.md`, Surpresas.
+- 2026-12-08 npm: depois de apagar um workspace, `npm install --package-lock-only --ignore-scripts` pode deixar a pasta
+  dele no lock marcada `extraneous`; uma segunda passada a tira. Rodar até o lock parar de mudar. Evidência:
+  `docs/audits/zero-legado-2026-12-08/README.md`, Surpresas (a pasta de exemplo de tutorial do pacote apagado).
+- 2026-12-08 worktree: um worktree novo não tem os dados de modelo (`packages/ai/src/providers/data/`, ignorados pelo
+  git) nem `dist/`; antes de knip, testes ou bench rodar `npm ci --ignore-scripts`, `npm run hydrate:model-data` e
+  `npm run build:offline` (o `build` regenera arquivos rastreados de modelo). O `core.hooksPath` (`.husky/_`) vem da
+  config git comum e aponta para um diretório gerado que o worktree não tem: ali o `git commit` não roda o
+  pre-commit, e `bash scripts/harness/repo/pre-commit.sh` roda à mão. Evidência: `git config --get core.hooksPath`.
+- 2026-12-08 exports: aumento de módulo não é import. `packages/coding-agent/src/core/keybindings/keybindings.ts`
+  aumenta `Keybindings` com `declare module "@nycode/tui"`, e nem o knip nem um sensor de imports veem esse uso; sem o
+  `export` no tui, o aumento não se funde e o `tsc` acusou 119 erros TS2345 em `keyof Keybindings`. Antes de tirar o
+  export de uma interface: `rg -n 'declare module' --hidden`. Evidência: `docs/audits/zero-legado-2026-12-08/README.md`,
+  tarefa 10.
+- 2026-12-08 knip: workspace cujo `exports` aponta para `dist/` precisa listar as fontes das entradas em `entry` no
+  `knip.json`. Sem isso, o modo `--include-entry-exports` não acusou nenhum export público do telemetry (escondia 36).
+  Evidência: `knip.json`, workspace `packages/telemetry`; `docs/audits/zero-legado-2026-12-08/README.md`, tarefa 10.
+- 2026-12-08 ci-static: tocar arquivo shell ou `.md` do upstream (fora das costuras ativas) faz o `shfmt -i 2` e o
+  `markdownlint` checarem o arquivo inteiro, que tem tabs do upstream (`test.sh`, `packages/mcp/README.md`). Prefira
+  não editar o arquivo; se a edição for necessária, registre a exceção (regra 2 da seção 7 do 08 proíbe reformatar).
+  Evidência: `docs/audits/zero-legado-2026-12-08/README.md`, seção Gate.
+- 2026-12-08 fork: `scripts/fork/tests/test_reproduction.sh` toma do commit upstream os arquivos `/vendor/` do lado de
+  `f523ebd25`, porque o `rename.py` pula `/vendor/` desde o #539 e o commit de renome guardou `ldexp nycode cos` no
+  `highlight.min.js`. Evidência: `scripts/fork/rename.py:23`; seção 4.3 do 08.

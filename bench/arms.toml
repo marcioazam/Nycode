@@ -1,4 +1,4 @@
-# Benchmark arms (docs/bench/README.md). Every arm uses the same Claude account: the OAuth access token is read
+# Benchmark arms (docs/bench/RUNBOOK.md). Every arm uses the same Claude account: the OAuth access token is read
 # at run time from $BENCH_CC_CREDENTIALS (bench/arms/oauth-token.sh) and never written anywhere.
 # Model and effort are fixed per round by `bench run --model`; thinking/effort below is the arm default.
 

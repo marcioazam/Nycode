@@ -15,7 +15,7 @@ export interface ProjectTrustEvent {
 	cwd: string;
 }
 
-export type ProjectTrustEventDecision = "yes" | "no" | "undecided";
+type ProjectTrustEventDecision = "yes" | "no" | "undecided";
 
 export interface ProjectTrustEventResult {
 	trusted: ProjectTrustEventDecision;

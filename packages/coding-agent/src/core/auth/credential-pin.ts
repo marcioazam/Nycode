@@ -4,7 +4,7 @@ import type { SessionEntry } from "../session/session-manager.ts";
 
 export const CREDENTIAL_PIN_ENTRY = "nycode.credential-pin";
 
-export interface CredentialPinData {
+interface CredentialPinData {
 	provider: string;
 	hash: string;
 }

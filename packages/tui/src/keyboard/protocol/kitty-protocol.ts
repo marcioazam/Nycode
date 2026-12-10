@@ -42,7 +42,7 @@ export function isKittyProtocolActive(): boolean {
  * Event types from Kitty keyboard protocol (flag 2)
  * 1 = key press, 2 = key repeat, 3 = key release
  */
-export type KeyEventType = "press" | "repeat" | "release";
+type KeyEventType = "press" | "repeat" | "release";
 
 interface ParsedKittySequence {
 	codepoint: number;

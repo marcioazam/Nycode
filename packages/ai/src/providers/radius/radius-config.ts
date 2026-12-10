@@ -1,4 +1,3 @@
-import type { OAuthCredential } from "../../auth/types.ts";
 import type { ClassifierModel, ImageModel, Model } from "../../types/model-types.ts";
 import {
 	MAX_CATALOG_RESPONSE_BYTES,
@@ -42,10 +41,6 @@ export type RadiusGatewayConfig = {
 	models: RadiusGatewayModel[];
 	decision?: RadiusGatewayClassifierModel[];
 	images?: RadiusGatewayImageModel[];
-};
-
-type RadiusOAuthCredential = OAuthCredential & {
-	gatewayConfig?: RadiusGatewayConfig;
 };
 
 function isRadiusGatewayClassifierModel(value: unknown): value is RadiusGatewayClassifierModel {
@@ -114,16 +109,6 @@ export function normalizeRadiusGatewayUrl(value: string): string {
 	return stripTrailingSlashes(withScheme);
 }
 
-/** Normalize a configured gateway origin; there is no default, so a missing one is an error naming the variable. */
-export function requireRadiusGateway(value: string | undefined): string {
-	if (!value?.trim()) throw new Error("There is no default Radius gateway: set NYCODE_RADIUS_GATEWAY.");
-	return normalizeRadiusGatewayUrl(value.trim());
-}
-
-function getRadiusCredentialConfig(credential: OAuthCredential | undefined): RadiusGatewayConfig | undefined {
-	return sanitizeRadiusGatewayConfig((credential as RadiusOAuthCredential | undefined)?.gatewayConfig);
-}
-
 export function getRadiusModelsFromConfig(providerId: string, config: RadiusGatewayConfig): Model<"nycode-messages">[] {
 	return config.models.map((model) => ({
 		...model,
@@ -165,14 +150,6 @@ export function getRadiusAllModelsFromConfig(
 		...getRadiusClassifierModelsFromConfig(providerId, config),
 		...getRadiusImageModelsFromConfig(providerId, config),
 	];
-}
-
-export function getRadiusModels(
-	providerId: string,
-	credential: OAuthCredential | undefined,
-): Model<"nycode-messages">[] {
-	const config = getRadiusCredentialConfig(credential);
-	return config ? getRadiusModelsFromConfig(providerId, config) : [];
 }
 
 function truncateHttpBody(body: string): string {

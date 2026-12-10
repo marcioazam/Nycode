@@ -34,7 +34,7 @@ export interface Component {
 	invalidate(): void;
 }
 
-export type TuiInputListenerResult = { consume?: boolean; data?: string } | undefined;
+type TuiInputListenerResult = { consume?: boolean; data?: string } | undefined;
 export type TuiInputListener = (data: string) => TuiInputListenerResult;
 
 /**

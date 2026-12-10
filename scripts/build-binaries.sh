@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Build Nycode binaries for all platforms locally.
-# Mirrors .github/workflows/build-binaries.yml
+# The "Build binaries from source archive" step of .github/workflows/publish.yml runs it.
 #
 # Usage:
 #   ./scripts/build-binaries.sh [--skip-install] [--skip-build] [--offline-model-data] [--platform <platform>] [--out <dir>]

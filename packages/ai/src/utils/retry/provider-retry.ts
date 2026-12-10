@@ -4,7 +4,6 @@ import { sleep } from "../abort/sleep.ts";
 import { headersToRecord } from "../http/headers.ts";
 import { isNonRetryableProviderErrorText, isWebSocketOversizeText } from "./error-text.ts";
 import {
-	CONTENT_FILTER_GUIDANCE,
 	DEFAULT_MAX_AGENT_RETRY_DELAY_MS,
 	getContentFilterGuidance,
 	isOfflineRetryDisabled,
@@ -13,7 +12,7 @@ import {
 	type RetryDecision,
 } from "./retry.ts";
 
-export { CONTENT_FILTER_GUIDANCE, getContentFilterGuidance, type RetryDecision };
+export type { RetryDecision };
 
 const DEFAULT_MAX_RETRY_DELAY_MS = DEFAULT_MAX_AGENT_RETRY_DELAY_MS;
 const RETRY_WAIT_JITTER_RATIO = 0.2;
@@ -24,7 +23,7 @@ export function retryWaitJitterSpreadMs(waitMs: number): number {
 	return Math.min(waitMs * RETRY_WAIT_JITTER_RATIO, RETRY_WAIT_JITTER_MAX_MS);
 }
 
-export interface ProviderRetryTelemetryInfo {
+interface ProviderRetryTelemetryInfo {
 	readonly attempt: number;
 	readonly delayMs: number;
 	readonly decision: RetryDecision;
@@ -56,7 +55,7 @@ export interface ProviderRetryOptions {
 	onErrorResponse?: (response: ProviderResponse) => void | Promise<void>;
 }
 
-export interface ProviderError extends Error {
+interface ProviderError extends Error {
 	status: number | undefined;
 	headers: Headers | undefined;
 }

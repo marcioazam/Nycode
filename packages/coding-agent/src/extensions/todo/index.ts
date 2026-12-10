@@ -13,15 +13,13 @@
  * continuous, e.g. "Writing tests") is shown while a todo is in_progress.
  *
  * Mutations persist copied snapshots in branch-local custom session entries,
- * including calls nested inside other tools. Legacy tool result details still
- * replay on older branches. The same replay runs on session_start, session_tree,
- * and session_compact, so the list survives compaction without external files.
+ * including calls nested inside other tools. The same replay runs on session_start,
+ * session_tree, and session_compact, so the list survives compaction without external files.
  */
 
 import { matchesKey, Text, truncateToWidth } from "@nycode/tui";
 import { type Static, Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
-import type { SessionEntry } from "../../core/session/session-manager.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import {
 	type ExternalFinish,
@@ -67,7 +65,7 @@ export interface Todo {
 }
 
 interface PersistedTodoState {
-	todos?: LegacyTodo[];
+	todos?: PersistedTodo[];
 	nextId: number;
 }
 
@@ -78,13 +76,12 @@ interface TodoDetails {
 	error?: string;
 }
 
-/** Pre-status-machine persisted shape (`done` boolean) still replays. */
-export interface LegacyTodo {
+/** A todo as read back from a snapshot: any field may be missing or of the wrong type. */
+interface PersistedTodo {
 	id: number;
 	text: string;
 	status?: string;
 	activeForm?: string;
-	done?: boolean;
 	reason?: string;
 	planStep?: number;
 	linkId?: string;
@@ -118,23 +115,16 @@ type TodoParamsType = Static<typeof TodoParams>;
 const TOOL_NAME = "todo";
 const STATE_ENTRY_TYPE = "nycode:todo";
 
-/** Replays any persisted shape: legacy `done`, missing reason or an unknown status. */
-export const normalizeTodo = (raw: LegacyTodo): Todo => {
-	const extra = {
-		...(typeof raw.planStep === "number" ? { planStep: raw.planStep } : {}),
-		...(typeof raw.reason === "string" ? { reason: raw.reason } : {}),
-		...(typeof raw.linkId === "string" ? { linkId: raw.linkId } : {}),
-	};
-	if (raw.status)
-		return {
-			id: raw.id,
-			text: raw.text,
-			status: toStatus(raw.status),
-			...(raw.activeForm !== undefined ? { activeForm: raw.activeForm } : {}),
-			...extra,
-		};
-	return { id: raw.id, text: raw.text, status: raw.done ? "completed" : "pending", ...extra };
-};
+/** Replays a persisted todo, tolerating a missing reason or an unknown status. */
+export const normalizeTodo = (raw: PersistedTodo): Todo => ({
+	id: raw.id,
+	text: raw.text,
+	status: toStatus(raw.status),
+	...(raw.activeForm !== undefined ? { activeForm: raw.activeForm } : {}),
+	...(typeof raw.planStep === "number" ? { planStep: raw.planStep } : {}),
+	...(typeof raw.reason === "string" ? { reason: raw.reason } : {}),
+	...(typeof raw.linkId === "string" ? { linkId: raw.linkId } : {}),
+});
 
 // Sem ícone de estado: o nome do estado, na cor dele, numa coluna de largura fixa.
 const STATUS_NAME: Record<TodoStatus, [string, "success" | "accent" | "dim" | "error" | "warning"]> = {
@@ -266,16 +256,6 @@ const renderTodoListResult = (todoList: Todo[], expanded: boolean, theme: Theme)
 	return new Text(listText, 0, 0);
 };
 
-/** Read provider snapshots, allowing legacy direct results until the first snapshot. */
-const persistedTodoDetails = (entry: SessionEntry, includeLegacy: boolean): PersistedTodoState | undefined => {
-	if (entry.type === "custom" && entry.customType === STATE_ENTRY_TYPE)
-		return entry.data as PersistedTodoState | undefined;
-	if (!includeLegacy || entry.type !== "message") return undefined;
-	const message = entry.message;
-	if (message.role !== "toolResult" || message.toolName !== TOOL_NAME) return undefined;
-	return message.details as PersistedTodoState | undefined;
-};
-
 /** Register the branch-local Todo provider and viewer. */
 export default function todoExtension(nycode: ExtensionAPI) {
 	const setStaleItems = registerStaleReminder(nycode);
@@ -353,21 +333,18 @@ export default function todoExtension(nycode: ExtensionAPI) {
 	});
 
 	/**
-	 * Reconstruct state from session entries.
-	 * Provider snapshots supersede legacy results, whose completion order can
-	 * differ from mutation order. Commit only after a full scan so a stale ctx
-	 * leaves the current state intact.
+	 * Reconstruct state from the last snapshot entry. Commit only after a full scan so a
+	 * stale ctx leaves the current state intact.
 	 */
 	const reconstructState = (ctx: ExtensionContext) => {
 		let replayTodos: Todo[] = [];
 		let replayNextId = 1;
-		let hasProviderSnapshot = false;
 
 		for (const entry of ctx.sessionManager.getBranch()) {
-			const details = persistedTodoDetails(entry, !hasProviderSnapshot);
-			// Nycode persists a failed tool call as `details: {}`, which is truthy: a rejected
-			// or blocked call would otherwise throw here and break replay for the rest of
-			// the session, losing the list on every resume, fork and compaction.
+			if (entry.type !== "custom" || entry.customType !== STATE_ENTRY_TYPE) continue;
+			const details = entry.data as PersistedTodoState | undefined;
+			// A snapshot without a list (`data: {}`) is skipped: throwing here would break replay for
+			// the rest of the session, losing the list on every resume, fork and compaction.
 			if (Array.isArray(details?.todos)) {
 				replayTodos = details.todos.map(normalizeTodo);
 				const maxId = replayTodos.reduce((max, t) => (Number.isFinite(t.id) && t.id > max ? t.id : max), 0);
@@ -376,7 +353,6 @@ export default function todoExtension(nycode: ExtensionAPI) {
 						? details.nextId
 						: 1;
 				replayNextId = Math.max(candidate, maxId + 1);
-				if (entry.type === "custom") hasProviderSnapshot = true;
 			}
 		}
 

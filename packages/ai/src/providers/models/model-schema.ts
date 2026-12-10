@@ -116,5 +116,4 @@ export type ModelCostRates = Static<typeof ModelCostRatesSchema>;
 export type ModelCostTier = Static<typeof ModelCostTierSchema>;
 export type ModelCost = Static<typeof ModelCostSchema>;
 export type ModelImageResizeOptions = Static<typeof ModelImageResizeOptionsSchema>;
-export type ModelImageInputLimits = Static<typeof ModelImageInputLimitsSchema>;
 export type ModelInputLimits = Static<typeof ModelInputLimitsSchema>;

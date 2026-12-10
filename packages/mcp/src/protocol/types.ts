@@ -1,5 +1,4 @@
 import type { BlobResourceContents, ContentAnnotations, ContentBlock, TextResourceContents } from "./content.ts";
-import type { JsonRpcId } from "./jsonrpc.ts";
 
 export const LATEST_PROTOCOL_VERSION = "2025-11-25";
 /**
@@ -55,12 +54,6 @@ export interface ServerCapabilities {
 	tasks?: Record<string, unknown>;
 }
 
-export interface InitializeParams {
-	protocolVersion: string;
-	capabilities: ClientCapabilities;
-	clientInfo: Implementation;
-}
-
 export interface InitializeResult {
 	protocolVersion: string;
 	capabilities: ServerCapabilities;
@@ -97,11 +90,6 @@ export interface ProgressNotification {
 	message?: string;
 }
 
-export interface CancelledNotification {
-	requestId: JsonRpcId;
-	reason?: string;
-}
-
 export interface ToolAnnotations {
 	title?: string;
 	readOnlyHint?: boolean;
@@ -110,7 +98,7 @@ export interface ToolAnnotations {
 	openWorldHint?: boolean;
 }
 
-export interface ToolExecution {
+interface ToolExecution {
 	taskSupport?: "forbidden" | "optional" | "required";
 }
 
@@ -122,12 +110,6 @@ export interface Tool {
 	outputSchema?: Record<string, unknown>;
 	annotations?: ToolAnnotations;
 	execution?: ToolExecution;
-	_meta?: Record<string, unknown>;
-}
-
-export interface ListToolsResult {
-	tools: Tool[];
-	nextCursor?: string;
 	_meta?: Record<string, unknown>;
 }
 
@@ -210,7 +192,7 @@ export interface CreateTaskResult {
 	_meta?: Record<string, unknown>;
 }
 
-export interface PromptArgument {
+interface PromptArgument {
 	name: string;
 	description?: string;
 	required?: boolean;
@@ -224,13 +206,7 @@ export interface Prompt {
 	_meta?: Record<string, unknown>;
 }
 
-export interface ListPromptsResult {
-	prompts: Prompt[];
-	nextCursor?: string;
-	_meta?: Record<string, unknown>;
-}
-
-export interface PromptMessage {
+interface PromptMessage {
 	role: "user" | "assistant";
 	content: ContentBlock;
 }

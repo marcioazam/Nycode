@@ -42,15 +42,9 @@ Pacotes (`packages/`, workspace npm, `@nycode/*`):
 | `tui` | biblioteca de interface de terminal com renderização diferencial |
 | `mcp` | cliente Model Context Protocol |
 | `codemode` | execução JavaScript em sandbox que só chama ferramentas injetadas |
-| `chord` | runtime de objetos entre processos (Chord v2, em fatias: `chord/docs/slices.md`) |
-| `durable` | runtime durável de conversas, tarefas e documentos |
-| `env` | ambientes remotos de execução do Durable (daemon via SSH) |
 | `schema` | validação JSON Schema sem `eval` |
 | `telemetry` | contratos de telemetria neutros de fornecedor |
 | `evals` | avaliações |
-
-Apps (`apps/`, fora do `npm run check` e do `./test.sh` da raiz): `p2` (protótipo experimental), `p2-mac` (cliente
-macOS do p2), `p3` (Nycode Roam: um Nycode por pessoa; comece por `apps/p3/docs/README.md`).
 
 Ferramentas: `scripts/ci/` (gates, `run-static.sh`, lint de estrutura), `scripts/harness/` (gates de UI, utilitários
 do harness, `repo/` com os hooks do repositório), `bench/` (suítes de benchmark).

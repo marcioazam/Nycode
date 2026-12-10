@@ -86,7 +86,7 @@ import type { ToolDefinition, ToolInfo, ToolRendererResolver } from "./tool-defi
 // ============================================================================
 
 /** Handler function type for events */
-export type ExtensionHandler<E, R = undefined> = (
+type ExtensionHandler<E, R = undefined> = (
 	event: E,
 	ctx: ExtensionContext,
 	next?: ExtensionMiddlewareControl<E, R | undefined>,

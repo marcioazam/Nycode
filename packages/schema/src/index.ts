@@ -4,15 +4,12 @@
 export {
 	type Annotations,
 	arr,
-	type BigintBounds,
 	bigint,
 	bool,
 	bytes,
 	int,
-	type LengthBounds,
 	lit,
 	map,
-	type NumberBounds,
 	nul,
 	nullable,
 	num,
@@ -32,5 +29,5 @@ export {
 	unsafe,
 } from "./builders/builders.ts";
 export { deepEqual as equal } from "./compile/checks.ts";
-export type { Check, CompileOptions, FormatCheck, JsonSchema, ParseResult, ValidationError } from "./types.ts";
+export type { Check, FormatCheck, JsonSchema, ValidationError } from "./types.ts";
 export { CoercingValidator, compile, Validator } from "./validator.ts";

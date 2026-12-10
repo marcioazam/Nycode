@@ -18,7 +18,6 @@ export {
 	encodeITerm2,
 	encodeKitty,
 	getImageLineExtent,
-	type ImageRenderOptions,
 	isImageLine,
 	renderImage,
 	stripImageSequences,
@@ -32,7 +31,6 @@ export {
 	registerKittyImageMetadata,
 } from "./kitty-image-metadata.ts";
 export {
-	type CellDimensions,
 	detectCapabilities,
 	getCapabilities,
 	getCellDimensions,

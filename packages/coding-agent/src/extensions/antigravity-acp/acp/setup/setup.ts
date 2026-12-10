@@ -266,7 +266,6 @@ async function installRuntime(
 		onProgress?.(`Preparing Antigravity ACP ${release.version}…`);
 		const root = runtimeRoot();
 		return await withInstallLock(root, async () => {
-			adoptLegacyCurrentRelease(root, release);
 			const current = currentManagedRecord(root);
 			if (
 				current?.record.archiveSha256 === release.archiveSha256 &&
@@ -506,43 +505,6 @@ function readInstallRecord(directory: string): RuntimeInstallRecord | undefined 
 		return value;
 	} catch {
 		return undefined;
-	}
-}
-
-export function adoptLegacyCurrentRelease(root: string, release: ResolvedRuntimeRelease): void {
-	const directory = path.join(root, "current");
-	const file = path.join(directory, "install-integrity.json");
-	try {
-		const legacy = JSON.parse(fs.readFileSync(file, "utf8")) as {
-			version?: unknown;
-			platform?: unknown;
-			archiveSha256?: unknown;
-			installedAt?: unknown;
-		};
-		if (
-			legacy.version !== release.version ||
-			legacy.platform !== release.platform ||
-			legacy.archiveSha256 !== release.archiveSha256 ||
-			!validRuntimeFile(path.join(directory, release.binaryName), release.binaryBytes) ||
-			!validRuntimeFile(path.join(directory, release.harnessName), release.harnessBytes)
-		) {
-			return;
-		}
-		const record: RuntimeInstallRecord = {
-			version: release.version,
-			platform: release.platform,
-			archive: release.archive,
-			archiveSha256: release.archiveSha256,
-			archiveBytes: release.archiveBytes,
-			binaryName: release.binaryName,
-			binaryBytes: release.binaryBytes,
-			harnessName: release.harnessName,
-			harnessBytes: release.harnessBytes,
-			installedAt: typeof legacy.installedAt === "string" ? legacy.installedAt : new Date().toISOString(),
-		};
-		atomicWriteFileSync(file, `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600 });
-	} catch {
-		// A legacy install is adopted only when every signed field can be proven.
 	}
 }
 

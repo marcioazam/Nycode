@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Removed from the `@nycode/ai` module extensions import (the `@nycode/ai/compat` entry point) the 16 deprecated per-API stream aliases (`streamAnthropic`, `streamSimpleAnthropic`, `streamAzureOpenAIResponses`, `streamSimpleAzureOpenAIResponses`, `streamGoogle`, `streamSimpleGoogle`, `streamGoogleVertex`, `streamSimpleGoogleVertex`, `streamMistral`, `streamSimpleMistral`, `streamOpenAICodexResponses`, `streamSimpleOpenAICodexResponses`, `streamOpenAICompletions`, `streamSimpleOpenAICompletions`, `streamOpenAIResponses`, `streamSimpleOpenAIResponses`), `getImageProviders`, `getImageModels`, `hasToolRedefinitions`, `getApiProviders` and `getOverflowPatterns`. Use `stream` and `streamSimple` from `@nycode/ai/api/<api>` or the `<api>Api()` factories instead of the aliases; use `Models.getProviders()` or `Models.getModelsOfType("image")` instead of the two image reads; the other three have no replacement
+- Removed the `migrateSessionEntries` export. Session files below format version 3 (a header without `version` counts as 1) are refused with an error that names the version found, in `SessionManager.open`, `SessionManager.forkFrom` and `SessionManager.inMemory`; they are no longer migrated or rewritten. No replacement
+- Removed the `usesCallbackServer` field of extension `oauth` provider configs; canonical auth flows already ignored it. No replacement
+- Removed the `modifyModels` hook of extension `oauth` provider configs. Use `refreshModels`, which receives the credential in its context
+- Removed the `readFile` field of `GrepOperations`; grep reads context lines from ripgrep and never called it. No replacement
+- Removed 93 values and 299 types (the ones named above included) from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
+
+### Removed
+
+- The Radius provider no longer imports a model catalog stored in the OAuth credential (`gatewayConfig`); the catalog comes from the models store or the gateway
+- Removed the startup migrations and their deprecation warnings (`oauth.json` and `settings.json` API keys into `auth.json`, sessions from the agent root, `commands` to `prompts`, `tools/` binaries to `bin/`, the deprecated `tools/` directory notice, un-namespaced keybinding names); `keybindings.json` is no longer rewritten
+- Removed the settings keys `queueMode`, `websockets` and `retry.maxDelayMs` from the schema; they are no longer mapped to `steeringMode`, `transport` and `retry.provider.maxRetryDelayMs`, and an old `skills` object is no longer converted to the list form. A settings file that still holds any of them loads and ignores them; at startup the three keys get the generic `Unknown setting` warning
+- Removed `scripts/migrate-sessions.sh` and the `.v<N>.bak` backup that session migration wrote
+- Removed the fallback that read MCP OAuth credentials stored under the server URL alone, the key older versions wrote. A server whose credentials sit under that key needs a new sign-in (`/mcp` or `nycode mcp login`)
+- Removed the `codemode-deferred` MCP exposure alias. A server or `toolExposure` entry that still uses it fails validation with an error that lists the allowed values (`codemode`, `deferred`, `direct`, `hidden`); use `codemode`
+- Removed the lookup of npm packages installed by hand in the global npm root (including the pnpm global list). Only packages in the managed npm directory of the user or the project are read; install them again with `nycode install npm:<name>`
+- Removed the move of a memory store kept under the pre-digest project slug (the project path with separators turned into dashes) to the current slug
+- Removed the todo replay of tool results recorded before the `nycode:todo` snapshot entries and of the pre-status `done` flag; an unknown status still reads as `pending`
+
 ## [2.1.0] - 2026-12-08
 
 ### New Features

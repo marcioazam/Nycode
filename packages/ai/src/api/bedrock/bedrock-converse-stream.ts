@@ -58,7 +58,7 @@ import {
 	resolveCacheRetention,
 } from "./bedrock-request-messages.ts";
 
-export type { BedrockOptions, BedrockThinkingDisplay } from "./bedrock-options.ts";
+export type { BedrockOptions } from "./bedrock-options.ts";
 
 /**
  * Stream state of one open Bedrock content block, keyed by `contentBlockIndex` and kept off the content block so it

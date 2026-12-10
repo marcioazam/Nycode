@@ -8,7 +8,7 @@
  * ```
  */
 
-export const CODEMODE_OPTIONS_PREFIX = "// @options:";
+const CODEMODE_OPTIONS_PREFIX = "// @options:";
 
 const SUPPORTED_FIELDS = ["max_output_tokens", "timeout_ms"] as const;
 const SUPPORTED_FIELDS_TEXT = "`max_output_tokens` and `timeout_ms`";
@@ -31,7 +31,7 @@ NEWLINE: /\r?\n/
 SOURCE: /[\s\S]+/
 `;
 
-export interface CodemodeSourceOptions {
+interface CodemodeSourceOptions {
 	/** Token budget for the script's output. */
 	maxOutputTokens?: number;
 	/** Hard deadline for the whole script in milliseconds, including tool calls. */

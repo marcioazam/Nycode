@@ -18,7 +18,7 @@ type OpenAIReasoningSummaryDetail = OpenAIReasoningDetailBase & {
 	summary: string;
 };
 
-export type OpenAIEncryptedReasoningDetail = OpenAIReasoningDetailBase & {
+type OpenAIEncryptedReasoningDetail = OpenAIReasoningDetailBase & {
 	type: "reasoning.encrypted";
 	data: string;
 };
@@ -185,22 +185,4 @@ function fillMissingCommonReasoningDetailFields(
 	if (target.id === undefined && source.id !== undefined) target.id = source.id;
 	if (!target.format && source.format !== undefined) target.format = source.format;
 	if (target.index === undefined && source.index !== undefined) target.index = source.index;
-}
-
-/**
- * Reads the encrypted `reasoning_details` entry that older sessions stored in a tool call's `thoughtSignature`
- * before details moved to the thinking block.
- */
-export function decodeLegacyToolCallReasoningDetail(
-	thoughtSignature: string | undefined,
-): OpenAIEncryptedReasoningDetail | undefined {
-	if (!thoughtSignature?.startsWith("{")) return undefined;
-	const parsed = parseJson(thoughtSignature);
-	return isOpenAIReasoningDetail(parsed) &&
-		parsed.type === "reasoning.encrypted" &&
-		typeof parsed.id === "string" &&
-		parsed.id.length > 0 &&
-		parsed.data.length > 0
-		? parsed
-		: undefined;
 }

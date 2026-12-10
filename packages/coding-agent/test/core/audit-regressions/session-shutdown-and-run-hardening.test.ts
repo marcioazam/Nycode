@@ -60,19 +60,6 @@ describe("session format version guard (Achado 21)", () => {
 		expect(existsSync(`${file}.lock`)).toBe(false);
 		expect(() => SessionManager.forkFrom(file, dir, dir)).toThrow(/session format/);
 	});
-
-	it("migrates v1 atomically and keeps a backup of the original", () => {
-		const dir = tempDir("nycode-sess-migrate-");
-		const file = join(dir, "s.jsonl");
-		const original = `${JSON.stringify({ type: "session", id: "sess", timestamp: "2025-01-01T00:00:00Z", cwd: "/tmp" })}\n{"type":"message","timestamp":"2025-01-01T00:00:01Z","message":{"role":"user","content":"hi","timestamp":1}}\n`;
-		writeFileSync(file, original);
-		const sm = SessionManager.open(file, dir);
-		expect(sm.getHeader()?.version).toBe(3);
-		expect(JSON.parse(readFileSync(file, "utf8").split("\n")[0]!).version).toBe(3);
-		expect(readFileSync(`${file}.v1.bak`, "utf8")).toBe(original);
-		expect(readdirSync(dir).some((name) => name.includes(".nycode-tmp-"))).toBe(false);
-		sm.dispose();
-	});
 });
 
 describe("session write lock and flush (Achado 04)", () => {

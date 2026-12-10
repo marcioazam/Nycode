@@ -57,13 +57,13 @@ export interface CodemodeRemoteRequest {
 }
 
 /** What the remote sends to the client: VM messages, or a failure outside the VM bridge. */
-export type CodemodeRemoteMessage = WorkerToHostMessage | { type: "failure"; error: CodemodeError };
+type CodemodeRemoteMessage = WorkerToHostMessage | { type: "failure"; error: CodemodeError };
 
 /**
  * The client's answer to an exchange: the result of the call the exchange carried, `null` when it
  * carried no call, or `stop` once the client no longer wants the execution.
  */
-export type CodemodeRemoteReply = HostToWorkerMessage | { type: "stop" } | null;
+type CodemodeRemoteReply = HostToWorkerMessage | { type: "stop" } | null;
 
 export type CodemodeRemoteExchange = (messages: CodemodeRemoteMessage[]) => Promise<CodemodeRemoteReply>;
 

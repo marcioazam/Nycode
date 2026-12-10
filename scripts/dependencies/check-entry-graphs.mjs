@@ -19,9 +19,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 /** Workspace package name -> its source root, so cross-package imports are followed. */
 const WORKSPACE = {
-	"@nycode/chord": "packages/chord/src",
 	"@nycode/ai": "packages/ai/src",
-	"@nycode/durable": "packages/durable/src",
 	"@nycode/agent-core": "packages/agent/src",
 	"@nycode/codemode": "packages/codemode/src",
 	"@nycode/telemetry": "packages/telemetry/src",
@@ -89,56 +87,6 @@ const BUDGETS = {
 		"./cloudflare": {
 			maxFiles: 9,
 			forbid: ["codemode/src/index.ts", "runtime/host.ts", "runtime/worker.ts", "codemode/src/wasm.ts"],
-		},
-	},
-	"packages/durable": {
-		".": {
-			// Tool argument validation reaches nycode-schema (validator, coercion and format checks; 39 files that replace
-			// TypeBox, which this walk did not count); provider-session creation reaches nycode-ai's lean UUID utility; the
-			// memory and SQLite storages share scan order and cursor handling. Values from Chord's root (copyJson,
-			// replicatedState) reach its host runtime through the root barrel. Chord's context reaches nycode-telemetry's root
-			// (index, noop, metrics, memory) for its NOOP telemetry default; harness/telemetry.ts is Durable's schema.
-			// The Harness's request identity reaches nycode-ai's utils/identity.ts and its version constant. Partial commits
-			// parse streamed tool-call arguments with nycode-ai's utils/json/streaming-json.ts (and its json-parse.ts) to
-			// append what argument strings grew by (harness/model-requests/partial-changes.ts). Chord's watches fold pending
-			// ops with Delta's pending queue (delta/pending.ts). `registryReader` (harness/extensions/registry-reader.ts)
-			// reads a Chord v2 registry value through type-only imports. The Session caches hot Storage reads
-			// (session/cached-storage.ts) and keeps each conversation's newest entry and head marker
-			// (session/conversation-tails.ts). Group commit sends batches through `commit()`, or one `commit()` each
-			// (storage/commit-batch.ts), from a writer off the Session line (session/writer.ts) that gates reads by the keys
-			// of unpublished writes (session/keys.ts).
-			// Epic merge 2026-12-04 (ADR-0035): the file-split rule spread the same code over more files; budgets recounted, bytes reached compared with main: Chord's delta 9 -> 35 files (1.37 MB on main, 1.47 MB here).
-			maxFiles: 208,
-			forbid: [
-				"packages/ai/src/index.ts",
-				"packages/ai/src/utils/string-enum.ts",
-				// The image processors (WebAssembly) load only through `./images` and `./images/nycode-images`.
-				"packages/durable/src/images/",
-			],
-		},
-		// The file tools reach their environment helpers and the Harness definitions they need, not the Harness itself,
-		// and nycode-schema's root for their schema builders (10 files; its format checks stay out).
-		"./tools": { maxFiles: 27, forbid: ["packages/durable/src/images/", "packages/schema/src/formats/"] },
-		// nycode-images' processor (6 files, 7 for the Workers entry): the shared policy and the header readers, never
-		// Photon's processor, whose 1.9 MB wasm a Workers bundle of `/images/nycode-images/cloudflare` would otherwise carry.
-		"./images/nycode-images": {
-			maxFiles: 6,
-			forbid: ["packages/durable/src/images/index.ts", "packages/durable/src/images/node/node.ts"],
-		},
-		"./images/nycode-images/cloudflare": {
-			maxFiles: 7,
-			forbid: ["packages/durable/src/images/index.ts", "packages/durable/src/images/node/node.ts"],
-		},
-		// The fit-images extension hooks the Harness's tool task, so it reaches most of the root's graph (what a Harness
-		// user loads anyway); the processors stay behind `./images` and `./images/nycode-images`.
-		"./images/fit": {
-			// Epic merge 2026-12-04 (ADR-0035): the file-split rule spread the same code over more files; budgets recounted, bytes reached compared with main (1.27 MB on main, 0.76 MB here).
-			maxFiles: 128,
-			forbid: [
-				"packages/durable/src/images/index.ts",
-				"packages/durable/src/images/node/node.ts",
-				"packages/durable/src/images/nycode-images/",
-			],
 		},
 	},
 };

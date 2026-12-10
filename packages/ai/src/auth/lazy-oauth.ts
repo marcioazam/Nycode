@@ -2,7 +2,7 @@ import { registerBundledOAuthFlowLoaders } from "./oauth/load.ts";
 
 /**
  * Registers OAuth flow loaders with literal dynamic imports, for Node bundles
- * that split at dynamic imports (esbuild `splitting`, Chord's worker base):
+ * that split at dynamic imports (esbuild `splitting`):
  * each flow lands in a chunk loaded on its first use, inside the bundle.
  * Without it, nycode-ai imports the flows through a variable specifier that
  * bundlers cannot follow, so a bundle loads them from nycode-ai's own files.

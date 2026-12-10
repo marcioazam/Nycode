@@ -51,7 +51,6 @@ import {
 } from "./session/state.ts";
 import { createMcpToolRegistry } from "./session/tool-registry.ts";
 
-export type { McpTransportFactory } from "./runtime/runtime.ts";
 export { MAX_SERVERS_SECTION_CHARS, MCP_SERVERS_SECTION, renderServersSection };
 
 export interface McpExtensionOptions {

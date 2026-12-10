@@ -76,14 +76,6 @@ function projectSlug(cwd: string): string {
 	return `${readable}-${digest}`;
 }
 
-/** The pre-digest slug, kept only to migrate an existing store to the new name. */
-function legacySlug(cwd: string): string {
-	return cwd
-		.replace(/^([A-Za-z]):(?=[/\\])/, "$1")
-		.replace(/[/\\]/g, "-")
-		.replace(/^-+/, "-");
-}
-
 /** The project a memory store belongs to: the repository root, so subdirectory
  * sessions share one store, matching Claude ("derived from the git repository, so
  * all worktrees and subdirectories within the same repo share one auto memory
@@ -170,29 +162,24 @@ function stripNonLoaded(text: string): string {
 	return removeComments(text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, ""));
 }
 
-/** Move a store written under an older slug to the current one, once. Two earlier
- * formats can orphan a user's memories on upgrade: the released digest-of-cwd slug
- * (before the store was anchored on the repository root, so a subdirectory session
- * resolved to a different dir), and the pre-digest slug. Newest format first. */
+/** Move a store written under the digest-of-cwd slug to the current one, once. That slug
+ * predates anchoring the store on the repository root, so a subdirectory session resolved
+ * to a different dir and would orphan its memories on upgrade. */
 function migrateLegacyStore(cwd: string): void {
 	const current = memoryDir(cwd);
 	if (fs.existsSync(current)) return;
-	const base = path.join(getAgentDir(), "memory");
 	// projectSlug(cwd) differs from current only for a subdirectory session (current is
 	// keyed on the repo root); for a repo-root session it equals current and is skipped.
-	const candidates = [path.join(base, projectSlug(cwd)), path.join(base, legacySlug(cwd))];
-	for (const legacy of candidates) {
-		if (legacy === current || !fs.existsSync(legacy)) continue;
-		try {
-			fs.renameSync(legacy, current);
-		} catch (error) {
-			// A failed migration must not take down session start, but the session then has no
-			// memories while they sit under the old slug, which reads as having lost them.
-			console.warn(
-				`nycode-memory: could not move ${legacy} to ${current}: ${errorMessage(error)}; this session starts without those memories`,
-			);
-		}
-		return;
+	const legacy = path.join(getAgentDir(), "memory", projectSlug(cwd));
+	if (legacy === current || !fs.existsSync(legacy)) return;
+	try {
+		fs.renameSync(legacy, current);
+	} catch (error) {
+		// A failed migration must not take down session start, but the session then has no
+		// memories while they sit under the old slug, which reads as having lost them.
+		console.warn(
+			`nycode-memory: could not move ${legacy} to ${current}: ${errorMessage(error)}; this session starts without those memories`,
+		);
 	}
 }
 

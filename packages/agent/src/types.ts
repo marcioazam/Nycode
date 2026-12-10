@@ -134,7 +134,7 @@ export interface AfterToolCallContext {
 }
 
 /** Context passed to completed-turn callbacks. */
-export interface AgentTurnContext {
+interface AgentTurnContext {
 	/** The assistant message that completed the turn. */
 	message: AssistantMessage;
 	/** Tool result messages emitted for the completed turn. */
@@ -146,7 +146,7 @@ export interface AgentTurnContext {
 }
 
 /** Decision returned by {@link FinishTurn}. Returning undefined preserves normal scheduling. */
-export type AgentTurnDecision = { action: "continue" } | { action: "end" };
+type AgentTurnDecision = { action: "continue" } | { action: "end" };
 
 /**
  * Called after a completed assistant turn and all of its tool-result messages, but before `turn_end`.
@@ -173,7 +173,7 @@ export interface AgentLoopTurnUpdate {
 }
 
 /** Runtime state available immediately before a conversational provider request. */
-export interface PrepareRequestContext {
+interface PrepareRequestContext {
 	context: AgentContext;
 	// `any`: a model of whichever API; hosts read it back as their concrete `Model<...>` (public type).
 	model: Model<any>;
@@ -525,7 +525,7 @@ export type AgentToolUpdateCallback<T = any> = (partialResult: AgentToolResult<T
  * The arguments type of a tool with parameter schema `TParameters`: nycode-schema's `Static<TParameters>` (the builders'
  * type, TypeBox's for the common TypeBox kinds, else `unknown`), and `any` for `AgentTool<any>`.
  */
-export type AgentToolParams<TParameters> = IsAny<TParameters> extends true ? any : Static<TParameters>;
+type AgentToolParams<TParameters> = IsAny<TParameters> extends true ? any : Static<TParameters>;
 
 // `0 extends 1 & T` is resolved too early for a `T` constrained to `object`; this form waits for the argument.
 type IsAny<T> = boolean extends (T extends never ? true : false) ? true : false;

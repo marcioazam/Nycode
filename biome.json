@@ -41,7 +41,6 @@
 			"!**/models.generated.ts",
 			"!**/*.models.ts",
 			"!!**/node_modules",
-			"!!apps",
 			"!!import"
 		]
 	},

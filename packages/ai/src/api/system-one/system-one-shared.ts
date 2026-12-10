@@ -30,7 +30,7 @@ interface SystemOneImageUrlPart {
 }
 
 /** TypeSafe System One request body without the transport-specific envelope. */
-export interface SystemOneWireRequest {
+interface SystemOneWireRequest {
 	/** The context state, or with images a list of the images or their asset names followed by the state. */
 	state: unknown;
 	questions: Record<string, unknown>;
@@ -50,10 +50,10 @@ export interface SystemOneWireRequest {
  *   `state: [{ type: "image_url", image_url: { url } }, state]`. OpenRouter accepts this for every
  *   model, and drops `assets` silently.
  */
-export type SystemOneImageInput = NonNullable<SystemOneCompat["imageInput"]>;
+type SystemOneImageInput = NonNullable<SystemOneCompat["imageInput"]>;
 
 /** System One compatibility settings with every field resolved. */
-export type ResolvedSystemOneCompat = Required<SystemOneCompat>;
+type ResolvedSystemOneCompat = Required<SystemOneCompat>;
 
 /** TypeSafe's opt-in header for its experimental image input. */
 const IMAGE_OPT_IN_HEADERS = { "TypeSafe-Danger-Zone-Images": "true" };

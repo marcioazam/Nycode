@@ -1,14 +1,12 @@
-import type { OAuthCredentials } from "../auth/types.ts";
-
 /** Legacy extension OAuth prompt. */
-export interface OAuthPrompt {
+interface OAuthPrompt {
 	message: string;
 	placeholder?: string;
 	allowEmpty?: boolean;
 }
 
 /** Legacy extension OAuth authorization link. */
-export interface OAuthAuthInfo {
+interface OAuthAuthInfo {
 	url: string;
 	instructions?: string;
 }
@@ -25,12 +23,12 @@ export interface OAuthDeviceCodeInfo {
 	expiresInSeconds?: number;
 }
 
-export interface OAuthSelectOption {
+interface OAuthSelectOption {
 	id: string;
 	label: string;
 }
 
-export interface OAuthSelectPrompt {
+interface OAuthSelectPrompt {
 	message: string;
 	options: OAuthSelectOption[];
 }
@@ -45,5 +43,3 @@ export interface OAuthLoginCallbacks {
 	onSelect(prompt: OAuthSelectPrompt): Promise<string | undefined>;
 	signal?: AbortSignal;
 }
-
-export type { OAuthCredentials };

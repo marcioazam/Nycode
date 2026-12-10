@@ -4,16 +4,14 @@
 	"type": "module",
 	"workspaces": [
 		"packages/*",
-		"apps/*",
-		"packages/chord/test/examples/61-tutorial",
 		"packages/coding-agent/examples/extensions/with-deps",
 		"packages/coding-agent/examples/extensions/custom-provider-anthropic",
 		"packages/coding-agent/examples/extensions/gondolin"
 	],
 	"scripts": {
 		"clean": "npm run clean --workspaces --if-present",
-		"build": "npm --prefix packages/telemetry run build && npm --prefix packages/schema run build && npm --prefix packages/chord run build && npm --prefix packages/tui run build && npm --prefix packages/codemode run build && npm --prefix packages/mcp run build && npm --prefix packages/ai run build && npm --prefix packages/durable run build && npm --prefix packages/env run build && npm --prefix packages/agent run build && npm --prefix packages/coding-agent run build",
-		"build:offline": "npm --prefix packages/telemetry run build && npm --prefix packages/schema run build && npm --prefix packages/chord run build && npm --prefix packages/tui run build && npm --prefix packages/codemode run build && npm --prefix packages/mcp run build && npm --prefix packages/ai run build:offline && npm --prefix packages/durable run build && npm --prefix packages/env run build && npm --prefix packages/agent run build && npm --prefix packages/coding-agent run build",
+		"build": "npm --prefix packages/telemetry run build && npm --prefix packages/schema run build && npm --prefix packages/tui run build && npm --prefix packages/codemode run build && npm --prefix packages/mcp run build && npm --prefix packages/ai run build && npm --prefix packages/agent run build && npm --prefix packages/coding-agent run build",
+		"build:offline": "npm --prefix packages/telemetry run build && npm --prefix packages/schema run build && npm --prefix packages/tui run build && npm --prefix packages/codemode run build && npm --prefix packages/mcp run build && npm --prefix packages/ai run build:offline && npm --prefix packages/agent run build && npm --prefix packages/coding-agent run build",
 		"build:native:darwin": "npm --prefix packages/tui run build:native:darwin",
 		"build:native:linux": "npm --prefix packages/tui run build:native:linux",
 		"build:native:win32": "npm --prefix packages/tui run build:native:win32",
@@ -44,8 +42,6 @@
 		"version:major": "npm version major --workspace packages --no-git-tag-version --no-workspaces-update && node scripts/sync-versions.js && npm install --package-lock-only --ignore-scripts",
 		"version:set": "npm version --workspace packages --no-workspaces-update",
 		"release:local": "node scripts/release/local-release.mjs",
-		"release:p3:local": "node --disable-warning=ExperimentalWarning apps/p3/scripts/release-local.ts",
-		"release:p4:local": "node --disable-warning=ExperimentalWarning apps/p4/scripts/release-local.ts",
 		"pack:packages": "node scripts/package-artifacts/pack-packages.mjs",
 		"install-lock:coding-agent": "node scripts/package-artifacts/generate-coding-agent-install-lock.mjs",
 		"release:patch": "node scripts/release.mjs patch",

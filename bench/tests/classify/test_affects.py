@@ -32,7 +32,6 @@ def verdict(*files: str, files_changes: dict[str, list[str]] | None = None) -> b
             "bench/tests/test_y.py",
             "tools/test_z.py",
         ),
-        ("apps/p2-mac/Sources/P2Mac/Brain.swift", "apps/p2-mac/Package.swift"),  # D-23
         (
             "packages/coding-agent/resources/themes/dark.json",
             "packages/coding-agent/resources/statusline/a.json",
@@ -112,7 +111,6 @@ def test_functional(files: tuple[str, ...]) -> None:
         ".claude/settings.json",
         ".nycode/agents/reviewer.md",
         "packages/evals/src/run.ts",
-        "packages/env/daemon/src/main.rs",
     ],
 )
 def test_developer_tooling_is_non_functional(path: str) -> None:
@@ -125,7 +123,7 @@ def test_developer_tooling_is_non_functional(path: str) -> None:
         "packages/coding-agent/examples/config/mcp.json",  # bench/arms/nycode copies it into the stage
         "packages/coding-agent/src/core/schemas/tool.ts",  # `*` does not cross a segment
         "packages/coding-agent/src/examples/a.ts",
-        "packages/env/src/index.ts",
+        "packages/mcp/src/index.ts",
         "scripts/build/build-coding-agent-bundle.mjs",
         "tsconfig.base.json",
     ],

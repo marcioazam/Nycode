@@ -585,14 +585,7 @@ export class InteractiveMode {
 		});
 
 		// Show startup warnings
-		const {
-			migratedProviders,
-			startupDiagnostics,
-			modelFallbackMessage,
-			initialMessage,
-			initialImages,
-			initialMessages,
-		} = this.options;
+		const { startupDiagnostics, modelFallbackMessage, initialMessage, initialImages, initialMessages } = this.options;
 
 		this.showRuntimeDiagnostics([
 			...(startupDiagnostics ?? []),
@@ -601,10 +594,6 @@ export class InteractiveMode {
 				message: `Invalid keybindings file ${path}: ${error.message}`,
 			})),
 		]);
-
-		if (migratedProviders && migratedProviders.length > 0) {
-			this.showWarning(`Migrated credentials to auth.json: ${migratedProviders.join(", ")}`);
-		}
 
 		if (modelFallbackMessage) {
 			this.showWarning(modelFallbackMessage);

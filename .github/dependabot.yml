@@ -11,7 +11,7 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
-  # Workspaces (packages/*, apps/*) resolve from the root package-lock.json.
+  # Workspaces (packages/*) resolve from the root package-lock.json.
   # packages/coding-agent/install-lock/ is generated from it; do not target it.
   # Group only minor/patch version updates and ignore major version bumps: breaking majors
   # (provider SDKs, test runners, Node types) arrive via upstream syncs so the fork does not

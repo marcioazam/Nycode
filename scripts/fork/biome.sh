@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# `biome check --write` on a tree (root, apps/p2, apps/p3, apps/p4), the formatting the fork rename carries (08 section 4.3).
+# `biome check --write` on a tree, the formatting the fork rename carries (08 section 4.3).
 # Biome is the caller's: <repository of this script>/node_modules/.bin/biome, the version pinned in its package.json.
 # Exit 1 from biome only means diagnostics are left after the formatting was applied, so it is not fatal here.
 # Usage: biome.sh ROOT
@@ -14,7 +14,5 @@ biome=$(cd "$here/../.." && pwd)/node_modules/.bin/biome
 }
 log=$(mktemp)
 trap 'rm "$log"' EXIT
-for d in . apps/p2 apps/p3 apps/p4; do
-  (cd "$root/$d" && "$biome" check --write . >"$log" 2>&1 || true)
-  tail -2 "$log" | head -1
-done
+(cd "$root" && "$biome" check --write . >"$log" 2>&1 || true)
+tail -2 "$log" | head -1

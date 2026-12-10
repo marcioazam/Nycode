@@ -5,11 +5,9 @@
  * worker threads, stays in the main entry.
  */
 
-export { CodemodeSandboxBase } from "./runtime/execution.ts";
 export {
 	DEFAULT_INTERRUPT_BUDGET,
 	InlineCodemodeSandbox,
-	type InlineCodemodeSandboxOptions,
 } from "./runtime/inline.ts";
 export {
 	MAX_OUTPUT_CHARS,
@@ -17,38 +15,10 @@ export {
 	MAX_STORE_TOTAL_CHARS,
 	MAX_STORE_VALUE_CHARS,
 } from "./runtime/quickjs/prelude-source.ts";
-export type { HostToWorkerMessage, VmStartData, WorkerToHostMessage } from "./runtime/quickjs/protocol.ts";
-export {
-	type CodemodeRemote,
-	type CodemodeRemoteExchange,
-	type CodemodeRemoteMessage,
-	type CodemodeRemoteReply,
-	type CodemodeRemoteRequest,
-	type CodemodeServeOptions,
-	RemoteCodemodeSandbox,
-	type RemoteCodemodeSandboxOptions,
-	serveCodemodeRemote,
-} from "./runtime/remote.ts";
+export { RemoteCodemodeSandbox } from "./runtime/remote.ts";
 export type {
-	CodemodeCall,
-	CodemodeCallStatus,
-	CodemodeDeclaredGlobal,
-	CodemodeDeclaredTool,
-	CodemodeDuring,
-	CodemodeError,
-	CodemodeErrorKind,
-	CodemodeExecuteOptions,
-	CodemodeHostCall,
 	CodemodeJsonSchema,
-	CodemodeOutcome,
-	CodemodeOutputItem,
 	CodemodeResult,
-	CodemodeRun,
-	CodemodeRunOptions,
-	CodemodeSandboxBaseOptions,
-	CodemodeStoreWrites,
 	CodemodeTool,
-	CodemodeToolContext,
 } from "./runtime/sandbox-api.ts";
 export { toCodemodeIdentifier } from "./runtime/tool-identifier.ts";
-export type { CodemodeWasmModule } from "./wasm.ts";

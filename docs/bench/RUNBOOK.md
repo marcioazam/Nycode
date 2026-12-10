@@ -64,8 +64,8 @@ Trocar OAuth por API muda o pedido do pi (sem a identidade do Claude Code no sys
 6. Contrato mudou em 2026-11-17 por decisão do dono e foi reescrito para o Nycode em F3 (D-21): o benchmark só roda quando
    o PR muda o comportamento funcional do produto. Antes do `pending`, `bench run affects` (`bench/classify/affects.py`)
    lê `git diff base...head`. É não funcional: documentação (`docs/**`, `*.md`, `packages/*/docs/**`), ferramental do
-   repositório (`.github`, `.husky`, `scripts/ci`, `scripts/check-*`, `bench/**`, licença e dotfiles), testes,
-   `apps/**` (fora dos gates, D-23) e UI pura (`resources/themes`, `resources/statusline`, `packages/tui/**`, `src/modes/interactive/**`,
+   repositório (`.github`, `.husky`, `scripts/ci`, `scripts/check-*`, `bench/**`, licença e dotfiles), testes
+   e UI pura (`resources/themes`, `resources/statusline`, `packages/tui/**`, `src/modes/interactive/**`,
    `src/core/export-html/**` e as extensões visuais `src/extensions/{ui,transcript-rendering,footer,sticky-prompt,chat-margin,code-blocks,status-line,image-open,hook-message-view,sound-notify,notify,avisos,dev-commands}`; D-64).
    O benchmark só roda quando o PR mexe em prompts, na comunicação com o modelo ou no que o agente faz;
    `session-title` continua funcional porque chama o modelo.
@@ -96,7 +96,7 @@ Sempre falha para "rodar": o que não se prova igual roda de novo.
 
 - **L0, caminhos** (`bench/classify/affects.py`): ferramental de desenvolvimento fora do braço (`scripts/fork`,
   `scripts/harness`, `packages/*/examples`, `packages/*/schemas`, configs do vitest, `biome.json`, `.claude`, `.nycode`,
-  `packages/evals`, `packages/env/daemon`) é não funcional; `packages/coding-agent/examples/config/mcp.json` continua
+  `packages/evals`) é não funcional; `packages/coding-agent/examples/config/mcp.json` continua
   funcional (o braço lê). Qualquer arquivo de `packages/*/src/**` que não seja teste é funcional, inclusive `.md`
   (o `copy-assets` copia `src/**/*.md`, como os prompts de subagentes, para o `dist` e `src/config.ts` os lê).
   O build do braço grava as entradas do bundle (`NYCODE_BUNDLE_INPUTS`, em `<stage>/bundle-inputs.json`) e

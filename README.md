@@ -343,11 +343,8 @@ The **native TypeScript permission engine** checks every tool call before it run
 |---|---|
 | **[@nycode/agent-core](packages/agent)** | General-purpose agent with transport abstraction, state management, and attachment support |
 | **[@nycode/ai](packages/ai)** | Unified LLM API with automatic model discovery and provider configuration |
-| **[@nycode/chord](packages/chord)** | Object runtime for apps across processes: contracts, documents, a store, links, plugins with hot reload, HTTP, workers, web and terminal clients |
 | **[@nycode/codemode](packages/codemode)** | Sandboxed JavaScript execution where the only capability is calling injected tools |
 | **[@nycode/coding-agent](packages/coding-agent)** | Coding agent CLI with read, bash, edit, write tools and session management |
-| **[@nycode/durable](packages/durable)** | Durable conversation, task, and document runtime for Nycode |
-| **[@nycode/env](packages/env)** | Remote execution environments for Nycode Durable: a small daemon deployed over SSH and its ExecutionEnv client |
 | **[@nycode/mcp](packages/mcp)** | Standalone Model Context Protocol client for Nycode and other applications |
 | **[@nycode/schema](packages/schema)** | JSON Schema validation without eval: drafts 2020-12 and 7, compiled into plain closures |
 | **[@nycode/telemetry](packages/telemetry)** | Vendor-neutral telemetry contracts and typed schema utilities for Nycode |
@@ -383,7 +380,7 @@ its Nycode dependencies from the same artifact set. npm is the default:
 node scripts/package-install/use-local-packages.mjs \
   --manifest .artifacts/nycode-packages/manifest.json \
   --consumer ../my-project \
-  --package @nycode/durable \
+  --package @nycode/mcp \
   --package @nycode/agent-core
 cd ../my-project
 npm install --ignore-scripts
@@ -425,8 +422,8 @@ Every pull request and push to `main` is verified by SHA-pinned, least-privilege
 
 | Workflow | What it verifies |
 | --- | --- |
-| [`ci.yml`](.github/workflows/ci.yml) | Offline/online build, Biome lint/format, `tsc --noEmit`, pinned deps, entry-graph budgets, `install-lock` sync, changelog immutability, full workspace test suites (`coding-agent`, `chord`, `durable`, `other` including Rust `nycode-env` daemon) and MCP conformance |
-| [`ci-static.yml`](.github/workflows/ci-static.yml) | Python (`ruff`, `mypy --strict`, `pytest` + `diff-cover >= 80%`), Shell (`shellcheck`, `shfmt`), Markdown (`markdownlint`), fork seam inventory (`seams 25/25 --strict`), residue/scope gates, structure budgets and mutation checks |
+| [`ci.yml`](.github/workflows/ci.yml) | Offline/online build, Biome lint/format, `tsc --noEmit`, pinned deps, entry-graph budgets, `install-lock` sync, changelog immutability, full workspace test suites (`coding-agent` and `other`) and MCP conformance |
+| [`ci-static.yml`](.github/workflows/ci-static.yml) | Python (`ruff`, `mypy --strict`, `pytest` + `diff-cover >= 80%`), Shell (`shellcheck`, `shfmt`), Markdown (`markdownlint`), fork seam inventory (`seams 24/24 --strict`), residue/scope gates, structure budgets and mutation checks |
 | [`ci-security.yml`](.github/workflows/ci-security.yml) | Hardened runner (`egress-policy: block`) running `gitleaks`, `trufflehog`, `semgrep`, `osv-scanner`, `actionlint` and `zizmor` |
 | [`codeql.yml`](.github/workflows/codeql.yml) | GitHub CodeQL SAST across `javascript-typescript`, `python` and `actions` |
 | [`dependency-review.yml`](.github/workflows/dependency-review.yml) | GitHub Dependency Review on pull requests (fails on `high`+ advisories) |
@@ -436,8 +433,8 @@ Every pull request and push to `main` is verified by SHA-pinned, least-privilege
 | [`merge-policy.yml`](.github/workflows/merge-policy.yml) | Enforces squash merges for normal PRs and merge commits only for upstream syncs (D-07) |
 
 Branch protection on `main` (ruleset `main`): no deletion, no force push, squash or merge only, conversations resolved,
-and these required checks on the up-to-date head: `build-check`, `test (coding-agent)`, `test (durable)`,
-`test (chord)`, `test (other)`, `mcp-conformance`, `ci-static`, `ci-security` and `instruction-budget`. It requires
+and these required checks on the up-to-date head: `build-check`, `test (coding-agent)`,
+`test (other)`, `mcp-conformance`, `ci-static`, `ci-security` and `instruction-budget`. It requires
 0 approving reviews (owner decision 2026-11-24): this is a single-maintainer repository, so the checks are the gate,
 not a review count nobody else can satisfy.
 

@@ -3,8 +3,6 @@ import { getPowerShellConfig } from "../../../process/shell.ts";
 import { wrapToolDefinition } from "../tool-definition-wrapper.ts";
 import {
 	type BashOperations,
-	type BashSpawnContext,
-	type BashSpawnHook,
 	type BashToolDetails,
 	type BashToolInput,
 	type BashToolOptions,
@@ -32,8 +30,6 @@ export const powershellToolSystemPromptContribution = {
 } as const;
 
 export type PowerShellOperations = BashOperations;
-export type PowerShellSpawnContext = BashSpawnContext;
-export type PowerShellSpawnHook = BashSpawnHook;
 export type PowerShellToolDetails = BashToolDetails;
 export type PowerShellToolInput = BashToolInput;
 

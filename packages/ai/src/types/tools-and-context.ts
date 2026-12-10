@@ -1,9 +1,9 @@
 import type { Message } from "./messages.ts";
 
 /** OpenAI grammar variants for constrained sampling. */
-export type GrammarFormat = "openai_lark" | "openai_regex";
+type GrammarFormat = "openai_lark" | "openai_regex";
 
-export type GrammarVariants = Partial<Record<GrammarFormat, string>>;
+type GrammarVariants = Partial<Record<GrammarFormat, string>>;
 
 /**
  * Optional provider-side constrained sampling configs for a tool.
@@ -22,7 +22,7 @@ export type ConstrainedSamplingConfig =
 			variants: GrammarVariants;
 	  };
 
-export interface CustomToolGrammarFormat {
+interface CustomToolGrammarFormat {
 	type: "grammar";
 	syntax: "lark" | "regex";
 	definition: string;
