@@ -279,7 +279,8 @@ export function registerUnifiedSkillTool(
 	deps: {
 		collectSkills: (ctx: ExtensionContext) => UnifiedSkillEntry[];
 		expand: ExpandSkill;
-		skillOverrideFor: (name: string, cwd: string, trusted: boolean) => string | undefined;
+		/** Read the settings chain once and return a lookup keyed by trimmed NFKC skill name. */
+		skillOverrides: (cwd: string, trusted: boolean) => (name: string) => string | undefined;
 	},
 ): (ctx: ExtensionContext) => void {
 	const catalog = new Map<string, UnifiedSkillEntry>();
@@ -329,7 +330,7 @@ export function registerUnifiedSkillTool(
 				}
 				const trusted = isProjectApprovedSilently(ctx);
 				if (!entry.isPlugin) {
-					const override = deps.skillOverrideFor(entry.name, ctx.cwd, trusted);
+					const override = deps.skillOverrides(ctx.cwd, trusted)(entry.name);
 					if (override === "off" || override === "user-invocable-only") {
 						throw new Error(
 							`Skill "${entry.name}" cannot be invoked by the model (skillOverrides: ${override}).`,
@@ -390,9 +391,11 @@ export function registerUnifiedSkillTool(
 		catalog.clear();
 		if (process.env.NYCODE_SUBAGENT_NO_SKILLS === "1") return;
 		const trusted = isProjectApprovedSilently(ctx);
+		let overrideOf: ((name: string) => string | undefined) | undefined;
 		for (const entry of deps.collectSkills(ctx)) {
 			if (!entry.isPlugin) {
-				const override = deps.skillOverrideFor(entry.name, ctx.cwd, trusted);
+				overrideOf ??= deps.skillOverrides(ctx.cwd, trusted);
+				const override = overrideOf(entry.name);
 				if (override === "off") continue;
 				if (override === "user-invocable-only") {
 					catalog.set(entry.name, { ...entry, disableModelInvocation: true });

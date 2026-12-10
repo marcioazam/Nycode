@@ -302,7 +302,7 @@ export default function skillsExtension(nycode: ExtensionAPI) {
 			return [...collectLocalSkillEntries(uniqueRoots), ...collectPluginSkillEntries()];
 		},
 		expand,
-		skillOverrideFor,
+		skillOverrides,
 	});
 	nycode.on("session_start", (_event, ctx) => {
 		turnScope.reset();
@@ -365,19 +365,22 @@ function resolveSkillOverrides(cwd: string, trusted: boolean): Record<string, st
 	return merged;
 }
 
-/** Claude's `skillOverrides` value for one skill from the settings chain, later
- * files winning: "off" hides the skill entirely, "name-only" trims its listing.
- * The managed-settings.json layer ends the chain so managed policy always wins. */
-function skillOverrideFor(name: string, cwd: string, trusted: boolean): string | undefined {
+/** Read Claude's `skillOverrides` settings chain once and return a lookup by
+ * trimmed NFKC skill name, later files winning: "off" hides the skill entirely,
+ * "name-only" trims its listing. The managed-settings.json layer ends the chain
+ * so managed policy always wins. */
+function skillOverrides(cwd: string, trusted: boolean): (name: string) => string | undefined {
 	const overrides = resolveSkillOverrides(cwd, trusted);
-	const key = name.trim().normalize("NFKC");
-	return Object.hasOwn(overrides, key) ? overrides[key] : undefined;
+	return (name) => {
+		const key = name.trim().normalize("NFKC");
+		return Object.hasOwn(overrides, key) ? overrides[key] : undefined;
+	};
 }
 
 /** Claude's skillOverrides "off": the skill is hidden and does not run; the
  * invocation is swallowed with a notice. Undefined lets the invocation proceed. */
 function refusedByOverride(name: string, ctx: ExtensionContext, trusted: boolean): { action: "handled" } | undefined {
-	if (skillOverrideFor(name, ctx.cwd, trusted) !== "off") return undefined;
+	if (skillOverrides(ctx.cwd, trusted)(name) !== "off") return undefined;
 	if (ctx.hasUI) ctx.ui.notify(`Skill "${name}" is turned off by skillOverrides in settings.`, "info");
 	return { action: "handled" };
 }
