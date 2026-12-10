@@ -24,8 +24,8 @@ auditoria.
 - [ ] 10. C5, gate do head e PR sem merge
 - [ ] 11. Captura, memória e relatório
 
-As tarefas 10 e 11 terminam depois do commit deste registro (C5). O corpo do PR traz o `local.sh` do head, e o
-relatório final traz o PR, o AC8 e a passada final do `plan-reviewer`.
+As tarefas 10 e 11 terminam depois do commit deste registro (C5, corrigido pelo C6). O corpo do PR traz o `local.sh` do
+head, e o relatório final traz o PR, o AC8 e a passada final do `plan-reviewer`.
 
 ## Achados
 
@@ -331,6 +331,20 @@ As tarefas 2 a 4 rodaram o vitest só nos arquivos da tarefa, a partir de `packa
   - nenhum achado (0 alto, 0 médio, 0 baixo), `PLAN_REVIEW: complete`.
 - Depois: o `skills/` do subagente foi removido (D16), e o status do WT só tem este registro.
 
+### Tarefa 10
+
+- O registro passou por `check-leaks.sh --staged` (saída 0, com gitleaks, trufflehog e identificadores limpos), pelo
+  markdownlint-cli2 0.24.1 com a config do repo (saída 0) e por um `rg` sem caractere bidi cru, caminho com a home ou
+  nome do usuário.
+- O `git-delivery` (gemini-4-neon, esforço high, cwd no WT) fez o C5 `ff998b91c`, com gitleaks limpo, e rodou o
+  `git-deliver gate` com o `local.sh` nesse head. O `local.sh` saiu 1 em 216 s:
+  - `ci-security` ok em 87 s, e `instruction-budget` ok;
+  - `ci-static` falhou só no `check-refs`, que leu o caminho da pasta dos subagentes, escrito em Surpresas, como
+    referência a uma skill inexistente chamada system. O mesmo erro sai rodando `python3 scripts/check-refs.py` no WT;
+  - os outros passos do `ci-static` passaram, entre eles markdownlint, estrutura, pytest com cobertura e o diff-cover.
+- Correção, pelo caminho de falha da tarefa 10: a frase de Surpresas diz o mesmo sem o caminho, num commit novo (C6),
+  e o gate roda de novo só no head novo.
+
 ## Surpresas
 
 - A cota do Gemini é da conta, não do modelo: `gemini-4-neon`, `-carbon` e `-hydrogen` caíram juntos. Os workers das
@@ -340,9 +354,9 @@ As tarefas 2 a 4 rodaram o vitest só nos arquivos da tarefa, a partir de `packa
 - Um subagente só acessa o próprio cwd. A 1ª tentativa da revisão T3, com o cwd padrão no checkout principal, teve o
   WT e a pasta dos planos negados. Desde então, todo subagente roda com cwd no WT, e o que ele lê vai para
   `node_modules/.sot-tel/`, ignorado pelo git (D22).
-- Os subagentes Antigravity criam `skills/system/run-workflow/SKILL.md` na raiz do cwd: apareceu `?? skills/` no WT às
-  20:11:29, igual byte a byte à cópia do harness. O checkout principal tem o mesmo `skills/` desde 2026-11-27, de antes
-  desta execução. Removido com `rm -r skills` (D16).
+- Os subagentes Antigravity criam na raiz do cwd uma pasta `skills`, com o `SKILL.md` do run-workflow em
+  `system/run-workflow/`: apareceu `?? skills/` no WT às 20:11:29, igual byte a byte à cópia do harness. O checkout
+  principal tem a mesma pasta desde 2026-11-27, de antes desta execução. Removida com `rm -r skills` (D16).
 - O harness exporta `AI_AGENT=nycode`, e o vitest 4.1.12 usa isso para ligar `skipFull` no reporter `text` da
   cobertura, o que esconde arquivo com 100% (D18).
 - A ferramenta de bash do `gate-runner` em Antigravity para em 600 s, mesmo com timeout pedido de 1800 s. O `./test.sh`
@@ -420,9 +434,9 @@ As tarefas 2 a 4 rodaram o vitest só nos arquivos da tarefa, a partir de `packa
 | AC1, status ausente vira Unset | atendido | tarefa 2 e vermelho na base (tarefa 9); `otlp.test.ts:80` segue verde |
 | AC2, escape de bidi, LS e PS | atendido | tarefa 3, L2 da tarefa 6 e vermelho na base (tarefa 9) |
 | AC3, filho limitado a 10 s | atendido | tarefa 4: a sonda dá `ETIMEDOUT` em 1004 ms, e o controle sem `timeout` dá `EXIT=124` |
-| AC4, README, CHANGELOG e registro | atendido | tarefas 5 e 6; este registro, commitado como C5 |
+| AC4, README, CHANGELOG e registro | atendido | tarefas 5 e 6; este registro, commitado como C5 e corrigido no C6 |
 | AC5, gate | atendido | tarefa 7: todo check com saída 0, os pulados explicados, `render.ts` e `otlp.ts` com 100% de linhas |
-| AC6, `local.sh` e `affects` | parcial neste commit | o `affects` deu `functional` (tarefa 8). O `local.sh` roda no head do C5, depois deste registro, e o resultado vai para o corpo do PR |
+| AC6, `local.sh` e `affects` | parcial neste commit | o `affects` deu `functional` (tarefa 8). O `local.sh` falhou no head do C5 (tarefa 10), roda de novo no head do C6, depois deste registro, e o resultado vai para o corpo do PR |
 | AC7, PR aberto sem merge | depois deste commit | o número e o head ficam no relatório final |
 | AC8, nada escrito em MAIN | atendido até a tarefa 9 | `ac8-check.log`; conferido de novo na tarefa 11 |
 | AC9, relatório | depois deste commit | tarefa 11 |
