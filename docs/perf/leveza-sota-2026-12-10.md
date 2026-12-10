@@ -408,6 +408,12 @@ Evidência medida, sem edição neste branch. O próximo passo de cada item é h
     #539, depois de um gate de 2026-12-06. Próximo passo
     (hipótese): reaproveitar a sessão de base entre os casos ou aquecer o jiti antes de medir. Dono: testes do
     coding-agent.
+13. **`anthropic-oauth.test.ts` do ai exige a porta 53692 livre na máquina.** Dois casos usam a porta fixa do
+    callback OAuth da Anthropic (`127.0.0.1:53692`): um espera essa porta no `redirect_uri` e o outro a ocupa ele
+    mesmo para forçar o fallback. Com outro processo segurando a porta, os dois falham, como no gate 4 (head
+    5017d79ab); o código sob teste age certo e cai numa porta livre. Repro: `/tmp/leveza/oauth-port-repro.sh`.
+    Próximo passo (hipótese): o teste recebe a porta preferida ou usa uma porta efêmera. Dono: testes do ai (fora
+    do escopo, A2).
 
 ## Surpresas
 
@@ -600,3 +606,13 @@ Evidência medida, sem edição neste branch. O próximo passo de cada item é h
   - Item "não provado" da lente de testes descartado: possível vazamento de `statusPendente` entre testes; o vitest roda
     os testes de um arquivo em ordem e o teste 4 espera `false`.
   - Próximo passo: o gate inteiro roda de novo no head novo.
+- 2026-12-10 10:53: gate 4 no head 5017d79ab. `build`, `check`, `local-ci` e `ts-coverage` passaram. O `test` caiu
+  em 2 casos de `packages/ai/test/auth/oauth/authorization-code/anthropic-oauth.test.ts`, um arquivo que este branch
+  não toca (`git diff 2e2649f4e..HEAD -- packages/ai` vazio).
+  - Causa: às 10:42 outro processo segurava `127.0.0.1:53692`, a porta fixa do callback OAuth da Anthropic. Um caso
+    recebeu `listen EADDRINUSE` ao ocupar a porta ele mesmo; no outro, o código caiu numa porta livre (32861) e o
+    teste esperava 53692. Às 10:52 a porta já estava livre; o processo que a segurava não foi identificado.
+  - Repro (`/tmp/leveza/oauth-port-repro.sh`): 9/9 com a porta livre; as mesmas 2 falhas, com as mesmas mensagens,
+    com outro processo segurando a porta; 9/9 de novo depois de soltá-la.
+  - Decisão: o teste não muda neste branch (o ai fica fora do escopo, A2) e vai para os achados (item 13). O gate
+    inteiro roda de novo no head novo, com a porta 53692 conferida livre antes do lançamento.
