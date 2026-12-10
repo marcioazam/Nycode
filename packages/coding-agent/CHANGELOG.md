@@ -82,6 +82,7 @@
 - `/new`, `/resume` and fork keep live runs (`run start`, bash `run_in_background`, a detected `nohup`) in the Run section, as Claude Code keeps background tasks running and listed after `/clear`. Before, the run kept running but left the Run section, `task_stop` could not find it and it no longer counted toward the limit of 8 live runs. Finished runs and runs whose process is already being stopped (a `monitor` watch ends on the switch) still go, and a run's finish notice still reaches the active session.
 - The read-only built-in agents (`Explore`, `Plan`, `code-reviewer`, `gate-runner`, `plan-reviewer`, `security-reviewer`) no longer inherit MCP tools, which could write (Linear, browser, desktop): their `disallowedTools` now include `mcp__*`
 - A subagent's `disallowedTools` entries `mcp__*`, `mcp__<server>` and `mcp__<server>__*` also stay as patterns in the child's `--exclude-tools`, so a server the parent had not connected yet is denied too
+- Denying `mcp__*` for a subagent also denies the MCP resource tools (`list_mcp_resources`, `list_mcp_resource_templates`, `read_mcp_resource`), which `tool_search` could otherwise load
 - `headless-lean` now recognizes the embedded `# Working contract (Nycode)` title, so the short headless contract replaces it
 - The `mcp_servers` prompt section no longer lists a connected server when `--tools`/`--exclude-tools` leave the session none of its tools
 
