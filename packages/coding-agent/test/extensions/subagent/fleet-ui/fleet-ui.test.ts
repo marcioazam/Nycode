@@ -640,7 +640,7 @@ test("registerFleetUi: widget abaixo do editor, teclas, sem UI/filho não regist
 });
 
 test("registerFleetUi: o tick de 1 s assina um source que só aparece depois do session_start e repinta quando há linhas", async () => {
-	vi.useFakeTimers({ toFake: ["setInterval"] });
+	vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
 	const { nycode, handlers } = fakeNycode();
 	const src = fakeSource([]);
 	let source: FakeSource | undefined;
@@ -669,6 +669,44 @@ test("registerFleetUi: o tick de 1 s assina um source que só aparece depois do 
 		listener0();
 		assert.equal(r.renders, 3, "e depois nenhum");
 		assert.equal(src.listeners.length, 1, "o mesmo source não é assinado de novo");
+	} finally {
+		await must(handlers.session_shutdown, "session_shutdown")();
+		vi.useRealTimers();
+	}
+	assert.equal(src.listeners.length, 0);
+});
+
+test("registerFleetUi: ocioso sem linhas desarma o tick de 250 ms e rearma quando o source avisa", async () => {
+	vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+	const { nycode, handlers } = fakeNycode();
+	const src = fakeSource([]);
+	fleetUi.registerFleetUi(nycode, () => src);
+	const { ctx, rec: r, tui } = fakeUi();
+	try {
+		await must(handlers.session_start, "session_start")({}, ctx);
+		must(r.widgets[0], "widgets[0]").content(tui, theme);
+		const listener0 = must(src.listeners[0], "listeners[0]");
+
+		vi.advanceTimersByTime(1000);
+		assert.equal(vi.getTimerCount(), 0, "assinado e sem nada para desenhar: o tick para");
+		assert.equal(r.renders ?? 0, 0, "sem linhas não repinta");
+		vi.advanceTimersByTime(10_000);
+		assert.equal(vi.getTimerCount(), 0, "sem nenhum tick em 10 s ociosos");
+		assert.equal(r.renders ?? 0, 0, "sem repintar em 10 s ociosos");
+
+		src.records.push(rec("a", null, 1, { state: "running" }));
+		listener0();
+		assert.equal(r.renders, 1, "o aviso do source desenha o primeiro quadro");
+		assert.equal(vi.getTimerCount(), 1, "o aviso com linhas rearma o tick");
+		vi.advanceTimersByTime(1000);
+		assert.equal(r.renders, 2, "com linhas o tick volta a repintar a cada 1 s");
+
+		src.records.length = 0;
+		listener0();
+		assert.equal(r.renders, 3, "a frota esvaziou: um quadro para limpar");
+		vi.advanceTimersByTime(1000);
+		assert.equal(vi.getTimerCount(), 0, "no próximo segundo ocioso o tick volta a parar");
+		assert.equal(r.renders, 3, "sem repintar depois de limpar");
 	} finally {
 		await must(handlers.session_shutdown, "session_shutdown")();
 		vi.useRealTimers();
