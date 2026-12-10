@@ -25,6 +25,9 @@
 ### Fixed
 
 - A `cyber` or `frontier_llm` refusal from `claude-sonnet-5-5` now reruns on `claude-sonnet-5` when no fallback is configured, matching Anthropic's documented Sonnet 5.5 fallback; before, the run ended on the refusal. A refusal that arrives mid-stream after a partial tool call now falls back too; the partial call never runs and is dropped from the context.
+### Fixed
+
+- A tool call blocked by the permission gate now tells the model that the whole call was rejected before it ran; before, the model could read a blocked compound command as only partly refused and report work that never happened.
 
 ## [2.1.0] - 2026-12-08
 
