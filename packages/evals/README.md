@@ -78,14 +78,16 @@ npm run eval:docs -w packages/evals -- -t "adds the model"
 
 The runner:
 
-1. Mounts the repository ephemerally for a Docker build, packs the current workspace packages using the repository's consumer-install machinery, then creates separate `without_docs` and `with_docs` images from the staged runtime.
+1. Mounts the repository ephemerally for a Docker build, packs the current workspace packages using the repository's consumer-install machinery, then creates separate `without_docs` and `with_docs` images from the staged runtime. Both build stages start from `node:26-slim` pinned by digest (`docker/Dockerfile`); Dependabot proposes digest updates monthly, and a Node major update stays a manual change.
 2. Discovers the selected cases in both images and requires identical cohorts.
 3. Plans every `(case, variant, model, runNumber)` arm before execution.
-4. Runs each arm in a fresh container. A failed or missing arm is recorded and the planned cohort continues.
+4. Runs each arm in a fresh container. Inside it, Vitest gets a hard limit: `NYCODE_EVAL_TASK_TIMEOUT_MS` milliseconds when the variable is set on the host (a positive integer, passed to discovery and to every arm), otherwise 30 minutes; past it, Vitest is killed with `SIGKILL`. A failed, missing, or timed-out arm is recorded as `errored` and the planned cohort continues. An invalid limit fails discovery before any arm runs.
 5. Reads native Vitest JSON through `@vitest-evals/core/node` when a report exists.
 6. Pairs exact arms and writes the comparison report. Blocked pairs withhold headline lift; the process exits nonzero.
 
 Repetition order alternates by run number to reduce order bias.
+
+Ctrl-C stops the runner but not an arm that already started: Docker forwards the signal to the container's PID 1, the entrypoint, and a PID 1 process does not die from a signal's default action. The arm runs to completion or to the limit, then gives `.eval/` back to your user. `docker kill`, and `docker stop` after its 10-second grace period, end the container without that ownership restore, so files under `.eval/` can stay owned by root.
 
 ## Documentation variants
 
@@ -94,6 +96,10 @@ Repetition order alternates by run number to reduce order bias.
 `with_docs` includes those files and uses the unchanged default prompt.
 
 Both variants install the same local workspace tarballs. Existing npm overrides ensure coding-agent's internal Nycode dependencies also come from the current repository rather than the registry. Documentation and source files from internal dependency packages are removed symmetrically so they cannot act as alternate instructions. Startup validates the image allowlist and verifies that the installed coding-agent package resolves from `dist/`. Eval definitions, evaluator helpers, fixtures, and Vitest configuration are root-owned and unreadable after the harness permanently drops to an unprivileged UID. Each run receives a new home, agent directory, workspace, session directory, and container filesystem.
+
+Each container runs read-only with `--security-opt no-new-privileges`, `--cap-drop ALL`, `--pids-limit 1024`, and `--memory 4g` with `--memory-swap 4g`, which leaves it no swap (`src/docker.ts`). The root startup phase keeps only `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `KILL`, `SETUID`, and `SETGID`. Rootless Docker applies the pids and memory limits only with cgroup v2 and systemd, and otherwise ignores them. The artifact mount stays closed to the unprivileged UID, so only root-run Vitest writes reports there.
+
+The containers get only the selected provider's entry from the host `auth.json` (`$NYCODE_CODING_AGENT_DIR` or `~/.nycode/agent`). The runner copies that entry to a `0600` file in a new `0700` directory `nycode-eval-auth-*` under the system temp directory (Node's `os.tmpdir()`, usually `$TMPDIR` or `/tmp`), mounts it read-only, and deletes the directory when it exits. If a signal kills the runner (Ctrl-C included), the directory stays behind; delete it by hand. Code the model writes can still reach the selected provider's credential.
 
 Documentation evals allow only `read`, `write`, `edit`, `grep`, `find`, and `ls` by default. They do not expose shell or web-search tools. Provider traffic still requires container network access, so Docker alone cannot prove that arbitrary code written by an agent never uses the network.
 

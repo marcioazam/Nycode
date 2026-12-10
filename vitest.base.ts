@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
@@ -51,10 +51,13 @@ export const workspaceSourcePaths = {
 /**
  * Aliases for the `@nycode/ai` subpaths whose source lives in a topic subdirectory (`./utils/retry` is
  * `src/utils/retry/retry.ts`). The package's `exports` map owns that mapping: `./dist/<path>.js` is `src/<path>.ts`.
+ * The eval image ships this file without `packages/ai` (`packages/evals/docker/install-runtime.mjs`) and uses none
+ * of these aliases, so there a missing manifest yields none.
  */
-const aiManifest: { exports: Record<string, { import: string }> } = JSON.parse(
-	readFileSync(new URL("./packages/ai/package.json", import.meta.url), "utf8"),
-);
+const aiManifestUrl = new URL("./packages/ai/package.json", import.meta.url);
+const aiManifest: { exports: Record<string, { import: string }> } = existsSync(aiManifestUrl)
+	? JSON.parse(readFileSync(aiManifestUrl, "utf8"))
+	: { exports: {} };
 const aiGroupedSubpathAliases = Object.entries(aiManifest.exports)
 	.filter(([subpath]) => /^\.\/(?:api|utils|providers)\/[^*]+$/.test(subpath) || /^\.\/[^*/]+$/.test(subpath))
 	.map(([subpath, target]) => ({

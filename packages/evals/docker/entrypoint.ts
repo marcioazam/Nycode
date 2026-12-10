@@ -78,6 +78,54 @@ export function chownTree(path: string, uid: number, gid: number): void {
 	lchownSync(path, uid, gid);
 }
 
+/**
+ * The hard limit of one vitest run: NYCODE_EVAL_TASK_TIMEOUT_MS when set, else 30 minutes (four times the 300 s test
+ * and hook timeouts of vitest.evals.config.ts, plus startup).
+ */
+export function resolveTaskTimeoutMs(env: NodeJS.ProcessEnv): number {
+	if (env.NYCODE_EVAL_TASK_TIMEOUT_MS === undefined) return 1_800_000;
+	return parseId("NYCODE_EVAL_TASK_TIMEOUT_MS", { env });
+}
+
+/**
+ * Runs `command` and returns its exit status. Past `timeoutMs` it is killed with SIGKILL, which a child stuck in a
+ * synchronous loop or ignoring SIGTERM cannot outlive. `cleanup` runs on every path.
+ */
+export function runBounded(
+	command: string,
+	args: readonly string[],
+	options: { cwd: string; env: NodeJS.ProcessEnv; timeoutMs: number },
+	cleanup: () => void,
+): number {
+	try {
+		const result = spawnSync(command, args, {
+			cwd: options.cwd,
+			env: options.env,
+			stdio: "inherit",
+			timeout: options.timeoutMs,
+			killSignal: "SIGKILL",
+		});
+		if (result.error) {
+			throw new Error(`${command} failed to run or exceeded its ${options.timeoutMs} ms limit.`, {
+				cause: result.error,
+			});
+		}
+		return result.status ?? 1;
+	} finally {
+		cleanup();
+	}
+}
+
+/** Gives `path` back to the host user in NYCODE_EVAL_ARTIFACT_UID/GID; does nothing when the host passed none. */
+export function restoreArtifactOwnership(path: string, env: NodeJS.ProcessEnv): void {
+	if (env.NYCODE_EVAL_ARTIFACT_UID === undefined || env.NYCODE_EVAL_ARTIFACT_GID === undefined) return;
+	chownTree(
+		path,
+		parseId("NYCODE_EVAL_ARTIFACT_UID", { allowZero: true, env }),
+		parseId("NYCODE_EVAL_ARTIFACT_GID", { allowZero: true, env }),
+	);
+}
+
 function assertRootOnly(path: string): void {
 	const stats = statSync(path);
 	if (stats.uid !== 0 || (stats.mode & 0o077) !== 0) {
@@ -96,6 +144,7 @@ function assertSandboxCannotRead(path: string, sandboxUid: number, sandboxGid: n
 }
 
 function runEntrypoint(): void {
+	const timeoutMs = resolveTaskTimeoutMs(process.env);
 	const sandboxUid = parseId("NYCODE_EVAL_SANDBOX_UID");
 	const sandboxGid = parseId("NYCODE_EVAL_SANDBOX_GID");
 
@@ -121,7 +170,6 @@ function runEntrypoint(): void {
 	const authSource = "/run/nycode-eval-secrets/auth.json";
 	if (existsSync(authSource)) copyFileSync(authSource, join(agentDir, "auth.json"));
 	chownTree(agentDir, sandboxUid, sandboxGid);
-	chownTree("/artifacts", sandboxUid, sandboxGid);
 	process.env.HOME = "/tmp/nycode-eval-bootstrap";
 	process.env.USERPROFILE = process.env.HOME;
 	process.env.NYCODE_CODING_AGENT_DIR = agentDir;
@@ -160,19 +208,10 @@ function runEntrypoint(): void {
 				"--reporter=json",
 				"--outputFile=/artifacts/vitest.json",
 			];
-	const result = spawnSync(process.execPath, commandArgs, { cwd: packageRoot, stdio: "inherit", env: process.env });
-	if (result.error) throw result.error;
-
-	const artifactUid = process.env.NYCODE_EVAL_ARTIFACT_UID;
-	const artifactGid = process.env.NYCODE_EVAL_ARTIFACT_GID;
-	if (artifactUid !== undefined && artifactGid !== undefined) {
-		chownTree(
-			"/artifacts",
-			parseId("NYCODE_EVAL_ARTIFACT_UID", { allowZero: true }),
-			parseId("NYCODE_EVAL_ARTIFACT_GID", { allowZero: true }),
-		);
-	}
-	process.exit(result.status ?? 1);
+	const status = runBounded(process.execPath, commandArgs, { cwd: packageRoot, env: process.env, timeoutMs }, () =>
+		restoreArtifactOwnership("/artifacts", process.env),
+	);
+	process.exit(status);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
