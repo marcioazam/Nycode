@@ -41,8 +41,27 @@ export function renderList(
 		const taskMarker = item.task ? `[${item.checked ? "x" : " "}] ` : "";
 		const marker = bullet + taskMarker;
 		const firstPrefix = indent + env.theme.listBullet(marker) + (styleContext?.stylePrefix ?? "");
+		const firstPrefixWidth = visibleWidth(firstPrefix);
+
+		// Without room for the prefix plus one column, drop the marker so nested items do not re-wrap at width 1.
+		if (width < firstPrefixWidth + 1) {
+			for (const itemToken of item.tokens) {
+				const itemLines =
+					itemToken.type === "list"
+						? renderList(env, itemToken as Tokens.List, depth + 1, width, styleContext)
+						: env.renderToken(itemToken, width, undefined, styleContext);
+				for (const line of itemLines) {
+					lines.push(line);
+				}
+			}
+			if (token.loose && !isLastItem) {
+				lines.push("");
+			}
+			continue;
+		}
+
 		const continuationPrefix = indent + " ".repeat(visibleWidth(marker));
-		const itemWidth = Math.max(1, width - visibleWidth(firstPrefix));
+		const itemWidth = Math.max(1, width - firstPrefixWidth);
 		let renderedAnyLine = false;
 
 		for (const itemToken of item.tokens) {
