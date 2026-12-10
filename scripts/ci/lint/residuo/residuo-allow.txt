@@ -72,21 +72,6 @@ docs/research/2026-12-02-gaps-claude-code-pi-vanilla.md | * | produto-externo | 
 docs/research/2026-12-09-* | \b[Pp]i\b|pi-[a-z]+ | produto-externo | research of the 2026-12-09 benchmark goal compares Nycode with the Pi and Claude Code reference arms, task by task
 docs/research/2026-12-02-observabilidade-sota.md | \bpi\b|pi-observabilidade | produto-externo | observability research cites the upstream agent's session format and docs as a source
 docs/perf/leveza-sota-2026-12-10.md | \bPi\b | produto-externo | the startup and idle record measures Pi 1.8.0 as the external reference product of its scorecard, like the bench records
-knip.json | @earendil-works/elanor-fonts | terceiros | npm name of a third-party font package imported from CSS
-packages/* | linear\.app/earendil/issue/ERNDL-\d+ | upstream | issue links of the upstream team's Linear workspace cited by docs and decisions
-apps/* | linear\.app/earendil/issue/ERNDL-\d+ | upstream | issue links of the upstream team's Linear workspace cited by docs and decisions
-apps/* | @earendil-works(?!/pi-) | terceiros | npm scope of the apps' own packages as a path segment, in comments and in regexes
-apps/*/docs/* | Earendil( organization|-provided) | terceiros | the upstream organization that owns the Radius artifacts and views the docs cite
-apps/p4/docs/things-decisions.md | pi\.dev | upstream | dated decisions of the upstream team about its catalog server
-apps/p3/plugins/providers/* | pi\.dev | upstream | comments and tests name the upstream catalog server whose wire format the plugin speaks; there is no default address (K15)
-apps/p3/docs/triagent.md | earendil-works/pi-triagent|triagent\.pi\.dev | terceiros | the upstream's TriAgent repository and server, described by the design
-apps/p3-mac/* | com\.earendil\.(pi\.dev|nycode)[\w.-]* | protocolo | bundle identifiers and log subsystems of the macOS app (development and released builds)
-apps/p3-mac/Config/App.xcconfig | Earendil | legal | copyright holder of the app
-apps/p3-mac/NycodeKit/Tests/* | https://pi\.dev/ | terceiros | a foreign origin as navigation test data, never requested
-apps/p3-windows/* | Earendil\.Nycode(\.Dev)? | protocolo | app data folder and assembly identity of the Windows app
-apps/p3-windows/* | earendil\.com | terceiros | a foreign site as navigation test data, never requested
-apps/p2/third-party/pi.LICENSE | Earendil Inc\. | legal | copyright line of the adapted MIT code
-apps/p2/test/p2/radius/client/radius-client.test.ts | (https?|ws)://radius\.pi\.dev | terceiros | gateway strings in a validation test, never requested
 docs/audits/pente-fino-2026-11-26.md | * | migracao | pente-fino codebase audit record documenting fork-rename leftovers and upstream items
 docs/ADR.md | zacbemis/pi-antigravity-acp-provider | terceiros | upstream MIT repository the antigravity-acp provider was ported from
 packages/coding-agent/src/extensions/antigravity-acp/* | * | terceiros | MIT port of zacbemis/pi-antigravity-acp-provider keeping persisted markers and upstream provenance
@@ -94,3 +79,8 @@ packages/coding-agent/test/antigravity-acp/* | * | terceiros | tests for the MIT
 
 # third-party npm dependency names cited as themselves.
 docs/ADR.md | @earendil-works/gondolin | terceiros | ADR-0036 cites the npm package it declares as a dependency, owned and named by a third party
+
+# session entry type that v2.0.0 wrote; the todo replay still reads those sessions (ADR-0043).
+docs/ADR.md | pi-code:todo | protocolo | ADR-0043 names the todo snapshot type that v2.0.0 sessions hold
+packages/coding-agent/src/extensions/todo/index.ts | pi-code:todo | protocolo | the todo replay documents the v2.0.0 snapshot type it skips
+packages/coding-agent/test/extensions/todo/todo-collapse.test.ts | pi-code:todo | protocolo | a v2.0.0 session fixture holds the snapshot type it wrote

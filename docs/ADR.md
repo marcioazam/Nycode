@@ -744,6 +744,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   upstream mantém essas migrações, então uma sincronização que as altere conflita (modify/delete quando o arquivo
   saiu inteiro), e o conflito se resolve mantendo a remoção. Ledger por item em `docs/audits/zero-legado-2026-12-08/README.md`. Rollback: reverter a fatia 2
   (`722467662`); os registros podados voltam do commit base `60db16d9c`.
+
 ## ADR-0048: fallback padrão de recusa Sonnet 5.5 -> Sonnet 5 em `cyber` e `frontier_llm` (2026-12-09, aceita)
 
 - Contexto: no panorama de 2026-12-08 (TB 2.1), 7 execuções do Nycode terminaram em recusa `cyber` do Sonnet 5.5
@@ -762,6 +763,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: mesmo preço de entrada e saída; leitura de cache custa 0,2 em vez de 0,1 por Mtok e a troca perde o
   cache do modelo principal. `NYCODE_MODEL_LOCK`, `fallback.onRefusal: "off"` e `NYCODE_REFUSAL_FALLBACK=0` continuam
   valendo. Rollback: reverter o commit.
+
 ## ADR-0045: aviso de fim de run marca a saída como dado e mira a conversa que iniciou o run (2026-12-09, proposta)
 
 - Contexto: o aviso `run-finished` chega ao modelo como mensagem de papel `user` com até 2 KB da cauda do log, crua:
@@ -788,6 +790,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   `-p` do bench não tem segundo plano, então nenhum aviso é gerado. O aviso e o destino ficam com os testes e o E2E
   na TUI. O status segue `proposta` até a decisão do dono sobre o merge.
   Rollback: reverter os commits do PR #565.
+
 ## ADR-0049: ponto único de verificação e hooks somente leitura; timeouts de CI medidos acima de 5 min (2026-12-10, aceita)
 
 - Contexto: o SOTA Repository Guide (`CI-03`, `CI-20`) pede um ponto único `fast|pr|full`, verificação somente
@@ -807,6 +810,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   com a máquina em carga de 4 a 33). O pre-push também roda `git lfs pre-push`, que o `core.hooksPath=.husky/_`
   deixava sem efeito. Formatação fora do padrão passa a reprovar o CI. Os limites precisam de nova medição quando
   um job crescer. Registro: `harness/dev-harness-blueprint-2026-12-10.md`. Rollback: reverter o PR.
+
 ## ADR-0046: servidores MCP de projeto só sobem com o projeto aprovado (2026-12-09, aceita)
 
 - Contexto: `.mcp.json` e `.nycode/mcp.json` de um repositório declaram servidores stdio, isto é, comandos que o
@@ -828,6 +832,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   vez depois da atualização. Verificação:
   `test/extensions/mcp/mcp-extension/session-hardening.test.ts` e `test/core/trust/trust-store-integrity.test.ts`.
   Rollback: reverter o commit do MCP.
+
 ## ADR-0047: observabilidade com um trace por prompt, OTLP conforme a spec e métricas em segundos (2026-12-10, proposta)
 
 - Contexto: a auditoria soteiros de 2026-12-10 (`docs/audits/soteiros-observabilidade-2026-12-10.md`) achou um trace
@@ -854,6 +859,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   `traces.jsonl`) passa a um trace por prompt, e spans fora de prompt (`session_start`, `input`) ficam em traces de um
   span. Rollback: reverter o commit; sem reverter, `OTEL_EXPORTER_OTLP_PROTOCOL=http/json`,
   `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta` e `NYCODE_DIAG=0`. Nada persistente migra.
+
 ## ADR-0044: espera longa do bash vai para segundo plano em vez de ser recusada ou morta (2026-12-09, proposta)
 
 - Contexto: o censo de 678 sessões gravadas (`docs/audits/cursor-agent-architecture-2026-12-09/README.md`) achou

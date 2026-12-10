@@ -17,10 +17,10 @@ Ajuste de teste (item 3): na primeira versão, a fixture fechava o body logo ap�
 
 ## Não feito (certeza abaixo de 90%)
 
-- **Timeout próprio no `streamProxy`.** A pesquisa contradisse a premissa do achado: o `fetch` do Node (undici) já tem `headersTimeout` e `bodyTimeout` de 300 s por padrão, e o `bodyTimeout` mede o intervalo entre pedaços do body. Um proxy travado já falha em 5 minutos. Um prazo menor seria uma opção nova de API, sem pedido.
-- **Vitest 4.1.12 → 5.1.2.** É versão major e está fixada em 11 `package.json` do monorepo. Migrar é tarefa do repositório inteiro, com o guia de migração do Vitest 5, e não deste pacote. O mesmo vale para `@types/node` 22.20.5 (o último patch da linha 22 é 22.20.7).
-- **Fallbacks `options ?? {}` e `streamFn ?? getDefaultStreamFn()`.** São compatibilidade intencional (#6915 do upstream, com teste próprio: "uses the configured default when a legacy caller omits streamFn"). O AGENTS.md exige perguntar antes de remover código intencional.
-- **Já resolvido em `origin/main`:** validação de `contentIndex` e de formato dos eventos (`src/proxy/proxy-event-parser.ts`), e testes de HTTP não-OK, JSON malformado e abort no meio do stream.
+- __Timeout próprio no `streamProxy`.__ A pesquisa contradisse a premissa do achado: o `fetch` do Node (undici) já tem `headersTimeout` e `bodyTimeout` de 300 s por padrão, e o `bodyTimeout` mede o intervalo entre pedaços do body. Um proxy travado já falha em 5 minutos. Um prazo menor seria uma opção nova de API, sem pedido.
+- __Vitest 4.1.12 → 5.1.2.__ É versão major e está fixada em 11 `package.json` do monorepo. Migrar é tarefa do repositório inteiro, com o guia de migração do Vitest 5, e não deste pacote. O mesmo vale para `@types/node` 22.20.5 (o último patch da linha 22 é 22.20.7).
+- __Fallbacks `options ?? {}` e `streamFn ?? getDefaultStreamFn()`.__ São compatibilidade intencional (#6915 do upstream, com teste próprio: "uses the configured default when a legacy caller omits streamFn"). O AGENTS.md exige perguntar antes de remover código intencional.
+- __Já resolvido em `origin/main`:__ validação de `contentIndex` e de formato dos eventos (`src/proxy/proxy-event-parser.ts`), e testes de HTTP não-OK, JSON malformado e abort no meio do stream.
 
 ## Pesquisa (2026-12-09)
 

@@ -80,4 +80,3 @@ com a regra no commit `e1f421182`:
 
 Decisão: reverter. Sem ganho medido e custo da suíte 17% maior (dentro do ruído de k3). Fica para o dono decidir se
 o contrato do caso é justo: o teste existente já falha antes da correção e passa depois.
-
