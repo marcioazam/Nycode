@@ -124,7 +124,8 @@ describe("MCP_TOOLS_CHANNEL publication (S02G3R1-001)", () => {
 		const deniedDocs = makeAgent({ disallowedTools: ["mcp__docs"] });
 		expect(agentInvocationArgs(deniedDocs)).toContain("--exclude-tools");
 		const excludeIdx = agentInvocationArgs(deniedDocs).indexOf("--exclude-tools");
-		expect(agentInvocationArgs(deniedDocs)[excludeIdx + 1]).toBe("mcp__docs__search");
+		// The deny side also keeps a server-wide pattern, so a server the parent has not connected yet is denied too.
+		expect(agentInvocationArgs(deniedDocs)[excludeIdx + 1]).toBe("mcp__docs__search,mcp__docs__*");
 
 		const grantedDocs = makeAgent({ tools: ["mcp__docs"] });
 		expect(unresolvedToolsError(grantedDocs)).toBeUndefined();
@@ -138,7 +139,9 @@ describe("MCP_TOOLS_CHANNEL publication (S02G3R1-001)", () => {
 
 		const deniedDashed = makeAgent({ disallowedTools: ["mcp__my-server"] });
 		const deniedDashedArgs = agentInvocationArgs(deniedDashed);
-		expect(deniedDashedArgs[deniedDashedArgs.indexOf("--exclude-tools") + 1]).toBe("mcp__my_server__delete_item");
+		expect(deniedDashedArgs[deniedDashedArgs.indexOf("--exclude-tools") + 1]).toBe(
+			"mcp__my_server__delete_item,mcp__my_server__*",
+		);
 	});
 
 	it("updates MCP_TOOLS_CHANNEL on late connect, tool list change, collision/hash suffixes, and server removal", async () => {

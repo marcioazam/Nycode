@@ -72,4 +72,28 @@ describe("expandMcpToolPatterns exact Claude MCP tool names (S02G3R1-002)", () =
 		expect(idx).toBeGreaterThanOrEqual(0);
 		expect(args[idx + 1]).toBe("mcp__my_server__delete_item");
 	});
+
+	// Deny side fails closed: a server the parent has not connected yet is absent from the roster, but the child may connect it.
+	it("keeps raw wildcard and server-wide deny entries next to the expanded aliases for servers not yet known", () => {
+		setKnownMcpAliases([{ claude: "mcp__a__read", nycode: "mcp__a__read" }]);
+		const excluded = (disallowedTools: string[]): string[] => {
+			const agent: AgentConfig = {
+				name: "guarded",
+				description: "Agent denying MCP tools",
+				disallowedTools,
+				systemPrompt: "Be safe.",
+				source: "user",
+				filePath: "guarded.md",
+			};
+			const args = agentInvocationArgs(agent);
+			return (args[args.indexOf("--exclude-tools") + 1] ?? "").split(",");
+		};
+
+		expect(excluded(["mcp__*"])).toEqual(expect.arrayContaining(["mcp__a__read", "mcp__*"]));
+		expect(excluded(["mcp__b__*"])).toContain("mcp__b__*");
+		expect(excluded(["mcp__b"])).toContain("mcp__b");
+		expect(excluded(["mcp__my-b__*"])).toContain("mcp__my_b__*");
+		// An exact tool deny never becomes a prefix.
+		expect(excluded(["mcp__b__tool"])).toEqual(["mcp__b__tool"]);
+	});
 });

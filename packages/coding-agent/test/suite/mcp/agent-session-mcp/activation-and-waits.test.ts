@@ -6,6 +6,7 @@ import { createMcpToolName } from "@nycode/mcp";
 import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
 import type { ExtensionFactory } from "../../../../src/core/extensions/types.ts";
+import { MCP_TOOLS_CHANNEL } from "../../../../src/extensions/_shared/events/mcp-alias.ts";
 import { MCP_SERVERS_SECTION } from "../../../../src/extensions/mcp/index.ts";
 import { TOOL_SEARCH_DESCRIPTION } from "../../../../src/extensions/tool-search/tool.ts";
 import { getAssistantTexts, getMessageText, getToolResult as toolResult } from "../../harness.ts";
@@ -27,6 +28,53 @@ describe("AgentSession MCP integration", () => {
 		const section = serversSection(harness);
 		expect(section).toContain("- mcp__docs (tool_search): Docs search.\n");
 		expect(section).not.toContain("Long guidance");
+	});
+
+	describe("servers whose tools the session denies", () => {
+		/** An extension that resolves once the MCP extension has registered (and published) a server's tools. */
+		const registered = () => {
+			let done!: () => void;
+			const ready = new Promise<void>((resolve) => {
+				done = resolve;
+			});
+			const factory: ExtensionFactory = (nycode) => {
+				nycode.events.on(MCP_TOOLS_CHANNEL, (aliases) => {
+					if (Array.isArray(aliases) && aliases.length > 0) done();
+				});
+			};
+			return { ready, factory };
+		};
+
+		it("leaves a server out of the mcp_servers section when --exclude-tools denies all of its tools", async () => {
+			const { ready, factory } = registered();
+			const { harness } = await setup("deferred", undefined, {
+				excludedToolNames: ["mcp__*"],
+				waitForTools: false,
+				extensionFactories: [factory],
+			});
+			await ready;
+			harness.setResponses([fauxAssistantMessage("done")]);
+
+			await harness.session.prompt("go");
+
+			expect(harness.session.getAllTools().map((tool) => tool.name)).not.toContain("mcp__docs__search");
+			expect(serversSection(harness)).toBeUndefined();
+		});
+
+		it("keeps a server in the section while one of its tools is still allowed", async () => {
+			const { ready, factory } = registered();
+			const { harness } = await setup("deferred", undefined, {
+				excludedToolNames: ["mcp__docs__search"],
+				waitForTools: false,
+				extensionFactories: [factory],
+			});
+			await ready;
+			harness.setResponses([fauxAssistantMessage("done")]);
+
+			await harness.session.prompt("go");
+
+			expect(serversSection(harness)).toContain("- mcp__docs (tool_search)");
+		});
 	});
 
 	it("does not activate codemode when autoEnableCodemode is false", async () => {

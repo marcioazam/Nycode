@@ -117,6 +117,12 @@
 - A bash `run_in_background` command runs with the environment the bash tool built (session environment, `spawnHook`), as in the foreground, instead of the plain shell environment.
 - A bash command run in the background (`run_in_background`, or a wait the main session moves there) is named after the requested command in the Run section and in the finish notice. Before, every such run had the same name: the first 80 characters of `shellCommandPrefix`, which the bash tool runs before each command.
 - `/new`, `/resume` and fork keep live runs (`run start`, bash `run_in_background`, a detected `nohup`) in the Run section, as Claude Code keeps background tasks running and listed after `/clear`. Before, the run kept running but left the Run section, `task_stop` could not find it and it no longer counted toward the limit of 8 live runs. Finished runs and runs whose process is already being stopped (a `monitor` watch ends on the switch) still go, and a run's finish notice still reaches the active session.
+### Fixed
+
+- The read-only built-in agents (`Explore`, `Plan`, `code-reviewer`, `gate-runner`, `plan-reviewer`, `security-reviewer`) no longer inherit MCP tools, which could write (Linear, browser, desktop): their `disallowedTools` now include `mcp__*`
+- A subagent's `disallowedTools` entries `mcp__*`, `mcp__<server>` and `mcp__<server>__*` also stay as patterns in the child's `--exclude-tools`, so a server the parent had not connected yet is denied too
+- `headless-lean` now recognizes the embedded `# Working contract (Nycode)` title, so the short headless contract replaces it
+- The `mcp_servers` prompt section no longer lists a connected server when `--tools`/`--exclude-tools` leave the session none of its tools
 
 ## [2.1.0] - 2026-12-08
 

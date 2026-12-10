@@ -4,7 +4,7 @@ model: inherit
 description: "Reviews exploitable trust-boundary failures: auth, input parsing, secrets, CI/IaC permissions, tool/MCP input."
 maxTurns: 175
 tools: read, grep, find, tool_search, bash, lsp_diagnostics, lsp_hover, lsp_definition, lsp_references, lsp_symbols
-disallowedTools: edit, write
+disallowedTools: edit, write, mcp__*
 skills: ["security-audit"]
 ---
 

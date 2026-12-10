@@ -344,7 +344,15 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 		nycode.on("before_agent_start", async (event, ctx) => {
 			await waitForDirectServers(ctx);
 			const { sections } = event.systemPromptOptions;
-			const section = renderServersSection(servers);
+			// The session registers only the tools --tools and --exclude-tools allow: a connected server none of
+			// whose tools is among them is unusable here, so the model is not told about it.
+			const available = new Set(nycode.getAllTools().map((tool) => tool.name));
+			const section = renderServersSection(
+				servers.filter((server) => {
+					const tools = toolRegistry.toolsOf(server.entry.name);
+					return tools.size === 0 || [...tools].some((name) => available.has(name));
+				}),
+			);
 			if (section) sections[MCP_SERVERS_SECTION] = section;
 			else delete sections[MCP_SERVERS_SECTION];
 		});

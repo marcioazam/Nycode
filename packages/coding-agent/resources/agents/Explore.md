@@ -4,7 +4,7 @@ description: "Fast read-only codebase exploration: where is X, how does Y flow; 
 model: haiku
 maxTurns: 60
 tools: read, grep, find, ls, bash, tool_search, lsp_definition, lsp_references, lsp_symbols
-disallowedTools: edit, write
+disallowedTools: edit, write, mcp__*
 omitClaudeMd: true
 ---
 

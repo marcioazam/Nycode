@@ -434,6 +434,19 @@ const floorPayload = (text = REAL()) => ({
 	],
 });
 
+test("headlessFloor trata o título embarcado `(Nycode)` e o `(nycode)` da 2.0.3 como o título de origem", () => {
+	for (const title of ["(Nycode)", "(nycode)"]) {
+		const text = REAL().replace("# Working contract (pi)", `# Working contract ${title}`);
+		const out = headlessFloor(floorPayload(text), FLOOR) as Sys;
+		const body = must(out.system[1], "system block").text;
+		assert.ok(
+			body.includes(`<project_instructions path="/x/claude-home/CLAUDE.md">\n${FLOOR}\n</project_instructions>`),
+			title,
+		);
+		assert.ok(!body.includes("long rules") && !body.includes("available_skills"), title);
+	}
+});
+
 test("headlessFloor troca o contrato e tira as skills; resto do prompt intacto", () => {
 	const out = headlessFloor(floorPayload(), FLOOR) as Sys;
 	assert.equal(
