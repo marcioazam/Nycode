@@ -27,7 +27,7 @@ tarefa (Gloaguen et al., arXiv:2602.11988 v3, 2026-09-29).
 | `bench/` | benchmarks; `RUNBOOK.md` diz como rodar e quais referências já existem |
 | `fork/` | relação com o upstream e sincronizações |
 | `audits/`, `perf/` | auditorias e medições pontuais |
-| `ci-local.md` | gates locais quando o CI remoto não roda |
+| `ci-local.md` | verificação local (`verify-all.sh fast\|check\|pr\|full`) e gates quando o CI remoto não roda |
 | `claude-code-compat.md` | compatibilidade com o formato do Claude Code |
 
 ## Mapa do repositório
@@ -67,5 +67,6 @@ Vale só para quem desenvolve neste checkout; carrega depois que o projeto é ma
 | extensões | `.nycode/extensions/` |
 | rules | `.nycode/rules/` (lidas pelo ponteiro do `AGENTS.md`) |
 | guarda de git | `scripts/harness/repo/git_guard.py`, rodado como hook PreToolUse pelas settings do usuário (ADR-0021) |
+| hooks git | `.husky/pre-commit` e `.husky/pre-push`, que chamam `scripts/harness/repo/verify-all.sh` (ADR-0042) |
 
 Desenho e evidência: `harness/repo-harness-sota-2026-11-26.md`.

@@ -1,4 +1,3 @@
 #!/bin/sh
-# husky runs this file with sh; the gates need bash (NUL-delimited read) and live in a file so
-# children never inherit the script as stdin.
-exec bash "$(git rev-parse --show-toplevel)/scripts/harness/repo/pre-commit.sh" "$@"
+# husky runs this file with sh; the checks live in a bash script file so a child reading stdin cannot swallow them.
+exec bash "$(git rev-parse --show-toplevel)/scripts/harness/repo/verify-all.sh" fast
