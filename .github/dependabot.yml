@@ -49,3 +49,28 @@ updates:
       - dependency-name: "@vitest-evals/*"
         update-types:
           - "version-update:semver-minor"
+  # When bumping a pre-commit hook, update its mirrored pin in scripts/ci/install-tools.sh
+  # or scripts/ci/requirements-ci.in in the same PR.
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    labels: ["dependencies"]
+    groups:
+      pre-commit:
+        patterns: ["*"]
+  # Nycode-owned CI tool manifests; major updates are allowed here (no upstream adapter lock-in).
+  - package-ecosystem: npm
+    directories:
+      - /scripts/ci/markdownlint
+      - /scripts/ci/stryker
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    labels: ["dependencies"]
+    groups:
+      ci-tools:
+        patterns: ["*"]
