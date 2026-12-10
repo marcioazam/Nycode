@@ -103,6 +103,20 @@ describe("decode pixel limit cannot be dodged", () => {
 		if (!result.ok) expect(result.reason).toBe("pixel-limit");
 	});
 
+	// L12-01: a JPEG frame header behind over 256 KiB of APPn segments lay past the probe, so the limit never applied.
+	it("refuses a JPEG bomb whose frame header lies past the probed prefix", () => {
+		const app1 = Buffer.alloc(2 + 0xffff); // marker, then a segment whose length field counts itself
+		app1.writeUInt16BE(0xffe1, 0);
+		app1.writeUInt16BE(0xffff, 2);
+		const sof0 = Buffer.from([
+			0xff, 0xc0, 0x00, 0x11, 0x08, 0xea, 0x60, 0xea, 0x60, 0x03, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1,
+		]);
+		const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), app1, app1, app1, app1, app1, sof0]);
+
+		expect(jpeg.length - sof0.length).toBeGreaterThan(256 * 1024);
+		expect(oversizedImageDimensions(jpeg)).toEqual({ widthPx: 60_000, heightPx: 60_000 });
+	});
+
 	it("never hands a bomb to the photon decoder through the conversion and resize entries", async () => {
 		const photon = await loadPhoton();
 		if (!photon) throw new Error("photon is a dependency of this package");
