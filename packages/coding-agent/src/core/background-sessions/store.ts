@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { getAgentDir } from "../../config.ts";
 import { atomicWriteFileSync } from "../../fs/atomic-write.ts";
+import { SessionLockError } from "../session/file/write-lock.ts";
 import type { BgSessionStatus } from "./protocol.ts";
 
 export interface BgSessionWorktree {
@@ -248,6 +249,20 @@ export function readSessionLock(sessionFile: string): BgSessionLock | undefined 
 	return undefined;
 }
 
+function rawLockPid(sessionFile: string): number | undefined {
+	const lockPath = sessionLockPath(sessionFile);
+	const st = fs.lstatSync(lockPath, { throwIfNoEntry: false });
+	if (!st || st.isSymbolicLink() || !st.isFile()) return undefined;
+	try {
+		const parsed: unknown = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
+		const pid = (parsed as { pid?: unknown }).pid;
+		return typeof pid === "number" ? pid : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 /** Acquires a non-blocking exclusive `.lock` alongside `sessionFile`, automatically clearing dead-PID locks. */
 export function acquireSessionLock(sessionFile: string, lock: BgSessionLock): AcquireLockResult {
 	const lockPath = sessionLockPath(sessionFile);
@@ -263,6 +278,11 @@ export function acquireSessionLock(sessionFile: string, lock: BgSessionLock): Ac
 			if (existing && isPidAlive(existing.pid)) {
 				return { kind: "locked", owner: existing };
 			}
+			// Foreground locks lack bgId/socketPath so readSessionLock returns undefined; refuse to clobber live owners.
+			const rawPid = rawLockPid(sessionFile);
+			if (!existing && rawPid !== undefined && isPidAlive(rawPid)) {
+				throw new SessionLockError(sessionFile, rawPid);
+			}
 			fs.rmSync(lockPath, { force: true });
 		}
 	}
@@ -274,8 +294,8 @@ export function acquireSessionLock(sessionFile: string, lock: BgSessionLock): Ac
 export function releaseSessionLock(sessionFile: string, expectedPid?: number): void {
 	const lockPath = sessionLockPath(sessionFile);
 	if (expectedPid !== undefined) {
-		const existing = readSessionLock(sessionFile);
-		if (existing && existing.pid !== expectedPid) return;
+		const pid = rawLockPid(sessionFile);
+		if (pid !== undefined && pid !== expectedPid) return;
 	}
 	fs.rmSync(lockPath, { force: true });
 }

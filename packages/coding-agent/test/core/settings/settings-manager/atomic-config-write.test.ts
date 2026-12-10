@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import lockfile from "proper-lockfile";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FileAuthStorageBackend } from "../../../../src/core/auth/auth-storage.ts";
 import { FileSettingsStorage } from "../../../../src/core/settings/storage/settings-storage.ts";
@@ -104,5 +105,30 @@ describe("config stores write atomically", () => {
 		closeSync(fd);
 		expect(lstatSync(join(agentDir, "settings.json")).isSymbolicLink()).toBe(true);
 		expect(readFileSync(target, "utf-8")).toBe('{"theme":"light"}');
+	});
+
+	// L3-02: under another process's lock a read-only call reads the file (writers replace it by rename, so a lock-free
+	// read sees a whole file), and a write still fails without touching it.
+	it("settings.json: a read under another process's lock reads the file; a write still needs the lock", () => {
+		const agentDir = join(dir, "agent");
+		mkdirSync(agentDir);
+		const path = join(agentDir, "settings.json");
+		writeFileSync(path, '{"theme":"dark"}');
+		const storage = new FileSettingsStorage(dir, agentDir);
+		const release = lockfile.lockSync(path, { realpath: false });
+		try {
+			let seen: string | undefined;
+			expect(() =>
+				storage.withLock("global", (current) => {
+					seen = current;
+					return undefined;
+				}),
+			).not.toThrow();
+			expect(seen).toBe('{"theme":"dark"}');
+			expect(() => storage.withLock("global", () => '{"theme":"light"}')).toThrow(/already being held/);
+			expect(readFileSync(path, "utf-8")).toBe('{"theme":"dark"}');
+		} finally {
+			release();
+		}
 	});
 });
