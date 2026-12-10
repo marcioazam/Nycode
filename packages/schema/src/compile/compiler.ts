@@ -240,7 +240,7 @@ export class Compiler {
 			const key = `${uri}#${name}`;
 			let check = found.get(key);
 			if (check === undefined) {
-				const target = this.r.dynamicAnchors.get(key);
+				const target = this.r.dynamicAnchor(key);
 				check = target === undefined ? null : compile(target, this.r.baseOf.get(target) ?? uri);
 				found.set(key, check);
 			}

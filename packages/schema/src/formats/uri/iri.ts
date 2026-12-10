@@ -49,6 +49,19 @@ const InvalidPercentEncoding = /%(?![0-9a-fA-F]{2})/;
 function NarrowIpvFuture(value: string): string {
 	return value.length < IpvFutureMatchMaxLength ? value.replace(IpvFutureMatch, "[::1]") : value;
 }
+
+// RFC 3987 rules the URL parser does not enforce: "[" and "]" only around an IP literal host, so never after the
+// authority; at most one "@" in the authority, where it ends the userinfo; and, in a relative-path reference, no ":"
+// in the first segment (ipath-noscheme), where it would read as a scheme.
+const IriParts = /^([a-zA-Z][a-zA-Z0-9+.-]*:)?(?:\/\/([^/?#]*))?(.*)$/s;
+
+/** Whether `value` breaks one of those rules; `reference` adds the relative-path rule of an IRI reference. */
+export function BreaksIriGrammar(value: string, reference: boolean): boolean {
+	// The s flag lets every string match; `?? []` only satisfies the type.
+	const [, scheme, authority = "", rest = ""] = IriParts.exec(value) ?? [];
+	if (/[[\]]/.test(rest) || authority.indexOf("@") !== authority.lastIndexOf("@")) return true;
+	return reference && scheme === undefined && /^[^/?#:]*:/.test(value);
+}
 /**
  * Returns true if the value is a valid Internationalized Resource Identifier.
  * @specification https://datatracker.ietf.org/doc/html/rfc3987
@@ -58,6 +71,8 @@ export function IsIri(value: string): boolean {
 	if (InvalidIriChars.test(value)) return false;
 	// 2. Reject malformed percent-encoding triplets.
 	if (InvalidPercentEncoding.test(value)) return false;
-	// 3. Delegate to the native URL parser, patching the IPvFuture edge case beforehand.
+	// 3. Reject what RFC 3987 forbids and the native URL parser accepts.
+	if (BreaksIriGrammar(value, false)) return false;
+	// 4. Delegate to the native URL parser, patching the IPvFuture edge case beforehand.
 	return URL.canParse(NarrowIpvFuture(value));
 }

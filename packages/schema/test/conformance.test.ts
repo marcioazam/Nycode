@@ -1,5 +1,6 @@
 // The official JSON-Schema-Test-Suite, drafts 2020-12 and 7: every test, including optional and format tests.
-// A test listed in KNOWN_FAILURES must fail; when one starts passing, remove it from the list.
+// A test listed in KNOWN_FAILURES must fail and name a test of the suite; when one starts passing, remove it from the
+// list.
 
 import { describe, expect, it } from "vitest";
 import { formats } from "../src/formats/index.ts";
@@ -22,6 +23,8 @@ const KNOWN_FAILURES = new Set([
 ]);
 
 const schemas = suiteSchemas();
+/** The name of every test, filled while the suites below are collected, before any test runs. */
+const names = new Set<string>();
 
 for (const file of suiteFiles()) {
 	// Format tests assert formats; everywhere else `format` is an annotation, as draft 2020-12 specifies.
@@ -34,8 +37,9 @@ for (const file of suiteFiles()) {
 		for (const group of file.groups) {
 			describe(group.description, () => {
 				for (const test of group.tests) {
-					const known = KNOWN_FAILURES.has(`${file.name} > ${group.description} > ${test.description}`);
-					(known ? it.fails : it)(test.description, () => {
+					const name = `${file.name} > ${group.description} > ${test.description}`;
+					names.add(name);
+					(KNOWN_FAILURES.has(name) ? it.fails : it)(test.description, () => {
 						const validator = compile(group.schema, options);
 						expect(validator.check(test.data)).toBe(test.valid);
 					});
@@ -49,3 +53,7 @@ for (const file of suiteFiles()) {
 		}
 	});
 }
+
+it("every known failure names a test of the suite", () => {
+	expect([...KNOWN_FAILURES].filter((name) => !names.has(name))).toEqual([]);
+});
