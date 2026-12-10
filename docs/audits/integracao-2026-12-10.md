@@ -61,3 +61,8 @@ merged.
 - O teste de status OTLP de #571 perde o cast: com #576, `toOtlpTraces` devolve `OtlpTracesData`.
 - Os dois testes de `reasoning_effort` do GitHub Copilot usam `gemini-4-carbon`: o catálogo hidratado em
   2026-12-10 não tem mais o `gemini-4-argon` (mudança externa; quebraria o `main` também).
+- `builtin-providers.test.ts`: `github-copilot/kimi-k3` saiu do catálogo hidratado em 2026-12-10 (o `test (other)`
+  da CI do #582 falhou nisso). O par sai da lista de suportados, e a regra "Copilot não recebe
+  `supportsMidConvoToolAdditions`" passa a ser checada no `gpt-6.1-terra`.
+- `run-hardening.test.ts` (#559): o `session_start` falso ganha `sessionManager`, que o handler do #565 lê; um
+  `ExtensionContext` real sempre o tem.

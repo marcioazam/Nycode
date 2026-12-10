@@ -155,7 +155,7 @@ describe("extensions/run hardening (U02-EXT31-004..008)", () => {
 		expect(onResult).toBeDefined();
 
 		const dir = makeTempDir("run-nonce-");
-		const ctx = { cwd: dir, hasUI: false } as ExtensionContext;
+		const ctx = { cwd: dir, hasUI: false, sessionManager: { getSessionId: () => "s1" } } as unknown as ExtensionContext;
 		const call1Input = { command: "sleep 10 &" };
 		const call2Input = { command: "sleep 20 &" };
 		onCall?.({ toolName: "bash", toolCallId: "tc-1", input: call1Input }, ctx);
@@ -238,7 +238,7 @@ describe("extensions/run hardening (U02-EXT31-004..008)", () => {
 		const start = backgroundShell.get();
 		const stopTool = tools.task_stop;
 		if (!start || !stopTool) throw new Error("the run extension registers the starter and task_stop");
-		const ctx = { cwd: dir, hasUI: false } as ExtensionContext;
+		const ctx = { cwd: dir, hasUI: false, sessionManager: { getSessionId: () => "s1" } } as unknown as ExtensionContext;
 		const reg = sharedRegistry();
 		const started: RunRecord[] = [];
 		const begin = (command: string): RunRecord => {
