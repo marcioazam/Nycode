@@ -268,7 +268,7 @@ test("renderResult: sem details, erro, mutação, start e list (curto/expandido/
 	assert.ok(!full.join().includes("more"));
 });
 
-test("replay: só o snapshot do provedor conta; entrada sem lista e resultados diretos de tool são ignorados", async () => {
+test("replay: snapshot do provedor supera resultados de tool; entrada sem lista e resultados posteriores são ignorados", async () => {
 	const directResult = (toolName: string) => ({
 		type: "message",
 		message: {
@@ -288,6 +288,23 @@ test("replay: só o snapshot do provedor conta; entrada sem lista e resultados d
 	b.trigger("session_start", {});
 	const r = await b.run({ action: "list" });
 	assert.deepEqual(r.details.todos, [todo(1, "in_progress", "real", "Real"), todo(2, "pending", "new")]);
+	assert.equal(r.details.nextId, 3);
+});
+
+test("replay: sessão gravada pela v2.0.0 (snapshots pi-code:todo, resultados de tool) reconstrói a lista", async () => {
+	const result = (todos: unknown[], nextId: number) => ({
+		type: "message",
+		message: { role: "toolResult", toolName: "todo", details: { todos, nextId } },
+	});
+	const b = boot([
+		result([todo(1, "pending", "a")], 2),
+		{ type: "custom", customType: "pi-code:todo", data: { todos: [todo(9, "pending", "ignored")], nextId: 10 } },
+		result([todo(1, "completed", "a"), todo(2, "in_progress", "b", "Doing b")], 3),
+		result({}, 0), // falha persistida como details: {}
+	]);
+	b.trigger("session_start", {});
+	const r = await b.run({ action: "list" });
+	assert.deepEqual(r.details.todos, [todo(1, "completed", "a"), todo(2, "in_progress", "b", "Doing b")]);
 	assert.equal(r.details.nextId, 3);
 });
 

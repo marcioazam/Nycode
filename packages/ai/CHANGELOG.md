@@ -9,6 +9,7 @@
 - Removed `hasToolRedefinitions`; no replacement
 - Removed `decodeLegacyToolCallReasoningDetail` from `@nycode/ai/api/openai-completions-reasoning`; no replacement
 - Removed `getRadiusModels` and `requireRadiusGateway` from `@nycode/ai/providers/radius-config`; no replacement (`getRadiusModelsFromConfig`, `normalizeRadiusGatewayUrl` and `loadRadiusGatewayConfig` stay)
+- Removed the 7 types `@nycode/ai/oauth` re-exported: `OAuthAuthInfo`, `OAuthCredentials`, `OAuthDeviceCodeInfo`, `OAuthLoginCallbacks`, `OAuthPrompt`, `OAuthSelectOption` and `OAuthSelectPrompt`. The entry point stays as an empty module so imports still resolve; import the types from `@nycode/ai`
 - Removed 63 values and 101 types (the ones named above included) from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
 
 ### Removed

@@ -40,7 +40,6 @@ def _make_fixture(tmp_path: Path) -> tuple[Path, Path, str, str]:
     (fork_dir / "all.sh").write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
     (fork_dir / "biome.sh").write_text("# biome\n", encoding="utf-8")
     (fork_dir / "post.sh").write_text("# post\n", encoding="utf-8")
-    (fork_dir / "post2.sh").write_text("# post2\n", encoding="utf-8")
     (fork_dir / "rename.py").write_text("# rename\n", encoding="utf-8")
     (fork_dir / "update-lock.mjs").write_text("// lock v1\n", encoding="utf-8")
 
@@ -96,7 +95,6 @@ def test_pipeline_hash_includes_update_lock_in_stable_order(tmp_path: Path) -> N
         "all.sh",
         "biome.sh",
         "post.sh",
-        "post2.sh",
         "rename.py",
         "update-lock.mjs",
     ):

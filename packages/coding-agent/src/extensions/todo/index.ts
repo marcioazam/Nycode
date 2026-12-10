@@ -13,13 +13,15 @@
  * continuous, e.g. "Writing tests") is shown while a todo is in_progress.
  *
  * Mutations persist copied snapshots in branch-local custom session entries,
- * including calls nested inside other tools. The same replay runs on session_start,
- * session_tree, and session_compact, so the list survives compaction without external files.
+ * including calls nested inside other tools. Tool result details of sessions recorded by v2.0.0
+ * (snapshots typed `pi-code:todo`) still replay until the first snapshot. The same replay runs on
+ * session_start, session_tree, and session_compact, so the list survives compaction without external files.
  */
 
 import { matchesKey, Text, truncateToWidth } from "@nycode/tui";
 import { type Static, Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
+import type { SessionEntry } from "../../core/session/session-manager.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import {
 	type ExternalFinish,
@@ -256,6 +258,16 @@ const renderTodoListResult = (todoList: Todo[], expanded: boolean, theme: Theme)
 	return new Text(listText, 0, 0);
 };
 
+/** Read provider snapshots, allowing direct tool results (v2.0.0 sessions) until the first snapshot. */
+const persistedTodoDetails = (entry: SessionEntry, includeToolResults: boolean): PersistedTodoState | undefined => {
+	if (entry.type === "custom" && entry.customType === STATE_ENTRY_TYPE)
+		return entry.data as PersistedTodoState | undefined;
+	if (!includeToolResults || entry.type !== "message") return undefined;
+	const message = entry.message;
+	if (message.role !== "toolResult" || message.toolName !== TOOL_NAME) return undefined;
+	return message.details as PersistedTodoState | undefined;
+};
+
 /** Register the branch-local Todo provider and viewer. */
 export default function todoExtension(nycode: ExtensionAPI) {
 	const setStaleItems = registerStaleReminder(nycode);
@@ -333,18 +345,19 @@ export default function todoExtension(nycode: ExtensionAPI) {
 	});
 
 	/**
-	 * Reconstruct state from the last snapshot entry. Commit only after a full scan so a
-	 * stale ctx leaves the current state intact.
+	 * Reconstruct state from session entries. Snapshots supersede tool results, whose completion
+	 * order can differ from mutation order. Commit only after a full scan so a stale ctx leaves
+	 * the current state intact.
 	 */
 	const reconstructState = (ctx: ExtensionContext) => {
 		let replayTodos: Todo[] = [];
 		let replayNextId = 1;
+		let hasSnapshot = false;
 
 		for (const entry of ctx.sessionManager.getBranch()) {
-			if (entry.type !== "custom" || entry.customType !== STATE_ENTRY_TYPE) continue;
-			const details = entry.data as PersistedTodoState | undefined;
-			// A snapshot without a list (`data: {}`) is skipped: throwing here would break replay for
-			// the rest of the session, losing the list on every resume, fork and compaction.
+			const details = persistedTodoDetails(entry, !hasSnapshot);
+			// A failed call persists `details: {}` and a snapshot may lack a list: skipped, since throwing
+			// would break replay for the rest of the session, losing the list on every resume, fork and compaction.
 			if (Array.isArray(details?.todos)) {
 				replayTodos = details.todos.map(normalizeTodo);
 				const maxId = replayTodos.reduce((max, t) => (Number.isFinite(t.id) && t.id > max ? t.id : max), 0);
@@ -353,6 +366,7 @@ export default function todoExtension(nycode: ExtensionAPI) {
 						? details.nextId
 						: 1;
 				replayNextId = Math.max(candidate, maxId + 1);
+				if (entry.type === "custom") hasSnapshot = true;
 			}
 		}
 
