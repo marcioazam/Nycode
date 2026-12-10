@@ -26,7 +26,7 @@ const PROC_ENVIRON_RE = /^\/proc\/[^/]+(\/task\/[^/]+)?\/environ\n?$/;
 const DEV_SAFE_RE = /^\/dev\/(null|zero|full|stdout|stderr|stdin|tty|fd\/[^\n]+|pts\/[^\n]+|shm\/[^\n]+)\n?$/;
 const CLAUDE_CREDS_SUFFIX = "/.credentials.json";
 
-function isCaseInsensitivePlatform(platform: NodeJS.Platform): boolean {
+export function isCaseInsensitivePlatform(platform: NodeJS.Platform): boolean {
 	return platform === "darwin" || platform === "win32";
 }
 

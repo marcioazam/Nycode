@@ -224,6 +224,9 @@ describe("export HTML XSS sanitization", () => {
 			expect(html).toBe("<p>x</p>\n");
 		}
 		expect(viewer.sanitizeMarkdownUrl("\x01\t\njava\x00script:alert(1)")).toBeNull();
+		// L10-01
+		expect(viewer.sanitizeMarkdownUrl("\x01 javascript:alert(1)")).toBeNull();
+		expect(viewer.safeMarkedParse("[x](<\x01 javascript:alert(1)>)")).toBe("<p>x</p>\n");
 		// Entity-encoded control characters stay inert because escapeHtml encodes '&' as '&amp;'.
 		expect(viewer.safeMarkedParse("[x](java&#x09;script:alert(1))")).toBe(
 			'<p><a href="java&amp;#x09;script:alert(1)">x</a></p>\n',
@@ -346,5 +349,33 @@ describe("export HTML XSS sanitization", () => {
 		expect(exportedHtml).toContain(markedJs);
 		expect(exportedHtml).toContain(markedCjkFriendlyJs);
 		expect(exportedHtml).toContain(hljsJs);
+	});
+
+	// L10-02
+	it("escapes bashExecution exitCode and compaction tokensBefore in rendered entries", () => {
+		const bashHtml = viewer.renderEntry({
+			type: "message",
+			id: "b1",
+			timestamp: new Date(8000).toISOString(),
+			message: {
+				role: "bashExecution",
+				command: "ls",
+				output: "",
+				cancelled: false,
+				exitCode: "<img src=x onerror=alert(1)>",
+			},
+		});
+		expect(bashHtml).not.toContain("<img");
+		expect(bashHtml).toContain("(exit &lt;img src=x onerror=alert(1)&gt;)");
+
+		const compactionHtml = viewer.renderEntry({
+			type: "compaction",
+			id: "c1",
+			timestamp: new Date(9000).toISOString(),
+			tokensBefore: "<img src=x onerror=alert(1)>",
+			summary: "ok",
+		});
+		expect(compactionHtml).not.toContain("<img");
+		expect(compactionHtml).toContain("&lt;img src=x onerror=alert(1)&gt;");
 	});
 });
