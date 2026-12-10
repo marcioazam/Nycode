@@ -406,12 +406,18 @@ function checkTerminalEvent(type: string, event: Record<string, unknown>): void 
 			`Invalid nycode-messages ${type} event: reason ${JSON.stringify(event.reason)} is not one of ${reasons.join(", ")}`,
 		);
 	}
-	// The parser already checked that `usage` is an object.
+	// The parser already checked that `usage` is an object. A failed run may carry partial usage: for `error` fall back
+	// to empty usage so the gateway's errorMessage survives; `done` stays strict.
 	const usage = event.usage as Record<string, unknown>;
-	checkFields(type, "usage.", usage, { ...USAGE_COUNTS, cost: "object" }, OPTIONAL_USAGE_COUNTS);
-	checkFields(type, "usage.cost.", usage.cost as Record<string, unknown>, COST_COUNTS, {
-		totalFromProvider: "boolean",
-	});
+	try {
+		checkFields(type, "usage.", usage, { ...USAGE_COUNTS, cost: "object" }, OPTIONAL_USAGE_COUNTS);
+		checkFields(type, "usage.cost.", usage.cost as Record<string, unknown>, COST_COUNTS, {
+			totalFromProvider: "boolean",
+		});
+	} catch (error) {
+		if (type !== "error") throw error;
+		event.usage = createEmptyUsage();
+	}
 	checkFields(type, "", event, {}, { rewrite: "object" });
 	if (event.rewrite !== undefined) {
 		checkFields(type, "rewrite.", event.rewrite as Record<string, unknown>, {
