@@ -73,7 +73,7 @@ Sem achados: `naming.ts`, `output-limit.ts`, `model-content.ts`, `server-config.
 
 | Tarefa | Antes | Depois | Teste (vermelho antes da correção) |
 |:-|:-|:-|:-|
-| 2. Atrasos de timer (F-B) | o `armTimeout` do cliente e o `sleep()` do Streamable HTTP passavam o atraso cru ao `setTimeout`, e o Node dispara em 1 ms um atraso acima de 2147483647 ms | `MAX_TIMER_DELAY_MS` em `transport.ts`; os dois cortam o atraso nele, com comentário `shortcut:` (A4) | `streamable-http-retry.test.ts` (só 1 GET em 200 ms depois de `retry: 3000000000`) e "keeps waiting when the timeout exceeds the timer limit" (`client.test.ts`). Vermelhos no `src` do main (tarefa 9): os dois |
+| 2. Atrasos de timer (F-B) | o `armTimeout` do cliente e o `sleep()` do Streamable HTTP passavam o atraso cru ao `setTimeout`, e o Node dispara em 1 ms um atraso acima de 2147483647 ms | `MAX_TIMER_DELAY_MS` em `transport.ts`; os dois cortam o atraso nele, com comentário `shortcut:` (A4) | `streamable-http-retry.test.ts` (só 1 GET em 300 ms depois de `retry: 3000000000`; eram 200 ms até a revisão do plano) e "keeps waiting when the timeout exceeds the timer limit" (`client.test.ts`). Vermelhos no `src` do main (tarefa 9): os dois |
 | 3. Teto total (F-A) | cada `notifications/progress` rearmava o `timeoutMs`, sem teto | `maxTotalTimeoutMs` em `McpRequestOptions`, com padrão igual ao maior entre 1 h e `timeoutMs` (A1). Os timers saíram para `src/client/timeouts.ts` (`armRequestTimers`), porque o `client.ts` passaria de 800 linhas | 4 testes com fake timers em `client.test.ts`: (a) teto de 200 ms com progresso a cada 40 ms, e o `notifications/cancelled`; (b) o padrão de 1 h com `timeoutMs` de 2 000 000, e o teto igual ao `timeoutMs` de 2 h; (c) `timeoutMs` Infinity, 0 e -1 sem timer; (d) `maxTotalTimeoutMs` Infinity e 0 sem teto. Vermelhos no main: (a) e (b). O (c) e o (d) fixam o que já valia; sem o `<= 0` do `armRequestTimers`, o (c) fica vermelho (tarefa 9, D8) |
 | 4. Profundidade (F-E) | uma entrada de `tools/list` passava com qualquer profundidade | `nestsDeeperThan`, iterativa, e `MAX_TOOL_DEPTH = 128` no `isTool`; o `tools/list` falha com `-32600` que nomeia a ferramenta (A3) | "rejects tools/list entries nested deeper than 128 levels without recursing": 100 camadas (202 níveis) pelo `listTools`, 5000 camadas direto no `isTool`, e 63 camadas (128 níveis) aceitas e processadas pelo `normalizeMcpInputSchema` e pelo `createMcpResultSchema`. Vermelhas no main: as duas primeiras partes; a terceira passa |
 | 5. `StdioMcpServer` (F-F e F-G) | respondia com resultado ou erro a um `tools/call` cancelado; cada chunk recontava os bytes e rebuscava o `\n` no buffer inteiro, e depois do estouro a cauda da linha virava `-32700` | resultado e erro só saem sem o abort; o `handleChunk` lê só o texto novo, soma `bufferBytes` e, acima de 16 MiB, chama o `onError` uma vez e descarta até o `\n` | "sends no result or error for a tools/call the client cancelled" (ferramentas `slow` e `abortable`) e "reports a line over 16 MiB once and drops it through its newline" (`server-stdio.test.ts`). Vermelhos no main: os dois. "still answers a tools/call that fails without cancellation" fixa o erro `-32603` de uma ferramenta que falha sem cancelamento: verde no main, vermelho se o `catch` novo engolir todo erro (tarefa 9, D8) |
@@ -201,6 +201,10 @@ Tudo rodou no worktree, sobre commits, na sessão principal: o plano previa o `g
   - `structure.py --project-root .`, depois do gate: exit 1, com os mesmos 367 achados (354 de build ou dependência e os 13 antigos fora dos diretórios tocados).
 - O `git-delivery` (Gemini) publicou o head `ad8a6fb9a` e abriu o PR #568, sem merge. O gate do `git-deliver ship` foi um script que confere este resumo contra o head, a árvore e o `origin/main` do momento.
 - Depois do PR entrou um commit que muda só este registro (PR, Progresso, este gate e a tarefa 10 em Feito). Para ele rodaram o markdownlint e o `check-leaks.sh --staged`, e o gate do `git-deliver` conferiu que, desde o `ad8a6fb9a`, só este arquivo mudou. O gate completo não rodou de novo.
+- plan-reviewer (`antigravity-acp2/gemini-4-neon`, high) sobre o head `390569d26`: `PLAN_REVIEW: complete`, sem achado médio ou alto, com 2 observações baixas, as duas tratadas:
+  - O teste do AC1 esperava 200 ms, e o AC1 e os Números fixos do plano dizem 300 ms. O teste passou a esperar 300 ms. Com isso, deu verde no head (2 de 2 no arquivo) e vermelho com o corte do F-B tirado do `sleep()` (`expected 252 to be 1`). O fonte foi restaurado e conferido por hash, e o Biome não corrigiu nada.
+  - O corpo do PR não dizia que as lanes de auditoria e a revisão P7 do plano não rodaram no Gemini por cota (D4). A linha entrou em "Not in this PR".
+- O commit seguinte muda só esse teste e este registro. O gate do `git-deliver` conferiu que nada mais mudou desde o `ad8a6fb9a` e rodou o arquivo de teste, o Biome nele, o markdownlint, o `check-leaks.sh --staged` e o `doces.py`.
 - ripple-hunt sobre o diff: os achados no coding-agent foram corrigidos (D6), e não há marcador de conflito.
 - markdownlint (`markdownlint-cli2` com `scripts/ci/markdownlint.jsonc`) neste registro, no README do mcp e em `packages/coding-agent/docs/mcp.md`: exit 0.
 
@@ -265,7 +269,7 @@ Tudo rodou no worktree, sobre commits, na sessão principal: o plano previa o `g
 
 | AC | Estado | Evidência |
 |:-|:-|:-|
-| AC1, `retry` acima de 2^31-1 | atendido | `streamable-http-retry.test.ts`: 173 GETs no main, 1 no head |
+| AC1, `retry` acima de 2^31-1 | atendido | `streamable-http-retry.test.ts`, janela de 300 ms: 1 GET no head. No main, 173 GETs em 200 ms (tarefa 9); com o corte tirado do `sleep()`, 252 GETs em 300 ms (revisão do plano) |
 | AC2, `timeoutMs` de 3e9 | atendido | "keeps waiting when the timeout exceeds the timer limit" |
 | AC3 e AC4, teto total e `notifications/cancelled` | atendidos | F-A (a) |
 | AC5, padrão igual ao maior entre 1 h e `timeoutMs` | atendido | F-A (b) |
@@ -293,7 +297,7 @@ Tudo rodou no worktree, sobre commits, na sessão principal: o plano previa o `g
 | Dados e contratos | lacuna menor | `maxTotalTimeoutMs` é aditivo; o teto padrão de 1 h muda o comportamento de pedidos longos com progresso (A1, no CHANGELOG em Changed); o A3 recusa a lista inteira |
 | Desempenho | avaliada em parte | a checagem de profundidade foi medida (S2: de 710 MB e ~590 ms para 0 MB e 23 ms numa entrada de 16 MB); o F-G foi corrigido por construção, com leitura linear, sem medição |
 | Observabilidade | não avaliada | o pacote não tem telemetria por design |
-| Testes e gates | lacuna menor | vermelho e verde em cada correção, mais 8 mutações; o teste de cancelamento do stdio deixou de esperar em tempo real (C3), e as outras esperas de tempo real continuam |
+| Testes e gates | lacuna menor | vermelho e verde em cada correção, mais 9 mutações; o teste de cancelamento do stdio deixou de esperar em tempo real (C3), e as outras esperas de tempo real continuam |
 | Entrega e cadeia de suprimentos | não avaliada | é do repositório |
 | Web UI | não se aplica | o pacote não tem interface |
 | Documentação | sem lacuna conhecida | README e CHANGELOG do mcp; doc, schema e CHANGELOG do coding-agent (D6) |

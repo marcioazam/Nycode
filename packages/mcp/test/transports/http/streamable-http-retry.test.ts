@@ -27,7 +27,8 @@ describe("StreamableHttpTransport reconnect delay", () => {
 		await transport.send({ jsonrpc: "2.0", method: "notifications/initialized" });
 		const gets = () => requests.filter((entry) => entry.method === "GET").length;
 		await vi.waitFor(() => expect(gets()).toBeGreaterThan(0));
-		await new Promise((resolve) => setTimeout(resolve, 200));
+		// AC1 of the audit: no second GET within 300 ms.
+		await new Promise((resolve) => setTimeout(resolve, 300));
 		expect(gets()).toBe(1);
 		await transport.close();
 	});
