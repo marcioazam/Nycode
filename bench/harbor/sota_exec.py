@@ -93,6 +93,8 @@ ALLOWED_HOST_ENV_KEYS: frozenset[str] = frozenset(
         "BENCH_DATASETS_DIR",
         "BENCH_API_BASE_URL",
         "ANTHROPIC_BASE_URL",
+        # the Nycode build to measure; without it nycode_agent.py silently uses /tmp/nycode-bundle.tgz
+        "NYCODE_BUNDLE",
     }
 )
 

@@ -35,11 +35,13 @@ Pré-requisitos no PATH: `gh` autenticado como o dono do repositório, `git`, `j
 | `BENCH_BASELINE_MAIN` | não | diretório do baseline da main (braço `nycode` desde 2026-11-24); sem ele o poster extrai `docs/bench/baseline-main/` da `origin/main` |
 | `BENCH_STATE` | não | estado e clone (default `~/.local/state/bench`) |
 | `BENCH_NIGHTLY_BUDGET` | não | teto em US$ do nightly (default 30) |
+| `BENCH_WAVE2_STEP` | não | teto do micro-lote da onda 2 em `bench/sota/interleave.py` (default 15; valores maiores desligam na prática o lote curto do early stop) |
 | `BENCH_MODEL` | não | modelo fixo da rodada (default `claude-sonnet-5-5`) |
 | `BENCH_JOBS` | não | paralelismo da rodada (default 4); tem de ser igual ao `jobs` do `baseline-main` (hoje 6), senão o gate dá NOT_COMPARABLE |
 | `BENCH_PR_BUDGET` | não | teto em US$ da rodada de PR (default 12) |
 
 O token OAuth da conta de benchmark só é renovado entre braços, nunca durante um braço: a renovação revoga o token que os contêineres em execução copiaram (2026-11-16: 5 execuções do braço Claude Code com 401 "OAuth token revoked").
+Exceção (2026-12-09, PR #558): quando faltam menos de 30 min, `bench_oauth_token` chama `claude -p` (modelo `BENCH_OAUTH_REFRESH_MODEL`, padrão `claude-haiku-5-5`, sob uma trava para chamadas paralelas) para o Claude Code renovar o token e espera até `BENCH_OAUTH_WAIT_S` segundos (padrão 2400) ou 40 tentativas. Essa renovação pode revogar o token de execuções em andamento, que já iam expirar em menos de 30 min; sem ela a rodada caía inteira.
 Braços Nycode podem rodar em paralelo: cada rodada grava o próprio pacote em `<out>/nycode-bundle.tgz`.
 
 Modo chave de API (opcional, todos os braços): `BENCH_API_KEY_FILE=<arquivo com a chave>` cobra o crédito de API em vez do plano e dispensa `BENCH_CC_CREDENTIALS`.

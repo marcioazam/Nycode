@@ -4,9 +4,24 @@
 #   bench_pi_workspace_header adds BENCH_ANTHROPIC_WORKSPACE_ID to a pi models.json; the arm never touches
 #   the plan's OAuth. Both modes: bench_pi_base_url points the pi models.json at the record/replay proxy.
 # - Plan mode: bench_oauth_token prints the Claude OAuth access token read at run time from
-#   BENCH_CC_CREDENTIALS (default ~/.claude/.credentials.json). Nothing is copied or refreshed here;
-#   refuses when fewer than 30 min remain so a benchmark batch does not die mid-run.
+#   BENCH_CC_CREDENTIALS (default ~/.claude/.credentials.json). Nothing is copied. Inside the <30 min window it
+#   makes Claude Code refresh the token (one `claude -p` call per attempt) and waits; it refuses after
+#   BENCH_OAUTH_WAIT_S seconds (default 2400) or 40 attempts, so a benchmark batch does not die mid-run.
 bench_oauth_token() {
+  # Claude Code refreshes only near expiry, so a call inside the window refreshes the file. Parallel trials share
+  # the credentials file: a lock serializes the refresh calls. Model: BENCH_OAUTH_REFRESH_MODEL.
+  local deadline=$(($(date +%s) + ${BENCH_OAUTH_WAIT_S:-2400})) lock="${TMPDIR:-/tmp}/bench-oauth-refresh.lock"
+  for _ in $(seq 1 40); do
+    _bench_oauth_token_once 2>/dev/null && return 0
+    echo "bench: OAuth token expires in <30 min; waiting for Claude Code to refresh it" >&2
+    [ "$(date +%s)" -lt "$deadline" ] || break
+    (cd /tmp && flock "$lock" timeout 120 claude -p --model "${BENCH_OAUTH_REFRESH_MODEL:-claude-haiku-5-5}" \
+      "Reply with: ok" >/dev/null 2>&1)
+    sleep 60
+  done
+  _bench_oauth_token_once
+}
+_bench_oauth_token_once() {
   BENCH_CC_CREDENTIALS="${BENCH_CC_CREDENTIALS:-$HOME/.claude/.credentials.json}" python3 - <<'PY'
 import json, os, sys, time
 o = json.load(open(os.environ["BENCH_CC_CREDENTIALS"]))["claudeAiOauth"]
