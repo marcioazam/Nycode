@@ -164,6 +164,21 @@ describe("Finding 29: benign exit-1, graceful SIGTERM, powershell bg/guard, adop
 		expect(text).toContain("Still running after 120s");
 	});
 
+	it("does not adopt a command whose abort is still stopping it when the deadline passes", async () => {
+		const onTimeoutAdopt = vi.fn(() => ({ id: "never", logPath: path.join(tmpDir, "never.log") }));
+		const controller = new AbortController();
+		// The shell ignores SIGTERM, so the graceful kill leaves it alive past the 0.2 s deadline.
+		const run = createLocalBashOperations().exec("trap '' TERM; sleep 3", tmpDir, {
+			onData: () => {},
+			signal: controller.signal,
+			timeout: 0.2,
+			onTimeoutAdopt,
+		});
+		controller.abort();
+		await run.catch(() => undefined);
+		expect(onTimeoutAdopt).not.toHaveBeenCalled();
+	});
+
 	it("stops a probe timeout under 120 s instead of moving it to the background", async () => {
 		const adopted: string[] = [];
 		backgroundShellAdopt.set((input) => {

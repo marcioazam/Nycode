@@ -246,6 +246,7 @@ export function createLocalShellOperations(
 					timeoutHandle = setTimeout(() => {
 						if (
 							onTimeoutAdopt &&
+							!signal?.aborted &&
 							child.exitCode === null &&
 							child.signalCode === null &&
 							shellExitedAfterMs === undefined
