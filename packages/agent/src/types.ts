@@ -212,7 +212,8 @@ export interface AgentLoopConfig extends SimpleStreamOptions {
 	 * status messages) should be filtered out.
 	 *
 	 * Contract: must not throw or reject. Return a safe fallback value instead.
-	 * Throwing interrupts the low-level agent loop without producing a normal event sequence.
+	 * Throwing ends the run early: `agentLoop()` and `agentLoopContinue()` end their stream with an error
+	 * assistant message and `agent_end`, while `runAgentLoop()` rejects.
 	 *
 	 * @example
 	 * ```typescript
