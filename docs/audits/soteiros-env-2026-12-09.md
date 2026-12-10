@@ -27,7 +27,9 @@ decisão na aprovação (A1), e o dono o aprovou. Se o #556 entrar, este trabalh
 - [x] 11. Revisão de código e de segurança: `d2c636f3e`, `0cc849079`
 - [x] 12. Revisão do plano (plan-reviewer): `PLAN_REVIEW: complete` no head `c060c6c33` (`gemini-4-hydrogen`), sem
   achado aberto; a única lacuna é a tarefa 13, pendente pela ordem do plano
-- [ ] 13. Entrega (PR aberto, sem merge) e captura
+- [x] 13. Entrega (PR aberto, sem merge) e captura: PR #569 aberto pelo git-delivery no head `76809ecbe`, sem merge
+  (gate do `ship`: `npm run check` e `scripts/ci/local.sh` com 0); os 15 jobs do CI verdes; lições na base de
+  conhecimento pessoal do dono, fora do repositório (`Projects/nycode/Soteiros-Env-Lessons-2026-12-09.md`)
 
 ## Feito
 
@@ -421,7 +423,8 @@ decisão que um fato ou uma regra força; A# é uma escolha, com a certeza e a b
 - A1 (~55%): o dono quer as correções no env mesmo com o #556 aberto, que apaga `packages/env`. A aprovação do plano
   respondeu essa pergunta. Revalidada nas tarefas 1 e 13 com `gh pr view 556`; se estiver MERGED, PLAN BLOCKED.
 - A2 (~90%): o CI instala sozinho o 1.100.1 com rustfmt e clippy ao rodar o cargo em `daemon/` (rustup 1.29.3 na
-  imagem).
+  imagem). Validada no CI do PR #569: o log do job `test (other)` diz "the missing active toolchain
+  `1.100.1-x86_64-unknown-linux-gnu` has been auto-installed".
 - A3 (~70%): o clippy 1.100.1 acusa só lints mecânicos, com a regra de A11. Validada na tarefa 10.
 - A4 (~85%): a thread do watcher chama-se "notify-rs inotify loop" (notify 8.2.0, `inotify.rs:124`), e o `comm` a
   corta em 15 bytes.
@@ -485,7 +488,7 @@ decisão que um fato ou uma regra força; A# é uma escolha, com a certeza e a b
 | AC3, relógio monotônico no daemon e no relay | atendido | t3, vermelho e verde; o relay usa `crate::now_ms()` (D2) |
 | AC4, 30 000 000 bytes com janela de 8 MiB | atendido | t5, vermelho e verde |
 | AC5, janela maior que um frame é ignorada | atendido | t4, vermelho e verde; `protocol.md`; o E2E da tarefa 11 (`maxBytes` 16711677 pelo `RemoteExecutionEnv`), verde na reverificação |
-| AC6, fmt, clippy e test do daemon com Rust 1.100.1 | atendido localmente; falta o CI do PR | passo (d); no CI, o passo "Check the nycode-env daemon" |
+| AC6, fmt, clippy e test do daemon com Rust 1.100.1 | atendido | passo (d); no CI do PR #569 (head `76809ecbe`), o passo "Check the nycode-env daemon" do job `test (other)` passou, com 57 testes, no 1.100.1 que o rustup instalou sozinho |
 | AC7, toolchain e config de `daemon/` | atendido | `release: 1.100.1` no `.rustc_info.json` e `rustc version 1.100.1` no `.comment` do binário (c); o mesmo no build do globalSetup do vitest, num target novo (reverificação) |
 | AC8, versões no lock, build e audit limpos | atendido | as 4 versões no `Cargo.lock`; `cargo build --locked` (c); `cargo audit` sem aviso (d), depois do D7 |
 | AC9, registro, protocolo, CHANGELOG e MEMORY | atendido | este registro, `protocol.md`, `[Unreleased]` e `docs/MEMORY.md`, conferidos na reverificação |
