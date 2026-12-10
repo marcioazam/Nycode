@@ -427,6 +427,8 @@ export function expandMcpToolPatterns(
 	return [...new Set(expanded)];
 }
 
+const MCP_RESOURCE_TOOLS = ["list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource"];
+
 /** `expandMcpToolPatterns` for a deny list, which must fail closed: the parent's roster misses a server
  * that is still connecting there but connected in the child. Wildcard and server-wide entries therefore
  * also stay as patterns for the child's matcher, sanitized like registered tool names (`my-srv` is
@@ -442,7 +444,9 @@ export function expandMcpDenyPatterns(
 		// `mcp__<server>` is server-wide; an exact `mcp__<server>__<tool>` gets no pattern.
 		return entry.slice("mcp__".length).includes("__") ? [] : [`${sanitized}__*`];
 	});
-	return [...new Set([...expandMcpToolPatterns(entries, aliases), ...patterns])];
+	// The resource tools are MCP tools too (`isMcpToolName`) but carry no `mcp__` prefix.
+	const resourceTools = entries.some((entry) => entry.toLowerCase() === "mcp__*") ? MCP_RESOURCE_TOOLS : [];
+	return [...new Set([...expandMcpToolPatterns(entries, aliases), ...patterns, ...resourceTools])];
 }
 
 /** Claude's `maxTurns`: a positive integer cap on the subagent's agentic turns.

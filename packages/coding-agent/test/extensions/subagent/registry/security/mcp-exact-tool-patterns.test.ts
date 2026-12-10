@@ -3,7 +3,11 @@
 // registered name rather than being treated as server prefixes.
 import { afterEach, describe, expect, it } from "vitest";
 import { agentInvocationArgs, setKnownMcpAliases } from "../../../../../src/extensions/subagent/core/child.ts";
-import { type AgentConfig, expandMcpToolPatterns } from "../../../../../src/extensions/subagent/registry/agents.ts";
+import {
+	type AgentConfig,
+	expandMcpDenyPatterns,
+	expandMcpToolPatterns,
+} from "../../../../../src/extensions/subagent/registry/agents.ts";
 
 describe("expandMcpToolPatterns exact Claude MCP tool names (S02G3R1-002)", () => {
 	afterEach(() => {
@@ -95,5 +99,19 @@ describe("expandMcpToolPatterns exact Claude MCP tool names (S02G3R1-002)", () =
 		expect(excluded(["mcp__my-b__*"])).toContain("mcp__my_b__*");
 		// An exact tool deny never becomes a prefix.
 		expect(excluded(["mcp__b__tool"])).toEqual(["mcp__b__tool"]);
+	});
+});
+
+describe("expandMcpDenyPatterns MCP resource tools", () => {
+	const resourceTools = ["list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource"];
+
+	it("denies the resource tools whenever mcp__* is denied", () => {
+		expect(expandMcpDenyPatterns(["mcp__*"], [])).toEqual(expect.arrayContaining(resourceTools));
+	});
+
+	it("does not deny them for a single server or without mcp__*", () => {
+		for (const entries of [["mcp__linear__*"], ["mcp__linear"], ["bash"]]) {
+			for (const name of resourceTools) expect(expandMcpDenyPatterns(entries, [])).not.toContain(name);
+		}
 	});
 });
