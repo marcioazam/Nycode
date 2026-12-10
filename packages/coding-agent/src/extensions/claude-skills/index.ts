@@ -53,6 +53,8 @@ import {
 	collectLocalSkillEntries,
 	createSkillTurnScope,
 	expandSkillDirVar,
+	type FrontmatterMemo,
+	memoFrontmatter,
 	registerUnifiedSkillTool,
 	type SkillTurnScope,
 } from "./skill-tool.ts";
@@ -93,18 +95,20 @@ export function skillDirs(cwd: string, _home: string, trusted: boolean): string[
  * frontmatter `name`, else the container directory basename (`path.basename(path.dirname(filePath))`).
  * Returns undefined when the loader would skip the file (unreadable, malformed frontmatter, or a non-SKILL.md
  * file without a non-empty `description`), so non-skill markdown files never shadow real skills. */
-function directSkillName(filePath: string): string | undefined {
-	let content: string;
-	try {
-		content = fs.readFileSync(filePath, "utf-8");
-	} catch {
-		return undefined;
-	}
-	let frontmatter: Record<string, unknown>;
-	try {
-		frontmatter = parseClaudeFrontmatter<Record<string, unknown>>(content).frontmatter;
-	} catch {
-		return undefined;
+function directSkillName(filePath: string, memo?: FrontmatterMemo): string | undefined {
+	let frontmatter = memoFrontmatter(memo, filePath);
+	if (frontmatter === undefined) {
+		let content: string;
+		try {
+			content = fs.readFileSync(filePath, "utf-8");
+		} catch {
+			return undefined;
+		}
+		try {
+			frontmatter = parseClaudeFrontmatter<Record<string, unknown>>(content).frontmatter;
+		} catch {
+			return undefined;
+		}
 	}
 	const isDeclaredSkill = path.basename(filePath) === "SKILL.md";
 	const hasDescription = typeof frontmatter.description === "string" && frontmatter.description.trim() !== "";
@@ -114,15 +118,15 @@ function directSkillName(filePath: string): string | undefined {
 	return path.basename(path.dirname(filePath)).trim().normalize("NFKC");
 }
 
-function collectDirectSkillNames(roots: string[], target: Set<string>): void {
+function collectDirectSkillNames(roots: string[], target: Set<string>, memo?: FrontmatterMemo): void {
 	for (const root of roots) {
 		// A settings.json entry may name one skill (its directory or a .md file) instead of a root of skills.
 		if (root.endsWith(".md") && fs.existsSync(root)) {
-			const name = directSkillName(root);
+			const name = directSkillName(root, memo);
 			if (name !== undefined) target.add(name);
 			continue;
 		}
-		const own = skillAt(path.dirname(root), path.basename(root));
+		const own = skillAt(path.dirname(root), path.basename(root), memo);
 		if (own) {
 			target.add(own.name);
 			continue;
@@ -148,10 +152,10 @@ function collectDirectSkillNames(roots: string[], target: Set<string>): void {
 				}
 			}
 			if (isFile && entry.name.endsWith(".md")) {
-				const name = directSkillName(fullPath);
+				const name = directSkillName(fullPath, memo);
 				if (name !== undefined) target.add(name);
 			} else if (isDir) {
-				const skill = skillAt(root, entry.name);
+				const skill = skillAt(root, entry.name, memo);
 				if (skill) target.add(skill.name);
 			}
 		}
@@ -161,9 +165,9 @@ function collectDirectSkillNames(roots: string[], target: Set<string>): void {
 /** Direct one-level skill entries under `dirs` (matching Claude Code's `<root>/<skill>/SKILL.md` and direct `.md`
  * files), skipping nested non-skill subtrees and skills already defined in higher-precedence `shadowedRoots` or
  * earlier entries of `dirs` (prevents expected override collisions from flooding startup diagnostics). */
-export function discoverableSkillPaths(dirs: string[], shadowedRoots: string[] = []): string[] {
+export function discoverableSkillPaths(dirs: string[], shadowedRoots: string[] = [], memo?: FrontmatterMemo): string[] {
 	const seen = new Set<string>();
-	collectDirectSkillNames(shadowedRoots, seen);
+	collectDirectSkillNames(shadowedRoots, seen, memo);
 	const paths: string[] = [];
 	for (const root of dirs) {
 		let entries: fs.Dirent[];
@@ -187,12 +191,12 @@ export function discoverableSkillPaths(dirs: string[], shadowedRoots: string[] =
 				}
 			}
 			if (isFile && entry.name.endsWith(".md")) {
-				const name = directSkillName(fullPath);
+				const name = directSkillName(fullPath, memo);
 				if (name === undefined || seen.has(name)) continue;
 				seen.add(name);
 				paths.push(fullPath);
 			} else if (isDir) {
-				const skill = skillAt(root, entry.name);
+				const skill = skillAt(root, entry.name, memo);
 				if (!skill || seen.has(skill.name)) continue;
 				seen.add(skill.name);
 				paths.push(fullPath);
@@ -234,8 +238,21 @@ interface FoundSkill {
 
 /** The skill a directory entry holds, named as Nycode's loader names it (frontmatter
  * `name`, else the directory name); undefined without a readable SKILL.md. */
-function skillAt(root: string, dirName: string): { name: string; filePath: string } | undefined {
+function skillAt(
+	root: string,
+	dirName: string,
+	memo?: FrontmatterMemo,
+): { name: string; filePath: string } | undefined {
 	const filePath = path.join(root, dirName, "SKILL.md");
+	const cached = memoFrontmatter(memo, filePath);
+	if (cached !== undefined) {
+		const declared = cached.name;
+		const name =
+			typeof declared === "string" && declared.trim()
+				? declared.trim().normalize("NFKC")
+				: dirName.trim().normalize("NFKC");
+		return { name, filePath };
+	}
 	let content: string;
 	try {
 		content = fs.readFileSync(filePath, "utf-8");
@@ -294,15 +311,18 @@ export default function skillsExtension(nycode: ExtensionAPI) {
 	const turnScope = createSkillTurnScope(nycode);
 	const expand: ExpandSkill = (text, ctx, options) => expandSkillInvocation(nycode, text, ctx, options, turnScope);
 	const syncPluginSkills = registerPluginSkills(nycode, expand);
+	// Per-pass memo (session_start fills it, resources_discover drains it); every hit checks mtime and size.
+	let memo: FrontmatterMemo | undefined;
 	const syncSkillTool = registerUnifiedSkillTool(nycode, {
 		collectSkills: (ctx) => {
 			const trusted = isProjectApprovedSilently(ctx);
 			const roots = [...shadowingSkillPaths(ctx.cwd, trusted), ...skillDirs(ctx.cwd, os.homedir(), trusted)];
 			const uniqueRoots = [...new Set(roots.filter((dir) => isDirectory(dir)))];
-			return [...collectLocalSkillEntries(uniqueRoots), ...collectPluginSkillEntries()];
+			memo = new Map();
+			return [...collectLocalSkillEntries(uniqueRoots, memo), ...collectPluginSkillEntries()];
 		},
 		expand,
-		skillOverrideFor,
+		skillOverrides,
 	});
 	nycode.on("session_start", (_event, ctx) => {
 		turnScope.reset();
@@ -311,19 +331,27 @@ export default function skillsExtension(nycode: ExtensionAPI) {
 		syncSkillTool(ctx);
 	});
 	nycode.on("agent_start", () => forkResults.markPrompted(nycode));
-	nycode.on("session_shutdown", () => forkResults.detach(nycode));
+	nycode.on("session_shutdown", () => {
+		memo = undefined;
+		forkResults.detach(nycode);
+	});
 
 	nycode.on("resources_discover", (_event, ctx) => {
-		// Nycode's --no-skills does not cover paths an extension hands over here; a routed subagent has no skill catalog.
-		if (process.env.NYCODE_SUBAGENT_NO_SKILLS === "1") return undefined;
-		// resources_discover fires after session_start, so the approval is already
-		// resolved; reading it silently keeps a second trust dialog off the screen.
-		const trusted = isProjectApprovedSilently(ctx);
-		const skillPaths = discoverableSkillPaths(
-			skillDirs(ctx.cwd, os.homedir(), trusted),
-			shadowingSkillPaths(ctx.cwd, trusted),
-		);
-		return skillPaths.length > 0 ? { skillPaths } : undefined;
+		try {
+			// Nycode's --no-skills does not cover paths an extension hands over here; a routed subagent has no skill catalog.
+			if (process.env.NYCODE_SUBAGENT_NO_SKILLS === "1") return undefined;
+			// resources_discover fires after session_start, so the approval is already
+			// resolved; reading it silently keeps a second trust dialog off the screen.
+			const trusted = isProjectApprovedSilently(ctx);
+			const skillPaths = discoverableSkillPaths(
+				skillDirs(ctx.cwd, os.homedir(), trusted),
+				shadowingSkillPaths(ctx.cwd, trusted),
+				memo,
+			);
+			return skillPaths.length > 0 ? { skillPaths } : undefined;
+		} finally {
+			memo = undefined;
+		}
 	});
 
 	nycode.on("before_agent_start", (event, ctx) => {
@@ -365,19 +393,22 @@ function resolveSkillOverrides(cwd: string, trusted: boolean): Record<string, st
 	return merged;
 }
 
-/** Claude's `skillOverrides` value for one skill from the settings chain, later
- * files winning: "off" hides the skill entirely, "name-only" trims its listing.
- * The managed-settings.json layer ends the chain so managed policy always wins. */
-function skillOverrideFor(name: string, cwd: string, trusted: boolean): string | undefined {
+/** Read Claude's `skillOverrides` settings chain once and return a lookup by
+ * trimmed NFKC skill name, later files winning: "off" hides the skill entirely,
+ * "name-only" trims its listing. The managed-settings.json layer ends the chain
+ * so managed policy always wins. */
+function skillOverrides(cwd: string, trusted: boolean): (name: string) => string | undefined {
 	const overrides = resolveSkillOverrides(cwd, trusted);
-	const key = name.trim().normalize("NFKC");
-	return Object.hasOwn(overrides, key) ? overrides[key] : undefined;
+	return (name) => {
+		const key = name.trim().normalize("NFKC");
+		return Object.hasOwn(overrides, key) ? overrides[key] : undefined;
+	};
 }
 
 /** Claude's skillOverrides "off": the skill is hidden and does not run; the
  * invocation is swallowed with a notice. Undefined lets the invocation proceed. */
 function refusedByOverride(name: string, ctx: ExtensionContext, trusted: boolean): { action: "handled" } | undefined {
-	if (skillOverrideFor(name, ctx.cwd, trusted) !== "off") return undefined;
+	if (skillOverrides(ctx.cwd, trusted)(name) !== "off") return undefined;
 	if (ctx.hasUI) ctx.ui.notify(`Skill "${name}" is turned off by skillOverrides in settings.`, "info");
 	return { action: "handled" };
 }

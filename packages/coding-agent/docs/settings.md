@@ -265,6 +265,8 @@ The default `statusLine` runs `node "${NYCODE_RESOURCES}/statusline/statusline.m
 the built-in `calm` HUD; the claude-hud renderer (`"renderer": "claude-hud"`) is looked up only under
 `~/.nycode/agent/plugins/cache` (`/claude-hud-setup`). A `statusLine` in a project settings file replaces the default,
 and one in Nycode's `settings.json` replaces both. `"statusLine": { "type": "command", "command": "" }` turns it off.
+Print (`-p`) and JSON mode runs have no UI, so the `statusLine` command never runs there (no refresh timer or settings
+watcher either); RPC and ACP sessions still run it.
 
 ## Agent permissions, saved rules, and rewind
 

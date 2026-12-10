@@ -14,9 +14,9 @@ import * as path from "node:path";
 import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import {
+	commandFromFrontmatter,
 	type ParsedCommand,
 	type PathRuleTool,
-	parseCommandFile,
 	substituteVars,
 } from "../_shared/commands/command-file.ts";
 import { parseClaudeFrontmatter } from "../_shared/commands/frontmatter.ts";
@@ -248,25 +248,49 @@ export function parseSkillToolParams(params: { skill?: string; args?: string; co
 	return { name: "", args: "" };
 }
 
+export type FrontmatterMemo = Map<string, { mtimeMs: number; size: number; frontmatter: Record<string, unknown> }>;
+
+/** Return a memoized frontmatter entry when the file's mtime and size still match. */
+export function memoFrontmatter(
+	memo: FrontmatterMemo | undefined,
+	filePath: string,
+): Record<string, unknown> | undefined {
+	const cached = memo?.get(filePath);
+	if (!cached) return undefined;
+	try {
+		const st = fs.statSync(filePath);
+		if (st.mtimeMs === cached.mtimeMs && st.size === cached.size) return cached.frontmatter;
+	} catch {
+		// ignore stat errors; caller falls back to reading the file
+	}
+	return undefined;
+}
+
+/** Extract `paths:` frontmatter globs from parsed frontmatter, if declared. */
+export function skillPathsFrom(frontmatter: Record<string, unknown>): string[] | undefined {
+	const raw = frontmatter.paths;
+	if (Array.isArray(raw)) {
+		const list = raw
+			.filter((v): v is string => typeof v === "string")
+			.map((s) => s.trim())
+			.filter(Boolean);
+		return list.length > 0 ? list : undefined;
+	}
+	if (typeof raw === "string") {
+		const list = raw
+			.split(",")
+			.map((s) => s.trim())
+			.filter(Boolean);
+		return list.length > 0 ? list : undefined;
+	}
+	return undefined;
+}
+
 /** Read paths: frontmatter globs from a skill file, if declared. */
 export function parseSkillPaths(filePath: string): string[] | undefined {
 	try {
 		const fm = parseClaudeFrontmatter<Record<string, unknown>>(fs.readFileSync(filePath, "utf-8")).frontmatter;
-		const raw = fm.paths;
-		if (Array.isArray(raw)) {
-			const list = raw
-				.filter((v): v is string => typeof v === "string")
-				.map((s) => s.trim())
-				.filter(Boolean);
-			return list.length > 0 ? list : undefined;
-		}
-		if (typeof raw === "string") {
-			const list = raw
-				.split(",")
-				.map((s) => s.trim())
-				.filter(Boolean);
-			return list.length > 0 ? list : undefined;
-		}
+		return skillPathsFrom(fm);
 	} catch {
 		// ignore unreadable frontmatter
 	}
@@ -279,7 +303,8 @@ export function registerUnifiedSkillTool(
 	deps: {
 		collectSkills: (ctx: ExtensionContext) => UnifiedSkillEntry[];
 		expand: ExpandSkill;
-		skillOverrideFor: (name: string, cwd: string, trusted: boolean) => string | undefined;
+		/** Read the settings chain once and return a lookup keyed by trimmed NFKC skill name. */
+		skillOverrides: (cwd: string, trusted: boolean) => (name: string) => string | undefined;
 	},
 ): (ctx: ExtensionContext) => void {
 	const catalog = new Map<string, UnifiedSkillEntry>();
@@ -329,7 +354,7 @@ export function registerUnifiedSkillTool(
 				}
 				const trusted = isProjectApprovedSilently(ctx);
 				if (!entry.isPlugin) {
-					const override = deps.skillOverrideFor(entry.name, ctx.cwd, trusted);
+					const override = deps.skillOverrides(ctx.cwd, trusted)(entry.name);
 					if (override === "off" || override === "user-invocable-only") {
 						throw new Error(
 							`Skill "${entry.name}" cannot be invoked by the model (skillOverrides: ${override}).`,
@@ -390,9 +415,11 @@ export function registerUnifiedSkillTool(
 		catalog.clear();
 		if (process.env.NYCODE_SUBAGENT_NO_SKILLS === "1") return;
 		const trusted = isProjectApprovedSilently(ctx);
+		let overrideOf: ((name: string) => string | undefined) | undefined;
 		for (const entry of deps.collectSkills(ctx)) {
 			if (!entry.isPlugin) {
-				const override = deps.skillOverrideFor(entry.name, ctx.cwd, trusted);
+				overrideOf ??= deps.skillOverrides(ctx.cwd, trusted);
+				const override = overrideOf(entry.name);
 				if (override === "off") continue;
 				if (override === "user-invocable-only") {
 					catalog.set(entry.name, { ...entry, disableModelInvocation: true });
@@ -411,7 +438,7 @@ export function registerUnifiedSkillTool(
 }
 
 /** Collect direct skills (SKILL.md directories and direct .md files) from a list of roots. */
-export function collectLocalSkillEntries(roots: string[]): UnifiedSkillEntry[] {
+export function collectLocalSkillEntries(roots: string[], memo?: FrontmatterMemo): UnifiedSkillEntry[] {
 	const entries: UnifiedSkillEntry[] = [];
 	const seen = new Set<string>();
 	for (const root of roots) {
@@ -436,27 +463,35 @@ export function collectLocalSkillEntries(roots: string[]): UnifiedSkillEntry[] {
 				}
 			}
 			const filePath = isDir ? path.join(full, "SKILL.md") : isFile && item.name.endsWith(".md") ? full : undefined;
-			if (!filePath || !fs.existsSync(filePath)) continue;
+			if (!filePath) continue;
+			let st: fs.Stats;
 			let raw: string;
 			try {
+				// Stat before reading so a write between stat and read makes the memo look stale, never fresh.
+				st = fs.statSync(filePath);
 				raw = fs.readFileSync(filePath, "utf-8");
 			} catch {
 				continue;
 			}
+			let frontmatter: Record<string, unknown>;
 			let parsed: ParsedCommand;
 			let fmName: string | undefined;
+			let paths: string[] | undefined;
 			try {
-				parsed = parseCommandFile(raw);
-				const declared = parseClaudeFrontmatter<Record<string, unknown>>(raw).frontmatter.name;
+				const extracted = parseClaudeFrontmatter<Record<string, unknown>>(raw);
+				frontmatter = extracted.frontmatter;
+				parsed = commandFromFrontmatter(frontmatter, extracted.body);
+				const declared = frontmatter.name;
 				if (typeof declared === "string" && declared.trim()) fmName = declared.trim();
+				paths = skillPathsFrom(frontmatter);
 			} catch {
 				continue;
 			}
+			memo?.set(filePath, { mtimeMs: st.mtimeMs, size: st.size, frontmatter });
 			const fallbackName = isDir ? item.name : item.name.slice(0, -3);
 			const name = fmName || fallbackName;
 			if (seen.has(name)) continue;
 			seen.add(name);
-			const paths = parseSkillPaths(filePath);
 			entries.push({
 				name,
 				description: parsed.description,
