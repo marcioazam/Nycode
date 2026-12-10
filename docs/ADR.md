@@ -727,11 +727,11 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   de contexto limpo nas áreas de mais retrabalho, links no `AGENTS.md` e sensores determinísticos com a correção na
   mensagem.
 - Decisão: (d). Agentes somente leitura `bench-reviewer` (modelo da sessão), `upstream-scout` (`haiku`) e
-  `doc-gardener` (`sonnet`) e a skill `upstream-sync`. Toda rule de `.nycode/rules/` tem link no `AGENTS.md`,
-  exigido por `scripts/harness/repo/test_harness_pointers.py`. O `scripts/ci/instruction_budget.py` mede o grupo
-  `repo` ao lado do `product`, cada um com o seu teto (o do `repo` nasce nesta mudança). Depois dela, crescer qualquer
-  grupo exige o rótulo `budget-increase`, e editar o JSON não move teto de um grupo para o outro. As
-  afirmações obsoletas achadas foram corrigidas na mesma mudança.
+  `doc-gardener` (`sonnet`) e a skill `.nycode/skills/upstream-sync.md`. Toda rule de `.nycode/rules/` tem link no
+  `AGENTS.md`, exigido por `scripts/harness/repo/test_harness_pointers.py`. O `scripts/ci/instruction_budget.py`
+  mede o grupo `repo` ao lado do `product`, cada um com o seu teto (o do `repo` nasce nesta mudança). Depois dela,
+  crescer qualquer grupo exige o rótulo `budget-increase`, e editar o JSON não move teto de um grupo para o outro.
+  As afirmações obsoletas achadas foram corrigidas na mesma mudança.
 - Consequências: +457 tokens por chamada (grupo `repo` de 4.838 para 5.295), cerca de US$ 12 a cada 20 dias; os
   agentes só custam quando chamados. O teste de resposta conhecida (4 casos, um trial cada, US$ 0,70) achou o esperado
   e mais 6 afirmações obsoletas, com uma falha. Os agentes são somente leitura por instrução: `disallowedTools` não
