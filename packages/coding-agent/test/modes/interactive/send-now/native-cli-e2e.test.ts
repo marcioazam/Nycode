@@ -66,6 +66,9 @@ function cleanEnv(dir: string, extra: Record<string, string> = {}): Record<strin
 		TMPDIR: join(dir, "tmp"),
 		TERM: "xterm-256color",
 		LANG: "C.UTF-8",
+		// The bundle enables Node's compile cache under TMPDIR; a CLI still flushing it after kill-server made the
+		// teardown rmSync fail with ENOTEMPTY (CI, #588). The cache is a startup optimization this e2e does not test.
+		NODE_DISABLE_COMPILE_CACHE: "1",
 		...extra,
 	};
 }
@@ -389,7 +392,7 @@ test("native e2e: isolation - CLI run by Node, private tmux, allowlisted environ
 		{ env: hostile, encoding: "utf8" },
 	);
 	const seen = JSON.parse(r.stdout) as Record<string, string>;
-	assert.deepEqual(Object.keys(seen).sort(), ["HOME", "LANG", "PATH", "TERM", "TMPDIR"]);
+	assert.deepEqual(Object.keys(seen).sort(), ["HOME", "LANG", "NODE_DISABLE_COMPILE_CACHE", "PATH", "TERM", "TMPDIR"]);
 	assert.ok(seen.HOME?.startsWith(root));
 	assert.ok(!JSON.stringify(seen).includes("SENTINEL") && !JSON.stringify(seen).includes("/sentinel/"));
 	// every tmux call of the harness uses the private socket and -f /dev/null
