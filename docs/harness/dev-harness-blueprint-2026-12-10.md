@@ -94,9 +94,22 @@ obrigatórios, qualquer mudança em `packages/`.
   `#dependencies-and-install-security`); regras de revisão de PR, issues, comentários e fechamento por commit foram
   para `.nycode/skills/github-work.md`; as seções de p2/p3/p4, tmux e release viraram uma lista "Area guides". Cada
   regra removida foi conferida contra o novo local (comparação linha a linha, 42 linhas, 0 perdidas).
-- Testes: `scripts/harness/repo/test_verify_all.py` (11 casos, repositório git descartável com stubs) e
+- Testes: `scripts/harness/repo/test_verify_all.py` (12 casos, repositório git descartável com stubs) e
   `scripts/checks/git-hooks.test.mjs` (renomeado de `pre-commit-stdin.test.mjs`; 3 casos com os hooks reais,
   incluindo stdin do `git lfs pre-push` e parada antes do LFS quando o verify falha).
+- Primeiro gate final, em 6023244cd (`verify-all.sh full`), reprovou no `check` em 32 s: o worktree novo não tinha os
+  dados de modelo ignorados pelo git (`packages/ai/src/providers/data/`), e o `tsc` acusou dezenas de erros como
+  `TS18046: 'modelDataManifest' is of type 'unknown'` e `'"claude-sonnet-4-6"' is not assignable to parameter of type
+  'never'`. Causa: pré-requisito de todo checkout novo que nenhum documento citava, não defeito do código (o CI roda
+  `npm run build` antes do Check). Correção: o `check` testa a pasta antes do `tsc` e reprova citando `npm run
+  hydrate:model-data`; `docs/ci-local.md`, `CONTRIBUTING.md` e `AGENTS.md` dizem o pré-requisito; teste novo
+  `test_check_names_the_missing_model_data`.
+- O `full` trocou `npm run build` por `npm run build:offline`: o `build` roda o `generate-models`, que reescreve
+  arquivos versionados (`packages/ai/src/models.generated.ts` e os shards), contra o AC3 (sem regeneração). O
+  `build:offline` só valida os dados (`check:model-data`) e compila o `dist/` que o `./test.sh` importa.
+- Gate final pelo `git-deliver gate` (check `verify-all-full` = `bash scripts/harness/repo/verify-all.sh full`),
+  rodado pelo gate-runner: a mesma execução é o gate do plano e a prova que o `publish` da tarefa 7 exige, sem um
+  segundo gate. O git-deliver também confere a árvore limpa antes e depois (AC3 no repositório real).
 
 ## Progresso
 
@@ -107,6 +120,10 @@ obrigatórios, qualquer mudança em `packages/`.
 - [x] 5. PR template: Assisted-by e About
 - [ ] 6. Record, gate final e revisão
 - [ ] 7. Entrega: PR aberto sem merge
+
+Os itens 6 e 7 fecham depois do commit que contém este registro: o gate roda no head exato e o PR abre nele, então
+marcá-los aqui mudaria o head testado. O resultado de cada um fica na prova do git-deliver, no corpo do PR e no
+relatório final da sessão.
 
 ## Evidência
 
@@ -130,4 +147,19 @@ Checagens durante o trabalho (rápidas, sem build nem suíte):
 - `shellcheck -x` e `shfmt -i 2 -d` limpos em `verify-all.sh` e nos hooks; `ruff check`, `ruff format`, `mypy --strict`
   limpos no teste Python.
 
-Gate final: (preenchido no fim da tarefa 6)
+Gate final: `git-deliver gate --base main --check verify-all-full='bash scripts/harness/repo/verify-all.sh full'` no
+head que contém este registro. Exit e tempo por check, head e base ficam na prova
+(`.git/git-deliver/proof-<head>.json`, com os logs completos) e na tabela que o git-deliver põe no corpo do PR.
+
+## Resultado por critério
+
+| AC | evidência |
+|:-|:-|
+| AC1, AC2 | `test_verify_all.py`: linha por passo, `skipped` com motivo, parada no primeiro erro, exit 2 sem passo |
+| AC3 | `test_fast_checks_the_staged_files_and_never_restages`; nenhum modo chama `--write`, `git add` ou `npm run build`; o git-deliver confere a árvore no gate final |
+| AC4 | `git-hooks.test.mjs` com os hooks reais; `sh .husky/pre-commit` real nos dois commits (3 passed) |
+| AC5 | `.ts` mal formatado staged no repositório real → `failed biome` citando o arquivo |
+| AC6 | varredura dos 10 workflows: todo job com `timeout-minutes`; `actionlint` e `zizmor --offline` limpos |
+| AC7 | build-check do `ci.yml` roda `verify-all.sh check` (o `npm run check` sem `--write`) |
+| AC8 | `AGENTS.md` com 131 linhas, os modos do script na seção Commands, cada regra movida com link; sem `CLAUDE.md` (ADR-0021) |
+| AC9 | `.github/PULL_REQUEST_TEMPLATE.md` com `Assisted-by:` e as linhas de docs e About |

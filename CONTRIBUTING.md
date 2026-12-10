@@ -48,7 +48,7 @@ Before submitting a PR:
 bash scripts/harness/repo/verify-all.sh full
 ```
 
-It must pass. It runs `npm run check` without rewriting files, the CI gates of `scripts/ci/local.sh` (with mutation), `npm run build` and `./test.sh`; `fast` and `pr` are the subsets the git hooks run ([docs/ci-local.md](docs/ci-local.md)).
+It must pass. It runs `npm run check` without rewriting files, the CI gates of `scripts/ci/local.sh` (with mutation), `npm run build:offline` and `./test.sh`; `fast` and `pr` are the subsets the git hooks run ([docs/ci-local.md](docs/ci-local.md)). A fresh checkout runs `npm run hydrate:model-data` once first: the type check reads that gitignored model data.
 
 Pull requests targeting `main` also require the `bench-pr` status check (`.github/rulesets/main.json`). Whenever a PR changes functional product behavior (classified fail-closed by `bench/classify/affects.py`), `bench-pr` must run and pass on the PR head integrated with `main` before merging; non-functional PRs still require the posted `bench-pr` status (without spending a benchmark round). See `docs/bench/RUNBOOK.md`.
 

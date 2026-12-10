@@ -36,11 +36,15 @@ para no primeiro que falha.
 | Modo | Quem chama | Passos |
 |---|---|---|
 | `fast` | `.husky/pre-commit` | lockfile, vazamento e Biome dos arquivos staged |
-| `check` | build-check do `ci.yml` | `npm run check` sem o `--write` do Biome |
+| `check` | build-check do `ci.yml`, depois do build | `npm run check` sem o `--write` do Biome |
 | `pr` | `.husky/pre-push` | `check`, `apps/p2` quando a mudança o alcança e `scripts/ci/local.sh` |
-| `full` | antes do commit final (gate) | `pr` com `--mutation`, `npm run build` e `./test.sh` |
+| `full` | antes do commit final (gate) | `pr` com `--mutation`, `npm run build:offline` e `./test.sh` |
 
 - **Exit:** 0 tudo verde, 1 algum passo reprovou, 2 uso errado.
+- **Pré-requisito do `check`, `pr` e `full`:** os dados de modelo em `packages/ai/src/providers/data/` (ignorados pelo
+  git), que o `tsc` e o `build:offline` leem. Um checkout novo roda `npm run hydrate:model-data` (ou `npm run build`)
+  uma vez antes; sem eles o `check` reprova com essa instrução. O `full` usa o `build:offline` porque o `npm run
+  build` regenera o catálogo versionado.
 - **Base do `pr`:** a mesma do `local.sh` e do `scripts/ci/changed-files.sh` (`BASE_SHA`, senão o merge-base com
   `origin/main`); o diff é do que está commitado.
 - **Formatação:** quando o `fast` ou o `check` reprovam no Biome, `npm run check` (com `--write`) corrige.

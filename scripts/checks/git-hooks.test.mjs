@@ -27,6 +27,8 @@ function hookRepo() {
 		copyFileSync(join(root, file), join(repo, file));
 	}
 	writeFileSync(join(repo, "package.json"), JSON.stringify({ scripts: { check: "node scripts/biome-check.mjs --write" } }));
+	// The gitignored model data that tsc needs (npm run hydrate:model-data in a real checkout).
+	mkdirSync(join(repo, "packages/ai/src/providers/data"), { recursive: true });
 	const bin = join(repo, "bin");
 	for (const stub of ["bin/npm", "scripts/check-leaks.sh", "scripts/ci/local.sh", "node_modules/.bin/biome"]) {
 		const name = stub.split("/").pop();

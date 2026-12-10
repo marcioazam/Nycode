@@ -19,6 +19,7 @@ case " $FAIL " in *" {name} "*) exit 7 ;; esac
 """
 NODE_PASSTHROUGH = 'if [ "$1" = -p ]; then exec "$REAL_NODE" "$@"; fi\n'
 CHECK_CALLS = ["node scripts/biome-check.mjs", "npm run lint"]
+MODEL_DATA = "packages/ai/src/providers/data"
 
 
 def git(repo: Path, *args: str) -> None:
@@ -62,6 +63,8 @@ class VerifyAll(unittest.TestCase):
             self.stub(self.repo / path, name)
         self.stub(self.tmp / "bin/npm", "npm")
         self.stub(self.tmp / "bin/node", "node", NODE_PASSTHROUGH)
+        # The gitignored model data that tsc needs (npm run hydrate:model-data in a real checkout).
+        (self.repo / MODEL_DATA).mkdir(parents=True)
         git(self.repo, "init", "-q", "-b", "main")
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-q", "-m", "base")
@@ -178,6 +181,15 @@ class VerifyAll(unittest.TestCase):
         self.assertIn("update check_readonly", result.stderr)
         self.assertEqual(self.logged(), [])
 
+    def test_check_names_the_missing_model_data(self) -> None:
+        (self.repo / MODEL_DATA).rmdir()
+        result = self.run_mode("check")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(
+            f"{MODEL_DATA} is missing; run npm run hydrate:model-data", result.stderr
+        )
+        self.assertEqual(self.logged(), [])
+
     def test_pr_runs_check_then_the_gates(self) -> None:
         result = self.run_mode("pr")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -210,7 +222,7 @@ class VerifyAll(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             self.logged(),
-            [*CHECK_CALLS, "local.sh --mutation", "npm run build", "test.sh"],
+            [*CHECK_CALLS, "local.sh --mutation", "npm run build:offline", "test.sh"],
         )
         self.assertIn("verify-all full: ok (4 passed, 1 skipped)", result.stdout)
 
