@@ -24,7 +24,7 @@ auditoria.
 - [x] 11. Registrar auditoria e changelogs
 - [x] 12. Revisão de código antes do gate
 - [x] 13. Gate único (gate-runner)
-- [ ] 14. Entrega: commits, push e PR, sem merge
+- [x] 14. Entrega: commits, push e PR, sem merge
 - [ ] 15. Revisão do plano (plan-reviewer)
 
 ## Feito
