@@ -96,6 +96,32 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-12-02 testes: `packages/coding-agent/test/extensions/lsp/init-failure-retry.test.ts` usava
   `startupTimeoutMs`/`diagnosticsWaitMs` de 150 ms, menos que a partida do node com a máquina em carga 30+, e agora
   usa tetos de 2 s/10 s. Padrão: limite de espera é teto, não atraso; limite de latência é relativo a um controle.
+  com `git rev-parse origin/main` igual ao `main` local; gate do #475 em 2026-12-01 (`apps/p2/plugins/discord/worker.ts:328`).
+- 2026-12-01 ci: `./test.sh` de várias worktrees em paralelo estoura timeouts de teste (`resource-loader.test.ts`
+  30 s, `codemode.test.ts` 5 s) por carga; gates de PR rodam em série. Evidência: gate do #451 em 2026-12-01.
+- 2026-12-09 testes: com um Terminal-Bench de outra sessão na máquina (load 40+ em 24 threads), o `./test.sh` falha
+  em testes do `coding-agent` que passam sozinhos: `runtime-safety-abort.test.ts` "resumes a bridge call and a
+  permission request…" (a janela de lote fecha antes da chamada `echo`), `late-tool-result`, `runtime-safety-lifecycle`
+  e `runtime-safety-quota` do `antigravity-acp`, `tool-renderer-examples.test.ts` (60 s) e `bidirectional-protocol.test.ts`
+  (timeout no `initialize`). Antes de culpar uma mudança, rode esses arquivos sozinhos e confira `uptime`. Evidência:
+  duas rodadas com 1 e 6 falhas, os 6 arquivos com 108 de 108 testes passando sozinhos (`docs/audits/soteiros-agent-2026-12-09.md`).
+- 2026-12-01 chord: `app.test.ts` "marks base for a change of `base`'s files…" falhava ~16% sob carga (`expect(marks.some(… base)).toBe(false)`,
+  linha 528): `writeFile` trunca antes de escrever, e um `#compareNow` do watcher que lê entre os dois vê arquivo vazio
+  e publica `base: true` até a comparação seguinte. É o escritor não atômico do teste, não o watcher (um leitor não
+  distingue truncamento de edição); o teste agora regrava por `rename`. Evidência: 19/120 falhas antes, 0/120 depois
+  (8 loops paralelos do teste isolado); `packages/chord/src/node/plugins/sources/watcher.ts:328`.
+- 2026-12-02 testes: três testes dependiam do relógio e falhavam com a máquina em carga 30+. `eventually`
+  (`packages/durable/test/support/task-support.ts`) desistia após 200 turnos de `setTimeout(0)` (~200 ms) e agora exige também
+  10 s; `tools-images.test.ts` "prepares in a worker thread" comparava a maior pausa do event loop com 100 ms
+  absolutos e agora usa o mínimo de 3 medições contra metade da pausa inline (mesma carga); `init-failure-retry.test.ts`
+  usava `startupTimeoutMs`/`diagnosticsWaitMs` de 150 ms, menos que a partida do node sob carga, e agora usa tetos de
+  2 s/10 s. Padrão: limite de espera é teto, não atraso; limite de latência é relativo a um controle. Evidência:
+  `codemode.test.ts` "records a count…" falhou 2/20 sob 24 laços de CPU, 0/20 depois.
+- 2026-12-02 testes: `codemode.test.ts` "times a script out across a restart…" usava `timeout_ms: 300`, que também
+  arma o timer real da VM; sob carga o script estourava antes de chegar ao `tools.hold` e o `restart` esperava o
+  `hold` para sempre (timeout de 5 s no `./test.sh`). Agora o prazo é 60 s e o reinício avança o relógio da Harness
+  (`setup.now`) além dele. Evidência: 16/20 falhas sob 24 laços de CPU na A1 e 6/10 numa worktree sem mudança no
+  durable, 0/20 depois.
 - 2026-12-03 git LFS: mover um arquivo LFS com `git mv` e trocar a linha dele no `.gitattributes` no mesmo commit gravou
   o binário inteiro (`doom.wasm`, 380 KB, no checkpoint 3 do épico, `ab68d66dd`) em vez do ponteiro de 131 bytes: o
   arquivo foi para o índice antes de o caminho novo ter `filter=lfs`. Sintoma: `git archive` avisa "should have been

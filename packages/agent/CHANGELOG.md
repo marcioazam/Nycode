@@ -5,6 +5,11 @@
 ### Breaking Changes
 
 - Removed 3 values and 7 types from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
+### Fixed
+
+- `agentLoop()` and `agentLoopContinue()` streams now end with an error (or aborted) assistant message, `turn_end` and `agent_end` when a hook or the stream function throws, instead of never ending and leaving an unhandled rejection.
+- `streamProxy` rejects a `toolcall_end` whose tool call carries a `__proto__` key, which replaced the content block's prototype.
+- `streamProxy` fails the response when a stream line grows past 100 MiB without a newline, instead of buffering it without bound.
 
 ## [2.1.0] - 2026-12-08
 

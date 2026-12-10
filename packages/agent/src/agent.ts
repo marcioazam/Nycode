@@ -11,10 +11,10 @@ import {
 	type ThinkingBudgets,
 	type Transport,
 	toToolDeclaration,
-	type Usage,
 } from "@nycode/ai";
 import { runAgentLoop, runAgentLoopContinue } from "./agent-loop.ts";
 import { getDefaultStreamFn } from "./default-stream-fn.ts";
+import { runFailureEvents } from "./run-failure.ts";
 import type {
 	AfterToolCallContext,
 	AfterToolCallResult,
@@ -45,18 +45,6 @@ function defaultConvertToLlm(messages: AgentMessage[]): Message[] {
 			message.role === "assistant" ||
 			message.role === "toolResult",
 	);
-}
-
-/** A new record on every call: hosts add token counts and costs up in place. */
-function createEmptyUsage(): Usage {
-	return {
-		input: 0,
-		output: 0,
-		cacheRead: 0,
-		cacheWrite: 0,
-		totalTokens: 0,
-		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-	};
 }
 
 const DEFAULT_MODEL = {
@@ -552,21 +540,9 @@ export class Agent {
 	}
 
 	private async handleRunFailure(error: unknown, aborted: boolean): Promise<void> {
-		const failureMessage = {
-			role: "assistant",
-			content: [{ type: "text", text: "" }],
-			api: this._state.model.api,
-			provider: this._state.model.provider,
-			model: this._state.model.id,
-			usage: createEmptyUsage(),
-			stopReason: aborted ? "aborted" : "error",
-			errorMessage: error instanceof Error ? error.message : String(error),
-			timestamp: Date.now(),
-		} satisfies AgentMessage;
-		await this.processEvents({ type: "message_start", message: failureMessage });
-		await this.processEvents({ type: "message_end", message: failureMessage });
-		await this.processEvents({ type: "turn_end", message: failureMessage, toolResults: [] });
-		await this.processEvents({ type: "agent_end", messages: [failureMessage] });
+		for (const event of runFailureEvents(this._state.model, error, aborted)) {
+			await this.processEvents(event);
+		}
 	}
 
 	private finishRun(): void {

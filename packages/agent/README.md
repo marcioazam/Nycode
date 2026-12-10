@@ -17,7 +17,7 @@ import { anthropicProvider } from "@nycode/ai/providers/anthropic";
 
 const models = createModels();
 models.setProvider(anthropicProvider());
-const model = models.getModel("anthropic", "claude-sonnet-4-6");
+const model = models.getModel("anthropic", "claude-sonnet-5-5");
 if (!model) throw new Error("Model not found");
 
 const agent = new Agent({
@@ -566,6 +566,8 @@ for await (const event of agentLoopContinue(context, config, undefined, streamFn
 ```
 
 These low-level streams are observational. They preserve event order, but they do not wait for your async event handling to settle before later producer phases continue. If you need message processing to act as a barrier before tool preflight, use the `Agent` class instead of raw `agentLoop()` or `agentLoopContinue()`.
+
+If a hook or the stream function breaks its no-throw contract, these streams still end: they emit an assistant message with `stopReason: "error"` (`"aborted"` when the signal was aborted), then `turn_end` and `agent_end`, the same events `Agent` emits for a failed run.
 
 ## License
 

@@ -7,6 +7,7 @@ import { EventStream, type ToolResultMessage } from "@nycode/ai";
 import { getDefaultStreamFn } from "./default-stream-fn.ts";
 import { streamAssistantResponse } from "./provider-request/assistant-response-stream.ts";
 import { declareToolChanges } from "./provider-request/tool-declaration-changes.ts";
+import { runFailureEvents } from "./run-failure.ts";
 import { RepeatedToolCallMonitor } from "./tool-calls/repeated-tool-call-warning.ts";
 import { executeToolCalls, failToolCallsFromTruncatedMessage } from "./tool-calls/tool-call-batch.ts";
 import { collectExistingToolCallIds, ensureUniqueToolCallIds } from "./tool-calls/tool-call-ids.ts";
@@ -48,9 +49,10 @@ export function agentLoop(
 		},
 		signal,
 		streamFn,
-	).then((messages) => {
-		stream.end(messages);
-	});
+	).then(
+		(messages) => stream.end(messages),
+		(error: unknown) => endWithRunFailure(stream, config, signal, error),
+	);
 
 	return stream;
 }
@@ -82,9 +84,10 @@ export function agentLoopContinue(
 		},
 		signal,
 		streamFn,
-	).then((messages) => {
-		stream.end(messages);
-	});
+	).then(
+		(messages) => stream.end(messages),
+		(error: unknown) => endWithRunFailure(stream, config, signal, error),
+	);
 
 	return stream;
 }
@@ -151,6 +154,17 @@ function createAgentStream(): EventStream<AgentEvent, AgentMessage[]> {
 		(event: AgentEvent) => event.type === "agent_end",
 		(event: AgentEvent) => (event.type === "agent_end" ? event.messages : []),
 	);
+}
+
+/** End a stream whose run rejected (a hook or the stream function threw) the way `Agent` ends a failed run. */
+function endWithRunFailure(
+	stream: EventStream<AgentEvent, AgentMessage[]>,
+	config: AgentLoopConfig,
+	signal: AbortSignal | undefined,
+	error: unknown,
+): void {
+	for (const event of runFailureEvents(config.model, error, signal?.aborted === true)) stream.push(event);
+	stream.end();
 }
 
 /** The config with a hook's model and thinking level applied; `"off"` clears the reasoning option. */

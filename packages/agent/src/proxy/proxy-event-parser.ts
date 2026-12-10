@@ -132,6 +132,9 @@ export function parseProxyEvent(data: string): ProxyAssistantMessageEvent | unde
 		case "toolcall_end": {
 			const toolCall = payload.toolCall;
 			if (!isToolCall(toolCall)) throw malformed(type, "toolCall must carry an id, a name and arguments");
+			// JSON.parse keeps `__proto__` as an own key, and the reader copies the tool call onto its block with
+			// Object.assign, whose setter would swap the block's prototype.
+			if (Object.hasOwn(toolCall, "__proto__")) throw malformed(type, "toolCall must not carry a __proto__ key");
 			return { type, contentIndex: contentIndexField(payload, type), toolCall };
 		}
 		case "done": {
