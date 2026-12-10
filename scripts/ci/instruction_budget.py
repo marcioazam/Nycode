@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """Gate de orçamento das instruções sempre carregadas do harness.
 
-Conta, em packages/coding-agent/resources: instructions/*.md, rules/*.md e, de cada
-skills/*/SKILL.md e agents/*.md, só `name`+`description` do frontmatter (o que entra
-no catálogo). Sem nenhum desses quatro diretórios (as peças chegam em F8) o total é 0;
-com algum deles, instructions/contract.md e ao menos uma skill são obrigatórios.
+Dois grupos, cada um com o seu teto, para que encolher um não esconda o crescimento do outro:
+- product, em packages/coding-agent/resources: instructions/*.md, rules/*.md e, de cada
+  skills/*/SKILL.md e agents/*.md, só `name`+`description` do frontmatter (o que entra
+  no catálogo). Sem nenhum desses quatro diretórios (as peças chegam em F8) o grupo é 0;
+  com algum deles, instructions/contract.md e ao menos uma skill são obrigatórios.
+- repo, o que toda sessão do Nycode neste checkout carrega: o AGENTS.md inteiro e o
+  catálogo das skills e agents de .nycode/ (.nycode/rules e .nycode/prompts não entram no prompt).
 
 Estimativa de tokens (offline, determinística): ceil(bytes_utf8 / 3.5).
 
-check:  falha (exit 1) se o total exceder o baseline do commit-base do PR, salvo rótulo
-        `budget-increase` no PR (JSON de GITHUB_EVENT_PATH). Atualizar o JSON não libera o
-        aumento: sem pull_request/base no evento (push, merge_group) o baseline da árvore vale;
+check:  falha (exit 1) se um grupo exceder o baseline do commit-base do PR, salvo rótulo
+        `budget-increase` no PR (JSON de GITHUB_EVENT_PATH). Um grupo que a base não media tem
+        como teto o baseline da árvore. Atualizar o JSON não libera o aumento: sem
+        pull_request/base no evento (push, merge_group) o baseline da árvore vale;
         com BASE_SHA explícito a comparação também é contra a base. Exit 2 = entrada inválida.
 update: regrava o baseline.
 """
@@ -28,6 +32,15 @@ from pathlib import Path
 from typing import Any, cast
 
 HOME = "packages/coding-agent/resources"
+# What every Nycode session in this checkout loads besides the product: AGENTS.md in full and the catalog lines of the
+# project skills and agents. `.nycode/rules/` and `.nycode/prompts/` never enter the prompt.
+REPO_FILES = ("AGENTS.md",)
+REPO_CATALOGS = (
+    ".nycode/skills/*.md",
+    ".nycode/skills/*/SKILL.md",
+    ".nycode/agents/*.md",
+)
+GROUPS: tuple[str, ...] = ("product", "repo")
 DEFAULT_BASELINE = Path(__file__).with_name("instruction_budget.baseline.json")
 LABEL = "budget-increase"
 COUNTED = ("instructions", "rules", "skills", "agents")
@@ -61,6 +74,35 @@ def catalog_text(path: Path) -> str:
 
 
 def measure(root: Path) -> dict[str, int]:
+    files = measure_product(root)
+    for name in REPO_FILES:
+        if (root / name).is_file():
+            files[name] = tokens((root / name).read_text(encoding="utf-8"))
+    for pattern in REPO_CATALOGS:
+        for p in sorted(root.glob(pattern)):
+            files[p.relative_to(root).as_posix()] = tokens(catalog_text(p))
+    return files
+
+
+def group_of(path: str) -> str:
+    return "product" if path.startswith(HOME + "/") else "repo"
+
+
+def group_totals(files: dict[str, int]) -> dict[str, int]:
+    totals = dict.fromkeys(GROUPS, 0)
+    for path, n in files.items():
+        totals[group_of(path)] += n
+    return totals
+
+
+def ceilings(base: dict[str, int], tree: dict[str, int]) -> dict[str, int]:
+    """Per group, the base baseline's total; a group the base never measured starts at this tree's baseline."""
+    measured = {group_of(path) for path in base}
+    at_base, in_tree = group_totals(base), group_totals(tree)
+    return {g: at_base[g] if g in measured else in_tree[g] for g in GROUPS}
+
+
+def measure_product(root: Path) -> dict[str, int]:
     home = root / HOME
     if not any((home / d).is_dir() for d in COUNTED):
         return {}
@@ -191,32 +233,39 @@ def cmd_check(a: argparse.Namespace) -> int:
     )
     total = sum(cur.values())
     base_total = base["total"]
+    groups = group_totals(cur)
+    tree = group_totals(worktree_base["files"])
+    cap = ceilings(base["files"], worktree_base["files"])
     deltas = {
         k: cur.get(k, 0) - base["files"].get(k, 0)
         for k in cur.keys() | base["files"].keys()
     }
     print(f"tokens: {total} (baseline {base_total}, delta {total - base_total:+d})")
+    for g in GROUPS:
+        print(f"  {g}: {groups[g]} (teto {cap[g]}, delta {groups[g] - cap[g]:+d})")
     for k, d in sorted(deltas.items(), key=lambda kv: (-abs(kv[1]), kv[0]))[:10]:
         if d:
             print(f"  {d:+6d}  {k}")
 
-    if total > base_total:
+    over = [g for g in GROUPS if groups[g] > cap[g]]
+    if over:
         if not has_label(a.labels_from_event):
+            grown = ", ".join(f"{g} +{groups[g] - cap[g]}" for g in over)
             print(
-                f"FALHA: +{total - base_total} tokens; reduza ou use o rótulo {LABEL} e rode `update`",
+                f"FALHA: {grown} tokens; reduza ou use o rótulo {LABEL} e rode `update`",
                 file=sys.stderr,
             )
             return 1
-        if worktree_base["total"] > total:
+        if any(tree[g] > groups[g] for g in GROUPS):
             print(
-                "FALHA: o baseline atualizado excede o total medido; rode `update` sem editar o JSON",
+                "FALHA: o baseline atualizado excede o medido de um grupo; rode `update` sem editar o JSON",
                 file=sys.stderr,
             )
             return 1
         print(f"excede o baseline da base, mas o rótulo {LABEL} está presente")
         return 0
 
-    if revision is not None and worktree_base["total"] > base_total:
+    if revision is not None and any(tree[g] > cap[g] for g in GROUPS):
         print(
             "FALHA: o baseline aumenta o teto sem crescimento medido das instruções",
             file=sys.stderr,

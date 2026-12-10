@@ -424,6 +424,7 @@ Every pull request and push to `main` is verified by SHA-pinned, least-privilege
 | --- | --- |
 | [`ci.yml`](.github/workflows/ci.yml) | Offline/online build, Biome lint/format, `tsc --noEmit`, pinned deps, entry-graph budgets, `install-lock` sync, changelog immutability, full workspace test suites (`coding-agent` and `other`) and MCP conformance |
 | [`ci-static.yml`](.github/workflows/ci-static.yml) | Python (`ruff`, `mypy --strict`, `pytest` + `diff-cover >= 80%`), Shell (`shellcheck`, `shfmt`), Markdown (`markdownlint`), fork seam inventory (`seams 24/24 --strict`), residue/scope gates, structure budgets and mutation checks |
+| [`instruction-budget.yml`](.github/workflows/instruction-budget.yml) | Token ceilings for the instructions loaded on every call, per group: `product` (the shipped contract, rules and skill/agent catalog) and `repo` (this repository's `AGENTS.md` and its `.nycode/` skill/agent catalog); growth in either group needs the `budget-increase` label |
 | [`ci-security.yml`](.github/workflows/ci-security.yml) | Hardened runner (`egress-policy: block`) running `gitleaks`, `trufflehog`, `semgrep`, `osv-scanner`, `actionlint` and `zizmor` |
 | [`codeql.yml`](.github/workflows/codeql.yml) | GitHub CodeQL SAST across `javascript-typescript`, `python` and `actions` |
 | [`dependency-review.yml`](.github/workflows/dependency-review.yml) | GitHub Dependency Review on pull requests (fails on `high`+ advisories) |

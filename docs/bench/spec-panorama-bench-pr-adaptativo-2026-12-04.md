@@ -43,7 +43,8 @@ Nycode, ~US$90. Tempo: ~7 h na primeira rodada.
 ## Parte B: bench-pr adaptativo
 
 Já existe e fica: `bench/classify/affects.py` (funcional ou não, fail-closed), `bench/classify/scope.py`
-(escopos isolados, opt-in `BENCH_PR_SCOPED=1`), baseline congelado do Nycode `main`, cofre das referências,
+(escopos isolados; o opt-in `BENCH_PR_SCOPED=1` que ele imprimia nunca foi lido pelo `bench-pr.sh`, ver
+`docs/MEMORY.md`), baseline congelado do Nycode `main`, cofre das referências,
 e-valor de custo, Holm. O que muda: a seleção desce de suíte para **tarefa**, a decisão vira **sequencial** e o
 mapa de impacto passa a vir do **uso observado** nos traces, não de uma lista de caminhos escrita à mão.
 
@@ -111,7 +112,8 @@ estratificados por dificuldade se transferem entre famílias de agente sem recal
 3. Seletor de tarefas em `bench/classify/scope.py` (hoje seleciona suítes) e sentinelas congeladas.
 4. E-processo pareado com parada e expansão por anéis em `bench/gate.py`.
 5. Teste que falha quando uma peça não tem tarefa.
-6. Atualização do RUNBOOK e do ADR-0007.
+6. Atualização do RUNBOOK e da ADR do gate (ADR-0011; o modo adaptativo ficou na ADR-0040, proposta). O texto
+   original citava a ADR-0007, que trata do modo auto.
 
 ## Fontes
 

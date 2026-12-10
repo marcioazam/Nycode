@@ -1,6 +1,18 @@
 {
   "estimator": "bytes/3.5",
   "files": {
+    ".nycode/agents/bench-reviewer.md": 72,
+    ".nycode/agents/doc-gardener.md": 85,
+    ".nycode/agents/tui-design-reviewer.md": 65,
+    ".nycode/agents/upstream-scout.md": 72,
+    ".nycode/skills/add-llm-provider.md": 65,
+    ".nycode/skills/benchmark-selection.md": 67,
+    ".nycode/skills/github-work.md": 67,
+    ".nycode/skills/interactive-testing.md": 50,
+    ".nycode/skills/release.md": 52,
+    ".nycode/skills/terminal-design.md": 71,
+    ".nycode/skills/upstream-sync.md": 75,
+    "AGENTS.md": 4132,
     "packages/coding-agent/resources/agents/Explore.md": 46,
     "packages/coding-agent/resources/agents/Plan.md": 44,
     "packages/coding-agent/resources/agents/code-reviewer.md": 44,
@@ -24,6 +36,6 @@
     "packages/coding-agent/resources/skills/security-audit/SKILL.md": 74,
     "packages/coding-agent/resources/skills/skill-creator/SKILL.md": 74
   },
-  "total": 2026,
+  "total": 6899,
   "version": 1
 }

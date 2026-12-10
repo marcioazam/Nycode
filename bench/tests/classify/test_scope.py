@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -139,9 +140,15 @@ def test_recommend_auto_isolated_plan_and_mcp_scopes() -> None:
     rec_plan = scope.recommend(goal="auto", suites_cfg=cfg, diff_result=plan_diff)
     assert rec_plan["mode"] == "pr_scoped"
     assert rec_plan["suites"] == ["s4"]
-    assert rec_plan["est_cost_usd"] < rec_plan["cold_cost_usd"]
-    assert rec_plan["saved_pct"] > 70.0
-    assert "BENCH_PR_SCOPED=1" in str(rec_plan["run_command"])
+    # bench-pr.sh runs the full pr tier: the estimate is that tier and the suite-level saving is only a note
+    # (it never read the BENCH_PR_SCOPED=1 this used to print, docs/MEMORY.md).
+    assert rec_plan["est_cost_usd"] == rec_plan["cold_cost_usd"] > 0
+    assert rec_plan["saved_pct"] == 0.0
+    assert rec_plan["run_command"] == "bench/tools/bench-pr.sh --pr <PR>"
+    scoped_note = re.search(
+        r"a gate on s4 alone would cost US\$[\d.]+ \(-([\d.]+)%\)", rec_plan["notes"][0]
+    )
+    assert scoped_note is not None and float(scoped_note.group(1)) > 70.0
     assert rec_plan["followup_sota"] is None
 
     mcp_diff = scope.scope_files(
@@ -263,7 +270,8 @@ def test_sota_cli_recommend_reads_reference_vault(
     assert rc_files == 0
     out_text = capsys.readouterr().out
     assert "pr_scoped" in out_text
-    assert "BENCH_PR_SCOPED=1" in out_text
+    assert "BENCH_PR_SCOPED" not in out_text
+    assert "$ bench/tools/bench-pr.sh --pr <PR>" in out_text
 
 
 def test_run_py_sota_subcommand_dispatch(

@@ -164,6 +164,92 @@ class T(unittest.TestCase):
             "name: s\ndescription: d",
         )
 
+    def write_repo_harness(self) -> None:
+        (self.root / "AGENTS.md").write_text("a" * 35)
+        skills = self.root / ".nycode" / "skills"
+        (skills / "d").mkdir(parents=True)
+        (skills / "flat.md").write_text(
+            "---\nname: flat\ndescription: x\n---\n" + "corpo\n" * 100
+        )
+        (skills / "d" / "SKILL.md").write_text("---\nname: d\ndescription: y\n---\n")
+        (self.root / ".nycode" / "agents").mkdir()
+        (self.root / ".nycode" / "agents" / "g.md").write_text(
+            "---\nname: g\ndescription: z\n---\ncorpo\n"
+        )
+        for unloaded in ("rules", "prompts"):
+            (self.root / ".nycode" / unloaded).mkdir()
+            (self.root / ".nycode" / unloaded / "r.md").write_text("x" * 700)
+
+    def shift_baseline(self, k: int) -> None:
+        """Move k tokens of ceiling from the product contract to AGENTS.md in the tree baseline; the total stays."""
+        data = json.loads(self.base.read_text())
+        data["files"]["AGENTS.md"] += k
+        data["files"][f"{ib.HOME}/instructions/contract.md"] -= k
+        self.base.write_text(json.dumps(data))
+
+    def test_repo_harness_counts_agents_md_and_catalog_lines(self) -> None:
+        self.write_repo_harness()
+        files = ib.measure(self.root)
+        self.assertEqual(files["AGENTS.md"], 10)
+        self.assertEqual(
+            files[".nycode/skills/flat.md"], ib.tokens("name: flat\ndescription: x")
+        )
+        self.assertIn(".nycode/skills/d/SKILL.md", files)
+        self.assertIn(".nycode/agents/g.md", files)
+        self.assertFalse(
+            [k for k in files if k.startswith((".nycode/rules", ".nycode/prompts"))]
+        )
+
+    def test_repo_growth_cannot_hide_behind_a_product_shrink(self) -> None:
+        self.write_repo_harness()
+        ib.main(["update", "--root", str(self.root), "--baseline", str(self.base)])
+        (self.root / ib.HOME / "instructions" / "contract.md").write_text("x")
+        with (self.root / "AGENTS.md").open("a") as f:
+            f.write("x" * 7)
+        self.assertLess(
+            sum(ib.measure(self.root).values()),
+            json.loads(self.base.read_text())["total"],
+        )
+        self.assertEqual(self.check(), 1)
+
+    def test_group_the_base_never_measured_is_capped_by_the_tree_baseline(
+        self,
+    ) -> None:
+        base_sha = self.commit_baseline_as_base()
+        self.write_repo_harness()
+        ib.main(["update", "--root", str(self.root), "--baseline", str(self.base)])
+        with mock.patch.dict(os.environ, {"BASE_SHA": base_sha}):
+            self.assertEqual(self.check(), 0)
+            with (self.root / "AGENTS.md").open("a") as f:
+                f.write("x" * 7)
+            self.assertEqual(self.check(), 1)
+
+    def test_tree_baseline_must_measure_the_repo_group(self) -> None:
+        """Dropping the repo entries from the JSON leaves the measured repo harness over a zero ceiling."""
+        self.write_repo_harness()
+        self.assertEqual(self.check(), 1)
+
+    def test_baseline_cannot_move_ceiling_between_groups(self) -> None:
+        """Same total, repo entry raised and a product entry lowered: a ceiling raise without growth."""
+        self.write_repo_harness()
+        ib.main(["update", "--root", str(self.root), "--baseline", str(self.base)])
+        base_sha = self.commit_baseline_as_base()
+        self.shift_baseline(5)
+        with mock.patch.dict(os.environ, {"BASE_SHA": base_sha}):
+            self.assertEqual(self.check(self.event(["budget-increase"])), 1)
+
+    def test_labeled_growth_cannot_move_ceiling_between_groups(self) -> None:
+        """The label pays for the measured product growth only, not for a repo ceiling moved in the JSON."""
+        self.write_repo_harness()
+        ib.main(["update", "--root", str(self.root), "--baseline", str(self.base)])
+        base_sha = self.commit_baseline_as_base()
+        self.grow()
+        ib.main(["update", "--root", str(self.root), "--baseline", str(self.base)])
+        with mock.patch.dict(os.environ, {"BASE_SHA": base_sha}):
+            self.assertEqual(self.check(self.event(["budget-increase"])), 0)
+            self.shift_baseline(5)
+            self.assertEqual(self.check(self.event(["budget-increase"])), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

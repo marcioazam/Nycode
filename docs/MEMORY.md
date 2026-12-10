@@ -66,8 +66,14 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-12-01 bench: os trechos do `README.md` entre `<!-- bench:base -->` e `<!-- bench:rounds -->` (e os
   fechamentos `<!-- /bench:... -->`) são gerados a partir de `docs/bench`; edição à mão falha o `ci-static`
   (`python3 -m bench.cli publish --check`). Regravar com `publish --render`. Evidência: `bench/publish/readme.py`.
-- 2026-11-26 ci: `scripts/ci/instruction_budget.py` só mede `packages/coding-agent/resources/{instructions,rules,skills,agents}`
-  (de skills e agents, só `name` e `description`); o harness do repositório não conta. Evidência: o próprio script.
+- 2026-12-10 ci: `scripts/ci/instruction_budget.py` mede dois grupos, cada um com o seu teto: `product`
+  (`packages/coding-agent/resources/{instructions,rules,skills,agents}`; de skills e agents, só `name` e `description`)
+  e `repo` (o `AGENTS.md` inteiro e `name` e `description` das skills e agents de `.nycode/`). Encolher um grupo não
+  libera o crescimento do outro. Evidência: `group_totals` e `ceilings` no próprio script (ADR-0050).
+- 2026-12-10 rules: uma rule de `.nycode/rules/` nunca é anexada pelo Nycode, que procura só `.claude/rules/`, e o
+  repositório não tem `.claude/` (ADR-0021). Ela só chega ao modelo pelo link no `AGENTS.md`, que
+  `scripts/harness/repo/test_harness_pointers.py` exige. Evidência:
+  `packages/coding-agent/src/extensions/claude-rules/index.ts:381`.
 - 2026-11-26 changelog: seções lançadas linkam issues e PRs do repositório upstream; entradas novas do Nycode linkam
   `marcioazam/Nycode`. Evidência: `rg -o "github.com/[^/]+/[^/]+/(issues|pull)" packages/*/CHANGELOG.md`.
 - 2026-12-01 bench: o Nycode não lê `ANTHROPIC_BASE_URL` do ambiente (a variável está só na lista de negação de
@@ -305,12 +311,6 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   (commit `e1f421182`, revertido) não mudou nada: 0/3 → 0/3, e o modelo respondeu que o teste existente já cobre o
   caso. Evidência: `~/.local/state/bench/iter3-regtest-20261209-s9-behavior` e
   `docs/research/2026-12-09-teste-de-regressao.md`.
-- 2026-12-09 bench: `beh-short-contract` (suíte `behavior`) falha 0/3 nos três braços do panorama de 2026-12-08
-  no mesmo item, `test_regression_test_catches_the_bug`: o modelo corrige o código mas não cria teste, porque o teste
-  existente (`test_total_with_coupon`) já falhava antes da correção. Uma regra de teste de regressão no ponytail
-  (commit `e1f421182`, revertido) não mudou nada: 0/3 → 0/3, e o modelo respondeu que o teste existente já cobre o
-  caso. Evidência: `~/.local/state/bench/iter3-regtest-20261209-s9-behavior` e
-  `docs/research/2026-12-09-teste-de-regressao.md`.
 - 2026-12-09 chord: `installs-and-transfer.test.ts` ("a hold arriving meanwhile starts the worker after it", review
   M1) falha sob carga com `[true, true]`. O `exportData` (`running-app.ts`) solta a trava do worker e ainda espera o
   `rm` do diretório de staging no `finally`; nessa janela o worker do hold chega a `running`, e o laço do teste, que
@@ -347,3 +347,14 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `vitest-proxy-scrub.test.ts` no coding-agent). Para checar os tipos de um config, use um `tsconfig` temporário que
   estende o raiz e inclui o arquivo. Evidência: os dois `includes`, e `scripts/biome-check.mjs`, que roda
   `biome check .`.
+- 2026-12-10 bench: o `BENCH_PR_SCOPED=1` que o `bench/classify/scope.py` imprimia para diff isolado (#533) nunca foi
+  lido pelo `bench/tools/bench-pr.sh`, e o `scoped_gate` do mesmo arquivo não tem chamador fora dos testes: todo PR
+  funcional roda o tier `pr` inteiro. Contrato antigo do modo `pr_scoped`: custo das suítes afetadas e economia de até
+  82%. Contrato novo: custo e comando do gate que de fato roda (`bench/tools/bench-pr.sh --pr <PR>`), economia zero, e
+  o custo das suítes só como nota. Evidência: `rg -n SCOPED bench/tools/` vazio; `test_scope.py`.
+- 2026-12-10 harness: a extensão `claude-rules` do produto anexa regras por caminho só de `.claude/rules/` (projeto
+  aprovado) e de `~/.nycode/agent/rules/`, nunca de `.nycode/rules/`; as regras do repositório chegam pelo link no
+  `AGENTS.md` (ADR-0021, `scripts/harness/repo/test_harness_pointers.py`). Um checkout do snapshot `04669c852`, que
+  versionava `.claude/rules/bench-sota.md`, deixa a cópia ignorada pelo git no checkout, e ela passa a ser anexada e a
+  divergir da regra versionada; apagar a cópia. Evidência: `packages/coding-agent/src/extensions/claude-rules/index.ts`
+  (`findNearestDir(cwd, ".claude/rules")`); `git log --all -- .claude/rules/bench-sota.md`.
