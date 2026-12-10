@@ -9,7 +9,8 @@
  * It is only intended for CLI use, not browser environments.
  */
 
-import { normalizeRadiusGatewayUrl } from "../../providers/radius/radius-config.ts";
+import { assertSecureRadiusGateway, normalizeRadiusGatewayUrl } from "../../providers/radius/radius-config.ts";
+import { readBoundedErrorResponse } from "../../utils/errors/error-body.ts";
 import type { OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../types.ts";
 import { startOAuthCallbackServer } from "./authorization-code/callback-server.ts";
 import { generatePKCE } from "./authorization-code/pkce.ts";
@@ -48,9 +49,8 @@ async function loadRadiusOAuthDiscovery(gateway: string, signal: AbortSignal): P
 	});
 
 	if (!response.ok) {
-		throw new Error(
-			`Could not load Radius OAuth config from ${gateway}: ${response.status} ${redactOAuthText(await response.text())}`,
-		);
+		const detail = redactOAuthText(await readBoundedErrorResponse(response, { signal }));
+		throw new Error(`Could not load Radius OAuth config from ${gateway}: ${response.status} ${detail}`);
 	}
 
 	const discovery = (await response.json()) as Partial<RadiusOAuthDiscovery>;
@@ -78,7 +78,7 @@ class OAuthResponseError extends Error {
 }
 
 async function readOAuthResponseError(response: Response, message: string): Promise<OAuthResponseError> {
-	const text = await response.text().catch(() => "");
+	const text = await readBoundedErrorResponse(response).catch(() => "");
 	let oauthError: string | undefined;
 	let description: string | undefined;
 
@@ -290,6 +290,7 @@ export function createRadiusOAuth(options: RadiusOAuthOptions): OAuthAuth {
 		name: options.name,
 
 		async login(interaction): Promise<OAuthCredential> {
+			assertSecureRadiusGateway(gateway);
 			const loginMethod = await interaction.prompt({
 				type: "select",
 				message: `Sign in to ${options.name}:`,
@@ -313,6 +314,7 @@ export function createRadiusOAuth(options: RadiusOAuthOptions): OAuthAuth {
 		},
 
 		async refresh(credential, signal): Promise<OAuthCredential> {
+			assertSecureRadiusGateway(gateway);
 			const refreshed = await requestOAuthToken(
 				gateway,
 				new URLSearchParams({

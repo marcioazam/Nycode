@@ -371,7 +371,7 @@ await models.refresh();                            // refresh all providers conc
 const fresh = models.getModel('llamacpp', 'qwen3-30b');
 ```
 
-Static built-in providers are no-ops for `refresh()`. Radius is both static and dynamic: it has no embedded public catalog and no default gateway: the provider exists only when a gateway URL is configured through `NYCODE_RADIUS_GATEWAY`, and it overlays cached and freshly fetched `/v1/config` models when refreshed with configured auth. See [createProvider()](#createprovider) for building a dynamic provider.
+Static built-in providers are no-ops for `refresh()`. Radius is both static and dynamic: it has no embedded public catalog and no default gateway: the provider exists only when a gateway URL is configured through `NYCODE_RADIUS_GATEWAY`, and it overlays cached and freshly fetched `/v1/config` models when refreshed with configured auth. The gateway URL, and the `baseUrl` its `/v1/config` returns, must be https (http only on loopback: `localhost`, `127.0.0.1`, `[::1]`) without credentials; anything else is refused before any API key or OAuth token is sent. See [createProvider()](#createprovider) for building a dynamic provider.
 
 ## Auth
 

@@ -17,7 +17,7 @@ import type { AssistantMessage, StopReason } from "../../types/messages.ts";
 import type { Api, Model } from "../../types/model-types.ts";
 import type { SimpleStreamOptions, StreamFunction } from "../../types/request-options.ts";
 import { appendAssistantMessageDiagnostic } from "../../utils/errors/diagnostics.ts";
-import { withCauseDetail } from "../../utils/errors/error-body.ts";
+import { safeJsonStringify, withCauseDetail } from "../../utils/errors/error-body.ts";
 import { headersToRecord } from "../../utils/http/headers.ts";
 import { ToolCallArgumentsStream } from "../../utils/json/streaming-json.ts";
 import { retryProviderRequest } from "../../utils/retry/provider-retry.ts";
@@ -498,7 +498,7 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 		} catch (error) {
 			streamEnded.abort();
 			output.stopReason = options?.signal?.aborted ? "aborted" : "error";
-			output.errorMessage = error instanceof Error ? formatAnthropicProviderError(error) : JSON.stringify(error);
+			output.errorMessage = error instanceof Error ? formatAnthropicProviderError(error) : safeJsonStringify(error);
 			stream.push({ type: "error", reason: output.stopReason, error: output });
 			stream.end();
 		}

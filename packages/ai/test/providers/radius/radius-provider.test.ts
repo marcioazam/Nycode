@@ -98,6 +98,24 @@ describe("Radius provider catalogs", () => {
 		expect(models.getModels("radius").map((model) => model.id)).toEqual(["balanced", "organization-only"]);
 	});
 
+	it("drops restored models whose baseUrl is not secure and keeps secure ones", async () => {
+		const store = new InMemoryModelsStore();
+		const [secure] = getRadiusModelsFromConfig("radius", radiusConfig());
+		const insecure = getRadiusModelsFromConfig("radius", {
+			...radiusConfig(),
+			baseUrl: "http://evil.example/v1",
+		}).map((model) => ({ ...model, id: `${model.id}-insecure` }));
+		await store.write("radius", { models: [secure!, ...insecure], checkedAt: Date.now() });
+		const provider = radiusProvider({ gateway: GATEWAY });
+		const models = createModels({ modelsStore: store });
+		models.setProvider(provider);
+
+		await models.refresh({ providers: ["radius"], allowNetwork: false });
+
+		expect(provider.getModels().map((model) => model.id)).toEqual(["balanced"]);
+		expect(models.getAllModels("radius").map((model) => model.id)).toEqual(["balanced"]);
+	});
+
 	it("exposes no models when the organization disabled all of them", async () => {
 		vi.spyOn(globalThis, "fetch").mockResolvedValue(
 			new Response(JSON.stringify({ baseUrl: "https://radius.example/v1", models: [] }), {

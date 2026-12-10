@@ -434,6 +434,36 @@ describe("llama.cpp classifier", () => {
 		expect(aborted.stopReason).toBe("aborted");
 	});
 
+	it("reads an oversized error body only up to the cap", async () => {
+		const chunkBytes = 64 * 1024;
+		const pulledPerResponse: number[] = [];
+		// Each call gets its own 1 MiB body served in 64 KiB pulls.
+		const oversized = () => {
+			const index = pulledPerResponse.push(0) - 1;
+			const stream = new ReadableStream<Uint8Array>(
+				{
+					pull(controller) {
+						if ((pulledPerResponse[index] ?? 0) >= chunkBytes * 16) {
+							controller.close();
+							return;
+						}
+						controller.enqueue(new Uint8Array(chunkBytes).fill(120));
+						pulledPerResponse[index] = (pulledPerResponse[index] ?? 0) + chunkBytes;
+					},
+				},
+				{ highWaterMark: 0 },
+			);
+			return new Response(stream, { status: 500 });
+		};
+
+		const failing = await classify(model(), context, { maxRetries: 0, fetch: async () => oversized() });
+
+		expect(failing.stopReason).toBe("error");
+		expect(failing.errorMessage).toContain("500");
+		expect(pulledPerResponse.length).toBeGreaterThan(0);
+		expect(Math.max(...pulledPerResponse)).toBeLessThanOrEqual(512 * 1024);
+	});
+
 	it("rejects models for other classifier APIs", async () => {
 		const server = fakeServer();
 		const result = await classify({ ...model(), api: "typesafe-system-one" }, context, { fetch: server.fetch });

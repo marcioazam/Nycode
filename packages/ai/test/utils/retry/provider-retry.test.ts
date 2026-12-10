@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProviderResponse } from "../../../src/types/request-options.ts";
 import {
 	classifyProviderError,
+	parseRetryAfterHeaders,
 	retryProviderRequest,
 	retryWaitJitterSpreadMs,
 } from "../../../src/utils/retry/provider-retry.ts";
@@ -246,5 +247,29 @@ describe("provider request error responses", () => {
 			},
 		);
 		expect(onErrorResponse).not.toHaveBeenCalled();
+	});
+});
+
+describe("parseRetryAfterHeaders", () => {
+	const now = Date.parse("2026-05-13T00:00:00Z");
+
+	it.each([
+		["retry-after-ms 1500", { "retry-after-ms": "1500" }, 1500],
+		["retry-after-ms 0", { "retry-after-ms": "0" }, 0],
+		["retry-after seconds", { "retry-after": "60" }, 60_000],
+		["retry-after fractional seconds", { "retry-after": "1.5" }, 1500],
+		["retry-after 0", { "retry-after": "0" }, 0],
+		["a future HTTP date", { "retry-after": new Date(now + 45_000).toUTCString() }, 45_000],
+		["a past HTTP date", { "retry-after": new Date(now - 45_000).toUTCString() }, 0],
+		["both headers", { "retry-after-ms": "1500", "retry-after": "2" }, 1500],
+		["a negative retry-after-ms", { "retry-after-ms": "-1", "retry-after": "2" }, 2000],
+		["an empty retry-after-ms", { "retry-after-ms": "", "retry-after": "2" }, 2000],
+		["a negative retry-after", { "retry-after": "-5" }, undefined],
+		["an unreadable retry-after", { "retry-after": "abc" }, undefined],
+		["a retry-after that overflows to Infinity in milliseconds", { "retry-after": "1e306" }, undefined],
+		["an empty retry-after", { "retry-after": "" }, undefined],
+		["no header", {}, undefined],
+	])("reads %s", (_name, headers, expected) => {
+		expect(parseRetryAfterHeaders(new Headers(headers), now)).toBe(expected);
 	});
 });

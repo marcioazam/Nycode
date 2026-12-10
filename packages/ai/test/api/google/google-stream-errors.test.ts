@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { streamSimple as streamGoogleGenerativeAI } from "../../../src/api/google/google-generative-ai.ts";
 import { streamSimple as streamGoogleVertex } from "../../../src/api/google/google-vertex.ts";
 import type { Api, Model } from "../../../src/types/model-types.ts";
@@ -62,6 +62,34 @@ const adapters = [
 ];
 
 describe("Google stream errors", () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+	});
+
+	it.each([
+		"GOOGLE_GENAI_USE_VERTEXAI",
+		"GOOGLE_GENAI_USE_ENTERPRISE",
+	])("keeps the Gemini API endpoint when %s is set", async (name) => {
+		vi.stubEnv(name, "true");
+		const urls: string[] = [];
+		const chunk = { candidates: [{ content: { parts: [{ text: "hi" }] }, finishReason: "STOP" }] };
+		const fetch: FetchFunction = async (input) => {
+			urls.push(new Request(input).url);
+			return new Response(`data: ${JSON.stringify(chunk)}\n\n`, {
+				status: 200,
+				headers: { "content-type": "text/event-stream" },
+			});
+		};
+
+		const result = await streamGoogleGenerativeAI(createModel("google-generative-ai"), context, {
+			apiKey: "test-key",
+			fetch,
+		}).result();
+
+		expect(urls.map((url) => new URL(url).pathname)).toEqual(["/v1/models/test-model:streamGenerateContent"]);
+		expect(result.stopReason).toBe("stop");
+	});
+
 	// Regression for #12330.
 	it.each(adapters)("distinguishes a blocked prompt from an empty $name stream", async ({
 		feedback,

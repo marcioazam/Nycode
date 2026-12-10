@@ -2,6 +2,7 @@ import { calculateCost } from "../models/models.ts";
 import type { Usage } from "../types/messages.ts";
 import type { AnyModel } from "../types/model-types.ts";
 import type { ProviderRequestOptions } from "../types/request-options.ts";
+import { readBoundedErrorResponse } from "../utils/errors/error-body.ts";
 import { headersToRecord, providerHeadersToRecord } from "../utils/http/headers.ts";
 import { getIdentityHeaders } from "../utils/identity.ts";
 import { retryProviderRequest } from "../utils/retry/provider-retry.ts";
@@ -79,7 +80,7 @@ export async function postJsonRequest<TModel extends AnyModel>(
 				});
 				// Reported before the body is read, so a body that fails to arrive still reports its status.
 				await options.onResponse?.({ status: next.status, headers: headersToRecord(next.headers) }, model);
-				if (!next.ok) throw httpError(label, next, await next.text());
+				if (!next.ok) throw httpError(label, next, await readBoundedErrorResponse(next, { signal }));
 				return (await next.json()) as unknown;
 			} catch (error) {
 				if (options.timeoutMs !== undefined && timeoutSignal?.aborted && !options.signal?.aborted) {

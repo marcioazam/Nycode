@@ -340,3 +340,13 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   run são os 80 primeiros caracteres) até o bash passar o comando pedido no `label`. Nome ou rótulo vem do comando
   pedido (`requestedCommand`). Evidência: `core/settings/settings-defaults.ts` (`shellCommandPrefix`),
   `core/tools/shell/bash.ts` (`bgCommand`, `label: requestedCommand`), `extensions/run/shell.ts` (`label`).
+- 2026-12-09 estrutura: o `scripts/ci/lint/structure_changed.py` tira o `packages/ai/src/models.generated.ts` só do
+  limite de linhas (`excluded()`). A contagem de arquivos do diretório soma todo arquivo de código, ele incluso, então
+  `packages/ai/src/` já está no limite de 7 e um arquivo novo ali reprova o gate. Evidência: `check()` do script
+  (laço `for directory in sorted(dirs)`), `find packages/ai/src -maxdepth 1 -type f` no `2e2649f4e`.
+- 2026-12-09 testes: o `vitest.base.ts` e os `packages/*/vitest.config.ts` ficam fora do `include` do `tsconfig.json`
+  e do `files.includes` do `biome.json`. O `npm run check` não verifica o formato nem o lint deles, e só verifica os
+  tipos do `vitest.base.ts` pelos testes que o importam (`vitest-env-isolation.test.ts` no ai,
+  `vitest-proxy-scrub.test.ts` no coding-agent). Para checar os tipos de um config, use um `tsconfig` temporário que
+  estende o raiz e inclui o arquivo. Evidência: os dois `includes`, e `scripts/biome-check.mjs`, que roda
+  `biome check .`.
