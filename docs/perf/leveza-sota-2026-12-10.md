@@ -548,3 +548,11 @@ Evidência medida, sem edição neste branch. O próximo passo de cada item é h
     the diff"). O pré-voo no head 553a968d7 deu 93% (73 linhas, 5 sem cobertura em `claude-skills/index.ts`). Por
     arquivo inteiro, em linhas: `command-file.ts` 93,2%, `claude-skills/index.ts` 85,0%, `skill-tool.ts` 82,2% e
     `status-line/index.ts` 74,3%. As linhas que este branch muda no `status-line/index.ts` estão 100% cobertas.
+- 2026-12-10 02:40: tarefa 11, gate 1 no head df0e973ef: `build`, `check`, `test` (370,7 s), `ts-coverage` e, dentro do
+  `local.sh`, ci-security e instruction-budget passaram; o ci-static falhou só no `residuo` (D-30, D-45), que barra o
+  nome do Pi fora das exceções de `scripts/ci/lint/residuo/residuo-allow.txt`. As 18 linhas acusadas são deste
+  registro, todas com "Pi" maiúsculo: a referência externa do scorecard (Pi 1.8.0), como nos registros do bench.
+  - Correção: uma exceção só para este arquivo, classe `produto-externo` e regex `\bPi\b` (as regex da lista não
+    ignoram caixa, `residuo.py:106`). É mais estreita que a do precedente em `docs/research/` (o estudo de lacunas
+    contra o Claude Code, liberado com `*`): outra grafia que apareça aqui continua barrada.
+  - O gate inteiro roda de novo no head novo, porque a prova do git-deliver vale só para o head exato.
