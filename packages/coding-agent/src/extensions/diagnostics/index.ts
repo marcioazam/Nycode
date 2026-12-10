@@ -57,16 +57,10 @@ import { createRawApiBodyCapture } from "./observability/body-capture.ts";
 import { classifyToolError, ERROR_CATEGORY_ATTR, recordPermissionError } from "./observability/error-category.ts";
 import { criarExportadorSessao, registrarEventosTrilha, registrarHookNaTrilha } from "./observability/otel-config.ts";
 import { createOtlpMetricsBuffer } from "./observability/schema.ts";
-import {
-	type Attrs,
-	criarDetector,
-	criarGuardaLaco,
-	criarTrilha,
-	lerLimiteLaco,
-	lerLimites,
-} from "./observability/span-trail.ts";
+import { criarDetector, criarGuardaLaco, lerLimiteLaco, lerLimites } from "./observability/span-trail.ts";
 import { criarFio } from "./observability/wire-observer.ts";
 import { type Aba, PainelDiagnostico } from "./panel.ts";
+import { criarContextoTrace } from "./trace-context.ts";
 
 export { ATALHO, type Deps } from "./base.ts";
 
@@ -90,29 +84,16 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	let sessaoExp: string | undefined;
 	const metricasBuf = createOtlpMetricsBuffer(agora);
 
-	// Trilha: uma por processo; o filho herda o trace id de TRACEPARENT, o pai publica o seu para os filhos.
-	const trilha = criarTrilha({
+	const trace = criarContextoTrace({
+		env,
 		agora,
-		...(env.TRACEPARENT !== undefined ? { traceparent: env.TRACEPARENT } : {}),
+		filho,
 		aoFechar: (s) => {
 			exp?.enfileirar(s);
 			detector.aoFechar(s);
 		},
 	});
-	if (!filho) env.TRACEPARENT = trilha.traceparent();
-	let spanAgente: string | undefined;
-	let spanTurno: string | undefined;
-	const spansTool = new Map<string, string>();
-	// G2: o traceparent do span de uma tool em curso, por toolCallId, para o subagente passar ao filho
-	// (o filho aninha sob `execute_tool subagent`, não sob a raiz). O filho também publica o seu: netos aninham igual.
-	(globalThis as Record<symbol, unknown>)[Symbol.for("nycode:diag-traceparent")] = (toolCallId: string) => {
-		const spanId = spansTool.get(toolCallId);
-		return spanId ? trilha.traceparent(spanId) : undefined;
-	};
-	const spansChat = new Set<string>();
-	const pai = () => spanTurno ?? spanAgente;
-	/** Span ativo para a correlação: tool em curso, senão chamada de modelo, senão turno, senão a raiz. */
-	const spanAtivo = () => [...spansTool.values()].at(-1) ?? [...spansChat].at(-1) ?? spanTurno ?? trilha.raizId;
+	const { trilha, spansChat, pai, spanAtivo } = trace;
 	// Avisos derivados (hook lento, modelo lento, tool em laço ou travada, falhas seguidas de modelo): caminho normal de captura.
 	const detector = criarDetector({
 		agora,
@@ -500,36 +481,25 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 
 	nycode.on(
 		"agent_start",
-		seguro(() => {
-			spanAgente = trilha.abrir("invoke_agent nycode", {
-				"gen_ai.operation.name": "invoke_agent",
-				"gen_ai.agent.name": "nycode",
-			});
-		}),
+		seguro(() => trace.iniciarAgente()),
 	);
 	nycode.on(
 		"agent_end",
 		seguro(() => {
-			if (spanAgente) trilha.fechar(spanAgente);
-			spanAgente = spanTurno = undefined;
+			trace.encerrarAgente();
 			descarregar();
 		}),
 	);
 	nycode.on(
 		"turn_start",
 		seguro((e) => {
-			spanTurno = trilha.abrir(
-				"turn",
-				typeof e?.turnIndex === "number" ? { "nycode.turn.index": e.turnIndex } : undefined,
-				spanAgente,
-			);
+			trace.iniciarTurno(e?.turnIndex);
 			vigiar();
 		}),
 	);
 	nycode.on("turn_end", () => {
 		seguro(() => {
-			if (spanTurno) trilha.fechar(spanTurno);
-			spanTurno = undefined;
+			trace.encerrarTurno();
 			descarregar();
 		})();
 		vigiar();
@@ -538,11 +508,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	nycode.on(
 		"tool_execution_start",
 		seguro((e) => {
-			const nome = String(e?.toolName ?? "ferramenta");
-			const attrs: Attrs = { "gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": nome };
-			if (typeof e?.toolCallId === "string") attrs["gen_ai.tool.call.id"] = e.toolCallId;
-			const id = trilha.abrir(`execute_tool ${nome}`, attrs, pai());
-			if (typeof e?.toolCallId === "string") spansTool.set(e.toolCallId, id);
+			trace.iniciarTool(String(e?.toolName ?? "ferramenta"), e?.toolCallId);
 			vigiar();
 		}),
 	);
@@ -579,18 +545,14 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 		} catch {}
 		let id: string | undefined;
 		try {
-			id = spansTool.get(e?.toolCallId);
-			if (id) {
-				spansTool.delete(e.toolCallId);
-				trilha.fechar(
-					id,
-					{
-						...(typeof e?.durationMs === "number" ? { "nycode.tool.duration_ms": e.durationMs } : {}),
-						...(e?.isError ? { [ERROR_CATEGORY_ATTR]: classifyToolError(String(e?.toolName ?? "")) } : {}),
-					},
-					e?.isError ? "erro na ferramenta" : undefined,
-				);
-			}
+			id = trace.encerrarTool(
+				e?.toolCallId,
+				{
+					...(typeof e?.durationMs === "number" ? { "nycode.tool.duration_ms": e.durationMs } : {}),
+					...(e?.isError ? { [ERROR_CATEGORY_ATTR]: classifyToolError(String(e?.toolName ?? "")) } : {}),
+				},
+				e?.isError ? "erro na ferramenta" : undefined,
+			);
 			const toolName = String(e?.toolName ?? "ferramenta");
 			const isError = e?.isError === true;
 			metricasBuf.typed.counter("nycode.tool.calls").add(1, { "tool.name": toolName, is_error: isError });
