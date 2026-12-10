@@ -451,6 +451,7 @@ export async function runHttpHook(
 				...interpolateHeaders(hook.headers, effectiveAllowedEnvVars),
 			},
 			body: JSON.stringify(payload),
+			redirect: "manual",
 			signal: AbortSignal.timeout(timeoutMs),
 		});
 		if (!response.ok) {

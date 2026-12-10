@@ -43,6 +43,8 @@ const CSI_FINAL = "[\\dA-PR-TZcf-nq-uy=><~]";
 
 // Complete sequences. OSC is non-greedy until the first ST.
 const ansiRegex = new RegExp(`(?:${OSC_START}[\\s\\S]*?${ST})|${CSI_START}${CSI_FINAL}`, "g");
+// The CSI alternative alone, for text after the last ST, where no OSC can complete.
+const csiRegex = new RegExp(`${CSI_START}${CSI_FINAL}`, "g");
 
 // Unfinished sequence at the end of the text: OSC without its ST (a trailing ESC may start ESC\),
 // or CSI without its final byte.
@@ -83,7 +85,16 @@ export function stripAnsi(value: string): string {
 	// Even though the regex is global, we don't need to reset the `.lastIndex`
 	// because unlike `.exec()` and `.test()`, `.replace()` does it automatically
 	// and doing it manually has a performance penalty.
-	return value.replace(ansiRegex, "");
+	// An OSC start with no ST after it scanned to the end of the text from every start: quadratic. No match crosses the
+	// last ST (the CSI classes exclude BEL, 0x9C and `\`), so the text after it only needs the CSI alternative.
+	const escBackslash = value.lastIndexOf("\u001B\\");
+	const lastSt = Math.max(
+		value.lastIndexOf("\u0007"),
+		value.lastIndexOf("\u009C"),
+		escBackslash === -1 ? -1 : escBackslash + 1,
+	);
+	const split = lastSt + 1;
+	return value.slice(0, split).replace(ansiRegex, "") + value.slice(split).replace(csiRegex, "");
 }
 
 /** Bidirectional override/isolate/embedding controls and BOM that can spoof rendered source code (Trojan Source). */

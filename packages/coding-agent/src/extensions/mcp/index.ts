@@ -15,6 +15,7 @@ import { isBareMode } from "../../cli/args/bare-mode.ts";
 import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionContext, ExtensionFactory } from "../../core/extensions/types.ts";
 import type { ModelRegistry } from "../../core/models/model-registry.ts";
+import { isProjectApproved } from "../_shared/project/project-approval.ts";
 import { cliSettings } from "../_shared/settings/cli-settings.ts";
 import { managedMcpPath, readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
@@ -243,8 +244,10 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			setEnabled: controller.setEnabled,
 		});
 
-		nycode.on("session_start", (_event, ctx) => {
-			const loaded = (options.loadConfig ?? ((c) => defaultLoadConfig(c, nycode)))(ctx);
+		nycode.on("session_start", async (_event, ctx) => {
+			const loaded = options.loadConfig
+				? options.loadConfig(ctx)
+				: defaultLoadConfig(ctx, await isProjectApproved(ctx), nycode);
 			configErrors = loaded.errors;
 			projectConfig = loaded.projectConfig;
 			managedExclusive = loaded.managedExclusive === true;
@@ -419,13 +422,13 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 	};
 }
 
-function defaultLoadConfig(ctx: ExtensionContext, nycode?: ExtensionAPI): LoadedMcpConfig {
+function defaultLoadConfig(ctx: ExtensionContext, projectTrusted: boolean, nycode?: ExtensionAPI): LoadedMcpConfig {
 	const cli = cliSettings();
 	const configPath = nycode?.getSettings().mcp?.configPath;
 	return loadMcpConfig({
 		agentDir: getAgentDir(),
 		cwd: ctx.cwd,
-		projectTrusted: ctx.isProjectTrusted(),
+		projectTrusted,
 		...(configPath !== undefined ? { configPath } : {}),
 		...(cli.mcp !== undefined ? { cliMcp: cli.mcp } : {}),
 		cliErrors: cli.errors,

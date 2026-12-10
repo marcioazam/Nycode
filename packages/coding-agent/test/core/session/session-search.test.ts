@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -61,5 +61,19 @@ describe.skipIf(!hasSqlite)("SessionSearchIndex", () => {
 		const hits = index.search(sessions, "needle");
 
 		expect(hits.map((hit) => hit.entryId).sort()).toEqual(["m2", "m3"]);
+	});
+
+	// L3-05: the index copies the text of every session; sqlite created it with the umask's mode.
+	it.skipIf(process.platform === "win32")("creates the index file owner-only", () => {
+		writeFileSync(join(sessions, "a.jsonl"), line(userMessage("m1", "the needle is here")));
+
+		const previousUmask = process.umask(0o022); // the modes below must not depend on the runner's umask
+		try {
+			index.search(sessions, "needle");
+
+			expect(statSync(join(root, "index.sqlite")).mode & 0o777).toBe(0o600);
+		} finally {
+			process.umask(previousUmask);
+		}
 	});
 });

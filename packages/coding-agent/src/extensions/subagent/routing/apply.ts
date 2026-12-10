@@ -75,6 +75,13 @@ export function resolveSpawn(
 	return withTreeLimits(routedSpawn(agent, request, brief, env), brief, env);
 }
 
+/** Re-apply parent tool monotonicity and ceiling after post-routing tool additions. */
+export function clampToSpawnLimits(agent: AgentConfig, env: Env = process.env): AgentConfig {
+	const narrowed = enforceToolMonotonicity(agent, env).agent;
+	const tools = applyToolCeiling(narrowed.tools, toolCeiling(env));
+	return tools ? { ...narrowed, tools } : narrowed;
+}
+
 /** experimental.subagentV2 (audit finding 15): the child gets at most its parent's tools and carries its own list
  * down as the ceiling of its children; a brief's edit surfaces confine it. An env ceiling binds even with the flag
  * off here: the parent that set it decided. */

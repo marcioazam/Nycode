@@ -4,8 +4,9 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { getAgentDir } from "../../../../../src/config.ts";
 import { decide } from "../../../../../src/core/permissions/guard/decide.ts";
-import { checkFile } from "../../../../../src/core/permissions/guard/rules/edit.ts";
+import { checkFile, isSensitivePath } from "../../../../../src/core/permissions/guard/rules/edit.ts";
 
 // Outside every temp root (/tmp, $TMPDIR, /var/tmp) so tmpRoots does not short-circuit containment checks.
 const OUTSIDE_BASE = join("/", "home", "guard-test-edit-user");
@@ -207,5 +208,44 @@ describe("checkFile symlink containment (S01-006)", () => {
 		const findings = checkFile(join(project, "dangling-outside-file"), "", project);
 		expect(findings).toHaveLength(1);
 		expect(findings[0]?.[0]).toBe("ask");
+	});
+
+	// L1-03
+	it("catches case-variant sensitive files, git metadata, standing.md, and agent control files on darwin", () => {
+		const agentDir = getAgentDir();
+
+		const envFindings = checkFile("/p/.ENV", "/p", "/p", { platform: "darwin" });
+		expect(envFindings).toHaveLength(1);
+		expect(envFindings[0]?.[1]).toContain(".env");
+		expect(isSensitivePath("/p/.ENV", "/p", "darwin")).toBe(true);
+
+		const gitHooks = checkFile("/p/.GIT/hooks/pre-commit", "/p", "/p", { platform: "darwin" });
+		expect(gitHooks).toHaveLength(1);
+		expect(gitHooks[0]?.[0]).toBe("deny");
+		expect(gitHooks[0]?.[2]).toBe("fs.git-hooks");
+
+		const standingLower = checkFile("/p/memory/standing.md", "/p", "/p", { platform: "darwin" });
+		expect(standingLower).toHaveLength(1);
+		expect(standingLower[0]?.[0]).toBe("deny");
+		expect(standingLower[0]?.[2]).toBe("fs.memory-standing");
+
+		const standingExact = checkFile("/p/memory/STANDING.md", "/p", "/p", { platform: "darwin" });
+		expect(standingExact).toHaveLength(1);
+		expect(standingExact[0]?.[0]).toBe("deny");
+		expect(standingExact[0]?.[2]).toBe("fs.memory-standing");
+
+		const agentControl = checkFile(join(agentDir, "LOCAL.env"), agentDir, agentDir, { platform: "darwin" });
+		expect(agentControl).toHaveLength(1);
+		expect(agentControl[0]?.[0]).toBe("deny");
+		expect(agentControl[0]?.[1]).toContain("arquivo crítico do agente");
+
+		expect(checkFile("/p/.ENV", "/p", "/p", { platform: "linux" })).toEqual([]);
+		expect(isSensitivePath("/p/.ENV", "/p", "linux")).toBe(false);
+		expect(checkFile("/p/.GIT/hooks/pre-commit", "/p", "/p", { platform: "linux" })).toEqual([]);
+		expect(checkFile("/p/memory/standing.md", "/p", "/p", { platform: "linux" })).toEqual([]);
+		expect(checkFile(join(agentDir, "LOCAL.env"), agentDir, agentDir, { platform: "linux" })).toEqual([]);
+
+		expect(() => checkFile("/p/foo\0bar", "/p", "/p", { platform: "darwin" })).toThrow("embedded null byte");
+		expect(() => isSensitivePath("/p/foo\0bar", "/p", "darwin")).toThrow("embedded null byte");
 	});
 });

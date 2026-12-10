@@ -19,7 +19,7 @@ import type { NotificationCoalescer } from "../../fork/coalescer.ts";
 import { type TreeLimits, watchRun } from "../../nesting/limits.ts";
 import { type AgentConfig, resolveModelAlias } from "../../registry/agents.ts";
 import { backgroundCompletionText } from "../../registry/registry-text.ts";
-import { resolveSpawn } from "../../routing/apply.ts";
+import { clampToSpawnLimits, resolveSpawn } from "../../routing/apply.ts";
 import { checkTypedText, withOutputContract } from "../../typed-output/index.ts";
 import {
 	agentHooksEnv,
@@ -157,7 +157,9 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 	const memorySection = agentMemoryPromptSection(agent, defaultCwd, projectApproved);
 	const routed = resolveSpawn(agent, params, task);
 	const args = agentInvocationArgs(
-		memorySection ? { ...routed.agent, tools: withMemoryTools(routed.agent.tools) } : routed.agent,
+		memorySection
+			? clampToSpawnLimits({ ...routed.agent, tools: withMemoryTools(routed.agent.tools) })
+			: routed.agent,
 		resolveModelAlias(routed.agent.modelAlias, availableModels),
 	);
 	args.push(...routed.args);

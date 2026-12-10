@@ -68,7 +68,7 @@ const WorkflowParams = Type.Object({
 	maxBudgetUsd: Type.Optional(Type.Number({ description: "Maximum USD budget (default 10)." })),
 });
 
-function createDefaultExecutor(
+export function createDefaultExecutor(
 	executeTool: (
 		name: string,
 		args: unknown,
@@ -79,7 +79,9 @@ function createDefaultExecutor(
 		const outcome = await executeTool(
 			"subagent",
 			{
-				agent: spec.agent ?? "general-purpose",
+				// A fork inherits the parent session and the subagent tool refuses it with an agent; a named one still goes
+				// through, so that refusal reaches the workflow instead of the agent being dropped.
+				...(spec.fork ? (spec.agent ? { agent: spec.agent } : {}) : { agent: spec.agent ?? "general-purpose" }),
 				task: spec.prompt,
 				...(spec.model ? { model: spec.model } : {}),
 				...(spec.fork ? { fork: true } : {}),

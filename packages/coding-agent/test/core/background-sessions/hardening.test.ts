@@ -1,4 +1,13 @@
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import * as net from "node:net";
 import { dirname, join } from "node:path";
 import * as fc from "fast-check";
@@ -18,11 +27,14 @@ import {
 	encodeBgFrame,
 } from "../../../src/core/background-sessions/protocol.ts";
 import {
+	acquireSessionLock,
 	initBgSessionDir,
 	readBgMeta,
 	readSessionLock,
+	releaseSessionLock,
 	writeBgMeta,
 } from "../../../src/core/background-sessions/store.ts";
+import { SessionLockError } from "../../../src/core/session/file/write-lock.ts";
 
 let root: string;
 let agentDir: string;
@@ -313,5 +325,56 @@ describe("Background sessions hardening (U01-RA-005..007)", () => {
 			}),
 			{ numRuns: 100 },
 		);
+	});
+
+	// L3-01
+	it("preserves foreign foreground locks on release and acquire while reclaiming dead bg locks", () => {
+		const lockPath = `${sessionFile}.lock`;
+		const foregroundPayload = JSON.stringify({
+			pid: process.ppid,
+			started: null,
+			sessionId: "fg-session",
+		});
+		writeFileSync(lockPath, `${foregroundPayload}\n`, { encoding: "utf8", mode: 0o600 });
+
+		// releaseSessionLock with our pid must not remove another process's foreground lock.
+		releaseSessionLock(sessionFile, process.pid);
+		expect(existsSync(lockPath)).toBe(true);
+		expect(readFileSync(lockPath, "utf8")).toContain(String(process.ppid));
+
+		// acquireSessionLock over a live foreground lock must throw SessionLockError and keep the file.
+		expect(() =>
+			acquireSessionLock(sessionFile, {
+				pid: process.pid,
+				bgId: "bg-new",
+				socketPath: join(agentDir, "bg-new", "control.sock"),
+				sessionFile,
+				acquiredAt: Date.now(),
+			}),
+		).toThrow(SessionLockError);
+		expect(existsSync(lockPath)).toBe(true);
+		expect(readFileSync(lockPath, "utf8")).toContain(String(process.ppid));
+
+		// A dead background lock is still reclaimed.
+		writeFileSync(
+			lockPath,
+			`${JSON.stringify({
+				pid: 2_000_000_000,
+				bgId: "bg-dead",
+				socketPath: join(agentDir, "bg-dead", "control.sock"),
+				sessionFile,
+				acquiredAt: Date.now(),
+			})}\n`,
+			{ encoding: "utf8", mode: 0o600 },
+		);
+		const acquired = acquireSessionLock(sessionFile, {
+			pid: process.pid,
+			bgId: "bg-reclaimed",
+			socketPath: join(agentDir, "bg-reclaimed", "control.sock"),
+			sessionFile,
+			acquiredAt: Date.now(),
+		});
+		expect(acquired).toEqual({ kind: "acquired", lockPath });
+		expect(readSessionLock(sessionFile)?.bgId).toBe("bg-reclaimed");
 	});
 });

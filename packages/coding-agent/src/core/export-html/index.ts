@@ -270,7 +270,8 @@ export async function exportSessionToHtml(
 		outputPath = `${APP_NAME}-session-${sessionBasename}.html`;
 	}
 
-	writeFileSync(outputPath, html, "utf8");
+	// The export holds the whole conversation: owner-only, like the JSONL export.
+	writeFileSync(outputPath, html, { encoding: "utf8", mode: 0o600 });
 	return outputPath;
 }
 
@@ -302,6 +303,6 @@ export async function exportFromFile(inputPath: string, options?: ExportOptions 
 		outputPath = `${APP_NAME}-session-${inputBasename}.html`;
 	}
 
-	writeFileSync(outputPath, html, "utf8");
+	writeFileSync(outputPath, html, { encoding: "utf8", mode: 0o600 });
 	return outputPath;
 }

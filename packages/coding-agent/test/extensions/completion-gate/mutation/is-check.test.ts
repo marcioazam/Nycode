@@ -184,4 +184,11 @@ describe("isCheckCommand mutation targeting", () => {
 	it("an unmatched wrapper chain still detects nothing", () => {
 		expect(isCheckCommand("env ./cowsay")).toBe(false);
 	});
+
+	// L13-01/02
+	it("ignores separators and parentheses inside quotes while recognizing real subshells", () => {
+		expect(isCheckCommand("git commit -m 'run (npm test) later'")).toBe(false);
+		expect(isCheckCommand("touch '(npm test)'")).toBe(false);
+		expect(isCheckCommand("(cd pkg && npm test)")).toBe(true);
+	});
 });

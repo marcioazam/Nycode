@@ -85,4 +85,18 @@ describe("LocalFileSessionStore recovery", () => {
 		expect(summary?.data.firstMessage).toBe("first");
 		expect(readdirSync(projectDir()).filter((name) => name.includes(".tmp."))).toEqual([]);
 	});
+
+	// L3-03: concurrent appends each read the sidecar, folded only their own batch and wrote it back, so the message
+	// count lost every batch but the last one written.
+	it("keeps the summary count equal to the entries when appends to one session run concurrently", async () => {
+		await store.append(key, [user("e0", "first")]);
+
+		await Promise.all(
+			Array.from({ length: 20 }, (_, i) => store.append(key, [user(`e${i + 1}`, `message ${i + 1}`)])),
+		);
+
+		const [summary] = await store.listSessionSummaries("proj");
+		expect(summary?.data.messageCount).toBe(21);
+		expect(await store.load(key)).toHaveLength(21);
+	});
 });

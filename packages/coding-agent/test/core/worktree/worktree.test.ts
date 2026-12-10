@@ -221,6 +221,48 @@ describe("Finding 32: Worktree manager, .worktreeinclude, isolation & worktree-t
 		expect(existsSync(wtDir)).toBe(false);
 	});
 
+	// L14-01: a symlink under .nycode/worktrees led a target that did not exist yet outside, past the realpath check.
+	it("refuses a headless worktree path that leaves the managed dir through a symlink", async () => {
+		mkdirSync(join(repoDir, ".nycode", "worktrees"), { recursive: true });
+		symlinkSync(outsideDir, join(repoDir, ".nycode", "worktrees", "link"));
+		const tools: Record<string, { execute: (...args: unknown[]) => Promise<unknown> }> = {};
+		worktreeToolsExtension({
+			registerTool: (def: { name: string; execute: (...args: unknown[]) => Promise<unknown> }) => {
+				tools[def.name] = def;
+			},
+			on: vi.fn(),
+			getSettings: () => ({}),
+			events: { emit: vi.fn(), on: vi.fn() },
+		} as unknown as ExtensionAPI);
+		const ctx = { cwd: repoDir, hasUI: false, isProjectTrusted: () => true } as unknown as ExtensionContext;
+
+		const result = (await tools.enter_worktree?.execute(
+			"t1",
+			{ path: ".nycode/worktrees/link/x" },
+			undefined,
+			undefined,
+			ctx,
+		)) as { details: { error?: string } };
+
+		expect(result.details.error).toBe("outside_managed_dir");
+		expect(existsSync(join(outsideDir, "x"))).toBe(false);
+	});
+
+	// L14-02: a baseRef starting with "-" reached `git worktree add` as an option (`--lock` locked the new worktree).
+	it("passes baseRef to git worktree add as a ref, never as an option", async () => {
+		const optionRef = await createWorktree({
+			repoCwd: repoDir,
+			name: "opt",
+			baseRef: "--lock",
+			projectTrusted: false,
+		});
+		expect(optionRef.kind).toBe("error");
+
+		const normal = await createWorktree({ repoCwd: repoDir, name: "normal", baseRef: "main", projectTrusted: false });
+		expect(normal.kind).toBe("created");
+		if (normal.kind === "created") await removeWorktree({ repoCwd: repoDir, worktree: normal.worktree, force: true });
+	});
+
 	it("builds tmux window arguments cleanly", () => {
 		const args = buildTmuxWorktreeArgs({
 			worktreeDir: "/tmp/wt",

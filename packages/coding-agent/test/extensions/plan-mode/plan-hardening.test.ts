@@ -305,3 +305,13 @@ describe("EXT31 plan-mode property tests (fast-check)", () => {
 		);
 	});
 });
+
+// L13-03
+describe("L13-03: uniq operand parsing in isSafeCommand", () => {
+	it("rejects uniq when - or arguments after -- supply an output operand", () => {
+		expect(isSafeCommand("uniq - out.txt")).toBe(false);
+		expect(isSafeCommand("uniq -- -in out")).toBe(false);
+		expect(isSafeCommand("uniq file")).toBe(true);
+		expect(isSafeCommand("uniq -c file")).toBe(true);
+	});
+});

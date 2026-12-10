@@ -45,7 +45,7 @@ import {
 	sleepAbortable,
 	useSessionArgs,
 } from "../respawn/index.ts";
-import { resolveSpawn, type SpawnRequest } from "../routing/apply.ts";
+import { clampToSpawnLimits, resolveSpawn, type SpawnRequest } from "../routing/apply.ts";
 import { withTeamTool } from "../team/types.ts";
 import { checkTypedOutput, withIsolation, withOutputContract } from "../typed-output/index.ts";
 import {
@@ -276,7 +276,9 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 		: resolveSpawn(agent, options.request, task);
 	const outputSchema = options.delegation?.outputSchema;
 	const teamAgent = withTeamTool(
-		memorySection ? { ...routed.agent, tools: withMemoryTools(routed.agent.tools) } : routed.agent,
+		memorySection
+			? clampToSpawnLimits({ ...routed.agent, tools: withMemoryTools(routed.agent.tools) })
+			: routed.agent,
 	);
 	const invocationAgent = outputSchema ? withStructuredOutputTool(teamAgent) : teamAgent;
 	let args = options.forkSnapshot

@@ -5,7 +5,7 @@
  * only the files whose size or mtime changed. The index is a cache; deleting it loses nothing.
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 
@@ -82,6 +82,8 @@ export class SessionSearchIndex {
 		// Feature detection: runtimes without node:sqlite (the Bun standalone binary) return undefined.
 		if (!sqlite) throw new Error("session_search needs the node:sqlite module (Node 22.13 or later)");
 		const db = new sqlite.DatabaseSync(this.dbPath);
+		// The index copies session text: owner-only, like the transcripts (sqlite creates files 0644).
+		chmodSync(this.dbPath, 0o600);
 		// One index file serves every project and process: wait for another writer instead of failing.
 		db.exec(`
 			PRAGMA busy_timeout = 5000;

@@ -44,6 +44,9 @@ if (shape === 'ignore-sigterm') {
 	process.stderr.write('first-error-line\\n')
 	process.stderr.write('e'.repeat(300 * 1024))
 	process.stdout.write(line('done'))
+} else if (shape === 'argv') {
+	fs.writeFileSync(process.env.FAKE_ARGV_FILE, JSON.stringify(process.argv))
+	process.stdout.write(line('done'))
 } else {
 	process.stdout.write(line('done'))
 }
@@ -170,5 +173,49 @@ test("stderr accumulation is capped, keeping the start and noting the truncation
 			`stderr must be bounded, got ${res.stderr.length} chars of a 300 KiB flood`,
 		);
 		assert.match(res.stderr, /truncated/);
+	});
+});
+
+// L5-01
+test("memory-enabled subagent does not regain write/edit beyond parent tool limits", async () => {
+	await withFleet(async () => {
+		const argvFile = join(tmp, "child-argv.json");
+		const savedShape = process.env.FAKE_LIMITS_SHAPE;
+		const savedArgvFile = process.env.FAKE_ARGV_FILE;
+		const savedAllowed = process.env.NYCODE_SUBAGENT_ALLOWED_TOOLS;
+		const savedCeiling = process.env.NYCODE_SUBAGENT_TOOL_CEILING;
+		const savedDisableAutoMemory = process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY;
+		process.env.FAKE_LIMITS_SHAPE = "argv";
+		process.env.FAKE_ARGV_FILE = argvFile;
+		process.env.NYCODE_SUBAGENT_ALLOWED_TOOLS = JSON.stringify(["read", "grep"]);
+		delete process.env.NYCODE_SUBAGENT_TOOL_CEILING;
+		delete process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY;
+		try {
+			const res = await runMod.runSingleAgent({
+				defaultCwd: tmp,
+				agents: [{ ...agent, tools: ["read", "grep"], memory: "user" }],
+				agentName: "fake",
+				task: "go",
+				makeDetails: fakeDetails,
+			});
+			assert.equal(res.exitCode, 0);
+			const argv = JSON.parse(readFileSync(argvFile, "utf8")) as string[];
+			const toolsIdx = argv.indexOf("--tools");
+			assert.notEqual(toolsIdx, -1);
+			const tools = (argv[toolsIdx + 1] ?? "").split(",");
+			assert.equal(tools.includes("write"), false, "write must not bypass parent tool limits");
+			assert.equal(tools.includes("edit"), false, "edit must not bypass parent tool limits");
+		} finally {
+			if (savedShape === undefined) delete process.env.FAKE_LIMITS_SHAPE;
+			else process.env.FAKE_LIMITS_SHAPE = savedShape;
+			if (savedArgvFile === undefined) delete process.env.FAKE_ARGV_FILE;
+			else process.env.FAKE_ARGV_FILE = savedArgvFile;
+			if (savedAllowed === undefined) delete process.env.NYCODE_SUBAGENT_ALLOWED_TOOLS;
+			else process.env.NYCODE_SUBAGENT_ALLOWED_TOOLS = savedAllowed;
+			if (savedCeiling === undefined) delete process.env.NYCODE_SUBAGENT_TOOL_CEILING;
+			else process.env.NYCODE_SUBAGENT_TOOL_CEILING = savedCeiling;
+			if (savedDisableAutoMemory === undefined) delete process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY;
+			else process.env.CLAUDE_CODE_DISABLE_AUTO_MEMORY = savedDisableAutoMemory;
+		}
 	});
 });

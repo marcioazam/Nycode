@@ -428,7 +428,8 @@ export default function statusLine(nycode: ExtensionAPI) {
 		if (resets.length === 0) return;
 		const delayMs = Math.min(...resets) * 1000 - Date.now();
 		if (delayMs <= 0) return;
-		expiryTimer = setTimeout(() => scheduleRefresh(), delayMs);
+		// Node runs a delay above 2^31 - 1 ms after 1 ms (TimeoutOverflowWarning): cap it, refreshing early at worst.
+		expiryTimer = setTimeout(() => scheduleRefresh(), Math.min(delayMs, 2_147_483_647));
 		expiryTimer.unref?.();
 	}
 

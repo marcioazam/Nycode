@@ -41,6 +41,41 @@
 ### Changed
 
 - An MCP tool call whose server keeps sending progress ends after one hour, or after the server's `timeout` when that is longer; before, progress kept the call open without limit (`@nycode/mcp` `maxTotalTimeoutMs`)
+- Project MCP servers (`.mcp.json`, `.nycode/mcp.json`) start only when the project is approved: a saved trust decision or a yes to the trust prompt, the same gate project Claude hooks, commands, rules and agents already use (ADR-0046; MCP Security Best Practices 2026-07-28, "Local MCP Server Compromise"). Without a UI and without a saved decision they stay off, and `--approve`/`-a` records no decision, so `nycode -p` in a repository that ships only `.mcp.json` no longer starts its servers. Migration: approve the project once in interactive mode. A saved approval also covers the project's root `.mcp.json`, as it already covered `.nycode/mcp.json`: adding or changing that file asks again, and projects that ship one are asked once after this update. User servers in `~/.nycode/agent/mcp.json` are unchanged
+
+### Changed
+
+- Dependencies: undici 8.14.1 (13 upstream advisories, including ProxyAgent no longer mutating the `headers` option), diff 9.0.0, vscode-jsonrpc 10.0.2 (the LSP client imports `vscode-jsonrpc/node`, the only subpath 9.0 and later export) and brace-expansion 5.1.4; release binaries build with Bun 1.4.5
+
+### Fixed
+
+- Settings load while another process holds their lock instead of failing and keeping the file as a corrupt backup; a write still needs the lock. A new global settings directory is created owner-only (0700)
+- Concurrent appends to one session transcript run one at a time, so the session summary counts every entry
+- A nested tool call to a `concurrency: "exclusive"` tool waits for the other exclusive calls, as a call to a sequential tool already did
+- JSONL and HTML session exports, the `session_search` index and bug report archives are written owner-only (0600, new export directories 0700), like the session files they copy
+- LSP rename and code actions apply a server edit that carries both `changes` and `documentChanges` once, from `documentChanges` (LSP 3.17), instead of applying every replacement twice
+- `--worktree` with `--no-approve`, `--safe-mode` or `--restricted` prepares the worktree as for an untrusted project: no `.worktreeinclude` copies and no project worktree settings
+- The status line's rate-limit expiry refresh caps its timer at Node's largest delay instead of firing after 1 ms when the reset is more than about 24.8 days away
+- Workflow agent calls with `fork: true` no longer send the default `general-purpose` agent, which the subagent tool refuses for a fork
+- `find` clamps a `limit` above `Number.MAX_SAFE_INTEGER` instead of handing fd a count in exponent notation, which fd rejects
+- The decode pixel limit also finds a JPEG frame header behind more than 256 KiB of APPn segments, so that decompression bomb is refused before decoding; the photon wasm fallback no longer loads `photon_rs_bg.wasm` from the working directory
+- The standalone binary reads a named pipe (FIFO) again: its reader child runs with `BUN_BE_BUN=1`, since without it the binary started its own entrypoint, where `-e` means `--extension`
+- `enter_worktree` without a UI refuses a path that a symlink under `.nycode/worktrees` leads outside that directory, also when the target does not exist yet
+- A worktree `baseRef` that starts with `-` (such as `--lock`) reaches `git worktree add` after `--end-of-options`, as a ref and never as an option
+- `read` caps PDF text at 2000 lines or 50KB with a notice that points at `pages`, and stops `pdftotext` once its output passes that size; an odd-length UTF-16BE PDF string no longer fails the read with a RangeError
+- `stripAnsi` strips text with many unterminated OSC starts (`ESC ]`) in linear time instead of seconds
+- `edit_lines` refuses device paths, FIFOs and credential files (such as `auth.json` in the agent directory), as `apply_patch` already does, and writes the file atomically instead of truncating it in place
+- Project `env` settings drop the repository-hostile names in any letter case (`node_options` like `NODE_OPTIONS`), since Windows resolves environment names case-insensitively, and also drop the Windows system and program-directory variables (`SystemRoot`, `ComSpec`, `ProgramData`, `LOCALAPPDATA`, `PATHEXT`, `PSModulePath`, `ProgramFiles`, `ProgramFiles(x86)`, `ProgramW6432`, `CommonProgramFiles*`)
+- The secrets obfuscator no longer masks the placeholder of a known secret again when that secret is a URL password, so unmasking restores the original URL
+- A subagent with `memory` gets the memory tools only within its parent's tool allowlist and ceiling: adding them no longer brings back `write` or `edit` that the parent does not allow
+- The completion and plan gates split bash commands with the quote-aware shell splitter: `git commit -m 'run (npm test) later'` no longer counts as running the check, and `touch '(npm test)'` counts as a mutation
+- Plan mode no longer treats `uniq - out.txt` or `uniq -- in out` as read-only: `-` (stdin) and every argument after `--` are operands, so the output file is seen
+- On macOS and Windows the edit guard also matches protected files and directories in any letter case (`.ENV`, `~/.SSH/...`, `memory/standing.md`), as those file systems ignore case by default
+- HTML export refuses a markdown link whose URL starts with a control character and a space before `javascript:`, and escapes bash exit codes and compaction token counts
+- `web_fetch` main-content extraction removes navigation and other chrome blocks in linear time; a page with many unclosed `<nav>` tags took seconds
+- `web_fetch` applies `web.allowedDomains` and `web.blockedDomains` before reading its caches, so a page cached before a policy change is no longer returned for a blocked host
+- HTTP hooks no longer follow redirects: a 3xx answer fails the hook like any other non-2xx status, and the redirect target receives no request
+- A background session no longer removes a live foreground session's lock: acquiring it throws `SessionLockError`, and releasing compares the pid stored in the lock file
 
 ## [2.1.0] - 2026-12-08
 

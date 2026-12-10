@@ -130,6 +130,14 @@ describe("stripAnsi", () => {
 		expect(stripAnsi("\x1b[?1l\x1b>42 files")).toBe("42 files");
 		expect(stripAnsi("\x1b<10 items")).toBe("10 items");
 	});
+
+	// L12-04: an OSC start with no ST after it scanned to the end of the text from every start (about 5 s here before).
+	it("strips a long run of unterminated OSC starts in linear time", { timeout: 30_000 }, () => {
+		const input = "\u001B]".repeat(100_000);
+		const started = performance.now();
+		expect(stripAnsi(input)).toBe(input);
+		expect(performance.now() - started).toBeLessThan(1000);
+	});
 });
 
 describe("splitIncompleteAnsiSuffix", () => {

@@ -19,16 +19,21 @@ function bmpDimensions(bytes: Uint8Array): ImageDimensions | null {
 }
 
 /**
- * Width and height from the image header, when it is found in the probed prefix. The format comes from the bytes
- * themselves: the declared `mimeType` is a claim of the sender and only decides when the bytes are not a format
- * this module recognizes (an animated PNG, for one).
+ * Width and height from the image header, when it is found in the probed prefix (in the whole image for a JPEG).
+ * The format comes from the bytes themselves: the declared `mimeType` is a claim of the sender and only decides when
+ * the bytes are not a format this module recognizes (an animated PNG, for one).
  */
 export function probeImageDimensions(bytes: Uint8Array, declaredMimeType?: string): ImageDimensions | null {
 	const prefix = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.byteLength, DIMENSION_PROBE_BYTES));
-	const format = detectSupportedImageMimeType(prefix) ?? (declaredMimeType ? declaredFormat(declaredMimeType) : null);
+	const detected = detectSupportedImageMimeType(prefix);
+	const format = detected ?? (declaredMimeType ? declaredFormat(declaredMimeType) : null);
 	if (format === "image/bmp") return bmpDimensions(prefix);
 	// PNG, JPEG, GIF and WebP headers are read by the TUI; other formats give null.
-	return format === null ? null : getImageDimensions(prefix.toString("base64"), format);
+	if (format === null) return null;
+	const dimensions = getImageDimensions(prefix.toString("base64"), format);
+	// Only a JPEG frame header can lie past the prefix, behind more APPn data than it holds: read the whole image then.
+	if (dimensions !== null || detected !== "image/jpeg" || bytes.byteLength <= DIMENSION_PROBE_BYTES) return dimensions;
+	return getImageDimensions(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64"), format);
 }
 
 function declaredFormat(mimeType: string): string {
