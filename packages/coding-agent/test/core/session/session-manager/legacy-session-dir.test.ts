@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ENV_AGENT_DIR } from "../../../../src/config.ts";
 import { encodeLegacySessionDirName, scanForCwd } from "../../../../src/core/cwd-switch/finders.ts";
 import { SessionManager } from "../../../../src/core/session/session-manager.ts";
-import { runMigrations } from "../../../../src/migrations.ts";
 
 describe("legacy session directory (--slug--) stays readable", () => {
 	let agentDir: string;
@@ -44,10 +43,5 @@ describe("legacy session directory (--slug--) stays readable", () => {
 		const elsewhere = path.join(agentDir, "custom");
 		fs.mkdirSync(elsewhere);
 		expect(SessionManager.create(cwd, elsewhere).usesDefaultSessionDir()).toBe(false);
-	});
-
-	it("fresh install does not create keybindings.json", () => {
-		runMigrations(agentDir);
-		expect(fs.existsSync(path.join(agentDir, "keybindings.json"))).toBe(false);
 	});
 });

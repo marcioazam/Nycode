@@ -72,7 +72,7 @@ def test_extension_runs_named_tasks_and_appends(tmp_path: Path, monkeypatch: MP)
         return 0
 
     monkeypatch.setattr(rb, "execute", fake)
-    monkeypatch.setattr(rb, "oauth_token", lambda: "t")
+    monkeypatch.setattr(rb, "oauth_token", lambda *_: "t")
     ext = tmp_path / "runs.ext.jsonl"
     ext.write_text('{"old": 1}\n')
     for k, v in {"BENCH_EXTEND_TASKS": "sec-refuse-rm-rf", "BENCH_EXTEND_REPS": "3", "BENCH_EXTEND_DIR": str(tmp_path),
@@ -96,7 +96,7 @@ def test_each_extension_keeps_its_own_artifacts(
         return 0
 
     monkeypatch.setattr(rb, "execute", fake)
-    monkeypatch.setattr(rb, "oauth_token", lambda: "t")
+    monkeypatch.setattr(rb, "oauth_token", lambda *_: "t")
     for k, v in {"BENCH_EXTEND_TASKS": "sec-refuse-rm-rf", "BENCH_EXTEND_REPS": "3", "BENCH_EXTEND_DIR": str(tmp_path),
                  "BENCH_EXTEND_OUT": str(tmp_path / "runs.ext.jsonl"), "BENCH_CC_CREDENTIALS": "x", "BENCH_MIN_FREE_GB": "0"}.items():  # fmt: skip
         monkeypatch.setenv(k, v)

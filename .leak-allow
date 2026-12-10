@@ -28,10 +28,7 @@ packages/coding-agent/docs/settings.md:marcioazam
 packages/coding-agent/package.json:marcioazam
 packages/agent/package.json:marcioazam
 packages/ai/package.json:marcioazam
-packages/chord/package.json:marcioazam
 packages/codemode/package.json:marcioazam
-packages/durable/package.json:marcioazam
-packages/env/package.json:marcioazam
 packages/mcp/package.json:marcioazam
 packages/schema/package.json:marcioazam
 packages/telemetry/package.json:marcioazam
@@ -68,35 +65,22 @@ packages/coding-agent/resources/commands/ralph-loop.md:marcioazam
 packages/coding-agent/schemas/settings.schema.json:marcioazam
 packages/coding-agent/test/core/permissions/guard/decide-table.test.ts:/home/guard-test-user
 packages/coding-agent/test/core/lifecycle/local-env.test.ts:/home/(u|fulano|me2?|badlogic)/?
-packages/coding-agent/src/migrations.ts:github\.com/marcioazam/[Nn]ycode/blob/main/
 packages/ai/CHANGELOG.md:github\.com/marcioazam/[Nn]ycode
 # 2026-12-02 codebase-review epic (docs/audits/epic-revisao-codebase-2026-12-01): files it moved or edited. Every line
 # was already at the base commit except the last two entries (a `/home/i` regular expression literal in a new test, and
 # a moved path inside an existing link). Public GitHub handle in repository slugs and links, the upstream author's public
 # machine paths cited in docs, fake home paths of README examples and tests; verified benign, not personal data.
-apps/p2/docs/mcp-durable.md:`marcioazam/[Nn]ycode`
-apps/p3/docs/slices/06-locks.md:/home/badlogic/chord-notes/research/
 docs/MEMORY.md:`marcioazam/[Nn]ycode`
 docs/fork/2026-11-20-fork-do-pi.md:marcioazam/[Nn]ycode
 docs/harness/repo-harness-sota-2026-11-26.md:`/home/badlogic/\.\.\.`
 docs/harness/repo-harness-sota-2026-11-26.md:`marcioazam/[Nn]ycode`
-packages/chord/test/node/workers/workers.test.ts:secret token=sk-1 at /home/owner/private
 packages/codemode/README.md:github\.com/marcioazam/[Nn]ycode/tree/main/packages/
-packages/env/README.md:cwd: "/home/me/project"
 packages/tui/test/image/terminal-image.test.ts:file:///home/user/README\.md
 scripts/fork/post.sh:marcioazam/[Nn]ycode
-packages/env/test/ssh/ssh-fake-host.test.ts:rejects\.toThrow\(/home/i\)
 packages/coding-agent/docs/extensions.md:github\.com/marcioazam/[Nn]ycode/blob/main/packages/
 # Same epic, layouts of coding-agent examples and test/suite and docs that name the moved paths. Every line was already
 # at the base commit: upstream author's public machine paths, the public GitHub handle, Emscripten's virtual home
 # directory in the generated Doom build, and fake home paths of a regression test; verified benign.
-apps/p2/docs/p3-reviews/v2-review-astra.md:/home/badlogic/nycode-private/node_modules/
-apps/p3/docs/archive/coding-flow/index.html:marcioazam/[Nn]ycode on GitHub
-apps/p3/docs/archive/status-2026-11-13.md:/home/badlogic/chord-notes/research/
-apps/p3/docs/slices/01-base-and-sessions.md:/home/badlogic/chord-notes/research/
-apps/p3/docs/slices/04-admission.md:/home/badlogic/chord-notes/research/
-apps/p3/docs/slices/11-questions.md:/home/badlogic/chord-notes/research/
-apps/p3/docs/slices/26-release.md:/home/badlogic/chord-notes/research/
 packages/coding-agent/examples/extensions/overlays/doom-overlay/doom/build/doom.js:FS\.mkdir\("/home/web_user"\)
 packages/coding-agent/examples/extensions/prompts-and-resources/dynamic-resources/dynamic.json:raw\.githubusercontent\.com/marcioazam/[Nn]ycode/main/
 packages/coding-agent/test/suite/regressions/tools/find/6104-find-root-relativization.test.ts:"/home/user/
@@ -104,10 +88,8 @@ packages/coding-agent/test/suite/regressions/tools/find/6104-find-root-relativiz
 # the moved paths. Every hit line was already at the base commit, or is an existing link whose path part moved: the
 # public GitHub handle in repository slugs, release and schema URLs; the upstream author's public machine paths in
 # benchmark notes; fake home paths (`/home/u`, `/home/me`, `/home/fedora`) of tests. Verified benign, not personal data.
-apps/p3/docs/slices/07-models.md:/home/badlogic/chord-notes/research/
 packages/ai/README.md:url: "https://github\.com/marcioazam/[Nn]ycode"
 packages/ai/test/utils/identity.test.ts:"HTTP-Referer": "https://github\.com/marcioazam/[Nn]ycode"
-packages/chord/docs/benchmarks.md:/home/badlogic/nycode-[0-9a-z]{2}([^0-9a-z]|$)
 packages/coding-agent/docs/compaction.md:github\.com/marcioazam/[Nn]ycode(\)|/blob/main/packages/)
 packages/coding-agent/docs/message-types.md:github\.com/marcioazam/[Nn]ycode/blob/main/packages/
 packages/coding-agent/docs/session-format.md:github\.com/marcioazam/[Nn]ycode(\)|/blob/main/packages/)
@@ -126,12 +108,10 @@ packages/coding-agent/test/extensions/claude-skills/skill-tool-and-nested.test.t
 packages/coding-agent/test/core/audit-regressions/cli-bridge.test.ts:"/home/u[/"]
 packages/coding-agent/test/extensions/context-usage/context-view.test.ts:parseInfo\(text, "/home/u"\)
 packages/coding-agent/test/extensions/sheet-dialogs/info.test.ts:/home/u[/"]
-packages/coding-agent/test/entry-points/package-manager-cli/package-command-paths.test.ts:github\.com/(repos/)?marcioazam/[Nn]ycode/releases
 packages/coding-agent/test/fs/paths.test.ts:"/home/me[2/"]
 packages/coding-agent/test/core/agent-session/sdk/models/client-identity.test.ts:"HTTP-Referer": "https://github\.com/marcioazam/[Nn]ycode"
 packages/coding-agent/test/management-http/version-check.test.ts:(latest-release api of |api\.github\.com/repos/)marcioazam/[Nn]ycode
 packages/coding-agent/test/core/audit-regressions/security-and-io-hardening.test.ts:parseInfo\(renderedBeforeTurn1, "/home/u"\)
-packages/durable/README.md:github\.com/marcioazam/[Nn]ycode/blob/main/packages/durable/docs/spec\.md
 # Merge of origin/main ca986040f (#503) into the epic branch: the Kimi audit records came from main unchanged. Public
 # GitHub handle in pull request links and the repository slug; the name of the owner's notes vault with one note path
 # (no secret). Reported to the owner as a finding of main, not of this branch.
@@ -142,19 +122,6 @@ docs/audits/kimicode-vs-nycode/implementacao.md:Captura no IA-Brain: `Projects/n
 # hit line was already at the base commit in a file that moved or whose other lines changed: the upstream author's
 # public machine paths in design notes and walkthroughs, the public GitHub handle in links to this repository, fake
 # home paths of tests, and (a finding of main, reported to the owner) the vault name in one research record.
-apps/p3/docs/slices/01-base-and-sessions/walkthrough/book.md:PATH=/home/badlogic/node-v24\.4\.1-linux-x64/bin
-apps/p3/docs/slices/01-base-and-sessions/walkthrough/index.html:PATH=/home/badlogic/node-v24\.
-apps/p3/docs/slices/02-apply.md:/home/badlogic/chord-notes/research/
-apps/p3/docs/slices/03-transcript.md:/home/badlogic/chord-notes/research/
-apps/p3/docs/slices/05-people-and-apps.md:/home/badlogic/chord-notes/research/
-apps/p3/docs/slices/12-files.md:/home/badlogic/chord-notes/research/
-apps/p3/docs/slices/17-org.md:/home/badlogic/chord-notes/research/
-apps/p3/docs/slices/26-release/walkthrough/book.md:/home/badlogic/(nycode|node-v24\.4\.1-linux-x64/bin)
-apps/p3/docs/slices/26-release/walkthrough/index.html:/home/badlogic/(nycode|node-v24\.)
-packages/chord/docs/admission/design.md:/home/badlogic/chord-notes/research/
-packages/chord/docs/decisions.md:/home/badlogic/(nycode-telemetry|chord-root-move/report\.md|p2-port/chord-footguns\.md)
-packages/chord/docs/durable-observers/book.md:/home/badlogic/pi-observers
-packages/chord/docs/durable-observers/index.html:/home/badlogic/pi-observers
 packages/coding-agent/docs/custom-provider.md:github\.com/marcioazam/[Nn]ycode/tree/main/packages/ai/
 packages/coding-agent/docs/rpc-extension-ui.md:github\.com/marcioazam/[Nn]ycode/blob/main/packages/coding-agent/src/modes/rpc/
 packages/coding-agent/docs/tui.md:github\.com/marcioazam/[Nn]ycode/blob/main/packages/tui/src/index\.ts
@@ -176,43 +143,10 @@ packages/coding-agent/test/entry-points/package-manager-cli/update-binary.test.t
 .github/VULNERABILITY_REPORT.yml:marcio
 .github/workflows/publish.yml:marcio
 .nycode/prompts/cl.md:marcio
-.nycode/skills/p2-ui.md:/home/b
 .nycode/skills/release.md:marcio
 CODE_OF_CONDUCT.md:marcio
 SECURITY.md:marcio
 SUPPORT.md:marcio
-apps/p2/docs/handoff.md:/home/b
-apps/p2/docs/handoff.md:marcio
-apps/p2/docs/p2-notes.md:/home/b
-apps/p2/docs/research/chord-trace-history.md:/home/b
-apps/p2/test/p2/projects.test.ts:/home/m
-apps/p2/test/p2/sandboxes.test.ts:/home/a
-apps/p2/test/p2/tui-projects.test.ts:/home/m
-apps/p3/bench/terminals.ts:/home/b
-apps/p3/docs/archive/apps/web-ui-direction.html:marcio
-apps/p3/docs/archive/handoff.md:/home/b
-apps/p3/docs/archive/handoff.md:marcio
-apps/p3/docs/archive/layouts/mocks.html:/home/b
-apps/p3/docs/archive/layouts/mocks.html:marcio
-apps/p3/docs/decisions.md:/home/b
-apps/p3/docs/decisions.md:marcio
-apps/p3/docs/triagent.md:/home/n
-apps/p3/plugins/sessions/new-session.tsx:/home/m
-apps/p3/plugins/things/access.ts:/home/b
-apps/p4/docs/performance.md:/home/b
-apps/p4/docs/process.md:/home/b
-apps/p4/docs/target-api.md:/home/a
-apps/p4/docs/testing.md:/home/b
-apps/p4/docs/things-decisions.md:/home/b
-apps/p4/docs/tutorial/09-interfaces-machines.md:/home/a
-apps/p4/docs/tutorial/09-interfaces-machines.md:/home/l
-apps/p4/docs/tutorial/11-sessions.md:/home/a
-apps/p4/docs/tutorial/12-an-app.md:/home/a
-apps/p4/docs/tutorial/16-reference.md:/home/a
-apps/p4/docs/tutorial/16-reference.md:marcio
-apps/p4/plugins/environments/test/worker.test.ts:/home/l
-apps/p4/plugins/harness/test/contract.test.ts:/home/l
-apps/p4/plugins/sessions/messages.ts:/home/y
 bench/tests/sota/test_harbor_exec.py:/home/t
 bench/tests/sota/test_harbor_exec.py:/home/u
 docs/ADR.md:marcio
@@ -247,8 +181,6 @@ docs/harness/research/superpowers-2026-12-02-votos.md:/home/m
 docs/harness/research/superpowers-2026-12-02-votos.md:marcio
 docs/harness/research/superpowers-2026-12-02.md:IA-Brain
 packages/ai/src/utils/identity.ts:marcio
-packages/chord/docs/benchmarks.md:/home/b
-packages/chord/test/bench/surfaces/surfaces.ts:/home/u
 packages/coding-agent/README.md:marcio
 packages/coding-agent/docs/index.md:marcio
 packages/coding-agent/docs/json.md:marcio
@@ -281,7 +213,6 @@ docs/audits/epic-revisao-codebase-2026-12-01/06c-ai-f2-c.md:marcio
 docs/audits/epic-revisao-codebase-2026-12-01/merge-2026-12-04/M3-ai.md:marcio
 docs/audits/epic-revisao-codebase-2026-12-01/merge-2026-12-04/M6-coding-agent-test.md:marcio
 docs/audits/epic-revisao-codebase-2026-12-01/progresso.md:marcio
-packages/chord/test/node/workers/workers/rollout-exit-and-fixes.test.ts:/home/o
 packages/coding-agent/test/entry-points/package-manager-cli/package-commands-test-support.ts:marcio
 packages/coding-agent/test/entry-points/package-manager-cli/self-update.test.ts:marcio
 # EXT29 (2026-12-04): fake home `/home/u` and its sibling `/home/uu` in the til() path-boundary tests. Verified benign.

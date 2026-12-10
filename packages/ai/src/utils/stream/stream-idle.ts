@@ -1,7 +1,7 @@
 import type { ProviderEnv } from "../../types/request-options.ts";
 import { getProviderEnvValue } from "../provider-env.ts";
 
-export const DEFAULT_STREAM_IDLE_TIMEOUT_MS = 900_000;
+const DEFAULT_STREAM_IDLE_TIMEOUT_MS = 900_000;
 
 export class StreamIdleTimeoutError extends Error {
 	readonly timeoutMs: number;

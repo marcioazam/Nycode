@@ -9,6 +9,7 @@ import { type Component, Container, Markdown, Spacer, TuiAltScreen, visibleWidth
 import { copyToClipboard } from "../../../clipboard/clipboard.ts";
 import { getDebugLogPath } from "../../../config.ts";
 import { SessionImportFileNotFoundError } from "../../../core/agent-session/agent-session-runtime.ts";
+import { redactJsonValue } from "../../../core/bug-report/bug-report.ts";
 import type { UserBashEventResult } from "../../../core/extensions/index.ts";
 import type { AppKeybinding } from "../../../core/keybindings/keybindings.ts";
 import { computeCacheWaste } from "../../../core/prompt-cache/cache-stats.ts";
@@ -16,6 +17,8 @@ import { formatCacheWarmingStatus } from "../../../core/prompt-cache/cache-warme
 import { MissingSessionCwdError } from "../../../core/session/session-cwd.ts";
 import { getUsageCostBreakdown } from "../../../core/session/usage-totals.ts";
 import { getChangelogPath, normalizeChangelogLinks, parseChangelog } from "../../../self-update/changelog.ts";
+import { stripAnsi } from "../../../text/ansi.ts";
+import { redactSecretsText } from "../../../text/redact-secrets.ts";
 import { ArminComponent } from "../components/easter-eggs/armin.ts";
 import { EarendilAnnouncementComponent } from "../components/easter-eggs/earendil-announcement.ts";
 import { playArmin3d } from "../components/easter-eggs/easter-egg-3d.lazy.ts";
@@ -602,12 +605,17 @@ export const commandMethods = {
 			"=== All rendered lines with visible widths ===",
 			...allLines.map((line, idx) => {
 				const vw = visibleWidth(line);
-				const escaped = JSON.stringify(line);
+				// The dump leaves the screen: credentials the screen shows are redacted first. Highlighting can put escape codes
+				// between a key and its value, so a line whose plain text holds a secret is written as redacted plain text.
+				const plain = stripAnsi(line);
+				const redactedPlain = redactSecretsText(plain);
+				const escaped = JSON.stringify(redactedPlain === plain ? redactSecretsText(line) : redactedPlain);
 				return `[${idx}] (w=${vw}) ${escaped}`;
 			}),
 			"",
 			"=== Agent messages (JSONL) ===",
-			...this.session.messages.map((msg) => JSON.stringify(msg)),
+			// Redacted as /bug redacts session records: values of secret-named keys, and inline tokens in every string.
+			...this.session.messages.map((msg) => JSON.stringify(redactJsonValue(msg))),
 			"",
 		].join("\n");
 

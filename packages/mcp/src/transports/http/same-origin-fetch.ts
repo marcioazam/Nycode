@@ -1,7 +1,7 @@
 import type { McpFetch } from "./auth-provider.ts";
 import { discardBody } from "./response-body.ts";
 
-export const DEFAULT_MAX_REDIRECTS = 5;
+const DEFAULT_MAX_REDIRECTS = 5;
 
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
 

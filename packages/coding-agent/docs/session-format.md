@@ -20,13 +20,10 @@ Nycode also supports deleting sessions interactively from `/resume` (select a se
 
 ## Session Version
 
-Sessions have a version field in the header:
+Sessions have a version field in the header. Only the current version, 3, loads (tree structure through `id`/`parentId`, `custom` message role):
 
-- **Version 1**: Linear entry sequence (legacy, auto-migrated on load)
-- **Version 2**: Tree structure with `id`/`parentId` linking
-- **Version 3**: Renamed `hookMessage` role to `custom` (extensions unification)
-
-Existing sessions are automatically migrated to the current version (v3) when loaded.
+- **Below 3** (a header without `version` counts as version 1): refused with an error that names the version found. Nycode neither migrates nor rewrites these files.
+- **Above 3**: refused as written by a newer release.
 
 ## Source Files
 

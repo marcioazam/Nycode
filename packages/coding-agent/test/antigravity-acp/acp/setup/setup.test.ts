@@ -7,7 +7,6 @@ import {
 	readBundledRuntimeManifest,
 } from "../../../../src/extensions/antigravity-acp/acp/setup/runtime-manifest.ts";
 import {
-	adoptLegacyCurrentRelease,
 	ensureAntigravityAcpReady,
 	isExpectedRuntimeIdentity,
 	repairRuntimeExecutablePermissions,
@@ -103,38 +102,6 @@ describe("managed runtime process validation", () => {
 				"1.1.1",
 			),
 		).toBe(false);
-	});
-});
-
-describe("managed runtime migration", () => {
-	it("adopts a legacy install only when its signed hash and file sizes match", () => {
-		const root = temporaryDirectory();
-		const current = path.join(root, "current");
-		fs.mkdirSync(current);
-		fs.writeFileSync(path.join(current, "agy_acp_server.par"), "server", { mode: 0o755 });
-		fs.writeFileSync(path.join(current, "localharness_external"), "helper", { mode: 0o755 });
-		fs.writeFileSync(
-			path.join(current, "install-integrity.json"),
-			JSON.stringify({ version: "1.1.1", platform: "linux-x86_64", archiveSha256: "a".repeat(64) }),
-		);
-		adoptLegacyCurrentRelease(root, {
-			version: "1.1.1",
-			platform: "linux-x86_64",
-			archive: "https://dl.google.com/agy-extensions/releases/linux/test_1.1.1-linux.zip",
-			archiveSha256: "a".repeat(64),
-			archiveBytes: 20,
-			binaryName: "agy_acp_server.par",
-			binaryBytes: 6,
-			harnessName: "localharness_external",
-			harnessBytes: 6,
-			args: ["--uid="],
-		});
-		expect(JSON.parse(fs.readFileSync(path.join(current, "install-integrity.json"), "utf8"))).toMatchObject({
-			archiveBytes: 20,
-			binaryBytes: 6,
-			harnessBytes: 6,
-			binaryName: "agy_acp_server.par",
-		});
 	});
 });
 

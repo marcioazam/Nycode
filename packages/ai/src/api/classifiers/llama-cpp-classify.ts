@@ -7,7 +7,11 @@ import type {
 import type { JsonObject } from "../../types/json.ts";
 import type { ClassifierApi, ClassifierModel } from "../../types/model-types.ts";
 import type { ClassifierFunction, ClassifierOptions } from "../../types/request-options.ts";
-import { formatProviderError, normalizeProviderError } from "../../utils/errors/error-body.ts";
+import {
+	formatProviderError,
+	normalizeProviderError,
+	readBoundedErrorResponse,
+} from "../../utils/errors/error-body.ts";
 import { headersToRecord, providerHeadersToRecord } from "../../utils/http/headers.ts";
 import { getIdentityHeaders } from "../../utils/identity.ts";
 import { retryProviderRequest } from "../../utils/retry/provider-retry.ts";
@@ -258,7 +262,7 @@ async function post(request: RequestContext, path: string, body: unknown, observ
 				if (observe) {
 					await options?.onResponse?.({ status: next.status, headers: headersToRecord(next.headers) }, model);
 				}
-				if (!next.ok) throw httpError(LABEL, next, await next.text());
+				if (!next.ok) throw httpError(LABEL, next, await readBoundedErrorResponse(next, { signal }));
 				return (await next.json()) as unknown;
 			} catch (error) {
 				const timeout = timeoutFailure();

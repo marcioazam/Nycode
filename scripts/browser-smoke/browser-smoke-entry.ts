@@ -1,4 +1,3 @@
-import { createHost, memoryLinkPair } from "@nycode/chord";
 import { createAssistantMessageEventStream, validateToolArguments } from "@nycode/ai";
 import { complete, getModel, getProviders, streamSimple } from "@nycode/ai/compat";
 import { Agent, streamProxy } from "@nycode/agent-core";
@@ -26,6 +25,4 @@ console.log(
 	typeof stream.push,
 	agent.hasQueuedMessages(),
 	typeof streamProxy,
-	typeof createHost,
-	typeof memoryLinkPair,
 );

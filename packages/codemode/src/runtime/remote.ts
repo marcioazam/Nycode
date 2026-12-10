@@ -36,12 +36,13 @@
  * VM produces.
  *
  * Failure: if the RPC call rejects (the remote isolate crashed, hit its CPU limit, or was
- * redeployed) or returns without a terminal message, the execution fails with `kind: "sandbox"`.
+ * redeployed), returns without a terminal message, or sends a malformed `failure`, the execution
+ * fails with `kind: "sandbox"`.
  */
 
 import type { CodemodeWasmModule } from "../wasm.ts";
 import { CodemodeSandboxBase, errorMessage, isMemoryLimit, type VmChannel, type VmLauncher } from "./execution.ts";
-import { DEFAULT_INTERRUPT_BUDGET, inlineLauncher } from "./inline.ts";
+import { checkInterruptBudget, DEFAULT_INTERRUPT_BUDGET, inlineLauncher, isInterruptBudget } from "./inline.ts";
 import {
 	type HostToWorkerMessage,
 	isWorkerToHostMessage,
@@ -52,7 +53,10 @@ import type { CodemodeError, CodemodeSandboxBaseOptions } from "./sandbox-api.ts
 
 export interface CodemodeRemoteRequest {
 	data: VmStartData;
-	/** Requested interrupt budget. The remote may lower it, see {@link CodemodeServeOptions}. */
+	/**
+	 * Requested interrupt budget. The remote may lower it, and uses its own when this is not a positive safe integer;
+	 * see {@link CodemodeServeOptions}.
+	 */
 	interruptBudget?: number;
 }
 
@@ -63,7 +67,7 @@ export type CodemodeRemoteMessage = WorkerToHostMessage | { type: "failure"; err
  * The client's answer to an exchange: the result of the call the exchange carried, `null` when it
  * carried no call, or `stop` once the client no longer wants the execution.
  */
-export type CodemodeRemoteReply = HostToWorkerMessage | { type: "stop" } | null;
+type CodemodeRemoteReply = HostToWorkerMessage | { type: "stop" } | null;
 
 export type CodemodeRemoteExchange = (messages: CodemodeRemoteMessage[]) => Promise<CodemodeRemoteReply>;
 
@@ -81,7 +85,10 @@ export interface RemoteCodemodeSandboxOptions extends CodemodeSandboxBaseOptions
 	 * pick the instance here, for example `() => env.CODEMODE_SANDBOX.getByName(sessionId)`.
 	 */
 	remote: () => CodemodeRemote;
-	/** Interrupt budget requested from the remote. Default: the remote's default. */
+	/**
+	 * Interrupt budget requested from the remote, a positive safe integer; the sandbox throws for any
+	 * other number. Default: the remote's default.
+	 */
 	interruptBudget?: number;
 }
 
@@ -89,9 +96,41 @@ export interface RemoteCodemodeSandboxOptions extends CodemodeSandboxBaseOptions
 const FLUSH_ITEMS = 1_000;
 const FLUSH_CHARS = 1 << 20;
 
+/** Every `CodemodeError` kind. A `Record`, so the compiler asks for a kind added to the type. */
+const ERROR_KINDS: Record<CodemodeError["kind"], true> = { script: true, timeout: true, aborted: true, sandbox: true };
+
+/**
+ * The error of a remote's `failure` message, which crossed the RPC boundary as any value. A well-formed error passes
+ * with only its known fields. Anything else becomes a sandbox error: a missing error would end the execution as a
+ * success.
+ */
+function remoteFailure(error: unknown): CodemodeError {
+	if (typeof error === "object" && error !== null) {
+		const { kind, message, name, stack } = error as Record<string, unknown>;
+		if (
+			typeof kind === "string" &&
+			Object.hasOwn(ERROR_KINDS, kind) &&
+			typeof message === "string" &&
+			(name === undefined || typeof name === "string") &&
+			(stack === undefined || typeof stack === "string")
+		) {
+			return {
+				kind: kind as CodemodeError["kind"],
+				message,
+				...(name === undefined ? {} : { name }),
+				...(stack === undefined ? {} : { stack }),
+			};
+		}
+	}
+	return { kind: "sandbox", message: "Remote sandbox sent a malformed failure" };
+}
+
 export interface CodemodeServeOptions {
 	wasm: CodemodeWasmModule | Promise<CodemodeWasmModule>;
-	/** Upper bound for a request's interrupt budget, and the budget when a request names none. */
+	/**
+	 * Upper bound for a request's interrupt budget, and the budget when a request names none or one that is not a
+	 * positive safe integer.
+	 */
 	maxInterruptBudget?: number;
 	/** Upper bound for a request's VM memory, and the limit when a request names none. */
 	maxMemoryLimitBytes?: number;
@@ -108,7 +147,13 @@ export function serveCodemodeRemote(
 	options: CodemodeServeOptions,
 ): Promise<void> {
 	const maxBudget = options.maxInterruptBudget ?? DEFAULT_INTERRUPT_BUDGET;
-	const budget = Math.min(request.interruptBudget ?? maxBudget, maxBudget);
+	// A request names a budget only with a positive safe integer: 0, a negative number, NaN and 0.5 would interrupt the
+	// script at its first poll (see `isInterruptBudget`).
+	const requestedBudget = request.interruptBudget;
+	const budget =
+		requestedBudget !== undefined && isInterruptBudget(requestedBudget)
+			? Math.min(requestedBudget, maxBudget)
+			: maxBudget;
 	// A request names a limit only with a number QuickJS reads as given: 0, NaN and 0.5 would lift the remote's own,
 	// and a negative number or one past 32 bits would wrap around (see `isMemoryLimit`).
 	const requested = request.data.memoryLimitBytes;
@@ -221,7 +266,7 @@ function remoteLauncher(remote: () => CodemodeRemote, interruptBudget: number | 
 				for (const message of messages) {
 					if (typeof message === "object" && message !== null && message.type === "failure") {
 						settled = true;
-						events.failure(message.error);
+						events.failure(remoteFailure(message.error));
 						continue;
 					}
 					// Malformed messages still go to the host, which fails the execution as a broken bridge.
@@ -277,6 +322,6 @@ function remoteLauncher(remote: () => CodemodeRemote, interruptBudget: number | 
  */
 export class RemoteCodemodeSandbox extends CodemodeSandboxBase {
 	constructor(options: RemoteCodemodeSandboxOptions) {
-		super(options, remoteLauncher(options.remote, options.interruptBudget));
+		super(options, remoteLauncher(options.remote, checkInterruptBudget(options.interruptBudget)));
 	}
 }

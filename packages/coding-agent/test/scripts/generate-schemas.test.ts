@@ -122,10 +122,6 @@ describe("generated configuration schemas", () => {
 				theme: "dark",
 				cacheWarming: "idle",
 				extensionSetting: { enabled: true },
-				queueMode: "all",
-				websockets: true,
-				skills: { enableSkillCommands: true, customDirectories: ["./skills"] },
-				retry: { maxDelayMs: 1000 },
 			},
 			invalid: { cacheWarming: "always" },
 		},
@@ -197,7 +193,6 @@ describe("generated configuration schemas", () => {
 			// biome-ignore lint/suspicious/noTemplateCurlyInString: literal config value reference
 			{ command: "npx", args: ["-y", "server"], env: { KEY: "${KEY}" }, cwd: "./tools", timeout: 30 },
 			{ type: "stdio", command: "server", description: "Local tools", enabled: false },
-			{ command: "server", exposure: "codemode-deferred" },
 			{ url: "https://example.com/mcp", headers: { Authorization: "Bearer x" } },
 			{ type: "streamable-http", url: "https://example.com/mcp", auth: { provider: "anthropic" } },
 			{
@@ -223,6 +218,8 @@ describe("generated configuration schemas", () => {
 		// Entries both the runtime and the schema reject.
 		for (const entry of [
 			{ command: "server", exposure: "codemod" },
+			{ command: "server", exposure: "codemode-deferred" },
+			{ command: "server", toolExposure: { tool: "codemode-deferred" } },
 			{ command: "server", timeout: 0 },
 			{ command: "server", toolExposure: { tool: "everywhere" } },
 			{ command: "server", args: "-y server" },
@@ -345,17 +342,6 @@ describe("generated configuration schemas", () => {
 				codemode: { inlineBudget: 0 },
 			}),
 		).toBe(true);
-	});
-
-	it("describes legacy settings migrations accurately", () => {
-		const schema = JSON.parse(renderConfigSchemas().get("schemas/settings.schema.json") ?? "") as {
-			properties: {
-				queueMode: { description: string };
-				retry: { properties: { maxDelayMs: { description: string } } };
-			};
-		};
-		expect(schema.properties.retry.properties.maxDelayMs.description).toContain("provider.maxRetryDelayMs");
-		expect(schema.properties.queueMode.description).toBe("Legacy setting migrated to steeringMode.");
 	});
 
 	it("accepts custom compatibility settings and rejects malformed known fields", async () => {

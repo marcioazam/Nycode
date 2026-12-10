@@ -1,7 +1,9 @@
 import { visibleWidth } from "@nycode/tui";
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import { readStatusLineConfig } from "../../../src/extensions/status-line/config.ts";
+import statusLine from "../../../src/extensions/status-line/index.ts";
 import { liveRateLimits, normalizeHeaders, parseRateLimits } from "../../../src/extensions/status-line/rate-limits.ts";
 import { renderStatusRows, statusRows } from "../../../src/extensions/status-line/rows.ts";
 
@@ -90,5 +92,35 @@ describe("status-line hardening", () => {
 			),
 			{ numRuns: 100 },
 		);
+	});
+
+	// L16-06: a far resets_at gave setTimeout a delay above its 32-bit cap, which Node runs after 1 ms instead.
+	it("caps the rate-limit expiry timer at the largest delay setTimeout accepts", () => {
+		const handlers = new Map<string, Array<(event: unknown, ctx: unknown) => void>>();
+		const api = {
+			on: (name: string, handler: (event: unknown, ctx: unknown) => void) =>
+				handlers.set(name, [...(handlers.get(name) ?? []), handler]),
+			events: { on: () => () => {} },
+			getSettings: () => ({}),
+		};
+		const fire = (name: string, event: unknown, ctx: unknown): void => {
+			for (const handler of handlers.get(name) ?? []) handler(event, ctx);
+		};
+		statusLine(api as unknown as ExtensionAPI); // the fake carries only what the extension calls
+		const spy = vi.spyOn(globalThis, "setTimeout");
+		try {
+			const headers = {
+				"anthropic-ratelimit-unified-5h-utilization": "0.5",
+				"anthropic-ratelimit-unified-5h-reset": "9999999999999",
+			};
+			fire("after_provider_response", { status: 200, headers }, { model: undefined });
+
+			const delays = spy.mock.calls.map((call) => call[1] ?? 0);
+			expect(delays).toHaveLength(1);
+			expect(delays[0]).toBeLessThanOrEqual(2_147_483_647);
+		} finally {
+			spy.mockRestore();
+			fire("session_shutdown", {}, {});
+		}
 	});
 });

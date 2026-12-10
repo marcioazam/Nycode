@@ -213,4 +213,14 @@ describe("sanitizeErrorText", () => {
 		expect(performance.now() - start).toBeLessThan(LINEAR_BUDGET_MS);
 		expect(sanitized.startsWith("https://x.example/?token_0=%3Credacted%3E&token_1=%3Credacted%3E")).toBe(true);
 	});
+
+	it("stays linear on unterminated JSON secret fields", () => {
+		const plain = '"password":"'.repeat(100_000);
+		const escaped = '\\"password\\":\\"'.repeat(100_000);
+		// A plain key whose body is many escaped keys and ends in a lone backslash.
+		const mixed = `"password":"${'\\"password\\":\\"'.repeat(100_000)}\\`;
+		for (const hostile of [plain, escaped, mixed]) {
+			expect(elapsedMs(() => sanitizeErrorText(hostile, 1000))).toBeLessThan(LINEAR_BUDGET_MS);
+		}
+	});
 });

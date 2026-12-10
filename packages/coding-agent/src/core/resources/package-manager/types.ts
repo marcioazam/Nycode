@@ -186,8 +186,6 @@ export interface PackageManagerState {
 	settingsManager: SettingsManager;
 	builtinExtensions: string[];
 	optInBuiltinExtensions: Set<string>;
-	globalNpmRoot: string | undefined;
-	globalNpmRootCommandKey: string | undefined;
 	progressCallback: ProgressCallback | undefined;
 	commandOutput: PackageCommandOutput;
 }
@@ -199,8 +197,6 @@ export function createPackageManagerState(options: PackageManagerOptions): Packa
 		settingsManager: options.settingsManager,
 		builtinExtensions: options.builtinExtensions ?? [],
 		optInBuiltinExtensions: new Set(options.optInBuiltinExtensions),
-		globalNpmRoot: undefined,
-		globalNpmRootCommandKey: undefined,
 		progressCallback: undefined,
 		commandOutput: options.commandOutput ?? "inherit",
 	};
@@ -283,7 +279,7 @@ function resolveManagedPath(root: string, ...parts: string[]): string {
 }
 
 /** Resolve an npm package directory strictly inside `nodeModulesRoot` so crafted names cannot escape. */
-export function resolveManagedNpmPackagePath(nodeModulesRoot: string, packageName: string): string {
+function resolveManagedNpmPackagePath(nodeModulesRoot: string, packageName: string): string {
 	const resolvedRoot = resolve(nodeModulesRoot);
 	if (!packageName || isAbsolute(packageName)) {
 		throw new Error(`Refusing to use path outside package install root: ${packageName}`);

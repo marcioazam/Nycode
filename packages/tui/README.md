@@ -180,34 +180,29 @@ const handle = tui.showOverlay(component);
 // Values can be numbers (absolute) or percentage strings (e.g., "50%")
 const handle = tui.showOverlay(component, {
   // Sizing
-  width: 60,              // Fixed width in columns
-  width: "80%",           // Width as percentage of terminal
+  width: 60,              // Width in columns, or a percentage such as "80%"
   minWidth: 40,           // Minimum width floor
-  maxHeight: 20,          // Maximum height in rows
-  maxHeight: "50%",       // Maximum height as percentage of terminal
+  maxHeight: 20,          // Maximum height in rows, or a percentage such as "50%"
 
   // Anchor-based positioning (default: 'center')
   anchor: 'bottom-right', // Position relative to anchor point
   offsetX: 2,             // Horizontal offset from anchor
   offsetY: -1,            // Vertical offset from anchor
 
-  // Percentage-based positioning (alternative to anchor)
-  row: "25%",             // Vertical position (0%=top, 100%=bottom)
-  col: "50%",             // Horizontal position (0%=left, 100%=right)
-
-  // Absolute positioning (overrides anchor/percent)
+  // Explicit position (overrides anchor): rows and columns, or percentages such as
+  // row: "25%" (0%=top, 100%=bottom) and col: "50%" (0%=left, 100%=right)
   row: 5,                 // Exact row position
   col: 10,                // Exact column position
 
-  // Margin from terminal edges
-  margin: 2,              // All sides
-  margin: { top: 1, right: 2, bottom: 1, left: 2 },
+  // Margin from terminal edges: one number for all sides,
+  // or per side: { top: 1, right: 2, bottom: 1, left: 2 }
+  margin: 2,
 
   // Responsive visibility
-  visible: (termWidth, termHeight) => termWidth >= 100  // Hide on narrow terminals
+  visible: (termWidth, termHeight) => termWidth >= 100, // Hide on narrow terminals
 
   // Focus behavior
-  nonCapturing: true       // Don't auto-focus when shown
+  nonCapturing: true,     // Don't auto-focus when shown
 });
 
 // OverlayHandle methods
@@ -480,13 +475,13 @@ editor.getPaddingX();  // Get current padding
 - Multi-line editing with word wrap
 - Slash command autocomplete (type `/`)
 - File path autocomplete (press `Tab`)
-- Large paste handling (>10 lines creates `[paste #1 +50 lines]` marker)
+- Large paste handling (more than 10 lines or 1000 characters creates a `[paste #1 +50 lines]` or `[paste #1 1234 chars]` marker)
 - Horizontal lines above/below editor
 - Fake cursor rendering (hidden real cursor)
 
 **Key Bindings:**
 - `Enter` - Submit
-- `Shift+Enter`, `Ctrl+Enter`, or `Alt+Enter` - New line (terminal-dependent, Alt+Enter most reliable)
+- `Shift+Enter` or `Ctrl+J` - New line (`tui.input.newLine`); `ESC CR` (`Alt+Enter` in terminals without the Kitty keyboard protocol) also inserts one
 - `Tab` - Autocomplete
 - `Ctrl+K` - Delete to end of line
 - `Ctrl+U` - Delete to start of line
@@ -814,7 +809,6 @@ interface Terminal {
 
 **Built-in implementations:**
 - `ProcessTerminal` - Uses `process.stdin/stdout`
-- `VirtualTerminal` - For testing (uses `@xterm/headless`)
 
 ## Utilities
 
@@ -922,7 +916,7 @@ import chalk from "chalk";
 
 const styled = chalk.red("Hello") + " " + chalk.blue("World");
 const width = visibleWidth(styled); // 11 (not counting ANSI codes)
-const truncated = truncateToWidth(styled, 8); // Red "Hello" + " W..." with proper reset
+const truncated = truncateToWidth(styled, 8); // Red "Hello" + "..." with proper reset
 ```
 
 ### Caching
@@ -974,7 +968,7 @@ node test/manual/chat-simple.ts
 # Install dependencies (from monorepo root)
 npm install
 
-# Run type checking
+# Type check and lint (from monorepo root)
 npm run check
 
 # Run the demo
@@ -983,8 +977,16 @@ node test/manual/chat-simple.ts
 
 ### Debug logging
 
-Set `NYCODE_TUI_WRITE_LOG` to capture the raw ANSI stream written to stdout.
+Set `NYCODE_TUI_WRITE_LOG` to capture the raw ANSI stream written to stdout. An existing directory gets one
+`tui-<timestamp>-<pid>.log` file per process; any other value is used as the file path.
 
 ```bash
 NYCODE_TUI_WRITE_LOG=/tmp/tui-ansi.log node test/manual/chat-simple.ts
 ```
+
+When `TuiMainScreen` gets a log directory (its third constructor argument), two more variables write there:
+
+- `NYCODE_TUI_DEBUG=1` writes one `render-*.log` file per differential render, with the previous and new lines.
+- `NYCODE_TUI_DEBUG_REDRAW=1` appends the reason of each full redraw to `nycode-tui-debug.log`.
+
+These logs hold screen text. New log files are created with mode `0600` (owner read and write only).

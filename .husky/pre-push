@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+# Every local merge blocker but the test suite runs before a push. Its stdin is /dev/null: git's ref lines on stdin
+# belong to `git lfs pre-push`, which uploads the LFS objects (core.hooksPath=.husky/_ replaces git-lfs's own hook).
+bash "$(git rev-parse --show-toplevel)/scripts/harness/repo/verify-all.sh" pr </dev/null
+command -v git-lfs >/dev/null 2>&1 || {
+  echo >&2 "pre-push: git-lfs not found; this repository stores files in Git LFS (.gitattributes)."
+  exit 2
+}
+git lfs pre-push "$@"

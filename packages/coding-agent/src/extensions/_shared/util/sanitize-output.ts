@@ -1,16 +1,16 @@
 /**
- * Anti-injection sanitization for subagent handback outputs.
+ * Anti-injection sanitization for third-party text that reaches the model: subagent handbacks and command output.
  *
  * Neutralizes reserved harness XML delimiters and forged conversation role prefixes
- * in child output without deleting legitimate content, appends an explicit harness
- * warning when instruction-shaped patterns matched, and wraps the output in an
- * untrusted-data envelope (`<subagent_report ...>`).
+ * without deleting legitimate content, appends an explicit harness warning when
+ * instruction-shaped patterns matched, and wraps the text in an untrusted-data
+ * envelope (`<subagent_report ...>` for subagents, `<command_output ...>` for command output).
  */
 
 import { escapeXmlAttr } from "../../../text/xml-escape.ts";
 
 const RESERVED_TAG_RE =
-	/<(\/?)(system-reminder|available-deferred-tools|fast_mode_info|memory|command-message|subagent_report)(\b[^>]*)>/gi;
+	/<(\/?)(system-reminder|available-deferred-tools|fast_mode_info|memory|command-message|subagent_report|command_output)(\b[^>]*)>/gi;
 
 const FORGED_ROLE_RE = /^(Human|Assistant):/gm;
 
@@ -31,8 +31,8 @@ export interface SanitizedOutput {
 	matchedPatterns: string[];
 }
 
-/** Neutralize reserved harness XML tags and forged role headers in raw subagent text. */
-export function sanitizeSubagentText(raw: string): SanitizedOutput {
+/** Neutralize reserved harness XML tags and forged role headers in raw text; `source` names it in the warning. */
+export function neutralizeInstructionDelimiters(raw: string, source: string): SanitizedOutput {
 	const matched = new Set<string>();
 
 	let sanitized = raw.replace(RESERVED_TAG_RE, (_full, slash: string, tag: string, rest: string) => {
@@ -50,11 +50,25 @@ export function sanitizeSubagentText(raw: string): SanitizedOutput {
 		// Names escaped like the tags themselves: a raw `</subagent_report>` here would close the envelope.
 		// nosemgrep: javascript.audit.detect-replaceall-sanitization.detect-replaceall-sanitization -- not HTML: only stops a pattern name from closing the plain-text envelope tag
 		const named = matchedPatterns.map((pattern) => pattern.replaceAll("<", "&lt;")).join(", ");
-		const notice = `[harness: subagent output matched instruction-shaped pattern(s): ${named}]`;
+		const notice = `[harness: ${source} matched instruction-shaped pattern(s): ${named}]`;
 		sanitized = sanitized ? `${sanitized}\n${notice}` : notice;
 	}
 
 	return { text: sanitized, matchedPatterns };
+}
+
+/** Neutralize reserved harness XML tags and forged role headers in raw subagent text. */
+export function sanitizeSubagentText(raw: string): SanitizedOutput {
+	return neutralizeInstructionDelimiters(raw, "subagent output");
+}
+
+/**
+ * Command output (a run's log tail) as data: delimiters neutralized, inside
+ * `<command_output ... trust="untrusted-tool-data">`.
+ */
+export function fenceCommandOutput(raw: string, runId: string): string {
+	const neutralized = neutralizeInstructionDelimiters(raw, "command output").text;
+	return `<command_output run_id="${escapeXmlAttr(runId)}" trust="untrusted-tool-data">\n${neutralized}\n</command_output>`;
 }
 
 /**

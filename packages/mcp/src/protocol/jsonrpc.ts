@@ -27,13 +27,13 @@ export interface JsonRpcErrorObject {
 	data?: unknown;
 }
 
-export interface JsonRpcSuccessResponse {
+interface JsonRpcSuccessResponse {
 	jsonrpc: "2.0";
 	id: JsonRpcId;
 	result: unknown;
 }
 
-export interface JsonRpcErrorResponse {
+interface JsonRpcErrorResponse {
 	jsonrpc: "2.0";
 	id: JsonRpcId;
 	error: JsonRpcErrorObject;

@@ -1,4 +1,4 @@
-FROM node:24-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS builder
+FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS builder
 WORKDIR /work
 # Build against an ephemeral repository mount. Only outputs staged under
 # /opt/evaluator persist; node_modules and dist created in /repo are discarded.
@@ -18,7 +18,7 @@ RUN rm -rf \
     /opt/evaluator/install/node_modules/@nycode/coding-agent/docs \
     /opt/evaluator/install/node_modules/@nycode/coding-agent/examples
 
-FROM node:24-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS evaluator
+FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS evaluator
 COPY --from=builder /opt/evaluator/root /repo
 WORKDIR /repo/packages/evals
 # Vitest starts as root so it can load evaluator code. Before prompting the
@@ -33,7 +33,8 @@ RUN chmod -R go-rwx \
       /repo/packages/evals/vitest.evals.config.ts \
     && mkdir -p /run/nycode-eval-secrets \
     && chmod 0700 /run/nycode-eval-secrets
-ENTRYPOINT ["node", "--experimental-strip-types", "docker/entrypoint.ts"]
+# nosemgrep: dockerfile.security.missing-user-entrypoint.missing-user-entrypoint -- root on purpose: the harness drops to UID 65532 (see above)
+ENTRYPOINT ["node", "docker/entrypoint.ts"]
 
 FROM evaluator AS without_docs
 COPY --from=without-docs-install /opt/evaluator/install/node_modules /repo/node_modules

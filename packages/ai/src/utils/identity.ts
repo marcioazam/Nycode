@@ -8,7 +8,7 @@ import { NYCODE_AI_VERSION } from "./version.ts";
  * - `"short"`: `nycode`.
  * - `{ custom }`: the given value.
  */
-export type UserAgentMode = "short" | "detailed" | { custom: string };
+type UserAgentMode = "short" | "detailed" | { custom: string };
 
 /** Who requests are attributed to. `getAttributionHeaders()` maps the fields to each provider's headers. */
 export interface ClientAttribution {
@@ -20,7 +20,7 @@ export interface ClientAttribution {
 	categories?: string[];
 }
 
-/** Nycode's attribution, used by nycode-agent-core, nycode-durable, and the coding agent. */
+/** Nycode's attribution, used by nycode-agent-core and the coding agent. */
 export const NYCODE_ATTRIBUTION: ClientAttribution = {
 	name: "nycode",
 	url: "https://github.com/marcioazam/Nycode",

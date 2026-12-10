@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs pinned release binaries into ${TOOLS_BIN:-$HOME/.local/bin}, verifying a sha256
-# recorded here (GitHub release asset digests, 2026-11-13). Usage: install-tools.sh NAME...
+# recorded here (GitHub release asset digests, 2026-12-10). Usage: install-tools.sh NAME...
 # Names: actionlint gitleaks trufflehog osv-scanner shellcheck shfmt rg
 set -euo pipefail
 BIN=${TOOLS_BIN:-$HOME/.local/bin}
@@ -12,11 +12,11 @@ spec() {
   case $1 in
   actionlint) echo "1.7.12|$GH/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz|8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8|tgz|actionlint" ;;
   gitleaks) echo "8.30.1|$GH/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz|551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb|tgz|gitleaks" ;;
-  trufflehog) echo "3.99.9|$GH/trufflesecurity/trufflehog/releases/download/v3.99.9/trufflehog_3.99.9_linux_amd64.tar.gz|12050095c8063bf4d34f9f6cbce6ba9fa8d0deea9d503d0570364feba093658e|tgz|trufflehog" ;;
+  trufflehog) echo "3.100.1|$GH/trufflesecurity/trufflehog/releases/download/v3.100.1/trufflehog_3.100.1_linux_amd64.tar.gz|b2460688116f29ce33f1afe16d14fef3fa3db928e74ba55a6c9fed392c60ad69|tgz|trufflehog" ;;
   osv-scanner) echo "2.7.1|$GH/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64|fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8|raw|osv-scanner" ;;
   shellcheck) echo "0.11.0|$GH/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz|8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198|txz|shellcheck-v0.11.0/shellcheck" ;;
-  shfmt) echo "3.14.1|$GH/mvdan/sh/releases/download/v3.14.1/shfmt_v3.14.1_linux_amd64|76e77641faa025814b77f153b29796b8e6fa2fca03e0c76a691608b86c7ea7bf|raw|shfmt" ;;
-  rg) echo "15.2.0|$GH/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-unknown-linux-musl.tar.gz|33e15bcf1624b25cdd2a55813a47a2f95dbe126268203e76aa6a585d1e7b149c|tgz|ripgrep-15.2.0-x86_64-unknown-linux-musl/rg" ;;
+  shfmt) echo "3.15.0|$GH/mvdan/sh/releases/download/v3.15.0/shfmt_v3.15.0_linux_amd64|f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41|raw|shfmt" ;;
+  rg) echo "16.0.0|$GH/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz|54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0|tgz|ripgrep-16.0.0-x86_64-unknown-linux-musl/rg" ;;
   *) return 1 ;;
   esac
 }

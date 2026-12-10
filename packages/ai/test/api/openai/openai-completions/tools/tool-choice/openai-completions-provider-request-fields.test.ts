@@ -274,7 +274,7 @@ describe("openai-completions tool_choice", () => {
 describe("openai-completions tool_choice", () => {
 	// #12019
 	it("sends reasoning_effort for GitHub Copilot completions models with effort levels", async () => {
-		const model = getModel("github-copilot", "gemini-4-argon")!;
+		const model = getModel("github-copilot", "gemini-4-carbon")!;
 
 		expect((await captureSimpleParams(model, "low")).reasoning_effort).toBe("low");
 		expect((await captureSimpleParams(model, "high")).reasoning_effort).toBe("high");

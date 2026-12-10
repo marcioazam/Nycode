@@ -32,7 +32,7 @@ Cada decisão tem um identificador estável (D-nn) citado nos outros documentos.
 | D-20 | CodeQL | Workflow próprio (`javascript-typescript`, `python`, `actions`); desligar o "default setup" preso em `rust` | adotada | F3 |
 | D-21 | `bench-pr` em mudança não funcional | O verificador publica `success` com a descrição "não funcional, sem rodada" para PR que só toca UI, docs ou CI | adotada | F3 |
 | D-22 | Destino do repositório Nycode pré-migração | Arquivar (somente leitura) com aviso no README; não apagar | **aguarda o dono** | F12 |
-| D-23 | `apps/p2`, `apps/p3`, `apps/p2-mac` | Ficam como vieram; fora dos gates novos, como já estão fora do Biome da raiz | adotada | — |
+| D-23 | `apps/p2`, `apps/p3`, `apps/p2-mac` | Ficam como vieram; fora dos gates novos, como já estão fora do Biome da raiz | substituída pela [ADR-0042](../../ADR.md) (2026-12-08: `apps/`, chord, durable e env saíram do repositório e da imagem do upstream) | — |
 | D-24 | Cobertura | 80% por arquivo nos arquivos próprios, medida como cobertura do diff (regra atual do `run-static.sh`) | adotada | — |
 | D-25 | Momento de trocar a base 1.5.2 por 1.6.0 | Antes de migrar código: medir o harness Nycode por fora sobre o pi 1.6.0 (F3) para separar o efeito da base do efeito da migração | adotada | F3 |
 | D-26 | Braço `omp` do benchmark | Não migra (`bench/arms/omp` e os 3 arquivos `omp` de `evals/harbor`); decisão do dono de 2026-11-15 de comparar só Nycode pré-migração, Claude Code e pi puro | adotada | — |

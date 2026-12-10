@@ -11,7 +11,7 @@ export interface StackEntryOptions {
 	visible?: (viewport: LayoutViewport) => boolean;
 }
 
-export interface StackEntry extends StackEntryOptions {
+interface StackEntry extends StackEntryOptions {
 	component: Component;
 }
 
@@ -22,7 +22,7 @@ export interface StackOptions {
 	align?: "stretch" | "start" | "center" | "end";
 }
 
-// `in` on a typed union: StackChild is a public, untagged API (apps/p2, coding-agent pass bare components).
+// `in` on a typed union: StackChild is a public, untagged API (coding-agent passes bare components).
 function isStackEntry(child: StackChild): child is StackEntry {
 	return !("render" in child);
 }

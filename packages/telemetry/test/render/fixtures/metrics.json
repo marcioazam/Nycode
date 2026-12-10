@@ -1,0 +1,157 @@
+{
+	"resourceMetrics": [
+		{
+			"resource": {
+				"attributes": [
+					{
+						"key": "service.name",
+						"value": {
+							"stringValue": "nycode"
+						}
+					},
+					{
+						"key": "service.version",
+						"value": {
+							"stringValue": "1.2.3"
+						}
+					}
+				]
+			},
+			"scopeMetrics": [
+				{
+					"scope": {
+						"name": "nycode.diagnostics",
+						"version": "2.1.0"
+					},
+					"metrics": [
+						{
+							"name": "nycode.token.usage",
+							"description": "Tokens used",
+							"unit": "{token}",
+							"sum": {
+								"dataPoints": [
+									{
+										"attributes": [
+											{
+												"key": "token.type",
+												"value": {
+													"stringValue": "input"
+												}
+											}
+										],
+										"startTimeUnixNano": "1700000000000000000",
+										"timeUnixNano": "1700000005000000000",
+										"asInt": "350"
+									}
+								],
+								"aggregationTemporality": 2,
+								"isMonotonic": true
+							}
+						},
+						{
+							"name": "nycode.cost.usage",
+							"unit": "USD",
+							"sum": {
+								"dataPoints": [
+									{
+										"attributes": [],
+										"startTimeUnixNano": "1700000000000000000",
+										"timeUnixNano": "1700000000000000000",
+										"asDouble": 0.0045
+									}
+								],
+								"aggregationTemporality": 2,
+								"isMonotonic": true
+							}
+						},
+						{
+							"name": "nycode.active",
+							"sum": {
+								"dataPoints": [
+									{
+										"attributes": [],
+										"startTimeUnixNano": "1700000000000000000",
+										"timeUnixNano": "1700000000000000000",
+										"asInt": "-1"
+									}
+								],
+								"aggregationTemporality": 2,
+								"isMonotonic": false
+							}
+						},
+						{
+							"name": "nycode.zero",
+							"sum": {
+								"dataPoints": [
+									{
+										"attributes": [],
+										"startTimeUnixNano": "1700000000000000000",
+										"timeUnixNano": "1700000000000000000",
+										"asInt": "0"
+									}
+								],
+								"aggregationTemporality": 2,
+								"isMonotonic": false
+							}
+						},
+						{
+							"name": "nycode.tool.duration",
+							"unit": "s",
+							"histogram": {
+								"dataPoints": [
+									{
+										"attributes": [
+											{
+												"key": "tool.name",
+												"value": {
+													"stringValue": "bash"
+												}
+											}
+										],
+										"startTimeUnixNano": "1700000000000000000",
+										"timeUnixNano": "1700000005000000000",
+										"count": "3",
+										"sum": 0.45,
+										"min": 0.02,
+										"max": 0.3,
+										"explicitBounds": [
+											0.01,
+											0.05,
+											0.2
+										],
+										"bucketCounts": [
+											"0",
+											"1",
+											"1",
+											"1"
+										]
+									}
+								],
+								"aggregationTemporality": 2
+							}
+						},
+						{
+							"name": "nycode.empty",
+							"histogram": {
+								"dataPoints": [
+									{
+										"attributes": [],
+										"startTimeUnixNano": "1700000000000000000",
+										"timeUnixNano": "1700000000000000000",
+										"count": "0",
+										"sum": 0,
+										"explicitBounds": [],
+										"bucketCounts": [
+											"0"
+										]
+									}
+								],
+								"aggregationTemporality": 2
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}

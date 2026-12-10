@@ -520,7 +520,7 @@ const PROVIDER_BUSINESS_CODE_RETRYABLE: Readonly<Record<string, boolean>> = {
 
 /** Whether a gateway business code in the error makes it retryable: false on any deterministic code, true on a
  * transient one, undefined when no known code appears. */
-export function classifyProviderBusinessCode(errorMessage: string): boolean | undefined {
+function classifyProviderBusinessCode(errorMessage: string): boolean | undefined {
 	let sawRetryable = false;
 	for (const match of errorMessage.matchAll(BUSINESS_CODE_PATTERN)) {
 		const code = match[1];

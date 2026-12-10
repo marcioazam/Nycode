@@ -86,9 +86,6 @@ function forcedPluginStyle(styles: OutputStyle[]): OutputStyle | undefined {
  * replacement. Tracks Nycode's dist/core/prompts/system-prompt.js; a canary test pins it. */
 const CODING_BASE_MARKER =
 	"- Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.";
-/** The same line on hosts before upstream 1.5, which peerDependencies still admit. */
-const LEGACY_CODING_BASE_MARKER =
-	"- Always read Nycode .md files completely and follow links to related docs (e.g., tui.md for TUI API details)";
 
 function styleText(style: OutputStyle): string {
 	return `## Output Style: ${style.name}\n\n${style.body}`;
@@ -101,7 +98,7 @@ const DEFAULT_STYLE_NAME = "Default";
 export function applyStyle(systemPrompt: string, style: OutputStyle): string {
 	const styleSection = styleText(style);
 	if (!style.keepCodingInstructions) {
-		for (const marker of ["</docs>", CODING_BASE_MARKER, LEGACY_CODING_BASE_MARKER]) {
+		for (const marker of ["</docs>", CODING_BASE_MARKER]) {
 			const idx = systemPrompt.indexOf(marker);
 			if (idx !== -1) return `${styleSection}${systemPrompt.slice(idx + marker.length)}`;
 		}

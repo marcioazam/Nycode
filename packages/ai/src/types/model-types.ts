@@ -30,11 +30,11 @@ export type KnownApi =
 
 export type Api = KnownApi | (string & {});
 
-export type KnownImageApi = "openrouter-chat-images" | "openrouter-images" | "nycode-image";
+type KnownImageApi = "openrouter-chat-images" | "openrouter-images" | "nycode-image";
 
 export type ImageApi = KnownImageApi | (string & {});
 
-export type KnownClassifierApi =
+type KnownClassifierApi =
 	| "typesafe-system-one"
 	| "cloudflare-workers-ai-system-one"
 	| "llama-cpp-classify"
@@ -90,7 +90,7 @@ export type KnownProvider =
 export type ProviderId = KnownProvider | string;
 
 /** Fields shared by every catalog entry, regardless of what you can do with it. */
-export interface BaseModel<TApi extends string> {
+interface BaseModel<TApi extends string> {
 	id: string;
 	name: string;
 	api: TApi;

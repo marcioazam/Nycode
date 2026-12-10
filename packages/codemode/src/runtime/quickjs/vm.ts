@@ -243,8 +243,9 @@ export async function startVm(options: StartVmOptions): Promise<VmSession> {
 	const drain = () => {
 		let jobs = 0;
 		while (exports.qjs_is_job_pending()) {
-			// A job only fails for uncatchable errors, such as an interrupt.
-			if (exports.qjs_execute_pending_job() < 0) throw new Error("Promise job failed");
+			// A job only fails for uncatchable errors, such as an interrupt or running out of memory. Throw that error, as
+			// `executePendingJobs()` does, so the crash message names it.
+			if (exports.qjs_execute_pending_job() < 0) throw new JSException(vm.getException());
 			if (++jobs % JOBS_PER_POLL === 0 && options.shouldInterrupt()) throw new Error("Execution interrupted");
 		}
 		vm.callFunction(stalled, api).dispose();

@@ -1,9 +1,18 @@
+import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Container, Editor, getKeybindings, setKeybindings, stripTerminalSequences, TuiMainScreen } from "@nycode/tui";
 import * as fc from "fast-check";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { VirtualTerminal } from "../../../../tui/test/virtual-terminal.ts";
 import type { AgentSession } from "../../../src/core/agent-session/agent-session.ts";
-import { collectBugReportMetadata, redactJsonValue, redactUrl } from "../../../src/core/bug-report/bug-report.ts";
+import {
+	type BugReportBundle,
+	collectBugReportMetadata,
+	redactJsonValue,
+	redactUrl,
+	writeBugReportArchive,
+} from "../../../src/core/bug-report/bug-report.ts";
 import { KeybindingsManager } from "../../../src/core/keybindings/keybindings.ts";
 import type { ModelRuntime } from "../../../src/core/models/model-runtime.ts";
 import { ExtensionEditorComponent } from "../../../src/modes/interactive/components/extension-dialogs/extension-editor.ts";
@@ -249,5 +258,25 @@ describe("bug report metadata", () => {
 			}),
 			{ numRuns: 50 },
 		);
+	});
+});
+
+describe("bug report archive", () => {
+	// L10-06: the archive can hold the session transcript; it was written with the umask's mode.
+	it.skipIf(process.platform === "win32")("writes the zip owner-only", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "bug-report-zip-"));
+		const previousUmask = process.umask(0o022); // the modes below must not depend on the runner's umask
+		try {
+			const filePath = join(dir, "report.zip");
+			await writeBugReportArchive(
+				{ metadata: {}, diagnostics: {}, sessionJsonl: "{}\n" } as unknown as BugReportBundle,
+				filePath,
+			);
+
+			expect(statSync(filePath).mode & 0o777).toBe(0o600);
+		} finally {
+			process.umask(previousUmask);
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });

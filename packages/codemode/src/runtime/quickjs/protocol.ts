@@ -91,3 +91,67 @@ export function isWorkerToHostMessage(value: unknown): value is WorkerToHostMess
 export function isHostToWorkerMessage(value: unknown): value is HostToWorkerMessage {
 	return typeof value === "object" && value !== null && "type" in value && value.type === "result";
 }
+
+/** `value`'s fields, or `undefined` when it is not an object. */
+function fieldsOf(value: unknown): Record<string, unknown> | undefined {
+	return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : undefined;
+}
+
+/** A count or sequence number: a safe integer that is not negative. */
+function isCount(value: unknown): boolean {
+	return Number.isSafeInteger(value) && (value as number) >= 0;
+}
+
+function isOptionalString(value: unknown): boolean {
+	return value === undefined || typeof value === "string";
+}
+
+/** A `CodemodeOutputItem`, as `vm.ts` builds it. */
+function isOutputItem(value: unknown): boolean {
+	const item = fieldsOf(value);
+	if (item?.type === "text") {
+		return typeof item.text === "string" && (item.console === undefined || item.console === true);
+	}
+	return item?.type === "image" && typeof item.data === "string" && typeof item.mimeType === "string";
+}
+
+/**
+ * The first field of a message from the VM that its type does not allow, or `undefined` when there is none. The tag
+ * guard {@link isWorkerToHostMessage} checks only `type`, but the fields come from the prelude, which a script can
+ * subvert by patching built-ins, or from a remote over RPC. Extra fields are allowed.
+ */
+export function malformedField(value: unknown): string | undefined {
+	const message = fieldsOf(value);
+	if (message === undefined) return "type";
+	switch (message.type) {
+		case "call":
+			if (!isCount(message.id)) return "id";
+			if (message.target !== "tool" && message.target !== "global") return "target";
+			if (typeof message.name !== "string") return "name";
+			return isOptionalString(message.args) ? undefined : "args";
+		case "output":
+			return isOutputItem(message.item) ? undefined : "item";
+		case "done": {
+			if (message.ok === true) {
+				if (!isOptionalString(message.value)) return "value";
+				if (typeof message.writes !== "string") return "writes";
+			} else if (message.ok === false) {
+				if (typeof message.error !== "string") return "error";
+			} else {
+				return "ok";
+			}
+			if (message.during === undefined) return undefined;
+			const during = fieldsOf(message.during);
+			return during !== undefined && isCount(during.seq) && isCount(during.issued) ? undefined : "during";
+		}
+		case "crash":
+			return typeof message.message === "string" ? undefined : "message";
+		case "started":
+			return typeof message.fingerprint === "string" ? undefined : "fingerprint";
+		case "idle":
+			if (!isCount(message.seq)) return "seq";
+			return isCount(message.issued) ? undefined : "issued";
+		default:
+			return "type";
+	}
+}

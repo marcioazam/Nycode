@@ -39,6 +39,22 @@ import type { CodemodeSandboxBaseOptions } from "./sandbox-api.ts";
 
 export const DEFAULT_INTERRUPT_BUDGET = 100_000;
 
+/**
+ * Whether `value` is an interrupt budget that means what it says. 0, a negative number, NaN and 0.5 would interrupt the
+ * script at its first poll; Infinity, and numbers from 2 ** 53 on where the poll count stops growing, never run out.
+ */
+export function isInterruptBudget(value: number): boolean {
+	return Number.isSafeInteger(value) && value >= 1;
+}
+
+/** `value`, after checking that it is absent or a valid interrupt budget (see {@link isInterruptBudget}). */
+export function checkInterruptBudget(value: number | undefined): number | undefined {
+	if (value !== undefined && !isInterruptBudget(value)) {
+		throw new Error(`interruptBudget must be a positive safe integer, got ${value}`);
+	}
+	return value;
+}
+
 /** Allows recursion about 1,000 calls deep and trips well before a 1 MB host stack overflows. */
 const INLINE_MAX_STACK_SIZE = 256 * 1024;
 
@@ -50,7 +66,8 @@ export interface InlineCodemodeSandboxOptions extends CodemodeSandboxBaseOptions
 	wasm: CodemodeWasmModule | Promise<CodemodeWasmModule>;
 	/**
 	 * Interrupt polls an execution may use before it fails with `kind: "timeout"`. The only limit on
-	 * a script that computes without awaiting a tool. Default: {@link DEFAULT_INTERRUPT_BUDGET}.
+	 * a script that computes without awaiting a tool. A positive safe integer; the sandbox throws for
+	 * any other number. Default: {@link DEFAULT_INTERRUPT_BUDGET}.
 	 */
 	interruptBudget?: number;
 }
@@ -122,6 +139,6 @@ export function inlineLauncher(
  */
 export class InlineCodemodeSandbox extends CodemodeSandboxBase {
 	constructor(options: InlineCodemodeSandboxOptions) {
-		super(options, inlineLauncher(options.wasm, options.interruptBudget));
+		super(options, inlineLauncher(options.wasm, checkInterruptBudget(options.interruptBudget)));
 	}
 }

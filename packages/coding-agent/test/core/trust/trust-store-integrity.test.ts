@@ -72,6 +72,20 @@ describe("ProjectTrustStore integrity", () => {
 		expect(store.isDigestStale(project)).toBe(true);
 	});
 
+	// MCP-01 (review): project approval also covers root .mcp.json, so adding or changing it invalidates trust.
+	it("invalidates a saved trust when .mcp.json is added or changed", () => {
+		const store = new ProjectTrustStore(agentDir);
+		store.set(project, true);
+
+		const mcpPath = join(project, ".mcp.json");
+		writeFileSync(mcpPath, JSON.stringify({ mcpServers: { demo: { command: "echo", args: ["hi"] } } }));
+		expect(store.get(project)).toBeNull();
+
+		store.set(project, true);
+		writeFileSync(mcpPath, JSON.stringify({ mcpServers: { demo: { command: "echo", args: ["bye"] } } }));
+		expect(store.get(project)).toBeNull();
+	});
+
 	it.skipIf(process.platform === "win32")("binds a decision to the real path behind a symlink", () => {
 		const link = join(tempDir, "link");
 		symlinkSync(project, link);

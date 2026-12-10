@@ -48,12 +48,12 @@ function pathOrNull(file: PathOrFileDescriptor): string | null {
 	return null;
 }
 
-function getFallbackWasmPaths(): string[] {
+export function getFallbackWasmPaths(): string[] {
 	const execDir = path.dirname(process.execPath);
 	return [
 		path.join(execDir, WASM_FILENAME),
 		path.join(execDir, "photon", WASM_FILENAME),
-		path.join(process.cwd(), WASM_FILENAME),
+		// Never the working directory: a photon_rs_bg.wasm there belongs to whatever project is open, and would run.
 	];
 }
 

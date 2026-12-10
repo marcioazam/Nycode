@@ -4,7 +4,7 @@ model: inherit
 description: "Reviews a multi-file diff, branch, PR or commit for correctness and integration; flags where specialists are needed."
 maxTurns: 150
 tools: read, grep, find, tool_search, bash, lsp_diagnostics, lsp_hover, lsp_definition, lsp_references, lsp_symbols
-disallowedTools: edit, write
+disallowedTools: edit, write, mcp__*
 skills: ["pr-review"]
 ---
 

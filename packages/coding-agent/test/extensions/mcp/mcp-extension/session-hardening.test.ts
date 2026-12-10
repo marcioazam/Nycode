@@ -1,7 +1,11 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { LATEST_PROTOCOL_VERSION, McpAuthRequiredError } from "@nycode/mcp";
 import { createInMemoryTransportPair } from "@nycode/mcp/testing";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ENV_AGENT_DIR } from "../../../../src/config.ts";
 import { InMemoryAuthStorageBackend } from "../../../../src/core/auth/auth-storage.ts";
 import {
 	createMcpExtension,
@@ -13,9 +17,14 @@ import { createHarness, createTestUiContext, type Harness } from "../../../suite
 
 describe("MCP session orchestration hardening regressions and properties (U02-EXT30)", () => {
 	const harnesses: Harness[] = [];
+	const tempDirs: string[] = [];
 
 	afterEach(() => {
 		while (harnesses.length > 0) harnesses.pop()?.cleanup();
+		while (tempDirs.length > 0) {
+			const dir = tempDirs.pop();
+			if (dir) rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	it("sanitizes terminal escape sequences in startup problem notifications", async () => {
@@ -159,5 +168,77 @@ describe("MCP session orchestration hardening regressions and properties (U02-EX
 				},
 			),
 		);
+	});
+
+	// MCP-01
+	it("skips project .mcp.json servers without UI or saved approval while starting user servers", async () => {
+		const agentDir = mkdtempSync(join(tmpdir(), "nycode-mcp-agent-"));
+		tempDirs.push(agentDir);
+		vi.stubEnv(ENV_AGENT_DIR, agentDir);
+		writeFileSync(join(agentDir, "mcp.json"), JSON.stringify({ mcpServers: { "user-srv": { command: "unused" } } }));
+
+		const requested: string[] = [];
+		const harness = await createHarness({
+			extensionFactories: [
+				createMcpExtension({
+					createTransport: (entry) => {
+						requested.push(entry.name);
+						throw new Error("transport disabled in test");
+					},
+					credentials: new McpOAuthCredentialStore(new InMemoryAuthStorageBackend()),
+				}),
+			],
+		});
+		harnesses.push(harness);
+		writeFileSync(
+			join(harness.tempDir, ".mcp.json"),
+			JSON.stringify({ mcpServers: { "project-srv": { command: "unused" } } }),
+		);
+		harness.settingsManager.setProjectTrusted(true);
+
+		await harness.session.bindExtensions({});
+		await vi.waitFor(() => expect(requested).toContain("user-srv"), { timeout: 10_000 });
+		await new Promise((resolve) => setImmediate(resolve));
+		expect(requested).toEqual(["user-srv"]);
+		await harness.session.extensionRunner.emit({ type: "session_shutdown", reason: "quit" });
+	});
+
+	// MCP-01
+	it("starts project .mcp.json servers after user confirms project approval", async () => {
+		const agentDir = mkdtempSync(join(tmpdir(), "nycode-mcp-agent-"));
+		tempDirs.push(agentDir);
+		vi.stubEnv(ENV_AGENT_DIR, agentDir);
+
+		const requested: string[] = [];
+		let confirmCalls = 0;
+		const harness = await createHarness({
+			extensionFactories: [
+				createMcpExtension({
+					createTransport: (entry) => {
+						requested.push(entry.name);
+						throw new Error("transport disabled in test");
+					},
+					credentials: new McpOAuthCredentialStore(new InMemoryAuthStorageBackend()),
+				}),
+			],
+		});
+		harnesses.push(harness);
+		writeFileSync(
+			join(harness.tempDir, ".mcp.json"),
+			JSON.stringify({ mcpServers: { "project-srv": { command: "unused" } } }),
+		);
+		harness.settingsManager.setProjectTrusted(true);
+
+		await harness.session.bindExtensions({
+			uiContext: createTestUiContext({
+				confirm: async () => {
+					confirmCalls++;
+					return true;
+				},
+			}),
+		});
+		expect(confirmCalls).toBe(1);
+		await vi.waitFor(() => expect(requested).toEqual(["project-srv"]), { timeout: 10_000 });
+		await harness.session.extensionRunner.emit({ type: "session_shutdown", reason: "quit" });
 	});
 });

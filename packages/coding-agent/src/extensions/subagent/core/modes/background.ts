@@ -9,9 +9,10 @@ import type { SessionMailbox } from "../../../_shared/events/session-mailbox.ts"
 import { SUBAGENT_CHANNEL } from "../../../_shared/events/subagent-events.ts";
 import { runSubagentStartHooks } from "../../../_shared/events/subagent-hooks.ts";
 import { cliSettings } from "../../../_shared/settings/cli-settings.ts";
+import { traceparentEnv } from "../../../_shared/trace/trace-seams.ts";
 import { sanitizeSubagentOutput, sanitizeSubagentText } from "../../../_shared/util/sanitize-output.ts";
 import { announceExternalFinish, announceExternalStart } from "../../../todo/external.ts";
-import { childRunEnv, traceparentEnv, turnKillLimit } from "../../env/child-env.ts";
+import { childRunEnv, turnKillLimit } from "../../env/child-env.ts";
 import { activeBackgroundRuns, MAX_BACKGROUND_RUNS, startBackgroundRun } from "../../fleet/background.ts";
 import { activeAutoBatchSlots } from "../../fleet/detach.ts";
 import { laneCorrelation, laneOutcome, toolCallScope } from "../../fleet/tracker.ts";
@@ -19,7 +20,7 @@ import type { NotificationCoalescer } from "../../fork/coalescer.ts";
 import { type TreeLimits, watchRun } from "../../nesting/limits.ts";
 import { type AgentConfig, resolveModelAlias } from "../../registry/agents.ts";
 import { backgroundCompletionText } from "../../registry/registry-text.ts";
-import { resolveSpawn } from "../../routing/apply.ts";
+import { clampToSpawnLimits, resolveSpawn } from "../../routing/apply.ts";
 import { checkTypedText, withOutputContract } from "../../typed-output/index.ts";
 import {
 	agentHooksEnv,
@@ -157,7 +158,9 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 	const memorySection = agentMemoryPromptSection(agent, defaultCwd, projectApproved);
 	const routed = resolveSpawn(agent, params, task);
 	const args = agentInvocationArgs(
-		memorySection ? { ...routed.agent, tools: withMemoryTools(routed.agent.tools) } : routed.agent,
+		memorySection
+			? clampToSpawnLimits({ ...routed.agent, tools: withMemoryTools(routed.agent.tools) })
+			: routed.agent,
 		resolveModelAlias(routed.agent.modelAlias, availableModels),
 	);
 	args.push(...routed.args);

@@ -273,7 +273,7 @@ export class TextSelection {
 	}
 
 	private getClickCount(point: SelectionPoint, word: SelectionRange | undefined): number {
-		const now = Date.now();
+		const now = performance.now();
 		const previous = this.lastClick;
 		const count =
 			word &&

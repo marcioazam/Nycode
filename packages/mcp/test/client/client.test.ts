@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+	createMcpResultSchema,
 	DEFAULT_MAX_LIST_ITEMS,
 	JSON_RPC_ERROR_CODES,
 	LATEST_PROTOCOL_VERSION,
@@ -7,7 +8,9 @@ import {
 	McpClient,
 	McpError,
 	McpTimeoutError,
+	normalizeMcpInputSchema,
 } from "../../src/index.ts";
+import { isTool } from "../../src/server-result-validation.ts";
 
 import { createServer, type TestServer } from "./test-server.ts";
 
@@ -16,6 +19,39 @@ async function connect(): Promise<{ client: McpClient; server: TestServer }> {
 	const client = new McpClient({ name: "test-client", version: "2.0.0" });
 	await client.connect(clientTransport);
 	return { client, server };
+}
+
+/** Sends `notifications/progress` for `request` every `everyMs` until the returned function runs. */
+function sendProgress(server: TestServer, request: { params?: unknown }, everyMs: number): () => void {
+	const token = ((request.params as Record<string, unknown>)._meta as Record<string, unknown>).progressToken;
+	let progress = 0;
+	const ticker = setInterval(() => {
+		progress++;
+		void server.transport.send({
+			jsonrpc: "2.0",
+			method: "notifications/progress",
+			params: { progressToken: token, progress },
+		});
+	}, everyMs);
+	return () => clearInterval(ticker);
+}
+
+/** Records how `promise` settles, so a fake-timer test asserts on it without awaiting it. */
+function track(promise: Promise<unknown>): { settled: boolean; value: unknown } {
+	const state: { settled: boolean; value: unknown } = { settled: false, value: undefined };
+	const settle = (value: unknown) => {
+		state.settled = true;
+		state.value = value;
+	};
+	void promise.then(settle, settle);
+	return state;
+}
+
+/** `k` object layers around a string schema: `2k + 1` levels, one more as a property of a tool. */
+function nestSchema(k: number): Record<string, unknown> {
+	let schema: Record<string, unknown> = { type: "string" };
+	for (let layer = 0; layer < k; layer++) schema = { type: "object", properties: { a: schema } };
+	return schema;
 }
 
 afterEach(() => {
@@ -77,6 +113,37 @@ describe("McpClient", () => {
 				annotations: { readOnlyHint: true },
 			},
 		]);
+		await client.close();
+	});
+
+	it("rejects tools/list entries nested deeper than 128 levels without recursing", async () => {
+		const { client, server } = await connect();
+		const tool = (k: number) => ({ name: `deep_${k}`, inputSchema: nestSchema(k), outputSchema: nestSchema(k) });
+		server.setHandler("tools/list", () => ({ tools: [tool(100)] }));
+		await expect(client.listTools()).rejects.toMatchObject({
+			name: "McpError",
+			code: JSON_RPC_ERROR_CODES.invalidRequest,
+			message: 'MCP tool "deep_100" nests deeper than 128 levels',
+		});
+		// Far deeper than a recursive walk survives.
+		expect(() => isTool(tool(5_000))).toThrow(McpError);
+
+		// 63 layers: the tool nests exactly 128 levels, which the schema consumers still handle.
+		const edge = tool(63);
+		server.setHandler("tools/list", () => ({ tools: [edge] }));
+		expect(await client.listTools()).toEqual([edge]);
+		expect(() => normalizeMcpInputSchema(edge.inputSchema)).not.toThrow();
+		expect(() => createMcpResultSchema(edge.outputSchema)).not.toThrow();
+
+		// Arrays count like objects: 128 levels pass, 129 fail.
+		const nested = (levels: number, wrap: (inner: unknown) => unknown) => {
+			let value: unknown;
+			for (let level = 3; level <= levels; level++) value = wrap(value);
+			return { name: "nested", inputSchema: { type: "object", default: value } };
+		};
+		expect(isTool(nested(128, (inner) => [inner]))).toBe(true);
+		expect(() => isTool(nested(129, (inner) => [inner]))).toThrow(McpError);
+		expect(() => isTool(nested(129, (inner) => ({ a: inner })))).toThrow(McpError);
 		await client.close();
 	});
 
@@ -162,6 +229,112 @@ describe("McpClient", () => {
 		await client.close();
 	});
 
+	it("sends the caller's _meta entries, under the client's own progress token", async () => {
+		const { client, server } = await connect();
+		const seen: unknown[] = [];
+		server.setHandler("tools/call", (request) => {
+			seen.push((request.params as Record<string, unknown>)._meta);
+			return { content: [] };
+		});
+		const traceparent = "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01";
+		await client.callTool("a", {}, { meta: { traceparent } });
+		await client.callTool("b", {}, { meta: { traceparent, progressToken: "mine" }, onProgress: () => {} });
+		await client.callTool("c", {});
+		expect(seen).toEqual([{ traceparent }, { traceparent, progressToken: 3 }, undefined]);
+		await client.close();
+	});
+
+	it("caps the whole request even while progress keeps renewing the timeout", async () => {
+		vi.useFakeTimers();
+		const { client, server } = await connect();
+		server.setHandler("tools/call", (request) => {
+			sendProgress(server, request, 40);
+			return new Promise(() => {});
+		});
+		const call = track(client.callTool("busy", {}, { timeoutMs: 50, maxTotalTimeoutMs: 200, onProgress: () => {} }));
+		await vi.advanceTimersByTimeAsync(199);
+		expect(call.settled).toBe(false);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(call.value).toBeInstanceOf(McpTimeoutError);
+		expect((call.value as McpTimeoutError).timeoutMs).toBe(200);
+		expect(server.messages).toContainEqual({
+			jsonrpc: "2.0",
+			method: "notifications/cancelled",
+			params: { requestId: 2, reason: "Request timed out" },
+		});
+		vi.clearAllTimers();
+		await client.close();
+	});
+
+	it("caps progress at one hour by default, or at the request timeout when longer", async () => {
+		vi.useFakeTimers();
+		const { client, server } = await connect();
+		server.setHandler("tools/call", (request) => {
+			sendProgress(server, request, 1_000_000);
+			return new Promise(() => {});
+		});
+		for (const [timeoutMs, capMs] of [
+			[2_000_000, 3_600_000],
+			[7_200_000, 7_200_000],
+		] as const) {
+			const call = track(client.callTool("long", {}, { timeoutMs, onProgress: () => {} }));
+			await vi.advanceTimersByTimeAsync(capMs - 1);
+			expect(call.settled).toBe(false);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(call.value).toBeInstanceOf(McpTimeoutError);
+			expect((call.value as McpTimeoutError).timeoutMs).toBe(capMs);
+		}
+		vi.clearAllTimers();
+		await client.close();
+	});
+
+	it("arms no timer when timeoutMs is not positive and finite", async () => {
+		vi.useFakeTimers();
+		const { client, server } = await connect();
+		server.setHandler("tools/call", () => new Promise(() => {}));
+		for (const timeoutMs of [Number.POSITIVE_INFINITY, 0, -1]) {
+			const call = track(client.callTool("forever", {}, { timeoutMs }));
+			await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
+			expect(call.settled).toBe(false);
+		}
+		await client.close();
+	});
+
+	it("lets progress extend a request with no total cap when maxTotalTimeoutMs is not positive and finite", async () => {
+		vi.useFakeTimers();
+		const { client, server } = await connect();
+		let respond = () => {};
+		server.setHandler("tools/call", (request) => {
+			const stop = sendProgress(server, request, 40);
+			return new Promise((resolve) => {
+				respond = () => {
+					stop();
+					resolve({ content: [] });
+				};
+			});
+		});
+		for (const maxTotalTimeoutMs of [Number.POSITIVE_INFINITY, 0]) {
+			const call = track(client.callTool("long", {}, { timeoutMs: 50, maxTotalTimeoutMs, onProgress: () => {} }));
+			await vi.advanceTimersByTimeAsync(400);
+			expect(call.settled).toBe(false);
+			respond();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(call.value).toEqual({ content: [] });
+		}
+		await client.close();
+	});
+
+	it("reports the cap of a list page, not the list timeout, when the cap fires first", async () => {
+		vi.useFakeTimers();
+		const { client, server } = await connect();
+		server.setHandler("tools/list", () => new Promise(() => {}));
+		const listing = track(client.listTools({ timeoutMs: 500, maxTotalTimeoutMs: 20 }));
+		await vi.advanceTimersByTimeAsync(20);
+		expect(listing.value).toBeInstanceOf(McpTimeoutError);
+		expect((listing.value as McpTimeoutError).timeoutMs).toBe(20);
+		await client.close();
+	});
+
 	it("cancels aborted and timed-out requests", async () => {
 		const { client, server } = await connect();
 		server.setHandler("tools/call", () => new Promise(() => {}));
@@ -177,6 +350,14 @@ describe("McpClient", () => {
 		});
 
 		await expect(client.callTool("wait", {}, { timeoutMs: 5 })).rejects.toBeInstanceOf(McpTimeoutError);
+		await client.close();
+	});
+
+	// Node fires a timer above 2^31-1 ms after 1 ms, so such a timeout used to fail the request at once.
+	it("keeps waiting when the timeout exceeds the timer limit", async () => {
+		const { client, server } = await connect();
+		server.setHandler("tools/call", () => new Promise((resolve) => setTimeout(() => resolve({ content: [] }), 50)));
+		expect(await client.callTool("slow", {}, { timeoutMs: 3_000_000_000 })).toEqual({ content: [] });
 		await client.close();
 	});
 

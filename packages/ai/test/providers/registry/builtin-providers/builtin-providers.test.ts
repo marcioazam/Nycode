@@ -168,7 +168,6 @@ describe("builtin providers", () => {
 			["github-copilot", "gpt-6.1-terra"],
 			["github-copilot", "claude-opus-5.5"],
 			["github-copilot", "claude-opus-4.8"],
-			["github-copilot", "kimi-k3"],
 			// #12316
 			["github-copilot", "gpt-5.3-codex"],
 			["github-copilot", "mai-code-2-flash"],
@@ -242,7 +241,10 @@ describe("builtin providers", () => {
 				);
 			}
 		}
-		expect(models.getModel("github-copilot", "kimi-k3")?.compat).not.toHaveProperty("supportsMidConvoToolAdditions");
+		// github-copilot/kimi-k3 left the catalog on 2026-12-10; any Copilot model keeps the rule.
+		expect(models.getModel("github-copilot", "gpt-6.1-terra")?.compat).not.toHaveProperty(
+			"supportsMidConvoToolAdditions",
+		);
 		expect(models.getModel("openrouter", "openai/gpt-5.6-terra")?.compat).not.toHaveProperty(
 			"supportsMidConvoToolAdditions",
 		);

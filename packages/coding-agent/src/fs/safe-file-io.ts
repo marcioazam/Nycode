@@ -10,7 +10,7 @@ import * as fs from "node:fs";
 import * as fsPromises from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import { getAgentDir } from "../config.ts";
+import { getAgentDir, isBunBinary } from "../config.ts";
 
 /** Default wall-clock timeout for reading a POSIX named pipe (FIFO). */
 export const FIFO_READ_TIMEOUT_MS = 20_000;
@@ -30,7 +30,7 @@ function normalizePosix(p: string): string {
 /**
  * Resolve symlinks for `targetPath`, or for its nearest existing ancestor when the leaf does not exist yet.
  */
-function resolveNearestRealPath(targetPath: string): string {
+export function resolveNearestRealPath(targetPath: string): string {
 	const resolved = path.resolve(targetPath);
 	const tail: string[] = [];
 	let current = resolved;
@@ -176,6 +176,8 @@ export async function readFileWithFifoGuard(filePath: string, options?: ReadFile
 		// Absolute, so a FIFO named `--inspect` is never read by node as one of its own options.
 		const child = spawn(process.execPath, ["-e", FIFO_READER_SCRIPT, path.resolve(filePath)], {
 			stdio: ["ignore", "pipe", "pipe"],
+			// A Bun binary runs its own entrypoint, where `-e` means --extension, unless told to act as the Bun CLI.
+			...(isBunBinary ? { env: { ...process.env, BUN_BE_BUN: "1" } } : {}),
 		});
 
 		const chunks: Buffer[] = [];

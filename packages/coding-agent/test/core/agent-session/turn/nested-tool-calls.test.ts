@@ -188,6 +188,36 @@ describe("NestedToolCallRunner", () => {
 		expect(maxActive).toEqual({ sequential: 1, parallel: 3 });
 	});
 
+	// L2-06: a nested call to a `concurrency: "exclusive"` tool ran alongside the other nested calls.
+	it("serializes concurrent calls to exclusive tools and keeps shared ones parallel", async () => {
+		const marks: string[] = [];
+		let active = 0;
+		let maxShared = 0;
+		const makeTool = (concurrency: "exclusive" | "shared"): AgentTool => ({
+			name: concurrency,
+			label: concurrency,
+			description: concurrency,
+			parameters: Type.Object({}),
+			concurrency,
+			async execute(toolCallId) {
+				marks.push(`start ${toolCallId}`);
+				active++;
+				if (concurrency === "shared") maxShared = Math.max(maxShared, active);
+				await new Promise((resolve) => setTimeout(resolve, 5));
+				active--;
+				marks.push(`end ${toolCallId}`);
+				return { content: [], details: {} };
+			},
+		});
+		const { runner } = createRunner([makeTool("exclusive"), makeTool("shared")]);
+
+		await Promise.all([1, 2].map(() => runner.execute("call", "exclusive", {})));
+		await Promise.all([1, 2, 3].map(() => runner.execute("call", "shared", {})));
+
+		expect(marks.slice(0, 4)).toEqual(["start call/1", "end call/1", "start call/2", "end call/2"]);
+		expect(maxShared).toBe(3);
+	});
+
 	it("serializes concurrent sequential children below an exclusive parent without deadlocking reentrancy", async () => {
 		let active = 0;
 		let maxActive = 0;

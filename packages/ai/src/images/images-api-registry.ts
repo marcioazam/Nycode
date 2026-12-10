@@ -2,7 +2,7 @@ import type { AssistantImages, ImagesContext } from "../types/images-and-classif
 import type { ImageApi, ImageModel } from "../types/model-types.ts";
 import type { ImagesFunction, ImagesOptions } from "../types/request-options.ts";
 
-export type ImagesApiFunction = (
+type ImagesApiFunction = (
 	model: ImageModel<ImageApi>,
 	context: ImagesContext,
 	options?: ImagesOptions,

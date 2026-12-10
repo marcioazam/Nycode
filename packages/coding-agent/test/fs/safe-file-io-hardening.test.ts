@@ -1,15 +1,22 @@
 import type * as ChildProcess from "node:child_process";
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as Config from "../../src/config.ts";
 import { isCredentialFilePath, readFileWithFifoGuard } from "../../src/fs/safe-file-io.ts";
 
 vi.mock("node:child_process", async (importOriginal) => {
 	const actual = await importOriginal<typeof ChildProcess>();
 	return { ...actual, spawn: vi.fn(actual.spawn) };
 });
+
+// Every FIFO read in this file runs as in the Bun binary; Node ignores BUN_BE_BUN, so the reads stay real.
+vi.mock("../../src/config.ts", async (importOriginal) => ({
+	...(await importOriginal<typeof Config>()),
+	isBunBinary: true,
+}));
 
 const root = mkdtempSync(join(tmpdir(), "safe-file-io-hardening-"));
 const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
@@ -42,6 +49,29 @@ describe.skipIf(process.platform === "win32")("FIFO reader child", () => {
 		const pathArg = String(args[args.length - 1]);
 		expect(isAbsolute(pathArg)).toBe(true);
 		expect(pathArg).toBe(resolve(relativeName));
+	});
+
+	// L12-05: a Bun binary ran `process.execPath -e <script>` as nycode itself (`-e` is --extension), so it never
+	// read the FIFO. BUN_BE_BUN=1 makes it act as the Bun CLI.
+	it("asks a Bun binary to act as the Bun CLI, and the read still works under Node", async () => {
+		const fifo = join(root, "bun-pipe");
+		execFileSync("mkfifo", [fifo]);
+		// The writer blocks until the reader child opens the FIFO; the timeout kills it if none ever does.
+		const writer = new Promise<void>((done, fail) => {
+			execFile("sh", ["-c", 'printf fifo-data > "$1"', "sh", fifo], { timeout: 5000 }, (error) =>
+				error ? fail(error) : done(),
+			);
+		});
+
+		const data = await readFileWithFifoGuard(fifo, { fifoTimeoutMs: 5000 });
+		await writer;
+
+		expect(data.toString("utf-8")).toBe("fifo-data");
+		expect(spawn).toHaveBeenCalledWith(
+			process.execPath,
+			expect.any(Array),
+			expect.objectContaining({ env: expect.objectContaining({ BUN_BE_BUN: "1" }) }),
+		);
 	});
 });
 

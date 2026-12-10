@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import lockfile from "proper-lockfile";
 import { afterEach, describe, expect, it } from "vitest";
 import { SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
 import {
@@ -59,6 +60,44 @@ describe("settings file integrity", () => {
 		storage.withLock("global", () => '{"theme": "dark"}\n');
 
 		expect(fs.statSync(path.join(agentDir, "settings.json")).mode & 0o777).toBe(0o600);
+	});
+
+	// L3-06: the directory created for the owner-only global settings file got the umask's mode.
+	it.skipIf(process.platform === "win32")("creates a missing global settings directory owner-only", () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), "settings-integrity-"));
+		tempDirs.push(root);
+		const agentDir = path.join(root, "agent");
+		const storage = new FileSettingsStorage(path.join(root, "project"), agentDir);
+
+		const previousUmask = process.umask(0o022); // the modes below must not depend on the runner's umask
+		try {
+			storage.withLock("global", () => '{"theme": "dark"}\n');
+
+			expect(fs.statSync(agentDir).mode & 0o777).toBe(0o700);
+		} finally {
+			process.umask(previousUmask);
+		}
+	});
+
+	// L3-02: a lock held by another process made the load fail with ELOCKED, which was taken as a corrupt file: a backup
+	// was written, the settings came up empty and writes were refused for the whole session.
+	it("loads the global settings while another process holds their lock, without a corrupt backup", () => {
+		const root = fs.mkdtempSync(path.join(os.tmpdir(), "settings-locked-"));
+		tempDirs.push(root);
+		const agentDir = path.join(root, "agent");
+		fs.mkdirSync(agentDir);
+		const settingsPath = path.join(agentDir, "settings.json");
+		fs.writeFileSync(settingsPath, '{"theme": "dark"}');
+		const release = lockfile.lockSync(settingsPath, { realpath: false });
+		try {
+			const manager = SettingsManager.create(path.join(root, "project"), agentDir, { projectTrusted: false });
+
+			expect(manager.drainErrors()).toEqual([]);
+			expect(manager.getThemeSetting()).toBe("dark");
+			expect(fs.readdirSync(agentDir).filter((name) => name.includes(".corrupt-"))).toEqual([]);
+		} finally {
+			release();
+		}
 	});
 
 	// U01-SET-033: untrusted projects must not inject any dangerous keys into effective settings.

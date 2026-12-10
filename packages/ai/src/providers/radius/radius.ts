@@ -8,7 +8,7 @@ import type { ClassifierModel, ImageModel, Model } from "../../types/model-types
 import { isModelType } from "../../utils/model-operations.ts";
 import {
 	getRadiusAllModelsFromConfig,
-	getRadiusModels,
+	isSecureRadiusUrl,
 	loadRadiusGatewayConfig,
 	normalizeRadiusGatewayUrl,
 } from "./radius-config.ts";
@@ -49,6 +49,7 @@ export function radiusProvider(options: RadiusProviderOptions): Provider<"nycode
 				const restored = stored.models.filter(
 					(model): model is RadiusModel =>
 						model.provider === id &&
+						isSecureRadiusUrl(model.baseUrl) &&
 						(isModelType(model, "chat") || isModelType(model, "classifier") || isModelType(model, "image")),
 				);
 				if (
@@ -59,23 +60,6 @@ export function radiusProvider(options: RadiusProviderOptions): Provider<"nycode
 					}))
 				) {
 					return;
-				}
-			}
-
-			// Import catalogs cached by the pre-ModelsStore Radius implementation.
-			if (!stored && context.credential?.type === "oauth") {
-				const legacy = getRadiusModels(id, context.credential);
-				if (legacy.length > 0) {
-					if (
-						!(await context.publish({
-							persist: { models: legacy, checkedAt: Date.now() },
-							update: () => {
-								dynamicModels = legacy;
-							},
-						}))
-					) {
-						return;
-					}
 				}
 			}
 

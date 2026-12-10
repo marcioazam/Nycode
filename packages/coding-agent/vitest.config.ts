@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { configDefaults, defineConfig, mergeConfig } from "vitest/config";
-import baseConfig, { scrubAmbientTestProxyEnv, workspaceSourcePaths } from "../../vitest.base.ts";
+import baseConfig, { scrubAmbientTestProxyEnv, scrubTestSessionEnv, workspaceSourcePaths } from "../../vitest.base.ts";
 
 // `import ".../config.ts?as-bun-binary"` loads config.ts as a compiled Bun binary sees it: from a `$bunfs`
 // URL. Only an explicit query opts in; every normal import keeps the real file URL.
@@ -18,14 +18,7 @@ const asBunBinary = {
 // HOME and not NYCODE_CODING_AGENT_DIR, which would win over the fake homes many tests set up themselves.
 const testHome = mkdtempSync(join(tmpdir(), "nycode-vitest-home-"));
 process.on("exit", () => rmSync(testHome, { recursive: true, force: true }));
-// The workers inherit this environment, and ./test.sh already starts them from an empty one. A shell inside Nycode
-// exports its session's NYCODE_* (bypass, permission mode); provider keys put real providers in the model list and
-// once sent billed requests from unit tests. NYCODE_TEST_LIVE=1 keeps the keys for the live tests.
-for (const name of Object.keys(process.env)) {
-	const isSessionVar = name.startsWith("NYCODE_") && name !== "NYCODE_TEST_LIVE" && name !== "NYCODE_NO_LOCAL_LLM";
-	const isProviderKey = !process.env.NYCODE_TEST_LIVE && /_(API_KEY|AUTH_TOKEN|OAUTH_TOKEN)$/.test(name);
-	if (isSessionVar || isProviderKey) delete process.env[name];
-}
+scrubTestSessionEnv(process.env);
 scrubAmbientTestProxyEnv(process.env);
 
 export default mergeConfig(

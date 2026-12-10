@@ -23,8 +23,16 @@ export function isPositiveFiniteSeconds(value: unknown): value is number {
 	return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
 
+function redactOAuthPatterns(text: string): string {
+	return text
+		.replace(JSON_SECRET_FIELD_PATTERN, '$1"[REDACTED]"')
+		.replace(FORM_SECRET_FIELD_PATTERN, "$1[REDACTED]")
+		.replace(BEARER_TOKEN_PATTERN, "$1[REDACTED]");
+}
+
 function redactOAuthValue(value: unknown): unknown {
 	// Wire boundary: untrusted OAuth JSON payload.
+	if (typeof value === "string") return redactOAuthPatterns(value);
 	if (Array.isArray(value)) {
 		return value.map((item) => redactOAuthValue(item));
 	}
@@ -59,10 +67,7 @@ export function redactOAuthText(text: string): string {
 			// Fall through to pattern redaction when JSON is truncated or malformed.
 		}
 	}
-	return text
-		.replace(JSON_SECRET_FIELD_PATTERN, '$1"[REDACTED]"')
-		.replace(FORM_SECRET_FIELD_PATTERN, "$1[REDACTED]")
-		.replace(BEARER_TOKEN_PATTERN, "$1[REDACTED]");
+	return redactOAuthPatterns(text);
 }
 
 export interface ValidatedOAuthTokens {

@@ -1,15 +1,12 @@
 import { type AgentMessage, filterProviderReplayMessages } from "@nycode/agent-core";
 import {
 	type Api,
-	type AssistantMessage,
 	type Context,
 	getCurrentTools,
 	type ImageContent,
-	type Model,
 	type ModelsApiStreamOptions,
 	normalizeContext,
 } from "@nycode/ai";
-import type { ModelRegistry } from "../../models/model-registry.ts";
 import { convertToLlm } from "../../session/messages.ts";
 
 /** Whether `messages` begins with a persisted leading `system` transcript message whose prefix can be reused warm. */
@@ -56,15 +53,4 @@ export function buildWarmEphemeralRequest(input: BuildWarmEphemeralRequestOption
 		...(hasTools ? { toolChoice: "none" as const } : {}),
 	};
 	return { context, options };
-}
-
-export interface RunEphemeralTurnOptions extends BuildWarmEphemeralRequestOptions {
-	model: Model<Api>;
-	modelRegistry: Pick<ModelRegistry, "complete">;
-}
-
-/** Execute a one-shot ephemeral turn reusing the live session's warm prompt cache prefix. */
-export async function runEphemeralTurn(input: RunEphemeralTurnOptions): Promise<AssistantMessage> {
-	const { context, options } = buildWarmEphemeralRequest(input);
-	return input.modelRegistry.complete(input.model, context, options);
 }

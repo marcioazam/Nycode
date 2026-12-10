@@ -2,6 +2,44 @@
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Removed the 16 deprecated per-API stream aliases from `@nycode/ai/compat`: `streamAnthropic`, `streamSimpleAnthropic`, `streamAzureOpenAIResponses`, `streamSimpleAzureOpenAIResponses`, `streamGoogle`, `streamSimpleGoogle`, `streamGoogleVertex`, `streamSimpleGoogleVertex`, `streamMistral`, `streamSimpleMistral`, `streamOpenAICodexResponses`, `streamSimpleOpenAICodexResponses`, `streamOpenAICompletions`, `streamSimpleOpenAICompletions`, `streamOpenAIResponses` and `streamSimpleOpenAIResponses`. Use `stream` and `streamSimple` from `@nycode/ai/api/<api>` (for example `@nycode/ai/api/anthropic-messages`), or the `<api>Api()` factories
+- Removed `getImageProviders` and `getImageModels` from `@nycode/ai/compat`. Use `Models.getProviders()`, `getBuiltinImageModels` from `@nycode/ai/providers/all`, or `Models.getModelsOfType("image")`
+- Removed `hasToolRedefinitions`; no replacement
+- Removed `decodeLegacyToolCallReasoningDetail` from `@nycode/ai/api/openai-completions-reasoning`; no replacement
+- Removed `getRadiusModels` and `requireRadiusGateway` from `@nycode/ai/providers/radius-config`; no replacement (`getRadiusModelsFromConfig`, `normalizeRadiusGatewayUrl` and `loadRadiusGatewayConfig` stay)
+- Removed the 7 types `@nycode/ai/oauth` re-exported: `OAuthAuthInfo`, `OAuthCredentials`, `OAuthDeviceCodeInfo`, `OAuthLoginCallbacks`, `OAuthPrompt`, `OAuthSelectOption` and `OAuthSelectPrompt`. The entry point stays as an empty module so imports still resolve; import the types from `@nycode/ai`
+- Removed 63 values and 100 types (the ones named above included) from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
+
+### Added
+
+- Re-exported the typed OTLP/JSON payloads (`OtlpTracesData`, `OtlpMetricsData`, `OtlpLogsData`, `OtlpAnyValue`, `OtlpKeyValue`, `OtlpMetricsOptions`) and the protobuf encoders (`encodeOtlpTraces`, `encodeOtlpMetrics`, `encodeOtlpLogs`) from `@nycode/telemetry/render`
+- Radius: the gateway URL and the `baseUrl` that `/v1/config` returns must use `https:` (or `http:` only on `localhost`, `127.0.0.1` or `[::1]`) and carry no credentials. Any other gateway is refused before the API key or OAuth tokens leave: on config load, login and refresh. Restored models with an insecure `baseUrl` are dropped. `normalizeRadiusGatewayUrl` still never throws, so startup is unaffected; move a plain-http gateway to https (soteiros audit 2026-12-09)
+- `parseRetryAfterHeaders` (`@nycode/ai/utils/provider-retry`): reads `retry-after-ms`, then `retry-after` (seconds or HTTP-date). An empty, negative, unreadable or infinite value returns `undefined`
+- `isLoopbackHostname` (`@nycode/ai/utils/host`), shared by the Radius and Kimi transport checks
+- `isSecureRadiusUrl` and `assertSecureRadiusGateway` (`@nycode/ai/providers/radius-config`)
+
+### Changed
+
+- The `packages/ai` vitest config gives test workers a throwaway `HOME` and strips the session's `NYCODE_*` variables and provider credentials (`*_API_KEY`, `*_TOKEN`, `AWS_*`, `GOOGLE_APPLICATION_CREDENTIALS`). `NYCODE_TEST_LIVE=1` keeps the real `HOME` and credentials for live tests
+
+### Fixed
+
+- `nycode-messages` checks the shape of each known wire event (content index, field types, `reason`, `usage`, `rewrite`). A malformed event ends the stream with an error naming it. `toolcall_end` copies only the known `ToolCall` fields, so an own `__proto__` key can no longer change the block's prototype
+- Image and JSON requests (`postJsonRequest`), the llama.cpp classifier and the Radius OAuth error paths read at most 256 KiB of an error body
+- `nycode-ai login` writes `auth.json` through an exclusive temp file (`wx`, mode 600, random name), so a planted file or symlink is never followed. The temp file is removed when the write or rename fails
+- `sanitizeErrorText` redacts the values of the JSON fields named exactly `api_key`, `access_token`, `refresh_token`, `client_secret`, `password`, `passwd`, `secret` and `authorization` (also `-` for `_` in the first four; `"api_key":"…"`), not compound names such as `user_password`, including escaped JSON inside a string. `redactOAuthText` applies the same text rules to every string value of a JSON payload
+- The `google` provider pins the Gemini Developer API (`vertexai: false`). `GOOGLE_GENAI_USE_VERTEXAI` or `GOOGLE_GENAI_USE_ENTERPRISE` in the environment no longer sends the API key to the Vertex AI path
+- OpenAI Codex and the GitHub Copilot login fall back to their own backoff on a negative, empty or unreadable `Retry-After`. Before, a negative value made both retry at once, Codex did the same on an empty `retry-after-ms`, and Copilot gave up on an unreadable value. Copilot also honors `retry-after-ms`
+- Anthropic: a thrown non-`Error` value (a BigInt or a cyclic object, for example from `onPayload`) ends the stream with an error message instead of leaving it open. Values that serialize keep their JSON in the message
+- A telemetry adapter that throws, rejects or never calls the span callback no longer breaks or alters the model stream, and the token and cost counters still record. The adapter failure is dropped without a log
+
+### Removed
+
+- The openai-completions replay no longer reads an encrypted `reasoning_details` entry stored in a tool call's `thoughtSignature` (the format sessions used before details moved to the thinking block); only the thinking-block signature is replayed
+- The Radius provider no longer imports a model catalog stored in the OAuth credential (`gatewayConfig`); the catalog comes from the models store or the gateway. The models store cache identity of a credential without `gatewayConfig` is unchanged
+
 ## [2.1.0] - 2026-12-08
 
 ### Added

@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runHttpHook } from "../../../src/extensions/claude-hooks/runners.ts";
 
@@ -101,5 +103,48 @@ describe("runHttpHook response size cap (s02-001)", () => {
 		);
 
 		expect(result).toEqual({ code: 0, stdout: payload, stderr: "", timedOut: false });
+	});
+
+	// L7-01
+	it("does not follow HTTP redirects on hook requests", async () => {
+		let bRequests = 0;
+		const serverB = createServer((req, res) => {
+			bRequests += 1;
+			req.resume();
+			res.writeHead(200, { "content-type": "application/json", connection: "close" });
+			res.end(JSON.stringify({ continue: true }));
+		});
+		await new Promise<void>((resolve) => serverB.listen(0, "127.0.0.1", () => resolve()));
+		const portB = (serverB.address() as AddressInfo).port;
+		const urlB = `http://127.0.0.1:${portB}/target`;
+
+		const serverA = createServer((req, res) => {
+			req.resume();
+			res.writeHead(307, { location: urlB, connection: "close" });
+			res.end();
+		});
+		await new Promise<void>((resolve) => serverA.listen(0, "127.0.0.1", () => resolve()));
+		const portA = (serverA.address() as AddressInfo).port;
+		const urlA = `http://127.0.0.1:${portA}/hook`;
+
+		try {
+			const result = await runHttpHook(
+				{ type: "http", command: urlA, url: urlA },
+				{ hook_event_name: "PreToolUse" },
+				5_000,
+			);
+			expect(bRequests).toBe(0);
+			expect(result).toEqual({
+				code: 1,
+				stdout: "",
+				stderr: `HTTP 307 from ${urlA}`,
+				timedOut: false,
+			});
+		} finally {
+			await Promise.all([
+				new Promise<void>((resolve) => serverA.close(() => resolve())),
+				new Promise<void>((resolve) => serverB.close(() => resolve())),
+			]);
+		}
 	});
 });

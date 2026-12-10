@@ -27,7 +27,7 @@ tarefa (Gloaguen et al., arXiv:2602.11988 v3, 2026-09-29).
 | `bench/` | benchmarks; `RUNBOOK.md` diz como rodar e quais referências já existem |
 | `fork/` | relação com o upstream e sincronizações |
 | `audits/`, `perf/` | auditorias e medições pontuais |
-| `ci-local.md` | gates locais quando o CI remoto não roda |
+| `ci-local.md` | verificação local (`verify-all.sh fast\|check\|pr\|full`) e gates quando o CI remoto não roda |
 | `claude-code-compat.md` | compatibilidade com o formato do Claude Code |
 
 ## Mapa do repositório
@@ -42,15 +42,9 @@ Pacotes (`packages/`, workspace npm, `@nycode/*`):
 | `tui` | biblioteca de interface de terminal com renderização diferencial |
 | `mcp` | cliente Model Context Protocol |
 | `codemode` | execução JavaScript em sandbox que só chama ferramentas injetadas |
-| `chord` | runtime de objetos entre processos (Chord v2, em fatias: `chord/docs/slices.md`) |
-| `durable` | runtime durável de conversas, tarefas e documentos |
-| `env` | ambientes remotos de execução do Durable (daemon via SSH) |
 | `schema` | validação JSON Schema sem `eval` |
 | `telemetry` | contratos de telemetria neutros de fornecedor |
 | `evals` | avaliações |
-
-Apps (`apps/`, fora do `npm run check` e do `./test.sh` da raiz): `p2` (protótipo experimental), `p2-mac` (cliente
-macOS do p2), `p3` (Nycode Roam: um Nycode por pessoa; comece por `apps/p3/docs/README.md`).
 
 Ferramentas: `scripts/ci/` (gates, `run-static.sh`, lint de estrutura), `scripts/harness/` (gates de UI, utilitários
 do harness, `repo/` com os hooks do repositório), `bench/` (suítes de benchmark).
@@ -67,5 +61,6 @@ Vale só para quem desenvolve neste checkout; carrega depois que o projeto é ma
 | extensões | `.nycode/extensions/` |
 | rules | `.nycode/rules/` (lidas pelo ponteiro do `AGENTS.md`) |
 | guarda de git | `scripts/harness/repo/git_guard.py`, rodado como hook PreToolUse pelas settings do usuário (ADR-0021) |
+| hooks git | `.husky/pre-commit` e `.husky/pre-push`, que chamam `scripts/harness/repo/verify-all.sh` (ADR-0049) |
 
 Desenho e evidência: `harness/repo-harness-sota-2026-11-26.md`.

@@ -4,7 +4,7 @@ model: sonnet
 description: "Reviews a whole plan execution against diff and gate output; ends with PLAN_REVIEW verdict. Use after an approved plan runs."
 maxTurns: 150
 tools: read, grep, find, tool_search, bash, lsp_diagnostics, lsp_hover, lsp_definition, lsp_references, lsp_symbols
-disallowedTools: edit, write
+disallowedTools: edit, write, mcp__*
 ---
 
 Read ${NYCODE_RESOURCES}/rules/ref/agent-contract.md in full with `read` in your first tool batch.

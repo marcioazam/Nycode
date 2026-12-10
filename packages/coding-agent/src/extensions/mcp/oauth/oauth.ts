@@ -53,13 +53,9 @@ function serializeStates(states: StoredStates): string {
 	return `${JSON.stringify(states, null, 2)}\n`;
 }
 
-/**
- * Keys of a server's state: by name and URL, so servers sharing a URL keep separate accounts, and the
- * legacy key by URL alone, written by older versions.
- */
-function storeKeys(name: string, serverUrl: string): { key: string; legacyKey: string } {
-	const legacyKey = String(new URL(serverUrl));
-	return { key: `${mcpNamespace(name)}|${legacyKey}`, legacyKey };
+/** Key of a server's state: by name and URL, so servers sharing a URL keep separate accounts. */
+function storeKey(name: string, serverUrl: string): string {
+	return `${mcpNamespace(name)}|${String(new URL(serverUrl))}`;
 }
 
 /** `mcp-auth.json` in the agent directory, encrypted at rest when NYCODE_MCP_AUTH_KEY is set. */
@@ -81,19 +77,9 @@ export class McpOAuthCredentialStore {
 	}
 
 	forServer(name: string, serverUrl: string): McpOAuthServerStore {
-		const { key, legacyKey } = storeKeys(name, serverUrl);
+		const key = storeKey(name, serverUrl);
 		return {
-			// The first server to load legacy state takes it over; others with the same URL sign in again.
-			load: () =>
-				this.backend.withLock((current) => {
-					const states = parseStates(current);
-					const existing = states[key];
-					const legacy = states[legacyKey];
-					if (existing || !legacy) return { result: existing };
-					states[key] = legacy;
-					delete states[legacyKey];
-					return { result: legacy, next: serializeStates(states) };
-				}),
+			load: () => this.backend.withLock((current) => ({ result: parseStates(current)[key] })),
 			save: (state) =>
 				this.write((states) => {
 					states[key] = state;
@@ -137,21 +123,19 @@ export class McpOAuthCredentialStore {
 		}
 	}
 
-	/** The stored tokens of a server, for noticing sign-ins done by another process. Does not take over legacy state. */
+	/** The stored tokens of a server, for noticing sign-ins done by another process. */
 	tokens(name: string, serverUrl: string): McpOAuthState["tokens"] {
-		const { key, legacyKey } = storeKeys(name, serverUrl);
-		const states = this.backend.withLock((current) => ({ result: parseStates(current) }));
-		return (states[key] ?? states[legacyKey])?.tokens;
+		const key = storeKey(name, serverUrl);
+		return this.backend.withLock((current) => ({ result: parseStates(current)[key]?.tokens }));
 	}
 
-	/** Returns whether credentials were stored for the server. Removes legacy state the server would take over. */
+	/** Returns whether credentials were stored for the server. */
 	remove(name: string, serverUrl: string): boolean {
-		const { key, legacyKey } = storeKeys(name, serverUrl);
+		const key = storeKey(name, serverUrl);
 		return this.backend.withLock((current) => {
 			const states = parseStates(current);
-			const stored = Object.hasOwn(states, key) ? key : Object.hasOwn(states, legacyKey) ? legacyKey : undefined;
-			if (!stored) return { result: false };
-			delete states[stored];
+			if (!Object.hasOwn(states, key)) return { result: false };
+			delete states[key];
 			return { result: true, next: serializeStates(states) };
 		});
 	}

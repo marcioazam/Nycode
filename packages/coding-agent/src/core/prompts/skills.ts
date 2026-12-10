@@ -22,7 +22,7 @@ const BIDI_OR_ZW_RE = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
 const MAX_SKILL_SCAN_DEPTH = 8;
 const SKIPPED_SKILL_DIRS = new Set(["node_modules", "dist", "build", ".venv", "__pycache__", "target"]);
 
-export interface SkillFrontmatter {
+interface SkillFrontmatter {
 	name?: string;
 	description?: string;
 	"disable-model-invocation"?: boolean | string | number;

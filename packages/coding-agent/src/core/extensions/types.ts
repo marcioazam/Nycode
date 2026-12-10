@@ -1,12 +1,12 @@
 // The extension API's types, defined in ./types/**. This module stays their one import path (ADR-0025): about 900
 // importers, most of them upstream-derived files, and the public path through ./index.ts and src/index.ts.
 
-export type { AgentToolResult, AgentToolUpdateCallback, ToolExecutionMode } from "@nycode/agent-core";
+export type { AgentToolResult, ToolExecutionMode } from "@nycode/agent-core";
 export type { ExecOptions, ExecResult } from "../exec/exec.ts";
-export type { AppKeybinding, KeybindingsManager } from "../keybindings/keybindings.ts";
+export type { KeybindingsManager } from "../keybindings/keybindings.ts";
 export type { CacheWarmingDecisionEvent, CacheWarmingDecisionEventResult } from "../prompt-cache/cache-warmer.ts";
 export type { BuildSystemPromptOptions, NormalizedBuildSystemPromptOptions } from "../prompts/system-prompt.ts";
-export type { ExtensionAPI, ExtensionHandler } from "./types/api.ts";
+export type { ExtensionAPI } from "./types/api.ts";
 export type {
 	CompactOptions,
 	ContextUsage,
@@ -18,12 +18,8 @@ export type {
 	ReplacedSessionContext,
 } from "./types/context.ts";
 export type {
-	AfterProviderResponseEvent,
 	AgentActivityOutcome,
 	AgentBeforeSettleEvent,
-	AgentEndEvent,
-	AgentSettledEvent,
-	AgentStartEvent,
 	BeforeAgentStartCustomEvent,
 	BeforeAgentStartEvent,
 	BeforeAgentStartUserEvent,
@@ -31,13 +27,8 @@ export type {
 	BeforeProviderRequestEvent,
 	BoundaryContextPreview,
 	BoundaryResult,
-	BoundaryState,
-	CompactionEntryDraft,
-	ContextEditEntryDraft,
 	ContextEvent,
 	ContextWithSystemEvent,
-	CustomEntryDraft,
-	CustomMessageEntryDraft,
 	InputEvent,
 	InputEventResult,
 	InputSource,
@@ -45,25 +36,17 @@ export type {
 	MessageStartEvent,
 	MessageUpdateEvent,
 	ModelFallbackEvent,
-	ModelSelectEvent,
-	ModelSelectSource,
-	ProviderStreamEvent,
 	SessionBoundaryDraft,
-	ThinkingLevelSelectEvent,
 	ToolExecutionEndEvent,
 	ToolExecutionStartEvent,
 	ToolExecutionUpdateEvent,
 	TurnEndEvent,
 	TurnStartEvent,
-	UIPromptEndEvent,
 	UIPromptKind,
-	UIPromptStartEvent,
 	UserBashEvent,
 } from "./types/events/agent.ts";
 export type {
-	AgentBeforeSettleEventResult,
 	BeforeAgentStartEventResult,
-	BeforeProviderRequestEventResult,
 	ContextEventResult,
 	MessageEndEventResult,
 	SessionBeforeCompactResult,
@@ -72,16 +55,12 @@ export type {
 	SessionBeforeTreeResult,
 	ToolCallEventResult,
 	ToolResultEventResult,
-	TurnEndEventResult,
 	UserBashEventResult,
 } from "./types/events/results.ts";
 export type {
-	McpServersChangeEvent,
 	ProjectTrustContext,
 	ProjectTrustEvent,
-	ProjectTrustEventDecision,
 	ProjectTrustEventResult,
-	ProjectTrustHandler,
 	ResourcesDiscoverEvent,
 	ResourcesDiscoverResult,
 	SessionBeforeCompactEvent,
@@ -91,33 +70,15 @@ export type {
 	SessionCompactEvent,
 	SessionCompactFailedEvent,
 	SessionEvent,
-	SessionInfoChangedEvent,
 	SessionShutdownEvent,
 	SessionStartEvent,
-	SessionTreeEvent,
 	TreePreparation,
 } from "./types/events/session.ts";
 export {
-	type BashToolCallEvent,
-	type CustomToolCallEvent,
-	type EditToolCallEvent,
-	type FindToolCallEvent,
-	type GrepToolCallEvent,
 	isBashToolResult,
-	isEditToolResult,
-	isFindToolResult,
-	isGrepToolResult,
-	isLsToolResult,
-	isPowerShellToolResult,
-	isReadToolResult,
 	isToolCallEventType,
-	isWriteToolResult,
-	type LsToolCallEvent,
-	type PowerShellToolCallEvent,
-	type ReadToolCallEvent,
 	type ToolCallEvent,
 	type ToolResultEvent,
-	type WriteToolCallEvent,
 } from "./types/events/tool-call-and-result.ts";
 export type { ExtensionEvent } from "./types/events/union.ts";
 export type {
@@ -132,16 +93,13 @@ export type {
 	ExtensionVirtualModel,
 	ProviderChatModelConfig,
 	ProviderConfig,
-	ProviderModelConfig,
 } from "./types/provider-config.ts";
 export type {
 	EntryRenderer,
-	EntryRenderOptions,
 	MarkdownMessageType,
 	MarkdownTransformContext,
 	MarkdownTransformer,
 	MarkdownTransformerOptions,
-	MarkdownTransformerRegistration,
 	MessageRenderer,
 	MessageRenderOptions,
 } from "./types/rendering.ts";
@@ -183,7 +141,5 @@ export type {
 	ExtensionUIDialogOptions,
 	ExtensionWidgetOptions,
 	KeybindingHints,
-	TerminalInputHandler,
-	WidgetPlacement,
 	WorkingIndicatorOptions,
 } from "./types/ui-context.ts";

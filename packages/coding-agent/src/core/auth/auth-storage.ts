@@ -17,18 +17,18 @@ import { stripBom } from "../../text/bom.ts";
 import { credentialPinHash } from "./credential-pin.ts";
 import { clearConfigValueCacheEntry, isCommandConfigValue, resolveConfigValue } from "./resolve-config-value.ts";
 
-export interface CredentialPoolAccountMeta {
+interface CredentialPoolAccountMeta {
 	label?: string;
 }
 
 export type PooledCredential = Credential & CredentialPoolAccountMeta;
 
-export interface CredentialPoolEntry {
+interface CredentialPoolEntry {
 	type: "pool";
 	accounts: PooledCredential[];
 }
 
-export type StoredAuthEntry = Credential | CredentialPoolEntry;
+type StoredAuthEntry = Credential | CredentialPoolEntry;
 type AuthStorageData = Record<string, StoredAuthEntry>;
 
 /**

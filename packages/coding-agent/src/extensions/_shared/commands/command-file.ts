@@ -297,13 +297,9 @@ function parseArgumentNames(raw: unknown): string[] | undefined {
 
 const SHELLS = new Set(["bash", "powershell"]);
 
-export function parseCommandFile(content: string): ParsedCommand {
-	// Nycode's own parser, rather than a hand-rolled one: it reads the YAML shapes Claude
-	// command files actually use (flow sequences, block lists, quoted and multi-line
-	// values), and a value this misreads is a restriction silently not applied.
-	const { frontmatter, body: raw } = parseClaudeFrontmatter(content);
-	const body = raw.trim();
-	const firstLine = body.split("\n").find((line) => line.trim().length > 0) ?? "";
+export function commandFromFrontmatter(frontmatter: Record<string, unknown>, body: string): ParsedCommand {
+	const trimmed = body.trim();
+	const firstLine = trimmed.split("\n").find((line) => line.trim().length > 0) ?? "";
 	const disable = frontmatter["disable-model-invocation"];
 	const grants = parseToolGrants(frontmatter["allowed-tools"]);
 	const shell = text(frontmatter.shell).toLowerCase();
@@ -334,8 +330,16 @@ export function parseCommandFile(content: string): ParsedCommand {
 		...(whenToUse !== undefined ? { whenToUse } : {}),
 		disableModelInvocation: isFlagEnabled(disable),
 		userInvocable: !isFlagDisabled(frontmatter["user-invocable"]),
-		body,
+		body: trimmed,
 	};
+}
+
+export function parseCommandFile(content: string): ParsedCommand {
+	// Nycode's own parser, rather than a hand-rolled one: it reads the YAML shapes Claude
+	// command files actually use (flow sequences, block lists, quoted and multi-line
+	// values), and a value this misreads is a restriction silently not applied.
+	const { frontmatter, body } = parseClaudeFrontmatter(content);
+	return commandFromFrontmatter(frontmatter, body);
 }
 
 /** Split a raw argument string, keeping quoted runs together. */

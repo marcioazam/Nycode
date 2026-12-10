@@ -295,8 +295,9 @@ export function numberCheck(
 }
 
 /**
- * Whether `v` is a multiple of `d`, exactly for decimals: 0.0075 / 0.0001 is 74.99999999999999 in floating point. With
- * a bigint on either side, exact integer arithmetic; a bigint is no multiple of 0 or of a fraction.
+ * Whether `v` is a multiple of `d`, exactly: for decimals (0.0075 / 0.0001 is 74.99999999999999 in floating point) and
+ * for integers past 2^53 (1e20 / 3 rounds to an integer). With a bigint on either side, exact integer arithmetic; a
+ * bigint is no multiple of 0 or of a fraction.
  *
  * Deliberately unlike TypeBox, which throws there (`BigInt(0.5)`, division by zero): a check answers for every value
  * and never throws, and no real schema pairs a bigint with a fractional or zero `multipleOf`.
@@ -308,6 +309,8 @@ export function isMultiple(v: Bound, d: Bound): boolean {
 		const divisor = BigInt(d);
 		return divisor !== 0n && BigInt(v) % divisor === 0n;
 	}
+	// `%` is exact on doubles, while a quotient past 2^53 always reads as an integer, so integers go by `%` alone.
+	if (Number.isInteger(v) && Number.isInteger(d)) return v % d === 0;
 	const q = v / d;
 	if (Number.isInteger(q)) return true;
 	if (!Number.isFinite(q)) return v % d === 0;

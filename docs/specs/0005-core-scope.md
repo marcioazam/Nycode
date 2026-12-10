@@ -116,7 +116,7 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | extension | claude-rules | core | Regras do Claude Code em .claude/rules |
 | extension | chat-margin | core | Margem do texto nos blocos com fundo do chat (D-56) |
 | extension | claude-compat | core | Compatibilidade com o Claude Code: `/clear`, `/reset`, `/help`, `/skills`, `/compat`, comandos locais, serviços públicos e a matriz (D-56, parte 2) |
-| extension | bash-main-guard | core | Na sessão principal interativa o bash não prende o turno: padrão de 120 s, teto de 600 s, sleep longo e laço de consulta recusados, `run wait` limitado a 30 s (D-57) (D-56) |
+| extension | bash-main-guard | core | Na sessão principal interativa o bash não prende o turno: padrão de 120 s, teto de 600 s, `run wait` limitado a 30 s; sleep longo, laço de consulta e timeout acima do teto rodam em segundo plano, recusados onde não há segundo plano, com um sandbox ligado, com o bash de uma extensão ou em chamada feita por um script (D-57) (D-56) (ADR-0044) |
 | extension | command-palette | core | Paleta do `/` em pt-BR, painel `?` e `/atalhos` (ver, buscar e mudar atalhos); a ponte `__nycodeHarnessComandos` serve o editor (D-56) |
 | extension | compaction-controls | core | Limite de compactação por sessão (`/contexto 400k`, restaurado ao retomar) e resumo anterior condensado quando passa de `NYCODE_COMPACT_SUMMARY_MAX` caracteres (D-57, D-58) (D-56) |
 | extension | diagnostics | core | Registro de erros e avisos internos, trilha de spans (OTel) e `/doctor`; `/diagnostico` ou ctrl+e abre o modal e o rodapé mostra só a contagem (D-56) |

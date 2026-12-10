@@ -33,6 +33,12 @@ const PROXY_REQUEST_OPTION_NAMES = [
 
 type ProxySerializableStreamOptions = Pick<SimpleStreamOptions, (typeof PROXY_REQUEST_OPTION_NAMES)[number]>;
 
+/**
+ * Longest unterminated stream line the reader buffers: a server that never sends a newline fails the response
+ * instead of growing memory without bound. Same cap as the eventsource client's default (`100 * 1024 * 1024`).
+ */
+const MAX_LINE_CHARS = 100 * 1024 * 1024;
+
 export interface ProxyStreamOptions extends ProxySerializableStreamOptions {
 	/** Local abort signal for the proxy request */
 	signal?: AbortSignal;
@@ -165,6 +171,9 @@ export function streamProxy(
 				const lines = decoder.decode(value, { stream: true }).split("\n");
 				lines[0] = buffer + lines[0];
 				buffer = lines.pop() || "";
+				if (buffer.length > MAX_LINE_CHARS) {
+					throw new Error(`Proxy error: a stream line exceeds ${MAX_LINE_CHARS} characters`);
+				}
 
 				for (const line of lines) {
 					processLine(line);

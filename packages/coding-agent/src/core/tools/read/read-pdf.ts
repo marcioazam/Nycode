@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { inflateRawSync, inflateSync } from "node:zlib";
 import type { ImageContent, ModelImageResizeOptions, TextContent } from "@nycode/ai";
 import { processImage } from "../../../image/image-process.ts";
+import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, formatSize, sliceTail, truncateHead } from "../truncate.ts";
 
 export const MAX_PDF_PAGES_PER_CALL = 20;
 const MAX_PDF_PAGES_WITHOUT_RANGE = 10;
@@ -19,6 +20,7 @@ const PDF_CMD_TIMEOUT_MS = 10_000;
 const MAX_PURE_TS_PDF_BYTES = 50 * 1024 * 1024;
 const MAX_STREAM_INFLATE_BYTES = 2 * 1024 * 1024;
 const MAX_TOTAL_INFLATE_BYTES = 8 * 1024 * 1024;
+const MAX_STDERR_TAIL_CHARS = 64 * 1024;
 
 export interface ReadPdfOptions {
 	pages?: string;
@@ -37,7 +39,7 @@ export interface ReadPdfResult {
 	endPage: number;
 }
 
-type SpawnResult = { ok: true; stdout: Buffer } | { ok: false; notFound: boolean; message: string };
+type SpawnResult = { ok: true; stdout: Buffer; truncated: boolean } | { ok: false; notFound: boolean; message: string };
 interface PdfObj {
 	dict: string;
 	stream: Buffer | undefined;
@@ -88,6 +90,7 @@ function runPoppler(cmd: string, args: string[], signal?: AbortSignal): Promise<
 	return new Promise<SpawnResult>((resolve, reject) => {
 		const child = spawn(cmd, args, { shell: false, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
 		const chunks: Buffer[] = [];
+		let stdoutBytes = 0;
 		let stderr = "";
 		let settled = false;
 		const done = (outcome: SpawnResult | Error) => {
@@ -107,9 +110,19 @@ function runPoppler(cmd: string, args: string[], signal?: AbortSignal): Promise<
 			done({ ok: false, notFound: false, message: `${cmd} timed out` });
 		}, PDF_CMD_TIMEOUT_MS);
 		signal?.addEventListener("abort", onAbort, { once: true });
-		child.stdout?.on("data", (c: Buffer) => chunks.push(c));
+		child.stdout?.on("data", (c: Buffer) => {
+			if (settled) return;
+			chunks.push(c);
+			stdoutBytes += c.length;
+			// The text is cut at this size anyway: stop the tool instead of buffering all it writes.
+			if (stdoutBytes > DEFAULT_MAX_BYTES) {
+				child.kill("SIGKILL");
+				done({ ok: true, stdout: Buffer.concat(chunks), truncated: true });
+			}
+		});
 		child.stderr?.on("data", (c: Buffer) => {
-			stderr += c.toString("utf-8");
+			// Only a tail, so a tool flooding stderr cannot grow memory without bound.
+			stderr = sliceTail(stderr + c.toString("utf-8"), MAX_STDERR_TAIL_CHARS);
 		});
 		child.once("error", (err: NodeJS.ErrnoException) => {
 			if (err.code === "ENOENT") popplerAvailable.set(cmd, false);
@@ -118,7 +131,7 @@ function runPoppler(cmd: string, args: string[], signal?: AbortSignal): Promise<
 		child.once("close", (code) => {
 			if (code === 0) {
 				popplerAvailable.set(cmd, true);
-				done({ ok: true, stdout: Buffer.concat(chunks) });
+				done({ ok: true, stdout: Buffer.concat(chunks), truncated: false });
 			} else done({ ok: false, notFound: false, message: stderr.trim() || `${cmd} exited ${code}` });
 		});
 	});
@@ -129,7 +142,8 @@ function decodePdfString(tok: string): string {
 		const hex = tok.slice(1, -1).replace(/\s+/g, "");
 		const bytes = Buffer.from(hex.length % 2 === 1 ? `${hex}0` : hex, "hex");
 		if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
-			const copy = Buffer.from(bytes.subarray(2));
+			// swap16 needs an even length: a truncated string drops its odd last byte.
+			const copy = Buffer.from(bytes.subarray(2, bytes.length - (bytes.length % 2)));
 			copy.swap16();
 			return copy.toString("utf16le");
 		}
@@ -323,6 +337,7 @@ export async function readPdfFile(
 	const header = `[PDF: ${displayPath} (${rangeLabel})]`;
 	let images: ImageContent[] = [];
 	let extractedText = "";
+	let textCut = false;
 	let popplerUsed = false;
 
 	if (usePoppler) {
@@ -331,6 +346,7 @@ export async function readPdfFile(
 		if (txt.ok) {
 			popplerUsed = true;
 			extractedText = txt.stdout.toString("utf-8").trim();
+			textCut = txt.truncated;
 		}
 		if (options.modelSupportsImages !== false) {
 			const rendered = await renderPopplerImages(absolutePath, startPage, endPage, options);
@@ -353,6 +369,11 @@ export async function readPdfFile(
 		throw new Error(
 			`Cannot extract readable text from PDF "${displayPath}" (${rangeLabel}): no extractable text streams found (likely scanned images) and poppler-utils (pdftoppm/pdftotext) is not installed. Install poppler-utils to render PDF pages.`,
 		);
+	}
+	// `read` is exempt from the central tool-result cap, so a long PDF text is cut here like a long file.
+	const truncation = truncateHead(extractedText);
+	if (truncation.truncated || textCut) {
+		extractedText = `${truncation.content}\n\n[PDF text truncated at ${DEFAULT_MAX_LINES} lines or ${formatSize(DEFAULT_MAX_BYTES)}. Request fewer pages with pages, e.g. pages="${startPage}".]`;
 	}
 	const combinedText = extractedText ? `${header}\n\n${extractedText}` : header;
 	return {

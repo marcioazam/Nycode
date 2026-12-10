@@ -27,6 +27,28 @@ bash scripts/ci/local.sh --mutation # mais a mutação dos .py alterados
 
 O gate de benchmark não entra aqui: o `bench/tools/bench-pr.sh` já roda nesta máquina (ver `docs/bench/RUNBOOK.md`).
 
+## Ponto único: `verify-all.sh`
+
+`scripts/harness/repo/verify-all.sh` é a entrada única de verificação de hooks, CI e quem desenvolve (ADR-0049). Só
+lê: nunca formata, refaz o stage nem publica. Imprime `passed`, `failed` ou `skipped` (com o motivo) por passo e
+para no primeiro que falha.
+
+| Modo | Quem chama | Passos |
+|---|---|---|
+| `fast` | `.husky/pre-commit` | lockfile, vazamento e Biome dos arquivos staged |
+| `check` | build-check do `ci.yml`, depois do build | `npm run check` sem o `--write` do Biome |
+| `pr` | `.husky/pre-push` | `check`, `apps/p2` quando a mudança o alcança e `scripts/ci/local.sh` |
+| `full` | antes do commit final (gate) | `pr` com `--mutation`, `npm run build:offline` e `./test.sh` |
+
+- **Exit:** 0 tudo verde, 1 algum passo reprovou, 2 uso errado.
+- **Pré-requisito do `check`, `pr` e `full`:** os dados de modelo em `packages/ai/src/providers/data/` (ignorados pelo
+  git), que o `tsc` e o `build:offline` leem. Um checkout novo roda `npm run hydrate:model-data` (ou `npm run build`)
+  uma vez antes; sem eles o `check` reprova com essa instrução. O `full` usa o `build:offline` porque o `npm run
+  build` regenera o catálogo versionado.
+- **Base do `pr`:** a mesma do `local.sh` e do `scripts/ci/changed-files.sh` (`BASE_SHA`, senão o merge-base com
+  `origin/main`); o diff é do que está commitado.
+- **Formatação:** quando o `fast` ou o `check` reprovam no Biome, `npm run check` (com `--write`) corrige.
+
 ## Quando o CI remoto não roda
 
 Decisão do dono (2026-11-15): se o CI remoto não puder rodar (por exemplo, cobrança do GitHub Actions), o CI local o
@@ -40,14 +62,6 @@ substitui. Por isso os checks obrigatórios do ruleset não fixam mais o GitHub 
 5. Registre o SHA testado, os comandos, os resultados e os checks remotos indisponíveis.
 
 - **`--post` recusa** árvore suja ou `HEAD` não publicado (exit 2): o status tem de descrever o commit publicado.
-- **Um check remoto vermelho não é coberto por um status local verde.** Quando existem um check do Actions e um
-  status com o mesmo nome, o GitHub exige os dois. Se a cobrança fizer os jobs falharem na partida, desligue os
-  workflows (`gh workflow disable ci-static.yml`, idem `ci-security.yml` e `instruction-budget.yml`) e publique um
-  commit novo, para que o head não carregue o check falho; religue quando a cobrança voltar. Este caminho não foi
-  exercitado com uma falha real de cobrança.
-- **Contrapartida aceita:** qualquer credencial com escrita no repositório consegue publicar esses status.
-- Nunca use `--admin` nem desligue a proteção da branch.
-repo view`.
 - **Um check remoto vermelho não é coberto por um status local verde.** Quando existem um check do Actions e um
   status com o mesmo nome, o GitHub exige os dois. Se a cobrança fizer os jobs falharem na partida, desligue os
   workflows (`gh workflow disable ci-static.yml`, idem `ci-security.yml` e `instruction-budget.yml`) e publique um

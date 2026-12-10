@@ -48,6 +48,8 @@ fi
 
 These variables are injected into the LLM-callable `bash` and `powershell` tools. They are not injected into user-entered `!` or `!!` commands.
 
+With diagnostics on (the default), these commands also get `TRACEPARENT`, the W3C trace context of their own `execute_tool` span, so programs that read it join the session's trace. See [Observability](observability.md#context-propagation).
+
 ### Custom Shell Tools
 
 Tools created with `createBashTool()` or `createPowerShellTool()` expose the session environment by default when registered with Nycode. Injection happens before `spawnHook`, so a hook receives the variables in `ctx.env`:
@@ -176,5 +178,9 @@ Experimental flags (all off by default; the variable wins over the file; describ
 | `NYCODE_EXP_INSTRUCTION_DIFF` | `experimental.instructionDiff` |
 
 `NYCODE_DISABLE_TERMINAL_TITLE`, `NYCODE_SUBAGENT`, `NYCODE_SUBAGENT_DEPTH` and `NYCODE_PLAN_READONLY` have no settings key: the first is a switch for automation and the others mark child processes (`NYCODE_PLAN_READONLY=1`: spawned from plan mode, so bash keeps the plan allowlist and edit/write are blocked).
+
+## Diagnostics and OpenTelemetry
+
+`NYCODE_DIAG=0` turns diagnostics, tracing and export off. The standard OpenTelemetry exporter variables (`OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_PROTOCOL`, `OTEL_EXPORTER_OTLP_TIMEOUT`, `OTEL_EXPORTER_OTLP_COMPRESSION`, `OTEL_EXPORTER_OTLP_HEADERS` and their per-signal forms, `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE`, `OTEL_METRIC_EXPORT_INTERVAL`, `OTEL_SDK_DISABLED`, `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES`), an inherited `TRACEPARENT` and the `NYCODE_DIAG_*` and `NYCODE_OTEL_RAW_API_BODIES*` variables are described in [Observability](observability.md).
 
 Provider credentials such as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, and provider-specific configuration are listed in [Providers](providers.md#use-an-api-key-from-the-environment).

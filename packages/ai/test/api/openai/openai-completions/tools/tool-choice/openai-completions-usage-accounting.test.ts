@@ -210,7 +210,7 @@ describe("openai-completions tool_choice", () => {
 			},
 		];
 
-		const model = getModel("github-copilot", "gemini-4-argon")!;
+		const model = getModel("github-copilot", "gemini-4-carbon")!;
 		const response = await streamSimple(
 			model,
 			{
