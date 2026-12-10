@@ -66,9 +66,6 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-12-01 bench: os trechos do `README.md` entre `<!-- bench:base -->` e `<!-- bench:rounds -->` (e os
   fechamentos `<!-- /bench:... -->`) são gerados a partir de `docs/bench`; edição à mão falha o `ci-static`
   (`python3 -m bench.cli publish --check`). Regravar com `publish --render`. Evidência: `bench/publish/readme.py`.
-- 2026-11-26 harness: `.nycode/extensions/*.ts` fica fora do `tsconfig.json` e do `biome.json`, então o
-  `npm run check` não verifica tipos nem formato dessas extensões. Evidência: `include` do `tsconfig.json` e
-  `files.includes` do `biome.json`.
 - 2026-11-26 ci: `scripts/ci/instruction_budget.py` só mede `packages/coding-agent/resources/{instructions,rules,skills,agents}`
   (de skills e agents, só `name` e `description`); o harness do repositório não conta. Evidência: o próprio script.
 - 2026-11-26 changelog: seções lançadas linkam issues e PRs do repositório upstream; entradas novas do Nycode linkam

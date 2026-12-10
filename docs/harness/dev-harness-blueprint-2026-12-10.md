@@ -127,6 +127,14 @@ obrigatórios, qualquer mudança em `packages/`.
   corrida de 20 ms no `fake-agent.mjs` entre o bridge MCP e o pedido de permissão ACP. Corrigir o teste fica fora do
   escopo (`packages/`); o defeito foi para o `docs/MEMORY.md` e para o relatório final. Uma nova execução informada do
   gate roda no head seguinte; se a falha voltar, o plano para e o dono decide.
+- Quarto gate final, em a558bc0fb (a nova execução informada), passou: exit 0 em 642 s (`check` 31 s, `ci-gates`
+  217 s, `build` 9 s, `test` 385 s; coding-agent com 14.444 passando, 56 pulados e nenhuma falha). O PR não abriu
+  logo: às 02:50 UTC, e de novo às 03:12, toda faixa Gemini tentada (neon, carbon, hydrogen) estava sem cota até 04:03.
+  Na espera, a revisão própria do diff achou dois textos errados, corrigidos só em docs: o ADR-0042 dizia "cerca
+  de 2 min a mais por push" (estimativa do plano), mas os gates mediram `check` de 31 a 62 s e `scripts/ci/local.sh`
+  de 217 a 321 s, de 4 a 6,5 min; e o `docs/MEMORY.md` tinha uma entrada de 2026-11-26 dizendo que o `npm run check`
+  não cobre `.nycode/extensions/*.ts`, mas o `tsconfig.json` e o `biome.json` incluem a pasta desde o #539 (entrada
+  apagada, pela regra de curadoria do arquivo). O gate final roda de novo no head seguinte.
 
 ## Progresso
 

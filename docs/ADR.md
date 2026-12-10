@@ -707,7 +707,8 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   verdes do `ci.yml` no main (2026-12-04 a 2026-12-09; máximos: build-check 3,5 min, test (coding-agent)
   13,4 min, mcp-conformance 2,2 min): 10, 30 e 5 min. O teto de 5 min do guia fica sem efeito nesses jobs: build e
   testes do monorepo levam mais que isso, e fatiar mudaria os nomes dos checks obrigatórios do ruleset.
-- Consequências: o commit fica em segundos e não muda a árvore; tsc e os gates do CI passam para o push (cerca de
-  2 min a mais por push). O pre-push também roda `git lfs pre-push`, que o `core.hooksPath=.husky/_` deixava sem
-  efeito. Formatação fora do padrão passa a reprovar o CI. Os limites precisam de nova medição quando um job
-  crescer. Registro: `harness/dev-harness-blueprint-2026-12-10.md`. Rollback: reverter o PR.
+- Consequências: o commit fica em segundos e não muda a árvore; tsc e os gates do CI passam para o push, de 4 a
+  6,5 min a mais por push (medido em dois gates finais: `check` de 31 a 62 s e `scripts/ci/local.sh` de 217 a 321 s,
+  com a máquina em carga de 4 a 33). O pre-push também roda `git lfs pre-push`, que o `core.hooksPath=.husky/_`
+  deixava sem efeito. Formatação fora do padrão passa a reprovar o CI. Os limites precisam de nova medição quando
+  um job crescer. Registro: `harness/dev-harness-blueprint-2026-12-10.md`. Rollback: reverter o PR.
