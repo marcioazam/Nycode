@@ -181,9 +181,10 @@ The Todo table shows them as `bloqueios de fim de turno` and `lembretes de event
 zeroing a column.
 
 The arms reach Harbor containers through `bench/harbor/nycode_agent.py`, which forwards `NYCODE_TODO_SYNC_V2`,
-`NYCODE_MCP_TOOL_SEARCH`, `NYCODE_MCP_AUTO_CODEMODE` and `NYCODE_HEADLESS_TRIM` from the host env (allowlist; nothing else).
+`NYCODE_MCP_TOOL_SEARCH`, `NYCODE_MCP_AUTO_CODEMODE`, `NYCODE_HEADLESS_TRIM` and `PONYTAIL_HEADLESS_MODE` from the host
+env (allowlist; nothing else).
 
-Five arm variants in `bench/arms.toml` share the stage of `nycode` and differ only in env:
+These arm variants in `bench/arms.toml` share the stage of `nycode` and differ only in env:
 
 | arm | env | tests |
 |---|---|---|
@@ -192,6 +193,7 @@ Five arm variants in `bench/arms.toml` share the stage of `nycode` and differ on
 | `nycode-mcp-hybrid` | `NYCODE_MCP_TOOL_SEARCH=1` | MCP `autoEnableToolSearch` (`tool_search` next to `codemode`) |
 | `nycode-mcp-toolsearch` | `NYCODE_MCP_TOOL_SEARCH=1`, `NYCODE_MCP_AUTO_CODEMODE=0` | MCP tools only through `tool_search` (codemode not auto-enabled); compare with `nycode-mcp-hybrid` |
 | `nycode-opencode-b` | the 16 `NYCODE_EXP_*` flags of the OpenCode audit | smoke of the bundle (case suites only: the Harbor allowlist does not pass these) |
+| `nycode-ponytail-off` | `PONYTAIL_HEADLESS_MODE=off` | headless runs without the `ponytail` prompt section; control: `nycode` |
 
 ```bash
 # same tasks, tier and k for every arm; add --model etc. as for any round
