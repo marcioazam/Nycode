@@ -5,7 +5,6 @@ import type { OpenAICompletionsReasoningField } from "./openai-completions-reaso
 export {
 	appendOpenAIReasoningDetail,
 	type CompletionsThinkingSignature,
-	decodeLegacyToolCallReasoningDetail,
 	decodeThinkingSignature,
 	encodeThinkingSignature,
 	OPENAI_COMPLETIONS_REASONING_FIELDS,

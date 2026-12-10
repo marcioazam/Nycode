@@ -39,10 +39,7 @@ PACKAGE_REQUIRES: dict[str, frozenset[str]] = {
     "tui": frozenset({"schema", "telemetry"}),
     "mcp": frozenset({"schema", "telemetry"}),
     "codemode": frozenset({"schema", "telemetry"}),
-    "chord": frozenset({"schema", "telemetry"}),
     "agent": frozenset({"ai", "schema", "telemetry"}),
-    "durable": frozenset({"ai", "chord", "codemode", "schema", "telemetry"}),
-    "env": frozenset({"durable", "chord", "ai", "schema", "telemetry"}),
     "coding-agent": frozenset(
         {"agent", "ai", "codemode", "mcp", "tui", "schema", "telemetry"}
     ),

@@ -4,7 +4,6 @@ import { sleep } from "../abort/sleep.ts";
 import { headersToRecord } from "../http/headers.ts";
 import { isNonRetryableProviderErrorText, isWebSocketOversizeText } from "./error-text.ts";
 import {
-	CONTENT_FILTER_GUIDANCE,
 	DEFAULT_MAX_AGENT_RETRY_DELAY_MS,
 	getContentFilterGuidance,
 	isOfflineRetryDisabled,
@@ -13,7 +12,7 @@ import {
 	type RetryDecision,
 } from "./retry.ts";
 
-export { CONTENT_FILTER_GUIDANCE, getContentFilterGuidance, type RetryDecision };
+export type { RetryDecision };
 
 const DEFAULT_MAX_RETRY_DELAY_MS = DEFAULT_MAX_AGENT_RETRY_DELAY_MS;
 const RETRY_WAIT_JITTER_RATIO = 0.2;
@@ -24,7 +23,7 @@ export function retryWaitJitterSpreadMs(waitMs: number): number {
 	return Math.min(waitMs * RETRY_WAIT_JITTER_RATIO, RETRY_WAIT_JITTER_MAX_MS);
 }
 
-export interface ProviderRetryTelemetryInfo {
+interface ProviderRetryTelemetryInfo {
 	readonly attempt: number;
 	readonly delayMs: number;
 	readonly decision: RetryDecision;
@@ -56,7 +55,7 @@ export interface ProviderRetryOptions {
 	onErrorResponse?: (response: ProviderResponse) => void | Promise<void>;
 }
 
-export interface ProviderError extends Error {
+interface ProviderError extends Error {
 	status: number | undefined;
 	headers: Headers | undefined;
 }
@@ -108,26 +107,36 @@ function computeBackoffDelayMs(retryIndex: number, capSeconds: number = 8): numb
 	return exponentialDelay * (1 - Math.random() * 0.25);
 }
 
-function readServerRetryDelayMs(error: ProviderError, maxRetryDelayMs: number | undefined): number | undefined {
-	const retryAfterMs = error.headers?.get("retry-after-ms");
+/**
+ * Reads a server-directed retry delay, `retry-after-ms` first, then `retry-after`. Absent or invalid values give
+ * undefined, so the caller falls back to its own backoff (RFC 9110 §10.2.3).
+ */
+export function parseRetryAfterHeaders(headers: Headers, now: number = Date.now()): number | undefined {
+	const retryAfterMs = headers.get("retry-after-ms");
 	if (retryAfterMs) {
 		const value = Number.parseFloat(retryAfterMs);
-		if (Number.isFinite(value) && value >= 0) {
-			return validateServerRetryDelayMs(value, maxRetryDelayMs, error);
-		}
+		if (Number.isFinite(value) && value >= 0) return value;
 	}
 
-	const retryAfter = error.headers?.get("retry-after");
+	const retryAfter = headers.get("retry-after");
 	if (retryAfter) {
 		const seconds = Number.parseFloat(retryAfter);
-		const delayMs = Number.isNaN(seconds) ? Date.parse(retryAfter) - Date.now() : seconds * 1000;
-		// A negative number is malformed; a past HTTP date means "now" and is clamped to 0 by the validator.
-		if (Number.isFinite(delayMs) && (delayMs >= 0 || Number.isNaN(seconds))) {
-			return validateServerRetryDelayMs(delayMs, maxRetryDelayMs, error);
+		if (Number.isNaN(seconds)) {
+			// Not a number, so an HTTP date: a past one means "now".
+			const date = Date.parse(retryAfter);
+			return Number.isNaN(date) ? undefined : Math.max(0, date - now);
 		}
+		// A negative number is malformed; the product is checked because a huge value overflows to Infinity.
+		const delayMs = seconds * 1000;
+		if (Number.isFinite(delayMs) && delayMs >= 0) return delayMs;
 	}
 
 	return undefined;
+}
+
+function readServerRetryDelayMs(error: ProviderError, maxRetryDelayMs: number | undefined): number | undefined {
+	const delayMs = error.headers ? parseRetryAfterHeaders(error.headers) : undefined;
+	return delayMs === undefined ? undefined : validateServerRetryDelayMs(delayMs, maxRetryDelayMs, error);
 }
 
 export interface ClassifyProviderErrorOptions {

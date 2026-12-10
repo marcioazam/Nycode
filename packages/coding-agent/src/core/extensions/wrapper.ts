@@ -14,7 +14,7 @@ import type { RegisteredTool } from "./types.ts";
  * Wrap a RegisteredTool into an AgentTool.
  * Uses the runner's createToolContext() for consistent context across tools and event handlers.
  */
-export function wrapRegisteredTool(registeredTool: RegisteredTool, runner: ExtensionRunner): AgentTool {
+function wrapRegisteredTool(registeredTool: RegisteredTool, runner: ExtensionRunner): AgentTool {
 	return wrapToolDefinition(registeredTool.definition, (toolCallId, signal) =>
 		runner.createToolContext(toolCallId, signal),
 	);

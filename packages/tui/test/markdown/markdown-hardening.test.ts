@@ -62,6 +62,7 @@ describe("Markdown hardening", () => {
 			table: "| a |\n|---|\n| \x1b]52;c;QQ==\x07 |",
 			blockquote: "> quote \x1b[2J",
 			"link title": '[a](https://example.com "t\x1b]52;c;QQ==\x07")',
+			"numeric reference": "a &#27;]52;c;SGVsbG8=&#7; b &#x1b;[2J c &#x9b;2J d &#X1B;]0;t&#x07; e &#13;f",
 		};
 
 		for (const hyperlinks of [false, true]) {

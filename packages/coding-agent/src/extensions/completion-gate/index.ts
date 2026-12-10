@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { isAbsolute, relative, resolve } from "node:path";
 import type { AgentBeforeSettleEvent, ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
+import { splitSegments } from "../_shared/shell/shell-split.ts";
 import { detectAddedTestSkips, type TestEditCall } from "./test-skips.ts";
 
 type Entry = Record<string, any>;
@@ -89,8 +90,12 @@ const WRAP =
 	/^(\w+=\S*|env|time|nice|sudo|timeout\s+\S+|npx|bunx|pnpm\s+(exec|dlx)|yarn\s+dlx|poetry\s+run|pipenv\s+run|python3?\s+-m|systemd-run(?:\s+(?!--(?:\s|$))\S+)*\s+--|uv\s+run(\s+(--(with|python|project|directory|package|extra|group)\s+\S+|-p\s+\S+|-\S+))*)\s+/i;
 
 export function isCheckCommand(command: string): boolean {
-	return command.split(/&&|\|\||[;|\n()]/).some((segment) => {
-		let s = segment.trim().replace(/^\.\//, "");
+	return splitSegments(command).some((segment) => {
+		let s = segment
+			.trim()
+			.replace(/^\(+\s*/, "")
+			.replace(/\s*\)+$/, "")
+			.replace(/^\.\//, "");
 		for (let prev = ""; prev !== s; ) {
 			prev = s;
 			s = s.replace(WRAP, "").replace(/^\.\//, "");

@@ -20,6 +20,7 @@ import type {
 import { getMcpToolExposure, validateMcpServerConfig } from "../../../../src/core/mcp/mcp-servers.ts";
 import { setBypassState } from "../../../../src/core/permissions/bypass-state.ts";
 import { gateToolCall, setToolRequiresUserInteraction } from "../../../../src/core/permissions/gate.ts";
+import { remoteTraceparent } from "../../../../src/extensions/_shared/trace/trace-seams.ts";
 import { handleElicitation, validateElicitationUrl } from "../../../../src/extensions/mcp/features/elicitation.ts";
 import { McpPromptRegistry } from "../../../../src/extensions/mcp/features/prompts.ts";
 import { type McpTaskClient, McpTaskManager } from "../../../../src/extensions/mcp/features/tasks.ts";
@@ -234,6 +235,68 @@ describe("Finding 30: alwaysLoad, _meta controls, retry, auto-background, tasks,
 		expect(writeCalls).toBe(1);
 
 		await connection.close();
+	});
+
+	it("sends the tool span's traceparent in params._meta, next to the server's own keys (AC9, AC10)", async () => {
+		const metas: unknown[] = [];
+		const connection = new McpServerConnection({
+			entry: { name: "srv", config: { command: "mock" }, source: "test" },
+			cwd: process.cwd(),
+			credentials: new McpOAuthCredentialStore(
+				new FileAuthStorageBackend(join(makeTempDir("nycode-cred-"), "auth.json")),
+			),
+			onTools: () => {},
+			createTransport: () => {
+				const pair = createInMemoryTransportPair();
+				pair.server.onMessage((msg) => {
+					if (!("id" in msg) || !("method" in msg)) return;
+					const req = msg as JsonRpcRequest;
+					if (req.method === "tools/call") metas.push((req.params as { _meta?: unknown })._meta);
+					const results: Record<string, unknown> = {
+						initialize: {
+							protocolVersion: LATEST_PROTOCOL_VERSION,
+							capabilities: { tools: {} },
+							serverInfo: { name: "srv", version: "1.0.0" },
+						},
+						"tools/list": { tools: [{ name: "look", inputSchema: { type: "object" } }] },
+						"tools/call": { content: [{ type: "text", text: "ok" }] },
+					};
+					const result = results[req.method];
+					if (result !== undefined)
+						queueMicrotask(() => void pair.server.send({ jsonrpc: "2.0", id: req.id, result }));
+				});
+				void pair.server.start();
+				return pair.client;
+			},
+		});
+		const def = createMcpToolDefinition({
+			server: "srv",
+			tool: { name: "look", inputSchema: { type: "object", properties: {} } },
+			name: "mcp__srv__look",
+			exposure: "direct",
+			namespace: { name: "srv" },
+			timeoutMs: 5_000,
+			getClient: async () => connection,
+		});
+		const ctx = { hasUI: false, cwd: process.cwd() } as unknown as ExtensionToolContext;
+		const tp = "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01";
+		try {
+			remoteTraceparent.set((id) => (id === "tc-traced" ? tp : undefined));
+			await def.execute("tc-traced", {}, undefined, undefined, ctx);
+			await def.execute("tc-other", {}, undefined, undefined, ctx);
+			remoteTraceparent.set(undefined);
+			await def.execute("tc-traced", {}, undefined, undefined, ctx);
+		} finally {
+			remoteTraceparent.set(undefined);
+			await connection.close();
+		}
+		// The client puts its own `progressToken` in the `_meta` of every tools/call (already so at BASE): the traceparent sits
+		// next to it (AC9) and is absent for a call without a traced span or without trace export (AC10).
+		expect(metas).toEqual([
+			{ traceparent: tp, progressToken: expect.any(Number) },
+			{ progressToken: expect.any(Number) },
+			{ progressToken: expect.any(Number) },
+		]);
 	});
 
 	it("auto-backgrounds slow MCP calls only when ctx.hasUI is true", async () => {

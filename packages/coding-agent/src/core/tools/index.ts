@@ -4,7 +4,6 @@ export {
 	type EditOperations,
 	type EditToolDetails,
 	type EditToolInput,
-	type EditToolOptions,
 } from "./file-mutation/edit.ts";
 export { withFileMutationQueue } from "./file-mutation/file-mutation-queue.ts";
 export {
@@ -12,7 +11,6 @@ export {
 	createWriteToolDefinition,
 	type WriteOperations,
 	type WriteToolInput,
-	type WriteToolOptions,
 } from "./file-mutation/write.ts";
 export {
 	FileReadState,
@@ -24,7 +22,6 @@ export {
 	type ReadOperations,
 	type ReadToolDetails,
 	type ReadToolInput,
-	type ReadToolOptions,
 } from "./read/read.ts";
 export {
 	createFindTool,
@@ -32,7 +29,6 @@ export {
 	type FindOperations,
 	type FindToolDetails,
 	type FindToolInput,
-	type FindToolOptions,
 } from "./search/find.ts";
 export {
 	createGrepTool,
@@ -40,7 +36,6 @@ export {
 	type GrepOperations,
 	type GrepToolDetails,
 	type GrepToolInput,
-	type GrepToolOptions,
 } from "./search/grep.ts";
 export {
 	createLsTool,
@@ -48,15 +43,11 @@ export {
 	type LsOperations,
 	type LsToolDetails,
 	type LsToolInput,
-	type LsToolOptions,
 } from "./search/ls.ts";
 export {
 	type BashOperations,
-	type BashSpawnContext,
-	type BashSpawnHook,
 	type BashToolDetails,
 	type BashToolInput,
-	type BashToolOptions,
 	createBashTool,
 	createBashToolDefinition,
 	createLocalBashOperations,
@@ -64,19 +55,14 @@ export {
 export {
 	createLocalPowerShellOperations,
 	createPowerShellTool,
-	createPowerShellToolDefinition,
 	type PowerShellOperations,
-	type PowerShellSpawnContext,
-	type PowerShellSpawnHook,
 	type PowerShellToolDetails,
 	type PowerShellToolInput,
-	type PowerShellToolOptions,
 } from "./shell/powershell.ts";
 export {
 	DEFAULT_MAX_BYTES,
 	DEFAULT_MAX_LINES,
 	formatSize,
-	type TruncationOptions,
 	type TruncationResult,
 	truncateHead,
 	truncateLine,
@@ -143,15 +129,6 @@ export function createCodingTools(cwd: string, options?: ToolsOptions): Tool[] {
 		createBashTool(cwd, options?.bash),
 		createEditTool(cwd, options?.edit),
 		createWriteTool(cwd, options?.write),
-	];
-}
-
-export function createReadOnlyTools(cwd: string, options?: ToolsOptions): Tool[] {
-	return [
-		createReadTool(cwd, options?.read),
-		createGrepTool(cwd, options?.grep),
-		createFindTool(cwd, options?.find),
-		createLsTool(cwd, options?.ls),
 	];
 }
 

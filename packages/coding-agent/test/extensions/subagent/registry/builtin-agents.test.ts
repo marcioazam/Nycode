@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { CONFIG_DIR_NAME, ENV_AGENT_DIR, getBuiltinAgentsDir } from "../../../../src/config.ts";
 import { RESOURCES_MARKER } from "../../../../src/core/resources/builtin-resources.ts";
-import { unresolvedToolsError } from "../../../../src/extensions/subagent/core/child.ts";
+import { agentInvocationArgs, unresolvedToolsError } from "../../../../src/extensions/subagent/core/child.ts";
 import { type AgentConfig, discoverAgents } from "../../../../src/extensions/subagent/registry/agents.ts";
 import { must } from "../../must.ts";
 
@@ -138,5 +138,34 @@ describe("unresolvedToolsError", () => {
 
 	it("rejects an agent whose tools list contains only unknown names", () => {
 		expect(unresolvedToolsError(agentWith(["totally_unknown_tool"]))).toMatch(/would launch with zero tools/);
+	});
+});
+
+describe("read-only built-in agents deny MCP tools", () => {
+	const READ_ONLY = ["Explore", "Plan", "code-reviewer", "gate-runner", "plan-reviewer", "security-reviewer"];
+
+	it("each of the six lists mcp__* in disallowedTools, and the child gets it in --exclude-tools", () => {
+		const previous = process.env[ENV_AGENT_DIR];
+		const previousHome = process.env.HOME;
+		process.env[ENV_AGENT_DIR] = join(tmp, "agent-readonly");
+		process.env.HOME = join(tmp, "home-readonly");
+		try {
+			const builtin = discoverAgents(tmp, "user").agents.filter((agent) => agent.source === "builtin");
+			for (const name of READ_ONLY) {
+				const agent = must(
+					builtin.find((candidate) => candidate.name === name),
+					name,
+				);
+				expect(agent.disallowedTools, name).toEqual(expect.arrayContaining(["edit", "write", "mcp__*"]));
+				const args = agentInvocationArgs(agent);
+				const excluded = must(args[args.indexOf("--exclude-tools") + 1], `${name} --exclude-tools`).split(",");
+				expect(excluded, name).toContain("mcp__*");
+			}
+		} finally {
+			if (previous === undefined) delete process.env[ENV_AGENT_DIR];
+			else process.env[ENV_AGENT_DIR] = previous;
+			if (previousHome === undefined) delete process.env.HOME;
+			else process.env.HOME = previousHome;
+		}
 	});
 });

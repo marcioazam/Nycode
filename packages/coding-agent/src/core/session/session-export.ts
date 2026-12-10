@@ -40,7 +40,8 @@ export function exportSessionToJsonl(
 		process.cwd(),
 	);
 	const dir = dirname(filePath);
-	if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-	writeFileSync(filePath, serializeSessionBranch(sessionManager, createTrailingEntries));
+	// The export holds the whole conversation: owner-only, like the session files.
+	if (!existsSync(dir)) mkdirSync(dir, { recursive: true, mode: 0o700 });
+	writeFileSync(filePath, serializeSessionBranch(sessionManager, createTrailingEntries), { mode: 0o600 });
 	return filePath;
 }

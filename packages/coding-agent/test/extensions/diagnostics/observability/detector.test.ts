@@ -238,16 +238,17 @@ test("relatar que lança não propaga; spans estranhos são ignorados", () => {
 
 test("trilha.abertos(): spans ainda abertos, do mais antigo ao mais novo", () => {
 	const tr = criarTrilha({ agora: () => 5 });
+	const raiz = tr.abrirRaiz("invoke_agent nycode");
 	const a = tr.abrir("execute_tool bash");
 	const b = tr.abrir("turn");
 	assert.deepEqual(
 		tr.abertos().map((s) => s.spanId),
-		[tr.raizId, a, b],
+		[raiz, a, b],
 	);
 	tr.fechar(a);
 	assert.deepEqual(
 		tr.abertos().map((s) => s.nome),
-		["nycode", "turn"],
+		["invoke_agent nycode", "turn"],
 	);
 });
 

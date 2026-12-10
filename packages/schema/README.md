@@ -4,7 +4,7 @@ JSON Schema builders and validation without `eval`. A schema compiles once into 
 at close to the speed of validators that generate code, also under a strict Content Security Policy, and needs no
 dependencies.
 
-- Drafts 2020-12 and 7. Passes 2,222 of the 2,223 core tests of the official
+- Drafts 2020-12 and 7. Passes 2,226 of the 2,227 core tests of the official
   [JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite).
 - Builders return plain JSON Schema typed with the values it accepts; a compiled check narrows to that type.
 - Errors as JSON Pointer paths. A missing or unknown field is reported at the field.
@@ -23,9 +23,9 @@ npm install @nycode/schema
 import { compile, int, obj, oneOf, opt, type Static, str } from "@nycode/schema";
 
 const Read = obj({
-	path: str({ description: "Path to the file", minLength: 1 }),
-	offset: opt(int({ minimum: 1 })),
-	mode: oneOf(["text", "binary"]),
+  path: str({ description: "Path to the file", minLength: 1 }),
+  offset: opt(int({ minimum: 1 })),
+  mode: oneOf(["text", "binary"]),
 });
 type Read = Static<typeof Read>; // { path: string; mode: "text" | "binary"; offset?: number }
 
@@ -102,11 +102,11 @@ TypeBox kinds (`Intersect`, `Cyclic`, `Ref`, ...) give `unknown` where they stan
 import { formats } from "@nycode/schema/formats";
 
 const validator = compile(schema, {
-	draft: "7", // "2020-12" (default) or "7"
-	formats, // check `format`; without it `format` is an annotation, as 2020-12 specifies
-	schemas: { "https://example.com/point.json": point }, // documents for $refs to other documents, by URI
-	unresolvedRefs: "reject", // a $ref that names nothing rejects values at its place; default "throw"
-	coerce: true, // adds coerce() and parse(), see Coercion
+  draft: "7", // "2020-12" (default) or "7"
+  formats, // check `format`; without it `format` is an annotation, as 2020-12 specifies
+  schemas: { "https://example.com/point.json": point }, // documents for $refs to other documents, by URI
+  unresolvedRefs: "reject", // a $ref that names nothing rejects values at its place; default "throw"
+  coerce: true, // adds coerce() and parse(), see Coercion
 });
 ```
 
@@ -118,6 +118,14 @@ A `$ref` that names nothing (a missing definition, a document not in `schemas`) 
 `unresolvedRefs: "reject"` it compiles as `false` instead: only values at that place fail, with the error
 `unresolved reference <ref>`, and the rest of the schema works. Use it for schemas from other systems, such as MCP
 servers, whose references may dangle.
+
+Two different schemas that claim one URI, by `$id` or by an `$anchor` or `$dynamicAnchor` name in one resource, throw
+`Ambiguous identifier <uri>: two different schemas claim it` when the schema compiles (JSON Schema 2020-12 Core
+§9.1.2). With `unresolvedRefs: "reject"`, a reference to that URI compiles as `false` instead, like one that names
+nothing. One schema object met in several places, or equal copies of it, is one schema. The check runs when the
+compiler indexes identifiers, at the first reference or `$id` it meets (for a document of `schemas`, at the first
+reference to it), so an ambiguity no reference can reach may compile without the error. A key of `schemas` claims
+nothing: an `$id` with the same URI can replace that document without the error.
 
 ### TypeBox schemas
 
@@ -152,7 +160,19 @@ else result.errors; // [{ path: "/offset", keyword: "type", message: "expected i
 changes, and never modifies `value`. A value no rule applies to stays as it is. `parse(value)` coerces, then checks:
 `{ ok: true, value }` with the coerced value, or `{ ok: false, errors }` with the errors of the coerced value.
 
-Three passes run in order:
+Pass 0 runs first and repairs the structure, where models often get it wrong:
+
+- A string that holds a JSON object or array, where the schema asks for one and does not accept a string, becomes the
+  parsed value: `'{"limit":"20"}'` for an object schema with an integer `limit` becomes `{ limit: 20 }` once the passes
+  below convert it.
+- An object whose schema sets `additionalProperties: false` loses the keys no `properties` or `patternProperties`
+  names. An object without that keyword keeps its extra keys.
+
+A repair is kept only when the repaired value, after the three passes, validates against the schema it repairs;
+otherwise the value stays as it was. In a union, a value one branch accepts stays as it is; otherwise the first branch
+that accepts its own repair wins.
+
+Then three passes run in order:
 
 1. **Optional nulls.** A `null` in an optional property whose schema rejects `null` is dropped, as if omitted.
 2. **Conversions**, ported from TypeBox 1.3.27's `Value.Convert` and keyed on JSON Schema keywords (the first that
@@ -198,19 +218,38 @@ coerced by any pass.
 - `{ type: "undefined" }` (TypeBox's `Type.Undefined`) matches `undefined`.
 - `equal(a, b)` is JSON equality as `const`, `enum` and `uniqueItems` compare (TypeBox's `Value.Equal`).
 
+## Security
+
+Schemas from other systems (an MCP server's tool schemas) and the values checked against them (a model's arguments)
+are untrusted input:
+
+- `pattern` and `patternProperties` run on JavaScript's regular expression engine, which, as Ajv's
+  [security guide](https://ajv.js.org/security.html) says of the engine built into Node.js, "has exponential
+  worst-case performance": a pattern such as `^(a+)+$` can block the thread on a short string (ReDoS). Node has no
+  stable linear-time engine, so bound the input as that guide advises: `maxLength` next to `pattern` and `format`,
+  and `propertyNames` with `maxLength` next to `patternProperties`.
+- `uniqueItems` compares items that are objects or arrays pair by pair: bound such arrays with `maxItems`.
+- `anyOf` and `oneOf` under `unevaluatedProperties` or `unevaluatedItems` evaluate every branch, so nested unions
+  multiply the work: keep untrusted schemas small and shallow.
+- A value nested deeper than the stack allows, through a recursive `$ref`, makes `check`, `errors`, `validate`,
+  `coerce` and `parse` throw a `RangeError` instead of returning; on Node's default stack, `errors` threw at 1,000
+  levels of a one-property tree. Catch it where values are untrusted.
+
 ## Supported keywords
 
 - Every validation keyword of drafts 2020-12 and 7, including draft 7's `dependencies` and `items` arrays with
   `additionalItems`.
 - `$id`, `$anchor`, `$ref` (local, by anchor, relative and remote), `$dynamicRef` and `$dynamicAnchor`.
 - `unevaluatedProperties` and `unevaluatedItems`.
-- `pattern` and `patternProperties` are ECMAScript regular expressions with the `u` flag.
+- `pattern` and `patternProperties` are ECMAScript regular expressions with the `u` flag. A pattern invalid with the
+  flag but valid without it (some older schemas escape characters the flag rejects) compiles without it; one invalid
+  either way throws when the schema compiles.
 - Not supported: meta-schemas that switch vocabularies on or off (`$vocabulary`), `contentMediaType` and
   `contentEncoding` assertions (optional in the spec), and draft 2019-09's `$recursiveRef`.
 
 ## Benchmarks
 
-Node 24.4.1 on one core of an i9-13900. The other libraries:
+Node 24.4.1 on one core of an i9-13900, with the test suite at commit `3f05891` (2026-10-31). The other libraries:
 
 - ata-validator 1.61.3: its generated code, and its eval-free interpreter chosen with `engine: "interpreter"`;
 - Ajv 8.20.0, with ajv-formats 3.0.1 for the format tests;

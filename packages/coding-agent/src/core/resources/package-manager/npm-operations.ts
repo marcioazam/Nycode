@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { gt, maxSatisfying, rcompare, satisfies } from "semver";
 import { markPathIgnoredByCloudSync } from "../../../fs/paths.ts";
 import { isOfflineModeEnabled } from "../../../management-http/offline-mode.ts";
@@ -19,7 +19,6 @@ import {
 	type NpmSource,
 	type NpmUpdateTarget,
 	type PackageManagerState,
-	resolveManagedNpmPackagePath,
 	type SourceScope,
 	withProgress,
 } from "./types.ts";
@@ -162,59 +161,8 @@ async function runNpmCommand(state: PackageManagerState, args: string[], options
 	await commandOps.runCommand(npmCommand.command, [...npmCommand.args, ...args], options);
 }
 
-function runNpmCommandSync(state: PackageManagerState, args: string[]): string {
-	const npmCommand = getNpmCommand(state);
-	return commandOps.runCommandSync(npmCommand.command, [...npmCommand.args, ...args]);
-}
-
-function getGlobalNpmRoot(state: PackageManagerState): string {
-	const npmCommand = getNpmCommand(state);
-	const commandKey = [npmCommand.command, ...npmCommand.args].join("\0");
-	if (state.globalNpmRoot && state.globalNpmRootCommandKey === commandKey) {
-		return state.globalNpmRoot;
-	}
-	if (getPackageManagerName(state) === "bun") {
-		const binDir = npmOps.runNpmCommandSync(state, ["pm", "bin", "-g"]).trim();
-		state.globalNpmRoot = join(dirname(binDir), "install", "global", "node_modules");
-	} else {
-		state.globalNpmRoot = npmOps.runNpmCommandSync(state, ["root", "-g"]).trim();
-	}
-	state.globalNpmRootCommandKey = commandKey;
-	return state.globalNpmRoot;
-}
-
-function getPnpmGlobalPackagePath(state: PackageManagerState, packageName: string): string | undefined {
-	if (getPackageManagerName(state) !== "pnpm") {
-		return undefined;
-	}
-
-	const output = npmOps.runNpmCommandSync(state, ["list", "-g", "--depth", "0", "--json"]);
-	const entries = JSON.parse(output) as Array<{ dependencies?: Record<string, { path?: string }> }>;
-	for (const entry of entries) {
-		const path = entry.dependencies?.[packageName]?.path;
-		if (path) return path;
-	}
-	return undefined;
-}
-
-function getLegacyGlobalNpmInstallPath(state: PackageManagerState, source: NpmSource): string | undefined {
-	try {
-		return (
-			getPnpmGlobalPackagePath(state, source.name) ??
-			resolveManagedNpmPackagePath(npmOps.getGlobalNpmRoot(state), source.name)
-		);
-	} catch {
-		return undefined;
-	}
-}
-
 export function getNpmInstallPath(state: PackageManagerState, source: NpmSource, scope: SourceScope): string {
-	const managedPath = getManagedNpmInstallPath(state, source, scope);
-	if (scope !== "user" || existsSync(managedPath)) {
-		return managedPath;
-	}
-	const legacyPath = getLegacyGlobalNpmInstallPath(state, source);
-	return legacyPath && existsSync(legacyPath) ? legacyPath : managedPath;
+	return getManagedNpmInstallPath(state, source, scope);
 }
 
 export function getInstalledNpmVersion(installedPath: string): string | undefined {
@@ -481,9 +429,7 @@ async function updateNpmBatch(
 }
 
 export const npmOps = {
-	getGlobalNpmRoot,
 	runNpmCommand,
-	runNpmCommandSync,
 	getLatestNpmVersion,
 	npmHasAvailableUpdate,
 	shouldUpdateNpmSource,

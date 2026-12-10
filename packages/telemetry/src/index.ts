@@ -508,7 +508,7 @@ function sanitizeOperationalAttributes(attributes: SpanAttributes): Readonly<Spa
 	return Object.freeze(sanitized);
 }
 
-export type RetryTelemetryLayer = "http" | "ws" | "stream";
+type RetryTelemetryLayer = "http" | "ws" | "stream";
 
 export interface RetrySpanAttributesInput {
 	readonly attempt: number;
@@ -543,9 +543,9 @@ export function createRetrySpanAttributes(input: RetrySpanAttributesInput): Read
 	});
 }
 
-export type SkillTelemetryScope = "builtin" | "user" | "project" | "workspace" | "plugin" | "extension" | (string & {});
+type SkillTelemetryScope = "builtin" | "user" | "project" | "workspace" | "plugin" | "extension" | (string & {});
 
-export type SkillInvocationType = "explicit" | "implicit" | "slash" | "tool" | (string & {});
+type SkillInvocationType = "explicit" | "implicit" | "slash" | "tool" | (string & {});
 
 export interface SkillInvocationAttributesInput {
 	readonly name: string;
@@ -571,7 +571,7 @@ export function createSkillInvocationAttributes(
 	});
 }
 
-export type SandboxTelemetryMode =
+type SandboxTelemetryMode =
 	| "none"
 	| "read-only"
 	| "workspace-write"
@@ -581,7 +581,7 @@ export type SandboxTelemetryMode =
 	| "docker"
 	| (string & {});
 
-export type SandboxTelemetryOutcome = "ok" | "denied" | "timeout" | "violation" | "error" | "fallback";
+type SandboxTelemetryOutcome = "ok" | "denied" | "timeout" | "violation" | "error" | "fallback";
 
 export interface SandboxOutcomeAttributesInput {
 	readonly mode: SandboxTelemetryMode;
@@ -698,7 +698,7 @@ export function createTelemetryCollector(options?: { readonly maxSpans?: number 
 	};
 }
 
-export interface StructuredSpanEventInput {
+interface StructuredSpanEventInput {
 	readonly name: string;
 	readonly timeMs?: number;
 	readonly attributes?: SpanAttributes;

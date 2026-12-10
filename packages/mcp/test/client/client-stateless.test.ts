@@ -274,6 +274,24 @@ describe("McpClient on the stateless revision (2026-07-28)", () => {
 		await client.close();
 	});
 
+	it("sends the caller's _meta on every round, under the revision's own metadata", async () => {
+		const { client, server } = await connectStateless();
+		server.setHandler("tools/call", (request) =>
+			(request.params as { requestState?: string }).requestState === undefined
+				? { resultType: "input_required", inputRequests: { roots: { method: "roots/list" } }, requestState: "s" }
+				: { resultType: "complete", content: [] },
+		);
+		const traceparent = "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01";
+		const meta = { traceparent, "io.modelcontextprotocol/protocolVersion": "forged" };
+		await client.callTool("traced", {}, { meta });
+		const calls = requestsOf(server).filter((request) => request.method === "tools/call");
+		expect(calls.map((request) => (request.params as Record<string, unknown>)._meta)).toEqual([
+			{ traceparent, ...STATELESS_META },
+			{ traceparent, ...STATELESS_META },
+		]);
+		await client.close();
+	});
+
 	it("fails requests that ask for input the client does not provide, or that never complete", async () => {
 		const { client, server } = await connectStateless();
 		server.setHandler("tools/call", (request) =>

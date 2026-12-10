@@ -167,7 +167,9 @@ function createClient(
 		httpOptions.headers = headers;
 	}
 
-	return new GoogleGenAI({ apiKey, httpOptions });
+	// Pin the Gemini API: without `vertexai`, the SDK switches to Vertex AI when
+	// GOOGLE_GENAI_USE_VERTEXAI or GOOGLE_GENAI_USE_ENTERPRISE is set.
+	return new GoogleGenAI({ apiKey, httpOptions, vertexai: false });
 }
 
 function buildParams(

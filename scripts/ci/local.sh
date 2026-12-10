@@ -14,7 +14,8 @@ cache=${CI_LOCAL_CACHE:-$HOME/.cache/nycode-ci}
 max=${CI_LOCAL_MAX_S:-900}
 # A SHA, not a ref: run-security.sh scans a clone of the common git dir, where `origin/main` names the local `main`.
 base=$(git rev-parse --verify "${BASE_SHA:-origin/main}^{commit}")
-export TOOLS_BIN=$cache/bin
+TOOLS_BIN=$cache/bin-$(sha256sum scripts/ci/install-tools.sh | cut -c1-16)
+export TOOLS_BIN
 mkdir -p "$cache"
 
 # Options first: a typo fails before any download.
@@ -59,7 +60,7 @@ publish() { # name state seconds
 }
 
 tmp=$(mktemp -d -p "$cache")
-trap 'rm -r "$tmp"' EXIT
+trap 'rm -r -- "$tmp" </dev/null || echo "local-ci: could not remove $tmp" >&2' EXIT
 failed=()
 gate() { # name cmd...
   local name=$1 start=$SECONDS left=$((max - SECONDS)) rc=0
@@ -70,7 +71,7 @@ gate() { # name cmd...
     exit 124
   fi
   timeout "$left" env CI=true BASE_SHA="$base" RUNNER_TEMP="$tmp/$name/rt" \
-    HOME="$tmp/$name/home" LEAKS_LOG_OPTS=HEAD PATH="$TOOLS_BIN:$venv/bin:$PATH" "$@" >"$tmp/$name/log" 2>&1 || rc=$?
+    HOME="$tmp/$name/home" LEAKS_LOG_OPTS=HEAD PATH="$TOOLS_BIN:$venv/bin:$PATH" "$@" </dev/null >"$tmp/$name/log" 2>&1 || rc=$?
   if ((rc == 0)); then
     echo "ok    $name ($((SECONDS - start))s)"
     publish "$name" success $((SECONDS - start))

@@ -190,8 +190,12 @@ export function createFindToolDefinition(
 				void (async () => {
 					try {
 						const searchPath = resolveToCwd(searchDir || ".", ctx?.cwd || cwd);
-						// fd treats --max-results 0 as unlimited, so a limit below 1 means 1.
-						const effectiveLimit = Math.max(1, Math.floor(limit ?? DEFAULT_LIMIT));
+						// fd treats --max-results 0 as unlimited, so a limit below 1 means 1; past MAX_SAFE_INTEGER the
+						// count reaches fd in exponent notation ("1e+300"), which it rejects.
+						const effectiveLimit = Math.min(
+							Math.max(1, Math.floor(limit ?? DEFAULT_LIMIT)),
+							Number.MAX_SAFE_INTEGER,
+						);
 						// A searchV2 cursor carries the offset of its page.
 						const effectiveOffset =
 							cursorOffset > 0

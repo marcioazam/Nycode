@@ -6,6 +6,7 @@
 import * as crypto from "node:crypto";
 import { appendFile, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { withFileMutationQueue } from "../../tools/file-mutation/file-mutation-queue.ts";
 import { parseSessionEntries } from "../entries/entry-parsing.ts";
 import { foldSessionSummary } from "./summary.ts";
 import type { SessionKey, SessionListItem, SessionStore, SessionStoreEntry, SessionSummaryRecord } from "./types.ts";
@@ -152,26 +153,31 @@ export class LocalFileSessionStore implements Required<SessionStore> {
 			return;
 		}
 
-		const dir = this.projectDir(key.projectKey);
-		await mkdir(dir, { recursive: true, mode: 0o700 });
 		const transcriptPath = this.mainTranscriptPath(key.projectKey, key.sessionId);
-		// A crash can leave a torn last line without its newline; starting on a fresh line keeps it from swallowing this batch.
-		const payload = (await endsOnLineBoundary(transcriptPath)) ? serialized : `\n${serialized}`;
-		await appendFile(transcriptPath, payload, { encoding: "utf8", mode: 0o600 });
+		// One append at a time per transcript: the sidecar update below is a read-modify-write.
+		await withFileMutationQueue(transcriptPath, async () => {
+			const dir = this.projectDir(key.projectKey);
+			await mkdir(dir, { recursive: true, mode: 0o700 });
+			// A crash can leave a torn last line without its newline; starting on a fresh line keeps it from swallowing
+			// this batch.
+			const payload = (await endsOnLineBoundary(transcriptPath)) ? serialized : `\n${serialized}`;
+			await appendFile(transcriptPath, payload, { encoding: "utf8", mode: 0o600 });
 
-		// Use the transcript file's filesystem mtime so summary.mtime stays on the exact same clock as listSessions().
-		const fileStats = await stat(transcriptPath);
-		const mtimeMs = Math.floor(fileStats.mtimeMs);
-		const sidecarPath = this.summaryPath(key.projectKey, key.sessionId);
-		const prev = await readSummarySidecar(sidecarPath);
-		const summaryMtime = Math.max(mtimeMs, prev?.mtime ?? 0);
-		// No sidecar but entries before this batch: fold the whole transcript, or the summary would count only this batch.
-		const foldEntries =
-			prev === undefined && fileStats.size > Buffer.byteLength(payload)
-				? ((await this.load(key)) ?? entries)
-				: entries;
-		const nextSummary = foldSessionSummary(prev, key, foldEntries, summaryMtime);
-		await atomicWriteJson(sidecarPath, nextSummary);
+			// Use the transcript file's filesystem mtime so summary.mtime stays on the exact same clock as listSessions().
+			const fileStats = await stat(transcriptPath);
+			const mtimeMs = Math.floor(fileStats.mtimeMs);
+			const sidecarPath = this.summaryPath(key.projectKey, key.sessionId);
+			const prev = await readSummarySidecar(sidecarPath);
+			const summaryMtime = Math.max(mtimeMs, prev?.mtime ?? 0);
+			// No sidecar but entries before this batch: fold the whole transcript, or the summary would count only this
+			// batch.
+			const foldEntries =
+				prev === undefined && fileStats.size > Buffer.byteLength(payload)
+					? ((await this.load(key)) ?? entries)
+					: entries;
+			const nextSummary = foldSessionSummary(prev, key, foldEntries, summaryMtime);
+			await atomicWriteJson(sidecarPath, nextSummary);
+		});
 	}
 
 	async load(key: SessionKey): Promise<SessionStoreEntry[] | null> {

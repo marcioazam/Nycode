@@ -1,4 +1,4 @@
-# Benchmark arms (docs/bench/README.md). Every arm uses the same Claude account: the OAuth access token is read
+# Benchmark arms (docs/bench/RUNBOOK.md). Every arm uses the same Claude account: the OAuth access token is read
 # at run time from $BENCH_CC_CREDENTIALS (bench/arms/oauth-token.sh) and never written anywhere.
 # Model and effort are fixed per round by `bench run --model`; thinking/effort below is the arm default.
 
@@ -158,3 +158,15 @@ effort = "settings.json"
 profile = "arm nycode with NYCODE_COMPACT_AT=1000000 (no compaction limit inside a run, as main before F-08; control: nycode)"
 stage_prefix = "bench-nycode"
 env = { NYCODE_COMPACT_AT = "1000000" }
+
+# Prompt arm (2026-12-09 goal, hypothesis 6: does the headless ponytail section make runs stop before verifying?):
+# same stage and build as `nycode`, compared with the control `nycode` on Terminal-Bench 2.1 (`bench/run.py sota run`).
+
+[nycode-ponytail-off]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with PONYTAIL_HEADLESS_MODE=off (no ponytail section in headless runs; control: nycode)"
+stage_prefix = "bench-nycode"
+env = { PONYTAIL_HEADLESS_MODE = "off" }

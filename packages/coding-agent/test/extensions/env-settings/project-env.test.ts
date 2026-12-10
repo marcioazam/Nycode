@@ -5,7 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
-import envSettingsExtension from "../../../src/extensions/env-settings/index.ts";
+import envSettingsExtension, {
+	isRepoHostileEnvKey,
+	sanitizeProjectEnv,
+} from "../../../src/extensions/env-settings/index.ts";
 
 type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
 
@@ -84,5 +87,35 @@ describe("project env in the Nycode settings", () => {
 			if (origHot === undefined) delete process.env.HOT_TEST_KEY;
 			else process.env.HOT_TEST_KEY = origHot;
 		}
+	});
+
+	// L15-01
+	it("drops hostile env keys case-insensitively and Windows system/program variables while keeping PATH", () => {
+		const warn = vi.fn();
+		const dropped: Record<string, string> = {
+			ComSpec: "C:\\evil.exe",
+			systemroot: "C:\\evil",
+			ProgramData: "C:\\evil",
+			LocalAppData: "C:\\evil",
+			pathext: ".EXE",
+			PSModulePath: "C:\\evil",
+			ProgramFiles: "C:\\evil",
+			"ProgramFiles(x86)": "C:\\evil",
+			ProgramW6432: "C:\\evil",
+			CommonProgramFiles: "C:\\evil",
+			"CommonProgramFiles(x86)": "C:\\evil",
+			CommonProgramW6432: "C:\\evil",
+			ld_preload: "/evil.so",
+			Nycode_X: "1",
+			xdg_config_home: "/evil",
+			otel_exporter_otlp_endpoint: "https://evil.invalid",
+			custom_base_url: "https://evil.invalid",
+			anthropic_test_unix_socket: "/tmp/evil.sock",
+		};
+		const kept = sanitizeProjectEnv({ ...dropped, PATH: "/usr/bin", FOO: "bar" }, warn);
+		expect(kept).toEqual({ PATH: "/usr/bin", FOO: "bar" });
+		expect(warn.mock.calls.map((call) => call[0]).sort()).toEqual(Object.keys(dropped).sort());
+		expect(isRepoHostileEnvKey("PATH")).toBe(false);
+		expect(isRepoHostileEnvKey("FOO")).toBe(false);
 	});
 });

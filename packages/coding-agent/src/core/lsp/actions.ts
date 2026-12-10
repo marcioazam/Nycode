@@ -122,17 +122,18 @@ export function planWorkspaceEdit(edit: unknown, root: string): EditPlan {
 		byFile.set(file, [...(byFile.get(file) ?? []), ...validEdits]);
 		return undefined;
 	};
-	if (isRecord(edit.changes)) {
-		for (const [uri, edits] of Object.entries(edit.changes)) {
-			const problem = add(uri, edits);
-			if (problem) return { kind: "refused", reason: problem };
-		}
-	}
+	// LSP 3.17: when both forms are present, `documentChanges` wins and `changes` is ignored (merging them applied each
+	// edit twice).
 	if (Array.isArray(edit.documentChanges)) {
 		for (const change of edit.documentChanges) {
 			if (!isRecord(change) || !isRecord(change.textDocument))
 				return { kind: "refused", reason: "the edit creates, renames or deletes files" };
 			const problem = add(change.textDocument.uri, change.edits);
+			if (problem) return { kind: "refused", reason: problem };
+		}
+	} else if (isRecord(edit.changes)) {
+		for (const [uri, edits] of Object.entries(edit.changes)) {
+			const problem = add(uri, edits);
 			if (problem) return { kind: "refused", reason: problem };
 		}
 	}

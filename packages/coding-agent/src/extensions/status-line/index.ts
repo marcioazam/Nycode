@@ -428,7 +428,8 @@ export default function statusLine(nycode: ExtensionAPI) {
 		if (resets.length === 0) return;
 		const delayMs = Math.min(...resets) * 1000 - Date.now();
 		if (delayMs <= 0) return;
-		expiryTimer = setTimeout(() => scheduleRefresh(), delayMs);
+		// Node runs a delay above 2^31 - 1 ms after 1 ms (TimeoutOverflowWarning): cap it, refreshing early at worst.
+		expiryTimer = setTimeout(() => scheduleRefresh(), Math.min(delayMs, 2_147_483_647));
 		expiryTimer.unref?.();
 	}
 
@@ -542,6 +543,12 @@ export default function statusLine(nycode: ExtensionAPI) {
 		rateLimitsProvider = undefined;
 		rateLimitWarned = false;
 		clearInterval(refreshTimer);
+		config = undefined;
+		disposeSettingsWatch();
+		disposeSettingsWatch = () => {};
+		exportResourcesRoot();
+		// The status line is a UI row; without UI nothing here runs (no command, timer, or watcher).
+		if (!ctx.hasUI) return;
 		// Seed running totals from all session entries: a resumed or forked session starts
 		// with history, and message_end accumulates from here on.
 		const initialTotals = sessionUsageTotals(ctx);
@@ -559,7 +566,6 @@ export default function statusLine(nycode: ExtensionAPI) {
 		const files = hookFiles(ctx.cwd, os.homedir(), trusted);
 		// Claude's disableAllHooks also turns off the custom statusLine command; the
 		// built-in segment still renders as the fallback.
-		exportResourcesRoot();
 		const own: unknown = nycode.getSettings().statusLine;
 		const resolveFallback = (): string | undefined =>
 			own === undefined && config && config.command !== SETTINGS_DEFAULTS.statusLine.command
@@ -614,7 +620,6 @@ export default function statusLine(nycode: ExtensionAPI) {
 		const primeira = runCommand(ctx).finally(() => marcarStatusPendente(false));
 		// Awaited, bounded, so the widget is in before the ui extension installs the editor above it: landing after the
 		// editor, it pushed the editor up. A slower script still finishes; the opening keeps waiting through statusPendente.
-		if (!ctx.hasUI) return;
 		let limite: ReturnType<typeof setTimeout> | undefined;
 		await Promise.race([
 			primeira,

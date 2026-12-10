@@ -42,7 +42,7 @@ function loadOpenRouterImagesProviderModule(): Promise<OpenRouterImagesProviderM
 	return openRouterImagesProviderModulePromise;
 }
 
-export const generateChatImagesOpenRouter: ImagesFunction<ImagesOptions> = async (
+const generateChatImagesOpenRouter: ImagesFunction<ImagesOptions> = async (
 	model: ImageModel<ImageApi>,
 	context: ImagesContext,
 	options?: ImagesOptions,
@@ -55,7 +55,7 @@ export const generateChatImagesOpenRouter: ImagesFunction<ImagesOptions> = async
 	}
 };
 
-export const generateImagesOpenRouter: ImagesFunction<ImagesOptions> = async (
+const generateImagesOpenRouter: ImagesFunction<ImagesOptions> = async (
 	model: ImageModel<ImageApi>,
 	context: ImagesContext,
 	options?: ImagesOptions,
@@ -68,7 +68,7 @@ export const generateImagesOpenRouter: ImagesFunction<ImagesOptions> = async (
 	}
 };
 
-export function registerBuiltInImagesApiProviders(): void {
+function registerBuiltInImagesApiProviders(): void {
 	registerImagesApiProvider({
 		api: "openrouter-chat-images",
 		generateImages: generateChatImagesOpenRouter,

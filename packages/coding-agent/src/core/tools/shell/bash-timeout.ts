@@ -6,12 +6,17 @@
  * CI polls burn wall time. Refusing a request above the cap discarded the whole tool call (heredocs included), so
  * the cap clamps instead. 600 s is deliberate: a repository gate runs in a single `bash` call and takes minutes.
  *
- * `tools.bash.backgroundOnTimeout` (env NYCODE_BASH_TIMEOUT_BG): a command that exceeds its time is not killed; it
- * keeps running in the background and the model receives its pid and log path.
+ * `tools.bash.backgroundOnTimeout` (env NYCODE_BASH_TIMEOUT_BG, on by default): a command that exceeds a timeout of
+ * `BACKGROUND_MIN_TIMEOUT_S` or more is not killed; it keeps running in the background and the model receives where
+ * its output goes. A shorter timeout is a probe and stops the command.
  */
 
 export const DEFAULT_TIMEOUT_S = 600;
 export const MAX_TIMEOUT_S = 1800;
+/** Shortest timeout whose expiry leaves the command running: the main session's default (`bash.mainGuard.timeoutSec`)
+ * and Claude Code's. Shorter timeouts are probes the model chose to stop (a server started with `timeout: 5` to read
+ * its log); 60 s, 30 s and 10 s are most of the timeouts in recorded sessions (ADR-0044). */
+export const BACKGROUND_MIN_TIMEOUT_S = 120;
 /** Extra seconds the tool waits past the script's own deadline so the shell trap fires before the tool kills it. */
 const BACKGROUND_SLACK_S = 60;
 
@@ -36,18 +41,41 @@ export function decideTimeout(
 
 /** Own content block added to a bash "Command timed out" result: the tool only says how long it waited, not that more is capped. */
 const TIMEOUT_HINT = `[bash-timeout] Timeouts are capped at ${MAX_TIMEOUT_S} s. For longer work run it in the background (nohup <cmd> > log 2>&1 & echo $!) and wait with: while kill -0 PID 2>/dev/null; do sleep 5; done (returns as soon as it ends; no fixed sleep), then read the log.`;
+/** The hint where the bash tool can start a background run: the main session refuses the `while kill -0` loop above. */
+const TIMEOUT_HINT_BACKGROUND =
+	"[bash-timeout] For work that needs more time, run it again with run_in_background: true: it keeps running and you are notified when it finishes (no polling or sleep).";
+/** Says in a bash timeout message why the command was not adopted by the run registry (`onTimeoutAdopt` threw). */
+export const NOT_MOVED_TO_BACKGROUND = "It could not move to the background";
 
-/** Content with the timeout hint as a last text block when a bash call failed with "Command timed out after"; else the same array. */
+/**
+ * Content with the timeout hint as a last text block when a bash call failed with "Command timed out after"; else the
+ * same array. `canBackground` says whether the session can start a `run_in_background` command; it is asked only for
+ * a bash timeout. A timeout that says why the command could not move to the background gets no hint: that cause (a
+ * full run registry) would refuse a background retry too, and the main session refuses the nohup recipe's wait.
+ */
 export function withTimeoutHint<T extends { type: string }>(
 	toolName: string,
 	isError: boolean,
 	content: T[],
+	canBackground: () => boolean,
 ): (T | { type: "text"; text: string })[] {
 	if (toolName !== "bash" || !isError) return content;
-	const timedOut = content.some(
-		(c) => c.type === "text" && (c as { text?: string }).text?.includes("Command timed out after"),
+	const says = (text: string): boolean =>
+		content.some((c) => c.type === "text" && (c as { text?: string }).text?.includes(text));
+	return says("Command timed out after") && !says(NOT_MOVED_TO_BACKGROUND)
+		? [...content, { type: "text", text: canBackground() ? TIMEOUT_HINT_BACKGROUND : TIMEOUT_HINT }]
+		: content;
+}
+
+/** A command that hits a timeout of `seconds` keeps running in the background instead of being killed: it is not empty,
+ * not already in the background (trailing `&`), not a plain wait (leading `sleep`), and the timeout is no probe. */
+export function keepsRunningOnTimeout(command: string, seconds: number): boolean {
+	return (
+		seconds >= BACKGROUND_MIN_TIMEOUT_S &&
+		command.trim().length > 0 &&
+		!/&\s*$/.test(command) &&
+		!/^\s*sleep /.test(command)
 	);
-	return timedOut ? [...content, { type: "text", text: TIMEOUT_HINT }] : content;
 }
 
 // biome-ignore lint/suspicious/noTemplateCurlyInString: shell expansion, not JS
@@ -87,9 +115,7 @@ export function applyBashTimeout(
 	if (
 		backgroundOnTimeout &&
 		process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS !== "1" &&
-		command.trim() &&
-		!/&\s*$/.test(command) &&
-		!/^\s*sleep /.test(command)
+		keepsRunningOnTimeout(command, t)
 	) {
 		const id = toolCallId.replace(/[^A-Za-z0-9_-]/g, "_");
 		return { command: wrapForBackground(command, t, id), timeout: t + BACKGROUND_SLACK_S };

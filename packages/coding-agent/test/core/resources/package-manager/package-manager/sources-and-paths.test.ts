@@ -1,10 +1,10 @@
-// DefaultPackageManager: extension sources, progress, command spawning, source parsing, install paths, settings normalization, HTTPS git URLs.
+// DefaultPackageManager: extension sources, progress, source parsing, install paths, settings normalization, HTTPS git URLs.
 
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { commandOps, runCommandSync } from "../../../../../src/core/resources/package-manager/command-runner.ts";
+import { commandOps } from "../../../../../src/core/resources/package-manager/command-runner.ts";
 import { getNpmInstallPath } from "../../../../../src/core/resources/package-manager/npm-operations.ts";
 import { getPackageIdentity, parseSource } from "../../../../../src/core/resources/package-manager/source-parsing.ts";
 import type { ProgressEvent } from "../../../../../src/core/resources/package-manager/types.ts";
@@ -216,17 +216,6 @@ describe("DefaultPackageManager", () => {
 
 			// For now just verify no errors - npm/git would trigger actual events
 			expect(events.length).toBe(0);
-		});
-	});
-});
-
-describe("DefaultPackageManager", () => {
-	describe("command spawning", () => {
-		it("should preserve argv entries containing spaces", () => {
-			const valueWithSpace = "C:\\Users\\A B\\.nycode\\npm";
-			const output = runCommandSync(process.execPath, ["-e", "console.log(process.argv[1])", valueWithSpace]);
-
-			expect(output).toBe(valueWithSpace);
 		});
 	});
 });

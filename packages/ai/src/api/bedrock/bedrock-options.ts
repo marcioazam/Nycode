@@ -3,7 +3,7 @@
 import type { ThinkingLevel } from "../../providers/models/model-schema.ts";
 import type { StreamOptions, ThinkingBudgets } from "../../types/request-options.ts";
 
-export type BedrockThinkingDisplay = "summarized" | "omitted";
+type BedrockThinkingDisplay = "summarized" | "omitted";
 
 export interface BedrockOptions extends StreamOptions {
 	region?: string;

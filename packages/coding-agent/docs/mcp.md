@@ -67,7 +67,7 @@ HTTP servers use `url`, `headers`, `oauth` (see [Authenticate with OAuth](#authe
 
 Both server types support:
 
-- `timeout`: per-request timeout in seconds (default 60). Progress notifications reset it.
+- `timeout`: per-request timeout in seconds (default 60). Progress notifications reset it, up to one hour per request, or `timeout` when that is longer.
 - `protocol`: `"2026-07-28"` to speak only the stateless MCP revision (see [Protocol versions](#protocol-versions)). Default: `"auto"`.
 - `enabled: false`: keep the entry without connecting to it.
 - `exposure` and `toolExposure`: control how tools reach the model (see [Control tool exposure](#control-tool-exposure)).
@@ -225,8 +225,6 @@ Each server tool is registered as `mcp__<server>__<tool>`. The server's `exposur
 | `deferred` | Not declared until [`tool_search`](cli.md#tools) loads a match for the next model call. | Large servers whose tools should be called directly after discovery. |
 | `direct` | Declared to the model like a built-in tool and also callable from codemode. | Small, frequently used tool sets. |
 | `hidden` | Registered but unreachable. | Servers or tools that should remain unavailable. |
-
-`codemode-deferred` is accepted as an alias for `codemode`.
 
 Servers with `codemode` or `deferred` tools are listed in the `mcp_servers` section of the system prompt, with how their tools are reached and one line from the configured `description` or, once connected, from the server instructions. Nycode updates the section when a prompt starts, after waiting for servers with `direct` tools. When it changed, for example because a server connected and its summary became available, Nycode appends the new section to the conversation instead of changing tool declarations, so earlier messages stay cached. `describeNamespace()` and the `namespace` option of `searchTools()` accept `mcp__dev-radius`, `mcp__dev_radius`, `dev-radius`, or `dev_radius`.
 

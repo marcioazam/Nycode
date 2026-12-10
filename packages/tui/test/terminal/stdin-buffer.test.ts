@@ -330,6 +330,70 @@ describe("StdinBuffer", () => {
 			}
 			assert.deepStrictEqual(emittedSequences, ["\r", "x", "\x03", "x", "\t", "x", "\x7f", "x"]);
 		});
+
+		it("caps an oversized pending terminal reply at 4096 characters without emitting its tail as keys", (t) => {
+			t.mock.timers.enable({ apis: ["setTimeout"] });
+			processInput("\x1b]11;rgb:0/0/0");
+			for (let i = 0; i < 50; i++) {
+				processInput("x".repeat(100));
+				assert.ok(buffer.getBuffer().length <= 4096);
+			}
+			// Explicit type: an empty literal would narrow emittedSequences to never[] for the checks below.
+			assert.deepStrictEqual<string[]>(emittedSequences, []);
+
+			processInput("\x07");
+			assert.strictEqual(emittedSequences.length, 1);
+			assert.ok(emittedSequences[0]!.startsWith("\x1b]11;"));
+			assert.ok(emittedSequences[0]!.endsWith("\x07"));
+
+			processInput("ok");
+			assert.deepStrictEqual(emittedSequences.slice(1), ["o", "k"]);
+		});
+
+		it("keeps the last character across the 4096-char cap so a split ST completes", () => {
+			processInput(`\x1b]11;${"a".repeat(4092)}\x1b`);
+			assert.strictEqual(buffer.getBuffer(), "\x1b]11;\x1b");
+			assert.deepStrictEqual(emittedSequences, []);
+
+			processInput("\\ok");
+			assert.deepStrictEqual(emittedSequences, ["\x1b]11;\x1b\\", "o", "k"]);
+		});
+
+		it("keeps a 4096-char pending reply intact and trims at 4097 chars", () => {
+			const boundary = `\x1b]11;${"a".repeat(4091)}`;
+			assert.strictEqual(boundary.length, 4096);
+			processInput(boundary);
+			assert.strictEqual(buffer.getBuffer(), boundary);
+
+			processInput("a");
+			assert.strictEqual(buffer.getBuffer(), "\x1b]11;a");
+		});
+
+		it("discards an oversized incomplete sequence without a reply header", () => {
+			processInput(`\x1b]${"a".repeat(4998)}`);
+			assert.strictEqual(buffer.getBuffer(), "");
+			assert.deepStrictEqual(emittedSequences, []);
+
+			processInput("ok");
+			assert.deepStrictEqual(emittedSequences, ["o", "k"]);
+		});
+
+		it("discards an oversized Kitty reply header exceeding the 4096-char pending limit", () => {
+			processInput(`\x1b_Ga=${"1".repeat(5000)};payload`);
+			assert.ok(buffer.getBuffer().length <= 4096);
+			assert.deepStrictEqual(emittedSequences, []);
+
+			processInput("ok");
+			assert.deepStrictEqual(emittedSequences, ["o", "k"]);
+		});
+
+		it("keeps a complete OSC 11 reply split across 3 chunks as a single sequence", (t) => {
+			t.mock.timers.enable({ apis: ["setTimeout"] });
+			processInput("\x1b]11;");
+			processInput("rgb:1111/2222/");
+			processInput("3333\x1b\\");
+			assert.deepStrictEqual(emittedSequences, ["\x1b]11;rgb:1111/2222/3333\x1b\\"]);
+		});
 	});
 
 	describe("Mixed Content", () => {

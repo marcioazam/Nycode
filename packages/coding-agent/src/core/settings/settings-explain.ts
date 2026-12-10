@@ -12,7 +12,7 @@ export interface SettingsKeyWarning {
 	message: string;
 }
 
-export interface ExplainedSetting {
+interface ExplainedSetting {
 	key: string;
 	value: unknown;
 	source: string;

@@ -104,4 +104,20 @@ describe("LSP hardening (U01-RA-019)", () => {
 			{ numRuns: 80 },
 		);
 	});
+
+	// L10-10: a WorkspaceEdit with both `changes` and `documentChanges` had both applied, so every edit ran twice.
+	it("planWorkspaceEdit applies only documentChanges when the edit carries both forms", () => {
+		const file = join(root, "a.ts");
+		writeFileSync(file, "abc\n", "utf8");
+		const uri = pathToFileURL(file).href;
+		const edit = { range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } }, newText: "X" };
+
+		const plan = planWorkspaceEdit(
+			{ changes: { [uri]: [edit] }, documentChanges: [{ textDocument: { uri, version: 1 }, edits: [edit] }] },
+			root,
+		);
+
+		expect(plan.kind).toBe("ok");
+		expect(plan.kind === "ok" ? plan.files.map((entry) => entry.edits.length) : []).toEqual([1]);
+	});
 });

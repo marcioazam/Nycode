@@ -1,3 +1,4 @@
+import { replaceControlCharacters } from "../../ansi-text/ansi-sequences.ts";
 import { MID_PROMPT_COMMAND } from "../../autocomplete/autocomplete.ts";
 import type {
 	AutocompleteItem,
@@ -30,6 +31,7 @@ export class EditorAutocomplete extends EditorDocument {
 	protected autocompleteTriggerPattern = buildTriggerPattern(this.autocompleteTriggerCharacters);
 	private autocompleteDebouncePattern = buildDebouncePattern(this.autocompleteTriggerCharacters);
 	protected autocompleteList: SelectList | undefined;
+	private autocompleteOriginals = new Map<AutocompleteItem, AutocompleteItem>();
 	protected autocompleteState: "regular" | "force" | null = null;
 	protected autocompletePrefix: string = "";
 	private autocompleteMaxVisible: number;
@@ -158,17 +160,33 @@ export class EditorAutocomplete extends EditorDocument {
 	protected acceptAutocompleteSelection(): boolean {
 		const selected = this.autocompleteList?.getSelectedItem();
 		if (!(selected && this.autocompleteProvider)) return false;
-		this.applyCompletionItem(selected, this.autocompletePrefix);
+		this.applyCompletionItem(this.autocompleteOriginals.get(selected) ?? selected, this.autocompletePrefix);
 		this.cancelAutocomplete();
 		return true;
 	}
 
 	private createAutocompleteList(prefix: string, items: AutocompleteItem[]): SelectList {
 		const layout = prefix.startsWith("/") ? SLASH_COMMAND_SELECT_LIST_LAYOUT : undefined;
-		const list = new SelectList(items, this.autocompleteMaxVisible, this.selectListTheme, layout);
+		const originals = new Map<AutocompleteItem, AutocompleteItem>();
+		// File names come from disk and SelectList renders label || value raw (CWE-150).
+		const list = new SelectList(
+			items.map((item) => {
+				const shown = {
+					...item,
+					label: replaceControlCharacters(item.label || item.value),
+					...(item.description === undefined ? {} : { description: replaceControlCharacters(item.description) }),
+				};
+				originals.set(shown, item);
+				return shown;
+			}),
+			this.autocompleteMaxVisible,
+			this.selectListTheme,
+			layout,
+		);
+		this.autocompleteOriginals = originals;
 		list.onSelect = (selected) => {
 			if (!this.autocompleteProvider) return;
-			this.applyCompletionItem(selected, this.autocompletePrefix);
+			this.applyCompletionItem(originals.get(selected) ?? selected, this.autocompletePrefix);
 			this.cancelAutocomplete();
 			this.onChange?.(this.getText());
 		};
@@ -330,6 +348,7 @@ export class EditorAutocomplete extends EditorDocument {
 		this.cancelAutocompleteRequest();
 		this.autocompleteState = null;
 		this.autocompleteList = undefined;
+		this.autocompleteOriginals.clear();
 		this.autocompletePrefix = "";
 	}
 

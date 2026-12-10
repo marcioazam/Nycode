@@ -26,6 +26,7 @@ import { childNestingEnv, recordSpawnCost } from "../nesting/index.ts";
 import { type AgentConfig, resolveModelAlias } from "../registry/agents.ts";
 import { buildCappedRunSummary, type CappedAction, compactArgsLine } from "../render/render.ts";
 import {
+	clampToSpawnLimits,
 	NO_SKILLS_ENV,
 	PARENT_EFFORT_ENV,
 	PARENT_MODEL_ENV,
@@ -327,7 +328,9 @@ function rebuildManagedResumeSpawn(
 	const skillRoots = options?.skillRoots ?? run.spawn.skillRoots ?? [];
 	const memorySection = run.spawn.memorySection;
 	const cliArgs = agentInvocationArgs(
-		memorySection ? { ...effectiveAgent, tools: withMemoryTools(effectiveAgent.tools) } : effectiveAgent,
+		memorySection
+			? clampToSpawnLimits({ ...effectiveAgent, tools: withMemoryTools(effectiveAgent.tools) })
+			: effectiveAgent,
 		resolveModelAlias(effectiveAgent.modelAlias, models),
 	);
 	cliArgs.push(...routed.args, ...cliSettings().forwardArgs);

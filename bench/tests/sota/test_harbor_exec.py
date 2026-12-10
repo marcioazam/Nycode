@@ -253,6 +253,16 @@ def test_build_harbor_env_uses_explicit_allowlist_and_validates_overrides(
         assert secret not in penv
 
 
+def test_build_harbor_env_passes_host_nycode_bundle() -> None:
+    # `sota run` gives no bundle_path: an exported NYCODE_BUNDLE was dropped and nycode_agent.py fell back to
+    # /tmp/nycode-bundle.tgz, measuring whatever build was last written there (2026-12-09).
+    penv = sota_exec.build_harbor_env(
+        {"NYCODE_BUNDLE": "/state/round/nycode-bundle.tgz"}
+    )
+    assert penv["NYCODE_BUNDLE"] == "/state/round/nycode-bundle.tgz"
+    assert "NYCODE_SOTA_EXPORT_DIFF" not in penv
+
+
 def test_build_harbor_env_rejects_bad_allowlisted_host_value_and_arm_env() -> None:
     with pytest.raises(ValueError, match="TERM"):
         sota_exec.build_harbor_env({"TERM": "xterm\ninjected"})

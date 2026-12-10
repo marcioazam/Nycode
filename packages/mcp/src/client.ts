@@ -1,5 +1,6 @@
 import { negotiateProtocol } from "./client/handshake.ts";
 import { runStatelessRequest } from "./client/stateless-helpers.ts";
+import { armRequestTimers } from "./client/timeouts.ts";
 import {
 	type ClientState,
 	type CloseListener,
@@ -7,7 +8,6 @@ import {
 	type ElicitationHandler,
 	type ErrorListener,
 	type McpClientOptions,
-	type McpExtensionResultHandler,
 	McpInitializeRejectedError,
 	type McpRequestOptions,
 	type McpSubscription,
@@ -84,13 +84,13 @@ export {
 	DEFAULT_MAX_LIST_ITEMS,
 	type ElicitationHandler,
 	type McpClientOptions,
-	type McpExtensionResultHandler,
 	McpInitializeRejectedError,
 	type McpRequestOptions,
 	type McpSubscription,
 };
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+const DEFAULT_MAX_TOTAL_TIMEOUT_MS = 60 * 60 * 1000;
 const MAX_LIST_PAGES = 1_000;
 
 export class McpClient {
@@ -366,7 +366,8 @@ export class McpClient {
 					remainingMs === undefined ? options : { ...options, timeoutMs: remainingMs },
 				);
 			} catch (error) {
-				if (error instanceof McpTimeoutError && remainingMs !== undefined) {
+				// The page's own timeout stands for the list's; the page's cap reports its own value.
+				if (error instanceof McpTimeoutError && error.timeoutMs === remainingMs) {
 					throw new McpTimeoutError(totalTimeoutMs);
 				}
 				throw error;
@@ -557,7 +558,11 @@ export class McpClient {
 		send.onId?.(id);
 		const { headers } = send;
 		const progressToken = options.onProgress ? id : undefined;
-		const metaParams = this.stateless ? withStatelessMeta(params, this.meta) : params;
+		const callerParams =
+			options.meta === undefined
+				? params
+				: { ...params, _meta: { ...options.meta, ...(isObject(params?._meta) ? params._meta : {}) } };
+		const metaParams = this.stateless ? withStatelessMeta(callerParams, this.meta) : callerParams;
 		const requestParams =
 			progressToken === undefined
 				? metaParams
@@ -569,11 +574,14 @@ export class McpClient {
 			...(requestParams === undefined ? {} : { params: requestParams }),
 		};
 		return new Promise<unknown>((resolve, reject) => {
+			const timeoutMs = options.timeoutMs ?? this.requestTimeoutMs();
 			const entry: PendingRequest = {
 				resolve,
 				reject,
-				timeoutMs: options.timeoutMs ?? this.requestTimeoutMs(),
+				timeoutMs,
 				timer: undefined,
+				totalTimeoutMs: options.maxTotalTimeoutMs ?? Math.max(DEFAULT_MAX_TOTAL_TIMEOUT_MS, timeoutMs),
+				totalTimer: undefined,
 				signal: options.signal,
 				// The spec forbids cancelling `initialize`.
 				onAbort: () =>
@@ -717,11 +725,7 @@ export class McpClient {
 	}
 
 	private armTimeout(id: JsonRpcId, entry: PendingRequest): void {
-		if (entry.timer) clearTimeout(entry.timer);
-		if (!Number.isFinite(entry.timeoutMs) || entry.timeoutMs <= 0) return;
-		entry.timer = setTimeout(() => {
-			this.cancelPending(id, new McpTimeoutError(entry.timeoutMs), entry.cancellable, "Request timed out");
-		}, entry.timeoutMs);
+		armRequestTimers(entry, (error) => this.cancelPending(id, error, entry.cancellable, "Request timed out"));
 	}
 
 	private cancelPending(id: JsonRpcId, error: unknown, notifyServer: boolean, reason?: string): void {
@@ -743,6 +747,7 @@ export class McpClient {
 	private removePending(id: JsonRpcId, entry: PendingRequest): void {
 		this.pending.delete(id);
 		if (entry.timer) clearTimeout(entry.timer);
+		if (entry.totalTimer) clearTimeout(entry.totalTimer);
 		if (entry.progressToken !== undefined) this.progressRequests.delete(entry.progressToken);
 		entry.signal?.removeEventListener("abort", entry.onAbort);
 		entry.sendController.abort();

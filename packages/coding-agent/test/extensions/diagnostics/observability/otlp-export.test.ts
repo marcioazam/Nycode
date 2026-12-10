@@ -60,7 +60,7 @@ const linhas = (f: string): OtlpTracePayload[] =>
 		.trim()
 		.split("\n")
 		.map((l) => JSON.parse(l) as OtlpTracePayload);
-const resp = (status: number) => ({ ok: status >= 200 && status < 300, status }) as Response;
+const resp = (status: number) => new Response(null, { status });
 
 function fakeFetch(status = 200) {
 	const chamadas: { url: string; init: RequestInit | undefined }[] = [];
@@ -74,7 +74,7 @@ function fakeFetch(status = 200) {
 test("paraOtlp: forma, ids, nanos via BigInt e status", () => {
 	const o = paraOtlp([span({ parentId: "c".repeat(16), attrs: { s: "a", i: 3, d: 1.5, b: true } })], {
 		"service.name": "nycode",
-	}) as OtlpTracePayload;
+	});
 	const rs = o.resourceSpans[0];
 	assert.ok(rs);
 	assert.deepEqual(rs.resource.attributes, [{ key: "service.name", value: { stringValue: "nycode" } }]);
@@ -98,10 +98,7 @@ test("paraOtlp: forma, ids, nanos via BigInt e status", () => {
 });
 
 test('paraOtlp: sem parentSpanId, CLIENT em "chat ", erro vira status 2, evento fim = início', () => {
-	const o = paraOtlp(
-		[span({ nome: "chat m", erro: "falhou" }), span({ tipo: "evento", fim: 1700000009999 })],
-		{},
-	) as OtlpTracePayload;
+	const o = paraOtlp([span({ nome: "chat m", erro: "falhou" }), span({ tipo: "evento", fim: 1700000009999 })], {});
 	const [a, b] = o.resourceSpans[0]?.scopeSpans[0]?.spans ?? [];
 	assert.ok(a && b);
 	assert.equal("parentSpanId" in a, false);
@@ -163,6 +160,8 @@ test("rede: POST em {endpoint}/v1/traces com headers; filtro só na cópia de re
 		headers: { authorization: "k" },
 		recurso: {},
 		fetch: f,
+		protocolos: { traces: "http/json" },
+		versao: "9.9.9",
 		filtro: (s) => ({
 			...s,
 			attrs: Object.fromEntries(Object.entries(s.attrs).filter(([k]) => k !== "nycode.hook.stderr")),
@@ -173,11 +172,12 @@ test("rede: POST em {endpoint}/v1/traces com headers; filtro só na cópia de re
 	assert.equal(chamadas.length, 1);
 	const chamada = chamadas[0];
 	assert.ok(chamada?.init);
-	const hdrs = chamada.init.headers as Record<string, string>;
+	const hdrs = new Headers(chamada.init.headers);
 	assert.equal(chamada.url, "http://c.local:4318/v1/traces");
 	assert.equal(chamada.init.method, "POST");
-	assert.equal(hdrs["content-type"], "application/json");
-	assert.equal(hdrs.authorization, "k");
+	assert.equal(hdrs.get("content-type"), "application/json");
+	assert.equal(hdrs.get("authorization"), "k");
+	assert.equal(hdrs.get("user-agent"), "Nycode-OTLP-Exporter-JavaScript/9.9.9");
 	assert.ok(chamada.init.signal instanceof AbortSignal);
 	const redePayload = JSON.parse(String(chamada.init.body)) as OtlpTracePayload;
 	const rede = redePayload.resourceSpans[0]?.scopeSpans[0]?.spans[0]?.attributes ?? [];
@@ -208,6 +208,8 @@ test("falha de rede (status e rejeição) chama aoFalhar uma vez por mensagem e 
 		fetch: (async () => {
 			throw new Error("caiu");
 		}) as typeof fetch,
+		// A network error is retried: no real waits between the attempts.
+		dormir: async () => {},
 		aoFalhar: (m) => msgs.push(m),
 	});
 	for (let i = 0; i < 2; i++) {
@@ -301,6 +303,7 @@ test("redação automática em cascata, teto de 4 MiB e rejeição de credenciai
 		recurso: { "service.token": "ghp_1234567890abcdef123456" },
 		maxPayloadBytes: 2048,
 		fetch: f,
+		protocolos: { traces: "http/json" },
 		aoFalhar: (m) => msgs.push(m),
 	});
 	e.registrarRedator((t) => t.replaceAll("MEU_SEGREDO_CUSTOM", "[custom]"));

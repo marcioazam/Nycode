@@ -7,8 +7,6 @@ import type { TuiMode } from "../../../core/settings/settings-manager.ts";
  * Options for InteractiveMode initialization.
  */
 export interface InteractiveModeOptions {
-	/** Providers that were migrated to auth.json (shows warning) */
-	migratedProviders?: string[] | undefined;
 	/** Diagnostics collected before the interactive TUI was initialized. */
 	startupDiagnostics?: AgentSessionRuntimeDiagnostic[] | undefined;
 	/** Warning message if session model couldn't be restored */

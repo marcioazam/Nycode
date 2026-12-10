@@ -45,6 +45,8 @@ export interface McpToolRegistry {
 	ensureDiscoveryActive(ctx: ExtensionContext): void;
 	deactivateIndirectTools(serverName: string): void;
 	ownerOf(toolName: string): string | undefined;
+	/** Names of the tools the server registered; empty until it connects. */
+	toolsOf(server: string): ReadonlySet<string>;
 	resetSession(): void;
 	clearForShutdown(): void;
 }
@@ -282,6 +284,7 @@ export function createMcpToolRegistry(deps: McpToolRegistryDeps): McpToolRegistr
 		ensureDiscoveryActive,
 		deactivateIndirectTools,
 		ownerOf: (toolName: string) => toolOwners.get(toolName)?.split("\0", 1)[0],
+		toolsOf: (server: string) => serverTools.get(server) ?? new Set<string>(),
 		resetSession: () => {
 			warnedUnreachable = false;
 			serverAliases.clear();

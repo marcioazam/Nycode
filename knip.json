@@ -9,7 +9,7 @@
 {
 	"$schema": "https://unpkg.com/knip@6/schema.json",
 	// Programs the code runs that come with the operating system or the user's machine, not from npm.
-	"ignoreBinaries": ["openssl", "script", "rg", "bwrap", "sandbox-exec", "wl-copy", "trash", "cc", "nycode"],
+	"ignoreBinaries": ["openssl", "rg", "bwrap", "sandbox-exec", "wl-copy", "trash", "cc", "nycode"],
 	"workspaces": {
 		".": {
 			"entry": [
@@ -18,7 +18,7 @@
 				// project extensions nycode loads from this directory
 				".nycode/extensions/*.ts",
 				// esbuild entryPoints of scripts/browser-smoke/check-browser-smoke.mjs
-				"scripts/browser-smoke/{agent-treeshake-smoke-entry,browser-smoke-entry,durable-browser-smoke-entry}.ts",
+				"scripts/browser-smoke/{agent-treeshake-smoke-entry,browser-smoke-entry}.ts",
 				// spawned by path: scripts/fork/all.sh, scripts/model-catalog/diff-model-catalog.mjs
 				"scripts/fork/update-lock.mjs",
 				"scripts/model-catalog/generate-thinking-capabilities.mjs",
@@ -47,7 +47,10 @@
 		"packages/ai": {
 			"entry": [
 				// package.json exports and bin point at dist/; these are their sources
-				"src/{index,cli,models,session-resources,compat,oauth,bedrock-provider,bun-oauth,lazy-bedrock-provider,lazy-oauth}.ts",
+				"src/{index,cli,session-resources,compat,oauth}.ts",
+				"src/models/models.ts",
+				"src/bedrock/{bedrock-provider,lazy-bedrock-provider}.ts",
+				"src/auth/{bun-oauth,lazy-oauth}.ts",
 				"src/{providers,api,utils}/*.ts",
 				// the grouped modules, each behind an explicit "./api/<name>" or "./utils/<name>" exports key
 				"src/{api,utils}/*/*.ts",
@@ -58,43 +61,6 @@
 				"test/api/openai-codex/codex-websocket-cached-probe.ts"
 			],
 			"project": ["{src,test,catalog,scripts}/**/*.ts", "*.ts"],
-			"node": false
-		},
-		"packages/chord": {
-			"entry": [
-				// runnable reference apps (README): their files are loaded by path, plugin discovery and aliases
-				"test/examples/**/*.{ts,tsx,mjs,js}",
-				// fixture apps and plugins the node tests load by directory
-				"test/node/fixtures/**/*.{ts,tsx}",
-				// benchmarks run by hand (docs/slices.md)
-				"test/bench/*/*.ts",
-				"test/delta/benchmark/*benchmark.ts",
-				"test/delta/benchmark/*.bench.ts",
-				// generator of the recorded schema fixtures, run by hand as its header documents
-				"test/schema/write-stored.ts",
-				// spawned as a child process by path (src/node/surfaces/base-process.ts)
-				"src/node/surfaces/base-child.ts",
-				// spawned as a child process by path in the host attempt test
-				"test/host/fixtures/spawned/rejection-order.ts",
-				// benchmark run by hand, its worker spawned by path and the model imported by both
-				"test/delta/benchmark/conversation-view/*.ts"
-			],
-			"ignore": [
-				// intentional module of the delta layer, named in src/delta/README.md, without importers yet
-				"src/delta/revision-validator.ts"
-			],
-			"project": ["{src,test}/**/*.{ts,tsx,mjs,js}", "*.ts"],
-			"ignoreDependencies": [
-				// packages the example plugins import that each example installs or aliases at run time
-				// (test/examples/37 and 50 use fake-npm.mjs; 49 and 51 register `@acme/app/v1`; surfaces tests stub `@test/chord`)
-				"@example/app",
-				"@example/legacy",
-				"example-greeting",
-				"example-native",
-				"@acme/app",
-				"@bob/words",
-				"@test/chord"
-			],
 			"node": false
 		},
 		"packages/codemode": {
@@ -143,28 +109,6 @@
 			],
 			"node": false
 		},
-		"packages/durable": {
-			"entry": [
-				// runnable reference programs, like chord's
-				"test/examples/*/*.ts",
-				// worker thread loaded by `new URL` in src/images/node/node.ts
-				"src/images/node/node-worker.ts",
-				// `main` of test-workers/wrangler.jsonc, the workerd test deployment
-				"test-workers/worker.ts"
-			],
-			"project": ["{src,test,test-workers}/**/*.ts", "*.ts"],
-			"node": false
-		},
-		"packages/env": {
-			"entry": [
-				// started as a child process by path (test/daemon/scripted-daemon-command.ts)
-				"test/**/scripted-daemon.ts",
-				// spawned as a child process by path (test/fixtures/agent-shared.ts)
-				"test/fixtures/agent-bridge.ts"
-			],
-			"project": ["{src,test}/**/*.ts", "*.ts"],
-			"node": false
-		},
 		"packages/evals": {
 			"project": ["{src,test,evals,docker}/**/*.ts", "*.ts"],
 			"node": false
@@ -184,6 +128,8 @@
 			"node": false
 		},
 		"packages/telemetry": {
+			// package.json exports point at dist/; these are their sources
+			"entry": ["src/{index,render}.ts"],
 			"project": ["{src,test}/**/*.ts"],
 			"node": false
 		},
@@ -197,116 +143,6 @@
 				"test/manual/*.ts"
 			],
 			"project": ["{src,test,native}/**/*.{ts,mjs}"],
-			"node": false
-		},
-		"apps/p2": {
-			"entry": [
-				// node:test files of the "test" script
-				"test/**/*.test.ts",
-				// plugin facets, one file per kind (FACET_KINDS in src/hosts/plugins.ts), found by directory scan
-				"plugins/*/{server,worker,web,tui}.{ts,tsx}",
-				"test/fixtures/**/{server,worker,web,tui}.{ts,tsx}",
-				// the plugin API (`@p2/app/v1/*` in tsconfig paths), also for plugins outside this repository
-				"src/api/v1/*.ts",
-				// imported by the generated TUI bundle entry (src/hosts/bundles.ts)
-				"src/hosts/tui/tui-worker-runtime.ts",
-				// browser fixtures bundled by name (Browser.loadFixture in test/p2/browser.ts)
-				"test/fixtures/**/*.ts",
-				// started by path: plugins/terminals/daemon/detached.ts spawns main.ts
-				"plugins/terminals/daemon/main.ts",
-				// served at /sw.js by src/hosts/web.ts
-				"public/sw.js",
-				// run by hand as their headers document (`node --import ./src/source.ts scripts/cloud-bundle.ts …` / `scripts/traces.ts …`)
-				"scripts/{cloud-bundle,traces}.ts",
-				// runnable prototype of a design review document: `node demo.ts` (its header)
-				"docs/p3-reviews/session-sync-prototype/*.ts",
-				// a complete example plugin the writing-p2-plugins skill shows the model as text
-				"plugins/agent-plugins/skills/writing-p2-plugins/example/**/*.{ts,tsx}"
-			],
-			"project": ["{src,plugins,test,scripts,public,docs}/**/*.{ts,tsx,js,mjs}"],
-			"ignore": [
-				// copied to a remote host by plugins/envs/sandbox-host.ts and run there by p2-sandbox.sh: it installs
-				// Gondolin on that host (not a dependency of p2) and calls qemu-img
-				"plugins/envs/sandbox/p2-sandbox.mjs"
-			],
-			// imported by CSS (`@import` in src/web/elanor.css), which knip does not read
-			"ignoreDependencies": ["@earendil-works/elanor-fonts"],
-			"node": false
-		},
-		"apps/p3": {
-			"entry": [
-				// node:test files of the "test" and "test:release" scripts
-				"test/{api,build,command,data,server}/**/*.test.ts",
-				"test/release/*.test.ts",
-				"plugins/*/test/**/*.test.ts",
-				// plugin facets, one file per kind (KINDS in src/app.ts), found by Chord's directory scan of the plugin roots
-				"plugins/*/{server,worker}.ts",
-				"plugins/*/web.tsx",
-				// the page's base bundle entry, built by the web surface from WEB_ENTRY (src/install.ts)
-				"src/web/page.tsx",
-				// esbuild entry points of scripts/build-release.ts
-				"src/{bin,worker,supervisor,minimum-node}.ts",
-				// benchmarks run by hand (docs/performance.md)
-				"bench/{,*/}*.ts",
-				// fixture plugins loaded by directory scan in the tests that pass their directory (test/support.ts PROBE, …)
-				"test/plugins/*/{server,worker}.ts",
-				"test/plugins/*/web.tsx",
-				// esbuild inputs of plugins/host-bridge/test/fixture/build.ts (the stand-in and its API shims, named by path string)
-				"plugins/host-bridge/test/fixture/{stand-in,shim-v1,shim-v1-web}.ts",
-				// a plugin copied to a temp dir and loaded by discovery in relay-stand-in.test.ts
-				"plugins/host-bridge/test/relay-stand-in/server.ts",
-				// run by hand as its header documents: the mutation test of the things plugin's tests
-				"plugins/things/test/mutations/mutations.ts"
-			],
-			"project": ["{src,plugins,test,scripts,bench,old}/**/*.{ts,tsx,js,mjs}"],
-			"ignore": [
-				// generated by fixture/build.ts and committed so a host's tests read it without Node (fixture.test.ts fails while stale)
-				"plugins/host-bridge/test/fixture/stand-in.js"
-			],
-			"node": false
-		},
-		"apps/p4": {
-			"entry": [
-				// node:test files of the "test", "test:bench" and "test:release" scripts
-				"test/*.test.ts",
-				"test/{api,apply,base,build,data,links,page,plugins,testing,web,workers}/**/*.test.ts",
-				"plugins/*/test/**/*.test.ts",
-				"bench/test/**/*.test.ts",
-				"test/release/*.test.ts",
-				// plugin facets, one file per kind (KINDS in src/app.ts), found by Chord's directory scan of the plugin roots
-				"plugins/*/{server,worker}.ts",
-				"plugins/*/web.{ts,tsx}",
-				// esbuild entry points of scripts/build-release.ts
-				"src/{bin,worker,codemode-worker,supervisor,minimum-node}.ts",
-				// the page's base bundle entry, built by the web surface from WEB_ENTRY (src/install.ts)
-				"src/web/page.tsx",
-				// the benchmarks run by hand (docs/performance.md); bench/compare/compare.ts comes from the "bench:compare" script
-				"bench/{base,harness,kinds,things}/*.ts",
-				// fixture plugins of the benchmarks, loaded by directory scan
-				"bench/plugins/*/{server,worker}.ts",
-				// fixture plugins loaded by directory scan in the tests (a probe directory passed to testServer/testPlugin)
-				"test/plugins/*/{server,worker}.ts",
-				"test/plugins/*/web.{ts,tsx}",
-				// the crate plugin's files, copied into a test server's user root and loaded by discovery (plugins/things/test/thing-as-page.test.ts)
-				"test/plugins/thing-as-probe/crate/{server,worker}.ts",
-				"test/plugins/thing-as-probe/crate/web.tsx",
-				// run by hand as their headers document (`heavy.sh test`): the mutation checks of each plugin's tests, testing.md rule 9
-				"plugins/*/test/**/mutations.ts",
-				// fixture worker plugins of the runner's tests, loaded by discovery (plugins/runner/test/runner.test.ts)
-				"plugins/runner/test/workers/*/worker.ts"
-			],
-			"project": ["{src,plugins,test,scripts,bench}/**/*.{ts,tsx,js,mjs}"],
-			"ignoreDependencies": [
-				// never imported: nycode-codemode reads its wasm from the installed dependency at runtime (build-release.ts checkSharedPins pins it)
-				"quickjs-wasi",
-				// never imported: nycode-images finds its wasm in the installed dependency at runtime (test/release/release.test.ts asserts it installed)
-				"@earendil-works/pi-images"
-			],
-			"node": false
-		},
-		"packages/chord/test/examples/61-tutorial": {
-			// runnable reference app, like its sibling examples in packages/chord
-			"entry": ["**/*.{ts,tsx}"],
 			"node": false
 		},
 		"packages/coding-agent/examples/extensions/with-deps": { "entry": ["index.ts"], "node": false },

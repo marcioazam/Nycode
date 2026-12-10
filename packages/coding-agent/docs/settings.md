@@ -188,7 +188,7 @@ These keys only exist, validate, and are read here; the built-in extensions that
 | `harness.headless.trim` | boolean | `true` | `NYCODE_HEADLESS_TRIM` | Trim docs and tool schemas in headless runs. |
 | `harness.headless.tools` | `"lean" \| "all"` | `"lean"` | `NYCODE_HEADLESS_TOOLS` | `"all"` keeps `subagent`, `memory`, `lsp_*`, and `todo` in headless runs. |
 | `harness.headless.floor` | boolean | `true` | `NYCODE_HEADLESS_FLOOR` | Add the headless instruction floor. |
-| `tools.bash.backgroundOnTimeout` | boolean | `false` | `NYCODE_BASH_TIMEOUT_BG` | Keep a command that hits its timeout running in the background. |
+| `tools.bash.backgroundOnTimeout` | boolean | `true` | `NYCODE_BASH_TIMEOUT_BG` | Keep a command that hits a timeout of 120 s or more running in the background instead of killing it: in an interactive session with the `run` extension loaded, the run registry takes it over and reports when it finishes. A shorter timeout is treated as a probe and stops the command. Without the `run` extension, in print mode, in subagents and in a call another tool made (a script) the command stops at its timeout. An adopted command keeps its output pipes to Nycode: after Nycode exits it stops at its next write. `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` turns it off. |
 | `tools.timeouts.bash` | integer (ms) | `600000` | `BASH_DEFAULT_TIMEOUT_MS` | Timeout of a bash call that sets none; clamped to 1000..1800000. |
 | `tools.timeouts.web_fetch` | integer (ms) | `20000` | | Per-hop timeout of `web_fetch` and `web_search`; clamped to 1000..120000. |
 | `tools.timeouts.mcp_call` | integer (ms) | `60000` | | MCP request timeout for servers without their own `timeout`; clamped to 1000..3600000. |
@@ -201,9 +201,9 @@ These keys only exist, validate, and are read here; the built-in extensions that
 | `plan.readOnlyTools` | `string[]` | `[]` | none | Tools plan mode allows besides the read-only built-ins and the MCP tools that declare `readOnlyHint`. Tool names or simple globs, for example `"mcp__docs__*"`. |
 | `plan.profiles` | `{ planning?, executing? }` | none | none | Optional model (`provider/id`) and thinking level per plan phase, for example `{"planning": {"thinking": "xhigh"}, "executing": {"model": "anthropic/claude-sonnet-5-5", "thinking": "medium"}}`. The pre-plan model and level come back when the plan ends, unless you changed them by hand. |
 | `harness.completionGate` | boolean | `true` | `NYCODE_COMPLETION_GATE` | Block a final answer while the task has unfinished steps. |
-| `bash.mainGuard.enabled` | boolean | `true` | none | In the main interactive session only: cap the `bash` timeout and refuse `sleep` of 30 s or more and polling loops, so control returns to you (`run wait` is capped at 30 s). Subagents and print mode are not affected. |
+| `bash.mainGuard.enabled` | boolean | `true` | none | In the main interactive session only, so control returns to you: cap the `bash` timeout and cap `run wait` at 30 s. A `sleep` of 30 s or more, a polling loop, or a timeout above the cap runs in the background (`run_in_background`), which reports when it finishes. Such a call is refused, with the way out, where no background run can start, an extension replaced the tool, another tool made the call (a script), or a sandbox is on: a background run does not apply the OS sandbox (`sandbox.mode`) and runs without the seccomp filter of the runtime sandbox (`sandbox.enabled`). Subagents and print mode are not affected. |
 | `bash.mainGuard.timeoutSec` | integer ≥ 1 | `120` | none | Timeout in seconds of a `bash` call that sets none, in the main session. |
-| `bash.mainGuard.capSec` | integer ≥ 1 | `600` | none | Longest timeout in seconds a `bash` call may ask for, in the main session. |
+| `bash.mainGuard.capSec` | integer ≥ 1 | `600` | none | Longest timeout in seconds of a `bash` call in the foreground, in the main session; a longer one runs in the background or is refused, as in `bash.mainGuard.enabled`. |
 | `footer.stats` | boolean | `false` | none | Show the stats line (tokens, cost and model) in the footer. |
 | `editorMode` | `"normal" \| "vim"` | `"normal"` | none | Prompt editor keys. `"vim"` turns on modal editing; it replaces the removed `/vim` command, as in Claude Code, where the toggle is `/config` → Editor mode. |
 | `notify.sound` | boolean | `true` | `NYCODE_SOUND_NOTIFY` | Play a sound when the agent finishes. Read by the `notify` extension; the `/notifications` panel (alias `/avisos`) toggles it. |
@@ -265,6 +265,8 @@ The default `statusLine` runs `node "${NYCODE_RESOURCES}/statusline/statusline.m
 the built-in `calm` HUD; the claude-hud renderer (`"renderer": "claude-hud"`) is looked up only under
 `~/.nycode/agent/plugins/cache` (`/claude-hud-setup`). A `statusLine` in a project settings file replaces the default,
 and one in Nycode's `settings.json` replaces both. `"statusLine": { "type": "command", "command": "" }` turns it off.
+Print (`-p`) and JSON mode runs have no UI, so the `statusLine` command never runs there (no refresh timer or settings
+watcher either); RPC and ACP sessions still run it.
 
 ## Agent permissions, saved rules, and rewind
 

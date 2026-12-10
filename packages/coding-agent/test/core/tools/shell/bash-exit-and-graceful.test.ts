@@ -3,8 +3,14 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createBashTool, createBashToolDefinition } from "../../../../src/core/tools/shell/bash.ts";
+import {
+	type BashOperations,
+	createBashTool,
+	createBashToolDefinition,
+	createLocalBashOperations,
+} from "../../../../src/core/tools/shell/bash.ts";
 import { classifyBashExit } from "../../../../src/core/tools/shell/bash-exit.ts";
+import { withTimeoutHint } from "../../../../src/core/tools/shell/bash-timeout.ts";
 import { createPowerShellToolDefinition } from "../../../../src/core/tools/shell/powershell.ts";
 import {
 	backgroundShell,
@@ -114,6 +120,19 @@ describe("Finding 29: benign exit-1, graceful SIGTERM, powershell bg/guard, adop
 		expect(fs.existsSync(lockFile)).toBe(false);
 	});
 
+	/** The local shell with a 0.2 s deadline, whatever timeout the tool chose: only a timeout of 120 s or more adopts. */
+	const shortDeadline = (): BashOperations => {
+		const local = createLocalBashOperations();
+		return { exec: (command, cwd, options) => local.exec(command, cwd, { ...options, timeout: 0.2 }) };
+	};
+	const sessionCtx = (hasUI: boolean) =>
+		({
+			hasUI,
+			cwd: tmpDir,
+			sessionManager: { getSessionId: () => "s1", getSessionFile: () => undefined },
+		}) as never;
+	const longRunning = "node -e 'setTimeout(() => {}, 5000)'";
+
 	it("adopts timed-out foreground bash ONLY in interactive UI and never in headless -p", async () => {
 		const adopted: Array<{ command: string; shell?: string | undefined }> = [];
 		backgroundShellAdopt.set((input) => {
@@ -122,39 +141,103 @@ describe("Finding 29: benign exit-1, graceful SIGTERM, powershell bg/guard, adop
 			return { id: "bg-adopted-1", logPath: path.join(tmpDir, "bg.log") };
 		});
 
-		const bashTool = createBashToolDefinition(tmpDir, { backgroundOnTimeout: true });
+		const bashTool = createBashToolDefinition(tmpDir, { backgroundOnTimeout: true, operations: shortDeadline() });
 
 		// Headless (-p): must NEVER adopt; must time out cleanly.
 		await expect(
-			bashTool.execute(
-				"h1",
-				{ command: "node -e 'setTimeout(() => {}, 5000)'", timeout: 0.2 },
-				undefined,
-				undefined,
-				{
-					hasUI: false,
-					cwd: tmpDir,
-					sessionManager: { getSessionId: () => "s1", getSessionFile: () => undefined },
-				} as never,
-			),
+			bashTool.execute("h1", { command: longRunning, timeout: 120 }, undefined, undefined, sessionCtx(false)),
 		).rejects.toThrow(/Command timed out/);
 		expect(adopted).toHaveLength(0);
 
 		// Interactive UI: adopts into RunRegistry seam.
 		const interactiveRes = await bashTool.execute(
 			"i1",
-			{ command: "node -e 'setTimeout(() => {}, 5000)'", timeout: 0.2 },
+			{ command: longRunning, timeout: 120 },
 			undefined,
 			undefined,
-			{
-				hasUI: true,
-				cwd: tmpDir,
-				sessionManager: { getSessionId: () => "s1", getSessionFile: () => undefined },
-			} as never,
+			sessionCtx(true),
 		);
 		expect(adopted).toHaveLength(1);
 		expect(adopted[0]?.shell).toBe("bash");
-		expect((interactiveRes.content[0] as { text: string }).text).toContain("bg-adopted-1");
+		const text = (interactiveRes.content[0] as { text: string }).text;
+		expect(text).toContain("bg-adopted-1");
+		expect(text).toContain("Still running after 120s");
+	});
+
+	it("does not adopt a command whose abort is still stopping it when the deadline passes", async () => {
+		const onTimeoutAdopt = vi.fn(() => ({ id: "never", logPath: path.join(tmpDir, "never.log") }));
+		const controller = new AbortController();
+		// The shell ignores SIGTERM, so the graceful kill leaves it alive past the 0.2 s deadline.
+		const run = createLocalBashOperations().exec("trap '' TERM; sleep 3", tmpDir, {
+			onData: () => {},
+			signal: controller.signal,
+			timeout: 0.2,
+			onTimeoutAdopt,
+		});
+		controller.abort();
+		await run.catch(() => undefined);
+		expect(onTimeoutAdopt).not.toHaveBeenCalled();
+	});
+
+	it("stops a probe timeout under 120 s instead of moving it to the background", async () => {
+		const adopted: string[] = [];
+		backgroundShellAdopt.set((input) => {
+			adopted.push(input.command);
+			input.child.kill("SIGKILL");
+			return { id: "never", logPath: path.join(tmpDir, "never.log") };
+		});
+		const bashTool = createBashToolDefinition(tmpDir, { backgroundOnTimeout: true, operations: shortDeadline() });
+		const error = await bashTool
+			.execute("p1", { command: longRunning, timeout: 60 }, undefined, undefined, sessionCtx(true))
+			.then(
+				() => undefined,
+				(err: unknown) => err,
+			);
+		expect((error as Error).message).toMatch(/Command timed out after 0\.2 seconds/);
+		// No adoption was tried, so the message gives no reason why one failed.
+		expect((error as Error).message).not.toMatch(/could not move to the background/);
+		expect(adopted).toEqual([]);
+		// The session reads this message and adds its timeout hint.
+		const content = [{ type: "text", text: (error as Error).message }];
+		expect(withTimeoutHint("bash", true, content, () => true)).toHaveLength(2);
+	});
+
+	// A nested call (id `<caller>/<n>`) returns to a script, which would read the adoption's exit code 0 as success.
+	it("never adopts a call another tool made, whatever its timeout", async () => {
+		const adopted: string[] = [];
+		backgroundShellAdopt.set((input) => {
+			adopted.push(input.command);
+			input.child.kill("SIGKILL");
+			return { id: "never", logPath: path.join(tmpDir, "never.log") };
+		});
+		const bashTool = createBashToolDefinition(tmpDir, { backgroundOnTimeout: true, operations: shortDeadline() });
+		await expect(
+			bashTool.execute("call_1/1", { command: longRunning, timeout: 120 }, undefined, undefined, sessionCtx(true)),
+		).rejects.toThrow(/Command timed out after 0\.2 seconds/);
+		expect(adopted).toEqual([]);
+	});
+
+	it("stops the command and says why when it cannot move to the background (run registry at its live limit)", async () => {
+		backgroundShellAdopt.set(() => {
+			throw new Error("limite de 8 runs vivos atingido");
+		});
+		const bashTool = createBashToolDefinition(tmpDir, { backgroundOnTimeout: true, operations: shortDeadline() });
+		const startedAt = Date.now();
+		const error = await bashTool
+			.execute("l1", { command: longRunning, timeout: 120 }, undefined, undefined, sessionCtx(true))
+			.then(
+				() => undefined,
+				(err: unknown) => err,
+			);
+		expect(error).toBeInstanceOf(Error);
+		expect((error as Error).message).toMatch(
+			/Command timed out after 0\.2 seconds\. It could not move to the background: limite de 8 runs vivos atingido/,
+		);
+		// Stopped at its deadline, not left running for its 5 s.
+		expect(Date.now() - startedAt).toBeLessThan(3000);
+		// The session's hint reads this message: no background retry, which the same full registry would refuse.
+		const content = [{ type: "text", text: (error as Error).message }];
+		expect(withTimeoutHint("bash", true, content, () => true)).toBe(content);
 	});
 
 	it("passes shell: powershell on run_in_background and enforces bash-main-guard on powershell", async () => {

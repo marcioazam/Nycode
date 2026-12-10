@@ -362,7 +362,6 @@ def parse_harbor_job(
 
 
 def run_harbor(
-    cmd_base: list[str],
     job_root: Path,
     suite: str,
     env: dict[str, str],

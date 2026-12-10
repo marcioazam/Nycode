@@ -57,7 +57,7 @@ await sandbox.close();
 
 `timeoutMs` is `Infinity` (no deadline) or a number of milliseconds up to `MAX_TIMEOUT_MS` (2147483647, the largest delay a timer honors); any other value (`NaN`, `-Infinity`, a larger number) throws when the sandbox is created or the execution starts. `timeoutMs: Infinity` disables the deadline; the script then runs until it settles or `signal` aborts it. A script that waits on a promise nothing can settle (no tool call pending, and the VM has no timers or I/O) fails right away instead of hanging.
 
-`memoryLimitBytes` caps the VM's heap, from 1 to 4294967295 bytes; any other number throws when the sandbox is created, because QuickJS would read it as no limit (`0`, `NaN`, `0.5`) or wrap it around (negative, or past 32 bits). Allocations beyond the limit fail inside the script as `InternalError: out of memory`.
+`memoryLimitBytes` caps the VM's heap, from 1 to 4294967295 bytes; any other number throws when the sandbox is created, because QuickJS would read it as no limit (`0`, `NaN`, `0.5`) or wrap it around (negative, or past 32 bits). Allocations beyond the limit end the execution with `InternalError: out of memory` and `kind: "sandbox"` (`kind: "script"` while the source is still compiling); the script's `catch` and `finally` blocks do not run.
 
 Aborts, timeouts, and `close()` request worker termination without waiting for the worker to exit. On Bun, a built-in such as a long `String.prototype.indexOf` may not poll QuickJS's interrupt handler, so its worker can keep computing until the built-in returns. Stopping unrefs the worker after requesting termination, because `terminate()` refs it internally. This does not guarantee computation has stopped. On Bun 1.4.0, a pending `terminate()` can still delay host process exit despite `unref()`; cancellation results and `close()` do not wait for it.
 
@@ -85,7 +85,8 @@ To enforce an admission limit, pass `acquireWorker()`. It runs synchronously aft
 const result = await sandbox.execute(`store("runs", (load("runs") ?? 0) + 1)`, { store: saved });
 if (result.ok) {
  for (const key of result.storeWrites.delete) delete saved[key];
- Object.assign(saved, result.storeWrites.set);
+ // Spread defines own keys: `Object.assign` would turn a stored `__proto__` key into the prototype of `saved`.
+ saved = { ...saved, ...result.storeWrites.set };
 }
 ```
 
@@ -101,7 +102,7 @@ const source = await tools.read({ path: "package.json" });
 text(JSON.parse(source).name);
 ```
 
-Supported fields are `max_output_tokens`, a token budget for the output, and `timeout_ms`, a hard deadline. The sandbox does not act on them; the caller decides. The options line is replaced by an empty line, so line numbers in stack traces still match the input. Empty input, invalid JSON, unknown fields, an options line without code, or an options line on any line but the first throw `CodemodeSourceError`. `CODEMODE_SOURCE_GRAMMAR` is a Lark grammar for providers that support grammar-constrained tool input. Both are also available from the lightweight `@nycode/codemode/source` entry.
+Supported fields are `max_output_tokens`, a token budget for the output (an integer from 0 to `MAX_OUTPUT_TOKENS`, 2,000,000), and `timeout_ms`, a hard deadline (an integer from 1 to `MAX_TIMEOUT_MS`, 2,147,483,647 milliseconds). The sandbox does not act on them; the caller decides. The options line is replaced by an empty line, so line numbers in stack traces still match the input. Empty input, invalid JSON, unknown fields, a value out of its range, an options line without code, or an options line on any line but the first throw `CodemodeSourceError`. `CODEMODE_SOURCE_GRAMMAR` is a Lark grammar for providers that support grammar-constrained tool input. Both are also available from the lightweight `@nycode/codemode/source` entry.
 
 ## Bundled Node and Bun hosts
 
@@ -170,7 +171,7 @@ export default {
 }
 ```
 
-Install `@nycode/codemode` in the sandbox Worker's project and run `npx wrangler deploy`. Wrangler bundles QuickJS (about 640 KB) as a compiled WebAssembly module. The object has no routes and keeps no state, and it never uses its storage.
+`@nycode/codemode` is a workspace of this repository and is not published to npm. In a checkout, run `npm ci --ignore-scripts && npm run build` at the root; a Worker project inside the checkout, such as [the example](examples/cloudflare/README.md), then resolves the package through the root's `node_modules`. Run `npx wrangler deploy` in the sandbox Worker's project. Wrangler bundles QuickJS (about 640 KB) as a compiled WebAssembly module. The object has no routes and keeps no state, and it never uses its storage.
 
 ### Using it from the agent's Worker
 
@@ -245,6 +246,7 @@ const result = await sandbox.execute(code);
 `createInlineCodemodeSandbox()` passes the QuickJS module Wrangler compiled to `InlineCodemodeSandbox`. With another bundler, import `InlineCodemodeSandbox` from `/portable` and pass your own compiled module as `wasm`.
 
 - **Blocking.** A script that computes blocks the caller until it awaits a tool or uses up its `interruptBudget`.
+- **Budget.** `interruptBudget` must be a positive safe integer. `InlineCodemodeSandbox` and `RemoteCodemodeSandbox` throw when constructed with any other number: 0, a negative number or `NaN` would stop the script at its first poll, and `Infinity` would never stop it.
 - **Stack.** QuickJS's stack guard is reduced to `INLINE_MAX_STACK_SIZE`, so that it trips before the caller's smaller stack runs out.
 
 ## Declarations for the model
@@ -359,7 +361,14 @@ A run has no deadline unless `timeoutMs` is given. Result numbers must run 1, 2,
 
 This section describes `CodemodeSandbox`. The other sandboxes share the same host side, prelude, and VM, and replace only the worker thread. See [Usage on Cloudflare Workers](#usage-on-cloudflare-workers).
 
-Each `execute()` starts a worker thread (about 20 ms including VM creation) that instantiates a fresh QuickJS VM from the compiled wasm module. The VM is a separate wasm instance with its own linear memory. Its only imports are a WASI shim (clock, random, and stdout/stderr writes, which the worker discards) and one host-call entry point, so the script cannot reach the host except through the functions the worker registers.
+Each `execute()` starts a worker thread (about 20 ms including VM creation) that instantiates a fresh QuickJS VM from the compiled wasm module. The VM is a separate wasm instance with its own linear memory. The script reaches the host only through the module's imports, so it cannot reach anything but the functions the worker registers:
+
+- `host_call`, the single entry point for the functions the worker registers.
+- `host_interrupt`, through which QuickJS polls the interrupt flag described below.
+- WASI `clock_time_get` and `random_get`: the host's clock and `crypto.getRandomValues()`, or the fixed values of [deterministic runs](#deterministic-runs).
+- `host_get_timezone_offset`: the host's time zone, or UTC in deterministic runs.
+- WASI `fd_write`, which receives QuickJS's own writes to stdout and stderr; the worker discards them. `fd_close`, `fd_fdstat_get`, and `fd_seek` are stubs.
+- `host_module_normalize`, `host_module_load`, and `host_promise_rejection`. The sandbox registers no module loader and no rejection handler, so quickjs-wasi leaves both hooks off, and `host_module_load` returns no source.
 
 The worker evaluates a prelude inside the VM that holds the single host bridge in a closure and builds `tools`, `console`, and globals on top of it. The script is compiled as an async function body.
 

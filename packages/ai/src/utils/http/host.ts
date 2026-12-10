@@ -18,6 +18,13 @@ export function baseUrlHostIs(baseUrl: string, host: string): boolean {
 	return hostname === expected || hostname.endsWith(`.${expected}`);
 }
 
+const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** True for the loopback hostnames of a parsed `URL.hostname`. Deliberately narrower than 127.0.0.0/8: fail closed. */
+export function isLoopbackHostname(hostname: string): boolean {
+	return LOOPBACK_HOSTNAMES.has(hostname);
+}
+
 /**
  * True when `baseUrl`'s hostname starts with `prefix` or contains it after a dot.
  * `prefix` includes its trailing dot, so `api.moonshot.` matches `api.moonshot.cn` and not `notapi.moonshot.cn`.

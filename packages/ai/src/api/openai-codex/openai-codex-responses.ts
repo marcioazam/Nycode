@@ -13,6 +13,7 @@ import {
 import { headersToRecord } from "../../utils/http/headers.ts";
 import { getIdentityHeaders } from "../../utils/identity.ts";
 import { uuidv7 } from "../../utils/ids/uuid.ts";
+import { parseRetryAfterHeaders } from "../../utils/retry/provider-retry.ts";
 import { AssistantMessageEventStream } from "../../utils/stream/event-stream.ts";
 import { getDeclaredTools, resolveTranscript } from "../../utils/transcript.ts";
 import { createGrammarToolInputProperties } from "../constrained-sampling.ts";
@@ -41,7 +42,6 @@ import { resolveCodexUrl, resolveCodexWebSocketUrl } from "./request/request-url
 import {
 	BASE_DELAY_MS,
 	DEFAULT_MAX_RETRIES,
-	getRetryAfterDelayMs,
 	isRetryableError,
 	normalizeTimeoutMs,
 	RetryDelayExceededError,
@@ -399,7 +399,7 @@ export const stream: StreamFunction<"openai-codex-responses", OpenAICodexRespons
 						options?.signal ? { signal: options.signal } : {},
 					);
 					if (attempt < maxRetries && isRetryableError(response.status, errorText)) {
-						const retryAfterDelayMs = getRetryAfterDelayMs(response.headers);
+						const retryAfterDelayMs = parseRetryAfterHeaders(response.headers);
 						const delayMs =
 							retryAfterDelayMs === undefined
 								? BASE_DELAY_MS * 2 ** attempt

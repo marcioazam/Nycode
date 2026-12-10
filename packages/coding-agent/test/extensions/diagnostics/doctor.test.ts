@@ -187,6 +187,30 @@ test("otlp: local, inválido, válido só com origem", async () => {
 	assert.ok(!JSON.stringify(r).includes(TOKEN));
 });
 
+test("otlp: avisa de protocolo gRPC, SDK desligado, TLS e valores inválidos", async () => {
+	const avisos = async (env: Record<string, string>) =>
+		(await verificar(montar({ env }))).filter((a) => a.id === "otlp" && a.estado === "aviso").map((a) => a.titulo);
+	assert.deepEqual(await avisos({ OTEL_EXPORTER_OTLP_ENDPOINT: "http://h:4318" }), []);
+	assert.match((await avisos({ OTEL_EXPORTER_OTLP_TRACES_PROTOCOL: "grpc" })).join("\n"), /TRACES_PROTOCOL=grpc/);
+	assert.match((await avisos({ OTEL_EXPORTER_OTLP_PROTOCOL: "thrift" })).join("\n"), /thrift não é um protocolo/);
+	assert.match((await avisos({ OTEL_SDK_DISABLED: "true" })).join("\n"), /OTEL_SDK_DISABLED=true/);
+	assert.match(
+		(await avisos({ OTEL_EXPORTER_OTLP_CERTIFICATE: "/ca.pem" })).join("\n"),
+		/OTEL_EXPORTER_OTLP_CERTIFICATE .*NODE_EXTRA_CA_CERTS/,
+	);
+	const invalidos = await avisos({
+		OTEL_EXPORTER_OTLP_TIMEOUT: "10s",
+		OTEL_METRIC_EXPORT_INTERVAL: "0",
+		OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE: "sometimes",
+		OTEL_EXPORTER_OTLP_COMPRESSION: "zstd",
+	});
+	for (const nome of ["TIMEOUT=10s", "INTERVAL=0", "PREFERENCE=sometimes", "COMPRESSION=zstd"])
+		assert.ok(
+			invalidos.some((t) => t.includes(nome)),
+			nome,
+		);
+});
+
 test("crashes e sessao", async () => {
 	const s = { erros: 2, avisos: 3, crashes: 1 };
 	const r = await verificar(montar({ sessao: s }));

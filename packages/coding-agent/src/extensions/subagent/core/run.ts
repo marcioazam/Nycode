@@ -17,6 +17,7 @@ import { emitSubagentTextDelta } from "../../../modes/json-event.ts";
 import { runSubagentStartHooks } from "../../_shared/events/subagent-hooks.ts";
 import { cliSettings } from "../../_shared/settings/cli-settings.ts";
 import { killProcessTree } from "../../_shared/shell/process-tree.ts";
+import { traceparentEnv } from "../../_shared/trace/trace-seams.ts";
 import { isRecord } from "../../_shared/util/values.ts";
 import {
 	type Delegation,
@@ -28,7 +29,7 @@ import {
 	withStructuredOutputTool,
 	writeForkSession,
 } from "../delegation.ts";
-import { childRunEnv, traceparentEnv, turnKillLimit } from "../env/child-env.ts";
+import { childRunEnv, turnKillLimit } from "../env/child-env.ts";
 import { currentFleetDir, fleetChildEnv, stopOrigin } from "../fleet/store.ts";
 import { configuredRuntime, finishExitCode, startTracking, stopNote, toolCallScope } from "../fleet/tracker.ts";
 import { FORK_PREFIX_1H_ENV, FORK_SNAPSHOT_ENV, type ForkSnapshotManifest } from "../fork/fork-snapshot.ts";
@@ -45,7 +46,7 @@ import {
 	sleepAbortable,
 	useSessionArgs,
 } from "../respawn/index.ts";
-import { resolveSpawn, type SpawnRequest } from "../routing/apply.ts";
+import { clampToSpawnLimits, resolveSpawn, type SpawnRequest } from "../routing/apply.ts";
 import { withTeamTool } from "../team/types.ts";
 import { checkTypedOutput, withIsolation, withOutputContract } from "../typed-output/index.ts";
 import {
@@ -276,7 +277,9 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 		: resolveSpawn(agent, options.request, task);
 	const outputSchema = options.delegation?.outputSchema;
 	const teamAgent = withTeamTool(
-		memorySection ? { ...routed.agent, tools: withMemoryTools(routed.agent.tools) } : routed.agent,
+		memorySection
+			? clampToSpawnLimits({ ...routed.agent, tools: withMemoryTools(routed.agent.tools) })
+			: routed.agent,
 	);
 	const invocationAgent = outputSchema ? withStructuredOutputTool(teamAgent) : teamAgent;
 	let args = options.forkSnapshot

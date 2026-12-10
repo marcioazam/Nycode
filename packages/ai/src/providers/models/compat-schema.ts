@@ -2,14 +2,6 @@ import { type Annotations, arr, bool, nul, num, opt, type Properties, type Stati
 import { ModelCostSchema } from "./model-schema.ts";
 import { openObject, stringLiteral, stringRecord } from "./schema-builders.ts";
 
-function sessionAffinityFormat(options?: Annotations<"openai" | "openai-nosession" | "openrouter">) {
-	return union([stringLiteral("openai"), stringLiteral("openai-nosession"), stringLiteral("openrouter")], options);
-}
-
-const SessionAffinityFormatSchema = sessionAffinityFormat({
-	description: "Session-affinity header format used to route related requests consistently.",
-});
-
 function thinkingTokenBudgetField(
 	options?: Annotations<"thinking_token_budget" | "thinking_budget" | "thinking_budget_tokens">,
 ) {
@@ -175,7 +167,9 @@ function optionalCompatBoolean(options?: Annotations<boolean>) {
 }
 
 function optionalSessionAffinityFormat(options?: Annotations<"openai" | "openai-nosession" | "openrouter">) {
-	return opt(sessionAffinityFormat(options));
+	return opt(
+		union([stringLiteral("openai"), stringLiteral("openai-nosession"), stringLiteral("openrouter")], options),
+	);
 }
 
 function optionalPromptCacheKeyMode(options?: Annotations<"auto" | "enabled" | "disabled">) {
@@ -712,13 +706,10 @@ export type ChatTemplateKwargValue = Static<typeof ChatTemplateKwargValueSchema>
 export type ProviderCompat = Static<typeof ProviderCompatSchema>;
 /** Top-level request field used to cap reasoning tokens on OpenAI-compatible servers. */
 export type ThinkingTokenBudgetField = Static<typeof ThinkingTokenBudgetFieldSchema>;
-export type SessionAffinityFormat = Static<typeof SessionAffinityFormatSchema>;
 /** OpenRouter provider routing preferences. */
 export interface OpenRouterRouting extends Static<typeof OpenRouterRoutingSchema> {}
 /** Vercel AI Gateway routing preferences. */
 export interface VercelGatewayRouting extends Static<typeof VercelGatewayRoutingSchema> {}
-/** An Anthropic server-side refusal fallback model with local pricing metadata. */
-export interface AnthropicAllowedFallbackModel extends Static<typeof AnthropicAllowedFallbackModelSchema> {}
 
 /** Compatibility settings for OpenAI-compatible completions APIs. */
 export interface OpenAICompletionsCompat extends Static<typeof OpenAICompletionsCompatSchema> {}

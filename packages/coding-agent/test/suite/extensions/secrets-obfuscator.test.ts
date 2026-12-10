@@ -54,6 +54,14 @@ describe("SecretObfuscator", () => {
 		obfuscator.unmaskInPlace(args);
 		expect(args).toEqual({ command: `echo ${ENV_SECRET} «secret:000000000000»`, nested: { v: [ENV_SECRET] } });
 	});
+
+	// L1-04
+	it("does not re-mask an already-issued placeholder when a known secret is a URL password", () => {
+		const url = ["postgres", "://app:", ENV_SECRET, "@db:5432/x"].join("");
+		const masked = obfuscator.maskText(url);
+		expect(masked).not.toContain(ENV_SECRET);
+		expect(obfuscator.unmaskText(masked)).toBe(url);
+	});
 });
 
 describe("collection", () => {

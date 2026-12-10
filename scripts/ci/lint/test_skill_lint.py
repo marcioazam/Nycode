@@ -203,12 +203,10 @@ class StructureChangedTest(unittest.TestCase):
 
     def test_generated_catalog_and_benchmark_data_are_excluded(self) -> None:
         self.write("packages/ai/src/models.generated.ts", 5000)
-        self.write("apps/p3/plugins/host-bridge/test/fixture/stand-in.js", 3000)
         for i in range(9):
             self.write(f"bench/suites/s1/task/repo/f{i}.py", 900)
         changed = [
             "packages/ai/src/models.generated.ts",
-            "apps/p3/plugins/host-bridge/test/fixture/stand-in.js",
             "bench/suites/s1/task/repo/f0.py",
         ]
         self.assertEqual(

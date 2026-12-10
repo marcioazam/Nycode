@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
 import ext, {
+	dropBackgroundParam,
 	dropUnused,
 	HEADLESS_PROMPT,
 	headlessFloor,
@@ -433,6 +434,19 @@ const floorPayload = (text = REAL()) => ({
 	],
 });
 
+test("headlessFloor trata o título embarcado `(Nycode)` e o `(nycode)` da 2.0.3 como o título de origem", () => {
+	for (const title of ["(Nycode)", "(nycode)"]) {
+		const text = REAL().replace("# Working contract (pi)", `# Working contract ${title}`);
+		const out = headlessFloor(floorPayload(text), FLOOR) as Sys;
+		const body = must(out.system[1], "system block").text;
+		assert.ok(
+			body.includes(`<project_instructions path="/x/claude-home/CLAUDE.md">\n${FLOOR}\n</project_instructions>`),
+			title,
+		);
+		assert.ok(!body.includes("long rules") && !body.includes("available_skills"), title);
+	}
+});
+
 test("headlessFloor troca o contrato e tira as skills; resto do prompt intacto", () => {
 	const out = headlessFloor(floorPayload(), FLOOR) as Sys;
 	assert.equal(
@@ -599,4 +613,61 @@ test("session_start: topo sem UI tira todo; NYCODE_HEADLESS_TRIM=0, NYCODE_HEADL
 			restore();
 		}
 	}
+});
+
+// --- item 9: sem UI, `run_in_background` sai do esquema do shell (backgroundAllowed exige UI) ---
+const BG = { anyOf: [{ type: "boolean" }, { type: "null" }] };
+const shellPayload = (name: string, required: string[]) => ({
+	system: [{ type: "text", text: "x", cache_control: { ...CC } }],
+	tools: [
+		{ name: "Read", input_schema: { type: "object", properties: { path: { type: "string" } }, required: ["path"] } },
+		{
+			name,
+			input_schema: {
+				type: "object",
+				properties: { command: { type: "string" }, timeout: { type: "number" }, run_in_background: BG },
+				required,
+			},
+		},
+	],
+	messages: [],
+});
+type Tools = { tools: Array<{ name: string; input_schema: { properties: object; required: string[] } }> };
+
+test("dropBackgroundParam tira run_in_background de bash e powershell (OAuth ou não), estrito ou não", () => {
+	for (const name of ["bash", "Bash", "powershell", "PowerShell"]) {
+		for (const required of [["command", "timeout", "run_in_background"], ["command"]]) {
+			const out = dropBackgroundParam(shellPayload(name, required)) as Tools;
+			const shell = must(out.tools[1], "shell tool");
+			assert.deepEqual(Object.keys(shell.input_schema.properties), ["command", "timeout"], name);
+			assert.ok(!shell.input_schema.required.includes("run_in_background"), name);
+			assert.ok(shell.input_schema.required.includes("command"), name);
+			assert.deepEqual(must(out.tools[0], "read").input_schema.required, ["path"]);
+		}
+	}
+});
+
+test("dropBackgroundParam não muda o esquema compartilhado e não toca outras ferramentas", () => {
+	// sem modo estrito o conversor do Anthropic reusa `properties` do esquema TypeBox da ferramenta
+	const shared = { command: { type: "string" }, run_in_background: BG };
+	const p = {
+		tools: [{ name: "bash", input_schema: { type: "object", properties: shared, required: ["command"] } }],
+	};
+	assert.ok(dropBackgroundParam(p));
+	assert.deepEqual(Object.keys(shared), ["command", "run_in_background"]);
+	const other = shellPayload("run", ["command"]);
+	assert.equal(dropBackgroundParam(other), undefined);
+	assert.equal(dropBackgroundParam(shellPayload("bash", ["command"]).tools.slice(0, 1)), undefined);
+	for (const c of [null, {}, { tools: "x" }, { tools: [null, { name: 1 }, { name: "bash" }] }])
+		assert.equal(dropBackgroundParam(c), undefined);
+});
+
+test("handler: sem UI (topo ou subagente) tira run_in_background; com UI ou fork snapshot mantém", () => {
+	const has = (out: unknown) =>
+		Object.keys(must((out as Tools).tools[1], "shell tool").input_schema.properties).includes("run_in_background");
+	const req = () => shellPayload("Bash", ["command", "timeout", "run_in_background"]);
+	assert.equal(has(run({}, { hasUI: false, ...AN }, req())), false);
+	assert.equal(has(run({ NYCODE_SUBAGENT_DEPTH: "1" }, { hasUI: false, ...AN }, req())), false);
+	assert.equal(has(run({}, { hasUI: true, ...AN }, req())), true);
+	assert.equal(has(run({ NYCODE_FORK_SNAPSHOT: "1" }, { hasUI: false, ...AN }, req())), true);
 });

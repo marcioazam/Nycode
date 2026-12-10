@@ -7,6 +7,7 @@
  */
 
 import { sleep } from "../../../utils/abort/sleep.ts";
+import { isLoopbackHostname } from "../../../utils/http/host.ts";
 import { getProviderEnvValue } from "../../../utils/provider-env.ts";
 import { stripTrailingSlashes } from "../../../utils/text/text.ts";
 import type { OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../../types.ts";
@@ -19,7 +20,6 @@ const CLIENT_ID = "17e5f671-d194-4dfb-9706-5516cb48c098";
 const DEFAULT_OAUTH_HOST = "https://auth.kimi.com";
 const DEVICE_CODE_TIMEOUT_SECONDS = 15 * 60;
 const DEFAULT_POLL_INTERVAL_SECONDS = 5;
-const LOOPBACK_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const REFRESH_MAX_RETRIES = 3;
 
 type DeviceAuthorization = {
@@ -45,7 +45,7 @@ function getOauthHost(): string {
 	const override = getProviderEnvValue("KIMI_CODE_OAUTH_HOST") || getProviderEnvValue("KIMI_OAUTH_HOST");
 	if (!override) return DEFAULT_OAUTH_HOST;
 	const url = URL.canParse(override) ? new URL(override) : undefined;
-	const secure = url?.protocol === "https:" || (url?.protocol === "http:" && LOOPBACK_HOSTNAMES.has(url.hostname));
+	const secure = url?.protocol === "https:" || (url?.protocol === "http:" && isLoopbackHostname(url.hostname));
 	if (!url || !secure || url.username || url.password) {
 		throw new Error(
 			"The Kimi Code OAuth host override must be an https URL (http only for localhost) without credentials",

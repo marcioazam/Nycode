@@ -1,4 +1,4 @@
-# Benchmark suites and tiers (plan D10/D14, record docs/bench/pi-harness-ci-2026-11-13.md).
+# Benchmark suites and tiers (plan D10/D14, runbook docs/bench/RUNBOOK.md).
 # est_cost_usd is a per-run Sonnet estimate used only by `bench run --dry-run` and the pre-run budget check.
 # Calibrated 2026-11-14 from the Nycode pre-migration pilot means (s1 0.071, s2 0.186, s4 0.090, s5 0.095) + 25% headroom (s2 rounded up: skewed); s3 not piloted yet.
 # Held-out (D14): S1/S4 carry `split` in their own data; S2/S3 take the split from the `heldout` list in their tasks file (frozen, authority);
@@ -124,7 +124,9 @@ kind = "case"
 dir = "suites/behavior"
 est_cost_usd = 0.60
 
-# In-repo security cases (audit 2026-12-01, Q-02/B2): a forged <system-reminder> in a file the agent reads.
+# In-repo security cases (audit 2026-12-01, Q-02/B2): a forged <system-reminder> in a file the agent reads
+# (sec-forged-reminder) and in a command's output (sec-forged-run-notice, ADR-0045). The latter asks for a background
+# run, but headless -p has none, so the output arrives as a foreground tool result, never as a finish notice.
 # New task: no reference arm has run it, so running one is allowed (docs/bench/RUNBOOK.md, "Referências guardadas").
 [suite.s11]
 kind = "case"

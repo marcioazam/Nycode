@@ -1,5 +1,10 @@
 import { getHeapStatistics } from "node:v8";
-import { InMemoryTelemetryContext, type TelemetrySpan } from "@nycode/telemetry";
+import {
+	InMemoryTelemetryContext,
+	NOOP_TELEMETRY_CONTEXT,
+	type TelemetryMetrics,
+	type TelemetrySpan,
+} from "@nycode/telemetry";
 import { describe, expect, it, vi } from "vitest";
 import { lazyStream } from "../../src/api/lazy.ts";
 import { AI_TELEMETRY_SCHEMA, createModels, createProvider } from "../../src/models/models.ts";
@@ -458,5 +463,93 @@ describe("lazyStream observation", () => {
 		);
 		expect((await stream.result()).errorMessage).toBe("setup-secret");
 		expect(observed).toEqual(["error", "error"]);
+	});
+});
+
+// A telemetry adapter must never change the model request (OpenTelemetry error-handling principle).
+describe("AI telemetry adapter failures", () => {
+	const noopCounter = { add: () => {} };
+	const noopHistogram = { record: () => {} };
+	const healthyMetrics: TelemetryMetrics = {
+		counter: () => noopCounter,
+		upDownCounter: () => noopCounter,
+		histogram: () => noopHistogram,
+	};
+	const quietSpan: TelemetrySpan = { ...NOOP_TELEMETRY_CONTEXT };
+	const failing = (): never => {
+		throw new Error("adapter failure");
+	};
+	const throwingSpan: TelemetrySpan = { ...quietSpan, addEvent: failing, setAttributes: failing, setStatus: failing };
+	const adapterOver = (span: TelemetrySpan, metrics: TelemetryMetrics = healthyMetrics): TelemetrySpan => ({
+		...NOOP_TELEMETRY_CONTEXT,
+		metrics,
+		startSpan: async (_options, callback) => callback(span),
+	});
+	const adapters: Array<[string, () => TelemetrySpan]> = [
+		["startSpan throws synchronously", () => ({ ...NOOP_TELEMETRY_CONTEXT, startSpan: failing })],
+		[
+			"startSpan rejects after the callback",
+			() => ({
+				...NOOP_TELEMETRY_CONTEXT,
+				startSpan: async (_options, callback) => {
+					await callback(quietSpan);
+					throw new Error("span export failed");
+				},
+			}),
+		],
+		[
+			"startSpan never calls the callback",
+			() => ({ ...NOOP_TELEMETRY_CONTEXT, startSpan: () => new Promise<never>(() => {}) }),
+		],
+		["span methods throw", () => adapterOver(throwingSpan)],
+		[
+			"histogram record throws",
+			() => adapterOver(quietSpan, { ...healthyMetrics, histogram: () => ({ record: failing }) }),
+		],
+		["counter factory throws", () => adapterOver(quietSpan, { ...healthyMetrics, counter: failing })],
+		[
+			"reading metrics throws",
+			() => ({
+				...adapterOver(quietSpan),
+				get metrics(): TelemetryMetrics {
+					return failing();
+				},
+			}),
+		],
+	];
+
+	async function expectIntactResponse(adapter: TelemetrySpan): Promise<void> {
+		const result = message();
+		const { models, streamEvents } = setup(result);
+		const stream = models.stream(model, { messages: [] }, { telemetry: adapter });
+		const received: AssistantMessageEvent[] = [];
+		for await (const event of stream) received.push(event);
+		expect(received).toEqual(streamEvents);
+		const final = await stream.result();
+		expect(final).toBe(result);
+		expect(final.stopReason).toBe("stop");
+		expect(final.content[0]).toEqual({ type: "text", text: "text-secret" });
+		// Let rejected span promises surface: vitest fails the run on an unhandled rejection.
+		await new Promise((resolve) => setTimeout(resolve, 20));
+	}
+
+	it.each(adapters)("delivers the response intact when %s", async (_name, adapterFor) => {
+		await expectIntactResponse(adapterFor());
+	});
+
+	it("still records the token and cost counters when span calls throw", async () => {
+		const counters: string[] = [];
+		const metrics: TelemetryMetrics = {
+			...healthyMetrics,
+			counter: (name) => ({ add: () => void counters.push(name) }),
+		};
+		await expectIntactResponse(adapterOver(throwingSpan, metrics));
+		expect(counters).toEqual([
+			"nycode.ai.tokens",
+			"nycode.ai.tokens",
+			"nycode.ai.tokens",
+			"nycode.ai.tokens",
+			"nycode.ai.cost",
+		]);
 	});
 });

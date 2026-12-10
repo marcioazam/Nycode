@@ -2,7 +2,7 @@ import type { ProviderEnv } from "../types/request-options.ts";
 import { operationSignal, raceWithAbortSignal } from "../utils/abort/abort.ts";
 import { ModelsError } from "../utils/errors/models-error.ts";
 
-export { ModelsError, type ModelsErrorCode } from "../utils/errors/models-error.ts";
+export { ModelsError } from "../utils/errors/models-error.ts";
 
 import type {
 	ApiKeyAuth,

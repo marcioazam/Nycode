@@ -153,7 +153,8 @@ export const SETTINGS_DEFAULTS = {
 		subagentCacheAffinity: false,
 		instructionDiff: false,
 	},
-	tools: { bash: { backgroundOnTimeout: false }, edit: { requireReadBeforeEdit: "strict" } },
+	// A timeout of 120 s or more leaves the command in the background in a session with a UI (ADR-0044).
+	tools: { bash: { backgroundOnTimeout: true }, edit: { requireReadBeforeEdit: "strict" } },
 	fallback: { onOverload: true, onRefusal: "turn" },
 	web: { rawWhenShort: false },
 	todo: { staleReminder: true, sync: false, mode: "auto" },

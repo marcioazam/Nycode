@@ -60,20 +60,57 @@ function htmlDocument(html: string): ExtractedDocument {
 	return { kind: "markdown", text, source: main ? "main-content" : "linear-fallback" };
 }
 
-const CHROME_BLOCKS = /<(nav|aside|header|footer|form|noscript|svg|dialog)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+// Single-pass scanner with lazy open->first-close semantics and per-tag negative memoization so unclosed tags are O(n).
+// openRe is a fresh /g literal per call: no RegExp is built from a string (semgrep detect-non-literal-regexp).
+function scanTagBlocks(
+	html: string,
+	openRe: RegExp,
+	onBlock: (start: number, contentStart: number, contentEnd: number, end: number) => void,
+): void {
+	const closeRe = /<\/([a-z]+)\s*>/gi;
+	const noCloseFrom = new Map<string, number>();
+
+	for (let openMatch = openRe.exec(html); openMatch !== null; openMatch = openRe.exec(html)) {
+		const tag = openMatch[1]?.toLowerCase();
+		if (!tag) continue;
+		const contentStart = openRe.lastIndex;
+		const deadFrom = noCloseFrom.get(tag);
+		if (deadFrom !== undefined && contentStart >= deadFrom) continue;
+
+		closeRe.lastIndex = contentStart;
+		let closeMatch = closeRe.exec(html);
+		while (closeMatch !== null && closeMatch[1]?.toLowerCase() !== tag) closeMatch = closeRe.exec(html);
+		if (!closeMatch) {
+			noCloseFrom.set(tag, contentStart);
+			continue;
+		}
+		const end = closeRe.lastIndex;
+		onBlock(openMatch.index, contentStart, closeMatch.index, end);
+		openRe.lastIndex = end;
+	}
+}
 
 /** The page without navigation, sidebars, headers, footers, forms and inline SVG. */
 function withoutChrome(html: string): string {
-	return html.replace(CHROME_BLOCKS, "");
+	const parts: string[] = [];
+	let cursor = 0;
+	const chromeOpen = /<(nav|aside|header|footer|form|noscript|svg|dialog)\b[^>]*>/gi;
+	scanTagBlocks(html, chromeOpen, (start, _contentStart, _contentEnd, end) => {
+		if (start > cursor) parts.push(html.slice(cursor, start));
+		cursor = end;
+	});
+	if (cursor === 0) return html;
+	if (cursor < html.length) parts.push(html.slice(cursor));
+	return parts.join("");
 }
 
 /** The longest <article> or <main> block when it carries real content, else undefined. */
 function mainContent(html: string): string | undefined {
 	let best: string | undefined;
-	for (const match of html.matchAll(/<(article|main)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)) {
-		const inner = withoutChrome(match[2] ?? "");
+	scanTagBlocks(html, /<(article|main)\b[^>]*>/gi, (_start, contentStart, contentEnd) => {
+		const inner = withoutChrome(html.slice(contentStart, contentEnd));
 		if (!best || inner.length > best.length) best = inner;
-	}
+	});
 	return best && htmlToMarkdown(best).trim().length >= MIN_MAIN_CHARS ? best : undefined;
 }
 

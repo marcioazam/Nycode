@@ -1,7 +1,7 @@
 import type { AssistantMessageDiagnostic } from "../utils/errors/diagnostics.ts";
 
 /** Server-side Anthropic context editing configuration (`context-management-2025-06-27`). */
-export interface AnthropicContextManagementClearToolUses {
+interface AnthropicContextManagementClearToolUses {
 	triggerTokens: number;
 	keepToolUses: number;
 	clearAtLeastTokens?: number;
@@ -9,11 +9,11 @@ export interface AnthropicContextManagementClearToolUses {
 	clearToolInputs?: boolean | string[];
 }
 
-export interface AnthropicContextManagementClearThinking {
+interface AnthropicContextManagementClearThinking {
 	keepTurns: number | "all";
 }
 
-export interface AnthropicContextManagementCompact {
+interface AnthropicContextManagementCompact {
 	triggerTokens?: number;
 	pauseAfterCompaction?: boolean;
 	instructions?: string;

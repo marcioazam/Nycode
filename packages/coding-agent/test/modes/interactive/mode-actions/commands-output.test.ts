@@ -38,6 +38,54 @@ describe("slash command output", () => {
 		expect(fs.readFileSync(logPath, "utf8")).toContain("Total lines: 1");
 	});
 
+	it("redacts secrets in the /debug dump", () => {
+		const bearer = `Bearer ${"a".repeat(20)}`;
+		const apiKey = `sk-${"b".repeat(24)}`;
+		const mode = {
+			ui: { terminal: { columns: 80, rows: 24 }, render: () => [`auth ${bearer}`], requestRender: vi.fn() },
+			session: { messages: [{ role: "user", content: `my key is ${apiKey}` }] },
+			chatContainer: new Container(),
+		};
+
+		commandMethods.handleDebugCommand.call(mode as unknown as InteractiveMode);
+
+		// Red without the redaction: the screen line and the message reach the file as they are.
+		const dump = fs.readFileSync(getDebugLogPath(), "utf8");
+		expect(dump).not.toContain("a".repeat(20));
+		expect(dump).not.toContain(apiKey);
+		expect(dump).toContain("auth Bearer <redacted>");
+		expect(dump).toContain("my key is <redacted>");
+	});
+
+	// Review finding of the 2026-12-10 observability change.
+	it("/debug redacts secret-named JSON fields and lines whose highlighting splits a key from its value", () => {
+		const secret = ["hunter2", "secret", "value"].join("-");
+		const plainLine = "\u001b[1mplain line\u001b[22m";
+		const mode = {
+			ui: {
+				terminal: { columns: 80, rows: 24 },
+				// A highlighted `password: "…"`: escape codes between the key, the colon and the value.
+				render: () => [`\u001b[33mpassword\u001b[39m: \u001b[32m"${secret}"\u001b[39m`, plainLine],
+				requestRender: vi.fn(),
+			},
+			session: {
+				messages: [
+					{ role: "assistant", content: [{ type: "toolCall", name: "connect", arguments: { password: secret } }] },
+					{ role: "toolResult", content: [{ type: "text", text: `{"api_key": "${secret}"}` }] },
+				],
+			},
+			chatContainer: new Container(),
+		};
+
+		commandMethods.handleDebugCommand.call(mode as unknown as InteractiveMode);
+
+		// Red with the text redactor over the stringified message: JSON quoting and escape codes hide the `key: value` shape.
+		const dump = fs.readFileSync(getDebugLogPath(), "utf8");
+		expect(dump).not.toContain(secret);
+		// A line without a secret keeps its escape codes: they are what /debug is for.
+		expect(dump).toContain(JSON.stringify(plainLine));
+	});
+
 	it("/name shows a session name from the session file without its terminal escape sequences", () => {
 		const mode = {
 			ui: { requestRender: vi.fn() },

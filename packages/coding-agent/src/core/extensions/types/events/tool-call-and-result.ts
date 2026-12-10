@@ -35,47 +35,47 @@ interface ToolCallEventBase {
 	parentToolCallId?: string;
 }
 
-export interface BashToolCallEvent extends ToolCallEventBase {
+interface BashToolCallEvent extends ToolCallEventBase {
 	toolName: "bash";
 	input: BashToolInput;
 }
 
-export interface PowerShellToolCallEvent extends ToolCallEventBase {
+interface PowerShellToolCallEvent extends ToolCallEventBase {
 	toolName: "powershell";
 	input: PowerShellToolInput;
 }
 
-export interface ReadToolCallEvent extends ToolCallEventBase {
+interface ReadToolCallEvent extends ToolCallEventBase {
 	toolName: "read";
 	input: ReadToolInput;
 }
 
-export interface EditToolCallEvent extends ToolCallEventBase {
+interface EditToolCallEvent extends ToolCallEventBase {
 	toolName: "edit";
 	input: EditToolInput;
 }
 
-export interface WriteToolCallEvent extends ToolCallEventBase {
+interface WriteToolCallEvent extends ToolCallEventBase {
 	toolName: "write";
 	input: WriteToolInput;
 }
 
-export interface GrepToolCallEvent extends ToolCallEventBase {
+interface GrepToolCallEvent extends ToolCallEventBase {
 	toolName: "grep";
 	input: GrepToolInput;
 }
 
-export interface FindToolCallEvent extends ToolCallEventBase {
+interface FindToolCallEvent extends ToolCallEventBase {
 	toolName: "find";
 	input: FindToolInput;
 }
 
-export interface LsToolCallEvent extends ToolCallEventBase {
+interface LsToolCallEvent extends ToolCallEventBase {
 	toolName: "ls";
 	input: LsToolInput;
 }
 
-export interface CustomToolCallEvent extends ToolCallEventBase {
+interface CustomToolCallEvent extends ToolCallEventBase {
 	toolName: string;
 	input: Record<string, unknown>;
 }
@@ -175,34 +175,6 @@ export type ToolResultEvent =
 // Type guards for ToolResultEvent
 export function isBashToolResult(e: ToolResultEvent): e is BashToolResultEvent {
 	return e.toolName === "bash";
-}
-
-export function isPowerShellToolResult(e: ToolResultEvent): e is PowerShellToolResultEvent {
-	return e.toolName === "powershell";
-}
-
-export function isReadToolResult(e: ToolResultEvent): e is ReadToolResultEvent {
-	return e.toolName === "read";
-}
-
-export function isEditToolResult(e: ToolResultEvent): e is EditToolResultEvent {
-	return e.toolName === "edit";
-}
-
-export function isWriteToolResult(e: ToolResultEvent): e is WriteToolResultEvent {
-	return e.toolName === "write";
-}
-
-export function isGrepToolResult(e: ToolResultEvent): e is GrepToolResultEvent {
-	return e.toolName === "grep";
-}
-
-export function isFindToolResult(e: ToolResultEvent): e is FindToolResultEvent {
-	return e.toolName === "find";
-}
-
-export function isLsToolResult(e: ToolResultEvent): e is LsToolResultEvent {
-	return e.toolName === "ls";
 }
 
 /**

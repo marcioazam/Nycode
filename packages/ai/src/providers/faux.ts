@@ -106,13 +106,13 @@ export function fauxAssistantMessage(
 	};
 }
 
-export interface FauxProviderState {
+interface FauxProviderState {
 	callCount: number;
 	deferredFetchCount: number;
 	cancelledDeferred: DeferredHandle[];
 }
 
-export type FauxResponseFactory = (
+type FauxResponseFactory = (
 	context: TranscriptContext,
 	options: SimpleStreamOptions | undefined,
 	state: FauxProviderState,

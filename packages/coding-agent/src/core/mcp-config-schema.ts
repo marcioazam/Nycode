@@ -44,7 +44,7 @@ import {
 	unsafe,
 } from "@nycode/schema";
 import { Type } from "typebox";
-import { MCP_EXPOSURE_ALIASES, MCP_EXPOSURES, type McpExposure } from "./mcp/mcp-servers.ts";
+import { MCP_EXPOSURES, type McpExposure } from "./mcp/mcp-servers.ts";
 
 // A record over McpExposure, so a new exposure does not compile without its description.
 const EXPOSURE_DESCRIPTIONS: Readonly<Record<McpExposure, string>> = {
@@ -54,14 +54,9 @@ const EXPOSURE_DESCRIPTIONS: Readonly<Record<McpExposure, string>> = {
 	hidden: "Registered but unreachable.",
 };
 
-function mcpExposure(options: Annotations<string>) {
+function mcpExposure(options: Annotations<McpExposure>) {
 	return union(
-		[
-			...MCP_EXPOSURES.map((exposure) => lit(exposure, { description: EXPOSURE_DESCRIPTIONS[exposure] })),
-			...Object.entries(MCP_EXPOSURE_ALIASES).map(([alias, exposure]) =>
-				lit(alias, { deprecated: true, description: `Alias for "${exposure}".` }),
-			),
-		],
+		MCP_EXPOSURES.map((exposure) => lit(exposure, { description: EXPOSURE_DESCRIPTIONS[exposure] })),
 		options,
 	);
 }
@@ -108,7 +103,9 @@ function sharedServerFields() {
 		timeout: opt(
 			annotated(mcpServerBaseProperties.timeout.schema, {
 				default: 60,
-				description: "Per-request timeout in seconds. Progress notifications from the server reset it.",
+				description:
+					"Per-request timeout in seconds. Progress notifications from the server reset it, up to one hour " +
+					"per request, or this timeout when that is longer.",
 			}),
 		),
 		exposure: opt(mcpExposure({ description: "How the server's tools reach the model.", default: "codemode" })),

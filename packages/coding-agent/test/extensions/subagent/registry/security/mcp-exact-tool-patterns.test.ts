@@ -3,7 +3,11 @@
 // registered name rather than being treated as server prefixes.
 import { afterEach, describe, expect, it } from "vitest";
 import { agentInvocationArgs, setKnownMcpAliases } from "../../../../../src/extensions/subagent/core/child.ts";
-import { type AgentConfig, expandMcpToolPatterns } from "../../../../../src/extensions/subagent/registry/agents.ts";
+import {
+	type AgentConfig,
+	expandMcpDenyPatterns,
+	expandMcpToolPatterns,
+} from "../../../../../src/extensions/subagent/registry/agents.ts";
 
 describe("expandMcpToolPatterns exact Claude MCP tool names (S02G3R1-002)", () => {
 	afterEach(() => {
@@ -71,5 +75,43 @@ describe("expandMcpToolPatterns exact Claude MCP tool names (S02G3R1-002)", () =
 		const idx = args.indexOf("--exclude-tools");
 		expect(idx).toBeGreaterThanOrEqual(0);
 		expect(args[idx + 1]).toBe("mcp__my_server__delete_item");
+	});
+
+	// Deny side fails closed: a server the parent has not connected yet is absent from the roster, but the child may connect it.
+	it("keeps raw wildcard and server-wide deny entries next to the expanded aliases for servers not yet known", () => {
+		setKnownMcpAliases([{ claude: "mcp__a__read", nycode: "mcp__a__read" }]);
+		const excluded = (disallowedTools: string[]): string[] => {
+			const agent: AgentConfig = {
+				name: "guarded",
+				description: "Agent denying MCP tools",
+				disallowedTools,
+				systemPrompt: "Be safe.",
+				source: "user",
+				filePath: "guarded.md",
+			};
+			const args = agentInvocationArgs(agent);
+			return (args[args.indexOf("--exclude-tools") + 1] ?? "").split(",");
+		};
+
+		expect(excluded(["mcp__*"])).toEqual(expect.arrayContaining(["mcp__a__read", "mcp__*"]));
+		expect(excluded(["mcp__b__*"])).toContain("mcp__b__*");
+		expect(excluded(["mcp__b"])).toContain("mcp__b");
+		expect(excluded(["mcp__my-b__*"])).toContain("mcp__my_b__*");
+		// An exact tool deny never becomes a prefix.
+		expect(excluded(["mcp__b__tool"])).toEqual(["mcp__b__tool"]);
+	});
+});
+
+describe("expandMcpDenyPatterns MCP resource tools", () => {
+	const resourceTools = ["list_mcp_resources", "list_mcp_resource_templates", "read_mcp_resource"];
+
+	it("denies the resource tools whenever mcp__* is denied", () => {
+		expect(expandMcpDenyPatterns(["mcp__*"], [])).toEqual(expect.arrayContaining(resourceTools));
+	});
+
+	it("does not deny them for a single server or without mcp__*", () => {
+		for (const entries of [["mcp__linear__*"], ["mcp__linear"], ["bash"]]) {
+			for (const name of resourceTools) expect(expandMcpDenyPatterns(entries, [])).not.toContain(name);
+		}
 	});
 });

@@ -44,6 +44,42 @@ describe("schemaToType", () => {
 		expect(schemaToType({ type: "object", properties: {}, additionalProperties: false })).toBe("{}");
 	});
 
+	it("renders a schema's own type together with its anyOf, oneOf or allOf", () => {
+		const properties = { a: { type: "string" } };
+		// A combinator that renders as unknown adds nothing: `required` alone constrains no type.
+		expect(schemaToType({ type: "object", properties, anyOf: [{ required: ["a"] }] })).toBe("{ a?: string; }");
+		expect(schemaToType({ type: "string", anyOf: [{ format: "email" }, { format: "uri" }] })).toBe("string");
+		expect(
+			schemaToType({
+				type: "object",
+				properties,
+				allOf: [{ $ref: "#/$defs/B" }],
+				$defs: { B: { type: "object", properties: { b: { type: "number" } } } },
+			}),
+		).toBe("{ a?: string; } & { b?: number; }");
+		expect(
+			schemaToType({
+				type: "object",
+				properties,
+				oneOf: [
+					{ type: "object", properties: { b: { type: "number" } } },
+					{ type: "object", properties: { c: { type: "boolean" } } },
+				],
+			}),
+		).toBe("{ a?: string; } & ({ b?: number; } | { c?: boolean; })");
+		expect(schemaToType({ required: ["a"] })).toBe("unknown");
+	});
+
+	it("does not repeat a type that a schema and its combinator both render", () => {
+		const uri = { type: "string", format: "uri" };
+		expect(schemaToType({ type: "string", anyOf: [{ type: "string", format: "email" }, uri] })).toBe("string");
+		expect(schemaToType({ type: "object", allOf: [{ type: "object" }, { type: "object" }] })).toBe(
+			"{ [key: string]: unknown; }",
+		);
+		// A keyword present without a value gives the schema no type of its own.
+		expect(schemaToType({ properties: undefined, anyOf: [{ type: "string" }] })).toBe("string");
+	});
+
 	it("indents a multi-line index signature like a multi-line property", () => {
 		expect(
 			schemaToType({
@@ -271,6 +307,13 @@ describe("schemaToType", () => {
 		expect(schemaToType({ type: "array", items: { type: "string" } })).toBe("Array<string>");
 		expect(schemaToType({ type: "array", prefixItems: [{ type: "string" }, { type: "number" }] })).toBe(
 			"[string, number]",
+		);
+		// With `prefixItems`, `items` types the elements after the tuple; `true` and `false` leave it closed.
+		const prefixItems = [{ type: "string" }, { type: "number" }];
+		expect(schemaToType({ type: "array", prefixItems, items: false })).toBe("[string, number]");
+		expect(schemaToType({ type: "array", prefixItems, items: true })).toBe("[string, number]");
+		expect(schemaToType({ type: "array", prefixItems, items: { type: "boolean" } })).toBe(
+			"[string, number, ...Array<boolean>]",
 		);
 		expect(schemaToType({ type: "array" })).toBe("unknown[]");
 	});

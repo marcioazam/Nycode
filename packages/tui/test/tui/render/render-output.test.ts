@@ -18,6 +18,7 @@ import {
 describe("TUI debug logging", () => {
 	it("writes redraw logs to the provided directory", async () => {
 		const logDir = mkdtempSync(join(tmpdir(), "nycode-tui-log-"));
+		const prevUmask = process.umask(0o022);
 		try {
 			await withEnv({ NYCODE_TUI_DEBUG_REDRAW: "1" }, async () => {
 				const terminal = new VirtualTerminal(40, 10);
@@ -26,12 +27,20 @@ describe("TUI debug logging", () => {
 				tui.addChild(component);
 				component.lines = ["test"];
 				tui.start();
-				await terminal.waitForRender();
+				try {
+					await terminal.waitForRender();
 
-				assert.match(readFileSync(join(logDir, "nycode-tui-debug.log"), "utf-8"), /fullRender: first render/);
-				tui.stop();
+					const logPath = join(logDir, "nycode-tui-debug.log");
+					assert.match(readFileSync(logPath, "utf-8"), /fullRender: first render/);
+					if (process.platform !== "win32") {
+						assert.strictEqual(statSync(logPath).mode & 0o077, 0);
+					}
+				} finally {
+					tui.stop();
+				}
 			});
 		} finally {
+			process.umask(prevUmask);
 			rmSync(logDir, { recursive: true, force: true });
 		}
 	});
@@ -39,6 +48,7 @@ describe("TUI debug logging", () => {
 	// Render dumps hold transcript text: they go to the configured directory, never a fixed shared one.
 	it("writes render dumps to the provided directory", async () => {
 		const logDir = mkdtempSync(join(tmpdir(), "nycode-tui-log-"));
+		const prevUmask = process.umask(0o022);
 		try {
 			await withEnv({ NYCODE_TUI_DEBUG: "1" }, async () => {
 				const terminal = new VirtualTerminal(40, 10);
@@ -47,14 +57,22 @@ describe("TUI debug logging", () => {
 				tui.addChild(component);
 				component.lines = ["one"];
 				tui.start();
-				await terminal.waitForRender();
-				component.lines = ["one", "two"];
-				tui.renderNow();
-				tui.stop();
+				try {
+					await terminal.waitForRender();
+					component.lines = ["one", "two"];
+					tui.renderNow();
+				} finally {
+					tui.stop();
+				}
 
-				assert.ok(readdirSync(logDir).some((name) => /^render-.*\.log$/.test(name)));
+				const dumpName = readdirSync(logDir).find((name) => /^render-.*\.log$/.test(name));
+				assert.ok(dumpName);
+				if (process.platform !== "win32") {
+					assert.strictEqual(statSync(join(logDir, dumpName)).mode & 0o077, 0);
+				}
 			});
 		} finally {
+			process.umask(prevUmask);
 			rmSync(logDir, { recursive: true, force: true });
 		}
 	});

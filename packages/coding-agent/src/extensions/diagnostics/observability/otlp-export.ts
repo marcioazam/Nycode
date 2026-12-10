@@ -1,11 +1,20 @@
-/** Exportação OTLP JSON: TracesData em JSON Lines (arquivo com rotação) e POST OTLP/HTTP para traces, metrics e logs. */
+/**
+ * OTLP export: TracesData as JSON Lines (a rotated file) and OTLP/HTTP POSTs of traces, metrics and logs, in
+ * http/protobuf (the default) or http/json, with optional gzip and retries of transient failures (OTLP Exporter spec).
+ */
 
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import {
+	encodeOtlpLogs,
+	encodeOtlpMetrics,
+	encodeOtlpTraces,
 	type OtlpLogRecord,
 	type OtlpMetricInput,
 	type OtlpSpanInput,
+	type OtlpTracesData,
 	parseOtelHeaders,
 	type SpanAttributes,
 	toOtlpLogs,
@@ -13,16 +22,31 @@ import {
 	toOtlpTraces,
 } from "@nycode/ai";
 import { rotacionar } from "../issue-log.ts";
+import { ERROR_CATEGORY_ATTR } from "./error-category.ts";
 import type { Attrs, Span } from "./span-trail.ts";
 
 const SCOPE = { name: "nycode.diagnostico" } as const;
 
-/** Limite máximo de bytes por requisição HTTP OTLP exportada (4 MiB). */
+export type OtlpSignal = "traces" | "metrics" | "logs";
+export type OtlpProtocol = "http/protobuf" | "http/json";
+export type OtlpCompression = "gzip" | "none";
+
+/** Largest OTLP HTTP request body (4 MiB), measured before compression. */
 export const MAX_OTLP_PAYLOAD_BYTES = 4 * 1024 * 1024;
+
+/** Default budget of one export, retries included (`OTEL_EXPORTER_OTLP_TIMEOUT`, 10 s). */
+const TIMEOUT_PADRAO_MS = 10_000;
+const MAX_TENTATIVAS = 5;
+/** Statuses OTLP/HTTP says to retry; any other fails for good. */
+const STATUS_REPETIVEIS: ReadonlySet<number> = new Set([408, 429, 502, 503, 504]);
+/** An HTTP field name (RFC 9110 token): only such a name is safe to repeat in a failure message. */
+const NOME_HEADER = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
 /** Padrão: 72 MiB no total (arquivo atual + .1 + .2), ≥ 24 h ao volume medido sem Status quieto. */
 const TETO_TRILHA_PADRAO_TOTAL_BYTES = 72 * 1024 * 1024;
 const ARQUIVOS_TRILHA = 3;
+
+const gzipAsync = promisify(gzip);
 
 /** `NYCODE_DIAG_TRACES_MAX_MB` é o teto total em MiB; o valor devolvido é o teto por arquivo da rotação. Inválido = padrão. */
 export function lerTetoTrilhaBytes(env: Record<string, string | undefined>): number {
@@ -72,18 +96,25 @@ function redigirSpan(s: Span, extras: readonly RedatorTelemetria[]): Span {
 	};
 }
 
-/** Redige o corpo e os atributos de texto de um registro de log exportado. */
+/** Redacts the body, the event name and the text attributes of an exported log record. */
 function redigirLog(r: OtlpLogRecord, extras: readonly RedatorTelemetria[]): OtlpLogRecord {
-	if (!r.attributes) return { ...r, body: redigirTextoTelemetria(r.body, extras) };
+	const base = {
+		...r,
+		body: redigirTextoTelemetria(r.body, extras),
+		...(r.eventName !== undefined ? { eventName: redigirTextoTelemetria(r.eventName, extras) } : {}),
+	};
+	if (!r.attributes) return base;
 	const attributes: SpanAttributes = {};
 	for (const [k, v] of Object.entries(r.attributes)) {
 		if (v === undefined) continue;
 		attributes[k] = typeof v === "string" ? redigirTextoTelemetria(v, extras) : v;
 	}
-	return { ...r, body: redigirTextoTelemetria(r.body, extras), attributes };
+	return { ...base, attributes };
 }
 
 function toSpanInput(s: Span): OtlpSpanInput {
+	// Recording errors (semconv): a failed span carries `error.type`, here the error category or `_OTHER`.
+	const categoria = s.attrs[ERROR_CATEGORY_ATTR];
 	return {
 		traceId: s.traceId,
 		spanId: s.spanId,
@@ -92,19 +123,48 @@ function toSpanInput(s: Span): OtlpSpanInput {
 		kind: s.nome.startsWith("chat ") ? 3 : 1,
 		startTimeMs: s.inicio,
 		endTimeMs: s.tipo === "evento" ? s.inicio : (s.fim ?? s.inicio),
-		attributes: s.attrs,
+		attributes:
+			s.erro !== undefined
+				? { ...s.attrs, "error.type": categoria === undefined ? "_OTHER" : String(categoria) }
+				: s.attrs,
 		status: s.erro !== undefined ? { code: 2, message: s.erro } : { code: 1 },
 	};
 }
 
 /** TracesData do OTLP/JSON; evento tem fim = início; kind 3 (CLIENT) para `chat …`, senão 1 (INTERNAL). */
-export function paraOtlp(spans: Span[], recurso: Record<string, string>): object {
+export function paraOtlp(spans: Span[], recurso: Record<string, string>): OtlpTracesData {
 	return toOtlpTraces(spans.map(toSpanInput), recurso, SCOPE);
 }
 
 /** `OTEL_EXPORTER_OTLP_HEADERS`: `k=v,k2=v2`; pares sem `=` ou sem chave são ignorados. */
 export function lerHeaders(v: string | undefined): Record<string, string> {
 	return parseOtelHeaders(v);
+}
+
+/** `Retry-After` in ms: whole seconds or an HTTP date (a past date = 0); any other value = undefined. */
+export function lerRetryAfter(valor: string | null, agoraMs: number): number | undefined {
+	const v = valor?.trim();
+	if (!v) return undefined;
+	if (/^\d+$/.test(v)) return Number(v) * 1000;
+	// Every HTTP date (RFC 9110) starts with the weekday; without this check V8's `Date.parse` takes "-3" or "12" as dates.
+	if (!/^[A-Za-z]{3}/.test(v)) return undefined;
+	const data = Date.parse(v);
+	return Number.isNaN(data) ? undefined : Math.max(0, data - agoraMs);
+}
+
+/** Waits `ms` without holding the process open; returns early when `sinal` aborts. */
+function dormirPadrao(ms: number, sinal: AbortSignal): Promise<void> {
+	return new Promise((resolve) => {
+		const fim = () => {
+			clearTimeout(timer);
+			sinal.removeEventListener("abort", fim);
+			resolve();
+		};
+		const timer = setTimeout(fim, ms);
+		timer.unref();
+		sinal.addEventListener("abort", fim, { once: true });
+		if (sinal.aborted) fim();
+	});
 }
 
 export interface OpcoesExportador {
@@ -132,6 +192,21 @@ export interface OpcoesExportador {
 	aoFalhar?: (msg: string) => void;
 	filtro?: (s: Span) => Span;
 	coletarMetricas?: () => OtlpMetricInput[];
+	/** Protocol per signal; absent = http/protobuf. */
+	protocolos?: Readonly<Partial<Record<OtlpSignal, OtlpProtocol | undefined>>>;
+	/** Budget of each export per signal, retries included; absent = 10000 ms. */
+	timeoutsMs?: Readonly<Partial<Record<OtlpSignal, number>>>;
+	compressao?: Readonly<Partial<Record<OtlpSignal, OtlpCompression>>>;
+	/** Nycode's version, for the User-Agent. */
+	versao?: string;
+	/** Temporality of the exported metrics; must be that of the buffer `coletarMetricas` reads. Default delta. */
+	temporalidade?: "delta" | "cumulative";
+	/** Period of the metrics export; without it metrics only go out in `encerrar` and `descarregar({ metricas })`. */
+	intervaloMetricasMs?: number;
+	agora?: () => number;
+	/** Source of the backoff jitter, in [0, 1). */
+	aleatorio?: () => number;
+	dormir?: (ms: number, sinal: AbortSignal) => Promise<void>;
 }
 
 function validarEndpoint(raw: string | undefined, falhar: (msg: string) => void): string | undefined {
@@ -148,16 +223,29 @@ function validarEndpoint(raw: string | undefined, falhar: (msg: string) => void)
 	}
 }
 
+const mensagemDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
 export function criarExportador(o: OpcoesExportador) {
 	const lote = Math.max(1, o.lote ?? 100);
 	const limite = o.fila ?? 1000;
 	const maxBytes = o.maxBytes ?? lerTetoTrilhaBytes({});
 	const maxPayloadBytes = Math.max(1024, o.maxPayloadBytes ?? MAX_OTLP_PAYLOAD_BYTES);
 	const redatores: RedatorTelemetria[] = [...(o.redatores ?? [])];
+	const agora = o.agora ?? Date.now;
+	const aleatorio = o.aleatorio ?? Math.random;
+	const dormir = o.dormir ?? dormirPadrao;
+	const f = o.fetch ?? globalThis.fetch;
+	const userAgent = `Nycode-OTLP-Exporter-JavaScript/${o.versao ?? "unknown"}`;
 	const dito = new Set<string>();
 	let fila: Span[] = [];
 	let filaLogs: OtlpLogRecord[] = [];
 	let preparado = false;
+	/** Aborts the sends and retry waits in flight when the signal given to `encerrar` fires. */
+	const encerramento = new AbortController();
+	const emVoo = new Set<Promise<void>>();
+	let encerrando: Promise<void> | undefined;
+	/** Set by `encerrar` after its last flush: no export after shutdown (OTel SDK spec), so later flushes do nothing. */
+	let fechado = false;
 
 	const falhar = (msg: string) => {
 		if (dito.has(msg)) return;
@@ -190,34 +278,212 @@ export function criarExportador(o: OpcoesExportador) {
 			rotacionar(a, maxBytes);
 			appendFileSync(a, `${linha}\n`, { mode: 0o600 });
 		} catch (e) {
-			falhar(`falha ao gravar ${a}: ${e instanceof Error ? e.message : String(e)}`);
+			falhar(`falha ao gravar ${a}: ${mensagemDe(e)}`);
 		}
 	};
 
-	const enviar = async (targetUrl: string, corpo: string, extraHeaders: Record<string, string>) => {
-		const payloadBytes = Buffer.byteLength(corpo, "utf-8");
-		if (payloadBytes > maxPayloadBytes) {
+	/** POSTs one batch: serializes it in the signal's protocol and retries transient failures within the budget. */
+	const enviar = async (
+		sinal: OtlpSignal,
+		url: string,
+		json: unknown,
+		protobuf: () => Uint8Array<ArrayBuffer>,
+		extraHeaders: Record<string, string>,
+	) => {
+		// Messages name the signal and the origin only: the path or the query string may carry a credential.
+		const destino = `${sinal} ${new URL(url).origin}`;
+		const emJson = o.protocolos?.[sinal] === "http/json";
+		let dados: Uint8Array<ArrayBuffer>;
+		try {
+			dados = emJson ? Buffer.from(JSON.stringify(json), "utf8") : protobuf();
+		} catch (e) {
+			falhar(`OTLP ${destino}: lote não serializável (${mensagemDe(e)})`);
+			return;
+		}
+		if (dados.byteLength > maxPayloadBytes) {
 			falhar(
-				`OTLP ${targetUrl}: payload excedeu teto de ${maxPayloadBytes} bytes (${payloadBytes} bytes descartados)`,
+				`OTLP ${destino}: payload excedeu teto de ${maxPayloadBytes} bytes (${dados.byteLength} bytes descartados)`,
 			);
 			return;
 		}
-		try {
-			const f = o.fetch ?? globalThis.fetch;
-			const r = await f(targetUrl, {
-				method: "POST",
-				headers: { ...o.headers, ...extraHeaders, "content-type": "application/json" },
-				body: corpo,
-				redirect: "error",
-				signal: AbortSignal.timeout(5000),
-			});
-			if (!r.ok) falhar(`OTLP ${targetUrl}: HTTP ${r.status}`);
-		} catch (e) {
-			falhar(`OTLP ${targetUrl}: ${e instanceof Error ? e.message : String(e)}`);
+		const gzipado = o.compressao?.[sinal] === "gzip";
+		const corpo = gzipado ? await gzipAsync(dados) : dados;
+		// A user header may replace the User-Agent; the body type is always the protocol's. An invalid header stays out of
+		// the request, and its failure never quotes the value: the `Headers` error does, and the value may be a credential.
+		const headers = new Headers({ "user-agent": userAgent });
+		for (const [k, v] of Object.entries({ ...o.headers, ...extraHeaders })) {
+			try {
+				headers.set(k, v);
+			} catch {
+				falhar(`OTLP ${destino}: header ${NOME_HEADER.test(k) ? `"${k}"` : "com nome"} inválido, enviado sem ele`);
+			}
+		}
+		headers.set("content-type", emJson ? "application/json" : "application/x-protobuf");
+		if (gzipado) headers.set("content-encoding", "gzip");
+		const orcamento = o.timeoutsMs?.[sinal] ?? TIMEOUT_PADRAO_MS;
+		const inicio = agora();
+		for (let tentativa = 1; ; tentativa++) {
+			const restante = orcamento - (agora() - inicio);
+			if (encerramento.signal.aborted || restante <= 0) {
+				falhar(`OTLP ${destino}: envio interrompido (${encerramento.signal.aborted ? "encerramento" : "timeout"})`);
+				return;
+			}
+			let motivo: string;
+			let espera: number | undefined;
+			// One controller per attempt, tied to the shutdown signal and to the remaining budget; both let go when the attempt
+			// ends, so no attempt stays attached to the exporter's long-lived signal.
+			const tentativaAtual = new AbortController();
+			const abortar = () => tentativaAtual.abort(encerramento.signal.reason);
+			encerramento.signal.addEventListener("abort", abortar, { once: true });
+			const prazo = setTimeout(() => tentativaAtual.abort(new Error(`sem resposta em ${orcamento} ms`)), restante);
+			prazo.unref();
+			try {
+				const r = await f(url, {
+					method: "POST",
+					headers,
+					body: corpo,
+					redirect: "error",
+					signal: tentativaAtual.signal,
+				});
+				try {
+					await r.body?.cancel();
+				} catch {
+					// The response body is not needed; cancelling it only frees the connection.
+				}
+				if (r.ok) return;
+				motivo = `HTTP ${r.status}`;
+				if (!STATUS_REPETIVEIS.has(r.status)) {
+					falhar(`OTLP ${destino}: ${motivo}`);
+					return;
+				}
+				espera = lerRetryAfter(r.headers.get("retry-after"), agora());
+			} catch (e) {
+				if (encerramento.signal.aborted) {
+					falhar(`OTLP ${destino}: envio interrompido (encerramento)`);
+					return;
+				}
+				motivo = mensagemDe(e);
+			} finally {
+				clearTimeout(prazo);
+				encerramento.signal.removeEventListener("abort", abortar);
+			}
+			const backoff = Math.min(5000, 1000 * 1.5 ** (tentativa - 1)) * (0.5 + 0.5 * aleatorio());
+			const ms = espera ?? backoff;
+			if (tentativa >= MAX_TENTATIVAS || ms >= orcamento - (agora() - inicio)) {
+				falhar(`OTLP ${destino}: ${motivo} (${tentativa} ${tentativa === 1 ? "tentativa" : "tentativas"})`);
+				return;
+			}
+			await dormir(ms, encerramento.signal);
 		}
 	};
 
+	const descarregarAgora = async (op?: { metricas?: boolean }): Promise<void> => {
+		// Invariant: queues and metrics are taken before the first `await`, so concurrent flushes never repeat anything; the
+		// local trail is written before it too, so a process that exits at the shutdown cap still has every batch on disk.
+		const pegos = fila;
+		fila = [];
+		const logsPegos = filaLogs;
+		filaLogs = [];
+		const metricasPegas = op?.metricas && metricsUrl && o.coletarMetricas ? o.coletarMetricas() : [];
+		const partes: Span[][] = [];
+		for (let i = 0; i < pegos.length; i += lote) partes.push(pegos.slice(i, i + lote));
+		try {
+			for (const parte of partes) gravar(JSON.stringify(paraOtlp(parte, o.recurso)));
+		} catch (e) {
+			falhar(`exportação: ${mensagemDe(e)}`);
+		}
+
+		const needsNetwork =
+			(tracesUrl !== undefined && pegos.length > 0) ||
+			(metricsUrl !== undefined && metricasPegas.length > 0) ||
+			(logsUrl !== undefined && logsPegos.length > 0);
+		if (!needsNetwork) return;
+
+		let dynamicHeaders: Record<string, string> = {};
+		if (o.headersProvider) {
+			try {
+				dynamicHeaders = await o.headersProvider();
+			} catch {}
+		}
+		const recursoRedigido: Record<string, string> = {};
+		for (const [k, v] of Object.entries(o.recurso)) recursoRedigido[k] = redigirTextoTelemetria(v, redatores);
+
+		const traces = async () => {
+			if (!tracesUrl) return;
+			const filtro = o.filtro;
+			for (const parte of partes) {
+				const rede = filtro
+					? parte.map((s) => {
+							try {
+								return filtro(s);
+							} catch {
+								return s;
+							}
+						})
+					: parte;
+				const dados = paraOtlp(
+					rede.map((sp) => redigirSpan(sp, redatores)),
+					recursoRedigido,
+				);
+				await enviar("traces", tracesUrl, dados, () => encodeOtlpTraces(dados), {
+					...o.signalHeaders?.traces,
+					...dynamicHeaders,
+				});
+			}
+		};
+		const metricas = async () => {
+			if (!metricsUrl || metricasPegas.length === 0) return;
+			const dados = toOtlpMetrics(metricasPegas, recursoRedigido, SCOPE, {
+				temporality: o.temporalidade ?? "delta",
+			});
+			await enviar("metrics", metricsUrl, dados, () => encodeOtlpMetrics(dados), {
+				...o.signalHeaders?.metrics,
+				...dynamicHeaders,
+			});
+		};
+		const logs = async () => {
+			if (!logsUrl) return;
+			for (let i = 0; i < logsPegos.length; i += lote) {
+				const parteLogs = logsPegos.slice(i, i + lote).map((r) => redigirLog(r, redatores));
+				const dados = toOtlpLogs(parteLogs, recursoRedigido, SCOPE);
+				await enviar("logs", logsUrl, dados, () => encodeOtlpLogs(dados), {
+					...o.signalHeaders?.logs,
+					...dynamicHeaders,
+				});
+			}
+		};
+		// The signals go out in parallel, as the SDK's separate exporters do: a slow or retrying collector path for one signal
+		// never spends the shutdown budget of the others.
+		for (const r of await Promise.allSettled([traces(), metricas(), logs()]))
+			if (r.status === "rejected") falhar(`exportação: ${mensagemDe(r.reason)}`);
+	};
+
+	/** A flush registered in `emVoo`, so `encerrar` can wait for it; after `encerrar`, nothing. */
+	const descarregar = (op?: { metricas?: boolean }): Promise<void> => {
+		if (fechado) return Promise.resolve();
+		const p: Promise<void> = descarregarAgora(op).finally(() => emVoo.delete(p));
+		emVoo.add(p);
+		return p;
+	};
+
+	// Like the SDK's periodic reader, never two metric exports at once: a tick that finds the previous one still in flight
+	// is skipped (a cumulative point carries the totals, a delta one waits for the next collection).
+	let periodicoEmVoo = false;
+	const periodico =
+		metricsUrl !== undefined && o.intervaloMetricasMs !== undefined
+			? setInterval(() => {
+					if (periodicoEmVoo) return;
+					periodicoEmVoo = true;
+					void descarregar({ metricas: true }).finally(() => {
+						periodicoEmVoo = false;
+					});
+				}, o.intervaloMetricasMs)
+			: undefined;
+	periodico?.unref();
+
 	return {
+		/** A valid traces endpoint exists: only then is trace context worth sending to remote servers. */
+		exportaTraces: tracesUrl !== undefined,
 		registrarRedator(r: RedatorTelemetria): void {
 			redatores.push(r);
 		},
@@ -229,77 +495,24 @@ export function criarExportador(o: OpcoesExportador) {
 			filaLogs.push(record);
 			if (filaLogs.length > limite) filaLogs = filaLogs.slice(filaLogs.length - limite);
 		},
-		async descarregar(): Promise<void> {
-			const pegos = fila; // troca síncrona: chamadas concorrentes veem a fila vazia
-			fila = [];
-			const logsPegos = filaLogs;
-			filaLogs = [];
-			const metricasPegas = metricsUrl && o.coletarMetricas ? o.coletarMetricas() : [];
-
-			const needsNetwork =
-				(tracesUrl !== undefined && pegos.length > 0) ||
-				(metricsUrl !== undefined && metricasPegas.length > 0) ||
-				(logsUrl !== undefined && logsPegos.length > 0);
-
-			let dynamicHeaders: Record<string, string> = {};
-			if (needsNetwork && o.headersProvider) {
-				try {
-					dynamicHeaders = await o.headersProvider();
-				} catch {}
-			}
-
-			try {
-				const recursoRedigido: Record<string, string> = {};
-				for (const [k, v] of Object.entries(o.recurso)) {
-					recursoRedigido[k] = redigirTextoTelemetria(v, redatores);
-				}
-				for (let i = 0; i < pegos.length; i += lote) {
-					const parte = pegos.slice(i, i + lote);
-					gravar(JSON.stringify(paraOtlp(parte, o.recurso)));
-					if (tracesUrl) {
-						const filtro = o.filtro;
-						const rede = filtro
-							? parte.map((s) => {
-									try {
-										return filtro(s);
-									} catch {
-										return s;
-									}
-								})
-							: parte;
-						await enviar(
-							tracesUrl,
-							JSON.stringify(
-								paraOtlp(
-									rede.map((sp) => redigirSpan(sp, redatores)),
-									recursoRedigido,
-								),
-							),
-							{
-								...o.signalHeaders?.traces,
-								...dynamicHeaders,
-							},
-						);
-					}
-				}
-				if (metricsUrl && metricasPegas.length > 0) {
-					await enviar(metricsUrl, JSON.stringify(toOtlpMetrics(metricasPegas, recursoRedigido, SCOPE)), {
-						...o.signalHeaders?.metrics,
-						...dynamicHeaders,
-					});
-				}
-				if (logsUrl && logsPegos.length > 0) {
-					for (let i = 0; i < logsPegos.length; i += lote) {
-						const parteLogs = logsPegos.slice(i, i + lote).map((r) => redigirLog(r, redatores));
-						await enviar(logsUrl, JSON.stringify(toOtlpLogs(parteLogs, recursoRedigido, SCOPE)), {
-							...o.signalHeaders?.logs,
-							...dynamicHeaders,
-						});
-					}
-				}
-			} catch (e) {
-				falhar(`exportação: ${e instanceof Error ? e.message : String(e)}`);
-			}
+		/** Spans and logs in the queues; metrics only with `{ metricas: true }` (the periodic export and shutdown). */
+		descarregar,
+		/**
+		 * Last flush, metrics included, then a wait for everything in flight; when `sinal` fires, sends and retry waits are
+		 * aborted. Idempotent: a second call returns the same promise. A flush asked for afterwards sends nothing.
+		 */
+		encerrar(sinal: AbortSignal): Promise<void> {
+			encerrando ??= (async () => {
+				if (periodico !== undefined) clearInterval(periodico);
+				const abortar = () => encerramento.abort();
+				sinal.addEventListener("abort", abortar, { once: true });
+				if (sinal.aborted) abortar();
+				void descarregar({ metricas: true });
+				fechado = true;
+				await Promise.allSettled([...emVoo]);
+				sinal.removeEventListener("abort", abortar);
+			})();
+			return encerrando;
 		},
 	};
 }

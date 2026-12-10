@@ -234,18 +234,27 @@ test("eventos viram spans com pais certos e nenhum conteúdo vaza", async () => 
 	assert.equal(attr(porNome(sp, "input"), "nycode.input.chars"), `senha ${SEGREDO}`.length);
 	for (const n of ["session_start", "session_shutdown", "model_select", "thinking_level_select", "session_compact"])
 		assert.ok(porNome(sp, n), n);
-	assert.equal(porNome(sp, "nycode").parentSpanId, undefined); // raiz fechada no shutdown
+	// Um trace por prompt: a raiz é a invocação, sem pai (sem entrada W3C); não há raiz de processo.
+	assert.equal(agente.parentSpanId, undefined);
+	assert.ok(!sp.some((s) => s.name === "nycode"));
+	for (const n of ["input", "model_select", "thinking_level_select", "session_compact"])
+		assert.equal(porNome(sp, n).traceId, agente.traceId, n);
 	assert.ok(!readFileSync(join(t.d, "diag", "traces.jsonl"), "utf8").includes(SEGREDO));
 	assert.ok(!JSON.stringify(sp).includes(SEGREDO));
 });
 
-test("NYCODE_DIAG=0: nada registrado e TRACEPARENT intocado; pai publica TRACEPARENT e filho herda o trace id", () => {
+test("NYCODE_DIAG=0: nada registrado e TRACEPARENT intocado; o pai publica TRACEPARENT só durante a invocação", () => {
 	const off = cria({ NYCODE_DIAG: "0" });
 	assert.equal(off.handlers.size, 0);
 	assert.equal(off.comandos.size, 0);
 	assert.equal(off.env.TRACEPARENT, undefined);
 	const pai = cria();
+	assert.equal(pai.env.TRACEPARENT, undefined);
+	pai.start();
+	pai.h("agent_start", {});
 	assert.match(pai.env.TRACEPARENT ?? "", /^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
+	pai.h("agent_end", {});
+	assert.equal(pai.env.TRACEPARENT, undefined);
 });
 
 test("fio: passa os mesmos argumentos, this e retorno; fecha com usage e motivo de parada", async () => {
@@ -398,7 +407,12 @@ test("exportador: stderr de hook fica no arquivo local e não vai para a rede", 
 		return new Response("", { status: 200 });
 	}) as typeof fetch;
 	const t = cria(
-		{ OTEL_EXPORTER_OTLP_ENDPOINT: "http://coletor.local:4318", OTEL_EXPORTER_OTLP_HEADERS: "x-k=v" },
+		{
+			OTEL_EXPORTER_OTLP_ENDPOINT: "http://coletor.local:4318",
+			OTEL_EXPORTER_OTLP_HEADERS: "x-k=v",
+			// Bodies are searched as text: JSON encoding.
+			OTEL_EXPORTER_OTLP_PROTOCOL: "http/json",
+		},
 		{ deps: { fetch: mockFetch } },
 	);
 	t.start();
@@ -474,7 +488,8 @@ test("filho: sem UI/comandos/diag.jsonl; relata sev>=13 como TSV em NYCODE_DIAG_
 	await t.fim();
 	const sp = t.traces();
 	assert.ok(sp.length > 0 && sp.every((s) => s.traceId === "a".repeat(32)));
-	assert.equal(porNome(sp, "nycode").parentSpanId, "b".repeat(16));
+	// Fora de invocação, os spans do filho vão para debaixo do span recebido do pai.
+	assert.equal(porNome(sp, "session_start").parentSpanId, "b".repeat(16));
 	assert.equal(attr(porNome(sp, "session_start"), "nycode.subagent"), true);
 });
 

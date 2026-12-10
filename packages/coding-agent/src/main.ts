@@ -75,7 +75,6 @@ import { builtInExtensions } from "./extensions/index.ts";
 import { sweepExpiredOutputFiles } from "./fs/output-files.ts";
 import { normalizePath } from "./fs/paths.ts";
 import { isOfflineModeEnabled } from "./management-http/offline-mode.ts";
-import { runMigrations, showDeprecationWarnings } from "./migrations.ts";
 import { writeDiagnosticsToStderr } from "./modes/diagnostics-stderr.ts";
 import { InteractiveMode, runAcpMode, runPrintMode, runRpcMode } from "./modes/index.ts";
 import { initTheme, setThemeJsonValidator, stopThemeWatcher } from "./modes/interactive/theme/theme.ts";
@@ -190,10 +189,6 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 	validateForkFlags(parsed);
 	validateSessionIdFlags(parsed);
 	const outputSchema = resolveOutputSchemaOrExit(parsed, appMode);
-
-	// Run migrations (pass cwd for project-local migrations)
-	const { migratedAuthProviders: migratedProviders, deprecationWarnings } = runMigrations(cwd);
-	time("runMigrations");
 
 	const { settingsManager: startupSettingsManager, trustStore } = createStartupSettingsManager(
 		cwd,
@@ -582,11 +577,6 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 	initTheme(settingsManager.getTheme(), appMode === "interactive");
 	time("initTheme");
 
-	// Show deprecation warnings in interactive mode
-	if (appMode === "interactive" && deprecationWarnings.length > 0) {
-		await showDeprecationWarnings(deprecationWarnings);
-	}
-
 	time("resolveModelScope");
 	if (appMode !== "interactive" || hasRuntimeErrors) {
 		writeDiagnosticsToStderr(startupDiagnostics);
@@ -670,7 +660,6 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 		} else if (appMode === "interactive") {
 			announcePackageInstalls = false;
 			const interactiveMode = new InteractiveMode(runtime, {
-				migratedProviders,
 				startupDiagnostics,
 				// A fallback to another model is already in startupDiagnostics.
 				modelFallbackMessage: startupDiagnostics.some((d) => d.message === modelFallbackMessage)

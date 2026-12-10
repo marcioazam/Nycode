@@ -1,10 +1,10 @@
-import type { OAuthCredential } from "../../auth/types.ts";
 import type { ClassifierModel, ImageModel, Model } from "../../types/model-types.ts";
 import {
 	MAX_CATALOG_RESPONSE_BYTES,
 	readBoundedErrorResponse,
 	readBoundedResponseJson,
 } from "../../utils/errors/error-body.ts";
+import { isLoopbackHostname } from "../../utils/http/host.ts";
 import { ownedSlice, stripTrailingSlashes } from "../../utils/text/text.ts";
 import type { ThinkingLevelMap } from "../models/model-schema.ts";
 
@@ -42,10 +42,6 @@ export type RadiusGatewayConfig = {
 	models: RadiusGatewayModel[];
 	decision?: RadiusGatewayClassifierModel[];
 	images?: RadiusGatewayImageModel[];
-};
-
-type RadiusOAuthCredential = OAuthCredential & {
-	gatewayConfig?: RadiusGatewayConfig;
 };
 
 function isRadiusGatewayClassifierModel(value: unknown): value is RadiusGatewayClassifierModel {
@@ -90,7 +86,7 @@ function isRadiusGatewayModel(value: unknown): value is RadiusGatewayModel {
 function sanitizeRadiusGatewayConfig(config: unknown): RadiusGatewayConfig | undefined {
 	if (typeof config !== "object" || config === null || Array.isArray(config)) return undefined;
 	const { baseUrl, models, decision, images } = config as Partial<RadiusGatewayConfig>;
-	if (typeof baseUrl !== "string" || !Array.isArray(models)) return undefined;
+	if (typeof baseUrl !== "string" || !isSecureRadiusUrl(baseUrl) || !Array.isArray(models)) return undefined;
 	return {
 		baseUrl,
 		models: models.filter(isRadiusGatewayModel).map((model) => ({ ...model })),
@@ -109,19 +105,26 @@ function sanitizeRadiusGatewayConfig(config: unknown): RadiusGatewayConfig | und
 	};
 }
 
+/** https, or http on loopback only, without embedded credentials. */
+export function isSecureRadiusUrl(value: string): boolean {
+	if (!URL.canParse(value)) return false;
+	const url = new URL(value);
+	if (url.username || url.password) return false;
+	return url.protocol === "https:" || (url.protocol === "http:" && isLoopbackHostname(url.hostname));
+}
+
+/** Throws before any key or token is sent. The message never repeats the URL: it may carry credentials. */
+export function assertSecureRadiusGateway(gateway: string): void {
+	if (!isSecureRadiusUrl(gateway)) {
+		throw new Error(
+			"The Radius gateway must be an https URL (http only on loopback: localhost, 127.0.0.1, [::1]) without credentials",
+		);
+	}
+}
+
 export function normalizeRadiusGatewayUrl(value: string): string {
 	const withScheme = /^https?:\/\//iu.test(value) ? value : `https://${value}`;
 	return stripTrailingSlashes(withScheme);
-}
-
-/** Normalize a configured gateway origin; there is no default, so a missing one is an error naming the variable. */
-export function requireRadiusGateway(value: string | undefined): string {
-	if (!value?.trim()) throw new Error("There is no default Radius gateway: set NYCODE_RADIUS_GATEWAY.");
-	return normalizeRadiusGatewayUrl(value.trim());
-}
-
-function getRadiusCredentialConfig(credential: OAuthCredential | undefined): RadiusGatewayConfig | undefined {
-	return sanitizeRadiusGatewayConfig((credential as RadiusOAuthCredential | undefined)?.gatewayConfig);
 }
 
 export function getRadiusModelsFromConfig(providerId: string, config: RadiusGatewayConfig): Model<"nycode-messages">[] {
@@ -167,14 +170,6 @@ export function getRadiusAllModelsFromConfig(
 	];
 }
 
-export function getRadiusModels(
-	providerId: string,
-	credential: OAuthCredential | undefined,
-): Model<"nycode-messages">[] {
-	const config = getRadiusCredentialConfig(credential);
-	return config ? getRadiusModelsFromConfig(providerId, config) : [];
-}
-
 function truncateHttpBody(body: string): string {
 	const trimmed = body.trim();
 	return trimmed.length > 512 ? `${ownedSlice(trimmed, 0, 512)}…` : trimmed;
@@ -185,6 +180,7 @@ export async function loadRadiusGatewayConfig(
 	apiKey?: string,
 	signal?: AbortSignal,
 ): Promise<RadiusGatewayConfig> {
+	assertSecureRadiusGateway(gateway);
 	const headers: Record<string, string> = { accept: "application/json" };
 	if (apiKey) headers.authorization = `Bearer ${apiKey}`;
 	// A gateway that accepts the connection and never answers must not stall the catalog refresh.

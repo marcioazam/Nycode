@@ -70,7 +70,7 @@ describe("Finding 10: OTLP metrics/logs, otelHeadersHelper, and RAW_API_BODIES",
 		const fakeFetch: typeof fetch = async (input, init) => {
 			requests.push({
 				url: String(input),
-				headers: (init?.headers ?? {}) as Record<string, string>,
+				headers: Object.fromEntries(new Headers(init?.headers)),
 				body: JSON.parse(String(init?.body ?? "{}")),
 			});
 			return new Response(null, { status: 200 });
@@ -85,6 +85,8 @@ describe("Finding 10: OTLP metrics/logs, otelHeadersHelper, and RAW_API_BODIES",
 			fetch: fakeFetch,
 			env: {
 				OTEL_EXPORTER_OTLP_ENDPOINT: "http://127.0.0.1:4318",
+				// The bodies are read as JSON here; the protobuf encoding has its own tests.
+				OTEL_EXPORTER_OTLP_PROTOCOL: "http/json",
 				OTEL_SERVICE_NAME: "custom-nycode",
 				OTEL_RESOURCE_ATTRIBUTES: "deployment.environment=test%20env",
 				OTEL_EXPORTER_OTLP_HEADERS: "x-shared=one",
@@ -103,6 +105,7 @@ describe("Finding 10: OTLP metrics/logs, otelHeadersHelper, and RAW_API_BODIES",
 						cacheWrite: 80,
 						cacheWrite1h: 20,
 						cost: { total: 0.015 },
+						firstTokenMs: 800,
 					},
 					stopReason: "stop",
 				}),
@@ -139,7 +142,12 @@ describe("Finding 10: OTLP metrics/logs, otelHeadersHelper, and RAW_API_BODIES",
 			resourceSpans: Array<{
 				resource: { attributes: Array<{ key: string; value: Record<string, unknown> }> };
 				scopeSpans: Array<{
-					spans: Array<{ name: string; attributes: Array<{ key: string; value: Record<string, unknown> }> }>;
+					spans: Array<{
+						name: string;
+						traceId: string;
+						spanId: string;
+						attributes: Array<{ key: string; value: Record<string, unknown> }>;
+					}>;
 				}>;
 			}>;
 		};
@@ -152,6 +160,7 @@ describe("Finding 10: OTLP metrics/logs, otelHeadersHelper, and RAW_API_BODIES",
 		const chatSpan = firstResourceSpan.scopeSpans[0]?.spans.find((s) => s.name.startsWith("chat "));
 		if (!chatSpan) throw new Error("expected chat span");
 		const chatAttrs = Object.fromEntries(chatSpan.attributes.map((a) => [a.key, a.value]));
+		expect(chatAttrs["nycode.llm.time_to_first_token_ms"]).toEqual({ intValue: "800" });
 		expect(chatAttrs["nycode.usage.cost_usd"]).toEqual({ doubleValue: 0.015 });
 		expect(chatAttrs["nycode.usage.cache_creation_5m.input_tokens"]).toEqual({ intValue: "60" });
 		expect(chatAttrs["nycode.usage.cache_creation_1h.input_tokens"]).toEqual({ intValue: "20" });
@@ -167,14 +176,31 @@ describe("Finding 10: OTLP metrics/logs, otelHeadersHelper, and RAW_API_BODIES",
 		expect(metricNames).toContain("nycode.token.usage");
 		expect(metricNames).toContain("nycode.cost.usage");
 		expect(metricNames).toContain("nycode.tool.calls");
-		expect(metricNames).toContain("nycode.tool.duration_ms");
+		expect(metricNames).toContain("nycode.tool.duration");
+		expect(metricNames).not.toContain("nycode.tool.duration_ms");
+		expect(metricNames).toContain("nycode.llm.duration");
+		expect(metricNames).toContain("nycode.llm.time_to_first_token");
 
 		const logsReq = requests.find((r) => r.url.endsWith("/v1/logs"));
 		if (!logsReq) throw new Error("expected /v1/logs request");
 		const logsBody = logsReq.body as {
-			resourceLogs: Array<{ scopeLogs: Array<{ logRecords: Array<{ body: { stringValue: string } }> }> }>;
+			resourceLogs: Array<{
+				scopeLogs: Array<{
+					logRecords: Array<{
+						body: { stringValue: string };
+						eventName?: string;
+						traceId?: string;
+						spanId?: string;
+					}>;
+				}>;
+			}>;
 		};
-		expect(logsBody.resourceLogs[0]?.scopeLogs[0]?.logRecords[0]?.body.stringValue).toBe("api_request");
+		const logRecord = logsBody.resourceLogs[0]?.scopeLogs[0]?.logRecords[0];
+		expect(logRecord?.body.stringValue).toBe("api_request");
+		expect(logRecord?.eventName).toBe("nycode.api_request");
+		// The log points at its own chat span.
+		expect(logRecord?.spanId).toBe(chatSpan.spanId);
+		expect(logRecord?.traceId).toBe(chatSpan.traceId);
 	});
 
 	it("honors per-signal endpoint precedence and exporter=none flags", () => {

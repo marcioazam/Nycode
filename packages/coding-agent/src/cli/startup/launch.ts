@@ -62,7 +62,10 @@ export async function enterWorktreeOrStartBackground(
 	let cwd = startCwd;
 	let createdWorktree: ManagedWorktree | undefined;
 	if (parsed.worktree !== undefined && !parsed.help && parsed.listModels === undefined) {
-		const projectTrusted = parsed.projectTrustOverride === true || new ProjectTrustStore(agentDir).get(cwd) === true;
+		// applyStartupFlags clears the trust for --safe-mode and --restricted only after this runs (main.ts), so apply it
+		// here too; --no-approve (false) must also win over a saved trust.
+		const trustOverride = parsed.safeMode || parsed.restricted ? false : parsed.projectTrustOverride;
+		const projectTrusted = (trustOverride ?? new ProjectTrustStore(agentDir).get(cwd)) === true;
 		const wtSettings = SettingsManager.create(cwd, agentDir, { projectTrusted }).getSettings().worktree;
 		const wtName = typeof parsed.worktree === "string" ? parsed.worktree : undefined;
 		const wtResult = await createWorktree({

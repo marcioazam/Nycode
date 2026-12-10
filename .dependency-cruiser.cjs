@@ -4,7 +4,7 @@
  *
  * Run from the repository root (the TypeScript package is required, see the guard below):
  *   npx --yes -p dependency-cruiser@18.9.0 -p typescript@6.0.3 depcruise --config .dependency-cruiser.cjs \
- *     --output-type err packages apps scripts
+ *     --output-type err packages scripts
  *
  * The boundary rules mirror scripts/ci/lint/boundaries/layer_boundaries.py, which stays their owner:
  * change both together. Type-only imports are ignored there and absent here (`tsPreCompilationDeps: false`):
@@ -30,14 +30,14 @@ if (/^(none|7\.0\.)/.test(tsVersion)) {
 	throw new Error(
 		`dependency-cruiser cannot parse TypeScript here (typescript next to it: ${tsVersion}). Run: ` +
 			"npx --yes -p dependency-cruiser@18.9.0 -p typescript@6.0.3 depcruise --config .dependency-cruiser.cjs " +
-			"--output-type err packages apps scripts",
+			"--output-type err packages scripts",
 	);
 }
 
 // layer_boundaries.py checks TypeScript sources only, outside test/ and examples/.
 const SOURCE = "\\.[cm]?tsx?$";
 const NOT_SOURCE = ["(^|/)(test|examples)/", "\\.d\\.ts$"];
-const TEST_FILE = ["(^|/)(test|tests|__tests__|test-workers)/", "\\.(test|spec)\\.[cm]?[jt]sx?$"];
+const TEST_FILE = ["(^|/)(test|tests|__tests__)/", "\\.(test|spec)\\.[cm]?[jt]sx?$"];
 const CODING_AGENT = "^packages/coding-agent/src";
 const EXTENSIONS = `${CODING_AGENT}/extensions`;
 const exact = (path) => `^${path.replaceAll(".", "\\.")}$`;
@@ -50,10 +50,7 @@ const PACKAGE_REQUIRES = {
 	tui: ["schema", "telemetry"],
 	mcp: ["schema", "telemetry"],
 	codemode: ["schema", "telemetry"],
-	chord: ["schema", "telemetry"],
 	agent: ["ai", "schema", "telemetry"],
-	durable: ["ai", "chord", "codemode", "schema", "telemetry"],
-	env: ["durable", "chord", "ai", "schema", "telemetry"],
 	"coding-agent": ["agent", "ai", "codemode", "mcp", "tui", "schema", "telemetry"],
 	evals: ["coding-agent", "ai", "agent", "schema", "telemetry"],
 };
@@ -125,7 +122,7 @@ module.exports = {
 			// (`tsPreCompilationDeps: false`), not by `viaOnly: { dependencyTypesNot: ["type-only"] }`:
 			// dependency-cruiser keeps one cycle per edge, found on the full graph, and `viaOnly` drops it when it
 			// has a type-only edge even if another cycle through that edge is all runtime. Measured here on
-			// 2026-12-01: that hid a 6-module runtime cycle in packages/chord/src/{host,jobs}. A top-level
+			// 2026-12-01: that hid a 6-module runtime cycle in a package since removed. A top-level
 			// `to.dependencyTypesNot` is weaker still: it tests only the first edge.
 			comment: "Runtime import cycle (dynamic import() edges count).",
 			from: {},
@@ -190,18 +187,16 @@ module.exports = {
 	options: {
 		// Dependencies, build output, coverage reports and gitignored generated data are not first-party source.
 		exclude: {
-			path: ["(^|/)(node_modules|dist)/", "^(packages|apps)/[^/]+/coverage/", "^packages/ai/src/providers/data/"],
+			path: ["(^|/)(node_modules|dist)/", "^packages/[^/]+/coverage/", "^packages/ai/src/providers/data/"],
 		},
 		// Extract imports from the transpiled output: with the tsconfig's `verbatimModuleSyntax` that is every
 		// import except the type-only ones, the same set Node executes.
 		tsPreCompilationDeps: false,
-		// `paths` maps the workspace packages (`@nycode/*`) to their sources. dependency-cruiser takes one tsconfig:
-		// apps/p2's repeats the root mappings and adds `@p2/app/v1`; it lacks only the root's five chord test
-		// example aliases (`@acme/app/*`, `@notes/app/*`, `@board/app/*`, `@chat/app/*`, `@tally/app/*`).
-		tsConfig: { fileName: "apps/p2/tsconfig.json" },
+		// `paths` maps the workspace packages (`@nycode/*`) to their sources. dependency-cruiser takes one tsconfig.
+		tsConfig: { fileName: "tsconfig.json" },
 		enhancedResolveOptions: {
 			exportsFields: ["exports"],
-			// "source": workspace packages (and apps/p3's self-imports) resolve to src/, not to an absent dist/.
+			// "source": workspace packages resolve to src/, not to an absent dist/.
 			conditionNames: ["source", "import", "require", "node", "default", "types"],
 			extensions: [".ts", ".tsx", ".mts", ".cts", ".d.ts", ".js", ".jsx", ".mjs", ".cjs", ".json"],
 		},

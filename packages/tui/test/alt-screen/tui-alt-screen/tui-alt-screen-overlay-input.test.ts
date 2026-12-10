@@ -85,6 +85,59 @@ describe("TuiAltScreen", () => {
 		tui.stop();
 	});
 
+	it("measures component click intervals on the monotonic clock", async () => {
+		const terminal = new VirtualTerminal(20, 1);
+		const tui = new TuiAltScreen(terminal);
+		const clickCounts: number[] = [];
+		tui.addChild({
+			render: () => ["control"],
+			invalidate: () => {},
+			handleMouse: (event) => {
+				if (event.type === "press") return { handled: true };
+				if (event.type === "click") {
+					clickCounts.push(event.clickCount ?? 0);
+					return { handled: true };
+				}
+				return undefined;
+			},
+		});
+		const previousNow = Object.getOwnPropertyDescriptor(performance, "now");
+		const realDateNow = Date.now;
+		let monotonicNow = 100;
+
+		try {
+			tui.start();
+			await terminal.waitForRender();
+			Object.defineProperty(performance, "now", { value: () => monotonicNow, configurable: true });
+			Date.now = () => 1_000_000;
+
+			terminal.sendInput("\x1b[<0;1;1M");
+			terminal.sendInput("\x1b[<0;1;1m");
+			monotonicNow += 501;
+			terminal.sendInput("\x1b[<0;1;1M");
+			terminal.sendInput("\x1b[<0;1;1m");
+			assert.deepStrictEqual(clickCounts, [1, 1]);
+
+			clickCounts.length = 0;
+			monotonicNow += 600;
+			terminal.sendInput("\x1b[<0;1;1M");
+			terminal.sendInput("\x1b[<0;1;1m");
+			monotonicNow += 500;
+			terminal.sendInput("\x1b[<0;1;1M");
+			terminal.sendInput("\x1b[<0;1;1m");
+			assert.deepStrictEqual(clickCounts, [1, 2]);
+		} finally {
+			if (previousNow) {
+				Object.defineProperty(performance, "now", previousNow);
+			} else {
+				Reflect.deleteProperty(performance, "now");
+			}
+			Date.now = realDateNow;
+			tui.stop();
+		}
+		assert.deepStrictEqual(Object.getOwnPropertyDescriptor(performance, "now"), previousNow);
+	});
+
 	it("does not rerender for handled no-op pointer motion", async () => {
 		const terminal = new RecordingTerminal(20, 2);
 		const tui = new TuiAltScreen(terminal);

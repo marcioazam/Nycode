@@ -13,12 +13,12 @@ import type {
 type DistributiveOmit<T, K extends keyof T> = T extends unknown ? Omit<T, K> : never;
 export type RpcCommandBody = DistributiveOmit<RpcCommand, "id">;
 
-export type RpcUIHandler = (
+type RpcUIHandler = (
 	request: RpcExtensionUIRequest,
 	signal: AbortSignal,
 ) => Promise<RpcExtensionUIResponse | undefined> | RpcExtensionUIResponse | undefined;
 
-export type RpcControlHandler = (
+type RpcControlHandler = (
 	request: RpcControlRequestPayload,
 	signal: AbortSignal,
 ) => Promise<RpcControlResponsePayload> | RpcControlResponsePayload;

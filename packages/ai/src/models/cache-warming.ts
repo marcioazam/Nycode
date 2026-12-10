@@ -43,7 +43,7 @@ export const CACHE_WARMING_MINIMUM_EXPECTED_SAVINGS = 0.05;
  * Chance that a real request arrives before the cache entry expires while the agent sits idle. Measured from our own
  * usage; per-session estimates were not better than this constant.
  */
-export const CACHE_WARMING_IDLE_CONTINUATION_PROBABILITY = 0.15;
+const CACHE_WARMING_IDLE_CONTINUATION_PROBABILITY = 0.15;
 
 /**
  * nycode: the idle chance by time since the last real request. Measured on 14 days of settled Anthropic turns

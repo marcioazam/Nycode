@@ -239,6 +239,16 @@ describe("openai-codex streaming", () => {
 			() => ({ "content-type": "application/json", "retry-after": new Date(Date.now() + 45_000).toUTCString() }),
 			45_000,
 		],
+		[
+			"the backoff on a negative retry-after",
+			() => ({ "content-type": "application/json", "retry-after": "-5" }),
+			1000,
+		],
+		[
+			"the backoff on an empty retry-after-ms",
+			() => ({ "content-type": "application/json", "retry-after-ms": "" }),
+			1000,
+		],
 	] as const)("uses %s for SSE retries", async (_name, makeHeaders, expectedDelay) => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date("2026-05-13T00:00:00Z"));

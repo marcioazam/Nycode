@@ -19,7 +19,6 @@
 	"packages/coding-agent/src/image/resize/image-resize.ts": 1,
 	"packages/coding-agent/src/modes/interactive/mode-actions/lifecycle.ts": 3,
 	"packages/coding-agent/src/modes/interactive/notices/errors.ts": 1,
-	"packages/durable/src/tools/edit.ts": 1,
 	"packages/mcp/src/oauth/discovery.ts": 1,
 	"packages/mcp/src/oauth/flow.ts": 1,
 	"packages/mcp/src/transports/http/streamable-http.ts": 1,

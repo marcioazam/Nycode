@@ -17,6 +17,7 @@ import {
 import { STATELESS_PROTOCOL_VERSION } from "../../protocol/types.ts";
 import {
 	DEFAULT_MAX_MESSAGE_BYTES,
+	MAX_TIMER_DELAY_MS,
 	type McpTransport,
 	type McpTransportSendOptions,
 	TransportEvents,
@@ -504,7 +505,7 @@ export class StreamableHttpTransport extends TransportEvents implements McpTrans
 			if (this.stateless || cursor.lastEventId === undefined || attempt >= this.maxRetries()) break;
 			if (cursor.received) attempt = 0;
 			cursor.received = false;
-			if (!(await this.sleep(this.reconnectDelay(attempt++, cursor.retryMs)))) return;
+			if (!(await this.sleep(this.reconnectDelay(attempt++, cursor.retryMs), signal))) return;
 			try {
 				stream = await this.openSseStream(cursor.lastEventId);
 			} catch (error) {
@@ -604,22 +605,25 @@ export class StreamableHttpTransport extends TransportEvents implements McpTrans
 		return this.options.reconnect?.maxRetries ?? DEFAULT_RECONNECT_MAX_RETRIES;
 	}
 
-	/** Resolves false when the transport closed while waiting. */
-	private sleep(ms: number): Promise<boolean> {
-		const signal = this.controller.signal;
-		if (signal.aborted) return Promise.resolve(false);
+	/** Resolves false when the transport closes, or `request` aborts, while waiting. */
+	private sleep(ms: number, request?: AbortSignal): Promise<boolean> {
+		const signals = request ? [this.controller.signal, request] : [this.controller.signal];
+		if (signals.some((signal) => signal.aborted)) return Promise.resolve(false);
 		return new Promise((resolve) => {
-			const onAbort = () => {
+			const settle = (waited: boolean) => {
 				clearTimeout(timer);
-				resolve(false);
+				for (const signal of signals) signal.removeEventListener("abort", onAbort);
+				resolve(waited);
 			};
-			const timer = setTimeout(() => {
-				signal.removeEventListener("abort", onAbort);
-				resolve(true);
-			}, ms);
+			const onAbort = () => settle(false);
+			const timer = setTimeout(
+				() => settle(true),
+				// shortcut: a server `retry` or backoff above ~24.8 days waits that long; loop if anyone needs longer.
+				Math.min(ms, MAX_TIMER_DELAY_MS),
+			);
 			// A reconnect wait alone does not keep the process alive.
 			timer.unref?.();
-			signal.addEventListener("abort", onAbort, { once: true });
+			for (const signal of signals) signal.addEventListener("abort", onAbort, { once: true });
 		});
 	}
 }

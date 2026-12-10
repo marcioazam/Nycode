@@ -49,7 +49,7 @@ export interface McpClientOptions extends Implementation {
  * Answers a result whose `resultType` an MCP extension defines (`upload_required`, say) and returns the
  * `requestState` to send the request again with. Throwing fails the request without sending it again.
  */
-export type McpExtensionResultHandler = (
+type McpExtensionResultHandler = (
 	/** The whole result, including `resultType`, as the server sent it (unchecked). */
 	result: Record<string, unknown>,
 	context: { signal: AbortSignal },
@@ -58,10 +58,22 @@ export type McpExtensionResultHandler = (
 export interface McpRequestOptions {
 	signal?: AbortSignal;
 	timeoutMs?: number;
+	/**
+	 * Cap on the whole request, which progress notifications do not extend (MCP lifecycle, Timeouts). Like the
+	 * official SDK's `maxTotalTimeout`, it applies to each JSON-RPC request: each page of a list method and each
+	 * round of a stateless call get their own. Not finite or ≤ 0: no cap. Ignored when `timeoutMs` disables the
+	 * timeout. Default: the larger of one hour and `timeoutMs`.
+	 */
+	maxTotalTimeoutMs?: number;
 	/** Maximum total items returned across all pages of a paginated list request. */
 	maxItems?: number;
 	onProgress?: (progress: ProgressNotification) => void;
 	onExtensionResult?: McpExtensionResultHandler;
+	/**
+	 * Extra `params._meta` entries for the request (W3C `traceparent`, say). Keys the params already carry in `_meta`
+	 * win, and the client's own keys (`progressToken`, the stateless revision's metadata) are set over both.
+	 */
+	meta?: Readonly<Record<string, unknown>>;
 }
 
 /** An open `subscriptions/listen` stream of a server on the stateless revision. */
@@ -101,6 +113,9 @@ export interface PendingRequest {
 	reject: (reason: unknown) => void;
 	timeoutMs: number;
 	timer: ReturnType<typeof setTimeout> | undefined;
+	/** Cap on the whole request: `totalTimer` starts once, and progress does not restart it. */
+	totalTimeoutMs: number;
+	totalTimer: ReturnType<typeof setTimeout> | undefined;
 	signal: AbortSignal | undefined;
 	onAbort: () => void;
 	/** Aborted when the request settles, so the transport does not dispatch (or retry) it afterwards. */

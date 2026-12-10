@@ -2,6 +2,7 @@
 // registered documents. A Resolver lives only while a schema compiles (or while its errors are explained).
 
 import type { CompileOptions, JsonSchema, SchemaObject } from "../types.ts";
+import { deepEqual } from "./checks.ts";
 
 /** A schema and the base URI its references resolve against. */
 export interface Resolved {
@@ -11,6 +12,9 @@ export interface Resolved {
 
 /** The base URI of a root schema without `$id`; relative references resolve against it. */
 const DEFAULT_BASE = "https://json-schema.invalid/root.json";
+
+/** A schema no value passes: what the dynamic scope finds at an ambiguous `$dynamicAnchor` (reject mode). */
+const NOTHING: SchemaObject = { not: {} };
 
 /**
  * Resolves references in the root schema and the registered documents. The schema is indexed on the first
@@ -23,7 +27,7 @@ export class Resolver {
 	/** Schema object to the base URI it was indexed under. */
 	readonly baseOf = new Map<object, string>();
 	/** URI (with a `#name` fragment) of every `$dynamicAnchor`, to its schema. */
-	readonly dynamicAnchors = new Map<string, SchemaObject>();
+	private readonly dynamicAnchors = new Map<string, SchemaObject>();
 	private readonly root: JsonSchema;
 	private readonly options: CompileOptions;
 	private readonly registry = new Map<string, JsonSchema>();
@@ -32,6 +36,10 @@ export class Resolver {
 	private readonly unresolved = new Set<string>();
 	private readonly resources = new Map<string, unknown>();
 	private readonly anchors = new Map<string, SchemaObject>();
+	/** Identifier (a plain `$id`'s document, or a `#name` fragment URI) to the first schema that claimed it. */
+	private readonly claims = new Map<string, SchemaObject>();
+	/** Identifiers two different schemas claim (reject mode); references to them resolve to `false`. */
+	private readonly ambiguous = new Set<string>();
 	private indexed = false;
 
 	constructor(root: JsonSchema, options: CompileOptions) {
@@ -72,8 +80,8 @@ export class Resolver {
 	}
 
 	/**
-	 * The schema a reference names, with the base URI it compiles under. Throws if it names nothing, or, with
-	 * `unresolvedRefs: "reject"`, resolves to `false`, the schema no value passes.
+	 * The schema a reference names, with the base URI it compiles under. Throws if it names nothing or an identifier two
+	 * different schemas claim, or, with `unresolvedRefs: "reject"`, resolves to `false`, the schema no value passes.
 	 */
 	resolve(ref: string, base: string): Resolved {
 		this.ensureIndexed();
@@ -91,15 +99,26 @@ export class Resolver {
 		return this.unresolved.has(resolveUri(ref, base));
 	}
 
+	/**
+	 * The schema of the `$dynamicAnchor` at `uri`; one that two different schemas claim lets no value pass. A name only
+	 * `$anchor`s make ambiguous is no dynamic anchor, so the dynamic scope passes over it.
+	 */
+	dynamicAnchor(uri: string): SchemaObject | undefined {
+		return this.ambiguous.has(uri) && this.dynamicAnchors.has(uri) ? NOTHING : this.dynamicAnchors.get(uri);
+	}
+
 	private find(ref: string, base: string): Resolved {
 		const uri = resolveUri(ref, base);
 		const doc = documentOf(uri);
 		const fragment = uri.length > doc.length ? decodeFragment(ref, uri.slice(doc.length + 1)) : "";
 		const root = this.resources.has(doc) ? this.resources.get(doc) : this.load(doc);
 		if (root === undefined) throw new Error(`Unresolved $ref ${ref} (no schema registered for ${doc})`);
+		if (this.ambiguous.has(doc)) throw ambiguity(doc);
 		if (fragment === "") return { node: root, base: doc };
 		if (fragment.startsWith("/")) return this.pointer(root, doc, fragment);
-		const target = this.anchors.get(`${doc}#${fragment}`);
+		const anchor = `${doc}#${fragment}`;
+		if (this.ambiguous.has(anchor)) throw ambiguity(anchor);
+		const target = this.anchors.get(anchor);
 		if (target === undefined) throw new Error(`Unresolved $ref ${ref} (no anchor ${fragment} in ${doc})`);
 		return { node: target, base: this.baseOf.get(target) ?? doc };
 	}
@@ -117,20 +136,23 @@ export class Resolver {
 		// In draft 7 a `$ref` makes every sibling keyword, `$id` included, inert.
 		const refOnly = this.draft === "7" && typeof node.$ref === "string";
 		if (!refOnly && typeof node.$id === "string") {
-			if (this.draft === "7" && node.$id.startsWith("#")) this.anchors.set(documentOf(b) + node.$id, node);
+			if (this.draft === "7" && node.$id.startsWith("#")) this.claim(this.anchors, documentOf(b) + node.$id, node);
 			else {
 				const uri = resolveUri(node.$id, b);
 				b = documentOf(uri);
-				this.resources.set(b, node);
-				if (uri.length > b.length + 1) this.anchors.set(uri, node);
+				// An `$id` with a fragment claims that fragment, not the document it also registers.
+				if (uri.length > b.length + 1) {
+					this.resources.set(b, node);
+					this.claim(this.anchors, uri, node);
+				} else this.claim(this.resources, b, node);
 			}
 		}
 		this.baseOf.set(node, b);
 		if (refOnly) return;
 		if (this.draft !== "7") {
-			if (typeof node.$anchor === "string") this.anchors.set(`${b}#${node.$anchor}`, node);
+			if (typeof node.$anchor === "string") this.claim(this.anchors, `${b}#${node.$anchor}`, node);
 			if (typeof node.$dynamicAnchor === "string") {
-				this.anchors.set(`${b}#${node.$dynamicAnchor}`, node);
+				this.claim(this.anchors, `${b}#${node.$dynamicAnchor}`, node);
 				this.dynamicAnchors.set(`${b}#${node.$dynamicAnchor}`, node);
 			}
 		}
@@ -143,6 +165,21 @@ export class Resolver {
 			const list = node[key];
 			if (Array.isArray(list)) for (const s of list) this.index(s, b);
 		}
+	}
+
+	/**
+	 * Sets `map[uri]` to `node`, which claims identifier `uri`. Two different schemas claiming one identifier is an
+	 * error (JSON Schema 2020-12 Core §9.1.2 and §8.2.2); with `unresolvedRefs: "reject"`, references to it resolve to
+	 * `false` instead. One schema met twice, or two equal copies, are one schema.
+	 */
+	private claim(map: Map<string, unknown>, uri: string, node: SchemaObject): void {
+		const first = this.claims.get(uri);
+		if (first === undefined) this.claims.set(uri, node);
+		else if (first !== node && !deepEqual(first, node)) {
+			if (!this.rejectUnresolved) throw ambiguity(uri);
+			this.ambiguous.add(uri);
+		}
+		map.set(uri, node);
 	}
 
 	private load(doc: string): JsonSchema | undefined {
@@ -200,6 +237,11 @@ export function resolveUri(ref: string, base: string): string {
 	} catch {
 		return ref.startsWith("#") ? documentOf(base) + ref : ref;
 	}
+}
+
+/** The error for an identifier two different schemas claim. */
+function ambiguity(uri: string): Error {
+	return new Error(`Ambiguous identifier ${uri}: two different schemas claim it`);
 }
 
 /** The percent-decoded fragment of reference `ref`; a malformed escape names nothing and throws with `ref`. */

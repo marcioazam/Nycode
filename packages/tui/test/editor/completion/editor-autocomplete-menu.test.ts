@@ -1,7 +1,8 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
+import { stripTerminalSequences } from "../../../src/ansi-text/ansi-text.ts";
 import { CombinedAutocompleteProvider } from "../../../src/autocomplete/autocomplete.ts";
-import type { AutocompleteProvider } from "../../../src/autocomplete/autocomplete-types.ts";
+import type { AutocompleteItem, AutocompleteProvider } from "../../../src/autocomplete/autocomplete-types.ts";
 import { Editor } from "../../../src/editor/editor.ts";
 import { defaultEditorTheme } from "../../test-themes.ts";
 import { applyCompletion, createTestTUI, flushAutocomplete } from "../support/editor-test-support.ts";
@@ -503,6 +504,92 @@ describe("Editor component", () => {
 			editor.handleInput("\t");
 			assert.strictEqual(editor.getText(), "/help ");
 			assert.strictEqual(editor.isShowingAutocomplete(), false);
+		});
+
+		it("neutralizes control sequences in rendered autocomplete items and passes the original item to applyCompletion", async () => {
+			const editor = new Editor(createTestTUI(), defaultEditorTheme);
+			const first: AutocompleteItem = {
+				value: "x\x1b]2;PWNED\x07",
+				label: "x\x1b]2;PWNED\x07",
+				description: "d\x1b[2J",
+			};
+			const second: AutocompleteItem = { value: "y\x1b]2;PWNED\x07", label: "" };
+			const third: AutocompleteItem = { value: "z", label: "\x1b]2;PWNED\x07" };
+			const controlOnlyLabel: AutocompleteItem = { value: "w\x1b]2;PWNED\x07", label: "\x1b" };
+			const c1Item: AutocompleteItem = { value: "c", label: "c\x9b2J" };
+			const emptyLabelDir: AutocompleteItem = { value: "src/", label: "" };
+			let activeItems: AutocompleteItem[] = [first, second, third, controlOnlyLabel, c1Item];
+			let activePrefix = "";
+			const recorded: AutocompleteItem[] = [];
+
+			editor.setAutocompleteProvider({
+				getSuggestions: async () => ({ items: activeItems, prefix: activePrefix }),
+				applyCompletion: (lines, cursorLine, cursorCol, item, prefix) => {
+					recorded.push(item);
+					return applyCompletion(lines, cursorLine, cursorCol, item, prefix);
+				},
+			});
+
+			editor.handleInput("\t");
+			await flushAutocomplete();
+			assert.strictEqual(editor.isShowingAutocomplete(), true);
+
+			const rendered = editor.render(80);
+			assert.ok(rendered.length >= 8);
+			const plainLines: string[] = [];
+			for (const line of rendered) {
+				const cleanCursor = line.replaceAll(/\x1b_nycode:\/?fc\x07/g, "");
+				assert.ok(
+					!cleanCursor.includes("\x1b]"),
+					`unexpected OSC sequence in rendered line: ${JSON.stringify(line)}`,
+				);
+				assert.ok(!cleanCursor.includes("\x07"), `unexpected BEL byte in rendered line: ${JSON.stringify(line)}`);
+				assert.ok(
+					!cleanCursor.includes("\x1b[2J"),
+					`unexpected CSI erase sequence in rendered line: ${JSON.stringify(line)}`,
+				);
+				plainLines.push(stripTerminalSequences(cleanCursor));
+			}
+			const plainText = plainLines.join("\n");
+			for (const expected of ["x ]2;PWNED ", "d [2J", "y ]2;PWNED ", " ]2;PWNED ", "c 2J"]) {
+				assert.ok(
+					plainText.includes(expected),
+					`expected ${JSON.stringify(expected)} in rendered menu:\n${plainText}`,
+				);
+			}
+			assert.ok(
+				plainLines.every((line) => !line.includes("w ]2;PWNED") && !line.includes("w]2;PWNED")),
+				`unexpected raw value for control-only label in rendered menu:\n${plainText}`,
+			);
+
+			editor.handleInput("\t");
+			assert.strictEqual(editor.getText(), "x]2;PWNED");
+			assert.strictEqual(recorded.length, 1);
+			assert.strictEqual(recorded[0], first);
+
+			activeItems = [emptyLabelDir, { value: "dst/", label: "dst/" }];
+			activePrefix = "src";
+			editor.setText("src");
+			editor.handleInput("\t");
+			await flushAutocomplete();
+			assert.strictEqual(editor.isShowingAutocomplete(), true);
+
+			editor.handleMouse({
+				type: "click",
+				button: "left",
+				x: 1,
+				y: 3,
+				screenX: 1,
+				screenY: 3,
+				width: 80,
+				height: 24,
+				shift: false,
+				alt: false,
+				ctrl: false,
+			});
+			assert.strictEqual(recorded.length, 2);
+			assert.strictEqual(recorded[1], emptyLabelDir);
+			assert.strictEqual(recorded[1]!.label, "");
 		});
 	});
 });

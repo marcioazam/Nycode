@@ -74,7 +74,8 @@ describe("WP-16 (#75, #96): permission gate audit trail and MCP destructiveHint 
 		);
 		expect(declined).toEqual({
 			block: true,
-			reason: "MCP tool mcp__db__drop declares destructiveHint: true",
+			reason:
+				"MCP tool mcp__db__drop declares destructiveHint: true\nThe whole call was rejected before it ran: no part of it executed.",
 			terminate: true,
 		});
 		expect(records.at(-1)?.tipo).toBe("ask_declined");

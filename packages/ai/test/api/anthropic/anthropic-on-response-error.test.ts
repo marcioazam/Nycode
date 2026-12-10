@@ -101,4 +101,34 @@ describe("Anthropic onResponse on HTTP errors", () => {
 			model,
 		);
 	});
+
+	// A non-Error throw from a user hook must end the stream with a text message: its JSON when it serializes, else
+	// String() (BigInt, cyclic object).
+	const cyclic: Record<string, unknown> = { code: 7 };
+	cyclic.self = cyclic;
+	it.each<{ name: string; thrown: unknown; message: string }>([
+		{ name: "a BigInt", thrown: 10n, message: "10" },
+		{ name: "a cyclic object", thrown: cyclic, message: "[object Object]" },
+		{ name: "a plain object", thrown: { code: 7 }, message: '{"code":7}' },
+		{
+			name: "a null-prototype object",
+			thrown: Object.assign(Object.create(null), { code: 7 }),
+			message: '{"code":7}',
+		},
+	])("ends the stream with a text message when onPayload throws $name", async ({ thrown, message }) => {
+		const fetch: NonNullable<AnthropicOptions["fetch"]> = async () => {
+			throw new Error("fetch must not be reached");
+		};
+
+		const result = await streamAnthropic(model, createContext(), {
+			apiKey: "test-key",
+			fetch,
+			onPayload: () => {
+				throw thrown;
+			},
+		}).result();
+
+		expect(result.stopReason).toBe("error");
+		expect(result.errorMessage).toBe(message);
+	});
 });

@@ -1,3 +1,0 @@
-# apps/p3/docs/archive is a static mockup archive, not a page the app serves.
-paths-ignore:
-  - apps/p3/docs/archive/**
