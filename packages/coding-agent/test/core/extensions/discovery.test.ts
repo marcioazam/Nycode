@@ -133,7 +133,7 @@ describe("extensions discovery", () => {
 		expect(result.warnings).toEqual([]);
 	});
 
-	it("keeps the type-only nycode-ai OAuth compatibility barrel resolvable", async () => {
+	it("keeps the now empty nycode-ai OAuth entry point resolvable for extensions that import it", async () => {
 		fs.writeFileSync(
 			path.join(extensionsDir, "oauth-import.ts"),
 			`

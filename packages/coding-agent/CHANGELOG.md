@@ -95,7 +95,7 @@
 - Removed the `codemode-deferred` MCP exposure alias. A server or `toolExposure` entry that still uses it fails validation with an error that lists the allowed values (`codemode`, `deferred`, `direct`, `hidden`); use `codemode`
 - Removed the lookup of npm packages installed by hand in the global npm root (including the pnpm global list). Only packages in the managed npm directory of the user or the project are read; install them again with `nycode install npm:<name>`
 - Removed the move of a memory store kept under the pre-digest project slug (the project path with separators turned into dashes) to the current slug
-- Removed the todo replay of tool results recorded before the `nycode:todo` snapshot entries and of the pre-status `done` flag; an unknown status still reads as `pending`
+- Removed the todo replay of the pre-status `done` flag; an unknown status still reads as `pending`. Tool results recorded before the first `nycode:todo` snapshot still replay, so sessions saved by v2.0.0 keep their list
 
 ## [2.1.0] - 2026-12-08
 

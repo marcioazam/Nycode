@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { validateSettingsKeys } from "../../../src/core/settings/settings-explain.ts";
 import { SettingsManager } from "../../../src/core/settings/settings-manager.ts";
 
 // Keys that older versions migrated (queueMode, websockets, retry.maxDelayMs, the skills object) are no longer read:
@@ -27,6 +28,16 @@ describe("settings keys that are no longer read", () => {
 		writeFileSync(join(agentDir, "settings.json"), JSON.stringify(settings));
 		return SettingsManager.create(projectDir, agentDir);
 	}
+
+	it("warns Unknown setting for each removed key", () => {
+		const warnings = validateSettingsKeys({ queueMode: "all", websockets: true, retry: { maxDelayMs: 1 } }, "global");
+
+		expect(warnings.map((w) => w.message)).toEqual([
+			expect.stringMatching(/^Unknown setting "queueMode"/),
+			expect.stringMatching(/^Unknown setting "websockets"/),
+			expect.stringMatching(/^Unknown setting "retry\.maxDelayMs"/),
+		]);
+	});
 
 	it("ignores queueMode: the steering mode is the default", () => {
 		const manager = load({ queueMode: "all" });
