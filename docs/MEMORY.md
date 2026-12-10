@@ -158,6 +158,16 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `overlay_sha`); várias não têm merge-base com o `main` atual (histórico reescrito), e os arquivos do PR vêm da API do
   GitHub (`gh api .../pulls/N/files --paginate`; `gh pr view --json files` corta em 100). Evidência:
   `runs/53b614262*/meta.json`, `python3 -m bench.cli pr-replay --legacy-base ...`.
+- 2026-12-09 ci: o semgrep de `scripts/ci/run-security.sh` (`--baseline-commit`) reconhece um achado da base pelo
+  trecho casado; mudar o texto de uma linha com achado antigo o faz voltar como novo e derruba o `local.sh`. A regra
+  `missing-user-entrypoint` do `ENTRYPOINT` de `packages/evals/docker/Dockerfile` existia na base e só falhou quando a
+  linha perdeu `--experimental-strip-types`. Evidência: semgrep 1.186.0 avulso nas cópias base e head do `Dockerfile`
+  (as duas com o achado), `docs/audits/soteiros-evals-2026-12-09.md` (tarefa 13).
+- 2026-12-09 docs: `scripts/check-refs.py` (no `ci-static`) exige que as skills citadas pelo nome com hífen em
+  `docs/` existam em `packages/coding-agent/resources/skills` (`SKILL_PATTERNS`, `:38-44`); uma skill do harness
+  pessoal citada assim derruba o gate. Cite pelo caminho fora do repositório (`~/.nycode/agent/skills/<nome>/SKILL.md`);
+  o `scripts/refs-allow.txt` só vale para caminhos sob `packages/coding-agent/resources`. Evidência:
+  `scripts/check-refs.py:296-301`, `docs/audits/soteiros-evals-2026-12-09.md` (tarefa 13).
 - 2026-12-04 bench: as soluções oráculo do TB 2.1 baixam de hosts fora dos registros de pacote: `download.qemu.org` e
   `archive.org` (install-windows-3.11), `opam.ocaml.org` e `coq.inria.fr` (compile-compcert), `www.povray.org`
   (build-pov-ray). Sem eles no allowlist, o proxy corta o TLS (`OpenSSL ... unexpected eof`) e a validação exclui a

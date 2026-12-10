@@ -27,7 +27,7 @@ dependem da palavra do dono.
 - [x] 10. README: limite, hardening e imagem
 - [x] 11. E2E Docker sem custo
 - [x] 12. Revisão de código e segurança do diff
-- [ ] 13. Commits e gate único
+- [x] 13. Commits e gate único
 - [ ] 14. Revisão do plano executado
 - [ ] 15. PR sem merge, memória e vault
 
@@ -99,11 +99,17 @@ As âncoras `arquivo:linha` desta seção são do `origin/main` `2e2649f4e`. As 
   - Só com `--memory 4g`, o contêiner podia usar mais 4 GiB de swap, porque o Docker dá tanto swap quanto o `--memory` quando o host tem swap (Pesquisa). Este host tem um `/swapfile` de 32G, com 26,3G em uso.
   - Na imagem, `memory.swap.max` dava `4294967296` só com `--memory 4g` e foi a `0` com `--memory-swap 4g`. No E2E repetido, os 4 contêineres têm `MemorySwap` igual a `Memory`.
   - A flag só se soma às do AC10, que continua valendo.
+- D16 (sessão principal, tarefa 13): um `# nosemgrep` com o id da regra e o motivo, na linha antes do `ENTRYPOINT` do `Dockerfile`.
+  - A regra `dockerfile.security.missing-user-entrypoint.missing-user-entrypoint` (`p/default`) já dispara no `ENTRYPOINT` da base. O `run-security.sh` usa `--baseline-commit` e só a conta como nova porque a tarefa 3 mudou o texto da linha (Surpresas).
+  - O contêiner começa como root de propósito: o entrypoint e o vitest checam a imagem e preparam a credencial como root, e o harness cai para o UID 65532 antes de o modelo agir (`src/harness.ts:177-179`), como dizem as linhas 24-26 do `Dockerfile`.
+  - O repositório já suprime regras assim, com o id e o motivo (`packages/codemode/src/declarations.ts:182`, `scripts/harness/trajetorias.py:35`).
+  - Rejeitado: tirar a regra do `run-security.sh`, que afrouxa o gate do repositório inteiro; devolver a flag morta ao `ENTRYPOINT` (F9); um `USER` sem privilégio no fim do estágio, que acaba com a fase root.
 - Tarefas 2 a 5 na sessão principal: o plano as dava a um `swarm-worker`, mas cada edição tinha até 4 linhas (e o tsc já passava), então vale o degrau 1 de `~/.nycode/agent/skills/swarm-orchestration/SKILL.md`, do harness pessoal e fora do repo (edição em contexto menor que o brief).
 - Tarefa 6 em diante na sessão principal (2026-12-09 22:10Z): o `swarm-worker` com o brief da tarefa 6 falhou por cota (`gemini-4-neon-medium` e `gemini-4-carbon-medium`, reset às 23:03:45Z). A mesma skill pessoal manda a unidade de alto risco (segredos, segurança, concorrência) começar no nível da sessão, e as tarefas 6, 7 e 8 são desse tipo. A crítica independente fica com os revisores de contexto novo da tarefa 12.
 - Tarefa 7, teste do limite: o plano pedia `-e "for(;;){}"` com 200 ms. O filho do teste ignora SIGTERM e gira por no máximo 10 s, e o limite é de 1 s. Com o laço infinito, a mutação sem `timeout` ou sem `killSignal` travaria a suíte, porque o `spawnSync` bloqueia o worker e o timeout do vitest não dispara; com o laço limitado, ela falha. O 1 s dá tempo de o filho instalar o handler de SIGTERM antes do kill, mesmo numa máquina lenta, e assim a mutação sem `killSignal` fica vermelha de verdade.
 - Revisão do plano (T3): o `security-reviewer` de contexto novo não rodou, porque os 3 modelos de subagente (antigravity neon, carbon e hydrogen) estavam sem cota em 2026-12-09 21:25Z. Fiz a revisão adversarial na sessão principal, com cada ponto conferido no código. Ela levou a D13, ao F5 e ao F7 refeitos e às notas abaixo. A tarefa 12 revisa o diff com contexto novo.
 - Tarefa 12: o `swarm-worker` `bg-71b1869c` (antigravity neon, effort medium) fez a rodada 1 de correções, e eu a conferi na sessão principal: li o diff, vi o mesmo vermelho com a mutação que tira a correção e rodei o verde. Os revisores não rodaram de novo, porque a rodada soma 26 linhas novas e 7 removidas, e o `plan-reviewer` da tarefa 14 lê o diff final.
+- Tarefa 13, gate na sessão principal: o plano pedia o `gate-runner`. Rodei os mesmos comandos num script com log por passo (`/tmp/ev-gate.sh`, pelo `run`), porque os 3 modelos de subagente ficaram sem cota 2 vezes em 2026-12-09 e o gate leva 17 min. As reexecuções depois das correções também rodaram na sessão. O `plan-reviewer` da tarefa 14 recebe os logs.
 
 ## Não feito
 
@@ -310,6 +316,46 @@ E2E (b) repetido na head `056ea694f` (`/tmp/t12-b.sh`), com um `auth.json` falso
 - Limpeza: `npm run clean -w packages/evals` saiu 0, apaguei os 2 `$AGENT` com `rm -r`, não sobrou processo `docker events` e o `git status` ficou limpo.
 - Cobertura dos ACs: o teste de `dockerArgs` passa a fixar `--read-only`, `--memory-swap 4g` e o mount `readonly` da credencial (AC10, AC11), e o `HostConfig` mostra o AC10 nos contêineres reais.
 
+### Tarefa 13 (gate na head `093ae32cf`, correções em `abea3fa88` e `e522c52f9`)
+
+Gate único na head `093ae32cf`, com `origin/main` em `2e2649f4e` e Node v24.22.3 (`/tmp/ev-gate.sh`, 16 min 46 s). A árvore continuou limpa depois do `check`, que roda o Biome com `--write`, e no fim do gate.
+
+| Passo | Comando | Saída | Tempo |
+| --- | --- | --- | --- |
+| 1 | `npm run build` | 0 | 13 s |
+| 2 | `npm run check`, que inclui `tsc --noEmit -p packages/evals/tsconfig.json` e `check:browser-smoke` | 0 | 58 s |
+| 3 | `npm run check` em `apps/p2` | 0 | 34 s |
+| 4 | `TMPDIR=/tmp ./test.sh` | 0 | 539 s |
+| 5 | `BASE_SHA=2e2649f4e… bash scripts/ci/local.sh` | 1 | 348 s |
+| 6 | cobertura v8 de `src/docker.ts` e `docker/entrypoint.ts`, depois `diff-cover --fail-under 80` (`/tmp/ev-coverage.sh`) | 0 | 11 s |
+| 7 | `scripts/check-leaks.sh --staged` nos 13 arquivos do diff | 0 | 2 s |
+| 8 | `python3 bench/run.py affects --base 2e2649f4e… --head HEAD` | 0 | 0 s |
+| 9 | `~/.nycode/agent/bin/structure/structure.py --json` | 1 | 2 s |
+
+- `./test.sh`: nenhuma suíte falhou. `packages/evals` deu 13 arquivos e 127 testes.
+- Passo 5, `ci-static`: o `check-refs` achou 3 referências deste registro a skills que não estão no repositório (linhas 102, 103 e 316: `swarm-orchestration` e `system`, do harness pessoal). O `e522c52f9` cita o caminho fora do repositório, e `python3 scripts/check-refs.py` sai 0. O `scripts/refs-allow.txt` só aceita caminhos sob `packages/coding-agent/resources` e ficou como estava.
+- Passo 5, `ci-security`: o `semgrep --error` achou `dockerfile.security.missing-user-entrypoint.missing-user-entrypoint` em `packages/evals/docker/Dockerfile:36`. O semgrep 1.186.0 da mesma imagem, com `--config p/default` sobre 3 cópias do `Dockerfile`, deu o achado na base e na head e nenhum na cópia com o `# nosemgrep`. Os 3 avisos `PartialParsing` da linha 5 (`,rw`) aparecem nas 3 cópias. O `abea3fa88` põe o `# nosemgrep` (D16).
+- O resto do `local.sh` passou na primeira rodada: pytest com 1189 testes, `diff-cover` sem linha Python no diff, osv-scanner sem grupo HIGH ou CRITICAL, e `instruction-budget`.
+- Passo 9: 366 achados, todos anteriores à branch (por exemplo `over-800-lines:apps/p3/plugins/host-bridge/test/fixture/stand-in.js:3256`). Nenhum toca `packages/evals` nem `vitest.base.ts`. O maior arquivo de código alterado tem 219 linhas, e `packages/evals/src` e `packages/evals/test` têm 7 arquivos de código cada.
+
+Reexecuções na head `e522c52f9`, que só muda o comentário do `Dockerfile` e este registro:
+
+- `local.sh`: 0 em 283 s, com `ci-static`, `ci-security` e `instruction-budget` ok.
+- `affects`: 0, `functional`. A única linha `F` é `package.json: dependencies and package contents`.
+- `structure.py`: os mesmos 366 achados, nenhum novo.
+- Build, `check`, p2, `./test.sh` e cobertura valem da head `093ae32cf`: nenhum teste lê o `Dockerfile`, o Biome pula Dockerfiles (`scripts/biome-check.mjs:69`) e nenhum check de `scripts/dependencies` o lê. `check-refs`, markdownlint e `check-leaks.sh --staged` rodaram nos arquivos de cada commit.
+
+Cobertura das linhas alteradas:
+
+- Passo 6: 84% no total (26 linhas, 4 sem cobertura). `src/docker.ts` tem 100%. `docker/entrypoint.ts` tem 71,4%, sem as linhas 147, 211, 212 e 214 de `runEntrypoint`, que só roda como PID 1 na imagem. O `diff-cover` local é o 12.0.0; o `scripts/ci/requirements-ci.txt` fixa o 11.0.1.
+- Para os 80% por arquivo, medi com `NODE_V8_COVERAGE` o que o V8 do vitest não vê (`/tmp/ev-gate/10-line-coverage.txt`). Um leitor (`/tmp/t13-v8lines.mjs`) dá a contagem do range mais interno que contém o começo de cada linha.
+  - `entrypoint.ts`, numa descoberta real na imagem `without_docs` (`/tmp/t13-e2ecov.sh`: os argumentos de `dockerArgs`, credencial falsa, saída 0, artefatos com `1000:1000`): as linhas 147, 211, 212 e 214 deram 1. As linhas de controle batem com o caminho: a 87 deu 0, porque sem a variável o `return` da 86 é tomado; a 109 deu 0, porque não houve erro; a 113, a 115, a 121 e a 122 deram 1. `entrypoint.ts`, `input-validation.ts`, `vitest.base.ts` e `vitest.evals.config.ts` são iguais na imagem e no worktree (`cmp`), e o strip de tipos mantém o tamanho (8252 caracteres), então os offsets do V8 são os do `.ts`. Com os testes de unidade, as 14 linhas do diff ficam cobertas.
+  - O V8 conta a linha 214 pelo contador do corpo da função. A prova de que ela roda é outra descoberta, com `--project no-such-project` (`/tmp/ev-gate/10b-exit-status.txt`): o contêiner sai 1 com o erro do vitest ("No projects matched the filter"), sem frame do entrypoint no log, com a linha 109 em 0 e os artefatos com `1000:1000`. Sem o `process.exit(status)`, o Node sairia 0.
+  - `vitest.base.ts` fica fora do V8 do vitest, que carrega a config empacotada. Uma rodada do teste da F12 com `--configLoader native` (`/tmp/t13-basecov.sh`, saída 0) mediu as 5 linhas executáveis do diff. No layout do repositório, as linhas 1, 78, 79 e 80 deram 1 e a 81 deu 0. No layout da imagem (o filho do teste), as linhas 1, 78, 79 e 81 deram 1 e a 80 deu 0. São 5 de 5.
+- Os arquivos de teste e o `Dockerfile` não entram na conta.
+
+Os 2 fatos da tarefa 13 em Surpresas foram também para o `docs/MEMORY.md`, entre as linhas 160 e 161, longe dos trechos que o #556 muda nesse arquivo.
+
 ## Surpresas
 
 - Tarefa 2: o primeiro tsc de `packages/evals` deu 44 erros `TS2307 Cannot find module '../../data/*.json'`, todos em `packages/ai`. Os dados de modelo são gerados e ficam no `.gitignore` (`packages/ai/src/providers/data/`). Depois de `npm run generate:models`, o tsc deu 0 erros. O CI roda `npm run build`, que gera esses dados, antes do `npm run check` (`.github/workflows/ci.yml:43,46`). O tsc raiz depende dos mesmos dados. Os erros reais em `evals/`, `docker/` e configs eram 0.
@@ -318,5 +364,46 @@ E2E (b) repetido na head `056ea694f` (`/tmp/t12-b.sh`), com um `auth.json` falso
 - Tarefa 10: o entrypoint não fica "sem handler" de SIGINT, porque o Node registra um handler nativo. Esse handler só re-levanta o sinal com a disposição padrão, e o init do namespace ignora o sinal. Por isso o README descreve o efeito: o PID 1 não morre pela ação padrão de um sinal. O `docker stop` também entrou no README, porque manda SIGKILL depois de 10 s e assim pula a devolução da posse, como já dizia o Não feito.
 - Tarefa 11: o E2E achou o F12. As 2 imagens foram construídas no Node 26 sem erro, mas a descoberta `without_docs` caiu em `failed to load config from /repo/packages/evals/vitest.evals.config.ts`, com `ENOENT: no such file or directory, open '/repo/packages/ai/package.json'`. O defeito vem do #539 e já está na base `2e2649f4e`: o `eval:docs` não roda na `main` desde então.
 - Tarefa 12: no Docker 29.1.3, `docker events --format '{{.ID}}'` falha com `can't evaluate field ID in type *events.Message`. O ID do contêiner está em `{{.Actor.ID}}`.
+- Tarefa 13: o semgrep do `run-security.sh` reconhece um achado da base pelo trecho casado. Mudar o texto de uma linha com achado antigo o faz voltar como novo: a regra do `ENTRYPOINT` existia na base e só derrubou o `local.sh` quando a linha perdeu `--experimental-strip-types`.
+- Tarefa 13: o `check-refs` exige que os nomes de skill citados em `docs/` existam em `packages/coding-agent/resources/skills`. Uma skill do harness pessoal citada pelo nome derruba o `ci-static`; citada pelo caminho fora do repositório, passa.
 
 ## Resultados
+
+### Feito
+
+| Tarefa | Antes | Depois | Teste vermelho |
+| --- | --- | --- | --- |
+| 2 (F3) | O `check` não passava tsc nem Biome em `evals/`, `docker/` e `*.config.ts` | `tsc --noEmit -p packages/evals/tsconfig.json` no `check` e 3 globs no `biome.json` | Com um erro plantado em `smoke.eval.ts`, o tsc sai 1 com `TS2322` |
+| 3 (F9) | `--experimental-strip-types` no script `eval:docs` e no `Dockerfile` | O Node roda o TS sem a flag | Não se aplica (flag sem efeito); o `eval:docs` roda na tarefa 11 |
+| 4 (F8) | `node:24-slim`, a LTS de manutenção | `node:26-slim@sha256:d1bc497d…` nos 2 `FROM` | Não se aplica; `v26.15.0` nas 2 imagens (tarefa 11, (a)) |
+| 5 (F8, F10) | Sem Dependabot `docker`; o ignore do vitest-evals dava um motivo errado | Dependabot `docker` mensal, com cooldown de 7 dias e sem majors; o comentário dá os 2 motivos reais | Não se aplica; parse do YAML |
+| 6 (F5, F6) | O host montava o `auth.json` inteiro, e o `SyntaxError` ia como `cause` | Só a entrada do provedor, num arquivo 0600 dentro de um diretório 0700 apagado no `exit`; erro sem `cause` | 3 de 7 testes falham |
+| 7 (F1, F2) | O vitest rodava sem limite, e a posse só voltava no caminho feliz | `runBounded` com `timeout` e SIGKILL; a posse volta no `finally` | 10 de 13 testes falham; 3 mutações vermelhas |
+| 8 (F4, F7) | `docker run` sem NNP, cap-drop nem limites; `/artifacts` com chown para o 65532 e `NYCODE_EVAL_ARTIFACT_DIR` | NNP, `--cap-drop ALL` com 6 capabilities, `--pids-limit 1024` e `--memory 4g`; `/artifacts` fechado ao 65532 | 2 de 11 testes falham |
+| 9 (F11) | 3 casos, 2 deles tautológicos | Só o caso que lê a eval (D6) | Não se aplica (remoção) |
+| 10 | O README não falava de limite, hardening, credencial nem imagem | O README cobre o AC15 | Não se aplica; releitura contra o código |
+| 11 (F12) | `vitest.base.ts` lia `packages/ai/package.json` sem checar, e a descoberta caía com `ENOENT` | O manifesto só é lido se existe | 1 de 14 testes falha, com `ENOENT` |
+| 12 (SR-2, SR-4, CR-1 a CR-3) | Sem `--memory-swap`; os testes de `dockerArgs` não fixavam a ordem nem todas as flags | `--memory-swap 4g` (D15); os testes exigem as opções antes da imagem, as 3 chamadas, `--read-only` e o mount `readonly` | 1 de 25 testes falha; 5 mutações vermelhas |
+| 13 | O `local.sh` falhava no `check-refs` e no semgrep | As skills pessoais citadas pelo caminho; `# nosemgrep` no `ENTRYPOINT` (D16) | O `local.sh` sai 1 na head `093ae32cf` e 0 na `e522c52f9` |
+
+### Critérios de aceitação
+
+| AC | Estado | Evidência |
+| --- | --- | --- |
+| AC1 | atendido | tarefa 2; passo 2 da tarefa 13 |
+| AC2 | atendido | tarefa 2: o erro plantado faz o tsc sair 1 com `TS2322`, e o `check` encadeia o tsc com `&&` |
+| AC3 | atendido | tarefa 3; tarefa 11 (b) |
+| AC4 | atendido | tarefa 4; tarefa 11 (a) |
+| AC5 | atendido no arquivo | tarefa 5. O Dependabot só roda no GitHub, depois do merge |
+| AC6 | atendido | tarefa 5 |
+| AC7 | atendido | tarefa 7; tarefa 11 (c). O estouro de um braço fica com os testes (tarefa 11, Cobertura dos ACs) |
+| AC8 | atendido | tarefa 7; tarefa 11 (d) |
+| AC9 | atendido | tarefa 7; tarefa 11 (b), (c), (d); as 2 descobertas da tarefa 13 |
+| AC10 | atendido | tarefas 8 e 12; tarefa 11 (f) |
+| AC11 | atendido | tarefa 6; tarefa 11 (b) |
+| AC12 | atendido | tarefa 6 |
+| AC13 | atendido | tarefa 8; tarefa 11 (b) |
+| AC14 | atendido | tarefa 9 |
+| AC15 | atendido | tarefa 10 |
+| AC16 | atendido | tarefa 8; tarefa 11 (c), (d) |
+| AC17 | atendido | tarefa 6; tarefa 11 (b), (c), (d) |
