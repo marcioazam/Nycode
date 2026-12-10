@@ -107,9 +107,12 @@ obrigatórios, qualquer mudança em `packages/`.
 - O `full` trocou `npm run build` por `npm run build:offline`: o `build` roda o `generate-models`, que reescreve
   arquivos versionados (`packages/ai/src/models.generated.ts` e os shards), contra o AC3 (sem regeneração). O
   `build:offline` só valida os dados (`check:model-data`) e compila o `dist/` que o `./test.sh` importa.
-- Gate final pelo `git-deliver gate` (check `verify-all-full` = `bash scripts/harness/repo/verify-all.sh full`),
-  rodado pelo gate-runner: a mesma execução é o gate do plano e a prova que o `publish` da tarefa 7 exige, sem um
-  segundo gate. O git-deliver também confere a árvore limpa antes e depois (AC3 no repositório real).
+- Gate final pelo `git-deliver gate` (check `verify-all-full` = `bash scripts/harness/repo/verify-all.sh full`): a
+  mesma execução é o gate do plano e a prova que o `publish` da tarefa 7 exige, sem um segundo gate. O git-deliver
+  também confere a árvore limpa antes e depois (AC3 no repositório real).
+- O gate roda na sessão principal, não no gate-runner do plano: os três modelos Gemini da política de roteamento
+  ficaram sem cota até 2026-12-10 04:03 UTC, e o dono proíbe subagente Claude (regra de 2026-12-03). O git-delivery
+  e o plan-reviewer esperam a cota voltar.
 
 ## Progresso
 
