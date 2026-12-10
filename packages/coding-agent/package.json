@@ -42,7 +42,7 @@
 		"prepublishOnly": "npm run clean && npm run build"
 	},
 	"dependencies": {
-		"@agentclientprotocol/sdk": "2.12.0",
+		"@agentclientprotocol/sdk": "2.12.1",
 		"@modelcontextprotocol/sdk": "1.32.2",
 		"@nycode/agent-core": "2.1.0",
 		"@nycode/ai": "2.1.0",
@@ -85,7 +85,7 @@
 		"@types/semver": "7.8.0",
 		"@types/unzipper": "0.10.11",
 		"fast-check": "4.11.0",
-		"marked": "18.3.0",
+		"marked": "18.4.0",
 		"vitest": "4.1.12"
 	},
 	"keywords": [
