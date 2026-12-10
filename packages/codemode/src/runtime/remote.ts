@@ -61,7 +61,7 @@ export interface CodemodeRemoteRequest {
 }
 
 /** What the remote sends to the client: VM messages, or a failure outside the VM bridge. */
-type CodemodeRemoteMessage = WorkerToHostMessage | { type: "failure"; error: CodemodeError };
+export type CodemodeRemoteMessage = WorkerToHostMessage | { type: "failure"; error: CodemodeError };
 
 /**
  * The client's answer to an exchange: the result of the call the exchange carried, `null` when it

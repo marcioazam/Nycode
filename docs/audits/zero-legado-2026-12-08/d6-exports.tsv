@@ -339,7 +339,7 @@ REMOVED	packages/ai/src/index.ts	20	type	TypedTelemetryMetrics	D6
 REMOVED	packages/ai/src/index.ts	25	export	NOOP_TELEMETRY_CONTEXT	D6
 REMOVED	packages/ai/src/index.ts	26	export	NOOP_TELEMETRY_METRICS	D6
 REMOVED	packages/ai/src/index.ts	31	type	OtlpScopeInfo	D6
-REMOVED	packages/ai/src/index.ts	32	type	OtlpSpanEventInput	D6
+KEPT	packages/ai/src/index.ts	32	type	OtlpSpanEventInput	integração 2026-12-10: tipo público de uma API exportada, usado pelos PRs #566 e #576
 REMOVED	packages/ai/src/index.ts	43	type	AnthropicEffort	D6
 REMOVED	packages/ai/src/index.ts	45	type	AnthropicThinkingDisplay	D6
 REMOVED	packages/ai/src/index.ts	48	type	BedrockThinkingDisplay	D6
@@ -486,7 +486,7 @@ REMOVED	packages/codemode/src/index.ts	2	export	DEFAULT_INPUT_SCHEMA_MAX_CHARS	D
 REMOVED	packages/codemode/src/index.ts	3	type	RenderDeclarationsOptions	D6
 REMOVED	packages/codemode/src/index.ts	5	export	renderToolOutputType	D6
 REMOVED	packages/codemode/src/index.ts	16	type	InlineCodemodeSandboxOptions	D6
-REMOVED	packages/codemode/src/index.ts	27	type	CodemodeRemoteMessage	D6
+KEPT	packages/codemode/src/index.ts	27	type	CodemodeRemoteMessage	integração 2026-12-10: tipo público de uma API exportada, usado pelos PRs #566 e #576
 REMOVED	packages/codemode/src/index.ts	28	type	CodemodeRemoteReply	D6
 REMOVED	packages/codemode/src/index.ts	32	type	RemoteCodemodeSandboxOptions	D6
 REMOVED	packages/codemode/src/index.ts	36	type	CodemodeCall	D6
@@ -533,7 +533,7 @@ REMOVED	packages/codemode/src/portable.ts	48	type	CodemodeSandboxBaseOptions	D6
 REMOVED	packages/codemode/src/portable.ts	49	type	CodemodeStoreWrites	D6
 REMOVED	packages/codemode/src/portable.ts	51	type	CodemodeToolContext	D6
 REMOVED	packages/codemode/src/portable.ts	54	type	CodemodeWasmModule	D6
-REMOVED	packages/codemode/src/runtime/remote.ts	60	type	CodemodeRemoteMessage	D6
+KEPT	packages/codemode/src/runtime/remote.ts	60	type	CodemodeRemoteMessage	integração 2026-12-10: tipo público de uma API exportada, usado pelos PRs #566 e #576
 REMOVED	packages/codemode/src/runtime/remote.ts	66	type	CodemodeRemoteReply	D6
 REMOVED	packages/codemode/src/runtime/sandbox-api.ts	3	type	CodemodeToolContext	D6
 REMOVED	packages/codemode/src/runtime/sandbox-api.ts	59	type	CodemodeErrorKind	D6
@@ -1332,9 +1332,9 @@ REMOVED	packages/telemetry/src/index.ts	548	type	SkillInvocationType	D6 (tarefa 
 REMOVED	packages/telemetry/src/index.ts	574	type	SandboxTelemetryMode	D6 (tarefa 10: o knip.json passou a listar as entradas do telemetry); perde o export
 REMOVED	packages/telemetry/src/index.ts	584	type	SandboxTelemetryOutcome	D6 (tarefa 10: o knip.json passou a listar as entradas do telemetry); perde o export
 REMOVED	packages/telemetry/src/index.ts	701	type	StructuredSpanEventInput	D6 (tarefa 10: o knip.json passou a listar as entradas do telemetry); perde o export
-REMOVED	packages/telemetry/src/otlp.ts	8	type	OtlpSpanEventInput	cascata: o único importador é o re-export REMOVED render.ts:82
+KEPT	packages/telemetry/src/otlp.ts	8	type	OtlpSpanEventInput	integração 2026-12-10: tipo público de uma API exportada, usado pelos PRs #566 e #576
 REMOVED	packages/telemetry/src/render.ts	81	type	OtlpScopeInfo	D6
-REMOVED	packages/telemetry/src/render.ts	82	type	OtlpSpanEventInput	D6
+KEPT	packages/telemetry/src/render.ts	82	type	OtlpSpanEventInput	integração 2026-12-10: tipo público de uma API exportada, usado pelos PRs #566 e #576
 REMOVED	packages/tui/src/alt-screen/public-hooks.ts	6	type	PrimaryScrollRect	D6
 REMOVED	packages/tui/src/image/terminal-image.ts	21	type	ImageRenderOptions	D6
 REMOVED	packages/tui/src/image/terminal-image.ts	35	type	CellDimensions	D6

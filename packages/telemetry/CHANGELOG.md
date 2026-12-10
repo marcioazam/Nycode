@@ -4,7 +4,7 @@
 
 ### Breaking Changes
 
-- Removed 8 types from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
+- Removed 7 types from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
 - `toOtlpTraces` writes a span without `status` as Unset (`code: 0`), the OTLP default, instead of Ok (`code: 1`); pass `status: { code: 1 }` to keep Ok
 
 ### Fixed

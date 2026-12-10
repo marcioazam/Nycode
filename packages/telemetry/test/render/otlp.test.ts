@@ -92,9 +92,7 @@ describe("OTLP JSON serializers and OTel env parsers", () => {
 				status: { code: 1 },
 			},
 		];
-		const out = toOtlpTraces(spans, {}) as {
-			resourceSpans: Array<{ scopeSpans: Array<{ spans: Array<{ status: unknown }> }> }>;
-		};
+		const out = toOtlpTraces(spans, {});
 		expect(out.resourceSpans[0]!.scopeSpans[0]!.spans.map((span) => span.status)).toEqual([{ code: 0 }, { code: 1 }]);
 	});
 

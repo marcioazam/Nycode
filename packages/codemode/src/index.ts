@@ -20,6 +20,7 @@ export {
 export {
 	type CodemodeRemote,
 	type CodemodeRemoteExchange,
+	type CodemodeRemoteMessage,
 	type CodemodeRemoteRequest,
 	type CodemodeServeOptions,
 	RemoteCodemodeSandbox,
