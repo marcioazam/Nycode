@@ -76,13 +76,13 @@ suposições ⚠, vetáveis pelo dono.
 
 - [x] 1. Criar worktree, deps e registro /docs
 - [x] 2. Perfilar artefatos já construídos
-- [ ] 3. status-line: nada sem UI
-- [ ] 4. claude-skills: overrides 1x por passada
+- [x] 3. status-line: nada sem UI
+- [x] 4. claude-skills: overrides 1x por passada
 - [ ] 5. Fábricas e session_start pela medição
 - [x] 6. Binário: receita de produção do Bun
 - [x] 7. CI: Bun 1.4.5 na publicação
 - [x] 8. Memo do contexto de fronteira se ≥5%
-- [ ] 9. fleet-ui: tick só com linhas
+- [x] 9. fleet-ui: tick só com linhas
 - [ ] 10. Rodada A/B e lista de aprovação
 - [ ] 11. Gate único (gate-runner)
 - [ ] 12. Entrega: PR aberto via git-delivery
@@ -269,7 +269,30 @@ Retomada de uma cópia da maior sessão ≤10 MB (9,35 MB, 476 linhas), 20 promp
   | `--minify-whitespace --minify-syntax` | 160.270.512 | −6,09 MB |
   | `--sourcemap` | 181.180.592 | +14,82 MB |
 
-  O sourcemap embutido custa 13,9 MB, mais do que o minify economiza. Decisão: sai `--sourcemap` (commit próprio,
+  O sourcemap embutido custa 13,9 MB, mais do que o minify economiza. Decisão inicial (corrigida às 00:40): sai
+  `--sourcemap` (commit próprio,
   rótulo t6b no A/B), e `--keep-names` fica (4 KB) para manter o `.name` de funções e classes. Custo: no binário,
   linha e coluna dos stack traces apontam para o código minificado, e o log de crash e o bug report herdam isso. Os
   nomes de função continuam. A base também não tinha sourcemap; o bundle npm não muda.
+- 2026-12-10 00:40: correção da decisão das 00:25. O plano aprovado (Riscos) manda: sem ganho ≥1 MB com o
+  sourcemap, a variante sem sourcemap vai para a lista de aprovação, não para o branch. O smoke do AC6 também pede
+  stack trace com arquivo de origem, que só o sourcemap dá. A receita completa falha o AC6 (+3,19 MB), então sai
+  por `git revert` (AC5): o commit c32d204c2 reverte e631347a0 e 6d2634b89, e os dois arquivos voltam a ser iguais
+  aos da base. A tarefa 7 (Bun 1.4.5 na publicação) fica. A rodada A/B mede t6 (com sourcemap) e t6b (sem) só no
+  binário, como evidência para o item da lista de aprovação. As alavancas seguintes partem das flags da base.
+- 2026-12-10 01:16: tarefas 3, 4 e 9. Feitas por swarm-worker (gemini-4-neon, high) depois da volta da cota,
+  revisadas na sessão principal e commitadas uma por alavanca: 38862008e (status-line), ddf28389c (skillOverrides)
+  e 56ddf4a45 (fleet-ui). Rótulos t3, t4 e t9 no A/B, nessa ordem e cumulativos.
+  - Tarefa 3: o `session_start` zera o estado, exporta o resources root e retorna sem UI antes de ler totais,
+    resolver o statusLine, armar timer, observar arquivos ou rodar o comando. `costTotal` e `totalOutputTokens` só
+    servem à UI e ao payload do comando, então pular a semeadura sem UI não muda nada fora dela. Fica de fora um
+    resto pré-existente, que não é do `session_start`: `scheduleExpiryRefresh` (`after_provider_response`) ainda arma
+    sem UI um timer `unref` que termina num `scheduleRefresh` vazio (vai para os achados).
+  - Tarefa 9: o tick para quando, já assinado ao source, não há nada para desenhar, e o listener do source rearma
+    quando surgem linhas. Descartei o rearme também por `finishedCount` (cogitado para um run de topo que começa e
+    termina com o tick parado): sem linhas, `renderPanel` devolve `[]` e `tabbed` não desenha grupo inativo, então
+    "✓ N done" nunca aparece sem linhas. O source é memoizado uma vez por processo e o poll de 1 s dele continua
+    chamando o listener com o tick parado, então linhas novas aparecem no mesmo tempo da base.
+  - O Biome acusou `noVoidTypeReturn` no `tick` anotado como `(): void` com `return render()`. A anotação saiu e a
+    instrução ficou igual à da base. O LSP de TypeScript não sobe nesta worktree (o TypeScript 7 não traz
+    `tsserver.js`), então a checagem de tipos fica para o gate (tarefa 11).
