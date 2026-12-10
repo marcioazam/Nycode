@@ -8,6 +8,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionToolContext } from "../../../../src/core/extensions/types.ts";
 import { createReadTool, createReadToolDefinition, formatNumberedLines } from "../../../../src/core/tools/read/read.ts";
 import { MAX_PDF_PAGES_PER_CALL, parsePageRange, readPdfFile } from "../../../../src/core/tools/read/read-pdf.ts";
+import { DEFAULT_MAX_BYTES } from "../../../../src/core/tools/truncate.ts";
 import { sniffBufferKind, sniffFileKind } from "../../../../src/fs/mime.ts";
 import { ToolExecutionComponent } from "../../../../src/modes/interactive/components/tool-output/tool-execution.ts";
 import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
@@ -325,5 +326,40 @@ describe("PDF reading (parsePageRange & pure-TS fallback)", () => {
 		await expect(readPdfFile(bombPdf, "bomb.pdf", { disablePoppler: true })).rejects.toThrow(
 			/maximum safe decompressed size|stream limit/i,
 		);
+	});
+
+	// L2-07: an odd-length UTF-16BE string made swap16 throw a RangeError, which failed the whole read.
+	it("decodes odd-length UTF-16BE hex strings by dropping their last byte", async () => {
+		const oddPdf = join(tempDir, "odd-utf16.pdf");
+		writeFileSync(
+			oddPdf,
+			buildSyntheticPdf([{ rawStream: Buffer.from("BT <FEFF00> Tj <FEFF004100> Tj ET", "latin1") }]),
+		);
+
+		const result = await readPdfFile(oddPdf, "odd-utf16.pdf", { disablePoppler: true });
+
+		expect(result.structuredText).toContain("--- Page 1 ---\nA");
+	});
+
+	// L2-01: pdftotext output was buffered whole and returned uncapped, however large.
+	it.skipIf(process.platform === "win32")("caps a large pdftotext output and points at pages", async () => {
+		const bin = join(tempDir, "fake-poppler");
+		mkdirSync(bin, { recursive: true });
+		// About 1.4 MB of text, far past the cap. Only shell builtins: PATH holds this directory alone.
+		writeFileSync(
+			join(bin, "pdftotext"),
+			'#!/bin/sh\ni=0\nwhile [ "$i" -lt 40000 ]; do echo "extracted line $i of a long page"; i=$((i + 1)); done\n',
+			{ mode: 0o755 },
+		);
+		vi.stubEnv("PATH", bin);
+		vi.stubEnv("NYCODE_PDF_DISABLE_POPPLER", "0");
+		const pdf = join(tempDir, "long.pdf");
+		writeFileSync(pdf, buildSyntheticPdf([{ text: "short" }]));
+
+		const result = await readPdfFile(pdf, "long.pdf", { modelSupportsImages: false });
+
+		expect(result.structuredText).toContain("extracted line 0 of a long page");
+		expect(result.structuredText).toContain('Request fewer pages with pages, e.g. pages="1".]');
+		expect(Buffer.byteLength(result.structuredText)).toBeLessThan(DEFAULT_MAX_BYTES + 512);
 	});
 });

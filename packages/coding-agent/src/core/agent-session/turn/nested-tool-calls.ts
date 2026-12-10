@@ -174,7 +174,7 @@ interface ExclusiveQueue {
 interface CallScope {
 	recorder: NestedCallRecorder;
 	nextId: number;
-	/** Exclusive queue serialized by sequential calls made under this scope. */
+	/** Exclusive queue serialized by sequential and exclusive calls made under this scope. */
 	queue: ExclusiveQueue;
 }
 
@@ -257,9 +257,10 @@ export class NestedToolCallRunner {
 			return outcome;
 		}
 
+		const tool = this.host.getTools().find((candidate) => candidate.name === name);
+		// As in sequential mode, an exclusive call waits only for other exclusive calls, not for running shared ones.
 		const exclusive =
-			this.host.isSequential() ||
-			this.host.getTools().find((tool) => tool.name === name)?.executionMode === "sequential";
+			this.host.isSequential() || tool?.executionMode === "sequential" || tool?.concurrency === "exclusive";
 		let release: (() => void) | undefined;
 		if (exclusive) {
 			const previous = scope.queue.tail;
