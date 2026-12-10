@@ -173,7 +173,7 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   de novembro, com todas as rodadas dos braços de referência. Só sobra o que está no git (`docs/bench/**/runs.jsonl`,
   sem transcrições). Toda rodada de referência nova versiona o `runs.jsonl` em `docs/bench/`. Evidência: RUNBOOK,
   parágrafo depois de "Referências guardadas".
-- 2026-12-09 deps: o `.npmrc` tem `min-release-age=2` (exceto `@earendil-works/*`): o npm só instala versão publicada
+- 2026-12-09 deps: o `.npmrc` tem `min-release-age=2` (exceto o escopo de `.npmrc:3`): o npm só instala versão publicada
   há mais de 2 dias, e pedir uma mais nova falha com `ETARGET` ("No matching version found") mesmo com ela no
   registro. Um bump de dependência espera esse prazo. Evidência: `.npmrc:2-3`;
   `docs/audits/soteiros-coding-agent-2026-12-09.md`, D15.

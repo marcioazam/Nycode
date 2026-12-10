@@ -59,7 +59,7 @@ da auditoria, então nenhuma âncora de linha mudou).
 - [ ] 35. Gate único (gate-runner)
 - [ ] 36. Revisão do plano (plan-reviewer)
 - [ ] 37. Entrega via git-delivery (PR sem merge)
-- [ ] 38. Captura no IA-Brain e memória
+- [ ] 38. Captura das lições e memória
 
 ## Surpresas
 
@@ -204,6 +204,12 @@ da auditoria, então nenhuma âncora de linha mudou).
   extensões, guard/export/web, arquivos e locks, ferramentas e worktrees, texto/fs/imagem), e 1 de docs; o ledger dá o
   commit de cada achado. O resultado do gate fica no corpo do PR e no relatório final, não neste registro: gravá-lo
   aqui mudaria o head depois do gate, e o PR abre no head do gate (tarefa 37).
+- D28 (execução, tarefa 35): o primeiro gate, no head `64919ad8c`, deu verde em build, check, testes, estrutura,
+  cobertura do diff (94%), install-lock, `npm ls`, p2 e binário, e falhou em três pontos. O `residuo` achou o
+  escopo npm do upstream numa entrada nova do MEMORY. O `check-leaks --staged` achou o nome do vault na lista de
+  progresso. O passo `pytest + coverage` do `run-static.sh` solto achou o `coverage` do uv sem pytest, a causa de
+  ambiente já vista no #566. Os dois textos foram reescritos, o passo estático do gate passou a ser
+  `scripts/ci/local.sh` (venv com pacotes fixados) e o gate inteiro roda de novo no head novo.
 - Suposições do plano: A1 (~95%) o `await isProjectApproved(ctx)` no `session_start` só espera o prompt, porque os
   handlers são aguardados; A2 (~95%) undici 8.14.1 não exige mudança de código; A3 (~85%) `BUN_BE_BUN=1` faz o binário
   compilado rodar `-e` (validada na tarefa 3); A4 (~92%) vscode-jsonrpc 10 só muda o caminho de import; A5 (~70%) a cota
