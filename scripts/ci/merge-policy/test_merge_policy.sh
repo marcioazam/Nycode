@@ -5,7 +5,7 @@ set -euo pipefail
 
 script=$(cd "$(dirname "$0")" && pwd)/merge-policy.sh
 tmp=$(mktemp -d)
-trap 'rm -r "$tmp"' EXIT
+trap 'rm -r "$tmp" </dev/null' EXIT
 cd "$tmp"
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 git init -q -b main .
