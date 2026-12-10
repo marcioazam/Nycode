@@ -3,6 +3,7 @@
 import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
 import { pathToFileURL } from "node:url";
+import { replaceControlCharacters, stripTerminalSequences } from "../ansi-text/ansi-text.ts";
 import type { ImageDimensions } from "./image-dimensions.ts";
 import { getCapabilities } from "./terminal-capabilities.ts";
 
@@ -57,15 +58,16 @@ function shortenImagePath(filename: string): string {
  */
 export function imageFallback(mimeType: string, dimensions?: ImageDimensions, filename?: string): string {
 	const parts: string[] = [];
+	// Untrusted filename or MIME metadata must not inject terminal escape sequences or control characters.
 	if (filename) {
-		const display = shortenImagePath(filename);
+		const display = replaceControlCharacters(stripTerminalSequences(shortenImagePath(filename)));
 		if (getCapabilities().hyperlinks && isAbsolute(filename)) {
 			parts.push(hyperlink(display, pathToFileURL(filename).href));
 		} else {
 			parts.push(display);
 		}
 	}
-	parts.push(`[${mimeType}]`);
+	parts.push(`[${replaceControlCharacters(stripTerminalSequences(mimeType))}]`);
 	if (dimensions) parts.push(`${dimensions.widthPx}x${dimensions.heightPx}`);
 	return `[Image: ${parts.join(" ")}]`;
 }

@@ -2,6 +2,7 @@ import { Marked, Tokenizer, type Tokens, type TokensList } from "marked";
 import markedCjkFriendly from "marked-cjk-friendly";
 import { cjkPunctuationRegex } from "../ansi-text/ansi-text.ts";
 import { LATEX_MARKDOWN_EXTENSIONS } from "./latex-tokenizer.ts";
+import { sanitizeMarkdownSource } from "./source-sanitizer.ts";
 import { removeHtmlCommentBlocks, trimPartialClosingFences } from "./token-cleanup.ts";
 
 const STRICT_STRIKETHROUGH_REGEX = /^(~~)(?=[^\s~])((?:\\.|[^\\])*?(?:\\.|[^\s~\\]))\1(?=[^~]|$)/;
@@ -33,6 +34,13 @@ class MarkdownTokenizer extends Tokenizer {
 			text,
 			tokens: this.lexer.inlineTokens(text),
 		};
+	}
+
+	override inlineText(src: string): Tokens.Text | undefined {
+		const token = super.inlineText(src);
+		// marked decodes &#N; after the source sanitizer (CWE-150); decoded &#13; also arrives after CR normalization.
+		if (token) token.text = sanitizeMarkdownSource(token.text).replaceAll("\r", "");
+		return token;
 	}
 }
 

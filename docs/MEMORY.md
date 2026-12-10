@@ -270,3 +270,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   commitar de novo (`scripts/harness/repo/pre-commit.sh:18-34,91-100`). O `check-leaks.sh --staged` varre uma cópia
   do índice (`git checkout-index`, `:172`), não a árvore de trabalho. Evidência:
   `scripts/checks/pre-commit-stdin.test.mjs` e `scripts/checks/regressions/test_check_leaks.py`.
+- 2026-12-09 tui: o marked decodifica referências numéricas (`&#27;`, `&#x9b;`, `&#13;`) no `inlineText`, depois do
+  `sanitizeMarkdownSource` que o `Markdown` roda na fonte (`packages/tui/src/markdown/markdown.ts:108`). Limpar só a
+  fonte deixa um controle C0 ou C1 escrito como referência chegar ao terminal: o token também precisa ser limpo
+  (`MarkdownTokenizer.inlineText` em `packages/tui/src/markdown/markdown-parser.ts`). Um `new Marked()` próprio, fora
+  desse tokenizer, não tem a limpeza. Evidência: `node_modules/marked/lib/marked.esm.js:14,54` (marked 18.3.0) e o caso
+  "numeric reference" de `packages/tui/test/markdown/markdown-hardening.test.ts`.

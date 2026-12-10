@@ -26,6 +26,8 @@ const DEFAULT_PASTE_TIMEOUT_MS = 2_000;
 const DEFAULT_MAX_PASTE_SIZE = 4 * 1024 * 1024;
 const BRACKETED_PASTE_START = "\x1b[200~";
 const BRACKETED_PASTE_END = "\x1b[201~";
+// No TUI-requested terminal reply or key sequence approaches 4096 chars (CWE-770, CWE-407).
+const MAX_PENDING_SEQUENCE_LENGTH = 4096;
 // Color and program-status OSC replies, XTVersion, and Kitty graphics replies.
 // Until their header is complete, the input may be batched legacy Alt keystrokes.
 const TERMINAL_REPLY_HEADER_PATTERN = /^\x1b(?:\](?:1[01];|4;\d{1,3};|7501;\?)|P>\||_G(?:[a-z]=\d+,)*[a-z]=\d+;)/;
@@ -311,8 +313,8 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 	private pasteOverflow: string | undefined;
 	/** The last characters of the paste so far, which may start an end marker split across chunks. */
 	private pasteTail: string = "";
-	/** Whether pasteBuffer already contains a deferred end marker awaiting trailing bytes. */
-	private pasteHasEnd: boolean = false;
+	/** Index of a deferred end marker awaiting trailing bytes, or -1 when none. */
+	private pasteEndIndex = -1;
 	private pendingKittyPrintableCodepoint: number | undefined;
 
 	constructor(options: StdinBufferOptions = {}) {
@@ -377,7 +379,7 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 			this.pasteMode = true;
 			this.pasteBuffer = this.buffer;
 			this.pasteTail = this.buffer.slice(1 - BRACKETED_PASTE_END.length);
-			this.pasteHasEnd = false;
+			this.pasteEndIndex = -1;
 			this.buffer = "";
 			this.processPasteBuffer(this.pasteBuffer.includes(BRACKETED_PASTE_END));
 			return;
@@ -385,6 +387,12 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 
 		const result = extractCompleteSequences(this.buffer);
 		this.buffer = result.remainder;
+		if (this.buffer.length > MAX_PENDING_SEQUENCE_LENGTH) {
+			// Keep bounded reply header + last char (possible split ST ESC) until terminator; discard oversized.
+			const header = TERMINAL_REPLY_HEADER_PATTERN.exec(this.buffer)?.[0];
+			this.buffer =
+				header === undefined || header.length >= MAX_PENDING_SEQUENCE_LENGTH ? "" : header + this.buffer.slice(-1);
+		}
 
 		for (const sequence of result.sequences) {
 			this.emitDataSequence(sequence);
@@ -415,8 +423,22 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 	}
 
 	private processPasteBuffer(hasNewEnd: boolean): void {
-		const endIndex = hasNewEnd || this.pasteHasEnd ? findPasteEndIndex(this.pasteBuffer) : -1;
-		this.pasteHasEnd = endIndex !== -1;
+		// Without a new end marker, findPasteEndIndex would return the same index, so skip rescanning (CWE-407).
+		let endIndex = hasNewEnd ? findPasteEndIndex(this.pasteBuffer) : this.pasteEndIndex;
+		const afterEnd = endIndex + BRACKETED_PASTE_END.length;
+		const waiting =
+			endIndex !== -1 &&
+			this.pasteBuffer.length > afterEnd &&
+			!this.pasteBuffer.startsWith(BRACKETED_PASTE_START, afterEnd);
+		if (
+			waiting &&
+			(this.pasteBuffer.length - afterEnd > Math.min(this.maxPasteSize, MAX_PENDING_SEQUENCE_LENGTH) ||
+				this.pasteBuffer.length > this.maxPasteSize + BRACKETED_PASTE_END.length)
+		) {
+			// Excess bytes after a deferred end are paste content until closed; few bytes after real end are keys (CWE-770).
+			endIndex = -1;
+		}
+		this.pasteEndIndex = endIndex;
 		if (endIndex === -1) {
 			// Overflow never ends paste mode: bytes of the same paste must not reach input as keystrokes.
 			if (this.pasteBuffer.length > this.maxPasteSize) {
@@ -431,14 +453,13 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 			return;
 		}
 
-		const remaining = this.pasteBuffer.slice(endIndex + BRACKETED_PASTE_END.length);
-		if (remaining.length > 0 && !remaining.startsWith(BRACKETED_PASTE_START)) {
+		if (waiting) {
 			// Trailing bytes after an end marker in the same chunk may be pasted
 			// content after an embedded spoofed `\x1b[201~` whose real closing
 			// marker arrives in the next chunk. Wait briefly before closing paste.
 			this.timeout = setTimeout(() => {
 				this.timeout = null;
-				this.completePasteAt(findPasteEndIndex(this.pasteBuffer));
+				this.completePasteAt(endIndex);
 			}, this.timeoutMs);
 			return;
 		}
@@ -455,7 +476,7 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 		this.pasteMode = false;
 		this.pasteBuffer = "";
 		this.pasteTail = "";
-		this.pasteHasEnd = false;
+		this.pasteEndIndex = -1;
 		this.pendingKittyPrintableCodepoint = undefined;
 
 		this.emit("paste", pastedContent);
@@ -465,7 +486,12 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 	private takePasteContent(raw: string): string {
 		const content = this.pasteOverflow ?? raw.slice(0, this.maxPasteSize);
 		this.pasteOverflow = undefined;
-		return content.replaceAll(BRACKETED_PASTE_START, "").replaceAll(BRACKETED_PASTE_END, "");
+		const stripped = content.replaceAll(BRACKETED_PASTE_START, "").replaceAll(BRACKETED_PASTE_END, "");
+		if (stripped.includes(BRACKETED_PASTE_START) || stripped.includes(BRACKETED_PASTE_END)) {
+			// Single-pass removal is not idempotent ("X\x1b[20" + END + "1~Y"); stripping ESC is O(n), a loop is O(n^2).
+			return stripped.replaceAll(ESC, "");
+		}
+		return stripped;
 	}
 
 	private completePasteAt(endIndex: number): void {
@@ -478,7 +504,7 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 		this.pasteMode = false;
 		this.pasteBuffer = "";
 		this.pasteTail = "";
-		this.pasteHasEnd = false;
+		this.pasteEndIndex = -1;
 		this.pendingKittyPrintableCodepoint = undefined;
 
 		this.emit("paste", pastedContent);
@@ -525,7 +551,7 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 		this.pasteBuffer = "";
 		this.pasteOverflow = undefined;
 		this.pasteTail = "";
-		this.pasteHasEnd = false;
+		this.pasteEndIndex = -1;
 		this.pendingKittyPrintableCodepoint = undefined;
 	}
 
