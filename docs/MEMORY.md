@@ -189,3 +189,14 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   permissão fecha a fatia sozinho (`requestPermission` em `runtime/binding-pool.ts`) e o teste só vê a permissão. Uma
   falha desse caso no `./test.sh` não aponta para a mudança em teste. Evidência: falhou no gate de um branch sem diff
   em `packages/`; 0/20 falhas em série e 1/72 com 24 execuções em paralelo (`vitest --run <arquivo> -t <nome>`).
+- 2026-12-10 bench: o `BENCH_PR_SCOPED=1` que o `bench/classify/scope.py` imprimia para diff isolado (#533) nunca foi
+  lido pelo `bench/tools/bench-pr.sh`, e o `scoped_gate` do mesmo arquivo não tem chamador fora dos testes: todo PR
+  funcional roda o tier `pr` inteiro. Contrato antigo do modo `pr_scoped`: custo das suítes afetadas e economia de até
+  82%. Contrato novo: custo e comando do gate que de fato roda (`bench/tools/bench-pr.sh --pr <PR>`), economia zero, e
+  o custo das suítes só como nota. Evidência: `rg -n SCOPED bench/tools/` vazio; `test_scope.py`.
+- 2026-12-10 harness: a extensão `claude-rules` do produto anexa regras por caminho só de `.claude/rules/` (projeto
+  aprovado) e de `~/.nycode/agent/rules/`, nunca de `.nycode/rules/`; as regras do repositório chegam pelo link no
+  `AGENTS.md` (ADR-0021, `scripts/harness/repo/test_harness_pointers.py`). Um checkout do snapshot `04669c852`, que
+  versionava `.claude/rules/bench-sota.md`, deixa a cópia ignorada pelo git no checkout, e ela passa a ser anexada e a
+  divergir da regra versionada; apagar a cópia. Evidência: `packages/coding-agent/src/extensions/claude-rules/index.ts`
+  (`findNearestDir(cwd, ".claude/rules")`); `git log --all -- .claude/rules/bench-sota.md`.

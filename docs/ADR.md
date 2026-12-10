@@ -733,6 +733,8 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   crescer qualquer grupo exige o rótulo `budget-increase`, e editar o JSON não move teto de um grupo para o outro.
   As afirmações obsoletas achadas foram corrigidas na mesma mudança.
 - Consequências: +457 tokens por chamada (grupo `repo` de 4.838 para 5.295), cerca de US$ 12 a cada 20 dias; os
-  agentes só custam quando chamados. O teste de resposta conhecida (4 casos, um trial cada, US$ 0,70) achou o esperado
-  e mais 6 afirmações obsoletas, com uma falha. Os agentes são somente leitura por instrução: `disallowedTools` não
-  barra escrita por Bash. Registro: `harness/research/harness-dev-sota-2026-12-10.md`. Rollback: reverter o PR.
+  agentes só custam quando chamados. Teste de resposta conhecida, com a chave registrada antes: `upstream-scout` com
+  8 de 8 vereditos certos, `bench-reviewer` com os 2 defeitos plantados em 4 de 4 trials, `doc-gardener` v2 com 23
+  de 24 itens. A/B da skill de sincronização (3 contra 3 trials): acerto estrito de 1 de 3 para 3 de 3, custo por
+  consulta 68% menor. Os agentes são somente leitura por instrução: `disallowedTools` não barra escrita por Bash.
+  Registro: `harness/research/harness-dev-sota-2026-12-10.md`. Rollback: reverter o PR.

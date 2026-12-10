@@ -20,7 +20,10 @@ Procedure:
    reference to an ADR or a document section, a number (limits, counts, sizes).
 2. Check each one against the tree: `git ls-files`, `node -p "Object.keys(require('./package.json').scripts)"`, `rg`
    for flags and symbols, the ADR heading (`rg -n '^## ADR-NNNN' docs/ADR.md`) and whether its topic matches the text
-   that cites it, and for a `docs/MEMORY.md` entry the evidence the entry names.
+   that cites it, and for a `docs/MEMORY.md` entry the evidence the entry names. A flag or environment variable is
+   live only where code reads it (`process.env.NAME`, `os.environ`, `$NAME` in a script); a printed string, test or doc
+   that mentions it is not a reader. A command a doc presents as a step must also obey the rules `AGENTS.md` states
+   for it (Git, Commands): a step those rules forbid is stale even when it runs.
 3. A claim the tree contradicts is stale. A claim you could not check is "unverified", never stale. A later ADR or doc
    that replaces an earlier rule makes the earlier text stale where it is still repeated.
 

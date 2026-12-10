@@ -309,6 +309,9 @@ pacote `@nycode/coding-agent`. Ficam como pacotes Nycode instaláveis (`nycode i
 
 ## 9. Regras de estrutura no destino
 
+Substituída pela ADR-0035 (2026-12-02): os limites de 800 linhas e 7 arquivos valem para todo código próprio, inclusive
+o derivado do upstream, e a lista de base foi apagada. O texto abaixo é o plano original (D-06), mantido como histórico.
+
 O harness Nycode limita arquivo próprio a 800 linhas e diretório a 7 arquivos de código. O fork tem 50 arquivos de fonte
 acima de 800 linhas herdados do upstream (por exemplo `core/extensions/types.ts`, 2358). Regra no Nycode (D-06):
 

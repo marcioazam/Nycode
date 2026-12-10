@@ -368,7 +368,7 @@ isso a opção (ii) usa um **commit imagem** `R`:
 
 Efeitos: (a) a fusão `main <- R` usa `R_prev` como merge base (já está em `main`), então o diff é
 `P(U_prev) -> P(U)`, que é o delta do upstream já renomeado; (b) `U` passa a ser ancestral de `main`, e
-`git rev-list main..origin/upstream/main` diz o que falta sincronizar (só quando o PR entra pelo método merge; a
+`git rev-list main..refs/remotes/upstream/main` diz o que falta sincronizar (só quando o PR entra pelo método merge; a
 sincronização de 2026-12-03 entrou por squash, ver a nota da métrica 9.4); (c) o segundo pai do merge commit de
 `main` é `R`, não `U`.
 
@@ -381,14 +381,18 @@ Para cada merge commit `M` novo em `main` (`git rev-list --merges --first-parent
 
 1. `M` tem exatamente 2 pais; o primeiro é o `main` anterior.
 2. O segundo pai `R` tem exatamente 2 pais `R_prev` e `U`, e o trailer `Upstream-Commit` é igual a `U`.
-3. `U` é ancestral de `origin/upstream/main` (`git merge-base --is-ancestor`), e o espelho avança só por
-   fast-forward em relação ao `upstream` real (o job faz `git fetch` do upstream e confere).
+3. `U` é ancestral de `refs/remotes/upstream/main`, que o job busca direto do GitHub (`git merge-base --is-ancestor`);
+   o espelho `origin/upstream/main` não entra na verificação.
 4. `R_prev` é ancestral do primeiro pai de `M` (a cadeia de imagens está em `main`).
 5. A árvore de `R` é igual a `P(U)` recalculada pelo job, **excluídos** os caminhos regenerados (`package-lock.json`,
    `packages/coding-agent/install-lock/`), comparando `git rev-parse R^{tree}` ou a lista de hashes por caminho.
 6. O `P` usado é o de `main` antes de `M`, nunca o do ramo do PR; se o PR altera `scripts/fork/`, falha com a mensagem
    de que a mudança de pipeline entra em PR de squash separado (evita validar o PR contra o script que ele mesmo mudou).
 7. Qualquer outro merge commit em `main` falha: o job abre um issue com o hash e o autor.
+
+Implementado em 2026-12-10 (`scripts/ci/merge-policy/merge-policy.sh`): só um teste de conteúdo. Um merge commit novo
+em `main` passa quando cada pai depois do primeiro traz algum commit de `refs/remotes/upstream/main` que o primeiro pai
+não tem; os outros abrem um issue com o hash (regra 7). As regras 1 a 6 seguem como proposta, a validar em F3.
 
 Limite do job: o GitHub não restringe o método de fusão por ramo de origem, então a verificação é posterior à fusão
 (roda no push). O custo é um issue aberto e uma reversão por `git revert -m 1`. Não verificado: o tempo do job
@@ -414,7 +418,8 @@ PR que muda o script entra antes, em squash, junto do teste de reprodução; nun
 ## 6. Procedimento de uma sincronização
 
 Pré-requisitos: árvore limpa, `main` atualizado, `NYCODE_ALLOW_LOCKFILE_CHANGE=1` só nos commits de lockfile. Os
-comandos abaixo são **propostos e não foram executados**; os que escrevem no GitHub (push, PR, merge) exigem a
+comandos abaixo são o procedimento das sincronizações registradas em `docs/fork/syncs/` (cada registro guarda os
+desvios); os que escrevem no GitHub (push, PR, merge) exigem a
 autorização do dono vigente e rodam pelo `git-delivery`.
 
 ```bash
@@ -493,9 +498,6 @@ gh pr merge --merge --match-head-commit "$(git rev-parse HEAD)"   # método merg
 O modelo `docs/fork/sync-pr-template.md` e o diretório `docs/fork/syncs/` (registro por sincronização) existem desde
 C-F6-17. O `npm run check` roda o Biome com `--write` e pode reescrever arquivos: depois dele, `git status` deve
 estar limpo ou o resultado entra no mesmo commit.
-
-Comandos não executados nesta etapa: todos os acima (o plano não implementa nada). Os `gh api` e `git` de leitura da
-seção 1 foram executados.
 
 ## 7. Regras para manter o conflito baixo
 

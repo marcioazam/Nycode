@@ -488,17 +488,20 @@ def recommend(
 
     if diff["scoped"]:
         suites = list(diff["suites"])
-        est_cost = _pr_suites_cost(suites, cfg)
-        saved_usd = round(max(0.0, full_pr_cost - est_cost), 2)
-        saved_pct = (
-            round(100.0 * saved_usd / full_pr_cost, 1) if full_pr_cost > 0 else 0.0
+        scoped_cost = _pr_suites_cost(suites, cfg)
+        scoped_pct = (
+            round(100.0 * (full_pr_cost - scoped_cost) / full_pr_cost, 1)
+            if full_pr_cost > 0
+            else 0.0
         )
-        budget_cap = round(max(2.0, est_cost * 1.5 + 1.0), 0)
+        budget_cap = round(max(2.0, scoped_cost * 1.5 + 1.0), 0)
         suites_csv = ",".join(suites)
         followup: dict[str, Any] | None = None
+        # bench-pr.sh never read the BENCH_PR_SCOPED=1 this branch used to print (docs/MEMORY.md): the gate it runs is
+        # the full pr tier, so the estimate is that tier and the suite-level saving is only a note.
         notes = [
-            f"Isolated scope ({','.join(diff['scopes'])}): running only {suites_csv} saves US${saved_usd:.2f} ({saved_pct:.1f}%) vs full bench-pr.",
-            "Only candidate nycode runs; frozen baseline is filtered to matching suites.",
+            f"Isolated scope ({','.join(diff['scopes'])}): a gate on {suites_csv} alone would cost US${scoped_cost:.2f} (-{scoped_pct:.1f}%), but bench/tools/bench-pr.sh has no suite scoping (scoped_gate is not wired to it).",
+            "Task-level selection under the same fail-closed gate is the opt-in BENCH_PR_ADAPTIVE=1 (ADR-0040).",
         ]
         if "mcp" in diff["scopes"]:
             followup = _recommend_sota(
@@ -526,19 +529,19 @@ def recommend(
             "n_official": None,
             "k": 1,
             "arms": [],
-            "est_cost_usd": est_cost,
+            "est_cost_usd": full_pr_cost,
             "cold_cost_usd": full_pr_cost,
-            "saved_usd": saved_usd,
-            "saved_pct": saved_pct,
-            "projected_warm_cost_usd": est_cost,
-            "projected_warm_saved_pct": saved_pct,
-            "budget_cap_usd": budget_cap,
-            "reason": f"Isolated functional change ({','.join(diff['scopes'])}): run scoped bench-pr on {suites_csv} only.",
+            "saved_usd": 0.0,
+            "saved_pct": 0.0,
+            "projected_warm_cost_usd": full_pr_cost,
+            "projected_warm_saved_pct": 0.0,
+            "budget_cap_usd": round(max(10.0, full_pr_cost * 1.5 + 2.0), 0),
+            "reason": f"Isolated functional change ({','.join(diff['scopes'])}): impacted suites {suites_csv}; bench-pr still runs the full pr tier (fail-closed).",
             "prep_commands": [
                 "python3 bench/run.py sota scope --base main --head HEAD",
                 f"python3 bench/run.py run --arm nycode --tier pr --suites {suites_csv} --model {model} --budget-usd {budget_cap:.0f} --dry-run",
             ],
-            "run_command": "BENCH_PR_SCOPED=1 bench/tools/bench-pr.sh --pr <PR>",
+            "run_command": "bench/tools/bench-pr.sh --pr <PR>",
             "post_commands": [],
             "notes": notes,
             "diff_scope": diff,
