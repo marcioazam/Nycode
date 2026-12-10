@@ -335,6 +335,43 @@ Rodada 1, `gate-runner` (gemini-4-neon) no head `4b6d714d5` (árvore limpa; scra
   `.gitignore:8` e `:42`), que o script percorre e a baseline da tarefa 1 (antes de qualquer build) não tinha. A
   rodada 2 mede um `git archive HEAD` (só arquivos rastreados), o mesmo estado da baseline.
 
+Rodada 2, script `/tmp/obs-gate.sh` da sessão principal em segundo plano (`run start`), no head `574800440` (árvore
+limpa antes e depois, HEAD igual no fim; scratch `/var/tmp/obs-gate2.0uGiyH`), 02:51 a 03:10 (−03):
+
+| Check | Exit | s | Resultado |
+|:-|:-|:-|:-|
+| `npm run build` | 0 | 10 | |
+| `npm run check` | 0 | 43 | nenhum arquivo reescrito |
+| `./test.sh` | 1 | 664 | 1 falha no coding-agent (14.529 passam, 56 pulados); os outros pacotes passam |
+| `npm run test:mcp-conformance` | 0 | 149 | |
+| `scripts/ci/local.sh` (`BASE_SHA` = BASE) | 1 | 230 | ci-static: só `markdownlint (changed)` falha; pytest 1.189 passam; ci-security ok (104 s); instruction-budget ok |
+| cobertura TS do diff (`/tmp/obs-tscov.sh`) | 1 | 41 | as 3 rodadas de cobertura passam; o `diff-cover` não rodou |
+| `structure.py` no `git archive HEAD` | 1 | 1 | esperado: a baseline já tem 13 achados |
+| comparação com a baseline | 0 | 0 | `baseline 13 findings, current 13; new 0, gone 0` |
+| `bench/run.py affects` | 0 | 0 | `functional` (só relato) |
+| `check:released-changelogs` | 0 | 0 | `Released changelog sections match v2.1.0.` |
+
+- `./test.sh`: `tool-renderer-examples.test.ts` ("keeps the system prompt unchanged for the 'built-in tool renderer'
+  example") estourou o limite de 60 s. O teste não carrega extensão alterada (`noExtensions: true`: o loader só usa
+  `cliEnabledExtensions`, `core/resources/resource-loader.ts:280`); cria duas sessões e carrega o exemplo com jiti a
+  frio, e o próprio teste registra a sensibilidade a carga (o limite subiu de 30 para 60 s no gate de 2026-12-06).
+  Isolado no mesmo head: 3/3 passam, testes em 41,7 s (cache frio), 6,1 s e 5,9 s, com load average 32. Na rodada o
+  load average de 15 min estava em 23 e o swap com 25 GB em uso (várias sessões nycode abertas). Instável por carga,
+  anterior a esta mudança e fora do escopo: relatado, teste sem mudança. O `node --test` do coding-agent de novo não
+  rodou (vem depois do `&&` do vitest).
+- `markdownlint (changed)`: 153 erros, todos neste registro: 141 MD010 (tabs da cópia do `gen.mjs`) e 12 MD034 (URLs
+  nuas em Fontes). Corrigido com indentação de 2 espaços e URLs entre `<>`; o `markdownlint-cli2` v0.24.1 com a config
+  do repositório sai 0 nos 11 `.md` alterados.
+- Cobertura TS: o script procurava o `diff-cover` no `HOME` que ele mesmo trocara (`env -i HOME=…`), exit 127. Rodado
+  de novo sobre os 3 relatórios cobertura do mesmo head (`--compare-branch` BASE, `--fail-under 80`): exit 0, 484
+  linhas, 12 sem cobertura, 97%. Menores: `trace-seams.ts` 85,7% (linha 30) e `otlp-export.ts` 92,6% (157-161, 163-166,
+  393 e 420); os outros 14 arquivos a 100%. Os 7 arquivos alterados fora dessa lista estão nos relatórios, mas nenhuma
+  linha adicionada deles é executável no cobertura: tipos, comentários e continuações de expressão (o `env` em
+  `run/index.ts` e o regex de `redact-secrets.ts`, cobertos pelos testes de R1 e R2b); `child-env.ts` só remove
+  linhas. `packages/ai/src/index.ts` (só reexportações) não entrou na rodada de cobertura.
+- O `run-static.sh` do `local.sh` mede só Python (`No lines with coverage information in this diff`); a cobertura do
+  TypeScript desta mudança vem da medição acima.
+
 ## Scorecard
 
 Depois da transformação; "verificado" depende das tarefas 15 a 17 (revisão, E2E e gate), registradas em Resultados.
@@ -356,7 +393,8 @@ Depois da transformação; "verificado" depende das tarefas 15 a 17 (revisão, E
   fora do escopo (12 em `apps/` e `bench/suites`, mais o `highlight.min.js` vendorizado). A tarefa 17 compara contra
   essa lista: nada novo pode aparecer.
 - Workers indisponíveis: às 03:00Z o Antigravity recusou todo modelo gemini (neon, hydrogen e carbon, inclusive
-  effort medium) até 04:03Z, e o dono veta Claude como subagente. A sessão principal implementou as tarefas da fase 1
+  effort medium) até 04:03Z, e o plano aprovado fixou os workers no gemini (neon, ou hydrogen sem cota). A sessão
+  principal implementou as tarefas da fase 1
   em série, nos mesmos arquivos e na mesma ordem das lanes.
 - O LSP não sobe no worktree (TypeScript 7.0.2 não traz `tsserver.js`). O substituto do `lsp_diagnostics` é
   `node_modules/.bin/tsc --noEmit` (sem emitir nada, ~9 s), depois de copiar `packages/ai/src/providers/data` (gerado e
@@ -383,6 +421,21 @@ Depois da transformação; "verificado" depende das tarefas 15 a 17 (revisão, E
   stdin quando ele é um pipe e esperava o fim dele; o script passou a iniciar o CLI com o stdin fechado. A segunda
   achou um erro do próprio script na rodada (f): o turno e o fim do prompt mandam lotes separados, então o primeiro e o
   segundo POST de `/v1/traces` eram lotes diferentes; a checagem passou a procurar o lote recusado de novo.
+
+## Desvios do plano
+
+- Fase 1 (tarefas 2 a 14): a sessão principal implementou em série, sem as 3 lanes de workers (Surpresas).
+- Tarefa 15: as correções da revisão foram feitas pela sessão principal, não por swarm-worker: mexiam em sequência nos
+  mesmos arquivos (`otlp-export.ts`, `trace-context.ts`, `commands.ts`).
+- Tarefa 16: o E2E foi escrito e rodado pela sessão principal (scripts em `/tmp/obs-e2e`), não por swarm-worker
+  (Surpresas); o container saiu com `docker run --rm` e `docker stop` em vez de `docker rm -f` (mesmo efeito, sem
+  remoção forçada).
+- Tarefa 17: o worktree de BASE ficou em `/var/tmp/obs-base`, não em `/tmp/obs-base`: o `/tmp` é tmpfs com ~5 GB livres,
+  pouco para `npm ci` e build.
+- Tarefa 17: as rodadas 2 e 3 do gate rodaram num script da sessão principal em segundo plano, não no gate-runner (o
+  `bash` dele corta em 600 s e o `local.sh` vai até 900 s); o `structure.py` mede um `git archive HEAD`, não o
+  worktree (saída de build ignorada pelo git); a cobertura TS vem do vitest v8 com `diff-cover`, porque o
+  `run-static.sh` mede só Python.
 
 ## Goldens do protobuf (tarefa 3)
 
@@ -424,12 +477,12 @@ mkdirSync(outDir, { recursive: true });
 const root = new protobuf.Root();
 root.resolvePath = (_origin, target) => path.join(protoDir, target);
 root.loadSync(
-	[
-		"opentelemetry/proto/trace/v1/trace.proto",
-		"opentelemetry/proto/metrics/v1/metrics.proto",
-		"opentelemetry/proto/logs/v1/logs.proto",
-	],
-	{ keepCase: false },
+  [
+    "opentelemetry/proto/trace/v1/trace.proto",
+    "opentelemetry/proto/metrics/v1/metrics.proto",
+    "opentelemetry/proto/logs/v1/logs.proto",
+  ],
+  { keepCase: false },
 );
 root.resolveAll();
 if (!protobuf.util.Long) throw new Error("protobufjs has no Long support: 64-bit values would lose precision");
@@ -439,162 +492,162 @@ const scope = { name: "nycode.diagnostics", version: "2.1.0" };
 const T0 = 1_700_000_000_000;
 
 const traces = toOtlpTraces(
-	[
-		{
-			traceId: "0123456789abcdef0123456789abcdef",
-			spanId: "0123456789abcdef",
-			parentSpanId: "fedcba9876543210",
-			name: "chat anthropic/claude",
-			kind: 3,
-			startTimeMs: T0 + 0.25,
-			endTimeMs: T0 + 1500,
-			attributes: {
-				"gen_ai.usage.input_tokens": 120,
-				"nycode.negative": -5,
-				"nycode.zero": 0,
-				"nycode.false": false,
-				"nycode.true": true,
-				"nycode.empty": "",
-				"nycode.cost_usd": 0.0125,
-				"nycode.tags": ["a", 2, true],
-			},
-			events: [{ name: "chunk", timeMs: T0 + 500, attributes: { bytes: 42 } }],
-			status: { code: 2, message: "boom" },
-		},
-		{
-			traceId: "0123456789ABCDEF0123456789abcdef",
-			spanId: "00000000000000ff",
-			name: "ação ✓",
-			startTimeMs: T0 + 2000,
-			endTimeMs: T0 + 2001,
-		},
-	],
-	resource,
-	scope,
+  [
+    {
+      traceId: "0123456789abcdef0123456789abcdef",
+      spanId: "0123456789abcdef",
+      parentSpanId: "fedcba9876543210",
+      name: "chat anthropic/claude",
+      kind: 3,
+      startTimeMs: T0 + 0.25,
+      endTimeMs: T0 + 1500,
+      attributes: {
+        "gen_ai.usage.input_tokens": 120,
+        "nycode.negative": -5,
+        "nycode.zero": 0,
+        "nycode.false": false,
+        "nycode.true": true,
+        "nycode.empty": "",
+        "nycode.cost_usd": 0.0125,
+        "nycode.tags": ["a", 2, true],
+      },
+      events: [{ name: "chunk", timeMs: T0 + 500, attributes: { bytes: 42 } }],
+      status: { code: 2, message: "boom" },
+    },
+    {
+      traceId: "0123456789ABCDEF0123456789abcdef",
+      spanId: "00000000000000ff",
+      name: "ação ✓",
+      startTimeMs: T0 + 2000,
+      endTimeMs: T0 + 2001,
+    },
+  ],
+  resource,
+  scope,
 );
 
 const metrics = toOtlpMetrics(
-	[
-		{
-			intervalMs: T0,
-			startTimeMs: T0,
-			endTimeMs: T0 + 5000,
-			name: "nycode.token.usage",
-			kind: "counter",
-			unit: "{token}",
-			description: "Tokens used",
-			attributes: { "token.type": "input" },
-			count: 2,
-			sum: 350,
-			min: 100,
-			max: 250,
-		},
-		{
-			intervalMs: T0,
-			name: "nycode.cost.usage",
-			kind: "counter",
-			unit: "USD",
-			attributes: {},
-			count: 1,
-			sum: 0.0045,
-			min: 0.0045,
-			max: 0.0045,
-		},
-		{ intervalMs: T0, name: "nycode.active", kind: "upDownCounter", attributes: {}, count: 1, sum: -1, min: -1, max: -1 },
-		{ intervalMs: T0, name: "nycode.zero", kind: "upDownCounter", attributes: {}, count: 1, sum: 0, min: 0, max: 0 },
-		{
-			intervalMs: T0,
-			endTimeMs: T0 + 5000,
-			name: "nycode.tool.duration",
-			kind: "histogram",
-			unit: "s",
-			attributes: { "tool.name": "bash" },
-			count: 3,
-			sum: 0.45,
-			min: 0.02,
-			max: 0.3,
-			boundaries: [0.01, 0.05, 0.2],
-			bucketCounts: [0, 1, 1, 1],
-		},
-		{ intervalMs: T0, name: "nycode.empty", kind: "histogram", attributes: {}, count: 0, sum: 0, min: Number.NaN, max: Number.NaN },
-	],
-	resource,
-	scope,
-	{ temporality: "cumulative" },
+  [
+    {
+      intervalMs: T0,
+      startTimeMs: T0,
+      endTimeMs: T0 + 5000,
+      name: "nycode.token.usage",
+      kind: "counter",
+      unit: "{token}",
+      description: "Tokens used",
+      attributes: { "token.type": "input" },
+      count: 2,
+      sum: 350,
+      min: 100,
+      max: 250,
+    },
+    {
+      intervalMs: T0,
+      name: "nycode.cost.usage",
+      kind: "counter",
+      unit: "USD",
+      attributes: {},
+      count: 1,
+      sum: 0.0045,
+      min: 0.0045,
+      max: 0.0045,
+    },
+    { intervalMs: T0, name: "nycode.active", kind: "upDownCounter", attributes: {}, count: 1, sum: -1, min: -1, max: -1 },
+    { intervalMs: T0, name: "nycode.zero", kind: "upDownCounter", attributes: {}, count: 1, sum: 0, min: 0, max: 0 },
+    {
+      intervalMs: T0,
+      endTimeMs: T0 + 5000,
+      name: "nycode.tool.duration",
+      kind: "histogram",
+      unit: "s",
+      attributes: { "tool.name": "bash" },
+      count: 3,
+      sum: 0.45,
+      min: 0.02,
+      max: 0.3,
+      boundaries: [0.01, 0.05, 0.2],
+      bucketCounts: [0, 1, 1, 1],
+    },
+    { intervalMs: T0, name: "nycode.empty", kind: "histogram", attributes: {}, count: 0, sum: 0, min: Number.NaN, max: Number.NaN },
+  ],
+  resource,
+  scope,
+  { temporality: "cumulative" },
 );
 
 const logs = toOtlpLogs(
-	[
-		{
-			timeMs: T0,
-			severityNumber: 9,
-			severityText: "INFO",
-			eventName: "nycode.api_request",
-			body: "api_request",
-			attributes: { provider: "anthropic", cost_usd: 0.01 },
-			traceId: "0123456789abcdef0123456789abcdef",
-			spanId: "0123456789abcdef",
-		},
-		{ timeMs: T0 + 1, observedTimeMs: T0 + 2, body: "" },
-	],
-	resource,
-	scope,
+  [
+    {
+      timeMs: T0,
+      severityNumber: 9,
+      severityText: "INFO",
+      eventName: "nycode.api_request",
+      body: "api_request",
+      attributes: { provider: "anthropic", cost_usd: 0.01 },
+      traceId: "0123456789abcdef0123456789abcdef",
+      spanId: "0123456789abcdef",
+    },
+    { timeMs: T0 + 1, observedTimeMs: T0 + 2, body: "" },
+  ],
+  resource,
+  scope,
 );
 
 function isDefault(field, value) {
-	if (typeof value === "boolean") return value === false;
-	if (typeof value === "number") return value === 0;
-	if (typeof value === "string") {
-		if (field.type === "string") return value === "";
-		if (field.type === "bytes") return value.length === 0;
-		return BigInt(value) === 0n; // 64-bit integers are decimal strings in OTLP/JSON
-	}
-	return false;
+  if (typeof value === "boolean") return value === false;
+  if (typeof value === "number") return value === 0;
+  if (typeof value === "string") {
+    if (field.type === "string") return value === "";
+    if (field.type === "bytes") return value.length === 0;
+    return BigInt(value) === 0n; // 64-bit integers are decimal strings in OTLP/JSON
+  }
+  return false;
 }
 
 function hexToBytes(hex) {
-	if (!/^(?:[0-9a-fA-F]{2})*$/.test(hex)) throw new Error(`not hex: ${hex}`);
-	return Buffer.from(hex, "hex");
+  if (!/^(?:[0-9a-fA-F]{2})*$/.test(hex)) throw new Error(`not hex: ${hex}`);
+  return Buffer.from(hex, "hex");
 }
 
 /** A protobufjs-ready copy of OTLP/JSON `value` for message `type`. */
 function prepare(type, value) {
-	const out = {};
-	for (const [key, raw] of Object.entries(value)) {
-		const field = type.fields[key];
-		if (!field) throw new Error(`${type.fullName} has no field ${key}`);
-		const convert = (item) => {
-			if (field.resolvedType instanceof protobuf.Type) return prepare(field.resolvedType, item);
-			if (field.type === "bytes") return hexToBytes(item);
-			return item;
-		};
-		if (field.repeated) {
-			out[key] = raw.map(convert);
-			continue;
-		}
-		const isMessage = field.resolvedType instanceof protobuf.Type;
-		if (!isMessage && !field.partOf && isDefault(field, raw)) continue;
-		out[key] = convert(raw);
-	}
-	return out;
+  const out = {};
+  for (const [key, raw] of Object.entries(value)) {
+    const field = type.fields[key];
+    if (!field) throw new Error(`${type.fullName} has no field ${key}`);
+    const convert = (item) => {
+      if (field.resolvedType instanceof protobuf.Type) return prepare(field.resolvedType, item);
+      if (field.type === "bytes") return hexToBytes(item);
+      return item;
+    };
+    if (field.repeated) {
+      out[key] = raw.map(convert);
+      continue;
+    }
+    const isMessage = field.resolvedType instanceof protobuf.Type;
+    if (!isMessage && !field.partOf && isDefault(field, raw)) continue;
+    out[key] = convert(raw);
+  }
+  return out;
 }
 
 const report = [];
 for (const [name, typeName, data] of [
-	["traces", "opentelemetry.proto.trace.v1.TracesData", traces],
-	["metrics", "opentelemetry.proto.metrics.v1.MetricsData", metrics],
-	["logs", "opentelemetry.proto.logs.v1.LogsData", logs],
+  ["traces", "opentelemetry.proto.trace.v1.TracesData", traces],
+  ["metrics", "opentelemetry.proto.metrics.v1.MetricsData", metrics],
+  ["logs", "opentelemetry.proto.logs.v1.LogsData", logs],
 ]) {
-	const type = root.lookupType(typeName);
-	const message = type.fromObject(prepare(type, data));
-	const bin = type.encode(message).finish();
-	// Round trip: every 64-bit value must survive exactly (no float conversion on the way in).
-	const back = type.toObject(type.decode(bin), { longs: String, bytes: String, defaults: false });
-	const expectNs = name === "traces" ? back.resourceSpans[0].scopeSpans[0].spans[0].startTimeUnixNano : undefined;
-	if (expectNs !== undefined && expectNs !== "1700000000000250000") throw new Error(`lost precision: ${expectNs}`);
-	writeFileSync(path.join(outDir, `${name}.json`), `${JSON.stringify(data, null, "\t")}\n`);
-	writeFileSync(path.join(outDir, `${name}.bin`), bin);
-	report.push(`${name}.bin ${bin.length} bytes sha256 ${createHash("sha256").update(bin).digest("hex")}`);
+  const type = root.lookupType(typeName);
+  const message = type.fromObject(prepare(type, data));
+  const bin = type.encode(message).finish();
+  // Round trip: every 64-bit value must survive exactly (no float conversion on the way in).
+  const back = type.toObject(type.decode(bin), { longs: String, bytes: String, defaults: false });
+  const expectNs = name === "traces" ? back.resourceSpans[0].scopeSpans[0].spans[0].startTimeUnixNano : undefined;
+  if (expectNs !== undefined && expectNs !== "1700000000000250000") throw new Error(`lost precision: ${expectNs}`);
+  writeFileSync(path.join(outDir, `${name}.json`), `${JSON.stringify(data, null, "\t")}\n`);
+  writeFileSync(path.join(outDir, `${name}.bin`), bin);
+  report.push(`${name}.bin ${bin.length} bytes sha256 ${createHash("sha256").update(bin).digest("hex")}`);
 }
 const version = (pkg) => JSON.parse(readFileSync(`/tmp/otlp-golden/node_modules/${pkg}/package.json`, "utf8")).version;
 console.log(`protobufjs ${version("protobufjs")}, long ${version("long")}, node ${process.version}`);
@@ -608,19 +661,19 @@ void Long;
 
 Acessadas em 2026-12-10.
 
-- Claude Code, monitoring usage: https://code.claude.com/docs/en/monitoring-usage (L231 `TRACEPARENT` do span da tool
+- Claude Code, monitoring usage: <https://code.claude.com/docs/en/monitoring-usage> (L231 `TRACEPARENT` do span da tool
   no bash; L237 `-p` lê a entrada e o interativo a ignora; L245 raiz por prompt; L306 e L315 tentativas de retry).
-- OTLP Exporter spec (Stable): https://opentelemetry.io/docs/specs/otel/protocol/exporter/ (L284 opções, L335-L338
+- OTLP Exporter spec (Stable): <https://opentelemetry.io/docs/specs/otel/protocol/exporter/> (L284 opções, L335-L338
   timeout de 10 s, L425-L427 protocolo padrão, L435-L437 retry, L452-L466 User-Agent).
-- OTLP 1.12.0: https://opentelemetry.io/docs/specs/otlp/ (status repetíveis, `Retry-After`, porta 4318).
-- OTLP metrics exporter: https://opentelemetry.io/docs/specs/otel/metrics/sdk_exporters/otlp/ (temporalidade, padrão
+- OTLP 1.12.0: <https://opentelemetry.io/docs/specs/otlp/> (status repetíveis, `Retry-After`, porta 4318).
+- OTLP metrics exporter: <https://opentelemetry.io/docs/specs/otel/metrics/sdk_exporters/otlp/> (temporalidade, padrão
   cumulativo).
-- Logs Data Model (Stable): https://opentelemetry.io/docs/specs/otel/logs/data-model/ (campo `EventName`).
-- Semconv de métricas: https://opentelemetry.io/docs/specs/semconv/general/metrics/ (unidades Stable: durações em `s`).
-- Env carriers: https://opentelemetry.io/docs/specs/otel/context/env-carriers/ (não normativo: injetar por filho).
-- W3C Trace Context (Recommendation 2021-11-23): https://www.w3.org/TR/trace-context/
-- MCP 2026-07-28, basic: https://modelcontextprotocol.io/specification/2026-07-28/basic (`_meta.traceparent`,
+- Logs Data Model (Stable): <https://opentelemetry.io/docs/specs/otel/logs/data-model/> (campo `EventName`).
+- Semconv de métricas: <https://opentelemetry.io/docs/specs/semconv/general/metrics/> (unidades Stable: durações em `s`).
+- Env carriers: <https://opentelemetry.io/docs/specs/otel/context/env-carriers/> (não normativo: injetar por filho).
+- W3C Trace Context (Recommendation 2021-11-23): <https://www.w3.org/TR/trace-context/>
+- MCP 2026-07-28, basic: <https://modelcontextprotocol.io/specification/2026-07-28/basic> (`_meta.traceparent`,
   SEP-414).
-- Semconv GenAI v0.1.0: https://github.com/open-telemetry/semantic-conventions-genai (tudo em Development).
-- Grafana Tempo, configuração: https://grafana.com/docs/tempo/latest/configuration/ (`max_bytes_per_trace` 5 MB).
-- Codex, config avançada: https://developers.openai.com/codex/config-advanced (OTel desligado por padrão).
+- Semconv GenAI v0.1.0: <https://github.com/open-telemetry/semantic-conventions-genai> (tudo em Development).
+- Grafana Tempo, configuração: <https://grafana.com/docs/tempo/latest/configuration/> (`max_bytes_per_trace` 5 MB).
+- Codex, config avançada: <https://developers.openai.com/codex/config-advanced> (OTel desligado por padrão).
