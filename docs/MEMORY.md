@@ -66,8 +66,14 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-12-01 bench: os trechos do `README.md` entre `<!-- bench:base -->` e `<!-- bench:rounds -->` (e os
   fechamentos `<!-- /bench:... -->`) são gerados a partir de `docs/bench`; edição à mão falha o `ci-static`
   (`python3 -m bench.cli publish --check`). Regravar com `publish --render`. Evidência: `bench/publish/readme.py`.
-- 2026-11-26 ci: `scripts/ci/instruction_budget.py` só mede `packages/coding-agent/resources/{instructions,rules,skills,agents}`
-  (de skills e agents, só `name` e `description`); o harness do repositório não conta. Evidência: o próprio script.
+- 2026-12-10 ci: `scripts/ci/instruction_budget.py` mede dois grupos, cada um com o seu teto: `product`
+  (`packages/coding-agent/resources/{instructions,rules,skills,agents}`; de skills e agents, só `name` e `description`)
+  e `repo` (o `AGENTS.md` inteiro e `name` e `description` das skills e agents de `.nycode/`). Encolher um grupo não
+  libera o crescimento do outro. Evidência: `group_totals` e `ceilings` no próprio script (ADR-0043).
+- 2026-12-10 rules: uma rule de `.nycode/rules/` nunca é anexada pelo Nycode, que procura só `.claude/rules/`, e o
+  repositório não tem `.claude/` (ADR-0021). Ela só chega ao modelo pelo link no `AGENTS.md`, que
+  `scripts/harness/repo/test_harness_pointers.py` exige. Evidência:
+  `packages/coding-agent/src/extensions/claude-rules/index.ts:381`.
 - 2026-11-26 changelog: seções lançadas linkam issues e PRs do repositório upstream; entradas novas do Nycode linkam
   `marcioazam/Nycode`. Evidência: `rg -o "github.com/[^/]+/[^/]+/(issues|pull)" packages/*/CHANGELOG.md`.
 - 2026-12-01 bench: o Nycode não lê `ANTHROPIC_BASE_URL` do ambiente (a variável está só na lista de negação de

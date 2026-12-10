@@ -29,12 +29,11 @@ python3 bench/run.py sota recommend --goal speed            # startup latency co
 |---|---|---|---|
 | Non-functional diff (docs, tests, `bench/`, CI) | `python3 bench/run.py affects --base main --head HEAD` | Required `bench-pr` non-functional status | US$ 0 |
 | Startup latency / CLI overhead check | `python3 bench/contract/speed.py --arms nycode,pi-vanilla --reps 7` | Contract latency check | US$ 0 |
-| PR with isolated change (`plan`, `multi`, `security`, `mcp`, `todo`) | `BENCH_PR_SCOPED=1 bench/tools/bench-pr.sh --pr <N>` | Required PR gate on impacted suites only | ~US$ 1.20–2.88 (-57% to -82% vs full PR) |
-| PR touching core runtime or unscoped functional paths | `bench/tools/bench-pr.sh --pr <N>` | Fail-closed required full PR gate (`s1,s4,s5,s2`) | ~US$ 6.72 (candidate `nycode` only) |
+| Functional PR (`affects` says functional) | `bench/tools/bench-pr.sh --pr <N>` | Fail-closed required full PR gate (`s1,s4,s5,s2`) | ~US$ 6.72 (candidate `nycode` only) |
 | Fast iteration funnel (Stage 1 screen before certification) | `sota_tb21`, `n=45`, `k=1` (`--goal fast`) | 100% power on >=20% cost savings; Stage 2 reuses 100% via cache | ~US$ 12.60 warm (`nycode` only); ~20 min |
 | Fast cost/token savings screen (full task census) | `sota_tb21`, `n=N`, `k=1` (wave 1) | 99–100% power on >=15–20% cost savings | ~US$ 25 warm (`nycode` only); ~US$ 75 cold (3 arms) |
 | Full official SOTA accuracy + economy (adaptive Wave 2) | `sota_tb21`, `n=N`, `k=2` (<=15-task Wave 2 micro-batches; optional `--wave2-n 45`) | Individual IC90 <= +-4 pp (>90% certainty, calibrated Student-t + Laplace on partial Wave 2) + paired >90% accuracy/economy | ~US$ 33–50 warm (`nycode` only, -16% to -33% via adaptive stop); ~US$ 100–150 cold (3 arms) |
-| Multi-language non-saturated SWE evaluation | `sota_swe_pro`, `n=50` stratified, `k=1` | Stratified repo/language weights ($W_g = N_g / N$) | ~US$ 60 warm (`nycode` only); ~US$ 180 cold (3 arms) |
+| Multi-language non-saturated SWE evaluation | `sota_swe_pro`, `n=50` stratified, `k=1`; its Harbor dataset is SWE-bench Pro v1, retracted with ~30% broken tasks (`bench/suites.toml`, s3) | Stratified repo/language weights ($W_g = N_g / N$) | ~US$ 60 warm (`nycode` only); ~US$ 180 cold (3 arms) |
 | MCP / `codemode` feature evaluation | `sota_mcp` (`domainbench-24`, `n=24`, `k=2`) | Official MCP tool accuracy and token economy | ~US$ 22 warm (`nycode` only); ~US$ 65 cold (3 arms) |
 
 ## Mandatory zero-cost workflow before spending tokens
@@ -59,5 +58,5 @@ Never jump straight to a paid `sota run`. Run these US$ 0 steps in order and wai
 - Reference Vault (`$BENCH_SOTA_REF_STORE`, default `~/.local/state/bench/sota-refs`): `cc-vanilla` and `pi-vanilla` are stored permanently per `(suite, dataset_digest, model, effort, task_id, rep)` and reused at US$ 0 on all subsequent rounds. Never pass `--force-rerun-ref` unless the user explicitly requests it.
 - `nycode` build cache (`$BENCH_RESULT_CACHE`): unchanged `nycode` builds reuse valid cached trials at US$ 0; do not disable unless explicitly requested (`--no-nycode-cache`).
 - Early stop & partial Wave 2: Wave 2 runs in pre-registered `<=15`-task micro-batches (`wave2_order` frozen before Wave 1, zero selection bias) and stops early via calibrated Student-$t$ mixed variance + Lan-DeMets OBF + betting e-values once every arm hits `<= +-4 pp` (`-16%` to `-33%` tokens automatically, or use `--wave2-n 45` to cap Wave 2 upfront).
-- Never bypass `bench-pr` on PRs targeting `main`. Use `BENCH_PR_SCOPED=1` for economy on isolated diffs; core changes automatically fail closed to all PR suites.
-- Reference docs: `docs/ADR.md` (`ADR-0007`) and `docs/bench/RUNBOOK.md`.
+- Never bypass `bench-pr` on PRs targeting `main`. The scope recommender (`bench/classify/scope.py`) prints `BENCH_PR_SCOPED=1 bench/tools/bench-pr.sh` for isolated diffs, but `bench-pr.sh` does not read that variable yet: every functional PR runs the full PR gate.
+- Reference docs: `docs/ADR.md` (ADR-0011, ADR-0012, ADR-0040) and `docs/bench/RUNBOOK.md`.

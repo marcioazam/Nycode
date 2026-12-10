@@ -97,6 +97,10 @@ Estado atual: o `main` do upstream está 8 commits e 22 arquivos à frente do co
 O ramo `upstream/main` do `origin` e o ref local `refs/remotes/upstream/main` (do remoto `upstream`) são refs
 diferentes. Para evitar ambiguidade, os comandos usam `origin/upstream/main` e `refs/remotes/upstream/main`.
 
+Em 2026-12-10 o espelho não existe no `origin` (`git ls-remote origin 'refs/heads/upstream/*'` vazio). O passo 3 da
+seção 6 o recria, porque o push de um ramo que não existe só o cria. O job `merge-policy` não depende dele: busca o
+upstream direto do GitHub (`.github/workflows/merge-policy.yml`).
+
 ### 2.2 Por que squash quebra o ancestral comum
 
 A fusão de duas linhas usa o ancestral comum mais recente (merge base) como referência de três vias. Um PR com squash
@@ -208,9 +212,9 @@ Justificativas que a tabela não comporta:
 
 ### 4.2 Como reduzir cada costura
 
-Regras gerais, aplicadas a todas as 14 (proposta; o verificador `scripts/ci/seams/check-seams.sh` e a lista
-`scripts/fork/seams.txt` existem desde C-F6-17; o verificador mora em `scripts/ci/seams/` porque `scripts/ci/` já tem 7
-arquivos de código, o limite de `structure_changed.py`):
+Regras gerais, aplicadas a todas as costuras (14 na proposta, 25 em 2026-12-10; o verificador
+`scripts/ci/seams/check-seams.sh` e a lista `scripts/fork/seams.txt` existem desde C-F6-17; o verificador mora em
+`scripts/ci/seams/` porque `scripts/ci/` já tem 7 arquivos de código, o limite de `structure_changed.py`):
 
 1. **Marcador.** O ponto editado leva o comentário `// nycode: K<n> <motivo em uma linha>`. Em JSON (K13), que não
    aceita comentário, o marcador vai para o teste e para `seams.txt`.
@@ -364,8 +368,9 @@ isso a opção (ii) usa um **commit imagem** `R`:
 
 Efeitos: (a) a fusão `main <- R` usa `R_prev` como merge base (já está em `main`), então o diff é
 `P(U_prev) -> P(U)`, que é o delta do upstream já renomeado; (b) `U` passa a ser ancestral de `main`, e
-`git rev-list main..origin/upstream/main` diz o que falta sincronizar; (c) o segundo pai do merge commit de `main` é
-`R`, não `U`.
+`git rev-list main..origin/upstream/main` diz o que falta sincronizar (só quando o PR entra pelo método merge; a
+sincronização de 2026-12-03 entrou por squash, ver a nota da métrica 9.4); (c) o segundo pai do merge commit de
+`main` é `R`, não `U`.
 
 #### Especificação ajustada do job `merge-policy`
 
@@ -423,7 +428,8 @@ git config merge.conflictstyle zdiff3
 git fetch upstream --tags --prune
 U=$(git rev-parse refs/remotes/upstream/main)   # ou: git rev-list -n1 v1.7.0
 S=${U:0:12}
-git log --oneline "origin/main..$U" | wc -l      # tamanho do atraso: commits pendentes (anotar)
+PREV_U=$(head -1 "$(ls docs/fork/syncs/2*.md | tail -1)" | grep -oE '[0-9a-f]{12,40}')   # U da última sincronização
+git log --oneline "$PREV_U..$U" | wc -l          # tamanho do atraso: commits pendentes (anotar; métrica 9.4)
 
 # 3. Avançar o espelho no origin (fast-forward; falha se não for)
 git push origin "$U:refs/heads/upstream/main"
@@ -447,11 +453,13 @@ Ordem de resolução quando há conflito (regra de cada arquivo, nesta ordem):
    `npm install --package-lock-only --ignore-scripts` e `node scripts/package-artifacts/generate-coding-agent-install-lock.mjs`.
    O hook de pre-commit bloqueia lockfile sem `NYCODE_ALLOW_LOCKFILE_CHANGE=1` (documento: `AGENTS.md` do fork).
 2. **`packages/ai/src/models.generated.ts`**: nunca editar à mão (`AGENTS.md`). Aceitar o lado do upstream e
-   regenerar com `npm run generate:models` (`package.json:29`, `packages/ai/package.json:72`); a fonte é
+   regenerar com `npm run generate:models` (chama o `generate-models` de `packages/ai`); a fonte é
    `packages/ai/catalog/`.
 3. **`CHANGELOG.md` de qualquer pacote**: o renome os pula, então a imagem os traz iguais aos do upstream. Aceitar o
    texto do upstream como vem; reaplicar abaixo de `## [Unreleased]` as entradas do Nycode (D-19). Seções de versões
-   lançadas são imutáveis.
+   lançadas são imutáveis. Desde que o Nycode tem versões lançadas (`2.0.x`), elas ficam entre o `[Unreleased]` e as
+   seções do upstream, conferindo que nenhuma linha foi inventada nem perdida (sincronização de 2026-12-03,
+   `docs/fork/syncs/2026-12-03-b31a891949ca.md`).
 4. **Costuras K1..K25**: resolver mantendo a linha com o marcador `// nycode: K<n>`; conferir com
    `scripts/ci/seams/check-seams.sh` e o teste da costura (seção 4.2).
 5. **Arquivos do fork que não vêm do upstream** (`NOTICE`, `docs/fork/2026-11-20-fork-do-pi.md`): manter o nosso. A
@@ -459,18 +467,19 @@ Ordem de resolução quando há conflito (regra de cada arquivo, nesta ordem):
    apagados no lado do upstream e dá conflito modify/delete (medido no ensaio de 2026-11-21). Só a primeira fusão:
    depois `R_prev` é uma imagem, que não os tem, e o conflito some. Resolver com `git checkout --ours -- <arquivo>` e
    `git add`.
-6. **Todo o resto**: aceitar o upstream, salvo se o arquivo for da lista de base de estrutura (seção 7).
+6. **Todo o resto**: aceitar o upstream. Arquivo do upstream que o Nycode dividiu (ADR-0035): aplicar os hunks do
+   upstream nos módulos divididos.
 
 Depois da resolução:
 
 ```bash
-git add -A
+git add -- <arquivos resolvidos>                         # por nome; nunca git add -A (AGENTS.md)
 NYCODE_ALLOW_LOCKFILE_CHANGE=1 git commit --no-edit      # git rerere grava a resolução
 npm ci --ignore-scripts
 npm run check                                            # saída completa, sem avisos
 ./test.sh                                                # nunca `npm test` nem vitest completo (AGENTS.md)
-bench run --arm nycode --tier smoke                      # só depois de F3; antes disso, pular e registrar
-git diff --stat "upstream-renamed/$S"..HEAD -- . ':!resources' ':!import' ':!bench' | tail -1   # métrica 9.3
+# bench: a sincronização muda o produto; o bench-pr roda uma rodada depois de aberto o PR (AGENTS.md)
+git diff --stat "upstream-renamed/$S"..HEAD -- . ':!packages/coding-agent/resources' ':!bench' ':!scripts/fork' ':!docs' | tail -1   # métrica 9.3
 ```
 
 Abertura e fusão do PR (via `git-delivery`, com a autorização do dono):
@@ -491,8 +500,8 @@ seção 1 foram executados.
 ## 7. Regras para manter o conflito baixo
 
 1. **Arquivo novo em vez de edição.** Código do Nycode mora em diretórios próprios (`extensions/<nome>/`,
-   `core/permissions/`, `migrations/`, `resources/`, `scripts/fork/`, `bench/`). A edição de arquivo do upstream só
-   existe nas 14 costuras.
+   `core/permissions/`, `packages/coding-agent/resources/`, `scripts/fork/`, `bench/`). A edição de arquivo do
+   upstream só existe nas 25 costuras (K1..K25).
 2. **Nunca reformatar arquivo do upstream.** O `npm run check` roda o `biome --write`. O renome já reformatou 224
    arquivos (seção 4.3); depois de cada `check`, revisar o `git diff` e reverter reformatação de arquivo que a mudança
    não tocou. Formatação em massa esconde mudança real e gera conflito. Pelo mesmo motivo, os checks de arquivos
@@ -504,10 +513,10 @@ seção 1 foram executados.
    conflito de modify/delete.
 4. **Extensão embutida em diretório próprio** (D-01): `src/extensions/<nome>/` mais uma linha de registro em
    `extensions/index.ts` (K5).
-5. **Lista de base de estrutura (D-06).** O limite de 800 linhas e 7 arquivos vale só para arquivos criados pelo
-   Nycode; arquivos do upstream ficam em `scripts/ci/lint/structure-upstream.txt`. Dividir arquivo do upstream
-   aumentaria o conflito; o fork tem 50 arquivos de fonte acima de 800 linhas herdados (documento: arquitetura alvo,
-   seção 9; exemplo `core/extensions/types.ts`, 2358).
+5. **Lista de base de estrutura (D-06).** Substituída pela ADR-0035 (2026-12-02): os limites de 800 linhas e 7
+   arquivos valem para todo código próprio, inclusive o derivado do upstream, e `scripts/ci/lint/structure-upstream.txt`
+   foi apagado. Arquivo do upstream dividido recebe os hunks de cada sincronização nos módulos divididos (seção 6,
+   regra 6).
 6. **Uma costura por PR de migração**, com o teste da costura no mesmo PR.
 7. **Patch sobre arquivo do upstream por função nova**: quando a lógica passar de 5 linhas, extrair.
 8. **Sem retrocompatibilidade nova no código do upstream**: o `AGENTS.md` do fork a proíbe.
@@ -518,7 +527,7 @@ Exemplos: o upstream ganha subagentes ou plan mode nativos; muda a `ExtensionAPI
 
 Regra de decisão, nesta ordem:
 
-1. **Detectar.** Cada sincronização lista, no registro da fusão, os arquivos do upstream que tocam: as 14 costuras,
+1. **Detectar.** Cada sincronização lista, no registro da fusão, os arquivos do upstream que tocam: as 25 costuras,
    `core/extensions/types.ts` e `runner.ts` (API de extensão), `resource-loader.ts`, e qualquer nome novo contendo
    `subagent`, `plan`, `goal`, `hook`, `permission`. Hoje não existe nada disso no core (`rg` em 2026-11-20:
    documento anexo B, seção 2; não reverificado depois).
@@ -565,12 +574,17 @@ Registradas em cada registro do mantenedor (e, depois de F12, em `docs/fork/sync
 | 9.1 | Tempo por sincronização (minutos) | Do `git fetch` à fusão do PR, anotado pelo executor |
 | 9.2 | Arquivos em conflito | `git diff --name-only --diff-filter=U` logo depois do `git merge` |
 | 9.3 | Delta próprio | `git diff --stat upstream-renamed/<sha>..main` sem os diretórios novos (nota abaixo) |
-| 9.4 | Atraso | `git rev-list --count main..origin/upstream/main` antes de sincronizar |
-| 9.5 | Costuras intactas | Saída de `check-seams.sh` (14 de 14) |
+| 9.4 | Atraso | `git rev-list --count <U do registro mais novo>..refs/remotes/upstream/main` depois do `git fetch upstream` (passo 2 da seção 6) |
+| 9.5 | Costuras intactas | Saída de `check-seams.sh` (25 de 25) |
 | 9.6 | Resoluções reaproveitadas | Mensagens "Resolved ... using previous resolution" do `rerere` |
 
-Na métrica 9.3, "diretórios novos" são `resources/`, `import/`, `bench/`, `scripts/fork/`, `docs/` e as pastas próprias
-de `extensions/`; o delta restante é o das costuras.
+Na métrica 9.3, "diretórios novos" são `packages/coding-agent/resources/`, `bench/`, `scripts/fork/`, `docs/` e as
+pastas próprias de `extensions/`; o delta restante é o das costuras.
+
+Na métrica 9.4, o U do registro mais novo de `docs/fork/syncs/` é o do título do registro. A contagem nunca parte de
+`origin/main`: a sincronização de 2026-12-03 entrou no `main` por squash (#531, `ab160f5f3`, um pai só), então nenhum
+commit do upstream é ancestral do `main`, e `origin/main..` conta o histórico inteiro do upstream (12.026 commits
+contra 1.543 a partir de `e4fb954553cc` em 2026-12-10).
 
 Valor de referência inicial (medido, seção 4.3): fusão direta de 8 commits = 6 arquivos em conflito de 22; imagem
 renomeada = 0 de conteúdo. A meta provisória para depois de F6 é: média de 3 ou menos arquivos em conflito por
@@ -585,7 +599,7 @@ sincronização e tempo de uma hora ou menos; é proposta, a ser recalibrada com
 2. `merge-policy` passou nas duas, recalculando `P(U)`; uma terceira rodada de teste negativo (merge commit sem imagem
    válida) foi reprovada pelo job.
 3. `npm run check` e `./test.sh` verdes na ponta do ramo de cada sincronização.
-4. `check-seams.sh` com 14 de 14.
+4. `check-seams.sh` com todas as costuras intactas (`seams 25/25` em 2026-12-10).
 5. Pipeline de renome versionado em `scripts/fork/` (PC-1) e teste de reprodução do `f523ebd25` verde.
 6. Duas sincronizações dentro do atraso máximo de 14 dias.
 

@@ -712,3 +712,27 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   com a máquina em carga de 4 a 33). O pre-push também roda `git lfs pre-push`, que o `core.hooksPath=.husky/_`
   deixava sem efeito. Formatação fora do padrão passa a reprovar o CI. Os limites precisam de nova medição quando
   um job crescer. Registro: `harness/dev-harness-blueprint-2026-12-10.md`. Rollback: reverter o PR.
+
+## ADR-0043: harness de desenvolvimento do próprio repositório: agentes leitores, links para as rules e teto do grupo `repo` (2026-12-10, aceita)
+
+- Contexto: a sessão que desenvolve o Nycode carrega, além do produto, o `AGENTS.md` inteiro e o catálogo de
+  `.nycode/`: 4.838 tokens por chamada, sem teto (o orçamento media só o produto, 2.026). Uma rule de `.nycode/rules/`
+  só chega ao modelo por link no `AGENTS.md`, porque o Nycode anexa por caminho só `.claude/rules/` e a ADR-0021 tira
+  o `.claude/` do repositório; `bench-sota.md` não tinha link, e 34% dos commits tocam `bench/`. O único agente do
+  repositório era o `tui-design-reviewer`. O cliente MCP dual-era foi especificado do zero com o upstream já tendo a
+  feature (ADR-0032, ADR-0033). As regras de bench e de sincronização tinham afirmações obsoletas, e o agente segue
+  instrução obsoleta sem corrigi-la.
+- Opções: (a) nada; (b) mais texto no `AGENTS.md`, que encarece toda chamada sem melhorar o acerto; (c) agentes por
+  papel (planner, implementer, tester), que gastam mais em coordenação que em trabalho; (d) poucos agentes leitores
+  de contexto limpo nas áreas de mais retrabalho, links no `AGENTS.md` e sensores determinísticos com a correção na
+  mensagem.
+- Decisão: (d). Agentes somente leitura `bench-reviewer` (modelo da sessão), `upstream-scout` (`haiku`) e
+  `doc-gardener` (`sonnet`) e a skill `upstream-sync`. Toda rule de `.nycode/rules/` tem link no `AGENTS.md`,
+  exigido por `scripts/harness/repo/test_harness_pointers.py`. O `scripts/ci/instruction_budget.py` mede o grupo
+  `repo` ao lado do `product`, cada um com o seu teto (o do `repo` nasce nesta mudança). Depois dela, crescer qualquer
+  grupo exige o rótulo `budget-increase`, e editar o JSON não move teto de um grupo para o outro. As
+  afirmações obsoletas achadas foram corrigidas na mesma mudança.
+- Consequências: +457 tokens por chamada (grupo `repo` de 4.838 para 5.295), cerca de US$ 12 a cada 20 dias; os
+  agentes só custam quando chamados. O teste de resposta conhecida (4 casos, um trial cada, US$ 0,70) achou o esperado
+  e mais 6 afirmações obsoletas, com uma falha. Os agentes são somente leitura por instrução: `disallowedTools` não
+  barra escrita por Bash. Registro: `harness/research/harness-dev-sota-2026-12-10.md`. Rollback: reverter o PR.

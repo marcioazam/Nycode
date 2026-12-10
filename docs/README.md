@@ -65,8 +65,9 @@ Vale só para quem desenvolve neste checkout; carrega depois que o projeto é ma
 | agentes | `.nycode/agents/` |
 | comandos (prompts) | `.nycode/prompts/` |
 | extensões | `.nycode/extensions/` |
-| rules | `.nycode/rules/` (lidas pelo ponteiro do `AGENTS.md`) |
+| rules | `.nycode/rules/`, lidas só pelo link no `AGENTS.md`; `scripts/harness/repo/test_harness_pointers.py` exige o link (ADR-0043) |
 | guarda de git | `scripts/harness/repo/git_guard.py`, rodado como hook PreToolUse pelas settings do usuário (ADR-0021) |
 | hooks git | `.husky/pre-commit` e `.husky/pre-push`, que chamam `scripts/harness/repo/verify-all.sh` (ADR-0042) |
+| orçamento de instruções | `scripts/ci/instruction_budget.py`: grupos `product` (`packages/coding-agent/resources`) e `repo` (`AGENTS.md` e o catálogo de `.nycode/`), com um teto cada (ADR-0043) |
 
-Desenho e evidência: `harness/repo-harness-sota-2026-11-26.md`.
+Desenho e evidência: `harness/repo-harness-sota-2026-11-26.md` e `harness/research/harness-dev-sota-2026-12-10.md`.

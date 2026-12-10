@@ -48,7 +48,7 @@ Binding for Chord v2 (`packages/chord/`), when writing and when reviewing: read 
 
 - Map of the repository, docs and this harness: [docs/README.md](docs/README.md). Product goal and limits: [docs/PRD.md](docs/PRD.md).
 - Before changing behavior a decision governs, read [docs/ADR.md](docs/ADR.md); a new or reverted decision adds an entry there in the same change.
-- Before diagnosing a failure or choosing a design, search [docs/MEMORY.md](docs/MEMORY.md) (`rg -i <terms> docs/MEMORY.md`). When you confirm a non-obvious repo fact the next session would get wrong, add an entry in its format.
+- Before diagnosing a failure or choosing a design, search [docs/MEMORY.md](docs/MEMORY.md) (`rg -i <terms> docs/MEMORY.md`). When you confirm a non-obvious repo fact the next session would get wrong, add an entry in its format. After a change that moves, renames or removes paths, commands or decisions, have the `doc-gardener` agent check the harness docs that cite them.
 - Terminal UI work (`packages/tui`, interactive mode, themes, CLI output): load [.nycode/skills/terminal-design.md](.nycode/skills/terminal-design.md); for review, the `tui-design-reviewer` agent.
 - Repo harness pieces live in `.nycode/` (skills, agents, prompts, extensions, rules). The repository has no `.claude/` (ADR-0021). `scripts/harness/repo/git_guard.py` denies the git commands the Git section forbids when the developer's user settings run it as a PreToolUse hook.
 
@@ -125,6 +125,8 @@ Load the guide before working in its area and follow it:
 - p3 (Nycode Roam) packages in `apps/p3`: [apps/p3/docs/README.md](apps/p3/docs/README.md), then the guides it lists, in its order, in full. p3's guides moved to `apps/p4/docs/` with the target API; its README points there.
 - Testing Nycode's interactive mode with tmux: [.nycode/skills/interactive-testing.md](.nycode/skills/interactive-testing.md).
 - Release preparation, publishing, verification, or recovery: [.nycode/skills/release.md](.nycode/skills/release.md).
+- Writing or reviewing `bench/` or `docs/bench/`: [.nycode/rules/bench-sota.md](.nycode/rules/bench-sota.md) in full; for review, the `bench-reviewer` agent.
+- Designing a new feature or a port in `packages/*`: first check whether upstream already has it (`upstream-scout` agent). Syncing with or porting from upstream: [.nycode/skills/upstream-sync.md](.nycode/skills/upstream-sync.md).
 
 ## Languages
 
