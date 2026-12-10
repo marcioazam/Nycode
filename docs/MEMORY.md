@@ -320,3 +320,23 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   amostra até a promise resolver, conta isso como "rodou durante o export". A ordem do produto está certa (o worker só
   sobe depois do pack); o teste observa a promise em vez da trava. Evidência: gate do #563 em `d4ca113da` com a
   rodada TB 2.1 em paralelo (1 falha em 5.590); isolado, 5 de 5 passam.
+- 2026-12-09 bench: o bench não mede o que só vale na sessão interativa: ele roda o Nycode em `-p`. Lá o
+  `bash-main-guard` não atua (`isMainInteractive` pede `hasUI`), e o bash não adota timeout (`backgroundAllowed`
+  pede `hasUI`). Isso se mede pelo censo das sessões gravadas em `~/.nycode/agent/sessions`, antes e depois. O
+  script está em `docs/audits/cursor-agent-architecture-2026-12-09/README.md`. Evidência: `bench/runners.py:448`
+  (`-p --mode json`), `extensions/_shared/ui/main-session.ts`, `extensions/_shared/seams/background-shell.ts`.
+- 2026-12-09 sandbox: o sandbox de SO (`sandbox.mode: "workspace-write"`, bwrap ou Seatbelt) embrulha só o bash em
+  primeiro plano. `run start` e `run_in_background` sobem o comando pela extensão `run`, que aplica só o sandbox de
+  runtime (`sandbox.enabled`), e sem o filtro seccomp que o bash em primeiro plano recebe (`supportsSeccompFd`, fd 3).
+  Quem manda algo para segundo plano precisa checar os dois sandboxes, como faz `canRunInBackground`. Os shells do
+  `run` escrevem direto no log e seguem vivos quando o Nycode sai. O processo adotado no timeout mantém os pipes de
+  saída com o Nycode: depois da saída morre na próxima escrita (SIGPIPE), e um que não escreve fica órfão.
+  Evidência: `core/permissions/os-sandbox.ts` (`wrapShellConfigWithOsSandbox`, chamado só em
+  `core/tools/shell/bash.ts`), `core/sandbox/runtime.ts` (`wrapBashOperations`), `extensions/run/shell.ts`
+  (`startShell`, `adoptRunningProcess`), `extensions/run/section.ts` (`shutdown`).
+- 2026-12-09 bash: o comando que o bash roda começa pelo `shellCommandPrefix` da sessão (`export GIT_EDITOR=true …`,
+  mais de 80 caracteres), que vem antes do comando pedido. Um nome tirado do comando que roda sai igual para todos:
+  os runs de `run_in_background` se chamavam todos `export GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true …` (o nome de um
+  run são os 80 primeiros caracteres) até o bash passar o comando pedido no `label`. Nome ou rótulo vem do comando
+  pedido (`requestedCommand`). Evidência: `core/settings/settings-defaults.ts` (`shellCommandPrefix`),
+  `core/tools/shell/bash.ts` (`bgCommand`, `label: requestedCommand`), `extensions/run/shell.ts` (`label`).

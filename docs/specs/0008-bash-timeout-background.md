@@ -1,6 +1,9 @@
-# 0008: bash que estoura o tempo segue em segundo plano (O4, opt-in)
+# 0008: bash que estoura o tempo segue em segundo plano (O4)
 
-Estado: implementado atrás de `PI_BASH_TIMEOUT_BG=1` (desligado por padrão); medição contra o T1 ainda por fazer.
+Estado: ligado por padrão desde a ADR-0044 (`tools.bash.backgroundOnTimeout`, env `NYCODE_BASH_TIMEOUT_BG`), com piso
+de 120 s. Numa sessão com UI o comando vai para o registro de runs. O trap descrito abaixo ficou só para quem chama o
+bash sem contexto. `-p` e subagentes param no timeout. A medição contra o T1 não se aplica a esse caminho (ver a
+última seção).
 
 ## Problema medido
 
@@ -42,8 +45,30 @@ Com a env ligada, as reexecuções do mesmo comando após timeout e as tentativa
 acerto fica ≥ o do T1 nas tarefas com timeout e o custo ≤ 1,05× o do T1, medido contra o T1 no mesmo lote. Se algum
 critério falhar, a opção continua desligada.
 
+## ADR-0044 (2026-12-09)
+
+- Numa sessão com UI e com a extensão `run`, um timeout de 120 s ou mais entrega o processo vivo ao registro de
+  runs (`onTimeoutAdopt`). O modelo recebe o id e o log e é avisado quando o comando termina, sem `while kill -0`.
+- Abaixo de 120 s o timeout é sonda e o comando para. 49 dos 80 timeouts do censo eram assim.
+- Chamada feita por um script (`parentToolCallId`) nunca é adotada: o script leria a adoção como comando terminado
+  com código 0.
+- Numa sessão o trap do shell não é usado: sem a extensão `run`, o comando para no timeout. O trap só vale quando
+  não há contexto, como num teste ou num embed.
+- Se a adoção falhar (registro no limite de 8 runs vivos), o comando para como um timeout comum e a mensagem diz o
+  motivo, sem dica de tentar em segundo plano: a mesma causa recusaria a nova tentativa. Antes o erro escapava do
+  timer.
+- A predição acima media o trap no Terminal-Bench (`-p`), mas em `-p` nada muda. A predição da ADR-0044 é medida pelo
+  censo das sessões gravadas: o script está em `docs/audits/cursor-agent-architecture-2026-12-09/README.md`.
+
 ## Testes
 
 `extensions/bash-timeout/index.test.ts` (harness Nycode; no Nycode, teste ao lado do `bash.ts`, definido em F7): saída e exit code (0 e 3), heredoc e aspas, estouro (retorno em cerca de T s,
 pid e log na mensagem, processo vivo e terminando depois), stderr, env desligada, hook (T + 60, `&`, `sleep`), nos
 shells `sh`, `dash` e `bash` quando existem.
+
+Hoje em `packages/coding-agent/test/`:
+
+- `core/tools/shell/bash-timeout.test.ts`: trap, piso de 120 s e matriz de adoção por sessão.
+- `core/tools/shell/bash-exit-and-graceful.test.ts`: adoção real, sonda e limite de runs.
+- `suite/tools/bash-timeout-hint.test.ts`: dica por modo.
+- `extensions/bash-main-guard/index.test.ts`: promoção e recusas do guarda.

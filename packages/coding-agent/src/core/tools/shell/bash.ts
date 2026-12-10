@@ -36,7 +36,13 @@ import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, formatSize, type TruncationResult
 import { classifyBashExit } from "./bash-exit.ts";
 import { exitOneMeaning } from "./bash-exit-semantics.ts";
 import { minimizeBashOutput } from "./bash-minimizer.ts";
-import { applyBashTimeout, DEFAULT_TIMEOUT_S } from "./bash-timeout.ts";
+import {
+	applyBashTimeout,
+	DEFAULT_TIMEOUT_S,
+	decideTimeout,
+	keepsRunningOnTimeout,
+	NOT_MOVED_TO_BACKGROUND,
+} from "./bash-timeout.ts";
 import { OutputAccumulator, type OutputSnapshot } from "./output-accumulator.ts";
 
 const MAX_TIMEOUT_MS = 2_147_483_647;
@@ -150,14 +156,21 @@ export interface BashOperations {
 /**
  * Timeout of the local shell backend. Its message keeps the `timeout:<seconds>` form custom operations throw.
  * `shellExit` is set when the shell itself exited before the deadline, so the tool was only still waiting
- * because background processes kept writing to the inherited stdout/stderr pipes (#11613).
+ * because background processes kept writing to the inherited stdout/stderr pipes (#11613). `adoptError` is why the
+ * command could not move to the background instead (`onTimeoutAdopt` threw).
  */
 class ShellTimeoutError extends Error {
 	readonly shellExit: { exitCode: number; afterSeconds: number } | undefined;
+	readonly adoptError: string | undefined;
 
-	constructor(timeout: number | undefined, shellExit: { exitCode: number; afterSeconds: number } | undefined) {
+	constructor(
+		timeout: number | undefined,
+		shellExit: { exitCode: number; afterSeconds: number } | undefined,
+		adoptError: string | undefined,
+	) {
 		super(`timeout:${timeout}`);
 		this.shellExit = shellExit;
+		this.adoptError = adoptError;
 	}
 }
 
@@ -217,6 +230,7 @@ export function createLocalShellOperations(
 					})
 				: undefined;
 			let exitedBeforeDeadlineAfterMs: number | undefined;
+			let adoptError: string | undefined;
 			let timeoutHandle: NodeJS.Timeout | undefined;
 			const onStderr = (chunk: Buffer) => {
 				if (chunk.length > 0) hasStderr = true;
@@ -236,7 +250,14 @@ export function createLocalShellOperations(
 							child.signalCode === null &&
 							shellExitedAfterMs === undefined
 						) {
-							const adopted = onTimeoutAdopt(child);
+							let adopted: AdoptedBackgroundProcess | undefined;
+							try {
+								adopted = onTimeoutAdopt(child);
+							} catch (err) {
+								// A throw here escapes the timer: the process dies with an uncaught exception and the command
+								// is never stopped. Not adopted means a normal timeout (e.g. the run registry's live limit).
+								adoptError = err instanceof Error ? err.message : String(err);
+							}
 							if (adopted) {
 								adoptedResult = adopted;
 								child.stdout?.removeListener("data", onData);
@@ -290,6 +311,7 @@ export function createLocalShellOperations(
 						exitedBeforeDeadlineAfterMs !== undefined
 							? { exitCode: resolvedExitCode, afterSeconds: Math.round(exitedBeforeDeadlineAfterMs / 100) / 10 }
 							: undefined,
+						adoptError,
 					);
 				}
 				return { exitCode: resolvedExitCode, hasStderr };
@@ -371,7 +393,10 @@ export interface BashToolOptions {
 	exposeSessionEnvironment?: boolean | undefined;
 	/** Hook to adjust command, cwd, or env before execution */
 	spawnHook?: BashSpawnHook | undefined;
-	/** Keep a command that hits its timeout running in the background (`tools.bash.backgroundOnTimeout`). Default: false */
+	/**
+	 * Keep a command that hits a timeout of 120 s or more running in the background (`tools.bash.backgroundOnTimeout`):
+	 * adopted by the run registry in a session with a UI, a shell trap for calls without a context. Default: false
+	 */
 	backgroundOnTimeout?: boolean | undefined;
 	/** Optional OS kernel sandbox policy (`settings.sandbox`). Default: `{ mode: "off" }` */
 	sandbox?: OsSandboxSettings | (() => OsSandboxSettings | undefined) | undefined;
@@ -461,7 +486,11 @@ export function createShellToolDefinition(
 					ctx,
 					toolCallId,
 				);
-				const run = start(bgSpawn.command, bgSpawn.cwd, { shell: shellKind, env: bgSpawn.env });
+				const run = start(bgSpawn.command, bgSpawn.cwd, {
+					shell: shellKind,
+					env: bgSpawn.env,
+					label: requestedCommand,
+				});
 				const output = `Command running in background with ID: ${run.id}. Output is being written to: ${run.logPath}. You will be notified when it completes; use task_stop to stop it.`;
 				const structuredContent: BashToolOutput = { output, truncated: false, exit_code: 0, wall_time_seconds: 0 };
 				return { content: [{ type: "text", text: output }], details: undefined, structuredContent };
@@ -469,12 +498,19 @@ export function createShellToolDefinition(
 			// Auto-background adopt is interactive-only (ctx?.hasUI === true) and never runs in top-level `-p`.
 			const eligibleForBg =
 				backgroundOnTimeout &&
-				requestedCommand.trim().length > 0 &&
-				!/&\s*$/.test(requestedCommand) &&
-				!/^\s*sleep /.test(requestedCommand);
-			const adoptHook = eligibleForBg && backgroundAllowed(ctx?.hasUI) ? getBackgroundShellAdopt() : undefined;
-			const useShellTrapFallback =
-				eligibleForBg && (ctx === undefined || backgroundAllowed(ctx.hasUI)) && !adoptHook && shellKind === "bash";
+				keepsRunningOnTimeout(
+					requestedCommand,
+					decideTimeout(requestedTimeout, process.env, defaultTimeoutSeconds),
+				);
+			// A nested call (id `<calling id>/<n>`, see ExtensionToolContext.executeTool) returns to a script, which would
+			// read the adoption's exit code 0 as a finished command.
+			const adoptHook =
+				eligibleForBg && backgroundAllowed(ctx?.hasUI) && !toolCallId.includes("/")
+					? getBackgroundShellAdopt()
+					: undefined;
+			// In a session only adoption backgrounds: the trap sends all output to a log, so with the run extension off it
+			// would hide the live output of every call. Direct callers without a context keep it.
+			const useShellTrapFallback = eligibleForBg && ctx === undefined && shellKind === "bash";
 			// nycode: K8 default 600 s / cap 1800 s timeout policy applied to both bash and powershell
 			const { command, timeout } = applyBashTimeout(
 				requestedCommand,
@@ -623,6 +659,9 @@ export function createShellToolDefinition(
 							// Both facts matter: the command's real result, and that its background processes
 							// were still writing output when the timeout hit (#11613).
 							status += `. The shell exited with code ${err.shellExit.exitCode} after ${err.shellExit.afterSeconds} seconds, but background processes it started kept writing output until the timeout.`;
+						}
+						if (err instanceof ShellTimeoutError && err.adoptError) {
+							status += `. ${NOT_MOVED_TO_BACKGROUND}: ${err.adoptError}`;
 						}
 						throw new Error(appendStatus(text, status));
 					}

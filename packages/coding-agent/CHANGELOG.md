@@ -105,6 +105,18 @@
 
 - Print and JSON mode runs, subagents included, no longer run the `statusLine` command, arm its refresh timer or watch the settings files, and no longer leave an orphan `node` process behind.
 - Skill discovery reads and parses each skill file once per startup pass and resolves the `skillOverrides` chain once per catalog build, which lowers startup CPU and peak memory with large skill catalogs.
+### Changed
+
+- `tools.bash.backgroundOnTimeout` is on by default. In an interactive session with the `run` extension, a bash command that hits a timeout of 120 s or more keeps running in the background and reports when it finishes, instead of being killed. Shorter timeouts are probes and still stop the command. Print mode, subagents and calls another tool makes (a script) are unchanged (ADR-0044).
+- In the main interactive session, `bash-main-guard` runs a call that would hold the turn in the background (`run_in_background`) instead of refusing it. That covers a `sleep` of 30 s or more, a polling loop, or a timeout above `bash.mainGuard.capSec`. It refuses where no background run can start, an extension replaced the tool, another tool made the call, or a sandbox is on: a background run does not apply the OS sandbox (`sandbox.mode`) nor the seccomp filter of the runtime sandbox (`sandbox.enabled`). The refusal names a way out that works there.
+- The bash timeout hint points to `run_in_background: true` where the guard would run the call in the background, instead of a `while kill -0` loop the main session refuses.
+
+### Fixed
+
+- A bash timeout no longer throws out of the timer when the run registry is at its limit of 8 live runs. The command stops like a normal timeout and the message says why it could not move to the background, without the timeout hint to retry there.
+- A bash `run_in_background` command runs with the environment the bash tool built (session environment, `spawnHook`), as in the foreground, instead of the plain shell environment.
+- A bash command run in the background (`run_in_background`, or a wait the main session moves there) is named after the requested command in the Run section and in the finish notice. Before, every such run had the same name: the first 80 characters of `shellCommandPrefix`, which the bash tool runs before each command.
+- `/new`, `/resume` and fork keep live runs (`run start`, bash `run_in_background`, a detected `nohup`) in the Run section, as Claude Code keeps background tasks running and listed after `/clear`. Before, the run kept running but left the Run section, `task_stop` could not find it and it no longer counted toward the limit of 8 live runs. Finished runs and runs whose process is already being stopped (a `monitor` watch ends on the switch) still go, and a run's finish notice still reaches the active session.
 
 ## [2.1.0] - 2026-12-08
 
