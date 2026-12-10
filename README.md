@@ -133,7 +133,7 @@ Each pull request reviews this README in the same change; the checklist is in th
 
 ## Install
 
-Nycode ships as self-contained binaries on the [GitHub Releases](https://github.com/marcioazam/Nycode/releases) page: no Node.js and no `npm install`. It is not published to npm. The latest release is the current beta. Versions stay on `2.0.x`, the line opened when Nycode broke from pi 1.x. A `0.x` number or a `-beta` suffix would sort below the releases already published, and `nycode update` would ignore it.
+Nycode ships as self-contained binaries on the [GitHub Releases](https://github.com/marcioazam/Nycode/releases) page: no Node.js and no `npm install`. It is not published to npm. The latest release is the current beta. Versions stay on the `2.x` line, opened when Nycode broke from pi 1.x. A `0.x` number or a `-beta` suffix would sort below the releases already published, and `nycode update` would ignore it.
 
 Download the archive for your platform with `SHA256SUMS`, check the hash and put `nycode` on your `PATH`. Platforms: `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `windows-x64` and `windows-arm64`. Windows ships `nycode-<platform>.zip`. Linux x64 shown:
 
@@ -434,7 +434,7 @@ Every pull request and push to `main` is verified by SHA-pinned, least-privilege
 
 Branch protection on `main` (ruleset `main`): no deletion, no force push, squash or merge only, conversations resolved,
 and these required checks on the up-to-date head: `build-check`, `test (coding-agent)`,
-`test (other)`, `mcp-conformance`, `ci-static`, `ci-security` and `instruction-budget`. It requires
+`test (other)`, `mcp-conformance`, `ci-static`, `ci-security`, `instruction-budget` and `bench-pr`. It requires
 0 approving reviews (owner decision 2026-11-24): this is a single-maintainer repository, so the checks are the gate,
 not a review count nobody else can satisfy.
 

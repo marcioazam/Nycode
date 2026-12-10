@@ -258,3 +258,15 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   (teto de 3,25 na razão) e falhou com a suíte inteira rodando junto com gates de outras sessões: 6,70 com load 54.
   Isolado passou 3 de 3 com load perto de 40. Se ele falhar num gate, rode-o sozinho antes de suspeitar do diff.
   Evidência: `docs/audits/soteiros-coding-agent-2026-12-09.md`, D30.
+- 2026-12-10 scripts: `rm -r` sem `-f` pergunta antes de apagar arquivo somente leitura quando o stdin é um terminal, e o
+  git grava os objetos com modo 0444. Por isso o `trap` de um script que cria repositório temporário travava o gate
+  rodado num terminal. Agora o `local.sh` dá `</dev/null` aos gates (`:74`), e os `rm -r` de `test_merge_policy.sh:8`
+  e de `run-security.sh:141,162` também leem de `/dev/null`. O semgrep roda com `--user "$(id -u):$(id -g)"` e
+  `HOME=/tmp` (`run-security.sh:156`): como root, deixava em `~/.cache/nycode-ci` arquivos que só saem com `sudo`. As
+  ferramentas do gate local ficam em `bin-<hash de install-tools.sh>` (`local.sh:17`), então um bump de pin reinstala
+  todas. Evidência: `scripts/checks/regressions/test_ci_cleanup.py`.
+- 2026-12-10 scripts: o pre-commit não restagia arquivo com trecho não staged. Quando o `npm run check` reescreve um
+  desses arquivos, o hook sai 1 ("checks rewrote …") sem tocar no índice; é preciso revisar o arquivo, dar `git add` e
+  commitar de novo (`scripts/harness/repo/pre-commit.sh:18-34,91-100`). O `check-leaks.sh --staged` varre uma cópia
+  do índice (`git checkout-index`, `:172`), não a árvore de trabalho. Evidência:
+  `scripts/checks/pre-commit-stdin.test.mjs` e `scripts/checks/regressions/test_check_leaks.py`.

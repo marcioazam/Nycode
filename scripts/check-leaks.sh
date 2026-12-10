@@ -4,12 +4,14 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
-TH_VERSION=3.99.9
-TH_SHA256=12050095c8063bf4d34f9f6cbce6ba9fa8d0deea9d503d0570364feba093658e
-TH_URL=https://github.com/trufflesecurity/trufflehog/releases/download/v$TH_VERSION
 export PATH="$HOME/.local/bin:$PATH"
 CFG="$ROOT/.gitleaks.toml"
 IDFILE=${NYCODE_IDENTIFIERS:-$HOME/.config/nycode/identifiers}
+# Scans run inside $TMPD, so a relative NYCODE_IDENTIFIERS must resolve from $ROOT first.
+case "$IDFILE" in
+/*) ;;
+*) IDFILE="$ROOT/$IDFILE" ;;
+esac
 # Path regexes trufflehog must skip (it has no allowlist): fixtures, the known fake AWS key test and the
 # fake user:pass URL and PEM fixtures of the bug-report, redaction, web_fetch guard, SSE fault-injection, OTLP
 # export, Azure base-URL, proxy-policy, config-explain redaction, Kimi host-override and Node proxy-URL tests (same files as the .gitleaks.toml allowlists).
@@ -27,20 +29,7 @@ printf '%s\n' 'scripts/fixtures/leak/' '(^|/)\.git/' '(^|/)node_modules/' \
 install_trufflehog() {
   command -v trufflehog >/dev/null 2>&1 && return 0
   [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ] || return 1
-  local t
-  t=$(mktemp -d)
-  mkdir -p "$HOME/.local/bin"
-  if curl -sfL -o "$t/th.tgz" "$TH_URL/trufflehog_${TH_VERSION}_linux_amd64.tar.gz" &&
-    curl -sfL -o "$t/sums" "$TH_URL/trufflehog_${TH_VERSION}_checksums.txt" &&
-    [ "$(grep ' trufflehog_'"$TH_VERSION"'_linux_amd64.tar.gz$' "$t/sums" | cut -d' ' -f1)" = "$TH_SHA256" ] &&
-    [ "$(sha256sum "$t/th.tgz" | cut -d' ' -f1)" = "$TH_SHA256" ] &&
-    tar -xzf "$t/th.tgz" -C "$t" trufflehog &&
-    install -m 0755 "$t/trufflehog" "$HOME/.local/bin/trufflehog"; then
-    rm -rf "$t"
-    return 0
-  fi
-  rm -rf "$t"
-  return 1
+  TOOLS_BIN="$HOME/.local/bin" bash "$ROOT/scripts/ci/install-tools.sh" trufflehog >&2 || return 1
 }
 
 # Each scan_* prints findings (never secrets) and returns 0 clean / 1 findings or error.
@@ -71,14 +60,17 @@ scan_trufflehog() { # args: paths...
   [ "$rc" -eq 0 ]
 }
 
-# trufflehog (3.99.9) applies --exclude-paths while it walks a directory, not to a file named as an argument:
+# trufflehog applies --exclude-paths while it walks a directory, not to a file named as an argument:
 # drop the excluded files of a --staged list here, so the staged and the tree scan skip the same paths.
 scan_trufflehog_files() { # args: files...
   local excluded file
   local -a files=()
   excluded=$(paste -sd'|' "$TH_EXCL")
   for file in "$@"; do
-    [[ $file =~ $excluded ]] || files+=("$file")
+    [[ $file =~ $excluded ]] && continue
+    [ -e "$file" ] || continue
+    case "$file" in -*) file=./$file ;; esac
+    files+=("$file")
   done
   [ "${#files[@]}" -eq 0 ] || scan_trufflehog "${files[@]}"
 }
@@ -161,25 +153,28 @@ run_all() { # mode; remaining args: targets
     TMPD=$(mktemp -d)
     git ls-files -z -co --exclude-standard | while IFS= read -r -d '' f; do
       if [ -e "$f" ] || [ -L "$f" ]; then printf '%s\0' "$f"; fi # skip tracked files deleted in the tree
-    done | xargs -0 -r cp -P --parents -t "$TMPD"
+    done | xargs -0 -r cp -P --parents -t "$TMPD" --
     scan_gitleaks dir "$TMPD" && rc=0 || rc=$?
     summary gitleaks $rc
     fail=$((fail | rc))
     scan_trufflehog "$TMPD" && rc=0 || rc=$?
     summary trufflehog $rc
     fail=$((fail | rc))
-    scan_identifiers . && rc=0 || rc=$?
+    (cd "$TMPD" && scan_identifiers .) && rc=0 || rc=$?
     summary identifiers $rc
     fail=$((fail | rc))
     ;;
   staged)
+    # Extract index entries into a temp tree so trufflehog and identifiers scan staged contents, not worktree.
+    TMPD=$(mktemp -d)
+    GIT_LFS_SKIP_SMUDGE=1 git checkout-index -f --prefix="$TMPD/" -- "$@"
     scan_gitleaks git --staged "$ROOT" && rc=0 || rc=$?
     summary gitleaks $rc
     fail=$((fail | rc))
-    scan_trufflehog_files "$@" && rc=0 || rc=$?
+    (cd "$TMPD" && scan_trufflehog_files "$@") && rc=0 || rc=$?
     summary trufflehog $rc
     fail=$((fail | rc))
-    scan_identifiers "$@" && rc=0 || rc=$?
+    (cd "$TMPD" && scan_identifiers "$@") && rc=0 || rc=$?
     summary identifiers $rc
     fail=$((fail | rc))
     ;;
