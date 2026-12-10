@@ -579,3 +579,24 @@ Evidência medida, sem edição neste branch. O próximo passo de cada item é h
     achados (item 12).
 - 2026-12-10 03:13: as caixas 11 a 14 do Progresso ficam desmarcadas neste registro, porque marcar uma delas muda o
   head que o gate prova. Como no PR #573, o estado final dessas tarefas fica no corpo do PR e no relatório final.
+- 2026-12-10 10:35: revisão de código do PR #577 (skill `pr-review`, duas lentes `code-reviewer` — confiabilidade e
+  corretude; testes — e revisão da sessão principal). Resultado: 0 defeitos no código, 6 lacunas de teste (mutações
+  que passavam) e 1 lacuna de doc.
+  - F1 (`frontmatter-once.test.ts`): asserções explícitas de re-parse dos 4 conteúdos válidos no 2º `resources_discover`
+    e caso novo provando o dreno do memo no `session_shutdown`.
+  - F2 (`managed-skill-overrides.test.ts`): espião de `readSettingsChain` no `setup()` real (1 leitura da cadeia
+    gerenciada em `session_start`) e caso novo cobrindo a recusa por `skillOverrides` no `execute` da tool `skill`.
+  - F3 (`frontmatter-once.test.ts`): dois casos com `utimesSync` isolando a invalidação só por mtime (mesmo tamanho) e
+    só por tamanho (mesmo mtime).
+  - F4 (`headless.test.ts`): transições UI → sem UI (disposer do watcher e 0 timers no `turn_end`) e sem UI → UI na
+    mesma instância.
+  - F5 (`frontmatter-once.test.ts`): colisão por nome no caminho memorizado de `skillAt` e `directSkillName` batendo
+    com a descoberta a frio e sem re-parse.
+  - F6 (`frontmatter-once.test.ts`): espião de `node:fs` `readFileSync` afirmando 0 leituras nos 4 caminhos memorizados.
+  - D1 (`packages/coding-agent/docs/settings.md`): frase registrando que print (`-p`) e JSON não rodam `statusLine`,
+    timer nem watcher, enquanto RPC e ACP continuam rodando.
+  - Provas vermelhas M1 a M10: aplicadas uma a uma só em `packages/coding-agent/src`, todas vermelhas na asserção-alvo e
+    revertidas (`src/` igual ao HEAD).
+  - Item "não provado" da lente de testes descartado: possível vazamento de `statusPendente` entre testes; o vitest roda
+    os testes de um arquivo em ordem e o teste 4 espera `false`.
+  - Próximo passo: o gate inteiro roda de novo no head novo.

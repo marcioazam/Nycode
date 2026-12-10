@@ -52,20 +52,8 @@ afterEach(() => {
 	rmSync(tmp, { recursive: true, force: true });
 });
 
-function boot(ownStatusLine: unknown, hasUI: boolean) {
-	const handlers = new Map<string, Handler[]>();
-	const nycode = {
-		on(name: string, fn: Handler) {
-			const list = handlers.get(name) ?? [];
-			list.push(fn);
-			handlers.set(name, list);
-		},
-		events: { on() {}, emit() {} },
-		getSettings: () => ({ statusLine: ownStatusLine }),
-		getThinkingLevel: () => "medium",
-	} as unknown as ExtensionAPI;
-	statusLine(nycode);
-	const ctx = {
+function makeCtx(hasUI: boolean) {
+	return {
 		cwd,
 		model: { id: "claude-opus-5-5", name: "Claude Opus 5.5", provider: "anthropic" },
 		thinkingLevel: "medium",
@@ -85,11 +73,35 @@ function boot(ownStatusLine: unknown, hasUI: boolean) {
 		isProjectTrusted: () => false,
 		hasUI,
 	};
-	const started = Promise.all((handlers.get("session_start") ?? []).map((fn) => fn({}, ctx)));
+}
+
+function boot(ownStatusLine: unknown, hasUI: boolean) {
+	const handlers = new Map<string, Handler[]>();
+	const nycode = {
+		on(name: string, fn: Handler) {
+			const list = handlers.get(name) ?? [];
+			list.push(fn);
+			handlers.set(name, list);
+		},
+		events: { on() {}, emit() {} },
+		getSettings: () => ({ statusLine: ownStatusLine }),
+		getThinkingLevel: () => "medium",
+	} as unknown as ExtensionAPI;
+	statusLine(nycode);
+	let currentCtx = makeCtx(hasUI);
+	const emitSessionStart = (nextHasUI: boolean) => {
+		currentCtx = makeCtx(nextHasUI);
+		return Promise.all((handlers.get("session_start") ?? []).map((fn) => fn({}, currentCtx)));
+	};
+	const started = emitSessionStart(hasUI);
 	return {
 		started,
+		restart: (nextHasUI: boolean) => emitSessionStart(nextHasUI),
+		emitTurnEnd: () => {
+			for (const fn of handlers.get("turn_end") ?? []) fn({}, currentCtx);
+		},
 		shutdown: () => {
-			for (const fn of handlers.get("session_shutdown") ?? []) fn({}, ctx);
+			for (const fn of handlers.get("session_shutdown") ?? []) fn({}, currentCtx);
 		},
 	};
 }
@@ -144,6 +156,44 @@ describe("statusLine headless guard (hasUI === false)", () => {
 		const session = boot({ command: markerCommand(marker), refreshInterval: 1 }, true);
 		try {
 			await session.started;
+			await vi.waitFor(() => expect(existsSync(marker)).toBe(true), { timeout: 5_000 });
+			await vi.waitFor(() => expect(statusPendente()).toBe(false), { timeout: 5_000 });
+		} finally {
+			session.shutdown();
+		}
+	});
+
+	it("disposes settings watch and clears config on UI -> headless session_start transition", async () => {
+		const disposeWatcher = vi.fn();
+		watchSettingsFilesSpy.mockImplementationOnce(() => disposeWatcher);
+		const marker = join(tmp, "marker-ui-to-headless");
+		const session = boot({ command: markerCommand(marker) }, true);
+		try {
+			await session.started;
+			await vi.waitFor(() => expect(existsSync(marker)).toBe(true), { timeout: 5_000 });
+			await vi.waitFor(() => expect(statusPendente()).toBe(false), { timeout: 5_000 });
+
+			vi.useFakeTimers();
+			await session.restart(false);
+			expect(disposeWatcher).toHaveBeenCalledTimes(1);
+
+			session.emitTurnEnd();
+			expect(vi.getTimerCount()).toBe(0);
+		} finally {
+			session.shutdown();
+			vi.useRealTimers();
+		}
+	});
+
+	it("installs settings watch and runs command on headless -> UI session_start transition", async () => {
+		const marker = join(tmp, "marker-headless-to-ui");
+		const session = boot({ command: markerCommand(marker) }, false);
+		try {
+			await session.started;
+			expect(watchSettingsFilesSpy).not.toHaveBeenCalled();
+
+			await session.restart(true);
+			expect(watchSettingsFilesSpy).toHaveBeenCalledTimes(1);
 			await vi.waitFor(() => expect(existsSync(marker)).toBe(true), { timeout: 5_000 });
 			await vi.waitFor(() => expect(statusPendente()).toBe(false), { timeout: 5_000 });
 		} finally {

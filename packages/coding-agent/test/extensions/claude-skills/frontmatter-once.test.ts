@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import type * as Fs from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
 import type * as Frontmatter from "../../../src/extensions/_shared/commands/frontmatter.ts";
@@ -9,12 +10,19 @@ import { setManagedSettingsPath } from "../../../src/extensions/_shared/settings
 import skillsExtension, { discoverableSkillPaths } from "../../../src/extensions/claude-skills/index.ts";
 import { collectLocalSkillEntries, type FrontmatterMemo } from "../../../src/extensions/claude-skills/skill-tool.ts";
 
+vi.mock("node:fs", async (importOriginal) => {
+	const mod = await importOriginal<typeof Fs>();
+	return { ...mod, readFileSync: vi.fn(mod.readFileSync) };
+});
+
 vi.mock("../../../src/extensions/_shared/commands/frontmatter.ts", async (importOriginal) => {
 	const mod = await importOriginal<typeof Frontmatter>();
 	return { ...mod, parseClaudeFrontmatter: vi.fn(mod.parseClaudeFrontmatter) };
 });
 
+const readFileSpy = vi.mocked(readFileSync);
 const parseSpy = vi.mocked(parseClaudeFrontmatter);
+const countReads = (filePath: string): number => readFileSpy.mock.calls.filter(([arg]) => arg === filePath).length;
 const countParses = (content: string): number => parseSpy.mock.calls.filter(([arg]) => arg === content).length;
 
 const NAMED_CONTENT = [
@@ -132,6 +140,7 @@ describe("claude-skills frontmatter-once parsing and per-pass memo", () => {
 
 	beforeEach(() => {
 		parseSpy.mockClear();
+		readFileSpy.mockClear();
 	});
 
 	it("collectLocalSkillEntries parses each valid skill file once and returns expected entries", () => {
@@ -188,11 +197,16 @@ describe("claude-skills frontmatter-once parsing and per-pass memo", () => {
 		expect(memo.has(join(skillsRoot, "broken-dir", "SKILL.md"))).toBe(false);
 
 		parseSpy.mockClear();
+		readFileSpy.mockClear();
 		const withMemo = discoverableSkillPaths([skillsRoot], [], memo);
 		expect(countParses(NAMED_CONTENT)).toBe(0);
 		expect(countParses(UNNAMED_CONTENT)).toBe(0);
 		expect(countParses(DIRECT_CONTENT)).toBe(0);
 		expect(countParses(NOTES_CONTENT)).toBe(0);
+		expect(countReads(join(skillsRoot, "named-dir", "SKILL.md"))).toBe(0);
+		expect(countReads(join(skillsRoot, "unnamed-dir", "SKILL.md"))).toBe(0);
+		expect(countReads(join(skillsRoot, "direct-skill.md"))).toBe(0);
+		expect(countReads(join(skillsRoot, "notes.md"))).toBe(0);
 
 		const withoutMemo = discoverableSkillPaths([skillsRoot]);
 		expect(withMemo).toEqual(withoutMemo);
@@ -232,6 +246,123 @@ describe("claude-skills frontmatter-once parsing and per-pass memo", () => {
 		expect(withMemo).toEqual(discoverableSkillPaths([skillRoot], [shadowRoot]));
 	});
 
+	it("invalidates a memoized entry when mtime changes with identical byte size", () => {
+		const mtimeCase = join(tmp, "stale-mtime-only");
+		const shadowRoot = join(mtimeCase, "shadow");
+		const skillRoot = join(mtimeCase, "skills");
+		const shadowContent = "---\nname: taken-name\ndescription: Shadowing skill\n---\nShadow body.\n";
+		const initialContent = "---\nname: old-name-1\ndescription: Same size\n---\nBody.\n";
+		const updatedContent = "---\nname: taken-name\ndescription: Same size\n---\nBody.\n";
+		expect(Buffer.byteLength(initialContent)).toBe(Buffer.byteLength(updatedContent));
+
+		const t0 = new Date("2026-01-01T00:00:00Z");
+		const t1 = new Date(t0.getTime() + 2_000);
+
+		mkdirSync(join(shadowRoot, "taken-name"), { recursive: true });
+		writeFileSync(join(shadowRoot, "taken-name", "SKILL.md"), shadowContent);
+		mkdirSync(join(skillRoot, "changing"), { recursive: true });
+		const changingFile = join(skillRoot, "changing", "SKILL.md");
+		writeFileSync(changingFile, initialContent);
+		utimesSync(changingFile, t0, t0);
+
+		const memo: FrontmatterMemo = new Map();
+		collectLocalSkillEntries([shadowRoot, skillRoot], memo);
+		expect(discoverableSkillPaths([skillRoot], [shadowRoot], memo)).toEqual([join(skillRoot, "changing")]);
+
+		writeFileSync(changingFile, updatedContent);
+		utimesSync(changingFile, t1, t1);
+		parseSpy.mockClear();
+
+		const withMemo = discoverableSkillPaths([skillRoot], [shadowRoot], memo);
+		expect(withMemo).toEqual([]);
+		expect(countParses(updatedContent)).toBe(1);
+		expect(countParses(shadowContent)).toBe(0);
+		expect(withMemo).toEqual(discoverableSkillPaths([skillRoot], [shadowRoot]));
+	});
+
+	it("invalidates a memoized entry when byte size changes with identical mtime", () => {
+		const sizeCase = join(tmp, "stale-size-only");
+		const shadowRoot = join(sizeCase, "shadow");
+		const skillRoot = join(sizeCase, "skills");
+		const shadowContent = "---\nname: taken-name\ndescription: Shadowing skill\n---\nShadow body.\n";
+		const initialContent = "---\nname: original\ndescription: Short\n---\nBody.\n";
+		const updatedContent = "---\nname: taken-name\ndescription: Longer updated description\n---\nUpdated body.\n";
+		expect(Buffer.byteLength(initialContent)).not.toBe(Buffer.byteLength(updatedContent));
+
+		const t0 = new Date("2026-01-01T00:00:00Z");
+
+		mkdirSync(join(shadowRoot, "taken-name"), { recursive: true });
+		writeFileSync(join(shadowRoot, "taken-name", "SKILL.md"), shadowContent);
+		mkdirSync(join(skillRoot, "changing"), { recursive: true });
+		const changingFile = join(skillRoot, "changing", "SKILL.md");
+		writeFileSync(changingFile, initialContent);
+		utimesSync(changingFile, t0, t0);
+
+		const memo: FrontmatterMemo = new Map();
+		collectLocalSkillEntries([shadowRoot, skillRoot], memo);
+		expect(discoverableSkillPaths([skillRoot], [shadowRoot], memo)).toEqual([join(skillRoot, "changing")]);
+
+		writeFileSync(changingFile, updatedContent);
+		utimesSync(changingFile, t0, t0);
+		parseSpy.mockClear();
+
+		const withMemo = discoverableSkillPaths([skillRoot], [shadowRoot], memo);
+		expect(withMemo).toEqual([]);
+		expect(countParses(updatedContent)).toBe(1);
+		expect(countParses(shadowContent)).toBe(0);
+		expect(withMemo).toEqual(discoverableSkillPaths([skillRoot], [shadowRoot]));
+	});
+
+	it("resolves memoized skillAt and directSkillName collisions matching cold discovery", () => {
+		const collisionCase = join(tmp, "collision-case");
+		const rootR = join(collisionCase, "skills-r");
+		const shadowS = join(collisionCase, "shadow-s");
+		const rootBase = basename(rootR);
+
+		const plainDirContent = "---\ndescription: Plain dir skill\n---\nPlain body.\n";
+		const namedDir2Content = "---\nname: declared-x\ndescription: Named dir skill\n---\nNamed body.\n";
+		const directNamedContent = "---\nname: direct-x\ndescription: Direct named skill\n---\nDirect named body.\n";
+		const directDescribedContent = "---\ndescription: Direct described skill\n---\nDirect described body.\n";
+		const uniqueDirContent = "---\ndescription: Unique dir skill\n---\nUnique body.\n";
+
+		mkdirSync(join(rootR, "plain-dir"), { recursive: true });
+		writeFileSync(join(rootR, "plain-dir", "SKILL.md"), plainDirContent);
+		mkdirSync(join(rootR, "named-dir2"), { recursive: true });
+		writeFileSync(join(rootR, "named-dir2", "SKILL.md"), namedDir2Content);
+		writeFileSync(join(rootR, "direct-named.md"), directNamedContent);
+		writeFileSync(join(rootR, "direct-described.md"), directDescribedContent);
+		mkdirSync(join(rootR, "unique-dir"), { recursive: true });
+		writeFileSync(join(rootR, "unique-dir", "SKILL.md"), uniqueDirContent);
+
+		for (const [dir, name] of [
+			["s-plain", "plain-dir"],
+			["s-declared", "declared-x"],
+			["s-direct-x", "direct-x"],
+			["s-root-base", rootBase],
+		] as const) {
+			mkdirSync(join(shadowS, dir), { recursive: true });
+			writeFileSync(
+				join(shadowS, dir, "SKILL.md"),
+				`---\nname: ${name}\ndescription: Shadow ${name}\n---\nShadow body.\n`,
+			);
+		}
+
+		const memo: FrontmatterMemo = new Map();
+		collectLocalSkillEntries([rootR], memo);
+
+		parseSpy.mockClear();
+		const withMemo = discoverableSkillPaths([rootR], [shadowS], memo);
+		expect(withMemo).toEqual([join(rootR, "unique-dir")]);
+		expect(countParses(plainDirContent)).toBe(0);
+		expect(countParses(namedDir2Content)).toBe(0);
+		expect(countParses(directNamedContent)).toBe(0);
+		expect(countParses(directDescribedContent)).toBe(0);
+		expect(countParses(uniqueDirContent)).toBe(0);
+
+		const cold = discoverableSkillPaths([rootR], [shadowS]);
+		expect([...withMemo].sort()).toEqual([...cold].sort());
+	});
+
 	it("shares the per-pass memo from session_start to resources_discover and drains it afterwards", () => {
 		const warm = setupExtension(tmp);
 		warm.emit("session_start", {});
@@ -253,5 +384,22 @@ describe("claude-skills frontmatter-once parsing and per-pass memo", () => {
 		const secondResult = warm.emit("resources_discover", {});
 		expect(secondResult).toEqual(coldResult);
 		expect(parseSpy.mock.calls.length).toBeGreaterThan(0);
+		expect(countParses(NAMED_CONTENT)).toBeGreaterThan(0);
+		expect(countParses(UNNAMED_CONTENT)).toBeGreaterThan(0);
+		expect(countParses(DIRECT_CONTENT)).toBeGreaterThan(0);
+		expect(countParses(NOTES_CONTENT)).toBeGreaterThan(0);
+	});
+
+	it("drains the per-pass memo on session_shutdown", () => {
+		const session = setupExtension(tmp);
+		session.emit("session_start", {});
+		session.emit("session_shutdown", {});
+
+		parseSpy.mockClear();
+		session.emit("resources_discover", {});
+		expect(countParses(NAMED_CONTENT)).toBeGreaterThan(0);
+		expect(countParses(UNNAMED_CONTENT)).toBeGreaterThan(0);
+		expect(countParses(DIRECT_CONTENT)).toBeGreaterThan(0);
+		expect(countParses(NOTES_CONTENT)).toBeGreaterThan(0);
 	});
 });
