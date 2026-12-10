@@ -20,11 +20,11 @@ import type {
 import { getMcpToolExposure, validateMcpServerConfig } from "../../../../src/core/mcp/mcp-servers.ts";
 import { setBypassState } from "../../../../src/core/permissions/bypass-state.ts";
 import { gateToolCall, setToolRequiresUserInteraction } from "../../../../src/core/permissions/gate.ts";
+import { remoteTraceparent } from "../../../../src/extensions/_shared/trace/trace-seams.ts";
 import { handleElicitation, validateElicitationUrl } from "../../../../src/extensions/mcp/features/elicitation.ts";
 import { McpPromptRegistry } from "../../../../src/extensions/mcp/features/prompts.ts";
 import { type McpTaskClient, McpTaskManager } from "../../../../src/extensions/mcp/features/tasks.ts";
 import { McpOAuthCredentialStore, McpServerConnection } from "../../../../src/extensions/mcp/runtime/runtime.ts";
-import { remoteTraceparent } from "../../../../src/extensions/_shared/trace/trace-seams.ts";
 import {
 	convertMcpResult,
 	createMcpToolDefinition,
@@ -290,7 +290,13 @@ describe("Finding 30: alwaysLoad, _meta controls, retry, auto-background, tasks,
 			remoteTraceparent.set(undefined);
 			await connection.close();
 		}
-		expect(metas).toEqual([{ traceparent: tp }, undefined, undefined]);
+		// The client puts its own `progressToken` in the `_meta` of every tools/call (already so at BASE): the traceparent sits
+		// next to it (AC9) and is absent for a call without a traced span or without trace export (AC10).
+		expect(metas).toEqual([
+			{ traceparent: tp, progressToken: expect.any(Number) },
+			{ progressToken: expect.any(Number) },
+			{ progressToken: expect.any(Number) },
+		]);
 	});
 
 	it("auto-backgrounds slow MCP calls only when ctx.hasUI is true", async () => {

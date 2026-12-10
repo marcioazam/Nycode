@@ -6,12 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
-import * as __d_index from "../../../../src/extensions/diagnostics/index.ts";
 import {
 	remoteTraceparent,
 	toolTraceparent,
 	traceparentEnv,
 } from "../../../../src/extensions/_shared/trace/trace-seams.ts";
+import * as __d_index from "../../../../src/extensions/diagnostics/index.ts";
 
 const m = __d_index;
 

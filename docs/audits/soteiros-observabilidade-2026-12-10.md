@@ -235,6 +235,10 @@ Cada linha: antes → depois, e por quê. Os testes que fixavam o contrato antig
 - `run_in_background` (revisão): o `backgroundShell` da extensão run ignorava o `env` que o bash monta →
   `StartOptions.env` em `run/shell.ts`, repassado por `run/index.ts`. Defeito já presente em BASE (o bash já passava
   `env: bgSpawn.env`); o teste com stub do `backgroundShell` não o via, o teste novo passa pela extensão real.
+- Teste de AC9/AC10 em `meta-and-retry.test.ts` (gate, tarefa 17): esperava `_meta` = `{ traceparent }` na chamada
+  rastreada e `undefined` nas outras → espera `{ traceparent, progressToken }` e `{ progressToken }`. Motivo: o cliente
+  MCP põe o próprio `progressToken` em todo `tools/call` desde BASE; a expectativa antiga nunca valeu e o teste novo
+  verifica também que o traceparent preserva os outros campos de `_meta` (AC9).
 
 ## Resultados
 
@@ -307,6 +311,29 @@ esperado), o arquivo restaurado byte a byte e o teste de novo (verde); o `git di
 `turn_end`), R4a (sinais em paralelo), R4b (trilha local antes da rede), R5, R6, R7, R8, R10 e S1 (teto de 2^31 − 1 ms
 nos timers, da revisão própria). Sem prova vermelha: a troca do `AbortSignal.any` por um controlador por tentativa
 (sem comportamento observável em teste; coberto pelos testes de repetição e de encerramento).
+
+### Gate (tarefa 17)
+
+Rodada 1, `gate-runner` (gemini-4-neon) no head `4b6d714d5` (árvore limpa; scratch `/tmp/obs-gate.eDzSjE`):
+
+- Passaram: `npm run build`; os subchecks do `npm run check` (`tsc --noEmit`, imports `.ts`, deps fixadas, grafos de
+  entrada, install-lock, catch vazio, browser smoke); `npm run test:mcp-conformance` (sem regressão contra a baseline);
+  `check:released-changelogs` (tag `v0.0.1`); `bench/run.py affects` = `functional` (só classificação); a cobertura do
+  diff em `telemetry` e `mcp` (154 linhas, 100%).
+- `npm run check` reordenou imports em 6 arquivos desta mudança (Biome `organizeImports`; o `biome format` e o
+  `biome lint` que rodei durante o trabalho não ordenam imports). Mudança mantida e commitada.
+- `./test.sh`: 1 falha em 14.586 testes do coding-agent, o caso novo de AC9/AC10 em `meta-and-retry.test.ts`. O teste
+  esperava `_meta` `undefined` nas chamadas sem traceparent, mas o cliente já põe o próprio `progressToken` no `_meta`
+  de todo `tools/call` (`packages/mcp/src/client.ts:559` em BASE, com o `onProgress` que `extensions/mcp/tools.ts:260`
+  sempre passa). O código cumpre a spec (AC9 preserva os outros campos, AC10 omite o traceparent); a expectativa do
+  teste estava errada e passou a exigir os dois campos (Contratos). Os outros pacotes passaram todos; o `node --test` do
+  coding-agent não rodou por vir depois do `&&` do vitest.
+- `scripts/ci/local.sh`: cortado no limite fixo de 600 s do `bash` do gate-runner (ele roda até 900 s). A rodada 2
+  roda o gate inteiro num script da sessão principal em segundo plano (`run start`), sem esse limite.
+- Cobertura TS do coding-agent: não gerada, porque o vitest com a falha acima não grava relatório.
+- `structure.py`: 353 achados novos, todos em `dist/` e `target/` (saída de build ignorada pelo git,
+  `.gitignore:8` e `:42`), que o script percorre e a baseline da tarefa 1 (antes de qualquer build) não tinha. A
+  rodada 2 mede um `git archive HEAD` (só arquivos rastreados), o mesmo estado da baseline.
 
 ## Scorecard
 
