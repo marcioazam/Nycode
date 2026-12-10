@@ -29,7 +29,7 @@ dependem da palavra do dono.
 - [x] 12. Revisão de código e segurança do diff
 - [x] 13. Commits e gate único
 - [x] 14. Revisão do plano executado
-- [ ] 15. PR sem merge, memória e vault
+- [x] 15. PR sem merge, memória e vault
 
 ## Glossário
 
@@ -367,6 +367,16 @@ Os 2 fatos da tarefa 13 em Surpresas foram também para o `docs/MEMORY.md`, entr
   - Julgou válida a medição por `NODE_V8_COVERAGE` e `--configLoader native`: cada arquivo executável alterado cobre todas as linhas alteradas.
   - Não achou test gaming nos 3 arquivos de teste.
 - O `git merge-tree` contra a head de cada PR aberta em 2026-12-09 não deu conflito. Além do #556, o #561 mexe em `vitest.base.ts`, e o #558, o #559, o #565, o #566 e o #569 mexem em `docs/MEMORY.md`.
+
+### Tarefa 15 (PR #572 na head `63256b618`)
+
+- O `git-delivery` rodou `git-deliver ship --no-merge`.
+  - O `integrate` não mudou a head, porque o `origin/main` continuava em `2e2649f4e`.
+  - O gate da prova rodou na head `63256b618`: `local-ci` (`bash scripts/ci/local.sh`) saiu 0 em 233 s, e `affects` saiu 0.
+  - O push e a PR #572 vieram em seguida, no estado `OPEN` e `MERGEABLE`, com o título do plano.
+- Não houve merge, rodada de bench-pr nem waiver.
+- A memória `nycode-soteiros-evals-2026-12-09` e a nota de lições `Projects/nycode/Soteiros-Evals-Lessons-2026-12-09.md` do vault pessoal foram gravadas. A nota tem 5 lições, e as de semgrep e `check-refs` ficaram só no `docs/MEMORY.md`.
+- Este commit, que marca a caixa 15, sobe pelo mesmo `ship --no-merge`, com gate novo na head nova.
 
 ## Surpresas
 
