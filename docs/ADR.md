@@ -692,3 +692,25 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: o comportamento novo fica com os nomes e a estrutura do main. Decisões já tomadas no main valem
   sobre o snapshot: filtro de env do MCP stdio segue opt-in (`NYCODE_MCP_ENV_FILTER=1`), pinning de tools MCP
   segue só avisando, `NYCODE_READ_DEDUP` segue desligado. Rollback: reverter os commits do port, um por função.
+
+## ADR-0046: servidores MCP de projeto só sobem com o projeto aprovado (2026-12-09, aceita)
+
+- Contexto: `.mcp.json` e `.nycode/mcp.json` de um repositório declaram servidores stdio, isto é, comandos que o
+  Nycode executa na máquina do usuário. O MCP só consultava `ctx.isProjectTrusted()`, que vale verdadeiro sem
+  perguntar quando o repositório não tem os recursos que `hasTrustRequiringProjectResources` procura; um repo só com
+  `.mcp.json` subia os servidores sem consentimento. A MCP Security Best Practices 2026-07-28 ("Local MCP Server
+  Compromise") pede consentimento antes de executar o comando de um servidor local. Achado MCP-01 da auditoria
+  `docs/audits/soteiros-coding-agent-2026-12-09.md`.
+- Opções: (a) manter `isProjectTrusted()`; (b) copiar o `claude -p`, que carrega servidores de projeto sem perguntar;
+  (c) usar `isProjectApproved`, como já fazem claude-hooks, claude-commands, claude-rules, output-styles e subagent.
+- Decisão: (c). Os servidores de projeto sobem só com o projeto aprovado: decisão salva no trust store ou resposta ao
+  prompt do `session_start`. Sem UI e sem decisão salva, ficam fora; `--approve`/`-a` não grava decisão. (b) foi
+  rejeitada porque roda código do repositório sem consentimento.
+- Consequências: `nycode -p` (mesmo com `-a`) num repo só com `.mcp.json` e sem decisão salva não carrega os
+  servidores de projeto; a migração é aprovar o projeto uma vez no modo interativo (Breaking no CHANGELOG do
+  coding-agent). Os servidores do usuário (`~/.nycode/agent/mcp.json`) não mudam. A decisão salva também cobre o
+  `.mcp.json` da raiz: `computeProjectTrustDigest` passa a incluí-lo, como já incluía `.nycode/mcp.json`, então
+  adicionar ou mudar esse arquivo pede a aprovação de novo; projetos que já têm um `.mcp.json` são perguntados uma
+  vez depois da atualização. Verificação:
+  `test/extensions/mcp/mcp-extension/session-hardening.test.ts` e `test/core/trust/trust-store-integrity.test.ts`.
+  Rollback: reverter o commit do MCP.

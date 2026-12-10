@@ -111,7 +111,7 @@ function collectDigestFiles(targetPath: string, out: string[], depth = 0, visite
 
 /**
  * Deterministic SHA-256 over all trust-sensitive project configuration files in `cwd`.
- * Mutating `.nycode/*`, `.claude/*`, or `.agents/skills/*` after trusting a folder changes this
+ * Mutating `.nycode/*`, `.claude/*`, `.agents/skills/*`, or `.mcp.json` after trusting a folder changes this
  * digest and invalidates the saved `true` decision until re-approved.
  */
 export function computeProjectTrustDigest(cwd: string): string {
@@ -124,6 +124,8 @@ export function computeProjectTrustDigest(cwd: string): string {
 	for (const entry of TRUST_REQUIRING_PROJECT_CONFIG_RESOURCES) {
 		collectDigestFiles(join(configDir, entry), files);
 	}
+	// Root .mcp.json declares stdio MCP servers started on trust, so adding or editing it must re-prompt.
+	collectDigestFiles(join(rootDir, ".mcp.json"), files);
 	const claudeDir = join(rootDir, ".claude");
 	for (const entry of CLAUDE_TRUST_RESOURCES) {
 		collectDigestFiles(join(claudeDir, entry), files);
