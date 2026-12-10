@@ -402,6 +402,12 @@ Evidência medida, sem edição neste branch. O próximo passo de cada item é h
 11. **ai e agent (A2):** hash da thread Anthropic duas vezes por turno, `toToolDeclaration` com JSON round-trip por
     tool por turno, `copyOpenPath` por delta e buffers sem teto no stream-proxy. Esperam o #561 e o soteiros do
     agent.
+12. **`tool-renderer-examples.test.ts` sensível à carga.** O caso "built-in tool renderer" cria duas sessões inteiras
+    e carrega o exemplo frio pelo jiti. Levou 10 a 14 s frio com carga 10, e passou do timeout de 60 s no gate 2,
+    com carga 39 e três gates em paralelo. O limite passou do padrão de 30 s (`vitest.config.ts:40`) para 60 s no
+    #539, depois de um gate de 2026-12-06. Próximo passo
+    (hipótese): reaproveitar a sessão de base entre os casos ou aquecer o jiti antes de medir. Dono: testes do
+    coding-agent.
 
 ## Surpresas
 
@@ -556,3 +562,20 @@ Evidência medida, sem edição neste branch. O próximo passo de cada item é h
     ignoram caixa, `residuo.py:106`). É mais estreita que a do precedente em `docs/research/` (o estudo de lacunas
     contra o Claude Code, liberado com `*`): outra grafia que apareça aqui continua barrada.
   - O gate inteiro roda de novo no head novo, porque a prova do git-deliver vale só para o head exato.
+- 2026-12-10 03:13: tarefa 11, gate 2 no head e26fefeee. `build`, `check`, `local-ci` (com o `residuo` verde) e
+  `ts-coverage` passaram. O `test` caiu num caso só, por timeout de 60 s:
+  `test/examples/extensions/rendering/tool-renderer-examples.test.ts`, "keeps the system prompt unchanged for the
+  'built-in tool renderer' example". O teste não é deste branch.
+  - Carga: três gates de outras sessões rodavam ao mesmo tempo, com carga 39. A suíte do coding-agent levou 291,8 s,
+    contra 137,7 s no gate 1 com o mesmo código (de df0e973ef para e26fefeee só mudaram o registro e a lista do
+    `residuo`). O import somado foi de 1.560 para 3.596 s.
+  - Diagnóstico (`/tmp/leveza/renderer-ab.sh`): o arquivo isolado, base e head intercalados, 3 pares, carga 9 a 17.
+    Esse caso levou 13,8, 1,4 e 1,7 s na base e 10,1, 3,9 e 1,9 s no head; a 1ª rodada de cada lado é fria. Todos
+    passaram, então o head não deixa o teste mais lento nem trava. O próprio teste já anota o efeito ("~3 s idle,
+    past 30 s on a loaded host", gate de 2026-12-06), e o `docs/MEMORY.md` manda rodar gates de PR em série (entrada
+    de 2026-12-01 sobre `./test.sh` de várias worktrees).
+  - Decisão: o gate 3 espera a máquina sem outro vitest e com carga abaixo de 12, como manda o `docs/MEMORY.md`. O
+    timeout do teste não muda neste branch: aumentar o limite seria afrouxar um teste fora do escopo. Vai para os
+    achados (item 12).
+- 2026-12-10 03:13: as caixas 11 a 14 do Progresso ficam desmarcadas neste registro, porque marcar uma delas muda o
+  head que o gate prova. Como no PR #573, o estado final dessas tarefas fica no corpo do PR e no relatório final.
