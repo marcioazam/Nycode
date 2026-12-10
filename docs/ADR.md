@@ -742,3 +742,21 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   upstream mantém essas migrações, então uma sincronização que as altere conflita (modify/delete quando o arquivo
   saiu inteiro), e o conflito se resolve mantendo a remoção. Ledger por item em `docs/audits/zero-legado-2026-12-08/README.md`. Rollback: reverter a fatia 2
   (`722467662`); os registros podados voltam do commit base `60db16d9c`.
+## ADR-0042: fallback padrão de recusa Sonnet 5.5 -> Sonnet 5 em `cyber` e `frontier_llm` (2026-12-09, aceita)
+
+- Contexto: no panorama de 2026-12-08 (TB 2.1), 7 execuções do Nycode terminaram em recusa `cyber` do Sonnet 5.5
+  (`crack-7z-hash`, `vulnerable-secret`, `break-filter-js-from-html`, uma de `feal-differential-cryptanalysis`). O
+  Claude Code 2.1.336 passa nas mesmas tarefas porque refaz o pedido no Sonnet 5 (`model_refusal_fallback`). O
+  fallback padrão do Nycode só cobria Opus/Mythos/Fable. A Anthropic documenta Sonnet 5 como o fallback do Sonnet 5.5,
+  só para `cyber` e `frontier_llm`, sem fallback para `bio` (Fallback credit; guia de migração do Sonnet 5.5).
+- Decisão: sem fallback configurado, uma recusa `cyber` ou `frontier_llm` do `claude-sonnet-5-5` troca para
+  `claude-sonnet-5` do provider `anthropic`, no escopo de `fallback.onRefusal` (padrão `turn`). Fica no cliente, não
+  em `fallbacks` do servidor: o catálogo só aceita como fallback modelo com esforço no meio da conversa, e o Sonnet 5
+  não tem. Recusa que chega no meio do stream, depois de uma chamada de ferramenta parcial, também troca de modelo
+  (contrato antigo: mensagem com `toolCall` nunca trocava). O loop do agente não executa ferramentas de mensagem com
+  `stopReason: "error"`, a recuperação tira a mensagem e a chamada do contexto, e a Anthropic manda tratar saída
+  parcial de recusa como incompleta e descartá-la (Refusals and fallback). Foi o caso de `vulnerable-secret` na
+  medição de 2026-12-09.
+- Consequências: mesmo preço de entrada e saída; leitura de cache custa 0,2 em vez de 0,1 por Mtok e a troca perde o
+  cache do modelo principal. `NYCODE_MODEL_LOCK`, `fallback.onRefusal: "off"` e `NYCODE_REFUSAL_FALLBACK=0` continuam
+  valendo. Rollback: reverter o commit.

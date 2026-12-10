@@ -22,6 +22,9 @@
 - Removed the lookup of npm packages installed by hand in the global npm root (including the pnpm global list). Only packages in the managed npm directory of the user or the project are read; install them again with `nycode install npm:<name>`
 - Removed the move of a memory store kept under the pre-digest project slug (the project path with separators turned into dashes) to the current slug
 - Removed the todo replay of tool results recorded before the `nycode:todo` snapshot entries and of the pre-status `done` flag; an unknown status still reads as `pending`
+### Fixed
+
+- A `cyber` or `frontier_llm` refusal from `claude-sonnet-5-5` now reruns on `claude-sonnet-5` when no fallback is configured, matching Anthropic's documented Sonnet 5.5 fallback; before, the run ended on the refusal. A refusal that arrives mid-stream after a partial tool call now falls back too; the partial call never runs and is dropped from the context.
 
 ## [2.1.0] - 2026-12-08
 
