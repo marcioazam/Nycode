@@ -60,17 +60,14 @@ function htmlDocument(html: string): ExtractedDocument {
 	return { kind: "markdown", text, source: main ? "main-content" : "linear-fallback" };
 }
 
-const CHROME_TAGS = "nav|aside|header|footer|form|noscript|svg|dialog";
-const MAIN_TAGS = "article|main";
-
 // Single-pass scanner with lazy open->first-close semantics and per-tag negative memoization so unclosed tags are O(n).
+// openRe is a fresh /g literal per call: no RegExp is built from a string (semgrep detect-non-literal-regexp).
 function scanTagBlocks(
 	html: string,
-	tagAlternation: string,
+	openRe: RegExp,
 	onBlock: (start: number, contentStart: number, contentEnd: number, end: number) => void,
 ): void {
-	const openRe = new RegExp(`<(${tagAlternation})\\b[^>]*>`, "gi");
-	const closeRes = new Map<string, RegExp>();
+	const closeRe = /<\/([a-z]+)\s*>/gi;
 	const noCloseFrom = new Map<string, number>();
 
 	for (let openMatch = openRe.exec(html); openMatch !== null; openMatch = openRe.exec(html)) {
@@ -80,19 +77,16 @@ function scanTagBlocks(
 		const deadFrom = noCloseFrom.get(tag);
 		if (deadFrom !== undefined && contentStart >= deadFrom) continue;
 
-		let closeRe = closeRes.get(tag);
-		if (!closeRe) {
-			closeRe = new RegExp(`</${tag}\\s*>`, "gi");
-			closeRes.set(tag, closeRe);
-		}
 		closeRe.lastIndex = contentStart;
-		const closeMatch = closeRe.exec(html);
+		let closeMatch = closeRe.exec(html);
+		while (closeMatch !== null && closeMatch[1]?.toLowerCase() !== tag) closeMatch = closeRe.exec(html);
 		if (!closeMatch) {
 			noCloseFrom.set(tag, contentStart);
 			continue;
 		}
-		onBlock(openMatch.index, contentStart, closeMatch.index, closeRe.lastIndex);
-		openRe.lastIndex = closeRe.lastIndex;
+		const end = closeRe.lastIndex;
+		onBlock(openMatch.index, contentStart, closeMatch.index, end);
+		openRe.lastIndex = end;
 	}
 }
 
@@ -100,7 +94,8 @@ function scanTagBlocks(
 function withoutChrome(html: string): string {
 	const parts: string[] = [];
 	let cursor = 0;
-	scanTagBlocks(html, CHROME_TAGS, (start, _contentStart, _contentEnd, end) => {
+	const chromeOpen = /<(nav|aside|header|footer|form|noscript|svg|dialog)\b[^>]*>/gi;
+	scanTagBlocks(html, chromeOpen, (start, _contentStart, _contentEnd, end) => {
 		if (start > cursor) parts.push(html.slice(cursor, start));
 		cursor = end;
 	});
@@ -112,7 +107,7 @@ function withoutChrome(html: string): string {
 /** The longest <article> or <main> block when it carries real content, else undefined. */
 function mainContent(html: string): string | undefined {
 	let best: string | undefined;
-	scanTagBlocks(html, MAIN_TAGS, (_start, contentStart, contentEnd) => {
+	scanTagBlocks(html, /<(article|main)\b[^>]*>/gi, (_start, contentStart, contentEnd) => {
 		const inner = withoutChrome(html.slice(contentStart, contentEnd));
 		if (!best || inner.length > best.length) best = inner;
 	});
