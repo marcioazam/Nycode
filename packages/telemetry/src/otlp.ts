@@ -37,22 +37,156 @@ export interface OtlpLogRecord {
 	readonly observedTimeMs?: number;
 	readonly severityNumber?: number;
 	readonly severityText?: string;
+	/** The event's name (the LogRecord `EventName` field), for a record that is an event. */
+	readonly eventName?: string;
 	readonly body: string;
 	readonly attributes?: Readonly<SpanAttributes>;
 	readonly traceId?: string;
 	readonly spanId?: string;
 }
 
-type OtlpAnyValue =
+/** OTLP `AnyValue` in the OTLP/JSON encoding: exactly one member, told apart by its key. */
+export type OtlpAnyValue =
 	| { readonly stringValue: string }
 	| { readonly intValue: string }
 	| { readonly doubleValue: number }
 	| { readonly boolValue: boolean }
 	| { readonly arrayValue: { readonly values: readonly OtlpAnyValue[] } };
 
-interface OtlpKeyValue {
+export interface OtlpKeyValue {
 	readonly key: string;
 	readonly value: OtlpAnyValue;
+}
+
+export interface OtlpResource {
+	readonly attributes: readonly OtlpKeyValue[];
+}
+
+export interface OtlpSpanStatus {
+	readonly code: 0 | 1 | 2;
+	readonly message?: string;
+}
+
+export interface OtlpSpanEvent {
+	readonly name: string;
+	readonly timeUnixNano: string;
+	readonly attributes: readonly OtlpKeyValue[];
+}
+
+export interface OtlpSpan {
+	readonly traceId: string;
+	readonly spanId: string;
+	readonly parentSpanId?: string;
+	readonly name: string;
+	readonly kind: number;
+	readonly startTimeUnixNano: string;
+	readonly endTimeUnixNano: string;
+	readonly attributes: readonly OtlpKeyValue[];
+	readonly events?: readonly OtlpSpanEvent[];
+	readonly status: OtlpSpanStatus;
+}
+
+export interface OtlpScopeSpans {
+	readonly scope: OtlpScopeInfo;
+	readonly spans: readonly OtlpSpan[];
+}
+
+export interface OtlpResourceSpans {
+	readonly resource: OtlpResource;
+	readonly scopeSpans: readonly OtlpScopeSpans[];
+}
+
+/** OTLP `TracesData` in the OTLP/JSON encoding. */
+export interface OtlpTracesData {
+	readonly resourceSpans: readonly OtlpResourceSpans[];
+}
+
+interface OtlpPointBase {
+	readonly attributes: readonly OtlpKeyValue[];
+	readonly startTimeUnixNano: string;
+	readonly timeUnixNano: string;
+}
+
+export type OtlpNumberDataPoint = OtlpPointBase &
+	({ readonly asInt: string; readonly asDouble?: never } | { readonly asDouble: number; readonly asInt?: never });
+
+export interface OtlpHistogramDataPoint extends OtlpPointBase {
+	readonly count: string;
+	readonly sum: number;
+	readonly min?: number;
+	readonly max?: number;
+	readonly explicitBounds: readonly number[];
+	readonly bucketCounts: readonly string[];
+}
+
+/** OTLP `AggregationTemporality`: 1 is delta, 2 is cumulative. */
+export type OtlpAggregationTemporality = 1 | 2;
+
+export interface OtlpSum {
+	readonly dataPoints: readonly OtlpNumberDataPoint[];
+	readonly aggregationTemporality: OtlpAggregationTemporality;
+	readonly isMonotonic: boolean;
+}
+
+export interface OtlpHistogram {
+	readonly dataPoints: readonly OtlpHistogramDataPoint[];
+	readonly aggregationTemporality: OtlpAggregationTemporality;
+}
+
+export type OtlpMetric = {
+	readonly name: string;
+	readonly description?: string;
+	readonly unit?: string;
+} & (
+	| { readonly sum: OtlpSum; readonly histogram?: never }
+	| { readonly histogram: OtlpHistogram; readonly sum?: never }
+);
+
+export interface OtlpScopeMetrics {
+	readonly scope: OtlpScopeInfo;
+	readonly metrics: readonly OtlpMetric[];
+}
+
+export interface OtlpResourceMetrics {
+	readonly resource: OtlpResource;
+	readonly scopeMetrics: readonly OtlpScopeMetrics[];
+}
+
+/** OTLP `MetricsData` in the OTLP/JSON encoding. */
+export interface OtlpMetricsData {
+	readonly resourceMetrics: readonly OtlpResourceMetrics[];
+}
+
+export interface OtlpLogRecordData {
+	readonly timeUnixNano: string;
+	readonly observedTimeUnixNano: string;
+	readonly severityNumber?: number;
+	readonly severityText?: string;
+	readonly body: OtlpAnyValue;
+	readonly attributes: readonly OtlpKeyValue[];
+	readonly traceId?: string;
+	readonly spanId?: string;
+	readonly eventName?: string;
+}
+
+export interface OtlpScopeLogs {
+	readonly scope: OtlpScopeInfo;
+	readonly logRecords: readonly OtlpLogRecordData[];
+}
+
+export interface OtlpResourceLogs {
+	readonly resource: OtlpResource;
+	readonly scopeLogs: readonly OtlpScopeLogs[];
+}
+
+/** OTLP `LogsData` in the OTLP/JSON encoding. */
+export interface OtlpLogsData {
+	readonly resourceLogs: readonly OtlpResourceLogs[];
+}
+
+/** How metric points are aggregated over time: each export carries one interval, or the total since the start. */
+export interface OtlpMetricsOptions {
+	readonly temporality?: "delta" | "cumulative";
 }
 
 const DEFAULT_SCOPE: OtlpScopeInfo = { name: "nycode.telemetry" };
@@ -136,7 +270,7 @@ export function toOtlpTraces(
 	spans: readonly OtlpSpanInput[],
 	resource: Readonly<Record<string, AttributeValue>>,
 	scope?: OtlpScopeInfo,
-): object {
+): OtlpTracesData {
 	return {
 		resourceSpans: [
 			{
@@ -176,7 +310,7 @@ export function toOtlpTraces(
 	};
 }
 
-function buildNumberDataPoint(metric: OtlpMetricInput): object {
+function buildNumberDataPoint(metric: OtlpMetricInput): OtlpNumberDataPoint {
 	const startTimeMs = metric.startTimeMs ?? metric.intervalMs;
 	const endTimeMs = metric.endTimeMs ?? startTimeMs;
 	const safeSum = Number.isFinite(metric.sum) ? metric.sum : 0;
@@ -189,7 +323,7 @@ function buildNumberDataPoint(metric: OtlpMetricInput): object {
 	};
 }
 
-function buildHistogramDataPoint(metric: OtlpMetricInput): object {
+function buildHistogramDataPoint(metric: OtlpMetricInput): OtlpHistogramDataPoint {
 	const startTimeMs = metric.startTimeMs ?? metric.intervalMs;
 	const endTimeMs = metric.endTimeMs ?? startTimeMs;
 	const count = countString(metric.count);
@@ -214,12 +348,14 @@ function buildHistogramDataPoint(metric: OtlpMetricInput): object {
 	};
 }
 
-/** Serialize metrics into an OTLP/HTTP JSON `MetricsData` payload. */
+/** Serialize metrics into an OTLP/HTTP JSON `MetricsData` payload; delta temporality unless `options` says cumulative. */
 export function toOtlpMetrics(
 	metrics: readonly OtlpMetricInput[],
 	resource: Readonly<Record<string, AttributeValue>>,
 	scope?: OtlpScopeInfo,
-): object {
+	options?: OtlpMetricsOptions,
+): OtlpMetricsData {
+	const aggregationTemporality: OtlpAggregationTemporality = options?.temporality === "cumulative" ? 2 : 1;
 	const groups = new Map<
 		string,
 		{
@@ -247,7 +383,7 @@ export function toOtlpMetrics(
 		group.items.push(metric);
 	}
 
-	const serializedMetrics: object[] = [];
+	const serializedMetrics: OtlpMetric[] = [];
 	for (const group of groups.values()) {
 		const base = {
 			name: group.name,
@@ -259,7 +395,7 @@ export function toOtlpMetrics(
 				...base,
 				histogram: {
 					dataPoints: group.items.map(buildHistogramDataPoint),
-					aggregationTemporality: 1,
+					aggregationTemporality,
 				},
 			});
 		} else {
@@ -267,7 +403,7 @@ export function toOtlpMetrics(
 				...base,
 				sum: {
 					dataPoints: group.items.map(buildNumberDataPoint),
-					aggregationTemporality: 1,
+					aggregationTemporality,
 					isMonotonic: group.kind === "counter",
 				},
 			});
@@ -294,7 +430,7 @@ export function toOtlpLogs(
 	logs: readonly OtlpLogRecord[],
 	resource: Readonly<Record<string, AttributeValue>>,
 	scope?: OtlpScopeInfo,
-): object {
+): OtlpLogsData {
 	return {
 		resourceLogs: [
 			{
@@ -311,6 +447,7 @@ export function toOtlpLogs(
 							attributes: toKeyValues(record.attributes),
 							...(record.traceId ? { traceId: record.traceId } : {}),
 							...(record.spanId ? { spanId: record.spanId } : {}),
+							...(record.eventName ? { eventName: record.eventName } : {}),
 						})),
 					},
 				],

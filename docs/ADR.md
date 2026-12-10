@@ -826,3 +826,29 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   vez depois da atualização. Verificação:
   `test/extensions/mcp/mcp-extension/session-hardening.test.ts` e `test/core/trust/trust-store-integrity.test.ts`.
   Rollback: reverter o commit do MCP.
+## ADR-0047: observabilidade com um trace por prompt, OTLP conforme a spec e métricas em segundos (2026-12-10, proposta)
+
+- Contexto: a auditoria soteiros de 2026-12-10 (`docs/audits/soteiros-observabilidade-2026-12-10.md`) achou um trace
+  por processo (15 traceIds para 52 sessões no `traces.jsonl` local), o `TRACEPARENT` do processo trocado pela raiz
+  para sempre, exportação OTLP só em JSON, sem retry nem as variáveis padrão, métricas em ms com temporalidade delta
+  fixa e nenhum contexto de trace para bash ou MCP.
+- Opções consideradas: manter o trace por processo; trace por sessão; trace por prompt (Claude Code monitoring-usage
+  L237/L245). Para o protocolo: dependência protobuf (protobufjs, SDK do OpenTelemetry), codificador próprio ou só
+  JSON.
+- Decisão (as ⚠ vetáveis pelo dono no PR):
+  - A1 ⚠: uma raiz `invoke_agent nycode` por `agent_start`; a entrada W3C é honrada fora do TUI e no subagente; o
+    `TRACEPARENT` do processo vale a raiz só durante a invocação; bash, powershell e subagente recebem o do span da
+    tool.
+  - A2 ⚠: `nycode.tool.duration` e `nycode.llm.duration` em segundos, temporalidade cumulativa por padrão e exportação
+    de métricas periódica (`OTEL_METRIC_EXPORT_INTERVAL`), na troca de sessão e no encerramento; sem camada de
+    compatibilidade.
+  - A3 ⚠: codificador protobuf próprio (sem dependência nova), `http/protobuf` padrão, `http/json` por env, `grpc`
+    recusado com aviso; retry de 408/429/502/503/504 e de erro de rede com `Retry-After` ou backoff com jitter, dentro
+    do timeout do sinal.
+  - A4 ⚠: `_meta.traceparent` nas chamadas MCP só com exportação OTLP de traces configurada.
+  - A5 ⚠: variáveis TLS do OTLP fora; `/doctor` avisa e a doc aponta `NODE_EXTRA_CA_CERTS`.
+- Consequências: dashboards que usam os nomes `_ms` ou a temporalidade delta precisam mudar (CHANGELOG em Breaking
+  Changes e tabela em `packages/coding-agent/docs/observability.md`); a leitura local (`/diagnostico trace`,
+  `traces.jsonl`) passa a um trace por prompt, e spans fora de prompt (`session_start`, `input`) ficam em traces de um
+  span. Rollback: reverter o commit; sem reverter, `OTEL_EXPORTER_OTLP_PROTOCOL=http/json`,
+  `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta` e `NYCODE_DIAG=0`. Nada persistente migra.

@@ -558,7 +558,11 @@ export class McpClient {
 		send.onId?.(id);
 		const { headers } = send;
 		const progressToken = options.onProgress ? id : undefined;
-		const metaParams = this.stateless ? withStatelessMeta(params, this.meta) : params;
+		const callerParams =
+			options.meta === undefined
+				? params
+				: { ...params, _meta: { ...options.meta, ...(isObject(params?._meta) ? params._meta : {}) } };
+		const metaParams = this.stateless ? withStatelessMeta(callerParams, this.meta) : callerParams;
 		const requestParams =
 			progressToken === undefined
 				? metaParams

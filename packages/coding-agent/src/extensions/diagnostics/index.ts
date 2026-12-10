@@ -55,18 +55,17 @@ import { type Achado, abreviarHome, formatarDoctor, verificar } from "./doctor.t
 import { chave, criarRegistro, type Entrada, lerCaixa, redigir } from "./issue-log.ts";
 import { createRawApiBodyCapture } from "./observability/body-capture.ts";
 import { classifyToolError, ERROR_CATEGORY_ATTR, recordPermissionError } from "./observability/error-category.ts";
-import { criarExportadorSessao, registrarEventosTrilha, registrarHookNaTrilha } from "./observability/otel-config.ts";
-import { createOtlpMetricsBuffer } from "./observability/schema.ts";
 import {
-	type Attrs,
-	criarDetector,
-	criarGuardaLaco,
-	criarTrilha,
-	lerLimiteLaco,
-	lerLimites,
-} from "./observability/span-trail.ts";
+	criarExportadorSessao,
+	registrarEventosTrilha,
+	registrarHookNaTrilha,
+	resolveOtlpEnv,
+} from "./observability/otel-config.ts";
+import { createOtlpMetricsBuffer } from "./observability/schema.ts";
+import { criarDetector, criarGuardaLaco, lerLimiteLaco, lerLimites } from "./observability/span-trail.ts";
 import { criarFio } from "./observability/wire-observer.ts";
 import { type Aba, PainelDiagnostico } from "./panel.ts";
+import { criarContextoTrace } from "./trace-context.ts";
 
 export { ATALHO, type Deps } from "./base.ts";
 
@@ -88,31 +87,19 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	let achados: Achado[] | undefined;
 	let exp: ReturnType<typeof criarExportadorSessao> | undefined;
 	let sessaoExp: string | undefined;
-	const metricasBuf = createOtlpMetricsBuffer(agora);
+	const metricasBuf = createOtlpMetricsBuffer(agora, resolveOtlpEnv(env).temporality);
 
-	// Trilha: uma por processo; o filho herda o trace id de TRACEPARENT, o pai publica o seu para os filhos.
-	const trilha = criarTrilha({
+	const trace = criarContextoTrace({
+		env,
 		agora,
-		...(env.TRACEPARENT !== undefined ? { traceparent: env.TRACEPARENT } : {}),
+		filho,
 		aoFechar: (s) => {
 			exp?.enfileirar(s);
 			detector.aoFechar(s);
 		},
+		exportaTraces: () => exp?.exportaTraces === true,
 	});
-	if (!filho) env.TRACEPARENT = trilha.traceparent();
-	let spanAgente: string | undefined;
-	let spanTurno: string | undefined;
-	const spansTool = new Map<string, string>();
-	// G2: o traceparent do span de uma tool em curso, por toolCallId, para o subagente passar ao filho
-	// (o filho aninha sob `execute_tool subagent`, não sob a raiz). O filho também publica o seu: netos aninham igual.
-	(globalThis as Record<symbol, unknown>)[Symbol.for("nycode:diag-traceparent")] = (toolCallId: string) => {
-		const spanId = spansTool.get(toolCallId);
-		return spanId ? trilha.traceparent(spanId) : undefined;
-	};
-	const spansChat = new Set<string>();
-	const pai = () => spanTurno ?? spanAgente;
-	/** Span ativo para a correlação: tool em curso, senão chamada de modelo, senão turno, senão a raiz. */
-	const spanAtivo = () => [...spansTool.values()].at(-1) ?? [...spansChat].at(-1) ?? spanTurno ?? trilha.raizId;
+	const { trilha, spansChat, pai, spanAtivo } = trace;
 	// Avisos derivados (hook lento, modelo lento, tool em laço ou travada, falhas seguidas de modelo): caminho normal de captura.
 	const detector = criarDetector({
 		agora,
@@ -214,9 +201,11 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 		if (!ctxRef || gravando) return;
 		gravando = true;
 		try {
-			// Correlação log ↔ trilha (trace_id/span_id do OTel); histórico de outra execução (`op.ts`) fica sem ids.
-			const e: Entrada =
-				op?.ts !== undefined ? e0 : { ...e0, traceId: trilha.traceId, spanId: e0.spanId ?? spanAtivo() };
+			// Log ↔ trail correlation (the OTel trace_id/span_id), by the trace of the span itself; no active span, no ids.
+			// History from another run (`op.ts`) gets no ids.
+			const spanId = op?.ts !== undefined ? undefined : (e0.spanId ?? spanAtivo());
+			const traceId = spanId === undefined ? undefined : trilha.traceIdDe(spanId);
+			const e: Entrada = spanId !== undefined && traceId !== undefined ? { ...e0, traceId, spanId } : e0;
 			reg.adicionar(e, op);
 		} catch {
 		} finally {
@@ -386,7 +375,10 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 
 	const prepararExportador = () => {
 		if (exp && sessaoExp === sessao) return;
-		descarregar();
+		// The previous session's exporter takes the last metrics snapshot with that session's resource; the series start over.
+		// `encerrar` collects the metrics before any `await`, so the `reset` right after it does not erase that snapshot.
+		void exp?.encerrar(AbortSignal.timeout(10_000));
+		metricasBuf.reset();
 		sessaoExp = sessao;
 		exp = criarExportadorSessao({
 			env,
@@ -446,6 +438,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 		} catch {}
 		try {
 			prepararExportador();
+			trace.definirModo(ctx.mode);
 			trilha.evento("session_start", { "nycode.subagent": filho });
 			metricasBuf.typed
 				.counter("nycode.session.count")
@@ -472,7 +465,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 		})();
 		seguro(() => {
 			trilha.evento("session_shutdown");
-			trilha.fechar(trilha.raizId);
+			trace.encerrarAgente();
 		})();
 		for (const f of restaurar) {
 			try {
@@ -482,12 +475,16 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 		restaurar = [];
 		limparDoctor?.();
 		ctxRef = undefined;
-		// Entrega final com teto de 2 s: nunca atrasa o encerramento do Nycode.
+		// Final delivery capped at 2 s: it never delays Nycode's exit. The closed exporter is dropped: a session that starts
+		// later in the same process (a session switch) creates another.
+		const fim = exp;
+		exp = undefined;
+		sessaoExp = undefined;
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		try {
-			if (exp)
+			if (fim)
 				await Promise.race([
-					exp.descarregar(),
+					fim.encerrar(AbortSignal.timeout(2000)),
 					new Promise((r) => {
 						timer = setTimeout(r, 2000);
 					}),
@@ -500,36 +497,25 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 
 	nycode.on(
 		"agent_start",
-		seguro(() => {
-			spanAgente = trilha.abrir("invoke_agent nycode", {
-				"gen_ai.operation.name": "invoke_agent",
-				"gen_ai.agent.name": "nycode",
-			});
-		}),
+		seguro(() => trace.iniciarAgente(sessao)),
 	);
 	nycode.on(
 		"agent_end",
 		seguro(() => {
-			if (spanAgente) trilha.fechar(spanAgente);
-			spanAgente = spanTurno = undefined;
+			trace.encerrarAgente();
 			descarregar();
 		}),
 	);
 	nycode.on(
 		"turn_start",
 		seguro((e) => {
-			spanTurno = trilha.abrir(
-				"turn",
-				typeof e?.turnIndex === "number" ? { "nycode.turn.index": e.turnIndex } : undefined,
-				spanAgente,
-			);
+			trace.iniciarTurno(e?.turnIndex);
 			vigiar();
 		}),
 	);
 	nycode.on("turn_end", () => {
 		seguro(() => {
-			if (spanTurno) trilha.fechar(spanTurno);
-			spanTurno = undefined;
+			trace.encerrarTurno();
 			descarregar();
 		})();
 		vigiar();
@@ -538,11 +524,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	nycode.on(
 		"tool_execution_start",
 		seguro((e) => {
-			const nome = String(e?.toolName ?? "ferramenta");
-			const attrs: Attrs = { "gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": nome };
-			if (typeof e?.toolCallId === "string") attrs["gen_ai.tool.call.id"] = e.toolCallId;
-			const id = trilha.abrir(`execute_tool ${nome}`, attrs, pai());
-			if (typeof e?.toolCallId === "string") spansTool.set(e.toolCallId, id);
+			trace.iniciarTool(String(e?.toolName ?? "ferramenta"), e?.toolCallId);
 			vigiar();
 		}),
 	);
@@ -579,25 +561,21 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 		} catch {}
 		let id: string | undefined;
 		try {
-			id = spansTool.get(e?.toolCallId);
-			if (id) {
-				spansTool.delete(e.toolCallId);
-				trilha.fechar(
-					id,
-					{
-						...(typeof e?.durationMs === "number" ? { "nycode.tool.duration_ms": e.durationMs } : {}),
-						...(e?.isError ? { [ERROR_CATEGORY_ATTR]: classifyToolError(String(e?.toolName ?? "")) } : {}),
-					},
-					e?.isError ? "erro na ferramenta" : undefined,
-				);
-			}
+			id = trace.encerrarTool(
+				e?.toolCallId,
+				{
+					...(typeof e?.durationMs === "number" ? { "nycode.tool.duration_ms": e.durationMs } : {}),
+					...(e?.isError ? { [ERROR_CATEGORY_ATTR]: classifyToolError(String(e?.toolName ?? "")) } : {}),
+				},
+				e?.isError ? "erro na ferramenta" : undefined,
+			);
 			const toolName = String(e?.toolName ?? "ferramenta");
 			const isError = e?.isError === true;
 			metricasBuf.typed.counter("nycode.tool.calls").add(1, { "tool.name": toolName, is_error: isError });
 			if (typeof e?.durationMs === "number")
 				metricasBuf.typed
-					.histogram("nycode.tool.duration_ms")
-					.record(e.durationMs, { "tool.name": toolName, is_error: isError });
+					.histogram("nycode.tool.duration")
+					.record(e.durationMs / 1000, { "tool.name": toolName, is_error: isError });
 		} catch {}
 		try {
 			if (e?.isError) {
@@ -738,7 +716,9 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 			}
 			// O mesmo id está em `trace_id` do registro e em `traceId` da trilha: dá para procurar nos dois arquivos.
 			if (sub === "trace")
-				return avisar(`trace ${trilha.traceId} · trilha: ${til(caminhoTrilha)} · registro: ${til(caminhoLog)}`);
+				return avisar(
+					`trace ${trilha.traceId ?? "nenhum ainda (o próximo prompt abre um)"} · trilha: ${til(caminhoTrilha)} · registro: ${til(caminhoLog)}`,
+				);
 			if (sub && sub !== "eventos") return avisar("uso: /diagnostico [eventos|trace|limpar]");
 			await abrirModal(ctx, sub === "eventos" ? "eventos" : "problemas");
 		},

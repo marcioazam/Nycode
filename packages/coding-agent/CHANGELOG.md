@@ -76,6 +76,27 @@
 - `web_fetch` applies `web.allowedDomains` and `web.blockedDomains` before reading its caches, so a page cached before a policy change is no longer returned for a blocked host
 - HTTP hooks no longer follow redirects: a 3xx answer fails the hook like any other non-2xx status, and the redirect target receives no request
 - A background session no longer removes a live foreground session's lock: acquiring it throws `SessionLockError`, and releasing compares the pid stored in the lock file
+- Diagnostics traces are one trace per prompt: each `agent_start` opens an `invoke_agent nycode` root (with `gen_ai.conversation.id`), there is no process root span any more, an inherited `TRACEPARENT` is honored outside the TUI and in subagents only, and Nycode's own `TRACEPARENT` names the root only while the prompt runs. See [Observability](docs/observability.md)
+- The OTLP metrics `nycode.tool.duration_ms` and `nycode.llm.duration_ms` (ms) are now `nycode.tool.duration` and `nycode.llm.duration` (seconds), and metric temporality defaults to cumulative (`OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta` keeps delta); metrics are exported every `OTEL_METRIC_EXPORT_INTERVAL`, on a session change and at shutdown instead of at every turn
+- OTLP export defaults to `http/protobuf`; set `OTEL_EXPORTER_OTLP_PROTOCOL=http/json` for the previous JSON bodies
+
+### Added
+
+- OTLP exporter settings from the standard variables: `OTEL_EXPORTER_OTLP_{PROTOCOL,TIMEOUT,COMPRESSION}` and their per-signal forms, `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE`, `OTEL_METRIC_EXPORT_INTERVAL` and `OTEL_SDK_DISABLED`; `/doctor` warns about `grpc`, invalid values and the unsupported TLS file variables
+- OTLP export retries network errors and HTTP 408/429/502/503/504 with `Retry-After` or exponential backoff and jitter within the export timeout, sends gzip bodies on request and a `Nycode-OTLP-Exporter-JavaScript/<version>` User-Agent
+- `bash` and `powershell` commands get the `TRACEPARENT` of their `execute_tool` span; MCP `tools/call` requests carry `params._meta.traceparent` when OTLP trace export is configured
+- `nycode.llm.time_to_first_token` histogram and `nycode.llm.time_to_first_token_ms` on `chat` spans; `error.type` on failed spans; model-call log records carry the `EventName` `nycode.api_request` / `nycode.api_error`
+- [Observability](docs/observability.md) documents the trace model, the exported signals, the environment variables and the local files
+
+### Fixed
+
+- Shutdown waits for OTLP sends still in flight (up to 2 s), so the spans of the last `-p` prompt are no longer lost
+- `/debug` redacts credentials in the screen lines and session messages it writes, including values under secret-named JSON keys and lines whose highlighting splits a key from its value; the crash log and `/bug` also redact the JSON form `"password": "…"`
+- Log, body-capture and diagnostics records correlate with the trace of their own span instead of the process trace
+- `run_in_background` commands get the environment the `bash` and `powershell` tools build (session variables, spawn hook changes, the tool span's `TRACEPARENT`); the run extension started them with the process environment
+- OTLP export failures name the signal and the endpoint origin instead of the full URL, so a credential in the endpoint path or query string no longer reaches `diag.jsonl`; an invalid OTLP header is left out of the request and reported by name instead of failing the whole export and quoting its value
+- OTLP export writes the local `traces.jsonl` before any network wait and sends traces, metrics and logs in parallel, so a slow collector path for one signal no longer costs the others their shutdown budget; periodic metric exports no longer overlap, and nothing is sent after the exporter shut down
+- A prompt that ends mid-tool or mid-turn (a failed run, a shutdown) closes its open tool and turn spans with it (`nycode.tool.interrupted`), so they are exported and later records no longer correlate with them
 
 ## [2.1.0] - 2026-12-08
 

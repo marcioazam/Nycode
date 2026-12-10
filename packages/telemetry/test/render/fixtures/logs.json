@@ -1,0 +1,66 @@
+{
+	"resourceLogs": [
+		{
+			"resource": {
+				"attributes": [
+					{
+						"key": "service.name",
+						"value": {
+							"stringValue": "nycode"
+						}
+					},
+					{
+						"key": "service.version",
+						"value": {
+							"stringValue": "1.2.3"
+						}
+					}
+				]
+			},
+			"scopeLogs": [
+				{
+					"scope": {
+						"name": "nycode.diagnostics",
+						"version": "2.1.0"
+					},
+					"logRecords": [
+						{
+							"timeUnixNano": "1700000000000000000",
+							"observedTimeUnixNano": "1700000000000000000",
+							"severityNumber": 9,
+							"severityText": "INFO",
+							"body": {
+								"stringValue": "api_request"
+							},
+							"attributes": [
+								{
+									"key": "provider",
+									"value": {
+										"stringValue": "anthropic"
+									}
+								},
+								{
+									"key": "cost_usd",
+									"value": {
+										"doubleValue": 0.01
+									}
+								}
+							],
+							"traceId": "0123456789abcdef0123456789abcdef",
+							"spanId": "0123456789abcdef",
+							"eventName": "nycode.api_request"
+						},
+						{
+							"timeUnixNano": "1700000000001000000",
+							"observedTimeUnixNano": "1700000000002000000",
+							"body": {
+								"stringValue": ""
+							},
+							"attributes": []
+						}
+					]
+				}
+			]
+		}
+	]
+}

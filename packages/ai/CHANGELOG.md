@@ -15,6 +15,9 @@
 
 - The openai-completions replay no longer reads an encrypted `reasoning_details` entry stored in a tool call's `thoughtSignature` (the format sessions used before details moved to the thinking block); only the thinking-block signature is replayed
 - The Radius provider no longer imports a model catalog stored in the OAuth credential (`gatewayConfig`); the catalog comes from the models store or the gateway. The models store cache identity of a credential without `gatewayConfig` is unchanged
+### Added
+
+- Re-exported the typed OTLP/JSON payloads (`OtlpTracesData`, `OtlpMetricsData`, `OtlpLogsData`, `OtlpAnyValue`, `OtlpKeyValue`, `OtlpMetricsOptions`) and the protobuf encoders (`encodeOtlpTraces`, `encodeOtlpMetrics`, `encodeOtlpLogs`) from `@nycode/telemetry/render`
 
 ## [2.1.0] - 2026-12-08
 

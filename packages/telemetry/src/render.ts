@@ -81,9 +81,17 @@ export function renderTrace(spans: readonly StoredSpan[]): string {
 }
 
 export type {
+	OtlpAnyValue,
+	OtlpKeyValue,
 	OtlpLogRecord,
+	OtlpLogsData,
 	OtlpMetricInput,
+	OtlpMetricsData,
+	OtlpMetricsOptions,
+	OtlpScopeInfo,
+	OtlpSpanEventInput,
 	OtlpSpanInput,
+	OtlpTracesData,
 } from "./otlp.ts";
 export {
 	parseOtelHeaders,
@@ -92,3 +100,4 @@ export {
 	toOtlpMetrics,
 	toOtlpTraces,
 } from "./otlp.ts";
+export { encodeOtlpLogs, encodeOtlpMetrics, encodeOtlpTraces } from "./otlp-protobuf.ts";

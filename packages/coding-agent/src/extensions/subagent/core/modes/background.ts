@@ -9,9 +9,10 @@ import type { SessionMailbox } from "../../../_shared/events/session-mailbox.ts"
 import { SUBAGENT_CHANNEL } from "../../../_shared/events/subagent-events.ts";
 import { runSubagentStartHooks } from "../../../_shared/events/subagent-hooks.ts";
 import { cliSettings } from "../../../_shared/settings/cli-settings.ts";
+import { traceparentEnv } from "../../../_shared/trace/trace-seams.ts";
 import { sanitizeSubagentOutput, sanitizeSubagentText } from "../../../_shared/util/sanitize-output.ts";
 import { announceExternalFinish, announceExternalStart } from "../../../todo/external.ts";
-import { childRunEnv, traceparentEnv, turnKillLimit } from "../../env/child-env.ts";
+import { childRunEnv, turnKillLimit } from "../../env/child-env.ts";
 import { activeBackgroundRuns, MAX_BACKGROUND_RUNS, startBackgroundRun } from "../../fleet/background.ts";
 import { activeAutoBatchSlots } from "../../fleet/detach.ts";
 import { laneCorrelation, laneOutcome, toolCallScope } from "../../fleet/tracker.ts";

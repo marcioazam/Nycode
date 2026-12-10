@@ -10,6 +10,14 @@
 ### Fixed
 
 - `renderTrace` escapes bidi controls (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) and the line and paragraph separators (U+2028, U+2029) as `\uXXXX`, so text from another process cannot reorder or split a rendered line
+### Added
+
+- `encodeOtlpTraces`, `encodeOtlpMetrics` and `encodeOtlpLogs`: OTLP/HTTP binary (`application/x-protobuf`) encoding of the `toOtlp*` payloads per opentelemetry-proto v1.12.0, without a protobuf dependency
+- `toOtlpMetrics` takes `{ temporality: "delta" | "cumulative" }` (default delta); `OtlpLogRecord.eventName` is written as the LogRecord `eventName`
+
+### Changed
+
+- `toOtlpTraces`, `toOtlpMetrics` and `toOtlpLogs` return typed payloads (`OtlpTracesData`, `OtlpMetricsData`, `OtlpLogsData`) instead of `object`
 
 ## [2.1.0] - 2026-12-08
 

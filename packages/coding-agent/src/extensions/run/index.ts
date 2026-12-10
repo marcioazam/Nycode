@@ -45,12 +45,14 @@ export default function run(nycode: ExtensionAPI): void {
 	registerTaskSurface(nycode, reg);
 	registerRunTool(nycode, reg);
 	// bash run_in_background starts here: the registry owns the process, the Run section shows it, the finish starts a turn.
+	// The shell tool's environment (session variables, spawn hook, the tool span's TRACEPARENT) goes to the command.
 	backgroundShell.set((command, cwd, opts) => {
 		const rec = startShell(reg, {
 			command,
 			cwd,
 			awaited: true,
 			...(opts?.shell !== undefined ? { shell: opts.shell } : {}),
+			...(opts?.env !== undefined ? { env: opts.env } : {}),
 		});
 		return { id: rec.id, logPath: rec.logPath ?? "" };
 	});

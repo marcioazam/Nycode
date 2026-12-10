@@ -88,13 +88,11 @@ describe("OTLP time properties", () => {
 						},
 					],
 					{},
-				) as {
-					resourceSpans: [{ scopeSpans: [{ spans: [{ startTimeUnixNano: string; endTimeUnixNano: string }] }] }];
-				};
-				const [span] = out.resourceSpans[0].scopeSpans[0].spans;
+				);
+				const span = out.resourceSpans[0]?.scopeSpans[0]?.spans[0];
 				const expected = (BigInt(microseconds) * 1000n).toString();
-				expect(span.startTimeUnixNano).toBe(expected);
-				expect(span.endTimeUnixNano).toBe(expected);
+				expect(span?.startTimeUnixNano).toBe(expected);
+				expect(span?.endTimeUnixNano).toBe(expected);
 			}),
 		);
 	});

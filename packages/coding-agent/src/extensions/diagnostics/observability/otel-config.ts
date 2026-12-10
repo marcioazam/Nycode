@@ -7,7 +7,13 @@ import { readManagedSettings } from "../../_shared/settings/managed-settings.ts"
 import { eventoModelo, MAX_LINHA, type SubagenteEvento, seguro } from "../base.ts";
 import { type Entrada, redigir } from "../issue-log.ts";
 import { ERROR_CATEGORY_ATTR } from "./error-category.ts";
-import { criarExportador, lerTetoTrilhaBytes } from "./otlp-export.ts";
+import {
+	criarExportador,
+	lerTetoTrilhaBytes,
+	type OtlpCompression,
+	type OtlpProtocol,
+	type OtlpSignal,
+} from "./otlp-export.ts";
 import { type Attrs, type criarTrilha, lerLimites } from "./span-trail.ts";
 
 export interface GlobalOtelSettings {
@@ -159,6 +165,122 @@ export function resolveOtelConfig(
 	};
 }
 
+/** The standard OTLP exporter settings beyond endpoints and headers, read from the environment. */
+export interface OtlpEnv {
+	/** Protocol per signal; `undefined` when the signal asked for gRPC, which this exporter does not speak. */
+	readonly protocols: Readonly<Record<OtlpSignal, OtlpProtocol | undefined>>;
+	/** Budget of one export, retries included, per signal. */
+	readonly timeoutsMs: Readonly<Record<OtlpSignal, number>>;
+	readonly compression: Readonly<Record<OtlpSignal, OtlpCompression>>;
+	readonly temporality: "cumulative" | "delta";
+	readonly metricIntervalMs: number;
+	/** `OTEL_SDK_DISABLED=true`: no network export at all (the local `traces.jsonl` stays). */
+	readonly sdkDisabled: boolean;
+	/** One line per setting that was ignored or replaced by its default. */
+	readonly warnings: readonly string[];
+}
+
+const OTLP_SIGNALS: readonly OtlpSignal[] = ["traces", "metrics", "logs"];
+const DEFAULT_OTLP_TIMEOUT_MS = 10_000;
+const DEFAULT_METRIC_EXPORT_INTERVAL_MS = 60_000;
+const MAX_TIMER_MS = 2_147_483_647;
+
+/**
+ * Reads the OTLP exporter variables of the OTel specs (OTLP Exporter, OTLP metrics exporter, SDK environment
+ * variables): `OTEL_EXPORTER_OTLP_[<SIGNAL>_]{PROTOCOL,TIMEOUT,COMPRESSION}` (the per-signal one wins), the metrics
+ * temporality preference, `OTEL_METRIC_EXPORT_INTERVAL` and `OTEL_SDK_DISABLED`. A bad value is reported in `warnings`
+ * and replaced by the default; the TLS file variables are reported as unsupported.
+ */
+export function resolveOtlpEnv(env: Record<string, string | undefined>): OtlpEnv {
+	const warnings = new Set<string>();
+	const read = (name: string): string | undefined => env[name]?.trim() || undefined;
+	/** The per-signal variable, else the general one. */
+	const signalVar = (signal: OtlpSignal, suffix: string): { name: string; value: string } | undefined => {
+		for (const name of [`OTEL_EXPORTER_OTLP_${signal.toUpperCase()}_${suffix}`, `OTEL_EXPORTER_OTLP_${suffix}`]) {
+			const value = read(name);
+			if (value !== undefined) return { name, value };
+		}
+		return undefined;
+	};
+	const milliseconds = (name: string, value: string | undefined, fallback: number): number => {
+		if (value === undefined) return fallback;
+		// Node timers hold at most 2^31 - 1 ms; a longer one fires after 1 ms, which would turn an interval into a flood.
+		if (/^\d+$/.test(value) && Number(value) > 0 && Number(value) <= MAX_TIMER_MS) return Number(value);
+		warnings.add(`${name}=${value} não é um inteiro de ms entre 1 e ${MAX_TIMER_MS}: usando ${fallback}`);
+		return fallback;
+	};
+	const perSignal = <T>(of: (signal: OtlpSignal) => T): Record<OtlpSignal, T> => ({
+		traces: of("traces"),
+		metrics: of("metrics"),
+		logs: of("logs"),
+	});
+
+	const protocols = perSignal((signal): OtlpProtocol | undefined => {
+		const v = signalVar(signal, "PROTOCOL");
+		if (v === undefined) return "http/protobuf";
+		const protocol = v.value.toLowerCase();
+		if (protocol === "http/protobuf" || protocol === "http/json") return protocol;
+		if (protocol === "grpc") {
+			warnings.add(
+				`${v.name}=grpc: o Nycode só exporta OTLP por HTTP; ${signal} sem exportação (use http/protobuf)`,
+			);
+			return undefined;
+		}
+		warnings.add(`${v.name}=${v.value} não é um protocolo OTLP: usando http/protobuf`);
+		return "http/protobuf";
+	});
+	const timeoutsMs = perSignal((signal) => {
+		const v = signalVar(signal, "TIMEOUT");
+		return milliseconds(v?.name ?? "", v?.value, DEFAULT_OTLP_TIMEOUT_MS);
+	});
+	const compression = perSignal((signal): OtlpCompression => {
+		const v = signalVar(signal, "COMPRESSION");
+		if (v === undefined) return "none";
+		const value = v.value.toLowerCase();
+		if (value === "none" || value === "gzip") return value;
+		warnings.add(`${v.name}=${v.value} não é gzip nem none: sem compressão`);
+		return "none";
+	});
+
+	// `lowmemory` is delta for counters and histograms, the only instruments this exporter has.
+	const preference = read("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE");
+	const temporality = preference?.toLowerCase();
+	if (
+		preference !== undefined &&
+		temporality !== "cumulative" &&
+		temporality !== "delta" &&
+		temporality !== "lowmemory"
+	)
+		warnings.add(
+			`OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=${preference} não é cumulative, delta nem lowmemory: usando cumulative`,
+		);
+
+	const disabled = read("OTEL_SDK_DISABLED")?.toLowerCase();
+	if (disabled !== undefined && disabled !== "true" && disabled !== "false")
+		warnings.add(`OTEL_SDK_DISABLED=${disabled} não é true nem false: exportação ligada`);
+
+	for (const prefix of ["", ...OTLP_SIGNALS.map((signal) => `${signal.toUpperCase()}_`)])
+		for (const tls of ["CERTIFICATE", "CLIENT_KEY", "CLIENT_CERTIFICATE"]) {
+			const name = `OTEL_EXPORTER_OTLP_${prefix}${tls}`;
+			if (read(name) !== undefined)
+				warnings.add(`${name} não é suportado (TLS do Node.js): para uma CA própria use NODE_EXTRA_CA_CERTS`);
+		}
+
+	return {
+		protocols,
+		timeoutsMs,
+		compression,
+		temporality: temporality === "delta" || temporality === "lowmemory" ? "delta" : "cumulative",
+		metricIntervalMs: milliseconds(
+			"OTEL_METRIC_EXPORT_INTERVAL",
+			read("OTEL_METRIC_EXPORT_INTERVAL"),
+			DEFAULT_METRIC_EXPORT_INTERVAL_MS,
+		),
+		sdkDisabled: disabled === "true",
+		warnings: [...warnings],
+	};
+}
+
 export interface HeadersProviderOptions {
 	readonly now?: () => number;
 	readonly ttlMs?: number;
@@ -253,6 +375,17 @@ export function criarExportadorSessao(input: PrepararExportadorInput) {
 	}
 	const globalSettings = readGlobalOtelSettings(input.agentDir);
 	const resolved = resolveOtelConfig(input.env, globalSettings, baseResource);
+	const otlpEnv = resolveOtlpEnv(input.env);
+	// Settings of an export nobody configured are not worth a footer warning; /doctor still lists them.
+	if (Object.keys(resolved.endpoints).length > 0)
+		for (const aviso of otlpEnv.warnings) input.aoFalhar(`configuração OTLP: ${aviso}`);
+	const ligado = (signal: OtlpSignal) => !otlpEnv.sdkDisabled && otlpEnv.protocols[signal] !== undefined;
+	const { traces, metrics, logs } = resolved.endpoints;
+	const endpoints = {
+		...(traces !== undefined && ligado("traces") ? { traces } : {}),
+		...(metrics !== undefined && ligado("metrics") ? { metrics } : {}),
+		...(logs !== undefined && ligado("logs") ? { logs } : {}),
+	};
 	const headersProvider = createHeadersProvider(resolved.headersHelper, {
 		...(input.now !== undefined ? { now: input.now } : {}),
 		...(input.helperExec !== undefined ? { exec: input.helperExec } : {}),
@@ -260,7 +393,7 @@ export function criarExportadorSessao(input: PrepararExportadorInput) {
 	});
 	return criarExportador({
 		arquivo: input.caminhoTrilha,
-		endpoints: resolved.endpoints,
+		endpoints,
 		signalHeaders: resolved.headers,
 		...(headersProvider !== undefined ? { headersProvider } : {}),
 		recurso: resolved.resource,
@@ -272,6 +405,13 @@ export function criarExportadorSessao(input: PrepararExportadorInput) {
 			return { ...s, attrs };
 		},
 		aoFalhar: input.aoFalhar,
+		protocolos: otlpEnv.protocols,
+		timeoutsMs: otlpEnv.timeoutsMs,
+		compressao: otlpEnv.compression,
+		temporalidade: otlpEnv.temporality,
+		intervaloMetricasMs: otlpEnv.metricIntervalMs,
+		...(input.versao !== undefined ? { versao: input.versao } : {}),
+		...(input.now !== undefined ? { agora: input.now } : {}),
 	});
 }
 

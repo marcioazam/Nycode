@@ -50,32 +50,85 @@ test("lerTraceparent aceita só o formato W3C", () => {
 
 test("ids aleatórios são hex minúsculo de 32 e 16 caracteres", () => {
 	const t = criarTrilha();
-	assert.match(t.traceId, /^[0-9a-f]{32}$/);
-	assert.match(t.raizId, /^[0-9a-f]{16}$/);
+	assert.equal(t.traceId, undefined); // nenhum trace antes da primeira invocação
+	assert.match(t.abrirRaiz("r"), /^[0-9a-f]{16}$/);
+	assert.match(t.traceId ?? "", /^[0-9a-f]{32}$/);
 	assert.match(t.abrir("x"), /^[0-9a-f]{16}$/);
 });
 
-test("traceparent válido reaproveita o traceId e a raiz é filha do span recebido", () => {
-	const { trilha } = fake({ traceparent: `00-${T}-${S}-01` });
+test("entrada válida: a raiz usa o traceId dela e é filha do span recebido", () => {
+	const { trilha } = fake();
+	trilha.definirEntrada(`00-${T}-${S}-01`);
+	const raiz = trilha.abrirRaiz("invoke_agent nycode");
 	assert.equal(trilha.traceId, T);
-	assert.equal(trilha.traceparent(), `00-${T}-${trilha.raizId}-01`);
-	const raiz = trilha.fechar(trilha.raizId);
-	assert.equal(raiz?.parentId, S);
+	assert.equal(trilha.traceparent(), `00-${T}-${raiz}-01`);
+	assert.equal(trilha.fechar(raiz)?.parentId, S);
 });
 
-test("traceparent inválido gera trace novo e raiz sem pai", () => {
-	const { trilha } = fake({ traceparent: "lixo" });
+test("entrada inválida: a raiz abre um trace novo, sem pai", () => {
+	const { trilha } = fake();
+	trilha.definirEntrada("lixo");
+	const raiz = trilha.abrirRaiz("invoke_agent nycode");
 	assert.notEqual(trilha.traceId, T);
-	assert.equal(trilha.fechar(trilha.raizId)?.parentId, undefined);
+	assert.equal(trilha.fechar(raiz)?.parentId, undefined);
+});
+
+test("cada raiz abre o seu trace; sem raiz aberta, traceparent() não tem span", () => {
+	const { trilha } = fake();
+	const r1 = trilha.abrirRaiz("invoke_agent nycode");
+	const t1 = trilha.traceId;
+	trilha.fechar(r1);
+	assert.equal(trilha.traceparent(), undefined);
+	assert.equal(trilha.traceId, t1); // o último trace continua visível para o /diagnostico
+	trilha.abrirRaiz("invoke_agent nycode");
+	assert.notEqual(trilha.traceId, t1);
+});
+
+test("fora de invocação: sob a entrada honrada, senão um trace só do span", () => {
+	const { trilha } = fake();
+	const a = trilha.evento("a");
+	const b = trilha.evento("b");
+	assert.equal(a.parentId, undefined);
+	assert.notEqual(a.traceId, b.traceId);
+	trilha.definirEntrada(`00-${T}-${S}-01`);
+	const c = trilha.evento("c");
+	assert.equal(c.traceId, T);
+	assert.equal(c.parentId, S);
+});
+
+test("pai explícito conhecido fica no trace dele; desconhecido é ignorado", () => {
+	const { trilha } = fake();
+	const r1 = trilha.abrirRaiz("invoke_agent nycode");
+	const antigo = trilha.abrir("antigo");
+	trilha.fechar(antigo);
+	trilha.fechar(r1);
+	const r2 = trilha.abrirRaiz("invoke_agent nycode");
+	const tardio = trilha.evento("tardio", {}, undefined, antigo);
+	assert.equal(tardio.parentId, antigo);
+	assert.equal(tardio.traceId, trilha.traceIdDe(r1));
+	const orfao = trilha.evento("órfão", {}, undefined, "f".repeat(16));
+	assert.equal(orfao.parentId, r2);
+	assert.equal(orfao.traceId, trilha.traceIdDe(r2));
+});
+
+test("fechar a raiz grava os contadores nela e os zera para a próxima", () => {
+	const { trilha } = fake();
+	trilha.contar("nycode.hook.status.quiet");
+	trilha.contar("nycode.hook.status.quiet");
+	const r1 = trilha.abrirRaiz("invoke_agent nycode");
+	assert.equal(trilha.fechar(r1)?.attrs["nycode.hook.status.quiet.count"], 2);
+	const r2 = trilha.abrirRaiz("invoke_agent nycode");
+	assert.equal(trilha.fechar(r2)?.attrs["nycode.hook.status.quiet.count"], undefined);
 });
 
 test("abrir/fechar: pai padrão é a raiz, durMs usa o relógio injetado, attrs mesclam", () => {
 	const { trilha, avanca } = fake();
+	const raiz = trilha.abrirRaiz("invoke_agent nycode");
 	const a = trilha.abrir("a", { x: 1 });
 	avanca(25);
 	const s = trilha.fechar(a, { y: "z" });
 	assert.ok(s);
-	assert.equal(s.parentId, trilha.raizId);
+	assert.equal(s.parentId, raiz);
 	assert.equal(s.durMs, 25);
 	assert.equal((s.fim ?? 0) - s.inicio, 25);
 	assert.deepEqual(s.attrs, { x: 1, y: "z" });
@@ -99,11 +152,12 @@ test("fechar id desconhecido devolve undefined", () => {
 test("evento é instantâneo, filho da raiz, e chama aoFechar", () => {
 	const vistos: string[] = [];
 	const { trilha } = fake({ aoFechar: (s: { nome: string }) => vistos.push(s.nome) });
+	const raiz = trilha.abrirRaiz("invoke_agent nycode");
 	const e = trilha.evento("ev", { k: true }, "ruim");
 	assert.equal(e.tipo, "evento");
 	assert.equal(e.durMs, 0);
 	assert.equal(e.fim, e.inicio);
-	assert.equal(e.parentId, trilha.raizId);
+	assert.equal(e.parentId, raiz);
 	assert.equal(e.erro, "ruim");
 	const a = trilha.abrir("sp");
 	trilha.fechar(a);
@@ -137,16 +191,22 @@ test("máximo padrão do anel é 500", () => {
 	assert.equal(r[0]?.nome, "e20");
 });
 
-test("spans abertos limitados a 1000: o mais antigo é descartado", () => {
+test("spans abertos limitados a 1000: o mais antigo é descartado, nunca a raiz em curso", () => {
 	const { trilha } = fake();
+	const raiz = trilha.abrirRaiz("invoke_agent nycode");
 	const primeiro = trilha.abrir("p");
 	for (let i = 0; i < 1000; i++) trilha.abrir("x");
 	assert.equal(trilha.fechar(primeiro), undefined);
+	assert.ok(trilha.fechar(raiz));
 });
 
-test("traceparent(spanId) usa o span dado", () => {
+test("traceparent(spanId) usa o span dado, no trace dele; span desconhecido não tem traceparent", () => {
 	const { trilha } = fake();
-	assert.equal(trilha.traceparent(S), `00-${trilha.traceId}-${S}-01`);
+	trilha.abrirRaiz("invoke_agent nycode");
+	const a = trilha.abrir("a");
+	assert.equal(trilha.traceparent(a), `00-${trilha.traceId}-${a}-01`);
+	assert.equal(trilha.traceparent(S), undefined);
+	assert.equal(trilha.traceIdDe(S), undefined);
 });
 
 test("resumo soma tokens, conta por nome e erros", () => {

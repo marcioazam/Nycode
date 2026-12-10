@@ -317,6 +317,18 @@ describe("McpClient", () => {
 		await vi.advanceTimersByTimeAsync(20);
 		expect(listing.value).toBeInstanceOf(McpTimeoutError);
 		expect((listing.value as McpTimeoutError).timeoutMs).toBe(20);
+	it("sends the caller's _meta entries, under the client's own progress token", async () => {
+		const { client, server } = await connect();
+		const seen: unknown[] = [];
+		server.setHandler("tools/call", (request) => {
+			seen.push((request.params as Record<string, unknown>)._meta);
+			return { content: [] };
+		});
+		const traceparent = "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01";
+		await client.callTool("a", {}, { meta: { traceparent } });
+		await client.callTool("b", {}, { meta: { traceparent, progressToken: "mine" }, onProgress: () => {} });
+		await client.callTool("c", {});
+		expect(seen).toEqual([{ traceparent }, { traceparent, progressToken: 3 }, undefined]);
 		await client.close();
 	});
 
