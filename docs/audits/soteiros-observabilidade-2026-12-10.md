@@ -31,7 +31,7 @@ que valem para o código estão copiadas no Log de decisões e os critérios de 
 - [x] 14. Docs, CHANGELOGs, ADR-0047 e registro
 - [x] 15. Revisão de código e correções
 - [x] 16. E2E com collector OTel real e stubs
-- [ ] 17. Gate único, prova vermelha e commit
+- [x] 17. Gate único, prova vermelha e commit
 - [ ] 18. Abrir PR via git-delivery, sem merge
 - [ ] 19. Captura no IA-Brain e plan-reviewer por último
 
@@ -372,6 +372,43 @@ limpa antes e depois, HEAD igual no fim; scratch `/var/tmp/obs-gate2.0uGiyH`), 0
 - O `run-static.sh` do `local.sh` mede só Python (`No lines with coverage information in this diff`); a cobertura do
   TypeScript desta mudança vem da medição acima.
 
+Rodada 3, script `/tmp/obs-gate3.sh` em segundo plano, no head `a2a992a5e` (desde `574800440` só este registro mudou;
+árvore limpa antes e depois, HEAD igual no fim; scratch `/var/tmp/obs-gate3.BnZRiu`), 03:19 a 03:29: repete os dois
+checks que falharam na rodada 2.
+
+| Check | Exit | s | Resultado |
+|:-|:-|:-|:-|
+| `./test.sh` | 1 | 405 | 1 falha no chord (5.589 passam, 86 pulados); os outros pacotes passam, o coding-agent inteiro (vitest 14.530 passam e 56 pulados; `node --test` 129/129) |
+| `scripts/ci/local.sh` (`BASE_SHA` = BASE) | 0 | 207 | ci-static ok (110 s), ci-security ok (97 s), instruction-budget ok |
+
+- `./test.sh`: só `packages/chord/test/remote/consumer/remote-object/holds.test.ts` ("costs about as much per member
+  at 16,384 members as at 256: no scan per member"), que compara o custo por membro em dois tamanhos: razão 5,20 para
+  o teto de 3,25. O load de 1 minuto estava em 5,25 no início, mas o de 15 minutos em 20,7, e no fim do passo de
+  testes os três estavam em 13,2, 24 e 24: gates de outras sessões em paralelo. Este diff não tem arquivo do chord, e
+  nenhum export dos arquivos alterados do telemetry (`otlp.ts`, `render.ts`, `otlp-protobuf.ts`) aparece em
+  `packages/chord/src`, que importa do telemetry só spans tipados, métricas e contextos no-op. O mesmo teste falhou do
+  mesmo jeito no gate 3 do PR #574 (razão 6,70 com load 54) e passou lá com a máquina quieta. Instável por carga,
+  anterior a esta mudança e fora do escopo (o PR #556 remove o pacote): relatado, teste sem mudança. O
+  `tool-renderer-examples.test.ts` da rodada 2 passou nesta.
+
+Rodada 4, script `/tmp/obs-gate4.sh` em segundo plano, no mesmo head `a2a992a5e` (árvore limpa antes e depois, HEAD
+igual no fim; scratch `/var/tmp/obs-gate4.GpI9RA`), 03:32 a 03:38: roda só o `./test.sh`, depois de esperar a máquina
+quieta, como manda a lição do PR #574 no IA-Brain (nenhum `vitest` de outra sessão e load de 1 minuto abaixo de 12,
+consulta a cada 30 s, até 45 minutos). Começou na hora, com load 11,6, 12,8 e 18,7.
+
+| Check | Exit | s | Resultado |
+|:-|:-|:-|:-|
+| `./test.sh` | 0 | 375 | todos os pacotes passam, nenhuma falha no log |
+
+- Totais: scripts da raiz 91/91; agent-core 170; ai 2.565 (892 pulados); chord 5.590 (86 pulados); codemode 267;
+  coding-agent 14.530 no vitest (56 pulados) e 129/129 no `node --test`; durable 2.176 duas vezes (6 pulados), store
+  557 (5 pulados) e workers 43; env 186 (2 pulados); evals 107; mcp 249; schema 8.772 (9 falhas esperadas, 2 pulados);
+  telemetry 83; tui sem falha (`node --test` com reporter de pontos).
+- Com isso, todos os checks do plano estão verdes no código final (`574800440`; `a2a992a5e` só muda este registro):
+  build, check, `./test.sh` (rodada 4), mcp-conformance, `local.sh` com o `run-static.sh` (rodada 3), cobertura TS do
+  diff (97%), estrutura sem achado novo, `affects` (`functional`, só relato) e released-changelogs. O git-deliver roda
+  o `local.sh` e o `affects` de novo no head enviado.
+
 ## Scorecard
 
 Depois da transformação; "verificado" depende das tarefas 15 a 17 (revisão, E2E e gate), registradas em Resultados.
@@ -432,7 +469,7 @@ Depois da transformação; "verificado" depende das tarefas 15 a 17 (revisão, E
   remoção forçada).
 - Tarefa 17: o worktree de BASE ficou em `/var/tmp/obs-base`, não em `/tmp/obs-base`: o `/tmp` é tmpfs com ~5 GB livres,
   pouco para `npm ci` e build.
-- Tarefa 17: as rodadas 2 e 3 do gate rodaram num script da sessão principal em segundo plano, não no gate-runner (o
+- Tarefa 17: as rodadas 2 a 4 do gate rodaram em scripts da sessão principal em segundo plano, não no gate-runner (o
   `bash` dele corta em 600 s e o `local.sh` vai até 900 s); o `structure.py` mede um `git archive HEAD`, não o
   worktree (saída de build ignorada pelo git); a cobertura TS vem do vitest v8 com `diff-cover`, porque o
   `run-static.sh` mede só Python.
