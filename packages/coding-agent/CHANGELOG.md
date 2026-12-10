@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Release binaries are built with Bun 1.4.5 (was 1.4.4).
+
+### Fixed
+
+- Print and JSON mode runs, subagents included, no longer run the `statusLine` command, arm its refresh timer or watch the settings files, and no longer leave an orphan `node` process behind.
+- Skill discovery reads and parses each skill file once per startup pass and resolves the `skillOverrides` chain once per catalog build, which lowers startup CPU and peak memory with large skill catalogs.
+
 ## [2.1.0] - 2026-12-08
 
 ### New Features

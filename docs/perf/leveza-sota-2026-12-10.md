@@ -78,12 +78,12 @@ suposições ⚠, vetáveis pelo dono.
 - [x] 2. Perfilar artefatos já construídos
 - [x] 3. status-line: nada sem UI
 - [x] 4. claude-skills: overrides 1x por passada
-- [ ] 5. Fábricas e session_start pela medição
+- [x] 5. Fábricas e session_start pela medição
 - [x] 6. Binário: receita de produção do Bun
 - [x] 7. CI: Bun 1.4.5 na publicação
 - [x] 8. Memo do contexto de fronteira se ≥5%
 - [x] 9. fleet-ui: tick só com linhas
-- [ ] 10. Rodada A/B e lista de aprovação
+- [x] 10. Rodada A/B e lista de aprovação
 - [ ] 11. Gate único (gate-runner)
 - [ ] 12. Entrega: PR aberto via git-delivery
 - [ ] 13. Captura no IA-Brain
@@ -102,6 +102,8 @@ Tudo roda localmente, sem API e sem compilar nada durante o trabalho (regra do c
   `voluntary_ctxt_switches` lidos de `/proc/<pid>/status`.
 - Turno: RPC com 20 prompts contra o stub, retomando (`--session`) uma cópia da maior sessão de até 10 MB. Mede-se o
   CPU do processo por turno.
+- Tarefa 10: a partida usou `ab-start.py` no lugar do `hyperfine`, e o A6 das alavancas de partida usou o perfil do
+  código da alavanca. Os desvios estão no log (01:58).
 
 ## Linha de base (tarefa 2)
 
@@ -202,19 +204,204 @@ Retomada de uma cópia da maior sessão ≤10 MB (9,35 MB, 476 linhas), 20 promp
 
 ## Resultados (tarefa 10)
 
-(preencher)
+Seis rodadas locais sem API em 2026-12-10, até 01:58, com a carga da máquina entre 4 e 50 por outras sessões. Cada
+rótulo é um artefato construído do seu commit na worktree A/B (`/tmp/leveza/ab-build.sh`): bundle npm sob node 24 e
+binário Bun 1.4.5. Rótulos: base (2e2649f4e); t3, t4, t9 e t5, cumulativos nessa ordem; t6 e t6b, só binário; final
+(6b30c2cae, o head).
+
+| Rodada | Janela | Carga | Casos |
+|---|---|---|---|
+| 1 | até 01:31 | 4,1–7,2 | partida sem UI base/t3/t4/t9/Pi; TUI ociosa base × t9 |
+| 2 | 01:35–01:41 | 6–15 | perfis de handler base/t3/t4/t5; partida sem UI; TUI pronta; RPC ×3; TUI ociosa base × t5 |
+| 3 | 01:41–01:45 | 5,8–49,9 | pico de RSS isolado base/t9/t5; `--version`; RPC ×5; TUI pronta (node) |
+| 4 | 01:50–01:54 | 4,2–23,7 | head final × base: partida sem UI e TUI ociosa |
+| 5 | 01:55 | 6–12 | partida sem UI base/final/Pi em H1, n=10 (descartada: σ de 175 a 300 ms) |
+| 6 | 01:56–01:57 | 16–23 | partida sem UI base/final/Pi em H1, n=20 (scorecard) |
+
+### Decisão por alavanca (A6)
+
+Medida das alavancas de partida: ms inclusivos da thread principal no handler ou na função que a alavanca muda
+(`node --cpu-prof` com intervalo de 250 µs, H2, 10 rodadas intercaladas, `/tmp/leveza/ab-prof.py`). Os valores
+incluem o custo do profiler e servem para comparar rótulos entre si. O porquê dessa medida está no log (01:58).
+
+| Tarefa | Commit | Medida | Antes | Depois | Diferença (σ_a+σ_b) | Mínimo | Decisão |
+|---|---|---|---|---|---|---|---|
+| 3. status-line sem UI | 38862008e | handler `session_start` do status-line (base → t3) | 11,6±5,7 ms | 0,1±0,1 ms | −11,5 (5,8) | ≥5 ms | fica |
+| 4. overrides uma vez | ddf28389c | resolução de overrides (`skillOverrideFor` em t3 → `skillOverrides` em t4) | 11,7±6,3 ms | 0,2±0,2 ms | −11,5 (6,5) | ≥5 ms | fica |
+| 5. skill lida uma vez | 2877508e1 | YAML (`parseClaudeFrontmatter`, t4 → t5) | 62,0±21,3 ms | 15,0±4,3 ms | −47,0 (25,6) | ≥5 ms | fica |
+| | | pico de RSS do `-p`, binário H2 (t9 → t5, rodada 3, n=5) | 230,3±1,0 MiB | 198,5±0,9 MiB | −31,8 (1,9) | ≥2 MiB | |
+| 6. receita do Bun | 6d2634b89, e631347a0 | tamanho do binário | 166.365.360 B | 169.552.048 B | +3,19 MB | ≥1 MB a menos | revertida (c32d204c2) |
+| 7. Bun 1.4.5 na publicação | 9b0044b0b | atualização de versão (D2), sem A6: o build local e os binários do A/B já usam 1.4.5 | | | | | fica |
+| 8. memo do contexto de fronteira | — | `buildBoundaryContext` no CPU por turno (tarefa 2) | 3,1% | | | ≥5% | sem edição |
+| 9. tick do fleet-ui | 56ddf4a45 | trocas de contexto voluntárias em 60 s ociosos, node, duas rodadas (n=6) | 841,7 | 594,8 | −29,3% | ≥30% | revertida (6b30c2cae) |
+
+- Faixas brutas (mínimo a máximo) das medidas de perfil, sem sobreposição: status-line 8,2–27,0 → 0,0–0,3 ms;
+  overrides 7,0–26,4 → 0,0–0,6 ms; YAML 49,2–118,5 → 11,0–26,0 ms.
+- A tarefa 5 também cortou o `resources_discover` do claude-skills de 34,8±11,2 para 4,2±2,3 ms. A soma dos handlers
+  medidos caiu de 168,0±113,7 ms (base) para 65,8±29,0 ms (t5).
+- Tarefa 9 por rodada (t3, t4 e t5 não agem na TUI ociosa, então a rodada 2 mede o t9):
+
+  | Rodada | Execução | Trocas de contexto, base → candidato | CPU (ticks de 10 ms) |
+  |---|---|---|---|
+  | 1, candidato t9 | node | 858,0±19,1 → 588,3±63,8 (−31,4%) | 32,3 → 28,0 |
+  | 2, candidato t5 | node | 825,3±58,4 → 601,3±79,0 (−27,1%) | 33,3 → 26,3 |
+  | 1, candidato t9 | binário | 11.730±566 → 11.366±278 (−3,1%) | 60,7 → 50,7 |
+  | 2, candidato t5 | binário | 11.607,7±76,6 → 10.898,3±74,4 (−6,1%) | 69,0 → 54,3 |
+
+  O efeito esperado sob node era de cerca de 240 das ~840 acordadas por minuto; no binário o timer de GC do Bun
+  domina as trocas. O RssAnon não mudou.
+
+### Head final contra a base (rodada 4)
+
+`-p "say ok"` contra o stub, 10 rodadas intercaladas, CPU da árvore de processos (`/tmp/leveza/treecpu.py`):
+
+| Caso | CPU (ms) | Parede (ms) | Pico de RSS (MiB) | Órfãos |
+|---|---|---|---|---|
+| binário H1 | 381,5±17,2 → 328,8±17,6 (−13,8%) | 198,7±9,0 → 188,2±11,2 (dentro de σ) | 150,4 → 144,9 (−5,5) | 1 → 0 |
+| binário H2 | 875,5±35,1 → 617,8±21,1 (−29,4%) | 369,6±17,6 → 287,6±13,2 (−22,2%) | 229,3 → 198,4 (−30,9) | 0 → 0 |
+| node H1 | 645,0±36,1 → 585,9±48,3 (dentro de σ) | 430,4±20,2 → 417,6±24,9 (dentro de σ) | 175,3 → 173,7 (−1,6) | 0 → 0 |
+| node H2 | 940,7±44,1 → 776,8±32,6 (−17,4%) | 599,3±25,0 → 527,1±17,1 (−12,1%) | 202,1 → 181,3 (−20,8) | 0 → 0 |
+
+- As diferenças em % passam de σ_base+σ_final, e o pico de RSS passa de σ nos quatro casos (σ ≤ 5 MiB).
+- TUI ociosa (60 s, 3 rodadas): base e final iguais dentro de σ.
+  - Binário: 12.042±245 contra 11.949±698 trocas de contexto, 64,7 contra 64,0 ticks de CPU, RssAnon de 74,7 MiB
+    nos dois.
+  - Node: 819,7±63,1 contra 817,3±24,4 trocas, 37,7 contra 35,7 ticks, RssAnon de 101,3 contra 101,7 MiB.
+
+### Outras medidas
+
+- Tamanho: o binário passou de 166.365.360 para 166.369.456 B (+4.096 B). O tarball npm (`npm pack --dry-run`,
+  `/tmp/leveza/ab-pack.sh`) passou de 15.798.808 para 15.800.139 B empacotado e de 53.136.306 para 53.146.059 B
+  desempacotado, com 5.322 arquivos nos dois.
+- AC4: o head final envia o mesmo fingerprint da base nos quatro casos (binário e node, H1 e H2;
+  `/tmp/leveza/ab-fp.sh`), com corpo de 13.514 B em H1 e 35.402 B em H2; o t5 também. Em H1 o `system` difere
+  entre binário e node só pelo caminho do executável, como na base.
+- Saída da CLI: `--help` (251 linhas) e `--list-models` (17 linhas) iguais entre base e final nos quatro casos
+  (`/tmp/leveza/ab-cli.sh`).
+- Pico de RSS isolado (rodada 3, `-p`, n=5, MiB):
+
+  | Caso | base | t9 | t5 |
+  |---|---|---|---|
+  | binário H1 | 152,7±0,3 | 152,3±0,6 | 145,0±0,8 |
+  | binário H2 | 231,9±1,1 | 230,3±1,0 | 198,5±0,9 |
+  | node H1 | 175,7±0,6 | 175,3±0,8 | 173,8±0,7 |
+  | node H2 | 201,7±1,0 | 204,7±4,9 | 181,3±0,3 |
+
+  A queda vem do t5, não do t9 nem do build. Ela aparece também em H1 porque o claude-skills inclui as 12 skills
+  embutidas em `resources/skills` (K6, `claude-skills/index.ts:84-86`). O bundle integ da tarefa 2 não tinha
+  `resources/`, por isso lá o handler custava ~1 ms em H1.
+- Por turno (RPC, H1, node, 8 pares alternados base × t5): 339±146 contra 336±155 ms de CPU por turno, com
+  diferença pareada média de −3 ms. Nenhuma alavanca mantida roda por turno, e nenhuma regressão aparece. A
+  dispersão vem da carga: os pares 1 a 3 ficaram em 155–260 ms, perto dos 157,5 ms da tarefa 2, e os pares 4 a 8 em
+  400–545 ms.
+- TUI até pronta (H1, n=8): binário 294,6±68,8 → 305,5±71,5 ms (t5); node 468,2±24,0 → 510,6±47,0 ms na rodada
+  2 e 1.492,9±164,9 → 1.465,5±135,3 ms na rodada 3, com carga até 50. Diferenças dentro de σ: com UI o status-line
+  continua rodando, e H1 só tem as 12 skills embutidas.
+- `--version` (n=10): parede e CPU iguais (binário H1 97,3±12,0 → 92,4±5,0 ms; node H1 241,8±15,5 →
+  238,8±10,3 ms). O `main.ts:161` sai antes de carregar extensões. O pico do binário caiu 1,3 MiB em H1 e 1,2 MiB
+  em H2, acima de σ e abaixo do mínimo de 2 MiB, sem causa atribuída.
 
 ## Scorecard
 
-(preencher)
+Medidas locais sem API. Partida sem UI da rodada 6 (H1, n=20, carga 16–23); o resto das rodadas indicadas.
 
-## Lista de aprovação do dono (cortes visíveis, não aplicados)
+| Medida | Nycode base | Nycode final | Pi 1.8.0 (node) | Claude Code 2.1.340 | Final contra a referência |
+|---|---|---|---|---|---|
+| Partida sem UI, binário H1: CPU da árvore | 621,5±233,2 ms | 480,5±141,1 ms (mediana 412) | 421,8±90,4 ms (mediana 376) | não avaliado | lacuna dentro de σ (mediana +10%) |
+| Partida sem UI, binário H1: parede | 372,6±248,9 ms | 287,6±108,5 ms (mediana 233) | 295,4±67,9 ms (mediana 258) | não avaliado | SOTA (empate, mediana −10%) |
+| Partida sem UI, binário H1: pico de RSS | 149,3 MiB | 144,3 MiB | 112,0 MiB | não avaliado | lacuna de 32 MiB |
+| `--version`, binário H1 (rodada 3) | 97,3 ms; 122,8 MiB | 92,4 ms; 121,5 MiB (t5) | 142,2 ms; 100,8 MiB | não avaliado | SOTA em tempo; lacuna de 21 MiB |
+| TUI até pronta, binário H1 (rodada 2) | 294,6±68,8 ms | 305,5±71,5 ms (t5) | ≤244 ms (estimado) | não avaliado | lacuna estimada de ≥50 ms |
+| TUI ociosa: RssAnon (rodadas 2 e 4) | 74,7 MiB | 74,7 MiB | 68,9 MiB | 91–93 MB (2026-11-24, config real) | lacuna de 5,8 MiB para o Pi |
+| TUI ociosa: trocas de contexto em 60 s | 12.042 | 11.949 | 10,7 | não avaliado | lacuna (~1.100 vezes) |
+| TUI ociosa: CPU em 60 s | 0,65 s | 0,64 s | 0 | não avaliado | lacuna |
+| Binário | 166,4 MB | 166,4 MB | sem binário (instalação npm de 127,4 MB, sem o Node) | 296,8 MB | SOTA contra o Claude Code |
+| CPU por turno (RPC, node) | 157,5 ms (tarefa 2) | igual à base (339 contra 336 ms sob carga) | não avaliado | não avaliado | não avaliado |
 
-(preencher na tarefa 10)
+- A1 não foi atingida. O final empata com o Pi na parede da partida sem UI e passa o Pi no `--version`, mas perde em
+  pico de RSS, RAM e CPU ociosos e tempo até a TUI pronta. O binário é 44% menor que o do Claude Code.
+- Causas medidas:
+  - O `--version` sai antes das extensões e já fica 21 MiB acima do Pi, então parte da lacuna de pico é o runtime
+    e o código carregado. O resto vem da init de extensões (95 ms no perfil da base, A5).
+  - Na TUI ociosa, o supervisor do binário ocupa 21 MiB de RssAnon, mais que a lacuna inteira para o Pi.
+  - As trocas de contexto do binário vêm do timer de GC do Bun e das 8 threads de trabalho (tarefa 2:
+    `BUN_GC_TIMER_DISABLE=1` corta 79%). Sob node restam o tick do fleet-ui (t9, −29%) e o poll de 2 s dos
+    settings.
+- O Pi 1.8.0 não imprime marcador de pronto (log 01:58). O teto estimado é a saída de 393,8±44,0 ms menos os 150 ms
+  de espera do benchmark dele.
+- Claude Code: só o tamanho do binário foi medido nesta rodada. Partida e TUI pedem login e rede, que este plano
+  não usa. O RssAnon ocioso guardado (`docs/perf/render-leveza-2026-11-24.md`) foi medido com a config real e só
+  serve de referência.
+- CPU por turno do Pi e do Claude Code: não avaliado. O harness RPC desta rodada só fala o protocolo do Nycode.
 
-## Achados adiados (ai, agent, tui)
+## Lista de aprovação do dono (não aplicados)
 
-(preencher na tarefa 10)
+Itens com custo visível ou que ficaram abaixo do mínimo de A6. Nenhum foi aplicado; cada um pede o "aprovo" do dono.
+
+1. **Binário minificado sem sourcemap (t6b).** Medido: 155.691.184 B, 10,67 MB (6,4%) a menos que a base.
+   - Custo: no binário, linha e coluna dos stack traces apontam para o código minificado, e o log de crash e o bug
+     report herdam isso. Os nomes de função ficam (`--keep-names`).
+   - Aplicar: `--minify --keep-names` no `build:binary`, como em 6d2634b89 sem `--sourcemap`.
+2. **Tarball npm sem `.map`.** Medido: os `.map` somam 19.322.065 B, 36% dos 53,1 MB desempacotados
+   (`/tmp/leveza/ab-pack.sh`).
+   - Custo: quem depura o pacote instalado perde o mapeamento para o TypeScript.
+   - Aplicar: tirar `*.map` do pacote, ou parar de gerá-los no build.
+3. **jiti e babel fora do binário.** Estimado, não medido: 1,7 MB (`jiti` 2.7.0: `babel.cjs` 1.526.691 B e
+   `jiti.cjs` 190.082 B; o plano estimava 2,3 MB).
+   - Custo: extensões do usuário em TypeScript precisam de outro carregador, com risco de comportamento diferente.
+4. **highlight.js.** A 10.7.3 está em fim de vida e ocupa 1,71 MB no `node_modules`. O plano estima 1,3 MB a menos.
+   - Custo: o código usa `lib/core.js` e os subpaths de linguagem dessa versão. Migrar para a 11.x ou registrar menos
+     linguagens muda o realce de código, que é visível.
+5. **tree-sitter-wasm opcional.** `@vscode/tree-sitter-wasm` 0.3.1 ocupa 22,1 MB no `node_modules`; o ganho no
+   binário não foi medido.
+   - Custo: a extensão syntax-check (`src/extensions/syntax-check/index.ts`) passaria a depender de instalação à
+     parte.
+6. **SDKs de provedor trocados por fetch**, em `packages/ai`, fora do escopo (A2). No `node_modules`:
+   `@anthropic-ai/sdk` 0.137.0 com 14,9 MB, `openai` 7.65.0 com 24,2 MB e `@google/genai` 3.6.1 com 13,5 MB. A
+   codificação do corpo no SDK custa ~21% do CPU por turno (tarefa 2).
+   - Custo: reimplementar retry, streaming e erros de três SDKs.
+7. **Animação de escrita da ui-visual desligada.** A extensão é registrada em `src/extensions/index.ts:156`
+   (`transcriptRenderingExtension`) e a animação assina quadros em
+   `transcript-rendering/motion/streaming-text.ts:308` (`assinarQuadro("ui-visual-escrita")`). O CPU durante o
+   streaming não foi medido.
+   - Custo: a animação some.
+8. **Tick do fleet-ui parado sem linhas (t9).** Medido: 29,3% menos trocas de contexto na TUI ociosa sob node, 3% a
+   6% menos no binário, e 13% a 21% menos CPU ocioso. Não é visível, mas ficou abaixo do mínimo de 30% de A6 e saiu
+   por AC5.
+   - Restaurar: `git revert 6b30c2cae`.
+
+## Achados adiados (ai, agent, tui e fora do plano)
+
+Evidência medida, sem edição neste branch. O próximo passo de cada item é hipótese, não medida.
+
+1. **`emitContext` clona o contexto a cada turno.** O `structuredClone` custa 10% do CPU por turno com a sessão
+   de 9,35 MB. O clone gera objetos novos, o cache por identidade do `hashMessage` (cache-stats) nunca acerta, e o
+   hash custa mais 10%. Dono: coding-agent.
+2. **Snapshot do git-checkpoint** (`gitShadow`): 26% do CPU por turno com sessão grande. O custo é o fork de um
+   processo com heap grande a cada comando git. Dono: coding-agent; mexe no snapshot que o `/rewind` usa.
+3. **Codificação do corpo no SDK:** `FallbackEncoder` 331 ms e `encode` do undici 126 ms em 20 turnos, ~21% do
+   CPU por turno. Dono: SDK e `packages/ai`, depois do #561.
+4. **Timer de GC do Bun.** Numa janela só (tarefa 2), `BUN_GC_TIMER_DISABLE=1` cortou 79% das trocas de contexto e
+   35% do CPU da TUI ociosa, e o supervisor cresceu 3,3 MiB. Antes de virar alavanca precisa de A/B intercalado e de
+   um teste de memória em sessão longa.
+5. **Supervisor do binário com 21 MiB de RssAnon**, contra 2,5 MiB de um `bun -e` ocioso. Sozinho ele passa a
+   lacuna inteira de RAM ociosa para o Pi (5,8 MiB). Próximo passo: medir o que `src/core/lifecycle/supervisor.ts`
+   carrega.
+6. **`--bytecode-order`** (PGO do layout do bytecode, doc do Bun v1.4.5): exige gravar um perfil no pipeline de
+   release.
+7. **`plugin-skills.ts`** ainda lê e parseia cada skill de plugin duas vezes (`parseCommandFile` em :158 e
+   `parseSkillPaths` em :163), o padrão que a tarefa 5 corrigiu no claude-skills.
+8. **`scheduleExpiryRefresh`** (`status-line/index.ts:423`, chamado em :486 pelo `after_provider_response`): sem UI
+   ainda arma um timer `unref` que termina num `scheduleRefresh` vazio.
+9. **O subagent lê o `/tmp` inteiro** no início da sessão (`pruneOrphanTreeDirs`, `subagent/index.ts:340`,
+   3,6 ms) e no fim (`cleanupOwnTreeDir`, :382, 3,2 ms). O custo cresce com o `/tmp`, que aqui tem 3,7 mil
+   entradas.
+10. **O worker de imagem carrega a TUI inteira.** `src/image/decode-limit.ts:1` importa `getImageDimensions` do
+    barrel `"@nycode/tui"`, e o worker chega a ele por `image-resize-worker.ts` → `image-resize-core.ts`. A correção
+    pede um subpath em `packages/tui`, fora do escopo.
+11. **ai e agent (A2):** hash da thread Anthropic duas vezes por turno, `toToolDeclaration` com JSON round-trip por
+    tool por turno, `copyOpenPath` por delta e buffers sem teto no stream-proxy. Esperam o #561 e o soteiros do
+    agent.
 
 ## Surpresas
 
@@ -296,3 +483,47 @@ Retomada de uma cópia da maior sessão ≤10 MB (9,35 MB, 476 linhas), 20 promp
   - O Biome acusou `noVoidTypeReturn` no `tick` anotado como `(): void` com `return render()`. A anotação saiu e a
     instrução ficou igual à da base. O LSP de TypeScript não sobe nesta worktree (o TypeScript 7 não traz
     `tsserver.js`), então a checagem de tipos fica para o gate (tarefa 11).
+- 2026-12-10 01:31: tarefa 5, commit 2877508e1 (rótulo t5 no A/B, cumulativo sobre t9). Feita por swarm-worker
+  (gemini-4-neon, high) e revisada na sessão principal.
+  - `collectLocalSkillEntries` lê cada arquivo uma vez e roda o YAML uma vez: `commandFromFrontmatter` (separado de
+    `parseCommandFile`, que continua igual para os outros chamadores) e `skillPathsFrom` reaproveitam o mesmo
+    frontmatter.
+  - Um memo por passada leva o frontmatter do `session_start` ao `resources_discover`. Cada acerto confere mtime e
+    tamanho com `stat`, e o `stat` vem antes da leitura, então uma escrita no meio deixa o memo velho, nunca falso.
+    O `resources_discover` esvazia o memo num `finally`, e o `session_shutdown` também.
+  - Arquivo com frontmatter inválido não entra no memo (o caminho de leitura continua o da base). O retry de
+    `withQuotedFreeText` só reescreve `description`, `argument-hint` e `when_to_use`, então o teste com `name` e
+    `allowed-tools` quebrados continua rejeitado.
+  - Fica de fora `plugin-skills.ts`, que ainda lê e parseia cada skill de plugin duas vezes (`parseCommandFile` e
+    `parseSkillPaths`); vai para os achados.
+- 2026-12-10 01:58: tarefa 10, desvios de método.
+  - Partida: `/tmp/leveza/ab-start.py` com `treecpu.py` no lugar do `hyperfine`. O hyperfine mede só o processo, e o
+    órfão do status-line sobrevive a ele; o subreaper soma o CPU da árvore inteira.
+  - A6 das alavancas de partida passou do processo para o código da alavanca (ms inclusivos do handler ou da
+    função no perfil de CPU). A troca foi decidida depois da rodada 1, em que a soma σ_base+σ_cand do CPU do processo
+    ficou entre 108 e 230 ms, acima do efeito esperado de cada alavanca (5 a 50 ms). A grandeza é a mesma (ms no
+    caminho crítico da partida) e o limiar não mudou.
+  - Como a troca veio depois de ver dados, o registro mostra os números do processo ao lado. Na rodada 1 nenhuma
+    alavanca isolada passou no processo (t3 −44,6 ms com σ de 214,9 no binário H1, por exemplo). O acumulado base →
+    t4 passou no binário H2 (−177,2 com σ de 155,4) e no node H1 (−114,3 com σ de 108,5). O head final passou no
+    processo na rodada 4, com −13,8% a −29,4% de CPU em três dos quatro casos.
+  - O pico de RSS ficou no nível do processo, porque resiste à carga (σ perto de 1 MiB mesmo com carga 50).
+- 2026-12-10 01:58: fonte de ruído. A carga veio de outras sessões: nybot com prisma e vitest, e os testes do
+  nybot-logging-sota. O bench noturno (pid 2230755) estava vivo em estado S, a 0% de CPU e sem containers de tarefa.
+  Os 11 containers docker são serviços de pé há 6 dias. A rodada 5 saiu com σ de 175 a 300 ms e foi repetida uma
+  vez com n=20 (rodada 6).
+- 2026-12-10 01:58: o Pi 1.8.0 não tem marcador de pronto. O `PI_STARTUP_BENCHMARK` (`dist/main.js:883-895`) roda
+  a init, espera 150 ms, desmonta e sai sem imprimir marcador (`rc 99` no `readyw.py`). O tempo até pronta do Pi fica
+  como teto estimado: saída menos 150 ms.
+- 2026-12-10 01:58: a tarefa 9 sai por `git revert` (6b30c2cae). Foram 29,3% menos trocas de contexto sob node
+  (31,4% e 27,1% nas duas rodadas), abaixo dos 30% de A6, e 3% e 6% menos no binário. Vai para a lista de
+  aprovação.
+  - O AC7 fica sem atender: o AC5 manda tirar alavanca sem ganho, e o AC7 dependia dela.
+  - A prova vermelha do gate (tarefa 11) fica com o teste da tarefa 3 (`test/extensions/status-line/headless.test.ts`).
+    Os testes das tarefas 4 e 5 entram como prova vermelha opcional.
+- 2026-12-10 01:58: o título do PR muda. Nenhuma alavanca de binário ou de ociosidade ficou, então o título do plano
+  ("partida, binário e ociosidade mais leves") enganaria. O PR sai como
+  `fix(coding-agent): lighter headless startup and skill discovery`, em inglês como os títulos do `main`.
+- 2026-12-10 01:58: aceitação ao fim da tarefa 10. AC1, AC2, AC3, AC4, AC5 e AC8 estão atendidos. AC6 e AC7 não, porque
+  as alavancas saíram por AC5. O AC9 não se aplica, já que a tarefa 8 ficou sem edição. O AC10 fica com o gate
+  (tarefa 11).
