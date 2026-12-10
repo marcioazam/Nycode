@@ -479,7 +479,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   pool traz risco de violação de ToS e bloqueio pelo provedor (por isso desligado por padrão e atrás de `--aceito-tos`);
   o cutover remove a extensão `multi-accounts` do harness pessoal.
 
-## ADR-0026: `compaction.algorithmicFallback` ligado por padrão (2026-12-03, proposta)
+## ADR-0026: `compaction.algorithmicFallback` ligado por padrão (2026-12-03, aceita)
 
 - Contexto: quando a compactação por LLM falha com erro recuperável (429, estouro, timeout, recusa por política), a
   sessão segue crescendo sem resumo. Em 2026-12-02 uma compactação bloqueada deixou uma sessão passar de 1M tokens.
@@ -489,8 +489,13 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Decisão: (b) no PR; o contrato do #6647 continua no nível de `compact()`: sem a chave na preparação, o erro
   recuperável se propaga. Só o padrão das configurações muda.
 - Consequências: com o padrão novo, uma falha recuperável da compactação por LLM vira um resumo algorítmico em vez de
-  erro. Precondição de merge (regra do dono, nada entra sem ganho medido): medir no bench a qualidade do resumo
-  algorítmico; quem quiser o comportamento antigo define `false`.
+  erro; quem quiser o comportamento antigo define `false`.
+- Aceita em 2026-12-10 sem a medição no bench que esta entrada pedia como precondição de merge: o #515 entrou na
+  main em 2026-12-03 antes dela. O dono ratificou porque o caminho é rede de segurança, não o resumo de rotina: nas
+  sessões locais dele (2026-11-21 a 2026-12-10) o fallback disparou 1 vez em 1.097 compactações (limite de uso do
+  provedor); o modo `algorithmic-fallback` tem teste (`test/core/compaction/summary/algorithmic-summary.test.ts`); e
+  o A/B de 2026-12-10 (6 execuções por braço) não chegou ao fallback, porque a limpeza Stage-1 evitou o resumo em
+  todas. A medição volta a ser pedida se o fallback passar a disparar com frequência.
 
 ## ADR-0027: chaves classe B entram desligadas e saem por medição (2026-12-03, aceita)
 
