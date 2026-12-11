@@ -647,6 +647,13 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   (`systemd-run --user --scope -p CPUQuota=10% -- coverage run -m pytest ...`, com o coveragerc do
   `run-static.sh`). Antes de chamar o gate de vermelho, leia o journal (`journalctl --since ... | grep -i oom`).
   Evidência: spec 0013, "Andamento" (`728ad36cb`, `94c37c273`, `7a68ccf5a`).
+- 2026-12-11 gate local (inotify): os testes de `fs.watch` do `./test.sh` (`footer-data-provider`, `fleet`, o 2791
+  do tema) falham com ENOSPC quando outro processo do usuário esgota `fs.inotify.max_user_watches` (um servidor MCP
+  de busca de arquivos vigiando a home segurava ~1 milhão); falham também na `main` e passam com vaga livre. Antes de
+  chamar o gate de vermelho, rode `node -e "require('fs').watch('/tmp')"`. Nesse estado o `tail -F` também cai ("OS
+  file watch limit reached"), e `tail ---disable-inotify -F` segue o arquivo. Uma janela de relógio entre processos
+  (o lote de 100 ms do `antigravity-acp`) só se reproduz com a CPU da árvore a 5% (`CPUQuota`), não a 10% ou 20%.
+  Evidência: spec 0013, "Andamento" (quinto gate, `5281f4079`).
 - 2026-12-11 permissões: "esta UI sabe selecionar?" é `ctx.ui.select !== noOpUIContext.select`, não o `ctx.mode`. Um
   host com UI parcial espalha o `noOpUIContext` (`core/extensions/runner/no-op-ui.ts`) e sobrescreve o que tem: o ACP
   sobrescreve só o `confirm`, que vira `session/request_permission`. Um embutidor do SDK liga uma UI com `select`

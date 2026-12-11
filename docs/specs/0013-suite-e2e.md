@@ -1209,9 +1209,10 @@ no padrão (`3c00d1740`, seção "Testes corrigidos").
 
 Estado em 2026-12-11 no head `3f74a14c3` da branch `test/e2e-suite`, o das três rodadas abaixo. Depois delas mudaram
 só docs (esta seção, o andamento, a revisão 6 e duas entradas do `docs/MEMORY.md`), o comentário do teste de resize,
-um teste de unidade novo (revisão 6) e um teste de tempo do bench vindo do `main` (quarto gate), os dois fora do
-`test:e2e`. O gate final (`verify-all.sh full`, que inclui o `test:e2e`) roda no head do PR, e o resultado dele está
-na descrição do PR.
+um teste de unidade novo (revisão 6), um teste de tempo do bench e o agente falso de um teste de unidade do
+`antigravity-acp`, os dois últimos vindos do `main` (quarto e quinto gates); nenhum deles roda no `test:e2e`. O gate
+final (`verify-all.sh full`, que inclui o `test:e2e`) roda no head do PR, e o resultado dele está na descrição do
+PR.
 
 - **Cenários:** 532 linhas na matriz: 520 cobertas, 11 N/A com motivo e 1 bloqueada (J2-18, BUG-U). Cada linha
   tem um caminho feliz e um de falha ou contraste.
@@ -1332,7 +1333,11 @@ na descrição do PR.
   servidor MCP de busca de arquivos, lançado por outro agente com a home inteira como diretório). Com o limite
   esgotado, os mesmos testes falham também na `main` (`ea9a4613a`); com vaga livre, passam 36 de 36 na branch. O
   oitavo, do `main`, é o `antigravity-acp/runtime` ("batches parallel MCP calls into one Pi tool turn"): o produto
-  junta num turno as chamadas que chegam a até 100 ms da anterior, e o agente falso as separa em 50 ms depois de
-  handshakes MCP independentes. Não se repetiu em 56 rodadas (CPU da árvore limitada a 20% e 10%, e 16 processos
-  simultâneos) e fica como observação, sem mudança. O processo da outra sessão não foi tocado (regra do dono); o
-  gate volta a rodar quando o inotify tiver folga.
+  junta num turno as chamadas que chegam a até 100 ms da anterior, e o agente falso disparava a segunda 50 ms depois
+  da primeira, cada uma abrindo antes o seu cliente MCP, um handshake de várias idas e voltas HTTP cuja duração
+  sob carga variava mais que a folga de 50 ms. Não falhou com a CPU da árvore limitada a 20% e 10% nem com 16
+  processos simultâneos; com 5%, 3 de 6 casos falharam com a asserção do gate. O agente falso agora termina os dois
+  handshakes antes das chamadas, que mantêm o intervalo de 50 ms e a ordem de cada cenário (`5281f4079`): 1 de 12
+  casos a 5%, o resto de congelamentos de ~95 ms da árvore inteira que uma janela de relógio não absorve. Com a
+  janela do produto em 10 ms, os dois casos ficam vermelhos; as asserções não mudaram. O processo da outra sessão
+  não foi tocado (regra do dono); o gate volta a rodar quando o inotify tiver folga.
