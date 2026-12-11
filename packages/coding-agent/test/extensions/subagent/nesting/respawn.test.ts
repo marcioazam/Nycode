@@ -53,6 +53,28 @@ test("subagent.respawn: settings.json desliga, NYCODE_SUBAGENT_RESPAWN tem prece
 	assert.equal(respawnEnabled(), true);
 });
 
+test("subagent.respawn: qualquer booleano da variável vale, inválido cai no setting, exceção ao decidir = sem respawn", () => {
+	const session = { getSessionId: () => "s" };
+	const withSettings = (getSettings: () => object): void =>
+		configureChildEnv({ getSettings } as unknown as ExtensionAPI, session);
+	withSettings(() => ({ subagent: { respawn: true } }));
+	vi.stubEnv("NYCODE_SUBAGENT_RESPAWN", "off");
+	assert.equal(respawnEnabled(), false);
+	vi.stubEnv("NYCODE_SUBAGENT_RESPAWN", "2");
+	assert.equal(respawnEnabled(), true);
+	withSettings(() => ({ subagent: { respawn: false } }));
+	assert.equal(respawnEnabled(), false);
+	// The settings object is readable but a key throws while it is resolved: respawn/index.ts promises that any
+	// exception while deciding means no respawn, and run.ts evaluates this outside shouldRespawn's try.
+	vi.stubEnv("NYCODE_SUBAGENT_RESPAWN", "");
+	withSettings(() => ({
+		get subagent(): never {
+			throw new Error("unreadable key");
+		},
+	}));
+	assert.equal(respawnEnabled(), false);
+});
+
 test("não respawna erro não retentável do provedor (mensagem ou stderr)", () => {
 	for (const m of [
 		"insufficient_quota",
