@@ -126,6 +126,25 @@ ao início do primeiro pedido ao modelo. Medido nas transcrições (`boot-split.
   resultado da H6.
 - O `mcp.json` de exemplo no estágio é decisão D-40 e fica como está: muda o que se mede, não o produto.
 
+## Quanto o corte de prefixo baixa o custo das suítes internas (conta de 2026-12-11 ~17:36)
+
+- Fonte: `goal11-tools/internal-cost-split.py` sobre as rodadas guardadas de 2026-12-08 (125 execuções por braço).
+  Preços do Sonnet 5.5 nos dados de modelo do `packages/ai`, por milhão de tokens: entrada 2, saída 10, leitura de
+  cache 0,10 e gravação 2,50. Com eles, a conta reproduz o custo gravado do Nycode (US$ 7,47) e do Pi (US$ 7,30).
+- Partes do custo:
+
+  | Braço | Saída | Gravação de cache | Leitura de cache |
+  |---|---|---|---|
+  | Nycode 2.1.0 | 60% | 33% | 7% |
+  | Pi 1.8.0 | 59% | 37% | 4% |
+
+- Um token a menos no prefixo vale uma gravação de cache no 1º pedido e uma leitura em cada turno seguinte (mediana
+  de 4 turnos). Os ~1.070 tokens da G9 (sem MCP, ~690) e do H8 (sem `skill`, ~380) cortam ~5,1% do custo interno do
+  Nycode. O custo vai de 1,02× para ~0,97× o do Pi, longe de P ≥ 0,80 de "mais barato" com 125 execuções.
+- O corte do prompt de sistema da H11 de produto, que tira o ponytail, o contrato e o `<headless>` e guarda as linhas
+  de segurança, é de tamanho parecido. Os dois juntos levam a conta a ~0,92×. A saída, 60% do custo, só cai com
+  menos turnos ou respostas mais curtas.
+
 ## De onde vem o custo por execução (TB 2.1, rodada 1)
 
 Medianas por execução nas transcrições (`goal11-tools/token-split.py`):
