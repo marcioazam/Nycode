@@ -1,5 +1,6 @@
-"""Harbor command line and the agent spec of each arm."""
+"""Harbor command line, the environment the Harbor process gets and the agent spec of each arm."""
 
+import os
 import shutil
 from pathlib import Path
 
@@ -45,3 +46,27 @@ def test_harbor_cmd_and_agents(monkeypatch: MP) -> None:
     assert rn.harbor_cmd("ds", [], "j", Path("/o"))[:4] == rn.harbor_bin()
     vault = rn.harbor_cmd("ds", [], "j", Path("/o"), harbor_version="0.27.0")
     assert vault[:3] == [*uvx, "harbor==0.27.0"] and rn.SOTA_HARBOR_VERSION == "0.27.0"
+
+
+def test_run_harbor_gives_harbor_a_disk_tmpdir(tmp_path: Path, monkeypatch: MP) -> None:
+    # Harbor keeps each trial's compose files under TMPDIR until `docker compose down`. On
+    # 2026-12-11 a host cleaner of the /tmp tmpfs deleted them mid-trial: `compose down`
+    # failed and the containers kept running. Harbor gets a disk directory under
+    # $BENCH_STATE; the bench process keeps its own TMPDIR (arms/oauth-token.sh locks there).
+    state = tmp_path / "state"
+    monkeypatch.setenv("BENCH_STATE", str(state))
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    seen = tmp_path / "seen"
+
+    def make(chunk: list[str], job: str) -> list[str]:
+        return ["bash", "-c", f'echo "$TMPDIR" > {seen}']
+
+    rn.run_harbor(tmp_path / "jobs", "s2", {"TMPDIR": "/tmp"}, [["a"]], 5.0, make)
+    assert seen.read_text().strip() == str((state / "harbor-tmp").resolve())
+    assert (state / "harbor-tmp").stat().st_mode & 0o777 == 0o700
+    assert os.environ["TMPDIR"] == str(tmp_path)
+    # A relative BENCH_STATE still gives Harbor an absolute directory (Harbor changes cwd).
+    monkeypatch.chdir(tmp_path)
+    assert rn.harbor_tmpdir({"BENCH_STATE": "rel"}) == str(
+        tmp_path.resolve() / "rel/harbor-tmp"
+    )

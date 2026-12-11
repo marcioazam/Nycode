@@ -387,8 +387,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-12-11 bench: o Harbor grava os arquivos de compose de cada trial em `TMPDIR` e precisa deles até o
   `docker compose down`. Num host que limpa o tmpfs `/tmp` (aqui, o `~/.local/bin/tmp-guard` apaga entradas ociosas
   há 30 min com o `/tmp` acima de 80%), um trial longo perdia esses arquivos: o `down` falhava e o contêiner seguia de
-  pé com o agente vivo. O bench passa ao Harbor `TMPDIR=$BENCH_STATE/harbor-tmp` nos dois caminhos
-  (`bench/runners.py` `harbor_tmpdir`); o processo do bench mantém o próprio `TMPDIR`, onde
+  pé com o agente vivo. O bench passa ao Harbor `TMPDIR=$BENCH_STATE/harbor-tmp` nos três caminhos que o chamam
+  (`sota run`, as suítes Harbor internas e o `sota validate`; `bench/runners.py` `harbor_tmpdir`), por último, sem
+  que um braço o troque; o processo do bench mantém o próprio `TMPDIR`, onde
   `bench/arms/oauth-token.sh` guarda a trava de refresh. Uma suspensão do host não dispara o timeout do agente antes
   da hora (o asyncio usa o relógio monotônico), mas soma a janela ao `wall_s` e pode vencer o token OAuth. Evidência:
-  `~/.local/state/tmp-guard.log` e o journal de 2026-12-11 (04:22-08:56); `docs/bench/goal-2026-12-11.md`, rodada 1.
+  `~/.local/state/tmp-guard.log` e o journal de 2026-12-11 (04:22-08:56); testes `test_*_gives_harbor_a_disk_tmpdir`.

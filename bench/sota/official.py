@@ -444,7 +444,7 @@ def _run_harbor_check(
         harbor_version=runners.SOTA_HARBOR_VERSION,
     )
     cmd += env_args
-    penv = {**os.environ, **extra_env}
+    penv = {**os.environ, **extra_env, "TMPDIR": runners.harbor_tmpdir()}
     proc = subprocess.run(cmd, env=penv, capture_output=True, text=True, check=False)
     job_dir = out_dir / job_name
     parsed = runners.parse_harbor_job(job_dir, "validate") if job_dir.is_dir() else []

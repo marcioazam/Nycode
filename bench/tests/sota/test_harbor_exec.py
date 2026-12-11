@@ -264,15 +264,43 @@ def test_build_harbor_env_passes_host_nycode_bundle() -> None:
     assert "NYCODE_SOTA_EXPORT_DIFF" not in penv
 
 
-def test_build_harbor_env_gives_harbor_a_disk_tmpdir(
+def test_build_harbor_env_gives_harbor_a_disk_tmpdir(tmp_path: Path) -> None:
+    # As runners.run_harbor (bench/tests/runners/test_harbor_cmd.py): a host cleaner of the
+    # /tmp tmpfs deleted Harbor's compose files mid-trial on 2026-12-11, so neither the
+    # host's TMPDIR nor an arm's reaches Harbor; BENCH_STATE comes from the given host env.
+    host = {"PATH": "/usr/bin", "TMPDIR": "/tmp", "BENCH_STATE": str(tmp_path)}
+    penv = sota_exec.build_harbor_env(
+        host, arm_env={"TMPDIR": "/tmp"}, extra_env={"TMPDIR": "/tmp"}
+    )
+    assert penv["TMPDIR"] == str((tmp_path / "harbor-tmp").resolve())
+    assert (tmp_path / "harbor-tmp").stat().st_mode & 0o777 == 0o700
+
+
+def test_run_harbor_check_gives_harbor_a_disk_tmpdir(
     tmp_path: Path, monkeypatch: MP
 ) -> None:
-    # As runners.run_harbor (bench/tests/test_runners.py): a host cleaner of the /tmp tmpfs deleted Harbor's compose
-    # files mid-trial on 2026-12-11, so the host's TMPDIR no longer reaches Harbor.
+    # The third Harbor path (`sota validate`, nop/oracle trials) gets the same directory.
     monkeypatch.setenv("BENCH_STATE", str(tmp_path))
-    penv = sota_exec.build_harbor_env({"PATH": "/usr/bin", "TMPDIR": "/tmp"})
-    assert penv["TMPDIR"] == str(tmp_path / "harbor-tmp")
-    assert (tmp_path / "harbor-tmp").stat().st_mode & 0o777 == 0o700
+    monkeypatch.setattr(shutil, "which", lambda _: "/usr/bin/harbor")
+    seen: dict[str, str] = {}
+
+    def fake_run(
+        argv: list[str], *, env: dict[str, str], **_: Any
+    ) -> subprocess.CompletedProcess[str]:
+        seen.update(env)
+        return subprocess.CompletedProcess(argv, 1, "", "boom")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    official._run_harbor_check(
+        "terminal-bench@2.0",
+        "t-00",
+        "oracle",
+        tmp_path / "o",
+        "j",
+        [],
+        {"TMPDIR": "/tmp"},
+    )
+    assert seen["TMPDIR"] == str((tmp_path / "harbor-tmp").resolve())
 
 
 def test_build_harbor_env_rejects_bad_allowlisted_host_value_and_arm_env() -> None:
