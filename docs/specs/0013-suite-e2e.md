@@ -1185,10 +1185,21 @@ prende o Ctrl+C nem o encerramento do `-p`, que saem por `process.exit`.
 | Achado | Severidade | Disposição |
 |---|---|---|
 | R6-1. A entrada do BUG-AH no `docs/MEMORY.md` citava o teste como E2-6, id da linha do `monitor` | menor | corrigido: E2-51 |
-| R6-2. O "Relatório" seguia no head `7f4bb2560`, e um parser próprio contou 534 linhas na matriz | observação | o "Relatório" foi regravado com as três rodadas novas; os 532 são os ids do `matrix_stats.py`, sem duplicata: K3-skip-1 e K3-skip-2 detalham a linha J3-25 e não contam à parte |
+| R6-2. O "Relatório" seguia no head `7f4bb2560`, e um parser próprio contou 534 linhas na matriz | observação | o "Relatório" foi regravado com as três rodadas novas; os 532 seguem a regra de contagem do bullet "Cenários" do "Relatório", sem id duplicado: K3-skip-1 e K3-skip-2 detalham a linha J3-25 e não contam à parte |
 | R6-3. O vermelho do E2-51 depende de o job (`sleep 1.5`) ainda rodar quando o `wait` começa | observação | mantido: entre o `start` e o `wait` há só um pedido ao LLM local, e o teste de unidade mede a causa sem relógio (com o caso do abort, R6-5); o "Andamento" deixou de chamar o E2-51 de determinístico |
 | R6-4. O comentário do teste de resize e esta spec atribuíam a tela intermediária ao corte do tmux, mas um corte perderia o `╮` da borda | observação | corrigido (`70339b584`, `410b71357`): o comentário e "Testes corrigidos" descrevem a tela dos despejos, sem afirmar o mecanismo; a espera e as asserções não mudaram |
 | R6-5. O teste de unidade do BUG-AH não cobria o abort | observação | aplicado (`54be6070c`): o abort de um `wait` pendente devolve o loop; sem o `clearTimeout`, esse caso e o do fim do job ficam vermelhos |
+
+Sétima revisão (o que entrou depois das três rodadas: os seguimentos da sexta e as correções dos gates 4 e 5), sem
+achado bloqueante: nenhuma mudança de teste afrouxa asserção; o agente falso mantém o intervalo de 50 ms e o
+`bench/routing` segue testando o timeout.
+
+| Achado | Severidade | Disposição |
+|---|---|---|
+| R7-1. A branch estava atrás do `main` (`d815ffde8`, #596, que tira de dez testes a dependência de carga e do inotify do host) e conflitava em `bench/contract`, `docs/MEMORY.md` e no `fake-agent.mjs`, onde o gancho `onAccepted` do `main` embrulha o transporte que a branch passou para o `connectMcp` | menor | corrigido: merge sem rebase. No `bench/contract` ficou a versão do `main` (os valores eram os mesmos da branch); o `connectMcp` recebe o `onAccepted`, e o `invokeMcpTool` voltou aos quatro parâmetros do `main`; o MEMORY tem as entradas dos dois lados, e a de inotify da branch fala do estado de antes do `d815ffde8` |
+| R7-2. A spec dava como fato que a falha restante a 5% de CPU vem de congelamentos da árvore inteira | observação | corrigido: o texto diz "provavelmente" |
+| R7-3. A contagem da matriz citava um script fora do repositório | observação | corrigido: o bullet "Cenários" do "Relatório" descreve a regra e traz um comando de uma linha que dá 532 |
+| R7-4. O cabeçalho do "Relatório" contava "duas entradas" do MEMORY, e foram três | observação | corrigido: sem número |
 
 Varredura de test gaming (`test-gaming-check`, `doces.py --base origin/main`): 12 alertas, 9 TRAVESSURA e 3 REVIEW,
 todos justificados. Três em `bench/e2e_live/smokes.py` são os oráculos dos smokes live (conferem o cabeçalho de
@@ -1208,14 +1219,20 @@ no padrão (`3c00d1740`, seção "Testes corrigidos").
 ## Relatório
 
 Estado em 2026-12-11 no head `3f74a14c3` da branch `test/e2e-suite`, o das três rodadas abaixo. Depois delas mudaram
-só docs (esta seção, o andamento, a revisão 6 e duas entradas do `docs/MEMORY.md`), o comentário do teste de resize,
-um teste de unidade novo (revisão 6), um teste de tempo do bench e o agente falso de um teste de unidade do
-`antigravity-acp`, os dois últimos vindos do `main` (quarto e quinto gates); nenhum deles roda no `test:e2e`. O gate
-final (`verify-all.sh full`, que inclui o `test:e2e`) roda no head do PR, e o resultado dele está na descrição do
-PR.
+só docs (esta seção, o andamento, as revisões 6 e 7 e entradas do `docs/MEMORY.md`), o comentário do teste de
+resize, um teste de unidade novo (revisão 6), um teste de tempo do bench e o agente falso de um teste de unidade do
+`antigravity-acp`, os dois últimos vindos do `main` (quarto e quinto gates), e o merge do `main` `d815ffde8` (testes
+de unidade, um teste do bench e docs). Nada disso muda o `src` nem roda no `test:e2e`. O gate final (`verify-all.sh
+full`, que inclui o `test:e2e`) roda no head do PR, e o resultado dele está na descrição do PR.
 
 - **Cenários:** 532 linhas na matriz: 520 cobertas, 11 N/A com motivo e 1 bloqueada (J2-18, BUG-U). Cada linha
-  tem um caminho feliz e um de falha ou contraste.
+  tem um caminho feliz e um de falha ou contraste. Conta-se cada linha das tabelas da seção "Matriz" cujo primeiro
+  campo é um id (`A1-2`, `J4-7b`, `S20`), e o estado é o começo da última célula; este comando dá 532:
+
+  ```sh
+  awk '/^## Matriz/,/^## Cobertura/' docs/specs/0013-suite-e2e.md | grep -cE '^\| [A-Z][A-Za-z0-9]*-?[0-9]+[a-z]? \|'
+  ```
+
 - **Testes:** 1119 testes em 99 arquivos `*.e2e.test.ts` (`packages/coding-agent/test/e2e/`), pelas interfaces
   `-p`, `--mode json`, `--output-format stream-json`, `--mode rpc`, `--mode acp`, SDK, TUI no tmux, `npm install` dos
   pacotes empacotados e o binário standalone.
@@ -1244,8 +1261,8 @@ PR.
   resize de 80 para 48 colunas: a espera pegava o quadro que o tmux corta antes de o app redesenhar. Uma reprodução
   o pegou 10 vezes em 264; com a espera corrigida, passou 52 de 52 sob a mesma carga (seção "Testes corrigidos").
   As três rodadas acima são as do head com os dois fixes e a espera corrigida. Nenhum teste tem retry.
-- **Revisão:** seis passadas do `code-reviewer` (a branch inteira e cinco deltas, o último sobre o BUG-AH e a
-  espera do resize), sem achado bloqueante; cada achado foi corrigido ou mantido com o motivo (seção "Revisão de
+- **Revisão:** sete passadas do `code-reviewer` (a branch inteira e seis deltas, o último sobre as correções dos
+  gates 4 e 5), sem achado bloqueante; cada achado foi corrigido ou mantido com o motivo (seção "Revisão de
   código"). A varredura de test gaming da branch deu 12 alertas (9 TRAVESSURA e 3 REVIEW), todos justificados na
   mesma seção.
 - **Vermelhos provocados:** 32 (23 falhas injetadas no bundle e 9 fixes desta branch revertidos nele), todos
@@ -1338,6 +1355,12 @@ PR.
   sob carga variava mais que a folga de 50 ms. Não falhou com a CPU da árvore limitada a 20% e 10% nem com 16
   processos simultâneos; com 5%, 3 de 6 casos falharam com a asserção do gate. O agente falso agora termina os dois
   handshakes antes das chamadas, que mantêm o intervalo de 50 ms e a ordem de cada cenário (`5281f4079`): 1 de 12
-  casos a 5%, o resto de congelamentos de ~95 ms da árvore inteira que uma janela de relógio não absorve. Com a
-  janela do produto em 10 ms, os dois casos ficam vermelhos; as asserções não mudaram. O processo da outra sessão
-  não foi tocado (regra do dono); o gate volta a rodar quando o inotify tiver folga.
+  casos a 5%, o resto provavelmente de congelamentos de ~95 ms da árvore inteira, que uma janela de relógio não
+  absorve. Com a janela do produto em 10 ms, os dois casos ficam vermelhos; as asserções não mudaram. O processo da
+  outra sessão não foi tocado (regra do dono); o gate volta a rodar quando o inotify tiver folga.
+- 2026-12-11: a sétima revisão (seção "Revisão de código") achou a branch atrás do `main`, que andou para
+  `d815ffde8` (#596): ele tira de dez testes a dependência de carga e do inotify do host, entre eles os sete de
+  `fs.watch` do quinto gate, que passam a usar observador falso. O merge, sem rebase, resolveu três conflitos
+  (`bench/contract`, `docs/MEMORY.md` e o agente falso do `antigravity-acp`; disposição do R7-1). O `src` e os
+  arquivos `*.e2e.test.ts` não mudaram, então as três rodadas no `3f74a14c3` seguem valendo para o bundle e a suíte;
+  o sexto gate roda no head integrado.
