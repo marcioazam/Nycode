@@ -128,6 +128,14 @@
       "evidence": "8 declared give-ups vs 0 for Pi in round 1; OpenAI's GPT-5 Terminal-Bench prompt has a <verification> block without an ablation; no source measured such an instruction (docs/research/2026-12-11-perdas-tb-autonomia-tempo.md, Q1)",
       "certainty": "low",
       "enters_if": "H7 and H11 do not reduce the give-ups; A/B with a same-length neutral placebo arm"
+    },
+    {
+      "id": "H18",
+      "status": "candidate, not preregistered; waits for round 2",
+      "text": "in top-level -p, wait at turn end for the commands H9 moved to the background and give the model one more turn with the outcome, as claude -p does",
+      "evidence": "Claude Code headless docs describe this wait; the H9 arm exits at once with the command alive (goal11-tools/h9-exit-probe.sh, docs/research/2026-12-11-timeout-bash-headless.md); no measured effect",
+      "certainty": "low to medium",
+      "enters_if": "H9 is adopted; own A/B against H9 as measured"
     }
   ],
   "rounds": [
