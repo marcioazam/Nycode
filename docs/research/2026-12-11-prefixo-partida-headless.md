@@ -36,7 +36,10 @@ Chamadas nas transcrições (`tool-usage.py`):
 | TB 2.1, integ (2026-12-09) | 137 | 0 | 0 | 6 em 6 |
 | Suítes internas, Nycode 2.1.0 e integ (S4/S5, S8, S9, S11) | 202 saídas | 5 (todas numa rodada S8) | 0 | 0 |
 
-`skill` nunca foi chamada em ~820 execuções headless; `codemode`, 5 vezes. As duas somam ~3.100 caracteres do prefixo.
+Nas execuções do TB 2.1 as ferramentas `codemode` e `skill` nem são oferecidas (o contêiner não tem `mcp.json` nem
+skills; ver "Ferramentas ativas por ambiente do bench" abaixo), então o zero dessas linhas não mede uso. Nas 202
+execuções das suítes internas, em que as duas são oferecidas, `skill` teve 0 chamadas e `codemode` 5; juntas somam
+~3.100 caracteres do prefixo.
 
 ## Partida do `-p` (perfil)
 
@@ -115,9 +118,10 @@ ao início do primeiro pedido ao modelo. Medido nas transcrições (`boot-split.
 
 ## Candidatas
 
-- H8 (já implementada, commit local `ef65a1f71`, decisão G3): desliga a ferramenta `skill` na sessão headless de topo. Os
-  números acima (0 chamadas em ~820 execuções) reforçam a medida que a motivou (0 em 404 sessões). PR depois da rodada
-  2, com bench-pr.
+- H8 (decisão G3; branch `feat/headless-drop-skill-2026-12-11`): desliga a ferramenta `skill` na sessão headless de
+  topo. A evidência válida são as 202 execuções internas em que ela é oferecida (0 chamadas); a contagem de "404
+  sessões" da primeira versão do ADR-0052 incluía execuções do TB em que ela não existia e foi corrigida na branch.
+  PR depois da rodada 2, com bench-pr.
 - H15 (sem pré-registro ainda): `harness.headless.ponytail: "compact"` como padrão. Decide com A/B contra o `full` pela regra da H6, depois do
   resultado da H6.
 - O `mcp.json` de exemplo no estágio é decisão D-40 e fica como está: muda o que se mede, não o produto.

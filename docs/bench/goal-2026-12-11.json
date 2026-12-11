@@ -79,8 +79,8 @@
     },
     {
       "id": "H8",
-      "status": "implemented, local commit ef65a1f71 on feat/headless-drop-skill-2026-12-11 (ADR-0052); PR after round 2 with bench-pr",
-      "text": "drop the skill tool from top-level -p (0 calls in 404 stored sessions, ~380 tokens per request)"
+      "status": "branch feat/headless-drop-skill-2026-12-11 head 811172365 (review fixes, main merged, evidence count corrected); next: gate, first-request measure, publish, bench-pr round",
+      "text": "drop the skill tool from top-level -p (0 calls in the 202 stored internal-suite runs that offered it; the TB container never offers it; ~380 tokens per request where it exists)"
     },
     {
       "id": "H11",
