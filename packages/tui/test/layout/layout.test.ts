@@ -4,8 +4,8 @@ import { stripTerminalSequences } from "../../src/ansi-text/ansi-text.ts";
 import { Text } from "../../src/components/text.ts";
 import { encodeKitty, registerKittyImageMetadata } from "../../src/image/terminal-image.ts";
 import { HStack } from "../../src/layout/h-stack.ts";
-import { LAYOUT_NODE, type ScrollLayoutNode } from "../../src/layout/layout-node.ts";
 import { renderLayoutFrame } from "../../src/layout/layout.ts";
+import { LAYOUT_NODE, type ScrollLayoutNode } from "../../src/layout/layout-node.ts";
 import { ScrollView } from "../../src/layout/scroll-view.ts";
 import { VStack } from "../../src/layout/v-stack.ts";
 

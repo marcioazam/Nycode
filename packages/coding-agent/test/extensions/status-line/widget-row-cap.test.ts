@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// @ts-expect-error the bundled renderer is plain .mjs without types
+import { render } from "../../../resources/statusline/calm-statusline.mjs";
 import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import { setManagedSettingsPath } from "../../../src/extensions/_shared/settings/managed-settings.ts";
 import statusLine from "../../../src/extensions/status-line/index.ts";
-// @ts-expect-error the bundled renderer is plain .mjs without types
-import { render } from "../../../resources/statusline/calm-statusline.mjs";
 import { capStatusRows, MAX_STATUS_ROWS } from "../../../src/extensions/status-line/rows.ts";
 
 type Handler = (event: unknown, ctx: unknown) => void;
