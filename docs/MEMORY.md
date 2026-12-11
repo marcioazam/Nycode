@@ -636,3 +636,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   provedor) pede um controle positivo, não um prazo: o run assenta 50 a 90 ms depois do pedido, antes de qualquer
   timer. Evidência: spec 0013, "Testes corrigidos" (G3-12: 4 falhas em 10 execuções isoladas antes, 0 depois; K4-1
   `off` e o vermelho provocado I23).
+- 2026-12-11 gate local: o `pytest` do `ci-static` roda ~1300 testes Python num processo, sob `coverage` com
+  `patch = subprocess`, nesta máquina dividida com outras sessões (OOM de containers e swap quase cheia durante o
+  gate). Teste do bench com folga de tempo de parede curta reprova ali e passa isolado: a fixture `speed_arms` do
+  `bench/contract` (0,1 s entre o efeito e o limiar) e o prazo de 3 s do agente no `make_case` falharam, cada um
+  num gate. Folga é o efeito muito acima do ruído de partida de processo, e uma asserção sobre runs mostra o erro
+  de cada run. Antes de chamar o gate de vermelho, leia o journal (`journalctl --since ... | grep -i oom`).
+  Evidência: spec 0013, "Andamento" (`728ad36cb`, `94c37c273`).

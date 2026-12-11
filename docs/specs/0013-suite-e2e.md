@@ -1235,3 +1235,10 @@ relatório só muda docs (esta seção, o andamento e duas entradas do `docs/MEM
   carga: a folga de 0,1 s entre o efeito projetado e o limiar não cobria o ruído de partida do Python; o efeito
   cresceu e os limiares ficaram (`728ad36cb`). Nenhum arquivo da suíte E2E nem de `src` mudou desde as três
   rodadas.
+- 2026-12-11: o segundo gate final (head `62c738ae3`) parou de novo nas `ci-gates`, com dois achados novos. O semgrep
+  (só achados novos desde a base) acusou o literal da chave falsa na entrada nova do `.gitleaks.toml`; a linha
+  ganhou um `nosemgrep` com a regra e o motivo (`55ff56bdf`, conferido com a imagem fixada do semgrep). E o
+  `test_replay.py` do bench reprovou um run sem dizer por quê, durante mortes por OOM de containers de outra sessão
+  (journal, 17:17-17:18) e swap quase cheia; o único prazo apertado no caminho é o de 3 s do agente nos casos de
+  teste, cujo braço leva 0,1 a 0,2 s. O prazo padrão passou a 30 s e a asserção passou a mostrar o erro de cada
+  run (`94c37c273`; 874 testes do bench verdes).
