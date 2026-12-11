@@ -50,6 +50,18 @@ export function isSelectionPressActive(tui: TUI): boolean {
 }
 
 /**
+ * Sends primary-button clicks on OSC 8 links whose target starts with `scheme` (colon included, matched exactly, e.g.
+ * `app-copy:`) to `handler` in-process instead of the host URL opener. The safe-scheme check of transcript links does
+ * not apply, so the handler must treat the URL as untrusted text. Registering a scheme again replaces its handler.
+ * Returns false outside fullscreen mode, where the terminal opens link clicks itself.
+ */
+export function handleLinkScheme(tui: TUI, scheme: string, handler: (url: string) => void): boolean {
+	if (!(tui instanceof TuiAltScreen)) return false;
+	tui.setLinkHandler(scheme, handler);
+	return true;
+}
+
+/**
  * Observes raw terminal input chunks without consuming them. Unlike `TUI.addInputListener`, it also sees the
  * sequences the TUI handles itself first (focus reports in fullscreen mode). Returns the unsubscribe function.
  */
