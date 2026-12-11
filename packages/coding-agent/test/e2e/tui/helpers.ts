@@ -1,0 +1,68 @@
+// Shared pieces of the TUI E2E files: the per-test rig (fake provider, sandbox, private tmux) and screen probes.
+import { afterEach, beforeEach } from "vitest";
+import { type FakeLlm, startFakeLlm } from "../support/fake-llm.ts";
+import { createSandbox, type Sandbox } from "../support/sandbox.ts";
+import { startTui, type Tui, type TuiOptions } from "../support/tmux.ts";
+
+/** The editor's frame: a run of box-drawing dashes (the prompt-ready check native-cli-e2e uses). */
+export const ready = (screen: string): boolean => /─{10}/.test(screen);
+
+/** The editor border shows "esc interrompe" for as long as a run is active. */
+export const idle = (screen: string): boolean => !screen.includes("esc interrompe");
+
+/** Screen text with every run of whitespace (wrapping included) collapsed to one space. */
+export const squash = (screen: string): string => screen.replace(/\s+/g, " ");
+
+/** The app's exit status once it has exited. An object, because status 0 is falsy for `waitFor`. */
+export const exited = (tui: Tui): { code: number } | undefined => {
+	const code = tui.exitStatus();
+	return code === undefined ? undefined : { code };
+};
+
+/** Types `text` and waits until the editor shows it, then presses Enter (never Enter into a half-typed line). */
+export async function submit(tui: Tui, text: string): Promise<void> {
+	tui.type(text);
+	await tui.waitFor(`"${text}" in the editor`, (s) => s.includes(`❯ ${text}`));
+	tui.keys("Enter");
+}
+
+export interface Rig {
+	readonly llm: FakeLlm;
+	readonly box: Sandbox;
+	/** Starts the app in the rig's sandbox and resolves once the editor is up. */
+	start(options?: TuiOptions): Promise<Tui>;
+}
+
+/** Registers the hooks that give every test of the file its own fake provider, sandbox and tmux server. */
+export function useRig(): Rig {
+	let llm: FakeLlm | undefined;
+	let box: Sandbox | undefined;
+	let tui: Tui | undefined;
+	beforeEach(async () => {
+		llm = await startFakeLlm();
+		box = createSandbox({ llm });
+	});
+	afterEach(async () => {
+		tui?.close();
+		tui = undefined;
+		box?.cleanup();
+		await llm?.close();
+	});
+	const need = <T>(value: T | undefined): T => {
+		if (value === undefined) throw new Error("rig used outside a test");
+		return value;
+	};
+	return {
+		get llm() {
+			return need(llm);
+		},
+		get box() {
+			return need(box);
+		},
+		async start(options) {
+			tui = startTui(need(box), options);
+			await tui.waitFor("the editor", ready, 40_000);
+			return tui;
+		},
+	};
+}

@@ -1,6 +1,6 @@
 // `--mode rpc`: JSONL commands on stdin, responses correlated by id, session events on stdout.
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { streamedText, waitFor } from "../support/cli.ts";
+import { jsonLines, runCli, streamedText, waitFor } from "../support/cli.ts";
 import { type FakeLlm, lastUserText, reply, stall, startFakeLlm } from "../support/fake-llm.ts";
 import { type Rpc, startRpc } from "../support/rpc.ts";
 import { createSandbox, type Sandbox } from "../support/sandbox.ts";
@@ -78,5 +78,19 @@ describe("rpc mode", () => {
 		const model = await rpc.request({ type: "set_model", provider: "invalid", modelId: "model" });
 		expect(model).toMatchObject({ command: "set_model", success: false });
 		expect(String(model.error)).toContain("Model not found");
+	});
+});
+
+describe("rpc stdout framing", () => {
+	test("stdout carries only JSONL records, also with tuiMode regular (no terminal escapes)", async () => {
+		// docs/rpc.md: "Stdout is reserved for protocol records". The terminal-title extension enables focus
+		// reporting (DEC 1004) with a raw escape when tuiMode is regular; an RPC client must never see it.
+		box.setSettings({ tuiMode: "regular" });
+		const run = await runCli(box, ["--mode", "rpc", "--no-session"], {
+			input: `${JSON.stringify({ type: "get_state", id: "framing-1" })}\n`,
+		});
+		expect(run.stdout).not.toContain("\x1b");
+		const records = jsonLines(run.stdout);
+		expect(records).toContainEqual(expect.objectContaining({ type: "response", id: "framing-1", success: true }));
 	});
 });

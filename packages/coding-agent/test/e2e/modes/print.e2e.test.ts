@@ -68,4 +68,16 @@ describe("--mode json", () => {
 		expect(records.at(-1)).toMatchObject({ type: "agent_settled", aborted: false });
 		expect(streamedText(records)).toBe("JSON-REPLY-TEXT");
 	});
+
+	test("a provider error ends the event stream with the error on the last assistant message and exit 1", async () => {
+		box.setSettings(NO_RECOVERY);
+		llm.script(httpError(500, "E2E-JSON-UPSTREAM-BROKE"));
+		const run = await runCli(box, ["--mode", "json", "-p", "ping"]);
+		expect(run.code).toBe(1);
+		const records = jsonLines(run.stdout);
+		expect(records[0]).toMatchObject({ type: "session" });
+		const ends = records.filter((r) => r.type === "message_end");
+		expect(ends.at(-1)).toMatchObject({ message: { role: "assistant", stopReason: "error" } });
+		expect(JSON.stringify(ends.at(-1))).toContain("E2E-JSON-UPSTREAM-BROKE");
+	});
 });

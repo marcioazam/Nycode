@@ -25,11 +25,12 @@ export function scrubAmbientTestProxyEnv(env: NodeJS.ProcessEnv = process.env): 
  * Strips the session's environment from the one the test workers inherit. ./test.sh already starts them from an empty
  * environment, but a shell inside Nycode exports its session's NYCODE_* (bypass, permission mode) and provider keys,
  * which put real providers in the model list and once sent billed requests from unit tests. NYCODE_TEST_LIVE=1 keeps
- * the credentials for the live tests.
+ * the credentials for the live tests. NYCODE_E2E_CLI stays: it only names the built CLI the E2E tests run.
  */
 export function scrubTestSessionEnv(env: NodeJS.ProcessEnv = process.env): void {
+	const kept = new Set(["NYCODE_TEST_LIVE", "NYCODE_NO_LOCAL_LLM", "NYCODE_E2E_CLI"]);
 	for (const name of Object.keys(env)) {
-		const isSessionVar = name.startsWith("NYCODE_") && name !== "NYCODE_TEST_LIVE" && name !== "NYCODE_NO_LOCAL_LLM";
+		const isSessionVar = name.startsWith("NYCODE_") && !kept.has(name);
 		// AWS_EC2_METADATA_DISABLED is no credential: ./test.sh sets it so the AWS SDK never queries the EC2 metadata
 		// endpoint, and dropping it would weaken the isolation.
 		const isCredential =

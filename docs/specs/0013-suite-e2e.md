@@ -60,6 +60,12 @@ eventos JSON/RPC, arquivos, git, tela do terminal, código de saída e as requis
   (`npm --prefix packages/coding-agent run build`, cerca de 4 s), rodar o teste alvo, registrar o vermelho e
   desfazer a edição. Motivo: as lanes compartilham o mesmo `dist/bundle`; reconstruir em paralelo quebraria os
   testes das outras.
+- Ruling: o título do PR e os commits da suíte usam `test(coding-agent):`. O AGENTS.md lista `feat`, `fix` e `docs`,
+  mas a `main` já aceitou `test(...)` para mudanças só de teste (#523, #525); o fix de bug achado vai em commit
+  `fix(...)` separado.
+- Ruling: a lane live (R6) é um subpacote do bench (`bench/e2e_live/`) que roda cada smoke pelo braço
+  `bench/arms/nycode` (stage com HOME descartável e token OAuth lido na hora), soma o custo dos arquivos de sessão e
+  corta no orçamento. Motivo: o braço já resolve credencial e isolamento; a suíte offline nunca lê credencial.
 
 ## Suporte (`test/e2e/support/`)
 
@@ -82,8 +88,9 @@ Status: `coberto` (teste verde na suíte), `bloqueado` (com evidência) ou `N/A`
 | ID | Funcionalidade | Cenário feliz | Cenário de falha | Camada | Teste | Status |
 |---|---|---|---|---|---|---|
 | M1 | modo print (texto) | resposta em streaming pelo SSE OpenAI e pelo SSE Anthropic (raciocínio assinado), com `NYCODE_OFFLINE=1` | 500 sem recuperação: código 1 e a mensagem do provedor | -p | `modes/print.e2e.test.ts` | coberto |
-| M2 | `--mode json` | cabeçalho `session` v3 primeiro, eventos até `agent_settled` | (pendente) | json | `modes/print.e2e.test.ts` | pendente |
+| M2 | `--mode json` | cabeçalho `session` v3 primeiro, eventos até `agent_settled` | 500 sem recuperação: código 1, o último `message_end` do assistente com `stopReason: "error"` e a mensagem do provedor | json | `modes/print.e2e.test.ts` | coberto |
 | M3 | `--mode rpc` | `get_state`, `prompt` até `agent_settled`, `get_last_assistant_text`, `abort` no meio do stream (`agent_settled.aborted` e conexão derrubada) | JSON malformado (resposta `parse` sem id), comando desconhecido, `set_model` inválido | rpc | `modes/rpc.e2e.test.ts` | coberto |
+| M3b | stdout do RPC só com registros (`docs/rpc.md`) | com `tuiMode: "regular"` (a extensão de título liga o DEC 1004 por escape cru nesse modo), o stdout segue só JSONL, sem `ESC` | um byte fora do JSONL no stdout reprova | rpc | `modes/rpc.e2e.test.ts` | coberto |
 | M4 | TUI interativo | prompt em 80 e 48 colunas, sem SGR de cor com `NO_COLOR`, nenhuma linha além da largura | (pendente) | tui | `tui/smoke.e2e.test.ts` | pendente |
 
 ### Extensões, ferramentas, sessões, provedores, CLI
