@@ -14,15 +14,17 @@ import {
 } from "../acp/policy/permission-policy.ts";
 import type { AntigravityQuotaSnapshot } from "../acp/policy/usage-quota.ts";
 import { providerAcpEnvironment } from "../acp/process/credential-storage.ts";
-import { AntigravityAcpConnection, type AntigravityConnectionOptions } from "../acp/protocol/connection.ts";
+import type { AntigravityAcpConnection, AntigravityConnectionOptions } from "../acp/protocol/connection.ts";
 import { AntigravityAcpError } from "../acp/protocol/errors.ts";
 import { mapSessionUpdate } from "../acp/protocol/events.ts";
 import { type AcpNewSessionResponse, sessionModels, sessionModes } from "../acp/protocol/session-state.ts";
 import { AcpSessionStore } from "../acp/setup/session-store.ts";
+import { ensureAntigravityAcpReady } from "../acp/setup/setup.ts";
 import { credentialIdentity } from "../auth.ts";
 import type { PermissionMode, ToolActivityMode } from "../config.ts";
 import { DEFAULT_BINDING_IDLE_MS, DEFAULT_MAX_BINDINGS, PERMISSION_TOOL_NAME } from "../constants.ts";
-import { PiMcpBridge, type PiToolInvocation, piToolFingerprint, planToolProjection } from "../mcp/bridge.ts";
+import type { PiMcpBridge, PiToolInvocation } from "../mcp/bridge.ts";
+import { piToolFingerprint, planToolProjection } from "../mcp/projection.ts";
 import type { HumanInput } from "../stream/context.ts";
 import type { PiEventWriter } from "../stream/pi-events.ts";
 import {
@@ -39,6 +41,17 @@ import {
 	messagesFingerprint,
 } from "./bindings.ts";
 import { RuntimeMetrics } from "./status.ts";
+
+let defaultConnectionFactory: AntigravityConnectionFactory | undefined;
+
+/** Lazy on purpose: connection.ts pulls the ACP SDK and zod (~25 ms measured at startup); only a provider turn needs them. */
+async function loadDefaultConnectionFactory(): Promise<AntigravityConnectionFactory> {
+	if (!defaultConnectionFactory) {
+		const { AntigravityAcpConnection: Connection } = await import("../acp/protocol/connection.ts");
+		defaultConnectionFactory = (connectionOptions) => new Connection(connectionOptions);
+	}
+	return defaultConnectionFactory;
+}
 
 const PERMISSION_TIMEOUT_MS = 120_000;
 const TOOL_BATCH_MS = 100;
@@ -64,7 +77,8 @@ export abstract class BindingPool {
 	protected idleCleanupTimer: ReturnType<typeof setInterval> | undefined;
 	protected usageSeq = 0;
 
-	protected readonly connectionFactory: AntigravityConnectionFactory;
+	/** Undefined means the real connection, loaded on first use (see createConnection). */
+	protected readonly connectionFactory: AntigravityConnectionFactory | undefined;
 	protected readonly ensureAgent: boolean;
 	protected readonly sessionStore: AcpSessionStore | undefined;
 	protected readonly maxBindings: number;
@@ -85,8 +99,7 @@ export abstract class BindingPool {
 		sessionStore?: AcpSessionStore,
 		options?: AntigravityRuntimeOptions,
 	) {
-		this.connectionFactory =
-			connectionFactory ?? ((connectionOptions) => new AntigravityAcpConnection(connectionOptions));
+		this.connectionFactory = connectionFactory;
 		this.ensureAgent = connectionFactory === undefined;
 		this.permissionMode = permissionMode;
 		this.toolActivityMode = options?.toolActivityMode ?? "compact";
@@ -218,7 +231,9 @@ export abstract class BindingPool {
 							.map((tool) => ({ name: tool.name, reason: "Agent did not advertise MCP over HTTP" }));
 			let mcpServer: AcpMcpServer | undefined;
 			if (tools.length > 0 && initialize.agentCapabilities?.mcpCapabilities?.http === true) {
-				bridge = new PiMcpBridge({
+				// Lazy on purpose: the MCP SDK (and zod behind it) cost ~25 ms of every startup and only a provider turn needs it.
+				const { PiMcpBridge: Bridge } = await import("../mcp/bridge.ts");
+				bridge = new Bridge({
 					tools,
 					onCall: (invocation) => this.requestPiTool(binding, invocation),
 				});
@@ -572,14 +587,25 @@ export abstract class BindingPool {
 		await this.dropBinding(binding.key, binding, true);
 	}
 
+	/**
+	 * Installs the agent and loads the real connection class; every path that opens a connection without an injected
+	 * factory awaits this first (`if (this.ensureAgent)`), which keeps `createConnection` synchronous.
+	 */
+	protected async ensureAgentReady(onProgress?: (message: string) => void): Promise<void> {
+		await ensureAntigravityAcpReady(onProgress);
+		await loadDefaultConnectionFactory();
+	}
+
 	protected createConnection(options: AntigravityConnectionOptions, apiKey?: string): AntigravityAcpConnection {
+		const factory = this.connectionFactory ?? defaultConnectionFactory;
+		if (!factory) throw new Error("ensureAgentReady() must complete before the first createConnection()");
 		this.assertActive();
 		if (this.logoutInFlight) throw new AntigravityAcpError("auth", "Antigravity ACP logout is in progress");
 		const env = scopeCredentialEnvironment(
 			providerAcpEnvironment(options.env, this.geminiHome),
 			authMethodFor(apiKey),
 		);
-		const connection = this.connectionFactory({ ...options, env });
+		const connection = factory({ ...options, env });
 		this.activeConnections.add(connection);
 		void connection.process.exited.then(() => this.activeConnections.delete(connection)).catch(() => undefined);
 		return connection;

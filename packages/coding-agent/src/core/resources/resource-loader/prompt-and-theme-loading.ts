@@ -10,7 +10,7 @@ import type { Skill } from "../../prompts/skills.ts";
 import { loadSkillsWithBuiltin } from "../builtin-resources.ts";
 import type { PathMetadata } from "../package-manager/types.ts";
 import type { ResourceDiagnostic } from "../resource-diagnostics.ts";
-import { findSourceInfoForPath, getDefaultSourceInfoForPath, resolveResourcePath } from "./source-resolution.ts";
+import { createSourceInfoFinder, getDefaultSourceInfoForPath, resolveResourcePath } from "./source-resolution.ts";
 import type { ResourceLoaderState } from "./types.ts";
 
 export function resolvePromptInput(input: string | undefined, description: string): string | undefined {
@@ -215,10 +215,11 @@ export function updateSkillsFromPaths(
 		);
 	}
 	const resolvedSkills = state.skillsOverride ? state.skillsOverride(skillsResult) : skillsResult;
+	const skillSourceInfo = createSourceInfoFinder(state, state.extensionSkillSourceInfos, metadataByPath);
 	state.skills = resolvedSkills.skills.map((skill) => ({
 		...skill,
 		sourceInfo:
-			findSourceInfoForPath(state, skill.filePath, state.extensionSkillSourceInfos, metadataByPath) ??
+			skillSourceInfo(skill.filePath) ??
 			skill.sourceInfo ??
 			getDefaultSourceInfoForPath(state.cwd, state.agentDir, skill.filePath),
 	}));
@@ -247,10 +248,11 @@ export function updatePromptsFromPaths(
 		};
 	}
 	const resolvedPrompts = state.promptsOverride ? state.promptsOverride(promptsResult) : promptsResult;
+	const promptSourceInfo = createSourceInfoFinder(state, state.extensionPromptSourceInfos, metadataByPath);
 	state.prompts = resolvedPrompts.prompts.map((prompt) => ({
 		...prompt,
 		sourceInfo:
-			findSourceInfoForPath(state, prompt.filePath, state.extensionPromptSourceInfos, metadataByPath) ??
+			promptSourceInfo(prompt.filePath) ??
 			prompt.sourceInfo ??
 			getDefaultSourceInfoForPath(state.cwd, state.agentDir, prompt.filePath),
 	}));
@@ -276,10 +278,11 @@ export function updateThemesFromPaths(
 		themesResult = { themes: deduped.themes, diagnostics: [...loaded.diagnostics, ...deduped.diagnostics] };
 	}
 	const resolvedThemes = state.themesOverride ? state.themesOverride(themesResult) : themesResult;
+	const themeSourceInfo = createSourceInfoFinder(state, state.extensionThemeSourceInfos, metadataByPath);
 	state.themes = resolvedThemes.themes.map((theme) => {
 		const sourcePath = theme.sourcePath;
 		theme.sourceInfo = sourcePath
-			? (findSourceInfoForPath(state, sourcePath, state.extensionThemeSourceInfos, metadataByPath) ??
+			? (themeSourceInfo(sourcePath) ??
 				theme.sourceInfo ??
 				getDefaultSourceInfoForPath(state.cwd, state.agentDir, sourcePath))
 			: theme.sourceInfo;
