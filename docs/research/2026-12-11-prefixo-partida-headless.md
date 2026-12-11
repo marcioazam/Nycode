@@ -154,3 +154,31 @@ Medianas por execução nas transcrições (`goal11-tools/token-split.py`):
 - O que resta do TB com a H11 contra o Pi (~100 tokens): `web_fetch` (676 caracteres) e descrições mais longas de
   `read` (PDF, `allow_large`), `edit` (`replaceAll`) e `bash` (texto do prazo). O `system` com a H11 (~1.300
   caracteres) já é menor que o do Pi (2.420).
+
+## De onde vem o US$/acerto maior que o do Pi (TB 2.1, rodada 1, por tarefa)
+
+`goal11-tools/cost-gap.py`, main `85dcb369b` contra o Pi 1.8.0 guardado, 81 tarefas × 2:
+
+| Grupo de execuções | Nycode | Pi | Diferença |
+|---|---|---|---|
+| aprovadas | US$ 10,08 (128) | US$ 10,73 (138) | −0,65 |
+| reprovadas sem timeout | US$ 3,32 | US$ 1,91 | +1,41 |
+| timeout do agente | US$ 2,15 | US$ 0,50 | +1,66 |
+| total | US$ 15,55 | US$ 12,84 | +2,71 |
+
+- Nas execuções aprovadas o custo por acerto é igual (US$ 0,079 contra 0,078). A diferença de US$/acerto vem de 10
+  acertos a menos e do gasto em execuções que falham ou estouram o tempo: o Pi gasta pouco num timeout, porque espera
+  o comando longo sem gastar tokens; o Nycode segue trabalhando.
+- Recusas "cyber" (`goal11-tools/refusals.py`): o Pi não tem troca de modelo, para na recusa e reprova sem custo. O
+  Nycode troca para o Sonnet 5 (ADR-0048) e resolve:
+  - break-filter-js-from-html: 2/2 contra 0/2 (+US$ 0,63);
+  - crack-7z-hash: 2/2 contra 0/2 (+US$ 0,11);
+  - vulnerable-secret: 2/2 contra 0/2 (+US$ 0,11).
+
+  São 6 acertos a mais por US$ 0,85, abaixo do custo médio por acerto.
+- feal-differential-cryptanalysis é o caso oposto. Os dois resolvem 2/2, mas o Nycode gasta US$ 1,04 contra 0,13: é
+  recusado nas duas repetições e termina no Sonnet 5, e o Pi nunca é recusado nessa tarefa. Isso se repete em três
+  builds: integ 2/2 recusadas, Nycode 2.1.0 1/2, main 2/2. A recusa vem do conteúdo do pedido, que é diferente entre
+  os dois harnesses; a H11 (prompt igual ao do Pi) mede se o prompt é a causa.
+- Maiores diferenças em tarefas sem recusa: extract-moves-from-video +US$ 1,08 (Nycode 1/2, Pi 0/2 com 2 timeouts
+  baratos) e install-windows-3.11 +US$ 0,84 (0/2 contra 1/2).
