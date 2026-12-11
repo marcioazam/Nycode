@@ -1208,9 +1208,10 @@ no padrão (`3c00d1740`, seção "Testes corrigidos").
 ## Relatório
 
 Estado em 2026-12-11 no head `3f74a14c3` da branch `test/e2e-suite`, o das três rodadas abaixo. Depois delas mudaram
-só docs (esta seção, o andamento, a revisão 6 e uma entrada do `docs/MEMORY.md`), o comentário do teste de resize e
-um teste de unidade novo, que fica fora do `test:e2e` (revisão 6). O gate final (`verify-all.sh full`, que inclui o
-`test:e2e`) roda no head do PR, e o resultado dele está na descrição do PR.
+só docs (esta seção, o andamento, a revisão 6 e duas entradas do `docs/MEMORY.md`), o comentário do teste de resize,
+um teste de unidade novo (revisão 6) e um teste de tempo do bench vindo do `main` (quarto gate), os dois fora do
+`test:e2e`. O gate final (`verify-all.sh full`, que inclui o `test:e2e`) roda no head do PR, e o resultado dele está
+na descrição do PR.
 
 - **Cenários:** 532 linhas na matriz: 520 cobertas, 11 N/A com motivo e 1 bloqueada (J2-18, BUG-U). Cada linha
   tem um caminho feliz e um de falha ou contraste.
@@ -1316,3 +1317,10 @@ um teste de unidade novo, que fica fora do `test:e2e` (revisão 6). O gate final
   `3f74a14c3` passaram (seção "Relatório"). A revisão 6 não teve achado bloqueante, e os cinco achados foram
   tratados (`54be6070c`, `70339b584`, `410b71357` e esta spec; seção "Revisão de código"). Depois das três rodadas
   mudaram só docs, o comentário do teste de resize e um teste de unidade, que fica fora do `test:e2e`.
+- 2026-12-11: o quarto gate final (head `83971e887`) passou no `check` e parou nas `ci-gates`, num teste de tempo do
+  bench vindo do `main`: `bench/routing/test_run.py::test_unknown_cost_and_timeout` dava 0,5 s para o CLI falso
+  emitir a mensagem sem custo antes do timeout, e sob a cobertura do `ci-static` (`patch = subprocess`, que liga a
+  cobertura em cada subprocesso Python) com a máquina carregada a partida passou disso. Com a CPU só da árvore do
+  teste limitada a 10%, falhou 3 de 3 com a mesma asserção; com 5 s (o falso dorme 30 s depois da linha) passou 3
+  de 3 a 10% e 2 de 2 a 5%, com as asserções iguais (`7a68ccf5a`). Os outros testes do bench com prazo curto
+  esperam o próprio timeout ou não dependem da partida. Nenhum arquivo da suíte E2E nem de `src` mudou.

@@ -640,9 +640,13 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `patch = subprocess`, nesta máquina dividida com outras sessões (OOM de containers e swap quase cheia durante o
   gate). Teste do bench com folga de tempo de parede curta reprova ali e passa isolado: a fixture `speed_arms` do
   `bench/contract` (0,1 s entre o efeito e o limiar) e o prazo de 3 s do agente no `make_case` falharam, cada um
-  num gate. Folga é o efeito muito acima do ruído de partida de processo, e uma asserção sobre runs mostra o erro
-  de cada run. Antes de chamar o gate de vermelho, leia o journal (`journalctl --since ... | grep -i oom`).
-  Evidência: spec 0013, "Andamento" (`728ad36cb`, `94c37c273`).
+  num gate, e o `timeout=0.5` do `bench/routing` (`test_unknown_cost_and_timeout`) em outro. O `patch = subprocess`
+  liga a cobertura em todo subprocesso Python: o CLI falso de um teste leva umas 5 vezes mais para partir (mediana
+  de 14 para 70 ms com load 20). Folga é o efeito muito acima do ruído de partida de processo, e uma asserção sobre
+  runs mostra o erro de cada run. Para reproduzir sem carregar a máquina, limite a CPU só da árvore do teste
+  (`systemd-run --user --scope -p CPUQuota=10% -- coverage run -m pytest ...`, com o coveragerc do
+  `run-static.sh`). Antes de chamar o gate de vermelho, leia o journal (`journalctl --since ... | grep -i oom`).
+  Evidência: spec 0013, "Andamento" (`728ad36cb`, `94c37c273`, `7a68ccf5a`).
 - 2026-12-11 permissões: "esta UI sabe selecionar?" é `ctx.ui.select !== noOpUIContext.select`, não o `ctx.mode`. Um
   host com UI parcial espalha o `noOpUIContext` (`core/extensions/runner/no-op-ui.ts`) e sobrescreve o que tem: o ACP
   sobrescreve só o `confirm`, que vira `session/request_permission`. Um embutidor do SDK liga uma UI com `select`
