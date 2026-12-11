@@ -467,3 +467,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `switchSession` reabria a sessão no cwd antigo e o `/cd` anunciava o novo; agora `command-context-actions.ts` recusa.
   Ligar `/cd` fora do interativo exige um `TransitionHost` nesses modos. Evidência:
   `test/e2e/context/compat-commands.e2e.test.ts` (F2-20) e `test/modes/command-context-actions.test.ts`.
+- 2026-12-11 tui: o `marked` corta o texto inline antes de cada `[`, então o ESC de uma cor que um transformer do
+  `Markdown` acrescenta chega sozinho no fim de um pedaço. Sanitizar todo pedaço (CWE-150, desde o #582) apagava esse
+  ESC, e a marca da mensagem do usuário virava `[38;5;141m❯[39m`. Só o pedaço decodificado (`text !== raw`) passa
+  pelo sanitizer (`markdown-parser.ts`). Evidência: `packages/tui/test/markdown/markdown.test.ts` ("Transformer
+  output") e `test/e2e/tui-ui/transcript-view.e2e.test.ts` (H8).

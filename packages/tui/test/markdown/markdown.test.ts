@@ -127,6 +127,41 @@ describe("Markdown component", () => {
 		});
 	});
 
+	// BUG-J (docs/specs/0013-suite-e2e.md): marked splits inline text before each "[", so the sanitizer for decoded
+	// references got a transformer's ESC alone and dropped it; the user-message mark showed as "[38;5;141m❯[39m".
+	describe("Transformer output", () => {
+		const mark = "\x1b[38;5;141m❯\x1b[39m";
+		const marked = (source: string) =>
+			new Markdown(source, 0, 0, defaultMarkdownTheme, undefined, { transform: (text) => `${mark} ${text}` });
+
+		it("keeps a transformer's color codes whole before the text", () => {
+			setCapabilities({ images: null, trueColor: false, hyperlinks: false });
+			const output = marked("hi there").render(80).join("\n");
+			assert.ok(output.includes(mark), JSON.stringify(output));
+			assert.strictEqual(stripAnsi(output).trim(), "❯ hi there");
+		});
+
+		it("still drops a control character decoded from a reference in the transformed text", () => {
+			setCapabilities({ images: null, trueColor: false, hyperlinks: false });
+			const output = marked("a &#27;]52;c;SGVsbG8=&#7; b &#x1b;[2J c").render(80).join("\n");
+			const visible = output.replace(/\x1b\[[0-9;]*m/g, "");
+			assert.doesNotMatch(visible, /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/, JSON.stringify(visible));
+			assert.ok(output.includes(mark), JSON.stringify(output));
+		});
+
+		it("keeps a transformer's color that follows user text with a decoded reference", () => {
+			setCapabilities({ images: null, trueColor: false, hyperlinks: false });
+			const time = "\x1b[2m10:05\x1b[22m";
+			const markdown = new Markdown("use &#169; &#27; here", 0, 0, defaultMarkdownTheme, undefined, {
+				transform: (text) => `${text} ${time}`,
+			});
+			const output = markdown.render(80).join("\n");
+			assert.ok(output.includes(time), JSON.stringify(output));
+			assert.match(stripAnsi(output), /use © +here 10:05/);
+			assert.doesNotMatch(output.replace(/\x1b\[[0-9;]*m/g, ""), /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/);
+		});
+	});
+
 	describe("Combined features", () => {
 		it("should render lists and tables together", () => {
 			const markdown = new Markdown(

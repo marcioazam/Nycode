@@ -23,6 +23,7 @@
 - The editor's autocomplete menu shows each run of control characters in an item's label or description as one space (file names come from disk); accepting the item still passes the provider's original item to `applyCompletion` (tui audit, L4-01)
 - Tests pin that Kitty and modifyOtherKeys sequences with a code point above U+10FFFF decode to `undefined` instead of throwing (tui audit, L5-04)
 - README: the overlay options example no longer repeats keys, the newline keys match `tui.input.newLine`, `VirtualTerminal` (not exported) is gone, the large-paste marker rule is complete, and the debug logging section covers `NYCODE_TUI_DEBUG` and `NYCODE_TUI_DEBUG_REDRAW` (tui audit, L6-04)
+- Color codes that a `Markdown` transformer adds survive rendering again; since the numeric-reference fix every inline text piece went through the source sanitizer, which dropped the lone ESC that marked leaves at the end of a piece before `[`, so the coding agent's user-message mark showed as `[38;5;141m❯[39m`
 
 ## [2.1.0] - 2026-12-08
 
