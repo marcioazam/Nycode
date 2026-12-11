@@ -112,6 +112,7 @@
 - `terminal.clearOnShrink` (and `NYCODE_CLEAR_ON_SHRINK=1`) clears the empty rows in regular mode with the default extensions; the sticky prompt registered an overlay there too, and any overlay turns that clear off and pads every frame to the terminal height. The sticky prompt now mounts only in fullscreen, the one mode where it draws
 - `editorPaddingX` written in `settings.json` is limited to 0-3 whole cells when read, as the setter and the documented range already were; a value such as 9 padded the core editor by 9 cells
 - `markdown.mermaid: "off"` keeps a closed mermaid flowchart as highlighted source with the default `code-blocks` extension, which drew the diagram regardless of the setting. In that extension `final` and `streaming` behave alike: a diagram is drawn only once its fence closes
+- `/ponytail-review`, `/ponytail-audit`, `/ponytail-gain`, `/ponytail-debt` and `/ponytail-help` run their skill; since they were added (v2.0.3) they sent the text `/skill:ponytail-<name> <args>` to the model unexpanded, because `sendUserMessage` expands skills only with `expandPromptTemplates: true`
 
 ### Removed
 

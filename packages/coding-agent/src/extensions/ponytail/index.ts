@@ -161,13 +161,14 @@ export default function ponytailExtension(nycode: ExtensionAPI): void {
 
 	async function sendAlias(skill: string, args: string, ctx: ExtensionContext): Promise<void> {
 		const message = args.trim() ? `${skill} ${args.trim()}` : skill;
+		// Without expandPromptTemplates, sendUserMessage sends the "/skill:…" text to the model unexpanded.
 		if (!ctx.isIdle()) {
-			nycode.sendUserMessage(message, { deliverAs: "followUp" });
+			nycode.sendUserMessage(message, { deliverAs: "followUp", expandPromptTemplates: true });
 			ctx.ui.notify(`${skill} queued as follow-up.`, "info");
 			return;
 		}
 		if (ctx.hasUI) {
-			nycode.sendUserMessage(message);
+			nycode.sendUserMessage(message, { expandPromptTemplates: true });
 			return;
 		}
 		const waiter = { started: false, resolve: () => {} };
@@ -175,7 +176,7 @@ export default function ponytailExtension(nycode: ExtensionAPI): void {
 			waiter.resolve = resolve;
 		});
 		settledWaiters.push(waiter);
-		nycode.sendUserMessage(message);
+		nycode.sendUserMessage(message, { expandPromptTemplates: true });
 		for (let waited = 0; !waiter.started && waited < 60_000; waited += 50) {
 			if (!ctx.isIdle()) waiter.started = true;
 			else await new Promise((resolve) => setTimeout(resolve, 50));

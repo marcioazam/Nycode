@@ -558,3 +558,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `markdown.mermaid: "off"` era ignorado e hoje é lido no `session_start`; o `markdown.codeBlockIndent` segue sem
   efeito com a extensão, por desenho (o bloco tem padding próprio). Evidência: `code-blocks/mermaid.test.ts`
   (BUG-Z) e `settings-fx.e2e.test.ts` (J5-7).
+- 2026-12-11 extensões: `nycode.sendUserMessage` expande `/skill:` e templates e despacha comandos só com
+  `expandPromptTemplates: true` (padrão `false` desde a v2.0.3); sem a opção o texto vai cru ao modelo. Os aliases
+  `/ponytail-*` (`extensions/ponytail/index.ts` `sendAlias`) nasceram sem ela e nunca expandiram a skill; o teste de
+  unidade fixava o texto cru e foi corrigido para o contrato do `docs/extensions.md` (o irmão
+  `claude-compat/commands/skills/prompts.ts` já passava a opção). Evidência: `test/extensions/ponytail/index.test.ts`
+  (BUG-AA) e `test/e2e/commands/extension.e2e.test.ts` (K1-9).
