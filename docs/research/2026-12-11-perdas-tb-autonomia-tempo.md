@@ -45,6 +45,13 @@ goal, `docs/bench/goal-2026-12-11.md`), e quais mudanças têm evidência sufici
     desistências.
   - A rodada 2 já testa o ponytail fora (H11, junto com o resto da paridade) e a verificação do guia do Sonnet 5.5
     (H7). Uma regra nova de autonomia só faz sentido depois desse resultado.
+- Suspeita descartada em 2026-12-11 ~17:45, sem custo (`goal11-tools/gate-giveup.py`, rodada 1):
+  - Suspeita: o gate de conclusão do Nycode, que o Pi não tem, termina com "say so in one line and stop" e poderia
+    induzir as desistências.
+  - Medida: o gate disparou em 4 das 154 execuções válidas do `nycode` e em 4 das 148 do `nycode-ponytail-off`, e
+    todas passaram. Nenhuma das desistências declaradas (7 e 4, pelo classificador do bench) teve o gate.
+  - No TB, o modelo quase sempre roda alguma checagem pelo `bash`, que conta como checagem, ou edita pelo `bash`, que
+    não conta como edição; por isso o gate quase não age.
 
 ### Q2. Noção de tempo
 
