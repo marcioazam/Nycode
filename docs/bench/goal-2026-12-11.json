@@ -1,0 +1,24 @@
+{
+  "goal": "2026-12-11",
+  "main_start": "85dcb369b",
+  "budget": "no cap (owner 2026-12-11); every paid run passes --budget-usd",
+  "criteria": {
+    "a_suites_ahead": "open",
+    "b_eleven_dimensions": "open",
+    "c_soteiros_and_footprint": "open",
+    "d_merged_readme_reviewed": "open"
+  },
+  "hypotheses": [
+    {
+      "id": "H6",
+      "title": "headless ponytail section makes runs skip verification on TB 2.1",
+      "status": "preregistered",
+      "round": "goal11-tb21-ab-20261211",
+      "arms": ["nycode", "nycode-ponytail-off"],
+      "decision_rule": "adopt if P(dacc>0)>=0.90 and P(cost_per_solved_ratio<1)>=0.90 and wall_p50<=1.25x; reject if P(dacc>0)<0.50 or ratio>1.10; else one extension to k=4, then reject if still inconclusive"
+    }
+  ],
+  "rounds": [],
+  "spend_usd": 0.0,
+  "prs": []
+}
