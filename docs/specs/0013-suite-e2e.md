@@ -1227,3 +1227,11 @@ relatório só muda docs (esta seção, o andamento e duas entradas do `docs/MEM
   I22, I23 e R5 a R9 (32 no total) e as três rodadas seguidas do `test:e2e` no head `7f4bb2560` (seção "Relatório").
   Duas sequências anteriores pararam na rodada 1 por defeitos de teste sob carga (K1-18 e K4-1; P1/P2 e G3-12),
   corrigidos sem retry; uma terceira foi parada de propósito para aplicar a revisão 3.
+- 2026-12-11: o primeiro gate final (`verify-all.sh full` no head `a450af26b`) parou nas `ci-gates` com três achados,
+  cada um corrigido em commit próprio. O gitleaks, que varre o histórico inteiro, acusou a chave AWS falsa que dois
+  testes E2E passam de propósito (`a2b9b8ba2`: allowlist por caminho e literal, como as do repositório; o commit
+  dos testes foi feito num worktree, onde o pre-commit não roda). O teste do `verify-all.sh` não conhecia o passo
+  `npm run test:e2e` (`949727e3f`). E um teste de tempo do bench (`bench/contract`, vindo do `main`) falhou sob
+  carga: a folga de 0,1 s entre o efeito projetado e o limiar não cobria o ruído de partida do Python; o efeito
+  cresceu e os limiares ficaram (`728ad36cb`). Nenhum arquivo da suíte E2E nem de `src` mudou desde as três
+  rodadas.
