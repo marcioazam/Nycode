@@ -114,7 +114,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `startupTimeoutMs`/`diagnosticsWaitMs` de 150 ms, menos que a partida do node com a máquina em carga 30+, e agora
   usa tetos de 2 s/10 s. Padrão: limite de espera é teto, não atraso; limite de latência é relativo a um controle.
   Mesmo caso em 2026-12-11: `codemode-worker-admission.test.ts` esperava workers reais com o `vi.waitFor` padrão de
-  1 s (cada partida leva ~0,25 s sozinha) e reprovou o gate com carga 60+; agora 10 s, como os testes de MCP.
+  1 s (cada partida leva ~0,25 s sozinha) e reprovou o gate com carga 60+; agora 10 s, como os testes de MCP. E
+  `bidirectional-protocol.test.ts` (RPC): o `initialize` do servidor de teste, que carrega as fontes TypeScript do
+  agente, herdava os 5 s do teste de travamento e estourou com carga ~40; o handshake agora usa os 30 s padrão do
+  cliente (`initializeTimeoutMs`), e os 5 s ficam só para o `prompt` que o teste confere.
   com `git rev-parse origin/main` igual ao `main` local; gate do #475 em 2026-12-01 (`apps/p2/plugins/discord/worker.ts:328`).
 - 2026-12-01 ci: `./test.sh` de várias worktrees em paralelo estoura timeouts de teste (`resource-loader.test.ts`
   30 s, `codemode.test.ts` 5 s) por carga; gates de PR rodam em série. Evidência: gate do #451 em 2026-12-01.
