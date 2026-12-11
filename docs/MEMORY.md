@@ -456,3 +456,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   (`deferredSettledActions`) e abre um run novo. Era o caso do stream-edit guard (`src/extensions/tool-guards/`).
   Evidência: `test/e2e/integrations/guards.e2e.test.ts` (dois testes, vermelhos antes do fix) e
   `test/extensions/tool-guards/tool-guards.test.ts`.
+- 2026-12-11 extensões: `nycode.getSettings()` lança erro durante o carregamento das extensões (o runtime só ganha as
+  ações no `bindCore`). Uma fábrica que lê settings ali e cai num `try` lê o padrão: a `cross-session` nunca registrava
+  `list_agents` e `send_message` com `crossSession.enabled: true`, embora servisse o socket. Registro que depende de
+  settings vai no `session_start`, como `apply-patch` e `context-index`. Evidência:
+  `test/e2e/process/session/cross-session.e2e.test.ts` (vermelhos antes do fix) e
+  `test/extensions/cross-session/security-and-uds.test.ts`.
