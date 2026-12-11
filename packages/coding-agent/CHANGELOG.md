@@ -117,6 +117,7 @@
 - With the Claude Code key layout, `ctrl+shift+,` cycles back to the previous model, the counterpart of `ctrl+shift+.` that `docs/claude-code-compat.md` lists; before, only the core's `shift+ctrl+p` was bound, and plan mode takes that key first, so no key went back
 - The `/thinking` selector leaves the "to set as default" hint out while `app.thinking.save` has no key, as with the Claude Code key layout; before, it read `Enter to select ·  to set as default`, with an empty key name
 - The transcript of a subagent run cut at its `maxTurns` limit is written under the main session's temp directory also when the spawner is itself a subagent; before, it went to that subagent's private scratch directory, which is deleted when the subagent exits, so the path in the partial-output note could point at a removed file
+- Outside the interactive TUI, `/color` and `/focus` say the interface control exists only there; the message claimed the control was not ported to Nycode yet
 
 ### Removed
 

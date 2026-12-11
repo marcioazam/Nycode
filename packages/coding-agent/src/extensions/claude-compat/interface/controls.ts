@@ -24,8 +24,9 @@ export function getControls(holder: object = globalThis): Controls | undefined {
 	return METHODS.every((m) => typeof Reflect.get(c, m) === "function") ? (c as Controls) : undefined;
 }
 
+// The controller is installed by the interactive TUI (modes/interactive/ui-controls); print, JSON, RPC and ACP have none.
 export const MISSING =
-	"Capacidade ausente: o core do Nycode não tem o controle de interface (patch ui-controls, ainda não portado). Nada foi alterado.";
+	"Capacidade ausente: este modo do Nycode não expõe o controle de interface (só o TUI interativo o tem). Nada foi alterado.";
 
 /** Eco seguro de um argumento digitado: sem controles/escape nas mensagens. */
 export const echo = (raw: string, max = 20): string =>

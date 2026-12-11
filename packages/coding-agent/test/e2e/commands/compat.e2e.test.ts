@@ -373,8 +373,10 @@ test("K5-6 /clone-as <name> forks the conversation at the current point under th
 test("K5-8 and K5-9 /focus and /color outside the terminal UI report the missing interface control and change nothing", async ({
 	box,
 }) => {
+	// The interface control lives in the interactive TUI (modes/interactive/ui-controls); RPC has none. The message used
+	// to say the control was "not ported yet", which was false once the TUI had it.
 	const missing =
-		"Capacidade ausente: o core do Nycode não tem o controle de interface (patch ui-controls, ainda não portado). Nada foi alterado.";
+		"Capacidade ausente: este modo do Nycode não expõe o controle de interface (só o TUI interativo o tem). Nada foi alterado.";
 	await withRpc(box, async (rpc) => {
 		expect(await command(rpc, "/focus")).toEqual([missing]);
 		expect(await command(rpc, "/color red")).toEqual([missing]);

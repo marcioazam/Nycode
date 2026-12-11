@@ -591,3 +591,7 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `globalSetup` (`test/e2e/global-setup.ts`), que roda no processo principal antes e depois dos workers; o
   diretório por worker que o testou vazava uma pasta por worker. Evidência: a Decisão do compile cache na spec
   0013 e a contagem de raízes `/tmp/nye2e-*` depois de uma rodada (zero).
+- 2026-12-11 claude-compat: o controlador de interface (`Symbol.for("nycode.ui-controls")`) só existe no TUI
+  interativo (`modes/interactive/ui-controls`); em print, JSON, RPC e ACP `getControls()` devolve `undefined` e
+  `/color` e `/focus` respondem `MISSING` (`claude-compat/interface/controls.ts`). O texto dizia "ainda não portado",
+  falso desde que o TUI o tem (BUG-AF). Evidência: `test/e2e/commands/compat.e2e.test.ts` (K5-8 e K5-9).
