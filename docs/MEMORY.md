@@ -623,7 +623,12 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   (carga ~105 em 24 threads: rodada de bench, suíte em paralelo). Fora da suíte, com carga ~100, o mesmo trabalho
   levou 3,7 a 5,3 s de parede e 1,8 a 2,1 s de CPU. O teste passou a medir CPU (`process.cpuUsage`), com o mesmo
   limite de 5 s: a regra antiga (parede) media a fila do escalonador, a nova mede o trabalho do parser. Teste de custo
-  novo mede CPU, não parede. Evidência: o gate local (`verify-all.sh full`) de 2026-12-11 no head `ac311dd85`.
+  novo mede CPU, não parede. Evidência: o gate local (`verify-all.sh full`) de 2026-12-11 no head `ac311dd85`. O mesmo
+  vale para o prazo por teste de um teste que sobe processo real: os casos de
+  `packages/coding-agent/test/antigravity-acp/runtime/late-tool-result.test.ts` tinham 3 s cada (~1,3 s isolados) e
+  um estourou num gate local de 2026-12-11 com carga ~80; o prazo passou a 15 s, como o do
+  `session-store-concurrency.test.ts` da mesma extensão, e continua pegando travamento (os asserts são de
+  comportamento, não de tempo).
 - 2026-12-11 retry: o retry do agente (`retry.enabled`; `prepareRetry` em `core/agent-session/run/recovery.ts`)
   espera só o backoff exponencial (`retry.baseDelayMs * 2^(n-1)`, teto `retry.maxAgentDelayMs`) e não lê o
   `Retry-After` de um 429, como o upstream. Quem espera o atraso pedido pelo servidor é o retry do provedor
@@ -647,13 +652,12 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   (`systemd-run --user --scope -p CPUQuota=10% -- coverage run -m pytest ...`, com o coveragerc do
   `run-static.sh`). Antes de chamar o gate de vermelho, leia o journal (`journalctl --since ... | grep -i oom`).
   Evidência: spec 0013, "Andamento" (`728ad36cb`, `94c37c273`, `7a68ccf5a`).
-- 2026-12-11 gate local (inotify): os testes de `fs.watch` do `./test.sh` (`footer-data-provider`, `fleet`, o 2791
-  do tema) falham com ENOSPC quando outro processo do usuário esgota `fs.inotify.max_user_watches` (um servidor MCP
-  de busca de arquivos vigiando a home segurava ~1 milhão); falham também na `main` e passam com vaga livre. Antes de
-  chamar o gate de vermelho, rode `node -e "require('fs').watch('/tmp')"`. Nesse estado o `tail -F` também cai ("OS
-  file watch limit reached"), e `tail ---disable-inotify -F` segue o arquivo. Uma janela de relógio entre processos
-  (o lote de 100 ms do `antigravity-acp`) só se reproduz com a CPU da árvore a 5% (`CPUQuota`), não a 10% ou 20%.
-  Evidência: spec 0013, "Andamento" (quinto gate, `5281f4079`).
+- 2026-12-11 gate local (inotify): com os watches de inotify do usuário esgotados, os testes de `fs.watch` do
+  `./test.sh` reprovavam o gate em `ea9a4613a`; desde o `d815ffde8` usam observador falso (entrada do 2791 abaixo).
+  Antes de chamar um gate de vermelho por `fs.watch`, rode `node -e "require('fs').watch('/tmp')"`. Nesse estado o
+  `tail -F` também cai ("OS file watch limit reached"), e `tail ---disable-inotify -F` segue o arquivo. Uma janela de
+  relógio entre processos (o lote de 100 ms do `antigravity-acp`) só se reproduz com a CPU da árvore a 5%
+  (`CPUQuota`), não a 10% ou 20%. Evidência: spec 0013, "Andamento" (quinto gate, `5281f4079`).
 - 2026-12-11 permissões: "esta UI sabe selecionar?" é `ctx.ui.select !== noOpUIContext.select`, não o `ctx.mode`. Um
   host com UI parcial espalha o `noOpUIContext` (`core/extensions/runner/no-op-ui.ts`) e sobrescreve o que tem: o ACP
   sobrescreve só o `confirm`, que vira `session/request_permission`. Um embutidor do SDK liga uma UI com `select`
@@ -670,3 +674,27 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   JSON cortados num `tool_execution_start`. `process.getActiveResourcesInfo()` lista só o que segura o loop
   (timer `unref` fica de fora) e serve de teste. Evidência: `test/e2e/process/run.e2e.test.ts` (E2-51, e o E2-2
   que falhava raro sob carga) e `test/extensions/run/log-cap-and-wait.test.ts`.
+- 2026-12-11 testes: no fixture `packages/coding-agent/test/antigravity-acp/fixtures/fake-agent.mjs`, a ordem entre a
+  chamada da ponte MCP (HTTP) e um pedido de permissão (stdio) não pode depender de atraso fixo. Com a máquina
+  carregada, o `setTimeout(..., 20)` depois do handshake disparava antes de a ponte receber a chamada, e o caso
+  `resumes a bridge call and a permission request raised by the same inference together`
+  (`runtime-safety-abort.test.ts`) reprovou o gate local. O fixture agora manda o pedido quando o POST do `tools/call`
+  volta: o servidor do SDK (1.32.2, modo SSE) despacha a chamada ao handler antes de devolver a resposta. Vermelho
+  reproduzido com 50 ms de atraso injetado na ponte (3 de 3 falhas), verde com a correção e o mesmo atraso (3 de 3).
+  Na ordem inversa (permissão antes da chamada da ponte), o `requestPiTool` (`runtime/binding-pool.ts`) recusa a
+  chamada com um erro explícito para o modelo; é o desenho atual e não tem teste.
+- 2026-12-11 testes: quando acabam os watches de inotify do usuário (`fs.inotify.max_user_watches`, 1.048.576 no
+  host de desenvolvimento, onde um único processo de ferramenta segurava ~1,03 milhão), `fs.watch` lança exceção
+  depois de o Node montar o `FSWatcher`. O objeto fica em `process._getActiveHandles()`, sem ouvintes. O
+  `2791-fswatch-error-crash.test.ts` procurava ali o observador do tema e reprovou o gate com "BUG: FSWatcher has no
+  error handler", embora o tema tivesse seguido sem observador, como deve. O teste agora troca `fs.watch` por um
+  `EventEmitter` falso (`fake-watch.mts`, importado antes do tema). Evidência: numa sonda com o `fs.watch` embrulhado,
+  a chamada lançou em 9 de 9 execuções com o total do usuário a 239 watches do teto. O vermelho foi reproduzido com
+  um `fs.watch` que lança (2 de 2) e o verde, com a troca (2 de 2). Tirar o `on("error")` de `src/fs/fs-watch.ts`
+  ainda reprova o teste. Teste que precisa de observador deve usar um falso, não o inotify do host.
+- 2026-12-11 testes: dois casos do padrão "limite de espera é teto, não atraso" (entrada de 2026-12-02) reprovaram o
+  gate local com a máquina carregada. `codemode-worker-admission.test.ts` esperava workers reais com o `vi.waitFor`
+  padrão de 1 s (cada partida leva ~0,25 s sozinha) e falhou com carga 60+; agora 10 s, como os testes de MCP.
+  `bidirectional-protocol.test.ts` (RPC): o `initialize` do servidor de teste, que carrega as fontes TypeScript do
+  agente, herdava os 5 s do teste de travamento e estourou com carga ~40; o handshake agora usa os 30 s padrão do
+  cliente (`initializeTimeoutMs`), e os 5 s ficam só para o `prompt` que o teste confere.
