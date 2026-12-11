@@ -523,7 +523,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   (`cli/startup/launch.ts`, `main.ts`); um `--bg` sem eles é lançador e abre outra sessão com id novo. O
   `respawnBgSession` (`core/background-sessions/client.ts`) lançava assim e deixava o meta num pid morto; agora
   passa as duas variáveis (mais `--name` e `NYCODE_BG_WORKTREE`) e espera o processo antigo sair, porque o novo
-  toma o lock da sessão e o caminho do socket. Evidência: `test/e2e/cli/background.e2e.test.ts` (I1-7, BUG-T).
+  toma o lock da sessão e o caminho do socket. O limite segue aberto: um `--bg` é um run de print destacado
+  (`resolveAppMode` com stdio ignorado dá print; `BgDaemonServer.writeOutput` não tem chamador) e o daemon relançado
+  não tem prompt, então termina na hora. O que um respawn deve rodar é decisão do dono. Evidência:
+  `test/e2e/cli/background.e2e.test.ts` (I1-7, BUG-T, bloqueado na parte da sessão viva).
 - 2026-12-11 prompt: o `experimental.instructionDiff` monta a nota de diff (`prompt-loadout.ts`
   `preparePromptAndToolLoadout`), mas ela não chega ao fio no CLI. Com as extensões padrão, subagent, delegation,
   headless-lean e context-file-imports devolvem `systemPrompt` no `before_agent_start` a cada turno, e a projeção do
