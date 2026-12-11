@@ -18,7 +18,7 @@ import {
 	withUsage,
 } from "../sessions/session-helpers.ts";
 import { jsonLines, runCli } from "../support/cli.ts";
-import { type FakeLlm, httpError, reply, stall, toolCall, toolResults } from "../support/fake-llm.ts";
+import { arrivals, type FakeLlm, httpError, reply, stall, toolCall, toolResults } from "../support/fake-llm.ts";
 import { startRpc } from "../support/rpc.ts";
 import { fakeProviders, NO_RECOVERY, SAFE_PATH, type Sandbox } from "../support/sandbox.ts";
 import { ALLOW_MUTATIONS, runTools } from "../tools/helpers.ts";
@@ -166,16 +166,6 @@ describe.concurrent("httpIdleTimeoutMs", () => {
 		expect(timings[0]).toBeLessThan(timings[1] ?? 0);
 	});
 });
-
-/** Arrival time of every agent request at the fake provider (a pass-through responder). */
-function arrivals(llm: FakeLlm): number[] {
-	const at: number[] = [];
-	llm.route((request) => {
-		if (!request.background) at.push(Date.now());
-		return undefined;
-	});
-	return at;
-}
 
 describe.concurrent("retry delay ceilings", () => {
 	test("retry.maxAgentDelayMs caps the backoff the retry announces (auto_retry_start.delayMs)", async ({

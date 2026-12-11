@@ -132,6 +132,16 @@ export function toolResults(request: RecordedRequest): string[] {
 	return out;
 }
 
+/** Arrival time of every agent request at the fake provider (a pass-through responder: it answers nothing). */
+export function arrivals(llm: FakeLlm): number[] {
+	const at: number[] = [];
+	llm.route((request) => {
+		if (!request.background) at.push(Date.now());
+		return undefined;
+	});
+	return at;
+}
+
 /** The system prompt (OpenAI system/developer messages, Anthropic `system`). */
 export function systemText(request: RecordedRequest): string {
 	if (request.protocol === "anthropic") return blockText(request.body.system);

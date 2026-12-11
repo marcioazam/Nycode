@@ -80,13 +80,29 @@ describe("--tmux", () => {
 		// TMUX makes the CLI's own `tmux new-window` reach the private server the app runs in.
 		const tui = startTui(box, { args: ["-w", "tmuxwt", "--tmux"], env: { TMUX: `${socket},1,0` } });
 		try {
-			// The new window takes focus, so the announcement is read from the first one.
-			const opened = await waitFor("the announcement", () => {
-				const pane = tmux(box, socket, "capture-pane", "-p", "-t", "main:0").stdout;
-				return pane.includes("Opened worktree") ? pane : undefined;
-			});
-			// An 80-column pane wraps mid-word: compare without whitespace.
-			expect(opened.replace(/\s+/g, "")).toContain('intmuxwindow"tmuxwt".');
+			// What both windows show, for a timeout: the announcement, an error, or a window that is gone.
+			const screens = () =>
+				[
+					tmux(box, socket, "list-windows", "-t", "main", "-F", "#{window_index} #{window_name} dead=#{pane_dead}")
+						.stdout,
+					...["main:0", "main:1"].map(
+						(t) => `--- ${t}\n${tmux(box, socket, "capture-pane", "-p", "-t", t).stdout}`,
+					),
+				].join("\n");
+			// The new window takes focus, so the announcement is read from the first one. The CLI exits right after it, and
+			// tmux (remain-on-exit) writes "Pane is dead" with a linefeed on the last row, scrolling the screen one line: read
+			// the history too (-S -), with wrapped lines joined (-J), or the first line of the announcement can be gone.
+			const opened = await waitFor(
+				"the announcement",
+				() => {
+					const pane = tmux(box, socket, "capture-pane", "-p", "-J", "-S", "-", "-t", "main:0").stdout;
+					return pane.includes("Opened worktree") ? pane : undefined;
+				},
+				20_000,
+				screens,
+			);
+			expect(opened).toContain(`Opened worktree ${box.work}/${WORKTREES}/tmuxwt-`);
+			expect(opened).toContain(' in tmux window "tmuxwt".');
 			const listed = await waitFor("a second tmux window", () => {
 				const out = tmux(
 					box,

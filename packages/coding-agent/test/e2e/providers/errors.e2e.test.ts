@@ -2,7 +2,16 @@
 // recovery off the run fails with exit 1 and the provider's message.
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { runCli } from "../support/cli.ts";
-import { cut, type FakeLlm, type FakeStep, hang, httpError, reply, startFakeLlm } from "../support/fake-llm.ts";
+import {
+	arrivals,
+	cut,
+	type FakeLlm,
+	type FakeStep,
+	hang,
+	httpError,
+	reply,
+	startFakeLlm,
+} from "../support/fake-llm.ts";
 import { createSandbox, NO_RECOVERY, type Sandbox } from "../support/sandbox.ts";
 
 let llm: FakeLlm;
@@ -47,6 +56,7 @@ const PROTOCOLS = [
 describe.each(PROTOCOLS)("$label", ({ args, protocol }) => {
 	test.each(FAILURES)("$name: core retry resends and the run ends with the final text", async (failure) => {
 		box.setSettings({ retry: { baseDelayMs: 50, ...(failure.fast.retry as object | undefined) } });
+		const at = arrivals(llm);
 		llm.script(failure.step, reply("E2E-RECOVERED"));
 		const run = await runCli(box, [...args, "-p", "ping"]);
 		expect(run.code, run.stderr).toBe(0);
@@ -55,8 +65,10 @@ describe.each(PROTOCOLS)("$label", ({ args, protocol }) => {
 		expect(turns).toHaveLength(2);
 		expect(turns.every((t) => t.protocol === protocol)).toBe(true);
 		expect(llm.unscripted).toHaveLength(0);
-		// A server-requested delay (retry-after: 1) is honored over the 50 ms backoff.
-		if (failure.name.startsWith("429")) expect(run.ms).toBeGreaterThanOrEqual(1000);
+		// The agent-level retry resends after its exponential backoff (retry.baseDelayMs, docs/settings.md). It does not
+		// read a 429's retry-after, as upstream; the server-requested delay is the provider-level retry's (J3-5).
+		expect(at).toHaveLength(2);
+		expect((at[1] ?? 0) - (at[0] ?? 0)).toBeGreaterThanOrEqual(50);
 	});
 
 	test.each(FAILURES)("$name: with every recovery off the run fails with exit 1 and the message", async (failure) => {

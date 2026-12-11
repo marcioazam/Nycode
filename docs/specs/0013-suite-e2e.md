@@ -174,7 +174,7 @@ não há UI, então um ask vira bloqueio com a razão no resultado.
 
 | ID | Funcionalidade | Cenário feliz | Cenário de falha | Camada | Teste | Status |
 |---|---|---|---|---|---|---|
-| P1 | erros do provedor, OpenAI (fake/m1) | 500, 429 com retry-after 1 (atraso respeitado, run >= 1 s), timeout (retry.provider.timeoutMs 600) e stream cortado: retry reenvia, 2 pedidos e o texto final, exit 0 | os mesmos 4 com NO_RECOVERY: exit 1 e a mensagem (E2E-..., "Request timed out", "Connection error"), 1 pedido | -p | `providers/errors.e2e.test.ts` | coberto |
+| P1 | erros do provedor, OpenAI (fake/m1) | 500, 429 com retry-after 1, timeout (retry.provider.timeoutMs 600) e stream cortado: o retry do agente reenvia depois do próprio backoff (o 2º pedido chega ≥ 50 ms depois do 1º, `retry.baseDelayMs: 50`), 2 pedidos e o texto final, exit 0; o atraso pedido pelo servidor é do retry do provedor (J3-5) | os mesmos 4 com NO_RECOVERY: exit 1 e a mensagem (E2E-..., "Request timed out", "Connection error"), 1 pedido | -p | `providers/errors.e2e.test.ts` | coberto |
 | P2 | erros do provedor, Anthropic (fakeant/a1) | idem P1 pelo SSE Anthropic | idem P1 | -p | `providers/errors.e2e.test.ts` | coberto |
 | P3 | auto-resume | só retry.enabled=false: 500, retoma após 24 a 36 s mesmo em -p, 2 pedidos, texto final, exit 0 (teste de ~30 s) | 429 "exceed your account's rate limit" em -p falha rápido (exit 1, 1 pedido) em vez de esperar o reset | -p | `providers/auto-resume.e2e.test.ts` | coberto |
 | P4 | auto-resume desligado | n/a (o desligamento é o cenário) | NYCODE_AUTO_RESUME=0 e harness.autoResume=false: exit 1, mensagem, 1 pedido, nada retomado | -p | `providers/auto-resume.e2e.test.ts` | coberto |
@@ -998,6 +998,12 @@ Segunda leva (revisão de código 2, achado 3): R5 a R9 revertem os fixes dos BU
   `--no-extensions`. Se os ganchos internos devem contar é decisão de produto (lane J2, J2-9).
 - `retry.maxAgentDelayMs` limita só o backoff exponencial do agente: um 429 com `retry-after` acima do teto é repetido
   assim mesmo (o teto do provedor é `retry.provider.maxRetryDelayMs`) (lane J3).
+- O retry do agente não lê o `Retry-After` de um 429: reenvia no backoff exponencial (`retry.baseDelayMs`, padrão
+  2000 ms), como o upstream (`retryDelayMs` em `core/agent-session/run/recovery.ts`; o mesmo em
+  `earendil-works/pi`, main de 2026-12-11). Só o retry do provedor (`retry.provider.maxRetries`, padrão 0) espera o
+  atraso pedido pelo servidor (J3-5). Com o padrão, um 429 com `Retry-After: 60` é repetido em 2, 4, 8 s,
+  gastando tentativas antes do fim da espera. Se o retry do agente deve usar o maior entre o backoff e o
+  `Retry-After`, é decisão do dono (rodada 1 do segundo 3x).
 - Com `enableSkillCommands: false`, o RPC `get_commands` ainda lista `skill:*`; o `docs/skills.md` diz que a chave
   esconde as skills da descoberta interativa e que `/skill:nome` digitado continua valendo, como o `-p` faz (lane J3).
 - Segurança, decisão do dono: `/bypass <argumento desconhecido>` alterna o bypass, e um typo como `/bypass of` com o
@@ -1082,6 +1088,17 @@ mantenha a sessão viva o faz falhar de propósito.
   decidido pelo último turno gravado, e na rodada 1 o primeiro turno não estava gravado 1 s depois do pedido (o
   aquecimento parou com 0 tokens). O TTL passou a 15 s (timer de 5 s); o que se afirma do refresh não mudou. A
   observação de produto está em "Observações".
+- P1 e P2 (`providers/errors.e2e.test.ts`): o caso "429 com retry-after" afirmava `run.ms >= 1000` ("atraso
+  respeitado"), mas o retry do agente não lê o `Retry-After` (Observações); o teste passava porque a partida do
+  CLI sob carga já passava de 1 s. Com load 22 o run inteiro levou 817 e 923 ms. Agora os quatro casos afirmam o
+  contrato documentado: o reenvio chega ao provedor pelo menos o backoff (50 ms) depois do primeiro pedido, medido
+  na chegada; o atraso pedido pelo servidor segue afirmado no retry do provedor (J3-5, intervalo ≥ 1000 ms).
+- G3-12 (`flags/git.e2e.test.ts`): lia só a tela visível da janela 0. O CLI sai logo depois do anúncio, e o tmux
+  (`remain-on-exit`) escreve "Pane is dead" com uma quebra de linha na última linha, rolando a tela uma linha: a
+  primeira linha do anúncio subia para o histórico e o teste só passava se a consulta caísse antes da morte do
+  processo (4 falhas em 10 execuções isoladas, load 17). Agora lê o histórico com as linhas quebradas unidas
+  (`capture-pane -J -S -`) e confere o anúncio inteiro com o caminho do worktree (0 falhas em 10); no timeout, o
+  teste mostra as janelas e as duas telas.
 
 ## Revisão de código (code-reviewer, 2026-12-11)
 
