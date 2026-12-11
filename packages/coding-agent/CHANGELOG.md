@@ -97,6 +97,7 @@
 - A bare `/doctor` runs the diagnostics check; before, the `claude-compat` and `diagnostics` extensions both registered `doctor`, the two became `/doctor:1` and `/doctor:2`, and a bare `/doctor` was sent to the model as a prompt. The `claude-compat` check stays available as `/checkup`
 - With `NYCODE_STREAM_EDIT_GUARD=1`, an edit the guard stops while it streams now restarts the turn with the reason; before, the guard's own abort kept the run from continuing, so the reason waited in the queue until the next prompt
 - `crossSession.enabled: true` in the settings registers `list_agents` and `send_message` again; the extension read the settings while extensions load, when they are not readable yet, so it served the session socket but never registered the tools
+- `/cd` in print, JSON and RPC mode refuses with a reason and leaves the session alone; before, it reopened the session in the old working directory and announced the new one, so the tools kept running in the old directory
 
 ### Removed
 

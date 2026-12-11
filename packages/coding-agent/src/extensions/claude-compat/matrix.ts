@@ -66,7 +66,7 @@ const rows: Row[] = [
 		"",
 		"B",
 		P,
-		"extensions/claude-compat/directory + patch session-cwd do core (ainda não portados): muda o cwd da mesma sessão/arquivo; sem o patch recusa explicitamente; verificação integrada pendente (gate)",
+		"extensions/claude-compat/directory + transição de cwd do core (core/cwd-switch): no modo interativo muda o cwd da mesma sessão/arquivo; em -p, JSON e RPC recusa sem alterar nada",
 	],
 	["chrome", "", "B", U, "sem integração Claude in Chrome"],
 	["claude-api", "", "S", U, "sem skill empacotada"],

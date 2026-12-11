@@ -462,3 +462,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   settings vai no `session_start`, como `apply-patch` e `context-index`. Evidência:
   `test/e2e/process/session/cross-session.e2e.test.ts` (vermelhos antes do fix) e
   `test/extensions/cross-session/security-and-uds.test.ts`.
+- 2026-12-11 /cd: a transição de cwd (`src/core/cwd-switch/transition.ts`) só está ligada no modo interativo
+  (`session-selectors.ts`), mas o marcador `nycode.session-cwd` é global e vale em todo modo. Nos modos headless o
+  `switchSession` reabria a sessão no cwd antigo e o `/cd` anunciava o novo; agora `command-context-actions.ts` recusa.
+  Ligar `/cd` fora do interativo exige um `TransitionHost` nesses modos. Evidência:
+  `test/e2e/context/compat-commands.e2e.test.ts` (F2-20) e `test/modes/command-context-actions.test.ts`.
