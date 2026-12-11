@@ -960,6 +960,7 @@ Terceira leva (revisão de código 3, achados 1 e 2): I22 e I23 provam que as as
 | Lane live (bench, revisão de código, achado 3): o teto de US$ 2 não valia entre passos de um smoke (cada passo recebia o saldo inteiro) nem depois de um custo ilegível (contado como zero) | `bench/e2e_live/test_e2e_live.py` (4 testes): smokes seguintes rodavam depois de um gasto desconhecido; o passo 2 recebia `1.5000` em vez de `1.0000` | `c79d80d51` | n/a (`docs/bench/e2e-live.md` descreve o orçamento) |
 | BUG-AF: fora do TUI interativo, `/color` e `/focus` diziam que o controle de interface "ainda não foi portado"; ele existe no TUI e falta só nos modos sem tela | `commands/compat.e2e.test.ts` (K5-8 e K5-9) contra o bundle, que ainda imprimia o texto antigo | `576c3d6e1` | 2026-12-11 claude-compat |
 | BUG-AG (auditoria de chaves sem teste): `subagent.respawn: false` no settings.json não desligava o reinício de um filho que falhou; a chave era resolvida e documentada, mas só `NYCODE_SUBAGENT_RESPAWN=0` era lido | `agentic/delegation.e2e.test.ts` (X3, `06f3aaba9`): `expected [...] to have a length of 1 but got 2` (o filho recebeu o 2º pedido); `respawn.test.ts` cobre a precedência | `c54ded9d4` | 2026-12-11 subagent |
+| Regressão do fix BUG-C (gate final, `./test.sh`): para mandar o cliente ACP ao `confirm`, o gate tratava toda UI ligada em modo `print` como a do ACP, e um embutidor do SDK, que liga UI com `select` próprio em `print`, perdia as opções "nesta sessão" e "sempre" | `test/suite/agent-session-permission-session-approval.test.ts` (K03, 3 de 3: `sudo ls` recusado sem o seletor; verdes com o `gate.ts` do `origin/main`); `gate.test.ts` ("an SDK embedder", `913eada90`) | `662a5bf1a` | 2026-12-11 permissões |
 
 ## Observações (sem contrato documentado: relatadas, não corrigidas)
 
@@ -1111,6 +1112,15 @@ segue afirmado no retry do provedor (J3-5).
   processo (4 falhas em 10 execuções isoladas, load 17). Agora lê o histórico com as linhas quebradas unidas
   (`capture-pane -J -S -`) e confere o anúncio inteiro com o caminho do worktree (0 falhas em 10); no timeout, o
   teste mostra as janelas e as duas telas.
+- `compaction-wiring.test.ts` (unidade, do PR #484, achado F-09): "fails without a textual retry when the provider
+  stays down" afirmava que o caminho padrão, o de reuso de cache, rejeita com o provedor fora do ar. Isso só valia
+  enquanto esse caminho ignorava `compaction.algorithmicFallback` (padrão `true`, `docs/settings.md:81` e
+  `docs/compaction.md:453`: cair na compactação algorítmica numa falha recuperável), o B2 que esta branch corrigiu
+  em `c765c8918` sem rodar esse arquivo. O teste virou os dois casos documentados, cada um estrito: com o padrão, a
+  compactação resolve no modo `algorithmic-fallback` com o erro do provedor como motivo e grava a entrada; com
+  `algorithmicFallback: false`, as asserções originais (rejeita, sem entrada). Nos dois, 2 pedidos e nenhum prompt
+  do resumo textual, o que o F-09 queria. Forçar o fallback ignorando o `false` deixa o segundo vermelho
+  (`3c00d1740`).
 
 ## Revisão de código (code-reviewer, 2026-12-11)
 
@@ -1242,3 +1252,8 @@ relatório só muda docs (esta seção, o andamento e duas entradas do `docs/MEM
   (journal, 17:17-17:18) e swap quase cheia; o único prazo apertado no caminho é o de 3 s do agente nos casos de
   teste, cujo braço leva 0,1 a 0,2 s. O prazo padrão passou a 30 s e a asserção passou a mostrar o erro de cada
   run (`94c37c273`; 874 testes do bench verdes).
+- 2026-12-11: o terceiro gate final (head `359355692`) passou nas `ci-gates` e no build e parou no `./test.sh`, que os
+  gates anteriores não alcançaram, com 4 testes de unidade vermelhos de 14.782. Três eram uma regressão do próprio
+  fix do BUG-C no gate de permissões (tabela "Bugs encontrados": teste vermelho `913eada90`, fix `662a5bf1a`); um
+  afirmava o comportamento que o fix B2 corrigiu ("Testes corrigidos", `3c00d1740`). Como o `gate.ts` mudou, as três
+  rodadas do `test:e2e` foram refeitas no bundle novo (seção "Relatório").
