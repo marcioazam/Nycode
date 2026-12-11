@@ -115,6 +115,44 @@ describe("parsePlainFrontmatter boundary cases", () => {
 	});
 });
 
+describe("parseFrontmatter keeps YAML's whitespace and key rules on the fast path", () => {
+	it.each([
+		["a trailing NBSP", "a: x\u00a0"],
+		["an NBSP-only value", "a: \u00a0"],
+		["an NBSP-only line between keys", "a: x\n\u00a0\nb: y"],
+		["a trailing U+3000", "a: x\u3000"],
+		["a U+3000-only line between keys", "a: x\n\u3000\nb: y"],
+		["a trailing U+2003", "a: x\u2003"],
+		["a U+2003-only value", "a: \u2003"],
+		["a U+1680 line between keys", "a: x\n\u1680\nb: y"],
+		["a key over 1024 characters", `${"k".repeat(1100)}: v`],
+		["a key of exactly 1024 characters", `${"k".repeat(1024)}: v`],
+		["a key of 1025 characters", `${"k".repeat(1025)}: v`],
+	])("gives what yaml gives for %s", (_label, header) => {
+		const expected = viaYaml(header);
+		const content = `---\n${header}\n---\nbody`;
+		if (expected === "throws") expect(() => parseFrontmatter(content)).toThrow();
+		else expect(parseFrontmatter(content).frontmatter).toStrictEqual(expected);
+	});
+});
+
+describe("parsePlainFrontmatter runs in linear time on long runs of spaces", () => {
+	// A ` +(.*)$` group or a `/ +$/` replace backtracks over the whole run of spaces when the match fails, so 100,000
+	// spaces took seconds; the fast path takes about a millisecond. The 1 s bound is far from both, also under load.
+	const SPACES = " ".repeat(100_000);
+	it.each([
+		["spaces before a line separator in the value", `k:${SPACES}x\u2028`, undefined],
+		["spaces inside a value", `k: x${SPACES}y`, { k: `x${SPACES}y` }],
+		["spaces after a value", `k: x${SPACES}`, { k: "x" }],
+	])("parses %s in linear time", (_label, header, expected) => {
+		const start = performance.now();
+		const result = parsePlainFrontmatter(header);
+		expect(performance.now() - start).toBeLessThan(1000);
+		expect(result).toStrictEqual(expected);
+		if (expected !== undefined) expect(result).toStrictEqual(viaYaml(header));
+	});
+});
+
 const HEADER = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?=\r?\n|$)/;
 // Symlink loops end at the depth cap.
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "coverage", ".codegraph"]);

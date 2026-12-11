@@ -13,6 +13,7 @@ import {
 	unsupportedPermissionMode,
 } from "../acp/policy/permission-policy.ts";
 import type { AntigravityQuotaSnapshot } from "../acp/policy/usage-quota.ts";
+import { loadAntigravityAcpConnection } from "../acp/process/connection.lazy.ts";
 import { providerAcpEnvironment } from "../acp/process/credential-storage.ts";
 import type { AntigravityAcpConnection, AntigravityConnectionOptions } from "../acp/protocol/connection.ts";
 import { AntigravityAcpError } from "../acp/protocol/errors.ts";
@@ -23,6 +24,7 @@ import { ensureAntigravityAcpReady } from "../acp/setup/setup.ts";
 import { credentialIdentity } from "../auth.ts";
 import type { PermissionMode, ToolActivityMode } from "../config.ts";
 import { DEFAULT_BINDING_IDLE_MS, DEFAULT_MAX_BINDINGS, PERMISSION_TOOL_NAME } from "../constants.ts";
+import { loadPiMcpBridge } from "../mcp/bridge.lazy.ts";
 import type { PiMcpBridge, PiToolInvocation } from "../mcp/bridge.ts";
 import { piToolFingerprint, planToolProjection } from "../mcp/projection.ts";
 import type { HumanInput } from "../stream/context.ts";
@@ -47,7 +49,7 @@ let defaultConnectionFactory: AntigravityConnectionFactory | undefined;
 /** Lazy on purpose: connection.ts pulls the ACP SDK and zod (~25 ms measured at startup); only a provider turn needs them. */
 async function loadDefaultConnectionFactory(): Promise<AntigravityConnectionFactory> {
 	if (!defaultConnectionFactory) {
-		const { AntigravityAcpConnection: Connection } = await import("../acp/protocol/connection.ts");
+		const { AntigravityAcpConnection: Connection } = await loadAntigravityAcpConnection();
 		defaultConnectionFactory = (connectionOptions) => new Connection(connectionOptions);
 	}
 	return defaultConnectionFactory;
@@ -232,7 +234,7 @@ export abstract class BindingPool {
 			let mcpServer: AcpMcpServer | undefined;
 			if (tools.length > 0 && initialize.agentCapabilities?.mcpCapabilities?.http === true) {
 				// Lazy on purpose: the MCP SDK (and zod behind it) cost ~25 ms of every startup and only a provider turn needs it.
-				const { PiMcpBridge: Bridge } = await import("../mcp/bridge.ts");
+				const { PiMcpBridge: Bridge } = await loadPiMcpBridge();
 				bridge = new Bridge({
 					tools,
 					onCall: (invocation) => this.requestPiTool(binding, invocation),
