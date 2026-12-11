@@ -39,6 +39,15 @@ describe("settings keys that are no longer read", () => {
 		]);
 	});
 
+	it("forceHotReloadPrompt (Q12): a settings.json that still holds it loads without an error and only warns Unknown setting", () => {
+		const manager = load({ forceHotReloadPrompt: true });
+
+		expect(manager.drainErrors()).toEqual([]);
+		expect(validateSettingsKeys({ forceHotReloadPrompt: true }, "global").map((w) => w.message)).toEqual([
+			expect.stringMatching(/^Unknown setting "forceHotReloadPrompt"/),
+		]);
+	});
+
 	it("ignores queueMode: the steering mode is the default", () => {
 		const manager = load({ queueMode: "all" });
 

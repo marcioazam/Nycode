@@ -2,21 +2,10 @@
  * Managed extension governance policies:
  * - `allowManagedModsOnly`: strips executable code modules from user/project/marketplace
  *   plugins while preserving built-in, managed, and purely declarative components (skills/commands).
- * - `forceHotReloadPrompt`: confirms before hot-reloading newly written extension code with
- *   `"Não agora"` strictly at index 0 to prevent accidental Enter approval.
  */
 
 import { readManagedSettings } from "../../../extensions/_shared/settings/managed-settings.ts";
-import type {
-	ExtensionOriginSource,
-	ExtensionUIContext,
-	ManagedExtensionPolicy,
-	MarketplaceMatcher,
-} from "../types.ts";
-
-/** First option in hot-reload confirmation prompts to prevent accidental Enter acceptance. */
-export const HOT_RELOAD_NOT_NOW = "Não agora";
-export const HOT_RELOAD_ALLOW_NOW = "Recarregar agora";
+import type { ExtensionOriginSource, ManagedExtensionPolicy, MarketplaceMatcher } from "../types.ts";
 
 function parseMarketplaceMatcher(raw: unknown): MarketplaceMatcher | undefined {
 	if (typeof raw === "string" && raw.trim().length > 0) {
@@ -52,9 +41,6 @@ export function readManagedExtensionPolicy(managedFile?: string): ManagedExtensi
 	const policy: ManagedExtensionPolicy = {};
 	if (typeof raw.allowManagedModsOnly === "boolean") {
 		policy.allowManagedModsOnly = raw.allowManagedModsOnly;
-	}
-	if (typeof raw.forceHotReloadPrompt === "boolean") {
-		policy.forceHotReloadPrompt = raw.forceHotReloadPrompt;
 	}
 	const strict = parseMatchers(raw.strictKnownMarketplaces);
 	if (strict !== undefined) policy.strictKnownMarketplaces = strict;
@@ -95,21 +81,6 @@ export function filterExtensionsByManagedPolicy<T extends PolicyFilterCandidate>
 		}
 	}
 	return { allowed, stripped };
-}
-
-/**
- * Prompt user before hot-reloading a newly written extension module when
- * `forceHotReloadPrompt` is enabled. Always places `"Não agora"` at index 0.
- */
-export async function confirmHotReload(
-	ui: Pick<ExtensionUIContext, "select">,
-	extensionPath: string,
-	policy: ManagedExtensionPolicy,
-): Promise<boolean> {
-	if (!policy.forceHotReloadPrompt) return true;
-	const options = [HOT_RELOAD_NOT_NOW, HOT_RELOAD_ALLOW_NOW];
-	const selected = await ui.select(`Recarregar extensão modificada (${extensionPath})?`, options);
-	return selected === HOT_RELOAD_ALLOW_NOW;
 }
 
 /** Resolve effective isolation mode for third-party extensions, honoring rollback env var. */

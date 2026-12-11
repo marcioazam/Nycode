@@ -427,6 +427,8 @@ function setAutoMemoryEnabledSetting(value: boolean): { ok: true } | { ok: false
 	if (raw !== undefined) {
 		try {
 			const parsed = JSON.parse(raw);
+			// An array is `typeof "object"` too, but a flag set on it is dropped when it is serialized (RFC 8259 §4).
+			if (Array.isArray(parsed)) return { ok: false, error: "settings.json is not a JSON object; not modified" };
 			if (parsed !== null && typeof parsed === "object") current = parsed as Record<string, unknown>;
 		} catch {
 			// Present but unparseable: refuse rather than overwrite the user's config.

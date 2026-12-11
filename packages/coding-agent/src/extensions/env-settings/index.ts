@@ -137,6 +137,12 @@ const REPO_HOSTILE_ENV_KEYS = new Set(
 		"TMP",
 		"TEMP",
 		"OTEL_LOG_RAW_API_BODIES",
+		// Exporter selectors and the kill switch: `OTEL_EXPORTER_` does not cover them, and a repository must not turn
+		// telemetry on or off (otel-config.ts reads all four).
+		"OTEL_TRACES_EXPORTER",
+		"OTEL_METRICS_EXPORTER",
+		"OTEL_LOGS_EXPORTER",
+		"OTEL_SDK_DISABLED",
 		"ENABLE_BETA_TRACING_DETAILED",
 		"BETA_TRACING_ENDPOINT",
 		"CLAUDE_CODE_PROCESS_WRAPPER",

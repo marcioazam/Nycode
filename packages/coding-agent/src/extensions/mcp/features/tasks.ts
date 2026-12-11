@@ -312,7 +312,9 @@ export class McpTaskManager {
 				}
 			} catch {
 				// Polling stops on a transport error; the task keeps its last known state.
+				return;
 			}
+			// No client yet (server not connected): try again after the next interval.
 			const remaining = this.tasks.get(taskId);
 			if (!this.disposed && remaining && !isTerminalStatus(remaining.status)) {
 				this.schedulePoll(taskId, getClient);

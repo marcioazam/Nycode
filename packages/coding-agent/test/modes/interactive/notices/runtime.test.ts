@@ -10,7 +10,7 @@ import {
 	neutralBox,
 	untrustedProject,
 } from "../../../../src/modes/interactive/notices/boxes.ts";
-import { classifyCause, errorBlock, retryLine } from "../../../../src/modes/interactive/notices/causes.ts";
+import { classifyCause, errorBlock, retryLine, warningText } from "../../../../src/modes/interactive/notices/causes.ts";
 import { translateSummary } from "../../../../src/modes/interactive/notices/compaction.ts";
 import {
 	clearScreen,
@@ -76,6 +76,21 @@ test("classifyCause: status HTTP, palavras-chave e texto livre; retryLine e erro
 		{ attempts: 3, seconds: 9 },
 	);
 	assert.match(blockLines.at(1) ?? "", /Tentei 3 vezes em 9s e parei/);
+});
+
+test("the error code and message decoded from the provider JSON carry no terminal sequences", () => {
+	// The raw text has no ESC byte (a text sanitizer lets it through); JSON.parse turns the escapes into ESC and BEL.
+	const hostile =
+		'429 {"error":{"type":"rate\\u001b]52;c;QUJD\\u0007_limit","message":"slow\\u001b[2Jdown\\u0085now"}}';
+	assert.equal(hostile.includes("\x1b"), false);
+	const cause = classifyCause(hostile);
+	assert.equal(cause.code, "429 rate_limit");
+	assert.match(cause.message, /^slowdown/);
+	const fg = (_c: string, s: string) => s;
+	const bold = (s: string) => s;
+	for (const out of [cause.code, cause.message, ...errorBlock(hostile, fg, bold), warningText(hostile, fg)]) {
+		assert.equal(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/.test(out), false, JSON.stringify(out));
+	}
 });
 
 test("dotBrightness acende em sequência, segura e apaga junto", () => {

@@ -157,6 +157,34 @@ export function loadOutputSchema(path: string, appMode: AppMode): OutputSchemaLo
 export type RegisteredExtensionFlagMap = ReadonlyMap<string, Pick<ExtensionFlag, "type">>;
 
 /** Built-in extension flags declared as boolean so they never consume a following positional prompt. */
+/**
+ * Options whose value is the next argument. Last on the command line they have none: without this they would fall
+ * through to the extension-flag branch and be kept as `unknownFlags.<name> = true` with nothing reported.
+ */
+const VALUE_OPTIONS = new Set([
+	"--provider",
+	"--model",
+	"--api-key",
+	"--system-prompt",
+	"--append-system-prompt",
+	"--session",
+	"--session-id",
+	"--fork",
+	"--session-dir",
+	"--models",
+	"--tools",
+	"-t",
+	"--exclude-tools",
+	"-xt",
+	"--thinking",
+	"--export",
+	"--extension",
+	"-e",
+	"--skill",
+	"--prompt-template",
+	"--theme",
+]);
+
 const BUILTIN_BOOLEAN_EXTENSION_FLAGS = new Set(["plan", "strict-mcp-config"]);
 
 function parseBooleanFlagLiteral(raw: string): boolean | undefined {
@@ -242,6 +270,8 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 				}
 			}
 			break;
+		} else if (VALUE_OPTIONS.has(arg) && i + 1 >= args.length) {
+			result.diagnostics.push({ type: "error", message: `${arg} requires a value` });
 		} else if (arg === "--help" || arg === "-h") {
 			result.help = true;
 		} else if (arg === "--version" || arg === "-v") {

@@ -79,7 +79,7 @@ export function keepsRunningOnTimeout(command: string, seconds: number): boolean
 }
 
 // biome-ignore lint/suspicious/noTemplateCurlyInString: shell expansion, not JS
-const BG_DIR = "${TMPDIR:-/tmp}/nycode-bg";
+const BG_DIR = "${TMPDIR:-/tmp}/nycode-bg-$(id -u)";
 
 /**
  * POSIX sh script: runs `command` in the background with its output in a log; a watcher sends USR1 to the shell after
@@ -88,7 +88,11 @@ const BG_DIR = "${TMPDIR:-/tmp}/nycode-bg";
  */
 export function wrapForBackground(command: string, seconds: number, id: string, dir = BG_DIR): string {
 	const msg = `[bash-timeout] Still running after ${seconds} s: left running in the background (pid $__nycodebg_p, log $__nycodebg_l). Do not start another copy. To wait for it, use: while kill -0 $__nycodebg_p 2>/dev/null; do sleep 2; done (returns as soon as it ends; prefer this to a fixed sleep). Then read: tail -n 50 $__nycodebg_l`;
-	return `mkdir -p "${dir}"; __nycodebg_l="${dir}/${id}.log"
+	// CWE-377/CWE-59: the log directory is private to the user (0700). One that is a symlink or belongs to someone else
+	// (pre-created in a shared TMPDIR) is not used: a fresh mktemp directory takes its place.
+	return `__nycodebg_d="${dir}"; mkdir -p -m 700 "$__nycodebg_d" 2>/dev/null
+if [ -L "$__nycodebg_d" ] || [ ! -d "$__nycodebg_d" ] || [ ! -O "$__nycodebg_d" ]; then __nycodebg_d=$(mktemp -d "\${TMPDIR:-/tmp}/nycode-bg.XXXXXX") || exit 1; fi
+chmod 700 "$__nycodebg_d" 2>/dev/null; __nycodebg_l="$__nycodebg_d/${id}.log"
 {
 ${command}
 } >"$__nycodebg_l" 2>&1 &

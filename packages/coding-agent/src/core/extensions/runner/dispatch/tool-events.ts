@@ -96,7 +96,10 @@ export async function emitToolCall(
 ): Promise<ToolCallEventResult | undefined> {
 	const ctx = host.createContext();
 	if (hasCustomTiers(host.extensions)) {
-		return dispatchTieredToolCall(host.extensions, event, ctx);
+		return dispatchTieredToolCall(host.extensions, event, ctx, {
+			watch: (handler, extensionPath) => awaitToolCallHandlerWithTimeout(watchdog, handler, extensionPath),
+			onTimeout: (extensionPath, message) => host.emitError({ extensionPath, event: "tool_call", error: message }),
+		});
 	}
 	let result: ToolCallEventResult | undefined;
 

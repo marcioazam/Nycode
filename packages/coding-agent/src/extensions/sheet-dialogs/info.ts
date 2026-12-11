@@ -5,6 +5,7 @@
 
 import { dirname } from "node:path";
 import type { ExtensionUIContext } from "../../core/extensions/types.ts";
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { bar, type Line, MAX_ROWS, Sheet, type SheetModel, type ThemeLike } from "./sheet.ts";
 
 const plain: ThemeLike = { fg: (_c, s) => s, bg: (_c, s) => s, bold: (s) => s };
@@ -163,7 +164,9 @@ function parseHooks(lines: string[]): SheetModel | undefined {
 }
 
 /** Modelo da folha para um dos quatro formatos; undefined para o resto. `t` só pinta a barra do contexto. */
-export function parseInfo(message: string, home: string, t: ThemeLike = plain): SheetModel | undefined {
+export function parseInfo(rawMessage: string, home: string, t: ThemeLike = plain): SheetModel | undefined {
+	// Agent names, hook commands and paths come from project files: no escape sequence reaches a row.
+	const message = sanitizarTextoPlano(rawMessage);
 	const lines = message.split("\n");
 	return parseContext(lines, t) ?? parseMemory(lines, home) ?? parseAgents(message, home) ?? parseHooks(lines);
 }

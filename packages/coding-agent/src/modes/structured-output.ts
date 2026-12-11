@@ -83,8 +83,23 @@ export function resolveMaxStructuredOutputRetries(env: Record<string, string | u
 	return Math.min(MAX_STRUCTURED_OUTPUT_RETRIES_CAP, parsed);
 }
 
+// Keywords that make a root without `type` an object schema (JSON Schema 2020-12 §10.3.2, §6.5).
+const OBJECT_KEYWORDS = [
+	"properties",
+	"required",
+	"additionalProperties",
+	"patternProperties",
+	"propertyNames",
+	"unevaluatedProperties",
+	"minProperties",
+	"maxProperties",
+	"dependentRequired",
+	"dependentSchemas",
+];
+
+/** A root without `type` is an object only when it carries object keywords; `enum`, `const`, `anyOf`, `$ref` and `{}` are wrapped. */
 function isObjectRootSchema(schema: Record<string, unknown>): boolean {
-	if (schema.type === undefined) return true;
+	if (schema.type === undefined) return OBJECT_KEYWORDS.some((keyword) => keyword in schema);
 	if (schema.type === "object") return true;
 	if (Array.isArray(schema.type) && schema.type.includes("object")) return true;
 	return false;

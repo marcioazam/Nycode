@@ -107,10 +107,13 @@ function createSession(options: {
 	return session as unknown as AgentSession;
 }
 
-function createFooterData(providerCount: number): ReadonlyFooterDataProvider {
+function createFooterData(
+	providerCount: number,
+	statuses: Map<string, string> = new Map<string, string>(),
+): ReadonlyFooterDataProvider {
 	const provider = {
 		getGitBranch: () => "main",
-		getExtensionStatuses: () => new Map<string, string>(),
+		getExtensionStatuses: () => statuses,
 		getAvailableProviderCount: () => providerCount,
 		onBranchChange: (callback: () => void) => {
 			void callback;
@@ -175,6 +178,24 @@ describe("FooterComponent width handling", () => {
 		expect(statsLine).not.toContain("\x07");
 		expect(stripAnsi(statsLine)).toContain("mod");
 		expect(stripAnsi(statsLine)).toContain("routed");
+	});
+
+	// Extensions style their statuses with SGR, which stays; every other escape sequence is dropped.
+	it("keeps the colors of an extension status and drops its other terminal sequences", () => {
+		const status = "a\x1b]52;c;ZXZpbA==\x07\x1b[31mred\x1b[0m\x1b[2J\x1b[1;1Hb\x07 c\td";
+		const footer = new FooterComponent(
+			createSession({ sessionName: "s" }),
+			createFooterData(1, new Map([["x", status]])),
+		);
+
+		const statusLine = footer.render(120).at(-1) ?? "";
+
+		expect(statusLine).toContain("\x1b[31mred\x1b[0m");
+		expect(statusLine).not.toContain("\x1b]52");
+		expect(statusLine).not.toContain("\x1b[2J");
+		expect(statusLine).not.toContain("\x1b[1;1H");
+		expect(statusLine).not.toContain("\x07");
+		expect(stripAnsi(statusLine)).toContain("aredb c d");
 	});
 
 	it("keeps all lines within width for wide session names", () => {

@@ -60,6 +60,9 @@ const TRUST_REQUIRING_PROJECT_CONFIG_RESOURCES = [
 	"subagent-routing.json",
 ] as const;
 
+/** Digest-only: project agents load without the core trust prompt, so they are not in the list above. */
+const DIGEST_ONLY_PROJECT_CONFIG_RESOURCES = ["agents"] as const;
+
 const CLAUDE_TRUST_RESOURCES = [
 	"settings.json",
 	"settings.local.json",
@@ -67,6 +70,10 @@ const CLAUDE_TRUST_RESOURCES = [
 	"commands",
 	"hooks",
 	"skills",
+	// Prompt-injected text and output styles (the project-approval gate covers the same files).
+	"rules",
+	"output-styles",
+	"CLAUDE.md",
 ] as const;
 
 function normalizeCwd(cwd: string): string {
@@ -111,7 +118,7 @@ function collectDigestFiles(targetPath: string, out: string[], depth = 0, visite
 
 /**
  * Deterministic SHA-256 over all trust-sensitive project configuration files in `cwd`.
- * Mutating `.nycode/*`, `.claude/*`, `.agents/skills/*`, or `.mcp.json` after trusting a folder changes this
+ * Mutating `.nycode/*`, `.claude/*`, `.agents/skills/*`, `.mcp.json`, or `CLAUDE.local.md` after trusting a folder changes this
  * digest and invalidates the saved `true` decision until re-approved.
  */
 export function computeProjectTrustDigest(cwd: string): string {
@@ -121,11 +128,12 @@ export function computeProjectTrustDigest(cwd: string): string {
 	const files: string[] = [];
 
 	const configDir = join(rootDir, CONFIG_DIR_NAME);
-	for (const entry of TRUST_REQUIRING_PROJECT_CONFIG_RESOURCES) {
+	for (const entry of [...TRUST_REQUIRING_PROJECT_CONFIG_RESOURCES, ...DIGEST_ONLY_PROJECT_CONFIG_RESOURCES]) {
 		collectDigestFiles(join(configDir, entry), files);
 	}
 	// Root .mcp.json declares stdio MCP servers started on trust, so adding or editing it must re-prompt.
 	collectDigestFiles(join(rootDir, ".mcp.json"), files);
+	collectDigestFiles(join(rootDir, "CLAUDE.local.md"), files);
 	const claudeDir = join(rootDir, ".claude");
 	for (const entry of CLAUDE_TRUST_RESOURCES) {
 		collectDigestFiles(join(claudeDir, entry), files);

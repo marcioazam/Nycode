@@ -3,6 +3,7 @@
 
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { spawnProcess } from "../../process/child-process.ts";
+import { terminateChild } from "../lsp/process.ts";
 
 /** A DAP event, response, or reverse request decoded from wire JSON. */
 export type DapMessage = { type: string; seq: number; [key: string]: unknown };
@@ -200,9 +201,9 @@ export class DapClient {
 		return out.join("");
 	}
 
-	/** Stop the adapter process. */
+	/** Stop the adapter process: SIGTERM, then SIGKILL after a grace period (the whole tree on Windows). */
 	kill(): void {
-		this.child.kill();
+		terminateChild(this.child);
 	}
 
 	private fail(error: Error): void {

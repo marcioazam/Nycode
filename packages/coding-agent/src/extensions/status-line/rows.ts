@@ -1,4 +1,5 @@
 import { truncateToWidth } from "@nycode/tui";
+import { sanitizarExibicao } from "../_shared/ui/a11y.ts";
 
 // The session's first script run: until it lands, the ui-visual opening holds, so the widget does not push the editor up mid-animation.
 let pendente = false;
@@ -10,7 +11,10 @@ export function marcarStatusPendente(valor: boolean): void {
 /** stdout split into non-empty trimmed rows: one row goes to the footer segment, 2+ to the
  * widget (left-padded). Nothing lands in both. */
 export function statusRows(stdout: string, padding: number): { footer: string | undefined; rows: string[] } {
-	const rows = stdout
+	// The output of a user command may echo hostile text (a branch name, a file name): only SGR colors stay, and a bare
+	// carriage return would let the rest of a row overwrite its start.
+	const rows = sanitizarExibicao(stdout)
+		.replace(/\r/g, "")
 		.split("\n")
 		.map((line) => line.trim())
 		.filter(Boolean);
@@ -19,6 +23,14 @@ export function statusRows(stdout: string, padding: number): { footer: string | 
 	if (rows.length === 0) return { footer: undefined, rows: [] };
 	if (rows.length === 1) return { footer: `${pad}${rows[0]}${pad}`, rows: [] };
 	return { footer: undefined, rows: rows.map((row) => pad + row) };
+}
+
+/** Most rows the widget shows (Q7 revised to 10, 2026-12-11): the calm `detalhe` panel draws up to 9 lines. */
+export const MAX_STATUS_ROWS = 10;
+
+/** `rows` as they are up to the cap; beyond it, the first rows that fit and `marker` as the last line. */
+export function capStatusRows(rows: string[], marker: string): string[] {
+	return rows.length > MAX_STATUS_ROWS ? [...rows.slice(0, MAX_STATUS_ROWS - 1), marker] : rows;
 }
 
 /** Each row cut to the render width (ANSI-aware); a string[] widget would wrap instead. Absorbed

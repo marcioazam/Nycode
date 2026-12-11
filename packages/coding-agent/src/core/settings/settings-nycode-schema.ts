@@ -573,12 +573,6 @@ export const NycodeSettingsProperties = {
 				"When set in managed settings, allow only built-in, managed, and declarative components (strips third-party executable extensions).",
 		}),
 	),
-	forceHotReloadPrompt: Type.Optional(
-		Type.Boolean({
-			description:
-				"When set in managed settings, require interactive confirmation before hot-reloading modified extensions.",
-		}),
-	),
 	strictKnownMarketplaces: Type.Optional(
 		Type.Array(Type.Unknown(), {
 			description: "When set in managed settings, allow plugin installation only from matching marketplaces.",
@@ -590,8 +584,8 @@ export const NycodeSettingsProperties = {
 		}),
 	),
 	extensionsIsolation: Type.Optional(
-		Type.Union([Type.Literal("worker"), Type.Literal("in-process"), Type.Literal("auto")], {
-			description: 'Execution isolation mode for third-party extensions ("worker", "in-process", or "auto").',
+		Type.Union([Type.Literal("worker"), Type.Literal("in-process")], {
+			description: 'Execution isolation mode for third-party extensions ("worker" or "in-process").',
 		}),
 	),
 	harness: Type.Optional(HarnessSettingsSchema),

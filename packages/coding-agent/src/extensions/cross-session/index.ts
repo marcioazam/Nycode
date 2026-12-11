@@ -102,6 +102,8 @@ export function createCrossSessionExtension(options: CrossSessionExtensionOption
 
 		const socketDir = options.socketDir ?? resolveSocketDir();
 		let server: CrossSessionServer | undefined;
+		// Shared by overlapping callers: a second start would unlink the socket the first one just bound.
+		let starting: Promise<void> | undefined;
 		let currentSessionId = options.sessionId ?? `session-${crypto.randomUUID().slice(0, 12)}`;
 		let latestCtx: ExtensionContext | undefined;
 
@@ -151,11 +153,7 @@ export function createCrossSessionExtension(options: CrossSessionExtensionOption
 			}
 		};
 
-		const ensureStarted = async (ctx: ExtensionContext) => {
-			latestCtx = ctx;
-			const settings = readEffectiveSettings();
-			if (!settings.enabled) return;
-			if (server) return;
+		const startServer = async (ctx: ExtensionContext, settings: CrossSessionSettings) => {
 			const policy = resolveCrossSessionInboundPolicy(settings, ctx.hasUI);
 			currentSessionId = options.sessionId ?? ctx.sessionManager.getSessionId?.() ?? currentSessionId;
 			const sessionName = safeSessionName();
@@ -170,6 +168,17 @@ export function createCrossSessionExtension(options: CrossSessionExtensionOption
 			});
 			await instance.start();
 			server = instance;
+		};
+
+		const ensureStarted = async (ctx: ExtensionContext) => {
+			latestCtx = ctx;
+			const settings = readEffectiveSettings();
+			if (!settings.enabled) return;
+			if (server) return;
+			starting ??= startServer(ctx, settings).finally(() => {
+				starting = undefined;
+			});
+			await starting;
 		};
 
 		nycode.on("session_start", async (_event, ctx) => {

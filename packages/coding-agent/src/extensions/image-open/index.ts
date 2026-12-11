@@ -69,9 +69,17 @@ export function writeTemp(base64: string, mime: string, d = dir()): string | und
 }
 
 export function openFile(file: string, onError: (m: string) => void): void {
-	const opener = process.env.NYCODE_IMAGE_OPENER || (process.platform === "darwin" ? "open" : "xdg-open");
+	const override = process.env.NYCODE_IMAGE_OPENER;
+	// No shell, as in browser/open-browser.ts: Windows goes through rundll32, never `cmd /c start`.
+	const [opener, args]: [string, string[]] = override
+		? [override, [file]]
+		: process.platform === "darwin"
+			? ["open", [file]]
+			: process.platform === "win32"
+				? ["rundll32", ["url.dll,FileProtocolHandler", file]]
+				: ["xdg-open", [file]];
 	try {
-		const child = spawn(opener, [file], { detached: true, stdio: "ignore" });
+		const child = spawn(opener, args, { detached: true, stdio: "ignore" });
 		child.on("error", (e) => onError(`não abriu a imagem: ${errorMessage(e)}`));
 		child.unref();
 	} catch (e) {

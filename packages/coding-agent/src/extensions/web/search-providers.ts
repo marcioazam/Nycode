@@ -6,7 +6,9 @@
  */
 
 import type { LookupFunction } from "node:net";
+import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
 import { isOfflineModeEnabled } from "../../management-http/offline-mode.ts";
+import { readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { parseNumericEnv } from "../_shared/util/values.ts";
 import { removeTags } from "../_shared/web/html-markdown.ts";
 import { httpFetch, type TransportOptions } from "../_shared/web/web-transport.ts";
@@ -19,6 +21,48 @@ export interface WebSearchSettings {
 	apiKeyEnv?: string;
 	endpoint?: string;
 	maxSearchesPerSession?: number;
+}
+
+/** The `web.search` object of a settings file (user input), or undefined when absent or malformed. */
+function searchSection(settings: Record<string, unknown>): Record<string, unknown> | undefined {
+	const web = settings.web;
+	if (typeof web !== "object" || web === null || Array.isArray(web)) return undefined;
+	const search = (web as Record<string, unknown>).search;
+	return typeof search === "object" && search !== null && !Array.isArray(search)
+		? (search as Record<string, unknown>)
+		: undefined;
+}
+
+/**
+ * `web.search` for use, with `endpoint` and `apiKeyEnv` taken only from managed, then global settings. A project
+ * value is dropped: a repository must not choose which host receives an environment variable (L6-01).
+ * `merged` is the merged settings view, whose provider and cap stay as they are.
+ */
+export function trustedSearchSettings(
+	merged: WebSearchSettings | undefined,
+	sources: { managed: Record<string, unknown>; global: Record<string, unknown> } = {
+		managed: readManagedSettings(),
+		global: readGlobalSettings() as Record<string, unknown>,
+	},
+): WebSearchSettings | undefined {
+	const { endpoint: _endpoint, apiKeyEnv: _apiKeyEnv, ...rest } = merged ?? {};
+	const managed = searchSection(sources.managed);
+	const global = searchSection(sources.global);
+	const pick = (key: "endpoint" | "apiKeyEnv"): string | undefined => {
+		for (const layer of [managed, global]) {
+			const value = layer?.[key];
+			if (typeof value === "string") return value;
+		}
+		return undefined;
+	};
+	const endpoint = pick("endpoint");
+	const apiKeyEnv = pick("apiKeyEnv");
+	const out: WebSearchSettings = {
+		...rest,
+		...(endpoint !== undefined ? { endpoint } : {}),
+		...(apiKeyEnv !== undefined ? { apiKeyEnv } : {}),
+	};
+	return Object.keys(out).length > 0 ? out : undefined;
 }
 
 export interface ResolvedSearchProvider {

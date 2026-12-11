@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { ManagedExtensionPolicy, MarketplaceMatcher } from "../extensions/types.ts";
 import { extractZipSafe, verifySha256 } from "./zip-extract.ts";
 
@@ -187,6 +188,24 @@ export function findMarketplacePlugin(
 }
 
 /**
+ * The 60 s deadline and 64 MiB cap of the archive download are values decided by the orchestrator on 2026-12-11
+ * (reversible; the owner may veto).
+ */
+const PLUGIN_DOWNLOAD_TIMEOUT_MS = 60_000;
+const MAX_ARCHIVE_DOWNLOAD_BYTES = 64 * 1024 * 1024;
+/**
+ * Deadline of one git/npm child: 10 min, decided by the orchestrator on 2026-12-11. The sibling `package-manager` runs
+ * clone and install with no deadline, and npm waits up to 5 min per HTTP request (`fetch-timeout`), so a short bound
+ * would kill legitimate installs on slow links.
+ */
+const PLUGIN_CHILD_TIMEOUT_MS = 600_000;
+/** Fetch Standard (HTTP-redirect fetch): a request fails after 20 redirects. */
+const MAX_REDIRECTS = 20;
+
+/** Options of every git/npm child: it cannot hang the install for ever (SIGKILL at the deadline). */
+export const PLUGIN_CHILD_OPTIONS = { stdio: "pipe", timeout: PLUGIN_CHILD_TIMEOUT_MS, killSignal: "SIGKILL" } as const;
+
+/**
  * Hardened `git-subdir` fetch: disables git hooks and ext protocol, performs
  * shallow sparse checkout, verifies subdir confinement, and copies into `destDir`.
  */
@@ -225,16 +244,16 @@ export function fetchGitSubdir(
 			tmpClone,
 		];
 		execFileSync("git", cloneArgs, {
-			stdio: "pipe",
+			...PLUGIN_CHILD_OPTIONS,
 			env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
 		});
 		execFileSync("git", ["-C", tmpClone, "sparse-checkout", "set", "--no-cone", "--", cleanSubdir], {
-			stdio: "pipe",
+			...PLUGIN_CHILD_OPTIONS,
 			env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
 		});
 		if (trimmedRef !== undefined) {
 			execFileSync("git", ["-C", tmpClone, "-c", "core.hooksPath=/dev/null", "checkout", trimmedRef], {
-				stdio: "pipe",
+				...PLUGIN_CHILD_OPTIONS,
 				env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
 			});
 		}
@@ -266,9 +285,89 @@ export function fetchGitSubdir(
 	}
 }
 
+function overCap(): Error {
+	return new Error(`Plugin archive exceeds the ${MAX_ARCHIVE_DOWNLOAD_BYTES / (1024 * 1024)} MiB limit`);
+}
+
+/** Read a body into memory, stopping at the cap (an announced length is only a hint: the stream is what counts). */
+async function readCapped(response: Response): Promise<Buffer> {
+	const announced = Number(response.headers.get("content-length"));
+	if (announced > MAX_ARCHIVE_DOWNLOAD_BYTES) {
+		await response.body?.cancel();
+		throw overCap();
+	}
+	if (!response.body) return Buffer.alloc(0);
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	const reader = response.body.getReader();
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		total += value.byteLength;
+		if (total > MAX_ARCHIVE_DOWNLOAD_BYTES) {
+			await reader.cancel();
+			throw overCap();
+		}
+		chunks.push(value);
+	}
+	return Buffer.concat(chunks, total);
+}
+
+/** GET over https with a 60 s deadline; redirects are followed by hand so none can leave https (CWE-319). */
+async function downloadArchive(url: string, doFetch: typeof fetch): Promise<Buffer> {
+	const signal = AbortSignal.timeout(PLUGIN_DOWNLOAD_TIMEOUT_MS);
+	let current = url;
+	for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
+		const response = await doFetch(current, { redirect: "manual", signal });
+		if (response.status >= 300 && response.status < 400) {
+			const location = response.headers.get("location");
+			await response.body?.cancel();
+			if (!location) throw new Error(`Plugin archive redirect without a location (${response.status}): ${current}`);
+			const next = new URL(location, current);
+			if (next.protocol !== "https:") {
+				throw new Error(`Plugin archive redirected to a non-https URL, rejected: ${next.protocol}//${next.host}`);
+			}
+			current = next.href;
+			continue;
+		}
+		if (!response.ok) {
+			throw new Error(`Failed to download plugin archive (${response.status}): ${current}`);
+		}
+		return readCapped(response);
+	}
+	throw new Error(`Too many redirects downloading plugin archive: ${url}`);
+}
+
+function isInside(root: string, target: string): boolean {
+	const rel = path.relative(root, target);
+	return rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
+
+/** Read a local archive: it must resolve, symlinks included, inside the marketplace root and be a regular file (CWE-22). */
+function readLocalArchive(spec: string, marketplaceRoot: string | undefined): Buffer {
+	if (marketplaceRoot === undefined) {
+		throw new Error(`Local plugin archive "${spec}" needs a marketplace root to be confined to`);
+	}
+	const lexical = spec.startsWith("file://") ? fileURLToPath(spec) : path.resolve(marketplaceRoot, spec);
+	let real: string;
+	try {
+		real = fs.realpathSync(lexical);
+	} catch {
+		throw new Error(`Plugin archive is not a regular file: "${spec}"`);
+	}
+	if (!isInside(fs.realpathSync(marketplaceRoot), real)) {
+		throw new Error(`Plugin archive "${spec}" is outside the marketplace`);
+	}
+	const stat = fs.statSync(real);
+	if (!stat.isFile()) throw new Error(`Plugin archive is not a regular file: "${spec}"`);
+	if (stat.size > MAX_ARCHIVE_DOWNLOAD_BYTES) throw overCap();
+	return fs.readFileSync(real);
+}
+
 /**
  * Fetch and extract a `.zip` archive with mandatory SHA-256 verification and
- * zip-slip/symlink/zip-bomb protection. Supports local file paths, `file://`, and `https://`.
+ * zip-slip/symlink/zip-bomb protection. Supports local file paths and `file://` (both confined to the marketplace
+ * root) and `https://` (60 s, 64 MiB, https-only redirects).
  */
 export async function fetchArchivePlugin(
 	source: Extract<MarketplacePluginSource, { kind: "archive" }>,
@@ -277,22 +376,11 @@ export async function fetchArchivePlugin(
 ): Promise<void> {
 	let archiveBytes: Buffer;
 	if (source.url.startsWith("https://")) {
-		const doFetch = options?.fetchImpl ?? fetch;
-		const response = await doFetch(source.url);
-		if (!response.ok) {
-			throw new Error(`Failed to download plugin archive (${response.status}): ${source.url}`);
-		}
-		archiveBytes = Buffer.from(await response.arrayBuffer());
-	} else if (source.url.startsWith("file://")) {
-		const filePath = new URL(source.url);
-		archiveBytes = fs.readFileSync(filePath);
+		archiveBytes = await downloadArchive(source.url, options?.fetchImpl ?? fetch);
 	} else if (source.url.startsWith("http://")) {
 		throw new Error(`Insecure http:// plugin archive URL rejected (use https://): ${source.url}`);
 	} else {
-		const resolved = options?.marketplaceRoot
-			? path.resolve(options.marketplaceRoot, source.url)
-			: path.resolve(source.url);
-		archiveBytes = fs.readFileSync(resolved);
+		archiveBytes = readLocalArchive(source.url, options?.marketplaceRoot);
 	}
 
 	verifySha256(archiveBytes, source.sha256);

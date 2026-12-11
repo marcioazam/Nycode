@@ -26,13 +26,17 @@ function listen(server: net.Server): Promise<number> {
 }
 
 /** A proxy that allows `upstream.test`, resolved to loopback after `dnsDelayMs`. */
-async function startProxy(dnsDelayMs = 0): Promise<{ httpPort: number; socksPort: number }> {
+async function startProxy(
+	dnsDelayMs = 0,
+	deadlines: { connectTimeoutMs?: number; idleTimeoutMs?: number } = {},
+): Promise<{ httpPort: number; socksPort: number }> {
 	const network = defaultSandboxConfig().network;
 	network.allowLocalBinding = true;
 	network.allowedDomains = [UPSTREAM_HOST];
 	const proxy = new EgressProxy({
 		network,
 		transport: { kind: "tcp" },
+		...deadlines,
 		dnsLookup: async () => {
 			await new Promise((resolve) => setTimeout(resolve, dnsDelayMs));
 			return [{ address: "127.0.0.1", family: 4 }];
@@ -118,6 +122,27 @@ describe("EgressProxy request and tunnel lifecycle", () => {
 		});
 		expect(status).toBe(200);
 		expect(rejections).toEqual([]);
+	});
+
+	// L1-05: the client dropped while the upstream had not answered yet; the upstream request stayed open.
+	it("cuts the upstream request when the client drops before the upstream answers", async () => {
+		const upstreamClosed = Promise.withResolvers<void>();
+		const upstream = http.createServer((req) => {
+			// Never answers: only the proxy closing its connection can end this request.
+			req.socket.once("close", () => upstreamClosed.resolve());
+		});
+		const upstreamPort = await listen(upstream);
+		const { httpPort } = await startProxy();
+
+		const client = net.connect(httpPort, "127.0.0.1");
+		await new Promise((resolve) => client.once("connect", resolve));
+		client.write(
+			`GET http://${UPSTREAM_HOST}:${upstreamPort}/slow HTTP/1.1\r\nHost: ${UPSTREAM_HOST}:${upstreamPort}\r\n\r\n`,
+		);
+		await timeout(100, undefined);
+		client.destroy();
+
+		expect(await Promise.race([upstreamClosed.promise.then(() => "closed"), timeout(2_000, "open")])).toBe("closed");
 	});
 
 	// U01-SET-017: the upstream response was piped with `pipe`, which never ends the client's response when the
@@ -246,5 +271,149 @@ describe("EgressProxy request and tunnel lifecycle", () => {
 
 		await timeout(200, undefined);
 		expect(upstreamConnections).toBe(0);
+	});
+});
+
+/** An upstream that accepts every connection and never sends a byte; `closed` counts the connections it saw end. */
+async function startSilentUpstream(): Promise<{ port: number; closed: () => number; received: () => number }> {
+	let closed = 0;
+	let received = 0;
+	const upstream = net.createServer((sock) => {
+		sock.on("data", (chunk: Buffer) => {
+			received += chunk.length;
+		});
+		sock.on("error", () => {});
+		sock.on("close", () => closed++);
+	});
+	const port = await listen(upstream);
+	return { port, closed: () => closed, received: () => received };
+}
+
+type TunnelKind = "connect" | "socks";
+
+/** A client socket with an open tunnel to `upstream.test:<port>` through the proxy. */
+async function openTunnel(kind: TunnelKind, proxy: { httpPort: number; socksPort: number }, port: number) {
+	const client = net.connect(kind === "connect" ? proxy.httpPort : proxy.socksPort, "127.0.0.1");
+	client.on("error", () => {});
+	const closed = new Promise<void>((resolve) => client.once("close", () => resolve()));
+	await new Promise((resolve) => client.once("connect", resolve));
+	const reply = new Promise<Buffer>((resolve) => client.once("data", resolve));
+	if (kind === "connect") {
+		client.write(`CONNECT ${UPSTREAM_HOST}:${port} HTTP/1.1\r\nHost: ${UPSTREAM_HOST}:${port}\r\n\r\n`);
+		expect((await reply).toString("latin1")).toContain("200");
+	} else {
+		const host = Buffer.from(UPSTREAM_HOST, "ascii");
+		const portBytes = Buffer.alloc(2);
+		portBytes.writeUInt16BE(port);
+		client.write(
+			Buffer.concat([Buffer.from([0x05, 0x01, 0x00, 0x05, 0x01, 0x00, 0x03, host.length]), host, portBytes]),
+		);
+		// Method selection (2 bytes) then the success reply (10 bytes), possibly in one or two chunks.
+		let seen = (await reply).length;
+		while (seen < 12) seen += (await new Promise<Buffer>((resolve) => client.once("data", resolve))).length;
+	}
+	return { client, closed };
+}
+
+// L1-05: no connect deadline and no idle deadline on the upstream side (Squid `connect_timeout` and `read_timeout`).
+describe("EgressProxy upstream deadlines", () => {
+	it("answers 502 when an HTTP upstream accepts and stays silent past the idle deadline", async () => {
+		const upstream = await startSilentUpstream();
+		const { httpPort } = await startProxy(0, { idleTimeoutMs: 200 });
+
+		const outcome = await Promise.race([
+			new Promise<number | string>((resolve) => {
+				http
+					.get(
+						{ host: "127.0.0.1", port: httpPort, path: `http://${UPSTREAM_HOST}:${upstream.port}/silent` },
+						(res) => {
+							res.resume();
+							resolve(res.statusCode ?? 0);
+						},
+					)
+					.on("error", (error) => resolve(error.message));
+			}),
+			timeout(3_000, "hang"),
+		]);
+
+		expect(outcome).toBe(502);
+		await timeout(50, undefined);
+		expect(upstream.closed()).toBe(1);
+	});
+
+	it("cuts an HTTPS upstream that never completes the TLS handshake at the connect deadline", async () => {
+		const upstream = await startSilentUpstream();
+		// The idle deadline is far away: only the connect deadline can end this request in time.
+		const { httpPort } = await startProxy(0, { connectTimeoutMs: 200, idleTimeoutMs: 30_000 });
+
+		const outcome = await Promise.race([
+			new Promise<number | string>((resolve) => {
+				http
+					.get(
+						{ host: "127.0.0.1", port: httpPort, path: `https://${UPSTREAM_HOST}:${upstream.port}/` },
+						(res) => {
+							res.resume();
+							resolve(res.statusCode ?? 0);
+						},
+					)
+					.on("error", (error) => resolve(error.message));
+			}),
+			timeout(3_000, "hang"),
+		]);
+
+		expect(outcome).toBe(502);
+	});
+
+	it("does not apply the connect deadline once the upstream is connected", async () => {
+		const upstream = http.createServer((_req, res) => {
+			setTimeout(() => res.end("late"), 500);
+		});
+		const upstreamPort = await listen(upstream);
+		const { httpPort } = await startProxy(0, { connectTimeoutMs: 200, idleTimeoutMs: 30_000 });
+
+		const body = await new Promise<string>((resolve, reject) => {
+			http
+				.get({ host: "127.0.0.1", port: httpPort, path: `http://${UPSTREAM_HOST}:${upstreamPort}/` }, (res) => {
+					let text = `${res.statusCode ?? 0} `;
+					res.on("data", (chunk: Buffer) => {
+						text += chunk.toString("utf-8");
+					});
+					res.on("end", () => resolve(text));
+				})
+				.on("error", reject);
+		});
+
+		expect(body).toBe("200 late");
+	});
+
+	describe.each<TunnelKind>(["connect", "socks"])("%s tunnel", (kind) => {
+		it("closes both sides when no byte moves for the idle deadline", async () => {
+			const upstream = await startSilentUpstream();
+			const proxy = await startProxy(0, { idleTimeoutMs: 200 });
+			const { client, closed } = await openTunnel(kind, proxy, upstream.port);
+
+			expect(await Promise.race([closed.then(() => "closed"), timeout(3_000, "open")])).toBe("closed");
+			await timeout(50, undefined);
+			expect(upstream.closed()).toBe(1);
+			client.destroy();
+		});
+
+		it("stays open while bytes keep moving inside the idle deadline", async () => {
+			const upstream = await startSilentUpstream();
+			const proxy = await startProxy(0, { idleTimeoutMs: 200 });
+			const { client, closed } = await openTunnel(kind, proxy, upstream.port);
+
+			let state = "open";
+			void closed.then(() => {
+				state = "closed";
+			});
+			for (let i = 0; i < 20; i++) {
+				client.write("x");
+				await timeout(50, undefined);
+			}
+			expect(state).toBe("open");
+			expect(upstream.received()).toBe(20);
+			client.destroy();
+		});
 	});
 });

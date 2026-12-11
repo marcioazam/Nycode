@@ -9,7 +9,13 @@ import { join } from "node:path";
 import { setCapabilityOverrides, takeProgramResumeToken } from "@nycode/tui";
 import chalk from "chalk";
 import { applyAgentDirArg } from "./cli/agent-dir-arg.ts";
-import { isValidThinkingLevel, normalizeSessionName, parseArgs, reconcileExtensionFlags } from "./cli/args/args.ts";
+import {
+	type Args,
+	isValidThinkingLevel,
+	normalizeSessionName,
+	parseArgs,
+	reconcileExtensionFlags,
+} from "./cli/args/args.ts";
 import { printHelp } from "./cli/args/help.ts";
 import { listModels } from "./cli/list-models.ts";
 import { prepareInitialMessage, readPipedStdin } from "./cli/startup/initial-input.ts";
@@ -145,16 +151,17 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 		return;
 	}
 
-	const parsed = parseArgs(args);
-	if (parsed.diagnostics.length > 0) {
-		for (const d of parsed.diagnostics) {
+	const reportArgDiagnostics = (diagnostics: Args["diagnostics"]): void => {
+		for (const d of diagnostics) {
 			const color = d.type === "error" ? chalk.red : chalk.yellow;
 			console.error(color(`${d.type === "error" ? "Error" : "Warning"}: ${d.message}`));
 		}
-		if (parsed.diagnostics.some((d) => d.type === "error")) {
+		if (diagnostics.some((d) => d.type === "error")) {
 			process.exit(1);
 		}
-	}
+	};
+	const parsed = parseArgs(args);
+	reportArgDiagnostics(parsed.diagnostics);
 	time("parseArgs");
 
 	if (parsed.version) {
@@ -528,7 +535,10 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 	const { settingsManager, modelRuntime, resourceLoader } = services;
 	if (parsed.unknownFlags.size > 0) {
 		const loadedExtensions = resourceLoader.getExtensions();
+		const reported = new Set(parsed.diagnostics.map((d) => d.message));
 		reconcileExtensionFlags(args, parsed, loadedExtensions.extensions);
+		// The second pass knows the extension flag types: what it finds beyond the first pass is reported too.
+		reportArgDiagnostics(parsed.diagnostics.filter((d) => !reported.has(d.message)));
 		for (const [name, val] of parsed.unknownFlags) {
 			if (typeof val === "boolean") {
 				loadedExtensions.runtime.flagValues.set(name, val);

@@ -12,7 +12,7 @@
 import { truncateToWidth } from "@nycode/tui";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
-import { movimento, noColor } from "../_shared/ui/a11y.ts";
+import { movimento, noColor, sanitizarExibicao } from "../_shared/ui/a11y.ts";
 import { assinarQuadro } from "../transcript-rendering/motion/motion.ts";
 import { statsLine } from "./stats.ts";
 
@@ -128,7 +128,7 @@ export default function footerExtension(nycode: ExtensionAPI) {
 						const text = statuses
 							.sort(([a], [b]) => a.localeCompare(b))
 							.map(([, t]) =>
-								t
+								sanitizarExibicao(t)
 									.replace(/[\r\n\t]/g, " ")
 									.replace(/ +/g, " ")
 									.trim(),

@@ -34,13 +34,14 @@
  * files; with `NYCODE_MCP_TOOL_SEARCH=1` that is the tool_search-only arm.
  */
 
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { isMcpServerOverride, mcpNamespace } from "@nycode/mcp";
 import { CONFIG_DIR_NAME, ENV_AGENT_DIR, getAgentDir } from "../../config.ts";
 import { type McpExposure, type McpServerConfig, validateMcpServerConfig } from "../../core/mcp/mcp-servers.ts";
 import { writeFileAtomicSync } from "../../fs/atomic-write.ts";
+import { assertWholeFileFits } from "../../fs/safe-file-io.ts";
 import { stripBom } from "../../text/bom.ts";
 import { checkoutRoot, isHome } from "../_shared/project/project-root.ts";
 import { managedMcpPath, readManagedSettings } from "../_shared/settings/managed-settings.ts";
@@ -200,6 +201,8 @@ function readConfigFile(path: string, scope: "global" | "project", state: McpCon
 	if (!existsSync(path)) return;
 	let parsed: unknown;
 	try {
+		// A project's .mcp.json is repository content: stat before reading it whole.
+		assertWholeFileFits("file", statSync(path).size);
 		parsed = JSON.parse(stripBom(readFileSync(path, "utf8")));
 	} catch (error) {
 		errors.push(`${path}: ${error instanceof Error ? error.message : String(error)}`);
