@@ -178,7 +178,35 @@ Medianas por execução nas transcrições (`goal11-tools/token-split.py`):
   São 6 acertos a mais por US$ 0,85, abaixo do custo médio por acerto.
 - feal-differential-cryptanalysis é o caso oposto. Os dois resolvem 2/2, mas o Nycode gasta US$ 1,04 contra 0,13: é
   recusado nas duas repetições e termina no Sonnet 5, e o Pi nunca é recusado nessa tarefa. Isso se repete em três
-  builds: integ 2/2 recusadas, Nycode 2.1.0 1/2, main 2/2. A recusa vem do conteúdo do pedido, que é diferente entre
-  os dois harnesses; a H11 (prompt igual ao do Pi) mede se o prompt é a causa.
+  builds: integ 2/2 recusadas, Nycode 2.1.0 1/2, main 2/2. A subseção abaixo mostra que a recusa nas feal é
+  aleatória e também atinge o prompt igual ao do Pi; o 0/4 do Pi é compatível com acaso.
 - Maiores diferenças em tarefas sem recusa: extract-moves-from-video +US$ 1,08 (Nycode 1/2, Pi 0/2 com 2 timeouts
   baratos) e install-windows-3.11 +US$ 0,84 (0/2 contra 1/2).
+
+### Recusas "cyber" por data e a diferença de acerto fora delas
+
+Recusas nas 5 tarefas sensíveis por rodada, com a hora de início de cada execução (`refusals.py` e a varredura de
+"Cyber safeguards flagged" nas transcrições):
+
+| Rodada | break-filter, crack-7z, vulnerable-secret | feal-differential e feal-linear |
+|---|---|---|
+| Pi 1.8.0 (08/12 21:04 → 09/12 02:57) | 6/6 recusadas, todas reprovadas | 0/4 recusadas |
+| Nycode 2.1.0 (09/12 02:06 → 03:50) | 6/6 recusadas, todas reprovadas (sem fallback) | 1/4 |
+| integ (09/12 12:00 → 14:24) | 5/5 recusadas, 4 aprovadas com o fallback | 3/4 |
+| main, rodada 1 (11/12) | 6/6 recusadas, 6 aprovadas | 2/4 (feal-differential nas duas) |
+| ponytail-off, rodada 1 | 6/6 recusadas, 6 aprovadas | 2/4 (feal-linear nas duas) |
+| H11 (prompt igual ao do Pi), rodada 2 parcial | – | 1/1 |
+
+- Nas três tarefas sempre recusadas os dois harnesses são recusados. Só o fallback da ADR-0048 transforma isso em
+  acerto: 6 a mais para o Nycode.
+- Nas duas feal a recusa é aleatória: o mesmo prompt teve 1/4, 3/4 e 2/4 em datas diferentes, e o braço com o prompt
+  do Pi também foi recusado. O 0/4 do Pi tem probabilidade ~0,06 se a taxa for a do Nycode (9/17). Não há evidência
+  de que o prompt do Nycode cause a recusa; por isso não entra hipótese de prompt para ela.
+- Não entra hipótese que contorne o classificador (por exemplo, repetir no mesmo modelo o pedido recusado): seria
+  rodear um controle de segurança da API. A troca de modelo da ADR-0048 continua como está.
+- Fora das 5 tarefas, a diferença de acerto é maior que a da manchete: Nycode 119/152 (0,783) contra Pi 134/152
+  (0,882), −9,9 pp. É essa diferença que H7, H9 e H11 precisam fechar. A carga do host na rodada 1 (seção "Carga do
+  host como fator de confusão" do goal) explica uma parte de tamanho desconhecido.
+- Bloqueios do guard de permissões no container (`goal11-tools/guard-blocks.py`): 7 em 162 execuções do main, quase
+  todos de remoção recursiva forçada, que o modelo refaz sem a força. Essas execuções passam mais que a média
+  (0,86). O guard é controle de segurança do produto e fica.
