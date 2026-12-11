@@ -14,8 +14,30 @@
       "title": "headless ponytail section makes runs skip verification on TB 2.1",
       "status": "preregistered",
       "round": "goal11-tb21-ab-20261211",
-      "arms": ["nycode", "nycode-ponytail-off"],
-      "decision_rule": "adopt if P(dacc>0)>=0.90 and P(cost_per_solved_ratio<1)>=0.90 and wall_p50<=1.25x; reject if P(dacc>0)<0.50 or ratio>1.10; else one extension to k=4, then reject if still inconclusive"
+      "arms": [
+        "nycode",
+        "nycode-ponytail-off"
+      ],
+      "decision_rule": "adopt if P(dacc>0)>=0.90 and P(cost_per_solved_ratio<1)>=0.90 and wall_p50<=1.25x; reject if P(dacc>0)<0.50 or ratio>1.10; else one extension to k=4, then reject if still inconclusive",
+      "budget_usd_cap": 130
+    },
+    {
+      "id": "H7",
+      "title": "Anthropic's Sonnet 5.5 verification paragraph in the headless block raises TB 2.1 accuracy",
+      "status": "preregistered",
+      "round": "goal11-tb21-h7-20261211",
+      "build": "exp/headless-verify-2026-12-11 ced540bd6 (NYCODE_HEADLESS_VERIFY=1)",
+      "arms": {
+        "if_H6_adopted": [
+          "nycode-ponytail-off",
+          "nycode-ptoff-verify"
+        ],
+        "otherwise": [
+          "nycode",
+          "nycode-verify"
+        ]
+      },
+      "decision_rule": "same as H6; secondary: admit rate (admit.py ADMIT regex)"
     }
   ],
   "rounds": [],
