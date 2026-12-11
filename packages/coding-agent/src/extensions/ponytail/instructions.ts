@@ -73,6 +73,20 @@ When editing: fix root causes once in shared code; preserve validation at trust 
 
 Before finishing: verify non-trivial logic with a focused test or self-check, and note any residual risk or unchecked item in one line.`;
 
+/** The sentence H20 (NYCODE_HEADLESS_PONYTAIL_NO_ENDING=1, experiment toggle) removes from the headless ponytail text. */
+export const ENDING_SENTENCE =
+	"End your reply with one or two lines: what you skipped or did not check, and any risk the user must know.";
+
+/** `text` without the ending sentence (and the space or line break before it) for a top-level headless run when
+ * NYCODE_HEADLESS_PONYTAIL_NO_ENDING=1; otherwise unchanged. Applied after the mode's text is chosen. */
+export function ponytailHeadlessText(text: string, hasUI: boolean, env: NodeJS.ProcessEnv): string {
+	if (env.NYCODE_HEADLESS_PONYTAIL_NO_ENDING !== "1" || hasUI || env.NYCODE_SUBAGENT === "1") return text;
+	const at = text.indexOf(ENDING_SENTENCE);
+	if (at < 0) return text;
+	const joined = at > 0 && (text[at - 1] === " " || text[at - 1] === "\n") ? at - 1 : at;
+	return text.slice(0, joined) + text.slice(at + ENDING_SENTENCE.length);
+}
+
 /** The text injected into the system prompt for `mode`. */
 export function getPonytailInstructions(mode: unknown, skillPath = defaultSkillPath()): string {
 	const configured = normalizePersistedMode(mode) ?? DEFAULT_MODE;

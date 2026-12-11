@@ -22,9 +22,11 @@ import {
 	subagentName,
 } from "../../../src/extensions/ponytail/index.ts";
 import {
+	ENDING_SENTENCE,
 	filterSkillBodyForMode,
 	getPonytailInstructions,
 	HEADLESS_COMPACT_INSTRUCTIONS,
+	ponytailHeadlessText,
 } from "../../../src/extensions/ponytail/instructions.ts";
 
 const KEYS = [
@@ -261,5 +263,48 @@ describe("filterSkillBodyForMode frontmatter", () => {
 		const body = "---\nname: ponytail\ndescription: a---b rules\n---\n\n# Rules\nkeep---this";
 		expect(filterSkillBodyForMode(body, "full")).toBe("# Rules\nkeep---this");
 		expect(filterSkillBodyForMode("# No frontmatter\n---\ntext", "full")).toBe("# No frontmatter\n---\ntext");
+	});
+});
+
+// H20 (goal 2026-12-11 round 3): the ending sentence leaves the headless ponytail text of a top-level run only.
+describe("ponytailHeadlessText (NYCODE_HEADLESS_PONYTAIL_NO_ENDING)", () => {
+	const ON = { NYCODE_HEADLESS_PONYTAIL_NO_ENDING: "1" };
+
+	it("is the preregistered sentence", () => {
+		expect(ENDING_SENTENCE).toBe(
+			"End your reply with one or two lines: what you skipped or did not check, and any risk the user must know.",
+		);
+	});
+
+	it("leaves every mode untouched when off", () => {
+		for (const mode of ["compact", "lite", "full"]) {
+			const text = getPonytailInstructions(mode);
+			expect(ponytailHeadlessText(text, false, {})).toBe(text);
+			expect(ponytailHeadlessText(text, false, { NYCODE_HEADLESS_PONYTAIL_NO_ENDING: "0" })).toBe(text);
+		}
+	});
+
+	it("removes exactly the sentence and the space before it from lite and full when on", () => {
+		for (const mode of ["lite", "full"]) {
+			const text = getPonytailInstructions(mode);
+			expect(text).toContain(` ${ENDING_SENTENCE}`);
+			expect(ponytailHeadlessText(text, false, ON)).toBe(text.replace(` ${ENDING_SENTENCE}`, ""));
+			expect(ponytailHeadlessText(text, false, ON)).not.toContain("End your reply");
+		}
+	});
+
+	it("changes nothing in compact, which lacks the sentence", () => {
+		expect(ponytailHeadlessText(HEADLESS_COMPACT_INSTRUCTIONS, false, ON)).toBe(HEADLESS_COMPACT_INSTRUCTIONS);
+	});
+
+	it("also removes the sentence after a line break, or at the start", () => {
+		expect(ponytailHeadlessText(`a.\n${ENDING_SENTENCE}\nb`, false, ON)).toBe("a.\nb");
+		expect(ponytailHeadlessText(`${ENDING_SENTENCE} b`, false, ON)).toBe(" b");
+	});
+
+	it("keeps the sentence with a UI or in a subagent", () => {
+		const text = getPonytailInstructions("full");
+		expect(ponytailHeadlessText(text, true, ON)).toBe(text);
+		expect(ponytailHeadlessText(text, false, { ...ON, NYCODE_SUBAGENT: "1" })).toBe(text);
 	});
 });

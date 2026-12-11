@@ -6,14 +6,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
 import ext, {
+	AUTONOMY_SENTENCE,
 	dropBackgroundParam,
 	dropUnused,
 	HEADLESS_PROMPT,
+	headlessBlock,
+	headlessDropped,
 	headlessFloor,
 	headlessTools,
 	isTopLevelHeadless,
 	NO_PLAN_MODE,
 	NO_UI_QUESTION,
+	PLACEBO_SENTENCE,
 	rewriteResult,
 	splitCwd,
 	trimDocs,
@@ -210,6 +214,9 @@ function load(active: string[], env: Record<string, string | undefined> = {}) {
 		"NYCODE_HEADLESS_FLOOR",
 		"NYCODE_HEADLESS_TOOLS",
 		"NYCODE_HEADLESS_TRIM",
+		"NYCODE_HEADLESS_NO_WEBFETCH",
+		"NYCODE_HEADLESS_AUTONOMY",
+		"NYCODE_HEADLESS_PLACEBO",
 		"NYCODE_SUBAGENT_DEPTH",
 		"NYCODE_CODING_AGENT_DIR",
 		"CLAUDE_CODE_DISABLE_TERMINAL_TITLE",
@@ -670,4 +677,95 @@ test("handler: sem UI (topo ou subagente) tira run_in_background; com UI ou fork
 	assert.equal(has(run({ NYCODE_SUBAGENT_DEPTH: "1" }, { hasUI: false, ...AN }, req())), false);
 	assert.equal(has(run({}, { hasUI: true, ...AN }, req())), true);
 	assert.equal(has(run({ NYCODE_FORK_SNAPSHOT: "1" }, { hasUI: false, ...AN }, req())), true);
+});
+
+// Experiment toggles of goal 2026-12-11 round 3 (H16, H17, placebo): off unless the variable is "1".
+const ON = (name: string) => ({ [name]: "1" });
+
+test("H16: headlessDropped tira web_fetch só com NYCODE_HEADLESS_NO_WEBFETCH=1", () => {
+	const active = ["read", "web_fetch", "subagent", "memory"];
+	assert.deepEqual(headlessDropped(active, {}), ["read", "web_fetch"]);
+	assert.deepEqual(headlessDropped(active, { NYCODE_HEADLESS_NO_WEBFETCH: "0" }), ["read", "web_fetch"]);
+	assert.deepEqual(headlessDropped(active, ON("NYCODE_HEADLESS_NO_WEBFETCH")), ["read"]);
+	assert.deepEqual(dropUnused(active), ["read", "web_fetch"]);
+});
+
+test("H16: session_start tira web_fetch no topo sem UI; subagente depth 1, UI e desligado mantêm", () => {
+	const active = ["read", "web_fetch", "subagent"];
+	const top = load(active, ON("NYCODE_HEADLESS_NO_WEBFETCH"));
+	try {
+		must(top.handlers.session_start, "session_start")({}, { hasUI: false });
+		assert.deepEqual(top.sets, [["read"]]);
+	} finally {
+		top.restore();
+	}
+	const child = load(active, { ...ON("NYCODE_HEADLESS_NO_WEBFETCH"), NYCODE_SUBAGENT_DEPTH: "1" });
+	try {
+		must(child.handlers.session_start, "session_start")({}, { hasUI: false });
+		assert.deepEqual(child.sets, []);
+	} finally {
+		child.restore();
+	}
+	const ui = load(active, ON("NYCODE_HEADLESS_NO_WEBFETCH"));
+	try {
+		must(ui.handlers.session_start, "session_start")({}, { hasUI: true });
+		assert.deepEqual(ui.sets, []);
+	} finally {
+		ui.restore();
+	}
+	const off = load(active);
+	try {
+		must(off.handlers.session_start, "session_start")({}, { hasUI: false });
+		assert.deepEqual(off.sets, [["read", "web_fetch"]]);
+	} finally {
+		off.restore();
+	}
+});
+
+test("H17 e placebo: a frase fica sozinha na última linha; desligado o bloco não muda", () => {
+	assert.equal(headlessBlock({}), HEADLESS_PROMPT);
+	assert.equal(headlessBlock({ NYCODE_HEADLESS_AUTONOMY: "0", NYCODE_HEADLESS_PLACEBO: "true" }), HEADLESS_PROMPT);
+	const h17 = headlessBlock(ON("NYCODE_HEADLESS_AUTONOMY"));
+	assert.equal(h17, HEADLESS_PROMPT.replace("\n</headless>", `\n${AUTONOMY_SENTENCE}\n</headless>`));
+	assert.ok(h17.endsWith(`\n${AUTONOMY_SENTENCE}\n</headless>`));
+	assert.equal(
+		AUTONOMY_SENTENCE,
+		"Nobody will run anything after you: when a check needs a missing tool or package, install it and run the check yourself instead of asking the user to run it.",
+	);
+	const placebo = headlessBlock(ON("NYCODE_HEADLESS_PLACEBO"));
+	assert.ok(placebo.endsWith(`\n${PLACEBO_SENTENCE}\n</headless>`));
+	assert.ok(!placebo.includes(AUTONOMY_SENTENCE));
+});
+
+test("placebo: 157 caracteres e 30 palavras, como a frase do H17", () => {
+	const words = (t: string) => t.split(/\s+/).length;
+	assert.equal(PLACEBO_SENTENCE.length, 157);
+	assert.equal(AUTONOMY_SENTENCE.length, PLACEBO_SENTENCE.length);
+	assert.equal(words(PLACEBO_SENTENCE), 30);
+	assert.equal(words(AUTONOMY_SENTENCE), words(PLACEBO_SENTENCE));
+});
+
+test("H17 com placebo: nenhuma frase entra e uma linha de debug sai", () => {
+	const lines: string[] = [];
+	const both = headlessBlock({ NYCODE_HEADLESS_AUTONOMY: "1", NYCODE_HEADLESS_PLACEBO: "1" }, (m) => lines.push(m));
+	assert.equal(both, HEADLESS_PROMPT);
+	assert.equal(lines.length, 1);
+	assert.match(lines[0] ?? "", /both set/);
+});
+
+test("H17: before_agent_start injeta a frase sem UI; com UI e subagente-com-UI nada muda", () => {
+	const on = load([], ON("NYCODE_HEADLESS_AUTONOMY"));
+	try {
+		const out = must(on.handlers.before_agent_start, "before_agent_start")(
+			{ systemPrompt: "base" },
+			{ hasUI: false },
+		) as { systemPrompt: string };
+		assert.ok(out.systemPrompt.endsWith(`\n${AUTONOMY_SENTENCE}\n</headless>`));
+		assert.equal(
+			must(on.handlers.before_agent_start, "before_agent_start")({ systemPrompt: "base" }, { hasUI: true }),
+			undefined,
+		);
+	} finally {
+		on.restore();
+	}
 });

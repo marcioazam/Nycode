@@ -19,6 +19,7 @@ const KEYS = [
 	"PONYTAIL_SUBAGENT_MATCHER",
 	"PONYTAIL_HIDE_STATUS",
 	"NYCODE_SUBAGENT",
+	"NYCODE_HEADLESS_PONYTAIL_NO_ENDING",
 ];
 const saved = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
 let root: string;
@@ -303,6 +304,28 @@ describe("embedded ponytail extension", () => {
 		});
 		await fromBranch.run("session_start");
 		expect(await fromBranch.prompt()).toContain("level: lite");
+	});
+});
+
+describe("NYCODE_HEADLESS_PONYTAIL_NO_ENDING through before_agent_start", () => {
+	const ENDING = "End your reply with one or two lines";
+
+	it("drops the sentence only in a top-level headless run", async () => {
+		const headless = await fake([], { hasUI: false });
+		await headless.run("session_start");
+		expect(await headless.prompt()).toContain(ENDING);
+		process.env.NYCODE_HEADLESS_PONYTAIL_NO_ENDING = "1";
+		expect(await headless.prompt()).not.toContain(ENDING);
+		expect(await headless.prompt()).toContain("level: full");
+
+		const interactive = await fake([], { hasUI: true });
+		await interactive.run("session_start");
+		expect(await interactive.prompt()).toContain(ENDING);
+
+		process.env.NYCODE_SUBAGENT = "1";
+		const child = await fake([], { hasUI: false });
+		await child.run("session_start");
+		expect(await child.prompt()).toContain(ENDING);
 	});
 });
 

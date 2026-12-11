@@ -65,8 +65,32 @@ const stderrDebug: Debug = (message) => {
 };
 const HEADLESS_PROMPT_BODY = `Nobody can reply in this run. First decide whether the request is clear. If it contradicts itself or the code, or leaves open a choice that changes the result (which behavior to keep, which data to delete, which format), change no file and end with your questions. Otherwise never ask for permission or confirmation to start: a request for a plan is fulfilled by stating the plan and implementing it in this same turn.
 Before the final reply, check the result against the request line by line: run one assertion for each rule and example it states, and for each list of accepted forms one input just outside the list, which must be rejected.`;
+// Experiment toggles (goal 2026-12-11 round 3, experiment branch only): each is off unless its variable is "1".
+export const AUTONOMY_SENTENCE =
+	"Nobody will run anything after you: when a check needs a missing tool or package, install it and run the check yourself instead of asking the user to run it.";
+export const PLACEBO_SENTENCE =
+	"Give any new file a clear, descriptive name and keep related changes close together, so that the final state of the work is easy to read and to review later.";
+
+/** The `<headless>` body for `env`: H17 or its placebo adds one last line; both set fails closed (neither). */
+export function headlessBody(env: NodeJS.ProcessEnv, debug: Debug = stderrDebug): string {
+	const autonomy = env.NYCODE_HEADLESS_AUTONOMY === "1";
+	const placebo = env.NYCODE_HEADLESS_PLACEBO === "1";
+	if (autonomy && placebo) {
+		debug("NYCODE_HEADLESS_AUTONOMY and NYCODE_HEADLESS_PLACEBO are both set; neither sentence added");
+		return HEADLESS_PROMPT_BODY;
+	}
+	if (autonomy) return `${HEADLESS_PROMPT_BODY}\n${AUTONOMY_SENTENCE}`;
+	if (placebo) return `${HEADLESS_PROMPT_BODY}\n${PLACEBO_SENTENCE}`;
+	return HEADLESS_PROMPT_BODY;
+}
+
+/** The whole `<headless>` block for `env`. */
+export function headlessBlock(env: NodeJS.ProcessEnv, debug: Debug = stderrDebug): string {
+	return `<headless>\n${headlessBody(env, debug)}\n</headless>`;
+}
+
 /** Bloco só em modo não interativo; fontes e medição em docs/specs/0002-headless-lean.md. */
-export const HEADLESS_PROMPT = `<headless>\n${HEADLESS_PROMPT_BODY}\n</headless>`;
+export const HEADLESS_PROMPT = headlessBlock({});
 
 /** Tira `<cwd>` do bloco de sistema em cache e o põe num bloco final sem marcador; devolve o payload só se mudou. */
 export function splitCwd(payload: unknown, debug: Debug = stderrDebug): unknown {
@@ -199,6 +223,12 @@ export function dropUnused(active: string[]): string[] {
 	return active.filter((t) => !UNUSED_HEADLESS.test(t));
 }
 
+/** `dropUnused`, plus `web_fetch` when NYCODE_HEADLESS_NO_WEBFETCH=1 (H16, experiment toggle). Top-level scope is the caller's. */
+export function headlessDropped(active: string[], env: NodeJS.ProcessEnv): string[] {
+	const kept = dropUnused(active);
+	return env.NYCODE_HEADLESS_NO_WEBFETCH === "1" ? kept.filter((t) => t !== "web_fetch") : kept;
+}
+
 /** Texto que substitui o resultado sem saída de `plan_mode_complete` ou `question`; undefined mantém o original. */
 export function rewriteResult(toolName: string, content: unknown): string | undefined {
 	if (!Array.isArray(content)) return undefined;
@@ -243,8 +273,8 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 			event.systemPromptOptions.skills = [];
 		}
 		if (event.systemPrompt.includes("<headless>")) return undefined;
-		if (addPromptSection(event, "headless", HEADLESS_PROMPT_BODY)) return undefined;
-		return { systemPrompt: `${event.systemPrompt}\n\n${HEADLESS_PROMPT}` };
+		if (addPromptSection(event, "headless", headlessBody(process.env))) return undefined;
+		return { systemPrompt: `${event.systemPrompt}\n\n${headlessBlock(process.env)}` };
 	});
 	nycode.on("session_start", (_event, ctx) => {
 		if (ctx.hasUI) return;
@@ -255,7 +285,7 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		const kept = headlessTools(active, process.argv);
 		// subagente (depth >= 1) também roda sem UI e precisa de memory/lsp_*: fica fora do corte
 		const keepAll = tools === "all" || !isTopLevelHeadless(false, process.env.NYCODE_SUBAGENT_DEPTH);
-		const dropped = keepAll ? kept : dropUnused(kept);
+		const dropped = keepAll ? kept : headlessDropped(kept, process.env);
 		const next = keepAll || !trim ? dropped : trimTools(dropped);
 		if (next.length !== active.length) nycode.setActiveTools(next);
 	});

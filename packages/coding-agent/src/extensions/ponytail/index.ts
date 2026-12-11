@@ -23,7 +23,7 @@ import {
 	RUNTIME_MODES,
 	writeDefaultMode,
 } from "./config.ts";
-import { getPonytailInstructions } from "./instructions.ts";
+import { getPonytailInstructions, ponytailHeadlessText } from "./instructions.ts";
 
 const ALIASES = ["review", "audit", "gain", "debt", "help"] as const;
 const STATUS_KEY = "ponytail";
@@ -294,13 +294,13 @@ export default function ponytailExtension(nycode: ExtensionAPI): void {
 		syncStatus(ctx);
 	});
 
-	nycode.on("before_agent_start", async (event) => {
+	nycode.on("before_agent_start", async (event, ctx) => {
 		const sections = event.systemPromptOptions.sections;
 		if (currentMode === "off") {
 			delete sections.ponytail; // a section of an earlier turn must not linger
 			return undefined;
 		}
-		sections.ponytail = getPonytailInstructions(currentMode);
+		sections.ponytail = ponytailHeadlessText(getPonytailInstructions(currentMode), ctx.hasUI, process.env);
 		return undefined;
 	});
 }
