@@ -384,3 +384,11 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   de copiar. O que a extensão precisa da TUI vira gancho público K10 (`packages/tui/src/alt-screen/public-hooks.ts`)
   com teste. Evidência: `git show 6df0983fc -- packages/tui/src/alt-screen/tui-alt-screen.ts`
   (`const openUrl = options.openUrl`); `packages/coding-agent/test/extensions/code-blocks/click.test.ts`.
+- 2026-12-11 extensões: no RPC e no ACP, `ctx.hasUI` é verdadeiro (o contexto de UI não é o `noOpUIContext`), mas
+  `ui.custom()` devolve `undefined` sem desenhar nada. Extensão que mostra componente próprio precisa também de
+  `ctx.mode === "tui"` (`docs/rpc-extension-ui.md`). A `sheet-dialogs` (folha) olhava só `hasUI` e trocava o
+  `confirm` por um cartão `custom()`, cujo resultado `undefined` vira `false`: toda confirmação de permissão em RPC
+  era negada sem `extension_ui_request`, e no ACP (`bindExtensions` com mode `"print"` e `acpUiContext`, que espalha
+  o `noOpUIContext`) o cliente nunca era consultado. Evidência: `test/e2e/tools/permissions-rpc.e2e.test.ts` (T67,
+  vermelho antes do fix) e `test/extensions/sheet-dialogs/index.test.ts`; o caso ACP pelo código
+  (`src/modes/acp/acp-mode.ts`, `acp-permissions.ts`, `sheet-dialogs/confirm.ts`).

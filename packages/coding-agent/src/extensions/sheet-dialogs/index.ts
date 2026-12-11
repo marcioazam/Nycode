@@ -9,7 +9,9 @@ export default function (nycode: ExtensionAPI): void {
 	if (process.env.NYCODE_FOLHA === "0") return;
 	registerPainel(nycode);
 	nycode.on("session_start", (_event, ctx) => {
-		if (!ctx.hasUI) return;
+		// The sheets are custom() components, which need a terminal: in RPC custom() returns undefined
+		// (docs/rpc-extension-ui.md), so every confirm answered false and info notices vanished without a request.
+		if (!ctx.hasUI || ctx.mode !== "tui") return;
 		installConfirm(ctx.ui);
 		installNotify(ctx.ui, homedir());
 	});
