@@ -646,6 +646,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-12-11 permissões: "esta UI sabe selecionar?" é `ctx.ui.select !== noOpUIContext.select`, não o `ctx.mode`. Um
   host com UI parcial espalha o `noOpUIContext` (`core/extensions/runner/no-op-ui.ts`) e sobrescreve o que tem: o ACP
   sobrescreve só o `confirm`, que vira `session/request_permission`. Um embutidor do SDK liga uma UI com `select`
-  próprio também em modo `print`; tratar `print` como ACP tirou dele as opções "nesta sessão" e "sempre".
+  próprio também em modo `print`; tratar `print` como ACP tirou dele as opções "nesta sessão" e "sempre". A
+  comparação só vale porque o `UIPromptTracker` (`runner.setUIContext` embrulha toda UI ligada) mantém o `select`
+  no-op como está; um teste que passe a UI sem o wrap não vê isso (o E2E do ACP viu).
   Evidência: `test/suite/agent-session-permission-session-approval.test.ts` (3 vermelhos no `./test.sh` do gate
-  final) e `test/core/permissions/gate.test.ts` ("an SDK embedder").
+  final), `test/core/permissions/gate.test.ts` ("an SDK embedder" e o caso do ACP com o wrap) e
+  `test/e2e/modes/acp.e2e.test.ts` ("a write in default mode asks the client").

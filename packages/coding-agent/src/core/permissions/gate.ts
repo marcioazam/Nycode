@@ -172,8 +172,9 @@ async function promptAllow(
 	always: SavedRuleOffer | undefined,
 ): Promise<boolean> {
 	// Extension UI contexts built outside the interactive mode (tests, embedders) may only implement `confirm`. A host
-	// with a partial UI spreads the no-UI context, whose `select` cannot answer: ACP's overrides only `confirm`, which it
-	// forwards to the client (modes/acp/acp-permissions.ts). Not the mode: an SDK embedder binds a real select in print.
+	// with a partial UI spreads the no-UI context, whose `select` cannot answer and which the runner's UIPromptTracker keeps
+	// as it is: ACP's overrides only `confirm`, which it forwards to the client (modes/acp/acp-permissions.ts). Not the
+	// mode: an SDK embedder binds a real select in print.
 	if (always === undefined || ctx.ui.select === undefined || ctx.ui.select === noOpUIContext.select)
 		return ctx.ui.confirm(`Allow ${toolName}?`, reason);
 	const options = always.session ? [ALLOW_ONCE, ALLOW_SESSION, ALLOW_ALWAYS, DENY] : [ALLOW_ONCE, ALLOW_ALWAYS, DENY];
