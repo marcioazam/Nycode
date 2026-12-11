@@ -99,6 +99,7 @@
 - `crossSession.enabled: true` in the settings registers `list_agents` and `send_message` again; the extension read the settings while extensions load, when they are not readable yet, so it served the session socket but never registered the tools
 - `/cd` in print, JSON and RPC mode refuses with a reason and leaves the session alone; before, it reopened the session in the old working directory and announced the new one, so the tools kept running in the old directory
 - The fullscreen sticky prompt floats the newest prompt above the window; it read the prompts from the session at `message_end`, before the session stores the new message, so it showed nothing for a session's first prompt and an older prompt after that
+- `--managed-only` runs; it aborted with `Unknown option: --managed-only` because the CLI handed it to `context-file-imports` as an extension flag the extension never registered. The flag is now listed under "Extension CLI Flags" in `--help`
 - `--include-hook-events` emits `hook_started` and `hook_response` (event, matcher, duration and outcome: `success`, `blocked`, `timeout` or `error`) for every hook a configuration declares; nothing ever published them. Nycode's built-in `internal` hooks are not reported
 
 ### Removed

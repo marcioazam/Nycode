@@ -480,6 +480,11 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   mudando esse objeto no `visible`. `TuiAltScreen.showOverlay` copiava as opções sem `maxHeight` (#539), e o overlay
   ficava com uma coluna no canto. Não copie opções de overlay. Evidência: H14 e
   `tui-alt-screen-rendering-and-indicator.test.ts` ("reads an overlay's options on every frame").
+- 2026-12-11 CLI: uma flag que o `args.ts` conhece mas o `startup-flags.ts` repassa em `parsed.unknownFlags` precisa
+  de um `registerFlag` numa extensão. O `applyExtensionFlagValues` (`agent-session/agent-session-services.ts`) faz
+  de toda entrada sem registro um erro "Unknown option", e o `getFlag` só responde a flag que a própria extensão
+  registrou (`extensions/loading/extension-api.ts`). O `--managed-only` nunca foi registrado (#465) e abortava todo
+  run. Evidência: `cli-switches.test.ts` (BUG-N) e `test/e2e/flags/instructions.e2e.test.ts` (G3-3).
 - 2026-12-11 hooks: o hub headless (`src/modes/json-event.ts`) só entrega o que alguém publica; o
   `emitHookLifecycleEvent` não tinha chamador e o `--include-hook-events` nunca imprimiu nada. Publica agora o
   `dispatchHook` (`extensions/claude-hooks/index.ts`), caminho de toda execução de hook, menos os `internal` do core.

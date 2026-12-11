@@ -349,6 +349,12 @@ export default function contextFileImportsExtension(nycode: ExtensionAPI) {
 	// no path-based permission system, so there is no access grant to mirror.
 	// Optional-called so the extension still wires under stub hosts without flags.
 	nycode.registerFlag?.(ADD_DIR_FLAG, ADD_DIR_FLAG_OPTIONS);
+	// The CLI parses --managed-only and hands it on as this extension's flag (cli/startup/startup-flags.ts): getFlag
+	// answers only a flag the asking extension registered, and an unregistered one aborts startup as an unknown option.
+	nycode.registerFlag?.("managed-only", {
+		description: "Load only managed instruction files (ignore project/user CLAUDE.md and AGENTS.md)",
+		type: "boolean",
+	});
 	setAddDirReader(() => {
 		// A replaced session's Nycode throws on every call; the next instance registers its own.
 		try {
