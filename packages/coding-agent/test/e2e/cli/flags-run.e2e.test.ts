@@ -1,11 +1,21 @@
 // Run-shaping flags of `nycode --help` (docs/cli.md): version/help, models, prompts, limits, structured output and
 // output files. Each group has a working case and a refused one (invalid flag, invalid value, forbidden combination).
-import { readFileSync, symlinkSync } from "node:fs";
+import { existsSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { jsonLines, runCli } from "../support/cli.ts";
-import { type FakeLlm, lastUserText, reply, startFakeLlm, systemText, toolCall } from "../support/fake-llm.ts";
+import {
+	type FakeLlm,
+	lastUserText,
+	type RecordedRequest,
+	reply,
+	startFakeLlm,
+	systemText,
+	toolCall,
+	toolNames,
+} from "../support/fake-llm.ts";
 import { createSandbox, type Sandbox } from "../support/sandbox.ts";
+import { runTools } from "../tools/helpers.ts";
 
 let llm: FakeLlm;
 let box: Sandbox;
@@ -333,5 +343,70 @@ describe("forbidden flag combinations", () => {
 		expect(run.code).toBe(1);
 		expect(run.stderr).toContain(message);
 		expect(llm.requests).toHaveLength(0);
+	});
+});
+
+// --restricted: bypass locked off, project trust off, execution and network tools removed.
+describe("--restricted", () => {
+	const EXECUTION_AND_NETWORK = [
+		"bash",
+		"powershell",
+		"run",
+		"task_stop",
+		"monitor",
+		"codemode",
+		"web_fetch",
+		"web_search",
+	];
+	const write = (path: string) => toolCall("write", { path, content: "x\n" });
+
+	test("I1-5 the first request has no execution or network tool, and a bash call is refused without running", async () => {
+		const restricted = await runTools(box, llm, [toolCall("bash", { command: "touch ran.txt" })], ["--restricted"]);
+		const offered = toolNames(restricted.turns[0] as NonNullable<(typeof restricted.turns)[0]>);
+		expect(offered).toEqual(expect.arrayContaining(["read", "write", "edit"]));
+		expect(offered.filter((name) => EXECUTION_AND_NETWORK.includes(name))).toEqual([]);
+		expect(restricted.results.join("\n")).toContain("Tool bash not found");
+		expect(existsSync(join(box.work, "ran.txt"))).toBe(false);
+
+		// Contrast: the same call without the flag runs (a bash call needs an allow rule, none exists without a UI).
+		box.setSettings({ permissions: { allow: ["Bash"] } });
+		const plain = await runTools(box, llm, [toolCall("bash", { command: "touch ran.txt" })]);
+		expect(toolNames(plain.turns[0] as NonNullable<(typeof plain.turns)[0]>)).toContain("bash");
+		expect(existsSync(join(box.work, "ran.txt"))).toBe(true);
+	});
+
+	test("I1-5 neither NYCODE_BYPASS_PERMISSIONS=1 nor permissions.bypass releases a write under --restricted", async () => {
+		const env = { NYCODE_BYPASS_PERMISSIONS: "1" };
+		llm.script(write("env-on.txt"), reply("done"));
+		const open = await runCli(box, ["-p", "go"], { env });
+		expect(open.code, open.stderr).toBe(0);
+		expect(existsSync(join(box.work, "env-on.txt"))).toBe(true); // contrast: the env alone bypasses
+
+		for (const [name, settings, extra] of [
+			["env", {}, env],
+			["settings", { permissions: { bypass: true } }, {}],
+		] as const) {
+			box.setSettings(settings);
+			const locked = await runTools(box, llm, [write(`${name}.txt`)], ["--restricted"], extra);
+			expect(locked.results[0], name).toContain("Confirmação necessária");
+			expect(existsSync(join(box.work, `${name}.txt`)), name).toBe(false);
+		}
+	});
+
+	test("I1-5 project resources stay out even with --approve: its allow rule and its skill", async () => {
+		box.write(".nycode/settings.json", JSON.stringify({ permissions: { allow: ["Write"] } }));
+		box.write(".nycode/skills/projskill/SKILL.md", "---\nname: projskill\ndescription: d\n---\nPROJ-SKILL-BODY\n");
+		const trusted = await runTools(box, llm, [write("trusted.txt")], ["--approve"]);
+		expect(trusted.results[0]).toContain("Successfully wrote to trusted.txt");
+		llm.script(reply("ok"));
+		await runCli(box, ["--approve", "-p", "/skill:projskill go"]);
+		expect(lastUserText(llm.turns().at(-1) as RecordedRequest)).toContain("PROJ-SKILL-BODY");
+
+		const locked = await runTools(box, llm, [write("locked.txt")], ["--restricted", "--approve"]);
+		expect(locked.results[0]).toContain("Confirmação necessária");
+		expect(existsSync(join(box.work, "locked.txt"))).toBe(false);
+		llm.script(reply("ok"));
+		await runCli(box, ["--restricted", "--approve", "-p", "/skill:projskill go"]);
+		expect(lastUserText(llm.turns().at(-1) as RecordedRequest)).not.toContain("PROJ-SKILL-BODY");
 	});
 });

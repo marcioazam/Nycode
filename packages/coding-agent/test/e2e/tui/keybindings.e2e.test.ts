@@ -71,7 +71,8 @@ describe("default shortcuts on screen", () => {
 
 	test("Ctrl+Shift+. cycles to the next model and the footer follows", async () => {
 		const tui = await rig.start();
-		expect(tui.pane()).toContain("Fake m1");
+		// The footer is drawn after the editor: wait for it before the key, which must find the model list loaded.
+		await tui.waitFor("the model in the footer", (s) => /^Fake m1 /m.test(s));
 		tui.type("\x1b[46;6u"); // ctrl+shift+.
 		await tui.waitFor(
 			"the next model in the footer",

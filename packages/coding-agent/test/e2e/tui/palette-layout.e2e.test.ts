@@ -52,7 +52,8 @@ describe("command palette", () => {
 describe("footer and layout", () => {
 	test("the footer names the model fake/m1 and the provider receives that model", async () => {
 		const tui = await rig.start();
-		expect(tui.pane()).toMatch(/^Fake m1 \(medium\)/m);
+		// The footer is drawn a frame or more after the editor, so a snapshot taken at `ready` can miss it.
+		await tui.waitFor("the model in the footer", (s) => /^Fake m1 \(medium\)/m.test(s));
 		rig.llm.script(reply("FOOTER-REPLY"));
 		await submit(tui, "which model");
 		await tui.waitFor("the reply", (s) => s.includes("FOOTER-REPLY") && idle(s));

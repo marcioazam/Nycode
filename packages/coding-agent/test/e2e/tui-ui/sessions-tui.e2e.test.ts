@@ -82,11 +82,13 @@ describe("/tree", () => {
 		const tui = await rig.start();
 		await openTreeOnFirstAnswer(tui);
 		tui.keys("Escape");
-		await tui.waitFor("the dialog gone", (s) => !s.includes("Summarize branch?"));
-		if (tui.pane().includes("Session Tree")) {
-			tui.keys("Escape");
-			await tui.waitFor("the tree closed", (s) => !s.includes("Session Tree") && settled(s));
-		}
+		// session-selectors.ts: Esc at the summary dialog shows the tree again with the same entry selected.
+		await tui.waitFor(
+			"the tree again, on the same entry",
+			(s) => !s.includes("Summarize branch?") && /^› • assistant: ANS-ONE/m.test(s),
+		);
+		tui.keys("Escape");
+		await tui.waitFor("the tree closed", (s) => !s.includes("Session Tree") && settled(s));
 		expect(tui.pane()).not.toContain("Navigated to selected point");
 		await submit(tui, "after cancel");
 		await tui.waitFor("the next answer", (s) => s.includes("ANS-AFTER"));
@@ -130,10 +132,10 @@ describe("/resume", () => {
 		tui.type("zzzzqq");
 		const none = await tui.waitFor("the empty result", (s) => s.includes("No sessions in current folder"));
 		expect(fits(none, 48)).toBe(true);
+		// session-list.ts: Esc closes the picker at once, also with a filter typed.
 		tui.keys("Escape");
-		await tui.waitFor("the filter cleared or the picker closed", (s) => !s.includes("zzzzqq"));
-		if (tui.pane().includes("tab scope")) tui.keys("Escape");
 		const closed = await tui.waitFor("the picker closed", (s) => !s.includes("tab scope") && settled(s));
+		expect(closed).not.toContain("zzzzqq");
 		expect(closed).not.toContain("PRIOR-ANSWER");
 	});
 });

@@ -504,7 +504,9 @@ describe("bash and abort_bash", () => {
 
 		const missing = await client.request({ type: "bash" });
 		expect(missing).toMatchObject({ command: "bash", success: false });
-		expect(String(missing.error)).not.toBe("");
+		// No input validation: the gate throws on the missing command and fails closed with its own prefix (the tail is the
+		// engine's TypeError text, so only the prefix is pinned).
+		expect(String(missing.error)).toMatch(/^The permission engine failed, call denied: /);
 	});
 });
 

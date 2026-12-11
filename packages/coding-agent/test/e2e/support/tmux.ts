@@ -30,6 +30,8 @@ export interface Tui {
 	/** Newest tmux paste buffer (what OSC 52 copied), undefined when there is none. */
 	buffer(): string | undefined;
 	resize(cols: number, rows: number): void;
+	/** Whether the app is on the terminal's alternate screen (tmux `#{alternate_on}`): fullscreen yes, regular no. */
+	alternateScreen(): boolean;
 	/** The app's exit status once it has exited, undefined while it runs. */
 	exitStatus(): number | undefined;
 	close(): void;
@@ -115,6 +117,7 @@ export function startTui(sandbox: Sandbox, options: TuiOptions = {}): Tui {
 			return shown.status === 0 ? shown.stdout : undefined;
 		},
 		resize: (c, r) => void run(["resize-window", "-t", "main", "-x", String(c), "-y", String(r)]),
+		alternateScreen: () => run(["display-message", "-p", "-t", "main", "#{alternate_on}"]).stdout.trim() === "1",
 		exitStatus: () => {
 			const [dead, status] = run(["display-message", "-p", "-t", "main", "#{pane_dead} #{pane_dead_status}"])
 				.stdout.trim()

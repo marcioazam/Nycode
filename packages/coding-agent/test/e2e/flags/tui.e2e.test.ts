@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { runCli } from "../support/cli.ts";
 import { reply } from "../support/fake-llm.ts";
-import { ready, squash, useRig } from "../tui/helpers.ts";
+import { idle, ready, squash, useRig } from "../tui/helpers.ts";
 
 const BUILTIN_DARK = join(import.meta.dirname, "../../../src/modes/interactive/theme/dark.json");
 /** `#ff0099` as a truecolor foreground SGR parameter list. */
@@ -104,5 +104,51 @@ describe("--verbose", () => {
 		const run = await runCli(rig.box, ["--verbose", "-p", "hi"]);
 		expect(run.code, run.stderr).toBe(0);
 		expect(run.stdout.trim()).toBe("VERBOSE-ANSWER");
+	});
+});
+
+describe("--tui-mode", () => {
+	const rig = useRig();
+	/** A reply long enough to scroll past the top of a 12-row terminal. */
+	const LONG = Array.from({ length: 40 }, (_, i) => `SCROLL-LINE-${String(i + 1).padStart(2, "0")}`).join("\n\n");
+
+	async function runLong(args: string[]) {
+		const tui = await rig.start({ args, rows: 12 });
+		rig.llm.script(reply(LONG));
+		tui.type("print the long answer");
+		tui.keys("Enter");
+		await rig.llm.waitForRequests(1); // the run is under way, so an idle composer afterwards means it settled
+		await tui.waitFor("the run to settle", idle, 30_000);
+		return tui;
+	}
+
+	test("I1-4 the default is fullscreen on the alternate screen; the transcript has no terminal scrollback", async () => {
+		const tui = await runLong([]);
+		expect(tui.alternateScreen()).toBe(true);
+		expect(tui.pane({ history: 500 })).not.toContain("SCROLL-LINE-01");
+	});
+
+	test("I1-4 --tui-mode regular stays off the alternate screen and the transcript scrolls into the terminal history", async () => {
+		const tui = await runLong(["--tui-mode", "regular"]);
+		expect(tui.alternateScreen()).toBe(false);
+		await tui.waitFor("the whole answer in the scrollback", () =>
+			tui.pane({ history: 500 }).includes("SCROLL-LINE-40"),
+		);
+		expect(tui.pane()).not.toContain("SCROLL-LINE-01"); // scrolled off the 12 visible rows...
+		expect(tui.pane({ history: 500 })).toContain("SCROLL-LINE-01"); // ...but kept in the scrollback
+	});
+
+	test("I1-4 --tui-mode fullscreen is the same as the default, and the tuiMode setting picks regular without the flag", async () => {
+		const explicit = await runLong(["--tui-mode", "fullscreen"]);
+		expect(explicit.alternateScreen()).toBe(true);
+		explicit.close();
+
+		rig.box.setSettings({ tuiMode: "regular" });
+		const saved = await rig.start({ rows: 12 });
+		expect(saved.alternateScreen()).toBe(false);
+		saved.close();
+		// The flag beats the saved setting.
+		const flagged = await rig.start({ args: ["--tui-mode", "fullscreen"], rows: 12 });
+		expect(flagged.alternateScreen()).toBe(true);
 	});
 });

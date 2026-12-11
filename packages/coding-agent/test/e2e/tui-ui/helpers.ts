@@ -4,7 +4,7 @@ import { afterEach, beforeEach } from "vitest";
 import { type FakeLlm, startFakeLlm } from "../support/fake-llm.ts";
 import { createSandbox, type Sandbox, type SandboxOptions } from "../support/sandbox.ts";
 import { startTui, type Tui, type TuiOptions } from "../support/tmux.ts";
-import { ready, squash } from "../tui/helpers.ts";
+import { idle, ready, squash } from "../tui/helpers.ts";
 
 export { exited, idle, ready, squash, submit } from "../tui/helpers.ts";
 
@@ -63,7 +63,7 @@ export async function command(tui: Tui, text: string): Promise<void> {
 export const fits = (screen: string, cols: number): boolean => screen.split("\n").every((l) => [...l].length <= cols);
 
 /** The editor frame is back and no run is active. */
-export const settled = (screen: string): boolean => ready(screen) && !screen.includes("esc interrompe");
+export const settled = (screen: string): boolean => ready(screen) && idle(screen);
 
 export interface OpenRig extends UiRig {
 	/** Stops the app, removes the sandbox and closes the fake provider. */

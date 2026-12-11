@@ -8,8 +8,13 @@ import { startTui, type Tui, type TuiOptions } from "../support/tmux.ts";
  * line's context gauge, which is on screen a frame before the editor at startup. */
 export const ready = (screen: string): boolean => /╰─{10}/.test(screen);
 
-/** The editor border shows "esc interrompe" for as long as a run is active. */
-export const idle = (screen: string): boolean => !screen.includes("esc interrompe");
+/** No run is active: no status sits in the composer's top border. A status (working, retry, compaction, branch summary)
+ * follows the border's corner, `╭─ ⠙ escrevendo · 0s · esc interrompe ─╮`, while the idle border runs dashes from the corner
+ * on (a session name label needs 12 of them before it). At narrow widths the border cuts the status short and its
+ * "esc interrompe" tail is gone (48 columns with a session name: `╭─ ⠙ escrevendo · 0s · ↓ ─ E2E Session Title ──╮`), so
+ * the tail alone is no probe. */
+export const idle = (screen: string): boolean =>
+	!screen.includes("esc interrompe") && !/^╭─ \S[^\n]*\n│ ❯/m.test(screen);
 
 /** Screen text with every run of whitespace (wrapping included) collapsed to one space. */
 export const squash = (screen: string): string => screen.replace(/\s+/g, " ");

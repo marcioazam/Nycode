@@ -1,8 +1,10 @@
 // lsp and dap: fake servers (a language server in lsp.json, a debug adapter in dap.json) driven through the real tools.
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { runCli } from "../support/cli.ts";
 import { type FakeLlm, reply, startFakeLlm, toolCall, toolNames, toolResults } from "../support/fake-llm.ts";
 import { createSandbox, type Sandbox } from "../support/sandbox.ts";
+import { runTools } from "../tools/helpers.ts";
 import { fixturePath, NODE_BIN } from "./fixtures/helpers.ts";
 
 let llm: FakeLlm;
@@ -88,6 +90,123 @@ describe("lsp", () => {
 		expect(run.code, run.stderr).toBe(0);
 		const [first] = llm.turns();
 		expect(first && toolNames(first).filter((name) => name.startsWith("lsp_"))).toEqual([]);
+	});
+});
+
+describe("lsp navigation and refactoring tools", () => {
+	const LSP_TOOLS = [
+		"lsp_definition",
+		"lsp_references",
+		"lsp_symbols",
+		"lsp_diagnostics",
+		"lsp_rename",
+		"lsp_code_action",
+		"lsp_call_hierarchy",
+	].join(",");
+	const SOURCE = "targetFn(1)\ncallerFn(targetFn)\n";
+
+	// lsp_rename, lsp_code_action and lsp_call_hierarchy exist only with experimental.lspV2.
+	beforeEach(() => {
+		box.setSettings({ experimental: { lspV2: true } });
+		declareLsp();
+		box.write("doc.e2e", SOURCE);
+	});
+
+	const call = (steps: ReturnType<typeof toolCall>[]) => runTools(box, llm, steps, ["--tools", LSP_TOOLS]);
+
+	test("I3-1 lsp_definition, lsp_references and lsp_symbols return the server's answers", async () => {
+		const { results } = await call([
+			toolCall("lsp_definition", { path: "doc.e2e", line: 0, character: 2 }),
+			toolCall("lsp_references", { path: "doc.e2e", line: 0, character: 2 }),
+			toolCall("lsp_references", { path: "doc.e2e", line: 0, character: 2, includeDeclaration: true }),
+			toolCall("lsp_symbols", { path: "doc.e2e" }),
+		]);
+		const definition = JSON.parse(results[0] ?? "null") as { uri: string; range: { start: { line: number } } }[];
+		expect(definition).toHaveLength(1);
+		expect(definition[0]?.uri).toBe(`file://${box.work}/target.e2e`);
+		expect(definition[0]?.range.start).toEqual({ line: 4, character: 2 });
+		const lines = (text: string | undefined) =>
+			(JSON.parse(text ?? "[]") as { range: { start: { line: number } } }[]).map((l) => l.range.start.line);
+		expect(lines(results[1])).toEqual([1, 6]);
+		expect(lines(results[2])).toEqual([0, 1, 6]);
+		const symbols = JSON.parse(results[3] ?? "[]") as { name: string; kind: number }[];
+		expect(symbols).toMatchObject([{ name: "fakeSymbol", kind: 12 }]);
+	});
+
+	test("I3-2 lsp_diagnostics lists the server's error for a flagged file", async () => {
+		box.write("bad.e2e", "BAD line\n");
+		const { results } = await call([toolCall("lsp_diagnostics", { path: "bad.e2e" })]);
+		expect(results[0]).toContain("bad.e2e:1:1 - error: fake-lsp: LSP-FAKE-ERROR: BAD is not allowed [E2E001]");
+	});
+
+	// BUG-R: with lspV2 a file the server published with an empty list read as "cold: has not published diagnostics",
+	// because silentVerdict never asked whether the server had answered for the open document.
+	test("I3-3 lsp_diagnostics does not call a file the server published as clean 'cold'", async () => {
+		const { results } = await call([toolCall("lsp_diagnostics", { path: "doc.e2e" })]);
+		expect(results[0]).toBe(`LSP diagnostics:\n\n✅ no diagnostics recorded for ${box.work}/doc.e2e`);
+	});
+
+	test("I3-4 lsp_rename lists the edits as a dry run, then applies them to the file", async () => {
+		const { results } = await call([
+			toolCall("lsp_rename", { path: "doc.e2e", line: 0, character: 2, newName: "renamedFn", dryRun: true }),
+			toolCall("lsp_rename", { path: "doc.e2e", line: 0, character: 2, newName: "renamedFn" }),
+		]);
+		expect(results[0]).toBe('doc.e2e:1:1: "targetFn" -> "renamedFn"\ndoc.e2e:2:10: "targetFn" -> "renamedFn"');
+		expect(results[1]).toBe("Applied 2 edit(s) in 1 file(s): doc.e2e");
+		expect(readFileSync(`${box.work}/doc.e2e`, "utf8")).toBe("renamedFn(1)\ncallerFn(renamedFn)\n");
+	});
+
+	test("I3-4 lsp_rename failures: the server's error, an edit outside the workspace, a missing file", async () => {
+		const { results } = await call([
+			toolCall("lsp_rename", { path: "doc.e2e", line: 0, character: 11, newName: "x" }),
+			toolCall("lsp_rename", { path: "doc.e2e", line: 0, character: 2, newName: "ESCAPE" }),
+			toolCall("lsp_rename", { path: "missing.e2e", line: 0, character: 0, newName: "x" }),
+			toolCall("lsp_rename", { path: "notes.txt", line: 0, character: 0, newName: "x" }),
+		]);
+		expect(results[0]).toContain("LSP-FAKE-RENAME: nothing to rename here");
+		expect(results[1]).toBe("Rename refused: /nonexistent-e2e/outside.e2e is outside the workspace");
+		expect(results[2]).toContain("ENOENT");
+		expect(results[3]).toBe("No matching LSP server for notes.txt");
+		expect(readFileSync(`${box.work}/doc.e2e`, "utf8")).toBe(SOURCE);
+	});
+
+	test("I3-5 lsp_code_action lists the actions and applies the chosen edit to the file", async () => {
+		box.write("bad.e2e", "BAD line\n");
+		const { results } = await call([
+			toolCall("lsp_code_action", { path: "bad.e2e", line: 0, character: 0 }),
+			toolCall("lsp_code_action", { path: "bad.e2e", line: 0, character: 0, apply: 0 }),
+			toolCall("lsp_code_action", { path: "bad.e2e", line: 0, character: 0, apply: 1 }),
+			toolCall("lsp_code_action", { path: "bad.e2e", line: 0, character: 0, apply: 7 }),
+		]);
+		expect(results[0]).toBe("0. Replace BAD with GOOD [quickfix]\n1. Run the fake fixer [source]");
+		expect(results[1]).toBe("Applied 1 edit(s) in 1 file(s): bad.e2e");
+		expect(readFileSync(`${box.work}/bad.e2e`, "utf8")).toBe("GOOD line\n");
+		expect(results[2]).toBe('"Run the fake fixer" runs a server command, which nycode does not run');
+		expect(results[3]).toBe("No code action 7 (there are 2)");
+	});
+
+	test("I3-6 lsp_call_hierarchy lists callers and callees", async () => {
+		const { results } = await call([
+			toolCall("lsp_call_hierarchy", { path: "doc.e2e", line: 0, character: 2, direction: "incoming" }),
+			toolCall("lsp_call_hierarchy", { path: "doc.e2e", line: 0, character: 2, direction: "outgoing" }),
+			toolCall("lsp_call_hierarchy", { path: "doc.e2e", line: 0, character: 2, direction: "sideways" }),
+		]);
+		expect(results[0]).toBe("callerFn doc.e2e:4:1");
+		expect(results[1]).toBe("calleeFn doc.e2e:6:1");
+		expect(results[2]).toContain("direction");
+	});
+
+	test("I3-7 lsp_definition, lsp_references and lsp_symbols on a file no server matches say so", async () => {
+		const { results } = await call([
+			toolCall("lsp_definition", { path: "notes.txt", line: 0, character: 0 }),
+			toolCall("lsp_references", { path: "notes.txt", line: 0, character: 0 }),
+			toolCall("lsp_symbols", { path: "notes.txt" }),
+		]);
+		expect(results).toEqual([
+			"No matching LSP server for notes.txt",
+			"No matching LSP server for notes.txt",
+			"No matching LSP server for notes.txt",
+		]);
 	});
 });
 

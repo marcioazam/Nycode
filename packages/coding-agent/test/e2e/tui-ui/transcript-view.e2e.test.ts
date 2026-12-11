@@ -48,8 +48,9 @@ describe("transcript-rendering: renderers, working indicator and header", () => 
 	test("H8 the header names the app and the hints; while a run streams the editor border shows the working indicator", async () => {
 		rig.llm.script(stall("STALLING-TEXT"));
 		const tui = await rig.start();
-		const idleScreen = tui.pane();
-		expect(squash(idleScreen)).toMatch(/nycode \d+\.\d+\.\d+ \? atalhos \/ comandos ! shell/);
+		const idleScreen = await tui.waitFor("the header", (s) =>
+			/nycode \d+\.\d+\.\d+ \? atalhos \/ comandos ! shell/.test(squash(s)),
+		);
 		expect(idleScreen).not.toContain("esc interrompe");
 		await submit(tui, "work please");
 		const working = await tui.waitFor(

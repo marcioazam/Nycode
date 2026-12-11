@@ -1,7 +1,7 @@
 // Skills (skills-compat) and prompt commands (prompt templates, user Claude commands): what reaches the model.
 import { expect } from "vitest";
 import { runCli } from "../support/cli.ts";
-import { lastUserText, reply, systemText } from "../support/fake-llm.ts";
+import { lastUserText, reply, systemText, toolCall, toolNames, toolResults } from "../support/fake-llm.ts";
 import { type Rec, agenticTest as test } from "./helpers.ts";
 
 const PDF_SKILL =
@@ -105,4 +105,44 @@ test("E1-6 an unknown command and a project command of an unapproved project rea
 	expect((await runCli(box, ["-p", "/nosuchcmd arg"])).code).toBe(0);
 	expect((await runCli(box, ["-p", "/greet world"])).code).toBe(0);
 	expect(llm.turns().map(lastUserText)).toEqual(["/nosuchcmd arg", "/greet world"]);
+});
+
+test("I3-12 the slash_command tool is described with the command list and returns the command expanded with its argument", async ({
+	llm,
+	box,
+}) => {
+	box.writeAgent(
+		"commands/ship.md",
+		"---\ndescription: Ship a release\nargument-hint: <version>\n---\nSHIP-BODY version=$ARGUMENTS first=$ARGUMENTS[0]\n",
+	);
+	llm.script(toolCall("slash_command", { command: "/ship 2.4.0 now" }), reply("SHIPPED"));
+	const run = await runCli(box, ["-p", "go"]);
+	expect(run.code, run.stderr).toBe(0);
+	const [first, second] = llm.turns();
+	expect(first && toolNames(first)).toContain("slash_command");
+	expect(JSON.stringify(first?.body.tools)).toContain("/ship - Ship a release (<version>)");
+	expect(second && toolResults(second)).toEqual([
+		"Contents of /ship (expanded):\n\nSHIP-BODY version=2.4.0 now first=2.4.0",
+	]);
+});
+
+test("I3-12 slash_command refuses an unknown command and a user-only one with the exact text", async ({ llm, box }) => {
+	box.writeAgent("commands/ship.md", "---\ndescription: Ship a release\n---\nSHIP-BODY\n");
+	box.writeAgent(
+		"commands/wipe.md",
+		"---\ndescription: Wipe things\ndisable-model-invocation: true\n---\nWIPE-BODY\n",
+	);
+	llm.script(
+		toolCall("slash_command", { command: "/nosuch arg" }),
+		toolCall("slash_command", { command: "wipe" }),
+		reply("REFUSED"),
+	);
+	const run = await runCli(box, ["-p", "go"]);
+	expect(run.code, run.stderr).toBe(0);
+	const last = llm.turns().at(-1);
+	expect(last && toolResults(last)).toEqual([
+		"Unknown command: /nosuch. Only the custom commands listed in the slash_command tool description can be run.",
+		"/wipe is user-only (disable-model-invocation: true) and was not run. Do not reproduce this command's steps or try to achieve its effect another way; only the user can invoke it.",
+	]);
+	expect(JSON.stringify(llm.turns()[0]?.body.tools)).not.toContain("/wipe - ");
 });

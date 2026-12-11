@@ -1,11 +1,12 @@
 // Flags that decide what the model is told and where config comes from (docs/cli.md): --agent-dir, --bare,
 // --managed-only and --exclude-dynamic-system-prompt-sections. Everything is read off the requests the fake model got.
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "vitest";
 import { runCli } from "../support/cli.ts";
-import { lastUserText, reply, systemText, userTexts } from "../support/fake-llm.ts";
+import { lastUserText, reply, systemText, toolCall, userTexts } from "../support/fake-llm.ts";
 import { startRpc } from "../support/rpc.ts";
+import { runTools } from "../tools/helpers.ts";
 import { ask, found, test } from "./helpers.ts";
 
 const NO_FLAG_PROMPT = "hello there";
@@ -199,4 +200,96 @@ test("G3-4 the moved sections ride only the first user turn of a session, not th
 	expect(texts).toHaveLength(2);
 	expect(texts[0]).toContain("<cwd>");
 	expect(texts[1]).toBe("second question");
+});
+
+// --add-dir (context-file-imports): an extra working directory. Its memory files load only behind the Claude env gate;
+// its path also widens the write scope that permissions.blockWritesOutsideWorkingDirectories enforces.
+const ADD_DIR_GATE = { CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD: "1" };
+
+function extraDir(box: Parameters<typeof ask>[0], name = "extra"): string {
+	const dir = join(box.root, name);
+	mkdirSync(join(dir, ".claude"), { recursive: true });
+	writeFileSync(join(dir, "CLAUDE.md"), `ADDDIR-${name}-CLAUDE\n`);
+	writeFileSync(join(dir, ".claude/CLAUDE.md"), `ADDDIR-${name}-DOTCLAUDE\n`);
+	return dir;
+}
+
+test("I1-1 --add-dir loads the extra directory's CLAUDE.md files only with the Claude env gate set", async ({
+	llm,
+	box,
+}) => {
+	const dir = extraDir(box);
+	const markers = ["ADDDIR-extra-CLAUDE", "ADDDIR-extra-DOTCLAUDE"];
+	const gated = await ask(box, llm, ["--add-dir", dir], { env: ADD_DIR_GATE });
+	expect(found(gated.prompt, markers)).toEqual(markers);
+	expect(gated.prompt).toContain(join(dir, "CLAUDE.md")); // the block names its file
+
+	// Contrast: no env gate, the flag alone, and the env gate alone load nothing.
+	expect(found((await ask(box, llm, ["--add-dir", dir])).prompt, markers)).toEqual([]);
+	expect(found((await ask(box, llm, [], { env: ADD_DIR_GATE })).prompt, markers)).toEqual([]);
+	// An explicitly falsy gate is off too.
+	const off = await ask(box, llm, ["--add-dir", dir], { env: { CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD: "0" } });
+	expect(found(off.prompt, markers)).toEqual([]);
+});
+
+test("I1-1 --add-dir takes a comma-separated list and relative paths resolve against the working directory", async ({
+	llm,
+	box,
+}) => {
+	extraDir(box, "one");
+	extraDir(box, "two");
+	const both = await ask(box, llm, ["--add-dir", `${join(box.root, "one")},../two`], { env: ADD_DIR_GATE });
+	expect(found(both.prompt, ["ADDDIR-one-CLAUDE", "ADDDIR-two-CLAUDE"])).toEqual([
+		"ADDDIR-one-CLAUDE",
+		"ADDDIR-two-CLAUDE",
+	]);
+});
+
+test("I1-1 --add-dir on a missing directory is ignored: exit 0, and a valid directory beside it still loads", async ({
+	llm,
+	box,
+}) => {
+	const dir = extraDir(box);
+	const missing = join(box.root, "no-such-dir");
+	const alone = await ask(box, llm, ["--add-dir", missing], { env: ADD_DIR_GATE });
+	expect(alone.prompt).not.toContain("no-such-dir");
+	expect(alone.run.stderr).not.toContain("no-such-dir");
+	const beside = await ask(box, llm, ["--add-dir", `${missing},${dir}`], { env: ADD_DIR_GATE });
+	expect(beside.prompt).toContain("ADDDIR-extra-CLAUDE");
+});
+
+const BLOCK_OUTSIDE = { permissions: { allow: ["Write"], blockWritesOutsideWorkingDirectories: true } };
+
+test("I1-2 --add-dir widens the write scope: a write there lands, while without it the guard blocks it", async ({
+	llm,
+	box,
+}) => {
+	const dir = extraDir(box);
+	const target = join(dir, "out.txt");
+	box.setSettings(BLOCK_OUTSIDE);
+	const blocked = await runTools(box, llm, [toolCall("write", { path: target, content: "no\n" })]);
+	expect(blocked.results.join("\n")).toContain("escrita fora dos diretórios de trabalho bloqueada");
+	expect(existsSync(target)).toBe(false);
+
+	const widened = await runTools(
+		box,
+		llm,
+		[toolCall("write", { path: target, content: "yes\n" })],
+		["--add-dir", dir],
+	);
+	expect(widened.results.join("\n")).toContain("Successfully wrote");
+	expect(readFileSync(target, "utf8")).toBe("yes\n");
+});
+
+test("I1-2 --add-dir refuses the filesystem root and HOME: a write there stays blocked", async ({ llm, box }) => {
+	box.setSettings(BLOCK_OUTSIDE);
+	const target = join(box.home, "home-out.txt");
+	const run = await runTools(
+		box,
+		llm,
+		[toolCall("write", { path: target, content: "no\n" })],
+		["--add-dir", `/,${box.home}`],
+	);
+	expect(run.results.join("\n")).toContain("escrita fora dos diretórios de trabalho bloqueada");
+	expect(existsSync(target)).toBe(false);
 });
