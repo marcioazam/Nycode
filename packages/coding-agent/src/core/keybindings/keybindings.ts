@@ -264,10 +264,17 @@ function setOwn(target: Record<string, unknown>, key: string, value: unknown): v
 	Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
 }
 
-const validateKeybindingValue = Compile(KeybindingValueSchema);
+let keybindingValueValidator: ReturnType<typeof Compile<typeof KeybindingValueSchema>> | undefined;
+
+/** Compiled on first use: compiling at module load cost startup time, and only reading a keybindings file needs it. */
+export function getKeybindingValueValidator(): ReturnType<typeof Compile<typeof KeybindingValueSchema>> {
+	keybindingValueValidator ??= Compile(KeybindingValueSchema);
+	return keybindingValueValidator;
+}
 
 function toKeybindingsConfig(value: Record<string, unknown>): KeybindingsConfig {
 	const config: KeybindingsConfig = {};
+	const validateKeybindingValue = getKeybindingValueValidator();
 	for (const [key, binding] of Object.entries(value)) {
 		if (key === "$schema") continue;
 		if (validateKeybindingValue.Check(binding)) {

@@ -38,6 +38,7 @@
 - `tools.bash.backgroundOnTimeout` is on by default. In an interactive session with the `run` extension, a bash command that hits a timeout of 120 s or more keeps running in the background and reports when it finishes, instead of being killed. Shorter timeouts are probes and still stop the command. Print mode, subagents and calls another tool makes (a script) are unchanged (ADR-0044).
 - In the main interactive session, `bash-main-guard` runs a call that would hold the turn in the background (`run_in_background`) instead of refusing it. That covers a `sleep` of 30 s or more, a polling loop, or a timeout above `bash.mainGuard.capSec`. It refuses where no background run can start, an extension replaced the tool, another tool made the call, or a sandbox is on: a background run does not apply the OS sandbox (`sandbox.mode`) nor the seccomp filter of the runtime sandbox (`sandbox.enabled`). The refusal names a way out that works there.
 - The bash timeout hint points to `run_in_background: true` where the guard would run the call in the background, instead of a `while kill -0` loop the main session refuses.
+- Startup is about 30 ms (7%) shorter to the first event and about 50 ms (8%) shorter to exit for `nycode -p` against a local stub (interleaved A/B, n=40 per bundle, load 23-31): the typebox validators for `models.json`, themes and keybindings compile on first use, the Antigravity ACP runtime (zod, ACP and MCP SDKs, unzipper) and the LSP client load on first use, source paths of skills, prompts and themes compare against precomputed root keys, and frontmatter with plain `key: value`, boolean and empty values skips the YAML parser (the `boot` stage metric, session event to first assistant message, is unchanged). Behavior and error texts are unchanged
 
 ### Fixed
 
@@ -138,6 +139,7 @@
 - `read` and `edit` check the size of a file before loading it whole (images, UTF-16 text, `edit`) and refuse one above 64 MiB with an error that names its size and the limit; structured `.json` reads and a project `.mcp.json` have the same 64 MiB limit
 - The Antigravity OAuth callback relay gives up after 30 seconds if Antigravity's loopback listener never answers
 - Waiting for a llama.cpp model to load or unload ends after 10 minutes with an error naming the model and the elapsed time, when the server keeps answering `loading` or `unloading`
+- The standalone binary loads each OAuth flow and the Bedrock provider (with the AWS SDK) on first use instead of at startup, as the npm package already did: the interactive supervisor no longer carries the CLI bundle, as the binary embeds the CLI as a second entrypoint that only the process that runs it loads: an idle interactive session uses 18 MiB less private memory (RssAnon 95 to 77 MiB, supervisor included)
 
 ### Removed
 

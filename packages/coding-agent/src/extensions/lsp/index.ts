@@ -6,6 +6,7 @@ import { LateAdvisoryQueue, LSP_HOOK_WALL_BUDGET_MS, withWallBudget } from "../.
 import { dependentsOf } from "../../core/lsp/cascade.ts";
 import { type DiagnosticVerdict, verdictLine } from "../../core/lsp/verdict.ts";
 import { experimentalEnabled } from "../../core/settings/settings-nycode.ts";
+import { loadLspClient } from "./_shared/client.lazy.ts";
 import { hasConfiguredLspServers, loadLspConfig } from "./_shared/config/config.ts";
 import { isPathIncluded, matchesAnyGlob } from "./_shared/glob.ts";
 import { formatLspDiagnostics, formatWarnings, joinSections } from "./_shared/output.ts";
@@ -17,7 +18,7 @@ import {
 	toAbsolutePath,
 } from "./_shared/paths.ts";
 import type { LspServerConfig } from "./_shared/types.ts";
-import { LspClient } from "./client.ts";
+import type { LspClient } from "./client.ts";
 import { DiagnosticsLedger, DiagnosticsStore } from "./diagnostics.ts";
 // Post-edit text carries errors only (see post-edit.ts).
 import { formatPostEdit, oncePerSession } from "./post-edit.ts";
@@ -116,10 +117,13 @@ class LspManager {
 			);
 		}
 
+		// Lazy on purpose: client.ts pulls vscode-languageserver-protocol (~7 ms measured at startup); only a language
+		// server needs it. Awaited before the get-or-create below so concurrent calls still share one client.
+		const { LspClient: Client } = await loadLspClient();
 		let client = this.clients.get(key);
 		if (!client || client.isUnavailable) {
 			const command = resolveCommand(server.id, server, { workspace, root, file });
-			client = new LspClient(server, root, command, this.diagnostics);
+			client = new Client(server, root, command, this.diagnostics);
 			this.clients.set(key, client);
 		}
 

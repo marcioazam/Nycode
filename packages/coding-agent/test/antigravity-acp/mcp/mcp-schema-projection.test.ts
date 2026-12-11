@@ -3,11 +3,8 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { Tool } from "@nycode/ai";
 import { Type } from "typebox";
 import { describe, expect, it, vi } from "vitest";
-import {
-	PiMcpBridge,
-	piToolFingerprint,
-	planToolProjection,
-} from "../../../src/extensions/antigravity-acp/mcp/bridge.ts";
+import { PiMcpBridge } from "../../../src/extensions/antigravity-acp/mcp/bridge.ts";
+import { piToolFingerprint, planToolProjection } from "../../../src/extensions/antigravity-acp/mcp/projection.ts";
 import { must } from "../must.ts";
 
 const raw = (schema: unknown): Tool["parameters"] => schema as Tool["parameters"];

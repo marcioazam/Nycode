@@ -5,18 +5,15 @@
  */
 
 import { getKeybindings, type KeybindingsConfig } from "@nycode/tui";
-import { Compile } from "typebox/compile";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
-import { KeybindingValueSchema } from "../../core/keybindings/key-id-schema.ts";
-import { KeybindingsManager } from "../../core/keybindings/keybindings.ts";
+import { getKeybindingValueValidator, KeybindingsManager } from "../../core/keybindings/keybindings.ts";
 import { addMissingClaudeKeybindings } from "./shortcuts.ts";
-
-const isKeybindingValue = Compile(KeybindingValueSchema);
 
 /** A no-op without the app's KeybindingsManager (print, RPC and ACP modes create none and register no shortcuts). */
 export function applyClaudeKeybindings(): void {
 	const keybindings = getKeybindings();
 	if (!(keybindings instanceof KeybindingsManager)) return;
+	const isKeybindingValue = getKeybindingValueValidator();
 	const merged: KeybindingsConfig = {};
 	for (const [id, value] of Object.entries(addMissingClaudeKeybindings(keybindings.getUserBindings()))) {
 		if (isKeybindingValue.Check(value)) merged[id] = value;
