@@ -212,10 +212,10 @@
     {
       "id": "A",
       "branch": "fix/soteiros-close-2026-12-11",
-      "head": "1645904d5",
+      "head": "8a7131223",
       "content": "soteiros closure of the 9 packages + review fixes (criterion c)",
       "classification": "functional (package source)",
-      "status": "local; static checks green; full gate, PR, bench-pr pending (bench-pr after the base re-record)"
+      "status": "packaged with B as PR A+B on fix/soteiros-close-2026-12-11 (worktree nycode-sot-integ): soteiros closure of the 9 packages, the coding-agent review C fixes, the footprint merge and three integration fixes; next: merge main ea9a4613a, full gate, publish with --no-merge, bench-pr round after round 2 and the base re-record"
     },
     {
       "id": "B",
@@ -223,23 +223,25 @@
       "head": "4c074fdc6",
       "content": "F1 lazy OAuth/Bedrock in the binary, F2 launcher split, startup cuts (validators, antigravity-acp, LSP client, frontmatter fast path)",
       "classification": "functional (bench/run.py affects: package source)",
-      "status": "local; tsc, entry-graphs, focused tests, binary acceptance (TUI smoke both modes, /restart, PKCE login, -p) green; full gate, PR, bench-pr pending"
+      "status": "packaged into PR A+B (footprint merge 00387d722 on fix/soteiros-close-2026-12-11)"
     },
     {
       "id": "C",
       "branch": "feat/headless-drop-skill-2026-12-11",
-      "head": "ef65a1f71",
-      "content": "H8 (drop the skill tool in top-level -p, ADR-0052) + the round 2 winners (H7, H9, H11)",
+      "head": "3f2c4a262",
+      "content": "H8 alone (drop the skill tool in top-level -p, ADR-0052); the round 2 winners go in their own PR",
       "classification": "functional",
-      "status": "waits for the round 2 decision"
+      "status": "code-reviewer: no blocker; S1 (floor-on fallback text), S2 (session_start test covers skill, red without the regex, green with it), N1 (counts) fixed and N2 (paths: notice) recorded in ADR-0052 as a known limit; next: merge main, gate, publish, bench-pr round in the single queue"
     },
     {
       "id": "D",
       "branch": "fix/bench-meters-2026-12-11",
-      "head": "feea9a2ab",
+      "head": "10ff772cf",
       "content": "bench meters base URL, per-repetition Harbor trial, Harbor TMPDIR on disk in the three Harbor paths",
       "classification": "non-functional (bench tooling)",
-      "status": "local; bench-reviewer findings fixed and re-reviewed; full gate and PR pending"
+      "status": "merged 2026-12-11 (squash, ea9a4613a): 14/14 remote checks, bench-pr success (non-functional), bench-reviewer no code blocker (text findings fixed in the PR body), test-gaming-check DOCE; it carried E's records up to d18c225f1 plus the CPU-time bound of the streaming-json cost test",
+      "pr": 594,
+      "merge_commit": "ea9a4613a"
     },
     {
       "id": "E",
@@ -247,7 +249,7 @@
       "head": "a5f62a967",
       "content": "goal record, research records",
       "classification": "non-functional (docs)",
-      "status": "local; gate and PR pending"
+      "status": "the D merge carried the records up to d18c225f1; the branch continues (main merged at 334a36526) and goes in a later docs PR"
     }
   ],
   "measurements": [
@@ -509,6 +511,7 @@
     "queue_2026_12_11_0317": "round 2 (TB 2.1 factorial) runs right after round 1; then the bench-pr base re-record; the internal suites and round Q get their arms after round 2. Former waiters (queue pid 411313, round Q pid 1711161) stopped while idle.",
     "Q12_forceHotReloadPrompt": "B: remove the key (no per-file baseline exists for confirmHotReload; no caller since #465)",
     "Q7_revised": "10 rows instead of 5: the bundled calm renderer at level 'detalhe' draws up to 9 lines",
-    "G6_H6_futility": "2026-12-11 ~12:30: H6 rejected without the k=4 extension. Adoption needs P(US$/solved ratio<1)>=0.90; ptoff costs 1.12x per task (P 0.97) and would need ~96% accuracy in the 2 new reps (81.6% in the first 2) just to break even; ratio already 1.09 near the 1.10 reject line. Deviation recorded before any new H6 data; it can only yield the conservative outcome (ponytail full stays default); frees ~6 h of queue and ~US$ 33."
+    "G6_H6_futility": "2026-12-11 ~12:30: H6 rejected without the k=4 extension. Adoption needs P(US$/solved ratio<1)>=0.90; ptoff costs 1.12x per task (P 0.97) and would need ~96% accuracy in the 2 new reps (81.6% in the first 2) just to break even; ratio already 1.09 near the 1.10 reject line. Deviation recorded before any new H6 data; it can only yield the conservative outcome (ponytail full stays default); frees ~6 h of queue and ~US$ 33.",
+    "G7_one_pr_per_hypothesis": "2026-12-11 ~14:50: PR C is H8 alone; the round 2 winners get their own PR (goal cycle step 4: one worktree and PR per hypothesis), so each bench-pr round measures one change"
   }
 }
