@@ -178,7 +178,7 @@ describe("U02-EXT28-010: clearCachedUserJwt tenant isolation and in-flight evict
 			"fetch",
 			vi.fn((input: unknown) => {
 				const url = String(input);
-				if (url.startsWith(hostB)) {
+				if (new URL(url).origin === hostB) {
 					bCalls++;
 					return Promise.resolve(jwtResponse(tokenB));
 				}
