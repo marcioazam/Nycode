@@ -87,6 +87,7 @@
 - The `mcp_servers` prompt section no longer lists a connected server when `--tools`/`--exclude-tools` leave the session none of its tools
 - In fullscreen mode, code block headers show the clickable `⧉ copiar` button again, and a click copies the block; before, every header showed `/copy-code`, because the `code-blocks` extension wrapped a TUI field that the alternate-screen renderer split (#539) had removed. The extension now uses the public `handleLinkScheme` hook of `@nycode/tui`
 - In RPC and ACP mode, a permission confirm (such as a declarative `ask` rule) reaches the client again as a `confirm` request; before, the built-in confirm card (`folha`) answered it with a denial, because its card needs a terminal. The cards now replace `confirm` and `notify` only in the TUI
+- RPC `get_last_assistant_text` answers `{"text": null}` when the session has no assistant text, as `docs/rpc-commands.md` and the wire type say; before, `data` was an empty object
 
 ### Removed
 

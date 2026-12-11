@@ -418,7 +418,8 @@ export function createRpcCommandHandler(
 
 			case "get_last_assistant_text": {
 				const text = session.getLastAssistantText();
-				return rpcSuccess(id, "get_last_assistant_text", { text });
+				// JSON drops an undefined field; the wire type and docs/rpc-commands.md say null when there is no text.
+				return rpcSuccess(id, "get_last_assistant_text", { text: text ?? null });
 			}
 
 			case "set_session_name": {

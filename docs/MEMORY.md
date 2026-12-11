@@ -392,3 +392,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   o `noOpUIContext`) o cliente nunca era consultado. Evidência: `test/e2e/tools/permissions-rpc.e2e.test.ts` (T67,
   vermelho antes do fix) e `test/extensions/sheet-dialogs/index.test.ts`; o caso ACP pelo código
   (`src/modes/acp/acp-mode.ts`, `acp-permissions.ts`, `sheet-dialogs/confirm.ts`).
+- 2026-12-11 rpc: as respostas do RPC saem por `JSON.stringify`, que apaga campo `undefined`; um contrato
+  `string | null` no `rpc-types.ts` precisa de `?? null` explícito no `command-handler.ts`, senão o cliente recebe
+  `data: {}` e o tipo mente. O `get_last_assistant_text` sem texto respondia assim. Evidência:
+  `test/e2e/sessions/rpc-session.e2e.test.ts` (B3, vermelho antes do fix) e
+  `test/modes/rpc/server/command-handler.test.ts`.
