@@ -252,10 +252,11 @@
     {
       "id": "A",
       "branch": "fix/soteiros-close-2026-12-11",
-      "head": "db2b198c4",
+      "head": "0921c4250",
       "content": "soteiros closure of the 9 packages + review fixes (criterion c)",
       "classification": "functional (package source)",
-      "status": "PR A+B on fix/soteiros-close-2026-12-11 (worktree nycode-sot-integ), head 9bf7e97d1: main ea9a4613a merged (9932e8d92) and the fixes found by the full gates, none a product defect (53c712c16 TruffleHog-safe test URL, 0a6e69f1a ai probe follows schema N6, cb40a8744 late-tool-result budget 15 s, 512cc72a9 fake-agent ordering race, 1d5c4c444 MEMORY wording for residuo, 9bf7e97d1 codemode admission waitFor 10 s and the 2791 test off the host's inotify budget, db2b198c4 RPC handshake keeps the client's 30 s); next: full gate on db2b198c4, publish with --no-merge, bench-pr round after round 2 and the base re-record"
+      "status": "PR #595 open (published --no-merge from c831dc2cf after a green local gate). Its remote CI failed three things the local gate does not run, none a product regression of the PR's intent: mcp-conformance (the RFC 9728 resource check runs before the AS metadata request, so auth/resource-mismatch stops reporting authorization-server-metadata; baseline and README updated), test (other) on Node 22 (emphasis-scaling 9.1x vs 8x: two quadratic scans in the tui Markdown parser, fixed with a bounded inline-math start hook and an emStrong guard; tokens identical on 1,340 repo .md files and 29,999 of 30,000 fuzz inputs, the one difference documented), CodeQL (csp.test.ts regex script removal rewritten by index; the medium monitor alert dismissed like #288). Fixes e6eeb63e4, 8df0a4572, 0921c4250 (red/green on Node 22 and 24, doces DOCE, npm run check green). Next: full gate on 0921c4250, push through git-delivery, body update, remote CI, bench-pr round after round 2 and the base re-record, merge under G5.",
+      "number": 595
     },
     {
       "id": "B",
@@ -297,7 +298,7 @@
       "head": "cc46c72fc",
       "content": "five gate-found test fixes cherry-picked from A+B onto main (late-tool-result 15 s, fake-agent ordering, codemode admission waitFor 10 s, 2791 fake watcher, RPC handshake 30 s) + MEMORY entries",
       "classification": "non-functional (tests and docs)",
-      "status": "local branch; code-reviewer approve (nit fixed in cc46c72fc); affects non-functional; next: full gate, publish, bench-pr non-functional status by hand (bench-pr.sh skips while round 2 holds the lock), merge under G5 so every later gate (H8, H9, H11, data and docs PRs) runs the stable tests"
+      "status": "local branch (head cc46c72fc plus two uncommitted test changes). Its first gate (2026-12-11 18:04, run alone after the A+B gate) failed two tests on the host's inotify exhaustion: the file-trigger example case (fs.watch ENOSPC) and fleet U02-EXT34-005 (Node keeps the half-made handle active, so the handle count rose). Both now use a fake fs.watch (the fleet-faults patchWatch pattern) and keep their behavioral assertions; red/green with an ENOSPC preload and two product mutants pending, then review, gate, publish, bench-pr non-functional status by hand, merge under G5."
     }
   ],
   "measurements": [
