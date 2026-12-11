@@ -11,6 +11,12 @@ paths = ['''(^|/)resources/skills/atualizador/scripts/tests/test_core\.py$''']
 regexes = ['''AKIAQYLPMN5HHHFPZAM2''']
 
 [[allowlists]]
+description = "Fake AWS key ID the E2E memory and secret-guard tests assert is refused (path + literal)"
+condition = "AND"
+paths = ['''packages/coding-agent/test/e2e/integrations/(misc|guards)\.e2e\.test\.ts$''']
+regexes = ['''AKIAABCDEFGHIJKLMNOP''']
+
+[[allowlists]]
 description = "Selftest fixtures for the leak scanner"
 paths = ['''scripts/fixtures/leak/''']
 
