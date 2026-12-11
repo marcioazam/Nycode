@@ -49,6 +49,7 @@ python3 bench/contract/check.py --arm nycode --only regras
 - Exit `0`: contrato íntegro. Exit `1`: algum caso em `falha`. Exit `2`: ambiente indisponível (motivo no stderr).
 - O stage é montado pelo braço em um diretório temporário e apagado no fim. `BENCH_STAGE` reaproveita um stage
   seu (o `models.json` dele é sobrescrito); um stage compartilhado `bench-*` é recusado.
+- O medidor passa `BENCH_API_BASE_URL` (a URL do servidor falso) ao braço: o `nycode` reescreve o `models.json` do stage a cada partida e, sem a variável, removeria o redirecionamento.
 - O braço lê o token de `BENCH_CC_CREDENTIALS`, mas o token só chega a `127.0.0.1`; os corpos capturados não
   incluem cabeçalhos.
 - Variáveis de sessão (`PI_*`, `CLAUDE_*`, `ANTHROPIC_*`, `NYCODE_*`) são removidas do ambiente, para o resultado ser o

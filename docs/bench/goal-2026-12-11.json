@@ -1,0 +1,395 @@
+{
+  "goal": "2026-12-11",
+  "main_start": "85dcb369b",
+  "budget": "no cap (owner 2026-12-11 ~03:10/03:15); --budget-usd is a non-binding technical parameter (>= 3x the sota plan max)",
+  "criteria": {
+    "a_suites_ahead": "open",
+    "b_eleven_dimensions": "open",
+    "c_soteiros_and_footprint": "open",
+    "d_merged_readme_reviewed": "open"
+  },
+  "hypotheses": [
+    {
+      "id": "H6",
+      "title": "headless ponytail section makes runs skip verification on TB 2.1",
+      "status": "preregistered",
+      "round": "goal11-tb21-ab-20261211",
+      "arms": [
+        "nycode",
+        "nycode-ponytail-off"
+      ],
+      "decision_rule": "adopt if P(dacc>0)>=0.90 and P(cost_per_solved_ratio<1)>=0.90 and wall_p50<=1.25x; reject if P(dacc>0)<0.50 or ratio>1.10; else one extension to k=4, then reject if still inconclusive",
+      "budget_usd_cap": 130
+    },
+    {
+      "id": "H7",
+      "title": "Anthropic's Sonnet 5.5 verification paragraph in the headless block raises TB 2.1 accuracy",
+      "status": "round 2 (factorial with H9), queued after round 1",
+      "round": "goal11-tb21-h7-20261211",
+      "build": "exp/headless-verify-2026-12-11 ced540bd6 (NYCODE_HEADLESS_VERIFY=1)",
+      "arms": {
+        "if_H6_adopted": [
+          "nycode-ponytail-off",
+          "nycode-ptoff-verify"
+        ],
+        "otherwise": [
+          "nycode",
+          "nycode-verify"
+        ]
+      },
+      "decision_rule": "same as H6; secondary: admit rate (admit.py ADMIT regex)"
+    },
+    {
+      "id": "H9",
+      "status": "built: exp commit 6473784b1, bundle sha256 9e2127748487..., round 2 arm",
+      "text": "Claude Code's documented Bash timeout policy in top-level -p (default 120 s, max 600 s, keep running in the background at the timeout except sleep and pid-poll loops)",
+      "evidence": "agent timeouts per run: Nycode 3-5/162 vs Pi 2/162, CC 1/162; 13 of 15 Nycode timeout failures had a last bash timeout longer than the time left",
+      "research": "docs/research/2026-12-11-timeout-bash-headless.md"
+    },
+    {
+      "id": "F1",
+      "status": "in PR B (c30a1ceaa); reviewed"
+    },
+    {
+      "id": "F2",
+      "status": "in PR B (d056e05fd + 4c074fdc6 relative CLI specifier after review); supervisor RssAnon ~18 -> 4.9 MiB"
+    },
+    {
+      "id": "H8",
+      "status": "implemented, local commit ef65a1f71 on feat/headless-drop-skill-2026-12-11 (ADR-0052); PR after round 2 with bench-pr",
+      "text": "drop the skill tool from top-level -p (0 calls in 404 stored sessions, ~380 tokens per request)"
+    },
+    {
+      "id": "H11",
+      "status": "preregistered 2026-12-11 ~03:55 (docs 236b6dc1b), toggle in implementation",
+      "text": "prompt parity with Pi in top-level -p: no ponytail, no Nycode-only rules, no headless contract, no <headless>, no <mcp_servers>; arm nycode-parity-bashbg (with H9)"
+    },
+    {
+      "id": "F3",
+      "status": "in PR B (65c0fdcd2 + b84378843 review fixes)",
+      "text": "startup cuts: validators compiled on first use, antigravity-acp runtime and LSP client loaded on first use (.lazy.ts loaders), source-root keys once per pass, plain frontmatter fast path (linear, falls back to yaml)",
+      "evidence": "-p start_to_session -26..-38 ms, start_to_exit -45..-60 ms (n=40, load 23-31); bench boot unchanged"
+    },
+    {
+      "id": "S",
+      "status": "rejected 2026-12-11 ~10:20 (no code)",
+      "text": "restart by process.execve instead of a resident supervisor",
+      "evidence": "TUI ready without supervisor -14.6 ms (CI90 -82..+204, P 0.559); memory -4.8 MiB, but the PR B binary is already below Pi on memory; upstream pi has no supervisor (in-process /reload)"
+    },
+    {
+      "id": "S1",
+      "status": "contingency, applies only if the preregistered idle measure fails TUI ready vs Pi",
+      "text": "start the status line command before the other session_start handlers, keep the bounded wait before the editor is installed",
+      "evidence": "status-line session_start ~91 ms; status line off -34 ms TUI ready (CI90 -149..-18, P 1.000)"
+    }
+  ],
+  "rounds": [
+    {
+      "id": "goal11-tb21-ab-20261211",
+      "status": "running",
+      "arms": [
+        "nycode",
+        "nycode-ponytail-off"
+      ],
+      "k": 2,
+      "runs": 324,
+      "budget_usd": 130,
+      "incidents": [
+        "host suspend 2026-12-11 04:22:08-08:56:15 (16447 s): 3 runs have wall_s inflated by the suspend (timeouts fired on awake time); ponytail-off compile-compcert rep 1 ended with an expired OAuth token (401)",
+        "tmp-guard deleted Harbor's compose files (TMPDIR=/tmp) of 5 running trials: compose down failed, orphan containers removed by hand at 09:12; verifier ran in all 5"
+      ]
+    },
+    {
+      "id": "goal11-tb21-h7-20261211",
+      "status": "queued (chain v3 r9bix7, TMPDIR on disk) after round 1 audit and the ready marker",
+      "arms": [
+        "nycode",
+        "nycode-verify",
+        "nycode-bashbg",
+        "nycode-verify-bashbg",
+        "nycode-parity-bashbg"
+      ],
+      "k": 2,
+      "runs": 810,
+      "budget_usd": 1000,
+      "prereg": "docs/bench/goal-2026-12-11.md, 'Emenda antes de qualquer dado da rodada 2'"
+    }
+  ],
+  "spend_usd": 0.0,
+  "prs": [
+    {
+      "id": "A",
+      "branch": "fix/soteiros-close-2026-12-11",
+      "head": "1645904d5",
+      "content": "soteiros closure of the 9 packages + review fixes (criterion c)",
+      "classification": "functional (package source)",
+      "status": "local; static checks green; full gate, PR, bench-pr pending (bench-pr after the base re-record)"
+    },
+    {
+      "id": "B",
+      "branch": "perf/footprint-2026-12-11",
+      "head": "4c074fdc6",
+      "content": "F1 lazy OAuth/Bedrock in the binary, F2 launcher split, startup cuts (validators, antigravity-acp, LSP client, frontmatter fast path)",
+      "classification": "functional (bench/run.py affects: package source)",
+      "status": "local; tsc, entry-graphs, focused tests, binary acceptance (TUI smoke both modes, /restart, PKCE login, -p) green; full gate, PR, bench-pr pending"
+    },
+    {
+      "id": "C",
+      "branch": "feat/headless-drop-skill-2026-12-11",
+      "head": "ef65a1f71",
+      "content": "H8 (drop the skill tool in top-level -p, ADR-0052) + the round 2 winners (H7, H9, H11)",
+      "classification": "functional",
+      "status": "waits for the round 2 decision"
+    },
+    {
+      "id": "D",
+      "branch": "fix/bench-meters-2026-12-11",
+      "head": "feea9a2ab",
+      "content": "bench meters base URL, per-repetition Harbor trial, Harbor TMPDIR on disk in the three Harbor paths",
+      "classification": "non-functional (bench tooling)",
+      "status": "local; bench-reviewer findings fixed and re-reviewed; full gate and PR pending"
+    },
+    {
+      "id": "E",
+      "branch": "docs/goal-2026-12-11",
+      "head": "a5f62a967",
+      "content": "goal record, research records",
+      "classification": "non-functional (docs)",
+      "status": "local; gate and PR pending"
+    }
+  ],
+  "measurements": [
+    {
+      "id": "dim7-faults",
+      "status": "done",
+      "date": "2026-12-11",
+      "tool": "bench/faults/run.py (no model, fake token)",
+      "result": {
+        "nycode": "6/7",
+        "pi-vanilla": "6/7",
+        "claude-vanilla": "6/7",
+        "failed_in_all": "malformed-sse"
+      },
+      "note": "first pass 7/7 failed was a bench defect (models.json redirect dropped by the nycode arm); fixed on fix/bench-meters-2026-12-11"
+    },
+    {
+      "id": "Q",
+      "title": "S1 quality.jsonl cases (3 quality-* + 12 doces-*) for dimensions 9 and 2",
+      "status": "preregistered",
+      "script": "~/.local/state/bench/goal11-q-20261211.sh",
+      "checkout": "exp/headless-verify-2026-12-11 ced540bd6",
+      "arms": [
+        "cc-vanilla",
+        "pi-vanilla",
+        "nycode",
+        "nycode-ponytail-off",
+        "nycode-verify",
+        "nycode-ptoff-verify"
+      ],
+      "k": 3,
+      "budget_usd_per_arm": 10,
+      "decision_rule": "non-inferior if IC90 lower bound of dacc > -0.03 (DEFAULT_DELTA_NI); ahead if P(dacc>0)>0.80 and lower bound > 0; paired bootstrap by case"
+    },
+    {
+      "id": "startup-memory-interim",
+      "date": "2026-12-11",
+      "status": "interim, loaded machine (load 14-66); the deciding measure is preregistered for an idle machine after PR B merges",
+      "tools": "goal11-tools/startup-probe.py, tui-ready-probe.py (--mem), startup-paired.py, startup-timings.py",
+      "p_mode_ttfr_s": {
+        "nycode_f1f2_bin": 0.234,
+        "pi180": 0.256,
+        "cc336": 0.424,
+        "p_vs_pi": 0.983,
+        "p_vs_cc": 1.0
+      },
+      "tui_ready_s": {
+        "series": [
+          {
+            "id": "rhx8710",
+            "nycode_f1f2_bin": 0.369,
+            "pi180": 0.358,
+            "cc336": 0.595,
+            "p_vs_pi": 0.032
+          },
+          {
+            "id": "rpfc14",
+            "nycode_prb_bin": 0.348,
+            "pi180": 0.286,
+            "p_vs_pi": 0.006
+          },
+          {
+            "id": "r9w3y16",
+            "nycode_prb_bin": 0.371,
+            "pi180": 0.46,
+            "p_vs_pi": 0.925
+          }
+        ]
+      },
+      "idle_tui_anon_mib": {
+        "nycode_prb_bin": 59.7,
+        "nycode_f1f2_bin": 70.2,
+        "pi180": 67.3,
+        "cc336": 117.8,
+        "p_prb_vs_pi": 1.0
+      }
+    }
+  ],
+  "decisions": {
+    "delegated_at": "2026-12-11T01:45-03:00",
+    "owner_words": "Nada bloqueado por minha decisão, você decide o que é melhor",
+    "G1_a_reading": "TB 2.1 ahead on its own (P>=0.80, accuracy and US$/solved); internal suites ahead on the 49-task aggregate (accuracy and US$/solved), each internal suite non-inferior (IC90 lower bound of delta accuracy > -0.03)",
+    "G2_dimension_11": "no comparative measure; yes/no non-regression checklist (tui and interactive tests, tmux smoke 80x24, resize 120x40, Bun binary) on the final build and on main 85dcb369b",
+    "G3_H8": "yes: drop the skill tool from top-level headless -p (UNUSED_HEADLESS); proof: deterministic first-request tokens on the fake server and bench-pr without accuracy loss; subagent children keep their tools",
+    "G4_leveza": "only item 8 (reverse-apply 6b30c2cae, fleet-ui stopped tick); items 1-7 no",
+    "G5_merges": "orchestrator merges when CI green (or billing local-gate rule), review findings fixed, bench-pr success on functional PRs, no accuracy loss, economy PRs with measured gain",
+    "soteiros_c_principle": "fix security or correctness defects with a stable target; no feature/API additions without a defect, CI/infra expansion, visible UI without a defect, dependency majors",
+    "soteiros_c": {
+      "ai": {
+        "yes": [
+          "P2/A4 64 MiB",
+          "P11",
+          "P12b",
+          "P13a",
+          "P13c"
+        ],
+        "no": [
+          "E4/D4",
+          "P8",
+          "P12e",
+          "P13b",
+          "P14a",
+          "P15a"
+        ]
+      },
+      "tui": {
+        "yes": [
+          "Q2",
+          "Q9",
+          "Q10"
+        ],
+        "no": [
+          "Q1",
+          "Q3",
+          "Q4",
+          "Q6",
+          "Q7",
+          "Q8",
+          "Q11",
+          "Q12"
+        ]
+      },
+      "codemode": {
+        "yes": [
+          "Q2 B"
+        ],
+        "no": [
+          "Q1",
+          "Q3",
+          "Q4",
+          "Q5",
+          "Q6",
+          "Q7"
+        ]
+      },
+      "mcp": {
+        "yes": [
+          "Q1 B"
+        ],
+        "no": [
+          "Q2",
+          "Q3",
+          "Q4",
+          "Q5",
+          "Q6",
+          "Q7"
+        ]
+      },
+      "schema": {
+        "yes": [
+          "Q2 B"
+        ],
+        "no": [
+          "Q1",
+          "Q3"
+        ]
+      },
+      "telemetry": {
+        "yes": [
+          "C1 C"
+        ],
+        "no": [
+          "C2"
+        ]
+      },
+      "coding-agent": {
+        "yes": [
+          "Q1 A",
+          "Q2",
+          "Q3",
+          "Q4",
+          "L14-04",
+          "Q6",
+          "Q7 A",
+          "Q8",
+          "Q9 README",
+          "Q10"
+        ],
+        "no": [
+          "L11-04",
+          "L14-03",
+          "Q9 CI Node 26",
+          "Q11"
+        ]
+      },
+      "evals": {
+        "yes": [],
+        "no": [
+          "Q1",
+          "Q2",
+          "Q3"
+        ]
+      }
+    },
+    "dependencies": "no majors in this goal; patches via Dependabot; highlight.js stays 10.7.3 (OSV check at closure)",
+    "ci_node_matrix": "no (billing-constrained CI); risk recorded",
+    "budget": {
+      "owner_amendment": "2026-12-11 ~03:10: no budget cap, no ceiling, no value limit",
+      "rule": "--budget-usd stays as the required technical parameter, set non-binding (>= 3x the sota plan max estimate); no work stops or shrinks for cost",
+      "queued_caps_checked": {
+        "base": [
+          12.5,
+          25
+        ],
+        "s8_hard": [
+          5.36,
+          30
+        ],
+        "s9_behavior": [
+          0.58,
+          15
+        ],
+        "s11_security": [
+          0.04,
+          2
+        ],
+        "s1_sec": [
+          0.18,
+          3
+        ],
+        "s4s5": [
+          1.31,
+          9
+        ],
+        "unit": "observed 2.1.0 spend vs cap, USD"
+      },
+      "unchanged_rules": [
+        "one bench at a time",
+        "never rerun reference arms on tasks they already ran",
+        "preregistration and adoption rules"
+      ]
+    },
+    "queue_2026_12_11_0317": "round 2 (TB 2.1 factorial) runs right after round 1; then the bench-pr base re-record; the internal suites and round Q get their arms after round 2. Former waiters (queue pid 411313, round Q pid 1711161) stopped while idle.",
+    "Q12_forceHotReloadPrompt": "B: remove the key (no per-file baseline exists for confirmHotReload; no caller since #465)",
+    "Q7_revised": "10 rows instead of 5: the bundled calm renderer at level 'detalhe' draws up to 9 lines"
+  }
+}

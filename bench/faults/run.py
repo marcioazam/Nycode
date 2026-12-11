@@ -75,7 +75,11 @@ def arm_command(
         }
     agent = check.prepare_stage(Path(exe), stage, clean)
     (agent / "models.json").write_text(models_json(port), encoding="utf-8")
-    return [exe, "--no-session", "-p", prompt], clean
+    # the nycode arm rewrites models.json from BENCH_API_BASE_URL on every start (unset: drops the redirect)
+    return [exe, "--no-session", "-p", prompt], {
+        **clean,
+        "BENCH_API_BASE_URL": f"http://127.0.0.1:{port}",
+    }
 
 
 def run_process(

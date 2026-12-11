@@ -444,7 +444,7 @@ def _run_harbor_check(
         harbor_version=runners.SOTA_HARBOR_VERSION,
     )
     cmd += env_args
-    penv = {**os.environ, **extra_env}
+    penv = {**os.environ, **extra_env, "TMPDIR": runners.harbor_tmpdir()}
     proc = subprocess.run(cmd, env=penv, capture_output=True, text=True, check=False)
     job_dir = out_dir / job_name
     parsed = runners.parse_harbor_job(job_dir, "validate") if job_dir.is_dir() else []
@@ -645,16 +645,7 @@ def trial_logs(
     """Locate trial artifacts for one SOTA run, checking explicit trial_dir, (task, rep) index, then evidence."""
     task = str(r["task_id"]).split("/")[-1]
     rep = int(r["rep"])
-    tdir: Path | None = None
-    for field in ("trial_dir", "stored_trial_dir"):
-        raw = r.get(field)
-        if isinstance(raw, str) and raw:
-            cand = Path(raw)
-            if cand.is_dir():
-                tdir = cand
-                break
-    if tdir is None:
-        tdir = trials.get((task, rep))
+    tdir = evidence.own_trial(r) or trials.get((task, rep))
     if tdir is None:
         return evidence.logs_of(round_dir, arm, r, {})
     out: dict[str, Path] = {"trial": tdir}
