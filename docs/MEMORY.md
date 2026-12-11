@@ -420,7 +420,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `packages/coding-agent/test/antigravity-acp/runtime/late-tool-result.test.ts` tinham 3 s cada (~1,3 s isolados,
   igual no `main`) e um estourou no gate do A+B com carga ~80; o prazo passou a 15 s, como o do
   `session-store-concurrency.test.ts` da mesma extensão, e continua pegando travamento (os asserts são de
-  comportamento, não de tempo).
+  comportamento, não de tempo). E `packages/tui/test/markdown/inline/emphasis-scaling.test.ts` media parede (melhor de
+  três) e reprovou com carga ~74 (401 ms para ~70 ms de trabalho); agora mede CPU, e o parser quadrático de antes
+  ainda reprova (13 s de CPU).
 - 2026-12-11 testes: o TruffleHog do `ci-security` (`scripts/check-leaks.sh`, também em resultados não verificados)
   marca um literal de string `esquema://usuário:senha@host` como URI com credencial, mesmo falsa. Num teste que
   precisa de URL com credencial, monte-a em tempo de execução com a API `URL` (`url.username`, `url.password`), em vez
