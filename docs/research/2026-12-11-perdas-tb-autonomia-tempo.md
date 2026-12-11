@@ -18,6 +18,13 @@ goal, `docs/bench/goal-2026-12-11.md`), e quais mudanças têm evidência sufici
   repeti-las.
 - Conferência própria: baixei as duas fontes que mais pesam numa decisão e procurei as frases citadas (`curl` e
   busca no texto, em 2026-12-11 ~16:30). Ambas conferem: [2] e [5].
+- Revisão independente: o `claim-verifier` (anthropic23, Sonnet 5.5) releu em 2026-12-11 ~17:55 as páginas primárias de
+  cada afirmação externa (14 URLs). Todas conferem. As correções que ele pediu já estão no texto:
+  - a atribuição do `<persistence>` da OpenAI;
+  - os critérios da busca de ferramentas;
+  - a ressalva da Tabela 2 do On the Clock;
+  - a fonte [4], agora verificada;
+  - os detalhes de [6], [11] e [12].
 
 ## Achados
 
@@ -28,9 +35,12 @@ goal, `docs/bench/goal-2026-12-11.md`), e quais mudanças têm evidência sufici
   - `<verification>`: "Routinely verify your code works as you work through the task, especially any deliverables to
     ensure they run properly. Don't hand back to the user until you are sure that the problem is solved. Exit
     excessively long running processes and optimize your code to run faster."
-  - `<efficiency>`: "Efficiency is key. you have a time limit."
-  - O bloco `<persistence>`: "Never stop or hand back to the user when you encounter uncertainty — research or deduce
-    the most reasonable approach and continue."
+  - `<efficiency>`: "Efficiency is key. you have a time limit. Be meticulous in your planning, tool calling, and
+    verification so you don't waste time."
+  - O `<persistence>` desse prompt: "Never stop at uncertainty — research or deduce the most reasonable approach and
+    continue." A versão mais longa, "Never stop or hand back to the user when you encounter uncertainty — research or
+    deduce the most reasonable approach and continue.", é da seção "Prompting for more eagerness" do mesmo guia, não
+    do prompt de TB (conferido pelo `claim-verifier` em 2026-12-11).
   - O guia não mostra ablação desses blocos. O modelo é outro (GPT-5, 2025).
 - A Anthropic também não mede o efeito das instruções que recomenda [1]:
   - "Never artificially stop any task early regardless of the context remaining" (sobre limite de contexto);
@@ -68,14 +78,16 @@ goal, `docs/bench/goal-2026-12-11.md`), e quais mudanças têm evidência sufici
 
 - On the Clock [5] (conferido; Qwen3.6-27B no MLE-Bench Lite, não é código nem TB):
   - Três ganchos que anexam o tempo restante e o custo, sem prescrever ação, levaram o tempo consumido de 161,4%
-    para 99,7% do orçamento. A qualidade ficou igual (47,5 para 47,0 percentil). As submissões válidas subiram de
+    para 99,7% do orçamento. Pelo texto do artigo, a qualidade ficou igual (47,5 para 47,0 percentil, dentro do erro);
+    na Tabela 2, a qualidade das submissões válidas e no prazo vai de 49,4 para 42,1. As submissões válidas subiram de
     78% para 88%.
   - "Even when prompted to put tool calls in the background so it can interrupt the runs, the model is still unable
     to consistently stop in time." Os autores acrescentaram um gancho que confere o prazo de cada comando contra o
     tempo restante. Com esse limite, a taxa de submissões válidas chegou a 90%, a maior medida.
   - Isso apoia a H9, que impõe a volta do comando em vez de pedir ao modelo, e não uma regra só de prompt.
-- Orçamento de tokens anunciado ao modelo: −2,8 pp, igual a um placebo. Impor o teto custou −20,0 pp de resolução
-  [6]. São modelos abertos pequenos em CPU.
+- Orçamento de tokens anunciado ao modelo: −2,8 pp, equivalente a um placebo (no teto apertado, −4,2 pp, só
+  nominalmente significativo). Impor o teto custou −20,0 pp de resolução [6]. São modelos abertos quantizados em CPU
+  (qwen3-coder-30B Q4 e qwen3-4B).
 - Nenhuma fonte primária mostrou que CC, Codex, Terminus 2, KIRA, Goose, opencode ou Aider informam tempo ao modelo
   (lacuna; o código deles não foi lido nesta pesquisa).
 - Limite para o Nycode: no TB o harness não conhece o prazo da tarefa, e passar esse prazo ao agente mudaria a
@@ -85,7 +97,8 @@ goal, `docs/bench/goal-2026-12-11.md`), e quais mudanças têm evidência sufici
 
 - O ganho medido de cortar ferramentas vem de bibliotecas grandes. Com a busca de ferramentas (tool search), Opus 4
   foi de 49% para 74% e Opus 4.5 de 79,5% para 88,1% [7], em avaliações internas de MCP. A própria documentação
-  recomenda a busca só a partir de 10 ferramentas; abaixo disso, o uso padrão serve [8].
+  recomenda a busca com 10 ou mais ferramentas, definições acima de 10 mil tokens ou queda de acerto na seleção; o
+  uso padrão serve melhor com menos de 10 ferramentas, todas usadas em todo pedido, ou definições pequenas [8].
 - Tirar uma ferramenta de um conjunto de 5 não tem respaldo medido. A H16 (`web_fetch` fora do `-p` de topo) se
   apoia no mecanismo observado (o resumo por outro modelo perdeu os dados no mteb-leaderboard), não na contagem.
 - Nenhuma fonte mede prompt de sistema curto contra longo em benchmark de código ou de terminal, além do HarnessTax
@@ -105,8 +118,10 @@ goal, `docs/bench/goal-2026-12-11.md`), e quais mudanças têm evidência sufici
 - Toda técnica medida de parada antecipada perde aprovações ou exige dados de treino:
   - Parar após dois passes economizou 23% com −1,0 ponto numa replicação pré-registrada, sem provar não
     inferioridade. No SWE-agent foram 54,2% com −2,8 pontos, e parar no primeiro passe deu 59,9% com −5,4 pontos.
-    Pedir por prompt que o agente pare não atingiu a meta [12].
-  - Continuar superou reiniciar em 216 de 224 configurações, com mais solução e menos custo [11].
+    Pedir por prompt que o agente pare não atingiu a meta [12]. Um teto de turnos, como especificado, poupa 13% a 21%
+    e perde 8 a 16 pontos; entregando o patch no teto, perde até 4,3 pontos pela mesma economia [12, apêndice F].
+  - Continuar superou reiniciar em 216 de 224 configurações, com mais solução e menos custo; as outras 8 são 7
+    empates no teto de 30 mil tokens e 1 ponto de fronteira, nenhuma derrota da continuação [11].
   - O EET economiza 19% a 55% com perda de no máximo 0,2%, mas usa experiência de execuções anteriores [9].
   - O FailFast economiza 14,6% a 20,4% dos tokens a 5% de falso positivo [10].
 - Conclusão: nenhuma regra de desistência ou de parada entra como hipótese. O corte de custo das reprovações com
@@ -135,8 +150,9 @@ goal, `docs/bench/goal-2026-12-11.md`), e quais mudanças têm evidência sufici
    <https://developers.openai.com/cookbook/examples/gpt-5/gpt-5_prompting_guide> (2025; trechos conferidos por mim em
    2026-12-11).
 3. ImpasseBench, "Knowing When to Stop": <https://arxiv.org/html/2610.31895> (2026-10).
-4. "Don't Leave the Task Unfinished": <https://arxiv.org/pdf/2611.19911>. Não verificada (só o trecho da busca): a
-   persistência teria elevado violações de restrição de 29,2% para 58,3%.
+4. "Don't Leave the Task Unfinished": <https://arxiv.org/pdf/2611.19911>. Verificada pelo `claim-verifier` em
+   2026-12-11: a persistência elevou as violações de restrição de 29,2% para 58,3% nos quatro modelos (um comercial)
+   e de 38,9% para 68,8% nos três abertos.
 5. On the Clock: <https://arxiv.org/html/2610.10833> (2026-10-07; trechos conferidos por mim em 2026-12-11).
 6. "Does Your Agent Need to Know Its Budget?": <https://arxiv.org/html/2611.21614>.
 7. Anthropic, Advanced tool use: <https://www.anthropic.com/engineering/advanced-tool-use> (2025-11-24).
