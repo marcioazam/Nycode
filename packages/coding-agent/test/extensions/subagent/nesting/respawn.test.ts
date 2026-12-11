@@ -1,12 +1,16 @@
 // Respawn decision, delay, session args and abortable wait (subagent/respawn) (vitest port)
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
-import { test } from "vitest";
+import { afterEach, test, vi } from "vitest";
+import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
+import { configureChildEnv, respawnEnabled } from "../../../../src/extensions/subagent/env/child-env.ts";
 import * as r from "../../../../src/extensions/subagent/respawn/index.ts";
 
 const ok = { role: "assistant", stopReason: "stop" };
 const err = (errorMessage = "boom") => ({ role: "assistant", stopReason: "error", errorMessage });
-const base = { wasAborted: false, attempts: 0, exitCode: 1, messages: [ok], env: {} };
+const base = { enabled: true, wasAborted: false, attempts: 0, exitCode: 1, messages: [ok] };
+
+afterEach(() => vi.unstubAllEnvs());
 
 test("respawna: exit != 0, morto por sinal, último turno em erro, sem mensagem do assistente", () => {
 	assert.match(r.shouldRespawn(base) ?? "", /^exit code 1/);
@@ -16,13 +20,37 @@ test("respawna: exit != 0, morto por sinal, último turno em erro, sem mensagem 
 	assert.match(r.shouldRespawn({ ...base, attempts: 1 }) ?? "", /exit code 1/);
 });
 
-test("não respawna: sucesso, aborto, stop do usuário, partial, env 0, 2 tentativas usadas", () => {
+test("não respawna: sucesso, aborto, stop do usuário, partial, desligado, 2 tentativas usadas", () => {
 	assert.equal(r.shouldRespawn({ ...base, exitCode: 0 }), undefined);
 	assert.equal(r.shouldRespawn({ ...base, wasAborted: true }), undefined);
 	assert.equal(r.shouldRespawn({ ...base, stopBy: "user" }), undefined);
 	assert.equal(r.shouldRespawn({ ...base, partial: true }), undefined);
-	assert.equal(r.shouldRespawn({ ...base, env: { NYCODE_SUBAGENT_RESPAWN: "0" } }), undefined);
+	assert.equal(r.shouldRespawn({ ...base, enabled: false }), undefined);
 	assert.equal(r.shouldRespawn({ ...base, attempts: 2 }), undefined);
+});
+
+// BUG-AG: settings.json `subagent.respawn` was resolved but never read; only NYCODE_SUBAGENT_RESPAWN=0 turned it off.
+test("subagent.respawn: settings.json desliga, NYCODE_SUBAGENT_RESPAWN tem precedência, ilegível = variável ou padrão", () => {
+	const session = { getSessionId: () => "s" };
+	const withSettings = (getSettings: () => object): void =>
+		configureChildEnv({ getSettings } as unknown as ExtensionAPI, session);
+	vi.stubEnv("NYCODE_SUBAGENT_RESPAWN", "");
+	withSettings(() => ({}));
+	assert.equal(respawnEnabled(), true);
+	withSettings(() => ({ subagent: { respawn: false } }));
+	assert.equal(respawnEnabled(), false);
+	vi.stubEnv("NYCODE_SUBAGENT_RESPAWN", "1");
+	assert.equal(respawnEnabled(), true);
+	vi.stubEnv("NYCODE_SUBAGENT_RESPAWN", "0");
+	withSettings(() => ({ subagent: { respawn: true } }));
+	assert.equal(respawnEnabled(), false);
+	const stale = (): object => {
+		throw new Error("stale api");
+	};
+	withSettings(stale);
+	assert.equal(respawnEnabled(), false);
+	vi.stubEnv("NYCODE_SUBAGENT_RESPAWN", "");
+	assert.equal(respawnEnabled(), true);
 });
 
 test("não respawna erro não retentável do provedor (mensagem ou stderr)", () => {

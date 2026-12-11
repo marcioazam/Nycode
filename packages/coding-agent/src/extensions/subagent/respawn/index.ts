@@ -52,6 +52,8 @@ interface Msg {
 }
 
 export interface RespawnInput {
+	/** `subagent.respawn` as resolved for the session (env/child-env.ts respawnEnabled). */
+	enabled: boolean;
 	wasAborted: boolean;
 	stopBy?: string | undefined;
 	partial?: boolean | undefined;
@@ -62,7 +64,6 @@ export interface RespawnInput {
 	/** Messages from this attempt only. */
 	messages: Msg[];
 	stderr?: string | undefined;
-	env?: Env | undefined;
 	/** Reserves one run from the lane budget; an error string means budget exhausted. Called last. */
 	claimBudget?: (() => string | undefined) | undefined;
 }
@@ -72,9 +73,7 @@ const oneLine = (text: string, max: number): string => text.replace(/\s+/g, " ")
 /** Reason (<=200 chars) to respawn, or undefined to preserve the current stop behavior. */
 export function shouldRespawn(i: RespawnInput): string | undefined {
 	try {
-		const env = i.env ?? process.env;
-		if (i.wasAborted || i.stopBy || i.partial || env.NYCODE_SUBAGENT_RESPAWN === "0" || i.attempts >= MAX_RESPAWNS)
-			return undefined;
+		if (!i.enabled || i.wasAborted || i.stopBy || i.partial || i.attempts >= MAX_RESPAWNS) return undefined;
 		const last = [...i.messages].reverse().find((m) => m.role === "assistant");
 		if (i.exitCode === 0 && last?.stopReason === "aborted") {
 			const plan = planAbortRecovery(abortRecoveryInput(i.messages, last, i.attempts));

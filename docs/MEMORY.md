@@ -595,3 +595,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   interativo (`modes/interactive/ui-controls`); em print, JSON, RPC e ACP `getControls()` devolve `undefined` e
   `/color` e `/focus` respondem `MISSING` (`claude-compat/interface/controls.ts`). O texto dizia "ainda não portado",
   falso desde que o TUI o tem (BUG-AF). Evidência: `test/e2e/commands/compat.e2e.test.ts` (K5-8 e K5-9).
+- 2026-12-11 subagent: o `run.ts` não tem a API da extensão; os settings da sessão chegam aos pontos de spawn pelo
+  registro de `configureChildEnv` (`subagent/env/child-env.ts`, refeito a cada `session_start`). O reinício de um filho
+  que falhou lê `respawnEnabled()` dali; antes só `NYCODE_SUBAGENT_RESPAWN === "0"` o desligava e `subagent.respawn`
+  no settings.json era resolvido sem consumidor (BUG-AG). Um teste E2E de reinício usa
+  `NYCODE_SUBAGENT_RESPAWN_DELAY_MS` (padrão 20 s e 60 s). Evidência: `test/e2e/agentic/delegation.e2e.test.ts` (X3).
