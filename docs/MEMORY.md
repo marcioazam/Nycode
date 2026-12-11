@@ -400,4 +400,33 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   (carga ~105 em 24 threads: rodada de bench, suíte em paralelo). Fora da suíte, com carga ~100, o mesmo trabalho
   levou 3,7 a 5,3 s de parede e 1,8 a 2,1 s de CPU. O teste passou a medir CPU (`process.cpuUsage`), com o mesmo
   limite de 5 s: a regra antiga (parede) media a fila do escalonador, a nova mede o trabalho do parser. Teste de custo
-  novo mede CPU, não parede. Evidência: o gate local (`verify-all.sh full`) de 2026-12-11 no head `ac311dd85`.
+  novo mede CPU, não parede. Evidência: o gate local (`verify-all.sh full`) de 2026-12-11 no head `ac311dd85`. O mesmo
+  vale para o prazo por teste de um teste que sobe processo real: os casos de
+  `packages/coding-agent/test/antigravity-acp/runtime/late-tool-result.test.ts` tinham 3 s cada (~1,3 s isolados) e
+  um estourou num gate local de 2026-12-11 com carga ~80; o prazo passou a 15 s, como o do
+  `session-store-concurrency.test.ts` da mesma extensão, e continua pegando travamento (os asserts são de
+  comportamento, não de tempo).
+- 2026-12-11 testes: no fixture `packages/coding-agent/test/antigravity-acp/fixtures/fake-agent.mjs`, a ordem entre a
+  chamada da ponte MCP (HTTP) e um pedido de permissão (stdio) não pode depender de atraso fixo. Com a máquina
+  carregada, o `setTimeout(..., 20)` depois do handshake disparava antes de a ponte receber a chamada, e o caso
+  `resumes a bridge call and a permission request raised by the same inference together`
+  (`runtime-safety-abort.test.ts`) reprovou o gate local. O fixture agora manda o pedido quando o POST do `tools/call`
+  volta: o servidor do SDK (1.32.2, modo SSE) despacha a chamada ao handler antes de devolver a resposta. Vermelho
+  reproduzido com 50 ms de atraso injetado na ponte (3 de 3 falhas), verde com a correção e o mesmo atraso (3 de 3).
+  Na ordem inversa (permissão antes da chamada da ponte), o `requestPiTool` (`runtime/binding-pool.ts`) recusa a
+  chamada com um erro explícito para o modelo; é o desenho atual e não tem teste.
+- 2026-12-11 testes: quando acabam os watches de inotify do usuário (`fs.inotify.max_user_watches`, 1.048.576 no
+  host de desenvolvimento, onde um único processo de ferramenta segurava ~1,03 milhão), `fs.watch` lança exceção
+  depois de o Node montar o `FSWatcher`. O objeto fica em `process._getActiveHandles()`, sem ouvintes. O
+  `2791-fswatch-error-crash.test.ts` procurava ali o observador do tema e reprovou o gate com "BUG: FSWatcher has no
+  error handler", embora o tema tivesse seguido sem observador, como deve. O teste agora troca `fs.watch` por um
+  `EventEmitter` falso (`fake-watch.mts`, importado antes do tema). Evidência: numa sonda com o `fs.watch` embrulhado,
+  a chamada lançou em 9 de 9 execuções com o total do usuário a 239 watches do teto. O vermelho foi reproduzido com
+  um `fs.watch` que lança (2 de 2) e o verde, com a troca (2 de 2). Tirar o `on("error")` de `src/fs/fs-watch.ts`
+  ainda reprova o teste. Teste que precisa de observador deve usar um falso, não o inotify do host.
+- 2026-12-11 testes: dois casos do padrão "limite de espera é teto, não atraso" (entrada de 2026-12-02) reprovaram o
+  gate local com a máquina carregada. `codemode-worker-admission.test.ts` esperava workers reais com o `vi.waitFor`
+  padrão de 1 s (cada partida leva ~0,25 s sozinha) e falhou com carga 60+; agora 10 s, como os testes de MCP.
+  `bidirectional-protocol.test.ts` (RPC): o `initialize` do servidor de teste, que carrega as fontes TypeScript do
+  agente, herdava os 5 s do teste de travamento e estourou com carga ~40; o handshake agora usa os 30 s padrão do
+  cliente (`initializeTimeoutMs`), e os 5 s ficam só para o `prompt` que o teste confere.

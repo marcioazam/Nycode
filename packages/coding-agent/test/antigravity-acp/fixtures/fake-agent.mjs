@@ -356,16 +356,18 @@ for await (const line of rl) {
 		if (!continuing && text.includes("bridge and permission") && mcpServer) {
 			// Like agy in default mode: one inference starts a pi-bridge call, then asks to run a
 			// native action before that call returns. Both answers are needed to finish the prompt.
+			// The request goes out once the bridge accepted the call, so Pi has the bridge call first: a fixed delay
+			// raced the bridge's HTTP handling and, under load, the permission alone ended the slice.
 			const decision = new Promise((resolve) => { resolveMixedPermission = resolve; });
-			const bridge = invokeMcpTool(mcpServer, "from gemini", () => {
-				setTimeout(() => send({ jsonrpc: "2.0", id: "mixed-permission", method: "session/request_permission", params: {
+			const bridge = invokeMcpTool(mcpServer, "from gemini", undefined, () => {
+				send({ jsonrpc: "2.0", id: "mixed-permission", method: "session/request_permission", params: {
 					sessionId: params.sessionId,
 					toolCall: { toolCallId: "native-tool-2", title: "Run native command", kind: "execute" },
 					options: [
 						{ optionId: "allow-once", name: "Allow once", kind: "allow_once" },
 						{ optionId: "reject-once", name: "Reject", kind: "reject_once" },
 					],
-				} }), 20);
+				} });
 			});
 			void Promise.all([bridge, decision]).then(([result, choice]) => {
 				notify({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `${result}|${choice}` } });
@@ -625,10 +627,22 @@ function sessionConfigOptions(restored = false) {
 	];
 }
 
-async function invokeMcpTool(server, text, onConnected) {
+/**
+ * Calls the bridge's `pi_echo` tool. `onConnected` runs after the MCP handshake; `onAccepted` once the bridge answered
+ * the `tools/call` POST. The SDK's server dispatches the call to its handler (Pi's tool request) before it hands out that
+ * streaming response, so anything `onAccepted` sends reaches Pi after the bridge call.
+ */
+async function invokeMcpTool(server, text, onConnected, onAccepted) {
 	const headers = Object.fromEntries(server.headers.map((header) => [header.name, header.value]));
 	const client = new Client({ name: "fake-gemini", version: "1" }, { capabilities: {} });
 	const transport = new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers } });
+	if (onAccepted) {
+		const post = transport.send.bind(transport);
+		transport.send = async (message, options) => {
+			await post(message, options);
+			if (message.method === "tools/call") onAccepted();
+		};
+	}
 	try {
 		await client.connect(transport);
 		onConnected?.();
