@@ -419,7 +419,7 @@ Nota: `context/*.e2e.test.ts` olha o corpo do pedido ao modelo (prompt de sistem
 | F2-13 | `--settings` e `--setting-sources` | `--settings` aceita arquivo (relativo ao diretório de trabalho) ou JSON inline e suas chaves chegam aos leitores; `--setting-sources` filtra os escopos | arquivo ausente, JSON inválido, valor que não é objeto e fonte inválida: código 1 e nenhum pedido ao modelo | -p | `context/settings.e2e.test.ts` | coberto |
 | F2-14 | Precedência das settings do Nycode | o `.nycode/settings.json` de um projeto confiável (`--approve`) sobrepõe o diretório do agente e `--thinking` sobrepõe os dois | projeto não confiável é ignorado; `--approve --no-approve` também | -p | `context/settings.e2e.test.ts` | coberto |
 | F2-15 | `prefix-cache-1h` | `harness.prefixCache1h` ou `NYCODE_PREFIX_CACHE_1H=1` põem TTL `1h` em prompt de sistema e ferramentas (o marcador da mensagem segue 5 min); numa sessão com UI (RPC) o `1h` liga sozinho | em `-p` o padrão é só `5m`; `NYCODE_PREFIX_CACHE_1H=0` vence a setting; `harness.prefixCache1h=false` desliga no RPC | -p, rpc | `context/settings.e2e.test.ts` | coberto |
-| F2-16 | claude-compat: `/config-set`, `/autocompact`, `/scroll-speed`, `/tui-set`, `/theme-set` | `/config-set` lista as chaves, grava `settings.json` (`compaction.enabled = false (gravado em settings.json)`) e recarrega a sessão; `/autocompact`, `/scroll-speed 3` e `/tui-set` gravam a chave | chave desconhecida, valor inválido (`use true/false`) e tema inexistente (`/config-set` e `/theme-set`) são recusados e nada é gravado | rpc | `context/compat-commands.e2e.test.ts` | coberto |
+| F2-16 | claude-compat: `/config-set`, `/autocompact`, `/scroll-speed`, `/theme-set` (o `/tui-set` está em X2) | `/config-set` lista as chaves, grava `settings.json` (`compaction.enabled = false (gravado em settings.json)`) e recarrega a sessão; `/autocompact` e `/scroll-speed 3` gravam a chave | chave desconhecida, valor inválido (`use true/false`) e tema inexistente (`/config-set` e `/theme-set`) são recusados e nada é gravado | rpc | `context/compat-commands.e2e.test.ts` | coberto |
 | F2-17 | claude-compat: `/effort` | o nível vale no pedido seguinte (`high`, `high`, `auto` = `medium`) | nível inválido avisa e não muda | rpc | `context/compat-commands.e2e.test.ts` | coberto |
 | F2-18 | claude-compat: `/recap` | resume os pedidos da sessão sem chamar o modelo | sessão vazia: "Nada a resumir ainda." | rpc | `context/compat-commands.e2e.test.ts` | coberto |
 | F2-19 | claude-compat: `/advisor` | `/advisor fake/m2` expõe a ferramenta `advisor`, a pergunta vai a `m2` e a resposta volta como resultado da ferramenta | formato errado, modelo indisponível, advisor com erro (`advisor falhou: …`); `/advisor off` remove a ferramenta | rpc | `context/compat-commands.e2e.test.ts` | coberto |
@@ -536,6 +536,7 @@ Nota: as BUG-M a BUG-P desta onda são as BUG-1 a BUG-4 do handback da lane. Os 
 | I4-10 | cartão subagent-background | `⇄ subagente · concluído · general-purpose · 1 turno`, alt+o mostra o relatório; modelo recebe "Background subagent run ... done" | I4-11: filho com 500: `falhou`, a 48 colunas | tui | `tui-ui/hook-cards.e2e.test.ts` | coberto |
 | I4-12 | cartão run-finished | `run start await:true`, exit 0: `▸ Bash · OK · mybuild` com a saída; modelo recebe "Run terminou: ... done exit 0" | I4-13: exit 3: `Erro 3`, prévia + "15 acima", alt+o e clique abrem/fecham a saída longa a 48 colunas | tui | `tui-ui/hook-cards.e2e.test.ts` | coberto |
 | X1 | `/cd` em ACP | n/a | `/cd sub` termina o prompt sem pedido ao modelo e o `bash pwd` seguinte roda no cwd da sessão; o aviso de recusa não chega ao cliente (a UI do ACP descarta avisos) | acp | `modes/acp.e2e.test.ts` ("acp /cd") | coberto |
+| X2 | `/tui-set` (claude-compat), modo de tela "ao vivo; senão no próximo início" | numa sessão regular, `/tui-set fullscreen` troca para a tela alternativa na hora ("Modo de tela fullscreen aplicado agora.") e grava `tuiMode` | no fullscreen, `/tui-set regular` grava a chave e cai no ramo "o modo não foi trocado agora" ("o core recusou a troca"); a tela segue alternativa e o próximo início abre no modo regular | tui | `flags/tui.e2e.test.ts` ("/tui-set") | coberto |
 
 Notas da onda 4:
 
@@ -763,6 +764,14 @@ Primeira rodada: 22 de 25 vermelhos. Os 3 verdes foram diagnosticados e refeitos
   afirma o comportamento do código (lane K1).
 - Os 13 comandos embutidos mandam ao modelo o comentário HTML do cabeçalho junto com o corpo
   (`claude-commands/expand.ts`): gasta tokens sem contrariar a doc (lane J4).
+- Troca de modo de tela ao vivo (`/tui-set`, `/settings`): o `switchTuiMode` move os componentes para o TUI novo sem
+  recriar os widgets, e os widgets que guardam o TUI da criação (sticky-prompt, o link `nycode-copy:` do code-blocks)
+  ficam presos ao antigo. Depois de regular para fullscreen ao vivo, não há sticky prompt e o cabeçalho do código
+  mostra `/copy-code` até o próximo início. No sentido contrário, o overlay não capturante que o sticky-prompt mantém
+  no fullscreen conta como "sobreposição aberta" e a troca é sempre recusada (vale no próximo início, X2). Antes do
+  BUG-X o overlay existia também no modo regular, e a troca era recusada nos dois sentidos. Se overlays não
+  capturantes devem bloquear a troca, e se os widgets devem ser recriados nela, é decisão do dono (revisão de
+  código, achado 5).
 
 ## Testes corrigidos (defeitos do teste, não do produto)
 
@@ -790,6 +799,24 @@ documentado; nenhuma afrouxa asserção nem soma retry.
 - I1-7 (`cli/background.e2e.test.ts`): a primeira versão esperava a sessão relançada viva. Um `--bg` é um run de
   print destacado e o relançado não tem prompt; sem contrato do que ele deve rodar, o teste registra o comportamento
   de hoje (mesmos ids, os dois terminam `exited`) e o BUG-T fica bloqueado nessa parte.
+- F2-16 (`context/compat-commands.e2e.test.ts`): o nome do teste e a linha da matriz diziam cobrir `/tui-set`, mas o
+  corpo só rodava `/scroll-speed` e `/theme-set`. O nome e a linha foram corrigidos, e o `/tui-set` ganhou teste
+  próprio (X2).
+
+## Revisão de código (code-reviewer, 2026-12-11)
+
+Revisão dos fixes de `src/`, da camada `support/`, da integração e da lane live. Nenhum achado bloqueante.
+
+| Achado | Severidade | Disposição |
+|---|---|---|
+| 1. O sandbox usa `TMPDIR=/tmp`, dividido com as sessões reais (`nycode-fleet-<uid>`, `nycode-subagent-tree-*`) | importante | mantido: o objetivo fixa `TMPDIR=/tmp` na receita de isolamento. O estado do CLI em `/tmp` só é varrido quando o dono morreu (pid morto), e cada processo lê a própria pasta de frota; os testes que precisam de temporário privado (K1-21, K3-17) apontam `TMPDIR` para o sandbox |
+| 2. Servidores tmux e raízes `nye2e-*` sobram de execuções interrompidas | importante | corrigido em `5b463b1b8`: cada raiz guarda o pid dono e o carregamento do suporte varre as de dono morto (processos e diretório); as 2 sobras e as 6 raízes vistas na revisão foram removidas à mão |
+| 3. A lane live podia passar do teto de US$ 2 (passos com o saldo inteiro; custo ilegível contado como zero) | importante | corrigido em `c79d80d51` |
+| 4. O transcript de run cortado por `maxTurns` ia para o scratch do spawner, apagado na saída dele | menor | corrigido em `30f7d89c1` (BUG-AE) |
+| 5. Sticky-prompt e code-blocks se ligam ao TUI na criação do widget; a troca de modo ao vivo não recria widgets | menor | registrado (anterior à branch, ver Observações); o X2 fixa o comportamento da troca ao vivo |
+| 6. `TuiAltScreen.showOverlay` grava `maxHeight` no objeto do chamador | menor | mantido: é o fix do BUG-L (o host relê as opções a cada quadro); num objeto estático de extensão o único efeito é o próprio teto `"100%"` do fullscreen |
+| 7. O gate reconhece o ACP por `ctx.mode === "print"` | menor | mantido: hoje só o ACP liga uma UI em modo print, e o comentário e o `gate.test.ts` cobrem; uma capacidade explícita da UI mudaria o contrato das extensões, fora do escopo |
+| 8. `respawn --all` devolve erro no meio do laço sem listar o que já relançou | menor | mantido: segue o padrão dos erros que o laço já devolvia; o estado parcial fica no meta de cada sessão |
 
 ## Andamento
 
