@@ -4,9 +4,22 @@
 
 ### Breaking Changes
 
+- The package now has an `exports` map (`.` with `types`, `import` and `default`, plus `./package.json`): deep imports such as `@nycode/tui/dist/...` stop resolving. Nothing in the repository imports a subpath (tui audit, L6-06).
 - Removed 21 values and 40 types from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
+### Added
+
+- `tui.app.debug` keybinding (default `shift+ctrl+d`) for the `TUI.onDebug` callback; it can be rebound or disabled in `keybindings.json` like any other action. The key was fixed before (tui audit, Q9).
+
 ### Fixed
 
+- Text drawn by the TUI no longer carries bidi embeddings, overrides and isolates (U+202A to U+202E, U+2066 to U+2069); before, only the window title dropped them, so text that others wrote could reorder what a line showed (Trojan Source). Directional marks, Unicode tags and right-to-left letters are untouched (tui audit, Q10).
+- `VStack.render` without a viewport gives a growing `ScrollView` (`basis: 0, grow: 1`) its content height, so the repaint `ui.stop()` leaves behind shows the whole transcript and not only the dock (tui audit, L3-02).
+- Markdown with many unclosed `*` or `_` openers (`**a* ` repeated) parses in linear time instead of quadratic (20 000 characters took over a second). An emphasis opener now looks at most 64 delimiter runs ahead for its closer; a closer further away leaves the opener as text (tui audit, L2b-02).
+- Markdown LaTeX no longer prints a NUL byte when `\!` is a command argument (`\frac\!{a}{b}`, `x^\!`, `\sqrt\!`); the argument is empty.
+- Wrapping one word that breaks into more than about 125 000 lines, and a `VStack` child with that many lines, no longer throw `RangeError: Maximum call stack size exceeded`.
+- A transcript search query longer than about 50 000 characters (a large paste) shows no matches instead of crashing the render with "Regular expression too large" (tui audit, L3-03).
+- `SettingsList` shows each control character of a label (theme file names, extension tool names) as a space instead of sending it to the terminal.
+- The package ships a `LICENSE` file (MIT), listed in `files` (tui audit, L6-08).
 - Markdown numeric character references that decode to terminal control characters (`&#27;`, `&#x1b;`, `&#x9b;`, `&#13;`) are stripped from rendered text, like raw control characters in the source. Before, marked decoded them after the source sanitizer and the escape reached the terminal (tui audit, L2b-01)
 - Nested lists and blockquotes deeper than the width drop the list marker once it leaves no column for content, so the output grows linearly with the depth instead of quadratically (tui audit, L2b-03)
 - An incomplete input sequence longer than 4096 characters no longer grows the pending input buffer without bound: without a terminal reply header, or with a header of 4096 characters or more, it is discarded; a reply keeps its header and stays pending until its terminator, losing its middle (tui audit, L1-01)

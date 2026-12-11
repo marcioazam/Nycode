@@ -199,6 +199,10 @@
       "$ref": "#/$defs/KeybindingValue",
       "description": "Scroll viewport to bottom"
     },
+    "tui.app.debug": {
+      "$ref": "#/$defs/KeybindingValue",
+      "description": "Run the debug callback"
+    },
     "app.interrupt": {
       "$ref": "#/$defs/KeybindingValue",
       "description": "Cancel or abort"

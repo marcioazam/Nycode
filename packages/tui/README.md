@@ -79,7 +79,7 @@ tui.start();
 tui.stop();
 tui.requestRender(); // Request a re-render
 
-// Global debug key handler (Shift+Ctrl+D)
+// Global debug key handler (tui.app.debug, Shift+Ctrl+D by default)
 tui.onDebug = () => console.log("Debug triggered");
 ```
 

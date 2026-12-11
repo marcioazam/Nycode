@@ -202,7 +202,8 @@ function wrapSingleLine(line: string, width: number): string[] {
 			// Break long token - breakLongWord handles its own resets
 			const broken = breakLongWord(token, width, tracker);
 			currentLine = broken.pop() ?? "";
-			wrapped.push(...broken);
+			// A loop, not push(...broken): spreading more than about 125k lines overflows the call stack.
+			for (const line of broken) wrapped.push(line);
 			currentVisibleLength = visibleWidth(currentLine);
 			continue;
 		}

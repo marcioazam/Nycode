@@ -3,7 +3,7 @@
  */
 
 import assert from "node:assert";
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import { Key } from "../../src/keyboard/key-ids.ts";
 import { matchesKey } from "../../src/keyboard/key-matching.ts";
 import { parseKey } from "../../src/keyboard/key-parsing.ts";
@@ -12,8 +12,22 @@ import {
 	decodePrintableKey,
 	isKeyRelease,
 	isKeyRepeat,
+	isKittyProtocolActive,
 	setKittyProtocolActive,
 } from "../../src/keyboard/protocol/kitty-protocol.ts";
+
+// The flag is module state: a failed assertion between `setKittyProtocolActive(true)` and the reset would leak it.
+afterEach(() => setKittyProtocolActive(false));
+
+describe("kitty protocol flag isolation", () => {
+	it("a test may leave the flag on", () => {
+		setKittyProtocolActive(true);
+	});
+
+	it("the next test starts with the flag off", () => {
+		assert.strictEqual(isKittyProtocolActive(), false);
+	});
+});
 
 function withEnv(name: string, value: string | undefined, fn: () => void): void {
 	const previous = process.env[name];

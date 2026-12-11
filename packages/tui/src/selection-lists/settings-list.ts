@@ -1,4 +1,4 @@
-import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from "../ansi-text/ansi-text.ts";
+import { replaceControlCharacters, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "../ansi-text/ansi-text.ts";
 import { fuzzyFilter } from "../autocomplete/fuzzy.ts";
 import { getKeybindings, getSelectPageIndex } from "../keyboard/keybindings.ts";
 import { Input } from "../line-editing/input.ts";
@@ -131,7 +131,10 @@ export class SettingsList implements Component {
 		const { startIndex, endIndex } = this.getVisibleRange(displayItems);
 
 		// Calculate max label width for alignment
-		const maxLabelWidth = Math.min(36, Math.max(...this.items.map((item) => visibleWidth(item.label))));
+		const maxLabelWidth = Math.min(
+			36,
+			Math.max(...this.items.map((item) => visibleWidth(replaceControlCharacters(item.label)))),
+		);
 
 		// Render visible items
 		for (let i = startIndex; i < endIndex; i++) {
@@ -143,7 +146,9 @@ export class SettingsList implements Component {
 			const prefixWidth = visibleWidth(prefix);
 
 			// Pad label to align values
-			const labelPadded = item.label + " ".repeat(Math.max(0, maxLabelWidth - visibleWidth(item.label)));
+			// Labels come from callers (file names, extension tools): control characters must not reach the terminal.
+			const label = replaceControlCharacters(item.label);
+			const labelPadded = label + " ".repeat(Math.max(0, maxLabelWidth - visibleWidth(label)));
 			const labelText = this.theme.label(labelPadded, isSelected);
 
 			// Calculate space for value

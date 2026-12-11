@@ -44,13 +44,45 @@ class MarkdownTokenizer extends Tokenizer {
 	}
 }
 
+// marked scans the whole rest of the source for the closer of every emphasis opener, so unclosed openers make a
+// source quadratic. An opener now sees at most this many delimiter runs after its own: a closer further away leaves
+// the opener as text (ordinary documents never nest emphasis that deep).
+const MAX_EMPHASIS_DELIMITER_RUNS = 64;
+const DELIMITER_RUN_REGEX = /[*_]+/g;
+
+/** Length of the part of `src` an emphasis opener may scan, cut after a whole delimiter run plus one more character. */
+function emphasisWindowLength(src: string, maskedSrc: string): number {
+	const offset = maskedSrc.length - src.length;
+	DELIMITER_RUN_REGEX.lastIndex = offset;
+	// The first run is the opener itself.
+	let match = DELIMITER_RUN_REGEX.exec(maskedSrc);
+	for (let runs = 0; match && runs < MAX_EMPHASIS_DELIMITER_RUNS; runs++) match = DELIMITER_RUN_REGEX.exec(maskedSrc);
+	if (!match) return src.length;
+	// The character after the run is the lookahead the closer patterns need; a lone high surrogate would not classify.
+	const end = match.index + match[0].length;
+	const high = maskedSrc.charCodeAt(end) >= 0xd800 && maskedSrc.charCodeAt(end) <= 0xdbff;
+	return Math.min(src.length, end - offset + (high ? 2 : 1));
+}
+
 const markdownParser = new Marked();
 markdownParser.setOptions({
 	tokenizer: new MarkdownTokenizer(),
 });
 const cjkEmStrong = markedCjkFriendly().tokenizer?.emStrong;
 markdownParser.use({
-	...(cjkEmStrong ? { tokenizer: { emStrong: cjkEmStrong } } : {}),
+	...(cjkEmStrong
+		? {
+				tokenizer: {
+					emStrong(this: Tokenizer, src: string, maskedSrc: string, prevChar?: string) {
+						const length = emphasisWindowLength(src, maskedSrc);
+						if (length >= src.length) return cjkEmStrong.call(this, src, maskedSrc, prevChar);
+						// Clip both strings at the same end so the offset of `src` inside `maskedSrc` stays the same.
+						const clippedMasked = maskedSrc.slice(0, maskedSrc.length - src.length + length);
+						return cjkEmStrong.call(this, src.slice(0, length), clippedMasked, prevChar);
+					},
+				},
+			}
+		: {}),
 	extensions: [...LATEX_MARKDOWN_EXTENSIONS],
 });
 
