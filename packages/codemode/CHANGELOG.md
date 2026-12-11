@@ -7,6 +7,7 @@
 - Removed 8 values and 31 types from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
 - A script that runs past `memoryLimitBytes` now ends with `InternalError: out of memory` and `kind: "sandbox"` (was `"script"`; an out-of-memory while the source compiles stays `"script"`), even inside `try`/`catch`/`finally` or after an `await`; its `catch` and `finally` blocks no longer run (quickjs-wasi 3.7.0, QuickJS-NG 0.18.0). The output emitted before the failure is kept
 - `InlineCodemodeSandbox` and `RemoteCodemodeSandbox` now throw when `interruptBudget` is not a positive safe integer, instead of interrupting the script at its first poll (`0`, a negative number, `NaN`), rounding a fraction down, or never interrupting it (`Infinity`, `2 ** 53` and above)
+- `serveCodemodeRemote` (and `CodemodeSandboxDurableObject`) fails every request with a `kind: "sandbox"` error when its own `maxMemoryLimitBytes` is not a number of bytes from 1 to 4294967295, instead of running with no memory limit (`0`, `NaN`) or a wrapped-around one (a negative number). `0` was never documented as "no limit": it only lifted the limit by accident, as QuickJS reads it. To migrate, set a positive limit or leave the option unset (the Durable Object then keeps its 32 MiB default)
 
 ### Changed
 
@@ -21,7 +22,7 @@
 - The store keeps `__proto__` as an own key: `load("__proto__")` returns the snapshot's value, and a `store("__proto__", v)` write reaches `storeWrites.set` as an own key instead of being dropped or set as its prototype
 - `serveCodemodeRemote` uses its own interrupt budget when a request names one that is not a positive safe integer, instead of timing out at the first poll
 - Freeing a `WeakMap` whose symbol values are also its keys no longer crashes the VM (QuickJS-NG #1835)
-- `serveCodemodeRemote` (and `CodemodeSandboxDurableObject`) fails every request with a `kind: "sandbox"` error naming the field when its own `maxMemoryLimitBytes` is not a number of bytes from 1 to 4294967295 or its `maxInterruptBudget` is not a positive safe integer, instead of running with no memory limit (`0`, `NaN`, a negative number) or timing out at the first poll
+- `serveCodemodeRemote` (and `CodemodeSandboxDurableObject`) fails every request with a `kind: "sandbox"` error naming the field when its own `maxInterruptBudget` is not a positive safe integer, instead of timing out at the first poll
 - `execute()` rejects, instead of throwing at the call, when `options.store` holds a value JSON cannot (a `bigint`, a cycle)
 - `schemaToType` without a `type` chooses an object or an array by the value of `properties`, `additionalProperties`, `items` and `prefixItems`, not by the key being present with the value `undefined`
 - `resolveSchemaRef` reads an empty pointer segment as the key `""` (RFC 6901): `#/$defs/` no longer resolves to `$defs` itself, and `#/` no longer to the root

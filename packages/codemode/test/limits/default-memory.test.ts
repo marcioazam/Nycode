@@ -3,6 +3,9 @@ import { CodemodeSandbox, InlineCodemodeSandbox, loadQuickJSWasm } from "../../s
 
 const MIB = 1024 * 1024;
 
+/** Each case holds up to ~300 MiB of strings (1.16 s at worst under load): well past vitest's 5 s default on a slow runner. */
+const ALLOCATION_TIMEOUT = { timeout: 30_000 };
+
 /** Holds `mib` distinct 1 MiB strings at once, so the VM heap grows by about that much. */
 const allocate = (mib: number) =>
 	`const held = []; for (let i = 0; i < ${mib}; i++) held.push("x".repeat(${MIB}) + i); return held.length`;
@@ -22,7 +25,7 @@ const BACKENDS = {
 };
 
 describe.each(Object.entries(BACKENDS))("%s backend default memory limit", (_name, create) => {
-	it("stops a script that holds more than 256 MiB when the caller sets no limit", async () => {
+	it("stops a script that holds more than 256 MiB when the caller sets no limit", ALLOCATION_TIMEOUT, async () => {
 		const sandbox = create();
 		try {
 			expect(await sandbox.execute(allocate(300))).toMatchObject({
@@ -35,7 +38,7 @@ describe.each(Object.entries(BACKENDS))("%s backend default memory limit", (_nam
 		}
 	});
 
-	it("keeps an explicit limit, lower than the default", async () => {
+	it("keeps an explicit limit, lower than the default", ALLOCATION_TIMEOUT, async () => {
 		const sandbox = create(32 * MIB);
 		try {
 			expect(await sandbox.execute(allocate(64))).toMatchObject({ ok: false, error: { kind: "sandbox" } });
@@ -44,7 +47,7 @@ describe.each(Object.entries(BACKENDS))("%s backend default memory limit", (_nam
 		}
 	});
 
-	it("keeps an explicit limit, higher than the default", async () => {
+	it("keeps an explicit limit, higher than the default", ALLOCATION_TIMEOUT, async () => {
 		const sandbox = create(1024 * MIB);
 		try {
 			expect(await sandbox.execute(allocate(300))).toMatchObject({ ok: true, value: 300 });
@@ -53,7 +56,7 @@ describe.each(Object.entries(BACKENDS))("%s backend default memory limit", (_nam
 		}
 	});
 
-	it("lets 4294967295 ask for the maximum", async () => {
+	it("lets 4294967295 ask for the maximum", ALLOCATION_TIMEOUT, async () => {
 		const sandbox = create(0xffff_ffff);
 		try {
 			expect(await sandbox.execute(allocate(300))).toMatchObject({ ok: true, value: 300 });
