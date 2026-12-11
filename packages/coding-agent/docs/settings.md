@@ -106,12 +106,12 @@ See [Compaction Reference](compaction.md) for trigger, summarization, and valida
 | `fullscreenScrollbar` | `"auto" \| "always" \| "hidden"` | `"auto"` | Fullscreen transcript scrollbar behavior. |
 | `fullscreenCopyOnSelect` | boolean | `true` | Copy selected text automatically in fullscreen mode. |
 | `fullscreenWheelScrollLines` | `"auto"` \| number | `"auto"` | Lines per mouse-wheel event in fullscreen mode, from 1 to 100. `"auto"` moves one line per event in local macOS terminals, which already accelerate wheel and trackpad input; elsewhere, and over SSH, it speeds up fast wheel spins to at most 6 lines per event. Alt+wheel moves five times as far. |
-| `editorPaddingX` | number | `0` | Horizontal editor padding from 0 to 3 cells. |
+| `editorPaddingX` | number | `0` | Horizontal editor padding from 0 to 3 cells. Applies to the core editor; the default capsule editor (`ui` extension) always uses at least 4 cells. |
 | `outputPad` | `0 \| 1` | `1` | Horizontal transcript padding for messages, tool output, `!` command output, and summary blocks. |
 | `autocompleteMaxVisible` | number | `5` | Visible autocomplete entries, from 3 to 20. |
 | `showHardwareCursor` | boolean | `false` | Use the terminal cursor instead of Nycode's drawn cursor. Nycode still positions it for input methods. |
 | `terminal.showImages` | boolean | `true` | Display inline images when supported. |
-| `terminal.imageWidthCells` | number | `60` | Preferred inline image width in terminal cells. |
+| `terminal.imageWidthCells` | number | `60` | Preferred inline image width in terminal cells. With the default extensions, an image the `read` tool returns is drawn as a 16-cell thumbnail next to its name, type and size; other images use this width. |
 | `terminal.clearOnShrink` | boolean | `false` | Clear empty rows when rendered content shrinks. When unset, `NYCODE_CLEAR_ON_SHRINK=1` enables it. |
 | `terminal.showTerminalProgress` | boolean | `false` | Show OSC 9;4 progress in the terminal tab. |
 | `terminal.hyperlinks` | `boolean \| "auto"` | `"auto"` | Override OSC 8 hyperlink detection. |
@@ -119,8 +119,8 @@ See [Compaction Reference](compaction.md) for trigger, summarization, and valida
 | `terminal.trueColor` | `boolean \| "auto"` | `"auto"` | Override true-color detection. |
 | `images.autoResize` | boolean | `true` | Resize images to at most 2000 by 2000 pixels before sending them to a model. |
 | `images.blockImages` | boolean | `false` | Prevent images from being sent to models. |
-| `markdown.codeBlockIndent` | string | `"  "` | Prefix used to indent rendered code blocks. |
-| `markdown.mermaid` | `"off" \| "final" \| "streaming"` | `"streaming"` | Mermaid rendering mode. |
+| `markdown.codeBlockIndent` | string | `"  "` | Prefix used to indent rendered code blocks. The default `code-blocks` extension draws blocks with its own padding and ignores it; it applies with `-ne`. |
+| `markdown.mermaid` | `"off" \| "final" \| "streaming"` | `"streaming"` | Mermaid rendering mode. With the default `code-blocks` extension, `final` and `streaming` both draw a diagram once its fence closes. |
 
 See [Themes](themes.md) and [Terminal Setup](terminal-setup.md) for format and platform details.
 
