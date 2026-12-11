@@ -544,6 +544,7 @@ Nota: as BUG-M a BUG-P desta onda são as BUG-1 a BUG-4 do handback da lane. Os 
 | I4-12 | cartão run-finished | `run start await:true`, exit 0: `▸ Bash · OK · mybuild` com a saída; modelo recebe "Run terminou: ... done exit 0" | I4-13: exit 3: `Erro 3`, prévia + "15 acima", alt+o e clique abrem/fecham a saída longa a 48 colunas | tui | `tui-ui/hook-cards.e2e.test.ts` | coberto |
 | X1 | `/cd` em ACP | n/a | `/cd sub` termina o prompt sem pedido ao modelo e o `bash pwd` seguinte roda no cwd da sessão; o aviso de recusa não chega ao cliente (a UI do ACP descarta avisos) | acp | `modes/acp.e2e.test.ts` ("acp /cd") | coberto |
 | X2 | `/tui-set` (claude-compat), modo de tela "ao vivo; senão no próximo início" | numa sessão regular, `/tui-set fullscreen` troca para a tela alternativa na hora ("Modo de tela fullscreen aplicado agora.") e grava `tuiMode` | no fullscreen, `/tui-set regular` grava a chave e cai no ramo "o modo não foi trocado agora" ("o core recusou a troca"); a tela segue alternativa e o próximo início abre no modo regular | tui | `flags/tui.e2e.test.ts` ("/tui-set") | coberto |
+| X3 | `subagent.respawn` (padrão ligado; `NYCODE_SUBAGENT_RESPAWN` prevalece) | o primeiro pedido do filho recebe 500; com `NYCODE_SUBAGENT_RESPAWN_DELAY_MS=50` ele é reiniciado sobre a sessão salva (o 2º pedido traz a tarefa original e "Your previous run of this task stopped unexpectedly") e o pai recebe `CHILD-RECOVERED` com a nota `[respawned 1 time(s): ...CHILD-PROVIDER-BROKE...]` | `subagent: { respawn: false }` no settings.json: um só pedido do filho e o pai recebe `Agent error: 500` (era o BUG-AG) | -p | `agentic/delegation.e2e.test.ts` ("X3") | coberto |
 
 Notas da onda 4:
 
@@ -947,6 +948,7 @@ Primeira rodada: 22 de 25 vermelhos. Os 3 verdes foram diagnosticados e refeitos
 | BUG-AE (revisão de código, achado 4): o transcript de um run cortado por `maxTurns` ia para o scratch privado do spawner quando ele é um subagente, apagado na saída dele, e a nota de saída parcial apontava para um arquivo que some | `test/extensions/subagent/handback/handback-hardening.test.ts`: o transcript caiu em `base/nycode-scratch/1-abcdef12` | `30f7d89c1` | 2026-12-11 subagentes (cont. do BUG-Q) |
 | Lane live (bench, revisão de código, achado 3): o teto de US$ 2 não valia entre passos de um smoke (cada passo recebia o saldo inteiro) nem depois de um custo ilegível (contado como zero) | `bench/e2e_live/test_e2e_live.py` (4 testes): smokes seguintes rodavam depois de um gasto desconhecido; o passo 2 recebia `1.5000` em vez de `1.0000` | `c79d80d51` | n/a (`docs/bench/e2e-live.md` descreve o orçamento) |
 | BUG-AF: fora do TUI interativo, `/color` e `/focus` diziam que o controle de interface "ainda não foi portado"; ele existe no TUI e falta só nos modos sem tela | `commands/compat.e2e.test.ts` (K5-8 e K5-9) contra o bundle, que ainda imprimia o texto antigo | `576c3d6e1` | 2026-12-11 claude-compat |
+| BUG-AG (auditoria de chaves sem teste): `subagent.respawn: false` no settings.json não desligava o reinício de um filho que falhou; a chave era resolvida e documentada, mas só `NYCODE_SUBAGENT_RESPAWN=0` era lido | `agentic/delegation.e2e.test.ts` (X3, `06f3aaba9`): `expected [...] to have a length of 1 but got 2` (o filho recebeu o 2º pedido); `respawn.test.ts` cobre a precedência | `c54ded9d4` | 2026-12-11 subagent |
 
 ## Observações (sem contrato documentado: relatadas, não corrigidas)
 
@@ -1090,3 +1092,6 @@ Revisão dos fixes de `src/`, da camada `support/`, da integração e da lane li
   teclas). Achados: BUG-V a BUG-AD e a regressão do `/checkup`. A revisão de código trouxe o BUG-AE, o teto da
   lane live e a varredura de raízes órfãs. A auditoria "citado mas nunca rodado" (`/tui-set` em F2-16 e 15
   comandos em F2-21b) virou o X2 e a lane K5.
+- 2026-12-11: a lane K5 achou o BUG-AF; a auditoria das chaves de settings sem linha na matriz achou o BUG-AG
+  (`subagent.respawn`, linha X3). Com isso as auditorias de cobertura (flags, comandos RPC, ferramentas,
+  comandos de barra, extensões, ações de tecla e chaves de settings) ficam sem pendência.
