@@ -73,7 +73,11 @@ function sessionText(box: Sandbox): string {
 	return file ? readFileSync(file, "utf8") : "";
 }
 
-/** fake/mwarm: priced, with an 11 s prompt cache lifetime (the refresh timer is min(90%, ttl - 10 s) = 1 s). */
+/**
+ * fake/mwarm: priced, with a 15 s prompt cache lifetime: the refresh timer is min(90%, ttl - 10 s) = 5 s after the
+ * request. A refresh is priced on the last recorded turn, so the first turn must be recorded by then; the 1 s timer of
+ * an 11 s lifetime lost that race on a loaded machine and warming stopped ("cache economics unavailable").
+ */
 const WARM_MODEL = {
 	id: "mwarm",
 	name: "Fake warm",
@@ -81,7 +85,7 @@ const WARM_MODEL = {
 	contextWindow: 64_000,
 	maxTokens: 4096,
 	cost: { input: 1000, output: 2000, cacheRead: 0, cacheWrite: 0 },
-	promptCache: { short: 11 },
+	promptCache: { short: 15 },
 };
 
 function withWarmModel(rig: Rig, settings: Record<string, unknown> = {}): void {

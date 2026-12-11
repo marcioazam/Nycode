@@ -5,7 +5,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { MET, scriptVerdicts } from "../agentic/helpers.ts";
-import { readSession, sessionFiles } from "../sessions/session-helpers.ts";
+import { sessionFiles } from "../sessions/session-helpers.ts";
+import { jsonLines, waitFor } from "../support/cli.ts";
 import { lastUserText, reply, toolCall } from "../support/fake-llm.ts";
 import type { Tui } from "../support/tmux.ts";
 import { command, settled, squash, submit, useUiRig } from "../tui-ui/helpers.ts";
@@ -61,11 +62,15 @@ describe("/guided-goal in the terminal UI", () => {
 		}
 		await tui.waitFor("the kickoff turn", () => rig.llm.turns().length > 0);
 		const kickoff = lastUserText(rig.llm.turns()[0] as NonNullable<ReturnType<typeof rig.llm.turns>[0]>);
-		// The "2k" answer is the goal's token budget, kept in the session's goal entry.
-		const goal = sessionFiles(rig.box.root)
-			.flatMap(readSession)
-			.find((e) => e.customType === "goal" && JSON.stringify(e.data).includes("ship the report"));
-		expect(goal?.data).toMatchObject({ state: "active", budget: { tokens: 2000 } });
+		// The "2k" answer is the goal's token budget, kept in the session's goal entry. A session a command starts has no
+		// user message, so its file appears only once the first reply is recorded, after the kickoff request reached the
+		// provider: wait for the entry, reading complete lines only (the file may be mid-write).
+		const goal = await waitFor("the goal entry in the session file", () =>
+			sessionFiles(rig.box.root)
+				.flatMap((file) => jsonLines(readFileSync(file, "utf8").replace(/[^\n]*$/, "")))
+				.find((e) => e.customType === "goal" && JSON.stringify(e.data).includes("ship the report")),
+		);
+		expect(goal.data).toMatchObject({ state: "active", budget: { tokens: 2000 } });
 		expect(kickoff).toContain('condition: "ship the report. Done when: report.md exists. Constraints: no new deps"');
 	});
 

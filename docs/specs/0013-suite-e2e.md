@@ -745,7 +745,7 @@ Notas da onda 5:
 | K3-22 | `app.session.new`, `.tree`, `.fork` e `.resume` (sem tecla padrão) | atribuídas (Alt+N, G, K, R mais `/reload`), abrem a árvore, o seletor de fork e o `/resume` e iniciam uma sessão nova | antes de atribuir, as quatro teclas não fazem nada visível | tui | `display/keys-2.e2e.test.ts` (K3-22) | coberto |
 | K3-skip-1 | `branchSummary.skipPrompt` `true` | ao navegar a árvore para outro ramo não pergunta: "Navigated to selected point"; o turno seguinte vai sem resumo (usuário: `one`, `branch prompt`) | n/a: o contraste é o K3-skip-2 | tui | `display/keys-2.e2e.test.ts` (K3-skip-1) | coberto |
 | K3-skip-2 | `branchSummary.skipPrompt` padrão (`false`) | n/a | o TUI pergunta "Summarize branch?" com a opção "No summary" e não navega antes da resposta | tui | `display/keys-2.e2e.test.ts` (K3-skip-2) | coberto |
-| K4-1 | `cacheWarming` | no padrão (`idle`) um modelo com `promptCache.short: 11` (timer = menor entre 90% do TTL e TTL menos 10 s, ou seja 1 s) recebe, depois do turno, um segundo pedido com as mesmas `messages`, o mesmo modelo e `max_completion_tokens: 1` (o turno real tinha 4096) | `off`: `/session` mostra `Mode: off Status: Inactive (cache warming disabled)` e o provedor viu 1 turno; `streaming`: depois do run `Mode: streaming Status: Inactive (agent run settled)` e 1 turno; modelo sem `promptCache`: `Mode: idle Status: Inactive (cache lifetime unavailable)` e 1 turno | rpc (pedido), tui (`/session`) | `settings/runtime-3.e2e.test.ts` (`cacheWarming`, 4 testes) | coberto |
+| K4-1 | `cacheWarming` | no padrão (`idle`) um modelo com `promptCache.short: 15` (timer = menor entre 90% do TTL e TTL menos 10 s, ou seja 5 s) recebe, depois do turno, um segundo pedido com as mesmas `messages`, o mesmo modelo e `max_completion_tokens: 1` (o turno real tinha 4096) | `off`: `/session` mostra `Mode: off Status: Inactive (cache warming disabled)` e o provedor viu 1 turno; `streaming`: depois do run `Mode: streaming Status: Inactive (agent run settled)` e 1 turno; modelo sem `promptCache`: `Mode: idle Status: Inactive (cache lifetime unavailable)` e 1 turno | rpc (pedido), tui (`/session`) | `settings/runtime-3.e2e.test.ts` (`cacheWarming`, 4 testes) | coberto |
 | K4-2a | `notices.cacheWarming` | `true`: "Cache warmed: $0.02" aparece depois do refresh (10 de entrada a 1000 e 5 de saída a 2000 por milhão) | `false`: o refresh continua gravado no arquivo da sessão (`"kind":"cache_warm"`), 2 pedidos chegaram ao provedor e a tela não tem "Cache warmed" | tui | `settings/runtime-3.e2e.test.ts` (`cacheWarming`, 2 últimos testes) | coberto |
 | K4-2b | `notices.cacheMisses` | `true`: o turno 1 grava 30000 tokens no cache e o turno 2 cobra os 30100 tokens do prompt como entrada: "Cache miss: 30k tokens re-billed (~$30.10)" | com os quatro notices em `false` a mesma sessão não mostra "Cache miss" | tui, relay | `settings/runtime-3.e2e.test.ts` (`notices`, 3 testes) | coberto |
 | K4-2c | `notices.reasoningDrops` | `true`: `input_transformations: [{type: "thinking_dropped", reason: "signature_invalid"}]` no turno 2 mostra "Anthropic dropped 1 thinking block: signature_invalid (details in session)" | com `false` a frase não aparece | tui, relay | `settings/runtime-3.e2e.test.ts` (`notices`, 3 testes) | coberto |
@@ -1028,6 +1028,12 @@ Primeira rodada: 22 de 25 vermelhos. Os 3 verdes foram diagnosticados e refeitos
   observável do fim da guarda; a espera é determinística, não um `sleep` de folga (lane K2).
 - `/clone-as` numa sessão ainda não salva: `claude-compat/commands/session/branch.ts` tem a recusa "A sessão ainda não tem mensagens para copiar.", mas o ramo nunca é alcançado; chega a recusa do core em inglês ("/branch falhou: This session has not been saved yet..."). O K5-6 afirma o texto observado (lane K5).
 - `/color default` restaura a cor do nível de raciocínio (141 no tema escuro), não a da borda na abertura (38): a recoloração (`updateEditorBorderColor`) só roda quando algo a pede. O K5-8 fixa 141 com comentário (lane K5).
+- O refresh do `cacheWarming` é decidido pelo tamanho do último turno gravado (`core/prompt-cache/cache-warmer.ts`,
+  `lastPromptTokens`). Se o primeiro turno de uma sessão ainda está no stream quando o timer dispara (TTL curto da
+  Anthropic: 270 s), a decisão vê 0 tokens, para com `cache economics unavailable` e só volta no próximo pedido
+  real: um primeiro turno longo e sem ferramentas fica sem aquecimento ocioso. Sonda de 2026-12-11: com o primeiro
+  turno parado no stream, nenhum refresh em 4 s; com um turno anterior gravado, o refresh do turno parado sai
+  durante o stream.
 
 ## Testes corrigidos (defeitos do teste, não do produto)
 
@@ -1058,6 +1064,15 @@ documentado; nenhuma afrouxa asserção nem soma retry.
 - F2-16 (`context/compat-commands.e2e.test.ts`): o nome do teste e a linha da matriz diziam cobrir `/tui-set`, mas o
   corpo só rodava `/scroll-speed` e `/theme-set`. O nome e a linha foram corrigidos, e o `/tui-set` ganhou teste
   próprio (X2).
+- K1-18 (`commands/extension-2.e2e.test.ts`): lia o arquivo de sessão assim que o pedido do kickoff chegava ao
+  provedor. Uma sessão aberta pelo `/guided-goal` não tem mensagem de usuário (o kickoff é `custom_message`), então
+  o arquivo só nasce quando a primeira resposta é gravada (`hasConversation`); sob carga, na rodada 1 do 3x, a
+  leitura chegou antes. Agora espera a entrada do goal com prazo, lendo só linhas completas. Sonda: com o kickoff
+  parado no stream, o texto parcial aparece na tela e nenhum arquivo de sessão existe.
+- K4-1 e K4-2 (`settings/runtime-3.e2e.test.ts`): o modelo de teste tinha TTL de 11 s, timer de 1 s; o refresh é
+  decidido pelo último turno gravado, e na rodada 1 o primeiro turno não estava gravado 1 s depois do pedido (o
+  aquecimento parou com 0 tokens). O TTL passou a 15 s (timer de 5 s); o que se afirma do refresh não mudou. A
+  observação de produto está em "Observações".
 
 ## Revisão de código (code-reviewer, 2026-12-11)
 
