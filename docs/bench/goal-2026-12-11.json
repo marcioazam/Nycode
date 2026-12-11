@@ -67,8 +67,23 @@
   ],
   "rounds": [
     {
+      "id": "goal11-tb21-ab-20261211",
+      "status": "running",
+      "arms": [
+        "nycode",
+        "nycode-ponytail-off"
+      ],
+      "k": 2,
+      "runs": 324,
+      "budget_usd": 130,
+      "incidents": [
+        "host suspend 2026-12-11 04:22:08-08:56:15 (16447 s): 3 runs have wall_s inflated by the suspend (timeouts fired on awake time); ponytail-off compile-compcert rep 1 ended with an expired OAuth token (401)",
+        "tmp-guard deleted Harbor's compose files (TMPDIR=/tmp) of 5 running trials: compose down failed, orphan containers removed by hand at 09:12; verifier ran in all 5"
+      ]
+    },
+    {
       "id": "goal11-tb21-h7-20261211",
-      "status": "queued (chain v2 r3ifu3) after round 1 audit and the ready marker",
+      "status": "queued (chain v3 r9bix7, TMPDIR on disk) after round 1 audit and the ready marker",
       "arms": [
         "nycode",
         "nycode-verify",
