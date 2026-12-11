@@ -17,7 +17,7 @@ goal, `docs/bench/goal-2026-12-11.md`), e quais mudanças têm evidência sufici
   com Parallel e Exa. O brief listava as fontes já lidas nas pesquisas de 2026-12-09 e de 2026-12-11, para não
   repeti-las.
 - Conferência própria: baixei as duas fontes que mais pesam numa decisão e procurei as frases citadas (`curl` e
-  busca no texto, em 2026-12-11 ~17:20). Ambas conferem: [2] e [5].
+  busca no texto, em 2026-12-11 ~16:30). Ambas conferem: [2] e [5].
 
 ## Achados
 
