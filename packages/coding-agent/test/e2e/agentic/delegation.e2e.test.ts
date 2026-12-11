@@ -4,7 +4,16 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "vitest";
 import { runCli } from "../support/cli.ts";
-import { type FakeLlm, httpError, reply, toolCall, toolNames, toolResults, userTexts } from "../support/fake-llm.ts";
+import {
+	type FakeLlm,
+	httpError,
+	type RecordedRequest,
+	reply,
+	toolCall,
+	toolNames,
+	toolResults,
+	userTexts,
+} from "../support/fake-llm.ts";
 import type { Sandbox } from "../support/sandbox.ts";
 import {
 	HEADLESS_ALL_TOOLS,
@@ -56,6 +65,58 @@ test("E1-4 a child that hits a provider error hands the error back to the parent
 	const run = await runCli(box, ["-p", "delegate"], { env: NO_RESPAWN });
 	expect(run.code, run.stderr).toBe(0); // the parent run itself did not fail
 	expect(run.stdout).toContain("PARENT-GOES-ON");
+	const last = llm.turns().at(-1);
+	expect(last && toolResults(last).join("\n")).toMatch(/Agent error: 500.*CHILD-PROVIDER-BROKE/s);
+});
+
+// subagent.respawn (default on): a child that ends in error is restarted over its saved session after
+// NYCODE_SUBAGENT_RESPAWN_DELAY_MS (20 s, then 60 s, by default) and resumes; the parent gets one answer plus a note.
+const RESPAWN_SOON = { NYCODE_SUBAGENT_RESPAWN_DELAY_MS: "50" };
+
+/** The child's first request fails with a 500 and the next one answers; returns the child's requests as they arrive. */
+function childFailsOnce(llm: FakeLlm): RecordedRequest[] {
+	const child: RecordedRequest[] = [];
+	llm.route((r) => {
+		if (r.background || !fromChild(r, "CHILD-TASK-7")) return undefined;
+		child.push(r);
+		return child.length === 1 ? httpError(500, "CHILD-PROVIDER-BROKE") : reply("CHILD-RECOVERED");
+	});
+	llm.script(
+		toolCall("subagent", { agent: "general-purpose", task: "CHILD-TASK-7 report back" }),
+		reply("PARENT-FINAL"),
+	);
+	return child;
+}
+
+test("X3 a child whose turn fails is respawned over its saved session and its recovered answer reaches the parent", async ({
+	llm,
+	box,
+}) => {
+	box.setSettings(NO_RECOVERY_ALL_TOOLS);
+	const child = childFailsOnce(llm);
+	const run = await runCli(box, ["-p", "delegate"], { env: RESPAWN_SOON });
+	expect(run.code, run.stderr).toBe(0);
+	expect(run.stdout).toContain("PARENT-FINAL");
+	expect(child).toHaveLength(2);
+	// The restart reloads the saved conversation: the original task is still there, then the continuation prompt.
+	const resumed = child[1] ? userTexts(child[1]).join("\n") : "";
+	expect(resumed).toContain("Task: CHILD-TASK-7 report back");
+	expect(resumed).toContain("Your previous run of this task stopped unexpectedly");
+	const last = llm.turns().at(-1);
+	const handedBack = last ? toolResults(last).join("\n") : "";
+	expect(handedBack).toMatch(/^CHILD-RECOVERED/);
+	expect(handedBack).toMatch(/\[respawned 1 time\(s\): .*CHILD-PROVIDER-BROKE.*\]/s);
+});
+
+test("X3 subagent.respawn false in settings.json hands the child's error back without a restart (BUG-AG)", async ({
+	llm,
+	box,
+}) => {
+	box.setSettings({ ...NO_RECOVERY_ALL_TOOLS, subagent: { respawn: false } });
+	const child = childFailsOnce(llm);
+	const run = await runCli(box, ["-p", "delegate"], { env: RESPAWN_SOON });
+	expect(run.code, run.stderr).toBe(0);
+	expect(child).toHaveLength(1);
 	const last = llm.turns().at(-1);
 	expect(last && toolResults(last).join("\n")).toMatch(/Agent error: 500.*CHILD-PROVIDER-BROKE/s);
 });
