@@ -32,13 +32,15 @@ NYCODE_E2E_LIVE=1 python3 -m bench.e2e_live --budget-usd 2 [--model anthropic/cl
 - `--dry-run` lista os smokes e o orçamento, sem chamar nada e sem gastar.
 - Código de saída 0 quando todos passam, 1 quando algum falha ou fica "não rodado".
 
-Cada execução passa ao braço `--session-dir` dentro do diretório temporário do smoke, `--max-budget-usd` igual ao saldo restante e `--bypass` (o cwd é descartável, cada smoke restringe `--tools` e o braço descarta `--settings`). O braço monta o stage com HOME descartável, faz o build se faltar e lê o token OAuth em tempo de execução; o runner nunca lê nem copia credenciais.
+Cada execução passa ao braço `--session-dir` dentro do diretório temporário do smoke, `--max-budget-usd` igual ao saldo restante menos o que os passos anteriores do mesmo smoke já gastaram e `--bypass` (o cwd é descartável, cada smoke restringe `--tools` e o braço descarta `--settings`). O braço monta o stage com HOME descartável, faz o build se faltar e lê o token OAuth em tempo de execução; o runner nunca lê nem copia credenciais.
 
 ## Orçamento e custo
 
 - Teto duro de US$ 2 por rodada (`--budget-usd`).
 - O custo vem dos arquivos de sessão: soma de `usage.cost.total` das mensagens do assistente (mais entradas `usage` avulsas, que a sessão também cobra).
 - Antes de cada smoke, se o gasto acumulado já atingiu o orçamento, os restantes viram "não rodado" e o código de saída é 1.
+- Antes de cada passo depois do primeiro, o runner lê o gasto do smoke nos arquivos de sessão: se é ilegível ou já cobre o saldo, o smoke para e falha. Um passo que retoma a sessão (`-c`) tem o gasto anterior contado de novo pelo próprio braço: o teto fica mais estrito, nunca acima do saldo.
+- Gasto desconhecido é fail-closed: um smoke cujo custo não se lê conta como o orçamento inteiro, e os restantes viram "não rodado" (motivo "spend of <smoke> unknown").
 - Relatório JSON em `--out`, ou em `~/.local/state/bench/e2e-live/<data>.json`: modelo (e se foi sobrescrito), versão (`git rev-parse HEAD`), orçamento, total e, por smoke, `ok`, `status`, segundos, custo e motivo. O resumo vai ao stdout.
 
 ## Modelo

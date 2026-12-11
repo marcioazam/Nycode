@@ -237,6 +237,64 @@ def test_unreadable_cost_is_a_failure(
     )
 
 
+def test_unknown_spend_stops_the_remaining_smokes(
+    fake_arm: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Fail closed: a smoke whose spend is unknown counts as the whole budget, so no later smoke runs on a guess.
+    monkeypatch.setenv("FAKE_COST", "-1")
+    results = runner.run_all("m", 1.0, [_smoke("a"), _smoke("b"), _smoke("c")])
+    assert [r.status for r in results] == ["fail", "not_run", "not_run"]
+    assert results[1].reason == "spend of a unknown"
+
+
+def _two_steps(name: str) -> Smoke:
+    return Smoke(name, (Step(("-p",), "one"), Step(("-p",), "two")), _always_ok)
+
+
+def test_a_later_step_gets_only_what_the_smoke_has_not_spent(
+    fake_arm: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Steps that open separate sessions must not each get the whole remaining budget.
+    seen: list[list[str]] = []
+    real = runner.run_step
+
+    def spy(cmd: list[str], cwd: Path, step: Step, timeout: float) -> Outcome:
+        seen.append(cmd)
+        return real(cmd, cwd, step, timeout)
+
+    monkeypatch.setattr(runner, "run_step", spy)
+    monkeypatch.setenv("FAKE_COST", "0.5")
+    [result] = runner.run_all("m", 1.5, [_two_steps("a")])
+    caps = [c[c.index("--max-budget-usd") + 1] for c in seen]
+    assert caps == ["1.5000", "1.0000"]
+    assert result.status == "pass" and result.cost_usd == pytest.approx(1.0)
+
+
+def test_a_step_after_an_unknown_spend_does_not_run(
+    fake_arm: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[list[str]] = []
+    real = runner.run_step
+
+    def spy(cmd: list[str], cwd: Path, step: Step, timeout: float) -> Outcome:
+        seen.append(cmd)
+        return real(cmd, cwd, step, timeout)
+
+    monkeypatch.setattr(runner, "run_step", spy)
+    monkeypatch.setenv("FAKE_COST", "-1")
+    [result] = runner.run_all("m", 1.0, [_two_steps("a")])
+    assert len(seen) == 1
+    assert result.status == "fail" and result.reason == "spend unknown after step 1"
+
+
+def test_a_smoke_that_spent_its_budget_runs_no_further_step(
+    fake_arm: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_COST", "0.6")
+    [result] = runner.run_all("m", 0.5, [_two_steps("a")])
+    assert result.status == "fail" and result.reason == "budget spent after step 1"
+
+
 def test_nonzero_exit_is_a_failure(
     fake_arm: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

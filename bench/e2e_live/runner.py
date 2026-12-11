@@ -191,10 +191,23 @@ def run_smoke(
             (cwd / name).write_text(content, encoding="utf-8")
         outs: list[Outcome] = []
         reason: str | None = None
-        for step in smoke.steps:
+        for index, step in enumerate(smoke.steps):
+            # The arm caps its own session; a later step gets only what this smoke has not spent, so steps that open
+            # separate sessions cannot each spend the whole remaining budget. For a step that continues the session
+            # (-c) the arm counts the earlier steps again: stricter than needed, never above the budget.
+            spent_here = session_cost(sessions) if index else 0.0
+            if spent_here is None:
+                reason = f"spend unknown after step {index}"
+                break
+            if spent_here >= remaining:
+                reason = f"budget spent after step {index}"
+                break
             try:
                 out = run_step(
-                    _command(model, sessions, remaining, step), cwd, step, timeout
+                    _command(model, sessions, remaining - spent_here, step),
+                    cwd,
+                    step,
+                    timeout,
                 )
             except (OSError, subprocess.SubprocessError) as exc:
                 reason = f"could not run the arm: {exc}"
@@ -217,18 +230,21 @@ def run_smoke(
 def run_all(
     model: str, budget: float, smokes: Sequence[Smoke] = SMOKES
 ) -> list[SmokeResult]:
-    """Runs smokes in order; once the spend reaches the budget the rest are `not_run`."""
+    """Runs smokes in order; once the spend reaches the budget the rest are `not_run`. A smoke whose spend is unknown
+    counts as the whole budget (fail closed): no later smoke runs on a guess."""
     results: list[SmokeResult] = []
     spent = 0.0
+    stop_reason = "budget exhausted"
     for smoke in smokes:
         if spent >= budget:
-            results.append(
-                SmokeResult(smoke.name, "not_run", 0.0, None, "budget exhausted")
-            )
+            results.append(SmokeResult(smoke.name, "not_run", 0.0, None, stop_reason))
             continue
         result = run_smoke(smoke, model, budget - spent)
-        spent += result.cost_usd or 0.0
         results.append(result)
+        if result.cost_usd is None:
+            spent, stop_reason = budget, f"spend of {smoke.name} unknown"
+        else:
+            spent += result.cost_usd
     return results
 
 
