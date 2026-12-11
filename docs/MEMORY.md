@@ -624,3 +624,15 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   levou 3,7 a 5,3 s de parede e 1,8 a 2,1 s de CPU. O teste passou a medir CPU (`process.cpuUsage`), com o mesmo
   limite de 5 s: a regra antiga (parede) media a fila do escalonador, a nova mede o trabalho do parser. Teste de custo
   novo mede CPU, não parede. Evidência: o gate local (`verify-all.sh full`) de 2026-12-11 no head `ac311dd85`.
+- 2026-12-11 retry: o retry do agente (`retry.enabled`; `prepareRetry` em `core/agent-session/run/recovery.ts`)
+  espera só o backoff exponencial (`retry.baseDelayMs * 2^(n-1)`, teto `retry.maxAgentDelayMs`) e não lê o
+  `Retry-After` de um 429, como o upstream. Quem espera o atraso pedido pelo servidor é o retry do provedor
+  (`retry.provider.maxRetries`, padrão 0, teto `retry.provider.maxRetryDelayMs`). Um teste que afirme "atraso
+  respeitado" no retry do agente só passa enquanto a partida do CLI é lenta. Evidência: spec 0013, linhas P1, P2 e
+  J3-5 e o vermelho provocado I22.
+- 2026-12-11 testes E2E (TUI): com `remain-on-exit on`, quando o processo do painel sai o tmux escreve "Pane is dead"
+  depois de uma quebra de linha na última linha e rola a tela uma linha; um texto impresso logo antes da saída (o
+  anúncio do `--tmux`) sobe para o histórico. Leia com `capture-pane -J -S -`. E provar ausência (nenhum pedido ao
+  provedor) pede um controle positivo, não um prazo: o run assenta 50 a 90 ms depois do pedido, antes de qualquer
+  timer. Evidência: spec 0013, "Testes corrigidos" (G3-12: 4 falhas em 10 execuções isoladas antes, 0 depois; K4-1
+  `off` e o vermelho provocado I23).

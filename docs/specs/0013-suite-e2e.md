@@ -1155,6 +1155,53 @@ Três em `claude-hooks/lifecycle.ts:51-53` mapeiam o resultado de um hook para o
 "removidos" foram renomeados com asserções iguais ou mais fortes: `ponytail/index.test.ts` (BUG-AA, agora exige
 `expandPromptTemplates: true`) e `respawn.test.ts` (BUG-AG, o caso da variável `0` passou para `respawnEnabled`).
 
+## Relatório
+
+Estado em 2026-12-11 no head `7f4bb2560` da branch `test/e2e-suite`, o das três rodadas abaixo. O commit deste
+relatório só muda docs (esta seção, o andamento e duas entradas do `docs/MEMORY.md`); o gate final
+(`verify-all.sh full`, que inclui o `test:e2e`) roda no head do PR, e o resultado dele está na descrição do PR.
+
+- **Cenários:** 531 linhas na matriz: 519 cobertas, 11 N/A com motivo e 1 bloqueada (J2-18, BUG-U). Cada linha
+  tem um caminho feliz e um de falha ou contraste.
+- **Testes:** 1118 testes em 99 arquivos `*.e2e.test.ts` (`packages/coding-agent/test/e2e/`), pelas interfaces
+  `-p`, `--mode json`, `--output-format stream-json`, `--mode rpc`, `--mode acp`, SDK, TUI no tmux, `npm install` dos
+  pacotes empacotados e o binário standalone.
+- **Cobertura por fonte:** 74 extensões, 68 flags do `--help`, 44 comandos RPC, 40 ferramentas, 146 chaves de
+  settings, 146 comandos de barra e 46 ações `app.*`, sem pendência (seção "Cobertura por fonte"). A auditoria do
+  código dos testes, e não dos títulos, não acha comando citado sem rodar nem chave sem linha na matriz.
+- **Tempo:** três rodadas seguidas de `npm run test:e2e`, offline, sem nova tentativa (`retry: 0`), na mesma máquina
+  em uso por outras sessões (24 threads, 31 GB):
+
+| Rodada | Início (UTC) | Duração | Load no início e no fim | Resultado |
+|---|---|---|---|---|
+| 1 | 2026-12-11 19:51:46 | 228 s (3 min 48 s) | 15.69 → 31.56 | 1118 de 1118 verdes; nenhum tmux, raiz `nye2e-*` ou CLI restante |
+| 2 | 2026-12-11 19:55:34 | 219 s (3 min 39 s) | 31.56 → 46.69 | 1118 de 1118 verdes; nenhum tmux, raiz `nye2e-*` ou CLI restante |
+| 3 | 2026-12-11 19:59:13 | 230 s (3 min 50 s) | 46.69 → 42.56 | 1118 de 1118 verdes; nenhum tmux, raiz `nye2e-*` ou CLI restante |
+
+- **Flakes:** 0 nas três rodadas acima. Antes delas, duas sequências pararam na rodada 1, por defeitos de teste
+  que só apareciam numa faixa de carga: sob load 85, K1-18 (arquivo de sessão lido cedo) e K4-1 (refresh do
+  `cacheWarming` antes de o turno ser gravado); sob load 22, P1/P2 (o "atraso respeitado" do 429 era a partida lenta
+  do CLI) e G3-12 (o tmux rola a tela quando o painel morre). Os quatro foram diagnosticados com uma reprodução e
+  corrigidos sem retry nem asserção mais frouxa (seção "Testes corrigidos"). Uma terceira sequência teve a rodada 1
+  verde (1117 de 1117 em 348 s, load 30 a 78) e foi parada de propósito para aplicar a revisão 3, que mudou dois
+  testes. Nenhum teste tem retry.
+- **Revisão:** três passadas do `code-reviewer` (a branch inteira e dois deltas), sem achado bloqueante; cada achado
+  foi corrigido ou mantido com o motivo (seção "Revisão de código"). A varredura de test gaming da branch deu 9
+  alertas, todos justificados na mesma seção.
+- **Vermelhos provocados:** 32 (23 falhas injetadas no bundle e 9 fixes desta branch revertidos nele), todos
+  vermelhos contra a falha e verdes no bundle real (seção "Vermelhos provocados").
+- **Bugs:** 38 de produto achados pela suíte (U4a, T67, B1 a B3 e BUG-A a BUG-AG), mais a regressão do `/checkup`
+  criada e corrigida na branch, o teto da lane live (`bench/`) e 1 defeito do suporte. Cada um tem teste vermelho
+  antes do fix e o fix em commit próprio. BUG-T é parcial e BUG-U está bloqueado, os dois por decisão do dono.
+- **Live:** 10 de 10 smokes por US$ 0,0077 (teto US$ 2, `docs/bench/e2e-live.md`), fora do CI.
+- **N/A (11):** F1-1d (gate à parte, `npm run test:mcp-conformance`), F1-6a (sem protocolo gráfico sob tmux), J2-22
+  (o contraste está em cada linha), J3-3 (websocket só no `openai-codex`, com OAuth real), J3-23 (só o diálogo de
+  primeira execução grava o setting), J4-7b (`web_fetch` desligado offline e endereço privado recusado), J4-16b (a
+  adoção exige timeout de 120 s ou mais), J5-4, J5-5b e J5-6 (comportamento por desenho, documentado em
+  `docs/settings.md`) e K2-4b (OAuth real).
+- **Bloqueados:** J2-18 (BUG-U, `experimental.instructionDiff`) e a parte viva do I1-7b (BUG-T: o daemon relançado
+  não tem prompt e termina).
+
 ## Andamento
 
 - 2026-12-11: suporte escrito e provado contra o bundle (10 testes verdes em 4,1 s: print, json, rpc, tui).
@@ -1176,3 +1223,7 @@ Três em `claude-hooks/lifecycle.ts:51-53` mapeiam o resultado de um hook para o
 - 2026-12-11: a lane K5 achou o BUG-AF; a auditoria das chaves de settings sem linha na matriz achou o BUG-AG
   (`subagent.respawn`, linha X3). Com isso as auditorias de cobertura (flags, comandos RPC, ferramentas,
   comandos de barra, extensões, ações de tecla e chaves de settings) ficam sem pendência.
+- 2026-12-11: revisões de código 2 e 3 e a varredura de test gaming (seção "Revisão de código"), vermelhos provocados
+  I22, I23 e R5 a R9 (32 no total) e as três rodadas seguidas do `test:e2e` no head `7f4bb2560` (seção "Relatório").
+  Duas sequências anteriores pararam na rodada 1 por defeitos de teste sob carga (K1-18 e K4-1; P1/P2 e G3-12),
+  corrigidos sem retry; uma terceira foi parada de propósito para aplicar a revisão 3.
