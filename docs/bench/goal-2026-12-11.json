@@ -512,6 +512,7 @@
     "Q12_forceHotReloadPrompt": "B: remove the key (no per-file baseline exists for confirmHotReload; no caller since #465)",
     "Q7_revised": "10 rows instead of 5: the bundled calm renderer at level 'detalhe' draws up to 9 lines",
     "G6_H6_futility": "2026-12-11 ~12:30: H6 rejected without the k=4 extension. Adoption needs P(US$/solved ratio<1)>=0.90; ptoff costs 1.12x per task (P 0.97) and would need ~96% accuracy in the 2 new reps (81.6% in the first 2) just to break even; ratio already 1.09 near the 1.10 reject line. Deviation recorded before any new H6 data; it can only yield the conservative outcome (ponytail full stays default); frees ~6 h of queue and ~US$ 33.",
-    "G7_one_pr_per_hypothesis": "2026-12-11 ~14:50: PR C is H8 alone; the round 2 winners get their own PR (goal cycle step 4: one worktree and PR per hypothesis), so each bench-pr round measures one change"
+    "G7_one_pr_per_hypothesis": "2026-12-11 ~14:50: PR C is H8 alone; the round 2 winners get their own PR (goal cycle step 4: one worktree and PR per hypothesis), so each bench-pr round measures one change",
+    "G8_base_order": "2026-12-11 ~16:05 (recorded after rounds 1 and 2 started): the goal text asks to re-record docs/bench/baseline-main before the first A/B because #590 changed round keys. Rounds 1-2 are interleaved sota A/Bs with --no-nycode-cache and no base, which the keys do not affect; the base is re-recorded before the first comparison against it (the first functional bench-pr), as chain v4 does right after round 2. The literal order was not followed."
   }
 }
