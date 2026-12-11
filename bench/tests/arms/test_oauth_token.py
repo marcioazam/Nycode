@@ -85,27 +85,3 @@ def test_wait_is_capped_by_wall_clock_and_announced(tmp_path: Path) -> None:
     assert r.returncode != 0 and "expires in <30 min" in r.stderr
     assert "waiting for Claude Code to refresh" in r.stderr
     assert not (tmp_path / "log").exists()  # past the deadline: no refresh call
-
-
-def _base_url(tmp: Path, url: str | None) -> dict[str, object]:
-    """Run ``bench_pi_base_url`` on a models.json that redirects anthropic; return the providers.anthropic dict."""
-    models = tmp / "models.json"
-    models.write_text('{"providers":{"anthropic":{"baseUrl":"http://127.0.0.1:1"}}}')
-    env = {"PATH": "/usr/bin:/bin", **({"BENCH_API_BASE_URL": url} if url else {})}
-    subprocess.run(
-        ["bash", "-c", f'. "{SH}"; bench_pi_base_url "{models}"'],
-        env=env,
-        check=True,
-    )
-    anthropic: dict[str, object] = json.loads(models.read_text())["providers"][
-        "anthropic"
-    ]
-    return anthropic
-
-
-def test_pi_base_url_keeps_the_redirect_only_when_the_variable_is_set(
-    tmp_path: Path,
-) -> None:
-    # the nycode arm calls it on every start, so a meter must export BENCH_API_BASE_URL to keep its fake server
-    assert _base_url(tmp_path, "http://127.0.0.1:2")["baseUrl"] == "http://127.0.0.1:2"
-    assert "baseUrl" not in _base_url(tmp_path, None)

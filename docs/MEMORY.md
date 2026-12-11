@@ -383,4 +383,4 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `models.json` faz o braço chamar a API real (401 com token falso, gasto real com o token real); defina também
   `BENCH_API_BASE_URL` no ambiente do braço (feito em `bench/faults/run.py`, `bench/contract/check.py` e
   `speed.py`). O pi-vanilla e o claude-vanilla não leem a variável. Evidência: `bench_pi_base_url`;
-  `bench/tests/arms/test_oauth_token.py`.
+  `test_arm_base_url_set_and_removed` em `bench/tests/select/test_replay.py`.
