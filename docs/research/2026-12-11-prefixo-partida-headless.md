@@ -121,3 +121,19 @@ ao início do primeiro pedido ao modelo. Medido nas transcrições (`boot-split.
 - H15 (sem pré-registro ainda): `harness.headless.ponytail: "compact"` como padrão. Decide com A/B contra o `full` pela regra da H6, depois do
   resultado da H6.
 - O `mcp.json` de exemplo no estágio é decisão D-40 e fica como está: muda o que se mede, não o produto.
+
+## De onde vem o custo por execução (TB 2.1, rodada 1)
+
+Medianas por execução nas transcrições (`goal11-tools/token-split.py`):
+
+| Braço | Saída | Entrada + gravação de cache | Leitura de cache | Mensagens | Saída por mensagem |
+|---|---|---|---|---|---|
+| `nycode` (main) | 2.225 | 4.466 | 29.830 | 6 | 407 |
+| `nycode-ponytail-off` | 2.382 | 5.265 | 25.920 | 6 | 444 |
+| Pi 1.8.0 | 2.038 | 4.396 | 19.395 | 5 | 413 |
+
+- A diferença para o Pi está na leitura de cache (+54%: prefixo maior relido a cada mensagem, mais uma mensagem por
+  execução) e na saída (+9% na mediana, +14% na soma). A saída por mensagem é igual à do Pi.
+- Tempo de ferramenta: a mediana por execução é 9,7 s no Nycode e 3,7 s no Pi, mas comandos triviais (`ls`, `cat`,
+  sem pipe) levam 9 ms no Nycode e 4 ms no Pi (`bash-overhead.py`, amostra pequena). Não há sobrecarga fixa por
+  chamada: a diferença vem dos comandos que o modelo escolhe rodar.
