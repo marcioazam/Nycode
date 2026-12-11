@@ -41,6 +41,38 @@ describe("OTLP protobuf encoding", () => {
 		expect(hex(encodeOtlpLogs(JSON.parse(json) as OtlpLogsData))).toBe(bin);
 	});
 
+	it("writes no sum field for a histogram point without a sum", () => {
+		const point = {
+			attributes: [],
+			startTimeUnixNano: "0",
+			timeUnixNano: "1",
+			count: "2",
+			explicitBounds: [],
+			bucketCounts: ["2"],
+		};
+		const encode = (dataPoint: object): Uint8Array =>
+			encodeOtlpMetrics({
+				resourceMetrics: [
+					{
+						resource: { attributes: [] },
+						scopeMetrics: [
+							{
+								scope: { name: "s" },
+								metrics: [
+									{
+										name: "h",
+										histogram: { dataPoints: [dataPoint as never], aggregationTemporality: 1 },
+									},
+								],
+							},
+						],
+					},
+				],
+			});
+		// Field 5 as a double is one tag byte plus 8 value bytes, and nothing else changes.
+		expect(encode({ ...point, sum: 3 }).length - encode(point).length).toBe(9);
+	});
+
 	it("rejects a trace or span id that is not hex instead of sending garbage bytes", () => {
 		const span = { traceId: "0123456789abcdef0123456789abcdef", spanId: "0123456789abcdef", name: "n" };
 		const traces = (ids: { traceId: string; spanId: string }) =>

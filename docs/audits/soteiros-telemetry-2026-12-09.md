@@ -458,3 +458,60 @@ As tarefas 2 a 4 rodaram o vitest só nos arquivos da tarefa, a partir de `packa
   - ⚠ D3 (~85%): o escape dos 12 Bidi_Control e de LS e PS;
   - ⚠ A1 (~70%): a cota voltou às 20:03. As tarefas 2 a 5 rodaram na sessão principal, sem worker em contexto
     limpo. A revisão T3 e a revisão de código, em contexto limpo, rodaram antes de qualquer commit.
+
+## Fechamento 2026-12-11
+
+Fecha os itens abertos deste registro no `origin/main` `85dcb369b` (o #582 integrou as 25 PRs de 2026-12-09/10 sem
+veto do dono). Classes: (a) já resolvido ou aceito; (b) defeito aberto com alvo estável e fonte; (c) pede decisão do
+dono ou A/B medido; (d) nota, sem alvo com fonte; (e) não avaliado no registro. As linhas citadas são as deste arquivo;
+as âncoras de código são do HEAD acima.
+
+| Item (linha) | Classe | Evidência e desfecho |
+|:-|:-|:-|
+| Tarefa 10, C5, gate do head e PR (l.24) | (a) | o #582 integrou o PR e o gate; commit `e8433dfdb` em `origin/main` |
+| Tarefa 11, captura, memória e relatório (l.25) | (a) | tarefa de acompanhamento do PR antigo; o merge do #582 a tornou sem objeto |
+| ⚠ D2 status Unset (l.457) | (a) | `otlp.ts:304` escreve `{ code: 0 }`; o #582 integrou sem veto |
+| ⚠ D3 escape de bidi, LS e PS (l.458) | (a) | `render.ts:6` (`CONTROL` com U+061C, U+200E/F, U+2028/9, U+202A-E, U+2066-9); integrado sem veto |
+| ⚠ A1 cota do Gemini (l.459-460) | (a) | risco de processo da execução de 2026-12-09, sem efeito no código; o #582 integrou |
+| Riscos que ficam, conflito de CHANGELOG com o #556 (l.452) | (a) | o #556 e o #582 já estão em `origin/main`; `## [Unreleased]` do CHANGELOG tem as entradas juntas |
+| Não rodado: bench-pr, `local.sh --mutation`, CI remota (l.444-450) | (a) | itens do PR antigo, sem objeto depois do merge do #582; mutação e testes ao vivo são do gate do repo, fora do pacote |
+| F-decode, `OTEL_RESOURCE_ATTRIBUTES` inválido sem erro (l.75) | (c) decidido, corrigido | antes: `decodePercent` guardava o valor cru e o pacote não tinha canal de diagnóstico; `otlp.test.ts:22` fixava o cru. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): sim, corrigido nesta passada (`test/render/otlp.test.ts`, bloco "OTEL_RESOURCE_ATTRIBUTES with an invalid percent-encoding"). Opção C da C1: `parseOtelResourceAttributes` (`otlp.ts`) descarta o valor inteiro e chama `process.emitWarning` (uma vez por valor inválido, ver RV1); sem API pública nova, e `parseOtelHeaders` segue com o valor cru (a spec do Resource só trata `OTEL_RESOURCE_ATTRIBUTES`). Alvo, OpenTelemetry specification, `specification/resource/sdk.md` (Stable), lido em 2026-12-11: "In case of any error, e.g. failure during the decoding process, the entire environment variable value SHOULD be discarded and an error SHOULD be reported following the Error Handling principles." Contrato antigo: `parseOtelResourceAttributes("key=100%bad")` devolvia `{ key: "100%bad" }` (asserção de `otlp.test.ts:22`); contrato novo: devolve `{}` e emite um aviso, testado no mesmo arquivo (a asserção antiga foi trocada). Vermelho antes: 2 falhas de 16 (`expected { 'service.name': 'ok', …(2) } to deeply equal {}`), verde depois: 16 de 16; `render-properties.test.ts` segue verde (20 de 20 junto com `otlp.test.ts`) |
+| N1 temporalidade delta no upDownCounter (l.82) | (d) | `otlp.ts:358`: uma temporalidade para o payload inteiro, delta ou cumulativa (`options.temporality`). Delta em Sum não monotônico é válido no data model; a preferência por instrumento é configuração do SDK |
+| N2 NaN e Infinity viram `stringValue` (l.84) | (d) | `otlp.ts:207`; o `JSON.stringify` de `doubleValue: NaN` daria `null`, e trocar o tipo muda o contrato fixado em `otlp.test.ts` |
+| N3 ids sem validação de hex no JSON (l.86) | (d) | `recordStructuredSpan` não tem chamador fora de testes (`rg`); o codificador protobuf já lança em id não hex (`otlp-protobuf.ts:141`, teste `rejects a trace or span id that is not hex`); o JSON segue leniente por contrato |
+| N4 `countString` de 1e21 ou mais (l.88) | (d) | `otlp.ts:200`; o valor já passa de 2^64 (1,8e19), entrada fora do domínio de um uint64; sem caminho real que chegue lá |
+| N5 `sum` do histograma com valor negativo (l.90) | (b) corrigido | metrics.proto v1.12.0, `HistogramDataPoint.sum` (`optional double sum = 5`): "Negative events *can* be recorded, but sum should not be filled out when doing so"; README `:205` mantém valores negativos em histogramas. Correção em `otlp.ts` (`buildHistogramDataPoint`: sem `sum` quando `min < 0` ou o total é negativo) e `otlp-protobuf.ts` (`writeHistogramDataPoint`). Testes: `leaves the histogram sum out when a negative value was recorded, as metrics.proto requires` (`otlp.test.ts`) e `writes no sum field for a histogram point without a sum` (`otlp-protobuf.test.ts`); vermelho na base: 2 falhas de 17 (`expected { attributes: [], …(8) } to not have property "sum"`; `expected 0 to be 9`), verde depois: 17 de 17 |
+| N5, parte do counter com soma negativa (l.90) | (d) | o data model pede que o leitor "SHOULD expect non-negative" em soma monotônica delta, mas `metrics.ts` e o README `:205` já fixam incrementos não negativos como obrigação do chamador ("malformed input behavior is unspecified"); sem alvo para mudar |
+| N6 redação por denylist de chaves (l.92) | (d) | `index.ts:477-479` (`SENSITIVE_OPERATIONAL_KEY_PATTERN`); preferência de design, sem alvo com fonte |
+| N7 atributos `retry.*`, `skill.*`, `sandbox.*` sem prefixo (l.93) | (c) decidido | `index.ts:511-608`: renomear quebra consumidores. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. Renomear muda nomes emitidos sem ganho medido. Pergunta C2 abaixo |
+| N8 `shift()` no buffer de spans (l.95) | (e) para (d) | medido aqui, sonda descartável: 0,165 µs por `recordSpan` com `maxSpans` 1000 (padrão) e 6,35 µs com 100000; sem custo mensurável no padrão, e com `Infinity` não há `shift()` |
+| N9 store em memória sem limite (l.96) | (d) | `memory.ts:148` (`measurements`); adaptador de referência e de teste, documentado como tal |
+| N10 divisão do `index.ts` (l.97) | (d) | `index.ts` tem 778 linhas (< 800) e nenhuma correção deste lote precisou dele; o #556 já está integrado, então só falta a preferência |
+| N11 `sideEffects` e condição `default` (l.99) | (d) | só mcp e schema têm `sideEffects: false` (`ai` usa lista); nenhum pacote irmão tem condição `default`; sem alvo com fonte |
+| N12 sem `vitest.config.ts` e cobertura; `__proto__` fraco (l.100-101) | (d) | 6 de 9 pacotes têm `vitest.config.ts` (agent, ai, codemode, coding-agent, mcp, schema); o repo mede cobertura no diff (`run-static.sh`); a asserção de `__proto__` (`render-properties.test.ts:57`) segue fraca, o teste determinístico fica como preferência |
+| N13 `rejectsWithSameValue` à mão (l.102) | (d) | `testing/conformance.ts:34`; `assert.rejects` não compara identidade sem uma função de validação, então a troca não é equivalente óbvia |
+| N14 comentários sobre o Chord (l.103) | (a) | `rg -i chord packages/telemetry/src`: vazio; o #556 os corrigiu |
+| N15 `parseCursor` lança `Error` genérico (l.104) | (d) | `memory.ts:154-167`; `findTraces` não documenta um tipo de erro, preferência de design |
+| N16 currency: vitest 4.1.12 e Biome 2.3.15 (l.105) | (b) aberto | `npm view`: vitest 5.1.2 (major) e Biome 2.6.10; atualização é PR de dependência separado, fora deste lote |
+| Scorecard, Desempenho "não avaliado" (l.117) | (e) para (d) | N8 medido acima; N9 sem medição, sem alvo |
+| Scorecard, Entrega e supply chain "não avaliado" (l.120) | (e) | CI, SLSA e proveniência são do repo e o registro os deixou fora do escopo de um pacote; não avaliável aqui por falta de dado do pacote (sem workflow próprio) |
+| RV1 · revisão 2026-12-11, `otlp.ts:256` chamava `process.emitWarning` sem guarda | (b) achado da revisão de 2026-12-11, corrigido | o README diz que o pacote roda em Node.js, Bun, navegadores e workers, onde `process` pode não existir (`ReferenceError`), e o parser nunca pode lançar. Agora a chamada é `globalThis.process?.emitWarning?.(…)` e um `Set` de módulo guarda os valores já avisados: o mesmo valor inválido avisa uma vez por processo, um valor diferente avisa de novo. Antes: 3 vermelhos (2 `TypeError` sem `process` ou sem `emitWarning`, 1 aviso repetido) | `test/render/otlp.test.ts` (mesmo valor duas vezes: 1 aviso; outro valor: 2; sem `process`; sem `emitWarning`) |
+
+- Fora do escopo do pacote, achado de passagem: `toSpanInput`
+  (`packages/coding-agent/src/extensions/diagnostics/observability/otlp-export.ts:130`) escreve `{ code: 1 }` (Ok) em
+  todo span sem erro, enquanto a spec do Trace API pede Unset ("SHOULD leave the status code as Unset unless there is an
+  error"). Fica para quem for dono do pacote coding-agent.
+- Aberto (próximo lote): N16 (PR de dependência separado); as perguntas C1 e C2 estão decididas.
+
+### Fechamento: contagem por classe
+
+27 linhas: (a) 8, (b) 2 (N5 corrigido; N16 aberto, PR de dependência), (c) decidido 2 (sim, corrigido: F-decode; não: N7), (d) 12, (e) para (d) 2 (N8 e Desempenho), (e) 1 (Entrega e supply chain, fora do escopo do pacote). Aberto (próximo lote): só o N16.
+
+### Perguntas ao dono (classe c)
+
+- C1 (F-decode): `parseOtelResourceAttributes` com percent-encoding inválido. Opções: (A) manter o valor cru, como o SDK
+  Go, e documentar; (B) descartar o valor inteiro, como pede a spec de Resource, e devolver o erro por um canal novo
+  (um `onError` opcional ou um campo no retorno, mudança de API pública); (C) descartar o valor inteiro e emitir
+  `process.emitWarning`. Recomendação: B com `onError` opcional, que mantém a assinatura atual compatível. **Decidido em 2026-12-11 (delegação do dono): C, corrigido (F-decode).**
+- C2 (N7): prefixar `retry.*`, `skill.*` e `sandbox.*` com `nycode.`? Sim ou não. Recomendação: não, até existir um
+  consumidor externo que reclame; é uma quebra de nomes sem ganho medido. **Decidido em 2026-12-11 (delegação do dono): não.**
