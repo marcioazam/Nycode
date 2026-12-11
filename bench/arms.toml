@@ -170,3 +170,23 @@ effort = "settings.json"
 profile = "arm nycode with PONYTAIL_HEADLESS_MODE=off (no ponytail section in headless runs; control: nycode)"
 stage_prefix = "bench-nycode"
 env = { PONYTAIL_HEADLESS_MODE = "off" }
+
+# Goal 2026-12-11 H7 (docs/bench/goal-2026-12-11.md): headless verification rule replaced by Anthropic's Sonnet 5.5
+# verification paragraph (headless-lean NYCODE_HEADLESS_VERIFY=1). Experiment branch only.
+[nycode-verify]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with NYCODE_HEADLESS_VERIFY=1 (control: nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_HEADLESS_VERIFY = "1" }
+
+[nycode-ptoff-verify]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with PONYTAIL_HEADLESS_MODE=off and NYCODE_HEADLESS_VERIFY=1 (control: nycode-ponytail-off)"
+stage_prefix = "bench-nycode"
+env = { PONYTAIL_HEADLESS_MODE = "off", NYCODE_HEADLESS_VERIFY = "1" }
