@@ -74,9 +74,9 @@ describe("footer and layout", () => {
 		await tui.waitFor("the reply at 80 columns", (s) => s.includes("so its tail") && idle(s) && frame(80)(s));
 
 		tui.resize(48, 30);
-		// tmux narrows the old frame at once (cut lines, the editor's top border included) before the app redraws on
-		// SIGWINCH, so the top border alone matched a frame the app never drew. The app's own frame closes the capsule's
-		// bottom at the new width too (`╰…╯`, which the cut keeps open).
+		// Right after the resize a screen can already carry the editor's top border at 48 columns while the rest is still the
+		// old 80-column frame cut at 48 (the reply's first line cut short, the capsule's bottom `╰` without its `╯`), so the
+		// top border alone matched a frame the app had not finished. The app's finished frame also closes the bottom.
 		const narrow = await tui.waitFor("the app's 48-column frame", (s) => frame(48)(s) && closedBottom(48)(s));
 		for (const line of narrow.split("\n")) expect([...line].length).toBeLessThanOrEqual(48);
 		// Wrapped, not truncated: the last words of the reply survive.
