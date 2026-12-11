@@ -70,7 +70,16 @@ describe("exported HTML Content-Security-Policy", () => {
 			[...html.matchAll(/<script nonce="[^"]*">([\s\S]*?)<\/script>/g)].at(-1)?.[1],
 			"viewer script",
 		);
-		expect(body.replace(/<script[\s\S]*?<\/script>/g, "")).not.toMatch(/\son[a-z]+=/i);
+		// The markup between script elements, cut out by index: a regex replace that removes them reads as an HTML
+		// sanitizer to CodeQL, and this one only reads a page the test itself exported.
+		let outsideScripts = "";
+		let from = 0;
+		for (const script of body.matchAll(/<script\b[^>]*>[\s\S]*?<\/script[^>]*>/gi)) {
+			outsideScripts += body.slice(from, script.index);
+			from = script.index + script[0].length;
+		}
+		outsideScripts += body.slice(from);
+		expect(outsideScripts).not.toMatch(/\son[a-z]+=/i);
 		expect(viewer).not.toMatch(/\son(click|error|load)=/i);
 	});
 
