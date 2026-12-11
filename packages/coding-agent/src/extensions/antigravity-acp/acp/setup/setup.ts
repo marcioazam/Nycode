@@ -419,12 +419,13 @@ export function isExpectedRuntimeIdentity(
 	);
 }
 
-async function validateRuntime(directory: string, release: ResolvedRuntimeRelease): Promise<void> {
+export async function validateRuntime(directory: string, release: ResolvedRuntimeRelease): Promise<void> {
+	// Lazy on purpose: connection.ts pulls the ACP SDK and zod (~25 ms measured), needed only to validate an install.
+	// Loaded before the validation home exists, so a failed load leaves nothing behind.
+	const { AntigravityAcpConnection: Connection } = await loadAntigravityAcpConnection();
 	const home = fs.mkdtempSync(path.join(os.tmpdir(), "pi-acp-validation-"));
 	const env = fileBackedAcpEnvironment(home);
 	delete env.GEMINI_API_KEY;
-	// Lazy on purpose: connection.ts pulls the ACP SDK and zod (~25 ms measured), needed only to validate an install.
-	const { AntigravityAcpConnection: Connection } = await loadAntigravityAcpConnection();
 	let connection: AntigravityAcpConnection | undefined;
 	try {
 		connection = new Connection({

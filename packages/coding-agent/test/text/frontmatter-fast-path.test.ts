@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { parseFrontmatter, parsePlainFrontmatter } from "../../src/text/frontmatter.ts";
@@ -187,7 +188,7 @@ describe("parsePlainFrontmatter equivalence with yaml on real files", () => {
 				const plain = parsePlainFrontmatter(header);
 				if (plain === undefined) continue;
 				fast++;
-				if (JSON.stringify(plain) !== JSON.stringify(viaYaml(header))) mismatches.push(file);
+				if (!isDeepStrictEqual(plain, viaYaml(header))) mismatches.push(file);
 				else expect(plain).toStrictEqual(viaYaml(header));
 			}
 		}

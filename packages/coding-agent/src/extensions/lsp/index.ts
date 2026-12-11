@@ -69,6 +69,8 @@ class LspManager {
 	private readonly ledger = process.env.NYCODE_LSP_LEDGER === "1" ? new DiagnosticsLedger() : undefined;
 	private readonly clients = new Map<string, LspClient>();
 	private readonly backoff = new Map<string, { retryAt: number; attempts: number; reason: string }>();
+	// Bumped by shutdownAll: a client load that spans a shutdown must not start a server nothing will stop.
+	private generation = 0;
 	// Warnings and failures already shown in this session (see post-edit.ts).
 	private readonly reported = new Set<string>();
 	/** experimental.lspV2: honest verdicts and dependents in the post-edit text. */
@@ -119,7 +121,10 @@ class LspManager {
 
 		// Lazy on purpose: client.ts pulls vscode-languageserver-protocol (~7 ms measured at startup); only a language
 		// server needs it. Awaited before the get-or-create below so concurrent calls still share one client.
+		const generation = this.generation;
 		const { LspClient: Client } = await loadLspClient();
+		if (this.generation !== generation)
+			throw new Error(`${server.id}: the session shut down before the server started`);
 		let client = this.clients.get(key);
 		if (!client || client.isUnavailable) {
 			const command = resolveCommand(server.id, server, { workspace, root, file });
@@ -279,6 +284,7 @@ class LspManager {
 	}
 
 	async shutdownAll(): Promise<void> {
+		this.generation++;
 		this.diagnostics.dispose();
 		const clients = [...this.clients.values()];
 		this.clients.clear();

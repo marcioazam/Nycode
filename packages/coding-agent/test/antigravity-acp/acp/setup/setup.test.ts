@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type * as ConnectionLazy from "../../../../src/extensions/antigravity-acp/acp/process/connection.lazy.ts";
 import {
 	latestManifestRelease,
 	readBundledRuntimeManifest,
@@ -11,12 +12,26 @@ import {
 	isExpectedRuntimeIdentity,
 	repairRuntimeExecutablePermissions,
 	updateAntigravityAcpRuntime,
+	validateRuntime,
 	validateRuntimeArchiveEntries,
 } from "../../../../src/extensions/antigravity-acp/acp/setup/setup.ts";
 import { must } from "../../must.ts";
 
+// The connection module is the real one unless a test makes its lazy load fail.
+const connectionLoad = vi.hoisted(() => ({ fail: false }));
+vi.mock("../../../../src/extensions/antigravity-acp/acp/process/connection.lazy.ts", async (importOriginal) => {
+	const real = await importOriginal<typeof ConnectionLazy>();
+	return {
+		loadAntigravityAcpConnection: () =>
+			connectionLoad.fail
+				? Promise.reject(new Error("connection module unavailable"))
+				: real.loadAntigravityAcpConnection(),
+	};
+});
+
 const directories: string[] = [];
 afterEach(() => {
+	connectionLoad.fail = false;
 	vi.unstubAllEnvs();
 	vi.unstubAllGlobals();
 	for (const directory of directories.splice(0)) {
@@ -102,6 +117,23 @@ describe("managed runtime process validation", () => {
 				"1.1.1",
 			),
 		).toBe(false);
+	});
+});
+
+describe("managed runtime validation home", () => {
+	it("creates no validation home when the ACP connection module fails to load", async () => {
+		const tmp = temporaryDirectory();
+		const runtime = temporaryDirectory();
+		const asset = must(
+			latestManifestRelease(readBundledRuntimeManifest()).platforms["linux-x86_64"],
+			"linux-x86_64 asset",
+		);
+		connectionLoad.fail = true;
+		vi.stubEnv("TMPDIR", tmp);
+		await expect(validateRuntime(runtime, { ...asset, version: "1.0.0", platform: "linux-x86_64" })).rejects.toThrow(
+			"connection module unavailable",
+		);
+		expect(fs.readdirSync(tmp)).toEqual([]);
 	});
 });
 
