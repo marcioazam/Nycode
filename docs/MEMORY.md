@@ -377,3 +377,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   em `result.json` (`config.task.git_commit_id`) em todas essas versões, e o S2 o confere (ADR-0051). Evidência:
   `~/.local/share/uv/tools/harbor/uv-receipt.toml`; a classe base que `bench/harbor/nycode_agent.py` importa, em
   `harbor/agents/installed/` das duas versões no cache do uv.
+- 2026-12-11 bench: o braço `nycode` (`bench/arms/nycode`, via `bench_pi_base_url` de `bench/arms/oauth-token.sh`)
+  reescreve o `providers.anthropic.baseUrl` do `models.json` do stage a cada partida: usa `$BENCH_API_BASE_URL` e
+  REMOVE a chave quando a variável não existe. Quem redireciona o braço a um servidor local só escrevendo o
+  `models.json` faz o braço chamar a API real (401 com token falso, gasto real com o token real); defina também
+  `BENCH_API_BASE_URL` no ambiente do braço (feito em `bench/faults/run.py`, `bench/contract/check.py` e
+  `speed.py`). O pi-vanilla e o claude-vanilla não leem a variável. Evidência: `bench_pi_base_url`;
+  `bench/tests/arms/test_oauth_token.py`.

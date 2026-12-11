@@ -250,6 +250,33 @@ def test_nycode_arm_is_checked_in_its_own_agent_dir(
     }
 
 
+@pytest.mark.usefixtures("nycode_arms")
+def test_collect_passes_the_fake_server_url_to_the_arm(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    seen: list[check.Session] = []
+
+    def spy(
+        session: check.Session, groups: frozenset[str]
+    ) -> tuple[list[cr.Case], dict[str, object]]:
+        seen.append(session)
+        models = json.loads((tmp_path / "stage/.nycode/agent/models.json").read_text())
+        assert (
+            session.env["BENCH_API_BASE_URL"]
+            == (models["providers"]["anthropic"]["baseUrl"])
+        )
+        return [], {}
+
+    monkeypatch.setattr(check, "dynamic_cases", spy)
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    check.collect(
+        check.arm_script("nycode"), tmp_path / "stage", scratch, frozenset({"basicas"})
+    )
+    assert len(seen) == 1
+    assert seen[0].env["BENCH_API_BASE_URL"].startswith("http://127.0.0.1:")
+
+
 def test_nycode_arm_without_agent_dir_exits_2(
     nycode_arms: Path, monkeypatch: MP, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -470,6 +497,18 @@ def test_hot_run_interleaves_and_pairs(
     assert slow["turn_gap_s"]["median"] > fast["turn_gap_s"]["median"] + 0.05
     assert report["ratio"]["fast"]["boot_s"] > 1.5
     assert "boot_s" in capsys.readouterr().out
+
+
+def test_speed_prepare_passes_the_fake_server_url_to_staged_arms(
+    tmp_path: Path, speed_arms: Path
+) -> None:
+    prep = speed.prepare("fast", tmp_path / "root", "hot", 4321, tmp_path / "creds")
+    assert prep.env["BENCH_API_BASE_URL"] == "http://127.0.0.1:4321"
+    (check.ARMS_DIR / "claude-vanilla").write_text("#!/bin/sh\n")
+    vanilla = speed.prepare(
+        "claude-vanilla", tmp_path / "root", "hot", 4321, tmp_path / "creds"
+    )
+    assert "BENCH_API_BASE_URL" not in vanilla.env
 
 
 def test_cold_uses_fresh_stage_and_cache_per_run(
