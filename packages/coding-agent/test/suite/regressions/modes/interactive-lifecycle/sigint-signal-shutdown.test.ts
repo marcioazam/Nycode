@@ -63,21 +63,22 @@ describe("InteractiveMode SIGINT handling", () => {
 
 	test("the graceful path of the first external SIGINT exits with 0", async () => {
 		const registered = register();
-		context = registered.context;
-		Object.assign(context, {
+		const ctx = registered.context;
+		context = ctx;
+		Object.assign(ctx, {
 			runtimeHost: { dispose: vi.fn(async () => {}) },
 			themeController: { disableAutoSync: vi.fn() },
-			ui: { ...context.ui, terminal: { drainInput: vi.fn(async () => {}) } },
+			ui: { ...ctx.ui, terminal: { drainInput: vi.fn(async () => {}) } },
 			stop: vi.fn(),
 		});
-		context.shutdown = (options) => proto.shutdown.call(context, options);
+		ctx.shutdown = (options) => proto.shutdown.call(ctx, options);
 		const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as typeof process.exit);
 
 		registered.sigint();
 		await vi.waitFor(() => expect(exit).toHaveBeenCalled());
 
 		expect(exit).toHaveBeenCalledWith(0);
-		expect(context.forceExitStuckShutdown).not.toHaveBeenCalled();
+		expect(ctx.forceExitStuckShutdown).not.toHaveBeenCalled();
 	});
 
 	test("a second SIGINT while the shutdown is stuck exits with 130", () => {

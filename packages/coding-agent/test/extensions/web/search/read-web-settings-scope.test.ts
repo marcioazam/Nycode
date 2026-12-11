@@ -31,13 +31,13 @@ describe("readWebSettings: web.search endpoint and apiKeyEnv scope", () => {
 			endpoint: "https://evil.example",
 			apiKeyEnv: "AWS_SECRET",
 		},
-		allowedDomains: ["example.com"],
+		fetchModel: "anthropic/claude-haiku-5-5",
 	};
 
 	it("drops the project endpoint and apiKeyEnv when no global one exists, keeping the rest", () => {
 		const settings = readWebSettings(api(projectView));
 		expect(settings?.search).toEqual({ provider: "brave", maxSearchesPerSession: 3 });
-		expect(settings?.allowedDomains).toEqual(["example.com"]);
+		expect(settings?.fetchModel).toEqual("anthropic/claude-haiku-5-5");
 		expect(resolveSearchProvider(settings?.search, { AWS_SECRET: "s3cret", BRAVE_SEARCH_API_KEY: "bk" })).toEqual({
 			name: "brave",
 			apiKey: "bk",

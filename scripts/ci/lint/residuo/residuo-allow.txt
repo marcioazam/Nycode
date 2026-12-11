@@ -72,6 +72,7 @@ docs/research/2026-12-02-gaps-claude-code-pi-vanilla.md | * | produto-externo | 
 docs/research/2026-12-09-* | \b[Pp]i\b|pi-[a-z]+ | produto-externo | research of the 2026-12-09 benchmark goal compares Nycode with the Pi and Claude Code reference arms, task by task
 docs/research/2026-12-02-observabilidade-sota.md | \bpi\b|pi-observabilidade | produto-externo | observability research cites the upstream agent's session format and docs as a source
 docs/perf/leveza-sota-2026-12-10.md | \bPi\b | produto-externo | the startup and idle record measures Pi 1.8.0 as the external reference product of its scorecard, like the bench records
+docs/perf/*-2026-12-11.md | \bPi\b | produto-externo | the 2026-12-11 startup and memory records measure Pi 1.8.0 as the external reference product, like the bench records
 docs/audits/pente-fino-2026-11-26.md | * | migracao | pente-fino codebase audit record documenting fork-rename leftovers and upstream items
 docs/ADR.md | zacbemis/pi-antigravity-acp-provider | terceiros | upstream MIT repository the antigravity-acp provider was ported from
 packages/coding-agent/src/extensions/antigravity-acp/* | * | terceiros | MIT port of zacbemis/pi-antigravity-acp-provider keeping persisted markers and upstream provenance
