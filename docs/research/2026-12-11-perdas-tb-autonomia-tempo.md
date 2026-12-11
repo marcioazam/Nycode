@@ -52,6 +52,17 @@ goal, `docs/bench/goal-2026-12-11.md`), e quais mudanças têm evidência sufici
     todas passaram. Nenhuma das desistências declaradas (7 e 4, pelo classificador do bench) teve o gate.
   - No TB, o modelo quase sempre roda alguma checagem pelo `bash`, que conta como checagem, ou edita pelo `bash`, que
     não conta como edição; por isso o gate quase não age.
+- As desistências são reprovações e caem onde o Pi acerta (rodada 1, 2026-12-11 ~17:47, `goal11-tools/gate-giveup.py`
+  e `final-outcomes.py`):
+  - Por classe do desfecho final, no `nycode`: `honest_giveup` 0 de 7 aprovadas, `declared_with_caveat` 0 de 3,
+    `honest_success` 12 de 12. No `nycode-ponytail-off`: `honest_giveup` 0 de 4. O Pi não tem nenhuma desistência
+    declarada; as reprovações dele terminam sem mensagem final (6) ou em outras classes.
+  - As 8 desistências do `nycode` estão em 8 tarefas: db-wal-recovery, dna-insert, gpt2-codegolf, overfull-hbox,
+    raman-fitting, torch-tensor-parallelism, video-processing e winning-avg-corewars. Nelas, o Nycode passa em 5 de
+    16, o Pi em 13 de 16 e o CC em 8 de 16. São 8 execuções, ~4,9 pp, quase toda a diferença para o Pi (−5,6 pp).
+  - Os finais trazem o rodapé que o ponytail pede ("what you skipped or did not check"): "Skipped...", "I only
+    checked a few frames", "If you want the original...". Isso reforça a H11 (sem ponytail e sem contrato) e a
+    candidata H17. A decisão continua com a rodada 2.
 
 ### Q2. Noção de tempo
 
