@@ -397,3 +397,11 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `data: {}` e o tipo mente. O `get_last_assistant_text` sem texto respondia assim. Evidência:
   `test/e2e/sessions/rpc-session.e2e.test.ts` (B3, vermelho antes do fix) e
   `test/modes/rpc/server/command-handler.test.ts`.
+- 2026-12-11 compactação: o `summarizeForCompaction` (`core/agent-session/compaction/summarization.ts`) roda o
+  resumo com reaproveitamento de cache antes do `compact()`, e esse é o caminho padrão desde a rodada s10. Regra que
+  só existe dentro do `compact()` não vale nele: o `compaction.mode: "algorithmic"` mandava pedido de resumo, e um
+  erro recuperável que esgotou as tentativas falhava a compactação em vez de cair no resumo algorítmico (ADR-0026).
+  As duas regras moram em `algorithmicCompaction` e `algorithmicFallback` (`core/compaction/compaction.ts`), chamadas
+  pelos dois caminhos; regra nova de compactação vale para os dois. Evidência:
+  `test/e2e/sessions/compaction-auto.e2e.test.ts` (B1 e B2, vermelhos antes do fix) e os três casos finais de
+  `test/core/compaction/summary/summary-recovery.test.ts`.
