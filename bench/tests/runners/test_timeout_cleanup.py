@@ -1,8 +1,10 @@
-"""Regression tests for s09-002: process-group cleanup on run_case timeouts."""
+"""Regression tests for run_case timeouts: process-group cleanup (s09-002) and workdir removal."""
 
 import os
 import signal
+import stat
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -88,3 +90,47 @@ def test_test_cmd_timeout_kills_descendant_processes(
         )
     finally:
         _reap_if_alive(child_pid)
+
+
+def _isolated_tmp(tmp_path: Path, monkeypatch: MP) -> Path:
+    """Point run_case's mkdtemp at an empty directory the test can inspect."""
+    tmp = tmp_path / "tmp"
+    tmp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp))
+    return tmp
+
+
+def test_agent_timeout_removes_a_workdir_the_agent_locked(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    """A directory the agent locked (chmod 000) before timing out must not leak the workdir: one leaked into a
+    subagent's TMPDIR made the next subagent spawn fail with EACCES on its scratch sweep (2026-12-10)."""
+    tmp = _isolated_tmp(tmp_path, monkeypatch)
+    arm = script(
+        tmp_path / "arm", "mkdir -p locked/sub\nchmod 000 locked/sub locked\nsleep 60\n"
+    )
+    case = make_case(tmp_path / "cases", "t-locked", timeout_s=1)
+    r = rn.run_case(case, "s4", 0, "cc", arm, "m", {})
+    assert not r["passed"] and r["error"] == "timeout"
+    assert list(tmp.iterdir()) == []
+
+
+def test_workdir_cleanup_never_chmods_through_a_swapped_workdir(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    """The cleanup unlocks only the tree run_case made: a workdir the agent swapped for a symlink is not followed."""
+    _isolated_tmp(tmp_path, monkeypatch)
+    # run_case runs git in the swapped workdir; never let it find a repository above the test's directory.
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    outside = tmp_path / "outside" / "sub"
+    outside.mkdir(parents=True)
+    outside.chmod(0o755)
+    before = {p: stat.S_IMODE(p.stat().st_mode) for p in (outside.parent, outside)}
+    arm = script(
+        tmp_path / "arm",
+        f'd=$PWD\ncd /\nrm -r "$d"\nln -s "{outside.parent}" "$d"\nsleep 60\n',
+    )
+    case = make_case(tmp_path / "cases", "t-swap", timeout_s=1)
+    r = rn.run_case(case, "s4", 0, "cc", arm, "m", {})
+    assert r["error"] == "timeout"
+    assert {p: stat.S_IMODE(p.stat().st_mode) for p in before} == before
