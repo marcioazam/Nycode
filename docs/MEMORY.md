@@ -422,3 +422,12 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   de pôr o arquivo na lista de exclusão do script: a exclusão tira o arquivo inteiro da varredura. Evidência:
   `packages/coding-agent/test/self-update/managed-install-fetch.test.ts` (o literal reprovou o gate local; a versão
   com a API `URL` passa no TruffleHog e o teste ainda falha se o erro repetir a URL).
+- 2026-12-11 testes: no fixture `packages/coding-agent/test/antigravity-acp/fixtures/fake-agent.mjs`, a ordem entre a
+  chamada da ponte MCP (HTTP) e um pedido de permissão (stdio) não pode depender de atraso fixo. Com a máquina
+  carregada, o `setTimeout(..., 20)` depois do handshake disparava antes de a ponte receber a chamada, e o caso
+  `resumes a bridge call and a permission request raised by the same inference together`
+  (`runtime-safety-abort.test.ts`) reprovou o gate local. O fixture agora manda o pedido quando o POST do `tools/call`
+  volta: o servidor do SDK (1.32.2, modo SSE) despacha a chamada ao handler antes de devolver a resposta. Vermelho
+  reproduzido com 50 ms de atraso injetado na ponte (3 de 3 falhas), verde com a correção e o mesmo atraso (3 de 3).
+  Na ordem inversa (permissão antes da chamada da ponte), o `requestPiTool` (`runtime/binding-pool.ts`) recusa a
+  chamada com "Pi cannot accept this tool call in the current turn"; é o desenho atual e não tem teste.
