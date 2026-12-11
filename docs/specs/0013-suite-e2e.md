@@ -355,7 +355,7 @@ Nota: o RPC é a camada de quase todas as linhas porque `run`, `monitor`, `quest
 | ID | Funcionalidade | Cenário feliz | Cenário de falha | Camada | Teste | Status |
 |---|---|---|---|---|---|---|
 | E2-1 | `run`: start, wait, tail, list | `start` devolve `iniciado <id> (pid N)` e o caminho do log na hora; `wait` mostra o estado, o código e a saída (`L1\nL2\nL3`); `tail` traz só as últimas linhas (sem `L1`); `list` mostra o job | o job que sai com 3 aparece como `[shell] failed exit 3` no `wait` e no `list` | json | `process/run.e2e.test.ts` | coberto |
-| E2-2 | `run stop` | `stop` responde `parando <id>: SIGINT agora`; o job termina como `stopped sinal SIGINT` e o processo some | N/A (o erro do `stop` em job terminado está em E2-3) | json | `process/run.e2e.test.ts` | coberto |
+| E2-2 | `run stop` | `stop` responde `parando <id>: SIGINT agora`; o job termina como `stopped sinal SIGINT` e o processo some | N/A (o erro do `stop` em job terminado está em E2-3) | json | `process/run.e2e.test.ts` | coberto (falhava raro sob carga pelo BUG-AH; fix `bd053ae95`) |
 | E2-3 | Erros de `run` e `task_stop` | `wait` num job já terminado devolve `[shell] done exit 0` | `stop` em job terminado ("não está rodando"), `tail` de id desconhecido ("run desconhecido: nope"), `wait` sem id ("falta id"), `start` sem command ("start precisa de command"), `task_stop` de id inexistente e sem `task_id`: todos `isError` | json | `process/run.e2e.test.ts` | coberto |
 | E2-4 | `run` em `-p` (headless lean) | com `harness.headless.tools: "lean"` (o padrão) o modelo que chama `run` recebe "Tool run not found" | N/A (a recusa é o cenário) | json | `process/run.e2e.test.ts` | coberto |
 | E2-5 | Aviso de término do job aguardado (`await: true`) | o job que sai com 0 abre um turno novo com "Run terminou:", `[shell] done exit 0`, "aguardado", a saída e `trust="untrusted-tool-data"` | o mesmo com saída 3: `[shell] failed exit 3` | rpc | `process/run.e2e.test.ts` | coberto |
@@ -404,6 +404,7 @@ Nota: o RPC é a camada de quase todas as linhas porque `run`, `monitor`, `quest
 | E2-48 | `/notifications` e `/avisos` | os dois comandos constam em `get_commands`; um turno em JSON não emite OSC 9, 99 nem 777 | N/A (o aviso, o som e o painel são do TUI: lane H) | rpc, json | `process/session/notify.e2e.test.ts` | coberto |
 | E2-49 | Ferramentas do cross-session | com `crossSession.enabled`, `list_agents` é registrada (via `tool_search`) e lista a sessão (`box.work`) | N/A (sem falha própria) | rpc | `process/session/cross-session.e2e.test.ts` | coberto (fix `2c6b97517`, BUG-H) |
 | E2-50 | `send_message` entre sessões | a mensagem chega à outra sessão (`status: accepted`), cujo modelo a recebe como turno não confiável (`<cross-session-message … human_approved="false"`) | N/A (sem falha própria) | rpc | `process/session/cross-session.e2e.test.ts` | coberto (fix `2c6b97517`, BUG-H) |
+| E2-51 | `run wait` em `-p` num job ainda rodando | o `wait` segura o CLI até o job (`sleep 1.5; echo LATE-OUT`) terminar e volta `[shell] done exit 0 · … · slow` com `LATE-OUT`; o run segue até a resposta final, código 0 | antes do fix o CLI saía com código 0 assim que o `wait` começava, sem o fim do `wait` nem a resposta (era o BUG-AH) | json | `process/run.e2e.test.ts` ("E2-51"; os commits `12fc0e334` e `bd053ae95` o chamam de E2-6, número já usado pelo `monitor`) | coberto (fix `bd053ae95`, BUG-AH) |
 
 ### Contexto e settings (lane F2)
 
@@ -961,6 +962,7 @@ Terceira leva (revisão de código 3, achados 1 e 2): I22 e I23 provam que as as
 | BUG-AF: fora do TUI interativo, `/color` e `/focus` diziam que o controle de interface "ainda não foi portado"; ele existe no TUI e falta só nos modos sem tela | `commands/compat.e2e.test.ts` (K5-8 e K5-9) contra o bundle, que ainda imprimia o texto antigo | `576c3d6e1` | 2026-12-11 claude-compat |
 | BUG-AG (auditoria de chaves sem teste): `subagent.respawn: false` no settings.json não desligava o reinício de um filho que falhou; a chave era resolvida e documentada, mas só `NYCODE_SUBAGENT_RESPAWN=0` era lido | `agentic/delegation.e2e.test.ts` (X3, `06f3aaba9`): `expected [...] to have a length of 1 but got 2` (o filho recebeu o 2º pedido); `respawn.test.ts` cobre a precedência | `c54ded9d4` | 2026-12-11 subagent |
 | Regressão do fix BUG-C (gate final, `./test.sh`): para mandar o cliente ACP ao `confirm`, o gate tratava toda UI ligada em modo `print` como a do ACP, e um embutidor do SDK, que liga UI com `select` próprio em `print`, perdia as opções "nesta sessão" e "sempre". A 1ª rodada de fix (`662a5bf1a`) passou a olhar o `select` no-op, mas o `UIPromptTracker` do runner o trocava por um wrapper; a 2ª fez o tracker manter o no-op | `test/suite/agent-session-permission-session-approval.test.ts` (K03, 3 de 3: `sudo ls` recusado sem o seletor; verdes com o `gate.ts` do `origin/main`); `gate.test.ts` ("an SDK embedder", `913eada90`; o caso do ACP com a UI embrulhada como o runner faz, `70bb28c5e`); `modes/acp.e2e.test.ts` ("a write in default mode asks the client": `timeout after 15000 ms waiting for session/request_permission` no bundle da 1ª rodada) | `662a5bf1a`, `b4260c179` | 2026-12-11 permissões |
+| BUG-AH (rodada do `test:e2e` depois do gate 3): em `-p`, um `run wait` num job ainda rodando encerrava o CLI com código 0 e a resposta cortada, contra o contrato da ferramenta ("blocks until it ends or times out"). O job é destacado e `unref` de propósito, e o timer do `wait` também era `unref`: sem pedido em voo, nada segurava o event loop do Node | `process/run.e2e.test.ts` (E2-51, `12fc0e334`: 3 de 3 vermelhos, "the wait never ended: the CLI exited while it was pending", código 0); `test/extensions/run/log-cap-and-wait.test.ts` (`300f347f8`: `process.getActiveResourcesInfo()` sem o timer do wait, "expected 1 to be 2"). O E2-2 falhava raro pelo mesmo motivo: 1 vez na rodada 1 do 3x e 2 em 480 execuções sob carga de 34 a 44, com código 0 e os eventos cortados no início do `wait` | `bd053ae95` | 2026-12-11 run |
 
 ## Observações (sem contrato documentado: relatadas, não corrigidas)
 
@@ -1157,6 +1159,16 @@ achado bloqueante nem importante.
 | R3-2. O piso de 50 ms do P1/P2 era igual ao backoff, e a latência do CLI sob carga passa disso | menor | corrigido: backoff e piso de 300 ms (I22: sem backoff, 24 ms) |
 | R3-3. O preâmbulo de "Testes corrigidos" ficou inexato depois do P1/P2 | menor | corrigido |
 
+Quarta e quinta revisões (os fixes dos gates finais 1 a 3). A quarta não teve achado. A quinta, sobre o par gate de
+permissões e `UIPromptTracker` e o teste da compactação, não teve achado bloqueante nem importante.
+
+| Achado | Severidade | Disposição |
+|---|---|---|
+| R5-M1. O "Andamento" dizia as rodadas refeitas antes de elas terminarem, com o "Relatório" ainda no head antigo | menor | corrigido: o texto passou ao futuro até as rodadas fecharem, e o "Relatório" é regravado com o head e os tempos das três rodadas novas |
+| R5-M2. A identidade de `noOpUIContext.select` virou contrato (gate e tracker dependem dela), mas o próprio `no-op-ui.ts` não avisava | menor | corrigido (`3c56969b7`) |
+| R5-O1. O caso do SDK no `gate.test.ts` fixava o terceiro argumento do wrapper (`undefined`) | observação | aplicado (`7ff13dd7d`): o caso confere uma chamada e só o título e as opções do gate |
+| R5-O2. O `UIPromptTracker` não tem teste próprio | observação | mantido: o `gate.test.ts` usa o tracker real, e o E2E do ACP passa pelo runner |
+
 Varredura de test gaming (`test-gaming-check`, `doces.py --base origin/main`): 9 TRAVESSURA, todas justificadas. Três
 em `bench/e2e_live/smokes.py` são os oráculos dos smokes live (conferem o cabeçalho de sessão e o `agent_settled`).
 Três em `claude-hooks/lifecycle.ts:51-53` mapeiam o resultado de um hook para o `outcome` documentado do
@@ -1257,4 +1269,10 @@ relatório só muda docs (esta seção, o andamento e duas entradas do `docs/MEM
   fix do BUG-C no gate de permissões (tabela "Bugs encontrados": testes vermelhos `913eada90` e `70bb28c5e`, fixes
   `662a5bf1a` e `b4260c179`; a primeira rodada passou na unidade e o E2E do ACP a reprovou no bundle); um
   afirmava o comportamento que o fix B2 corrigiu ("Testes corrigidos", `3c00d1740`). Como o `src` mudou, as três
-  rodadas do `test:e2e` foram refeitas no bundle novo (seção "Relatório").
+  rodadas do `test:e2e` serão refeitas no bundle novo (seção "Relatório").
+- 2026-12-11: a primeira rodada do `test:e2e` no bundle com esses fixes (head `f51df7fa8`) reprovou o E2-2 (`run
+  stop`), que nunca tinha falhado no 3x. Uma reprodução sob carga (a suíte inteira rodando junto) o pegou 2 vezes
+  em 480 com a mesma assinatura (código 0, stderr vazio, eventos cortados no início do `wait`), e um caso
+  determinístico (E2-51) provou a causa: o BUG-AH (tabela "Bugs encontrados": testes vermelhos `12fc0e334` e
+  `300f347f8`, fix `bd053ae95`). A revisão 5 foi tratada (`3c56969b7`, `7ff13dd7d`; seção "Revisão de código").
+  As três rodadas recomeçam no head com o fix.
