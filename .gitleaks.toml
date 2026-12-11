@@ -14,6 +14,7 @@ regexes = ['''AKIAQYLPMN5HHHFPZAM2''']
 description = "Fake AWS key ID the E2E memory and secret-guard tests assert is refused (path + literal)"
 condition = "AND"
 paths = ['''packages/coding-agent/test/e2e/integrations/(misc|guards)\.e2e\.test\.ts$''']
+# nosemgrep: generic.secrets.security.detected-aws-access-key-id-value.detected-aws-access-key-id-value -- a made-up key ID the two tests above feed on purpose; the allowlist has to name it
 regexes = ['''AKIAABCDEFGHIJKLMNOP''']
 
 [[allowlists]]
