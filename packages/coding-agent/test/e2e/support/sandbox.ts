@@ -59,6 +59,19 @@ process.on("exit", () => {
 
 const PAUSE = new Int32Array(new SharedArrayBuffer(4));
 
+/** The file in each root that names the worker that created it, read by `sweepStaleSandboxes`. */
+const OWNER = "owner";
+
+/** Whether `pid` runs; EPERM is another user's live process. */
+function pidAlive(pid: number): boolean {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "EPERM";
+	}
+}
+
 /**
  * Pids of the live processes started with this HOME: the CLI, the tmux server and what they spawned (tools, MCP
  * servers, subagents), since all inherit the allowlisted environment. A zombie has an empty environ and no longer writes.
@@ -99,6 +112,34 @@ function reap(home: string): void {
 	}
 }
 
+/**
+ * Removes what runs that died without cleanup left behind: a worker killed by SIGKILL (an interrupted run) runs no
+ * exit handler, so its root, its tmux server and the CLI under it outlived it. A root whose owner process is gone has
+ * its processes killed, then is deleted. A root with a live owner, or with none yet (still being created, or the live
+ * lane's `nye2e-live-` dirs), stays. Runs once when a worker loads this module.
+ */
+export function sweepStaleSandboxes(): void {
+	for (const name of readdirSync("/tmp")) {
+		if (!name.startsWith("nye2e-")) continue;
+		const root = join("/tmp", name);
+		let owner: number;
+		try {
+			owner = Number(readFileSync(join(root, OWNER), "utf8"));
+		} catch {
+			continue;
+		}
+		if (!Number.isInteger(owner) || owner <= 0 || pidAlive(owner)) continue;
+		try {
+			reap(join(root, "h"));
+			rmSync(root, { recursive: true, force: true });
+		} catch {
+			// Another run's leftover that cannot be removed now must not fail this run; the next sweep retries it.
+		}
+	}
+}
+
+sweepStaleSandboxes();
+
 const fakeModel = (id: string, extra: Record<string, unknown> = {}) => ({
 	id,
 	name: `Fake ${id}`,
@@ -135,6 +176,7 @@ export function fakeProviders(llm: FakeLlm): Record<string, unknown> {
 export function createSandbox(options: SandboxOptions = {}): Sandbox {
 	const root = mkdtempSync(join("/tmp", "nye2e-"));
 	live.add(root);
+	writeFileSync(join(root, OWNER), String(process.pid));
 	const home = join(root, "h");
 	const agentDir = join(home, ".nycode", "agent");
 	const work = join(root, "w");
