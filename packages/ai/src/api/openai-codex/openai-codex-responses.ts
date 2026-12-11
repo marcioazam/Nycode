@@ -11,6 +11,7 @@ import {
 	readBoundedErrorResponse,
 } from "../../utils/errors/error-body.ts";
 import { headersToRecord } from "../../utils/http/headers.ts";
+import { normalizeTimeoutMs } from "../../utils/http/timeout.ts";
 import { getIdentityHeaders } from "../../utils/identity.ts";
 import { uuidv7 } from "../../utils/ids/uuid.ts";
 import { parseRetryAfterHeaders } from "../../utils/retry/provider-retry.ts";
@@ -44,7 +45,6 @@ import {
 	BASE_DELAY_MS,
 	DEFAULT_MAX_RETRIES,
 	isRetryableError,
-	normalizeTimeoutMs,
 	RetryDelayExceededError,
 	sleep,
 	validateRetryDelayMs,
@@ -277,7 +277,7 @@ export const stream: StreamFunction<"openai-codex-responses", OpenAICodexRespons
 									stream.push({ type: "start", partial: output });
 								}
 							},
-							// An explicit `timeoutMs` (0 = off) wins; else the stream idle default, as the SSE path has.
+							// An explicit `timeoutMs` (0 = off) wins; else the stream idle default. The SSE path has no such default: it stays off without `NYCODE_STREAM_IDLE_MS`.
 							httpTimeoutMs ?? defaultStreamIdleTimeoutMs(options?.env),
 							websocketConnectTimeoutMs,
 							cacheSessionId,

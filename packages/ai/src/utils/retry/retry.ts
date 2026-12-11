@@ -258,6 +258,8 @@ export function classifyAssistantRetry(
 		return { kind: "never", reason: "not-error" };
 	}
 	const text = message.errorMessage;
+	// The model said no: its text may quote a status code, and a retry would get the same answer.
+	if (message.stopDetails?.type === "refusal") return { kind: "never", reason: "refusal" };
 	if (isWebSocketOversizeText(text)) {
 		return { kind: "fallback-http", reason: "WebSocket message exceeded frame size limit" };
 	}
@@ -566,6 +568,7 @@ function classifyProviderBusinessCode(errorMessage: string): boolean | undefined
 export function isRetryableAssistantError(message: AssistantMessage): boolean {
 	if (message.stopReason !== "error" || !message.errorMessage) return false;
 	const errorMessage = message.errorMessage;
+	if (message.stopDetails?.type === "refusal") return false;
 	if (NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN.test(errorMessage)) return false;
 	if (NON_RETRYABLE_FATAL_ERROR_PATTERN.test(errorMessage)) return false;
 	const businessVerdict = classifyProviderBusinessCode(errorMessage);

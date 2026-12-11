@@ -88,6 +88,8 @@ export interface ProviderRequestOptions<TModel = Model<Api>> {
 	/**
 	 * HTTP request timeout in milliseconds for providers/SDKs that support it.
 	 * For example, OpenAI and Anthropic SDK clients default to 10 minutes.
+	 * Bedrock: on the default HTTP/2 handler this is an inactivity timer for the whole stream; on HTTP/1 (proxy or
+	 * `AWS_BEDROCK_FORCE_HTTP1`) it only covers the wait for the response headers. Must be a finite number >= 0.
 	 */
 	timeoutMs?: number;
 	/**

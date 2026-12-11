@@ -5,11 +5,11 @@ import type { SimpleStreamOptions, StreamFunction } from "../../types/request-op
 import type { TranscriptContext } from "../../types/tools-and-context.ts";
 import { readBoundedErrorResponse, safeJsonStringify, truncateErrorText } from "../../utils/errors/error-body.ts";
 import { headersToRecord } from "../../utils/http/headers.ts";
+import { normalizeTimeoutMs } from "../../utils/http/timeout.ts";
 import { AssistantMessageEventStream } from "../../utils/stream/event-stream.ts";
 import { withEnvStreamIdleTimeout } from "../../utils/stream/stream-idle.ts";
 import { stripTrailingSlashes } from "../../utils/text/text.ts";
 import { resolveTranscript } from "../../utils/transcript.ts";
-import { normalizeTimeoutMs } from "../openai-codex/request/retry-and-timeouts.ts";
 import { buildBaseOptions } from "../simple-options.ts";
 import { transformMessages } from "../transform-messages.ts";
 import { buildChatPayload, createMistralToolCallIdNormalizer } from "./mistral-messages.ts";

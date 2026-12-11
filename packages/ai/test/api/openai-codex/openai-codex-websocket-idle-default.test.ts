@@ -67,8 +67,9 @@ async function runSilentStream(options: { timeoutMs?: number; env?: ProviderEnv 
 	return resultPromise;
 }
 
-// The SSE path has the same bound (`withEnvStreamIdleTimeout`), so a Codex WebSocket that goes silent no longer
-// holds the turn open forever when the caller sets no `timeoutMs`.
+// A Codex WebSocket that goes silent no longer holds the turn open forever when the caller sets no `timeoutMs`.
+// The SSE path has no such default (`withEnvStreamIdleTimeout` stays off without `NYCODE_STREAM_IDLE_MS`), so
+// `transport: "auto"` falling back to SSE also drops this watchdog.
 describe("Codex WebSocket idle watchdog default", () => {
 	afterEach(() => {
 		vi.useRealTimers();

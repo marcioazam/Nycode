@@ -5,7 +5,10 @@ import { getBuiltinModel } from "../../../../src/providers/all.ts";
 
 const model = getBuiltinModel("amazon-bedrock", "us.anthropic.claude-opus-4-8");
 
-/** The options a smithy handler was built with: it resolves them on a private promise, read at the first request. */
+/**
+ * The options a smithy handler was built with: it resolves them on a private promise, read at the first request.
+ * Depends on the private `configProvider` of the installed @smithy/node-http-handler 4.14.2; recheck on SDK upgrades.
+ */
 async function handlerOptions(handler: unknown): Promise<Record<string, unknown>> {
 	return await (handler as { configProvider: Promise<Record<string, unknown>> }).configProvider;
 }
@@ -70,5 +73,36 @@ describe("Bedrock honors the caller's maxRetries and timeoutMs", () => {
 		const resolved = await handlerOptions(config.requestHandler);
 		expect(resolved.requestTimeout).toBeUndefined();
 		expect(resolved.throwOnRequestTimeout).toBeUndefined();
+	});
+
+	it("treats timeoutMs 0 as no deadline and floors a fractional value", async () => {
+		const zero = buildBedrockClientConfig(model, { timeoutMs: 0 });
+		expect(zero.setupError).toBeUndefined();
+		expect(await handlerOptions(zero.config.requestHandler)).toMatchObject({ requestTimeout: 0 });
+		const fractional = buildBedrockClientConfig(model, { timeoutMs: 1500.9 });
+		expect(await handlerOptions(fractional.config.requestHandler)).toMatchObject({ requestTimeout: 1500 });
+	});
+
+	it.each([
+		-1,
+		Number.NaN,
+		Number.POSITIVE_INFINITY,
+	])("reports an invalid timeoutMs %s as the setup error", (timeoutMs) => {
+		const { config, setupError } = buildBedrockClientConfig(model, { timeoutMs });
+		expect(setupError).toBeInstanceOf(Error);
+		expect((setupError as Error).message).toBe(`Invalid timeoutMs: ${String(timeoutMs)}`);
+		expect(config.requestHandler).toBeUndefined();
+	});
+
+	it.each([
+		-1,
+		1.5,
+		Number.NaN,
+		Number.POSITIVE_INFINITY,
+	])("reports an invalid maxRetries %s as the setup error", (maxRetries) => {
+		const { config, setupError } = buildBedrockClientConfig(model, { maxRetries });
+		expect(setupError).toBeInstanceOf(Error);
+		expect((setupError as Error).message).toBe(`Invalid maxRetries: ${String(maxRetries)}`);
+		expect(config.maxAttempts).toBeUndefined();
 	});
 });

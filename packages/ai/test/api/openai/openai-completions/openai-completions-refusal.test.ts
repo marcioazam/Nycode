@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { stream as streamOpenAICompletions } from "../../../../src/api/openai/openai-completions.ts";
 import type { Model } from "../../../../src/types/model-types.ts";
+import { classifyAssistantRetry, isRetryableAssistantError } from "../../../../src/utils/retry/retry.ts";
 import { normalizeContext } from "../../../../src/utils/transcript.ts";
 
 const mockState = vi.hoisted(() => ({
@@ -97,5 +98,23 @@ describe("OpenAI completions refusals", () => {
 		expect(message.stopReason).toBe("stop");
 		expect(message.errorMessage).toBeUndefined();
 		expect(message.content).toEqual([{ type: "text", text: "Hi!" }]);
+	});
+
+	it("is not retried when the refusal text carries a retryable status pattern", async () => {
+		mockState.chunks = [
+			{
+				id: "c4",
+				choices: [{ index: 0, delta: { role: "assistant", refusal: "Error 429: I cannot help with that" } }],
+			},
+			{ id: "c4", choices: [{ index: 0, delta: {}, finish_reason: "stop" }] },
+		];
+
+		const message = await streamOpenAICompletions(model, context, { apiKey: "test" }).result();
+
+		expect(message.stopReason).toBe("error");
+		expect(message.errorMessage).toBe("Error 429: I cannot help with that");
+		expect(message.stopDetails).toEqual({ type: "refusal", explanation: "Error 429: I cannot help with that" });
+		expect(isRetryableAssistantError(message)).toBe(false);
+		expect(classifyAssistantRetry(message).kind).toBe("never");
 	});
 });

@@ -9,6 +9,7 @@ import { HttpProxyAgent } from "http-proxy-agent";
 import { HttpsProxyAgent } from "https-proxy-agent";
 import type { Model } from "../../types/model-types.ts";
 import type { ProviderEnv, ProviderResponse } from "../../types/request-options.ts";
+import { normalizeTimeoutMs } from "../../utils/http/timeout.ts";
 import { resolveHttpProxyUrlForTarget } from "../../utils/http/node-http-proxy.ts";
 import { type ClientIdentity, getClientVersion } from "../../utils/identity.ts";
 import { getProviderEnvValue } from "../../utils/provider-env.ts";
@@ -36,8 +37,21 @@ export function buildBedrockClientConfig(
 		...(profile ? { profile } : {}),
 		customUserAgent: bedrockUserAgent(options.identity),
 	};
+	let setupError: unknown;
 	// Only what the caller set: unset keeps the SDK defaults. `maxAttempts` counts the first try.
-	if (options.maxRetries !== undefined) config.maxAttempts = options.maxRetries + 1;
+	if (options.maxRetries !== undefined) {
+		if (Number.isInteger(options.maxRetries) && options.maxRetries >= 0) {
+			config.maxAttempts = options.maxRetries + 1;
+		} else {
+			setupError = new Error(`Invalid maxRetries: ${String(options.maxRetries)}`);
+		}
+	}
+	let timeoutMs: number | undefined;
+	try {
+		timeoutMs = normalizeTimeoutMs(options.timeoutMs);
+	} catch (error) {
+		setupError ??= error;
+	}
 	const configuredRegion = getConfiguredBedrockRegion(options);
 	const hasAmbientConfiguredProfile = Boolean(getProviderEnvValue("AWS_PROFILE"));
 	const endpointRegion = getStandardBedrockEndpointRegion(model.baseUrl);
@@ -63,7 +77,6 @@ export function buildBedrockClientConfig(
 		undefined;
 	const useBearerToken = bearerToken !== undefined && !skipAuth;
 
-	let setupError: unknown;
 	// in Node.js/Bun environment only
 	if (typeof process !== "undefined" && (process.versions?.node || process.versions?.bun)) {
 		// Region resolution: ARN-embedded > explicit option > env vars > SDK default chain.
@@ -94,8 +107,7 @@ export function buildBedrockClientConfig(
 		}
 
 		// On HTTP/1 `requestTimeout` only logs a warning unless `throwOnRequestTimeout` is set.
-		const httpTimeout =
-			options.timeoutMs !== undefined ? { requestTimeout: options.timeoutMs, throwOnRequestTimeout: true } : {};
+		const httpTimeout = timeoutMs !== undefined ? { requestTimeout: timeoutMs, throwOnRequestTimeout: true } : {};
 		let proxyUrl: URL | undefined;
 		try {
 			proxyUrl = resolveHttpProxyUrlForTarget(model.baseUrl, options.env);
@@ -128,10 +140,10 @@ export function buildBedrockClientConfig(
 		} else if (getProviderEnvValue("AWS_BEDROCK_FORCE_HTTP1", options.env) === "1") {
 			// Some custom endpoints require HTTP/1.1 instead of HTTP/2
 			config.requestHandler = new NodeHttpHandler(httpTimeout);
-		} else if (options.timeoutMs !== undefined) {
+		} else if (timeoutMs !== undefined) {
 			// The SDK's own default handler (HTTP/2, one stream per session) with the caller's timeout added.
 			config.requestHandler = new NodeHttp2Handler({
-				requestTimeout: options.timeoutMs,
+				requestTimeout: timeoutMs,
 				disableConcurrentStreams: true,
 			});
 		}

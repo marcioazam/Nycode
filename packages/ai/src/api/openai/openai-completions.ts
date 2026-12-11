@@ -497,6 +497,8 @@ export const stream: StreamFunction<"openai-completions", OpenAICompletionsOptio
 			if (refusal.length > 0) {
 				output.stopReason = "error";
 				output.errorMessage = refusal.trim() || "The model refused to complete the request";
+				// Tells the retry classifier this is a refusal, not a transient error whose text happens to quote a status.
+				output.stopDetails = { type: "refusal", explanation: output.errorMessage };
 			}
 			if (output.stopReason === "error") {
 				throw new Error(output.errorMessage || "Provider returned an error stop reason");
