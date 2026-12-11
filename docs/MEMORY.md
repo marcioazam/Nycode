@@ -382,7 +382,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   REMOVE a chave quando a variável não existe. Quem redireciona o braço a um servidor local só escrevendo o
   `models.json` faz o braço chamar a API real (401 com token falso, gasto real com o token real); defina também
   `BENCH_API_BASE_URL` no ambiente do braço (feito em `bench/faults/run.py`, `bench/contract/check.py` e
-  `speed.py`). O pi-vanilla e o claude-vanilla não leem a variável. Evidência: `bench_pi_base_url`;
+  `speed.py`). Os dois braços de referência (o agente upstream e o Claude Code) não leem a variável. Evidência:
+  `bench_pi_base_url`;
   `test_arm_base_url_set_and_removed` em `bench/tests/select/test_replay.py`.
 - 2026-12-11 bench: o Harbor grava os arquivos de compose de cada trial em `TMPDIR` e precisa deles até o
   `docker compose down`. Num host que limpa o tmpfs `/tmp` (aqui, o `~/.local/bin/tmp-guard` apaga entradas ociosas
