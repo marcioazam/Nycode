@@ -193,6 +193,42 @@
       }
     },
     "dependencies": "no majors in this goal; patches via Dependabot; highlight.js stays 10.7.3 (OSV check at closure)",
-    "ci_node_matrix": "no (billing-constrained CI); risk recorded"
+    "ci_node_matrix": "no (billing-constrained CI); risk recorded",
+    "budget": {
+      "owner_amendment": "2026-12-11 ~03:10: no budget cap, no ceiling, no value limit",
+      "rule": "--budget-usd stays as the required technical parameter, set non-binding (>= 3x the sota plan max estimate); no work stops or shrinks for cost",
+      "queued_caps_checked": {
+        "base": [
+          12.5,
+          25
+        ],
+        "s8_hard": [
+          5.36,
+          30
+        ],
+        "s9_behavior": [
+          0.58,
+          15
+        ],
+        "s11_security": [
+          0.04,
+          2
+        ],
+        "s1_sec": [
+          0.18,
+          3
+        ],
+        "s4s5": [
+          1.31,
+          9
+        ],
+        "unit": "observed 2.1.0 spend vs cap, USD"
+      },
+      "unchanged_rules": [
+        "one bench at a time",
+        "never rerun reference arms on tasks they already ran",
+        "preregistration and adoption rules"
+      ]
+    }
   }
 }
