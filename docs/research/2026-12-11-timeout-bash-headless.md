@@ -35,7 +35,7 @@ um comando de bash que demora?
   Keenable (busca e leitura ao vivo das duas páginas). O Perplexity citou também a entrada 2.0.19 do CHANGELOG do
   `anthropics/claude-code` ("Auto-background long-running bash commands instead of killing them"); não foi aberta,
   fica como lacuna e não é usada.
-- Revisão independente: o `claim-verifier` (anthropic23, Sonnet 5.5) releu as páginas em 2026-12-11 ~18:00. Todas as
+- Revisão independente: o `claim-verifier` (anthropic23, Sonnet 5.5) releu as páginas em 2026-12-11 ~17:57. Todas as
   afirmações conferem. As correções dele já estão no texto: o limite de 10 minutos no `-p` com prompt em texto, o
   desligamento por `--bare`, o escopo do teto de espera, as citações cortadas e a conferência do Pi na versão 1.8.0.
 - Pi 1.8.0: o bash não tem timeout padrão. Conferido no pacote 1.8.0 instalado para o bench
