@@ -1,10 +1,18 @@
-// tool-guards (generated-file, content and edit-surface guards) and secrets-obfuscator. The stream-edit guard needs a
-// tool call held open mid-stream, which the fake provider cannot do (see the lane handback).
+// tool-guards (generated-file, content, edit-surface and stream-edit guards) and secrets-obfuscator.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { runCli } from "../support/cli.ts";
-import { type FakeLlm, type RecordedRequest, reply, startFakeLlm, toolCall, toolResults } from "../support/fake-llm.ts";
+import { runCli, waitFor } from "../support/cli.ts";
+import {
+	type FakeLlm,
+	type RecordedRequest,
+	reply,
+	stall,
+	startFakeLlm,
+	toolCall,
+	toolResults,
+} from "../support/fake-llm.ts";
+import { startRpc } from "../support/rpc.ts";
 import { createSandbox, type Sandbox } from "../support/sandbox.ts";
 
 let llm: FakeLlm;
@@ -103,6 +111,81 @@ describe("tool-guards: edit surfaces", () => {
 		expect(results(turnAt(1))).toContain("docs/out.txt is outside this task's allowed edit surfaces (src/**)");
 		expect(existsSync(join(box.work, "docs/out.txt"))).toBe(false);
 		expect(readFileSync(join(box.work, "src/in.txt"), "utf8")).toBe("inside\n");
+	});
+});
+
+describe("tool-guards: stream-edit guard", () => {
+	const GUARD = { NYCODE_STREAM_EDIT_GUARD: "1" };
+	const REDIRECT = "was stopped while streaming";
+	const missingEdit = (path: string) => ({ path, edits: [{ oldText: "NOT-IN-THE-FILE", newText: "replacement" }] });
+	/** How many guard redirects the request carries in its history. */
+	const redirects = (request: RecordedRequest | undefined): number =>
+		request ? JSON.stringify(request.body).split(REDIRECT).length - 1 : 0;
+
+	// The edit is held mid-stream (stall), so only the guard can end it: no race with the tool running.
+	test("an edit whose oldText is not in the file is stopped while streaming and the turn restarts with the reason", async () => {
+		const file = box.write("f.txt", "alpha\n");
+		llm.script(stall("", [{ name: "edit", args: missingEdit(file) }]), reply("REDIRECT-DONE"));
+		const rpc = startRpc(box, [], GUARD);
+		try {
+			await rpc.prompt("go");
+			await waitFor("the streaming edit aborted", () => turnAt(0)?.aborted);
+			const restarted = await waitFor("the restarted turn", () => turnAt(1));
+			expect(redirects(restarted)).toBe(1);
+			expect(JSON.stringify(restarted.body)).toContain("NOT-IN-THE-FILE");
+			expect(readFileSync(file, "utf8")).toBe("alpha\n");
+		} finally {
+			await rpc.close();
+		}
+	});
+
+	test("an edit whose oldText is in the file streams through and is applied", async () => {
+		const file = box.write("f.txt", "alpha\n");
+		llm.script(
+			toolCall("read", { path: file }),
+			toolCall("edit", { path: file, edits: [{ oldText: "alpha", newText: "beta" }] }),
+			reply("PRESENT-DONE"),
+		);
+		const run = await runCli(box, ["-p", "go"], { env: GUARD });
+		expect(run.code, run.stderr).toBe(0);
+		expect(readFileSync(file, "utf8")).toBe("beta\n");
+		expect(llm.turns().some((turn) => turn.aborted)).toBe(false);
+		expect(redirects(turnAt(2))).toBe(0);
+	});
+
+	test("without the env the edit runs and fails with the edit tool's own error", async () => {
+		const file = box.write("f.txt", "alpha\n");
+		llm.script(toolCall("read", { path: file }), toolCall("edit", missingEdit(file)), reply("OFF-DONE"));
+		const run = await runCli(box, ["-p", "go"]);
+		expect(run.code, run.stderr).toBe(0);
+		expect(latest(turnAt(2))).toMatch(/Could not find/);
+		expect(llm.turns().some((turn) => turn.aborted)).toBe(false);
+		expect(redirects(turnAt(2))).toBe(0);
+		expect(readFileSync(file, "utf8")).toBe("alpha\n");
+	});
+
+	test("after two stops in one user turn the guard steps aside and the edit tool reports the miss", async () => {
+		const file = box.write("f.txt", "alpha\n");
+		const streaming = stall("", [{ name: "edit", args: missingEdit(file) }]);
+		llm.script(
+			toolCall("read", { path: file }),
+			streaming,
+			streaming,
+			toolCall("edit", missingEdit(file)),
+			reply("CAP-DONE"),
+		);
+		const rpc = startRpc(box, [], GUARD);
+		try {
+			await rpc.prompt("go");
+			const last = await waitFor("the turn after the edit tool's error", () => turnAt(4));
+			await waitFor("both streaming edits aborted", () => turnAt(1)?.aborted && turnAt(2)?.aborted);
+			expect(llm.turns().map((turn) => turn.aborted === true)).toEqual([false, true, true, false, false]);
+			expect(redirects(last)).toBe(2);
+			expect(latest(last)).toMatch(/Could not find/);
+			expect(readFileSync(file, "utf8")).toBe("alpha\n");
+		} finally {
+			await rpc.close();
+		}
 	});
 });
 

@@ -26,7 +26,7 @@ export type FakeStep =
 	| { kind: "error"; status: number; message: string; retryAfterSeconds?: number | undefined }
 	| { kind: "hang" }
 	| { kind: "cut"; text: string }
-	| { kind: "stall"; text: string };
+	| { kind: "stall"; text: string; toolCalls?: ToolCallSpec[] | undefined };
 
 export type Responder = (request: RecordedRequest) => FakeStep | undefined;
 
@@ -45,8 +45,9 @@ export const httpError = (status: number, message = `fake provider error ${statu
 	({ kind: "error", status, message, retryAfterSeconds }) satisfies FakeStep;
 export const hang = (): FakeStep => ({ kind: "hang" });
 export const cut = (text: string): FakeStep => ({ kind: "cut", text });
-/** Streams all of `text`, then holds the connection open with no terminal event: a reply still streaming. */
-export const stall = (text: string): FakeStep => ({ kind: "stall", text });
+/** Streams all of `text` (and the arguments of `toolCalls`), then holds the connection open with no terminal event: a
+ * reply still streaming. */
+export const stall = (text: string, toolCalls?: ToolCallSpec[]): FakeStep => ({ kind: "stall", text, toolCalls });
 /** Anthropic only: the model refuses (`stop_reason: "refusal"`) with `explanation` and no content. */
 export const refuse = (explanation: string): ReplyStep => ({ kind: "reply", refusal: explanation });
 
@@ -190,7 +191,11 @@ export async function startFakeLlm(): Promise<FakeLlm> {
 			return;
 		}
 		const replyStep: ReplyStep =
-			step.kind === "cut" || step.kind === "stall" ? { kind: "reply", text: step.text } : step;
+			step.kind === "cut"
+				? { kind: "reply", text: step.text }
+				: step.kind === "stall"
+					? { kind: "reply", text: step.text, ...(step.toolCalls ? { toolCalls: step.toolCalls } : {}) }
+					: step;
 		const frames =
 			request.protocol === "openai"
 				? openAiFrames(replyStep, model, request.turn)
@@ -203,8 +208,8 @@ export async function startFakeLlm(): Promise<FakeLlm> {
 			return;
 		}
 		if (step.kind === "stall") {
-			// A text-only reply ends with three terminal frames in both protocols (OpenAI: finish, usage, [DONE];
-			// Anthropic: content_block_stop, message_delta, message_stop): everything before them goes out.
+			// Every reply ends with three terminal frames in both protocols (OpenAI: finish, usage, [DONE]; Anthropic:
+			// content_block_stop, message_delta, message_stop): everything before them goes out, tool arguments included.
 			res.write(frames.slice(0, -3).join(""));
 			return;
 		}
