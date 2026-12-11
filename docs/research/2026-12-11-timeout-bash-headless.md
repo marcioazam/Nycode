@@ -44,3 +44,20 @@ um comando de bash que demora?
 O comportamento do Claude Code no `-p` é o mesmo que o Nycode já tem no modo interativo: padrão de 120 s, teto de
 600 s e segundo plano no timeout, com aviso, pid e log. A H9 testa levar isso ao `-p` do Nycode atrás de uma chave
 experimental. A decisão é do A/B pré-registrado, não desta pesquisa.
+
+## Fim do turno com um comando em segundo plano (conferido em 2026-12-11 ~17:28)
+
+- Claude Code, documentação oficial (<https://code.claude.com/docs/en/headless>, lida pelo Keenable e citada pelo
+  Perplexity em 2026-12-11): "After Claude finishes its turn and stdin has closed, a `claude -p` run can stay open to
+  wait for background work that Claude started." Para um comando que a conversa principal mandou para segundo plano,
+  "the run waits until the command exits or reaches its time limit. Claude then takes one more turn with the outcome.
+  While the command runs, the 10-minute cap doesn't end the wait." O teto de 10 minutos
+  (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`) vale para subagentes e fluxos, não para esse comando.
+- Nycode, braço da H9 (`NYCODE_HEADLESS_BASH_BG=1`, build `cb98c86e5`), sonda no servidor falso sem gasto
+  (`goal11-tools/h9-exit-probe.sh`, com o `settings.json` do estágio do bench): um comando de ~150 s com prazo de
+  120 s voltou aos 120 s com o aviso, que traz o pid, o log e o laço `while kill -0` para esperar. O `-p` saiu aos
+  122,4 s, logo depois da resposta final, com o comando ainda vivo.
+- Leitura: o braço da H9 copia o prazo e o segundo plano do Claude Code, mas não a espera no fim do turno. Se o
+  modelo terminar o turno com um build em segundo plano, o verificador do TB roda com o build pela metade; o aviso
+  manda esperar, e o modelo decide. A rodada 2 mede essa variante como está. Uma espera no fim do turno, com mais um
+  turno para o modelo, seria outra hipótese, com pré-registro e A/B próprios.
