@@ -22,6 +22,7 @@ type Proto = {
 	registerSignalHandlers(this: HandlerContext): void;
 	unregisterSignalHandlers(this: HandlerContext): void;
 	handleCtrlZ(this: HandlerContext): void;
+	shutdown(this: HandlerContext, options?: { fromSignal?: boolean }): Promise<void>;
 };
 
 const proto = InteractiveMode.prototype as unknown as Proto;
@@ -58,6 +59,25 @@ describe("InteractiveMode SIGINT handling", () => {
 		registered.sigint();
 
 		expect(context.shutdown).toHaveBeenCalledWith({ fromSignal: true });
+	});
+
+	test("the graceful path of the first external SIGINT exits with 0", async () => {
+		const registered = register();
+		context = registered.context;
+		Object.assign(context, {
+			runtimeHost: { dispose: vi.fn(async () => {}) },
+			themeController: { disableAutoSync: vi.fn() },
+			ui: { ...context.ui, terminal: { drainInput: vi.fn(async () => {}) } },
+			stop: vi.fn(),
+		});
+		context.shutdown = (options) => proto.shutdown.call(context, options);
+		const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as typeof process.exit);
+
+		registered.sigint();
+		await vi.waitFor(() => expect(exit).toHaveBeenCalled());
+
+		expect(exit).toHaveBeenCalledWith(0);
+		expect(context.forceExitStuckShutdown).not.toHaveBeenCalled();
 	});
 
 	test("a second SIGINT while the shutdown is stuck exits with 130", () => {

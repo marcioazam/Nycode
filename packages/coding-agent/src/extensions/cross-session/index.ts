@@ -196,6 +196,8 @@ export function createCrossSessionExtension(options: CrossSessionExtensionOption
 		});
 
 		nycode.on("session_shutdown", async () => {
+			// A start still pending would otherwise leave its server up (listener and socket) after this handler returns.
+			await starting?.catch(() => undefined);
 			if (!server) return;
 			const closing = server;
 			server = undefined;

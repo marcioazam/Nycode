@@ -16,6 +16,8 @@ import type { RunRecord, RunRegistry } from "../../run/registry.ts";
 const MIN_TASK_POLL_MS = 250;
 const MAX_TASK_POLL_MS = 30_000;
 const DEFAULT_TASK_POLL_MS = 2_000;
+/** Consecutive failed polls after which a task is marked failed locally. */
+const MAX_POLL_FAILURES = 3;
 
 export interface PersistedMcpTask {
 	taskId: string;
@@ -93,6 +95,7 @@ export class McpTaskManager {
 	private readonly tasks = new Map<string, PersistedMcpTask>();
 	private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
 	private readonly runRecords = new Map<string, RunRecord>();
+	private readonly pollFailures = new Map<string, number>();
 	private disposed = false;
 
 	constructor(options: McpTaskManagerOptions) {
@@ -255,19 +258,19 @@ export class McpTaskManager {
 		this.onStatusChange?.({ ...current });
 
 		if (latest.status === "completed") {
-			this.clearTimer(taskId);
+			this.forgetTask(taskId);
 			const result = await client.getTaskResult(taskId);
 			this.finishRunRecord(taskId, "completed");
 			this.onComplete?.({ ...current }, result);
 		} else if (latest.status === "failed" || latest.status === "cancelled") {
-			this.clearTimer(taskId);
+			this.forgetTask(taskId);
 			this.finishRunRecord(taskId, latest.status);
 		}
 		return { ...current };
 	}
 
 	async cancel(taskId: string, client?: McpTaskClient): Promise<PersistedMcpTask | undefined> {
-		this.clearTimer(taskId);
+		this.forgetTask(taskId);
 		const current = this.tasks.get(taskId);
 		if (!current) return undefined;
 		if (client) {
@@ -293,6 +296,25 @@ export class McpTaskManager {
 		}
 	}
 
+	/** The timer and the failure count of a task that stops polling. */
+	private forgetTask(taskId: string): void {
+		this.clearTimer(taskId);
+		this.pollFailures.delete(taskId);
+	}
+
+	/** Gives up on a task whose polls keep failing; ends like a server-reported `failed`. */
+	private failPolling(taskId: string, error: unknown): void {
+		this.forgetTask(taskId);
+		const current = this.tasks.get(taskId);
+		if (!current) return;
+		current.status = "failed";
+		current.statusMessage = `polling failed: ${error instanceof Error ? error.message : String(error)}`;
+		current.updatedAt = this.now();
+		this.persist();
+		this.onStatusChange?.({ ...current });
+		this.finishRunRecord(taskId, "failed");
+	}
+
 	private schedulePoll(taskId: string, getClient: () => Promise<McpTaskClient | undefined>): void {
 		if (this.disposed) return;
 		this.clearTimer(taskId);
@@ -305,13 +327,20 @@ export class McpTaskManager {
 				const client = await getClient();
 				if (client) {
 					const updated = await this.pollOnce(taskId, client);
+					this.pollFailures.delete(taskId);
 					if (updated && !isTerminalStatus(updated.status)) {
 						this.schedulePoll(taskId, getClient);
 					}
 					return;
 				}
-			} catch {
-				// Polling stops on a transport error; the task keeps its last known state.
+			} catch (error) {
+				if (this.disposed) return;
+				const failures = (this.pollFailures.get(taskId) ?? 0) + 1;
+				if (failures >= MAX_POLL_FAILURES) this.failPolling(taskId, error);
+				else {
+					this.pollFailures.set(taskId, failures);
+					this.schedulePoll(taskId, getClient);
+				}
 				return;
 			}
 			// No client yet (server not connected): try again after the next interval.
@@ -328,5 +357,6 @@ export class McpTaskManager {
 		this.disposed = true;
 		for (const timer of this.timers.values()) clearTimeout(timer);
 		this.timers.clear();
+		this.pollFailures.clear();
 	}
 }

@@ -11,7 +11,7 @@ export const NETWORK_TIMEOUT_MS = 10000;
 export const UPDATE_CHECK_CONCURRENCY = 4;
 export const GIT_UPDATE_CONCURRENCY = 4;
 
-/** Grace between the SIGTERM at a timeout and the SIGKILL for a child that ignores it (as `lsp/process.ts` `terminateChild`). */
+/** Grace between the SIGTERM at a timeout and the SIGKILL for a child that ignores it (as `process/terminate-child.ts` `terminateChild`). */
 const KILL_GRACE_MS = 2_000;
 
 /** Most stdout `runCommandCapture` holds (64 MiB, the cap decided for whole-content reads, Q2 option A). */
