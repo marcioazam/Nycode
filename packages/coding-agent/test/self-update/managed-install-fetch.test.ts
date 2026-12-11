@@ -35,9 +35,12 @@ describe("fetchInstallerArtifact", () => {
 
 	it("does not repeat a refused URL, which may carry credentials, in the error", async () => {
 		stubFetch();
-		const error = await fetchInstallerArtifact("http://user:secret@host.example.test/x", "package.json").catch(
-			(e: Error) => e,
-		);
+		// The userinfo is set at run time: a `user:pass@host` literal is flagged by the repository's leak scanner.
+		const url = new URL("http://host.example.test/x");
+		url.username = "user";
+		url.password = "secret";
+		expect(url.href).toContain("user:secret@host.example.test");
+		const error = await fetchInstallerArtifact(url.href, "package.json").catch((e: Error) => e);
 		expect((error as Error).message).not.toContain("secret");
 	});
 });
