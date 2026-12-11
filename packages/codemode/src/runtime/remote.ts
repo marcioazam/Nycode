@@ -41,7 +41,14 @@
  */
 
 import type { CodemodeWasmModule } from "../wasm.ts";
-import { CodemodeSandboxBase, errorMessage, isMemoryLimit, type VmChannel, type VmLauncher } from "./execution.ts";
+import {
+	CodemodeSandboxBase,
+	errorMessage,
+	isMemoryLimit,
+	MAX_MEMORY_LIMIT_BYTES,
+	type VmChannel,
+	type VmLauncher,
+} from "./execution.ts";
 import { checkInterruptBudget, DEFAULT_INTERRUPT_BUDGET, inlineLauncher, isInterruptBudget } from "./inline.ts";
 import {
 	type HostToWorkerMessage,
@@ -129,11 +136,26 @@ export interface CodemodeServeOptions {
 	wasm: CodemodeWasmModule | Promise<CodemodeWasmModule>;
 	/**
 	 * Upper bound for a request's interrupt budget, and the budget when a request names none or one that is not a
-	 * positive safe integer.
+	 * positive safe integer. A positive safe integer itself: any other value fails every request.
 	 */
 	maxInterruptBudget?: number;
-	/** Upper bound for a request's VM memory, and the limit when a request names none. */
+	/**
+	 * Upper bound for a request's VM memory, and the limit when a request names none. A number of bytes from 1 to
+	 * 4294967295: any other value fails every request, because QuickJS would read it as no limit or as another one.
+	 */
 	maxMemoryLimitBytes?: number;
+}
+
+/** What is wrong with the operator's limits, or `undefined` when they are usable. */
+function invalidServeLimit(options: CodemodeServeOptions): string | undefined {
+	const { maxInterruptBudget, maxMemoryLimitBytes } = options;
+	if (maxInterruptBudget !== undefined && !isInterruptBudget(maxInterruptBudget)) {
+		return `maxInterruptBudget must be a positive safe integer, got ${maxInterruptBudget}`;
+	}
+	if (maxMemoryLimitBytes !== undefined && !isMemoryLimit(maxMemoryLimitBytes)) {
+		return `maxMemoryLimitBytes must be a number of bytes from 1 to ${MAX_MEMORY_LIMIT_BYTES}, got ${maxMemoryLimitBytes}`;
+	}
+	return undefined;
 }
 
 /**
@@ -146,6 +168,15 @@ export function serveCodemodeRemote(
 	exchange: CodemodeRemoteExchange,
 	options: CodemodeServeOptions,
 ): Promise<void> {
+	// The operator's own limits come first: an unusable one (`0` or `NaN` memory) would lift the limit it names.
+	const invalid = invalidServeLimit(options);
+	if (invalid !== undefined) {
+		const failure: CodemodeRemoteMessage = { type: "failure", error: { kind: "sandbox", message: invalid } };
+		return exchange([failure]).then(
+			() => undefined,
+			() => undefined,
+		);
+	}
 	const maxBudget = options.maxInterruptBudget ?? DEFAULT_INTERRUPT_BUDGET;
 	// A request names a budget only with a positive safe integer: 0, a negative number, NaN and 0.5 would interrupt the
 	// script at its first poll (see `isInterruptBudget`).

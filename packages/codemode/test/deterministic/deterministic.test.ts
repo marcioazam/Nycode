@@ -11,7 +11,7 @@ import {
 	loadQuickJSWasm,
 	RemoteCodemodeSandbox,
 	serveCodemodeRemote,
-} from "../src/index.ts";
+} from "../../src/index.ts";
 
 /**
  * `start()` runs a script deterministically with the caller answering its calls, so a durable host can replay it
@@ -284,10 +284,10 @@ for (const [backend, create] of Object.entries(BACKENDS)) {
 			const sandbox = create();
 			const recorded = start(sandbox, "return await tools.wait(1)");
 			await waitFor(() => recorded.calls.length === 1);
-			expect(() => recorded.run.deliver(1, STARTED_AT, 1, { ok: true, value: 1n })).toThrow();
+			expect(() => recorded.run.deliver(1, STARTED_AT, 1, { ok: true, value: 1n })).toThrow(/BigInt/);
 			expect(() =>
 				recorded.run.deliver(1, STARTED_AT, 1, { ok: false, message: "x", properties: { big: 1n } }),
-			).toThrow();
+			).toThrow(/BigInt/);
 			recorded.run.deliver(1, STARTED_AT, 1, { ok: true, value: "fine" });
 			expect(await recorded.run.result).toMatchObject({ ok: true, value: "fine" });
 		});
