@@ -82,16 +82,14 @@ export class ThinkingSelectorComponent extends Container implements Focusable {
 		this.selectListChildIndex = this.children.length;
 		this.addChild(this.selectList);
 		this.addChild(new Spacer(1));
-		this.addChild(
-			new Text(
-				theme.fg(
-					"dim",
-					`  ${keyDisplayText("tui.select.confirm")} to select · ${keyDisplayText("app.thinking.save")} to set as default · ${keyDisplayText("tui.select.cancel")} to cancel`,
-				),
-				0,
-				0,
-			),
-		);
+		// app.thinking.save may have no key (claude-compat leaves Ctrl+S to the editor): then its hint is left out.
+		const saveKey = keyDisplayText("app.thinking.save");
+		const hints = [
+			`${keyDisplayText("tui.select.confirm")} to select`,
+			...(saveKey ? [`${saveKey} to set as default`] : []),
+			`${keyDisplayText("tui.select.cancel")} to cancel`,
+		];
+		this.addChild(new Text(theme.fg("dim", `  ${hints.join(" · ")}`), 0, 0));
 
 		// Add bottom border
 		this.addChild(new DynamicBorder());

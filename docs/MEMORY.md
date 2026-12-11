@@ -574,3 +574,7 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   pode capturar antes. O `app.model.cycleBackward` ficou em `shift+ctrl+p`, que o plan mode pega, e nenhuma tecla
   voltava o modelo; a doc e o comentário do próprio arquivo já diziam `ctrl+shift+,`. Evidência:
   `keybindings-fresh-install.test.ts` (BUG-AC) e `test/e2e/display/keys-2.e2e.test.ts` (K3-21).
+- 2026-12-11 dicas de tecla: `keyDisplayText` de uma ação sem tecla devolve `""`, e uma dica montada com ela sai
+  "·  to set as default". O claude-compat desliga `app.thinking.save` (`[]`), então o seletor do `/thinking` mostrava
+  a dica vazia; agora a omite. As outras dicas montadas com `keyDisplayText` usam ações que o claude-compat não
+  desliga. Evidência: `thinking-selector.test.ts` (BUG-AD) e `test/e2e/display/keys-2.e2e.test.ts` (K3-19).

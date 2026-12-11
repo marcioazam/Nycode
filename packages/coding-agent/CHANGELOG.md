@@ -115,6 +115,7 @@
 - `/ponytail-review`, `/ponytail-audit`, `/ponytail-gain`, `/ponytail-debt` and `/ponytail-help` run their skill; since they were added (v2.0.3) they sent the text `/skill:ponytail-<name> <args>` to the model unexpanded, because `sendUserMessage` expands skills only with `expandPromptTemplates: true`
 - Esc in the `/login` API-key prompt (and in an OAuth login dialog) goes back to the method list; before, it showed `Failed to save API key for <provider>: This operation was aborted`, because the cancel aborts the dialog's signal and the login rejected with that AbortError before the "Login cancelled" error the screen waited for
 - With the Claude Code key layout, `ctrl+shift+,` cycles back to the previous model, the counterpart of `ctrl+shift+.` that `docs/claude-code-compat.md` lists; before, only the core's `shift+ctrl+p` was bound, and plan mode takes that key first, so no key went back
+- The `/thinking` selector leaves the "to set as default" hint out while `app.thinking.save` has no key, as with the Claude Code key layout; before, it read `Enter to select ·  to set as default`, with an empty key name
 
 ### Removed
 
