@@ -70,9 +70,16 @@ Desenho: o binário embute dois entrypoints.
 
 - `src/bun/cli.ts` (launcher, primeiro entrypoint do `--compile`): `./sandbox-env-setup.ts` e `launchWith(args, loader)`
   (`core/lifecycle/supervisor.ts`). O loader importa o CLI por um especificador calculado em tempo de execução
-  (`new URL(..., import.meta.url).href`), que o Bun não incorpora ao bundle do launcher: `./dist/bun/cli-main.js` no
-  binário (onde `import.meta.url` é `file:///$bunfs/root/nycode`, sem extensão, e o Bun embute o `.ts` como `.js`, no
-  caminho relativo ao diretório comum dos entrypoints, a raiz do pacote) e `./cli-main.ts` quando o Bun roda o fonte.
+  (`cliMainSpecifier(import.meta.url)`), que o Bun não incorpora ao bundle do launcher.
+  - **No binário** (URL com `$bunfs`, `~BUN` ou `%7EBUN`) o especificador é a string relativa `./dist/bun/cli-main.js`.
+    O Bun embute os entrypoints no caminho relativo ao diretório comum deles, a raiz do pacote, e o `import.meta.url` do
+    launcher é `file:///$bunfs/root/nycode`. A string relativa, e não uma URL absoluta, segue o precedente do worker
+    (`resolveCodemodeWorkerSpecifier`, `config.ts`): no Windows o Bun 1.3 não mapeava uma URL absoluta `B:\~BUN` de
+    volta para um entrypoint embutido.
+  - **Fora do binário** é o arquivo ao lado do launcher: `./cli-main.ts` no fonte e `./cli-main.js` no `dist`. Assim
+    `bun dist/bun/cli.js` volta a funcionar; antes, ele procurava `dist/bun/dist/bun/cli-main.js`.
+  - Um `import type` de `cli-main.ts`, apagado antes do bundle, faz o `tsc` checar que o módulo carregado ainda exporta
+    o `runCli` que o `CliLoader` espera.
 - `src/bun/cli-main.ts` (segundo entrypoint): `./runtime-setup.ts` e `runCli` de `../cli/run.ts`.
 - `launch()` (`core/lifecycle/launch.ts`) ganhou o parâmetro opcional `loadCli`; o padrão continua
   `import("../../cli/run.ts")` para o entry Node `src/cli.ts`, cuja linha `launch(...)  // nycode: K24` não mudou.
@@ -98,9 +105,10 @@ Antes, o supervisor também aparecia como `nycode`; só o valor JS de `process.t
 de `APP_NAME` para o padrão do Bun. O filho continua definindo `APP_NAME` em `runtime-setup.ts`.
 
 Testes: `test/bun/cli-launcher.test.ts` falha se o launcher avaliar `runtime-setup.ts` ou `cli/run.ts` ou se o loader
-não apontar para `cli-main`; `test/bun/launch-loader.test.ts` falha se `launch()` ignorar o loader dado. Vermelho
-observado com os arquivos de `HEAD`: "the launcher evaluated runtime-setup.ts" e "Test timed out" (o loader dado nunca
-roda).
+não apontar para `cli-main`, e confere o especificador para o binário de Linux e macOS (`$bunfs`), o de Windows
+(`~BUN` e `%7EBUN`), o fonte e o `dist` sem compilar; `test/bun/launch-loader.test.ts` falha se `launch()` ignorar o
+loader dado. Vermelho observado com os arquivos de `HEAD`: "the launcher evaluated runtime-setup.ts" e "Test timed out"
+(o loader dado nunca roda); o caso do especificador, com "cliMainSpecifier is not a function".
 
 Aceite (binário compilado desta árvore com `npm run build:binary`, stub Anthropic em 127.0.0.1:18790, home H1):
 
@@ -113,7 +121,9 @@ Aceite (binário compilado desta árvore com `npm run build:binary`, stub Anthro
   69,0 MiB. Soma 76,8 MiB, contra 88,9 MiB da medida acima.
 
 Risco: o caminho `./dist/bun/cli-main.js` depende de o diretório comum dos entrypoints ser a raiz do pacote
-(os workers em `src/`). Mudar a lista de entrypoints exige conferir esse caminho.
+(os workers em `src/`). Mudar a lista de entrypoints exige conferir esse caminho. O binário de Windows e o de macOS não
+foram executados aqui: o especificador relativo segue o caminho que o worker já usa nessas plataformas, e o smoke entre
+sistemas do `publish.yml` (que roda `--version`, passando pelo launcher e pelo CLI) é a prova antes de um release.
 
 Workers no binário com o launcher separado (2026-12-11, binários `main` = `85dcb369b` e `f2` = `d056e05fd` compilados
 com o comando do `build:binary`; servidor falso que pede uma chamada de ferramenta e devolve o resultado,

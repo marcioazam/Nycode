@@ -31,4 +31,17 @@ describe("Bun launcher entry", () => {
 		await expect(loader()).resolves.toEqual({ runCli: hoisted.runCli });
 		expect(hoisted.cliMainLoaded).toHaveBeenCalledTimes(1);
 	});
+
+	// In the binary the CLI is a relative string: Bun embeds it at dist/bun/cli-main.js under the common entrypoint
+	// directory, and on Windows an absolute B:\~BUN URL did not map back to an embedded entrypoint (config.ts).
+	it.each([
+		["the Linux and macOS binary", "file:///$bunfs/root/nycode", "./dist/bun/cli-main.js"],
+		["the Windows binary", "file:///B:/~BUN/root/nycode.exe", "./dist/bun/cli-main.js"],
+		["the Windows binary, encoded", "file:///B:/%7EBUN/root/nycode.exe", "./dist/bun/cli-main.js"],
+		["the TypeScript source", "file:///repo/src/bun/cli.ts", "file:///repo/src/bun/cli-main.ts"],
+		["the uncompiled dist", "file:///repo/dist/bun/cli.js", "file:///repo/dist/bun/cli-main.js"],
+	])("points %s at its cli-main", async (_label, moduleUrl, expected) => {
+		const { cliMainSpecifier } = await import("../../src/bun/cli.ts");
+		expect(cliMainSpecifier(moduleUrl)).toBe(expected);
+	});
 });
