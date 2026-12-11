@@ -497,3 +497,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `dispatchHook` (`extensions/claude-hooks/index.ts`), caminho de toda execução de hook, menos os `internal` do core.
   Os hooks de um evento rodam em paralelo (`Promise.all`): as respostas não seguem a ordem declarada. Evidência:
   `test/extensions/claude-hooks/bridge/events-and-env-file.test.ts` (BUG-O) e `test/e2e/flags/events.e2e.test.ts`.
+- 2026-12-11 temas: o `modes/interactive/theme/theme.ts` lê `<agent-dir>/themes/` direto para listar, carregar por
+  nome e vigiar, fora do resource loader que o `--no-themes` filtra; com `--no-themes` ou `--bare`, o
+  `--use-theme <nome>` ainda aplicava o tema dessa pasta. O `main.ts` desliga essas leituras
+  (`setCustomThemesDirEnabled`); um `--theme <caminho>` explícito continua valendo. Evidência:
+  `test/modes/interactive/theme/theme-picker.test.ts` (BUG-P) e `test/e2e/flags/tui.e2e.test.ts` (G3-15).

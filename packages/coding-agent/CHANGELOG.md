@@ -102,6 +102,7 @@
 - `--bare` also skips the user's `CLAUDE.md`, `CLAUDE.local.md`, `./.claude/CLAUDE.md`, the nested `CLAUDE.md` files below the working directory and the user's and the project's rules (the agent directory's `rules/` and `.claude/rules/`), as its help says ("skip user/project auto-discovery"); only the core's own context files were skipped. Nycode's embedded rules and built-in contract stay
 - `--managed-only` runs; it aborted with `Unknown option: --managed-only` because the CLI handed it to `context-file-imports` as an extension flag the extension never registered. The flag is now listed under "Extension CLI Flags" in `--help`
 - `--include-hook-events` emits `hook_started` and `hook_response` (event, matcher, duration and outcome: `success`, `blocked`, `timeout` or `error`) for every hook a configuration declares; nothing ever published them. Nycode's built-in `internal` hooks are not reported
+- `--no-themes` and `--bare` keep the agent directory's `themes/` out: `--use-theme <name>`, the saved theme and the theme list no longer read that folder directly. An explicit `--theme <path>` still loads
 
 ### Removed
 
