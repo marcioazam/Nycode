@@ -48,11 +48,11 @@
     },
     {
       "id": "F1",
-      "status": "implemented, local commit c30a1ceaa on fix/binary-lazy-runtime-setup-2026-12-11; idle TUI RssAnon 95.2 -> 88.9 MiB (n=3), Pi 68.6"
+      "status": "in PR B (c30a1ceaa); reviewed"
     },
     {
       "id": "F2",
-      "status": "local commit d056e05fd: supervisor RssAnon ~18 -> 4.9 MiB (n=1); idle TUI total ~77 MiB vs Pi 68.6; footprint2 measurement running"
+      "status": "in PR B (d056e05fd + 4c074fdc6 relative CLI specifier after review); supervisor RssAnon ~18 -> 4.9 MiB"
     },
     {
       "id": "H8",
@@ -63,6 +63,24 @@
       "id": "H11",
       "status": "preregistered 2026-12-11 ~03:55 (docs 236b6dc1b), toggle in implementation",
       "text": "prompt parity with Pi in top-level -p: no ponytail, no Nycode-only rules, no headless contract, no <headless>, no <mcp_servers>; arm nycode-parity-bashbg (with H9)"
+    },
+    {
+      "id": "F3",
+      "status": "in PR B (65c0fdcd2 + b84378843 review fixes)",
+      "text": "startup cuts: validators compiled on first use, antigravity-acp runtime and LSP client loaded on first use (.lazy.ts loaders), source-root keys once per pass, plain frontmatter fast path (linear, falls back to yaml)",
+      "evidence": "-p start_to_session -26..-38 ms, start_to_exit -45..-60 ms (n=40, load 23-31); bench boot unchanged"
+    },
+    {
+      "id": "S",
+      "status": "rejected 2026-12-11 ~10:20 (no code)",
+      "text": "restart by process.execve instead of a resident supervisor",
+      "evidence": "TUI ready without supervisor -14.6 ms (CI90 -82..+204, P 0.559); memory -4.8 MiB, but the PR B binary is already below Pi on memory; upstream pi has no supervisor (in-process /reload)"
+    },
+    {
+      "id": "S1",
+      "status": "contingency, applies only if the preregistered idle measure fails TUI ready vs Pi",
+      "text": "start the status line command before the other session_start handlers, keep the bounded wait before the editor is installed",
+      "evidence": "status-line session_start ~91 ms; status line off -34 ms TUI ready (CI90 -149..-18, P 1.000)"
     }
   ],
   "rounds": [
@@ -98,7 +116,48 @@
     }
   ],
   "spend_usd": 0.0,
-  "prs": [],
+  "prs": [
+    {
+      "id": "A",
+      "branch": "fix/soteiros-close-2026-12-11",
+      "head": "1645904d5",
+      "content": "soteiros closure of the 9 packages + review fixes (criterion c)",
+      "classification": "functional (package source)",
+      "status": "local; static checks green; full gate, PR, bench-pr pending (bench-pr after the base re-record)"
+    },
+    {
+      "id": "B",
+      "branch": "perf/footprint-2026-12-11",
+      "head": "4c074fdc6",
+      "content": "F1 lazy OAuth/Bedrock in the binary, F2 launcher split, startup cuts (validators, antigravity-acp, LSP client, frontmatter fast path)",
+      "classification": "functional (bench/run.py affects: package source)",
+      "status": "local; tsc, entry-graphs, focused tests, binary acceptance (TUI smoke both modes, /restart, PKCE login, -p) green; full gate, PR, bench-pr pending"
+    },
+    {
+      "id": "C",
+      "branch": "feat/headless-drop-skill-2026-12-11",
+      "head": "ef65a1f71",
+      "content": "H8 (drop the skill tool in top-level -p, ADR-0052) + the round 2 winners (H7, H9, H11)",
+      "classification": "functional",
+      "status": "waits for the round 2 decision"
+    },
+    {
+      "id": "D",
+      "branch": "fix/bench-meters-2026-12-11",
+      "head": "feea9a2ab",
+      "content": "bench meters base URL, per-repetition Harbor trial, Harbor TMPDIR on disk in the three Harbor paths",
+      "classification": "non-functional (bench tooling)",
+      "status": "local; bench-reviewer findings fixed and re-reviewed; full gate and PR pending"
+    },
+    {
+      "id": "E",
+      "branch": "docs/goal-2026-12-11",
+      "head": "a5f62a967",
+      "content": "goal record, research records",
+      "classification": "non-functional (docs)",
+      "status": "local; gate and PR pending"
+    }
+  ],
   "measurements": [
     {
       "id": "dim7-faults",
@@ -130,6 +189,49 @@
       "k": 3,
       "budget_usd_per_arm": 10,
       "decision_rule": "non-inferior if IC90 lower bound of dacc > -0.03 (DEFAULT_DELTA_NI); ahead if P(dacc>0)>0.80 and lower bound > 0; paired bootstrap by case"
+    },
+    {
+      "id": "startup-memory-interim",
+      "date": "2026-12-11",
+      "status": "interim, loaded machine (load 14-66); the deciding measure is preregistered for an idle machine after PR B merges",
+      "tools": "goal11-tools/startup-probe.py, tui-ready-probe.py (--mem), startup-paired.py, startup-timings.py",
+      "p_mode_ttfr_s": {
+        "nycode_f1f2_bin": 0.234,
+        "pi180": 0.256,
+        "cc336": 0.424,
+        "p_vs_pi": 0.983,
+        "p_vs_cc": 1.0
+      },
+      "tui_ready_s": {
+        "series": [
+          {
+            "id": "rhx8710",
+            "nycode_f1f2_bin": 0.369,
+            "pi180": 0.358,
+            "cc336": 0.595,
+            "p_vs_pi": 0.032
+          },
+          {
+            "id": "rpfc14",
+            "nycode_prb_bin": 0.348,
+            "pi180": 0.286,
+            "p_vs_pi": 0.006
+          },
+          {
+            "id": "r9w3y16",
+            "nycode_prb_bin": 0.371,
+            "pi180": 0.46,
+            "p_vs_pi": 0.925
+          }
+        ]
+      },
+      "idle_tui_anon_mib": {
+        "nycode_prb_bin": 59.7,
+        "nycode_f1f2_bin": 70.2,
+        "pi180": 67.3,
+        "cc336": 117.8,
+        "p_prb_vs_pi": 1.0
+      }
     }
   ],
   "decisions": {
