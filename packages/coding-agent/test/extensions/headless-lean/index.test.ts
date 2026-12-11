@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
 import ext, {
+	BASH_BG_TIMEOUT_DESCRIPTION,
 	dropBackgroundParam,
 	dropUnused,
 	HEADLESS_PROMPT,
@@ -15,6 +16,7 @@ import ext, {
 	NO_PLAN_MODE,
 	NO_UI_QUESTION,
 	rewriteResult,
+	rewriteTimeoutDescription,
 	splitCwd,
 	trimDocs,
 	trimTools,
@@ -213,6 +215,9 @@ function load(active: string[], env: Record<string, string | undefined> = {}) {
 		"NYCODE_SUBAGENT_DEPTH",
 		"NYCODE_CODING_AGENT_DIR",
 		"CLAUDE_CODE_DISABLE_TERMINAL_TITLE",
+		"NYCODE_HEADLESS_BASH_BG",
+		"BASH_DEFAULT_TIMEOUT_MS",
+		"BASH_MAX_TIMEOUT_MS",
 	])
 		delete process.env[k];
 	// hermetic: a default agent dir keeps the developer's own settings.json out of the run
@@ -670,4 +675,74 @@ test("handler: sem UI (topo ou subagente) tira run_in_background; com UI ou fork
 	assert.equal(has(run({ NYCODE_SUBAGENT_DEPTH: "1" }, { hasUI: false, ...AN }, req())), false);
 	assert.equal(has(run({}, { hasUI: true, ...AN }, req())), true);
 	assert.equal(has(run({ NYCODE_FORK_SNAPSHOT: "1" }, { hasUI: false, ...AN }, req())), true);
+});
+
+// Goal 2026-12-11 H9 toggle: NYCODE_HEADLESS_BASH_BG=1
+const bashTools = (name = "bash") => {
+	const timeout = { type: "number", description: "old text" };
+	return { tools: [{ name, input_schema: { properties: { command: {}, timeout }, required: ["command"] } }], timeout };
+};
+const timeoutDescription = (payload: unknown, i = 0) =>
+	(payload as { tools: ToolShape[] }).tools[i]?.input_schema.properties.timeout?.description;
+type ToolShape = { input_schema: { properties: { timeout?: { description?: string } } } };
+
+test("H9: rewriteTimeoutDescription swaps the shell timeout text in new objects, shared schema untouched", () => {
+	for (const name of ["bash", "Bash", "powershell"]) {
+		const payload = bashTools(name);
+		assert.equal(rewriteTimeoutDescription(payload), payload);
+		assert.equal(timeoutDescription(payload), BASH_BG_TIMEOUT_DESCRIPTION);
+		assert.equal(payload.timeout.description, "old text");
+	}
+	assert.match(BASH_BG_TIMEOUT_DESCRIPTION, /^Timeout in seconds \(default 120, max 600\)\. A command still running/);
+	// strict mode: the description sits in the number branch of the anyOf, and the old one must not survive anywhere
+	const strict = {
+		tools: [
+			{
+				name: "bash",
+				input_schema: {
+					properties: { timeout: { anyOf: [{ type: "number", description: "old text" }, { type: "null" }] } },
+				},
+			},
+		],
+	};
+	assert.equal(rewriteTimeoutDescription(strict), strict);
+	assert.deepEqual(strict.tools[0]?.input_schema.properties.timeout, {
+		anyOf: [{ type: "number", description: BASH_BG_TIMEOUT_DESCRIPTION }, { type: "null" }],
+	});
+	assert.equal(rewriteTimeoutDescription({ tools: [{ name: "read" }] }), undefined);
+	assert.equal(rewriteTimeoutDescription({}), undefined);
+});
+
+test("H9: before_provider_request rewrites only with the toggle and no UI", () => {
+	const cases: Array<[Record<string, string>, boolean, string]> = [
+		[{ NYCODE_HEADLESS_BASH_BG: "1" }, false, BASH_BG_TIMEOUT_DESCRIPTION],
+		[{}, false, "old text"],
+		[{ NYCODE_HEADLESS_BASH_BG: "1" }, true, "old text"],
+		[{ NYCODE_HEADLESS_BASH_BG: "0" }, false, "old text"],
+	];
+	for (const [env, hasUI, expected] of cases) {
+		const payload = bashTools();
+		const out = run(env, { ...AN, hasUI }, payload);
+		assert.equal(timeoutDescription(out), expected);
+		assert.equal(payload.timeout.description, "old text");
+	}
+});
+
+test("H9: session_start sets the Claude Code timeout variables only with the toggle and no UI; a preset wins", () => {
+	const start = (env: Record<string, string | undefined>, hasUI: boolean) => {
+		const { handlers, restore } = load([], env);
+		try {
+			must(handlers.session_start, "session_start")({}, { hasUI });
+			return [process.env.BASH_DEFAULT_TIMEOUT_MS, process.env.BASH_MAX_TIMEOUT_MS];
+		} finally {
+			restore();
+		}
+	};
+	assert.deepEqual(start({ NYCODE_HEADLESS_BASH_BG: "1" }, false), ["120000", "600000"]);
+	assert.deepEqual(start({}, false), [undefined, undefined]);
+	assert.deepEqual(start({ NYCODE_HEADLESS_BASH_BG: "1" }, true), [undefined, undefined]);
+	assert.deepEqual(
+		start({ NYCODE_HEADLESS_BASH_BG: "1", BASH_DEFAULT_TIMEOUT_MS: "90000", BASH_MAX_TIMEOUT_MS: "300000" }, false),
+		["90000", "300000"],
+	);
 });

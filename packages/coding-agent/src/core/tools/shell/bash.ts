@@ -40,6 +40,7 @@ import {
 	applyBashTimeout,
 	DEFAULT_TIMEOUT_S,
 	decideTimeout,
+	headlessBashBackground,
 	keepsRunningOnTimeout,
 	NOT_MOVED_TO_BACKGROUND,
 } from "./bash-timeout.ts";
@@ -497,12 +498,8 @@ export function createShellToolDefinition(
 				return { content: [{ type: "text", text: output }], details: undefined, structuredContent };
 			}
 			// Auto-background adopt is interactive-only (ctx?.hasUI === true) and never runs in top-level `-p`.
-			const eligibleForBg =
-				backgroundOnTimeout &&
-				keepsRunningOnTimeout(
-					requestedCommand,
-					decideTimeout(requestedTimeout, process.env, defaultTimeoutSeconds),
-				);
+			const decidedSeconds = decideTimeout(requestedTimeout, process.env, defaultTimeoutSeconds);
+			const eligibleForBg = backgroundOnTimeout && keepsRunningOnTimeout(requestedCommand, decidedSeconds);
 			// A nested call (id `<calling id>/<n>`, see ExtensionToolContext.executeTool) returns to a script, which would
 			// read the adoption's exit code 0 as a finished command.
 			const adoptHook =
@@ -511,7 +508,12 @@ export function createShellToolDefinition(
 					: undefined;
 			// In a session only adoption backgrounds: the trap sends all output to a log, so with the run extension off it
 			// would hide the live output of every call. Direct callers without a context keep it.
-			const useShellTrapFallback = eligibleForBg && ctx === undefined && shellKind === "bash";
+			// shortcut: goal 2026-12-11 H9 toggle (NYCODE_HEADLESS_BASH_BG) also wraps a top-level UI-less call.
+			const useShellTrapFallback =
+				eligibleForBg &&
+				shellKind === "bash" &&
+				(ctx === undefined ||
+					(!toolCallId.includes("/") && headlessBashBackground(requestedCommand, decidedSeconds, ctx.hasUI)));
 			// nycode: K8 default 600 s / cap 1800 s timeout policy applied to both bash and powershell
 			const { command, timeout } = applyBashTimeout(
 				requestedCommand,

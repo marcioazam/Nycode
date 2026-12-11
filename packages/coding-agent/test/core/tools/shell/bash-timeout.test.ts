@@ -16,6 +16,7 @@ import {
 	BACKGROUND_MIN_TIMEOUT_S,
 	DEFAULT_TIMEOUT_S,
 	decideTimeout,
+	headlessBashBackground,
 	keepsRunningOnTimeout,
 	MAX_TIMEOUT_S,
 	NOT_MOVED_TO_BACKGROUND,
@@ -283,6 +284,36 @@ describe("background mode", () => {
 });
 
 /** What the shell tool hands its operations in a session: whether a timeout may move the command to the run registry. */
+describe("headlessBashBackground (goal 2026-12-11 H9 toggle)", () => {
+	const on = { NYCODE_HEADLESS_BASH_BG: "1" };
+	it("wraps an eligible command in a session without UI when the toggle is on", () => {
+		expect(headlessBashBackground("make", 120, false, on)).toBe(true);
+		expect(headlessBashBackground("make && make test", 600, false, on)).toBe(true);
+		expect(headlessBashBackground("while read l; do echo $l; done < f", 600, false, on)).toBe(true);
+	});
+
+	it.each([
+		["a session with a UI", "make", 600, true, on],
+		["a caller without a context", "make", 600, undefined, on],
+		["the toggle off", "make", 600, false, {}],
+		["the toggle set to 0", "make", 600, false, { NYCODE_HEADLESS_BASH_BG: "0" }],
+		["a pid-poll loop", "while kill -0 123 2>/dev/null; do sleep 2; done", 600, false, on],
+		["an until pid-poll loop after blanks", "  until ! kill -0 123; do sleep 2; done", 600, false, on],
+		["a timeout under 120 s", "make", 119, false, on],
+		["a command ending in &", "srv &", 600, false, on],
+		["a plain wait", "sleep 300", 600, false, on],
+	])("leaves %s alone", (_n, command, seconds, hasUI, env) => {
+		expect(headlessBashBackground(command, seconds, hasUI, env)).toBe(false);
+	});
+
+	it("reads process.env by default", () => {
+		vi.stubEnv("NYCODE_HEADLESS_BASH_BG", "1");
+		expect(headlessBashBackground("make", 120, false)).toBe(true);
+		vi.unstubAllEnvs();
+		expect(headlessBashBackground("make", 120, false)).toBe(false);
+	});
+});
+
 describe("background on timeout in a session", () => {
 	afterEach(() => backgroundShellAdopt.set(undefined));
 	const sessionCtx = (hasUI: boolean) =>
@@ -361,6 +392,32 @@ describe("background on timeout in a session", () => {
 		expect(bash.adopts).toBe(false);
 		expect(bash.command).toMatch(/__nycodebg_p/);
 		expect(bash.timeout).toBe(360);
+	});
+
+	it("H9 toggle: a session without UI wraps an eligible command, except a pid-poll loop or a nested call", async () => {
+		vi.stubEnv("NYCODE_HEADLESS_BASH_BG", "1");
+		try {
+			const wrapped = await handed({ command: "make", timeout: 300 }, sessionCtx(false));
+			expect(wrapped.command).toMatch(/__nycodebg_p/);
+			expect(wrapped.timeout).toBe(360);
+			const poll = "while kill -0 123 2>/dev/null; do sleep 2; done";
+			expect(await handed({ command: poll, timeout: 300 }, sessionCtx(false))).toEqual({
+				command: poll,
+				timeout: 300,
+				adopts: false,
+			});
+			expect((await handed({ command: "make", timeout: 300 }, sessionCtx(true))).command).toBe("make");
+			const seen: { command?: string; timeout?: number | undefined; adopts?: boolean } = {};
+			const tool = createBashToolDefinition(tmpdir(), { backgroundOnTimeout: true, operations: recordingOps(seen) });
+			await tool.execute("m1/1", { command: "make", timeout: 300 }, undefined, undefined, sessionCtx(false));
+			expect(seen.command).toBe("make");
+			const ps: typeof seen = {};
+			const pwsh = createPowerShellToolDefinition(tmpdir(), { operations: recordingOps(ps) });
+			await pwsh.execute("p1", { command: "Get-Process", timeout: 300 }, undefined, undefined, sessionCtx(false));
+			expect(ps.command).toBe("Get-Process");
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
 
 	it("powershell, built as the session builds it (no backgroundOnTimeout option), stops at its timeout", async () => {

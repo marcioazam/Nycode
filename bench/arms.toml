@@ -190,3 +190,42 @@ effort = "settings.json"
 profile = "arm nycode with PONYTAIL_HEADLESS_MODE=off and NYCODE_HEADLESS_VERIFY=1 (control: nycode-ponytail-off)"
 stage_prefix = "bench-nycode"
 env = { PONYTAIL_HEADLESS_MODE = "off", NYCODE_HEADLESS_VERIFY = "1" }
+
+# Goal 2026-12-11 H9 (docs/bench/goal-2026-12-11.md): in a session without UI a bash command that reaches its timeout keeps
+# running in the background (shell trap) and the timeout policy is 120/600 s (headless-lean NYCODE_HEADLESS_BASH_BG=1). Experiment branch only.
+
+[nycode-bashbg]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with NYCODE_HEADLESS_BASH_BG=1 (control: nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_HEADLESS_BASH_BG = "1" }
+
+[nycode-verify-bashbg]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with NYCODE_HEADLESS_VERIFY=1 and NYCODE_HEADLESS_BASH_BG=1 (control: nycode-verify)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_HEADLESS_VERIFY = "1", NYCODE_HEADLESS_BASH_BG = "1" }
+
+[nycode-ptoff-bashbg]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with PONYTAIL_HEADLESS_MODE=off and NYCODE_HEADLESS_BASH_BG=1 (control: nycode-ponytail-off)"
+stage_prefix = "bench-nycode"
+env = { PONYTAIL_HEADLESS_MODE = "off", NYCODE_HEADLESS_BASH_BG = "1" }
+
+[nycode-ptoff-verify-bashbg]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with PONYTAIL_HEADLESS_MODE=off, NYCODE_HEADLESS_VERIFY=1 and NYCODE_HEADLESS_BASH_BG=1 (control: nycode-ptoff-verify)"
+stage_prefix = "bench-nycode"
+env = { PONYTAIL_HEADLESS_MODE = "off", NYCODE_HEADLESS_VERIFY = "1", NYCODE_HEADLESS_BASH_BG = "1" }

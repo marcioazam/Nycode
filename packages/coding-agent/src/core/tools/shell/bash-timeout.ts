@@ -78,6 +78,26 @@ export function keepsRunningOnTimeout(command: string, seconds: number): boolean
 	);
 }
 
+/** A loop that waits on a pid: at its timeout it must stop, not move to the background (it would only wait again). */
+const PID_POLL_LOOP = /^\s*(while|until)\b[^\n]*\bkill\s+-0\b/;
+
+/** Goal 2026-12-11 H9 toggle: with NYCODE_HEADLESS_BASH_BG=1 a session without UI uses the shell-trap fallback (the
+ * command keeps running past its timeout and the model gets the turn back) for any command that keeps running on
+ * timeout, except a pid-poll loop. `hasUI` is `undefined` for callers without a context: they are not this case. */
+export function headlessBashBackground(
+	command: string,
+	seconds: number,
+	hasUI: boolean | undefined,
+	env: NodeJS.ProcessEnv = process.env,
+): boolean {
+	return (
+		env.NYCODE_HEADLESS_BASH_BG === "1" &&
+		hasUI === false &&
+		keepsRunningOnTimeout(command, seconds) &&
+		!PID_POLL_LOOP.test(command)
+	);
+}
+
 // biome-ignore lint/suspicious/noTemplateCurlyInString: shell expansion, not JS
 const BG_DIR = "${TMPDIR:-/tmp}/nycode-bg";
 
