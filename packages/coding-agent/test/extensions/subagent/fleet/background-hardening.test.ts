@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
+import { EventEmitter } from "node:events";
 import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import fc from "fast-check";
@@ -459,18 +461,32 @@ describe("EXT34 fleet hardening regressions and properties (U02-EXT34-001..006)"
 	});
 
 	// U02-EXT34-005: fs.watch handle in fleet source must be unref()'d so it does not keep the Node event loop alive.
+	// fs.watch is a fake: a real watch needs a free inotify watch, and on a host with none left Node keeps the half-made
+	// handle active, which the old count of active handles blamed on the fleet source.
 	it("unrefs the fleet directory fs.watch handle on subscribe (U02-EXT34-005)", () => {
 		const fleetDir = ensureFleetDir();
 		expect(fleetDir).toBeTruthy();
-		const isFsWatch = (resource: string) => /fs.*(?:watch|event)/i.test(resource);
-		const before = process.getActiveResourcesInfo().filter(isFsWatch).length;
-		const source = createFleetSource({ resume: () => false });
-		const off = source.onChange(() => {});
+		const watched: string[] = [];
+		let unrefs = 0;
+		const originalWatch = fs.watch;
+		fs.watch = ((path: string) => {
+			watched.push(path);
+			return Object.assign(new EventEmitter(), {
+				close: () => {},
+				unref: () => {
+					unrefs++;
+				},
+			});
+		}) as unknown as typeof fs.watch;
+		syncBuiltinESMExports();
 		try {
-			const after = process.getActiveResourcesInfo().filter(isFsWatch).length;
-			expect(after).toBe(before);
-		} finally {
+			const off = createFleetSource({ resume: () => false }).onChange(() => {});
 			off();
+			expect(watched).toEqual([fleetDir]);
+			expect(unrefs).toBe(1);
+		} finally {
+			fs.watch = originalWatch;
+			syncBuiltinESMExports();
 		}
 	});
 
