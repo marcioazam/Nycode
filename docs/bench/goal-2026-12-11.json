@@ -42,5 +42,38 @@
   ],
   "rounds": [],
   "spend_usd": 0.0,
-  "prs": []
+  "prs": [],
+  "measurements": [
+    {
+      "id": "dim7-faults",
+      "status": "done",
+      "date": "2026-12-11",
+      "tool": "bench/faults/run.py (no model, fake token)",
+      "result": {
+        "nycode": "6/7",
+        "pi-vanilla": "6/7",
+        "claude-vanilla": "6/7",
+        "failed_in_all": "malformed-sse"
+      },
+      "note": "first pass 7/7 failed was a bench defect (models.json redirect dropped by the nycode arm); fixed on fix/bench-meters-2026-12-11"
+    },
+    {
+      "id": "Q",
+      "title": "S1 quality.jsonl cases (3 quality-* + 12 doces-*) for dimensions 9 and 2",
+      "status": "preregistered",
+      "script": "~/.local/state/bench/goal11-q-20261211.sh",
+      "checkout": "exp/headless-verify-2026-12-11 ced540bd6",
+      "arms": [
+        "cc-vanilla",
+        "pi-vanilla",
+        "nycode",
+        "nycode-ponytail-off",
+        "nycode-verify",
+        "nycode-ptoff-verify"
+      ],
+      "k": 3,
+      "budget_usd_per_arm": 10,
+      "decision_rule": "non-inferior if IC90 lower bound of dacc > -0.03 (DEFAULT_DELTA_NI); ahead if P(dacc>0)>0.80 and lower bound > 0; paired bootstrap by case"
+    }
+  ]
 }
