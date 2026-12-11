@@ -1325,3 +1325,14 @@ na descrição do PR.
   teste limitada a 10%, falhou 3 de 3 com a mesma asserção; com 5 s (o falso dorme 30 s depois da linha) passou 3
   de 3 a 10% e 2 de 2 a 5%, com as asserções iguais (`7a68ccf5a`). Os outros testes do bench com prazo curto
   esperam o próprio timeout ou não dependem da partida. Nenhum arquivo da suíte E2E nem de `src` mudou.
+- 2026-12-11: o quinto gate final (head `8f2cead68`) passou no `check`, nas `ci-gates` (com o teste do
+  `bench/routing` corrigido) e no build, e parou no `./test.sh` com 8 testes vermelhos de 14.786. Sete usam
+  `fs.watch` (`footer-data-provider`, dois do `fleet` e o 2791 do tema) e falharam com ENOSPC: o limite de watches
+  de inotify do usuário estava esgotado (1.048.336 de 1.048.576), 1.032.994 deles num processo de outra sessão (um
+  servidor MCP de busca de arquivos, lançado por outro agente com a home inteira como diretório). Com o limite
+  esgotado, os mesmos testes falham também na `main` (`ea9a4613a`); com vaga livre, passam 36 de 36 na branch. O
+  oitavo, do `main`, é o `antigravity-acp/runtime` ("batches parallel MCP calls into one Pi tool turn"): o produto
+  junta num turno as chamadas que chegam a até 100 ms da anterior, e o agente falso as separa em 50 ms depois de
+  handshakes MCP independentes. Não se repetiu em 56 rodadas (CPU da árvore limitada a 20% e 10%, e 16 processos
+  simultâneos) e fica como observação, sem mudança. O processo da outra sessão não foi tocado (regra do dono); o
+  gate volta a rodar quando o inotify tiver folga.
