@@ -174,8 +174,8 @@ não há UI, então um ask vira bloqueio com a razão no resultado.
 
 | ID | Funcionalidade | Cenário feliz | Cenário de falha | Camada | Teste | Status |
 |---|---|---|---|---|---|---|
-| P1 | erros do provedor, OpenAI (fake/m1) | 500, 429 com retry-after 1, timeout (retry.provider.timeoutMs 600) e stream cortado: o retry do agente reenvia depois do próprio backoff (o 2º pedido chega ≥ 50 ms depois do 1º, `retry.baseDelayMs: 50`), 2 pedidos e o texto final, exit 0; o atraso pedido pelo servidor é do retry do provedor (J3-5) | os mesmos 4 com NO_RECOVERY: exit 1 e a mensagem (E2E-..., "Request timed out", "Connection error"), 1 pedido | -p | `providers/errors.e2e.test.ts` | coberto |
-| P2 | erros do provedor, Anthropic (fakeant/a1) | idem P1 pelo SSE Anthropic | idem P1 | -p | `providers/errors.e2e.test.ts` | coberto |
+| P1 | erros do provedor, OpenAI (fake/m1) | 500, 429 com retry-after 1, timeout (retry.provider.timeoutMs 600) e stream cortado: o retry do agente reenvia depois do próprio backoff (o 2º pedido chega ≥ 300 ms depois do 1º, `retry.baseDelayMs: 300`), 2 pedidos e o texto final, exit 0; o atraso pedido pelo servidor é do retry do provedor (J3-5) | os mesmos 4 com NO_RECOVERY: exit 1 e a mensagem (E2E-..., "Request timed out", "Connection error"), 1 pedido | -p | `providers/errors.e2e.test.ts` | coberto · vermelho provocado I22 |
+| P2 | erros do provedor, Anthropic (fakeant/a1) | idem P1 pelo SSE Anthropic | idem P1 | -p | `providers/errors.e2e.test.ts` | coberto · vermelho provocado I22 |
 | P3 | auto-resume | só retry.enabled=false: 500, retoma após 24 a 36 s mesmo em -p, 2 pedidos, texto final, exit 0 (teste de ~30 s) | 429 "exceed your account's rate limit" em -p falha rápido (exit 1, 1 pedido) em vez de esperar o reset | -p | `providers/auto-resume.e2e.test.ts` | coberto |
 | P4 | auto-resume desligado | n/a (o desligamento é o cenário) | NYCODE_AUTO_RESUME=0 e harness.autoResume=false: exit 1, mensagem, 1 pedido, nada retomado | -p | `providers/auto-resume.e2e.test.ts` | coberto |
 | P5 | fallback de conta em 429 (<base>-pool, spec 0012) | 429 da conta A: o mesmo pedido sai com x-api-key da B, run termina, sem o erro no stdout/stderr; o próximo run já começa na B (cooldown em multi-accounts-state.json) | todas as contas em 429: exit 1, "todas as contas do pool falharam" + erro da última; chave só do ambiente nunca entra (0 pedidos, exit 1) | -p | `providers/accounts.e2e.test.ts` | coberto · vermelho provocado I12 |
@@ -745,7 +745,7 @@ Notas da onda 5:
 | K3-22 | `app.session.new`, `.tree`, `.fork` e `.resume` (sem tecla padrão) | atribuídas (Alt+N, G, K, R mais `/reload`), abrem a árvore, o seletor de fork e o `/resume` e iniciam uma sessão nova | antes de atribuir, as quatro teclas não fazem nada visível | tui | `display/keys-2.e2e.test.ts` (K3-22) | coberto |
 | K3-skip-1 | `branchSummary.skipPrompt` `true` | ao navegar a árvore para outro ramo não pergunta: "Navigated to selected point"; o turno seguinte vai sem resumo (usuário: `one`, `branch prompt`) | n/a: o contraste é o K3-skip-2 | tui | `display/keys-2.e2e.test.ts` (K3-skip-1) | coberto |
 | K3-skip-2 | `branchSummary.skipPrompt` padrão (`false`) | n/a | o TUI pergunta "Summarize branch?" com a opção "No summary" e não navega antes da resposta | tui | `display/keys-2.e2e.test.ts` (K3-skip-2) | coberto |
-| K4-1 | `cacheWarming` | no padrão (`idle`) um modelo com `promptCache.short: 15` (timer = menor entre 90% do TTL e TTL menos 10 s, ou seja 5 s) recebe, depois do turno, um segundo pedido com as mesmas `messages`, o mesmo modelo e `max_completion_tokens: 1` (o turno real tinha 4096) | `off`: `/session` mostra `Mode: off Status: Inactive (cache warming disabled)` e o provedor viu 1 turno; `streaming`: depois do run `Mode: streaming Status: Inactive (agent run settled)` e 1 turno; modelo sem `promptCache`: `Mode: idle Status: Inactive (cache lifetime unavailable)` e 1 turno | rpc (pedido), tui (`/session`) | `settings/runtime-3.e2e.test.ts` (`cacheWarming`, 4 testes) | coberto |
+| K4-1 | `cacheWarming` | no padrão (`idle`) um modelo com `promptCache.short: 15` (timer = menor entre 90% do TTL e TTL menos 10 s, ou seja 5 s) recebe, depois do turno, um segundo pedido com as mesmas `messages`, o mesmo modelo e `max_completion_tokens: 1` (o turno real tinha 4096) | `off`: `/session` mostra `Mode: off Status: Inactive (cache warming disabled)`, e nenhum refresh chega ao provedor até uma segunda sessão no modo padrão, iniciada depois, ter feito o dela; `streaming`: depois do run `Mode: streaming Status: Inactive (agent run settled)` e 1 turno; modelo sem `promptCache`: `Mode: idle Status: Inactive (cache lifetime unavailable)` e 1 turno | rpc (pedido), tui (`/session`) | `settings/runtime-3.e2e.test.ts` (`cacheWarming`, 5 testes) | coberto · vermelho provocado I23 |
 | K4-2a | `notices.cacheWarming` | `true`: "Cache warmed: $0.02" aparece depois do refresh (10 de entrada a 1000 e 5 de saída a 2000 por milhão) | `false`: o refresh continua gravado no arquivo da sessão (`"kind":"cache_warm"`), 2 pedidos chegaram ao provedor e a tela não tem "Cache warmed" | tui | `settings/runtime-3.e2e.test.ts` (`cacheWarming`, 2 últimos testes) | coberto |
 | K4-2b | `notices.cacheMisses` | `true`: o turno 1 grava 30000 tokens no cache e o turno 2 cobra os 30100 tokens do prompt como entrada: "Cache miss: 30k tokens re-billed (~$30.10)" | com os quatro notices em `false` a mesma sessão não mostra "Cache miss" | tui, relay | `settings/runtime-3.e2e.test.ts` (`notices`, 3 testes) | coberto |
 | K4-2c | `notices.reasoningDrops` | `true`: `input_transformations: [{type: "thinking_dropped", reason: "signature_invalid"}]` no turno 2 mostra "Anthropic dropped 1 thinking block: signature_invalid (details in session)" | com `false` a frase não aparece | tui, relay | `settings/runtime-3.e2e.test.ts` (`notices`, 3 testes) | coberto |
@@ -872,11 +872,13 @@ Pacotes:
 
 ## Vermelhos provocados
 
-30 falhas provocadas no bundle construído (método nas Decisões): 21 injetadas e 9 fixes desta branch revertidos. Em todas, o teste alvo passa contra o bundle real e falha contra a cópia com a falha.
+32 falhas provocadas no bundle construído (método nas Decisões): 23 injetadas e 9 fixes desta branch revertidos. Em todas, o teste alvo passa contra o bundle real e falha contra a cópia com a falha.
 
 Primeira rodada: 22 de 25 vermelhos. Os 3 verdes foram diagnosticados e refeitos. I02 trocava um ramo inalcançável: o `main.ts` sempre grava `0` ou `1` no estado do bypass na partida, então o valor vazio nunca chega a `isBypassOn`. I07 achou uma lacuna: o `NYCODE_COMPACT_AT` já entra em `compaction.maxContextTokens` no `settings-nycode.ts`, e o ramo do env em `threshold.ts` só pesa contra `compaction.modelThresholds`, que nenhum teste usava (teste novo em S19). I14 removia uma guarda redundante (`Recovery.decideModelFallback` já devolve `none` com `fallbackUsedThisRun`) e achou outra lacuna: o fallback por recusa e o limite de uma troca por turno entre tipos diferentes (P18). Refeitos, os três ficam vermelhos.
 
 Segunda leva (revisão de código 2, achado 3): R5 a R9 revertem os fixes dos BUG-AB, AC, AD, AF e AG. O vermelho E2E de AB, AC e AD foi visto pelas lanes K2 e K3 antes de o commit do teste existir no git (os testes entraram em `8cb6e4566` e `265d0c792`, depois dos fixes); com a reversão no bundle ele fica reproduzível. Os cinco ficam vermelhos na primeira rodada.
+
+Terceira leva (revisão de código 3, achados 1 e 2): I22 e I23 provam que as asserções corrigidas pegam a regressão que guardam. Sem backoff, o reenvio chega 24 ms depois do primeiro pedido, contra o piso de 300 ms do P1/P2. Sem as duas checagens do modo `off`, o teste TUI do `off` segue verde (o status ainda diz desligado e o run assenta antes do timer); o teste com a sessão de controle fica vermelho.
 
 | Cenário | Mudança injetada ou fix revertido | Teste | Vermelho observado |
 |---|---|---|---|
@@ -901,6 +903,8 @@ Segunda leva (revisão de código 2, achado 3): R5 a R9 revertem os fixes dos BU
 | U2 (I19) | `modes/interactive/mode-actions/lifecycle.ts:72`: o segundo Ctrl+C nunca encerra (no bundle: `now-this.lastSigintTime<500` → `now-this.lastSigintTime<0`) | `tui/interrupt-exit.e2e.test.ts` com `-t Ctrl.C twice` | com a injeção: 1 failed \| 7 skipped (8), exit 1; `Error: timeout after 20000 ms waiting for the app to exit`. Sem a injeção: 1 passed \| 7 skipped (8) |
 | U7 (I20) | `extensions/session-title/index.ts:158`: pedido de título que falha inventa um título (no bundle: `}catch{return}title&&applyTitle(` → `}catch{title="Untitled session"}title&&applyTitle(`) | `tui/errors.e2e.test.ts` com `-t failing title request` | com a injeção: 1 failed \| 1 skipped (2), exit 1; `AssertionError: expected '╭────────────────────────────────────…' to match /^╭─+╮$/`. Sem a injeção: 1 passed \| 1 skipped (2) |
 | U4b (I21) | `extensions/dev-commands/copy-code.ts:88`: `/copy-code N` copia o bloco seguinte (off-by-one) (no bundle: `let block2=blocks3[n-1];` → `let block2=blocks3[n];`) | `tui/copy-code.e2e.test.ts` com `-t copies the code of the last answer\|picks the Nth block` | com a injeção: 2 failed \| 5 skipped (7), exit 1; `Error: timeout after 20000 ms waiting for the copy notice`. Sem a injeção: 2 passed \| 5 skipped (7) |
+| P1, P2 (I22) | `core/agent-session/run/recovery.ts:207`: o retry do agente reenvia sem backoff (atraso 0) (no bundle: `let delayMs=retryDelayMs(settings,this.#s.retryAttempt)` → `let delayMs=0*retryDelayMs(settings,this.#s.retryAttempt)`) | `providers/errors.e2e.test.ts` com `-t (500\|429 with retry-after\|stream cut)': core retry` | com a injeção: 6 failed \| 10 skipped (16), exit 1; `AssertionError: expected 24 to be greater than or equal to 300`. Sem a injeção: 6 passed \| 10 skipped (16) |
+| K4-1 (I23) | `core/prompt-cache/cache-warmer.ts:149 e :350`: `cacheWarming: off` deixa de impedir o refresh (sai a checagem do modo em `start` e em `getModeStopReason`; o status de `/session` ainda diz desligado) (no bundle: `if(this.clearRun(),this.getMode()==="off"){this.stop("cache warming disabled");return}` → `if(this.clearRun(),!1){this.stop("cache warming disabled");return}`) | `settings/runtime-3.e2e.test.ts` com `-t K4-1 off` | com a injeção: 1 failed \| 1 passed \| 16 skipped (18), exit 1; `AssertionError: expected [ { protocol: 'openai', …(4) }, …(1) ] to have a length of 1 but got 2`. Sem a injeção: 2 passed \| 16 skipped (18) |
 | T67 (R1) | `extensions/sheet-dialogs/index.ts:14 (fix d32649d97)`: fix T67 revertido: a folha instala os cartões fora do TUI (no bundle: `!ctx.hasUI\|\|ctx.mode!=="tui"\|\|(installConfirm(` → `!ctx.hasUI\|\|(installConfirm(`) | `tools/permissions-rpc.e2e.test.ts` com `-t "T67 "` | com a injeção: 1 failed \| 10 skipped (11), exit 1; `AssertionError: expected { type: 'agent_settled', …(1) } to match object { type: 'extension_ui_request', …(1) }`. Sem a injeção: 1 passed \| 10 skipped (11) |
 | S14 (R2) | `modes/rpc/server/command-handler.ts:422 (fix aae6f9d34)`: fix B3 revertido: `get_last_assistant_text` sem texto volta `{}` (no bundle: `"get_last_assistant_text",{text:text5??null}` → `"get_last_assistant_text",{text:text5}`) | `sessions/rpc-session.e2e.test.ts` com `-t get_last_assistant_text is null` | com a injeção: 1 failed \| 11 skipped (12), exit 1; `AssertionError: expected {} to have property "text" with value null`. Sem a injeção: 1 passed \| 11 skipped (12) |
 | S20 (R3) | `core/agent-session/compaction/summarization.ts:195 (fix c765c8918)`: fix B1 revertido: o caminho de reuso de cache ignora `compaction.mode: algorithmic` (no bundle: `if(preparation.settings.mode==="algorithmic")return algorithmicCompaction(preparation,customInstructions);let request=` → `let request=`) | `sessions/compaction-auto.e2e.test.ts` com `-t builds the summary deterministically` | com a injeção: 1 failed \| 14 skipped (15), exit 1; `AssertionError: expected { type: 'compaction_end', …(4) } to match object { type: 'compaction_end', …(2) }`. Sem a injeção: 1 passed \| 14 skipped (15) |
@@ -1051,9 +1055,11 @@ Segunda leva (revisão de código 2, achado 3): R5 a R9 revertem os fixes dos BU
 ## Testes corrigidos (defeitos do teste, não do produto)
 
 Cada troca abaixo substitui uma corrida ou um contrato errado do teste por uma espera de condição ou pelo contrato
-documentado; nenhuma soma retry. A única que deixou de afirmar o comportamento pedido é o I1-7: com o BUG-T
-bloqueado por decisão do dono, ele registra o de hoje (os daemons relançados terminam `exited`), e um fix que
-mantenha a sessão viva o faz falhar de propósito.
+documentado; nenhuma soma retry. Duas deixaram de afirmar um comportamento que a spec pedia. O I1-7, com o BUG-T
+bloqueado por decisão do dono, registra o de hoje (os daemons relançados terminam `exited`), e um fix que mantenha a
+sessão viva o faz falhar de propósito. O P1/P2 afirmava o `Retry-After` respeitado pelo retry do agente, que o
+produto (como o upstream) não tem; a pergunta está em "Observações" para o dono, e o atraso pedido pelo servidor
+segue afirmado no retry do provedor (J3-5).
 
 - Sonda `idle` do TUI (`tui/helpers.ts`): além do "esc interrompe", olha a borda do compositor
   (`/^╭─ \S[^\n]*\n│ ❯/m`); a 48 colunas o status corta a dica e a sonda dava falso "ocupado".
@@ -1087,12 +1093,18 @@ mantenha a sessão viva o faz falhar de propósito.
 - K4-1 e K4-2 (`settings/runtime-3.e2e.test.ts`): o modelo de teste tinha TTL de 11 s, timer de 1 s; o refresh é
   decidido pelo último turno gravado, e na rodada 1 o primeiro turno não estava gravado 1 s depois do pedido (o
   aquecimento parou com 0 tokens). O TTL passou a 15 s (timer de 5 s); o que se afirma do refresh não mudou. A
-  observação de produto está em "Observações".
+  observação de produto está em "Observações". A revisão 3 mostrou o limite do teste do `off`: o run assenta 50 a
+  90 ms depois do pedido, antes de qualquer timer, então "o provedor viu 1 turno" não provava ausência (com as duas
+  checagens do modo removidas, I23, ele seguia verde). A prova passou para um teste novo: uma segunda sessão no modo
+  padrão, iniciada depois, faz o refresh dela 5 s depois do próprio pedido, e só então o teste confere que a sessão
+  `off` não mandou nenhum; com o I23 ele fica vermelho. O teste TUI do `off` segue afirmando o status do `/session`.
 - P1 e P2 (`providers/errors.e2e.test.ts`): o caso "429 com retry-after" afirmava `run.ms >= 1000` ("atraso
   respeitado"), mas o retry do agente não lê o `Retry-After` (Observações); o teste passava porque a partida do
   CLI sob carga já passava de 1 s. Com load 22 o run inteiro levou 817 e 923 ms. Agora os quatro casos afirmam o
-  contrato documentado: o reenvio chega ao provedor pelo menos o backoff (50 ms) depois do primeiro pedido, medido
-  na chegada; o atraso pedido pelo servidor segue afirmado no retry do provedor (J3-5, intervalo ≥ 1000 ms).
+  contrato documentado: o reenvio chega ao provedor pelo menos o backoff (`retry.baseDelayMs`) depois do primeiro
+  pedido, medido na chegada; o atraso pedido pelo servidor segue afirmado no retry do provedor (J3-5, intervalo
+  ≥ 1000 ms). O backoff do teste é 300 ms (50 na primeira versão, revisão 3), acima da latência do próprio CLI
+  entre o erro e o reenvio: sem backoff (I22), o reenvio chegou 24 ms depois.
 - G3-12 (`flags/git.e2e.test.ts`): lia só a tela visível da janela 0. O CLI sai logo depois do anúncio, e o tmux
   (`remain-on-exit`) escreve "Pane is dead" com uma quebra de linha na última linha, rolando a tela uma linha: a
   primeira linha do anúncio subia para o histórico e o teste só passava se a consulta caísse antes da morte do
@@ -1124,7 +1136,24 @@ testes das ondas 5 e 6; relatório fora do repositório). Nenhum achado bloquean
 | R2-2. O preâmbulo de "Testes corrigidos" dizia que nenhuma troca afrouxou asserção, e o I1-7 registra o comportamento de hoje; o X2 pode fixar um defeito | menor | corrigido o preâmbulo; o X2 já tem a observação com o pedido de decisão do dono (troca de modo de tela ao vivo) |
 | R2-3. O vermelho E2E de AB, AC e AD só existia nos relatórios das lanes: os testes entraram no git depois dos fixes | menor | corrigido: as reversões R5 a R9 (AB, AC, AD, AF e AG) no bundle ficam vermelhas e estão em "Vermelhos provocados"; as linhas dos bugs citam o commit do teste |
 | R2-4. O K5-10 (`/heapdump`) espera 20 s por um snapshot, que sob carga poderia passar disso | menor | mantido: na rodada 1 do 3x, com load 85, o teste inteiro levou 8,7 s |
-| R2-5. Um Ctrl+C no vitest pode pular o teardown do compile cache, e uma raiz sem arquivo `owner` nunca é varrida | menor | mantido: o cache tem dono e a rodada seguinte o varre; a raiz sem dono só sobra numa queda entre o `mkdtemp` e a escrita do `owner`. Depois das rodadas o `/tmp` é conferido (Relatório) |
+| R2-5. Um Ctrl+C no vitest pode pular o teardown do compile cache, e uma raiz sem arquivo `owner` nunca é varrida | menor | mantido: o cache tem dono e a rodada seguinte o varre; a raiz sem dono só sobra numa queda entre o `mkdtemp` e a escrita do `owner`. Conferido: a terceira sequência do 3x, parada por SIGINT no meio da rodada 2, deixou 12 raízes, 3 servidores tmux e seus CLIs, e a execução seguinte removeu tudo (0 raízes, nenhum processo) |
+
+Terceira revisão (os commits depois da segunda, de `e9695c0ac` a `32c46798e`; relatório fora do repositório). Nenhum
+achado bloqueante nem importante.
+
+| Achado | Severidade | Disposição |
+|---|---|---|
+| R3-1. Os negativos do K4-1 (`off`, `streaming`) conferiam a ausência de refresh só durante o próprio teste | menor | corrigido no `off`: a ausência é conferida contra uma sessão de controle (teste novo; o I23 fica vermelho nele e verde no antigo). Mantido no `streaming`: o status `agent run settled` é a prova, e um timer curto abriria corrida com o refresh que esse modo permite durante o run |
+| R3-2. O piso de 50 ms do P1/P2 era igual ao backoff, e a latência do CLI sob carga passa disso | menor | corrigido: backoff e piso de 300 ms (I22: sem backoff, 24 ms) |
+| R3-3. O preâmbulo de "Testes corrigidos" ficou inexato depois do P1/P2 | menor | corrigido |
+
+Varredura de test gaming (`test-gaming-check`, `doces.py --base origin/main`): 9 TRAVESSURA, todas justificadas. Três
+em `bench/e2e_live/smokes.py` são os oráculos dos smokes live (conferem o cabeçalho de sessão e o `agent_settled`).
+Três em `claude-hooks/lifecycle.ts:51-53` mapeiam o resultado de um hook para o `outcome` documentado do
+`--include-hook-events` (BUG-O). Uma em `claude-compat/commands/skills/doctor.ts:147` é o `typeof` de um valor
+`unknown` lido de um símbolo global, que já existia no `origin/main` e só foi reindentado no BUG-F. Dois testes
+"removidos" foram renomeados com asserções iguais ou mais fortes: `ponytail/index.test.ts` (BUG-AA, agora exige
+`expandPromptTemplates: true`) e `respawn.test.ts` (BUG-AG, o caso da variável `0` passou para `respawnEnabled`).
 
 ## Andamento
 

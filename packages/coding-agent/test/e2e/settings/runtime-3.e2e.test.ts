@@ -88,15 +88,15 @@ const WARM_MODEL = {
 	promptCache: { short: 15 },
 };
 
-function withWarmModel(rig: Rig, settings: Record<string, unknown> = {}): void {
-	const providers = fakeProviders(rig.llm) as { fake: { models: object[] } };
+function withWarmModel(target: Pick<Rig, "llm" | "box">, settings: Record<string, unknown> = {}): void {
+	const providers = fakeProviders(target.llm) as { fake: { models: object[] } };
 	providers.fake.models.push(WARM_MODEL);
-	rig.box.writeAgent("models.json", JSON.stringify({ providers }));
-	rig.box.setSettings({ defaultModel: "mwarm", ...settings });
+	target.box.writeAgent("models.json", JSON.stringify({ providers }));
+	target.box.setSettings({ defaultModel: "mwarm", ...settings });
 }
 
 /** A first turn of 1000 prompt tokens: at the fake model's price a lost cache entry is worth the refresh. */
-const firstTurn = (rig: Rig) => rig.llm.script(withUsage(reply("WARM-ME"), 1000));
+const firstTurn = (target: Pick<Rig, "llm">) => target.llm.script(withUsage(reply("WARM-ME"), 1000));
 
 describe.concurrent("cacheWarming", () => {
 	test("K4-1 by default a refresh request replays the turn with a one-token cap once the cache nears expiry", async ({
@@ -124,6 +124,8 @@ describe.concurrent("cacheWarming", () => {
 
 	test("K4-1 off: /session reports warming disabled and no refresh went out", async ({ rig }) => {
 		const { llm } = rig;
+		// The status line is the proof here; the run settles well before any refresh timer, so the provider-side proof
+		// of absence is the next test.
 		withWarmModel(rig, { cacheWarming: "off" });
 		firstTurn(rig);
 		const tui = await rig.open();
@@ -136,8 +138,36 @@ describe.concurrent("cacheWarming", () => {
 		expect(llm.turns()).toHaveLength(1);
 	});
 
+	test("K4-1 off: no refresh reaches the provider by the time a default-mode session started after it has refreshed", async ({
+		rig,
+	}) => {
+		// Absence needs a clock and the suite has no fixed waits: a second session in the default mode, whose request
+		// goes out after this one's, refreshes 5 s after it. By then a timer that `off` failed to stop would have fired.
+		const { llm, box } = rig;
+		withWarmModel(rig, { cacheWarming: "off" });
+		firstTurn(rig);
+		const off = startRpc(box);
+		rig.onClose(async () => void (await off.close()));
+		await off.prompt("hello");
+
+		const controlLlm = await startFakeLlm();
+		rig.onClose(() => controlLlm.close());
+		const control = { llm: controlLlm, box: createSandbox({ llm: controlLlm }) };
+		rig.onClose(() => control.box.cleanup());
+		withWarmModel(control);
+		firstTurn(control);
+		const warm = startRpc(control.box);
+		rig.onClose(async () => void (await warm.close()));
+		await warm.prompt("hello");
+		await waitFor("the default-mode session's refresh", () => controlLlm.turns().length >= 2, 15_000);
+
+		expect(llm.turns()).toHaveLength(1);
+	});
+
 	test("K4-1 streaming warms only during a run: once the run settles /session reports it stopped", async ({ rig }) => {
 		const { llm } = rig;
+		// The 15 s model on purpose: with a 1 s timer a run still streaming after 1 s gets a refresh this mode allows. The
+		// status line is what proves warming stopped at settle; a run left scheduled would show "Decision in ...".
 		withWarmModel(rig, { cacheWarming: "streaming" });
 		firstTurn(rig);
 		const tui = await rig.open();

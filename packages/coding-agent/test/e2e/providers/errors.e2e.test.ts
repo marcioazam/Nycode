@@ -54,8 +54,12 @@ const PROTOCOLS = [
 ] as const;
 
 describe.each(PROTOCOLS)("$label", ({ args, protocol }) => {
+	// Well above the CLI's own latency between the failed reply and the resend, so a resend without backoff fails the
+	// floor below even on a loaded machine.
+	const BACKOFF_MS = 300;
+
 	test.each(FAILURES)("$name: core retry resends and the run ends with the final text", async (failure) => {
-		box.setSettings({ retry: { baseDelayMs: 50, ...(failure.fast.retry as object | undefined) } });
+		box.setSettings({ retry: { baseDelayMs: BACKOFF_MS, ...(failure.fast.retry as object | undefined) } });
 		const at = arrivals(llm);
 		llm.script(failure.step, reply("E2E-RECOVERED"));
 		const run = await runCli(box, [...args, "-p", "ping"]);
@@ -66,9 +70,10 @@ describe.each(PROTOCOLS)("$label", ({ args, protocol }) => {
 		expect(turns.every((t) => t.protocol === protocol)).toBe(true);
 		expect(llm.unscripted).toHaveLength(0);
 		// The agent-level retry resends after its exponential backoff (retry.baseDelayMs, docs/settings.md). It does not
-		// read a 429's retry-after, as upstream; the server-requested delay is the provider-level retry's (J3-5).
+		// read a 429's retry-after, as upstream; the server-requested delay is the provider-level retry's (J3-5). The
+		// timeout case also holds the 600 ms request timeout in this gap.
 		expect(at).toHaveLength(2);
-		expect((at[1] ?? 0) - (at[0] ?? 0)).toBeGreaterThanOrEqual(50);
+		expect((at[1] ?? 0) - (at[0] ?? 0)).toBeGreaterThanOrEqual(BACKOFF_MS);
 	});
 
 	test.each(FAILURES)("$name: with every recovery off the run fails with exit 1 and the message", async (failure) => {
