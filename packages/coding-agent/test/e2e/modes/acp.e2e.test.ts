@@ -1,10 +1,19 @@
 // `--mode acp`: the Agent Client Protocol over stdio (JSON-RPC 2.0, one message per line). The test is the client:
 // it answers `session/request_permission` and reads `session/update` notifications and error objects off the wire.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { type CliProcess, spawnCli, waitFor } from "../support/cli.ts";
-import { type FakeLlm, httpError, lastUserText, reply, stall, startFakeLlm, toolCall } from "../support/fake-llm.ts";
+import {
+	type FakeLlm,
+	httpError,
+	lastUserText,
+	reply,
+	stall,
+	startFakeLlm,
+	toolCall,
+	toolResults,
+} from "../support/fake-llm.ts";
 import { createSandbox, NO_RECOVERY, type Sandbox } from "../support/sandbox.ts";
 
 type Rec = Record<string, unknown>;
@@ -237,6 +246,26 @@ describe("acp session/load", () => {
 		const response = await acp.call("session/load", { sessionId: "no-such-session", cwd: box.work, mcpServers: [] });
 		expect(response.error).toMatchObject({ code: -32602, message: expect.stringContaining("unknown sessionId") });
 		expect(response.result).toBeUndefined();
+	});
+});
+
+describe("acp /cd", () => {
+	// An ACP session keeps the cwd the client gave it; its UI drops notices, so the refusal print, JSON and RPC show
+	// (BUG-I) never reaches the client. What holds: nothing moves and no model call happens.
+	test("/cd changes nothing: no model call, and the next tool still runs in the session's cwd", async () => {
+		box.setSettings({ permissions: { allow: ["Bash"] } });
+		mkdirSync(join(box.work, "sub"));
+		const acp = startAcp();
+		const sessionId = await acp.newSession();
+		const cd = await acp.call("session/prompt", prompt(sessionId, "/cd sub"));
+		expect(cd.result).toEqual({ stopReason: "end_turn" });
+		expect(llm.turns()).toHaveLength(0);
+		llm.script(toolCall("bash", { command: "pwd" }), reply("ACP-PWD-DONE"));
+		expect((await acp.call("session/prompt", prompt(sessionId, "where am I"))).result).toEqual({
+			stopReason: "end_turn",
+		});
+		const [result] = toolResults(llm.turns()[1] as NonNullable<ReturnType<typeof llm.turns>[number]>);
+		expect(result?.trim()).toBe(box.work);
 	});
 });
 
