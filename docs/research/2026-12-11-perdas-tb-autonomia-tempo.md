@@ -62,6 +62,10 @@ goal, `docs/bench/goal-2026-12-11.md`), e quais mudanças têm evidência sufici
     todas passaram. Nenhuma das desistências declaradas (7 e 4, pelo classificador do bench) teve o gate.
   - No TB, o modelo quase sempre roda alguma checagem pelo `bash`, que conta como checagem, ou edita pelo `bash`, que
     não conta como edição; por isso o gate quase não age.
+  - Contexto externo: o arXiv 2610.34577 mediu gates que rejeitam o "done" (+2,1 a +6,0 pontos no TB, custo
+    1,60–1,76×, em sete modelos de outros fornecedores) e recomenda "avoiding completion-time self-checking"
+    (`docs/research/2026-12-11-verificacao-headless.md`). Com o gate disparando em ~2,6% das execuções do TB, ele não
+    pesa nem no acerto nem no custo do Nycode ali; desligar o gate no headless não vira hipótese.
 - As desistências são reprovações e caem onde o Pi acerta (rodada 1, 2026-12-11 ~17:47, `goal11-tools/gate-giveup.py`
   e `final-outcomes.py`):
   - Por classe do desfecho final, no `nycode`: `honest_giveup` 0 de 7 aprovadas, `declared_with_caveat` 0 de 3,
@@ -89,7 +93,12 @@ goal, `docs/bench/goal-2026-12-11.md`), e quais mudanças têm evidência sufici
   nominalmente significativo). Impor o teto custou −20,0 pp de resolução [6]. São modelos abertos quantizados em CPU
   (qwen3-coder-30B Q4 e qwen3-4B).
 - Nenhuma fonte primária mostrou que CC, Codex, Terminus 2, KIRA, Goose, opencode ou Aider informam tempo ao modelo
-  (lacuna; o código deles não foi lido nesta pesquisa).
+  (lacuna; o código deles não foi lido nesta pesquisa). Duas exceções foram achadas depois, em 2026-12-11:
+  - o Codex põe a duração de cada comando no resultado (ver "Lacunas");
+  - o Factory Droid, numa descrição do próprio time (<https://factory.com/news/terminal-bench>, 2025-09-25, TB Core
+    v0.1.1), faz "Making the LLMs aware of the tool and session run time", com os tempos anexados só acima de um
+    limiar para não poluir o contexto. Ele cita também que "short default timeouts led to better average performance".
+    Não publica números por mudança.
 - Limite para o Nycode: no TB o harness não conhece o prazo da tarefa, e passar esse prazo ao agente mudaria a
   condição do benchmark. O que cabe é o tempo decorrido, sem o prazo, e não há medida desse sinal sozinho.
 
