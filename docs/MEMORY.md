@@ -581,3 +581,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   "·  to set as default". O claude-compat desliga `app.thinking.save` (`[]`), então o seletor do `/thinking` mostrava
   a dica vazia; agora a omite. As outras dicas montadas com `keyDisplayText` usam ações que o claude-compat não
   desliga. Evidência: `thinking-selector.test.ts` (BUG-AD) e `test/e2e/display/keys-2.e2e.test.ts` (K3-19).
+- 2026-12-11 subagentes (cont. do BUG-Q): arquivo que um processo da árvore escreve para outro ler depois vai no
+  `scratchBase()`, nunca no `os.tmpdir()` de um filho, que é o scratch apagado na saída dele. O transcript de run
+  cortado por `maxTurns` (`handback/result-notes.ts` `writeCappedTranscript`) ia para o scratch do spawner. Os
+  `mkdtemp(os.tmpdir())` que só o próprio processo usa ficam no scratch. Achado da revisão de código da suíte.
+  Evidência: `handback-hardening.test.ts` (BUG-AE).
