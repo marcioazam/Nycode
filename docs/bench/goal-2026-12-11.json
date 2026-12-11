@@ -269,10 +269,11 @@
     {
       "id": "C",
       "branch": "feat/headless-drop-skill-2026-12-11",
-      "head": "9ec707a65",
+      "head": "86255de30",
       "content": "H8 alone (drop the skill tool in top-level -p, ADR-0052); the round 2 winners go in their own PR",
       "classification": "functional",
-      "status": "code-reviewer findings fixed (3f2c4a262), main merged (529f733fa), evidence count corrected (811172365), ADR wording passes residuo (9ec707a65); next: gate, first-request measure, publish, bench-pr round in the single queue"
+      "status": "PR #597 open (published --no-merge 2026-12-11 20:56), head 86255de30: main d815ffde8 merged (66d95514a); the first gate failed check-refs on a comment that wrote `/skill:name`, fixed in 86255de30; full local gate green (791 s). First request on the local stub, same internal-suite stage and case, no MCP (G9): body 13,250 -> 11,751 characters (-11.3%), tool schemas 6,615 -> 5,126 (skill gone), system text unchanged. Next: remote CI, bench-pr round (functional) after round 2 and the base re-record, merge under G5.",
+      "number": 597
     },
     {
       "id": "D",
@@ -298,7 +299,8 @@
       "head": "0ae9b8b45",
       "content": "five gate-found test fixes cherry-picked from A+B onto main (late-tool-result 15 s, fake-agent ordering, codemode admission waitFor 10 s, 2791 fake watcher, RPC handshake 30 s) + MEMORY entries",
       "classification": "non-functional (tests and docs)",
-      "status": "local branch, head 0ae9b8b45: ten test fixes (five from the A+B branch; the file-trigger, fleet unref, footer reftable and fleet watcher-error cases moved to a fake fs.watch; the bench speed fixture's slow arm outlasts start-up noise), each with red (ENOSPC preload or injected start-up delay, product mutants) and green; three code reviews approve (findings fixed in 00c6bad8c); affects non-functional; doces DOCE. Full gate running on 0ae9b8b45; then publish, bench-pr non-functional status by hand, remote CI, merge under G5."
+      "status": "merged 2026-12-11 20:35 (squash d815ffde8): 14/14 remote checks incl. bench-pr non-functional; three code reviews approve; ten test fixes with red/green.",
+      "number": 596
     }
   ],
   "measurements": [
