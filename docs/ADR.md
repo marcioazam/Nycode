@@ -965,9 +965,9 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   em 0.28.0, pelo `lock.json` de cada job. As referências guardadas do TB 2.1, que nunca rodam de novo, são todas
   0.27.0; o S2 da base congelada do `bench-pr` (`docs/bench/baseline-main`, rodada `baseline-main-20261210`) é 0.28.0.
   Pela política de versões do Harbor, a release menor é "used for a major feature or breaking change". A 0.28.0 mudou
-  o agente Pi, base do `NycodeAgent` (#4563: na 0.27.0 o `| tee` escondia o código de saída do `pi` quando o `sh` da
-  imagem não tem `pipefail`; a 0.28.0 o captura pelo descritor 3), a conta de custo do Claude Code (#4345, #4413) e
-  os timeouts ao longo de suspensão do host (#4404). O S2 usa `terminal-bench@2.0`, que o
+  o agente do Harbor que o `NycodeAgent` estende (#4563: na 0.27.0 o `| tee` escondia o código de saída do CLI do
+  agente quando o `sh` da imagem não tem `pipefail`; a 0.28.0 o captura pelo descritor 3), a conta de custo do Claude
+  Code (#4345, #4413) e os timeouts ao longo de suspensão do host (#4404). O S2 usa `terminal-bench@2.0`, que o
   Harbor resolve a cada rodada pelo `registry.json` do ramo `main` do repositório dele (`DEFAULT_REGISTRY_URL` em
   `harbor/constants.py`): fixar o Harbor não fixa o dataset. As 669 tentativas guardadas (2026-11-14 a 12-10,
   Harbor 0.26 a 0.28) resolveram todas para o commit `69671fba`.
