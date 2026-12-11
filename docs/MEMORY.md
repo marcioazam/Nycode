@@ -524,3 +524,7 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `respawnBgSession` (`core/background-sessions/client.ts`) lançava assim e deixava o meta num pid morto; agora
   passa as duas variáveis (mais `--name` e `NYCODE_BG_WORKTREE`) e espera o processo antigo sair, porque o novo
   toma o lock da sessão e o caminho do socket. Evidência: `test/e2e/cli/background.e2e.test.ts` (I1-7, BUG-T).
+- 2026-12-11 paleta de comandos: todo comando que uma extensão embutida registra precisa de uma linha (grupo e
+  descrição pt-BR) em `extensions/command-palette/catalog.ts`; `test/extensions/command-palette/catalog.test.ts` lê
+  os `registerCommand` do código e falha com "sem entrada no catálogo". O fix do BUG-F registrou `/checkup` sem a
+  linha, e só a rodada de unidade da lane J5 pegou.
