@@ -85,6 +85,7 @@
 - Denying `mcp__*` for a subagent also denies the MCP resource tools (`list_mcp_resources`, `list_mcp_resource_templates`, `read_mcp_resource`), which `tool_search` could otherwise load
 - `headless-lean` now recognizes the embedded `# Working contract (Nycode)` title, so the short headless contract replaces it
 - The `mcp_servers` prompt section no longer lists a connected server when `--tools`/`--exclude-tools` leave the session none of its tools
+- `experimental.contextIndex` handles no longer collide after `/resume`, fork, `/new` or reload: new outputs are numbered above the highest `ctx-N` receipt already in the session, and `context_search` answers a handle it did not index (an invented one or a receipt from before the resume) with an explicit message instead of searching the new outputs
 
 ### Removed
 
