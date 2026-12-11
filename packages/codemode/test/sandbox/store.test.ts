@@ -60,6 +60,21 @@ describeEachBackend(({ createSandbox, newSandbox }) => {
 			expect(result.error.message).toContain("Show images with image()");
 		});
 
+		// `execute()` returns a promise, so a store the host cannot serialize rejects it instead of throwing at the call.
+		it("rejects, without throwing at the call, a store that is not JSON", async () => {
+			const sandbox = createSandbox();
+			const cyclic: Record<string, unknown> = {};
+			cyclic.self = cyclic;
+			for (const store of [{ big: 1n }, { cyclic }]) {
+				let pending: Promise<unknown> | undefined;
+				expect(() => {
+					pending = sandbox.execute("return 1", { store });
+				}).not.toThrow();
+				await expect(pending).rejects.toThrow(TypeError);
+			}
+			expect(await sandbox.execute("return load('a')", { store: { a: 1 } })).toMatchObject({ ok: true, value: 1 });
+		});
+
 		it("reserves the store and load names", () => {
 			const execute = () => undefined;
 			expect(() => newSandbox({ globals: [{ name: "store", execute }] })).toThrow(/Invalid global/);

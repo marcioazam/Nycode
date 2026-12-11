@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CodemodeSandbox } from "../src/index.ts";
+import { CodemodeSandbox } from "../../src/index.ts";
 
 const STARTED_AT = Date.UTC(2026, 0, 15, 10, 0, 0);
 

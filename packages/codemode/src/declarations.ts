@@ -175,12 +175,13 @@ interface SchemaContext {
 /**
  * The subschema a local `$ref` (`#`, `#/$defs/Item`) names in `root`, or undefined for remote references and
  * references that name nothing. Pointer segments are URI-decoded and JSON Pointer unescaped (`~1` is `/`, `~0` is `~`),
- * and name own properties only: `#/__proto__` does not reach `Object.prototype`.
+ * and name own properties only: `#/__proto__` does not reach `Object.prototype`. An empty segment names the key `""`.
  */
 export function resolveSchemaRef(ref: string, root: unknown): CodemodeJsonSchema | undefined {
 	if (ref !== "#" && !ref.startsWith("#/")) return undefined;
 	let current: unknown = root;
-	for (const segment of ref.slice(2).split("/").filter(Boolean)) {
+	// RFC 6901: an empty segment is the key "". `#` alone is the root, and `#/` is its key "".
+	for (const segment of ref === "#" ? [] : ref.slice(2).split("/")) {
 		let decoded: string;
 		try {
 			decoded = decodeURIComponent(segment);
@@ -260,8 +261,11 @@ function typeOf(schema: unknown, context: SchemaContext): string {
 		case "object":
 			return objectType(schema, context);
 		case undefined:
-			if ("properties" in schema || "additionalProperties" in schema) return objectType(schema, context);
-			if ("items" in schema || "prefixItems" in schema) return arrayType(schema, context);
+			// By value, like the combinator branch above: a key that holds `undefined` says nothing about the type.
+			if (schema.properties !== undefined || schema.additionalProperties !== undefined) {
+				return objectType(schema, context);
+			}
+			if (schema.items !== undefined || schema.prefixItems !== undefined) return arrayType(schema, context);
 			return "unknown";
 		default:
 			return "unknown";

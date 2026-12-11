@@ -1,6 +1,6 @@
 import { Worker } from "node:worker_threads";
 import { type CodemodeWasmModule, loadQuickJSWasm } from "../wasm.ts";
-import { CodemodeSandboxBase, errorMessage, type VmLauncher } from "./execution.ts";
+import { CodemodeSandboxBase, DEFAULT_MEMORY_LIMIT_BYTES, errorMessage, type VmLauncher } from "./execution.ts";
 import type { WorkerData } from "./quickjs/protocol.ts";
 import type { CodemodeSandboxOptions } from "./sandbox-api.ts";
 
@@ -83,6 +83,9 @@ function workerLauncher(options: CodemodeSandboxOptions): VmLauncher {
  */
 export class CodemodeSandbox extends CodemodeSandboxBase {
 	constructor(options: CodemodeSandboxOptions = {}) {
-		super(options, workerLauncher(options));
+		super(
+			{ ...options, memoryLimitBytes: options.memoryLimitBytes ?? DEFAULT_MEMORY_LIMIT_BYTES },
+			workerLauncher(options),
+		);
 	}
 }
