@@ -515,3 +515,7 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `publishedFor(versão do documento aberto)`; publish sem versão conta, como no `waitForPublish`. Evidência:
   `test/extensions/lsp/v2/lsp-v2.test.ts` e `reactive/reactive-diagnostics.test.ts` (BUG-R) e
   `test/e2e/integrations/lsp-dap.e2e.test.ts` (I3-3).
+- 2026-12-11 sessões `--bg`: o `stop`/`kill` pelo socket só fecha o servidor do daemon (`BgDaemonServer.stop`);
+  quem encerra o processo é o `onStopRequested`, que o `main.ts` não ligava desde o #465. O run seguia com o
+  socket fechado e o status "stopped". O `main.ts` liga agora o callback a um SIGTERM (stop) ou SIGKILL (kill) do
+  próprio processo, depois do `stopped`. Evidência: `test/e2e/cli/background.e2e.test.ts` (I1-8, BUG-S).

@@ -631,6 +631,12 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 			cwd: sessionManager.getCwd(),
 			version: VERSION,
 			...(bgWorktree !== undefined ? { worktree: bgWorktree } : {}),
+			// `nycode stop|kill` end the process like their socket-less fallback in client.ts stopBgSession: stop by SIGTERM
+			// (each mode's shutdown aborts the run), kill by SIGKILL. setImmediate lets the daemon first send "stopped" and
+			// write its meta; before, only the socket closed and the run went on.
+			onStopRequested: (force) => {
+				setImmediate(() => process.kill(process.pid, force ? "SIGKILL" : "SIGTERM"));
+			},
 		});
 		await bgDaemon.start();
 	}
