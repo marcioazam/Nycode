@@ -535,3 +535,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   descrição pt-BR) em `extensions/command-palette/catalog.ts`; `test/extensions/command-palette/catalog.test.ts` lê
   os `registerCommand` do código e falha com "sem entrada no catálogo". O fix do BUG-F registrou `/checkup` sem a
   linha, e só a rodada de unidade da lane J5 pegou.
+- 2026-12-11 ui-state: o `ui/editor.ts` resolvia o arquivo de estado por `resolveNycodeSettings` (env
+  `NYCODE_UI_STATE` > `terminal.uiState` > `<agentDir>/ui-state.json`), mas o `a11y.ts` (/movimento), o
+  `working.ts` (/dicas) e a paleta de comandos (recentes) liam só o env. Todos usam agora `uiStatePath(nycode)`
+  (`extensions/_shared/ui/a11y.ts`). Evidência: `a11y.test.ts`, `working.test.ts` e `command-palette/index.test.ts`
+  (BUG-V) e `test/e2e/display/settings-fx.e2e.test.ts` (J5-1).

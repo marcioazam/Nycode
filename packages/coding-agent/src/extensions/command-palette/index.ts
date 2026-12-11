@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { matchesKey } from "@nycode/tui";
 import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import { uiStatePath } from "../_shared/ui/a11y.ts";
 import { abrirPainel } from "./key-help-panel.ts";
 import { teclaEfetiva, teclasDoArquivo } from "./keybindings.ts";
 import { registrarAtalhos } from "./keybindings-editor.ts";
@@ -20,13 +21,14 @@ export default function (nycode: ExtensionAPI): void {
 	const teclas = teclasDoArquivo(join(getAgentDir(), "keybindings.json"));
 	nycode.on("session_start", (_event, ctx) => {
 		if (!ctx.hasUI) return;
+		const estado = uiStatePath(nycode); // the autocomplete reads it on every key: resolve once
 		ctx.ui.addAutocompleteProvider((current) =>
-			criarProvider(current, { keyFor: (id) => teclaEfetiva(teclas, id), recentes: () => lerRecentes() }),
+			criarProvider(current, { keyFor: (id) => teclaEfetiva(teclas, id), recentes: () => lerRecentes(estado) }),
 		);
 		// `input` não dispara para comandos de extensão nem nativos: Enter com texto “/cmd” no editor registra o recente.
 		ctx.ui.onTerminalInput((data: string) => {
 			try {
-				if (matchesKey(data, "enter")) gravarRecente(ctx.ui.getEditorText?.() ?? "");
+				if (matchesKey(data, "enter")) gravarRecente(ctx.ui.getEditorText?.() ?? "", estado);
 			} catch {
 				/* recentes são opcionais */
 			}

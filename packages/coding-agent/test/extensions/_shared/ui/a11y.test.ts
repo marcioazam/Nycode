@@ -224,6 +224,71 @@ test("/movimento: grava a escolha, troca o indicador e respeita o ambiente mais 
 	}
 });
 
+interface MovimentoCmd {
+	handler: (args: string, ctx: { ui: unknown }) => Promise<void>;
+}
+
+/** Loads the extension with `settings`, runs session_start and returns the command plus what the UI received. */
+function carrega(settings: Record<string, unknown>) {
+	let cmd: MovimentoCmd | undefined;
+	let start: ((event: unknown, ctx: unknown) => void) | undefined;
+	a11y({
+		on: (_n: string, h: (event: unknown, ctx: unknown) => void) => {
+			start = h;
+		},
+		getSettings: () => settings,
+		registerCommand: (_n: string, c: MovimentoCmd) => {
+			cmd = c;
+		},
+	} as unknown as ExtensionAPI);
+	const calls: unknown[][] = [];
+	const ui = {
+		theme: { fg: (_c: string, t: string) => t },
+		getTheme: () => undefined,
+		setWorkingIndicator: (o: unknown) => calls.push(["ind", o]),
+		notify: (m: string, l: string) => calls.push([l, m]),
+	};
+	assert.ok(cmd !== undefined && start !== undefined);
+	return { cmd, calls, ui, start: () => start?.({}, { hasUI: true, ui }) };
+}
+
+test("J5-1: /movimento grava no arquivo de terminal.uiState; NYCODE_UI_STATE vence", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "a11y-uistate-"));
+	const configured = join(dir, "configured.json");
+	vi.stubEnv("NYCODE_CODING_AGENT_DIR", dir);
+	vi.stubEnv("NYCODE_UI_STATE", "");
+	try {
+		const { cmd, ui } = carrega({ terminal: { uiState: configured } });
+		await cmd.handler("reduzido", { ui });
+		assert.deepEqual(JSON.parse(readFileSync(configured, "utf8")), { movimento: "reduzido" });
+		assert.throws(() => readFileSync(join(dir, "ui-state.json")), "o arquivo padrão não é tocado");
+		vi.stubEnv("NYCODE_UI_STATE", join(dir, "env.json"));
+		await cmd.handler("desligado", { ui });
+		assert.deepEqual(JSON.parse(readFileSync(join(dir, "env.json"), "utf8")), { movimento: "desligado" });
+		assert.deepEqual(JSON.parse(readFileSync(configured, "utf8")), { movimento: "reduzido" });
+	} finally {
+		definirMovimento(undefined);
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("J5-1: a escolha salva em terminal.uiState volta no session_start", () => {
+	const dir = mkdtempSync(join(tmpdir(), "a11y-uistate-"));
+	const configured = join(dir, "configured.json");
+	writeFileSync(configured, '{"movimento":"desligado"}');
+	vi.stubEnv("NYCODE_CODING_AGENT_DIR", dir);
+	vi.stubEnv("NYCODE_UI_STATE", "");
+	try {
+		const { calls, start } = carrega({ terminal: { uiState: configured } });
+		start();
+		assert.equal(movimento({}), "desligado");
+		assert.deepEqual(calls, [["ind", { frames: ["●"] }]]);
+	} finally {
+		definirMovimento(undefined);
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
 test("sanitizarExibicao escapa controles bidi mantendo SGR e sanitizarTextoMarkdown remove comentários HTML fora de código", () => {
 	assert.equal(sanitizarExibicao("\u001b[32mok\u202Espoof\u001b[0m"), "\u001b[32mok<U+202E>spoof\u001b[0m");
 	const md = "antes <!-- oculto --> depois\n```html\n<!-- visivel -->\n```";
