@@ -29,12 +29,15 @@ describe("rpc mode", () => {
 
 		llm.script(reply("RPC-REPLY-TEXT"));
 		const records = await rpc.prompt("hello over rpc");
-		expect(records[0]).toMatchObject({
-			type: "response",
-			command: "prompt",
-			success: true,
-			data: { disposition: "started" },
-		});
+		// Correlate by type, not position: extension UI requests are asynchronous and may come first (docs/rpc.md).
+		expect(records.filter((r) => r.type === "response")).toEqual([
+			expect.objectContaining({
+				type: "response",
+				command: "prompt",
+				success: true,
+				data: expect.objectContaining({ disposition: "started" }),
+			}),
+		]);
 		const types = records.map((r) => r.type);
 		expect(types).toEqual(expect.arrayContaining(["agent_start", "message_update", "agent_end", "agent_settled"]));
 		expect(types).not.toContain("session"); // RPC mode emits no session header
