@@ -5,6 +5,11 @@
 ### Breaking Changes
 
 - Removed 21 values and 40 types from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
+
+### Added
+
+- `handleLinkScheme(tui, scheme, handler)` sends primary-button clicks on OSC 8 links of a scheme such as `app-copy:` to an in-process handler instead of the host URL opener; outside fullscreen mode it registers nothing and returns false
+
 ### Fixed
 
 - Markdown numeric character references that decode to terminal control characters (`&#27;`, `&#x1b;`, `&#x9b;`, `&#13;`) are stripped from rendered text, like raw control characters in the source. Before, marked decoded them after the source sanitizer and the escape reached the terminal (tui audit, L2b-01)
