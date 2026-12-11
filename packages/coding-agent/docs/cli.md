@@ -233,6 +233,8 @@ See [Configuration](configuration.md) for conventional directories and project t
   Disables discovered and configured themes. Explicit `--theme` paths still load.
 - `-nc`, `--no-context-files`<br>
   Disables `AGENTS.md` and `CLAUDE.md` discovery.
+- `--bare`<br>
+  Minimal mode: skips user and project auto-discovery (context files such as `CLAUDE.md`, rules, skills and themes), auto-memory, hooks that are not managed, and `auth.json`.
 
 Resource paths apply only to the current process. Relative paths resolve from the current working directory.
 

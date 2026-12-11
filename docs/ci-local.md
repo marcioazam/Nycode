@@ -53,6 +53,8 @@ para no primeiro que falha.
   sandbox com HOME descartável. Pede o build antes e o `tmux` no PATH; sem o bundle ou sem o tmux ela reprova,
   nunca pula. Fica fora do `./test.sh` (o `vitest.config.ts` exclui `test/e2e/**`). Um arquivo só:
   `cd packages/coding-agent && npx vitest --run --config vitest.e2e.config.ts test/e2e/<área>/<arquivo>`.
+  A rodada com modelo real não faz parte de nenhum nível: é a lane live opt-in `bench/e2e_live`
+  (`NYCODE_E2E_LIVE=1`, `--budget-usd` até 2), descrita em `docs/bench/e2e-live.md`.
 
 ## Quando o CI remoto não roda
 

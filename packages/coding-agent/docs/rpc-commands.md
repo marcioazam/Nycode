@@ -928,6 +928,249 @@ Each command has:
 
 **Note**: Built-in TUI commands (`/settings`, `/hotkeys`, etc.) are not included. They are handled only in interactive mode and would not execute if sent via `prompt`.
 
+## Control plane (v2)
+
+The control plane lets a host program answer permission and hook questions itself and steer a live session. It adds one handshake command (`initialize`), commands that act on the session, and three message types for the two-way traffic. The first block below covers the commands, the second the messages.
+
+### initialize
+
+Announce the host's capabilities and read the session's identity. Send it before the first prompt; sending it again replaces the capabilities.
+
+```json
+{"id": "init-1", "type": "initialize", "capabilities": {"canUseTool": true, "hooks": [{"callbackId": "pre-1", "event": "PreToolUse", "matcher": "write", "onFailure": "block", "timeoutMs": 5000}]}}
+```
+
+Both `capabilities` fields are optional:
+
+- `canUseTool`: when `true`, every tool call raises a [`can_use_tool`](#can_use_tool-request) request before it runs.
+- `hooks`: callbacks the CLI invokes with [`hook_callback`](#hook_callback-request) requests. Each has a `callbackId`, an `event`, and optionally `matcher`, `onFailure` and `timeoutMs`. `event` is one of `PreToolUse`, `PostToolUse`, `SessionStart`, `SessionEnd` and `Stop`; only `PreToolUse` and `PostToolUse` are dispatched today.
+
+Response:
+
+```json
+{
+  "id": "init-1",
+  "type": "response",
+  "command": "initialize",
+  "success": true,
+  "data": {
+    "protocolVersion": 2,
+    "capabilities": ["can_use_tool", "hook_callback", "hook_on_failure", "control_cancel_request", "set_permission_mode", "rewind_files", "mcp_status", "mcp_reconnect", "mcp_toggle", "stop_task", "get_context_usage"],
+    "hookOnFailureSupported": true,
+    "sessionId": "01a26599-0cfb-7149-9eac-7c1834c4a4bd",
+    "model": {"provider": "anthropic", "id": "claude-sonnet-4-20250514"},
+    "commands": [{"name": "fix-tests", "source": "prompt"}],
+    "activeTools": ["read", "bash", "edit", "write"]
+  }
+}
+```
+
+`capabilities` lists the control commands and message kinds this build serves. `commands` has the same entries as [`get_commands`](#get_commands). `activeTools` is the set of tools the model is offered on its next request (`model` is the full [model object](#model-object), shortened here).
+
+### set_permission_mode
+
+Change the permission mode. Accepted modes are `ask` (also `default` or `manual`), `acceptEdits`, `auto`, `plan` and `dontAsk`. `bypassPermissions` turns bypass on. The optional `bypass` field switches bypass on or off in the same call.
+
+```json
+{"type": "set_permission_mode", "mode": "acceptEdits"}
+```
+
+Response:
+
+```json
+{"type": "response", "command": "set_permission_mode", "success": true, "data": {"mode": "acceptEdits", "bypass": false}}
+```
+
+`data.mode` is the canonical name (`ask` answers `default`). The mode applies to the next tool call. An unknown mode fails and changes nothing:
+
+```json
+{"type": "response", "command": "set_permission_mode", "success": false, "error": "Modo desconhecido \"bogus\". Use ask, acceptEdits, auto, plan, dontAsk (ou bypass on|off)."}
+```
+
+Bypass is refused when policy disables it.
+
+### rewind_files
+
+Restore the files that the agent changed since a user message. It needs file checkpointing, which is on by default and off with `NYCODE_DISABLE_FILE_CHECKPOINTING=1`. Name the checkpoint with `entryId` (the `entryId` of [`get_fork_messages`](#get_fork_messages)) or `userMessageId`. `dryRun: true` reports what would change without touching the disk.
+
+```json
+{"type": "rewind_files", "entryId": "6ab723be", "dryRun": true}
+```
+
+Response:
+
+```json
+{
+  "type": "response",
+  "command": "rewind_files",
+  "success": true,
+  "data": {"canRewind": true, "restored": false, "restoredFiles": 0, "filesChanged": ["a.txt"], "insertions": 1, "deletions": 1}
+}
+```
+
+Without `dryRun`, `restored` is `true` and `restoredFiles` counts the files written back. The conversation is not changed. Errors, all with `success: false`:
+
+| `error` | Cause |
+|---|---|
+| `entryId or userMessageId is required` | neither field was sent |
+| `No checkpoint found for entry: <id>` | no checkpoint for that entry |
+| `File checkpointing is disabled` | checkpointing is off |
+
+### mcp_status
+
+List the MCP servers and their state.
+
+```json
+{"type": "mcp_status"}
+```
+
+Response:
+
+```json
+{
+  "type": "response",
+  "command": "mcp_status",
+  "success": true,
+  "data": {"servers": [{"name": "fx", "enabled": true, "status": "connected", "transport": "stdio", "toolCount": 2}]}
+}
+```
+
+`status` is `connected` for a live server and `disabled` after `mcp_toggle` with `enabled: false`; other values describe a server that is not connected, with `error` when there is one. `transport` is `stdio` or `http`. `servers` is empty when none is configured. Servers connect in the background after start, so poll until the one you need is `connected`.
+
+### mcp_toggle
+
+Enable or disable a server. A disabled server's tools leave the active tools at once (see `initialize` and the next model request); enabling it connects again and brings them back.
+
+```json
+{"type": "mcp_toggle", "serverName": "fx", "enabled": false}
+```
+
+Response:
+
+```json
+{"type": "response", "command": "mcp_toggle", "success": true, "data": {"serverName": "fx", "enabled": false}}
+```
+
+Errors: `MCP server not found: <name>` for an unknown server and `serverName is required` for an empty name.
+
+### mcp_reconnect
+
+Drop and reopen a server's connection.
+
+```json
+{"type": "mcp_reconnect", "serverName": "fx"}
+```
+
+Response:
+
+```json
+{"type": "response", "command": "mcp_reconnect", "success": true, "data": {"serverName": "fx", "reconnected": true}}
+```
+
+A disabled server is not an error: the response is a success with `reconnected: false` and `error: "MCP server \"fx\" is disabled."`. The errors of `mcp_toggle` (unknown server, empty name) apply here too.
+
+### stop_task
+
+Stop a background task: a `run` started by the model, or a background subagent. The task id is the one the tool returned when it started the task.
+
+```json
+{"type": "stop_task", "taskId": "rk8tl1"}
+```
+
+Response:
+
+```json
+{"type": "response", "command": "stop_task", "success": true, "data": {"taskId": "rk8tl1", "stopped": true, "status": "stopped"}}
+```
+
+`status` is `stopped` (the stop was sent; the process ends after SIGINT, then SIGTERM and SIGKILL if it resists), `not_running` (the task already ended) or `not_found` (no such id; `stopped` is `false`). An empty `taskId` fails with `taskId is required`.
+
+### get_context_usage
+
+Break down what fills the context window.
+
+```json
+{"type": "get_context_usage"}
+```
+
+Response:
+
+```json
+{
+  "type": "response",
+  "command": "get_context_usage",
+  "success": true,
+  "data": {
+    "totalTokens": 15,
+    "maxTokens": 64000,
+    "percentage": 0.0234375,
+    "categories": {"system": 1647, "tools": 4094, "projectContext": 0, "skills": 765, "messages": 6742, "toolResults": 61},
+    "autoCompactThreshold": 47616,
+    "autoCompactEnabled": true
+  }
+}
+```
+
+`totalTokens` and `percentage` come from the provider's last usage report (`0` in a new session). The `categories` are estimates (about four characters per token), so they do not add up to `totalTokens`. `autoCompactThreshold` is `null` when auto-compaction is off. `data` is `null` when the session has no known context window.
+
+### control_request and control_response
+
+With `canUseTool` or a matching hook, the CLI writes a `control_request` on stdout and waits for the host's `control_response`, which echoes the `request_id`. The call stays blocked until the host answers, cancels, or the timeout passes (30 seconds, or the hook's `timeoutMs`; `can_use_tool` has no `timeoutMs`). Neither message has a command `id`, and the host's `control_response` gets no reply. A response that is malformed or has an unknown `request_id` never allows a call: an unknown id is ignored, a malformed payload counts as an `error`.
+
+#### can_use_tool request
+
+Sent for each tool call once the permission gate lets it through (an allow rule, an accepting mode or an approved dialog), before the tool runs:
+
+```json
+{"type": "control_request", "request_id": "928fc802-65a3-4e19-aaaf-d4d3d4d43bef", "request": {"kind": "can_use_tool", "toolName": "write", "input": {"path": "n.txt", "content": "x\n"}, "toolCallId": "call_1_0", "reason": "Allow write?"}}
+```
+
+A permission rule that asks (`permissions.ask`) is routed here once, with its text in `reason`, instead of an `extension_ui_request` dialog. Answer with one of:
+
+```json
+{"type": "control_response", "request_id": "928fc802-65a3-4e19-aaaf-d4d3d4d43bef", "response": {"kind": "allow"}}
+{"type": "control_response", "request_id": "928fc802-65a3-4e19-aaaf-d4d3d4d43bef", "response": {"kind": "allow", "updatedInput": {"path": "other.txt", "content": "y\n"}}}
+{"type": "control_response", "request_id": "928fc802-65a3-4e19-aaaf-d4d3d4d43bef", "response": {"kind": "deny", "message": "Not in this repo", "interrupt": true}}
+```
+
+- `allow` runs the call; `updatedInput` replaces the tool's arguments (the call runs with exactly those).
+- `deny` refuses it. `message` is the tool result the model sees and nothing runs. With `interrupt: true` the run ends without another model request.
+- `{"kind": "error", "error": "..."}`, a cancel or a timeout deny the call and the result reads `Tool "write" denied (fail-closed): <error>`.
+
+#### hook_callback request
+
+Sent for a registered hook whose `matcher` (an exact tool name or a regular expression; `*` or none matches every tool) matches the tool:
+
+```json
+{"type": "control_request", "request_id": "…", "request": {"kind": "hook_callback", "callbackId": "pre-1", "event": "PreToolUse", "toolName": "write", "toolCallId": "call_1_0", "input": {"path": "n.txt", "content": "x\n"}}}
+```
+
+A `PostToolUse` request also carries `output` (the tool's result content) and `isError`. Answer with a `hook_result`:
+
+```json
+{"type": "control_response", "request_id": "…", "response": {"kind": "hook_result", "block": true, "reason": "Not allowed here"}}
+```
+
+- `PreToolUse`: `block: true` stops the call and `reason` is the tool result (`Blocked by PreToolUse hook (<callbackId>)` when it is empty). Without `block` the call runs, with `updatedInput` as its arguments when given. `deny` also blocks (and `interrupt` ends the run).
+- `PostToolUse`: `additionalContext` is appended to the tool result the model sees.
+- When the host answers `error`, or does not answer within `timeoutMs`, the hook is skipped, unless it was registered with `"onFailure": "block"`: then the call is blocked with `PreToolUse hook failed (<callbackId>): <error>`. A timeout reads `Control request timed out after <timeoutMs>ms`.
+
+### control_cancel_request
+
+Cancel a request that is still waiting: a [`control_request`](#control_request-and-control_response) from the CLI, or an `extension_ui_request` dialog ([RPC Extension UI](rpc-extension-ui.md)). `request_id` is the `request_id` of the control request, or the `id` of the dialog.
+
+```json
+{"id": "c-1", "type": "control_cancel_request", "request_id": "928fc802-65a3-4e19-aaaf-d4d3d4d43bef"}
+```
+
+Response (only when `id` is set):
+
+```json
+{"id": "c-1", "type": "response", "command": "control_cancel_request", "success": true, "data": {"cancelled": true}}
+```
+
+`cancelled` is `false` for an id that is unknown or already answered. A cancelled `can_use_tool` request denies the call fail-closed (`Control request cancelled`). A cancelled confirm dialog refuses the call, which ends the run like a declined confirm; the process keeps serving.
+
 ## Model object
 
 Model commands return the complete configured model definition. Costs are in US dollars per million tokens.
