@@ -64,8 +64,23 @@ menos código** no caminho até o primeiro uso (fontes 1 a 3). Direção para o 
   - Na TUI (09:40, `tui-ready-probe.py`), fica à frente do CC (−214 ms, P 1,000) e atrás do Pi por ~26 ms
     (IC90 +5 a +97 ms). Essa é a diferença que sobra; as direções 1 e 2 acima se aplicam a ela.
   - Falta a memória do CC.
-- O `upstream-scout` sobre o que o pi upstream já tem (extensões preguiçosas, entrada sem TUI) ainda não respondeu; a
-  resposta entra aqui.
+- **Upstream** (`upstream-scout`, `upstream/main` 9f219245b, 2026-12-11):
+  - **Recarga e reinício.** O pi tem `/reload` dentro do próprio processo, sem respawn nem exec
+    (`core/slash-commands.ts:42`; `AgentSession.reload()` em `core/agent-session.ts:3897-3938`). A sequência é:
+    `session_shutdown`, invalidação, recarga de settings e recursos, nova runtime e `session_start`.
+  - **Supervisor.** Nem o upstream nem o Pi 1.8.0 têm `/restart`, processo supervisor ou wrapper, ou `execve`. O
+    supervisor da TUI é uma adição do Nycode (v2.0.3, #446).
+  - **Carga sob demanda.** O upstream carrega sob demanda os módulos de provider (a7559f01e, v0.59.0), o jiti e o
+    loader de extensões (c1279a65b, v0.84.3; 40c256ccc, v0.86.0) e os renderizadores de ferramenta (eb3e9feed). As
+    extensões embutidas ainda carregam inteiras.
+  - **Modo print.** Não há entrada de print sem a TUI: `main.ts:73` importa `InteractiveMode` e `runPrintMode` do
+    mesmo `./modes/index.ts`.
+  - **Medida de partida.** `PI_TIMING=1` (`core/timings.ts:6`) e `PI_STARTUP_BENCHMARK=1` (`main.ts:1026-1075`,
+    só no modo interativo), mais `scripts/profile-coding-agent-node.mjs` (80f527ec2, v0.62.0). Não há teste nem
+    orçamento de tempo de partida.
+  - **Consequência para o Nycode.** O que separa a TUI do Nycode da do Pi e não existe no Pi é o supervisor, mais as
+    extensões embutidas próprias. Reiniciar por `process.execve` (funciona no Bun 1.4.5 e no Node 24, testado em
+    2026-12-11) tiraria o segundo processo em Unix. O Windows não tem `execve` e manteria o supervisor.
 
 ## Consultas
 
