@@ -107,6 +107,7 @@
 - `--from-pr` passes the PR branch to `git checkout` after `--end-of-options`, so a branch named like an option is not read as one
 - Terminal escape sequences are removed from text a project or provider controls before it is drawn: the `/agents`, `/hooks`, `/memory` and `/context` sheets, the error code and message of provider errors, queued `Steering:` and `Follow-up:` lines, extension statuses in the footer and the status-line command output (SGR colors are kept)
 - The HTTP/MITM egress proxy closes its upstream request when the client drops before the upstream answers, as the CONNECT and SOCKS paths already did
+- The sandbox egress proxy ends an upstream connection that does not connect in 60 s or stays silent for 15 minutes (HTTP, CONNECT and SOCKS); traffic in either direction keeps a long stream open
 - Extracting a `.zip` tool archive with PowerShell on Windows passes the archive and destination paths through environment variables, so PowerShell no longer parses them as command text
 - Plugin archive downloads time out after 60 s, stop at 64 MiB, are hashed from the capped body and refuse a redirect to a non-`https` URL (at most 20 redirects); a local or `file://` archive must be a regular file inside the marketplace root, symlinks and `..` included
 - The `git` and `npm install` child processes of a plugin install are killed after 10 minutes instead of hanging the install
