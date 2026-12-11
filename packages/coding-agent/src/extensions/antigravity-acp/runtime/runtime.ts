@@ -18,9 +18,8 @@ import {
 import { confirmsPermissionMode, permissionModeId } from "../acp/policy/permission-policy.ts";
 import { credentialRejection, quotaExhaustion } from "../acp/policy/quota.ts";
 import { AntigravityAcpError, abortError } from "../acp/protocol/errors.ts";
-import { ensureAntigravityAcpReady } from "../acp/setup/setup.ts";
 import type { PermissionMode, ToolActivityMode } from "../config.ts";
-import { piToolFingerprint } from "../mcp/bridge.ts";
+import { piToolFingerprint } from "../mcp/projection.ts";
 import { resolveAcpModelId } from "../models.ts";
 import {
 	buildPromptParts,
@@ -243,7 +242,7 @@ export class AntigravityRuntime extends AccountRuntime {
 		const mode = this.permissionMode;
 		this.retainBusyKey(key);
 		try {
-			if (this.ensureAgent) await ensureAntigravityAcpReady();
+			if (this.ensureAgent) await this.ensureAgentReady();
 			await this.modeChanges;
 			this.assertSessionEpoch(key, epoch, sessionEpoch);
 			// Thin: no nycode tools, instructions or replayed history reach agy; agy owns all three.

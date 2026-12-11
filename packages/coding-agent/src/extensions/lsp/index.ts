@@ -17,7 +17,7 @@ import {
 	toAbsolutePath,
 } from "./_shared/paths.ts";
 import type { LspServerConfig } from "./_shared/types.ts";
-import { LspClient } from "./client.ts";
+import type { LspClient } from "./client.ts";
 import { DiagnosticsLedger, DiagnosticsStore } from "./diagnostics.ts";
 // Post-edit text carries errors only (see post-edit.ts).
 import { formatPostEdit, oncePerSession } from "./post-edit.ts";
@@ -116,10 +116,13 @@ class LspManager {
 			);
 		}
 
+		// Lazy on purpose: client.ts pulls vscode-languageserver-protocol (~7 ms measured at startup); only a language
+		// server needs it. Awaited before the get-or-create below so concurrent calls still share one client.
+		const { LspClient: Client } = await import("./client.ts");
 		let client = this.clients.get(key);
 		if (!client || client.isUnavailable) {
 			const command = resolveCommand(server.id, server, { workspace, root, file });
-			client = new LspClient(server, root, command, this.diagnostics);
+			client = new Client(server, root, command, this.diagnostics);
 			this.clients.set(key, client);
 		}
 
