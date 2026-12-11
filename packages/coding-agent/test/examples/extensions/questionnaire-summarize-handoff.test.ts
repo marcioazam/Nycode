@@ -372,15 +372,16 @@ describe("example extensions misc low findings", () => {
 		});
 
 		// fs.watch is a fake that hands its listener to the test: a real watch needs a free inotify watch, and on a host
-		// with none left it threw ENOSPC and failed this test. The write, the read and the message stay real.
+		// with none left it threw ENOSPC and failed this test. The fake records whether the file existed when the extension
+		// asked to watch it (a real watch of a missing file throws ENOENT); the write, the read and the message stay real.
 		it("starts cleanly when trigger file does not exist and fires on later write", async () => {
 			rmSync(triggerFile, { force: true });
 			expect(existsSync(triggerFile)).toBe(false);
 
-			const watched: string[] = [];
+			const watched: Array<{ path: string; existed: boolean }> = [];
 			let onChange: (() => void) | undefined;
 			fsDefault.watch = ((path: string, listener: () => void) => {
-				watched.push(path);
+				watched.push({ path, existed: existsSync(path) });
 				onChange = listener;
 				return { close: () => {} } as unknown as FSWatcher;
 			}) as unknown as typeof fsDefault.watch;
@@ -403,7 +404,7 @@ describe("example extensions misc low findings", () => {
 			try {
 				await onStart!({}, ctx);
 				expect(existsSync(triggerFile)).toBe(true);
-				expect(watched).toEqual([triggerFile]);
+				expect(watched).toEqual([{ path: triggerFile, existed: true }]);
 
 				writeFileSync(triggerFile, "Run the tests\n", "utf-8");
 				onChange?.();

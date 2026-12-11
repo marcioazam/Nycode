@@ -479,12 +479,13 @@ describe("EXT34 fleet hardening regressions and properties (U02-EXT34-001..006)"
 			});
 		}) as unknown as typeof fs.watch;
 		syncBuiltinESMExports();
+		let off = (): void => {};
 		try {
-			const off = createFleetSource({ resume: () => false }).onChange(() => {});
-			off();
+			off = createFleetSource({ resume: () => false }).onChange(() => {});
 			expect(watched).toEqual([fleetDir]);
 			expect(unrefs).toBe(1);
 		} finally {
+			off();
 			fs.watch = originalWatch;
 			syncBuiltinESMExports();
 		}
