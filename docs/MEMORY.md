@@ -480,3 +480,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   mudando esse objeto no `visible`. `TuiAltScreen.showOverlay` copiava as opções sem `maxHeight` (#539), e o overlay
   ficava com uma coluna no canto. Não copie opções de overlay. Evidência: H14 e
   `tui-alt-screen-rendering-and-indicator.test.ts` ("reads an overlay's options on every frame").
+- 2026-12-11 hooks: o hub headless (`src/modes/json-event.ts`) só entrega o que alguém publica; o
+  `emitHookLifecycleEvent` não tinha chamador e o `--include-hook-events` nunca imprimiu nada. Publica agora o
+  `dispatchHook` (`extensions/claude-hooks/index.ts`), caminho de toda execução de hook, menos os `internal` do core.
+  Os hooks de um evento rodam em paralelo (`Promise.all`): as respostas não seguem a ordem declarada. Evidência:
+  `test/extensions/claude-hooks/bridge/events-and-env-file.test.ts` (BUG-O) e `test/e2e/flags/events.e2e.test.ts`.
