@@ -113,11 +113,6 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-12-02 testes: `packages/coding-agent/test/extensions/lsp/init-failure-retry.test.ts` usava
   `startupTimeoutMs`/`diagnosticsWaitMs` de 150 ms, menos que a partida do node com a máquina em carga 30+, e agora
   usa tetos de 2 s/10 s. Padrão: limite de espera é teto, não atraso; limite de latência é relativo a um controle.
-  Mesmo caso em 2026-12-11: `codemode-worker-admission.test.ts` esperava workers reais com o `vi.waitFor` padrão de
-  1 s (cada partida leva ~0,25 s sozinha) e reprovou o gate com carga 60+; agora 10 s, como os testes de MCP. E
-  `bidirectional-protocol.test.ts` (RPC): o `initialize` do servidor de teste, que carrega as fontes TypeScript do
-  agente, herdava os 5 s do teste de travamento e estourou com carga ~40; o handshake agora usa os 30 s padrão do
-  cliente (`initializeTimeoutMs`), e os 5 s ficam só para o `prompt` que o teste confere.
   com `git rev-parse origin/main` igual ao `main` local; gate do #475 em 2026-12-01 (`apps/p2/plugins/discord/worker.ts:328`).
 - 2026-12-01 ci: `./test.sh` de várias worktrees em paralelo estoura timeouts de teste (`resource-loader.test.ts`
   30 s, `codemode.test.ts` 5 s) por carga; gates de PR rodam em série. Evidência: gate do #451 em 2026-12-01.
@@ -429,3 +424,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   a chamada lançou em 9 de 9 execuções com o total do usuário a 239 watches do teto. O vermelho foi reproduzido com
   um `fs.watch` que lança (2 de 2) e o verde, com a troca (2 de 2). Tirar o `on("error")` de `src/fs/fs-watch.ts`
   ainda reprova o teste. Teste que precisa de observador deve usar um falso, não o inotify do host.
+- 2026-12-11 testes: dois casos do padrão "limite de espera é teto, não atraso" (entrada de 2026-12-02) reprovaram o
+  gate local com a máquina carregada. `codemode-worker-admission.test.ts` esperava workers reais com o `vi.waitFor`
+  padrão de 1 s (cada partida leva ~0,25 s sozinha) e falhou com carga 60+; agora 10 s, como os testes de MCP.
+  `bidirectional-protocol.test.ts` (RPC): o `initialize` do servidor de teste, que carrega as fontes TypeScript do
+  agente, herdava os 5 s do teste de travamento e estourou com carga ~40; o handshake agora usa os 30 s padrão do
+  cliente (`initializeTimeoutMs`), e os 5 s ficam só para o `prompt` que o teste confere.
