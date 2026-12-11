@@ -141,13 +141,13 @@ describe("ask the guard cannot save as a rule: confirm dialog", () => {
 		expect(trusted.request.method).toBe("select");
 	});
 
-	// Documented: a dialog method emits an extension_ui_request (docs/rpc-extension-ui.md). Observed: the folha
-	// extension's confirm wrapper answers false at once in RPC (its custom() card returns undefined), so a declarative
-	// ask rule is refused with no request on stdout. Red until src/extensions/sheet-dialogs/confirm.ts falls back.
-	test("T67 a declarative ask rule over RPC emits a confirm request with the default extensions", async () => {
+	// Documented: a dialog method emits an extension_ui_request (docs/rpc-extension-ui.md). Regression guard for
+	// d32649d97: the folha confirm card (extension sheet-dialogs) answered false at once outside the TUI, so a declarative
+	// ask rule was refused with no request on stdout. Waiting for either record fails at once instead of at the timeout.
+	test("T67 with the default extensions a declarative ask rule over RPC emits a confirm; confirmed:false refuses", async () => {
 		box.setSettings({ permissions: { ask: ["Write"] } });
 		proc = startRpc(box).proc;
-		llm.script(writeCall(), reply("ALL-DONE"));
+		llm.script(writeCall(), reply("MUST-NOT-BE-REQUESTED"));
 		const from = proc.records.length;
 		proc.send({ type: "prompt", message: "go", id: "e2e-prompt" });
 		const first = await proc.waitForRecord(
@@ -157,5 +157,10 @@ describe("ask the guard cannot save as a rule: confirm dialog", () => {
 			from,
 		);
 		expect(first).toMatchObject({ type: "extension_ui_request", method: "confirm" });
+		proc.send({ type: "extension_ui_response", id: first.id, confirmed: false });
+		await proc.waitForRecord("agent_settled", (r) => r.type === "agent_settled", 30_000, from);
+		expect(toolEnd(proc.records.slice(from))).toMatchObject({ toolName: "write", isError: true });
+		expect(exists("n.txt")).toBe(false);
+		expect(llm.turns()).toHaveLength(1);
 	});
 });

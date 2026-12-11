@@ -28,6 +28,17 @@ describe("the copy button of a code block", () => {
 		expect(tui.buffer()).toBe("print(1)\nprint(2)");
 		await tui.waitFor("the copy notice", (s) => s.includes("Código copiado (2 linhas)"));
 	});
+
+	test("a terminal without hyperlinks gets the /copy-code hint instead of the button", async () => {
+		const tui = await rig.start({ cols: 100, env: { NYCODE_HYPERLINKS: "0" } });
+		rig.llm.script(reply(ONE_BLOCK));
+		await submit(tui, "show code");
+		const screen = await tui.waitFor("the finished reply", (s) => s.includes("All done.") && idle(s));
+		const header = screen.split("\n").find((line) => line.includes("python")) ?? "";
+		expect(header, `no block header on screen:\n${screen}`).toContain("/copy-code");
+		expect(screen).not.toContain("⧉ copiar");
+		expect(tui.buffer()).toBeUndefined();
+	});
 });
 
 describe("/copy-code", () => {
