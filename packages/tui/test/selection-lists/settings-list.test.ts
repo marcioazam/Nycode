@@ -178,4 +178,20 @@ describe("SettingsList", () => {
 			setKeybindings(previousKeybindings);
 		}
 	});
+
+	// Labels come from theme file names and extension tool names; a raw ESC would reach the terminal.
+	it("shows control characters of a label as spaces instead of sending them to the terminal", () => {
+		const list = new SettingsList(
+			[{ id: "x", label: "ev\x1b]2;PWNED\x07il", currentValue: "on", values: ["on", "off"] }],
+			10,
+			testTheme,
+			() => {},
+			() => {},
+		);
+
+		const output = list.render(80).join("\n");
+
+		assert.ok(!/[\x00-\x08\x0b-\x1f\x7f]/.test(output), JSON.stringify(output));
+		assert.match(output, /ev \]2;PWNED il/);
+	});
 });

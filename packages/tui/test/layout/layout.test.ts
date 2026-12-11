@@ -387,3 +387,41 @@ describe("viewport layout", () => {
 		assert.strictEqual(second.root.children[0]?.lines?.length, 3);
 	});
 });
+
+describe("VStack with very long children", () => {
+	// `lines.push(...childLines)` passes every line as an argument, and V8 throws RangeError above about 125k of them.
+	it("renders a child with more lines than the engine accepts as call arguments", () => {
+		const lineCount = 300_000;
+		const tall = { render: () => Array.from({ length: lineCount }, () => "x"), invalidate() {} };
+		const lines = new VStack([{ component: tall }]).render(10);
+		assert.strictEqual(lines.length, lineCount);
+	});
+});
+
+describe("VStack without a viewport", () => {
+	const content = { render: () => Array.from({ length: 12 }, (_, index) => `line${index}`), invalidate() {} };
+
+	// ui.stop() repaints through VStack.render: a growing scroll view must show its whole content there.
+	it("gives a growing scroll view its content height", () => {
+		const lines = new VStack([
+			{ component: new ScrollView(content), basis: 0, grow: 1 },
+			new Text("dock", 0, 0),
+		]).render(30);
+		assert.deepStrictEqual(visibleLines(lines), [
+			...Array.from({ length: 12 }, (_, index) => `line${index}`),
+			"dock",
+		]);
+	});
+
+	it("keeps a basis of zero for entries that are not growing scroll views", () => {
+		const scrolled = new VStack([{ component: new ScrollView(content), basis: 0 }, new Text("dock", 0, 0)]).render(
+			30,
+		);
+		assert.deepStrictEqual(visibleLines(scrolled), ["dock"]);
+		const text = new VStack([
+			{ component: new Text("body", 0, 0), basis: 0, grow: 1 },
+			new Text("dock", 0, 0),
+		]).render(30);
+		assert.deepStrictEqual(visibleLines(text), ["dock"]);
+	});
+});

@@ -6,7 +6,7 @@ import {
 	type TerminalColors,
 } from "../color/terminal-colors.ts";
 import { getCapabilities, isImageLine, setCellDimensions } from "../image/terminal-image.ts";
-import { matchesKey } from "../keyboard/key-matching.ts";
+import { getKeybindings } from "../keyboard/keybindings.ts";
 import { isKeyRelease } from "../keyboard/protocol/kitty-protocol.ts";
 import type { Terminal } from "../terminal/terminal.ts";
 import {
@@ -339,8 +339,8 @@ export abstract class TuiBase extends TuiOverlayHost implements TUI {
 			return;
 		}
 
-		// Global debug key handler (Shift+Ctrl+D)
-		if (matchesKey(data, "shift+ctrl+d") && this.onDebug) {
+		// Global debug key handler (tui.app.debug, Shift+Ctrl+D by default)
+		if (this.onDebug && getKeybindings().matches(data, "tui.app.debug")) {
 			this.onDebug();
 			return;
 		}

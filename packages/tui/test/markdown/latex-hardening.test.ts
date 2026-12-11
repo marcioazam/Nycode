@@ -61,6 +61,16 @@ describe("renderLatex hardening", () => {
 		}
 	});
 
+	// `\!` is an internal marker (U+0000) inside a sequence; as an argument it used to reach the output as a NUL byte.
+	it("does not leak the negative-space marker when `\\!` is a command argument", () => {
+		for (const source of ["\\frac\\!{a}{b}", "x^\\!", "\\sqrt\\!"]) {
+			for (const display of [false, true]) {
+				const rendered = renderLatex(source, { display });
+				assert.ok(!(rendered ?? "").includes("\u0000"), `${source} -> ${JSON.stringify(rendered)}`);
+			}
+		}
+	});
+
 	describe("work is linear in the source length", () => {
 		// The parser used to call trimEnd on the whole result per operator, which flattens the string each time.
 		for (const [name, unit] of [

@@ -58,6 +58,8 @@ export interface Keybindings {
 	"tui.altScreen.searchClose": true;
 	"tui.altScreen.top": true;
 	"tui.altScreen.bottom": true;
+	// Global application actions
+	"tui.app.debug": true;
 }
 
 export type Keybinding = keyof Keybindings;
@@ -210,6 +212,7 @@ export const TUI_KEYBINDINGS = {
 	},
 	"tui.altScreen.top": { defaultKeys: "ctrl+home", description: "Scroll viewport to top" },
 	"tui.altScreen.bottom": { defaultKeys: "ctrl+end", description: "Scroll viewport to bottom" },
+	"tui.app.debug": { defaultKeys: "shift+ctrl+d", description: "Run the debug callback" },
 } as const satisfies KeybindingDefinitions;
 
 export interface KeybindingConflict {

@@ -286,6 +286,7 @@ tui.altScreen.searchPrevious|Tela cheia: resultado anterior
 tui.altScreen.searchClose|Tela cheia: fechar a busca
 tui.altScreen.top|Tela cheia: ir ao início
 tui.altScreen.bottom|Tela cheia: ir ao fim
+tui.app.debug|Depurar: registrar a tela renderizada
 app.interrupt|Interromper
 app.clear|Limpar o editor
 app.exit|Sair (editor vazio)
