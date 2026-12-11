@@ -60,11 +60,60 @@ rodadas intercaladas.
 - `test/bun/runtime-setup.test.ts` falha se o setup importar `bun-oauth`, `bedrock-provider` ou `compat`. Vermelho
   observado antes da mudança: "runtime setup imported the eager Bedrock module".
 
-## Próxima alavanca (não medida)
+## Launcher mínimo
 
-O supervisor ainda ocupa ~18 MiB de RssAnon, contra 3,4 MiB de um processo `bun` ocioso. Ele carrega o bundle inteiro
-do CLI, embora só execute `launch.ts` e `supervisor.ts`. A hipótese para fechar a maior parte da lacuna de 20 MiB é um
-entrypoint mínimo para o supervisor, com o CLI num arquivo embutido à parte e importado só quando roda.
+Problema: o supervisor da TUI (usado por `/restart` e `/update`, só espera o filho) ocupava ~18 MiB de RssAnon, contra
+6,5 MiB do mesmo código de supervisor compilado sozinho (261 módulos). Os ~11,5 MiB são o custo de o bundle do CLI
+(3.980 módulos) fazer parte do programa de entrada, embora o supervisor nunca o execute.
+
+Desenho: o binário embute dois entrypoints.
+
+- `src/bun/cli.ts` (launcher, primeiro entrypoint do `--compile`): `./sandbox-env-setup.ts` e `launchWith(args, loader)`
+  (`core/lifecycle/supervisor.ts`). O loader importa o CLI por um especificador calculado em tempo de execução
+  (`new URL(..., import.meta.url).href`), que o Bun não incorpora ao bundle do launcher: `./dist/bun/cli-main.js` no
+  binário (onde `import.meta.url` é `file:///$bunfs/root/nycode`, sem extensão, e o Bun embute o `.ts` como `.js`, no
+  caminho relativo ao diretório comum dos entrypoints, a raiz do pacote) e `./cli-main.ts` quando o Bun roda o fonte.
+- `src/bun/cli-main.ts` (segundo entrypoint): `./runtime-setup.ts` e `runCli` de `../cli/run.ts`.
+- `launch()` (`core/lifecycle/launch.ts`) ganhou o parâmetro opcional `loadCli`; o padrão continua
+  `import("../../cli/run.ts")` para o entry Node `src/cli.ts`, cuja linha `launch(...)  // nycode: K24` não mudou.
+- `./dist/bun/cli-main.js` entra logo depois de `./dist/bun/cli.js` no `build:binary` e nos dois `bun build` de
+  `scripts/build-binaries.sh`; `knip.json` lista `src/bun/cli-main.ts` como entrada.
+
+Regra de duplicação de módulos: o bundle do launcher não pode conter módulo com estado que o CLI também use
+(`config.ts`, `@nycode/ai/*`, o registro dos fluxos OAuth). Dois bundles teriam uma cópia cada, e o estado registrado
+numa é invisível na outra (o sintoma é `Cannot find module '/$bunfs/root/authorization-code/anthropic.ts'` no login,
+ver `docs/MEMORY.md`). Por isso `runtime-setup.ts` fica só em `cli-main.ts`, e o launcher importa apenas
+`sandbox-env-setup.ts` (só altera `process.env`) e o ciclo de vida (`supervisor.ts`, `request.ts`).
+
+Locais que decidem o modo binário ou resolvem recursos continuam válidos com o CLI em `$bunfs/root/dist/bun/cli-main.js`
+em vez de `$bunfs/root/nycode`: `config.ts:22` e `supervisor.ts:123` testam só se `import.meta.url` contém `$bunfs`;
+`image-resize.ts:91` e `config.ts:591` usam caminhos relativos à raiz embutida (`./src/...`), não ao importador;
+`process.argv[1]` continua sendo `/$bunfs/root/nycode` (o entrypoint principal) em `config.ts:291`, `process.ts:55` e
+`supervisor.ts:124`; `loader.ts:41,69` e `photon.ts:23` só valem fora do binário ou não dependem do diretório.
+
+`process.title`: o launcher não o define. No Bun 1.4.5 (Linux) `process.title = x` muda só o valor lido em JS: `ps`
+(`comm` e `args`) segue mostrando o nome do executável, com ou sem a atribuição (conferido com `bun -e`). Medido no
+binário com `nycodeConfig.name = "mycode"` no `package.json` ao lado: supervisor e filho aparecem como `nycode` no `ps`.
+Antes, o supervisor também aparecia como `nycode`; só o valor JS de `process.title` do supervisor (que nada lê) mudava,
+de `APP_NAME` para o padrão do Bun. O filho continua definindo `APP_NAME` em `runtime-setup.ts`.
+
+Testes: `test/bun/cli-launcher.test.ts` falha se o launcher avaliar `runtime-setup.ts` ou `cli/run.ts` ou se o loader
+não apontar para `cli-main`; `test/bun/launch-loader.test.ts` falha se `launch()` ignorar o loader dado. Vermelho
+observado com os arquivos de `HEAD`: "the launcher evaluated runtime-setup.ts" e "Test timed out" (o loader dado nunca
+roda).
+
+Aceite (binário compilado desta árvore com `npm run build:binary`, stub Anthropic em 127.0.0.1:18790, home H1):
+
+- `nycode --version` imprime `2.1.0`; `-p --model anthropic/claude-sonnet-5-5 "say ok"` sai com 0 e imprime `ok`.
+- TUI em tmux (socket `f1launch`): tela de partida, prompt `say ok` respondido `ok`, `/restart` volta com a sessão
+  (histórico preservado, novo processo filho), Ctrl+D devolve o prompt do shell (código 0), sem processo restante.
+- `nycode auth login anthropic --no-browser` mostra a URL PKCE (`claude.ai/oauth/authorize?...code_challenge_method=S256`):
+  os carregadores OAuth do bundle do CLI estão registrados.
+- RssAnon da TUI ociosa após ~8 s (n=1): supervisor 4,9 MiB (era ~18 MiB), filho 71,9 MiB; após `/restart`, 5,2 MiB e
+  69,0 MiB. Soma 76,8 MiB, contra 88,9 MiB da medida acima.
+
+Risco: o caminho `./dist/bun/cli-main.js` depende de o diretório comum dos entrypoints ser a raiz do pacote
+(os workers em `src/`). Mudar a lista de entrypoints exige conferir esse caminho.
 
 ## Reverter
 

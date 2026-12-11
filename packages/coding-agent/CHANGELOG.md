@@ -85,7 +85,7 @@
 - Denying `mcp__*` for a subagent also denies the MCP resource tools (`list_mcp_resources`, `list_mcp_resource_templates`, `read_mcp_resource`), which `tool_search` could otherwise load
 - `headless-lean` now recognizes the embedded `# Working contract (Nycode)` title, so the short headless contract replaces it
 - The `mcp_servers` prompt section no longer lists a connected server when `--tools`/`--exclude-tools` leave the session none of its tools
-- The standalone binary loads each OAuth flow and the Bedrock provider (with the AWS SDK) on first use instead of at startup, as the npm package already did: an idle interactive session uses 6 MiB less private memory (RssAnon 95 to 89 MiB, supervisor included)
+- The standalone binary loads each OAuth flow and the Bedrock provider (with the AWS SDK) on first use instead of at startup, as the npm package already did: the interactive supervisor no longer carries the CLI bundle, as the binary embeds the CLI as a second entrypoint that only the process that runs it loads: an idle interactive session uses 18 MiB less private memory (RssAnon 95 to 77 MiB, supervisor included)
 
 ### Removed
 
