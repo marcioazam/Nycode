@@ -1,7 +1,7 @@
 {
   "goal": "2026-12-11",
   "main_start": "85dcb369b",
-  "budget": "no cap (owner 2026-12-11); every paid run passes --budget-usd",
+  "budget": "no cap (owner 2026-12-11 ~03:10/03:15); --budget-usd is a non-binding technical parameter (>= 3x the sota plan max)",
   "criteria": {
     "a_suites_ahead": "open",
     "b_eleven_dimensions": "open",
@@ -24,7 +24,7 @@
     {
       "id": "H7",
       "title": "Anthropic's Sonnet 5.5 verification paragraph in the headless block raises TB 2.1 accuracy",
-      "status": "preregistered",
+      "status": "round 2 (factorial with H9), queued after round 1",
       "round": "goal11-tb21-h7-20261211",
       "build": "exp/headless-verify-2026-12-11 ced540bd6 (NYCODE_HEADLESS_VERIFY=1)",
       "arms": {
@@ -38,9 +38,39 @@
         ]
       },
       "decision_rule": "same as H6; secondary: admit rate (admit.py ADMIT regex)"
+    },
+    {
+      "id": "H9",
+      "status": "preregistered 2026-12-11 ~03:45, toggle in implementation on exp/headless-verify-2026-12-11",
+      "text": "Claude Code's documented Bash timeout policy in top-level -p (default 120 s, max 600 s, keep running in the background at the timeout except sleep and pid-poll loops)",
+      "evidence": "agent timeouts per run: Nycode 3-5/162 vs Pi 2/162, CC 1/162; 13 of 15 Nycode timeout failures had a last bash timeout longer than the time left",
+      "research": "docs/research/2026-12-11-timeout-bash-headless.md"
+    },
+    {
+      "id": "F1",
+      "status": "implemented, local commit c30a1ceaa on fix/binary-lazy-runtime-setup-2026-12-11; idle TUI RssAnon 95.2 -> 88.9 MiB (n=3), Pi 68.6"
+    },
+    {
+      "id": "F2",
+      "status": "launcher split implemented in the same worktree, acceptance checks running; supervisor alone 6.5 MiB vs ~18 MiB"
     }
   ],
-  "rounds": [],
+  "rounds": [
+    {
+      "id": "goal11-tb21-h7-20261211",
+      "status": "queued by chain r270w1 after round 1 audit and the ready marker",
+      "arms": [
+        "nycode",
+        "nycode-verify",
+        "nycode-bashbg",
+        "nycode-verify-bashbg"
+      ],
+      "k": 2,
+      "runs": 648,
+      "budget_usd": 750,
+      "prereg": "docs/bench/goal-2026-12-11.md, 'Emenda antes de qualquer dado da rodada 2'"
+    }
+  ],
   "spend_usd": 0.0,
   "prs": [],
   "measurements": [
@@ -229,6 +259,7 @@
         "never rerun reference arms on tasks they already ran",
         "preregistration and adoption rules"
       ]
-    }
+    },
+    "queue_2026_12_11_0317": "round 2 (TB 2.1 factorial) runs right after round 1; then the bench-pr base re-record; the internal suites and round Q get their arms after round 2. Former waiters (queue pid 411313, round Q pid 1711161) stopped while idle."
   }
 }
