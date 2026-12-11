@@ -550,3 +550,6 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   montava um overlay também no modo regular, onde não desenha nada; agora só monta em `TuiAltScreen`. É o único
   overlay fixo das extensões padrão (o do `/btw` é passageiro). Evidência: `sticky-prompt/index.test.ts` (BUG-X) e
   `settings-fx.e2e.test.ts` (J5-3).
+- 2026-12-11 settings: um setter do `SettingsManager` que valida (por exemplo `setEditorPaddingX`, 0 a 3) não protege
+  o valor escrito à mão no `settings.json`; o getter precisa da mesma regra. O `getEditorPaddingX` passou a limitar.
+  Evidência: `settings-display.test.ts` (BUG-Y) e `settings-fx.e2e.test.ts` (J5-5).

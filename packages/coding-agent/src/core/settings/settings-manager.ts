@@ -720,7 +720,8 @@ export class SettingsManager {
 	}
 
 	getEditorPaddingX(): number {
-		return this.#store.settings.editorPaddingX ?? SETTINGS_DEFAULTS.editorPaddingX;
+		const padding = this.#store.settings.editorPaddingX ?? SETTINGS_DEFAULTS.editorPaddingX;
+		return Math.max(0, Math.min(3, Math.floor(padding))); // the documented range, also for a value written into the file
 	}
 	setEditorPaddingX(padding: number): void {
 		this.#store.setGlobal("editorPaddingX", Math.max(0, Math.min(3, Math.floor(padding))));
