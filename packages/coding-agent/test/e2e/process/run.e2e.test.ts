@@ -97,6 +97,24 @@ describe("run tool", () => {
 		expect(run.code, run.stderr).toBe(0);
 		expect(toolEnds(jsonLines(run.stdout))[0]).toMatchObject({ isError: true, text: "Tool run not found" });
 	});
+
+	// BUG-AH: in -p nothing but the wait holds the process while the agent waits on a job (the job is detached and
+	// unref'd by design, and no request is in flight). E2-2's rare failure under load was the same exit: the wait
+	// started before the stopped job's exit was seen.
+	test("E2-6 in -p a wait on a job still running holds the CLI until the job ends, then the run goes on", async () => {
+		followId(llm, toolCall("run", { action: "start", command: "sleep 1.5; echo LATE-OUT", name: "slow" }), START_ID, [
+			(id) => toolCall("run", { action: "wait", id, timeout_s: 20 }),
+			() => reply("WAIT-DONE"),
+		]);
+		const run = await runCli(box, ["--mode", "json", "-p", "go"]);
+		expect(run.code, run.stderr).toBe(0);
+		const [start, wait] = toolEnds(jsonLines(run.stdout));
+		expect(start?.isError).toBe(false);
+		expect(wait, "the wait never ended: the CLI exited while it was pending").toMatchObject({ isError: false });
+		expect(wait?.text).toMatch(/\[shell\] done exit 0 · .* · slow/);
+		expect(wait?.text).toContain("LATE-OUT");
+		expect(run.stdout).toContain("WAIT-DONE");
+	});
 });
 
 describe("run finish notice (rpc)", () => {
