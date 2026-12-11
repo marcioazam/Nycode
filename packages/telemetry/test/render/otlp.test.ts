@@ -45,6 +45,28 @@ describe("OTLP JSON serializers and OTel env parsers", () => {
 			expect(warn).not.toHaveBeenCalled();
 		});
 
+		it("warns once per process for the same invalid value, and again for a different one", () => {
+			const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+			expect(parseOtelResourceAttributes("repeat=100%bad")).toEqual({});
+			expect(parseOtelResourceAttributes("repeat=100%bad")).toEqual({});
+			expect(warn).toHaveBeenCalledTimes(1);
+			expect(parseOtelResourceAttributes("repeat=200%bad")).toEqual({});
+			expect(warn).toHaveBeenCalledTimes(2);
+		});
+
+		// Browsers and workers have no `process` (or no `emitWarning` on it): the parser must still not throw.
+		it.each([
+			["no process global", () => vi.stubGlobal("process", undefined)],
+			["no emitWarning", () => vi.stubGlobal("process", { ...process, emitWarning: undefined })],
+		])("returns {} without throwing when there is %s", (name, stub) => {
+			stub();
+			try {
+				expect(parseOtelResourceAttributes(`unavailable-${name}=100%bad`)).toEqual({});
+			} finally {
+				vi.unstubAllGlobals();
+			}
+		});
+
 		it("keeps the raw text of an invalid OTEL_EXPORTER_OTLP_HEADERS value", () => {
 			const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
 			expect(parseOtelHeaders("x-token=100%bad")).toEqual({ "x-token": "100%bad" });

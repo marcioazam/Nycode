@@ -237,9 +237,12 @@ function decodePercent(raw: string): string {
 	}
 }
 
+/** Invalid `OTEL_RESOURCE_ATTRIBUTES` values already reported, so each warns once per process (an env value is a handful). */
+const warnedResourceAttributes = new Set<string>();
+
 /**
  * Parse `OTEL_RESOURCE_ATTRIBUTES` (`k1=v1,k2=v2`, percent-decoded). Per the OTel Resource SDK spec, a decoding
- * failure discards the entire value and reports it (here once, with `process.emitWarning`).
+ * failure discards the entire value and reports it (here once per value, with `process.emitWarning` when it exists).
  */
 export function parseOtelResourceAttributes(raw: string | undefined): Record<string, string> {
 	const out: Record<string, string> = {};
@@ -253,7 +256,13 @@ export function parseOtelResourceAttributes(raw: string | undefined): Record<str
 			out[key] = decodeURIComponent(pair.slice(eq + 1).trim());
 		}
 	} catch {
-		process.emitWarning("OTEL_RESOURCE_ATTRIBUTES has an invalid percent-encoding; the whole value was ignored");
+		// `process` is absent in browsers and workers; the parser must never throw.
+		if (!warnedResourceAttributes.has(raw)) {
+			warnedResourceAttributes.add(raw);
+			globalThis.process?.emitWarning?.(
+				"OTEL_RESOURCE_ATTRIBUTES has an invalid percent-encoding; the whole value was ignored",
+			);
+		}
 		return {};
 	}
 	return out;
