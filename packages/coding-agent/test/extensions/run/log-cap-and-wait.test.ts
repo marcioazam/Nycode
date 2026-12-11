@@ -66,6 +66,21 @@ describe("Finding 11: Run log cap, event-driven waitFor, and adoptRunningProcess
 		expect(holding()).toBe(before);
 	});
 
+	// The ref'd timer would hold -p for up to timeout_s (1800 s at most) if a settled wait left it behind, so the abort
+	// path must clear it too. The abort listener runs synchronously inside abort(), before the await.
+	it("releases the event loop when a pending wait is aborted", async () => {
+		const reg = new RunRegistry();
+		const rec = reg.add({ name: "slow", command: "sleep 9", cwd: process.cwd() });
+		const holding = () => process.getActiveResourcesInfo().filter((kind) => kind === "Timeout").length;
+		const before = holding();
+		const controller = new AbortController();
+		const waiter = reg.waitFor(rec.id, 60_000, controller.signal);
+		expect(holding()).toBe(before + 1);
+		controller.abort();
+		expect((await waiter)?.state).toBe("running");
+		expect(holding()).toBe(before);
+	});
+
 	it("stops a running shell when its log exceeds NYCODE_RUN_MAX_LOG_BYTES", async () => {
 		const dir = makeTempDir("nycode-run-cap-");
 		process.env.NYCODE_RUNS_DIR = dir;
