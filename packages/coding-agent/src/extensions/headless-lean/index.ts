@@ -125,6 +125,74 @@ export function headlessFloor(payload: unknown, contract: string, debug: Debug =
 	return payload;
 }
 
+// Goal 2026-12-11 H11 toggle (NYCODE_HEADLESS_PARITY=1): the prompt text Pi 1.8.0 does not send. Experiment branch only.
+// The contract title also matches the floor's `(Nycode, headless)`; context files from the repository never start with it.
+const CONTRACT_ENTRY =
+	/\n\n<project_instructions path="[^"]*">\n# Working contract \([^)]*\)\n[\s\S]*?\n<\/project_instructions>/;
+const EMPTY_PROJECT_CONTEXT = "<project_context>\nProject-specific instructions and guidelines:\n</project_context>";
+const PARITY_SECTIONS = ["mcp_servers", "ponytail", "headless"].map((tag) => `<${tag}>[\\s\\S]*?</${tag}>`);
+// buildRules in system-prompt.ts adds both lines; the gpt-base-prompt extension words them differently (GPT models only).
+const PARITY_DROPPED_RULES = new Set([
+	"- Keep to the scope of the request: make the smallest sufficient change and stop once its acceptance criteria are met",
+	"- When the task is ambiguous, read the repository's requirements and instructions before deciding what to build",
+]);
+
+/** Removes the section `body` (a regex source) and one blank-line separator; prompt sections are joined by blank lines. */
+function stripSection(text: string, body: string): string {
+	const middle = new RegExp(`(?<=^|\\n\\n)${body}\\n\\n`);
+	if (middle.test(text)) return text.replace(middle, "");
+	return text.replace(new RegExp(`(?:^|\\n\\n)${body}\\n*$`), "");
+}
+
+function parityText(text: string): string {
+	let out = text.replace(CONTRACT_ENTRY, "");
+	// the contract was the only context file: the section goes too
+	out = stripSection(out, EMPTY_PROJECT_CONTEXT);
+	for (const section of PARITY_SECTIONS) out = stripSection(out, section);
+	return out.replace(/<rules>\n[\s\S]*?\n<\/rules>/, (rules) =>
+		rules
+			.split("\n")
+			.filter((line) => !PARITY_DROPPED_RULES.has(line))
+			.join("\n"),
+	);
+}
+
+/** H11: removes the five prompt items Pi does not send; new blocks and strings, the payload is returned only if it changed. */
+export function parityPrompt(payload: unknown): unknown {
+	if (!payload || typeof payload !== "object" || !("system" in payload)) return undefined;
+	const system = (payload as { system: unknown }).system;
+	if (!Array.isArray(system)) return undefined;
+	let changed = false;
+	const next = (system as Array<Block | null>).map((b) => {
+		if (typeof b?.text !== "string") return b;
+		const text = parityText(b.text);
+		if (text === b.text) return b;
+		changed = true;
+		return { ...b, text };
+	});
+	if (!changed) return undefined;
+	(payload as { system: unknown }).system = next;
+	return payload;
+}
+
+/** H11: a cached block emptied by `parityPrompt` and `splitCwd` is invalid for the API; drop it, its marker moves to the block before. */
+export function dropEmptySystemBlocks(payload: unknown): unknown {
+	if (!payload || typeof payload !== "object" || !("system" in payload)) return undefined;
+	const system = (payload as { system: unknown }).system;
+	if (!Array.isArray(system) || !(system as Array<Block | null>).some((b) => b?.text?.trim() === "")) return undefined;
+	const next: Block[] = [];
+	for (const b of system as Array<Block | null>) {
+		if (!b) continue;
+		if (b.text?.trim() !== "") next.push(b);
+		else if (b.cache_control && next.length > 0) {
+			const prev = next[next.length - 1] as Block;
+			if (!prev.cache_control) next[next.length - 1] = { ...prev, cache_control: b.cache_control };
+		}
+	}
+	(payload as { system: unknown }).system = next;
+	return payload;
+}
+
 const SHELL_TOOLS = new Set(["bash", "powershell"]);
 type ToolDecl = { name?: unknown; input_schema?: { properties?: Record<string, unknown>; required?: unknown } };
 
@@ -268,7 +336,11 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		if (!ctx.hasUI && process.env.NYCODE_HEADLESS_BASH_BG === "1") {
 			changed = rewriteTimeoutDescription(event.payload) ?? changed;
 		}
-		return splitCwd(event.payload) ?? changed;
+		const parity =
+			process.env.NYCODE_HEADLESS_PARITY === "1" && isTopLevelHeadless(ctx.hasUI, process.env.NYCODE_SUBAGENT_DEPTH);
+		if (parity) changed = parityPrompt(event.payload) ?? changed;
+		const out = splitCwd(event.payload) ?? changed;
+		return parity ? (dropEmptySystemBlocks(event.payload) ?? out) : out;
 	});
 	nycode.on("tool_result", (event) => {
 		const text = rewriteResult(event.toolName, event.content);

@@ -229,3 +229,16 @@ effort = "settings.json"
 profile = "arm nycode with PONYTAIL_HEADLESS_MODE=off, NYCODE_HEADLESS_VERIFY=1 and NYCODE_HEADLESS_BASH_BG=1 (control: nycode-ptoff-verify)"
 stage_prefix = "bench-nycode"
 env = { PONYTAIL_HEADLESS_MODE = "off", NYCODE_HEADLESS_VERIFY = "1", NYCODE_HEADLESS_BASH_BG = "1" }
+
+# Goal 2026-12-11 H11 (docs/bench/goal-2026-12-11.md): prompt parity with Pi 1.8.0. In the top-level headless session the working
+# contract entry, the ponytail, headless and mcp_servers sections and two rules lines are dropped
+# (headless-lean NYCODE_HEADLESS_PARITY=1). Experiment branch only.
+
+[nycode-parity-bashbg]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with PONYTAIL_HEADLESS_MODE=off, NYCODE_HEADLESS_BASH_BG=1 and NYCODE_HEADLESS_PARITY=1: H11 prompt parity with Pi on top of H9 (control: nycode-bashbg)"
+stage_prefix = "bench-nycode"
+env = { PONYTAIL_HEADLESS_MODE = "off", NYCODE_HEADLESS_BASH_BG = "1", NYCODE_HEADLESS_PARITY = "1" }
