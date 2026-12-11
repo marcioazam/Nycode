@@ -153,3 +153,45 @@ describe("ambiguous identifiers", () => {
 		expect(compile(twoItemAnchors("$anchor"), reject).check(["s", 1])).toBe(true);
 	});
 });
+
+// A key of options.schemas identifies its document, unless the document has an $id of its own (§9.1.2).
+describe("ambiguous identifiers with options.schemas", () => {
+	const keyA = "https://example.com/a";
+	const keyB = "https://example.com/b";
+	const refs = { properties: { x: { $ref: keyA }, z: { $ref: keyB } } };
+
+	it("throw when a document with an $id takes the URI of another document's key", () => {
+		const schemas = { [keyA]: { type: "string" }, [keyB]: { $id: keyA, type: "number" } };
+		expect(() => compile(refs, { schemas })).toThrow(`Ambiguous identifier ${keyA}: two different schemas claim it`);
+	});
+
+	it("throw when the schema's own $id takes the URI of another document's key", () => {
+		const root = { $id: keyA, properties: { a: { $ref: keyA } } };
+		expect(() => compile(root, { schemas: { [keyA]: { type: "string" } } })).toThrow(`Ambiguous identifier ${keyA}`);
+	});
+
+	it("reject only the values at a reference to that URI with unresolvedRefs: reject", () => {
+		const root = { $id: keyA, properties: { a: { $ref: keyA } } };
+		const validator = compile(root, { ...reject, schemas: { [keyA]: { type: "string" } } });
+		expect(validator.check({})).toBe(true);
+		expect(validator.check({ a: "s" })).toBe(false);
+		expect(validator.errors({ a: "s" })).toEqual([
+			{ path: "/a", keyword: "$ref", message: `unresolved reference ${keyA}` },
+		]);
+	});
+
+	it("accept the same schema as a key and as an $id, an equal copy of it, or a document that names itself otherwise", () => {
+		const doc = { $id: keyA, properties: { a: { type: "string" } } };
+		for (const schemas of [{ [keyA]: doc }, { [keyA]: structuredClone(doc) }]) {
+			const validator = compile(doc, { schemas });
+			expect(validator.check({ a: "s" })).toBe(true);
+			expect(validator.check({ a: 1 })).toBe(false);
+		}
+		// The document under keyA names itself keyB, so it claims keyB and leaves keyA free.
+		const renamed = compile(refs, {
+			schemas: { [keyA]: { $id: keyB, type: "number" }, [keyB]: { $id: keyB, type: "number" } },
+		});
+		expect(renamed.check({ x: 1, z: 2 })).toBe(true);
+		expect(renamed.check({ x: "s" })).toBe(false);
+	});
+});

@@ -221,15 +221,15 @@ export function obj<const P extends Properties>(
 	options: Annotations<StaticObject<P>> & { readonly open?: boolean } = {},
 ): Schema<StaticObject<P>> {
 	const { open, ...annotations } = options;
-	const props: Record<string, Schema> = {};
 	const required: string[] = [];
-	for (const [name, property] of Object.entries(properties)) {
-		if (property instanceof Optional) props[name] = property.schema;
-		else {
-			props[name] = property;
+	// fromEntries defines own properties: `props[name] = ...` would turn a `__proto__` key into the prototype.
+	const props: Record<string, Schema> = Object.fromEntries(
+		Object.entries(properties).map(([name, property]) => {
+			if (property instanceof Optional) return [name, property.schema];
 			required.push(name);
-		}
-	}
+			return [name, property];
+		}),
+	);
 	return {
 		type: "object",
 		properties: props,

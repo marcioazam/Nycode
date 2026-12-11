@@ -21,6 +21,7 @@ import {
 	unevaluatedProperties,
 	withFreshAnnotations,
 } from "./annotations.ts";
+import { BaseCache } from "./base-cache.ts";
 import {
 	ALWAYS,
 	and,
@@ -71,6 +72,9 @@ import { documentOf, isSchemaObject, Resolver, resolveUri } from "./resolver.ts"
 /** Thrown when a compile without dynamic scope tracking meets a bookended `$dynamicRef`: compile again with it. */
 export const RESTART = Symbol("restart");
 
+const NO_STRING = /(?!)/;
+const EVERY_KEY = /(?:)/;
+
 /** One compile of a schema. Its caches and indexes are garbage once the root check is built. */
 export class Compiler {
 	readonly r: Resolver;
@@ -79,9 +83,11 @@ export class Compiler {
 	/** Whether checks track the dynamic scope (the schema has a bookended `$dynamicRef`). */
 	readonly dynamic: boolean;
 	private readonly schema: JsonSchema;
+	/** `unresolvedRefs: "reject"`: a regular expression that does not compile fails its own place only. */
+	private readonly reject: boolean;
 	private readonly scope: string[];
-	private readonly cache = new Map<object, Check>();
-	private readonly annotatingCache = new Map<object, AnnotatingCheck>();
+	private readonly cache = new BaseCache<Check>();
+	private readonly annotatingCache = new BaseCache<AnnotatingCheck>();
 
 	constructor(schema: JsonSchema, options: CompileOptions, dynamic: boolean) {
 		this.schema = schema;
@@ -89,7 +95,35 @@ export class Compiler {
 		this.draft = this.r.draft;
 		this.formats = options.formats;
 		this.dynamic = dynamic;
+		this.reject = options.unresolvedRefs === "reject";
 		this.scope = [];
+	}
+
+	/** The regular expression of a `pattern`. One that does not compile throws, or with `reject` matches no string. */
+	regex(source: string): RegExp {
+		if (!this.reject) return sharedRegex(source);
+		try {
+			return sharedRegex(source);
+		} catch {
+			return NO_STRING;
+		}
+	}
+
+	/**
+	 * The `[regular expression, schema]` pairs of a `patternProperties` value. An entry whose expression does not
+	 * compile throws, or with `reject` applies `false` to every property: the object fails, as no property can be told
+	 * apart from the ones it would have named.
+	 */
+	patternEntries(patternProperties: unknown): (readonly [RegExp, unknown])[] {
+		if (!isSchemaObject(patternProperties)) return [];
+		return Object.entries(patternProperties).map(([source, schema]) => {
+			if (!this.reject) return [sharedRegex(source), schema] as const;
+			try {
+				return [sharedRegex(source), schema] as const;
+			} catch {
+				return [EVERY_KEY, false] as const;
+			}
+		});
 	}
 
 	/** The check of the root schema. */
@@ -97,21 +131,22 @@ export class Compiler {
 		return this.check(this.schema, this.r.rootBase);
 	}
 
-	/** The check of a schema (cached by schema object; a recursive reference goes through an indirection). */
+	/** The check of a schema (cached by schema object and base; a recursive reference goes through an indirection). */
 	check(node: unknown, base: string): Check {
 		if (node === true) return ALWAYS;
 		if (node === false) return NEVER;
 		if (!isSchemaObject(node))
 			throw new Error(`A schema must be an object or a boolean, got ${JSON.stringify(node)}`);
-		const cached = this.cache.get(node);
-		if (cached !== undefined) return cached;
 		const bare = this.bareType(node);
 		if (bare !== undefined) return bare;
+		const own = this.r.baseFor(node, base);
+		const cached = this.cache.get(node, own);
+		if (cached !== undefined) return cached;
 		const slot: { check: Check | undefined } = { check: undefined };
-		this.cache.set(node, indirect(slot));
-		const check = this.build(node, this.r.baseFor(node, base));
+		this.cache.set(node, own, indirect(slot));
+		const check = this.build(node, own);
 		slot.check = check;
-		this.cache.set(node, check);
+		this.cache.set(node, own, check);
 		return check;
 	}
 
@@ -276,7 +311,7 @@ export class Compiler {
 	private stringGroup(node: SchemaObject, strict: boolean): Check | undefined {
 		const min = number(node.minLength) ?? 0;
 		const max = number(node.maxLength) ?? Number.POSITIVE_INFINITY;
-		const re = typeof node.pattern === "string" ? sharedRegex(node.pattern) : undefined;
+		const re = typeof node.pattern === "string" ? this.regex(node.pattern) : undefined;
 		const format =
 			this.formats !== undefined && typeof node.format === "string" && Object.hasOwn(this.formats, node.format)
 				? this.formats[node.format]
@@ -349,7 +384,7 @@ export class Compiler {
 			entries.push(k, leaf === undefined ? check : leaf[1], flags);
 		}
 		const extraRequired = required.filter((k) => !Object.hasOwn(properties, k));
-		const pats = patternKeys.map((p) => [sharedRegex(p), this.check(patterns[p], base)] as const);
+		const pats = this.patternEntries(patterns).map(([re, s]) => [re, this.check(s, base)] as const);
 		const extra = additional === undefined || additional === true ? undefined : this.check(additional, base);
 		if (pats.length === 0 && extraRequired.length === 0 && (extra === undefined || additional === false)) {
 			const requiredCount = keys.filter((k) => required.includes(k)).length;
@@ -403,13 +438,14 @@ export class Compiler {
 		if (node === false) return ANNOTATING_FALSE;
 		if (!isSchemaObject(node))
 			throw new Error(`A schema must be an object or a boolean, got ${JSON.stringify(node)}`);
-		const cached = this.annotatingCache.get(node);
+		const own = this.r.baseFor(node, base);
+		const cached = this.annotatingCache.get(node, own);
 		if (cached !== undefined) return cached;
 		const slot: { check: AnnotatingCheck | undefined } = { check: undefined };
-		this.annotatingCache.set(node, indirectAnnotating(slot));
-		const check = this.buildAnnotating(node, this.r.baseFor(node, base));
+		this.annotatingCache.set(node, own, indirectAnnotating(slot));
+		const check = this.buildAnnotating(node, own);
 		slot.check = check;
-		this.annotatingCache.set(node, check);
+		this.annotatingCache.set(node, own, check);
 		return check;
 	}
 
@@ -438,7 +474,7 @@ export class Compiler {
 			node.additionalProperties !== undefined
 		) {
 			const props = entries(node.properties).map(([k, s]) => [k, this.check(s, base)] as const);
-			const pats = entries(node.patternProperties).map(([p, s]) => [sharedRegex(p), this.check(s, base)] as const);
+			const pats = this.patternEntries(node.patternProperties).map(([re, s]) => [re, this.check(s, base)] as const);
 			const extra =
 				node.additionalProperties === undefined ? undefined : this.check(node.additionalProperties, base);
 			parts.push(annotateObject(props, pats, extra));
