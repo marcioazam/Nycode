@@ -61,6 +61,8 @@ function handle(message) {
 						textDocumentSync: 1,
 						hoverProvider: true,
 						definitionProvider: true,
+						implementationProvider: true,
+						typeDefinitionProvider: true,
 						referencesProvider: true,
 						documentSymbolProvider: true,
 						renameProvider: true,
@@ -84,6 +86,13 @@ function handle(message) {
 			return;
 		case "textDocument/definition":
 			send({ id, result: [{ uri: sibling(params.textDocument.uri, "target.e2e"), range: range(4, 2, 9) }] });
+			return;
+		case "textDocument/implementation":
+			send({ id, result: [{ uri: sibling(params.textDocument.uri, "impl.e2e"), range: range(2, 4, 8) }] });
+			return;
+		// A single Location, not an array: the other shape the protocol allows.
+		case "textDocument/typeDefinition":
+			send({ id, result: { uri: sibling(params.textDocument.uri, "types.e2e"), range: range(7, 0, 5) } });
 			return;
 		case "textDocument/references": {
 			const uri = params.textDocument.uri;

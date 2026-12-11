@@ -102,6 +102,8 @@ describe("lsp navigation and refactoring tools", () => {
 		"lsp_rename",
 		"lsp_code_action",
 		"lsp_call_hierarchy",
+		"lsp_implementation",
+		"lsp_type_definition",
 	].join(",");
 	const SOURCE = "targetFn(1)\ncallerFn(targetFn)\n";
 
@@ -207,6 +209,15 @@ describe("lsp navigation and refactoring tools", () => {
 			"No matching LSP server for notes.txt",
 			"No matching LSP server for notes.txt",
 		]);
+	});
+
+	test("I3-14 lsp_implementation and lsp_type_definition answer relpath:line:col; a file no server matches says so", async () => {
+		const { results } = await call([
+			toolCall("lsp_implementation", { path: "doc.e2e", line: 0, character: 2 }),
+			toolCall("lsp_type_definition", { path: "doc.e2e", line: 0, character: 2 }),
+			toolCall("lsp_type_definition", { path: "notes.txt", line: 0, character: 0 }),
+		]);
+		expect(results).toEqual(["impl.e2e:3:5", "types.e2e:8:1", "No matching LSP server for notes.txt"]);
 	});
 });
 
