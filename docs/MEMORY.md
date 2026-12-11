@@ -564,3 +564,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   unidade fixava o texto cru e foi corrigido para o contrato do `docs/extensions.md` (o irmão
   `claude-compat/commands/skills/prompts.ts` já passava a opção). Evidência: `test/extensions/ponytail/index.test.ts`
   (BUG-AA) e `test/e2e/commands/extension.e2e.test.ts` (K1-9).
+- 2026-12-11 login (TUI): o Esc do `LoginDialogComponent` aborta o `signal` do diálogo antes de rejeitar o prompt com
+  "Login cancelled", e a fila de credenciais do `model-runtime` (`operationSignal`) rejeita primeiro com o AbortError
+  do signal ("This operation was aborted"). Comparar só a mensagem não basta: o cancelamento se reconhece por
+  `dialog.signal.aborted`, como o `cli/auth/auth-login.ts` já fazia. Evidência:
+  `test/modes/interactive/mode-actions/auth-prompt.test.ts` (BUG-AB) e `test/e2e/commands/builtin.e2e.test.ts` (K2-4).
