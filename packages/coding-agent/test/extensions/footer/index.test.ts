@@ -81,6 +81,15 @@ describe("footer extension", () => {
 		expect(footer.render(80)).toEqual(["first one · last"]);
 	});
 
+	it("keeps the colors of a status and drops its other terminal sequences", () => {
+		const status = "a\x1b]52;c;ZXZpbA==\x07\x1b[31mred\x1b[0m\x1b[2J\x1b[1;1Hb\x07 c";
+		const { footer } = mount(new Map([["x", status]]));
+		const line = footer.render(80)[0] ?? "";
+		expect(line).toContain("\x1b[31mred\x1b[0m");
+		expect(line).not.toMatch(/\x1b\](?:52)|\x1b\[2J|\x1b\[1;1H|\x07/);
+		expect(line.replace(/\x1b\[[0-9;]*m/g, "")).toBe("aredb c");
+	});
+
 	it("hides nycode-status, ponytail and the keys the HUD absorbed", () => {
 		const statuses = new Map([
 			["nycode-status", "turn 3 $0.10"],

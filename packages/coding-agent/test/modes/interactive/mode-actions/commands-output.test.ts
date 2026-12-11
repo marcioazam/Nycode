@@ -101,4 +101,37 @@ describe("slash command output", () => {
 		expect(output).not.toContain("]52");
 		expect(output).toContain("Session name: planB");
 	});
+
+	it("/session shows the session file path without terminal escape sequences, keeping the path itself", () => {
+		const mode = {
+			ui: { requestRender: vi.fn() },
+			session: {
+				getSessionStats: () => ({
+					sessionFile: "/home/u/.nycode/sessions/--proj\u001b]52;c;ZXZpbA==\u0007x--/s.jsonl",
+					sessionId: "id-1",
+					totalMessages: 0,
+					userMessages: 0,
+					assistantMessages: 0,
+					toolCalls: 0,
+					toolResults: 0,
+					tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+					cost: 0,
+				}),
+				modelRuntime: undefined,
+				cacheWarmingStatus: undefined,
+				model: undefined,
+			},
+			sessionManager: { getSessionName: () => undefined, getEntries: () => [] },
+			settingsManager: { getCacheWarmingMode: () => "off" },
+			chatContainer: new Container(),
+		};
+
+		commandMethods.handleSessionCommand.call(mode as unknown as InteractiveMode);
+
+		// Red without the sanitizer: the OSC 52 clipboard write reaches the rendered row.
+		const output = mode.chatContainer.render(200).join("\n");
+		expect(output).not.toContain("]52");
+		expect(output).toContain("/home/u/.nycode/sessions/--proj");
+		expect(output).toContain("x--/s.jsonl");
+	});
 });

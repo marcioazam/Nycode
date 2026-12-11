@@ -61,6 +61,9 @@ async function retractUnansweredPrompt(mode: InteractiveMode): Promise<void> {
 	}
 }
 
+/** True between Ctrl+Z and SIGCONT: the process is stopped, and a SIGINT then must not start a shutdown. */
+let jobControlSuspended = false;
+
 /** Ctrl+C/D/Z, shutdown and signals, follow-ups, toggles, notifications and message queues. */
 export const lifecycleMethods = {
 	// =========================================================================
@@ -92,7 +95,7 @@ export const lifecycleMethods = {
 		setTimeout(() => this.forceExitStuckShutdown(0), PROCESS_SHUTDOWN_TIMEOUT_MS).unref();
 
 		if (options?.fromSignal) {
-			// Signal-triggered shutdown (SIGTERM/SIGHUP, SIGBREAK on Windows). Emit extension cleanup
+			// Signal-triggered shutdown (SIGINT/SIGTERM/SIGHUP, SIGBREAK on Windows). Emit extension cleanup
 			// (session_shutdown) BEFORE touching the terminal. Extension teardown
 			// such as removing sockets does not write to the tty, so it must not be
 			// skipped if a later terminal-restore write fails on a dead or stalled
@@ -232,7 +235,9 @@ export const lifecycleMethods = {
 	registerSignalHandlers(this: InteractiveMode): void {
 		this.unregisterSignalHandlers();
 
-		const signals: NodeJS.Signals[] = ["SIGTERM", "SIGHUP"];
+		// SIGINT: Ctrl+C inside the TUI is a key (raw mode), so only an external signal (`kill -INT`, a signal to the
+		// process group) lands here; without a listener it ends the process with the terminal still in TUI mode.
+		const signals: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
 		// Without a listener, a console Ctrl+Break ends the process without running any JavaScript,
 		// leaving the alternate screen, mouse reporting and keyboard modes on (#12133). Raw mode does
 		// not block it, and a console child calling GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT) on a
@@ -241,8 +246,10 @@ export const lifecycleMethods = {
 		let signalCount = 0;
 
 		for (const signal of signals) {
-			const exitCode = signal === "SIGHUP" ? 129 : 143;
+			const exitCode = signal === "SIGINT" ? 130 : signal === "SIGHUP" ? 129 : 143;
 			const handler = () => {
+				// handleCtrlZ ignores SIGINT while the process is suspended.
+				if (signal === "SIGINT" && jobControlSuspended) return;
 				signalCount += 1;
 				// SIGHUP no longer hard-exits on the first signal: graceful shutdown emits
 				// session_shutdown first, then attempts terminal restore. A genuinely dead terminal
@@ -302,10 +309,12 @@ export const lifecycleMethods = {
 		// kill the backgrounded process. The handler is removed on resume.
 		const ignoreSigint = () => {};
 		process.on("SIGINT", ignoreSigint);
+		jobControlSuspended = true;
 
 		// Set up handler to restore TUI when resumed
 		process.once("SIGCONT", () => {
 			clearInterval(suspendKeepAlive);
+			jobControlSuspended = false;
 			process.removeListener("SIGINT", ignoreSigint);
 			this.ui.start();
 			this.programResume?.reportAgain();
@@ -320,6 +329,7 @@ export const lifecycleMethods = {
 			process.kill(0, "SIGTSTP");
 		} catch (error) {
 			clearInterval(suspendKeepAlive);
+			jobControlSuspended = false;
 			process.removeListener("SIGINT", ignoreSigint);
 			throw error;
 		}
@@ -594,11 +604,11 @@ export const lifecycleMethods = {
 		if (steeringMessages.length > 0 || followUpMessages.length > 0) {
 			this.pendingMessagesContainer.addChild(new Spacer(1));
 			for (const message of steeringMessages) {
-				const text = theme.fg("dim", `Steering: ${message}`);
+				const text = theme.fg("dim", `Steering: ${sanitizeDisplayLines(message)}`);
 				this.pendingMessagesContainer.addChild(new TruncatedText(text, 1, 0));
 			}
 			for (const message of followUpMessages) {
-				const text = theme.fg("dim", `Follow-up: ${message}`);
+				const text = theme.fg("dim", `Follow-up: ${sanitizeDisplayLines(message)}`);
 				this.pendingMessagesContainer.addChild(new TruncatedText(text, 1, 0));
 			}
 			const dequeueHint = this.getAppKeyDisplay("app.message.dequeue");

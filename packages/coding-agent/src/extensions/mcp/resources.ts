@@ -16,6 +16,7 @@ import {
 	type ListResourcesResult,
 	type ListResourceTemplatesResult,
 	limitMcpContent,
+	type McpOutputSaver,
 	type McpRequestOptions,
 	type ReadResourceResult,
 	type Resource,
@@ -32,7 +33,8 @@ import {
 import { neutralizeSystemReminderTags } from "../../text/sanitize-invisible.ts";
 import { errorMessage } from "../_shared/util/values.ts";
 import type { McpExposure } from "./config.ts";
-import { type McpToolDetails, saveToTempFile, toToolExposure } from "./tools.ts";
+import { diskSafeText } from "./log.ts";
+import { type McpToolDetails, redactJsonValue, saveToTempFile, toToolExposure } from "./tools.ts";
 
 export { LIST_MCP_RESOURCE_TEMPLATES_TOOL, LIST_MCP_RESOURCES_TOOL, READ_MCP_RESOURCE_TOOL };
 
@@ -175,6 +177,15 @@ function stringArgument(params: unknown, key: string): string | undefined {
 	return value || undefined;
 }
 
+// A spill stays on disk for days: its text is stored without escapes or credential shapes (as `convertMcpResult` does).
+const saveOutput: McpOutputSaver = (data, extension) =>
+	saveToTempFile(typeof data === "string" ? diskSafeText(data) : data, extension);
+
+/** The copy of a payload that scripts read: its text is neutralized like the text the model reads. */
+function scriptPayload(payload: unknown): JsonValue {
+	return redactJsonValue(payload as JsonValue, neutralizeSystemReminderTags);
+}
+
 async function jsonResult(
 	tool: string,
 	server: string | undefined,
@@ -182,12 +193,12 @@ async function jsonResult(
 ): Promise<{ content: (TextContent | ImageContent)[]; details: McpToolDetails; structuredContent: JsonValue }> {
 	const { content, fullOutputPath } = await limitMcpContent(
 		[{ type: "text", text: neutralizeSystemReminderTags(JSON.stringify(payload)) }],
-		saveToTempFile,
+		saveOutput,
 	);
 	return {
 		content,
 		details: { server: server ?? "", tool, ...(fullOutputPath ? { fullOutputPath } : {}) },
-		structuredContent: payload as unknown as JsonValue,
+		structuredContent: scriptPayload(payload),
 	};
 }
 
@@ -341,13 +352,13 @@ export function createMcpResourceToolDefinitions(options: {
 				...(result.contents.length > 1 ? [{ type: "text" as const, text: `${contents.uri}:` }] : []),
 				{ type: "resource" as const, resource: contents },
 			]);
-			const converted = await toMcpModelContent(server.name, { content: blocks }, { saveOutput: saveToTempFile });
+			const converted = await toMcpModelContent(server.name, { content: blocks }, { saveOutput });
 			for (const [i, block] of converted.entries()) {
 				if (block.type === "text") converted[i] = { ...block, text: neutralizeSystemReminderTags(block.text) };
 			}
 			const { content, fullOutputPath } = await limitMcpContent(
 				converted.length > 0 ? converted : [{ type: "text", text: `Resource ${uri} is empty.` }],
-				saveToTempFile,
+				saveOutput,
 			);
 			const contents = result.contents.map(({ _meta: _ignored, ...rest }) => rest);
 			return {
@@ -357,7 +368,7 @@ export function createMcpResourceToolDefinitions(options: {
 					tool: READ_MCP_RESOURCE_TOOL,
 					...(fullOutputPath ? { fullOutputPath } : {}),
 				},
-				structuredContent: { server: server.name, uri, contents } as unknown as JsonValue,
+				structuredContent: scriptPayload({ server: server.name, uri, contents }),
 			};
 		},
 	};

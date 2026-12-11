@@ -406,6 +406,42 @@ describe("ensureTool", () => {
 		);
 	});
 
+	// L4-01 (CWE-88): `powershell -Command <script> <archive> <dest>` joins the arguments and parses them as code again.
+	it("hands the zip paths to PowerShell through the environment, never as command text", async () => {
+		delete process.env.NYCODE_OFFLINE;
+		vi.mocked(platform).mockReturnValue("win32");
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: string | URL) =>
+				String(input).endsWith("/releases/latest")
+					? redirectResponse("https://github.com/sharkdp/fd/releases/tag/v10.4.2")
+					: new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 }),
+			),
+		);
+		const pinned = PINNED_TOOL_SHA256.fd.targets["x86_64-pc-windows-msvc.zip"];
+		vi.mocked(createHash).mockImplementation(() => ({ update: () => ({ digest: () => pinned }) }) as unknown as Hash);
+		const calls: Array<{ command: string; args: readonly string[]; env?: NodeJS.ProcessEnv }> = [];
+		vi.mocked(spawnSync).mockImplementation(((
+			command: string,
+			args: readonly string[],
+			options?: { env?: NodeJS.ProcessEnv },
+		) => {
+			calls.push({ command, args, ...(options?.env ? { env: options.env } : {}) });
+			return { error: new Error("not found") };
+		}) as never);
+
+		await ensureTool("fd");
+
+		const tar = calls.find((call) => call.command.endsWith("tar.exe"));
+		const powershell = calls.find((call) => call.command === "powershell.exe");
+		if (!tar || !powershell) throw new Error("expected tar.exe and powershell.exe to run");
+		const [, archivePath, , extractDir] = tar.args;
+		if (archivePath === undefined || extractDir === undefined) throw new Error("unexpected tar arguments");
+		expect(powershell.args.some((arg) => arg.includes(archivePath) || arg.includes(extractDir))).toBe(false);
+		expect(powershell.args.at(-1)).toContain("$env:");
+		expect(Object.values(powershell.env ?? {})).toEqual(expect.arrayContaining([archivePath, extractDir]));
+	});
+
 	it("stops a download that exceeds the size limit and leaves no partial archive", async () => {
 		delete process.env.NYCODE_OFFLINE;
 		const chunk = new Uint8Array(8 * 1024 * 1024);

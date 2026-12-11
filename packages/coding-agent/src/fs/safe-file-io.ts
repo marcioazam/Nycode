@@ -16,6 +16,17 @@ import { getAgentDir, isBunBinary } from "../config.ts";
 export const FIFO_READ_TIMEOUT_MS = 20_000;
 
 const DEFAULT_FIFO_MAX_BYTES = 10 * 1024 * 1024;
+
+/** Largest file a tool loads whole into memory (64 MiB: owner question Q2 option A, as `MAX_ARCHIVE_BYTES`). */
+export const MAX_WHOLE_FILE_BYTES = 64 * 1024 * 1024;
+
+/** Refuse a file larger than `MAX_WHOLE_FILE_BYTES`, naming `label`, its size and the cap; call it with a `stat` size. */
+export function assertWholeFileFits(label: string, size: number): void {
+	if (size > MAX_WHOLE_FILE_BYTES)
+		throw new Error(
+			`${label} is ${size} bytes, over the ${MAX_WHOLE_FILE_BYTES / (1024 * 1024)} MiB limit for loading a whole file into memory. Use grep, or bash (head, sed, split) to work on part of it.`,
+		);
+}
 const WINDOWS_DEVICE_NAME_RE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i;
 const SENSITIVE_PROC_READ_RE =
 	/^\/proc\/(?:kcore|kmsg|[^/]+\/(?:environ|mem|pagemap|fd(?:\/.*)?|task\/[^/]+\/(?:environ|mem|pagemap|fd(?:\/.*)?)))$/;

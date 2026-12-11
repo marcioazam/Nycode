@@ -38,13 +38,28 @@ function writeEntriesToFd(fd: number, entries: readonly FileEntry[]): WrittenEnt
 	return { locations, size: offset };
 }
 
-/** Create a new session file holding `entries`; fails if the file exists (`wx`). */
+/**
+ * Create a new session file holding `entries`; fails if the file exists (`wx`). A write that fails (ENOSPC) removes the
+ * partial file this call created, or every retry would fail with EEXIST and the session would never persist.
+ */
 export function createEntriesFile(path: string, entries: readonly FileEntry[]): WrittenEntries {
 	const fd = openSync(path, "wx", SESSION_FILE_MODE);
 	try {
-		return writeEntriesToFd(fd, entries);
-	} finally {
+		const written = writeEntriesToFd(fd, entries);
 		closeSync(fd);
+		return written;
+	} catch (err) {
+		try {
+			closeSync(fd);
+		} catch {
+			// The write error is the one to report
+		}
+		try {
+			rmSync(path, { force: true });
+		} catch {
+			// Best-effort cleanup of the file created above
+		}
+		throw err;
 	}
 }
 

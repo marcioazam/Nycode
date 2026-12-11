@@ -41,6 +41,7 @@ import {
 	maxSearchesPerSession,
 	resolveSearchProvider,
 	type SearchResult,
+	trustedSearchSettings,
 	type WebSearchSettings,
 } from "./search-providers.ts";
 
@@ -73,9 +74,13 @@ interface WebSettings {
 	search?: WebSearchSettings;
 }
 
-function readWebSettings(nycode: ExtensionAPI): WebSettings | undefined {
+export function readWebSettings(nycode: ExtensionAPI): WebSettings | undefined {
 	try {
-		return (nycode.getSettings?.() as { web?: WebSettings } | undefined)?.web;
+		const web = (nycode.getSettings?.() as { web?: WebSettings } | undefined)?.web;
+		// `search.endpoint` and `search.apiKeyEnv` come from managed and global settings only, never from the project.
+		const search = trustedSearchSettings(web?.search);
+		const { search: _merged, ...rest } = web ?? {};
+		return web || search ? { ...rest, ...(search ? { search } : {}) } : undefined;
 	} catch {
 		return undefined;
 	}

@@ -330,6 +330,44 @@ describe("monitor tool", () => {
 		expect(messages.join("\n")).not.toContain("</system-reminder>");
 	});
 
+	it("releases its run slot and deadline timer when spawn throws, and reports the error", async () => {
+		const handlers = new Map<string, (e: unknown, c: unknown) => void>();
+		let tool: { execute: (...a: unknown[]) => Promise<unknown> } | undefined;
+		const api = {
+			on: (n: string, h: (e: unknown, c: unknown) => void) => handlers.set(n, h),
+			registerTool: (t: typeof tool) => (tool = t),
+			getActiveTools: () => ["bash", "monitor"],
+			setActiveTools: () => {},
+			getSettings: () => ({}),
+			sendMessage: () => {},
+		};
+		monitorExtension(api as unknown as ExtensionAPI);
+		handlers.get("session_start")?.({}, { sessionManager: { getBranch: () => [] } });
+		const run = tool as NonNullable<typeof tool>;
+		const live = () => sharedRegistry().liveShells().length;
+		const before = live();
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		try {
+			// A NUL byte in cwd makes child_process.spawn throw synchronously (ERR_INVALID_ARG_VALUE).
+			await expect(
+				run.execute("i", { description: "bad", command: "echo hi" }, undefined, undefined, {
+					hasUI: true,
+					cwd: `${dir}\0x`,
+				}),
+			).rejects.toThrow(/cwd/);
+
+			// Red without the cleanup: the run stays "running" (it fills the 8-run limit) and the 5-minute timer stays armed.
+			expect(live()).toBe(before);
+			expect(vi.getTimerCount()).toBe(0);
+		} finally {
+			vi.useRealTimers();
+		}
+		const failed = sharedRegistry()
+			.snapshot()
+			.find((r) => r.name === "monitor: bad");
+		expect(failed).toMatchObject({ state: "failed", exitCode: 127 });
+	});
+
 	it("uses getShellConfig(shellPath) from settings and getShellEnv() with getBinDir() on PATH", async () => {
 		const customShell = join(dir, "custom-monitor-shell.sh");
 		writeFileSync(customShell, '#!/bin/sh\nprintf "MON_SHELL:%s:%s\\n" "$*" "$PATH"\n');

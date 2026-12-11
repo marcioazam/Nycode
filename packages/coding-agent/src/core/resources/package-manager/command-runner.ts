@@ -2,6 +2,7 @@ import type { ChildProcess, SpawnOptions, SpawnOptionsWithStdioTuple, StdioNull,
 import { readFileSync, renameSync } from "node:fs";
 import type { Readable } from "node:stream";
 import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../../git/hardened-git.ts";
+import { ByteTail, STDERR_TAIL_BYTES } from "../../../process/byte-tail.ts";
 import { spawnProcess, waitForChildProcess } from "../../../process/child-process.ts";
 import { isStdoutTakenOver } from "../../lifecycle/output-guard.ts";
 import type { PackageCommandOutput, PackageManagerState } from "./types.ts";
@@ -9,6 +10,12 @@ import type { PackageCommandOutput, PackageManagerState } from "./types.ts";
 export const NETWORK_TIMEOUT_MS = 10000;
 export const UPDATE_CHECK_CONCURRENCY = 4;
 export const GIT_UPDATE_CONCURRENCY = 4;
+
+/** Grace between the SIGTERM at a timeout and the SIGKILL for a child that ignores it (as `lsp/process.ts` `terminateChild`). */
+const KILL_GRACE_MS = 2_000;
+
+/** Most stdout `runCommandCapture` holds (64 MiB, the cap decided for whole-content reads, Q2 option A). */
+export const MAX_CAPTURED_STDOUT_BYTES = 64 * 1024 * 1024;
 
 /** End of a captured command's output kept for its error message. */
 const CAPTURED_OUTPUT_TAIL_CHARS = 8000;
@@ -137,7 +144,7 @@ function spawnCommand(command: string, args: string[], options?: { cwd?: string 
 interface CapturedChildProcess {
 	stdout: Readable;
 	stderr: Readable;
-	kill(): boolean;
+	kill(signal?: NodeJS.Signals): boolean;
 	once(event: "error", listener: (error: Error) => void): unknown;
 	once(event: "close", listener: (code: number | null, signal: NodeJS.Signals | null) => void): unknown;
 }
@@ -165,28 +172,55 @@ export function runCommandCapture(
 	return new Promise((resolvePromise, reject) => {
 		const child = commandOps.spawnCaptureCommand(command, args, options);
 		let stdout = "";
-		let stderr = "";
+		let stdoutBytes = 0;
+		let tooLarge = false;
+		const stderr = new ByteTail(STDERR_TAIL_BYTES);
 		let timedOut = false;
+		let killTimer: NodeJS.Timeout | undefined;
+		// SIGTERM now, SIGKILL after the grace for a child that ignores it; cleared on close.
+		const terminate = () => {
+			child.kill();
+			killTimer ??= setTimeout(() => child.kill("SIGKILL"), KILL_GRACE_MS);
+			killTimer.unref();
+		};
 		const timeout =
 			typeof options?.timeoutMs === "number"
 				? setTimeout(() => {
 						timedOut = true;
-						child.kill();
+						terminate();
 					}, options.timeoutMs)
 				: undefined;
 
 		child.stdout.on("data", (data: Buffer | string) => {
+			if (tooLarge) return;
+			stdoutBytes += Buffer.byteLength(data);
+			if (stdoutBytes > MAX_CAPTURED_STDOUT_BYTES) {
+				tooLarge = true;
+				stdout = "";
+				terminate();
+				return;
+			}
 			stdout += data.toString();
 		});
 		child.stderr.on("data", (data: Buffer | string) => {
-			stderr += data.toString();
+			stderr.push(data);
 		});
 		child.once("error", (error) => {
 			if (timeout) clearTimeout(timeout);
+			clearTimeout(killTimer);
 			reject(error);
 		});
 		child.once("close", (code, signal) => {
 			if (timeout) clearTimeout(timeout);
+			clearTimeout(killTimer);
+			if (tooLarge) {
+				reject(
+					new Error(
+						`${command} ${args.join(" ")} wrote more than ${MAX_CAPTURED_STDOUT_BYTES / (1024 * 1024)} MiB of output; stopped`,
+					),
+				);
+				return;
+			}
 			if (timedOut) {
 				reject(new Error(`${command} ${args.join(" ")} timed out after ${options?.timeoutMs}ms`));
 				return;
@@ -196,7 +230,7 @@ export function runCommandCapture(
 				return;
 			}
 			const exitStatus = code === null ? `signal ${signal ?? "unknown"}` : `code ${code}`;
-			reject(new Error(`${command} ${args.join(" ")} failed with ${exitStatus}: ${stderr || stdout}`));
+			reject(new Error(`${command} ${args.join(" ")} failed with ${exitStatus}: ${stderr.toString() || stdout}`));
 		});
 	});
 }

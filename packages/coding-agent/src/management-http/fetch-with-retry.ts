@@ -2,6 +2,33 @@ type FetchInput = Parameters<typeof fetch>[0];
 
 const RETRYABLE_STATUS_CODES = new Set([408, 425, 429, 500, 502, 503, 504]);
 
+/** Longest `Retry-After` the helper waits for; a server that asks for more gets its response back, not a retry. */
+const MAX_RETRY_AFTER_MS = 10_000;
+
+/** `Retry-After` as milliseconds from now: delta-seconds or an HTTP-date (RFC 9110 section 10.2.3); undefined if absent or invalid. */
+function retryAfterMs(header: string | null, now: number): number | undefined {
+	const value = header?.trim();
+	if (!value) return undefined;
+	if (/^\d+$/.test(value)) return Number(value) * 1000;
+	const date = Date.parse(value);
+	return Number.isNaN(date) ? undefined : Math.max(0, date - now);
+}
+
+/** Resolves after `ms`, or at once when `signal` aborts (the caller's `throwIfAborted` then reports it). */
+function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
+	return new Promise((resolve) => {
+		const timer = setTimeout(resolve, ms);
+		signal?.addEventListener(
+			"abort",
+			() => {
+				clearTimeout(timer);
+				resolve();
+			},
+			{ once: true },
+		);
+	});
+}
+
 export interface FetchRetryOptions {
 	/** Number of additional attempts after the initial request. Defaults to two. */
 	maxRetries?: number;
@@ -14,7 +41,7 @@ export interface FetchRetryOptions {
 }
 
 /**
- * Fetch a management HTTP resource with a bounded immediate retry.
+ * Fetch a management HTTP resource with a bounded retry: immediate, or after the `Retry-After` the server sent.
  *
  * This is intentionally a transport-level helper for idempotent management
  * requests (version checks, catalogs, and downloads). It must not be used for
@@ -53,11 +80,19 @@ export async function fetchWithRetry(
 			const response = await fetch(input, signal ? { ...init, signal } : init);
 			const shouldRetry = retryOnStatus && RETRYABLE_STATUS_CODES.has(response.status) && attempt < maxRetries;
 			if (!shouldRetry) return response;
+			const waitMs = retryAfterMs(response.headers.get("retry-after"), Date.now());
+			if (waitMs !== undefined && waitMs > MAX_RETRY_AFTER_MS) return response;
 			try {
 				await response.body?.cancel();
 			} catch {
 				// The response is being discarded before a retry. There is nothing useful to
 				// do if cancelling its body also fails.
+			}
+			if (waitMs !== undefined && waitMs > 0) {
+				const waitSignals = [parentSignal, timeoutSignal].filter(
+					(candidate): candidate is AbortSignal => candidate !== undefined,
+				);
+				await pause(waitMs, waitSignals.length > 1 ? AbortSignal.any(waitSignals) : waitSignals[0]);
 			}
 		} catch (error) {
 			const attemptTimedOut =

@@ -278,7 +278,8 @@ export async function createSessionManager(
 		}
 		if (resolved.prRef?.branch) {
 			try {
-				execFileSync("git", ["checkout", resolved.prRef.branch], { cwd, stdio: "inherit" });
+				// The branch name comes from the PR's author: `--end-of-options` keeps one like `--orphan=x` a ref (CWE-88).
+				execFileSync("git", ["checkout", "--end-of-options", resolved.prRef.branch], { cwd, stdio: "inherit" });
 			} catch {
 				if (resolved.prRef.number !== undefined) {
 					try {

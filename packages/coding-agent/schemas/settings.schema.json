@@ -1556,10 +1556,6 @@
       "type": "boolean",
       "description": "When set in managed settings, allow only built-in, managed, and declarative components (strips third-party executable extensions)."
     },
-    "forceHotReloadPrompt": {
-      "type": "boolean",
-      "description": "When set in managed settings, require interactive confirmation before hot-reloading modified extensions."
-    },
     "strictKnownMarketplaces": {
       "type": "array",
       "items": {},
@@ -1579,13 +1575,9 @@
         {
           "type": "string",
           "const": "in-process"
-        },
-        {
-          "type": "string",
-          "const": "auto"
         }
       ],
-      "description": "Execution isolation mode for third-party extensions (\"worker\", \"in-process\", or \"auto\")."
+      "description": "Execution isolation mode for third-party extensions (\"worker\" or \"in-process\")."
     },
     "harness": {
       "type": "object",

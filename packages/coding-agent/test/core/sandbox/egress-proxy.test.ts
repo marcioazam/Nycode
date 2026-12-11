@@ -120,6 +120,27 @@ describe("EgressProxy request and tunnel lifecycle", () => {
 		expect(rejections).toEqual([]);
 	});
 
+	// L1-05: the client dropped while the upstream had not answered yet; the upstream request stayed open.
+	it("cuts the upstream request when the client drops before the upstream answers", async () => {
+		const upstreamClosed = Promise.withResolvers<void>();
+		const upstream = http.createServer((req) => {
+			// Never answers: only the proxy closing its connection can end this request.
+			req.socket.once("close", () => upstreamClosed.resolve());
+		});
+		const upstreamPort = await listen(upstream);
+		const { httpPort } = await startProxy();
+
+		const client = net.connect(httpPort, "127.0.0.1");
+		await new Promise((resolve) => client.once("connect", resolve));
+		client.write(
+			`GET http://${UPSTREAM_HOST}:${upstreamPort}/slow HTTP/1.1\r\nHost: ${UPSTREAM_HOST}:${upstreamPort}\r\n\r\n`,
+		);
+		await timeout(100, undefined);
+		client.destroy();
+
+		expect(await Promise.race([upstreamClosed.promise.then(() => "closed"), timeout(2_000, "open")])).toBe("closed");
+	});
+
 	// U01-SET-017: the upstream response was piped with `pipe`, which never ends the client's response when the
 	// upstream is cut mid-body, so the client waited forever.
 	it("closes the client's response when the upstream cuts the body", async () => {

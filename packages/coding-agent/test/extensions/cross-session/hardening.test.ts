@@ -3,8 +3,13 @@ import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 import fc from "fast-check";
-import { afterEach, describe, expect, it } from "vitest";
-import { formatCrossSessionMessage } from "../../../src/extensions/cross-session/index.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createEventBus } from "../../../src/core/event-bus.ts";
+import { createExtensionRuntime, loadExtensionFromFactory } from "../../../src/core/extensions/loader.ts";
+import { ExtensionRunner } from "../../../src/core/extensions/runner.ts";
+import type { ModelRegistry } from "../../../src/core/models/model-registry.ts";
+import type { SessionManager } from "../../../src/core/session/session-manager.ts";
+import { createCrossSessionExtension, formatCrossSessionMessage } from "../../../src/extensions/cross-session/index.ts";
 import { type CrossSessionFrame, encodeFrame, parseFrame } from "../../../src/extensions/cross-session/protocol.ts";
 import {
 	CrossSessionServer,
@@ -172,5 +177,34 @@ describe("cross-session hardening", () => {
 				expect(parsed === undefined || typeof parsed.kind === "string").toBe(true);
 			}),
 		);
+	});
+
+	it("starts one server when two tool calls overlap before the first start finishes", async () => {
+		const sockDir = path.join(makeDir("nycode-cs-race-"), "socks");
+		const start = vi.spyOn(CrossSessionServer.prototype, "start");
+		try {
+			const runtime = createExtensionRuntime();
+			const ext = await loadExtensionFromFactory(
+				createCrossSessionExtension({ enabled: true, socketDir: sockDir, sessionId: "sess-race" }),
+				os.tmpdir(),
+				createEventBus(),
+				runtime,
+				"builtin:cross-session",
+			);
+			const runner = new ExtensionRunner([ext], runtime, os.tmpdir(), {} as SessionManager, {} as ModelRegistry);
+			const listAgents = ext.tools.get("list_agents")?.definition;
+			expect(listAgents).toBeDefined();
+			if (!listAgents) return;
+			const call = (id: string) =>
+				listAgents.execute(id, {}, undefined, undefined, runner.createToolContext(id, undefined));
+
+			await Promise.all([call("a"), call("b")]);
+
+			expect(start).toHaveBeenCalledTimes(1);
+			expect(listActiveAgents(sockDir).map((agent) => agent.sessionId)).toEqual(["sess-race"]);
+			await runner.emit({ type: "session_shutdown", reason: "quit" });
+		} finally {
+			start.mockRestore();
+		}
 	});
 });

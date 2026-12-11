@@ -158,6 +158,29 @@ describe("/commit failures", () => {
 		expect(sent[0]).toContain("mine.ts: 1 conflict(s)");
 	});
 
+	it("lists an unmerged file whose name is not ASCII, which git quotes without -z", async () => {
+		const dir = repo();
+		const name = "café.ts";
+		const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, stdio: "pipe" });
+		writeFileSync(join(dir, name), "base\n");
+		git("add", name);
+		git("commit", "-qm", "add");
+		git("checkout", "-q", "-b", "other");
+		writeFileSync(join(dir, name), "other\n");
+		git("commit", "-qam", "other");
+		git("checkout", "-q", "main");
+		writeFileSync(join(dir, name), "main\n");
+		git("commit", "-qam", "main");
+		try {
+			git("merge", "other");
+		} catch {
+			// the conflict is the point
+		}
+		const { commands, sent, ctx } = load(dir);
+		await must(commands.conflicts, "conflicts command").handler("", ctx);
+		expect(sent[0]).toContain(`${name}: 1 conflict(s)`);
+	});
+
 	it("says when nothing is unmerged and when a path cannot be read", async () => {
 		const dir = repo();
 		const { commands, notes, sent, ctx } = load(dir);

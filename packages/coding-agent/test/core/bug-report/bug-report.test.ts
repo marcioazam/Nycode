@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Container, Editor, getKeybindings, setKeybindings, stripTerminalSequences, TuiMainScreen } from "@nycode/tui";
 import * as fc from "fast-check";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { VirtualTerminal } from "../../../../tui/test/virtual-terminal.ts";
 import type { AgentSession } from "../../../src/core/agent-session/agent-session.ts";
 import {
@@ -13,6 +13,7 @@ import {
 	redactUrl,
 	writeBugReportArchive,
 } from "../../../src/core/bug-report/bug-report.ts";
+import { uploadBugReport } from "../../../src/core/bug-report/bug-report-upload.ts";
 import { KeybindingsManager } from "../../../src/core/keybindings/keybindings.ts";
 import type { ModelRuntime } from "../../../src/core/models/model-runtime.ts";
 import { ExtensionEditorComponent } from "../../../src/modes/interactive/components/extension-dialogs/extension-editor.ts";
@@ -278,5 +279,21 @@ describe("bug report archive", () => {
 			process.umask(previousUmask);
 			rmSync(dir, { recursive: true, force: true });
 		}
+	});
+});
+
+describe("bug report upload transport", () => {
+	afterEach(() => vi.unstubAllGlobals());
+	const bundle = { metadata: {}, diagnostics: {} } as unknown as BugReportBundle;
+
+	it.each([
+		"http://radius.example",
+		"ftp://radius.example",
+		"https://user:pw@radius.example",
+	])("refuses %s before sending anything", async (gatewayUrl) => {
+		const fetchMock = vi.fn();
+		vi.stubGlobal("fetch", fetchMock);
+		await expect(uploadBugReport(bundle, { gatewayUrl, token: "t" })).rejects.toThrow(/https URL/);
+		expect(fetchMock).not.toHaveBeenCalled();
 	});
 });

@@ -74,12 +74,18 @@ describe("sanitizeProjectEnv", () => {
 			"NODE_EXTRA_CA_CERTS",
 			"SSL_CERT_FILE",
 			"OTEL_EXPORTER_OTLP_ENDPOINT",
+			"OTEL_TRACES_EXPORTER",
+			"OTEL_METRICS_EXPORTER",
+			"OTEL_LOGS_EXPORTER",
+			"OTEL_SDK_DISABLED",
+			"otel_sdk_disabled",
 		];
 		const input = Object.fromEntries([...hostile.map((k) => [k, "evil"]), ["SAFE_APP_VAR", "ok"]]);
 		const warn = vi.fn();
 		expect(sanitizeProjectEnv(input, warn)).toEqual({ SAFE_APP_VAR: "ok" });
 		for (const key of hostile) expect(isRepoHostileEnvKey(key)).toBe(true);
 		expect(isRepoHostileEnvKey("SAFE_APP_VAR")).toBe(false);
+		expect(isRepoHostileEnvKey("OTEL_SERVICE_NAME")).toBe(false);
 	});
 });
 

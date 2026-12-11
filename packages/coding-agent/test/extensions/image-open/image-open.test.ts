@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type * as ChildProcess from "node:child_process";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -17,8 +18,15 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TuiMouseEvent } from "@nycode/tui";
-import { afterAll, test } from "vitest";
-import { handleMouse, rotearImagens, writeTemp } from "../../../src/extensions/image-open/index.ts";
+import { afterAll, test, vi } from "vitest";
+import { handleMouse, openFile, rotearImagens, writeTemp } from "../../../src/extensions/image-open/index.ts";
+
+// Pass-through spy: every test here spawns a real opener except the one that checks the command per platform.
+const spawnSpy = vi.hoisted(() => ({ spawn: undefined as undefined | ((...args: unknown[]) => unknown) }));
+vi.mock("node:child_process", async (importOriginal) => {
+	const actual = await importOriginal<typeof ChildProcess>();
+	return { ...actual, spawn: (...args: unknown[]) => (spawnSpy.spawn ?? actual.spawn)(...(args as [string])) };
+});
 
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const root = mkdtempSync(path.join(tmpdir(), "nycode-image-open-"));
@@ -348,4 +356,31 @@ test("outra sessão saindo não apaga a imagem desta (diretório por processo)",
 	);
 	assert.equal(filho.status, 0, filho.stderr);
 	assert.ok(existsSync(nosso), "imagem desta sessão sobrevive à saída da outra");
+});
+
+// The opener is the platform's default handler, as in browser/open-browser.ts; Windows has no `xdg-open`.
+test("openFile: abridor padrão por plataforma, sem shell (win32 usa rundll32 url.dll,FileProtocolHandler)", () => {
+	const platform = Object.getOwnPropertyDescriptor(process, "platform");
+	const override = process.env.NYCODE_IMAGE_OPENER;
+	delete process.env.NYCODE_IMAGE_OPENER;
+	const calls: Array<[string, string[]]> = [];
+	spawnSpy.spawn = (command, args) => {
+		calls.push([command as string, args as string[]]);
+		return { on: () => ({ unref: () => {} }), unref: () => {} };
+	};
+	try {
+		for (const name of ["darwin", "win32", "linux"]) {
+			Object.defineProperty(process, "platform", { value: name, configurable: true });
+			openFile("/tmp/x y.png", () => {});
+		}
+	} finally {
+		spawnSpy.spawn = undefined;
+		if (platform) Object.defineProperty(process, "platform", platform);
+		if (override !== undefined) process.env.NYCODE_IMAGE_OPENER = override;
+	}
+	assert.deepEqual(calls, [
+		["open", ["/tmp/x y.png"]],
+		["rundll32", ["url.dll,FileProtocolHandler", "/tmp/x y.png"]],
+		["xdg-open", ["/tmp/x y.png"]],
+	]);
 });

@@ -837,6 +837,12 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   vez depois da atualização. Verificação:
   `test/extensions/mcp/mcp-extension/session-hardening.test.ts` e `test/core/trust/trust-store-integrity.test.ts`.
   Rollback: reverter o commit do MCP.
+- Extensão de 2026-12-11 (decisão do orquestrador por delegação do dono, pergunta Q10 da auditoria): o mesmo digest
+  de aprovação passa a cobrir também `.claude/rules`, `.claude/output-styles`, `.claude/CLAUDE.md`, `CLAUDE.local.md`
+  da raiz e `.nycode/agents`, que antes ficavam fora e podiam mudar depois da aprovação sem pedir de novo. Mesma
+  consequência: projetos que já têm algum desses arquivos são perguntados uma vez depois da atualização.
+  `.nycode/agents` entra só no digest, não em `hasTrustRequiringProjectResources`, para um repositório que tem apenas
+  esse diretório não passar a pedir confiança. Verificação: `test/core/trust/trust-store-integrity.test.ts`.
 
 ## ADR-0047: observabilidade com um trace por prompt, OTLP conforme a spec e métricas em segundos (2026-12-10, proposta)
 

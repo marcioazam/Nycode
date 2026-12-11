@@ -171,7 +171,7 @@ function buildBundle(session: AgentSession, options: BugReportOptions, summary: 
 			...(options.hint === undefined ? {} : { hint: options.hint }),
 			...(session.model === undefined ? {} : { model: session.model }),
 		}),
-		diagnostics: collectBugReportDiagnostics(session.sessionManager, readCrashLog()),
+		diagnostics: collectBugReportDiagnostics(session.sessionManager, readCrashLog(), options.includeSession),
 		...(summary === undefined ? {} : { summary }),
 		...(options.includeSession
 			? {

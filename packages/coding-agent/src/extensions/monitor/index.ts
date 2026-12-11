@@ -9,7 +9,7 @@
  * Deviation: Claude's `ws` source is not offered (a polling command covers it).
  */
 
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { createWriteStream, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -128,13 +128,22 @@ export default function monitor(nycode: ExtensionAPI): void {
 		const wrapped = useSandboxSpawn
 			? { command: baseFile, args: baseArgs }
 			: wrapSpawnWithMemoryLimit(baseFile, baseArgs, spawnEnv, { commandText: command });
-		const child = spawn(wrapped.command, wrapped.args, {
-			cwd: spawnCwd,
-			detached: process.platform !== "win32",
-			env: spawnEnv,
-			stdio: [useStdin ? "pipe" : "ignore", "pipe", "pipe"],
-			windowsHide: true,
-		});
+		let child: ChildProcess;
+		try {
+			child = spawn(wrapped.command, wrapped.args, {
+				cwd: spawnCwd,
+				detached: process.platform !== "win32",
+				env: spawnEnv,
+				stdio: [useStdin ? "pipe" : "ignore", "pipe", "pipe"],
+				windowsHide: true,
+			});
+		} catch (error) {
+			// spawn throws synchronously on invalid arguments: release the slot, the log and the timer set up above.
+			clearTimeout(deadline);
+			log.destroy();
+			reg.finish(rec, { exitCode: 127 });
+			throw error;
+		}
 		if (useStdin) {
 			child.stdin?.on("error", () => {});
 			child.stdin?.end(`${command}\n`);

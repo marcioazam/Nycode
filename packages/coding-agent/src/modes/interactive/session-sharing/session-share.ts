@@ -3,6 +3,7 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { assertSecureRadiusGateway } from "@nycode/ai/providers/radius-config";
 import { hyperlink } from "@nycode/tui";
 import { getAuthCredential } from "../../../cli/auth/auth-command.ts";
 import { getShareViewerUrl } from "../../../config.ts";
@@ -138,6 +139,13 @@ async function tryShareViaRadius(tmpFile: string, context: SessionShareContext):
 	const provider = context.session.modelRuntime.getProvider(RADIUS_PROVIDER_ID);
 	const gateway = getRadiusGatewayUrl();
 	if (!provider || !gateway) return false;
+	// The session and the bearer token go to this host: TLS only (http on loopback), before the token is read.
+	try {
+		assertSecureRadiusGateway(gateway);
+	} catch (error: unknown) {
+		context.showError(`Failed to upload Radius artifact: ${errorMessage(error)}`);
+		return true;
+	}
 
 	let token: string | undefined;
 	try {

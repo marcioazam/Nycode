@@ -134,7 +134,7 @@ describe("InteractiveMode pending user bash output", () => {
 			pendingMessagesContainer,
 			pendingBashComponents,
 			compactionQueuedMessages: [],
-			session: { getSteeringMessages: () => ["steer"], getFollowUpMessages: () => [] },
+			session: { getSteeringMessages: (): string[] => ["steer"], getFollowUpMessages: (): string[] => [] },
 			footer: { invalidate: vi.fn() },
 			programStatus: { handleEvent: vi.fn() },
 			ui: { requestRender: vi.fn() },
@@ -174,6 +174,20 @@ describe("InteractiveMode pending user bash output", () => {
 		expect(fakeThis.pendingMessagesContainer.children).toContain(component);
 		expect(renderAll(fakeThis.pendingMessagesContainer)).toContain("Steering: steer");
 		expect(component.setExpanded).toHaveBeenCalledWith(true);
+	});
+
+	test("queued steering and follow-up text is drawn without terminal sequences", () => {
+		const fakeThis = createContext([]);
+		fakeThis.session.getSteeringMessages = () => ["fix\x1b]52;c;QUJD\x07 it\x1b[2J now"];
+		fakeThis.session.getFollowUpMessages = () => ["then\x1b[31m red\x07"];
+
+		fakeThis.updatePendingMessagesDisplay();
+
+		const drawn = renderAll(fakeThis.pendingMessagesContainer);
+		expect(drawn).toContain("Steering: fix it now");
+		expect(drawn).toContain("Follow-up: then");
+		// Only the theme's own color sequences remain.
+		expect(drawn.replace(/\x1b\[[0-9;:]*m/g, "")).not.toMatch(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/);
 	});
 
 	test("settling the agent run moves user bash output to the chat", async () => {

@@ -4,7 +4,7 @@ import { CONFIG_DIR_NAME, getAgentDir } from "../../../../config.ts";
 import type { ExtensionContext } from "../../../../core/extensions/types.ts";
 import { findUp } from "../paths.ts";
 import type { ConfigLayer, LoadedConfig, LspServerConfig, MatchableConfig } from "../types.ts";
-import { askProjectConfigTrust, isHashTrusted, sha256 } from "./trust.ts";
+import { askProjectConfigTrust, isHashTrusted, sha256, type TrustedCommand } from "./trust.ts";
 
 function asObject(value: unknown): Record<string, unknown> | undefined {
 	return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
@@ -127,8 +127,8 @@ function mergeLayers<TItem extends MatchableConfig>(layers: ConfigLayer<TItem>[]
 	return [...byId.values()];
 }
 
-function binariesForLsp(items: LspServerConfig[]): string[] {
-	return items.map((item) => item.bin).filter(Boolean);
+function commandsForLsp(items: LspServerConfig[]): TrustedCommand[] {
+	return items.map(({ bin, args, cwd, env }) => ({ bin, args, cwd, env }));
 }
 
 export async function loadLspConfig(ctx: ExtensionContext): Promise<LoadedConfig<LspServerConfig>> {
@@ -157,7 +157,7 @@ export async function loadLspConfig(ctx: ExtensionContext): Promise<LoadedConfig
 					kind: "lsp",
 					configPath: projectLayer.path,
 					hash: projectLayer.hash,
-					binaries: binariesForLsp(projectLayer.items),
+					commands: commandsForLsp(projectLayer.items),
 				});
 				if (decision.trusted) layers.push(projectLayer);
 				else warnings.push(`${projectLayer.path}: ${decision.reason ?? "project-local config rejected"}`);

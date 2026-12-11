@@ -331,6 +331,11 @@ export class EgressProxy {
 						lookup,
 					});
 
+		// A client that drops before the upstream answers must not leave the upstream request open (CONNECT and SOCKS do
+		// the same on close). Once the response is whole there is nothing left to cut.
+		res.once("close", () => {
+			if (!res.writableFinished) upstreamReq.destroy();
+		});
 		upstreamReq.on("response", (upstreamRes) => {
 			// Security invariant 4: return redirects raw without following.
 			res.writeHead(upstreamRes.statusCode ?? 502, upstreamRes.headers);

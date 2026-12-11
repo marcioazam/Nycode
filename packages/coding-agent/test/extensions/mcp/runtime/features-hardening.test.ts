@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionContext } from "../../../../src/core/extensions/types.ts";
 import { handleElicitation } from "../../../../src/extensions/mcp/features/elicitation.ts";
 import { parsePromptCommandArgs } from "../../../../src/extensions/mcp/features/prompts.ts";
@@ -145,5 +145,68 @@ describe("MCP features hardening regressions and properties (U02-EXT30)", () => 
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
+	});
+
+	describe("task polling", () => {
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		const client = (getTask: McpTaskClient["getTask"]): McpTaskClient => ({
+			createToolTask: async () => ({ task: { taskId: "t-1", status: "working", pollIntervalMs: 250 } }),
+			getTask,
+			getTaskResult: async () => ({ content: [] }),
+			updateTask: async () => ({ taskId: "t-1", status: "working" }),
+			cancelTask: async () => ({ taskId: "t-1", status: "cancelled" }),
+		});
+
+		// L6-03: after a transport error the comment said polling stops, but the poll was rescheduled for ever.
+		it("stops polling a task whose poll fails with a transport error", async () => {
+			vi.useFakeTimers();
+			const dir = mkdtempSync(join(tmpdir(), "nycode-mcp-poll-"));
+			const mgr = new McpTaskManager({ agentDir: dir, sessionId: "poll-session", cwd: dir });
+			try {
+				const getTask = vi.fn(async () => {
+					throw new Error("-32602: unknown task");
+				});
+				await mgr.startTask("srv", "tool", {}, client(getTask));
+
+				await vi.advanceTimersByTimeAsync(60_000);
+
+				expect(getTask).toHaveBeenCalledTimes(1);
+				expect(mgr.loadPersisted().map((t) => [t.taskId, t.status])).toEqual([["t-1", "working"]]);
+			} finally {
+				mgr.dispose();
+				rmSync(dir, { recursive: true, force: true });
+			}
+		});
+
+		it("keeps polling while the server has no connected client yet", async () => {
+			vi.useFakeTimers();
+			const dir = mkdtempSync(join(tmpdir(), "nycode-mcp-poll-"));
+			const mgr = new McpTaskManager({ agentDir: dir, sessionId: "poll-session", cwd: dir });
+			try {
+				mkdirSync(join(dir, "mcp-tasks"), { recursive: true });
+				writeFileSync(
+					join(dir, "mcp-tasks", "poll-session.json"),
+					JSON.stringify([
+						{ taskId: "t-1", server: "srv", tool: "t", status: "working", pollIntervalMs: 250, updatedAt: 1 },
+					]),
+				);
+				const getTask = vi.fn(async () => ({ taskId: "t-1", status: "completed" as const }));
+				const connected = client(getTask);
+				let attempts = 0;
+				const getClient = vi.fn(async () => (++attempts < 3 ? undefined : connected));
+
+				mgr.resumeAll(getClient);
+				await vi.advanceTimersByTimeAsync(60_000);
+
+				expect(getClient).toHaveBeenCalledTimes(3);
+				expect(getTask).toHaveBeenCalledTimes(1);
+			} finally {
+				mgr.dispose();
+				rmSync(dir, { recursive: true, force: true });
+			}
+		});
 	});
 });
