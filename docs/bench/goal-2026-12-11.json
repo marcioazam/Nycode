@@ -12,14 +12,37 @@
     {
       "id": "H6",
       "title": "headless ponytail section makes runs skip verification on TB 2.1",
-      "status": "preregistered",
+      "status": "rejected 2026-12-11 ~12:30 for futility at k=2 (decision G6); preregistered k=4 extension not run",
       "round": "goal11-tb21-ab-20261211",
       "arms": [
         "nycode",
         "nycode-ponytail-off"
       ],
       "decision_rule": "adopt if P(dacc>0)>=0.90 and P(cost_per_solved_ratio<1)>=0.90 and wall_p50<=1.25x; reject if P(dacc>0)<0.50 or ratio>1.10; else one extension to k=4, then reject if still inconclusive",
-      "budget_usd_cap": 130
+      "budget_usd_cap": 130,
+      "result": {
+        "dacc_pp": 1.9,
+        "dacc_ci90": [
+          -3.2,
+          5.7
+        ],
+        "p_dacc_gt0": 0.71,
+        "usd_per_solved_ratio": 1.087,
+        "ratio_ci90": [
+          0.872,
+          1.365
+        ],
+        "p_ratio_lt1": 0.266,
+        "usd_per_task_ratio": 1.119,
+        "usd_per_task_ci90": [
+          1.003,
+          1.211
+        ],
+        "p_usd_per_task_lt1": 0.03,
+        "wall_p50_ratio": 0.957,
+        "wall_p90_ratio": 1.749,
+        "rule_verdict": "inconclusive -> extend to k=4"
+      }
     },
     {
       "id": "H7",
@@ -86,7 +109,7 @@
   "rounds": [
     {
       "id": "goal11-tb21-ab-20261211",
-      "status": "running",
+      "status": "done 2026-12-11 12:08:58; audit SCORE_INTEGRITY PASS (valid runs: nycode 154, ptoff 148)",
       "arms": [
         "nycode",
         "nycode-ponytail-off"
@@ -97,11 +120,75 @@
       "incidents": [
         "host suspend 2026-12-11 04:22:08-08:56:15 (16447 s): 3 runs have wall_s inflated by the suspend (timeouts fired on awake time); ponytail-off compile-compcert rep 1 ended with an expired OAuth token (401)",
         "tmp-guard deleted Harbor's compose files (TMPDIR=/tmp) of 5 running trials: compose down failed, orphan containers removed by hand at 09:12; verifier ran in all 5"
-      ]
+      ],
+      "spent_usd": 32.87,
+      "results": {
+        "nycode": {
+          "pass1": 0.79,
+          "ci90_bench": [
+            0.746,
+            0.834
+          ],
+          "usd_per_task": 0.096,
+          "usd_per_solved": 0.1214
+        },
+        "nycode-ponytail-off": {
+          "pass1": 0.809,
+          "ci90_bench": [
+            0.777,
+            0.84
+          ],
+          "usd_per_task": 0.1072,
+          "usd_per_solved": 0.1326
+        },
+        "pi-vanilla (stored 2026-12-08)": {
+          "pass1": 0.846,
+          "usd_per_task": 0.0792,
+          "usd_per_solved": 0.0937
+        },
+        "cc-vanilla (stored 2026-12-08)": {
+          "pass1": 0.84,
+          "usd_per_task": 0.1521,
+          "usd_per_solved": 0.1811
+        },
+        "criterion_a_tb21_main_85dcb369b": {
+          "vs_cc": {
+            "dacc_pp": -4.9,
+            "ci90": [
+              -9.9,
+              -0.6
+            ],
+            "p_ahead": 0.033,
+            "usd_per_solved_ratio": 0.67,
+            "ratio_ci90": [
+              0.55,
+              0.81
+            ],
+            "p_cheaper": 0.999
+          },
+          "vs_pi": {
+            "dacc_pp": -5.6,
+            "ci90": [
+              -11.7,
+              0.0
+            ],
+            "p_ahead": 0.063,
+            "usd_per_solved_ratio": 1.3,
+            "ratio_ci90": [
+              1.07,
+              1.58
+            ],
+            "p_cheaper": 0.01
+          },
+          "note": "paired report audit FAIL from the stored CC reference (97/160 runs without local artifacts, run on another PC, #538); the 63-run local-audit subset passes; CC comparison uses the recorded runs.jsonl"
+        },
+        "gap": "20 tasks below the best reference (11 tasks summed), 0 above; timeouts compile-compcert 2, make-doom-for-mips 2, feal 1, schemelike 1; error torch-tensor-parallelism 1",
+        "reports": "~/.local/state/bench/goal11-tools/r1-results/"
+      }
     },
     {
       "id": "goal11-tb21-h7-20261211",
-      "status": "queued (chain v3 r9bix7, TMPDIR on disk) after round 1 audit and the ready marker",
+      "status": "running since 2026-12-11 12:12:51 (chain v4 r8fob21, TMPDIR on disk)",
       "arms": [
         "nycode",
         "nycode-verify",
@@ -115,7 +202,7 @@
       "prereg": "docs/bench/goal-2026-12-11.md, 'Emenda antes de qualquer dado da rodada 2'"
     }
   ],
-  "spend_usd": 0.0,
+  "spend_usd": 32.87,
   "prs": [
     {
       "id": "A",
@@ -390,6 +477,7 @@
     },
     "queue_2026_12_11_0317": "round 2 (TB 2.1 factorial) runs right after round 1; then the bench-pr base re-record; the internal suites and round Q get their arms after round 2. Former waiters (queue pid 411313, round Q pid 1711161) stopped while idle.",
     "Q12_forceHotReloadPrompt": "B: remove the key (no per-file baseline exists for confirmHotReload; no caller since #465)",
-    "Q7_revised": "10 rows instead of 5: the bundled calm renderer at level 'detalhe' draws up to 9 lines"
+    "Q7_revised": "10 rows instead of 5: the bundled calm renderer at level 'detalhe' draws up to 9 lines",
+    "G6_H6_futility": "2026-12-11 ~12:30: H6 rejected without the k=4 extension. Adoption needs P(US$/solved ratio<1)>=0.90; ptoff costs 1.12x per task (P 0.97) and would need ~96% accuracy in the 2 new reps (81.6% in the first 2) just to break even; ratio already 1.09 near the 1.10 reject line. Deviation recorded before any new H6 data; it can only yield the conservative outcome (ponytail full stays default); frees ~6 h of queue and ~US$ 33."
   }
 }

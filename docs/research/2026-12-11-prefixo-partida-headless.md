@@ -51,6 +51,24 @@ carga da máquina 49–68.
   skills (`updateSkillsFromPaths`) soma ~80 ms com o profiler ligado.
 - No container do bench o `npx -y` dos servidores de exemplo roda em toda execução, sem chave e sem utilidade.
 
+## O `boot` do bench
+
+O `boot` das métricas (`bench/metrics/trace.py`, `speed`) vai do cabeçalho da sessão (`session_ts`, na falta de `t0`)
+ao início do primeiro pedido ao modelo. Medido nas transcrições (`boot-split.py`):
+
+| Braço | p10 | p50 | p90 |
+|---|---|---|---|
+| `nycode` (main, rodada 1) | 0,14 s | 0,20 s | 0,31 s |
+| `nycode-ponytail-off` | 0,13 s | 0,21 s | 0,31 s |
+| Pi 1.8.0 (2026-12-08) | 0,04 s | 0,07 s | 0,15 s |
+
+- O intervalo não inclui a latência do modelo: o carimbo da mensagem do assistente é o início do pedido.
+- O Nycode grava o cabeçalho antes de montar o runtime (`createAgentSessionRuntime`) e de rodar os handlers de
+  `session_start`; o Pi faz quase todo o seu preparo antes do cabeçalho. Por isso o `boot` do Nycode é ~3× o do Pi
+  mesmo com a partida de ponta a ponta do binário à frente (0,234 s contra 0,256 s no `-p`).
+- Mover o cabeçalho para depois do preparo encolheria o número sem acelerar nada: não entra. Só conta corte real do
+  trabalho entre o cabeçalho e o primeiro pedido (runtime, handlers de `session_start`, conexão MCP, carga de skills).
+
 ## Leitura
 
 - O prefixo maior que o do Pi vem de quatro blocos: ponytail (2.884), `codemode` mais `<mcp_servers>` (2.113, só pela
@@ -60,11 +78,11 @@ carga da máquina 49–68.
 - O ponytail tem um modo `compact` para o headless (`harness.headless.ponytail: "compact"`, ~750 caracteres, com a
   regra de verificar antes de terminar) que nunca foi medido no bench. Corta ~2.100 caracteres do prefixo.
 
-## Candidatas (sem pré-registro ainda)
+## Candidatas
 
-- H14: na sessão headless de topo, desligar a ferramenta `skill`. O `headless-lean` já tira a seção `<skills>` desse
-  caso; o `/skill:nome` no prompt continua funcionando, porque é expandido antes do modelo. Precedente: a mesma
-  extensão já desliga `subagent`, `memory` e `lsp_*` por uso zero (item 7).
-- H15: `harness.headless.ponytail: "compact"` como padrão. Decide com A/B contra o `full` pela regra da H6, depois do
+- H8 (já implementada, commit local `ef65a1f71`, decisão G3): desliga a ferramenta `skill` na sessão headless de topo. Os
+  números acima (0 chamadas em ~820 execuções) reforçam a medida que a motivou (0 em 404 sessões). PR depois da rodada
+  2, com bench-pr.
+- H15 (sem pré-registro ainda): `harness.headless.ponytail: "compact"` como padrão. Decide com A/B contra o `full` pela regra da H6, depois do
   resultado da H6.
 - O `mcp.json` de exemplo no estágio é decisão D-40 e fica como está: muda o que se mede, não o produto.
