@@ -14,7 +14,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ExtensionContext } from "../../../src/core/extensions/types.ts";
+import { noOpUIContext } from "../../../src/core/extensions/runner/no-op-ui.ts";
+import { UIPromptTracker } from "../../../src/core/extensions/runner/ui-prompt-tracker.ts";
+import type { ExtensionContext, ExtensionUIContext } from "../../../src/core/extensions/types.ts";
 import {
 	bumpPermissionEpoch,
 	permissionStateToken,
@@ -388,11 +390,14 @@ describe("always allow", () => {
 		expect(saved()).toBeUndefined();
 	});
 
+	// The runner hands the gate the bound UI wrapped in a UIPromptTracker (runner.setUIContext), so these cases do too.
+	const bound = (ui: ExtensionUIContext) => new UIPromptTracker(() => {}).wrap(ui);
+
 	// ACP's UI spreads the no-UI context and overrides only `confirm`, which it forwards to the client as
 	// session/request_permission: its `select` is the no-UI one and cannot answer, so the gate asks with confirm.
 	it("asks ACP's UI with confirm, not the allow-always select it cannot answer", async () => {
 		const client = vi.fn(async () => true);
-		const acp = acpUiContext(client);
+		const acp = bound(acpUiContext(client));
 		const host = projectHost({ hasUI: true, select: acp.select, confirm: acp.confirm, mode: "print" });
 		expect(await gateToolCall("bash", { command: "sudo ls" }, host)).toBeUndefined();
 		expect(client).toHaveBeenCalledTimes(1);
@@ -404,9 +409,14 @@ describe("always allow", () => {
 	it("keeps the allow-always select for a UI with its own select bound in print mode (an SDK embedder)", async () => {
 		const select = vi.fn(async () => ALWAYS);
 		const confirm = vi.fn(async () => true);
-		const host = projectHost({ hasUI: true, select, confirm, mode: "print" });
+		const ui = bound({ ...noOpUIContext, select, confirm });
+		const host = projectHost({ hasUI: true, select: ui.select, confirm: ui.confirm, mode: "print" });
 		expect(await gateToolCall("bash", { command: "sudo ls" }, host)).toBeUndefined();
-		expect(select).toHaveBeenCalledWith(expect.stringContaining("Bash(sudo ls)"), ["Permitir", ALWAYS, "Negar"]);
+		expect(select).toHaveBeenCalledWith(
+			expect.stringContaining("Bash(sudo ls)"),
+			["Permitir", ALWAYS, "Negar"],
+			undefined,
+		);
 		expect(confirm).not.toHaveBeenCalled();
 		expect(saved()).toEqual(["Bash(sudo ls)"]);
 	});
