@@ -519,3 +519,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   quem encerra o processo é o `onStopRequested`, que o `main.ts` não ligava desde o #465. O run seguia com o
   socket fechado e o status "stopped". O `main.ts` liga agora o callback a um SIGTERM (stop) ou SIGKILL (kill) do
   próprio processo, depois do `stopped`. Evidência: `test/e2e/cli/background.e2e.test.ts` (I1-8, BUG-S).
+- 2026-12-11 sessões `--bg`: só o processo com `NYCODE_BG_DAEMON=1` e `NYCODE_BG_ID` é o daemon de uma sessão
+  (`cli/startup/launch.ts`, `main.ts`); um `--bg` sem eles é lançador e abre outra sessão com id novo. O
+  `respawnBgSession` (`core/background-sessions/client.ts`) lançava assim e deixava o meta num pid morto; agora
+  passa as duas variáveis (mais `--name` e `NYCODE_BG_WORKTREE`) e espera o processo antigo sair, porque o novo
+  toma o lock da sessão e o caminho do socket. Evidência: `test/e2e/cli/background.e2e.test.ts` (I1-7, BUG-T).

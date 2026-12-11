@@ -106,6 +106,7 @@
 - The `team` tool works in a subagent again, and a lane's run and cost budget (`NYCODE_SUBAGENT_BUDGET`, `NYCODE_SUBAGENT_COST_BUDGET`) is shared by every process below the main session's child, as documented; since each child got a private scratch `TMPDIR`, a child looked for the fleet directory and the lane budget under its own scratch directory, so every `team` call failed with "no fleet directory" and each process had a fresh budget
 - With `experimental.lspV2`, `lsp_diagnostics` on a file the language server published with no diagnostics says `✅ no diagnostics recorded`; it said `verdict=cold` ("has not published diagnostics yet"), because an empty publish clears the stored list and the verdict only asked whether the file was open. A publish for an older document version still reads as cold
 - `nycode stop` and `nycode kill` end a background session's process (SIGTERM and SIGKILL, as when its socket does not answer); before, they only closed its socket and marked it stopped, and the run went on with its provider requests
+- `nycode respawn` restarts the session as its own daemon, under the same id and name, once the old process is gone; before, it started a launcher that opened another session under a new id and exited, so the session's entry pointed at a dead process
 
 ### Removed
 
