@@ -188,7 +188,7 @@
     },
     {
       "id": "goal11-tb21-h7-20261211",
-      "status": "running since 2026-12-11 12:12:51 (chain v4 r8fob21, TMPDIR on disk)",
+      "status": "stopped 2026-12-11 13:10:53 (exit 5) by the bench account rate limit; 51/810 results kept; resuming with goal11-tools/r2-supervisor.sh (run r5n6l34) after the 13:49:59 reset",
       "arms": [
         "nycode",
         "nycode-verify",
@@ -199,10 +199,15 @@
       "k": 2,
       "runs": 810,
       "budget_usd": 1000,
-      "prereg": "docs/bench/goal-2026-12-11.md, 'Emenda antes de qualquer dado da rodada 2'"
+      "prereg": "docs/bench/goal-2026-12-11.md, 'Emenda antes de qualquer dado da rodada 2'",
+      "incidents": [
+        "13:03:40-13:10:04: 19 runs got 429 rate_limit_error (retry delay 2416-2779 s); infra_streak 5 and infra_error_rate 3-4/14 per arm stopped the round (not_verified); US$ 3.74 spent",
+        "preregistered infra rule applied: ApiRateLimitError rows (8 paid, US$ 0.61; 11 unpaid) moved to resume-removed.jsonl before each --resume (bench --resume keeps paid errored rows, which stats.excluded_run would drop from the pairing for good)",
+        "partial analysis of 13:12 (~5 tasks per arm) kept in goal11-tools/r2-results-partial-20261211T1310; not used for any decision; r2-analysis.sh now refuses an incomplete round"
+      ]
     }
   ],
-  "spend_usd": 32.87,
+  "spend_usd": 36.61,
   "prs": [
     {
       "id": "A",
