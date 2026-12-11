@@ -29,5 +29,6 @@ python3 -m pytest bench/faults
 Exige o token OAuth dos braços vanilla (`BENCH_CC_CREDENTIALS`), que só é enviado a 127.0.0.1. O stage do `nycode`
 é construído como em `bench/contract/check.py` (`<stage>/.nycode/agent`, com `NYCODE_OFFLINE=1`). `BENCH_STAGE` reaproveita um stage que você montou antes (o mesmo de `bench/contract/check.py`; um `bench-*` compartilhado é recusado):
 necessário em sandbox sem rede, onde o braço não consegue montar o stage. Ele é de um braço só: passe um único `--arms`.
+O medidor também passa `BENCH_API_BASE_URL` (a URL do servidor falso) ao `nycode`: o braço reescreve o `models.json` do stage a cada partida e, sem a variável, removeria o redirecionamento.
 Exit 0 = medido (falha de braço é resultado); 2 = argumento inválido.
 Limite: k=1 por padrão e um cenário por execução; a falha é pontual (primeiro pedido), não persistente.
