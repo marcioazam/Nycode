@@ -103,8 +103,11 @@ def test_max_calls_decides_no_skill(tmp_path: Path, fake: str) -> None:
 
 
 def test_unknown_cost_and_timeout(tmp_path: Path, fake: str) -> None:
+    # The timeout has to cover the fake's start up to its message_end line. Under
+    # ci-static's coverage (patch = subprocess) on a loaded host that passed 0.5 s;
+    # the fake sleeps 30 s after that line, so 5 s still times out.
     row = R.run_attempt(
-        cfg(tmp_path, fake, timeout=0.5), R.Case("a", "SLEEP NOCOST", None), 0
+        cfg(tmp_path, fake, timeout=5.0), R.Case("a", "SLEEP NOCOST", None), 0
     )
     assert row["timeout"] and row["predicted"] is None and row["cost_unknown"] == 1
     assert (
