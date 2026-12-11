@@ -657,5 +657,5 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   modelo espera um job (`run wait`): sem pedido em voo, o Node sai com código 0 e a promessa do agente pendente. O
   timer do `waitFor` (`registry.ts`) é `ref` por isso. Sinal de defeito do tipo: saída 0, stderr vazio e eventos
   JSON cortados num `tool_execution_start`. `process.getActiveResourcesInfo()` lista só o que segura o loop
-  (timer `unref` fica de fora) e serve de teste. Evidência: `test/e2e/process/run.e2e.test.ts` (E2-6, e o E2-2
+  (timer `unref` fica de fora) e serve de teste. Evidência: `test/e2e/process/run.e2e.test.ts` (E2-51, e o E2-2
   que falhava raro sob carga) e `test/extensions/run/log-cap-and-wait.test.ts`.

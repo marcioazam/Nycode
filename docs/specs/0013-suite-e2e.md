@@ -1124,12 +1124,14 @@ segue afirmado no retry do provedor (J3-5).
   do resumo textual, o que o F-09 queria. Forçar o fallback ignorando o `false` deixa o segundo vermelho
   (`3c00d1740`).
 - `tui/palette-layout.e2e.test.ts` ("resizing from 80 to 48 columns"): esperava a primeira tela com a borda de cima
-  do editor em 48 colunas. O tmux estreita o quadro antigo na hora (linhas cortadas, essa borda inclusive) antes de
-  o app redesenhar no SIGWINCH, e a asserção pegava a resposta cortada desse quadro. Sob carga, com a suíte inteira
-  rodando junto, falhou 10 vezes em 264. Os despejos mostram, em todas, o quadro completo do app entre 40 e 621 ms
-  depois, com o texto inteiro. Agora a espera pede também o fundo da cápsula fechado na largura nova (`╰…╯`), que o
-  corte deixa aberto; as asserções (nenhuma linha acima de 48 colunas, o fim da resposta presente) não mudaram, e
-  num quadro com a resposta truncada pelo app a asserção do texto continua reprovando.
+  do editor em 48 colunas. Logo depois do resize, uma tela pode trazer essa borda já em 48 colunas e o resto ainda do
+  quadro de 80 colunas cortado em 48 (a primeira linha da resposta cortada, o fundo da cápsula `╰` sem o `╯`), e a
+  asserção pegava a resposta cortada dessa tela. Sob carga, com a suíte inteira rodando junto, falhou 10 vezes em
+  264. Os 10 despejos mostram essa tela e, entre 40 e 621 ms depois, o quadro completo do app, com o texto inteiro.
+  Agora a espera pede também o fundo da cápsula fechado na largura nova (`╰…╯`), que essa tela não tem; as
+  asserções (nenhuma linha acima de 48 colunas, o fim da resposta presente) não mudaram, e num quadro com a resposta
+  truncada pelo app a asserção do texto continua reprovando (`0ef5c3b69`; a mensagem desse commit atribui a tela só
+  ao corte do tmux, o que o `╮` da borda desmente: revisão 6, R6-4).
 
 ## Revisão de código (code-reviewer, 2026-12-11)
 
@@ -1176,6 +1178,18 @@ permissões e `UIPromptTracker` e o teste da compactação, não teve achado blo
 | R5-O1. O caso do SDK no `gate.test.ts` fixava o terceiro argumento do wrapper (`undefined`) | observação | aplicado (`7ff13dd7d`): o caso confere uma chamada e só o título e as opções do gate |
 | R5-O2. O `UIPromptTracker` não tem teste próprio | observação | mantido: o `gate.test.ts` usa o tracker real, e o E2E do ACP passa pelo runner |
 
+Sexta revisão (o BUG-AH, os seguimentos da quinta, a espera do resize e esta spec), sem achado bloqueante nem
+importante: o timer `ref` do `waitFor` é limpo em todos os caminhos (fim do job, timeout, abort, run removido) e não
+prende o Ctrl+C nem o encerramento do `-p`, que saem por `process.exit`.
+
+| Achado | Severidade | Disposição |
+|---|---|---|
+| R6-1. A entrada do BUG-AH no `docs/MEMORY.md` citava o teste como E2-6, id da linha do `monitor` | menor | corrigido: E2-51 |
+| R6-2. O "Relatório" seguia no head `7f4bb2560`, e um parser próprio contou 534 linhas na matriz | observação | o "Relatório" foi regravado com as três rodadas novas; os 532 são os ids do `matrix_stats.py`, sem duplicata: K3-skip-1 e K3-skip-2 detalham a linha J3-25 e não contam à parte |
+| R6-3. O vermelho do E2-51 depende de o job (`sleep 1.5`) ainda rodar quando o `wait` começa | observação | mantido: entre o `start` e o `wait` há só um pedido ao LLM local, e o teste de unidade mede a causa sem relógio (com o caso do abort, R6-5); o "Andamento" deixou de chamar o E2-51 de determinístico |
+| R6-4. O comentário do teste de resize e esta spec atribuíam a tela intermediária ao corte do tmux, mas um corte perderia o `╮` da borda | observação | corrigido (`70339b584`, `410b71357`): o comentário e "Testes corrigidos" descrevem a tela dos despejos, sem afirmar o mecanismo; a espera e as asserções não mudaram |
+| R6-5. O teste de unidade do BUG-AH não cobria o abort | observação | aplicado (`54be6070c`): o abort de um `wait` pendente devolve o loop; sem o `clearTimeout`, esse caso e o do fim do job ficam vermelhos |
+
 Varredura de test gaming (`test-gaming-check`, `doces.py --base origin/main`): 11 TRAVESSURA e 1 REVIEW, todos
 justificados. Três
 em `bench/e2e_live/smokes.py` são os oráculos dos smokes live (conferem o cabeçalho de sessão e o `agent_settled`).
@@ -1193,13 +1207,14 @@ no padrão (`3c00d1740`, seção "Testes corrigidos").
 
 ## Relatório
 
-Estado em 2026-12-11 no head `7f4bb2560` da branch `test/e2e-suite`, o das três rodadas abaixo. O commit deste
-relatório só muda docs (esta seção, o andamento e duas entradas do `docs/MEMORY.md`); o gate final
-(`verify-all.sh full`, que inclui o `test:e2e`) roda no head do PR, e o resultado dele está na descrição do PR.
+Estado em 2026-12-11 no head `3f74a14c3` da branch `test/e2e-suite`, o das três rodadas abaixo. Depois delas mudaram
+só docs (esta seção, o andamento, a revisão 6 e uma entrada do `docs/MEMORY.md`), o comentário do teste de resize e
+um teste de unidade novo, que fica fora do `test:e2e` (revisão 6). O gate final (`verify-all.sh full`, que inclui o
+`test:e2e`) roda no head do PR, e o resultado dele está na descrição do PR.
 
-- **Cenários:** 531 linhas na matriz: 519 cobertas, 11 N/A com motivo e 1 bloqueada (J2-18, BUG-U). Cada linha
+- **Cenários:** 532 linhas na matriz: 520 cobertas, 11 N/A com motivo e 1 bloqueada (J2-18, BUG-U). Cada linha
   tem um caminho feliz e um de falha ou contraste.
-- **Testes:** 1118 testes em 99 arquivos `*.e2e.test.ts` (`packages/coding-agent/test/e2e/`), pelas interfaces
+- **Testes:** 1119 testes em 99 arquivos `*.e2e.test.ts` (`packages/coding-agent/test/e2e/`), pelas interfaces
   `-p`, `--mode json`, `--output-format stream-json`, `--mode rpc`, `--mode acp`, SDK, TUI no tmux, `npm install` dos
   pacotes empacotados e o binário standalone.
 - **Cobertura por fonte:** 74 extensões, 68 flags do `--help`, 44 comandos RPC, 40 ferramentas, 146 chaves de
@@ -1210,9 +1225,9 @@ relatório só muda docs (esta seção, o andamento e duas entradas do `docs/MEM
 
 | Rodada | Início (UTC) | Duração | Load no início e no fim | Resultado |
 |---|---|---|---|---|
-| 1 | 2026-12-11 19:51:46 | 228 s (3 min 48 s) | 15.69 → 31.56 | 1118 de 1118 verdes; nenhum tmux, raiz `nye2e-*` ou CLI restante |
-| 2 | 2026-12-11 19:55:34 | 219 s (3 min 39 s) | 31.56 → 46.69 | 1118 de 1118 verdes; nenhum tmux, raiz `nye2e-*` ou CLI restante |
-| 3 | 2026-12-11 19:59:13 | 230 s (3 min 50 s) | 46.69 → 42.56 | 1118 de 1118 verdes; nenhum tmux, raiz `nye2e-*` ou CLI restante |
+| 1 | 2026-12-11 22:12:38 | 269 s (4 min 29 s) | 20.80 → 62.66 | 1119 de 1119 verdes; nenhum tmux, raiz `nye2e-*` ou CLI restante |
+| 2 | 2026-12-11 22:17:07 | 281 s (4 min 41 s) | 62.66 → 55.93 | 1119 de 1119 verdes; nenhum tmux, raiz `nye2e-*` ou CLI restante |
+| 3 | 2026-12-11 22:21:48 | 314 s (5 min 14 s) | 55.93 → 65.85 | 1119 de 1119 verdes; nenhum tmux, raiz `nye2e-*` ou CLI restante |
 
 - **Flakes:** 0 nas três rodadas acima. Antes delas, duas sequências pararam na rodada 1, por defeitos de teste
   que só apareciam numa faixa de carga: sob load 85, K1-18 (arquivo de sessão lido cedo) e K4-1 (refresh do
@@ -1220,14 +1235,21 @@ relatório só muda docs (esta seção, o andamento e duas entradas do `docs/MEM
   do CLI) e G3-12 (o tmux rola a tela quando o painel morre). Os quatro foram diagnosticados com uma reprodução e
   corrigidos sem retry nem asserção mais frouxa (seção "Testes corrigidos"). Uma terceira sequência teve a rodada 1
   verde (1117 de 1117 em 348 s, load 30 a 78) e foi parada de propósito para aplicar a revisão 3, que mudou dois
-  testes. Nenhum teste tem retry.
-- **Revisão:** três passadas do `code-reviewer` (a branch inteira e dois deltas), sem achado bloqueante; cada achado
-  foi corrigido ou mantido com o motivo (seção "Revisão de código"). A varredura de test gaming da branch deu 9
-  alertas, todos justificados na mesma seção.
+  testes. A quarta, no head `7f4bb2560`, teve as três verdes (228, 219 e 230 s, 1118 de 1118); o gate final achou
+  depois a regressão do fix BUG-C no `gate.ts`. A quinta, no bundle com esse fix, parou na rodada 1 no E2-2, que
+  falhava raro sob carga e expôs o BUG-AH (um `run wait` em `-p` encerrava o CLI); uma reprodução sob carga o pegou
+  2 vezes em 480 antes do fix. Na mesma reprodução, com a suíte inteira rodando junto, caiu uma vez o teste de
+  resize de 80 para 48 colunas: a espera pegava o quadro que o tmux corta antes de o app redesenhar. Uma reprodução
+  o pegou 10 vezes em 264; com a espera corrigida, passou 52 de 52 sob a mesma carga (seção "Testes corrigidos").
+  As três rodadas acima são as do head com os dois fixes e a espera corrigida. Nenhum teste tem retry.
+- **Revisão:** seis passadas do `code-reviewer` (a branch inteira e cinco deltas, o último sobre o BUG-AH e a
+  espera do resize), sem achado bloqueante; cada achado foi corrigido ou mantido com o motivo (seção "Revisão de código"). A
+  varredura de test gaming da branch deu 12 alertas (11 TRAVESSURA e 1 REVIEW), todos justificados na mesma seção.
 - **Vermelhos provocados:** 32 (23 falhas injetadas no bundle e 9 fixes desta branch revertidos nele), todos
   vermelhos contra a falha e verdes no bundle real (seção "Vermelhos provocados").
-- **Bugs:** 38 de produto achados pela suíte (U4a, T67, B1 a B3 e BUG-A a BUG-AG), mais a regressão do `/checkup`
-  criada e corrigida na branch, o teto da lane live (`bench/`) e 1 defeito do suporte. Cada um tem teste vermelho
+- **Bugs:** 39 de produto achados pela suíte (U4a, T67, B1 a B3 e BUG-A a BUG-AH), mais duas regressões de fixes
+  desta branch, criadas e corrigidas nela (o `/checkup` do BUG-F e o gate de permissões do BUG-C), o teto da lane
+  live (`bench/`) e 1 defeito do suporte. Cada um tem teste vermelho
   antes do fix e o fix em commit próprio. BUG-T é parcial e BUG-U está bloqueado, os dois por decisão do dono.
 - **Live:** 10 de 10 smokes por US$ 0,0077 (teto US$ 2, `docs/bench/e2e-live.md`), fora do CI.
 - **N/A (11):** F1-1d (gate à parte, `npm run test:mcp-conformance`), F1-6a (sem protocolo gráfico sob tmux), J2-22
@@ -1283,10 +1305,14 @@ relatório só muda docs (esta seção, o andamento e duas entradas do `docs/MEM
   fix do BUG-C no gate de permissões (tabela "Bugs encontrados": testes vermelhos `913eada90` e `70bb28c5e`, fixes
   `662a5bf1a` e `b4260c179`; a primeira rodada passou na unidade e o E2E do ACP a reprovou no bundle); um
   afirmava o comportamento que o fix B2 corrigiu ("Testes corrigidos", `3c00d1740`). Como o `src` mudou, as três
-  rodadas do `test:e2e` serão refeitas no bundle novo (seção "Relatório").
+  rodadas do `test:e2e` foram refeitas no bundle novo (entrada seguinte).
 - 2026-12-11: a primeira rodada do `test:e2e` no bundle com esses fixes (head `f51df7fa8`) reprovou o E2-2 (`run
   stop`), que nunca tinha falhado no 3x. Uma reprodução sob carga (a suíte inteira rodando junto) o pegou 2 vezes
-  em 480 com a mesma assinatura (código 0, stderr vazio, eventos cortados no início do `wait`), e um caso
-  determinístico (E2-51) provou a causa: o BUG-AH (tabela "Bugs encontrados": testes vermelhos `12fc0e334` e
-  `300f347f8`, fix `bd053ae95`). A revisão 5 foi tratada (`3c56969b7`, `7ff13dd7d`; seção "Revisão de código").
-  As três rodadas recomeçam no head com o fix.
+  em 480 com a mesma assinatura (código 0, stderr vazio, eventos cortados no início do `wait`), e um caso dirigido
+  (E2-51) provou a causa: o BUG-AH (tabela "Bugs encontrados": testes vermelhos `12fc0e334` e `300f347f8`, fix
+  `bd053ae95`). A revisão 5 foi tratada (`3c56969b7`, `7ff13dd7d`; seção "Revisão de código"). Na mesma reprodução
+  caiu uma vez o teste de resize de 80 para 48 colunas, por uma corrida da espera com o redesenho ("Testes
+  corrigidos", `0ef5c3b69`: 10 falhas em 264 antes, 52 de 52 depois, sob carga). As três rodadas seguidas no head
+  `3f74a14c3` passaram (seção "Relatório"). A revisão 6 não teve achado bloqueante, e os cinco achados foram
+  tratados (`54be6070c`, `70339b584`, `410b71357` e esta spec; seção "Revisão de código"). Depois das três rodadas
+  mudaram só docs, o comentário do teste de resize e um teste de unidade, que fica fora do `test:e2e`.
