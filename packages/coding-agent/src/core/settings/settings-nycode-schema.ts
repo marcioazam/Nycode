@@ -97,7 +97,8 @@ const HarnessSettingsSchema = Type.Object({
 			trim: flag("Trim docs and tool schemas in headless runs. NYCODE_HEADLESS_TRIM takes precedence.", true),
 			tools: Type.Optional(
 				Type.Union([Type.Literal("lean"), Type.Literal("all")], {
-					description: '"all" keeps subagent, memory, lsp and todo tools. NYCODE_HEADLESS_TOOLS takes precedence.',
+					description:
+						'"all" keeps subagent, memory, skill, lsp and todo tools. NYCODE_HEADLESS_TOOLS takes precedence.',
 					default: SETTINGS_DEFAULTS.harness.headless.tools,
 				}),
 			),

@@ -186,7 +186,7 @@ These keys only exist, validate, and are read here; the built-in extensions that
 | `subagent.respawn` | boolean | `true` | `NYCODE_SUBAGENT_RESPAWN` | Respawn a crashed foreground subagent. |
 | `harness.headless.lean` | boolean | `true` | `NYCODE_HEADLESS_LEAN` | Lean prompt and tools in top-level headless runs. |
 | `harness.headless.trim` | boolean | `true` | `NYCODE_HEADLESS_TRIM` | Trim docs and tool schemas in headless runs. |
-| `harness.headless.tools` | `"lean" \| "all"` | `"lean"` | `NYCODE_HEADLESS_TOOLS` | `"all"` keeps `subagent`, `memory`, `lsp_*`, and `todo` in headless runs. |
+| `harness.headless.tools` | `"lean" \| "all"` | `"lean"` | `NYCODE_HEADLESS_TOOLS` | `"all"` keeps `subagent`, `memory`, `skill`, `lsp_*`, and `todo` in headless runs. |
 | `harness.headless.floor` | boolean | `true` | `NYCODE_HEADLESS_FLOOR` | Add the headless instruction floor. |
 | `tools.bash.backgroundOnTimeout` | boolean | `true` | `NYCODE_BASH_TIMEOUT_BG` | Keep a command that hits a timeout of 120 s or more running in the background instead of killing it: in an interactive session with the `run` extension loaded, the run registry takes it over and reports when it finishes. A shorter timeout is treated as a probe and stops the command. Without the `run` extension, in print mode, in subagents and in a call another tool made (a script) the command stops at its timeout. An adopted command keeps its output pipes to Nycode: after Nycode exits it stops at its next write. `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` turns it off. |
 | `tools.timeouts.bash` | integer (ms) | `600000` | `BASH_DEFAULT_TIMEOUT_MS` | Timeout of a bash call that sets none; clamped to 1000..1800000. |

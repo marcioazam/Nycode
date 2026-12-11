@@ -21,6 +21,7 @@
 
 ### Changed
 
+- Top-level headless runs (`-p` and JSON mode, outside subagents) no longer activate the `skill` tool: it had 0 calls in the 202 stored top-level `-p` runs that offered it (the tool exists only where skills are installed) and its schema costs ~380 prompt tokens per request; with the headless floor off the `<skills>` list stays in the prompt and the model can `read` a `SKILL.md`, with the floor on (the default) only a user-typed `/skill:name` remains, and `harness.headless.tools: "all"` (`NYCODE_HEADLESS_TOOLS=all`) keeps it
 - Codemode scripts that run out of memory now end with an error, even inside `try`/`catch`; their `catch` and `finally` blocks no longer run (`quickjs-wasi` 3.7.1, QuickJS-NG 0.18.0)
 - Workflow journals recorded before the `quickjs-wasi` 3.7.1 update are refused on resume, because the sandbox fingerprint changed and a replay on the new VM could differ
 - An MCP tool call whose server keeps sending progress ends after one hour, or after the server's `timeout` when that is longer; before, progress kept the call open without limit (`@nycode/mcp` `maxTotalTimeoutMs`)
