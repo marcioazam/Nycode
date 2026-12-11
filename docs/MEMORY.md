@@ -377,3 +377,13 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   em `result.json` (`config.task.git_commit_id`) em todas essas versões, e o S2 o confere (ADR-0051). Evidência:
   `~/.local/share/uv/tools/harbor/uv-receipt.toml`; a classe base que `bench/harbor/nycode_agent.py` importa, em
   `harbor/agents/installed/` das duas versões no cache do uv.
+- 2026-12-11 medição: o pico de RSS (`ru_maxrss`, `/usr/bin/time`) do binário Bun do Nycode varia ~28 MiB com a
+  residência das páginas do próprio executável (tmpfs ou cache de página, mais o fault-around do kernel), sem mudança
+  no build: o mesmo arquivo mediu 94 MiB e 122 MiB no `--version` com 10 minutos de diferença, e duas árvores com o
+  mesmo código pareceram diferir 29 MiB. Compare builds só em rodadas intercaladas na mesma janela e use RssAnon
+  (smaps) como custo por processo. Evidência: `docs/perf/setup-lazy-binario-2026-12-11.md`.
+- 2026-12-11 binário: compile variantes do binário a partir do `packages/coding-agent` da própria árvore, como o
+  `build:binary`. Uma entrada fora do repositório que importa `@nycode/ai/...` pelo `node_modules` puxa o `dist`,
+  enquanto o CLI resolve `@nycode/*` pelos `paths` do tsconfig (o `src`), e módulos com estado ficam duplicados
+  (`auth/oauth/load.ts`): o registro cai numa cópia e o uso lê a outra. Sintoma: `Cannot find module
+  '/$bunfs/root/authorization-code/anthropic.ts'` no login.
