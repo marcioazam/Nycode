@@ -131,7 +131,16 @@ goal, `docs/bench/goal-2026-12-11.md`), e quais mudanças têm evidência sufici
 ## Lacunas
 
 - Rede de saída nos contêineres do TB 2.x: fechada acima (Q3).
-- Se os outros harnesses informam tempo ao modelo: o código deles não foi lido.
+- Se os outros harnesses informam tempo ao modelo, conferido em parte em 2026-12-11 ~17:03:
+  - O Codex CLI põe `Wall time: N seconds` e o código de saída no cabeçalho de todo resultado de comando
+    (`codex-rs/core/src/tools/context.rs`, `response_header`; `codex-rs/core/src/tools/mod.rs`,
+    `format_exec_output_for_model`; lido no GitHub por dois provedores). É a duração do comando, não o tempo da tarefa
+    nem o que resta.
+  - O Pi 1.8.0 não mostra duração (`dist/core/tools/bash.js`).
+  - O Nycode guarda `wall_time_seconds` só no resultado estruturado do bash (`bash.ts:700-711`); o texto que o modelo
+    recebe é a saída formatada, sem a duração.
+  - Fica sem hipótese: nenhuma fonte mede o efeito da duração por comando. O Claude Code, o Terminus 2 e o KIRA não
+    foram lidos.
 - Efeito medido de qualquer instrução contra a verificação entregue ao usuário: nenhum.
 - Só o Perplexity trouxe alguns números citados no relatório do scout (termination lag, SWE-Effi, StopLoss). Eles
   ficam fora das decisões.
@@ -154,3 +163,5 @@ goal, `docs/bench/goal-2026-12-11.md`), e quais mudanças têm evidência sufici
 | Parallel (leitura) | harborframework.com/docs/tasks | não (nada sobre rede) |
 | Keenable (leitura com prompt, minha) | arxiv.org/pdf/2610.10833 e o guia do GPT-5 | não (extração truncada) |
 | `curl` + busca no texto (minha) | arxiv.org/html/2610.10833 e o guia do GPT-5 | sim (frases conferidas) |
+| Perplexity (`perplexity_search`, minha) | Formato da saída do `exec` no código do Codex CLI (`codex-rs`): "Wall time", código de saída, truncagem | sim |
+| Keenable (busca, minha) | codex-rs exec tool output format "Wall time" exit code | sim (trechos do código no GitHub) |
