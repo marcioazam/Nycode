@@ -92,6 +92,7 @@
 - The `workflow` tool runs scripts in the bundled CLI (`dist/bundle`); before, every run failed with `Cannot find module '…/chunks/worker.js'`, because the workflow sandbox did not resolve the codemode VM and worker the way the `codemode` tool does
 - `--no-skills` (`-ns`) and `--bare` also turn off the skills the built-in `claude-skills` extension adds (such as the agent directory's skills) and its `/skill:` expansion; before, those skills still loaded and expanded
 - In ACP mode, a tool call the permission gate asks about (such as a write in the default mode) reaches the client as `session/request_permission`; before, the gate asked with its allow / allow for this session / allow always / deny menu, which never reaches an ACP client, so the call was denied. ACP clients get allow once or reject, with no allow always
+- RPC `set_steering_mode` and `set_follow_up_mode` refuse a mode other than `"all"` or `"one-at-a-time"` (`success: false`) and keep the current mode; before, any text was accepted and saved to the global settings
 
 ### Removed
 

@@ -431,3 +431,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `ctx.mode === "print"`, então no ACP não há "permitir sempre". Pergunta que precisa chegar ao cliente ACP é
   `confirm`. Evidência: `test/e2e/modes/acp.e2e.test.ts` (vermelho antes do fix) e
   `test/core/permissions/gate.test.ts`.
+- 2026-12-11 rpc: o servidor RPC só confere que a linha é um objeto JSON e segue com `parsed as RpcCommand`
+  (`src/modes/rpc/rpc-mode.ts`); os campos não são validados contra o tipo de `rpc-types.ts`. Enum que vem do cliente
+  precisa de checagem no `command-handler.ts`: `set_steering_mode` e `set_follow_up_mode` aceitavam qualquer texto e
+  o gravavam nas configurações globais (`setGlobal`). Evidência: `test/e2e/modes/rpc-queue.e2e.test.ts` (vermelho
+  antes do fix) e `test/modes/rpc/server/command-handler.test.ts`.

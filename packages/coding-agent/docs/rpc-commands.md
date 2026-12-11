@@ -391,6 +391,8 @@ Modes:
 - `"all"`: Deliver all steering messages after the current assistant turn finishes executing its tool calls
 - `"one-at-a-time"`: Deliver one steering message per completed assistant turn (default)
 
+Any other mode is refused (`success: false`) and the current mode stays.
+
 Response:
 
 ```json
@@ -422,6 +424,8 @@ Control how follow-up messages (from `follow_up`) are delivered.
 Modes:
 - `"all"`: Deliver all follow-up messages when agent finishes
 - `"one-at-a-time"`: Deliver one follow-up message per agent completion (default)
+
+Any other mode is refused (`success: false`) and the current mode stays.
 
 Response:
 
