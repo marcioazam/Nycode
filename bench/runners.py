@@ -6,6 +6,7 @@ per-run records of METRICS (None when the transcript does not carry them; rounds
 No adapter logs or writes the OAuth token: callers put it in `env` and it stays in the process environment.
 """
 
+import contextlib
 import hashlib
 import json
 import os
@@ -486,20 +487,27 @@ def _tree_entries(root: Path) -> set[str]:
     return entries
 
 
+def _unlock(root: Path) -> None:
+    """Give the owner rwx on every directory under root so rmtree can empty dirs an agent locked (chmod 000)."""
+    if root.is_symlink():  # an agent-made link: chmod would follow it out of the tree
+        return
+    root.chmod(0o700)
+    for cur, dirs, _ in os.walk(root, topdown=True, followlinks=False):
+        p = Path(cur)
+        p.chmod(0o700)
+        for d in dirs:
+            dp = p / d
+            if not dp.is_symlink():
+                dp.chmod(0o700)
+
+
 def _replace_hidden(src: Path, dst: Path) -> None:
     """Replace any agent-controlled wd/hidden (dir, file, or symlink) with a clean copy of src."""
     if os.path.lexists(dst):
         if dst.is_symlink() or not dst.is_dir():
             dst.unlink()
         else:
-            dst.chmod(0o700)
-            for cur, dirs, _ in os.walk(dst, topdown=True, followlinks=False):
-                p = Path(cur)
-                p.chmod(0o700)
-                for d in dirs:
-                    dp = p / d
-                    if not dp.is_symlink():
-                        dp.chmod(0o700)
+            _unlock(dst)
             shutil.rmtree(dst)
     if os.path.lexists(dst):
         raise OSError(f"could not remove existing {dst}")
@@ -743,6 +751,9 @@ def run_case(
                     why |= {"check": case["test_cmd"], "test_exit": t_rc}
         return done(passed, err)
     finally:
-        shutil.rmtree(wd, ignore_errors=True)
-        if session_dir is not None:
-            shutil.rmtree(session_dir, ignore_errors=True)
+        # Early returns skip _replace_hidden: a dir the agent locked would stop rmtree and leak the workdir.
+        for d in (wd, session_dir):
+            if d is not None:
+                with contextlib.suppress(OSError):
+                    _unlock(d)
+                shutil.rmtree(d, ignore_errors=True)

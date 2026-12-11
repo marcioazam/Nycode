@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -158,6 +158,49 @@ exit 0
 		assert.deepEqual(readdirSync(fx.isolatedTmp), [], "scratch dirs leaked in TMPDIR on early return");
 		assert.deepEqual(readdirSync(fx.runnerTemp), [], "scratch dirs leaked in RUNNER_TEMP on early return");
 	} finally {
+		rmSync(fx.root, { recursive: true, force: true });
+	}
+});
+
+test("run-static.sh mutation keeps the temp dirs a mutant's tests leave, locked ones included, out of TMPDIR", () => {
+	// A mutant that breaks a cleanup leaks temp dirs, some locked (chmod 000); one leaked into a subagent's TMPDIR
+	// made the next subagent spawn fail with EACCES (2026-12-10).
+	const fakeMutmut = `#!/usr/bin/env bash
+if [ "$1" = run ]; then
+  d=$(mktemp -d) && mkdir -p "$d/locked/sub" && chmod 000 "$d/locked/sub" "$d/locked" && echo "$d" >>"$LOCK_MARKER"
+  mkdir -p mutants
+  printf '{"killed": 1, "total": 1}\\n' > mutants/mutmut-cicd-stats.json
+fi
+exit 0
+`;
+	const fx = makeFixture(fakeMutmut);
+	const marker = join(fx.root, "locked-dirs");
+	try {
+		for (const [i, runnerTemp] of [fx.runnerTemp, undefined].entries()) {
+			const env = {
+				...process.env,
+				BASE_SHA: fx.baseSha,
+				TMPDIR: fx.isolatedTmp,
+				LOCK_MARKER: marker,
+				PATH: `${fx.fakeBin}:${process.env.PATH ?? ""}`,
+			};
+			delete env.RUNNER_TEMP;
+			if (runnerTemp) env.RUNNER_TEMP = runnerTemp;
+			const res = spawnSync("bash", ["scripts/ci/run-static.sh", "mutation"], {
+				cwd: fx.repo,
+				env,
+				encoding: "utf8",
+			});
+			assert.equal(res.status, 0, res.stderr || res.stdout);
+			const where = runnerTemp ? "with RUNNER_TEMP" : "without RUNNER_TEMP";
+			// One locked dir per mutated file (a.py, b.py): without them the leak checks below prove nothing.
+			const lockedDirs = readFileSync(marker, "utf8").trim().split("\n").length;
+			assert.equal(lockedDirs, 2 * (i + 1), `the fake mutant did not lock its temp dirs ${where}`);
+			assert.deepEqual(readdirSync(fx.isolatedTmp), [], `temp dirs leaked in TMPDIR ${where}`);
+			assert.deepEqual(readdirSync(fx.runnerTemp), [], `temp dirs leaked in RUNNER_TEMP ${where}`);
+		}
+	} finally {
+		spawnSync("chmod", ["-R", "u+rwX", fx.root]); // rmSync cannot empty a dir the fake mutant locked
 		rmSync(fx.root, { recursive: true, force: true });
 	}
 });

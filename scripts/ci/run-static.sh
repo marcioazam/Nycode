@@ -22,8 +22,13 @@ else
   OWN_TMP=1
 fi
 MUTATION_SCRATCH=''
+# Tests can leave dirs they locked (chmod 000), which rm -rf cannot empty; chmod -R skips symlinks.
+rm_scratch() {
+  chmod -R u+rwX -- "$1" 2>/dev/null
+  rm -rf -- "$1"
+}
 cleanup_tmp() {
-  [ -n "$MUTATION_SCRATCH" ] && rm -rf -- "$MUTATION_SCRATCH"
+  [ -n "$MUTATION_SCRATCH" ] && rm_scratch "$MUTATION_SCRATCH"
   [ "$OWN_TMP" -eq 1 ] && rm -rf -- "$TMP"
 }
 trap cleanup_tmp EXIT
@@ -184,8 +189,10 @@ mutate_file() {
   local baseline=$1 f=$2 dir=$3 t=$4 scratch=$5 score killed total base
   git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$scratch"
   printf '[mutmut]\nsource_paths=%s\nonly_mutate=%s\npytest_add_cli_args_test_selection=%s\n' "$dir" "$f" "$t" >"$scratch/setup.cfg"
+  # The tests' temp files stay in the scratch: a mutant that breaks a cleanup leaks them, some locked.
+  mkdir "$scratch/.tmp"
   (
-    cd "$scratch" && timeout 900 mutmut run >"$scratch/run.log" 2>&1
+    cd "$scratch" && TMPDIR="$scratch/.tmp" timeout 900 mutmut run >"$scratch/run.log" 2>&1
     mutmut export-cicd-stats >/dev/null 2>&1
   ) || true
   if [ ! -f "$scratch/mutants/mutmut-cicd-stats.json" ] || grep -q 'Stopping early' "$scratch/run.log"; then
@@ -229,7 +236,7 @@ mutation() {
     scratch=$(mktemp -d "$TMP/mutmut.XXXXXX")
     MUTATION_SCRATCH=$scratch
     mutate_file "$baseline" "$f" "$dir" "$t" "$scratch"
-    rm -rf -- "$scratch"
+    rm_scratch "$scratch"
     MUTATION_SCRATCH=''
   done
 }
