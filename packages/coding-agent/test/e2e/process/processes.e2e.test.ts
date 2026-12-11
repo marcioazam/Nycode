@@ -31,9 +31,10 @@ describe("/ps", () => {
 	test("E2-11 lists the Nycode process and its running job with memory; /ps kill ends the job and only it", async () => {
 		await startSleeper("62.1");
 		const [listing] = notices(await rpc.prompt("/ps"));
-		expect(listing).toMatch(/^\s*\d+\s+\d+ MB\s+nycode$/m);
+		// A row is `pid  RSS MB[ swap N MB]  command` (process-tree/tree.ts): the swap part shows once the kernel swaps.
+		expect(listing).toMatch(/^\s*\d+\s+\d+ MB(?: swap \d+ MB)?\s+nycode$/m);
 		expect(listing).toMatch(/total: \d+ processos · \d+ MB residente · \d+ MB em swap$/);
-		const jobPid = Number(/^\s*(\d+)\s+\d+ MB\s+sleep 62\.1$/m.exec(listing ?? "")?.[1]);
+		const jobPid = Number(/^\s*(\d+)\s+\d+ MB(?: swap \d+ MB)?\s+sleep 62\.1$/m.exec(listing ?? "")?.[1]);
 		expect(jobPid).toBeGreaterThan(0);
 
 		expect(notices(await rpc.prompt(`/ps kill ${jobPid}`))).toEqual([
