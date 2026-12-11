@@ -14,7 +14,7 @@ import { resolveToCwd } from "../../core/tools/path-resolution.ts";
 import type { ReadToolDetails } from "../../core/tools/read/read.ts";
 import { atomicWriteFile } from "../../fs/atomic-write.ts";
 import { assertSafeLocalFilePath } from "../../fs/safe-file-io.ts";
-import { applyLineEdit, formatTagged, TAG_PREFIX } from "./hashline.ts";
+import { applyLineEdit, formatTagged, TAG_PREFIX, withoutReadNumbers } from "./hashline.ts";
 
 /** True when the hashline edit mode is on. */
 function hashlineEnabled(env: Record<string, string | undefined> = process.env): boolean {
@@ -36,7 +36,10 @@ export default function hashlineEditExtension(
 		// Tag only the file lines; a trailing "[Showing lines …]" notice stays as is.
 		const count = range.endLine - range.startLine + 1;
 		const lines = first.text.split("\n");
-		const tagged = formatTagged(lines.slice(0, count).join("\n"), range.startLine);
+		const tagged = formatTagged(
+			withoutReadNumbers(lines.slice(0, count), range.startLine).join("\n"),
+			range.startLine,
+		);
 		const rest = lines.slice(count);
 		const text = rest.length > 0 ? `${tagged}\n${rest.join("\n")}` : tagged;
 		return { content: [{ type: "text", text }, ...event.content.slice(1)] };

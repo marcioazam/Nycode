@@ -436,3 +436,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   precisa de checagem no `command-handler.ts`: `set_steering_mode` e `set_follow_up_mode` aceitavam qualquer texto e
   o gravavam nas configurações globais (`setGlobal`). Evidência: `test/e2e/modes/rpc-queue.e2e.test.ts` (vermelho
   antes do fix) e `test/modes/rpc/server/command-handler.test.ts`.
+- 2026-12-11 edição: desde #539 o `read` numera cada linha (número alinhado e tab, `formatNumberedLines` em
+  `src/core/tools/read/read.ts`; `NYCODE_READ_LINE_NUMBERS=0` desliga), e quem pós-processa o texto do `read` recebe
+  esse prefixo. A `hashline-edit` (#471, `NYCODE_EDIT_MODE=hashline`) gerava a tag da linha numerada e o
+  `edit_lines` confere a linha do arquivo, então nenhuma tag casava. `withoutReadNumbers`
+  (`src/extensions/hashline-edit/hashline.ts`) tira o prefixo antes da tag. Evidência:
+  `test/e2e/integrations/edits.e2e.test.ts` (hashline, vermelho antes do fix) e
+  `test/extensions/hashline-edit/hashline-edit.test.ts`.
