@@ -509,3 +509,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   (`nesting/index.ts`, senão cada processo tinha orçamento próprio). Evidência:
   `test/extensions/subagent/fleet/fleet.test.ts` e `nesting/subagent-nesting.test.ts` (BUG-Q) e
   `test/e2e/agentic/delegation.e2e.test.ts` (I3-13).
+- 2026-12-11 lsp: um publish vazio apaga a entrada do `DiagnosticsStore` (`extensions/lsp/diagnostics.ts`), mas fica
+  registrado em `published`. "Sem diagnóstico guardado" não quer dizer "servidor calado": com `lspV2` o
+  `silentVerdict` só olhava se o arquivo estava aberto e chamava de `cold` um arquivo limpo. Agora pergunta
+  `publishedFor(versão do documento aberto)`; publish sem versão conta, como no `waitForPublish`. Evidência:
+  `test/extensions/lsp/v2/lsp-v2.test.ts` e `reactive/reactive-diagnostics.test.ts` (BUG-R) e
+  `test/e2e/integrations/lsp-dap.e2e.test.ts` (I3-3).

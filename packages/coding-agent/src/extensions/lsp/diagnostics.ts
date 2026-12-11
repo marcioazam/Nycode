@@ -48,6 +48,12 @@ export class DiagnosticsStore {
 		return this.published.has(this.key(serverId, root, file));
 	}
 
+	/** Whether the server's last publish for `file` answers document `version` (an empty publish counts). */
+	publishedFor(serverId: string, root: string, file: string, version: number): boolean {
+		const last = this.published.get(this.key(serverId, root, file));
+		return last !== undefined && fresh(last.version, version);
+	}
+
 	get(serverId: string, root: string, file: string): StoredDiagnostics | undefined {
 		return this.diagnostics.get(this.key(serverId, root, file));
 	}

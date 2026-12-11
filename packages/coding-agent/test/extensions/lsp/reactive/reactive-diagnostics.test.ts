@@ -63,6 +63,19 @@ describe("DiagnosticsStore.waitForPublish", () => {
 	});
 });
 
+// BUG-R: whether the server answered for the open document, an empty answer included.
+describe("DiagnosticsStore.publishedFor", () => {
+	it("counts a publish for this document version or one without a version, never an older version", () => {
+		const store = new DiagnosticsStore();
+		expect(store.publishedFor("s", "/r", "/r/a.ts", 1)).toBe(false);
+		store.set("s", "/r", "file:///r/a.ts", [], 1);
+		expect(store.publishedFor("s", "/r", "/r/a.ts", 1)).toBe(true);
+		expect(store.publishedFor("s", "/r", "/r/a.ts", 2)).toBe(false);
+		store.set("s", "/r", "file:///r/a.ts", []);
+		expect(store.publishedFor("s", "/r", "/r/a.ts", 2)).toBe(true);
+	});
+});
+
 describe("DiagnosticsLedger", () => {
 	it("reports an error once, forgets it when fixed and reports it again when it returns", () => {
 		const ledger = new DiagnosticsLedger();

@@ -214,14 +214,17 @@ class LspManager {
 			.map((text) => `dependent of ${path.basename(file)}:\n${text}`);
 	}
 
-	/** The verdict for a file without recorded diagnostics: no server, not opened, or a server still silent. */
+	/** The verdict for a file without recorded diagnostics: no server, not opened, a server still silent, or clean. */
 	async silentVerdict(ctx: ExtensionContext, file: string): Promise<DiagnosticVerdict> {
 		const { matches } = await this.matchingServers(ctx, file);
 		const match = matches[0];
 		if (!match) return { kind: "no_server" };
-		const client = this.clients.get(clientKey(match.server.id, match.root));
-		const opened = client?.openDocuments().some((doc) => doc.file === file) === true;
-		return opened ? { kind: "cold", server: match.server.id } : { kind: "not_opened", server: match.server.id };
+		const doc = this.clients.get(clientKey(match.server.id, match.root))?.getOpenDocument(file);
+		if (!doc) return { kind: "not_opened", server: match.server.id };
+		// An empty publish deletes the stored list, so an answer for this version with nothing recorded is clean.
+		return this.diagnostics.publishedFor(match.server.id, match.root, file, doc.version)
+			? { kind: "clean" }
+			: { kind: "cold", server: match.server.id };
 	}
 
 	async ensureDocumentForTool(
@@ -265,9 +268,10 @@ class LspManager {
 			}
 		}
 		const entries = this.diagnostics.getAllForFile(file);
-		if (entries.length === 0 && this.v2)
-			return `LSP diagnostics:\n\n${verdictLine(await this.silentVerdict(ctx, file), file)}`;
-		if (entries.length === 0) return `LSP diagnostics:\n\n✅ no diagnostics recorded for ${file}`;
+		if (entries.length === 0) {
+			const verdict = this.v2 ? verdictLine(await this.silentVerdict(ctx, file), file) : undefined;
+			return `LSP diagnostics:\n\n${verdict ?? `✅ no diagnostics recorded for ${file}`}`;
+		}
 		return joinSections(
 			"LSP diagnostics",
 			entries.map((entry) => formatLspDiagnostics(entry.serverId, entry.file, entry.diagnostics, entry.root)),
