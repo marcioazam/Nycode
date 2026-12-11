@@ -1190,17 +1190,17 @@ prende o Ctrl+C nem o encerramento do `-p`, que saem por `process.exit`.
 | R6-4. O comentário do teste de resize e esta spec atribuíam a tela intermediária ao corte do tmux, mas um corte perderia o `╮` da borda | observação | corrigido (`70339b584`, `410b71357`): o comentário e "Testes corrigidos" descrevem a tela dos despejos, sem afirmar o mecanismo; a espera e as asserções não mudaram |
 | R6-5. O teste de unidade do BUG-AH não cobria o abort | observação | aplicado (`54be6070c`): o abort de um `wait` pendente devolve o loop; sem o `clearTimeout`, esse caso e o do fim do job ficam vermelhos |
 
-Varredura de test gaming (`test-gaming-check`, `doces.py --base origin/main`): 11 TRAVESSURA e 1 REVIEW, todos
-justificados. Três
-em `bench/e2e_live/smokes.py` são os oráculos dos smokes live (conferem o cabeçalho de sessão e o `agent_settled`).
-Três em `claude-hooks/lifecycle.ts:51-53` mapeiam o resultado de um hook para o `outcome` documentado do
-`--include-hook-events` (BUG-O). Uma em `claude-compat/commands/skills/doctor.ts:147` é o `typeof` de um valor
-`unknown` lido de um símbolo global, que já existia no `origin/main` e só foi reindentado no BUG-F. Dois testes
-"removidos" foram renomeados com asserções iguais ou mais fortes: `ponytail/index.test.ts` (BUG-AA, agora exige
-`expandPromptTemplates: true`) e `respawn.test.ts` (BUG-AG, o caso da variável `0` passou para `respawnEnabled`).
-Os outros três vêm das correções dos gates. `test_verify_all.py` renomeou `test_full_adds_mutation_build_and_tests`
-para `test_full_adds_mutation_build_tests_and_e2e`, que confere a mesma lista de chamadas mais o `npm run test:e2e` que
-esta branch põe no `verify-all.sh full`; dele vem também o REVIEW, a contagem esperada de 4 para 5 etapas aprovadas.
+Varredura de test gaming (`test-gaming-check`, `doces.py --base origin/main`): 12 alertas, 9 TRAVESSURA e 3 REVIEW,
+todos justificados. Três em `bench/e2e_live/smokes.py` são os oráculos dos smokes live (conferem o cabeçalho de
+sessão e o `agent_settled`). Três em `claude-hooks/lifecycle.ts:51-53` mapeiam o resultado de um hook para o
+`outcome` documentado do `--include-hook-events` (BUG-O). Uma em `claude-compat/commands/skills/doctor.ts:147` é o
+`typeof` de um valor `unknown` lido de um símbolo global, que já existia no `origin/main` e só foi reindentado no
+BUG-F. Dois testes "removidos" foram renomeados com asserções iguais ou mais fortes: `ponytail/index.test.ts`
+(BUG-AA, agora exige `expandPromptTemplates: true`) e `respawn.test.ts` (BUG-AG, o caso da variável `0` passou para
+`respawnEnabled`). Os três REVIEW vêm das correções dos gates; dois deles eram TRAVESSURA até este parágrafo nomear
+os testes. `test_verify_all.py` renomeou `test_full_adds_mutation_build_and_tests` para
+`test_full_adds_mutation_build_tests_and_e2e`, que confere a mesma lista de chamadas mais o `npm run test:e2e` que
+esta branch põe no `verify-all.sh full`; dele vem também a contagem esperada de 4 para 5 etapas aprovadas.
 `compaction-wiring.test.ts` trocou "fails without a textual retry when the provider stays down" por dois casos: o
 antigo, com as mesmas asserções e `algorithmicFallback: false` explícito, e um novo que exige o fallback algorítmico
 no padrão (`3c00d1740`, seção "Testes corrigidos").
@@ -1244,7 +1244,7 @@ um teste de unidade novo, que fica fora do `test:e2e` (revisão 6). O gate final
   As três rodadas acima são as do head com os dois fixes e a espera corrigida. Nenhum teste tem retry.
 - **Revisão:** seis passadas do `code-reviewer` (a branch inteira e cinco deltas, o último sobre o BUG-AH e a
   espera do resize), sem achado bloqueante; cada achado foi corrigido ou mantido com o motivo (seção "Revisão de código"). A
-  varredura de test gaming da branch deu 12 alertas (11 TRAVESSURA e 1 REVIEW), todos justificados na mesma seção.
+  varredura de test gaming da branch deu 12 alertas (9 TRAVESSURA e 3 REVIEW), todos justificados na mesma seção.
 - **Vermelhos provocados:** 32 (23 falhas injetadas no bundle e 9 fixes desta branch revertidos nele), todos
   vermelhos contra a falha e verdes no bundle real (seção "Vermelhos provocados").
 - **Bugs:** 39 de produto achados pela suíte (U4a, T67, B1 a B3 e BUG-A a BUG-AH), mais duas regressões de fixes
