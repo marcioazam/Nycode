@@ -1176,13 +1176,20 @@ permissões e `UIPromptTracker` e o teste da compactação, não teve achado blo
 | R5-O1. O caso do SDK no `gate.test.ts` fixava o terceiro argumento do wrapper (`undefined`) | observação | aplicado (`7ff13dd7d`): o caso confere uma chamada e só o título e as opções do gate |
 | R5-O2. O `UIPromptTracker` não tem teste próprio | observação | mantido: o `gate.test.ts` usa o tracker real, e o E2E do ACP passa pelo runner |
 
-Varredura de test gaming (`test-gaming-check`, `doces.py --base origin/main`): 9 TRAVESSURA, todas justificadas. Três
+Varredura de test gaming (`test-gaming-check`, `doces.py --base origin/main`): 11 TRAVESSURA e 1 REVIEW, todos
+justificados. Três
 em `bench/e2e_live/smokes.py` são os oráculos dos smokes live (conferem o cabeçalho de sessão e o `agent_settled`).
 Três em `claude-hooks/lifecycle.ts:51-53` mapeiam o resultado de um hook para o `outcome` documentado do
 `--include-hook-events` (BUG-O). Uma em `claude-compat/commands/skills/doctor.ts:147` é o `typeof` de um valor
 `unknown` lido de um símbolo global, que já existia no `origin/main` e só foi reindentado no BUG-F. Dois testes
 "removidos" foram renomeados com asserções iguais ou mais fortes: `ponytail/index.test.ts` (BUG-AA, agora exige
 `expandPromptTemplates: true`) e `respawn.test.ts` (BUG-AG, o caso da variável `0` passou para `respawnEnabled`).
+Os outros três vêm das correções dos gates. `test_verify_all.py` renomeou `test_full_adds_mutation_build_and_tests`
+para `test_full_adds_mutation_build_tests_and_e2e`, que confere a mesma lista de chamadas mais o `npm run test:e2e` que
+esta branch põe no `verify-all.sh full`; dele vem também o REVIEW, a contagem esperada de 4 para 5 etapas aprovadas.
+`compaction-wiring.test.ts` trocou "fails without a textual retry when the provider stays down" por dois casos: o
+antigo, com as mesmas asserções e `algorithmicFallback: false` explícito, e um novo que exige o fallback algorítmico
+no padrão (`3c00d1740`, seção "Testes corrigidos").
 
 ## Relatório
 
