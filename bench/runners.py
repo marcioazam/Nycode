@@ -31,7 +31,13 @@ HOME = Path.home()
 EVALS_RUN = Path(os.environ.get("BENCH_EVALS_RUN", HOME / ".claude/evals/run.py"))
 _DEFAULT_PELO = HOME / ".pi/agent/claude-home/skills/pelo-em-ovo/scripts/run_pi.py"
 PELO_RUN_PI = Path(os.environ.get("BENCH_PELO_RUN_PI", _DEFAULT_PELO))
-HARBOR_VERSION = "0.25.0"
+# ADR-0051: every Harbor run names its version. Harbor minor releases may break behavior (0.28.0 changed the Pi agent's
+# exit status, Claude Code's cost accounting and the trial timeouts), so each pin is the version its comparison base
+# ran and a new pin needs a new base.
+# bench tiers: the frozen bench-pr base (docs/bench/baseline-main, suite s2) ran 0.28.0
+HARBOR_VERSION = "0.28.0"
+# bench sota: the TB 2.1 Reference Vault, never rerun, ran 0.27.0
+SOTA_HARBOR_VERSION = "0.27.0"
 # S1 of the record: run_pi.py stops the round when the live harness changes; staged arms see this as noise.
 DRIFT_MARK = "harness changed"
 # A run that reached the model always has cost > 0; none means auth, quota (429), disk or sandbox died first.
@@ -247,10 +253,11 @@ def sample_tasks(
     return sorted(pool[:n] if n else pool)
 
 
-def harbor_bin() -> list[str]:
+def harbor_bin(version: str = HARBOR_VERSION) -> list[str]:
+    """`BENCH_HARBOR` overrides; otherwise uvx runs the pinned version, never the `harbor` on PATH (its version drifts)."""
     if env := os.environ.get("BENCH_HARBOR"):
         return [env]
-    return ["harbor"] if shutil.which("harbor") else ["uvx", "--from", f"harbor=={HARBOR_VERSION}", "harbor"]  # fmt: skip
+    return ["uvx", "--from", f"harbor=={version}", "harbor"]
 
 
 def harbor_agent(
@@ -292,8 +299,9 @@ def harbor_cmd(
     k: int = 1,
     concurrent: int = 4,
     timeout_mult: float | None = None,
+    harbor_version: str = HARBOR_VERSION,
 ) -> list[str]:
-    cmd = [*harbor_bin(), "run", *dataset_args(dataset), *agent_args, "-n", str(concurrent), "-k", str(k)]  # fmt: skip
+    cmd = [*harbor_bin(harbor_version), "run", *dataset_args(dataset), *agent_args, "-n", str(concurrent), "-k", str(k)]  # fmt: skip
     # agent setup is not scored: Harbor's 360 s default lost Claude Code installs (apt nodejs+npm behind the egress
     # proxy, 8 jobs) to AgentSetupTimeoutError on TB 2.1, 2026-12-04
     cmd += ["--agent-setup-timeout-multiplier", "3"]
@@ -323,9 +331,13 @@ def _secs(a: str | None, b: str | None) -> float | None:
 
 
 def parse_harbor_job(
-    job_dir: Path, suite: str, splits: dict[str, str] | None = None
+    job_dir: Path,
+    suite: str,
+    splits: dict[str, str] | None = None,
+    commit: str | None = None,
 ) -> list[Run]:
-    """Trial result.json files of one Harbor job -> common format. Provider refusals get error='refusal'."""
+    """Trial result.json files of one Harbor job -> common format. Provider refusals get error='refusal'.
+    `commit`: the git commit the suite's dataset must resolve to; another one (or none) fails the trial as infra."""
     trials: list[tuple[str, str, dict[str, Any]]] = []
     for f in sorted(job_dir.glob("*/result.json")):
         d = json.loads(f.read_text())
@@ -344,6 +356,9 @@ def parse_harbor_job(
             err = (
                 "refusal" if "safeguard" in json.dumps(exc).lower() else str(exc)[:200]
             )
+        got = ((d.get("config") or {}).get("task") or {}).get("git_commit_id")
+        if commit and got != commit:
+            err, reward = f"infra: dataset at commit {got}, suite pins {commit}", None
         ex = d.get("agent_execution") or {}
         out.append(
             make_run(
@@ -371,10 +386,12 @@ def run_harbor(
     splits: dict[str, str] | None = None,
     sink: Callable[[list[Run]], None] | None = None,
     workers: int = 1,
+    commit: str | None = None,
 ) -> tuple[list[Run], bool]:
     """Sliding window: up to `workers` `harbor run` at once, one per chunk; a finished one frees its slot.
     Before starting a chunk, stop if the budget is gone or infra is down (running ones finish).
-    `sink` gets each chunk's runs as soon as it ends. Returns (runs in chunk order, exhausted)."""
+    `sink` gets each chunk's runs as soon as it ends; `commit` goes to parse_harbor_job. Returns (runs in chunk
+    order, exhausted)."""
     done: list[tuple[int, list[Run]]] = []
     runs: list[Run] = []
     lock = threading.Lock()
@@ -396,7 +413,7 @@ def run_harbor(
         p = subprocess.run(
             make_cmd(chunk, job), env=penv, capture_output=True, text=True, check=False
         )
-        got = parse_harbor_job(job_root / job, suite, splits)
+        got = parse_harbor_job(job_root / job, suite, splits, commit)
         if not got:
             got = [
                 make_run(suite, t, 0, False, error=f"harbor exit {p.returncode}")

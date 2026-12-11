@@ -161,21 +161,37 @@ def test_execute_zero_budget_is_not_verified(tmp_path: Path) -> None:
     )
 
 
-def test_execute_s1_and_harbor_steps(
-    tmp_path: Path, fake_evals: Path, monkeypatch: MP
-) -> None:
-    fake = script(
+def harbor_fake(tmp_path: Path, commit: str) -> Path:
+    """`harbor run` stand-in: one passed trial whose dataset resolved to `commit` (Harbor records it in result.json)."""
+    return script(
         tmp_path / "harbor",
         f"""
 echo "$*" >> {tmp_path}/harbor_args
 job=""; while [ $# -gt 0 ]; do case "$1" in --job-name) job=$2; shift;; esac; shift; done
 d={tmp_path}/o/harbor/$job/t__x; mkdir -p "$d"
-echo '{{"task_name":"tb","verifier_result":{{"rewards":{{"reward":1.0}}}},"agent_result":{{"cost_usd":0.3}}}}' > "$d/result.json"
+echo '{{"task_name":"tb","config":{{"task":{{"git_commit_id":"{commit}"}}}},"verifier_result":{{"rewards":{{"reward":1.0}}}},"agent_result":{{"cost_usd":0.3}}}}' > "$d/result.json"
 """,
     )
+
+
+def test_harbor_step_fails_closed_on_a_dataset_drift(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    """ADR-0051: s2 pins the commit terminal-bench@2.0 resolves to; a trial on another one is an infra error."""
+    monkeypatch.setenv("BENCH_HARBOR", str(harbor_fake(tmp_path, "0" * 40)))
+    monkeypatch.setattr(rb, "oauth_token", lambda: "tok")
+    steps = rb.build_plan("pr", rb.load_toml(BENCH / "suites.toml"), ["s2"], k=1)
+    runs, _ = rb._harbor_step(steps[0], "cc-vanilla", "m", tmp_path / "o", 5.0)
+    assert runs and all(r["error"].startswith("infra: dataset") for r in runs)
+
+
+def test_execute_s1_and_harbor_steps(
+    tmp_path: Path, fake_evals: Path, monkeypatch: MP
+) -> None:
+    cfg = rb.load_toml(BENCH / "suites.toml")
+    fake = harbor_fake(tmp_path, cfg["suite"]["s2"]["dataset_commit"])
     monkeypatch.setenv("BENCH_HARBOR", str(fake))
     monkeypatch.setattr(rb, "oauth_token", lambda: "tok")
-    cfg = rb.load_toml(BENCH / "suites.toml")
     steps = rb.build_plan("pr", cfg, ["s1", "s2"], k=1)
     code = rb.execute(
         "fake", "pr", "m", 10.0, steps, make_arms(tmp_path, CC_ARM), tmp_path / "o"

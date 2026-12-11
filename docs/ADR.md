@@ -957,3 +957,35 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   de 24 itens. A/B da skill de sincronização (3 contra 3 trials): acerto estrito de 1 de 3 para 3 de 3, custo por
   consulta 68% menor. Os agentes são somente leitura por instrução: `disallowedTools` não barra escrita por Bash.
   Registro: `harness/research/harness-dev-sota-2026-12-10.md`. Rollback: reverter o PR.
+
+## ADR-0051: cada caminho do bench fixa a versão do Harbor da sua base, e o commit do dataset do S2 é conferido (2026-12-10, aceita)
+
+- Contexto: `harbor_bin()` usava o `harbor` do `PATH` e, só sem ele, `uvx harbor==0.25.0`. O daqui passou de 0.27.0
+  para 0.28.0 em 2026-12-09 13:15 (`uv tool`), no meio da rodada `pano-tb21-integ-20261209`: 96 jobs em 0.27.0 e 45
+  em 0.28.0, pelo `lock.json` de cada job. As referências guardadas do TB 2.1, que nunca rodam de novo, são todas
+  0.27.0; o S2 da base congelada do `bench-pr` (`docs/bench/baseline-main`, rodada `baseline-main-20261210`) é 0.28.0.
+  Pela política de versões do Harbor, a release menor é "used for a major feature or breaking change". A 0.28.0 mudou
+  o agente do Harbor que o `NycodeAgent` estende (#4563: na 0.27.0 o `| tee` escondia o código de saída do CLI do
+  agente quando o `sh` da imagem não tem `pipefail`; a 0.28.0 o captura pelo descritor 3), a conta de custo do Claude
+  Code (#4345, #4413) e os timeouts ao longo de suspensão do host (#4404). O S2 usa `terminal-bench@2.0`, que o
+  Harbor resolve a cada rodada pelo `registry.json` do ramo `main` do repositório dele (`DEFAULT_REGISTRY_URL` em
+  `harbor/constants.py`): fixar o Harbor não fixa o dataset. As 669 tentativas guardadas (2026-11-14 a 12-10,
+  Harbor 0.26 a 0.28) resolveram todas para o commit `69671fba`.
+- Opções: (a) nada; (b) um pin só, 0.27.0, que tira o `bench-pr` da versão da sua base; (c) um pin só, 0.28.0, que
+  compara o Nycode com referências medidas em outra versão; (d) um pin por caminho, igual à versão da sua base, e o
+  commit do S2 conferido em cada tentativa; (e) S2 por `git+...@commit` (`harbor run -p`), que muda o caminho de
+  execução e pede validação `nop`/`oracle` antes.
+- Decisão: (d). `runners.HARBOR_VERSION = "0.28.0"` nos tiers e `SOTA_HARBOR_VERSION = "0.27.0"` no `bench sota`
+  (execução, descoberta de tarefas e checagens `nop`/`oracle`); `harbor_bin()` roda sempre `uvx --from
+  harbor==<pin>`, e `BENCH_HARBOR` continua sobrepondo. `suite.s2` ganha `dataset_commit`: a tentativa em outro commit,
+  ou sem commit, vira `infra: dataset ...` e sai do pareamento; acima de 10% de erros na etapa, a rodada termina
+  `not_verified` e o gate dá `NOT_VERIFIED`, nunca um passe.
+- Consequências: a versão do Harbor entra na chave da tarefa e `bench/runners.py` na do harness, então as chaves
+  mudam uma vez: o cache, que misturava 0.26, 0.27 e 0.28 sob o rótulo "0.25.0", deixa de ser reaproveitado. Trocar
+  `HARBOR_VERSION` exige base nova; trocar `SOTA_HARBOR_VERSION` exige referências novas, decisão do dono. Requer
+  `uv` no PATH. Testes: `bench/tests/runners/test_harbor_cmd.py`, `test_sota_paths_run_the_reference_vault_harbor`,
+  `test_parse_harbor_job_fails_a_dataset_drift` e `test_harbor_step_fails_closed_on_a_dataset_drift`. Ficam de fora
+  as dependências do Harbor sem lock (o `uvx` resolve uma vez e reaproveita o cache do uv) e `harbor_version` em
+  `META_KEYS`, que faria o próprio gate recusar uma base de outra versão, mas deixaria a base atual, sem a chave,
+  `NOT_COMPARABLE` até uma rodada de base nova. Registro: `harness/research/harness-dev-sota-2026-12-10.md`.
+  Rollback: reverter o PR.

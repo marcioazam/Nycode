@@ -36,7 +36,12 @@ def test_harbor_cmd_and_agents(monkeypatch: MP) -> None:
         "ds", [], "j", Path("/o"), ["t"]
     )
     monkeypatch.delenv("BENCH_HARBOR")
-    monkeypatch.setattr(shutil, "which", lambda _: None)
-    assert rn.harbor_bin()[0] == "uvx"
+    # ADR-0051: a `harbor` on PATH is ignored (a `uv tool` upgrade moved it to 0.28.0 in the middle of a round on
+    # 2026-12-09); each path runs the version its comparison base ran, so a new pin needs a new base
     monkeypatch.setattr(shutil, "which", lambda _: "/usr/bin/harbor")
-    assert rn.harbor_bin() == ["harbor"]
+    uvx = ["uvx", "--from"]
+    # docs/bench/baseline-main (suite s2) ran 0.28.0; the TB 2.1 Reference Vault ran 0.27.0
+    assert rn.harbor_bin() == [*uvx, "harbor==0.28.0", "harbor"]
+    assert rn.harbor_cmd("ds", [], "j", Path("/o"))[:4] == rn.harbor_bin()
+    vault = rn.harbor_cmd("ds", [], "j", Path("/o"), harbor_version="0.27.0")
+    assert vault[:3] == [*uvx, "harbor==0.27.0"] and rn.SOTA_HARBOR_VERSION == "0.27.0"

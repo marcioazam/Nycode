@@ -150,6 +150,30 @@ def test_parse_harbor_job(tmp_path: Path) -> None:
     assert by[("boom", 0)]["error"] == "RuntimeError"
 
 
+def test_parse_harbor_job_fails_a_dataset_drift(tmp_path: Path) -> None:
+    """ADR-0051: a trial whose dataset resolved to a commit other than the suite's pin (or to none) is an infra error."""
+    pin = "6" * 40
+    on_pin, moved, unknown = (
+        trial("a", 1.0, 0.1),
+        trial("b", 1.0, 0.1),
+        trial("c", 1.0, 0.1),
+    )
+    on_pin["config"] = {"task": {"git_commit_id": pin}}
+    moved["config"] = {"task": {"git_commit_id": "7" * 40}}
+    write_job(tmp_path, [on_pin, moved, unknown])
+    a, b, c = rn.parse_harbor_job(tmp_path, "s2", None, pin)
+    assert a["passed"] and a["error"] is None
+    for r in (b, c):
+        assert (
+            not r["passed"]
+            and r["error"].startswith("infra: dataset")
+            and rn.is_infra(r)
+        )
+    assert all(
+        r["passed"] for r in rn.parse_harbor_job(tmp_path, "s2")
+    )  # no pin, no check
+
+
 def test_sampling_split_and_exclusions(tmp_path: Path) -> None:
     names = [f"t{i}" for i in range(40)]
     f = tmp_path / "ex.json"
