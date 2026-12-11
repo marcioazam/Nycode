@@ -14,6 +14,7 @@ import {
 	replaceScrollToEndIndicator,
 	stripTerminalSequences,
 	type TUI,
+	TuiAltScreen,
 	truncateToWidth,
 	visibleWidth,
 } from "@nycode/tui";
@@ -126,6 +127,8 @@ export default function stickyPromptExtension(nycode: ExtensionAPI) {
 		refresh(e, ctx);
 		if (!ctx.hasUI) return;
 		ctx.ui.setWidget("sticky-prompt", (tui, theme) => {
+			// Regular mode has no scroll area; any overlay there pads every frame to the terminal height and turns off clearOnShrink.
+			if (!(tui instanceof TuiAltScreen)) return { render: () => [], invalidate: () => {} };
 			const dispose = attach(tui, theme, stickyStyle(theme), () => matcher, outputPad(nycode));
 			return { render: () => [], invalidate: () => {}, dispose };
 		});

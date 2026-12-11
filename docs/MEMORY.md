@@ -545,3 +545,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   settings não entrava nessa conta, só no `reducedMotion(nycode)` dos avisos. O `a11y.ts` agora eleva a escolha salva
   para `reduzido` no `session_start` e no `/movimento` quando a configuração está ligada. Os avisos do core e o
   fleet-ui ainda leem só o env. Evidência: `a11y.test.ts` (BUG-W) e `settings-fx.e2e.test.ts` (J5-2).
+- 2026-12-11 tui (modo regular): qualquer overlay, mesmo `nonCapturing` e vazio, desliga o ramo do `clearOnShrink`
+  (`tui-main-screen.ts`, `hasOverlayEntries`) e completa cada quadro até a altura do terminal. O sticky-prompt
+  montava um overlay também no modo regular, onde não desenha nada; agora só monta em `TuiAltScreen`. É o único
+  overlay fixo das extensões padrão (o do `/btw` é passageiro). Evidência: `sticky-prompt/index.test.ts` (BUG-X) e
+  `settings-fx.e2e.test.ts` (J5-3).

@@ -3,6 +3,7 @@
 // for a fullscreen TUI instance.
 import assert from "node:assert/strict";
 import type * as Tui from "@nycode/tui";
+import { TuiAltScreen } from "@nycode/tui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
 import stickyPromptExtension from "../../../src/extensions/sticky-prompt/index.ts";
@@ -39,13 +40,13 @@ type Component = {
 };
 type Overlay = { row: number; col: number; width: number; visible?: () => boolean };
 
-function setup(opts: { hasUI?: boolean; users?: string[] } = {}) {
+function setup(opts: { hasUI?: boolean; users?: string[]; regular?: boolean } = {}) {
 	const handlers = new Map<string, Handler>();
 	extension(handlers);
 	const hide = vi.fn();
 	const overlay: { component?: Component; options?: Overlay } = {};
 	const requestRender = vi.fn();
-	const tui = {
+	const fake = {
 		requestRender,
 		showOverlay: (component: Component, options: Overlay) => {
 			overlay.component = component;
@@ -53,6 +54,8 @@ function setup(opts: { hasUI?: boolean; users?: string[] } = {}) {
 			return { hide };
 		},
 	};
+	// The extension only mounts in fullscreen, which is the TuiAltScreen renderer.
+	const tui = opts.regular ? fake : Object.assign(Object.create(TuiAltScreen.prototype), fake);
 	let widget: ((tui: unknown, theme: unknown) => { dispose(): void }) | undefined;
 	const ctx = {
 		hasUI: opts.hasUI ?? true,
@@ -97,6 +100,13 @@ describe("sticky-prompt extension", () => {
 		expect(s.overlay.component).toBeDefined();
 		widget?.dispose();
 		expect(s.hide).toHaveBeenCalledTimes(1);
+	});
+
+	it("J5-3: registers no overlay in regular mode, where one would stop clearOnShrink and pad every frame", () => {
+		const s = setup({ regular: true });
+		s.handlers.get("session_start")?.({}, s.ctx);
+		expect(s.mount()).toBeDefined(); // the widget itself stays mounted, with nothing to draw
+		expect(s.overlay.component).toBeUndefined();
 	});
 
 	it("mounts nothing without a UI", () => {
