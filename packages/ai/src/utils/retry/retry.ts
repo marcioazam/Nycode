@@ -17,7 +17,7 @@ const RETRYABLE_PROVIDER_ERROR_PATTERN = buildProviderErrorPattern([
 	"rate_limit_error",
 	"model_overloaded",
 	"high_demand",
-	'"code"\\s*:\\s*"?(?:429|500|502|503|504|529)(?![0-9])',
+	'"code"\\s*:\\s*"?(?:408|429|500|502|503|504|529)(?![0-9])',
 	"server_busy",
 	"servers are currently busy",
 	"currently experiencing high demand",
@@ -32,9 +32,10 @@ const RETRYABLE_PROVIDER_ERROR_PATTERN = buildProviderErrorPattern([
 	// OpenAI 429 `slow_down` (Codex) and Alibaba Qwen throttle wording (#12240, #2952).
 	"rate increased too quickly",
 	// Status codes must not be part of a longer word or number, e.g. a request id or byte count (#11057).
+	// 408 is Request Timeout (RFC 9110 §15.5.9); the Anthropic and OpenAI SDKs retry it too.
 	// 520, 524 and 525 are Cloudflare's: an unknown error, a timeout, and a failed TLS
 	// handshake between Cloudflare and the provider's origin, usually while it restarts.
-	"(?<![a-z0-9])(?:429|500|502|503|504|520|524|525)(?![a-z0-9])",
+	"(?<![a-z0-9])(?:408|429|500|502|503|504|520|524|525)(?![a-z0-9])",
 	// Also matches "The service is temporarily unavailable" (#10965).
 	"service.?(?:is.?)?(?:temporarily.?)?unavailable",
 	// Gateway wording such as "The provider is temporarily unavailable. Retry shortly." (#12227).
@@ -223,6 +224,9 @@ const PURE_CONNECTION_ERROR_PATTERN = buildProviderErrorPattern([
 	"websocket.?connection.?limit.?reached",
 ]);
 
+/** The three HTTP-date forms of RFC 9110 §5.6.7 all start with a day name: "Sun," "Sunday," or "Sun ". */
+const HTTP_DATE_START_PATTERN = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*[, ]/i;
+
 const SERVER_DIRECTED_HINT_PATTERN = /(?:try again in|retry after)\s+(\d+(?:\.\d+)?)\s*(ms|s|sec|seconds)\b/i;
 
 export function getContentFilterGuidance(errorMessage?: string): string | undefined {
@@ -301,6 +305,18 @@ export function retryDelayMs(policy: Pick<RetryPolicy, "baseDelayMs" | "maxAgent
 	return Math.min(safeDelay, policy.maxAgentDelayMs ?? DEFAULT_MAX_AGENT_RETRY_DELAY_MS);
 }
 
+/** Jitter share: a delay shrinks by up to 25 percent, as in the Anthropic and OpenAI SDKs. */
+const RETRY_JITTER_FRACTION = 0.25;
+
+/**
+ * Spread a backoff delay over `[0.75 * delayMs, delayMs]` so clients that failed together do not retry together
+ * (AWS Architecture Blog, "Exponential Backoff And Jitter"). It never exceeds `delayMs`, so caps still hold.
+ * `random` returns a value in `[0, 1)`; tests inject it.
+ */
+export function jitterDelayMs(delayMs: number, random: () => number = Math.random): number {
+	return delayMs * (1 - random() * RETRY_JITTER_FRACTION);
+}
+
 /** Optional callbacks emitted by {@link retryAssistantCall} around each retry. */
 export interface RetryCallbacks {
 	/** Optional response headers lookup for `Retry-After` / `retry-after-ms` hints. */
@@ -340,9 +356,13 @@ export function extractRetryAfterMs(
 				if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
 					return Math.ceil(Number(trimmed) * 1000);
 				}
-				const parsedDate = Date.parse(trimmed);
-				if (!Number.isNaN(parsedDate)) {
-					return Math.max(0, parsedDate - now);
+				// Only an HTTP-date (it starts with a day name) is a date: V8's `Date.parse` also reads "-5" as a
+				// date in the past, which would turn an invalid value into a zero wait. Anything else is ignored.
+				if (HTTP_DATE_START_PATTERN.test(trimmed)) {
+					const parsedDate = Date.parse(trimmed);
+					if (!Number.isNaN(parsedDate)) {
+						return Math.max(0, parsedDate - now);
+					}
 				}
 			}
 		}
@@ -389,7 +409,8 @@ function retryAfterUnitMs(unit: string): number {
  *   too, so callers do not need to care when cancellation happened.
  * - A non-retryable error (per {@link isRetryableAssistantError}, including quota/
  *   billing exhaustion) is returned immediately so deterministic errors fail fast.
- * - Otherwise retries up to `maxRetries` times with exponential backoff, emitting
+ * - Otherwise retries up to `maxRetries` times with exponential backoff (jittered by `random`; a
+ *   server-requested delay is a floor), emitting
  *   `onRetryScheduled` before each sleep, `onRetryAttemptStart` after each sleep before
  *   the retried call starts, and `onRetryFinished` once at the end (whether the loop
  *   ends in success, exhausted retries, or an aborted backoff).
@@ -402,6 +423,7 @@ export async function retryAssistantCall(
 	policy: RetryPolicy | undefined,
 	signal: AbortSignal | undefined,
 	callbacks?: RetryCallbacks,
+	random: () => number = Math.random,
 ): Promise<AssistantMessage> {
 	const maxAttempts = policy?.enabled ? policy.maxRetries : 0;
 	const connectionWindowMs =
@@ -456,7 +478,7 @@ export async function retryAssistantCall(
 
 		attempt = nextAttempt;
 		lastRetry = { attempt, errorMessage: response.errorMessage || "Unknown error" };
-		const computedDelayMs = canRetryNormal ? policyDelayMs : candidateDelayMs;
+		const computedDelayMs = jitterDelayMs(canRetryNormal ? policyDelayMs : candidateDelayMs, random);
 		const delayMs =
 			hintedDelayMs === undefined
 				? computedDelayMs

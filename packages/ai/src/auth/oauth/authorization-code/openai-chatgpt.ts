@@ -6,6 +6,7 @@
  */
 
 import { createServer, type Server, type ServerResponse } from "node:http";
+import { readBoundedErrorResponse } from "../../../utils/errors/error-body.ts";
 import { oauthErrorHtml, oauthSuccessHtml } from "../../../utils/oauth/oauth-page.ts";
 import { getProviderEnvValue } from "../../../utils/provider-env.ts";
 import type { LoginOptions, OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../../types.ts";
@@ -146,7 +147,7 @@ async function requestToken(body: URLSearchParams, signal: AbortSignal): Promise
 		signal: oauthRequestSignal(signal),
 	});
 	if (!response.ok) {
-		const responseBody = redactOAuthText(await response.text().catch(() => ""));
+		const responseBody = redactOAuthText(await readBoundedErrorResponse(response, { signal }));
 		throw new Error(`OpenAI OAuth token request failed (${response.status}): ${responseBody || response.statusText}`);
 	}
 	const data: unknown = await response.json();

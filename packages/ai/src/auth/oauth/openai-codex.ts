@@ -5,6 +5,7 @@
  * It is only intended for CLI use, not browser environments.
  */
 
+import { readBoundedErrorResponse } from "../../utils/errors/error-body.ts";
 import { extractOpenAICodexAccountId } from "../../utils/oauth/jwt.ts";
 import { getProviderEnvValue } from "../../utils/provider-env.ts";
 import type { LoginOptions, OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../types.ts";
@@ -96,7 +97,7 @@ async function readTokenResponse(
 	previousRefreshToken?: string | undefined,
 ): Promise<OAuthToken> {
 	if (!response.ok) {
-		const text = redactOAuthText(await response.text().catch(() => ""));
+		const text = redactOAuthText(await readBoundedErrorResponse(response));
 		throw new Error(`OpenAI Codex token ${operation} failed (${response.status}): ${text || response.statusText}`);
 	}
 
@@ -172,7 +173,7 @@ async function startOpenAICodexDeviceAuth(signal: AbortSignal): Promise<DeviceAu
 				"OpenAI Codex device code login is not enabled for this server. Use browser login or verify the server URL.",
 			);
 		}
-		const responseBody = redactOAuthText(await response.text().catch(() => ""));
+		const responseBody = redactOAuthText(await readBoundedErrorResponse(response, { signal }));
 		throw new Error(
 			`OpenAI Codex device code request failed with status ${response.status}${responseBody ? `: ${responseBody}` : ""}`,
 		);
@@ -237,7 +238,7 @@ async function pollOpenAICodexDeviceAuth(device: DeviceAuthInfo, signal: AbortSi
 				return { status: "pending" };
 			}
 
-			const responseBody = await response.text().catch(() => "");
+			const responseBody = await readBoundedErrorResponse(response, { signal });
 			let errorCode: unknown;
 			try {
 				const json = JSON.parse(responseBody) as { error?: string | { code?: string } } | null;
