@@ -19,6 +19,7 @@ import { isProjectApprovedSilently } from "../../extensions/_shared/project/proj
 import { checkoutRoot } from "../../extensions/_shared/project/project-root.ts";
 import { consumeLastPermissionSteerNote } from "../../extensions/_shared/ui/permission-steer.ts";
 import { claudePreCall } from "../../extensions/claude-hooks/claude-tools.ts";
+import { noOpUIContext } from "../extensions/runner/no-op-ui.ts";
 import type { ExtensionContext, ToolCallEventResult } from "../extensions/types.ts";
 import { classifyPermissionAsk } from "./auto-classifier/classifier.ts";
 import { resolveAutoModePolicy } from "./auto-classifier/policy.ts";
@@ -170,9 +171,10 @@ async function promptAllow(
 	ctx: ExtensionContext,
 	always: SavedRuleOffer | undefined,
 ): Promise<boolean> {
-	// Extension UI contexts built outside the interactive mode (tests, embedders) may only implement `confirm`, and a UI
-	// bound in print mode is ACP's, which forwards only `confirm` to the client (modes/acp/acp-permissions.ts).
-	if (always === undefined || ctx.mode === "print" || ctx.ui.select === undefined)
+	// Extension UI contexts built outside the interactive mode (tests, embedders) may only implement `confirm`. A host
+	// with a partial UI spreads the no-UI context, whose `select` cannot answer: ACP's overrides only `confirm`, which it
+	// forwards to the client (modes/acp/acp-permissions.ts). Not the mode: an SDK embedder binds a real select in print.
+	if (always === undefined || ctx.ui.select === undefined || ctx.ui.select === noOpUIContext.select)
 		return ctx.ui.confirm(`Allow ${toolName}?`, reason);
 	const options = always.session ? [ALLOW_ONCE, ALLOW_SESSION, ALLOW_ALWAYS, DENY] : [ALLOW_ONCE, ALLOW_ALWAYS, DENY];
 	const choice = await ctx.ui.select(`Allow ${toolName}? ${reason}\nRule: ${always.rule}`, options);

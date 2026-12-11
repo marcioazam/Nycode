@@ -643,3 +643,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   num gate. Folga é o efeito muito acima do ruído de partida de processo, e uma asserção sobre runs mostra o erro
   de cada run. Antes de chamar o gate de vermelho, leia o journal (`journalctl --since ... | grep -i oom`).
   Evidência: spec 0013, "Andamento" (`728ad36cb`, `94c37c273`).
+- 2026-12-11 permissões: "esta UI sabe selecionar?" é `ctx.ui.select !== noOpUIContext.select`, não o `ctx.mode`. Um
+  host com UI parcial espalha o `noOpUIContext` (`core/extensions/runner/no-op-ui.ts`) e sobrescreve o que tem: o ACP
+  sobrescreve só o `confirm`, que vira `session/request_permission`. Um embutidor do SDK liga uma UI com `select`
+  próprio também em modo `print`; tratar `print` como ACP tirou dele as opções "nesta sessão" e "sempre".
+  Evidência: `test/suite/agent-session-permission-session-approval.test.ts` (3 vermelhos no `./test.sh` do gate
+  final) e `test/core/permissions/gate.test.ts` ("an SDK embedder").
