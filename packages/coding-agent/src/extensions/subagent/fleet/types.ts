@@ -7,7 +7,8 @@
  * the whole tree from disk, so runs at depth 2 and 3, which live in other processes, show
  * up the same way as its own children. Record: docs/pi-agent-fleet-2026-11-12.md.
  *
- * Files in the fleet dir (mode 0700, under os.tmpdir()/nycode-fleet-<uid>/):
+ * Files in the fleet dir (mode 0700, under <scratch base>/nycode-fleet-<uid>/; the base is the main session's
+ * os.tmpdir(), see core/subagent/scratch.ts):
  *   <id>.json               RunRecord, rewritten atomically (tmp file + rename)
  *   <id>.transcript.jsonl   TranscriptItem per line, appended by the spawner, size-capped
  *   <id>.inbox.jsonl        InboxMessage per line, appended by the main session's panel

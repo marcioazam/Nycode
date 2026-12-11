@@ -502,3 +502,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `--use-theme <nome>` ainda aplicava o tema dessa pasta. O `main.ts` desliga essas leituras
   (`setCustomThemesDirEnabled`); um `--theme <caminho>` explícito continua valendo. Evidência:
   `test/modes/interactive/theme/theme-picker.test.ts` (BUG-P) e `test/e2e/flags/tui.e2e.test.ts` (G3-15).
+- 2026-12-11 subagentes: desde o #477 cada filho troca o `TMPDIR` pelo seu scratch privado
+  (`core/subagent/scratch.ts`), então o `os.tmpdir()` de um filho não é o do pai. O que a árvore divide entre
+  processos sai do `scratchBase()` (`NYCODE_SCRATCH_BASE`, o `os.tmpdir()` da sessão principal): a raiz da frota
+  (`fleet/store.ts`, senão o `team` do filho dava "no fleet directory") e o orçamento da lane
+  (`nesting/index.ts`, senão cada processo tinha orçamento próprio). Evidência:
+  `test/extensions/subagent/fleet/fleet.test.ts` e `nesting/subagent-nesting.test.ts` (BUG-Q) e
+  `test/e2e/agentic/delegation.e2e.test.ts` (I3-13).

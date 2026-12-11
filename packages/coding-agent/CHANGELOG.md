@@ -103,6 +103,7 @@
 - `--managed-only` runs; it aborted with `Unknown option: --managed-only` because the CLI handed it to `context-file-imports` as an extension flag the extension never registered. The flag is now listed under "Extension CLI Flags" in `--help`
 - `--include-hook-events` emits `hook_started` and `hook_response` (event, matcher, duration and outcome: `success`, `blocked`, `timeout` or `error`) for every hook a configuration declares; nothing ever published them. Nycode's built-in `internal` hooks are not reported
 - `--no-themes` and `--bare` keep the agent directory's `themes/` out: `--use-theme <name>`, the saved theme and the theme list no longer read that folder directly. An explicit `--theme <path>` still loads
+- The `team` tool works in a subagent again, and a lane's run and cost budget (`NYCODE_SUBAGENT_BUDGET`, `NYCODE_SUBAGENT_COST_BUDGET`) is shared by every process below the main session's child, as documented; since each child got a private scratch `TMPDIR`, a child looked for the fleet directory and the lane budget under its own scratch directory, so every `team` call failed with "no fleet directory" and each process had a fresh budget
 
 ### Removed
 
