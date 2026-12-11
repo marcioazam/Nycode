@@ -476,3 +476,7 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   (`events/event-dispatch.ts`: extensões, ouvintes e só então `appendMessage`). Quem lê `getBranch()` ali não vê a
   mensagem nova: o sticky-prompt perdia o prompt mais recente. Use a mensagem do evento. Evidência:
   `test/extensions/sticky-prompt/index.test.ts` (BUG-K) e `test/e2e/tui-ui/transcript-view.e2e.test.ts` (H14).
+- 2026-12-11 tui: o host de overlays guarda o objeto de opções e o lê a cada quadro, e o sticky-prompt se posiciona
+  mudando esse objeto no `visible`. `TuiAltScreen.showOverlay` copiava as opções sem `maxHeight` (#539), e o overlay
+  ficava com uma coluna no canto. Não copie opções de overlay. Evidência: H14 e
+  `tui-alt-screen-rendering-and-indicator.test.ts` ("reads an overlay's options on every frame").

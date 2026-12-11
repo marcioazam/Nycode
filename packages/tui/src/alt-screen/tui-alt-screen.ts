@@ -273,11 +273,12 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 		return this.layoutRoot?.render(width) ?? super.render(width);
 	}
 
-	override showOverlay(component: Component, options?: OverlayOptions): OverlayHandle {
+	override showOverlay(component: Component, options: OverlayOptions = {}): OverlayHandle {
 		// Fullscreen layouts are fixed to terminal height; clamp unclamped overlays so compositing never shifts base rows.
-		const fullscreenOptions: OverlayOptions =
-			options?.maxHeight !== undefined ? options : { ...options, maxHeight: "100%" };
-		return super.showOverlay(component, fullscreenOptions);
+		// The clamp goes on the caller's object, not a copy: the host reads the options on every frame, and a caller may
+		// move its overlay by updating them (sticky-prompt does, from its visible callback).
+		options.maxHeight ??= "100%";
+		return super.showOverlay(component, options);
 	}
 
 	protected override getMountedRoots(): readonly Component[] {
