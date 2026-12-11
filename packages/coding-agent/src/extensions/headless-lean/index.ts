@@ -24,7 +24,7 @@
  *    `skill` is dropped too (2026-12-11, ADR-0052): 0 calls in the 202 stored top-level `-p` runs that offered it
  *    (internal suites, rounds of 2026-12-08/09; the TB 2.1 container has no skills, so it never offers the tool)
  *    for a ~380-token schema. With the floor off (item 6) `<skills>` stays in
- *    the prompt and the model can `read` a SKILL.md; with the floor on only a user-typed `/skill:name` remains.
+ *    the prompt and the model can `read` a SKILL.md; with the floor on only a user-typed `/skill:<name>` remains.
  *
  * 8. Na sessão headless de topo, `todo` fica inativa e a seção `<docs>` (caminhos da documentação do Nycode, "leia só se o
  *    usuário perguntar sobre o próprio harness") sai do prompt: 0 chamadas de `todo` em 168 sessões `nycode -p` de topo
