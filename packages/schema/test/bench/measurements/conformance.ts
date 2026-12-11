@@ -1,7 +1,8 @@
 // Conformance of every candidate on the vendored JSON-Schema-Test-Suite (drafts 2020-12 and 7), by section:
-// core, optional and optional/format. Every candidate gets the remote documents and meta-schemas; format tests run
-// with nycode-schema's format checks (the other libraries check formats on their own or not at all). Zod goes through
-// z.fromJSONSchema, which refuses some keywords and every remote $ref: a schema it refuses fails all its tests.
+// core, optional and format (the cases tagged `format-assertion`). Every candidate gets the case's external schemas and
+// the meta-schemas; format tests run with nycode-schema's format checks (the other libraries check formats on their
+// own or not at all). Zod goes through z.fromJSONSchema, which refuses some keywords and every remote $ref: a schema it
+// refuses fails all its tests.
 // Run: node test/bench/measurements/conformance.ts [--json <file>]
 
 import { writeFileSync } from "node:fs";
@@ -15,23 +16,20 @@ export type ConformanceResults = Record<string, { total: number; passed: Record<
 
 const results: ConformanceResults = {};
 for (const file of suiteFiles()) {
-	const kind = file.name.includes("/optional/format/")
-		? "format"
-		: file.name.includes("/optional/")
-			? "optional"
-			: "core";
-	const section = `${file.name.split("/")[0]} ${kind}`;
-	const entry = results[section] ?? { total: 0, passed: Object.fromEntries(candidates.map((c) => [c.name, 0])) };
-	results[section] = entry;
 	for (const group of file.groups) {
+		// A case tagged `format-assertion` is a format test; the other optional tests are in `optional/` files.
+		const kind = group.assertFormat ? "format" : file.name.includes("/optional/") ? "optional" : "core";
+		const section = `${file.name.split("/")[0]} ${kind}`;
+		const entry = results[section] ?? { total: 0, passed: Object.fromEntries(candidates.map((c) => [c.name, 0])) };
+		results[section] = entry;
 		entry.total += group.tests.length;
 		for (const candidate of candidates) {
 			let check: ((v: unknown) => boolean) | undefined;
 			try {
 				check = candidate.prepare(structuredClone(group.schema), {
 					draft: file.draft,
-					schemas: suiteSchemas(),
-					...(kind === "format" ? { formats } : {}),
+					schemas: { ...suiteSchemas(), ...group.externalSchemas },
+					...(group.assertFormat ? { formats } : {}),
 					suite: true,
 				}).check;
 			} catch {

@@ -105,7 +105,7 @@ const validator = compile(schema, {
   draft: "7", // "2020-12" (default) or "7"
   formats, // check `format`; without it `format` is an annotation, as 2020-12 specifies
   schemas: { "https://example.com/point.json": point }, // documents for $refs to other documents, by URI
-  unresolvedRefs: "reject", // a $ref that names nothing rejects values at its place; default "throw"
+  unresolvedRefs: "reject", // a $ref that names nothing, or a pattern that is no regex, rejects at its place; default "throw"
   coerce: true, // adds coerce() and parse(), see Coercion
 });
 ```
@@ -119,13 +119,18 @@ A `$ref` that names nothing (a missing definition, a document not in `schemas`) 
 `unresolved reference <ref>`, and the rest of the schema works. Use it for schemas from other systems, such as MCP
 servers, whose references may dangle.
 
+A `pattern` or a `patternProperties` key that is not a regular expression throws when the schema compiles. With
+`unresolvedRefs: "reject"`, only its place fails: a `pattern` rejects every string, and `patternProperties` rejects every
+object that has a property. The valid keywords of the same schema, and the rest of the schema, still validate.
+
 Two different schemas that claim one URI, by `$id` or by an `$anchor` or `$dynamicAnchor` name in one resource, throw
 `Ambiguous identifier <uri>: two different schemas claim it` when the schema compiles (JSON Schema 2020-12 Core
 §9.1.2). With `unresolvedRefs: "reject"`, a reference to that URI compiles as `false` instead, like one that names
 nothing. One schema object met in several places, or equal copies of it, is one schema. The check runs when the
 compiler indexes identifiers, at the first reference or `$id` it meets (for a document of `schemas`, at the first
-reference to it), so an ambiguity no reference can reach may compile without the error. A key of `schemas` claims
-nothing: an `$id` with the same URI can replace that document without the error.
+reference to it), so an ambiguity no reference can reach may compile without the error. A key of `schemas` claims its
+URI for its document, unless the document has an `$id` of its own: a different schema whose `$id` has that URI is
+ambiguous too.
 
 ### TypeBox schemas
 

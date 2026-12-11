@@ -25,7 +25,8 @@ export interface CompileOptions {
 	/**
 	 * What a `$ref` that names nothing (a missing definition, a document not in `schemas`) does: `"throw"` (default)
 	 * makes compile() throw; `"reject"` compiles it as `false`, so only values at that place fail, with the error
-	 * "unresolved reference".
+	 * "unresolved reference". It also makes a `pattern` or `patternProperties` key that is not a regular expression
+	 * fail only its place (every string, or every object that has a property) instead of throwing.
 	 */
 	readonly unresolvedRefs?: "throw" | "reject";
 }
