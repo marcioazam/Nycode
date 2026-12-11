@@ -72,8 +72,15 @@ goal, `docs/bench/goal-2026-12-11.md`), e quais mudanças têm evidência sufici
   apoia no mecanismo observado (o resumo por outro modelo perdeu os dados no mteb-leaderboard), não na contagem.
 - Nenhuma fonte mede prompt de sistema curto contra longo em benchmark de código ou de terminal, além do HarnessTax
   (arXiv 2612.05657, já registrado). A H15 (ponytail `compact`) seria corte de custo, não ganho de acerto.
-- Rede de saída nos contêineres do TB 2.x: sem fonte. O Pi e o CC leram dados com `curl` no mteb-leaderboard, o que
-  indica rede pelo menos nessa tarefa.
+- Rede de saída nos contêineres do TB 2.x, conferida em 2026-12-11 ~17:01 nos arquivos locais:
+  - O Harbor abre a rede por padrão (`network_mode = NetworkMode.PUBLIC`, `harbor/models/task/config.py:73`), e
+    nenhuma das tarefas locais do pacote do TB muda isso.
+  - O bench, porém, trava a saída do agente com a mesma allowlist em todos os braços (`network_policy` no `meta.json`
+    da rodada 1 e da referência do Pi). A lista inclui a API da Anthropic, os espelhos de pacotes, o GitHub e o
+    Hugging Face (`bench/harbor/locked_docker.py`).
+  - Fora da lista, o `web_fetch` cai (as conexões TLS cortadas da rodada 1); dentro dela, o `curl` funciona, como
+    no Pi e no CC no mteb-leaderboard. Sem o `web_fetch` (H16), o modelo perde só o resumo feito por outro modelo,
+    não o acesso.
 
 ### Q4. Reprovações mais baratas
 
@@ -123,7 +130,7 @@ goal, `docs/bench/goal-2026-12-11.md`), e quais mudanças têm evidência sufici
 
 ## Lacunas
 
-- Rede de saída nos contêineres do TB 2.x: falta ler o `task.toml` de uma tarefa.
+- Rede de saída nos contêineres do TB 2.x: fechada acima (Q3).
 - Se os outros harnesses informam tempo ao modelo: o código deles não foi lido.
 - Efeito medido de qualquer instrução contra a verificação entregue ao usuário: nenhum.
 - Só o Perplexity trouxe alguns números citados no relatório do scout (termination lag, SWE-Effi, StopLoss). Eles
