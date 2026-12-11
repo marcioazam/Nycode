@@ -377,11 +377,3 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   em `result.json` (`config.task.git_commit_id`) em todas essas versões, e o S2 o confere (ADR-0051). Evidência:
   `~/.local/share/uv/tools/harbor/uv-receipt.toml`; a classe base que `bench/harbor/nycode_agent.py` importa, em
   `harbor/agents/installed/` das duas versões no cache do uv.
-- 2026-12-11 bench: o Harbor grava os arquivos de compose de cada trial em `TMPDIR` (padrão `/tmp`) e precisa deles
-  até o `docker compose down`. Neste host o `~/.local/bin/tmp-guard` (timer de 5 min) apaga entradas de `/tmp`
-  ociosas há 30 min quando o tmpfs passa de 80%. Em trial longo isso faz o `down` falhar ("no such file or
-  directory") e deixa o contêiner de pé com o agente vivo; o verificador ainda roda. Rodada longa vai com `TMPDIR` em
-  disco só no processo do Harbor (`bench/harbor/sota_exec.py` repassa `TMPDIR`; o contêiner não o recebe). Uma
-  suspensão do host não dispara o timeout do agente antes da hora (o asyncio usa o relógio monotônico), mas soma a
-  janela ao `wall_s` e pode vencer o token OAuth. Evidência: `~/.local/state/tmp-guard.log` e o journal de
-  2026-12-11 (04:22-08:56), registro em `docs/bench/goal-2026-12-11.md` (rodada 1).
