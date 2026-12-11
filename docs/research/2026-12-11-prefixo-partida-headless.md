@@ -158,6 +158,21 @@ Medianas por execução nas transcrições (`goal11-tools/token-split.py`):
 - O que resta do TB com a H11 contra o Pi (~100 tokens): `web_fetch` (676 caracteres) e descrições mais longas de
   `read` (PDF, `allow_large`), `edit` (`replaceAll`) e `bash` (texto do prazo). O `system` com a H11 (~1.300
   caracteres) já é menor que o do Pi (2.420).
+- Por ferramenta, nos pedidos capturados no servidor falso (`goal11-tools/tool-sizes.py`, 2026-12-11 ~17:00;
+  descrição + esquema, em caracteres):
+
+  | Ferramenta | Pi 1.8.0 | Nycode main (`main85-nomcp`) | Diferença |
+  |---|---|---|---|
+  | `read` | 303 + 406 | 405 + 810 | +506 |
+  | `bash` | 248 + 285 | 248 + 352 | +67 |
+  | `edit` | 326 + 834 | 395 + 1.032 | +267 |
+  | `write` | 127 + 254 | 127 + 254 | 0 |
+  | `web_fetch` | — | 341 + 265 | +606 |
+
+- Conta do 1º pedido no TB com a versão de produto da H11, que guarda as duas linhas de segurança do contrato
+  (quarta emenda, ~60 tokens): ~2.770 tokens. Com a H16 (sem `web_fetch`, ~−150), ~2.620, empate com o Pi (2.613).
+  Para o prefixo ficar à frente com folga faltam ~50 a 100 tokens. O candidato é o esquema do `read`, com os
+  parâmetros `pages` e `allow_large` no `-p` de topo, que nenhuma medida do bench ainda contou.
 
 ## De onde vem o US$/acerto maior que o do Pi (TB 2.1, rodada 1, por tarefa)
 
