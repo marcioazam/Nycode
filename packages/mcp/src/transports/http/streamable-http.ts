@@ -507,7 +507,7 @@ export class StreamableHttpTransport extends TransportEvents implements McpTrans
 			if (this.stateless || cursor.lastEventId === undefined || attempt >= this.maxRetries()) break;
 			if (cursor.received) attempt = 0;
 			cursor.received = false;
-			if (!(await this.sleep(this.reconnectDelay(attempt++, cursor.retryMs), signal))) return;
+			if (!(await this.sleep(this.reconnectDelay(attempt++, this.serverRetryMs(cursor)), signal))) return;
 			try {
 				stream = await this.openSseStream(cursor.lastEventId);
 			} catch (error) {
@@ -524,6 +524,12 @@ export class StreamableHttpTransport extends TransportEvents implements McpTrans
 			id: requestId,
 			error: { code: JSON_RPC_ERROR_CODES.internalError, message: `MCP response stream failed: ${reason}` },
 		});
+	}
+
+	/** The server's SSE `retry` with a floor, so `retry: 0` cannot make a stream reopen every millisecond (audit S1). */
+	private serverRetryMs(cursor: StreamCursor): number | undefined {
+		// The floor covers the server's `retry` only; `reconnect.initialDelayMs` stays as configured.
+		return cursor.retryMs === undefined ? undefined : Math.max(cursor.retryMs, GET_STREAM_MIN_RECONNECT_DELAY_MS);
 	}
 
 	private startGetStream(): void {
@@ -556,10 +562,7 @@ export class StreamableHttpTransport extends TransportEvents implements McpTrans
 				this.emitError(new Error("MCP server-to-client stream dropped and could not be reopened"));
 				return;
 			}
-			// The floor covers the server's `retry` only; `reconnect.initialDelayMs` stays as configured.
-			const serverDelayMs =
-				cursor.retryMs === undefined ? undefined : Math.max(cursor.retryMs, GET_STREAM_MIN_RECONNECT_DELAY_MS);
-			if (!(await this.sleep(this.reconnectDelay(attempt++, serverDelayMs)))) return;
+			if (!(await this.sleep(this.reconnectDelay(attempt++, this.serverRetryMs(cursor))))) return;
 		}
 	}
 

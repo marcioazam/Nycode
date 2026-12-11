@@ -63,6 +63,39 @@ describe("StreamableHttpTransport reconnect delay", () => {
 		await transport.close();
 	});
 
+	// The same loop as the GET stream, for the resumption of a POST's response stream (review of the audit S1 fix).
+	it.each([0, 1])("waits at least 100 ms before resuming a response stream after `retry: %i`", async (retry) => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		let resumes = 0;
+		const transport = new StreamableHttpTransport({
+			url: "http://mcp.test/",
+			openGetStream: false,
+			// Every stream ends with an event ID and no response, so the transport resumes it again and again.
+			fetch: async (_input, init) => {
+				if (init?.method === "GET") resumes++;
+				return new Response(`id: 1\nretry: ${retry}\ndata:\n\n`, {
+					headers: { "content-type": "text/event-stream" },
+				});
+			},
+		});
+		await transport.start();
+		const request = new AbortController();
+		await transport.send({ jsonrpc: "2.0", id: 1, method: "tools/call" }, { signal: request.signal });
+		const settle = async () => {
+			for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+		};
+		await settle();
+		expect(resumes).toBe(0);
+		await vi.advanceTimersByTimeAsync(99);
+		await settle();
+		expect(resumes).toBe(0);
+		await vi.advanceTimersByTimeAsync(1);
+		await settle();
+		expect(resumes).toBe(1);
+		request.abort();
+		await transport.close();
+	});
+
 	it("stops waiting to resume a response stream once its request is aborted", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		const methods: string[] = [];

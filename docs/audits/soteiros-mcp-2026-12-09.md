@@ -339,8 +339,11 @@ Fechamento dos itens abertos desta auditoria, em `fix/soteiros-close-mcp-2026-12
 | E1, Observabilidade, "não avaliada" (l.51, l.300) | (d) | avaliada: o pacote não tem telemetria por design; os erros saem por `onError` (`server-stdio.ts`, transportes) e o consumidor registra (`coding-agent/src/extensions/mcp/log.ts`). Sem alvo estável para exigir telemetria numa biblioteca |
 | E2, Entrega e cadeia de suprimentos, "não avaliada" (l.53, l.302) | (a) | avaliada: `package.json:58-60` fixa versões exatas (`@nycode/schema`, `cross-spawn`) e as devDependencies; `files` é lista permitida (`dist`, README, CHANGELOG, `THIRD_PARTY_NOTICES`); sem script de instalação (só `prepublishOnly`); `.github/workflows/publish.yml:239` atesta a procedência. Sobra só o N1 |
 | E3, Desempenho do F-G "sem medição" (l.299) | (a) | medido em 2026-12-11 com `/tmp/goal11/mcp/stdio-perf.ts` (Node 24.22.3): uma linha de 15 MiB em 240 chunks de 64 KiB leva 67 ms e RSS de 94 MiB, ou seja, linear |
+| RV1 · revisão 2026-12-11, `consumeResponseStream` (`streamable-http.ts`) sem piso no `retry` | (b) achado da revisão de 2026-12-11, corrigido | mesma causa do S1: a retomada do stream de resposta de um POST esperava `reconnectDelay(attempt++, cursor.retryMs)`, e com `retry: 0` e um evento por reabertura `attempt` voltava a 0, então reabria a cada ~1 ms. Agora `serverRetryMs(cursor)` aplica o `Math.max(retry, 100)` nos dois laços (`runGetStream` e `consumeResponseStream`); `reconnect.initialDelayMs` segue como configurado. Antes: 2 vermelhos (99 reaberturas em 99 ms) | `streamable-http-retry.test.ts` (`retry: 0` e `1`: nenhuma retomada em 99 ms, uma em 100 ms) |
 
 ### Fechamento: contagem por classe
+
+A linha RV1 (achado da revisão de 2026-12-11) fica fora desta contagem.
 
 30 itens: (a) 9, (b) 4 (2 corrigidos nesta passada, 2 PRs de dependência fora da lane), (c) decidido 6 (sim, corrigido: S1; não: N2b, N3, N4, N5b, N7), (d) 11. Os 3 itens (e) do registro (E1 a E3) foram avaliados e entram em (d), (a) e (a). Aberto (próximo lote): nenhum item (b) de código; só os PRs de dependência N1 e N2a.
 
