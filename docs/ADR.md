@@ -994,9 +994,12 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 
 - Contexto: o piso do headless (spec 0002, item 6) tira a seção `<skills>` do prompt na sessão `-p` de topo, mas a
   descrição da ferramenta `skill` repete a lista ("Available commands") e pesa 1.527 caracteres, ~380 tokens em todo
-  pedido (captura do 1º pedido no servidor falso, main `85dcb369b`). Nas 404 sessões `-p` de topo guardadas (TB 2.1:
-  141 do build de integração de 2026-12-09 e 162 do Nycode 2.1.0; suítes internas do 2.1.0, 2026-12-08: 101 com
-  artefatos) a ferramenta teve 0 chamadas; `bash` teve 2.406, `read` 253, `codemode` 5. A lacuna já estava em
+  pedido (captura do 1º pedido no servidor falso, main `85dcb369b`). A ferramenta só é registrada quando há skills:
+  no contêiner do TB 2.1 ela não é oferecida (0 de 461 execuções com transcrição: Nycode 2.1.0, integração de
+  2026-12-09 e main da rodada 1 de 2026-12-11), e essas execuções não dizem nada sobre o uso dela. Nas suítes
+  internas, que rodam no host com a camada do dono, ela é oferecida em toda execução: nas 202 guardadas (Nycode 2.1.0,
+  2026-12-08, e integração, 2026-12-09, 101 cada) teve 0 chamadas, contra 739 de `bash`, 20 de `read`, 15 de `edit`,
+  12 de `write` e 5 de `codemode`. A lacuna já estava em
   `docs/research/2026-12-02-gaps-claude-code-pi-vanilla.md` (G4). O 1º pedido do Nycode main tem mediana de 3.852
   tokens contra 2.613 do Pi 1.8.0 no TB 2.1.
 - Opções: (a) manter; (b) tirar `skill` só da sessão headless de topo, como `subagent`, `memory` e `lsp_*` (item 7);

@@ -172,7 +172,7 @@ test("dropUnused tira as ferramentas sem uso em execução sem interface (0 de 2
 	assert.deepEqual(dropUnused(keep), keep);
 });
 
-test("dropUnused drops skill from the top-level headless session (0 calls in 404 stored -p sessions)", () => {
+test("dropUnused drops skill from the top-level headless session (0 calls in the 202 stored -p runs that offered it)", () => {
 	assert.deepEqual(dropUnused(["read", "skill", "bash"]), ["read", "bash"]);
 	assert.deepEqual(dropUnused(["skills", "skill_x"]), ["skills", "skill_x"]);
 });
