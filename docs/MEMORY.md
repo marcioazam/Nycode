@@ -480,6 +480,13 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   mudando esse objeto no `visible`. `TuiAltScreen.showOverlay` copiava as opções sem `maxHeight` (#539), e o overlay
   ficava com uma coluna no canto. Não copie opções de overlay. Evidência: H14 e
   `tui-alt-screen-rendering-and-indicator.test.ts` ("reads an overlay's options on every frame").
+- 2026-12-11 --bare: o `NYCODE_BARE` só desliga o que cada dono checa com `isBareMode()` (`cli/args/bare-mode.ts`);
+  o `noContextFiles` do resource loader cobre só os arquivos de contexto do core. A `context-file-imports` lê sozinha
+  o `CLAUDE.md` do usuário, o `CLAUDE.local.md`, o `.claude/CLAUDE.md` e os aninhados, e a `claude-rules` as regras
+  do usuário e do projeto; nenhuma checava. Quem descobre recurso por conta própria checa `isBareMode()` (memory,
+  claude-hooks, mcp, context-file-imports, claude-rules). Não arme `CLAUDE_CODE_DISABLE_CLAUDE_MDS` no bare: ele
+  tira também o contrato embutido (`core/prompts/builtin-instructions.ts`). Evidência: `cli-switches.test.ts` e
+  `test/extensions/claude-rules/context-files.test.ts` (BUG-M) e `test/e2e/flags/instructions.e2e.test.ts`.
 - 2026-12-11 CLI: uma flag que o `args.ts` conhece mas o `startup-flags.ts` repassa em `parsed.unknownFlags` precisa
   de um `registerFlag` numa extensão. O `applyExtensionFlagValues` (`agent-session/agent-session-services.ts`) faz
   de toda entrada sem registro um erro "Unknown option", e o `getFlag` só responde a flag que a própria extensão

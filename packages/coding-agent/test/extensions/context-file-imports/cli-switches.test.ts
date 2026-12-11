@@ -1,5 +1,7 @@
 // The CLI switches context-imports honors. BUG-N: `nycode --managed-only` aborted with "Unknown option": the CLI
 // hands the flag on as this extension's flag (cli/startup/startup-flags.ts) and the extension never registered it.
+// BUG-M: `--bare` (NYCODE_BARE) still loaded the user's CLAUDE.md, CLAUDE.local.md, ./.claude/CLAUDE.md and the
+// nested CLAUDE.md files, all auto-discovered.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -92,5 +94,12 @@ describe("context-imports CLI switches", () => {
 		const managedOnly = await session({ "managed-only": true }, project());
 		for (const marker of MARKERS) expect(managedOnly.prompt).not.toContain(marker);
 		expect(managedOnly.nested).not.toContain("NESTED-MARKER");
+	});
+
+	it("--bare: no user or project instruction file is discovered, nested ones included (BUG-M)", async () => {
+		vi.stubEnv("NYCODE_BARE", "1");
+		const bare = await session({}, project());
+		for (const marker of MARKERS) expect(bare.prompt).not.toContain(marker);
+		expect(bare.nested).not.toContain("NESTED-MARKER");
 	});
 });

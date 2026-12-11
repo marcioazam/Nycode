@@ -21,6 +21,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { isBareMode } from "../../cli/args/bare-mode.ts";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { setBuiltinInstructions } from "../../core/prompts/builtin-instructions.ts";
 import {
@@ -459,8 +460,11 @@ export default function claudeRulesExtension(nycode: ExtensionAPI) {
 			readManagedSettings(),
 		);
 		const isExcluded = (realPath: string): boolean => isExcludedPath(realPath, excludeGlobs, os.homedir());
-		const globalRules = withBuiltinRules(readRules(globalRulesDir, isExcluded), globalRulesDir, isExcluded);
-		const projectRulesDir = projectRulesDirFor(ctx.cwd, approved, globalRulesDir);
+		// --bare skips the user's and the project's rules; the embedded ones are Nycode's own, like the built-in contract.
+		const bare = isBareMode();
+		const userRules = bare ? EMPTY_RULES : readRules(globalRulesDir, isExcluded);
+		const globalRules = withBuiltinRules(userRules, globalRulesDir, isExcluded);
+		const projectRulesDir = bare ? null : projectRulesDirFor(ctx.cwd, approved, globalRulesDir);
 		const projectRules = projectRulesDir ? readRules(projectRulesDir, isExcluded) : EMPTY_RULES;
 
 		// Global globs are relative to cwd; project globs to the project root (the dir

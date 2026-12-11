@@ -74,6 +74,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { isBareMode } from "../../cli/args/bare-mode.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import {
 	type InstructionLoadEvent,
@@ -378,6 +379,9 @@ export default function contextFileImportsExtension(nycode: ExtensionAPI) {
 		projectDotClaude?: { path: string; content: string };
 	}> {
 		if (process.env.CLAUDE_CODE_DISABLE_CLAUDE_MDS === "1") return { localContexts: [] };
+		// --bare skips user and project auto-discovery (cli/args/help.ts). Directories named with --add-dir are explicit,
+		// not discovered, so their memory stays with the import expansion, which does not check bare mode.
+		if (isBareMode()) return { localContexts: [] };
 		const initialMode = resolveInstructionFilesMode({
 			cwd: ctx.cwd,
 			home: os.homedir(),
@@ -648,7 +652,7 @@ export default function contextFileImportsExtension(nycode: ExtensionAPI) {
 	// instructions are read last, matching the launch-time ordering.
 	nycode.on("tool_result", (event, ctx) => {
 		// A nested file is a CLAUDE.md memory file too, which this variable turns off.
-		if (process.env.CLAUDE_CODE_DISABLE_CLAUDE_MDS === "1") return;
+		if (process.env.CLAUDE_CODE_DISABLE_CLAUDE_MDS === "1" || isBareMode()) return;
 		const rel = fileToolTarget(event);
 		if (rel === undefined) return;
 		// Repo-controlled text, gated like every other project file this extension adds.
