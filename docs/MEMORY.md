@@ -586,3 +586,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   cortado por `maxTurns` (`handback/result-notes.ts` `writeCappedTranscript`) ia para o scratch do spawner. Os
   `mkdtemp(os.tmpdir())` que só o próprio processo usa ficam no scratch. Achado da revisão de código da suíte.
   Evidência: `handback-hardening.test.ts` (BUG-AE).
+- 2026-12-11 vitest: o vitest encerra os workers com sinal, então um `process.on("exit")` dentro de um worker de teste
+  não roda no fim da rodada. Estado de uma rodada inteira (o compile cache das CLIs da suíte E2E) vai num
+  `globalSetup` (`test/e2e/global-setup.ts`), que roda no processo principal antes e depois dos workers; o
+  diretório por worker que o testou vazava uma pasta por worker. Evidência: a Decisão do compile cache na spec
+  0013 e a contagem de raízes `/tmp/nye2e-*` depois de uma rodada (zero).

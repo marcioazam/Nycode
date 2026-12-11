@@ -47,15 +47,6 @@ const DEFAULT_SETTINGS = { defaultProvider: "fake", defaultModel: "m1", quietSta
 export const NO_RECOVERY = { retry: { enabled: false }, harness: { autoResume: false } };
 
 const live = new Set<string>();
-process.on("exit", () => {
-	for (const root of live) {
-		try {
-			reap(join(root, "h"));
-		} finally {
-			rmSync(root, { recursive: true, force: true });
-		}
-	}
-});
 
 const PAUSE = new Int32Array(new SharedArrayBuffer(4));
 
@@ -140,6 +131,32 @@ export function sweepStaleSandboxes(): void {
 
 sweepStaleSandboxes();
 
+/** A fresh `/tmp/nye2e-*` root that names this process as its owner, so the sweep removes it once the process died. */
+export function ownedRoot(): string {
+	const root = mkdtempSync(join("/tmp", "nye2e-"));
+	writeFileSync(join(root, OWNER), String(process.pid));
+	return root;
+}
+
+/**
+ * The variable through which `test/e2e/global-setup.ts` hands this run's Node compile cache to the workers; every CLI
+ * gets it as NODE_COMPILE_CACHE. The cache is outside every sandbox root, so a CLI that flushes it at exit cannot race
+ * a sandbox's removal (why native-cli-e2e, whose TMPDIR is its test root, turns the cache off). Without the variable
+ * (a run without the global setup) the CLIs run with the cache off.
+ */
+export const COMPILE_CACHE_ENV = "NYE2E_COMPILE_CACHE";
+const compileCache = process.env[COMPILE_CACHE_ENV];
+
+process.on("exit", () => {
+	for (const root of live) {
+		try {
+			reap(join(root, "h"));
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	}
+});
+
 const fakeModel = (id: string, extra: Record<string, unknown> = {}) => ({
 	id,
 	name: `Fake ${id}`,
@@ -174,9 +191,8 @@ export function fakeProviders(llm: FakeLlm): Record<string, unknown> {
 }
 
 export function createSandbox(options: SandboxOptions = {}): Sandbox {
-	const root = mkdtempSync(join("/tmp", "nye2e-"));
+	const root = ownedRoot();
 	live.add(root);
-	writeFileSync(join(root, OWNER), String(process.pid));
 	const home = join(root, "h");
 	const agentDir = join(home, ".nycode", "agent");
 	const work = join(root, "w");
@@ -199,8 +215,7 @@ export function createSandbox(options: SandboxOptions = {}): Sandbox {
 		// Empty display variables keep wl-copy and xclip away from the real clipboard.
 		WAYLAND_DISPLAY: "",
 		DISPLAY: "",
-		// The bundle's compile cache under TMPDIR is a startup optimization; a CLI still flushing it raced cleanup.
-		NODE_DISABLE_COMPILE_CACHE: "1",
+		...(compileCache ? { NODE_COMPILE_CACHE: compileCache } : { NODE_DISABLE_COMPILE_CACHE: "1" }),
 		GIT_CONFIG_NOSYSTEM: "1",
 		GIT_CONFIG_GLOBAL: join(home, ".gitconfig"),
 		GIT_TERMINAL_PROMPT: "0",

@@ -45,7 +45,14 @@ eventos JSON/RPC, arquivos, git, tela do terminal, código de saída e as requis
   `test/extensions/subagent/delegation-e2e.test.ts` (delegação), `npm run test:mcp-conformance` (servidor MCP de
   conformidade) e `scripts/harness/ui-gates/terminal-sota/e2e.sh` (gate manual com modelo real). O suporte novo
   generaliza o padrão do native-cli-e2e (provedor `fake` no `models.json`, tmux com socket próprio e
-  `-f /dev/null`, `NODE_DISABLE_COMPILE_CACHE=1`, `NYCODE_E2E_CLI`); não há harness paralelo.
+  `-f /dev/null`, `NYCODE_E2E_CLI`); não há harness paralelo.
+- Ruling: o compile cache do Node fica ligado, como no CLI de verdade (o bundle chama `enableCompileCache()`), e
+  um só por rodada: o `test/e2e/global-setup.ts` cria o diretório no processo principal do vitest antes dos workers,
+  passa-o por `NYE2E_COMPILE_CACHE` e o remove no teardown, que também varre as raízes de workers mortos. Motivo,
+  medido: a partida da CLI cai de ~740 a 890 ms para ~460 a 630 ms, e a suíte sobe milhares de CLIs. O
+  native-cli-e2e desliga o cache porque o `TMPDIR` dele é a raiz do teste e uma CLI gravando o cache corria com o
+  `rmSync`; aqui o cache fica fora de toda raiz de sandbox. Um cache por worker vazava: o vitest encerra os workers
+  com sinal, e o handler `exit` deles não roda.
 - Ruling: o LLM falso responde por sufixo de caminho: `/chat/completions` é OpenAI, `/messages` é Anthropic (o SDK
   da Anthropic posta em `<baseUrl>/v1/messages`). O raciocínio vai em `reasoning_content` (OpenAI) e em bloco
   `thinking` assinado (Anthropic).
