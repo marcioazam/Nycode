@@ -41,7 +41,7 @@
     },
     {
       "id": "H9",
-      "status": "preregistered 2026-12-11 ~03:45, toggle in implementation on exp/headless-verify-2026-12-11",
+      "status": "built: exp commit 6473784b1, bundle sha256 9e2127748487..., round 2 arm",
       "text": "Claude Code's documented Bash timeout policy in top-level -p (default 120 s, max 600 s, keep running in the background at the timeout except sleep and pid-poll loops)",
       "evidence": "agent timeouts per run: Nycode 3-5/162 vs Pi 2/162, CC 1/162; 13 of 15 Nycode timeout failures had a last bash timeout longer than the time left",
       "research": "docs/research/2026-12-11-timeout-bash-headless.md"
@@ -52,22 +52,33 @@
     },
     {
       "id": "F2",
-      "status": "launcher split implemented in the same worktree, acceptance checks running; supervisor alone 6.5 MiB vs ~18 MiB"
+      "status": "local commit d056e05fd: supervisor RssAnon ~18 -> 4.9 MiB (n=1); idle TUI total ~77 MiB vs Pi 68.6; footprint2 measurement running"
+    },
+    {
+      "id": "H8",
+      "status": "implemented, local commit ef65a1f71 on feat/headless-drop-skill-2026-12-11 (ADR-0052); PR after round 2 with bench-pr",
+      "text": "drop the skill tool from top-level -p (0 calls in 404 stored sessions, ~380 tokens per request)"
+    },
+    {
+      "id": "H11",
+      "status": "preregistered 2026-12-11 ~03:55 (docs 236b6dc1b), toggle in implementation",
+      "text": "prompt parity with Pi in top-level -p: no ponytail, no Nycode-only rules, no headless contract, no <headless>, no <mcp_servers>; arm nycode-parity-bashbg (with H9)"
     }
   ],
   "rounds": [
     {
       "id": "goal11-tb21-h7-20261211",
-      "status": "queued by chain r270w1 after round 1 audit and the ready marker",
+      "status": "queued (chain v2 r3ifu3) after round 1 audit and the ready marker",
       "arms": [
         "nycode",
         "nycode-verify",
         "nycode-bashbg",
-        "nycode-verify-bashbg"
+        "nycode-verify-bashbg",
+        "nycode-parity-bashbg"
       ],
       "k": 2,
-      "runs": 648,
-      "budget_usd": 750,
+      "runs": 810,
+      "budget_usd": 1000,
       "prereg": "docs/bench/goal-2026-12-11.md, 'Emenda antes de qualquer dado da rodada 2'"
     }
   ],
@@ -260,6 +271,8 @@
         "preregistration and adoption rules"
       ]
     },
-    "queue_2026_12_11_0317": "round 2 (TB 2.1 factorial) runs right after round 1; then the bench-pr base re-record; the internal suites and round Q get their arms after round 2. Former waiters (queue pid 411313, round Q pid 1711161) stopped while idle."
+    "queue_2026_12_11_0317": "round 2 (TB 2.1 factorial) runs right after round 1; then the bench-pr base re-record; the internal suites and round Q get their arms after round 2. Former waiters (queue pid 411313, round Q pid 1711161) stopped while idle.",
+    "Q12_forceHotReloadPrompt": "B: remove the key (no per-file baseline exists for confirmHotReload; no caller since #465)",
+    "Q7_revised": "10 rows instead of 5: the bundled calm renderer at level 'detalhe' draws up to 9 lines"
   }
 }
