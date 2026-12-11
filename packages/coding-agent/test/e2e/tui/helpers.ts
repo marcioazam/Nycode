@@ -4,8 +4,9 @@ import { type FakeLlm, startFakeLlm } from "../support/fake-llm.ts";
 import { createSandbox, type Sandbox } from "../support/sandbox.ts";
 import { startTui, type Tui, type TuiOptions } from "../support/tmux.ts";
 
-/** The editor's frame: a run of box-drawing dashes (the prompt-ready check native-cli-e2e uses). */
-export const ready = (screen: string): boolean => /─{10}/.test(screen);
+/** The editor is drawn: its capsule's bottom-left corner and border. A bare run of dashes also matched the status
+ * line's context gauge, which is on screen a frame before the editor at startup. */
+export const ready = (screen: string): boolean => /╰─{10}/.test(screen);
 
 /** The editor border shows "esc interrompe" for as long as a run is active. */
 export const idle = (screen: string): boolean => !screen.includes("esc interrompe");

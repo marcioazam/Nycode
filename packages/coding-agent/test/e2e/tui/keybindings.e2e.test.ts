@@ -86,7 +86,7 @@ describe("default shortcuts on screen", () => {
 
 	test("Shift+Tab cycles the permission mode in the footer", async () => {
 		const tui = await rig.start();
-		expect(tui.pane()).toContain("⏵ ask");
+		await tui.waitFor("the permission mode in the footer", (s) => s.includes("⏵ ask"));
 		tui.keys("BTab");
 		const screen = await tui.waitFor("the next permission mode", (s) => s.includes("⏵⏵ acceptEdits"));
 		expect(screen).toContain("Modo de permissão: Accept Edits");

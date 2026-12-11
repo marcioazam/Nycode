@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { type FakeLlm, reply, SESSION_TITLE, startFakeLlm } from "../support/fake-llm.ts";
 import { createSandbox, type Sandbox } from "../support/sandbox.ts";
 import { startTui, type Tui } from "../support/tmux.ts";
+import { ready } from "./helpers.ts";
 
 let llm: FakeLlm;
 let box: Sandbox;
@@ -19,9 +20,6 @@ afterEach(async () => {
 	box.cleanup();
 	await llm.close();
 });
-
-/** The editor's frame: a run of box-drawing dashes (the prompt-ready check native-cli-e2e uses). */
-const ready = (screen: string): boolean => /─{10}/.test(screen);
 
 describe("tui", () => {
 	for (const cols of [80, 48]) {
