@@ -33,6 +33,36 @@ describe("StreamableHttpTransport reconnect delay", () => {
 		await transport.close();
 	});
 
+	// A `retry: 0` with a stream the server closes at once used to reconnect every ~1 ms (audit S1).
+	it.each([0, 1])("waits at least 100 ms before reopening the GET stream after `retry: %i`", async (retry) => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		let gets = 0;
+		const transport = new StreamableHttpTransport({
+			url: "http://mcp.test/",
+			fetch: async (_input, init) => {
+				if (init?.method !== "GET") return new Response(null, { status: 202 });
+				gets++;
+				return new Response(`id: 1\nretry: ${retry}\ndata:\n\n`, {
+					headers: { "content-type": "text/event-stream" },
+				});
+			},
+		});
+		await transport.start();
+		await transport.send({ jsonrpc: "2.0", method: "notifications/initialized" });
+		const settle = async () => {
+			for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+		};
+		await settle();
+		expect(gets).toBe(1);
+		await vi.advanceTimersByTimeAsync(99);
+		await settle();
+		expect(gets).toBe(1);
+		await vi.advanceTimersByTimeAsync(1);
+		await settle();
+		expect(gets).toBe(2);
+		await transport.close();
+	});
+
 	it("stops waiting to resume a response stream once its request is aborted", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		const methods: string[] = [];

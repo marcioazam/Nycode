@@ -22,6 +22,8 @@
 - `tools/list` fails with Invalid Request (-32600) naming the tool when an entry nests objects and arrays deeper than 128 levels; before, the entry passed and overflowed the stack of `normalizeMcpInputSchema()`, `createMcpResultSchema()` and `JSON.stringify`
 - `StdioMcpServer` sends no result or error for a `tools/call` the client cancelled, and drops a line over 16 MiB through its newline after one `onError`; before, the rest of that line was answered with Parse error (-32700). Each input chunk is scanned once instead of the whole buffered line. `stop()` drops an unfinished line, and no later line of the chunk being read runs once `onError` or a tool stops the server
 - `parseWwwAuthenticate` ignores a `resource_metadata` URL that is not http(s) (`file:`, `data:`, `javascript:`), like an absent one, so OAuth discovery never fetches it
+- OAuth discovery sends no request to the authorization server of protected resource metadata that names another resource, and refuses an `http:` authorization server away from loopback with `OAuthInsecureEndpointError`; before, up to three metadata requests went to it first
+- `StreamableHttpTransport` waits at least 100 ms before reopening the server-to-client GET stream, even when the server sends `retry: 0` or a smaller `retry`; before, a server that closed the stream at once was reconnected about every millisecond
 
 ## [2.1.0] - 2026-12-08
 

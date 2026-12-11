@@ -29,6 +29,8 @@ import { createSameOriginFetch } from "./same-origin-fetch.ts";
 const DEFAULT_RECONNECT_INITIAL_DELAY_MS = 1_000;
 const DEFAULT_RECONNECT_MAX_DELAY_MS = 30_000;
 const DEFAULT_RECONNECT_MAX_RETRIES = 5;
+/** Floor for a server `retry` before a GET stream reconnection, so `retry: 0` cannot make a reconnect loop. */
+const GET_STREAM_MIN_RECONNECT_DELAY_MS = 100;
 
 export interface SseEvent {
 	event?: string;
@@ -554,7 +556,10 @@ export class StreamableHttpTransport extends TransportEvents implements McpTrans
 				this.emitError(new Error("MCP server-to-client stream dropped and could not be reopened"));
 				return;
 			}
-			if (!(await this.sleep(this.reconnectDelay(attempt++, cursor.retryMs)))) return;
+			// The floor covers the server's `retry` only; `reconnect.initialDelayMs` stays as configured.
+			const serverDelayMs =
+				cursor.retryMs === undefined ? undefined : Math.max(cursor.retryMs, GET_STREAM_MIN_RECONNECT_DELAY_MS);
+			if (!(await this.sleep(this.reconnectDelay(attempt++, serverDelayMs)))) return;
 		}
 	}
 
