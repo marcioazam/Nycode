@@ -101,7 +101,7 @@ describe("run tool", () => {
 	// BUG-AH: in -p nothing but the wait holds the process while the agent waits on a job (the job is detached and
 	// unref'd by design, and no request is in flight). E2-2's rare failure under load was the same exit: the wait
 	// started before the stopped job's exit was seen.
-	test("E2-6 in -p a wait on a job still running holds the CLI until the job ends, then the run goes on", async () => {
+	test("E2-51 in -p a wait on a job still running holds the CLI until the job ends, then the run goes on", async () => {
 		followId(llm, toolCall("run", { action: "start", command: "sleep 1.5; echo LATE-OUT", name: "slow" }), START_ID, [
 			(id) => toolCall("run", { action: "wait", id, timeout_s: 20 }),
 			() => reply("WAIT-DONE"),
