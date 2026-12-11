@@ -472,3 +472,7 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   ESC, e a marca da mensagem do usuário virava `[38;5;141m❯[39m`. Só o pedaço decodificado (`text !== raw`) passa
   pelo sanitizer (`markdown-parser.ts`). Evidência: `packages/tui/test/markdown/markdown.test.ts` ("Transformer
   output") e `test/e2e/tui-ui/transcript-view.e2e.test.ts` (H8).
+- 2026-12-11 extensões: o `message_end` chega às extensões antes de a sessão gravar a mensagem
+  (`events/event-dispatch.ts`: extensões, ouvintes e só então `appendMessage`). Quem lê `getBranch()` ali não vê a
+  mensagem nova: o sticky-prompt perdia o prompt mais recente. Use a mensagem do evento. Evidência:
+  `test/extensions/sticky-prompt/index.test.ts` (BUG-K) e `test/e2e/tui-ui/transcript-view.e2e.test.ts` (H14).
