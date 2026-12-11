@@ -22,6 +22,17 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `TMPDIR=/tmp ./test.sh`, como no CI. Evidência: 2/27 falham com o `TMPDIR` longo e 27/27 passam sem ele, no head
   `00c30570d` de `feat/cos597c-sota`.
 
+- 2026-12-10 testes: `Failed to load extension "builtin:subagent": EACCES: permission denied, rm
+  '/tmp/nycode-scratch/<pid>-<id>'` ao abrir um subagente vem de um scratch antigo (dono morto) com um diretório
+  trancado (`chmod 000`): a varredura (`sweepScratch`, `core/subagent/scratch.ts`) chama `rmSync` sem `try`.
+  Recuperar com `chmod -R u+rwX <dir>` e `rm -r <dir>`. A origem era o bench, num gate rodado por subagente (herda o
+  `TMPDIR` dele): o `finally` do `run_case` (`bench/runners.py`) não apagava um workdir com diretório trancado
+  quando o agente estourava o tempo ou quando um mutante do ci-mutation quebrava a limpeza. Agora o `finally`
+  destranca antes de apagar, e o `run-static.sh mutation` põe o `TMPDIR` dos testes dentro do scratch e o apaga com
+  `chmod -R`. Evidência: `bench-h-rodir-*/hidden` (modo 000) em `/tmp/nycode-scratch/2285631-71a70352`;
+  `test_agent_timeout_removes_a_workdir_the_agent_locked` e o caso "locked ones included" de
+  `scripts/checks/run-static.test.mjs`.
+
 - 2026-12-03 bench: o check `ask` dos casos `plan-ask-*` (`bench/runners.py`, ADR-0031) aceita `?` no texto final,
   chamada à ferramenta `question`/`AskUserQuestion` (`bench/events/parse.py`) ou lista explícita de opções (>= 2 itens)
   precedida por chamada de escolha/esclarecimento/confirmação; `ask_terms` casa no texto final ou nos argumentos da

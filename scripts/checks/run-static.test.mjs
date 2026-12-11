@@ -161,3 +161,41 @@ exit 0
 		rmSync(fx.root, { recursive: true, force: true });
 	}
 });
+
+test("run-static.sh mutation keeps the temp dirs a mutant's tests leave, locked ones included, out of TMPDIR", () => {
+	// A mutant that breaks a cleanup leaks temp dirs, some locked (chmod 000); one leaked into a subagent's TMPDIR
+	// made the next subagent spawn fail with EACCES (2026-12-10).
+	const fakeMutmut = `#!/usr/bin/env bash
+if [ "$1" = run ]; then
+  d=$(mktemp -d) && mkdir -p "$d/locked/sub" && chmod 000 "$d/locked/sub" "$d/locked"
+  mkdir -p mutants
+  printf '{"killed": 1, "total": 1}\\n' > mutants/mutmut-cicd-stats.json
+fi
+exit 0
+`;
+	const fx = makeFixture(fakeMutmut);
+	try {
+		for (const runnerTemp of [fx.runnerTemp, undefined]) {
+			const env = {
+				...process.env,
+				BASE_SHA: fx.baseSha,
+				TMPDIR: fx.isolatedTmp,
+				PATH: `${fx.fakeBin}:${process.env.PATH ?? ""}`,
+			};
+			delete env.RUNNER_TEMP;
+			if (runnerTemp) env.RUNNER_TEMP = runnerTemp;
+			const res = spawnSync("bash", ["scripts/ci/run-static.sh", "mutation"], {
+				cwd: fx.repo,
+				env,
+				encoding: "utf8",
+			});
+			assert.equal(res.status, 0, res.stderr || res.stdout);
+			const where = runnerTemp ? "with RUNNER_TEMP" : "without RUNNER_TEMP";
+			assert.deepEqual(readdirSync(fx.isolatedTmp), [], `temp dirs leaked in TMPDIR ${where}`);
+			assert.deepEqual(readdirSync(fx.runnerTemp), [], `temp dirs leaked in RUNNER_TEMP ${where}`);
+		}
+	} finally {
+		spawnSync("chmod", ["-R", "u+rwX", fx.root]); // rmSync cannot empty a dir the fake mutant locked
+		rmSync(fx.root, { recursive: true, force: true });
+	}
+});
