@@ -258,8 +258,31 @@ describe("AgentSession compaction wiring", () => {
 			});
 		});
 
-		it("fails without a textual retry when the provider stays down", async () => {
+		// compaction.algorithmicFallback (default true, docs/settings.md): a recoverable failure of the summary falls back to
+		// the deterministic compaction. The cache-reuse path, the default, ignored the setting until this branch's B2 fix
+		// (spec 0013), and this test asserted that failure; the textual retry stays out with and without the fallback.
+		it("falls back to the algorithmic compaction, without a textual retry, when the provider stays down", async () => {
 			await setup({ retry: { enabled: true, maxRetries: 1, baseDelayMs: 0 } });
+			delete process.env.NYCODE_COMPACT_CACHE_REUSE; // the default
+			const down = { ...reply("", 0), stopReason: "error" as const, errorMessage: "terminated" };
+			const { calls, streamFn } = scriptedStream(() => down);
+			session.agent.streamFunction = streamFn;
+
+			const result = await session.compact();
+			expect(calls).toHaveLength(2); // the cache-reuse request and its one retry; a textual fallback would add two
+			expect(JSON.stringify(calls.map((call) => call.context.messages))).not.toContain("<conversation>");
+			expect(result.details).toMatchObject({
+				mode: "algorithmic-fallback",
+				fallbackReason: expect.stringContaining("terminated"),
+			});
+			expect(compactionEntry()).toMatchObject({ details: { mode: "algorithmic-fallback" } });
+		});
+
+		it("fails without a textual retry when the provider stays down and algorithmicFallback is off", async () => {
+			await setup({
+				retry: { enabled: true, maxRetries: 1, baseDelayMs: 0 },
+				compaction: { reserveTokens: RESERVE, keepRecentTokens: 20_000, algorithmicFallback: false },
+			});
 			delete process.env.NYCODE_COMPACT_CACHE_REUSE; // the default
 			const down = { ...reply("", 0), stopReason: "error" as const, errorMessage: "terminated" };
 			const { calls, streamFn } = scriptedStream(() => down);
