@@ -1123,6 +1123,13 @@ segue afirmado no retry do provedor (J3-5).
   `algorithmicFallback: false`, as asserções originais (rejeita, sem entrada). Nos dois, 2 pedidos e nenhum prompt
   do resumo textual, o que o F-09 queria. Forçar o fallback ignorando o `false` deixa o segundo vermelho
   (`3c00d1740`).
+- `tui/palette-layout.e2e.test.ts` ("resizing from 80 to 48 columns"): esperava a primeira tela com a borda de cima
+  do editor em 48 colunas. O tmux estreita o quadro antigo na hora (linhas cortadas, essa borda inclusive) antes de
+  o app redesenhar no SIGWINCH, e a asserção pegava a resposta cortada desse quadro. Sob carga, com a suíte inteira
+  rodando junto, falhou 10 vezes em 264. Os despejos mostram, em todas, o quadro completo do app entre 40 e 621 ms
+  depois, com o texto inteiro. Agora a espera pede também o fundo da cápsula fechado na largura nova (`╰…╯`), que o
+  corte deixa aberto; as asserções (nenhuma linha acima de 48 colunas, o fim da resposta presente) não mudaram, e
+  num quadro com a resposta truncada pelo app a asserção do texto continua reprovando.
 
 ## Revisão de código (code-reviewer, 2026-12-11)
 

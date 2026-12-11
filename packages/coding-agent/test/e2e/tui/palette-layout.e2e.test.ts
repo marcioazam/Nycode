@@ -64,6 +64,8 @@ describe("footer and layout", () => {
 	test("resizing from 80 to 48 columns re-renders to the new width, wrapping instead of cutting, and back", async () => {
 		const frame = (width: number) => (screen: string) =>
 			screen.split("\n").some((line) => line.startsWith("╭") && line.endsWith("╮") && [...line].length === width);
+		const closedBottom = (width: number) => (screen: string) =>
+			screen.split("\n").some((line) => line.startsWith("╰") && line.endsWith("╯") && [...line].length === width);
 		const tui = await rig.start({ cols: 80, rows: 30 });
 		rig.llm.script(
 			reply("This sentence is long enough to wrap at forty-eight columns, so its tail is longer than 48 columns."),
@@ -72,7 +74,10 @@ describe("footer and layout", () => {
 		await tui.waitFor("the reply at 80 columns", (s) => s.includes("so its tail") && idle(s) && frame(80)(s));
 
 		tui.resize(48, 30);
-		const narrow = await tui.waitFor("a 48-column frame", frame(48));
+		// tmux narrows the old frame at once (cut lines, the editor's top border included) before the app redraws on
+		// SIGWINCH, so the top border alone matched a frame the app never drew. The app's own frame closes the capsule's
+		// bottom at the new width too (`╰…╯`, which the cut keeps open).
+		const narrow = await tui.waitFor("the app's 48-column frame", (s) => frame(48)(s) && closedBottom(48)(s));
 		for (const line of narrow.split("\n")) expect([...line].length).toBeLessThanOrEqual(48);
 		// Wrapped, not truncated: the last words of the reply survive.
 		expect(squash(narrow)).toContain("so its tail is longer than 48 columns.");
