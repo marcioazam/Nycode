@@ -132,6 +132,11 @@ async function persistSession(session: unknown, task: EvalTask, artifactDirector
 	await writeFile(join(directory, "session.jsonl"), session, { mode: 0o600 });
 }
 
+/** The observation stays "errored" so the cohort goes on, but the reason is printed with its cause. */
+function printReadFailure(message: string, cause: unknown): void {
+	console.error(new Error(message, { cause }));
+}
+
 export async function readTaskObservation(
 	task: EvalTask,
 	reportPath: string,
@@ -139,7 +144,10 @@ export async function readTaskObservation(
 ): Promise<EvalObservation> {
 	const identity = taskIdentity(task);
 	const loaded = await Promise.all([readReportWorkspace([reportPath]), readVitestJsonReportFile(reportPath)]).catch(
-		() => undefined,
+		(cause) => {
+			printReadFailure(`Cannot read the eval report ${reportPath}.`, cause);
+			return undefined;
+		},
 	);
 	if (!loaded) return { ...identity, outcome: "errored" };
 	const [{ workspace }, rawReport] = loaded;
@@ -170,7 +178,8 @@ export async function readTaskObservation(
 			totalMs: optionalMetric(run.timings?.totalMs, "totalMs"),
 			estimatedCostUsd: optionalMetric(run.usage.metadata?.estimatedCostUsd, "estimatedCostUsd"),
 		};
-	} catch {
+	} catch (cause) {
+		printReadFailure(`Invalid usage metric in the eval report ${reportPath}.`, cause);
 		return { ...identity, outcome: "errored" };
 	}
 	if (statusOutcome === "errored" || run.errors.length > 0) {
@@ -179,7 +188,8 @@ export async function readTaskObservation(
 	let score: number | undefined;
 	try {
 		score = validateScore(caseResult.eval?.avgScore);
-	} catch {
+	} catch (cause) {
+		printReadFailure(`Invalid score in the eval report ${reportPath}.`, cause);
 		return { ...identity, ...metrics, outcome: "errored" };
 	}
 	if (score === undefined) return { ...identity, ...metrics, outcome: "unscored" };

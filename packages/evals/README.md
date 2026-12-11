@@ -101,6 +101,10 @@ Each container runs read-only with `--security-opt no-new-privileges`, `--cap-dr
 
 The containers get only the selected provider's entry from the host `auth.json` (`$NYCODE_CODING_AGENT_DIR` or `~/.nycode/agent`). The runner copies that entry to a `0600` file in a new `0700` directory `nycode-eval-auth-*` under the system temp directory (Node's `os.tmpdir()`, usually `$TMPDIR` or `/tmp`), mounts it read-only, and deletes the directory when it exits. If a signal kills the runner (Ctrl-C included), the directory stays behind; delete it by hand. Code the model writes can still reach the selected provider's credential.
 
+Use a dedicated API key with a spend cap for evals. Code the model writes, and the eval sources the root phase makes readable only to itself, can reach the selected provider's credential through the Vitest worker RPC; the runner accepts that risk instead of running extensions outside the worker.
+
+An `oauth` credential is accepted, but a token the container renews is held in memory and never written back to the host `auth.json`. If the provider rotates the refresh token, the host's copy may stop working (not verified against any provider); prefer an API key.
+
 Documentation evals allow only `read`, `write`, `edit`, `grep`, `find`, and `ls` by default. They do not expose shell or web-search tools. Provider traffic still requires container network access, so Docker alone cannot prove that arbitrary code written by an agent never uses the network.
 
 ## Results

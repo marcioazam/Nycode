@@ -1,12 +1,13 @@
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EvalTask } from "../../src/plan.ts";
 import { NYCODE_SESSION_SNAPSHOT_ARTIFACT, readTaskObservation } from "../../src/report.ts";
 
 const temporaryDirectories: string[] = [];
 afterEach(async () => {
+	vi.restoreAllMocks();
 	await Promise.all(temporaryDirectories.splice(0).map((path) => rm(path, { recursive: true, force: true })));
 });
 
@@ -66,6 +67,7 @@ async function writeTaskReport(assertions: ReportAssertion[]) {
 
 function scoredMeta(overrides?: {
 	avgScore?: number | null;
+	inputTokens?: number;
 	model?: string;
 	errors?: Array<Record<string, string>>;
 	artifacts?: Record<string, string>;
@@ -84,7 +86,7 @@ function scoredMeta(overrides?: {
 				usage: {
 					provider: "fixture",
 					model: overrides?.model ?? "model",
-					inputTokens: 10,
+					inputTokens: overrides?.inputTokens ?? 10,
 					outputTokens: 5,
 					totalTokens: 15,
 					toolCalls: 1,
@@ -207,5 +209,40 @@ describe("readTaskObservation", () => {
 	it("still scores a completed eval when the session artifact is missing", async () => {
 		const { observation } = await readObservation({ meta: scoredMeta({ artifacts: { runId: "run-1" } }) });
 		expect(observation).toMatchObject({ outcome: "scored", score: 0.5 });
+	});
+
+	it("prints the cause when the report cannot be read, and still records an errored outcome", async () => {
+		const printed = vi.spyOn(console, "error").mockImplementation(() => {});
+		const { directory, reportPath } = await writeTaskReport([{}]);
+		await writeFile(reportPath, "{ not json");
+
+		const observation = await readTaskObservation(task, reportPath, directory);
+
+		expect(observation).toMatchObject({ outcome: "errored" });
+		expect(printed).toHaveBeenCalledTimes(1);
+		const [error] = printed.mock.calls[0] ?? [];
+		expect(error).toHaveProperty("message", expect.stringContaining(reportPath));
+		expect(error).toHaveProperty("cause", expect.any(Error));
+	});
+
+	it("prints the cause when a metric is invalid, and still records an errored outcome", async () => {
+		const printed = vi.spyOn(console, "error").mockImplementation(() => {});
+		const { observation } = await readObservation({ meta: scoredMeta({ inputTokens: -1 }) });
+
+		expect(observation).toMatchObject({ outcome: "errored" });
+		expect(printed).toHaveBeenCalledTimes(1);
+		expect(printed.mock.calls[0]?.[0]).toHaveProperty(
+			"cause.message",
+			"inputTokens must be a finite non-negative number.",
+		);
+	});
+
+	it("prints the cause when the score is out of range, and still records an errored outcome", async () => {
+		const printed = vi.spyOn(console, "error").mockImplementation(() => {});
+		const { observation } = await readObservation({ meta: scoredMeta({ avgScore: 2 }) });
+
+		expect(observation).toMatchObject({ outcome: "errored", inputTokens: 10 });
+		expect(printed).toHaveBeenCalledTimes(1);
+		expect(printed.mock.calls[0]?.[0]).toHaveProperty("cause.message", "Eval score must be between 0 and 1.");
 	});
 });
