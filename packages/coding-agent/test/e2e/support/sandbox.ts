@@ -2,7 +2,7 @@
 // agent dir under it (models.json pointing at the fake provider, settings.json), a work dir and a session dir. The
 // CLI gets an allowlisted environment: nothing from the caller (keys, NYCODE_*, XDG, TMUX, proxies) passes through.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { FakeLlm } from "./fake-llm.ts";
 
@@ -48,8 +48,56 @@ export const NO_RECOVERY = { retry: { enabled: false }, harness: { autoResume: f
 
 const live = new Set<string>();
 process.on("exit", () => {
-	for (const root of live) rmSync(root, { recursive: true, force: true });
+	for (const root of live) {
+		try {
+			reap(join(root, "h"));
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	}
 });
+
+const PAUSE = new Int32Array(new SharedArrayBuffer(4));
+
+/**
+ * Pids of the live processes started with this HOME: the CLI, the tmux server and what they spawned (tools, MCP
+ * servers, subagents), since all inherit the allowlisted environment. A zombie has an empty environ and no longer writes.
+ */
+function sandboxPids(home: string): number[] {
+	const entry = `\0HOME=${home}\0`;
+	const pids: number[] = [];
+	for (const name of readdirSync("/proc")) {
+		const pid = Number(name);
+		if (!Number.isInteger(pid) || pid === process.pid) continue;
+		try {
+			if (`\0${readFileSync(`/proc/${name}/environ`, "latin1")}`.includes(entry)) pids.push(pid);
+		} catch {
+			// Exited meanwhile, or another user's process.
+		}
+	}
+	return pids;
+}
+
+/**
+ * SIGKILLs every process of the sandbox and waits until none is left. Without it a CLI still shutting down (a TUI
+ * whose tmux server was killed records `terminal_lost` in crashes.json) recreated the root after the rm.
+ */
+function reap(home: string): void {
+	// /proc is Linux-only; elsewhere a straggler only leaks a directory.
+	if (process.platform !== "linux") return;
+	const deadline = Date.now() + 10_000;
+	for (let pids = sandboxPids(home); pids.length > 0; pids = sandboxPids(home)) {
+		if (Date.now() > deadline) throw new Error(`E2E sandbox processes outlived SIGKILL: ${pids.join(" ")}`);
+		for (const pid of pids) {
+			try {
+				process.kill(pid, "SIGKILL");
+			} catch {
+				// Already gone.
+			}
+		}
+		Atomics.wait(PAUSE, 0, 0, 20); // condition wait: the loop ends once no process is left
+	}
+}
 
 const fakeModel = (id: string, extra: Record<string, unknown> = {}) => ({
 	id,
@@ -140,8 +188,8 @@ export function createSandbox(options: SandboxOptions = {}): Sandbox {
 		},
 		cleanup: () => {
 			live.delete(root);
-			// A CLI killed by its test can still be writing under HOME for a moment.
-			rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+			reap(home);
+			rmSync(root, { recursive: true, force: true });
 		},
 	};
 

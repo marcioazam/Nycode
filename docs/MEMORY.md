@@ -405,3 +405,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   pelos dois caminhos; regra nova de compactação vale para os dois. Evidência:
   `test/e2e/sessions/compaction-auto.e2e.test.ts` (B1 e B2, vermelhos antes do fix) e os três casos finais de
   `test/core/compaction/summary/summary-recovery.test.ts`.
+- 2026-12-11 testes: o TUI que perde o terminal (tmux `kill-server`, janela fechada) grava `terminal_lost` em
+  `<agentDir>/crashes.json` e ainda fecha `diag/traces.jsonl` e transcrições ao sair. Um harness que mata o tmux e
+  apaga o HOME logo em seguida vê o diretório recriado depois do `rm`: 145 sandboxes `/tmp/nye2e-*` vazaram numa
+  madrugada de testes. O `cleanup()` do sandbox E2E mata por SIGKILL todo processo com o HOME do sandbox (varre
+  `/proc/*/environ`) e espera antes do `rm`. Evidência: `src/core/bug-report/crash-log.ts` (`terminal_lost`) e
+  `packages/coding-agent/test/e2e/support/sandbox.e2e.test.ts` (vermelho sem a varredura).
