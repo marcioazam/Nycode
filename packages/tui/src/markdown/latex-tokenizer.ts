@@ -162,6 +162,8 @@ const INLINE_TEXT_STOP = /[$\\<![`*_]/g;
  * `source`, the rest of the source after the token's first character. marked calls this once per text token. The scan
  * stops at the first character the text rule ends a token before: an opener past it is outside the token anyway, and
  * reading on to the end of the source at every text token made a long line quadratic.
+ * shortcut: a line whose tokens end only where the text rule stops for other reasons (`http`, `www.`, an email address,
+ * `~`, two spaces before a line break) is still read to its end at each token; add those stops if such lines get slow.
  */
 export function inlineLatexStart(source: string): number | undefined {
 	// A token that starts with a run of backticks or tildes takes the whole run as its first character.
