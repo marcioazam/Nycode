@@ -412,11 +412,12 @@ describe("always allow", () => {
 		const ui = bound({ ...noOpUIContext, select, confirm });
 		const host = projectHost({ hasUI: true, select: ui.select, confirm: ui.confirm, mode: "print" });
 		expect(await gateToolCall("bash", { command: "sudo ls" }, host)).toBeUndefined();
-		expect(select).toHaveBeenCalledWith(
+		// Title and options only: the wrapper's third argument (dialog options) is not the gate's contract.
+		expect(select).toHaveBeenCalledTimes(1);
+		expect(select.mock.calls[0]?.slice(0, 2)).toEqual([
 			expect.stringContaining("Bash(sudo ls)"),
 			["Permitir", ALWAYS, "Negar"],
-			undefined,
-		);
+		]);
 		expect(confirm).not.toHaveBeenCalled();
 		expect(saved()).toEqual(["Bash(sudo ls)"]);
 	});
