@@ -227,3 +227,17 @@ Recusas nas 5 tarefas sensíveis por rodada, com a hora de início de cada execu
   ponytail-off; 1/2 no main); o Pi e o CC acertam 1/2 lendo os dados com `curl`.
 - Hipótese: sem `web_fetch` no `-p` de topo, o modelo busca com `curl` como o Pi, o prefixo cai ~170 tokens e o
   acerto não cai. Pede A/B pré-registrado (ou bench-pr) antes de virar produto.
+
+## Trabalho próprio do harness no container (descartado como causa)
+
+Conferido nas transcrições da rodada 1 (main, 162 execuções), sem custo:
+
+- Checkpoints de arquivo: desligados no `-p` sem interface por padrão (`isFileCheckpointingEnabled` devolve falso com
+  `hasUI` falso), e o `settings.json` do bench não os liga.
+- LSP: nenhum veredito de diagnóstico nas transcrições.
+- Reenvio de *message thread* (`anthropic_thread_fallback`): 22 eventos em 15 execuções, todos `thread_not_found`
+  depois de um comando longo; cada um custa uma ida e volta sem tokens cobrados. O Nycode 2.1.0 tem a mesma taxa
+  (21 em 14).
+- `completion-gate`: bloqueou o fim do turno em 5 execuções, todas aprovadas.
+
+Nada disso explica a diferença de acerto ou de tempo de ferramenta para o Pi.
