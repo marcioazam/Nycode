@@ -123,6 +123,8 @@ describe("Pi results arriving after the ACP prompt ended", () => {
 				await runtime.close();
 			}
 		},
-		3000,
+		// Each case drives a real fake-agent process (about 1.3 s alone). 3 s timed out under the full suite's parallel load
+		// (local gate of 2026-12-11, load ~80), so this is a hang guard like the other real-process tests of the extension.
+		15_000,
 	);
 });

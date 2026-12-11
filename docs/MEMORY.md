@@ -410,7 +410,12 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   (carga ~105 em 24 threads: rodada de bench, suíte em paralelo). Fora da suíte, com carga ~100, o mesmo trabalho
   levou 3,7 a 5,3 s de parede e 1,8 a 2,1 s de CPU. O teste passou a medir CPU (`process.cpuUsage`), com o mesmo
   limite de 5 s: a regra antiga (parede) media a fila do escalonador, a nova mede o trabalho do parser. Teste de custo
-  novo mede CPU, não parede. Evidência: o gate local (`verify-all.sh full`) de 2026-12-11 no head `ac311dd85`.
+  novo mede CPU, não parede. Evidência: o gate local (`verify-all.sh full`) de 2026-12-11 no head `ac311dd85`. O mesmo
+  vale para o prazo por teste de um teste que sobe processo real: os casos de
+  `packages/coding-agent/test/antigravity-acp/runtime/late-tool-result.test.ts` tinham 3 s cada (~1,3 s isolados,
+  igual no `main`) e um estourou no gate do A+B com carga ~80; o prazo passou a 15 s, como o do
+  `session-store-concurrency.test.ts` da mesma extensão, e continua pegando travamento (os asserts são de
+  comportamento, não de tempo).
 - 2026-12-11 testes: o TruffleHog do `ci-security` (`scripts/check-leaks.sh`, também em resultados não verificados)
   marca um literal de string `esquema://usuário:senha@host` como URI com credencial, mesmo falsa. Num teste que
   precisa de URL com credencial, monte-a em tempo de execução com a API `URL` (`url.username`, `url.password`), em vez
