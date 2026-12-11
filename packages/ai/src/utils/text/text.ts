@@ -60,6 +60,20 @@ export function ownedSlice(text: string, start: number, end = text.length): stri
 	return `${text.slice(start, end)} `.slice(0, -1);
 }
 
+/** `String(value)` that never throws: falls back to the `Object.prototype.toString` tag, then to a constant. */
+export function safeString(value: unknown): string {
+	try {
+		return String(value);
+	} catch {
+		// An object without a prototype has no primitive conversion.
+	}
+	try {
+		return Object.prototype.toString.call(value);
+	} catch {
+		return "[unserializable]"; // a revoked Proxy or a throwing `Symbol.toStringTag`
+	}
+}
+
 const SENSITIVE_QUERY_PARAM =
 	/(?:^|[-_])(api[-_]?key|access[-_]?token|refresh[-_]?token|id[-_]?token|client[-_]?secret|secret|token|password|passwd|credential|authorization|sig|signature|x-amz-signature)(?:$|[-_])/i;
 
@@ -90,6 +104,26 @@ function maskUrlCredentials(rawUrl: string): string {
 	}
 }
 
+const SECRET_KEYS =
+	"api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|authorization";
+// A key may carry a prefix (`openai_api_key`, `x-api-key`). The prefix class excludes quotes, so each quote starts at
+// most one run and the scans below stay linear.
+const SECRET_KEY = `[A-Za-z0-9_-]*(?:${SECRET_KEYS})`;
+// JSON fields, plain and escaped inside a string (`\"key\":\"value\"`). The value runs to its closing quote or the end
+// of a truncated text. In the escaped form `\"` closes the value, `\\\"` is a quote inside it, `\\x` an inner escape and
+// `\x` an outer one: each unit starts differently, so no quantifier is ambiguous and matching stays linear.
+const JSON_SECRET_FIELD = new RegExp(`("${SECRET_KEY}"\\s*:\\s*)"(?:[^"\\\\]|\\\\[\\s\\S])+(?:"|$)`, "gi");
+const ESCAPED_JSON_SECRET_FIELD = new RegExp(
+	`(\\\\"${SECRET_KEY}\\\\"\\s*:\\s*)\\\\"(?:[^"\\\\]|\\\\\\\\(?:\\\\["\\\\]|[^"\\\\])|\\\\[^"\\\\])+(?:\\\\"|$)`,
+	"gi",
+);
+// Python repr of a dict: single-quoted key, value in single quotes (or double quotes when it holds a single quote).
+const REPR_SECRET_FIELD = new RegExp(`('${SECRET_KEY}'\\s*:\\s*)(['"])(?:(?!\\2)[^\\\\]|\\\\[\\s\\S])+(?:\\2|$)`, "gi");
+const KEY_VALUE_SECRET = new RegExp(
+	`((?:${SECRET_KEYS})\\s*[:=]\\s*["']?)(?!(?:Bearer|Basic)\\b|<redacted>|%3Credacted%3E)([^\\s"'&,;}{]{6,})`,
+	"gi",
+);
+
 /**
  * Redact bearer tokens, API keys, cloud credentials, PEM private keys, and URL secrets from an
  * untrusted error string, returning an owned slice bounded to `maxChars`.
@@ -108,22 +142,10 @@ export function sanitizeErrorText(text: string, maxChars = 500): string {
 			/\b(?:sk-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b/g,
 			"<redacted>",
 		)
-		// JSON fields, plain and escaped inside a string (`\"key\":\"value\"`), with the keys of the key=value pattern below
-		// (change them together). The value runs to its closing quote or the end of a truncated text. In the escaped form `\"`
-		// closes the value, `\\\"` is a quote inside it, `\\x` an inner escape and `\x` an outer one: each unit starts
-		// differently, so no quantifier is ambiguous and matching stays linear.
-		.replace(
-			/("(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|authorization)"\s*:\s*)"(?:[^"\\]|\\[\s\S])+(?:"|$)/gi,
-			'$1"<redacted>"',
-		)
-		.replace(
-			/(\\"(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|authorization)\\"\s*:\s*)\\"(?:[^"\\]|\\\\(?:\\["\\]|[^"\\])|\\[^"\\])+(?:\\"|$)/gi,
-			'$1\\"<redacted>\\"',
-		)
-		.replace(
-			/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|authorization)\s*[:=]\s*["']?)(?!(?:Bearer|Basic)\b|<redacted>|%3Credacted%3E)([^\s"'&,;}{]{6,})/gi,
-			"$1<redacted>",
-		);
+		.replace(JSON_SECRET_FIELD, '$1"<redacted>"')
+		.replace(ESCAPED_JSON_SECRET_FIELD, '$1\\"<redacted>\\"')
+		.replace(REPR_SECRET_FIELD, "$1$2<redacted>$2")
+		.replace(KEY_VALUE_SECRET, "$1<redacted>");
 	return ownedSlice(redacted, 0, maxChars);
 }
 

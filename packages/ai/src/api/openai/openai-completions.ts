@@ -185,6 +185,8 @@ export const stream: StreamFunction<"openai-completions", OpenAICompletionsOptio
 			let textBlock: TextContent | null = null;
 			let thinkingBlock: ThinkingContent | null = null;
 			let hasFinishReason = false;
+			// `delta.refusal` text: the model declined, like Anthropic's `refusal` stop reason.
+			let refusal = "";
 			const isOpenRouter = isOpenRouterModel(model);
 			// OpenRouter's native_finish_reason, only ever set for OpenRouter models, so the checks on it below
 			// are OpenRouter-only. Kept across chunks so a trailing chunk that repeats finish_reason without it
@@ -410,6 +412,8 @@ export const stream: StreamFunction<"openai-completions", OpenAICompletionsOptio
 						}
 					}
 
+					if (typeof deltaFields.refusal === "string") refusal += deltaFields.refusal;
+
 					const reasoningOpaque = deltaFields.reasoning_opaque;
 					if (typeof reasoningOpaque === "string" && reasoningOpaque.length > 0) {
 						ensureThinkingBlock("");
@@ -489,6 +493,12 @@ export const stream: StreamFunction<"openai-completions", OpenAICompletionsOptio
 			}
 			if (nativeFinishReason) {
 				flagOpenRouterEmptyStop(output, nativeFinishReason);
+			}
+			if (refusal.length > 0) {
+				output.stopReason = "error";
+				output.errorMessage = refusal.trim() || "The model refused to complete the request";
+				// Tells the retry classifier this is a refusal, not a transient error whose text happens to quote a status.
+				output.stopDetails = { type: "refusal", explanation: output.errorMessage };
 			}
 			if (output.stopReason === "error") {
 				throw new Error(output.errorMessage || "Provider returned an error stop reason");

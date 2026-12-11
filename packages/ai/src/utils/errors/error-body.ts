@@ -7,7 +7,7 @@
 // the body and surface opaque messages like `"403 status code (no body)"` or
 // collapse to `"Unknown: UnknownError"`.
 
-import { ownedSlice } from "../text/text.ts";
+import { ownedSlice, safeString } from "../text/text.ts";
 
 export const MAX_PROVIDER_ERROR_BODY_CHARS = 4000;
 export const MAX_ERROR_RESPONSE_BYTES = 256 * 1024;
@@ -382,11 +382,13 @@ export function truncateErrorText(text: string, maxChars: number): string {
 	return `${ownedSlice(text, 0, maxChars)}... [truncated ${text.length - maxChars} chars]`;
 }
 
+/** The JSON of a value, or {@link safeString} when JSON has none (BigInt, cycles, a throwing `toJSON`). Never throws. */
 export function safeJsonStringify(value: unknown): string {
 	try {
 		const serialized = JSON.stringify(value);
-		return serialized === undefined ? String(value) : serialized;
+		if (serialized !== undefined) return serialized;
 	} catch {
-		return String(value);
+		// No JSON form: use the text form.
 	}
+	return safeString(value);
 }

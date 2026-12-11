@@ -5,13 +5,13 @@ import { registerSessionResourceCleanup } from "../../../session-resources.ts";
 import type { Api, Model } from "../../../types/model-types.ts";
 import type { ProviderEnv } from "../../../types/request-options.ts";
 import { getIdentityHeaders } from "../../../utils/identity.ts";
+import { normalizeTimeoutMs } from "../../../utils/http/timeout.ts";
 import { uuidv7 } from "../../../utils/ids/uuid.ts";
 import { getProviderEnvValue, isOfflineEnvValue } from "../../../utils/provider-env.ts";
 import { clampOpenAIPromptCacheKey } from "../../openai/openai-prompt-cache.ts";
 import type { PrewarmOpenAICodexSessionOptions, RequestBody } from "../codex-types.ts";
 import { buildWebSocketHeaders, computeAuthRevision, extractAccountId } from "../request/request-auth-headers.ts";
 import { DEFAULT_CODEX_BASE_URL, resolveCodexWebSocketUrl } from "../request/request-urls.ts";
-import { normalizeTimeoutMs } from "../request/retry-and-timeouts.ts";
 import {
 	closeWebSocketSilently,
 	connectWebSocket,

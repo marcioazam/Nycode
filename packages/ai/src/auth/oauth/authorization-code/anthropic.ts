@@ -5,6 +5,7 @@
  * It is only intended for CLI use, not browser environments.
  */
 
+import { readBoundedErrorResponse } from "../../../utils/errors/error-body.ts";
 import { getProviderEnvValue } from "../../../utils/provider-env.ts";
 import type { OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../../types.ts";
 import { oauthRequestSignal } from "../request-signal.ts";
@@ -86,15 +87,12 @@ async function postJson(url: string, body: Record<string, string | number>, sign
 		signal: oauthRequestSignal(signal),
 	});
 
-	const responseBody = await response.text();
-
 	if (!response.ok) {
-		throw new Error(
-			`HTTP request failed. status=${response.status}; url=${url}; body=${redactOAuthText(responseBody)}`,
-		);
+		const errorBody = await readBoundedErrorResponse(response, { signal });
+		throw new Error(`HTTP request failed. status=${response.status}; url=${url}; body=${redactOAuthText(errorBody)}`);
 	}
 
-	return responseBody;
+	return await response.text();
 }
 
 async function exchangeAuthorizationCode(
