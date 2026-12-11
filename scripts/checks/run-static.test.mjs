@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -167,19 +167,21 @@ test("run-static.sh mutation keeps the temp dirs a mutant's tests leave, locked 
 	// made the next subagent spawn fail with EACCES (2026-12-10).
 	const fakeMutmut = `#!/usr/bin/env bash
 if [ "$1" = run ]; then
-  d=$(mktemp -d) && mkdir -p "$d/locked/sub" && chmod 000 "$d/locked/sub" "$d/locked"
+  d=$(mktemp -d) && mkdir -p "$d/locked/sub" && chmod 000 "$d/locked/sub" "$d/locked" && echo "$d" >>"$LOCK_MARKER"
   mkdir -p mutants
   printf '{"killed": 1, "total": 1}\\n' > mutants/mutmut-cicd-stats.json
 fi
 exit 0
 `;
 	const fx = makeFixture(fakeMutmut);
+	const marker = join(fx.root, "locked-dirs");
 	try {
-		for (const runnerTemp of [fx.runnerTemp, undefined]) {
+		for (const [i, runnerTemp] of [fx.runnerTemp, undefined].entries()) {
 			const env = {
 				...process.env,
 				BASE_SHA: fx.baseSha,
 				TMPDIR: fx.isolatedTmp,
+				LOCK_MARKER: marker,
 				PATH: `${fx.fakeBin}:${process.env.PATH ?? ""}`,
 			};
 			delete env.RUNNER_TEMP;
@@ -191,6 +193,9 @@ exit 0
 			});
 			assert.equal(res.status, 0, res.stderr || res.stdout);
 			const where = runnerTemp ? "with RUNNER_TEMP" : "without RUNNER_TEMP";
+			// One locked dir per mutated file (a.py, b.py): without them the leak checks below prove nothing.
+			const lockedDirs = readFileSync(marker, "utf8").trim().split("\n").length;
+			assert.equal(lockedDirs, 2 * (i + 1), `the fake mutant did not lock its temp dirs ${where}`);
 			assert.deepEqual(readdirSync(fx.isolatedTmp), [], `temp dirs leaked in TMPDIR ${where}`);
 			assert.deepEqual(readdirSync(fx.runnerTemp), [], `temp dirs leaked in RUNNER_TEMP ${where}`);
 		}
