@@ -393,6 +393,24 @@ def test_evidence_index(tmp_path: Path, monkeypatch: MP) -> None:
     assert "## Gaps of" not in ev.render(ev.collect([a, b]), None)
 
 
+def test_evidence_reads_each_repetition_from_its_own_trial(tmp_path: Path) -> None:
+    pi_ev = '{"type":"tool_execution_start","toolName":"%s"}\n'
+    rows = [mk("tb", rep, True, suite="s2") for rep in range(2)]
+    rd = write_round(tmp_path / "a", rows, arm="nycode")
+    trials = []
+    for rep, tool in enumerate(("read", "bash")):
+        t = rd / f"harbor/wave-{rep}/tb__id{rep}"
+        (t / "agent").mkdir(parents=True)
+        (t / "agent/pi.txt").write_text(pi_ev % tool)
+        (t / "result.json").write_text(json.dumps({"task_name": "terminal-bench/tb"}))
+        trials.append(t)
+        rows[rep]["trial_dir"] = str(t)
+    (rd / "runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    got = ev.collect([rd])
+    assert [r["logs"]["events"] for r in got] == [t / "agent/pi.txt" for t in trials]
+    assert [r["seq"] for r in got] == [["read"], ["bash"]]
+
+
 def test_evidence_explains_a_failed_run(tmp_path: Path, monkeypatch: MP) -> None:
     monkeypatch.setattr(ev, "S1_RESULTS", [tmp_path / "evals"])
     pi_ev = '{"type":"tool_execution_start","toolName":"%s"}\n'

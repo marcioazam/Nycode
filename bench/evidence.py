@@ -104,6 +104,15 @@ def s1_raw(arm: str, case: str, rep: int, cost: float | None) -> Path | None:
     return hits[-1] if hits else None
 
 
+def _own_trial(r: Row) -> Path | None:
+    """The trial directory the row itself recorded (k>1 repetitions of a task each have their own)."""
+    for field in ("trial_dir", "stored_trial_dir"):
+        raw = r.get(field)
+        if isinstance(raw, str) and raw and Path(raw).is_dir():
+            return Path(raw)
+    return None
+
+
 def logs_of(round_dir: Path, arm: str, r: Row, trials: dict[str, Path]) -> dict[str, Path]:  # fmt: skip
     suite, task, rep = r["suite"], str(r["task_id"]).split("/")[-1], int(r["rep"])
     out: dict[str, Path] = {}
@@ -114,8 +123,9 @@ def logs_of(round_dir: Path, arm: str, r: Row, trials: dict[str, Path]) -> dict[
             unit = raw.parent.parent / "unit" / f"{task}-{rep}"
             if unit.is_dir():
                 out["unit"] = unit
-    elif task in trials:
-        t = trials[task]
+    elif (t := _own_trial(r)) or task in trials:
+        # shortcut: rows without trial_dir (bench-pr S2) share the newest trial of the task; upgrade when runners.parse_harbor_job records trial_dir
+        t = t or trials[task]
         out["trial"] = t
         for rel in AGENT_LOGS:
             if (t / rel).is_file():
