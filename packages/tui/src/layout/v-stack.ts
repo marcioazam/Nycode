@@ -1,4 +1,4 @@
-import { ScrollView } from "./scroll-view.ts";
+import { getLayoutNode } from "./layout-node.ts";
 import { allocateStackSizes, Stack, type StackChild, type StackOptions, visibleStackEntries } from "./stack.ts";
 
 export class VStack extends Stack {
@@ -15,7 +15,7 @@ export class VStack extends Stack {
 		// With no viewport there is no space to divide, so a growing scroll view (basis 0) would get no line at all:
 		// it takes its content height instead, which is what the ui.stop() repaint of the transcript needs.
 		const sized = entries.map((entry) =>
-			entry.component instanceof ScrollView && entry.basis === 0 && (entry.grow ?? 0) > 0
+			getLayoutNode(entry.component)?.type === "scroll" && entry.basis === 0 && (entry.grow ?? 0) > 0
 				? { ...entry, basis: "auto" as const }
 				: entry,
 		);

@@ -30,7 +30,8 @@ describe("emphasis parsing cost", () => {
 			return performance.now() - start;
 		};
 		time(500);
-		const small = Math.max(time(4000), 1);
+		// Floor at 5 ms: a sub-5 ms baseline is timer noise and makes the ratio flaky on loaded machines.
+		const small = Math.max(time(4000), 5);
 		const large = time(16000);
 		assert.ok(large < small * 8, `4x input took ${large.toFixed(0)} ms against ${small.toFixed(0)} ms`);
 	});

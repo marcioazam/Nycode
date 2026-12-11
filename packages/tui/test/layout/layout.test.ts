@@ -4,6 +4,7 @@ import { stripTerminalSequences } from "../../src/ansi-text/ansi-text.ts";
 import { Text } from "../../src/components/text.ts";
 import { encodeKitty, registerKittyImageMetadata } from "../../src/image/terminal-image.ts";
 import { HStack } from "../../src/layout/h-stack.ts";
+import { LAYOUT_NODE, type ScrollLayoutNode } from "../../src/layout/layout-node.ts";
 import { renderLayoutFrame } from "../../src/layout/layout.ts";
 import { ScrollView } from "../../src/layout/scroll-view.ts";
 import { VStack } from "../../src/layout/v-stack.ts";
@@ -407,6 +408,22 @@ describe("VStack without a viewport", () => {
 			{ component: new ScrollView(content), basis: 0, grow: 1 },
 			new Text("dock", 0, 0),
 		]).render(30);
+		assert.deepStrictEqual(visibleLines(lines), [
+			...Array.from({ length: 12 }, (_, index) => `line${index}`),
+			"dock",
+		]);
+	});
+
+	it("sizes any component that declares a scroll layout node, not only ScrollView", () => {
+		const inner = new ScrollView(content);
+		const custom = {
+			render: (width: number) => inner.render(width),
+			invalidate() {},
+			[LAYOUT_NODE](): ScrollLayoutNode {
+				return { type: "scroll", component: content, state: inner };
+			},
+		};
+		const lines = new VStack([{ component: custom, basis: 0, grow: 1 }, new Text("dock", 0, 0)]).render(30);
 		assert.deepStrictEqual(visibleLines(lines), [
 			...Array.from({ length: 12 }, (_, index) => `line${index}`),
 			"dock",
