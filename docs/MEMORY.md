@@ -430,4 +430,4 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   volta: o servidor do SDK (1.32.2, modo SSE) despacha a chamada ao handler antes de devolver a resposta. Vermelho
   reproduzido com 50 ms de atraso injetado na ponte (3 de 3 falhas), verde com a correção e o mesmo atraso (3 de 3).
   Na ordem inversa (permissão antes da chamada da ponte), o `requestPiTool` (`runtime/binding-pool.ts`) recusa a
-  chamada com "Pi cannot accept this tool call in the current turn"; é o desenho atual e não tem teste.
+  chamada com um erro explícito para o modelo; é o desenho atual e não tem teste.
