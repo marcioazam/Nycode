@@ -119,6 +119,7 @@
 - The transcript of a subagent run cut at its `maxTurns` limit is written under the main session's temp directory also when the spawner is itself a subagent; before, it went to that subagent's private scratch directory, which is deleted when the subagent exits, so the path in the partial-output note could point at a removed file
 - Outside the interactive TUI, `/color` and `/focus` say the interface control exists only there; the message claimed the control was not ported to Nycode yet
 - `subagent.respawn: false` in settings.json now stops the restart of a failed foreground subagent; only `NYCODE_SUBAGENT_RESPAWN=0` did, and the variable now takes any boolean value (`false`, `off`, `no`) as the setting documents
+- In print and JSON mode (`-p`), a `run` tool `wait` on a job that is still running holds the CLI until the job ends or the wait times out, as the tool documents; the CLI exited with code 0 and a cut answer as soon as the model started such a wait
 
 ### Removed
 

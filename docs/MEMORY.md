@@ -652,3 +652,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   Evidência: `test/suite/agent-session-permission-session-approval.test.ts` (3 vermelhos no `./test.sh` do gate
   final), `test/core/permissions/gate.test.ts` ("an SDK embedder" e o caso do ACP com o wrap) e
   `test/e2e/modes/acp.e2e.test.ts` ("a write in default mode asks the client").
+- 2026-12-11 run (`extensions/run`): o processo de um job é destacado e `unref` de propósito (o CLI pode sair com
+  jobs vivos), e o poller e os timers do `stop` também são `unref`. Em `-p` nada mais segura o event loop enquanto o
+  modelo espera um job (`run wait`): sem pedido em voo, o Node sai com código 0 e a promessa do agente pendente. O
+  timer do `waitFor` (`registry.ts`) é `ref` por isso. Sinal de defeito do tipo: saída 0, stderr vazio e eventos
+  JSON cortados num `tool_execution_start`. `process.getActiveResourcesInfo()` lista só o que segura o loop
+  (timer `unref` fica de fora) e serve de teste. Evidência: `test/e2e/process/run.e2e.test.ts` (E2-6, e o E2-2
+  que falhava raro sob carga) e `test/extensions/run/log-cap-and-wait.test.ts`.
