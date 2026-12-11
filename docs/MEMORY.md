@@ -443,3 +443,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   (`src/extensions/hashline-edit/hashline.ts`) tira o prefixo antes da tag. Evidência:
   `test/e2e/integrations/edits.e2e.test.ts` (hashline, vermelho antes do fix) e
   `test/extensions/hashline-edit/hashline-edit.test.ts`.
+- 2026-12-11 comandos: dois comandos de extensão com o mesmo nome viram `nome:1` e `nome:2`
+  (`src/core/extensions/runner/registry-queries.ts`), e o `/nome` puro não casa com nenhum: vai ao modelo como
+  texto. A `claude-compat` e a `diagnostics` registravam `doctor` desde a v2.0.3 (#446); a `claude-compat` agora só
+  registra `/checkup`. Nome de comando de extensão embutida precisa ser único entre as embutidas. Evidência:
+  `test/e2e/integrations/misc.e2e.test.ts` (dois testes, vermelhos antes do fix) e
+  `test/extensions/claude-compat/clear.test.ts`.
