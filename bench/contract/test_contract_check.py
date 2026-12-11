@@ -406,10 +406,12 @@ PY
 
 @pytest.fixture
 def speed_arms(tmp_path: Path, monkeypatch: MP) -> Path:
-    """Arms ``slow`` (boot 0.3 s, 0.1 s per tool turn), ``fast`` and ``broken``; returns the invocation log."""
+    """Arms ``slow`` (boot 1.0 s, 0.3 s per tool turn), ``fast`` and ``broken``; returns the invocation log."""
     folder = tmp_path / "arms"
     folder.mkdir()
-    for name, boot, gap in (("slow", 0.3, 0.1), ("fast", 0.0, 0.0), ("broken", 0, 0)):
+    # The delays dwarf the arms' Python start-up, which on a loaded machine under coverage took 0.42 s for ``fast``
+    # and closed a 0.3 s boot gap below the tests' 0.2 s margin; the margins themselves stay as they are.
+    for name, boot, gap in (("slow", 1.0, 0.3), ("fast", 0.0, 0.0), ("broken", 0, 0)):
         arm = folder / name
         arm.write_text(
             FAKE_SPEED_ARM.replace("@NAME@", name)
