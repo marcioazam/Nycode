@@ -9,8 +9,8 @@
  */
 
 import * as crypto from "node:crypto";
-import { type CodemodeHostCall, type CodemodeOutcome, CodemodeSandbox } from "@nycode/codemode";
-import { getAgentDir } from "../../config.ts";
+import { type CodemodeHostCall, type CodemodeOutcome, CodemodeSandbox, loadQuickJSWasm } from "@nycode/codemode";
+import { getAgentDir, getCodemodeWorkerSpecifier, getQuickJSWasmPath } from "../../config.ts";
 import { canonicalJson, sha256Hex, WorkflowJournal, workflowJournalPath } from "./journal.ts";
 import { PrefixCacheStagger, resolvePrefixStaggerMs } from "./stagger.ts";
 
@@ -262,7 +262,13 @@ export async function runDeterministicWorkflow(options: RunWorkflowOptions): Pro
 	const scriptHash = sha256Hex(options.script);
 
 	const wrappedCode = buildWorkflowWrapperScript(options.script, maxConcurrency);
-	const sandbox = new CodemodeSandbox({ memoryLimitBytes: 256 * 1024 * 1024 });
+	// The bundle and the standalone binary have no worker next to nycode-codemode: resolve both like codemode does.
+	const workerUrl = getCodemodeWorkerSpecifier();
+	const sandbox = new CodemodeSandbox({
+		memoryLimitBytes: 256 * 1024 * 1024,
+		wasm: loadQuickJSWasm(getQuickJSWasmPath()),
+		...(workerUrl !== undefined ? { workerUrl } : {}),
+	});
 	const stagger = new PrefixCacheStagger(staggerMs);
 	const semaphore = new Semaphore(maxConcurrency);
 	const runAbort = new AbortController();

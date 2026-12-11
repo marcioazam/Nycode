@@ -411,3 +411,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   madrugada de testes. O `cleanup()` do sandbox E2E mata por SIGKILL todo processo com o HOME do sandbox (varre
   `/proc/*/environ`) e espera antes do `rm`. Evidência: `src/core/bug-report/crash-log.ts` (`terminal_lost`) e
   `packages/coding-agent/test/e2e/support/sandbox.e2e.test.ts` (vermelho sem a varredura).
+- 2026-12-11 codemode: um `CodemodeSandbox` criado sem `wasm` e `workerUrl` procura o worker ao lado do módulo
+  `@nycode/codemode`, que não existe no bundle (`dist/bundle/chunks/worker.js`); o binário standalone também depende
+  do caminho que `getCodemodeWorkerSpecifier()` resolve (`bun-binary`). Todo sandbox do coding-agent passa
+  `loadQuickJSWasm(getQuickJSWasmPath())` e `getCodemodeWorkerSpecifier()` (`src/config.ts`), como
+  `extensions/codemode/execute.ts`. O runner de workflows não passava: todo `workflow` no CLI construído falhava com
+  `Cannot find module '…/chunks/worker.js'`, e os testes de unidade, que rodam do fonte, não viam. Evidência:
+  `test/e2e/agentic/delegation.e2e.test.ts` (E1-8, vermelho antes do fix).
