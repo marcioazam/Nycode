@@ -358,12 +358,14 @@ describe("always allow", () => {
 		select?: (title: string, options: string[]) => Promise<string | undefined>;
 		confirm?: () => Promise<boolean>;
 		trusted?: boolean;
+		mode?: ExtensionContext["mode"];
 	};
 
 	function projectHost(ui: Ui): GateHost {
 		const ctx = {
 			cwd: project,
 			hasUI: ui.hasUI,
+			mode: ui.mode,
 			ui: { select: ui.select, confirm: ui.confirm ?? (async () => false), notify: vi.fn() },
 			isProjectTrusted: () => ui.trusted ?? true,
 		} as unknown as ExtensionContext;
@@ -382,6 +384,17 @@ describe("always allow", () => {
 		expect(result).toBeUndefined();
 		expect(select).toHaveBeenCalledWith(expect.stringContaining("Bash(sudo ls)"), ["Permitir", ALWAYS, "Negar"]);
 		expect(confirm).not.toHaveBeenCalled();
+		expect(saved()).toBeUndefined();
+	});
+
+	// ACP binds its UI in print mode and forwards only `confirm` to the client; its `select` answers like no UI.
+	it("asks with confirm, not the allow-always select, when the UI is bound in print mode (ACP)", async () => {
+		const select = vi.fn(async () => undefined);
+		const confirm = vi.fn(async () => true);
+		const host = projectHost({ hasUI: true, select, confirm, mode: "print" });
+		expect(await gateToolCall("bash", { command: "sudo ls" }, host)).toBeUndefined();
+		expect(confirm).toHaveBeenCalledTimes(1);
+		expect(select).not.toHaveBeenCalled();
 		expect(saved()).toBeUndefined();
 	});
 

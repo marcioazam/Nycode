@@ -170,8 +170,10 @@ async function promptAllow(
 	ctx: ExtensionContext,
 	always: SavedRuleOffer | undefined,
 ): Promise<boolean> {
-	// Extension UI contexts built outside the interactive mode (tests, embedders) may only implement `confirm`.
-	if (always === undefined || ctx.ui.select === undefined) return ctx.ui.confirm(`Allow ${toolName}?`, reason);
+	// Extension UI contexts built outside the interactive mode (tests, embedders) may only implement `confirm`, and a UI
+	// bound in print mode is ACP's, which forwards only `confirm` to the client (modes/acp/acp-permissions.ts).
+	if (always === undefined || ctx.mode === "print" || ctx.ui.select === undefined)
+		return ctx.ui.confirm(`Allow ${toolName}?`, reason);
 	const options = always.session ? [ALLOW_ONCE, ALLOW_SESSION, ALLOW_ALWAYS, DENY] : [ALLOW_ONCE, ALLOW_ALWAYS, DENY];
 	const choice = await ctx.ui.select(`Allow ${toolName}? ${reason}\nRule: ${always.rule}`, options);
 	if (choice === ALLOW_SESSION) always.session?.add(always.rule);

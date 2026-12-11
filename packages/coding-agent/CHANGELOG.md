@@ -91,6 +91,7 @@
 - `compaction.mode: "algorithmic"` builds the summary with no model call again: with the cache-reuse summary on (the default), it still sent a summary request. A recoverable provider error (429, 5xx, timeout) on the cache-reuse summary now falls back to the algorithmic summary when `compaction.algorithmicFallback` is on (the default), as on the textual summary; before, the compaction failed and the context kept growing
 - The `workflow` tool runs scripts in the bundled CLI (`dist/bundle`); before, every run failed with `Cannot find module '…/chunks/worker.js'`, because the workflow sandbox did not resolve the codemode VM and worker the way the `codemode` tool does
 - `--no-skills` (`-ns`) and `--bare` also turn off the skills the built-in `claude-skills` extension adds (such as the agent directory's skills) and its `/skill:` expansion; before, those skills still loaded and expanded
+- In ACP mode, a tool call the permission gate asks about (such as a write in the default mode) reaches the client as `session/request_permission`; before, the gate asked with its allow / allow for this session / allow always / deny menu, which never reaches an ACP client, so the call was denied. ACP clients get allow once or reject, with no allow always
 
 ### Removed
 

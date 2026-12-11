@@ -424,3 +424,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `applyStartupFlags` (`src/cli/startup/startup-flags.ts`) liga a chave com as duas flags, e os processos filhos a
   herdam. Evidência: `test/e2e/cli/flags-resources.e2e.test.ts` (`-ns disables…`, vermelho antes do fix) e
   `test/cli/args/session-and-resource-flags.test.ts`.
+- 2026-12-11 permissões: o ACP liga as extensões com `mode: "print"` e uma UI que só repassa `confirm` ao cliente
+  (`acpUiContext`, `src/modes/acp/acp-permissions.ts`); `select` e os outros diálogos respondem como sem UI. O gate
+  perguntava com `select` (permitir, nesta sessão, sempre, negar), e toda escrita em modo default no ACP era negada
+  sem `session/request_permission`. O `promptAllow` (`src/core/permissions/gate.ts`) usa `confirm` quando
+  `ctx.mode === "print"`, então no ACP não há "permitir sempre". Pergunta que precisa chegar ao cliente ACP é
+  `confirm`. Evidência: `test/e2e/modes/acp.e2e.test.ts` (vermelho antes do fix) e
+  `test/core/permissions/gate.test.ts`.
