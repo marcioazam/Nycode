@@ -15,6 +15,8 @@ export interface ReplyStep {
 	thinking?: string | undefined;
 	toolCalls?: ToolCallSpec[];
 	usage?: { input: number; output: number };
+	/** Anthropic only: the reply stops with `stop_reason: "refusal"` and this explanation in `stop_details`. */
+	refusal?: string;
 }
 
 const DEFAULT_USAGE = { input: 10, output: 5 };
@@ -34,6 +36,8 @@ const argText = (call: ToolCallSpec): string => (typeof call.args === "string" ?
 
 /** The SSE frames of one chat-completions reply (reasoning in `reasoning_content`, as llama.cpp sends it). */
 export function openAiFrames(reply: ReplyStep, model: string, turn: number): string[] {
+	if (reply.refusal !== undefined)
+		throw new Error("fake provider: a refusal stop exists only in the Anthropic protocol");
 	const base = { id: `chatcmpl-${turn}`, object: "chat.completion.chunk", created: 0, model };
 	const chunk = (delta: object, finish: string | null = null): string =>
 		dataFrame({ ...base, choices: [{ index: 0, delta, finish_reason: finish }] });
@@ -109,10 +113,14 @@ export function anthropicFrames(reply: ReplyStep, model: string, turn: number): 
 			pieces(argText(call), 16).map((partial_json) => ({ type: "input_json_delta", partial_json })),
 		);
 	});
+	const stop =
+		reply.refusal === undefined
+			? { stop_reason: calls.length > 0 ? "tool_use" : "end_turn" }
+			: { stop_reason: "refusal", stop_details: { type: "refusal", category: null, explanation: reply.refusal } };
 	out.push(
 		namedFrame("message_delta", {
 			type: "message_delta",
-			delta: { stop_reason: calls.length > 0 ? "tool_use" : "end_turn", stop_sequence: null },
+			delta: { ...stop, stop_sequence: null },
 			usage: { output_tokens: usage.output },
 		}),
 	);

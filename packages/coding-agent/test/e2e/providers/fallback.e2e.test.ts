@@ -1,10 +1,12 @@
 // Model fallback on provider overload (529): declarative fallback chains (retry.fallbackChains, a virtual model the
-// retry re-routes) and --fallback-model (switch on the first overload when retry is off).
+// retry re-routes) and --fallback-model (switch on the first overload when retry is off). Refusal fallback
+// (fallback.onRefusal, fallback.refusalTarget): an Anthropic refusal stop switches models; one switch per turn,
+// whatever the kind.
 // A chain is registered at session start, after the startup model is resolved, so a chain is selected with
 // set_model over RPC rather than --model.
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { runCli } from "../support/cli.ts";
-import { type FakeLlm, httpError, reply, startFakeLlm } from "../support/fake-llm.ts";
+import { type FakeLlm, httpError, refuse, reply, startFakeLlm } from "../support/fake-llm.ts";
 import { startRpc } from "../support/rpc.ts";
 import { createSandbox, NO_RECOVERY, type Sandbox } from "../support/sandbox.ts";
 
@@ -110,5 +112,44 @@ describe("--fallback-model", () => {
 		expect(run.code).toBe(1);
 		expect(`${run.stdout}${run.stderr}`).toContain("E2E-OVERLOADED");
 		expect(models()).toEqual(["m1"]);
+	});
+});
+
+describe("refusal fallback (fallback.onRefusal)", () => {
+	const REFUSAL = { ...NO_RECOVERY, fallback: { refusalTarget: "fake/m1" } };
+	const ON_A1 = ["--model", "fakeant/a1", "-p", "ping"];
+
+	test('a refusal switches to fallback.refusalTarget for the rest of the turn (onRefusal default "turn")', async () => {
+		box = createSandbox({ llm, settings: REFUSAL });
+		llm.script(refuse("E2E-REFUSED"), reply("REFUSAL-FALLBACK-ANSWER"));
+		const run = await runCli(box, ON_A1);
+		expect(run.code, run.stderr).toBe(0);
+		expect(run.stdout).toContain("REFUSAL-FALLBACK-ANSWER");
+		expect(models()).toEqual(["a1", "m1"]);
+	});
+
+	test.each([
+		{ name: "NYCODE_REFUSAL_FALLBACK=0", settings: REFUSAL, env: { NYCODE_REFUSAL_FALLBACK: "0" } },
+		{
+			name: 'fallback.onRefusal "off"',
+			settings: { ...NO_RECOVERY, fallback: { refusalTarget: "fake/m1", onRefusal: "off" } },
+			env: {},
+		},
+	])("$name keeps the refusal: the run fails (exit 1) on the first model", async ({ settings, env }) => {
+		box = createSandbox({ llm, settings });
+		llm.script(refuse("E2E-REFUSED"), reply("MUST-NOT-BE-REACHED"));
+		const run = await runCli(box, ON_A1, { env });
+		expect(run.code).toBe(1);
+		expect(`${run.stdout}${run.stderr}`).toContain("E2E-REFUSED");
+		expect(models()).toEqual(["a1"]);
+	});
+
+	test("one switch per turn across kinds: an overload of the refusal target does not switch again to --fallback-model", async () => {
+		box = createSandbox({ llm, settings: REFUSAL });
+		llm.script(refuse("E2E-REFUSED"), httpError(529, "E2E-TARGET-OVERLOADED"), reply("MUST-NOT-BE-REACHED"));
+		const run = await runCli(box, ["--model", "fakeant/a1", "--fallback-model", "fake/m2", "-p", "ping"]);
+		expect(run.code).toBe(1);
+		expect(`${run.stdout}${run.stderr}`).toContain("E2E-TARGET-OVERLOADED");
+		expect(models()).toEqual(["a1", "m1"]);
 	});
 });

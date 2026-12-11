@@ -201,6 +201,27 @@ describe.concurrent("absolute limit: compaction.maxContextTokens and NYCODE_COMP
 		expect(llm.requests.filter(isSummaryRequest).length).toBe(requestsBefore);
 	});
 
+	test("compaction.modelThresholds sets the limit per model, and NYCODE_COMPACT_AT wins over it", async ({
+		llm,
+		box,
+	}) => {
+		const compacted = (records: Record<string, unknown>[]) =>
+			compactionEvents(records).filter((r) => r.type === "compaction_end" && r.result !== undefined);
+		m1(box, { modelThresholds: { "fake/m1": 100 } });
+		answerSummaries(llm, reply(SCRIPTED_SUMMARY));
+		heavyOnM1(llm);
+		const byModel = await runPrompts(box);
+		expect(byModel.run.code, byModel.run.stderr).toBe(0);
+		expect(compacted(byModel.records)).toHaveLength(1);
+
+		// A per-model limit above the 64000 window never fires (compactWhenOverLimit skips it); the env limit wins over it.
+		m1(box, { modelThresholds: { "fake/m1": 900000 } });
+		heavyOnM1(llm);
+		const byEnv = await runPrompts(box, { NYCODE_COMPACT_AT: "100" });
+		expect(byEnv.run.code, byEnv.run.stderr).toBe(0);
+		expect(compacted(byEnv.records)).toHaveLength(1);
+	});
+
 	test("an invalid NYCODE_COMPACT_AT is reported on stderr, ignored, and the run still succeeds", async ({
 		llm,
 		box,

@@ -47,6 +47,8 @@ export const hang = (): FakeStep => ({ kind: "hang" });
 export const cut = (text: string): FakeStep => ({ kind: "cut", text });
 /** Streams all of `text`, then holds the connection open with no terminal event: a reply still streaming. */
 export const stall = (text: string): FakeStep => ({ kind: "stall", text });
+/** Anthropic only: the model refuses (`stop_reason: "refusal"`) with `explanation` and no content. */
+export const refuse = (explanation: string): ReplyStep => ({ kind: "reply", refusal: explanation });
 
 /** Text a request gets when neither a responder nor the script has a step for it. */
 export const UNSCRIPTED_TEXT = "FAKE-LLM-UNSCRIPTED";
