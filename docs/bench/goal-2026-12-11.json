@@ -236,10 +236,10 @@
     {
       "id": "A",
       "branch": "fix/soteiros-close-2026-12-11",
-      "head": "9bf7e97d1",
+      "head": "db2b198c4",
       "content": "soteiros closure of the 9 packages + review fixes (criterion c)",
       "classification": "functional (package source)",
-      "status": "PR A+B on fix/soteiros-close-2026-12-11 (worktree nycode-sot-integ), head 9bf7e97d1: main ea9a4613a merged (9932e8d92) and the fixes found by the full gates, none a product defect (53c712c16 TruffleHog-safe test URL, 0a6e69f1a ai probe follows schema N6, cb40a8744 late-tool-result budget 15 s, 512cc72a9 fake-agent ordering race, 1d5c4c444 MEMORY wording for residuo, 9bf7e97d1 codemode admission waitFor 10 s and the 2791 test off the host's inotify budget); next: full gate on 9bf7e97d1, publish with --no-merge, bench-pr round after round 2 and the base re-record"
+      "status": "PR A+B on fix/soteiros-close-2026-12-11 (worktree nycode-sot-integ), head 9bf7e97d1: main ea9a4613a merged (9932e8d92) and the fixes found by the full gates, none a product defect (53c712c16 TruffleHog-safe test URL, 0a6e69f1a ai probe follows schema N6, cb40a8744 late-tool-result budget 15 s, 512cc72a9 fake-agent ordering race, 1d5c4c444 MEMORY wording for residuo, 9bf7e97d1 codemode admission waitFor 10 s and the 2791 test off the host's inotify budget, db2b198c4 RPC handshake keeps the client's 30 s); next: full gate on db2b198c4, publish with --no-merge, bench-pr round after round 2 and the base re-record"
     },
     {
       "id": "B",
@@ -274,6 +274,14 @@
       "content": "goal record, research records",
       "classification": "non-functional (docs)",
       "status": "the D merge carried the records up to d18c225f1; the branch continues (main merged at 334a36526) and goes in a later docs PR"
+    },
+    {
+      "id": "F",
+      "branch": "fix/test-robustness-2026-12-11",
+      "head": "cc46c72fc",
+      "content": "five gate-found test fixes cherry-picked from A+B onto main (late-tool-result 15 s, fake-agent ordering, codemode admission waitFor 10 s, 2791 fake watcher, RPC handshake 30 s) + MEMORY entries",
+      "classification": "non-functional (tests and docs)",
+      "status": "local branch; code-reviewer approve (nit fixed in cc46c72fc); affects non-functional; next: full gate, publish, bench-pr non-functional status by hand (bench-pr.sh skips while round 2 holds the lock), merge under G5 so every later gate (H8, H9, H11, data and docs PRs) runs the stable tests"
     }
   ],
   "measurements": [
