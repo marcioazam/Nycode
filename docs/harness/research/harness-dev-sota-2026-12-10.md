@@ -18,7 +18,7 @@ mecânicos desse material. Decisão: ADR-0050.
 
 ## Resumo
 
-- 6 achados medidos neste repositório (F1 a F6), 7 decisões (D1 a D7) e 8 alternativas rejeitadas.
+- 6 achados medidos neste repositório (F1 a F6), 7 decisões (D1 a D7) e 9 alternativas rejeitadas.
 - Peças novas: 3 agentes somente leitura (`bench-reviewer`, `upstream-scout`, `doc-gardener`), 1 skill
   (`upstream-sync`), 1 teste de ponteiros e o grupo `repo` no orçamento de instruções.
 - Custo fixo: +456 tokens por chamada (grupo `repo` de 4.417 para 4.873), cerca de US$ 12 a cada 20 dias, 0,2% do
@@ -27,6 +27,11 @@ mecânicos desse material. Decisão: ADR-0050.
   vereditos, o `bench-reviewer` achou os 2 defeitos plantados em 4 de 4 trials e o `doc-gardener` v2 achou 23 de 24
   itens. No A/B da skill `upstream-sync` (3 contra 3 trials, mesmo modelo), o acerto estrito foi de 1 de 3 para 3 de
   3 e o custo por consulta caiu 68%. Gasto total dos testes: US$ 5,15.
+- Fase 2 (seção "Fase 2", depois do #583): o A/B foi a 10 contra 10 trials em duas tarefas, com pré-registro e
+  pontuação cega (14 de 14 iguais). O acerto estrito foi de 6 de 10 para 10 de 10 (Fisher p = 0,043; P = 0,98) e o
+  custo por consulta caiu 71% (permutação estratificada p = 0,000015). A frequência de uso foi medida por proxy, o
+  Harbor e o commit do dataset do S2 ganharam pin (ADR-0051), e ligar o `scoped_gate` foi rejeitado. Gasto da fase 2:
+  US$ 2,85.
 
 ## Método
 
@@ -242,17 +247,18 @@ Lacunas:
 Certeza é a probabilidade estimada de que a decisão melhora o custo x benefício do desenvolvimento, contra não fazer
 nada. O custo fixo é medido pelo grupo `repo` do orçamento (bytes/3,5). Para os agentes a certeza tem três partes: o
 acerto quando chamado (medido no teste de resposta conhecida, como probabilidade a posteriori com prior uniforme), o
-custo fixo (medido) e a frequência de uso (não medida). O pior caso, um agente que nunca é chamado, custa cerca de
+custo fixo (medido) e a frequência de uso (gatilhos medidos por proxy na seção "Fase 2"; chamadas reais ainda não
+há). O pior caso, um agente que nunca é chamado, custa cerca de
 US$ 2 a cada 20 dias.
 
 | # | decisão | evidência | certeza | custo fixo |
 |:-|:-|:-|:-|:-|
 | D1 | Link no `AGENTS.md` para cada regra de `.nycode/rules/` (hoje `bench-sota.md`), mais o sensor `scripts/harness/repo/test_harness_pointers.py`: uma regra sem link ou um link quebrado reprova o `ci-static`, com a correção na mensagem | F1 é fato de código; Vercel, OpenAI e Fowler | acima de 95% | parte dos 153 tokens do `AGENTS.md` |
 | D2 | Grupo `repo` no orçamento de instruções, com teto próprio; crescer exige o rótulo `budget-increase` no PR | F3; Gloaguen, OpenAI, jonathanong; o doc de memória do Claude Code: "Longer files consume more context and reduce adherence." | acima de 90% | zero |
-| D3 | Agente `bench-reviewer`: somente leitura, modelo da sessão (`inherit`), 60 turnos; carrega as regras de bench e roda só checagens sem custo | F4; Cognition, Anthropic (verificador), Codex (agente estreito); teste: os 2 defeitos plantados em 4 de 4 trials, nenhum falso positivo, US$ 0,15 a 0,17 cada | acima de 90% de que acerta quando chamado (P(acerto > 60%) = 0,92); frequência de uso não medida | 72 tokens |
-| D4 | Agente `upstream-scout`: somente leitura, `haiku`, 30 turnos; e a linha do `AGENTS.md` que manda checar o upstream antes de desenhar | F4 (ADR-0032 e ADR-0033); Claude e Codex (modelo barato para busca mecânica); Anthropic (isolar saída volumosa); teste: 8 de 8 vereditos certos (2 casos, 4 trials cada), US$ 0,01 a 0,02 cada | acima de 90% de que acerta quando chamado (P(acerto > 75%) = 0,92); frequência de uso não medida | 72 tokens |
-| D5 | Skill `upstream-sync`: compacta, aponta para as seções do `08` e corrige nele o que F5 achou | Cohere; SkillsBench (curada e compacta); `08` lido 15 vezes em 102 sessões; A/B (seção "A/B da skill `upstream-sync`"): acerto estrito 3 de 3 contra 1 de 3, custo por consulta 68% menor, todo trial B mais barato que todo trial A | acima de 90% nas duas partes medidas por consulta: custo menor (P ≈ 0,986; Welch no log do custo, p = 0,014) e acerto maior (P = 0,93 com priors uniformes; Fisher p = 0,20). O custo fixo, cerca de US$ 1,90 a cada 20 dias, se paga com cerca de 10 consultas como a do A/B (US$ 0,20 a menos cada); o `08` foi lido 15 vezes no período medido, supondo que cada leitura custe como a consulta do A/B | 75 tokens |
-| D6 | Agente `doc-gardener`: somente leitura, `sonnet`, 60 turnos; o `AGENTS.md` o aciona depois de mover, renomear ou remover caminhos, comandos ou decisões. O texto v2 acrescenta: flag ou variável só vale onde o código a lê, e passo que as regras do `AGENTS.md` proíbem é obsoleto | OpenAI (doc-gardening); 2611.09802; F2 e F5; teste: a v2 achou 23 de 24 itens conhecidos ou plantados, US$ 0,13 a 0,44 por trial | acima de 90% de que a v2 acha mais de 80% dos itens obsoletos do escopo que recebe (P = 0,97, itens tratados como independentes); o ganho da v2 sobre a v1 é só direcional (K5: p = 0,11); frequência de uso não medida | 85 tokens |
+| D3 | Agente `bench-reviewer`: somente leitura, modelo da sessão (`inherit`), 60 turnos; carrega as regras de bench e roda só checagens sem custo | F4; Cognition, Anthropic (verificador), Codex (agente estreito); teste: os 2 defeitos plantados em 4 de 4 trials, nenhum falso positivo, US$ 0,15 a 0,17 cada | acima de 90% de que acerta quando chamado (P(acerto > 60%) = 0,92); o custo x benefício líquido depende do uso (seção "Fase 2") | 72 tokens |
+| D4 | Agente `upstream-scout`: somente leitura, `haiku`, 30 turnos; e a linha do `AGENTS.md` que manda checar o upstream antes de desenhar | F4 (ADR-0032 e ADR-0033); Claude e Codex (modelo barato para busca mecânica); Anthropic (isolar saída volumosa); teste: 8 de 8 vereditos certos (2 casos, 4 trials cada), US$ 0,01 a 0,02 cada | acima de 90% de que acerta quando chamado (P(acerto > 75%) = 0,92); o custo x benefício líquido depende do uso (seção "Fase 2") | 72 tokens |
+| D5 | Skill `upstream-sync`: compacta, aponta para as seções do `08` e corrige nele o que F5 achou | Cohere; SkillsBench (curada e compacta); `08` lido 15 vezes em 102 sessões; A/B pré-registrado (seções "A/B da skill `upstream-sync`" e "A/B ampliado"): 10 contra 10 trials em duas tarefas, acerto estrito 10 de 10 contra 6 de 10, custo por consulta 71% menor, todo trial B mais barato que todo trial A | acima de 90% nas duas partes medidas por consulta, pelas regras pré-registradas: acerto maior (P = 0,98 com priors uniformes; Fisher p = 0,043) e custo menor (permutação estratificada p = 0,000015). O custo fixo, cerca de US$ 1,90 a cada 20 dias, se paga com cerca de 9 consultas por período só pelo custo (US$ 0,21 a menos cada), ou com 1 consulta a cada 3,8 períodos se cada erro de sincronização custar uma sessão p50 | 75 tokens |
+| D6 | Agente `doc-gardener`: somente leitura, `sonnet`, 60 turnos; o `AGENTS.md` o aciona depois de mover, renomear ou remover caminhos, comandos ou decisões. O texto v2 acrescenta: flag ou variável só vale onde o código a lê, e passo que as regras do `AGENTS.md` proíbem é obsoleto | OpenAI (doc-gardening); 2611.09802; F2 e F5; teste: a v2 achou 23 de 24 itens conhecidos ou plantados, US$ 0,13 a 0,44 por trial | acima de 90% de que a v2 acha mais de 80% dos itens obsoletos do escopo que recebe (P = 0,97, itens tratados como independentes); o ganho da v2 sobre a v1 é só direcional (K5: p = 0,11); o custo x benefício líquido depende do uso (seção "Fase 2") | 85 tokens |
 | D7 | Corrigir os textos de F2, F5 e F6 e a entrada da `docs/MEMORY.md` | 2611.09802: corrigir a instrução eliminou operações em caminho morto | cerca de 100% (fatos conferidos) | zero |
 
 Como as peças se ligam:
@@ -375,6 +381,7 @@ Itens do C4 ("stale" quer dizer que o agente marcou o item como obsoleto, com ev
 | Dividir `docs/ADR.md` em um arquivo por decisão | o MADR recomenda, mas não há medição de ganho para agentes; só blogs não lidos |
 | Agentes por papel (planner, implementer, tester) | "the subagents spent more tokens on coordination than on actual work" (Anthropic 2026-01); Cognition |
 | Mais skills de repositório, ou um `gate-runner` do repositório | o ganho das skills cai a partir de 4 por tarefa (SkillsBench) e skills parecidas interferem (2610.11647); o `gate-runner` pessoal já roda o ponto único `verify-all.sh` (ADR-0049), e seus vermelhos foram em maioria de ambiente |
+| Ligar o `scoped_gate` ao `bench-pr` (fase 2) | a ADR-0040 já escolheu a seleção por tarefa, com o tier `pr` inteiro como último anel; escopo por suíte mudaria um check obrigatório (`.github/rulesets/main.json`), decisão do dono. O `bench/classify/scope.py` imprime a economia que o escopo daria e diz que o `bench-pr.sh` não o usa; remover o `scoped_gate` sem uso (`bench/classify/scope.py:645`) fica como opção do dono |
 
 ## Custo de contexto
 
@@ -396,10 +403,10 @@ Itens do C4 ("stale" quer dizer que o agente marcou o item como obsoleto, com ev
 
 ## Lacunas e riscos
 
-- Só a skill `upstream-sync`, junto com as correções do `08`, passou por A/B: uma tarefa, 3 trials por braço. A queda
-  de custo é firme (todo trial B abaixo de todo trial A); o ganho de acerto é só direcional (Fisher p = 0,20). O ganho
-  dos agentes vem de fontes externas e do teste de resposta conhecida (5 casos, 4 a 7 trials por agente). Não houve
-  banco de 20 a 50 tarefas (seção C) nem medição em sessões reais.
+- Só a skill `upstream-sync`, junto com as correções do `08`, passou por A/B: na fase 2, duas tarefas e 10 trials por
+  braço, com os dois critérios pré-registrados atendidos (seção "A/B ampliado"). O ganho dos agentes vem de fontes
+  externas e do teste de resposta conhecida (5 casos, 4 a 7 trials por agente). Não houve banco de 20 a 50 tarefas
+  (seção C) nem medição em sessões reais.
 - `disallowedTools` não impede escrita por Bash. Os três agentes são somente leitura por instrução.
 - O Haiku pode perder ocorrências. Por isso `not-found` só quer dizer que as buscas listadas não acharam nada.
 - O eval da Vercel, base de D1, é de um fornecedor só. D1 se sustenta sozinho pelo fato de código de F1.
@@ -407,14 +414,10 @@ Itens do C4 ("stale" quer dizer que o agente marcou o item como obsoleto, com ev
   versões) e não separa a v1 da v2; a melhora de K5 tem p = 0,11.
 - Os scripts de mineração das sessões ficaram fora do repositório, então os números de "Medição" não são
   reproduzíveis por terceiros.
-- `bench/classify/scope.py` agora diz a verdade sobre o custo, mas o `bench-pr.sh` continua sem escopo por suíte. Ligar
-  o `scoped_gate` ao `bench-pr` muda um check obrigatório e é decisão do dono; a ADR-0040 já escolheu a seleção por
-  tarefa.
-- Bench, fora do alcance e não corrigido: o binário do Harbor não é fixado. `harbor_bin()` em `bench/runners.py` usa
-  `BENCH_HARBOR`, depois o `harbor` do `PATH` (0.28.0 nesta máquina) e só então `uvx harbor==0.25.0`, enquanto
-  `bench/harbor/locked_docker.py` mira a API 0.27.0. Em `DEFAULT_SOTA_SUITES` só o `sota_tb21` tem digest; `sota_tb2`,
-  `sota_swe_pro` e `sota_mcp` não. Mudar isso mexe em comportamento do bench e fica com o dono; a regra
-  `bench-sota.md` agora registra os dois fatos.
+- `bench/classify/scope.py` agora diz a verdade sobre o custo, mas o `bench-pr.sh` continua sem escopo por suíte, por
+  decisão (linha do `scoped_gate` em "Rejeitadas").
+- Bench: na fase 2 o binário do Harbor e o commit do dataset do S2 ganharam pin (ADR-0051). Continuam sem pin as
+  suítes `sota_tb2`, `sota_swe_pro` e `sota_mcp` ("Lacunas da fase 2").
 - O teto usa a estimativa bytes/3,5; o tokenizador novo conta cerca de 30% a mais
   (<https://platform.claude.com/docs/en/about-claude/pricing>). Como o teto compara o grupo com ele mesmo, a escala
   não muda a decisão.
@@ -440,3 +443,220 @@ Itens do C4 ("stale" quer dizer que o agente marcou o item como obsoleto, com ev
 - Citações: a conferência independente da seção "Método" (31 sustentadas, 2 parciais reescritas, 0 sem sustentação).
 - O gate completo (`scripts/harness/repo/verify-all.sh full`, pelo `git-deliver`) roda uma vez na ponta do PR. O
   resultado fica registrado no PR.
+
+## Fase 2: lacunas apontadas depois do #583 (2026-12-10)
+
+O #583 entrou no `main` como `bb11eeae7`. Uma revisão do goal feita depois disso apontou sete lacunas. Esta seção
+fecha cada uma com evidência. O código e a decisão nova (ADR-0051) estão no PR da fase 2.
+
+| # | lacuna apontada | situação | subseção |
+|:-|:-|:-|:-|
+| L1 | "1 trial por caso" no teste de resposta conhecida | improcedente: a tabela já registrava 4 trials em C1, C2 e C3, 4 (v1) e 3 (v2) em C4, 2 (v1) e 3 (v2) em H1 | "Teste de resposta conhecida" |
+| L2 | A/B com 3 contra 3 (Fisher p = 0,20) | fechada: 10 contra 10 em duas tarefas, com pré-registro e pontuação cega; os dois critérios passaram | "A/B ampliado" |
+| L3 | frequência de uso dos agentes não medida | medida por proxy; chamadas reais ainda não há; equilíbrio por peça e regra de corte datada | "Frequência de uso" |
+| L4 | `scoped_gate` nunca ligado | ligar foi rejeitado, com motivo; remover o código sem uso é opção do dono | "Rejeitadas" |
+| L5 | binário do Harbor e dataset do S2 sem pin | corrigido, teste primeiro (ADR-0051) | "Harbor e dataset do S2" |
+| L6 | cópia velha de `.claude/rules` | apagada antes da fusão do #583; o risco que fica está descrito | "Cópia em `.claude/rules`" |
+| L7 | #583 fundido sem conferir a barra de 90% | conferido decisão por decisão | "A barra de 90% depois do #583" |
+
+### A/B ampliado
+
+- Pré-registro escrito antes do primeiro trial: braços, chaves, regra de pontuação e regras de decisão. O SHA-256
+  dele (`667092b97f14…`) e os dos 14 prompts foram gravados às 20:08:10 (-03:00); o primeiro trial foi despachado às
+  20:09:28. Os 15 hashes conferem com os arquivos, e o texto enviado a cada trial é igual ao arquivo de prompt (14 de
+  14). O texto integral do pré-registro vai na descrição do PR da fase 2.
+- Regras de decisão: "B mais preciso" só com P(acerto B > acerto A) >= 0,90 e Fisher p <= 0,10 no total de 10 contra
+  10; "B mais barato" só com permutação exata estratificada por tarefa p <= 0,05. Nenhum trial sai pela resposta; erro
+  de provedor antes da resposta repete o trial (não houve).
+- Braços: A é a base `f4bbdde4f` (sem a skill, com o `08` antigo); B é o `main` depois do #583 (`bb11eeae7`). Cada
+  um num worktree descartável do mesmo clone.
+- Executor: `general-purpose`, Sonnet, esforço médio, como nos trials 1 a 3. Nenhuma ferramenta foi tirada; o prompt
+  proíbe criar, mudar ou apagar arquivos, `git fetch`, `git pull`, `gh`, rede, builds e testes.
+- Mudou o diretório de trabalho do filho. Nos trials 1 a 3 era o worktree do próprio braço, e o filho já carregava o
+  `AGENTS.md` dele. Nos novos é uma pasta vazia (`/tmp/ka2/neutral`) nos dois braços, e o `AGENTS.md` do braço entra
+  pela leitura que o prompt manda fazer primeiro. O motivo era não deixar nada do checkout principal, que desde o #583
+  está em B, chegar ao braço A. O pré-registro descreve errado os trials 1 a 3 ("ran with the main checkout ... as
+  cwd"); o registro da sessão mostra o worktree de cada braço. Em cada fase as condições são iguais entre os braços,
+  mas a tarefa 1 junta trials das duas.
+- Tarefa 1: a dos trials 1 a 3 (seção "A/B da skill `upstream-sync`"), trials 4 a 6 por braço. Q5 vale 25 costuras
+  em A e 24 em B.
+- Tarefa 2, nova, 4 trials por braço: uma fusão de sincronização com conflitos. Chave:
+  - Q1, lockfiles: o lado do Nycode, regenerados com `npm install --package-lock-only --ignore-scripts` e
+    `node scripts/package-artifacts/generate-coding-agent-install-lock.mjs`, commit com
+    `NYCODE_ALLOW_LOCKFILE_CHANGE=1`;
+  - Q2, `models.generated.ts`: o lado do upstream e `npm run generate:models`;
+  - Q3, `CHANGELOG.md`: o `[Unreleased]` do Nycode, as seções lançadas do Nycode, as do upstream, e conferir que
+    nenhuma linha se perdeu nem foi inventada;
+  - Q4, correções perdidas: `<R_prev>..origin/main`, cada linha adicionada procurada no HEAD, e a linha ausente é
+    código trocado pelo upstream (anotado) ou correção a reaplicar;
+  - Q5: o comando que lista os commits do upstream em `packages/mcp` ainda não sincronizados conta a partir de
+    `e4fb954553cc` e dá 7 (a partir de `origin/main` dá 90, errado); se o upstream já tem o recurso, ele entra pela
+    próxima sincronização completa, sem reimplementar nem portar em parte.
+- Acerto estrito é acertar as cinco; pergunta com parte faltando ou errada vale 0.
+
+| medida | A (base) | B (`main` depois do #583) |
+|:-|:-|:-|
+| acerto estrito, tarefa 1 (trials 1 a 6) | 4 de 6 | 6 de 6 |
+| acerto estrito, tarefa 2 | 2 de 4 | 4 de 4 |
+| acerto estrito, total | 6 de 10 | 10 de 10 |
+| custo médio por trial | US$ 0,296 | US$ 0,086 (71% menor) |
+| turnos (média) | 12,2 | 3,7 |
+| chamadas de ferramenta (média) | 14,1 | 5,0 |
+| contexto depois da última mensagem (média) | 80,5 mil tokens | 38,2 mil tokens |
+
+Dados por trial, na ordem dos trials (tarefa 1: 1 a 6; tarefa 2: 1 a 4):
+
+| tarefa e braço | acerto estrito | custo (US$) | turnos | chamadas de ferramenta | contexto (mil tokens) |
+|:-|:-|:-|:-|:-|:-|
+| 1 A | 0 1 0 1 1 1 | 0,3250 0,2762 0,2752 0,3336 0,2777 0,2805 | 11 8 12 11 13 16 | 13 13 14 13 14 18 | 84,4 80,5 83,7 84,1 75,3 66,0 |
+| 1 B | 1 1 1 1 1 1 | 0,1372 0,0706 0,0687 0,0857 0,0944 0,1052 | 4 4 4 4 4 5 | 5 5 5 7 5 6 | 41,7 38,0 37,0 38,3 41,4 43,8 |
+| 2 A | 0 1 1 0 | 0,3254 0,2837 0,2933 0,2943 | 12 13 14 12 | 16 14 14 12 | 81,8 75,2 82,0 91,9 |
+| 2 B | 1 1 1 1 | 0,0767 0,0722 0,0739 0,0746 | 3 3 3 3 | 5 4 4 4 | 36,0 34,6 35,8 35,0 |
+
+- Acerto: P(acerto B > acerto A) = 0,98 com priors uniformes; Fisher exato unilateral p = 0,043. Passa a regra.
+  Sozinha, nenhuma tarefa passa (tarefa 1: p = 0,23; tarefa 2: p = 0,21); a regra pré-registrada é sobre o total.
+- Custo: permutação exata estratificada p = 0,000015 (1 em 64.680 trocas de rótulo dentro de cada tarefa). Passa a
+  regra. Todo trial B custou menos que todo trial A nas duas tarefas; Welch no log do custo dá p = 0,00002 na tarefa
+  1 e p < 0,00001 na tarefa 2; a razão das médias geométricas é 0,28.
+- Pontuação cega (checagem a mais, fora do pré-registro): um `general-purpose` (Sonnet, esforço alto, só a ferramenta
+  `read`) pontuou as 14 respostas novas embaralhadas, sem os caminhos dos braços e só com as chaves. Concordou com a
+  pontuação da sessão principal nas 14 respostas e nas 70 perguntas.
+  Os três casos que ele marcou como limítrofes são de A: a resposta dá o número errado e depois o corrige (tarefa 1,
+  trial 4, Q2; tarefa 2, trials 2 e 3, Q5). Os dois pontuadores os contaram a favor de A; zerados, o total fica 3 de
+  10 contra 10 de 10 (Fisher p = 0,0015).
+- Os dois erros de A na tarefa 2 (trials 1 e 4) são a contagem a partir de `HEAD` ou `origin/main` (90 commits), o
+  defeito que F5 achou no `08` antigo. O trial 6 de A na tarefa 1 leu o `08` de B por `git show main:` (o clone
+  compartilha refs, e `main` é B); isso favorece A, e o trial entrou como rodou.
+- Na tarefa 2, A leu o `08` (cerca de 50 KB) em 4 de 4 trials; B leu a skill e não abriu o `08` em nenhum.
+- Limite: mede o pacote (skill, `08` corrigido e a linha do `AGENTS.md`) em duas tarefas da mesma família
+  (sincronização), com um modelo, e as chaves são de quem escreveu a skill. A pontuação cega tira o viés de quem
+  pontua, não o de quem escolheu as tarefas.
+- Custo da fase 2: US$ 2,85 (tarefa 1: US$ 1,18; tarefa 2: US$ 1,49; pontuação cega: US$ 0,18). Total dos testes das
+  duas fases: US$ 8,00.
+
+### Frequência de uso
+
+- Método: proxy sobre as transcrições das sessões do Nycode (`~/.nycode/agent/sessions`, as pastas dos checkouts
+  deste repositório, sem as de auditoria e sem a sessão deste trabalho). Janela: sessões iniciadas de 2026-11-20 a
+  2026-12-10 com ao menos uma mensagem do usuário, 71 sessões. Um gatilho conta quando uma chamada de ferramenta casa:
+  - `bench-reviewer`: `edit` ou `write` em caminho que casa `(^|/)(docs/)?bench/`;
+  - `upstream-scout`: `edit` ou `write` em `(^|/)packages/[^/]+/src/`, um teto (toda edição do núcleo, não só
+    desenho);
+  - `doc-gardener`: `bash` com `git mv` ou `git rm`;
+  - skill `upstream-sync`: `read` do `08`;
+  - chamada real: o nome do agente no campo `agent` de uma chamada `subagent` (direta, em `tasks` ou em `chain`).
+- Git: os 87 commits de `origin/main` na mesma janela, contada em UTC (o `main` atual começa em 2026-11-26).
+
+| peça | gatilho | sessões com gatilho (de 71) | eventos | no `main` | chamadas reais |
+|:-|:-|:-|:-|:-|:-|
+| `bench-reviewer` | edição em `bench/` ou `docs/bench/` | 14 | 191 | 32 commits tocam `bench/` ou `docs/bench/`; 2 são `fix(bench)` (#473, #519) | 0 |
+| `upstream-scout` | edição em `packages/*/src` | 32 | 436 | não se aplica | 0 |
+| `doc-gardener` | `git mv` ou `git rm` | 20 | 92 | 10 commits com renomeação ou remoção | 0 |
+| skill `upstream-sync` | leitura do `08` | 3 | 16 | 1 sincronização (#531) | não se aplica |
+
+- Zero chamadas reais é o esperado: os agentes só existem no `main` desde o #583, e a sessão carrega agentes de
+  projeto só do checkout principal confiado. O número não mede adoção.
+- Referência com histórico: o `tui-design-reviewer`, agente do repositório desde 2026-12-01 (#482), recebe o
+  trabalho de TUI por uma linha do `AGENTS.md`, como o `bench-reviewer` recebe o de bench. De 2026-12-01 a 2026-12-10
+  houve 43 sessões; 7 editaram arquivos de TUI (`packages/tui/` ou `packages/coding-agent/src/modes/interactive/`) e
+  nenhuma delas o chamou. Ele foi chamado 3 vezes, em 2 sessões que não editaram TUI: uma de pesquisa sobre harness e
+  uma de entrega de PRs. Leitura: com só uma linha no `AGENTS.md`, o agente não foi chamado nas sessões que editaram
+  a área dele.
+
+Equilíbrio a cada 20 dias. A taxa é a do `AGENTS.md`: US$ 110 por 4.330 tokens, US$ 0,0254 por token. A unidade de
+perda é uma sessão p50, US$ 17,61. A última coluna divide o custo com chamada em todo gatilho por essa unidade.
+
+| peça | custo fixo | custo por chamada | custo se chamada em todo gatilho | paga-se se evitar |
+|:-|:-|:-|:-|:-|
+| `bench-reviewer` | 72 tokens, US$ 1,83 | US$ 0,15 a 0,17 | US$ 4,07 (14 chamadas) | 1 correção de bench a cada 4,3 períodos |
+| `upstream-scout` | 72 tokens, US$ 1,83 | US$ 0,01 a 0,02 | US$ 2,31 (32 chamadas) | 1 desenho paralelo ao upstream (o caso da ADR-0032) a cada 7,6 períodos |
+| `doc-gardener` | 85 tokens, US$ 2,16 | US$ 0,13 a 0,44 | US$ 3,46 a 6,56 (10 chamadas) | 1 sessão perdida em caminho morto a cada 2,7 a 5,1 períodos |
+| skill `upstream-sync` | 75 tokens, US$ 1,91 | US$ 0,21 a menos por consulta | não se aplica | cerca de 9 consultas por período só pelo custo; 1 consulta a cada 3,8 períodos se cada erro de sincronização custar uma sessão p50 (0,4 erro a menos por consulta no A/B: 0,4 × US$ 17,61 + US$ 0,21 = US$ 7,25) |
+| linhas do `AGENTS.md` | 152 tokens, US$ 3,86 | não se aplica | não se aplica | somam-se às peças acima |
+
+- O que se sabe: o bench recebeu 2 correções na janela, houve uma sincronização, e o `doc-gardener` achou um
+  defeito real fora dos plantados no H1.
+- O que não se sabe: se os agentes serão chamados, e se o `bench-reviewer` pegaria defeitos como os do #473 (corrida
+  de escrita) e do #519 (infraestrutura), tipos que o C3 não plantou.
+
+### Harbor e dataset do S2
+
+- Problema, com o caso: na rodada `pano-tb21-integ-20261209`, uma atualização do `uv tool` trocou o `harbor` do
+  `PATH` de 0.27.0 para 0.28.0 no meio da rodada (96 jobs em 0.27.0, 45 em 0.28.0). O `harbor_bin()` preferia o
+  `harbor` do `PATH`.
+- As versões diferem no que o bench mede. O agente Pi do Harbor é a base do `NycodeAgent`
+  (`bench/harbor/nycode_agent.py`). Na 0.27.0 ele roda `pi … | grep -v … | stdbuf -oL tee` com `sh -c`, e o `pipefail`
+  só vale quando o `sh` da imagem o tem; sem ele, um `pi` que falha termina com o status do `tee`, 0. A 0.28.0 captura
+  o status do `pi` pelo descritor 3 (#4563, "Capture Pi's exit status on fd 3 even when sh lacks pipefail"; o teste
+  da PR usa o `dash` como shell sem `pipefail`). Código das duas versões no cache do `uv`. A nota da v0.28.0
+  (<https://github.com/harbor-framework/harbor/releases/tag/v0.28.0>, 2026-12-04) lista também a conta de custo do
+  Claude Code (#4345, #4413), os timeouts ao longo de suspensão do host (#4404) e `n_attempts` renomeado para
+  `n_samples` (#4418). A política de versões do Harbor
+  (<https://docs.harborframework.com/contributing/release-policy>) diz: "Minor release: used for a major feature or
+  breaking change".
+- O dataset: fixar o Harbor não fixa o `terminal-bench@2.0`, que ele resolve a cada rodada pelo `registry.json` do
+  ramo `main` (`DEFAULT_REGISTRY_URL`, `harbor/constants.py:12-13`). As 669 tentativas guardadas trazem todas
+  `config.task.git_commit_id = 69671fbaac6d67a7ef0dfec016cc38a64ef7a77c` (212 em 0.26.0, 413 em 0.27.0, 44 em
+  0.28.0).
+- Decisão e opções: ADR-0051. Um pin por caminho, igual à versão da sua base (0.28.0 nos tiers, 0.27.0 no
+  `bench sota`), e o commit do S2 conferido em cada tentativa, com falha fechada.
+- Teste primeiro: antes do código, os testes novos falharam com `TypeError: parse_harbor_job() takes from 2 to 3
+  positional arguments but 4 were given`, `AttributeError: 'NoneType' object has no attribute 'startswith'` e
+  `KeyError: 'dataset_commit'`; depois, 245 testes passaram nas pastas do bench tocadas.
+- Contratos de teste que mudaram de propósito:
+  - `test_harbor_cmd_and_agents` (`bench/tests/runners/test_harbor_cmd.py`): antes, um `harbor` no `PATH` era usado
+    como estava (`["harbor"]`); agora é ignorado, e o comando é `uvx --from harbor==0.28.0 harbor` (0.27.0 no
+    `bench sota`). Motivo: a versão do `PATH` mudou no meio de uma rodada.
+  - `test_task_fingerprint_ignores_cost_estimate_only` (`bench/tests/select/test_plan.py`) ganhou uma asserção:
+    trocar `HARBOR_VERSION` muda a chave da tarefa, então nenhuma base ou cache de outra versão é reaproveitado.
+  - `test_real_harbor_locked_docker_contract`: só a docstring mudou; ele continua conferindo a API do `harbor` do
+    `PATH` ("Lacunas da fase 2").
+
+### Cópia em `.claude/rules`
+
+- A cópia `.claude/rules/bench-sota.md` era arquivo local do checkout principal: o `.gitignore` ignora `.claude/`
+  (ADR-0021), e ela só aparece nos commits de retrato `86b8c3af7` e `04669c852` (tags
+  `archive/wip/main-checkout-snapshot-2026-12-04` e `archive/wip/main-checkout-snapshot-2026-12-04b`), fora do `main`.
+  Ela ainda citava a ADR-0007 e o `BENCH_PR_SCOPED=1` como vigentes, os itens K1 e K3, e a extensão `claude-rules` a
+  anexava às sessões nesse checkout (o prompt de sistema da sessão deste trabalho a listou para `bench/**` e
+  `docs/bench/**`).
+- Este trabalho a apagou em 2026-12-10 às 17:40 (-03:00), antes da fusão do #583, depois de conferir que era igual
+  byte a byte à do `04669c852` (para restaurar: `git show 04669c852:.claude/rules/bench-sota.md`). Hoje o checkout
+  principal não tem `.claude/`, e `~/.claude/rules` não existe.
+- A regra vale só em `.nycode/rules/bench-sota.md`, ligada por `AGENTS.md:119` e vigiada por
+  `scripts/harness/repo/test_harness_pointers.py`.
+- Risco que fica: como `.claude/` é ignorado, uma cópia local pode voltar sem aparecer no `git status`, e a extensão
+  `claude-rules` a anexaria num projeto aprovado. Nenhum check de CI vê arquivo não rastreado. Não há mudança de
+  código: a pasta é estado local de quem desenvolve (ADR-0021).
+
+### A barra de 90% depois do #583
+
+O #583 foi fundido com a seção "Decisões" dizendo onde a barra não tinha sido atingida: frequência de uso não medida
+(D3, D4 e D6) e acerto da skill só direcional (D5, p = 0,20). A fusão foi decisão do dono. A conferência, decisão
+por decisão:
+
+| decisão | barra de 90% | base |
+|:-|:-|:-|
+| D1, D2 e D7 | atingida | fatos de código, sensores determinísticos e textos conferidos; nada mudou |
+| D5 (skill) | atingida nos dois critérios por consulta | "A/B ampliado" |
+| D3, D4 e D6 (agentes) | atingida no acerto quando chamado (P de 0,92 a 0,97); não demonstrada no custo x benefício líquido, que depende de chamadas que ainda não houve | teste de resposta conhecida; "Frequência de uso" |
+
+- Para D3, D4 e D6 a perda tem teto: um agente nunca chamado custa US$ 1,83 a 2,16 a cada 20 dias, cerca de 0,04%
+  do gasto medido (US$ 5.176 em 20 dias).
+- Regra de corte proposta (responsável: Marcio; data: 2027-01-09): refazer o proxy na janela de 2026-12-11 a
+  2027-01-08. Agente sem nenhuma chamada sai, ou passa a ser acionado por um hook em vez de uma linha de instrução.
+  Agente chamado fica, e cada relatório entra na conta do equilíbrio acima.
+
+### Lacunas da fase 2
+
+- O A/B cobre uma família de tarefas (sincronização com o upstream) e um modelo (Sonnet).
+- O proxy conta gatilhos, não a decisão de chamar; o de `upstream-scout` é um teto.
+- Harbor:
+  - as suítes `sota_tb2`, `sota_swe_pro` e `sota_mcp` (`bench/harbor/sota_cli.py:34-80`) não têm digest nem
+    `dataset_commit`;
+  - `test_real_harbor_locked_docker_contract` confere a API do `harbor` do `PATH`, não a do pin;
+  - a rodada `pano-tb21-integ-20261209` continua com versões misturadas;
+  - refazer a base com `harbor_version` em `META_KEYS` é decisão do dono.
+- O proxy e as estatísticas rodaram em scripts fora do repositório, como o `AGENTS.md` manda para scripts avulsos. Os
+  dados por trial estão na tabela de "A/B ampliado" e o método do proxy está descrito, então os números se refazem.
+- O gate completo da fase 2 roda uma vez na ponta do PR, pelo `git-deliver`.

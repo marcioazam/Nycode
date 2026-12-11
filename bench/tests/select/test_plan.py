@@ -62,7 +62,9 @@ def test_artifact_covers_bundle_resources_and_externals(tmp_path: Path) -> None:
     assert fingerprint.artifact(tmp_path, "v22") != two
 
 
-def test_task_fingerprint_ignores_cost_estimate_only(tmp_path: Path) -> None:
+def test_task_fingerprint_ignores_cost_estimate_only(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
     case = make_case(tmp_path, "a")
     d, cfg = Path(case["_dir"]), {"kind": "case", "dir": "x", "est_cost_usd": 0.1}
     one = fingerprint.task("s4", "a", cfg, d)
@@ -74,6 +76,10 @@ def test_task_fingerprint_ignores_cost_estimate_only(tmp_path: Path) -> None:
     assert fingerprint.task("s2", "t", h) != fingerprint.task(
         "s2", "t", h | {"dataset": "terminal-bench@2.1"}
     )
+    # ADR-0051: a new Harbor pin re-keys harbor tasks, so no base or cached run of another version is reused
+    before = fingerprint.task("s2", "t", h)
+    monkeypatch.setattr(rn, "HARBOR_VERSION", "9.9.9")
+    assert fingerprint.task("s2", "t", h) != before
 
 
 def test_run_key_changes_with_every_declared_input() -> None:

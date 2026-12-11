@@ -299,7 +299,7 @@ def build_harbor_cmd(
     arms_cfg: Mapping[str, Any] | None = None,
 ) -> tuple[list[str], dict[str, str], str]:
     """Validate all Harbor CLI parameters and build a safe argv list + agent extra env."""
-    clean_bin = validate_harbor_bin(runners.harbor_bin())
+    clean_bin = validate_harbor_bin(runners.harbor_bin(runners.SOTA_HARBOR_VERSION))
     clean_ds = validate_dataset_ref(dataset_ref)
     clean_arm = validate_arm(arm, arms_cfg)
     clean_model = validate_model(model)
@@ -327,6 +327,7 @@ def build_harbor_cmd(
         k=1,
         concurrent=1,
         timeout_mult=clean_tmult,
+        harbor_version=runners.SOTA_HARBOR_VERSION,
     )
     # Replace leading binary prefix with the already-validated binary tokens.
     cmd = [*clean_bin, *cmd[len(clean_bin) :], *clean_env_args]

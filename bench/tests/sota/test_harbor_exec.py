@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -317,6 +318,39 @@ def test_build_harbor_cmd_rejects_tainted_bench_harbor(
             task_id="t-00",
             harbor_dir=tmp_path / "hdir",
         )
+
+
+def test_sota_paths_run_the_reference_vault_harbor(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    """ADR-0051: `bench sota` compares with references measured on Harbor 0.27.0 and never rerun, so its runs, task
+    discovery and nop/oracle checks pin that version instead of the `harbor` on PATH."""
+    monkeypatch.delenv("BENCH_HARBOR", raising=False)
+    monkeypatch.setattr(shutil, "which", lambda _: "/usr/bin/harbor")
+    pin = ["uvx", "--from", "harbor==0.27.0", "harbor"]
+    cmd, _, _ = sota_exec.build_harbor_cmd(
+        dataset_ref="terminal-bench@2.0",
+        arm="nycode",
+        model="claude-sonnet-5-5",
+        job_name="wave-0-1-t-00",
+        harbor_root=tmp_path / "harbor",
+        task_id="t-00",
+        harbor_dir=tmp_path / "hdir",
+    )
+    assert cmd[:5] == [*pin, "run"]
+    seen: list[list[str]] = []
+
+    def fake_run(argv: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+        seen.append(argv)
+        return subprocess.CompletedProcess(argv, 1, "", "boom")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    with pytest.raises(RuntimeError, match="download"):
+        official.discover_dataset_tasks("terminal-bench@2.0", tmp_path / "ds")
+    ran = official._run_harbor_check(
+        "terminal-bench@2.0", "t-00", "oracle", tmp_path / "o", "j", [], {}
+    )
+    assert ran == (None, {}, "boom") and [c[:4] for c in seen] == [pin, pin]
 
 
 def test_make_harbor_executor_runs_with_sanitized_cmd_and_env(
