@@ -253,8 +253,8 @@ test("sem UI: session_start desativa as duas ferramentas e desliga o título", (
 	}
 });
 
-test("sem UI de topo: session_start tira subagent, memory e lsp_*; NYCODE_HEADLESS_TOOLS=all mantém; com UI nada muda", () => {
-	const tools = ["read", "bash", "subagent", "memory", "lsp_hover", "question"];
+test("sem UI de topo: session_start tira subagent, memory, skill e lsp_*; NYCODE_HEADLESS_TOOLS=all mantém; com UI nada muda", () => {
+	const tools = ["read", "bash", "subagent", "memory", "skill", "lsp_hover", "question"];
 	const cut = load(tools);
 	try {
 		must(cut.handlers.session_start, "session_start")({}, { hasUI: false });
@@ -265,7 +265,7 @@ test("sem UI de topo: session_start tira subagent, memory e lsp_*; NYCODE_HEADLE
 	const all = load(tools, { NYCODE_HEADLESS_TOOLS: "all" });
 	try {
 		must(all.handlers.session_start, "session_start")({}, { hasUI: false });
-		assert.deepEqual(all.sets, [["read", "bash", "subagent", "memory", "lsp_hover"]]);
+		assert.deepEqual(all.sets, [["read", "bash", "subagent", "memory", "skill", "lsp_hover"]]);
 	} finally {
 		all.restore();
 	}
@@ -276,11 +276,11 @@ test("sem UI de topo: session_start tira subagent, memory e lsp_*; NYCODE_HEADLE
 	} finally {
 		ui.restore();
 	}
-	// subagente (depth >= 1) também roda sem UI (`--mode json -p`): mantém memory e lsp_*
+	// subagente (depth >= 1) também roda sem UI (`--mode json -p`): mantém memory, skill e lsp_*
 	const child = load(tools, { NYCODE_SUBAGENT_DEPTH: "1" });
 	try {
 		must(child.handlers.session_start, "session_start")({}, { hasUI: false });
-		assert.deepEqual(child.sets, [["read", "bash", "subagent", "memory", "lsp_hover"]]);
+		assert.deepEqual(child.sets, [["read", "bash", "subagent", "memory", "skill", "lsp_hover"]]);
 	} finally {
 		child.restore();
 	}

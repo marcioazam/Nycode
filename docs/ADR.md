@@ -1007,4 +1007,4 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   remove uma funcionalidade do `-p`.
 - Consequências: no `-p` de topo, o modelo não invoca skill pela ferramenta; com `<skills>` no prompt (piso desligado)
   ele ainda lê o `SKILL.md` com `read`. Prova exigida antes do merge: 1º pedido no servidor falso antes e depois
-  (medida determinística) e `bench-pr` sem perda de acerto. Reverter: tirar `skill` da regex.
+  (medida determinística) e `bench-pr` sem perda de acerto. Limite conhecido: uma skill de usuário com `paths:` ainda anuncia `skill({ skill: ... })` no aviso de ativação (`claude-skills/skill-tool.ts`, evento `tool_result`), e a chamada falha no `-p` de topo; nenhuma skill embarcada usa `paths:`. Reverter: tirar `skill` da regex.
