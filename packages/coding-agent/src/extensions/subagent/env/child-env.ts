@@ -48,7 +48,13 @@ export function respawnEnabled(): boolean {
 	} catch {
 		// Unreadable settings (see flag) and no registered session leave the env and the default (on).
 	}
-	return resolveNycodeSettings(settings, process.env).subagent.respawn;
+	try {
+		return resolveNycodeSettings(settings, process.env).subagent.respawn;
+	} catch {
+		// run.ts calls this outside shouldRespawn's try: as respawn/index.ts promises, an exception while deciding
+		// means no respawn.
+		return false;
+	}
 }
 
 /** Whether this agent's child gets the summary turn: the global flag or the agent's own frontmatter. */
