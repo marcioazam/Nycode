@@ -1,6 +1,7 @@
 """Offline tests of the bench runners (case runner, parsers, budget, the Harbor bundle): fake arms, no spend."""
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -254,6 +255,24 @@ done
     assert seen == [["a"], ["b"]]  # each chunk reaches the sink as it ends
     rs, _ = rn.run_harbor(tmp_path / "empty", "s9", {}, [["q"]], 5.0, make)
     assert rs[0]["error"].startswith("harbor exit") and not rs[0]["passed"]
+
+
+def test_run_harbor_gives_harbor_a_disk_tmpdir(tmp_path: Path, monkeypatch: MP) -> None:
+    # Harbor keeps each trial's compose files under TMPDIR until `docker compose down`. On 2026-12-11 a host cleaner of
+    # the /tmp tmpfs deleted them mid-trial: `compose down` failed and the containers kept running. Harbor gets a disk
+    # directory under $BENCH_STATE; the bench process keeps its own TMPDIR (arms/oauth-token.sh locks there).
+    state = tmp_path / "state"
+    monkeypatch.setenv("BENCH_STATE", str(state))
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    seen = tmp_path / "seen"
+
+    def make(chunk: list[str], job: str) -> list[str]:
+        return ["bash", "-c", f'echo "$TMPDIR" > {seen}']
+
+    rn.run_harbor(tmp_path / "jobs", "s2", {}, [["a"]], 5.0, make)
+    assert seen.read_text().strip() == str(state / "harbor-tmp")
+    assert (state / "harbor-tmp").stat().st_mode & 0o777 == 0o700
+    assert os.environ["TMPDIR"] == str(tmp_path)
 
 
 def _sleepy_make(tmp_path: Path, secs: dict[str, float], cost: float = 0.0, gates: dict[str, Path] | None = None) -> Any:  # fmt: skip

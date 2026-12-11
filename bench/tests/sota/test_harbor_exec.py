@@ -264,6 +264,17 @@ def test_build_harbor_env_passes_host_nycode_bundle() -> None:
     assert "NYCODE_SOTA_EXPORT_DIFF" not in penv
 
 
+def test_build_harbor_env_gives_harbor_a_disk_tmpdir(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    # As runners.run_harbor (bench/tests/test_runners.py): a host cleaner of the /tmp tmpfs deleted Harbor's compose
+    # files mid-trial on 2026-12-11, so the host's TMPDIR no longer reaches Harbor.
+    monkeypatch.setenv("BENCH_STATE", str(tmp_path))
+    penv = sota_exec.build_harbor_env({"PATH": "/usr/bin", "TMPDIR": "/tmp"})
+    assert penv["TMPDIR"] == str(tmp_path / "harbor-tmp")
+    assert (tmp_path / "harbor-tmp").stat().st_mode & 0o777 == 0o700
+
+
 def test_build_harbor_env_rejects_bad_allowlisted_host_value_and_arm_env() -> None:
     with pytest.raises(ValueError, match="TERM"):
         sota_exec.build_harbor_env({"TERM": "xterm\ninjected"})

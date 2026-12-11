@@ -377,6 +377,19 @@ def parse_harbor_job(
     return out
 
 
+def harbor_tmpdir() -> str:
+    """Harbor's TMPDIR: `$BENCH_STATE/harbor-tmp` on disk, 0700. Harbor keeps each trial's compose files there until
+    `docker compose down`; on 2026-12-11 a host cleaner of the /tmp tmpfs deleted them mid-trial, so `compose down`
+    failed and the containers kept running. Only the Harbor process gets it: the bench keeps its own TMPDIR."""
+    d = (
+        Path(os.environ.get("BENCH_STATE", Path.home() / ".local/state/bench"))
+        / "harbor-tmp"
+    )
+    d.mkdir(mode=0o700, parents=True, exist_ok=True)
+    d.chmod(0o700)
+    return str(d)
+
+
 def run_harbor(
     job_root: Path,
     suite: str,
@@ -397,7 +410,7 @@ def run_harbor(
     runs: list[Run] = []
     lock = threading.Lock()
     stopped = False
-    penv = {**os.environ, **env}
+    penv = {**os.environ, **env, "TMPDIR": harbor_tmpdir()}
 
     def one(i: int, chunk: list[str]) -> None:
         nonlocal stopped
