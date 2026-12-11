@@ -210,3 +210,16 @@ Recusas nas 5 tarefas sensíveis por rodada, com a hora de início de cada execu
 - Bloqueios do guard de permissões no container (`goal11-tools/guard-blocks.py`): 7 em 162 execuções do main, quase
   todos de remoção recursiva forçada, que o modelo refaz sem a força. Essas execuções passam mais que a média
   (0,86). O guard é controle de segurança do produto e fica.
+
+### Candidata H16: `web_fetch` fora da sessão headless de topo (sem pré-registro ainda)
+
+- Com a H11, o 1º pedido do TB fica em 2.709 tokens contra 2.613 do Pi. O que sobra vem quase todo do `web_fetch`
+  (676 caracteres de esquema), que o Pi não tem.
+- Uso na rodada 1: 6 execuções do main e 7 do ponytail-off em 162 cada. No container, muitas chamadas falham:
+  conexão TLS cortada pelo controle de saída, 404 ou 429.
+- Quando a chamada funciona, a ferramenta devolve um resumo feito por outro modelo, não o conteúdo bruto. No
+  mteb-leaderboard o resumo foi "I cannot answer this question based on the provided content" em 6 de 7 chamadas à
+  página do leaderboard. Essa tarefa o Nycode perde em quase todas as rodadas (0/2 no 2.1.0, no integ e no
+  ponytail-off; 1/2 no main); o Pi e o CC acertam 1/2 lendo os dados com `curl`.
+- Hipótese: sem `web_fetch` no `-p` de topo, o modelo busca com `curl` como o Pi, o prefixo cai ~170 tokens e o
+  acerto não cai. Pede A/B pré-registrado (ou bench-pr) antes de virar produto.
