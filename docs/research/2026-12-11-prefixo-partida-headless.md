@@ -137,3 +137,20 @@ Medianas por execução nas transcrições (`goal11-tools/token-split.py`):
 - Tempo de ferramenta: a mediana por execução é 9,7 s no Nycode e 3,7 s no Pi, mas comandos triviais (`ls`, `cat`,
   sem pipe) levam 9 ms no Nycode e 4 ms no Pi (`bash-overhead.py`, amostra pequena). Não há sobrecarga fixa por
   chamada: a diferença vem dos comandos que o modelo escolhe rodar.
+
+## Ferramentas ativas por ambiente do bench (transcrições, `toolsAdded` da mensagem de sistema)
+
+| Ambiente | Ferramentas (caracteres do esquema) | Soma |
+|---|---|---|
+| TB 2.1 no container (rodadas 1 e 2, main e braços) | `read` 1.185, `bash` 837, `edit` 1.484, `write` 487, `web_fetch` 676 | 4.669 |
+| Suítes internas no host (2.1.0 e integ) | as cinco acima com descrições um pouco maiores, mais `codemode` 1.834, `skill` 1.438 e `tool_search` 634 | ~9.000 |
+
+- No container do TB não há `mcp.json` nem skills: a camada copiada é só `settings.json` e `AGENTS.md`
+  (`bench/harbor/nycode_agent.py`). A H8 (tirar `skill`) não muda o prefixo do TB; muda o das internas (~360 tokens).
+- Nas internas, `codemode`, `tool_search` e a seção `<mcp_servers>` vêm do `mcp.json` de exemplo que o braço grava no
+  estágio (D-40). Somam ~3.000 caracteres (~800 tokens) que o Pi, sem configuração de MCP, não manda.
+- As seções gravadas na mensagem de sistema são as de antes do piso headless e da H11: o corte delas aparece só no
+  pedido enviado (1º pedido da H11 no TB: mediana 2.709 tokens, contra 3.842 do controle e 2.613 do Pi).
+- O que resta do TB com a H11 contra o Pi (~100 tokens): `web_fetch` (676 caracteres) e descrições mais longas de
+  `read` (PDF, `allow_large`), `edit` (`replaceAll`) e `bash` (texto do prazo). O `system` com a H11 (~1.300
+  caracteres) já é menor que o do Pi (2.420).
