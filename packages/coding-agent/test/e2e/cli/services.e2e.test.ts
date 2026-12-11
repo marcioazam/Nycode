@@ -93,8 +93,10 @@ describe("mcp", () => {
 			["j1", "failed"],
 			["s1", "failed"],
 		]);
-		// The failure text depends on whether `echo` exited before or after the handshake write (closed pipe or connection).
-		expect(servers.every((s) => s.error !== "")).toBe(true);
+		// The failure text depends on whether `echo` exited before or after the handshake write: the write fails (Node's
+		// "write EPIPE") or the transport closes first (McpConnectionClosedError). packages/mcp groups exactly these two
+		// as a lost connection (client/stateless-helpers.ts, isConnectionLost).
+		for (const server of servers) expect(server.error).toMatch(/^(?:MCP connection closed|write EPIPE)$/);
 
 		for (const name of ["s1", "j1"]) {
 			const remove = await runCli(box, ["mcp", "remove", name]);
