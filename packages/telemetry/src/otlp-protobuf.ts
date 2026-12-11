@@ -244,7 +244,7 @@ function writeHistogramDataPoint(w: ProtoWriter, point: OtlpHistogramDataPoint):
 	writeFixed64(w, 3, point.timeUnixNano);
 	writeFixed64(w, 4, point.count);
 	// `sum`, `min` and `max` are proto3 `optional`: present means written, zero included.
-	w.double(5, point.sum);
+	if (point.sum !== undefined) w.double(5, point.sum);
 	w.packedFixed64(
 		6,
 		point.bucketCounts.map((count) => BigInt(count)),

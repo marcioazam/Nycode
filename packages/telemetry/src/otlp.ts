@@ -112,7 +112,8 @@ export type OtlpNumberDataPoint = OtlpPointBase &
 
 export interface OtlpHistogramDataPoint extends OtlpPointBase {
 	readonly count: string;
-	readonly sum: number;
+	/** Absent when a negative value was recorded: metrics.proto says the sum must not be filled out then. */
+	readonly sum?: number;
 	readonly min?: number;
 	readonly max?: number;
 	readonly explicitBounds: readonly number[];
@@ -236,17 +237,24 @@ function decodePercent(raw: string): string {
 	}
 }
 
-/** Parse W3C/OTel `OTEL_RESOURCE_ATTRIBUTES` (`k1=v1,k2=v2`, percent-decoded). */
+/**
+ * Parse `OTEL_RESOURCE_ATTRIBUTES` (`k1=v1,k2=v2`, percent-decoded). Per the OTel Resource SDK spec, a decoding
+ * failure discards the entire value and reports it (here once, with `process.emitWarning`).
+ */
 export function parseOtelResourceAttributes(raw: string | undefined): Record<string, string> {
 	const out: Record<string, string> = {};
 	if (!raw) return out;
-	for (const pair of raw.split(",")) {
-		const eq = pair.indexOf("=");
-		if (eq <= 0) continue;
-		const key = decodePercent(pair.slice(0, eq).trim());
-		if (!key) continue;
-		const value = decodePercent(pair.slice(eq + 1).trim());
-		out[key] = value;
+	try {
+		for (const pair of raw.split(",")) {
+			const eq = pair.indexOf("=");
+			if (eq <= 0) continue;
+			const key = decodeURIComponent(pair.slice(0, eq).trim());
+			if (!key) continue;
+			out[key] = decodeURIComponent(pair.slice(eq + 1).trim());
+		}
+	} catch {
+		process.emitWarning("OTEL_RESOURCE_ATTRIBUTES has an invalid percent-encoding; the whole value was ignored");
+		return {};
 	}
 	return out;
 }
@@ -340,7 +348,9 @@ function buildHistogramDataPoint(metric: OtlpMetricInput): OtlpHistogramDataPoin
 		startTimeUnixNano: msToUnixNano(startTimeMs),
 		timeUnixNano: msToUnixNano(endTimeMs),
 		count,
-		sum: safeSum,
+		// metrics.proto: "Negative events can be recorded, but sum should not be filled out when doing so." A negative
+		// min proves one happened even when the total is positive.
+		...(safeSum < 0 || metric.min < 0 ? {} : { sum: safeSum }),
 		...(Number.isFinite(metric.min) ? { min: metric.min } : {}),
 		...(Number.isFinite(metric.max) ? { max: metric.max } : {}),
 		explicitBounds: bucketCounts ? boundaries : [],
