@@ -330,7 +330,7 @@ Perguntas ao dono (classe c), todas decididas pelo orquestrador em 2026-12-11 po
 
 - Q1 (F1): opção `regExp` injetável em `compile()`? Decidido: não (A). Sem consumidor, o motor linear do V8 é experimental e um motor de terceiros é dependência nova.
 - Q2 (N6): `pattern` ou `patternProperties` inválido compila como `false` só no lugar dele, com `unresolvedRefs: "reject"`? Decidido: sim (B), corrigido nesta passada; `packages/ai/src/utils/validation.ts:14-16` já usa o modo reject pelo mesmo motivo para `$ref`.
-- Q3 (F5): bump dos majors de devDependencies (`vitest` 5.1.2 e `@oh-my-pi/omptype` 19.4.11)? Decidido: não (A). O Dependabot ignora majors por política, e o vitest toca a infraestrutura de teste do repo inteiro.
+- Q3 (F5): bump dos majors de devDependencies (`vitest` 5.1.2 e `omptype` 19.4.11 (pacote de terceiros comparado no benchmark do schema))? Decidido: não (A). O Dependabot ignora majors por política, e o vitest toca a infraestrutura de teste do repo inteiro.
 
 Contagem, por linha da tabela (37): (a) 12, mais 1 da linha (e) avaliada como (a); (b) 5 corrigidos (F7, F8, `[`/`]` no userinfo, N8, F6), nenhum aberto; (c) decidido 3: 1 sim, corrigido (N6), e 2 não (F1 e F5, em que os patches `typebox` 1.4.9 e `@cfworker/json-schema` 4.1.8 vêm pelo Dependabot e os majors ficam fora); (d) 16. Soma: 13 + 5 + 3 + 16 = 37.
 
