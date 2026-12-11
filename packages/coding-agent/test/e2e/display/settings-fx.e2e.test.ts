@@ -62,14 +62,17 @@ describe.concurrent("display settings with the default extensions", () => {
 	});
 
 	describe("J5-2 terminal.reducedMotion", () => {
-		/** The glyph in front of "pensando" in the editor border while the model has not answered. */
+		/** The glyph in front of the working status in the editor border while the model has not answered. The status
+		 * reads "pensando" for 10 s, then "sem resposta há Ns" (working.ts TRAVA_MS); both phases draw the glyph from the same
+		 * motion level, so the wait takes either and a slow start cannot miss the first one. */
+		const STATUS = /╭─ (\S) (?:pensando|sem resposta há)/;
 		const spinner = (settings: Record<string, unknown>, env: Record<string, string> = {}) =>
 			scenario(settings, async (rig) => {
 				const tui = await rig.start({ env });
 				rig.llm.script(hang());
 				await submit(tui, "hi");
-				const screen = await tui.waitFor("the working status", (s) => /╭─ \S pensando/.test(s));
-				return /╭─ (\S) pensando/.exec(screen)?.[1];
+				const screen = await tui.waitFor("the working status", (s) => STATUS.test(s));
+				return STATUS.exec(screen)?.[1];
 			});
 
 		test("true swaps the braille spinner for a still dot; false and the default keep it; the environment wins", async () => {
