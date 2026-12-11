@@ -393,6 +393,42 @@ def test_evidence_index(tmp_path: Path, monkeypatch: MP) -> None:
     assert "## Gaps of" not in ev.render(ev.collect([a, b]), None)
 
 
+def test_evidence_reads_each_repetition_from_its_own_trial(tmp_path: Path) -> None:
+    pi_ev = '{"type":"tool_execution_start","toolName":"%s"}\n'
+    rows = [mk("tb", rep, True, suite="s2") for rep in range(2)]
+    rd = write_round(tmp_path / "a", rows, arm="nycode")
+    trials = []
+    for rep, tool in enumerate(("read", "bash")):
+        t = rd / f"harbor/wave-{rep}/tb__id{rep}"
+        (t / "agent").mkdir(parents=True)
+        (t / "agent/pi.txt").write_text(pi_ev % tool)
+        (t / "result.json").write_text(json.dumps({"task_name": "terminal-bench/tb"}))
+        trials.append(t)
+        rows[rep]["trial_dir"] = str(t)
+    (rd / "runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    got = ev.collect([rd])
+    assert [r["logs"]["events"] for r in got] == [t / "agent/pi.txt" for t in trials]
+    assert [r["seq"] for r in got] == [["read"], ["bash"]]
+
+
+def test_evidence_never_borrows_another_repetitions_trial(tmp_path: Path) -> None:
+    rows = [mk("tb", rep, True, suite="s2") for rep in range(2)]
+    rd = write_round(tmp_path / "a", rows, arm="nycode")
+    t = rd / "harbor/wave-0/tb__id0"
+    (t / "agent").mkdir(parents=True)
+    (t / "agent/pi.txt").write_text(
+        '{"type":"tool_execution_start","toolName":"read"}\n'
+    )
+    (t / "result.json").write_text(json.dumps({"task_name": "terminal-bench/tb"}))
+    rows[0]["stored_trial_dir"] = str(t)
+    # rep 1 recorded its own trial, which was later moved or deleted
+    rows[1]["trial_dir"] = str(rd / "harbor/wave-1/tb__moved")
+    (rd / "runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    got = ev.collect([rd])
+    assert got[0]["logs"]["events"] == t / "agent/pi.txt"
+    assert got[1]["logs"] == {} and got[1]["seq"] == []
+
+
 def test_evidence_explains_a_failed_run(tmp_path: Path, monkeypatch: MP) -> None:
     monkeypatch.setattr(ev, "S1_RESULTS", [tmp_path / "evals"])
     pi_ev = '{"type":"tool_execution_start","toolName":"%s"}\n'

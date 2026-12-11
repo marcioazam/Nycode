@@ -377,3 +377,27 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   em `result.json` (`config.task.git_commit_id`) em todas essas versões, e o S2 o confere (ADR-0051). Evidência:
   `~/.local/share/uv/tools/harbor/uv-receipt.toml`; a classe base que `bench/harbor/nycode_agent.py` importa, em
   `harbor/agents/installed/` das duas versões no cache do uv.
+- 2026-12-11 bench: o braço `nycode` (`bench/arms/nycode`, via `bench_pi_base_url` de `bench/arms/oauth-token.sh`)
+  reescreve o `providers.anthropic.baseUrl` do `models.json` do stage a cada partida: usa `$BENCH_API_BASE_URL` e
+  REMOVE a chave quando a variável não existe. Quem redireciona o braço a um servidor local só escrevendo o
+  `models.json` faz o braço chamar a API real (401 com token falso, gasto real com o token real); defina também
+  `BENCH_API_BASE_URL` no ambiente do braço (feito em `bench/faults/run.py`, `bench/contract/check.py` e
+  `speed.py`). Os dois braços de referência (o agente upstream e o Claude Code) não leem a variável. Evidência:
+  `bench_pi_base_url`;
+  `test_arm_base_url_set_and_removed` em `bench/tests/select/test_replay.py`.
+- 2026-12-11 bench: o Harbor grava os arquivos de compose de cada trial em `TMPDIR` e precisa deles até o
+  `docker compose down`. Num host que limpa o tmpfs `/tmp` (aqui, o `~/.local/bin/tmp-guard` apaga entradas ociosas
+  há 30 min com o `/tmp` acima de 80%), um trial longo perdia esses arquivos: o `down` falhava e o contêiner seguia de
+  pé com o agente vivo. O bench passa ao Harbor `TMPDIR=$BENCH_STATE/harbor-tmp` nos três caminhos que o chamam
+  (`sota run`, as suítes Harbor internas e o `sota validate`; `bench/runners.py` `harbor_tmpdir`), por último, sem
+  que um braço o troque; o processo do bench mantém o próprio `TMPDIR`, onde
+  `bench/arms/oauth-token.sh` guarda a trava de refresh. Uma suspensão do host não dispara o timeout do agente antes
+  da hora (o asyncio usa o relógio monotônico), mas soma a janela ao `wall_s` e pode vencer o token OAuth. Evidência:
+  `~/.local/state/tmp-guard.log` e o journal de 2026-12-11 (04:22-08:56); testes `test_*_gives_harbor_a_disk_tmpdir`.
+- 2026-12-11 testes: limite de tempo de parede em teste unitário falha com a máquina carregada pelo bench. O `reads
+  deep nesting without recursion and in linear time` (`packages/ai/test/utils/json/streaming-json/`
+  `malformed-changes-and-cost.test.ts`) pedia menos de 5 s de `performance.now()` e reprovou o gate local com 6.483 ms
+  (carga ~105 em 24 threads: rodada de bench, suíte em paralelo). Fora da suíte, com carga ~100, o mesmo trabalho
+  levou 3,7 a 5,3 s de parede e 1,8 a 2,1 s de CPU. O teste passou a medir CPU (`process.cpuUsage`), com o mesmo
+  limite de 5 s: a regra antiga (parede) media a fila do escalonador, a nova mede o trabalho do parser. Teste de custo
+  novo mede CPU, não parede. Evidência: o gate local (`verify-all.sh full`) de 2026-12-11 no head `ac311dd85`.

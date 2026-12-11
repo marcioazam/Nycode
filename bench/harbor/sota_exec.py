@@ -386,6 +386,9 @@ def build_harbor_env(
         penv["NYCODE_SOTA_EXPORT_DIFF"] = "1"
         if clean_effort and clean_effort != "default":
             penv["NYCODE_REASONING_EFFORT"] = clean_effort
+    # Last, so neither the host's nor an arm's TMPDIR reaches Harbor: it keeps each trial's
+    # compose files there (runners.harbor_tmpdir).
+    penv["TMPDIR"] = validate_env_value(runners.harbor_tmpdir(src), "TMPDIR")
     return penv
 
 

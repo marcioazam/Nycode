@@ -102,6 +102,8 @@ def test_arm_command_nycode_uses_its_agent_dir_and_offline_switch(
     assert env["NYCODE_OFFLINE"] == "1" and "NYCODE_X" not in env
     models = json.loads((tmp_path / "stage/.nycode/agent/models.json").read_text())
     assert models["providers"]["anthropic"]["baseUrl"].endswith(":9")
+    # the nycode arm rewrites models.json from this variable on each start (unset: it drops the redirect)
+    assert env["BENCH_API_BASE_URL"] == "http://127.0.0.1:9"
 
 
 def test_arm_name_cannot_leave_the_arms_dir(tmp_path: Path, monkeypatch: MP) -> None:
