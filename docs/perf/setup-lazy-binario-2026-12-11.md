@@ -115,6 +115,22 @@ Aceite (binário compilado desta árvore com `npm run build:binary`, stub Anthro
 Risco: o caminho `./dist/bun/cli-main.js` depende de o diretório comum dos entrypoints ser a raiz do pacote
 (os workers em `src/`). Mudar a lista de entrypoints exige conferir esse caminho.
 
+Workers no binário com o launcher separado (2026-12-11, binários `main` = `85dcb369b` e `f2` = `d056e05fd` compilados
+com o comando do `build:binary`; servidor falso que pede uma chamada de ferramenta e devolve o resultado,
+`~/.local/state/bench/goal11-tools/worker-check.sh`; carga da máquina ~100):
+
+- Redimensionamento de imagem (`read` de um PNG de 3000×3000): os dois binários devolvem a imagem em 2000×2000 com a
+  nota de escala, sem erro (6,2 s no main e 3,1 s no F2, com a máquina em carga). Com `strace -f -e
+  trace=clone,clone3,prctl`, os dois criam a mesma assinatura de uma VM nova ao redimensionar (2 threads `Worker`, 23
+  threads auxiliares de heap e 2 de coleta), ausente quando não há imagem a redimensionar: o F2 segue o mesmo caminho de
+  worker do main, e o fallback em processo, que é silencioso, não foi o que respondeu no F2 sem também responder no main.
+- Codemode (`return` de um valor calculado com `await`): os dois devolvem `{"answer":42,"typeofProcess":"undefined"}`
+  em ~0,1 s (sandbox QuickJS sem `process`), com dois pedidos ao servidor falso.
+- TUI (smoke da dimensão 11 da meta, `dim11-smoke.py`, tmux 80×24): partida, prompt respondido, Escape interrompe o
+  stream (o servidor vê a desconexão e o texto para de crescer), redimensiona para 120×40 e sai com código 0 e o
+  terminal restaurado, nos modos fullscreen e regular, igual ao main.
+
 ## Reverter
 
-Voltar `runtime-setup.ts` para `registerBunOAuthFlows()` e `setBedrockProviderModule(bedrockProviderModule)`.
+Launcher: reverter o commit `d056e05fd` (o binário volta a ter um só entrypoint). Setup sob demanda: voltar
+`runtime-setup.ts` para `registerBunOAuthFlows()` e `setBedrockProviderModule(bedrockProviderModule)`.
