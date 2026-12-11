@@ -377,3 +377,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   em `result.json` (`config.task.git_commit_id`) em todas essas versões, e o S2 o confere (ADR-0051). Evidência:
   `~/.local/share/uv/tools/harbor/uv-receipt.toml`; a classe base que `bench/harbor/nycode_agent.py` importa, em
   `harbor/agents/installed/` das duas versões no cache do uv.
+- 2026-12-11 tui: extensão embutida que alcança um campo privado do TUI por cast (`tui as never`, `as unknown as`)
+  não tem checagem de tipo, e uma refatoração da TUI a quebra sem erro nem teste vermelho. A divisão do
+  `tui-alt-screen.ts` em `alt-screen/` (#539) trocou o campo `openUrl` por uma constante do construtor; a
+  `code-blocks`, que embrulhava esse campo, passou a mostrar `/copy-code` em todo bloco no fullscreen e o clique deixou
+  de copiar. O que a extensão precisa da TUI vira gancho público K10 (`packages/tui/src/alt-screen/public-hooks.ts`)
+  com teste. Evidência: `git show 6df0983fc -- packages/tui/src/alt-screen/tui-alt-screen.ts`
+  (`const openUrl = options.openUrl`); `packages/coding-agent/test/extensions/code-blocks/click.test.ts`.

@@ -85,6 +85,7 @@
 - Denying `mcp__*` for a subagent also denies the MCP resource tools (`list_mcp_resources`, `list_mcp_resource_templates`, `read_mcp_resource`), which `tool_search` could otherwise load
 - `headless-lean` now recognizes the embedded `# Working contract (Nycode)` title, so the short headless contract replaces it
 - The `mcp_servers` prompt section no longer lists a connected server when `--tools`/`--exclude-tools` leave the session none of its tools
+- In fullscreen mode, code block headers show the clickable `⧉ copiar` button again, and a click copies the block; before, every header showed `/copy-code`, because the `code-blocks` extension wrapped a TUI field that the alternate-screen renderer split (#539) had removed. The extension now uses the public `handleLinkScheme` hook of `@nycode/tui`
 
 ### Removed
 
