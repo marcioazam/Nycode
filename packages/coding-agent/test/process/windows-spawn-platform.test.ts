@@ -11,7 +11,7 @@ import { DapClient } from "../../src/extensions/dap/client.ts";
 import type { PathPlaceholders } from "../../src/extensions/lsp/_shared/types.ts";
 import { LspClient } from "../../src/extensions/lsp/client.ts";
 import { DiagnosticsStore } from "../../src/extensions/lsp/diagnostics.ts";
-import { terminateChild } from "../../src/extensions/lsp/process.ts";
+import { terminateChild } from "../../src/process/terminate-child.ts";
 
 const { spawnMock, crossSpawnMock } = vi.hoisted(() => ({
 	spawnMock: vi.fn(),

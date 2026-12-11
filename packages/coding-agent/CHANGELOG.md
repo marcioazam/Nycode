@@ -105,15 +105,15 @@
 - Bug reports leave the working directory and session file of crash records out unless the session transcript is included
 - MCP resource reads save oversized text without escape sequences or credential shapes, and the structured copy scripts read has `<system-reminder>` tags neutralized like the text the model sees
 - `--from-pr` passes the PR branch to `git checkout` after `--end-of-options`, so a branch named like an option is not read as one
-- Terminal escape sequences are removed from text a project or provider controls before it is drawn: the `/agents`, `/hooks`, `/memory` and `/context` sheets, the error code and message of provider errors, queued `Steering:` and `Follow-up:` lines, extension statuses in the footer and the status-line command output (SGR colors are kept)
+- Terminal escape sequences are removed from text a project or provider controls before it is drawn: the `/agents`, `/hooks`, `/memory` and `/context` sheets, the error code and message of provider errors, queued `Steering:` and `Follow-up:` lines, extension statuses in the footer and the status-line command output (SGR colors are kept; OSC 8 hyperlinks from a status line command are dropped)
 - The HTTP/MITM egress proxy closes its upstream request when the client drops before the upstream answers, as the CONNECT and SOCKS paths already did
 - The sandbox egress proxy ends an upstream connection that does not connect in 60 s or stays silent for 15 minutes (HTTP, CONNECT and SOCKS); traffic in either direction keeps a long stream open
 - Extracting a `.zip` tool archive with PowerShell on Windows passes the archive and destination paths through environment variables, so PowerShell no longer parses them as command text
 - Plugin archive downloads time out after 60 s, stop at 64 MiB, are hashed from the capped body and refuse a redirect to a non-`https` URL (at most 20 redirects); a local or `file://` archive must be a regular file inside the marketplace root, symlinks and `..` included
 - The `git` and `npm install` child processes of a plugin install are killed after 10 minutes instead of hanging the install
-- The subagent scratch directory is per user (`nycode-scratch-<uid>` under the temp directory), so a directory another user pre-created in a shared temp directory can no longer stop subagents from starting
-- An MCP task whose poll fails with a transport error is no longer polled again for ever; polling resumes only while the server has no connected client
-- An external `SIGINT` (such as `kill -INT`) shuts the interactive session down and restores the terminal (exit code 130), as `SIGTERM` and `SIGHUP` already did; Ctrl+C inside the TUI is unchanged
+- The subagent scratch directory is per user (`nycode-scratch-<uid>` under the temp directory), so a directory another user pre-created in a shared temp directory can no longer stop subagents from starting. The old shared `nycode-scratch` directory under the temp directory is no longer used and can be removed by hand
+- An MCP task whose poll fails is polled again after the same interval; after three consecutive failed polls it is marked `failed` with the status message `polling failed: <error>` (the run record finishes as failed too), instead of staying `working` with no poll. A successful poll resets the count, and polling still waits while the server has no connected client
+- An external `SIGINT` (such as `kill -INT`) shuts the interactive session down, restores the terminal and exits 0, as `SIGTERM` and `SIGHUP` already did; a second signal while the shutdown is stuck forces exit 130. Ctrl+C inside the TUI is unchanged
 - A `tool_call` handler of a custom extension tier that never settles now denies the call after the `tool_call` timeout (or lets it through with `NYCODE_GUARD_FAIL_OPEN=1`), as in the default chain, instead of hanging the tool call
 - `notebook_edit` refuses device, `/proc` and credential paths like the other file-editing tools, and reports a notebook whose `cells` array holds a non-object entry instead of failing with a `TypeError`
 - `/session` shows the session file path without terminal escape sequences
@@ -125,6 +125,8 @@
 - An extension error listener that throws no longer stops the other listeners from receiving the error
 - `RpcClient.waitForIdle()` rejects with the exit error as soon as the agent process exits or fails to run, instead of waiting for its timeout
 - Two overlapping `list_agents` or `send_message` calls no longer start two cross-session servers on the same socket (the second used to delete the live socket of the first)
+- A `session_shutdown` that arrives while the cross-session server is still starting now waits for the start and closes the server, instead of leaving its listener and socket behind
+- `--json-schema` with a root that is not an object (`enum`, `const`, `anyOf`, a bare `$ref`) keeps `$defs` and `definitions` resolvable: they move to the root of the wrapper schema sent to the model, so `#/$defs/X` and `#/definitions/X` match. A `$ref` to `#` or to another root-relative pointer into the wrapped schema still does not resolve
 - A message with no `method`, `result` or `error` sent to ACP mode is answered with a `-32600 Invalid Request` error instead of being dropped
 - `/keybindings` creates the config directory when it is missing, writes the file atomically and reports a write failure instead of throwing
 - `/memory on|off` refuses a `settings.json` that holds a JSON array, instead of saying it saved the flag while writing nothing

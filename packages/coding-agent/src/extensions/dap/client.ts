@@ -3,7 +3,7 @@
 
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { spawnProcess } from "../../process/child-process.ts";
-import { terminateChild } from "../lsp/process.ts";
+import { terminateChild } from "../../process/terminate-child.ts";
 
 /** A DAP event, response, or reverse request decoded from wire JSON. */
 export type DapMessage = { type: string; seq: number; [key: string]: unknown };

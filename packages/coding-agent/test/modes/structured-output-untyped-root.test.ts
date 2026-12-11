@@ -48,4 +48,17 @@ describe("--json-schema root schema without a type", () => {
 		const array = { type: "array", items: { type: "string" } };
 		expect(createStructuredOutputToolDefinition(array).parameters).toMatchObject({ properties: { value: array } });
 	});
+
+	// The wrapper holds the definitions, so `#/$defs/X` and `#/definitions/X` still resolve from the wrapped root.
+	it.each([
+		["$defs", "$defs"],
+		["definitions", "definitions"],
+	])("resolves a root-relative $ref into %s of a wrapped root", (_name, key) => {
+		const schema = { [key]: { Color: { enum: ["red", "green"] } }, $ref: `#/${key}/Color` };
+		preflightJsonSchema(schema);
+		expect(validateAgainstJsonSchema(schema, "red")).toEqual({ kind: "ok", value: "red" });
+		expect(validateAgainstJsonSchema(schema, "blue").kind).toBe("error");
+		const parameters = createStructuredOutputToolDefinition(schema).parameters as unknown as Record<string, unknown>;
+		expect(parameters).toMatchObject({ [key]: schema[key], properties: { value: { $ref: `#/${key}/Color` } } });
+	});
 });

@@ -20,11 +20,11 @@ import {
 	type ServerCapabilities,
 } from "vscode-languageserver-protocol";
 import { spawnProcess } from "../../process/child-process.ts";
+import { terminateChild } from "../../process/terminate-child.ts";
 import { filePathToUri } from "./_shared/paths.ts";
 import { isExecutableAvailable } from "./_shared/runner.ts";
 import type { LspServerConfig, ResolvedCommand } from "./_shared/types.ts";
 import type { DiagnosticsStore } from "./diagnostics.ts";
-import { terminateChild } from "./process.ts";
 
 const DEFAULT_STARTUP_TIMEOUT_MS = 45_000;
 

@@ -1,5 +1,5 @@
 import type { ChildProcess } from "node:child_process";
-import { killProcessTree } from "../../process/shell.ts";
+import { killProcessTree } from "./shell.ts";
 
 // Node sets `child.killed` once a signal is *sent*, not when the process exits; a server that
 // ignores SIGTERM would never be SIGKILLed. Liveness is exit state. The timer is unref'd: while

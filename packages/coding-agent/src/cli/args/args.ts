@@ -156,7 +156,6 @@ export function loadOutputSchema(path: string, appMode: AppMode): OutputSchemaLo
 }
 export type RegisteredExtensionFlagMap = ReadonlyMap<string, Pick<ExtensionFlag, "type">>;
 
-/** Built-in extension flags declared as boolean so they never consume a following positional prompt. */
 /**
  * Options whose value is the next argument. Last on the command line they have none: without this they would fall
  * through to the extension-flag branch and be kept as `unknownFlags.<name> = true` with nothing reported.
@@ -185,6 +184,7 @@ const VALUE_OPTIONS = new Set([
 	"--theme",
 ]);
 
+/** Built-in extension flags declared as boolean so they never consume a following positional prompt. */
 const BUILTIN_BOOLEAN_EXTENSION_FLAGS = new Set(["plan", "strict-mcp-config"]);
 
 function parseBooleanFlagLiteral(raw: string): boolean | undefined {

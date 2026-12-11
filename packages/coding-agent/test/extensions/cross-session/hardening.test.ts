@@ -207,4 +207,50 @@ describe("cross-session hardening", () => {
 			start.mockRestore();
 		}
 	});
+
+	it("closes the server a pending start creates when session_shutdown lands first", async () => {
+		const sockDir = path.join(makeDir("nycode-cs-shutdown-race-"), "socks");
+		const realStart = CrossSessionServer.prototype.start;
+		let release: () => void = () => undefined;
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const start = vi.spyOn(CrossSessionServer.prototype, "start").mockImplementation(async function (
+			this: CrossSessionServer,
+		) {
+			servers.push(this);
+			await gate;
+			return realStart.call(this);
+		});
+		try {
+			const runtime = createExtensionRuntime();
+			const ext = await loadExtensionFromFactory(
+				createCrossSessionExtension({ enabled: true, socketDir: sockDir, sessionId: "sess-shutdown-race" }),
+				os.tmpdir(),
+				createEventBus(),
+				runtime,
+				"builtin:cross-session",
+			);
+			const runner = new ExtensionRunner([ext], runtime, os.tmpdir(), {} as SessionManager, {} as ModelRegistry);
+			const listAgents = ext.tools.get("list_agents")?.definition;
+			expect(listAgents).toBeDefined();
+			if (!listAgents) return;
+
+			const pendingCall = listAgents.execute(
+				"a",
+				{},
+				undefined,
+				undefined,
+				runner.createToolContext("a", undefined),
+			);
+			await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+			const shutdown = runner.emit({ type: "session_shutdown", reason: "quit" });
+			release();
+			await Promise.all([pendingCall, shutdown]);
+
+			expect(listActiveAgents(sockDir)).toEqual([]);
+		} finally {
+			start.mockRestore();
+		}
+	});
 });
