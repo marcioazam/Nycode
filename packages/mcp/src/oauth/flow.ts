@@ -17,6 +17,7 @@ import {
 	discoverAuthorizationServerMetadata,
 	discoverOAuthServerInfo,
 	parseWwwAuthenticate,
+	secureEndpoint,
 	selectResource,
 } from "./discovery.ts";
 import {
@@ -141,12 +142,6 @@ function applicationType(redirectUris: readonly string[]): "native" | "web" {
 		return (url.protocol !== "http:" && url.protocol !== "https:") || isLoopbackHost(url.hostname);
 	});
 	return native ? "native" : "web";
-}
-
-function secureEndpoint(value: string | URL): URL {
-	const url = new URL(value);
-	if (url.protocol === "https:" || (url.protocol === "http:" && isLoopbackHost(url.hostname))) return url;
-	throw new OAuthInsecureEndpointError(url.href);
 }
 
 function selectClientAuthMethod(information: OAuthClientInformationMixed, supported: string[]): ClientAuthMethod {

@@ -7,8 +7,8 @@
 import { LATEST_PROTOCOL_VERSION } from "../protocol/types.ts";
 import type { McpFetch } from "../transports/http/auth-provider.ts";
 import { discardBody } from "../transports/http/response-body.ts";
-import { createSameOriginFetch } from "../transports/http/same-origin-fetch.ts";
-import { OAuthIssuerMismatchError } from "./errors.ts";
+import { createSameOriginFetch, isLoopbackHost } from "../transports/http/same-origin-fetch.ts";
+import { OAuthInsecureEndpointError, OAuthIssuerMismatchError } from "./errors.ts";
 import {
 	type AuthorizationServerMetadata,
 	isHttpUrl,
@@ -28,6 +28,13 @@ function isDiscoveryMiss(status: number): boolean {
 /** Path suffix for `/.well-known/<kind><path>`; empty for the root path. */
 function pathSuffix(pathname: string): string {
 	return pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+}
+
+/** `value` as a URL, refusing plain http away from loopback: OAuth requests and credentials go only to https servers. */
+export function secureEndpoint(value: string | URL): URL {
+	const url = new URL(value);
+	if (url.protocol === "https:" || (url.protocol === "http:" && isLoopbackHost(url.hostname))) return url;
+	throw new OAuthInsecureEndpointError(url.href);
 }
 
 function field(header: string, name: string): string | undefined {
@@ -169,6 +176,8 @@ export async function discoverOAuthServerInfo(
 		if (error instanceof TypeError) throw error;
 		if (error instanceof Error && error.message.includes("redirect")) throw error;
 	}
+	// RFC 9728 section 3.3: metadata for another resource is not used, so its authorization servers are never asked.
+	selectResource(serverUrl, resourceMetadata);
 	if (options.authorizationServerMetadataUrl) {
 		const url = options.authorizationServerMetadataUrl;
 		const response = await fetchMetadata(url, safeFetch, LATEST_PROTOCOL_VERSION, options.signal);
@@ -180,6 +189,8 @@ export async function discoverOAuthServerInfo(
 		return { authorizationServerUrl: metadata.issuer, authorizationServerMetadata: metadata, resourceMetadata };
 	}
 	const authorizationServerUrl = resourceMetadata?.authorization_servers?.[0] ?? String(new URL("/", serverUrl));
+	// RFC 8414 section 2: the issuer is an https URL. The flow refuses http endpoints away from loopback anyway.
+	secureEndpoint(authorizationServerUrl);
 	return {
 		authorizationServerUrl,
 		authorizationServerMetadata: await discoverAuthorizationServerMetadata(authorizationServerUrl, {
