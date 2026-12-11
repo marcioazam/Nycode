@@ -369,3 +369,11 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   versionava `.claude/rules/bench-sota.md`, deixa a cópia ignorada pelo git no checkout, e ela passa a ser anexada e a
   divergir da regra versionada; apagar a cópia. Evidência: `packages/coding-agent/src/extensions/claude-rules/index.ts`
   (`findNearestDir(cwd, ".claude/rules")`); `git log --all -- .claude/rules/bench-sota.md`.
+- 2026-12-10 bench: a versão do Harbor que uma rodada usou está no `lock.json` de cada job (`/harbor/version`). O
+  "0.25.0" do `harbor_bin()` antigo valia só sem `harbor` no `PATH`; o daqui (`uv tool`) foi 0.26.0, 0.27.0 e, desde
+  2026-12-09 13:15, 0.28.0. Na 0.27.0 o agente instalado do Harbor que o `NycodeAgent` estende roda o CLI do agente
+  num pipe com `| tee`, por `sh -c`, e o `pipefail` só vale quando o `sh` da imagem o tem; sem ele, uma saída com erro
+  do CLI termina com status 0. A 0.28.0 propaga o status do CLI pelo descritor 3 (#4563). O commit do dataset git fica
+  em `result.json` (`config.task.git_commit_id`) em todas essas versões, e o S2 o confere (ADR-0051). Evidência:
+  `~/.local/share/uv/tools/harbor/uv-receipt.toml`; a classe base que `bench/harbor/nycode_agent.py` importa, em
+  `harbor/agents/installed/` das duas versões no cache do uv.

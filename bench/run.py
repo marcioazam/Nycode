@@ -327,8 +327,8 @@ def _harbor_step(
         return cmd
 
     return runners.run_harbor(
-        jobs, s["suite"], env, chunks, left, make, splits, sink, workers=n
-    )
+        jobs, s["suite"], env, chunks, left, make, splits, sink, workers=n, commit=cfg.get("dataset_commit")
+    )  # fmt: skip
 
 
 def _kept_runs(runs_f: Path) -> list[dict[str, Any]]:

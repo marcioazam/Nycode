@@ -22,7 +22,8 @@ systemctl --user enable --now bench-pr.timer bench-nightly.timer
 ```
 
 Instale os scripts a partir da `main` (não de uma worktree de dev) e repita o `install` quando eles mudarem.
-Pré-requisitos no PATH: `gh` autenticado como o dono do repositório, `git`, `jq`, `flock`, `python3`.
+Pré-requisitos no PATH: `gh` autenticado como o dono do repositório, `git`, `jq`, `flock`, `python3` e `uv` (o
+`uvx` roda o Harbor na versão fixada, ADR-0051).
 
 ## Env file
 
@@ -195,6 +196,16 @@ política em `harbor_resources` mais `host.cpus` e `host.mem_mb` da máquina. `c
 tarefa (não são chaves inertes), então a primeira rodada depois desta mudança mede o S2 de novo. `harbor_resources`
 também está em `META_KEYS`: o gate trata outra política de recursos como `NOT_COMPARABLE`; uma base gravada antes
 desta mudança (sem a chave) também, até a próxima rodada de base.
+
+Versão do Harbor e commit do dataset (ADR-0051, 2026-12-10): cada caminho roda o Harbor da versão da sua base, por
+`uvx --from harbor==<pin>`. Os tiers usam `runners.HARBOR_VERSION` (0.28.0, a do S2 da base congelada do
+`bench-pr`); o `bench sota` usa `runners.SOTA_HARBOR_VERSION` (0.27.0, a das referências guardadas do TB 2.1). O
+`harbor` do `PATH` não entra mais; `BENCH_HARBOR` continua sobrepondo, para testes e diagnóstico. Trocar
+`HARBOR_VERSION` exige uma rodada de base nova; trocar `SOTA_HARBOR_VERSION`, referências novas (decisão do dono).
+`suite.s2.dataset_commit` fixa o commit para o qual o registro resolve `terminal-bench@2.0`: uma tentativa em outro
+commit, ou sem commit no `result.json`, vira erro `infra: dataset ...` e sai do pareamento; acima de 10% de erros na
+etapa, a rodada termina `not_verified` e o gate dá `NOT_VERIFIED`. Se o registro mudar o dataset, a rodada para em
+vez de comparar tarefas diferentes.
 
 `suite.s3` (SWE-bench Pro V1) fica `status = "obsolete"`: a OpenAI achou cerca de 30% das tarefas quebradas. O tier
 `full` ainda lista a suíte, e o plano a pula; `bench run --only s3` continua rodando. Trocar pelo V2 só quando o

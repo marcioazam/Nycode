@@ -347,7 +347,7 @@ def test_locked_docker_enforces_3_phases_and_writes_provenance(
 
 
 def test_real_harbor_locked_docker_contract(tmp_path: Path) -> None:
-    """Verify LockedDockerEnvironment imports and parses options against the real installed Harbor 0.27.0."""
+    """Verify LockedDockerEnvironment imports and parses options against the Harbor on PATH (runs pin theirs: ADR-0051)."""
     harbor_bin = shutil.which("harbor")
     if harbor_bin is None:
         pytest.skip("harbor not installed")

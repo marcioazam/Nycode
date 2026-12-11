@@ -348,7 +348,7 @@ def discover_dataset_tasks(
     try:
         target.mkdir(parents=True, exist_ok=True)
         cmd = [
-            *runners.harbor_bin(),
+            *runners.harbor_bin(runners.SOTA_HARBOR_VERSION),
             "datasets",
             "download",
             dataset_ref,
@@ -441,6 +441,7 @@ def _run_harbor_check(
         k=1,
         concurrent=1,
         timeout_mult=timeout_mult,
+        harbor_version=runners.SOTA_HARBOR_VERSION,
     )
     cmd += env_args
     penv = {**os.environ, **extra_env}
