@@ -569,3 +569,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   do signal ("This operation was aborted"). Comparar só a mensagem não basta: o cancelamento se reconhece por
   `dialog.signal.aborted`, como o `cli/auth/auth-login.ts` já fazia. Evidência:
   `test/modes/interactive/mode-actions/auth-prompt.test.ts` (BUG-AB) e `test/e2e/commands/builtin.e2e.test.ts` (K2-4).
+- 2026-12-11 atalhos: o claude-compat troca padrões do core em memória (`CLAUDE_KEYBINDINGS`,
+  `extensions/claude-compat/shortcuts.ts`); uma ação que ele não lista fica com o padrão do core, que outra extensão
+  pode capturar antes. O `app.model.cycleBackward` ficou em `shift+ctrl+p`, que o plan mode pega, e nenhuma tecla
+  voltava o modelo; a doc e o comentário do próprio arquivo já diziam `ctrl+shift+,`. Evidência:
+  `keybindings-fresh-install.test.ts` (BUG-AC) e `test/e2e/display/keys-2.e2e.test.ts` (K3-21).
