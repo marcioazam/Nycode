@@ -108,6 +108,7 @@
 - `nycode stop` and `nycode kill` end a background session's process (SIGTERM and SIGKILL, as when its socket does not answer); before, they only closed its socket and marked it stopped, and the run went on with its provider requests
 - `nycode respawn` restarts the session as its own daemon, under the same id and name, once the old process is gone; before, it started a launcher that opened another session under a new id and exited, so the session's entry pointed at a dead process
 - The `terminal.uiState` setting moves the UI state file that `/movimento`, `/dicas` and the command palette's recent commands use, as the editor already did; before, those three read only `NYCODE_UI_STATE`, which still wins
+- `terminal.reducedMotion: true` replaces the animated working spinner with a still dot, like `NYCODE_REDUCED_MOTION=1`, and a saved `/movimento normal` does not lift it; before, the setting was never read for the spinner. `NYCODE_REDUCED_MOTION=0` still wins
 
 ### Removed
 

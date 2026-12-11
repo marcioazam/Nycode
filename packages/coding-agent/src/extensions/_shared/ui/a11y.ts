@@ -113,6 +113,9 @@ const indicador = (ui: WorkingIndicatorUi): void => {
 };
 
 export default function (nycode: ExtensionAPI) {
+	// terminal.reducedMotion (env NYCODE_REDUCED_MOTION > settings.json) lifts a saved `normal` to `reduzido`.
+	const comConfig = (v: unknown): unknown =>
+		nivel(v) < 1 && resolveNycodeSettings(nycode.getSettings(), process.env).terminal.reducedMotion ? "reduzido" : v;
 	nycode.registerCommand?.("movimento", {
 		description: "Movimento da interface: normal, reduzido (sem varredura) ou desligado (texto fixo)",
 		getArgumentCompletions: (p: string) =>
@@ -123,7 +126,7 @@ export default function (nycode: ExtensionAPI) {
 				return ctx.ui.notify(`Movimento: ${movimento()} (uso: /movimento ${MOVIMENTOS.join("|")})`, "info");
 			if (!(MOVIMENTOS as readonly string[]).includes(pedido))
 				return ctx.ui.notify(`Movimento desconhecido: ${pedido} (use ${MOVIMENTOS.join(", ")})`, "warning");
-			definirMovimento(pedido);
+			definirMovimento(comConfig(pedido));
 			try {
 				gravarEstado({ movimento: pedido }, uiStatePath(nycode));
 			} catch (e) {
@@ -138,7 +141,7 @@ export default function (nycode: ExtensionAPI) {
 		},
 	});
 	nycode.on("session_start", (_event, ctx) => {
-		definirMovimento(movimentoSalvo(uiStatePath(nycode)));
+		definirMovimento(comConfig(movimentoSalvo(uiStatePath(nycode))));
 		if (!ctx.hasUI) return;
 		if (noColor()) {
 			// Pass the theme object, not its name: setTheme(name) persists `theme` in settings.json and strips color from future sessions.

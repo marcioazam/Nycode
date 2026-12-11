@@ -540,3 +540,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `working.ts` (/dicas) e a paleta de comandos (recentes) liam só o env. Todos usam agora `uiStatePath(nycode)`
   (`extensions/_shared/ui/a11y.ts`). Evidência: `a11y.test.ts`, `working.test.ts` e `command-palette/index.test.ts`
   (BUG-V) e `test/e2e/display/settings-fx.e2e.test.ts` (J5-1).
+- 2026-12-11 movimento: o nível efetivo é o mais estrito entre o ambiente (`NYCODE_REDUCED_MOTION`, `TERM`) e a
+  escolha salva (`/movimento`), guardada no `globalThis` por `definirMovimento`; o `terminal.reducedMotion` do
+  settings não entrava nessa conta, só no `reducedMotion(nycode)` dos avisos. O `a11y.ts` agora eleva a escolha salva
+  para `reduzido` no `session_start` e no `/movimento` quando a configuração está ligada. Os avisos do core e o
+  fleet-ui ainda leem só o env. Evidência: `a11y.test.ts` (BUG-W) e `settings-fx.e2e.test.ts` (J5-2).

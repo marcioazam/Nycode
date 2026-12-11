@@ -289,6 +289,36 @@ test("J5-1: a escolha salva em terminal.uiState volta no session_start", () => {
 	}
 });
 
+test("J5-2: terminal.reducedMotion reduz o movimento; /movimento normal não o desfaz; o ambiente vence", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "a11y-reduced-"));
+	vi.stubEnv("NYCODE_CODING_AGENT_DIR", dir);
+	vi.stubEnv("NYCODE_UI_STATE", join(dir, "ui-state.json"));
+	vi.stubEnv("NYCODE_REDUCED_MOTION", "");
+	try {
+		const reduzido = carrega({ terminal: { reducedMotion: true } });
+		reduzido.start();
+		assert.equal(movimento({}), "reduzido");
+		assert.deepEqual(reduzido.calls, [["ind", { frames: ["●"] }]]);
+		await reduzido.cmd.handler("normal", { ui: reduzido.ui });
+		assert.equal(movimento({}), "reduzido", "a configuração segura o nível mesmo com normal salvo");
+		assert.equal(movimentoSalvo(), "normal");
+
+		definirMovimento(undefined);
+		const padrao = carrega({ terminal: { reducedMotion: false } });
+		padrao.start();
+		assert.equal(movimento({}), "normal");
+		assert.deepEqual(padrao.calls, []);
+
+		vi.stubEnv("NYCODE_REDUCED_MOTION", "0");
+		const envVence = carrega({ terminal: { reducedMotion: true } });
+		envVence.start();
+		assert.equal(movimento({}), "normal", "NYCODE_REDUCED_MOTION=0 vence terminal.reducedMotion");
+	} finally {
+		definirMovimento(undefined);
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
 test("sanitizarExibicao escapa controles bidi mantendo SGR e sanitizarTextoMarkdown remove comentários HTML fora de código", () => {
 	assert.equal(sanitizarExibicao("\u001b[32mok\u202Espoof\u001b[0m"), "\u001b[32mok<U+202E>spoof\u001b[0m");
 	const md = "antes <!-- oculto --> depois\n```html\n<!-- visivel -->\n```";
