@@ -1,4 +1,5 @@
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import fsDefault, { existsSync, type FSWatcher, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import type { AssistantMessage } from "@nycode/ai";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import questionnaireExtension from "../../../examples/extensions/dialogs/questionnaire.ts";
@@ -36,14 +37,6 @@ function makeAssistantMessage(
 		timestamp: Date.now(),
 		...overrides,
 	};
-}
-
-async function waitFor(predicate: () => boolean, timeoutMs = 2000): Promise<void> {
-	const deadline = Date.now() + timeoutMs;
-	while (!predicate()) {
-		if (Date.now() >= deadline) throw new Error(`Timed out after ${timeoutMs}ms`);
-		await new Promise((resolve) => setTimeout(resolve, 15));
-	}
 }
 
 describe("example extensions misc low findings", () => {
@@ -370,14 +363,28 @@ describe("example extensions misc low findings", () => {
 
 	describe("file-trigger missing trigger file startup (S02R7-1)", () => {
 		const triggerFile = "/tmp/agent-trigger.txt";
+		const originalWatch = fsDefault.watch;
 
 		afterEach(() => {
+			fsDefault.watch = originalWatch;
+			syncBuiltinESMExports();
 			rmSync(triggerFile, { force: true });
 		});
 
+		// fs.watch is a fake that hands its listener to the test: a real watch needs a free inotify watch, and on a host
+		// with none left it threw ENOSPC and failed this test. The write, the read and the message stay real.
 		it("starts cleanly when trigger file does not exist and fires on later write", async () => {
 			rmSync(triggerFile, { force: true });
 			expect(existsSync(triggerFile)).toBe(false);
+
+			const watched: string[] = [];
+			let onChange: (() => void) | undefined;
+			fsDefault.watch = ((path: string, listener: () => void) => {
+				watched.push(path);
+				onChange = listener;
+				return { close: () => {} } as unknown as FSWatcher;
+			}) as unknown as typeof fsDefault.watch;
+			syncBuiltinESMExports();
 
 			const handlers = new Map<string, (event: unknown, ctx: ExtensionContext) => Promise<void>>();
 			const sendMessage = vi.fn();
@@ -396,9 +403,10 @@ describe("example extensions misc low findings", () => {
 			try {
 				await onStart!({}, ctx);
 				expect(existsSync(triggerFile)).toBe(true);
+				expect(watched).toEqual([triggerFile]);
 
 				writeFileSync(triggerFile, "Run the tests\n", "utf-8");
-				await waitFor(() => sendMessage.mock.calls.length > 0);
+				onChange?.();
 
 				expect(sendMessage).toHaveBeenCalledWith(
 					{
