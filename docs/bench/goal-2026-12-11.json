@@ -79,12 +79,12 @@
     },
     {
       "id": "H8",
-      "status": "branch feat/headless-drop-skill-2026-12-11 head 811172365 (review fixes, main merged, evidence count corrected); next: gate, first-request measure, publish, bench-pr round",
+      "status": "branch feat/headless-drop-skill-2026-12-11 head 9ec707a65 (review fixes, main merged, evidence count corrected, ADR wording passes residuo); next: gate, first-request measure, publish, bench-pr round",
       "text": "drop the skill tool from top-level -p (0 calls in the 202 stored internal-suite runs that offered it; the TB container never offers it; ~380 tokens per request where it exists)"
     },
     {
       "id": "H11",
-      "status": "preregistered 2026-12-11 ~03:55 (docs 236b6dc1b), toggle in implementation",
+      "status": "round 2 arm nycode-parity-bashbg (build cb98c86e5, with H9 and ponytail off); to reach the product it also needs P(delta accuracy > 0) >= 0.80 against nycode-bashbg, and comes after the H9 PR (mapping preregistered ~16:10)",
       "text": "prompt parity with Pi in top-level -p: no ponytail, no Nycode-only rules, no headless contract, no <headless>, no <mcp_servers>; arm nycode-parity-bashbg (with H9)"
     },
     {
@@ -104,6 +104,30 @@
       "status": "contingency, applies only if the preregistered idle measure fails TUI ready vs Pi",
       "text": "start the status line command before the other session_start handlers, keep the bounded wait before the editor is installed",
       "evidence": "status-line session_start ~91 ms; status line off -34 ms TUI ready (CI90 -149..-18, P 1.000)"
+    },
+    {
+      "id": "H15",
+      "status": "candidate, not preregistered; waits for round 2",
+      "text": "ponytail compact as the headless default (~2,100 fewer prefix characters)",
+      "evidence": "no source measures a short vs long system prompt on coding benchmarks beyond HarnessTax (docs/research/2026-12-11-perdas-tb-autonomia-tempo.md, Q3)",
+      "certainty": "low (cost cut, not an accuracy gain)",
+      "enters_if": "H11 is rejected or does not reach the product"
+    },
+    {
+      "id": "H16",
+      "status": "candidate, not preregistered; waits for round 2",
+      "text": "web_fetch out of the top-level headless session",
+      "evidence": "model-written summary lost the data in mteb-leaderboard (6 of 7 calls); ~170 tokens per request; no measured effect of dropping one tool from a set of five (docs/research/2026-12-11-prefixo-partida-headless.md; docs/research/2026-12-11-perdas-tb-autonomia-tempo.md, Q3)",
+      "certainty": "medium on the mechanism, low on the effect",
+      "enters_if": "after H11 reaches the product (the rest of the prefix above Pi's is web_fetch)"
+    },
+    {
+      "id": "H17",
+      "status": "candidate, not preregistered; waits for round 2",
+      "text": "one autonomy sentence in <headless>: check instead of handing verification to the user, install what the check needs",
+      "evidence": "8 declared give-ups vs 0 for Pi in round 1; OpenAI's GPT-5 Terminal-Bench prompt has a <verification> block without an ablation; no source measured such an instruction (docs/research/2026-12-11-perdas-tb-autonomia-tempo.md, Q1)",
+      "certainty": "low",
+      "enters_if": "H7 and H11 do not reduce the give-ups; A/B with a same-length neutral placebo arm"
     }
   ],
   "rounds": [
@@ -212,10 +236,10 @@
     {
       "id": "A",
       "branch": "fix/soteiros-close-2026-12-11",
-      "head": "8a7131223",
+      "head": "1d5c4c444",
       "content": "soteiros closure of the 9 packages + review fixes (criterion c)",
       "classification": "functional (package source)",
-      "status": "packaged with B as PR A+B on fix/soteiros-close-2026-12-11 (worktree nycode-sot-integ): soteiros closure of the 9 packages, the coding-agent review C fixes, the footprint merge and three integration fixes; next: merge main ea9a4613a, full gate, publish with --no-merge, bench-pr round after round 2 and the base re-record"
+      "status": "PR A+B on fix/soteiros-close-2026-12-11 (worktree nycode-sot-integ), head 1d5c4c444: main ea9a4613a merged (9932e8d92) and five fixes found by the full gates, none a product defect (53c712c16 TruffleHog-safe test URL, 0a6e69f1a ai probe follows schema N6, cb40a8744 late-tool-result budget 15 s, 512cc72a9 fake-agent ordering race, 1d5c4c444 MEMORY wording for residuo); next: full gate on 1d5c4c444, publish with --no-merge, bench-pr round after round 2 and the base re-record"
     },
     {
       "id": "B",
@@ -228,10 +252,10 @@
     {
       "id": "C",
       "branch": "feat/headless-drop-skill-2026-12-11",
-      "head": "3f2c4a262",
+      "head": "9ec707a65",
       "content": "H8 alone (drop the skill tool in top-level -p, ADR-0052); the round 2 winners go in their own PR",
       "classification": "functional",
-      "status": "code-reviewer: no blocker; S1 (floor-on fallback text), S2 (session_start test covers skill, red without the regex, green with it), N1 (counts) fixed and N2 (paths: notice) recorded in ADR-0052 as a known limit; next: merge main, gate, publish, bench-pr round in the single queue"
+      "status": "code-reviewer findings fixed (3f2c4a262), main merged (529f733fa), evidence count corrected (811172365), ADR wording passes residuo (9ec707a65); next: gate, first-request measure, publish, bench-pr round in the single queue"
     },
     {
       "id": "D",

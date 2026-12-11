@@ -1,0 +1,149 @@
+# Perdas do TB 2.1: autonomia, tempo, ferramentas e custo das falhas (2026-12-11)
+
+Pergunta: o que as fontes primárias dizem sobre as quatro causas medidas das perdas do Nycode no TB 2.1 (rodada 1 do
+goal, `docs/bench/goal-2026-12-11.md`), e quais mudanças têm evidência suficiente para virar hipótese com A/B?
+
+- Timeouts do agente: 8, contra 2 no CC e 4 no Pi.
+- Desistência declarada: 8 execuções com a verificação entregue ao usuário, contra 0 no Pi.
+- Reprovações mais caras: US$ 3,32 contra 1,91 sem timeout; US$ 2,15 contra 0,50 com timeout.
+- Prefixo de 3.877 tokens, contra 2.613 no Pi.
+
+## Método
+
+- Pesquisa delegada ao `perplexity-scout` (anthropic22, Sonnet 5.5, esforço alto). Brief em
+  `goal11-tools/lanes/brief-research-perdas-tb.md` e relatório completo em
+  `goal11-tools/research/scout-perdas-tb-2026-12-11.md`.
+- Cada pergunta passou pelo Perplexity e por um provedor independente (Keenable). As páginas primárias foram lidas
+  com Parallel e Exa. O brief listava as fontes já lidas nas pesquisas de 2026-12-09 e de 2026-12-11, para não
+  repeti-las.
+- Conferência própria: baixei as duas fontes que mais pesam numa decisão e procurei as frases citadas (`curl` e
+  busca no texto, em 2026-12-11 ~17:20). Ambas conferem: [2] e [5].
+
+## Achados
+
+### Q1. Verificação entregue ao usuário e parada precoce
+
+- Nenhuma fonte mediu o efeito de uma instrução contra a verificação entregue ao usuário.
+- A OpenAI publica um prompt de Terminal-Bench no guia do GPT-5 [2] (conferido). Ele traz:
+  - `<verification>`: "Routinely verify your code works as you work through the task, especially any deliverables to
+    ensure they run properly. Don't hand back to the user until you are sure that the problem is solved. Exit
+    excessively long running processes and optimize your code to run faster."
+  - `<efficiency>`: "Efficiency is key. you have a time limit."
+  - O bloco `<persistence>`: "Never stop or hand back to the user when you encounter uncertainty — research or deduce
+    the most reasonable approach and continue."
+  - O guia não mostra ablação desses blocos. O modelo é outro (GPT-5, 2025).
+- A Anthropic também não mede o efeito das instruções que recomenda [1]:
+  - "Never artificially stop any task early regardless of the context remaining" (sobre limite de contexto);
+  - "By default, implement changes rather than only suggesting them".
+- ImpasseBench [3]: uma ferramenta de escalar para um humano cortou o esgotamento de passos de 34,0% para 6,7%. Ela
+  também antecipou entregas: o reparo de falhas recuperáveis de um modelo caiu de 70,1% para 63,7%. O efeito depende
+  do modelo.
+- Leitura para o Nycode:
+  - O ponytail no modo `full`, o padrão do headless (decisão G6), pede no parágrafo de abertura do `SKILL.md`: "End
+    your reply with one or two lines: what you skipped or did not check, and any risk the user must know". O modo
+    `compact` pede o mesmo numa linha. É um convite direto a listar o que não foi conferido, o padrão das 8
+    desistências.
+  - A rodada 2 já testa o ponytail fora (H11, junto com o resto da paridade) e a verificação do guia do Sonnet 5.5
+    (H7). Uma regra nova de autonomia só faz sentido depois desse resultado.
+
+### Q2. Noção de tempo
+
+- On the Clock [5] (conferido; Qwen3.6-27B no MLE-Bench Lite, não é código nem TB):
+  - Três ganchos que anexam o tempo restante e o custo, sem prescrever ação, levaram o tempo consumido de 161,4%
+    para 99,7% do orçamento. A qualidade ficou igual (47,5 para 47,0 percentil). As submissões válidas subiram de
+    78% para 88%.
+  - "Even when prompted to put tool calls in the background so it can interrupt the runs, the model is still unable
+    to consistently stop in time." Os autores acrescentaram um gancho que confere o prazo de cada comando contra o
+    tempo restante. Com esse limite, a taxa de submissões válidas chegou a 90%, a maior medida.
+  - Isso apoia a H9, que impõe a volta do comando em vez de pedir ao modelo, e não uma regra só de prompt.
+- Orçamento de tokens anunciado ao modelo: −2,8 pp, igual a um placebo. Impor o teto custou −20,0 pp de resolução
+  [6]. São modelos abertos pequenos em CPU.
+- Nenhuma fonte primária mostrou que CC, Codex, Terminus 2, KIRA, Goose, opencode ou Aider informam tempo ao modelo
+  (lacuna; o código deles não foi lido nesta pesquisa).
+- Limite para o Nycode: no TB o harness não conhece o prazo da tarefa, e passar esse prazo ao agente mudaria a
+  condição do benchmark. O que cabe é o tempo decorrido, sem o prazo, e não há medida desse sinal sozinho.
+
+### Q3. Menos ferramentas e prompt mais curto
+
+- O ganho medido de cortar ferramentas vem de bibliotecas grandes. Com a busca de ferramentas (tool search), Opus 4
+  foi de 49% para 74% e Opus 4.5 de 79,5% para 88,1% [7], em avaliações internas de MCP. A própria documentação
+  recomenda a busca só a partir de 10 ferramentas; abaixo disso, o uso padrão serve [8].
+- Tirar uma ferramenta de um conjunto de 5 não tem respaldo medido. A H16 (`web_fetch` fora do `-p` de topo) se
+  apoia no mecanismo observado (o resumo por outro modelo perdeu os dados no mteb-leaderboard), não na contagem.
+- Nenhuma fonte mede prompt de sistema curto contra longo em benchmark de código ou de terminal, além do HarnessTax
+  (arXiv 2612.05657, já registrado). A H15 (ponytail `compact`) seria corte de custo, não ganho de acerto.
+- Rede de saída nos contêineres do TB 2.x: sem fonte. O Pi e o CC leram dados com `curl` no mteb-leaderboard, o que
+  indica rede pelo menos nessa tarefa.
+
+### Q4. Reprovações mais baratas
+
+- Toda técnica medida de parada antecipada perde aprovações ou exige dados de treino:
+  - Parar após dois passes economizou 23% com −1,0 ponto numa replicação pré-registrada, sem provar não
+    inferioridade. No SWE-agent foram 54,2% com −2,8 pontos, e parar no primeiro passe deu 59,9% com −5,4 pontos.
+    Pedir por prompt que o agente pare não atingiu a meta [12].
+  - Continuar superou reiniciar em 216 de 224 configurações, com mais solução e menos custo [11].
+  - O EET economiza 19% a 55% com perda de no máximo 0,2%, mas usa experiência de execuções anteriores [9].
+  - O FailFast economiza 14,6% a 20,4% dos tokens a 5% de falso positivo [10].
+- Conclusão: nenhuma regra de desistência ou de parada entra como hipótese. O corte de custo das reprovações com
+  melhor apoio é o dos timeouts (H9): o comando volta ao modelo em vez de prender o turno.
+
+## Decisões
+
+- Nenhuma mudança de produto sai desta pesquisa agora. Ela alimenta a decisão depois da rodada 2.
+- Candidata H17 (sem pré-registro): uma frase de autonomia no bloco `<headless>`, no espírito do `<verification>` do
+  prompt de TB da OpenAI [2]: não devolver ao usuário o que se pode conferir, e instalar o que falta para conferir.
+  - Só entra num A/B se a H7 e a H11 não resolverem as desistências. As desistências declaradas por braço são uma
+    secundária que já dá para contar nas transcrições da rodada 2.
+  - O A/B precisa de um braço placebo com frase neutra do mesmo tamanho, porque qualquer frase nova move a resolução
+    ([6]: +7,2 pp só com a frase placebo).
+- Rejeitadas com esta evidência: parada antecipada, desistência ou teto de turnos para cortar custo (Q4), e
+  orçamento de tokens anunciado (Q2).
+- Tempo decorrido nos resultados do bash: fica sem hipótese até haver medida desse sinal sem o prazo. A forma
+  medida em [5] usa o tempo restante, que o Nycode não conhece no TB.
+
+## Fontes
+
+1. Anthropic, Prompting best practices:
+   <https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices>
+   (lida pelo scout em 2026-12-11).
+2. OpenAI, GPT-5 prompting guide:
+   <https://developers.openai.com/cookbook/examples/gpt-5/gpt-5_prompting_guide> (2025; trechos conferidos por mim em
+   2026-12-11).
+3. ImpasseBench, "Knowing When to Stop": <https://arxiv.org/html/2610.31895> (2026-10).
+4. "Don't Leave the Task Unfinished": <https://arxiv.org/pdf/2611.19911>. Não verificada (só o trecho da busca): a
+   persistência teria elevado violações de restrição de 29,2% para 58,3%.
+5. On the Clock: <https://arxiv.org/html/2610.10833> (2026-10-07; trechos conferidos por mim em 2026-12-11).
+6. "Does Your Agent Need to Know Its Budget?": <https://arxiv.org/html/2611.21614>.
+7. Anthropic, Advanced tool use: <https://www.anthropic.com/engineering/advanced-tool-use> (2025-11-24).
+8. Tool search tool: <https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool>.
+9. EET: <https://arxiv.org/abs/2601.05777> (2026-01-09).
+10. FailFast–RestartSmart: <https://arxiv.org/abs/2608.03222> (2026-08-04; resumo).
+11. Continue or Restart?: <https://arxiv.org/html/2610.35971> (2026-10; [12] no relatório do scout).
+12. "Done, But Still Working": <https://arxiv.org/html/2611.22901v1> (2026-11-17; [13] no relatório do scout).
+
+## Lacunas
+
+- Rede de saída nos contêineres do TB 2.x: falta ler o `task.toml` de uma tarefa.
+- Se os outros harnesses informam tempo ao modelo: o código deles não foi lido.
+- Efeito medido de qualquer instrução contra a verificação entregue ao usuário: nenhum.
+- Só o Perplexity trouxe alguns números citados no relatório do scout (termination lag, SWE-Effi, StopLoss). Eles
+  ficam fora das decisões.
+
+## Consultas
+
+| Provedor | Consulta | Útil |
+|---|---|---|
+| Perplexity (`perplexity_search`) | Fontes primárias sobre agentes em execução não interativa que param cedo, declaram conclusão parcial ou pedem ao usuário para verificar (guias da Anthropic e da OpenAI, artigos com números) | sim |
+| Perplexity | Se harnesses (CC, Codex CLI, OpenHands, Terminus 2, KIRA, Goose, opencode, Aider) informam tempo decorrido, prazo ou orçamento ao modelo, com evidência medida | sim |
+| Perplexity | Efeito do número de ferramentas e do tamanho das descrições e do prompt de sistema no acerto e no custo; WebFetch, Codex e OpenHands com conteúdo bruto ou resumo; rede no Terminal-Bench 2 | sim (sem resposta sobre rede e OpenHands) |
+| Perplexity | Detecção de travamento ou de laço, parada antecipada, políticas de desistência e teto de custo, com efeito medido em custo e aprovação | sim |
+| Keenable (busca) | agent stops early and asks user to run tests or verify; prompting guide persistence autonomous no user | sim |
+| Keenable (busca) | budget-aware or time-aware LLM coding agents elapsed time remaining budget in prompt improves resolve rate Terminal-Bench timeout | sim |
+| Keenable (busca) | number of tools in agent context hurts accuracy; tool search accuracy; WebFetch summarization by small model loses data | sim (sem resposta sobre rede) |
+| Keenable (busca) | early stopping failing coding agent trajectories cost savings SWE-bench pass rate loop detection stuck agent | sim |
+| Parallel (leitura) | arxiv.org/html/2611.21614, arxiv.org/pdf/2610.10833, arxiv.org/html/2611.22901v1, arxiv.org/html/2610.35971, arxiv.org/html/2610.31895 | sim |
+| Exa (leitura) | arxiv.org/abs/2601.05777 e arxiv.org/abs/2608.03222 | sim |
+| Parallel (leitura) | anthropic.com/engineering/advanced-tool-use; platform.claude.com tool-search-tool; claude-prompting-best-practices; developers.openai.com GPT-5 prompting guide | sim |
+| Parallel (leitura) | harborframework.com/docs/tasks | não (nada sobre rede) |
+| Keenable (leitura com prompt, minha) | arxiv.org/pdf/2610.10833 e o guia do GPT-5 | não (extração truncada) |
+| `curl` + busca no texto (minha) | arxiv.org/html/2610.10833 e o guia do GPT-5 | sim (frases conferidas) |
