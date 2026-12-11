@@ -319,6 +319,32 @@
         "cc336": 117.8,
         "p_prb_vs_pi": 1.0
       }
+    },
+    {
+      "id": "host-load-confound",
+      "status": "done",
+      "date": "2026-12-11",
+      "tool": "goal11-tools/sarload.sh, goal11-tools/load-effect.py --start (sysstat ldavg-1, 24 CPUs)",
+      "result": {
+        "sar_mean_load": {
+          "pi_ref_20261208": 10.7,
+          "nycode210_tb": 25.5,
+          "r1_main": 33.9
+        },
+        "start_load_mean": {
+          "pi_ref": 16.0,
+          "r1_nycode": 29.1,
+          "r1_ptoff": 28.9,
+          "nycode210": 20.0
+        },
+        "discordant_pairs_failed_under_more_load": {
+          "r1_nycode": "12/15 (p 0.035)",
+          "r1_ptoff": "4/6 (p 0.69)",
+          "pi_ref": "3/9 (p 0.51)",
+          "nycode210": "4/8"
+        }
+      },
+      "note": "r1 vs stored references is biased against Nycode by an unknown amount; no post hoc correction. Preregistered load-controlled final round: jobs 6 (TB) / 3 (internal), start only with 15-min load < 10 and none of my work running; comparable only if mean start load <= 1.25x the Pi reference (20.0 TB)."
     }
   ],
   "decisions": {
