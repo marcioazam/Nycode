@@ -381,7 +381,7 @@ Itens do C4 ("stale" quer dizer que o agente marcou o item como obsoleto, com ev
 | Dividir `docs/ADR.md` em um arquivo por decisão | o MADR recomenda, mas não há medição de ganho para agentes; só blogs não lidos |
 | Agentes por papel (planner, implementer, tester) | "the subagents spent more tokens on coordination than on actual work" (Anthropic 2026-01); Cognition |
 | Mais skills de repositório, ou um `gate-runner` do repositório | o ganho das skills cai a partir de 4 por tarefa (SkillsBench) e skills parecidas interferem (2610.11647); o `gate-runner` pessoal já roda o ponto único `verify-all.sh` (ADR-0049), e seus vermelhos foram em maioria de ambiente |
-| Ligar o `scoped_gate` ao `bench-pr` (fase 2) | a ADR-0040 já escolheu a seleção por tarefa, com o tier `pr` inteiro como último anel; escopo por suíte mudaria um check obrigatório (`.github/rulesets/main.json`), decisão do dono. O `bench/classify/scope.py` imprime a economia que o escopo daria e diz que o `bench-pr.sh` não o usa; remover o `scoped_gate` sem uso (`bench/classify/scope.py:645`) fica como opção do dono |
+| Ligar o `scoped_gate` ao `bench-pr` (fase 2) | a ADR-0040 (proposta, opt-in com `BENCH_PR_ADAPTIVE=1`) vai pela seleção por tarefa, com o tier `pr` inteiro como último anel; escopo por suíte mudaria um check obrigatório (`.github/rulesets/main.json`), decisão do dono. O `bench/classify/scope.py` imprime a economia que o escopo daria e diz que o `bench-pr.sh` não o usa; remover o `scoped_gate` sem uso (`bench/classify/scope.py:645`) fica como opção do dono |
 
 ## Custo de contexto
 
