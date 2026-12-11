@@ -20,7 +20,12 @@ const cpuMs = (run: () => void): number => {
 // Best of three runs: one run still carries JIT and GC noise, enough to hide a 10x ratio under an 8x bound.
 const bestCpuMs = (source: string): number => {
 	let best = Number.POSITIVE_INFINITY;
-	for (let run = 0; run < 3; run++) best = Math.min(best, cpuMs(() => parseMarkdown(source)));
+	for (let run = 0; run < 3; run++) {
+		best = Math.min(
+			best,
+			cpuMs(() => parseMarkdown(source)),
+		);
+	}
 	return best;
 };
 
