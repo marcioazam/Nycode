@@ -86,11 +86,22 @@ function ftsQuery(text: string, minLength: number): string {
 
 export class ContextIndex {
 	private db: DatabaseSync | undefined;
-	private handles = 0;
+	private last = 0;
+	private readonly handles = new Set<string>();
 
 	/** How many outputs are indexed. */
 	get size(): number {
-		return this.handles;
+		return this.handles.size;
+	}
+
+	/** Whether this instance indexed `handle` (handles in the session's older receipts are not known to it). */
+	has(handle: string): boolean {
+		return this.handles.has(handle);
+	}
+
+	/** Names the next handles above `floor` (the highest number already in the session); never lowers the counter. */
+	continueAfter(floor: number): void {
+		this.last = Math.max(this.last, floor);
 	}
 
 	private open(): DatabaseSync {
@@ -109,7 +120,8 @@ export class ContextIndex {
 	/** Indexes `text` from `source` (the tool) and returns its handle. */
 	add(source: string, text: string): string {
 		const db = this.open();
-		const handle = `ctx-${++this.handles}`;
+		const handle = `ctx-${++this.last}`;
+		this.handles.add(handle);
 		const insert = db.prepare("INSERT INTO chunks (handle, source, idx, body) VALUES (?, ?, ?, ?)");
 		const insertTri = db.prepare("INSERT INTO chunks_tri (handle, idx, body) VALUES (?, ?, ?)");
 		for (const [i, chunk] of chunkText(text).entries()) {
@@ -152,6 +164,7 @@ export class ContextIndex {
 	close(): void {
 		this.db?.close();
 		this.db = undefined;
-		this.handles = 0;
+		this.handles.clear();
+		this.last = 0;
 	}
 }

@@ -3,7 +3,7 @@
 // is in core/context-index/; nothing here runs while the flag is off.
 import { Type } from "typebox";
 import { SessionJournal } from "../../core/context-index/journal.ts";
-import { postReplace } from "../../core/context-index/replace.ts";
+import { highestReceiptHandle, postReplace } from "../../core/context-index/replace.ts";
 import { ContextIndex } from "../../core/context-index/store.ts";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { experimentalEnabled } from "../../core/settings/settings-nycode.ts";
@@ -18,10 +18,20 @@ export function registerContextIndex(nycode: ExtensionAPI): void {
 	const index = new ContextIndex();
 	let journal = new SessionJournal();
 
-	nycode.on("session_start", () => {
+	nycode.on("session_start", (_event, ctx) => {
 		on = experimentalEnabled(nycode.getSettings(), process.env, "contextIndex");
 		index.close();
 		journal = new SessionJournal();
+		if (on) {
+			// A resumed, forked or reloaded session keeps its receipts but not the index: number above them (all branches).
+			let floor = 0;
+			for (const entry of ctx.sessionManager.getEntries()) {
+				if (entry.type !== "message" || entry.message.role !== "toolResult") continue;
+				for (const part of entry.message.content)
+					if (part.type === "text") floor = Math.max(floor, highestReceiptHandle(part.text));
+			}
+			index.continueAfter(floor);
+		}
 		if (!on || registered) return;
 		registered = true;
 		nycode.registerTool({
@@ -35,6 +45,10 @@ export function registerContextIndex(nycode: ExtensionAPI): void {
 			}),
 			exposure: "deferred",
 			async execute(_id, params) {
+				if (params.handle && !index.has(params.handle)) {
+					const text = `Handle ${params.handle} is not indexed in this session: it never existed, or it came from before a resume, fork or reload (the index lives in memory and starts empty after them). Run the tool that produced it again to see that output.`;
+					return { content: [{ type: "text" as const, text }], details: {} };
+				}
 				const hits = index.search(params.query, { ...(params.handle ? { handle: params.handle } : {}), limit: 6 });
 				const text = hits.length
 					? hits.map((h) => `--- ${h.handle} (${h.source}) chunk ${h.chunk} ---\n${h.text}`).join("\n")

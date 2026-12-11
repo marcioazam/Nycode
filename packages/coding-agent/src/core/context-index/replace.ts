@@ -28,6 +28,13 @@ export interface ToolOutput {
 /** The receipt line `postReplace` appends; a result that already ends with one must not be indexed again. */
 const RECEIPT_LINE_RE = /\[context index: \d+ bytes of [^\n]* output indexed as ctx-\d+;[^\n]*\]$/;
 
+/** The highest K among the `indexed as ctx-K;` receipts in `text`, 0 when there is none (a bare ctx-K is not a receipt; K has at most 9 digits so a hostile output cannot push the counter past 2^53). */
+export function highestReceiptHandle(text: string): number {
+	let max = 0;
+	for (const match of text.matchAll(/indexed as ctx-(\d{1,9});/g)) max = Math.max(max, Number(match[1]));
+	return max;
+}
+
 function head(text: string, maxBytes: number): string {
 	const buf = Buffer.from(text, "utf8");
 	if (buf.length <= maxBytes) return text;

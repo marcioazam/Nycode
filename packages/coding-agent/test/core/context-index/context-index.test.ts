@@ -3,7 +3,7 @@
 // a <=2 KiB journal of requests, edited files and open errors comes back once.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SessionJournal, STATE_MAX_BYTES } from "../../../src/core/context-index/journal.ts";
-import { postReplace, REPLACE_TRIGGER_BYTES } from "../../../src/core/context-index/replace.ts";
+import { highestReceiptHandle, postReplace, REPLACE_TRIGGER_BYTES } from "../../../src/core/context-index/replace.ts";
 import { CHUNK_BYTES, ContextIndex, chunkText } from "../../../src/core/context-index/store.ts";
 import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import { registerContextIndex } from "../../../src/extensions/compaction-controls/context-index.ts";
@@ -41,6 +41,40 @@ describe("store", () => {
 		index.close();
 		expect(index.size).toBe(0);
 		expect(index.search("FAILED")).toEqual([]);
+	});
+
+	it("numbers handles apart from counting them: continueAfter only raises the floor, has() knows its own handles", () => {
+		const index = new ContextIndex();
+		index.continueAfter(5);
+		expect(index.add("bash", "one")).toBe("ctx-6");
+		index.continueAfter(2);
+		expect(index.add("bash", "two")).toBe("ctx-7");
+		expect(index.size).toBe(2);
+		expect(index.has("ctx-6")).toBe(true);
+		expect(index.has("ctx-7")).toBe(true);
+		expect(index.has("ctx-5")).toBe(false);
+		expect(index.has("ctx-1")).toBe(false);
+		expect(index.has("")).toBe(false);
+		index.close();
+		expect(index.has("ctx-6")).toBe(false);
+		expect(index.add("bash", "again")).toBe("ctx-1");
+	});
+});
+
+describe("highestReceiptHandle", () => {
+	const receipt = (n: number | string) =>
+		`[context index: 9 bytes of bash output indexed as ctx-${n}; context_search({"query": "...", "handle": "ctx-${n}"}) finds the rest]`;
+
+	it("is 0 without a receipt, the highest K with several, and ignores a bare handle", () => {
+		expect(highestReceiptHandle("plain output")).toBe(0);
+		expect(highestReceiptHandle("see ctx-9 for details")).toBe(0);
+		expect(highestReceiptHandle(`${receipt(2)}\n${receipt(11)}\n${receipt(3)}`)).toBe(11);
+	});
+
+	it("bounds K to 9 digits: a 20-digit receipt is ignored, a 9-digit one counts", () => {
+		expect(highestReceiptHandle(`${receipt(4)}\n${receipt("9".repeat(20))}`)).toBe(4);
+		expect(highestReceiptHandle(receipt("9".repeat(20)))).toBe(0);
+		expect(highestReceiptHandle(`${receipt(4)}\n${receipt(999999999)}`)).toBe(999999999);
 	});
 });
 
@@ -146,7 +180,16 @@ describe("journal", () => {
 describe("extension wiring", () => {
 	afterEach(() => vi.unstubAllEnvs());
 
-	function setup(flag: string | undefined) {
+	const receiptText = (n: number) =>
+		`${"tail line\n".repeat(3)}[context index: 20000 bytes of bash output indexed as ctx-${n}; context_search({"query": "...", "handle": "ctx-${n}"}) finds the rest]`;
+	const toolResultEntry = (text: string) => ({
+		type: "message",
+		message: { role: "toolResult", content: [{ type: "text", text }] },
+	});
+	const STALE =
+		"Handle ctx-2 is not indexed in this session: it never existed, or it came from before a resume, fork or reload (the index lives in memory and starts empty after them). Run the tool that produced it again to see that output.";
+
+	function setup(flag: string | undefined, entries: unknown[] = [], getEntries = () => entries) {
 		if (flag !== undefined) vi.stubEnv("NYCODE_EXP_CONTEXT_INDEX", flag);
 		const handlers = new Map<string, (event: unknown, ctx?: unknown) => unknown>();
 		const tools = new Map<
@@ -158,7 +201,7 @@ describe("extension wiring", () => {
 			registerTool: (tool: { name: string; execute: never }) => tools.set(tool.name, tool),
 			getSettings: () => ({}),
 		} as unknown as ExtensionAPI);
-		handlers.get("session_start")?.({});
+		handlers.get("session_start")?.({}, { sessionManager: { getEntries } });
 		const result = (event: Record<string, unknown>) =>
 			handlers.get("tool_result")?.({ input: {}, isError: false, toolName: "bash", ...event }) as
 				| { content: { text: string }[] }
@@ -172,6 +215,50 @@ describe("extension wiring", () => {
 		expect(result({ content: [{ type: "text", text: "z".repeat(20_000) }] })).toBeUndefined();
 		handlers.get("session_compact")?.({});
 		expect(handlers.get("before_agent_start")?.({})).toBeUndefined();
+	});
+
+	it("flag off: never reads the session entries", () => {
+		const getEntries = vi.fn(() => [toolResultEntry(receiptText(4))]);
+		const { tools, result } = setup(undefined, [], getEntries);
+		expect(getEntries).not.toHaveBeenCalled();
+		expect(tools.size).toBe(0);
+		expect(result({ content: [{ type: "text", text: "z".repeat(20_000) }] })).toBeUndefined();
+	});
+
+	it("continues numbering above the receipts already in the session (resume, fork, reload)", () => {
+		const entries = [
+			{ type: "message", message: { role: "user", content: [{ type: "text", text: receiptText(9) }] } },
+			{ type: "message", message: { role: "assistant", content: [{ type: "text", text: receiptText(9) }] } },
+			{
+				type: "message",
+				message: { role: "toolResult", content: [{ type: "image", data: "AAAA", mimeType: "image/png" }] },
+			},
+			{ type: "compaction", summary: receiptText(9), firstKeptEntryId: "e1", tokensBefore: 1000 },
+			toolResultEntry(receiptText(1)),
+			toolResultEntry(receiptText(2)),
+		];
+		const { result } = setup("1", entries);
+		const replaced = result({ content: [{ type: "text", text: log(2000, "FAILED test_parseConfigFile") }] });
+		expect(replaced?.content[0]?.text).toContain("indexed as ctx-3;");
+	});
+
+	it("answers a handle from before the resume explicitly and never searches other outputs for it", async () => {
+		const { tools, result } = setup("1", [toolResultEntry(receiptText(1)), toolResultEntry(receiptText(2))]);
+		result({ content: [{ type: "text", text: log(2000, "first output alpha_marker") }] });
+		const second = result({ content: [{ type: "text", text: log(2000, "second output omega_marker") }] });
+		expect(second?.content[0]?.text).toContain("indexed as ctx-4;");
+		const search = tools.get("context_search");
+		const stale = await search?.execute("id", { query: "omega_marker", handle: "ctx-2" });
+		expect(stale?.content[0]?.text).toBe(STALE);
+		expect(stale?.content[0]?.text).not.toContain("omega_marker line");
+		const fresh = await search?.execute("id", { query: "omega_marker", handle: "ctx-4" });
+		expect(fresh?.content[0]?.text).toContain("second output omega_marker");
+	});
+
+	it("starts at ctx-1 when the session has no receipts", () => {
+		const { result } = setup("1", [{ type: "message", message: { role: "user", content: "hi" } }]);
+		const replaced = result({ content: [{ type: "text", text: log(2000, "x") }] });
+		expect(replaced?.content[0]?.text).toContain("indexed as ctx-1;");
 	});
 
 	it("replaces large output, searches it, and restores the journal once after a compaction", async () => {

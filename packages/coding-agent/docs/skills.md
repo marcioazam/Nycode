@@ -77,7 +77,7 @@ The Agent Skills specification defines these fields:
 | `license` | License name or bundled license file |
 | `compatibility` | Environment requirements |
 | `metadata` | Additional key-value metadata |
-| `allowed-tools` | Experimental pre-approved tool list (parsed but ignored by Nycode) |
+| `allowed-tools` | Tool scope for one turn: when the skill runs through the `skill` tool, or through `/skill:<name>` from `~/.nycode/agent/skills`, the managed or a trusted project's `.claude/skills`, or the bundled skills, the active tools narrow to the listed ones that are active (a listed tool that is not active is not enabled; if none is active nothing changes; an empty list disables all), and bash, web_fetch, subagent, skill and file-path rules filter each call, until the agent settles or plan mode ends. A `context: fork` skill passes the list to its forked subagent instead. Other `/skill:<name>` invocations (a project `.nycode/skills` or `.agents/skills` skill) and a SKILL.md opened with `read` get no scope |
 | `disable-model-invocation` | Hide the skill from automatic model selection |
 
 Names use lowercase letters, numbers, and hyphens, with no leading, trailing, or consecutive hyphens. They can contain at most 64 characters; descriptions can contain at most 1024.
