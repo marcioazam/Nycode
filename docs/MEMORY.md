@@ -553,3 +553,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-12-11 settings: um setter do `SettingsManager` que valida (por exemplo `setEditorPaddingX`, 0 a 3) não protege
   o valor escrito à mão no `settings.json`; o getter precisa da mesma regra. O `getEditorPaddingX` passou a limitar.
   Evidência: `settings-display.test.ts` (BUG-Y) e `settings-fx.e2e.test.ts` (J5-5).
+- 2026-12-11 code-blocks: a extensão substitui o `renderToken` do Markdown e desenha código e diagramas por conta
+  própria, então as opções de `markdown.*` que o renderizador do core lê não chegam a ela sozinhas: o
+  `markdown.mermaid: "off"` era ignorado e hoje é lido no `session_start`; o `markdown.codeBlockIndent` segue sem
+  efeito com a extensão, por desenho (o bloco tem padding próprio). Evidência: `code-blocks/mermaid.test.ts`
+  (BUG-Z) e `settings-fx.e2e.test.ts` (J5-7).

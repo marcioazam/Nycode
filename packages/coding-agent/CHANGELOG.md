@@ -111,6 +111,7 @@
 - `terminal.reducedMotion: true` replaces the animated working spinner with a still dot, like `NYCODE_REDUCED_MOTION=1`, and a saved `/movimento normal` does not lift it; before, the setting was never read for the spinner. `NYCODE_REDUCED_MOTION=0` still wins
 - `terminal.clearOnShrink` (and `NYCODE_CLEAR_ON_SHRINK=1`) clears the empty rows in regular mode with the default extensions; the sticky prompt registered an overlay there too, and any overlay turns that clear off and pads every frame to the terminal height. The sticky prompt now mounts only in fullscreen, the one mode where it draws
 - `editorPaddingX` written in `settings.json` is limited to 0-3 whole cells when read, as the setter and the documented range already were; a value such as 9 padded the core editor by 9 cells
+- `markdown.mermaid: "off"` keeps a closed mermaid flowchart as highlighted source with the default `code-blocks` extension, which drew the diagram regardless of the setting. In that extension `final` and `streaming` behave alike: a diagram is drawn only once its fence closes
 
 ### Removed
 
