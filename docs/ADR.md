@@ -999,9 +999,9 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   2026-12-09 e main da rodada 1 de 2026-12-11), e essas execuções não dizem nada sobre o uso dela. Nas suítes
   internas, que rodam no host com a camada do dono, ela é oferecida em toda execução: nas 202 guardadas (Nycode 2.1.0,
   2026-12-08, e integração, 2026-12-09, 101 cada) teve 0 chamadas, contra 739 de `bash`, 20 de `read`, 15 de `edit`,
-  12 de `write` e 5 de `codemode`. A lacuna já estava em
-  `docs/research/2026-12-02-gaps-claude-code-pi-vanilla.md` (G4). O 1º pedido do Nycode main tem mediana de 3.852
-  tokens contra 2.613 do Pi 1.8.0 no TB 2.1.
+  12 de `write` e 5 de `codemode`. A lacuna já estava na pesquisa de lacunas de 2026-12-02 (`docs/research/`, G4). O
+  1º pedido do Nycode main tem mediana de 3.852 tokens no TB 2.1, 1,47× o da referência mais enxuta do bench
+  (`docs/bench/goal-2026-12-11.md`).
 - Opções: (a) manter; (b) tirar `skill` só da sessão headless de topo, como `subagent`, `memory` e `lsp_*` (item 7);
   (c) encurtar a descrição, que muda o texto da ferramenta também com interface.
 - Decisão: (b). `skill` entra em `UNUSED_HEADLESS` (`headless-lean/index.ts`). Subagentes (depth 1 ou mais), o modo
