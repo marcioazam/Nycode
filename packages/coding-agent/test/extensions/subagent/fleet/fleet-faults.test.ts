@@ -2,6 +2,7 @@
 // Caminhos de falha da frota (subagent/fleet/*): erros de disco, watcher, listener e kill que os outros arquivos não alcançam
 import assert from "node:assert/strict";
 import childProcessDefault, { spawn, spawnSync } from "node:child_process";
+import { EventEmitter } from "node:events";
 import fsDefault, {
 	chmodSync,
 	existsSync,
@@ -180,13 +181,14 @@ test("onChange: erro no watcher o fecha e o próximo poll cria outro, e as mudan
 	const dir = mainFleet();
 	const watchers: FSWatcher[] = [];
 	const closed = new Set<FSWatcher>();
-	const restore = patchWatch((orig, args) => {
-		const w = orig(...args);
-		const close = w.close.bind(w);
-		w.close = () => {
-			closed.add(w);
-			close();
-		};
+	// A fake watcher: a real one needs a free inotify watch, and a host with none left threw ENOSPC here.
+	const restore = patchWatch(() => {
+		const w: FSWatcher = Object.assign(new EventEmitter(), {
+			close: () => {
+				closed.add(w);
+			},
+			unref: () => w,
+		}) as unknown as FSWatcher;
 		watchers.push(w);
 		return w;
 	});
