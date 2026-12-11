@@ -418,3 +418,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `extensions/codemode/execute.ts`. O runner de workflows não passava: todo `workflow` no CLI construído falhava com
   `Cannot find module '…/chunks/worker.js'`, e os testes de unidade, que rodam do fonte, não viam. Evidência:
   `test/e2e/agentic/delegation.e2e.test.ts` (E1-8, vermelho antes do fix).
+- 2026-12-11 skills: `--no-skills` (`-ns`) e `--bare` valem para o carregador de recursos, mas não para as skills que
+  a `claude-skills` entrega por `resources_discover` nem para a expansão e a ferramenta dela; essas só param com
+  `NYCODE_SUBAGENT_NO_SKILLS=1`, a chave do subagente roteado (`extensions/subagent/routing/apply.ts`). O
+  `applyStartupFlags` (`src/cli/startup/startup-flags.ts`) liga a chave com as duas flags, e os processos filhos a
+  herdam. Evidência: `test/e2e/cli/flags-resources.e2e.test.ts` (`-ns disables…`, vermelho antes do fix) e
+  `test/cli/args/session-and-resource-flags.test.ts`.

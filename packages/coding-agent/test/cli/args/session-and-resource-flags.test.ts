@@ -2,6 +2,7 @@
 
 import { describe, expect, test } from "vitest";
 import { normalizeSessionName, parseArgs } from "../../../src/cli/args/args.ts";
+import { applyStartupFlags } from "../../../src/cli/startup/startup-flags.ts";
 
 describe("parseArgs", () => {
 	describe("--version flag", () => {
@@ -346,6 +347,31 @@ describe("parseArgs", () => {
 		test("parses --no-skills flag", () => {
 			const result = parseArgs(["--no-skills"]);
 			expect(result.noSkills).toBe(true);
+		});
+
+		// claude-skills reads skills from disk, outside the resource loader, and stops only on this env.
+		test("applyStartupFlags silences claude-skills under --no-skills and --bare, not without them", () => {
+			const saved = { skills: process.env.NYCODE_SUBAGENT_NO_SKILLS, bare: process.env.NYCODE_BARE };
+			const restore = (key: string, value: string | undefined) => {
+				if (value === undefined) delete process.env[key];
+				else process.env[key] = value;
+			};
+			try {
+				for (const [argv, expected] of [
+					[[], undefined],
+					[["--no-skills"], "1"],
+					[["-ns"], "1"],
+					[["--bare"], "1"],
+				] as const) {
+					delete process.env.NYCODE_SUBAGENT_NO_SKILLS;
+					delete process.env.NYCODE_BARE;
+					applyStartupFlags(parseArgs([...argv]), "interactive", process.cwd());
+					expect(process.env.NYCODE_SUBAGENT_NO_SKILLS, argv.join(" ")).toBe(expected);
+				}
+			} finally {
+				restore("NYCODE_SUBAGENT_NO_SKILLS", saved.skills);
+				restore("NYCODE_BARE", saved.bare);
+			}
 		});
 	});
 

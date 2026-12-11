@@ -90,6 +90,7 @@
 - RPC `get_last_assistant_text` answers `{"text": null}` when the session has no assistant text, as `docs/rpc-commands.md` and the wire type say; before, `data` was an empty object
 - `compaction.mode: "algorithmic"` builds the summary with no model call again: with the cache-reuse summary on (the default), it still sent a summary request. A recoverable provider error (429, 5xx, timeout) on the cache-reuse summary now falls back to the algorithmic summary when `compaction.algorithmicFallback` is on (the default), as on the textual summary; before, the compaction failed and the context kept growing
 - The `workflow` tool runs scripts in the bundled CLI (`dist/bundle`); before, every run failed with `Cannot find module '…/chunks/worker.js'`, because the workflow sandbox did not resolve the codemode VM and worker the way the `codemode` tool does
+- `--no-skills` (`-ns`) and `--bare` also turn off the skills the built-in `claude-skills` extension adds (such as the agent directory's skills) and its `/skill:` expansion; before, those skills still loaded and expanded
 
 ### Removed
 
