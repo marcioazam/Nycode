@@ -449,3 +449,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   registra `/checkup`. Nome de comando de extensão embutida precisa ser único entre as embutidas. Evidência:
   `test/e2e/integrations/misc.e2e.test.ts` (dois testes, vermelhos antes do fix) e
   `test/extensions/claude-compat/clear.test.ts`.
+- 2026-12-11 extensões: depois de um `ctx.abort()` o run não drena a fila: `handlePostAgentRun`
+  (`src/core/agent-session/run/run-lifecycle.ts`) devolve false com `agentRunAbortRequested`. Um
+  `sendMessage(..., { triggerTurn: true })` feito no `agent_end` cai como steer (a sessão ainda está em run) e espera
+  o próximo prompt. Quem aborta e quer um turno novo envia no `agent_settled`, que adia o envio para depois do settle
+  (`deferredSettledActions`) e abre um run novo. Era o caso do stream-edit guard (`src/extensions/tool-guards/`).
+  Evidência: `test/e2e/integrations/guards.e2e.test.ts` (dois testes, vermelhos antes do fix) e
+  `test/extensions/tool-guards/tool-guards.test.ts`.

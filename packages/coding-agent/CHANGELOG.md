@@ -95,6 +95,7 @@
 - RPC `set_steering_mode` and `set_follow_up_mode` refuse a mode other than `"all"` or `"one-at-a-time"` (`success: false`) and keep the current mode; before, any text was accepted and saved to the global settings
 - With `NYCODE_EDIT_MODE=hashline`, the `N#TAG` tags that `read` shows match the file lines again and `edit_lines` accepts them; since `read` numbers its lines, each tag hashed the numbered line and every `edit_lines` call failed with `Line N changed`
 - A bare `/doctor` runs the diagnostics check; before, the `claude-compat` and `diagnostics` extensions both registered `doctor`, the two became `/doctor:1` and `/doctor:2`, and a bare `/doctor` was sent to the model as a prompt. The `claude-compat` check stays available as `/checkup`
+- With `NYCODE_STREAM_EDIT_GUARD=1`, an edit the guard stops while it streams now restarts the turn with the reason; before, the guard's own abort kept the run from continuing, so the reason waited in the queue until the next prompt
 
 ### Removed
 
