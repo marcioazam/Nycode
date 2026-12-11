@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { getKeybindingValueValidator, KeybindingsManager } from "../../../src/core/keybindings/keybindings.ts";
 import { getModelsConfigValidator, ModelConfig } from "../../../src/core/models/model-config.ts";
 import { getThemeSchemaValidator, validateThemeJson } from "../../../src/modes/interactive/theme/theme-schema.ts";
@@ -9,6 +9,8 @@ import { getThemeSchemaValidator, validateThemeJson } from "../../../src/modes/i
 const tempDirs: string[] = [];
 
 afterEach(() => {
+	vi.doUnmock("typebox/compile");
+	vi.resetModules();
 	for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
@@ -60,5 +62,38 @@ describe("validators compiled on first use", () => {
 		const bindings = KeybindingsManager.create(dir).getUserBindings();
 		expect(bindings["app.interrupt"]).toBe("ctrl+g");
 		expect(bindings["app.tools.expand"]).toBeUndefined();
+	});
+
+	it("compiles nothing at import and exactly once per validator on first use", async () => {
+		vi.resetModules();
+		let compiles = 0;
+		vi.doMock("typebox/compile", async (importOriginal) => {
+			const actual = await importOriginal<typeof import("typebox/compile")>();
+			return {
+				...actual,
+				Compile: ((...args: Parameters<typeof actual.Compile>) => {
+					compiles++;
+					return actual.Compile(...args);
+				}) as typeof actual.Compile,
+			};
+		});
+		const models = await import("../../../src/core/models/model-config.ts");
+		const theme = await import("../../../src/modes/interactive/theme/theme-schema.ts");
+		const keybindings = await import("../../../src/core/keybindings/keybindings.ts");
+		await import("../../../src/extensions/claude-compat/keybindings.ts");
+		expect(compiles).toBe(0);
+
+		for (const getValidator of [
+			models.getModelsConfigValidator,
+			theme.getThemeSchemaValidator,
+			keybindings.getKeybindingValueValidator,
+		]) {
+			const before = compiles;
+			const first = getValidator();
+			expect(compiles).toBe(before + 1);
+			expect(getValidator()).toBe(first);
+			expect(compiles).toBe(before + 1);
+		}
+		expect(compiles).toBe(3);
 	});
 });

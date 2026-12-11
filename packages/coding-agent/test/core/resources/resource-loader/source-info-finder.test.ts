@@ -1,11 +1,53 @@
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { PathMetadata } from "../../../../src/core/resources/package-manager/types.ts";
 import {
 	createSourceInfoFinder,
 	findSourceInfoForPath,
+	getDefaultSourceInfoForPath,
 } from "../../../../src/core/resources/resource-loader/source-resolution.ts";
-import type { SourceInfo } from "../../../../src/core/resources/source-info.ts";
+import { createSourceInfo, isSyntheticPath, type SourceInfo } from "../../../../src/core/resources/source-info.ts";
+import { isPathWithin } from "../../../../src/fs/paths.ts";
+
+/** `findSourceInfoForPath` as it was at 85dcb369b: a linear scan of both maps that recomputes every comparison key. */
+function referenceFindSourceInfoForPath(
+	state: { cwd: string; agentDir: string },
+	resourcePath: string,
+	extraSourceInfos?: Map<string, SourceInfo>,
+	metadataByPath?: Map<string, PathMetadata>,
+): SourceInfo | undefined {
+	if (!resourcePath) {
+		return undefined;
+	}
+
+	if (isSyntheticPath(resourcePath)) {
+		return getDefaultSourceInfoForPath(state.cwd, state.agentDir, resourcePath);
+	}
+
+	const normalizedResourcePath = resolve(resourcePath);
+	if (extraSourceInfos) {
+		for (const [sourcePath, sourceInfo] of extraSourceInfos.entries()) {
+			if (isPathWithin(sourcePath, normalizedResourcePath)) {
+				return { ...sourceInfo, path: resourcePath };
+			}
+		}
+	}
+
+	if (metadataByPath) {
+		const exact = metadataByPath.get(normalizedResourcePath) ?? metadataByPath.get(resourcePath);
+		if (exact) {
+			return createSourceInfo(resourcePath, exact);
+		}
+
+		for (const [sourcePath, metadata] of metadataByPath.entries()) {
+			if (isPathWithin(sourcePath, normalizedResourcePath)) {
+				return createSourceInfo(resourcePath, metadata);
+			}
+		}
+	}
+
+	return undefined;
+}
 
 const state = { cwd: "/work/project", agentDir: "/home/me/.nycode/agent" };
 const info = (name: string): SourceInfo => ({
@@ -49,7 +91,7 @@ describe("createSourceInfoFinder", () => {
 		"",
 	];
 
-	it("returns what findSourceInfoForPath returns for every path, with and without the maps", () => {
+	it("returns what the 85dcb369b findSourceInfoForPath returns for every path, with and without the maps", () => {
 		for (const [extraMap, metaMap] of [
 			[extra, metadata],
 			[extra, undefined],
@@ -59,8 +101,9 @@ describe("createSourceInfoFinder", () => {
 			const find = createSourceInfoFinder(state, extraMap, metaMap);
 			for (const path of paths) {
 				expect(find(path), `${path} extra=${!!extraMap} meta=${!!metaMap}`).toEqual(
-					findSourceInfoForPath(state, path, extraMap, metaMap),
+					referenceFindSourceInfoForPath(state, path, extraMap, metaMap),
 				);
+				expect(findSourceInfoForPath(state, path, extraMap, metaMap)).toEqual(find(path));
 			}
 		}
 	});

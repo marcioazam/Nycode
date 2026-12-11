@@ -10,7 +10,9 @@ import type { File as ZipFile } from "unzipper";
 import { atomicWriteFileSync } from "../../../../fs/atomic-write.ts";
 import { loadConfig, type RuntimeUpdateMode } from "../../config.ts";
 import { type AntigravityLaunch, resolveAntigravityAcpLaunch } from "../process/antigravity.ts";
+import { loadAntigravityAcpConnection } from "../process/connection.lazy.ts";
 import { fileBackedAcpEnvironment, providerAcpDirectory } from "../process/credential-storage.ts";
+import { loadUnzipper } from "../process/unzipper.lazy.ts";
 import type { AntigravityAcpConnection } from "../protocol/connection.ts";
 import { AntigravityAcpError } from "../protocol/errors.ts";
 import {
@@ -353,7 +355,7 @@ async function extractRuntimeArchive(
 	release: ResolvedRuntimeRelease,
 ): Promise<void> {
 	// Lazy on purpose: unzipper (with bluebird) cost ~12 ms of every startup and only a runtime install extracts an archive.
-	const { Open } = await import("unzipper");
+	const { Open } = await loadUnzipper();
 	const archive = await Open.file(archivePath);
 	validateRuntimeArchiveEntries(archive.files, release);
 	const expected = new Map<string, number>([
@@ -422,7 +424,7 @@ async function validateRuntime(directory: string, release: ResolvedRuntimeReleas
 	const env = fileBackedAcpEnvironment(home);
 	delete env.GEMINI_API_KEY;
 	// Lazy on purpose: connection.ts pulls the ACP SDK and zod (~25 ms measured), needed only to validate an install.
-	const { AntigravityAcpConnection: Connection } = await import("../protocol/connection.ts");
+	const { AntigravityAcpConnection: Connection } = await loadAntigravityAcpConnection();
 	let connection: AntigravityAcpConnection | undefined;
 	try {
 		connection = new Connection({
