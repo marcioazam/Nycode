@@ -1244,8 +1244,9 @@ na descrição do PR.
   o pegou 10 vezes em 264; com a espera corrigida, passou 52 de 52 sob a mesma carga (seção "Testes corrigidos").
   As três rodadas acima são as do head com os dois fixes e a espera corrigida. Nenhum teste tem retry.
 - **Revisão:** seis passadas do `code-reviewer` (a branch inteira e cinco deltas, o último sobre o BUG-AH e a
-  espera do resize), sem achado bloqueante; cada achado foi corrigido ou mantido com o motivo (seção "Revisão de código"). A
-  varredura de test gaming da branch deu 12 alertas (9 TRAVESSURA e 3 REVIEW), todos justificados na mesma seção.
+  espera do resize), sem achado bloqueante; cada achado foi corrigido ou mantido com o motivo (seção "Revisão de
+  código"). A varredura de test gaming da branch deu 12 alertas (9 TRAVESSURA e 3 REVIEW), todos justificados na
+  mesma seção.
 - **Vermelhos provocados:** 32 (23 falhas injetadas no bundle e 9 fixes desta branch revertidos nele), todos
   vermelhos contra a falha e verdes no bundle real (seção "Vermelhos provocados").
 - **Bugs:** 39 de produto achados pela suíte (U4a, T67, B1 a B3 e BUG-A a BUG-AH), mais duas regressões de fixes
