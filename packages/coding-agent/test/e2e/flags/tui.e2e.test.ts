@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { runCli } from "../support/cli.ts";
 import { reply } from "../support/fake-llm.ts";
-import { idle, ready, squash, useRig } from "../tui/helpers.ts";
+import { idle, ready, squash, submit, useRig } from "../tui/helpers.ts";
 
 const BUILTIN_DARK = join(import.meta.dirname, "../../../src/modes/interactive/theme/dark.json");
 /** `#ff0099` as a truecolor foreground SGR parameter list. */
@@ -150,5 +150,39 @@ describe("--tui-mode", () => {
 		// The flag beats the saved setting.
 		const flagged = await rig.start({ args: ["--tui-mode", "fullscreen"], rows: 12 });
 		expect(flagged.alternateScreen()).toBe(true);
+	});
+});
+
+describe("/tui-set (claude-compat): the screen mode, live or at the next start", () => {
+	const rig = useRig();
+	const saved = (): unknown =>
+		(JSON.parse(readFileSync(join(rig.box.agentDir, "settings.json"), "utf8")) as { tuiMode?: unknown }).tuiMode;
+
+	test("X2 /tui-set fullscreen switches a regular session to the alternate screen live and saves the mode", async () => {
+		const tui = await rig.start({ args: ["--tui-mode", "regular"], rows: 20 });
+		expect(tui.alternateScreen()).toBe(false);
+		await submit(tui, "/tui-set fullscreen");
+		await tui.waitFor(
+			"the live switch",
+			(s) => squash(s).includes("Modo de tela fullscreen aplicado agora.") && tui.alternateScreen(),
+		);
+		expect(saved()).toBe("fullscreen");
+	});
+
+	// The command's contract: "aplica ao vivo; senão no próximo início". Leaving fullscreen takes the second branch today: the
+	// sticky prompt keeps a non-capturing overlay open there, and switchTuiMode refuses while any overlay is open
+	// (spec 0013, observation). A change that lets the switch happen live makes this test fail on purpose.
+	test("X2 in fullscreen /tui-set regular is saved for the next start and the screen stays as it is", async () => {
+		const tui = await rig.start({ rows: 20 });
+		expect(tui.alternateScreen()).toBe(true);
+		await submit(tui, "/tui-set regular");
+		const screen = await tui.waitFor("the outcome", (s) => squash(s).includes("o modo não foi trocado agora"));
+		expect(squash(screen)).toContain('tuiMode = "regular" (gravado em settings.json)');
+		expect(squash(screen)).toContain("o core recusou a troca");
+		expect(tui.alternateScreen()).toBe(true);
+		expect(saved()).toBe("regular");
+		tui.close();
+		const next = await rig.start({ rows: 20 });
+		expect(next.alternateScreen()).toBe(false); // the saved mode applies at the next start
 	});
 });

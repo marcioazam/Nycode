@@ -35,7 +35,7 @@ test("F2-16 /config-set lists the settable keys, refuses an unknown key or a bad
 	});
 });
 
-test("F2-16 /scroll-speed N and /tui-set write their key; /theme-set refuses an unknown theme", async ({ box }) => {
+test("F2-16 /scroll-speed N writes its key; /theme-set refuses an unknown theme", async ({ box }) => {
 	await withRpc(box, async (rpc) => {
 		expect((await command(rpc, "/scroll-speed 3"))[0]).toBe(
 			"fullscreenWheelScrollLines = 3 (gravado em settings.json)",
