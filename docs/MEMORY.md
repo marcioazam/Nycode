@@ -524,6 +524,13 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `respawnBgSession` (`core/background-sessions/client.ts`) lançava assim e deixava o meta num pid morto; agora
   passa as duas variáveis (mais `--name` e `NYCODE_BG_WORKTREE`) e espera o processo antigo sair, porque o novo
   toma o lock da sessão e o caminho do socket. Evidência: `test/e2e/cli/background.e2e.test.ts` (I1-7, BUG-T).
+- 2026-12-11 prompt: o `experimental.instructionDiff` monta a nota de diff (`prompt-loadout.ts`
+  `preparePromptAndToolLoadout`), mas ela não chega ao fio no CLI. Com as extensões padrão, subagent, delegation,
+  headless-lean e context-file-imports devolvem `systemPrompt` no `before_agent_start` a cada turno, e a projeção do
+  prompt forçado (`installAgentForcedPromptProjection`) junta toda mensagem system num head só. Com `--no-extensions`,
+  depois de `/reload` o pedido ainda leva uma única system com o arquivo novo inteiro (causa não isolada). O teste de
+  unidade só vê a nota porque reaplica a loadout sem extensão que force o prompt. Evidência:
+  `test/e2e/settings/experimental-2.e2e.test.ts` (J2-18, BUG-U, bloqueado).
 - 2026-12-11 paleta de comandos: todo comando que uma extensão embutida registra precisa de uma linha (grupo e
   descrição pt-BR) em `extensions/command-palette/catalog.ts`; `test/extensions/command-palette/catalog.test.ts` lê
   os `registerCommand` do código e falha com "sem entrada no catálogo". O fix do BUG-F registrou `/checkup` sem a
