@@ -989,3 +989,22 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   `META_KEYS`, que faria o próprio gate recusar uma base de outra versão, mas deixaria a base atual, sem a chave,
   `NOT_COMPARABLE` até uma rodada de base nova. Registro: `harness/research/harness-dev-sota-2026-12-10.md`.
   Rollback: reverter o PR.
+
+## ADR-0052: a sessão headless de topo deixa de ativar a ferramenta `skill` (2026-12-11, aceita)
+
+- Contexto: o piso do headless (spec 0002, item 6) tira a seção `<skills>` do prompt na sessão `-p` de topo, mas a
+  descrição da ferramenta `skill` repete a lista ("Available commands") e pesa 1.527 caracteres, ~380 tokens em todo
+  pedido (captura do 1º pedido no servidor falso, main `85dcb369b`). Nas 404 sessões `-p` de topo guardadas (TB 2.1:
+  141 do build de integração de 2026-12-09 e 162 do Nycode 2.1.0; suítes internas do 2.1.0, 2026-12-08: 101 com
+  artefatos) a ferramenta teve 0 chamadas; `bash` teve 2.406, `read` 253, `codemode` 5. A lacuna já estava em
+  `docs/research/2026-12-02-gaps-claude-code-pi-vanilla.md` (G4). O 1º pedido do Nycode main tem mediana de 3.852
+  tokens contra 2.613 do Pi 1.8.0 no TB 2.1.
+- Opções: (a) manter; (b) tirar `skill` só da sessão headless de topo, como `subagent`, `memory` e `lsp_*` (item 7);
+  (c) encurtar a descrição, que muda o texto da ferramenta também com interface.
+- Decisão: (b). `skill` entra em `UNUSED_HEADLESS` (`headless-lean/index.ts`). Subagentes (depth 1 ou mais), o modo
+  interativo e `harness.headless.tools: "all"` (`NYCODE_HEADLESS_TOOLS=all`) mantêm a ferramenta. Decidida pelo
+  orquestrador por delegação do dono na meta de 2026-12-11 (`docs/bench/goal-2026-12-11.md`, decisão G3), porque
+  remove uma funcionalidade do `-p`.
+- Consequências: no `-p` de topo, o modelo não invoca skill pela ferramenta; com `<skills>` no prompt (piso desligado)
+  ele ainda lê o `SKILL.md` com `read`. Prova exigida antes do merge: 1º pedido no servidor falso antes e depois
+  (medida determinística) e `bench-pr` sem perda de acerto. Reverter: tirar `skill` da regex.

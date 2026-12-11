@@ -172,6 +172,11 @@ test("dropUnused tira as ferramentas sem uso em execução sem interface (0 de 2
 	assert.deepEqual(dropUnused(keep), keep);
 });
 
+test("dropUnused drops skill from the top-level headless session (0 calls in 404 stored -p sessions)", () => {
+	assert.deepEqual(dropUnused(["read", "skill", "bash"]), ["read", "bash"]);
+	assert.deepEqual(dropUnused(["skills", "skill_x"]), ["skills", "skill_x"]);
+});
+
 test("isTopLevelHeadless: sem UI e depth ausente ou 0", () => {
 	assert.equal(isTopLevelHeadless(false, undefined), true);
 	assert.equal(isTopLevelHeadless(false, "0"), true);
