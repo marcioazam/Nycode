@@ -17,6 +17,13 @@ const cpuMs = (run: () => void): number => {
 	return (used.user + used.system) / 1000;
 };
 
+// Best of three runs: one run still carries JIT and GC noise, enough to hide a 10x ratio under an 8x bound.
+const bestCpuMs = (source: string): number => {
+	let best = Number.POSITIVE_INFINITY;
+	for (let run = 0; run < 3; run++) best = Math.min(best, cpuMs(() => parseMarkdown(source)));
+	return best;
+};
+
 describe("emphasis parsing cost", () => {
 	// Unclosed openers used to rescan the rest of the source each: 20k characters took over a second.
 	it("parses unclosed emphasis openers in near-linear time", () => {
@@ -33,9 +40,20 @@ describe("emphasis parsing cost", () => {
 	});
 
 	it("keeps parsing time linear when the input doubles", () => {
-		const time = (repeat: number) => cpuMs(() => parseMarkdown("**a* ".repeat(repeat)));
+		const time = (repeat: number) => bestCpuMs("**a* ".repeat(repeat));
 		time(500);
 		// Floor at 5 ms: a sub-5 ms baseline is timer noise and makes the ratio flaky on loaded machines.
+		const small = Math.max(time(4000), 5);
+		const large = time(16000);
+		assert.ok(large < small * 8, `4x input took ${large.toFixed(0)} ms against ${small.toFixed(0)} ms of CPU`);
+	});
+
+	// The emphasis window scan and the inline math `start` hook both once read the rest of the source at every text
+	// position, so a long line with brackets but no emphasis or math was quadratic: 4x input took 8.7x (Node 24) to 14x
+	// (Node 22) the time.
+	it("keeps parsing time linear on a long line without emphasis or math", () => {
+		const time = (repeat: number) => bestCpuMs("[x] ".repeat(repeat));
+		time(500);
 		const small = Math.max(time(4000), 5);
 		const large = time(16000);
 		assert.ok(large < small * 8, `4x input took ${large.toFixed(0)} ms against ${small.toFixed(0)} ms of CPU`);

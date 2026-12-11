@@ -74,6 +74,9 @@ markdownParser.use({
 		? {
 				tokenizer: {
 					emStrong(this: Tokenizer, src: string, maskedSrc: string, prevChar?: string) {
+						// Only `*` or `_` opens emphasis. Elsewhere the window scan, which reads ahead to the next delimiter runs,
+						// would run at every position of a long line with few delimiters and make it quadratic.
+						if (src[0] !== "*" && src[0] !== "_") return cjkEmStrong.call(this, src, maskedSrc, prevChar);
 						const length = emphasisWindowLength(src, maskedSrc);
 						if (length >= src.length) return cjkEmStrong.call(this, src, maskedSrc, prevChar);
 						// Clip both strings at the same end so the offset of `src` inside `maskedSrc` stays the same.
