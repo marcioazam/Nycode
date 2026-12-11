@@ -69,6 +69,41 @@ ao início do primeiro pedido ao modelo. Medido nas transcrições (`boot-split.
 - Mover o cabeçalho para depois do preparo encolheria o número sem acelerar nada: não entra. Só conta corte real do
   trabalho entre o cabeçalho e o primeiro pedido (runtime, handlers de `session_start`, conexão MCP, carga de skills).
 
+## Partida a frio do bundle Node (o que o bench roda)
+
+- No TB 2.1 o `boot` usa o início do agente no Harbor (`agent_execution.started_at`) como começo. Na rodada 1 o
+  Nycode fica em 3,1 s, contra 2,5 s do Pi e 2,8 s do CC (mediana).
+- O bench roda `node dist/bundle/cli.js` em container novo a cada tarefa. O lançador liga o cache de compilação do
+  Node (`enableCompileCache`), mas a instalação só aquece o que `--version` e `--help` carregam. O `-p` compila
+  quase tudo a frio, como no uso em CI.
+- JS aberto por um `-p "say ok"` (`goal11-tools/js-loaded.sh`, `strace` de `openat`):
+
+  | Build | Arquivos JS | Bytes |
+  |---|---|---|
+  | main `85dcb369b` | 40 | 10,8 MB |
+  | PR B (`nycode-footprint` `4c074fdc6`, cortes F1 a F3) | 51 | 9,3 MB |
+  | Pi 1.8.0 | 1.662 (mais 94 JSON) | 8,3 MB de JS, 9,5 MB no total |
+
+- Do exec até a saída de um `-p` contra o stub (`compile-cache-probe.py`). Cache frio = diretório
+  `NODE_COMPILE_CACHE` novo a cada execução. Rodadas intercaladas, carga 66 a 76 (rodada 2 e gate no ar):
+
+  | Build | Frio | Quente | Pi 1.8.0 |
+  |---|---|---|---|
+  | main `85dcb369b` (n=6) | 2,28 s | 1,63 s | 1,82 s |
+  | PR B (n=8) | 1,88 s | 1,41 s | 1,85 s |
+
+- Leitura: a frio, o main perde ~0,45 s para o Pi, e isso bate com o `boot` do TB. Com o conteúdo do PR B, o frio
+  empata com o Pi e o quente fica 24% à frente. A medida é ruidosa; a confirmação fica para a rodada de bench
+  depois do merge e para a medida final pré-registrada.
+- Teste negativo: carregar sob demanda os modos interativo, ACP e RPC no `main.ts` não tira nada do caminho do
+  `-p`, que ficou em 9,3 MB. As extensões já importam o mesmo código de interface. Experimento local revertido, sem
+  commit.
+- Composição do que o `-p` carrega (metafile do esbuild, `bundle-composition.py`), maiores grupos em KB:
+  `ai/providers` 1.048, `undici` 983, `modes/interactive` 507, `@anthropic-ai/sdk` 435, `typebox` 352, extensão
+  `subagent` 277, `core/permissions` 215. Código só de interface somado: ~1,25 MB (transcript-rendering,
+  highlight.js, lovely-mermaid, code-blocks, marked, tui). Um corte maior pede carga sob demanda por extensão; não
+  entra agora.
+
 ## Leitura
 
 - O prefixo maior que o do Pi vem de quatro blocos: ponytail (2.884), `codemode` mais `<mcp_servers>` (2.113, só pela
