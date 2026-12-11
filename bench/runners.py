@@ -378,15 +378,20 @@ def parse_harbor_job(
 
 
 def harbor_tmpdir(env: Mapping[str, str] | None = None) -> str:
-    """Harbor's TMPDIR: `$BENCH_STATE/harbor-tmp` on disk, absolute, 0700, from `env` (default
-    os.environ). Harbor keeps each trial's compose files there until `docker compose down`;
-    on 2026-12-11 a host cleaner of the /tmp tmpfs deleted them mid-trial, so `compose down`
-    failed and the containers kept running. Only Harbor gets it: the bench keeps its own
-    TMPDIR. TEMP/TMP stay as they are: Python and Go read TMPDIR first on Unix."""
+    """Harbor's TMPDIR: `$BENCH_STATE/harbor-tmp` on disk, absolute, 0700, with BENCH_STATE from
+    `env`, else the process environment, else ~/.local/state/bench. Harbor keeps each trial's
+    compose files there until `docker compose down`; on 2026-12-11 a host cleaner of the /tmp
+    tmpfs deleted them mid-trial, so `compose down` failed and the containers kept running.
+    Only Harbor gets it: the bench keeps its own TMPDIR. TEMP/TMP stay as they are: Python and
+    Go read TMPDIR first on Unix."""
     src = os.environ if env is None else env
     # shortcut: a Harbor killed by SIGKILL leaves its temp entries here (a tmpfs or a reboot
     # cleared them before); add an age-based sweep if harbor-tmp grows.
-    state = src.get("BENCH_STATE") or Path.home() / ".local/state/bench"
+    state = (
+        src.get("BENCH_STATE")
+        or os.environ.get("BENCH_STATE")
+        or Path.home() / ".local/state/bench"
+    )
     d = (Path(state) / "harbor-tmp").resolve()
     d.mkdir(mode=0o700, parents=True, exist_ok=True)
     d.chmod(0o700)

@@ -70,3 +70,15 @@ def test_run_harbor_gives_harbor_a_disk_tmpdir(tmp_path: Path, monkeypatch: MP) 
     assert rn.harbor_tmpdir({"BENCH_STATE": "rel"}) == str(
         tmp_path.resolve() / "rel/harbor-tmp"
     )
+
+
+def test_harbor_tmpdir_falls_back_to_the_process_bench_state(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    # An env without BENCH_STATE (tests hand build_harbor_env explicit dicts) takes the
+    # process's BENCH_STATE before the home default, so it never writes the host's state.
+    monkeypatch.setenv("BENCH_STATE", str(tmp_path / "proc"))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    got = rn.harbor_tmpdir({"PATH": "/usr/bin"})
+    assert got == str((tmp_path / "proc" / "harbor-tmp").resolve())
+    assert not (tmp_path / "home").exists()
