@@ -241,7 +241,7 @@ const cases: Case[] = [
 	{
 		name: "mcp-invalid-regex",
 		schema: { type: "object", properties: { s: { type: "string", pattern: "[" } } },
-		args: [{ s: "y" }],
+		args: [{ s: "y" }, {}],
 	},
 	{
 		name: "mcp-type-integer-float-0",
@@ -527,7 +527,10 @@ const expected: Record<string, string> = {
 	'mcp-draft4-exclusive-bool {"n":1}': 'ok {"n":1}',
 	'mcp-id-draft4 {"a":"x"}': 'ok {"a":"x"}',
 	'mcp-bad-pattern {"s":"y"}': 'ok {"s":"y"}',
-	'mcp-invalid-regex {"s":"y"}': "THROW Invalid regular expression: /[/: Unterminated character class",
+	// Schema audit N6 (2026-12-11): in the reject mode validation.ts uses, an invalid `pattern` rejects only the string at
+	// its place; the tool stays usable without that property. Before, compile() threw and every call of the tool failed.
+	'mcp-invalid-regex {"s":"y"}': "REJECT - s: expected to match [",
+	"mcp-invalid-regex {}": "ok {}",
 	'mcp-type-integer-float-0 {"n":1}': 'ok {"n":1}',
 	'mcp-type-integer-float-0 {"n":1.5}': 'ok {"n":1}',
 	'mcp-format-unknown {"s":"xx"}': 'ok {"s":"xx"}',

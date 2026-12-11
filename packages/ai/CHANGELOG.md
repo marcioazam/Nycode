@@ -23,6 +23,8 @@
 
 ### Changed
 
+- Tool argument validation: an MCP tool whose schema has a `pattern` (or a `patternProperties` key) that is not a valid regular expression now rejects only a value at that place and stays usable without it; before, every call of the tool failed with `Invalid regular expression` (through `@nycode/schema`, `unresolvedRefs: "reject"`)
+
 - The `packages/ai` vitest config gives test workers a throwaway `HOME` and strips the session's `NYCODE_*` variables and provider credentials (`*_API_KEY`, `*_TOKEN`, `AWS_*`, `GOOGLE_APPLICATION_CREDENTIALS`). `NYCODE_TEST_LIVE=1` keeps the real `HOME` and credentials for live tests
 
 ### Fixed
