@@ -660,10 +660,10 @@ Fechamento dos itens abertos, na branch `fix/soteiros-close-tui-2026-12-11` (bas
 (a) já corrigido ou aceito, (b) defeito aberto com alvo estável, (c) pede decisão do dono ou rodada de bench, (d) nota
 sem alvo estável, (e) não avaliado. Perguntas das linhas (c): QN abaixo da tabela.
 
-Contagem (53 linhas da tabela): (a) 7; (b) corrigido 8; (b) aberto 2 (L6-07 e `marked`, cada um em PR de dependência separado: mexem em
-`package.json` e lockfile); (c) decidido 16, sendo 4 sim (Q2, Q5, Q9, Q10, corrigidos) e 12 não (Q1, Q3, Q4, Q6, Q7, Q8 em 5 linhas, Q11, Q12);
-(d) 17; (e) 3 (duas misturadas com (b) e (d)). Nenhuma linha (c) segue sem decisão e nenhuma (b) com alvo estável segue aberta
-fora dos dois PRs de dependência. Em 2026-12-11 o dono delegou ao orquestrador todas as decisões (c) ("Nada bloqueado por minha decisão, você decide o que é melhor").
+Contagem (55 linhas da tabela: 53 do registro mais 2 achados da revisão de 2026-12-11): (a) 7; (b) corrigido 10 (8 do registro e os 2 achados da revisão); (b) aberto 0;
+(c) 0 sem decisão; (c) decidido 18, sendo 4 sim (Q2, Q5, Q9, Q10, corrigidos) e 14 não (Q1, Q3, Q4, Q6, Q7, Q8 em 5 linhas, Q11, Q12 e as duas
+dependências: L6-07, `@xterm/headless` 6, major, e `marked` 18.4.1, que vem pelo Dependabot);
+(d) 17; (e) 3 (duas misturadas com (b) e (d)); 7 + 10 + 18 + 17 + 3 = 55. Nenhuma linha (c) segue sem decisão e nenhuma (b) segue aberta. Em 2026-12-11 o dono delegou ao orquestrador todas as decisões (c) ("Nada bloqueado por minha decisão, você decide o que é melhor").
 
 | Item (linha) | Classe | Evidência | Teste que prova |
 |:-|:-|:-|:-|
@@ -677,8 +677,8 @@ fora dos dois PRs de dependência. Em 2026-12-11 o dono delegou ao orquestrador 
 | L5-03, sem limite de tempo (l.127-129) | (a) | `.github/workflows/ci.yml` linhas 24, 81 e 136 têm `timeout-minutes` | n/a |
 | L2a-02, `stripAnsi` quadrático (l.130-132) | (a) | `coding-agent/src/text/ansi.ts:88-97` separa no último ST; sonda no HEAD: 80 mil `ESC ] a` em 1 ms | n/a |
 | L2a-04, C1 e DEL na saída de ferramenta (l.133-134) | (c) decidido | (c) decidido: sim, corrigido no lane do coding-agent (passada 1): `sanitizeBinaryOutput` remove C1 e DEL | lane do coding-agent |
-| L6-07, `@xterm/headless` 5.5.0 para 6.0.0 (l.135-137) | (b) aberto (PR de dependência separado) | muda lockfile e `package.json`; `npm audit` no HEAD: 0 vulnerabilidades, sem urgência | n/a |
-| `marked` 18.3.0 para 18.4.1 (l.136) | (b) aberto (PR de dependência separado) | cooldown até 2026-12-15; bump conjunto com coding-agent e p2 | n/a |
+| L6-07, `@xterm/headless` 5.5.0 para 6.0.0 (l.135-137) | (c) decidido | muda lockfile e `package.json`; `npm audit` no HEAD: 0 vulnerabilidades, sem urgência. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não nesta meta. Versão major, com risco de quebra que esta meta não mede; fica para um PR de dependência próprio. Fonte: docs/bench/goal-2026-12-11.md, Decisões delegadas, Dependências. | n/a |
+| `marked` 18.3.0 para 18.4.1 (l.136) | (c) decidido | cooldown até 2026-12-15; bump conjunto com coding-agent e p2. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): vem pelo Dependabot, com o cooldown de 7 dias do repositório (política de cadeia de suprimentos). Fonte: docs/bench/goal-2026-12-11.md, Decisões delegadas, Dependências. | n/a |
 | L6-03, Node 26 no CI (l.138-140) | (c) decidido | `ci.yml` linhas 37, 100 e 149 só usam Node 22; a matriz custa minutos de CI. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. Sem matriz de Node no CI (mesma razão: minutos de CI). | n/a |
 | L6-06, sem `exports` (l.141-143) | (b) corrigido | `packages/tui/package.json`: `exports` com `.` (`types`, `import`, `default`) e `./package.json`; os consumidores só importam `@nycode/tui` (`rg` em `packages scripts bench`; `@nycode/tui/layout-node` e `/viewport` são texto de `Symbol.for` e comentário); `tsc` do tui e dos testes limpo | `test/package/package-manifest.test.ts` (3 casos; vermelho: 3 de 3 falharam) |
 | L6-08, sem LICENSE no pacote (l.144) | (b) corrigido | `packages/tui/LICENSE` igual à raiz, listado em `files`; `npm pack --dry-run` mostra `LICENSE` | `test/package/package-manifest.test.ts`, caso "ships the repository license text" |

@@ -305,7 +305,7 @@ Tudo rodou no worktree, sobre commits, na sessão principal: o plano previa o `g
 
 ## Fechamento 2026-12-11
 
-Fechamento dos itens abertos desta auditoria, em `fix/soteiros-close-mcp-2026-12-11` (base `85dcb369b`, depois do merge do PR #582). Classes: (a) já corrigido ou aceito no HEAD; (b) defeito aberto com alvo estável; (c) decisão do dono ou A/B de bench; (d) nota, sem alvo estável; (e) não avaliado no registro. Nesta passada: 2 itens (b) corrigidos com teste vermelho antes e verde depois (S3 (2) e S3 (3)) e 1 item (c) decidido sim e corrigido (S1); os dois PRs de dependência ficam fora por regra da lane. Limites da lane: nada que o modelo vê, nenhuma dependência e nenhuma mudança visual no terminal.
+Fechamento dos itens abertos desta auditoria, em `fix/soteiros-close-mcp-2026-12-11` (base `85dcb369b`, depois do merge do PR #582). Classes: (a) já corrigido ou aceito no HEAD; (b) defeito aberto com alvo estável; (c) decisão do dono ou A/B de bench; (d) nota, sem alvo estável; (e) não avaliado no registro. Nesta passada: 2 itens (b) corrigidos com teste vermelho antes e verde depois (S3 (2) e S3 (3)) e 1 item (c) decidido sim e corrigido (S1); os dois itens de dependência (N1, N2a) ficam fora por regra da lane e estão decididos (não, majors). Limites da lane: nada que o modelo vê, nenhuma dependência e nenhuma mudança visual no terminal.
 
 | Item (id e linha) | Classe | Evidência e prova |
 |:-|:-:|:-|
@@ -314,8 +314,8 @@ Fechamento dos itens abertos desta auditoria, em `fix/soteiros-close-mcp-2026-12
 | A1, `maxTotalTimeoutMs` com padrão de 1 h (l.257) | (a) | mergeado sem veto; `src/client.ts:583` (`options.maxTotalTimeoutMs ?? Math.max(DEFAULT_MAX_TOTAL_TIMEOUT_MS, timeoutMs)`) |
 | A2, PKCE sem `code_challenge_methods_supported` (l.258) | (a) | mergeado sem veto; `src/oauth/flow.ts:204-206` (`startAuthorization`, a recusa só vale quando a lista existe sem S256) e `test/oauth/pkce.test.ts` |
 | A3, profundidade 128 em `tools/list` (l.260) | (a) | mergeado sem veto; `src/server-result-validation.ts:23` (`MAX_TOOL_DEPTH = 128`) e `:70-72` |
-| N1, `cross-spawn` 8.0.0 (l.89) | (b) | `npm view cross-spawn version` dá 8.0.0 em 2026-12-11; `packages/mcp/package.json:60` fixa 7.1.2. Alvo: o pacote compartilhado com o coding-agent (`child-process.ts:14`). PR de dependência separado, fora desta lane (regra: nada de `package.json`, lockfile ou install-lock) |
-| N2a, vitest 5.1.2 (l.90) | (b) | `npm view vitest version` dá 5.1.2; `packages/mcp/package.json:65` e o `@vitest/coverage-v8` da raiz fixam 4.1.12. PR de dependência separado, fora desta lane |
+| N1, `cross-spawn` 8.0.0 (l.89) | (c) decidido | `npm view cross-spawn version` dá 8.0.0 em 2026-12-11; `packages/mcp/package.json:60` fixa 7.1.2. Alvo: o pacote compartilhado com o coding-agent (`child-process.ts:14`). Fora desta lane (regra: nada de `package.json`, lockfile ou install-lock). Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não nesta meta. Versão major, com risco de quebra que esta meta não mede; fica para um PR de dependência próprio. Fonte: docs/bench/goal-2026-12-11.md, Decisões delegadas, Dependências. |
+| N2a, vitest 5.1.2 (l.90) | (c) decidido | `npm view vitest version` dá 5.1.2; `packages/mcp/package.json:65` e o `@vitest/coverage-v8` da raiz fixam 4.1.12. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não nesta meta. Versão major, com risco de quebra que esta meta não mede; fica para um PR de dependência próprio. Fonte: docs/bench/goal-2026-12-11.md, Decisões delegadas, Dependências. |
 | N2b, CI só no Node 22 (l.90) | (c) decidido | `.github/workflows/ci.yml:37`, `:100`, `:149` (`node-version: 22`); `engines` `>=22.19.0`. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. O CI tem restrição de cobrança; uma perna extra de matriz custa minutos pagos sem defeito observado. Pergunta Q5 |
 | N3, ADR-0033 manda `initialize` primeiro (l.91) | (c) decidido | `src/client/handshake.ts:49-67` (`initialize`, e `server/discover` só depois da recusa); `docs/ADR.md` ADR-0033. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. Nenhuma sonda `server/discover` antes do `initialize` por ora; a ADR-0033 vale. Pergunta Q2 |
 | N4, o stdio herda o ambiente inteiro (l.92) | (c) decidido | `src/transports/stdio.ts:117` (`inheritEnv === false ? … : { ...process.env, ...env }`); o filtro do consumidor é opt-in, `coding-agent/src/core/exec/child-env.ts:24`. Mudar o padrão mexe em valor padrão de configuração, que esta lane não toca. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. Sem filtro padrão do ambiente do filho stdio; `NYCODE_MCP_ENV_FILTER=1` segue opt-in porque muitos servidores leem tokens do ambiente. Pergunta Q3 |
@@ -345,7 +345,7 @@ Fechamento dos itens abertos desta auditoria, em `fix/soteiros-close-mcp-2026-12
 
 A linha RV1 (achado da revisão de 2026-12-11) fica fora desta contagem.
 
-30 itens: (a) 9, (b) 4 (2 corrigidos nesta passada, 2 PRs de dependência fora da lane), (c) decidido 6 (sim, corrigido: S1; não: N2b, N3, N4, N5b, N7), (d) 11. Os 3 itens (e) do registro (E1 a E3) foram avaliados e entram em (d), (a) e (a). Aberto (próximo lote): nenhum item (b) de código; só os PRs de dependência N1 e N2a.
+30 itens: (a) 9, (b) 2 (os 2 corrigidos nesta passada, nenhum aberto), (c) 0 sem decisão, (c) decidido 8 (sim 1, corrigido: S1; não 7: N2b, N3, N4, N5b, N7 e os dois de dependência, N1 `cross-spawn` 8 e N2a vitest 5, ambos majors), (d) 11 (9 + 2 + 8 + 11 = 30). Os 3 itens (e) do registro (E1 a E3) foram avaliados e entram em (d), (a) e (a). Aberto (próximo lote): nenhum.
 
 ### Perguntas ao dono (classe c)
 

@@ -492,7 +492,7 @@ as âncoras de código são do HEAD acima.
 | N13 `rejectsWithSameValue` à mão (l.102) | (d) | `testing/conformance.ts:34`; `assert.rejects` não compara identidade sem uma função de validação, então a troca não é equivalente óbvia |
 | N14 comentários sobre o Chord (l.103) | (a) | `rg -i chord packages/telemetry/src`: vazio; o #556 os corrigiu |
 | N15 `parseCursor` lança `Error` genérico (l.104) | (d) | `memory.ts:154-167`; `findTraces` não documenta um tipo de erro, preferência de design |
-| N16 currency: vitest 4.1.12 e Biome 2.3.15 (l.105) | (b) aberto | `npm view`: vitest 5.1.2 (major) e Biome 2.6.10; atualização é PR de dependência separado, fora deste lote |
+| N16 currency: vitest 4.1.12 e Biome 2.3.15 (l.105) | (c) decidido | `npm view`: vitest 5.1.2 (major) e Biome 2.6.10; fora deste lote. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não nesta meta. Versão major, com risco de quebra que esta meta não mede; fica para um PR de dependência próprio. Fonte: docs/bench/goal-2026-12-11.md, Decisões delegadas, Dependências. |
 | Scorecard, Desempenho "não avaliado" (l.117) | (e) para (d) | N8 medido acima; N9 sem medição, sem alvo |
 | Scorecard, Entrega e supply chain "não avaliado" (l.120) | (e) | CI, SLSA e proveniência são do repo e o registro os deixou fora do escopo de um pacote; não avaliável aqui por falta de dado do pacote (sem workflow próprio) |
 | RV1 · revisão 2026-12-11, `otlp.ts:256` chamava `process.emitWarning` sem guarda | (b) achado da revisão de 2026-12-11, corrigido | o README diz que o pacote roda em Node.js, Bun, navegadores e workers, onde `process` pode não existir (`ReferenceError`), e o parser nunca pode lançar. Agora a chamada é `globalThis.process?.emitWarning?.(…)` e um `Set` de módulo guarda os valores já avisados: o mesmo valor inválido avisa uma vez por processo, um valor diferente avisa de novo. Antes: 3 vermelhos (2 `TypeError` sem `process` ou sem `emitWarning`, 1 aviso repetido) | `test/render/otlp.test.ts` (mesmo valor duas vezes: 1 aviso; outro valor: 2; sem `process`; sem `emitWarning`) |
@@ -501,11 +501,11 @@ as âncoras de código são do HEAD acima.
   (`packages/coding-agent/src/extensions/diagnostics/observability/otlp-export.ts:130`) escreve `{ code: 1 }` (Ok) em
   todo span sem erro, enquanto a spec do Trace API pede Unset ("SHOULD leave the status code as Unset unless there is an
   error"). Fica para quem for dono do pacote coding-agent.
-- Aberto (próximo lote): N16 (PR de dependência separado); as perguntas C1 e C2 estão decididas.
+- Aberto (próximo lote): nenhum; N16 está decidido (não, majors) e as perguntas C1 e C2 também.
 
 ### Fechamento: contagem por classe
 
-27 linhas: (a) 8, (b) 2 (N5 corrigido; N16 aberto, PR de dependência), (c) decidido 2 (sim, corrigido: F-decode; não: N7), (d) 12, (e) para (d) 2 (N8 e Desempenho), (e) 1 (Entrega e supply chain, fora do escopo do pacote). Aberto (próximo lote): só o N16.
+27 linhas (sem a RV1, achado da revisão): (a) 8, (b) 1 (N5, corrigido; nenhum aberto), (c) 0 sem decisão, (c) decidido 3 (sim 1, corrigido: F-decode; não 2: N7 e N16, vitest 5 e Biome, majors), (d) 12, (e) para (d) 2 (N8 e Desempenho), (e) 1 (Entrega e supply chain, fora do escopo do pacote); 8 + 1 + 3 + 12 + 2 + 1 = 27. Aberto (próximo lote): nenhum.
 
 ### Perguntas ao dono (classe c)
 
