@@ -51,6 +51,21 @@ describe("Finding 11: Run log cap, event-driven waitFor, and adoptRunningProcess
 		expect(elapsed).toBeLessThan(80);
 	});
 
+	// BUG-AH: a run's process is detached and unref'd by design, so while the agent waits on it in -p nothing but the
+	// wait holds Node's event loop. process.getActiveResourcesInfo() lists only what keeps the loop alive (an unref'd
+	// timer is not in it); both counts are taken synchronously around the call, so no other timer can interleave.
+	it("holds the event loop while a wait is pending and releases it when the wait settles", async () => {
+		const reg = new RunRegistry();
+		const rec = reg.add({ name: "slow", command: "sleep 9", cwd: process.cwd() });
+		const holding = () => process.getActiveResourcesInfo().filter((kind) => kind === "Timeout").length;
+		const before = holding();
+		const waiter = reg.waitFor(rec.id, 60_000);
+		expect(holding()).toBe(before + 1);
+		reg.finish(rec, { exitCode: 0 });
+		expect((await waiter)?.state).toBe("done");
+		expect(holding()).toBe(before);
+	});
+
 	it("stops a running shell when its log exceeds NYCODE_RUN_MAX_LOG_BYTES", async () => {
 		const dir = makeTempDir("nycode-run-cap-");
 		process.env.NYCODE_RUNS_DIR = dir;
