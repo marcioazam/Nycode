@@ -9,10 +9,21 @@ the reference by at most the margin, with 80% certainty". The unshifted 90% inte
         [--refs ARM,ARM] [--faults-focus JSON --faults-ref ARM=JSON...] [--json OUT]
 
 The --tb, --internal and --quality values are arm directories: one arm per directory, named by its meta.json (an arm
-may appear in several directories, one per suite). Rounds are never mixed: a run (arm, suite, task, rep) found in two
-directories, or an arm that is neither the focus nor a named reference (--refs), is refused. Rate measures where lower
-is better also report event counts and the ratio of the rates; accuracy measures report a sensitivity P with infra as
-failure (never part of the verdict). Exit 0 when computed (a failed dimension is a result), 2 on bad arguments."""
+may appear in several directories, one per suite). Rounds are never mixed, and the check spans the three options
+together. Refused with exit 2: a directory (resolved path) given twice, in one option or two; a run (arm, suite, task,
+rep) found twice, in two directories of any options or twice inside one runs.jsonl; an arm that is neither the focus
+nor a named reference (--refs); a named reference, default names included, that matches no arm (part before "@") in any
+source.
+
+Coverage: the reference's tasks (after the measure's scope filter) are the universe of a measure. Tasks dropped for
+infra plus tasks the focus never ran (no row) above 5% of the universe make the measure "não medida" (`missing_focus`
+counts the latter); the missing-value cap of the measures without transcripts uses the same denominator. Tasks only
+the focus ran are ignored. Dimension 9 applies the same rule to the round Q cases (suite/task). Transcript measures
+report `pairable` (tasks run by both arms, not dropped for infra) beside the tasks with a transcript.
+
+Rate measures where lower is better also report event counts and the ratio of the rates; accuracy measures report a
+sensitivity P with infra as failure (never part of the verdict). Exit 0 when computed (a failed dimension is a result),
+2 on bad arguments."""
 
 import argparse
 import json
@@ -119,14 +130,23 @@ class Source:
     rows: dict[str, list[Row]]  # arm -> evidence rows
 
 
-def load(dirs: list[Path], records: bool = True) -> Source:
-    """Loads the arm directories; a directory given twice or a run found in two directories is an error (rounds are
-    not mixed, and no run counts twice)."""
+def check_dirs(dirs: list[Path]) -> None:
+    """A directory (resolved path) given twice, in one option or across options, would count every run twice."""
     if len({d.resolve() for d in dirs}) != len(dirs):
         raise ValueError(f"a directory is given twice: {[str(d) for d in dirs]}")
+
+
+def load(
+    dirs: list[Path],
+    records: bool = True,
+    seen: dict[tuple[str, str, str, int], Path] | None = None,
+) -> Source:
+    """Loads the arm directories. Rounds are not mixed and no run counts twice: a directory given twice or a run key
+    found twice (in two directories or inside one) is an error. Share `seen` across calls to check several options."""
+    check_dirs(dirs)
     recs: dict[str, list[Rec]] = defaultdict(list)
     rows: dict[str, list[Row]] = defaultdict(list)
-    seen: dict[tuple[str, str, str, int], Path] = {}
+    seen = {} if seen is None else seen
     for d in dirs:
         for row in evidence.collect([d]):
             key = (
@@ -135,10 +155,9 @@ def load(dirs: list[Path], records: bool = True) -> Source:
                 str(row["task_id"]).split("/")[-1],
                 int(row["rep"]),
             )
-            if seen.setdefault(key, d) != d:
-                raise ValueError(
-                    f"run {key} is in two directories: {seen[key]} and {d}"
-                )
+            if key in seen:
+                raise ValueError(f"run {key} found twice: in {seen[key]} and in {d}")
+            seen[key] = d
             rows[row["arm"]].append(row)
             if records:
                 rec = summary.record(row)
@@ -168,7 +187,7 @@ def _task_values(recs: list[Rec], m: Measure) -> dict[Task, float]:
 
 def _result(m: Measure, **kw: Any) -> Result:
     base: Result = {
-        "measure": m.name, "kind": m.kind, "source": m.source, "n": 0, "dropped_infra": 0, "dropped_other": 0,
+        "measure": m.name, "kind": m.kind, "source": m.source, "n": 0, "dropped_infra": 0, "dropped_other": 0, "missing_focus": 0, "pairable": 0, "transcript": m.transcript,
         "focus_mean": None, "ref_mean": None, "ci": None, "p": None, "sum_ratio": None,
         "focus_runs": None, "ref_runs": None, "focus_events": None, "ref_events": None, "rate_ratio": None,
         "sens_n": None, "sens_p": None, "sens_verdict": None, "verdict": NOT, "reason": None,
@@ -228,21 +247,34 @@ def _compare(focus: list[Rec], ref: list[Rec], m: Measure) -> Result:
             [r for r in ref if m.where(r["task"])],
         )
     bad = {r["task"] for r in [*focus, *ref] if r["excluded"]}
-    common = {r["task"] for r in focus} & {r["task"] for r in ref}
+    universe = {r["task"] for r in ref}  # the reference's tasks
+    common = {r["task"] for r in focus} & universe
     a, b = _task_values(focus, m), _task_values(ref, m)
     tasks = sorted((set(a) & set(b)) - bad)
     if m.kind == "ratio":
         tasks = [t for t in tasks if a[t] > 0 and b[t] > 0]
     infra, n = len(common & bad), len(tasks)
-    res = _result(m, n=n, dropped_infra=infra, dropped_other=len(common - bad) - n)
-    if common and infra / len(common) > MAX_INFRA:
+    missing, other = len(universe - common), len(common - bad) - n
+    res = _result(
+        m,
+        n=n,
+        dropped_infra=infra,
+        dropped_other=other,
+        missing_focus=missing,
+        pairable=len(common - bad),
+    )
+    if common and (infra + missing) / len(universe) > MAX_INFRA:
+        why = (
+            f"{infra} de {len(common)} tarefas comuns descartadas por infra (> {MAX_INFRA:.0%})"
+            if not missing
+            else f"{infra + missing} de {len(universe)} tarefas da referência fora "
+            f"(infra {infra}, sem execução no foco {missing}) (> {MAX_INFRA:.0%})"
+        )
+        return res | {"reason": why}
+    if not m.transcript and common and other / len(universe) > MAX_INFRA:
+        which = "da referência" if missing else "comuns"
         return res | {
-            "reason": f"{infra} de {len(common)} tarefas comuns descartadas por infra (> {MAX_INFRA:.0%})"
-        }
-    other = len(common - bad) - n
-    if not m.transcript and common and other / len(common) > MAX_INFRA:
-        return res | {
-            "reason": f"{other} de {len(common)} tarefas comuns sem valor (> {MAX_INFRA:.0%})"
+            "reason": f"{other} de {len(universe)} tarefas {which} sem valor (> {MAX_INFRA:.0%})"
         }
     if m.transcript and n < MIN_TRANSCRIBED:
         return res | {
@@ -320,13 +352,21 @@ def quality(focus: list[Row], ref: list[Row]) -> Result:
     if not focus or not ref:
         return _result(m, reason="sem rodada Q de um dos braços")
     out = stats_paired.paired_comparison(_runs(focus), _runs(ref))
-    base = _result(m, n=out["n"], dropped_infra=out["dropped_infra"])
+    universe = {r["task_id"] for r in _runs(ref)}
+    missing = len(universe - {r["task_id"] for r in _runs(focus)})
+    base = _result(
+        m, n=out["n"], dropped_infra=out["dropped_infra"], missing_focus=missing
+    )
     if not out["n"]:
         return base | {"reason": "sem tarefas pareadas"}
-    if out["infra_share"] > MAX_INFRA:
-        return base | {
-            "reason": f"{out['infra_share']:.1%} das tarefas comuns descartadas por infra (> {MAX_INFRA:.0%})"
-        }
+    if (out["dropped_infra"] + missing) / len(universe) > MAX_INFRA:
+        why = (
+            f"{out['infra_share']:.1%} das tarefas comuns descartadas por infra (> {MAX_INFRA:.0%})"
+            if not missing
+            else f"{out['dropped_infra'] + missing} de {len(universe)} casos da referência fora "
+            f"(infra {out['dropped_infra']}, sem execução no foco {missing}) (> {MAX_INFRA:.0%})"
+        )
+        return base | {"reason": why}
     acc = out["primary"]["pass_rate"]
     lo = acc["ci90"][0]
     return base | {
@@ -422,6 +462,11 @@ def render_pair(pair: Result) -> str:
             )
             if r["reason"]:
                 notes.append(f"- {label}, {r['measure']}: {r['reason']}")
+            if r["transcript"]:
+                notes.append(
+                    f"- {label}, {r['measure']}: {r['n']} tarefas com transcrição nos dois braços, "
+                    f"de {r['pairable']} pareáveis"
+                )
             if r["focus_runs"] is not None:
                 notes.append(f"- {label}, {r['measure']}: {_rate_note(r)}")
             if r["sens_verdict"] is not None:
@@ -488,8 +533,8 @@ def parser() -> argparse.ArgumentParser:
     )
     ap.add_argument(
         "--refs",
-        default=DEFAULT_REFS,
-        help="reference arm names, comma-separated, without @model (default %(default)s)",
+        help=f"reference arm names, comma-separated, without @model (default {DEFAULT_REFS}); every name, default "
+        "included, must match an arm",
     )
     ap.add_argument("--faults-focus", type=Path, help="faults JSON of the focus arm")
     ap.add_argument(
@@ -515,22 +560,34 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit as e:
         return int(e.code or 0)
     try:
+        check_dirs([*args.tb, *args.internal, *args.quality])
+        seen: dict[
+            tuple[str, str, str, int], Path
+        ] = {}  # shared: a run key is unique across the options
         tb, internal, q = (
-            load(args.tb),
-            load(args.internal),
-            load(args.quality, records=False),
+            load(args.tb, seen=seen),
+            load(args.internal, seen=seen),
+            load(args.quality, records=False, seen=seen),
         )
     except ValueError as e:
         print(f"rounds are mixed: {e}", file=sys.stderr)
         return 2
     arms = {a for s in (tb.recs, internal.recs, q.rows) for a in s}
-    named = {x.strip() for x in args.refs.split(",") if x.strip()}
+    named = {x.strip() for x in (args.refs or DEFAULT_REFS).split(",") if x.strip()}
     foci = sorted(a for a in arms if a.split("@")[0] == args.focus)
     refs = sorted(a for a in arms if a.split("@")[0] in named and a not in foci)
     extra = sorted(arms - set(foci) - set(refs))
     if extra:
         print(
             f"arms that are neither the focus nor a named reference (--refs): {extra}",
+            file=sys.stderr,
+        )
+        return 2
+    absent = sorted(n for n in named if n not in {a.split("@")[0] for a in arms})
+    if absent:
+        # the default names are checked too: a missing reference must never read as a result against both
+        print(
+            f"named references with no arm in the rounds: {absent} (name only the measured ones with --refs)",
             file=sys.stderr,
         )
         return 2

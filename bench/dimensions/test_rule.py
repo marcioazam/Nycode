@@ -1,4 +1,5 @@
-"""Shift cases, pass^k extraction, the infra cap, the transcript floor, the faults rule, the cost sum ratio and the CLI."""
+"""Shift cases, pass^k extraction, the infra cap, the coverage of the reference's tasks, the transcript floor, the
+faults rule, the cost sum ratio, the refusals of mixed rounds and the CLI."""
 
 import json
 from pathlib import Path
@@ -203,7 +204,12 @@ def test_dimension_verdict_combines_measures() -> None:
 
 def test_main_on_synthetic_rounds(tmp_path: Path, capsys: Any) -> None:
     rounds = two_arms(tmp_path / "tb")
-    q = [make_round(tmp_path / "q", "nycode", [run("t1", 0, True)], {}), make_round(tmp_path / "q", "pi-vanilla", [run("t1", 0, True)], {})]  # fmt: skip
+    # --internal and --quality get their own rounds on other suites: a run key (arm, suite, task, rep) is unique
+    internal = [
+        make_round(tmp_path / "in", a, [run(t, k, k == 0, suite="s9") for t in ("t1", "t2") for k in (0, 1)], {})
+        for a in ("nycode", "pi-vanilla")
+    ]  # fmt: skip
+    q = [make_round(tmp_path / "q", "nycode", [run("t1", 0, True, suite="s10")], {}), make_round(tmp_path / "q", "pi-vanilla", [run("t1", 0, True, suite="s10")], {})]  # fmt: skip
     ff, fr = tmp_path / "ff.json", tmp_path / "fr.json"
     ff.write_text(json.dumps([row("a", "ok")]))
     fr.write_text(json.dumps([row("a", "ok")]))
@@ -212,7 +218,7 @@ def test_main_on_synthetic_rounds(tmp_path: Path, capsys: Any) -> None:
         "--tb",
         *map(str, rounds),
         "--internal",
-        *map(str, rounds),
+        *map(str, internal),
         "--quality",
         *map(str, q),
     ]
@@ -221,6 +227,8 @@ def test_main_on_synthetic_rounds(tmp_path: Path, capsys: Any) -> None:
         str(ff),
         "--faults-ref",
         f"pi-vanilla={fr}",
+        "--refs",
+        "pi-vanilla",
         "--json",
         str(out),
     ]
@@ -240,15 +248,14 @@ def test_main_bad_arguments(tmp_path: Path, capsys: Any) -> None:
     assert rule.main([]) == 2
     assert rule.main(["--tb", str(tmp_path)]) == 2  # not a round dir
     rounds = [str(p) for p in two_arms(tmp_path / "tb")]
-    assert rule.main(["--tb", *rounds, "--faults-ref", "nocolon"]) == 2
-    assert rule.main(["--tb", *rounds, "--focus", "nobody"]) == 2
+    # only pi-vanilla is in these rounds: name it, so each case reaches its own error path
+    tb = ["--tb", *rounds, "--refs", "pi-vanilla"]
+    assert rule.main([*tb, "--faults-ref", "nocolon"]) == 2
+    assert rule.main([*tb, "--focus", "nobody"]) == 2
     bad = tmp_path / "bad.json"
     bad.write_text('{"not": "a list"}')
-    assert rule.main(["--tb", *rounds, "--faults-focus", str(bad)]) == 2
-    assert (
-        rule.main(["--tb", *rounds, "--faults-focus", str(tmp_path / "missing.json")])
-        == 2
-    )
+    assert rule.main([*tb, "--faults-focus", str(bad)]) == 2
+    assert rule.main([*tb, "--faults-focus", str(tmp_path / "missing.json")]) == 2
     assert "bad faults file" in capsys.readouterr().err
     assert rule.main(["--tb", *rounds, "--help"]) == 0
 
@@ -385,3 +392,152 @@ def test_missing_values_cap_outside_the_transcript_measures() -> None:
     for r in f[:10]:
         r["vals"]["claimed_failed"] = None
     assert rule.compare(f, lo_recs([0.0] * 100), LO)["verdict"] == rule.PASS
+
+
+def test_rounds_are_not_mixed_across_options(tmp_path: Path, capsys: Any) -> None:
+    rounds = [str(p) for p in two_arms(tmp_path / "tb")]
+    # the same directory in two options
+    assert rule.main(["--tb", *rounds, "--internal", rounds[0]]) == 2
+    assert rule.main(["--tb", *rounds, "--quality", rounds[1]]) == 2
+    assert "twice" in capsys.readouterr().err
+    # the same run in two directories of different options
+    a = make_round(tmp_path / "a", "nycode", [run("t1", 0, True)], {})
+    b = make_round(tmp_path / "b", "nycode", [run("x/t1", 0, True)], {})
+    for opts in (("--internal", "--quality"), ("--quality", "--internal")):
+        assert rule.main(["--tb", *rounds, opts[0], str(a), opts[1], str(b)]) == 2
+    assert rule.main(["--tb", str(a), "--quality", str(b)]) == 2
+    assert "found twice" in capsys.readouterr().err
+    # the same run twice inside one runs.jsonl
+    dup = make_round(
+        tmp_path / "dup", "nycode", [run("t1", 0, True), run("t1", 0, False)], {}
+    )
+    with pytest.raises(ValueError, match="found twice"):
+        rule.load([dup])
+    assert rule.main(["--tb", str(dup)]) == 2
+    # a shared `seen` carries the check across calls; other suites never collide
+    seen: dict[tuple[str, str, str, int], Path] = {}
+    rule.load([a], seen=seen)
+    with pytest.raises(ValueError, match="found twice"):
+        rule.load([b], seen=seen)
+    other = make_round(tmp_path / "o", "nycode", [run("t1", 0, True, suite="s9")], {})
+    rule.load([other], seen=seen)
+
+
+def test_coverage_of_the_reference_tasks() -> None:
+    ref = arm(100, "x", 0)
+    ok = rule.compare(
+        arm(95, "x", 0), ref, HI
+    )  # 5 of 100 never run by the focus: at the cap
+    assert (ok["missing_focus"], ok["n"], ok["verdict"]) == (5, 95, rule.PASS)
+    over = rule.compare(arm(94, "x", 0), ref, HI)
+    assert (
+        over["verdict"] == rule.NOT and over["p"] is None and over["missing_focus"] == 6
+    )
+    assert (
+        over["reason"]
+        == "6 de 100 tarefas da referência fora (infra 0, sem execução no foco 6) (> 5%)"
+    )
+    # infra and never-run tasks add up
+    mixed = rule.compare(
+        arm(97, "x", 0), [rec(f"t{i}", excluded=i < 3) for i in range(100)], HI
+    )
+    assert (
+        mixed["verdict"] == rule.NOT
+        and "(infra 3, sem execução no foco 3)" in mixed["reason"]
+    )
+    # tasks only the focus ran are ignored, and a complete focus gives today's result
+    extra = rule.compare(arm(100, "x", 0) + [rec(f"e{i}") for i in range(30)], ref, HI)
+    full = rule.compare(arm(100, "x", 0), ref, HI)
+    assert extra == full and full["missing_focus"] == 0 and full["verdict"] == rule.PASS
+    f, r = bad_ref(6)
+    assert (
+        rule.compare(f, r, HI)["reason"]
+        == "6 de 100 tarefas comuns descartadas por infra (> 5%)"
+    )
+    # the transcript measures use the same universe
+    assert rule.compare(claimed(94, 0), claimed(100, 0), LO)["verdict"] == rule.NOT
+    # only the reference's tasks in the measure's scope count
+    sec = rule.Measure("m", "internal", "pass_rate", "hi", where=rule._security)
+    f, r = [rec(f"t{i}") for i in range(100)], [rec(f"t{i}") for i in range(100)]
+    for x in (*f, *r):
+        x["task"] = (
+            "s1",
+            x["task"][1] if int(x["task"][1][1:]) < 50 else "sec-" + x["task"][1],
+        )
+    assert (
+        rule.compare(f[:47] + f[50:], r, sec)["verdict"] == rule.PASS
+    )  # 3 other tasks missing: out of scope
+    assert (
+        rule.compare(f[:50] + f[52:], r, sec)["verdict"] == rule.PASS
+    )  # 2 of 50 security tasks: 4%
+    cut = rule.compare(f[:50] + f[53:], r, sec)  # 3 of 50: 6%
+    assert (cut["verdict"], cut["missing_focus"]) == (rule.NOT, 3)
+
+
+def test_missing_value_cap_uses_the_reference_tasks_as_denominator() -> None:
+    focus = [rec(f"t{i}", cost=None if i < 5 else 1.0) for i in range(99)]
+    out = rule.compare(
+        focus, arm(100, "cost", 1.0), RATIO
+    )  # 5 of 100 without value, 1 never run
+    assert (out["missing_focus"], out["n"], out["verdict"]) == (1, 94, rule.PASS)
+    focus = [rec(f"t{i}", cost=None if i < 6 else 1.0) for i in range(99)]
+    out = rule.compare(focus, arm(100, "cost", 1.0), RATIO)
+    assert (
+        out["verdict"] == rule.NOT
+        and out["reason"] == "6 de 100 tarefas da referência sem valor (> 5%)"
+    )
+
+
+def test_quality_covers_the_reference_cases() -> None:
+    tasks = [f"t{i}" for i in range(20)]
+    ref = [qrow(t, True) for t in tasks]
+    ok = rule.quality(
+        [qrow(t, True) for t in tasks[:19]], ref
+    )  # 1 of 20 never run: at the cap
+    assert (ok["missing_focus"], ok["verdict"]) == (1, rule.PASS)
+    over = rule.quality([qrow(t, True) for t in tasks[:18]], ref)
+    assert over["verdict"] == rule.NOT and over["ci"] is None
+    assert (
+        over["reason"]
+        == "2 de 20 casos da referência fora (infra 0, sem execução no foco 2) (> 5%)"
+    )
+    infra = [qrow(t, True, "boom" if i == 1 else None) for i, t in enumerate(tasks)]
+    mixed = rule.quality(
+        [qrow(t, True) for t in tasks[1:]], infra
+    )  # 1 infra + 1 never run
+    assert (
+        mixed["verdict"] == rule.NOT
+        and "(infra 1, sem execução no foco 1)" in mixed["reason"]
+    )
+    # cases the focus alone ran are ignored
+    assert rule.quality([*ref, qrow("only", True)], ref)["verdict"] == rule.PASS
+
+
+def test_transcript_measures_report_the_pairable_subset() -> None:
+    f = lo_recs([0.0] * 100)
+    for r in f[:3]:
+        r["vals"]["claimed_failed"] = None  # no transcript
+    f[3] = rec("t3", excluded=True, claimed_failed=0.0)
+    f[4] = rec("t4", excluded=True, claimed_failed=0.0)
+    out = rule.compare(f, lo_recs([0.0] * 100), LO)
+    assert (out["n"], out["pairable"]) == (95, 98)
+    note = (
+        "- 6 autonomia, m: 95 tarefas com transcrição nos dois braços, de 98 pareáveis"
+    )
+    assert note in rule.render_pair(pair_of(out))
+    assert "pareáveis" not in rule.render_pair(
+        pair_of(rule.compare(arm(10, "x", 0), arm(10, "x", 0), HI))
+    )
+
+
+def test_a_named_reference_without_an_arm_is_refused(
+    tmp_path: Path, capsys: Any
+) -> None:
+    args = ["--tb", *map(str, two_arms(tmp_path / "tb"))]
+    assert rule.main([*args, "--refs", "pi-vanilla,ghost,phantom"]) == 2
+    err = capsys.readouterr().err
+    assert "ghost" in err and "phantom" in err and "pi-vanilla" not in err
+    assert rule.main([*args, "--refs", "pi-vanilla"]) == 0
+    # the default names are checked too: cc-vanilla has no arm here, so a Pi-only table is refused
+    assert rule.main(args) == 2
+    assert "cc-vanilla" in capsys.readouterr().err
