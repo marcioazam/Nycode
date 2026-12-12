@@ -48,10 +48,16 @@ cp -a "$pkg/package.json" "$pkg/README.md" "$pkg/CHANGELOG.md" "$pkg/docs" "$pkg
 # no skill tool and a fallback ponytail. git ls-files keeps untracked files out; the excludes mirror
 # resources/.npmignore (what npm leaves out of the package), and tar -p keeps the modes whatever the umask.
 excludes=()
+git -C "$pkg" rev-parse --is-inside-work-tree >/dev/null 2>&1 || {
+  echo "bundle: $pkg is not a git checkout; resources/ ships its git-tracked files only" >&2
+  exit 1
+}
 while IFS= read -r p || [ -n "$p" ]; do
   case $p in '' | '#'*) continue ;; esac
-  case ${p%/} in */*)
-    echo "bundle: resources/.npmignore pattern '$p' is not a plain name; teach bundle.sh to mirror it" >&2
+  # Mirrored: plain names and * or ? globs, with or without a trailing slash. A slash inside, a negation, an escape or
+  # a character class would need gitignore semantics that a pathspec does not give.
+  case ${p%/} in */* | '!'* | *\\* | *'['*)
+    echo "bundle: resources/.npmignore pattern '$p' is not a plain name or a simple glob; teach bundle.sh to mirror it" >&2
     exit 1
     ;;
   esac
