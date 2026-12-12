@@ -143,6 +143,18 @@ não mudam. Com a chave desligada, `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` ou `
 headless de topo mantém a política K8 (600/1800 s ou o padrão do usuário, comando morto no timeout, descrição antiga).
 Evidência: ROUND2_RESULT. Reverter: `NYCODE_BASH_TIMEOUT_BG=0` ou ADR-0053.
 
+## Item 11: sem o texto que os produtos de referência não enviam (2026-12-11, ADR-0054)
+
+Na sessão headless de topo (critério do item 6), no provedor `anthropic-messages`, com `harness.headless.parity` ligado
+(padrão; env `NYCODE_HEADLESS_PARITY`, `0` desliga), o pedido ao Anthropic sai sem as seções `<mcp_servers>`,
+`<ponytail>` e `<headless>` e sem as duas linhas de `<rules>` "Keep to the scope ..." e "When the task is ambiguous ...".
+O contrato de trabalho mantém o invólucro `<project_instructions path=...>` e o título `# Working contract (...)`; o
+corpo vira as duas últimas linhas de `instructions/headless.md` (segurança), lidas na hora. O arquivo de contexto do
+repositório fica. Um bloco em cache que fica vazio sai e o marcador passa ao bloco anterior. O item roda depois do
+piso (item 6), então o contrato do piso também termina reduzido. Sessões com UI, subagentes, filhos de fork snapshot e
+outros provedores não mudam; desligado, o prompt é o de antes. `safetyLines()` lê o `instructions/headless.md` embarcado ou do usuário; um `<agentDir>/CLAUDE.headless.md` do usuário cujo título não é `# Working contract (...)` não é reduzido e fica inteiro (lado seguro). Evidência: ROUND2_RESULT. Reverter:
+`NYCODE_HEADLESS_PARITY=0` ou ADR-0054.
+
 ## Limites conhecidos
 
 - O modo plano é detectado pelo `argv` (`--plan`, prompt `/plan ...`): um `/plan` enviado por stdin não é visto e
@@ -158,7 +170,7 @@ Evidência: ROUND2_RESULT. Reverter: `NYCODE_BASH_TIMEOUT_BG=0` ou ADR-0053.
 
 ## Testes
 
-- `packages/coding-agent/test/extensions/headless-lean/index.test.ts` (no harness Nycode: `node --experimental-strip-types --test extensions/headless-lean/index.test.ts`; o executor no Nycode é definido na conversão do teste, F7)
+- `packages/coding-agent/test/extensions/headless-lean/index.test.ts`, `index-items-8-9.test.ts` e `parity.test.ts` (fixtures em `helpers.ts`; no harness Nycode: `node --experimental-strip-types --test extensions/headless-lean/index.test.ts`; o executor no Nycode é definido na conversão do teste, F7)
 
 ## Reverter
 

@@ -128,6 +128,15 @@ const rows: Row[] = [
 		envExpected: true,
 	},
 	{
+		key: "harness.headless.parity",
+		env: "NYCODE_HEADLESS_PARITY",
+		def: true,
+		set: false,
+		invalid: 5,
+		envRaw: "0",
+		envExpected: false,
+	},
+	{
 		key: "tools.bash.backgroundOnTimeout",
 		env: "NYCODE_BASH_TIMEOUT_BG",
 		// On since ADR-0044 (a timeout of 120 s or more keeps the command running in the background).

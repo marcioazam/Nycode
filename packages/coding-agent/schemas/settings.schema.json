@@ -1638,6 +1638,11 @@
               "description": "Add the headless instruction floor. NYCODE_HEADLESS_FLOOR takes precedence.",
               "default": true
             },
+            "parity": {
+              "type": "boolean",
+              "description": "Top-level headless runs drop the mcp_servers, ponytail and headless prompt sections, two rules lines and all but the two safety lines of the working contract. NYCODE_HEADLESS_PARITY takes precedence.",
+              "default": true
+            },
             "ponytail": {
               "anyOf": [
                 {

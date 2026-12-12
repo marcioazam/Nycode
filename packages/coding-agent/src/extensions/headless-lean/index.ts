@@ -35,6 +35,11 @@
  *    morto (120/600 s, pid e log no resultado), quando a política de `headlessBashPolicy` vale (H9, ADR-0053). A política é
  *    calculada uma vez em `session_start`, não a cada pedido.
  *
+ * 11. Na sessão headless de topo (mesmo critério), o prompt perde o que os produtos de referência não enviam: as seções
+ *    `<mcp_servers>`, `<ponytail>` e `<headless>`, duas linhas de `<rules>` e, do contrato de trabalho, tudo menos o título e as duas
+ *    linhas de segurança de `instructions/headless.md` (lidas na hora, o arquivo é a única fonte). O arquivo de contexto do repositório fica.
+ *    harness.headless.parity=false (NYCODE_HEADLESS_PARITY=0) desliga só este item (H11, ADR-0054).
+ *
  * Medição e contrato: docs/specs/0002-headless-lean.md. harness.headless.lean=false (NYCODE_HEADLESS_LEAN=0) desliga. Reverter: apagar este diretório.
  */
 import { readFileSync } from "node:fs";
@@ -123,6 +128,80 @@ export function headlessFloor(payload: unknown, contract: string, debug: Debug =
 	if (withSkills) {
 		withSkills.text = withSkills.text.replace(SKILLS, "");
 	}
+	return payload;
+}
+
+// The working contract entry, as the core renders it (system-prompt.ts) and as `headlessFloor` leaves it (`Nycode, headless`).
+const CONTRACT_ENTRY =
+	/(<project_instructions path="[^"]*">\n# Working contract \((?:pi|[Nn]ycode)(?:, headless)?\)\n)[\s\S]*?(\n<\/project_instructions>)/;
+const PARITY_SECTIONS = ["mcp_servers", "ponytail", "headless"].map((tag) => `<${tag}>[\\s\\S]*?</${tag}>`);
+// buildRules in system-prompt.ts adds both lines; the gpt-base-prompt extension words them differently (GPT models only).
+const PARITY_DROPPED_RULES = new Set([
+	"- Keep to the scope of the request: make the smallest sufficient change and stop once its acceptance criteria are met",
+	"- When the task is ambiguous, read the repository's requirements and instructions before deciding what to build",
+]);
+
+/** The two safety bullets that end `instructions/headless.md` (the single source); undefined when the file is missing or short. */
+export function safetyLines(): string[] | undefined {
+	const lines = readBuiltinInstruction("headless")
+		?.split("\n")
+		.filter((l) => l.startsWith("- "));
+	return lines && lines.length >= 2 ? lines.slice(-2) : undefined;
+}
+
+/** Removes the section `body` (a regex source) and one blank-line separator; prompt sections are joined by blank lines. */
+function stripSection(text: string, body: string): string {
+	const middle = new RegExp(`(?<=^|\\n\\n)${body}\\n\\n`);
+	if (middle.test(text)) return text.replace(middle, "");
+	return text.replace(new RegExp(`(?:^|\\n\\n)${body}\\n*$`), "");
+}
+
+function parityText(text: string, safety: string[] | undefined): string {
+	let out = safety
+		? text.replace(CONTRACT_ENTRY, (_m, open: string, close: string) => `${open}\n${safety.join("\n")}${close}`)
+		: text;
+	for (const section of PARITY_SECTIONS) out = stripSection(out, section);
+	return out.replace(/<rules>\n[\s\S]*?\n<\/rules>/, (rules) =>
+		rules
+			.split("\n")
+			.filter((line) => !PARITY_DROPPED_RULES.has(line))
+			.join("\n"),
+	);
+}
+
+/** Item 11: new blocks and strings; the payload is returned only if it changed. */
+export function parityPrompt(payload: unknown, safety: string[] | undefined): unknown {
+	if (!payload || typeof payload !== "object" || !("system" in payload)) return undefined;
+	const system = (payload as { system: unknown }).system;
+	if (!Array.isArray(system)) return undefined;
+	let changed = false;
+	const next = (system as Array<Block | null>).map((b) => {
+		if (typeof b?.text !== "string") return b;
+		const text = parityText(b.text, safety);
+		if (text === b.text) return b;
+		changed = true;
+		return { ...b, text };
+	});
+	if (!changed) return undefined;
+	(payload as { system: unknown }).system = next;
+	return payload;
+}
+
+/** A cached block emptied by `parityPrompt` and `splitCwd` is invalid for the API; drop it, its marker moves to the block before. */
+export function dropEmptySystemBlocks(payload: unknown): unknown {
+	if (!payload || typeof payload !== "object" || !("system" in payload)) return undefined;
+	const system = (payload as { system: unknown }).system;
+	if (!Array.isArray(system) || !(system as Array<Block | null>).some((b) => b?.text?.trim() === "")) return undefined;
+	const next: Block[] = [];
+	for (const b of system as Array<Block | null>) {
+		if (!b) continue;
+		if (b.text?.trim() !== "") next.push(b);
+		else if (b.cache_control && next.length > 0) {
+			const prev = next[next.length - 1] as Block;
+			if (!prev.cache_control) next[next.length - 1] = { ...prev, cache_control: b.cache_control };
+		}
+	}
+	(payload as { system: unknown }).system = next;
 	return payload;
 }
 
@@ -245,7 +324,7 @@ export function rewriteResult(toolName: string, content: unknown): string | unde
 
 export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	// chaves harness.headless.* (env > settings.json global > padrão); lidas no carregamento
-	const { lean, trim, tools, floor } = SettingsManager.create(process.cwd(), getAgentDir(), {
+	const { lean, trim, tools, floor, parity } = SettingsManager.create(process.cwd(), getAgentDir(), {
 		projectTrusted: false,
 	}).getNycodeSettings().harness.headless;
 	if (!lean) return;
@@ -259,17 +338,20 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 			return splitCwd(event.payload);
 		}
 		let changed: unknown;
-		if (isTopLevelHeadless(ctx.hasUI, process.env.NYCODE_SUBAGENT_DEPTH)) {
+		const topLevel = isTopLevelHeadless(ctx.hasUI, process.env.NYCODE_SUBAGENT_DEPTH);
+		if (topLevel) {
 			if (floor) {
 				const contract = floorContract(stderrDebug);
 				if (contract) changed = headlessFloor(event.payload, contract);
 			}
 			if (trim) changed = trimDocs(event.payload) ?? changed;
+			if (parity) changed = parityPrompt(event.payload, safetyLines()) ?? changed;
 		}
 		if (!ctx.hasUI) changed = dropBackgroundParam(event.payload) ?? changed;
 		// H9 (ADR-0053): decided once in session_start; never reads the settings per request
 		if (!ctx.hasUI && bashPolicy?.advertise) changed = rewriteTimeoutDescription(event.payload) ?? changed;
-		return splitCwd(event.payload) ?? changed;
+		const out = splitCwd(event.payload) ?? changed;
+		return topLevel && parity ? (dropEmptySystemBlocks(event.payload) ?? out) : out;
 	});
 	nycode.on("tool_result", (event) => {
 		const text = rewriteResult(event.toolName, event.content);

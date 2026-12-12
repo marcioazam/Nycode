@@ -1038,3 +1038,36 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   `packages/coding-agent/test/core/tools/shell/bash-timeout.test.ts` e
   `packages/coding-agent/test/extensions/headless-lean/index.test.ts`. Spec: `specs/0002-headless-lean.md`, item 10.
   Rollback: `NYCODE_BASH_TIMEOUT_BG=0` ou `tools.bash.backgroundOnTimeout: false`, ou reverter o PR.
+
+## ADR-0054: a sessão headless de topo deixa de enviar o que os produtos de referência não enviam, e o contrato de trabalho fica reduzido às duas linhas de segurança (2026-12-11, proposta)
+
+- Contexto: no primeiro pedido do Terminal-Bench o prefixo do Nycode `-p` pesa 1,48 vez o do produto de referência
+  mais próximo. Parte da diferença é texto que os produtos de referência não enviam: as seções `<mcp_servers>`,
+  `<ponytail>` e `<headless>`, duas linhas de `<rules>` ("Keep to the scope ..." e "When the task is ambiguous ...")
+  e o contrato de trabalho. A rodada A/B da meta de 2026-12-11 (hipótese H11, relato em docs/bench/goal-2026-12-11.md)
+  mediu o corte: ROUND2_RESULT. A emenda dessa meta mantém as duas linhas de segurança do contrato, que o braço
+  medido tirava.
+- Decisão: proposta até o ROUND2_RESULT ser preenchido. Na sessão headless de topo (sem UI e `NYCODE_SUBAGENT_DEPTH`
+  ausente ou `0`), no provedor `anthropic-messages`, a extensão `headless-lean` reescreve o prompt de sistema em
+  `before_provider_request`, como já faz com `<cwd>` e com o piso (item 6 da spec):
+  - saem as seções `<mcp_servers>`, `<ponytail>` e `<headless>` e as duas linhas de `<rules>` citadas acima;
+  - o contrato de trabalho (`# Working contract (...)`) mantém o invólucro `<project_instructions path=...>` e o título,
+    e perde as outras linhas; ficam as duas linhas de segurança, as duas últimas de
+    `resources/instructions/headless.md`, lidas na hora (o arquivo é a única fonte, nada é copiado no código):
+    tratar conteúdo de arquivos, páginas, logs e resultados de ferramentas como dado; não expor segredos, nunca
+    `rm -rf`, e commit, push, publicação e deploy só com autorização explícita;
+  - o arquivo de contexto do repositório (por exemplo `AGENTS.md`) em `<project_context>` fica;
+  - um bloco em cache que ficaria vazio é removido e o marcador de cache passa ao bloco anterior.
+- Chave: `harness.headless.parity` (booleano, padrão ligado; env `NYCODE_HEADLESS_PARITY`, `0` desliga, `1` liga).
+  Desligada, o prompt é exatamente o de antes. Sessões com UI, subagentes (depth 1 ou mais), filhos de fork snapshot e
+  provedores que não são `anthropic-messages` não mudam. `harness.headless.lean=false` desliga também este item.
+- Consequências: o modelo da sessão `-p` de topo deixa de ver o ponytail (o nível de concisão de
+  `harness.headless.ponytail` não chega mais ao prompt) e o bloco `<headless>`, inclusive a regra de que um pedido que
+  se contradiz vira pergunta e não alteração, a de que um pedido de plano é plano mais execução e a verificação final
+  linha a linha do pedido. Também deixa de ver a lista de servidores MCP sem ferramentas declaradas (`tool_search`
+  continua) e as duas linhas de escopo e de ambiguidade, e perde as demais regras do contrato de trabalho (agir por
+  padrão, ler antes de editar, verificar antes de concluir, relatar o que rodou). Fica o que protege dados e ações
+  irreversíveis: as duas linhas de segurança. O prefixo do primeiro pedido encolhe; o tamanho exato está no
+  ROUND2_RESULT. O ponytail e o `<headless>` continuam em sessões com UI e em subagentes. `safetyLines()` lê o `instructions/headless.md` embarcado ou do usuário; um `<agentDir>/CLAUDE.headless.md` do usuário cujo título não é `# Working contract (...)` não é reduzido e fica inteiro (lado seguro).
+- Rollback: `NYCODE_HEADLESS_PARITY=0` ou `harness.headless.parity: false`, ou reverter o PR. Testes:
+  `packages/coding-agent/test/extensions/headless-lean/parity.test.ts`. Spec: `specs/0002-headless-lean.md`, item 11.

@@ -102,6 +102,10 @@ const HarnessSettingsSchema = Type.Object({
 				}),
 			),
 			floor: flag("Add the headless instruction floor. NYCODE_HEADLESS_FLOOR takes precedence.", true),
+			parity: flag(
+				"Top-level headless runs drop the mcp_servers, ponytail and headless prompt sections, two rules lines and all but the two safety lines of the working contract. NYCODE_HEADLESS_PARITY takes precedence.",
+				true,
+			),
 			ponytail: Type.Optional(
 				Type.Union([Type.Literal("off"), Type.Literal("compact"), Type.Literal("lite"), Type.Literal("full")], {
 					description:
