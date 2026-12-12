@@ -1011,10 +1011,17 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   faz antes o `build:offline`, de que as suítes de `coding-agent` dependem; no `full` as suítes alteradas rodam de
   novo no `./test.sh`). Arquivo que nenhum teste carrega: o vitest 4 lista como 0% todo arquivo de `coverage.include`
   (medido com um `src/` novo sem teste), mas o `node:test` só lista os carregados (106 de 110 em `packages/tui/src`);
-  o script acrescenta, como não coberto, todo arquivo alterado ausente do relatório. Cabeça `sync/upstream-*`: só
-  imprime o número, porque o código do upstream não tem requisito retroativo. Push na `main` e tag não têm base e não
-  rodam o gate. Em `packages/codemode`, o bloco `coverage` de `vitest.config.ts` (limites por arquivo) não é tocado:
-  as flags do gate trocam só o reporter e o diretório, e `include` e `exclude` são os mesmos.
+  o script acrescenta, como não coberto, todo arquivo alterado ausente do relatório. A lista de arquivos alterados é a
+  de `scripts/ci/changed-files.sh` (a do Python): um arquivo com exatamente o conteúdo da imagem de renomeação do
+  upstream é código do upstream como publicado e não é medido. Mudança que traz essa imagem (um commit de `base..HEAD`
+  com trailer `Upstream-Commit:`, o mesmo teste do `changed-files.sh`) só imprime o número, porque o código do upstream
+  não tem requisito retroativo; o nome do branch não conta, então a regra vale em `pull_request`, `merge_group` e
+  local, com o mesmo nível de confiança dos gates existentes. Base que não é um commit (o último recurso da árvore
+  vazia, sem `origin/main` nem `HEAD~1`) é recusada por `run` e `gate` com mensagem clara. Push na `main` e tag não
+  têm base e não rodam o gate. Os limites de cobertura que um pacote declara na própria configuração
+  (`packages/codemode`, do PR #595: 80% em todo arquivo, `perFile`) valem nas execuções que impõem o gate, porque são
+  a regra declarada do pacote; as execuções só de relatório os desligam com `--coverage.thresholds.perFile=false` e
+  os quatro limites em `0`, e nelas só um teste que falha reprova.
 - Consequências: um PR que altera fontes de TypeScript passa a falhar com menos de 80% das linhas alteradas
   cobertas. Custo medido na máquina de desenvolvimento, com carga de 17 a 34: `coding-agent` de 185 s para 357 s (e
   de 357 s para 462 s numa primeira medição, ainda sem build): de 1,7 a 2,9 min a mais, só quando o PR altera esse
@@ -1022,7 +1029,9 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   13,4 min (ADR-0049), contra o limite de 30. Também entram no job `test` o checkout completo, o Python e o venv
   com hashes (não medidos) e, para `native-clipboard-linux.test.ts`, `xvfb xclip pkg-config libxcb1-dev`; esse teste
   passa a reprovar no CI quando uma dependência falta, em vez de pular. Quando o vitest reprova por limite, ele ainda
-  grava o LCOV; `packages/codemode` no estado do PR #595 reprova pelos próprios limites por arquivo (`worker.ts` e
-  `cloudflare.ts` sem teste unitário) quando roda com cobertura: o primeiro PR que alterar suas fontes precisa
-  tratar isso. Verificação: `scripts/ci/ts-coverage/test_ts_diff_coverage.py` e `scripts/harness/repo/test_verify_all.py`.
+  grava o LCOV, e a mensagem de `run` diz que foram os testes ou os limites do próprio pacote. Os limites por arquivo
+  de `packages/codemode` (PR #595) valem nas execuções que impõem o gate, e as de relatório os desligam.
+  `codemode no head integrado: MEDIDA_PENDENTE`. O tempo do job `test` ainda não tem medição no CI: ele é lido nos
+  primeiros PRs que alterarem fontes de `coding-agent`, e o `timeout-minutes` se ajusta pela regra da ADR-0049 se
+  preciso. Verificação: `scripts/ci/ts-coverage/test_ts_diff_coverage.py` e `scripts/harness/repo/test_verify_all.py`.
   Rollback: reverter o PR.

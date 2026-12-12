@@ -133,7 +133,9 @@ jobs:
         run: npm run build
 
       # A package whose first-party sources the change touches runs its own test script with V8 coverage (one run,
-      # no second pass) and must cover at least 80% of the changed lines (scripts/ci/ts-coverage, ADR-0053).
+      # no second pass) and must cover at least 80% of the changed lines (scripts/ci/ts-coverage, ADR-0053). A change
+      # that carries an upstream rename image (an `Upstream-Commit:` trailer, as scripts/ci/changed-files.sh reads it)
+      # only reports, on any event; the branch name does not matter.
       - name: Test
         env:
           SUITE: ${{ matrix.name }}

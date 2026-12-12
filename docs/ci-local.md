@@ -65,8 +65,13 @@ Python: pelo menos 80% das linhas alteradas, medidas no diff `BASE..HEAD` já co
   `src/` novo sem teste saiu com todas as linhas em `DA:n,0`); o `node:test` só lista os arquivos carregados (106 dos
   110 de `packages/tui/src`). O script acrescenta ao relatório, como não coberto, todo arquivo alterado que falta
   nele, com as linhas adicionadas que têm código (sem linha em branco nem comentário).
-- **Upstream:** com o branch de origem `sync/upstream-*` (`GITHUB_HEAD_REF` ou o branch atual) o gate só imprime o
-  número, porque o código do upstream não tem requisito retroativo de cobertura (`.nycode/skills/upstream-sync.md`).
+- **Upstream:** a lista de arquivos é a do `scripts/ci/changed-files.sh` (o arquivo com o conteúdo exato da imagem de
+  renomeação do upstream não é medido) e, quando a mudança traz essa imagem (um commit de `BASE..HEAD` com trailer
+  `Upstream-Commit:`), `run` e `gate` só imprimem o número, porque o código do upstream não tem requisito retroativo de
+  cobertura (`.nycode/skills/upstream-sync.md`). O nome do branch não conta, então vale também em `merge_group` e
+  local. Nessa execução o `run` desliga os limites de cobertura da configuração do pacote (vitest
+  `--coverage.thresholds.*`, como o `perFile` de `packages/codemode`); nas demais eles valem.
+- **Base:** a do `pr` acima; se ela não é um commit (sem `origin/main` nem `HEAD~1`), `run` e `gate` recusam.
 - **Local:** o `verify-all.sh` roda as suítes num ambiente vazio com `HOME` descartável (como o `test.sh`) e usa o
   `diff-cover` do venv que o `scripts/ci/local.sh` instala. No `pr` ele roda antes o `npm run build:offline`, porque
   as suítes de `coding-agent` iniciam os pacotes compilados; no `full` o build já rodou. No `full` as suítes dos

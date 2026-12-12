@@ -27,7 +27,7 @@
       "beneficio": 6,
       "custo": 5,
       "status": "done-verified",
-      "check": "scripts/ci/ts-coverage/test_ts_diff_coverage.py (diff TS sem teste reprova, com teste passa; arquivo que nenhum teste carrega conta como descoberto; sync/upstream-* só reporta) e scripts/harness/repo/test_verify_all.py (pr e full rodam o mesmo gate); no CI, os jobs `test (coding-agent)` e `test (other)` deste PR",
+      "check": "scripts/ci/ts-coverage/test_ts_diff_coverage.py (diff TS sem teste reprova, com teste passa; arquivo que nenhum teste carrega conta como descoberto; mudança com trailer Upstream-Commit: só reporta e arquivo igual à imagem não é medido) e scripts/harness/repo/test_verify_all.py (pr e full rodam o mesmo gate); no CI, os jobs `test (coding-agent)` e `test (other)` deste PR",
       "rollback": "reverter o PR"
     },
     {

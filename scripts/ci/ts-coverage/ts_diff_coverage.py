@@ -10,6 +10,10 @@ Subcommands (base: --base, else $BASE_SHA, else the merge-base with origin/main,
   packages [--only P | --except P]   packages whose in-scope sources changed, one per line
   run PKG...                         run those packages' tests with coverage, LCOV in OUT/<pkg>/lcov.info
   gate [PKG...]                      merge the LCOV and run diff-cover (default: every changed package)
+
+The changed files are the list of scripts/ci/changed-files.sh: a file whose content is exactly the upstream rename
+image's is upstream content as published and is not measured. A change that carries such an image (a commit with an
+`Upstream-Commit:` trailer) has no retroactive coverage rule: `run` and `gate` only report, whatever the branch name.
 """
 
 from __future__ import annotations
@@ -26,11 +30,16 @@ THRESHOLD = 80
 SOURCE_RE = re.compile(r"^packages/([^/]+)/src/.+\.ts$")
 EXCLUDED = {"packages/ai/src/models.generated.ts"}
 ZERO_SHA = "0" * 40
-SYNC_BRANCH_PREFIX = "sync/upstream-"
+CHANGED_FILES = Path(__file__).resolve().parents[1] / "changed-files.sh"
 # Coverage flags spliced after the runner of a package's `test` script. Vitest 4 reports an untested file of
 # `include` as 0%; node:test reports only the files a test loads, so the gate adds the missing changed files itself.
 VITEST_RUNNER = re.compile(r"\bvitest (--run|run)\b")
 NODE_RUNNER = "node --test"
+# Switches off a package's own vitest coverage thresholds (codemode: 80% in every file) for a report-only run.
+VITEST_NO_THRESHOLDS = (
+    "--coverage.thresholds.perFile=false --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 "
+    "--coverage.thresholds.branches=0 --coverage.thresholds.statements=0"
+)
 
 
 def git(*args: str) -> str:
@@ -60,6 +69,30 @@ def resolve_base(explicit: str | None) -> str:
     return git("hash-object", "-t", "tree", os.devnull).strip()
 
 
+def require_commit(base: str) -> None:
+    """The empty-tree fallback of resolve_base is a tree: `base...HEAD` is invalid for diff-cover and git log."""
+    done = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if done.returncode != 0:
+        sys.exit(
+            f"ts-diff-coverage: base {base} is not a commit (no origin/main and no HEAD~1: shallow history?); "
+            "fetch the history (fetch-depth: 0) or pass --base"
+        )
+
+
+def carries_upstream_image(base: str) -> bool:
+    """Same test as scripts/ci/changed-files.sh: a commit in base..HEAD with an `Upstream-Commit:` trailer."""
+    return bool(
+        git(
+            "log", "-1", "--format=%H", "--grep=^Upstream-Commit: ", f"{base}..HEAD"
+        ).strip()
+    )
+
+
 def in_scope(path: str) -> bool:
     return (
         bool(SOURCE_RE.match(path))
@@ -69,8 +102,15 @@ def in_scope(path: str) -> bool:
 
 
 def changed_sources(base: str) -> list[str]:
-    out = git("diff", "--name-only", "-z", "--diff-filter=ACMR", base, "HEAD")
-    return sorted(p for p in out.split("\0") if p and in_scope(p))
+    # BASE_SHA is the contract of changed-files.sh; its NUL list leaves out upstream content as published.
+    listed = subprocess.run(
+        ["bash", str(CHANGED_FILES)],
+        check=True,
+        capture_output=True,
+        text=True,
+        env={**os.environ, "BASE_SHA": base},
+    ).stdout
+    return sorted(p for p in listed.split("\0") if p and in_scope(p))
 
 
 def packages_of(files: list[str]) -> list[str]:
@@ -146,12 +186,10 @@ def combined_lcov(base: str, packages: list[str], out: Path, repo: Path) -> Path
     return merged
 
 
-def head_ref() -> str:
-    return os.environ.get("GITHUB_HEAD_REF") or git("branch", "--show-current").strip()
+def coverage_command(repo: Path, pkg: str, out: Path, report_only: bool = False) -> str:
+    """The package's `test` script with coverage flags added to its test runner.
 
-
-def coverage_command(repo: Path, pkg: str, out: Path) -> str:
-    """The package's `test` script with coverage flags added to its test runner."""
+    `report_only` also switches off the package's own vitest coverage thresholds, so only the tests can fail the run."""
     script = subprocess.run(
         ["node", "-p", "require('./package.json').scripts.test"],
         cwd=repo / "packages" / pkg,
@@ -167,6 +205,8 @@ def coverage_command(repo: Path, pkg: str, out: Path) -> str:
             f"--coverage.enabled --coverage.provider=v8 --coverage.reporter=lcovonly --coverage.include={include} "
             f"--coverage.exclude={exclude} --coverage.reportsDirectory={shlex.quote(str(target))}"
         )
+        if report_only:
+            flags += f" {VITEST_NO_THRESHOLDS}"
         return VITEST_RUNNER.sub(
             lambda m: f"vitest {m.group(1)} {flags}", script, count=1
         )
@@ -195,13 +235,16 @@ def cmd_packages(args: argparse.Namespace) -> int:
 
 def cmd_run(args: argparse.Namespace) -> int:
     repo, out = root(), Path(args.out).resolve()
+    base = resolve_base(args.base)
+    require_commit(base)
+    report_only = carries_upstream_image(base)
     bin_dir = repo / "node_modules" / ".bin"
     for pkg in args.packages:
         (out / pkg).mkdir(parents=True, exist_ok=True)
         (out / pkg / "lcov.info").unlink(
             missing_ok=True
         )  # a stale report must never pass for this run's
-        command = coverage_command(repo, pkg, out)
+        command = coverage_command(repo, pkg, out, report_only)
         print(f"ts-diff-coverage: packages/{pkg}: {command}", flush=True)
         env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
         done = subprocess.run(
@@ -209,7 +252,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         )
         if done.returncode != 0:
             print(
-                f"ts-diff-coverage: packages/{pkg} tests failed (exit {done.returncode})",
+                f"ts-diff-coverage: packages/{pkg}: its tests or its own coverage thresholds failed "
+                f"(exit {done.returncode}); the runner output above says which",
                 file=sys.stderr,
             )
             return done.returncode
@@ -219,6 +263,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 def cmd_gate(args: argparse.Namespace) -> int:
     repo, out = root(), Path(args.out).resolve()
     base = resolve_base(args.base)
+    require_commit(base)
     packages = args.packages or packages_of(changed_sources(base))
     if not packages:
         print(
@@ -226,11 +271,11 @@ def cmd_gate(args: argparse.Namespace) -> int:
         )
         return 0
     merged = combined_lcov(base, packages, out, repo)
-    report_only = head_ref().startswith(SYNC_BRANCH_PREFIX)
     cmd = ["diff-cover", str(merged), f"--compare-branch={base}"]
-    if report_only:
+    if carries_upstream_image(base):
         print(
-            f"ts-diff-coverage: {SYNC_BRANCH_PREFIX}* head: upstream code has no retroactive coverage rule; report only"
+            "ts-diff-coverage: the change carries an upstream rename image (Upstream-Commit: trailer): "
+            "upstream code has no retroactive coverage rule; report only"
         )
     else:
         cmd += ["--fail-under", str(THRESHOLD)]
