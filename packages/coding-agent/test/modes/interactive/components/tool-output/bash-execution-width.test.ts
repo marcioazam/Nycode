@@ -81,6 +81,54 @@ describe("BashExecutionComponent width handling (#2569)", () => {
 	});
 });
 
+// A `!` command keeps a bounded tail of its output: the executor holds the full output in a file (soteiros L11-04).
+describe("BashExecutionComponent bounded output", () => {
+	beforeAll(() => {
+		initTheme(undefined, false);
+	});
+
+	it("keeps a bounded tail of 200,000 lines and still shows the truncation note", () => {
+		const component = new BashExecutionComponent("seq 200000", createTuiStub(80).stub);
+		const total = 200_000;
+		const perChunk = 1000;
+		for (let start = 0; start < total; start += perChunk) {
+			const lines: string[] = [];
+			for (let i = start; i < start + perChunk; i++) lines.push(`line ${i}`);
+			component.appendOutput(`${lines.join("\n")}\n`);
+		}
+		component.setComplete(0, false, undefined, "/tmp/full-output.log");
+
+		const kept = component.getOutput();
+		expect(kept.split("\n").length).toBeLessThanOrEqual(2001);
+		expect(kept.length).toBeLessThanOrEqual(200_000);
+		expect(kept).toContain("line 199999");
+		expect(kept).not.toContain("line 0\n");
+
+		component.setExpanded(true);
+		const output = component.render(80).join("\n");
+		expect(output).toContain("line 199999");
+		expect(output).toContain("Output truncated. Full output: /tmp/full-output.log");
+	});
+
+	it("bounds a single huge line and marks it truncated", () => {
+		const component = new BashExecutionComponent("yes | tr -d '\\n'", createTuiStub(80).stub);
+		for (let i = 0; i < 50; i++) component.appendOutput("y".repeat(100_000));
+		component.setComplete(0, false);
+
+		expect(component.getOutput().length).toBeLessThanOrEqual(200_000);
+		expect(component.render(80).join("\n")).toContain("Output truncated");
+	});
+
+	it("does not claim truncation for short output", () => {
+		const component = new BashExecutionComponent("echo hi", createTuiStub(80).stub);
+		component.appendOutput("hi\n");
+		component.setComplete(0, false);
+
+		expect(component.getOutput()).toBe("hi\n");
+		expect(component.render(80).join("\n")).not.toContain("Output truncated");
+	});
+});
+
 describe("BashExecutionComponent output sanitization", () => {
 	beforeAll(() => {
 		initTheme("dark");

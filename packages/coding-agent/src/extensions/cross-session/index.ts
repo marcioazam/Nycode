@@ -23,6 +23,8 @@ import {
 } from "./server.ts";
 import { resolveSocketDir } from "./socket-dir.ts";
 
+const PREVIEW_CHARS = 400;
+
 /** Wrap an inbound cross-session message with an explicit `human_approved="false"` envelope. */
 export function formatCrossSessionMessage(msg: InboundCrossSessionMessage): string {
 	const fromLabel = msg.fromName ? `${msg.fromName} (${msg.fromSessionId})` : msg.fromSessionId;
@@ -134,7 +136,11 @@ export function createCrossSessionExtension(options: CrossSessionExtensionOption
 			if (!ctx || !ctx.hasUI) return;
 			const sender = sanitizarTextoPlano(msg.fromName ?? msg.fromSessionId);
 			const safeCwd = sanitizarTextoPlano(msg.cwd);
-			const preview = sanitizarTextoPlano(msg.text.slice(0, 400));
+			// The server delivers up to 1 MiB: say how much of the message the user is not shown (CWE-451).
+			const hidden = msg.text.length - PREVIEW_CHARS;
+			const preview =
+				sanitizarTextoPlano(msg.text.slice(0, PREVIEW_CHARS)) +
+				(hidden > 0 ? `\n… (${hidden} more characters)` : "");
 			void ctx.ui
 				.confirm(`Cross-session message from ${sender}`, `Allow delivering message from ${safeCwd}?\n\n${preview}`)
 				.then((approved) => {
