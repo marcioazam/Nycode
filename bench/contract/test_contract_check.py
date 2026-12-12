@@ -406,10 +406,14 @@ PY
 
 @pytest.fixture
 def speed_arms(tmp_path: Path, monkeypatch: MP) -> Path:
-    """Arms ``slow`` (boot 0.3 s, 0.1 s per tool turn), ``fast`` and ``broken``; returns the invocation log."""
+    """Arms ``slow`` (boot 1.0 s, 0.3 s per tool turn), ``fast`` and ``broken``; returns the invocation log.
+
+    The slow arm's delays stay well above the spread of process start-up on a loaded host (0.27 to 0.40 s for the
+    same fake arm at load ~50), so the speed assertions compare the delays and not scheduler noise.
+    """
     folder = tmp_path / "arms"
     folder.mkdir()
-    for name, boot, gap in (("slow", 0.3, 0.1), ("fast", 0.0, 0.0), ("broken", 0, 0)):
+    for name, boot, gap in (("slow", 1.0, 0.3), ("fast", 0.0, 0.0), ("broken", 0, 0)):
         arm = folder / name
         arm.write_text(
             FAKE_SPEED_ARM.replace("@NAME@", name)

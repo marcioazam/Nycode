@@ -16,6 +16,9 @@ from bench.select import audit, proxy, replay
 from bench.tests.helpers import make_case
 
 SECRET = "sk-test-never-stored"
+# The arm is a real interpreter plus an HTTP round trip; the timeout is not under test, so leave load headroom.
+# The run ends when the arm exits, so a high ceiling costs nothing on an idle host.
+ARM_TIMEOUT_S = 120
 ARM = textwrap.dedent(
     f"""\
     #!/usr/bin/env python3
@@ -153,7 +156,7 @@ def _record(tmp_path: Path, arm: Path, case: dict[str, Any], reps: int) -> proxy
 def test_record_then_replay_end_to_end(
     tmp_path: Path, arm: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    case = make_case(tmp_path / "cases", "a")
+    case = make_case(tmp_path / "cases", "a", timeout_s=ARM_TIMEOUT_S)
     store = _record(tmp_path, arm, case, 2)
     stored = "".join(p.read_text() for p in store.root.rglob("*.json"))
     assert SECRET not in stored and "x-api-key" not in stored
@@ -391,7 +394,7 @@ def test_offline_env_child_sees_dummy_secrets_and_proxy(
 def test_replay_deadline_cuts_runs(
     tmp_path: Path, arm: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    case = make_case(tmp_path / "cases", "a")
+    case = make_case(tmp_path / "cases", "a", timeout_s=ARM_TIMEOUT_S)
     store = _record(tmp_path, arm, case, 2)
     store.set_aa({"a": True})
     monkeypatch.setenv("BENCH_REPLAY_DEADLINE_S", "-1")
@@ -404,7 +407,7 @@ def test_replay_deadline_cuts_runs(
 def test_no_request_is_infra_not_diverged(
     tmp_path: Path, arm: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    case = make_case(tmp_path / "cases", "a")
+    case = make_case(tmp_path / "cases", "a", timeout_s=ARM_TIMEOUT_S)
     store = _record(tmp_path, arm, case, 1)
     store.set_aa({"a": True})
     res = {

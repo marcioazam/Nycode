@@ -12,11 +12,15 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
  * treats it as an uncaught exception and terminates the process.
  *
  * We test this by spawning a child process that:
- * 1. Sets up a custom theme with the watcher enabled
- * 2. Finds the FSWatcher via process._getActiveHandles()
- * 3. Emits a synthetic 'error' event on it
+ * 1. Replaces fs.watch with a fake EventEmitter watcher (fake-watch.mts, imported first)
+ * 2. Sets up a custom theme with the watcher enabled
+ * 3. Emits a synthetic 'error' event on the watcher the theme created
  * 4. If the watcher has no error handler -> crash (exit != 0) -> bug present
  * 5. If the watcher has an error handler -> clean exit (exit 0) -> bug fixed
+ *
+ * The fake keeps the test off the host's inotify budget: when that runs out, the real fs.watch throws after Node built
+ * the FSWatcher, the theme rightly goes on without a watcher, and the leftover FSWatcher among the active handles (no
+ * listeners) used to be taken for the theme's. Emitting 'error' without a listener throws on any EventEmitter.
  */
 describe("issue #2791 fs.watch error event crashes process", () => {
 	let tempRoot: string;
@@ -48,23 +52,43 @@ describe("issue #2791 fs.watch error event crashes process", () => {
 		// Script that sets up the watcher and emits a synthetic error on it.
 		// If no .on('error') handler is attached, EventEmitter.emit('error')
 		// throws, which either crashes the process or gets caught by our try/catch.
+		writeFileSync(
+			join(tempRoot, "fake-watch.mts"),
+			`
+import { EventEmitter } from "node:events";
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+
+class FakeWatcher extends EventEmitter {
+	close(): void {}
+}
+
+export const watchers: FakeWatcher[] = [];
+
+fs.watch = ((_path: string, listener?: (...args: unknown[]) => void) => {
+	const watcher = new FakeWatcher();
+	if (listener) watcher.on("change", listener);
+	watchers.push(watcher);
+	return watcher;
+}) as unknown as typeof fs.watch;
+syncBuiltinESMExports();
+`,
+		);
 		const scriptPath = join(tempRoot, "test-watcher-error.mts");
 		writeFileSync(
 			scriptPath,
 			`
+import { watchers } from "./fake-watch.mts";
 import { setTheme, stopThemeWatcher } from "${themeModulePath}";
 
 process.env.NYCODE_CODING_AGENT_DIR = "${agentDir}";
 
 setTheme("custom-test", true);
 
-// Find the FSWatcher among active handles
-const handles = (process as any)._getActiveHandles();
-// _getActiveHandles() is an untyped Node-internal API
-const fsWatcher = handles.find((h: any) => h.constructor?.name === "FSWatcher");
+const fsWatcher = watchers[0];
 
 if (!fsWatcher) {
-	process.stderr.write("no FSWatcher found among active handles\\n");
+	process.stderr.write("the theme started no watcher\\n");
 	process.exit(2);
 }
 

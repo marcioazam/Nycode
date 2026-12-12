@@ -1,5 +1,6 @@
 // Cause table and the plain-text formatters of the provider notices (contract shared with the avisos extension).
 
+import { sanitizeDisplayLine, sanitizeDisplayLines } from "../mode-ui/display-text/sanitize-display-text.ts";
 import type { fgAndBold } from "./base.ts";
 
 type Fg = ReturnType<typeof fgAndBold>[0];
@@ -92,7 +93,13 @@ export function classifyCause(input: string | undefined): Cause {
 	const lower = original.toLowerCase();
 	let id: CauseId | "" = BY_STATUS[status] ?? (/^5\d\d$/.test(status) ? "fora" : "");
 	if (!id) id = KEYWORDS.find(([, ps]) => ps.some((p) => lower.includes(p)))?.[0] ?? "outro";
-	return { id, ...CAUSES[id], code: [status, errorType].filter(Boolean).join(" "), message };
+	// `type` and `message` were decoded by JSON.parse, after any sanitizing of the raw text: `\u001b` is an ESC by now.
+	return {
+		id,
+		...CAUSES[id],
+		code: sanitizeDisplayLine([status, errorType].filter(Boolean).join(" ")),
+		message: sanitizeDisplayLines(message),
+	};
 }
 
 const suffix = (c: Cause) => (c.code ? ` · ${c.code}` : "");

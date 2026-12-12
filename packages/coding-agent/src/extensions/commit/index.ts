@@ -91,8 +91,8 @@ export default function commitExtension(nycode: ExtensionAPI): void {
 			let paths: string[];
 			if (target) paths = [target];
 			else {
-				const unmerged = await git(ctx, ["diff", "--name-only", "--diff-filter=U", "--relative"]);
-				paths = unmerged.stdout.split("\n").filter(Boolean);
+				const unmerged = await git(ctx, ["diff", "--name-only", "-z", "--diff-filter=U", "--relative"]);
+				paths = unmerged.stdout.split("\0").filter(Boolean);
 			}
 			if (paths.length === 0) {
 				ctx.ui.notify("Nenhum arquivo em conflito", "info");

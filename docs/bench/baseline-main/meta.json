@@ -2,9 +2,9 @@
   "arm": "nycode",
   "arm_version": "2.1.0",
   "model": "claude-sonnet-5-5",
-  "git_sha": "2e2649f4e643e7df62b17261e817f09a24bcb4b8",
-  "started": "2026-12-10T19:07:24+00:00",
-  "budget_usd": 14.0,
+  "git_sha": "0ea0ea895ed0b11dd3652450f9350976580a7c92",
+  "started": "2026-12-12T13:44:34+00:00",
+  "budget_usd": 75.0,
   "overlay_sha": "4e2b061ce284eb72",
   "tier": "baseline",
   "jobs": 6,
@@ -20,23 +20,5 @@
       "memory": "limit"
     }
   },
-  "cost_usd": 12.7523,
-  "tasks_updated": {
-    "s1/out-diagnose-crossfile": {
-      "pr": 588,
-      "git_sha": "95e310140a7ce8350bb1a65d93eae1a32ca3cb3a"
-    },
-    "s1/out-negative-trap": {
-      "pr": 588,
-      "git_sha": "95e310140a7ce8350bb1a65d93eae1a32ca3cb3a"
-    },
-    "s1/out-review-adjacent": {
-      "pr": 588,
-      "git_sha": "95e310140a7ce8350bb1a65d93eae1a32ca3cb3a"
-    },
-    "s1/out-review-uncommitted": {
-      "pr": 588,
-      "git_sha": "95e310140a7ce8350bb1a65d93eae1a32ca3cb3a"
-    }
-  }
+  "cost_usd": 11.9971
 }

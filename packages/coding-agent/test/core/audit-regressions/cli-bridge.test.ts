@@ -51,7 +51,7 @@ describe("sanitizeCliChildEnv", () => {
 		expect(optionsOf(createDefaultTransport(entry, "/tmp", undefined))).toMatchObject({
 			env: { SERVER_TOKEN: "declared" },
 		});
-		expect(optionsOf(createDefaultTransport(entry, "/tmp", undefined)).inheritEnv).toBeUndefined();
+		expect(optionsOf(createDefaultTransport(entry, "/tmp", undefined)).inheritEnv).toBe(true);
 		vi.stubEnv("NYCODE_MCP_ENV_FILTER", "1");
 		const filtered = optionsOf(createDefaultTransport(entry, "/tmp", undefined));
 		expect(filtered.inheritEnv).toBe(false);

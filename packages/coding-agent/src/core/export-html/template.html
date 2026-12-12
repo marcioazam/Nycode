@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="{{CSP}}">
   <title>Session Export</title>
-  <style>
+  <style nonce="{{NONCE}}">
 {{CSS}}
   </style>
 </head>
@@ -42,14 +43,14 @@
   <script id="session-data" type="application/json">{{SESSION_DATA}}</script>
 
   <!-- Vendored libraries -->
-  <script>{{MARKED_JS}}</script>
-  <script>{{MARKED_CJK_FRIENDLY_JS}}</script>
+  <script nonce="{{NONCE}}">{{MARKED_JS}}</script>
+  <script nonce="{{NONCE}}">{{MARKED_CJK_FRIENDLY_JS}}</script>
 
   <!-- highlight.js -->
-  <script>{{HIGHLIGHT_JS}}</script>
+  <script nonce="{{NONCE}}">{{HIGHLIGHT_JS}}</script>
 
   <!-- Main application code -->
-  <script>
+  <script nonce="{{NONCE}}">
 {{JS}}
   </script>
 </body>

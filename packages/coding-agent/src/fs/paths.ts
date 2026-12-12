@@ -59,14 +59,24 @@ export function pathsEqual(left: string, right: string): boolean {
 	return getPathComparisonKey(left) === getPathComparisonKey(right);
 }
 
-/** True when `child` is `parent` or inside it (see `getPathComparisonKey`). */
-export function isPathWithin(parent: string, child: string): boolean {
+/**
+ * `isPathWithin` bound to one `parent`: the parent's comparison key is computed once, so a loop over many children
+ * (one discovery pass over every skill) does not resolve the same root again for each child.
+ */
+export function createPathWithin(parent: string): (child: string) => boolean {
 	const parentKey = getPathComparisonKey(parent);
-	const childKey = getPathComparisonKey(child);
-	if (childKey === parentKey) return true;
 	// Filesystem roots (`/`, `C:\`) already end with a separator.
 	const pathSep = getPlatformPathApi().sep;
-	return childKey.startsWith(parentKey.endsWith(pathSep) ? parentKey : `${parentKey}${pathSep}`);
+	const prefix = parentKey.endsWith(pathSep) ? parentKey : `${parentKey}${pathSep}`;
+	return (child) => {
+		const childKey = getPathComparisonKey(child);
+		return childKey === parentKey || childKey.startsWith(prefix);
+	};
+}
+
+/** True when `child` is `parent` or inside it (see `getPathComparisonKey`). */
+export function isPathWithin(parent: string, child: string): boolean {
+	return createPathWithin(parent)(child);
 }
 
 /** Replace a leading home directory with `~` for display. Relative paths are returned unchanged. */

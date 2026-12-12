@@ -2,6 +2,29 @@ import { describe, expect, it } from "vitest";
 import { parseStreamingJson, parseToolCallArguments } from "../../../src/utils/json/json-parse.ts";
 
 describe("parseStreamingJson", () => {
+	// partial-json assigns `obj["__proto__"] = value`, which swaps the prototype; JSON.parse keeps an own member.
+	it("keeps an own `__proto__` member of a truncated object, as JSON.parse does", () => {
+		const parsed = parseStreamingJson<Record<string, unknown>>('{"__proto__":{"polluted":true},"a":1');
+		expect(Object.getPrototypeOf(parsed)).toBe(Object.prototype);
+		expect(Object.hasOwn(parsed, "__proto__")).toBe(true);
+		expect(Object.getOwnPropertyDescriptor(parsed, "__proto__")?.value).toEqual({ polluted: true });
+		expect(parsed.polluted).toBeUndefined();
+		expect(parsed.a).toBe(1);
+		expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+	});
+
+	it("keeps a nested `__proto__` member and an array value", () => {
+		const parsed = parseStreamingJson<{ list: Array<Record<string, unknown>>; inner: Record<string, unknown> }>(
+			'{"list":[{"__proto__":{"x":1},"k":2}],"inner":{"__proto__":[1,2]},"z":',
+		);
+		const item = parsed.list[0] as Record<string, unknown>;
+		expect(Object.getPrototypeOf(item)).toBe(Object.prototype);
+		expect(Object.getOwnPropertyDescriptor(item, "__proto__")?.value).toEqual({ x: 1 });
+		expect(item.k).toBe(2);
+		expect(Object.getPrototypeOf(parsed.inner)).toBe(Object.prototype);
+		expect(Object.getOwnPropertyDescriptor(parsed.inner, "__proto__")?.value).toEqual([1, 2]);
+	});
+
 	// #10868
 	it("keeps invalid \\u escapes as literal text without dropping fields", () => {
 		expect(parseStreamingJson(String.raw`{"text":"\url{x}"}`)).toEqual({ text: "\\url{x}" });

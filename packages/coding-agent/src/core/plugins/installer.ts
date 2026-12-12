@@ -16,6 +16,7 @@ import {
 	fetchArchivePlugin,
 	fetchGitSubdir,
 	findMarketplacePlugin,
+	PLUGIN_CHILD_OPTIONS,
 	readMarketplaceManifest,
 } from "./marketplace.ts";
 import { type PluginValidationReport, validatePluginDirectory } from "./validator.ts";
@@ -113,7 +114,7 @@ function installPluginNpmDeps(pluginDir: string): void {
 	if (!hasNpmDependencies(pluginDir)) return;
 	execFileSync("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], {
 		cwd: pluginDir,
-		stdio: "pipe",
+		...PLUGIN_CHILD_OPTIONS,
 	});
 }
 

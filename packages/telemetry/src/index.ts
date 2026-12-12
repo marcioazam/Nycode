@@ -520,11 +520,11 @@ export interface RetrySpanAttributesInput {
 }
 
 export interface RetrySpanAttributes extends SpanAttributes {
-	readonly "retry.attempt": number;
-	readonly "retry.delay_ms": number;
-	readonly "retry.layer": RetryTelemetryLayer;
-	readonly "retry.operation": string;
-	readonly "retry.decision"?: "never" | "server-directed" | "backoff" | "fallback-http" | "content-filter";
+	readonly "nycode.retry.attempt": number;
+	readonly "nycode.retry.delay_ms": number;
+	readonly "nycode.retry.layer": RetryTelemetryLayer;
+	readonly "nycode.retry.operation": string;
+	readonly "nycode.retry.decision"?: "never" | "server-directed" | "backoff" | "fallback-http" | "content-filter";
 	readonly "http.response.status_code"?: number;
 }
 
@@ -532,11 +532,11 @@ export function createRetrySpanAttributes(input: RetrySpanAttributesInput): Read
 	const attempt = Number.isFinite(input.attempt) ? Math.max(1, Math.trunc(input.attempt)) : 1;
 	const delayMs = Number.isFinite(input.delayMs) ? Math.max(0, Math.round(input.delayMs)) : 0;
 	return Object.freeze({
-		"retry.attempt": attempt,
-		"retry.delay_ms": delayMs,
-		"retry.layer": input.layer,
-		"retry.operation": sanitizeOperationalLabel(input.operation),
-		...(input.decision !== undefined ? { "retry.decision": input.decision } : {}),
+		"nycode.retry.attempt": attempt,
+		"nycode.retry.delay_ms": delayMs,
+		"nycode.retry.layer": input.layer,
+		"nycode.retry.operation": sanitizeOperationalLabel(input.operation),
+		...(input.decision !== undefined ? { "nycode.retry.decision": input.decision } : {}),
 		...(input.statusCode !== undefined && Number.isFinite(input.statusCode)
 			? { "http.response.status_code": Math.trunc(input.statusCode) }
 			: {}),
@@ -554,19 +554,19 @@ export interface SkillInvocationAttributesInput {
 }
 
 export interface SkillInvocationAttributes extends SpanAttributes {
-	readonly "skill.name": string;
-	readonly "skill.scope": string;
-	readonly "skill.invocation_type"?: string;
+	readonly "nycode.skill.name": string;
+	readonly "nycode.skill.scope": string;
+	readonly "nycode.skill.invocation_type"?: string;
 }
 
 export function createSkillInvocationAttributes(
 	input: SkillInvocationAttributesInput,
 ): Readonly<SkillInvocationAttributes> {
 	return Object.freeze({
-		"skill.name": sanitizeOperationalLabel(input.name),
-		"skill.scope": sanitizeOperationalLabel(input.scope),
+		"nycode.skill.name": sanitizeOperationalLabel(input.name),
+		"nycode.skill.scope": sanitizeOperationalLabel(input.scope),
 		...(input.invocationType !== undefined
-			? { "skill.invocation_type": sanitizeOperationalLabel(input.invocationType) }
+			? { "nycode.skill.invocation_type": sanitizeOperationalLabel(input.invocationType) }
 			: {}),
 	});
 }
@@ -590,19 +590,19 @@ export interface SandboxOutcomeAttributesInput {
 }
 
 export interface SandboxOutcomeAttributes extends SpanAttributes {
-	readonly "sandbox.mode": string;
-	readonly "sandbox.outcome": SandboxTelemetryOutcome;
-	readonly "sandbox.exit_code"?: number;
+	readonly "nycode.sandbox.mode": string;
+	readonly "nycode.sandbox.outcome": SandboxTelemetryOutcome;
+	readonly "nycode.sandbox.exit_code"?: number;
 }
 
 export function createSandboxOutcomeAttributes(
 	input: SandboxOutcomeAttributesInput,
 ): Readonly<SandboxOutcomeAttributes> {
 	return Object.freeze({
-		"sandbox.mode": sanitizeOperationalLabel(input.mode),
-		"sandbox.outcome": input.outcome,
+		"nycode.sandbox.mode": sanitizeOperationalLabel(input.mode),
+		"nycode.sandbox.outcome": input.outcome,
 		...(input.exitCode !== undefined && Number.isFinite(input.exitCode)
-			? { "sandbox.exit_code": Math.trunc(input.exitCode) }
+			? { "nycode.sandbox.exit_code": Math.trunc(input.exitCode) }
 			: {}),
 	});
 }
@@ -614,20 +614,20 @@ export const OPERATIONAL_TELEMETRY_SCHEMA = defineTelemetrySchema({
 			description: "Provider or transport retry attempt without prompt or credential payloads",
 			parents: { kind: "any" },
 			startAttributes: {
-				"retry.attempt": { type: "number", required: true, description: "1-based retry attempt counter" },
-				"retry.delay_ms": {
+				"nycode.retry.attempt": { type: "number", required: true, description: "1-based retry attempt counter" },
+				"nycode.retry.delay_ms": {
 					type: "number",
 					required: true,
 					description: "Scheduled wait duration in milliseconds",
 				},
-				"retry.layer": {
+				"nycode.retry.layer": {
 					type: "string",
 					required: true,
 					values: ["http", "ws", "stream"],
 					description: "Transport layer performing the retry",
 				},
-				"retry.operation": { type: "string", required: true, description: "Logical operation identifier" },
-				"retry.decision": {
+				"nycode.retry.operation": { type: "string", required: true, description: "Logical operation identifier" },
+				"nycode.retry.decision": {
 					type: "string",
 					required: false,
 					values: ["never", "server-directed", "backoff", "fallback-http", "content-filter"],
@@ -646,9 +646,13 @@ export const OPERATIONAL_TELEMETRY_SCHEMA = defineTelemetrySchema({
 			description: "Skill activation metadata without prompt or file contents",
 			parents: { kind: "any" },
 			startAttributes: {
-				"skill.name": { type: "string", required: true, description: "Skill identifier" },
-				"skill.scope": { type: "string", required: true, description: "Skill discovery scope" },
-				"skill.invocation_type": { type: "string", required: false, description: "How the skill was invoked" },
+				"nycode.skill.name": { type: "string", required: true, description: "Skill identifier" },
+				"nycode.skill.scope": { type: "string", required: true, description: "Skill discovery scope" },
+				"nycode.skill.invocation_type": {
+					type: "string",
+					required: false,
+					description: "How the skill was invoked",
+				},
 			},
 			endAttributes: {},
 			status: { default: "ok", errorWhen: "Skill loading or invocation fails" },
@@ -657,14 +661,18 @@ export const OPERATIONAL_TELEMETRY_SCHEMA = defineTelemetrySchema({
 			description: "Sandbox execution outcome without command or output payloads",
 			parents: { kind: "any" },
 			startAttributes: {
-				"sandbox.mode": { type: "string", required: true, description: "Active sandbox enforcement mode" },
-				"sandbox.outcome": {
+				"nycode.sandbox.mode": { type: "string", required: true, description: "Active sandbox enforcement mode" },
+				"nycode.sandbox.outcome": {
 					type: "string",
 					required: true,
 					values: ["ok", "denied", "timeout", "violation", "error", "fallback"],
 					description: "Terminal outcome of the sandboxed execution",
 				},
-				"sandbox.exit_code": { type: "number", required: false, description: "Process exit code when settled" },
+				"nycode.sandbox.exit_code": {
+					type: "number",
+					required: false,
+					description: "Process exit code when settled",
+				},
 			},
 			endAttributes: {},
 			status: { default: "ok", errorWhen: "Sandbox execution is denied, violates policy, or errors" },

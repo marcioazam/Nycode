@@ -1,7 +1,7 @@
 // Replaces the pre-migration harness: extensions/bash-timeout/index.test.ts (K8): the 600 s default, the 1800 s cap, the timeout
 // hint and the background mode, now inside the core bash tool (src/core/tools/shell/bash-timeout.ts, called by bash.ts).
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
@@ -239,6 +239,40 @@ describe("background mode", () => {
 		});
 	});
 
+	// CWE-377/CWE-59: a predictable shared log directory lets another local user pre-create it or plant symlinks.
+	describe("private log directory", () => {
+		const run = (script: string, tmp: string) =>
+			spawnSync("sh", ["-c", `umask 022; ${script}`], { encoding: "utf8", env: { ...process.env, TMPDIR: tmp } });
+
+		it("is per user and owner-only (0700) under TMPDIR, whatever the umask", () => {
+			const tmp = mkdtempSync(join(tmpdir(), "nycodebg-priv-"));
+			try {
+				const r = run(applyBashTimeout("echo hi", 300, "p1", true).command, tmp);
+				expect(r.stdout).toBe("hi\n");
+				const dir = join(tmp, `nycode-bg-${process.getuid?.() ?? 0}`);
+				expect(existsSync(join(dir, "p1.log"))).toBe(true);
+				expect(statSync(dir).mode & 0o777).toBe(0o700);
+			} finally {
+				rmSync(tmp, { recursive: true });
+			}
+		});
+
+		it("does not write through a planted symlink", () => {
+			const tmp = mkdtempSync(join(tmpdir(), "nycodebg-link-"));
+			try {
+				const victim = join(tmp, "victim");
+				mkdirSync(victim);
+				const planted = join(tmp, "planted");
+				symlinkSync(victim, planted);
+				const r = run(wrapForBackground("echo hi", 5, "p2", planted), tmp);
+				expect(r.stdout).toBe("hi\n");
+				expect(readdirSync(victim)).toEqual([]);
+			} finally {
+				rmSync(tmp, { recursive: true });
+			}
+		});
+	});
+
 	it("applyBashTimeout leaves the command alone when background mode is off", () => {
 		expect(applyBashTimeout("ls", 300, "c", false)).toEqual({ command: "ls", timeout: 300 });
 	});
@@ -246,7 +280,8 @@ describe("background mode", () => {
 	it("applyBashTimeout wraps from 120 s, adds 60 s and skips a probe, a trailing & or a leading sleep when on", () => {
 		const a = applyBashTimeout("make all", 300, "call:1/x", true);
 		expect(a.command).toMatch(/make all/);
-		expect(a.command).toMatch(/nycode-bg\/call_1_x\.log/);
+		expect(a.command).toMatch(/nycode-bg-\$\(id -u\)"/);
+		expect(a.command).toMatch(/\$__nycodebg_d\/call_1_x\.log/);
 		expect(a.timeout).toBe(360);
 		expect(applyBashTimeout("make", BACKGROUND_MIN_TIMEOUT_S, "c", true).timeout).toBe(BACKGROUND_MIN_TIMEOUT_S + 60);
 		expect(applyBashTimeout("make", 60, "c", true)).toEqual({ command: "make", timeout: 60 });

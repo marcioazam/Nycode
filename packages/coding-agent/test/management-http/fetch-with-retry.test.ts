@@ -70,4 +70,70 @@ describe("fetchWithRetry", () => {
 		await expect(fetchWithRetry("https://example.test", { signal: controller.signal })).rejects.toThrow();
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
+
+	// RFC 9110 section 10.2.3: Retry-After says how long to wait before the follow-up request.
+	describe("Retry-After", () => {
+		afterEach(() => vi.useRealTimers());
+
+		it("waits the delay a 429 or 503 asks for before the next attempt", async () => {
+			vi.useFakeTimers();
+			const fetchMock = vi
+				.spyOn(globalThis, "fetch")
+				.mockResolvedValueOnce(new Response("slow down", { status: 429, headers: { "Retry-After": "2" } }))
+				.mockResolvedValueOnce(Response.json({ ok: true }));
+
+			const pending = fetchWithRetry("https://example.test");
+			await vi.advanceTimersByTimeAsync(1999);
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+			await vi.advanceTimersByTimeAsync(1);
+			expect((await pending).ok).toBe(true);
+			expect(fetchMock).toHaveBeenCalledTimes(2);
+		});
+
+		it("accepts an HTTP-date", async () => {
+			vi.useFakeTimers({ now: Date.parse("2026-12-11T00:00:00Z") });
+			const fetchMock = vi
+				.spyOn(globalThis, "fetch")
+				.mockResolvedValueOnce(
+					new Response("busy", { status: 503, headers: { "Retry-After": "Fri, 11 Dec 2026 00:00:03 GMT" } }),
+				)
+				.mockResolvedValueOnce(Response.json({ ok: true }));
+
+			const pending = fetchWithRetry("https://example.test");
+			await vi.advanceTimersByTimeAsync(2999);
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+			await vi.advanceTimersByTimeAsync(1);
+			expect((await pending).ok).toBe(true);
+		});
+
+		it("returns the response without retrying when the server asks for longer than the wait cap", async () => {
+			const fetchMock = vi
+				.spyOn(globalThis, "fetch")
+				.mockResolvedValue(new Response("later", { status: 429, headers: { "Retry-After": "3600" } }));
+
+			const response = await fetchWithRetry("https://example.test");
+			expect(response.status).toBe(429);
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+		});
+
+		it("stops waiting when the caller aborts", async () => {
+			vi.spyOn(globalThis, "fetch").mockResolvedValue(
+				new Response("busy", { status: 503, headers: { "Retry-After": "5" } }),
+			);
+			const controller = new AbortController();
+			const pending = fetchWithRetry("https://example.test", { signal: controller.signal });
+			const outcome = expect(pending).rejects.toThrow();
+			setTimeout(() => controller.abort(), 10);
+			await outcome;
+		});
+
+		it.each(["", "soon", "-3"])("retries at once when Retry-After is %j", async (value) => {
+			const fetchMock = vi
+				.spyOn(globalThis, "fetch")
+				.mockResolvedValueOnce(new Response("busy", { status: 503, headers: { "Retry-After": value } }))
+				.mockResolvedValueOnce(Response.json({ ok: true }));
+			expect((await fetchWithRetry("https://example.test")).ok).toBe(true);
+			expect(fetchMock).toHaveBeenCalledTimes(2);
+		});
+	});
 });

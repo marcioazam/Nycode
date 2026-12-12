@@ -89,7 +89,8 @@ export function resolveTaskTimeoutMs(env: NodeJS.ProcessEnv): number {
 
 /**
  * Runs `command` and returns its exit status. Past `timeoutMs` it is killed with SIGKILL, which a child stuck in a
- * synchronous loop or ignoring SIGTERM cannot outlive. `cleanup` runs on every path.
+ * synchronous loop or ignoring SIGTERM cannot outlive. `cleanup` runs on every path; when both the run and the
+ * cleanup fail, the thrown AggregateError carries both, so the cleanup never hides why the run failed.
  */
 export function runBounded(
 	command: string,
@@ -97,6 +98,7 @@ export function runBounded(
 	options: { cwd: string; env: NodeJS.ProcessEnv; timeoutMs: number },
 	cleanup: () => void,
 ): number {
+	let status: number;
 	try {
 		const result = spawnSync(command, args, {
 			cwd: options.cwd,
@@ -110,10 +112,18 @@ export function runBounded(
 				cause: result.error,
 			});
 		}
-		return result.status ?? 1;
-	} finally {
-		cleanup();
+		status = result.status ?? 1;
+	} catch (error) {
+		try {
+			cleanup();
+		} catch (cleanupError) {
+			const reason = error instanceof Error ? error.message : String(error);
+			throw new AggregateError([error, cleanupError], `${reason} The cleanup failed too.`);
+		}
+		throw error;
 	}
+	cleanup();
+	return status;
 }
 
 /** Gives `path` back to the host user in NYCODE_EVAL_ARTIFACT_UID/GID; does nothing when the host passed none. */
