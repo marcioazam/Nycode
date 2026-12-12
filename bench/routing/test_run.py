@@ -103,8 +103,10 @@ def test_max_calls_decides_no_skill(tmp_path: Path, fake: str) -> None:
 
 
 def test_unknown_cost_and_timeout(tmp_path: Path, fake: str) -> None:
+    # The timer starts with the process: the ceiling must outlast the fake's start under host load
+    # (the cost line is read before the hang), while the fake still sleeps well past it.
     row = R.run_attempt(
-        cfg(tmp_path, fake, timeout=0.5), R.Case("a", "SLEEP NOCOST", None), 0
+        cfg(tmp_path, fake, timeout=5), R.Case("a", "SLEEP NOCOST", None), 0
     )
     assert row["timeout"] and row["predicted"] is None and row["cost_unknown"] == 1
     assert (
