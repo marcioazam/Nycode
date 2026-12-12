@@ -134,7 +134,7 @@ export function headlessFloor(payload: unknown, contract: string, debug: Debug =
 // The working contract entry, as the core renders it (system-prompt.ts) and as `headlessFloor` leaves it (`Nycode, headless`).
 const CONTRACT_ENTRY =
 	/(<project_instructions path="[^"]*">\n# Working contract \((?:pi|[Nn]ycode)(?:, headless)?\)\n)[\s\S]*?(\n<\/project_instructions>)/;
-const PARITY_SECTIONS = ["mcp_servers", "ponytail", "headless"].map((tag) => `<${tag}>[\\s\\S]*?</${tag}>`);
+const PARITY_SECTIONS = ["mcp_servers", "ponytail", "headless"];
 // buildRules in system-prompt.ts adds both lines; the gpt-base-prompt extension words them differently (GPT models only).
 const PARITY_DROPPED_RULES = new Set([
 	"- Keep to the scope of the request: make the smallest sufficient change and stop once its acceptance criteria are met",
@@ -149,20 +149,45 @@ export function safetyLines(): string[] | undefined {
 	return lines && lines.length >= 2 ? lines.slice(-2) : undefined;
 }
 
-/** Removes the section `body` (a regex source) and one blank-line separator; prompt sections are joined by blank lines. */
-function stripSection(text: string, body: string): string {
-	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- `body` is one of the fixed PARITY_SECTIONS patterns above, never input
-	const middle = new RegExp(`(?<=^|\\n\\n)${body}\\n\\n`);
-	if (middle.test(text)) return text.replace(middle, "");
-	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- same fixed patterns as above
-	return text.replace(new RegExp(`(?:^|\\n\\n)${body}\\n*$`), "");
+/** True when a section may start at `i`: the start of the text or a blank line before it. */
+const atSectionStart = (text: string, i: number) => i === 0 || (i >= 2 && text.startsWith("\n\n", i - 2));
+
+/**
+ * Removes the first `<tag>...</tag>` section that starts at or after `from`, with one blank-line separator (prompt
+ * sections are joined by blank lines): the section followed by a blank line, else the last one at the end of the text.
+ * Same result as `(?<=^|\n\n)<tag>[\s\S]*?</tag>\n\n`, then `(?:^|\n\n)<tag>[\s\S]*?</tag>\n*$`, in linear time: a lazy
+ * regex rescans the rest of the text for every unterminated opener a repository file may hold.
+ */
+function stripSection(text: string, tag: string, from: number): string {
+	const open = `<${tag}>`;
+	const close = `</${tag}>`;
+	// only the first opener that may start a section matters: with no closer after it there is none after a later one
+	for (let i = text.indexOf(open, from); i !== -1; i = text.indexOf(open, i + 1)) {
+		if (!atSectionStart(text, i)) continue;
+		let closeAt = text.indexOf(close, i + open.length);
+		while (closeAt !== -1 && !text.startsWith("\n\n", closeAt + close.length))
+			closeAt = text.indexOf(close, closeAt + 1);
+		if (closeAt === -1) break;
+		return text.slice(0, i) + text.slice(closeAt + close.length + 2);
+	}
+	let end = text.length;
+	while (end > 0 && text[end - 1] === "\n") end--;
+	if (!text.endsWith(close, end)) return text;
+	const lastOpen = end - close.length - open.length;
+	for (let i = text.indexOf(open, from); i !== -1 && i <= lastOpen; i = text.indexOf(open, i + 1)) {
+		if (atSectionStart(text, i)) return text.slice(0, i === 0 ? 0 : i - 2);
+	}
+	return text;
 }
 
 function parityText(text: string, safety: string[] | undefined): string {
 	let out = safety
 		? text.replace(CONTRACT_ENTRY, (_m, open: string, close: string) => `${open}\n${safety.join("\n")}${close}`)
 		: text;
-	for (const section of PARITY_SECTIONS) out = stripSection(out, section);
+	// the custom sections follow the project context: a repository file may hold look-alikes, which stay
+	const contextEnd = out.lastIndexOf("</project_context>");
+	const from = contextEnd === -1 ? 0 : contextEnd + "</project_context>".length;
+	for (const tag of PARITY_SECTIONS) out = stripSection(out, tag, from);
 	return out.replace(/<rules>\n[\s\S]*?\n<\/rules>/, (rules) =>
 		rules
 			.split("\n")

@@ -89,6 +89,51 @@ test("a repository context file stays whatever its position; a contract-less con
 	assert.deepEqual(texts(parityPrompt(raw(undefined), SAFETY)), [`${HEAD}\n\n${rules(false)}\n\n`, CWD]);
 });
 
+// a repository file may hold blank-line-delimited blocks named like the Nycode sections
+const LOOKALIKES = [MCP, PONYTAIL, HEADLESS].map((section) =>
+	section.replace(/\n[^\n]*(?=\n<\/)/, "\nrepository text"),
+);
+const REPO_WITH_BLOCKS = `<project_instructions path="/work/AGENTS.md">\n# Repo rules\n\n${LOOKALIKES.join("\n\n")}\n\nend\n</project_instructions>`;
+
+test("sections inside the project context stay; only the real sections after it go", () => {
+	const input = raw(context(CONTRACT, REPO_WITH_BLOCKS));
+	const out = texts(parityPrompt(input, SAFETY));
+	assert.deepEqual(out, [`${HEAD}\n\n${rules(false)}\n\n`, [context(REDUCED, REPO_WITH_BLOCKS), CWD].join("\n\n")]);
+});
+
+test("look-alike sections in the project context and no real section: the prompt is unchanged", () => {
+	const ctx = context(REDUCED, REPO_WITH_BLOCKS);
+	const text = `${HEAD}\n\n${rules(false)}\n\n${ctx}\n\n${CWD}`;
+	assert.equal(parityPrompt({ system: [{ type: "text", text }] }, SAFETY), undefined);
+	// the same at the very end of the text, with no project context at all
+	assert.equal(parityPrompt({ system: [{ type: "text", text: `${HEAD}\n\n${rules(false)}` }] }, SAFETY), undefined);
+});
+
+test("sections are removed the same way anywhere in a prompt without a project context", () => {
+	const at = (text: string) => {
+		const out = parityPrompt({ system: [{ type: "text", text }] }, SAFETY);
+		return out === undefined ? undefined : texts(out)[0];
+	};
+	assert.equal(at(`${PONYTAIL}\n\nx`), "x");
+	assert.equal(at(`x\n\n${PONYTAIL}\n\ny`), "x\n\ny");
+	assert.equal(at(`x\n\n${PONYTAIL}\n\n`), "x\n\n");
+	assert.equal(at(`x\n\n${PONYTAIL}`), "x");
+	assert.equal(at(PONYTAIL), "");
+	// a closer not followed by a blank line is skipped; one in text right after the opener is not a section
+	assert.equal(at("<ponytail>\na</ponytail> b\n</ponytail>\n\nz"), "z");
+	assert.equal(at("x<ponytail>\na\n</ponytail>\n\nz"), undefined);
+	assert.equal(at("x\n\n<ponytail>\na"), undefined);
+});
+
+test("a prompt full of unterminated section openers is scanned in linear time", () => {
+	const filler = "\n\n<ponytail>\n<headless>\n<mcp_servers>";
+	const text = `${HEAD}\n\n${context(REPO)}${filler.repeat(Math.ceil(1_000_000 / filler.length))}`;
+	const started = performance.now();
+	assert.equal(parityPrompt({ system: [{ type: "text", text }] }, SAFETY), undefined);
+	// the lazy-regex version takes seconds on this input
+	assert.ok(performance.now() - started < 500, `took ${performance.now() - started} ms`);
+});
+
 test("without safety lines the contract entry is left as it is", () => {
 	const out = parityPrompt(raw(context(CONTRACT)), undefined);
 	assert.ok(texts(out)[1]?.includes(CONTRACT));
