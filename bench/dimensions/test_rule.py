@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from bench.dimensions import rule
 from bench.metrics.test_summary import make_round, run, two_arms
 
@@ -249,3 +251,137 @@ def test_main_bad_arguments(tmp_path: Path, capsys: Any) -> None:
     )
     assert "bad faults file" in capsys.readouterr().err
     assert rule.main(["--tb", *rounds, "--help"]) == 0
+
+
+def lo_recs(
+    flags: list[float], runs_of: dict[int, int] | None = None
+) -> list[dict[str, Any]]:
+    """One run per task (extra runs per index in `runs_of`) with the given claimed_failed flag."""
+    out = []
+    for i, v in enumerate(flags):
+        out += [
+            rec(f"t{i}", claimed_failed=v) for _ in range((runs_of or {}).get(i, 1))
+        ]
+    return out
+
+
+def pair_of(res: dict[str, Any], num: int = 6) -> dict[str, Any]:
+    return {"focus": "f", "ref": "r", "dimensions": [rule._dimension(num, [res])]}
+
+
+def test_rate_counts_and_ratio_over_the_paired_tasks() -> None:
+    m = rule.Measure("pergunta", "tb", "claimed_failed", "lo")
+    f = lo_recs([1.0, 1.0, *[0.0] * 28], {0: 2})  # 30 paired runs, 3 events
+    r = lo_recs([1.0, *[0.0] * 29])
+    r[29] = rec(
+        "t29", excluded=True, claimed_failed=1.0
+    )  # leaves both arms: not counted
+    out = rule.compare(f, r, m)
+    assert (out["focus_runs"], out["focus_events"]) == (30, 3)
+    assert (out["ref_runs"], out["ref_events"]) == (29, 1)
+    assert out["rate_ratio"] == (3 / 30) / (1 / 29)
+    assert (
+        "eventos 3/30 no foco, 1/29 na ref, razão das taxas 2.90×"
+        in rule.render_pair(pair_of(out))
+    )
+    assert rule.compare(arm(10, "x", 0), arm(10, "x", 0), HI)["focus_runs"] is None
+
+
+def test_rate_ratio_without_reference_events() -> None:
+    m = rule.Measure("pergunta", "tb", "claimed_failed", "lo")
+    zero = lo_recs([0.0] * 10)
+    some = lo_recs([1.0, *[0.0] * 9])
+    inf = rule.compare(some, zero, m)
+    assert inf["rate_ratio"] is None and "razão das taxas ∞" in rule.render_pair(
+        pair_of(inf)
+    )
+    none = rule.compare(zero, zero, m)
+    assert none["rate_ratio"] is None and "razão das taxas 0/0" in rule.render_pair(
+        pair_of(none)
+    )
+
+
+def test_sensitivity_counts_infra_as_failure_and_never_changes_the_verdict() -> None:
+    f = [
+        rec(f"t{i}", excluded=i < 4) for i in range(100)
+    ]  # a passed run flagged excluded
+    r = arm(100, "x", 0)
+    out = rule.compare(f, r, HI)
+    assert (out["n"], out["dropped_infra"], out["verdict"]) == (96, 4, rule.PASS)
+    assert (out["sens_n"], out["sens_verdict"]) == (100, rule.FAIL) and out[
+        "sens_p"
+    ] < 0.8
+    assert (
+        f"sensibilidade (infra como reprovação): P {out['sens_p']:.2f}, {rule.FAIL}"
+        in rule.render_pair(pair_of(out, 10))
+    )
+    k = rule.compare(f, r, rule.Measure("m", "tb", rule.PASS_K, "hi"))
+    assert k["sens_verdict"] is not None
+    assert (
+        rule.compare(arm(10, "cost", 1.0), arm(10, "cost", 1.0), RATIO)["sens_verdict"]
+        is None
+    )
+
+
+def test_faults_never_pass_vacuously() -> None:
+    ok = [row("a", "ok")]
+    for ref in ([], [row("a", "failed")]):
+        out = rule.faults(ok, ref)
+        assert (
+            out["verdict"] == rule.NOT and out["reason"] == "referência sem cenário ok"
+        )
+    assert rule.faults([], ok)["verdict"] == rule.NOT
+
+
+def test_load_refuses_one_run_in_two_directories(tmp_path: Path) -> None:
+    a = make_round(tmp_path / "a", "nycode", [run("t1", 0, True)], {})
+    b = make_round(tmp_path / "b", "nycode", [run("x/t1", 0, True)], {})
+    with pytest.raises(ValueError, match="t1"):
+        rule.load([a, b])
+    # another suite or another rep of the same arm is a different run
+    c = make_round(
+        tmp_path / "c",
+        "nycode",
+        [run("t1", 0, True, suite="s9"), run("t1", 1, True)],
+        {},
+    )
+    assert len(rule.load([a, c]).recs["nycode@m"]) == 3
+    rounds = [str(p) for p in two_arms(tmp_path / "tb")]
+    assert rule.main(["--tb", *rounds, "--internal", str(a), str(b)]) == 2
+    # the same directory twice would count every run twice
+    with pytest.raises(ValueError, match="twice"):
+        rule.load([a, a])
+    assert rule.main(["--tb", *rounds, rounds[0]]) == 2
+
+
+def test_refs_option_names_the_compared_arms(tmp_path: Path, capsys: Any) -> None:
+    rounds = [
+        *two_arms(tmp_path / "tb"),
+        make_round(tmp_path / "tb", "other", [run("t1", 0, True)], {}),
+    ]
+    args = ["--tb", *map(str, rounds)]
+    assert rule.main(args) == 2  # `other` is neither the focus nor a default reference
+    assert "other@m" in capsys.readouterr().err
+    assert rule.main([*args, "--refs", "pi-vanilla"]) == 2
+    assert rule.main([*args, "--refs", "other"]) == 2  # pi-vanilla is not named
+    assert "pi-vanilla@m" in capsys.readouterr().err
+    assert rule.main([*args, "--refs", "other,pi-vanilla"]) == 0
+    assert "### nycode@m contra other@m" in capsys.readouterr().out
+
+
+def test_missing_values_cap_outside_the_transcript_measures() -> None:
+    def costs(n_none: int) -> list[dict[str, Any]]:
+        return [rec(f"t{i}", cost=None if i < n_none else 1.0) for i in range(100)]
+
+    ok = rule.compare(costs(5), arm(100, "cost", 1.0), RATIO)
+    assert ok["n"] == 95 and ok["verdict"] != rule.NOT
+    over = rule.compare(costs(6), arm(100, "cost", 1.0), RATIO)
+    assert (
+        over["verdict"] == rule.NOT
+        and over["reason"] == "6 de 100 tarefas comuns sem valor (> 5%)"
+    )
+    # the transcript measures keep the 40-task floor and no such cap
+    f = lo_recs([0.0] * 100)
+    for r in f[:10]:
+        r["vals"]["claimed_failed"] = None
+    assert rule.compare(f, lo_recs([0.0] * 100), LO)["verdict"] == rule.PASS
