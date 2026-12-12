@@ -367,3 +367,12 @@ Contagem: 57 itens; (a) 14, (b) 11, (c) 0 abertos, (c) decidido 11 (sim 5: P2, P
 - Verdes juntos: `test/api`, `test/utils`, `test/catalog`, `test/auth`, `test/telemetry`, `test/models` e `test/images`: 243 arquivos, 2416 testes, 68 pulados.
 - `biome check` limpo nos 31 arquivos alterados; `structure_changed.py`: 0 problemas; `check-entry-graphs`, `check:ts-imports` e `check:empty-catch` limpos; `tsc` com um tsconfig temporário (removido) sobre os arquivos alterados: sem erros.
 - Não rodados: `npm run check` do repositório inteiro, `./test.sh`, `verify-all.sh`, `run-static.sh` (cobertura do diff), `bench-pr`.
+
+## Fechamento 2026-12-12 (soteiros 2)
+
+| Item | O que mudou | Teste (vermelho, depois verde) | Alvo |
+|:-|:-|:-|:-|
+| E4 · L62 (D4) log da falha do adaptador | Revertida a decisão de 2026-12-11: `safely` (`telemetry.ts`) emite um `process.emitWarning` por mensagem distinta (conjunto limitado a 32), sem mudar o fluxo nem a API pública. Mesmo padrão de `parseOtelResourceAttributes` em `packages/telemetry/src/otlp.ts` | `telemetry.test.ts`, "warns once per distinct adapter failure message and still completes the requests" | OTel, tratamento de erros: <https://opentelemetry.io/docs/specs/otel/error-handling/> ("SHOULD log") |
+| P8 · L83 `openrouter-chat-images.ts` devolve `stop` sem imagem | Revertida a decisão de 2026-12-11: sem imagem após o laço, `parseChatResponse` falha com `Provider returned no images` (mais o texto do provedor), como `openrouter-images.ts` | `test/images/openrouter-chat-images.test.ts`, "returns stopReason error when a stop response carries text but no image" | Irmão `openrouter-images.ts:82-83` |
+| P13b · L96 opção `compact` | NÃO aplicado: o `coding-agent` consome a opção (`core/compaction/pruning/microcompact.ts:167`, setting `contextManagement.serverCompaction`), então remover pede mudança fora do `packages/ai`. Fica para decisão | - | - |
+

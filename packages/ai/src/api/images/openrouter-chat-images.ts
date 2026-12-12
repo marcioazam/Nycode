@@ -5,7 +5,7 @@ import type { ImagesFunction, ImagesOptions } from "../../types/request-options.
 import { formatProviderError, normalizeProviderError } from "../../utils/errors/error-body.ts";
 import { readOpenRouterNativeFinishReason } from "../../utils/stream/openrouter-finish-reason.ts";
 import { sanitizeSurrogates } from "../../utils/text/sanitize-unicode.ts";
-import { stripTrailingSlashes } from "../../utils/text/text.ts";
+import { sanitizeErrorText, stripTrailingSlashes } from "../../utils/text/text.ts";
 import { isRecord, postJsonRequest } from "../json-request.ts";
 import {
 	failImageResult,
@@ -112,6 +112,14 @@ function parseChatResponse(body: unknown, model: ImageModel<ImageApi>, output: A
 			const parsed = parseDataUrl(imageUrl);
 			if (parsed) output.output.push(parsed);
 		}
+	}
+
+	if (!output.output.some((item) => item.type === "image")) {
+		const text = output.output.find((item) => item.type === "text")?.text;
+		return failImageResult(
+			output,
+			text ? `Provider returned no images: ${sanitizeErrorText(text, 500)}` : "Provider returned no images",
+		);
 	}
 
 	return output;
