@@ -1091,6 +1091,58 @@
         "product": "each change of the winner becomes a product PR with TDD and a functional bench-pr",
         "complete_round_only": "a stopped round (account limit, infrastructure) is resumed with --resume under the same conditions; no outcome is opened before it (or the extension) is complete"
       }
+    },
+    "final_memory_amendment_2026_12_12": {
+      "registered": "before any final-round data (time = commit)",
+      "finding": {
+        "tool": "goal11-tools/sar-memory.py (sar -r/-S, first trial start to last trial end, reps 0-1)",
+        "swap_used_pct_median_p90": {
+          "pi_ref": [
+            70,
+            85
+          ],
+          "cc_ref": [
+            61,
+            75
+          ],
+          "nycode_r1": [
+            91,
+            99
+          ],
+          "nycode_r2": [
+            94,
+            100
+          ]
+        },
+        "available_gib_median_p10": {
+          "pi_ref": [
+            11.3,
+            7.2
+          ],
+          "cc_ref": [
+            10.3,
+            6.1
+          ],
+          "nycode_r1": [
+            7.1,
+            4.2
+          ],
+          "nycode_r2": [
+            7.1,
+            3.9
+          ]
+        },
+        "effect": "within-round A/B unchanged (interleaved arms); cross-harness comparisons of rounds 1-2 carry the memory confound; compcert opam Killed (137) in 9 of 14 Nycode runs, 3 with swap at 30-32 of 32 GB"
+      },
+      "start_condition": "wait-quiet.sh: MemAvailable >= 10 GiB and swap used <= 75%, at the same check as the load (all final rounds)",
+      "tb_comparability": "median available memory over the round window >= 9.0 GiB (Pi reference median 11.3 / 1.25); below it the TB round is not comparable, does not sustain criterion (a) and is rerun in a roomier window without rerunning references; measured by sar-memory.py, applied by hand (verdict-a.py unchanged)",
+      "internal_and_q": "start condition only; memory reported for information",
+      "supersedes": "final_decision_tools_2026_12_12.tools_sha256['wait-quiet.sh'] (e950e68b4af83cd936d9d41ae9fc3e55f5e81363015e89d86ec4c9abcbad5cca, kept as goal11-tools/wait-quiet.sh.pin-e950e68b)",
+      "tools_sha256": {
+        "wait-quiet.sh": "ae7b6da324e89e95296b3f26450349f7a21083aabffa199355ecae3d0b636bda",
+        "wait-quiet-selftest.sh": "080891c3cec43d12f7ba28de8e7f593c478b413f8f3aadc19254eda537491874",
+        "sar-memory.py": "a313d6ce6796562276140d48ba0fd69ac8a03002b2cf847fd141b475277a57c1"
+      }
     }
   }
 }
