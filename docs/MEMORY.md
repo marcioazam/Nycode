@@ -21,7 +21,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   no repositório. O upstream costuma corrigir; portar só a parte de catálogo, fiel ao texto, para o próximo sync
   mesclar limpo. Caso de 2026-12-12: o models.dev removeu OpenAI `gpt-5`, `gpt-5-mini`, `gpt-5-nano` e `gpt-5-pro`;
   os testes passaram para `gpt-5.4-mini` / `gpt-5.4` / `gpt-5.1` (o caso "sem xhigh"). Evidência: PR #606, run
-  48993663633, jobs 150693729785 e 150693729659; commit upstream 7175d0663 (#13058).
+  48993663633, jobs 150693729785 e 150693729659; commit upstream 7175d0663 (#13058). No mesmo dia a lista `zai-coding-plan` caiu de 8 para 3
+  modelos (restaram `glm-5.3`, `glm-5.3-flash`, `glm-5.4`); o upstream não tinha correção, então a correção é própria,
+  só em testes: ids trocados por `glm-5.3`/`glm-5.4`, e o que valia só para `glm-5.2` e `-highspeed` (mapa `off: "none"`,
+  custo zero sem preço de API) passou para `packages/ai/test/catalog/providers/labs-cn/zai-models.test.ts`, com fonte sintética.
 
 - 2026-12-02 testes: `./test.sh` herda o `TMPDIR`, e o de um subagente do Nycode é longo
   (`/tmp/nycode-scratch/<pid>-<id>`, `core/subagent/scratch.ts`). Com ele, dois testes do coding-agent falham só
