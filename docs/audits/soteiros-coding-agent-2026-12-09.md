@@ -639,3 +639,11 @@ Cada uma responde com sim, não ou a letra da opção; a recomendação vem prim
 O diálogo de permissão do Antigravity (`antigravity-acp/runtime/bindings.ts`) passava o título e os rótulos do agente
 sem filtro; corrigido, com teste, na passada de cobertura do tui: ver F2 em
 [soteiros-tui-2026-12-09.md](soteiros-tui-2026-12-09.md#cobertura-2026-12-12).
+
+## Fechamento 2026-12-12 (soteiros 2, dependência)
+
+| Item | O que mudou | Teste (vermelho, depois verde) | Fonte do alvo |
+| --- | --- | --- | --- |
+| L8-01 / Q11 (l.429, l.541, l.634): highlight.js 10.7.3 sem suporte | Q11 passou a "sim" (delegação do dono, 2026-12-12): `highlight.js` 11.12.0 (última 11.x GA, `npm view highlight.js dist-tags`). Imports `highlight.js/lib/core` e `lib/languages/*` sem `.js` (o `exports` do 11 não os expõe com `.js`), carga tardia por `import("highlight.js")`, `highlight-js.d.ts` reduzido a `lib/core` (o 11 já traz os tipos do resto). Mapeamento de cores mantido: `variable language_` (`this`) volta a `built_in`, `title class_` a `class>title`, `literal > keyword` (JSON `true`/`null`) a `literal`. Lockfile da raiz e `install-lock` regerados; só o `highlight.js` mudou. | `test/syntax-highlight/token-colors.test.ts` e `test/extensions/code-blocks/syntax-colors.test.ts` (fixas no 10.7.3: verdes; no 11 sem o mapeamento: 8 vermelhos; com ele e as expectativas novas: verdes); `syntax.test.ts` (catálogo de classes sem sub-escopos `_`, `graphql` ganhou gramática) | `SECURITY.md` do highlight.js (só 11.x recebe correção); `VERSION_11_UPGRADE.md` |
+
+Mudanças de cor que vêm do 11 e não têm mapeamento de volta (novas expectativas nos testes acima): nomes de interface, `extends X`, parâmetros e chamadas (`run`, `go`) passam a ser tokenizados em TS; `class A(B)`: base `B` vira tipo/função; o espaço entre `class`/`def` e o nome deixa de ter cor de tipo/função (o invólucro `class`/`function` sumiu); `Promise` deixa de ser `built_in`; bash `$(date)` vira `built_in`; JSON ganha `punctuation` (cor de pontuação no tema da TUI). O HTML exportado usa o `vendor/highlight.min.js`, que já era 11.9.0 e não depende do pacote npm.
