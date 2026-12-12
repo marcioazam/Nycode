@@ -51,7 +51,7 @@
     {
       "id": "H7",
       "title": "Anthropic's Sonnet 5.5 verification paragraph in the headless block raises TB 2.1 accuracy",
-      "status": "round 2 (factorial with H9), queued after round 1",
+      "status": "round 2 at k=2: INCONCLUSIVO (dacc +3.7 pp [-1.2, +8.0], P(>0) 0.889; US$/solved 1.01x [0.76, 1.31]); k=4 extension (nycode, nycode-verify, reps 2-3; run r1o9n197) queued after the new bench-pr base; product branch nycode-h7 56724346b waits for it",
       "round": "goal11-tb21-h7-20261211",
       "build": "exp/headless-verify-2026-12-11 ced540bd6 (NYCODE_HEADLESS_VERIFY=1)",
       "arms": {
@@ -68,7 +68,7 @@
     },
     {
       "id": "H9",
-      "status": "built: exp commit 6473784b1, bundle sha256 9e2127748487..., round 2 arm",
+      "status": "REJECTED in round 2 at k=2 (dacc -3.1 pp [-8.6, +1.2], P(>0) 0.118; US$/solved 1.17x); with H7: REJECTED (dacc -2.5 pp, P(>0) 0.106)",
       "text": "Claude Code's documented Bash timeout policy in top-level -p (default 120 s, max 600 s, keep running in the background at the timeout except sleep and pid-poll loops)",
       "evidence": "agent timeouts per run: Nycode 3-5/162 vs Pi 2/162, CC 1/162; 13 of 15 Nycode timeout failures had a last bash timeout longer than the time left",
       "research": "docs/research/2026-12-11-timeout-bash-headless.md"
@@ -88,7 +88,7 @@
     },
     {
       "id": "H11",
-      "status": "round 2 arm nycode-parity-bashbg (build cb98c86e5, with H9 and ponytail off); to reach the product it also needs P(delta accuracy > 0) >= 0.80 against nycode-bashbg, and comes after the H9 PR (mapping preregistered 2026-12-11 16:02, commit 00087b836)",
+      "status": "REJECTED in round 2 at k=2 (nycode-parity-bashbg vs control: dacc -0.6 pp [-5.6, +2.5], P(>0) 0.351, 80 tasks); extra condition vs nycode-bashbg not met (dacc +2.5 pp, P(>0) 0.744; US$/solved 0.85x, P(<1) 0.827)",
       "text": "prompt parity with Pi in top-level -p: no ponytail, no Nycode-only rules, no headless contract, no <headless>, no <mcp_servers>; arm nycode-parity-bashbg (with H9)"
     },
     {
@@ -253,7 +253,7 @@
     },
     {
       "id": "goal11-tb21-h7-20261211",
-      "status": "stopped 2026-12-11 13:10:53 (exit 5) by the bench account rate limit; 51/810 results kept; resuming with goal11-tools/r2-supervisor.sh (run r5n6l34) after the 13:49:59 reset",
+      "status": "done 2026-12-12 10:37:38 after the chain and 4 supervisor resumes across the bench account's rate-limit windows; audit SCORE_INTEGRITY PASS 10:41:34",
       "arms": [
         "nycode",
         "nycode-verify",
@@ -268,11 +268,239 @@
       "incidents": [
         "13:03:40-13:10:04: 19 runs got 429 rate_limit_error (retry delay 2416-2779 s); infra_streak 5 and infra_error_rate 3-4/14 per arm stopped the round (not_verified); US$ 3.74 spent",
         "preregistered infra rule applied: ApiRateLimitError rows (8 paid, US$ 0.61; 11 unpaid) moved to resume-removed.jsonl before each --resume (bench --resume keeps paid errored rows, which stats.excluded_run would drop from the pairing for good)",
-        "partial analysis of 13:12 (~5 tasks per arm) ran by itself and its output may have been shown in the session; kept in goal11-tools/r2-results-partial-20261211T1310; not used for any decision; r2-analysis.sh now refuses an incomplete round"
-      ]
+        "partial analysis of 13:12 (~5 tasks per arm) ran by itself and its output may have been shown in the session; kept in goal11-tools/r2-results-partial-20261211T1310; not used for any decision; r2-analysis.sh now refuses an incomplete round",
+        "resumes after the 13:10 stop: 13:51:01-18:07:59 (US$ 19.74), 18:51:02-21:20:28 (US$ 22.39), 23:51:01-05:50:09 (US$ 37.60; the last run, nycode-verify install-windows-3.11 rep 1, hit the limit with a 14447 s retry delay), 09:51:01-10:37:38 (US$ 0.50); 55 ApiRateLimitError rows (17 paid, US$ 2.09) moved to resume-removed.jsonl",
+        "deviation: bench.stats.excluded_run drops refusals from the pairing (nycode-parity-bashbg break-filter-js-from-html rep 1, US$ 0.83), while the preregistration counts a refusal as a failure; by the letter the arm's delta goes from -0.6 to ~-1.2 pp vs control and from +2.5 to ~+1.9 pp vs nycode-bashbg; decisions unchanged",
+        "stored passed=true with AgentTimeoutError in 2/1/2/2/3 runs per arm (mostly schemelike-metacircular-eval) count as failures (normalize_runs, preregistered rule); by the stored passed the H7 delta would be ~+3.1 pp"
+      ],
+      "spent_usd": 83.98,
+      "records": "docs/bench/goal-2026-12-11/tb21-r2/ (versioned: runs.jsonl and meta.json per arm, verdicts, paired reports, audit, preregistration, resume-removed.jsonl, decisions.txt/json); only in local state: goal11-tools/r2-results/ (bash-kills, giveups, token-split, discovery, gap-*), first-request-tb.py, cost-components.py, cost-gap.py",
+      "results": {
+        "nycode": {
+          "pass1": 0.802,
+          "ci90_bench": [
+            0.782,
+            0.823
+          ],
+          "usd_per_task": 0.0948,
+          "usd_per_solved": 0.1182,
+          "agent_timeouts": 12,
+          "first_request_tokens_median": 3877
+        },
+        "nycode-verify": {
+          "pass1": 0.84,
+          "ci90_bench": [
+            0.805,
+            0.874
+          ],
+          "usd_per_task": 0.1004,
+          "usd_per_solved": 0.1196,
+          "agent_timeouts": 10,
+          "first_request_tokens_median": 4040
+        },
+        "nycode-bashbg": {
+          "pass1": 0.772,
+          "ci90_bench": [
+            0.741,
+            0.802
+          ],
+          "usd_per_task": 0.1065,
+          "usd_per_solved": 0.138,
+          "agent_timeouts": 9,
+          "first_request_tokens_median": 3884
+        },
+        "nycode-verify-bashbg": {
+          "pass1": 0.778,
+          "ci90_bench": [
+            0.743,
+            0.813
+          ],
+          "usd_per_task": 0.0998,
+          "usd_per_solved": 0.1283,
+          "agent_timeouts": 10,
+          "first_request_tokens_median": 4047
+        },
+        "nycode-parity-bashbg": {
+          "pass1": 0.796,
+          "ci90_bench": [
+            0.765,
+            0.828
+          ],
+          "usd_per_task": 0.1065,
+          "usd_per_solved": 0.1337,
+          "agent_timeouts": 9,
+          "first_request_tokens_median": 2741
+        },
+        "pi-vanilla (stored 2026-12-08)": {
+          "pass1": 0.846,
+          "usd_per_task": 0.0792,
+          "usd_per_solved": 0.0937,
+          "agent_timeouts": 3,
+          "first_request_tokens_median": 2613
+        },
+        "cc-vanilla (stored 2026-12-08)": {
+          "pass1": 0.84,
+          "usd_per_task": 0.1521,
+          "usd_per_solved": 0.1811,
+          "agent_timeouts": 2
+        },
+        "decisions_vs_control": {
+          "H7 nycode-verify": {
+            "dacc_pp": 3.7,
+            "ci90": [
+              -1.2,
+              8.0
+            ],
+            "p_gt0": 0.889,
+            "p_gt_minus2pp": 0.985,
+            "usd_per_solved_ratio": 1.01,
+            "ratio_ci90": [
+              0.76,
+              1.31
+            ],
+            "p_ratio_lt1": 0.497,
+            "verdict": "INCONCLUSIVO: k=4 extension"
+          },
+          "H9 nycode-bashbg": {
+            "dacc_pp": -3.1,
+            "ci90": [
+              -8.6,
+              1.2
+            ],
+            "p_gt0": 0.118,
+            "usd_per_solved_ratio": 1.17,
+            "verdict": "REJEITAR"
+          },
+          "H7+H9 nycode-verify-bashbg": {
+            "dacc_pp": -2.5,
+            "ci90": [
+              -6.8,
+              0.6
+            ],
+            "p_gt0": 0.106,
+            "usd_per_solved_ratio": 1.09,
+            "verdict": "REJEITAR"
+          },
+          "H11+H9 nycode-parity-bashbg": {
+            "n_tasks": 80,
+            "dacc_pp": -0.6,
+            "ci90": [
+              -5.6,
+              2.5
+            ],
+            "p_gt0": 0.351,
+            "usd_per_solved_ratio": 1.01,
+            "verdict": "REJEITAR"
+          },
+          "H11 extra condition vs nycode-bashbg": {
+            "n_tasks": 80,
+            "dacc_pp": 2.5,
+            "ci90": [
+              -3.1,
+              7.5
+            ],
+            "p_gt0": 0.744,
+            "usd_per_solved_ratio": 0.85,
+            "ratio_ci90": [
+              0.65,
+              1.1
+            ],
+            "p_ratio_lt1": 0.827,
+            "met": false
+          }
+        },
+        "outcome": "r2-outcome.py (sha256 913fac67...): extension_needed [nycode, nycode-verify]; only H7 can still win, at k=4; H9 and H11 stay out of the product, so round 3 is case B plus H22 (nycode, nycode-h20, nycode-h17, nycode-h17-placebo, nycode-h22)",
+        "vs_refs_reported_only": {
+          "nycode": {
+            "vs_cc": {
+              "dacc_pp": -3.7,
+              "ci90": [
+                -9.9,
+                0.6
+              ],
+              "p_ahead": 0.107,
+              "usd_per_solved_ratio": 0.65,
+              "ratio_ci90": [
+                0.54,
+                0.8
+              ],
+              "p_cheaper": 0.999
+            },
+            "vs_pi": {
+              "dacc_pp": -4.3,
+              "ci90": [
+                -11.1,
+                1.2
+              ],
+              "p_ahead": 0.117,
+              "usd_per_solved_ratio": 1.26,
+              "ratio_ci90": [
+                1.05,
+                1.57
+              ],
+              "p_cheaper": 0.011
+            }
+          },
+          "nycode-verify": {
+            "vs_cc": {
+              "dacc_pp": 0.0,
+              "ci90": [
+                -6.8,
+                4.9
+              ],
+              "p_ahead": 0.47,
+              "usd_per_solved_ratio": 0.66,
+              "ratio_ci90": [
+                0.54,
+                0.79
+              ],
+              "p_cheaper": 1.0
+            },
+            "vs_pi": {
+              "dacc_pp": -0.6,
+              "ci90": [
+                -7.4,
+                4.9
+              ],
+              "p_ahead": 0.412,
+              "usd_per_solved_ratio": 1.28,
+              "ratio_ci90": [
+                0.99,
+                1.66
+              ],
+              "p_cheaper": 0.054
+            }
+          },
+          "note": "paired reports SCORE_INTEGRITY FAIL from the stored CC reference, as in round 1"
+        },
+        "cost_split_usd_vs_pi": {
+          "nycode": {
+            "total": 15.22,
+            "output": 8.64,
+            "cache_read": 2.02,
+            "cache_write": 4.56,
+            "responses_per_run": 8.0
+          },
+          "nycode-verify": {
+            "total": 16.17,
+            "output": 8.29,
+            "cache_read": 2.93,
+            "cache_write": 4.95,
+            "responses_per_run": 8.5
+          },
+          "pi-vanilla": {
+            "total": 12.82,
+            "output": 7.3,
+            "cache_read": 1.38,
+            "cache_write": 4.13,
+            "responses_per_run": 7.3
+          },
+          "note": "control - Pi = 2.40: 56% output, 27% cache read, 18% cache write; the +1,264-token prefix is ~0.65"
+        }
+      }
     }
   ],
-  "spend_usd": 36.61,
+  "spend_usd": 116.85,
   "prs": [
     {
       "id": "A",
