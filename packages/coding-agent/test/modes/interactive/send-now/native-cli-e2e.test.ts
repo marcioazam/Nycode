@@ -12,7 +12,6 @@ import {
 	mkdtempSync,
 	readFileSync,
 	realpathSync,
-	rmSync,
 	statSync,
 	writeFileSync,
 } from "node:fs";
@@ -21,6 +20,7 @@ import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll as after, test as vitestTest } from "vitest";
+import { removeAfterExit } from "./teardown.ts";
 
 const test = (name: string, fn: () => unknown) => vitestTest(name, { timeout: 180_000 }, fn as () => Promise<void>);
 
@@ -51,12 +51,12 @@ const SOCK = join(root, "tmux.sock");
 const SAFE_PATH = "/usr/local/bin:/usr/bin:/bin";
 let failed = false;
 const tmuxCalls: string[][] = [];
-after(() => {
+after(async () => {
 	spawnSync(TMUX, tmuxArgs(["kill-server"]), { env: cleanEnv(root), stdio: "ignore" }); // only the server of the PRIVATE socket
 	if (failed) console.error(`nycode-send-now-e2e: failed; recibos mantidos em ${root}`);
-	// kill-server returns before the apps it hangs up finish writing under HOME, so a first pass can hit ENOTEMPTY.
-	else rmSync(root, { recursive: true, maxRetries: 10, retryDelay: 100 });
-});
+	// kill-server returns before the CLIs it hangs up finish their shutdown: wait for them, then remove.
+	else await removeAfterExit(root);
+}, 40_000);
 
 // Allowlisted environment: nothing from the caller's environment (credentials, XDG, MCP, TMUX, SSH...) is passed on.
 function cleanEnv(dir: string, extra: Record<string, string> = {}): Record<string, string> {
