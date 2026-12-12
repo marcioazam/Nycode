@@ -62,6 +62,28 @@ describe("TuiAltScreen", () => {
 		assert.deepStrictEqual(changedLines.matches, []);
 	});
 
+	// V8 throws "Regular expression too large" for a literal pattern above about 50k characters.
+	it("finds no matches for a query too long for the regular expression engine", () => {
+		assert.deepStrictEqual(findMatches(["needle"], "a".repeat(100_000)), []);
+		assert.strictEqual(findMatches(["needle"], "needle").length, 1);
+	});
+
+	it("keeps rendering when a huge query is pasted into the transcript search", async () => {
+		const terminal = new RecordingTerminal(80, 6);
+		const tui = new TuiAltScreen(terminal);
+		tui.addChild(new Text("needle one\nmiddle", 0, 0));
+		try {
+			tui.start();
+			await terminal.waitForRender();
+			terminal.sendInput("\x1b[102;6u");
+			terminal.sendInput(`\x1b[200~${"a".repeat(100_000)}\x1b[201~`);
+			await terminal.waitForRender();
+			assert.ok(terminal.getViewport().some((line) => line.includes("needle one")));
+		} finally {
+			tui.stop();
+		}
+	});
+
 	it("renders transcript search with a muted placeholder and right-aligned controls", () => {
 		const component = new AltScreenSearchComponent(() => {});
 		const rendered = component.render(48);

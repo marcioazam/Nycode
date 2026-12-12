@@ -478,19 +478,28 @@ export class RpcClient {
 	// =========================================================================
 
 	waitForIdle(timeout = 60000): Promise<void> {
+		const childProcess = this.process;
+		if (this.exitError) return Promise.reject(this.exitError);
 		return new Promise((resolve, reject) => {
-			const timer = setTimeout(() => {
+			const finish = (error?: Error) => {
+				clearTimeout(timer);
 				unsubscribe();
-				reject(new Error(`Timeout waiting for agent to become idle. Stderr: ${this.stderr}`));
-			}, timeout);
-
+				childProcess?.off("exit", onExit);
+				childProcess?.off("error", onExit);
+				if (error) reject(error);
+				else resolve();
+			};
+			// The constructor-time exit/error handlers run first and set exitError.
+			const onExit = () => finish(this.exitError ?? new Error(`Agent process ended. Stderr: ${this.stderr}`));
+			const timer = setTimeout(
+				() => finish(new Error(`Timeout waiting for agent to become idle. Stderr: ${this.stderr}`)),
+				timeout,
+			);
 			const unsubscribe = this.onEvent((event) => {
-				if (event.type === "agent_settled") {
-					clearTimeout(timer);
-					unsubscribe();
-					resolve();
-				}
+				if (event.type === "agent_settled") finish();
 			});
+			childProcess?.once("exit", onExit);
+			childProcess?.once("error", onExit);
 		});
 	}
 

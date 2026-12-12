@@ -5,6 +5,7 @@ import { createInterface } from "node:readline";
 import { type Static, Type } from "typebox";
 import { writeOutputFile } from "../../../fs/output-files.ts";
 import { ensureTool } from "../../../management-http/tools-manager.ts";
+import { ByteTail, STDERR_TAIL_BYTES } from "../../../process/byte-tail.ts";
 import { isThreadSpawnEagain } from "../../../process/child-process.ts";
 import type { ExtensionContext, ExtensionToolContext, ToolDefinition } from "../../extensions/types.ts";
 import { GREP_DENY_GLOBS, isReadDenied } from "../../permissions/guard/rules/read.ts";
@@ -320,7 +321,7 @@ export function createGrepToolDefinition(
 								windowsHide: true,
 							});
 							const rl = createInterface({ input: child.stdout });
-							let stderr = "";
+							const stderrTail = new ByteTail(STDERR_TAIL_BYTES);
 							let matchCount = 0;
 							let seenMatches = 0;
 							const rows: GrepRow[] = [];
@@ -357,7 +358,7 @@ export function createGrepToolDefinition(
 								Math.max(0, deadline - Date.now()),
 							);
 							child.stderr?.on("data", (chunk) => {
-								stderr += chunk.toString();
+								stderrTail.push(chunk);
 							});
 
 							// Size of the full output, including lines past the byte cap that are counted but not stored.
@@ -511,6 +512,7 @@ export function createGrepToolDefinition(
 							let partialSearchWarning: string | undefined;
 							child.on("close", async (code) => {
 								cleanup();
+								const stderr = stderrTail.toString();
 								if (aborted) {
 									settle(() => reject(new Error("Operation aborted")));
 									return;

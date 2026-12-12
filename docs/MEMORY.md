@@ -188,7 +188,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   disparar (teste de vazamento do `mistral-conversations`; correção: timer limpo ao chegar o cabeçalho), e o libuv do
   Node 22 faz `listen` num caminho de socket Unix maior que `sun_path` truncando o nome em vez de falhar (daemon de
   sessão em segundo plano pendurado com `ENOENT` no `chmod`; correção: recusar o caminho antes do `listen`). Falha que
-  só aparece no CI: rodar o teste com o Node 22 antes de mexer no teste.
+  só aparece no CI: rodar o teste com o Node 22 antes de mexer no teste. Vale também para teste de tempo: em 2026-12-11
+  o `emphasis-scaling.test.ts` mediu 9,1x para entrada 4x no CI (limite 8x) e passou no gate local, porque o parse
+  superlinear de Markdown pesa mais no Node 22 (`"[x] ".repeat(n)`: 14x no Node 22 contra 8,7x no Node 24). Evidência:
+  PR #595, job `test (other)` de `c831dc2cf`.
 - 2026-12-06 gitleaks: o `ci-security` roda `check-leaks.sh --history` sobre todo o histórico do head, e os commits
   antigos ainda têm os arquivos nos caminhos de antes. Ao mover um teste listado num allowlist de `.gitleaks.toml`,
   acrescentar o caminho novo sem tirar o antigo; trocar um pelo outro deixou o scan de árvore limpo e o de histórico
@@ -418,6 +421,16 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   em `result.json` (`config.task.git_commit_id`) em todas essas versões, e o S2 o confere (ADR-0051). Evidência:
   `~/.local/share/uv/tools/harbor/uv-receipt.toml`; a classe base que `bench/harbor/nycode_agent.py` importa, em
   `harbor/agents/installed/` das duas versões no cache do uv.
+- 2026-12-11 medição: o pico de RSS (`ru_maxrss`, `/usr/bin/time`) do binário Bun do Nycode varia ~28 MiB com a
+  residência das páginas do próprio executável (tmpfs ou cache de página, mais o fault-around do kernel), sem mudança
+  no build: o mesmo arquivo mediu 94 MiB e 122 MiB no `--version` com 10 minutos de diferença, e duas árvores com o
+  mesmo código pareceram diferir 29 MiB. Compare builds só em rodadas intercaladas na mesma janela e use RssAnon
+  (smaps) como custo por processo. Evidência: `docs/perf/setup-lazy-binario-2026-12-11.md`.
+- 2026-12-11 binário: compile variantes do binário a partir do `packages/coding-agent` da própria árvore, como o
+  `build:binary`. Uma entrada fora do repositório que importa `@nycode/ai/...` pelo `node_modules` puxa o `dist`,
+  enquanto o CLI resolve `@nycode/*` pelos `paths` do tsconfig (o `src`), e módulos com estado ficam duplicados
+  (`auth/oauth/load.ts`): o registro cai numa cópia e o uso lê a outra. Sintoma: `Cannot find module
+  '/$bunfs/root/authorization-code/anthropic.ts'` no login.
 - 2026-12-11 bench: o braço `nycode` (`bench/arms/nycode`, via `bench_pi_base_url` de `bench/arms/oauth-token.sh`)
   reescreve o `providers.anthropic.baseUrl` do `models.json` do stage a cada partida: usa `$BENCH_API_BASE_URL` e
   REMOVE a chave quando a variável não existe. Quem redireciona o braço a um servidor local só escrevendo o
@@ -446,7 +459,15 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `packages/coding-agent/test/antigravity-acp/runtime/late-tool-result.test.ts` tinham 3 s cada (~1,3 s isolados) e
   um estourou num gate local de 2026-12-11 com carga ~80; o prazo passou a 15 s, como o do
   `session-store-concurrency.test.ts` da mesma extensão, e continua pegando travamento (os asserts são de
-  comportamento, não de tempo).
+  comportamento, não de tempo). E `packages/tui/test/markdown/inline/emphasis-scaling.test.ts` media parede (melhor de
+  três) e reprovou com carga ~74 (401 ms para ~70 ms de trabalho); agora mede CPU, e o parser quadrático de antes
+  ainda reprova (13 s de CPU).
+- 2026-12-11 testes: o TruffleHog do `ci-security` (`scripts/check-leaks.sh`, também em resultados não verificados)
+  marca um literal de string `esquema://usuário:senha@host` como URI com credencial, mesmo falsa. Num teste que
+  precisa de URL com credencial, monte-a em tempo de execução com a API `URL` (`url.username`, `url.password`), em vez
+  de pôr o arquivo na lista de exclusão do script: a exclusão tira o arquivo inteiro da varredura. Evidência:
+  `packages/coding-agent/test/self-update/managed-install-fetch.test.ts` (o literal reprovou o gate local; a versão
+  com a API `URL` passa no TruffleHog e o teste ainda falha se o erro repetir a URL).
 - 2026-12-11 testes: no fixture `packages/coding-agent/test/antigravity-acp/fixtures/fake-agent.mjs`, a ordem entre a
   chamada da ponte MCP (HTTP) e um pedido de permissão (stdio) não pode depender de atraso fixo. Com a máquina
   carregada, o `setTimeout(..., 20)` depois do handshake disparava antes de a ponte receber a chamada, e o caso
@@ -471,3 +492,11 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `bidirectional-protocol.test.ts` (RPC): o `initialize` do servidor de teste, que carrega as fontes TypeScript do
   agente, herdava os 5 s do teste de travamento e estourou com carga ~40; o handshake agora usa os 30 s padrão do
   cliente (`initializeTimeoutMs`), e os 5 s ficam só para o `prompt` que o teste confere.
+- 2026-12-11 CI: o gate local (`verify-all.sh`) não roda o job `mcp-conformance` do CI (`npm run
+  test:mcp-conformance`, que baixa `@modelcontextprotocol/conformance` com `npx`). Mudança no fluxo de autorização do
+  cliente MCP que muda o que a suíte reporta só aparece no CI: um check que deixa de ser reportado conta como regressão
+  contra `packages/coding-agent/test/extensions/mcp/conformance/baseline.json`. Ao mexer em `src/extensions/mcp/`,
+  rodar `npm run test:mcp-conformance` antes do push e atualizar o baseline e o README da pasta na mesma mudança.
+  Evidência: PR #595, job `mcp-conformance` de `c831dc2cf` (`auth/resource-mismatch` deixou de reportar
+  `authorization-server-metadata` depois que o cliente passou a conferir o recurso antes de consultar o servidor de
+  autorização).

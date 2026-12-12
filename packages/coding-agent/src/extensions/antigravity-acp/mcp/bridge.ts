@@ -8,19 +8,11 @@ import type { Tool } from "@nycode/ai";
 import { Value } from "typebox/value";
 
 import { AntigravityAcpError } from "../acp/protocol/errors.ts";
-import { PACKAGE_VERSION, PERMISSION_TOOL_NAME } from "../constants.ts";
-import { projectToolSchema } from "./schema.ts";
+import { PACKAGE_VERSION } from "../constants.ts";
+import { type BridgeTool, projectionFingerprint, projectTools, type ToolOmission } from "./projection.ts";
 
 const BODY_LIMIT = 1024 * 1024;
 const DEFAULT_PROGRESS_KEEPALIVE_MS = 15_000;
-
-interface BridgeTool {
-	mcpName: string;
-	piName: string;
-	description: string;
-	inputSchema: Record<string, unknown>;
-	originalSchema: Tool["parameters"];
-}
 
 export interface PiToolInvocation {
 	id: string;
@@ -32,27 +24,6 @@ export interface PiMcpBridgeOptions {
 	tools: readonly Tool[];
 	onCall: (invocation: PiToolInvocation) => Promise<CallToolResult>;
 	progressKeepaliveMs?: number;
-}
-
-export interface ToolOmission {
-	name: string;
-	reason: string;
-}
-
-export function piToolFingerprint(tools: readonly Tool[]): string {
-	const omissions: ToolOmission[] = [];
-	const projected = projectTools(tools, omissions);
-	return projectionFingerprint(projected, omissions);
-}
-
-function projectionFingerprint(tools: BridgeTool[], omissions: ToolOmission[]): string {
-	return JSON.stringify([tools.map((tool) => [tool.mcpName, tool.description, tool.inputSchema]), omissions]);
-}
-
-export function planToolProjection(tools: readonly Tool[]): ToolOmission[] {
-	const omissions: ToolOmission[] = [];
-	projectTools(tools, omissions);
-	return omissions;
 }
 
 export class PiMcpBridge {
@@ -201,34 +172,6 @@ export class PiMcpBridge {
 			await protocol.close();
 		}
 	}
-}
-
-function projectTools(tools: readonly Tool[], omissions: ToolOmission[]): BridgeTool[] {
-	const output: BridgeTool[] = [];
-	const names = new Set<string>();
-	for (const tool of tools) {
-		if (tool.name === PERMISSION_TOOL_NAME) continue;
-		const mcpName = `pi_${tool.name}`.replace(/[^a-zA-Z0-9_-]/gu, "_").slice(0, 64);
-		if (!mcpName || names.has(mcpName)) {
-			omissions.push({ name: tool.name, reason: "duplicate or invalid projected name" });
-			continue;
-		}
-		const projected = projectToolSchema(tool.parameters);
-		if (projected.kind === "omitted") {
-			omissions.push({ name: tool.name, reason: `schema omitted (${projected.reason})` });
-			continue;
-		}
-		const inputSchema = projected.schema;
-		names.add(mcpName);
-		output.push({
-			mcpName,
-			piName: tool.name,
-			description: tool.description,
-			inputSchema,
-			originalSchema: tool.parameters,
-		});
-	}
-	return output;
 }
 
 async function readJson(request: IncomingMessage): Promise<unknown> {

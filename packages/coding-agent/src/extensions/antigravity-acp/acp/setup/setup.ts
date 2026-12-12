@@ -5,13 +5,15 @@ import os from "node:os";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
-import { Open, type File as ZipFile } from "unzipper";
+import type { File as ZipFile } from "unzipper";
 
 import { atomicWriteFileSync } from "../../../../fs/atomic-write.ts";
 import { loadConfig, type RuntimeUpdateMode } from "../../config.ts";
 import { type AntigravityLaunch, resolveAntigravityAcpLaunch } from "../process/antigravity.ts";
+import { loadAntigravityAcpConnection } from "../process/connection.lazy.ts";
 import { fileBackedAcpEnvironment, providerAcpDirectory } from "../process/credential-storage.ts";
-import { AntigravityAcpConnection } from "../protocol/connection.ts";
+import { loadUnzipper } from "../process/unzipper.lazy.ts";
+import type { AntigravityAcpConnection } from "../protocol/connection.ts";
 import { AntigravityAcpError } from "../protocol/errors.ts";
 import {
 	type OfficialRegistryRelease,
@@ -352,6 +354,8 @@ async function extractRuntimeArchive(
 	destination: string,
 	release: ResolvedRuntimeRelease,
 ): Promise<void> {
+	// Lazy on purpose: unzipper (with bluebird) cost ~12 ms of every startup and only a runtime install extracts an archive.
+	const { Open } = await loadUnzipper();
 	const archive = await Open.file(archivePath);
 	validateRuntimeArchiveEntries(archive.files, release);
 	const expected = new Map<string, number>([
@@ -415,13 +419,16 @@ export function isExpectedRuntimeIdentity(
 	);
 }
 
-async function validateRuntime(directory: string, release: ResolvedRuntimeRelease): Promise<void> {
+export async function validateRuntime(directory: string, release: ResolvedRuntimeRelease): Promise<void> {
+	// Lazy on purpose: connection.ts pulls the ACP SDK and zod (~25 ms measured), needed only to validate an install.
+	// Loaded before the validation home exists, so a failed load leaves nothing behind.
+	const { AntigravityAcpConnection: Connection } = await loadAntigravityAcpConnection();
 	const home = fs.mkdtempSync(path.join(os.tmpdir(), "pi-acp-validation-"));
 	const env = fileBackedAcpEnvironment(home);
 	delete env.GEMINI_API_KEY;
 	let connection: AntigravityAcpConnection | undefined;
 	try {
-		connection = new AntigravityAcpConnection({
+		connection = new Connection({
 			cwd: directory,
 			command: path.join(directory, release.binaryName),
 			args: release.args,

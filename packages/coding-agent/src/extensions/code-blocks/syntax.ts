@@ -1,6 +1,6 @@
 /**
  * Realce por tipo de token com a paleta Atom One Dark / One Light (a mesma do "One Dark Pro" do VS Code), aplicada
- * sobre o HTML de classes do highlight.js. Base: highlight.js 10.7 styles/atom-one-{dark,light}.css; classes fora do
+ * sobre o HTML de classes do highlight.js. Base: highlight.js styles/atom-one-{dark,light}.css (10.7); classes fora do
  * CSS seguem a referência docs/css-classes-reference.rst e as escolhas do One Dark Pro. Lógica pura.
  */
 import { ensureContrast, hexToRgb, type RGB } from "./blocks.ts";
@@ -57,10 +57,10 @@ function build(c: Hues): SyntaxPalette {
 		emphasis: { italic: true },
 		strong: { bold: true },
 		// Referência do highlight.js sem cor no CSS: segue o papel semântico (One Dark Pro).
-		...g(S(c.hue3), "meta-keyword", "template-tag", "dispatch"),
+		...g(S(c.hue3), "meta-keyword", "template-tag", "dispatch", "computation-expression"),
 		...g(S(c.hue62), "builtin-name", "builtin-symbol", "constructor", "module", "module-access", "module-def"),
 		...g(S(c.hue1), "operator", "named-character"),
-		...g(S(c.hue4), "code", "character"),
+		...g(S(c.hue4), "code", "character", "regex"),
 		...g(S(c.hue6), "keyframePosition", "pattern", "pattern-match", "slot", "typing", "rest_arg"),
 		...g(S(c.hue2), "label", "message-name"),
 		...g(S(c.mono1), "punctuation", "brace", "identifier"),
@@ -99,7 +99,15 @@ const toHex = ([r, g, b]: RGB) => `#${[r, g, b].map((n) => n.toString(16).padSta
 // Tokens `syntax*` do tema do nycode -> classes do highlight.js. Token ausente (tema antigo) ou sem truecolor: fica a cor da paleta.
 const TOKEN_CLASSES: Record<string, string[]> = {
 	syntaxComment: ["comment", "quote"],
-	syntaxKeyword: ["doctag", "keyword", "formula", "meta-keyword", "template-tag", "dispatch"],
+	syntaxKeyword: [
+		"doctag",
+		"keyword",
+		"formula",
+		"meta-keyword",
+		"template-tag",
+		"dispatch",
+		"computation-expression",
+	],
 	syntaxFunction: ["symbol", "bullet", "meta", "selector-id", "title", "label", "message-name", "link"],
 	syntaxVariable: [
 		"attr",
@@ -123,6 +131,7 @@ const TOKEN_CLASSES: Record<string, string[]> = {
 		"meta-string",
 		"code",
 		"character",
+		"regex",
 		"section",
 		"name",
 		"selector-tag",
@@ -217,6 +226,19 @@ const ENTITIES: Record<string, string> = {
 };
 const unescapeEntities = (s: string) => s.replace(/&(amp|lt|gt|quot|#x27|#39);/g, (m) => ENTITIES[m] ?? m);
 
+/**
+ * Classe efetiva de `cls` no span `i` da pilha. highlight.js 11 marca sub-escopos como classes extras (`title class_`,
+ * `variable language_`) e envolve o `true`/`null` do JSON em `literal > keyword`; aqui voltam às classes do 10.
+ */
+function effectiveClass(cls: string, stack: string[][], i: number): string {
+	const classes = stack[i] ?? [];
+	if (cls === "title" && (classes.includes("class_") || stack.slice(0, i).some((c) => c.includes("class"))))
+		return "class>title";
+	if (cls === "variable" && classes.includes("language_")) return "built_in";
+	if (cls === "keyword" && stack[i - 1]?.includes("literal")) return "literal";
+	return cls;
+}
+
 /** Estilo do span mais interno que tem cor; ênfase/negrito/link de spans externos se somam. */
 function styleFor(stack: string[][], p: SyntaxPalette): Style | undefined {
 	let found: Style | undefined;
@@ -226,13 +248,9 @@ function styleFor(stack: string[][], p: SyntaxPalette): Style | undefined {
 	for (let i = stack.length - 1; i >= 0; i--) {
 		const classes = stack[i];
 		if (!classes) continue;
-		for (const cls of classes) {
-			const st =
-				cls === "title" && stack.slice(0, i).some((c) => c.includes("class"))
-					? p.byClass["class>title"]
-					: Object.hasOwn(p.byClass, cls)
-						? p.byClass[cls]
-						: undefined;
+		for (const raw of classes) {
+			const cls = effectiveClass(raw, stack, i);
+			const st = Object.hasOwn(p.byClass, cls) ? p.byClass[cls] : undefined;
 			if (!st) continue;
 			if (st.italic) italic = true;
 			if (st.bold) bold = true;

@@ -486,7 +486,9 @@ export class LatexParser {
 				return this.parseSequence("}");
 			}
 			if (this.source[this.position] === "\\") {
-				return this.parseCommand();
+				const command = this.parseCommand();
+				// The negative-space marker only has meaning inside a sequence; as an argument it is empty.
+				return command === NEGATIVE_SPACE ? "" : command;
 			}
 			const value = this.source[this.position] ?? "";
 			this.position++;

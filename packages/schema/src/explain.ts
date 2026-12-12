@@ -15,7 +15,6 @@ import {
 	uniqueCheck,
 } from "./compile/checks.ts";
 import type { Compiler } from "./compile/compiler.ts";
-import { sharedRegex } from "./compile/regex-cache.ts";
 import { isSchemaObject } from "./compile/resolver.ts";
 import type { SchemaObject, ValidationError } from "./types.ts";
 
@@ -140,7 +139,7 @@ export class Explainer {
 		if (typeof node.maxLength === "number" && n > node.maxLength) {
 			push("maxLength", `expected at most ${node.maxLength} characters`);
 		}
-		if (typeof node.pattern === "string" && !sharedRegex(node.pattern).test(v)) {
+		if (typeof node.pattern === "string" && !this.c.regex(node.pattern).test(v)) {
 			push("pattern", `expected to match ${node.pattern}`);
 		}
 		const formats = this.c.formats;
@@ -191,11 +190,11 @@ export class Explainer {
 		for (const k of Object.keys(properties)) {
 			if (Object.hasOwn(v, k) && v[k] !== undefined) this.walk(properties[k], b, v[k], pointer(path, k), out);
 		}
-		const patterns = isSchemaObject(node.patternProperties) ? Object.entries(node.patternProperties) : [];
+		const patterns = this.c.patternEntries(node.patternProperties);
 		for (const k of Object.keys(v)) {
 			let matched = Object.hasOwn(properties, k);
 			for (const [p, s] of patterns) {
-				if (sharedRegex(p).test(k)) {
+				if (p.test(k)) {
 					matched = true;
 					this.walk(s, b, v[k], pointer(path, k), out);
 				}

@@ -53,6 +53,35 @@ describe("sanitizeErrorText and telemetry error redaction", () => {
 		expect(sanitized).toBe(expected);
 	});
 
+	it.each([
+		['{"openai_api_key":"abc123def456ghi"}', "abc123def456ghi", '{"openai_api_key":"<redacted>"}'], // gitleaks:allow (fake credential the redaction must mask)
+		['{"x-api-key":"abc123def456ghi"}', "abc123def456ghi", '{"x-api-key":"<redacted>"}'], // gitleaks:allow (fake credential the redaction must mask)
+		["{'api_key': 'abc123def456ghi'}", "abc123def456ghi", "{'api_key': '<redacted>'}"], // gitleaks:allow (fake credential the redaction must mask)
+		["{'x-api-key': \"it's a secret\"}", "secret", "{'x-api-key': \"<redacted>\"}"], // gitleaks:allow (fake credential the redaction must mask)
+		["{'password': 'correct horse", "horse", "{'password': '<redacted>'"], // gitleaks:allow (fake credential the redaction must mask)
+		[
+			'{\\"openai_api_key\\":\\"abc123def456ghi\\"}', // gitleaks:allow (fake credential the redaction must mask)
+			"abc123def456ghi",
+			'{\\"openai_api_key\\":\\"<redacted>\\"}',
+		],
+	])("redacts prefixed, hyphenated and single-quoted secret keys in %s", (text, secret, expected) => {
+		const sanitized = sanitizeErrorText(text, 1000);
+		expect(sanitized).not.toContain(secret);
+		expect(sanitized).toBe(expected);
+	});
+
+	it("keeps neighbouring fields of a prefixed or single-quoted secret key", () => {
+		expect(sanitizeErrorText('{"x-api-key": "k1 k2", "model": "gpt"}', 1000)).toBe(
+			'{"x-api-key": "<redacted>", "model": "gpt"}',
+		);
+		expect(sanitizeErrorText("{'api_key': 'k1 k2', 'model': 'gpt'}", 1000)).toBe(
+			"{'api_key': '<redacted>', 'model': 'gpt'}",
+		);
+		expect(sanitizeErrorText('{"max_tokens": "4096", "api_keys_count": "3"}', 1000)).toContain(
+			'"max_tokens": "4096"',
+		);
+	});
+
 	it("keeps the structure of JSON around a redacted secret, escaped JSON included", () => {
 		const text = JSON.stringify({ error: JSON.stringify({ password: 'a"b c', model: "gpt" }) });
 		expect(JSON.parse(JSON.parse(sanitizeErrorText(text, 1000)).error)).toEqual({

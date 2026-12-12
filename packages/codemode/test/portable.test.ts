@@ -1,3 +1,7 @@
+import { copyFile, mkdtemp, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	type CodemodeRemote,
@@ -180,6 +184,39 @@ describe("RemoteCodemodeSandbox", () => {
 		}
 	});
 
+	// An operator's typo must not lift a limit: QuickJS reads a memory limit of 0 or NaN as none, and a budget of NaN or 0
+	// times every script out at its first poll. The request fails instead, naming the field.
+	it("fails every request when the operator's limits are not usable", async () => {
+		const memoryLimits = [0, 0.5, -1, Number.NaN, 2 ** 32 + 1000];
+		for (const maxMemoryLimitBytes of memoryLimits) {
+			const { remote } = recordingRemote({ maxMemoryLimitBytes });
+			const sandbox = new RemoteCodemodeSandbox({ remote: () => remote });
+			expect(await sandbox.execute("return 1"), String(maxMemoryLimitBytes)).toMatchObject({
+				ok: false,
+				error: {
+					kind: "sandbox",
+					message: `maxMemoryLimitBytes must be a number of bytes from 1 to 4294967295, got ${maxMemoryLimitBytes}`,
+				},
+			});
+		}
+		for (const maxInterruptBudget of INVALID_BUDGETS) {
+			const { remote } = recordingRemote({ maxInterruptBudget });
+			const sandbox = new RemoteCodemodeSandbox({ remote: () => remote });
+			expect(await sandbox.execute("return 1"), String(maxInterruptBudget)).toMatchObject({
+				ok: false,
+				error: {
+					kind: "sandbox",
+					message: `maxInterruptBudget must be a positive safe integer, got ${maxInterruptBudget}`,
+				},
+			});
+		}
+		const { remote } = recordingRemote({ maxInterruptBudget: 1_000_000, maxMemoryLimitBytes: 64 * 1024 * 1024 });
+		expect(await new RemoteCodemodeSandbox({ remote: () => remote }).execute("return 1")).toMatchObject({
+			ok: true,
+			value: 1,
+		});
+	});
+
 	it("tells the remote to stop when the caller aborts", async () => {
 		const { remote, served } = recordingRemote();
 		let started: () => void = () => {};
@@ -296,5 +333,20 @@ describe("bridge message guards", () => {
 			output: [],
 			calls: [],
 		});
+	});
+});
+
+describe("loadQuickJSWasm", () => {
+	it("retries a failed load on the next call and keeps a successful one", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "codemode-wasm-"));
+		try {
+			const path = join(dir, "quickjs.wasm");
+			await expect(loadQuickJSWasm(path)).rejects.toThrow(/ENOENT/);
+			await copyFile(createRequire(import.meta.url).resolve("quickjs-wasi/quickjs.wasm"), path);
+			const module = await loadQuickJSWasm(path);
+			expect(await loadQuickJSWasm(path)).toBe(module);
+		} finally {
+			await rm(dir, { recursive: true });
+		}
 	});
 });

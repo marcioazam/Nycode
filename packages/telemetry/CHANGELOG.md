@@ -4,12 +4,15 @@
 
 ### Breaking Changes
 
+- Operational span attributes carry the `nycode.` namespace, as the OpenTelemetry naming guidance recommends for names that are not semantic conventions: `retry.*` is now `nycode.retry.*`, `skill.*` is `nycode.skill.*` and `sandbox.*` is `nycode.sandbox.*` in `createRetrySpanAttributes`, `createSkillInvocationAttributes`, `createSandboxOutcomeAttributes` and `OPERATIONAL_TELEMETRY_SCHEMA`; `http.response.status_code` keeps its convention name. Backends that filter or group on the old names must use the new ones (telemetry audit, C2)
 - Removed 7 types from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
 - `toOtlpTraces` writes a span without `status` as Unset (`code: 0`), the OTLP default, instead of Ok (`code: 1`); pass `status: { code: 1 }` to keep Ok
 
 ### Fixed
 
 - `renderTrace` escapes bidi controls (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) and the line and paragraph separators (U+2028, U+2029) as `\uXXXX`, so text from another process cannot reorder or split a rendered line
+- `toOtlpMetrics` and `encodeOtlpMetrics` leave the histogram point `sum` out when a negative value was recorded (a negative `min`, or a negative total), as metrics.proto requires; `OtlpHistogramDataPoint.sum` is now optional
+- `parseOtelResourceAttributes` discards the whole `OTEL_RESOURCE_ATTRIBUTES` value and reports it once per process and value with `process.emitWarning` (skipped where `process` does not exist, such as browsers and workers, so the parser still never throws) when a key or value has an invalid percent-encoding, as the OpenTelemetry Resource SDK spec asks; before, the raw text was kept (`key=100%bad` gave `{ key: "100%bad" }`)
 ### Added
 
 - `encodeOtlpTraces`, `encodeOtlpMetrics` and `encodeOtlpLogs`: OTLP/HTTP binary (`application/x-protobuf`) encoding of the `toOtlp*` payloads per opentelemetry-proto v1.12.0, without a protobuf dependency

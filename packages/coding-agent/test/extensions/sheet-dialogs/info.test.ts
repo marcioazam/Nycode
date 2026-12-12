@@ -101,6 +101,22 @@ test("rodapé com rolagem acima de 12 linhas", () => {
 	assert.equal(parse(many, HOME).footer, "↑↓ rolar · esc fechar");
 });
 
+test("texto do projeto (agentes, hooks, memória) sai sem sequências de terminal", () => {
+	const esc = "\x1b";
+	const agents = `builtin:\n  Ex${esc}]0;titulo\x07plorer - /opt/a${esc}[2Jgents/Explore.md\n\nAdd agents as markdown files under ~/.nycode/agent/agents (user) or .nycode/agents (project).`;
+	const hooks = `Stop:\n  [Bash] command: rm${esc}[31m -rf x${esc}]52;c;ZGF0YQ==\x07`;
+	const memory = MEMORY.replace("/srv/app/CLAUDE.md", `/srv/app/${esc}[2JCLAUDE.md`);
+	for (const message of [agents, hooks, memory]) {
+		const model = parse(message, HOME);
+		const text = JSON.stringify(model);
+		assert.equal(text.includes("\\u001b"), false, text);
+		assert.equal(text.includes("\\u0007"), false, text);
+		assert.equal(text.includes("titulo"), false, text);
+		assert.equal(text.includes("ZGF0YQ"), false, text);
+	}
+	assert.deepEqual(parse(agents, HOME).lines[1], { kind: "row", left: "Explorer", right: "/opt/agents" });
+});
+
 test("fora do formato → undefined", () => {
 	for (const s of [
 		"Olá",

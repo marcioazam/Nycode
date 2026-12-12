@@ -87,6 +87,8 @@ afterEach(() => {
 
 // Classes estruturais: só envolvem tokens que já têm cor própria (título, parâmetros, nome da tag).
 const WRAPPERS = new Set(["function", "class", "params", "tag"]);
+// Sem cor própria: `char` só aparece em `char escape_` (herda a cor da string) e `property` fica como no highlight.js 10.
+const INHERIT = new Set(["char", "property"]);
 
 test("catálogo de classes: toda classe que alguma das ~190 gramáticas emite tem estilo (ou é invólucro)", () => {
 	const seen = new Set<string>();
@@ -96,7 +98,12 @@ test("catálogo de classes: toda classe que alguma das ~190 gramáticas emite te
 		const rec = m as Record<string, unknown>;
 		for (const k of ["className", "scope"]) {
 			const val = rec[k];
-			if (typeof val === "string") for (const c of val.split(/[ .]/)) if (c) seen.add(c);
+			// highlight.js 11 emits the sub-scopes of "a.b.c" as the classes "a", "b_", "c__".
+			if (typeof val === "string") {
+				for (const c of val.split(/\s+/)) {
+					for (const [i, part] of c.split(".").entries()) if (part) seen.add(part + "_".repeat(i));
+				}
+			}
 		}
 		for (const k of ["contains", "variants", "starts"]) {
 			const v = rec[k];
@@ -106,7 +113,9 @@ test("catálogo de classes: toda classe que alguma das ~190 gramáticas emite te
 	};
 	for (const l of hljs.listLanguages()) walk(hljs.getLanguage(l), new Set());
 	assert.ok(seen.size > 40);
-	const missing = [...seen].filter((c) => !ONE_DARK.byClass[c] && !WRAPPERS.has(c));
+	const missing = [...seen].filter(
+		(c) => !ONE_DARK.byClass[c] && !WRAPPERS.has(c) && !INHERIT.has(c) && !c.endsWith("_"),
+	);
 	assert.deepEqual(missing, []);
 	assert.deepEqual(Object.keys(ONE_DARK.byClass).sort(), Object.keys(ONE_LIGHT.byClass).sort());
 });
@@ -197,11 +206,12 @@ test("etiquetas comuns acham gramática do highlight.js pelo catálogo do Lingui
 		"mm",
 		"awk",
 		"vim",
+		"graphql",
 	];
 	const none = tags.filter((t) => !resolveLang(t).grammars.some((c) => hljs.getLanguage(c)));
 	assert.deepEqual(none, []);
-	// Sem gramática no highlight.js 10.7 do nycode: rótulo colorido, código em texto neutro.
-	for (const t of ["graphql", "zig"]) assert.ok(!resolveLang(t).grammars.some((c) => hljs.getLanguage(c)), t);
+	// Sem gramática no highlight.js 11.12 do nycode: rótulo colorido, código em texto neutro.
+	for (const t of ["zig"]) assert.ok(!resolveLang(t).grammars.some((c) => hljs.getLanguage(c)), t);
 });
 
 test("cores de rótulo do catálogo inteiro passam 4.5:1 depois do ajuste", () => {

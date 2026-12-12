@@ -5,6 +5,7 @@ import type { SimpleStreamOptions, StreamFunction } from "../../types/request-op
 import type { TranscriptContext } from "../../types/tools-and-context.ts";
 import { readBoundedErrorResponse, safeJsonStringify, truncateErrorText } from "../../utils/errors/error-body.ts";
 import { headersToRecord } from "../../utils/http/headers.ts";
+import { normalizeTimeoutMs } from "../../utils/http/timeout.ts";
 import { AssistantMessageEventStream } from "../../utils/stream/event-stream.ts";
 import { withEnvStreamIdleTimeout } from "../../utils/stream/stream-idle.ts";
 import { stripTrailingSlashes } from "../../utils/text/text.ts";
@@ -178,11 +179,12 @@ async function requestMistralStream(
 	const headers = buildMistralHeaders(model, apiKey, options);
 	// The timeout covers only the wait for response headers. Long streams (e.g. extended thinking)
 	// must not be cut off by a fixed deadline; body stalls are left to the HTTP client idle timeout.
-	const timeoutMs = options?.timeoutMs ?? 60_000;
+	// 0 means no deadline and a negative or non-finite value throws, as in the Codex adapter.
+	const timeoutMs = normalizeTimeoutMs(options?.timeoutMs) ?? 60_000;
 	// A timer cleared once headers arrive, not AbortSignal.timeout: on Node 22 a pending timeout signal combined with
 	// AbortSignal.any keeps the whole call (stream, partial messages) reachable until it fires.
 	const headerTimeout = new AbortController();
-	const headerTimer = setTimeout(() => headerTimeout.abort(), timeoutMs);
+	const headerTimer = timeoutMs > 0 ? setTimeout(() => headerTimeout.abort(), timeoutMs) : undefined;
 	let response: Response;
 	try {
 		response = await (options?.fetch ?? globalThis.fetch)(url, {

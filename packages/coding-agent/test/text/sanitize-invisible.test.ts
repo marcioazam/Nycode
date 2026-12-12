@@ -96,6 +96,11 @@ describe("sanitizeBinaryOutput", () => {
 		expect(sanitizeBinaryOutput("a\0b\x07c\x1bd\te\nf\rg\x0bh\x0ci\x1fj")).toBe("abcd\te\nf\rghij");
 	});
 
+	// ECMA-48 / CWE-150: DEL and the C1 controls (U+0080-U+009F; U+009B is CSI, U+009D OSC, U+0090 DCS) reach the terminal.
+	it("removes DEL and every C1 control, and keeps the Latin-1 text around them", () => {
+		expect(sanitizeBinaryOutput("a\x7fb\x80c\x90d\x9be\x9df\x9fg\u00a0h\u00e9i")).toBe("abcdefg\u00a0h\u00e9i");
+	});
+
 	it("removes the interlinear annotation characters and keeps surrogate pairs", () => {
 		expect(sanitizeBinaryOutput("a\uFFF9b\uFFFAc\uFFFBd😀")).toBe("abcd😀");
 	});

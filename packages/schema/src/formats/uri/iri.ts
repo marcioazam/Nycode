@@ -50,16 +50,18 @@ function NarrowIpvFuture(value: string): string {
 	return value.length < IpvFutureMatchMaxLength ? value.replace(IpvFutureMatch, "[::1]") : value;
 }
 
-// RFC 3987 rules the URL parser does not enforce: "[" and "]" only around an IP literal host, so never after the
-// authority; at most one "@" in the authority, where it ends the userinfo; and, in a relative-path reference, no ":"
-// in the first segment (ipath-noscheme), where it would read as a scheme.
+// RFC 3987 rules the URL parser does not enforce: "[" and "]" only around an IP literal host, so never in the userinfo
+// (iuserinfo) or after the authority; at most one "@" in the authority, where it ends the userinfo; and, in a
+// relative-path reference, no ":" in the first segment (ipath-noscheme), where it would read as a scheme.
 const IriParts = /^([a-zA-Z][a-zA-Z0-9+.-]*:)?(?:\/\/([^/?#]*))?(.*)$/s;
 
 /** Whether `value` breaks one of those rules; `reference` adds the relative-path rule of an IRI reference. */
 export function BreaksIriGrammar(value: string, reference: boolean): boolean {
 	// The s flag lets every string match; `?? []` only satisfies the type.
 	const [, scheme, authority = "", rest = ""] = IriParts.exec(value) ?? [];
-	if (/[[\]]/.test(rest) || authority.indexOf("@") !== authority.lastIndexOf("@")) return true;
+	const at = authority.indexOf("@");
+	if (/[[\]]/.test(rest) || at !== authority.lastIndexOf("@")) return true;
+	if (at >= 0 && /[[\]]/.test(authority.slice(0, at))) return true;
 	return reference && scheme === undefined && /^[^/?#:]*:/.test(value);
 }
 /**

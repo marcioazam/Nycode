@@ -9,7 +9,7 @@ import {
 	redactJsonValue,
 	redactSessionJsonl,
 } from "../../../src/core/bug-report/bug-report.ts";
-import { recordCrash } from "../../../src/core/bug-report/crash-log.ts";
+import { type CrashRecord, recordCrash } from "../../../src/core/bug-report/crash-log.ts";
 import type { ModelRuntime } from "../../../src/core/models/model-runtime.ts";
 import { SessionManager } from "../../../src/core/session/session-manager.ts";
 import { redactSecretsText } from "../../../src/text/redact-secrets.ts";
@@ -64,8 +64,32 @@ describe("redactSecretsText", () => {
 		expect(redactSecretsText(out)).toBe(out);
 	});
 
+	it("redacts a JSON secret value that has spaces, is short or sits under a prefixed key, up to its closing quote", () => {
+		const text = `{"password":"correct horse battery","secret":"abc","access_token":"two words","user":"bob smith"}`;
+		const out = redactSecretsText(text);
+		expect(out).toBe(
+			`{"password":"<redacted>","secret":"<redacted>","access_token":"<redacted>","user":"bob smith"}`,
+		);
+		expect(redactSecretsText(out)).toBe(out);
+	});
+
+	it("redacts the JSON form escaped inside a string, keeping the structure", () => {
+		// The JSON text `{"api_key":"ab cd","note":"x \"y\" z"}` embedded in a JSON string.
+		const inner = `{"api_key":"ab cd","password":"p q \\"r\\" s","note":"keep"}`;
+		const text = JSON.stringify(inner);
+		const out = redactSecretsText(text);
+		expect(out).not.toMatch(/ab cd|p q|r\\/);
+		expect(out).toContain(String.raw`\"note\":\"keep\"`);
+		expect(JSON.parse(JSON.parse(out) as string)).toEqual({
+			api_key: "<redacted>",
+			password: "<redacted>",
+			note: "keep",
+		});
+		expect(redactSecretsText(out)).toBe(out);
+	});
+
 	it("stays linear on hostile input", () => {
-		const hostile = `${"Bearer ".repeat(20_000)}${"https://a:".repeat(20_000)}${"token= ".repeat(20_000)}`;
+		const hostile = `${"Bearer ".repeat(20_000)}${"https://a:".repeat(20_000)}${"token= ".repeat(20_000)}${'{\\"password\\":\\"'.repeat(20_000)}${'{"secret":"'.repeat(20_000)}`;
 		const start = performance.now();
 		redactSecretsText(hostile);
 		expect(performance.now() - start).toBeLessThan(1_000);
@@ -89,6 +113,41 @@ describe("crash log redaction", () => {
 		expect(persisted).not.toContain(BEARER_SAMPLE);
 		expect(persisted).not.toContain(OPENAI_SAMPLE);
 		expect(persisted).toContain("Bearer <redacted>");
+	});
+});
+
+describe("crash records in a bug report", () => {
+	const record: CrashRecord = {
+		timestamp: "2026-12-11T00:00:00.000Z",
+		version: "1.0.0",
+		kind: "fatal_error",
+		message: `GET https://api.example/v1?access_token=${fake("tok", "en123456")}&model=x failed`,
+		stack: `Error\n    at https://api.example/cb?code=1&X-Amz-Signature=${fake("dead", "beef01")}`,
+		sessionFile: "/home/me/.nycode/sessions/--home-me-secret-project--/s.jsonl",
+		cwd: "/home/me/secret-project",
+	};
+
+	it("leaves the cwd and the session file out unless the transcript is included", () => {
+		const out = collectBugReportDiagnostics(SessionManager.inMemory(), [record], false);
+		const text = JSON.stringify(out.crashes);
+		expect(text).not.toContain("secret-project");
+		expect(out.crashes[0]).not.toHaveProperty("cwd");
+		expect(out.crashes[0]).not.toHaveProperty("sessionFile");
+		expect(out.crashes[0]?.kind).toBe("fatal_error");
+	});
+
+	it("keeps the cwd and the session file when the transcript is included", () => {
+		const out = collectBugReportDiagnostics(SessionManager.inMemory(), [record], true);
+		expect(out.crashes[0]).toMatchObject({ cwd: record.cwd, sessionFile: record.sessionFile });
+	});
+
+	it("redacts secret query parameters in free text of the message and the stack", () => {
+		for (const include of [false, true]) {
+			const text = JSON.stringify(collectBugReportDiagnostics(SessionManager.inMemory(), [record], include).crashes);
+			expect(text).not.toContain("en123456");
+			expect(text).not.toContain("beef01");
+			expect(text).toContain("model=x");
+		}
 	});
 });
 

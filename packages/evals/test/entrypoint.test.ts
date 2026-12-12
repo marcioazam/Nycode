@@ -109,6 +109,34 @@ describe("eval docker entrypoint runBounded (soteiros F1, F2)", () => {
 		);
 		expect(cleanup).toHaveBeenCalledTimes(1);
 	});
+
+	it("keeps the limit failure when the cleanup throws too", () => {
+		const cleanupFailure = new Error("chown failed");
+		const cleanup = vi.fn(() => {
+			throw cleanupFailure;
+		});
+
+		let failure: unknown;
+		try {
+			runBounded(join(tmpdir(), "nycode-eval-missing-command"), [], options, cleanup);
+		} catch (error) {
+			failure = error;
+		}
+
+		expect(failure).toBeInstanceOf(AggregateError);
+		expect(failure).toHaveProperty("message", expect.stringContaining("failed to run or exceeded"));
+		expect(failure).toHaveProperty("errors.0.cause.code", "ENOENT");
+		expect(failure).toHaveProperty("errors.1", cleanupFailure);
+	});
+
+	it("reports the cleanup failure when the command itself succeeded", () => {
+		const cleanupFailure = new Error("chown failed");
+		expect(() =>
+			runBounded(process.execPath, ["-e", "0"], options, () => {
+				throw cleanupFailure;
+			}),
+		).toThrow(cleanupFailure);
+	});
 });
 
 describe("eval docker entrypoint restoreArtifactOwnership (soteiros F2)", () => {

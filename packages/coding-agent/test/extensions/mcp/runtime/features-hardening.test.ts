@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionContext } from "../../../../src/core/extensions/types.ts";
 import { handleElicitation } from "../../../../src/extensions/mcp/features/elicitation.ts";
 import { parsePromptCommandArgs } from "../../../../src/extensions/mcp/features/prompts.ts";
@@ -145,5 +145,129 @@ describe("MCP features hardening regressions and properties (U02-EXT30)", () => 
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
+	});
+
+	describe("task polling", () => {
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		const client = (getTask: McpTaskClient["getTask"]): McpTaskClient => ({
+			createToolTask: async () => ({ task: { taskId: "t-1", status: "working", pollIntervalMs: 250 } }),
+			getTask,
+			getTaskResult: async () => ({ content: [] }),
+			updateTask: async () => ({ taskId: "t-1", status: "working" }),
+			cancelTask: async () => ({ taskId: "t-1", status: "cancelled" }),
+		});
+
+		const withManager = async (body: (mgr: McpTaskManager, dir: string) => Promise<void>) => {
+			vi.useFakeTimers();
+			const dir = mkdtempSync(join(tmpdir(), "nycode-mcp-poll-"));
+			const mgr = new McpTaskManager({ agentDir: dir, sessionId: "poll-session", cwd: dir });
+			try {
+				await body(mgr, dir);
+			} finally {
+				mgr.dispose();
+				rmSync(dir, { recursive: true, force: true });
+			}
+		};
+		const unknownTask = () => {
+			throw new Error("-32602: unknown task");
+		};
+
+		// L6-03 and C1 review: a poll error used to end polling with the task stuck in `working`; now three
+		// consecutive failures mark it failed, and any success in between resets the count.
+		it("polls again after one failed poll and completes the task", async () => {
+			await withManager(async (mgr) => {
+				const getTask = vi
+					.fn<McpTaskClient["getTask"]>()
+					.mockImplementationOnce(async () => unknownTask())
+					.mockResolvedValue({ taskId: "t-1", status: "completed" });
+				await mgr.startTask("srv", "tool", {}, client(getTask));
+
+				await vi.advanceTimersByTimeAsync(60_000);
+
+				expect(getTask).toHaveBeenCalledTimes(2);
+				expect(mgr.get("t-1")?.status).toBe("completed");
+				expect(vi.getTimerCount()).toBe(0);
+			});
+		});
+
+		it("resets the failure count after a successful poll", async () => {
+			await withManager(async (mgr) => {
+				const working = { taskId: "t-1", status: "working" as const };
+				const getTask = vi
+					.fn<McpTaskClient["getTask"]>()
+					.mockImplementationOnce(async () => unknownTask())
+					.mockImplementationOnce(async () => unknownTask())
+					.mockResolvedValueOnce(working)
+					.mockImplementationOnce(async () => unknownTask())
+					.mockImplementationOnce(async () => unknownTask())
+					.mockResolvedValue({ taskId: "t-1", status: "completed" });
+				await mgr.startTask("srv", "tool", {}, client(getTask));
+
+				await vi.advanceTimersByTimeAsync(60_000);
+
+				expect(getTask).toHaveBeenCalledTimes(6);
+				expect(mgr.get("t-1")?.status).toBe("completed");
+			});
+		});
+
+		it("marks a task failed after three consecutive failed polls and leaves no timer", async () => {
+			await withManager(async (_mgr, dir) => {
+				const runRegistry = new RunRegistry();
+				const changes: string[] = [];
+				const mgr = new McpTaskManager({
+					agentDir: dir,
+					sessionId: "poll-failing",
+					cwd: dir,
+					runRegistry,
+					onStatusChange: (task) => changes.push(task.status),
+				});
+				const getTask = vi.fn(async () => unknownTask());
+				await mgr.startTask("srv", "tool", {}, client(getTask));
+
+				await vi.advanceTimersByTimeAsync(60_000);
+
+				expect(getTask).toHaveBeenCalledTimes(3);
+				expect(mgr.get("t-1")).toMatchObject({
+					status: "failed",
+					statusMessage: "polling failed: -32602: unknown task",
+				});
+				expect(mgr.loadPersisted().map((t) => [t.taskId, t.status])).toEqual([["t-1", "failed"]]);
+				expect(changes).toEqual(["failed"]);
+				expect(runRegistry.get("mcp-task-t-1")).toMatchObject({ state: "failed", exitCode: 1 });
+				expect(vi.getTimerCount()).toBe(0);
+				mgr.dispose();
+			});
+		});
+
+		it("keeps polling while the server has no connected client yet", async () => {
+			vi.useFakeTimers();
+			const dir = mkdtempSync(join(tmpdir(), "nycode-mcp-poll-"));
+			const mgr = new McpTaskManager({ agentDir: dir, sessionId: "poll-session", cwd: dir });
+			try {
+				mkdirSync(join(dir, "mcp-tasks"), { recursive: true });
+				writeFileSync(
+					join(dir, "mcp-tasks", "poll-session.json"),
+					JSON.stringify([
+						{ taskId: "t-1", server: "srv", tool: "t", status: "working", pollIntervalMs: 250, updatedAt: 1 },
+					]),
+				);
+				const getTask = vi.fn(async () => ({ taskId: "t-1", status: "completed" as const }));
+				const connected = client(getTask);
+				let attempts = 0;
+				const getClient = vi.fn(async () => (++attempts < 3 ? undefined : connected));
+
+				mgr.resumeAll(getClient);
+				await vi.advanceTimersByTimeAsync(60_000);
+
+				expect(getClient).toHaveBeenCalledTimes(3);
+				expect(getTask).toHaveBeenCalledTimes(1);
+			} finally {
+				mgr.dispose();
+				rmSync(dir, { recursive: true, force: true });
+			}
+		});
 	});
 });

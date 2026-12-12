@@ -4,6 +4,14 @@
 	"description": "Terminal User Interface library with differential rendering for efficient text-based applications",
 	"type": "module",
 	"main": "dist/index.js",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js",
+			"default": "./dist/index.js"
+		},
+		"./package.json": "./package.json"
+	},
 	"scripts": {
 		"clean": "node ../../scripts/package-files.mjs clean dist",
 		"build": "tsc -p tsconfig.build.json",
@@ -29,7 +37,8 @@
 		"native/linux/src/**/*.{c,h}",
 		"native/linux/build.sh",
 		"native/linux/README.md",
-		"README.md"
+		"README.md",
+		"LICENSE"
 	],
 	"keywords": [
 		"tui",

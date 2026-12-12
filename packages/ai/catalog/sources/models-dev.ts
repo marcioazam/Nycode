@@ -187,6 +187,11 @@ function reasoningOptions(reasoning: ModelsDevV2Model["capabilities"]["reasoning
 	return options;
 }
 
+/** RFC 6749 §3.2: the endpoint a base URL names gets the user's credentials, so the catalog only takes https. */
+function isHttpsUrl(url: string): boolean {
+	return URL.canParse(url) && new URL(url).protocol === "https:";
+}
+
 export function normalizeModelsDevModel(model: ModelsDevV2Model): ModelsDevModel {
 	const input = model.modalities?.input ?? [];
 	const reasoning = model.capabilities?.reasoning;
@@ -206,11 +211,13 @@ export function normalizeModelsDevModel(model: ModelsDevV2Model): ModelsDevModel
 		contextWindow: model.limit?.context,
 		maxTokens: model.limit?.output,
 		cost: normalizeCost(model.cost),
-		apis: Object.entries(model.api ?? {}).map(([protocol, entry]) => ({
-			protocol,
-			baseUrl: entry.base_url,
-			aisdk: entry.sdk?.aisdk,
-		})),
+		apis: Object.entries(model.api ?? {}).flatMap(([protocol, entry]) => {
+			if (!isHttpsUrl(entry.base_url)) {
+				console.warn(`Skipping models.dev API ${model.id}/${protocol}: base URL is not https`);
+				return [];
+			}
+			return [{ protocol, baseUrl: entry.base_url, aisdk: entry.sdk?.aisdk }];
+		}),
 		source: model,
 	};
 }

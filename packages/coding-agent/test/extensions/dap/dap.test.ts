@@ -150,6 +150,37 @@ describe("debug tool", () => {
 		}
 	});
 
+	it.skipIf(process.platform === "win32")(
+		"kill() escalates to SIGKILL for an adapter that ignores SIGTERM",
+		async () => {
+			const script =
+				'process.on("SIGTERM", () => {}); console.error("pid=" + process.pid); setInterval(() => {}, 1000);';
+			const client = new DapClient(process.execPath, ["-e", script], process.cwd());
+			const alive = (pid: number): boolean => {
+				try {
+					process.kill(pid, 0);
+					return true;
+				} catch {
+					return false;
+				}
+			};
+			let pid = 0;
+			try {
+				for (let i = 0; i < 100 && !pid; i++) {
+					pid = Number(/pid=(\d+)/.exec(client.stderr)?.[1] ?? 0);
+					if (!pid) await new Promise((resolve) => setTimeout(resolve, 50));
+				}
+				expect(pid).toBeGreaterThan(0);
+				client.kill();
+				for (let i = 0; i < 80 && alive(pid); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+				expect(alive(pid)).toBe(false);
+			} finally {
+				if (pid && alive(pid)) process.kill(pid, "SIGKILL");
+			}
+		},
+		15_000,
+	);
+
 	it("keeps only well-formed adapters from dap.json and isolates defaults (U02-EXT31-002)", () => {
 		expect(Object.keys(loadAdapters(agentDirWithFake()))).toEqual(["python", "lldb", "fake"]);
 

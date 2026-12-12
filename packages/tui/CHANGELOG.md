@@ -4,9 +4,25 @@
 
 ### Breaking Changes
 
+- The package now has an `exports` map (`.` with `types`, `import` and `default`, plus `./package.json`): deep imports such as `@nycode/tui/dist/...` stop resolving. Nothing in the repository imports a subpath (tui audit, L6-06).
 - Removed 21 values and 40 types from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
+### Added
+
+- `tui.app.debug` keybinding (default `shift+ctrl+d`) for the `TUI.onDebug` callback; it can be rebound or disabled in `keybindings.json` like any other action. The key was fixed before (tui audit, Q9).
+- `tui.select.toggle` keybinding (default `space`) for the key that changes a setting in `SettingsList`, and the hint names the configured key; before, a plain space was hard-coded (tui coverage audit, F5). A terminal that reports a plain space as `ESC[32u` now toggles too.
+
 ### Fixed
 
+- Clicking a link opens it through the OS opener only for `http:`, `https:` and `mailto:` targets; any other scheme, `file:` included, is not opened and the click falls through as an ordinary click. Link targets come from model output, and the OS openers may run a `file:` target such as a `.bat`. Emitting `file://` links is unchanged, and the terminal's own Ctrl+click on OSC 8 links is outside the TUI (tui audit, `file:` click)
+- Text drawn by the TUI no longer carries bidi embeddings, overrides and isolates (U+202A to U+202E, U+2066 to U+2069); before, only the window title dropped them, so text that others wrote could reorder what a line showed (Trojan Source). Directional marks, Unicode tags and right-to-left letters are untouched (tui audit, Q10).
+- `VStack.render` without a viewport gives a growing `ScrollView` (`basis: 0, grow: 1`) its content height, so the repaint `ui.stop()` leaves behind shows the whole transcript and not only the dock (tui audit, L3-02).
+- Markdown with many unclosed `*` or `_` openers (`**a* ` repeated) parses in linear time instead of quadratic (20 000 characters took over a second). An emphasis opener now looks at most 64 delimiter runs ahead for its closer; a closer further away leaves the opener as text (tui audit, L2b-02).
+- A long Markdown line of brackets and plain words (`[x] ` repeated) parses in linear time. The inline math `start` hook read the whole rest of the source once per text token, and the emphasis window scan ran at every position even where no `*` or `_` opens emphasis; on Node 22, 4x input took 14 times as long. The hook now stops at the first `\`, `<`, `!`, `[`, backtick, `*` or `_`, where marked's text rule ends the token anyway, and only `*` or `_` starts the scan (4x input: about 3 times as long). A line whose tokens end only at `http`, `www.`, an email address, `~` or two spaces before a line break is still read to its end at each token, as before. One tokenization changes: a `$` that follows a `*`, `_`, `!` or backtick inside a run of email address characters ending in `@` no longer cuts the text before it, so marked's text rule sees the `@` as it does without math, and a `www.` run there becomes a link instead of holding inline math. This changed 1 of 30 000 random inputs and none of the repository's Markdown files.
+- Markdown LaTeX no longer prints a NUL byte when `\!` is a command argument (`\frac\!{a}{b}`, `x^\!`, `\sqrt\!`); the argument is empty.
+- Wrapping one word that breaks into more than about 125 000 lines, and a `VStack` child with that many lines, no longer throw `RangeError: Maximum call stack size exceeded`.
+- A transcript search query longer than about 50 000 characters (a large paste) shows no matches instead of crashing the render with "Regular expression too large" (tui audit, L3-03).
+- `SettingsList` shows each control character of a label (theme file names, extension tool names) as a space instead of sending it to the terminal.
+- The package ships a `LICENSE` file (MIT), listed in `files` (tui audit, L6-08).
 - Markdown numeric character references that decode to terminal control characters (`&#27;`, `&#x1b;`, `&#x9b;`, `&#13;`) are stripped from rendered text, like raw control characters in the source. Before, marked decoded them after the source sanitizer and the escape reached the terminal (tui audit, L2b-01)
 - Nested lists and blockquotes deeper than the width drop the list marker once it leaves no column for content, so the output grows linearly with the depth instead of quadratically (tui audit, L2b-03)
 - An incomplete input sequence longer than 4096 characters no longer grows the pending input buffer without bound: without a terminal reply header, or with a header of 4096 characters or more, it is discarded; a reply keeps its header and stays pending until its terminator, losing its middle (tui audit, L1-01)
@@ -18,6 +34,10 @@
 - The editor's autocomplete menu shows each run of control characters in an item's label or description as one space (file names come from disk); accepting the item still passes the provider's original item to `applyCompletion` (tui audit, L4-01)
 - Tests pin that Kitty and modifyOtherKeys sequences with a code point above U+10FFFF decode to `undefined` instead of throwing (tui audit, L5-04)
 - README: the overlay options example no longer repeats keys, the newline keys match `tui.input.newLine`, `VirtualTerminal` (not exported) is gone, the large-paste marker rule is complete, and the debug logging section covers `NYCODE_TUI_DEBUG` and `NYCODE_TUI_DEBUG_REDRAW` (tui audit, L6-04)
+- Overlay options take whole cells: a fractional `row`, `col`, `width`, `minWidth`, `maxHeight`, `offsetX`, `offsetY` or margin is rounded down, so `{ row: 1.5 }` or `{ anchor: "center", offsetY: 0.5 }` no longer throws `TypeError` in the render and `{ col: 2.5 }` no longer leaves a line one cell short (tui coverage audit, F1).
+- `Loader` (and so the working indicator) accepts an `intervalMs` only when it is finite and between 0 and 2^31-1 (a value below 1 ms is raised to 1 ms, the shortest Node timer); `Infinity`, `NaN`, 0, a negative value or a larger one falls back to the 80 ms default instead of recursing until `Maximum call stack size exceeded` or spinning a 1 ms timer (tui coverage audit, F3).
+- `SettingsList` shows each control character of a current value and of a description as a space, like it already did for a label, and renders a list of 200 000 items instead of throwing `RangeError` when it measures the widest label (tui coverage audit, F4 and F6).
+- The mouse result docs say that a result with only `render` set is ignored, and a stale comment in the package entry point is gone (tui coverage audit, F9 and F10).
 
 ## [2.1.0] - 2026-12-08
 

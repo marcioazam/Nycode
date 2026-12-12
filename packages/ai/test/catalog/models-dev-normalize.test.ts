@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type ModelsDevV2Model, modelsDevCost, normalizeModelsDevModel } from "../../catalog/sources/models-dev.ts";
 
 type InputOverride = { when: Record<string, unknown>; price: number };
@@ -61,5 +61,40 @@ describe("normalizeModelsDevModel", () => {
 		const model = modelWithInputOverrides([]);
 		model.cost = { text: { input: { unit: "image", price: 1 }, output: { price: 2 } } };
 		expect(normalizeModelsDevModel(model).cost).toEqual({});
+	});
+});
+
+// RFC 6749 §3.2: an endpoint the catalog turns into a model's `baseUrl` receives the user's credentials, so a
+// models.dev entry that is not https is dropped (the build skips a model that no longer lists its protocol).
+describe("models.dev API base URLs", () => {
+	function apisOf(api: Record<string, { base_url: string }>) {
+		return normalizeModelsDevModel({ ...modelWithInputOverrides([]), api }).apis;
+	}
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("keeps an https base URL", () => {
+		expect(apisOf({ messages: { base_url: "https://api.example.test/v1" } })).toEqual([
+			{ protocol: "messages", baseUrl: "https://api.example.test/v1", aisdk: undefined },
+		]);
+	});
+
+	it.each([
+		"http://api.example.test/v1",
+		"ftp://api.example.test/v1",
+		"file:///etc/passwd",
+		"javascript:alert(1)",
+		"//api.example.test/v1",
+		"api.example.test/v1",
+		"",
+	])("drops %j and warns", (baseUrl) => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		expect(apisOf({ chat: { base_url: baseUrl }, messages: { base_url: "https://ok.example.test" } })).toEqual([
+			{ protocol: "messages", baseUrl: "https://ok.example.test", aisdk: undefined },
+		]);
+		expect(warn).toHaveBeenCalledOnce();
+		expect(String(warn.mock.calls[0]?.[0])).toContain("chat");
 	});
 });

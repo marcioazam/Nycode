@@ -102,7 +102,9 @@ export class ToolCallHooks {
 		toolCall: BeforeToolCallContext["toolCall"],
 		args: unknown,
 	): BeforeToolCallResult | undefined {
-		const tool = this.#s.agent.state.tools.find((candidate) => candidate.name === toolCall.name);
+		// A codemode or deferred tool runs through `ctx.executeTool()` without being declared in `agent.state.tools`.
+		const named = (candidate: { name: string }) => candidate.name === toolCall.name;
+		const tool = this.#s.tools.getCallableTools().find(named) ?? this.#s.agent.state.tools.find(named);
 		if (!tool) return undefined;
 		try {
 			validateToolArguments(tool, { ...toolCall, arguments: args as typeof toolCall.arguments });

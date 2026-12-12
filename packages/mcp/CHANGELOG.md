@@ -4,6 +4,7 @@
 
 ### Breaking Changes
 
+- `StdioTransport` without `inheritEnv` passes the child only `HOME`, `LOGNAME`, `PATH`, `SHELL`, `TERM` and `USER` (the Windows list of the official MCP SDK) plus `env`, skipping bash-function values; before, it passed the whole `process.env`. Migration: set `inheritEnv: true` to keep the old behavior, or pass what the server needs in `env`; `inheritEnv: false` keeps passing only `env`
 - Removed 14 values and 61 types from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
 
 ### Added
@@ -17,11 +18,14 @@
 
 ### Fixed
 
+- OAuth discovery refuses a `resource_metadata` URL, an authorization server, an issuer or an authorization, token or registration endpoint on `localhost`, `*.localhost` (a trailing dot included) or an IP literal in a loopback, link-local, private, CGNAT (100.64.0.0/10), benchmarking, multicast, reserved or unspecified range (IPv6 site-local and multicast too; IPv4-mapped, NAT64, IPv4-compatible and 6to4 forms are judged by the embedded IPv4 address) when the MCP server itself is not on such an address; before, a public server could point the token endpoint at `http://localhost:6379/`. A server on loopback or a private network may still announce local endpoints. With `authorizationServerMetadataUrl`, the endpoints of that document are judged against the class of the configured URL, and a cached discovery state is checked before any request. Names are not resolved, so DNS rebinding is not covered. The lower-level `refreshAuthorization()`, `registerClient()`, `startAuthorization()` and `exchangeAuthorizationCode()` still do not check the endpoints they are given
 - Request timeouts and reconnect waits above 2147483647 ms (about 24.8 days) are capped there instead of firing after 1 ms: such a `timeoutMs` failed the request at once, and such an SSE `retry` turned the server-to-client GET stream into a reconnect loop
 - A response stream that ended without its response stops waiting to resume once its request times out or is cancelled; before, the wait kept its timer and abort listener until the delay passed and then reconnected anyway
 - `tools/list` fails with Invalid Request (-32600) naming the tool when an entry nests objects and arrays deeper than 128 levels; before, the entry passed and overflowed the stack of `normalizeMcpInputSchema()`, `createMcpResultSchema()` and `JSON.stringify`
 - `StdioMcpServer` sends no result or error for a `tools/call` the client cancelled, and drops a line over 16 MiB through its newline after one `onError`; before, the rest of that line was answered with Parse error (-32700). Each input chunk is scanned once instead of the whole buffered line. `stop()` drops an unfinished line, and no later line of the chunk being read runs once `onError` or a tool stops the server
 - `parseWwwAuthenticate` ignores a `resource_metadata` URL that is not http(s) (`file:`, `data:`, `javascript:`), like an absent one, so OAuth discovery never fetches it
+- OAuth discovery sends no request to the authorization server of protected resource metadata that names another resource, and refuses an `http:` authorization server away from loopback with `OAuthInsecureEndpointError`; before, up to three metadata requests went to it first
+- `StreamableHttpTransport` waits at least 100 ms before reopening the server-to-client GET stream or resuming the response stream of a POST, even when the server sends `retry: 0` or a smaller `retry`; before, a server that closed the stream at once was reconnected about every millisecond
 
 ## [2.1.0] - 2026-12-08
 

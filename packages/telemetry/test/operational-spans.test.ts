@@ -22,11 +22,11 @@ describe("operational telemetry attribute builders and structured spans", () => 
 			statusCode: 429,
 		});
 		expect(retryAttrs).toEqual({
-			"retry.attempt": 2,
-			"retry.delay_ms": 1500,
-			"retry.layer": "ws",
-			"retry.operation": "openai-codex.responses",
-			"retry.decision": "fallback-http",
+			"nycode.retry.attempt": 2,
+			"nycode.retry.delay_ms": 1500,
+			"nycode.retry.layer": "ws",
+			"nycode.retry.operation": "openai-codex.responses",
+			"nycode.retry.decision": "fallback-http",
 			"http.response.status_code": 429,
 		});
 		expect(Object.isFrozen(retryAttrs)).toBe(true);
@@ -37,9 +37,9 @@ describe("operational telemetry attribute builders and structured spans", () => 
 			invocationType: "slash",
 		});
 		expect(skillAttrs).toEqual({
-			"skill.name": "terminal-design",
-			"skill.scope": "project",
-			"skill.invocation_type": "slash",
+			"nycode.skill.name": "terminal-design",
+			"nycode.skill.scope": "project",
+			"nycode.skill.invocation_type": "slash",
 		});
 
 		const sandboxAttrs = createSandboxOutcomeAttributes({
@@ -48,9 +48,9 @@ describe("operational telemetry attribute builders and structured spans", () => 
 			exitCode: 126,
 		});
 		expect(sandboxAttrs).toEqual({
-			"sandbox.mode": "bwrap",
-			"sandbox.outcome": "denied",
-			"sandbox.exit_code": 126,
+			"nycode.sandbox.mode": "bwrap",
+			"nycode.sandbox.outcome": "denied",
+			"nycode.sandbox.exit_code": 126,
 		});
 	});
 
@@ -80,7 +80,7 @@ describe("operational telemetry attribute builders and structured spans", () => 
 					name: "scheduled",
 					timeMs: 5,
 					attributes: {
-						"retry.layer": "http",
+						"nycode.retry.layer": "http",
 						bearer_token: "never-record",
 					},
 				},
@@ -88,13 +88,13 @@ describe("operational telemetry attribute builders and structured spans", () => 
 		});
 
 		expect(retrySpan.attributes).toEqual({
-			"retry.attempt": 1,
-			"retry.delay_ms": 250,
-			"retry.layer": "http",
-			"retry.operation": "stream",
+			"nycode.retry.attempt": 1,
+			"nycode.retry.delay_ms": 250,
+			"nycode.retry.layer": "http",
+			"nycode.retry.operation": "stream",
 		});
 		expect(retrySpan.events[0]?.attributes).toEqual({
-			"retry.layer": "http",
+			"nycode.retry.layer": "http",
 		});
 		expect(collector.getSpans()).toHaveLength(1);
 		expect(collector.getSpans()[0]).toBe(retrySpan);
@@ -133,25 +133,29 @@ describe("operational telemetry attribute builders and structured spans", () => 
 			},
 		});
 		expect(span.attributes).toEqual({
-			"retry.attempt": 1,
-			"retry.delay_ms": 0,
-			"retry.layer": "http",
-			"retry.operation": "stream",
+			"nycode.retry.attempt": 1,
+			"nycode.retry.delay_ms": 0,
+			"nycode.retry.layer": "http",
+			"nycode.retry.operation": "stream",
 			"http.response.status_code": 503,
-			"sandbox.mode": "bwrap",
-			"sandbox.outcome": "error",
-			"sandbox.exit_code": 137,
+			"nycode.sandbox.mode": "bwrap",
+			"nycode.sandbox.outcome": "error",
+			"nycode.sandbox.exit_code": 137,
 			"process.exit.code": 1,
 		});
 	});
 
 	it("strips C1 control characters and never cuts a label inside a surrogate pair", () => {
-		expect(createSkillInvocationAttributes({ name: "a\u009b31mb\u0085", scope: "user" })["skill.name"]).toBe("a31mb");
+		expect(createSkillInvocationAttributes({ name: "a\u009b31mb\u0085", scope: "user" })["nycode.skill.name"]).toBe(
+			"a31mb",
+		);
 		const capped = createSkillInvocationAttributes({ name: `${"a".repeat(255)}\u{1f600}`, scope: "user" })[
-			"skill.name"
+			"nycode.skill.name"
 		];
 		expect(capped).toBe("a".repeat(255));
-		expect(createSkillInvocationAttributes({ name: "a".repeat(300), scope: "user" })["skill.name"]).toHaveLength(256);
+		expect(
+			createSkillInvocationAttributes({ name: "a".repeat(300), scope: "user" })["nycode.skill.name"],
+		).toHaveLength(256);
 	});
 
 	it("keeps any label short, trimmed and free of control characters, and well-formed when it started so", () => {
@@ -160,7 +164,7 @@ describe("operational telemetry attribute builders and structured spans", () => 
 			.map((units) => String.fromCharCode(...units));
 		fc.assert(
 			fc.property(text, (name) => {
-				const label = createSkillInvocationAttributes({ name, scope: "user" })["skill.name"];
+				const label = createSkillInvocationAttributes({ name, scope: "user" })["nycode.skill.name"];
 				expect(label.length).toBeLessThanOrEqual(256);
 				expect(label).toBe(label.trim());
 				expect(label).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
@@ -206,18 +210,18 @@ describe("operational telemetry attribute builders and structured spans", () => 
 		await startSpan(
 			"retry",
 			{
-				"retry.attempt": 1,
-				"retry.delay_ms": 500,
-				"retry.layer": "http",
-				"retry.operation": "responses.create",
-				"retry.decision": "backoff",
+				"nycode.retry.attempt": 1,
+				"nycode.retry.delay_ms": 500,
+				"nycode.retry.layer": "http",
+				"nycode.retry.operation": "responses.create",
+				"nycode.retry.decision": "backoff",
 			},
 			() => "ok",
 		);
 
 		const recorded = context.getSpans();
 		expect(recorded).toHaveLength(1);
-		expect(recorded[0]?.attributes["retry.attempt"]).toBe(1);
-		expect(recorded[0]?.attributes["retry.layer"]).toBe("http");
+		expect(recorded[0]?.attributes["nycode.retry.attempt"]).toBe(1);
+		expect(recorded[0]?.attributes["nycode.retry.layer"]).toBe("http");
 	});
 });

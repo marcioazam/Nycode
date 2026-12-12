@@ -103,7 +103,7 @@ export interface McpToolCaller {
 }
 
 /** `value` with `redact` applied to every string in it. */
-function redactJsonValue(value: JsonValue, redact: (text: string) => string): JsonValue {
+export function redactJsonValue(value: JsonValue, redact: (text: string) => string): JsonValue {
 	if (typeof value === "string") return redact(value);
 	if (Array.isArray(value)) return value.map((item) => redactJsonValue(item, redact));
 	if (value !== null && typeof value === "object") {

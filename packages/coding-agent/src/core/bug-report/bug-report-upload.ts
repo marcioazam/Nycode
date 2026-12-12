@@ -1,3 +1,4 @@
+import { assertSecureRadiusGateway } from "@nycode/ai/providers/radius-config";
 import { getRadiusGatewayUrl } from "../providers/radius/radius.ts";
 import type { BugReportBundle } from "./bug-report.ts";
 import { bugReportFiles } from "./bug-report.ts";
@@ -16,6 +17,7 @@ export async function uploadBugReport(
 ): Promise<{ id: string }> {
 	const gatewayUrl = options.gatewayUrl ?? getRadiusGatewayUrl();
 	if (!gatewayUrl) throw new Error("Bug report upload needs NYCODE_RADIUS_GATEWAY; export a zip instead.");
+	assertSecureRadiusGateway(gatewayUrl);
 	const body = new FormData();
 	for (const file of bugReportFiles(bundle)) {
 		body.append(file.name, new Blob([file.data], { type: file.contentType }), file.name);

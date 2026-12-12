@@ -178,4 +178,97 @@ describe("SettingsList", () => {
 			setKeybindings(previousKeybindings);
 		}
 	});
+
+	// Labels come from theme file names and extension tool names; a raw ESC would reach the terminal.
+	it("shows control characters of a label as spaces instead of sending them to the terminal", () => {
+		const list = new SettingsList(
+			[{ id: "x", label: "ev\x1b]2;PWNED\x07il", currentValue: "on", values: ["on", "off"] }],
+			10,
+			testTheme,
+			() => {},
+			() => {},
+		);
+
+		const output = list.render(80).join("\n");
+
+		assert.ok(!/[\x00-\x08\x0b-\x1f\x7f]/.test(output), JSON.stringify(output));
+		assert.match(output, /ev \]2;PWNED il/);
+	});
+
+	it("shows control characters of a current value and a description as spaces", () => {
+		const list = new SettingsList(
+			[
+				{
+					id: "x",
+					label: "x",
+					currentValue: "v\x1b]0;PWNED\x07al",
+					description: "d\x1b]0;PWNED\x07esc\nsecond line",
+				},
+			],
+			10,
+			testTheme,
+			() => {},
+			() => {},
+		);
+
+		const output = list.render(80).join("\n");
+
+		assert.ok(!/[\x00-\x09\x0b-\x1f\x7f]/.test(output), JSON.stringify(output));
+		assert.match(output, /v \]0;PWNED al/);
+		assert.match(output, /d \]0;PWNED esc\n {2}second line/);
+	});
+
+	it("renders a list of 200000 items (the widest label is found without spreading the array)", () => {
+		const many = Array.from({ length: 200_000 }, (_, index) => ({
+			id: `s${index}`,
+			label: `Setting ${index}`,
+			currentValue: "on",
+			values: ["on", "off"],
+		}));
+		const list = new SettingsList(
+			many,
+			10,
+			testTheme,
+			() => {},
+			() => {},
+		);
+
+		assert.match(list.render(80).join("\n"), /Setting 0 +on/);
+	});
+
+	describe("toggle key", () => {
+		const build = (changes: string[]) =>
+			new SettingsList(
+				items.map((item) => ({ ...item })),
+				10,
+				testTheme,
+				(_id, value) => changes.push(value),
+				() => {},
+			);
+
+		it("defaults to a plain space and names it in the hint", () => {
+			assert.deepStrictEqual(TUI_KEYBINDINGS["tui.select.toggle"].defaultKeys, "space");
+			const changes: string[] = [];
+			const list = build(changes);
+			list.handleInput(" ");
+			assert.deepStrictEqual(changes, ["fullscreen"]);
+			assert.match(list.render(80).join("\n"), /enter\/space to change/);
+		});
+
+		it("follows a rebound key: the old space no longer toggles and the hint shows the new key", () => {
+			const previousKeybindings = getKeybindings();
+			setKeybindings(new KeybindingsManager(TUI_KEYBINDINGS, { "tui.select.toggle": "ctrl+t" }));
+			try {
+				const changes: string[] = [];
+				const list = build(changes);
+				list.handleInput(" ");
+				assert.deepStrictEqual(changes, []);
+				list.handleInput("\x14");
+				assert.deepStrictEqual(changes, ["fullscreen"]);
+				assert.match(list.render(80).join("\n"), /enter\/ctrl\+t to change/);
+			} finally {
+				setKeybindings(previousKeybindings);
+			}
+		});
+	});
 });

@@ -7,8 +7,8 @@
 import { LATEST_PROTOCOL_VERSION } from "../protocol/types.ts";
 import type { McpFetch } from "../transports/http/auth-provider.ts";
 import { discardBody } from "../transports/http/response-body.ts";
-import { createSameOriginFetch } from "../transports/http/same-origin-fetch.ts";
-import { OAuthIssuerMismatchError } from "./errors.ts";
+import { createSameOriginFetch, isLoopbackHost } from "../transports/http/same-origin-fetch.ts";
+import { OAuthInsecureEndpointError, OAuthIssuerMismatchError } from "./errors.ts";
 import {
 	type AuthorizationServerMetadata,
 	isHttpUrl,
@@ -28,6 +28,112 @@ function isDiscoveryMiss(status: number): boolean {
 /** Path suffix for `/.well-known/<kind><path>`; empty for the root path. */
 function pathSuffix(pathname: string): string {
 	return pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+}
+
+/** `value` as a URL, refusing plain http away from loopback: OAuth requests and credentials go only to https servers. */
+export function secureEndpoint(value: string | URL): URL {
+	const url = new URL(value);
+	if (url.protocol === "https:" || (url.protocol === "http:" && isLoopbackHost(url.hostname))) return url;
+	throw new OAuthInsecureEndpointError(url.href);
+}
+
+/** Expands a WHATWG `[...]` IPv6 hostname (already compressed and lower-cased) into its 8 hextets. */
+function ipv6Hextets(hostname: string): number[] | undefined {
+	const [head = "", tail, ...extra] = hostname.slice(1, -1).split("::");
+	if (extra.length > 0) return undefined;
+	const parse = (part: string) => (part ? part.split(":").map((hextet) => Number.parseInt(hextet, 16)) : []);
+	const first = parse(head);
+	const last = tail === undefined ? [] : parse(tail);
+	const missing = 8 - first.length - last.length;
+	if (tail === undefined ? missing !== 0 : missing < 1) return undefined;
+	return [...first, ...new Array<number>(Math.max(missing, 0)).fill(0), ...last];
+}
+
+/** Private, loopback, link-local, CGNAT, benchmarking, multicast, reserved and unspecified IPv4 ranges. */
+function isLocalIPv4(a: number, b: number, c: number): boolean {
+	return (
+		a === 0 ||
+		a === 10 ||
+		(a === 100 && b >= 64 && b < 128) || // 100.64.0.0/10 (CGNAT, cloud metadata on some providers)
+		a === 127 ||
+		(a === 169 && b === 254) ||
+		(a === 172 && b >= 16 && b < 32) ||
+		(a === 192 && b === 0 && c === 0) || // 192.0.0.0/24
+		(a === 192 && b === 168) ||
+		(a === 198 && (b === 18 || b === 19)) || // 198.18.0.0/15
+		a >= 224 // 224.0.0.0/4 multicast, 240.0.0.0/4 reserved (255.255.255.255 included)
+	);
+}
+
+/** Judges the IPv4 address held in two hextets (`a.b` and `c.d`). */
+function isLocalEmbeddedIPv4(high: number, low: number): boolean {
+	return isLocalIPv4(high >> 8, high & 0xff, low >> 8);
+}
+
+/**
+ * Whether `hostname` (a WHATWG `URL.hostname`) is `localhost`, `*.localhost` or an IP literal in a loopback,
+ * link-local, private, reserved or unspecified range. Names are not resolved, so a public name that resolves to a
+ * local address (DNS rebinding) is not caught: that needs a check on the connected address.
+ */
+function isLocalNetworkHost(rawHostname: string): boolean {
+	// WHATWG keeps a trailing dot (`localhost.`), which names the same host.
+	const hostname = rawHostname.replace(/\.$/, "");
+	if (hostname === "localhost" || hostname.endsWith(".localhost")) return true;
+	const v4 = hostname.match(/^(\d+)\.(\d+)\.(\d+)\.\d+$/);
+	if (v4) return isLocalIPv4(Number(v4[1]), Number(v4[2]), Number(v4[3]));
+	if (!hostname.startsWith("[")) return false;
+	const hextets = ipv6Hextets(hostname);
+	if (!hextets || hextets.length !== 8) return false;
+	const [first = 0, second = 0, third = 0, , , mappedMarker = 0, high = 0, low = 0] = hextets;
+	const zero = (from: number, to: number) => hextets.slice(from, to).every((hextet) => hextet === 0);
+	// IPv4-mapped (::ffff:a.b.c.d), IPv4-compatible (::a.b.c.d, which also covers :: and ::1) and NAT64
+	// (64:ff9b::a.b.c.d) forms are judged as their IPv4 address.
+	if ((zero(0, 5) && mappedMarker === 0xffff) || zero(0, 6) || (first === 0x64 && second === 0xff9b && zero(2, 6))) {
+		return isLocalEmbeddedIPv4(high, low);
+	}
+	if (first === 0x2002) return isLocalEmbeddedIPv4(second, third); // 6to4: IPv4 in bits 16-47
+	// fe80::/10 link-local, fec0::/10 site-local, fc00::/7 unique local, ff00::/8 multicast
+	return (
+		(first & 0xffc0) === 0xfe80 ||
+		(first & 0xffc0) === 0xfec0 ||
+		(first & 0xfe00) === 0xfc00 ||
+		(first & 0xff00) === 0xff00
+	);
+}
+
+/**
+ * Refuses an endpoint that the MCP server (or its authorization server) announced on a local network address
+ * when the MCP server itself is not on one: a public server must not steer requests, and the credentials in them,
+ * to `http://localhost:6379/` or a cloud metadata address (MCP security best practices, SSRF; RFC 9728 section 7.7).
+ * A server on loopback or a private network may announce local endpoints.
+ */
+function assertAnnouncedEndpoint(serverUrl: string | URL, endpoint: string | URL): void {
+	const url = new URL(endpoint);
+	if (isLocalNetworkHost(url.hostname) && !isLocalNetworkHost(new URL(serverUrl).hostname)) {
+		throw new Error(
+			`Refusing OAuth endpoint ${url.href}: a non-local MCP server announced a local or private address`,
+		);
+	}
+}
+
+/** `assertAnnouncedEndpoint` for the authorization server and every endpoint its metadata gives. */
+export function assertAnnouncedServerInfo(
+	serverUrl: string | URL,
+	info: {
+		authorizationServerUrl: string | URL;
+		authorizationServerMetadata?: AuthorizationServerMetadata | undefined;
+	},
+): void {
+	const metadata = info.authorizationServerMetadata;
+	for (const endpoint of [
+		info.authorizationServerUrl,
+		metadata?.issuer,
+		metadata?.authorization_endpoint,
+		metadata?.token_endpoint,
+		metadata?.registration_endpoint,
+	]) {
+		if (endpoint) assertAnnouncedEndpoint(serverUrl, endpoint);
+	}
 }
 
 function field(header: string, name: string): string | undefined {
@@ -150,7 +256,7 @@ export async function discoverOAuthServerInfo(
 	serverUrl: string | URL,
 	options: {
 		resourceMetadataUrl?: URL | undefined;
-		/** Metadata document to use instead of discovery. It is trusted as configured, so its issuer is not checked. */
+		/** Metadata document to use instead of discovery. Its issuer is not checked; its endpoints must be of the same network class as this URL. */
 		authorizationServerMetadataUrl?: URL | undefined;
 		fetch?: McpFetch | undefined;
 		skipIssuerValidation?: boolean | undefined;
@@ -159,6 +265,8 @@ export async function discoverOAuthServerInfo(
 ): Promise<OAuthServerInfo> {
 	const safeFetch = createSameOriginFetch(options.fetch ?? globalThis.fetch);
 	let resourceMetadata: OAuthProtectedResourceMetadata | undefined;
+	// Outside the try below, which swallows errors: it comes from a WWW-Authenticate header the server sent.
+	if (options.resourceMetadataUrl) assertAnnouncedEndpoint(serverUrl, options.resourceMetadataUrl);
 	try {
 		resourceMetadata = await discoverProtectedResourceMetadata(serverUrl, {
 			resourceMetadataUrl: options.resourceMetadataUrl,
@@ -169,6 +277,8 @@ export async function discoverOAuthServerInfo(
 		if (error instanceof TypeError) throw error;
 		if (error instanceof Error && error.message.includes("redirect")) throw error;
 	}
+	// RFC 9728 section 3.3: metadata for another resource is not used, so its authorization servers are never asked.
+	selectResource(serverUrl, resourceMetadata);
 	if (options.authorizationServerMetadataUrl) {
 		const url = options.authorizationServerMetadataUrl;
 		const response = await fetchMetadata(url, safeFetch, LATEST_PROTOCOL_VERSION, options.signal);
@@ -177,10 +287,16 @@ export async function discoverOAuthServerInfo(
 			throw new Error(`HTTP ${response.status} loading authorization server metadata from ${url}`);
 		}
 		const metadata = parseAuthorizationServerMetadata(await readOAuthJson(response));
-		return { authorizationServerUrl: metadata.issuer, authorizationServerMetadata: metadata, resourceMetadata };
+		const info = { authorizationServerUrl: metadata.issuer, authorizationServerMetadata: metadata, resourceMetadata };
+		// The configured URL is user-trusted and anchors the class: a local one may list local endpoints, a public one may not.
+		assertAnnouncedServerInfo(url, info);
+		return info;
 	}
 	const authorizationServerUrl = resourceMetadata?.authorization_servers?.[0] ?? String(new URL("/", serverUrl));
-	return {
+	// RFC 8414 section 2: the issuer is an https URL. The flow refuses http endpoints away from loopback anyway.
+	secureEndpoint(authorizationServerUrl);
+	assertAnnouncedEndpoint(serverUrl, authorizationServerUrl);
+	const info = {
 		authorizationServerUrl,
 		authorizationServerMetadata: await discoverAuthorizationServerMetadata(authorizationServerUrl, {
 			fetch: safeFetch,
@@ -189,6 +305,8 @@ export async function discoverOAuthServerInfo(
 		}),
 		resourceMetadata,
 	};
+	assertAnnouncedServerInfo(serverUrl, info);
+	return info;
 }
 
 function resourceUrlFromServerUrl(value: string | URL): URL {

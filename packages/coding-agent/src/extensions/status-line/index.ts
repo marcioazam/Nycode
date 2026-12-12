@@ -60,7 +60,14 @@ import { hudTheme, noColor } from "../subagent/fleet-ui/style/palette.ts";
 import { nav } from "../subagent/section-nav/nav.ts";
 import { activeStatusLine, type StatusLineConfig } from "./config.ts";
 import { liveRateLimits, normalizeHeaders, parseRateLimits, type RateLimitSnapshot } from "./rate-limits.ts";
-import { FOOTER_BRIDGE_CHANNEL, hudFooterBridge, marcarStatusPendente, renderStatusRows, statusRows } from "./rows.ts";
+import {
+	capStatusRows,
+	FOOTER_BRIDGE_CHANNEL,
+	hudFooterBridge,
+	marcarStatusPendente,
+	renderStatusRows,
+	statusRows,
+} from "./rows.ts";
 
 const COMMAND_TIMEOUT_MS = 5_000;
 const DEBOUNCE_MS = 300;
@@ -187,7 +194,11 @@ export default function statusLine(nycode: ExtensionAPI) {
 									const trailers = footer.trailers();
 									const key = [width, noColor(), ...names, "", ...trailers].join("\0");
 									if (framed?.key !== key) {
-										const tidy = dropTodoRows(rows).map((r, i) => tidyRow(r, i === 0, names));
+										// Same marker as the string-array widgets of extension-chrome.ts.
+										const tidy = capStatusRows(
+											dropTodoRows(rows).map((r, i) => tidyRow(r, i === 0, names)),
+											theme.fg("muted", "... (widget truncated)"),
+										);
 										const lines = frameStatusLine(
 											layoutStatus(renderStatusRows(tidy, Infinity, trailers), hud, width),
 											hud,

@@ -226,6 +226,35 @@ class AttachListTests(support.Env):
         os.unlink(os.path.join(rdir, "state.json"))
         self.assertEqual(cli.finish("tmux", rdir, tid, 0), 1)
 
+    def test_attach_refused_after_the_process_ended_returns_its_exit_code(self) -> None:
+        # wait_running saw "running"; the process exited before tx.attach listed the clients (the tmux server is
+        # gone, so list-clients fails). The on-disk record is the truth: its exit code wins, like "ended before attach".
+        gone = st.TransportError("não foi possível listar clientes")
+        for code, note in ((7, False), (70, True)):
+            tid, rdir, rec = self.make_run()
+            st.write_record(rdir, tid, dict(rec, state="ended", exitCode=code))
+            with mock.patch.object(tx, "attach", side_effect=gone):
+                out = io.StringIO()
+                with redirect_stderr(out):
+                    rc = cli.attach_flow("tmux", rdir, tid, rec)
+            self.assertEqual(rc, code)
+            self.assertNotIn("segue viva", out.getvalue())
+            self.assertEqual("possível falha" in out.getvalue(), note)
+
+    def test_attach_refused_while_running_keeps_the_error(self) -> None:
+        tid, rdir, rec = self.make_run()
+        with mock.patch.object(
+            tx, "attach", side_effect=st.TransportError("já existe cliente anexado")
+        ):
+            err = io.StringIO()
+            with redirect_stderr(err):
+                rc = cli.attach_flow("tmux", rdir, tid, rec)
+        self.assertEqual(rc, 1)
+        self.assertIn(
+            f"attach recusado: já existe cliente anexado; sessão {tid} segue viva",
+            err.getvalue(),
+        )
+
     def test_list_bounded_metadata_only(self) -> None:
         a, _, _ = self.make_run(sessionFile="/secret/prompt.jsonl")
         b, _, _ = self.make_run(state="ended", exit_code=2)

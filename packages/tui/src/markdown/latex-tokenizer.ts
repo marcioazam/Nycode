@@ -154,6 +154,29 @@ export function tokenizeBlockLatex(source: string): LatexToken | undefined {
 
 const BLOCK_OPENER_LINE = /^ {0,3}(?:\$\$|\\\[)/;
 
+// Characters marked's text rule always ends a text token before, with or without GFM, plus `$`.
+const INLINE_TEXT_STOP = /[$\\<![`*_]/g;
+
+/**
+ * Where the current text token must end so that inline math can start: the index of the first `$`, `\(` or `\[` in
+ * `source`, the rest of the source after the token's first character. marked calls this once per text token. The scan
+ * stops at the first character the text rule ends a token before: an opener past it is outside the token anyway, and
+ * reading on to the end of the source at every text token made a long line quadratic.
+ * shortcut: a line whose tokens end only where the text rule stops for other reasons (`http`, `www.`, an email address,
+ * `~`, two spaces before a line break) is still read to its end at each token; add those stops if such lines get slow.
+ */
+export function inlineLatexStart(source: string): number | undefined {
+	// A token that starts with a run of backticks or tildes takes the whole run as its first character.
+	let from = 0;
+	while (source[from] === "`" || source[from] === "~") from++;
+	INLINE_TEXT_STOP.lastIndex = from;
+	const stop = INLINE_TEXT_STOP.exec(source);
+	if (!stop) return undefined;
+	if (stop[0] === "$") return stop.index;
+	const next = source[stop.index + 1];
+	return stop[0] === "\\" && (next === "(" || next === "[") ? stop.index : undefined;
+}
+
 /**
  * Where the current paragraph is interrupted by display math: the first line, after the first, that starts a math
  * block. marked calls this with everything after the first character of the rest of the source, once per block.
@@ -187,11 +210,7 @@ export const LATEX_MARKDOWN_EXTENSIONS: readonly TokenizerExtension[] = [
 	{
 		name: "latex",
 		level: "inline",
-		// One scan that stops at the first opener: three separate indexOf calls each read to the end of the source
-		// when their opener is absent, and marked calls this once per text token.
-		start(source) {
-			return /\$|\\[([]/.exec(source)?.index;
-		},
+		start: inlineLatexStart,
 		tokenizer: tokenizeInlineLatex,
 	},
 ];

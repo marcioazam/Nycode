@@ -1,4 +1,4 @@
-import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from "../ansi-text/ansi-text.ts";
+import { replaceControlCharacters, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "../ansi-text/ansi-text.ts";
 import { fuzzyFilter } from "../autocomplete/fuzzy.ts";
 import { getKeybindings, getSelectPageIndex } from "../keyboard/keybindings.ts";
 import { Input } from "../line-editing/input.ts";
@@ -131,7 +131,11 @@ export class SettingsList implements Component {
 		const { startIndex, endIndex } = this.getVisibleRange(displayItems);
 
 		// Calculate max label width for alignment
-		const maxLabelWidth = Math.min(36, Math.max(...this.items.map((item) => visibleWidth(item.label))));
+		// A loop, not Math.max(...): spreading a very long list overflows the call stack.
+		let widestLabel = 0;
+		for (const item of this.items)
+			widestLabel = Math.max(widestLabel, visibleWidth(replaceControlCharacters(item.label)));
+		const maxLabelWidth = Math.min(36, widestLabel);
 
 		// Render visible items
 		for (let i = startIndex; i < endIndex; i++) {
@@ -143,7 +147,9 @@ export class SettingsList implements Component {
 			const prefixWidth = visibleWidth(prefix);
 
 			// Pad label to align values
-			const labelPadded = item.label + " ".repeat(Math.max(0, maxLabelWidth - visibleWidth(item.label)));
+			// Labels come from callers (file names, extension tools): control characters must not reach the terminal.
+			const label = replaceControlCharacters(item.label);
+			const labelPadded = label + " ".repeat(Math.max(0, maxLabelWidth - visibleWidth(label)));
 			const labelText = this.theme.label(labelPadded, isSelected);
 
 			// Calculate space for value
@@ -151,7 +157,10 @@ export class SettingsList implements Component {
 			const usedWidth = prefixWidth + maxLabelWidth + visibleWidth(separator);
 			const valueMaxWidth = width - usedWidth - 2;
 
-			const valueText = this.theme.value(truncateToWidth(item.currentValue, valueMaxWidth, ""), isSelected);
+			const valueText = this.theme.value(
+				truncateToWidth(replaceControlCharacters(item.currentValue), valueMaxWidth, ""),
+				isSelected,
+			);
 
 			lines.push(truncateToWidth(prefix + labelText + separator + valueText, width));
 		}
@@ -166,7 +175,10 @@ export class SettingsList implements Component {
 		const selectedItem = displayItems[this.selectedIndex];
 		if (selectedItem?.description) {
 			lines.push("");
-			const wrappedDesc = wrapTextWithAnsi(selectedItem.description, width - 4);
+			const wrappedDesc = wrapTextWithAnsi(
+				selectedItem.description.split("\n").map(replaceControlCharacters).join("\n"),
+				width - 4,
+			);
 			for (const line of wrappedDesc) {
 				lines.push(this.theme.description(`  ${line}`));
 			}
@@ -244,7 +256,7 @@ export class SettingsList implements Component {
 			this.selectedIndex = pageIndex;
 		} else if (
 			kb.matches(data, "tui.select.confirm") ||
-			(data === " " && (!this.searchEnabled || this.searchInput?.getValue().length === 0))
+			(kb.matches(data, "tui.select.toggle") && (!this.searchEnabled || this.searchInput?.getValue().length === 0))
 		) {
 			this.activateItem();
 		} else if (kb.matches(data, "tui.select.cancel")) {
@@ -323,7 +335,7 @@ export class SettingsList implements Component {
 
 	private addHintLine(lines: string[], width: number): void {
 		const kb = getKeybindings();
-		const confirm = [...kb.getKeys("tui.select.confirm"), "space"].join("/");
+		const confirm = [...kb.getKeys("tui.select.confirm"), ...kb.getKeys("tui.select.toggle")].join("/");
 		const keysHint = `${confirm} to change · ${kb.getKeys("tui.select.cancel").join("/")} to cancel`;
 		lines.push("");
 		lines.push(

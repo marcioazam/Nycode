@@ -4,6 +4,7 @@
  * and prepend policy guard preventing `user` tier from loosening deny/ask verdicts.
  */
 
+import { guardFailOpen } from "../../permissions/guard/fail-open.ts";
 import type {
 	Extension,
 	ExtensionContext,
@@ -106,7 +107,16 @@ function collectTieredHandlers(extensions: readonly Extension[], eventType: stri
 	return entries;
 }
 
+/** Outcome of a handler run under a deadline (`awaitToolCallHandlerWithTimeout` in `runner/dispatch/tool-events.ts`). */
+export type WatchedHandlerOutcome<T> = { timedOut: false; value: T } | { timedOut: true; message: string };
+
 export interface TieredToolCallOptions {
+	/**
+	 * Runs one handler under the host's deadline. A handler that does not settle in time denies the call, unless
+	 * `NYCODE_GUARD_FAIL_OPEN=1`, as in the flat chain. Without it a handler runs unbounded.
+	 */
+	watch?: <T>(handler: Promise<T>, extensionPath: string) => Promise<WatchedHandlerOutcome<T>>;
+	onTimeout?: (extensionPath: string, message: string) => void;
 	budgetMs?: number;
 	allowUserOverrideDeny?: boolean;
 	onPrependDeny?: (origin: ExtensionOrigin, reason: string | undefined) => void;
@@ -180,7 +190,19 @@ export async function dispatchTieredToolCall(
 		}) as ExtensionMiddlewareControl<ToolCallEvent, ToolCallEventResult | undefined>;
 		Object.freeze(nextControl);
 
-		const rawResult = (await entry.handler(currentEvent, ctx, nextControl)) as ToolCallEventResult | undefined;
+		const running = Promise.resolve(entry.handler(currentEvent, ctx, nextControl));
+		let rawResult: ToolCallEventResult | undefined;
+		if (options.watch === undefined) {
+			rawResult = (await running) as ToolCallEventResult | undefined;
+		} else {
+			const outcome = await options.watch(running, entry.ext.path);
+			if (outcome.timedOut) {
+				options.onTimeout?.(entry.ext.path, outcome.message);
+				if (!guardFailOpen()) return { block: true, reason: `${outcome.message}; call denied` };
+			} else {
+				rawResult = outcome.value as ToolCallEventResult | undefined;
+			}
+		}
 
 		// Prepend policy guard: if a user-tier handler wrapped next() and inner blocked,
 		// the user tier cannot loosen a deny/ask verdict.

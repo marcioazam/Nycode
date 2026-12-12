@@ -173,4 +173,15 @@ describe("builders", () => {
 			{ path: "/other", keyword: "additionalProperties", message: "unknown field" },
 		]);
 	});
+
+	it("keep a property named __proto__ as an own property of the schema", () => {
+		// JSON.parse (unlike an object literal) makes `__proto__` an own key, as a schema read from JSON has it.
+		const schema = obj(JSON.parse('{ "__proto__": { "type": "string" }, "a": { "type": "number" } }'));
+		expect(Object.keys(schema.properties as object)).toEqual(["__proto__", "a"]);
+		expect(Object.getPrototypeOf(schema.properties)).toBe(Object.prototype);
+		expect(schema.required).toEqual(["__proto__", "a"]);
+		const { check } = compile(schema);
+		expect(check(JSON.parse('{ "__proto__": "x", "a": 1 }'))).toBe(true);
+		expect(check(JSON.parse('{ "__proto__": 1, "a": 1 }'))).toBe(false);
+	});
 });
