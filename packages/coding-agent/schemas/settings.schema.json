@@ -1622,7 +1622,7 @@
                   "const": "all"
                 }
               ],
-              "description": "\"all\" keeps subagent, memory, lsp and todo tools. NYCODE_HEADLESS_TOOLS takes precedence.",
+              "description": "\"all\" keeps subagent, memory, skill, lsp and todo tools. NYCODE_HEADLESS_TOOLS takes precedence.",
               "default": "lean"
             },
             "floor": {

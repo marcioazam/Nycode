@@ -17,10 +17,14 @@
  *    `CLAUDE.headless.md` do diretório do agente ou, sem ele, de `instructions/headless.md` embarcado e a seção `<skills>` sai do prompt. Arquivo ausente ou formato inesperado
  *    deixa o payload como está. harness.headless.floor (NYCODE_HEADLESS_FLOOR=0) desliga só este item.
  *
- * 7. Na sessão headless de topo (mesmo critério do item 6), `subagent`, `memory` e `lsp_*` ficam inativas: 0 de 2.091
+ * 7. Na sessão headless de topo (mesmo critério do item 6), `subagent`, `memory`, `skill` e `lsp_*` ficam inativas: 0 de 2.091
  *    chamadas em 263 sessões guardadas (2026-11-16) e 0 de 168 sessões `nycode -p` de topo do Terminal-Bench (2026-11-18);
  *    o esquema de `subagent` sozinho pesa ~800 tokens do prefixo. Custo x benefício acima de tudo
- *    substitui a decisão de 2026-11-18 de manter `subagent`. harness.headless.tools=all (NYCODE_HEADLESS_TOOLS) mantém as três; subagentes (depth 1 ou mais) também rodam sem UI e ficam fora do corte.
+ *    substitui a decisão de 2026-11-18 de manter `subagent`. harness.headless.tools=all (NYCODE_HEADLESS_TOOLS) mantém todas; subagentes (depth 1 ou mais) também rodam sem UI e ficam fora do corte.
+ *    `skill` is dropped too (2026-12-11, ADR-0052): 0 calls in the 202 stored top-level `-p` runs that offered it
+ *    (internal suites, rounds of 2026-12-08/09; the TB 2.1 container has no skills, so it never offers the tool)
+ *    for a ~380-token schema. With the floor off (item 6) `<skills>` stays in
+ *    the prompt and the model can `read` a SKILL.md; with the floor on only a user-typed `/skill:<name>` remains.
  *
  * 8. Na sessão headless de topo, `todo` fica inativa e a seção `<docs>` (caminhos da documentação do Nycode, "leia só se o
  *    usuário perguntar sobre o próprio harness") sai do prompt: 0 chamadas de `todo` em 168 sessões `nycode -p` de topo
@@ -183,7 +187,7 @@ export function headlessTools(active: string[], argv: string[]): string[] {
 }
 
 /** Ferramentas sem uso medido na sessão headless de topo (item 7). */
-const UNUSED_HEADLESS = /^(subagent|memory|run|task_stop|lsp_[a-z]+)$/;
+const UNUSED_HEADLESS = /^(subagent|memory|run|task_stop|skill|lsp_[a-z]+)$/;
 
 /** Sessão headless de topo: sem UI e fora de subagente (itens 6 e 7). */
 export function isTopLevelHeadless(hasUI: boolean, depth: string | undefined): boolean {
