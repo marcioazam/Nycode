@@ -210,7 +210,7 @@ async function verifyToolResultImagesStayInFunctionCallOutputOffline<TApi extend
 
 describe("Responses API tool result images (offline)", () => {
 	it("OpenAI Responses Provider (gpt-5-mini) keeps text and image inside function_call_output", async () => {
-		const model = getModel("openai", "gpt-5-mini");
+		const model = getModel("openai", "gpt-5.4-mini");
 		await verifyToolResultImagesStayInFunctionCallOutputOffline(model, {
 			apiKey: "sk-test-openai",
 			reasoningEffort: "low",
@@ -244,7 +244,7 @@ describe("Responses API tool result images (offline)", () => {
 	});
 
 	it("omits input_image when the model does not accept image inputs", async () => {
-		const baseModel = getModel("openai", "gpt-5-mini");
+		const baseModel = getModel("openai", "gpt-5.4-mini");
 		const textOnlyModel: Model<"openai-responses"> = { ...baseModel, input: ["text"] };
 		let capturedWireBody: CapturedResponsePayload | undefined;
 

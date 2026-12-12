@@ -1,0 +1,55 @@
+=== nycode-verify vs nycode
+n tasks 81 (dropped infra 0); runs nycode 162, nycode-verify 162
+acc nycode-verify 0.840 vs nycode 0.802: diff +0.037 IC90 [-0.012345679012345678, 0.08024691358024691] P(>0) 0.889
+US$/solved ratio 1.0115910297453012 IC90 [0.7647298949402305, 1.3083501854563007] P(<1) 0.4966
+US$/task ratio 1.0045916773497052 IC90 [0.9140413277478779, 1.1133272944687898] P(<1) 0.4708 sums 8.129845949999996 / 7.682132450000001
+wall p50 ratio 0.904 p90 ratio 1.118
+exclusive nycode-verify: ['terminal-bench/mteb-leaderboard', 'terminal-bench/video-processing']; exclusive nycode: []
+H rule verdict: INCONCLUSIVO: uma extensao para k=4
+P(delta acc > -2 pp) 0.985; cost path (P(ratio<1)>=0.90, P(>-2pp)>=0.80, wall<=1.25x): False
+amended verdict (round 2, third amendment): INCONCLUSIVO: uma extensao para k=4
+H11 extra condition (only for nycode-parity-bashbg vs nycode-bashbg): met
+=== nycode-bashbg vs nycode
+n tasks 81 (dropped infra 0); runs nycode 162, nycode-bashbg 162
+acc nycode-bashbg 0.772 vs nycode 0.802: diff -0.031 IC90 [-0.08641975308641975, 0.012345679012345678] P(>0) 0.118
+US$/solved ratio 1.1675611992344652 IC90 [0.8963461094956492, 1.4697432022995531] P(<1) 0.159
+US$/task ratio 1.0064527209992895 IC90 [0.9142874755604194, 1.0869409734086104] P(<1) 0.438 sums 8.6243844 / 7.682132450000001
+wall p50 ratio 0.904 p90 ratio 0.948
+exclusive nycode-bashbg: ['terminal-bench/feal-linear-cryptanalysis']; exclusive nycode: ['terminal-bench/largest-eigenval', 'terminal-bench/torch-pipeline-parallelism']
+H rule verdict: REJEITAR
+P(delta acc > -2 pp) 0.372; cost path (P(ratio<1)>=0.90, P(>-2pp)>=0.80, wall<=1.25x): False
+amended verdict (round 2, third amendment): REJEITAR
+H11 extra condition (only for nycode-parity-bashbg vs nycode-bashbg): not met
+=== nycode-verify-bashbg vs nycode
+n tasks 81 (dropped infra 0); runs nycode 162, nycode-verify-bashbg 162
+acc nycode-verify-bashbg 0.778 vs nycode 0.802: diff -0.025 IC90 [-0.06790123456790123, 0.006172839506172839] P(>0) 0.106
+US$/solved ratio 1.0852024782023963 IC90 [0.8350987746678867, 1.3914907608900526] P(<1) 0.3199
+US$/task ratio 1.0229573407792292 IC90 [0.9500676396592497, 1.1150839509196937] P(<1) 0.3282 sums 8.080156275 / 7.682132450000001
+wall p50 ratio 0.889 p90 ratio 1.079
+exclusive nycode-verify-bashbg: []; exclusive nycode: []
+H rule verdict: REJEITAR
+P(delta acc > -2 pp) 0.439; cost path (P(ratio<1)>=0.90, P(>-2pp)>=0.80, wall<=1.25x): False
+amended verdict (round 2, third amendment): REJEITAR
+H11 extra condition (only for nycode-parity-bashbg vs nycode-bashbg): not met
+=== nycode-parity-bashbg vs nycode
+n tasks 80 (dropped infra 1); runs nycode 162, nycode-parity-bashbg 162
+acc nycode-parity-bashbg 0.794 vs nycode 0.800: diff -0.006 IC90 [-0.05625, 0.025] P(>0) 0.351
+US$/solved ratio 1.011905122905839 IC90 [0.8315439119453331, 1.2110031060033695] P(<1) 0.4484
+US$/task ratio 0.9952269948742639 IC90 [0.9047560647110569, 1.0775255809913837] P(<1) 0.5276 sums 7.40718205 / 7.377674200000001
+wall p50 ratio 0.821 p90 ratio 0.996
+exclusive nycode-parity-bashbg: ['terminal-bench/feal-linear-cryptanalysis']; exclusive nycode: ['terminal-bench/gpt2-codegolf']
+H rule verdict: REJEITAR
+P(delta acc > -2 pp) 0.748; cost path (P(ratio<1)>=0.90, P(>-2pp)>=0.80, wall<=1.25x): False
+amended verdict (round 2, third amendment): REJEITAR
+H11 extra condition (only for nycode-parity-bashbg vs nycode-bashbg): not met
+=== nycode-parity-bashbg vs nycode-bashbg (H11 extra condition, third amendment: P(dacc>0) >= 0.80, or P(ratio<1) >= 0.90 with P(dacc>-2pp) >= 0.80)
+n tasks 80 (dropped infra 1); runs nycode-bashbg 162, nycode-parity-bashbg 162
+acc nycode-parity-bashbg 0.794 vs nycode-bashbg 0.769: diff +0.025 IC90 [-0.03125, 0.075] P(>0) 0.744
+US$/solved ratio 0.8520448879692724 IC90 [0.6496787661066276, 1.0965782877924695] P(<1) 0.8267
+US$/task ratio 0.9838768047425736 IC90 [0.8767622168005119, 1.0718788998130284] P(<1) 0.5942 sums 7.40718205 / 8.4196092
+wall p50 ratio 0.908 p90 ratio 1.050
+exclusive nycode-parity-bashbg: ['terminal-bench/custom-memory-heap-crash', 'terminal-bench/largest-eigenval', 'terminal-bench/torch-pipeline-parallelism']; exclusive nycode-bashbg: ['terminal-bench/gpt2-codegolf']
+H rule verdict: INCONCLUSIVO: uma extensao para k=4
+P(delta acc > -2 pp) 0.929; cost path (P(ratio<1)>=0.90, P(>-2pp)>=0.80, wall<=1.25x): False
+amended verdict (round 2, third amendment): INCONCLUSIVO: uma extensao para k=4
+H11 extra condition (only for nycode-parity-bashbg vs nycode-bashbg): not met

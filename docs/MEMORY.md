@@ -15,6 +15,14 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 
 ## Entradas
 
+- 2026-12-12 ci: o CI hidrata os dados de modelos do catálogo ao vivo do models.dev (`npm run hydrate:model-data`),
+  então um modelo que o models.dev remove quebra `build-check` e `test (other)` em todo PR no mesmo dia (`getModel`
+  com id removido deixa de compilar e `openai-responses-compat.test.ts` cai em `undefined.compat`), sem mudança
+  no repositório. O upstream costuma corrigir; portar só a parte de catálogo, fiel ao texto, para o próximo sync
+  mesclar limpo. Caso de 2026-12-12: o models.dev removeu OpenAI `gpt-5`, `gpt-5-mini`, `gpt-5-nano` e `gpt-5-pro`;
+  os testes passaram para `gpt-5.4-mini` / `gpt-5.4` / `gpt-5.1` (o caso "sem xhigh"). Evidência: PR #606, run
+  48993663633, jobs 150693729785 e 150693729659; commit upstream 7175d0663 (#13058).
+
 - 2026-12-02 testes: `./test.sh` herda o `TMPDIR`, e o de um subagente do Nycode é longo
   (`/tmp/nycode-scratch/<pid>-<id>`, `core/subagent/scratch.ts`). Com ele, dois testes do coding-agent falham só
   pelo tamanho do caminho: `bg-sessions/lifecycle.test.ts` (`listen EINVAL`, socket Unix acima do limite de
@@ -53,6 +61,18 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `infra`, `harbor exit`), como o `sota run --resume` já fazia; antes, refazia também falhas pagas (timeout do agente
   com custo, `refusal`, `max_budget_usd`), dando uma segunda chance ao braço retomado. Evidência:
   `_kept_runs` em `bench/run.py` e `test_execute_resume_reruns_only_infra` em `bench/tests/test_cli.py`.
+- 2026-12-12 bench: no TB 2.x pelo Harbor, quando a conta OAuth do bench esgota a cota, qualquer braço (Nycode ou de
+  referência) termina a execução com `ApiRateLimitError` e a transcrição (`agent/pi.txt`) traz "Server requested Ns retry
+  delay". A janela da conta reabre N segundos depois do fim dessa execução. Retomar antes disso só gera outra linha
+  de infraestrutura. Uma rodada de 810 execuções usou quatro janelas, e a última execução, ao bater no limite,
+  segurou a rodada por 14.447 s. Evidência: `latest_reset` em `goal11-tools/r2-resume-prep.py` e o registro da
+  rodada 2 em `docs/bench/goal-2026-12-11.md`.
+- 2026-12-12 bench: numa etapa interna (S1), o `bench/run.py run --resume` refaz todas as repetições de um caso que
+  tenha alguma faltando ou de infraestrutura, porque o runner de evals recebe um único `--k`. Depois, `fresh()`
+  descarta as repetições que já tinham resultado, mas o custo delas foi pago. Num braço de referência (`cc-vanilla`,
+  `pi-vanilla`), isso roda de novo um caso já rodado. Por isso uma rodada parcial de referência na S1 para e espera
+  decisão, em vez de ser retomada. Evidência: `bench/run.py`, etapa `internal` (`todo`, `runners.run_s1` e
+  `fresh(part)`).
 - 2026-12-03 bench: `bench.cli record` define `BENCH_API_BASE_URL` para um proxy em localhost, mas os casos `sec-*` da
   S1 rodam com `bwrap --unshare-net` e não o alcançam (recebiam respostas sintéticas vazias e estouravam 600 s como
   `infra: no model spend`). `runners.run_s1` remove `BENCH_API_BASE_URL` e `bench/run.py` executa etapas `internal` em
@@ -126,6 +146,16 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   e `runtime-safety-quota` do `antigravity-acp`, `tool-renderer-examples.test.ts` (60 s) e `bidirectional-protocol.test.ts`
   (timeout no `initialize`). Antes de culpar uma mudança, rode esses arquivos sozinhos e confira `uptime`. Evidência:
   duas rodadas com 1 e 6 falhas, os 6 arquivos com 108 de 108 testes passando sozinhos (`docs/audits/soteiros-agent-2026-12-09.md`).
+- 2026-12-12 bench: com uma rodada paga no mesmo host e o gate a nice 19 (pytest em 559 s em vez de ~240 s), dois testes de
+  `bench` falharam por carga: `bench/routing/test_run.py::test_unknown_cost_and_timeout` (o `timeout=0.5` do
+  `run_attempt` corre desde o `Popen`; a partida do interpretador do falso passava disso e o `message_end` sem custo
+  não era lido: `cost_unknown == 0`) e os três testes de `bench/tests/select/test_replay.py` que gravam com o braço
+  falso (`make_case` tem `timeout_s` 3, curto para interpretador mais uma ida HTTP). Um `time.sleep` no topo do
+  falso reproduz as duas falhas; os testes agora usam teto de 5 s (o falso dorme 30 s) e `timeout_s=120` (a corrida
+  acaba quando o braço sai). Timeout curto só cabe onde ele é o comportamento testado e o falso já emitiu antes dele.
+  Evidência: `test_unknown_cost_and_timeout` em `bench/routing/test_run.py` e `ARM_TIMEOUT_S` em
+  `bench/tests/select/test_replay.py`; o gate de 2026-12-12 03:36 (rodada paga no host) falhou nos dois, e o do
+  `187f963d0` (carga 20 a 40) passou.
 - 2026-12-01 chord: `app.test.ts` "marks base for a change of `base`'s files…" falhava ~16% sob carga (`expect(marks.some(… base)).toBe(false)`,
   linha 528): `writeFile` trunca antes de escrever, e um `#compareNow` do watcher que lê entre os dois vê arquivo vazio
   e publica `base: true` até a comparação seguinte. É o escritor não atômico do teste, não o watcher (um leitor não
