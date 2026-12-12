@@ -147,6 +147,8 @@
 - `tui.select.toggle` (default `space`, the key that changes a value in settings lists) is in `keybindings.json`, its schema, [Keybindings](docs/keybindings.md) and the shortcut editor, so it can be rebound (tui coverage audit, F5).
 - MCP OAuth sign-in refuses endpoints that a non-local server announces on loopback, private, link-local or reserved addresses (IPv4 inside IPv6 forms and `localhost.` included), as the MCP security best practices ask; a local or private server may still announce local endpoints
 - A click in the full-screen TUI opens only `http`, `https` and `mailto` links; a `file:` link, which the system opener could run, no longer opens
+- The output of a `!` command in interactive mode is held as a bounded tail (the last 2000 lines or 100 KB; an oversized single line is cut from its head) instead of every chunk, so a large output no longer grows memory and redraw time without limit; the truncation note stays and the full output remains in the executor's file
+- The cross-session delivery confirmation says how many characters of a message longer than 400 it does not show (`… (N more characters)`); the server delivers up to 1 MiB
 
 ### Removed
 
