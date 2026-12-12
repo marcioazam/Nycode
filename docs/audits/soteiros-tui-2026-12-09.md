@@ -716,8 +716,8 @@ dependências: L6-07, `@xterm/headless` 6, major, e `marked` 18.4.1, que vem pel
 | `main` sem `./` (l.225) | (d) | cosmético; o `exports` passa a valer | n/a |
 | `darwin/build.sh` sem `-Werror` (l.225) | (c) decidido | `rg Werror native/darwin/build.sh` sem resultado; pede rebuild. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. Sem rebuild dos prebuilds nesta meta: é mudança de binários e toolchain fora do escopo. | n/a |
 | install-lock com tarball 404 (l.225-226) | (c) decidido | `curl -I .../@nycode/tui/-/tui-2.1.0.tgz` devolve 404 e `npm view @nycode/tui` também; o install-lock fica fora desta passagem. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. Exige um `npm publish`, que a delegação não autoriza. | n/a |
-| L3 parcial: `tui-renderer.ts`, CJK na borda do overlay, teto de paste do `Input` (l.230-234) | (e) e (d) | `TERM=dumb` cai em Q7; teto: `Input` não limita o próprio buffer, mas recebe do `StdinBuffer` (`maxPasteSize`, tarefa 6), (d); a borda direita de CJK em overlay não foi avaliada: pede teste visual em terminal | n/a |
-| L4 parcial: `loader.ts`, `index.ts`, `editor-component.ts`, `test/editor/**`, provedores de extensão (l.235-237) | (e) | `settings-list.ts` foi avaliado (linha do `SettingsList`); o resto não foi relido nesta passagem, é limite de escopo e não de ferramenta | n/a |
+| L3 parcial: `tui-renderer.ts`, CJK na borda do overlay, teto de paste do `Input` (l.230-234) | (e) e (d) | `TERM=dumb` cai em Q7; teto: `Input` não limita o próprio buffer, mas recebe do `StdinBuffer` (`maxPasteSize`, tarefa 6), (d); a borda direita de CJK em overlay não foi avaliada: pede teste visual em terminal. Relido em 2026-12-12: ver [Cobertura 2026-12-12](#cobertura-2026-12-12) | n/a |
+| L4 parcial: `loader.ts`, `index.ts`, `editor-component.ts`, `test/editor/**`, provedores de extensão (l.235-237) | (e) | `settings-list.ts` foi avaliado (linha do `SettingsList`); o resto não foi relido nesta passagem, é limite de escopo e não de ferramenta. Relido em 2026-12-12: ver [Cobertura 2026-12-12](#cobertura-2026-12-12) | n/a |
 | L6 sem execução (l.238-240) | (e) e (b) | agora: `npm pack --dry-run` (21 arquivos, com `LICENSE`), `npm audit` 0 vulnerabilidades (produção e todas), `readelf` nos prebuilds Linux. Não avaliado: snippets do README, `otool` e `dumpbin` (sem os binários no host), import do `@xterm/headless` 6.0.0 (mexe em dependência, ver L6-07) | n/a |
 | A2 a A5, ofertas ao veto do dono (l.391-394) | (a) | o #582 integrou sem veto: A2 `display-width.ts` (teste `visible-width.test.ts`), A3 (`lists.test.ts`), A4 (relógio monotônico), A5 (`image-fallback-and-hyperlink.test.ts`); aceitos | os do Ledger |
 | achado da revisão de 2026-12-11: `VStack` reconhece o `ScrollView` por `instanceof` | (b) corrigido | `v-stack.ts` usava `instanceof ScrollView` enquanto o resto de `layout/` usa o protocolo `LAYOUT_NODE`; agora usa `getLayoutNode(entry.component)?.type === "scroll"`, e qualquer componente que declare um nó de layout `scroll` recebe a altura do conteúdo no repaint sem viewport | `test/layout/layout.test.ts`, "sizes any component that declares a scroll layout node, not only ScrollView" (vermelho antes: só `dock` desenhado) |
@@ -791,3 +791,70 @@ Q10: o filtro fica em `normalizeTerminalOutput`, por onde toda linha não-imagem
 Checks: `biome format` e `biome lint` limpos nos 12 arquivos `.ts`; `structure_changed.py` sem problemas; `tsc` do `packages/tui`
 (`tsconfig.build.json`, e um tsconfig temporário com `src` e `test`) sem erros. Não rodados: `npm run check` do repositório,
 `./test.sh`, `verify-all.sh` e o bench (do orquestrador).
+
+## Cobertura 2026-12-12
+
+Lane de cobertura sobre o HEAD `6a824a151` (PR #595): leitura integral dos arquivos que o Fechamento deixou como (e)
+em L3 e L4, com sondas (scripts em `/tmp`, descartados) nos pontos de dúvida. Correções feitas test-first na mesma
+branch; o orquestrador roda o gate uma vez no fim. Classes como no Fechamento: (b) defeito com alvo estável, (c)
+decisão, (d) nota sem alvo estável.
+
+### Arquivos lidos por inteiro, por lane
+
+- L3: `layout/layout.ts`, `tui/container.ts`, `tui/component.ts`, `tui/tui.ts`, `tui/overlay/overlay-types.ts`,
+  `alt-screen/public-hooks.ts`, `alt-screen/wheel-scroll.ts` (sem achado); `tui/mouse-events.ts` (F9);
+  `tui/overlay/overlay-layout.ts` (F1); `tui/overlay/overlay-host.ts` e `overlay-compositing.ts` (F1; a borda direita
+  está correta); `alt-screen/scroll-to-end-indicator.ts` e `alt-screen-flash.ts` (sem achado); `line-editing/input.ts`
+  e `paste-sanitize.ts` (F7, F8); `tui-renderer.ts` do coding-agent (sem achado).
+- L4: `selection-lists/settings-list.ts` (F4, F5, F6); `components/loader.ts` (F3); `index.ts` e
+  `editor/editor-component.ts` (F10); coding-agent: `antigravity-acp/runtime/bindings.ts`, `index.ts:120-160` e
+  `mcp/ui.ts:125-160` (F2; o diálogo do MCP está correto).
+- Testes lidos por inteiro: `box`, `text`, `loader`, `editor-history-keybindings`, `editor-insert-space-keybinding`.
+
+### Achados e resultado
+
+- F1 (b), corrigido: `resolveOverlayLayout` não arredondava entradas numéricas; `{ row: 1.5 }` ou `{ anchor: "center",
+  offsetY: 0.5 }` lançava `TypeError ... reading 'startsWith'` no `overlay-host.ts`, e `{ col: 2.5 }` ou `{ width:
+  20.5 }` desenhava uma célula a menos. Coordenadas de terminal são inteiras (ECMA-48 CUP); `Math.floor` em todas
+  (como os tamanhos em porcentagem), margens incluídas. Testes: `overlay-options.test.ts` "fractional options" (2 de 4
+  vermelhos no HEAD) e a propriedade de `overlay-layout.property.test.ts`, agora com frações (contraexemplo `offsetY:
+  -5.55e-17`).
+- F2 (b), corrigido, no coding-agent: o título e os rótulos do diálogo de permissão do Antigravity vinham do agente
+  sem filtro e podiam redesenhar o prompt de aprovação. `permissionView` usa `sanitizeDisplayLines` no título e
+  `sanitizeDisplayLine` em cada rótulo, como o diálogo do MCP. Teste: `runtime-hardening.test.ts`, "strips terminal
+  sequences from the agent-provided permission title and option names" (vermelho no HEAD); o texto comum e o JSON dos
+  detalhes não mudam (teste "leaves an ordinary permission title and option name unchanged").
+- F3 (b), corrigido: `intervalMs` infinito ou `NaN` dava `startedAt = NaN` e recursão até `RangeError`; um valor
+  finito acima de 2^31-1 armava um timer de 1 ms. `Loader.setIndicator` só aceita finito com `0 < intervalMs <=
+  2^31-1` e cai no padrão de 80 ms nos demais casos (o mesmo que já fazia com 0 e negativos). Testes:
+  `loader.test.ts`, "falls back to the default interval for intervalMs ..." (3 de 6 vermelhos) e "accepts the largest
+  interval Node can schedule".
+- F4 (b), corrigido: `SettingsList` passa `currentValue` e `description` por `replaceControlCharacters` (a descrição
+  por linha, para manter as quebras), como já fazia com o rótulo. Teste: `settings-list.test.ts`, "shows control
+  characters of a current value and a description as spaces".
+- F5 (b), corrigido: o `data === " "` e o texto "space" da dica viraram `tui.select.toggle` (padrão `space`) em
+  `TUI_KEYBINDINGS`, com schema, `docs/keybindings.md` e rótulo do palette (o mesmo caminho do `tui.app.debug`).
+  Testes: `settings-list.test.ts`, "toggle key". Efeito colateral aceito: `ESC[32u` (espaço relatado pelo protocolo
+  Kitty) passa a alternar, como qualquer tecla ligada a `space`; antes nunca alternava.
+- F6 (d), corrigido por ser barato: `Math.max(...items.map(...))` virou laço. Teste: `settings-list.test.ts`, "renders
+  a list of 200000 items" (`RangeError` no HEAD).
+- F7 (c), decidido "não" pelo orquestrador, por delegação do dono: `Input` não tem teto de valor (após uma colagem de
+  4 MiB, Left leva 1,6 s e Backspace 1,2 s). Não há alvo estável (qualquer teto é um número escolhido), mudaria o que
+  o usuário vê (texto cortado ou colagem recusada) e o teto de 4 MiB do `StdinBuffer` já limita a entrada.
+- F8 (b), corrigido (testes): "a single frame never schedules a timer" agora espia `setTimeout` e falha sem o guarda
+  `frames.length <= 1` (vermelho conferido numa cópia sem o guarda; antes passava 5 de 5). Novos testes: PageUp e
+  PageDown no corpo do editor, Ctrl+Left e Ctrl+Right através de quebra de linha (`editor-sticky-column.test.ts`),
+  grampos de `setPaddingX` e `setAutocompleteMaxVisible` (`editor-history-and-accessors.test.ts`).
+- F9 (d), corrigido na doc: um resultado de mouse só com `render` é ignorado (`dispatchMouseEvent` exige `handled`,
+  `capture` ou `focus`; todo chamador no repositório os põe junto de `render`). Documentado em `mouse-events.ts` e
+  coberto por `test/alt-screen/mouse-events.test.ts`.
+- F10 (d), corrigido: comentário velho "Input buffering for batch splitting" em `src/index.ts`, sem export abaixo
+  dele.
+
+### Ainda não avaliado
+
+- Terminais reais (a evidência é a de `VirtualTerminal` e de sondas); a borda direita de CJK em overlay segue sem
+  teste visual.
+- Corpos dos testes de `editor/**`, `line-editing/**` e `components/**` além dos cinco lidos por inteiro: lidos pelos
+  títulos, pela cobertura e por sondas. `Text` tem um teste, `Spacer` e `MouseRegion` nenhum.
+- Gate completo, cobertura do diff e bench: do orquestrador, no fim.

@@ -633,3 +633,9 @@ Cada uma responde com sim, não ou a letra da opção; a recomendação vem prim
 - Q10 (R1a): incluir `.claude/rules`, `.claude/output-styles`, `.claude/CLAUDE.md`, `CLAUDE.local.md` e `.nycode/agents` no digest de aprovação? Recomendação: sim. **Decidida em 2026-12-11 (orquestrador, delegação do dono): sim, corrigido na passada 6.**
 - Q11 (L8-01): subir highlight.js 10 para 11 mesmo mudando cores da TUI? Recomendação: sim, num PR só disso, com captura antes e depois. **Decidida em 2026-12-11 (orquestrador, delegação do dono): não; é major e muda as cores da TUI, fica em 10.7.3 neste goal.**
 - Q12 (`forceHotReloadPrompt`, achado da passada 6; só do Nycode): A) pedir confirmação em todo `/reload` quando o gerenciado liga a chave, com um texto de prompt sem caminho de extensão; B) remover a chave (schema, leitor, `confirmHotReload` e `docs/settings.md`); C) manter como está (sem efeito, documentado). Recomendação: B, porque a chave não tem como saber o que é "extensão modificada" e o `/reload` recarrega tudo. **Decidida em 2026-12-11 (orquestrador, delegação do dono): B, corrigido na passada 8.**
+
+## Cobertura 2026-12-12
+
+O diálogo de permissão do Antigravity (`antigravity-acp/runtime/bindings.ts`) passava o título e os rótulos do agente
+sem filtro; corrigido, com teste, na passada de cobertura do tui: ver F2 em
+[soteiros-tui-2026-12-09.md](soteiros-tui-2026-12-09.md#cobertura-2026-12-12).

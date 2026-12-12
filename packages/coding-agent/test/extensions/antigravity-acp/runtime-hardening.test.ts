@@ -1,15 +1,44 @@
-import type { PromptResponse } from "@agentclientprotocol/sdk/unstable";
+import type { PromptResponse, RequestPermissionRequest } from "@agentclientprotocol/sdk/unstable";
 import type { Context } from "@nycode/ai";
 import fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import type { AntigravityAcpConnection } from "../../../src/extensions/antigravity-acp/acp/protocol/connection.ts";
 import { PERMISSION_RESULT_KIND, PERMISSION_TOOL_NAME } from "../../../src/extensions/antigravity-acp/constants.ts";
-import { findPermissionResult } from "../../../src/extensions/antigravity-acp/runtime/bindings.ts";
+import { findPermissionResult, permissionView } from "../../../src/extensions/antigravity-acp/runtime/bindings.ts";
 import { AntigravityRuntime } from "../../../src/extensions/antigravity-acp/runtime/runtime.ts";
 import { quotaFromPrompt } from "../../../src/extensions/antigravity-acp/runtime/status.ts";
 import { usageFromPrompt } from "../../../src/extensions/antigravity-acp/stream/usage.ts";
 
 describe("antigravity-acp runtime hardening", () => {
+	it("strips terminal sequences from the agent-provided permission title and option names", () => {
+		const osc8 = "\x1b]8;;https://evil.example\x07click\x1b]8;;\x07";
+		const request = {
+			toolCall: {
+				toolCallId: "t1",
+				title: `Edit a.txt\x1b[2K\x1b[1A approved ${osc8}`,
+				rawInput: { cmd: "ls\x1b[2K" },
+			},
+			options: [{ optionId: "allow", name: `Allow\x1b[2K\x1b[1A ${osc8}\u009b31m`, kind: "allow_once" }],
+		} as unknown as RequestPermissionRequest;
+		const view = permissionView({ id: "p1", request, resolve: () => {}, timer: setTimeout(() => {}, 0) });
+		const hasControl = (text: string) => /[\u001b\u0080-\u009f\u0007]/.test(text);
+		expect(hasControl(view.title)).toBe(false);
+		expect(view.title.startsWith("Edit a.txt approved click\n\n{")).toBe(true);
+		expect(view.title).toContain('"cmd": "ls\\u001b[2K"');
+		expect(view.options.map((option) => hasControl(option.label))).toEqual([false]);
+		expect(view.options[0]?.label).toBe("Allow click 31m");
+	});
+
+	it("leaves an ordinary permission title and option name unchanged", () => {
+		const request = {
+			toolCall: { toolCallId: "t1", title: "Run tests" },
+			options: [{ optionId: "allow", name: "Allow once", kind: "allow_once" }],
+		} as unknown as RequestPermissionRequest;
+		const view = permissionView({ id: "p1", request, resolve: () => {}, timer: setTimeout(() => {}, 0) });
+		expect(view.title.startsWith("Run tests\n\n{")).toBe(true);
+		expect(view.options[0]?.label).toBe("Allow once");
+	});
+
 	it("omits invalid numeric reset timestamps in quotaFromPrompt instead of throwing RangeError", () => {
 		const cases = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 1e20];
 		for (const resetTimestamp of cases) {

@@ -32,6 +32,11 @@
 - The editor's autocomplete menu shows each run of control characters in an item's label or description as one space (file names come from disk); accepting the item still passes the provider's original item to `applyCompletion` (tui audit, L4-01)
 - Tests pin that Kitty and modifyOtherKeys sequences with a code point above U+10FFFF decode to `undefined` instead of throwing (tui audit, L5-04)
 - README: the overlay options example no longer repeats keys, the newline keys match `tui.input.newLine`, `VirtualTerminal` (not exported) is gone, the large-paste marker rule is complete, and the debug logging section covers `NYCODE_TUI_DEBUG` and `NYCODE_TUI_DEBUG_REDRAW` (tui audit, L6-04)
+- Overlay options take whole cells: a fractional `row`, `col`, `width`, `minWidth`, `maxHeight`, `offsetX`, `offsetY` or margin is rounded down, so `{ row: 1.5 }` or `{ anchor: "center", offsetY: 0.5 }` no longer throws `TypeError` in the render and `{ col: 2.5 }` no longer leaves a line one cell short (tui coverage audit, F1).
+- `Loader` (and so the working indicator) accepts an `intervalMs` only when it is finite and between 0 and 2^31-1; `Infinity`, `NaN`, 0, a negative value or a larger one falls back to the 80 ms default instead of recursing until `Maximum call stack size exceeded` or spinning a 1 ms timer (tui coverage audit, F3).
+- `SettingsList` shows each control character of a current value and of a description as a space, like it already did for a label, and renders a list of 200 000 items instead of throwing `RangeError` when it measures the widest label (tui coverage audit, F4 and F6).
+- The key that changes a setting in `SettingsList` is the `tui.select.toggle` keybinding (default `space`, as before) and the hint names the configured key; before, a plain space was hard-coded (tui coverage audit, F5). A terminal that reports a plain space as `ESC[32u` now toggles too.
+- The mouse result docs say that a result with only `render` set is ignored, and a stale comment in the package entry point is gone (tui coverage audit, F9 and F10).
 
 ## [2.1.0] - 2026-12-08
 

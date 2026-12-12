@@ -140,6 +140,8 @@
 - The Antigravity OAuth callback relay gives up after 30 seconds if Antigravity's loopback listener never answers
 - Waiting for a llama.cpp model to load or unload ends after 10 minutes with an error naming the model and the elapsed time, when the server keeps answering `loading` or `unloading`
 - The standalone binary loads each OAuth flow and the Bedrock provider (with the AWS SDK) on first use instead of at startup, as the npm package already did: the interactive supervisor no longer carries the CLI bundle, as the binary embeds the CLI as a second entrypoint that only the process that runs it loads: an idle interactive session uses 18 MiB less private memory (RssAnon 95 to 77 MiB, supervisor included)
+- The Antigravity permission dialog strips terminal escape sequences and control characters from the tool title and the option names the agent sends, like the MCP dialog; before, a title such as `Edit a.txt\x1b[2K\x1b[1A...` could redraw the approval prompt (tui coverage audit, F2).
+- `tui.select.toggle` (default `space`, the key that changes a value in settings lists) is in `keybindings.json`, its schema, [Keybindings](docs/keybindings.md) and the shortcut editor, so it can be rebound (tui coverage audit, F5).
 
 ### Removed
 

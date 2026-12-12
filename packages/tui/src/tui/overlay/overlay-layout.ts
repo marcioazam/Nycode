@@ -9,9 +9,17 @@ function parsePercent(value: string): number | undefined {
 /** Parse a SizeValue into absolute value given a reference size */
 function parseSizeValue(value: SizeValue | undefined, referenceSize: number): number | undefined {
 	if (value === undefined) return undefined;
-	if (typeof value === "number") return value;
+	if (typeof value === "number") return Math.floor(value);
 	const percent = parsePercent(value);
 	return percent === undefined ? undefined : Math.floor((referenceSize * percent) / 100);
+}
+
+/**
+ * Terminal cells are integers (ECMA-48 CUP), but extensions are plain JavaScript and may pass a fraction. Floor, like
+ * the percentage sizes: it rounds toward the top-left, so the choice is the same for every option.
+ */
+function cells(value: number): number {
+	return Math.floor(value);
 }
 
 /**
@@ -31,10 +39,10 @@ export function resolveOverlayLayout(
 		typeof opt.margin === "number"
 			? { top: opt.margin, right: opt.margin, bottom: opt.margin, left: opt.margin }
 			: (opt.margin ?? {});
-	const marginTop = Math.max(0, margin.top ?? 0);
-	const marginRight = Math.max(0, margin.right ?? 0);
-	const marginBottom = Math.max(0, margin.bottom ?? 0);
-	const marginLeft = Math.max(0, margin.left ?? 0);
+	const marginTop = Math.max(0, cells(margin.top ?? 0));
+	const marginRight = Math.max(0, cells(margin.right ?? 0));
+	const marginBottom = Math.max(0, cells(margin.bottom ?? 0));
+	const marginLeft = Math.max(0, cells(margin.left ?? 0));
 
 	// Available space after margins
 	const availWidth = Math.max(1, termWidth - marginLeft - marginRight);
@@ -44,7 +52,7 @@ export function resolveOverlayLayout(
 	let width = parseSizeValue(opt.width, termWidth) ?? Math.min(80, availWidth);
 	// Apply minWidth
 	if (opt.minWidth !== undefined) {
-		width = Math.max(width, opt.minWidth);
+		width = Math.max(width, cells(opt.minWidth));
 	}
 	// Clamp to available space
 	width = Math.max(1, Math.min(width, availWidth));
@@ -76,7 +84,7 @@ export function resolveOverlayLayout(
 			}
 		} else {
 			// Absolute row position
-			row = opt.row;
+			row = cells(opt.row);
 		}
 	} else {
 		// Anchor-based (default: center)
@@ -97,7 +105,7 @@ export function resolveOverlayLayout(
 			}
 		} else {
 			// Absolute column position
-			col = opt.col;
+			col = cells(opt.col);
 		}
 	} else {
 		// Anchor-based (default: center)
@@ -106,8 +114,8 @@ export function resolveOverlayLayout(
 	}
 
 	// Apply offsets
-	if (opt.offsetY !== undefined) row += opt.offsetY;
-	if (opt.offsetX !== undefined) col += opt.offsetX;
+	if (opt.offsetY !== undefined) row += cells(opt.offsetY);
+	if (opt.offsetX !== undefined) col += cells(opt.offsetX);
 
 	// Clamp to terminal bounds (respecting margins)
 	row = Math.max(marginTop, Math.min(row, termHeight - marginBottom - effectiveHeight));

@@ -6,6 +6,10 @@ import type {
 } from "@agentclientprotocol/sdk/unstable";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Context, Model, ToolResultMessage } from "@nycode/ai";
+import {
+	sanitizeDisplayLine,
+	sanitizeDisplayLines,
+} from "../../../modes/interactive/mode-ui/display-text/sanitize-display-text.ts";
 import { authMethodFor, type HarnessMode } from "../acp/policy/compliance.ts";
 import type { AntigravityAcpConnection, AntigravityConnectionOptions } from "../acp/protocol/connection.ts";
 import { AntigravityAcpError } from "../acp/protocol/errors.ts";
@@ -157,10 +161,11 @@ export function permissionView(permission: PendingPermission): PermissionView {
 	const visibleDetails = JSON.stringify(details, null, 2).slice(0, 8_000);
 	return {
 		id: permission.id,
-		title: `${call.title ?? "Antigravity requests permission"}\n\n${visibleDetails}`,
+		// The agent chooses the title and option names; the dialog must not draw its escape sequences.
+		title: `${sanitizeDisplayLines(call.title ?? "Antigravity requests permission")}\n\n${visibleDetails}`,
 		options: permission.request.options.map((option) => ({
 			id: option.optionId,
-			label: option.name,
+			label: sanitizeDisplayLine(option.name),
 			kind: option.kind,
 		})),
 	};

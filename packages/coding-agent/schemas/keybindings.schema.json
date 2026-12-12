@@ -143,6 +143,10 @@
       "$ref": "#/$defs/KeybindingValue",
       "description": "Cancel selection"
     },
+    "tui.select.toggle": {
+      "$ref": "#/$defs/KeybindingValue",
+      "description": "Change the selected setting"
+    },
     "tui.altScreen.pageUp": {
       "$ref": "#/$defs/KeybindingValue",
       "description": "Scroll viewport up one page"

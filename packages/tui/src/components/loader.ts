@@ -10,6 +10,8 @@ export interface LoaderIndicatorOptions {
 
 const DEFAULT_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const DEFAULT_INTERVAL_MS = 80;
+/** Largest delay Node's setTimeout takes; above it the timer fires after 1 ms. */
+const MAX_INTERVAL_MS = 2 ** 31 - 1;
 
 /**
  * Loader component that updates with an optional spinning animation.
@@ -76,7 +78,12 @@ export class Loader extends Text {
 	setIndicator(indicator?: LoaderIndicatorOptions): void {
 		this.renderIndicatorVerbatim = indicator !== undefined;
 		this.frames = indicator?.frames !== undefined ? [...indicator.frames] : [...DEFAULT_FRAMES];
-		this.intervalMs = indicator?.intervalMs && indicator.intervalMs > 0 ? indicator.intervalMs : DEFAULT_INTERVAL_MS;
+		// Extensions are untyped at runtime: NaN or Infinity would make the frame NaN and recurse without end.
+		const intervalMs = indicator?.intervalMs;
+		this.intervalMs =
+			intervalMs !== undefined && Number.isFinite(intervalMs) && intervalMs > 0 && intervalMs <= MAX_INTERVAL_MS
+				? intervalMs
+				: DEFAULT_INTERVAL_MS;
 		this.currentFrame = 0;
 		this.start();
 	}

@@ -272,6 +272,7 @@ tui.select.pageUp|Menu: página acima
 tui.select.pageDown|Menu: página abaixo
 tui.select.confirm|Menu: confirmar
 tui.select.cancel|Menu: cancelar
+tui.select.toggle|Menu: alterar a configuração selecionada
 tui.altScreen.pageUp|Tela cheia: página acima
 tui.altScreen.pageDown|Tela cheia: página abaixo
 tui.altScreen.halfPageUp|Tela cheia: meia página acima
