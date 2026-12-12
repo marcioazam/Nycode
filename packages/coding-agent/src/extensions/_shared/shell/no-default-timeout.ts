@@ -6,7 +6,8 @@
 
 export const NO_DEFAULT_TIMEOUT_DESCRIPTION = "Timeout in seconds (optional, no default timeout)";
 
-/** Read at call time; the scope matches the other round 3 toggles (`isTopLevelHeadless` in ./index.ts, not imported: cycle). */
+/** Read at call time; the scope matches the other round 3 toggles (`isTopLevelHeadless` in headless-lean/index.ts is not
+ * imported: core imports this module, and core may import only extensions/_shared). */
 export function noDefaultTimeoutActive(hasUI: boolean, env: NodeJS.ProcessEnv = process.env): boolean {
 	return (
 		env.NYCODE_HEADLESS_BASH_NO_DEFAULT_TIMEOUT === "1" &&
