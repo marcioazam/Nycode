@@ -971,7 +971,7 @@
       "status": "withdrawn before any round 3 data by R3_combo_withdrawal"
     },
     "R3_combo_withdrawal": {
-      "registered": "before any round 3 data (time = commit), after the bench-reviewer asked for changes on R3_combo_amendment; of the round 2 k=4 extension only row counts and two outcomes seen by accident while re-checking the review's B1 (chess-best-move rep 2: nycode passed after pip install chess, nycode-verify failed); not used",
+      "registered": "before any round 3 data (time = commit), after the bench-reviewer asked for changes on R3_combo_amendment; of the round 2 k=4 extension only row counts and two outcomes seen by accident while re-checking the review's B1 (chess-best-move rep 2: nycode passed after pip install chess, nycode-verify failed); not used; the re-review's corrections (approved, wording) in a second pre-data commit",
       "withdrawn_arm": "nycode-h17-h20 (its arms.toml entry stays unused on the experiment branch)",
       "arms": [
         "nycode",
@@ -982,7 +982,7 @@
       ],
       "corrections": {
         "install_claim": "dna-insert 0 of 14; chess-best-move 2 of 14 at reps 0-1 of rounds 1-2 (round 2 nycode rep 0 failed, nycode-verify rep 0 passed); Pi chess-best-move 2 of 2 installed chess and passed; Pi dna-insert rep 1 installed primer3-py (pip) and primer3 (apt-get) and passed, rep 0 installed nothing and failed; lower bounds (pi.txt drops the last event block)",
-        "h20_giveups": "unsupported: without ponytail 6 (nycode-parity-bashbg) vs 7 (nycode-bashbg) and 4 (control) in round 2; 4 (nycode-ponytail-off) vs 8 (control) in round 1",
+        "h20_giveups": "unsupported, not refuted: without ponytail the label halves in round 1 (4 nycode-ponytail-off vs 8 control) and barely moves in round 2 (6 nycode-parity-bashbg vs 7 nycode-bashbg, 4 control), small n; both arms remove more than the ending sentence, so they do not isolate H20",
         "power": "0.58/0.72/0.83 were the accuracy threshold only; adoption also needs P(US$/solved ratio < 1) >= 0.90"
       },
       "adoption_power": {
@@ -1036,19 +1036,60 @@
             ]
           }
         },
-        "corrects": "the power line of R3_conditional_preregistration (accuracy threshold only)"
+        "corrects": "the power line of R3_conditional_preregistration (accuracy threshold only)",
+        "scope": "the first table is the k=2 decision only, with total spend equal to the control",
+        "script_sha256": "6433133fe0c734a07262ac6c5864afb34fdbfd0b1bea91332b546da4e00977d9",
+        "with_extension_s0155": {
+          "columns": [
+            "adopted_k2_spend_equal",
+            "adopted_with_extension_spend_equal",
+            "adopted_with_extension_spend_plus_6pct",
+            "h17_placebo_with_extension_spend_equal"
+          ],
+          "0": [
+            0.061,
+            0.089,
+            0.041,
+            0.032
+          ],
+          "+1.7": [
+            0.101,
+            0.155,
+            0.075,
+            0.089
+          ],
+          "+3.7": [
+            0.15,
+            0.238,
+            0.12,
+            0.193
+          ],
+          "+5": [
+            0.181,
+            0.289,
+            0.152,
+            0.263
+          ]
+        },
+        "family_wise_false_adoption_zero_effect": {
+          "with_extension_spend_equal": 0.196,
+          "with_extension_spend_plus_6pct": 0.093,
+          "note": "H20, H22 and H17 with the placebo condition, arms treated as independent"
+        },
+        "assumptions": "SE of delta fixed at 2.81 pp (2.2-3.0 across round 2 arms); accuracy and spend noise independent; wall p50 <= 1.25x assumed met (least safe for H22); adoption is triage, confirmed by the product PR's bench-pr and the final main round"
       },
-      "mechanism_ceiling": "4 tasks (chess-best-move, dna-insert, custom-memory-heap-crash, raman-fitting): Nycode 5 of 40 vs Pi 7 of 8 in round 2 -> ~3.7 pp if matched; the 2 H17 tasks -> ~1.7 pp; H7's real-check paragraph did not move them (3 of 24 without H7, 2 of 16 with it); H20 has no accuracy mechanism",
+      "mechanism_ceiling": "4 tasks (chess-best-move, dna-insert, custom-memory-heap-crash, raman-fitting): Nycode 5 of 40 vs Pi 7 of 8 in round 2 -> ~3.7 pp if matched; the 2 H17 tasks -> ~1.7 pp; H7's real-check paragraph did not move them (3 of 24 without H7, 2 of 16 with it); H20 has no accuracy mechanism; the four tasks were picked after the fact among Nycode's losses and Pi has n=2 per task, so the ceiling is optimistic; the H7 difference is not measurable",
       "rules": {
         "decision": "each arm vs control by the round 2 rule with the third amendment, unchanged",
         "placebo": "comparator of H17 only: no own verdict, no extension trigger, cannot win",
         "h17_placebo_condition": "P(dacc vs placebo > 0) >= 0.80, no inconclusive state: H17 adopted vs control at k=2 with the condition not met -> out of the product, no extension; H17 inconclusive vs control -> extension with the placebo, condition re-evaluated at k=4 (the k=2 value no longer counts)",
-        "extension": "fifth amendment reading: one extension to k=4 only if an arm is inconclusive vs control; control, each inconclusive arm and, with H17, the placebo; still inconclusive at k=4 -> reject; arms decided at k=2 keep it",
-        "winner": "one arm ships: highest estimated accuracy among adopted arms (H17 only with the placebo condition) at the k decided; tie at h6.py's three decimals -> lower US$/solved ratio vs control; then order nycode-h20, nycode-h17, nycode-h22; adopted non-winners do not ship; H22 ships with an ADR (K8 timeout policy of -p)",
+        "extension": "fifth amendment reading: one extension to k=4 only if an arm is inconclusive vs control; control, each inconclusive arm and, with H17, the placebo; still inconclusive at k=4 -> reject; arms decided at k=2 keep it; before it, the k=2 preregistration, reports, verdicts and runs.jsonl are copied to k2/ (h6.py reads arms/<arm>/runs.jsonl, which the extension rewrites)",
+        "winner": "one arm ships: highest estimated absolute accuracy of the arm among adopted arms (as in the fifth amendment) (H17 only with the placebo condition) at the k decided; tie at h6.py's three decimals -> lower US$/solved ratio vs control; then order nycode-h20, nycode-h17, nycode-h22; adopted non-winners do not ship; H22 ships with an ADR (K8 timeout policy of -p)",
         "nothing_adopted": "nothing from round 3 ships",
         "h7_interaction": "if the extension adopts H7, the round 3 build carries its paragraph as measured (including 'never through sudo or the system package manager') and the H17 sentence follows it at the end of <headless>; the arms measure both together; neither changes after data; without H7 there is no conflict",
-        "application": "by hand from h6.py output (sha256 1e56ebdbdffb0474bfacec3a25ed6b630db35458ca24d70f7520260579dc186f, the file that decided round 2) vs control and, for H17, vs placebo; each step recorded; no pinned round 3 tool",
-        "product": "each change of the winner becomes a product PR with TDD and a functional bench-pr"
+        "application": "by hand from h6.py output (sha256 1e56ebdbdffb0474bfacec3a25ed6b630db35458ca24d70f7520260579dc186f, the file that decided round 2) vs control and, for H17, vs placebo; each step recorded; no pinned round 3 tool; h6.py imports bench/stats.py (sha256 1f2106274aa4fb518975f14f1b0a1bb8c8e98ea48c4da999d55e008dbe24f46b) and bench/sota/stats_paired.py (sha256 e6d4b71ef936710f9b31629849ff7fec2f2478b8af8947dff248cf63c950ff44) from the checkout it runs in (main 5b945f961), checked before applying",
+        "product": "each change of the winner becomes a product PR with TDD and a functional bench-pr",
+        "complete_round_only": "a stopped round (account limit, infrastructure) is resumed with --resume under the same conditions; no outcome is opened before it (or the extension) is complete"
       }
     }
   }
