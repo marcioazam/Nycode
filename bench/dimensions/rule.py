@@ -96,7 +96,7 @@ DIMENSIONS: list[tuple[int, str, list[Measure]]] = [
             Measure("custo (internas)", "internal", "cost", "ratio"),
         ],
     ),
-    (4, "contexto", [Measure("tokens", "tb", "tokens", "ratio")]),
+    (4, "contexto", [Measure("tokens", "tb", "tokens", "ratio", True)]),
     (5, "velocidade", [Measure("parede", "tb", "wall", "ratio")]),
     (
         6,
