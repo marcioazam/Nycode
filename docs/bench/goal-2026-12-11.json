@@ -1093,7 +1093,7 @@
       }
     },
     "final_memory_amendment_2026_12_12": {
-      "registered": "before any final-round data (time = commit); corrected after the bench-reviewer's review of 493e3caa6 in a second pre-data commit (CC row dropped, trial-only samples, Pi-only thresholds, stuck-start and attempt rules)",
+      "registered": "before any final-round data (time = commit); corrected after the bench-reviewer's review of 493e3caa6 in a second pre-data commit (CC row dropped, trial-only samples, Pi-only thresholds, stuck-start and attempt rules); the second review's wording fixes (CC count, attempt definition, unmeasurable round) in a third pre-data commit",
       "finding": {
         "tool": "goal11-tools/sar-memory.py (sar -r/-S samples inside the union of the round's trial spans, reps 0-1; sysstat days archived in goal11-tools/sysstat-archive with SHA256SUMS, host HISTORY=7)",
         "samples": {
@@ -1135,12 +1135,13 @@
           "nycode_r2": 8,
           "final_tb": 6
         },
-        "cc_ref": "not measurable here: 95 of 160 runs on another PC; local samples around the 65 local runs do not describe it",
+        "cc_ref": "not measurable here: 97 of its 162 runs ran on another PC (65 have local files); local samples around the 65 local runs do not describe it; errata: the earlier '97 of 160 stored runs' counts the 162 rows of the CC runs.jsonl",
         "start_state": {
           "pi_ref_last_sample_before_launch": {
             "time": "2026-12-08 21:00",
             "avail_gib": 11.3,
-            "swap_pct": 65
+            "swap_pct": 65,
+            "note": "a single 10-minute sample; neighbours 13.6 GiB at 20:50 and 5.9 GiB at 21:10"
           },
           "nycode_r1_last_sample_before_launch": {
             "time": "2026-12-10 23:50",
@@ -1151,16 +1152,16 @@
         "effect": "rounds 1-2 ran with 2.6-2.8 GiB less available and swap near full (jobs 8 vs 6 and my concurrent gates/lanes); within-round A/B unchanged; cross-harness comparisons carry the confound; compcert opam Killed (137) in 9 of 14 Nycode runs, 3 with swap at 30-32 of 32 GB; available memory includes the harness's own footprint"
       },
       "start_condition": "wait-quiet.sh: MemAvailable >= 9.0 GiB and swap used <= 81% (Pi start state 11.3 GiB and 65% with the load rule's tolerance of 1.25), at the same check as the load (all final rounds)",
-      "tb_comparability": "median available memory inside the round's trials >= 7.9 GiB (Pi 9.9 / 1.25, fixed, not recomputed); below it the TB round is not comparable, does not sustain criterion (a) and is rerun in a roomier window without rerunning references; measured by sar-memory.py, applied by hand (verdict-a.py unchanged)",
+      "tb_comparability": "median available memory inside the round's trials >= 7.9 GiB (Pi 9.9 / 1.25, fixed, not recomputed); below it the TB round is not comparable, does not sustain criterion (a) and is rerun in a roomier window without rerunning references; measured by sar-memory.py, applied by hand (verdict-a.py unchanged); a round sar-memory.py cannot measure (fewer than 2 samples inside its trials, or a missing sysstat day) is NOT comparable (fails closed)",
       "internal_and_q": "start condition only; memory reported for information",
       "supersedes": "final_decision_tools_2026_12_12.tools_sha256['wait-quiet.sh'] (e950e68b..., kept as goal11-tools/wait-quiet.sh.pin-e950e68b); the first version of this amendment (ae7b6da3..., kept as goal11-tools/wait-quiet.sh.amend1-ae7b6da3)",
       "tools_sha256": {
         "wait-quiet.sh": "5a16bba3835b04c08c3e5c6e8afc73d538c07f31a29864f957c5415af92a5749",
         "wait-quiet-selftest.sh": "85611713df9a72adb59b1244e05657ad4c002d671b896ccb0c7672abbedda882",
-        "sar-memory.py": "93653afabfe6f9249ff398833fae7c5cc42a94ee62e65e1f55cd9e3de1b2a1c2"
+        "sar-memory.py": "d42a5ca35aa43c2bc80e20a8eb41b5bedf02e89ce4b9bbafa523d302b92ff204"
       },
       "stuck_start": "only my own work stops; no closing of the owner's processes or sessions, no swapoff/swapon, cache or system settings; wait-quiet.sh waits up to 24 h and exits 3; the round waits; no loosening without a new pre-data amendment",
-      "attempts": "every final-round attempt, comparable or not, is reported with its load and memory; the first comparable attempt counts; later comparable attempts are reported and do not replace it"
+      "attempts": "an attempt is a final round launched from scratch; a --resume continuation after a stop (account limit, infrastructure) belongs to the same attempt, and comparability is judged on the whole round (mean load at execution starts and, for the TB, the median available memory inside all its trials); every attempt, comparable or not, is reported with its load and memory; the first comparable attempt counts; later comparable attempts are reported and do not replace it"
     }
   }
 }
