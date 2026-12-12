@@ -40,6 +40,9 @@ async function releaseOne(): Promise<void> {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Real worker threads: a start takes ~0.25 s alone and several times that in a loaded full suite, past the default 1 s.
+const waitFor: typeof vi.waitFor = (callback) => vi.waitFor(callback, { timeout: 10_000 });
+
 describe("codemode worker admission", () => {
 	// #10748: fresh sandboxes must share capacity and retain it until actual worker exit.
 	it.each(["timeout", "abort", "success"] as const)("bounds surviving workers after %s", async (how) => {
@@ -56,7 +59,7 @@ describe("codemode worker admission", () => {
 				controller.signal,
 			);
 			if (how === "abort") {
-				await vi.waitFor(() =>
+				await waitFor(() =>
 					expect(once.mock.calls.filter(([event]) => event === "exit").length).toBeGreaterThan(
 						exitListenersBefore,
 					),
@@ -135,7 +138,7 @@ describe("codemode worker admission", () => {
 		const results: Awaited<ReturnType<typeof run>>[] = [];
 		const pending = Array.from({ length: 6 }, () => run("return 1").then((result) => results.push(result)));
 		for (let released = 0; released < 4; released++) {
-			await vi.waitFor(() => {
+			await waitFor(() => {
 				expect(terminations.size).toBe(2);
 				expect(results).toHaveLength(released + 2);
 			});
@@ -153,7 +156,7 @@ describe("codemode worker admission", () => {
 		vi.stubEnv("NYCODE_CODEMODE_MAX_WORKERS", "3");
 		const results: Awaited<ReturnType<typeof run>>[] = [];
 		const pending = Array.from({ length: 4 }, () => run("return 1").then((result) => results.push(result)));
-		await vi.waitFor(() => expect(results).toHaveLength(3));
+		await waitFor(() => expect(results).toHaveLength(3));
 		await sleep(50);
 		expect(results).toHaveLength(3);
 		expect(terminations.size).toBe(3);
@@ -166,7 +169,7 @@ describe("codemode worker admission", () => {
 		vi.stubEnv("NYCODE_CODEMODE_MAX_WORKERS", "0");
 		const results: Awaited<ReturnType<typeof run>>[] = [];
 		const pending = Array.from({ length: 3 }, () => run("return 1").then((result) => results.push(result)));
-		await vi.waitFor(() => expect(results).toHaveLength(2));
+		await waitFor(() => expect(results).toHaveLength(2));
 		await sleep(50);
 		expect(results).toHaveLength(2);
 		await releaseOne();
