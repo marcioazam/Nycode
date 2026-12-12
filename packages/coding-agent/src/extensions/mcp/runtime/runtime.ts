@@ -159,7 +159,7 @@ export function createDefaultTransport(
 		...(config.args !== undefined ? { args: config.args.map(expandHome) } : {}),
 		cwd: resolve(cwd, expandHome(config.cwd ?? ".")),
 		env: filtered ? { ...sanitizeCliChildEnv(process.env), ...env } : env,
-		...(filtered ? { inheritEnv: false } : {}),
+		inheritEnv: !filtered,
 		stderr: "pipe",
 	});
 }
