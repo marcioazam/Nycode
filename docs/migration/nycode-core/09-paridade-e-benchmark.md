@@ -230,8 +230,10 @@ instala `~/.pi/agent` e o wrapper a partir de um `bundle.sh`. O do `nycode` é o
 - **Pacote** (`bench/harbor/bundle.sh`, `HOME=<estágio do braço>`, saída por rodada em `<rodada>/nycode-bundle.tgz`, variável
   `NYCODE_HARNESS_BUNDLE`): a camada do dono do estágio (só os arquivos de `bench/arms/overlay-nycode.list`, nunca `auth.json` nem
   `models.json`) em `.nycode/agent`, e o runtime do checkout em `.local/lib/nycode`: `package.json`, `dist/bundle` (o `cli.js` e os
-  chunks do `npm run build`), `dist/modes/interactive/{theme,assets}`, `dist/core/export-html`, `docs`, `examples`, `resources` (só arquivos rastreados pelo git: contrato, skills, ponytail, agentes; é o que o pacote npm
-  e o binário levam), `README.md`,
+  chunks do `npm run build`), `dist/modes/interactive/{theme,assets}`, `dist/core/export-html`, `docs`, `examples`,
+  `resources` (desde 2026-12-12: os arquivos rastreados pelo git menos o que `resources/.npmignore` tira do pacote npm;
+  contrato, skills, ponytail, agentes; o script falha sem o contrato ou o ponytail, então precisa de um checkout git e
+  a verificação em cópia de `git archive` abaixo, sem `.git`, hoje falha fechada), `README.md`,
   `CHANGELOG.md` e `node_modules/{jiti,@silvia-odwyer/photon-node}`, os dois únicos pacotes que `build-coding-agent-bundle.mjs` deixa
   externos além de opcionais nativos. Verificado em cópia isolada (`git archive` + `npm ci --ignore-scripts` + `npm run build`,
   bundle de 6,8 MB): `node .local/lib/nycode/dist/bundle/cli.js --version` imprime `1.6.0` e `--list-models` roda, sem nenhum

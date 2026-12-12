@@ -51,10 +51,18 @@ def _fixture(tmp: Path) -> tuple[Path, Path]:
     ):
         (agent / f).write_text("secret-ish")
     res = pkg / "resources"
-    for f in ("instructions/headless.md", "skills/ponytail/SKILL.md", "bin/tool"):
+    for f in (
+        "instructions/headless.md",
+        "skills/ponytail/SKILL.md",
+        "bin/tool",
+        "bin/tests/test_tool.py",
+        "bin/test_tool.py",
+    ):
         (res / f).parent.mkdir(parents=True, exist_ok=True)
         (res / f).write_text("x")
     (res / "bin/tool").chmod(0o755)
+    # the real resources/.npmignore: npm leaves these out of the package, so the bundle must too
+    (res / ".npmignore").write_text("__pycache__/\ntest_*.py\ntests/\n*.pyc\n")
     # resources/ ships tracked files only: bundle.sh reads the git index, so the fixture repo is a real one
     git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     for cmd in (["init", "-q"], ["add", "packages/coding-agent/resources"]):
@@ -124,6 +132,32 @@ def test_bundle_ships_tracked_resources_only_and_keeps_modes(tmp_path: Path) -> 
         ".local/lib/nycode/resources/skills/ponytail/notes-untracked.txt" not in names
     )
     assert tool.mode & 0o111
+    # what resources/.npmignore keeps out of the npm package stays out of the bundle
+    assert not [
+        n for n in names if "/resources/bin/tests" in n or n.endswith("test_tool.py")
+    ]
+
+
+def test_bundle_refuses_when_resources_are_not_tracked(tmp_path: Path) -> None:
+    """git ls-files listing nothing (a sparse checkout, or NYCODE_REPO pointing at an untracked copy) must stop the
+    bundle, not ship one without resources/ (bench-reviewer, 2026-12-12: an empty tar list exits 0)."""
+    repo, stage = _fixture(tmp_path)
+    git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    subprocess.run(
+        ["git", "-C", str(repo), "rm", "-q", "-r", "--cached", "packages/coding-agent/resources"],
+        env=git_env, check=True,
+    )  # fmt: skip
+    out = tmp_path / "b.tgz"
+    r = _bundle(repo, stage, out)
+    assert r.returncode == 1 and "missing from the bundle" in r.stderr
+    assert not out.exists()
+
+
+def test_bundle_refuses_an_npmignore_pattern_it_cannot_mirror(tmp_path: Path) -> None:
+    repo, stage = _fixture(tmp_path)
+    (repo / "packages/coding-agent/resources/.npmignore").write_text("bin/tests/\n")
+    r = _bundle(repo, stage, tmp_path / "b.tgz")
+    assert r.returncode == 1 and "not a plain name" in r.stderr
 
 
 def test_bundle_refuses_an_unbuilt_checkout(tmp_path: Path) -> None:
