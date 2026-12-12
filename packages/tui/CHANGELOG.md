@@ -5,6 +5,11 @@
 ### Breaking Changes
 
 - Removed 21 values and 40 types from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
+
+### Added
+
+- `handleLinkScheme(tui, scheme, handler)` sends primary-button clicks on OSC 8 links of a scheme such as `app-copy:` to an in-process handler instead of the host URL opener; outside fullscreen mode it registers nothing and returns false
+
 ### Fixed
 
 - Markdown numeric character references that decode to terminal control characters (`&#27;`, `&#x1b;`, `&#x9b;`, `&#13;`) are stripped from rendered text, like raw control characters in the source. Before, marked decoded them after the source sanitizer and the escape reached the terminal (tui audit, L2b-01)
@@ -18,6 +23,8 @@
 - The editor's autocomplete menu shows each run of control characters in an item's label or description as one space (file names come from disk); accepting the item still passes the provider's original item to `applyCompletion` (tui audit, L4-01)
 - Tests pin that Kitty and modifyOtherKeys sequences with a code point above U+10FFFF decode to `undefined` instead of throwing (tui audit, L5-04)
 - README: the overlay options example no longer repeats keys, the newline keys match `tui.input.newLine`, `VirtualTerminal` (not exported) is gone, the large-paste marker rule is complete, and the debug logging section covers `NYCODE_TUI_DEBUG` and `NYCODE_TUI_DEBUG_REDRAW` (tui audit, L6-04)
+- Color codes that a `Markdown` transformer adds survive rendering again; since the numeric-reference fix every inline text piece went through the source sanitizer, which dropped the lone ESC that marked leaves at the end of a piece before `[`, so the coding agent's user-message mark showed as `[38;5;141m❯[39m`
+- `TuiAltScreen.showOverlay` keeps the caller's options object and reads it on every frame, as the main-screen host does; it copied options without `maxHeight`, so an overlay placed from its `visible` callback (the coding agent's sticky prompt) stayed where it was first shown
 
 ## [2.1.0] - 2026-12-08
 

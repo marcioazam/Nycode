@@ -1,8 +1,13 @@
 // Env a subagent child receives from its agent definition and the experimental flags: per-agent permissions,
-// the max-turns summary step and the parent's cache affinity key.
+// the max-turns summary step and the parent's cache affinity key; also the respawn setting the spawn site reads.
 import type { ExtensionAPI } from "../../../core/extensions/types.ts";
 import { AGENT_PERMISSIONS_ENV, chainAgentPermissions } from "../../../core/permissions/rules/agent-layer.ts";
-import { type ExperimentalFeature, experimentalEnabled } from "../../../core/settings/settings-nycode.ts";
+import {
+	type ExperimentalFeature,
+	experimentalEnabled,
+	resolveNycodeSettings,
+} from "../../../core/settings/settings-nycode.ts";
+import type { Settings } from "../../../core/settings/settings-schema.ts";
 import { MAX_TURNS_ENV, MAX_TURNS_SUMMARY_ENV } from "../../../core/subagent/max-turns-summary.ts";
 import type { AgentConfig } from "../registry/agents.ts";
 
@@ -11,6 +16,7 @@ export const CACHE_AFFINITY_ENV = "NYCODE_CACHE_AFFINITY_KEY";
 
 interface ChildEnvSource {
 	flag(feature: ExperimentalFeature): boolean;
+	settings(): Settings;
 	sessionId(): string;
 }
 
@@ -29,8 +35,26 @@ export function configureChildEnv(nycode: ExtensionAPI, sessionManager: { getSes
 				return false;
 			}
 		},
+		settings: () => nycode.getSettings(),
 		sessionId: () => sessionManager.getSessionId(),
 	};
+}
+
+/** Whether a failed foreground child is restarted (core/run.ts): `subagent.respawn`, NYCODE_SUBAGENT_RESPAWN first. */
+export function respawnEnabled(): boolean {
+	let settings: Settings = {};
+	try {
+		settings = source?.settings() ?? {};
+	} catch {
+		// Unreadable settings (see flag) and no registered session leave the env and the default (on).
+	}
+	try {
+		return resolveNycodeSettings(settings, process.env).subagent.respawn;
+	} catch {
+		// run.ts calls this outside shouldRespawn's try: as respawn/index.ts promises, an exception while deciding
+		// means no respawn.
+		return false;
+	}
 }
 
 /** Whether this agent's child gets the summary turn: the global flag or the agent's own frontmatter. */

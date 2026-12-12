@@ -3,6 +3,7 @@
 // for a fullscreen TUI instance.
 import assert from "node:assert/strict";
 import type * as Tui from "@nycode/tui";
+import { TuiAltScreen } from "@nycode/tui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
 import stickyPromptExtension from "../../../src/extensions/sticky-prompt/index.ts";
@@ -39,13 +40,13 @@ type Component = {
 };
 type Overlay = { row: number; col: number; width: number; visible?: () => boolean };
 
-function setup(opts: { hasUI?: boolean; users?: string[] } = {}) {
+function setup(opts: { hasUI?: boolean; users?: string[]; regular?: boolean } = {}) {
 	const handlers = new Map<string, Handler>();
 	extension(handlers);
 	const hide = vi.fn();
 	const overlay: { component?: Component; options?: Overlay } = {};
 	const requestRender = vi.fn();
-	const tui = {
+	const fake = {
 		requestRender,
 		showOverlay: (component: Component, options: Overlay) => {
 			overlay.component = component;
@@ -53,6 +54,8 @@ function setup(opts: { hasUI?: boolean; users?: string[] } = {}) {
 			return { hide };
 		},
 	};
+	// The extension only mounts in fullscreen, which is the TuiAltScreen renderer.
+	const tui = opts.regular ? fake : Object.assign(Object.create(TuiAltScreen.prototype), fake);
 	let widget: ((tui: unknown, theme: unknown) => { dispose(): void }) | undefined;
 	const ctx = {
 		hasUI: opts.hasUI ?? true,
@@ -97,6 +100,13 @@ describe("sticky-prompt extension", () => {
 		expect(s.overlay.component).toBeDefined();
 		widget?.dispose();
 		expect(s.hide).toHaveBeenCalledTimes(1);
+	});
+
+	it("J5-3: registers no overlay in regular mode, where one would stop clearOnShrink and pad every frame", () => {
+		const s = setup({ regular: true });
+		s.handlers.get("session_start")?.({}, s.ctx);
+		expect(s.mount()).toBeDefined(); // the widget itself stays mounted, with nothing to draw
+		expect(s.overlay.component).toBeUndefined();
 	});
 
 	it("mounts nothing without a UI", () => {
@@ -184,19 +194,10 @@ describe("sticky-prompt extension", () => {
 		const s = setup({ users: [] });
 		s.handlers.get("session_start")?.({}, s.ctx);
 		s.mount();
+		const parts = [{ type: "text", text: "pedido" }, { type: "text", text: "antigo" }, { type: "image" }];
 		const withParts = {
 			...s.ctx,
-			sessionManager: {
-				getBranch: () => [
-					{
-						type: "message",
-						message: {
-							role: "user",
-							content: [{ type: "text", text: "pedido" }, { type: "text", text: "antigo" }, { type: "image" }],
-						},
-					},
-				],
-			},
+			sessionManager: { getBranch: () => [{ type: "message", message: { role: "user", content: parts } }] },
 		} as unknown as ExtensionContext;
 		hooks.selecting.mockReturnValue(false);
 		hooks.snapshot.mockReturnValue({
@@ -207,10 +208,29 @@ describe("sticky-prompt extension", () => {
 		});
 		const o = s.overlay.options as Overlay;
 		expect(o.visible?.()).toBe(false);
-		s.handlers.get("message_end")?.({ message: { role: "user" } }, withParts);
+		// The core runs the extensions' message_end before it stores the message: the branch does not hold it yet.
+		s.handlers.get("message_end")?.({ message: { role: "user", content: parts } }, s.ctx);
 		expect(o.visible?.()).toBe(true);
 		s.handlers.get("session_tree")?.({}, s.ctx);
 		expect(o.visible?.()).toBe(false);
+		s.handlers.get("session_tree")?.({}, withParts);
+		expect(o.visible?.()).toBe(true);
+	});
+
+	it("floats the newest prompt from its own message_end, not an older stored one (BUG-K)", () => {
+		const s = setup(); // the branch holds only "pedido antigo"
+		s.handlers.get("session_start")?.({}, s.ctx);
+		s.mount();
+		hooks.selecting.mockReturnValue(false);
+		hooks.snapshot.mockReturnValue({
+			scrollTop: 6,
+			contentLines: [`${A}pedido antigo`, BC, "resposta 1", `${A}pedido novo`, BC, "resposta 2", "mais", "fim"],
+			rect: { x: 0, y: 0, width: 40, height: 2 },
+			scrollTo: vi.fn(),
+		});
+		s.handlers.get("message_end")?.({ message: { role: "user", content: "pedido novo" } }, s.ctx);
+		expect((s.overlay.options as Overlay).visible?.()).toBe(true);
+		expect(s.overlay.component?.render(30)[1]).toContain("pedido novo");
 	});
 
 	it("jump-to-end pill: takes the shortcut from the original label and counts replies while scrolled away", () => {

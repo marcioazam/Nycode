@@ -145,7 +145,9 @@ def _record(tmp_path: Path, arm: Path, case: dict[str, Any], reps: int) -> proxy
             for r in range(reps)
         ]
         assert px.unrouted == 0
-    assert all(r["passed"] for r in runs)
+    assert all(r["passed"] for r in runs), [
+        (r["passed"], r.get("error"), r.get("wall_s")) for r in runs
+    ]
     store.add_diffs(replay.round_diffs(rnd, runs))
     return store
 

@@ -155,6 +155,8 @@ export function createCrossSessionExtension(options: CrossSessionExtensionOption
 			latestCtx = ctx;
 			const settings = readEffectiveSettings();
 			if (!settings.enabled) return;
+			// getSettings() throws while extensions load, so the settings switch the tools on here, not in the factory.
+			registerTools();
 			if (server) return;
 			const policy = resolveCrossSessionInboundPolicy(settings, ctx.hasUI);
 			currentSessionId = options.sessionId ?? ctx.sessionManager.getSessionId?.() ?? currentSessionId;
@@ -193,80 +195,85 @@ export function createCrossSessionExtension(options: CrossSessionExtensionOption
 			await closing.close();
 		});
 
-		if (initial.enabled !== true && options.enabled !== true) {
-			return;
-		}
-
-		nycode.registerTool({
-			name: "list_agents",
-			label: "List Agents",
-			description: "List active local nycode sessions available for cross-session messaging.",
-			exposure: "deferred",
-			annotations: { readOnlyHint: true },
-			parameters: ListAgentsParams,
-			async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
-				await ensureStarted(ctx);
-				const agents = listActiveAgents(socketDir);
-				return {
-					content: [{ type: "text", text: JSON.stringify(agents) }],
-					details: { agents },
-				};
-			},
-		});
-
-		nycode.registerTool({
-			name: "send_message",
-			label: "Send Message",
-			description:
-				"Send a cross-session message to another local Nycode session over UDS, with optional event-driven notify_when_idle.",
-			exposure: "deferred",
-			parameters: SendMessageParams,
-			async execute(_toolCallId, params, signal, _onUpdate, ctx) {
-				await ensureStarted(ctx);
-				const gateDecision = options.gateSendMessage
-					? await options.gateSendMessage(params, ctx)
-					: await gateToolCall("send_message", params, { runner: { createContext: () => ctx } });
-				if (gateDecision?.block) {
+		let toolsRegistered = false;
+		const registerTools = (): void => {
+			if (toolsRegistered) return;
+			toolsRegistered = true;
+			nycode.registerTool({
+				name: "list_agents",
+				label: "List Agents",
+				description: "List active local nycode sessions available for cross-session messaging.",
+				exposure: "deferred",
+				annotations: { readOnlyHint: true },
+				parameters: ListAgentsParams,
+				async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
+					await ensureStarted(ctx);
+					const agents = listActiveAgents(socketDir);
 					return {
-						content: [{ type: "text", text: `Blocked by permission gate: ${gateDecision.reason ?? "denied"}` }],
-						details: { blocked: true, reason: gateDecision.reason },
+						content: [{ type: "text", text: JSON.stringify(agents) }],
+						details: { agents },
 					};
-				}
+				},
+			});
 
-				const fromName = safeSessionName();
-				const ack = await sendCrossSessionMessage({
-					socketDir,
-					targetSessionId: params.to,
-					fromSessionId: currentSessionId,
-					...(fromName !== undefined ? { fromName } : {}),
-					cwd: ctx.cwd,
-					text: params.message,
-					notifyWhenIdle: false,
-					...(signal !== undefined ? { signal } : {}),
-				});
+			nycode.registerTool({
+				name: "send_message",
+				label: "Send Message",
+				description:
+					"Send a cross-session message to another local Nycode session over UDS, with optional event-driven notify_when_idle.",
+				exposure: "deferred",
+				parameters: SendMessageParams,
+				async execute(_toolCallId, params, signal, _onUpdate, ctx) {
+					await ensureStarted(ctx);
+					const gateDecision = options.gateSendMessage
+						? await options.gateSendMessage(params, ctx)
+						: await gateToolCall("send_message", params, { runner: { createContext: () => ctx } });
+					if (gateDecision?.block) {
+						return {
+							content: [
+								{ type: "text", text: `Blocked by permission gate: ${gateDecision.reason ?? "denied"}` },
+							],
+							details: { blocked: true, reason: gateDecision.reason },
+						};
+					}
 
-				if (params.notifyWhenIdle && ack.status !== "refused") {
-					const idleAck = await subscribeUntilIdle({
+					const fromName = safeSessionName();
+					const ack = await sendCrossSessionMessage({
 						socketDir,
 						targetSessionId: params.to,
 						fromSessionId: currentSessionId,
 						...(fromName !== undefined ? { fromName } : {}),
 						cwd: ctx.cwd,
-						...(params.maxWaitMs !== undefined ? { maxWaitMs: params.maxWaitMs } : {}),
+						text: params.message,
+						notifyWhenIdle: false,
 						...(signal !== undefined ? { signal } : {}),
 					});
-					return {
-						content: [{ type: "text", text: JSON.stringify({ delivery: ack.status, idle: idleAck.status }) }],
-						details: { ack, idleAck },
-					};
-				}
 
-				return {
-					content: [{ type: "text", text: JSON.stringify(ack) }],
-					details: { ack },
-				};
-			},
-		});
+					if (params.notifyWhenIdle && ack.status !== "refused") {
+						const idleAck = await subscribeUntilIdle({
+							socketDir,
+							targetSessionId: params.to,
+							fromSessionId: currentSessionId,
+							...(fromName !== undefined ? { fromName } : {}),
+							cwd: ctx.cwd,
+							...(params.maxWaitMs !== undefined ? { maxWaitMs: params.maxWaitMs } : {}),
+							...(signal !== undefined ? { signal } : {}),
+						});
+						return {
+							content: [{ type: "text", text: JSON.stringify({ delivery: ack.status, idle: idleAck.status }) }],
+							details: { ack, idleAck },
+						};
+					}
+
+					return {
+						content: [{ type: "text", text: JSON.stringify(ack) }],
+						details: { ack },
+					};
+				},
+			});
+		};
+
+		if (initial.enabled === true || options.enabled === true) registerTools();
 	};
 }
 

@@ -230,14 +230,20 @@ class VerifyAll(unittest.TestCase):
         self.assertIn("failed check", result.stderr)
         self.assertNotIn("local.sh", "\n".join(self.logged()))
 
-    def test_full_adds_mutation_build_and_tests(self) -> None:
+    def test_full_adds_mutation_build_tests_and_e2e(self) -> None:
         result = self.run_mode("full")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             self.logged(),
-            [*CHECK_CALLS, "local.sh --mutation", "npm run build:offline", "test.sh"],
+            [
+                *CHECK_CALLS,
+                "local.sh --mutation",
+                "npm run build:offline",
+                "test.sh",
+                "npm run test:e2e",
+            ],
         )
-        self.assertIn("verify-all full: ok (4 passed, 1 skipped)", result.stdout)
+        self.assertIn("verify-all full: ok (5 passed, 1 skipped)", result.stdout)
 
 
 if __name__ == "__main__":

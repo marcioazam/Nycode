@@ -20,6 +20,19 @@ export function formatTagged(text: string, firstLine = 1): string {
 /** A `N#TAG|` prefix as `formatTagged` writes it; the model sometimes copies it into edit text. */
 export const TAG_PREFIX = /^\d+#[0-9a-f]{4}\|/gm;
 
+/**
+ * The file lines of a read result whose first line is `firstLine`: `read` prefixes each line with its padded number and
+ * a tab (read.ts formatNumberedLines) unless NYCODE_READ_LINE_NUMBERS=0. The tag must hash the file line, as
+ * `applyLineEdit` does, so the prefix goes only when every line carries its own number.
+ */
+export function withoutReadNumbers(lines: string[], firstLine: number): string[] {
+	const stripped = lines.map((line, index) => {
+		const match = /^ *(\d+)\t/.exec(line);
+		return match && Number(match[1]) === firstLine + index ? line.slice(match[0].length) : undefined;
+	});
+	return stripped.every((line): line is string => line !== undefined) ? stripped : lines;
+}
+
 /** A replacement of lines `startLine..endLine` (1-based, inclusive) checked against their tags. */
 export interface LineEdit {
 	startLine: number;

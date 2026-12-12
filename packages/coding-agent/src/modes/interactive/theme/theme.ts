@@ -303,6 +303,15 @@ export function getAvailableThemes(): string[] {
 	return getAvailableThemesWithPaths().map(({ name }) => name);
 }
 
+/** Off under --no-themes and --bare (main.ts). The agent directory's themes folder holds discovered themes, which the
+ * resource loader then leaves out of the registry; this module's own reads of that folder (listing, loading by
+ * name, watching) follow it. */
+let customThemesDirEnabled = true;
+
+export function setCustomThemesDirEnabled(enabled: boolean): void {
+	customThemesDirEnabled = enabled;
+}
+
 export interface ThemeInfo {
 	name: string;
 	path: string | undefined;
@@ -344,7 +353,7 @@ export function getAvailableThemesWithPaths(): ThemeInfo[] {
 function getCustomThemeInfos(): ThemeInfo[] {
 	const customThemesDir = getCustomThemesDir();
 	const result: ThemeInfo[] = [];
-	if (!fs.existsSync(customThemesDir)) {
+	if (!customThemesDirEnabled || !fs.existsSync(customThemesDir)) {
 		return result;
 	}
 
@@ -407,7 +416,7 @@ function loadThemeJson(name: string): ThemeJson {
 	}
 	const customThemesDir = getCustomThemesDir();
 	const themePath = path.join(customThemesDir, `${name}.json`);
-	if (!fs.existsSync(themePath)) {
+	if (!customThemesDirEnabled || !fs.existsSync(themePath)) {
 		throw new Error(`Theme not found: ${name}`);
 	}
 	const content = fs.readFileSync(themePath, "utf-8");
@@ -568,6 +577,7 @@ function startThemeWatcher(): void {
 
 	// Only watch if it's a custom theme (not built-in)
 	if (
+		!customThemesDirEnabled ||
 		!currentThemeName ||
 		currentThemeName === "dark" ||
 		currentThemeName === "light" ||

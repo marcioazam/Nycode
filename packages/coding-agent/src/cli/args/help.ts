@@ -60,7 +60,6 @@ ${chalk.bold("Options:")}
   --verbatim-prompts             Send prompts verbatim without @file, /command, /skill, or template expansion
   --prompt-file <path>           Read initial prompt text from a UTF-8 file
   --fork-from-snapshot <path>    Start from a cache-preserving fork snapshot manifest
-  --managed-only                 Load only managed instruction files (ignore project/user CLAUDE.md and AGENTS.md)
   --print, -p                    Non-interactive mode: process prompt and exit
   --output-schema <file>         JSON Schema file the final answer must follow (print and json modes)
   --output-last-message, -o <file>  Write the final answer to a file (print and json modes; refuses symlinks)

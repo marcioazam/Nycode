@@ -77,7 +77,12 @@ import { normalizePath } from "./fs/paths.ts";
 import { isOfflineModeEnabled } from "./management-http/offline-mode.ts";
 import { writeDiagnosticsToStderr } from "./modes/diagnostics-stderr.ts";
 import { InteractiveMode, runAcpMode, runPrintMode, runRpcMode } from "./modes/index.ts";
-import { initTheme, setThemeJsonValidator, stopThemeWatcher } from "./modes/interactive/theme/theme.ts";
+import {
+	initTheme,
+	setCustomThemesDirEnabled,
+	setThemeJsonValidator,
+	stopThemeWatcher,
+} from "./modes/interactive/theme/theme.ts";
 import { validateThemeJson } from "./modes/interactive/theme/theme-schema.ts";
 import { cleanupManagedInstall } from "./self-update/managed-install.ts";
 import { cleanupWindowsSelfUpdateQuarantine } from "./self-update/windows-self-update.ts";
@@ -574,6 +579,8 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 
 	const { initialMessage, initialImages } = await prepareInitialMessage(parsed, stdinContent);
 	time("prepareInitialMessage");
+	// The resource loader leaves the agent directory's themes out under these switches; the theme module reads that folder too.
+	setCustomThemesDirEnabled(!(parsed.noThemes || bareMode));
 	initTheme(settingsManager.getTheme(), appMode === "interactive");
 	time("initTheme");
 
@@ -624,6 +631,12 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 			cwd: sessionManager.getCwd(),
 			version: VERSION,
 			...(bgWorktree !== undefined ? { worktree: bgWorktree } : {}),
+			// `nycode stop|kill` end the process like their socket-less fallback in client.ts stopBgSession: stop by SIGTERM
+			// (each mode's shutdown aborts the run), kill by SIGKILL. setImmediate lets the daemon first send "stopped" and
+			// write its meta; before, only the socket closed and the run went on.
+			onStopRequested: (force) => {
+				setImmediate(() => process.kill(process.pid, force ? "SIGKILL" : "SIGTERM"));
+			},
 		});
 		await bgDaemon.start();
 	}

@@ -5,6 +5,7 @@
  * fullscreen não há área de rolagem e a extensão fica sem efeito.
  * Reverter: apagar este diretório.
  */
+import type { UserMessage } from "@nycode/ai";
 import {
 	getPrimaryScrollSnapshot,
 	isSelectionPressActive,
@@ -13,6 +14,7 @@ import {
 	replaceScrollToEndIndicator,
 	stripTerminalSequences,
 	type TUI,
+	TuiAltScreen,
 	truncateToWidth,
 	visibleWidth,
 } from "@nycode/tui";
@@ -87,19 +89,21 @@ function attach(
 	};
 }
 
+/** A user message's text parts joined by spaces. */
+function userText(m: UserMessage): string {
+	return typeof m.content === "string"
+		? m.content
+		: m.content
+				.filter((c) => c.type === "text")
+				.map((c) => c.text)
+				.join(" ");
+}
+
 function userTexts(ctx: ExtensionContext): string[] {
 	const out: string[] = [];
 	for (const e of ctx.sessionManager.getBranch()) {
 		const m = e.type === "message" ? e.message : undefined;
-		if (m?.role !== "user") continue;
-		out.push(
-			typeof m.content === "string"
-				? m.content
-				: m.content
-						.filter((c) => c.type === "text")
-						.map((c) => c.text)
-						.join(" "),
-		);
+		if (m?.role === "user") out.push(userText(m));
 	}
 	return out;
 }
@@ -114,7 +118,8 @@ export default function stickyPromptExtension(nycode: ExtensionAPI) {
 		matcher = userMatcher(userTexts(ctx));
 	};
 	nycode.on("message_end", (e, ctx) => {
-		if (e.message.role === "user") refresh(e, ctx);
+		// Extensions get message_end before the session stores the message, so the new prompt is not in the branch yet.
+		if (e.message.role === "user") matcher = userMatcher([...userTexts(ctx), userText(e.message)]);
 		if (e.message.role === "assistant" && !fila.seguindo) fila.novas++;
 	});
 	nycode.on("session_tree", refresh);
@@ -122,6 +127,8 @@ export default function stickyPromptExtension(nycode: ExtensionAPI) {
 		refresh(e, ctx);
 		if (!ctx.hasUI) return;
 		ctx.ui.setWidget("sticky-prompt", (tui, theme) => {
+			// Regular mode has no scroll area; any overlay there pads every frame to the terminal height and turns off clearOnShrink.
+			if (!(tui instanceof TuiAltScreen)) return { render: () => [], invalidate: () => {} };
 			const dispose = attach(tui, theme, stickyStyle(theme), () => matcher, outputPad(nycode));
 			return { render: () => [], invalidate: () => {}, dispose };
 		});

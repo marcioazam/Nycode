@@ -1,5 +1,6 @@
 import type { ExtensionUIContext, UIPromptKind } from "../types.ts";
 import type { UIPromptEvent } from "./dispatch/event-types.ts";
+import { noOpUIContext } from "./no-op-ui.ts";
 
 /**
  * Wraps a UI so each outermost dialog emits `ui_prompt_start` / `ui_prompt_end` (nested dialogs do not), and tells the
@@ -21,7 +22,12 @@ export class UIPromptTracker {
 	wrap(ui: ExtensionUIContext): ExtensionUIContext {
 		return {
 			...ui,
-			select: (title, options, opts) => this.#run("select", title, () => ui.select(title, options, opts)),
+			// A partial UI spreads noOpUIContext (ACP's overrides only confirm): its no-op select opens no dialog, and kept
+			// as it is, it tells a caller that this UI cannot select (core/permissions/gate.ts asks it with confirm).
+			select:
+				ui.select === noOpUIContext.select
+					? ui.select
+					: (title, options, opts) => this.#run("select", title, () => ui.select(title, options, opts)),
 			confirm: (title, message, opts) => this.#run("confirm", title, () => ui.confirm(title, message, opts)),
 			input: (title, placeholder, opts) => this.#run("input", title, () => ui.input(title, placeholder, opts)),
 			editor: (title, prefill) => this.#run("editor", title, () => ui.editor(title, prefill)),

@@ -495,7 +495,8 @@ export const authMethods = {
 				this.showError(
 					`Saved API key for ${providerName}, but local model state could not be synchronized: ${errorMsg}`,
 				);
-			} else if (errorMsg === "Login cancelled") {
+				// Esc aborts the dialog first: the credential queue then rejects with the AbortError (as cli/auth/auth-login.ts).
+			} else if (dialog.signal.aborted || errorMsg === "Login cancelled") {
 				onBack?.();
 			} else {
 				this.showError(`Failed to save API key for ${providerName}: ${errorMsg}`);
@@ -638,7 +639,8 @@ export const authMethods = {
 				this.showError(
 					`Logged in to ${providerName}, but local model state could not be synchronized: ${errorMsg}`,
 				);
-			} else if (errorMsg === "Login cancelled") {
+				// Esc aborts the dialog first: the credential queue then rejects with the AbortError (as cli/auth/auth-login.ts).
+			} else if (dialog.signal.aborted || errorMsg === "Login cancelled") {
 				onBack?.();
 			} else {
 				this.showError(`Failed to login to ${providerName}: ${errorMsg}`);

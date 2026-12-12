@@ -228,4 +228,28 @@ describe("Cross-session UDS messaging security, protocol, and event-driven notif
 		// Clean up started server via session_shutdown
 		await runner.emit({ type: "session_shutdown", reason: "quit" });
 	});
+
+	// BUG-H (docs/specs/0013-suite-e2e.md): getSettings() throws while extensions load, so settings that enable
+	// cross-session must register the tools at session_start; before, they never were.
+	it("registers list_agents and send_message at session_start when the settings enable cross-session", async () => {
+		const runtime = createExtensionRuntime();
+		const ext = await loadExtensionFromFactory(
+			createCrossSessionExtension({
+				socketDir: path.join(makeTempDir("nycode-cs-start-"), "socks"),
+				sessionId: "s",
+			}),
+			os.tmpdir(),
+			createEventBus(),
+			runtime,
+			"builtin:cross-session",
+		);
+		expect(ext.tools.size).toBe(0);
+		runtime.getSettings = () => ({ crossSession: { enabled: true } });
+		const runner = new ExtensionRunner([ext], runtime, os.tmpdir(), {} as SessionManager, {} as ModelRegistry);
+		await runner.emit({ type: "session_start", reason: "startup" });
+		expect([...ext.tools.keys()].sort()).toEqual(["list_agents", "send_message"]);
+		await runner.emit({ type: "session_start", reason: "new" });
+		expect(ext.tools.size).toBe(2);
+		await runner.emit({ type: "session_shutdown", reason: "quit" });
+	});
 });

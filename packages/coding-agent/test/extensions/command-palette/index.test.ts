@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test, vi } from "vitest";
@@ -30,7 +30,7 @@ function must<T>(value: T | undefined, what: string): T {
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
 
-function nycode() {
+function nycode(settings: Record<string, unknown> = {}) {
 	const cmds: string[] = [];
 	const on: Record<string, Handler> = {};
 	return {
@@ -39,6 +39,7 @@ function nycode() {
 		// partial fake: only registerCommand/on are used by the module
 		api: {
 			registerCommand: (n: string) => cmds.push(n),
+			getSettings: () => settings,
 			on: (e: string, f: Handler) => {
 				on[e] = f;
 			},
@@ -115,6 +116,47 @@ test("Enter com “/cmd” no editor grava o recente; texto comum e Shift+Enter 
 	assert.deepEqual(JSON.parse(readFileSync(f, "utf8")).recentCommands, ["diff"]);
 	delete process.env.NYCODE_UI_STATE;
 	limpaPonte();
+});
+
+test("J5-1: o recente vai para o arquivo de terminal.uiState; NYCODE_UI_STATE vence", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "idx-uistate-"));
+	const configured = join(dir, "configured.json");
+	const fromEnv = join(dir, "env.json");
+	const saved = process.env.NYCODE_UI_STATE;
+	limpaPonte();
+	const enter = async (settings: Record<string, unknown>) => {
+		const p = nycode(settings);
+		comandos(p.api);
+		let entrada: ((data: string) => unknown) | undefined;
+		await must(p.on.session_start, "session_start")(
+			{},
+			{
+				hasUI: true,
+				ui: {
+					addAutocompleteProvider() {},
+					onTerminalInput: (fn: (data: string) => unknown) => {
+						entrada = fn;
+					},
+					getEditorText: () => "/diff",
+					custom: async () => undefined,
+				},
+			},
+		);
+		must(entrada, "entrada")("\r");
+		limpaPonte();
+	};
+	try {
+		delete process.env.NYCODE_UI_STATE;
+		await enter({ terminal: { uiState: configured } });
+		assert.deepEqual(JSON.parse(readFileSync(configured, "utf8")).recentCommands, ["diff"]);
+		process.env.NYCODE_UI_STATE = fromEnv;
+		await enter({ terminal: { uiState: configured } });
+		assert.deepEqual(JSON.parse(readFileSync(fromEnv, "utf8")).recentCommands, ["diff"]);
+	} finally {
+		if (saved === undefined) delete process.env.NYCODE_UI_STATE;
+		else process.env.NYCODE_UI_STATE = saved;
+		rmSync(dir, { recursive: true, force: true });
+	}
 });
 
 test("session_shutdown limpa a ponte; falha do painel com ctx obsoleto não relança", async () => {

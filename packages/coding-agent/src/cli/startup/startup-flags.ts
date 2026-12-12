@@ -71,6 +71,10 @@ export function applyStartupFlags(
 	if (parsed.bare) {
 		process.env.NYCODE_BARE = "1";
 	}
+	// claude-skills reads skills from disk, outside the resource loader: the switch a routed subagent gets silences it.
+	if (parsed.noSkills || bareMode) {
+		process.env.NYCODE_SUBAGENT_NO_SKILLS = "1";
+	}
 	if (parsed.managedOnly) {
 		process.env.NYCODE_INSTRUCTION_FILES = "managed-only";
 		parsed.unknownFlags.set("managed-only", true);

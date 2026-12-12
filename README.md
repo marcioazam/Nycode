@@ -359,6 +359,7 @@ npm run build         # Refresh model data, then build all packages
 npm run build:offline # Rebuild using existing model data without network access
 npm run check         # Lint, format, and type check
 ./test.sh            # Run tests (skips LLM-dependent tests without API keys)
+npm run test:e2e     # Offline E2E suite over the built CLI (fake provider, tmux); build first
 ./nycode-test.sh         # Run nycode from sources (can be run from any directory)
 ```
 

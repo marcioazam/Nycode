@@ -377,6 +377,229 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   em `result.json` (`config.task.git_commit_id`) em todas essas versões, e o S2 o confere (ADR-0051). Evidência:
   `~/.local/share/uv/tools/harbor/uv-receipt.toml`; a classe base que `bench/harbor/nycode_agent.py` importa, em
   `harbor/agents/installed/` das duas versões no cache do uv.
+- 2026-12-11 tui: extensão embutida que alcança um campo privado do TUI por cast (`tui as never`, `as unknown as`)
+  não tem checagem de tipo, e uma refatoração da TUI a quebra sem erro nem teste vermelho. A divisão do
+  `tui-alt-screen.ts` em `alt-screen/` (#539) trocou o campo `openUrl` por uma constante do construtor; a
+  `code-blocks`, que embrulhava esse campo, passou a mostrar `/copy-code` em todo bloco no fullscreen e o clique deixou
+  de copiar. O que a extensão precisa da TUI vira gancho público K10 (`packages/tui/src/alt-screen/public-hooks.ts`)
+  com teste. Evidência: `git show 6df0983fc -- packages/tui/src/alt-screen/tui-alt-screen.ts`
+  (`const openUrl = options.openUrl`); `packages/coding-agent/test/extensions/code-blocks/click.test.ts`.
+- 2026-12-11 extensões: no RPC e no ACP, `ctx.hasUI` é verdadeiro (o contexto de UI não é o `noOpUIContext`), mas
+  `ui.custom()` devolve `undefined` sem desenhar nada. Extensão que mostra componente próprio precisa também de
+  `ctx.mode === "tui"` (`docs/rpc-extension-ui.md`). A `sheet-dialogs` (folha) olhava só `hasUI` e trocava o
+  `confirm` por um cartão `custom()`, cujo resultado `undefined` vira `false`: toda confirmação de permissão em RPC
+  era negada sem `extension_ui_request`, e no ACP (`bindExtensions` com mode `"print"` e `acpUiContext`, que espalha
+  o `noOpUIContext`) o cliente nunca era consultado. Evidência: `test/e2e/tools/permissions-rpc.e2e.test.ts` (T67,
+  vermelho antes do fix) e `test/extensions/sheet-dialogs/index.test.ts`; o caso ACP pelo código
+  (`src/modes/acp/acp-mode.ts`, `acp-permissions.ts`, `sheet-dialogs/confirm.ts`).
+- 2026-12-11 rpc: as respostas do RPC saem por `JSON.stringify`, que apaga campo `undefined`; um contrato
+  `string | null` no `rpc-types.ts` precisa de `?? null` explícito no `command-handler.ts`, senão o cliente recebe
+  `data: {}` e o tipo mente. O `get_last_assistant_text` sem texto respondia assim. Evidência:
+  `test/e2e/sessions/rpc-session.e2e.test.ts` (B3, vermelho antes do fix) e
+  `test/modes/rpc/server/command-handler.test.ts`.
+- 2026-12-11 compactação: o `summarizeForCompaction` (`core/agent-session/compaction/summarization.ts`) roda o
+  resumo com reaproveitamento de cache antes do `compact()`, e esse é o caminho padrão desde a rodada s10. Regra que
+  só existe dentro do `compact()` não vale nele: o `compaction.mode: "algorithmic"` mandava pedido de resumo, e um
+  erro recuperável que esgotou as tentativas falhava a compactação em vez de cair no resumo algorítmico (ADR-0026).
+  As duas regras moram em `algorithmicCompaction` e `algorithmicFallback` (`core/compaction/compaction.ts`), chamadas
+  pelos dois caminhos; regra nova de compactação vale para os dois. Evidência:
+  `test/e2e/sessions/compaction-auto.e2e.test.ts` (B1 e B2, vermelhos antes do fix) e os três casos finais de
+  `test/core/compaction/summary/summary-recovery.test.ts`.
+- 2026-12-11 testes: o TUI que perde o terminal (tmux `kill-server`, janela fechada) grava `terminal_lost` em
+  `<agentDir>/crashes.json` e ainda fecha `diag/traces.jsonl` e transcrições ao sair. Um harness que mata o tmux e
+  apaga o HOME logo em seguida vê o diretório recriado depois do `rm`: 145 sandboxes `/tmp/nye2e-*` vazaram numa
+  madrugada de testes. O `cleanup()` do sandbox E2E mata por SIGKILL todo processo com o HOME do sandbox (varre
+  `/proc/*/environ`) e espera antes do `rm`. Evidência: `src/core/bug-report/crash-log.ts` (`terminal_lost`) e
+  `packages/coding-agent/test/e2e/support/sandbox.e2e.test.ts` (vermelho sem a varredura).
+- 2026-12-11 codemode: um `CodemodeSandbox` criado sem `wasm` e `workerUrl` procura o worker ao lado do módulo
+  `@nycode/codemode`, que não existe no bundle (`dist/bundle/chunks/worker.js`); o binário standalone também depende
+  do caminho que `getCodemodeWorkerSpecifier()` resolve (`bun-binary`). Todo sandbox do coding-agent passa
+  `loadQuickJSWasm(getQuickJSWasmPath())` e `getCodemodeWorkerSpecifier()` (`src/config.ts`), como
+  `extensions/codemode/execute.ts`. O runner de workflows não passava: todo `workflow` no CLI construído falhava com
+  `Cannot find module '…/chunks/worker.js'`, e os testes de unidade, que rodam do fonte, não viam. Evidência:
+  `test/e2e/agentic/delegation.e2e.test.ts` (E1-8, vermelho antes do fix).
+- 2026-12-11 skills: `--no-skills` (`-ns`) e `--bare` valem para o carregador de recursos, mas não para as skills que
+  a `claude-skills` entrega por `resources_discover` nem para a expansão e a ferramenta dela; essas só param com
+  `NYCODE_SUBAGENT_NO_SKILLS=1`, a chave do subagente roteado (`extensions/subagent/routing/apply.ts`). O
+  `applyStartupFlags` (`src/cli/startup/startup-flags.ts`) liga a chave com as duas flags, e os processos filhos a
+  herdam. Evidência: `test/e2e/cli/flags-resources.e2e.test.ts` (`-ns disables…`, vermelho antes do fix) e
+  `test/cli/args/session-and-resource-flags.test.ts`.
+- 2026-12-11 permissões: o ACP liga as extensões com `mode: "print"` e uma UI que só repassa `confirm` ao cliente
+  (`acpUiContext`, `src/modes/acp/acp-permissions.ts`); `select` e os outros diálogos respondem como sem UI. O gate
+  perguntava com `select` (permitir, nesta sessão, sempre, negar), e toda escrita em modo default no ACP era negada
+  sem `session/request_permission`. O `promptAllow` (`src/core/permissions/gate.ts`) usa `confirm` quando
+  `ctx.mode === "print"`, então no ACP não há "permitir sempre". Pergunta que precisa chegar ao cliente ACP é
+  `confirm`. Evidência: `test/e2e/modes/acp.e2e.test.ts` (vermelho antes do fix) e
+  `test/core/permissions/gate.test.ts`.
+- 2026-12-11 rpc: o servidor RPC só confere que a linha é um objeto JSON e segue com `parsed as RpcCommand`
+  (`src/modes/rpc/rpc-mode.ts`); os campos não são validados contra o tipo de `rpc-types.ts`. Enum que vem do cliente
+  precisa de checagem no `command-handler.ts`: `set_steering_mode` e `set_follow_up_mode` aceitavam qualquer texto e
+  o gravavam nas configurações globais (`setGlobal`). Evidência: `test/e2e/modes/rpc-queue.e2e.test.ts` (vermelho
+  antes do fix) e `test/modes/rpc/server/command-handler.test.ts`.
+- 2026-12-11 edição: desde #539 o `read` numera cada linha (número alinhado e tab, `formatNumberedLines` em
+  `src/core/tools/read/read.ts`; `NYCODE_READ_LINE_NUMBERS=0` desliga), e quem pós-processa o texto do `read` recebe
+  esse prefixo. A `hashline-edit` (#471, `NYCODE_EDIT_MODE=hashline`) gerava a tag da linha numerada e o
+  `edit_lines` confere a linha do arquivo, então nenhuma tag casava. `withoutReadNumbers`
+  (`src/extensions/hashline-edit/hashline.ts`) tira o prefixo antes da tag. Evidência:
+  `test/e2e/integrations/edits.e2e.test.ts` (hashline, vermelho antes do fix) e
+  `test/extensions/hashline-edit/hashline-edit.test.ts`.
+- 2026-12-11 comandos: dois comandos de extensão com o mesmo nome viram `nome:1` e `nome:2`
+  (`src/core/extensions/runner/registry-queries.ts`), e o `/nome` puro não casa com nenhum: vai ao modelo como
+  texto. A `claude-compat` e a `diagnostics` registravam `doctor` desde a v2.0.3 (#446); a `claude-compat` agora só
+  registra `/checkup`. Nome de comando de extensão embutida precisa ser único entre as embutidas. Evidência:
+  `test/e2e/integrations/misc.e2e.test.ts` (dois testes, vermelhos antes do fix) e
+  `test/extensions/claude-compat/clear.test.ts`.
+- 2026-12-11 extensões: depois de um `ctx.abort()` o run não drena a fila: `handlePostAgentRun`
+  (`src/core/agent-session/run/run-lifecycle.ts`) devolve false com `agentRunAbortRequested`. Um
+  `sendMessage(..., { triggerTurn: true })` feito no `agent_end` cai como steer (a sessão ainda está em run) e espera
+  o próximo prompt. Quem aborta e quer um turno novo envia no `agent_settled`, que adia o envio para depois do settle
+  (`deferredSettledActions`) e abre um run novo. Era o caso do stream-edit guard (`src/extensions/tool-guards/`).
+  Evidência: `test/e2e/integrations/guards.e2e.test.ts` (dois testes, vermelhos antes do fix) e
+  `test/extensions/tool-guards/tool-guards.test.ts`.
+- 2026-12-11 extensões: `nycode.getSettings()` lança erro durante o carregamento das extensões (o runtime só ganha as
+  ações no `bindCore`). Uma fábrica que lê settings ali e cai num `try` lê o padrão: a `cross-session` nunca registrava
+  `list_agents` e `send_message` com `crossSession.enabled: true`, embora servisse o socket. Registro que depende de
+  settings vai no `session_start`, como `apply-patch` e `context-index`. Evidência:
+  `test/e2e/process/session/cross-session.e2e.test.ts` (vermelhos antes do fix) e
+  `test/extensions/cross-session/security-and-uds.test.ts`.
+- 2026-12-11 /cd: a transição de cwd (`src/core/cwd-switch/transition.ts`) só está ligada no modo interativo
+  (`session-selectors.ts`), mas o marcador `nycode.session-cwd` é global e vale em todo modo. Nos modos headless o
+  `switchSession` reabria a sessão no cwd antigo e o `/cd` anunciava o novo; agora `command-context-actions.ts` recusa.
+  Ligar `/cd` fora do interativo exige um `TransitionHost` nesses modos. Evidência:
+  `test/e2e/context/compat-commands.e2e.test.ts` (F2-20) e `test/modes/command-context-actions.test.ts`.
+- 2026-12-11 tui: o `marked` corta o texto inline antes de cada `[`, então o ESC de uma cor que um transformer do
+  `Markdown` acrescenta chega sozinho no fim de um pedaço. Sanitizar todo pedaço (CWE-150, desde o #582) apagava esse
+  ESC, e a marca da mensagem do usuário virava `[38;5;141m❯[39m`. Só o pedaço decodificado (`text !== raw`) passa
+  pelo sanitizer (`markdown-parser.ts`). Evidência: `packages/tui/test/markdown/markdown.test.ts` ("Transformer
+  output") e `test/e2e/tui-ui/transcript-view.e2e.test.ts` (H8).
+- 2026-12-11 extensões: o `message_end` chega às extensões antes de a sessão gravar a mensagem
+  (`events/event-dispatch.ts`: extensões, ouvintes e só então `appendMessage`). Quem lê `getBranch()` ali não vê a
+  mensagem nova: o sticky-prompt perdia o prompt mais recente. Use a mensagem do evento. Evidência:
+  `test/extensions/sticky-prompt/index.test.ts` (BUG-K) e `test/e2e/tui-ui/transcript-view.e2e.test.ts` (H14).
+- 2026-12-11 tui: o host de overlays guarda o objeto de opções e o lê a cada quadro, e o sticky-prompt se posiciona
+  mudando esse objeto no `visible`. `TuiAltScreen.showOverlay` copiava as opções sem `maxHeight` (#539), e o overlay
+  ficava com uma coluna no canto. Não copie opções de overlay. Evidência: H14 e
+  `tui-alt-screen-rendering-and-indicator.test.ts` ("reads an overlay's options on every frame").
+- 2026-12-11 --bare: o `NYCODE_BARE` só desliga o que cada dono checa com `isBareMode()` (`cli/args/bare-mode.ts`);
+  o `noContextFiles` do resource loader cobre só os arquivos de contexto do core. A `context-file-imports` lê sozinha
+  o `CLAUDE.md` do usuário, o `CLAUDE.local.md`, o `.claude/CLAUDE.md` e os aninhados, e a `claude-rules` as regras
+  do usuário e do projeto; nenhuma checava. Quem descobre recurso por conta própria checa `isBareMode()` (memory,
+  claude-hooks, mcp, context-file-imports, claude-rules). Não arme `CLAUDE_CODE_DISABLE_CLAUDE_MDS` no bare: ele
+  tira também o contrato embutido (`core/prompts/builtin-instructions.ts`). Evidência: `cli-switches.test.ts` e
+  `test/extensions/claude-rules/context-files.test.ts` (BUG-M) e `test/e2e/flags/instructions.e2e.test.ts`.
+- 2026-12-11 CLI: uma flag que o `args.ts` conhece mas o `startup-flags.ts` repassa em `parsed.unknownFlags` precisa
+  de um `registerFlag` numa extensão. O `applyExtensionFlagValues` (`agent-session/agent-session-services.ts`) faz
+  de toda entrada sem registro um erro "Unknown option", e o `getFlag` só responde a flag que a própria extensão
+  registrou (`extensions/loading/extension-api.ts`). O `--managed-only` nunca foi registrado (#465) e abortava todo
+  run. Evidência: `cli-switches.test.ts` (BUG-N) e `test/e2e/flags/instructions.e2e.test.ts` (G3-3).
+- 2026-12-11 hooks: o hub headless (`src/modes/json-event.ts`) só entrega o que alguém publica; o
+  `emitHookLifecycleEvent` não tinha chamador e o `--include-hook-events` nunca imprimiu nada. Publica agora o
+  `dispatchHook` (`extensions/claude-hooks/index.ts`), caminho de toda execução de hook, menos os `internal` do core.
+  Os hooks de um evento rodam em paralelo (`Promise.all`): as respostas não seguem a ordem declarada. Evidência:
+  `test/extensions/claude-hooks/bridge/events-and-env-file.test.ts` (BUG-O) e `test/e2e/flags/events.e2e.test.ts`.
+- 2026-12-11 temas: o `modes/interactive/theme/theme.ts` lê `<agent-dir>/themes/` direto para listar, carregar por
+  nome e vigiar, fora do resource loader que o `--no-themes` filtra; com `--no-themes` ou `--bare`, o
+  `--use-theme <nome>` ainda aplicava o tema dessa pasta. O `main.ts` desliga essas leituras
+  (`setCustomThemesDirEnabled`); um `--theme <caminho>` explícito continua valendo. Evidência:
+  `test/modes/interactive/theme/theme-picker.test.ts` (BUG-P) e `test/e2e/flags/tui.e2e.test.ts` (G3-15).
+- 2026-12-11 subagentes: desde o #477 cada filho troca o `TMPDIR` pelo seu scratch privado
+  (`core/subagent/scratch.ts`), então o `os.tmpdir()` de um filho não é o do pai. O que a árvore divide entre
+  processos sai do `scratchBase()` (`NYCODE_SCRATCH_BASE`, o `os.tmpdir()` da sessão principal): a raiz da frota
+  (`fleet/store.ts`, senão o `team` do filho dava "no fleet directory") e o orçamento da lane
+  (`nesting/index.ts`, senão cada processo tinha orçamento próprio). Evidência:
+  `test/extensions/subagent/fleet/fleet.test.ts` e `nesting/subagent-nesting.test.ts` (BUG-Q) e
+  `test/e2e/agentic/delegation.e2e.test.ts` (I3-13).
+- 2026-12-11 lsp: um publish vazio apaga a entrada do `DiagnosticsStore` (`extensions/lsp/diagnostics.ts`), mas fica
+  registrado em `published`. "Sem diagnóstico guardado" não quer dizer "servidor calado": com `lspV2` o
+  `silentVerdict` só olhava se o arquivo estava aberto e chamava de `cold` um arquivo limpo. Agora pergunta
+  `publishedFor(versão do documento aberto)`; publish sem versão conta, como no `waitForPublish`. Evidência:
+  `test/extensions/lsp/v2/lsp-v2.test.ts` e `reactive/reactive-diagnostics.test.ts` (BUG-R) e
+  `test/e2e/integrations/lsp-dap.e2e.test.ts` (I3-3).
+- 2026-12-11 sessões `--bg`: o `stop`/`kill` pelo socket só fecha o servidor do daemon (`BgDaemonServer.stop`);
+  quem encerra o processo é o `onStopRequested`, que o `main.ts` não ligava desde o #465. O run seguia com o
+  socket fechado e o status "stopped". O `main.ts` liga agora o callback a um SIGTERM (stop) ou SIGKILL (kill) do
+  próprio processo, depois do `stopped`. Evidência: `test/e2e/cli/background.e2e.test.ts` (I1-8, BUG-S).
+- 2026-12-11 sessões `--bg`: só o processo com `NYCODE_BG_DAEMON=1` e `NYCODE_BG_ID` é o daemon de uma sessão
+  (`cli/startup/launch.ts`, `main.ts`); um `--bg` sem eles é lançador e abre outra sessão com id novo. O
+  `respawnBgSession` (`core/background-sessions/client.ts`) lançava assim e deixava o meta num pid morto; agora
+  passa as duas variáveis (mais `--name` e `NYCODE_BG_WORKTREE`) e espera o processo antigo sair, porque o novo
+  toma o lock da sessão e o caminho do socket. O limite segue aberto: um `--bg` é um run de print destacado
+  (`resolveAppMode` com stdio ignorado dá print; `BgDaemonServer.writeOutput` não tem chamador) e o daemon relançado
+  não tem prompt, então termina na hora. O que um respawn deve rodar é decisão do dono. Evidência:
+  `test/e2e/cli/background.e2e.test.ts` (I1-7, BUG-T, bloqueado na parte da sessão viva).
+- 2026-12-11 prompt: o `experimental.instructionDiff` monta a nota de diff (`prompt-loadout.ts`
+  `preparePromptAndToolLoadout`), mas ela não chega ao fio no CLI. Com as extensões padrão, subagent, delegation,
+  headless-lean e context-file-imports devolvem `systemPrompt` no `before_agent_start` a cada turno, e a projeção do
+  prompt forçado (`installAgentForcedPromptProjection`) junta toda mensagem system num head só. Com `--no-extensions`,
+  depois de `/reload` o pedido ainda leva uma única system com o arquivo novo inteiro (causa não isolada). O teste de
+  unidade só vê a nota porque reaplica a loadout sem extensão que force o prompt. Evidência:
+  `test/e2e/settings/experimental-2.e2e.test.ts` (J2-18, BUG-U, bloqueado).
+- 2026-12-11 paleta de comandos: todo comando que uma extensão embutida registra precisa de uma linha (grupo e
+  descrição pt-BR) em `extensions/command-palette/catalog.ts`; `test/extensions/command-palette/catalog.test.ts` lê
+  os `registerCommand` do código e falha com "sem entrada no catálogo". O fix do BUG-F registrou `/checkup` sem a
+  linha, e só a rodada de unidade da lane J5 pegou.
+- 2026-12-11 ui-state: o `ui/editor.ts` resolvia o arquivo de estado por `resolveNycodeSettings` (env
+  `NYCODE_UI_STATE` > `terminal.uiState` > `<agentDir>/ui-state.json`), mas o `a11y.ts` (/movimento), o
+  `working.ts` (/dicas) e a paleta de comandos (recentes) liam só o env. Todos usam agora `uiStatePath(nycode)`
+  (`extensions/_shared/ui/a11y.ts`). Evidência: `a11y.test.ts`, `working.test.ts` e `command-palette/index.test.ts`
+  (BUG-V) e `test/e2e/display/settings-fx.e2e.test.ts` (J5-1).
+- 2026-12-11 movimento: o nível efetivo é o mais estrito entre o ambiente (`NYCODE_REDUCED_MOTION`, `TERM`) e a
+  escolha salva (`/movimento`), guardada no `globalThis` por `definirMovimento`; o `terminal.reducedMotion` do
+  settings não entrava nessa conta, só no `reducedMotion(nycode)` dos avisos. O `a11y.ts` agora eleva a escolha salva
+  para `reduzido` no `session_start` e no `/movimento` quando a configuração está ligada. Os avisos do core e o
+  fleet-ui ainda leem só o env. Evidência: `a11y.test.ts` (BUG-W) e `settings-fx.e2e.test.ts` (J5-2).
+- 2026-12-11 tui (modo regular): qualquer overlay, mesmo `nonCapturing` e vazio, desliga o ramo do `clearOnShrink`
+  (`tui-main-screen.ts`, `hasOverlayEntries`) e completa cada quadro até a altura do terminal. O sticky-prompt
+  montava um overlay também no modo regular, onde não desenha nada; agora só monta em `TuiAltScreen`. É o único
+  overlay fixo das extensões padrão (o do `/btw` é passageiro). Evidência: `sticky-prompt/index.test.ts` (BUG-X) e
+  `settings-fx.e2e.test.ts` (J5-3).
+- 2026-12-11 settings: um setter do `SettingsManager` que valida (por exemplo `setEditorPaddingX`, 0 a 3) não protege
+  o valor escrito à mão no `settings.json`; o getter precisa da mesma regra. O `getEditorPaddingX` passou a limitar.
+  Evidência: `settings-display.test.ts` (BUG-Y) e `settings-fx.e2e.test.ts` (J5-5).
+- 2026-12-11 code-blocks: a extensão substitui o `renderToken` do Markdown e desenha código e diagramas por conta
+  própria, então as opções de `markdown.*` que o renderizador do core lê não chegam a ela sozinhas: o
+  `markdown.mermaid: "off"` era ignorado e hoje é lido no `session_start`; o `markdown.codeBlockIndent` segue sem
+  efeito com a extensão, por desenho (o bloco tem padding próprio). Evidência: `code-blocks/mermaid.test.ts`
+  (BUG-Z) e `settings-fx.e2e.test.ts` (J5-7).
+- 2026-12-11 extensões: `nycode.sendUserMessage` expande `/skill:` e templates e despacha comandos só com
+  `expandPromptTemplates: true` (padrão `false` desde a v2.0.3); sem a opção o texto vai cru ao modelo. Os aliases
+  `/ponytail-*` (`extensions/ponytail/index.ts` `sendAlias`) nasceram sem ela e nunca expandiram a skill; o teste de
+  unidade fixava o texto cru e foi corrigido para o contrato do `docs/extensions.md` (o irmão
+  `claude-compat/commands/skills/prompts.ts` já passava a opção). Evidência: `test/extensions/ponytail/index.test.ts`
+  (BUG-AA) e `test/e2e/commands/extension.e2e.test.ts` (K1-9).
+- 2026-12-11 login (TUI): o Esc do `LoginDialogComponent` aborta o `signal` do diálogo antes de rejeitar o prompt com
+  "Login cancelled", e a fila de credenciais do `model-runtime` (`operationSignal`) rejeita primeiro com o AbortError
+  do signal ("This operation was aborted"). Comparar só a mensagem não basta: o cancelamento se reconhece por
+  `dialog.signal.aborted`, como o `cli/auth/auth-login.ts` já fazia. Evidência:
+  `test/modes/interactive/mode-actions/auth-prompt.test.ts` (BUG-AB) e `test/e2e/commands/builtin.e2e.test.ts` (K2-4).
+- 2026-12-11 atalhos: o claude-compat troca padrões do core em memória (`CLAUDE_KEYBINDINGS`,
+  `extensions/claude-compat/shortcuts.ts`); uma ação que ele não lista fica com o padrão do core, que outra extensão
+  pode capturar antes. O `app.model.cycleBackward` ficou em `shift+ctrl+p`, que o plan mode pega, e nenhuma tecla
+  voltava o modelo; a doc e o comentário do próprio arquivo já diziam `ctrl+shift+,`. Evidência:
+  `keybindings-fresh-install.test.ts` (BUG-AC) e `test/e2e/display/keys-2.e2e.test.ts` (K3-21).
+- 2026-12-11 dicas de tecla: `keyDisplayText` de uma ação sem tecla devolve `""`, e uma dica montada com ela sai
+  "·  to set as default". O claude-compat desliga `app.thinking.save` (`[]`), então o seletor do `/thinking` mostrava
+  a dica vazia; agora a omite. As outras dicas montadas com `keyDisplayText` usam ações que o claude-compat não
+  desliga. Evidência: `thinking-selector.test.ts` (BUG-AD) e `test/e2e/display/keys-2.e2e.test.ts` (K3-19).
+- 2026-12-11 subagentes (cont. do BUG-Q): arquivo que um processo da árvore escreve para outro ler depois vai no
+  `scratchBase()`, nunca no `os.tmpdir()` de um filho, que é o scratch apagado na saída dele. O transcript de run
+  cortado por `maxTurns` (`handback/result-notes.ts` `writeCappedTranscript`) ia para o scratch do spawner. Os
+  `mkdtemp(os.tmpdir())` que só o próprio processo usa ficam no scratch. Achado da revisão de código da suíte.
+  Evidência: `handback-hardening.test.ts` (BUG-AE).
+- 2026-12-11 vitest: o vitest encerra os workers com sinal, então um `process.on("exit")` dentro de um worker de teste
+  não roda no fim da rodada. Estado de uma rodada inteira (o compile cache das CLIs da suíte E2E) vai num
+  `globalSetup` (`test/e2e/global-setup.ts`), que roda no processo principal antes e depois dos workers; o
+  diretório por worker que o testou vazava uma pasta por worker. Evidência: a Decisão do compile cache na spec
+  0013 e a contagem de raízes `/tmp/nye2e-*` depois de uma rodada (zero).
+- 2026-12-11 claude-compat: o controlador de interface (`Symbol.for("nycode.ui-controls")`) só existe no TUI
+  interativo (`modes/interactive/ui-controls`); em print, JSON, RPC e ACP `getControls()` devolve `undefined` e
+  `/color` e `/focus` respondem `MISSING` (`claude-compat/interface/controls.ts`). O texto dizia "ainda não portado",
+  falso desde que o TUI o tem (BUG-AF). Evidência: `test/e2e/commands/compat.e2e.test.ts` (K5-8 e K5-9).
+- 2026-12-11 subagent: o `run.ts` não tem a API da extensão; os settings da sessão chegam aos pontos de spawn pelo
+  registro de `configureChildEnv` (`subagent/env/child-env.ts`, refeito a cada `session_start`). O reinício de um filho
+  que falhou lê `respawnEnabled()` dali; antes só `NYCODE_SUBAGENT_RESPAWN === "0"` o desligava e `subagent.respawn`
+  no settings.json era resolvido sem consumidor (BUG-AG). Um teste E2E de reinício usa
+  `NYCODE_SUBAGENT_RESPAWN_DELAY_MS` (padrão 20 s e 60 s). Evidência: `test/e2e/agentic/delegation.e2e.test.ts` (X3).
 - 2026-12-11 bench: o braço `nycode` (`bench/arms/nycode`, via `bench_pi_base_url` de `bench/arms/oauth-token.sh`)
   reescreve o `providers.anthropic.baseUrl` do `models.json` do stage a cada partida: usa `$BENCH_API_BASE_URL` e
   REMOVE a chave quando a variável não existe. Quem redireciona o braço a um servidor local só escrevendo o
@@ -406,6 +629,51 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   um estourou num gate local de 2026-12-11 com carga ~80; o prazo passou a 15 s, como o do
   `session-store-concurrency.test.ts` da mesma extensão, e continua pegando travamento (os asserts são de
   comportamento, não de tempo).
+- 2026-12-11 retry: o retry do agente (`retry.enabled`; `prepareRetry` em `core/agent-session/run/recovery.ts`)
+  espera só o backoff exponencial (`retry.baseDelayMs * 2^(n-1)`, teto `retry.maxAgentDelayMs`) e não lê o
+  `Retry-After` de um 429, como o upstream. Quem espera o atraso pedido pelo servidor é o retry do provedor
+  (`retry.provider.maxRetries`, padrão 0, teto `retry.provider.maxRetryDelayMs`). Um teste que afirme "atraso
+  respeitado" no retry do agente só passa enquanto a partida do CLI é lenta. Evidência: spec 0013, linhas P1, P2 e
+  J3-5 e o vermelho provocado I22.
+- 2026-12-11 testes E2E (TUI): com `remain-on-exit on`, quando o processo do painel sai o tmux escreve "Pane is dead"
+  depois de uma quebra de linha na última linha e rola a tela uma linha; um texto impresso logo antes da saída (o
+  anúncio do `--tmux`) sobe para o histórico. Leia com `capture-pane -J -S -`. E provar ausência (nenhum pedido ao
+  provedor) pede um controle positivo, não um prazo: o run assenta 50 a 90 ms depois do pedido, antes de qualquer
+  timer. Evidência: spec 0013, "Testes corrigidos" (G3-12: 4 falhas em 10 execuções isoladas antes, 0 depois; K4-1
+  `off` e o vermelho provocado I23).
+- 2026-12-11 gate local: o `pytest` do `ci-static` roda ~1300 testes Python num processo, sob `coverage` com
+  `patch = subprocess`, nesta máquina dividida com outras sessões (OOM de containers e swap quase cheia durante o
+  gate). Teste do bench com folga de tempo de parede curta reprova ali e passa isolado: a fixture `speed_arms` do
+  `bench/contract` (0,1 s entre o efeito e o limiar) e o prazo de 3 s do agente no `make_case` falharam, cada um
+  num gate, e o `timeout=0.5` do `bench/routing` (`test_unknown_cost_and_timeout`) em outro. O `patch = subprocess`
+  liga a cobertura em todo subprocesso Python: o CLI falso de um teste leva umas 5 vezes mais para partir (mediana
+  de 14 para 70 ms com load 20). Folga é o efeito muito acima do ruído de partida de processo, e uma asserção sobre
+  runs mostra o erro de cada run. Para reproduzir sem carregar a máquina, limite a CPU só da árvore do teste
+  (`systemd-run --user --scope -p CPUQuota=10% -- coverage run -m pytest ...`, com o coveragerc do
+  `run-static.sh`). Antes de chamar o gate de vermelho, leia o journal (`journalctl --since ... | grep -i oom`).
+  Evidência: spec 0013, "Andamento" (`728ad36cb`, `94c37c273`, `7a68ccf5a`).
+- 2026-12-11 gate local (inotify): com os watches de inotify do usuário esgotados, os testes de `fs.watch` do
+  `./test.sh` reprovavam o gate em `ea9a4613a`; desde o `d815ffde8` usam observador falso (entrada do 2791 abaixo).
+  Antes de chamar um gate de vermelho por `fs.watch`, rode `node -e "require('fs').watch('/tmp')"`. Nesse estado o
+  `tail -F` também cai ("OS file watch limit reached"), e `tail ---disable-inotify -F` segue o arquivo. Uma janela de
+  relógio entre processos (o lote de 100 ms do `antigravity-acp`) só se reproduz com a CPU da árvore a 5%
+  (`CPUQuota`), não a 10% ou 20%. Evidência: spec 0013, "Andamento" (quinto gate, `5281f4079`).
+- 2026-12-11 permissões: "esta UI sabe selecionar?" é `ctx.ui.select !== noOpUIContext.select`, não o `ctx.mode`. Um
+  host com UI parcial espalha o `noOpUIContext` (`core/extensions/runner/no-op-ui.ts`) e sobrescreve o que tem: o ACP
+  sobrescreve só o `confirm`, que vira `session/request_permission`. Um embutidor do SDK liga uma UI com `select`
+  próprio também em modo `print`; tratar `print` como ACP tirou dele as opções "nesta sessão" e "sempre". A
+  comparação só vale porque o `UIPromptTracker` (`runner.setUIContext` embrulha toda UI ligada) mantém o `select`
+  no-op como está; um teste que passe a UI sem o wrap não vê isso (o E2E do ACP viu).
+  Evidência: `test/suite/agent-session-permission-session-approval.test.ts` (3 vermelhos no `./test.sh` do gate
+  final), `test/core/permissions/gate.test.ts` ("an SDK embedder" e o caso do ACP com o wrap) e
+  `test/e2e/modes/acp.e2e.test.ts` ("a write in default mode asks the client").
+- 2026-12-11 run (`extensions/run`): o processo de um job é destacado e `unref` de propósito (o CLI pode sair com
+  jobs vivos), e o poller e os timers do `stop` também são `unref`. Em `-p` nada mais segura o event loop enquanto o
+  modelo espera um job (`run wait`): sem pedido em voo, o Node sai com código 0 e a promessa do agente pendente. O
+  timer do `waitFor` (`registry.ts`) é `ref` por isso. Sinal de defeito do tipo: saída 0, stderr vazio e eventos
+  JSON cortados num `tool_execution_start`. `process.getActiveResourcesInfo()` lista só o que segura o loop
+  (timer `unref` fica de fora) e serve de teste. Evidência: `test/e2e/process/run.e2e.test.ts` (E2-51, e o E2-2
+  que falhava raro sob carga) e `test/extensions/run/log-cap-and-wait.test.ts`.
 - 2026-12-11 testes: no fixture `packages/coding-agent/test/antigravity-acp/fixtures/fake-agent.mjs`, a ordem entre a
   chamada da ponte MCP (HTTP) e um pedido de permissão (stdio) não pode depender de atraso fixo. Com a máquina
   carregada, o `setTimeout(..., 20)` depois do handshake disparava antes de a ponte receber a chamada, e o caso

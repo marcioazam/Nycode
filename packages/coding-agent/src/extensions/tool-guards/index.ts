@@ -76,6 +76,11 @@ export default function toolGuardsExtension(
 
 		nycode.on("agent_end", () => {
 			checkedOldTexts.clear();
+		});
+
+		// Restart only once the run has settled: after the guard's own abort the run never drains a message queued at
+		// agent_end, so it waited as a steer until the next user prompt.
+		nycode.on("agent_settled", () => {
 			if (!pendingRedirect) return;
 			const content = pendingRedirect;
 			pendingRedirect = undefined;

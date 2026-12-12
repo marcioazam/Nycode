@@ -6,7 +6,7 @@
 #   pr     every local merge blocker but the test suite: check, the apps/p2 check when the change reaches it and the
 #          remote gates through scripts/ci/local.sh. Run by .husky/pre-push.
 #   full   pr with the mutation gate, then `npm run build:offline` (the dist/ the tests import, without regenerating
-#          the tracked model catalog) and ./test.sh.
+#          the tracked model catalog), ./test.sh and the offline E2E suite over the built CLI (`npm run test:e2e`).
 # Read-only: never formats, restages, commits or publishes. A step without input prints `skipped`, never `passed`;
 # the first failed step ends the run (cheapest steps first).
 # Exit: 0 every executed step passed, 1 a step failed, 2 usage error.
@@ -119,6 +119,7 @@ full)
   step ci-gates bash scripts/ci/local.sh --mutation
   step build npm run build:offline
   step test bash test.sh
+  step e2e npm run test:e2e
   ;;
 esac
 echo "verify-all $mode: ok ($passed passed, $skipped skipped)"

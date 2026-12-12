@@ -1,4 +1,4 @@
-/** /doctor (/checkup) e /skill-doctor: verificações locais e somente leitura; nunca imprimem valores de arquivos de configuração. */
+/** /checkup e /skill-doctor: verificações locais e somente leitura; nunca imprimem valores de arquivos de configuração. */
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import type { ExtensionCommandContext } from "../../../../core/extensions/types.ts";
@@ -136,26 +136,27 @@ export interface DoctorRegisterAPI {
 }
 
 export function registerDoctor(nycode: DoctorRegisterAPI, dir?: string): void {
-	for (const n of ["doctor", "checkup"])
-		nycode.registerCommand(n, {
-			description: "Diagnóstico local: Node, configs JSON, guarda, skills e comandos",
-			handler: async (_a, ctx: Ctx) => {
-				const cmds = nycode.getCommands();
-				// Com a extensão diagnostico carregada, o /doctor completo é dela; estas checagens entram como itens.
-				const completo: unknown = Reflect.get(globalThis, Symbol.for("nycode:doctor"));
-				if (typeof completo === "function") {
-					Reflect.apply(completo, undefined, [
-						ctx,
-						doctorChecks(dir, cmds.length, cmds.filter((c) => c.source === "skill").length),
-					]);
-					return;
-				}
-				ctx.ui.notify(
-					doctorText(doctorChecks(dir, cmds.length, cmds.filter((c) => c.source === "skill").length)),
-					"info",
-				);
-			},
-		});
+	// Só /checkup: /doctor é da extensão diagnostico, e um segundo "doctor" vira doctor:1/doctor:2, deixando o /doctor
+	// puro sem dono (vai ao modelo como texto; BUG-F em docs/specs/0013).
+	nycode.registerCommand("checkup", {
+		description: "Diagnóstico local: Node, configs JSON, guarda, skills e comandos",
+		handler: async (_a, ctx: Ctx) => {
+			const cmds = nycode.getCommands();
+			// Com a extensão diagnostico carregada, o /doctor completo é dela; estas checagens entram como itens.
+			const completo: unknown = Reflect.get(globalThis, Symbol.for("nycode:doctor"));
+			if (typeof completo === "function") {
+				Reflect.apply(completo, undefined, [
+					ctx,
+					doctorChecks(dir, cmds.length, cmds.filter((c) => c.source === "skill").length),
+				]);
+				return;
+			}
+			ctx.ui.notify(
+				doctorText(doctorChecks(dir, cmds.length, cmds.filter((c) => c.source === "skill").length)),
+				"info",
+			);
+		},
+	});
 	nycode.registerCommand("skill-doctor", {
 		description: "Valida frontmatter e duplicatas das skills carregadas",
 		handler: async (_a, ctx: Ctx) => {

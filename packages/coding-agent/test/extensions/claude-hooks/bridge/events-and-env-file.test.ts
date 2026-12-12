@@ -24,6 +24,7 @@ import claudeHooksExtension from "../../../../src/extensions/claude-hooks/index.
 import { passesIfFilter } from "../../../../src/extensions/claude-hooks/matcher.ts";
 import { runHookCommand } from "../../../../src/extensions/claude-hooks/runners.ts";
 import { cleanupAgentWorktree, createAgentWorktree } from "../../../../src/extensions/subagent/core/worktree.ts";
+import { type HookLifecycleEvent, onHookLifecycleEvent } from "../../../../src/modes/json-event.ts";
 
 type StubHandler = (event: unknown, ctx: ExtensionContext) => unknown;
 
@@ -325,6 +326,45 @@ describe("extended hook events & CLAUDE_ENV_FILE", () => {
 		await stub.emit("session_start", { reason: "startup" }, ctx);
 		expect(fs.existsSync(ranPlain)).toBe(true);
 		expect(fs.existsSync(ranFiltered)).toBe(false);
+	});
+
+	it("--include-hook-events: every configured hook reports its start, then its response; the internal core hook does not (BUG-O)", async () => {
+		const stub = makeStubApi({
+			SessionStart: [
+				{ matcher: "startup", hooks: [{ type: "command", command: "exit 0" }] },
+				{
+					hooks: [
+						{ type: "command", command: "exit 2" },
+						{ type: "internal", name: "core-notes" },
+					],
+				},
+			],
+		});
+		const events: HookLifecycleEvent[] = [];
+		const unsubscribe = onHookLifecycleEvent((event) => events.push(event));
+		try {
+			claudeHooksExtension(stub.api);
+			await stub.emit("session_start", { reason: "startup" }, makeCtx(tmpDir).ctx);
+		} finally {
+			unsubscribe();
+		}
+		// Hooks of one event run in parallel: both start before either answers, and they answer in any order.
+		const seen = events.map((e) =>
+			e.type === "hook_started" ? [e.type, e.hookEvent, e.matcher] : [e.type, e.hookEvent, e.matcher, e.outcome],
+		);
+		expect(seen.slice(0, 2)).toEqual([
+			["hook_started", "SessionStart", "startup"],
+			["hook_started", "SessionStart", undefined],
+		]);
+		expect(seen.slice(2)).toHaveLength(2);
+		expect(seen.slice(2)).toEqual(
+			expect.arrayContaining([
+				["hook_response", "SessionStart", "startup", "success"],
+				["hook_response", "SessionStart", undefined, "blocked"],
+			]),
+		);
+		for (const event of events)
+			if (event.type === "hook_response") expect(event.durationMs).toBeGreaterThanOrEqual(0);
 	});
 
 	it("parseEnvFileContent invariants hold for arbitrary input (property test)", () => {

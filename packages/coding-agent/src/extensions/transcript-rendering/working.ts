@@ -5,7 +5,7 @@
 
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
-import { FRAMES, gravarEstado, lerEstado, movimento, sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
+import { FRAMES, gravarEstado, lerEstado, movimento, sanitizarTextoPlano, uiStatePath } from "../_shared/ui/a11y.ts";
 import { icon, iconGap } from "./icons.ts";
 import { assinarQuadro, lerpRgb, safeAnsi, shimmerText } from "./motion/motion.ts";
 
@@ -182,7 +182,7 @@ export default function (nycode: ExtensionAPI) {
 			const liga = !dicasLigadas();
 			(globalThis as Record<symbol, unknown>)[DICAS_CHAVE] = liga;
 			try {
-				gravarEstado({ dicas: liga });
+				gravarEstado({ dicas: liga }, uiStatePath(nycode));
 			} catch (e) {
 				ctx.ui.notify(`ui-state.json não gravado: ${e instanceof Error ? e.message : e}`, "warning");
 			}
@@ -191,7 +191,7 @@ export default function (nycode: ExtensionAPI) {
 	});
 
 	nycode.on("session_start", (_e, ctx) => {
-		(globalThis as Record<symbol, unknown>)[DICAS_CHAVE] = lerEstado().dicas !== false;
+		(globalThis as Record<symbol, unknown>)[DICAS_CHAVE] = lerEstado(uiStatePath(nycode)).dicas !== false;
 		if (!enabled(ctx)) return;
 		mistura = 0;
 		ctx.ui.setWorkingIndicator({ frames: frames(ctx.ui.theme, movimento() === "normal"), intervalMs: 80 });

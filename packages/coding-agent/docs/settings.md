@@ -106,12 +106,12 @@ See [Compaction Reference](compaction.md) for trigger, summarization, and valida
 | `fullscreenScrollbar` | `"auto" \| "always" \| "hidden"` | `"auto"` | Fullscreen transcript scrollbar behavior. |
 | `fullscreenCopyOnSelect` | boolean | `true` | Copy selected text automatically in fullscreen mode. |
 | `fullscreenWheelScrollLines` | `"auto"` \| number | `"auto"` | Lines per mouse-wheel event in fullscreen mode, from 1 to 100. `"auto"` moves one line per event in local macOS terminals, which already accelerate wheel and trackpad input; elsewhere, and over SSH, it speeds up fast wheel spins to at most 6 lines per event. Alt+wheel moves five times as far. |
-| `editorPaddingX` | number | `0` | Horizontal editor padding from 0 to 3 cells. |
+| `editorPaddingX` | number | `0` | Horizontal editor padding from 0 to 3 cells. Applies to the core editor; the default capsule editor (`ui` extension) always uses at least 4 cells. |
 | `outputPad` | `0 \| 1` | `1` | Horizontal transcript padding for messages, tool output, `!` command output, and summary blocks. |
 | `autocompleteMaxVisible` | number | `5` | Visible autocomplete entries, from 3 to 20. |
 | `showHardwareCursor` | boolean | `false` | Use the terminal cursor instead of Nycode's drawn cursor. Nycode still positions it for input methods. |
 | `terminal.showImages` | boolean | `true` | Display inline images when supported. |
-| `terminal.imageWidthCells` | number | `60` | Preferred inline image width in terminal cells. |
+| `terminal.imageWidthCells` | number | `60` | Preferred inline image width in terminal cells. With the default extensions, an image the `read` tool returns is drawn as a 16-cell thumbnail next to its name, type and size; other images use this width. |
 | `terminal.clearOnShrink` | boolean | `false` | Clear empty rows when rendered content shrinks. When unset, `NYCODE_CLEAR_ON_SHRINK=1` enables it. |
 | `terminal.showTerminalProgress` | boolean | `false` | Show OSC 9;4 progress in the terminal tab. |
 | `terminal.hyperlinks` | `boolean \| "auto"` | `"auto"` | Override OSC 8 hyperlink detection. |
@@ -119,8 +119,8 @@ See [Compaction Reference](compaction.md) for trigger, summarization, and valida
 | `terminal.trueColor` | `boolean \| "auto"` | `"auto"` | Override true-color detection. |
 | `images.autoResize` | boolean | `true` | Resize images to at most 2000 by 2000 pixels before sending them to a model. |
 | `images.blockImages` | boolean | `false` | Prevent images from being sent to models. |
-| `markdown.codeBlockIndent` | string | `"  "` | Prefix used to indent rendered code blocks. |
-| `markdown.mermaid` | `"off" \| "final" \| "streaming"` | `"streaming"` | Mermaid rendering mode. |
+| `markdown.codeBlockIndent` | string | `"  "` | Prefix used to indent rendered code blocks. The default `code-blocks` extension draws blocks with its own padding and ignores it; it applies with `-ne`. |
+| `markdown.mermaid` | `"off" \| "final" \| "streaming"` | `"streaming"` | Mermaid rendering mode. With the default `code-blocks` extension, `final` and `streaming` both draw a diagram once its fence closes. |
 
 See [Themes](themes.md) and [Terminal Setup](terminal-setup.md) for format and platform details.
 
@@ -302,7 +302,7 @@ When a call needs confirmation, the prompt offers `Permitir`, `Permitir nesta se
 
 ### Rewind, redo, and Esc
 
-- File checkpointing (the shadow git repository behind `/rewind`) is on by default in interactive sessions and can be turned off with `fileCheckpointingEnabled: false` or `NYCODE_DISABLE_FILE_CHECKPOINTING=1`. In sessions without a UI (`-p` print/json/rpc), where `/rewind` cannot be used, it stays off unless explicitly enabled with `NYCODE_ENABLE_SDK_FILE_CHECKPOINTING=1` or a declared `fileCheckpointingEnabled: true`.
+- File checkpointing (the shadow git repository behind `/rewind`) is on by default in sessions with a UI (interactive, RPC and ACP, whose clients answer dialogs; RPC also has `rewind_files`) and can be turned off with `fileCheckpointingEnabled: false` or `NYCODE_DISABLE_FILE_CHECKPOINTING=1`. In sessions without a UI (`-p` print and JSON mode), where `/rewind` cannot be used, it stays off unless explicitly enabled with `NYCODE_ENABLE_SDK_FILE_CHECKPOINTING=1` or a declared `fileCheckpointingEnabled: true`.
 - `/rewind` returns the code and/or the conversation to an earlier checkpoint. `/redo` undoes the last `/rewind` (one level): before a rewind replaces the files and the conversation leaf, Nycode saves their current state, and `/redo` restores it. A new checkpoint discards the saved state.
 - With `experimental.checkpointShellChanges`, files that a `bash` command changed inside a git repository also enter the checkpoint, so `/rewind` restores them. A file the command created is only listed, and `/rewind` removes it after you confirm. Nothing restores a whole work tree, because another session may be editing the same directory.
 - Esc while the model has not answered yet, with an empty editor, aborts the run and retracts the prompt: the session steps back to before your last message and puts its text back in the editor. It happens only when nothing but one empty aborted reply follows that message. The messages stay on a dead branch that `/tree` can still reach, and the checkpoint extension does not ask about files because the run edited none.
@@ -342,7 +342,7 @@ Every flag under `experimental` in `settings.json` is eval-gated and off by defa
 | `modelIdentity` | `NYCODE_EXP_MODEL_IDENTITY` | State `provider/id` of the session model in a dynamic prompt section. |
 | `compactRunsCheckpoint` | `NYCODE_EXP_COMPACT_RUNS` | After compaction, list the background subagent runs still active. |
 | `subagentCacheAffinity` | `NYCODE_EXP_SUBAGENT_CACHE_AFFINITY` | Subagent children use the root session id as prompt cache key (`NYCODE_CACHE_AFFINITY_KEY`). |
-| `instructionDiff` | `NYCODE_EXP_INSTRUCTION_DIFF` | Send a diff, not the whole section, when project instruction files change mid-session. |
+| `instructionDiff` | `NYCODE_EXP_INSTRUCTION_DIFF` | Send a diff, not the whole section, when project instruction files change mid-session. Known gap: after `/reload` the CLI still sends the edited file whole, so the diff does not reach the model yet. |
 
 ## Updates and warnings
 

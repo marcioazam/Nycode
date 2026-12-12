@@ -39,7 +39,14 @@ class MarkdownTokenizer extends Tokenizer {
 	override inlineText(src: string): Tokens.Text | undefined {
 		const token = super.inlineText(src);
 		// marked decodes &#N; after the source sanitizer (CWE-150); decoded &#13; also arrives after CR normalization.
-		if (token) token.text = sanitizeMarkdownSource(token.text).replaceAll("\r", "");
+		// Only a decoded piece differs from its raw text: any other control character comes from a transformer (the source
+		// is sanitized before the transform). marked splits text before "[", so a transformer's color ends a piece with
+		// its ESC, which is kept. shortcut: an ESC inside a decoded piece (an OSC next to a reference) is still dropped.
+		if (token && token.text !== token.raw) {
+			const esc = token.raw.endsWith("\x1b") ? "\x1b" : "";
+			const decoded = token.text.slice(0, token.text.length - esc.length);
+			token.text = sanitizeMarkdownSource(decoded).replaceAll("\r", "") + esc;
+		}
 		return token;
 	}
 }

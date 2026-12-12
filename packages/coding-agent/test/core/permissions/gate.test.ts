@@ -14,7 +14,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ExtensionContext } from "../../../src/core/extensions/types.ts";
+import { noOpUIContext } from "../../../src/core/extensions/runner/no-op-ui.ts";
+import { UIPromptTracker } from "../../../src/core/extensions/runner/ui-prompt-tracker.ts";
+import type { ExtensionContext, ExtensionUIContext } from "../../../src/core/extensions/types.ts";
 import {
 	bumpPermissionEpoch,
 	permissionStateToken,
@@ -25,6 +27,7 @@ import { clearPermissionPolicyCache } from "../../../src/core/permissions/policy
 import { persistAllowRule, savedRuleFor } from "../../../src/core/permissions/saved.ts";
 import { SettingsManager } from "../../../src/core/settings/settings-manager.ts";
 import { InMemorySettingsStorage } from "../../../src/core/settings/storage/settings-storage.ts";
+import { acpUiContext } from "../../../src/modes/acp/acp-permissions.ts";
 
 const { initialAgentDir, initialBypass } = vi.hoisted(() => ({
 	initialAgentDir: process.env.NYCODE_CODING_AGENT_DIR,
@@ -356,14 +359,16 @@ describe("always allow", () => {
 	type Ui = {
 		hasUI: boolean;
 		select?: (title: string, options: string[]) => Promise<string | undefined>;
-		confirm?: () => Promise<boolean>;
+		confirm?: (title: string, message: string) => Promise<boolean>;
 		trusted?: boolean;
+		mode?: ExtensionContext["mode"];
 	};
 
 	function projectHost(ui: Ui): GateHost {
 		const ctx = {
 			cwd: project,
 			hasUI: ui.hasUI,
+			mode: ui.mode,
 			ui: { select: ui.select, confirm: ui.confirm ?? (async () => false), notify: vi.fn() },
 			isProjectTrusted: () => ui.trusted ?? true,
 		} as unknown as ExtensionContext;
@@ -383,6 +388,38 @@ describe("always allow", () => {
 		expect(select).toHaveBeenCalledWith(expect.stringContaining("Bash(sudo ls)"), ["Permitir", ALWAYS, "Negar"]);
 		expect(confirm).not.toHaveBeenCalled();
 		expect(saved()).toBeUndefined();
+	});
+
+	// The runner hands the gate the bound UI wrapped in a UIPromptTracker (runner.setUIContext), so these cases do too.
+	const bound = (ui: ExtensionUIContext) => new UIPromptTracker(() => {}).wrap(ui);
+
+	// ACP's UI spreads the no-UI context and overrides only `confirm`, which it forwards to the client as
+	// session/request_permission: its `select` is the no-UI one and cannot answer, so the gate asks with confirm.
+	it("asks ACP's UI with confirm, not the allow-always select it cannot answer", async () => {
+		const client = vi.fn(async () => true);
+		const acp = bound(acpUiContext(client));
+		const host = projectHost({ hasUI: true, select: acp.select, confirm: acp.confirm, mode: "print" });
+		expect(await gateToolCall("bash", { command: "sudo ls" }, host)).toBeUndefined();
+		expect(client).toHaveBeenCalledTimes(1);
+		expect(saved()).toBeUndefined();
+	});
+
+	// An SDK embedder binds its own UI in print mode too (bindExtensions with a uiContext): a real `select` keeps the
+	// allow-always and session options (test/suite/agent-session-permission-session-approval.test.ts).
+	it("keeps the allow-always select for a UI with its own select bound in print mode (an SDK embedder)", async () => {
+		const select = vi.fn(async () => ALWAYS);
+		const confirm = vi.fn(async () => true);
+		const ui = bound({ ...noOpUIContext, select, confirm });
+		const host = projectHost({ hasUI: true, select: ui.select, confirm: ui.confirm, mode: "print" });
+		expect(await gateToolCall("bash", { command: "sudo ls" }, host)).toBeUndefined();
+		// Title and options only: the wrapper's third argument (dialog options) is not the gate's contract.
+		expect(select).toHaveBeenCalledTimes(1);
+		expect(select.mock.calls[0]?.slice(0, 2)).toEqual([
+			expect.stringContaining("Bash(sudo ls)"),
+			["Permitir", ALWAYS, "Negar"],
+		]);
+		expect(confirm).not.toHaveBeenCalled();
+		expect(saved()).toEqual(["Bash(sudo ls)"]);
 	});
 
 	it("saves the rule on 'always' and the next identical call needs no prompt", async () => {

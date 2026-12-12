@@ -2,12 +2,13 @@
  * Blocos de código sem ``` e sem borda: fundo tingido pela cor da linguagem e botão "⧉ copiar" clicável (fullscreen).
  * O clique copia exatamente o código do bloco, sem rótulo, recuo nem quebras do terminal.
  * O core não tem gancho público para blocos de código: envolve Markdown.prototype.renderToken só para tokens
- * `code` e o openUrl do TUI só para links `nycode-copy:`; qualquer erro cai no renderizador nativo.
+ * `code` (qualquer erro cai no renderizador nativo). O clique chega pelo gancho handleLinkScheme do @nycode/tui (K10).
  * Reverter: apagar este diretório.
  */
 import { spawn } from "node:child_process";
 import {
 	getCapabilities,
+	handleLinkScheme,
 	Markdown,
 	type MarkdownTheme,
 	truncateToWidth,
@@ -48,7 +49,7 @@ const SCHEME = "nycode-copy:";
 const MAX_BLOCKS = 500;
 const MIN_WIDTH = 24;
 
-// Sobrevive ao /reload: o openUrl já envolvido continua achando os blocos registrados pelo módulo novo.
+// Sobrevive ao /reload: o handler de clique já registrado continua achando os blocos registrados pelo módulo novo.
 interface State {
 	codes: Map<string, string>;
 	notify?: (msg: string, level: "info" | "warning" | "error") => void;
@@ -57,6 +58,8 @@ const g = globalThis as Record<symbol, unknown>;
 g[KEY] ??= { codes: new Map() };
 const state = g[KEY] as State;
 const liveTheme = (): Theme | undefined => g[THEME_KEY] as Theme | undefined;
+// markdown.mermaid "off", read at session start: getSettings clones the settings, too dear for every code token.
+let mermaidOff = false;
 
 // Bloco em stream (cerca ainda aberta) cresce a cada render: ocupa UMA entrada por dono (instância do Markdown), trocada
 // a cada prefixo maior. Sem isso cada prefixo vira entrada (O(n²) de memória) e MAX_BLOCKS expulsa os blocos fechados.
@@ -267,7 +270,9 @@ function install(clickable: () => boolean): void {
 			const button = clickable() && getCapabilities().hyperlinks ? osc8(SCHEME + id, "⧉ copiar") : "/copy-code";
 			// A closed mermaid flowchart that fits is drawn; the copy button still copies its source.
 			const diagram =
-				lang.name === "mermaid" ? renderMermaid(token.text, codeBlockInnerWidth(width), open) : undefined;
+				lang.name === "mermaid" && !mermaidOff
+					? renderMermaid(token.text, codeBlockInnerWidth(width), open)
+					: undefined;
 			const lines = renderCodeBlock(
 				{
 					lines: diagram?.kind === "rendered" ? [...diagram.lines] : highlighted(this, token.text, lang),
@@ -322,30 +327,18 @@ async function copyBlock(id: string): Promise<void> {
 	state.notify?.(`Código copiado (${n} linha${n === 1 ? "" : "s"})`, "info");
 }
 
-/** `tui` é o Proxy estável do nycode: cada leitura de método devolve um invólucro novo, então a marca fica no próprio TUI. */
-type Clicavel = { openUrl?: unknown; [KEY]?: boolean };
-function hookClicks(tui: Clicavel): void {
-	const current = tui.openUrl;
-	if (typeof current !== "function" || tui[KEY]) return;
-	tui[KEY] = true;
-	const abrir = current as (url: string) => unknown;
-	tui.openUrl = (url: string) => {
-		if (url.startsWith(SCHEME)) return void copyBlock(url.slice(SCHEME.length));
-		return abrir(url);
-	};
-}
-
 export default function (nycode: ExtensionAPI) {
 	let fullscreen = true; // padrão do core; getSettings só pode ser chamado depois do carregamento
 	install(() => fullscreen);
 	nycode.on("session_start", (_e, ctx) => {
 		if (!ctx.hasUI) return;
-		fullscreen = (nycode.getSettings() as { tuiMode?: string }).tuiMode !== "regular";
+		const settings = nycode.getSettings();
+		mermaidOff = settings.markdown?.mermaid === "off";
+		fullscreen = (settings as { tuiMode?: string }).tuiMode !== "regular";
 		state.notify = (msg, level) => ctx.ui.notify(msg, level);
 		ctx.ui.setWidget("code-blocks", (tui) => {
-			const target = tui as unknown as Clicavel; // the TUI keeps openUrl as a private field
-			fullscreen = typeof target.openUrl === "function";
-			hookClicks(target);
+			// Fora do fullscreen o terminal abre os links sozinho: o cabeçalho mostra /copy-code.
+			fullscreen = handleLinkScheme(tui, SCHEME, (url) => void copyBlock(url.slice(SCHEME.length)));
 			return { render: () => [], invalidate: () => {} };
 		});
 	});

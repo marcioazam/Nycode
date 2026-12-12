@@ -381,14 +381,7 @@ for await (const line of rl) {
 			const reportUsage = text.includes("usage");
 			if (reportUsage) { usageUpdate(0); usageUpdate(1000); }
 			const invocation = text.includes("parallel")
-				? Promise.all([
-						text.includes("reversed")
-							? new Promise((resolve) => setTimeout(resolve, 50)).then(() => invokeMcpTool(mcpServer, "first"))
-							: invokeMcpTool(mcpServer, "first"),
-						text.includes("reversed")
-							? invokeMcpTool(mcpServer, "second")
-							: new Promise((resolve) => setTimeout(resolve, 50)).then(() => invokeMcpTool(mcpServer, "second")),
-					]).then((results) => results.join(","))
+				? invokeParallelMcpTools(mcpServer, text.includes("reversed"))
 				: invokeMcpTool(mcpServer, "from gemini", () => {
 					if (scenario !== "early-tool-turn-end") return;
 					setTimeout(() => {
@@ -627,12 +620,8 @@ function sessionConfigOptions(restored = false) {
 	];
 }
 
-/**
- * Calls the bridge's `pi_echo` tool. `onConnected` runs after the MCP handshake; `onAccepted` once the bridge answered
- * the `tools/call` POST. The SDK's server dispatches the call to its handler (Pi's tool request) before it hands out that
- * streaming response, so anything `onAccepted` sends reaches Pi after the bridge call.
- */
-async function invokeMcpTool(server, text, onConnected, onAccepted) {
+/** Opens an MCP client to the bridge; `onAccepted` as in `invokeMcpTool`. */
+async function connectMcp(server, onAccepted) {
 	const headers = Object.fromEntries(server.headers.map((header) => [header.name, header.value]));
 	const client = new Client({ name: "fake-gemini", version: "1" }, { capabilities: {} });
 	const transport = new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers } });
@@ -645,10 +634,46 @@ async function invokeMcpTool(server, text, onConnected, onAccepted) {
 	}
 	try {
 		await client.connect(transport);
+	} catch (error) {
+		await client.close();
+		throw error;
+	}
+	return client;
+}
+
+async function callEcho(client, text) {
+	const result = await client.callTool({ name: "pi_echo", arguments: { text } });
+	return result.content.filter((block) => block.type === "text").map((block) => block.text).join("\n");
+}
+
+/**
+ * Calls the bridge's `pi_echo` tool. `onConnected` runs after the MCP handshake; `onAccepted` once the bridge answered
+ * the `tools/call` POST. The SDK's server dispatches the call to its handler (Pi's tool request) before it hands out that
+ * streaming response, so anything `onAccepted` sends reaches Pi after the bridge call.
+ */
+async function invokeMcpTool(server, text, onConnected, onAccepted) {
+	const client = await connectMcp(server, onAccepted);
+	try {
 		onConnected?.();
-		const result = await client.callTool({ name: "pi_echo", arguments: { text } });
-		return result.content.filter((block) => block.type === "text").map((block) => block.text).join("\n");
+		return await callEcho(client, text);
 	} finally {
 		await client.close();
+	}
+}
+
+// Two calls 50 ms apart, inside Pi's 100 ms batching window. Both clients finish their MCP handshakes first: a
+// handshake is several round trips, and under load their durations differed by more than the 50 ms margin, which
+// pushed the later call out of the window. The 50 ms stays, so a window shorter than that still fails the test.
+async function invokeParallelMcpTools(server, reversed) {
+	const [first, second] = await Promise.all([connectMcp(server), connectMcp(server)]);
+	const later = (call) => new Promise((resolve) => setTimeout(resolve, 50)).then(call);
+	try {
+		const results = await Promise.all([
+			reversed ? later(() => callEcho(first, "first")) : callEcho(first, "first"),
+			reversed ? callEcho(second, "second") : later(() => callEcho(second, "second")),
+		]);
+		return results.join(",");
+	} finally {
+		await Promise.all([first.close(), second.close()]);
 	}
 }

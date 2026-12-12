@@ -3,6 +3,7 @@ import {
 	getCapabilities,
 	type ImageProtocol,
 	isImageLine,
+	isSafeHyperlinkTarget,
 	setCapabilities,
 	type TerminalCapabilities,
 } from "../image/terminal-image.ts";
@@ -148,6 +149,8 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 	private readonly onRightClickPaste: (() => void) | undefined;
 	private copyOnSelect: boolean;
 	private readonly copySelection: CopySelection | undefined;
+	// nycode: K10 in-process handlers for OSC 8 link schemes (public-hooks.ts handleLinkScheme)
+	private readonly linkHandlers = new Map<string, (url: string) => void>();
 
 	constructor(
 		terminal: Terminal,
@@ -194,15 +197,19 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 			getScreen: () => this.previousScreen,
 			requestRender: () => this.requestRender(),
 			requestViewRender: () => this.requestViewRender(),
-			openLink: openUrl
-				? (url) => {
-						try {
-							openUrl(url);
-						} catch (error) {
-							this.flash(`Open link failed: ${describeError(error)}`, ERROR_FLASH_DURATION_MS);
-						}
-					}
-				: undefined,
+			// nycode: K10 transcript links come from model output: only a registered or a safe scheme opens.
+			openLink: (url) => {
+				const open =
+					this.linkHandlers.get(url.slice(0, url.indexOf(":") + 1)) ??
+					(openUrl && isSafeHyperlinkTarget(url) ? openUrl : undefined);
+				if (!open) return false;
+				try {
+					open(url);
+				} catch (error) {
+					this.flash(`Open link failed: ${describeError(error)}`, ERROR_FLASH_DURATION_MS);
+				}
+				return true;
+			},
 			dispatchClick: (event, clickCount) => this.dispatchSelectionClick(event, clickCount),
 			onSelectionReleased: () => {
 				if (this.copyOnSelect) void this.copyActiveSelectionToClipboard();
@@ -266,11 +273,12 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 		return this.layoutRoot?.render(width) ?? super.render(width);
 	}
 
-	override showOverlay(component: Component, options?: OverlayOptions): OverlayHandle {
+	override showOverlay(component: Component, options: OverlayOptions = {}): OverlayHandle {
 		// Fullscreen layouts are fixed to terminal height; clamp unclamped overlays so compositing never shifts base rows.
-		const fullscreenOptions: OverlayOptions =
-			options?.maxHeight !== undefined ? options : { ...options, maxHeight: "100%" };
-		return super.showOverlay(component, fullscreenOptions);
+		// The clamp goes on the caller's object, not a copy: the host reads the options on every frame, and a caller may
+		// move its overlay by updating them (sticky-prompt does, from its visible callback).
+		options.maxHeight ??= "100%";
+		return super.showOverlay(component, options);
 	}
 
 	protected override getMountedRoots(): readonly Component[] {
@@ -304,6 +312,11 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 	// nycode: K10 selection state for built-in extensions (public-hooks.ts)
 	isSelectionPressActive(): boolean {
 		return this.selection.isPressActive;
+	}
+
+	// nycode: K10 in-process handler for an OSC 8 link scheme, for built-in extensions (public-hooks.ts)
+	setLinkHandler(scheme: string, handler: (url: string) => void): void {
+		this.linkHandlers.set(scheme, handler);
 	}
 
 	private getPrimaryScrollView(): ScrollView {

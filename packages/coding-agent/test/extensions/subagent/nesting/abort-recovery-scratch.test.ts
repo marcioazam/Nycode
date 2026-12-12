@@ -66,7 +66,7 @@ describe("shouldRespawn on an aborted last turn", () => {
 		attempts: 0,
 		exitCode: 0,
 		messages,
-		env: {},
+		enabled: true,
 		...extra,
 	});
 

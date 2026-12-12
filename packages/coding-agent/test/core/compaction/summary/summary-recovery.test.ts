@@ -398,4 +398,40 @@ describe("AgentSession compaction with finding 22 flags", () => {
 		session.agent.streamFunction = streamFn;
 		await expect(session.compact()).rejects.toThrow("prompt is too long");
 	});
+
+	// docs/settings.md compaction.mode: "algorithmic" builds the summary with no model call, cache reuse on or off.
+	it("calls no model in compaction.mode algorithmic with cache reuse on", async () => {
+		process.env.NYCODE_COMPACT_CACHE_REUSE = "1";
+		session.settingsManager.applyOverrides({ compaction: { mode: "algorithmic" } });
+		const { calls, streamFn } = scriptedStream(() => reply("## Goal\nfrom a model"));
+		session.agent.streamFunction = streamFn;
+		const result = await session.compact();
+		expect(calls).toHaveLength(0);
+		expect(result.details).toMatchObject({ mode: "algorithmic" });
+		expect(result.summary).toContain("Deterministic algorithmic compaction checkpoint");
+	});
+
+	// ADR-0026: a recoverable failure of the LLM summary becomes the algorithmic summary, on the cache-reuse path too.
+	it("falls back to the algorithmic summary when a transient cache-reuse error outlives the retries", async () => {
+		process.env.NYCODE_COMPACT_CACHE_REUSE = "1";
+		session.settingsManager.applyOverrides({ compaction: { algorithmicFallback: true }, retry: { enabled: false } });
+		const { calls, streamFn } = scriptedStream(() => reply("", { stopReason: "error", errorMessage: "terminated" }));
+		session.agent.streamFunction = streamFn;
+		const result = await session.compact();
+		expect(calls).toHaveLength(1); // no textual request: it would fail the same way
+		expect(result.details).toMatchObject({
+			mode: "algorithmic-fallback",
+			fallbackReason: expect.stringContaining("terminated"),
+		});
+		expect(result.summary).toContain("Deterministic algorithmic compaction checkpoint");
+	});
+
+	it("fails on that transient cache-reuse error when algorithmicFallback is off", async () => {
+		process.env.NYCODE_COMPACT_CACHE_REUSE = "1";
+		session.settingsManager.applyOverrides({ retry: { enabled: false } });
+		const { calls, streamFn } = scriptedStream(() => reply("", { stopReason: "error", errorMessage: "terminated" }));
+		session.agent.streamFunction = streamFn;
+		await expect(session.compact()).rejects.toThrow("terminated");
+		expect(calls).toHaveLength(1);
+	});
 });

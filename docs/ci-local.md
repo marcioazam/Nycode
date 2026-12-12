@@ -38,7 +38,7 @@ para no primeiro que falha.
 | `fast` | `.husky/pre-commit` | lockfile, vazamento e Biome dos arquivos staged |
 | `check` | build-check do `ci.yml`, depois do build | `npm run check` sem o `--write` do Biome |
 | `pr` | `.husky/pre-push` | `check`, `apps/p2` quando a mudança o alcança e `scripts/ci/local.sh` |
-| `full` | antes do commit final (gate) | `pr` com `--mutation`, `npm run build:offline` e `./test.sh` |
+| `full` | antes do commit final (gate) | `pr` com `--mutation`, `npm run build:offline`, `./test.sh` e `npm run test:e2e` |
 
 - **Exit:** 0 tudo verde, 1 algum passo reprovou, 2 uso errado.
 - **Pré-requisito do `check`, `pr` e `full`:** os dados de modelo em `packages/ai/src/providers/data/` (ignorados pelo
@@ -48,6 +48,13 @@ para no primeiro que falha.
 - **Base do `pr`:** a mesma do `local.sh` e do `scripts/ci/changed-files.sh` (`BASE_SHA`, senão o merge-base com
   `origin/main`); o diff é do que está commitado.
 - **Formatação:** quando o `fast` ou o `check` reprovam no Biome, `npm run check` (com `--write`) corrige.
+- **E2E (`npm run test:e2e`):** a suíte offline da spec `docs/specs/0013-suite-e2e.md` roda o CLI construído
+  (`packages/coding-agent/dist/bundle/cli.js`, ou `NYCODE_E2E_CLI`) contra um provedor falso em 127.0.0.1, em
+  sandbox com HOME descartável. Pede o build antes e o `tmux` no PATH; sem o bundle ou sem o tmux ela reprova,
+  nunca pula. Fica fora do `./test.sh` (o `vitest.config.ts` exclui `test/e2e/**`). Um arquivo só:
+  `cd packages/coding-agent && npx vitest --run --config vitest.e2e.config.ts test/e2e/<área>/<arquivo>`.
+  A rodada com modelo real não faz parte de nenhum nível: é a lane live opt-in `bench/e2e_live`
+  (`NYCODE_E2E_LIVE=1`, `--budget-usd` até 2), descrita em `docs/bench/e2e-live.md`.
 
 ## Quando o CI remoto não roda
 
