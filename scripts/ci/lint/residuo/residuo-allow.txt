@@ -85,3 +85,4 @@ docs/ADR.md | @earendil-works/gondolin | terceiros | ADR-0036 cites the npm pack
 docs/ADR.md | pi-code:todo | protocolo | ADR-0043 names the todo snapshot type that v2.0.0 sessions hold
 packages/coding-agent/src/extensions/todo/index.ts | pi-code:todo | protocolo | the todo replay documents the v2.0.0 snapshot type it skips
 packages/coding-agent/test/extensions/todo/todo-collapse.test.ts | pi-code:todo | protocolo | a v2.0.0 session fixture holds the snapshot type it wrote
+packages/coding-agent/test/extensions/headless-lean/helpers.ts | # Working contract \(pi\) | compat | the headless-lean extension still accepts the origin contract title (shared fixture)
