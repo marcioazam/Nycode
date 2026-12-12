@@ -134,6 +134,23 @@ test("a prompt full of unterminated section openers is scanned in linear time", 
 	assert.ok(performance.now() - started < 500, `took ${performance.now() - started} ms`);
 });
 
+test("a context block full of unterminated <rules> openers is scanned in linear time and left as it is", () => {
+	const filler = "\n<rules>\nx";
+	const repo = `<project_instructions path="/work/AGENTS.md">\n# Repo rules${filler.repeat(Math.ceil(1_000_000 / filler.length))}\n</project_instructions>`;
+	const input = raw(context(REPO, repo));
+	const started = performance.now();
+	const out = texts(parityPrompt(input, SAFETY));
+	// the lazy-regex version rescans the block for every opener
+	assert.ok(performance.now() - started < 500, `took ${performance.now() - started} ms`);
+	assert.deepEqual(out, [`${HEAD}\n\n${rules(false)}\n\n`, [context(REPO, repo), CWD].join("\n\n")]);
+});
+
+test("a <rules> section quoted in a repository file keeps its two lines; the real section still loses them", () => {
+	const quoted = `<project_instructions path="/work/AGENTS.md">\n# Repo rules\n\n${rules(true)}\n</project_instructions>`;
+	const out = texts(parityPrompt(raw(context(REPO, quoted)), SAFETY));
+	assert.deepEqual(out, [`${HEAD}\n\n${rules(false)}\n\n`, [context(REPO, quoted), CWD].join("\n\n")]);
+});
+
 test("without safety lines the contract entry is left as it is", () => {
 	const out = parityPrompt(raw(context(CONTRACT)), undefined);
 	assert.ok(texts(out)[1]?.includes(CONTRACT));

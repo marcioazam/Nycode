@@ -188,11 +188,16 @@ function parityText(text: string, safety: string[] | undefined): string {
 	const contextEnd = out.lastIndexOf("</project_context>");
 	const from = contextEnd === -1 ? 0 : contextEnd + "</project_context>".length;
 	for (const tag of PARITY_SECTIONS) out = stripSection(out, tag, from);
-	return out.replace(/<rules>\n[\s\S]*?\n<\/rules>/, (rules) =>
-		rules
-			.split("\n")
-			.filter((line) => !PARITY_DROPPED_RULES.has(line))
-			.join("\n"),
+	// the real <rules> section precedes the project context; repository files may quote one
+	const contextStart = out.indexOf("<project_context>");
+	const head = contextStart === -1 ? out : out.slice(0, contextStart);
+	return (
+		head.replace(/<rules>\n[\s\S]*?\n<\/rules>/, (rules) =>
+			rules
+				.split("\n")
+				.filter((line) => !PARITY_DROPPED_RULES.has(line))
+				.join("\n"),
+		) + (contextStart === -1 ? "" : out.slice(contextStart))
 	);
 }
 
