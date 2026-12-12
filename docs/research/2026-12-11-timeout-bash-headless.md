@@ -98,11 +98,12 @@ OpenHands e o escopo de três números. Só entram as afirmações conferidas na
   diferença entre Codex e Terminus-2 com modelos da OpenAI.
 - Leitura para a H22: dos harnesses conferidos, a maioria devolve o controle ao modelo e deixa o comando rodando
   (Codex no modo interativo, Claude Code, Terminus 2, OpenHands no prazo suave); matar no prazo é o caso do
-  mini-SWE-agent (30 s) e do Gemini CLI (inatividade); só o Pi deixa o comando sem prazo, bloqueando até ele sair. Sem
-  prazo, um comando que nunca termina consome o prazo do agente (o caso do Pi no HarnessTax). Com prazo de 600 s que
-  mata, o Nycode perdeu comandos de CPU pesada na rodada 1. O desenho com mais apoio é o da H9 (o padrão do Claude
-  Code: devolve o controle e deixa rodando); a H22 só roda se a H9 não chegar ao produto, como diz a emenda. A
-  certeza de ganho da H22 é baixa a média; quem decide é o A/B.
+  mini-SWE-agent (30 s) e do Gemini CLI (inatividade); entre os da tabela, só o Pi deixa o comando sem prazo,
+  bloqueando até ele sair (o 2610.24206 descreve o OpenCode do mesmo jeito). Sem prazo, um comando que nunca termina
+  consome o prazo do agente (o caso do Pi no HarnessTax). Com prazo de 600 s que mata, o Nycode perdeu comandos de
+  CPU pesada na rodada 1. O desenho mais comum entre os conferidos é o da H9 (o padrão do Claude Code: devolve o
+  controle e deixa rodando); isso é frequência entre harnesses, não efeito medido. A H22 só roda se a H9 não chegar
+  ao produto, como diz a emenda. A certeza de ganho da H22 é baixa a média; quem decide é o A/B.
 - Lacunas: não conferi o valor padrão do Gemini CLI (300 s, segundo o Perplexity), a versão do Terminus 2 que o
   Harbor usa no TB2, nem o ponto de uso da variante one-shot do Codex (qual configuração a ativa). O número de "34
   execuções do Pi travadas" (Li et al., arXiv 2610.00917) só aparece num resumo secundário e fica de fora. Os
