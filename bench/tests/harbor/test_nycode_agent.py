@@ -109,6 +109,7 @@ def _no_arm_env(monkeypatch: MP) -> None:
         "NYCODE_HEADLESS_PLACEBO",
         "NYCODE_HEADLESS_PONYTAIL_NO_ENDING",
         "NYCODE_HEADLESS_BG_WAIT",
+        "NYCODE_HEADLESS_BASH_NO_DEFAULT_TIMEOUT",
         "NYCODE_SECRET_TOKEN",
     ):
         monkeypatch.delenv(k, raising=False)

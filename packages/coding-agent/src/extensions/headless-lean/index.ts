@@ -47,6 +47,7 @@ import {
 	realWaitDeps,
 	waitForBackground,
 } from "./bg-wait.ts";
+import { noDefaultTimeoutActive, rewriteTimeoutDescription } from "./no-default-timeout.ts";
 
 type Block = { type?: string; text?: string; cache_control?: unknown };
 type Debug = (message: string) => void;
@@ -281,6 +282,7 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 			if (trim) changed = trimDocs(event.payload) ?? changed;
 		}
 		if (!ctx.hasUI) changed = dropBackgroundParam(event.payload) ?? changed;
+		if (noDefaultTimeoutActive(ctx.hasUI)) changed = rewriteTimeoutDescription(event.payload) ?? changed;
 		return splitCwd(event.payload) ?? changed;
 	});
 	const background: BackgroundEntry[] = [];

@@ -11,6 +11,7 @@ import {
 	getBackgroundShellAdopt,
 } from "../../../extensions/_shared/seams/background-shell.ts";
 import { traceparentEnv } from "../../../extensions/_shared/trace/trace-seams.ts";
+import { skipsDefaultTimeout } from "../../../extensions/headless-lean/no-default-timeout.ts";
 import { writeOutputFile } from "../../../fs/output-files.ts";
 import { wrapSpawnWithMemoryLimit } from "../../../process/cgroup-memory.ts";
 import { waitForChildProcess } from "../../../process/child-process.ts";
@@ -512,14 +513,17 @@ export function createShellToolDefinition(
 			// In a session only adoption backgrounds: the trap sends all output to a log, so with the run extension off it
 			// would hide the live output of every call. Direct callers without a context keep it.
 			const useShellTrapFallback = eligibleForBg && ctx === undefined && shellKind === "bash";
+			// H22 (experiment toggle): a top-level headless bash call without a timeout runs with none.
 			// nycode: K8 default 600 s / cap 1800 s timeout policy applied to both bash and powershell
-			const { command, timeout } = applyBashTimeout(
-				requestedCommand,
-				requestedTimeout,
-				toolCallId,
-				useShellTrapFallback,
-				defaultTimeoutSeconds,
-			);
+			const { command, timeout } = skipsDefaultTimeout(shellKind, ctx?.hasUI, requestedTimeout)
+				? { command: requestedCommand, timeout: undefined }
+				: applyBashTimeout(
+						requestedCommand,
+						requestedTimeout,
+						toolCallId,
+						useShellTrapFallback,
+						defaultTimeoutSeconds,
+					);
 			const resolvedCommand = commandPrefix ? `${commandPrefix}\n${command}` : command;
 			const spawnContext = resolveSpawnContext(
 				resolvedCommand,
