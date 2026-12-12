@@ -5,12 +5,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type BashOperations, createBashToolDefinition } from "../../../src/core/tools/shell/bash.ts";
 import { DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S } from "../../../src/core/tools/shell/bash-timeout.ts";
 import { createPowerShellToolDefinition } from "../../../src/core/tools/shell/powershell.ts";
-import ext from "../../../src/extensions/headless-lean/index.ts";
 import {
 	NO_DEFAULT_TIMEOUT_DESCRIPTION,
 	noDefaultTimeoutActive,
 	rewriteTimeoutDescription,
-} from "../../../src/extensions/headless-lean/no-default-timeout.ts";
+} from "../../../src/extensions/_shared/shell/no-default-timeout.ts";
+import ext from "../../../src/extensions/headless-lean/index.ts";
 
 const TOGGLE = "NYCODE_HEADLESS_BASH_NO_DEFAULT_TIMEOUT";
 const OLD_DESCRIPTION =

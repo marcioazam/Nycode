@@ -40,6 +40,7 @@ import type { AgentBeforeSettleEvent, ExtensionAPI } from "../../core/extensions
 import { readBuiltinInstruction } from "../../core/prompts/builtin-instructions.ts";
 import { SettingsManager } from "../../core/settings/settings-manager.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
+import { noDefaultTimeoutActive, rewriteTimeoutDescription } from "../_shared/shell/no-default-timeout.ts";
 import {
 	type BackgroundEntry,
 	outcomeMessage,
@@ -47,7 +48,6 @@ import {
 	realWaitDeps,
 	waitForBackground,
 } from "./bg-wait.ts";
-import { noDefaultTimeoutActive, rewriteTimeoutDescription } from "./no-default-timeout.ts";
 import { readParityActive, rewriteReadSurface } from "./read-parity.ts";
 
 type Block = { type?: string; text?: string; cache_control?: unknown };

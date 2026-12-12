@@ -10,8 +10,8 @@ import {
 	backgroundShell,
 	getBackgroundShellAdopt,
 } from "../../../extensions/_shared/seams/background-shell.ts";
+import { skipsDefaultTimeout } from "../../../extensions/_shared/shell/no-default-timeout.ts";
 import { traceparentEnv } from "../../../extensions/_shared/trace/trace-seams.ts";
-import { skipsDefaultTimeout } from "../../../extensions/headless-lean/no-default-timeout.ts";
 import { writeOutputFile } from "../../../fs/output-files.ts";
 import { wrapSpawnWithMemoryLimit } from "../../../process/cgroup-memory.ts";
 import { waitForChildProcess } from "../../../process/child-process.ts";

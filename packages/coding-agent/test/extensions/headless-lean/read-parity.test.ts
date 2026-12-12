@@ -2,8 +2,8 @@
 // agent's `read` surface (no `pages`/`allow_large`, the reference description) in a top-level headless request only.
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { NO_DEFAULT_TIMEOUT_DESCRIPTION } from "../../../src/extensions/_shared/shell/no-default-timeout.ts";
 import ext from "../../../src/extensions/headless-lean/index.ts";
-import { NO_DEFAULT_TIMEOUT_DESCRIPTION } from "../../../src/extensions/headless-lean/no-default-timeout.ts";
 import {
 	READ_PARITY_DESCRIPTION,
 	readParityActive,
