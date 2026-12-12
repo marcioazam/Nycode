@@ -51,7 +51,7 @@
     {
       "id": "H7",
       "title": "Anthropic's Sonnet 5.5 verification paragraph in the headless block raises TB 2.1 accuracy",
-      "status": "round 2 at k=2: INCONCLUSIVO (dacc +3.7 pp [-1.2, +8.0], P(>0) 0.889; US$/solved 1.01x [0.76, 1.31]); k=4 extension (nycode, nycode-verify, reps 2-3; run r1o9n197) queued after the new bench-pr base; product branch nycode-h7 56724346b waits for it",
+      "status": "REJECTED 2026-12-12 20:37 after the k=4 extension: dacc +0.9 pp [-2.8, +4.0], P(>0) 0.648; US$/solved 0.885x [0.69, 1.10], P(<1) 0.795 (cost path needs 0.90); fifth amendment: inconclusive after the extension = reject; the product branch feat/headless-verify-2026-12-11 (56724346b) gets no PR",
       "round": "goal11-tb21-h7-20261211",
       "build": "exp/headless-verify-2026-12-11 ced540bd6 (NYCODE_HEADLESS_VERIFY=1)",
       "arms": {
@@ -540,10 +540,68 @@
           "nycode-verify-bashbg": 9,
           "nycode-parity-bashbg": 7
         }
+      },
+      "extension_k4": {
+        "arms": [
+          "nycode",
+          "nycode-verify"
+        ],
+        "reps": [
+          2,
+          3
+        ],
+        "runs": 324,
+        "window": "2026-12-12 12:04:39-20:36:44, two attempts (attempt 1 stopped at the account limit 15:23:57; attempt 2 from 16:10:59 to the end)",
+        "spent_usd": 31.07,
+        "spent_detail": "US$ 30.72 in the 324 runs (nycode 17.52, nycode-verify 13.20) + US$ 0.35 in 3 of the 15 rate-limit rows moved to resume-removed.jsonl",
+        "audit": "SCORE_INTEGRITY PASS (valid runs 304 and 307 of 324)",
+        "start_load_mean": {
+          "nycode": 15.6,
+          "nycode-verify": 15.5,
+          "reps_0_1": [
+            45.4,
+            46.0
+          ],
+          "pi_reference": 16.0
+        },
+        "passes_bench_rule": {
+          "nycode": {
+            "reps_0_1": "130/162",
+            "reps_2_3": "127/162"
+          },
+          "nycode-verify": {
+            "reps_0_1": "136/162",
+            "reps_2_3": "124/162"
+          }
+        },
+        "agent_timeouts": {
+          "nycode": {
+            "reps_0_1": 12,
+            "reps_2_3": 8
+          },
+          "nycode-verify": {
+            "reps_0_1": 10,
+            "reps_2_3": 7
+          },
+          "pi_reference": 3
+        },
+        "decision": {
+          "nycode-verify vs nycode": "acc 0.802 vs 0.793, dacc +0.9 pp [-2.8, +4.0], P(>0) 0.648; US$/solved 0.885x [0.69, 1.10], P(<1) 0.795; US$/task 0.967x [0.90, 1.02], P(<1) 0.807; wall p50 0.864x; H6 rule INCONCLUSIVO, cost path not met; fifth amendment: REJEITAR (inconclusive after the extension)",
+          "r2_outcome": "adopted [], winner null, product []; round 3 case B arms nycode, nycode-h20, nycode-h17, nycode-h17-placebo, nycode-h22"
+        },
+        "vs_references_report_only": {
+          "nycode vs pi-vanilla": "-5.2 pp [-11.1, +0.6] P 0.069; US$/solved 1.37x [1.10, 1.77] P(cheaper) 0.002",
+          "nycode vs cc-vanilla": "-4.6 pp [-9.9, -0.3] P 0.052; US$/solved 0.71x [0.57, 0.90] P(cheaper) 0.989",
+          "nycode-verify vs pi-vanilla": "-4.3 pp [-10.2, +1.5] P 0.105; US$/solved 1.21x [1.02, 1.47] P(cheaper) 0.024",
+          "nycode-verify vs cc-vanilla": "-3.7 pp [-9.0, +0.9] P 0.100; US$/solved 0.63x [0.54, 0.71] P(cheaper) 1.000",
+          "refusal rows": "none (no error 'refusal'); the symmetric reading gives the same numbers"
+        },
+        "load_finding": "at the Pi reference's start load the control did not improve (78.4% vs 80.2% at load ~45): the TB gap to Pi is not host load; the final round in a quiet window is not expected to close it",
+        "records": "docs/bench/goal-2026-12-11/tb21-r2-ext/ (k=4 runs.jsonl and meta.json of both arms, report, verdict, audit, rewritten preregistration, resume-removed.jsonl, decisions, ext-summary.txt)"
       }
     }
   ],
-  "spend_usd": 116.85,
+  "spend_usd": 147.92,
   "prs": [
     {
       "id": "A",
@@ -1213,12 +1271,18 @@
     },
     "prefix_criterion_c_blocked_2026_12_12": {
       "registered": "2026-12-12 19:10, wording corrected 20:05 (the round 3 cut path exists but was registered for case A)",
-      "status": "BLOQUEADO: owner decision",
+      "status": "superseded 2026-12-12 ~21:00 by prefix_parity_lean_arm_2026_12_12 (the owner delegated pending decisions)",
       "reason": "case B: below Pi only with a compact ponytail and rewritten headless/contract text plus H16/H23 and unused-text cuts (~2,600 tokens without H7, ~2,760 with H7, vs 2,613); the compact ponytail was never measured and removing the ponytail cost 1.119x per task (H6); the cut path (r3-cut-decide.py) adopts an arm that loses 2 pp with ~23% probability (k=2 plus extension), a risk to criterion (a); the headless.md contract backs dimension 8",
       "options": [
         "accept the prefix above Pi and below CC (current decision)",
         "authorize a lean-prompt arm in round 3 under the cut path, accepting the accuracy, cost and security risk"
       ]
+    },
+    "prefix_parity_lean_arm_2026_12_12": {
+      "registered": "2026-12-12 ~21:00, before any round 3 data",
+      "reason": "less Nycode text in -p did not hurt TB and may raise accuracy: round 1 ponytail-off +1.9 pp [-3.2, +5.7] P 0.710 (cost/task 1.119x); round 2 parity +2.5 pp [-3.1, +7.5] P 0.744 vs nycode-bashbg, cost/task 0.995x [0.90, 1.08] vs control; parity was only measured with H9, rejected (-3.1 pp)",
+      "action": "measure on the fake server, before any round 3 data, the first request of a lean parity arm (H11 product with the two safety lines, without H9, plus H16 and H23) on the round 3 build (H8 and the corrected bundle); below Pi's first request -> the arm enters round 3 by a preregistered amendment, decided by the round 3 cut path (third amendment, r3-cut-decide.py); otherwise the prefix condition of criterion (c) stays unmet vs Pi",
+      "risk": "the arm removes the <headless> block that protects the internal plan-ask-* tasks (spec 0002); if adopted on TB, the product PR's bench-pr measures them before any merge"
     }
   }
 }

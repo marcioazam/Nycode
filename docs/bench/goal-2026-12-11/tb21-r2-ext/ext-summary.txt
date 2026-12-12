@@ -1,0 +1,16 @@
+== nycode: extension rows 162, stored passed 130, spend US$ 17.52, errors {"{'exception_type': 'AgentTimeoutError', 'excepti": 8}, start load mean 15.6 (n 162); k=4 rows 324
+   vs pi-vanilla, bench reading:     n 81 (infra dropped 0); acc -5.2 pp [-11.1; +0.6] P(>) 0.069; US$/solved 1.366 [1.10; 1.77] P(<1) 0.002
+   vs pi-vanilla, symmetric refusal: n 81 (infra dropped 0); acc -5.2 pp [-11.1; +0.6] P(>) 0.069; US$/solved 1.366 [1.10; 1.77] P(<1) 0.002
+   vs cc-vanilla, bench reading:     n 81 (infra dropped 0); acc -4.6 pp [-9.9; -0.3] P(>) 0.052; US$/solved 0.706 [0.57; 0.90] P(<1) 0.989
+   vs cc-vanilla, symmetric refusal: n 81 (infra dropped 0); acc -4.6 pp [-9.9; -0.3] P(>) 0.052; US$/solved 0.706 [0.57; 0.90] P(<1) 0.989
+== nycode-verify: extension rows 162, stored passed 126, spend US$ 13.20, errors {"{'exception_type': 'AgentTimeoutError', 'excepti": 7}, start load mean 15.5 (n 162); k=4 rows 324
+   vs pi-vanilla, bench reading:     n 81 (infra dropped 0); acc -4.3 pp [-10.2; +1.5] P(>) 0.105; US$/solved 1.209 [1.02; 1.47] P(<1) 0.024
+   vs pi-vanilla, symmetric refusal: n 81 (infra dropped 0); acc -4.3 pp [-10.2; +1.5] P(>) 0.105; US$/solved 1.209 [1.02; 1.47] P(<1) 0.024
+   vs cc-vanilla, bench reading:     n 81 (infra dropped 0); acc -3.7 pp [-9.0; +0.9] P(>) 0.100; US$/solved 0.626 [0.54; 0.71] P(<1) 1.000
+   vs cc-vanilla, symmetric refusal: n 81 (infra dropped 0); acc -3.7 pp [-9.0; +0.9] P(>) 0.100; US$/solved 0.626 [0.54; 0.71] P(<1) 1.000
+== rate-limit rows of the extension moved to resume-removed.jsonl (preregistered infra rule): 15 (3 paid, US$ 0.35); by arm {'nycode': 8, 'nycode-verify': 7}; moved at ['20261212T191059Z']
+== passes by half (bench rule: an errored run, agent timeouts included, is a failure)
+   nycode reps 0-1: passes 130/162, agent timeouts 12, infra 0
+   nycode reps 2-3: passes 127/162, agent timeouts 8, infra 0
+   nycode-verify reps 0-1: passes 136/162, agent timeouts 10, infra 0
+   nycode-verify reps 2-3: passes 124/162, agent timeouts 7, infra 0
