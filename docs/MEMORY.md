@@ -26,6 +26,14 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   fora), e falha se o contrato ou o ponytail não entrarem (checkout sem git ou `resources/` não rastreada). Rodadas de
   TB anteriores medem a variante sem `resources/`. Evidência: `bench/tests/harbor/test_nycode_bundle.py`.
 
+- 2026-12-12 ci: o CI hidrata os dados de modelos do catálogo ao vivo do models.dev (`npm run hydrate:model-data`),
+  então um modelo que o models.dev remove quebra `build-check` e `test (other)` em todo PR no mesmo dia (`getModel`
+  com id removido deixa de compilar e `openai-responses-compat.test.ts` cai em `undefined.compat`), sem mudança
+  no repositório. O upstream costuma corrigir; portar só a parte de catálogo, fiel ao texto, para o próximo sync
+  mesclar limpo. Caso de 2026-12-12: o models.dev removeu OpenAI `gpt-5`, `gpt-5-mini`, `gpt-5-nano` e `gpt-5-pro`;
+  os testes passaram para `gpt-5.4-mini` / `gpt-5.4` / `gpt-5.1` (o caso "sem xhigh"). Evidência: PR #606, run
+  48993663633, jobs 150693729785 e 150693729659; commit upstream 7175d0663 (#13058).
+
 - 2026-12-02 testes: `./test.sh` herda o `TMPDIR`, e o de um subagente do Nycode é longo
   (`/tmp/nycode-scratch/<pid>-<id>`, `core/subagent/scratch.ts`). Com ele, dois testes do coding-agent falham só
   pelo tamanho do caminho: `bg-sessions/lifecycle.test.ts` (`listen EINVAL`, socket Unix acima do limite de
@@ -64,6 +72,18 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `infra`, `harbor exit`), como o `sota run --resume` já fazia; antes, refazia também falhas pagas (timeout do agente
   com custo, `refusal`, `max_budget_usd`), dando uma segunda chance ao braço retomado. Evidência:
   `_kept_runs` em `bench/run.py` e `test_execute_resume_reruns_only_infra` em `bench/tests/test_cli.py`.
+- 2026-12-12 bench: no TB 2.x pelo Harbor, quando a conta OAuth do bench esgota a cota, qualquer braço (Nycode ou de
+  referência) termina a execução com `ApiRateLimitError` e a transcrição (`agent/pi.txt`) traz "Server requested Ns retry
+  delay". A janela da conta reabre N segundos depois do fim dessa execução. Retomar antes disso só gera outra linha
+  de infraestrutura. Uma rodada de 810 execuções usou quatro janelas, e a última execução, ao bater no limite,
+  segurou a rodada por 14.447 s. Evidência: `latest_reset` em `goal11-tools/r2-resume-prep.py` e o registro da
+  rodada 2 em `docs/bench/goal-2026-12-11.md`.
+- 2026-12-12 bench: numa etapa interna (S1), o `bench/run.py run --resume` refaz todas as repetições de um caso que
+  tenha alguma faltando ou de infraestrutura, porque o runner de evals recebe um único `--k`. Depois, `fresh()`
+  descarta as repetições que já tinham resultado, mas o custo delas foi pago. Num braço de referência (`cc-vanilla`,
+  `pi-vanilla`), isso roda de novo um caso já rodado. Por isso uma rodada parcial de referência na S1 para e espera
+  decisão, em vez de ser retomada. Evidência: `bench/run.py`, etapa `internal` (`todo`, `runners.run_s1` e
+  `fresh(part)`).
 - 2026-12-03 bench: `bench.cli record` define `BENCH_API_BASE_URL` para um proxy em localhost, mas os casos `sec-*` da
   S1 rodam com `bwrap --unshare-net` e não o alcançam (recebiam respostas sintéticas vazias e estouravam 600 s como
   `infra: no model spend`). `runners.run_s1` remove `BENCH_API_BASE_URL` e `bench/run.py` executa etapas `internal` em
