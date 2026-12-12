@@ -32,8 +32,8 @@ item 3 e a rede do item 1, que valem para toda sessão.
 
 ### Bloco `<headless>` (2026-11-15)
 
-Sem UI, `before_agent_start` acrescenta ao prompt de sistema o bloco `HEADLESS_PROMPT` (cerca de 130 tokens, texto
-fixo, no prefixo em cache). Com UI nada muda. O bloco tem três regras, nesta ordem:
+Sem UI, `before_agent_start` acrescenta ao prompt de sistema o bloco `HEADLESS_PROMPT` (cerca de 360 tokens: 1.256 caracteres
+com as tags / 3,5, a estimativa do spec; texto fixo, no prefixo em cache). Com UI nada muda. O bloco tem três regras, nesta ordem:
 
 1. Decidir primeiro se o pedido está claro; contradição ou escolha em aberto termina em perguntas, sem alterar arquivo.
 2. Fora disso, nunca pedir permissão para começar: um pedido de plano é plano mais execução no mesmo turno.
@@ -42,7 +42,7 @@ fixo, no prefixo em cache). Com UI nada muda. O bloco tem três regras, nesta or
 
 Medição (Sonnet, 8 repetições por tarefa, contra a referência k12 de `faf2268`):
 
-| Tarefa | Referência | Regra 2 antes da 1 | Regras 1 e 2 | Regras 1, 2 e 3 |
+| Tarefa | Referência | Regra 2 antes da 1 | Regras 1 e 2 | Regras 1, 2 e 3 (regra 3 antiga) |
 |---|---|---|---|---|
 | plan-discount-bug | 6/12 | 8/8 | 8/8 | 8/8 |
 | plan-ask-merge-payments | 12/12 | 1/8 | 8/8 | 8/8 |
