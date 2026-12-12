@@ -62,15 +62,124 @@ describe("discoverOAuthServerInfo", () => {
 		expect(asRequests(requests)).toEqual([]);
 	});
 
-	it("still discovers an https authorization server and a loopback http one", async () => {
-		for (const server of ["https://as.example", "http://127.0.0.1:9"]) {
-			const { fetch, requests } = resourceServer({
-				resource: "https://mcp.example/mcp",
-				authorization_servers: [server],
-			});
-			const info = await discoverOAuthServerInfo("https://mcp.example/mcp", { fetch });
+	it("still discovers an https authorization server, and a loopback http one for a loopback server", async () => {
+		for (const [serverUrl, server] of [
+			["https://mcp.example/mcp", "https://as.example"],
+			["http://127.0.0.1:8080/mcp", "http://127.0.0.1:9"],
+		] as const) {
+			const { fetch, requests } = resourceServer({ resource: serverUrl, authorization_servers: [server] });
+			const info = await discoverOAuthServerInfo(serverUrl, { fetch });
 			expect(info.authorizationServerUrl).toBe(server);
 			expect(asRequests(requests)[0]).toBe(`${server}/.well-known/oauth-authorization-server`);
+		}
+	});
+});
+
+/** Serves the protected resource document, and for `as.example` an authorization server document with `endpoints`. */
+function fullServer(resource: string, endpoints: Record<string, string>, authorizationServer = "https://as.example") {
+	const requests: string[] = [];
+	const json = (body: object) =>
+		new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+	const fetch: McpFetch = async (input) => {
+		const url = String(input);
+		requests.push(url);
+		if (url.includes("/.well-known/oauth-protected-resource")) {
+			return json({ resource, authorization_servers: [authorizationServer] });
+		}
+		if (url.includes("/.well-known/oauth-authorization-server")) {
+			return json({
+				issuer: authorizationServer,
+				authorization_endpoint: `${authorizationServer}/authorize`,
+				token_endpoint: `${authorizationServer}/token`,
+				response_types_supported: ["code"],
+				...endpoints,
+			});
+		}
+		return new Response("", { status: 404 });
+	};
+	return { fetch, requests };
+}
+
+// MCP security best practices (SSRF) and RFC 9728 section 7.7: a public server must not point OAuth requests at
+// private or reserved addresses.
+describe("discoverOAuthServerInfo announced endpoints", () => {
+	const announced = [
+		"http://127.0.0.1/token",
+		"http://localhost:6379/",
+		"http://api.localhost/token",
+		"https://10.0.0.1/token",
+		"https://172.16.5.5/token",
+		"https://172.31.255.1/token",
+		"https://192.168.1.1/token",
+		"https://169.254.169.254/latest/meta-data",
+		"https://0.0.0.0/token",
+		"https://[::1]/token",
+		"https://[::]/token",
+		"https://[fd00::1]/token",
+		"https://[fe80::1]/token",
+		"https://[::ffff:127.0.0.1]/token",
+		"https://[::ffff:10.1.2.3]/token",
+		"https://0x7f.1/token",
+	];
+
+	it.each(announced)("refuses %s announced as token_endpoint by a public server", async (token) => {
+		const { fetch } = fullServer("https://mcp.example/mcp", { token_endpoint: token });
+		await expect(discoverOAuthServerInfo("https://mcp.example/mcp", { fetch })).rejects.toThrow(
+			/Refusing OAuth endpoint .* non-local MCP server announced a local or private address/,
+		);
+	});
+
+	it("refuses a local authorization, registration endpoint and authorization server from a public server", async () => {
+		for (const endpoints of [
+			{ authorization_endpoint: "https://10.0.0.1/authorize" },
+			{ registration_endpoint: "https://192.168.0.9/register" },
+		]) {
+			const { fetch } = fullServer("https://mcp.example/mcp", endpoints);
+			await expect(discoverOAuthServerInfo("https://mcp.example/mcp", { fetch })).rejects.toThrow(
+				/local or private/,
+			);
+		}
+		const { fetch, requests } = fullServer("https://mcp.example/mcp", {}, "https://10.0.0.1");
+		await expect(discoverOAuthServerInfo("https://mcp.example/mcp", { fetch })).rejects.toThrow(/local or private/);
+		expect(asRequests(requests)).toEqual([]);
+	});
+
+	it("refuses a resource_metadata URL on a local address from a public server, without a request", async () => {
+		const { fetch, requests } = fullServer("https://mcp.example/mcp", {});
+		await expect(
+			discoverOAuthServerInfo("https://mcp.example/mcp", {
+				fetch,
+				resourceMetadataUrl: new URL("http://127.0.0.1:6379/"),
+			}),
+		).rejects.toThrow(/local or private/);
+		expect(requests).toEqual([]);
+	});
+
+	it("accepts public https endpoints, and public addresses next to the local ranges", async () => {
+		for (const token of [
+			"https://as.example/token",
+			"https://8.8.8.8/token",
+			"https://172.32.0.1/token",
+			"https://172.15.0.1/token",
+			"https://192.169.0.1/token",
+			"https://[2001:db8::1]/token",
+			"https://[::ffff:8.8.8.8]/token",
+		]) {
+			const { fetch } = fullServer("https://mcp.example/mcp", { token_endpoint: token });
+			const info = await discoverOAuthServerInfo("https://mcp.example/mcp", { fetch });
+			expect(info.authorizationServerMetadata?.token_endpoint).toBe(token);
+		}
+	});
+
+	it("lets a loopback or private-network server announce local endpoints", async () => {
+		for (const [server, as, token] of [
+			["http://127.0.0.1:8080/mcp", "http://127.0.0.1:9", "http://127.0.0.1:9/token"],
+			["http://localhost:8080/mcp", "http://localhost:9", "http://127.0.0.1:6379/"],
+			["https://10.0.0.5/mcp", "https://10.0.0.6", "https://192.168.1.1/token"],
+		] as const) {
+			const { fetch } = fullServer(server, { token_endpoint: token }, as);
+			const info = await discoverOAuthServerInfo(server, { fetch });
+			expect(info.authorizationServerMetadata?.token_endpoint).toBe(token);
 		}
 	});
 });

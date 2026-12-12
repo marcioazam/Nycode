@@ -14,6 +14,7 @@ import {
 } from "../transports/http/response-body.ts";
 import { createSameOriginFetch, isLoopbackHost } from "../transports/http/same-origin-fetch.ts";
 import {
+	assertAnnouncedServerInfo,
 	discoverAuthorizationServerMetadata,
 	discoverOAuthServerInfo,
 	parseWwwAuthenticate,
@@ -435,6 +436,8 @@ async function runFlow(
 				signal: options.signal,
 			});
 	if (!metadataUrl) {
+		// A cached state is checked too: it may predate the check. A configured metadata URL is trusted as configured.
+		assertAnnouncedServerInfo(options.serverUrl, discovered);
 		await provider.saveDiscoveryState?.({
 			...discovered,
 			...(options.resourceMetadataUrl ? { resourceMetadataUrl: options.resourceMetadataUrl.href } : {}),
