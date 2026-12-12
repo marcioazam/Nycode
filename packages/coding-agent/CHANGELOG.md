@@ -10,6 +10,7 @@
 - Removed the `modifyModels` hook of extension `oauth` provider configs. Use `refreshModels`, which receives the credential in its context
 - Removed the `readFile` field of `GrepOperations`; grep reads context lines from ripgrep and never called it. No replacement
 - Removed 93 values and 299 types (the ones named above included) from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
+- The observability extension's retry event names its attributes `nycode.retry.attempt`, `nycode.retry.delay_ms` and `nycode.retry.decision` (were `retry.*`); `http.response.status_code` keeps its name. Backends that filter on the old names must use the new ones
 
 ### Added
 
@@ -39,6 +40,7 @@
 - In the main interactive session, `bash-main-guard` runs a call that would hold the turn in the background (`run_in_background`) instead of refusing it. That covers a `sleep` of 30 s or more, a polling loop, or a timeout above `bash.mainGuard.capSec`. It refuses where no background run can start, an extension replaced the tool, another tool made the call, or a sandbox is on: a background run does not apply the OS sandbox (`sandbox.mode`) nor the seccomp filter of the runtime sandbox (`sandbox.enabled`). The refusal names a way out that works there.
 - The bash timeout hint points to `run_in_background: true` where the guard would run the call in the background, instead of a `while kill -0` loop the main session refuses.
 - Startup is about 30 ms (7%) shorter to the first event and about 50 ms (8%) shorter to exit for `nycode -p` against a local stub (interleaved A/B, n=40 per bundle, load 23-31): the typebox validators for `models.json`, themes and keybindings compile on first use, the Antigravity ACP runtime (zod, ACP and MCP SDKs, unzipper) and the LSP client load on first use, source paths of skills, prompts and themes compare against precomputed root keys, and frontmatter with plain `key: value`, boolean and empty values skips the YAML parser (the `boot` stage metric, session event to first assistant message, is unchanged). Behavior and error texts are unchanged
+- Syntax highlighting uses highlight.js 11.12.0 (was 10.7.3, which its maintainers no longer patch). Token colors keep the theme mapping; highlight.js 11 tokenizes more (interface names, parameters, calls, JSON punctuation), so some TUI and code-block colors differ slightly
 
 ### Fixed
 
@@ -143,6 +145,8 @@
 - The standalone binary loads each OAuth flow and the Bedrock provider (with the AWS SDK) on first use instead of at startup, as the npm package already did: the interactive supervisor no longer carries the CLI bundle, as the binary embeds the CLI as a second entrypoint that only the process that runs it loads: an idle interactive session uses 18 MiB less private memory (RssAnon 95 to 77 MiB, supervisor included)
 - The Antigravity permission dialog strips terminal escape sequences and control characters from the tool title and the option names the agent sends, like the MCP dialog, and the JSON details under the title write DEL, the C1 controls (U+0080 to U+009F) and the bidi format characters as `\uXXXX` escapes; before, a title such as `Edit a.txt\x1b[2K\x1b[1A...` or a raw `\u009b` in the tool input could redraw the approval prompt (tui coverage audit, F2).
 - `tui.select.toggle` (default `space`, the key that changes a value in settings lists) is in `keybindings.json`, its schema, [Keybindings](docs/keybindings.md) and the shortcut editor, so it can be rebound (tui coverage audit, F5).
+- MCP OAuth sign-in refuses endpoints that a non-local server announces on loopback, private, link-local or reserved addresses (IPv4 inside IPv6 forms and `localhost.` included), as the MCP security best practices ask; a local or private server may still announce local endpoints
+- A click in the full-screen TUI opens only `http`, `https` and `mailto` links; a `file:` link, which the system opener could run, no longer opens
 
 ### Removed
 
