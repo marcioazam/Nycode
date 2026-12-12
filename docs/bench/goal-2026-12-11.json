@@ -274,7 +274,7 @@
         "stored passed=true with AgentTimeoutError in 2/1/2/2/3 runs per arm (mostly schemelike-metacircular-eval) count as failures (normalize_runs, preregistered rule); by the stored passed the H7 delta would be ~+3.1 pp"
       ],
       "spent_usd": 83.98,
-      "records": "docs/bench/goal-2026-12-11/tb21-r2/ (versioned: runs.jsonl and meta.json per arm, verdicts, paired reports, audit, preregistration, resume-removed.jsonl, decisions.txt/json); only in local state: goal11-tools/r2-results/ (bash-kills, giveups, token-split, discovery, gap-*), first-request-tb.py, cost-components.py, cost-gap.py",
+      "records": "docs/bench/goal-2026-12-11/tb21-r2/ (versioned: runs.jsonl and meta.json per arm, verdicts, paired reports, audit, preregistration, resume-removed.jsonl, decisions.txt/json); only in local state: goal11-tools/r2-results/ (bash-kills, giveups, token-split, discovery, gap-*), first-request-tb.py, cost-components.py, cost-gap.py, paired-effort.py, load-effect.py",
       "results": {
         "nycode": {
           "pass1": 0.802,
@@ -329,7 +329,9 @@
           "usd_per_task": 0.1065,
           "usd_per_solved": 0.1337,
           "agent_timeouts": 9,
-          "first_request_tokens_median": 2741
+          "first_request_tokens_median": 2741,
+          "pass1_preregistration_letter": 0.79,
+          "note": "table values use the bench reading (refusal run excluded, 161 runs); by the preregistered letter (refusal = failure) pass@1 is 0.790 (128/162)"
         },
         "pi-vanilla (stored 2026-12-08)": {
           "pass1": 0.846,
@@ -409,7 +411,7 @@
             "met": false
           }
         },
-        "outcome": "r2-outcome.py (sha256 913fac67...): extension_needed [nycode, nycode-verify]; only H7 can still win, at k=4; H9 and H11 stay out of the product, so round 3 is case B plus H22 (nycode, nycode-h20, nycode-h17, nycode-h17-placebo, nycode-h22)",
+        "outcome": "r2-outcome.py (sha256 913fac67...) prints only extension_needed [nycode, nycode-verify] at k=2; derived by hand from the sixth amendment and the round 3 H22 amendment: only H7 can still win, at k=4; H9 and H11 stay out of the product, so round 3 is case B plus H22 (nycode, nycode-h20, nycode-h17, nycode-h17-placebo, nycode-h22)",
         "vs_refs_reported_only": {
           "nycode": {
             "vs_cc": {
@@ -471,7 +473,7 @@
               "p_cheaper": 0.054
             }
           },
-          "note": "paired reports SCORE_INTEGRITY FAIL from the stored CC reference, as in round 1"
+          "note": "reported only, not the criterion (a) round: no accuracy difference shown against CC or Pi (IC90 crosses zero); the CC reference ran on another PC with --jobs 3 and unknown load and its paired reports mark SCORE_INTEGRITY FAIL (97/160 stored runs without verifier, transcript or provenance here); round 2 start load ~45 vs 16 for Pi"
         },
         "cost_split_usd_vs_pi": {
           "nycode": {
@@ -530,6 +532,13 @@
             "median_task_cost_ratio": 1.03
           },
           "tool": "goal11-tools/paired-effort.py"
+        },
+        "passed_with_git_peek": {
+          "nycode": 8,
+          "nycode-verify": 10,
+          "nycode-bashbg": 11,
+          "nycode-verify-bashbg": 9,
+          "nycode-parity-bashbg": 7
         }
       }
     }
