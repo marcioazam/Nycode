@@ -898,6 +898,7 @@ real, porque os shims recusam rodar sob o HOME do stage.
 - Em paralelo, o S1 e o Harbor recebem o saldo do teto no início. A rodada pode passar do teto em até uma etapa de cada; nesse caso ela termina `not_verified`.
 - A etapa Harbor usa janela deslizante: até N `harbor run` simultâneos, cada um com uma tarefa; ao terminar uma, a próxima começa, e o teto de gasto é checado antes de iniciar cada tarefa.
 - Medição de referência (Pi Agent, S4 e S5, 22 execuções, `--jobs 6`): 47 s contra 355 s em sequência, com o mesmo custo e o mesmo tempo mediano por execução.
+- O Harbor grava os arquivos de compose de cada trial em `TMPDIR` e precisa deles até o `docker compose down`. O bench passa `TMPDIR=$BENCH_STATE/harbor-tmp` (em disco) ao Harbor nos três caminhos que o chamam (`sota run`, as suítes Harbor internas e o `sota validate`; `bench/runners.py` `harbor_tmpdir`), porque um limpador do `/tmp` do host apagou esses arquivos no meio de trials longos (MEMORY.md, 2026-12-11).
 
 ## Evidências por execução (engenharia reversa)
 
