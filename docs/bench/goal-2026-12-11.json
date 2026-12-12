@@ -1162,6 +1162,33 @@
       },
       "stuck_start": "only my own work stops; no closing of the owner's processes or sessions, no swapoff/swapon, cache or system settings; wait-quiet.sh waits up to 24 h and exits 3; the round waits; no loosening without a new pre-data amendment",
       "attempts": "an attempt is a final round launched from scratch; a --resume continuation after a stop (account limit, infrastructure) belongs to the same attempt, and comparability is judged on the whole round (mean load at execution starts and, for the TB, the median available memory inside all its trials); every attempt, comparable or not, is reported with its load and memory; the first comparable attempt counts; later comparable attempts are reported and do not replace it"
+    },
+    "refusal_probe_preregistration_2026_12_12": {
+      "registered": "before any probe data (time = commit); dry run against a fake upstream only",
+      "question": "does Nycode's request raise the Sonnet 5.5 cyber refusal rate on feal-differential's second request vs Pi's; if so, system text or tools",
+      "variants": {
+        "V1": "nycode round 2 control bundle (97d0a69e...)",
+        "V2": "pi 1.8.0",
+        "V3": "V1 with Pi's system",
+        "V4": "V1 with Pi's tools"
+      },
+      "n_per_variant": 40,
+      "max_attempts_per_variant": 60,
+      "stop": "3 consecutive upstream failures",
+      "decision": "primary V1 vs V2 Fisher one-sided p < 0.05; if yes, V3 and V4 vs V1 attribute the cause; if no, no harness lever in refusals; diagnosis only, any product change is a new preregistered A/B under the 90% rule",
+      "power": {
+        "0.41_vs_0.05": 0.99,
+        "0.40_vs_0.10": 0.92,
+        "0.40_vs_0.20": 0.54,
+        "null_false_positive": 0.03
+      },
+      "cost": "< US$ 5 (max 240 attempts at ~US$ 0.01-0.03)",
+      "schedule": "bench account, never concurrent with a bench round: between the #595 bench-pr round and round 3",
+      "tools_sha256": {
+        "refusal-probe.py": "1d65c8132524b1d1eefe47f3b2bede8eede1e6e19966c5d5f642e948e52771d5",
+        "refusal-probe-agent.sh": "dc67063c274ade084a9b4b1338a81ebfe4119feac46cf525ddb6d508e1695917",
+        "refusal-probe-run.sh": "416745b42f79bdef1b9a9b43f5949abaf3dd4ec5b7daf58f36ee689c847b25dc"
+      }
     }
   }
 }
