@@ -69,6 +69,12 @@ describe("cross-session confirmation preview", () => {
 		const body = await confirmBodyFor("b".repeat(400));
 
 		expect(body).toContain("b".repeat(400));
-		expect(body).not.toContain("more characters");
+		expect(body).not.toContain("more character");
+	});
+
+	it("uses the singular for one hidden character", async () => {
+		const body = await confirmBodyFor("c".repeat(401));
+
+		expect(body).toContain("… (1 more character)");
 	});
 });

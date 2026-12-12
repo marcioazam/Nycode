@@ -140,7 +140,7 @@ export function createCrossSessionExtension(options: CrossSessionExtensionOption
 			const hidden = msg.text.length - PREVIEW_CHARS;
 			const preview =
 				sanitizarTextoPlano(msg.text.slice(0, PREVIEW_CHARS)) +
-				(hidden > 0 ? `\n… (${hidden} more characters)` : "");
+				(hidden > 0 ? `\n… (${hidden} more ${hidden === 1 ? "character" : "characters"})` : "");
 			void ctx.ui
 				.confirm(`Cross-session message from ${sender}`, `Allow delivering message from ${safeCwd}?\n\n${preview}`)
 				.then((approved) => {
