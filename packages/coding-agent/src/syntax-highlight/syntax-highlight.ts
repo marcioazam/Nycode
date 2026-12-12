@@ -1,25 +1,25 @@
-import hljs from "highlight.js/lib/core.js";
-import bash from "highlight.js/lib/languages/bash.js";
-import c from "highlight.js/lib/languages/c.js";
-import cpp from "highlight.js/lib/languages/cpp.js";
-import csharp from "highlight.js/lib/languages/csharp.js";
-import dart from "highlight.js/lib/languages/dart.js";
-import go from "highlight.js/lib/languages/go.js";
-import groovy from "highlight.js/lib/languages/groovy.js";
-import java from "highlight.js/lib/languages/java.js";
-import javascript from "highlight.js/lib/languages/javascript.js";
-import json from "highlight.js/lib/languages/json.js";
-import kotlin from "highlight.js/lib/languages/kotlin.js";
-import lua from "highlight.js/lib/languages/lua.js";
-import nix from "highlight.js/lib/languages/nix.js";
-import perl from "highlight.js/lib/languages/perl.js";
-import php from "highlight.js/lib/languages/php.js";
-import python from "highlight.js/lib/languages/python.js";
-import ruby from "highlight.js/lib/languages/ruby.js";
-import rust from "highlight.js/lib/languages/rust.js";
-import scala from "highlight.js/lib/languages/scala.js";
-import swift from "highlight.js/lib/languages/swift.js";
-import typescript from "highlight.js/lib/languages/typescript.js";
+import hljs from "highlight.js/lib/core";
+import bash from "highlight.js/lib/languages/bash";
+import c from "highlight.js/lib/languages/c";
+import cpp from "highlight.js/lib/languages/cpp";
+import csharp from "highlight.js/lib/languages/csharp";
+import dart from "highlight.js/lib/languages/dart";
+import go from "highlight.js/lib/languages/go";
+import groovy from "highlight.js/lib/languages/groovy";
+import java from "highlight.js/lib/languages/java";
+import javascript from "highlight.js/lib/languages/javascript";
+import json from "highlight.js/lib/languages/json";
+import kotlin from "highlight.js/lib/languages/kotlin";
+import lua from "highlight.js/lib/languages/lua";
+import nix from "highlight.js/lib/languages/nix";
+import perl from "highlight.js/lib/languages/perl";
+import php from "highlight.js/lib/languages/php";
+import python from "highlight.js/lib/languages/python";
+import ruby from "highlight.js/lib/languages/ruby";
+import rust from "highlight.js/lib/languages/rust";
+import scala from "highlight.js/lib/languages/scala";
+import swift from "highlight.js/lib/languages/swift";
+import typescript from "highlight.js/lib/languages/typescript";
 import { decodeHtmlEntityAt } from "./html-entities.ts";
 
 const eagerLanguages = {
@@ -69,7 +69,7 @@ export function loadAllHighlightLanguages(): Promise<void> {
 		allLanguagesRequested = true;
 		setImmediate(() => {
 			// On failure the eager languages and the plaintext fallback remain available.
-			void import("highlight.js/lib/index.js").then(resolveAllLanguages, resolveAllLanguages);
+			void import("highlight.js").then(resolveAllLanguages, resolveAllLanguages);
 		});
 	}
 	return allHighlightLanguagesLoaded;
@@ -88,16 +88,24 @@ export interface HighlightOptions {
 const SPAN_CLOSE = "</span>";
 const HIGHLIGHT_CLASS_PREFIX = "hljs-";
 
-function getScopeFromSpanTag(tag: string): string | undefined {
+/**
+ * The theme scope of a span. highlight.js 11 writes sub-scopes as extra classes (`hljs-variable language_`) and wraps
+ * JSON `true`/`null` as `literal > keyword`; both map back to the scope highlight.js 10 gave them so colors stay put.
+ */
+function getScopeFromSpanTag(tag: string, parentScope: string | undefined): string | undefined {
 	const match = /\sclass\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(tag);
 	const classValue = match?.[1] ?? match?.[2];
 	if (!classValue) {
 		return undefined;
 	}
 
-	for (const className of classValue.split(/\s+/)) {
+	const classNames = classValue.split(/\s+/);
+	for (const className of classNames) {
 		if (className.startsWith(HIGHLIGHT_CLASS_PREFIX)) {
-			return className.slice(HIGHLIGHT_CLASS_PREFIX.length);
+			const scope = className.slice(HIGHLIGHT_CLASS_PREFIX.length);
+			if (scope === "variable" && classNames.includes("language_")) return "built_in";
+			if (scope === "keyword" && parentScope === "literal") return "literal";
+			return scope;
 		}
 	}
 
@@ -177,7 +185,7 @@ export function renderHighlightedHtml(html: string, theme: HighlightTheme = {}):
 			if (tagEndIndex !== -1) {
 				flushText();
 				const tag = html.slice(index, tagEndIndex + 1);
-				const scope = getScopeFromSpanTag(tag);
+				const scope = getScopeFromSpanTag(tag, scopes.at(-1));
 				scopes.push(scope);
 				index = tagEndIndex + 1;
 				continue;
