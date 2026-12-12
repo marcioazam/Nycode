@@ -120,6 +120,22 @@ describe("discoverOAuthServerInfo announced endpoints", () => {
 		"https://[::ffff:127.0.0.1]/token",
 		"https://[::ffff:10.1.2.3]/token",
 		"https://0x7f.1/token",
+		// A trailing dot is the same name: WHATWG keeps it in `hostname`.
+		"https://localhost.:8443/token",
+		"https://foo.localhost./t",
+		// Reserved ranges (RFC 9728 section 7.7: "private and reserved").
+		"https://100.100.100.200/latest/meta-data",
+		"https://100.64.0.1/token",
+		"https://192.0.0.8/token",
+		"https://198.18.0.1/token",
+		"https://224.0.0.1/token",
+		"https://255.255.255.255/token",
+		"https://[fec0::1]/token",
+		"https://[ff02::1]/token",
+		// IPv4-embedding IPv6 forms are judged by the embedded IPv4 address: NAT64, IPv4-compatible and 6to4.
+		"https://[64:ff9b::7f00:1]/token",
+		"https://[::7f00:1]/token",
+		"https://[2002:7f00:1::]/token",
 	];
 
 	it.each(announced)("refuses %s announced as token_endpoint by a public server", async (token) => {
@@ -181,5 +197,50 @@ describe("discoverOAuthServerInfo announced endpoints", () => {
 			const info = await discoverOAuthServerInfo(server, { fetch });
 			expect(info.authorizationServerMetadata?.token_endpoint).toBe(token);
 		}
+	});
+});
+
+describe("discoverOAuthServerInfo with a configured metadata URL", () => {
+	/** Serves one metadata document at `metadataUrl` and 404 for every other URL. */
+	function metadataServer(metadataUrl: string, endpoints: Record<string, string>) {
+		const requests: string[] = [];
+		const fetch: McpFetch = async (input) => {
+			const url = String(input);
+			requests.push(url);
+			if (url !== metadataUrl) return new Response("", { status: 404 });
+			return new Response(
+				JSON.stringify({
+					issuer: "https://idp.example",
+					authorization_endpoint: "https://idp.example/authorize",
+					token_endpoint: "https://idp.example/token",
+					response_types_supported: ["code"],
+					...endpoints,
+				}),
+				{ headers: { "content-type": "application/json" } },
+			);
+		};
+		return fetch;
+	}
+
+	// The configured URL is user-trusted and anchors the class: a public document may not list local endpoints.
+	it("refuses a local endpoint in a document at a public configured URL", async () => {
+		const metadataUrl = "https://idp.example/metadata.json";
+		const fetch = metadataServer(metadataUrl, { token_endpoint: "https://10.0.0.1/token" });
+		await expect(
+			discoverOAuthServerInfo("https://mcp.example/mcp", {
+				fetch,
+				authorizationServerMetadataUrl: new URL(metadataUrl),
+			}),
+		).rejects.toThrow(/local or private/);
+	});
+
+	it("lets a document at a local configured URL list local endpoints", async () => {
+		const metadataUrl = "http://127.0.0.1:9/metadata.json";
+		const fetch = metadataServer(metadataUrl, { token_endpoint: "http://127.0.0.1:9/token" });
+		const info = await discoverOAuthServerInfo("https://mcp.example/mcp", {
+			fetch,
+			authorizationServerMetadataUrl: new URL(metadataUrl),
+		});
+		expect(info.authorizationServerMetadata?.token_endpoint).toBe("http://127.0.0.1:9/token");
 	});
 });

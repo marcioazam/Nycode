@@ -416,6 +416,8 @@ async function runFlow(
 		options.resourceMetadataUrl.href !== rawCached.resourceMetadataUrl
 			? undefined
 			: rawCached;
+	// Before any request: a cached state may predate the check, and its server URL is fetched below.
+	if (cached?.authorizationServerUrl) assertAnnouncedServerInfo(options.serverUrl, cached);
 	const discovered = cached?.authorizationServerUrl
 		? {
 				authorizationServerUrl: cached.authorizationServerUrl,
@@ -436,7 +438,7 @@ async function runFlow(
 				signal: options.signal,
 			});
 	if (!metadataUrl) {
-		// A cached state is checked too: it may predate the check. A configured metadata URL is trusted as configured.
+		// A configured metadata URL is checked inside discoverOAuthServerInfo, against its own class.
 		assertAnnouncedServerInfo(options.serverUrl, discovered);
 		await provider.saveDiscoveryState?.({
 			...discovered,
