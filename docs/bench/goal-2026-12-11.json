@@ -1158,7 +1158,7 @@
       "tools_sha256": {
         "wait-quiet.sh": "5a16bba3835b04c08c3e5c6e8afc73d538c07f31a29864f957c5415af92a5749",
         "wait-quiet-selftest.sh": "85611713df9a72adb59b1244e05657ad4c002d671b896ccb0c7672abbedda882",
-        "sar-memory.py": "d42a5ca35aa43c2bc80e20a8eb41b5bedf02e89ce4b9bbafa523d302b92ff204"
+        "sar-memory.py": "b30ffa884cecde38483df27a8e3a3e8a2937ecb8cd2d9975e4a5905f508f4c0f"
       },
       "stuck_start": "only my own work stops; no closing of the owner's processes or sessions, no swapoff/swapon, cache or system settings; wait-quiet.sh waits up to 24 h and exits 3; the round waits; no loosening without a new pre-data amendment",
       "attempts": "an attempt is a final round launched from scratch; a --resume continuation after a stop (account limit, infrastructure) belongs to the same attempt, and comparability is judged on the whole round (mean load at execution starts and, for the TB, the median available memory inside all its trials); every attempt, comparable or not, is reported with its load and memory; the first comparable attempt counts; later comparable attempts are reported and do not replace it"
