@@ -443,12 +443,17 @@ describe("background on timeout in a session", () => {
 				vi.stubEnv(name, undefined);
 		});
 
-		const nested = async (ctx: unknown) => {
+		const nested = async (ctx: unknown, params: { timeout?: number } = { timeout: 300 }) => {
 			const seen: { command?: string; timeout?: number | undefined; adopts?: boolean } = {};
 			const tool = createBashToolDefinition(tmpdir(), { backgroundOnTimeout: true, operations: recordingOps(seen) });
-			await tool.execute("m1/1", { command: "make", timeout: 300 }, undefined, undefined, ctx as never);
+			await tool.execute("m1/1", { command: "make", ...params }, undefined, undefined, ctx as never);
 			return seen;
 		};
+
+		it("a nested call gets main's 600 s default and 1800 s cap, command untouched", async () => {
+			expect(await nested(sessionCtx(false), {})).toEqual({ command: "make", timeout: 600, adopts: false });
+			expect((await nested(sessionCtx(false), { timeout: 5000 })).timeout).toBe(1800);
+		});
 
 		it("wraps an eligible command, except a pid-poll loop or a nested call", async () => {
 			const wrapped = await handed({ command: "make", timeout: 300 }, sessionCtx(false));

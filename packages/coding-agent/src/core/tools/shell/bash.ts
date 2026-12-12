@@ -499,22 +499,20 @@ export function createShellToolDefinition(
 				return { content: [{ type: "text", text: output }], details: undefined, structuredContent };
 			}
 			// A top-level headless call has no run registry: it gets the 120/600 s policy and the shell trap (H9, ADR-0053).
-			const headless = headlessBashPolicy({ hasUI: ctx?.hasUI, shellKind, backgroundOnTimeout, userTimeoutSet });
+			// A nested call (id `<calling id>/<n>`, see ExtensionToolContext.executeTool) returns to a script: K8 policy.
+			const nested = toolCallId.includes("/");
+			const hasUI = nested ? undefined : ctx?.hasUI;
+			const headless = headlessBashPolicy({ hasUI, shellKind, backgroundOnTimeout, userTimeoutSet });
 			const env = headless?.env ?? process.env;
 			const decidedSeconds = decideTimeout(requestedTimeout, env, defaultTimeoutSeconds);
 			const eligibleForBg = backgroundOnTimeout && keepsRunningOnTimeout(requestedCommand, decidedSeconds);
-			// A nested call (id `<calling id>/<n>`, see ExtensionToolContext.executeTool) returns to a script, which would
-			// read the adoption's exit code 0 as a finished command.
+			// Not for a nested call: a script would read the adoption's exit code 0 as a finished command.
 			const adoptHook =
-				eligibleForBg && backgroundAllowed(ctx?.hasUI) && !toolCallId.includes("/")
-					? getBackgroundShellAdopt()
-					: undefined;
+				eligibleForBg && backgroundAllowed(ctx?.hasUI) && !nested ? getBackgroundShellAdopt() : undefined;
 			// A session backgrounds only by adoption, a top-level headless one (no registry) by the trap: with the run
 			// extension off the trap would hide the live output of every call. Direct callers without a context keep it.
 			const useShellTrapFallback =
-				eligibleForBg &&
-				shellKind === "bash" &&
-				(ctx === undefined || (!toolCallId.includes("/") && headless?.wraps(requestedCommand) === true));
+				eligibleForBg && shellKind === "bash" && (ctx === undefined || headless?.wraps(requestedCommand) === true);
 			// nycode: K8 default 600 s / cap 1800 s timeout policy applied to both bash and powershell
 			const { command, timeout } = applyBashTimeout(
 				requestedCommand,

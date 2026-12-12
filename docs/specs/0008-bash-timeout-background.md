@@ -2,8 +2,8 @@
 
 Estado: ligado por padrão desde a ADR-0044 (`tools.bash.backgroundOnTimeout`, env `NYCODE_BASH_TIMEOUT_BG`), com piso
 de 120 s. Numa sessão com UI o comando vai para o registro de runs. O trap descrito abaixo ficou só para quem chama o
-bash sem contexto. `-p` e subagentes param no timeout. A medição contra o T1 não se aplica a esse caminho (ver a
-última seção).
+bash sem contexto. `-p` e subagentes param no timeout (na sessão `-p` de topo, ver a ADR-0053 e a spec 0002, item
+10). A medição contra o T1 não se aplica a esse caminho (ver a última seção).
 
 ## Problema medido
 
@@ -57,8 +57,9 @@ critério falhar, a opção continua desligada.
 - Se a adoção falhar (registro no limite de 8 runs vivos), o comando para como um timeout comum e a mensagem diz o
   motivo, sem dica de tentar em segundo plano: a mesma causa recusaria a nova tentativa. Antes o erro escapava do
   timer.
-- A predição acima media o trap no Terminal-Bench (`-p`), mas em `-p` nada muda. A predição da ADR-0044 é medida pelo
-  censo das sessões gravadas: o script está em `docs/audits/cursor-agent-architecture-2026-12-09/README.md`.
+- A predição acima media o trap no Terminal-Bench (`-p`), mas em `-p` nada muda (na sessão `-p` de topo, ver a
+  ADR-0053 e a spec 0002, item 10). A predição da ADR-0044 é medida pelo censo das sessões gravadas: o script está em
+  `docs/audits/cursor-agent-architecture-2026-12-09/README.md`.
 
 ## Testes
 

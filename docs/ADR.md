@@ -1035,6 +1035,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   modelo vê o texto antigo do timeout. A dica genérica de timeout ("capped at 1800 s") continua aparecendo nos
   comandos headless que o desvio não envolve (`sleep` inicial, laço que espera um pid), embora o teto ali seja 600 s.
   Testes:
-  `packages/coding-agent/test/core/tools/shell/bash-timeout.test.ts` e
-  `packages/coding-agent/test/extensions/headless-lean/index.test.ts`. Spec: `specs/0002-headless-lean.md`, item 10.
+  `packages/coding-agent/test/core/tools/shell/bash-timeout.test.ts` (inclui a chamada aninhada),
+  `packages/coding-agent/test/extensions/headless-lean/index-items-8-9.test.ts` e
+  `packages/coding-agent/test/suite/tools/headless-bash-background.test.ts`. Spec: `specs/0002-headless-lean.md`, item 10.
   Rollback: `NYCODE_BASH_TIMEOUT_BG=0` ou `tools.bash.backgroundOnTimeout: false`, ou reverter o PR.
