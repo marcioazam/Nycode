@@ -48,6 +48,7 @@ import {
 	waitForBackground,
 } from "./bg-wait.ts";
 import { noDefaultTimeoutActive, rewriteTimeoutDescription } from "./no-default-timeout.ts";
+import { readParityActive, rewriteReadSurface } from "./read-parity.ts";
 
 type Block = { type?: string; text?: string; cache_control?: unknown };
 type Debug = (message: string) => void;
@@ -283,6 +284,7 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		}
 		if (!ctx.hasUI) changed = dropBackgroundParam(event.payload) ?? changed;
 		if (noDefaultTimeoutActive(ctx.hasUI)) changed = rewriteTimeoutDescription(event.payload) ?? changed;
+		if (readParityActive(ctx.hasUI)) changed = rewriteReadSurface(event.payload) ?? changed;
 		return splitCwd(event.payload) ?? changed;
 	});
 	const background: BackgroundEntry[] = [];

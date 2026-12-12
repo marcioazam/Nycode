@@ -228,3 +228,13 @@ effort = "settings.json"
 profile = "arm nycode with NYCODE_HEADLESS_BASH_NO_DEFAULT_TIMEOUT=1 (control: nycode)"
 stage_prefix = "bench-nycode"
 env = { NYCODE_HEADLESS_BASH_NO_DEFAULT_TIMEOUT = "1" }
+
+# goal 2026-12-11 round 3, experiment branch only
+[nycode-h23]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with NYCODE_HEADLESS_READ_PARITY=1 (control: nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_HEADLESS_READ_PARITY = "1" }
