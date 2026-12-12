@@ -119,7 +119,9 @@ Sempre falha para "rodar": o que não se prova igual roda de novo.
   `bench/stats.py`, `bench/select`). Só PASS e FAIL ficam guardados; o `select` reposta o veredito com exit
   20 + código e nada roda.
 - Fluxo no `bench-pr.sh`: `python3 -m bench.cli select` → `bench run --resume` → `gate` → `python3 -m bench.cli
-  cache-store`. Seleção que falha vira `error` sem gasto.
+  cache-store`. Seleção que falha vira `error` sem gasto. O `--resume` refaz só as linhas de infraestrutura; falhas
+  pagas (timeout do agente, recusa, estouro de orçamento) ficam como resultado, e a recusa continua tirando a tarefa do
+  pareamento.
 - Gravar a base com chaves: `python3 -m bench.cli select --fresh --tier baseline --model <modelo> --base
   docs/bench/baseline-main --out <dir>` e depois `bench run --tier baseline ... --out <dir> --resume`; o
   `selection.json` da nova base serve de `keys.json`. Base sem chaves (a de 2026-11-30) só reaproveita o cache.
