@@ -496,6 +496,40 @@
             "responses_per_run": 7.3
           },
           "note": "control - Pi = 2.40: 56% output, 27% cache read, 18% cache write; the +1,264-token prefix is ~0.65"
+        },
+        "load_start_mean": {
+          "nycode": 45.4,
+          "nycode-verify": 46.0,
+          "pi_reference": 16.0,
+          "note": "load-effect.py --start; above the final-round limit (1.25x the Pi reference, 20.0), so the vs-Pi comparison of round 2 carries a load bias; within the round the arms are interleaved (discordant pairs show no load effect: 3/4 nycode, 2/11 nycode-verify)"
+        },
+        "paired_effort_vs_pi": {
+          "nycode-verify": {
+            "both_solved_tasks": 55,
+            "usd": [
+              7.25,
+              7.55
+            ],
+            "median_task_cost_ratio": 1.01,
+            "mixed_tasks": 25,
+            "usd_mixed": [
+              8.99,
+              5.25
+            ],
+            "responses_per_run_mixed": [
+              14.0,
+              9.9
+            ]
+          },
+          "nycode": {
+            "both_solved_tasks": 56,
+            "usd": [
+              8.77,
+              7.81
+            ],
+            "median_task_cost_ratio": 1.03
+          },
+          "tool": "goal11-tools/paired-effort.py"
         }
       }
     }
