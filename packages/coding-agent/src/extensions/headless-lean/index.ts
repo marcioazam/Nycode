@@ -36,10 +36,17 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAgentDir } from "../../config.ts";
-import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import type { AgentBeforeSettleEvent, ExtensionAPI } from "../../core/extensions/types.ts";
 import { readBuiltinInstruction } from "../../core/prompts/builtin-instructions.ts";
 import { SettingsManager } from "../../core/settings/settings-manager.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
+import {
+	type BackgroundEntry,
+	outcomeMessage,
+	parseBackgroundNotice,
+	realWaitDeps,
+	waitForBackground,
+} from "./bg-wait.ts";
 
 type Block = { type?: string; text?: string; cache_control?: unknown };
 type Debug = (message: string) => void;
@@ -238,6 +245,19 @@ export function rewriteResult(toolName: string, content: unknown): string | unde
 	return undefined;
 }
 
+/** H18 (experiment toggle): at most this many "wait for the background command" continuations per process. */
+const BG_WAIT_MAX_CONTINUATIONS = 3;
+
+/** H18 applies to the top-level headless run only; read at call time. */
+function bgWaitActive(hasUI: boolean): boolean {
+	return (
+		process.env.NYCODE_HEADLESS_BG_WAIT === "1" &&
+		process.env.NYCODE_SUBAGENT !== "1" &&
+		process.env.NYCODE_FORK_SNAPSHOT !== "1" &&
+		isTopLevelHeadless(hasUI, process.env.NYCODE_SUBAGENT_DEPTH)
+	);
+}
+
 export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	// chaves harness.headless.* (env > settings.json global > padrão); lidas no carregamento
 	const { lean, trim, tools, floor } = SettingsManager.create(process.cwd(), getAgentDir(), {
@@ -263,9 +283,32 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		if (!ctx.hasUI) changed = dropBackgroundParam(event.payload) ?? changed;
 		return splitCwd(event.payload) ?? changed;
 	});
-	nycode.on("tool_result", (event) => {
+	const background: BackgroundEntry[] = [];
+	let bgContinuations = 0;
+	nycode.on("tool_result", (event, ctx) => {
+		if (event.toolName === "bash" && bgWaitActive(ctx.hasUI)) {
+			const notice = parseBackgroundNotice(event.content.map((c) => (c.type === "text" ? c.text : "")).join("\n"));
+			if (notice) background.push({ ...notice, movedAt: Date.now(), reported: false });
+		}
 		const text = rewriteResult(event.toolName, event.content);
 		return text ? { content: [{ type: "text" as const, text }] } : undefined;
+	});
+	nycode.on("agent_before_settle", async (event: AgentBeforeSettleEvent, ctx) => {
+		if (!bgWaitActive(ctx.hasUI) || event.outcome !== "completed" || bgContinuations >= BG_WAIT_MAX_CONTINUATIONS) {
+			return undefined;
+		}
+		const pending = background.filter((e) => !e.reported);
+		if (pending.length === 0) return undefined;
+		const results = await waitForBackground(pending, realWaitDeps);
+		for (const e of pending) e.reported = true;
+		bgContinuations++;
+		return {
+			entries: [
+				...event.entries,
+				{ type: "custom_message", customType: "bg-wait", content: outcomeMessage(results), display: true },
+			],
+			continue: true,
+		};
 	});
 	nycode.on("before_agent_start", (event, ctx) => {
 		if (ctx.hasUI || process.env.NYCODE_FORK_SNAPSHOT === "1") return undefined;

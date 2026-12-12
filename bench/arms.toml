@@ -209,3 +209,12 @@ effort = "settings.json"
 profile = "arm nycode with NYCODE_HEADLESS_PONYTAIL_NO_ENDING=1 (control: nycode)"
 stage_prefix = "bench-nycode"
 env = { NYCODE_HEADLESS_PONYTAIL_NO_ENDING = "1" }
+
+[nycode-h18]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with NYCODE_HEADLESS_BG_WAIT=1 (control: nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_HEADLESS_BG_WAIT = "1" }
