@@ -470,10 +470,8 @@ def test_execute_resume_keeps_valid_runs_and_reruns_errors(tmp_path: Path) -> No
     assert json.loads((out / "meta.json").read_text())["cost_usd"] == pytest.approx(1.2)
 
 
-def test_execute_resume_keeps_paid_failures_and_reruns_only_infra(
-    tmp_path: Path,
-) -> None:
-    """Same rule as `sota run --resume`: only infra rows are redone, a paid failure stays a result."""
+def test_execute_resume_reruns_only_infra(tmp_path: Path) -> None:
+    """Same rule as `sota run --resume`: only infra rows are redone (a paid `harbor exit` row is infra by its prefix, `runners.is_infra`), a paid failure stays a result."""
     steps = two_suite_cfg(tmp_path, 5)
     out = tmp_path / "o"
     out.mkdir()
@@ -484,12 +482,10 @@ def test_execute_resume_keeps_paid_failures_and_reruns_only_infra(
         rn.make_run("s4", "a3", 0, False, cost_usd=0.5, error="max_budget_usd"),
     ]  # fmt: skip
     infra = rn.make_run("s5", "z", 0, False)
-    # a paid `harbor exit` row is infra by its prefix (runners.is_infra), so it is redone too
     harbor = rn.make_run("s4", "a4", 0, False, cost_usd=0.1, error="harbor exit 2")
     assert infra["error"] == rn.INFRA_ERR and all(rn.is_infra(r) is False for r in kept)
-    (out / "runs.jsonl").write_text(
-        "".join(json.dumps(r) + "\n" for r in (*kept, harbor, infra))
-    )
+    rows = (*kept, harbor, infra)
+    (out / "runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     arms = make_arms(tmp_path, CC_ARM)
     code = rb.execute("fake", "full", "m", 9.0, steps, arms, out, resume=True)
     runs = read_runs(out)
@@ -499,8 +495,7 @@ def test_execute_resume_keeps_paid_failures_and_reruns_only_infra(
     redone = {(r["suite"], r["task_id"]): r for r in runs[4:]}
     assert set(redone) == {("s5", "z"), ("s4", "a4")}
     for r in redone.values():
-        assert (r["error"], r["passed"]) == (None, True)
-        assert r["cost_usd"] == pytest.approx(0.4)
+        assert (r["error"], r["passed"], r["cost_usd"]) == (None, True, pytest.approx(0.4))  # fmt: skip
     assert json.loads((out / "meta.json").read_text())["cost_usd"] == pytest.approx(2.2)
 
 
