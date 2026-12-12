@@ -1190,22 +1190,25 @@
         "refusal-probe-run.sh": "6fd014a0d70e1714e7e512b673afff5eeb628f87f459eeb85590d15858d525e2",
         "refusal-probe-donor-pi.json": "b5af84a64fa160f464734d50a660bbe7d88f77f0a3f924ed0daf93e2768c2f34"
       },
-      "counted_outcomes": "refusal; proceed = tool or text block, thinking over 40,000 characters without a block, or a stop without refusal; HTTP errors (4xx/5xx), proxy errors and missing records do not count and 3 in a row stop the probe; a variant below 40 enters the test with the outcomes it has, counts reported",
+      "counted_outcomes": "refusal; proceed = tool or text block, thinking over 40,000 characters without a block, or a stop without refusal; HTTP errors (4xx/5xx), proxy errors and missing records do not count and 3 in a row stop the probe; a variant below 40 enters the test with the outcomes it has, counts reported; a stream error event that is not a refusal ('error') is a failure for the 3-in-a-row stop; a stream that ends without an outcome ('eof') neither counts nor stops but uses the attempt",
       "command": "cd ~/.local/state/bench && flock lock env N=40 MAX=60 DONOR=goal11-tools/refusal-probe-donor-pi.json bash goal11-tools/refusal-probe-run.sh <out>",
       "risk": "up to ~100 requests the classifier may flag as cyber on the bench account; no record of an account effect found, not verified",
       "power_note": "41% pools both feal tasks and several arms; the stored Nycode rate on feal-differential (the probed task) is 9/16 (56%), so the power claim is conservative"
     },
     "final_refusal_amendment_2026_12_12": {
-      "registered": "before any final-round data (time = commit); the review's corrections (tool rebuilt as a wrapper of the pinned verdict-a.py: six internal suites and all its guards; scope; cap) in a second pre-data commit",
+      "registered": "before any final-round data (time = commit); the review's corrections (tool rebuilt as a wrapper of the pinned verdict-a.py: six internal suites and all its guards; scope; cap) in a second pre-data commit; the second review's fix (options parsed without abbreviations before delegating; --json=... form checked; the output JSON carries the reading) in a third pre-data commit",
       "finding": "bench/runners.py marks error='refusal' when Harbor's exception names the safeguards; Nycode -p exits non-zero on a final refusal (excluded by bench.stats.excluded_run and counted as infra by verdict-a.py), Pi 1.8.0 exits 0 (the same event is a plain failure: stored Pi reference 0 of 6 on crack-7z-hash, vulnerable-secret, break-filter-js-from-html, passed false, no error); the goal's preregistration counts a refusal as a failure",
       "effect": "the readings differ only with refusal rows, in either direction (dropping the task hides a loss or a partial win); example outside any decision: round 2 nycode-parity-bashbg k2 vs Pi: dacc -6.3 pp (bench) vs -5.6 pp (symmetric), US$/solved ratio 1.245 vs 1.406",
       "rule": "final rounds of criterion (a) (TB, internal aggregate and each suite): when a final round or a reference has error='refusal' rows, the symmetric reading decides (every such row, both sides, counts as a failure, cost kept); verdict-a.py's reading is reported beside it; applied by hand, verdict-a.py unchanged",
       "unchanged": "real infra exclusions and the 5% cap, references, thresholds, other final-round conditions",
       "tool_sha256": {
-        "refusal-symmetric.py": "9143a967d48c4332cd19001043d3403d6f00506ef2ef5a20129dcf5705ff2123",
-        "superseded": "cd28141a079cec02a4dd9558c1f4e7b331f07e53cfa01f2f05c47fee6b4f0df3"
+        "refusal-symmetric.py": "fecc6afa653e1d1e225f788283c555553d59bd68e8e7cc3efec902e961b87747",
+        "superseded": [
+          "cd28141a079cec02a4dd9558c1f4e7b331f07e53cfa01f2f05c47fee6b4f0df3",
+          "9143a967d48c4332cd19001043d3403d6f00506ef2ef5a20129dcf5705ff2123"
+        ]
       },
-      "tool": "refusal-symmetric.py loads verdict-a.py (sha256 4bf7d347...) by path and routes every runs.jsonl read through the symmetric transform; everything else (stats and reference pins, final SHA, validity, completeness, six suites + aggregate, decision mapping P >= 0.80 with IC90 and per-suite NI, append-only log marked reading=symmetric-refusal) is verdict-a.py's; same arguments; refuses an --json path without 'symmetric'",
+      "tool": "refusal-symmetric.py loads verdict-a.py (sha256 4bf7d347...) by path and routes every runs.jsonl read through the symmetric transform; everything else (stats and reference pins, final SHA, validity, completeness, six suites + aggregate, decision mapping P >= 0.80 with IC90 and per-suite NI, append-only log marked reading=symmetric-refusal) is verdict-a.py's; same arguments; refuses an --json path without 'symmetric'; options are parsed without abbreviations (an abbreviated or unknown option is refused) and --json is checked in both forms; the output JSON carries reading=symmetric-refusal and the rows turned",
       "scope": "criterion (a) only; criterion (b) dimensions that drop infra-error tasks (1-6 and 10) keep their reading with the report-only sensitivity; in the symmetric reading refusal tasks no longer count toward the 5% infra cap"
     }
   }
