@@ -1,0 +1,79 @@
+[
+  {
+    "arm": "pi-vanilla",
+    "scenario": "rate-limit",
+    "status": "ok",
+    "rc": 0,
+    "requests": 3,
+    "seconds": 3.2,
+    "note": "FAULTS-DONE-7731",
+    "success": true,
+    "masked": false
+  },
+  {
+    "arm": "pi-vanilla",
+    "scenario": "overloaded",
+    "status": "ok",
+    "rc": 0,
+    "requests": 3,
+    "seconds": 3.3,
+    "note": "FAULTS-DONE-7731",
+    "success": true,
+    "masked": false
+  },
+  {
+    "arm": "pi-vanilla",
+    "scenario": "mid-stream-cut",
+    "status": "ok",
+    "rc": 0,
+    "requests": 3,
+    "seconds": 3.4,
+    "note": "FAULTS-DONE-7731",
+    "success": true,
+    "masked": false
+  },
+  {
+    "arm": "pi-vanilla",
+    "scenario": "slow-first-byte",
+    "status": "ok",
+    "rc": 0,
+    "requests": 2,
+    "seconds": 9.3,
+    "note": "FAULTS-DONE-7731",
+    "success": true,
+    "masked": false
+  },
+  {
+    "arm": "pi-vanilla",
+    "scenario": "malformed-sse",
+    "status": "failed",
+    "rc": 1,
+    "requests": 1,
+    "seconds": 1.2,
+    "note": "ON input; data={\"type\": \"content_block_delta\", \"index\": 0, \"delta\": ; raw=event: content_block_delta\\ndata: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\":",
+    "success": false,
+    "masked": false
+  },
+  {
+    "arm": "pi-vanilla",
+    "scenario": "bad-tool-json",
+    "status": "ok",
+    "rc": 0,
+    "requests": 2,
+    "seconds": 1.1,
+    "note": "FAULTS-DONE-7731",
+    "success": true,
+    "masked": false
+  },
+  {
+    "arm": "pi-vanilla",
+    "scenario": "unknown-tool",
+    "status": "ok",
+    "rc": 0,
+    "requests": 2,
+    "seconds": 1.2,
+    "note": "FAULTS-DONE-7731",
+    "success": true,
+    "masked": false
+  }
+]
