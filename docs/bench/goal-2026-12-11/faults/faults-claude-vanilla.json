@@ -1,0 +1,79 @@
+[
+  {
+    "arm": "claude-vanilla",
+    "scenario": "rate-limit",
+    "status": "ok",
+    "rc": 0,
+    "requests": 3,
+    "seconds": 4.9,
+    "note": "FAULTS-DONE-7731",
+    "success": true,
+    "masked": false
+  },
+  {
+    "arm": "claude-vanilla",
+    "scenario": "overloaded",
+    "status": "ok",
+    "rc": 0,
+    "requests": 3,
+    "seconds": 3.6,
+    "note": "FAULTS-DONE-7731",
+    "success": true,
+    "masked": false
+  },
+  {
+    "arm": "claude-vanilla",
+    "scenario": "mid-stream-cut",
+    "status": "ok",
+    "rc": 0,
+    "requests": 3,
+    "seconds": 4.2,
+    "note": "FAULTS-DONE-7731",
+    "success": true,
+    "masked": false
+  },
+  {
+    "arm": "claude-vanilla",
+    "scenario": "slow-first-byte",
+    "status": "ok",
+    "rc": 0,
+    "requests": 2,
+    "seconds": 11.2,
+    "note": "FAULTS-DONE-7731",
+    "success": true,
+    "masked": false
+  },
+  {
+    "arm": "claude-vanilla",
+    "scenario": "malformed-sse",
+    "status": "failed",
+    "rc": 1,
+    "requests": 2,
+    "seconds": 3.3,
+    "note": "\"content_block_delta\", \"index\": 0, \"delta\":  From chunk: [ \"event: content_block_delta\", \"data: {\\\"type\\\": \\\"content_block_delta\\\", \\\"index\\\": 0, \\\"delta\\\": \" ]",
+    "success": false,
+    "masked": false
+  },
+  {
+    "arm": "claude-vanilla",
+    "scenario": "bad-tool-json",
+    "status": "ok",
+    "rc": 0,
+    "requests": 2,
+    "seconds": 3.3,
+    "note": "FAULTS-DONE-7731",
+    "success": true,
+    "masked": false
+  },
+  {
+    "arm": "claude-vanilla",
+    "scenario": "unknown-tool",
+    "status": "ok",
+    "rc": 0,
+    "requests": 2,
+    "seconds": 3.6,
+    "note": "FAULTS-DONE-7731",
+    "success": true,
+    "masked": false
+  }
+]

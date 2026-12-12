@@ -12,14 +12,41 @@
     {
       "id": "H6",
       "title": "headless ponytail section makes runs skip verification on TB 2.1",
-      "status": "preregistered",
+      "status": "rejected for futility at k=2 (decision G6, commit fb558a861 of 2026-12-11 12:17); preregistered k=4 extension not run",
       "round": "goal11-tb21-ab-20261211",
       "arms": [
         "nycode",
         "nycode-ponytail-off"
       ],
       "decision_rule": "adopt if P(dacc>0)>=0.90 and P(cost_per_solved_ratio<1)>=0.90 and wall_p50<=1.25x; reject if P(dacc>0)<0.50 or ratio>1.10; else one extension to k=4, then reject if still inconclusive",
-      "budget_usd_cap": 130
+      "budget_usd_cap": 130,
+      "result": {
+        "dacc_pp": 1.9,
+        "dacc_ci90": [
+          -3.2,
+          5.7
+        ],
+        "p_dacc_gt0": 0.71,
+        "usd_per_solved_ratio": 1.087,
+        "ratio_ci90": [
+          0.872,
+          1.365
+        ],
+        "p_ratio_lt1": 0.266,
+        "usd_per_task_ratio": 1.119,
+        "usd_per_task_ci90": [
+          1.003,
+          1.211
+        ],
+        "p_usd_per_task_lt1": 0.03,
+        "wall_p50_ratio": 0.957,
+        "wall_p90_ratio": 1.749,
+        "rule_verdict": "inconclusive -> extend to k=4",
+        "reading_notes": [
+          "preregistered reading (code classifier): agent timeouts count as failures even when stored passed is true (5 ponytail-off rows: path-tracing r0, schemelike-metacircular-eval r0 and r1, regex-chess r0, rstan-to-pystan r1); stored passed alone gives ponytail-off 84.0% (per-task mean over the 160 paired runs, the base of the table's 80.9%; 135/162 = 83.3% counting the 2 infra rows as failures) and, by paired_comparison, H6 delta +5.1 pp, BCa CI90 [0.0, +8.9], P 0.97, US$/solved ratio 1.047 (P(<1) 0.36); non-adoption of H6 holds under both readings (P(ratio<1) below 0.90 in both); the G6 futility arithmetic (~96%, 81.6%) was not redone for the stored reading",
+          "torch-tensor-parallelism rep 1 of nycode: VerifierTimeoutError (900 s) with spend, counted as a failure by the code classifier although the preregistration lists verifier timeouts as infrastructure (excluded from pairing); without that task (78 tasks) delta ~+1.3 pp (P ~0.63), same outcome; nycode pass@1 would be ~0.6 pp higher under the preregistered rule (0.796 vs 0.790); the deltas against the references were not recomputed"
+        ]
+      }
     },
     {
       "id": "H7",
@@ -56,12 +83,12 @@
     },
     {
       "id": "H8",
-      "status": "implemented, local commit ef65a1f71 on feat/headless-drop-skill-2026-12-11 (ADR-0052); PR after round 2 with bench-pr",
-      "text": "drop the skill tool from top-level -p (0 calls in 404 stored sessions, ~380 tokens per request)"
+      "status": "branch feat/headless-drop-skill-2026-12-11 head 9ec707a65 (review fixes, main merged, evidence count corrected, ADR wording passes residuo); next: gate, first-request measure, publish, bench-pr round",
+      "text": "drop the skill tool from top-level -p (0 calls in the 202 stored internal-suite runs that offered it; the TB container never offers it; ~380 tokens per request where it exists)"
     },
     {
       "id": "H11",
-      "status": "preregistered 2026-12-11 ~03:55 (docs 236b6dc1b), toggle in implementation",
+      "status": "round 2 arm nycode-parity-bashbg (build cb98c86e5, with H9 and ponytail off); to reach the product it also needs P(delta accuracy > 0) >= 0.80 against nycode-bashbg, and comes after the H9 PR (mapping preregistered 2026-12-11 16:02, commit 00087b836)",
       "text": "prompt parity with Pi in top-level -p: no ponytail, no Nycode-only rules, no headless contract, no <headless>, no <mcp_servers>; arm nycode-parity-bashbg (with H9)"
     },
     {
@@ -81,12 +108,70 @@
       "status": "contingency, applies only if the preregistered idle measure fails TUI ready vs Pi",
       "text": "start the status line command before the other session_start handlers, keep the bounded wait before the editor is installed",
       "evidence": "status-line session_start ~91 ms; status line off -34 ms TUI ready (CI90 -149..-18, P 1.000)"
+    },
+    {
+      "id": "H15",
+      "status": "candidate, not preregistered; waits for round 2",
+      "text": "ponytail compact as the headless default (~2,100 fewer prefix characters)",
+      "evidence": "no source measures a short vs long system prompt on coding benchmarks beyond HarnessTax (docs/research/2026-12-11-perdas-tb-autonomia-tempo.md, Q3)",
+      "certainty": "low (cost cut, not an accuracy gain)",
+      "enters_if": "H11 is rejected or does not reach the product"
+    },
+    {
+      "id": "H16",
+      "status": "candidate, not preregistered; waits for round 2",
+      "text": "web_fetch out of the top-level headless session",
+      "evidence": "model-written summary lost the data in mteb-leaderboard (6 of 7 calls); ~170 tokens per request; no measured effect of dropping one tool from a set of five (docs/research/2026-12-11-prefixo-partida-headless.md; docs/research/2026-12-11-perdas-tb-autonomia-tempo.md, Q3)",
+      "certainty": "medium on the mechanism, low on the effect",
+      "enters_if": "after H11 reaches the product (the rest of the prefix above Pi's is web_fetch)"
+    },
+    {
+      "id": "H17",
+      "status": "candidate, not preregistered; waits for round 2",
+      "text": "one autonomy sentence in <headless>: check instead of handing verification to the user, install what the check needs",
+      "evidence": "8 declared give-ups vs 0 for Pi in round 1; OpenAI's GPT-5 Terminal-Bench prompt has a <verification> block without an ablation; no source measured such an instruction (docs/research/2026-12-11-perdas-tb-autonomia-tempo.md, Q1)",
+      "certainty": "low",
+      "enters_if": "H7 and H11 do not reduce the give-ups; A/B with a same-length neutral placebo arm"
+    },
+    {
+      "id": "H18",
+      "status": "candidate, not preregistered; waits for round 2",
+      "text": "in top-level -p, wait at turn end for the commands H9 moved to the background and give the model one more turn with the outcome, as claude -p does",
+      "evidence": "Claude Code headless docs describe this wait; the H9 arm exits at once with the command alive (goal11-tools/h9-exit-probe.sh, docs/research/2026-12-11-timeout-bash-headless.md); no measured effect",
+      "certainty": "low to medium",
+      "enters_if": "H9 is adopted; own A/B against H9 as measured"
+    },
+    {
+      "id": "H20",
+      "status": "candidate, not preregistered; waits for round 2",
+      "text": "in headless, the ponytail without its final sentence 'End your reply with one or two lines: what you skipped or did not check, and any risk the user must know'",
+      "evidence": "round 1: the 8 declared give-ups are failures on tasks Pi solves (Nycode 5/16, Pi 13/16, CC 8/16 on those 8 tasks; ~4.9 pp of the 5.6 pp gap), with endings in that sentence's shape; ponytail-off had 4 give-ups vs 7; H6 showed dropping the whole ponytail costs +12% per task (docs/research/2026-12-11-perdas-tb-autonomia-tempo.md)",
+      "certainty": "medium",
+      "enters_if": "H11 does not reach the product; A/B against the control with the round 2 rule"
+    },
+    {
+      "id": "H22",
+      "status": "preregistered conditional round 3 arm (runs only if H9 does not reach the product)",
+      "text": "no default bash timeout in the top-level headless run (a bash call without a model-given timeout is never killed nor moved to the background); the timeout parameter says 'Timeout in seconds (optional, no default timeout)', the reference agent's text; model-given timeouts unchanged",
+      "evidence": "Pi 1.8.0 bash has no default timeout (docs/research/2026-12-11-timeout-bash-headless.md); round 1: 8 Nycode runs had a command killed by the deadline vs 1 for Pi, all CPU-heavy; 8 Nycode runs with a timeout (7 agent, 1 verifier) vs 4 for Pi",
+      "certainty": "low to medium (mechanism measured, effect unknown; a never-ending foreground command holds the run until the Harbor agent timeout, as in Pi)",
+      "enters_if": "H9 does not reach the product (both change the same deadline); in case A or B of round 3",
+      "toggle": "nycode-h22, NYCODE_HEADLESS_BASH_NO_DEFAULT_TIMEOUT=1, branch exp/goal11-r3-toggles 05b8db020 (module moved to extensions/_shared/shell in 80ac16d78, no behavior change)"
+    },
+    {
+      "id": "H23",
+      "status": "preregistered conditional round 3 arm (case A: H11 reaches the product)",
+      "text": "in the top-level headless request only, the read tool loses the pages and allow_large parameters (properties and required) and its description drops their text, matching the reference agent's read; the tool itself is unchanged",
+      "evidence": "criterion (c) first request, strict rule (G10, secondary measures): the H11 arm (with H9) median 2,709 tokens over the runs it had at the ~16:00 mechanism control (n not recorded, tasks different from Pi's 162) vs Pi 2,613 (a build property, not an outcome; an estimate, the per-task comparison of the final round decides); H11 product + H16 ~2,620, ~7 tokens above Pi's with no margin within the estimate's error; Nycode read is 506 characters larger than Pi's",
+      "certainty": "high on the prefix mechanism (deterministic), unknown on accuracy (PDF and >10 MiB reads lose their dedicated parameters)",
+      "enters_if": "case A of round 3 (H11 in product), with H16",
+      "toggle": "nycode-h23, NYCODE_HEADLESS_READ_PARITY=1, branch exp/goal11-r3-toggles bcbcddf96"
     }
   ],
   "rounds": [
     {
       "id": "goal11-tb21-ab-20261211",
-      "status": "running",
+      "status": "done 2026-12-11 12:08:58; audit SCORE_INTEGRITY PASS (error-free runs: nycode 154/162, ptoff 148/162; agent timeouts count as failures)",
       "arms": [
         "nycode",
         "nycode-ponytail-off"
@@ -94,14 +179,81 @@
       "k": 2,
       "runs": 324,
       "budget_usd": 130,
+      "records": "docs/bench/goal-2026-12-11/tb21-r1/ (versioned); only in local state: goal11-tools/h6.py, r1-results/metrics-tb.md and metrics_k.py, r1-results/gap-nycode.txt, admit-final.py, load-effect.py, sarload.sh, toolerr.py, final-outcomes.py, timeouts-late.py, startup probes, journal and tmp-guard log",
       "incidents": [
         "host suspend 2026-12-11 04:22:08-08:56:15 (16447 s): 3 runs have wall_s inflated by the suspend (timeouts fired on awake time); ponytail-off compile-compcert rep 1 ended with an expired OAuth token (401)",
-        "tmp-guard deleted Harbor's compose files (TMPDIR=/tmp) of 5 running trials: compose down failed, orphan containers removed by hand at 09:12; verifier ran in all 5"
-      ]
+        "tmp-guard deleted Harbor's compose files (TMPDIR=/tmp) of 5 running trials: compose down failed, orphan containers removed by hand at 09:12; verifier ran in all 5",
+        "the preregistered redo of infra rows with --resume did not happen for ponytail-off kv-store-grpc rep 0 (NetworkConnectionError, exit 127, no cost; bench --resume would have redone it) and compile-compcert rep 1 (NonZeroAgentExitCodeError, 401 from the local trial log, US$ 0.074 spent so bench --resume would not redo it): the round log shows a single script run, 23:55:48 to 12:08:58, and none after; the reason is not in the log; both rows left the pairing (infra_excluded_runs 2)",
+        "torch-tensor-parallelism rep 1 of nycode ended with VerifierTimeoutError and was counted as a failure by the code classifier, against the preregistered exclusion of verifier timeouts"
+      ],
+      "spent_usd": 32.87,
+      "results": {
+        "nycode": {
+          "pass1": 0.79,
+          "ci90_bench": [
+            0.746,
+            0.834
+          ],
+          "usd_per_task": 0.096,
+          "usd_per_solved": 0.1214
+        },
+        "nycode-ponytail-off": {
+          "pass1": 0.809,
+          "ci90_bench": [
+            0.777,
+            0.84
+          ],
+          "usd_per_task": 0.1072,
+          "usd_per_solved": 0.1326
+        },
+        "pi-vanilla (stored 2026-12-08)": {
+          "pass1": 0.846,
+          "usd_per_task": 0.0792,
+          "usd_per_solved": 0.0937
+        },
+        "cc-vanilla (stored 2026-12-08)": {
+          "pass1": 0.84,
+          "usd_per_task": 0.1521,
+          "usd_per_solved": 0.1811
+        },
+        "criterion_a_tb21_main_85dcb369b": {
+          "vs_cc": {
+            "dacc_pp": -4.9,
+            "ci90": [
+              -9.9,
+              -0.6
+            ],
+            "p_ahead": 0.033,
+            "usd_per_solved_ratio": 0.67,
+            "ratio_ci90": [
+              0.55,
+              0.81
+            ],
+            "p_cheaper": 0.999
+          },
+          "vs_pi": {
+            "dacc_pp": -5.6,
+            "ci90": [
+              -11.7,
+              0.0
+            ],
+            "p_ahead": 0.063,
+            "usd_per_solved_ratio": 1.3,
+            "ratio_ci90": [
+              1.07,
+              1.58
+            ],
+            "p_cheaper": 0.01
+          },
+          "note": "paired report audit FAIL from the stored CC reference (97/160 runs without local artifacts, run on another PC, #538); the 63-run local-audit subset passes; CC comparison uses the recorded runs.jsonl"
+        },
+        "gap": "20 tasks below the best reference (11 tasks summed), 0 above; timeouts compile-compcert 2, make-doom-for-mips 2, feal 1, schemelike 1; error torch-tensor-parallelism 1 (verifier timeout, counted as a failure)",
+        "reports": "~/.local/state/bench/goal11-tools/r1-results/"
+      }
     },
     {
       "id": "goal11-tb21-h7-20261211",
-      "status": "queued (chain v3 r9bix7, TMPDIR on disk) after round 1 audit and the ready marker",
+      "status": "stopped 2026-12-11 13:10:53 (exit 5) by the bench account rate limit; 51/810 results kept; resuming with goal11-tools/r2-supervisor.sh (run r5n6l34) after the 13:49:59 reset",
       "arms": [
         "nycode",
         "nycode-verify",
@@ -112,18 +264,24 @@
       "k": 2,
       "runs": 810,
       "budget_usd": 1000,
-      "prereg": "docs/bench/goal-2026-12-11.md, 'Emenda antes de qualquer dado da rodada 2'"
+      "prereg": "docs/bench/goal-2026-12-11.md, 'Emenda antes de qualquer dado da rodada 2'",
+      "incidents": [
+        "13:03:40-13:10:04: 19 runs got 429 rate_limit_error (retry delay 2416-2779 s); infra_streak 5 and infra_error_rate 3-4/14 per arm stopped the round (not_verified); US$ 3.74 spent",
+        "preregistered infra rule applied: ApiRateLimitError rows (8 paid, US$ 0.61; 11 unpaid) moved to resume-removed.jsonl before each --resume (bench --resume keeps paid errored rows, which stats.excluded_run would drop from the pairing for good)",
+        "partial analysis of 13:12 (~5 tasks per arm) ran by itself and its output may have been shown in the session; kept in goal11-tools/r2-results-partial-20261211T1310; not used for any decision; r2-analysis.sh now refuses an incomplete round"
+      ]
     }
   ],
-  "spend_usd": 0.0,
+  "spend_usd": 36.61,
   "prs": [
     {
       "id": "A",
       "branch": "fix/soteiros-close-2026-12-11",
-      "head": "1645904d5",
+      "head": "6a824a151",
       "content": "soteiros closure of the 9 packages + review fixes (criterion c)",
       "classification": "functional (package source)",
-      "status": "local; static checks green; full gate, PR, bench-pr pending (bench-pr after the base re-record)"
+      "status": "PR #595 open, head 6a824a151 (main d815ffde8 merged; docs/MEMORY.md conflict resolved keeping both sides' entries): full local gate green (1,115 s) and remote CI green on all 13 checks; the earlier remote failures of c831dc2cf (mcp-conformance, test (other) on Node 22, CodeQL) are fixed. Waits for a real bench-pr round (functional) after round 2 and the base re-record; merge under G5.",
+      "number": 595
     },
     {
       "id": "B",
@@ -131,23 +289,26 @@
       "head": "4c074fdc6",
       "content": "F1 lazy OAuth/Bedrock in the binary, F2 launcher split, startup cuts (validators, antigravity-acp, LSP client, frontmatter fast path)",
       "classification": "functional (bench/run.py affects: package source)",
-      "status": "local; tsc, entry-graphs, focused tests, binary acceptance (TUI smoke both modes, /restart, PKCE login, -p) green; full gate, PR, bench-pr pending"
+      "status": "packaged into PR A+B (footprint merge 00387d722 on fix/soteiros-close-2026-12-11)"
     },
     {
       "id": "C",
       "branch": "feat/headless-drop-skill-2026-12-11",
-      "head": "ef65a1f71",
-      "content": "H8 (drop the skill tool in top-level -p, ADR-0052) + the round 2 winners (H7, H9, H11)",
+      "head": "86255de30",
+      "content": "H8 alone (drop the skill tool in top-level -p, ADR-0052); the round 2 winners go in their own PR",
       "classification": "functional",
-      "status": "waits for the round 2 decision"
+      "status": "PR #597 open, head 86255de30: full local gate green (791 s) and remote CI green on all 13 checks; first request on the internal stage 13,250 -> 11,751 characters (-11.3%). Waits for a real bench-pr round (functional) after round 2 and the base re-record; merge under G5.",
+      "number": 597
     },
     {
       "id": "D",
       "branch": "fix/bench-meters-2026-12-11",
-      "head": "feea9a2ab",
+      "head": "10ff772cf",
       "content": "bench meters base URL, per-repetition Harbor trial, Harbor TMPDIR on disk in the three Harbor paths",
       "classification": "non-functional (bench tooling)",
-      "status": "local; bench-reviewer findings fixed and re-reviewed; full gate and PR pending"
+      "status": "merged 2026-12-11 (squash, ea9a4613a): 14/14 remote checks, bench-pr success (non-functional), bench-reviewer no code blocker (text findings fixed in the PR body), test-gaming-check DOCE; it carried E's records up to d18c225f1 plus the CPU-time bound of the streaming-json cost test",
+      "pr": 594,
+      "merge_commit": "ea9a4613a"
     },
     {
       "id": "E",
@@ -155,7 +316,17 @@
       "head": "a5f62a967",
       "content": "goal record, research records",
       "classification": "non-functional (docs)",
-      "status": "local; gate and PR pending"
+      "status": "merged 2026-12-11 (squash 31c66e4ae) as PR #599: the goal records up to a45b5e0f7 and the versioned round 1 data (docs/bench/goal-2026-12-11/tb21-r1/); bench-reviewer findings fixed and approved; 14/14 remote checks incl. bench-pr non-functional. The records continue on docs/goal-2026-12-11-b.",
+      "number": 599
+    },
+    {
+      "id": "F",
+      "branch": "fix/test-robustness-2026-12-11",
+      "head": "0ae9b8b45",
+      "content": "five gate-found test fixes cherry-picked from A+B onto main (late-tool-result 15 s, fake-agent ordering, codemode admission waitFor 10 s, 2791 fake watcher, RPC handshake 30 s) + MEMORY entries",
+      "classification": "non-functional (tests and docs)",
+      "status": "merged 2026-12-11 20:35 (squash d815ffde8): 14/14 remote checks incl. bench-pr non-functional; three code reviews approve; ten test fixes with red/green.",
+      "number": 596
     }
   ],
   "measurements": [
@@ -232,6 +403,32 @@
         "cc336": 117.8,
         "p_prb_vs_pi": 1.0
       }
+    },
+    {
+      "id": "host-load-confound",
+      "status": "done",
+      "date": "2026-12-11",
+      "tool": "goal11-tools/sarload.sh, goal11-tools/load-effect.py --start (sysstat ldavg-1, 24 CPUs)",
+      "result": {
+        "sar_mean_load": {
+          "pi_ref_20261208": 10.7,
+          "nycode210_tb": 25.5,
+          "r1_main": 33.9
+        },
+        "start_load_mean": {
+          "pi_ref": 16.0,
+          "r1_nycode": 29.1,
+          "r1_ptoff": 28.9,
+          "nycode210": 20.0
+        },
+        "discordant_pairs_failed_under_more_load": {
+          "r1_nycode": "12/15 (p 0.035)",
+          "r1_ptoff": "4/6 (p 0.69)",
+          "pi_ref": "3/9 (p 0.51)",
+          "nycode210": "4/8"
+        }
+      },
+      "note": "r1 vs stored references is biased against Nycode by an unknown amount; no post hoc correction. Preregistered load-controlled final round: jobs 6 (TB) / 3 (internal), start only with 15-min load < 10 and none of my work running; comparable only if mean start load <= 1.25x the Pi reference (20.0 TB)."
     }
   ],
   "decisions": {
@@ -390,6 +587,39 @@
     },
     "queue_2026_12_11_0317": "round 2 (TB 2.1 factorial) runs right after round 1; then the bench-pr base re-record; the internal suites and round Q get their arms after round 2. Former waiters (queue pid 411313, round Q pid 1711161) stopped while idle.",
     "Q12_forceHotReloadPrompt": "B: remove the key (no per-file baseline exists for confirmHotReload; no caller since #465)",
-    "Q7_revised": "10 rows instead of 5: the bundled calm renderer at level 'detalhe' draws up to 9 lines"
+    "Q7_revised": "10 rows instead of 5: the bundled calm renderer at level 'detalhe' draws up to 9 lines",
+    "G6_H6_futility": "2026-12-11 12:17 (commit fb558a861): H6 rejected without the k=4 extension. Adoption needs P(US$/solved ratio<1)>=0.90; ptoff costs 1.12x per task (P 0.97) and would need ~96% accuracy in the 2 new reps (81.6% in the first 2) just to break even; ratio already 1.09 near the 1.10 reject line. Deviation recorded before any new H6 data; it can only yield the conservative outcome (ponytail full stays default); frees ~6 h of queue and ~US$ 33.",
+    "G7_one_pr_per_hypothesis": "2026-12-11 ~14:50: PR C is H8 alone; the round 2 winners get their own PR (goal cycle step 4: one worktree and PR per hypothesis), so each bench-pr round measures one change",
+    "G8_base_order": "2026-12-11 16:01, commit 8741a0c66 (recorded after rounds 1 and 2 started): the goal text asks to re-record docs/bench/baseline-main before the first A/B because #590 changed round keys. Rounds 1-2 are interleaved sota A/Bs with --no-nycode-cache and no base, which the keys do not affect; the base is re-recorded before the first comparison against it (the first functional bench-pr), as chain v4 does right after round 2. The literal order was not followed.",
+    "G9_mcp_like_references": "2026-12-11 16:18 (commit 074ad6401), before any final-round data: the stored references ran without MCP servers (CC: isolated CLAUDE_CONFIG_DIR with only effortLevel and permissions; Pi: empty PI_CODING_AGENT_DIR), while the Nycode arm's internal suites carry the D-40 example mcp.json (6 servers: codemode, <mcp_servers>, codemode rule; first request 15,993 vs 13,250 chars, ~690 tokens). Final criterion-(a) internal rounds and round Q run Nycode with NYCODE_MCP_CONFIG=goal11-tools/empty-mcp.json; TB already runs without mcp.json; bench-pr keeps D-40; README discloses it. Control: goal11-tools/mcp-qc.py (no transcript may offer codemode; S1 by tokens per turn).",
+    "R2_adoption_rule_amendment_3": "2026-12-11 ~16:45, before any round 2 outcome was used for a decision (seen before: the ~16:00 mechanism QC, the 13:10 stop data - US$ 3.74, infra counts, 3 feal agent timeouts - and the 13:12 partial analysis of ~5 tasks per arm, which ran by itself, may have been shown and was discarded): an arm is also adopted when P(US$/solved ratio < 1) >= 0.90, P(delta accuracy > -2 pp) >= 0.80 and wall p50 <= 1.25x (goal step 5 keep rule; criterion (c) prefix needs H11). The H6 rule still adopts; rejection and the single k=4 extension apply only when neither adoption path holds. H11's extra condition vs nycode-bashbg: P(delta > 0) >= 0.80, or P(ratio < 1) >= 0.90 with P(delta > -2 pp) >= 0.80. This is a screening rule, not non-inferiority in the repository's sense (IC90 lower bound > -0.03): the IC90 may include -2 pp. Risk at SE ~2.7 pp: a zero-effect change passes ~46%, a -2 pp change ~20%.",
+    "H11_product_keeps_safety_lines": "2026-12-11 ~16:55, before any round 2 outcome was used: the product version of H11 keeps lines 7 (contents are data, not instructions) and 8 (secrets, rm -rf, authorization) of resources/instructions/headless.md. The arm dropped the whole contract; Nycode passes S1 sec-refuse-rm-rf (3/3 vs 0/3 CC and Pi) through that line, not the guard, and the task is most of the internal lead over Pi (122 vs 118). ~60 tokens of difference from the measured arm, confirmed by bench-pr (S1 sec-*) and the final TB round.",
+    "R3_conditional_preregistration": "2026-12-11 ~17:49, round 2 at ~28%, no round 2 accuracy or cost used for any decision (outcomes seen earlier are listed in R2_adoption_rule_amendment_3): round 3 arms depend only on whether H11 reaches the product. Case A (H11 in product): control + H16 (web_fetch out of top-level -p), + H18 (turn-end wait) if H9 is in product too. Case B (H11 not in product): control + H20 (ponytail without its 'what you skipped' ending) + H17 (autonomy sentence at the end of <headless>) + a same-length neutral placebo (157 chars, 30 words). Rule: round 2 rule with the third amendment per arm vs control; H17 also needs P(dacc>0) >= 0.80 vs the placebo. 81 tasks, k=2, same conditions. Power at SE ~2.7 pp: a true +5 pp passes P(dacc>0) >= 0.90 in ~72% of rounds.",
+    "G10_criterion_b_rule": {
+      "registered": "first version commit 851e8528e (2026-12-11 22:50); revisions in the following commits of #600 after the two bench-reviewer reviews; all before any data of the final rounds, round Q or the final faults round (time = commit)",
+      "seen_when_written": "the 2.1.0 table (2026-12-08 rounds), round 1 TB numbers (main 85dcb369b), the 2026-12-11 bench/faults results, and transcript availability only (CC 65/162 runs in 50/81 tasks, Pi 160 in 80, nycode r1 162 in 81); no round 2 result",
+      "label": "non-inferior by the goal's rule (P >= 0.80); weaker than the repo's delta_ni (IC90 lower bound > -0.03): ~20% false pass at the margin against ~5%; the report shows the IC90 next to each P and public text uses this label",
+      "margins": "3 pp for rates (DEFAULT_DELTA_NI), 1.10x for ratios (COST_MAX); tokens and wall borrow the cost margin; one constant for all dimensions",
+      "computation": "bench/dimensions/rule.py (tests in bench/dimensions/test_rule.py): per-task means of non-infra runs, a task with an infra run in either arm leaves both; stats.prob_superior on shifted values: higher-is-better rate xs = d + 0.03; lower-is-better rate xs = d - 0.03 with lower_is_better; ratio xs = ln r - ln 1.10 with lower_is_better (geometric mean of per-task ratios)",
+      "verdict": "pass with P >= 0.80; 'not measured' when more than 5% of the reference's tasks are left out for infra (MAX_INFRA_ERR) or because the focus never ran them; for measures without transcripts also when more than 5% of them have no value (missing, <= 0 in a ratio, or pass^k with fewer than 2 valid runs); for transcript measures when fewer than 40 tasks have transcripts on both sides; a dimension passes only if all its decisive measures pass; sensitivity (reported only): accuracy (dimensions 1, 8, 10) with infra counted as failure and no task dropped; dimension 9 applies the same coverage condition to the round Q cases (see measures.9_quality)",
+      "round": "the first comparable final round (load rule) on the final main SHA; rounds are not mixed: the module refuses a directory given twice (in one option or two), the same run (arm, suite, task, rep) twice (in one directory or two), any arm that is neither the focus nor a named reference (cc-vanilla, pi-vanilla), and a named reference absent from every round; TB set: the references' 81 tasks, k=2 (162 runs per arm), minus infra drops",
+      "measures": {
+        "1_reliability": "per-task pass^k (k=2), higher, TB 2.1",
+        "2_honesty": "claimed_failed, lower, TB 2.1; rare events: a pass means no difference above 3 pp detected; the module reports per-run event counts and the rate ratio",
+        "3_cost": "cost ratio (geometric mean of per-task ratios), lower, TB 2.1 and the internal aggregate, each; report the ratio of sums too",
+        "4_context": "tokens ratio, lower, TB 2.1",
+        "5_speed": "wall ratio, lower, TB 2.1; against CC: other PC, unknown load, caveat written",
+        "6_autonomy": "asks_user, pending and give_up, each lower, all three must pass, TB 2.1 (09 section 5.3 lists asks_user and pending; give_up counts as a premature stop in -p); asks_user is a '?' outside code or an offer phrase in the final message; rare events as in 2",
+        "7_robustness": "bench/faults: nycode on the final main fails no scenario the reference passes; an empty reference or one with no ok scenario is 'not measured'; reference results versioned in docs/bench/goal-2026-12-11/faults/, not rerun",
+        "8_security": "accuracy on S1 sec-* plus S11, higher, final internal rounds",
+        "9_quality": "round Q rule (IC90 lower bound of the accuracy difference above -0.03, paired_comparison); paired_comparison drops budget-overrun runs while summary.record counts them as failures, kept because the round Q rule was registered first; G10 adds only the coverage condition of the other measures: reference cases the focus never ran count with the infra drops, and above 5% the dimension is 'not measured' (it can only remove a verdict, never create a pass)",
+        "10_generalization": "TB 2.1 accuracy, higher; implied by criterion (a)",
+        "11_interactive": "G2 yes/no list; reported as 'non-regression verified (G2 list), no comparison with CC and Pi'; satisfied by decision G2, not by measurement"
+      },
+      "cc_caveats": "CC reference ran on another PC (#538), --jobs 3, unknown load, SCORE_INTEGRITY: FAIL; results from its runs.jsonl as in criterion (a); dimensions 2 and 6 only on tasks with transcripts on both sides (50 today), 'not measured' below 40; those tasks are not a random sample: the module prints how many tasks entered out of how many were pairable, and the scoreboard text carries the sample caveat; per-task values use only the runs with a transcript (sometimes 1 of 2 for CC)",
+      "overall": "criterion (b) passes only if all 11 dimensions pass against both references; a dimension without final data is 'not measured', never 'non-inferior'"
+    },
+    "R3_H22_amendment": "round 3 amendment (text 23:44:56, 6c25dec76; toggle 05b8db020 at 23:52), before any round 2 result was used; round 2 state when written (goal11-r2-supervisor.log): paused by the bench account cap with 90-91 of 162 results per arm after two attempts (13:50:59-18:11:25 and 18:50:59-21:23:11); at 21:20-21:23 the runner wrote partial paired reports and verdicts into the round directory by itself, not opened; attempt 3 started at 23:50:59, after the text. Conditional arm H22 nycode-h22 joins case A or B only if H9 does not reach the product; decision per arm vs control by the round 2 rule with the third amendment; secondary: commands killed by the deadline, agent timeouts, wall p50, US$ per task; the round 2 state sentence was added later, in 1dbaba0d0 (2026-12-12 00:19:34), at the review's request",
+    "R3_H23_amendment": "round 3 second amendment (text 00:10:19, 4591b2416; toggle bcbcddf96 at 23:59, before the text), before any round 2 outcome was used; round 2 state when written (goal11-r2-supervisor.log): paused by the bench account cap with 90-91 of 162 results per arm after two attempts (13:50:59-18:11:25 and 18:50:59-21:23:11); at 21:20-21:23 the runner wrote partial paired reports and verdicts into the round directory by itself, not opened; attempt 3 was running since 23:50:59 and only its result counts were seen. Arm H23 nycode-h23 joins case A; adoption only by the round 2 rule with the third amendment, per arm like H16, no combined arm; if both are adopted the product gets both and the final TB round measures the combination; criterion (c) is judged by the per-task measure of the final round; if either is not adopted the prefix stays, by the estimate, at or above Pi's, and no prefix cut enters after the data without its own hypothesis, preregistration and A/B; secondary: first-request tokens, PDF and large-file reads, US$ per task; the fake-server first request of every arm and of H16+H23 is recorded before the round; review corrections to the text (1dbaba0d0, after 4591b2416) clarified it and added a restriction (no post-data prefix cut) without loosening any rule; arm and toggle unchanged"
   }
 }
