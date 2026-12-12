@@ -1,6 +1,6 @@
 # 0002: sessão sem interface (`pi -p`, modo JSON)
 
-Estado: implementado (2026-11-14); medição do S4 depois da correção ainda por repetir no baseline oficial.
+Estado: implementado (2026-11-14; item 10 em 2026-12-11); medição do S4 depois da correção ainda por repetir no baseline oficial.
 
 ## Problema medido
 
@@ -120,6 +120,28 @@ escrevia em 1.036 de 1.039 chamadas do TB 2.1 (panorama 2026-12-08) e 2 chamadas
 subagente, o pedido ao Anthropic leva o esquema sem o parâmetro; o esquema da ferramenta não muda (objeto novo no
 payload). Fork snapshot fica de fora, como nos outros itens. Medição e certeza:
 [docs/research/2026-12-09-bash-sem-background.md](../research/2026-12-09-bash-sem-background.md).
+
+## Item 10: comando que chega ao timeout do `bash` fica em segundo plano (2026-12-11, ADR-0053)
+
+Na chamada `bash` de uma sessão headless de topo (critério do item 6) com `tools.bash.backgroundOnTimeout` ligado
+(padrão; env `NYCODE_BASH_TIMEOUT_BG`), sem `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` e sem `tools.timeouts.bash` do
+usuário:
+
+- o timeout padrão é 120 s e o teto 600 s, calculados na chamada por `headlessBashPolicy` (overlay de ambiente; o
+  `process.env` não é alterado). `BASH_DEFAULT_TIMEOUT_MS` e `BASH_MAX_TIMEOUT_MS` do usuário vencem;
+- o comando que chega ao timeout não é morto: continua em segundo plano pelo desvio por trap de `bash-timeout.ts` e o
+  resultado traz o fim da saída, o pid e o caminho do log. Ficam de fora o comando que `keepsRunningOnTimeout` exclui
+  (`sleep` inicial, `&` no fim, timeout abaixo de 120 s) e o laço `while`/`until` com `kill -0`, que para no timeout;
+- a descrição do parâmetro `timeout` de `bash` (não de `powershell`) no pedido ao Anthropic é: "Timeout in seconds
+  (default 120, max 600). A command still running at its timeout is not killed: it keeps running in the background,
+  and the result gives its pid and log path." Só é trocada quando a política vale e o usuário não definiu
+  `BASH_DEFAULT_TIMEOUT_MS` nem `BASH_MAX_TIMEOUT_MS`; `headless-lean` usa a mesma função e as configurações
+  resolvidas da sessão.
+
+Chamadas aninhadas (id com `/`), subagentes (depth 1 ou mais), sessões com UI, filhos de fork snapshot e `powershell`
+não mudam. Com a chave desligada, `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` ou `tools.timeouts.bash` definido, a sessão
+headless de topo mantém a política K8 (600/1800 s ou o padrão do usuário, comando morto no timeout, descrição antiga).
+Evidência: ROUND2_RESULT. Reverter: `NYCODE_BASH_TIMEOUT_BG=0` ou ADR-0053.
 
 ## Limites conhecidos
 

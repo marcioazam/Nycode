@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveNycodeSettings } from "../../../../src/core/settings/settings-nycode.ts";
 import {
 	type BashOperations,
@@ -16,6 +16,7 @@ import {
 	BACKGROUND_MIN_TIMEOUT_S,
 	DEFAULT_TIMEOUT_S,
 	decideTimeout,
+	headlessBashPolicy,
 	keepsRunningOnTimeout,
 	MAX_TIMEOUT_S,
 	NOT_MOVED_TO_BACKGROUND,
@@ -282,9 +283,72 @@ describe("background mode", () => {
 	});
 });
 
+describe("headlessBashPolicy (H9, ADR-0053)", () => {
+	const top = { hasUI: false, shellKind: "bash", backgroundOnTimeout: true, userTimeoutSet: false } as const;
+	beforeEach(() => {
+		for (const name of ["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "BASH_DEFAULT_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS"])
+			vi.stubEnv(name, undefined);
+	});
+	afterEach(() => vi.unstubAllEnvs());
+
+	it("top level: 120 s default and 600 s cap through an overlay, the input env untouched", () => {
+		const env = { PATH: "/bin" };
+		const policy = headlessBashPolicy({ ...top, env });
+		expect(policy?.advertise).toBe(true);
+		expect(decideTimeout(undefined, policy?.env, DEFAULT_TIMEOUT_S)).toBe(120);
+		expect(decideTimeout(5000, policy?.env, DEFAULT_TIMEOUT_S)).toBe(600);
+		expect(policy?.env.PATH).toBe("/bin");
+		expect(env).toEqual({ PATH: "/bin" });
+	});
+
+	it("a valid user BASH_DEFAULT_TIMEOUT_MS or BASH_MAX_TIMEOUT_MS wins and the numbers are no longer advertised", () => {
+		const defaultSet = headlessBashPolicy({ ...top, env: { BASH_DEFAULT_TIMEOUT_MS: "200000" } });
+		expect(decideTimeout(undefined, defaultSet?.env)).toBe(200);
+		expect(decideTimeout(5000, defaultSet?.env)).toBe(600);
+		expect(defaultSet?.advertise).toBe(false);
+		const maxSet = headlessBashPolicy({ ...top, env: { BASH_MAX_TIMEOUT_MS: "900000" } });
+		expect(decideTimeout(undefined, maxSet?.env)).toBe(120);
+		expect(decideTimeout(5000, maxSet?.env)).toBe(900);
+		expect(maxSet?.advertise).toBe(false);
+		// an invalid value is not a user choice
+		expect(headlessBashPolicy({ ...top, env: { BASH_DEFAULT_TIMEOUT_MS: "abc" } })?.advertise).toBe(true);
+	});
+
+	it.each([
+		["a session with a UI", { hasUI: true }, {}],
+		["a caller without a context", { hasUI: undefined }, {}],
+		["powershell", { shellKind: "powershell" as const }, {}],
+		["the setting off", { backgroundOnTimeout: false }, {}],
+		["a user tools.timeouts.bash", { userTimeoutSet: true }, {}],
+		["background tasks disabled", {}, { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1" }],
+		["a subagent (depth 1)", {}, { NYCODE_SUBAGENT_DEPTH: "1" }],
+		["a fork snapshot child", {}, { NYCODE_FORK_SNAPSHOT: "1" }],
+	])("keeps the K8 policy for %s", (_n, input, env) => {
+		expect(headlessBashPolicy({ ...top, ...input, env })).toBeUndefined();
+	});
+
+	it("depth 0 is top level; the policy reads process.env by default", () => {
+		expect(headlessBashPolicy({ ...top, env: { NYCODE_SUBAGENT_DEPTH: "0" } })).toBeDefined();
+		vi.stubEnv("NYCODE_SUBAGENT_DEPTH", "2");
+		expect(headlessBashPolicy(top)).toBeUndefined();
+		vi.unstubAllEnvs();
+	});
+
+	it("wraps a command except a pid-poll loop", () => {
+		const wraps = headlessBashPolicy({ ...top, env: {} })?.wraps;
+		expect(wraps?.("make && make test")).toBe(true);
+		expect(wraps?.("while read l; do echo $l; done < f")).toBe(true);
+		expect(wraps?.("while kill -0 123 2>/dev/null; do sleep 2; done")).toBe(false);
+		expect(wraps?.("  until ! kill -0 123; do sleep 2; done")).toBe(false);
+	});
+});
+
 /** What the shell tool hands its operations in a session: whether a timeout may move the command to the run registry. */
 describe("background on timeout in a session", () => {
-	afterEach(() => backgroundShellAdopt.set(undefined));
+	afterEach(() => {
+		backgroundShellAdopt.set(undefined);
+		vi.unstubAllEnvs();
+	});
 	const sessionCtx = (hasUI: boolean) =>
 		({
 			hasUI,
@@ -304,9 +368,18 @@ describe("background on timeout in a session", () => {
 			return { exitCode: 0 };
 		},
 	});
-	async function handed(params: { command: string; timeout?: number }, ctx: unknown, on = true) {
+	async function handed(
+		params: { command: string; timeout?: number },
+		ctx: unknown,
+		on = true,
+		extra: { defaultTimeoutMs?: number } = {},
+	) {
 		const seen: { command?: string; timeout?: number | undefined; adopts?: boolean } = {};
-		const tool = createBashToolDefinition(tmpdir(), { backgroundOnTimeout: on, operations: recordingOps(seen) });
+		const tool = createBashToolDefinition(tmpdir(), {
+			backgroundOnTimeout: on,
+			operations: recordingOps(seen),
+			...extra,
+		});
 		await tool.execute("m1", params, undefined, undefined, ctx as never);
 		return seen;
 	}
@@ -324,11 +397,12 @@ describe("background on timeout in a session", () => {
 
 	it.each([
 		["a probe timeout (60 s)", { command: "make", timeout: 60 }, true, true],
-		["a session without a UI (-p, subagents)", { command: "make", timeout: 300 }, false, true],
+		["a subagent session without a UI (depth 1)", { command: "make", timeout: 300 }, false, true],
 		["a session without the run extension", { command: "make", timeout: 300 }, true, false],
 		["a command already in the background", { command: "srv &", timeout: 300 }, true, true],
 	])("stops %s at its timeout, command untouched", async (_n, params, hasUI, runLoaded) => {
 		if (runLoaded) backgroundShellAdopt.set(adoptIntoRegistry);
+		if (!hasUI) vi.stubEnv("NYCODE_SUBAGENT_DEPTH", "1");
 		expect(await handed(params, sessionCtx(hasUI))).toEqual({ ...params, adopts: false });
 	});
 
@@ -361,6 +435,110 @@ describe("background on timeout in a session", () => {
 		expect(bash.adopts).toBe(false);
 		expect(bash.command).toMatch(/__nycodebg_p/);
 		expect(bash.timeout).toBe(360);
+	});
+
+	describe("top-level headless (H9, ADR-0053)", () => {
+		beforeEach(() => {
+			for (const name of ["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "BASH_DEFAULT_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS"])
+				vi.stubEnv(name, undefined);
+		});
+
+		const nested = async (ctx: unknown) => {
+			const seen: { command?: string; timeout?: number | undefined; adopts?: boolean } = {};
+			const tool = createBashToolDefinition(tmpdir(), { backgroundOnTimeout: true, operations: recordingOps(seen) });
+			await tool.execute("m1/1", { command: "make", timeout: 300 }, undefined, undefined, ctx as never);
+			return seen;
+		};
+
+		it("wraps an eligible command, except a pid-poll loop or a nested call", async () => {
+			const wrapped = await handed({ command: "make", timeout: 300 }, sessionCtx(false));
+			expect(wrapped.command).toMatch(/__nycodebg_p/);
+			expect(wrapped.timeout).toBe(360);
+			const poll = "while kill -0 123 2>/dev/null; do sleep 2; done";
+			expect(await handed({ command: poll, timeout: 300 }, sessionCtx(false))).toEqual({
+				command: poll,
+				timeout: 300,
+				adopts: false,
+			});
+			expect((await nested(sessionCtx(false))).command).toBe("make");
+		});
+
+		it("powershell is not wrapped and keeps the 600/1800 s policy", async () => {
+			const seen: { command?: string; timeout?: number | undefined; adopts?: boolean } = {};
+			const pwsh = createPowerShellToolDefinition(tmpdir(), {
+				operations: recordingOps(seen),
+			});
+			await pwsh.execute("p1", { command: "Get-Process" }, undefined, undefined, sessionCtx(false));
+			expect(seen).toEqual({ command: "Get-Process", timeout: 600, adopts: false });
+			await pwsh.execute("p2", { command: "Get-Process", timeout: 5000 }, undefined, undefined, sessionCtx(false));
+			expect(seen.timeout).toBe(1800);
+		});
+
+		// The A/B round measured this configuration: `nycode -p`, setting on, no BASH_* variables, no tools.timeouts.bash.
+		it("default configuration is pinned: 120 s default, 600 s cap, shell trap with 60 s slack", async () => {
+			expect(await handed({ command: "make" }, sessionCtx(false))).toMatchObject({ timeout: 180 });
+			expect((await handed({ command: "make" }, sessionCtx(false))).command).toMatch(/sleep 120;/);
+			const capped = await handed({ command: "make", timeout: 5000 }, sessionCtx(false));
+			expect(capped.timeout).toBe(660);
+			expect(capped.command).toMatch(/sleep 600;/);
+			// a timeout under 120 s is a probe: stopped at its timeout
+			expect(await handed({ command: "make", timeout: 60 }, sessionCtx(false))).toEqual({
+				command: "make",
+				timeout: 60,
+				adopts: false,
+			});
+		});
+
+		it("does not change process.env", async () => {
+			const before = { ...process.env };
+			await handed({ command: "make" }, sessionCtx(false));
+			expect({ ...process.env }).toEqual(before);
+			expect(process.env.BASH_DEFAULT_TIMEOUT_MS).toBeUndefined();
+			expect(process.env.BASH_MAX_TIMEOUT_MS).toBeUndefined();
+		});
+
+		it("a subagent (depth 1) keeps 600 s / 1800 s and is not wrapped", async () => {
+			vi.stubEnv("NYCODE_SUBAGENT_DEPTH", "1");
+			expect(await handed({ command: "make" }, sessionCtx(false))).toEqual({
+				command: "make",
+				timeout: 600,
+				adopts: false,
+			});
+			expect((await handed({ command: "make", timeout: 5000 }, sessionCtx(false))).timeout).toBe(1800);
+		});
+
+		it("a user tools.timeouts.bash (defaultTimeoutMs) wins: 300 s default, 1800 s cap, no wrapping", async () => {
+			const extra = { defaultTimeoutMs: 300_000 };
+			expect(await handed({ command: "make" }, sessionCtx(false), true, extra)).toEqual({
+				command: "make",
+				timeout: 300,
+				adopts: false,
+			});
+			expect((await handed({ command: "make", timeout: 5000 }, sessionCtx(false), true, extra)).timeout).toBe(1800);
+		});
+
+		it("keeps today's behavior with the setting off, in a UI session and in a subagent", async () => {
+			expect(await handed({ command: "make", timeout: 300 }, sessionCtx(false), false)).toEqual({
+				command: "make",
+				timeout: 300,
+				adopts: false,
+			});
+			expect((await handed({ command: "make", timeout: 300 }, sessionCtx(true))).command).toBe("make");
+			vi.stubEnv("NYCODE_SUBAGENT_DEPTH", "1");
+			expect((await handed({ command: "make", timeout: 300 }, sessionCtx(false))).command).toBe("make");
+		});
+
+		it("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 still stops the command at its timeout", async () => {
+			vi.stubEnv("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "1");
+			expect((await handed({ command: "make", timeout: 300 }, sessionCtx(false))).command).toBe("make");
+		});
+
+		it("user BASH_DEFAULT_TIMEOUT_MS and BASH_MAX_TIMEOUT_MS win over the headless 120/600 s", async () => {
+			vi.stubEnv("BASH_DEFAULT_TIMEOUT_MS", "200000");
+			vi.stubEnv("BASH_MAX_TIMEOUT_MS", "900000");
+			expect((await handed({ command: "make" }, sessionCtx(false))).timeout).toBe(260);
+			expect((await handed({ command: "make", timeout: 5000 }, sessionCtx(false))).timeout).toBe(960);
+		});
 	});
 
 	it("powershell, built as the session builds it (no backgroundOnTimeout option), stops at its timeout", async () => {

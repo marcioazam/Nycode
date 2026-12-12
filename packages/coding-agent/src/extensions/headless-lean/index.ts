@@ -31,6 +31,10 @@
  *    então o parâmetro só levava a erro, e o esquema estrito fazia o modelo escrevê-lo em 1.036 de 1.039 chamadas do
  *    TB 2.1 (docs/research/2026-12-09-bash-sem-background.md).
  *
+ * 10. Na sessão headless de topo, a descrição do parâmetro `timeout` de `bash` diz que o comando que chega ao timeout não é
+ *    morto (120/600 s, pid e log no resultado), quando a política de `headlessBashPolicy` vale (H9, ADR-0053). A política é
+ *    calculada uma vez em `session_start`, não a cada pedido.
+ *
  * Medição e contrato: docs/specs/0002-headless-lean.md. harness.headless.lean=false (NYCODE_HEADLESS_LEAN=0) desliga. Reverter: apagar este diretório.
  */
 import { readFileSync } from "node:fs";
@@ -39,6 +43,8 @@ import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { readBuiltinInstruction } from "../../core/prompts/builtin-instructions.ts";
 import { SettingsManager } from "../../core/settings/settings-manager.ts";
+import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
+import { headlessBashPolicy } from "../../core/tools/shell/bash-timeout.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 
 type Block = { type?: string; text?: string; cache_control?: unknown };
@@ -143,6 +149,35 @@ export function dropBackgroundParam(payload: unknown): unknown {
 	return changed ? payload : undefined;
 }
 
+export const BASH_BG_TIMEOUT_DESCRIPTION =
+	"Timeout in seconds (default 120, max 600). A command still running at its timeout is not killed: it keeps running in the background, and the result gives its pid and log path.";
+
+/** H9 (ADR-0053): the `bash` tool's `timeout` description matches the 120/600 s policy; new objects, never the shared schema. */
+export function rewriteTimeoutDescription(payload: unknown): unknown {
+	if (!payload || typeof payload !== "object" || !("tools" in payload)) return undefined;
+	const tools = (payload as { tools: unknown }).tools;
+	if (!Array.isArray(tools)) return undefined;
+	let changed = false;
+	for (const t of tools as Array<ToolDecl | null>) {
+		const schema = t?.input_schema;
+		if (typeof t?.name !== "string" || t.name.toLowerCase() !== "bash" || !schema?.properties) continue;
+		const timeout = schema.properties.timeout as { anyOf?: Array<{ type?: string }> } | undefined;
+		if (!timeout || typeof timeout !== "object") continue;
+		// strict mode wraps the optional parameter as `anyOf: [{type: "number", description}, {type: "null"}]`
+		const described = timeout.anyOf
+			? {
+					...timeout,
+					anyOf: timeout.anyOf.map((m) =>
+						m.type === "number" ? { ...m, description: BASH_BG_TIMEOUT_DESCRIPTION } : m,
+					),
+				}
+			: { ...timeout, description: BASH_BG_TIMEOUT_DESCRIPTION };
+		t.input_schema = { ...schema, properties: { ...schema.properties, timeout: described } };
+		changed = true;
+	}
+	return changed ? payload : undefined;
+}
+
 /** Tira a seção `<docs>` do prompt de sistema; devolve o payload só se mudou. */
 export function trimDocs(payload: unknown): unknown {
 	if (!payload || typeof payload !== "object" || !("system" in payload)) return undefined;
@@ -214,6 +249,7 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		projectTrusted: false,
 	}).getNycodeSettings().harness.headless;
 	if (!lean) return;
+	let bashPolicy: ReturnType<typeof headlessBashPolicy>;
 	nycode.on("before_provider_request", (event, ctx) => {
 		const api = ctx.model?.api;
 		if (api !== undefined && api !== "anthropic-messages") return undefined;
@@ -231,6 +267,8 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 			if (trim) changed = trimDocs(event.payload) ?? changed;
 		}
 		if (!ctx.hasUI) changed = dropBackgroundParam(event.payload) ?? changed;
+		// H9 (ADR-0053): decided once in session_start; never reads the settings per request
+		if (!ctx.hasUI && bashPolicy?.advertise) changed = rewriteTimeoutDescription(event.payload) ?? changed;
 		return splitCwd(event.payload) ?? changed;
 	});
 	nycode.on("tool_result", (event) => {
@@ -248,6 +286,15 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	});
 	nycode.on("session_start", (_event, ctx) => {
 		if (ctx.hasUI) return;
+		// H9 (ADR-0053): same inputs as the bash tool, from the session's resolved settings (trusted project included),
+		// read once here like the tool's own snapshot at creation
+		const settings = nycode.getSettings();
+		bashPolicy = headlessBashPolicy({
+			hasUI: false,
+			shellKind: "bash",
+			backgroundOnTimeout: resolveNycodeSettings(settings, process.env).tools.bash.backgroundOnTimeout,
+			userTimeoutSet: settings.tools?.timeouts?.bash !== undefined,
+		});
 		process.env.CLAUDE_CODE_DISABLE_TERMINAL_TITLE ??= "1";
 		// Fork snapshot children must keep the parent's exact active tool loadout to preserve prompt cache.
 		if (process.env.NYCODE_FORK_SNAPSHOT === "1") return;

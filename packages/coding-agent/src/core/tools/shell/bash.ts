@@ -40,6 +40,7 @@ import {
 	applyBashTimeout,
 	DEFAULT_TIMEOUT_S,
 	decideTimeout,
+	headlessBashPolicy,
 	keepsRunningOnTimeout,
 	NOT_MOVED_TO_BACKGROUND,
 } from "./bash-timeout.ts";
@@ -396,7 +397,7 @@ export interface BashToolOptions {
 	spawnHook?: BashSpawnHook | undefined;
 	/**
 	 * Keep a command that hits a timeout of 120 s or more running in the background (`tools.bash.backgroundOnTimeout`):
-	 * adopted by the run registry in a session with a UI, a shell trap for calls without a context. Default: false
+	 * adopted by the run registry in a session with a UI, a shell trap without a context or in a top-level headless one. Default: false
 	 */
 	backgroundOnTimeout?: boolean | undefined;
 	/** Optional OS kernel sandbox policy (`settings.sandbox`). Default: `{ mode: "off" }` */
@@ -406,7 +407,7 @@ export interface BashToolOptions {
 	 * (ZCode audit finding 24). Bash only. Default: `NYCODE_BASH_SEMANTIC_EXIT=1`, off until evaluated.
 	 */
 	semanticExitCodes?: boolean | undefined;
-	/** Timeout in ms of a call that sets none (`tools.timeouts.bash`). Default: 600 s */
+	/** Timeout in ms of a call that sets none, only when the user set `tools.timeouts.bash`. Default: 600 s */
 	defaultTimeoutMs?: number | undefined;
 }
 
@@ -446,6 +447,7 @@ export function createShellToolDefinition(
 	const semanticExitCodes =
 		config.name === "bash" && (options?.semanticExitCodes ?? process.env.NYCODE_BASH_SEMANTIC_EXIT === "1");
 	const defaultTimeoutSeconds = (options?.defaultTimeoutMs ?? DEFAULT_TIMEOUT_S * 1000) / 1000;
+	const userTimeoutSet = options?.defaultTimeoutMs !== undefined;
 	return {
 		name: config.name,
 		label: config.label,
@@ -496,22 +498,23 @@ export function createShellToolDefinition(
 				const structuredContent: BashToolOutput = { output, truncated: false, exit_code: 0, wall_time_seconds: 0 };
 				return { content: [{ type: "text", text: output }], details: undefined, structuredContent };
 			}
-			// Auto-background adopt is interactive-only (ctx?.hasUI === true) and never runs in top-level `-p`.
-			const eligibleForBg =
-				backgroundOnTimeout &&
-				keepsRunningOnTimeout(
-					requestedCommand,
-					decideTimeout(requestedTimeout, process.env, defaultTimeoutSeconds),
-				);
+			// A top-level headless call has no run registry: it gets the 120/600 s policy and the shell trap (H9, ADR-0053).
+			const headless = headlessBashPolicy({ hasUI: ctx?.hasUI, shellKind, backgroundOnTimeout, userTimeoutSet });
+			const env = headless?.env ?? process.env;
+			const decidedSeconds = decideTimeout(requestedTimeout, env, defaultTimeoutSeconds);
+			const eligibleForBg = backgroundOnTimeout && keepsRunningOnTimeout(requestedCommand, decidedSeconds);
 			// A nested call (id `<calling id>/<n>`, see ExtensionToolContext.executeTool) returns to a script, which would
 			// read the adoption's exit code 0 as a finished command.
 			const adoptHook =
 				eligibleForBg && backgroundAllowed(ctx?.hasUI) && !toolCallId.includes("/")
 					? getBackgroundShellAdopt()
 					: undefined;
-			// In a session only adoption backgrounds: the trap sends all output to a log, so with the run extension off it
-			// would hide the live output of every call. Direct callers without a context keep it.
-			const useShellTrapFallback = eligibleForBg && ctx === undefined && shellKind === "bash";
+			// A session backgrounds only by adoption, a top-level headless one (no registry) by the trap: with the run
+			// extension off the trap would hide the live output of every call. Direct callers without a context keep it.
+			const useShellTrapFallback =
+				eligibleForBg &&
+				shellKind === "bash" &&
+				(ctx === undefined || (!toolCallId.includes("/") && headless?.wraps(requestedCommand) === true));
 			// nycode: K8 default 600 s / cap 1800 s timeout policy applied to both bash and powershell
 			const { command, timeout } = applyBashTimeout(
 				requestedCommand,
@@ -519,6 +522,7 @@ export function createShellToolDefinition(
 				toolCallId,
 				useShellTrapFallback,
 				defaultTimeoutSeconds,
+				env,
 			);
 			const resolvedCommand = commandPrefix ? `${commandPrefix}\n${command}` : command;
 			const spawnContext = resolveSpawnContext(

@@ -325,7 +325,12 @@ export class ExtensionHost {
 						operations: sandboxedBashOperations,
 						backgroundOnTimeout: this.#s.settingsManager.getNycodeSettings().tools.bash.backgroundOnTimeout,
 						sandbox: () => this.#s.settingsManager.getNycodeSettings().sandbox,
-						defaultTimeoutMs: this.#s.settingsManager.getNycodeSettings().tools.timeouts.bash,
+						// Only when the user set it (the resolved value always carries the default, which would disable the headless
+						// policy); the resolved value keeps the clamping and the check of a malformed entry.
+						defaultTimeoutMs:
+							this.#s.settingsManager.getSettings().tools?.timeouts?.bash === undefined
+								? undefined
+								: this.#s.settingsManager.getNycodeSettings().tools.timeouts.bash,
 					},
 					edit: {
 						fileReadState: this.#s.fileReadState,

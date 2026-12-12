@@ -8,7 +8,8 @@
  *
  * `tools.bash.backgroundOnTimeout` (env NYCODE_BASH_TIMEOUT_BG, on by default): a command that exceeds a timeout of
  * `BACKGROUND_MIN_TIMEOUT_S` or more is not killed; it keeps running in the background and the model receives where
- * its output goes. A shorter timeout is a probe and stops the command.
+ * its output goes. A shorter timeout is a probe and stops the command. A top-level headless session also keeps it
+ * running (`headlessBashPolicy`, ADR-0053) and uses a 120 s / 600 s policy instead of 600 s / 1800 s.
  */
 
 export const DEFAULT_TIMEOUT_S = 600;
@@ -78,6 +79,60 @@ export function keepsRunningOnTimeout(command: string, seconds: number): boolean
 	);
 }
 
+/** A loop that waits on a pid: at its timeout it must stop, not move to the background (it would only wait again). */
+const PID_POLL_LOOP = /^\s*(while|until)\b[^\n]*\bkill\s+-0\b/;
+
+const HEADLESS_DEFAULT_MS = "120000";
+const HEADLESS_MAX_MS = "600000";
+
+/** Top-level session without UI (`-p`, JSON mode): no subagent, no fork snapshot child. `hasUI` is `undefined` for
+ * callers without a context: they are not this case. */
+function isTopLevelHeadlessCall(hasUI: boolean | undefined, env: NodeJS.ProcessEnv): boolean {
+	return (
+		hasUI === false &&
+		(env.NYCODE_SUBAGENT_DEPTH === undefined || env.NYCODE_SUBAGENT_DEPTH === "0") &&
+		env.NYCODE_FORK_SNAPSHOT !== "1"
+	);
+}
+
+/**
+ * H9 (ADR-0053): the timeout policy of a top-level headless `bash` call, from one place for the tool and for the
+ * provider-request description. `undefined` keeps the K8 policy (600 s / 1800 s, killed at the timeout). Otherwise `env`
+ * is the environment to hand to `decideTimeout` and `applyBashTimeout` (the process environment is never changed; a
+ * valid user BASH_DEFAULT_TIMEOUT_MS or BASH_MAX_TIMEOUT_MS still wins) and `advertise` says the numbers are the
+ * 120 s / 600 s ones, so the `timeout` description may promise them; `wraps(command)` says the shell trap may wrap the
+ * command (a pid-poll loop must stop at its timeout instead). It applies when `tools.bash.backgroundOnTimeout`
+ * is on, CLAUDE_CODE_DISABLE_BACKGROUND_TASKS is not 1 and the user set no `tools.timeouts.bash`.
+ */
+export function headlessBashPolicy(input: {
+	hasUI: boolean | undefined;
+	shellKind: "bash" | "powershell";
+	backgroundOnTimeout: boolean;
+	userTimeoutSet: boolean;
+	env?: NodeJS.ProcessEnv;
+}): { env: NodeJS.ProcessEnv; advertise: boolean; wraps: (command: string) => boolean } | undefined {
+	const env = input.env ?? process.env;
+	if (
+		input.shellKind !== "bash" ||
+		!input.backgroundOnTimeout ||
+		input.userTimeoutSet ||
+		env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS === "1" ||
+		!isTopLevelHeadlessCall(input.hasUI, env)
+	)
+		return undefined;
+	const defaultSet = envSeconds(env.BASH_DEFAULT_TIMEOUT_MS) !== undefined;
+	const maxSet = envSeconds(env.BASH_MAX_TIMEOUT_MS) !== undefined;
+	return {
+		env: {
+			...env,
+			...(defaultSet ? {} : { BASH_DEFAULT_TIMEOUT_MS: HEADLESS_DEFAULT_MS }),
+			...(maxSet ? {} : { BASH_MAX_TIMEOUT_MS: HEADLESS_MAX_MS }),
+		},
+		advertise: !defaultSet && !maxSet,
+		wraps: (command) => !PID_POLL_LOOP.test(command),
+	};
+}
+
 // biome-ignore lint/suspicious/noTemplateCurlyInString: shell expansion, not JS
 const BG_DIR = "${TMPDIR:-/tmp}/nycode-bg";
 
@@ -109,14 +164,11 @@ export function applyBashTimeout(
 	toolCallId: string,
 	backgroundOnTimeout: boolean,
 	defaultSeconds = DEFAULT_TIMEOUT_S,
+	env: NodeJS.ProcessEnv = process.env,
 ): { command: string; timeout: number } {
-	const t = decideTimeout(timeout, process.env, defaultSeconds);
+	const t = decideTimeout(timeout, env, defaultSeconds);
 	// Claude Code: CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 stops a command at its timeout.
-	if (
-		backgroundOnTimeout &&
-		process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS !== "1" &&
-		keepsRunningOnTimeout(command, t)
-	) {
+	if (backgroundOnTimeout && env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS !== "1" && keepsRunningOnTimeout(command, t)) {
 		const id = toolCallId.replace(/[^A-Za-z0-9_-]/g, "_");
 		return { command: wrapForBackground(command, t, id), timeout: t + BACKGROUND_SLACK_S };
 	}
