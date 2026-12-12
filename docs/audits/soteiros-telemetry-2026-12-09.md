@@ -515,3 +515,9 @@ as âncoras de código são do HEAD acima.
   `process.emitWarning`. Recomendação: B com `onError` opcional, que mantém a assinatura atual compatível. **Decidido em 2026-12-11 (delegação do dono): C, corrigido (F-decode).**
 - C2 (N7): prefixar `retry.*`, `skill.*` e `sandbox.*` com `nycode.`? Sim ou não. Recomendação: não, até existir um
   consumidor externo que reclame; é uma quebra de nomes sem ganho medido. **Decidido em 2026-12-11 (delegação do dono): não.**
+
+## Fechamento 2026-12-12 (soteiros 2)
+
+| Item (linha do registro) | O que mudou | Teste (vermelho, depois verde) | Fonte do alvo |
+|---|---|---|---|
+| C2 / N7, atributos sem prefixo (l.486) | Decisão do dono (delegada) revista: prefixar. `retry.*`, `skill.*` e `sandbox.*` viram `nycode.retry.*`, `nycode.skill.*` e `nycode.sandbox.*` em `index.ts`, no schema operacional e no `wire-observer.ts` do coding-agent; `http.response.status_code` fica (nome de convenção). | `test/operational-spans.test.ts`: 5 falhas na base, 8 verdes depois; `trace-correlation.test.ts` (coding-agent) 14 verdes | OpenTelemetry, convenções semânticas, regra de nomes ("it is recommended to prefix the new name by your company's reverse domain name") |

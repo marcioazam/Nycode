@@ -447,3 +447,9 @@ Perguntas ao dono (sim/não ou letra):
 - Q7 (Node no CI): adicionar o Node 24 à matriz de testes do `ci.yml`? Recomendação: sim, com custo de uma rodada a mais, porque `engines` é `>=22.19.0` e a máquina de desenvolvimento roda 24. **Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não.**
 
 Contagem por linha da tabela (55: 53 do registro mais 2 achados da revisão de 2026-12-11): (a) 12, (b) corrigido 10 (8 do registro e os 2 achados da revisão), (b) aberto 0, (c) 0 sem decisão, (c) decidido 8 (sim, corrigido: 1, o Q2; não: 7, o Q1, o Q3 a Q7 e o vitest 5, major), (d) 23, (e) 2 (12 + 10 + 8 + 23 + 2 = 55; o N2 a N7 e a nota de Surpresas valem uma linha cada). Nenhum item ficou em "aberto (próximo lote)" e nenhuma pergunta ao dono ficou aberta.
+
+## Fechamento 2026-12-12 (soteiros 2)
+
+| Item (linha do registro) | O que mudou | Teste (vermelho, depois verde) | Fonte do alvo |
+|---|---|---|---|
+| L1-01, remoções fora do `MAX_STORE_TOTAL_CHARS` (l.67, l.393) | O prelude soma o tamanho da chave de cada remoção (uma vez por chave) ao total do store; passado o limite, `store` lança o `RangeError` "store is full". Remover e gravar a mesma chave de novo não cresce o total. O prelude muda, então o fingerprint muda e journals antigos recusam retomar (CHANGELOG). | `test/sandbox/store.test.ts` "bounds the keys of removals by the total store limit": 3 falhas (3 backends) na base, 27 verdes com a correção | `packages/codemode/README.md` ("all values together at most `MAX_STORE_TOTAL_CHARS`"), agora também sobre chaves removidas |

@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- The key of every removed key (`store(key, undefined)`) counts toward `MAX_STORE_TOTAL_CHARS` with the stored values, so a script can no longer report an unbounded number of distinct removals in `storeWrites.delete`; past the limit `store` throws the `RangeError` "store is full" (removing a key and storing it again counts it once). The prelude source changes, so the VM fingerprint of deterministic runs changes with it, and callers that compare fingerprints (such as workflow journals) refuse to resume runs recorded before (codemode audit, L1-01)
 - `RemoteCodemodeSandbox` ends the execution as a sandbox failure when the remote sends a `failure` without a valid error, instead of reporting success, and copies only `kind`, `message`, `name` and `stack` of a valid one
 - A message from the sandbox VM with a field of the wrong type (for example a `call` with a non-integer `id`) now ends the execution with `Sandbox bridge broken: malformed <type> message: <field>` instead of being recorded
 - The store keeps `__proto__` as an own key: `load("__proto__")` returns the snapshot's value, and a `store("__proto__", v)` write reaches `storeWrites.set` as an own key instead of being dropped or set as its prototype

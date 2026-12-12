@@ -251,9 +251,9 @@ export function criarFio(d: DepsFio): Fio {
 		};
 		const retry = (info: RetryInfoLike) => {
 			const attrs: Attrs = {
-				"retry.attempt": info.attempt,
-				"retry.delay_ms": info.delayMs,
-				"retry.decision": info.decision.kind,
+				"nycode.retry.attempt": info.attempt,
+				"nycode.retry.delay_ms": info.delayMs,
+				"nycode.retry.decision": info.decision.kind,
 			};
 			if (info.statusCode !== undefined) attrs["http.response.status_code"] = info.statusCode;
 			trilha.evento("nycode.retry", attrs, undefined, id);

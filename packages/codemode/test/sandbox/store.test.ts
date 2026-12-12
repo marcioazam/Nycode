@@ -51,6 +51,28 @@ describeEachBackend(({ createSandbox, newSandbox }) => {
 			});
 		});
 
+		it("bounds the keys of removals by the total store limit", async () => {
+			const sandbox = createSandbox();
+			const result = await sandbox.execute(`
+				store("a", 1);
+				for (let i = 0; i < 5; i++) store("removed-key-" + i, undefined);
+				store("a", undefined);
+				store("a", undefined);
+				let error;
+				try { for (let i = 0; i < 100000; i++) store("removed-key-" + i, undefined); } catch (e) { error = e; }
+				return [error?.name, String(error?.message).includes("store is full")];
+			`);
+			expect(result).toMatchObject({ ok: true, value: ["RangeError", true] });
+		});
+
+		it("lets a key be removed and stored again without growing the total", async () => {
+			const sandbox = createSandbox();
+			const result = await sandbox.execute(
+				`for (let i = 0; i < 50000; i++) { store("same-key-for-all-cycles", i); store("same-key-for-all-cycles", undefined); } return load("same-key-for-all-cycles");`,
+			);
+			expect(result).toMatchObject({ ok: true, storeWrites: { delete: ["same-key-for-all-cycles"] } });
+		});
+
 		it("explains oversized writes", async () => {
 			const sandbox = createSandbox();
 			const result = await sandbox.execute(`store("img", "x".repeat(300 * 1024));`);

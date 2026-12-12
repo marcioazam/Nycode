@@ -111,6 +111,33 @@ describe("TuiAltScreen host callbacks", () => {
 		}
 	});
 
+	it("does not pass file: or unknown schemes to the host opener, but http, https and mailto", async () => {
+		const targets = [
+			"file:///tmp/x.bat",
+			"FILE:///tmp/x.bat",
+			"ftp://example.com/a",
+			"http://example.com",
+			"https://example.com",
+			"mailto:a@example.com",
+		];
+		const terminal = new RecordingTerminal(20, targets.length);
+		const opened: string[] = [];
+		const tui = new TuiAltScreen(terminal, undefined, undefined, { openUrl: (url) => opened.push(url) });
+		tui.addChild(new Text(targets.map((url, index) => osc8(`link${index}`, url)).join("\n"), 0, 0));
+		try {
+			tui.start();
+			await terminal.waitForRender();
+			for (let row = 1; row <= targets.length; row++) {
+				terminal.sendInput(`\x1b[<0;2;${row}M`);
+				terminal.sendInput(`\x1b[<0;2;${row}m`);
+			}
+			await terminal.waitForRender();
+			assert.deepStrictEqual(opened, ["http://example.com", "https://example.com", "mailto:a@example.com"]);
+		} finally {
+			tui.stop();
+		}
+	});
+
 	it("flashes the error when the host URL opener throws", async () => {
 		const terminal = new RecordingTerminal(40, 3);
 		const tui = new TuiAltScreen(terminal, undefined, undefined, {
