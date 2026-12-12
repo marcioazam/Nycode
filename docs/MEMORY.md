@@ -53,8 +53,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `infra`, `harbor exit`), como o `sota run --resume` já fazia; antes, refazia também falhas pagas (timeout do agente
   com custo, `refusal`, `max_budget_usd`), dando uma segunda chance ao braço retomado. Evidência:
   `_kept_runs` em `bench/run.py` e `test_execute_resume_reruns_only_infra` em `bench/tests/test_cli.py`.
-- 2026-12-12 bench: no TB 2.x pelo Harbor, quando a conta OAuth do bench esgota a cota, o braço Nycode ou Pi
-  termina a execução com `ApiRateLimitError` e a transcrição (`agent/pi.txt`) traz "Server requested Ns retry
+- 2026-12-12 bench: no TB 2.x pelo Harbor, quando a conta OAuth do bench esgota a cota, qualquer braço (Nycode ou de
+  referência) termina a execução com `ApiRateLimitError` e a transcrição (`agent/pi.txt`) traz "Server requested Ns retry
   delay". A janela da conta reabre N segundos depois do fim dessa execução. Retomar antes disso só gera outra linha
   de infraestrutura. Uma rodada de 810 execuções usou quatro janelas, e a última execução, ao bater no limite,
   segurou a rodada por 14.447 s. Evidência: `latest_reset` em `goal11-tools/r2-resume-prep.py` e o registro da
