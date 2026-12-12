@@ -1210,6 +1210,15 @@
       },
       "tool": "refusal-symmetric.py loads verdict-a.py (sha256 4bf7d347...) by path and routes every runs.jsonl read through the symmetric transform; everything else (stats and reference pins, final SHA, validity, completeness, six suites + aggregate, decision mapping P >= 0.80 with IC90 and per-suite NI, append-only log marked reading=symmetric-refusal) is verdict-a.py's; same arguments; refuses an --json path without 'symmetric'; options are parsed without abbreviations (an abbreviated or unknown option is refused) and --json is checked in both forms; the output JSON carries reading=symmetric-refusal and the rows turned",
       "scope": "criterion (a) only; criterion (b) dimensions that drop infra-error tasks (1-6 and 10) keep their reading with the report-only sensitivity; in the symmetric reading refusal tasks no longer count toward the 5% infra cap"
+    },
+    "prefix_criterion_c_blocked_2026_12_12": {
+      "registered": "2026-12-12 19:10, docs-r3 branch",
+      "status": "BLOQUEADO: owner decision",
+      "reason": "the first request falls below Pi only with the parity prompt (H11) plus H16 and H23 (~2,550-2,570 tokens with resources/ and H8); without ponytail cost/task was 1.119x [1.003; 1.211] (H6); parity showed no lower cost (US$/solved 1.01x [0.83; 1.21]) and step 5 keeps only lower-cost changes; unused-content cuts are ~4% of per-run cost on TB, too small for P(ratio<1) >= 0.90 at feasible k; the contract and safety lines back dimension 8 where Nycode leads",
+      "options": [
+        "accept the prefix above Pi and below CC (current decision)",
+        "authorize adopting prefix cuts with accuracy and cost only non-inferior, risking the ponytail cost edge or the security edge"
+      ]
     }
   }
 }
