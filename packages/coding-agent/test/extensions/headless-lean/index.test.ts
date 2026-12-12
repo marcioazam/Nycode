@@ -363,6 +363,14 @@ test("sem UI o prompt de sistema ganha o bloco headless uma vez; com UI fica com
 	}
 });
 
+test("o bloco headless termina com o parágrafo de verificação real e não tem mais a frase antiga", () => {
+	const closing =
+		"Before the final reply, run a real check that exercises the result: the project's tests, type-checker, or build, the changed command itself, or a script that recomputes the answer, and check it against the request line by line (one assertion for each rule and example it states, and for each list of accepted forms one input just outside the list, which must be rejected). A syntax-only check, or a check command that failed to start, does not count; if all that is missing is the project's declared dependencies, install them with its own package manager and lockfile (for example, npm install or pip install -r requirements.txt), never through sudo or the system package manager, unless told not to. Only if no real check can run here, say which one you did not run and why instead of reporting the work as done.";
+	assert.ok(HEADLESS_PROMPT.endsWith(`\n${closing}\n</headless>`));
+	assert.equal(HEADLESS_PROMPT.split("Before the final reply").length, 2);
+	assert.doesNotMatch(HEADLESS_PROMPT, /check the result against the request line by line: run one assertion/);
+});
+
 test("sem UI com systemPromptOptions usa addPromptSection sem forceSystemPrompt e limpa skills no topo", () => {
 	const makeEvent = (skills: Array<{ name: string }>) => {
 		const systemPromptOptions = { sections: {} as Record<string, string>, skills };

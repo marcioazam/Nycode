@@ -21,6 +21,7 @@
 
 ### Changed
 
+- The headless prompt block now ends with a verification paragraph that asks for a real check of the result (tests, type-checker, build or the changed command) before the final reply, replacing the line-by-line self-check sentence; evidence: ROUND2_RESULT.
 - Codemode scripts that run out of memory now end with an error, even inside `try`/`catch`; their `catch` and `finally` blocks no longer run (`quickjs-wasi` 3.7.1, QuickJS-NG 0.18.0)
 - Workflow journals recorded before the `quickjs-wasi` 3.7.1 update are refused on resume, because the sandbox fingerprint changed and a replay on the new VM could differ
 - An MCP tool call whose server keeps sending progress ends after one hour, or after the server's `timeout` when that is longer; before, progress kept the call open without limit (`@nycode/mcp` `maxTotalTimeoutMs`)

@@ -37,8 +37,8 @@ fixo, no prefixo em cache). Com UI nada muda. O bloco tem três regras, nesta or
 
 1. Decidir primeiro se o pedido está claro; contradição ou escolha em aberto termina em perguntas, sem alterar arquivo.
 2. Fora disso, nunca pedir permissão para começar: um pedido de plano é plano mais execução no mesmo turno.
-3. Antes da resposta final, conferir o resultado contra o pedido linha a linha, executando uma asserção por regra e
-   por exemplo, e uma entrada logo fora de cada lista de formas aceitas.
+3. Antes da resposta final, rodar uma verificação real do resultado (testes, tipos, build ou o comando alterado) e
+   conferi-lo contra o pedido linha a linha; texto medido sob `NYCODE_HEADLESS_VERIFY=1` (goal 2026-12-11, H7).
 
 Medição (Sonnet, 8 repetições por tarefa, contra a referência k12 de `faf2268`):
 
