@@ -639,3 +639,10 @@ Cada uma responde com sim, não ou a letra da opção; a recomendação vem prim
 O diálogo de permissão do Antigravity (`antigravity-acp/runtime/bindings.ts`) passava o título e os rótulos do agente
 sem filtro; corrigido, com teste, na passada de cobertura do tui: ver F2 em
 [soteiros-tui-2026-12-09.md](soteiros-tui-2026-12-09.md#cobertura-2026-12-12).
+
+## Fechamento 2026-12-12 (soteiros 2)
+
+| Item (linha do doc) | O que mudou | Teste (vermelho e depois verde) | Fonte do alvo |
+|---|---|---|---|
+| L11-04 (l.420) | `BashExecutionComponent` guarda só uma cauda limitada da saída do `!` (últimas `DEFAULT_MAX_LINES + 1` linhas e `2 × DEFAULT_MAX_BYTES` caracteres, uma linha única gigante cortada pela cabeça) e uma marca de que a cabeça foi descartada, que mantém o aviso "Output truncated"; `getOutput()` devolve a cauda retida. O executor já guarda a saída inteira em arquivo (`fullOutputPath`). | `bash-execution-width.test.ts`, grupo "bounded output": 200.000 linhas e uma linha de 5 MB; vermelho com a fonte de HEAD (`expected 200001 to be less than or equal to 2001`, `expected 5000000 to be less than or equal to 200000`), verde com a correção. O teste de `getOutput()` desse arquivo (saída curta) segue igual: o contrato só muda acima dos limites. | triagem soteiros 2 (L11-04); só são exibidas as últimas linhas, então a cauda não muda o que o usuário vê |
+| L14-03 (l.421) | O diálogo de entrega do cross-session termina com `… (N more characters)` quando o texto passa de 400 caracteres (o servidor entrega até 1 MiB; CWE-451, mesma classe de L14-04). | `cross-session/confirm-preview.test.ts`: mensagem de 1.000 caracteres mostra `… (600 more characters)`; vermelho com a fonte de HEAD (`expected … to contain '… (600 more characters)'`), verde com a correção; 400 caracteres não ganha aviso. | triagem soteiros 2 (L14-03); `terminal-design.md` (texto de truncamento com a contagem) |
