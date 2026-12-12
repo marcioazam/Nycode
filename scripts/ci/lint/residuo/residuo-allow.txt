@@ -71,6 +71,8 @@ docs/audits/epic-revisao-codebase-2026-12-01/* | * | migracao | record of the 20
 docs/research/2026-12-02-gaps-claude-code-pi-vanilla.md | * | produto-externo | research that compares Nycode with the pi and Claude Code reference arms names both products throughout
 docs/research/2026-12-09-* | \b[Pp]i\b|pi-[a-z]+ | produto-externo | research of the 2026-12-09 benchmark goal compares Nycode with the Pi and Claude Code reference arms, task by task
 docs/research/2026-12-11-* | \b[Pp]i\b|pi-[a-z]+|earendil-works | produto-externo | research of the 2026-12-11 goal compares Nycode with the Pi 1.8.0 and Claude Code reference products and cites the upstream repository as a source
+docs/research/2026-12-12-* | \b[Pp]i\b|pi-[a-z]+ | produto-externo | research of the 2026-12-11 goal written on 2026-12-12 compares Nycode with the Pi 1.8.0 and Claude Code reference products
+docs/MEMORY.md | agent/pi\.txt|pi-vanilla | produto-externo | literal names of the Harbor trace file and of the stored benchmark arm in the bench entries
 docs/research/2026-12-02-observabilidade-sota.md | \bpi\b|pi-observabilidade | produto-externo | observability research cites the upstream agent's session format and docs as a source
 docs/perf/leveza-sota-2026-12-10.md | \bPi\b | produto-externo | the startup and idle record measures Pi 1.8.0 as the external reference product of its scorecard, like the bench records
 docs/audits/pente-fino-2026-11-26.md | * | migracao | pente-fino codebase audit record documenting fork-rename leftovers and upstream items
