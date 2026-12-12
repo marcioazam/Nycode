@@ -272,7 +272,7 @@
       "head": "86255de30",
       "content": "H8 alone (drop the skill tool in top-level -p, ADR-0052); the round 2 winners go in their own PR",
       "classification": "functional",
-      "status": "PR #597 open (published --no-merge 2026-12-11 20:56), head 86255de30: main d815ffde8 merged (66d95514a); the first gate failed check-refs on a comment that wrote `/skill:name`, fixed in 86255de30; full local gate green (791 s). First request on the local stub, same internal-suite stage and case, no MCP (G9): body 13,250 -> 11,751 characters (-11.3%), tool schemas 6,615 -> 5,126 (skill gone), system text unchanged. Next: remote CI, bench-pr round (functional) after round 2 and the base re-record, merge under G5.",
+      "status": "PR #597 open (published --no-merge 2026-12-11 20:56), head 86255de30: main d815ffde8 merged (66d95514a); the first gate failed check-refs on a comment that wrote the skill command with a bare placeholder name, fixed in 86255de30; full local gate green (791 s). First request on the local stub, same internal-suite stage and case, no MCP (G9): body 13,250 -> 11,751 characters (-11.3%), tool schemas 6,615 -> 5,126 (skill gone), system text unchanged. Next: remote CI, bench-pr round (functional) after round 2 and the base re-record, merge under G5.",
       "number": 597
     },
     {
