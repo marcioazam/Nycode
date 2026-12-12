@@ -946,6 +946,28 @@
         "wait-quiet.sh": "e950e68b4af83cd936d9d41ae9fc3e55f5e81363015e89d86ec4c9abcbad5cca",
         "transcript.py": "3c108ef864446ce0f3f876afa9ae78746f711c1b95cf7b9ea8564200947ad7f6"
       }
+    },
+    "R3_combo_amendment": {
+      "registered": "before any round 3 data (time = commit); round 2 known at k=2, the k=4 extension only by row counts",
+      "arm": "nycode-h17-h20: NYCODE_HEADLESS_AUTONOMY=1 + NYCODE_HEADLESS_PONYTAIL_NO_ENDING=1, same build and conditions",
+      "arms": [
+        "nycode",
+        "nycode-h20",
+        "nycode-h17",
+        "nycode-h17-placebo",
+        "nycode-h22",
+        "nycode-h17-h20"
+      ],
+      "why": "single effects likely below what k=2 separates (+5 pp passes in ~72%); forensics: H17 -> install-to-verify (chess-best-move, dna-insert), H20 -> the ending sentence behind most lexical give-ups (dim 6) and output tokens",
+      "h22_not_in_combo": "every killed command in round 2 had a model-given timeout; H22 only changes calls without one",
+      "decision": "each arm vs control by the round 2 rule with the third amendment; H17 alone also vs placebo P(dacc > 0) >= 0.80",
+      "extension": "fifth amendment reading; the placebo joins when H17 is extended",
+      "winner": "highest estimated accuracy among adopted arms at the k decided; tie -> lower US$/solved ratio; the combined arm wins only if not below any adopted simple arm; the product takes the measured winner (the combined arm ships both changes without the H17 placebo condition)",
+      "power_combo": {
+        "+4pp": 0.58,
+        "+5pp": 0.72,
+        "+6pp": 0.83
+      }
     }
   }
 }
