@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- Clicking a link opens it through the OS opener only for `http:`, `https:` and `mailto:` targets; any other scheme, `file:` included, is not opened and the click falls through as an ordinary click. Link targets come from model output, and the OS openers may run a `file:` target such as a `.bat`. Emitting `file://` links is unchanged, and the terminal's own Ctrl+click on OSC 8 links is outside the TUI (tui audit, `file:` click)
 - Text drawn by the TUI no longer carries bidi embeddings, overrides and isolates (U+202A to U+202E, U+2066 to U+2069); before, only the window title dropped them, so text that others wrote could reorder what a line showed (Trojan Source). Directional marks, Unicode tags and right-to-left letters are untouched (tui audit, Q10).
 - `VStack.render` without a viewport gives a growing `ScrollView` (`basis: 0, grow: 1`) its content height, so the repaint `ui.stop()` leaves behind shows the whole transcript and not only the dock (tui audit, L3-02).
 - Markdown with many unclosed `*` or `_` openers (`**a* ` repeated) parses in linear time instead of quadratic (20 000 characters took over a second). An emphasis opener now looks at most 64 delimiter runs ahead for its closer; a closer further away leaves the opener as text (tui audit, L2b-02).

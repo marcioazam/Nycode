@@ -680,9 +680,9 @@ test("U2: chat leva cache_write e response id, retry vira evento filho e tool le
 	const retry = sp.find((s) => s.name === "nycode.retry");
 	assert.ok(retry);
 	assert.equal(retry.parentSpanId, chat.spanId);
-	assert.equal(attr(retry, "retry.attempt")?.intValue, "1");
-	assert.equal(attr(retry, "retry.delay_ms")?.intValue, "250");
-	assert.equal(attr(retry, "retry.decision")?.stringValue, "backoff");
+	assert.equal(attr(retry, "nycode.retry.attempt")?.intValue, "1");
+	assert.equal(attr(retry, "nycode.retry.delay_ms")?.intValue, "250");
+	assert.equal(attr(retry, "nycode.retry.decision")?.stringValue, "backoff");
 	assert.equal(attr(retry, "http.response.status_code")?.intValue, "429");
 	assert.equal(retriesOriginais, 1, "o onRetry do chamador continua encadeado");
 	const tool = sp.find((s) => s.name === "execute_tool bash");

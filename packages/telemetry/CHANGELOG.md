@@ -4,6 +4,7 @@
 
 ### Breaking Changes
 
+- Operational span attributes carry the `nycode.` namespace, as the OpenTelemetry naming guidance recommends for names that are not semantic conventions: `retry.*` is now `nycode.retry.*`, `skill.*` is `nycode.skill.*` and `sandbox.*` is `nycode.sandbox.*` in `createRetrySpanAttributes`, `createSkillInvocationAttributes`, `createSandboxOutcomeAttributes` and `OPERATIONAL_TELEMETRY_SCHEMA`; `http.response.status_code` keeps its convention name. Backends that filter or group on the old names must use the new ones (telemetry audit, C2)
 - Removed 7 types from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
 - `toOtlpTraces` writes a span without `status` as Unset (`code: 0`), the OTLP default, instead of Ok (`code: 1`); pass `status: { code: 1 }` to keep Ok
 

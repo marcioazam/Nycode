@@ -19,6 +19,8 @@ export const DOUBLE_CLICK_INTERVAL_MS = 500;
 // https://github.com/gnachman/iTerm2/blob/7f4ff739721f95d0b93003d8701c4523a7edf261/sources/Settings/iTermPreferences.m#L743
 const TERMINAL_WORD_SELECTION_JOINERS = new Set(["/", "-", "+", "\\", "~", "_", "."]);
 const wordSegmenter = getWordSegmenter();
+// Only these schemes reach the host opener on a click; `file:` and custom handlers stay plain text.
+const OPENABLE_SCHEME = /^(?:https?|mailto):/i;
 
 interface SelectionPoint {
 	row: number;
@@ -409,7 +411,8 @@ export class TextSelection {
 		const clickedUrl = isClick ? this.pressedUrl : undefined;
 		this.pressedUrl = undefined;
 		// Link targets come from transcript content (model output), so unsafe schemes are plain text here too.
-		if (clickedUrl && this.host.openLink && isSafeHyperlinkTarget(clickedUrl)) {
+		// A click hands the URL to the OS opener, which may run a `file:` target (a .bat, a .desktop): only web and mail.
+		if (clickedUrl && this.host.openLink && isSafeHyperlinkTarget(clickedUrl) && OPENABLE_SCHEME.test(clickedUrl)) {
 			this.anchor = undefined;
 			this.focus = undefined;
 			this.host.openLink(clickedUrl);

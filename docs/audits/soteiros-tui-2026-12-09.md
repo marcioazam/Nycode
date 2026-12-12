@@ -864,3 +864,9 @@ decisão, (d) nota sem alvo estável.
 - Corpos dos testes de `editor/**`, `line-editing/**` e `components/**` além dos cinco lidos por inteiro: lidos pelos
   títulos, pela cobertura e por sondas. `Text` tem um teste, `Spacer` e `MouseRegion` nenhum.
 - Gate completo, cobertura do diff e bench: do orquestrador, no fim.
+
+## Fechamento 2026-12-12 (soteiros 2)
+
+| Item (linha do registro) | O que mudou | Teste (vermelho, depois verde) | Fonte do alvo |
+|---|---|---|---|
+| L1-03 e L2a-05, clique em link `file:` (l.95) | Decisão do dono (delegada): recusar. O clique só passa `http:`, `https:` e `mailto:` ao opener do SO; `file:` e qualquer outro esquema não abrem, sem prompt. A emissão de links `file://` e o Ctrl+clique do terminal não mudam. `text-selection.ts` | `test/alt-screen/host-callbacks.test.ts` "does not pass file: or unknown schemes to the host opener...": vermelho na base (o opener recebeu `file:///tmp/x.bat` e `FILE:...`), 6 de 6 verdes depois | Checklist de segurança do Electron, item 15 ("Do not use shell.openExternal with untrusted content") |
