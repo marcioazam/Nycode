@@ -151,8 +151,10 @@ export function safetyLines(): string[] | undefined {
 
 /** Removes the section `body` (a regex source) and one blank-line separator; prompt sections are joined by blank lines. */
 function stripSection(text: string, body: string): string {
+	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- `body` is one of the fixed PARITY_SECTIONS patterns above, never input
 	const middle = new RegExp(`(?<=^|\\n\\n)${body}\\n\\n`);
 	if (middle.test(text)) return text.replace(middle, "");
+	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- same fixed patterns as above
 	return text.replace(new RegExp(`(?:^|\\n\\n)${body}\\n*$`), "");
 }
 
