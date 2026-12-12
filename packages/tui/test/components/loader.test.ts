@@ -115,6 +115,26 @@ describe("Loader", () => {
 		});
 	}
 
+	// Node's setTimeout rounds below 1 ms up to 1 ms; a denormal like 5e-324 would divide to NaN frames.
+	for (const intervalMs of [5e-324, 0.5]) {
+		it(`clamps intervalMs ${intervalMs} to 1 ms`, () => {
+			const ui = { requestRender: () => {} } as unknown as TUI;
+			const loader = new Loader(
+				ui,
+				(s) => s,
+				(s) => s,
+				"msg",
+				{ frames: ["a", "b"], intervalMs },
+			);
+			assert.strictEqual(frameOf(loader), "a");
+			advance(1);
+			assert.strictEqual(frameOf(loader), "b");
+			advance(1);
+			assert.strictEqual(frameOf(loader), "a");
+			loader.stop();
+		});
+	}
+
 	it("accepts the largest interval Node can schedule and a short valid one", () => {
 		const ui = { requestRender: () => {} } as unknown as TUI;
 		const make = (intervalMs: number) =>

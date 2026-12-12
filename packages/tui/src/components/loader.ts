@@ -10,6 +10,8 @@ export interface LoaderIndicatorOptions {
 
 const DEFAULT_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const DEFAULT_INTERVAL_MS = 80;
+// Node's setTimeout rounds anything below 1 ms up to 1 ms; a denormal such as 5e-324 would make the frame NaN.
+const MIN_INTERVAL_MS = 1;
 /** Largest delay Node's setTimeout takes; above it the timer fires after 1 ms. */
 const MAX_INTERVAL_MS = 2 ** 31 - 1;
 
@@ -82,7 +84,7 @@ export class Loader extends Text {
 		const intervalMs = indicator?.intervalMs;
 		this.intervalMs =
 			intervalMs !== undefined && Number.isFinite(intervalMs) && intervalMs > 0 && intervalMs <= MAX_INTERVAL_MS
-				? intervalMs
+				? Math.max(intervalMs, MIN_INTERVAL_MS)
 				: DEFAULT_INTERVAL_MS;
 		this.currentFrame = 0;
 		this.start();

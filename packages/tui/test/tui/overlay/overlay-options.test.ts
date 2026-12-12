@@ -479,7 +479,7 @@ describe("TUI overlay options", () => {
 		for (const options of [
 			{ row: 1.5 },
 			{ anchor: "center" as const, offsetY: 0.5 },
-			{ col: 2.5 },
+			{ col: 2.5, width: 20 },
 			{ width: 20.5 },
 		]) {
 			it(`renders ${JSON.stringify(options)} without throwing and keeps every line full width`, async () => {
@@ -492,7 +492,7 @@ describe("TUI overlay options", () => {
 
 				const rows = terminal.getViewport().filter((line) => line.includes("OVERLAY"));
 				assert.strictEqual(rows.length, 1);
-				for (const line of terminal.getViewport()) assert.ok(visibleWidth(line) <= 80);
+				assert.strictEqual(visibleWidth(rows[0] ?? ""), 80);
 				tui.stop();
 			});
 		}

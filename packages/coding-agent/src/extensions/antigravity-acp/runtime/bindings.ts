@@ -150,6 +150,18 @@ export async function authenticateForCredential(
 	);
 }
 
+// JSON escapes only U+0000-U+001F. DEL, the C1 controls (U+009B is the 8-bit CSI, U+009D the OSC) and the bidi
+// format characters stay raw, so they are written as \uXXXX: the details stay valid JSON and show that a hidden
+// character was there.
+const UNESCAPED_HIDDEN_CHARACTERS = /[\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+
+function escapeHiddenCharacters(json: string): string {
+	return json.replace(
+		UNESCAPED_HIDDEN_CHARACTERS,
+		(character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+	);
+}
+
 export function permissionView(permission: PendingPermission): PermissionView {
 	const call = permission.request.toolCall;
 	const details = {
@@ -158,7 +170,7 @@ export function permissionView(permission: PendingPermission): PermissionView {
 		content: call.content,
 		rawInput: call.rawInput,
 	};
-	const visibleDetails = JSON.stringify(details, null, 2).slice(0, 8_000);
+	const visibleDetails = escapeHiddenCharacters(JSON.stringify(details, null, 2)).slice(0, 8_000);
 	return {
 		id: permission.id,
 		// The agent chooses the title and option names; the dialog must not draw its escape sequences.

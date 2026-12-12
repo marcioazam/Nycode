@@ -822,13 +822,19 @@ decisão, (d) nota sem alvo estável.
 - F2 (b), corrigido, no coding-agent: o título e os rótulos do diálogo de permissão do Antigravity vinham do agente
   sem filtro e podiam redesenhar o prompt de aprovação. `permissionView` usa `sanitizeDisplayLines` no título e
   `sanitizeDisplayLine` em cada rótulo, como o diálogo do MCP. Teste: `runtime-hardening.test.ts`, "strips terminal
-  sequences from the agent-provided permission title and option names" (vermelho no HEAD); o texto comum e o JSON dos
-  detalhes não mudam (teste "leaves an ordinary permission title and option name unchanged").
+  sequences from the agent-provided permission title and option names" (vermelho no HEAD); o texto comum não muda (teste
+  "leaves an ordinary permission title and option name unchanged"). Revisão de 2026-12-12: o JSON dos detalhes
+  (`locations`, `content`, `rawInput`, também do agente) não era seguro: `JSON.stringify` só escapa U+0000 a U+001F,
+  então DEL, os C1 (U+009B é o CSI de 8 bits, U+009D o OSC) e os controles bidi passavam crus ao título.
+  `permissionView` agora os escreve como `\uXXXX` depois do `JSON.stringify` (o JSON continua válido e o usuário vê que
+  havia um caractere oculto). Teste: "escapes C1, DEL and bidi characters in the agent-provided permission details"
+  (vermelho antes da correção).
 - F3 (b), corrigido: `intervalMs` infinito ou `NaN` dava `startedAt = NaN` e recursão até `RangeError`; um valor
   finito acima de 2^31-1 armava um timer de 1 ms. `Loader.setIndicator` só aceita finito com `0 < intervalMs <=
   2^31-1` e cai no padrão de 80 ms nos demais casos (o mesmo que já fazia com 0 e negativos). Testes:
   `loader.test.ts`, "falls back to the default interval for intervalMs ..." (3 de 6 vermelhos) e "accepts the largest
-  interval Node can schedule".
+  interval Node can schedule". Revisão de 2026-12-12: um valor positivo abaixo de 1 ms (`5e-324`) passava e dava frame
+  `NaN`; agora sobe para 1 ms, o menor timer do Node (teste "clamps intervalMs ... to 1 ms").
 - F4 (b), corrigido: `SettingsList` passa `currentValue` e `description` por `replaceControlCharacters` (a descrição
   por linha, para manter as quebras), como já fazia com o rótulo. Teste: `settings-list.test.ts`, "shows control
   characters of a current value and a description as spaces".
