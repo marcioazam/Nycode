@@ -282,6 +282,33 @@ describe("openrouter-chat-images", () => {
 		expect(nativeReason.errorMessage).toBe("Provider finish_reason: error (native_finish_reason: IMAGE_SAFETY)");
 	});
 
+	it("returns stopReason error when a stop response carries text but no image", async () => {
+		const mock = makeFetch({
+			id: "gen-text-only-1",
+			choices: [{ finish_reason: "stop", message: { content: "I cannot draw that." } }],
+		});
+		const model: ImageModel<"openrouter-chat-images"> = {
+			type: "image",
+			id: "google/gemini-2.5-flash-image",
+			name: "Gemini 2.5 Flash Image",
+			api: "openrouter-chat-images",
+			provider: "openrouter",
+			baseUrl: "https://openrouter.ai/api/v1",
+			input: ["text", "image"],
+			output: ["image", "text"],
+			cost: { input: 0.3, output: 2.5, cacheRead: 0.03, cacheWrite: 0.083333 },
+		};
+
+		const output = await generateImages(
+			model,
+			{ input: [{ type: "text", text: "A compass rose" }] },
+			{ apiKey: "test", fetch: mock.fetch },
+		);
+		expect(output.stopReason).toBe("error");
+		expect(output.errorMessage).toBe("Provider returned no images: I cannot draw that.");
+		expect(output.output).toEqual([{ type: "text", text: "I cannot draw that." }]);
+	});
+
 	it("applies OpenRouter reported usage.cost on successful image generation", async () => {
 		const mock = makeFetch({
 			id: "gen-ok-1",

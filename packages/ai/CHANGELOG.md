@@ -29,6 +29,8 @@
 
 ### Fixed
 
+- A telemetry adapter call that throws now emits one process warning per distinct message (at most 32 messages kept) instead of being dropped silently; the request flow and the public API are unchanged (soteiros 2, 2026-12-12)
+- OpenRouter chat image generation (`openrouter-chat-images`) returns `stopReason: "error"` with `Provider returned no images` (plus any text the provider sent) when the response has no image, as `openrouter-images` already did (soteiros 2, 2026-12-12)
 - `retryAssistantCall` spreads its backoff delay over 75-100 % of the computed value (jitter, as in the Anthropic and OpenAI SDKs); a server-requested `Retry-After` is still a floor and `maxAgentDelayMs` the ceiling
 - HTTP 408 Request Timeout (`408` in the text or `"code":408`) is retried like the other transient statuses
 - `extractRetryAfterMs` ignores a `Retry-After` value that is neither delay-seconds nor an HTTP-date (`-5` used to mean a zero wait); the retry then uses its normal backoff
