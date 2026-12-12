@@ -394,6 +394,31 @@ def test_missing_values_cap_outside_the_transcript_measures() -> None:
     assert rule.compare(f, lo_recs([0.0] * 100), LO)["verdict"] == rule.PASS
 
 
+def test_tokens_measure_is_a_transcript_measure() -> None:
+    # Harbor rows carry no tokens: the value comes only from the transcript (evidence.collect), so the measure
+    # follows the 40-task floor, not the 5% cap on tasks without a value.
+    (tokens,) = next(ms for n, _, ms in rule.DIMENSIONS if n == 4)
+    assert tokens.key == "tokens" and tokens.transcript
+
+    def arms(n_ref: int, n_focus: int = 100) -> tuple[list[Any], list[Any]]:
+        ref = [rec(f"t{i}", tokens=1000.0 if i < n_ref else None) for i in range(100)]
+        focus = [
+            rec(f"t{i}", tokens=1000.0 if i < n_focus else None) for i in range(100)
+        ]
+        return focus, ref
+
+    # 31 of 100 reference tasks without a value (> 5%), 69 with: measured
+    out = rule.compare(*arms(69), tokens)
+    assert out["n"] == 69 and out["verdict"] in (rule.PASS, rule.FAIL)
+    # exactly the floor on both sides: measured
+    assert rule.compare(*arms(40, 40), tokens)["verdict"] in (rule.PASS, rule.FAIL)
+    # below the floor: not measured, with the transcript reason
+    low = rule.compare(*arms(39), tokens)
+    assert low["verdict"] == rule.NOT and "39 tarefas com transcrição" in low["reason"]
+    low = rule.compare(*arms(100, 39), tokens)
+    assert low["verdict"] == rule.NOT and "39 tarefas com transcrição" in low["reason"]
+
+
 def test_rounds_are_not_mixed_across_options(tmp_path: Path, capsys: Any) -> None:
     rounds = [str(p) for p in two_arms(tmp_path / "tb")]
     # the same directory in two options
