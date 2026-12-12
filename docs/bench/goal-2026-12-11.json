@@ -1189,6 +1189,16 @@
         "refusal-probe-agent.sh": "dc67063c274ade084a9b4b1338a81ebfe4119feac46cf525ddb6d508e1695917",
         "refusal-probe-run.sh": "416745b42f79bdef1b9a9b43f5949abaf3dd4ec5b7daf58f36ee689c847b25dc"
       }
+    },
+    "final_refusal_amendment_2026_12_12": {
+      "registered": "before any final-round data (time = commit)",
+      "finding": "bench/runners.py marks error='refusal' when Harbor's exception names the safeguards; Nycode -p exits non-zero on a final refusal (excluded by bench.stats.excluded_run and counted as infra by verdict-a.py), Pi 1.8.0 exits 0 (the same event is a plain failure: stored Pi reference 0 of 6 on crack-7z-hash, vulnerable-secret, break-filter-js-from-html, passed false, no error); the goal's preregistration counts a refusal as a failure",
+      "effect": "the readings differ only with refusal rows, in either direction (dropping the task hides a loss or a partial win); example outside any decision: round 2 nycode-parity-bashbg k2 vs Pi: dacc -6.3 pp (bench) vs -5.6 pp (symmetric), US$/solved ratio 1.245 vs 1.406",
+      "rule": "final rounds of criterion (a) (TB, internal aggregate and each suite): when a final round or a reference has error='refusal' rows, the symmetric reading decides (every such row, both sides, counts as a failure, cost kept); verdict-a.py's reading is reported beside it; applied by hand, verdict-a.py unchanged",
+      "unchanged": "real infra exclusions and the 5% cap, references, thresholds, other final-round conditions",
+      "tool_sha256": {
+        "refusal-symmetric.py": "cd28141a079cec02a4dd9558c1f4e7b331f07e53cfa01f2f05c47fee6b4f0df3"
+      }
     }
   }
 }
