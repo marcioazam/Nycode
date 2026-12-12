@@ -769,3 +769,17 @@ test("H17: before_agent_start injeta a frase sem UI; com UI e subagente-com-UI n
 		on.restore();
 	}
 });
+
+test("H17: um subagente filho (depth 1, sem UI) herda a variável mas não recebe a frase", () => {
+	const child = load([], { ...ON("NYCODE_HEADLESS_AUTONOMY"), NYCODE_SUBAGENT_DEPTH: "1" });
+	try {
+		const out = must(child.handlers.before_agent_start, "before_agent_start")(
+			{ systemPrompt: "base" },
+			{ hasUI: false },
+		) as { systemPrompt: string };
+		assert.ok(out.systemPrompt.endsWith(HEADLESS_PROMPT));
+		assert.ok(!out.systemPrompt.includes(AUTONOMY_SENTENCE));
+	} finally {
+		child.restore();
+	}
+});

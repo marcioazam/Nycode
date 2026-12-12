@@ -273,8 +273,10 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 			event.systemPromptOptions.skills = [];
 		}
 		if (event.systemPrompt.includes("<headless>")) return undefined;
-		if (addPromptSection(event, "headless", headlessBody(process.env))) return undefined;
-		return { systemPrompt: `${event.systemPrompt}\n\n${headlessBlock(process.env)}` };
+		// H17 and its placebo apply to the top-level run only; a subagent child inherits the variables.
+		const promptEnv = isTopLevelHeadless(false, process.env.NYCODE_SUBAGENT_DEPTH) ? process.env : {};
+		if (addPromptSection(event, "headless", headlessBody(promptEnv))) return undefined;
+		return { systemPrompt: `${event.systemPrompt}\n\n${headlessBlock(promptEnv)}` };
 	});
 	nycode.on("session_start", (_event, ctx) => {
 		if (ctx.hasUI) return;
