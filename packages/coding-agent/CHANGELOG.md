@@ -42,6 +42,7 @@
 
 ### Fixed
 
+- `nycode-session start` returns the Nycode exit code when the process exits between the running check and the attach; before, the attach pre-check failed to list the clients of the vanished tmux server and the command exited 1 with "attach recusado" and a wrong "sessão segue viva".
 - `nycode -p "/goal ..." --output-format json` now writes the result with `"is_error": true` and `"subtype": "error"` when the goal ends with exit code 3 (impossible) or 6 (budget); before it wrote `false` and `"success"` and then exited non-zero. `docs/cli.md` says so.
 - The settings schema no longer accepts `extensionsIsolation: "auto"`; the reader never honoured it and used `"worker"`. Only `"worker"` and `"in-process"` validate.
 - A `cyber` or `frontier_llm` refusal from `claude-sonnet-5-5` now reruns on `claude-sonnet-5` when no fallback is configured, matching Anthropic's documented Sonnet 5.5 fallback; before, the run ended on the refusal. A refusal that arrives mid-stream after a partial tool call now falls back too; the partial call never runs and is dropped from the context.
