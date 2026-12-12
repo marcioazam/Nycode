@@ -916,6 +916,36 @@
       "tui_linker_flags": "closed with a recorded reason: no macOS/Windows toolchain on this host, no known memory defect",
       "coverage_gate_and_native_ci": "separate CI PR after #595",
       "delivery": "fixes go into PR #595 before its bench-pr round"
+    },
+    "final_decision_tools_2026_12_12": {
+      "registered": "before any final-round data (time = commit); bench-reviewer approved after three passes",
+      "same_code": "every final round's meta.json git_sha equals --sha, an ancestor of origin/main; no affects escape",
+      "validity": "refuse: not_verified, incomplete or duplicated runs, missing input files; NOT_MEASURED: mean start load > 20.0 (load-start.json, also for the three round Q arms), G9 g9.json not seeing every run (S1 manual), TB SCORE_INTEGRITY not PASS",
+      "no_choice_after_data": "outputs never overwritten (--again writes beside), append-only final-verdicts.log with input sha256",
+      "criterion_a": "G1; internal aggregate needs the six suites and 49 tasks; 5% infra cap on the aggregate and the TB set; each 'ahead by the goal's rule (P >= 0.80)' printed with whether the IC90 excludes 0",
+      "criterion_b": "one roll-up: the 10 module dimensions pass against both references, dimension 11 has 4 PASS on the final SHA, and a ./test.sh proof exists for the final SHA (G2 item 1); an invalid round makes only its dimensions not measured (TB 1,2,3,4,5,6,10; internal 3,8; Q 9)",
+      "stats_pins": {
+        "bench/stats.py": "1f2106274aa4fb518975f14f1b0a1bb8c8e98ea48c4da999d55e008dbe24f46b",
+        "bench/sota/stats_paired.py": "e6d4b71ef936710f9b31629849ff7fec2f2478b8af8947dff248cf63c950ff44"
+      },
+      "reference_runs_pinned": 12,
+      "queue": "goal11-final.lock held for each final script's whole run; SHA validated before spend",
+      "tools_sha256": {
+        "verdict-a.py": "4bf7d347758c77ddcf6a31ccef0345a97ea02fa8973756b77279c2523f7418ca",
+        "verdict_a_selftest.py": "ccd2fe96e5667dd45cf8161dd9a105578d8fd9e41e95184404bfa9ddc66c91cf",
+        "dims-final.sh": "eb0b6b5e0c9445ec23eb26d48426abbdc8c8b4af3c8468cd9cac69bddc42192e",
+        "dim11-final.sh": "3de92e9a8c66d330354ca2b2dc572ffd865ab2344f95fceaf3ef867ab2f75931",
+        "goal11-final-lib.sh": "cad066796423d94138dcc420a6e2ef37f8737930b3cba05f1dedecac804cf968",
+        "goal11-final-tb.sh": "b91ee5fdff3237e79480af231a721dbcea410b3c499c2e10d8db8f7fe4955aaf",
+        "goal11-final-internal.sh": "15fb793eaf17fd2b9f07970b91eb0f0b10dc30a0f464996811040e97dec53860",
+        "goal11-final-q.sh": "a7a54f62952b582b16c693a755fc6629b57d4f59868a626633107d9e8047e0f7",
+        "goal11-final-faults.sh": "20854da915644e3a452d5f7ab89fd99b8abf5d898f7c2d8ed15976fbefde7c62",
+        "goal11-final-startup.sh": "226e4a6ee53368d9bcae2d4c237d66a9254ef467f8113fbf9a314d1b40e89610",
+        "load-effect.py": "28b89ee1dd11802a23e4ba898bdc0b9b3f4da027b57189405850af5b6d5d4392",
+        "mcp-qc.py": "3fd6ed501159fed2c61119c01ce7be63f15728f9700df2ee2861b4b5d5027673",
+        "wait-quiet.sh": "e950e68b4af83cd936d9d41ae9fc3e55f5e81363015e89d86ec4c9abcbad5cca",
+        "transcript.py": "3c108ef864446ce0f3f876afa9ae78746f711c1b95cf7b9ea8564200947ad7f6"
+      }
     }
   }
 }
