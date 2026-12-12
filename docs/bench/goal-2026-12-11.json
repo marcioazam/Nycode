@@ -155,7 +155,17 @@
       "text": "no default bash timeout in the top-level headless run (a bash call without a model-given timeout is never killed nor moved to the background); the timeout parameter says 'Timeout in seconds (optional, no default timeout)', the reference agent's text; model-given timeouts unchanged",
       "evidence": "Pi 1.8.0 bash has no default timeout (docs/research/2026-12-11-timeout-bash-headless.md); round 1: 8 Nycode runs had a command killed by the deadline vs 1 for Pi, all CPU-heavy; 8 Nycode runs with a timeout (7 agent, 1 verifier) vs 4 for Pi",
       "certainty": "low to medium (mechanism measured, effect unknown; a never-ending foreground command holds the run until the Harbor agent timeout, as in Pi)",
-      "enters_if": "H9 does not reach the product (both change the same deadline); in case A or B of round 3"
+      "enters_if": "H9 does not reach the product (both change the same deadline); in case A or B of round 3",
+      "toggle": "nycode-h22, NYCODE_HEADLESS_BASH_NO_DEFAULT_TIMEOUT=1, branch exp/goal11-r3-toggles 05b8db020 (module moved to extensions/_shared/shell in 80ac16d78, no behavior change)"
+    },
+    {
+      "id": "H23",
+      "status": "preregistered conditional round 3 arm (case A: H11 reaches the product)",
+      "text": "in the top-level headless request only, the read tool loses the pages and allow_large parameters (properties and required) and its description drops their text, matching the reference agent's read; the tool itself is unchanged",
+      "evidence": "criterion (c) first request, strict rule (G10, secondary measures): H11 arm (with H9) 2,709 tokens median vs Pi 2,613 (round 2 mechanism control, a build property, not an outcome); H11 product + H16 ~2,620, still above; Nycode read is ~520 characters (~120 tokens) larger than Pi's",
+      "certainty": "high on the prefix mechanism (deterministic), unknown on accuracy (PDF and >10 MiB reads lose their dedicated parameters)",
+      "enters_if": "case A of round 3 (H11 in product), with H16",
+      "toggle": "nycode-h23, NYCODE_HEADLESS_READ_PARITY=1, branch exp/goal11-r3-toggles bcbcddf96"
     }
   ],
   "rounds": [
@@ -609,6 +619,7 @@
       "cc_caveats": "CC reference ran on another PC (#538), --jobs 3, unknown load, SCORE_INTEGRITY: FAIL; results from its runs.jsonl as in criterion (a); dimensions 2 and 6 only on tasks with transcripts on both sides (50 today), 'not measured' below 40; those tasks are not a random sample: the module prints how many tasks entered out of how many were pairable, and the scoreboard text carries the sample caveat; per-task values use only the runs with a transcript (sometimes 1 of 2 for CC)",
       "overall": "criterion (b) passes only if all 11 dimensions pass against both references; a dimension without final data is 'not measured', never 'non-inferior'"
     },
-    "R3_H22_amendment": "round 3 amendment (time = commit), before any round 2 result was used (round 2 paused by the bench account cap, not analysed): conditional arm H22 nycode-h22 joins case A or B only if H9 does not reach the product; decision per arm vs control by the round 2 rule with the third amendment; secondary: commands killed by the deadline, agent timeouts, wall p50, US$ per task"
+    "R3_H22_amendment": "round 3 amendment (time = commit), before any round 2 result was used (round 2 paused by the bench account cap, not analysed): conditional arm H22 nycode-h22 joins case A or B only if H9 does not reach the product; decision per arm vs control by the round 2 rule with the third amendment; secondary: commands killed by the deadline, agent timeouts, wall p50, US$ per task",
+    "R3_H23_amendment": "round 3 second amendment (time = commit), before any round 2 outcome was used: arm H23 nycode-h23 joins case A (with H16) so the product prefix can fall below Pi's under the strict rule; decision per arm vs control by the round 2 rule with the third amendment; secondary: first-request tokens, PDF and large-file reads, US$ per task; the fake-server first request of every round 3 arm is recorded before the round"
   }
 }

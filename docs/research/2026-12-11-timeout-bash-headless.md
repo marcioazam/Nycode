@@ -69,3 +69,41 @@ isso ao `-p` do Nycode atrás de uma chave experimental. A decisão é do A/B pr
   modelo terminar o turno com um build em segundo plano, o verificador do TB roda com o build pela metade; o aviso
   manda esperar, e o modelo decide. A rodada 2 mede essa variante como está. Uma espera no fim do turno, com mais um
   turno para o modelo, seria outra hipótese, com pré-registro e A/B próprios.
+
+## Outros harnesses e evidência medida (conferido em 2026-12-11 ~23:55, para a H22)
+
+Pesquisa com Perplexity e provedores independentes (Exa, Parallel, Keenable); páginas primárias lidas pelo
+`perplexity-scout` e relidas pelo `claim-verifier` em 2026-12-12 ~00:05, que corrigiu as linhas do Codex e do
+OpenHands e o escopo de três números. Só entram as afirmações conferidas na fonte; as outras estão nas lacunas.
+
+| Harness | Prazo padrão por comando | No prazo | Fonte |
+|---|---|---|---|
+| Codex CLI (`exec_command`) | no modo interativo, o padrão, o comando devolve o controle após ~10 s; a variante one-shot tem prazo de 10 s (`DEFAULT_EXEC_COMMAND_TIMEOUT_MS`), que o modelo muda com `timeout_ms` | no modo interativo não mata: o comando segue rodando; na variante one-shot, mata o grupo de processos (código 124) | `codex-rs/core/src/exec.rs` e `codex-rs/core/src/tools/handlers/unified_exec/exec_command.rs` (commit `60947e2`) |
+| Gemini CLI | prazo de inatividade, que recomeça a cada saída do comando; valor ≤ 0 desliga | cancela o comando e manda a saída parcial; o modelo pode pedir `is_background` | `packages/core/src/tools/shell.ts` |
+| OpenHands (SDK) | sem `timeout`, pausa quando o comando fica sem saída nova e pergunta ao modelo; com `timeout`, prazo suave: ao estourar, também pergunta se continua ou para | não mata no prazo suave (código −1: ainda rodando) | `openhands-tools/openhands/tools/terminal/definition.py` |
+| mini-SWE-agent | 30 s; o modelo não escolhe | mata o grupo de processos e devolve erro | `src/minisweagent/environments/local.py` |
+| Terminus 2 (versão do terminal-bench 1) | o modelo escolhe quanto esperar por comando, até 60 s; o envio não bloqueia | o comando segue no terminal (lido do envio sem bloqueio) | `terminal_bench/agents/terminus_2/terminus_2.py` |
+
+- Medida publicada (HarnessTax, <https://arxiv.org/abs/2612.05657>, 2026-12-03), no TB-Science (prazo de 8 h por
+  execução), com um modelo: uma de 70 execuções do Pi "hangs on one command until the deadline because Pi's bash tool
+  lacks a default timeout". O mesmo trabalho mede que, quando define o prazo explicitamente, o modelo o aumenta em 94%
+  de 3.841 definições; que embrulha comandos no próprio `timeout` em 79% das execuções do Claude Code e 72% das do Pi;
+  e que um modelo pôs o `timeout` do Pi em todas as 70 execuções que chamaram o `bash` (nenhuma travou), contra 22 de
+  67 de outro modelo. A mediana de uma execução no TB2 (contêiner inteiro, com preparo e verificação; todos os
+  modelos e harnesses) é de ~4 min.
+- Não há ablação publicada que varie só o prazo por comando. A comparação de 30 s (mini-swe-agent) com nenhum prazo
+  (Pi, OpenCode) no SWE-Bench Pro V2 (<https://arxiv.org/abs/2610.24206>) troca o scaffold inteiro. O
+  <https://arxiv.org/abs/2611.08417> varia o prazo do agente no TB 2.1, não o de cada comando: no prazo padrão, mais
+  da metade das falhas termina por prazo (de 18% a 68% conforme o harness), e um prazo maior fecha a maior parte da
+  diferença entre Codex e Terminus-2 com modelos da OpenAI.
+- Leitura para a H22: dos harnesses conferidos, a maioria devolve o controle ao modelo e deixa o comando rodando
+  (Codex no modo interativo, Claude Code, Terminus 2, OpenHands no prazo suave); matar no prazo é o caso do
+  mini-SWE-agent (30 s) e do Gemini CLI (inatividade); só o Pi deixa o comando sem prazo, bloqueando até ele sair. Sem
+  prazo, um comando que nunca termina consome o prazo do agente (o caso do Pi no HarnessTax). Com prazo de 600 s que
+  mata, o Nycode perdeu comandos de CPU pesada na rodada 1. O desenho com mais apoio é o da H9 (o padrão do Claude
+  Code: devolve o controle e deixa rodando); a H22 só roda se a H9 não chegar ao produto, como diz a emenda. A
+  certeza de ganho da H22 é baixa a média; quem decide é o A/B.
+- Lacunas: não conferi o valor padrão do Gemini CLI (300 s, segundo o Perplexity), a versão do Terminus 2 que o
+  Harbor usa no TB2, nem o ponto de uso da variante one-shot do Codex (qual configuração a ativa). O número de "34
+  execuções do Pi travadas" (Li et al., arXiv 2610.00917) só aparece num resumo secundário e fica de fora. Os
+  `timeout_sec` por tarefa do TB 2.1 não foram listados.
