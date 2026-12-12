@@ -6,6 +6,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tomllib
 import types
 from collections.abc import Iterator
 from pathlib import Path
@@ -249,6 +250,28 @@ def test_only_the_allowlisted_arm_env_is_forwarded(
     agent, _ = _install(na, tmp_path, monkeypatch)
     assert "NYCODE_SECRET_TOKEN" not in agent.calls[2][2]
     assert agent.calls[2][2]["NYCODE_TODO_SYNC_V2"] == "1"
+
+
+def test_every_headless_arm_switch_reaches_the_container(na: Any) -> None:
+    """A headless experiment switch (the Terminal-Bench arms) missing from _ARM_ENV is silently dropped in Harbor, and
+    the arm would run as the control."""
+    arms = tomllib.loads((BENCH / "arms.toml").read_text())
+    headless = {
+        name: arm
+        for name, arm in arms.items()
+        if arm.get("bin") == "arms/nycode"
+        and any(k.startswith("NYCODE_HEADLESS_") for k in arm.get("env", {}))
+    }
+    assert headless["nycode-h17-h20"]["env"] == {
+        "NYCODE_HEADLESS_AUTONOMY": "1",
+        "NYCODE_HEADLESS_PONYTAIL_NO_ENDING": "1",
+    }
+    missing = {
+        name: sorted(set(arm["env"]) - set(na._ARM_ENV))
+        for name, arm in headless.items()
+        if set(arm["env"]) - set(na._ARM_ENV)
+    }
+    assert not missing, missing
 
 
 def test_run_ends_options_before_an_instruction_starting_with_a_dash(na: Any) -> None:
