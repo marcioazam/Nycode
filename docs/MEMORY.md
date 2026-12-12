@@ -15,6 +15,16 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 
 ## Entradas
 
+- 2026-12-12 bench: o bundle do Harbor (`bench/harbor/bundle.sh`) não levava `packages/coding-agent/resources/`, que o
+  pacote npm (`files`) e o binário (`build-binaries.sh`) levam. No contêiner do Terminal-Bench o prompt saía sem
+  contrato (o piso do headless não acha `instructions/headless.md`), sem a ferramenta `skill` e com o `<ponytail>` do
+  texto de reserva: 3.877 tokens no 1º pedido do controle contra ~4.670 com `resources/` (+795; o braço
+  `nycode-parity-bashbg` carregaria +~457 da `skill`). A lista do §2.2 de `09-paridade-e-benchmark.md` partia do que o
+  JS do bundle precisa para rodar, sem decisão sobre `resources/`. Agora o `bundle.sh` copia só os arquivos
+  rastreados de `resources/` (`git ls-files`; `schemas/` não é lido pelo runtime e fica de fora). Rodadas de TB
+  anteriores medem a variante sem `resources/`. Evidência: captura do 1º pedido
+  com e sem `resources/` (lane bundle-fidelity, 2026-12-12) e `bench/tests/harbor/test_nycode_bundle.py`.
+
 - 2026-12-02 testes: `./test.sh` herda o `TMPDIR`, e o de um subagente do Nycode é longo
   (`/tmp/nycode-scratch/<pid>-<id>`, `core/subagent/scratch.ts`). Com ele, dois testes do coding-agent falham só
   pelo tamanho do caminho: `bg-sessions/lifecycle.test.ts` (`listen EINVAL`, socket Unix acima do limite de

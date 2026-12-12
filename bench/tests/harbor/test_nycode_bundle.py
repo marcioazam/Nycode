@@ -1,5 +1,6 @@
 """bench/harbor/bundle.sh on a fake checkout and a fake arm stage: what the tarball holds, and what stops it."""
 
+import os
 import subprocess
 import tarfile
 from pathlib import Path
@@ -49,6 +50,15 @@ def _fixture(tmp: Path) -> tuple[Path, Path]:
         ".env",
     ):
         (agent / f).write_text("secret-ish")
+    res = pkg / "resources"
+    for f in ("instructions/headless.md", "skills/ponytail/SKILL.md", "bin/tool"):
+        (res / f).parent.mkdir(parents=True, exist_ok=True)
+        (res / f).write_text("x")
+    (res / "bin/tool").chmod(0o755)
+    # resources/ ships tracked files only: bundle.sh reads the git index, so the fixture repo is a real one
+    git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    for cmd in (["init", "-q"], ["add", "packages/coding-agent/resources"]):
+        subprocess.run(["git", "-C", str(tmp / "repo"), *cmd], env=git_env, check=True)
     return tmp / "repo", tmp / "stage"
 
 
@@ -78,6 +88,8 @@ def test_bundle_holds_the_build_runtime_and_only_the_owner_layer(
         ".local/lib/nycode/dist/modes/interactive/assets/x.png",
         ".local/lib/nycode/dist/core/export-html/template.html",
         ".local/lib/nycode/docs/a.md",
+        ".local/lib/nycode/resources/instructions/headless.md",
+        ".local/lib/nycode/resources/skills/ponytail/SKILL.md",
         ".local/lib/nycode/node_modules/jiti/package.json",
         ".local/lib/nycode/node_modules/@silvia-odwyer/photon-node/package.json",
     } <= names
@@ -93,6 +105,25 @@ def test_bundle_holds_the_build_runtime_and_only_the_owner_layer(
         if "node_modules/chalk" in n or n.startswith(".local/lib/nycode/dist/cli")
     ]
     assert "bundle ok" in r.stdout
+
+
+def test_bundle_ships_tracked_resources_only_and_keeps_modes(tmp_path: Path) -> None:
+    """The npm package and the binary ship resources/ (contract, skills, ponytail); a bundle without it measures a
+    product nobody installs (2026-12-12). Untracked files of a checkout (pycache, test output) must stay out."""
+    repo, stage = _fixture(tmp_path)
+    junk = repo / "packages/coding-agent/resources/skills/ponytail/notes-untracked.txt"
+    junk.write_text("junk")
+    out = tmp_path / "b.tgz"
+    r = _bundle(repo, stage, out)
+    assert r.returncode == 0, r.stderr
+    with tarfile.open(out) as t:
+        names = set(t.getnames())
+        tool = t.getmember(".local/lib/nycode/resources/bin/tool")
+    assert ".local/lib/nycode/resources/skills/ponytail/SKILL.md" in names
+    assert (
+        ".local/lib/nycode/resources/skills/ponytail/notes-untracked.txt" not in names
+    )
+    assert tool.mode & 0o111
 
 
 def test_bundle_refuses_an_unbuilt_checkout(tmp_path: Path) -> None:

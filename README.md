@@ -57,6 +57,8 @@ Measured 2026-12-04 to 2026-12-09 with Claude Sonnet 5.5 (effort medium), one su
 
 Nycode's pass@1 covers 78 tasks: on 3 security-themed tasks (`crack-7z-hash`, `vulnerable-secret`, `break-filter-js-from-html`) the model API refused every Nycode run, and the bench drops refusals as runs that say nothing about the agent. Counting those 7 refusals as failures, Nycode solves 79.0%.
 
+Until 2026-12-12 the bench's Terminal-Bench bundle left out the package's `resources/` (the headless contract, the `skill` tool's skills and the ponytail text), which the npm package and the binary ship. The Nycode Terminal-Bench numbers above therefore measure Nycode without them, with a first request about 800 tokens shorter than the installed product's. Later rounds measure Nycode as installed.
+
 **Internal suites:** 49 tasks with 2 or 3 runs each (125 runs per agent).
 
 - S8: 12 repositories of 20 to 40 files with a spec and hidden tests.
