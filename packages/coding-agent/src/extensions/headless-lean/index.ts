@@ -370,8 +370,11 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	});
 	nycode.on("session_start", (_event, ctx) => {
 		if (ctx.hasUI) return;
+		process.env.CLAUDE_CODE_DISABLE_TERMINAL_TITLE ??= "1";
+		// Fork snapshot children must keep the parent's exact active tool loadout to preserve prompt cache.
+		if (process.env.NYCODE_FORK_SNAPSHOT === "1") return;
 		// H9 (ADR-0053): same inputs as the bash tool, from the session's resolved settings (trusted project included),
-		// read once here like the tool's own snapshot at creation
+		// read once here like the tool's own snapshot at creation; a fork child reads nothing (its requests leave early)
 		const settings = nycode.getSettings();
 		bashPolicy = headlessBashPolicy({
 			hasUI: false,
@@ -379,9 +382,6 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 			backgroundOnTimeout: resolveNycodeSettings(settings, process.env).tools.bash.backgroundOnTimeout,
 			userTimeoutSet: settings.tools?.timeouts?.bash !== undefined,
 		});
-		process.env.CLAUDE_CODE_DISABLE_TERMINAL_TITLE ??= "1";
-		// Fork snapshot children must keep the parent's exact active tool loadout to preserve prompt cache.
-		if (process.env.NYCODE_FORK_SNAPSHOT === "1") return;
 		const active = nycode.getActiveTools();
 		const kept = headlessTools(active, process.argv);
 		// subagente (depth >= 1) também roda sem UI e precisa de memory/lsp_*: fica fora do corte
