@@ -91,6 +91,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The coverage gate diffs against the base (docs/ci-local.md, ADR-0053).
+          fetch-depth: 0
           lfs: true
           persist-credentials: false
 
@@ -101,12 +103,28 @@ jobs:
           # The tag run is the release candidate: no package-manager cache, so a PR-written cache cannot reach it.
           package-manager-cache: false
 
-      # fd and ripgrep are used by coding-agent tools tests and tui autocomplete tests.
+      # fd and ripgrep are used by coding-agent tools tests and tui autocomplete tests. xvfb, xclip, pkg-config and
+      # libxcb1-dev (with the runner's cc) are what packages/tui/test/native-clipboard-linux.test.ts builds and runs
+      # against; in CI that test fails when one is missing instead of skipping.
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends fd-find ripgrep
+          sudo apt-get install -y --no-install-recommends fd-find ripgrep xvfb xclip pkg-config libxcb1-dev
           sudo ln -s "$(which fdfind)" /usr/local/bin/fd
+
+      # diff-cover reads the LCOV the coverage run writes; a push (main, tag) has no base and skips the gate.
+      - name: Set up Python
+        if: github.event_name != 'push'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned Python tools (hash-checked)
+        if: github.event_name != 'push'
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --require-hashes --no-deps -r scripts/ci/requirements-ci.txt
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
       - name: Install dependencies
         run: npm ci --ignore-scripts
@@ -114,22 +132,40 @@ jobs:
       - name: Build
         run: npm run build
 
+      # A package whose first-party sources the change touches runs its own test script with V8 coverage (one run,
+      # no second pass) and must cover at least 80% of the changed lines (scripts/ci/ts-coverage, ADR-0053).
       - name: Test
         env:
           SUITE: ${{ matrix.name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
-          if [ "$SUITE" != other ]; then
-            npm run test --workspace "packages/$SUITE"
-            exit 0
+          set -euo pipefail
+          cov_tool=scripts/ci/ts-coverage/ts_diff_coverage.py
+          cov=()
+          if [ "$GITHUB_EVENT_NAME" != push ]; then
+            if [ "$SUITE" = other ]; then filter=(--except coding-agent); else filter=(--only "$SUITE"); fi
+            changed=$(python3 "$cov_tool" packages "${filter[@]}")
+            read -r -d "" -a cov <<<"$changed" || true
           fi
-          # Every other workspace, so new packages are tested without editing this workflow.
-          args=()
-          for dir in packages/*/; do
-            case "$dir" in packages/coding-agent/) continue ;; esac
-            args+=(--workspace "${dir%/}")
-          done
-          npm run test:scripts
-          npm run test --if-present "${args[@]}"
+          covered() { local p; for p in ${cov[@]+"${cov[@]}"}; do [ "$p" = "$1" ] && return 0; done; return 1; }
+          if [ "$SUITE" != other ]; then
+            covered "$SUITE" || npm run test --workspace "packages/$SUITE"
+          else
+            # Every other workspace, so new packages are tested without editing this workflow.
+            args=()
+            for dir in packages/*/; do
+              name=$(basename "$dir")
+              if [ "$name" = coding-agent ] || covered "$name"; then continue; fi
+              args+=(--workspace "packages/$name")
+            done
+            npm run test:scripts
+            # Without --workspace npm would run the root `test` script, which runs everything.
+            if [ "${#args[@]}" -gt 0 ]; then npm run test --if-present "${args[@]}"; fi
+          fi
+          if [ "${#cov[@]}" -gt 0 ]; then
+            python3 "$cov_tool" run "${cov[@]}"
+            python3 "$cov_tool" gate "${cov[@]}"
+          fi
 
   mcp-conformance:
     runs-on: ubuntu-24.04
