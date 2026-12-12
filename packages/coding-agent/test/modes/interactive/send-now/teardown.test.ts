@@ -44,3 +44,11 @@ test("kills a process that outlives the grace period, then removes the directory
 	expect(await exited).toEqual({ code: null, signal: "SIGKILL" });
 	expect(existsSync(root)).toBe(false);
 });
+
+test("refuses to remove the directory when pgrep cannot answer", async () => {
+	// An unclosed bracket is an invalid pgrep pattern (exit 2): no answer must never read as "nothing is running".
+	const root = mkdtempSync(join("/tmp", "nye-td-["));
+	onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+	await expect(removeAfterExit(root, 300)).rejects.toThrow(/pgrep/);
+	expect(existsSync(root)).toBe(true);
+});
