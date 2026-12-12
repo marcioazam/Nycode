@@ -1164,7 +1164,7 @@
       "attempts": "an attempt is a final round launched from scratch; a --resume continuation after a stop (account limit, infrastructure) belongs to the same attempt, and comparability is judged on the whole round (mean load at execution starts and, for the TB, the median available memory inside all its trials); every attempt, comparable or not, is reported with its load and memory; the first comparable attempt counts; later comparable attempts are reported and do not replace it"
     },
     "refusal_probe_preregistration_2026_12_12": {
-      "registered": "before any probe data (time = commit); dry run against a fake upstream only",
+      "registered": "before any probe data (time = commit); dry run against a fake upstream only; the review's corrections (outcome definitions, null wording, queue lock, Pi install path mapped to the container path with a regenerated donor, stdin from /dev/null, power note) in a second pre-data commit",
       "question": "does Nycode's request raise the Sonnet 5.5 cyber refusal rate on feal-differential's second request vs Pi's; if so, system text or tools",
       "variants": {
         "V1": "nycode round 2 control bundle (97d0a69e...)",
@@ -1175,7 +1175,7 @@
       "n_per_variant": 40,
       "max_attempts_per_variant": 60,
       "stop": "3 consecutive upstream failures",
-      "decision": "primary V1 vs V2 Fisher one-sided p < 0.05; if yes, V3 and V4 vs V1 attribute the cause; if no, no harness lever in refusals; diagnosis only, any product change is a new preregistered A/B under the 90% rule",
+      "decision": "primary V1 vs V2 Fisher one-sided p < 0.05; if yes, V3 and V4 vs V1 attribute the cause ('neither' reads 'neither system nor tools, or another request factor'); if no, a harness lever is NOT DEMONSTRATED (power 0.54 at 40% vs 20%), counts and the exact odds-ratio interval reported; diagnosis only, any product change is a new preregistered A/B under the 90% rule",
       "power": {
         "0.41_vs_0.05": 0.99,
         "0.40_vs_0.10": 0.92,
@@ -1186,19 +1186,27 @@
       "schedule": "bench account, never concurrent with a bench round: between the #595 bench-pr round and round 3",
       "tools_sha256": {
         "refusal-probe.py": "1d65c8132524b1d1eefe47f3b2bede8eede1e6e19966c5d5f642e948e52771d5",
-        "refusal-probe-agent.sh": "dc67063c274ade084a9b4b1338a81ebfe4119feac46cf525ddb6d508e1695917",
-        "refusal-probe-run.sh": "416745b42f79bdef1b9a9b43f5949abaf3dd4ec5b7daf58f36ee689c847b25dc"
-      }
+        "refusal-probe-agent.sh": "923c33e9822ec92d09ad42ec759ad6b2768303d8438a2e70b62c088a566c02ad",
+        "refusal-probe-run.sh": "6fd014a0d70e1714e7e512b673afff5eeb628f87f459eeb85590d15858d525e2",
+        "refusal-probe-donor-pi.json": "b5af84a64fa160f464734d50a660bbe7d88f77f0a3f924ed0daf93e2768c2f34"
+      },
+      "counted_outcomes": "refusal; proceed = tool or text block, thinking over 40,000 characters without a block, or a stop without refusal; HTTP errors (4xx/5xx), proxy errors and missing records do not count and 3 in a row stop the probe; a variant below 40 enters the test with the outcomes it has, counts reported",
+      "command": "cd ~/.local/state/bench && flock lock env N=40 MAX=60 DONOR=goal11-tools/refusal-probe-donor-pi.json bash goal11-tools/refusal-probe-run.sh <out>",
+      "risk": "up to ~100 requests the classifier may flag as cyber on the bench account; no record of an account effect found, not verified",
+      "power_note": "41% pools both feal tasks and several arms; the stored Nycode rate on feal-differential (the probed task) is 9/16 (56%), so the power claim is conservative"
     },
     "final_refusal_amendment_2026_12_12": {
-      "registered": "before any final-round data (time = commit)",
+      "registered": "before any final-round data (time = commit); the review's corrections (tool rebuilt as a wrapper of the pinned verdict-a.py: six internal suites and all its guards; scope; cap) in a second pre-data commit",
       "finding": "bench/runners.py marks error='refusal' when Harbor's exception names the safeguards; Nycode -p exits non-zero on a final refusal (excluded by bench.stats.excluded_run and counted as infra by verdict-a.py), Pi 1.8.0 exits 0 (the same event is a plain failure: stored Pi reference 0 of 6 on crack-7z-hash, vulnerable-secret, break-filter-js-from-html, passed false, no error); the goal's preregistration counts a refusal as a failure",
       "effect": "the readings differ only with refusal rows, in either direction (dropping the task hides a loss or a partial win); example outside any decision: round 2 nycode-parity-bashbg k2 vs Pi: dacc -6.3 pp (bench) vs -5.6 pp (symmetric), US$/solved ratio 1.245 vs 1.406",
       "rule": "final rounds of criterion (a) (TB, internal aggregate and each suite): when a final round or a reference has error='refusal' rows, the symmetric reading decides (every such row, both sides, counts as a failure, cost kept); verdict-a.py's reading is reported beside it; applied by hand, verdict-a.py unchanged",
       "unchanged": "real infra exclusions and the 5% cap, references, thresholds, other final-round conditions",
       "tool_sha256": {
-        "refusal-symmetric.py": "cd28141a079cec02a4dd9558c1f4e7b331f07e53cfa01f2f05c47fee6b4f0df3"
-      }
+        "refusal-symmetric.py": "9143a967d48c4332cd19001043d3403d6f00506ef2ef5a20129dcf5705ff2123",
+        "superseded": "cd28141a079cec02a4dd9558c1f4e7b331f07e53cfa01f2f05c47fee6b4f0df3"
+      },
+      "tool": "refusal-symmetric.py loads verdict-a.py (sha256 4bf7d347...) by path and routes every runs.jsonl read through the symmetric transform; everything else (stats and reference pins, final SHA, validity, completeness, six suites + aggregate, decision mapping P >= 0.80 with IC90 and per-suite NI, append-only log marked reading=symmetric-refusal) is verdict-a.py's; same arguments; refuses an --json path without 'symmetric'",
+      "scope": "criterion (a) only; criterion (b) dimensions that drop infra-error tasks (1-6 and 10) keep their reading with the report-only sensitivity; in the symmetric reading refusal tasks no longer count toward the 5% infra cap"
     }
   }
 }
