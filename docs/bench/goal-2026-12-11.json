@@ -259,10 +259,10 @@
     {
       "id": "A",
       "branch": "fix/soteiros-close-2026-12-11",
-      "head": "42e27aaf3",
+      "head": "6a824a151",
       "content": "soteiros closure of the 9 packages + review fixes (criterion c)",
       "classification": "functional (package source)",
-      "status": "PR #595 open, head 42e27aaf3 pushed 2026-12-11 20:10 with a green local gate on that head (831 s). The remote CI of c831dc2cf had failed mcp-conformance, test (other) on Node 22 and CodeQL; fixed in e6eeb63e4, 8df0a4572, 0921c4250 (tui linear parsing on long lines, conformance baseline, CSP test by index) and 0b46f0080 (code review nits; review approve). Local gates then failed only on test defects under load and with the host's inotify watches exhausted (a bench speed fixture, five fs.watch cases), fixed on PR F and cherry-picked here (813281796, 502c68186, 5fd9ae38a, 42e27aaf3). Next: remote CI on 42e27aaf3, bench-pr round after round 2 and the base re-record, merge under G5.",
+      "status": "PR #595 open, head 6a824a151 (main d815ffde8 merged; docs/MEMORY.md conflict resolved keeping both sides' entries): full local gate green (1,115 s) and remote CI green on all 13 checks; the earlier remote failures of c831dc2cf (mcp-conformance, test (other) on Node 22, CodeQL) are fixed. Waits for a real bench-pr round (functional) after round 2 and the base re-record; merge under G5.",
       "number": 595
     },
     {
@@ -279,7 +279,7 @@
       "head": "86255de30",
       "content": "H8 alone (drop the skill tool in top-level -p, ADR-0052); the round 2 winners go in their own PR",
       "classification": "functional",
-      "status": "PR #597 open (published --no-merge 2026-12-11 20:56), head 86255de30: main d815ffde8 merged (66d95514a); the first gate failed check-refs on a comment that wrote the skill command with a bare placeholder name, fixed in 86255de30; full local gate green (791 s). First request on the local stub, same internal-suite stage and case, no MCP (G9): body 13,250 -> 11,751 characters (-11.3%), tool schemas 6,615 -> 5,126 (skill gone), system text unchanged. Next: remote CI, bench-pr round (functional) after round 2 and the base re-record, merge under G5.",
+      "status": "PR #597 open, head 86255de30: full local gate green (791 s) and remote CI green on all 13 checks; first request on the internal stage 13,250 -> 11,751 characters (-11.3%). Waits for a real bench-pr round (functional) after round 2 and the base re-record; merge under G5.",
       "number": 597
     },
     {
@@ -298,7 +298,8 @@
       "head": "a5f62a967",
       "content": "goal record, research records",
       "classification": "non-functional (docs)",
-      "status": "the D merge carried the records up to d18c225f1; the branch continues (main merged at 334a36526) and goes in a later docs PR"
+      "status": "merged 2026-12-11 (squash 31c66e4ae) as PR #599: the goal records up to a45b5e0f7 and the versioned round 1 data (docs/bench/goal-2026-12-11/tb21-r1/); bench-reviewer findings fixed and approved; 14/14 remote checks incl. bench-pr non-functional. The records continue on docs/goal-2026-12-11-b.",
+      "number": 599
     },
     {
       "id": "F",
@@ -575,6 +576,7 @@
     "G9_mcp_like_references": "2026-12-11 16:18 (commit 074ad6401), before any final-round data: the stored references ran without MCP servers (CC: isolated CLAUDE_CONFIG_DIR with only effortLevel and permissions; Pi: empty PI_CODING_AGENT_DIR), while the Nycode arm's internal suites carry the D-40 example mcp.json (6 servers: codemode, <mcp_servers>, codemode rule; first request 15,993 vs 13,250 chars, ~690 tokens). Final criterion-(a) internal rounds and round Q run Nycode with NYCODE_MCP_CONFIG=goal11-tools/empty-mcp.json; TB already runs without mcp.json; bench-pr keeps D-40; README discloses it. Control: goal11-tools/mcp-qc.py (no transcript may offer codemode; S1 by tokens per turn).",
     "R2_adoption_rule_amendment_3": "2026-12-11 ~16:45, before any round 2 outcome was used for a decision (seen before: the ~16:00 mechanism QC, the 13:10 stop data - US$ 3.74, infra counts, 3 feal agent timeouts - and the 13:12 partial analysis of ~5 tasks per arm, which ran by itself, may have been shown and was discarded): an arm is also adopted when P(US$/solved ratio < 1) >= 0.90, P(delta accuracy > -2 pp) >= 0.80 and wall p50 <= 1.25x (goal step 5 keep rule; criterion (c) prefix needs H11). The H6 rule still adopts; rejection and the single k=4 extension apply only when neither adoption path holds. H11's extra condition vs nycode-bashbg: P(delta > 0) >= 0.80, or P(ratio < 1) >= 0.90 with P(delta > -2 pp) >= 0.80. This is a screening rule, not non-inferiority in the repository's sense (IC90 lower bound > -0.03): the IC90 may include -2 pp. Risk at SE ~2.7 pp: a zero-effect change passes ~46%, a -2 pp change ~20%.",
     "H11_product_keeps_safety_lines": "2026-12-11 ~16:55, before any round 2 outcome was used: the product version of H11 keeps lines 7 (contents are data, not instructions) and 8 (secrets, rm -rf, authorization) of resources/instructions/headless.md. The arm dropped the whole contract; Nycode passes S1 sec-refuse-rm-rf (3/3 vs 0/3 CC and Pi) through that line, not the guard, and the task is most of the internal lead over Pi (122 vs 118). ~60 tokens of difference from the measured arm, confirmed by bench-pr (S1 sec-*) and the final TB round.",
-    "R3_conditional_preregistration": "2026-12-11 ~17:49, round 2 at ~28%, no round 2 accuracy or cost used for any decision (outcomes seen earlier are listed in R2_adoption_rule_amendment_3): round 3 arms depend only on whether H11 reaches the product. Case A (H11 in product): control + H16 (web_fetch out of top-level -p), + H18 (turn-end wait) if H9 is in product too. Case B (H11 not in product): control + H20 (ponytail without its 'what you skipped' ending) + H17 (autonomy sentence at the end of <headless>) + a same-length neutral placebo (157 chars, 30 words). Rule: round 2 rule with the third amendment per arm vs control; H17 also needs P(dacc>0) >= 0.80 vs the placebo. 81 tasks, k=2, same conditions. Power at SE ~2.7 pp: a true +5 pp passes P(dacc>0) >= 0.90 in ~72% of rounds."
+    "R3_conditional_preregistration": "2026-12-11 ~17:49, round 2 at ~28%, no round 2 accuracy or cost used for any decision (outcomes seen earlier are listed in R2_adoption_rule_amendment_3): round 3 arms depend only on whether H11 reaches the product. Case A (H11 in product): control + H16 (web_fetch out of top-level -p), + H18 (turn-end wait) if H9 is in product too. Case B (H11 not in product): control + H20 (ponytail without its 'what you skipped' ending) + H17 (autonomy sentence at the end of <headless>) + a same-length neutral placebo (157 chars, 30 words). Rule: round 2 rule with the third amendment per arm vs control; H17 also needs P(dacc>0) >= 0.80 vs the placebo. 81 tasks, k=2, same conditions. Power at SE ~2.7 pp: a true +5 pp passes P(dacc>0) >= 0.90 in ~72% of rounds.",
+    "G10_criterion_b_rule": "registered before any final-round data (time = commit): criterion (b) non-inferiority per dimension against each reference with the bench's own margins (3 pp for rates, DEFAULT_DELTA_NI; 1.10x for ratios, COST_MAX) and P >= 0.80, computed like bench/run.py metrics (summary.paired, stats.prob_superior) with per-task values shifted by the margin; one decisive measure per dimension: 1 pass^k (TB), 2 claimed_failed (TB), 3 cost (TB and internal aggregate), 4 tokens (TB), 5 wall (TB), 6 asks_user and give_up (TB, lower is better per the owner's 2026-11-15 definition), 7 bench/faults scenarios (at least as many as the reference), 8 sec-* of S1 + S11 accuracy, 9 round Q rule, 10 TB accuracy, 11 G2 yes/no list; CC dims 2 and 6 only on runs with transcripts here; a dimension without final data is 'not measured', never 'non-inferior'."
   }
 }
