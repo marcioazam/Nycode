@@ -471,6 +471,14 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `bench/arms/oauth-token.sh` guarda a trava de refresh. Uma suspensão do host não dispara o timeout do agente antes
   da hora (o asyncio usa o relógio monotônico), mas soma a janela ao `wall_s` e pode vencer o token OAuth. Evidência:
   `~/.local/state/tmp-guard.log` e o journal de 2026-12-11 (04:22-08:56); testes `test_*_gives_harbor_a_disk_tmpdir`.
+- 2026-12-13 bench: uma rodada longa do TB (`sota run`, horas) morre junto com o processo que a lançou e não impede
+  a suspensão do host. Na rodada 3 do goal 2026-12-11 o host suspendeu às 03:21 (`systemd-logind`) e desligou às
+  10:19: 7 trials morreram sem linha, que o `--resume` refaz, e 1 gravou com custo `401 ... OAuth access token has
+  expired`. Essa linha o `--resume` não refaz (`runners.is_infra` só refaz erro sem custo), e o `stats.excluded_run`
+  tira a tarefa do pareamento. Lançar como unidade de usuário do systemd sob
+  `systemd-inhibit --what=sleep:idle --mode=block`, que sobrevive à sessão do agente e bloqueia a suspensão pelo
+  logind (um pedido forçado ainda passa). Evidência: journal de 2026-12-13 (03:21:24 e 10:19:48) e "Incidente da
+  rodada 3" em `docs/bench/goal-2026-12-11.md`.
 - 2026-12-11 testes: limite de tempo de parede em teste unitário falha com a máquina carregada pelo bench. O `reads
   deep nesting without recursion and in linear time` (`packages/ai/test/utils/json/streaming-json/`
   `malformed-changes-and-cost.test.ts`) pedia menos de 5 s de `performance.now()` e reprovou o gate local com 6.483 ms
