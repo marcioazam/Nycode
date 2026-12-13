@@ -83,6 +83,27 @@ o leitor confirmou na página primária. Os relatórios completos ficam no estad
   Host, prazos, recursos e esforço também diferem. A conta de viabilidade do goal usa só as rodadas pareadas deste
   host, e estes números não entram nela.
 
+## Modo de pensamento `between_tools` (consulta de 2026-12-13, sessão principal): descartado
+
+- Pergunta: o modo `thinking: {"type": "between_tools"}` do Sonnet 5.5, citado no relatório R4 sem medida, corta custo
+  e tempo sem perder acerto?
+- O que a Anthropic documenta:
+  - é o nível mais baixo de pensamento do modelo e desliga o pensamento antes de responder; as notas de progresso
+    entre ferramentas continuam (<https://platform.claude.com/docs/en/models/sonnet-5-5/whats-new-sonnet-5-5>: "It's
+    the lowest thinking setting on this model."); aceito nos esforços low, medium e high;
+  - para cortar custo ou latência, baixe o esforço primeiro
+    (<https://platform.claude.com/docs/en/build-with-claude/thinking>: "Lower cost or latency on a thinking-enabled
+    workload: lower `effort` first.");
+  - pensar menos pode tirar qualidade (<https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking>, pelo
+    Perplexity: "Steering Claude to think less often might reduce quality on tasks that benefit from reasoning.").
+- Nenhuma página da Anthropic mede o modo em agentes de código. Um guia de terceiros diz que o Claude Code não
+  desliga o pensamento do Sonnet 5.5, ou seja, roda no modo adaptativo, como o Pi e o Nycode (pedido conferido no
+  servidor falso).
+- Leitura: no TB o acerto é a restrição que decide, e o modo troca profundidade por velocidade. Não vira hipótese; o
+  esforço fica o das referências, pela regra do goal.
+- Consultas: Perplexity (`perplexity_search`, domínios da Anthropic) e Exa (`web_search_exa`, com os trechos das
+  páginas da Anthropic).
+
 ## Consultas
 
 - R1 (`perplexity-scout`, conta `anthropic9`): 5 buscas no Perplexity, 3 no Parallel e 3 no Exa; 18 leituras de página
