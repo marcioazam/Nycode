@@ -1420,7 +1420,7 @@
     },
     "TB_feasibility_2026_12_13": {
       "when": "2026-12-13, zero cost, before any round 3 outcome",
-      "tool": "goal11-tools/tb-feasibility.py sha256 a9f0c0efa0085f01..., output tb-feasibility.txt sha256 fb989f0148a192ee... (reproduced byte for byte by the bench-reviewer)",
+      "tool": "goal11-tools/tb-feasibility.py sha256 0d435112ad4d4996... (type annotation only after the review; output identical), output tb-feasibility.txt sha256 fb989f0148a192ee... (reproduced byte for byte by the bench-reviewer)",
       "model": "reference runs fixed; Nycode true per-task success = round 2 control at k=4 (Jeffreys posterior mean) shifted on the logit scale to a target mean; 1,000 simulated k=2 final rounds; P = task-clustered bootstrap P(mean diff > 0), ties 0 (2,000 numpy resamples); power = share with P >= 0.80",
       "calibration": "check, not calibration: at the measured control (0.793) the simulated median P vs Pi is 0.08; on real k=2 subsets of the control the observed P ranges 0.045 to 0.205 (0.069 at k=4)",
       "power_vs_pi": {
@@ -1440,11 +1440,11 @@
         "0.900": 0.93
       },
       "reading": "accuracy alone needs a true ~88% for even odds vs Pi and ~90% for 0.87 power (+9 to +11 pp over the measured control); the load estimate 82.7% is a ceiling (k=4 extension at Pi-level load: control -1.9 pp [-6.2; +2.5]); best measured arm H7 +0.9 pp at k=4; HarnessTax (context, not a ceiling): Codex component removals -1.9% [-5.0; +1.0], shorter tool descriptions +5.0% [-1.7; +11.7]; cost per solved is 1.37x Pi and must be ahead too",
-      "decision": "orchestrator assessment, not BLOQUEADO (goal text of 2026-12-11 ~03:15: BLOQUEADO only for what is out of reach; decisions are delegated): with the known arms the TB part of (a) is unlikely (power <= ~0.16 up to a true 86%, ~88-90% needed), no path found so far, the criterion does not change. Delegated decision: the final TB round still runs (it feeds dimensions 1-6 and 10 of (b) and the README); after round 3 the cycle continues with research for larger TB levers, and every new hypothesis states its expected effect against this bar before preregistration",
+      "decision": "orchestrator assessment, not BLOQUEADO (goal text of 2026-12-11 ~03:15: BLOQUEADO only for what is out of reach; decisions are delegated): with the known arms the TB part of (a) is unlikely (against Pi, the harder of the two, power <= ~0.16 up to a true 86%, 0.29 against CC; ~88-90% needed), no path found so far, the criterion does not change. Delegated decision: the final TB round still runs (it feeds dimensions 1-6 and 10 of (b) and the README); after round 3 the cycle continues with research for larger TB levers, and every new hypothesis states its expected effect against this bar before preregistration",
       "optimistic_structured_case": "raw rates, Nycode reaches the reference's rate on every task where it did better and keeps its own elsewhere: true 0.901 and power 0.99 vs Pi (0.880 and 0.96 vs CC); inflated by the max of two noisy rates, and it needs all 20 Pi-better tasks fixed, whose failures the forensics puts mostly on sampling and environment",
       "sensitivity": "bench-reviewer, 600 simulations each: Laplace prior, gain only on mixed tasks, gain proportional to headroom, gain only where Pi is ahead, k=2 control: the needed true accuracy stays ~88-90%; best case (gain only where Pi is ahead) power 0.68 at 88%",
       "not_modelled": "Nycode infra exclusions and refusals in the final round (second order)",
-      "review": "bench-reviewer bg-c38e2a04 (2026-12-13): changes-requested; 2 should-fix and 5 nits applied"
+      "review": "bench-reviewer bg-c38e2a04 (2026-12-13): changes-requested, 2 should-fix and 5 nits applied; re-check approved, 4 nits applied"
     }
   }
 }
