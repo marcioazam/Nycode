@@ -1296,6 +1296,13 @@
         "an adopted arm with lower accuracy moves criterion (a) on TB further away",
         "the arm removes the <headless> block that protects the internal plan-ask-* tasks (spec 0002); if adopted on TB, the product PR's bench-pr measures them before any merge"
       ]
+    },
+    "H29_time_budget_not_pursued_2026_12_12": {
+      "question": "would telling the agent its remaining time cut Nycode's TB timeouts (15 in reps 2-3 vs Pi's 3 in 162)?",
+      "forensics": "goal11-tools/forensics-r2-ext-timeouts.md: of 10 failing timeouts in reps 2-3, 0 proven and 2 plausible (both nycode-verify make-doom-for-mips); possible gain 1-2 runs in 324; the 'pending call with timeout above time left' condition is almost mechanical (59 of 65 round 2 timeouts, all 3 Pi timeouts, 8% of Nycode runs without timeout)",
+      "harbor": "Harbor 0.27.0 gives the installed agent no time limit (only asyncio.wait_for); none of the 89 cached TB 2.1 instructions says 'You have N seconds'; the adapter would have to read each trial's task.toml, which the reference adapters do not pass",
+      "sources": "docs/research/2026-12-12-tempo-restante-agente.md (LemonHarness exposes elapsed/remaining time, no isolated ablation; arXiv 2611.21614: disclosing a token budget never helped)",
+      "decision": "not a hypothesis in this goal: expected gain below what a round separates, and the comparison would stop being equal in the agent's input"
     }
   }
 }
