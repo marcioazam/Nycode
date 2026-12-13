@@ -1,5 +1,6 @@
 """Tests for verify-all.sh: each mode runs in a throwaway git repo where every check is a stub that logs its call."""
 
+import hashlib
 import json
 import os
 import shutil
@@ -20,6 +21,22 @@ case " $FAIL " in *" {name} "*) exit 7 ;; esac
 NODE_PASSTHROUGH = 'if [ "$1" = -p ]; then exec "$REAL_NODE" "$@"; fi\n'
 CHECK_CALLS = ["node scripts/biome-check.mjs", "npm run lint"]
 MODEL_DATA = "packages/ai/src/providers/data"
+# Stands in for scripts/ci/ts-coverage/ts_diff_coverage.py: logs its call next to the other stubs' (the coverage run
+# gets an empty environment, so the log path comes from the script's own location); `packages` lists $TS_PACKAGES.
+TS_TOOL = "scripts/ci/ts-coverage/ts_diff_coverage.py"
+TS_STUB = """import os
+import sys
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[3]
+if sys.argv[1] == "packages":
+    print(os.environ.get("TS_PACKAGES", ""))
+    sys.exit(0)
+with (root.parent / "calls.log").open("a") as log:
+    log.write("ts_diff_coverage " + " ".join(sys.argv[1:]) + "\\n")
+if sys.argv[1] == "gate" and (root.parent / "gate-fails").exists():
+    sys.exit(7)
+"""
 # Hermetic git: the CI gates run with a throwaway HOME (no identity), and a developer's global config (signing, hooks)
 # must not leak in either.
 GIT_ENV = {
@@ -66,6 +83,11 @@ class VerifyAll(unittest.TestCase):
             (ROOT / "scripts/ci/changed-files.sh").read_text(),
         )
         self.write("package.json", json.dumps({"scripts": {"check": CHECK}}))
+        self.write(TS_TOOL, TS_STUB)
+        requirements = self.write("scripts/ci/requirements-ci.txt", "diff-cover==0\n")
+        venv = f"venv-{hashlib.sha256(requirements.read_bytes()).hexdigest()[:16]}"
+        self.env["CI_LOCAL_CACHE"] = str(self.tmp / "cache")
+        self.stub(self.tmp / "cache" / venv / "bin/diff-cover", "diff-cover")
         self.write(".gitignore", "node_modules/\n")
         for path, name in [
             ("scripts/check-leaks.sh", "check-leaks.sh"),
@@ -237,7 +259,45 @@ class VerifyAll(unittest.TestCase):
             self.logged(),
             [*CHECK_CALLS, "local.sh --mutation", "npm run build:offline", "test.sh"],
         )
-        self.assertIn("verify-all full: ok (4 passed, 1 skipped)", result.stdout)
+        self.assertIn("verify-all full: ok (4 passed, 2 skipped)", result.stdout)
+        self.assertIn(
+            "skipped ts-coverage (no first-party TypeScript source", result.stdout
+        )
+
+    def test_pr_and_full_run_the_same_ts_coverage_gate_for_the_changed_packages(
+        self,
+    ) -> None:
+        base = self.commit("packages/x/src/a.ts")
+        run_and_gate = [f"ts_diff_coverage {c}" for c in ("run x y", "gate x y")]
+        for mode, others in [
+            ("pr", ["local.sh", "npm run build:offline"]),
+            ("full", ["local.sh --mutation", "npm run build:offline"]),
+        ]:
+            with self.subTest(mode=mode):
+                self.calls.unlink(missing_ok=True)
+                result = self.run_mode(mode, BASE_SHA=base, TS_PACKAGES="x\ny")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                expected = [*CHECK_CALLS, *others, *run_and_gate]
+                self.assertEqual(
+                    self.logged(), [*expected, *(["test.sh"] if mode == "full" else [])]
+                )
+                self.assertIn("passed ts-coverage", result.stdout)
+
+    def test_a_failed_ts_coverage_gate_fails_the_run_before_the_tests(self) -> None:
+        base = self.commit("packages/x/src/a.ts")
+        (self.tmp / "gate-fails").write_text("")
+        result = self.run_mode("full", BASE_SHA=base, TS_PACKAGES="x")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("failed ts-coverage (exit 7", result.stderr)
+        self.assertNotIn("test.sh", "\n".join(self.logged()))
+
+    def test_ts_coverage_needs_the_diff_cover_venv(self) -> None:
+        base = self.commit("packages/x/src/a.ts")
+        result = self.run_mode(
+            "pr", BASE_SHA=base, TS_PACKAGES="x", CI_LOCAL_CACHE=str(self.tmp / "none")
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("diff-cover is missing", result.stderr)
 
 
 if __name__ == "__main__":

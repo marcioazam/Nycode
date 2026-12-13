@@ -27,6 +27,9 @@ function hookRepo() {
 		copyFileSync(join(root, file), join(repo, file));
 	}
 	writeFileSync(join(repo, "package.json"), JSON.stringify({ scripts: { check: "node scripts/biome-check.mjs --write" } }));
+	// The coverage gate's package listing: a repo without commits has no change to list, so it prints nothing.
+	mkdirSync(join(repo, "scripts/ci/ts-coverage"), { recursive: true });
+	writeFileSync(join(repo, "scripts/ci/ts-coverage/ts_diff_coverage.py"), "");
 	// The gitignored model data that tsc needs (npm run hydrate:model-data in a real checkout).
 	mkdirSync(join(repo, "packages/ai/src/providers/data"), { recursive: true });
 	const bin = join(repo, "bin");
