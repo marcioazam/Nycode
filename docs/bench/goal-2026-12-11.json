@@ -1343,6 +1343,23 @@
     "prefix_cache_sharing_2026_12_12": {
       "finding": "first request: Nycode control median cacheRead 3,540 / cacheWrite 340 (314 of 324 runs read the cache); Pi 2,289 / 429 (145 of 162): cross-run prefix caching works in both; no cost lever",
       "tool": "goal11-tools/first-request-cache.py"
+    },
+    "R3_prestart_line": {
+      "build": "exp/goal11-r3-toggles a959af4b8 (main a10332bea + #595 head da42d8016 = product content of main 3166fd30d + bundle fix + arm toggles); stage bench-nycode-a959af4b8224, overlay 4e2b061ce284eb72",
+      "bundle_sha256": "aeb5c39ae13dc4e81af97e98977463a086affc749b8fbad961a50a33cfeadfee",
+      "arms": [
+        "nycode",
+        "nycode-h20",
+        "nycode-h17",
+        "nycode-h17-placebo",
+        "nycode-h22",
+        "nycode-h11-h16-h23"
+      ],
+      "flags": "81 official tasks, k=2, --jobs 8, --no-early-stop, claude-sonnet-5-5 effort medium, reference OAuth account, --budget-usd 1000 (technical)",
+      "recommend": "sota_tb21, k=2",
+      "dry_run": "972 runs, US$ 204.12 / 272.16 / 367.42, ~425 min, bench preregistration 02471956bfe5b2e1",
+      "fingerprint": "fake-server first requests: control == #595 build (0 diffs); each arm changes only what its amendment registers",
+      "runner": "goal11-tools/goal11-r3-supervisor.sh after the final startup/memory measure"
     }
   }
 }
