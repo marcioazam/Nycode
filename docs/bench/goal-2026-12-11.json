@@ -1444,7 +1444,8 @@
       "optimistic_structured_case": "raw rates, Nycode reaches the reference's rate on every task where it did better and keeps its own elsewhere: true 0.901 and power 0.99 vs Pi (0.880 and 0.96 vs CC); inflated by the max of two noisy rates, and it needs all 20 Pi-better tasks fixed, whose failures the forensics puts mostly on sampling and environment",
       "sensitivity": "bench-reviewer, 600 simulations each: Laplace prior, gain only on mixed tasks, gain proportional to headroom, gain only where Pi is ahead, k=2 control: the needed true accuracy stays ~88-90%; best case (gain only where Pi is ahead) power 0.68 at 88%",
       "not_modelled": "Nycode infra exclusions and refusals in the final round (second order)",
-      "review": "bench-reviewer bg-c38e2a04 (2026-12-13): changes-requested, 2 should-fix and 5 nits applied; re-check approved, 4 nits applied"
+      "review": "bench-reviewer bg-c38e2a04 (2026-12-13): changes-requested, 2 should-fix and 5 nits applied; re-check approved, 4 nits applied",
+      "research_2026_12_13": "docs/research/2026-12-13-alavancas-tb.md (perplexity-scout, Perplexity + Exa + Keenable, primary pages): no mechanism with ablation evidence of >= +5 pp fits a headless run without benchmark-fitted information; the only generic one with a number (finish hook) is worth up to ~+2 pp; no preregistration"
     }
   }
 }
