@@ -1,0 +1,59 @@
+{
+  "goal": "2026-12-13: main 100% updated with all valid work merged; Nycode ahead of Claude Code 2.1.336 and Pi 1.8.0 in accuracy and USD per success",
+  "continues": "docs/bench/goal-2026-12-11.md",
+  "main_start": "2559b0b5a",
+  "log": "~/.local/state/bench/goal11-tools/lanes/status.md",
+  "budget": "no cap (owner decision 2026-12-11); spend recorded",
+  "criteria": {
+    "a": {"status": "open", "evidence": null},
+    "b": {"status": "open", "evidence": null},
+    "c": {"status": "open", "evidence": null},
+    "d": {"status": "open", "evidence": null}
+  },
+  "phase1": {
+    "inventory": {
+      "at": "2026-12-13T20:40-03:00",
+      "tools": ["goal11-tools/branch-inventory.py", "goal11-tools/inventory-2026-12-13/inv2.sh"],
+      "outputs": ["goal11-tools/inventory-2026-12-13/branch-inventory.txt", "goal11-tools/inventory-2026-12-13/ancestor-files-worktrees.txt"],
+      "squash_tree_equals_head": {"595": ["f6f579d60", "3166fd30d"], "605": ["a1bedd6fc", "0ea0ea895"], "606": ["b4da1bb74", "5b945f961"], "611": ["02c30bb60", "2559b0b5a"]},
+      "ancestor_files_differing": 202,
+      "ancestor_files_without_later_commit": 0,
+      "contained": {
+        "595": ["feat/headless-drop-skill-2026-12-11", "fix/binary-lazy-runtime-setup-2026-12-11", "fix/soteiros-close-agent-2026-12-11", "fix/soteiros-close-ai-2026-12-11", "fix/soteiros-close-codemode-2026-12-11", "fix/soteiros-close-coding-agent-2026-12-11", "fix/soteiros-close-evals-2026-12-11", "fix/soteiros-close-mcp-2026-12-11", "fix/soteiros-close-schema-2026-12-11", "fix/soteiros-close-telemetry-2026-12-11", "fix/soteiros-close-tui-2026-12-11", "fix/soteiros2-ai-2026-12-12", "fix/soteiros2-deps-2026-12-12", "fix/soteiros2-mcp-2026-12-12", "fix/soteiros2-small-2026-12-12", "fix/soteiros2-ui-2026-12-12", "perf/footprint-2026-12-11", "perf/startup-lazy-2026-12-11"],
+        "605": ["docs/goal-2026-12-11-e"],
+        "606": ["docs/goal-2026-12-11-r2"],
+        "611": ["docs/goal-2026-12-11-r3-combo"]
+      },
+      "remote_contained": ["origin/feat/headless-drop-skill-2026-12-11"],
+      "rejected_archive": {
+        "feat/headless-verify-2026-12-11": {"hypothesis": "H7", "tip": "56724346b", "files": 4},
+        "feat/headless-bash-background-2026-12-11": {"hypothesis": "H9", "tip": "f32d4e396", "files": 17},
+        "feat/headless-parity-2026-12-11": {"hypothesis": "H11", "tip": "ed7dc0392", "files": 21},
+        "exp/headless-verify-2026-12-11": {"hypothesis": "round 2 experiment toggles", "tip": "cb98c86e5", "files": 8},
+        "exp/h18-e2e-probe-2026-12-11": {"hypothesis": "H18 probe (worktree nycode-h18e2e, staged copy of the H9 product diff)", "tip": "5c1fd7685 + 10 staged files", "files": 10}
+      },
+      "after_round3": {"exp/goal11-r3-toggles": {"tip": "a959af4b8", "reason": "round 3 runs from its worktree"}},
+      "to_merge": {
+        "592": {"branch": "fix/context-index-handles", "head": "0e87b5e98", "files": 9, "functional": true},
+        "593": {"branch": "fix/code-block-copy-button", "head": "50d63fb19", "files": 12, "functional": false},
+        "598": {"branch": "test/e2e-suite", "head": "55ef0dbeb", "files": 251, "functional": true},
+        "docs/goal11-r3-record": {"head": "6654a0f27", "files": 6, "functional": false, "body": "goal11-tools/pr-goal-docs-r3rec.md"},
+        "docs/goal-2026-12-13": {"files": 2, "functional": false}
+      },
+      "tool_worktrees": {"nycode-bench-goal11": "0ea0ea895", "nycode-final-startup": "3166fd30d"},
+      "untouched": ["main checkout: untracked skills/system/run-workflow/SKILL.md (2026-12-10, not from this goal)"]
+    },
+    "actions": []
+  },
+  "hypotheses": [],
+  "rounds": {
+    "goal11-r3": {"status": "running", "unit": "goal11-r3-a3", "rows_at_2026-12-13T20:39": 274, "planned": 972}
+  },
+  "spend_usd": {"this_goal": 0.0, "notes": []},
+  "prs": [],
+  "decisions": [
+    "gates of PRs that need no bench queue (#593, docs) run during round 3 at nice 19, idle IO, MemoryHigh=6G",
+    "functional PRs (#592, #598) merge after round 3, one at a time, each with a real bench-pr round on the head integrated with main",
+    "the H18 probe's staged files are committed to a branch and archived with a tag before removal"
+  ]
+}
