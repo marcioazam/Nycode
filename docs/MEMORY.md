@@ -52,6 +52,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `sun_path`) e `transcript/render.test.ts` (`toolLine` trunca o caminho). Gate rodado por subagente usa
   `TMPDIR=/tmp ./test.sh`, como no CI. Evidência: 2/27 falham com o `TMPDIR` longo e 27/27 passam sem ele, no head
   `00c30570d` de `feat/cos597c-sota`.
+  Em 2026-12-12 o mesmo erro apareceu em `extensions/cross-session/` (`hardening`, `security-and-uds`,
+  `confirm-preview`: 10 de 14 falham com `TMPDIR` de 110 caracteres); os três passaram a criar o diretório dos sockets
+  com `mkdtempSync` em `/tmp`, como os testes de `bg-sessions`.
 
 - 2026-12-10 testes: `Failed to load extension "builtin:subagent": EACCES: permission denied, rm
   '/tmp/nycode-scratch/<pid>-<id>'` ao abrir um subagente vem de um scratch antigo (dono morto) com um diretório
