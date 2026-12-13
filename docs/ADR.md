@@ -1059,7 +1059,11 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   passa a reprovar no CI quando uma dependência falta, em vez de pular. Quando o vitest reprova por limite, ele ainda
   grava o LCOV, e a mensagem de `run` diz que foram os testes ou os limites do próprio pacote. Os limites por arquivo
   de `packages/codemode` (PR #595) valem nas execuções que impõem o gate, e as de relatório os desligam.
-  `codemode no head integrado: MEDIDA_PENDENTE`. O tempo do job `test` ainda não tem medição no CI: ele é lido nos
+  Medido com a integração do PR #595 (`c3a38f145`, `ts_diff_coverage.py run codemode`): 17 arquivos de teste, 341
+  testes, e os 16 arquivos de `src` acima dos limites (mínimos: linhas 93,9% em `quickjs/vm.ts`, funções 91,7% em
+  `runtime/host.ts`, ramos 85,7% em `quickjs/protocol.ts`; `worker.ts` e `cloudflare.ts` com 100%), saída 0. Limite
+  conhecido: um bloco de limites por glob (`thresholds: { "src/**": ... }`) não é desligado pelas flags das execuções
+  de relatório; nenhum pacote tem esse bloco hoje. O tempo do job `test` ainda não tem medição no CI: ele é lido nos
   primeiros PRs que alterarem fontes de `coding-agent`, e o `timeout-minutes` se ajusta pela regra da ADR-0049 se
   preciso. Verificação: `scripts/ci/ts-coverage/test_ts_diff_coverage.py` e `scripts/harness/repo/test_verify_all.py`.
   Rollback: reverter o PR.
