@@ -1303,6 +1303,24 @@
       "harbor": "Harbor 0.27.0 gives the installed agent no time limit (only asyncio.wait_for); none of the 89 cached TB 2.1 instructions says 'You have N seconds'; the adapter would have to read each trial's task.toml, which the reference adapters do not pass",
       "sources": "docs/research/2026-12-12-tempo-restante-agente.md (LemonHarness exposes elapsed/remaining time, no isolated ablation; arXiv 2611.21614: disclosing a token budget never helped)",
       "decision": "not a hypothesis in this goal: expected gain below what a round separates, and the comparison would stop being equal in the agent's input"
+    },
+    "R3_lean_parity_arm_amendment": {
+      "registered": "2026-12-12 ~21:30, before any round 3 data",
+      "arm": "nycode-h11-h16-h23 = NYCODE_HEADLESS_PARITY=1 (H11 product parity edits as a toggle, without H9) + NYCODE_HEADLESS_NO_WEBFETCH=1 (H16) + NYCODE_HEADLESS_READ_PARITY=1 (H23); exp branch commit a959af4b8; code review approved (2 nits)",
+      "entry_check": "fake-server first request on the round 3 build a959af4b8 (stage settings.json only, no mcp.json); rule fixed at 21:21:00 before the capture: r3-lean-entry.py sha256 07436f3d3295dfc1fd3b4abbdce14b601775105d0ef4ceb571b66685abc57729, r3-lean-capture.sh 5177ced0a566ae344f72a075aa2ab80ae53e8b4555102bcecb82ec4b735e8315; estimated prefix tokens Pi 1,745, control 3,334, lean 1,620 -> 125 below Pi (margin 40): enters",
+      "decision_tool": "r3-cut-decide.py (sha256 a2bd9cfc...) unchanged: mechanism, Pi check, cut path; otherwise the round 2 third amendment rule; --final after the single k=4 extension",
+      "power": "r3-power.py table (built for nycode-h16-h23) only under the same assumptions; without ponytail cost/task rose 12% in round 1",
+      "winner": "unchanged rule; tie order nycode-h20, nycode-h17, nycode-h22, nycode-h11-h16-h23; the arm removes <headless>, so it never goes to the product together with H17 without its own measure",
+      "product_if_winner": "H11 product without H9, with H16 and H23, one PR with TDD, functional bench-pr (internal plan-ask-* tasks) and an ADR",
+      "round3_arms": [
+        "nycode",
+        "nycode-h20",
+        "nycode-h17",
+        "nycode-h17-placebo",
+        "nycode-h22",
+        "nycode-h11-h16-h23"
+      ],
+      "round3_runs": 972
     }
   }
 }
