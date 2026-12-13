@@ -79,6 +79,15 @@ def finish(tmux_bin: Any, rdir: Any, tid: Any, client_rc: Any) -> Any:
     )
 
 
+def ended_exit_code(tid: Any, rec: Any) -> Any:
+    """Exit code of a transport that ended before the attach; 70/127 = bootstrap handoff/spawn failure."""
+    if rec["exitCode"] in (70, 127):
+        err(
+            f"transporte {tid} terminou com {rec['exitCode']} (possível falha de handoff/spawn)"
+        )
+    return rec["exitCode"]
+
+
 def attach_flow(tmux_bin: Any, rdir: Any, tid: Any, rec: Any) -> Any:
     got = []
 
@@ -89,6 +98,12 @@ def attach_flow(tmux_bin: Any, rdir: Any, tid: Any, rec: Any) -> Any:
     try:
         rc = tx.attach(tmux_bin, rdir, rec, on_exit=done)
     except (st.TransportError, OSError, subprocess.SubprocessError) as e:
+        # The process may have exited after the caller read "running": the pane and the private tmux server are gone,
+        # so the pre-check fails. The record is still there (cleanup_ended only runs when allocate hits the run
+        # limit) and holds the exit code. The other refusals happen with the session alive and the record running.
+        now = st.read_record(rdir, tid)
+        if now and now["state"] == "ended":
+            return ended_exit_code(tid, now)
         return err(f"attach recusado: {e}; sessão {tid} segue viva")
     return got[0] if got else finish(tmux_bin, rdir, tid, rc)
 
@@ -139,14 +154,8 @@ def cmd_start(args: Any, env: Any = None) -> Any:
             pass
         return err(f"início falhou antes do handoff: {e}")
     del payload
-    if (
-        rec["state"] == "ended"
-    ):  # saiu antes do attach; 70/127 = falha de handoff/spawn do bootstrap
-        if rec["exitCode"] in (70, 127):
-            err(
-                f"transporte {tid} terminou com {rec['exitCode']} (possível falha de handoff/spawn)"
-            )
-        return rec["exitCode"]
+    if rec["state"] == "ended":  # saiu antes do attach
+        return ended_exit_code(tid, rec)
     return attach_flow(tmux_bin, rdir, tid, rec)
 
 

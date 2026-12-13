@@ -1,0 +1,11 @@
+=== nycode-verify vs nycode
+n tasks 81 (dropped infra 0); runs nycode 324, nycode-verify 324
+acc nycode-verify 0.802 vs nycode 0.793: diff +0.009 IC90 [-0.027777777777777776, 0.040123456790123455] P(>0) 0.648
+US$/solved ratio 0.8854945946778223 IC90 [0.690790670367889, 1.103882835608616] P(<1) 0.7946
+US$/task ratio 0.9667437901439694 IC90 [0.896869832529173, 1.0212625913844007] P(<1) 0.8069 sums 7.364846050000001 / 8.221243925000001
+wall p50 ratio 0.864 p90 ratio 0.753
+exclusive nycode-verify: []; exclusive nycode: []
+H rule verdict: INCONCLUSIVO: uma extensao para k=4
+P(delta acc > -2 pp) 0.926; cost path (P(ratio<1)>=0.90, P(>-2pp)>=0.80, wall<=1.25x): False
+amended verdict (round 2, third amendment): INCONCLUSIVO: uma extensao para k=4
+H11 extra condition (only for nycode-parity-bashbg vs nycode-bashbg): not met

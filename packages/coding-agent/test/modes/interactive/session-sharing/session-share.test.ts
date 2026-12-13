@@ -364,6 +364,20 @@ describe("shareSession", () => {
 			]);
 		});
 
+		it("refuses a plain-http gateway before reading the token or sending the session", async () => {
+			vi.stubEnv("NYCODE_RADIUS_GATEWAY", "http://radius.example");
+			const sink = { statuses: [] as string[], errors: [] as string[] };
+			const getAuth = vi.fn(authorized);
+			const fetchMock = reply({ artifact: { canonical_url: "https://radius.example/a/1" } });
+			vi.stubGlobal("fetch", fetchMock);
+
+			await shareSession(radiusContext(getAuth, sink) as never);
+
+			expect(sink.errors).toEqual([expect.stringMatching(/^Failed to upload Radius artifact: .*https URL/)]);
+			expect(getAuth).not.toHaveBeenCalled();
+			expect(fetchMock).not.toHaveBeenCalled();
+		});
+
 		it("shows the error string the gateway returns", async () => {
 			const sink = { statuses: [] as string[], errors: [] as string[] };
 			vi.stubGlobal(

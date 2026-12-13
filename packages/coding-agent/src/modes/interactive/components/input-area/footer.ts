@@ -5,16 +5,17 @@ import { areExperimentalFeaturesEnabled } from "../../../../core/experimental.ts
 import type { ContextUsage } from "../../../../core/extensions/types.ts";
 import type { ReadonlyFooterDataProvider } from "../../../../core/footer-data-provider.ts";
 import { getTotalSessionUsage, type UsageTotals } from "../../../../core/session/usage-totals.ts";
+import { sanitizarExibicao } from "../../../../extensions/_shared/ui/a11y.ts";
 import { sanitizeDisplayLine } from "../../mode-ui/display-text/sanitize-display-text.ts";
 import { theme } from "../../theme/instance/theme-instance.ts";
 
 /**
  * Fit an extension status on one line: newlines, tabs and carriage returns become spaces, runs of spaces collapse.
- * Escape sequences stay, because extensions style their statuses with them.
+ * SGR color sequences stay, because extensions style their statuses with them; every other terminal sequence goes.
  */
 function sanitizeStatusText(text: string): string {
 	// Replace newlines, tabs, carriage returns with space, then collapse multiple spaces
-	return text
+	return sanitizarExibicao(text)
 		.replace(/[\r\n\t]/g, " ")
 		.replace(/ +/g, " ")
 		.trim();

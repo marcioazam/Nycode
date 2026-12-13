@@ -633,6 +633,37 @@ describe("MCP OAuth", () => {
 		expect(codes).toEqual(["matching", "omitted", "no-metadata"]);
 	});
 
+	// A state saved by an older version, or tampered with, must not steer requests to a local address.
+	it("refuses a cached discovery state that points a public server at a local address, before any request", async () => {
+		const requests: string[] = [];
+		const fetch = async (input: string | URL | Request) => {
+			requests.push(String(input));
+			return new Response("", { status: 404 });
+		};
+		const states: OAuthDiscoveryState[] = [
+			{
+				authorizationServerUrl: "https://as.example",
+				authorizationServerMetadata: {
+					issuer: "https://as.example",
+					authorization_endpoint: "https://as.example/authorize",
+					token_endpoint: "http://127.0.0.1:6379/token",
+					response_types_supported: ["code"],
+				},
+			},
+			{ authorizationServerUrl: "http://127.0.0.1:6379" },
+			{ authorizationServerUrl: "https://10.0.0.1" },
+		];
+		for (const state of states) {
+			const provider = new TestOAuthProvider("http://127.0.0.1/callback");
+			provider.client = { client_id: "client" };
+			provider.discovery = state;
+			await expect(authorizeMcp(provider, { serverUrl: "https://mcp.example/mcp", fetch })).rejects.toThrow(
+				/local or private/,
+			);
+		}
+		expect(requests).toEqual([]);
+	});
+
 	// #10565
 	it("stops when its signal aborts, without falling back to a redirect", async () => {
 		const stalled: string[] = [];

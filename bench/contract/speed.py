@@ -158,6 +158,8 @@ def prepare(name: str, root: Path, tag: str, port: int, creds: Path) -> Prepared
     if spec.staged:
         agent = check.prepare_stage(arm, stage, env)
         redirect = {"providers": {"anthropic": {"baseUrl": base}}}
+        # the nycode arm drops the redirect from models.json when this is unset
+        env["BENCH_API_BASE_URL"] = base
         (agent / "models.json").write_text(json.dumps(redirect), encoding="utf-8")
     else:
         env["ANTHROPIC_BASE_URL"] = base

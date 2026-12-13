@@ -11,6 +11,7 @@ import { Type } from "typebox";
 import { CONFIG_DIR_NAME, getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionFactory } from "../../core/extensions/types.ts";
 import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
+import type { SubagentDetails } from "../subagent/core/types.ts";
 import { listWorkflowJournals } from "./journal.ts";
 import { runDeterministicWorkflow, type WorkflowAgentExecutor, type WorkflowAgentSpec } from "./runner.ts";
 
@@ -73,7 +74,10 @@ export function createDefaultExecutor(
 		name: string,
 		args: unknown,
 		opts?: { signal?: AbortSignal },
-	) => Promise<{ result: { content: Array<{ type: string; text?: string }> }; isError: boolean }>,
+	) => Promise<{
+		result: { content: Array<{ type: string; text?: string }>; details?: Pick<SubagentDetails, "results"> };
+		isError: boolean;
+	}>,
 ): WorkflowAgentExecutor {
 	return async (spec: WorkflowAgentSpec, hooks) => {
 		const outcome = await executeTool(
@@ -99,7 +103,9 @@ export function createDefaultExecutor(
 		if (outcome.isError) {
 			throw new Error(text || "Subagent call failed");
 		}
-		return { output: text, costUsd: 0, aborted: hooks.signal.aborted };
+		// The workflow budget counts what the child run spent.
+		const costUsd = outcome.result.details?.results.reduce((sum, result) => sum + result.usage.cost, 0) ?? 0;
+		return { output: text, costUsd, aborted: hooks.signal.aborted };
 	};
 }
 

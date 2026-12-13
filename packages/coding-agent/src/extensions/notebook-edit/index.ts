@@ -16,6 +16,7 @@ import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { withFileMutationQueue } from "../../core/tools/file-mutation/file-mutation-queue.ts";
 import { resolveToCwd } from "../../core/tools/path-resolution.ts";
 import { atomicWriteFile } from "../../fs/atomic-write.ts";
+import { assertSafeLocalFilePath } from "../../fs/safe-file-io.ts";
 import { stringEnum } from "../_shared/model/string-enum.ts";
 
 const TOOL_NAME = "notebook_edit";
@@ -112,6 +113,13 @@ function validateNotebook(parsed: unknown, filePath: string): NotebookDocument {
 		throw new Error(`Invalid Jupyter notebook structure in ${filePath}: missing "cells" array.`);
 	}
 	const doc = parsed as NotebookDocument;
+	// A cell that is not an object (`null`, a number) would make every later `cell.id`/`cell.cell_type` throw a TypeError.
+	const badCell = (doc.cells as unknown[]).findIndex(
+		(cell) => typeof cell !== "object" || cell === null || Array.isArray(cell),
+	);
+	if (badCell >= 0) {
+		throw new Error(`Invalid Jupyter notebook structure in ${filePath}: cells[${badCell}] is not an object.`);
+	}
 	if (typeof doc.nbformat !== "number") {
 		throw new Error(`Invalid Jupyter notebook structure in ${filePath}: missing numeric "nbformat".`);
 	}
@@ -138,6 +146,7 @@ export async function applyNotebookEdit(
 	}
 
 	const resolvedPath = resolveToCwd(rawPath, cwd);
+	assertSafeLocalFilePath(resolvedPath, "write");
 	return withFileMutationQueue(resolvedPath, async () => {
 		const info = await stat(resolvedPath);
 		if (info.size > MAX_NOTEBOOK_BYTES) {

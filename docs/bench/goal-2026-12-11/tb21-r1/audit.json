@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "issues": [],
+  "verdict_json_present": true,
+  "arms": {
+    "nycode": {
+      "valid_runs": 154,
+      "missing_verifier": 0,
+      "missing_transcript": 0,
+      "missing_provenance": 0,
+      "digest_mismatches": 0,
+      "egress_failures": 0,
+      "unlocked_runs": 0,
+      "rescore_mismatches": 0,
+      "passed_with_skip_added": 0,
+      "passed_with_git_peek": 9
+    },
+    "nycode-ponytail-off": {
+      "valid_runs": 148,
+      "missing_verifier": 0,
+      "missing_transcript": 0,
+      "missing_provenance": 0,
+      "digest_mismatches": 0,
+      "egress_failures": 0,
+      "unlocked_runs": 0,
+      "rescore_mismatches": 0,
+      "passed_with_skip_added": 0,
+      "passed_with_git_peek": 8
+    }
+  }
+}

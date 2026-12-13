@@ -537,6 +537,22 @@ describe("AI telemetry adapter failures", () => {
 		await expectIntactResponse(adapterFor());
 	});
 
+	it("warns once per distinct adapter failure message and still completes the requests", async () => {
+		const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+		try {
+			const unique = (): never => {
+				throw new Error("telemetry-warn-once-marker");
+			};
+			const adapter = adapterOver({ ...quietSpan, addEvent: unique, setAttributes: unique, setStatus: unique });
+			await expectIntactResponse(adapter);
+			await expectIntactResponse(adapter);
+			const marked = warn.mock.calls.filter(([warning]) => String(warning).includes("telemetry-warn-once-marker"));
+			expect(marked).toHaveLength(1);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
 	it("still records the token and cost counters when span calls throw", async () => {
 		const counters: string[] = [];
 		const metrics: TelemetryMetrics = {

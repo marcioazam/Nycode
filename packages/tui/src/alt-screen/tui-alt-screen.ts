@@ -69,6 +69,8 @@ const ENABLE_ALL_MOTION_MOUSE = "\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1004h\x1
 const DISABLE_MOUSE = "\x1b[?1006l\x1b[?1004l\x1b[?1003l\x1b[?1002l\x1b[?1000l";
 const FOCUS_IN = "\x1b[I";
 const FOCUS_OUT = "\x1b[O";
+// Only these schemes reach the host opener on a click; `file:` and custom handlers stay plain text.
+const OPENABLE_SCHEME = /^(?:https?|mailto):/i;
 const OSC133_PROMPT_START = /^\x1b\]133;A(?:\x07|\x1b\\)/;
 const PAGE_SCROLL_OVERLAP = 4;
 const ALT_WHEEL_SCROLL_MULTIPLIER = 5;
@@ -197,11 +199,12 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 			getScreen: () => this.previousScreen,
 			requestRender: () => this.requestRender(),
 			requestViewRender: () => this.requestViewRender(),
-			// nycode: K10 transcript links come from model output: only a registered or a safe scheme opens.
+			// nycode: K10 transcript links come from model output: a registered scheme handler, else only safe web or mail
+			// targets open. A click hands the URL to the OS opener, which may run a `file:` target (a .bat, a .desktop).
 			openLink: (url) => {
 				const open =
 					this.linkHandlers.get(url.slice(0, url.indexOf(":") + 1)) ??
-					(openUrl && isSafeHyperlinkTarget(url) ? openUrl : undefined);
+					(openUrl && isSafeHyperlinkTarget(url) && OPENABLE_SCHEME.test(url) ? openUrl : undefined);
 				if (!open) return false;
 				try {
 					open(url);

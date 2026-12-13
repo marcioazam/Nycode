@@ -325,6 +325,9 @@ export const PRELUDE_SOURCE: string = `(function (bridge, toolsJson, globalsJson
 	const stored = new Map(Object.entries(parse(storeJson)));
 	const writes = new Map();
 	let storedChars = 0;
+	// Keys removed in this run: a removal is reported in the writes, so its key counts toward the total too.
+	const removed = new Set();
+	let removedChars = 0;
 	for (const [key, json] of stored) storedChars += key.length + json.length;
 
 	const STORE_HINT =
@@ -338,8 +341,17 @@ export const PRELUDE_SOURCE: string = `(function (bridge, toolsJson, globalsJson
 		checkKey("store", key);
 		const previous = stored.has(key) ? key.length + stored.get(key).length : 0;
 		if (value === undefined) {
+			const counted = removed.has(key) ? 0 : key.length;
+			if (storedChars - previous + removedChars + counted > ${MAX_STORE_TOTAL_CHARS}) {
+				throw new RangeError(
+					"store is full: stored values and removed keys would exceed ${MAX_STORE_TOTAL_CHARS} characters. " +
+						STORE_HINT,
+				);
+			}
 			stored.delete(key);
 			storedChars -= previous;
+			removed.add(key);
+			removedChars += counted;
 			writes.set(key, undefined);
 			return;
 		}
@@ -359,7 +371,8 @@ export const PRELUDE_SOURCE: string = `(function (bridge, toolsJson, globalsJson
 			);
 		}
 		const next = storedChars - previous + key.length + json.length;
-		if (next > ${MAX_STORE_TOTAL_CHARS}) {
+		const keyRemoved = removed.has(key) ? key.length : 0;
+		if (next + removedChars - keyRemoved > ${MAX_STORE_TOTAL_CHARS}) {
 			throw new RangeError(
 				"store is full: stored values would exceed ${MAX_STORE_TOTAL_CHARS} characters of JSON. Delete keys with store(key, undefined). " +
 					STORE_HINT,
@@ -367,6 +380,8 @@ export const PRELUDE_SOURCE: string = `(function (bridge, toolsJson, globalsJson
 		}
 		stored.set(key, json);
 		storedChars = next;
+		removed.delete(key);
+		removedChars -= keyRemoved;
 		writes.set(key, json);
 	}
 

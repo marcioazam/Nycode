@@ -1,4 +1,4 @@
-// Retry classification, abortable sleep and timeout validation for Codex HTTP requests.
+// Retry classification, abortable sleep for Codex HTTP requests.
 
 import type { StreamOptions } from "../../../types/request-options.ts";
 
@@ -58,12 +58,4 @@ export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 		);
 		signal?.addEventListener("abort", onAbort, { once: true });
 	});
-}
-
-export function normalizeTimeoutMs(value: number | undefined): number | undefined {
-	if (value === undefined) return undefined;
-	if (!Number.isFinite(value) || value < 0) {
-		throw new Error(`Invalid timeoutMs: ${String(value)}`);
-	}
-	return Math.floor(value);
 }

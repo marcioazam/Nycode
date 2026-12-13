@@ -1,5 +1,5 @@
 // Audit finding 23: SQLite, JSON dot-path and zip/tar readers behind `read` (NYCODE_STRUCTURED_READ=1).
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateRawSync, gzipSync } from "node:zlib";
@@ -141,6 +141,17 @@ describe("read tool wiring", () => {
 		// Plain reads are numbered (Claude Code audit finding 16); structured queries are not.
 		expect(await text("small.json")).toBe('1\t{"a":1}');
 		expect(await text("small.json?q=.a")).toBe("1");
+	});
+});
+
+describe("json size cap", () => {
+	it("refuses a .json file above 64 MiB, naming size and cap, with or without a query", async () => {
+		vi.stubEnv("NYCODE_STRUCTURED_READ", "1");
+		const file = join(dir, "huge.json");
+		writeFileSync(file, '{"a":1}');
+		truncateSync(file, 65 * 1024 * 1024);
+		const tool = createReadTool(dir);
+		await expect(tool.execute("r", { path: "huge.json?q=.a" })).rejects.toThrow(/is 68157440 bytes.*64 MiB/);
 	});
 });
 

@@ -281,8 +281,13 @@ function formatSpawnFailure(result: SpawnSyncReturns<Buffer>): string {
 	return `exit status ${result.status ?? "unknown"}`;
 }
 
-function runExtractionCommand(command: string, args: string[]): string | null {
-	const result = spawnSync(command, args, { stdio: "pipe", timeout: EXTRACTION_TIMEOUT_MS, killSignal: "SIGKILL" });
+function runExtractionCommand(command: string, args: string[], env?: NodeJS.ProcessEnv): string | null {
+	const result = spawnSync(command, args, {
+		stdio: "pipe",
+		timeout: EXTRACTION_TIMEOUT_MS,
+		killSignal: "SIGKILL",
+		...(env ? { env } : {}),
+	});
 	if (!result.error && result.status === 0) {
 		return null;
 	}
@@ -317,19 +322,15 @@ function extractZipArchive(archivePath: string, extractDir: string, assetName: s
 		if (!tarFailure) return;
 		failures.push(tarFailure);
 
+		// CWE-88: `-Command` joins its arguments and parses them as code again, so the paths travel in the environment
+		// and the script text is constant.
 		const script =
-			"& { param($archive, $destination) $ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath $archive -DestinationPath $destination -Force }";
-		const powershellFailure = runExtractionCommand("powershell.exe", [
-			"-NoLogo",
-			"-NoProfile",
-			"-NonInteractive",
-			"-ExecutionPolicy",
-			"Bypass",
-			"-Command",
-			script,
-			archivePath,
-			extractDir,
-		]);
+			"$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath $env:NYCODE_ZIP_ARCHIVE -DestinationPath $env:NYCODE_ZIP_DESTINATION -Force";
+		const powershellFailure = runExtractionCommand(
+			"powershell.exe",
+			["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
+			{ ...process.env, NYCODE_ZIP_ARCHIVE: archivePath, NYCODE_ZIP_DESTINATION: extractDir },
+		);
 		if (!powershellFailure) return;
 		failures.push(powershellFailure);
 	} else {

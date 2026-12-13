@@ -51,13 +51,14 @@ export class Resolver {
 
 	/**
 	 * The base URI of `node`, whose parent has `base`: its `$id` changes it, unless draft 7 makes the `$id` inert. Once
-	 * the schema is indexed, the indexed base (a resolved reference target already has its own).
+	 * the schema is indexed, the indexed base (a resolved reference target already has its own). A node without `$id`
+	 * keeps `base`, because an object reused under two resources is indexed only under the first one.
 	 */
 	baseFor(node: SchemaObject, base: string): string {
-		let indexed = this.baseOf.get(node);
-		if (indexed !== undefined) return indexed;
 		const id = node.$id;
 		if (typeof id !== "string") return base;
+		let indexed = this.baseOf.get(node);
+		if (indexed !== undefined) return indexed;
 		// Index before applying an `$id`: a caller's `base` may already include it, and the index applies it once.
 		if (!this.indexed) {
 			this.ensureIndexed();
@@ -73,7 +74,11 @@ export class Resolver {
 		if (this.indexed) return;
 		this.indexed = true;
 		for (const [uri, schema] of Object.entries(this.options.schemas ?? {})) {
-			this.registry.set(documentOf(resolveUri(uri, DEFAULT_BASE)), schema);
+			const doc = documentOf(resolveUri(uri, DEFAULT_BASE));
+			this.registry.set(doc, schema);
+			// A document identifies as its key unless an `$id` of its own says otherwise; it is indexed only when a
+			// reference loads it, but it claims the key now, so a schema with the same `$id` is an ambiguity (§9.1.2).
+			if (isSchemaObject(schema) && this.baseOfDocument(schema, doc) === doc) this.claims.set(doc, schema);
 		}
 		this.resources.set(DEFAULT_BASE, this.root);
 		this.index(this.root, DEFAULT_BASE);
@@ -105,6 +110,15 @@ export class Resolver {
 	 */
 	dynamicAnchor(uri: string): SchemaObject | undefined {
 		return this.ambiguous.has(uri) && this.dynamicAnchors.has(uri) ? NOTHING : this.dynamicAnchors.get(uri);
+	}
+
+	/** The document `schema`, stored under `key`, identifies as: its own `$id`'s, else `key`. */
+	private baseOfDocument(schema: SchemaObject, key: string): string {
+		const id = schema.$id;
+		if (typeof id !== "string") return key;
+		// Draft 7: an `$id` next to a `$ref`, or one that is only a fragment, names no document.
+		if (this.draft === "7" && (typeof schema.$ref === "string" || id.startsWith("#"))) return key;
+		return documentOf(resolveUri(id, key));
 	}
 
 	private find(ref: string, base: string): Resolved {

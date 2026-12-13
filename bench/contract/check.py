@@ -362,13 +362,14 @@ def collect(
         captures.mkdir()
         scripts: dict[str, list[Step]] = {}
         with FakeApi(scripts, captures) as api:
-            redirect = {
-                "providers": {"anthropic": {"baseUrl": f"http://127.0.0.1:{api.port}"}}
-            }
+            base = f"http://127.0.0.1:{api.port}"
+            redirect = {"providers": {"anthropic": {"baseUrl": base}}}
             (agent / "models.json").write_text(json.dumps(redirect), encoding="utf-8")
             work = scratch / "work"
+            # the nycode arm rewrites models.json from BENCH_API_BASE_URL on every start (unset: drops the redirect)
+            session_env = {**env, "BENCH_API_BASE_URL": base}
             dynamic, measured = dynamic_cases(
-                Session(arm, env, api, scripts, work), groups
+                Session(arm, session_env, api, scripts, work), groups
             )
         cases = dynamic + cases
         inventory = {**measured, **inventory}

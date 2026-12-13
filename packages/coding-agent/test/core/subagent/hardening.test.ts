@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { abortRecoveryInput } from "../../../src/core/subagent/abort-recovery.ts";
-import { createScratch, sweepScratch } from "../../../src/core/subagent/scratch.ts";
+import { createScratch, scratchRoot, sweepScratch } from "../../../src/core/subagent/scratch.ts";
 import { changedFiles, surfaceRefusal } from "../../../src/core/subagent/surfaces.ts";
 
 let root: string;
@@ -18,6 +18,17 @@ afterEach(() => {
 });
 
 describe("Subagent hardening (U01-RA-014..015)", () => {
+	// L5-02 (CWE-377): the root was the same for every user, so one that someone else created broke createScratch.
+	it("keeps the scratch root per user, whatever sits under the old shared name", () => {
+		mkdirSync(join(root, "nycode-scratch"), { mode: 0o755 });
+		const lease = createScratch(root, process.pid);
+
+		expect(scratchRoot(root)).toBe(join(root, `nycode-scratch-${process.getuid?.() ?? "u"}`));
+		expect(lease.dir.startsWith(`${scratchRoot(root)}/`)).toBe(true);
+		expect(statSync(scratchRoot(root)).mode & 0o777).toBe(0o700);
+		expect(sweepScratch(root, () => false)).toEqual([]);
+	});
+
 	it("U01-RA-014: surfaceRefusal rejects parent-traversal paths even for basename globs and changedFiles parses git renames cleanly", () => {
 		const cwd = join(root, "repo");
 		mkdirSync(cwd, { recursive: true });
@@ -52,9 +63,9 @@ describe("Subagent hardening (U01-RA-014..015)", () => {
 		// Symlinked nycode-scratch root must be refused
 		const outside = join(root, "outside");
 		mkdirSync(outside, { recursive: true });
-		symlinkSync(outside, join(root, "nycode-scratch"));
+		symlinkSync(outside, scratchRoot(root));
 		expect(() => createScratch(root, process.pid)).toThrow(/real directory|symlink/i);
-		rmSync(join(root, "nycode-scratch"), { force: true });
+		rmSync(scratchRoot(root), { force: true });
 
 		// Symlinked entry inside nycode-scratch must not be followed or deleted by sweepScratch
 		const lease = createScratch(root, process.pid);
@@ -65,7 +76,7 @@ describe("Subagent hardening (U01-RA-014..015)", () => {
 			JSON.stringify({ pid: 999_999, processStartToken: "dead" }),
 			"utf8",
 		);
-		const linkEntry = join(root, "nycode-scratch", "999999-link");
+		const linkEntry = join(scratchRoot(root), "999999-link");
 		symlinkSync(victimDir, linkEntry);
 
 		const removed = sweepScratch(root, () => false);

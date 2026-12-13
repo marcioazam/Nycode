@@ -223,4 +223,14 @@ describe("sanitizeErrorText", () => {
 			expect(elapsedMs(() => sanitizeErrorText(hostile, 1000))).toBeLessThan(LINEAR_BUDGET_MS);
 		}
 	});
+
+	it("stays linear on long key prefixes and unterminated single-quoted secret fields", () => {
+		const prefixes = `"${"a-".repeat(HOSTILE / 2)}`;
+		const manyQuotes = `"${"a_".repeat(10)}"`.repeat(HOSTILE / 22);
+		const single = "{'api_key': '".repeat(HOSTILE / 13);
+		const singleEscapes = `'password': '${"\\'".repeat(HOSTILE / 2)}`;
+		for (const hostile of [prefixes, manyQuotes, single, singleEscapes]) {
+			expect(elapsedMs(() => sanitizeErrorText(hostile, 1000))).toBeLessThan(LINEAR_BUDGET_MS);
+		}
+	});
 });

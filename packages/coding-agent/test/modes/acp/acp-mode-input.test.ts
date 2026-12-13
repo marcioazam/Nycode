@@ -65,6 +65,24 @@ describe("runAcpMode input", () => {
 		expect(messages.find((message) => message.id === 1)?.result?.protocolVersion).toBe(1);
 	});
 
+	it("answers a message with no method, result or error with an invalid-request error carrying its id", async () => {
+		const messages = await serve(
+			`{"jsonrpc":"2.0","id":7}\n{"jsonrpc":"2.0","id":{"a":1}}\n{"foo":1}\n${initialize}`,
+		);
+
+		const invalid = messages.filter((message) => message.error?.code === -32600);
+		expect(invalid.map((message) => message.id)).toEqual([7, null, null]);
+		expect(messages.find((message) => message.id === 1)?.result?.protocolVersion).toBe(1);
+	});
+
+	it("still drops a response to a request it never sent, without an answer", async () => {
+		const messages = await serve(
+			`{"jsonrpc":"2.0","id":9,"result":{}}\n{"jsonrpc":"2.0","id":10,"error":{"message":"x"}}\n${initialize}`,
+		);
+
+		expect(messages.map((message) => message.id)).toEqual([1]);
+	});
+
 	it("answers text that is not JSON with a parse error", async () => {
 		const messages = await serve(`{nope\n${initialize}`);
 

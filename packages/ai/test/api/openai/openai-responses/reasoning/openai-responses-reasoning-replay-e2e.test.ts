@@ -38,7 +38,7 @@ function getPayloadInput(payload: unknown): ResponseInputItem[] {
 
 describe("OpenAI Responses reasoning replay payload transformation", () => {
 	it("omits reasoning-only history after an aborted turn", () => {
-		const model = getModel("openai", "gpt-5-mini");
+		const model = getModel("openai", "gpt-5.4-mini");
 		const userMessage: Message = {
 			role: "user",
 			content: "Use the double_number tool to double 21.",
@@ -84,7 +84,7 @@ describe("OpenAI Responses reasoning replay payload transformation", () => {
 	});
 
 	it("ignores a malformed stored reasoning signature instead of throwing", () => {
-		const model = getModel("openai", "gpt-5-mini");
+		const model = getModel("openai", "gpt-5.4-mini");
 		const assistant: AssistantMessage = {
 			role: "assistant",
 			content: [{ type: "thinking", thinking: "corrupted replay state", thinkingSignature: "not-json" }],
@@ -120,7 +120,7 @@ describe("OpenAI Responses reasoning replay payload transformation", () => {
 			JSON.stringify({ type: "reasoning", id: "rs_1", summary: [], encrypted_content: 42 }),
 			JSON.stringify({ type: "reasoning", id: "rs_1", summary: [], content: "not-an-array" }),
 		];
-		const model = getModel("openai", "gpt-5-mini");
+		const model = getModel("openai", "gpt-5.4-mini");
 		for (const thinkingSignature of malformedSignatures) {
 			const assistant: AssistantMessage = {
 				role: "assistant",
@@ -150,7 +150,7 @@ describe("OpenAI Responses reasoning replay payload transformation", () => {
 	});
 
 	it("replays a well-formed stored reasoning object", () => {
-		const model = getModel("openai", "gpt-5-mini");
+		const model = getModel("openai", "gpt-5.4-mini");
 		const assistant: AssistantMessage = {
 			role: "assistant",
 			content: [
@@ -189,7 +189,7 @@ describe("OpenAI Responses reasoning replay payload transformation", () => {
 	});
 
 	it("drops reasoning and fc_* item ids on same-provider different-model handoff", () => {
-		const modelA = getModel("openai", "gpt-5-mini");
+		const modelA = getModel("openai", "gpt-5.4-mini");
 		const modelB = getModel("openai", "gpt-5.5");
 		const userMessage: Message = {
 			role: "user",
@@ -337,7 +337,7 @@ describe.skipIf(!process.env.OPENAI_API_KEY || !process.env.ANTHROPIC_API_KEY)(
 	"OpenAI Responses reasoning replay e2e",
 	() => {
 		it("skips reasoning-only history after an aborted turn", async () => {
-			const model = getModel("openai", "gpt-5-mini");
+			const model = getModel("openai", "gpt-5.4-mini");
 
 			const apiKey = getEnvApiKey("openai");
 			if (!apiKey) {
@@ -407,7 +407,7 @@ describe.skipIf(!process.env.OPENAI_API_KEY || !process.env.ANTHROPIC_API_KEY)(
 		});
 
 		it("handles same-provider different-model handoff with tool calls", async () => {
-			const modelA = getModel("openai", "gpt-5-mini");
+			const modelA = getModel("openai", "gpt-5.4-mini");
 			const modelB = getModel("openai", "gpt-5.5");
 
 			const apiKey = getEnvApiKey("openai");

@@ -4,7 +4,7 @@
         if (lines.length > previewLines) {
           const preview = lines.slice(0, previewLines).join('\n');
           const remaining = lines.length - previewLines;
-          return `<div class="system-prompt expandable" onclick="if(window.getSelection().toString())return;this.classList.toggle('expanded')">
+          return `<div class="system-prompt expandable" data-toggle="expanded">
             <div class="system-prompt-header">${escapeHtml(title)}</div>
             <div class="system-prompt-preview">${escapeHtml(preview)}</div>
             <div class="system-prompt-expand-hint">... (${remaining} more lines, click to expand)</div>
@@ -41,7 +41,7 @@
                   }
                   paramsHtml += `</div>`;
                 }
-                return `<div class="tool-item" onclick="if(window.getSelection().toString())return;this.classList.toggle('params-expanded')"><span class="tool-item-name">${escapeHtml(t.name)}</span> - <span class="tool-item-desc">${escapeHtml(t.description)}</span> <span class="tool-params-hint"></span><div class="tool-params-content">${paramsHtml}</div></div>`;
+                return `<div class="tool-item" data-toggle="params-expanded"><span class="tool-item-name">${escapeHtml(t.name)}</span> - <span class="tool-item-desc">${escapeHtml(t.description)}</span> <span class="tool-params-hint"></span><div class="tool-params-content">${paramsHtml}</div></div>`;
               }).join('')}
             </div>
           </div>`;
@@ -437,7 +437,22 @@
         document.querySelector('[data-action="toggle-hidden-messages"]')?.addEventListener('click', () => {
           setHiddenMessagesVisible(!showHiddenMessages);
         });
+        document.querySelector('[data-action="download-json"]')?.addEventListener('click', () => {
+          window.downloadSessionJson();
+        });
       };
+
+      // The export's Content-Security-Policy forbids inline event handlers, so expandable blocks carry
+      // data-toggle="<class>" and one delegated listener flips the class on every such ancestor of the click, as
+      // the inline handlers did. A text selection or (with data-toggle-skip-links) a click on a link does not toggle.
+      document.addEventListener('click', (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        for (let el = target?.closest('[data-toggle]'); el; el = el.parentElement?.closest('[data-toggle]')) {
+          if (window.getSelection().toString()) continue;
+          if (el.hasAttribute('data-toggle-skip-links') && target.closest('a')) continue;
+          el.classList.toggle(el.getAttribute('data-toggle'));
+        }
+      });
 
       const isEditableTarget = (element) => {
         if (!element) return false;

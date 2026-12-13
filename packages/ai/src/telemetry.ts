@@ -122,9 +122,23 @@ const instrumentCache = new WeakMap<TelemetryMetrics, ReturnType<typeof createIn
 function safely(call: () => void): void {
 	try {
 		call();
-	} catch {
-		// Dropped without logging: this package has no logger, and a failed call must not skip the ones after it.
+	} catch (error) {
+		// A failed call must not skip the ones after it; OTel's error-handling spec asks that the suppressed error be logged.
+		warnOnce(error instanceof Error ? error.message : String(error));
 	}
+}
+
+/** Adapter failure messages already reported, so each distinct message warns once per process. */
+const warnedFailures = new Set<string>();
+// shortcut: past this many distinct messages new ones are dropped silently; raise it if real adapters need more.
+const MAX_WARNED_FAILURES = 32;
+
+function warnOnce(message: string): void {
+	const text = sanitizeErrorText(message, 200);
+	if (warnedFailures.has(text) || warnedFailures.size >= MAX_WARNED_FAILURES) return;
+	warnedFailures.add(text);
+	// `process` is absent in browsers and workers.
+	globalThis.process?.emitWarning?.(`A telemetry adapter call failed and was ignored: ${text}`);
 }
 
 // The span promise belongs to the adapter: its rejection is the adapter's failure, never the caller's.

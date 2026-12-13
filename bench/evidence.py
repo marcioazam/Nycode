@@ -104,6 +104,18 @@ def s1_raw(arm: str, case: str, rep: int, cost: float | None) -> Path | None:
     return hits[-1] if hits else None
 
 
+TRIAL_FIELDS = ("trial_dir", "stored_trial_dir")
+
+
+def own_trial(r: Row) -> Path | None:
+    """The trial directory the row itself recorded, if it still exists (k>1 repetitions of a task each have their own)."""
+    for field in TRIAL_FIELDS:
+        raw = r.get(field)
+        if isinstance(raw, str) and raw and Path(raw).is_dir():
+            return Path(raw)
+    return None
+
+
 def logs_of(round_dir: Path, arm: str, r: Row, trials: dict[str, Path]) -> dict[str, Path]:  # fmt: skip
     suite, task, rep = r["suite"], str(r["task_id"]).split("/")[-1], int(r["rep"])
     out: dict[str, Path] = {}
@@ -114,8 +126,12 @@ def logs_of(round_dir: Path, arm: str, r: Row, trials: dict[str, Path]) -> dict[
             unit = raw.parent.parent / "unit" / f"{task}-{rep}"
             if unit.is_dir():
                 out["unit"] = unit
-    elif task in trials:
-        t = trials[task]
+    elif (t := own_trial(r)) or (
+        task in trials and not any(r.get(f) for f in TRIAL_FIELDS)
+    ):
+        # A row whose recorded trial was moved or deleted never borrows another repetition's: it falls to the artifacts.
+        # shortcut: rows without trial_dir (bench-pr S2) share the newest trial of the task; upgrade when runners.parse_harbor_job records trial_dir
+        t = t or trials[task]
         out["trial"] = t
         for rel in AGENT_LOGS:
             if (t / rel).is_file():

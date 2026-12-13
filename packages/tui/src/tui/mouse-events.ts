@@ -35,6 +35,8 @@ export interface TuiMouseEventResult {
 	/**
 	 * Explicitly request or suppress a render. Move and release default to false;
 	 * press, click, drag, and wheel default to true.
+	 * A result that sets only `render` is ignored, as if the handler returned nothing:
+	 * set `handled`, `capture` or `focus` as well for the event to count.
 	 */
 	render?: boolean;
 }

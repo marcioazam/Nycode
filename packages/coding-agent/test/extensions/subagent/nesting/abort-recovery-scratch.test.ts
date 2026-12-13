@@ -15,6 +15,7 @@ import {
 	enterScratch,
 	ownerAlive,
 	processStartToken,
+	scratchRoot,
 	sweepScratch,
 } from "../../../../src/core/subagent/scratch.ts";
 import { type RespawnInput, shouldRespawn } from "../../../../src/extensions/subagent/respawn/index.ts";
@@ -115,9 +116,9 @@ describe("scratch TMPDIR", () => {
 		const dead = createScratch(base, 111);
 		const live = createScratch(base, 222);
 		const own = createScratch(base, process.pid);
-		const noManifest = join(base, "nycode-scratch", "333-abcd");
+		const noManifest = join(scratchRoot(base), "333-abcd");
 		mkdirSync(noManifest);
-		const broken = join(base, "nycode-scratch", "444-abcd");
+		const broken = join(scratchRoot(base), "444-abcd");
 		mkdirSync(broken);
 		writeFileSync(join(broken, "manifest.json"), "{not json");
 		const removed = sweepScratch(base, (pid) => pid !== 111);
@@ -141,7 +142,7 @@ describe("scratch TMPDIR", () => {
 		expect(enterScratch({ NYCODE_SUBAGENT: "1", NYCODE_SUBAGENT_SCRATCH: "0" })).toBeUndefined();
 		const env: Record<string, string | undefined> = { NYCODE_SUBAGENT: "1", NYCODE_SCRATCH_BASE: base };
 		const lease = enterScratch(env);
-		expect(lease?.dir.startsWith(join(base, "nycode-scratch"))).toBe(true);
+		expect(lease?.dir.startsWith(scratchRoot(base))).toBe(true);
 		expect(env.TMPDIR).toBe(lease?.dir);
 		expect(env.NYCODE_SCRATCH_BASE).toBe(base);
 	});

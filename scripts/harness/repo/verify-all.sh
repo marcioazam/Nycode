@@ -3,10 +3,11 @@
 # Usage: verify-all.sh check|fast|pr|full
 #   check  `npm run check` without Biome's --write (CI build-check, after `npm run build`).
 #   fast   the staged files: lockfile policy, leak scan, Biome. Run by .husky/pre-commit.
-#   pr     every local merge blocker but the test suite: check, the apps/p2 check when the change reaches it and the
-#          remote gates through scripts/ci/local.sh. Run by .husky/pre-push.
+#   pr     every local merge blocker but the full test suite: check, the apps/p2 check when the change reaches it, the
+#          remote gates through scripts/ci/local.sh and the TypeScript diff coverage (a build, then only the suites of
+#          the packages whose sources the change touches). Run by .husky/pre-push.
 #   full   pr with the mutation gate, then `npm run build:offline` (the dist/ the tests import, without regenerating
-#          the tracked model catalog) and ./test.sh.
+#          the tracked model catalog), the same coverage gate and ./test.sh.
 # Read-only: never formats, restages, commits or publishes. A step without input prints `skipped`, never `passed`;
 # the first failed step ends the run (cheapest steps first).
 # Exit: 0 every executed step passed, 1 a step failed, 2 usage error.
@@ -105,6 +106,44 @@ p2_check() {
   fi
 }
 
+# TypeScript diff coverage (ADR-0053): the same gate as the test job of ci.yml. The suites run in an empty environment
+# with a throwaway HOME, like test.sh (no session variables, credentials or real provider); diff-cover comes from the
+# venv scripts/ci/local.sh installs (the ci-gates step runs first).
+ts_tool=scripts/ci/ts-coverage/ts_diff_coverage.py
+ts_coverage() {
+  local cache=${CI_LOCAL_CACHE:-$HOME/.cache/nycode-ci} venv
+  venv=$cache/venv-$(sha256sum scripts/ci/requirements-ci.txt | cut -c1-16)
+  if [[ ! -x $venv/bin/diff-cover ]]; then
+    echo "verify-all: $venv/bin/diff-cover is missing; scripts/ci/local.sh installs it" >&2
+    return 1
+  fi
+  local home rc=0
+  home=$(mktemp -d)
+  env -i PATH="$PATH" HOME="$home" TMPDIR="$home" LANG=C LC_ALL=C TZ=UTC GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
+    NYCODE_NO_LOCAL_LLM=1 AWS_EC2_METADATA_DISABLED=true RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" \
+    CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" python3 "$ts_tool" run "$@" || rc=$?
+  chmod -R u+rwX -- "$home" 2>/dev/null || true
+  rm -r -- "$home" || true
+  ((rc == 0)) || return "$rc"
+  PATH="$venv/bin:$PATH" python3 "$ts_tool" gate "$@"
+}
+ts_coverage_step() {
+  local changed
+  local -a pkgs
+  changed=$(python3 "$ts_tool" packages) || {
+    echo "verify-all: $ts_tool packages failed" >&2
+    exit 1
+  }
+  read -r -d "" -a pkgs <<<"$changed" || true
+  if ((${#pkgs[@]} == 0)); then
+    skip ts-coverage "no first-party TypeScript source changed"
+  else
+    # The suites spawn and import the built packages (dist/); `full` has built them already.
+    [[ $mode == full ]] || step build npm run build:offline
+    step ts-coverage ts_coverage "${pkgs[@]}"
+  fi
+}
+
 case $mode in
 check) step check check_readonly ;;
 fast) fast ;;
@@ -112,12 +151,14 @@ pr)
   step check check_readonly
   p2_check
   step ci-gates bash scripts/ci/local.sh
+  ts_coverage_step
   ;;
 full)
   step check check_readonly
   p2_check
   step ci-gates bash scripts/ci/local.sh --mutation
   step build npm run build:offline
+  ts_coverage_step
   step test bash test.sh
   ;;
 esac

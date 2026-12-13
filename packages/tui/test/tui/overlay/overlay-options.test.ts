@@ -474,6 +474,30 @@ describe("TUI overlay options", () => {
 		});
 	});
 
+	describe("fractional options", () => {
+		// Terminal coordinates are integers: a fractional row used to index the viewport at a non-integer.
+		for (const options of [
+			{ row: 1.5 },
+			{ anchor: "center" as const, offsetY: 0.5 },
+			{ col: 2.5, width: 20 },
+			{ width: 20.5 },
+		]) {
+			it(`renders ${JSON.stringify(options)} without throwing and keeps every line full width`, async () => {
+				const terminal = new VirtualTerminal(80, 24);
+				const tui: TUI = new TuiMainScreen(terminal);
+				tui.addChild(new EmptyContent());
+				tui.showOverlay(new StaticOverlay(["OVERLAY"]), options);
+				tui.start();
+				await renderAndFlush(tui, terminal);
+
+				const rows = terminal.getViewport().filter((line) => line.includes("OVERLAY"));
+				assert.strictEqual(rows.length, 1);
+				assert.strictEqual(visibleWidth(rows[0] ?? ""), 80);
+				tui.stop();
+			});
+		}
+	});
+
 	describe("stacked overlays", () => {
 		it("should render multiple overlays with later ones on top", async () => {
 			const terminal = new VirtualTerminal(80, 24);

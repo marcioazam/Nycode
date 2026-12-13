@@ -40,3 +40,11 @@ def fake_evals(tmp_path: Path, monkeypatch: MP) -> Path:
 def _no_disk_floor(monkeypatch: MP) -> None:
     """The disk preflight of `bench run` depends on the host; tests opt in explicitly."""
     monkeypatch.setenv("BENCH_MIN_FREE_GB", "0")
+
+
+@pytest.fixture(autouse=True)
+def _private_bench_state(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: MP
+) -> None:
+    """Code that writes under $BENCH_STATE (Harbor's temp dir, caches) never touches the host's state directory."""
+    monkeypatch.setenv("BENCH_STATE", str(tmp_path_factory.mktemp("bench-state")))
