@@ -1360,6 +1360,18 @@
       "dry_run": "972 runs, US$ 204.12 / 272.16 / 367.42, ~425 min, bench preregistration 02471956bfe5b2e1",
       "fingerprint": "fake-server first requests: control == #595 build (0 diffs); each arm changes only what its amendment registers",
       "runner": "goal11-tools/goal11-r3-supervisor.sh after the final startup/memory measure"
+    },
+    "final_startup_memory_result_2026_12_12": {
+      "window": "2026-12-12 22:32-22:45, idle (load 3.4-3.8 / 2.5-2.8 / 0.8-1.0)",
+      "binary": "build:binary of main 3166fd30d (#595 merge), sha256 563a1ff38639..., 2.1.0; deviation: root npm run build first (build:binary skips packages/schema; release builder does the same); pinned script unchanged",
+      "results": {
+        "p_ttfr": "nycode 0.081 s, pi 0.357, cc 0.198; vs Pi -275.1 ms [-276.2, -270.8], vs CC -123.4 ms [-125.7, -113.0]",
+        "p_tte": "nycode 0.093 s, pi 0.375, cc 0.225; vs Pi -279.3 ms [-284.8, -276.3], vs CC -131.8 ms [-140.1, -128.7]",
+        "tui_ready": "nycode 0.161 s, pi 0.371, cc 0.245; vs Pi -210.2 ms [-217.9, -194.3], vs CC -81.5 ms [-86.3, -69.2]",
+        "tui_idle_memory": "nycode 60.5 MiB, pi 105.8, cc 128.6; vs Pi -45.3 MiB [-46.8, -44.9], vs CC -68.2 MiB [-68.5, -67.9]"
+      },
+      "verdict": "P(Nycode lower) = 1.000 in all 8 comparisons: criterion (c) startup and memory condition MET under the strict rule",
+      "records": "docs/bench/goal-2026-12-11/final-startup/ (p, tui, mem runs.jsonl and analysis.txt)"
     }
   }
 }
