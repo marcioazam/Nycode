@@ -1420,7 +1420,7 @@
     },
     "TB_feasibility_2026_12_13": {
       "when": "2026-12-13, zero cost, before any round 3 outcome",
-      "tool": "goal11-tools/tb-feasibility.py sha256 332b9faea1509119..., output tb-feasibility.txt",
+      "tool": "goal11-tools/tb-feasibility.py sha256 a9f0c0efa0085f01..., output tb-feasibility.txt",
       "model": "reference runs fixed; Nycode true per-task success = round 2 control at k=4 (Jeffreys posterior mean) shifted on the logit scale to a target mean; 1,000 simulated k=2 final rounds; P = task-clustered bootstrap P(mean diff > 0), ties 0 (2,000 numpy resamples); power = share with P >= 0.80",
       "calibration": "at the measured control (0.793) the simulated median P vs Pi is 0.077; observed 0.069",
       "power_vs_pi": {
@@ -1440,7 +1440,8 @@
         "0.900": 0.938
       },
       "reading": "accuracy alone needs a true ~88% for even odds vs Pi and ~90% for 0.87 power (+9 to +11 pp over the measured control); load control estimate ~82.7%; best measured arm H7 +0.9 pp at k=4; HarnessTax: harness component changes -1.9% [-5.0; +1.0] on accuracy with a fixed model; cost per solved is 1.37x Pi and must be ahead too",
-      "decision": "BLOQUEADO (partial) on the TB part of criterion (a): changing the criterion is the owner's call (outside the 2026-12-11 delegation; G1 fixed the TB reading before data); rounds continue for cost, the (c) prefix, the (b) dimensions and the internal suites"
+      "decision": "BLOQUEADO (partial) on the TB part of criterion (a): changing the criterion is the owner's call (outside the 2026-12-11 delegation; G1 fixed the TB reading before data); rounds continue for cost, the (c) prefix, the (b) dimensions and the internal suites",
+      "optimistic_structured_case": "raw rates, Nycode reaches the reference's rate on every task where it did better and keeps its own elsewhere: true 0.901 and power 0.986 vs Pi (0.880 and 0.964 vs CC); inflated by the max of two noisy rates, and it needs all 20 Pi-better tasks fixed, whose failures the forensics puts mostly on sampling and environment"
     }
   }
 }
