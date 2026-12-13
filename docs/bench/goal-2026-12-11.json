@@ -604,6 +604,31 @@
         },
         "summary_tool": "goal11-tools/r2-ext-summary.py (local state), run from a bench checkout, $HOME paths replaced by ~/"
       }
+    },
+    {
+      "id": "goal11-tb21-r3-20261212",
+      "status": "running: started 2026-12-12 22:45:36; relaunched 2026-12-13 18:58 as the systemd user unit goal11-r3-a3 under systemd-inhibit sleep:idle (same supervisor, args and env; PYTHONUNBUFFERED=1)",
+      "arms": [
+        "nycode",
+        "nycode-h20",
+        "nycode-h17",
+        "nycode-h17-placebo",
+        "nycode-h22",
+        "nycode-h11-h16-h23"
+      ],
+      "k": 2,
+      "runs": 972,
+      "budget_usd": 1000,
+      "prereg": "docs/bench/goal-2026-12-11.md, 'Rodada 3: desenho condicional' and its amendments, 'Retirada do braço H17 + H20 e regras da rodada 3', 'Linha de pré-início da rodada 3'",
+      "incidents": [
+        "attempt 1 (2026-12-12 22:45:36 to ~00:14) stopped on the account limit; 9 ApiRateLimitError rows moved to resume-removed.jsonl (backup resume-backups/20261213T051059Z); attempt 2 started 02:11:01",
+        "host suspended 2026-12-13 03:21:24 (systemd-logind, not requested by the round), woke ~10:19, shut down 10:19:48, back 18:40; supervisor and runner died with 41-42 rows per arm",
+        "7 in-flight trials died without a row (2 compile-compcert, 5 schemelike-metacircular-eval; containers Exited 137): --resume redoes them; their 14 containers and 7 networks removed",
+        "1 row written at 10:19:33 (nycode-h11-h16-h23 compile-compcert rep 0, NonZeroAgentExitCodeError, wall_s 25127, US$ 0.011; exception.txt: 401 OAuth access token has expired): infra, moved to resume-removed.jsonl with goal11-tools/strip-row.py (backup resume-backups/20261213T215802Z) so --resume redoes it, like the 7 rowless trials of the same event; decided from the error text and the journal only, before any outcome"
+      ],
+      "spent_usd": null,
+      "records": null,
+      "results": null
     }
   ],
   "spend_usd": 147.92,
