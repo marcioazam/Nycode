@@ -1376,16 +1376,22 @@
     "R3_analysis_helpers": {
       "fixed": "2026-12-12 ~23:0x, after the round 3 start (22:45:36) and before any of its outcomes (only row counts seen)",
       "tools": {
-        "r3-analysis.sh": "8367c2ede70ad7bd...",
-        "r3-outcome.py": "fc03d9e4c4e7d18c... (self-test 11 cases)",
-        "goal11-tb21-r3-ext.sh": "7049a57a588fe5f6..."
+        "r3-analysis.sh": "76bb7e5960ed6b47...",
+        "r3-outcome.py": "a00f4b2473217db8... (self-test 11 cases)",
+        "goal11-tb21-r3-ext.sh": "3814c99418b1b07f..."
       },
       "calls": {
         "h6.py": "1e56ebdb...",
         "r2-decisions-json.py": "e2efebed...",
         "r3-cut-decide.py": "a2bd9cfc..."
       },
-      "role": "mechanical check of the hand application the round 3 rules ask for; the written rule prevails and any divergence is recorded"
+      "role": "mechanical check of the hand application the round 3 rules ask for; the written rule prevails and any divergence is recorded",
+      "superseded": {
+        "r3-analysis.sh": "8367c2ed...",
+        "r3-outcome.py": "fc03d9e4...",
+        "goal11-tb21-r3-ext.sh": "7049a57a..."
+      },
+      "review": "bench-reviewer before any outcome: no case decides differently from the text; three guards added (k2 refused after the extension or over an existing outcome; k4 arms checked against outcome.json; checkout a959af4b8 and stats sha256 checked; k=2 completeness in the extension)"
     }
   }
 }
