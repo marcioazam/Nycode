@@ -3,7 +3,7 @@
   "main_start": "85dcb369b",
   "budget": "no cap (owner 2026-12-11 ~03:10/03:15); --budget-usd is a non-binding technical parameter (>= 3x the sota plan max)",
   "criteria": {
-    "a_suites_ahead": "open",
+    "a_suites_ahead": "open; TB 2.1 part BLOQUEADO (partial) 2026-12-13: out of reach by the means the goal allows (decisions.TB_feasibility_2026_12_13); internal aggregate still measured by the final round",
     "b_eleven_dimensions": "open",
     "c_soteiros_and_footprint": "open",
     "d_merged_readme_reviewed": "open"
@@ -1417,6 +1417,30 @@
         "goal11-tb21-r3-ext.sh": "7049a57a..."
       },
       "review": "bench-reviewer before any outcome: no case decides differently from the text; three guards added (k2 refused after the extension or over an existing outcome; k4 arms checked against outcome.json; checkout a959af4b8 and stats sha256 checked; k=2 completeness in the extension)"
+    },
+    "TB_feasibility_2026_12_13": {
+      "when": "2026-12-13, zero cost, before any round 3 outcome",
+      "tool": "goal11-tools/tb-feasibility.py sha256 332b9faea1509119..., output tb-feasibility.txt",
+      "model": "reference runs fixed; Nycode true per-task success = round 2 control at k=4 (Jeffreys posterior mean) shifted on the logit scale to a target mean; 1,000 simulated k=2 final rounds; P = task-clustered bootstrap P(mean diff > 0), ties 0 (2,000 numpy resamples); power = share with P >= 0.80",
+      "calibration": "at the measured control (0.793) the simulated median P vs Pi is 0.077; observed 0.069",
+      "power_vs_pi": {
+        "0.793": 0.0,
+        "0.820": 0.003,
+        "0.846": 0.064,
+        "0.860": 0.163,
+        "0.880": 0.552,
+        "0.900": 0.872
+      },
+      "power_vs_cc": {
+        "0.793": 0.002,
+        "0.820": 0.015,
+        "0.846": 0.134,
+        "0.860": 0.312,
+        "0.880": 0.697,
+        "0.900": 0.938
+      },
+      "reading": "accuracy alone needs a true ~88% for even odds vs Pi and ~90% for 0.87 power (+9 to +11 pp over the measured control); load control estimate ~82.7%; best measured arm H7 +0.9 pp at k=4; HarnessTax: harness component changes -1.9% [-5.0; +1.0] on accuracy with a fixed model; cost per solved is 1.37x Pi and must be ahead too",
+      "decision": "BLOQUEADO (partial) on the TB part of criterion (a): changing the criterion is the owner's call (outside the 2026-12-11 delegation; G1 fixed the TB reading before data); rounds continue for cost, the (c) prefix, the (b) dimensions and the internal suites"
     }
   }
 }
