@@ -1372,6 +1372,20 @@
       },
       "verdict": "P(Nycode lower) = 1.000 in all 8 comparisons: criterion (c) startup and memory condition MET under the strict rule",
       "records": "docs/bench/goal-2026-12-11/final-startup/ (p, tui, mem runs.jsonl and analysis.txt)"
+    },
+    "R3_analysis_helpers": {
+      "fixed": "2026-12-12 ~23:0x, after the round 3 start (22:45:36) and before any of its outcomes (only row counts seen)",
+      "tools": {
+        "r3-analysis.sh": "8367c2ede70ad7bd...",
+        "r3-outcome.py": "fc03d9e4c4e7d18c... (self-test 11 cases)",
+        "goal11-tb21-r3-ext.sh": "7049a57a588fe5f6..."
+      },
+      "calls": {
+        "h6.py": "1e56ebdb...",
+        "r2-decisions-json.py": "e2efebed...",
+        "r3-cut-decide.py": "a2bd9cfc..."
+      },
+      "role": "mechanical check of the hand application the round 3 rules ask for; the written rule prevails and any divergence is recorded"
     }
   }
 }
