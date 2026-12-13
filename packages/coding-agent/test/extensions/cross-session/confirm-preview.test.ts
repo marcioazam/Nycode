@@ -23,7 +23,8 @@ describe("cross-session confirmation preview", () => {
 	});
 
 	async function confirmBodyFor(text: string): Promise<string> {
-		const root = fs.mkdtempSync(path.join(os.tmpdir(), "nycode-cs-preview-"));
+		// /tmp, not tmpdir(): the socket path must fit sun_path (108 bytes on Linux, 104 on macOS); a nested TMPDIR overflowed it.
+		const root = fs.mkdtempSync(path.join("/tmp", "nycode-cs-preview-"));
 		fs.chmodSync(root, 0o700);
 		tempDirs.push(root);
 		const socketDir = path.join(root, "socks");
