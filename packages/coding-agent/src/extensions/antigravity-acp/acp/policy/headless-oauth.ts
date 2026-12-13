@@ -5,6 +5,8 @@ import path from "node:path";
 const CAPTURE_ENV = "NYCODE_ANTIGRAVITY_ACP_OAUTH_CAPTURE_FILE";
 const CAPTURE_TIMEOUT_MS = 30_000;
 const MAX_CAPTURE_BYTES = 64 * 1024;
+/** Deadline for the loopback listener to answer the relayed callback (value decided by the orchestrator, 2026-12-11). */
+const CALLBACK_TIMEOUT_MS = 30_000;
 
 export interface CapturedOAuthAuthorization {
 	url: string;
@@ -74,14 +76,24 @@ export class HeadlessOAuthRelay {
 		signal?: AbortSignal,
 	): Promise<void> {
 		const callback = callbackUrl(input, authorization);
+		const deadline = new AbortController();
+		const timer = setTimeout(() => deadline.abort(), CALLBACK_TIMEOUT_MS);
 		let response: Response;
 		try {
 			response = await fetch(callback, {
 				redirect: "manual",
-				...(signal ? { signal } : {}),
+				signal: signal ? AbortSignal.any([deadline.signal, signal]) : deadline.signal,
 			});
 		} catch (cause) {
+			if (deadline.signal.aborted) {
+				throw new Error(
+					`Antigravity's loopback listener did not answer the OAuth callback within ${CALLBACK_TIMEOUT_MS / 1000} seconds`,
+					{ cause },
+				);
+			}
 			throw new Error("Could not relay the Google OAuth callback to Antigravity's loopback listener", { cause });
+		} finally {
+			clearTimeout(timer);
 		}
 		await response.body?.cancel().catch(() => undefined);
 		if (response.status >= 400) {

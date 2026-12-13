@@ -75,6 +75,7 @@
 				"src/{index,cli,rpc-entry}.ts",
 				// inputs of `bun build --compile` in the "build:binary" script
 				"src/bun/cli.ts",
+				"src/bun/cli-main.ts",
 				"src/image/resize/image-resize-worker.ts",
 				"src/extensions/codemode/worker.ts",
 				// published examples, each one a program or an extension

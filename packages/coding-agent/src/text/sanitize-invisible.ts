@@ -25,12 +25,13 @@ export function isSafePromptPath(rawPath: string): boolean {
 /**
  * Sanitize binary output for display/storage.
  * Removes characters that crash string-width or cause display issues:
- * - Control characters (except tab, newline, carriage return)
+ * - Control characters (except tab, newline, carriage return): C0, DEL and C1 (U+0080-U+009F). A terminal in UTF-8 mode
+ *   may act on a C1 introducer (U+009B CSI, U+009D OSC, U+0090 DCS) that survives `stripAnsi` (ECMA-48, CWE-150)
  * - Unicode interlinear annotation characters U+FFF9..U+FFFB (crash string-width due to a bug)
  */
 export function sanitizeBinaryOutput(str: string): string {
 	// All removed characters are single UTF-16 code units, so surrogate pairs are never split.
-	return str.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFF9-\uFFFB]/g, "");
+	return str.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\uFFF9-\uFFFB]/g, "");
 }
 
 /**

@@ -14,9 +14,11 @@ import {
 } from "../transports/http/response-body.ts";
 import { createSameOriginFetch, isLoopbackHost } from "../transports/http/same-origin-fetch.ts";
 import {
+	assertAnnouncedServerInfo,
 	discoverAuthorizationServerMetadata,
 	discoverOAuthServerInfo,
 	parseWwwAuthenticate,
+	secureEndpoint,
 	selectResource,
 } from "./discovery.ts";
 import {
@@ -141,12 +143,6 @@ function applicationType(redirectUris: readonly string[]): "native" | "web" {
 		return (url.protocol !== "http:" && url.protocol !== "https:") || isLoopbackHost(url.hostname);
 	});
 	return native ? "native" : "web";
-}
-
-function secureEndpoint(value: string | URL): URL {
-	const url = new URL(value);
-	if (url.protocol === "https:" || (url.protocol === "http:" && isLoopbackHost(url.hostname))) return url;
-	throw new OAuthInsecureEndpointError(url.href);
 }
 
 function selectClientAuthMethod(information: OAuthClientInformationMixed, supported: string[]): ClientAuthMethod {
@@ -420,6 +416,8 @@ async function runFlow(
 		options.resourceMetadataUrl.href !== rawCached.resourceMetadataUrl
 			? undefined
 			: rawCached;
+	// Before any request: a cached state may predate the check, and its server URL is fetched below.
+	if (cached?.authorizationServerUrl) assertAnnouncedServerInfo(options.serverUrl, cached);
 	const discovered = cached?.authorizationServerUrl
 		? {
 				authorizationServerUrl: cached.authorizationServerUrl,
@@ -440,6 +438,8 @@ async function runFlow(
 				signal: options.signal,
 			});
 	if (!metadataUrl) {
+		// A configured metadata URL is checked inside discoverOAuthServerInfo, against its own class.
+		assertAnnouncedServerInfo(options.serverUrl, discovered);
 		await provider.saveDiscoveryState?.({
 			...discovered,
 			...(options.resourceMetadataUrl ? { resourceMetadataUrl: options.resourceMetadataUrl.href } : {}),

@@ -104,7 +104,14 @@ function timeoutError(timeoutMs: number): Error | undefined {
 }
 
 /** QuickJS takes the memory limit as a 32-bit size: a larger number wraps around, to a small limit or to none. */
-const MAX_MEMORY_LIMIT_BYTES = 0xffff_ffff;
+export const MAX_MEMORY_LIMIT_BYTES = 0xffff_ffff;
+
+/**
+ * VM memory limit of `CodemodeSandbox` and `InlineCodemodeSandbox` when the caller sets none: without one, a script
+ * could grow the heap to wasm32's 4 GiB (36.8 s to `out of memory` in a probe, against 0.8 s at this value).
+ * Pass {@link MAX_MEMORY_LIMIT_BYTES} to ask for the most.
+ */
+export const DEFAULT_MEMORY_LIMIT_BYTES = 256 * 1024 * 1024;
 
 /**
  * Whether `bytes` is a VM memory limit that means what it says. QuickJS truncates to an integer and reads 0 as no
@@ -549,7 +556,8 @@ export class CodemodeSandboxBase {
 	/**
 	 * `code` is an async function body: `return` and top-level `await` work.
 	 * Never rejects for script failures; those come back as `{ ok: false }`. Rejects when the sandbox is closed
-	 * and for a `timeoutMs` that is neither `Infinity` nor a delay a timer can honor.
+	 * for a `timeoutMs` that is neither `Infinity` nor a delay a timer can honor, and for an `options.store` value that
+	 * JSON cannot hold (a `bigint`, a cycle).
 	 * The script can use `store(key, value)` and `load(key)` on `options.store`.
 	 */
 	execute(code: string, options: CodemodeExecuteOptions = {}): Promise<CodemodeResult> {
@@ -557,6 +565,13 @@ export class CodemodeSandboxBase {
 		const timeoutMs = options.timeoutMs ?? this.timeoutMs;
 		const invalidTimeout = timeoutError(timeoutMs);
 		if (invalidTimeout) return Promise.reject(invalidTimeout);
+		let store: Record<string, string>;
+		try {
+			store = serializeStore(options.store);
+		} catch (error) {
+			// A promise-returning method rejects, as for the closed sandbox and the timeout above.
+			return Promise.reject(error);
+		}
 		const tools = new Map(this.toolsByName);
 		const execution = new Execution({
 			code,
@@ -566,7 +581,7 @@ export class CodemodeSandboxBase {
 			timeoutMs,
 			signal: options.signal,
 			memoryLimitBytes: this.memoryLimitBytes,
-			store: serializeStore(options.store),
+			store,
 			launch: this.launch,
 		});
 		this.running.add(execution);

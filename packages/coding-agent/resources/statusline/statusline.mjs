@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const columns = Number.parseInt(process.env.COLUMNS ?? '', 10);
 if (columns > 0) process.env.COLUMNS = String(Math.max(1, columns - 4));
 
-// NO_COLOR (no-color.org): o claude-hud não o respeita; tira as cores SGR da saída (links OSC 8 ficam).
+// NO_COLOR (no-color.org): o claude-hud não o respeita; tira as cores SGR da saída (o Nycode descarta links OSC 8 da saída).
 if (process.env.NO_COLOR) {
   const write = process.stdout.write.bind(process.stdout);
   const strip = (chunk) => String(chunk).replace(/\x1b\[[0-9;:]*m/g, '');

@@ -27,12 +27,12 @@ import { AcpOperationTimeoutError, AntigravityAcpError, abortError, redact } fro
 import { PromptWatchdog } from "./prompt-watchdog.ts";
 import {
 	type AcpNewSessionResponse,
-	decodeSessionState,
 	findSessionSelector,
 	type SessionSelectorCategory,
 	type SessionState,
 	splitSessionModelId,
 } from "./session-state.ts";
+import { decodeSessionState } from "./session-state-decode.ts";
 
 /** Pure logic for `_meta` sent on session/new/load/resume.
  * Thin (nativeWorkflows=true): `{}` — matches Zed/OpenCode wire.

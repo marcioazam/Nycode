@@ -1,6 +1,7 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
 import { Editor } from "../../src/editor/editor.ts";
+import type { TUI } from "../../src/tui/tui.ts";
 import { defaultEditorTheme } from "../test-themes.ts";
 import { createTestTUI } from "./support/editor-test-support.ts";
 
@@ -291,6 +292,45 @@ describe("Editor component", () => {
 
 			lines[0] = "mutated";
 			assert.deepStrictEqual(editor.getLines(), ["a", "b"]);
+		});
+	});
+
+	describe("option clamps", () => {
+		const countingTui = () => {
+			let renders = 0;
+			const tui = { requestRender: () => renders++, terminal: { columns: 80, rows: 24 } } as unknown as TUI;
+			return { tui, renders: () => renders };
+		};
+
+		it("setPaddingX keeps a whole number >= 0, treats a non-finite value as 0 and renders only on change", () => {
+			const { tui, renders } = countingTui();
+			const editor = new Editor(tui, defaultEditorTheme);
+			for (const [input, expected] of [
+				[2.7, 2],
+				[-3, 0],
+				[Number.NaN, 0],
+				[Number.POSITIVE_INFINITY, 0],
+			] as const) {
+				editor.setPaddingX(input);
+				assert.strictEqual(editor.getPaddingX(), expected, `padding ${input}`);
+			}
+			assert.strictEqual(renders(), 2); // 0 -> 2 and 2 -> 0; the other calls changed nothing
+		});
+
+		it("setAutocompleteMaxVisible clamps to 3..20, treats a non-finite value as 5 and renders only on change", () => {
+			const { tui, renders } = countingTui();
+			const editor = new Editor(tui, defaultEditorTheme);
+			for (const [input, expected] of [
+				[1, 3],
+				[99, 20],
+				[7.9, 7],
+				[Number.NaN, 5],
+				[Number.NEGATIVE_INFINITY, 5],
+			] as const) {
+				editor.setAutocompleteMaxVisible(input);
+				assert.strictEqual(editor.getAutocompleteMaxVisible(), expected, `max visible ${input}`);
+			}
+			assert.strictEqual(renders(), 4); // 5 -> 3 -> 20 -> 7 -> 5; the last call changed nothing
 		});
 	});
 

@@ -129,8 +129,9 @@ export interface CodemodeSandboxBaseOptions {
 	 * Maximum memory the QuickJS VM may allocate, from 1 to 4294967295 bytes (the sandbox throws for
 	 * any other number, which QuickJS would read as no limit or as another one). Allocations beyond the
 	 * limit end the execution with `InternalError: out of memory` and `kind: "sandbox"` (`kind: "script"` when the
-	 * source is still compiling); the script's `catch` and `finally` blocks do not run. Default: no limit beyond
-	 * wasm32's 4 GiB address space.
+	 * source is still compiling); the script's `catch` and `finally` blocks do not run. Default of `CodemodeSandbox` and
+	 * `InlineCodemodeSandbox`: 268435456 (256 MiB); pass 4294967295 to ask for the most, wasm32's 4 GiB address space.
+	 * `RemoteCodemodeSandbox` sends none and the remote applies its own.
 	 */
 	memoryLimitBytes?: number;
 }

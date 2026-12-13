@@ -66,7 +66,7 @@ RPC mode rejects `@file` arguments. JSON and RPC modes reserve stdout for protoc
 | `3` | The evaluator judged the goal impossible or blocked |
 | `6` | The goal's token or time budget (`--budget-tokens`, `--max-minutes`) was exhausted |
 
-A code `1` or `2` is never replaced by `3` or `6`. With `--mode json`, the last line is `{"type":"goal_result","state":"met|impossible|budget|paused","iterations":N}`, where `iterations` is the number of turns the evaluator judged.
+A code `1` or `2` is never replaced by `3` or `6`. With `--output-format json`, the single result object agrees with the exit code: for `3` and `6` it carries `"is_error": true` and `"subtype": "error"` (it was `false` and `"success"` before the goal's code was applied). With `--mode json`, the last line is `{"type":"goal_result","state":"met|impossible|budget|paused","iterations":N}`, where `iterations` is the number of turns the evaluator judged.
 
 <a id="model-options"></a>
 

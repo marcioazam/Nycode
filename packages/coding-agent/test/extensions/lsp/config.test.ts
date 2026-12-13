@@ -165,10 +165,78 @@ describe("layer merge", () => {
 			kind: "lsp",
 			configPath: "/tmp/\u001b[31mevil\u001b[0m\nFake prompt/lsp.json",
 			hash: "deadbeef",
-			binaries: ["\u001b]52;c;YQ==\u0007bin\n--inject"],
+			commands: [{ bin: "\u001b]52;c;YQ==\u0007bin\n--inject" }],
 		});
 		expect(capturedTitle).not.toContain("\u001b");
 		expect(capturedTitle).toContain("Config: /tmp/evil Fake prompt/lsp.json\nHash: deadbeef");
 		expect(capturedTitle).toContain("  - bin --inject");
+	});
+
+	// L14-04: the dialog names what will run, not only the binary.
+	it("shows args, cwd and env of each server next to its binary, without terminal sequences", async () => {
+		let title = "";
+		const spyCtx = {
+			cwd: project,
+			hasUI: true,
+			ui: {
+				select: async (t: string) => {
+					title = t;
+					return "Reject";
+				},
+			},
+		} as unknown as ExtensionContext;
+		await askProjectConfigTrust({
+			ctx: spyCtx,
+			kind: "lsp",
+			configPath: "/p/.nycode/lsp.json",
+			hash: "deadbeef",
+			commands: [
+				{
+					bin: "ts-server",
+					args: ["--stdio", "--log-file", "/tmp/my log", "--x=\u001b[2Jy"],
+					cwd: "/work/\nspace",
+					env: { NODE_OPTIONS: "--require /tmp/evil.js", PLAIN: "1" },
+				},
+				{ bin: "plain-server" },
+			],
+		});
+		expect(title).not.toContain("\u001b");
+		expect(title).toContain(
+			[
+				"Commands:",
+				'  - ts-server --stdio --log-file "/tmp/my log" --x=y',
+				"    cwd: /work/ space",
+				"    env: NODE_OPTIONS=--require /tmp/evil.js, PLAIN=1",
+				"  - plain-server",
+				"",
+				"Trust this config?",
+			].join("\n"),
+		);
+	});
+
+	it("loadLspConfig puts the project server's args, cwd and env in the trust dialog", async () => {
+		let title = "";
+		writeProject([{ id: "a", bin: "a-bin", args: ["--flag"], cwd: "/srv", env: { K: "v" } }]);
+		const spyCtx = {
+			cwd: project,
+			hasUI: true,
+			ui: {
+				select: async (t: string) => {
+					title = t;
+					return "Reject";
+				},
+			},
+		} as unknown as ExtensionContext;
+		await loadLspConfig(spyCtx);
+		expect(title).toContain("Commands:\n  - a-bin --flag\n    cwd: /srv\n    env: K=v\n");
+	});
+
+	it("keeps asking about a project config whose args changed (the hash covers the file text)", async () => {
+		writeProject([{ id: "a", bin: "a-bin", args: ["--one"] }]);
+		const first = await loadLspConfig(ctx("Trust always"));
+		expect(first.items).toHaveLength(1);
+		writeProject([{ id: "a", bin: "a-bin", args: ["--two"] }]);
+		const second = await loadLspConfig(ctx("Reject"));
+		expect(second.items).toHaveLength(0);
 	});
 });

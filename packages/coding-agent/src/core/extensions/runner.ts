@@ -345,8 +345,13 @@ export class ExtensionRunner {
 	}
 
 	emitError(error: ExtensionError): void {
-		for (const listener of this.#errorListeners) {
-			listener(error);
+		for (const listener of [...this.#errorListeners]) {
+			try {
+				listener(error);
+			} catch {
+				// An error reporter that throws must not hide the error from the listeners after it, nor reach the
+				// handler that reported it; reporting its failure here would only call it again.
+			}
 		}
 	}
 

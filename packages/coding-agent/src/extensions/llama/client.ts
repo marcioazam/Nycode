@@ -59,6 +59,18 @@ function isModelInfo(value: unknown): value is LlamaModelInfo {
 	return typeof candidate.id === "string" && typeof candidate.status?.value === "string";
 }
 
+/** Longest a load or unload wait lasts: a cold load of a large GGUF model takes minutes (value decided by the orchestrator, 2026-12-11). */
+const MODEL_WAIT_DEADLINE_MS = 600_000;
+
+function assertWithinWaitDeadline(model: string, doing: "loading" | "unloading", startedAt: number): void {
+	const elapsed = Date.now() - startedAt;
+	if (elapsed >= MODEL_WAIT_DEADLINE_MS) {
+		throw new Error(
+			`Model "${model}" was still ${doing} after ${Math.round(elapsed / 1000)} s; gave up waiting (the server answers but never finishes)`,
+		);
+	}
+}
+
 function linkSignal(source: AbortSignal | undefined, target: AbortController): () => void {
 	if (!source) return () => {};
 	if (source.aborted) {
@@ -247,12 +259,14 @@ export class LlamaClient {
 	}
 
 	async unloadAndWait(model: string, signal?: AbortSignal): Promise<void> {
+		const startedAt = Date.now();
 		await this.unload(model, signal);
 		while (true) {
 			const entry = (await this.list(signal !== undefined ? { signal } : {})).find(
 				(candidate) => candidate.id === model,
 			);
 			if (!entry || entry.status.value === "unloaded") return;
+			assertWithinWaitDeadline(model, "unloading", startedAt);
 			await sleep(100, signal);
 		}
 	}
@@ -314,6 +328,7 @@ export class LlamaClient {
 			const progress = parseLoadProgress(event.data);
 			if (progress) onProgress(progress);
 		}, watcher.signal).catch(() => {});
+		const startedAt = Date.now();
 		try {
 			await this.load(model, signal);
 			onProgress({ message: "Loading model" });
@@ -331,6 +346,7 @@ export class LlamaClient {
 							: `Model exited with code ${entry.status.exit_code}`,
 					);
 				}
+				assertWithinWaitDeadline(model, "loading", startedAt);
 				await sleep(250, signal);
 			}
 		} finally {

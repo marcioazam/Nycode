@@ -10,7 +10,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ProjectTrustStore } from "../../../src/core/trust/trust-manager.ts";
 
@@ -83,6 +83,28 @@ describe("ProjectTrustStore integrity", () => {
 
 		store.set(project, true);
 		writeFileSync(mcpPath, JSON.stringify({ mcpServers: { demo: { command: "echo", args: ["bye"] } } }));
+		expect(store.get(project)).toBeNull();
+	});
+
+	// R1a (owner Q10): the files the harness injects into the prompt or loads as agents are covered by the approval.
+	it.each([
+		[".claude/rules/style.md", "# style"],
+		[".claude/output-styles/terse.md", "# terse"],
+		[".claude/CLAUDE.md", "# instructions"],
+		["CLAUDE.local.md", "# local"],
+		[".nycode/agents/helper.md", "---\nname: helper\n---\n"],
+	])("invalidates a saved trust when %s is added or changed", (relativePath, content) => {
+		const store = new ProjectTrustStore(agentDir);
+		store.set(project, true);
+
+		const file = join(project, relativePath);
+		mkdirSync(dirname(file), { recursive: true });
+		writeFileSync(file, content);
+		expect(store.get(project)).toBeNull();
+
+		store.set(project, true);
+		expect(store.get(project)).toBe(true);
+		writeFileSync(file, `${content}\nchanged`);
 		expect(store.get(project)).toBeNull();
 	});
 
