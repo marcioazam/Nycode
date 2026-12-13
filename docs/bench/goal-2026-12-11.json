@@ -1325,6 +1325,73 @@
       "round3_runs": 972,
       "timing_errata": "the rule was fixed by a local log line (status.md 21:21:00, r3-lean-entry.py of 21:20:51), not a commit; its docstring says ~21:40 (wrong; the pinned file stays); r3-lean-capture.sh was edited at 21:21:14 (pick of the first request with messages), before the capture (21:21:23-26); earlier estimates (~2,495-2,570) and the H11 product capture foresaw the entry: a sanity check, not a blind test",
       "accepted_risks": "most likely adopted arm (~55% at no effect vs ~6% for the others); a cut-path adoption can win over an arm adopted for accuracy or cost on a point gap well below the ~2.7 pp SE (winner rule unchanged); its k=4 extension (arm + control, ~324 runs, ~US$ 30) ~37% at no effect"
+    },
+    "refusal_probe_result_2026_12_12": {
+      "window": "2026-12-12 21:36:46-22:27:51, preregistered window (after #595's bench-pr round, before round 3), bench queue lock held",
+      "counts": {
+        "V1_nycode_r2": "26/40 refusal",
+        "V2_pi": "22/40",
+        "V3_nycode_pi_system": "26/40",
+        "V4_nycode_pi_tools": "19/40"
+      },
+      "decision": "V1 vs V2 Fisher one-sided p = 0.247 (not < 0.05); OR 1.52, exact conditional 90% CI [0.65, 3.56]: a Nycode-specific refusal trigger NOT DEMONSTRATED (preregistered power 0.54 at 40% vs 20%); V3/V4 descriptive only",
+      "pi_window_rate": "Pi refused 55% in the same window; the stored 0/4 was another window or chance",
+      "consequence": "no product change, no H25 arm in round 3; the symmetric refusal reading stays for criterion (a)",
+      "disclosure": "the aggregate outcome count (40 refusal / 27 proceed of 67, no per-variant split) was printed once mid-run; not used",
+      "record": "docs/bench/goal-2026-12-11/refusal-probe/probe.jsonl (160 rows, sha256 637b6e9e...)"
+    },
+    "prefix_cache_sharing_2026_12_12": {
+      "finding": "first request: Nycode control median cacheRead 3,540 / cacheWrite 340 (314 of 324 runs read the cache); Pi 2,289 / 429 (145 of 162): cross-run prefix caching works in both; no cost lever",
+      "tool": "goal11-tools/first-request-cache.py"
+    },
+    "R3_prestart_line": {
+      "build": "exp/goal11-r3-toggles a959af4b8 (main a10332bea + #595 head da42d8016 = product content of main 3166fd30d + bundle fix + arm toggles); stage bench-nycode-a959af4b8224, overlay 4e2b061ce284eb72",
+      "bundle_sha256": "aeb5c39ae13dc4e81af97e98977463a086affc749b8fbad961a50a33cfeadfee",
+      "arms": [
+        "nycode",
+        "nycode-h20",
+        "nycode-h17",
+        "nycode-h17-placebo",
+        "nycode-h22",
+        "nycode-h11-h16-h23"
+      ],
+      "flags": "81 official tasks, k=2, --jobs 8, --no-early-stop, claude-sonnet-5-5 effort medium, reference OAuth account, --budget-usd 1000 (technical)",
+      "recommend": "sota_tb21, k=2",
+      "dry_run": "972 runs, US$ 204.12 / 272.16 / 367.42, ~425 min, bench preregistration 02471956bfe5b2e1",
+      "fingerprint": "fake-server first requests: control == #595 build (0 diffs); each arm changes only what its amendment registers",
+      "runner": "goal11-tools/goal11-r3-supervisor.sh after the final startup/memory measure"
+    },
+    "final_startup_memory_result_2026_12_12": {
+      "window": "2026-12-12 22:32-22:45, idle (load 3.4-3.8 / 2.5-2.8 / 0.8-1.0)",
+      "binary": "build:binary of main 3166fd30d (#595 merge), sha256 563a1ff38639..., 2.1.0; deviation: root npm run build first (build:binary skips packages/schema; release builder does the same); pinned script unchanged",
+      "results": {
+        "p_ttfr": "nycode 0.081 s, pi 0.357, cc 0.198; vs Pi -275.1 ms [-276.2, -270.8], vs CC -123.4 ms [-125.7, -113.0]",
+        "p_tte": "nycode 0.093 s, pi 0.375, cc 0.225; vs Pi -279.3 ms [-284.8, -276.3], vs CC -131.8 ms [-140.1, -128.7]",
+        "tui_ready": "nycode 0.161 s, pi 0.371, cc 0.245; vs Pi -210.2 ms [-217.9, -194.3], vs CC -81.5 ms [-86.3, -69.2]",
+        "tui_idle_memory": "nycode 60.5 MiB, pi 105.8, cc 128.6; vs Pi -45.3 MiB [-46.8, -44.9], vs CC -68.2 MiB [-68.5, -67.9]"
+      },
+      "verdict": "P(Nycode lower) = 1.000 in all 8 comparisons: criterion (c) startup and memory condition MET under the strict rule",
+      "records": "docs/bench/goal-2026-12-11/final-startup/ (p, tui, mem runs.jsonl and analysis.txt)"
+    },
+    "R3_analysis_helpers": {
+      "fixed": "2026-12-12 ~23:0x, after the round 3 start (22:45:36) and before any of its outcomes (only row counts seen)",
+      "tools": {
+        "r3-analysis.sh": "76bb7e5960ed6b47...",
+        "r3-outcome.py": "a00f4b2473217db8... (self-test 11 cases)",
+        "goal11-tb21-r3-ext.sh": "3814c99418b1b07f..."
+      },
+      "calls": {
+        "h6.py": "1e56ebdb...",
+        "r2-decisions-json.py": "e2efebed...",
+        "r3-cut-decide.py": "a2bd9cfc..."
+      },
+      "role": "mechanical check of the hand application the round 3 rules ask for; the written rule prevails and any divergence is recorded",
+      "superseded": {
+        "r3-analysis.sh": "8367c2ed...",
+        "r3-outcome.py": "fc03d9e4...",
+        "goal11-tb21-r3-ext.sh": "7049a57a..."
+      },
+      "review": "bench-reviewer before any outcome: no case decides differently from the text; three guards added (k2 refused after the extension or over an existing outcome; k4 arms checked against outcome.json; checkout a959af4b8 and stats sha256 checked; k=2 completeness in the extension)"
     }
   }
 }
