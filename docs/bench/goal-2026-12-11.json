@@ -971,7 +971,8 @@
       "fix": "branch fix/bench-bundle-resources-2026-12-12: tracked resources/ files minus resources/.npmignore, fails closed without the contract or the ponytail; non-functional for bench/run.py affects (no bench-pr round)",
       "round_3": "runs with the fixed bundle (product as installed) on the round 3 build; 'conditions equal to rounds 1 and 2' becomes 'equal except the bundle'; round 3 is never pooled with round 2; the Pi check of criterion (c) is recomputed with the skill tool and the contract present if H8 is not in the product",
       "final_rounds": "fixed bundle (they measure the installed product)",
-      "merge_order": "after this goal's functional bench-pr rounds (#597, #595, H7 if adopted); the bench-pr base is re-recorded before any later functional round (S2 would otherwise compare the new bundle with a base without it)"
+      "merge_order": "after this goal's functional bench-pr rounds (#597, #595, H7 if adopted); the bench-pr base is re-recorded before any later functional round (S2 would otherwise compare the new bundle with a base without it)",
+      "superseded_note": "'case B has no prefix arm' is superseded by the round 3 fourth amendment (nycode-h11-h16-h23)"
     },
     "soteiros2_decisions_2026_12_12": {
       "triage": "goal11-tools/soteiros-triage-2026-12-12.md: 14 open FINDINGs, none critical (6 medium: mcp N5b SSRF, coding-agent L11-04 and L14-03, highlight.js 10 EOL, tui file: click, no TS coverage gate; 8 low)",
@@ -1156,7 +1157,8 @@
         "application": "by hand from h6.py output (sha256 1e56ebdbdffb0474bfacec3a25ed6b630db35458ca24d70f7520260579dc186f, the file that decided round 2) vs control and, for H17, vs placebo; each step recorded; no pinned round 3 tool; h6.py imports bench/stats.py (sha256 1f2106274aa4fb518975f14f1b0a1bb8c8e98ea48c4da999d55e008dbe24f46b) and bench/sota/stats_paired.py (sha256 e6d4b71ef936710f9b31629849ff7fec2f2478b8af8947dff248cf63c950ff44) from the checkout it runs in (main 5b945f961), checked before applying",
         "product": "each change of the winner becomes a product PR with TDD and a functional bench-pr",
         "complete_round_only": "a stopped round (account limit, infrastructure) is resumed with --resume under the same conditions; no outcome is opened before it (or the extension) is complete"
-      }
+      },
+      "superseded_note": "the round 3 fourth amendment (R3_lean_parity_arm_amendment) adds nycode-h11-h16-h23: 6 arms, 972 runs"
     },
     "final_memory_amendment_2026_12_12": {
       "registered": "before any final-round data (time = commit); corrected after the bench-reviewer's review of 493e3caa6 in a second pre-data commit (CC row dropped, trial-only samples, Pi-only thresholds, stuck-start and attempt rules); the second review's wording fixes (CC count, attempt definition, unmeasurable round) in a third pre-data commit",
@@ -1305,12 +1307,12 @@
       "decision": "not a hypothesis in this goal: expected gain below what a round separates, and the comparison would stop being equal in the agent's input"
     },
     "R3_lean_parity_arm_amendment": {
-      "registered": "2026-12-12 ~21:30, before any round 3 data",
+      "registered": "2026-12-12 ~21:22 (commit f172a7caf at 21:22:34), before any round 3 data; review fixes in a second pre-data commit",
       "arm": "nycode-h11-h16-h23 = NYCODE_HEADLESS_PARITY=1 (H11 product parity edits as a toggle, without H9) + NYCODE_HEADLESS_NO_WEBFETCH=1 (H16) + NYCODE_HEADLESS_READ_PARITY=1 (H23); exp branch commit a959af4b8; code review approved (2 nits)",
-      "entry_check": "fake-server first request on the round 3 build a959af4b8 (stage settings.json only, no mcp.json); rule fixed at 21:21:00 before the capture: r3-lean-entry.py sha256 07436f3d3295dfc1fd3b4abbdce14b601775105d0ef4ceb571b66685abc57729, r3-lean-capture.sh 5177ced0a566ae344f72a075aa2ab80ae53e8b4555102bcecb82ec4b735e8315; estimated prefix tokens Pi 1,745, control 3,334, lean 1,620 -> 125 below Pi (margin 40): enters",
+      "entry_check": "fake-server first request on the round 3 build a959af4b8 (stage settings.json only, no mcp.json); rule fixed at 21:21:00 before the capture: r3-lean-entry.py sha256 07436f3d3295dfc1fd3b4abbdce14b601775105d0ef4ceb571b66685abc57729, r3-lean-capture.sh 5177ced0a566ae344f72a075aa2ab80ae53e8b4555102bcecb82ec4b735e8315; estimated prefix tokens Pi 1,745, control 3,334, lean 1,620 -> ~125 below Pi by the char estimate (±40; prefix only, without the ~870-900 fixed tokens): enters; entry does not establish criterion (c), judged by the cut path's Pi check on API-reported first requests",
       "decision_tool": "r3-cut-decide.py (sha256 a2bd9cfc...) unchanged: mechanism, Pi check, cut path; otherwise the round 2 third amendment rule; --final after the single k=4 extension",
-      "power": "r3-power.py table (built for nycode-h16-h23) only under the same assumptions; without ponytail cost/task rose 12% in round 1",
-      "winner": "unchanged rule; tie order nycode-h20, nycode-h17, nycode-h22, nycode-h11-h16-h23; the arm removes <headless>, so it never goes to the product together with H17 without its own measure",
+      "power": "no arm-specific table fixed before; the r3-power.py table (built for nycode-h16-h23) only under the same assumptions; this arm's scenarios with the same run() (r3-lean-power.py): ponytail-off r1 (+1.9 pp, 1.119x) adopt 13.4% in total; parity r2 vs control (-0.6 pp, 0.995x) 45.5%; no effect, cost +12% 8.6%; no effect, cost equal 54.7%",
+      "winner": "unchanged rule; tie order nycode-h20, nycode-h17, nycode-h22, nycode-h11-h16-h23; the arm removes <headless>, so it never goes to the product together with H17 without its own measure; it also removes the whole ponytail, so H20 never goes with it either",
       "product_if_winner": "H11 product without H9, with H16 and H23, one PR with TDD, functional bench-pr (internal plan-ask-* tasks) and an ADR",
       "round3_arms": [
         "nycode",
@@ -1320,7 +1322,9 @@
         "nycode-h22",
         "nycode-h11-h16-h23"
       ],
-      "round3_runs": 972
+      "round3_runs": 972,
+      "timing_errata": "the rule was fixed by a local log line (status.md 21:21:00, r3-lean-entry.py of 21:20:51), not a commit; its docstring says ~21:40 (wrong; the pinned file stays); r3-lean-capture.sh was edited at 21:21:14 (pick of the first request with messages), before the capture (21:21:23-26); earlier estimates (~2,495-2,570) and the H11 product capture foresaw the entry: a sanity check, not a blind test",
+      "accepted_risks": "most likely adopted arm (~55% at no effect vs ~6% for the others); a cut-path adoption can win over an arm adopted for accuracy or cost on a point gap well below the ~2.7 pp SE (winner rule unchanged); its k=4 extension (arm + control, ~324 runs, ~US$ 30) ~37% at no effect"
     }
   }
 }
