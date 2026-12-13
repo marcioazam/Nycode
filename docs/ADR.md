@@ -989,3 +989,38 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   `META_KEYS`, que faria o próprio gate recusar uma base de outra versão, mas deixaria a base atual, sem a chave,
   `NOT_COMPARABLE` até uma rodada de base nova. Registro: `harness/research/harness-dev-sota-2026-12-10.md`.
   Rollback: reverter o PR.
+
+## ADR-0053: a sessão headless de topo deixa o comando que chega ao timeout do bash rodando em segundo plano, com política de 120/600 s (2026-12-11, proposta)
+
+- Contexto: a sessão headless de topo (`nycode -p`, modo JSON; sem UI e `NYCODE_SUBAGENT_DEPTH` ausente ou `0`) usa a
+  política K8 do bash: padrão de 600 s, teto de 1800 s, e o comando que chega ao timeout é morto. A sessão
+  interativa já usa 120 s / 600 s e passa o comando longo para uma tarefa em segundo plano (ADR-0044,
+  `tools.bash.backgroundOnTimeout`). Nas rodadas guardadas do Terminal-Bench 2.1 o Nycode perdeu 8 tarefas por
+  timeout do agente contra 4 dos produtos de referência, e 9 comandos foram mortos pelo próprio timeout contra 1
+  dos produtos de referência: o trabalho do comando morto se perde e o agente espera até 600 s por uma resposta que
+  não vem. A rodada A/B da meta de 2026-12-11 (hipótese H9, relato em docs/bench/goal-2026-12-11.md, que entra num PR
+  de docs posterior) mediu a mudança: ROUND2_RESULT.
+- Opções: (a) nada; (b) só baixar o padrão para 120 s, o que mata mais comandos; (c) na sessão headless de topo, o
+  comando que chega ao timeout continua rodando, com o desvio por trap do shell que `bash-timeout.ts` já tem
+  (o resultado traz o fim da saída, o pid e o caminho do log), e a política passa a 120/600 s.
+- Decisão: (c), proposta até o ROUND2_RESULT ser preenchido. Na sessão headless de topo com
+  `tools.bash.backgroundOnTimeout` ligado (padrão; env `NYCODE_BASH_TIMEOUT_BG`): `session_start` define
+  `BASH_DEFAULT_TIMEOUT_MS=120000` e `BASH_MAX_TIMEOUT_MS=600000` quando ainda não definidas (as do usuário
+  vencem); `bash.ts` usa o desvio por trap via `headlessBashBackground`; a descrição do parâmetro `timeout` de
+  `bash` e `powershell` no pedido ao Anthropic diz que o comando não é morto no timeout e que o resultado dá o pid e o
+  log. Ficam de fora, como já no desvio: o comando que `keepsRunningOnTimeout` exclui (`sleep` inicial, `&` no
+  fim, timeout abaixo de 120 s) e o laço que espera um pid (`while`/`until` com `kill -0`), que deve parar no
+  timeout. Chamadas aninhadas (id com `/`), subagentes (depth 1 ou mais), sessões com UI e filhos de fork snapshot
+  mantêm o comportamento atual: uma chamada aninhada volta a um script, que leria o código de saída 0 da adoção
+  como comando concluído.
+- Chave: a mesma `tools.bash.backgroundOnTimeout`. Desligada, a sessão headless de topo mantém a K8 inteira
+  (600/1800 s, comando morto no timeout, descrição antiga).
+- Consequências: o comando de mais de 120 s numa sessão `-p` deixa de ser morto: o modelo recebe o turno de volta e
+  precisa esperar pelo pid (`while kill -0 PID ...`) ou ler o log. O desvio manda toda a saída para um log em
+  `${TMPDIR:-/tmp}/nycode-bg` e entrega o fim dela ao final, então a saída ao vivo desses comandos não aparece
+  durante a execução. Um comando adotado continua vivo depois do fim da sessão `-p`, que não tem registro de
+  execuções. A política 120/600 s vale por variável de ambiente e vence `tools.timeouts.bash`. A descrição de
+  `powershell` também é trocada, embora o desvio por trap só valha para `bash`. Testes:
+  `packages/coding-agent/test/core/tools/shell/bash-timeout.test.ts` e
+  `packages/coding-agent/test/extensions/headless-lean/index.test.ts`. Spec: `specs/0002-headless-lean.md`, item 10.
+  Rollback: `NYCODE_BASH_TIMEOUT_BG=0` ou `tools.bash.backgroundOnTimeout: false`, ou reverter o PR.

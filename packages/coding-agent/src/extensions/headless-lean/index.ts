@@ -174,6 +174,35 @@ export function dropBackgroundParam(payload: unknown): unknown {
 	return changed ? payload : undefined;
 }
 
+export const BASH_BG_TIMEOUT_DESCRIPTION =
+	"Timeout in seconds (default 120, max 600). A command still running at its timeout is not killed: it keeps running in the background, and the result gives its pid and log path.";
+
+/** H9 (ADR-0053): the shells' `timeout` description matches the 120/600 s policy; new objects, never the shared schema. */
+export function rewriteTimeoutDescription(payload: unknown): unknown {
+	if (!payload || typeof payload !== "object" || !("tools" in payload)) return undefined;
+	const tools = (payload as { tools: unknown }).tools;
+	if (!Array.isArray(tools)) return undefined;
+	let changed = false;
+	for (const t of tools as Array<ToolDecl | null>) {
+		const schema = t?.input_schema;
+		if (typeof t?.name !== "string" || !SHELL_TOOLS.has(t.name.toLowerCase()) || !schema?.properties) continue;
+		const timeout = schema.properties.timeout as { anyOf?: Array<{ type?: string }> } | undefined;
+		if (!timeout || typeof timeout !== "object") continue;
+		// strict mode wraps the optional parameter as `anyOf: [{type: "number", description}, {type: "null"}]`
+		const described = timeout.anyOf
+			? {
+					...timeout,
+					anyOf: timeout.anyOf.map((m) =>
+						m.type === "number" ? { ...m, description: BASH_BG_TIMEOUT_DESCRIPTION } : m,
+					),
+				}
+			: { ...timeout, description: BASH_BG_TIMEOUT_DESCRIPTION };
+		t.input_schema = { ...schema, properties: { ...schema.properties, timeout: described } };
+		changed = true;
+	}
+	return changed ? payload : undefined;
+}
+
 /** Tira a seção `<docs>` do prompt de sistema; devolve o payload só se mudou. */
 export function trimDocs(payload: unknown): unknown {
 	if (!payload || typeof payload !== "object" || !("system" in payload)) return undefined;
@@ -260,9 +289,12 @@ function bgWaitActive(hasUI: boolean): boolean {
 
 export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	// chaves harness.headless.* (env > settings.json global > padrão); lidas no carregamento
-	const { lean, trim, tools, floor } = SettingsManager.create(process.cwd(), getAgentDir(), {
+	const nycodeSettings = SettingsManager.create(process.cwd(), getAgentDir(), {
 		projectTrusted: false,
-	}).getNycodeSettings().harness.headless;
+	}).getNycodeSettings();
+	const { lean, trim, tools, floor } = nycodeSettings.harness.headless;
+	// H9 (ADR-0053): the same switch as the interactive background adoption also covers top-level headless runs
+	const bashBackground = nycodeSettings.tools.bash.backgroundOnTimeout;
 	if (!lean) return;
 	nycode.on("before_provider_request", (event, ctx) => {
 		const api = ctx.model?.api;
@@ -281,6 +313,9 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 			if (trim) changed = trimDocs(event.payload) ?? changed;
 		}
 		if (!ctx.hasUI) changed = dropBackgroundParam(event.payload) ?? changed;
+		if (bashBackground && isTopLevelHeadless(ctx.hasUI, process.env.NYCODE_SUBAGENT_DEPTH)) {
+			changed = rewriteTimeoutDescription(event.payload) ?? changed;
+		}
 		return splitCwd(event.payload) ?? changed;
 	});
 	const background: BackgroundEntry[] = [];
@@ -326,6 +361,10 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		process.env.CLAUDE_CODE_DISABLE_TERMINAL_TITLE ??= "1";
 		// Fork snapshot children must keep the parent's exact active tool loadout to preserve prompt cache.
 		if (process.env.NYCODE_FORK_SNAPSHOT === "1") return;
+		if (bashBackground && isTopLevelHeadless(false, process.env.NYCODE_SUBAGENT_DEPTH)) {
+			process.env.BASH_DEFAULT_TIMEOUT_MS ??= "120000";
+			process.env.BASH_MAX_TIMEOUT_MS ??= "600000";
+		}
 		const active = nycode.getActiveTools();
 		const kept = headlessTools(active, process.argv);
 		// subagente (depth >= 1) também roda sem UI e precisa de memory/lsp_*: fica fora do corte

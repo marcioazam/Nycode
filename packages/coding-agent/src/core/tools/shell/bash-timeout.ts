@@ -8,7 +8,8 @@
  *
  * `tools.bash.backgroundOnTimeout` (env NYCODE_BASH_TIMEOUT_BG, on by default): a command that exceeds a timeout of
  * `BACKGROUND_MIN_TIMEOUT_S` or more is not killed; it keeps running in the background and the model receives where
- * its output goes. A shorter timeout is a probe and stops the command.
+ * its output goes. A shorter timeout is a probe and stops the command. A top-level headless session also keeps it
+ * running (`headlessBashBackground`, ADR-0053) and uses a 120 s / 600 s policy instead of 600 s / 1800 s.
  */
 
 export const DEFAULT_TIMEOUT_S = 600;
@@ -75,6 +76,31 @@ export function keepsRunningOnTimeout(command: string, seconds: number): boolean
 		command.trim().length > 0 &&
 		!/&\s*$/.test(command) &&
 		!/^\s*sleep /.test(command)
+	);
+}
+
+/** A loop that waits on a pid: at its timeout it must stop, not move to the background (it would only wait again). */
+const PID_POLL_LOOP = /^\s*(while|until)\b[^\n]*\bkill\s+-0\b/;
+
+/**
+ * H9 (ADR-0053): in a top-level session without UI (`-p`, JSON mode: no subagent, no fork snapshot child) a command
+ * that keeps running on timeout uses the shell-trap fallback, so it outlives its timeout and the model gets the turn
+ * back, except a pid-poll loop. The caller gates on `tools.bash.backgroundOnTimeout`. `hasUI` is `undefined` for
+ * callers without a context: they are not this case.
+ */
+export function headlessBashBackground(
+	command: string,
+	seconds: number,
+	hasUI: boolean | undefined,
+	env: NodeJS.ProcessEnv = process.env,
+): boolean {
+	return (
+		hasUI === false &&
+		// same test as `isTopLevelHeadless` in extensions/headless-lean (core must not import an extension)
+		(env.NYCODE_SUBAGENT_DEPTH === undefined || env.NYCODE_SUBAGENT_DEPTH === "0") &&
+		env.NYCODE_FORK_SNAPSHOT !== "1" &&
+		keepsRunningOnTimeout(command, seconds) &&
+		!PID_POLL_LOOP.test(command)
 	);
 }
 

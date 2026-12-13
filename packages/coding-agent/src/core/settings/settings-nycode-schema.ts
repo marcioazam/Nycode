@@ -160,7 +160,7 @@ const ToolsSettingsSchema = Type.Object({
 	bash: Type.Optional(
 		Type.Object({
 			backgroundOnTimeout: flag(
-				"Keep a command that hits a timeout of 120 s or more running in the background, in a session with a UI. NYCODE_BASH_TIMEOUT_BG takes precedence.",
+				"Keep a command that hits a timeout of 120 s or more running in the background, in a session with a UI and in a top-level headless run (`-p`, JSON mode), where the policy is also 120 s default and 600 s cap. NYCODE_BASH_TIMEOUT_BG takes precedence.",
 				SETTINGS_DEFAULTS.tools.bash.backgroundOnTimeout,
 			),
 		}),
