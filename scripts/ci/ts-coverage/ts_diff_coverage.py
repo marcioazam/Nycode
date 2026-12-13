@@ -247,9 +247,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         command = coverage_command(repo, pkg, out, report_only)
         print(f"ts-diff-coverage: packages/{pkg}: {command}", flush=True)
         env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
-        done = subprocess.run(
-            command, check=False, shell=True, cwd=repo / "packages" / pkg, env=env
-        )
+        # nosemgrep: python.lang.security.audit.subprocess-shell-true.subprocess-shell-true -- the package's own scripts.test from the repo (CI runs it via npm, which uses sh -c, in this job) needs a shell for env prefixes and && chains; the spliced paths are shlex-quoted
+        done = subprocess.run(command, check=False, shell=True, cwd=repo / "packages" / pkg, env=env)  # fmt: skip
         if done.returncode != 0:
             print(
                 f"ts-diff-coverage: packages/{pkg}: its tests or its own coverage thresholds failed "
