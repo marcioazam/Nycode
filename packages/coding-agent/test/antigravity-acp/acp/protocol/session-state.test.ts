@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-	decodeSessionState,
 	findSessionSelector,
 	sessionModels,
 	sessionModes,
 	splitSessionModelId,
 } from "../../../../src/extensions/antigravity-acp/acp/protocol/session-state.ts";
+import { decodeSessionState } from "../../../../src/extensions/antigravity-acp/acp/protocol/session-state-decode.ts";
 import { must } from "./must.ts";
 
 function splitState(id = "thinking_level") {

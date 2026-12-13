@@ -334,3 +334,12 @@ describe("wrapTextWithAnsi with OSC 8 hyperlinks", () => {
 		assert.strictEqual(closeCount, 1);
 	});
 });
+
+describe("wrapTextWithAnsi with very long words", () => {
+	// `wrapped.push(...broken)` passes every broken line as an argument, and V8 throws RangeError above about 125k.
+	it("breaks one word into more lines than the engine accepts as call arguments", () => {
+		const lines = wrapTextWithAnsi("a".repeat(300_000), 2);
+		assert.strictEqual(lines.length, 150_000);
+		assert.ok(lines.every((line) => line === "aa"));
+	});
+});

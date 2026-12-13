@@ -326,6 +326,18 @@ describe("schemaToType", () => {
 	});
 });
 
+describe("schemaToType without a type", () => {
+	// A JSON Schema has no `undefined`, but a schema built in code can have a key that holds it.
+	it("picks object or array by a value, not by the key being present", () => {
+		expect(schemaToType({ properties: undefined, items: { type: "string" } })).toBe("Array<string>");
+		expect(schemaToType({ items: undefined, properties: { a: { type: "string" } } })).toBe("{ a?: string; }");
+		expect(schemaToType({ additionalProperties: undefined, prefixItems: [{ type: "string" }] })).toBe("[string]");
+		expect(schemaToType({ properties: undefined, additionalProperties: undefined })).toBe("unknown");
+		expect(schemaToType({ items: undefined, prefixItems: undefined })).toBe("unknown");
+		expect(schemaToType({ properties: {} })).toBe("{ [key: string]: unknown; }");
+	});
+});
+
 describe("resolveSchemaRef", () => {
 	const item = { type: "string" };
 	const root = { $defs: { item, "a/b": item, "c~d": item, "e f": item } };
@@ -336,6 +348,17 @@ describe("resolveSchemaRef", () => {
 		expect(resolveSchemaRef("#/$defs/a~1b", root)).toBe(item);
 		expect(resolveSchemaRef("#/$defs/c~0d", root)).toBe(item);
 		expect(resolveSchemaRef("#/$defs/e%20f", root)).toBe(item);
+	});
+
+	// RFC 6901: "/" splits the pointer into reference tokens and an empty token is the key "" (the old code dropped it).
+	it("reads an empty pointer segment as the key of the empty string", () => {
+		const empty = { type: "string" };
+		const keyed = { "": { x: empty }, $defs: { "": empty, x: { type: "number" } } };
+		expect(resolveSchemaRef("#/$defs/", keyed)).toBe(empty);
+		expect(resolveSchemaRef("#//x", keyed)).toBe(empty);
+		expect(resolveSchemaRef("#/", { "": empty })).toBe(empty);
+		expect(resolveSchemaRef("#/", { type: "number" })).toBeUndefined();
+		expect(resolveSchemaRef("#/$defs/", root)).toBeUndefined();
 	});
 
 	it("returns undefined for remote, missing, and malformed references", () => {

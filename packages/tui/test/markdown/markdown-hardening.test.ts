@@ -1,7 +1,13 @@
 import assert from "node:assert";
 import { afterEach, describe, it } from "node:test";
+import { Lexer } from "marked";
 import { Markdown, resetCapabilitiesCache, setCapabilities, visibleWidth } from "../../src/index.ts";
-import { blockLatexStart, DISPLAY_MATH_LIMIT, tokenizeBlockLatex } from "../../src/markdown/latex-tokenizer.ts";
+import {
+	blockLatexStart,
+	DISPLAY_MATH_LIMIT,
+	LATEX_MARKDOWN_EXTENSIONS,
+	tokenizeBlockLatex,
+} from "../../src/markdown/latex-tokenizer.ts";
 import { parseMarkdown } from "../../src/markdown/markdown-parser.ts";
 import { defaultMarkdownTheme } from "../test-themes.ts";
 import { stripAnsi } from "./support/markdown-test-support.ts";
@@ -149,6 +155,22 @@ describe("Markdown hardening", () => {
 		it("the block start stops at the end of the paragraph", () => {
 			const source = "\\[\n\n".repeat(20_000);
 			assert.ok(longestRead(() => blockLatexStart(source.slice(1))) <= 8);
+		});
+
+		// marked asks the inline start once per text token with the whole rest of the source. Reading past the point where
+		// its text rule ends the token anyway made a long line without math quadratic.
+		it("the inline start stops where a text token ends", () => {
+			const start = LATEX_MARKDOWN_EXTENSIONS.find((extension) => extension.level === "inline")?.start;
+			assert.ok(start);
+			const self = { lexer: new Lexer() };
+			const ask = (source: string) => start.call(self, source);
+			assert.strictEqual(ask("ab$c$"), 2);
+			assert.strictEqual(ask("ab\\(c\\)"), 2);
+			// A leading run of backticks is the token's first character, not a stop.
+			assert.strictEqual(ask("``a$b$"), 3);
+			assert.strictEqual(ask("a*b$c$"), undefined);
+			assert.strictEqual(ask("a\\b$c$"), undefined);
+			assert.strictEqual(ask(`${"[x] ".repeat(20_000)}$y$`), undefined);
 		});
 
 		// Cutting a paragraph at every opener line made marked match its setext-heading rule against the whole rest of

@@ -143,7 +143,6 @@ export {
 export { type SettingItem, SettingsList, type SettingsListTheme } from "./selection-lists/settings-list.ts";
 // Program status reporting (OSC 7501)
 export type { ProgramStatus } from "./terminal/program-status.ts";
-// Input buffering for batch splitting
 // Terminal interface and implementations
 export { ProcessTerminal, type Terminal } from "./terminal/terminal.ts";
 export {

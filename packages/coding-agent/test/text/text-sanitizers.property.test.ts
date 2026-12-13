@@ -33,7 +33,7 @@ describe("text sanitizer properties", () => {
 			fc.property(fc.string({ unit: "binary" }), (text) => {
 				const once = sanitizeBinaryOutput(text);
 				expect(sanitizeBinaryOutput(once)).toBe(once);
-				expect(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFF9-\uFFFB]/.test(once)).toBe(false);
+				expect(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\uFFF9-\uFFFB]/.test(once)).toBe(false);
 			}),
 		);
 	});

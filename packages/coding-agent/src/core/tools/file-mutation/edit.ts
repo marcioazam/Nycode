@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import { access as fsAccess, readFile as fsReadFile, stat as fsStat } from "node:fs/promises";
 import { type Static, Type } from "typebox";
 import { type AtomicWriteOptions, atomicWriteFile, captureFileIdentity } from "../../../fs/atomic-write.ts";
-import { assertSafeLocalFilePath } from "../../../fs/safe-file-io.ts";
+import { assertSafeLocalFilePath, assertWholeFileFits } from "../../../fs/safe-file-io.ts";
 import { splitBom } from "../../../text/bom.ts";
 import type { ExtensionContext, ToolDefinition } from "../../extensions/types.ts";
 import { experimentalEnabled } from "../../settings/settings-nycode.ts";
@@ -351,6 +351,7 @@ export function createEditToolDefinition(
 				};
 
 				// Read the file.
+				if (useLocalGuards) assertWholeFileFits(`File "${path}"`, (await fsStat(absolutePath)).size);
 				const buffer = await ops.readFile(absolutePath);
 				const { encoding, rawContent } = decodeEditableBuffer(buffer, path);
 				throwIfAborted();

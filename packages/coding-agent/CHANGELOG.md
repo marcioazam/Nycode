@@ -10,6 +10,7 @@
 - Removed the `modifyModels` hook of extension `oauth` provider configs. Use `refreshModels`, which receives the credential in its context
 - Removed the `readFile` field of `GrepOperations`; grep reads context lines from ripgrep and never called it. No replacement
 - Removed 93 values and 299 types (the ones named above included) from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
+- The observability extension's retry event names its attributes `nycode.retry.attempt`, `nycode.retry.delay_ms` and `nycode.retry.decision` (were `retry.*`); `http.response.status_code` keeps its name. Backends that filter on the old names must use the new ones
 
 ### Added
 
@@ -18,9 +19,18 @@
 - `bash` and `powershell` commands get the `TRACEPARENT` of their `execute_tool` span; MCP `tools/call` requests carry `params._meta.traceparent` when OTLP trace export is configured
 - `nycode.llm.time_to_first_token` histogram and `nycode.llm.time_to_first_token_ms` on `chat` spans; `error.type` on failed spans; model-call log records carry the `EventName` `nycode.api_request` / `nycode.api_error`
 - [Observability](docs/observability.md) documents the trace model, the exported signals, the environment variables and the local files
+- `tui.app.debug` action (default `shift+ctrl+d`, the same chord as before) in `keybindings.json`, its schema, [Keybindings](docs/keybindings.md) and the shortcut editor, so the debug chord can be rebound or disabled
 
 ### Changed
 
+- `web.search.endpoint` and `web.search.apiKeyEnv` are read only from global and managed settings (managed wins); a project's `.nycode/settings.json` value is ignored, so a repository cannot choose the host that receives a search API key or which environment variable is sent. `web.search.provider` and `web.search.maxSearchesPerSession` still follow the merged settings.
+- `--json-schema` with a root schema that has no `type` and no object keyword (`properties`, `required`, `additionalProperties`, `patternProperties`, ...), such as `enum`, `const`, `anyOf`, `oneOf` or `{}`, is now sent to the model as `{ value: <schema> }` like the other non-object roots (array, string, number); before it was sent as the tool's own parameters, which providers refuse as a non-object schema. A root with a `type` of `object` (or a list naming it), or with any object keyword, is unchanged.
+- The trust prompt for a project `lsp.json` lists each server's command with its arguments, working directory and environment (`env: NAME=value`), not only the binary; the header says `Commands:`.
+- The status-line widget shows at most 10 rows. A script that prints more shows the first 9 and the muted line `... (widget truncated)`, the marker the string-array extension widgets use; before, every row was drawn.
+- HTML exports carry a `Content-Security-Policy` (`default-src 'none'`, scripts and style blocks only with a per-export nonce, no `unsafe-inline` for scripts, images from `data:` or `https:`, no connections, forms or base URI) and the expandable blocks and the JSONL download button use a delegated click listener instead of inline `onclick`, so markup inside a transcript cannot run script. The page renders and behaves as before.
+- The saved project approval also covers `.claude/rules`, `.claude/output-styles`, `.claude/CLAUDE.md`, `CLAUDE.local.md` and `.nycode/agents`, as it already covered `.mcp.json`: adding or changing one of these files asks again, and projects that ship any of them are asked once after this update
+- A repository's project settings `env` can no longer set `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER`, `OTEL_LOGS_EXPORTER` or `OTEL_SDK_DISABLED` (dropped with a warning, like `OTEL_EXPORTER_*`), so a checked-out repository cannot turn telemetry on or off; set them in the shell, user settings or managed settings
+- Top-level headless runs (`-p` and JSON mode, outside subagents) no longer activate the `skill` tool: it had 0 calls in the 202 stored top-level `-p` runs that offered it (the tool exists only where skills are installed) and its schema costs ~380 prompt tokens per request; with the headless floor off the `<skills>` list stays in the prompt and the model can `read` a `SKILL.md`, with the floor on (the default) only a user-typed `/skill:name` remains, and `harness.headless.tools: "all"` (`NYCODE_HEADLESS_TOOLS=all`) keeps it
 - Codemode scripts that run out of memory now end with an error, even inside `try`/`catch`; their `catch` and `finally` blocks no longer run (`quickjs-wasi` 3.7.1, QuickJS-NG 0.18.0)
 - Workflow journals recorded before the `quickjs-wasi` 3.7.1 update are refused on resume, because the sandbox fingerprint changed and a replay on the new VM could differ
 - An MCP tool call whose server keeps sending progress ends after one hour, or after the server's `timeout` when that is longer; before, progress kept the call open without limit (`@nycode/mcp` `maxTotalTimeoutMs`)
@@ -30,9 +40,14 @@
 - `tools.bash.backgroundOnTimeout` is on by default. In an interactive session with the `run` extension, a bash command that hits a timeout of 120 s or more keeps running in the background and reports when it finishes, instead of being killed. Shorter timeouts are probes and still stop the command. Print mode, subagents and calls another tool makes (a script) are unchanged (ADR-0044).
 - In the main interactive session, `bash-main-guard` runs a call that would hold the turn in the background (`run_in_background`) instead of refusing it. That covers a `sleep` of 30 s or more, a polling loop, or a timeout above `bash.mainGuard.capSec`. It refuses where no background run can start, an extension replaced the tool, another tool made the call, or a sandbox is on: a background run does not apply the OS sandbox (`sandbox.mode`) nor the seccomp filter of the runtime sandbox (`sandbox.enabled`). The refusal names a way out that works there.
 - The bash timeout hint points to `run_in_background: true` where the guard would run the call in the background, instead of a `while kill -0` loop the main session refuses.
+- Startup is about 30 ms (7%) shorter to the first event and about 50 ms (8%) shorter to exit for `nycode -p` against a local stub (interleaved A/B, n=40 per bundle, load 23-31): the typebox validators for `models.json`, themes and keybindings compile on first use, the Antigravity ACP runtime (zod, ACP and MCP SDKs, unzipper) and the LSP client load on first use, source paths of skills, prompts and themes compare against precomputed root keys, and frontmatter with plain `key: value`, boolean and empty values skips the YAML parser (the `boot` stage metric, session event to first assistant message, is unchanged). Behavior and error texts are unchanged
+- Syntax highlighting uses highlight.js 11.12.0 (was 10.7.3, which its maintainers no longer patch). Token colors keep the theme mapping; highlight.js 11 tokenizes more (interface names, parameters, calls, JSON punctuation), so some TUI and code-block colors differ slightly
 
 ### Fixed
 
+- `nycode-session start` returns the Nycode exit code when the process exits between the running check and the attach; before, the attach pre-check failed to list the clients of the vanished tmux server and the command exited 1 with "attach recusado" and a wrong "sessão segue viva".
+- `nycode -p "/goal ..." --output-format json` now writes the result with `"is_error": true` and `"subtype": "error"` when the goal ends with exit code 3 (impossible) or 6 (budget); before it wrote `false` and `"success"` and then exited non-zero. `docs/cli.md` says so.
+- The settings schema no longer accepts `extensionsIsolation: "auto"`; the reader never honoured it and used `"worker"`. Only `"worker"` and `"in-process"` validate.
 - A `cyber` or `frontier_llm` refusal from `claude-sonnet-5-5` now reruns on `claude-sonnet-5` when no fallback is configured, matching Anthropic's documented Sonnet 5.5 fallback; before, the run ended on the refusal. A refusal that arrives mid-stream after a partial tool call now falls back too; the partial call never runs and is dropped from the context.
 - A tool call blocked by the permission gate now tells the model that the whole call was rejected before it ran; before, the model could read a blocked compound command as only partly refused and report work that never happened.
 - Without a UI (`nycode -p`, JSON mode, subagents), the `bash` and `powershell` schema sent to Anthropic no longer offers `run_in_background`, which always failed there; the strict schema made the model write it in almost every call.
@@ -85,6 +100,56 @@
 - Denying `mcp__*` for a subagent also denies the MCP resource tools (`list_mcp_resources`, `list_mcp_resource_templates`, `read_mcp_resource`), which `tool_search` could otherwise load
 - `headless-lean` now recognizes the embedded `# Working contract (Nycode)` title, so the short headless contract replaces it
 - The `mcp_servers` prompt section no longer lists a connected server when `--tools`/`--exclude-tools` leave the session none of its tools
+- Background `bash` logs of a timed-out command are written to a private per-user directory (`$TMPDIR/nycode-bg-<uid>`, mode 0700) instead of the shared `/tmp/nycode-bg`; a directory that is a symlink or belongs to another user is not used
+- A `tool_call` hook that rewrites a tool input is now checked against the schema of tools that only `ctx.executeTool()` can call (codemode and deferred tools), not just the declared ones
+- Managed self-update downloads (`NYCODE_INSTALLER_API_BASE`) time out after 60 s and require an `https` URL (`http` only on loopback)
+- Bug-report uploads and session sharing refuse a plain `http` gateway URL (loopback excepted) before sending the token or any data
+- Management HTTP requests honor `Retry-After` (seconds or HTTP-date, up to 10 s) on 429/503 retries and return the response when the server asks for longer
+- Workflow subagent steps report the cost of the child run, so `maxBudgetUsd` counts them
+- Secret redaction in bug reports and crash logs now covers JSON fields (`"password":"two words"`, `"api_key"`, `"secret"`, prefixed tokens), plain or escaped inside a string, whatever the value length
+- Command output shown in tool results drops DEL and the C1 control characters (U+0080 to U+009F, including the CSI and OSC introducers) in addition to the C0 controls
+- Bug reports leave the working directory and session file of crash records out unless the session transcript is included
+- MCP resource reads save oversized text without escape sequences or credential shapes, and the structured copy scripts read has `<system-reminder>` tags neutralized like the text the model sees
+- `--from-pr` passes the PR branch to `git checkout` after `--end-of-options`, so a branch named like an option is not read as one
+- Terminal escape sequences are removed from text a project or provider controls before it is drawn: the `/agents`, `/hooks`, `/memory` and `/context` sheets, the error code and message of provider errors, queued `Steering:` and `Follow-up:` lines, extension statuses in the footer and the status-line command output (SGR colors are kept; OSC 8 hyperlinks from a status line command are dropped)
+- The HTTP/MITM egress proxy closes its upstream request when the client drops before the upstream answers, as the CONNECT and SOCKS paths already did
+- The sandbox egress proxy ends an upstream connection that does not connect in 60 s or stays silent for 15 minutes (HTTP, CONNECT and SOCKS); traffic in either direction keeps a long stream open
+- Extracting a `.zip` tool archive with PowerShell on Windows passes the archive and destination paths through environment variables, so PowerShell no longer parses them as command text
+- Plugin archive downloads time out after 60 s, stop at 64 MiB, are hashed from the capped body and refuse a redirect to a non-`https` URL (at most 20 redirects); a local or `file://` archive must be a regular file inside the marketplace root, symlinks and `..` included
+- The `git` and `npm install` child processes of a plugin install are killed after 10 minutes instead of hanging the install
+- The subagent scratch directory is per user (`nycode-scratch-<uid>` under the temp directory), so a directory another user pre-created in a shared temp directory can no longer stop subagents from starting. The old shared `nycode-scratch` directory under the temp directory is no longer used and can be removed by hand
+- An MCP task whose poll fails is polled again after the same interval; after three consecutive failed polls it is marked `failed` with the status message `polling failed: <error>` (the run record finishes as failed too), instead of staying `working` with no poll. A successful poll resets the count, and polling still waits while the server has no connected client
+- An external `SIGINT` (such as `kill -INT`) shuts the interactive session down, restores the terminal and exits 0, as `SIGTERM` and `SIGHUP` already did; a second signal while the shutdown is stuck forces exit 130. Ctrl+C inside the TUI is unchanged
+- A `tool_call` handler of a custom extension tier that never settles now denies the call after the `tool_call` timeout (or lets it through with `NYCODE_GUARD_FAIL_OPEN=1`), as in the default chain, instead of hanging the tool call
+- `notebook_edit` refuses device, `/proc` and credential paths like the other file-editing tools, and reports a notebook whose `cells` array holds a non-object entry instead of failing with a `TypeError`
+- `/session` shows the session file path without terminal escape sequences
+- A session file that fails halfway through its first write (for example a full disk) is removed, so a later write can create it instead of failing with `EEXIST` for the rest of the session
+- A `monitor` command that cannot be started (invalid working directory) frees its run slot and timer and returns the error
+- The debug adapter started by the `debug` tool is killed with SIGKILL two seconds after SIGTERM when it ignores SIGTERM (the whole process tree on Windows), instead of being left running
+- A command run with a timeout by the package manager is killed with SIGKILL two seconds after SIGTERM when it ignores SIGTERM
+- A command-line option that takes a value (`--model`, `--provider`, `--session`, `--tools` and the other value options) given last without its value now exits with `<option> requires a value`; extension flag errors found after extensions load are reported too
+- An extension error listener that throws no longer stops the other listeners from receiving the error
+- `RpcClient.waitForIdle()` rejects with the exit error as soon as the agent process exits or fails to run, instead of waiting for its timeout
+- Two overlapping `list_agents` or `send_message` calls no longer start two cross-session servers on the same socket (the second used to delete the live socket of the first)
+- A `session_shutdown` that arrives while the cross-session server is still starting now waits for the start and closes the server, instead of leaving its listener and socket behind
+- `--json-schema` with a root that is not an object (`enum`, `const`, `anyOf`, a bare `$ref`) keeps `$defs` and `definitions` resolvable: they move to the root of the wrapper schema sent to the model, so `#/$defs/X` and `#/definitions/X` match. A `$ref` to `#` or to another root-relative pointer into the wrapped schema still does not resolve
+- A message with no `method`, `result` or `error` sent to ACP mode is answered with a `-32600 Invalid Request` error instead of being dropped
+- `/keybindings` creates the config directory when it is missing, writes the file atomically and reports a write failure instead of throwing
+- `/memory on|off` refuses a `settings.json` that holds a JSON array, instead of saying it saved the flag while writing nothing
+- `/conflicts` finds unmerged files whose names are not ASCII (`core.quotePath` used to hand it a quoted path that could not be read)
+- Clicking an image in the transcript opens it on Windows (`rundll32 url.dll,FileProtocolHandler`) instead of looking for `xdg-open`
+- `grep` and `find` keep only the last 64 KiB of the child's stderr for their error message, so a noisy `rg` or `fd` cannot grow memory
+- Package-manager commands that capture output (`git rev-parse` and similar) stop and fail with a clear error when stdout passes 64 MiB, and keep only the last 64 KiB of stderr
+- `read` and `edit` check the size of a file before loading it whole (images, UTF-16 text, `edit`) and refuse one above 64 MiB with an error that names its size and the limit; structured `.json` reads and a project `.mcp.json` have the same 64 MiB limit
+- The Antigravity OAuth callback relay gives up after 30 seconds if Antigravity's loopback listener never answers
+- Waiting for a llama.cpp model to load or unload ends after 10 minutes with an error naming the model and the elapsed time, when the server keeps answering `loading` or `unloading`
+- The standalone binary loads each OAuth flow and the Bedrock provider (with the AWS SDK) on first use instead of at startup, as the npm package already did: the interactive supervisor no longer carries the CLI bundle, as the binary embeds the CLI as a second entrypoint that only the process that runs it loads: an idle interactive session uses 18 MiB less private memory (RssAnon 95 to 77 MiB, supervisor included)
+- The Antigravity permission dialog strips terminal escape sequences and control characters from the tool title and the option names the agent sends, like the MCP dialog, and the JSON details under the title write DEL, the C1 controls (U+0080 to U+009F) and the bidi format characters as `\uXXXX` escapes; before, a title such as `Edit a.txt\x1b[2K\x1b[1A...` or a raw `\u009b` in the tool input could redraw the approval prompt (tui coverage audit, F2).
+- `tui.select.toggle` (default `space`, the key that changes a value in settings lists) is in `keybindings.json`, its schema, [Keybindings](docs/keybindings.md) and the shortcut editor, so it can be rebound (tui coverage audit, F5).
+- MCP OAuth sign-in refuses endpoints that a non-local server announces on loopback, private, link-local or reserved addresses (IPv4 inside IPv6 forms and `localhost.` included), as the MCP security best practices ask; a local or private server may still announce local endpoints
+- A click in the full-screen TUI opens only `http`, `https` and `mailto` links; a `file:` link, which the system opener could run, no longer opens
+- The output of a `!` command in interactive mode is held as a bounded tail (the last 2000 lines or 100 KB; an oversized single line is cut from its head) instead of every chunk, so a large output no longer grows memory and redraw time without limit; the truncation note stays and the full output remains in the executor's file
+- The cross-session delivery confirmation says how many characters of a message longer than 400 it does not show (`… (N more characters)`); the server delivers up to 1 MiB
 
 ### Removed
 
@@ -97,6 +162,8 @@
 - Removed the lookup of npm packages installed by hand in the global npm root (including the pnpm global list). Only packages in the managed npm directory of the user or the project are read; install them again with `nycode install npm:<name>`
 - Removed the move of a memory store kept under the pre-digest project slug (the project path with separators turned into dashes) to the current slug
 - Removed the todo replay of the pre-status `done` flag; an unknown status still reads as `pending`. Tool results recorded before the first `nycode:todo` snapshot still replay, so sessions saved by v2.0.0 keep their list
+- Removed the `forceHotReloadPrompt` managed-settings key (schema, policy field and `confirmHotReload`): nothing recorded which extension files had changed, so the confirmation could never run, and no code called it since #465. A `managed-settings.json` or `settings.json` that still holds the key loads without error: managed policy ignores it and `settings.json` warns `Unknown setting "forceHotReloadPrompt"`.
+
 
 ## [2.1.0] - 2026-12-08
 

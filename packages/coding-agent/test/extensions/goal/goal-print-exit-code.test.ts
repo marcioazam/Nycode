@@ -34,7 +34,11 @@ function assistant(stopReason: AssistantMessage["stopReason"] = "stop"): Assista
 	};
 }
 
-async function run(produced: unknown[], mode: "text" | "json"): Promise<{ code: number; lines: string[] }> {
+async function run(
+	produced: unknown[],
+	mode: "text" | "json",
+	outputFormat?: "json",
+): Promise<{ code: number; lines: string[] }> {
 	const lines: string[] = [];
 	vi.spyOn(process.stdout, "write").mockImplementation(((chunk: string | Uint8Array, ...rest: unknown[]) => {
 		lines.push(...String(chunk).split("\n").filter(Boolean));
@@ -59,6 +63,7 @@ async function run(produced: unknown[], mode: "text" | "json"): Promise<{ code: 
 	const host = { session, dispose: vi.fn(async () => {}), setRebindSession: vi.fn() };
 	const code = await runPrintMode(host as unknown as Parameters<typeof runPrintMode>[0], {
 		mode,
+		...(outputFormat ? { outputFormat } : {}),
 		initialMessage: "/goal ship it",
 	});
 	return { code, lines };
@@ -118,5 +123,27 @@ describe("goal result of a print-mode run", () => {
 		const plain = await run([assistant()], "json");
 		expect(plain.code).toBe(0);
 		expect(plain.lines.some((line) => line.includes("goal_result"))).toBe(false);
+	});
+
+	// L12-08: the result line used to say success and is_error false before the exit code 3 or 6 was set.
+	it("marks the --output-format json result as an error when the goal ends with exit code 3 or 6", async () => {
+		const impossible = [goalMessage({ kind: "failed", summary: { iterations: 2 } }), assistant()];
+		const budget = [goalMessage({ kind: "failed", cause: "budget", summary: { iterations: 5 } }), assistant()];
+		const met = [goalMessage({ kind: "achieved", summary: { iterations: 2 } }), assistant()];
+		const result = async (produced: unknown[]) => {
+			const out = await run(produced, "text", "json");
+			return { code: out.code, record: JSON.parse(out.lines.at(-1) ?? "") as Record<string, unknown> };
+		};
+		for (const [produced, code] of [
+			[impossible, 3],
+			[budget, 6],
+		] as const) {
+			const out = await result(produced);
+			expect(out.code).toBe(code);
+			expect(out.record).toMatchObject({ type: "result", subtype: "error", is_error: true });
+		}
+		const ok = await result(met);
+		expect(ok.code).toBe(0);
+		expect(ok.record).toMatchObject({ type: "result", subtype: "success", is_error: false });
 	});
 });

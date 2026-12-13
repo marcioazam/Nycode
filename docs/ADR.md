@@ -837,6 +837,12 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   vez depois da atualização. Verificação:
   `test/extensions/mcp/mcp-extension/session-hardening.test.ts` e `test/core/trust/trust-store-integrity.test.ts`.
   Rollback: reverter o commit do MCP.
+- Extensão de 2026-12-11 (decisão do orquestrador por delegação do dono, pergunta Q10 da auditoria): o mesmo digest
+  de aprovação passa a cobrir também `.claude/rules`, `.claude/output-styles`, `.claude/CLAUDE.md`, `CLAUDE.local.md`
+  da raiz e `.nycode/agents`, que antes ficavam fora e podiam mudar depois da aprovação sem pedir de novo. Mesma
+  consequência: projetos que já têm algum desses arquivos são perguntados uma vez depois da atualização.
+  `.nycode/agents` entra só no digest, não em `hasTrustRequiringProjectResources`, para um repositório que tem apenas
+  esse diretório não passar a pedir confiança. Verificação: `test/core/trust/trust-store-integrity.test.ts`.
 
 ## ADR-0047: observabilidade com um trace por prompt, OTLP conforme a spec e métricas em segundos (2026-12-10, proposta)
 
@@ -989,3 +995,25 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   `META_KEYS`, que faria o próprio gate recusar uma base de outra versão, mas deixaria a base atual, sem a chave,
   `NOT_COMPARABLE` até uma rodada de base nova. Registro: `harness/research/harness-dev-sota-2026-12-10.md`.
   Rollback: reverter o PR.
+
+## ADR-0052: a sessão headless de topo deixa de ativar a ferramenta `skill` (2026-12-11, aceita)
+
+- Contexto: o piso do headless (spec 0002, item 6) tira a seção `<skills>` do prompt na sessão `-p` de topo, mas a
+  descrição da ferramenta `skill` repete a lista ("Available commands") e pesa 1.527 caracteres, ~380 tokens em todo
+  pedido (captura do 1º pedido no servidor falso, main `85dcb369b`). A ferramenta só é registrada quando há skills:
+  no contêiner do TB 2.1 ela não é oferecida (0 de 461 execuções com transcrição: Nycode 2.1.0, integração de
+  2026-12-09 e main da rodada 1 de 2026-12-11), e essas execuções não dizem nada sobre o uso dela. Nas suítes
+  internas, que rodam no host com a camada do dono, ela é oferecida em toda execução: nas 202 guardadas (Nycode 2.1.0,
+  2026-12-08, e integração, 2026-12-09, 101 cada) teve 0 chamadas, contra 739 de `bash`, 20 de `read`, 15 de `edit`,
+  12 de `write` e 5 de `codemode`. A lacuna já estava na pesquisa de lacunas de 2026-12-02 (`docs/research/`, G4). O
+  1º pedido do Nycode main tem mediana de 3.852 tokens no TB 2.1, 1,47× o da referência mais enxuta do bench
+  (`docs/bench/goal-2026-12-11.md`).
+- Opções: (a) manter; (b) tirar `skill` só da sessão headless de topo, como `subagent`, `memory` e `lsp_*` (item 7);
+  (c) encurtar a descrição, que muda o texto da ferramenta também com interface.
+- Decisão: (b). `skill` entra em `UNUSED_HEADLESS` (`headless-lean/index.ts`). Subagentes (depth 1 ou mais), o modo
+  interativo e `harness.headless.tools: "all"` (`NYCODE_HEADLESS_TOOLS=all`) mantêm a ferramenta. Decidida pelo
+  orquestrador por delegação do dono na meta de 2026-12-11 (`docs/bench/goal-2026-12-11.md`, decisão G3), porque
+  remove uma funcionalidade do `-p`.
+- Consequências: no `-p` de topo, o modelo não invoca skill pela ferramenta; com `<skills>` no prompt (piso desligado)
+  ele ainda lê o `SKILL.md` com `read`. Prova exigida antes do merge: 1º pedido no servidor falso antes e depois
+  (medida determinística) e `bench-pr` sem perda de acerto. Limite conhecido: uma skill de usuário com `paths:` ainda anuncia `skill({ skill: ... })` no aviso de ativação (`claude-skills/skill-tool.ts`, evento `tool_result`), e a chamada falha no `-p` de topo; nenhuma skill embarcada usa `paths:`. Reverter: tirar `skill` da regex.

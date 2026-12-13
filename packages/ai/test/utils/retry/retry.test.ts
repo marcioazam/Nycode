@@ -393,7 +393,7 @@ describe("retryAssistantCall", () => {
 		});
 		const onRetryScheduled = vi.fn();
 
-		await retryAssistantCall(produce, policy, undefined, { onRetryScheduled });
+		await retryAssistantCall(produce, policy, undefined, { onRetryScheduled }, () => 0);
 
 		expect(onRetryScheduled.mock.calls.map((call) => call[2])).toEqual([10, 15, 15, 15]);
 	});

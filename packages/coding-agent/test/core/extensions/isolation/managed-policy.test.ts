@@ -3,16 +3,13 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-	confirmHotReload,
 	filterExtensionsByManagedPolicy,
-	HOT_RELOAD_ALLOW_NOW,
-	HOT_RELOAD_NOT_NOW,
 	readManagedExtensionPolicy,
 } from "../../../../src/core/extensions/isolation/policy.ts";
 import { discoverAndLoadExtensions } from "../../../../src/core/extensions/loader.ts";
 import { setManagedSettingsPath } from "../../../../src/extensions/_shared/settings/managed-settings.ts";
 
-describe("Managed extension policies (allowManagedModsOnly and forceHotReloadPrompt)", () => {
+describe("Managed extension policies (allowManagedModsOnly)", () => {
 	const tempDirs: string[] = [];
 
 	function makeTempDir(prefix: string): string {
@@ -57,16 +54,11 @@ describe("Managed extension policies (allowManagedModsOnly and forceHotReloadPro
 	it("reads allowManagedModsOnly from managed-settings.json and strips discovered user extensions", async () => {
 		const root = makeTempDir("nycode-managed-policy-");
 		const managedFile = path.join(root, "managed-settings.json");
-		fs.writeFileSync(
-			managedFile,
-			JSON.stringify({ allowManagedModsOnly: true, forceHotReloadPrompt: true }),
-			"utf-8",
-		);
+		fs.writeFileSync(managedFile, JSON.stringify({ allowManagedModsOnly: true }), "utf-8");
 		setManagedSettingsPath(managedFile);
 
 		const policy = readManagedExtensionPolicy();
 		expect(policy.allowManagedModsOnly).toBe(true);
-		expect(policy.forceHotReloadPrompt).toBe(true);
 
 		const projectDir = path.join(root, "project");
 		const agentDir = path.join(root, "agent");
@@ -84,34 +76,15 @@ describe("Managed extension policies (allowManagedModsOnly and forceHotReloadPro
 		expect(loaded.warnings?.some((w) => w.warning.includes("allowManagedModsOnly"))).toBe(true);
 	});
 
-	it("places 'Não agora' at index 0 in forceHotReloadPrompt and fails closed on default/cancel", async () => {
-		let capturedOptions: string[] = [];
-
-		// Selecting index 0 ("Não agora") returns false
-		const deniedOnDefault = await confirmHotReload(
-			{
-				select: async (_title, options) => {
-					capturedOptions = options;
-					return options[0];
-				},
-			},
-			"/tmp/ext.ts",
-			{ forceHotReloadPrompt: true },
+	it("ignores forceHotReloadPrompt, a removed key, and still honors the other keys of the same file", () => {
+		const root = makeTempDir("nycode-managed-policy-removed-");
+		const managedFile = path.join(root, "managed-settings.json");
+		fs.writeFileSync(
+			managedFile,
+			JSON.stringify({ allowManagedModsOnly: true, forceHotReloadPrompt: true }),
+			"utf-8",
 		);
-		expect(capturedOptions[0]).toBe(HOT_RELOAD_NOT_NOW);
-		expect(capturedOptions[0]).toBe("Não agora");
-		expect(deniedOnDefault).toBe(false);
 
-		// Cancelling (undefined) returns false
-		const deniedOnCancel = await confirmHotReload({ select: async () => undefined }, "/tmp/ext.ts", {
-			forceHotReloadPrompt: true,
-		});
-		expect(deniedOnCancel).toBe(false);
-
-		// Explicit confirmation returns true
-		const approved = await confirmHotReload({ select: async () => HOT_RELOAD_ALLOW_NOW }, "/tmp/ext.ts", {
-			forceHotReloadPrompt: true,
-		});
-		expect(approved).toBe(true);
+		expect(readManagedExtensionPolicy(managedFile)).toEqual({ allowManagedModsOnly: true });
 	});
 });

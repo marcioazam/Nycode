@@ -19,13 +19,32 @@
 - `parseRetryAfterHeaders` (`@nycode/ai/utils/provider-retry`): reads `retry-after-ms`, then `retry-after` (seconds or HTTP-date). An empty, negative, unreadable or infinite value returns `undefined`
 - `isLoopbackHostname` (`@nycode/ai/utils/host`), shared by the Radius and Kimi transport checks
 - `isSecureRadiusUrl` and `assertSecureRadiusGateway` (`@nycode/ai/providers/radius-config`)
+- `jitterDelayMs` (`@nycode/ai/utils/retry`), and an optional `random` parameter on `retryAssistantCall` (soteiros close-out 2026-12-11)
 
 ### Changed
+
+- Tool argument validation: an MCP tool whose schema has a `pattern` (or a `patternProperties` key) that is not a valid regular expression now rejects only a value at that place and stays usable without it; before, every call of the tool failed with `Invalid regular expression` (through `@nycode/schema`, `unresolvedRefs: "reject"`)
 
 - The `packages/ai` vitest config gives test workers a throwaway `HOME` and strips the session's `NYCODE_*` variables and provider credentials (`*_API_KEY`, `*_TOKEN`, `AWS_*`, `GOOGLE_APPLICATION_CREDENTIALS`). `NYCODE_TEST_LIVE=1` keeps the real `HOME` and credentials for live tests
 
 ### Fixed
 
+- A telemetry adapter call that throws now emits one process warning per distinct message (at most 32 messages kept) instead of being dropped silently; the request flow and the public API are unchanged (soteiros 2, 2026-12-12)
+- OpenRouter chat image generation (`openrouter-chat-images`) returns `stopReason: "error"` with `Provider returned no images` (plus any text the provider sent) when the response has no image, as `openrouter-images` already did (soteiros 2, 2026-12-12)
+- `retryAssistantCall` spreads its backoff delay over 75-100 % of the computed value (jitter, as in the Anthropic and OpenAI SDKs); a server-requested `Retry-After` is still a floor and `maxAgentDelayMs` the ceiling
+- HTTP 408 Request Timeout (`408` in the text or `"code":408`) is retried like the other transient statuses
+- `extractRetryAfterMs` ignores a `Retry-After` value that is neither delay-seconds nor an HTTP-date (`-5` used to mean a zero wait); the retry then uses its normal backoff
+- `sanitizeErrorText` redacts the value of secret keys with a prefix or hyphen (`{"openai_api_key":"…"}`, `{"x-api-key":"…"}`) and of Python-repr dicts with single quotes (`{'api_key': '…'}`)
+- `safeJsonStringify` and the setup-error path of `lazyStream` no longer throw on an object without a prototype (or a revoked proxy): the stream ends with an error instead of staying open
+- Codex SSE `timeoutMs` bounds only the wait for response headers: a stream that outlives it is no longer aborted
+- OAuth error bodies (OpenAI Codex, OpenAI ChatGPT, Anthropic and Kimi Code logins and refreshes) are read up to 256 KiB, like the Radius and GitHub Copilot flows
+- `postJsonRequest` (image and JSON requests) fails with an explicit error when a success body exceeds 64 MiB
+- The models.dev catalog build drops an API whose `base_url` is not `https:` (with a warning); a model left without its protocol is skipped
+- `parseStreamingJson` keeps an own `__proto__` member of a truncated object, as `JSON.parse` does, instead of swapping the object's prototype
+- Bedrock passes the caller's `maxRetries` (as `maxAttempts` = `maxRetries` + 1) and `timeoutMs` (as the request timeout) to the AWS SDK client; unset options keep the SDK defaults. An invalid value (`maxRetries` not an integer >= 0, `timeoutMs` negative or not finite) ends the stream with an error; `timeoutMs: 0` means no deadline. On the default HTTP/2 handler `timeoutMs` is an inactivity timer for the whole stream; on HTTP/1 (proxy or `AWS_BEDROCK_FORCE_HTTP1`) it only covers the wait for the response headers. Cache warming passes `maxRetries: 0`, so it now makes one attempt where it used the SDK default of three
+- The Codex WebSocket idle watchdog defaults to `NYCODE_STREAM_IDLE_MS`, else 900 s, when the caller passes no `timeoutMs`; an explicit `timeoutMs` (0 = off) still wins. The SSE path has no such default (it stays off without `NYCODE_STREAM_IDLE_MS`), so with `transport: "auto"` a fallback to SSE also drops the 900 s watchdog
+- Mistral `timeoutMs: 0` means no deadline (it aborted at once) and a negative or non-finite value is an error, as in the Codex adapter
+- Chat Completions streams that carry `delta.refusal` end with `stopReason: "error"` and the refusal text as `errorMessage`; the message carries `stopDetails.type: "refusal"`, and `isRetryableAssistantError` and `classifyAssistantRetry` never retry it, even when its text quotes a status such as `429`
 - `nycode-messages` checks the shape of each known wire event (content index, field types, `reason`, `usage`, `rewrite`). A malformed event ends the stream with an error naming it. `toolcall_end` copies only the known `ToolCall` fields, so an own `__proto__` key can no longer change the block's prototype
 - Image and JSON requests (`postJsonRequest`), the llama.cpp classifier and the Radius OAuth error paths read at most 256 KiB of an error body
 - `nycode-ai login` writes `auth.json` through an exclusive temp file (`wx`, mode 600, random name), so a planted file or symlink is never followed. The temp file is removed when the write or rename fails

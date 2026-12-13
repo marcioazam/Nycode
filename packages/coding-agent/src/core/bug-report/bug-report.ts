@@ -209,6 +209,7 @@ export function collectBugReportMetadata(options: CollectBugReportMetadataOption
 export function collectBugReportDiagnostics(
 	sessionManager: ReadonlySessionManager,
 	crashes: readonly CrashRecord[] = [],
+	includeSession = false,
 ) {
 	const entries = sessionManager.getEntries();
 	const assistant = [];
@@ -246,9 +247,16 @@ export function collectBugReportDiagnostics(
 		entryCount: entries.length,
 		assistantMessageCount,
 		assistant,
-		// Records written before redaction existed are scrubbed again on export.
-		crashes: crashes.map(({ notified: _notified, ...record }) => ({
+		// Records written before redaction existed are scrubbed again on export. The cwd and the session file name a
+		// path under the user's home; they leave the machine only with the transcript, like `session.cwd`.
+		crashes: crashes.map(({ notified: _notified, cwd, sessionFile, ...record }) => ({
 			...record,
+			...(includeSession
+				? {
+						cwd: sanitizeErrorText(redactSecretsText(cwd), 1_000),
+						sessionFile: sessionFile && sanitizeErrorText(redactSecretsText(sessionFile), 1_000),
+					}
+				: {}),
 			message: sanitizeErrorText(redactSecretsText(redactUrl(record.message)), 2_000),
 			stack: record.stack ? sanitizeErrorText(redactSecretsText(redactUrl(record.stack)), 16_000) : null,
 		})),

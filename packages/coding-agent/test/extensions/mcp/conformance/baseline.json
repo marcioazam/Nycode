@@ -691,7 +691,6 @@
 			},
 			"auth/resource-mismatch": {
 				"passing": [
-					"authorization-server-metadata",
 					"prm-pathbased-requested",
 					"resource-mismatch-rejected"
 				],
@@ -737,6 +736,7 @@
 					"authorization-request",
 					"authorization-server-metadata",
 					"client-registration",
+					"nycode-client",
 					"pkce-code-challenge-sent",
 					"pkce-code-verifier-sent",
 					"pkce-s256-method-used",
@@ -744,14 +744,12 @@
 					"prm-pathbased-requested",
 					"sep-2352-no-cross-as-credential-reuse",
 					"sep-2352-no-reuse-on-as-change",
+					"sep-2352-reregister-on-as-change",
 					"sep-837-application-type-present",
 					"token-request",
 					"valid-bearer-token"
 				],
-				"failing": [
-					"nycode-client",
-					"sep-2352-reregister-on-as-change"
-				]
+				"failing": []
 			},
 			"auth/iss-supported": {
 				"passing": [

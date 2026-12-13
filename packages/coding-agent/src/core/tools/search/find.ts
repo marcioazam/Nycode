@@ -6,6 +6,7 @@ import { Minimatch } from "minimatch";
 import { type Static, Type } from "typebox";
 import { writeOutputFile } from "../../../fs/output-files.ts";
 import { ensureTool } from "../../../management-http/tools-manager.ts";
+import { ByteTail, STDERR_TAIL_BYTES } from "../../../process/byte-tail.ts";
 import { isThreadSpawnEagain } from "../../../process/child-process.ts";
 import type { ExtensionContext, ToolDefinition } from "../../extensions/types.ts";
 import { pathExists, resolveToCwd } from "../path-resolution.ts";
@@ -360,7 +361,7 @@ export function createFindToolDefinition(
 								windowsHide: true,
 							});
 							const rl = createInterface({ input: child.stdout });
-							let stderr = "";
+							const stderrTail = new ByteTail(STDERR_TAIL_BYTES);
 							const candidates: string[] = [];
 							let hitScanCap = false;
 							let timedOut = false;
@@ -385,7 +386,7 @@ export function createFindToolDefinition(
 							};
 
 							child.stderr?.on("data", (chunk) => {
-								stderr += chunk.toString();
+								stderrTail.push(chunk);
 							});
 
 							rl.on("line", (rawLine) => {
@@ -409,6 +410,7 @@ export function createFindToolDefinition(
 
 							child.on("close", async (code) => {
 								cleanup();
+								const stderr = stderrTail.toString();
 								void (async () => {
 									try {
 										if (signal?.aborted) {

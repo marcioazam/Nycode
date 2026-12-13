@@ -132,6 +132,11 @@ export function streamIdleTimeoutMsFromEnv(env?: ProviderEnv): number {
 	return Number.isInteger(ms) && ms > 0 ? ms : 0;
 }
 
+/** Idle timeout for a stream whose caller set none: `NYCODE_STREAM_IDLE_MS`, else the 900 s default of {@link withStreamIdleTimeout}. */
+export function defaultStreamIdleTimeoutMs(env?: ProviderEnv): number {
+	return streamIdleTimeoutMsFromEnv(env) || DEFAULT_STREAM_IDLE_TIMEOUT_MS;
+}
+
 /** Apply the `NYCODE_STREAM_IDLE_MS` watchdog to a provider stream; returns `source` itself when it is off. */
 export function withEnvStreamIdleTimeout<T>(
 	source: AsyncIterable<T>,

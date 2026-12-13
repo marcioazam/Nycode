@@ -10,7 +10,6 @@ import { providerAcpDirectory } from "../acp/process/credential-storage.ts";
 import type { AntigravityAcpConnection } from "../acp/protocol/connection.ts";
 import { AntigravityAcpError, abortError } from "../acp/protocol/errors.ts";
 import { type AcpModelInfo, sessionModels } from "../acp/protocol/session-state.ts";
-import { ensureAntigravityAcpReady } from "../acp/setup/setup.ts";
 import { credentialIdentity, hasSavedGoogleLogin } from "../auth.ts";
 import { resolveUtilityCwd } from "../config.ts";
 import { BindingPool } from "./binding-pool.ts";
@@ -25,7 +24,7 @@ export abstract class AccountRuntime extends BindingPool {
 		this.assertActive();
 		const epoch = this.bindingEpoch;
 		if (signal?.aborted) throw abortError();
-		if (this.ensureAgent) await ensureAntigravityAcpReady();
+		if (this.ensureAgent) await this.ensureAgentReady();
 		if (signal?.aborted) throw abortError();
 		this.assertEpoch(epoch);
 		const cwd = resolveUtilityCwd();
@@ -82,7 +81,7 @@ export abstract class AccountRuntime extends BindingPool {
 	protected async fetchQuota(apiKey: string | undefined): Promise<AntigravityQuotaSnapshot> {
 		this.assertActive();
 		const epoch = this.bindingEpoch;
-		if (this.ensureAgent) await ensureAntigravityAcpReady();
+		if (this.ensureAgent) await this.ensureAgentReady();
 		this.assertEpoch(epoch);
 		let sessionId: string | undefined;
 		let text = "";
@@ -137,7 +136,7 @@ export abstract class AccountRuntime extends BindingPool {
 		const relay = useManualOAuth ? new HeadlessOAuthRelay(env) : undefined;
 		let connection: AntigravityAcpConnection | undefined;
 		try {
-			if (this.ensureAgent) await ensureAntigravityAcpReady(onProgress);
+			if (this.ensureAgent) await this.ensureAgentReady(onProgress);
 			this.assertEpoch(epoch);
 			signal?.throwIfAborted();
 			// An explicit /login must not authenticate by silently reusing the old account.
@@ -199,7 +198,7 @@ export abstract class AccountRuntime extends BindingPool {
 		this.assertActive();
 		if (signal?.aborted) throw abortError();
 		const epoch = this.bindingEpoch;
-		if (this.ensureAgent) await ensureAntigravityAcpReady(onProgress);
+		if (this.ensureAgent) await this.ensureAgentReady(onProgress);
 		if (signal?.aborted) throw abortError();
 		this.assertEpoch(epoch);
 		const cwd = resolveUtilityCwd();

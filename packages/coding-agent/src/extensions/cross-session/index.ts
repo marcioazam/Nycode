@@ -23,6 +23,8 @@ import {
 } from "./server.ts";
 import { resolveSocketDir } from "./socket-dir.ts";
 
+const PREVIEW_CHARS = 400;
+
 /** Wrap an inbound cross-session message with an explicit `human_approved="false"` envelope. */
 export function formatCrossSessionMessage(msg: InboundCrossSessionMessage): string {
 	const fromLabel = msg.fromName ? `${msg.fromName} (${msg.fromSessionId})` : msg.fromSessionId;
@@ -102,6 +104,8 @@ export function createCrossSessionExtension(options: CrossSessionExtensionOption
 
 		const socketDir = options.socketDir ?? resolveSocketDir();
 		let server: CrossSessionServer | undefined;
+		// Shared by overlapping callers: a second start would unlink the socket the first one just bound.
+		let starting: Promise<void> | undefined;
 		let currentSessionId = options.sessionId ?? `session-${crypto.randomUUID().slice(0, 12)}`;
 		let latestCtx: ExtensionContext | undefined;
 
@@ -132,7 +136,11 @@ export function createCrossSessionExtension(options: CrossSessionExtensionOption
 			if (!ctx || !ctx.hasUI) return;
 			const sender = sanitizarTextoPlano(msg.fromName ?? msg.fromSessionId);
 			const safeCwd = sanitizarTextoPlano(msg.cwd);
-			const preview = sanitizarTextoPlano(msg.text.slice(0, 400));
+			// The server delivers up to 1 MiB: say how much of the message the user is not shown (CWE-451).
+			const hidden = msg.text.length - PREVIEW_CHARS;
+			const preview =
+				sanitizarTextoPlano(msg.text.slice(0, PREVIEW_CHARS)) +
+				(hidden > 0 ? `\n… (${hidden} more ${hidden === 1 ? "character" : "characters"})` : "");
 			void ctx.ui
 				.confirm(`Cross-session message from ${sender}`, `Allow delivering message from ${safeCwd}?\n\n${preview}`)
 				.then((approved) => {
@@ -151,11 +159,7 @@ export function createCrossSessionExtension(options: CrossSessionExtensionOption
 			}
 		};
 
-		const ensureStarted = async (ctx: ExtensionContext) => {
-			latestCtx = ctx;
-			const settings = readEffectiveSettings();
-			if (!settings.enabled) return;
-			if (server) return;
+		const startServer = async (ctx: ExtensionContext, settings: CrossSessionSettings) => {
 			const policy = resolveCrossSessionInboundPolicy(settings, ctx.hasUI);
 			currentSessionId = options.sessionId ?? ctx.sessionManager.getSessionId?.() ?? currentSessionId;
 			const sessionName = safeSessionName();
@@ -170,6 +174,17 @@ export function createCrossSessionExtension(options: CrossSessionExtensionOption
 			});
 			await instance.start();
 			server = instance;
+		};
+
+		const ensureStarted = async (ctx: ExtensionContext) => {
+			latestCtx = ctx;
+			const settings = readEffectiveSettings();
+			if (!settings.enabled) return;
+			if (server) return;
+			starting ??= startServer(ctx, settings).finally(() => {
+				starting = undefined;
+			});
+			await starting;
 		};
 
 		nycode.on("session_start", async (_event, ctx) => {
@@ -187,6 +202,8 @@ export function createCrossSessionExtension(options: CrossSessionExtensionOption
 		});
 
 		nycode.on("session_shutdown", async () => {
+			// A start still pending would otherwise leave its server up (listener and socket) after this handler returns.
+			await starting?.catch(() => undefined);
 			if (!server) return;
 			const closing = server;
 			server = undefined;

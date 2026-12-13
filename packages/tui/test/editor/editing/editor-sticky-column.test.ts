@@ -526,4 +526,53 @@ describe("Editor component", () => {
 			assert.deepStrictEqual(editor.getCursor(), { line: 0, col: 6 });
 		});
 	});
+
+	describe("Page and word motion", () => {
+		const ctrlLeft = "\x1b[1;5D";
+		const ctrlRight = "\x1b[1;5C";
+
+		it("PageUp and PageDown move the cursor by one page (7 rows at 24 terminal rows) and stop at the ends", () => {
+			const editor = new Editor(createTestTUI(80, 24), defaultEditorTheme);
+			editor.setText(Array.from({ length: 30 }, (_, i) => `l${i}`).join("\n"));
+			assert.deepStrictEqual(editor.getCursor(), { line: 29, col: 3 });
+
+			editor.handleInput("\x1b[5~"); // PageUp
+			assert.deepStrictEqual(editor.getCursor(), { line: 22, col: 3 });
+			for (let i = 0; i < 4; i++) editor.handleInput("\x1b[5~");
+			assert.deepStrictEqual(editor.getCursor(), { line: 0, col: 2 }); // top; column clamped to "l0"
+
+			editor.handleInput("\x1b[6~"); // PageDown
+			assert.strictEqual(editor.getCursor().line, 7);
+			for (let i = 0; i < 4; i++) editor.handleInput("\x1b[6~");
+			assert.strictEqual(editor.getCursor().line, 29);
+		});
+
+		it("Ctrl+Left and Ctrl+Right cross a line break and stay put at the ends of the text", () => {
+			const editor = new Editor(createTestTUI(), defaultEditorTheme);
+			editor.setText("foo bar\nbaz");
+			assert.deepStrictEqual(editor.getCursor(), { line: 1, col: 3 });
+
+			editor.handleInput(ctrlLeft);
+			assert.deepStrictEqual(editor.getCursor(), { line: 1, col: 0 });
+			editor.handleInput(ctrlLeft); // at line start: end of the previous line
+			assert.deepStrictEqual(editor.getCursor(), { line: 0, col: 7 });
+			editor.handleInput(ctrlLeft);
+			assert.deepStrictEqual(editor.getCursor(), { line: 0, col: 4 });
+
+			editor.handleInput(ctrlRight);
+			assert.deepStrictEqual(editor.getCursor(), { line: 0, col: 7 });
+			editor.handleInput(ctrlRight); // at line end: start of the next line
+			assert.deepStrictEqual(editor.getCursor(), { line: 1, col: 0 });
+			editor.handleInput(ctrlRight);
+			editor.handleInput(ctrlRight); // end of the text: nothing further
+			assert.deepStrictEqual(editor.getCursor(), { line: 1, col: 3 });
+
+			editor.handleInput(ctrlLeft);
+			editor.handleInput(ctrlLeft);
+			editor.handleInput(ctrlLeft);
+			editor.handleInput(ctrlLeft);
+			editor.handleInput(ctrlLeft); // start of the text: nothing before it
+			assert.deepStrictEqual(editor.getCursor(), { line: 0, col: 0 });
+		});
+	});
 });
