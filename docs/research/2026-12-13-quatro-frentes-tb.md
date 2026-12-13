@@ -69,6 +69,20 @@ o leitor confirmou na página primária. Os relatórios completos ficam no estad
   Nas execuções guardadas do TB, 6,4% das respostas do Nycode já trazem duas ou mais chamadas, contra 7,6% do Pi e 8,3%
   do CC, que tem essa orientação ("Chamadas de ferramenta em paralelo" no registro do goal).
 
+## Placar externo com o Sonnet 5.5 (consulta de 2026-12-13, sessão principal)
+
+| Achado | Fonte | Trecho | Provedor |
+|---|---|---|---|
+| Vals AI, 89 tarefas, harness Terminus 2 | <https://www.vals.ai/benchmarks/terminal-bench-2-1> | "\| 7 \| Claude Sonnet 5.5 \| Terminus 2 \| 83.15% \| $0.63 \| 570.89k \| 7m46s \|" | perplexity:search, keenable:fetch_page_content |
+| Mercor, 89 tarefas, esforço max, harness não informado | <https://www.mercor.com/apex/oss-benchmarks/oss-terminal-bench-2-1-leaderboard/> | "Sonnet 5.5 Max 87.3%" | perplexity:search, exa:web_fetch_exa |
+| O placar oficial do TB 2.1 não tem linha do Sonnet 5.5 | <https://www.tbench.ai/leaderboard/terminal-bench/2.1> | (17 entradas lidas; a do Claude Code com o Sonnet 5 é "74.6% ± 3.2%") | keenable:fetch_page_content |
+
+- Esses números não se comparam com as rodadas do goal. Elas usam 81 tarefas: as 8 restantes ficam fora porque o
+  próprio oráculo falha neste host (`bench/tasks/tb21.excluded.json`: defeito upstream em 7, dado que mudou em 1).
+  Se essas 8 forem falha para todo agente, os 83,15% da Vals equivalem a ~91% nas 81; se algumas passarem, a menos.
+  Host, prazos, recursos e esforço também diferem. A conta de viabilidade do goal usa só as rodadas pareadas deste
+  host, e estes números não entram nela.
+
 ## Consultas
 
 - R1 (`perplexity-scout`, conta `anthropic9`): 5 buscas no Perplexity, 3 no Parallel e 3 no Exa; 18 leituras de página
