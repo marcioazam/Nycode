@@ -24,7 +24,8 @@ describe("cross-session hardening", () => {
 	const servers: CrossSessionServer[] = [];
 
 	function makeDir(prefix: string): string {
-		const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+		// /tmp, not tmpdir(): the socket path must fit sun_path (108 bytes on Linux, 104 on macOS); a nested TMPDIR overflowed it.
+		const dir = fs.mkdtempSync(path.join("/tmp", prefix));
 		fs.chmodSync(dir, 0o700);
 		tempDirs.push(dir);
 		return dir;
