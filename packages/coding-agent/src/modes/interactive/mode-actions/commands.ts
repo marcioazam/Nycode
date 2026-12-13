@@ -353,7 +353,7 @@ export const commandMethods = {
 			if (sessionName) {
 				info += `${theme.fg("dim", "Name:")} ${sanitizeDisplayLine(sessionName)}\n`;
 			}
-			info += `${theme.fg("dim", "File:")} ${stats.sessionFile ?? "In-memory"}\n`;
+			info += `${theme.fg("dim", "File:")} ${stats.sessionFile === undefined ? "In-memory" : sanitizeDisplayLine(stats.sessionFile)}\n`;
 			info += `${theme.fg("dim", "ID:")} ${stats.sessionId}\n\n`;
 			info += `${theme.bold("Messages")}\n`;
 			info += `${theme.fg("dim", "Total:")} ${stats.totalMessages}\n`;

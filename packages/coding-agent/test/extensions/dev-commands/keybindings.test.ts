@@ -123,3 +123,22 @@ test("erro de validação: notify de erro, sem gravar nem recarregar", async () 
 	assert.equal(existsSync(p), false);
 	assert.equal(s.calls.includes("reload"), false);
 });
+
+test("pasta de configuração ausente: cria a pasta e grava", async () => {
+	const p = join(mkdtempSync(join(tmpdir(), "kb-")), "agent", "keybindings.json");
+	const s = setup('{"app.exit":"ctrl+q"}');
+	await mod.editKeybindings(s.ctx as never, p);
+	assert.equal(readFileSync(p, "utf8"), '{"app.exit":"ctrl+q"}');
+	assert.equal(s.calls.at(-1), "reload");
+});
+
+test("falha de gravação: notify de erro com o motivo, sem lançar nem recarregar", async () => {
+	const blocker = file();
+	writeFileSync(blocker, "x");
+	const s = setup('{"app.exit":"ctrl+q"}');
+	await mod.editKeybindings(s.ctx as never, join(blocker, "keybindings.json"));
+	const [message, level] = must(s.notes[0], "notes[0]");
+	assert.equal(level, "error");
+	assert.match(message, /não gravado.*(EEXIST|ENOTDIR)/s);
+	assert.equal(s.calls.includes("reload"), false);
+});

@@ -652,3 +652,222 @@ No controle negativo o patch voltou pelo `trap` (`PATCH_REAPPLIED`).
 | Entrega e cadeia de suprimentos | lacuna | sem mudança: prebuilds |
 | Documentação | sem lacuna conhecida | L6-04 corrigido; checks da tarefa 15 e seções tocadas conferidas com o código |
 | UI e a11y | não avaliado | sem mudança |
+
+## Fechamento 2026-12-11
+
+Fechamento dos itens abertos, na branch `fix/soteiros-close-tui-2026-12-11` (base `origin/main` `85dcb369b`). O PR #582
+(`e8433dfdb`, "integrate the 25 open PRs of 2026-12-09/10") integrou todos os PRs deste plano sem veto do dono. Classes:
+(a) já corrigido ou aceito, (b) defeito aberto com alvo estável, (c) pede decisão do dono ou rodada de bench, (d) nota
+sem alvo estável, (e) não avaliado. Perguntas das linhas (c): QN abaixo da tabela.
+
+Contagem (55 linhas da tabela: 53 do registro mais 2 achados da revisão de 2026-12-11): (a) 7; (b) corrigido 10 (8 do registro e os 2 achados da revisão); (b) aberto 0;
+(c) 0 sem decisão; (c) decidido 18, sendo 4 sim (Q2, Q5, Q9, Q10, corrigidos) e 14 não (Q1, Q3, Q4, Q6, Q7, Q8 em 5 linhas, Q11, Q12 e as duas
+dependências: L6-07, `@xterm/headless` 6, major, e `marked` 18.4.1, que vem pelo Dependabot);
+(d) 17; (e) 3 (duas misturadas com (b) e (d)); 7 + 10 + 18 + 17 + 3 = 55. Nenhuma linha (c) segue sem decisão e nenhuma (b) segue aberta. Em 2026-12-11 o dono delegou ao orquestrador todas as decisões (c) ("Nada bloqueado por minha decisão, você decide o que é melhor").
+
+| Item (linha) | Classe | Evidência | Teste que prova |
+|:-|:-|:-|:-|
+| Tarefas 18 a 21 (l.34-37) | (a) | gate, PR, captura e plan-reviewer do PR antigo ficaram moot: o #582 entregou e integrou (`git log`: `e8433dfdb`) | n/a |
+| AC13 e AC14 (l.622) | (a) | dependiam do gate e do PR (tarefas 18 e 19), moot pelo mesmo motivo | n/a |
+| L1-03 e L2a-05, `file:` no clique (l.95-104) | (c) decidido | `src/alt-screen/selection/text-selection.ts:411` só checa `isSafeHyperlinkTarget`; `image-fallback.ts:30` inclui `file:`; o produto emite `file://` de propósito (`coding-agent/src/core/tools/renderers/format.ts:40`, `.../motion/text-marks.ts:55-62`, `image-fallback.ts:65`), então restringir tira função. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. O clique em `file:` é função pretendida e a ação do usuário é explícita; o risco segue registrado como aceito. | n/a |
+| L3-02, transcrição cortada no repaint (l.105-113) | (c) decidido | sonda em `/tmp` no HEAD: `TuiAltScreen` com `VStack[ScrollView(12 linhas, basis 0, grow 1), dock]`; `tui.stop()` repinta `line0` e `dock` (1 de 12 linhas) e `VStack.render(30)` devolve 1 linha. Alcance: `ui.stop()` sem opções em `lifecycle.ts:142,210,317,456`. A correção muda o que se desenha. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): sim, corrigido nesta passada (`VStack.render` sem viewport dá a um `ScrollView` com `basis: 0, grow: 1` a altura do conteúdo). Conferido no tmux (`--tui-mode fullscreen`, três comandos `!seq 1 60`, Ctrl+G com editor externo que dorme): no HEAD o repaint do `ui.stop()` deixou só o dock (12 linhas no painel); com a correção a transcrição inteira aparece (81 linhas, do banner ao dock) | `test/layout/layout.test.ts`: "gives a growing scroll view its content height" (vermelho: só `dock`) |
+| L2b-02, ênfase quadrática (l.114-119; item do dono l.162) | (b) corrigido | HEAD, `parseMarkdown("**a* ".repeat(n))`: 5 mil caracteres 108 ms, 10 mil 339 ms, 20 mil 1238 ms (quadrático). Causa: o `emStrong` do `marked-cjk-friendly` (e o do próprio `marked`) varre o resto da fonte atrás do fechamento de cada abertura sem fechamento. Correção em `markdown-parser.ts`: cada abertura enxerga no máximo 64 runs de `*` ou `_` à frente (mais 1 caractere de lookahead); sem fechamento nessa janela, a abertura vira texto. Agora 5 mil: 33 ms, 10 mil: 39 ms, 20 mil: 69 ms, 40 mil: 131 ms (linear). A janela só muda a saída para uma ênfase cujo fechamento está a mais de 64 runs de distância (valor da proposta do próprio DOC). Mudança de comportamento visível, também no CHANGELOG: essa ênfase passa a ser desenhada como texto literal, com os delimitadores à mostra. Saída idêntica ao HEAD: sha1 dos tokens de 1310 arquivos `.md` do repositório (README, `docs/`, `packages/`, 35 027 entradas entre arquivos inteiros e parágrafos) igual antes e depois, e 132 entradas patológicas (11 padrões × tamanhos de 1 a 300, ênfase envolvendo 1 a 300 pares) iguais; os 296 testes de `test/markdown` passam. Sem A/B de bench: a execução headless não renderiza Markdown | `test/markdown/inline/emphasis-scaling.test.ts` (vermelho no HEAD: 20 mil caracteres em 988 ms contra o limite de 300 ms; dobrar a entrada custou 19 s contra 1 s; a janela de 64 runs também falha no HEAD) |
+| L5-01, sem gate de cobertura TS (l.120-122) | (c) decidido | `scripts/ci/run-static.sh:139-148` só mede Python. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. Sem gate de CI novo nem pacotes de CI nesta meta (minutos de CI limitados por cobrança). | n/a |
+| L5-02, testes nativos e do fd pulados (l.123-126) | (c) decidido | `ci.yml:108` instala só `fd-find ripgrep`; `native-clipboard-linux.test.ts:71` e `autocomplete-fd-query.test.ts:78` seguem com `skip` por dependência; o job precisaria de `xclip` e display X, e uma mudança cega pode quebrar o CI. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. Sem gate de CI novo nem pacotes de CI nesta meta (minutos de CI limitados por cobrança). | n/a |
+| L5-03, sem limite de tempo (l.127-129) | (a) | `.github/workflows/ci.yml` linhas 24, 81 e 136 têm `timeout-minutes` | n/a |
+| L2a-02, `stripAnsi` quadrático (l.130-132) | (a) | `coding-agent/src/text/ansi.ts:88-97` separa no último ST; sonda no HEAD: 80 mil `ESC ] a` em 1 ms | n/a |
+| L2a-04, C1 e DEL na saída de ferramenta (l.133-134) | (c) decidido | (c) decidido: sim, corrigido no lane do coding-agent (passada 1): `sanitizeBinaryOutput` remove C1 e DEL | lane do coding-agent |
+| L6-07, `@xterm/headless` 5.5.0 para 6.0.0 (l.135-137) | (c) decidido | muda lockfile e `package.json`; `npm audit` no HEAD: 0 vulnerabilidades, sem urgência. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não nesta meta. Versão major, com risco de quebra que esta meta não mede; fica para um PR de dependência próprio. Fonte: docs/bench/goal-2026-12-11.md, Decisões delegadas, Dependências. | n/a |
+| `marked` 18.3.0 para 18.4.1 (l.136) | (c) decidido | cooldown até 2026-12-15; bump conjunto com coding-agent e p2. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): vem pelo Dependabot, com o cooldown de 7 dias do repositório (política de cadeia de suprimentos). Fonte: docs/bench/goal-2026-12-11.md, Decisões delegadas, Dependências. | n/a |
+| L6-03, Node 26 no CI (l.138-140) | (c) decidido | `ci.yml` linhas 37, 100 e 149 só usam Node 22; a matriz custa minutos de CI. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. Sem matriz de Node no CI (mesma razão: minutos de CI). | n/a |
+| L6-06, sem `exports` (l.141-143) | (b) corrigido | `packages/tui/package.json`: `exports` com `.` (`types`, `import`, `default`) e `./package.json`; os consumidores só importam `@nycode/tui` (`rg` em `packages scripts bench`; `@nycode/tui/layout-node` e `/viewport` são texto de `Symbol.for` e comentário); `tsc` do tui e dos testes limpo | `test/package/package-manifest.test.ts` (3 casos; vermelho: 3 de 3 falharam) |
+| L6-08, sem LICENSE no pacote (l.144) | (b) corrigido | `packages/tui/LICENSE` igual à raiz, listado em `files`; `npm pack --dry-run` mostra `LICENSE` | `test/package/package-manifest.test.ts`, caso "ships the repository license text" |
+| L2a-06, `NO_COLOR` e `TERM=dumb` (l.145-147) | (c) decidido | `src/image/terminal-capabilities.ts:179-181` só conhece `truecolor` e `256color`; muda a UI. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. Sem `NO_COLOR`/`TERM=dumb` agora: é um recurso visível novo, sem defeito. | n/a |
+| L1-02 e L6-01, prebuilds sem proveniência (l.149-150) | (c) decidido | neste worktree os 6 `.node` são binários reais (`file`: 2 ELF, 2 Mach-O, 2 PE32+), sem checksum nem toolchain documentada; refazer pede rebuild. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. Sem rebuild dos prebuilds nesta meta: é mudança de binários e toolchain fora do escopo. | n/a |
+| L1-05, `clipboard.h` sem checagem de NULL (l.151-152) | (c) decidido | código-fonte corrigido sem rebuild deixaria fonte e binário divergentes. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. Sem rebuild dos prebuilds nesta meta: é mudança de binários e toolchain fora do escopo. | n/a |
+| L1-06 e L6-02, flags do linker (l.153-154) | (c) decidido | `readelf` nos dois `linux-platform-x11.node`: `GNU_RELRO` presente, `GNU_STACK` RW (sem exec), sem `BIND_NOW`; `build.sh:44,47` ainda usa `-fno-stack-protector` e `--unresolved-symbols=ignore-all`. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. Sem rebuild dos prebuilds nesta meta: é mudança de binários e toolchain fora do escopo. | n/a |
+| L6-05, `/guard:cf` e `/CETCOMPAT` (l.155-156) | (c) decidido | `native/win32/build.mjs` só tem `/GS-` (linha 149); sem `dumpbin` aqui, o PE commitado não foi lido. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. Sem rebuild dos prebuilds nesta meta: é mudança de binários e toolchain fora do escopo. | n/a |
+| Merge do PR (l.160) | (a) | #582 integrado | n/a |
+| `SettingsList` mostra o `label` cru (l.163-166) | (b) corrigido | `src/selection-lists/settings-list.ts` troca controles do `label` por espaço (como o autocomplete); rótulos dos chamadores são texto simples (`settings-selector.ts`, `theme-submenu.ts`, `warning-settings-submenu.ts`, `examples/extensions/commands/tools.ts`) | `test/selection-lists/settings-list.test.ts`, caso "shows control characters of a label as spaces" |
+| `new Marked()` do `mermaid.ts` (l.167-169) | (a) | `Markdown.render` sanitiza a fonte (`markdown.ts:108`) antes do transformer; o `Marked` próprio só devolve `raw` e `code.text` (`mermaid.ts:81-98`); ESC dentro dos code spans vem do tema (`toAnsi`) de propósito | n/a |
+| `tui-base.ts:343`, `shift+ctrl+d` fixo (l.161, 198-199) | (c) decidido | `matchesKey(data, "shift+ctrl+d")` segue no HEAD; um id novo em `TUI_KEYBINDINGS` entra por `...TUI_KEYBINDINGS` (`coding-agent/src/core/keybindings/keybindings.ts:239`) e aparece como linha no editor de atalhos (`command-palette/keybindings.ts:89`), além de pedir schema, `docs/keybindings.md` e catálogo do coding-agent. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): sim, corrigido nesta passada (`tui.app.debug`, padrão `shift+ctrl+d`, em `TUI_KEYBINDINGS`; `tui-base.ts` usa `getKeybindings().matches`). Regenerado com `npm run generate:schemas` (só `keybindings.schema.json` mudou); linha nova em `docs/keybindings.md` e rótulo pt-BR em `command-palette/catalog.ts` (sem gerador para esses dois; o teste do catálogo exige o rótulo) | `test/tui/tui-debug-key.test.ts` (3 de 4 vermelhos); coding-agent: `catalog.test.ts` (vermelho sem o rótulo), `generate-schemas.test.ts` |
+| L1-04 a, fim de paste no fim do pedaço (l.175-178) | (d) | risco B5 aceito em `docs/audits/2026-11-29-pr459-review.md:82,139`; sem alvo novo | n/a |
+| L3-03, busca sem teto (l.179-181) | (b) corrigido | com 100 mil caracteres, `new RegExp(...,"giu")` lança "Regular expression too large" dentro do `doRender` (reproduzido); `findSearchCorpusMatches` devolve sem matches nesse caso | `tui-alt-screen-search-and-keyboard.test.ts`: "finds no matches for a query too long..." e "keeps rendering when a huge query is pasted..." |
+| L4-02, undo clona os pastes (l.182-184) | (d) | medido: 40 teclas num buffer de 4 MB em 205 ms (cerca de 5 ms por snapshot); abaixo de qualquer limiar | n/a |
+| L4-03, autocomplete sem prazo (l.185-187) | (d) | hipótese sem provedor real que trave | n/a |
+| L4-04, fs síncrono por tecla (l.188-189) | (d) | não medido, sem alvo | n/a |
+| L2b-04, entidades nomeadas (l.190-191) | (d) | decisão de produto, sem alvo externo | n/a |
+| L1-01, reescaneio do marcador de fim (l.192-196) | (d) | 1012 ms para 4 MiB em pedaços de 4 KiB, limiar interno do plano e não alvo externo; desenho sem reescaneio fica para outro PR | n/a |
+| `h-stack.ts:19,24` renderiza cada filho 2 vezes (l.200) | (d) | confirmado no código; `rg "new HStack" packages/coding-agent/src` não acha uso no produto | n/a |
+| `image.ts` `pngCache` por entradas (l.201) | (d) | `image.ts` limita a 32 entradas, sem alvo para bytes | n/a |
+| `ProcessTerminal.start` não idempotente (l.202-203) | (d) | `terminal.ts:217-248` sem guarda; nenhum duplo start achado | n/a |
+| `markdown.ts:126-135` captura todo `RangeError` (l.204-205) | (d) | escolha de desenho documentada no comentário | n/a |
+| `keys.test.ts` com flag Kitty sem `afterEach` (l.206-207) | (b) corrigido | 76 chamadas de `setKittyProtocolActive` e nenhum `afterEach`; agora `afterEach(() => setKittyProtocolActive(false))` | `test/keyboard/keys.test.ts`, par "kitty protocol flag isolation" (vermelho sem o hook) |
+| `colors.test.ts` e `Text` sem testes (l.208-209) | (d) | lacuna de cobertura de código upstream, sem exigência retroativa (AGENTS.md) | n/a |
+| Erros engolidos sem registro (l.210-212) | (d) | `native-platform.ts:47`, `fd-walker.ts`, `editor-autocomplete.ts`: escolha de desenho | n/a |
+| `tui-base.ts:312-363` e writer de 1 MiB (l.213-214) | (d) | desenho; sem alvo | n/a |
+| `widthCache` com a string inteira como chave (l.215) | (d) | 512 entradas, sem alvo de memória | n/a |
+| `wrapped.push(...broken)` estoura a pilha (l.215-217) | (b) corrigido | 300 mil caracteres em largura 2 lançavam `RangeError: Maximum call stack size exceeded`; o mesmo padrão em `v-stack.ts:26` (achado agora) | `test/ansi-text/wrap-ansi.test.ts` e `test/layout/layout.test.ts` (vermelho nos dois) |
+| `image-dimensions.ts` decodifica o base64 inteiro (l.217) | (d) | custo linear, sem alvo | n/a |
+| `parseInt` do cell size, timer do color query, `NYCODE_TUI_ESC_TIMEOUT`, `COLUMNS` hex (l.218-220) | (d) | `Number("0x10")` ainda vale 16 em `positiveInteger`; `terminal-color-query.ts:64` sem `unref`; sem alvo | n/a |
+| Bidi e tags só removidos no título (l.221-222) | (c) decidido | remover no texto renderizado muda o que se desenha. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): sim, corrigido nesta passada, só bidi: `normalizeTerminalOutput` (toda linha desenhada passa por `applyLineResets`) remove U+202A a U+202E e U+2066 a U+2069. Tags (U+E0000 a U+E007F), marcas direcionais, letras RTL e SGR ficam como antes. Mudança de comportamento visível, também no CHANGELOG: isolantes bidi legítimos (FSI/PDI, RLE e semelhantes, por exemplo em nomes de arquivo ou texto árabe e hebraico misto) deixam de ser desenhados, o que pode mudar a ordem visual em terminais com suporte a bidi | `test/ansi-text/bidi-controls.test.ts` (3 de 4 vermelhos) |
+| href de link OSC 8 não impresso (l.222-223) | (c) decidido | imprimir o href muda a UI. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. Imprimir o href acrescenta ruído visual. | n/a |
+| `\!` como argumento emite U+0000 (l.223-224) | (b) corrigido | `\frac\!{a}{b}` renderizava `"(\u0000)/ab"` (reproduzido); `parseArgument` devolve vazio | `test/markdown/latex-hardening.test.ts`: "does not leak the negative-space marker..." |
+| `main` sem `./` (l.225) | (d) | cosmético; o `exports` passa a valer | n/a |
+| `darwin/build.sh` sem `-Werror` (l.225) | (c) decidido | `rg Werror native/darwin/build.sh` sem resultado; pede rebuild. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. Sem rebuild dos prebuilds nesta meta: é mudança de binários e toolchain fora do escopo. | n/a |
+| install-lock com tarball 404 (l.225-226) | (c) decidido | `curl -I .../@nycode/tui/-/tui-2.1.0.tgz` devolve 404 e `npm view @nycode/tui` também; o install-lock fica fora desta passagem. Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não. Exige um `npm publish`, que a delegação não autoriza. | n/a |
+| L3 parcial: `tui-renderer.ts`, CJK na borda do overlay, teto de paste do `Input` (l.230-234) | (e) e (d) | `TERM=dumb` cai em Q7; teto: `Input` não limita o próprio buffer, mas recebe do `StdinBuffer` (`maxPasteSize`, tarefa 6), (d); a borda direita de CJK em overlay não foi avaliada: pede teste visual em terminal. Relido em 2026-12-12: ver [Cobertura 2026-12-12](#cobertura-2026-12-12) | n/a |
+| L4 parcial: `loader.ts`, `index.ts`, `editor-component.ts`, `test/editor/**`, provedores de extensão (l.235-237) | (e) | `settings-list.ts` foi avaliado (linha do `SettingsList`); o resto não foi relido nesta passagem, é limite de escopo e não de ferramenta. Relido em 2026-12-12: ver [Cobertura 2026-12-12](#cobertura-2026-12-12) | n/a |
+| L6 sem execução (l.238-240) | (e) e (b) | agora: `npm pack --dry-run` (21 arquivos, com `LICENSE`), `npm audit` 0 vulnerabilidades (produção e todas), `readelf` nos prebuilds Linux. Não avaliado: snippets do README, `otool` e `dumpbin` (sem os binários no host), import do `@xterm/headless` 6.0.0 (mexe em dependência, ver L6-07) | n/a |
+| A2 a A5, ofertas ao veto do dono (l.391-394) | (a) | o #582 integrou sem veto: A2 `display-width.ts` (teste `visible-width.test.ts`), A3 (`lists.test.ts`), A4 (relógio monotônico), A5 (`image-fallback-and-hyperlink.test.ts`); aceitos | os do Ledger |
+| achado da revisão de 2026-12-11: `VStack` reconhece o `ScrollView` por `instanceof` | (b) corrigido | `v-stack.ts` usava `instanceof ScrollView` enquanto o resto de `layout/` usa o protocolo `LAYOUT_NODE`; agora usa `getLayoutNode(entry.component)?.type === "scroll"`, e qualquer componente que declare um nó de layout `scroll` recebe a altura do conteúdo no repaint sem viewport | `test/layout/layout.test.ts`, "sizes any component that declares a scroll layout node, not only ScrollView" (vermelho antes: só `dock` desenhado) |
+| achado da revisão de 2026-12-11: razão de tempo de `emphasis-scaling.test.ts` instável | (b) corrigido | o divisor era uma medição que pode ficar em poucos milissegundos, então a razão oscila em máquina lenta ou carregada; o divisor tem piso de 5 ms (`Math.max(small, 5)`), mantidos o limite de 8x e o melhor de 3 abaixo de 300 ms | `test/markdown/inline/emphasis-scaling.test.ts` (3 rodadas seguidas: 4 de 4 nas três) |
+
+### Perguntas ao dono (classe c)
+
+- Q1 (L1-03): o clique no alt-screen deve abrir só `http:`, `https:` e `mailto:`? A) sim, `file:` deixa de abrir no clique;
+  B) `file:` abre depois de confirmação (muda a UI); C) manter. Recomendo A (o Ctrl+clique nativo do terminal continua
+  abrindo o link OSC 8). **Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não.**
+- Q2 (L3-02): `VStack.render` sem viewport deve dar a um `ScrollView` com `basis: 0, grow: 1` a altura do conteúdo, para o
+  repaint de `ui.stop()` mostrar a transcrição inteira (muda o que se desenha)? Sim ou não. Recomendo sim, depois de um
+  teste no tmux do editor externo (`lifecycle.ts:456`). **Decidido pelo orquestrador em 2026-12-11 (delegação do dono): sim, corrigido nesta passada.**
+- Q3 (L5-01): criar o gate de cobertura TS em `scripts/ci/run-static.sh` com o `--experimental-test-coverage` do Node (sem
+  dependência nova)? Sim ou não. Recomendo sim, em PR próprio. **Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não.**
+- Q4 (L5-02): instalar `xclip` e Xvfb no job e ligar `NYCODE_REQUIRE_NATIVE_TESTS` para os testes não pularem em silêncio?
+  Sim ou não. Recomendo sim, validado num PR de CI. **Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não.**
+- Q5 (L2a-04): `sanitizeBinaryOutput` passa a remover C1 e DEL (muda o texto que o modelo vê)? Sim ou não. Recomendo sim. **Decidido pelo orquestrador em 2026-12-11 (delegação do dono): sim, corrigido no lane do coding-agent (passada 1).**
+- Q6 (L6-03): matriz de testes: A) 22 e 26; B) 22, 24 e 26; C) só 22. Recomendo A. **Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não.**
+- Q7 (L2a-06): suportar `NO_COLOR` e `TERM=dumb` no tui, com um helper único no lugar das 6 cópias do coding-agent (muda a
+  UI)? Sim ou não. Recomendo sim, em PR próprio. **Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não.**
+- Q8 (prebuilds): refazer os 6 binários com toolchain documentada, `-z relro -z now -z noexecstack`, `/guard:cf`,
+  `/CETCOMPAT`, `-Werror` no macOS, checagem de NULL em `clipboard.h` e checksums no repositório? Sim ou não. Recomendo
+  sim, num PR só de binários. **Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não.**
+- Q9 (`tui-base.ts:343`): criar `tui.app.debug` (padrão `shift+ctrl+d`) em `TUI_KEYBINDINGS`, aceitando a linha nova no
+  editor de atalhos e a regeneração de schema, docs e catálogo no coding-agent? Sim ou não. Recomendo sim, num PR que
+  cubra os dois pacotes. **Decidido pelo orquestrador em 2026-12-11 (delegação do dono): sim, corrigido nesta passada.**
+- Q10: remover bidi (U+202A a U+202E, U+2066 a U+2069) e tags (U+E0000 a U+E007F) do texto renderizado, não só do título?
+  Sim ou não. Recomendo sim, só bidi. **Decidido pelo orquestrador em 2026-12-11 (delegação do dono): sim, só bidi, corrigido nesta passada.**
+- Q11: imprimir o href dos links Markdown quando o terminal tem OSC 8? Sim ou não. Recomendo não (ruído visual). **Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não.**
+- Q12: publicar `@nycode/tui` 2.1.0, ou regenerar o install-lock do coding-agent sem esse tarball? A) publicar;
+  B) regenerar. Fica com o orquestrador, que cuida do lockfile; recomendo A. **Decidido pelo orquestrador em 2026-12-11 (delegação do dono): não.**
+
+### Correções da primeira passada (teste primeiro)
+
+Oito correções, todas com o vermelho observado pelo motivo certo e o verde depois; nenhuma muda o que o modelo vê, o
+desenho do terminal, valores padrão, versões, lockfile ou dependências.
+
+| Correção | Vermelho | Verde |
+|:-|:-|:-|
+| `\!` como argumento LaTeX | `AssertionError: \frac\!{a}{b} -> "(\u0000)/ab"` | `latex-hardening`, `latex` e `markdown-latex`: 148 de 148 |
+| `push(...)` em `word-wrap.ts` e `v-stack.ts` | `RangeError: Maximum call stack size exceeded` nos dois testes novos | `layout.test.ts` e `test/ansi-text/*.test.ts`: 82 de 82 |
+| query de busca grande demais | `finds no matches...` e `keeps rendering...` falham (15 testes, 2 falhas) | 15 de 15 |
+| `SettingsList` com controle no `label` | `AssertionError ... "> ev\u001b]2;PWNED\u0007il  on..."` | 8 de 8 |
+| `afterEach` da flag Kitty | `the next test starts with the flag off` falha sem o hook | 73 de 73 |
+| `exports`, `LICENSE` | `package-manifest.test.ts`: 3 de 3 falharam | 3 de 3 |
+
+### Correções da segunda passada (2026-12-11, teste primeiro)
+
+Quatro correções (L2b-02 e as decisões (c) sim Q2, Q9, Q10); a Q5 foi feita no lane do coding-agent. Nenhuma muda o texto que o
+modelo vê, versões, lockfile ou dependências. Q2, Q9 e Q10 mudam o que se desenha ou o que se configura, como as decisões dizem.
+
+| Correção | Vermelho | Verde |
+|:-|:-|:-|
+| L2b-02, janela de 64 runs de delimitador (`markdown-parser.ts`) | `emphasis-scaling.test.ts`: 3 de 4 falham no HEAD (`20k characters took 988 ms`; `4x input took 19234 ms against 1006 ms`; a janela de 64 runs) | 4 de 4; `test/markdown`: 296 de 296; corpus de 1310 arquivos `.md` idêntico byte a byte (sha1 dos tokens) |
+| Q2, `VStack.render` com `ScrollView` crescente | `layout.test.ts`: "gives a growing scroll view its content height" devolve só `dock` | `test/layout`: 24 de 24; tmux conferido (abaixo) |
+| Q9, `tui.app.debug` | `tui-debug-key.test.ts`: 3 de 4 falham (`Cannot read properties of undefined (reading 'defaultKeys')` e o chord antigo ainda dispara depois de religado ou desligado); coding-agent: `catalog.test.ts` falha sem o rótulo | 4 de 4; `test/keyboard` e `test/tui`: 82 e 159 de 159; coding-agent: `catalog`, `generate-schemas`, `keybindings`, `keybindings-editor`, `key-help-panel`, `interactive-tui` verdes |
+| Q10, bidi no texto desenhado | `bidi-controls.test.ts`: 3 de 4 falham (`202a` não removido; `the text is drawn`) | 4 de 4; `test/ansi-text`: 79 de 79 |
+
+Q2 no tmux (80x24, `nycode-test.sh --tui-mode fullscreen`, sem modelo, `HOME` e agent-dir descartáveis em `/tmp`, três comandos `!seq 1 60`, Ctrl+G com `EDITOR`
+que dorme 6 s; captura do painel com o histórico, linhas vazias omitidas): no HEAD o repaint do `ui.stop()` deixou
+`▄▄▄`, o dock (`╭ ❯ Pergunte... ╮`, `Status`, `━━━`, `? · cwd │ <1m · $0.00`, `↓ 0 ↑ 0`, `╌╌╌`, `⏵ ask`) e
+`Launching external editor: /tmp/l2b/editor.sh` (12 linhas). Com a correção a captura tem 92 linhas: o banner, `$ seq 1 60`, `42` a `60`,
+`... 41 more lines (alt+o to expand)`, o dock e o aviso do editor. No modo regular (inline, antes do `--tui-mode fullscreen`) o repaint já mostrava a transcrição: o defeito é só do alt-screen.
+
+Q9: o gerador de schema (`npm run generate:schemas`) só alterou `keybindings.schema.json`; a tabela de `docs/keybindings.md` e o rótulo do
+catálogo do palette são escritos à mão (não há gerador para eles).
+
+Q10: o filtro fica em `normalizeTerminalOutput`, por onde toda linha não-imagem passa antes de ser desenhada (tela principal e alt-screen); o título já tinha o seu filtro (`sanitizeTitle`, mais largo) e não mudou. Limite: um bidi dentro de um alvo OSC 8 também sai; URLs legítimas não os têm (vêm percent-encoded).
+
+Checks: `biome format` e `biome lint` limpos nos 12 arquivos `.ts`; `structure_changed.py` sem problemas; `tsc` do `packages/tui`
+(`tsconfig.build.json`, e um tsconfig temporário com `src` e `test`) sem erros. Não rodados: `npm run check` do repositório,
+`./test.sh`, `verify-all.sh` e o bench (do orquestrador).
+
+## Cobertura 2026-12-12
+
+Lane de cobertura sobre o HEAD `6a824a151` (PR #595): leitura integral dos arquivos que o Fechamento deixou como (e)
+em L3 e L4, com sondas (scripts em `/tmp`, descartados) nos pontos de dúvida. Correções feitas test-first na mesma
+branch; o orquestrador roda o gate uma vez no fim. Classes como no Fechamento: (b) defeito com alvo estável, (c)
+decisão, (d) nota sem alvo estável.
+
+### Arquivos lidos por inteiro, por lane
+
+- L3: `layout/layout.ts`, `tui/container.ts`, `tui/component.ts`, `tui/tui.ts`, `tui/overlay/overlay-types.ts`,
+  `alt-screen/public-hooks.ts`, `alt-screen/wheel-scroll.ts` (sem achado); `tui/mouse-events.ts` (F9);
+  `tui/overlay/overlay-layout.ts` (F1); `tui/overlay/overlay-host.ts` e `overlay-compositing.ts` (F1; a borda direita
+  está correta); `alt-screen/scroll-to-end-indicator.ts` e `alt-screen-flash.ts` (sem achado); `line-editing/input.ts`
+  e `paste-sanitize.ts` (F7, F8); `tui-renderer.ts` do coding-agent (sem achado).
+- L4: `selection-lists/settings-list.ts` (F4, F5, F6); `components/loader.ts` (F3); `index.ts` e
+  `editor/editor-component.ts` (F10); coding-agent: `antigravity-acp/runtime/bindings.ts`, `index.ts:120-160` e
+  `mcp/ui.ts:125-160` (F2; o diálogo do MCP está correto).
+- Testes lidos por inteiro: `box`, `text`, `loader`, `editor-history-keybindings`, `editor-insert-space-keybinding`.
+
+### Achados e resultado
+
+- F1 (b), corrigido: `resolveOverlayLayout` não arredondava entradas numéricas; `{ row: 1.5 }` ou `{ anchor: "center",
+  offsetY: 0.5 }` lançava `TypeError ... reading 'startsWith'` no `overlay-host.ts`, e `{ col: 2.5 }` ou `{ width:
+  20.5 }` desenhava uma célula a menos. Coordenadas de terminal são inteiras (ECMA-48 CUP); `Math.floor` em todas
+  (como os tamanhos em porcentagem), margens incluídas. Testes: `overlay-options.test.ts` "fractional options" (2 de 4
+  vermelhos no HEAD) e a propriedade de `overlay-layout.property.test.ts`, agora com frações (contraexemplo `offsetY:
+  -5.55e-17`).
+- F2 (b), corrigido, no coding-agent: o título e os rótulos do diálogo de permissão do Antigravity vinham do agente
+  sem filtro e podiam redesenhar o prompt de aprovação. `permissionView` usa `sanitizeDisplayLines` no título e
+  `sanitizeDisplayLine` em cada rótulo, como o diálogo do MCP. Teste: `runtime-hardening.test.ts`, "strips terminal
+  sequences from the agent-provided permission title and option names" (vermelho no HEAD); o texto comum não muda (teste
+  "leaves an ordinary permission title and option name unchanged"). Revisão de 2026-12-12: o JSON dos detalhes
+  (`locations`, `content`, `rawInput`, também do agente) não era seguro: `JSON.stringify` só escapa U+0000 a U+001F,
+  então DEL, os C1 (U+009B é o CSI de 8 bits, U+009D o OSC) e os controles bidi passavam crus ao título.
+  `permissionView` agora os escreve como `\uXXXX` depois do `JSON.stringify` (o JSON continua válido e o usuário vê que
+  havia um caractere oculto). Teste: "escapes C1, DEL and bidi characters in the agent-provided permission details"
+  (vermelho antes da correção).
+- F3 (b), corrigido: `intervalMs` infinito ou `NaN` dava `startedAt = NaN` e recursão até `RangeError`; um valor
+  finito acima de 2^31-1 armava um timer de 1 ms. `Loader.setIndicator` só aceita finito com `0 < intervalMs <=
+  2^31-1` e cai no padrão de 80 ms nos demais casos (o mesmo que já fazia com 0 e negativos). Testes:
+  `loader.test.ts`, "falls back to the default interval for intervalMs ..." (3 de 6 vermelhos) e "accepts the largest
+  interval Node can schedule". Revisão de 2026-12-12: um valor positivo abaixo de 1 ms (`5e-324`) passava e dava frame
+  `NaN`; agora sobe para 1 ms, o menor timer do Node (teste "clamps intervalMs ... to 1 ms").
+- F4 (b), corrigido: `SettingsList` passa `currentValue` e `description` por `replaceControlCharacters` (a descrição
+  por linha, para manter as quebras), como já fazia com o rótulo. Teste: `settings-list.test.ts`, "shows control
+  characters of a current value and a description as spaces".
+- F5 (b), corrigido: o `data === " "` e o texto "space" da dica viraram `tui.select.toggle` (padrão `space`) em
+  `TUI_KEYBINDINGS`, com schema, `docs/keybindings.md` e rótulo do palette (o mesmo caminho do `tui.app.debug`).
+  Testes: `settings-list.test.ts`, "toggle key". Efeito colateral aceito: `ESC[32u` (espaço relatado pelo protocolo
+  Kitty) passa a alternar, como qualquer tecla ligada a `space`; antes nunca alternava.
+- F6 (d), corrigido por ser barato: `Math.max(...items.map(...))` virou laço. Teste: `settings-list.test.ts`, "renders
+  a list of 200000 items" (`RangeError` no HEAD).
+- F7 (c), decidido "não" pelo orquestrador, por delegação do dono: `Input` não tem teto de valor (após uma colagem de
+  4 MiB, Left leva 1,6 s e Backspace 1,2 s). Não há alvo estável (qualquer teto é um número escolhido), mudaria o que
+  o usuário vê (texto cortado ou colagem recusada) e o teto de 4 MiB do `StdinBuffer` já limita a entrada.
+- F8 (b), corrigido (testes): "a single frame never schedules a timer" agora espia `setTimeout` e falha sem o guarda
+  `frames.length <= 1` (vermelho conferido numa cópia sem o guarda; antes passava 5 de 5). Novos testes: PageUp e
+  PageDown no corpo do editor, Ctrl+Left e Ctrl+Right através de quebra de linha (`editor-sticky-column.test.ts`),
+  grampos de `setPaddingX` e `setAutocompleteMaxVisible` (`editor-history-and-accessors.test.ts`).
+- F9 (d), corrigido na doc: um resultado de mouse só com `render` é ignorado (`dispatchMouseEvent` exige `handled`,
+  `capture` ou `focus`; todo chamador no repositório os põe junto de `render`). Documentado em `mouse-events.ts` e
+  coberto por `test/alt-screen/mouse-events.test.ts`.
+- F10 (d), corrigido: comentário velho "Input buffering for batch splitting" em `src/index.ts`, sem export abaixo
+  dele.
+
+### Ainda não avaliado
+
+- Terminais reais (a evidência é a de `VirtualTerminal` e de sondas); a borda direita de CJK em overlay segue sem
+  teste visual.
+- Corpos dos testes de `editor/**`, `line-editing/**` e `components/**` além dos cinco lidos por inteiro: lidos pelos
+  títulos, pela cobertura e por sondas. `Text` tem um teste, `Spacer` e `MouseRegion` nenhum.
+- Gate completo, cobertura do diff e bench: do orquestrador, no fim.
+
+## Fechamento 2026-12-12 (soteiros 2)
+
+| Item (linha do registro) | O que mudou | Teste (vermelho, depois verde) | Fonte do alvo |
+|---|---|---|---|
+| L1-03 e L2a-05, clique em link `file:` (l.95) | Decisão do dono (delegada): recusar. O clique só passa `http:`, `https:` e `mailto:` ao opener do SO; `file:` e qualquer outro esquema não abrem, sem prompt. A emissão de links `file://` e o Ctrl+clique do terminal não mudam. `text-selection.ts` | `test/alt-screen/host-callbacks.test.ts` "does not pass file: or unknown schemes to the host opener...": vermelho na base (o opener recebeu `file:///tmp/x.bat` e `FILE:...`), 6 de 6 verdes depois | Checklist de segurança do Electron, item 15 ("Do not use shell.openExternal with untrusted content") |
+| Revisões de código e segurança da lista de cliques (l.95) | Documentação e testes, sem mudança de código: README do tui (l.294 e l.780) e `packages/coding-agent/docs/tui.md:62` passam a dizer que o clique abre só `http:`, `https:` e `mailto:` e que os demais esquemas (`file:` incluído) caem no caminho de clique comum. Novos casos: `HTTP://` e `MAILTO:` em maiúsculas abrem; `javascript:` e `data:` nunca chegam ao opener; URL em texto puro sem OSC 8 não abre | `test/alt-screen/host-callbacks.test.ts`, 2 casos novos: caracterizam o código já corrigido, então nascem verdes (8 de 8); nenhum defeito achado | Checklist de segurança do Electron, item 15, como na linha anterior |

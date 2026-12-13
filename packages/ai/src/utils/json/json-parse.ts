@@ -131,6 +131,30 @@ export function parseToolCallArguments(json: string | undefined): Pick<ToolCall,
 }
 
 /**
+ * partial-json assigns `obj["__proto__"] = value`, which swaps the object's prototype (an object value) or drops the
+ * member (any other value). Moves a swapped prototype back into an own `__proto__` member, as `JSON.parse` keeps it.
+ * A `__proto__` member with a non-object value is already lost when partial-json returns, so it stays dropped.
+ */
+function ownProtoMembers(value: unknown): unknown {
+	if (typeof value !== "object" || value === null) return value;
+	const container = value as Record<string, unknown>;
+	if (!Array.isArray(value)) {
+		const proto: unknown = Object.getPrototypeOf(value);
+		if (proto !== Object.prototype && proto !== null) {
+			Object.setPrototypeOf(value, Object.prototype);
+			Object.defineProperty(value, "__proto__", {
+				value: proto,
+				writable: true,
+				enumerable: true,
+				configurable: true,
+			});
+		}
+	}
+	for (const key of Object.keys(container)) container[key] = ownProtoMembers(container[key]);
+	return value;
+}
+
+/**
  * Attempts to parse potentially incomplete JSON during streaming.
  * Always returns a valid object, even if the JSON is incomplete.
  *
@@ -146,11 +170,11 @@ export function parseStreamingJson<T = Record<string, unknown>>(partialJson: str
 		return parseJsonWithRepair<T>(partialJson);
 	} catch {
 		try {
-			const result = partialParse(partialJson);
+			const result = ownProtoMembers(partialParse(partialJson));
 			return (result ?? {}) as T;
 		} catch {
 			try {
-				const result = partialParse(repairJson(partialJson));
+				const result = ownProtoMembers(partialParse(repairJson(partialJson)));
 				return (result ?? {}) as T;
 			} catch {
 				return {} as T;

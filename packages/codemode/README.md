@@ -57,7 +57,7 @@ await sandbox.close();
 
 `timeoutMs` is `Infinity` (no deadline) or a number of milliseconds up to `MAX_TIMEOUT_MS` (2147483647, the largest delay a timer honors); any other value (`NaN`, `-Infinity`, a larger number) throws when the sandbox is created or the execution starts. `timeoutMs: Infinity` disables the deadline; the script then runs until it settles or `signal` aborts it. A script that waits on a promise nothing can settle (no tool call pending, and the VM has no timers or I/O) fails right away instead of hanging.
 
-`memoryLimitBytes` caps the VM's heap, from 1 to 4294967295 bytes; any other number throws when the sandbox is created, because QuickJS would read it as no limit (`0`, `NaN`, `0.5`) or wrap it around (negative, or past 32 bits). Allocations beyond the limit end the execution with `InternalError: out of memory` and `kind: "sandbox"` (`kind: "script"` while the source is still compiling); the script's `catch` and `finally` blocks do not run.
+`memoryLimitBytes` caps the VM's heap, from 1 to 4294967295 bytes; any other number throws when the sandbox is created, because QuickJS would read it as no limit (`0`, `NaN`, `0.5`) or wrap it around (negative, or past 32 bits). Allocations beyond the limit end the execution with `InternalError: out of memory` and `kind: "sandbox"` (`kind: "script"` while the source is still compiling); the script's `catch` and `finally` blocks do not run. `CodemodeSandbox` and `InlineCodemodeSandbox` limit the heap to 256 MiB (268435456) when you set none; pass `4294967295` to ask for the most (wasm32's 4 GiB). `RemoteCodemodeSandbox` sends none unless you set one, and the remote applies its own.
 
 Aborts, timeouts, and `close()` request worker termination without waiting for the worker to exit. On Bun, a built-in such as a long `String.prototype.indexOf` may not poll QuickJS's interrupt handler, so its worker can keep computing until the built-in returns. Stopping unrefs the worker after requesting termination, because `terminate()` refs it internally. This does not guarantee computation has stopped. On Bun 1.4.0, a pending `terminate()` can still delay host process exit despite `unref()`; cancellation results and `close()` do not wait for it.
 
@@ -90,7 +90,7 @@ if (result.ok) {
 }
 ```
 
-`load` returns a copy, so mutating it does not change the store. Storing `undefined` deletes the key. A value may be at most `MAX_STORE_VALUE_CHARS` (256 Ki) characters of JSON and all values together at most `MAX_STORE_TOTAL_CHARS` (1 Mi); larger writes throw a `RangeError` inside the script.
+`load` returns a copy, so mutating it does not change the store. Storing `undefined` deletes the key. A value may be at most `MAX_STORE_VALUE_CHARS` (256 Ki) characters of JSON and all values together at most `MAX_STORE_TOTAL_CHARS` (1 Mi); larger writes throw a `RangeError` inside the script. The keys of removed entries count toward the same total, so a script cannot report an unbounded number of removals.
 
 ## Source format
 
@@ -218,7 +218,7 @@ Run both Workers locally with `wrangler dev -c agent/wrangler.jsonc -c sandbox/w
   - The default `DEFAULT_INTERRUPT_BUDGET` of 100,000 polls is about 2 seconds of a tight loop on an Apple M-series laptop and about 10 seconds on Cloudflare.
   - Keep the budget below the Worker's `cpu_ms` limit (30 seconds by default). Hitting that limit resets the object instead of failing one script.
 - **Memory.** Each VM may use up to 32 MiB by default. All VMs in one isolate share its 128 MB.
-- **Changing the limits.** The Durable Object caps every request at its own limits, whatever the client asks for. To change them, subclass it in the sandbox Worker:
+- **Changing the limits.** The Durable Object caps every request at its own limits, whatever the client asks for. `maxInterruptBudget` must be a positive safe integer and `maxMemoryLimitBytes` a number of bytes from 1 to 4294967295; any other value fails every request with `kind: "sandbox"` instead of lifting the limit. To change them, subclass it in the sandbox Worker:
 
 ```ts
 import { CodemodeSandboxDurableObject } from "@nycode/codemode/cloudflare";

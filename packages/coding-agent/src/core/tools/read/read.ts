@@ -4,7 +4,12 @@ import { TextDecoder } from "node:util";
 import type { ImageContent, ModelImageResizeOptions, TextContent } from "@nycode/ai";
 import { type Static, Type } from "typebox";
 import { detectSupportedImageMimeTypeFromFile, sniffBufferKind, sniffFileKind } from "../../../fs/mime.ts";
-import { assertSafeLocalFilePath, isFifoPath, readFileWithFifoGuard } from "../../../fs/safe-file-io.ts";
+import {
+	assertSafeLocalFilePath,
+	assertWholeFileFits,
+	isFifoPath,
+	readFileWithFifoGuard,
+} from "../../../fs/safe-file-io.ts";
 import { processImage } from "../../../image/image-process.ts";
 import type { ExtensionContext, ToolDefinition } from "../../extensions/types.ts";
 import { readStructured, structuredReadEnabled } from "../../structured-read/index.ts";
@@ -506,6 +511,7 @@ export function createReadToolDefinition(
 
 						if (detectedImageMime) {
 							// Read image as binary.
+							if (localStat) assertWholeFileFits(`File "${path}"`, localStat.size);
 							const buffer = await ops.readFile(absolutePath);
 							const processed = await processImage(buffer, detectedImageMime, {
 								autoResizeImages,
@@ -584,6 +590,7 @@ export function createReadToolDefinition(
 									useLocalGuards ? undefined : { path },
 								);
 							} else {
+								if (localStat) assertWholeFileFits(`File "${path}"`, localStat.size);
 								const buffer = await ops.readFile(absolutePath);
 								let bufferEncoding = detectedTextEncoding;
 								if (!useLocalGuards) {

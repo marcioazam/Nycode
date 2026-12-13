@@ -7,7 +7,7 @@ import { getResolvedThemeColors, getThemeExportColors } from "../../modes/intera
 import type { ToolDefinition } from "../extensions/types.ts";
 import type { SessionEntry } from "../session/session-manager.ts";
 import { SessionManager } from "../session/session-manager.ts";
-import { loadExportTemplateCss, loadExportTemplateJs } from "./template-assets.ts";
+import { buildExportCsp, loadExportTemplateCss, loadExportTemplateJs, newExportNonce } from "./template-assets.ts";
 import type { ToolHtmlRenderer } from "./tool-renderer.ts";
 
 export type { ToolHtmlRenderer };
@@ -157,7 +157,11 @@ function generateHtml(sessionData: SessionData, themeName?: string): string {
 		.replace("{{CONTAINER_BG}}", () => containerBg)
 		.replace("{{INFO_BG}}", () => infoBg);
 
+	// The policy and nonce go in first, while the template holds no session text that could carry the placeholders.
+	const nonce = newExportNonce();
 	return template
+		.replace("{{CSP}}", () => buildExportCsp(nonce))
+		.replaceAll("{{NONCE}}", () => nonce)
 		.replace("{{CSS}}", () => css)
 		.replace("{{JS}}", () => templateJs)
 		.replace("{{SESSION_DATA}}", () => sessionDataBase64)

@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { CONFIG_DIR_NAME } from "../../../config.ts";
-import { isPathWithin, resolvePath } from "../../../fs/paths.ts";
+import { createPathWithin, isPathWithin, resolvePath } from "../../../fs/paths.ts";
 import type { Extension } from "../../extensions/types.ts";
 import type { PathMetadata, ResolvedResource } from "../package-manager/types.ts";
 import {
@@ -121,43 +121,68 @@ export function getDefaultSourceInfoForPath(cwd: string, agentDir: string, fileP
 	};
 }
 
+/**
+ * `findSourceInfoForPath` for many resources against the same maps: each source path's comparison key is computed once
+ * here instead of once per resource (a pass over hundreds of skills is otherwise skills x sources key computations).
+ */
+export function createSourceInfoFinder(
+	state: Pick<ResourceLoaderState, "cwd" | "agentDir">,
+	extraSourceInfos?: Map<string, SourceInfo>,
+	metadataByPath?: Map<string, PathMetadata>,
+): (resourcePath: string) => SourceInfo | undefined {
+	const extraMatchers = extraSourceInfos
+		? [...extraSourceInfos.entries()].map(([sourcePath, sourceInfo]) => ({
+				within: createPathWithin(sourcePath),
+				sourceInfo,
+			}))
+		: [];
+	const metadataMatchers = metadataByPath
+		? [...metadataByPath.entries()].map(([sourcePath, metadata]) => ({
+				within: createPathWithin(sourcePath),
+				metadata,
+			}))
+		: [];
+
+	return (resourcePath) => {
+		if (!resourcePath) {
+			return undefined;
+		}
+
+		if (isSyntheticPath(resourcePath)) {
+			return getDefaultSourceInfoForPath(state.cwd, state.agentDir, resourcePath);
+		}
+
+		const normalizedResourcePath = resolve(resourcePath);
+		for (const { within, sourceInfo } of extraMatchers) {
+			if (within(normalizedResourcePath)) {
+				return { ...sourceInfo, path: resourcePath };
+			}
+		}
+
+		if (metadataByPath) {
+			const exact = metadataByPath.get(normalizedResourcePath) ?? metadataByPath.get(resourcePath);
+			if (exact) {
+				return createSourceInfo(resourcePath, exact);
+			}
+
+			for (const { within, metadata } of metadataMatchers) {
+				if (within(normalizedResourcePath)) {
+					return createSourceInfo(resourcePath, metadata);
+				}
+			}
+		}
+
+		return undefined;
+	};
+}
+
 export function findSourceInfoForPath(
 	state: Pick<ResourceLoaderState, "cwd" | "agentDir">,
 	resourcePath: string,
 	extraSourceInfos?: Map<string, SourceInfo>,
 	metadataByPath?: Map<string, PathMetadata>,
 ): SourceInfo | undefined {
-	if (!resourcePath) {
-		return undefined;
-	}
-
-	if (isSyntheticPath(resourcePath)) {
-		return getDefaultSourceInfoForPath(state.cwd, state.agentDir, resourcePath);
-	}
-
-	const normalizedResourcePath = resolve(resourcePath);
-	if (extraSourceInfos) {
-		for (const [sourcePath, sourceInfo] of extraSourceInfos.entries()) {
-			if (isPathWithin(sourcePath, normalizedResourcePath)) {
-				return { ...sourceInfo, path: resourcePath };
-			}
-		}
-	}
-
-	if (metadataByPath) {
-		const exact = metadataByPath.get(normalizedResourcePath) ?? metadataByPath.get(resourcePath);
-		if (exact) {
-			return createSourceInfo(resourcePath, exact);
-		}
-
-		for (const [sourcePath, metadata] of metadataByPath.entries()) {
-			if (isPathWithin(sourcePath, normalizedResourcePath)) {
-				return createSourceInfo(resourcePath, metadata);
-			}
-		}
-	}
-
-	return undefined;
+	return createSourceInfoFinder(state, extraSourceInfos, metadataByPath)(resourcePath);
 }
 
 export function applyExtensionSourceInfo(

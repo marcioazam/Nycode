@@ -33,7 +33,7 @@
  */
 
 import type { CodemodeWasmModule } from "../wasm.ts";
-import { CodemodeSandboxBase, errorMessage, type VmLauncher } from "./execution.ts";
+import { CodemodeSandboxBase, DEFAULT_MEMORY_LIMIT_BYTES, errorMessage, type VmLauncher } from "./execution.ts";
 import { startVm } from "./quickjs/vm.ts";
 import type { CodemodeSandboxBaseOptions } from "./sandbox-api.ts";
 
@@ -139,6 +139,9 @@ export function inlineLauncher(
  */
 export class InlineCodemodeSandbox extends CodemodeSandboxBase {
 	constructor(options: InlineCodemodeSandboxOptions) {
-		super(options, inlineLauncher(options.wasm, checkInterruptBudget(options.interruptBudget)));
+		super(
+			{ ...options, memoryLimitBytes: options.memoryLimitBytes ?? DEFAULT_MEMORY_LIMIT_BYTES },
+			inlineLauncher(options.wasm, checkInterruptBudget(options.interruptBudget)),
+		);
 	}
 }

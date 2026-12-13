@@ -33,7 +33,16 @@ export default mergeConfig(
 			testTimeout: 30000,
 			// Tests run offline by default; opt in with allowNetwork() from test/vitest-environment/allow-network.ts.
 			// NYCODE_SUBAGENT_SCRATCH=0: a test that loads the subagent extension as a child must not move the worker's TMPDIR.
-			env: { NYCODE_OFFLINE: "1", NYCODE_TUI_STRICT: "1", HOME: testHome, NYCODE_SUBAGENT_SCRATCH: "0" },
+			// USERPROFILE and the XDG base directories follow HOME as `test.sh` does, so a direct `npx vitest` never reads the real ones.
+			env: {
+				NYCODE_OFFLINE: "1",
+				NYCODE_TUI_STRICT: "1",
+				HOME: testHome,
+				USERPROFILE: testHome,
+				XDG_CONFIG_HOME: join(testHome, ".config"),
+				XDG_CACHE_HOME: join(testHome, ".cache"),
+				NYCODE_SUBAGENT_SCRATCH: "0",
+			},
 			unstubEnvs: true,
 			reporters: process.env.GITHUB_ACTIONS ? ["dot", "github-actions"] : ["dot"],
 			silent: "passed-only",

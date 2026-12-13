@@ -3,6 +3,8 @@ import type { Context, Model, ToolResultMessage } from "@nycode/ai";
 import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
 
+// The runtime loads the MCP bridge on first use; loading it here keeps that transform out of the 3 s test timeout.
+import "../../../src/extensions/antigravity-acp/mcp/bridge.ts";
 import { AntigravityAcpConnection } from "../../../src/extensions/antigravity-acp/acp/protocol/connection.ts";
 import { AntigravityRuntime, PERMISSION_RESULT_KIND } from "../../../src/extensions/antigravity-acp/runtime/runtime.ts";
 

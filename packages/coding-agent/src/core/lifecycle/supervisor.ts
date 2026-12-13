@@ -315,3 +315,29 @@ export async function superviseIfInteractive(args: string[], deps: SupervisorDep
 		current = relaunchArgs(current, read.plan);
 	}
 }
+
+/** Loads the module that runs the CLI. */
+export type CliLoader = () => Promise<{ runCli: (args: string[]) => void }>;
+
+/** Marks the supervised child as the lifecycle root, so the watchdog of its parent link applies to it alone. */
+export function markLifecycleRoot(env: NodeJS.ProcessEnv): void {
+	if (env.NYCODE_RESTART_WRAPPER_PID === String(process.ppid)) env.NYCODE_LIFECYCLE_ROOT_PID = String(process.pid);
+}
+
+/**
+ * Supervises an interactive run, otherwise runs the CLI of `loadCli` in this process. Not async: no top-level await.
+ * It takes the loader instead of importing the CLI, so the Bun launcher (src/bun/cli.ts) does not bundle the CLI.
+ */
+export function launchWith(args: string[], loadCli: CliLoader): void {
+	superviseIfInteractive(args)
+		.then(() => {
+			markLifecycleRoot(process.env);
+			// Lazy on purpose: a supervisor must not pay for the whole CLI (about 135 MB resident) it never runs.
+			return loadCli();
+		})
+		.then(({ runCli }) => runCli(args))
+		.catch((error: unknown) => {
+			console.error(error);
+			process.exit(1);
+		});
+}

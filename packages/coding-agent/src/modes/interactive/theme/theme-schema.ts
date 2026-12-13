@@ -89,7 +89,13 @@ export const ThemeJsonSchema = Type.Object(
 	},
 );
 
-const compiledThemeSchema = Compile(ThemeJsonSchema);
+let themeSchemaValidator: ReturnType<typeof Compile<typeof ThemeJsonSchema>> | undefined;
+
+/** Compiled on first use: only the interactive mode and theme files need it, so startup does not pay for it. */
+export function getThemeSchemaValidator(): ReturnType<typeof Compile<typeof ThemeJsonSchema>> {
+	themeSchemaValidator ??= Compile(ThemeJsonSchema);
+	return themeSchemaValidator;
+}
 
 export type ValidatedThemeJson = Static<typeof ThemeJsonSchema>;
 
@@ -107,6 +113,7 @@ export function validateThemeJson(label: string, json: unknown): ValidatedThemeJ
 		);
 	}
 
+	const compiledThemeSchema = getThemeSchemaValidator();
 	if (!compiledThemeSchema.Check(json)) {
 		const errors = Array.from(compiledThemeSchema.Errors(json));
 		const missingColors = new Set<string>();

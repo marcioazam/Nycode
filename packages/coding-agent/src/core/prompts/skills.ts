@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { basename, dirname, join, relative, resolve } from "node:path";
 import ignore from "ignore";
 import { CONFIG_DIR_NAME } from "../../config.ts";
-import { isPathWithin, resolvePath } from "../../fs/paths.ts";
+import { createPathWithin, resolvePath } from "../../fs/paths.ts";
 import { parseFrontmatter } from "../../text/frontmatter.ts";
 import { addIgnoreRules, type IgnoreMatcher, toPosixPath } from "../resources/discovery/ignore-rules.ts";
 import type { ResourceDiagnostic } from "../resources/resource-diagnostics.ts";
@@ -607,10 +607,12 @@ export function loadSkills(options: LoadSkillsOptions): LoadSkillsResult {
 	const userSkillsDir = join(resolvedAgentDir, "skills");
 	const projectSkillsDir = resolve(resolvedCwd, CONFIG_DIR_NAME, "skills");
 
+	const withinUserSkills = createPathWithin(userSkillsDir);
+	const withinProjectSkills = createPathWithin(projectSkillsDir);
 	const getSource = (resolvedPath: string): "user" | "project" | "path" => {
 		if (!includeDefaults) {
-			if (isPathWithin(userSkillsDir, resolvedPath)) return "user";
-			if (isPathWithin(projectSkillsDir, resolvedPath)) return "project";
+			if (withinUserSkills(resolvedPath)) return "user";
+			if (withinProjectSkills(resolvedPath)) return "project";
 		}
 		return "path";
 	};

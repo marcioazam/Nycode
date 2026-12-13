@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { delimiter, dirname, join, resolve } from "node:path";
 import lockfile from "proper-lockfile";
 import { APP_NAME, getPackageDir, VERSION } from "../config.ts";
+import { isLoopbackHost } from "../core/http/http-proxy-policy.ts";
 import { renameWithRetrySync } from "../core/resources/package-manager/command-runner.ts";
 import { canonicalizePath, getCwdRelativePath } from "../fs/paths.ts";
 import { getNycodeUserAgent } from "../management-http/nycode-user-agent.ts";
@@ -54,8 +55,21 @@ export function getActiveManagedInstallRoot(): string | undefined {
 	return managedRoot;
 }
 
-async function fetchInstallerArtifact(url: string, label: string): Promise<string> {
-	const response = await fetch(url, { headers: { "User-Agent": getNycodeUserAgent(VERSION) } });
+/** A stalled installer server must not hold the update lock forever. */
+const INSTALLER_FETCH_TIMEOUT_MS = 60_000;
+
+/** The artifacts decide what `npm ci` installs: fetch them over TLS (OWASP TLS Cheat Sheet); http only on loopback. */
+export async function fetchInstallerArtifact(url: string, label: string): Promise<string> {
+	const parsed = URL.canParse(url) ? new URL(url) : undefined;
+	if (parsed?.protocol !== "https:" && !(parsed?.protocol === "http:" && isLoopbackHost(parsed.hostname))) {
+		throw new Error(
+			`Refusing to download managed installer ${label}: NYCODE_INSTALLER_API_BASE must be an https URL (http only on loopback).`,
+		);
+	}
+	const response = await fetch(url, {
+		headers: { "User-Agent": getNycodeUserAgent(VERSION) },
+		signal: AbortSignal.timeout(INSTALLER_FETCH_TIMEOUT_MS),
+	});
 	if (!response.ok) {
 		throw new Error(`Could not download managed installer ${label} from ${url}: HTTP ${response.status}`);
 	}

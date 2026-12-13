@@ -171,4 +171,29 @@ describe("workflows hardening", () => {
 			{ agent: "general-purpose", task: "plain" },
 		]);
 	});
+
+	// L5-04b: the executor reported costUsd 0, so maxBudgetUsd never counted the subagent runs.
+	it("default executor reports the cost the subagent run spent", async () => {
+		const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, contextTokens: 0, turns: 1 };
+		const execute = createDefaultExecutor(async () => ({
+			result: {
+				content: [{ type: "text", text: "done" }],
+				details: { results: [{ usage: { ...usage, cost: 0.25 } }, { usage: { ...usage, cost: 0.5 } }] } as never,
+			},
+			isError: false,
+		}));
+		const hooks = { signal: new AbortController().signal, onFirstStreamEvent: () => {}, attempt: 1, phasePath: "" };
+
+		expect((await execute({ prompt: "p" }, hooks)).costUsd).toBeCloseTo(0.75);
+	});
+
+	it("default executor reports no cost when the subagent result carries no details", async () => {
+		const execute = createDefaultExecutor(async () => ({
+			result: { content: [{ type: "text", text: "done" }] },
+			isError: false,
+		}));
+		const hooks = { signal: new AbortController().signal, onFirstStreamEvent: () => {}, attempt: 1, phasePath: "" };
+
+		expect((await execute({ prompt: "p" }, hooks)).costUsd).toBe(0);
+	});
 });

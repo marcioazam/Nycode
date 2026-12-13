@@ -13,7 +13,7 @@ Nycode is a minimal, extensible agent harness that you can make your own.
 
 Adapt Nycode to your workflows, not the other way around. Customize Nycode with [extensions](docs/extensions.md), [skills](docs/skills.md), [prompt templates](docs/prompt-templates.md), and [themes](docs/themes.md). Bundle them as [Nycode packages](docs/packages.md) and share via npm or git.
 
-Nycode ships with powerful defaults but skips features like sub-agents and plan mode. Ask Nycode to build what you want, or install a package that does it your way.
+Nycode ships with powerful defaults. The built-in `subagent` tool runs named agents in their own `nycode` process with an isolated context ([subagent extension](https://github.com/marcioazam/Nycode/blob/main/packages/coding-agent/src/extensions/subagent/README.md)), and `/plan` turns on a read-only plan mode where the agent proposes a plan and you approve it before it runs ([plan-mode extension](https://github.com/marcioazam/Nycode/blob/main/packages/coding-agent/src/extensions/plan-mode/README.md)). Ask Nycode to build anything else you want, or install a package that does it your way.
 
 Use Nycode [interactively](docs/usage.md), automate it in [print or JSON mode](docs/cli.md), control it over [RPC](docs/rpc.md), or build apps with the [Nycode TypeScript SDK](docs/sdk.md). See [OpenClaw](https://github.com/OpenClaw/OpenClaw) for a real-world integration.
 

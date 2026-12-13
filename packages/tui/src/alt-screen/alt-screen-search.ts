@@ -129,6 +129,14 @@ function findSearchCorpusMatches(corpus: SearchCorpus, normalizedQuery: string):
 	if (!normalizedQuery) return [];
 	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- the query is escaped to a literal by escapeRegExp, so no backtracking construct reaches the engine
 	const expression = new RegExp(escapeRegExp(normalizedQuery), "giu");
+	// V8 compiles on first use and throws a SyntaxError ("Regular expression too large") above about 50k characters; a
+	// pasted query that long is shown as no match instead of crashing the render. shortcut: such a query never matches.
+	try {
+		expression.test("");
+	} catch (error) {
+		if (error instanceof SyntaxError) return [];
+		throw error;
+	}
 	const matches: AltScreenSearchMatch[] = [];
 	let spanIndex = 0;
 

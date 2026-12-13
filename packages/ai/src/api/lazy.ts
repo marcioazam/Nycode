@@ -2,6 +2,7 @@ import type { AssistantMessage, AssistantMessageEvent } from "../types/messages.
 import type { Api, Model } from "../types/model-types.ts";
 import type { ProviderStreams } from "../types/request-options.ts";
 import { AssistantMessageEventStream } from "../utils/stream/event-stream.ts";
+import { safeString } from "../utils/text/text.ts";
 
 function createSetupErrorMessage(
 	model: Model<Api>,
@@ -24,7 +25,7 @@ function createSetupErrorMessage(
 			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 		},
 		stopReason,
-		errorMessage: error instanceof Error ? error.message : String(error),
+		errorMessage: error instanceof Error ? error.message : safeString(error),
 		timestamp,
 	};
 }

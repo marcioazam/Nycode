@@ -80,6 +80,8 @@ describe("Loader", () => {
 	it("a single frame never schedules a timer", () => {
 		let count = 0;
 		const ui = { requestRender: () => count++ } as unknown as TUI;
+		// With one frame the clock never changes what is drawn, so only the guard keeps a timer from being armed.
+		const setTimeoutSpy = mock.method(globalThis, "setTimeout");
 		const loader = new Loader(
 			ui,
 			(s) => s,
@@ -87,10 +89,70 @@ describe("Loader", () => {
 			"msg",
 			{ frames: ["●"] },
 		);
+		assert.strictEqual(setTimeoutSpy.mock.callCount(), 0);
 		count = 0;
 		advance(500);
 		assert.strictEqual(count, 0);
 		assert.strictEqual(frameOf(loader), "●");
+		setTimeoutSpy.mock.restore();
+	});
+
+	// Extensions pass intervalMs unchecked: a value Node cannot schedule must fall back to the 80 ms default.
+	for (const intervalMs of [Number.POSITIVE_INFINITY, Number.NaN, 0, -5, 2 ** 31, 2 ** 31 + 1_000]) {
+		it(`falls back to the default interval for intervalMs ${intervalMs}`, () => {
+			const ui = { requestRender: () => {} } as unknown as TUI;
+			const loader = new Loader(
+				ui,
+				(s) => s,
+				(s) => s,
+				"msg",
+				{ frames: ["a", "b"], intervalMs },
+			);
+			assert.strictEqual(frameOf(loader), "a");
+			advance(80);
+			assert.strictEqual(frameOf(loader), "b");
+			loader.stop();
+		});
+	}
+
+	// Node's setTimeout rounds below 1 ms up to 1 ms; a denormal like 5e-324 would divide to NaN frames.
+	for (const intervalMs of [5e-324, 0.5]) {
+		it(`clamps intervalMs ${intervalMs} to 1 ms`, () => {
+			const ui = { requestRender: () => {} } as unknown as TUI;
+			const loader = new Loader(
+				ui,
+				(s) => s,
+				(s) => s,
+				"msg",
+				{ frames: ["a", "b"], intervalMs },
+			);
+			assert.strictEqual(frameOf(loader), "a");
+			advance(1);
+			assert.strictEqual(frameOf(loader), "b");
+			advance(1);
+			assert.strictEqual(frameOf(loader), "a");
+			loader.stop();
+		});
+	}
+
+	it("accepts the largest interval Node can schedule and a short valid one", () => {
+		const ui = { requestRender: () => {} } as unknown as TUI;
+		const make = (intervalMs: number) =>
+			new Loader(
+				ui,
+				(s) => s,
+				(s) => s,
+				"msg",
+				{ frames: ["a", "b"], intervalMs },
+			);
+		const slow = make(2 ** 31 - 1);
+		advance(500);
+		assert.strictEqual(frameOf(slow), "a");
+		slow.stop();
+		const fast = make(40);
+		advance(40);
+		assert.strictEqual(frameOf(fast), "b");
+		fast.stop();
 	});
 });
 

@@ -54,7 +54,19 @@ export interface EgressProxyOptions {
 	upstreamCaPem?: string | string[] | undefined;
 	/** Optional DNS resolver override for deterministic tests. */
 	dnsLookup?: ((host: string) => Promise<LookupAddress[]>) | undefined;
+	/** Upstream connect deadline in ms (TCP, plus the TLS handshake for HTTPS). Defaults to `UPSTREAM_CONNECT_TIMEOUT_MS`. */
+	connectTimeoutMs?: number | undefined;
+	/** Upstream idle deadline in ms: no byte in either direction. Defaults to `UPSTREAM_IDLE_TIMEOUT_MS`. */
+	idleTimeoutMs?: number | undefined;
 }
+
+/** Squid `connect_timeout` default (1 minute), https://www.squid-cache.org/Doc/config/connect_timeout/. */
+export const UPSTREAM_CONNECT_TIMEOUT_MS = 60_000;
+/**
+ * Squid `read_timeout` default (15 minutes): "After each successful read(), the timeout will be extended by this
+ * amount", https://www.squid-cache.org/Doc/config/read_timeout/. Long SSE and WebSocket streams stay open while bytes move.
+ */
+export const UPSTREAM_IDLE_TIMEOUT_MS = 15 * 60_000;
 
 /** Bodies are buffered (SigV4 signs the whole body); over this the request is refused, never forwarded cut. */
 export const MAX_BUFFERED_BODY = MAX_SIGV4_BODY_BYTES + 1024;
@@ -176,6 +188,8 @@ interface MitmTunnelContext {
 
 export class EgressProxy {
 	private readonly options: EgressProxyOptions;
+	private readonly connectTimeoutMs: number;
+	private readonly idleTimeoutMs: number;
 	private readonly httpServer: http.Server;
 	private readonly mitmHttpServer: http.Server;
 	private readonly socksServer: net.Server;
@@ -185,6 +199,8 @@ export class EgressProxy {
 
 	constructor(options: EgressProxyOptions) {
 		this.options = options;
+		this.connectTimeoutMs = options.connectTimeoutMs ?? UPSTREAM_CONNECT_TIMEOUT_MS;
+		this.idleTimeoutMs = options.idleTimeoutMs ?? UPSTREAM_IDLE_TIMEOUT_MS;
 		// The handlers run for sandboxed clients: a rejection (a client aborting its upload rejects the body read) must
 		// end that one exchange, not reach the process as an unhandled rejection.
 		this.httpServer = http.createServer((req, res) => {
@@ -219,6 +235,19 @@ export class EgressProxy {
 			port,
 			reason,
 		});
+	}
+
+	/** Connect deadline until the upstream socket connects, then the idle deadline; either one ends it with an error. */
+	private armTunnelDeadlines(upstream: net.Socket): void {
+		let connected = false;
+		upstream.setTimeout(this.connectTimeoutMs);
+		upstream.once("connect", () => {
+			connected = true;
+			upstream.setTimeout(this.idleTimeoutMs);
+		});
+		upstream.once("timeout", () =>
+			upstream.destroy(new Error(connected ? "Upstream idle timeout" : "Upstream connect timeout")),
+		);
 	}
 
 	private async resolveAndPin(
@@ -331,6 +360,24 @@ export class EgressProxy {
 						lookup,
 					});
 
+		// Connect deadline (TCP and, for HTTPS, TLS handshake) first, then the idle deadline, which every byte renews.
+		// A reused keep-alive socket is already connected.
+		let connected = upstreamReq.reusedSocket;
+		upstreamReq.setTimeout(connected ? this.idleTimeoutMs : this.connectTimeoutMs);
+		upstreamReq.on("socket", (socket) => {
+			socket.once(protocol === "https:" ? "secureConnect" : "connect", () => {
+				connected = true;
+				upstreamReq.setTimeout(this.idleTimeoutMs);
+			});
+		});
+		upstreamReq.on("timeout", () =>
+			upstreamReq.destroy(new Error(connected ? "Upstream idle timeout" : "Upstream connect timeout")),
+		);
+		// A client that drops before the upstream answers must not leave the upstream request open (CONNECT and SOCKS do
+		// the same on close). Once the response is whole there is nothing left to cut.
+		res.once("close", () => {
+			if (!res.writableFinished) upstreamReq.destroy();
+		});
 		upstreamReq.on("response", (upstreamRes) => {
 			// Security invariant 4: return redirects raw without following.
 			res.writeHead(upstreamRes.statusCode ?? 502, upstreamRes.headers);
@@ -467,6 +514,7 @@ export class EgressProxy {
 		// Blind TCP pass-through for non-injectHosts
 		const upstream = net.connect({ host: normalizedHost, port, lookup: resolved.lookup });
 		this.trackSocket(upstream);
+		this.armTunnelDeadlines(upstream);
 		let tunnelOpen = false;
 		upstream.once("connect", () => {
 			tunnelOpen = true;
@@ -621,6 +669,7 @@ export class EgressProxy {
 
 		const upstream = net.connect({ host: normalized, port, lookup: resolved.lookup });
 		this.trackSocket(upstream);
+		this.armTunnelDeadlines(upstream);
 		let tunnelOpen = false;
 		upstream.once("connect", () => {
 			tunnelOpen = true;
