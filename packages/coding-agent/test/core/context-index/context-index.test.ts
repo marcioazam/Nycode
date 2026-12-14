@@ -255,6 +255,16 @@ describe("extension wiring", () => {
 		expect(fresh?.content[0]?.text).toContain("second output omega_marker");
 	});
 
+	it("stays off for the session when the entries cannot be read (no receipts, no tool)", () => {
+		const getEntries = vi.fn(() => {
+			throw new Error("payload evicted");
+		});
+		const { tools, result } = setup("1", [], getEntries);
+		expect(getEntries).toHaveBeenCalled();
+		expect(tools.size).toBe(0);
+		expect(result({ content: [{ type: "text", text: log(2000, "x") }] })).toBeUndefined();
+	});
+
 	it("starts at ctx-1 when the session has no receipts", () => {
 		const { result } = setup("1", [{ type: "message", message: { role: "user", content: "hi" } }]);
 		const replaced = result({ content: [{ type: "text", text: log(2000, "x") }] });

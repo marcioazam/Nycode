@@ -24,13 +24,18 @@ export function registerContextIndex(nycode: ExtensionAPI): void {
 		journal = new SessionJournal();
 		if (on) {
 			// A resumed, forked or reloaded session keeps its receipts but not the index: number above them (all branches).
-			let floor = 0;
-			for (const entry of ctx.sessionManager.getEntries()) {
-				if (entry.type !== "message" || entry.message.role !== "toolResult") continue;
-				for (const part of entry.message.content)
-					if (part.type === "text") floor = Math.max(floor, highestReceiptHandle(part.text));
+			// Fail closed: if the entries cannot be read the floor is unknown, and a restart at ctx-1 would reuse handles.
+			try {
+				let floor = 0;
+				for (const entry of ctx.sessionManager.getEntries()) {
+					if (entry.type !== "message" || entry.message.role !== "toolResult") continue;
+					for (const part of entry.message.content)
+						if (part.type === "text") floor = Math.max(floor, highestReceiptHandle(part.text));
+				}
+				index.continueAfter(floor);
+			} catch {
+				on = false;
 			}
-			index.continueAfter(floor);
 		}
 		if (!on || registered) return;
 		registered = true;
