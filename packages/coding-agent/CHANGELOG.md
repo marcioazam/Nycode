@@ -150,6 +150,7 @@
 - A click in the full-screen TUI opens only `http`, `https` and `mailto` links; a `file:` link, which the system opener could run, no longer opens
 - The output of a `!` command in interactive mode is held as a bounded tail (the last 2000 lines or 100 KB; an oversized single line is cut from its head) instead of every chunk, so a large output no longer grows memory and redraw time without limit; the truncation note stays and the full output remains in the executor's file
 - The cross-session delivery confirmation says how many characters of a message longer than 400 it does not show (`… (N more characters)`); the server delivers up to 1 MiB
+- A settings write waits up to 5 s for another process's lock instead of failing after about 200 ms, so concurrent writers on a slow disk no longer lose a write; read-only loads keep the 200 ms wait.
 
 ### Removed
 
