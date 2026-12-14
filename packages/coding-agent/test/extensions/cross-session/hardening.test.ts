@@ -254,4 +254,49 @@ describe("cross-session hardening", () => {
 			start.mockRestore();
 		}
 	});
+
+	it("sends through a send_message tool the settings enabled, and waits for the target to be idle on request", async () => {
+		const sockDir = path.join(makeDir("nycode-cs-send-"), "socks");
+		const received: { text: string; fromSessionId: string }[] = [];
+		const target = new CrossSessionServer({
+			socketDir: sockDir,
+			sessionId: "sess-target",
+			cwd: "/tmp",
+			inboundPolicy: "accept",
+			onInboundMessage: (msg) => received.push({ text: msg.text, fromSessionId: msg.fromSessionId }),
+		});
+		servers.push(target);
+		await target.start();
+
+		const runtime = createExtensionRuntime();
+		const ext = await loadExtensionFromFactory(
+			createCrossSessionExtension({
+				socketDir: sockDir,
+				sessionId: "sess-sender",
+			}),
+			os.tmpdir(),
+			createEventBus(),
+			runtime,
+			"builtin:cross-session",
+		);
+		expect(ext.tools.size).toBe(0);
+		runtime.getSettings = () => ({ crossSession: { enabled: true } });
+		const runner = new ExtensionRunner([ext], runtime, os.tmpdir(), {} as SessionManager, {} as ModelRegistry);
+		await runner.emit({ type: "session_start", reason: "startup" });
+		const send = ext.tools.get("send_message")?.definition;
+		expect(send).toBeDefined();
+		if (!send) return;
+		const call = (id: string, params: Parameters<typeof send.execute>[1]) =>
+			send.execute(id, params, undefined, undefined, runner.createToolContext(id, undefined));
+
+		const plain = await call("c1", { to: "sess-target", message: "hello there" });
+		expect(JSON.parse((plain.content[0] as { text: string }).text)).toMatchObject({ status: "accepted" });
+		expect(received).toEqual([{ text: "hello there", fromSessionId: "sess-sender" }]);
+
+		const waited = await call("c2", { to: "sess-target", message: "again", notifyWhenIdle: true, maxWaitMs: 5000 });
+		expect(JSON.parse((waited.content[0] as { text: string }).text)).toEqual({ delivery: "accepted", idle: "idle" });
+		expect(received.map((m) => m.text)).toEqual(["hello there", "again"]);
+
+		await runner.emit({ type: "session_shutdown", reason: "quit" });
+	});
 });
