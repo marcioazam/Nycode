@@ -400,6 +400,39 @@
       "ci": "13/13 pass on 639acb87d, settled 2026-12-14 01:04",
       "state": "open",
       "shipped_by": "git-delivery bg-bff598da, --no-merge"
+    },
+    {
+      "number": 592,
+      "branch": "fix/context-index-handles",
+      "head": "f6274e3b7",
+      "class": "functional (packages/coding-agent/src)",
+      "gate": "verify-all full exit 0 (649.5 s); proof .git/worktrees/nycode-auditoria-13/git-deliver/proof-f6274e3b7182e92c5db462afa68312126934c7e4.json",
+      "bench_pr": "real round after #616 merges, against base 0ea0ea895",
+      "review": "code-reviewer approved 0e87b5e98 with three nits, fixed test-first in d083c9c82; later commits only merge main",
+      "doces": "DOCE (no findings) vs origin/main 6f66a75b1",
+      "ci": "13/13 pass on f6274e3b7, settled 2026-12-14 01:18:49",
+      "state": "open",
+      "shipped_by": "git-delivery bg-0688c264, --no-merge"
+    },
+    {
+      "number": 598,
+      "branch": "test/e2e-suite",
+      "head": "01413a690",
+      "local_head": "56150d85c",
+      "class": "functional (packages/coding-agent/src)",
+      "gate": "verify-all full exit 0 (759.5 s) on 01413a690; proof .git/worktrees/nycode-e2e/git-deliver/proof-01413a6900836d9f9f05a17e47fc6292869a6ea3.json",
+      "gate_history": [
+        "1 adceb6953 FAIL: ruff format of test_verify_all.py; instruction-budget repo +6 tokens; fix 8feef107c",
+        "2 8feef107c FAIL: ts-coverage 75% (45 of 180 changed lines; floor 80%, ADR-0053); fix cdc864380",
+        "3 cdc864380 FAIL: e2e 7 tests in 4 files (contracts changed by #595); fix 01413a690",
+        "4 01413a690 PASS: verify-all full 759.5 s"
+      ],
+      "bench_pr": "real round after #616 merges, against base 0ea0ea895",
+      "review": "bg-21324ffa approved adceb6953..cdc864380; bg-d4d701d6 approved cdc864380..01413a690 (nits in local 56150d85c)",
+      "doces": "01413a690: DOCE; whole branch vs origin/main on 56150d85c: TRAVESSURA, 9 high + 3 review, justified in PR body and spec 0013",
+      "ci": "13/13 pass on 01413a690, settled 2026-12-14 02:20:32 (test (coding-agent) 10m17s)",
+      "state": "open",
+      "shipped_by": "git-delivery bg-e45deaf6, --no-merge"
     }
   ],
   "decisions": [
