@@ -25,6 +25,20 @@ describe("SettingsManager display and shell settings", () => {
 		}
 	});
 
+	describe("editorPaddingX", () => {
+		it.each([
+			[undefined, 0],
+			[2, 2],
+			[3, 3],
+			[9, 3], // the documented range is 0 to 3: a value written straight into the file is limited like the setter
+			[-4, 0],
+			[1.9, 1],
+		])("reads %s from the file as %s", (stored, expected) => {
+			const manager = SettingsManager.inMemory(stored === undefined ? {} : { editorPaddingX: stored });
+			expect(manager.getEditorPaddingX()).toBe(expected);
+		});
+	});
+
 	describe("TUI mode", () => {
 		it("defaults to fullscreen and persists regular mode", async () => {
 			const manager = SettingsManager.create(projectDir, agentDir);

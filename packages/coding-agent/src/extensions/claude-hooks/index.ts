@@ -102,6 +102,7 @@ import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
 import { exportResourcesRoot } from "../../core/resources/builtin-resources.ts";
+import { emitHookLifecycleEvent } from "../../modes/json-event.ts";
 import { INSTRUCTIONS_CHANNEL, isInstructionLoadEvent } from "../_shared/events/instruction-events.ts";
 import { isMcpToolAliases, MCP_TOOLS_CHANNEL } from "../_shared/events/mcp-alias.ts";
 import { isPlanModeState, PLAN_MODE_CHANNEL } from "../_shared/events/plan-mode-state.ts";
@@ -160,6 +161,7 @@ import {
 import {
 	claudeSpelling,
 	hookAttention,
+	hookOutcome,
 	hookSink,
 	runNotifyHooks,
 	SESSION_END_REASON,
@@ -282,6 +284,7 @@ export default function claudeHooksExtension(nycode: ExtensionAPI) {
 		ms: number,
 		onChild?: (kill: () => void) => void,
 	): Promise<HookRunResult> => {
+		const eventName = typeof merged.hook_event_name === "string" ? merged.hook_event_name : "";
 		const run = async (): Promise<HookRunResult> => {
 			if (hook.type === "http") return runHttpHook(hook, merged, ms, allowedHttpHookUrls, httpHookAllowedEnvVars);
 			if (hook.type === "prompt")
@@ -296,7 +299,6 @@ export default function claudeHooksExtension(nycode: ExtensionAPI) {
 			if (hook.type === "agent") return runAgentHook(hook, merged, ms, ctx.model?.id);
 			if (hook.type === "mcp_tool") return runMcpToolHook(hook, merged, ms);
 			if (hook.type === "internal") return runInternalHook(hook, merged, ms);
-			const eventName = typeof merged.hook_event_name === "string" ? merged.hook_event_name : "";
 			const useEnvFile = extendedHooksEnabled() && !isBackgroundHook(hook) && ENV_FILE_EVENTS.has(eventName);
 			const envFile = useEnvFile ? createTempEnvFile() : undefined;
 			try {
@@ -316,7 +318,19 @@ export default function claudeHooksExtension(nycode: ExtensionAPI) {
 				if (envFile) recordSessionEnvDelta(readAndRemoveEnvFile(envFile));
 			}
 		};
-		return withStatusMessage(ctx, hook.statusMessage, run);
+		// --include-hook-events reports the hooks a configuration declares; an internal hook is Nycode's own in-process step.
+		if (hook.type === "internal") return withStatusMessage(ctx, hook.statusMessage, run);
+		const reported = { hookEvent: eventName, ...(hook.matcher !== undefined ? { matcher: hook.matcher } : {}) };
+		emitHookLifecycleEvent({ type: "hook_started", ...reported });
+		const startedAt = Date.now();
+		let outcome = "error";
+		try {
+			const result = await withStatusMessage(ctx, hook.statusMessage, run);
+			outcome = hookOutcome(result);
+			return result;
+		} finally {
+			emitHookLifecycleEvent({ type: "hook_response", ...reported, durationMs: Date.now() - startedAt, outcome });
+		}
 	};
 	/** A runner bound to the firing context, filling the common fields into each
 	 * payload and dispatching on the entry's type. A background hook (see

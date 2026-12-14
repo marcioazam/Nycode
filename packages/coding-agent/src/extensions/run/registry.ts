@@ -429,8 +429,10 @@ export class RunRegistry {
 					if (!cur || cur.state !== "running") done();
 				}, 500);
 			}
+			// Ref'd on purpose: the run's process is detached and unref'd, so in -p nothing else holds the event loop while
+			// the agent waits here, and Node would exit with the wait pending (BUG-AH). done() clears it when the run
+			// ends, the agent aborts or the timeout fires.
 			timer = setTimeout(done, timeoutMs);
-			timer.unref?.();
 			signal?.addEventListener("abort", done, { once: true });
 		});
 	}

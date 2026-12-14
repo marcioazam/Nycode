@@ -410,6 +410,16 @@ export interface RespawnBgOptions {
 	) => Promise<{ ok: true; pid: number; version?: string } | { ok: false; error: string }>;
 }
 
+/** True once `pid` is gone, false after `timeoutMs`; polled, since another process's exit has no event here. */
+async function waitForPidExit(pid: number, timeoutMs: number): Promise<boolean> {
+	const deadline = Date.now() + timeoutMs;
+	while (isPidAlive(pid)) {
+		if (Date.now() > deadline) return false;
+		await new Promise((resolve) => setTimeout(resolve, 50));
+	}
+	return true;
+}
+
 /** Restarts one or all background sessions on the current binary while keeping sessionId, sessionFile, cwd, and worktree. */
 export async function respawnBgSession(
 	opts: RespawnBgOptions,
@@ -430,6 +440,10 @@ export async function respawnBgSession(
 	for (const meta of targets) {
 		if (meta.status === "running" && isPidAlive(meta.pid)) {
 			await stopBgSession({ agentDir, target: meta.id });
+			// The new daemon takes the session lock and the socket path the old process may still hold.
+			if (meta.pid !== process.pid && !(await waitForPidExit(meta.pid, 10_000))) {
+				return { ok: false, error: `Background session ${meta.id} did not stop (pid ${meta.pid})` };
+			}
 		}
 		if (opts.spawner) {
 			const res = await opts.spawner(meta);
@@ -445,8 +459,21 @@ export async function respawnBgSession(
 			respawned.push(updated);
 		} else {
 			const cmd = opts.command ?? process.execPath;
-			const spawnArgs = [process.argv[1] ?? "", "--bg", "--session", meta.sessionFile].filter(Boolean);
-			const spawned = spawnDetachedBgProcess({ command: cmd, args: spawnArgs, cwd: meta.worktree?.dir ?? meta.cwd });
+			// The child is this id's daemon, started the way launch.ts starts one: without NYCODE_BG_DAEMON it was a launcher
+			// that opened another session under a new id and exited, leaving this meta on a dead pid.
+			const name = meta.name ? ["--name", meta.name] : [];
+			const spawnArgs = [process.argv[1] ?? "", "--bg", "--session", meta.sessionFile, ...name].filter(Boolean);
+			const spawned = spawnDetachedBgProcess({
+				command: cmd,
+				args: spawnArgs,
+				cwd: meta.worktree?.dir ?? meta.cwd,
+				env: {
+					...process.env,
+					NYCODE_BG_DAEMON: "1",
+					NYCODE_BG_ID: meta.id,
+					...(meta.worktree ? { NYCODE_BG_WORKTREE: JSON.stringify(meta.worktree) } : {}),
+				},
+			});
 			if (spawned.kind === "error") return { ok: false, error: spawned.error };
 			const updated: BgSessionMeta = {
 				...meta,

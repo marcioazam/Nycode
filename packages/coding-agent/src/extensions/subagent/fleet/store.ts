@@ -5,8 +5,8 @@
  */
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
+import { scratchBase } from "../../../core/subagent/scratch.ts";
 import { sharedSlot } from "../../_shared/seams/shared-slot.ts";
 import { subagentDepth } from "../nesting/index.ts";
 import { categorizeStop } from "../respawn/index.ts";
@@ -24,7 +24,8 @@ const dirSlot = sharedSlot<string>("fleet.dir");
 const TRANSCRIPT_CAP = 4 * 1024 * 1024;
 const TRUNCATED_NOTE = "[transcript truncated at 4 MB]";
 
-export const fleetRoot = (): string => path.join(os.tmpdir(), `nycode-fleet-${process.getuid?.() ?? "u"}`);
+// Under the scratch base, not os.tmpdir(): in a subagent child TMPDIR is its private scratch dir (core/subagent/scratch.ts).
+export const fleetRoot = (): string => path.join(scratchBase(), `nycode-fleet-${process.getuid?.() ?? "u"}`);
 
 export const validRunId = (id: unknown): id is string => typeof id === "string" && RUN_ID_RE.test(id);
 

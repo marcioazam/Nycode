@@ -5,6 +5,7 @@ import { Text } from "../../../src/components/text.ts";
 import { ScrollView } from "../../../src/layout/scroll-view.ts";
 import { VStack } from "../../../src/layout/v-stack.ts";
 import { CURSOR_MARKER } from "../../../src/tui/component.ts";
+import type { OverlayOptions } from "../../../src/tui/overlay/overlay-types.ts";
 import { VirtualTerminal } from "../../virtual-terminal.ts";
 import { lineAt, RecordingTerminal } from "./alt-screen-test-support.ts";
 
@@ -315,6 +316,26 @@ describe("TuiAltScreen", () => {
 		assert.strictEqual(viewport.length, 6);
 		assert.strictEqual(viewport[0], "ov1");
 		assert.strictEqual(viewport[5], "ov6", "the clamped overlay ends at the terminal's last row");
+		tui.stop();
+	});
+
+	it("reads an overlay's options on every frame: a visible callback that moves the overlay moves it", async () => {
+		// BUG-L (docs/specs/0013-suite-e2e.md): showOverlay copied options without maxHeight, so the sticky prompt,
+		// which places itself from its visible callback, stayed one column wide in the top-left corner.
+		const terminal = new VirtualTerminal(20, 6);
+		const tui = new TuiAltScreen(terminal);
+		tui.addChild(new Text(Array.from({ length: 6 }, (_, index) => `line ${index + 1}`).join("\n"), 0, 0));
+		const options: OverlayOptions = { row: 0, col: 0, width: 1, nonCapturing: true };
+		options.visible = () => {
+			Object.assign(options, { row: 2, col: 3, width: 5 });
+			return true;
+		};
+		tui.start();
+		tui.showOverlay({ render: (width) => ["x".repeat(width)], invalidate() {} }, options);
+		await terminal.waitForRender();
+		const viewport = terminal.getViewport().map((line) => line.trimEnd());
+		assert.strictEqual(viewport[0], "line 1");
+		assert.strictEqual(viewport[2], "linxxxxx");
 		tui.stop();
 	});
 

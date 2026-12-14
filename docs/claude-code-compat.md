@@ -30,7 +30,7 @@ só o nativo (`permissions.engine: "native"`), sem `guard.py` nem o motor `scrip
 | /branch | – | B | partial | /branch → /clone; /branch <nome> → /clone-as <nome>. NÃO é o /fork do Claude |
 | /btw | – | B | exact | /btw (extensions/ui/side-question/index.ts) |
 | /bug | /share | B | unsupported | O /bug e /share do Claude enviam feedback/bug report; NÃO são o /bug (relatório aos devs do Nycode) nem o /share (upload da sessão) do Nycode, que mantêm a semântica do Nycode |
-| /cd | – | B | partial | extensions/claude-compat/directory + patch session-cwd do core (ainda não portados): muda o cwd da mesma sessão/arquivo; sem o patch recusa explicitamente; verificação integrada pendente (gate) |
+| /cd | – | B | partial | extensions/claude-compat/directory + transição de cwd do core (core/cwd-switch): no modo interativo muda o cwd da mesma sessão/arquivo; em -p, JSON e RPC recusa sem alterar nada; em ACP também nada muda, mas o aviso não chega ao cliente |
 | /chrome | – | B | unsupported | sem integração Claude in Chrome |
 | /claude-api | – | S | unsupported | sem skill empacotada |
 | /claude-in-chrome | – | S | unsupported | sem skill empacotada |

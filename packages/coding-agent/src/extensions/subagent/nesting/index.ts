@@ -11,8 +11,8 @@
  */
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
+import { scratchBase } from "../../../core/subagent/scratch.ts";
 
 type Env = Record<string, string | undefined>;
 
@@ -84,10 +84,11 @@ function treeId(env: Env): string {
 const treeDir = (env: Env, root: string): string => path.join(root, `nycode-subagent-tree-${treeId(env)}`);
 
 /** Claim `count` spawns from the tree budget; an error string when it is spent. One file
- * per spawn (exclusive create) so concurrent processes in the tree never lose a count. */
+ * per spawn (exclusive create) so concurrent processes in the tree never lose a count. The tree
+ * dir sits under the scratch base: each process of the tree has its own scratch TMPDIR. */
 // ponytail: check-then-claim across processes can overshoot by the siblings claiming at the same
 // instant; cost counts both foreground and background finished runs.
-export function claimSpawns(count: number, env: Env = process.env, root = os.tmpdir()): string | undefined {
+export function claimSpawns(count: number, env: Env = process.env, root = scratchBase(env)): string | undefined {
 	const rawSessionBudget = env.NYCODE_MAX_BUDGET_USD?.trim();
 	const sessionBudget = rawSessionBudget ? Number(rawSessionBudget) : undefined;
 	if (sessionBudget !== undefined && Number.isFinite(sessionBudget) && sessionBudget <= 0) {
@@ -127,7 +128,7 @@ export function claimSpawns(count: number, env: Env = process.env, root = os.tmp
 }
 
 /** Charge a finished child's cost to this lane; the main session's own lanes are not capped. */
-export function recordSpawnCost(cost: number, env: Env = process.env, root = os.tmpdir()): void {
+export function recordSpawnCost(cost: number, env: Env = process.env, root = scratchBase(env)): void {
 	if (subagentDepth(env) === 0 || !Number.isFinite(cost) || cost <= 0) return;
 	try {
 		const dir = treeDir(env, root);

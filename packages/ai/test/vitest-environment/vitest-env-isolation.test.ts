@@ -26,6 +26,7 @@ describe("scrubTestSessionEnv", () => {
 	const sessionEnv = (): NodeJS.ProcessEnv => ({
 		NYCODE_PERMISSION_MODE: "bypass",
 		NYCODE_NO_LOCAL_LLM: "1",
+		NYCODE_E2E_CLI: "/tmp/nycode-under-test/cli.js",
 		OPENAI_API_KEY: "sk-fake",
 		GH_TOKEN: "fake",
 		CLAUDE_CODE_OAUTH_TOKEN: "fake",
@@ -39,7 +40,13 @@ describe("scrubTestSessionEnv", () => {
 	it("drops session variables and provider credentials when NYCODE_TEST_LIVE is unset", () => {
 		const env = sessionEnv();
 		scrubTestSessionEnv(env);
-		expect(env).toEqual({ NYCODE_NO_LOCAL_LLM: "1", AWS_EC2_METADATA_DISABLED: "true", PATH: "/usr/bin" });
+		// NYCODE_E2E_CLI names the built CLI the E2E tests run: no session state, no credential.
+		expect(env).toEqual({
+			NYCODE_NO_LOCAL_LLM: "1",
+			NYCODE_E2E_CLI: "/tmp/nycode-under-test/cli.js",
+			AWS_EC2_METADATA_DISABLED: "true",
+			PATH: "/usr/bin",
+		});
 	});
 
 	it("keeps the credentials but drops session variables when NYCODE_TEST_LIVE=1", () => {
@@ -48,6 +55,7 @@ describe("scrubTestSessionEnv", () => {
 		expect(env).toEqual({
 			NYCODE_TEST_LIVE: "1",
 			NYCODE_NO_LOCAL_LLM: "1",
+			NYCODE_E2E_CLI: "/tmp/nycode-under-test/cli.js",
 			OPENAI_API_KEY: "sk-fake",
 			GH_TOKEN: "fake",
 			CLAUDE_CODE_OAUTH_TOKEN: "fake",

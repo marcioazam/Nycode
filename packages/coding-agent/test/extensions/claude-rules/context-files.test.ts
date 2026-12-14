@@ -36,6 +36,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.unstubAllEnvs();
 	if (savedHome === undefined) delete process.env.HOME;
 	else process.env.HOME = savedHome;
 	if (savedDisable === undefined) delete process.env[DISABLE];
@@ -44,17 +45,17 @@ afterEach(() => {
 });
 
 /** Starts a session with the extension and returns the notify spy and the turn handler. */
-async function startSession() {
+async function startSession(
+	project: { cwd: string; isProjectTrusted: () => boolean } = {
+		cwd: home,
+		isProjectTrusted: () => false,
+	},
+) {
 	const handlers = new Map<string, Handler>();
 	const api = { on: (name: string, fn: Handler) => handlers.set(name, fn), events: { emit: () => {} } };
 	claudeRulesExtension(api as unknown as ExtensionAPI);
 	const notify = vi.fn();
-	const ctx = {
-		cwd: home,
-		hasUI: false,
-		isProjectTrusted: () => false,
-		ui: { notify },
-	} as unknown as ExtensionContext;
+	const ctx = { ...project, hasUI: false, ui: { notify } } as unknown as ExtensionContext;
 	await handlers.get("session_start")?.({}, ctx);
 	const turn = (event: PromptEvent) => handlers.get("before_agent_start")?.(event, ctx);
 	return { notify, turn };
@@ -89,6 +90,23 @@ describe("claude-rules keeps CLAUDE.md out of the context when disabled", () => 
 		const { turn } = await startSession();
 		process.env[DISABLE] = "1";
 		expect(await turn(freshEvent())).toBeUndefined();
+	});
+
+	it("--bare (NYCODE_BARE=1) delivers neither the user's nor an approved project's rules (BUG-M)", async () => {
+		const cwd = join(home, "proj");
+		mkdirSync(join(cwd, ".claude", "rules"), { recursive: true });
+		mkdirSync(join(cwd, ".nycode"));
+		writeFileSync(join(cwd, ".claude", "rules", "proj.md"), "Project rule body.\n");
+		writeFileSync(join(cwd, ".nycode", "settings.json"), "{}\n"); // makes the Claude-shaped project approvable
+		const project = { cwd, isProjectTrusted: () => true };
+		const plain = (await (await startSession(project)).turn(freshEvent())) as { systemPrompt: string };
+		expect(plain.systemPrompt).toContain(RULE_BODY);
+		expect(plain.systemPrompt).toContain("Project rule body.");
+
+		vi.stubEnv("NYCODE_BARE", "1");
+		const bare = await startSession(project);
+		expect(await bare.turn(freshEvent())).toBeUndefined();
+		expect(bare.notify).not.toHaveBeenCalled();
 	});
 });
 

@@ -48,7 +48,7 @@ Nycode resolves `@path` from the current working directory. The working director
 | `--mode text` | Select text output; still open the terminal UI when stdin and stdout are terminals |
 | `--mode json` | Run the supplied prompts, write JSONL events to stdout, then exit |
 | `--mode rpc` | Read JSONL commands from stdin and write responses and events to stdout until shutdown |
-| `--mode acp` | Serve the [Agent Client Protocol](https://agentclientprotocol.com) on stdin/stdout for editors such as Zed until stdin closes. Supported: `initialize`, `session/new` (absolute `cwd`), `session/prompt` (text, image, resource and resource_link blocks; message, thought and tool-call updates) and `session/cancel`; stdio and HTTP MCP servers sent in `session/new` join the session next to `mcp.json`. Not offered: `session/load`, SSE MCP servers and client file/terminal bridges |
+| `--mode acp` | Serve the [Agent Client Protocol](https://agentclientprotocol.com) on stdin/stdout for editors such as Zed until stdin closes. Supported: `initialize`, `authenticate` (no methods), `session/new` (absolute `cwd`), `session/load` (reopens a saved session and replays its conversation), `session/set_mode` (`default`, `acceptEdits`, `plan`), `session/prompt` (text, image, resource and resource_link blocks; message, thought and tool-call updates) and `session/cancel`; stdio and HTTP MCP servers sent in `session/new` join the session next to `mcp.json`, and confirmations reach the client as `session/request_permission`. Not offered: SSE MCP servers and client file/terminal bridges |
 | `--stats` | In text print mode, write one summary line (tokens, cache, cost, turns) to stderr after the run; stdout keeps only the answer |
 | `--export <input> [output]` | Export a session file to HTML and exit; derive the destination when `output` is omitted |
 
@@ -233,6 +233,8 @@ See [Configuration](configuration.md) for conventional directories and project t
   Disables discovered and configured themes. Explicit `--theme` paths still load.
 - `-nc`, `--no-context-files`<br>
   Disables `AGENTS.md` and `CLAUDE.md` discovery.
+- `--bare`<br>
+  Minimal mode: skips user and project auto-discovery (context files such as `CLAUDE.md`, rules, skills and themes), auto-memory, hooks that are not managed, and `auth.json`.
 
 Resource paths apply only to the current process. Relative paths resolve from the current working directory.
 

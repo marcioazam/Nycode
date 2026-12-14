@@ -1,6 +1,7 @@
 import type { AgentMessage } from "@nycode/agent-core";
 import type { AssistantMessage, Model } from "@nycode/ai/compat";
 import { describe, expect, it } from "vitest";
+import { algorithmicCompaction, algorithmicFallback } from "../../../../src/core/compaction/compaction.ts";
 import {
 	buildAlgorithmicSummary,
 	type CompactionDetails,
@@ -317,5 +318,43 @@ describe("algorithmic compaction mode and fail-safe fallback (Achado 06)", () =>
 			expect(summary.length).toBeLessThanOrEqual(maxChars);
 			expect(summary.isWellFormed()).toBe(true);
 		}
+	});
+
+	it("algorithmicCompaction refuses a preparation without a first kept entry id", () => {
+		const prep = { ...makeSamplePreparation(), firstKeptEntryId: "" };
+		expect(() => algorithmicCompaction(prep, undefined)).toThrow("First kept entry has no UUID");
+	});
+
+	it("algorithmicCompaction builds the summary with the file anchors, marks the fallback only when given a reason", () => {
+		const prep = makeSamplePreparation();
+		const plain = algorithmicCompaction(prep, undefined);
+		expect(plain.firstKeptEntryId).toBe("entry-keep-1");
+		expect(plain.tokensBefore).toBe(18_000);
+		expect(plain.summary).toContain("Deterministic algorithmic compaction checkpoint");
+		expect(plain.summary).toContain("src/billing/invoice.ts");
+		expect(plain.details).toMatchObject({ mode: "algorithmic", modifiedFiles: ["src/billing/tax.ts"] });
+		expect(plain.details).not.toHaveProperty("fallbackReason");
+
+		const fallback = algorithmicCompaction(prep, undefined, "503 Service Unavailable");
+		expect(fallback.details).toMatchObject({
+			mode: "algorithmic-fallback",
+			fallbackReason: "503 Service Unavailable",
+		});
+	});
+
+	it("algorithmicFallback converts a recoverable error only when the setting is on, and rethrows anything else", () => {
+		const on = makeSamplePreparation({ algorithmicFallback: true });
+		const result = algorithmicFallback(on, undefined, new Error("503 Service Unavailable"), undefined);
+		expect(result.details).toMatchObject({
+			mode: "algorithmic-fallback",
+			fallbackReason: "503 Service Unavailable",
+		});
+
+		const transient = new Error("503 Service Unavailable");
+		expect(() =>
+			algorithmicFallback(makeSamplePreparation({ algorithmicFallback: false }), undefined, transient, undefined),
+		).toThrow(transient);
+		const contract = new Error("Turn prefix summarization attempted to call a tool");
+		expect(() => algorithmicFallback(on, undefined, contract, undefined)).toThrow(contract);
 	});
 });

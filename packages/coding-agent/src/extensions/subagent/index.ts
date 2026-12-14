@@ -23,7 +23,7 @@ import * as os from "node:os";
 import type { AgentToolResult } from "@nycode/agent-core";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { deadlineMs } from "../../core/subagent/deadline.ts";
-import { enterScratch } from "../../core/subagent/scratch.ts";
+import { enterScratch, scratchBase } from "../../core/subagent/scratch.ts";
 import { cleanupOwnTreeDir, pruneOrphanTreeDirs } from "../../process/tree-cleanup.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 import { isMcpToolAliases, MCP_TOOLS_CHANNEL } from "../_shared/events/mcp-alias.ts";
@@ -337,7 +337,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 		});
 		results.attach(nycode, sessionHasTurns(ctx));
 		if (process.env.NYCODE_SUBAGENT !== "1" && subagentDepth() === 0) {
-			pruneOrphanTreeDirs(os.tmpdir());
+			pruneOrphanTreeDirs(scratchBase());
 		}
 		stallWatch?.arm();
 		if (subagentDepth() === 0 && (ctx.hasUI || teamEnabled() || sendEnabled())) {
@@ -379,7 +379,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 			}
 		}
 		if (process.env.NYCODE_SUBAGENT !== "1" && subagentDepth() === 0) {
-			cleanupOwnTreeDir(process.env, os.tmpdir(), { hasLiveBackgroundRuns: activeBackgroundRuns() > 0 });
+			cleanupOwnTreeDir(process.env, scratchBase(), { hasLiveBackgroundRuns: activeBackgroundRuns() > 0 });
 		}
 		if (event.reason === "quit") return;
 		if (event.reason === "new" || event.reason === "resume" || event.reason === "fork") {

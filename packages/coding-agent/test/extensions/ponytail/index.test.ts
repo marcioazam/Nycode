@@ -202,16 +202,18 @@ describe("embedded ponytail extension", () => {
 		expect(await prompt()).toContain("level: lite");
 	});
 
-	it("the alias commands forward their arguments to the skill, or queue them while a run is going", async () => {
+	// BUG-AA: sendUserMessage expands /skill: commands only with expandPromptTemplates (docs/extensions.md); without it the
+	// model got the raw "/skill:ponytail-review src/x.ts" text. claude-compat's skill prompts pass the same option.
+	it("the alias commands forward their arguments to the skill, expanded, or queue them while a run is going", async () => {
 		const { command, sent } = await fake();
 		await command("ponytail-review", "src/x.ts");
 		await command("ponytail-gain", "");
 		expect(sent).toEqual([
-			["/skill:ponytail-review src/x.ts", undefined],
-			["/skill:ponytail-gain", undefined],
+			["/skill:ponytail-review src/x.ts", { expandPromptTemplates: true }],
+			["/skill:ponytail-gain", { expandPromptTemplates: true }],
 		]);
 		await command("ponytail-audit", "", { isIdle: () => false });
-		expect(sent.at(-1)).toEqual(["/skill:ponytail-audit", { deliverAs: "followUp" }]);
+		expect(sent.at(-1)).toEqual(["/skill:ponytail-audit", { deliverAs: "followUp", expandPromptTemplates: true }]);
 	});
 
 	it("an alias without UI waits for the run it started to settle", async () => {
@@ -225,7 +227,7 @@ describe("embedded ponytail extension", () => {
 			idle = false; // the run the message started
 		}, 60);
 		await new Promise((resolve) => setTimeout(resolve, 250));
-		expect(sent).toEqual([["/skill:ponytail-help", undefined]]);
+		expect(sent).toEqual([["/skill:ponytail-help", { expandPromptTemplates: true }]]);
 		expect(finished).toBe(false);
 		await run("agent_settled");
 		await done;

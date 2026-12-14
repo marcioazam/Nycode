@@ -46,6 +46,14 @@ export async function runNotifyHooks(
 	return await Promise.all(runnable.map((command) => runner(command, payload, timeoutMs(command))));
 }
 
+/** How a hook run ended, as `--include-hook-events` reports it in `hook_response`. */
+export function hookOutcome(result: HookRunResult): "success" | "blocked" | "timeout" | "error" {
+	if (result.timedOut) return "timeout";
+	if (result.spawnFailed === true) return "error";
+	if (result.code === 0) return "success";
+	return result.code === 2 ? "blocked" : "error";
+}
+
 /** Nycode's lifecycle vocabularies differ from Claude's documented ones. The matcher is
  * offered both spellings so existing configs keep firing either way, and the payload
  * reports the Claude value, which is what a Claude-written hook script parses. */

@@ -88,9 +88,13 @@ describe("streaming edit guard", () => {
 		await must(handlers.message_update, "message_update")(update, { cwd: dir, abort: () => aborted++ });
 		await must(handlers.message_update, "message_update")(update, { cwd: dir, abort: () => aborted++ });
 		expect(aborted).toBe(1);
+		// agent_end alone must not send: after an abort the run never drains it (BUG-G, docs/specs/0013).
 		must(handlers.agent_end, "agent_end")({}, {});
+		expect(sent).toHaveLength(0);
+		must(handlers.agent_settled, "agent_settled")({ type: "agent_settled", aborted: true }, {});
 		expect(sent).toHaveLength(1);
 		expect(JSON.stringify(sent[0])).toContain("missing text");
+		expect(sent[0]).toMatchObject({ options: { triggerTurn: true } });
 	});
 
 	// Achado 19 (B-08): the content guards read experimental.contentGuards at session_start (settings do not exist

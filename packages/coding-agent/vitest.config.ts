@@ -29,7 +29,8 @@ export default mergeConfig(
 			globals: true,
 			environment: "node",
 			// resources/ holds embedded skill tests and the status-line tests run under node:test (see the "test" script), not vitest.
-			exclude: [...configDefaults.exclude, "resources/**", "test/resources/statusline/**"],
+			// test/e2e is the E2E suite over the built CLI: `npm run test:e2e` (vitest.e2e.config.ts) runs it.
+			exclude: [...configDefaults.exclude, "resources/**", "test/resources/statusline/**", "test/e2e/**"],
 			testTimeout: 30000,
 			// Tests run offline by default; opt in with allowNetwork() from test/vitest-environment/allow-network.ts.
 			// NYCODE_SUBAGENT_SCRATCH=0: a test that loads the subagent extension as a child must not move the worker's TMPDIR.

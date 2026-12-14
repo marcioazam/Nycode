@@ -122,6 +122,15 @@ test("currentFleetDir: depth 0 ignores the inherited env; depth >= 1 accepts onl
 	);
 });
 
+// BUG-Q: a child's TMPDIR is its private scratch dir, so the fleet root follows the scratch base, not os.tmpdir().
+test("currentFleetDir: a child whose TMPDIR is its scratch dir still accepts the parent's fleet dir", () => {
+	const base = "/scratch-base";
+	const inside = join(base, `nycode-fleet-${process.getuid?.() ?? "u"}`, "123-abcdef12");
+	const scratch = join(base, "nycode-scratch", "1-abcdef12");
+	const env = { NYCODE_SUBAGENT_DEPTH: "1", NYCODE_SCRATCH_BASE: base, TMPDIR: scratch, NYCODE_FLEET_DIR: inside };
+	withEnv(env, () => assert.equal(store.currentFleetDir(), inside));
+});
+
 test("ensureFleetDir / sweep / removeFleetDir: one dir per process, orphans swept, own dir kept", () => {
 	const dir = mainFleet();
 	assert.equal(store.ensureFleetDir(), dir);

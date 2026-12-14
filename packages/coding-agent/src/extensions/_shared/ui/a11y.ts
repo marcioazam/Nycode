@@ -78,6 +78,9 @@ export const reducedMotion = (nycode: ExtensionAPI, env: Env = process.env): boo
 
 const agentDir = () => getAgentDir();
 const uiState = () => process.env.NYCODE_UI_STATE || join(agentDir(), "ui-state.json"); // same file as STATE_PATH in ui/editor.ts
+/** terminal.uiState: env NYCODE_UI_STATE > settings.json > <agentDir>/ui-state.json. */
+export const uiStatePath = (nycode: ExtensionAPI, env: Env = process.env): string =>
+	resolveNycodeSettings(nycode.getSettings(), env).terminal.uiState;
 const lerJson = (p: string): Record<string, unknown> => {
 	try {
 		const v: unknown = JSON.parse(readFileSync(p, "utf8"));
@@ -87,15 +90,14 @@ const lerJson = (p: string): Record<string, unknown> => {
 	}
 };
 /** User interface state (ui-state.json): read and merge without dropping sibling keys. */
-export const lerEstado = (): Record<string, unknown> => lerJson(uiState());
-export const gravarEstado = (patch: Record<string, unknown>): void => {
-	const target = uiState();
+export const lerEstado = (path = uiState()): Record<string, unknown> => lerJson(path);
+export const gravarEstado = (patch: Record<string, unknown>, target = uiState()): void => {
 	mkdirSync(dirname(target), { recursive: true });
 	atomicWriteFileSync(target, `${JSON.stringify({ ...lerJson(target), ...patch }, null, 2)}\n`);
 };
 /** Saved key: /movimento (ui-state.json) overrides settings.json; missing defaults to normal. */
-export const movimentoSalvo = (): unknown =>
-	lerJson(uiState()).movimento ?? lerJson(join(agentDir(), "settings.json")).movimento;
+export const movimentoSalvo = (path = uiState()): unknown =>
+	lerJson(path).movimento ?? lerJson(join(agentDir(), "settings.json")).movimento;
 
 interface WorkingIndicatorUi {
 	theme?: { fg?: (color: "accent", text: string) => string };
@@ -111,6 +113,9 @@ const indicador = (ui: WorkingIndicatorUi): void => {
 };
 
 export default function (nycode: ExtensionAPI) {
+	// terminal.reducedMotion (env NYCODE_REDUCED_MOTION > settings.json) lifts a saved `normal` to `reduzido`.
+	const comConfig = (v: unknown): unknown =>
+		nivel(v) < 1 && resolveNycodeSettings(nycode.getSettings(), process.env).terminal.reducedMotion ? "reduzido" : v;
 	nycode.registerCommand?.("movimento", {
 		description: "Movimento da interface: normal, reduzido (sem varredura) ou desligado (texto fixo)",
 		getArgumentCompletions: (p: string) =>
@@ -121,9 +126,9 @@ export default function (nycode: ExtensionAPI) {
 				return ctx.ui.notify(`Movimento: ${movimento()} (uso: /movimento ${MOVIMENTOS.join("|")})`, "info");
 			if (!(MOVIMENTOS as readonly string[]).includes(pedido))
 				return ctx.ui.notify(`Movimento desconhecido: ${pedido} (use ${MOVIMENTOS.join(", ")})`, "warning");
-			definirMovimento(pedido);
+			definirMovimento(comConfig(pedido));
 			try {
-				gravarEstado({ movimento: pedido });
+				gravarEstado({ movimento: pedido }, uiStatePath(nycode));
 			} catch (e) {
 				ctx.ui.notify(`ui-state.json não gravado: ${errorMessage(e)}`, "warning");
 			}
@@ -136,7 +141,7 @@ export default function (nycode: ExtensionAPI) {
 		},
 	});
 	nycode.on("session_start", (_event, ctx) => {
-		definirMovimento(movimentoSalvo());
+		definirMovimento(comConfig(movimentoSalvo(uiStatePath(nycode))));
 		if (!ctx.hasUI) return;
 		if (noColor()) {
 			// Pass the theme object, not its name: setTheme(name) persists `theme` in settings.json and strips color from future sessions.
