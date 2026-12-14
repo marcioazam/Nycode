@@ -267,3 +267,42 @@ describe("native Linux clipboard", { skip: !dependenciesAvailable, timeout: 6000
 		});
 	}
 });
+
+const readelfAvailable = hasCommand("readelf");
+
+// readelf comes from binutils; where CI is meant to have it, a missing one fails instead of skipping.
+if (process.env.CI === "true" && !readelfAvailable) {
+	it("has readelf for the prebuild hardening checks", () => {
+		assert.fail("prebuild hardening tests need: readelf (binutils)");
+	});
+}
+
+describe("Linux prebuild hardening", { skip: !readelfAvailable, timeout: 30000 }, () => {
+	function readelf(arch: string, ...args: string[]): string {
+		return execFileSync("readelf", [...args, join(native, "prebuilds", `linux-${arch}`, "linux-platform-x11.node")], {
+			encoding: "utf8",
+		});
+	}
+
+	for (const arch of ["x64", "arm64"]) {
+		it(`${arch}: non-executable stack and read-only relocations`, () => {
+			const headers = readelf(arch, "-lW");
+			const stack = headers.split("\n").find((line) => line.includes("GNU_STACK"));
+			assert.ok(stack, "GNU_STACK header missing");
+			assert.match(stack, /\sRW\s+0x/, `GNU_STACK must be RW without E: ${stack}`);
+			assert.match(headers, /GNU_RELRO/);
+		});
+
+		it(`${arch}: immediate binding`, () => {
+			assert.match(readelf(arch, "-dW"), /\((FLAGS|FLAGS_1)\)\s+.*\b(BIND_NOW|NOW)\b/);
+		});
+
+		it(`${arch}: stack protector`, () => {
+			assert.match(readelf(arch, "--dyn-syms", "-W"), /\bUND\s+__stack_chk_fail\b/);
+		});
+
+		it(`${arch}: no symbol-version requirements, so one binary loads under glibc and musl`, () => {
+			assert.doesNotMatch(readelf(arch, "-V"), /Version needs section/);
+		});
+	}
+});

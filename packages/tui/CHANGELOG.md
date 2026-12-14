@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- The Linux clipboard helper prebuilds are built with a stack protector and immediate binding, so a missing system symbol fails the load (the clipboard falls back to command-line tools) instead of ending the process at the first call; `build.sh` also takes the target architecture from the compiler, so `CC=aarch64-linux-gnu-gcc` cross-builds the arm64 prebuild (tui audit, L1-06, L6-02)
 - Clicking a link opens it through the OS opener only for `http:`, `https:` and `mailto:` targets; any other scheme, `file:` included, is not opened and the click falls through as an ordinary click. Link targets come from model output, and the OS openers may run a `file:` target such as a `.bat`. Emitting `file://` links is unchanged, and the terminal's own Ctrl+click on OSC 8 links is outside the TUI (tui audit, `file:` click)
 - Text drawn by the TUI no longer carries bidi embeddings, overrides and isolates (U+202A to U+202E, U+2066 to U+2069); before, only the window title dropped them, so text that others wrote could reorder what a line showed (Trojan Source). Directional marks, Unicode tags and right-to-left letters are untouched (tui audit, Q10).
 - `VStack.render` without a viewport gives a growing `ScrollView` (`basis: 0, grow: 1`) its content height, so the repaint `ui.stop()` leaves behind shows the whole transcript and not only the dock (tui audit, L3-02).
