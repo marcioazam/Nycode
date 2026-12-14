@@ -28,7 +28,7 @@ o leitor confirmou na página primária. Os relatórios completos ficam no estad
 | 5 | Uma regra de escopo como a do Nycode é neutra no acerto (estudo pré-registrado) | <https://arxiv.org/html/2608.01347v3> | "A bounded-efficiency instruction—begin with the failing test and likely implementation files, inspect more only when evidence requires it, make the smallest sufficient change, run the relevant tests, and stop when the acceptance criteria pass—is neutral or better on all six holdout models." | parallel:web_fetch |
 | 6 | O prompt do Pi e as ferramentas somam menos de 1.000 tokens | <https://mariozechner.at/posts/2025-11-30-pi-coding-agent/> | "pi's system prompt and tool definitions together come in below 1000 tokens." | exa:web_fetch_exa |
 | 7 | O Pi não tem prazo padrão no bash por escolha | <https://github.com/earendil-works/pi/issues/1335> | "The agent is supposed to set a timeout for long running tasks. We can not anticipate what a good default timeout is." | exa:web_fetch_exa |
-| 8 | Com o mesmo modelo, harnesses distam até ~9 pp na maioria dos pares do TB, e 22,5 pp num caso que o prazo explica (GPT-5.4: Codex CLI 77,3% contra Terminus 2 54,8%, tabela do anúncio do 2.1); exemplo do placar do 2.1 | <https://www.tbench.ai/leaderboard/terminal-bench/2.1> | "GPT-5.5 (xhigh) \| Codex \| 83.2% ± 2.2% … GPT-5.5 (xhigh) \| Terminus 2 \| 78.0% ± 2.4%" | parallel:web_fetch |
+| 8 | Com o mesmo modelo, harnesses diferentes têm acertos distintos no placar do 2.1 (exemplo: GPT-5.5, Codex 83,2% contra Terminus 2 78,0%, 5,2 pp); a distância de ~20 pp entre harnesses no GPT-5.4 é a que o prazo fecha (achado 10) | <https://www.tbench.ai/leaderboard/terminal-bench/2.1> | "GPT-5.5 (xhigh) \| Codex \| 83.2% ± 2.2% … GPT-5.5 (xhigh) \| Terminus 2 \| 78.0% ± 2.4%" | parallel:web_fetch |
 | 9 | Os mantenedores rodam cada par modelo-agente pelo menos 5 vezes | <https://arxiv.org/html/2601.11868> | "For each supported model and agent combination, we run the benchmark at least five times" | parallel:web_fetch |
 | 10 | No TB 2.1 mais da metade das falhas é timeout, e prazo maior fecha diferenças entre harnesses | <https://arxiv.org/html/2611.08417> | ">50% of failed trials are due to timeouts" / "extending the time limit closes a 20 pp harness gap on GPT 5.4" | exa:web_fetch_exa |
 | 11 | O `nproc` no contêiner dá as CPUs do host; o TB 2.1 pôs um invólucro de `nproc` no compile-compcert e no caffe-cifar-10 | <https://github.com/harbor-framework/terminal-bench/issues/631> | "Inside a Docker container, `nproc` returns the host CPU count, not the container's cpu limit." | keenable:fetch_page_content |
@@ -49,7 +49,9 @@ o leitor confirmou na página primária. Os relatórios completos ficam no estad
 - A rodada 3 já testa o que as fontes apoiam, e nenhuma hipótese nova entra agora.
   - H17: a frase ("install it and run the check yourself") segue a correção que a Anthropic documenta para o Sonnet
     5.5 (achado 2). O bloco `<headless>` já tem o equivalente do "Keep working" do achado 1 ("Act by default ... stop
-    at completion or a concrete blocker") e o relato do que não rodou.
+    at completion or a concrete blocker") e o relato do que não rodou. Contrapeso: no Opus 5, instrução explícita de
+    verificação gera verificação demais, e tirá-la economiza tokens sem perda (achado 4); é outro modelo, mas é o
+    risco de custo da H17.
   - H20: o fim do ponytail pede o relato do que ficou sem verificar sem a pré-condição do achado 2 (instalar e tentar
     antes). É apoio indireto para a retirada; nenhuma fonte mede a frase.
   - Braço enxuto (H11 + H16 + H23): apoiado pelos achados 3, 5, 6 e 14; nenhum mede prompt curto contra longo no TB 2.1
