@@ -288,6 +288,19 @@
       "rereview": "code-reviewer bg-7ab09109 (anthropic20, high) on 6bf4a24de..d96398bee: approved, 0 blocking/should-fix; K26 measurement rerun on upstream 0c67f9118 (0/0/0); run-static.sh:94-105 drops active-seam files before shellcheck/shfmt (316-318); 2 comment nits fixed in 618d95056",
       "checks_local": "check-seams --strict seams 25/25; test_check_seams ok; doces DOCE vs origin/main; affects non-functional; 16 files vs origin/main",
       "ship": "git-delivery bg-30f4557d (anthropic13), --no-merge, gate verify-full once"
+    },
+    "flaky_e2e_plan_test": {
+      "at": "2026-12-14T07:12-03:00",
+      "test": "test/e2e/agentic/plan.e2e.test.ts > I1-2 --plan in -p: the plan file named in the brief is the one write target that works, read-only bash runs",
+      "failure": "line 172: expected 'Plan mode: write blocked (only active plan file /tmp/nye2e-ra8gRD/h/.nycode/agent/plans/2026-12-14-01a27408.md)...' to contain 'Successfully wrote'; 1 of 1,119 e2e tests failed (1,118 passed) in the first ship gate of this record (git-delivery bg-cc752481, merge d19cce00b of origin/main c4f454c02, not pushed): deps exit 0, model-data exit 0, verify-full exit 1 in 587.3 s; logs ~/.cache/git-deliver/nycode-goal13/20261214T100147Z-gate/ (verify-full.log lines 599-605); git diff bafdd17eb c4f454c02 is empty, so the same tree passed the #598 gates (bafdd17eb, 727b678ed)",
+      "cause": "I1-2 ran the CLI twice: a probe run (--plan -p \"which file?\") read the plan file name from its brief, then a second --plan run wrote to that name. The plan file is <plans dir>/<UTC date>-<first 8 characters of the session id>.md (packages/coding-agent/src/extensions/plan-mode/index.ts lines 191-197, ensurePlanFile); the session id is a UUIDv7 (core/session/entries/entry-ids.ts createSessionId; packages/ai/src/utils/ids/uuid.ts), whose first 8 hex characters are the top 32 bits of the 48-bit millisecond timestamp, so they change every 65,536 ms. The two runs shared a plan file only when both sessions started in the same 65.536-second window. Window 01a27407 is 10:09:05.536Z to 10:10:11.072Z and 01a27408 starts at 10:10:11.072Z (2026-12-14, 07:10:11 local); the failing gate's runs straddled that boundary",
+      "repro": "66-second wait between the two runs of the old test: same failure (01a2740e)",
+      "fix": "only the e2e test file (6b08feb6b, +22 -16): I1-2 runs the CLI once; a fake-provider responder answers the run's first agent request with the write to the plan file that this run's own brief names; the script then gives `cat notes.txt`, a write to elsewhere.txt and the final reply. Every assertion of the old test is kept, plus exit code 0, the final text, exactly 4 agent turns, no unscripted request and the plan brief in the first turn",
+      "tdd": "red: old test with a 66-second wait between its two runs: same failure (only active plan file .../2026-12-14-01a2740e.md). green: the whole file 11 of 11; I1-2 three more times; and once with a 66-second wait before its single run. Biome clean",
+      "fix_branch": "fix/e2e-plan-one-run",
+      "pr": 617,
+      "merged": "cbd37398a",
+      "out_of_scope_finding": "two plan-mode sessions started in the same 65.5-second window on the same UTC date get the same plan file name, so one can overwrite the other's plan. A one-line fix would use the random tail of the id (sid.slice(-8)) or the whole id. Reported, not fixed in this goal (decision 2026-12-14 07:21): the working contract reports out-of-scope findings instead of fixing them; phase 2 keeps only changes with lower cost; and a fix is functional, so it would spend a bench-pr round (about 3 points of the weekly cap) that round 3 needs"
     }
   },
   "hypotheses": [],
@@ -452,6 +465,22 @@
       "merged_at": "2026-12-14T06:59:05-03:00",
       "merged_by": "git-delivery bg-53e273c3",
       "gate_data_head": "verify-all full exit 0 on data head bafdd17eb (started 06:46:12): deps rc 0, model-data rc 0, verify-full rc 0 in 761 s (check 17 s, ci-gates 321 s, build 4 s, ts-coverage 168 s, test 124 s, e2e 127 s; p2-check skipped: no apps/p2); logs ~/.cache/git-deliver/nycode-e2e/20261214T094612Z-gate/ (the proof file lived in the worktree git directory and was removed with the worktree)"
+    },
+    {
+      "number": 617,
+      "branch": "fix/e2e-plan-one-run",
+      "head": "431aff330",
+      "class": "non-functional (test)",
+      "opened": "2026-12-14T07:31:40-03:00",
+      "gate": "verify-all full exit 0 on 431aff330 (git-delivery bg-50245c0f): deps exit 0 (2.3 s), model-data exit 0 (0.2 s), verify-full exit 0 (585.9 s; ts-coverage skipped: no first-party TypeScript source changed; e2e 128 s); proof .git/worktrees/nycode-plan-e2e/git-deliver/proof-431aff3302210bf9c0452bdb7ad03f17b28199c4.json; pushed to #617 (main had not moved: base c4f454c02). First gate on 6b08feb6b (bg-267d9bde, --no-merge): deps 0, model-data 0, verify-full 0 (586.7 s)",
+      "bench_pr": "success N/A (não funcional, sem rodada) posted 2026-12-14T10:44:02Z on 431aff330 by goal11-tools/bench-pr-na.sh",
+      "review": "code-reviewer bg-20c13193: approved, no blocking or should-fix finding; one nit (an explicit assertion that the brief names a plan file, instead of failing later on the write) fixed in 431aff330 (+3 -1; test file 11 of 11, Biome clean, doces DOCE)",
+      "doces": "DOCE (no finding)",
+      "state": "merged",
+      "merge_commit": "cbd37398a",
+      "merged_at": "2026-12-14T07:54:43-03:00",
+      "ci": "14 of 14 checks passed on 431aff330 (started 2026-12-14T10:43:36Z): test (coding-agent) 10m28s, ci-static 6m23s, test (other) 3m54s, Analyze (javascript-typescript) 3m49s, ci-security 3m7s, build-check 1m32s, mcp-conformance 1m28s, Analyze (python) 1m11s, ci-mutation 39s, Analyze (actions) 34s, dependency review 27s, instruction-budget 27s, CodeQL 4s, and bench-pr (the non-functional status)",
+      "merged_by": "git-delivery bg-6c7f3a7a (squash, merge commit cbd37398aa7a37625e6ec68eb7213d5edc9f682e; gate not rerun, the proof for 431aff330 was valid because main had not moved; local main == origin/main == cbd37398a; worktree nycode-plan-e2e and the local branch removed; GitHub deleted the remote branch on merge, event head_ref_deleted at 10:54:46Z)"
     }
   ],
   "decisions": [
@@ -461,7 +490,9 @@
     "archive tags and worktree/branch removal run in the main session: git-delivery blocked (git-deliver has no tag or arbitrary-branch-delete step; its agent file forbids agents creating tags); code commits, pushes, PRs and merges stay with git-delivery",
     "a load-flaky codemode test (limits-and-lifetime 'fails a script whose output passes the limits', vitest default 5 s) failed the docs-r3rec gate: fixed in its own PR (30 s ceiling like the sibling ALLOCATION_TIMEOUT) and merged before re-gating docs-r3rec and #593; the gate is never re-run until it passes",
     "2026-12-14 00:32: Phase 1 bench-pr rounds (settings fix, #592, #598, in this order) go before the rest of round 3: same total account time either way, and Phase 1 is safe from a weekly cap; each PR integrates, gates, pushes, runs its round, waits for CI and merges before the next integrates main",
-    "2026-12-14 00:32: no bench-pr base re-record for the Phase 1 rounds: since base 0ea0ea895 only #595 merged functional, with its own bench-pr PASS (bench/run.py affects per merge, 12 merges); the RUNBOOK re-records only on NOT_COMPARABLE and the goal asks the re-record before the round 3 winner's bench-pr"
+    "2026-12-14 00:32: no bench-pr base re-record for the Phase 1 rounds: since base 0ea0ea895 only #595 merged functional, with its own bench-pr PASS (bench/run.py affects per merge, 12 merges); the RUNBOOK re-records only on NOT_COMPARABLE and the goal asks the re-record before the round 3 winner's bench-pr",
+    "2026-12-14 07:15: the E2E I1-2 flake is fixed in its own test-only PR before this record re-gates (as #613)",
+    "2026-12-14 07:21: the plan-file collision of concurrent plan-mode sessions is reported, not fixed in this goal (out of scope; phase 2 keeps only cheaper changes; a fix would spend a bench-pr round)"
   ],
   "capacity": {
     "at": "2026-12-14T00:30-03:00",

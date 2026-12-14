@@ -620,3 +620,11 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   Reformatar é proibido (08, seção 7, regra 2), então a edição vira costura em `scripts/fork/seams.txt`.
   Evidência: `scripts/ci/run-static.sh` linhas 94-105 e 316-318, `scripts/ci/seams/seam-files.sh`, ADR-0054 (K26,
   `packages/tui/native/linux/build.sh`).
+- 2026-12-14 plan mode: o arquivo do plano é `<data UTC>-<8 primeiros caracteres do id da sessão>.md`, e o id é um
+  UUIDv7, cujos 8 primeiros caracteres hexadecimais são os 32 bits altos do timestamp em milissegundos: o nome muda a
+  cada 65,536 s. Teste ou ferramenta que precisa do nome do arquivo lê-o do brief da mesma rodada, nunca de uma rodada
+  anterior (o I1-2 de `plan.e2e.test.ts` reprovou um gate quando duas rodadas cruzaram uma janela). Duas sessões do
+  plan mode iniciadas na mesma janela, na mesma data UTC, dividem o arquivo (relatado em 2026-12-14, não corrigido).
+  Evidência: `packages/coding-agent/src/extensions/plan-mode/index.ts` linhas 191-197 (`ensurePlanFile`),
+  `packages/coding-agent/src/core/session/entries/entry-ids.ts` (`createSessionId`),
+  `packages/ai/src/utils/ids/uuid.ts`, PR #617.
