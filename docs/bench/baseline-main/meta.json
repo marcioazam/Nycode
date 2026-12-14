@@ -23,20 +23,20 @@
   "cost_usd": 11.9971,
   "tasks_updated": {
     "s1/out-diagnose-crossfile": {
-      "pr": 616,
-      "git_sha": "639acb87de85b6f7d19d41ab9906529e44818c1c"
+      "pr": 592,
+      "git_sha": "b98a9b8d826c79bff6349fbe534c69f1b04d96ef"
     },
     "s1/out-negative-trap": {
-      "pr": 616,
-      "git_sha": "639acb87de85b6f7d19d41ab9906529e44818c1c"
+      "pr": 592,
+      "git_sha": "b98a9b8d826c79bff6349fbe534c69f1b04d96ef"
     },
     "s1/out-review-adjacent": {
-      "pr": 616,
-      "git_sha": "639acb87de85b6f7d19d41ab9906529e44818c1c"
+      "pr": 592,
+      "git_sha": "b98a9b8d826c79bff6349fbe534c69f1b04d96ef"
     },
     "s1/out-review-uncommitted": {
-      "pr": 616,
-      "git_sha": "639acb87de85b6f7d19d41ab9906529e44818c1c"
+      "pr": 592,
+      "git_sha": "b98a9b8d826c79bff6349fbe534c69f1b04d96ef"
     },
     "s5/multi-schedkit": {
       "pr": 595,
