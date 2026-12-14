@@ -142,6 +142,7 @@ See [Themes](themes.md) and [Terminal Setup](terminal-setup.md) for format and p
 
 | `web.allowedDomains` | string[] | None | When set, `web_fetch` and `web_search` reach only these hosts (a domain also matches its subdomains); an empty list blocks every host. Also checked on each redirect hop and on the search API endpoint. Global and managed settings only; project settings are ignored. Managed, global and `NYCODE_WEB_ALLOWED_DOMAINS` (comma-separated) lists intersect: each one that is set must allow the host. |
 | `web.blockedDomains` | string[] | None | Hosts `web_fetch` and `web_search` never reach; wins over `web.allowedDomains`. Global and managed settings only. Managed, global and `NYCODE_WEB_BLOCKED_DOMAINS` lists are joined. |
+| `web.search.endpoint`, `web.search.apiKeyEnv` | string | None | Custom endpoint and API-key environment variable name for the `web_search` provider. Global and managed settings only (managed wins); a project value is ignored, so a repository cannot choose the host that receives an environment variable. |
 
 Keep `retry.provider.maxRetries` at `0` unless provider-level retries are required. Provider retries can delay Nycode from handling quota and usage-limit errors itself.
 
@@ -186,7 +187,7 @@ These keys only exist, validate, and are read here; the built-in extensions that
 | `subagent.respawn` | boolean | `true` | `NYCODE_SUBAGENT_RESPAWN` | Respawn a crashed foreground subagent. |
 | `harness.headless.lean` | boolean | `true` | `NYCODE_HEADLESS_LEAN` | Lean prompt and tools in top-level headless runs. |
 | `harness.headless.trim` | boolean | `true` | `NYCODE_HEADLESS_TRIM` | Trim docs and tool schemas in headless runs. |
-| `harness.headless.tools` | `"lean" \| "all"` | `"lean"` | `NYCODE_HEADLESS_TOOLS` | `"all"` keeps `subagent`, `memory`, `lsp_*`, and `todo` in headless runs. |
+| `harness.headless.tools` | `"lean" \| "all"` | `"lean"` | `NYCODE_HEADLESS_TOOLS` | `"all"` keeps `subagent`, `memory`, `skill`, `lsp_*`, and `todo` in headless runs. |
 | `harness.headless.floor` | boolean | `true` | `NYCODE_HEADLESS_FLOOR` | Add the headless instruction floor. |
 | `tools.bash.backgroundOnTimeout` | boolean | `true` | `NYCODE_BASH_TIMEOUT_BG` | Keep a command that hits a timeout of 120 s or more running in the background instead of killing it: in an interactive session with the `run` extension loaded, the run registry takes it over and reports when it finishes. A shorter timeout is treated as a probe and stops the command. Without the `run` extension, in print mode, in subagents and in a call another tool made (a script) the command stops at its timeout. An adopted command keeps its output pipes to Nycode: after Nycode exits it stops at its next write. `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` turns it off. |
 | `tools.timeouts.bash` | integer (ms) | `600000` | `BASH_DEFAULT_TIMEOUT_MS` | Timeout of a bash call that sets none; clamped to 1000..1800000. |
@@ -216,6 +217,41 @@ These keys only exist, validate, and are read here; the built-in extensions that
 | `hooks` | object | Embedded hooks (below) | none | Hooks by event name, each `[{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "...", "timeout": 30 }] }]` (a hook of the core is `{ "type": "internal", "name": "core-notes" }`); run by the hooks extension. An event named here replaces that event's embedded default. |
 | `statusLine` | object | Embedded claude-hud launcher (below) | none | `{ "type": "command", "command": "...", "padding": 0 }`; status line command. An empty `command` turns the status line off. |
 | `env` | `Record<string, string>` | `{ "EIO_BACKEND": "posix", "PONYTAIL_QUIET_STARTUP": "1" }` | none | Variables exported to the Nycode process, so to hooks and the status line command. A value here overrides the default. |
+
+### Scoped models, auto mode, worktrees, workflows, and cross-session messaging
+
+These keys have no variable. They are read from the merged settings unless the description says otherwise.
+
+| Setting | Type | Default | Description |
+|---|---|---|---|
+| `pathScopedModels` | `{ path, models[] }[]` | none | Directory-scoped `enabledModels`. `path` is a directory prefix (`~/` is expanded); the rule with the longest prefix that contains the current directory on a path-segment boundary supplies the model patterns (`models`, at least one). With no matching rule, `enabledModels` applies. |
+| `autoMode.environment` | `string[]` | none | Trusted hosts, services, or repository conventions given to the auto mode classifier (`--permission-mode auto`). Lists from user, approved project, and managed settings are merged. |
+| `autoMode.allow` | `string[]` | built-in allow rules | Natural-language allow rules for the classifier. `"$defaults"` expands to the built-in rules. A later scope replaces an earlier one. |
+| `autoMode.soft_deny` | `string[]` | built-in soft-deny rules | Natural-language soft-deny rules; supports `"$defaults"`. |
+| `autoMode.hard_deny` | `string[]` | built-in hard-deny rules | Natural-language or `"literal:<substring>"` hard-deny rules; supports `"$defaults"`. Entries set in managed settings are always kept, whatever a lower scope sets. |
+| `autoMode.classifyAllShell` | boolean | `false` | Classify every shell command instead of fast-pathing read-only ones. |
+| `autoMode.model` | string | none | Model pattern for the classifier. `NYCODE_AUTO_MODE_MODEL` (or `CLAUDE_CODE_AUTO_MODE_MODEL`) applies when this is unset. |
+| `worktree.baseRef` | string | the repository default branch | Git ref or branch that new worktrees (`--worktree` and the worktree tools) branch from. |
+| `worktree.sparsePaths` | `string[]` | none | Cone-mode `git sparse-checkout` paths applied when a worktree is created. |
+| `worktree.symlinkDirectories` | `string[]` | none | Repository-relative directories (for example `node_modules`) symlinked into a new worktree. Absolute paths, `..`, `.git`, and directories that resolve outside the repository are skipped. |
+| `disableWorkflows` | boolean | `false` | Turn off the `workflow` tool. A call returns "Workflows are disabled by settings". |
+| `crossSession.enabled` | boolean | `false` | Opt in to local cross-session messaging over a Unix socket (`list_agents` and `send_message`). With it off, no socket opens and no tool is registered. |
+| `crossSession.crossSessionInbound` | `"accept" \| "hold" \| "refuse"` | `"hold"` interactive, `"refuse"` headless (`-p`) | What a session does with a message from another session. The top-level `crossSessionInbound` key is read too, and the `crossSession` one wins. A received message carries no human approval whatever the policy. |
+| `crossSessionInbound` | `"accept" \| "hold" \| "refuse"` | as above | Same policy, set at the top level. |
+
+### Managed policy keys
+
+These keys are honored only from `managed-settings.json`, which an administrator deploys (`/etc/nycode/managed-settings.json` on Linux, `/Library/Application Support/Nycode/managed-settings.json` on macOS, `C:\Program Files\Nycode\managed-settings.json` on Windows). The same key in user or project settings is ignored, so a repository cannot weaken the policy.
+
+| Setting | Type | Default | Description |
+|---|---|---|---|
+| `allowManagedModsOnly` | boolean | `false` | Strip executable extension code that is not built in or managed from user, project, and marketplace plugins; declarative components (skills, commands) stay. |
+| `strictKnownMarketplaces` | `object[] \| string[]` | none | Allow plugin installation only from marketplaces that match one entry (`name`, `host`, `prefix`, or `repo`; a plain string is a name). Anything else fails. |
+| `blockedMarketplaces` | `object[] \| string[]` | none | Refuse plugin installation from marketplaces that match one entry (same matchers). |
+| `extensionsIsolation` | `"worker" \| "in-process"` | `"worker"` | Where third-party extensions run. `NYCODE_EXTENSIONS_ISOLATION` overrides it. The schema accepts only these two values. |
+| `allowManagedHooksOnly` | boolean | `false` | Only managed hooks run: user, project, plugin, and skill hooks are skipped, a status line from a lower scope is dropped, and `/goal` is refused with the reason. |
+| `httpHookAllowedEnvVars` | `string[]` | none (no restriction) | Environment variables an HTTP hook may expand in its headers. Lower scopes can only narrow a managed list: each hook's own `allowedEnvVars` is intersected with it. |
+| `disableBypassPermissionsMode` | `"disable"` | none | Lock bypass permissions off: `permissions.bypass`, `NYCODE_BYPASS_PERMISSIONS`, and `/bypass` stop working. Also read inside `permissions`. |
 
 `quietStartup`, `retry`, and `shellCommandPrefix` above carry the pre-migration Nycode defaults. `defaultProjectTrust` was `"never"` there; it is `"ask"` now, so entering an untrusted project prompts once and saves the decision instead of needing `/trust` and a restart.
 

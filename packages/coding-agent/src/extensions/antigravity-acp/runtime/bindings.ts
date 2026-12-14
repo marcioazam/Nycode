@@ -6,6 +6,10 @@ import type {
 } from "@agentclientprotocol/sdk/unstable";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Context, Model, ToolResultMessage } from "@nycode/ai";
+import {
+	sanitizeDisplayLine,
+	sanitizeDisplayLines,
+} from "../../../modes/interactive/mode-ui/display-text/sanitize-display-text.ts";
 import { authMethodFor, type HarnessMode } from "../acp/policy/compliance.ts";
 import type { AntigravityAcpConnection, AntigravityConnectionOptions } from "../acp/protocol/connection.ts";
 import { AntigravityAcpError } from "../acp/protocol/errors.ts";
@@ -13,7 +17,8 @@ import type { AcpNewSessionResponse } from "../acp/protocol/session-state.ts";
 import { canonicalJson } from "../acp/setup/runtime-manifest.ts";
 import type { PermissionMode, ToolActivityMode } from "../config.ts";
 import { PERMISSION_RESULT_KIND, PERMISSION_TOOL_NAME } from "../constants.ts";
-import type { PiMcpBridge, PiToolInvocation, ToolOmission } from "../mcp/bridge.ts";
+import type { PiMcpBridge, PiToolInvocation } from "../mcp/bridge.ts";
+import type { ToolOmission } from "../mcp/projection.ts";
 import { currentSystemInstructions } from "../stream/context.ts";
 import type { PiEventWriter } from "../stream/pi-events.ts";
 import type { RuntimeMetrics } from "./status.ts";
@@ -145,6 +150,18 @@ export async function authenticateForCredential(
 	);
 }
 
+// JSON escapes only U+0000-U+001F. DEL, the C1 controls (U+009B is the 8-bit CSI, U+009D the OSC) and the bidi
+// format characters stay raw, so they are written as \uXXXX: the details stay valid JSON and show that a hidden
+// character was there.
+const UNESCAPED_HIDDEN_CHARACTERS = /[\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+
+function escapeHiddenCharacters(json: string): string {
+	return json.replace(
+		UNESCAPED_HIDDEN_CHARACTERS,
+		(character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+	);
+}
+
 export function permissionView(permission: PendingPermission): PermissionView {
 	const call = permission.request.toolCall;
 	const details = {
@@ -153,13 +170,14 @@ export function permissionView(permission: PendingPermission): PermissionView {
 		content: call.content,
 		rawInput: call.rawInput,
 	};
-	const visibleDetails = JSON.stringify(details, null, 2).slice(0, 8_000);
+	const visibleDetails = escapeHiddenCharacters(JSON.stringify(details, null, 2)).slice(0, 8_000);
 	return {
 		id: permission.id,
-		title: `${call.title ?? "Antigravity requests permission"}\n\n${visibleDetails}`,
+		// The agent chooses the title and option names; the dialog must not draw its escape sequences.
+		title: `${sanitizeDisplayLines(call.title ?? "Antigravity requests permission")}\n\n${visibleDetails}`,
 		options: permission.request.options.map((option) => ({
 			id: option.optionId,
-			label: option.name,
+			label: sanitizeDisplayLine(option.name),
 			kind: option.kind,
 		})),
 	};

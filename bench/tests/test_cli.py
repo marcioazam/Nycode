@@ -470,6 +470,35 @@ def test_execute_resume_keeps_valid_runs_and_reruns_errors(tmp_path: Path) -> No
     assert json.loads((out / "meta.json").read_text())["cost_usd"] == pytest.approx(1.2)
 
 
+def test_execute_resume_reruns_only_infra(tmp_path: Path) -> None:
+    """Same rule as `sota run --resume`: only infra rows are redone (a paid `harbor exit` row is infra by its prefix, `runners.is_infra`), a paid failure stays a result."""
+    steps = two_suite_cfg(tmp_path, 5)
+    out = tmp_path / "o"
+    out.mkdir()
+    kept = [
+        rn.make_run("s4", "a0", 0, True, cost_usd=0.4),
+        rn.make_run("s4", "a1", 0, False, cost_usd=0.3, error="agent timeout after 600s"),
+        rn.make_run("s4", "a2", 0, False, cost_usd=0.2, error="refusal"),
+        rn.make_run("s4", "a3", 0, False, cost_usd=0.5, error="max_budget_usd"),
+    ]  # fmt: skip
+    infra = rn.make_run("s5", "z", 0, False)
+    harbor = rn.make_run("s4", "a4", 0, False, cost_usd=0.1, error="harbor exit 2")
+    assert infra["error"] == rn.INFRA_ERR and all(rn.is_infra(r) is False for r in kept)
+    rows = (*kept, harbor, infra)
+    (out / "runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    arms = make_arms(tmp_path, CC_ARM)
+    code = rb.execute("fake", "full", "m", 9.0, steps, arms, out, resume=True)
+    runs = read_runs(out)
+    assert code == 0
+    assert runs[:4] == kept  # not re-executed: same error, cost and passed
+    assert len(runs) == 6 and infra not in runs and harbor not in runs
+    redone = {(r["suite"], r["task_id"]): r for r in runs[4:]}
+    assert set(redone) == {("s5", "z"), ("s4", "a4")}
+    for r in redone.values():
+        assert (r["error"], r["passed"], r["cost_usd"]) == (None, True, pytest.approx(0.4))  # fmt: skip
+    assert json.loads((out / "meta.json").read_text())["cost_usd"] == pytest.approx(2.2)
+
+
 def test_execute_without_resume_truncates(tmp_path: Path) -> None:
     steps = two_suite_cfg(tmp_path, 1)
     out = tmp_path / "o"

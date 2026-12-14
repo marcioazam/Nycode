@@ -57,6 +57,8 @@ Measured 2026-12-04 to 2026-12-09 with Claude Sonnet 5.5 (effort medium), one su
 
 Nycode's pass@1 covers 78 tasks: on 3 security-themed tasks (`crack-7z-hash`, `vulnerable-secret`, `break-filter-js-from-html`) the model API refused every Nycode run, and the bench drops refusals as runs that say nothing about the agent. Counting those 7 refusals as failures, Nycode solves 79.0%.
 
+Until a fix of 2026-12-12 the bench's Terminal-Bench bundle left out the package's `resources/`, which the npm package and the binary ship. These Nycode Terminal-Bench numbers (2.1.0) were therefore measured without the headless contract, the `skill` tool and the ponytail text of `SKILL.md`. On the build of the goal rounds of 2026-12-11 that was about 800 fewer first-request tokens (estimated, not measured); the effect on the pass rate was not measured.
+
 **Internal suites:** 49 tasks with 2 or 3 runs each (125 runs per agent).
 
 - S8: 12 repositories of 20 to 40 files with a spec and hidden tests.
@@ -94,7 +96,7 @@ The comparison is paired by task, with Nycode against each reference and a 90% i
 ### `main` baseline
 
 <!-- bench:base -->
-- **Current `main` baseline (2026-12-10, Nycode 2.1.0, `2e2649f`):** 422 of 432 runs pass; mean per-task pass rate 97.6% (90% interval 95.8% to 99.2%, task bootstrap) on 42 tasks, US$ 12.79 in total. It estimates accuracy on this fixed task set, not general accuracy. 4 tasks were re-measured by later pull requests. The `bench-pr` gate compares every pull request against it.
+- **Current `main` baseline (2026-12-12, Nycode 2.1.0, `0ea0ea8`):** 433 of 444 runs pass; mean per-task pass rate 97.9% (90% interval 95.8% to 99.6%, task bootstrap) on 42 tasks, US$ 12.37 in total. It estimates accuracy on this fixed task set, not general accuracy. 6 tasks were re-measured by later pull requests. The `bench-pr` gate compares every pull request against it.
 <!-- /bench:base -->
 
 The suite's only external part is S2. Its 4 Terminal-Bench 2.0 task files match the official `laude-institute/terminal-bench-2` commit `69671fba` byte for byte. Notes: [docs/bench/baseline-main-2026-12-02.md](docs/bench/baseline-main-2026-12-02.md).
@@ -106,7 +108,7 @@ The gate passes a pull request when accuracy is not worse than `main` and cost i
 <!-- bench:rounds -->
 | PR | Head | Date | Verdict | Accuracy vs base (interval) | Cost vs base | Turns vs base | Look | Runs live / reused | Spend |
 |---|---|---|---|---|---|---|---|---|---|
-| #588 | `95e3101` | 2026-12-10 | PASS | +0.0 to +3.0 pp (90%) | 0.972x | 1.00x | 2 | 180 / 0 | US$ 4.54 |
+| #595 | `da42d80` | 2026-12-13 | PASS | -0.3 to +1.5 pp (90%) | 0.986x | 1.00x | 3 | 208 / 0 | US$ 5.16 |
 <!-- /bench:rounds -->
 
 ### Limits
@@ -423,7 +425,7 @@ Every pull request and push to `main` is verified by SHA-pinned, least-privilege
 
 | Workflow | What it verifies |
 | --- | --- |
-| [`ci.yml`](.github/workflows/ci.yml) | Offline/online build, Biome lint/format, `tsc --noEmit`, pinned deps, entry-graph budgets, `install-lock` sync, changelog immutability, full workspace test suites (`coding-agent` and `other`) and MCP conformance |
+| [`ci.yml`](.github/workflows/ci.yml) | Offline/online build, Biome lint/format, `tsc --noEmit`, pinned deps, entry-graph budgets, `install-lock` sync, changelog immutability, full workspace test suites (`coding-agent` and `other`), V8 diff coverage of at least 80% on the changed `packages/*/src` lines, and MCP conformance |
 | [`ci-static.yml`](.github/workflows/ci-static.yml) | Python (`ruff`, `mypy --strict`, `pytest` + `diff-cover >= 80%`), Shell (`shellcheck`, `shfmt`), Markdown (`markdownlint`), fork seam inventory (`seams 24/24 --strict`), residue/scope gates, structure budgets and mutation checks |
 | [`instruction-budget.yml`](.github/workflows/instruction-budget.yml) | Token ceilings for the instructions loaded on every call, per group: `product` (the shipped contract, rules and skill/agent catalog) and `repo` (this repository's `AGENTS.md` and its `.nycode/` skill/agent catalog); growth in either group needs the `budget-increase` label |
 | [`ci-security.yml`](.github/workflows/ci-security.yml) | Hardened runner (`egress-policy: block`) running `gitleaks`, `trufflehog`, `semgrep`, `osv-scanner`, `actionlint` and `zizmor` |

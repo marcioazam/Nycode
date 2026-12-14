@@ -10,7 +10,9 @@ import { must } from "./must.ts";
 
 function loadMarkdownParser(html: string): (text: string) => string {
 	const sessionData = html.match(/<script id="session-data" type="application\/json">([^<]+)<\/script>/)?.[1];
-	const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map((match) => must(match[1], "script body"));
+	const scripts = [...html.matchAll(/<script(?: nonce="[^"]*")?>([\s\S]*?)<\/script>/gi)].map((match) =>
+		must(match[1], "script body"),
+	);
 	const viewer = scripts.pop();
 	if (!sessionData || !viewer) throw new Error("Missing exported session data or viewer script");
 	const context = createContext({

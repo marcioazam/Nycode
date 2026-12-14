@@ -8,7 +8,7 @@ import {
 	type OAuthChallenge,
 	OAuthIssuerMismatchError,
 } from "@nycode/mcp/oauth";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryAuthStorageBackend } from "../../../../src/core/auth/auth-storage.ts";
 import {
 	createMcpAuthProvider,
@@ -81,12 +81,19 @@ describe("MCP OAuth refresh", () => {
 	it("cancels a sign-in that waits for another process's refresh", async () => {
 		const { server, lockDir, process } = await signedIn();
 		let release = () => {};
+		let acquired = () => {};
+		const lockTaken = new Promise<void>((resolve) => {
+			acquired = resolve;
+		});
 		const held = process().store.withRefreshLock(
 			() =>
 				new Promise<void>((resolve) => {
 					release = resolve;
+					acquired();
 				}),
 		);
+		// Lock acquisition is asynchronous: sign in only once the other process holds the lock.
+		await lockTaken;
 		// The sign-in's store, recording its wait for the lock.
 		const store = process().store;
 		let waiting: Promise<unknown> | undefined;
@@ -106,7 +113,9 @@ describe("MCP OAuth refresh", () => {
 			prompt: { showAuthorizationUrl: () => {}, promptForRedirectUrl: async () => undefined },
 			signal: controller.signal,
 		});
-		setTimeout(() => controller.abort(), 200);
+		// Abort only once the sign-in is waiting on the lock.
+		await vi.waitFor(() => expect(waiting).toBeDefined());
+		controller.abort();
 		await expect(signIn).rejects.toBeInstanceOf(McpSignInCancelledError);
 
 		release();

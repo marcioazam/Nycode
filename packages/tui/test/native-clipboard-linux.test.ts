@@ -14,11 +14,33 @@ const exec = promisify(execFile);
 const fixtures = fileURLToPath(new URL("./fixtures/", import.meta.url));
 const native = fileURLToPath(new URL("../native/linux/", import.meta.url));
 const supported = process.platform === "linux" && ["arm64", "x64"].includes(process.arch);
-const dependenciesAvailable =
-	supported &&
-	spawnSync("sh", ["-c", "command -v cc && command -v Xvfb && command -v xclip && pkg-config --exists xcb"], {
-		stdio: "ignore",
-	}).status === 0;
+
+function hasCommand(tool: string): boolean {
+	return spawnSync("sh", ["-c", 'command -v "$1"', "sh", tool], { stdio: "ignore" }).status === 0;
+}
+
+/** What the tests below need but this host lacks; empty when they can run. */
+function missingDependencies(): string[] {
+	const missing = ["cc", "Xvfb", "xclip", "pkg-config"].filter((tool) => !hasCommand(tool));
+	if (
+		!missing.includes("pkg-config") &&
+		spawnSync("pkg-config", ["--exists", "xcb"], { stdio: "ignore" }).status !== 0
+	) {
+		missing.push("xcb headers (pkg-config xcb)");
+	}
+	return missing;
+}
+
+const missingTools = supported ? missingDependencies() : [];
+const dependenciesAvailable = supported && missingTools.length === 0;
+
+// A skipped test is not a pass: where CI is meant to install the tools (ci.yml, "Install system dependencies"),
+// a missing one fails the run instead of silently skipping the native C code.
+if (supported && process.env.CI === "true" && missingTools.length > 0) {
+	it("has the system dependencies CI installs", () => {
+		assert.fail(`native clipboard tests need: ${missingTools.join(", ")}`);
+	});
+}
 
 interface ReaderResult {
 	ok: boolean;

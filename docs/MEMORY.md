@@ -15,12 +15,46 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 
 ## Entradas
 
+- 2026-12-12 bench: o bundle do Harbor (`bench/harbor/bundle.sh`) não levava `packages/coding-agent/resources/`, que o
+  pacote npm (`files`) e o binário (`build-binaries.sh`) levam. No contêiner do Terminal-Bench o prompt saía sem
+  contrato (o piso do headless não acha `instructions/headless.md`), sem a ferramenta `skill` e com o `<ponytail>` do
+  texto de reserva. Medido: 3.877 tokens no 1º pedido do controle das rodadas 1 e 2 do goal 2026-12-11 (mediana de 162,
+  `docs/bench/goal-2026-12-11.md`); estimado pela contagem de caracteres (±60, sem medida de tokens): ~4.670 com
+  `resources/`. O efeito no acerto não foi medido. A lista do §2.2 de `09-paridade-e-benchmark.md` partia do que o JS
+  do bundle precisa para rodar, sem decisão sobre `resources/`. Agora o `bundle.sh` copia os arquivos rastreados de
+  `resources/` menos o que o `resources/.npmignore` tira do pacote npm (`schemas/` não é lido pelo runtime e fica de
+  fora), e falha se o contrato ou o ponytail não entrarem (checkout sem git ou `resources/` não rastreada). Rodadas de
+  TB anteriores medem a variante sem `resources/`. Evidência: `bench/tests/harbor/test_nycode_bundle.py`.
+
+- 2026-12-12 ci: o CI hidrata os dados de modelos do catálogo ao vivo do models.dev (`npm run hydrate:model-data`),
+  então um modelo que o models.dev remove quebra `build-check` e `test (other)` em todo PR no mesmo dia (`getModel`
+  com id removido deixa de compilar e `openai-responses-compat.test.ts` cai em `undefined.compat`), sem mudança
+  no repositório. O upstream costuma corrigir; portar só a parte de catálogo, fiel ao texto, para o próximo sync
+  mesclar limpo. Caso de 2026-12-12: o models.dev removeu OpenAI `gpt-5`, `gpt-5-mini`, `gpt-5-nano` e `gpt-5-pro`;
+  os testes passaram para `gpt-5.4-mini` / `gpt-5.4` / `gpt-5.1` (o caso "sem xhigh"). Evidência: PR #606, run
+  48993663633, jobs 150693729785 e 150693729659; commit upstream 7175d0663 (#13058). No mesmo dia a lista
+  `zai-coding-plan` caiu de 8 para 3 modelos (restaram `glm-5.3`, `glm-5.3-flash`, `glm-5.4`); o upstream não tinha
+  correção, então a correção é própria, só em testes (#608): ids trocados pelos três restantes (o `glm-5.3-flash`
+  no teste de preço de API, porque o preço dele no plano é zero), e o que valia só para `glm-5.2` e `-highspeed`
+  (mapa `off: "none"`, custo zero sem preço de API) passou para
+  `packages/ai/test/catalog/providers/labs-cn/zai-models.test.ts`, com fonte sintética.
+
+- 2026-12-12 testes: num e2e com tmux, `tmux kill-server` volta antes de as CLIs que ele derruba terminarem o
+  desligamento, e uma CLI ainda gravando no diretório do agente fez o `rmSync` da limpeza falhar com `ENOTEMPTY`
+  mesmo com novas tentativas. A limpeza espera sair todo processo que cita o diretório privado na linha de comando
+  (`pgrep -f`) e só então remove; quem sobra depois do prazo leva SIGKILL. Evidência: CI do #595, job 150747235632
+  (`native-cli-e2e.test.ts`, `ENOTEMPTY ... dequeue/agent`); `test/modes/interactive/send-now/teardown.ts` e o teste
+  ao lado.
+
 - 2026-12-02 testes: `./test.sh` herda o `TMPDIR`, e o de um subagente do Nycode é longo
   (`/tmp/nycode-scratch/<pid>-<id>`, `core/subagent/scratch.ts`). Com ele, dois testes do coding-agent falham só
   pelo tamanho do caminho: `bg-sessions/lifecycle.test.ts` (`listen EINVAL`, socket Unix acima do limite de
   `sun_path`) e `transcript/render.test.ts` (`toolLine` trunca o caminho). Gate rodado por subagente usa
   `TMPDIR=/tmp ./test.sh`, como no CI. Evidência: 2/27 falham com o `TMPDIR` longo e 27/27 passam sem ele, no head
   `00c30570d` de `feat/cos597c-sota`.
+  Em 2026-12-12 o mesmo erro apareceu em `extensions/cross-session/` (`hardening`, `security-and-uds`,
+  `confirm-preview`: 10 de 14 falham com `TMPDIR` de 110 caracteres); os três passaram a criar o diretório dos sockets
+  com `mkdtempSync` em `/tmp`, como os testes de `bg-sessions`.
 
 - 2026-12-10 testes: `Failed to load extension "builtin:subagent": EACCES: permission denied, rm
   '/tmp/nycode-scratch/<pid>-<id>'` ao abrir um subagente vem de um scratch antigo (dono morto) com um diretório
@@ -49,6 +83,22 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   verdes porque rodam em Node. Usar import de namespace para APIs só do Node. `scripts/build-binaries.sh` agora roda
   `--version` do binário da plataforma local. Evidência: `nycode --version` do `main` `bc9519f` dava `SyntaxError`.
 
+- 2026-12-12 bench: `bench run --resume` agora refaz só linhas de infraestrutura (`runners.is_infra`: erro sem custo,
+  `infra`, `harbor exit`), como o `sota run --resume` já fazia; antes, refazia também falhas pagas (timeout do agente
+  com custo, `refusal`, `max_budget_usd`), dando uma segunda chance ao braço retomado. Evidência:
+  `_kept_runs` em `bench/run.py` e `test_execute_resume_reruns_only_infra` em `bench/tests/test_cli.py`.
+- 2026-12-12 bench: no TB 2.x pelo Harbor, quando a conta OAuth do bench esgota a cota, qualquer braço (Nycode ou de
+  referência) termina a execução com `ApiRateLimitError` e a transcrição (`agent/pi.txt`) traz "Server requested Ns retry
+  delay". A janela da conta reabre N segundos depois do fim dessa execução. Retomar antes disso só gera outra linha
+  de infraestrutura. Uma rodada de 810 execuções usou quatro janelas, e a última execução, ao bater no limite,
+  segurou a rodada por 14.447 s. Evidência: `latest_reset` em `goal11-tools/r2-resume-prep.py` e o registro da
+  rodada 2 em `docs/bench/goal-2026-12-11.md`.
+- 2026-12-12 bench: numa etapa interna (S1), o `bench/run.py run --resume` refaz todas as repetições de um caso que
+  tenha alguma faltando ou de infraestrutura, porque o runner de evals recebe um único `--k`. Depois, `fresh()`
+  descarta as repetições que já tinham resultado, mas o custo delas foi pago. Num braço de referência (`cc-vanilla`,
+  `pi-vanilla`), isso roda de novo um caso já rodado. Por isso uma rodada parcial de referência na S1 para e espera
+  decisão, em vez de ser retomada. Evidência: `bench/run.py`, etapa `internal` (`todo`, `runners.run_s1` e
+  `fresh(part)`).
 - 2026-12-03 bench: `bench.cli record` define `BENCH_API_BASE_URL` para um proxy em localhost, mas os casos `sec-*` da
   S1 rodam com `bwrap --unshare-net` e não o alcançam (recebiam respostas sintéticas vazias e estouravam 600 s como
   `infra: no model spend`). `runners.run_s1` remove `BENCH_API_BASE_URL` e `bench/run.py` executa etapas `internal` em
@@ -122,6 +172,16 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   e `runtime-safety-quota` do `antigravity-acp`, `tool-renderer-examples.test.ts` (60 s) e `bidirectional-protocol.test.ts`
   (timeout no `initialize`). Antes de culpar uma mudança, rode esses arquivos sozinhos e confira `uptime`. Evidência:
   duas rodadas com 1 e 6 falhas, os 6 arquivos com 108 de 108 testes passando sozinhos (`docs/audits/soteiros-agent-2026-12-09.md`).
+- 2026-12-12 bench: com uma rodada paga no mesmo host e o gate a nice 19 (pytest em 559 s em vez de ~240 s), dois testes de
+  `bench` falharam por carga: `bench/routing/test_run.py::test_unknown_cost_and_timeout` (o `timeout=0.5` do
+  `run_attempt` corre desde o `Popen`; a partida do interpretador do falso passava disso e o `message_end` sem custo
+  não era lido: `cost_unknown == 0`) e os três testes de `bench/tests/select/test_replay.py` que gravam com o braço
+  falso (`make_case` tem `timeout_s` 3, curto para interpretador mais uma ida HTTP). Um `time.sleep` no topo do
+  falso reproduz as duas falhas; os testes agora usam teto de 5 s (o falso dorme 30 s) e `timeout_s=120` (a corrida
+  acaba quando o braço sai). Timeout curto só cabe onde ele é o comportamento testado e o falso já emitiu antes dele.
+  Evidência: `test_unknown_cost_and_timeout` em `bench/routing/test_run.py` e `ARM_TIMEOUT_S` em
+  `bench/tests/select/test_replay.py`; o gate de 2026-12-12 03:36 (rodada paga no host) falhou nos dois, e o do
+  `187f963d0` (carga 20 a 40) passou.
 - 2026-12-01 chord: `app.test.ts` "marks base for a change of `base`'s files…" falhava ~16% sob carga (`expect(marks.some(… base)).toBe(false)`,
   linha 528): `writeFile` trunca antes de escrever, e um `#compareNow` do watcher que lê entre os dois vê arquivo vazio
   e publica `base: true` até a comparação seguinte. É o escritor não atômico do teste, não o watcher (um leitor não
@@ -151,7 +211,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   disparar (teste de vazamento do `mistral-conversations`; correção: timer limpo ao chegar o cabeçalho), e o libuv do
   Node 22 faz `listen` num caminho de socket Unix maior que `sun_path` truncando o nome em vez de falhar (daemon de
   sessão em segundo plano pendurado com `ENOENT` no `chmod`; correção: recusar o caminho antes do `listen`). Falha que
-  só aparece no CI: rodar o teste com o Node 22 antes de mexer no teste.
+  só aparece no CI: rodar o teste com o Node 22 antes de mexer no teste. Vale também para teste de tempo: em 2026-12-11
+  o `emphasis-scaling.test.ts` mediu 9,1x para entrada 4x no CI (limite 8x) e passou no gate local, porque o parse
+  superlinear de Markdown pesa mais no Node 22 (`"[x] ".repeat(n)`: 14x no Node 22 contra 8,7x no Node 24). Evidência:
+  PR #595, job `test (other)` de `c831dc2cf`.
 - 2026-12-06 gitleaks: o `ci-security` roda `check-leaks.sh --history` sobre todo o histórico do head, e os commits
   antigos ainda têm os arquivos nos caminhos de antes. Ao mover um teste listado num allowlist de `.gitleaks.toml`,
   acrescentar o caminho novo sem tirar o antigo; trocar um pelo outro deixou o scan de árvore limpo e o de histórico
@@ -182,7 +245,11 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-12-09 docs: `scripts/check-refs.py` (no `ci-static`) exige que as skills citadas pelo nome com hífen em
   `docs/` existam em `packages/coding-agent/resources/skills` (`SKILL_PATTERNS`, `:38-44`); uma skill do harness
   pessoal citada assim derruba o gate. Cite pelo caminho fora do repositório (`~/.nycode/agent/skills/<nome>/SKILL.md`);
-  o `scripts/refs-allow.txt` só vale para caminhos sob `packages/coding-agent/resources`. Evidência:
+  o `scripts/refs-allow.txt` só vale para caminhos sob `packages/coding-agent/resources`. O mesmo vale para o comando:
+  `skill:` seguido de um nome em minúsculas, em qualquer arquivo publicado (comentário de código, Markdown, JSON), conta
+  como skill citada; o placeholder do comando escrito assim reprovou o gate do PR #597 (comentário de
+  `headless-lean/index.ts`) e o do PR #599 (linha de status de `docs/bench/goal-2026-12-11.json`). Escreva o nome entre
+  `<` e `>` ou descreva o comando. Evidência:
   `scripts/check-refs.py:296-301`, `docs/audits/soteiros-evals-2026-12-09.md` (tarefa 13).
 - 2026-12-04 bench: as soluções oráculo do TB 2.1 baixam de hosts fora dos registros de pacote: `download.qemu.org` e
   `archive.org` (install-windows-3.11), `opam.ocaml.org` e `coq.inria.fr` (compile-compcert), `www.povray.org`
@@ -600,6 +667,16 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   que falhou lê `respawnEnabled()` dali; antes só `NYCODE_SUBAGENT_RESPAWN === "0"` o desligava e `subagent.respawn`
   no settings.json era resolvido sem consumidor (BUG-AG). Um teste E2E de reinício usa
   `NYCODE_SUBAGENT_RESPAWN_DELAY_MS` (padrão 20 s e 60 s). Evidência: `test/e2e/agentic/delegation.e2e.test.ts` (X3).
+- 2026-12-11 medição: o pico de RSS (`ru_maxrss`, `/usr/bin/time`) do binário Bun do Nycode varia ~28 MiB com a
+  residência das páginas do próprio executável (tmpfs ou cache de página, mais o fault-around do kernel), sem mudança
+  no build: o mesmo arquivo mediu 94 MiB e 122 MiB no `--version` com 10 minutos de diferença, e duas árvores com o
+  mesmo código pareceram diferir 29 MiB. Compare builds só em rodadas intercaladas na mesma janela e use RssAnon
+  (smaps) como custo por processo. Evidência: `docs/perf/setup-lazy-binario-2026-12-11.md`.
+- 2026-12-11 binário: compile variantes do binário a partir do `packages/coding-agent` da própria árvore, como o
+  `build:binary`. Uma entrada fora do repositório que importa `@nycode/ai/...` pelo `node_modules` puxa o `dist`,
+  enquanto o CLI resolve `@nycode/*` pelos `paths` do tsconfig (o `src`), e módulos com estado ficam duplicados
+  (`auth/oauth/load.ts`): o registro cai numa cópia e o uso lê a outra. Sintoma: `Cannot find module
+  '/$bunfs/root/authorization-code/anthropic.ts'` no login.
 - 2026-12-11 bench: o braço `nycode` (`bench/arms/nycode`, via `bench_pi_base_url` de `bench/arms/oauth-token.sh`)
   reescreve o `providers.anthropic.baseUrl` do `models.json` do stage a cada partida: usa `$BENCH_API_BASE_URL` e
   REMOVE a chave quando a variável não existe. Quem redireciona o braço a um servidor local só escrevendo o
@@ -617,6 +694,16 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `bench/arms/oauth-token.sh` guarda a trava de refresh. Uma suspensão do host não dispara o timeout do agente antes
   da hora (o asyncio usa o relógio monotônico), mas soma a janela ao `wall_s` e pode vencer o token OAuth. Evidência:
   `~/.local/state/tmp-guard.log` e o journal de 2026-12-11 (04:22-08:56); testes `test_*_gives_harbor_a_disk_tmpdir`.
+- 2026-12-13 bench: uma rodada longa do TB (`sota run`, horas) não impede a suspensão do host, e um desligamento
+  pedido pela sessão gráfica mata a rodada. Na rodada 3 do goal 2026-12-11 o host suspendeu às 03:21 (`systemd-logind`),
+  acordou às 10:18:57 e desligou às 10:19:48 (`gnome-shell endSessionDialog` às 10:19:46): 7 trials morreram sem
+  linha, que o `--resume` refaz, e 1 gravou com custo `401 ... OAuth access token has expired`. Essa linha o
+  `--resume` não refaz (`runners.is_infra` só refaz erro sem custo), e o `stats.excluded_run` tira a tarefa do
+  pareamento. Lançar como unidade de usuário do systemd sob `systemd-inhibit --what=sleep:idle --mode=block`, que
+  bloqueia a suspensão pelo logind (um pedido forçado ainda passa). O inibidor não cobre o desligamento, e a unidade
+  também morre nele: a recuperação é o `--resume` mais a retirada das linhas pagas de infraestrutura. Evidência:
+  journal de 2026-12-13 (03:21:24, 10:18:57, 10:19:46 e 10:19:48) e "Incidente da rodada 3" em
+  `docs/bench/goal-2026-12-11.md`.
 - 2026-12-11 testes: limite de tempo de parede em teste unitário falha com a máquina carregada pelo bench. O `reads
   deep nesting without recursion and in linear time` (`packages/ai/test/utils/json/streaming-json/`
   `malformed-changes-and-cost.test.ts`) pedia menos de 5 s de `performance.now()` e reprovou o gate local com 6.483 ms
@@ -628,7 +715,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `packages/coding-agent/test/antigravity-acp/runtime/late-tool-result.test.ts` tinham 3 s cada (~1,3 s isolados) e
   um estourou num gate local de 2026-12-11 com carga ~80; o prazo passou a 15 s, como o do
   `session-store-concurrency.test.ts` da mesma extensão, e continua pegando travamento (os asserts são de
-  comportamento, não de tempo).
+  comportamento, não de tempo). E `packages/tui/test/markdown/inline/emphasis-scaling.test.ts` media parede (melhor de
+  três) e reprovou com carga ~74 (401 ms para ~70 ms de trabalho); agora mede CPU, e o parser quadrático de antes
+  ainda reprova (13 s de CPU).
 - 2026-12-11 retry: o retry do agente (`retry.enabled`; `prepareRetry` em `core/agent-session/run/recovery.ts`)
   espera só o backoff exponencial (`retry.baseDelayMs * 2^(n-1)`, teto `retry.maxAgentDelayMs`) e não lê o
   `Retry-After` de um 429, como o upstream. Quem espera o atraso pedido pelo servidor é o retry do provedor
@@ -674,6 +763,12 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   JSON cortados num `tool_execution_start`. `process.getActiveResourcesInfo()` lista só o que segura o loop
   (timer `unref` fica de fora) e serve de teste. Evidência: `test/e2e/process/run.e2e.test.ts` (E2-51, e o E2-2
   que falhava raro sob carga) e `test/extensions/run/log-cap-and-wait.test.ts`.
+- 2026-12-11 testes: o TruffleHog do `ci-security` (`scripts/check-leaks.sh`, também em resultados não verificados)
+  marca um literal de string `esquema://usuário:senha@host` como URI com credencial, mesmo falsa. Num teste que
+  precisa de URL com credencial, monte-a em tempo de execução com a API `URL` (`url.username`, `url.password`), em vez
+  de pôr o arquivo na lista de exclusão do script: a exclusão tira o arquivo inteiro da varredura. Evidência:
+  `packages/coding-agent/test/self-update/managed-install-fetch.test.ts` (o literal reprovou o gate local; a versão
+  com a API `URL` passa no TruffleHog e o teste ainda falha se o erro repetir a URL).
 - 2026-12-11 testes: no fixture `packages/coding-agent/test/antigravity-acp/fixtures/fake-agent.mjs`, a ordem entre a
   chamada da ponte MCP (HTTP) e um pedido de permissão (stdio) não pode depender de atraso fixo. Com a máquina
   carregada, o `setTimeout(..., 20)` depois do handshake disparava antes de a ponte receber a chamada, e o caso
@@ -698,3 +793,11 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `bidirectional-protocol.test.ts` (RPC): o `initialize` do servidor de teste, que carrega as fontes TypeScript do
   agente, herdava os 5 s do teste de travamento e estourou com carga ~40; o handshake agora usa os 30 s padrão do
   cliente (`initializeTimeoutMs`), e os 5 s ficam só para o `prompt` que o teste confere.
+- 2026-12-11 CI: o gate local (`verify-all.sh`) não roda o job `mcp-conformance` do CI (`npm run
+  test:mcp-conformance`, que baixa `@modelcontextprotocol/conformance` com `npx`). Mudança no fluxo de autorização do
+  cliente MCP que muda o que a suíte reporta só aparece no CI: um check que deixa de ser reportado conta como regressão
+  contra `packages/coding-agent/test/extensions/mcp/conformance/baseline.json`. Ao mexer em `src/extensions/mcp/`,
+  rodar `npm run test:mcp-conformance` antes do push e atualizar o baseline e o README da pasta na mesma mudança.
+  Evidência: PR #595, job `mcp-conformance` de `c831dc2cf` (`auth/resource-mismatch` deixou de reportar
+  `authorization-server-metadata` depois que o cliente passou a conferir o recurso antes de consultar o servidor de
+  autorização).

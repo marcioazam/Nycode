@@ -190,6 +190,68 @@ describe("public hooks (seam K10)", () => {
 		}
 	});
 
+	it("rejects a scheme that is malformed or that the default opener or the OS serves", () => {
+		const tui = new TuiAltScreen(new VirtualTerminal(20, 5));
+		for (const scheme of [
+			"",
+			"app-copy",
+			"1app:",
+			"app copy:",
+			":",
+			"app-copy::",
+			"https:",
+			"HTTP:",
+			"mailto:",
+			"File:",
+		]) {
+			assert.throws(() => handleLinkScheme(tui, scheme, () => {}), Error, `scheme ${JSON.stringify(scheme)}`);
+		}
+		assert.doesNotThrow(() => handleLinkScheme(tui, "App+copy.v-2:", () => {}));
+	});
+
+	it("never calls a handler for a URL without a scheme, and never opens it", async () => {
+		const terminal = new VirtualTerminal(30, 5);
+		const opened: string[] = [];
+		const handled: string[] = [];
+		const tui = new TuiAltScreen(terminal, false, undefined, { openUrl: (url) => opened.push(url) });
+		try {
+			handleLinkScheme(tui, "app-copy:", (url) => handled.push(url));
+			tui.addChild(new Text([osc8("bare", "example.com/x"), osc8("path", "/etc/passwd")].join("\n"), 0, 0));
+			tui.start();
+			await terminal.waitForRender();
+			for (const row of [1, 2]) {
+				terminal.sendInput(`\x1b[<0;2;${row}M`);
+				terminal.sendInput(`\x1b[<0;2;${row}m`);
+			}
+			await terminal.waitForRender();
+			assert.deepStrictEqual(handled, []);
+			assert.deepStrictEqual(opened, []);
+		} finally {
+			tui.stop();
+		}
+	});
+
+	it("gives a registered scheme its URL even when the default path would refuse it, and never to the opener", async () => {
+		const terminal = new VirtualTerminal(60, 5);
+		const opened: string[] = [];
+		const handled: string[] = [];
+		const tui = new TuiAltScreen(terminal, false, undefined, { openUrl: (url) => opened.push(url) });
+		try {
+			handleLinkScheme(tui, "app-copy:", (url) => handled.push(url));
+			const unsafe = `app-copy:${"x".repeat(9000)}`; // over the hyperlink length bound, so not a safe target
+			tui.addChild(new Text(osc8("long", unsafe), 0, 0));
+			tui.start();
+			await terminal.waitForRender();
+			terminal.sendInput("\x1b[<0;2;1M");
+			terminal.sendInput("\x1b[<0;2;1m");
+			await terminal.waitForRender();
+			assert.deepStrictEqual(handled, [unsafe]);
+			assert.deepStrictEqual(opened, []);
+		} finally {
+			tui.stop();
+		}
+	});
+
 	it("registers no link scheme outside fullscreen mode, where the terminal opens links itself", () => {
 		const tui = new TuiMainScreen(new VirtualTerminal(20, 5));
 		assert.strictEqual(

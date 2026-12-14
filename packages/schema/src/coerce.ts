@@ -20,7 +20,6 @@
 // `prefixItems` (or a draft-7 `items` array), the rest by `items`. Draft 7's `additionalItems` is not coerced.
 
 import type { Compiler } from "./compile/compiler.ts";
-import { sharedRegex } from "./compile/regex-cache.ts";
 import { isSchemaObject } from "./compile/resolver.ts";
 import type { SchemaObject } from "./types.ts";
 
@@ -52,6 +51,7 @@ export class Coercer {
 		this.repairHost = {
 			passes: (node, base, value) => this.passes(node, base, value),
 			baseOf: (node, base) => this.baseOf(node, base),
+			patternEntries: (patternProperties) => this.c.patternEntries(patternProperties),
 			resolve: (ref, base) => {
 				try {
 					return this.c.r.resolve(ref, base);
@@ -152,9 +152,7 @@ export class Coercer {
 		}
 		if (!isPlainObject(value)) return value;
 		const properties = isSchemaObject(schema.properties) ? schema.properties : {};
-		const patterns = isSchemaObject(schema.patternProperties)
-			? Object.entries(schema.patternProperties).map(([pattern, item]) => [sharedRegex(pattern), item] as const)
-			: [];
+		const patterns = this.c.patternEntries(schema.patternProperties);
 		const additional = isSchemaObject(schema.additionalProperties) ? schema.additionalProperties : undefined;
 		if (patterns.length === 0 && additional === undefined && !isSchemaObject(schema.properties)) return value;
 		const required = new Set(Array.isArray(schema.required) ? schema.required : []);
@@ -320,9 +318,7 @@ export class Coercer {
 	private convertObject(node: SchemaObject, base: string, value: unknown): unknown {
 		if (!isPlainObject(value)) return value;
 		const properties = isSchemaObject(node.properties) ? node.properties : {};
-		const patterns = isSchemaObject(node.patternProperties)
-			? Object.entries(node.patternProperties).map(([pattern, schema]) => [sharedRegex(pattern), schema] as const)
-			: [];
+		const patterns = this.c.patternEntries(node.patternProperties);
 		const additional = isSchemaObject(node.additionalProperties) ? node.additionalProperties : undefined;
 		let out: Record<string, unknown> | undefined;
 		for (const key of Object.keys(value)) {
@@ -387,9 +383,7 @@ export class Coercer {
 		base: string,
 	): Record<string, unknown> {
 		const properties = isSchemaObject(schema.properties) ? schema.properties : {};
-		const patterns = isSchemaObject(schema.patternProperties)
-			? Object.entries(schema.patternProperties).map(([pattern, item]) => [sharedRegex(pattern), item] as const)
-			: [];
+		const patterns = this.c.patternEntries(schema.patternProperties);
 		const additional = isSchemaObject(schema.additionalProperties) ? schema.additionalProperties : undefined;
 		let out: Record<string, unknown> | undefined;
 		const set = (key: string, next: unknown) => {
@@ -639,6 +633,8 @@ interface RepairHost {
 	/** Whether `value` passes `node`; undefined when `node` cannot be compiled. */
 	passes(node: unknown, base: string, value: unknown): boolean | undefined;
 	baseOf(node: unknown, base: string): string;
+	/** The `[regular expression, schema]` pairs of a `patternProperties` value. */
+	patternEntries(patternProperties: unknown): (readonly [RegExp, unknown])[];
 	/** The node a `$ref` names, or undefined when it names nothing. */
 	resolve(ref: string, base: string): { node: unknown; base: string } | undefined;
 	/** `value` run through the three passes above for `node`. */
@@ -766,9 +762,7 @@ function repairObject(
 	depth: number,
 ): Record<string, unknown> {
 	const properties = isSchemaObject(node.properties) ? node.properties : {};
-	const patterns = isSchemaObject(node.patternProperties)
-		? Object.entries(node.patternProperties).map(([pattern, schema]) => [sharedRegex(pattern), schema] as const)
-		: [];
+	const patterns = host.patternEntries(node.patternProperties);
 	const additional = isSchemaObject(node.additionalProperties) ? node.additionalProperties : undefined;
 	let out: Record<string, unknown> | undefined;
 	const extras: string[] = [];

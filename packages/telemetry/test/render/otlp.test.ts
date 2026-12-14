@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	type OtlpLogRecord,
 	type OtlpMetricInput,
@@ -19,7 +19,59 @@ describe("OTLP JSON serializers and OTel env parsers", () => {
 			"deployment.environment": "prod/us-east-1",
 		});
 		expect(parseOtelResourceAttributes(undefined)).toEqual({});
-		expect(parseOtelResourceAttributes("key=100%bad")).toEqual({ key: "100%bad" });
+	});
+
+	// Contract change (soteiros closure 2026-12-11): an invalid percent-encoding used to keep the raw text
+	// (`{ key: "100%bad" }`); the OTel Resource SDK spec says the entire value SHOULD be discarded and an error reported.
+	describe("OTEL_RESOURCE_ATTRIBUTES with an invalid percent-encoding", () => {
+		afterEach(() => vi.restoreAllMocks());
+
+		it("discards the whole value and reports it once with process.emitWarning", () => {
+			const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+			expect(parseOtelResourceAttributes("service.name=ok,key=100%bad,other=fine")).toEqual({});
+			expect(warn).toHaveBeenCalledTimes(1);
+			expect(String(warn.mock.calls[0]?.[0])).toContain("OTEL_RESOURCE_ATTRIBUTES");
+		});
+
+		it("also discards the whole value when the key is the invalid part", () => {
+			const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+			expect(parseOtelResourceAttributes("a=1,b%zz=2")).toEqual({});
+			expect(warn).toHaveBeenCalledTimes(1);
+		});
+
+		it("does not warn for a valid value", () => {
+			const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+			expect(parseOtelResourceAttributes("a=100%25,b=x")).toEqual({ a: "100%", b: "x" });
+			expect(warn).not.toHaveBeenCalled();
+		});
+
+		it("warns once per process for the same invalid value, and again for a different one", () => {
+			const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+			expect(parseOtelResourceAttributes("repeat=100%bad")).toEqual({});
+			expect(parseOtelResourceAttributes("repeat=100%bad")).toEqual({});
+			expect(warn).toHaveBeenCalledTimes(1);
+			expect(parseOtelResourceAttributes("repeat=200%bad")).toEqual({});
+			expect(warn).toHaveBeenCalledTimes(2);
+		});
+
+		// Browsers and workers have no `process` (or no `emitWarning` on it): the parser must still not throw.
+		it.each([
+			["no process global", () => vi.stubGlobal("process", undefined)],
+			["no emitWarning", () => vi.stubGlobal("process", { ...process, emitWarning: undefined })],
+		])("returns {} without throwing when there is %s", (name, stub) => {
+			stub();
+			try {
+				expect(parseOtelResourceAttributes(`unavailable-${name}=100%bad`)).toEqual({});
+			} finally {
+				vi.unstubAllGlobals();
+			}
+		});
+
+		it("keeps the raw text of an invalid OTEL_EXPORTER_OTLP_HEADERS value", () => {
+			const warn = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+			expect(parseOtelHeaders("x-token=100%bad")).toEqual({ "x-token": "100%bad" });
+			expect(warn).not.toHaveBeenCalled();
+		});
 	});
 
 	it("parses OTEL_EXPORTER_OTLP_HEADERS with values containing '=' and percent-escapes", () => {
@@ -241,6 +293,37 @@ describe("OTLP JSON serializers and OTel env parsers", () => {
 			explicitBounds: [50, 200],
 			bucketCounts: ["1", "0", "0"],
 		});
+	});
+
+	it("leaves the histogram sum out when a negative value was recorded, as metrics.proto requires", () => {
+		const point = (metric: Partial<OtlpMetricInput>): Record<string, unknown> | undefined => {
+			const out = toOtlpMetrics(
+				[
+					{
+						intervalMs: 0,
+						name: "delta",
+						kind: "histogram",
+						attributes: {},
+						count: 3,
+						sum: 5,
+						min: 1,
+						max: 3,
+						...metric,
+					},
+				],
+				{},
+			);
+			return out.resourceMetrics[0]?.scopeMetrics[0]?.metrics[0]?.histogram?.dataPoints[0] as
+				| Record<string, unknown>
+				| undefined;
+		};
+		expect(point({})).toMatchObject({ sum: 5 });
+		expect(point({ sum: 0, min: 0, max: 0 })).toMatchObject({ sum: 0 });
+		// A negative event was recorded even though the total is positive: the min proves it.
+		expect(point({ sum: 5, min: -1 })).not.toHaveProperty("sum");
+		expect(point({ sum: -4, min: -4, max: 0 })).not.toHaveProperty("sum");
+		expect(point({ sum: -4, min: Number.NaN })).not.toHaveProperty("sum");
+		expect(point({ sum: -4, min: -4 })).toMatchObject({ count: "3", min: -4 });
 	});
 
 	it("serializes LogsData with severity, attributes, and trace correlation", () => {

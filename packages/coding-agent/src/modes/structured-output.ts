@@ -83,8 +83,23 @@ export function resolveMaxStructuredOutputRetries(env: Record<string, string | u
 	return Math.min(MAX_STRUCTURED_OUTPUT_RETRIES_CAP, parsed);
 }
 
+// Keywords that make a root without `type` an object schema (JSON Schema 2020-12 §10.3.2, §6.5).
+const OBJECT_KEYWORDS = [
+	"properties",
+	"required",
+	"additionalProperties",
+	"patternProperties",
+	"propertyNames",
+	"unevaluatedProperties",
+	"minProperties",
+	"maxProperties",
+	"dependentRequired",
+	"dependentSchemas",
+];
+
+/** A root without `type` is an object only when it carries object keywords; `enum`, `const`, `anyOf`, `$ref` and `{}` are wrapped. */
 function isObjectRootSchema(schema: Record<string, unknown>): boolean {
-	if (schema.type === undefined) return true;
+	if (schema.type === undefined) return OBJECT_KEYWORDS.some((keyword) => keyword in schema);
 	if (schema.type === "object") return true;
 	if (Array.isArray(schema.type) && schema.type.includes("object")) return true;
 	return false;
@@ -101,13 +116,18 @@ function buildValidationTool(schema: Record<string, unknown>): { tool: Tool; wra
 			wrapped: false,
 		};
 	}
+	// Definitions move to the wrapper root so `#/$defs/X` and `#/definitions/X` in the wrapped schema still resolve.
+	// shortcut: refs to `#` or other root-relative pointers into the wrapped schema still fail, rewrite them to `#/properties/value/...` if needed.
+	const { $defs, definitions, ...inner } = schema;
 	return {
 		tool: {
 			name: STRUCTURED_OUTPUT_TOOL_NAME,
 			description: "Submit the final structured output matching the required JSON Schema.",
 			parameters: {
 				type: "object",
-				properties: { value: schema },
+				...($defs !== undefined ? { $defs } : {}),
+				...(definitions !== undefined ? { definitions } : {}),
+				properties: { value: inner },
 				required: ["value"],
 				additionalProperties: false,
 			} as unknown as Tool["parameters"],

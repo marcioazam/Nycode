@@ -75,7 +75,7 @@ function collectTreeIds(roots: SessionTreeNode[]): string[] {
 
 function loadViewerApi(html: string): ViewerApi {
 	const sessionData = html.match(/<script id="session-data" type="application\/json">([^<]+)<\/script>/)?.[1];
-	const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map((match) => match[1]);
+	const scripts = [...html.matchAll(/<script(?: nonce="[^"]*")?>([\s\S]*?)<\/script>/gi)].map((match) => match[1]);
 	const viewer = scripts.pop();
 	if (!sessionData || !viewer) throw new Error("Missing exported session data or viewer script");
 	const context = createContext({

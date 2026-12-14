@@ -21,9 +21,19 @@ import { truncateToVisualLines } from "./visual-truncate.ts";
 // Preview line limit when not expanded (matches tool execution behavior)
 const PREVIEW_LINES = 20;
 
+// Only the last DEFAULT_MAX_LINES lines / DEFAULT_MAX_BYTES are ever shown, so the buffer keeps a bounded tail
+// (one extra line for a trailing newline, twice the byte limit in UTF-16 units, which never exceed bytes). The bash
+// executor keeps the full output in a file.
+const MAX_KEPT_LINES = DEFAULT_MAX_LINES + 1;
+const MAX_KEPT_CHARS = DEFAULT_MAX_BYTES * 2;
+
 export class BashExecutionComponent extends Container {
 	private command: string;
 	private outputLines: string[] = [];
+	/** Characters held in `outputLines`, newlines included. */
+	private keptChars = 0;
+	/** True once lines or characters were dropped from the head of the output. */
+	private headDropped = false;
 	private status: "running" | "complete" | "cancelled" | "error" = "running";
 	private exitCode: number | undefined = undefined;
 	private loader: Loader;
@@ -104,7 +114,31 @@ export class BashExecutionComponent extends Container {
 			this.outputLines.push(...newLines);
 		}
 
+		this.keptChars += clean.length;
+		this.trimToTail();
 		this.updateDisplay();
+	}
+
+	/** Drops the head of the buffer past the kept limits, in one splice, and remembers that it did. */
+	private trimToTail(): void {
+		let drop = Math.max(0, this.outputLines.length - MAX_KEPT_LINES);
+		let dropped = this.outputLines.slice(0, drop).reduce((sum, line) => sum + line.length + 1, 0);
+		while (this.keptChars - dropped > MAX_KEPT_CHARS && drop < this.outputLines.length - 1) {
+			dropped += (this.outputLines[drop]?.length ?? 0) + 1;
+			drop++;
+		}
+		if (drop > 0) {
+			this.outputLines.splice(0, drop);
+			this.keptChars -= dropped;
+			this.headDropped = true;
+		}
+		const last = this.outputLines.length - 1;
+		const lastLine = this.outputLines[last];
+		if (lastLine !== undefined && lastLine.length > MAX_KEPT_CHARS) {
+			this.outputLines[last] = lastLine.slice(-MAX_KEPT_CHARS);
+			this.keptChars -= lastLine.length - MAX_KEPT_CHARS;
+			this.headDropped = true;
+		}
 	}
 
 	setComplete(
@@ -207,7 +241,7 @@ export class BashExecutionComponent extends Container {
 			}
 
 			// Add truncation warning (context truncation, not preview truncation)
-			const wasTruncated = this.truncationResult?.truncated || contextTruncation.truncated;
+			const wasTruncated = this.truncationResult?.truncated || contextTruncation.truncated || this.headDropped;
 			if (wasTruncated) {
 				statusParts.push(
 					theme.fg(
@@ -227,7 +261,7 @@ export class BashExecutionComponent extends Container {
 	}
 
 	/**
-	 * Get the raw output for creating BashExecutionMessage.
+	 * Get the retained output (the last lines; the head is dropped past the display limits) for creating BashExecutionMessage.
 	 */
 	getOutput(): string {
 		return this.outputLines.join("\n");

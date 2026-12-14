@@ -1,4 +1,4 @@
-// A private TMPDIR for each subagent child: the child makes `<base>/nycode-scratch/<pid>-<id>/` (0700) with a manifest
+// A private TMPDIR for each subagent child: the child makes `<base>/nycode-scratch-<uid>/<pid>-<id>/` (0700) with a manifest
 // of its pid and process start token, points TMPDIR there so its tools write their temporary files inside, and
 // removes it on exit. Each child owns its own directory because a background child may outlive its parent. A sweep
 // removes the directory of a dead owner and never one it cannot prove dead: the pid is gone (ESRCH), or it now
@@ -25,6 +25,11 @@ const BASE_ENV = "NYCODE_SCRATCH_BASE";
 
 /** The temp directory of the session that started the subagent tree; a child's own TMPDIR is its scratch dir. */
 export const scratchBase = (env: Env = process.env): string => env[BASE_ENV] || os.tmpdir();
+/** The scratch root under `base`: one per user, like `fleetRoot()`, so a directory someone else pre-creates in a shared
+ * tmp (CWE-377) cannot stop our children from starting. The owner and symlink checks still guard our own root. */
+export function scratchRoot(base: string): string {
+	return path.join(base, `${SCRATCH}-${process.getuid?.() ?? "u"}`);
+}
 
 /** Gives this child process its scratch TMPDIR (the main session keeps the system one); the lease, or undefined.
  * The directory is deleted when the child exits, so a parent must not ask the child to leave files there. */
@@ -45,9 +50,9 @@ export function enterScratch(env: Env = process.env): ScratchLease | undefined {
 	return lease;
 }
 
-/** Makes `<base>/nycode-scratch/<pid>-<id>` (0700) with the owner's manifest. */
+/** Makes `<base>/nycode-scratch-<uid>/<pid>-<id>` (0700) with the owner's manifest. */
 export function createScratch(base: string, pid: number): ScratchLease {
-	const root = path.join(base, SCRATCH);
+	const root = scratchRoot(base);
 	const existingRoot = fs.lstatSync(root, { throwIfNoEntry: false });
 	if (existingRoot) {
 		if (existingRoot.isSymbolicLink() || !existingRoot.isDirectory()) {
@@ -76,7 +81,7 @@ export type Liveness = (pid: number, token: string) => boolean;
 
 /** Removes the scratch directories under `base` whose owner is proven gone; returns the ones removed. */
 export function sweepScratch(base: string, alive: Liveness = ownerAlive): string[] {
-	const root = path.join(base, SCRATCH);
+	const root = scratchRoot(base);
 	const rootStat = fs.lstatSync(root, { throwIfNoEntry: false });
 	if (!rootStat || rootStat.isSymbolicLink() || !rootStat.isDirectory()) return [];
 	let entries: fs.Dirent[];

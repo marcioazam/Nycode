@@ -11,6 +11,7 @@ import {
 	handleLinkScheme,
 	Markdown,
 	type MarkdownTheme,
+	type TUI,
 	truncateToWidth,
 	visibleWidth,
 	wrapTextWithAnsi,
@@ -328,17 +329,17 @@ async function copyBlock(id: string): Promise<void> {
 }
 
 export default function (nycode: ExtensionAPI) {
-	let fullscreen = true; // padrão do core; getSettings só pode ser chamado depois do carregamento
-	install(() => fullscreen);
+	let ui: TUI | undefined; // stable reference to the current renderer; set once a session starts with a UI
+	// Asked at every render: a TUI mode switch replaces the renderer without re-running widget factories, so the click
+	// handler is registered (idempotent) on whichever renderer draws the block. Outside fullscreen the terminal opens
+	// links itself and the header shows /copy-code.
+	install(() => ui !== undefined && handleLinkScheme(ui, SCHEME, (url) => void copyBlock(url.slice(SCHEME.length))));
 	nycode.on("session_start", (_e, ctx) => {
 		if (!ctx.hasUI) return;
-		const settings = nycode.getSettings();
-		mermaidOff = settings.markdown?.mermaid === "off";
-		fullscreen = (settings as { tuiMode?: string }).tuiMode !== "regular";
+		mermaidOff = nycode.getSettings().markdown?.mermaid === "off";
 		state.notify = (msg, level) => ctx.ui.notify(msg, level);
 		ctx.ui.setWidget("code-blocks", (tui) => {
-			// Fora do fullscreen o terminal abre os links sozinho: o cabeçalho mostra /copy-code.
-			fullscreen = handleLinkScheme(tui, SCHEME, (url) => void copyBlock(url.slice(SCHEME.length)));
+			ui = tui;
 			return { render: () => [], invalidate: () => {} };
 		});
 	});

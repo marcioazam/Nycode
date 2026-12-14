@@ -38,7 +38,6 @@ export type MarketplaceMatcher =
 /** Enterprise governance policy read from `managed-settings.json`. */
 export interface ManagedExtensionPolicy {
 	allowManagedModsOnly?: boolean;
-	forceHotReloadPrompt?: boolean;
 	strictKnownMarketplaces?: MarketplaceMatcher[];
 	blockedMarketplaces?: MarketplaceMatcher[];
 	extensionsIsolation?: "worker" | "in-process";

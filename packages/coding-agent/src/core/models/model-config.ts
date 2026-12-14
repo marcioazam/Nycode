@@ -131,7 +131,13 @@ export const ModelsJsonSchemas = {
 	modelOverride: ModelOverrideSchema,
 };
 
-const validateModelsConfig = Compile(ModelsConfigSchema);
+let modelsConfigValidator: ReturnType<typeof Compile<typeof ModelsConfigSchema>> | undefined;
+
+/** Compiled on first use: compiling at module load cost ~13 ms of every startup, and only reading models.json needs it. */
+export function getModelsConfigValidator(): ReturnType<typeof Compile<typeof ModelsConfigSchema>> {
+	modelsConfigValidator ??= Compile(ModelsConfigSchema);
+	return modelsConfigValidator;
+}
 
 export type ModelsJsonModel = Static<typeof ModelDefinitionSchema>;
 export type ModelsJsonModelOverride = Static<typeof ModelOverrideSchema>;
@@ -190,6 +196,7 @@ export class ModelConfig {
 			return new ModelConfig(new Map(), `Failed to parse models.json: ${detail}\n\nFile: ${path}`);
 		}
 
+		const validateModelsConfig = getModelsConfigValidator();
 		if (!validateModelsConfig.Check(parsed)) {
 			const errors =
 				validateModelsConfig

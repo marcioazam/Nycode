@@ -1,0 +1,157 @@
+{
+  "nycode-verify vs nycode": {
+    "n_tasks": 81,
+    "dropped_infra": 0,
+    "acc_treatment": 0.84,
+    "acc_control": 0.802,
+    "dacc": 0.037,
+    "dacc_ci90": [
+      -0.012345679012345678,
+      0.08024691358024691
+    ],
+    "p_dacc_gt0": 0.889,
+    "usd_per_solved_ratio": 1.0115910297453012,
+    "ratio_ci90": [
+      0.7647298949402305,
+      1.3083501854563007
+    ],
+    "p_ratio_lt1": 0.4966,
+    "usd_per_task_ratio": 1.0045916773497052,
+    "usd_per_task_ci90": [
+      0.9140413277478779,
+      1.1133272944687898
+    ],
+    "p_usd_per_task_lt1": 0.4708,
+    "wall_p50": 0.904,
+    "wall_p90": 1.118,
+    "verdict_h6_rule": "INCONCLUSIVO: uma extensao para k=4",
+    "p_dacc_gt_minus2pp": 0.985,
+    "cost_path": false,
+    "verdict_amended": "INCONCLUSIVO: uma extensao para k=4",
+    "h11_extra_condition": "met"
+  },
+  "nycode-bashbg vs nycode": {
+    "n_tasks": 81,
+    "dropped_infra": 0,
+    "acc_treatment": 0.772,
+    "acc_control": 0.802,
+    "dacc": -0.031,
+    "dacc_ci90": [
+      -0.08641975308641975,
+      0.012345679012345678
+    ],
+    "p_dacc_gt0": 0.118,
+    "usd_per_solved_ratio": 1.1675611992344652,
+    "ratio_ci90": [
+      0.8963461094956492,
+      1.4697432022995531
+    ],
+    "p_ratio_lt1": 0.159,
+    "usd_per_task_ratio": 1.0064527209992895,
+    "usd_per_task_ci90": [
+      0.9142874755604194,
+      1.0869409734086104
+    ],
+    "p_usd_per_task_lt1": 0.438,
+    "wall_p50": 0.904,
+    "wall_p90": 0.948,
+    "verdict_h6_rule": "REJEITAR",
+    "p_dacc_gt_minus2pp": 0.372,
+    "cost_path": false,
+    "verdict_amended": "REJEITAR",
+    "h11_extra_condition": "not met"
+  },
+  "nycode-verify-bashbg vs nycode": {
+    "n_tasks": 81,
+    "dropped_infra": 0,
+    "acc_treatment": 0.778,
+    "acc_control": 0.802,
+    "dacc": -0.025,
+    "dacc_ci90": [
+      -0.06790123456790123,
+      0.006172839506172839
+    ],
+    "p_dacc_gt0": 0.106,
+    "usd_per_solved_ratio": 1.0852024782023963,
+    "ratio_ci90": [
+      0.8350987746678867,
+      1.3914907608900526
+    ],
+    "p_ratio_lt1": 0.3199,
+    "usd_per_task_ratio": 1.0229573407792292,
+    "usd_per_task_ci90": [
+      0.9500676396592497,
+      1.1150839509196937
+    ],
+    "p_usd_per_task_lt1": 0.3282,
+    "wall_p50": 0.889,
+    "wall_p90": 1.079,
+    "verdict_h6_rule": "REJEITAR",
+    "p_dacc_gt_minus2pp": 0.439,
+    "cost_path": false,
+    "verdict_amended": "REJEITAR",
+    "h11_extra_condition": "not met"
+  },
+  "nycode-parity-bashbg vs nycode": {
+    "n_tasks": 80,
+    "dropped_infra": 1,
+    "acc_treatment": 0.794,
+    "acc_control": 0.8,
+    "dacc": -0.006,
+    "dacc_ci90": [
+      -0.05625,
+      0.025
+    ],
+    "p_dacc_gt0": 0.351,
+    "usd_per_solved_ratio": 1.011905122905839,
+    "ratio_ci90": [
+      0.8315439119453331,
+      1.2110031060033695
+    ],
+    "p_ratio_lt1": 0.4484,
+    "usd_per_task_ratio": 0.9952269948742639,
+    "usd_per_task_ci90": [
+      0.9047560647110569,
+      1.0775255809913837
+    ],
+    "p_usd_per_task_lt1": 0.5276,
+    "wall_p50": 0.821,
+    "wall_p90": 0.996,
+    "verdict_h6_rule": "REJEITAR",
+    "p_dacc_gt_minus2pp": 0.748,
+    "cost_path": false,
+    "verdict_amended": "REJEITAR",
+    "h11_extra_condition": "not met"
+  },
+  "nycode-parity-bashbg vs nycode-bashbg": {
+    "n_tasks": 80,
+    "dropped_infra": 1,
+    "acc_treatment": 0.794,
+    "acc_control": 0.769,
+    "dacc": 0.025,
+    "dacc_ci90": [
+      -0.03125,
+      0.075
+    ],
+    "p_dacc_gt0": 0.744,
+    "usd_per_solved_ratio": 0.8520448879692724,
+    "ratio_ci90": [
+      0.6496787661066276,
+      1.0965782877924695
+    ],
+    "p_ratio_lt1": 0.8267,
+    "usd_per_task_ratio": 0.9838768047425736,
+    "usd_per_task_ci90": [
+      0.8767622168005119,
+      1.0718788998130284
+    ],
+    "p_usd_per_task_lt1": 0.5942,
+    "wall_p50": 0.908,
+    "wall_p90": 1.05,
+    "verdict_h6_rule": "INCONCLUSIVO: uma extensao para k=4",
+    "p_dacc_gt_minus2pp": 0.929,
+    "cost_path": false,
+    "verdict_amended": "INCONCLUSIVO: uma extensao para k=4",
+    "h11_extra_condition": "not met"
+  }
+}

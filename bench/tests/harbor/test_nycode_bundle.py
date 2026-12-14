@@ -1,8 +1,12 @@
 """bench/harbor/bundle.sh on a fake checkout and a fake arm stage: what the tarball holds, and what stops it."""
 
+import os
+import shutil
 import subprocess
 import tarfile
 from pathlib import Path
+
+import pytest
 
 from bench.tests.helpers import BENCH
 
@@ -49,13 +53,35 @@ def _fixture(tmp: Path) -> tuple[Path, Path]:
         ".env",
     ):
         (agent / f).write_text("secret-ish")
+    res = pkg / "resources"
+    for f in (
+        "instructions/headless.md",
+        "skills/ponytail/SKILL.md",
+        "bin/tool",
+        "bin/tests/test_tool.py",
+        "bin/test_tool.py",
+        "bin/__pycache__/tool.cpython-312.pyc",
+        "bin/helper.pyc",
+    ):
+        (res / f).parent.mkdir(parents=True, exist_ok=True)
+        (res / f).write_text("x")
+    (res / "bin/tool").chmod(0o755)
+    # the real resources/.npmignore: npm leaves these out of the package, so the bundle must too
+    (res / ".npmignore").write_text("__pycache__/\ntest_*.py\ntests/\n*.pyc\n")
+    # resources/ ships tracked files only: bundle.sh reads the git index, so the fixture repo is a real one; -f so a
+    # global gitignore of the host (often __pycache__/ and *.pyc) cannot leave the exclusion cases untested
+    git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    for cmd in (["init", "-q"], ["add", "-f", "packages/coding-agent/resources"]):
+        subprocess.run(["git", "-C", str(tmp / "repo"), *cmd], env=git_env, check=True)
     return tmp / "repo", tmp / "stage"
 
 
 def _bundle(repo: Path, stage: Path, out: Path) -> subprocess.CompletedProcess[str]:
+    # the ceiling keeps git from finding a repository above the fixture (the no-checkout case)
     return subprocess.run(
         ["bash", str(BUNDLE_SH), str(out)],
-        env={"PATH": "/usr/bin:/bin", "HOME": str(stage), "NYCODE_REPO": str(repo)},
+        env={"PATH": "/usr/bin:/bin", "HOME": str(stage), "NYCODE_REPO": str(repo),
+             "GIT_CEILING_DIRECTORIES": str(repo.parent)},
         capture_output=True, text=True, check=False,
     )  # fmt: skip
 
@@ -78,6 +104,8 @@ def test_bundle_holds_the_build_runtime_and_only_the_owner_layer(
         ".local/lib/nycode/dist/modes/interactive/assets/x.png",
         ".local/lib/nycode/dist/core/export-html/template.html",
         ".local/lib/nycode/docs/a.md",
+        ".local/lib/nycode/resources/instructions/headless.md",
+        ".local/lib/nycode/resources/skills/ponytail/SKILL.md",
         ".local/lib/nycode/node_modules/jiti/package.json",
         ".local/lib/nycode/node_modules/@silvia-odwyer/photon-node/package.json",
     } <= names
@@ -93,6 +121,77 @@ def test_bundle_holds_the_build_runtime_and_only_the_owner_layer(
         if "node_modules/chalk" in n or n.startswith(".local/lib/nycode/dist/cli")
     ]
     assert "bundle ok" in r.stdout
+
+
+def test_bundle_ships_tracked_resources_only_and_keeps_modes(tmp_path: Path) -> None:
+    """The npm package and the binary ship resources/ (contract, skills, ponytail); a bundle without it measures a
+    product nobody installs (2026-12-12). Untracked files of a checkout (pycache, test output) must stay out."""
+    repo, stage = _fixture(tmp_path)
+    junk = repo / "packages/coding-agent/resources/skills/ponytail/notes-untracked.txt"
+    junk.write_text("junk")
+    out = tmp_path / "b.tgz"
+    r = _bundle(repo, stage, out)
+    assert r.returncode == 0, r.stderr
+    with tarfile.open(out) as t:
+        names = set(t.getnames())
+        tool = t.getmember(".local/lib/nycode/resources/bin/tool")
+    assert ".local/lib/nycode/resources/skills/ponytail/SKILL.md" in names
+    assert (
+        ".local/lib/nycode/resources/skills/ponytail/notes-untracked.txt" not in names
+    )
+    assert tool.mode & 0o111
+    # what resources/.npmignore keeps out of the npm package stays out of the bundle, though git tracks it
+    tracked = subprocess.run(
+        ["git", "-C", str(repo), "ls-files", "packages/coding-agent/resources/bin"],
+        capture_output=True, text=True, check=True,
+    ).stdout  # fmt: skip
+    assert (
+        "bin/__pycache__/tool.cpython-312.pyc" in tracked
+        and "bin/helper.pyc" in tracked
+    )
+    assert not [
+        n
+        for n in names
+        if "/resources/bin/tests" in n
+        or "__pycache__" in n
+        or n.endswith(("test_tool.py", ".pyc"))
+    ]
+
+
+def test_bundle_refuses_when_resources_are_not_tracked(tmp_path: Path) -> None:
+    """git ls-files listing nothing (a sparse checkout, or NYCODE_REPO pointing at an untracked copy) must stop the
+    bundle, not ship one without resources/ (bench-reviewer, 2026-12-12: an empty tar list exits 0)."""
+    repo, stage = _fixture(tmp_path)
+    git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    subprocess.run(
+        ["git", "-C", str(repo), "rm", "-q", "-r", "--cached", "packages/coding-agent/resources"],
+        env=git_env, check=True,
+    )  # fmt: skip
+    out = tmp_path / "b.tgz"
+    r = _bundle(repo, stage, out)
+    assert r.returncode == 1 and "missing from the bundle" in r.stderr
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("pattern", ["bin/tests/", "!keep.py", "te[sx]t.py", "a\\ b"])
+def test_bundle_refuses_an_npmignore_pattern_it_cannot_mirror(
+    tmp_path: Path, pattern: str
+) -> None:
+    """A slash inside, a negation, an escape or a character class has no pathspec equivalent: a literal glob would
+    ship files npm leaves out, or drop files npm ships (bench-reviewer, 2026-12-12)."""
+    repo, stage = _fixture(tmp_path)
+    (repo / "packages/coding-agent/resources/.npmignore").write_text(pattern + "\n")
+    r = _bundle(repo, stage, tmp_path / "b.tgz")
+    assert r.returncode == 1 and "not a plain name" in r.stderr
+
+
+def test_bundle_refuses_a_copy_that_is_not_a_git_checkout(tmp_path: Path) -> None:
+    repo, stage = _fixture(tmp_path)
+    shutil.rmtree(repo / ".git")
+    out = tmp_path / "b.tgz"
+    r = _bundle(repo, stage, out)
+    assert r.returncode == 1 and "not a git checkout" in r.stderr
+    assert not out.exists()
 
 
 def test_bundle_refuses_an_unbuilt_checkout(tmp_path: Path) -> None:

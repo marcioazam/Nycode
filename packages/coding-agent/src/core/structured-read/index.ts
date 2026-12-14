@@ -6,6 +6,7 @@
 //   pkg.zip / x.tar.gz   member listing                pkg.zip:dir/f.ts  that member's text
 
 import { readFile, stat } from "node:fs/promises";
+import { assertWholeFileFits } from "../../fs/safe-file-io.ts";
 import { DEFAULT_MAX_BYTES } from "../tools/truncate.ts";
 import { readArchive } from "./archive.ts";
 import { queryJson } from "./json-query.ts";
@@ -58,8 +59,10 @@ export async function readStructured(
 		case "sqlite":
 			return readSqlite(file, target.table, page.offset ?? 1, page.limit ?? SQLITE_PAGE_ROWS);
 		case "json": {
+			const { size } = await stat(file);
 			// A small file reads fine as text; the outline is for files read would truncate.
-			if (target.query === undefined && (await stat(file)).size <= DEFAULT_MAX_BYTES) return undefined;
+			if (target.query === undefined && size <= DEFAULT_MAX_BYTES) return undefined;
+			assertWholeFileFits(target.file, size);
 			return queryJson(await readFile(file, "utf8"), target.query);
 		}
 		case "archive": {
