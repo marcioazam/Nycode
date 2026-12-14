@@ -1,0 +1,73 @@
+complete
+
+verdict: pending
+
+Upstream has 33 unsynced commits in the scoped paths, plus a few outside them. None has evidence of a TB 2.1 effect on a headless Sonnet run. No agent-loop, bash-tool, retry, compaction, truncation or Anthropic request-shape commit exists after U.
+
+**Refs**
+- U = `e4fb954553cc`, 2026-12-03, first tag v1.9.0.
+- `upstream/main` is now `e5f16d57a3` (2026-12-14).
+- `git rev-list --count U..upstream/main` now gives 2551. The brief said 2446; the fetch moved the head. The scoped-path count is still 33.
+- `packages/agent/src` has zero commits since U apart from release and changelog commits.
+- `src/modes` has 12 commits, none touching print-mode.ts, json-event.ts or rpc/. They are Radius intro, Mermaid, model rank/label, keybindings, and similar.
+- Nycode `origin/main` is at `6f66a75b17` (2026-12-13). Its layout differs from upstream: `core/tools/path-resolution.ts`, `core/tools/read/read.ts`, `core/prompt-cache/cache-stats.ts`, `api/anthropic/anthropic-convert.ts`.
+- Nycode has no `durable`, `chord` or `apps/` packages.
+- "Tag" below is the first containing tag. "Unrel." means after v1.10.0, not yet released.
+
+**Ranked in-scope commits**
+
+| SHA | Date | Tag | Subject | Area | Nycode has it? | Effect | Evidence |
+|---|---|---|---|---|---|---|---|
+| 9a71cb5697 | 12-10 | v1.9.1 | name the model in the system prompt (#12969) | system prompt | No. `git grep 'powered by the model\|<model>' origin/main -- packages/` finds nothing. | Input tokens up by about 30 in the fixed prefix. Accuracy: no evidence for Sonnet. | Hunk: `if (model) promptSections.model = renderModel(model)`, before `<cwd>`. Source comment: "Some models (Qwen4) reason far less on agent turns when the prompt does not name them." |
+| ab248388f6 | 12-11 | v1.10.0 | name the current model in the prompt extensions see | system prompt | No (depends on 9a71cb5697) | None | Only matters for extensions that rebuild the prompt after a model switch. |
+| 4377bdf8cc | 12-11 | v1.10.0 | Anthropic OAuth requests can keep tool names (`claudeCodeToolNames`) | ai/anthropic | Partial. Nycode renames tools only when `isOAuthToken`: `anthropic-convert.ts:24,47,274,362,540`. It has no opt-out. | None with an API key. Only OAuth/subscription auth is affected. | Commit message and hunks: `claudeCodeToolNames = isOAuth && options.claudeCodeToolNames !== false`, default true, "The coding agent keeps renaming". Which credential the TB runs use was not checked. |
+| 7d0211f53a | 12-12 | Unrel. | `@`-completed files inserted as plain paths; file tools stop stripping a leading `@` | tools (read/edit/write path) | No. Nycode strips `@`: `core/tools/path-resolution.ts:41,49`, `fs/paths.ts:135`. | None to unclear. Only a model that copies `@` into a tool path is affected. | PR text: with 18 models, "claude-haiku-4-5, minimax-m3.1-flash and gpt-5.6-luna still sent `@src/...`". Sonnet is not named. After the change a `@path` call fails with ENOENT. |
+| 74be1a0143, 0eff2eb149, b6ec420980, 53128d97f5, ef38d6842d | 12-13 | Unrel. | tool path lookup (ERNDL-1783): as-written path first, then macOS/Unicode-space variants; abortable; edit queue order; file URLs | read/edit/ls/grep/find | No. `resolveReadPath` and `resolveReadPathAsync` in `core/tools/path-resolution.ts:52,86` use the older order, with Unicode-space normalization applied first. | None | Hunks add lstat probes only when a path has more than one spelling. Messages and changelog target macOS and Unicode names. Container paths are plain ASCII. |
+| d71e7d693e | 12-11 | v1.10.0 | cache-miss detection compares served model IDs | cache stats | No. `core/prompt-cache/cache-stats.ts:235,263,315` key on `provider/model`. | None. This is a diagnostic label, not what is sent. | Fixes a wrong "after model switch" label on github-copilot (#13009). Does not change request contents. |
+| 4d1a0f0fa4, 41579bb079, 3b308631dd, d3a56cf947 | 12-05 to 12-11 | v1.9.0 / v1.10.0 | codemode: namespaces in a `codemode` prompt section, `api()`, pending namespaces | codemode | No, and the section does not apply. `codemode` is not a default tool (`cli/args/help.ts:186` "Add codemode to the default tools: --tools +codemode"). | None in default runs. | I did not check whether the TB harness enables it. |
+| 3775f0fa27 | 12-05 | v1.9.0 | MCP declarability check, summaries | MCP | n/a | None | TB 2.1 has no MCP servers (assumed, not checked). |
+| f710a8ba58, e89292e28a | 12-13 | Unrel. | Windows shell lookup cache; `POWERSHELL_TELEMETRY_OPTOUT=1` | bash/powershell tools | No (`git grep POWERSHELL_TELEMETRY` finds nothing). | None. Windows only. | The commit says "Linux and macOS: the lookup is returned unchanged". The telemetry change is for the `powershell` tool only. |
+| ef78485a9d | 12-11 | v1.10.0 | dedupe context files and extensions by real path | resource loading | No | None | Only affects duplicate AGENTS.md loading and the Windows mutation-queue key. |
+| 1174d0a046, 699e93dfef | 12-04, 12-09 | v1.9.0 | enforce `supportsTemperature`, then revert | ai/catalog | n/a | None | The revert cancels the change. Its Anthropic family rules ("Claude Opus 4.7+" gets false) were reverted too. |
+| 7c02f8a91f, 7df308e0b2, ef2c4592f0, f083a529f3, c789be9530, 2fffbca540 | 12-04 to 12-13 | mixed | OAuth runtime dispose, export header usage, ssh prompt, package update delta, keybindings warning | startup / TUI / export | n/a | None | None runs in `-p` with an API key. |
+
+Skipped, no Anthropic or TB path: d4464a67e6 (Bedrock fetch), e456b5e5da (Google AI Ultra), 1685f685f9 (Qwen), 03808d77c7 (GPT-6.3), 6e65e748cd and 266d816b65 (llama.cpp), 93b64ba7fd and 1de78bdf0c (model rank/label), a777bd5ff2 (login/Radius), 12efcedeb1 and 72e6db45af (Radius), cc2a1db91a, cd900da2b6 and 574ed1e87e (intro), 8577533cf1, 119d5c9e15, a8dce15a0d, cd45ff1aa1 and 06e5d1f818 (TUI), 152dcc78f7 (Bun shebang), b010ca7f05 (llama catalog), and the mcp stdio commits 06034b1552, 11fa0516c3 and 99b4e678ea.
+
+**Top candidates (none is a lever)**
+1. 9a71cb5697 (model section in the prompt). Porting it would add about 30 tokens to a prefix that is already about 1,250 tokens larger than Pi 1.8.0. The only stated benefit is for Qwen4, so it could only raise input tokens on Sonnet.
+2. 7d0211f53a (`@` no longer stripped). Pi 1.8.0 strips `@`, and the cost-gap and forensics evidence show no `@` path in a failing run. A port would turn any stray `@` into an ENOENT retry, which is one extra response.
+3. Tool path lookup series (74be1a0143 and four others). It targets macOS screenshot names and Unicode spaces. The 20-task forensics shows no failure from a path-spelling miss, so it cannot move accuracy or wall time.
+4. 4377bdf8cc (keep tool names under OAuth). It changes the request only when `isOAuthToken` is true, and p4 was its motivation. It would matter only if the TB arm used a Claude subscription token, which I did not check.
+5. d71e7d693e (cache-miss label). It cannot change tokens or cost, because it fixes only a diagnostic label for github-copilot.
+
+**Counts**
+- Scanned: 115 unique commits. That is the 33 scoped-path commits, the commits in the other `packages/{agent,coding-agent,ai,mcp,codemode,schema,telemetry}/src|catalog` paths, the 12 in `modes`, and 73 message-grep hits (de-duplicated).
+- In scope with hunks opened: 29 commits, listed in the table.
+- Skipped: about 86.
+  - Not in Nycode's packages (p4, p2, p3-windows, p4-mac, chord, durable, env, evals): 55.
+  - Release and `[Unreleased]` changelog commits: 6.
+  - Non-Anthropic providers or catalog: 9.
+  - TUI, intro or login only: about 10.
+  - MCP stdio, Windows, ssh, Bun launcher and similar, with no TB path: about 6.
+- Not read in full: the p4, chord and durable commits caught by the message grep; I skipped them by path (packages absent from Nycode).
+- Stale upstream branches, all unmerged and outside U..main:
+  - `feat/cache-friendly-compaction`: last commit 2026-10-02.
+  - `tail-compaction`: 2026-10-06.
+  - `fix/edit-refuse-non-utf8`: 2026-11-06.
+  - `fix/handle-empty-usage-anthropic-message-delta`: 2026-07-13.
+  - `fix/issue-6647-retry-summary-requests`: 2026-07-20.
+  - `async-file-tools`: 2026-05-22.
+  - They match the brief's search terms by name only; I did not open their diffs.
+
+**Searches run**
+- `git fetch upstream --tags --prune`; `git rev-parse refs/remotes/upstream/main`; U from the newest `docs/fork/syncs/` record.
+- `git log --format … U..upstream/main -- packages/agent/src packages/coding-agent/src/core packages/ai/src/providers packages/ai/src/api`: 33 commits.
+- The same range for `packages/coding-agent/src/modes`, `packages/ai/src`, `packages/ai/catalog`, `packages/agent`, `packages/coding-agent/src`, `packages/coding-agent/resources`, `packages/mcp`, `packages/codemode`, `packages/schema`, `packages/telemetry`, `packages/coding-agent/src/{extensions,cli,utils}`, minus the 33.
+- `git log -i -E --grep 'system prompt|bash|read|edit|write|grep|find|ls tool|retry|retries|prompt cach|cache|thinking|effort|stop reason|stopReason|refus|compact|truncat' U..upstream/main`: 73 hits.
+- `--grep 'anthropic|claude|sonnet|opus'`.
+- `--grep 'print mode|json mode|headless|--print|mode json|non-interactive|rpc mode|timeout|sigterm|exit'`.
+- `--grep 'terminal-bench|terminal bench|tbench'` on upstream/main: no hits.
+- `git show` of each opened commit, `git tag --contains` for first tags, and `git branch -r --list 'upstream/*'`.
+- On `origin/main`: `git grep` for `powered by the model|<model>`, `normalizeUnicodeSpaces|stripAtPrefix|resolveReadPath`, `claudeCodeToolNames|toClaudeCodeName`, `responseModel` in `cache-stats.ts`, `POWERSHELL_TELEMETRY`, `cacheShellConfig`, and `codemode` settings and defaults.
+- I read `forensics-r3-pre-losses.md`. I did not open the blinded `goal11-tb21-r3-20261212` directory. I did not run `gh issue view`: the commit and PR bodies already held the evidence.
+- No search found a post-U upstream commit that changes the system prompt for Anthropic, bash, edit or write behaviour, retries, caching, effort, stop reasons, refusals, compaction or tool-output truncation. This means these searches found nothing, not that upstream lacks it.

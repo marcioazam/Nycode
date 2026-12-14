@@ -3,7 +3,8 @@
 Pesquisa pedida durante o goal de 2026-12-13 (`docs/bench/goal-2026-12-13.md`, fase 2), feita pelo `perplexity-scout`
 (bg-a82ce4b5) em 2026-12-14 por volta das 02:30, com Perplexity mais provedores independentes. As afirmações abaixo
 são só as que o leitor confirmou numa página aberta na própria execução (o trecho entre aspas foi achado nela). O
-relatório do pesquisador, em inglês, ficou no estado local (`/tmp/goal13/research-scout-handback.md`); o pesquisador
+relatório do pesquisador, em inglês, está em `docs/bench/goal-2026-12-13/pesquisa/research-scout-handback.txt` (cortado
+em 20.000 caracteres pela transcrição; o fim sem corte, em `research-scout-tail.txt`, na mesma pasta); o pesquisador
 não tinha ferramenta de escrita, e este arquivo transcreve o relatório. As contas marcadas "conta do pesquisador" não
 têm fonte: saem dos números do pedido.
 
@@ -212,7 +213,8 @@ fixo. R9 concorda: prompt de sistema e definições de ferramenta são 74,7% do 
 3. Resumo por LLM e compactação.
    - Não. Exige 31 turnos de aquecimento (R4) e alonga as execuções. As chamadas de resumo foram 28-46% da parede no
      Terminal-Bench (R12).
-   - No Terminus-2 a 16K marcou 55,45% contra 61,42% da compactação por regra (R14).
+   - No Terminus-2 (R14), a compactação por regra a 8K deixou o acerto abaixo do contexto completo: Kimi 50,00 contra
+     59,16 e GLM 44,93 contra 49,83.
 4. Limiares de compactação em 8-16 mil tokens (estilo CliffCompaction, resultados de ferramenta acima de 500
    caracteres descartados).
    - O custo -25 a -52% no Terminal-Bench 2.0 (R14) vem de sessões longas do Terminus-2. A trajetória mediana do

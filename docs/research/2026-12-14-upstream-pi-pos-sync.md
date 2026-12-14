@@ -1,9 +1,9 @@
 # Upstream do Pi depois do último sync: alavancas para o TB 2.1 (2026-12-14)
 
 Pesquisa pedida durante o goal de 2026-12-13 (`docs/bench/goal-2026-12-13.md`, fase 2, passo 4, "repos de Pi"), feita
-pelo `upstream-scout` (bg-367eef70) em 2026-12-14 por volta das 02:50. O relatório do pesquisador, em inglês, ficou no
-estado local (`/tmp/goal13/upstream-scout-handback.md`) e este arquivo o transcreve. O veredito do pesquisador é
-`pending`. SHAs, caminhos, trechos e identificadores seguem o relatório, sem reescrita.
+pelo `upstream-scout` (bg-367eef70) em 2026-12-14 por volta das 02:50. O relatório do pesquisador, em inglês, está em
+`docs/bench/goal-2026-12-13/pesquisa/upstream-scout-handback.txt` e este arquivo o transcreve. O veredito do
+pesquisador é `pending`. SHAs, caminhos, trechos e identificadores seguem o relatório, sem reescrita.
 
 ## Perguntas
 
