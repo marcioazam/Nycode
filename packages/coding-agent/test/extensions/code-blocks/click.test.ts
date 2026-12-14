@@ -104,3 +104,52 @@ test("regular mode: the terminal owns link clicks, so the header shows /copy-cod
 		tui.stop();
 	}
 });
+
+/** Clicks the header button on the first screen row that shows it; returns false when no row does. */
+async function clickCopyButton(tui: TuiAltScreen, terminal: VirtualTerminal): Promise<boolean> {
+	await terminal.waitForRender();
+	const screen = tui.getScreenLines();
+	const row = screen.findIndex((line) => stripTerminalSequences(line).includes("⧉ copiar"));
+	if (row < 0) return false;
+	const plain = stripTerminalSequences(screen[row] ?? "");
+	const col = visibleWidth(plain.slice(0, plain.indexOf("⧉")));
+	terminal.sendInput(`\x1b[<0;${col + 1};${row + 1}M`);
+	terminal.sendInput(`\x1b[<0;${col + 1};${row + 1}m`);
+	return true;
+}
+
+test("a TUI mode switch back to fullscreen keeps the button working on the new renderer", async () => {
+	// switchTuiMode builds a new renderer and does not re-run widget factories.
+	const first = new VirtualTerminal(60, 8);
+	const second = new VirtualTerminal(60, 8);
+	const alt1 = new TuiAltScreen(first);
+	const alt2 = new TuiAltScreen(second);
+	let current: TUI = alt1;
+	const notices = startSession(createInteractiveTuiReference(() => current));
+	alt2.addChild(new Markdown(BLOCK, 0, 0, getMarkdownTheme()));
+	current = alt2;
+	try {
+		alt2.start();
+		assert.ok(await clickCopyButton(alt2, second), "the fullscreen header shows the button");
+		await vi.waitFor(() => assert.deepEqual(notices, ["Código copiado (1 linha)"]));
+	} finally {
+		alt2.stop();
+	}
+});
+
+test("a TUI mode switch from regular to fullscreen turns the /copy-code label into the button", async () => {
+	const main = new TuiMainScreen(new VirtualTerminal(60, 8));
+	const terminal = new VirtualTerminal(60, 8);
+	const alt = new TuiAltScreen(terminal);
+	let current: TUI = main;
+	const notices = startSession(createInteractiveTuiReference(() => current));
+	alt.addChild(new Markdown(BLOCK, 0, 0, getMarkdownTheme()));
+	current = alt;
+	try {
+		alt.start();
+		assert.ok(await clickCopyButton(alt, terminal), "the fullscreen header shows the button");
+		await vi.waitFor(() => assert.deepEqual(notices, ["Código copiado (1 linha)"]));
+	} finally {
+		alt.stop();
+	}
+});

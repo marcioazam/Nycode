@@ -101,6 +101,7 @@
 - `headless-lean` now recognizes the embedded `# Working contract (Nycode)` title, so the short headless contract replaces it
 - The `mcp_servers` prompt section no longer lists a connected server when `--tools`/`--exclude-tools` leave the session none of its tools
 - In fullscreen mode, code block headers show the clickable `⧉ copiar` button again, and a click copies the block; before, every header showed `/copy-code`, because the `code-blocks` extension wrapped a TUI field that the alternate-screen renderer split (#539) had removed. The extension now uses the public `handleLinkScheme` hook of `@nycode/tui`
+- The code block copy button survives a TUI mode switch: the click handler and the button-or-`/copy-code` choice follow the renderer that draws the block; before, switching regular and back to fullscreen left a dead button, and switching regular to fullscreen kept `/copy-code` (review of #593)
 - Background `bash` logs of a timed-out command are written to a private per-user directory (`$TMPDIR/nycode-bg-<uid>`, mode 0700) instead of the shared `/tmp/nycode-bg`; a directory that is a symlink or belongs to another user is not used
 - A `tool_call` hook that rewrites a tool input is now checked against the schema of tools that only `ctx.executeTool()` can call (codemode and deferred tools), not just the declared ones
 - Managed self-update downloads (`NYCODE_INSTALLER_API_BASE`) time out after 60 s and require an `https` URL (`http` only on loopback)
