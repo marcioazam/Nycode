@@ -253,8 +253,8 @@ o esforço e o OAuth das referências guardadas (medium).
 
 ## Consultas
 
-O relatório do pesquisador chegou truncado nesta seção: a tabela de consultas termina na linha do `exa:web_search_exa`
-e a lista de leitores e de consultas seguintes não foi entregue. Abaixo, só o que veio.
+As consultas e as lacunas vêm do relatório integral do pesquisador, copiado pelo orquestrador da notificação de
+conclusão (a transcrição guardada corta o texto em 20.000 caracteres).
 
 | Pergunta | Provedor e ferramenta | Assunto da consulta |
 |---|---|---|
@@ -262,22 +262,61 @@ e a lista de leitores e de consultas seguintes não foi entregue. Abaixo, só o 
 | Q1 | perplexity_search com `domains` anthropic.com, claude.com | edição de contexto, `clear_tool_uses`, ferramenta de memória, troca com o cache |
 | Q1 | parallel:web_search | Complexity Trap, condensador do OpenHands, limpeza de resultados de ferramenta no Terminal-Bench |
 | Q1 | paper_search:search_arxiv | Complexity Trap (conferência da identidade) |
-| Q1/Q2 | exa:web_search_exa | artigos de tokens e custo para agentes de código (trouxe R11, R14 e (truncado no relatório) |
+| Q1/Q2 | exa:web_search_exa | artigos de tokens e custo para agentes de código (trouxe R11, R14 e trabalhos próximos de R9) |
+| Q2 | perplexity_search com `domains` | trocas do parâmetro de esforço do Claude |
+| Q2 | perplexity_search `sources` web+scholar | A/B de saída concisa, orçamento de raciocínio, agrupamento de chamadas de ferramenta |
+| Q2 | parallel:web_search | documentação de esforço, edição de contexto, saída concisa |
 
-Leitores que abriram páginas (pelas colunas "lido por" de R1-R26): parallel:web_fetch (a maioria, R19 em modo de
-trecho) e exa:web_fetch_exa (R5, R16, R17, R18).
+Leitores (12 buscas de página):
+
+- parallel:web_fetch ×10: arxiv abs 2508.21433, platform.claude.com optimizing-for-cost-and-intelligence, arxiv abs
+  2609.32961, arxiv html 2611.22238, arxiv html 2609.32961, arxiv html 2508.21433, arxiv html 2609.26779,
+  platform.claude.com context-editing, arxiv html 2607.12161v5, omnara.com blog.
+- exa:web_fetch_exa ×2 URLs numa chamada: platform.claude.com effort, anthropic.com news/context-management.
+- As duas buscas de página abs (arxiv.org/abs/2508.21433 e arxiv.org/abs/2609.32961) devolveram só o resumo ou o
+  cabeçalho. As afirmações se apoiam nas buscas html.
+
+Orçamento gasto: Perplexity 4/4, buscas independentes 4/4, leituras de página 12/12. Nenhum provedor falhou e nenhuma
+nova tentativa foi necessária. O Perplexity não foi o único provedor em nenhuma afirmação que decide algo.
+`quote_check.py` não rodou, porque o pesquisador não tinha shell; toda linha usa o caminho do leitor.
+
+Provedores usados: Perplexity (4 chamadas), parallel (web_search ×2, web_fetch ×10), paper_search (search_arxiv), exa
+(web_search_exa, web_fetch_exa). Nenhuma falha de provedor.
 
 ## Lacunas
 
-A seção de lacunas do relatório não chegou (truncamento acima). As lacunas abaixo estão ditas no corpo do relatório:
-
-- Não foi verificado se o cabeçalho beta da edição de contexto (`clear_tool_uses`) funciona sob a assinatura OAuth.
-- O Sonnet 5.5 em `low` não tem dado nas páginas lidas.
-- Não foi verificado se o Terminal-Bench expõe ao agente um sinal de falha (refazer com esforço maior).
-- Não se achou A/B de instrução de saída concisa nem de menos chamadas maiores em código ou no Terminal-Bench com taxa
-  de acerto.
-- Só uma medição em trajetória curta (R3, Qwen3-32B, mediana de 15 turnos); os dados do Terminal-Bench (R11, R14) são
-  de modelos de pesos abertos e de sessões longas.
-- R7 e R9 não têm data na página; R19 foi lida em modo de trecho; R5 e R26 são avaliação interna e afirmação de
-  fornecedor.
-- O Perplexity afirmou "sem medição" em trajetória curta (R3), contradito pelo texto primário.
+- O arquivo de entrega não foi escrito pelo pesquisador (limite do papel; sem ferramenta de escrita).
+- O Perplexity disse que não existe medição em trajetórias curtas. O texto primário (R3) tem uma, então essa lacuna do
+  Perplexity foi contradita, não corroborada.
+- Não lidos (o orçamento de leituras acabou), logo nenhum é linha da tabela de achados:
+  - anthropic.com/news/claude-opus-4-5 (as afirmações de 76% / 48% menos tokens, achadas só pelo Perplexity)
+  - arxiv 2610.22732 TokenEconomizer (-18,4 a -30,9% de custo, SWE-Bench)
+  - dl.acm.org minification (-42% de entrada, 50,0% → 38,0%)
+  - arxiv 2610.25516 ContextCompact ("short sessions unchanged")
+  - arxiv 2606.24820 SHERLOC
+  - arxiv 2601.11868 (artigo do Terminal-Bench)
+  - arxiv 2601.16746 SWE-Pruner
+  - arxiv 2607.02911 CoACT
+  - arxiv 2605.18854 (condensador do OpenHands no DiscoveryBench)
+  - a página do TAE-Bench (agrupamento, fora de código)
+  - o blog da JetBrains, o blog do OpenHands, claude.com/blog/reducing-cost-and-improving-performance-with-claude-platform
+    e o post do Medium sobre níveis de esforço
+- Sem corroboração de origem independente:
+  - R5, R19-R25 (avaliações internas da Anthropic, uma origem; não reproduzíveis).
+  - R26 (blog de fornecedor).
+  - R9 e R10 (um só artigo, em parte corroborado na direção por R7 e R8).
+- A página optimizing-for-cost foi lida em modo de trecho, não inteira. A carga de trabalho do experimento de
+  "respostas mais curtas" não está identificada nos trechos lidos.
+- Toda a evidência de compressão no Terminal-Bench (R11, R14) usa modelos de pesos abertos e outros scaffolds:
+  Terminus-2 e um harness local. A transferência para o Sonnet 5.5 no Nycode não foi verificada. R7 e R8 usam vLLM
+  local, e os preços de cache de R7 foram fixados como parâmetro (um décimo e preço cheio), não o faturamento real da
+  Anthropic.
+- Sem dado achado para:
+  - Sonnet 5.5 em `low`
+  - qualquer A/B de nível de esforço no Terminal-Bench
+  - gestão de saída de ferramenta medida em modelos da classe Claude com contextos abaixo de 10 mil
+  - A/B controlado de instruções de saída concisa ou de menos chamadas maiores num benchmark de código ou de terminal
+  - suporte da assinatura OAuth ao beta de gestão de contexto
+- Várias páginas não têm data, e a data de R7 é inferida só do identificador arXiv.
+- Não foi verificado se o Terminal-Bench expõe ao agente um sinal de falha (alavanca 10, refazer com esforço maior;
+  lacuna do texto anterior, ausente do relatório integral).
