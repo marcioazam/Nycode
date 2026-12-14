@@ -57,7 +57,7 @@ function toolCalls(
 		case "http-invalid-tool-headers":
 		case "http-standard-headers":
 			return connection.tools.map((tool) => ({ name: tool.name, arguments: {} }));
-		// Calls that need no input first: the others ask for elicitation, which nycode does not provide.
+		// Calls that need no input first: the others ask for elicitation, which this client wires no handler for.
 		case "sep-2322-client-request-state":
 			return ["test_mrtr_unrelated", "test_mrtr_no_result_type", "test_mrtr_no_state", "test_mrtr_echo_state"].map(
 				(name) => ({ name, arguments: {} }),

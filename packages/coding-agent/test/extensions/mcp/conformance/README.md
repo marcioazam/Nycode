@@ -38,9 +38,9 @@ node packages/coding-agent/test/extensions/mcp/conformance/run.ts --update-basel
 
 ## Known failures
 
-- `elicitation-sep1034-client-defaults`: Nycode does not support elicitation.
+- `elicitation-sep1034-client-defaults`: the suite's client (`client.ts`) wires no `onElicitation` handler, so Nycode's own handler (`features/elicitation.ts`) is not exercised and the scenario cannot pass.
 - `auth/basic-cimd`: Nycode has no default Client ID Metadata Document and registers dynamically, so the suite's `https://conformance-test.local/client-metadata.json` is not used.
 - `auth/scope-retry-limit`: `nycode-client` fails by design; the server never accepts the granted scope.
 - `request-metadata` and `http-standard-headers` (2026-07-28): Nycode sends `initialize` first and stays on the earlier revision with servers that answer it, so these servers, which speak both, get no stateless requests (`request-metadata`), and the `initialize` request has no `Mcp-Method` header (`http-standard-headers`).
-- `sep-2322-client-request-state` (2026-07-28): the scenario asks for input with `elicitation/create`, which Nycode does not support, so the checks of retried requests fail. nycode-mcp's tests cover the retries with `roots/list`.
+- `sep-2322-client-request-state` (2026-07-28): the scenario asks for input with `elicitation/create`, which the suite's client does not answer (it wires no handler), so the checks of retried requests fail. nycode-mcp's tests cover the retries with `roots/list` and `elicitation/create`.
 - `auth/resource-mismatch`, `auth/iss-supported-missing`, `auth/iss-wrong-issuer`, `auth/iss-unexpected`, `auth/iss-normalized`, `auth/metadata-issuer-mismatch` (2026-07-28): `nycode-client` fails by design; Nycode refuses the sign-in, which these scenarios check. In `auth/resource-mismatch` Nycode stops before it asks the authorization server (RFC 9728 section 3.3), so the suite does not report its `authorization-server-metadata` check there; `resource-mismatch-rejected` passes.

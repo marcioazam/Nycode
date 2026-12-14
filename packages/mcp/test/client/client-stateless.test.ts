@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	type ClientCapabilities,
+	type ElicitationHandler,
 	type JsonRpcRequest,
 	LATEST_PROTOCOL_VERSION,
 	McpClient,
@@ -58,6 +59,7 @@ async function connectStateless(
 		logLevel?: "info";
 		sendsHeaders?: boolean;
 		capabilities?: ClientCapabilities;
+		onElicitation?: ElicitationHandler;
 	} = {},
 ) {
 	const { clientTransport, server } = await createStatelessServer();
@@ -81,6 +83,7 @@ async function connectStateless(
 		...(options.protocol ? { protocol: options.protocol } : {}),
 		...(options.logLevel ? { logLevel: options.logLevel } : {}),
 		...(options.capabilities ? { capabilities: options.capabilities } : {}),
+		...(options.onElicitation ? { onElicitation: options.onElicitation } : {}),
 	});
 	await client.connect(transport);
 	return { client, server, sent };
@@ -289,6 +292,64 @@ describe("McpClient on the stateless revision (2026-07-28)", () => {
 			{ traceparent, ...STATELESS_META },
 			{ traceparent, ...STATELESS_META },
 		]);
+		await client.close();
+	});
+
+	it("answers an elicitation request with the client handler and sends the answer back", async () => {
+		const onElicitation = vi.fn<ElicitationHandler>(async () => ({ action: "accept", content: { ok: true } }));
+		const { client, server } = await connectStateless({ onElicitation });
+		server.setHandler("tools/call", (request) =>
+			(request.params as { requestState?: string }).requestState === undefined
+				? {
+						resultType: "input_required",
+						requestState: "s1",
+						inputRequests: {
+							confirm: {
+								method: "elicitation/create",
+								params: {
+									mode: "form",
+									message: "Confirm deploy",
+									requestedSchema: { type: "object", properties: { ok: { type: "boolean" } } },
+								},
+							},
+						},
+					}
+				: { resultType: "complete", content: [{ type: "text", text: "done" }] },
+		);
+		const result = await client.callTool("deploy", { a: 1 });
+		expect(result.content).toEqual([{ type: "text", text: "done" }]);
+		expect(onElicitation).toHaveBeenCalledTimes(1);
+		expect(onElicitation).toHaveBeenCalledWith(
+			expect.objectContaining({ message: "Confirm deploy" }),
+			expect.anything(),
+		);
+		const meta = {
+			...STATELESS_META,
+			"io.modelcontextprotocol/clientCapabilities": { roots: {}, elicitation: { form: {}, url: {} } },
+		};
+		const calls = requestsOf(server).filter((request) => request.method === "tools/call");
+		expect(calls.map((request) => request.params)).toEqual([
+			{ name: "deploy", arguments: { a: 1 }, _meta: meta },
+			{
+				name: "deploy",
+				arguments: { a: 1 },
+				inputResponses: { confirm: { action: "accept", content: { ok: true } } },
+				requestState: "s1",
+				_meta: meta,
+			},
+		]);
+		await client.close();
+	});
+
+	it("fails an elicitation request without a message before calling the handler", async () => {
+		const onElicitation = vi.fn<ElicitationHandler>();
+		const { client, server } = await connectStateless({ onElicitation });
+		server.setHandler("tools/call", () => ({
+			resultType: "input_required",
+			inputRequests: { form: { method: "elicitation/create", params: {} } },
+		}));
+		await expect(client.callTool("form")).rejects.toThrow("Invalid MCP elicitation/create request");
+		expect(onElicitation).not.toHaveBeenCalled();
 		await client.close();
 	});
 
