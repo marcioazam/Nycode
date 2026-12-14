@@ -2,25 +2,33 @@
 import { expect } from "vitest";
 import { runCli } from "../support/cli.ts";
 import { lastUserText, reply, systemText, toolCall, toolNames, toolResults } from "../support/fake-llm.ts";
-import { type Rec, agenticTest as test } from "./helpers.ts";
+import { HEADLESS_ALL_TOOLS, type Rec, agenticTest as test } from "./helpers.ts";
 
 const PDF_SKILL =
 	"---\nname: pdf-tools\ndescription: Extract PDF text. Use for PDFs.\n---\n\n# PDF tools\n\nSKILL-BODY-MARKER $ARGUMENTS\n";
 
-test("E1-5 a user skill is listed to the model and /skill:<name> loads its body with the arguments", async ({
+test("E1-5 a user skill is loaded by /skill:<name> with the arguments; the skill tool lists it only with headless tools: all", async ({
 	llm,
 	box,
 }) => {
 	box.writeAgent("skills/pdf-tools/SKILL.md", PDF_SKILL);
-	llm.script(reply("listed"), reply("loaded"));
+	llm.script(reply("lean"), reply("loaded"), reply("listed"));
+	// A top-level headless run drops the `skill` tool (ADR-0052, #595): the model is not offered the list.
 	expect((await runCli(box, ["-p", "hello"])).code).toBe(0);
-	// A headless run keeps the system prompt lean: the skill list rides in the `skill` tool's description.
-	const [first] = llm.turns();
-	expect(JSON.stringify(first?.body.tools)).toContain("/pdf-tools - Extract PDF text. Use for PDFs.");
+	const [lean] = llm.turns();
+	expect(lean && toolNames(lean)).not.toContain("skill");
+	expect(JSON.stringify(lean?.body.tools)).not.toContain("/pdf-tools - ");
+	// The user-typed /skill:<name> still loads the body.
 	expect((await runCli(box, ["-p", "/skill:pdf-tools extract report.pdf"])).code).toBe(0);
 	const loaded = lastUserText(llm.turns()[1] as NonNullable<ReturnType<typeof llm.turns>[0]>);
 	expect(loaded).toContain('<skill name="pdf-tools"');
 	expect(loaded).toContain("SKILL-BODY-MARKER extract report.pdf");
+	// harness.headless.tools: "all" keeps the tool, and the skill list rides in its description.
+	box.setSettings(HEADLESS_ALL_TOOLS);
+	expect((await runCli(box, ["-p", "hello"])).code).toBe(0);
+	const [, , all] = llm.turns();
+	expect(all && toolNames(all)).toContain("skill");
+	expect(JSON.stringify(all?.body.tools)).toContain("/pdf-tools - Extract PDF text. Use for PDFs.");
 });
 
 test("E1-5 without the lean headless prompt the skills appear in the system prompt; a project skill needs --approve", async ({

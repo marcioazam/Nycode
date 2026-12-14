@@ -98,30 +98,30 @@ export async function installFromTarballs(box: Sandbox, root: string): Promise<{
 	return { consumer: join(root, "consumer"), run };
 }
 
+/** The arguments of the `bun build` segment of `build:binary` (flags, externals and entrypoints, before `--outfile`),
+ * read from package.json so a new entrypoint (the lazily loaded `./dist/bun/cli-main.js`, #595) cannot drift from
+ * the suite's copy. */
+function binaryBuildArgs(): string[] {
+	const pkg: { scripts?: Record<string, string> } = JSON.parse(
+		readFileSync(join(PACKAGE_ROOT, "package.json"), "utf8"),
+	);
+	const segment = /\bbun build (.+?) --outfile\b/.exec(pkg.scripts?.["build:binary"] ?? "")?.[1];
+	const args = segment?.split(/\s+/) ?? [];
+	if (!args.some((arg) => /^\.\/(dist|src)\//.test(arg)))
+		throw new Error(
+			"package.json build:binary has no `bun build ... --outfile` segment with ./dist or ./src entrypoints",
+		);
+	return args;
+}
+
 /** `bun build --compile` as `build:binary` runs it, minus `npm run build` (it would rewrite the shared dist/bundle),
  * into `<outDir>`, then the assets `copy-binary-assets` puts next to the binary. Bun comes from PATH. */
 export async function compileBinary(box: Sandbox, outDir: string): Promise<string> {
-	const compile = await runProcess(
-		box,
-		"bun",
-		[
-			"build",
-			"--compile",
-			"--bytecode",
-			"--format=esm",
-			"--no-compile-autoload-bunfig",
-			"--no-compile-autoload-dotenv",
-			"--compile-autoload-package-json",
-			"--external",
-			"@aws-sdk/client-s3",
-			"./dist/bun/cli.js",
-			"./src/image/resize/image-resize-worker.ts",
-			"./src/extensions/codemode/worker.ts",
-			"--outfile",
-			join(outDir, "nycode"),
-		],
-		{ cwd: PACKAGE_ROOT, env: { PATH: process.env.PATH ?? SAFE_PATH }, timeoutMs: 280_000 },
-	);
+	const compile = await runProcess(box, "bun", ["build", ...binaryBuildArgs(), "--outfile", join(outDir, "nycode")], {
+		cwd: PACKAGE_ROOT,
+		env: { PATH: process.env.PATH ?? SAFE_PATH },
+		timeoutMs: 280_000,
+	});
 	if (compile.code !== 0)
 		throw new Error(`bun build --compile failed (${compile.code})\n${compile.stderr}\n${compile.stdout}`);
 	const photon = join(REPO_ROOT, "node_modules/@silvia-odwyer/photon-node/photon_rs_bg.wasm");

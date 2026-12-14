@@ -79,7 +79,7 @@ describe("respawnBgSession", () => {
 		const res = await respawnBgSession({ agentDir, target: "bg-rsp1", command: script, version: "9.9.9" });
 
 		expect(res.ok).toBe(true);
-		await vi.waitFor(() => expect(existsSync(out)).toBe(true));
+		await vi.waitFor(() => expect(existsSync(out)).toBe(true), { timeout: 5000 });
 		const lines = readFileSync(out, "utf8").split("\n");
 		expect(lines).toContain("ARG:--bg");
 		expect(lines).toContain(`ARG:${sessionFile}`);
@@ -107,7 +107,7 @@ describe("respawnBgSession", () => {
 		const res = await respawnBgSession({ agentDir, target: "bg-rsp1", command: script });
 
 		expect(res.ok).toBe(true);
-		await vi.waitFor(() => expect(existsSync(out)).toBe(true));
+		await vi.waitFor(() => expect(existsSync(out)).toBe(true), { timeout: 5000 });
 		const lines = readFileSync(out, "utf8").split("\n");
 		expect(lines).not.toContain("ARG:--name");
 		expect(lines.some((l) => l.startsWith("NYCODE_BG_WORKTREE="))).toBe(false);

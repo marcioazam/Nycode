@@ -283,20 +283,30 @@ describe("cross-session hardening", () => {
 		runtime.getSettings = () => ({ crossSession: { enabled: true } });
 		const runner = new ExtensionRunner([ext], runtime, os.tmpdir(), {} as SessionManager, {} as ModelRegistry);
 		await runner.emit({ type: "session_start", reason: "startup" });
-		const send = ext.tools.get("send_message")?.definition;
-		expect(send).toBeDefined();
-		if (!send) return;
-		const call = (id: string, params: Parameters<typeof send.execute>[1]) =>
-			send.execute(id, params, undefined, undefined, runner.createToolContext(id, undefined));
+		try {
+			const send = ext.tools.get("send_message")?.definition;
+			expect(send).toBeDefined();
+			if (!send) return;
+			const call = (id: string, params: Parameters<typeof send.execute>[1]) =>
+				send.execute(id, params, undefined, undefined, runner.createToolContext(id, undefined));
 
-		const plain = await call("c1", { to: "sess-target", message: "hello there" });
-		expect(JSON.parse((plain.content[0] as { text: string }).text)).toMatchObject({ status: "accepted" });
-		expect(received).toEqual([{ text: "hello there", fromSessionId: "sess-sender" }]);
+			const plain = await call("c1", { to: "sess-target", message: "hello there" });
+			expect(JSON.parse((plain.content[0] as { text: string }).text)).toMatchObject({ status: "accepted" });
+			expect(received).toEqual([{ text: "hello there", fromSessionId: "sess-sender" }]);
 
-		const waited = await call("c2", { to: "sess-target", message: "again", notifyWhenIdle: true, maxWaitMs: 5000 });
-		expect(JSON.parse((waited.content[0] as { text: string }).text)).toEqual({ delivery: "accepted", idle: "idle" });
-		expect(received.map((m) => m.text)).toEqual(["hello there", "again"]);
-
-		await runner.emit({ type: "session_shutdown", reason: "quit" });
+			const waited = await call("c2", {
+				to: "sess-target",
+				message: "again",
+				notifyWhenIdle: true,
+				maxWaitMs: 5000,
+			});
+			expect(JSON.parse((waited.content[0] as { text: string }).text)).toEqual({
+				delivery: "accepted",
+				idle: "idle",
+			});
+			expect(received.map((m) => m.text)).toEqual(["hello there", "again"]);
+		} finally {
+			await runner.emit({ type: "session_shutdown", reason: "quit" });
+		}
 	});
 });

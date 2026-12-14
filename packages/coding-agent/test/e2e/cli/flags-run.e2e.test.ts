@@ -174,11 +174,12 @@ describe("--system-prompt and --append-system-prompt", () => {
 		expect(appended).toContain("SECOND-APPEND");
 	});
 
-	test("a flag with no value is refused as an unknown option", async () => {
+	test("a flag with no value is refused with a missing-value error", async () => {
 		for (const flag of ["--system-prompt", "--append-system-prompt"]) {
 			const run = await runCli(box, ["-p", "hi", flag]);
 			expect(run.code, flag).toBe(1);
-			expect(run.stderr).toContain(`Unknown option: ${flag}`);
+			expect(run.stderr).toContain(`Error: ${flag} requires a value`);
+			expect(run.stderr).not.toContain("Unknown option");
 		}
 		expect(llm.requests).toHaveLength(0);
 	});

@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect } from "vitest";
-import { notifications, agenticTest as test } from "../agentic/helpers.ts";
+import { HEADLESS_ALL_TOOLS, notifications, agenticTest as test } from "../agentic/helpers.ts";
 import { runCli } from "../support/cli.ts";
 import { type FakeLlm, lastUserText, reply, toolCall, toolNames, toolResults, userTexts } from "../support/fake-llm.ts";
 import type { Rpc } from "../support/rpc.ts";
@@ -294,12 +294,19 @@ describe("bundled skills", () => {
 		}
 	});
 
-	test("J4-20 the skill tool lists the model-invocable ones; --no-skills drops them all", async ({ llm, box }) => {
-		llm.script(reply("one"), reply("two"));
+	test("J4-20 the skill tool lists the model-invocable ones; --no-skills drops them all; a default headless run has no skill tool", async ({
+		llm,
+		box,
+	}) => {
+		llm.script(reply("lean"), reply("one"), reply("two"));
+		// Top-level headless runs drop the `skill` tool (ADR-0052, #595); harness.headless.tools: "all" keeps it.
+		expect((await runCli(box, ["-p", "hello"])).code).toBe(0);
+		box.setSettings(HEADLESS_ALL_TOOLS);
 		expect((await runCli(box, ["-p", "hello"])).code).toBe(0);
 		expect((await runCli(box, ["--no-skills", "-p", "hello"])).code).toBe(0);
-		const [withSkills, without] = llm.turns().map((t) => JSON.stringify(t.body.tools));
+		const [lean, withSkills, without] = llm.turns().map((t) => JSON.stringify(t.body.tools));
 		for (const name of SKILLS) {
+			expect(lean?.includes(`/${name} - `), name).toBe(false);
 			expect(withSkills?.includes(`/${name} - `), name).toBe(modelVisible(name));
 			expect(without?.includes(`/${name} - `), name).toBe(false);
 		}
