@@ -152,23 +152,31 @@ test("I1-2 --plan in -p: the plan file named in the brief is the one write targe
 }) => {
 	box.setSettings(ALLOW_MUTATIONS);
 	box.write("notes.txt", "NOTES-CONTENT\n");
-	llm.script(reply("placeholder"));
-	const probe = await runCli(box, ["--plan", "-p", "which file?"]);
-	expect(probe.code, probe.stderr).toBe(0);
-	const planFile = /plan file (\S+), and only/.exec(briefOf(llm.turns()[0] as RecordedRequest))?.[1];
-	if (!planFile) throw new Error("the plan brief names no plan file");
-
-	const run = await runTools(
-		box,
-		llm,
-		[
-			toolCall("write", { path: planFile, content: "draft notes\n" }),
-			toolCall("bash", { command: "cat notes.txt" }),
-			toolCall("write", { path: "elsewhere.txt", content: "x" }),
-		],
-		["--plan"],
+	// The plan file name carries the session id, a time-ordered UUIDv7, so another run has another plan file: read the
+	// name from this run's own brief.
+	let answered = false;
+	const noPlanFile = "no-plan-file-in-the-brief";
+	let planFile = noPlanFile;
+	llm.route((request) => {
+		if (request.background || answered) return undefined;
+		answered = true;
+		planFile = /plan file (\S+), and only/.exec(briefOf(request))?.[1] ?? planFile;
+		return toolCall("write", { path: planFile, content: "draft notes\n" });
+	});
+	llm.script(
+		toolCall("bash", { command: "cat notes.txt" }),
+		toolCall("write", { path: "elsewhere.txt", content: "x" }),
+		reply("PLAN-RUN-FINAL"),
 	);
-	const [written, listed, refused] = run.results;
+	const run = await runCli(box, ["--plan", "-p", "go"]);
+	expect(run.code, run.stderr).toBe(0);
+	expect(run.stdout).toContain("PLAN-RUN-FINAL");
+	const turns = llm.turns();
+	expect(turns).toHaveLength(4);
+	expect(llm.unscripted).toHaveLength(0);
+	expect(briefOf(turns[0] as RecordedRequest)).toContain(PLAN_BRIEF);
+	expect(planFile, "the plan brief names no plan file").not.toBe(noPlanFile);
+	const [written, listed, refused] = toolResults(turns[3] as RecordedRequest);
 	expect(written).toContain("Successfully wrote");
 	expect(readFileSync(planFile, "utf8")).toBe("draft notes\n");
 	expect(listed).toContain("NOTES-CONTENT");
