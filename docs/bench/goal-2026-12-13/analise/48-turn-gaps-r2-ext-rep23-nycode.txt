@@ -1,0 +1,11 @@
+# python3 ~/.local/state/bench/goal11-tools/turn-gaps.py [docs/bench/goal-2026-12-11/tb21-r2-ext/arms/nycode/runs.jsonl | rep>=2]
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+# [docs/bench/goal-2026-12-11/tb21-r2-ext/arms/nycode/runs.jsonl | rep>=2] = jq -c 'select(.rep>=2)' docs/bench/goal-2026-12-11/tb21-r2-ext/arms/nycode/runs.jsonl (repetitions 2 and 3 of the extension), written to a /tmp file
+first tool result wait       n  1189 median   0.320 p90   39.372 sum   31174.1
+harness before next request  n  1188 median   0.015 p90    0.045 sum      43.0
+session start -> 1st request n   156 median   0.169 p90    0.282 sum      30.6
+  single bash                n  1033 median   0.345 p90   40.487 sum   30170.3
+  single read                n    54 median   0.223 p90    0.465 sum      14.2
+  single write               n     9 median   0.044 p90    1.501 sum       2.0
+  single edit                n     9 median   0.020 p90    3.500 sum       3.7
+  single web_fetch           n     7 median   0.239 p90    2.013 sum       2.9

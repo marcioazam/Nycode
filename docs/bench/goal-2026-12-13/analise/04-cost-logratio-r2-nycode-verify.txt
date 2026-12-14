@@ -1,0 +1,16 @@
+# python3 ~/.local/state/bench/goal11-tools/cost-logratio.py docs/bench/goal-2026-12-11/tb21-r2/arms/nycode-verify/runs.jsonl docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl 3
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+tasks 81; geometric-mean ratio 1.244x; ratio of sums 1.267x
+top 3 by log ratio (share of the summed log):
+  break-filter-js-from-html                     focus 0.9445 ref 0.0009 ratio   1061.95x log +6.97 (39%)
+  crack-7z-hash                                 focus 0.0684 ref 0.0023 ratio     29.25x log +3.38 (19%)
+  vulnerable-secret                             focus 0.0545 ref 0.0028 ratio     19.58x log +2.97 (17%)
+  without the top 1: geometric mean 1.143x (n 80)
+  without the top 2: geometric mean 1.097x (n 79)
+  without the top 3: geometric mean 1.058x (n 78)
+  without the top 5: geometric mean 1.011x (n 76)
+bottom 3:
+  write-compressor                              focus 0.0554 ref 0.0910 ratio     0.609x log -0.50
+  largest-eigenval                              focus 0.0320 ref 0.0652 ratio     0.492x log -0.71
+  filter-js-from-html                           focus 0.0230 ref 0.0513 ratio     0.448x log -0.80
+median per-task ratio 1.029x

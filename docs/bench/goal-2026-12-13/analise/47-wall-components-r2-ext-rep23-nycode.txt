@@ -1,0 +1,12 @@
+# python3 ~/.local/state/bench/goal11-tools/wall-components.py [docs/bench/goal-2026-12-11/tb21-r2-ext/arms/nycode/runs.jsonl | rep>=2] docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+# [docs/bench/goal-2026-12-11/tb21-r2-ext/arms/nycode/runs.jsonl | rep>=2] = jq -c 'select(.rep>=2)' docs/bench/goal-2026-12-11/tb21-r2-ext/arms/nycode/runs.jsonl (repetitions 2 and 3 of the extension), written to a /tmp file
+tasks 78; runs without session/result: focus 0, ref 0
+part      focus sum s    ref sum s  ratio of sums  geo-mean ratio  share of diff
+wall_s          21138        16011          1.320           1.242               
+agent           21138        16011          1.320           1.242               
+model            4298         2966          1.449           1.151            26%
+tool            15609        11340          1.376           1.859            83%
+rest             1231         1706          0.721           1.289            -9%
+turns             678          584          1.162           1.090               
+model seconds per response: focus 6.34 ref 5.08

@@ -1,0 +1,18 @@
+# python3 ~/.local/state/bench/goal11-tools/cost-logratio.py [tokens-light.py docs/bench/goal-2026-12-11/tb21-r2-ext/arms/nycode-verify/runs.jsonl] [tokens-light.py docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl] 3 tokens_total
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+# [tokens-light.py ...] = ~/.local/state/bench/goal11-tools/tokens-light.py docs/bench/goal-2026-12-11/tb21-r2-ext/arms/nycode-verify/runs.jsonl > /tmp file (enriched copy with tokens_total, not versioned)
+# [tokens-light.py ...] = ~/.local/state/bench/goal11-tools/tokens-light.py docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl > /tmp file (enriched copy with tokens_total, not versioned)
+tasks 81; geometric-mean ratio 1.572x; ratio of sums 1.402x
+top 3 by log ratio (share of the summed log):
+  break-filter-js-from-html                     focus 1087804.7500 ref 2554.0000 ratio    425.92x log +6.05 (17%)
+  crack-7z-hash                                 focus 155352.7500 ref 5101.5000 ratio     30.45x log +3.42 (9%)
+  extract-moves-from-video                      focus 2342317.5000 ref 78352.5000 ratio     29.89x log +3.40 (9%)
+  without the top 1: geometric mean 1.466x (n 80)
+  without the top 2: geometric mean 1.410x (n 79)
+  without the top 3: geometric mean 1.356x (n 78)
+  without the top 5: geometric mean 1.298x (n 76)
+bottom 3:
+  make-doom-for-mips                            focus 1223721.2500 ref 1689363.5000 ratio     0.724x log -0.32
+  path-tracing                                  focus 364731.0000 ref 631831.5000 ratio     0.577x log -0.55
+  write-compressor                              focus 46633.5000 ref 84538.5000 ratio     0.552x log -0.59
+median per-task ratio 1.363x

@@ -1,0 +1,18 @@
+# python3 ~/.local/state/bench/goal11-tools/cost-logratio.py [tokens-light.py docs/bench/goal-2026-12-11/tb21-r2/arms/nycode-bashbg/runs.jsonl] [tokens-light.py docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl] 3 tokens_total
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+# [tokens-light.py ...] = ~/.local/state/bench/goal11-tools/tokens-light.py docs/bench/goal-2026-12-11/tb21-r2/arms/nycode-bashbg/runs.jsonl > /tmp file (enriched copy with tokens_total, not versioned)
+# [tokens-light.py ...] = ~/.local/state/bench/goal11-tools/tokens-light.py docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl > /tmp file (enriched copy with tokens_total, not versioned)
+tasks 81; geometric-mean ratio 1.517x; ratio of sums 1.629x
+top 3 by log ratio (share of the summed log):
+  break-filter-js-from-html                     focus 246573.5000 ref 2554.0000 ratio     96.54x log +4.57 (14%)
+  feal-differential-cryptanalysis               focus 1234442.0000 ref 27142.0000 ratio     45.48x log +3.82 (11%)
+  crack-7z-hash                                 focus 203261.0000 ref 5101.5000 ratio     39.84x log +3.68 (11%)
+  without the top 1: geometric mean 1.440x (n 80)
+  without the top 2: geometric mean 1.379x (n 79)
+  without the top 3: geometric mean 1.321x (n 78)
+  without the top 5: geometric mean 1.247x (n 76)
+bottom 3:
+  chess-best-move                               focus 15101.0000 ref 27632.0000 ratio     0.547x log -0.60
+  path-tracing-reverse                          focus 179729.0000 ref 388380.5000 ratio     0.463x log -0.77
+  adaptive-rejection-sampler                    focus 38453.0000 ref 86247.5000 ratio     0.446x log -0.81
+median per-task ratio 1.318x

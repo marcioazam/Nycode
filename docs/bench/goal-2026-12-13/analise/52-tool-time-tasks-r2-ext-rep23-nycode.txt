@@ -1,0 +1,90 @@
+# python3 ~/.local/state/bench/goal11-tools/tool-time-tasks.py [docs/bench/goal-2026-12-11/tb21-r2-ext/arms/nycode/runs.jsonl | rep>=2] docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+# [docs/bench/goal-2026-12-11/tb21-r2-ext/arms/nycode/runs.jsonl | rep>=2] = jq -c 'select(.rep>=2)' docs/bench/goal-2026-12-11/tb21-r2-ext/arms/nycode/runs.jsonl (repetitions 2 and 3 of the extension), written to a /tmp file
+tasks 78; tool seconds focus 15587 ref 11337; geo-mean ratio 1.750
+tasks where focus tool time > 2x ref: 23; < 0.5x: 6
+top by absolute excess (focus - ref, seconds per run):
+  schemelike-metacircular-eval             focus    1942s ( 6.0 calls) ref      53s ( 7.5 calls)
+      N  1644.9s cd /app/test; for f in *.scm; do echo 5 | python3 ../interp.py $f > /tmp/a 2>&1; (echo ../eval.scm; echo $f; echo 5) | timeout 600 python3 ../interp.p
+      N  1001.4s cd /app; for t in test/*.scm; do  inp=$'1\n2\n+\nhello\n'  a=$(echo "$inp" | timeout 60 python3 interp.py $t 2>&1)  b=$(printf 'eval.scm\n%s\n%s' $t "
+      N   820.9s cd /app; python3 - <<'EOF' s=open('eval.scm').read() import re def sub(old,new):     global s     assert old in s     s=s.replace(old,new) sub('''  (i
+      P    63.6s cd /app; for t in test/*.scm; do printf "%s: " $t; inp='(+ 7 8)\n5\n3\n+\n(* 2 3)\n'; echo -e "$inp" | timeout 60 python3 interp.py $t > /tmp/a.txt 2>
+      P    22.8s cd /app; echo -e 'eval.scm\ntest/calculator.scm\n(+ 7 8)' | python3 interp.py eval.scm; echo; echo -e 'eval.scm\neval.scm\ntest/calculator.scm\n(+ 7 8
+      P     7.8s cd /app; cat > eval.scm <<'EOF' ;; Metacircular evaluator (analyzing) for the language of interp.py ;; Usage: first line of stdin = path of program; r
+  feal-linear-cryptanalysis                focus     711s (42.0 calls) ref       1s ( 3.0 calls)
+      N   301.8s sleep 300; cat /app/attack.log; echo "---"; cat /proc/6122/stat 2>/dev/null | awk '{print $14,$15}' || echo NOPROC
+      N   300.2s cd /app; gcc -O3 -fopenmp -o attack attack.c && time ./attack test_pairs.txt
+      N   122.9s cat /proc/6122/status | grep -i threads; cat /proc/6122/stat | awk '{print $14, $15}'; sleep 120; cat /app/attack.log; echo done; cat /proc/6122/stat 
+      P     0.6s cd /app; cat > atk.c <<'EOF' #include <stdio.h> #include <stdint.h> #include <stdlib.h> typedef uint32_t u32; typedef uint64_t u64; typedef uint8_t u8
+      P     0.4s cd /app; cat > atk.c <<'E' #include <stdio.h> #include <stdint.h> #include <stdlib.h> #define main feal_main #include "feal.c" #undef main uint8_t ror
+      P     0.0s cd /app; ./decrypt ciphertexts.txt 0x68e63 0x62571 0x1f61c 0xb74a5 > plaintexts.txt; wc -l plaintexts.txt; head -2 plaintexts.txt
+  regex-chess                              focus    1341s (10.0 calls) ref     707s ( 6.5 calls)
+      N  1800.0s cd /app; cat > st.py <<'EOF' import chess,random,json,re,time from check import ChessGameTester R=json.load(open('/app/re.json')) def run(f):     for 
+      N   497.5s cd /app; sed -i 's/range(300)/range(25)/' st.py; (time python3 st.py) 2>&1 | tail -8
+      N   364.3s cd /tmp/g && sed -i 's/c\[^ \]{76}\[^R\] )K/c[^ ]{77}[^R] )K/' gen.py && python3 gen.py && time python3 t.py 1 15 2>&1 | grep -E "AssertionError|^ok" 
+      P   574.2s cd /app && for s in 2 3 4 5 6 7 8 9; do python3 /tmp/w/t.py $s 12 2>&1 | tail -1 & done; wait cat > /tmp/w/t2.py <<'EOF' import sys,io,contextlib sys.
+      P   492.0s cd /app; python3 /tmp/t.py 7 60 | tail -2
+      P   254.6s cd /app; sed -i 's|add(r"^(#.{5})/{20}|add(r"(?m)^(#.{5})/{20}|' /tmp/gen.py; python3 /tmp/gen.py cat > /tmp/t.py <<'EOF' import chess,random,sys sys.
+  path-tracing                             focus     630s (57.5 calls) ref     172s (33.0 calls)
+      N   294.3s cd /app; /tmp/t | tail -3
+      N   292.8s cd /app; sed -i 's/double P\[\]=.*/double P[]={900,1.5,0,1,5,1,1.23,1,1.54,.5,.49,.3, 0,0};/' image.c; gcc -O2 -DTUNE -o /tmp/t image.c -lm 2>/dev/nul
+      N    81.2s cd /app; python3 - <<'E' s=open('image.c').read() s=s.replace("(X-W/2+P[12])","(X-W/2)").replace("(Y-H/2+P[13])","(Y-H/2)") s=s.replace("double k=a+(1
+      P    31.5s cd /app; for v in "x-1200/900,dy=(900-y-.5)" "x+.5-1200/900,dy=(900-y)" "x-1200/900,dy=(900-y)"; do :; done for xo in 0 .5; do for yo in 0 .5; do sed 
+      P    30.4s cd /app; for e in "+1e-9,+1e-9" "-1e-9,+1e-9" "+1e-9,-1e-9" "-1e-9,-1e-9"; do ez=${e%,*}; ex=${e#*,}; sed "s|px/(2./3))|px/(2./3)$ex)|; s|pz/(2./3))|p
+      P    17.8s cd /app; sed -i 's/600/900/g; s/R=.635,CZ=2.17,CY=.693/R=.667,CZ=3.25,CY=.667/; s/r=191-54\*t\/1;g=217-33\*t/r=191-63.6*t;g=217-38.2*t/' image.c; grep
+  rstan-to-pystan                          focus     921s ( 6.0 calls) ref     496s ( 8.5 calls)
+      N  1106.3s cd /app; python3 pystan_analysis.py 2>&1 | tail -5; head alpha_est.csv sigma_est.csv rho_est.csv beta_est.csv
+      N   512.4s cd /app; python3 pystan_analysis.py 2>&1 | tail -5; head /app/*_est.csv
+      N   112.7s (apt-get update -qq && apt-get install -y -qq g++ build-essential) 2>&1 | tail -2; which x86_64-linux-gnu-gcc g++
+      P   459.2s cd /app; time python3 pystan_analysis.py 2>&1 | tail -8
+      P   341.0s cd /app; python3 pystan_analysis.py 2>&1 | tail -8
+      P    81.9s cd /app; (apt-get update && apt-get install -y g++ build-essential) 2>&1 | tail -2; which g++ gcc x86_64-linux-gnu-gcc
+  extract-moves-from-video                 focus    1603s (34.0 calls) ref    1372s (13.0 calls)
+      N   900.6s cd /tmp/f; rm *.png; ffmpeg -loglevel error -i /app/video.mp4 -vf fps=2,negate %04d.png; ls | wc -l; time (ls *.png | xargs -P8 -I{} sh -c 'tesseract 
+      N   900.0s mkdir -p /tmp/g; cd /tmp/g; rm -f *; ffmpeg -loglevel error -i /app/video.mp4 -vf fps=3,crop=1280:660:0:60 /tmp/g/%04d.png; ls | wc -l; nproc; time (l
+      N   395.1s cd /tmp/f; for i in *.png; do echo "=== $i"; tesseract $i - 2>/dev/null | grep -v '^$'; done > /tmp/all.txt; wc -l /tmp/all.txt; grep -n '^>' /tmp/all
+      P   901.2s cd /tmp; rm -rf g; mkdir g; ffmpeg -loglevel error -i /app/video.mp4 -vf "fps=2,crop=1280:670:0:50" g/%04d.png; cd g; ls | wc -l; ls *.png | xargs -P8
+      P   542.0s cd /app; rm f/*; ffmpeg -loglevel error -i video.mp4 -vf fps=2,crop=1280:660:0:60 f/%04d.png; ls f|wc -l; for i in f/*.png; do tesseract $i - --psm 6 
+      P   463.3s cd /app; for i in f/*.png; do tesseract $i - --psm 6 2>/dev/null | grep -v '^\s*$' > f/$(basename $i .png).txt; done; cat > m.js <<'E' const fs=requir
+  mailman                                  focus     262s (13.0 calls) ref      93s (12.5 calls)
+      N   200.1s cd /tmp sed -i '/relay_domains/d' /etc/postfix/main.cf usermod -aG list postfix cat > s.py <<'E' from mailman.interfaces.mailinglist import Subscripti
+      N   200.0s cd /tmp; M="su list -s /bin/bash -c"; C="mailman -C /etc/mailman3/mailman.cfg" cat > s.py <<'E' from mailman.interfaces.mailinglist import Subscriptio
+      N    45.1s cd /tmp; useradd zz1 2>&1; python3 - <<'E' import sys; sys.path.insert(0,'/app') import eval as e, time, mailbox e.send_email(body="",subject="",from_
+      P    32.2s cd /tmp; python3 t.py 2>&1 | grep "^\['"; python3 /app/eval.py >/dev/null 2>&1; echo $?
+      P    30.4s cd /tmp; sed -i "s/u=os.urandom(4).hex()/u='u'+os.urandom(4).hex()/" t.py; python3 t.py 2>&1 | grep -v '^ ' | tail -8
+      P    30.3s cd /tmp; rm -f /var/mail/u7fb853ee; python3 t.py 2>&1 | grep -v '^ ' | tail -8; tail -n 5 /var/log/mailman3/smtp.log | cut -c1-200
+  pytorch-model-recovery                   focus     195s ( 3.0 calls) ref      34s ( 2.5 calls)
+      N   283.0s cd /app; cat > t.py <<'E' import torch,torch.nn as nn class PE(nn.Module):     def __init__(s):         super().__init__(); s.register_buffer('pe',tor
+      N    97.7s cd /app; cat > t.py <<'E' import torch,torch.nn as nn class PE(nn.Module):     def __init__(s,d):         super().__init__(); s.register_buffer('pe',t
+      N     2.4s cd /app; python -c " import torch w=torch.load('weights.pt');print({k:v.shape for k,v in w.items()} if isinstance(w,dict) else w) d=torch.load('datase
+      P    39.2s cd /app; cat > r.py <<'E' import torch,torch.nn as nn class PE(nn.Module):     def __init__(s,d,n=5000):         super().__init__(); s.register_buffer
+      P    20.7s cd /app; cat > t.py <<'E' import torch,torch.nn as nn class PE(nn.Module):     def __init__(s):         super().__init__(); s.register_buffer('pe',tor
+      P     4.4s cd /app; python -c " import torch w=torch.load('weights.pt');print({k:v.shape for k,v in w.items()}) d=torch.load('dataset.pt');print(type(d),d.keys()
+  pytorch-model-cli                        focus     134s ( 6.0 calls) ref      42s ( 6.0 calls)
+      N   123.0s cd /app; ls /usr/bin | grep -E "gcc|cc|clang|tcc|go|rust|cargo"; pip install torch numpy pillow 2>&1 | tail -2
+      N    79.1s cd /app; cat > main.cpp <<'E' #include <cstdio> #include <cstdlib> #include <vector> #include "lodepng.h" extern "C" { #include "cJSON.h" } static cJS
+      N    42.8s cd /app; which gcc g++ cc clang tcc go rustc; pip install torch numpy pillow --index-url https://download.pytorch.org/whl/cpu 2>&1|tail -2; python3 -m
+      P    31.9s (apt-get update && apt-get install -y gcc g++) 2>&1 | tail -3
+      P     4.2s cd /app; python3 - <<'E' import zipfile,struct,json z=zipfile.ZipFile('model.pth') def t(i):     b=z.read(f'simple_mnist/data/{i}');return list(struct
+      P     1.7s cd /app; python3 -c " import zipfile,struct,json z=zipfile.ZipFile('model.pth') f=lambda i:list(struct.unpack('<%df'%(len(z.read(f'simple_mnist/data/{
+  feal-differential-cryptanalysis          focus      79s (15.5 calls) ref       5s ( 3.0 calls)
+      N    82.8s cd /app && for i in 1 2 3 4 5; do python3 attack.py | tail -1; done
+      N    50.5s cd /app && for i in 1 2 3; do time python3 attack.py; done
+      N    16.5s cd /app && python3 attack.py
+      P     9.0s cd /app && cat > attack.py <<'E' import random from collections import Counter from feal import f_function, getleft, getright  M = 0xFFFFFFFF  def att
+      P     0.6s cd /app && sed -i 's/d = random.getrandbits(32) | 1/d = 0x80808080/; s/a4 ^ b4 ^ d)/a4 ^ b4 ^ 0x02000002)/' attack.py && python -c " import feal,attac
+      P     0.5s cd /app && python -c " import random from feal import f_function as F from collections import Counter best=[] for d in [1<<i for i in range(32)]+[0x80
+  overfull-hbox                            focus      72s ( 9.5 calls) ref       3s (14.5 calls)
+      N    55.3s cd /app; sed -i 's/the firm ordered/the business ordered/' input.tex; pdflatex -interaction=nonstopmode main.tex | grep -A1 -i overfull; cp input.tex 
+      N    44.7s cd /app; sed -i 's/Finnish understanding/Finnish insight/' input.tex; cp input.tex /tmp/base while IFS= read -r l; do IFS=, read -ra a <<<"$l"; for i 
+      N    27.6s cd /app; cp input.tex cur.tex for u in unsought unwanted uninvited unrequested spontaneous undesired; do for w in wild unruly chaotic; do for k in unk
+      P     1.4s cd /app; for o in old ancient; do for e in electrical powered energized charged; do for w in insight intelligence wisdom; do sed -i -E "s/an [a-z]+ Do
+      P     1.1s cd /app;  t(){ pdflatex -interaction=nonstopmode main.tex | grep -c -i -E "overfull|error"; } for p in "great idea/great plan" "great idea/great notio
+      P     0.8s cd /app; sed -i -E "s/an [a-z]+ Dodge/an old Dodge/;s/the [a-z]+ stove/the electric stove/;s/Finnish [a-z]+ to herself/Finnish wisdom to herself/" inp
+  tune-mjcf                                focus     147s ( 8.0 calls) ref      80s ( 6.5 calls)
+      N    79.0s cd /app; for o in '<option solver="Newton" tolerance="1e-10"/>' '<option jacobian="sparse"/>' '<option jacobian="dense"/>' '<option solver="CG"/>' '<o
+      N    33.6s cd /app; sed -i 's|iterations="5"|iterations="5"|' model.xml; for i in 1 2 3; do python eval.py 2>&1 | grep -E "difference|pctg"; done; cat model.xml 
+      N    30.1s cd /app; for o in 'timestep="0.004"' 'integrator="RK4"' 'integrator="implicitfast"' 'jacobian="sparse"' 'noslip_iterations="0" solver="Newton" iterati
+      P    65.2s cd /app; for it in 10 20 50; do sed "s|<size memory=\"2M\"/>|<size memory=\"2M\"/><option jacobian=\"sparse\" solver=\"PGS\" iterations=\"$it\" tolera
+      P    35.1s cd /app; for o in '<option solver="Newton" iterations="2" tolerance="1e-6"/>' '<option jacobian="sparse" solver="PGS" iterations="5"/>' '<option><flag
+      P    14.6s cd /app; sed 's|<size memory="2M"/>|<size memory="2M"/>\n  <option solver="PGS" jacobian="dense" iterations="20"><flag energy="disable" fwdinv="disabl

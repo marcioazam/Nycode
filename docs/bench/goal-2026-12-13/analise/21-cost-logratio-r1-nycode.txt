@@ -1,0 +1,34 @@
+# python3 ~/.local/state/bench/goal11-tools/cost-logratio.py docs/bench/goal-2026-12-11/tb21-r1/arms/nycode/runs.jsonl docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl 12 wall_s
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+tasks 81; geometric-mean ratio 1.443x; ratio of sums 2.345x
+top 12 by log ratio (share of the summed log):
+  feal-linear-cryptanalysis                     focus 9144.3600 ref 39.8900 ratio    229.24x log +5.43 (18%)
+  break-filter-js-from-html                     focus 237.0350 ref 3.9850 ratio     59.48x log +4.09 (14%)
+  crack-7z-hash                                 focus 124.5050 ref 5.3450 ratio     23.29x log +3.15 (11%)
+  feal-differential-cryptanalysis               focus 430.8600 ref 53.1450 ratio      8.11x log +2.09 (7%)
+  compile-compcert                              focus 10619.2500 ref 1573.2500 ratio      6.75x log +1.91 (6%)
+  vulnerable-secret                             focus 33.1050 ref 5.5200 ratio      6.00x log +1.79 (6%)
+  rstan-to-pystan                               focus 1296.4300 ref 526.2200 ratio      2.46x log +0.90 (3%)
+  gcode-to-text                                 focus 86.6450 ref 37.3250 ratio      2.32x log +0.84 (3%)
+  video-processing                              focus 52.0850 ref 23.0100 ratio      2.26x log +0.82 (3%)
+  custom-memory-heap-crash                      focus 54.7200 ref 26.1350 ratio      2.09x log +0.74 (2%)
+  db-wal-recovery                               focus 17.8900 ref 9.0450 ratio      1.98x log +0.68 (2%)
+  pytorch-model-cli                             focus 119.6050 ref 65.0700 ratio      1.84x log +0.61 (2%)
+  without the top 1: geometric mean 1.354x (n 80)
+  without the top 2: geometric mean 1.291x (n 79)
+  without the top 3: geometric mean 1.244x (n 78)
+  without the top 5: geometric mean 1.187x (n 76)
+bottom 12:
+  extract-moves-from-video                      focus 1614.1400 ref 1800.1100 ratio     0.897x log -0.11
+  modernize-scientific-stack                    focus 11.8700 ref 14.0250 ratio     0.846x log -0.17
+  build-pmars                                   focus 60.8350 ref 73.9350 ratio     0.823x log -0.20
+  gpt2-codegolf                                 focus 114.2450 ref 139.0250 ratio     0.822x log -0.20
+  chess-best-move                               focus 20.0000 ref 24.7700 ratio     0.807x log -0.21
+  large-scale-text-editing                      focus 32.0700 ref 39.8650 ratio     0.804x log -0.22
+  largest-eigenval                              focus 41.8100 ref 52.2650 ratio     0.800x log -0.22
+  write-compressor                              focus 43.3850 ref 56.7950 ratio     0.764x log -0.27
+  filter-js-from-html                           focus 23.0050 ref 30.2000 ratio     0.762x log -0.27
+  adaptive-rejection-sampler                    focus 313.5600 ref 515.4200 ratio     0.608x log -0.50
+  path-tracing                                  focus 111.9800 ref 359.8700 ratio     0.311x log -1.17
+  llm-inference-batching-scheduler              focus 55.5300 ref 722.4050 ratio     0.077x log -2.57
+median per-task ratio 1.240x

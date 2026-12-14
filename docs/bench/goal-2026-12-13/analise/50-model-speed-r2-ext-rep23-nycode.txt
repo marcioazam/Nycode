@@ -1,0 +1,4 @@
+# python3 ~/.local/state/bench/goal11-tools/model-speed.py [docs/bench/goal-2026-12-11/tb21-r2-ext/arms/nycode/runs.jsonl | rep>=2]
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+# [docs/bench/goal-2026-12-11/tb21-r2-ext/arms/nycode/runs.jsonl | rep>=2] = jq -c 'select(.rep>=2)' docs/bench/goal-2026-12-11/tb21-r2-ext/arms/nycode/runs.jsonl (repetitions 2 and 3 of the extension), written to a /tmp file
+responses 1239; seconds per 1k output tokens: pooled 8.61, median 9.79; context median 7943; ttft median 2233
