@@ -438,15 +438,20 @@
         "3 cdc864380 FAIL: e2e 7 tests in 4 files (contracts changed by #595); fix 01413a690",
         "4 01413a690 PASS: verify-all full 759.5 s",
         "5 2a76d47bd (integrate of main 9c05c8ea9, clean merge) FAIL: e2e I3-10, 1 of 1119 tests (verify-full 769.5 s; log ~/.cache/git-deliver/nycode-e2e/20261214T085954Z-gate/): contract changed by #592 (unknown handle ctx-9 now answers 'Handle ctx-9 is not indexed in this session: ...', context-index.ts lines 53-56, unit test context-index.test.ts:190); fix 727b678ed asserts the new exact text (absent-term case keeps 'No indexed output matches.'), spec 0013 records old and new contract, test file 6 of 6; doces: same 12 justified spots, none in that test; eleventh code-reviewer pass on the merge and 727b678ed approved with no finding; nothing pushed by the failed run; gate reruns on 727b678ed (git-delivery bg-63e99c92)",
-        "6 727b678ed PASS: verify-all full 765.2 s"
+        "6 727b678ed PASS: verify-all full 765.2 s",
+        "7 bafdd17eb (bench-pr data commit) PASS: verify-all full 761 s"
       ],
       "bench_pr": "real round 2026-12-14 06:29:26 to 06:45:17 on 727b678ed (unit bench-pr-598, log ~/.local/state/nycode-runs/bench-pr-598.log, round json docs/bench/rounds/2026-12-14-pr598-727b678ed03b.json on the PR branch): PASS at look 2 (alpha 0.1), n=42 tasks, 180 live runs, 0 reused, 0 excluded; accuracy vs base 90% two-sided interval (paired-by-task BCa bootstrap, RUNBOOK line 228) -2.5 to +2.9 pp (ci [-0.0251, 0.0291]); cost ratio 1.033, turns ratio 1.00, wall ratio 0.77; no task or security regression; the only failed runs were s5 multi-schedkit (reps 0 and 2) and multi-timekit (rep 1); spend US$ 4.1159 (1.5611 + 2.2805 + 0.2742); gate is a non-inferiority test (PASS when the lower limit of the two-sided 90% interval, paired-by-task BCa bootstrap, is above -10 pp; RUNBOOK lines 228-230); the interval is measured against base 0ea0ea895 and the gated head contains main 9c05c8ea9 (#595, #616 and #592 among the merges after that base), so it measures the branch integrated with main, not the PR alone; data commit bafdd17eb pushed (round json, baseline-main tasks_updated, README base line US$ 12.36 -> 12.37), bench-pr success posted on it",
       "review": "bg-21324ffa approved adceb6953..cdc864380; bg-d4d701d6 approved cdc864380..01413a690 (nits in local 56150d85c); eleventh pass bg-71d274ae on the merge of main 9c05c8ea9 (2a76d47bd) and 727b678ed: approved, no finding; no other E2E or unit test of the branch depends on #592's handle numbering or unknown-handle text or on #616's lock timing; the new I3-10 assertion is stricter than the old one",
       "doces": "01413a690: DOCE; whole branch vs origin/main on 56150d85c: TRAVESSURA, 9 high + 3 review, justified in PR body and spec 0013; on 727b678ed vs origin/main 9c05c8ea9: the same 12 justified spots, none in the I3-10 test",
-      "ci": "13/13 pass on 727b678ed before the round (bench-pr pending then); re-running on bafdd17eb",
-      "state": "open, merging",
+      "ci": "13/13 pass on 727b678ed (started 06:28:46, last test (coding-agent) completed 06:44:21 local, during the round; CI runs on GitHub), bench-pr pending 06:29:32 and success 06:45:07 on 727b678ed; on the data head bafdd17eb: 13 check runs success (started 06:45:22, last test (coding-agent) completed 06:57:29) plus bench-pr status success (posted 06:45:16), 14 of 14",
+      "state": "merged",
       "data_head": "bafdd17eb",
-      "shipped_by": "git-delivery bg-63e99c92, --no-merge"
+      "shipped_by": "git-delivery bg-63e99c92, --no-merge",
+      "merge_commit": "c4f454c02",
+      "merged_at": "2026-12-14T06:59:05-03:00",
+      "merged_by": "git-delivery bg-53e273c3",
+      "gate_data_head": "verify-all full exit 0 on data head bafdd17eb (started 06:46:12): deps rc 0, model-data rc 0, verify-full rc 0 in 761 s (check 17 s, ci-gates 321 s, build 4 s, ts-coverage 168 s, test 124 s, e2e 127 s; p2-check skipped: no apps/p2); logs ~/.cache/git-deliver/nycode-e2e/20261214T094612Z-gate/ (the proof file lived in the worktree git directory and was removed with the worktree)"
     }
   ],
   "decisions": [
