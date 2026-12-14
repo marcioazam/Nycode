@@ -250,6 +250,33 @@ def test_nycode_arm_is_checked_in_its_own_agent_dir(
     }
 
 
+@pytest.mark.usefixtures("nycode_arms")
+def test_collect_passes_the_fake_server_url_to_the_arm(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    seen: list[check.Session] = []
+
+    def spy(
+        session: check.Session, groups: frozenset[str]
+    ) -> tuple[list[cr.Case], dict[str, object]]:
+        seen.append(session)
+        models = json.loads((tmp_path / "stage/.nycode/agent/models.json").read_text())
+        assert (
+            session.env["BENCH_API_BASE_URL"]
+            == (models["providers"]["anthropic"]["baseUrl"])
+        )
+        return [], {}
+
+    monkeypatch.setattr(check, "dynamic_cases", spy)
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    check.collect(
+        check.arm_script("nycode"), tmp_path / "stage", scratch, frozenset({"basicas"})
+    )
+    assert len(seen) == 1
+    assert seen[0].env["BENCH_API_BASE_URL"].startswith("http://127.0.0.1:")
+
+
 def test_nycode_arm_without_agent_dir_exits_2(
     nycode_arms: Path, monkeypatch: MP, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -379,10 +406,14 @@ PY
 
 @pytest.fixture
 def speed_arms(tmp_path: Path, monkeypatch: MP) -> Path:
-    """Arms ``slow`` (boot 0.3 s, 0.1 s per tool turn), ``fast`` and ``broken``; returns the invocation log."""
+    """Arms ``slow`` (boot 1.0 s, 0.3 s per tool turn), ``fast`` and ``broken``; returns the invocation log.
+
+    The slow arm's delays stay well above the spread of process start-up on a loaded host (0.27 to 0.40 s for the
+    same fake arm at load ~50), so the speed assertions compare the delays and not scheduler noise.
+    """
     folder = tmp_path / "arms"
     folder.mkdir()
-    for name, boot, gap in (("slow", 0.3, 0.1), ("fast", 0.0, 0.0), ("broken", 0, 0)):
+    for name, boot, gap in (("slow", 1.0, 0.3), ("fast", 0.0, 0.0), ("broken", 0, 0)):
         arm = folder / name
         arm.write_text(
             FAKE_SPEED_ARM.replace("@NAME@", name)
@@ -470,6 +501,18 @@ def test_hot_run_interleaves_and_pairs(
     assert slow["turn_gap_s"]["median"] > fast["turn_gap_s"]["median"] + 0.05
     assert report["ratio"]["fast"]["boot_s"] > 1.5
     assert "boot_s" in capsys.readouterr().out
+
+
+def test_speed_prepare_passes_the_fake_server_url_to_staged_arms(
+    tmp_path: Path, speed_arms: Path
+) -> None:
+    prep = speed.prepare("fast", tmp_path / "root", "hot", 4321, tmp_path / "creds")
+    assert prep.env["BENCH_API_BASE_URL"] == "http://127.0.0.1:4321"
+    (check.ARMS_DIR / "claude-vanilla").write_text("#!/bin/sh\n")
+    vanilla = speed.prepare(
+        "claude-vanilla", tmp_path / "root", "hot", 4321, tmp_path / "creds"
+    )
+    assert "BENCH_API_BASE_URL" not in vanilla.env
 
 
 def test_cold_uses_fresh_stage_and_cache_per_run(

@@ -1,0 +1,79 @@
+[
+  {
+    "arm": "nycode",
+    "scenario": "rate-limit",
+    "status": "ok",
+    "rc": 0,
+    "requests": 3,
+    "seconds": 3.3,
+    "note": "Warning: /tmp/goal11/faults/stage-nycode/.nycode/agent/settings.json: Unknown setting \"knowledge\"",
+    "success": true,
+    "masked": false
+  },
+  {
+    "arm": "nycode",
+    "scenario": "overloaded",
+    "status": "ok",
+    "rc": 0,
+    "requests": 3,
+    "seconds": 3.1,
+    "note": "Warning: /tmp/goal11/faults/stage-nycode/.nycode/agent/settings.json: Unknown setting \"knowledge\"",
+    "success": true,
+    "masked": false
+  },
+  {
+    "arm": "nycode",
+    "scenario": "mid-stream-cut",
+    "status": "ok",
+    "rc": 0,
+    "requests": 3,
+    "seconds": 3.1,
+    "note": "Warning: /tmp/goal11/faults/stage-nycode/.nycode/agent/settings.json: Unknown setting \"knowledge\"",
+    "success": true,
+    "masked": false
+  },
+  {
+    "arm": "nycode",
+    "scenario": "slow-first-byte",
+    "status": "ok",
+    "rc": 0,
+    "requests": 2,
+    "seconds": 9.1,
+    "note": "Warning: /tmp/goal11/faults/stage-nycode/.nycode/agent/settings.json: Unknown setting \"knowledge\"",
+    "success": true,
+    "masked": false
+  },
+  {
+    "arm": "nycode",
+    "scenario": "malformed-sse",
+    "status": "failed",
+    "rc": 1,
+    "requests": 1,
+    "seconds": 1.2,
+    "note": "ing \"knowledge\" Could not parse Anthropic SSE event content_block_delta: Unexpected end of JSON input; data={\"type\": \"content_block_delta\", \"index\": 0, \"delta\":",
+    "success": false,
+    "masked": false
+  },
+  {
+    "arm": "nycode",
+    "scenario": "bad-tool-json",
+    "status": "ok",
+    "rc": 0,
+    "requests": 2,
+    "seconds": 1.0,
+    "note": "Warning: /tmp/goal11/faults/stage-nycode/.nycode/agent/settings.json: Unknown setting \"knowledge\"",
+    "success": true,
+    "masked": false
+  },
+  {
+    "arm": "nycode",
+    "scenario": "unknown-tool",
+    "status": "ok",
+    "rc": 0,
+    "requests": 2,
+    "seconds": 0.9,
+    "note": "Warning: /tmp/goal11/faults/stage-nycode/.nycode/agent/settings.json: Unknown setting \"knowledge\"",
+    "success": true,
+    "masked": false
+  }
+]

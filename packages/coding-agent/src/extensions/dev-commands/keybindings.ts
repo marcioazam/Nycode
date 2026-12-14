@@ -1,9 +1,10 @@
 /** /keybindings: edita keybindings.json no editor do Nycode, valida, grava com .bak e recarrega. */
 
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { getAgentDir } from "../../config.ts";
 import type { ExtensionCommandContext } from "../../core/extensions/types.ts";
+import { writeFileAtomicSync } from "../../fs/atomic-write.ts";
 
 export interface Validation {
 	errors: string[];
@@ -85,8 +86,13 @@ export async function editKeybindings(
 	if (edited === undefined) return ctx.ui.notify("Edição cancelada; nada foi gravado.", "info");
 	const { errors, warnings } = validateKeybindings(edited);
 	if (errors.length) return ctx.ui.notify(`keybindings.json não gravado:\n${errors.join("\n")}`, "error");
-	if (existed) copyFileSync(path, `${path}.bak`);
-	writeFileSync(path, edited);
+	try {
+		mkdirSync(dirname(path), { recursive: true });
+		if (existed) copyFileSync(path, `${path}.bak`);
+		writeFileAtomicSync(path, edited);
+	} catch (e) {
+		return ctx.ui.notify(`keybindings.json não gravado: ${e instanceof Error ? e.message : String(e)}`, "error");
+	}
 	ctx.ui.notify(
 		`keybindings.json gravado${existed ? " (backup em .bak)" : ""}.${warnings.length ? `\n${warnings.join("\n")}` : ""}`,
 		warnings.length ? "warning" : "info",

@@ -360,8 +360,10 @@ describe("RPC v2 bidirectional protocol & RpcClient fixes", () => {
 		await client.stop();
 
 		// 2. Without uiHandler: auto-sends { cancelled: true } -> zero deadlock!
+		// The 5 s budget is for that prompt; the harness loads the agent's TypeScript sources, which can take longer than
+		// 5 s to answer `initialize` on a loaded host, so the handshake keeps the client's default 30 s.
 		const autoNotices: string[] = [];
-		client = new RpcClient({ cliPath, cwd: tmpDir, requestTimeoutMs: 5_000 });
+		client = new RpcClient({ cliPath, cwd: tmpDir, requestTimeoutMs: 5_000, initializeTimeoutMs: 30_000 });
 		client.onEvent((ev) => {
 			if (ev.type === "extension_ui_request" && ev.method === "notify") {
 				autoNotices.push(ev.message);
@@ -371,7 +373,7 @@ describe("RPC v2 bidirectional protocol & RpcClient fixes", () => {
 		const disp2 = await client.prompt("/ask-all");
 		expect(disp2).toBe("handled");
 		expect(autoNotices).toContain(JSON.stringify({ conf: false }));
-	}, 20_000);
+	}, 60_000);
 
 	it("cancels an in-flight editor() dialog via control_cancel_request", async () => {
 		const cliPath = createRpcHarnessScript(tmpDir, { withUiDialogs: true });

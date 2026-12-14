@@ -25,6 +25,7 @@ const model = models.getModel("anthropic", "claude-sonnet-5-5");
 if (!model) throw new Error("Model not found");
 
 const client = new McpClient({ name: "nycode-agent-example", version: "1.0.0" });
+// The child gets only HOME, PATH and a few other variables: pass a token with `env: { TOKEN }`, or everything with `inheritEnv: true`.
 await client.connect(new StdioTransport({ command, args }));
 
 try {

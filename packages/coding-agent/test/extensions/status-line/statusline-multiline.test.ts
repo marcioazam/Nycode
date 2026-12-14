@@ -26,6 +26,15 @@ describe("statusRows", () => {
 	});
 });
 
+describe("statusRows: terminal sequences", () => {
+	it("keeps SGR colors and drops every other sequence and control character from the command output", () => {
+		const out = `${ESC}[32mok${ESC}[0m ${ESC}]52;c;ZXZpbA==\x07${ESC}[2J${ESC}[1;1H main\x07\r\n${ESC}[31mb${ESC}[0m x\ry\n`;
+		const parsed = statusRows(out, 0);
+		expect(parsed.rows).toEqual([`${ESC}[32mok${ESC}[0m  main`, `${ESC}[31mb${ESC}[0m xy`]);
+		expect(statusRows(`a${ESC}]0;t\x07b${ESC}[H\n`, 1).footer).toBe(" ab ");
+	});
+});
+
 describe("renderStatusRows", () => {
 	it("trunca por largura visível, ciente de ANSI", () => {
 		const out = renderStatusRows([`${ESC}[31mabcdefghij${ESC}[0m`, "ok"], 6);

@@ -1,7 +1,7 @@
 // Ported from the upstream package's node:test file: a server that ignores SIGTERM is SIGKILLed after the grace period.
 import { spawn } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { terminateChild } from "../../../src/extensions/lsp/process.ts";
+import { terminateChild } from "../../../src/process/terminate-child.ts";
 
 describe("terminateChild", () => {
 	it("SIGKILLs a child that ignores SIGTERM", async () => {

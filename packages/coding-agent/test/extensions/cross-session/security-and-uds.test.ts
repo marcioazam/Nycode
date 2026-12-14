@@ -32,7 +32,8 @@ describe("Cross-session UDS messaging security, protocol, and event-driven notif
 	const servers: CrossSessionServer[] = [];
 
 	function makeTempDir(prefix: string): string {
-		const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+		// /tmp, not tmpdir(): the socket path must fit sun_path (108 bytes on Linux, 104 on macOS); a nested TMPDIR overflowed it.
+		const dir = fs.mkdtempSync(path.join("/tmp", prefix));
 		tempDirs.push(dir);
 		return dir;
 	}

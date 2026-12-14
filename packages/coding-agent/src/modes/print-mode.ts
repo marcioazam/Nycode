@@ -304,6 +304,11 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 			}
 		}
 
+		// `nycode -p "/goal ..."`: met 0, impossible 3, budget 6; only the goal messages this run produced count.
+		// Set before the result line is written, so `is_error` and `subtype` agree with the exit code.
+		const goalResult = goalResultFromMessages(session.state.messages.filter((m) => !messagesAtStart.has(m)));
+		if (goalResult && exitCode === 0) exitCode = goalExitCode(goalResult);
+
 		const durationMs = Date.now() - startTime;
 		const sessionId = getSessionId(session);
 
@@ -384,12 +389,7 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 			}
 		}
 
-		// `nycode -p "/goal ..."`: met 0, impossible 3, budget 6; only the goal messages this run produced count.
-		const goalResult = goalResultFromMessages(session.state.messages.filter((m) => !messagesAtStart.has(m)));
-		if (goalResult) {
-			if (exitCode === 0) exitCode = goalExitCode(goalResult);
-			if (isStreamJson) writeRawStdout(`${JSON.stringify({ type: "goal_result", ...goalResult })}\n`);
-		}
+		if (goalResult && isStreamJson) writeRawStdout(`${JSON.stringify({ type: "goal_result", ...goalResult })}\n`);
 
 		if (options.stats && effectiveFormat === "text") console.error(formatStatsLine(session.getSessionStats()));
 		return exitCode;

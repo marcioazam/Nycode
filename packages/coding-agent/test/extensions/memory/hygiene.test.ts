@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import { setManagedSettingsPath } from "../../../src/extensions/_shared/settings/managed-settings.ts";
 import {
@@ -215,5 +215,57 @@ describe("WP-13 (#28, #95): memory lockfile, CRLF/nested notice, hygiene audit, 
 		await cmd.handler("consolidate", ctx);
 		expect(sentMessages).toHaveLength(2);
 		expect(sentMessages[1]?.options).toEqual({ deliverAs: "followUp" });
+	});
+});
+
+describe("/memory on|off", () => {
+	let agentDir = "";
+	let notes: Array<{ text: string; level: string }> = [];
+
+	beforeEach(() => {
+		agentDir = mkdtempSync(path.join(tmpdir(), "memory-toggle-"));
+		notes = [];
+		vi.stubEnv("NYCODE_CODING_AGENT_DIR", agentDir);
+	});
+
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		rmSync(agentDir, { recursive: true, force: true });
+	});
+
+	async function runMemoryCommand(args: string): Promise<void> {
+		let handler: ((args: string, ctx: unknown) => Promise<void>) | undefined;
+		memoryExtension({
+			on() {},
+			registerTool() {},
+			registerCommand: (_name: string, command: { handler: (args: string, ctx: unknown) => Promise<void> }) => {
+				handler = command.handler;
+			},
+			getSettings: () => ({}),
+		} as unknown as ExtensionAPI);
+		const ctx = { cwd: agentDir, ui: { notify: (text: string, level: string) => notes.push({ text, level }) } };
+		await must(handler, "memory command handler")(args, ctx);
+	}
+
+	it("keeps the other settings and records the flag", async () => {
+		writeFileSync(path.join(agentDir, "settings.json"), '{"theme":"dark"}');
+
+		await runMemoryCommand("off");
+
+		expect(JSON.parse(readFileSync(path.join(agentDir, "settings.json"), "utf8"))).toEqual({
+			theme: "dark",
+			autoMemoryEnabled: false,
+		});
+		expect(must(notes[0]).level).toBe("info");
+	});
+
+	it("refuses a settings.json that holds an array instead of reporting a write that never happened", async () => {
+		writeFileSync(path.join(agentDir, "settings.json"), "[1,2]");
+
+		await runMemoryCommand("off");
+
+		expect(readFileSync(path.join(agentDir, "settings.json"), "utf8")).toBe("[1,2]");
+		expect(must(notes[0]).level).toBe("error");
+		expect(must(notes[0]).text).toMatch(/JSON object/);
 	});
 });

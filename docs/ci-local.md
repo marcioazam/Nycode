@@ -37,8 +37,8 @@ para no primeiro que falha.
 |---|---|---|
 | `fast` | `.husky/pre-commit` | lockfile, vazamento e Biome dos arquivos staged |
 | `check` | build-check do `ci.yml`, depois do build | `npm run check` sem o `--write` do Biome |
-| `pr` | `.husky/pre-push` | `check`, `apps/p2` quando a mudança o alcança e `scripts/ci/local.sh` |
-| `full` | antes do commit final (gate) | `pr` com `--mutation`, `npm run build:offline` e `./test.sh` |
+| `pr` | `.husky/pre-push` | `check`, `apps/p2` quando a mudança o alcança, `scripts/ci/local.sh` e, quando a mudança toca `packages/*/src/**/*.ts`, `npm run build:offline` e a cobertura de diff de TypeScript |
+| `full` | antes do commit final (gate) | `pr` com `--mutation`, `npm run build:offline`, a mesma cobertura de diff de TypeScript e `./test.sh` |
 
 - **Exit:** 0 tudo verde, 1 algum passo reprovou, 2 uso errado.
 - **Pré-requisito do `check`, `pr` e `full`:** os dados de modelo em `packages/ai/src/providers/data/` (ignorados pelo
@@ -48,6 +48,36 @@ para no primeiro que falha.
 - **Base do `pr`:** a mesma do `local.sh` e do `scripts/ci/changed-files.sh` (`BASE_SHA`, senão o merge-base com
   `origin/main`); o diff é do que está commitado.
 - **Formatação:** quando o `fast` ou o `check` reprovam no Biome, `npm run check` (com `--write`) corrige.
+
+## Cobertura de diff de TypeScript
+
+`scripts/ci/ts-coverage/ts_diff_coverage.py` aplica aos pacotes TypeScript a regra que o `run-static.sh` aplica ao
+Python: pelo menos 80% das linhas alteradas, medidas no diff `BASE..HEAD` já commitado (ADR-0053).
+
+- **Escopo:** linhas alteradas de `packages/*/src/**/*.ts`, sem `*.d.ts` e sem `packages/ai/src/models.generated.ts`.
+  Testes, `scripts/`, `bench/` e `apps/` ficam fora.
+- **Onde roda:** no passo `Test` do job `test` do `ci.yml` (`test (coding-agent)` e `test (other)`, que já são
+  obrigatórios) e, localmente, no passo `ts-coverage` do `verify-all.sh pr` e `full`. Só nos pacotes cujas fontes o
+  diff toca: o `test` do pacote roda uma vez, com as flags de cobertura (vitest: provedor V8; `packages/tui`:
+  `node --test --experimental-test-coverage`) e saída LCOV em `.artifacts/ts-coverage/<pacote>/lcov.info`. O
+  `diff-cover` (o mesmo do Python, 11.0.1) lê o LCOV. Push na `main` e tag não têm base e pulam o gate.
+- **Arquivo que nenhum teste carrega:** o vitest 4 lista como 0% todo arquivo de `coverage.include` (medido: um
+  `src/` novo sem teste saiu com todas as linhas em `DA:n,0`); o `node:test` só lista os arquivos carregados (106 dos
+  110 de `packages/tui/src`). O script acrescenta ao relatório, como não coberto, todo arquivo alterado que falta
+  nele, com as linhas adicionadas que têm código (sem linha em branco nem comentário).
+- **Upstream:** a lista de arquivos é a do `scripts/ci/changed-files.sh` (o arquivo com o conteúdo exato da imagem de
+  renomeação do upstream não é medido) e, quando a mudança traz essa imagem (um commit de `BASE..HEAD` com trailer
+  `Upstream-Commit:`), `run` e `gate` só imprimem o número, porque o código do upstream não tem requisito retroativo de
+  cobertura (`.nycode/skills/upstream-sync.md`). O nome do branch não conta, então vale também em `merge_group` e
+  local. Nessa execução o `run` desliga os limites de cobertura da configuração do pacote (vitest
+  `--coverage.thresholds.*`, como o `perFile` de `packages/codemode`); nas demais eles valem.
+- **Base:** a do `pr` acima; se ela não é um commit (sem `origin/main` nem `HEAD~1`), `run` e `gate` recusam.
+- **Local:** o `verify-all.sh` roda as suítes num ambiente vazio com `HOME` descartável (como o `test.sh`) e usa o
+  `diff-cover` do venv que o `scripts/ci/local.sh` instala. No `pr` ele roda antes o `npm run build:offline`, porque
+  as suítes de `coding-agent` iniciam os pacotes compilados; no `full` o build já rodou. No `full` as suítes dos
+  pacotes alterados rodam de novo no `./test.sh`.
+- **Uso direto:** `python3 scripts/ci/ts-coverage/ts_diff_coverage.py packages` (pacotes alterados),
+  `... run <pacote>...` e `... gate <pacote>...`; `--base` ou `BASE_SHA` escolhem a base.
 
 ## Quando o CI remoto não roda
 

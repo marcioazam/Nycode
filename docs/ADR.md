@@ -837,6 +837,12 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   vez depois da atualização. Verificação:
   `test/extensions/mcp/mcp-extension/session-hardening.test.ts` e `test/core/trust/trust-store-integrity.test.ts`.
   Rollback: reverter o commit do MCP.
+- Extensão de 2026-12-11 (decisão do orquestrador por delegação do dono, pergunta Q10 da auditoria): o mesmo digest
+  de aprovação passa a cobrir também `.claude/rules`, `.claude/output-styles`, `.claude/CLAUDE.md`, `CLAUDE.local.md`
+  da raiz e `.nycode/agents`, que antes ficavam fora e podiam mudar depois da aprovação sem pedir de novo. Mesma
+  consequência: projetos que já têm algum desses arquivos são perguntados uma vez depois da atualização.
+  `.nycode/agents` entra só no digest, não em `hasTrustRequiringProjectResources`, para um repositório que tem apenas
+  esse diretório não passar a pedir confiança. Verificação: `test/core/trust/trust-store-integrity.test.ts`.
 
 ## ADR-0047: observabilidade com um trace por prompt, OTLP conforme a spec e métricas em segundos (2026-12-10, proposta)
 
@@ -989,3 +995,96 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   `META_KEYS`, que faria o próprio gate recusar uma base de outra versão, mas deixaria a base atual, sem a chave,
   `NOT_COMPARABLE` até uma rodada de base nova. Registro: `harness/research/harness-dev-sota-2026-12-10.md`.
   Rollback: reverter o PR.
+
+## ADR-0052: a sessão headless de topo deixa de ativar a ferramenta `skill` (2026-12-11, aceita)
+
+- Contexto: o piso do headless (spec 0002, item 6) tira a seção `<skills>` do prompt na sessão `-p` de topo, mas a
+  descrição da ferramenta `skill` repete a lista ("Available commands") e pesa 1.527 caracteres, ~380 tokens em todo
+  pedido (captura do 1º pedido no servidor falso, main `85dcb369b`). A ferramenta só é registrada quando há skills:
+  no contêiner do TB 2.1 ela não é oferecida (0 de 461 execuções com transcrição: Nycode 2.1.0, integração de
+  2026-12-09 e main da rodada 1 de 2026-12-11), e essas execuções não dizem nada sobre o uso dela. Nas suítes
+  internas, que rodam no host com a camada do dono, ela é oferecida em toda execução: nas 202 guardadas (Nycode 2.1.0,
+  2026-12-08, e integração, 2026-12-09, 101 cada) teve 0 chamadas, contra 739 de `bash`, 20 de `read`, 15 de `edit`,
+  12 de `write` e 5 de `codemode`. A lacuna já estava na pesquisa de lacunas de 2026-12-02 (`docs/research/`, G4). O
+  1º pedido do Nycode main tem mediana de 3.852 tokens no TB 2.1, 1,47× o da referência mais enxuta do bench
+  (`docs/bench/goal-2026-12-11.md`).
+- Opções: (a) manter; (b) tirar `skill` só da sessão headless de topo, como `subagent`, `memory` e `lsp_*` (item 7);
+  (c) encurtar a descrição, que muda o texto da ferramenta também com interface.
+- Decisão: (b). `skill` entra em `UNUSED_HEADLESS` (`headless-lean/index.ts`). Subagentes (depth 1 ou mais), o modo
+  interativo e `harness.headless.tools: "all"` (`NYCODE_HEADLESS_TOOLS=all`) mantêm a ferramenta. Decidida pelo
+  orquestrador por delegação do dono na meta de 2026-12-11 (`docs/bench/goal-2026-12-11.md`, decisão G3), porque
+  remove uma funcionalidade do `-p`.
+- Consequências: no `-p` de topo, o modelo não invoca skill pela ferramenta; com `<skills>` no prompt (piso desligado)
+  ele ainda lê o `SKILL.md` com `read`. Prova exigida antes do merge: 1º pedido no servidor falso antes e depois
+  (medida determinística) e `bench-pr` sem perda de acerto. Limite conhecido: uma skill de usuário com `paths:` ainda anuncia `skill({ skill: ... })` no aviso de ativação (`claude-skills/skill-tool.ts`, evento `tool_result`), e a chamada falha no `-p` de topo; nenhuma skill embarcada usa `paths:`. Reverter: tirar `skill` da regex.
+
+## ADR-0053: cobertura de diff de TypeScript medida com V8 e LCOV, no job de testes do CI e no verify-all (2026-12-12, aceita)
+
+- Contexto: o `AGENTS.md` exige 80% de cobertura nos arquivos próprios, medida no diff, mas `scripts/ci/run-static.sh`
+  só mede Python (pytest, `coverage` e `diff-cover` sobre `coverage.xml`): nenhum pacote TypeScript tinha cobertura
+  medida em lugar algum (achado L5-01/Q3 de `docs/audits/soteiros-tui-2026-12-09.md`). Em 2026-12-11 a decisão foi
+  "não", pelo custo em minutos de CI; em 2026-12-12 ela foi reaberta porque a meta exige todos os achados fechados, com
+  o custo limitado aos pacotes que o PR altera.
+- Opções: (a) cobertura de todas as suítes em todo PR: custo máximo, sem necessidade; (b) rodar as suítes dos pacotes
+  alterados dentro do `ci-static`: segunda execução das mesmas suítes, e sem o build que `coding-agent` exige; (c)
+  coletar a cobertura na própria execução do job `test` e no `verify-all`, só dos pacotes alterados, e checar o diff com
+  o `diff-cover` que já existe; (d) limite global ou por arquivo em vez de diff: retroativo, que o `AGENTS.md` recusa.
+- Decisão: (c), com `scripts/ci/ts-coverage/ts_diff_coverage.py`. Mede o V8 das linhas alteradas de
+  `packages/*/src/**/*.ts` (sem `*.d.ts` e sem `packages/ai/src/models.generated.ts`), no mínimo 80%, a mesma regra e o
+  mesmo número do Python. Cada pacote alterado roda o próprio script `test` com as flags de cobertura encaixadas no
+  executor (vitest 4.1.12 com `@vitest/coverage-v8`; `packages/tui` com `node --test --experimental-test-coverage`),
+  ambos com LCOV, e o `diff-cover` 11.0.1 lê o LCOV: nenhuma dependência nova. O passo `Test` de `ci.yml`
+  (`test (coding-agent)` e `test (other)`, já obrigatórios) troca a execução simples dos pacotes alterados pela
+  execução com cobertura, sem segunda passada, e roda o gate; `verify-all.sh pr` e `full` rodam o mesmo gate (o `pr`
+  faz antes o `build:offline`, de que as suítes de `coding-agent` dependem; no `full` as suítes alteradas rodam de
+  novo no `./test.sh`). Arquivo que nenhum teste carrega: o vitest 4 lista como 0% todo arquivo de `coverage.include`
+  (medido com um `src/` novo sem teste), mas o `node:test` só lista os carregados (106 de 110 em `packages/tui/src`);
+  o script acrescenta, como não coberto, todo arquivo alterado ausente do relatório. A lista de arquivos alterados é a
+  de `scripts/ci/changed-files.sh` (a do Python): um arquivo com exatamente o conteúdo da imagem de renomeação do
+  upstream é código do upstream como publicado e não é medido. Mudança que traz essa imagem (um commit de `base..HEAD`
+  com trailer `Upstream-Commit:`, o mesmo teste do `changed-files.sh`) só imprime o número, porque o código do upstream
+  não tem requisito retroativo; o nome do branch não conta, então a regra vale em `pull_request`, `merge_group` e
+  local, com o mesmo nível de confiança dos gates existentes. Base que não é um commit (o último recurso da árvore
+  vazia, sem `origin/main` nem `HEAD~1`) é recusada por `run` e `gate` com mensagem clara. Push na `main` e tag não
+  têm base e não rodam o gate. Os limites de cobertura que um pacote declara na própria configuração
+  (`packages/codemode`, do PR #595: 80% em todo arquivo, `perFile`) valem nas execuções que impõem o gate, porque são
+  a regra declarada do pacote; as execuções só de relatório os desligam com `--coverage.thresholds.perFile=false` e
+  os quatro limites em `0`, e nelas só um teste que falha reprova.
+- Consequências: um PR que altera fontes de TypeScript passa a falhar com menos de 80% das linhas alteradas
+  cobertas. Custo medido na máquina de desenvolvimento, com carga de 17 a 34: `coding-agent` de 185 s para 357 s (e
+  de 357 s para 462 s numa primeira medição, ainda sem build): de 1,7 a 2,9 min a mais, só quando o PR altera esse
+  pacote; `packages/schema` e `packages/tui` ficam em segundos. No CI, `test (coding-agent)` levava no máximo
+  13,4 min (ADR-0049), contra o limite de 30. Também entram no job `test` o checkout completo, o Python e o venv
+  com hashes (não medidos) e, para `native-clipboard-linux.test.ts`, `xvfb xclip pkg-config libxcb1-dev`; esse teste
+  passa a reprovar no CI quando uma dependência falta, em vez de pular. Quando o vitest reprova por limite, ele ainda
+  grava o LCOV, e a mensagem de `run` diz que foram os testes ou os limites do próprio pacote. Os limites por arquivo
+  de `packages/codemode` (PR #595) valem nas execuções que impõem o gate, e as de relatório os desligam.
+  Medido com a integração do PR #595 (`c3a38f145`, `ts_diff_coverage.py run codemode`): 17 arquivos de teste, 341
+  testes, e os 16 arquivos de `src` acima dos limites (mínimos: linhas 93,9% em `quickjs/vm.ts`, funções 91,7% em
+  `runtime/host.ts`, ramos 85,7% em `quickjs/protocol.ts`; `worker.ts` e `cloudflare.ts` com 100%), saída 0. Limite
+  conhecido: um bloco de limites por glob (`thresholds: { "src/**": ... }`) não é desligado pelas flags das execuções
+  de relatório; nenhum pacote tem esse bloco hoje. O tempo do job `test` ainda não tem medição no CI: ele é lido nos
+  primeiros PRs que alterarem fontes de `coding-agent`, e o `timeout-minutes` se ajusta pela regra da ADR-0049 se
+  preciso. Verificação: `scripts/ci/ts-coverage/test_ts_diff_coverage.py` e `scripts/harness/repo/test_verify_all.py`.
+  Rollback: reverter o PR.
+
+## ADR-0054: o endurecimento do addon nativo do Linux é a costura K26 (2026-12-13, aceita)
+
+- Contexto: o achado L1-06/L6-02 de `docs/audits/soteiros-tui-2026-12-09.md` pediu protetor de pilha, `relro`, ligação
+  imediata e pilha não executável nos prebuilds do clipboard X11 do Linux. O `build.sh` que os gera é arquivo do
+  upstream (`upstream/main:packages/tui/native/linux/build.sh` existe), e a seção 7 de
+  `docs/migration/nycode-core/08-sincronizacao-upstream.md` manda editar arquivo do upstream só numa costura (regra 1) e
+  nunca reformatá-lo (regra 2). O lint de shell dos arquivos alterados (`shellcheck -x` e `shfmt -i 2` em
+  `scripts/ci/run-static.sh`) reprova o estilo do upstream: `SC2054` no array `common_flags` e a indentação de 4
+  espaços do arquivo inteiro.
+- Opções: (a) reformatar o arquivo para o lint: quebra a regra 2 e dá conflito em toda linha na próxima sincronização;
+  (b) um script de build do Nycode ao lado do do upstream: dois scripts para os mesmos binários, e o
+  `build:native:linux` do pacote continuaria gerando o binário sem endurecimento; (c) registrar o `build.sh` como
+  costura, com marcadores e o teste que reprova se o endurecimento se perder.
+- Decisão: (c), como K26 (a K25 saiu com a ADR-0042 e o número não é reaproveitado). São 25 costuras;
+  `scripts/ci/seams/check-seams.sh` e o teste dele contam 25. O `build.sh` mantém o estilo do upstream e fica fora do
+  lint de shell, como todo arquivo de costura (`scripts/ci/seams/seam-files.sh`). O teste da costura é
+  `packages/tui/test/native-clipboard-linux.test.ts` (`readelf` nos dois prebuilds).
+- Consequências: numa sincronização que mude o `build.sh`, reaplicar as linhas marcadas `# nycode: K26` e refazer os
+  dois prebuilds pela receita do README do addon. O `check-seams.sh` acusa um marcador perdido e o teste de `readelf`
+  acusa um prebuild sem endurecimento. Custo por execução: nenhum (não há job novo; a checagem de costuras já roda).

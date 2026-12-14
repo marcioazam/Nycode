@@ -24,7 +24,9 @@ const ANCHORS: OverlayAnchor[] = [
 const percent = fc
 	.tuple(fc.integer({ min: 0, max: 200 }), fc.integer({ min: 0, max: 9 }))
 	.map(([whole, tenth]): `${number}%` => `${(whole * 10 + tenth) / 10}%`);
-const size: fc.Arbitrary<SizeValue> = fc.oneof(fc.integer({ min: -50, max: 300 }), percent);
+// Extensions are plain JavaScript, so a fractional number can reach the layout: it must still give integer cells.
+const fraction = (min: number, max: number) => fc.double({ min, max, noNaN: true });
+const size: fc.Arbitrary<SizeValue> = fc.oneof(fc.integer({ min: -50, max: 300 }), fraction(-50, 300), percent);
 
 const scenario = fc
 	.record({
@@ -40,11 +42,11 @@ const scenario = fc
 		options: fc.record(
 			{
 				width: size,
-				minWidth: fc.integer({ min: -10, max: 300 }),
+				minWidth: fc.oneof(fc.integer({ min: -10, max: 300 }), fraction(-10, 300)),
 				maxHeight: size,
 				anchor: fc.constantFrom(...ANCHORS),
-				offsetX: fc.integer({ min: -400, max: 400 }),
-				offsetY: fc.integer({ min: -400, max: 400 }),
+				offsetX: fc.oneof(fc.integer({ min: -400, max: 400 }), fraction(-400, 400)),
+				offsetY: fc.oneof(fc.integer({ min: -400, max: 400 }), fraction(-400, 400)),
 				row: size,
 				col: size,
 			},
@@ -70,6 +72,7 @@ describe("resolveOverlayLayout properties", () => {
 				);
 				const availWidth = termWidth - margin.left - margin.right;
 				const availHeight = termHeight - margin.top - margin.bottom;
+				for (const value of [width, row, col, maxHeight]) assert.ok(value === undefined || Number.isInteger(value));
 				assert.ok(width >= 1 && width <= availWidth, `width ${width} outside 1..${availWidth}`);
 				assert.ok(col >= margin.left && col + width <= termWidth - margin.right, `col ${col} + ${width}`);
 				if (maxHeight !== undefined) assert.ok(maxHeight >= 1 && maxHeight <= availHeight);

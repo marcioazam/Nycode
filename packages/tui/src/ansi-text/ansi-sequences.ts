@@ -43,13 +43,20 @@ export function replaceControlCharacters(str: string): string {
 	return str.replace(CONTROL_CHARACTERS, " ");
 }
 
+// Bidi embeddings, overrides and isolates (U+202A-202E, U+2066-2069) reorder drawn text, so text that others wrote can
+// make code or a path read differently from what it is (Trojan Source). Directional marks, tags and other invisible
+// characters stay: only the controls that reorder text go.
+const BIDI_CONTROL_REGEX = /[\u202a-\u202e\u2066-\u2069]/;
+
+const BIDI_CONTROL_GLOBAL_REGEX = /[\u202a-\u202e\u2066-\u2069]/g;
+
 /**
  * Normalize text for terminal output without changing logical editor content.
  * Some terminals render precomposed Thai/Lao AM vowels inconsistently during
  * differential repaint. Their compatibility decompositions have the same cell
  * width but avoid stale-cell artifacts in terminal renderers. Visible tabs are
  * expanded to the fixed width used by layout so terminal tab stops cannot wrap
- * a logical line, while tabs inside terminal string sequences stay untouched.
+ * a logical line, while tabs inside terminal string sequences stay untouched. Bidi reordering controls are dropped.
  */
 const THAI_LAO_AM_REGEX = /[\u0e33\u0eb3]/;
 
@@ -57,6 +64,7 @@ const THAI_LAO_AM_GLOBAL_REGEX = /[\u0e33\u0eb3]/g;
 
 export function normalizeTerminalOutput(str: string): string {
 	let normalized = str;
+	if (BIDI_CONTROL_REGEX.test(normalized)) normalized = normalized.replace(BIDI_CONTROL_GLOBAL_REGEX, "");
 	if (THAI_LAO_AM_REGEX.test(normalized)) {
 		normalized = normalized.replace(THAI_LAO_AM_GLOBAL_REGEX, (char) =>
 			char === "\u0e33" ? "\u0e4d\u0e32" : "\u0ecd\u0eb2",

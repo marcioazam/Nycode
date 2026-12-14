@@ -3,6 +3,8 @@ import type { Context, Model, ToolResultMessage } from "@nycode/ai";
 import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
 
+// The runtime loads the MCP bridge on first use; loading it here keeps that transform out of the 3 s test timeout.
+import "../../../src/extensions/antigravity-acp/mcp/bridge.ts";
 import { AntigravityAcpConnection } from "../../../src/extensions/antigravity-acp/acp/protocol/connection.ts";
 import { AntigravityRuntime, PERMISSION_RESULT_KIND } from "../../../src/extensions/antigravity-acp/runtime/runtime.ts";
 
@@ -121,6 +123,8 @@ describe("Pi results arriving after the ACP prompt ended", () => {
 				await runtime.close();
 			}
 		},
-		3000,
+		// Each case drives a real fake-agent process (about 1.3 s alone). 3 s timed out under the full suite's parallel load
+		// (local gate of 2026-12-11, load ~80), so this is a hang guard like the other real-process tests of the extension.
+		15_000,
 	);
 });

@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { MAX_OUTPUT_CHARS, MAX_OUTPUT_ITEMS, MAX_TIMEOUT_MS } from "../../src/index.ts";
 import { describeEachBackend } from "./backends.ts";
 
+/** Three of its four executions move ~16 MiB of output through the host: a ceiling, not a delay (deadline 10 s). */
+const OUTPUT_CEILING = { timeout: 30_000 };
+
 describeEachBackend(({ createSandbox, newSandbox }) => {
 	describe("limits and lifetime", () => {
 		it("rejects a deadline no timer can honor, instead of ending at once or never", async () => {
@@ -111,7 +114,7 @@ describeEachBackend(({ createSandbox, newSandbox }) => {
 		});
 
 		// #10283: the host keeps all output, so a script that prints in a loop must not grow it without bound.
-		it("fails a script whose output passes the limits, even if it catches the error", async () => {
+		it("fails a script whose output passes the limits, even if it catches the error", OUTPUT_CEILING, async () => {
 			const sandbox = createSandbox();
 			for (const print of ["text(s)", "console.log(s)", 'image("data:image/png;base64," + p)']) {
 				const result = await sandbox.execute(`

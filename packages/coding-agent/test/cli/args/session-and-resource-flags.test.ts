@@ -1,7 +1,7 @@
 // parseArgs: version, help, print, continue, resume, values, mode, name, session, extension, skill, template, theme, context, approval, verbose, offline and TUI mode flags.
 
 import { describe, expect, test } from "vitest";
-import { normalizeSessionName, parseArgs } from "../../../src/cli/args/args.ts";
+import { normalizeSessionName, parseArgs, reconcileExtensionFlags } from "../../../src/cli/args/args.ts";
 
 describe("parseArgs", () => {
 	describe("--version flag", () => {
@@ -229,6 +229,55 @@ describe("parseArgs", () => {
 			expect(result.print).toBe(true);
 			expect(result.model).toBe("gpt-4o");
 			expect(result.messages).toEqual(["hello"]);
+		});
+	});
+
+	describe("an option last on the command line, without its value", () => {
+		const valueOptions = [
+			"--provider",
+			"--model",
+			"--api-key",
+			"--system-prompt",
+			"--append-system-prompt",
+			"--session",
+			"--session-id",
+			"--fork",
+			"--session-dir",
+			"--models",
+			"--tools",
+			"-t",
+			"--exclude-tools",
+			"-xt",
+			"--thinking",
+			"--export",
+			"--extension",
+			"-e",
+			"--skill",
+			"--prompt-template",
+			"--theme",
+		];
+
+		test.each(valueOptions)("%s is reported as an error, not kept as an unknown extension flag", (option) => {
+			const result = parseArgs(["--print", option]);
+
+			expect(result.diagnostics).toEqual([{ type: "error", message: `${option} requires a value` }]);
+			expect(result.unknownFlags.size).toBe(0);
+		});
+
+		test("--model keeps parsing normally when it has a value", () => {
+			const result = parseArgs(["--model", "gpt-4o"]);
+
+			expect(result.model).toBe("gpt-4o");
+			expect(result.diagnostics).toEqual([]);
+		});
+
+		test("the error survives the extension-flag reparse", () => {
+			const raw = ["--dry-run", "--model"];
+			const parsed = parseArgs(raw);
+
+			reconcileExtensionFlags(raw, parsed, [{ flags: new Map([["dry-run", { type: "boolean" }]]) }]);
+
+			expect(parsed.diagnostics).toEqual([{ type: "error", message: "--model requires a value" }]);
 		});
 	});
 

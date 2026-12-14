@@ -2,7 +2,7 @@ import { calculateCost } from "../models/models.ts";
 import type { Usage } from "../types/messages.ts";
 import type { AnyModel } from "../types/model-types.ts";
 import type { ProviderRequestOptions } from "../types/request-options.ts";
-import { readBoundedErrorResponse } from "../utils/errors/error-body.ts";
+import { readBoundedErrorResponse, readBoundedResponseJson } from "../utils/errors/error-body.ts";
 import { headersToRecord, providerHeadersToRecord } from "../utils/http/headers.ts";
 import { getIdentityHeaders } from "../utils/identity.ts";
 import { retryProviderRequest } from "../utils/retry/provider-retry.ts";
@@ -13,6 +13,9 @@ export interface JsonHttpError extends Error {
 	headers: Headers | undefined;
 	body: string;
 }
+
+/** Largest success body `postJsonRequest` reads (OWASP API4:2023); a bigger one fails instead of filling memory. */
+export const MAX_JSON_RESPONSE_BYTES = 64 * 1024 * 1024;
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -81,7 +84,7 @@ export async function postJsonRequest<TModel extends AnyModel>(
 				// Reported before the body is read, so a body that fails to arrive still reports its status.
 				await options.onResponse?.({ status: next.status, headers: headersToRecord(next.headers) }, model);
 				if (!next.ok) throw httpError(label, next, await readBoundedErrorResponse(next, { signal }));
-				return (await next.json()) as unknown;
+				return await readBoundedResponseJson(next, { maxBytes: MAX_JSON_RESPONSE_BYTES, signal });
 			} catch (error) {
 				if (options.timeoutMs !== undefined && timeoutSignal?.aborted && !options.signal?.aborted) {
 					throw timeoutError(options.timeoutMs);

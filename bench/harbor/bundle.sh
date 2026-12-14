@@ -5,7 +5,9 @@
 # Never includes credentials: only the files of overlay-nycode.list are copied from the stage, and the result is asserted.
 #   .nycode/agent/              owner layer (settings.json, AGENTS.md)
 #   .local/lib/nycode/          packages/coding-agent runtime: package.json, dist/bundle, theme/assets/export-html,
-#                               docs, examples, README, CHANGELOG
+#                               docs, examples, README, CHANGELOG, resources (contract, skills, ponytail, agents:
+#                               what the npm package and the binary ship; tracked files only, so a checkout's
+#                               untracked junk never enters). schemas/ is not read at runtime and stays out.
 #   .local/lib/nycode/node_modules/{jiti,@silvia-odwyer/photon-node}
 #                               the only runtime packages build-coding-agent-bundle.mjs leaves external
 set -euo pipefail
@@ -42,6 +44,32 @@ overlay_copy "$HOME/.nycode/agent" "$STAGE/.nycode/agent" "$here/../arms/overlay
 cp -a "$pkg/package.json" "$pkg/README.md" "$pkg/CHANGELOG.md" "$pkg/docs" "$pkg/examples" "$lib/"
 # examples/config holds credential-shaped templates (models.json, #224): docs, not runtime; the assert below refuses them.
 [ ! -e "$lib/examples/config" ] || rm -r "$lib/examples/config"
+# resources/ is read at runtime from next to package.json (getPackageDir); without it the prompt has no contract,
+# no skill tool and a fallback ponytail. git ls-files keeps untracked files out; the excludes mirror
+# resources/.npmignore (what npm leaves out of the package), and tar -p keeps the modes whatever the umask.
+excludes=()
+git -C "$pkg" rev-parse --is-inside-work-tree >/dev/null 2>&1 || {
+  echo "bundle: $pkg is not a git checkout; resources/ ships its git-tracked files only" >&2
+  exit 1
+}
+while IFS= read -r p || [ -n "$p" ]; do
+  case $p in '' | '#'*) continue ;; esac
+  # Mirrored: plain names and * or ? globs, with or without a trailing slash. A slash inside, a negation, an escape or
+  # a character class would need gitignore semantics that a pathspec does not give.
+  case ${p%/} in */* | '!'* | *\\* | *'['*)
+    echo "bundle: resources/.npmignore pattern '$p' is not a plain name or a simple glob; teach bundle.sh to mirror it" >&2
+    exit 1
+    ;;
+  esac
+  if [ "${p%/}" != "$p" ]; then excludes+=(":(exclude,glob)resources/**/${p%/}/**"); else excludes+=(":(exclude,glob)resources/**/$p"); fi
+done <"$pkg/resources/.npmignore"
+git -C "$pkg" ls-files -z -- resources "${excludes[@]}" | tar -C "$pkg" --null -T - -cf - | tar -C "$lib" -xpf -
+for f in resources/instructions/headless.md resources/skills/ponytail/SKILL.md; do
+  [ -f "$lib/$f" ] || {
+    echo "bundle: $f missing from the bundle (resources/ untracked in $pkg, or not a git checkout?)" >&2
+    exit 1
+  }
+done
 cp -a "$pkg/dist/bundle" "$lib/dist/bundle"
 cp -a "$pkg/dist/modes/interactive/theme" "$pkg/dist/modes/interactive/assets" "$lib/dist/modes/interactive/"
 cp -a "$pkg/dist/core/export-html" "$lib/dist/core/export-html"

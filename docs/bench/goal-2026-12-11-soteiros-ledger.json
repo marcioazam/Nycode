@@ -1,0 +1,45 @@
+{
+  "acceptance": [
+    {
+      "id": "a1",
+      "texto": "Os três achados soteiros que seguiam abertos no head do PR #595 (L5-02, L5-01/Q3 e L1-06/L6-02) estão fechados ou adiados com motivo",
+      "status": "met",
+      "evidencia": "docs/audits/soteiros-tui-2026-12-09.md, seção \"Fechamento 2026-12-12 (itens restantes)\": L5-02 e L5-01 corrigidos neste PR; L1-06 adiado com motivo; L1-06 corrigido depois (2026-12-13, linha \"(b) corrigido\" da mesma seção)"
+    }
+  ],
+  "items": [
+    {
+      "id": "L5-02",
+      "gap": "packages/tui/test/native-clipboard-linux.test.ts pula em silêncio no CI (faltam xclip, Xvfb e os headers do xcb), então o C nativo nunca roda lá",
+      "alvo": "no CI uma dependência ausente reprova com mensagem que nomeia as ferramentas, e o job test instala xvfb, xclip, pkg-config e libxcb1-dev",
+      "fonte": "docs/audits/soteiros-tui-2026-12-09.md, L5-02; contrato do repositório: um check pulado não é aprovação",
+      "beneficio": 5,
+      "custo": 2,
+      "status": "done-verified",
+      "check": "packages/tui/test/native-clipboard-linux.test.ts: com CI=true neste host reprova com `native clipboard tests need: xclip, xcb headers (pkg-config xcb)` e sem CI pula; o verde vem do job `test (other)` do CI deste PR, que instala os pacotes (.github/workflows/ci.yml, passo Install system dependencies)",
+      "rollback": "reverter o PR"
+    },
+    {
+      "id": "L5-01",
+      "gap": "a regra de 80% de cobertura no diff não é medida em nenhum pacote TypeScript (run-static.sh mede só Python)",
+      "alvo": "gate de cobertura V8 das linhas alteradas de packages/*/src/**/*.ts, mínimo de 80%, no job test do CI e no verify-all pr e full",
+      "fonte": "AGENTS.md, Commands; docs/ADR.md, ADR-0053",
+      "beneficio": 6,
+      "custo": 5,
+      "status": "done-verified",
+      "check": "scripts/ci/ts-coverage/test_ts_diff_coverage.py (diff TS sem teste reprova, com teste passa; arquivo que nenhum teste carrega conta como descoberto; mudança com trailer Upstream-Commit: só reporta e arquivo igual à imagem não é medido) e scripts/harness/repo/test_verify_all.py (pr e full rodam o mesmo gate); no CI, os jobs `test (coding-agent)` e `test (other)` deste PR",
+      "rollback": "reverter o PR"
+    },
+    {
+      "id": "L1-06",
+      "gap": "flags de endurecimento de packages/tui/native/linux/build.sh: canário de pilha e BIND_NOW ausentes nos dois linux-platform-x11.node",
+      "alvo": "rebuild de x64 e arm64 com -fstack-protector-strong e -Wl,-z,now, testado por native-clipboard-linux.test.ts",
+      "fonte": "docs/audits/soteiros-tui-2026-12-09.md, L1-06 e L6-02",
+      "beneficio": 3,
+      "custo": 6,
+      "status": "done-verified",
+      "check": "describe(\"Linux prebuild hardening\") em packages/tui/test/native-clipboard-linux.test.ts (readelf nos dois prebuilds: vermelho nos binários antigos, verde nos novos); reconstrução bit a bit dos dois prebuilds na imagem por digest (mesmo sha256); bash scripts/ci/seams/check-seams.sh --strict (seams 25/25, K26 é o build.sh)",
+      "rollback": "reverter o PR"
+    }
+  ]
+}

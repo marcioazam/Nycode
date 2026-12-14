@@ -11,10 +11,12 @@ import {
 	readBoundedErrorResponse,
 } from "../../utils/errors/error-body.ts";
 import { headersToRecord } from "../../utils/http/headers.ts";
+import { normalizeTimeoutMs } from "../../utils/http/timeout.ts";
 import { getIdentityHeaders } from "../../utils/identity.ts";
 import { uuidv7 } from "../../utils/ids/uuid.ts";
 import { parseRetryAfterHeaders } from "../../utils/retry/provider-retry.ts";
 import { AssistantMessageEventStream } from "../../utils/stream/event-stream.ts";
+import { defaultStreamIdleTimeoutMs } from "../../utils/stream/stream-idle.ts";
 import { getDeclaredTools, resolveTranscript } from "../../utils/transcript.ts";
 import { createGrammarToolInputProperties } from "../constrained-sampling.ts";
 import { clampOpenAIPromptCacheKey } from "../openai/openai-prompt-cache.ts";
@@ -43,7 +45,6 @@ import {
 	BASE_DELAY_MS,
 	DEFAULT_MAX_RETRIES,
 	isRetryableError,
-	normalizeTimeoutMs,
 	RetryDelayExceededError,
 	sleep,
 	validateRetryDelayMs,
@@ -276,7 +277,8 @@ export const stream: StreamFunction<"openai-codex-responses", OpenAICodexRespons
 									stream.push({ type: "start", partial: output });
 								}
 							},
-							httpTimeoutMs,
+							// An explicit `timeoutMs` (0 = off) wins; else the stream idle default. The SSE path has no such default: it stays off without `NYCODE_STREAM_IDLE_MS`.
+							httpTimeoutMs ?? defaultStreamIdleTimeoutMs(options?.env),
 							websocketConnectTimeoutMs,
 							cacheSessionId,
 							activeAccountId,
@@ -361,9 +363,13 @@ export const stream: StreamFunction<"openai-codex-responses", OpenAICodexRespons
 
 				try {
 					syncTurnStateHeaders();
-					const headerTimeoutSignal =
-						httpTimeoutMs !== undefined && httpTimeoutMs > 0 ? AbortSignal.timeout(httpTimeoutMs) : undefined;
-					const combinedSignal = combineAbortSignals([options?.signal, headerTimeoutSignal]);
+					// A timer cleared once `fetch` resolves, so it bounds the wait for headers and never the body
+					// (the OpenAI SDK's `fetchWithTimeout` and the Mistral adapter do the same); `AbortSignal.timeout`
+					// would keep running and cut a long stream.
+					const headerTimeout =
+						httpTimeoutMs !== undefined && httpTimeoutMs > 0 ? new AbortController() : undefined;
+					const headerTimer = headerTimeout && setTimeout(() => headerTimeout.abort(), httpTimeoutMs);
+					const combinedSignal = combineAbortSignals([options?.signal, headerTimeout?.signal]);
 					try {
 						response = await (options?.fetch ?? globalThis.fetch)(resolveCodexUrl(activeModel.baseUrl), {
 							method: "POST",
@@ -372,11 +378,12 @@ export const stream: StreamFunction<"openai-codex-responses", OpenAICodexRespons
 							...(combinedSignal.signal ? { signal: combinedSignal.signal } : {}),
 						});
 					} catch (error) {
-						if (headerTimeoutSignal?.aborted && !options?.signal?.aborted) {
+						if (headerTimeout?.signal.aborted && !options?.signal?.aborted) {
 							throw new Error(`Codex SSE response headers timed out after ${httpTimeoutMs}ms`);
 						}
 						throw error;
 					} finally {
+						clearTimeout(headerTimer);
 						combinedSignal.cleanup();
 					}
 					captureTurnState(response.headers);

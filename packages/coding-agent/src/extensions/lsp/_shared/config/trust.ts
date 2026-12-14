@@ -89,10 +89,35 @@ async function rememberTrustedHash(kind: ConfigKind, hash: string): Promise<void
 	}
 }
 
-function formatBinaryList(binaries: string[]): string {
-	const unique = [...new Set(binaries.filter(Boolean).map(sanitizePromptLine))];
-	if (unique.length === 0) return "  (no binaries declared)";
-	return unique.map((bin) => `  - ${bin}`).join("\n");
+/** What a project server config will run: the binary, its arguments, its working directory and its environment. */
+export interface TrustedCommand {
+	bin: string;
+	args?: string[] | undefined;
+	cwd?: string | undefined;
+	env?: Record<string, string> | undefined;
+}
+
+/** An argument with whitespace or quotes is quoted, so the line reads as the argv it is. */
+function formatArg(arg: string): string {
+	const clean = sanitizePromptLine(arg);
+	return clean === "" || /[\s"'\\]/.test(clean) ? JSON.stringify(clean) : clean;
+}
+
+function formatCommand(command: TrustedCommand): string {
+	const lines = [`  - ${[sanitizePromptLine(command.bin), ...(command.args ?? []).map(formatArg)].join(" ")}`];
+	if (command.cwd) lines.push(`    cwd: ${sanitizePromptLine(command.cwd)}`);
+	const env = Object.entries(command.env ?? {});
+	if (env.length > 0) {
+		lines.push(
+			`    env: ${env.map(([key, value]) => `${sanitizePromptLine(key)}=${sanitizePromptLine(value)}`).join(", ")}`,
+		);
+	}
+	return lines.join("\n");
+}
+
+function formatCommandList(commands: TrustedCommand[]): string {
+	const unique = [...new Set(commands.filter((command) => command.bin).map(formatCommand))];
+	return unique.length === 0 ? "  (no binaries declared)" : unique.join("\n");
 }
 
 export async function askProjectConfigTrust(options: {
@@ -100,7 +125,7 @@ export async function askProjectConfigTrust(options: {
 	kind: ConfigKind;
 	configPath: string;
 	hash: string;
-	binaries: string[];
+	commands: TrustedCommand[];
 }): Promise<TrustDecision> {
 	if (await isHashTrusted(options.kind, options.hash)) {
 		return { trusted: true, persist: true };
@@ -116,8 +141,8 @@ export async function askProjectConfigTrust(options: {
 		`Config: ${sanitizePromptLine(options.configPath)}`,
 		`Hash: ${sanitizePromptLine(options.hash)}`,
 		"",
-		"Binaries:",
-		formatBinaryList(options.binaries),
+		"Commands:",
+		formatCommandList(options.commands),
 		"",
 		"Trust this config?",
 	].join("\n");

@@ -3,7 +3,8 @@ import { isRetryableAssistantError, normalizeContext } from "@nycode/ai";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AcpSessionStore } from "../../../src/extensions/antigravity-acp/acp/setup/session-store.ts";
-import { PiMcpBridge, piToolFingerprint } from "../../../src/extensions/antigravity-acp/mcp/bridge.ts";
+import { PiMcpBridge } from "../../../src/extensions/antigravity-acp/mcp/bridge.ts";
+import { piToolFingerprint } from "../../../src/extensions/antigravity-acp/mcp/projection.ts";
 import {
 	PERMISSION_RESULT_KIND,
 	PERMISSION_TOOL_NAME,

@@ -1,5 +1,7 @@
 import { execFile, spawnSync } from "node:child_process";
-import { existsSync, type FSWatcher, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { EventEmitter } from "node:events";
+import fsDefault, { existsSync, type FSWatcher, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -98,6 +100,11 @@ async function waitFor(condition: () => boolean, timeoutMs = 3000): Promise<void
 describe("FooterDataProvider reftable branch detection", () => {
 	let originalCwd: string;
 	let tempDir: string;
+	// fs.watch is a fake that records the watched paths and wires the listener to "change" as Node does: a real watch
+	// needs a free inotify watch, and on a host with none left the provider rightly ran without watchers, so these cases
+	// found none. The cases emit the watcher events themselves.
+	const originalWatch = fsDefault.watch;
+	let watchedPaths: string[] = [];
 
 	beforeEach(() => {
 		originalCwd = process.cwd();
@@ -105,9 +112,17 @@ describe("FooterDataProvider reftable branch detection", () => {
 		resolvedBranch = "main";
 		vi.mocked(spawnSync).mockClear();
 		vi.mocked(execFile).mockClear();
+		watchedPaths = [];
+		fsDefault.watch = ((path: string, listener: (...args: unknown[]) => void) => {
+			watchedPaths.push(path);
+			return Object.assign(new EventEmitter(), { close: () => {} }).on("change", listener);
+		}) as unknown as typeof fsDefault.watch;
+		syncBuiltinESMExports();
 	});
 
 	afterEach(() => {
+		fsDefault.watch = originalWatch;
+		syncBuiltinESMExports();
 		process.chdir(originalCwd);
 		if (tempDir && existsSync(tempDir)) {
 			rmSync(tempDir, { recursive: true, force: true });
@@ -243,7 +258,8 @@ describe("FooterDataProvider reftable branch detection", () => {
 			provider.onBranchChange(onBranchChange);
 
 			writeFileSync(join(reftableDir, "tables.list"), "1\n");
-			// Real fs watcher events can arrive late under full-suite load.
+			expect(watchedPaths).toContain(reftableDir);
+			emitReftableChange(provider);
 			await waitFor(() => vi.mocked(execFile).mock.calls.length === 1, 10_000);
 			await waitFor(() => provider.getGitBranch() === "foo", 10_000);
 

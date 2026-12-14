@@ -1,0 +1,33 @@
+{
+  "nycode-verify vs nycode": {
+    "n_tasks": 81,
+    "dropped_infra": 0,
+    "acc_treatment": 0.802,
+    "acc_control": 0.793,
+    "dacc": 0.009,
+    "dacc_ci90": [
+      -0.027777777777777776,
+      0.040123456790123455
+    ],
+    "p_dacc_gt0": 0.648,
+    "usd_per_solved_ratio": 0.8854945946778223,
+    "ratio_ci90": [
+      0.690790670367889,
+      1.103882835608616
+    ],
+    "p_ratio_lt1": 0.7946,
+    "usd_per_task_ratio": 0.9667437901439694,
+    "usd_per_task_ci90": [
+      0.896869832529173,
+      1.0212625913844007
+    ],
+    "p_usd_per_task_lt1": 0.8069,
+    "wall_p50": 0.864,
+    "wall_p90": 0.753,
+    "verdict_h6_rule": "INCONCLUSIVO: uma extensao para k=4",
+    "p_dacc_gt_minus2pp": 0.926,
+    "cost_path": false,
+    "verdict_amended": "INCONCLUSIVO: uma extensao para k=4",
+    "h11_extra_condition": "not met"
+  }
+}

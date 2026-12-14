@@ -59,11 +59,44 @@ function installExitHook(): void {
 	});
 }
 
+/** Variables the official MCP SDK's stdio client passes by default (`getDefaultEnvironment()`). */
+const DEFAULT_INHERITED_ENV =
+	process.platform === "win32"
+		? [
+				"APPDATA",
+				"HOMEDRIVE",
+				"HOMEPATH",
+				"LOCALAPPDATA",
+				"PATH",
+				"PROCESSOR_ARCHITECTURE",
+				"SYSTEMDRIVE",
+				"SYSTEMROOT",
+				"TEMP",
+				"USERNAME",
+				"USERPROFILE",
+				"PROGRAMFILES",
+			]
+		: ["HOME", "LOGNAME", "PATH", "SHELL", "TERM", "USER"];
+
+function defaultEnvironment(): Record<string, string> {
+	const env: Record<string, string> = {};
+	for (const key of DEFAULT_INHERITED_ENV) {
+		const value = process.env[key];
+		// A value starting with "()" is an exported bash function, not data.
+		if (value !== undefined && !value.startsWith("()")) env[key] = value;
+	}
+	return env;
+}
+
 export interface StdioTransportOptions {
 	command: string;
 	args?: readonly string[];
 	cwd?: string;
 	env?: Record<string, string>;
+	/**
+	 * Which parent variables the server inherits. Absent: only a short safe list (`getDefaultEnvironment()` of the
+	 * official MCP SDK: `PATH`, `HOME`, `SHELL`, ...); `true`: the whole `process.env`; `false`: none, only `env`.
+	 */
 	inheritEnv?: boolean;
 	stderr?: "pipe" | "inherit";
 	onStderr?: (chunk: string) => void;
@@ -114,7 +147,9 @@ export class StdioTransport extends TransportEvents implements McpTransport {
 		if (this.started) throw new Error("MCP stdio transport already started");
 		if (this.closed) throw new McpConnectionClosedError();
 		this.started = true;
-		const env = this.options.inheritEnv === false ? { ...this.options.env } : { ...process.env, ...this.options.env };
+		const { inheritEnv } = this.options;
+		const inherited = inheritEnv === false ? {} : inheritEnv === true ? process.env : defaultEnvironment();
+		const env = { ...inherited, ...this.options.env };
 		const child = crossSpawn(this.options.command, this.options.args ?? [], {
 			cwd: this.options.cwd,
 			env,

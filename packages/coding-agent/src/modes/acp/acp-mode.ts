@@ -275,7 +275,14 @@ export async function runAcpMode(runtime: AgentSessionRuntime, options: AcpModeO
 		if (typeof message.method !== "string") {
 			// A response to session/request_permission; responses to anything else end here.
 			const waiting = message.id === undefined ? undefined : pending.get(String(message.id));
-			if (!waiting) return;
+			if (!waiting) {
+				// Neither a request nor a response: JSON-RPC 2.0 section 5.1 answers Invalid Request, id null when unreadable.
+				if (message.result === undefined && message.error === undefined) {
+					const id = typeof message.id === "string" || typeof message.id === "number" ? message.id : null;
+					send({ id, error: { code: INVALID_REQUEST, message: "invalid request: no method, result or error" } });
+				}
+				return;
+			}
 			pending.delete(String(message.id));
 			if (message.error) waiting.reject(new Error(String(message.error.message ?? "client error")));
 			else waiting.resolve(message.result);

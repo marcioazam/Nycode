@@ -7,6 +7,7 @@
  */
 
 import { sleep } from "../../../utils/abort/sleep.ts";
+import { readBoundedErrorResponse } from "../../../utils/errors/error-body.ts";
 import { isLoopbackHostname } from "../../../utils/http/host.ts";
 import { getProviderEnvValue } from "../../../utils/provider-env.ts";
 import { stripTrailingSlashes } from "../../../utils/text/text.ts";
@@ -79,7 +80,7 @@ async function startDeviceAuthorization(oauthHost: string, signal: AbortSignal):
 	});
 
 	if (!response.ok) {
-		const text = redactOAuthText(await response.text().catch(() => ""));
+		const text = redactOAuthText(await readBoundedErrorResponse(response, { signal }));
 		throw new Error(`Kimi Code device authorization failed with status ${response.status}${text ? `: ${text}` : ""}`);
 	}
 
@@ -153,7 +154,7 @@ async function pollForToken(
 			});
 
 			if (response.status >= 500) {
-				const text = redactOAuthText(await response.text().catch(() => ""));
+				const text = redactOAuthText(await readBoundedErrorResponse(response, { signal }));
 				return {
 					status: "failed",
 					message: `Kimi Code device token request failed with status ${response.status}${text ? `: ${text}` : ""}`,

@@ -11,6 +11,17 @@ const TEXT_SECRET_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
 	[/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})/g, REDACTED],
 	[/\bxox[abprs]-[A-Za-z0-9-]{10,}/g, REDACTED],
 	[/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g, REDACTED],
+	// A JSON string field runs to its closing quote, spaces and short values included, plain and escaped inside a string
+	// (`\"key\":\"value\"`; there `\"` closes the value and `\\\"` is a quote inside it). Each unit starts differently,
+	// so no quantifier is ambiguous and matching stays linear; `|$` closes a truncated text.
+	[
+		/("(?:api[_-]?key|(?:access|refresh|id)?[_-]?token|(?:client[_-]?)?secret|password|passwd)"\s*:\s*)"(?:[^"\\]|\\[\s\S])+(?:"|$)/gi,
+		'$1"<redacted>"',
+	],
+	[
+		/(\\"(?:api[_-]?key|(?:access|refresh|id)?[_-]?token|(?:client[_-]?)?secret|password|passwd)\\"\s*:\s*)\\"(?:[^"\\]|\\\\(?:\\["\\]|[^"\\])|\\[^"\\])+(?:\\"|$)/gi,
+		'$1\\"<redacted>\\"',
+	],
 	// `key=value`, `key: value` and the JSON form `"key": "value"` (the quote closing the key comes before the colon).
 	[/\b(api[_-]?key|token|secret|password|passwd)\b(["']?\s*[:=]\s*)(["']?)[^\s"']{8,}/gi, `$1$2$3${REDACTED}`],
 ];

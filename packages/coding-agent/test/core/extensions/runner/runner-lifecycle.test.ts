@@ -72,4 +72,19 @@ describe("ExtensionRunner lifecycle", () => {
 		expect(() => ctx.model).toThrow("stale for test");
 		expect(() => runner.createCommandContext().reload()).toThrow("stale for test");
 	});
+
+	it("keeps notifying the other error listeners when one of them throws", () => {
+		const runner = new ExtensionRunner([], createExtensionRuntime(), tempDir, sessionManager, modelRegistry);
+		const seen: string[] = [];
+		runner.onError(() => seen.push("first"));
+		runner.onError(() => {
+			throw new Error("listener failed");
+		});
+		runner.onError((error) => seen.push(`third:${error.error}`));
+
+		// Red without the isolation: the throwing listener propagates and the third one never runs.
+		expect(() => runner.emitError({ extensionPath: "<x>", event: "e", error: "boom" })).not.toThrow();
+
+		expect(seen).toEqual(["first", "third:boom"]);
+	});
 });

@@ -349,8 +349,8 @@ registra `nycode.compact.tokens_before` e `nycode.compact.summary_chars`. Decis�
 
 **U2 — atributos de modelo/tool (G4/G5).** O span `chat` usa `gen_ai.usage.cache_write.input_tokens` (o nome antigo
 `cache_creation` sai), copia `gen_ai.response.id` da resposta e passa a observar `StreamOptions.onRetry` sem mutar as
-opções do chamador: cada retry vira evento filho `nycode.retry` do span `chat` com `retry.attempt`, `retry.delay_ms`,
-`retry.decision` e, quando presente, `http.response.status_code`; um `onRetry` original continua encadeado. Spans
+opções do chamador: cada retry vira evento filho `nycode.retry` do span `chat` com `nycode.retry.attempt`, `nycode.retry.delay_ms`,
+`nycode.retry.decision` e, quando presente, `http.response.status_code`; um `onRetry` original continua encadeado. Spans
 `execute_tool` ganham `nycode.tool.prepare_ms = duração_total - nycode.tool.duration_ms`. Provedores reais ainda não
 emitem esses eventos até U3 repassar `onRetry`; o teste usa o faux provider chamando a opção injetada. TDD: red
 `gen_ai.response.id undefined` → green.

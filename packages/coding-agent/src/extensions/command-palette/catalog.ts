@@ -272,6 +272,7 @@ tui.select.pageUp|Menu: página acima
 tui.select.pageDown|Menu: página abaixo
 tui.select.confirm|Menu: confirmar
 tui.select.cancel|Menu: cancelar
+tui.select.toggle|Menu: alterar a configuração selecionada
 tui.altScreen.pageUp|Tela cheia: página acima
 tui.altScreen.pageDown|Tela cheia: página abaixo
 tui.altScreen.halfPageUp|Tela cheia: meia página acima
@@ -286,6 +287,7 @@ tui.altScreen.searchPrevious|Tela cheia: resultado anterior
 tui.altScreen.searchClose|Tela cheia: fechar a busca
 tui.altScreen.top|Tela cheia: ir ao início
 tui.altScreen.bottom|Tela cheia: ir ao fim
+tui.app.debug|Depurar: registrar a tela renderizada
 app.interrupt|Interromper
 app.clear|Limpar o editor
 app.exit|Sair (editor vazio)

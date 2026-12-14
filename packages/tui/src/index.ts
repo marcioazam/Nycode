@@ -1,9 +1,10 @@
 // Core TUI interfaces and classes
 
 export { Marked, type Token } from "marked";
-// nycode: K10 public hooks for built-in extensions (scroll snapshot, selection state, raw input observer)
+// nycode: K10 public hooks for built-in extensions (scroll snapshot, selection state, raw input observer, link schemes)
 export {
 	getPrimaryScrollSnapshot,
+	handleLinkScheme,
 	isSelectionPressActive,
 	observeTerminalInput,
 	type PrimaryScrollSnapshot,
@@ -143,7 +144,6 @@ export {
 export { type SettingItem, SettingsList, type SettingsListTheme } from "./selection-lists/settings-list.ts";
 // Program status reporting (OSC 7501)
 export type { ProgramStatus } from "./terminal/program-status.ts";
-// Input buffering for batch splitting
 // Terminal interface and implementations
 export { ProcessTerminal, type Terminal } from "./terminal/terminal.ts";
 export {

@@ -332,11 +332,11 @@ def _harbor_step(
 
 
 def _kept_runs(runs_f: Path) -> list[dict[str, Any]]:
-    """--resume: the valid (error-free) runs of an earlier attempt of this round."""
+    """--resume: keep every run but infra rows (`runners.is_infra`), as the interleaved `sota run --resume` does."""
     if not runs_f.exists():
         return []
     rs = [json.loads(x) for x in runs_f.read_text().splitlines() if x.strip()]
-    return [r for r in rs if not r.get("error")]
+    return [r for r in rs if not runners.is_infra(r)]
 
 
 def execute(
@@ -590,7 +590,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument(
         "--resume",
         action="store_true",
-        help="keep valid runs in <out>/runs.jsonl, redo the rest",
+        help="keep every run in <out>/runs.jsonl except infra rows (paid failures stay), redo those",
     )
     r.add_argument("--out", type=Path)
     g = sub.add_parser("gate")

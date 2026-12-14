@@ -25,6 +25,8 @@ const result = await client.callTool("search", { query: "MCP" });
 await client.close();
 ```
 
+`StdioTransport` gives the child only `HOME`, `LOGNAME`, `PATH`, `SHELL`, `TERM` and `USER` (a shorter list on Windows) plus `env`, unless `inheritEnv: true` passes the whole parent environment.
+
 For a remote server, use `new StreamableHttpTransport({ url, headers })`. Fetch can be injected for proxying or custom networking.
 
 An MCP transport owns framing and I/O. It delivers individual JSON-RPC messages to `McpClient`; the client owns request correlation, initialization, timeouts, cancellation, server requests, and protocol-level helpers.
@@ -178,6 +180,8 @@ await connected;
 ```
 
 Inject `McpOAuthStateStore` into `McpOAuthProvider` for durable credentials. The package does not open a browser or choose where credentials are stored.
+
+`authorizeMcp()` refuses an authorization server, issuer or endpoint on a local or private address (loopback, link-local, private, CGNAT, multicast and other reserved ranges, `localhost`, `*.localhost`) when the MCP server is not on one; with `authorizationServerMetadataUrl`, the class of that URL decides. Names are not resolved, so DNS rebinding is not covered. The lower-level `refreshAuthorization()`, `registerClient()`, `startAuthorization()` and `exchangeAuthorizationCode()` do not check the endpoints they are given: a caller that takes them from a server's metadata must check them itself, or use `authorizeMcp()`.
 
 #### Sign-in in two halves
 

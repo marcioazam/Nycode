@@ -263,7 +263,9 @@ describe("StreamingJsonParser cost", () => {
 	it("reads deep nesting without recursion and in linear time", () => {
 		const depth = 200_000;
 		const text = `${"[".repeat(depth)}1${"]".repeat(depth)}`;
-		const started = performance.now();
+		// CPU time, not wall time: on a loaded machine (load ~100 on 24 threads) the same work took 3.7 to 6.5 s of wall
+		// time and 1.8 to 2.1 s of CPU time, so a wall-clock bound failed without any change in the parser.
+		const started = process.cpuUsage();
 		const parser = new StreamingJsonParser();
 		for (let index = 0; index < text.length; index += 7) {
 			parser.append(text.slice(index, index + 7));
@@ -272,7 +274,8 @@ describe("StreamingJsonParser cost", () => {
 		let value = parser.snapshot();
 		for (let level = 0; level < depth; level++) value = (value as JsonValue[])[0]!;
 		expect(value).toBe(1);
-		expect(performance.now() - started).toBeLessThan(5_000);
+		const used = process.cpuUsage(started);
+		expect((used.user + used.system) / 1_000).toBeLessThan(5_000);
 	});
 
 	it("reads one huge piece, such as a provider's complete arguments, in linear time", async () => {
