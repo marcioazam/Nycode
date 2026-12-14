@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_OUTPUT_CHARS, MAX_OUTPUT_ITEMS, MAX_TIMEOUT_MS } from "../../src/index.ts";
 import { describeEachBackend } from "./backends.ts";
 
-/** Each execution moves ~16 MiB of output through the host: a ceiling, not a delay; the sandbox deadline stays 10 s. */
+/** Three of its four executions move ~16 MiB of output through the host: a ceiling, not a delay (deadline stays 10 s). */
 const OUTPUT_CEILING = { timeout: 30_000 };
 
 describeEachBackend(({ createSandbox, newSandbox }) => {
