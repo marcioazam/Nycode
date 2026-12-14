@@ -179,7 +179,7 @@ Lista fechada. Cada linha é uma costura no upstream e entra em [08](08-sincroni
 | K7 | `packages/coding-agent/src/core/prompts/system-prompt.ts` | Inclusão das instruções embarcadas (a seção `docs` em uma linha ficou na extensão `docs-pointer`, D-36) | `claude-home/CLAUDE.md` | F8 |
 | K8 | `packages/coding-agent/src/core/tools/shell/bash.ts` | Tempo limite padrão e teto configuráveis; opção de seguir em segundo plano | `extensions/bash-timeout`, especificação 0008 | F7 |
 | K9 | `packages/coding-agent/src/core/compaction/` | Limite absoluto de contexto para compactar | `compact-at-400k.ts` | F7 |
-| K10 | `packages/tui/src/` | API pública: widget fixo no topo, clique no cabeçalho, observador de entrada do terminal, troca do rótulo de voltar ao fim (`replaceScrollToEndIndicator`) e `isFollowingEnd` no snapshot de rolagem | `sticky-prompt`, `ui/a11y`, `ui/terminal` | F7 |
+| K10 | `packages/tui/src/` | API pública: widget fixo no topo, clique no cabeçalho, observador de entrada do terminal, troca do rótulo de voltar ao fim (`replaceScrollToEndIndicator`), `isFollowingEnd` no snapshot de rolagem e clique em link OSC 8 de um esquema próprio tratado em processo (`handleLinkScheme`) | `sticky-prompt`, `ui/a11y`, `ui/terminal`, `code-blocks` | F7 |
 | K11 | `packages/coding-agent/src/core/permissions/` (novo) + gancho em `tool_call` | Motor nativo de permissão | `claude-home/hooks/guard.py` | F8 |
 | K12 | `packages/coding-agent/src/main.ts` (chamada) + `src/migrations/from-pi.ts` (novo) | `nycode migrate from-pi` | `install.sh --link/--restore` | F4 |
 | K13 | `packages/coding-agent/package.json` (`files`) | Inclui `resources/` | `publish.list` | F8 |
@@ -194,7 +194,9 @@ Lista fechada. Cada linha é uma costura no upstream e entra em [08](08-sincroni
 | K22 | `packages/coding-agent/src/modes/interactive/interactive-mode.ts` `packages/coding-agent/src/core/keybindings/keybindings.ts` | Enviar agora (`Ctrl+Enter`, `Ctrl+X Ctrl+S`) e as teclas da fila (módulo `modes/interactive/send-now`): duas chamadas em `interactive-mode.ts`, uma linha na ajuda e cinco atalhos em `DEFAULT_APP_KEYBINDINGS` | patch `send-now` (D-58) | F12 |
 | K23 | `packages/coding-agent/src/modes/interactive/interactive-mode.ts` `packages/coding-agent/src/core/session/session-manager.ts` | Transição de cwd na mesma sessão (`/cd`; módulo `core/cwd-switch`): `handleResumeSession` desvia quando existe `options.piSessionCwd` e o `SessionManager` ganha os buscadores pelo cwd do cabeçalho | patch `session-cwd` (D-58) | F12 |
 | K24 | `packages/coding-agent/src/cli.ts` | Supervisor nativo do `/restart` (módulo `core/lifecycle`): o ponto de entrada do CLI chama `launch` em vez de importar `main` e `setupCli` | supervisor nativo do `/restart` (D-58) | F12 |
-| K25 | `packages/env/daemon/src/{exec,process,pty,output}.rs`, `sys/{mod,unix,windows}.rs`, `Cargo.toml` | Os leitores do daemon esgotam o pipe depois da saída do programa antes de encerrar, em vez de parar após 100 ms de silêncio | saída que ficou no pipe se perdia (P-21) | F12 |
+| K26 | `packages/tui/native/linux/build.sh` | Endurecimento do addon nativo do Linux: `-fstack-protector-strong`, `-z relro`, `-z now`, `-z noexecstack` em `common_flags`, e a arquitetura-alvo lida de `$CC -dumpmachine` | achado L1-06/L6-02 dos soteiros do tui (ADR-0054) | — |
+
+A K25 (daemon Rust de `packages/env`) saiu com o pacote em 2026-12-08 (ADR-0042); o número não é reaproveitado e a próxima costura é a K26.
 
 <a id="5-configuracao-e-variaveis-de-ambiente"></a>
 

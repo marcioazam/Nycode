@@ -3,6 +3,7 @@ import type { EventEmitter } from "node:events";
 import { describe, it } from "node:test";
 import {
 	getPrimaryScrollSnapshot,
+	handleLinkScheme,
 	isSelectionPressActive,
 	observeTerminalInput,
 	replaceScrollToEndIndicator,
@@ -13,6 +14,7 @@ import { TuiMainScreen } from "../../src/tui/tui-main-screen.ts";
 import { VirtualTerminal } from "../virtual-terminal.ts";
 
 const content = Array.from({ length: 30 }, (_, i) => `line ${i}`).join("\n");
+const osc8 = (text: string, url: string): string => `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\`;
 
 describe("public hooks (seam K10)", () => {
 	it("reads the primary scroll area of the last frame and scrolls it", async () => {
@@ -139,5 +141,122 @@ describe("public hooks (seam K10)", () => {
 		});
 		restore();
 		assert.strictEqual(called, false);
+	});
+
+	it("sends clicks on a registered link scheme to its handler, other links to the host opener", async () => {
+		const terminal = new VirtualTerminal(20, 5);
+		const opened: string[] = [];
+		const handled: string[] = [];
+		const tui = new TuiAltScreen(terminal, false, undefined, { openUrl: (url) => opened.push(url) });
+		try {
+			assert.strictEqual(
+				handleLinkScheme(tui, "app-copy:", () => handled.push("stale")),
+				true,
+			);
+			handleLinkScheme(tui, "app-copy:", (url) => handled.push(url)); // a reloaded extension replaces its handler
+			// The scheme matches exactly: `app-copyx:` is neither the registered scheme nor a safe target, so nothing opens.
+			const links = [osc8("copy", "app-copy:42"), osc8("site", "https://example.com"), osc8("near", "app-copyx:1")];
+			tui.addChild(new Text(links.join("\n"), 0, 0));
+			tui.start();
+			await terminal.waitForRender();
+			for (const row of [1, 2, 3]) {
+				terminal.sendInput(`\x1b[<0;2;${row}M`);
+				terminal.sendInput(`\x1b[<0;2;${row}m`);
+			}
+			await terminal.waitForRender();
+			assert.deepStrictEqual(handled, ["app-copy:42"]);
+			assert.deepStrictEqual(opened, ["https://example.com"]);
+		} finally {
+			tui.stop();
+		}
+	});
+
+	it("flashes the error when a link scheme handler throws, also without a host URL opener", async () => {
+		const terminal = new VirtualTerminal(40, 3);
+		const tui = new TuiAltScreen(terminal);
+		try {
+			handleLinkScheme(tui, "app-copy:", () => {
+				throw new Error("no clipboard");
+			});
+			tui.addChild(new Text(osc8("copy", "app-copy:1"), 0, 0));
+			tui.start();
+			await terminal.waitForRender();
+			terminal.sendInput("\x1b[<0;2;1M");
+			terminal.sendInput("\x1b[<0;2;1m");
+			await terminal.waitForRender();
+			assert.ok(terminal.getViewport().some((line) => line.includes("Open link failed: no clipboard")));
+		} finally {
+			tui.stop();
+		}
+	});
+
+	it("rejects a scheme that is malformed or that the default opener or the OS serves", () => {
+		const tui = new TuiAltScreen(new VirtualTerminal(20, 5));
+		for (const scheme of [
+			"",
+			"app-copy",
+			"1app:",
+			"app copy:",
+			":",
+			"app-copy::",
+			"https:",
+			"HTTP:",
+			"mailto:",
+			"File:",
+		]) {
+			assert.throws(() => handleLinkScheme(tui, scheme, () => {}), Error, `scheme ${JSON.stringify(scheme)}`);
+		}
+		assert.doesNotThrow(() => handleLinkScheme(tui, "App+copy.v-2:", () => {}));
+	});
+
+	it("never calls a handler for a URL without a scheme, and never opens it", async () => {
+		const terminal = new VirtualTerminal(30, 5);
+		const opened: string[] = [];
+		const handled: string[] = [];
+		const tui = new TuiAltScreen(terminal, false, undefined, { openUrl: (url) => opened.push(url) });
+		try {
+			handleLinkScheme(tui, "app-copy:", (url) => handled.push(url));
+			tui.addChild(new Text([osc8("bare", "example.com/x"), osc8("path", "/etc/passwd")].join("\n"), 0, 0));
+			tui.start();
+			await terminal.waitForRender();
+			for (const row of [1, 2]) {
+				terminal.sendInput(`\x1b[<0;2;${row}M`);
+				terminal.sendInput(`\x1b[<0;2;${row}m`);
+			}
+			await terminal.waitForRender();
+			assert.deepStrictEqual(handled, []);
+			assert.deepStrictEqual(opened, []);
+		} finally {
+			tui.stop();
+		}
+	});
+
+	it("gives a registered scheme its URL even when the default path would refuse it, and never to the opener", async () => {
+		const terminal = new VirtualTerminal(60, 5);
+		const opened: string[] = [];
+		const handled: string[] = [];
+		const tui = new TuiAltScreen(terminal, false, undefined, { openUrl: (url) => opened.push(url) });
+		try {
+			handleLinkScheme(tui, "app-copy:", (url) => handled.push(url));
+			const unsafe = `app-copy:${"x".repeat(9000)}`; // over the hyperlink length bound, so not a safe target
+			tui.addChild(new Text(osc8("long", unsafe), 0, 0));
+			tui.start();
+			await terminal.waitForRender();
+			terminal.sendInput("\x1b[<0;2;1M");
+			terminal.sendInput("\x1b[<0;2;1m");
+			await terminal.waitForRender();
+			assert.deepStrictEqual(handled, [unsafe]);
+			assert.deepStrictEqual(opened, []);
+		} finally {
+			tui.stop();
+		}
+	});
+
+	it("registers no link scheme outside fullscreen mode, where the terminal opens links itself", () => {
+		const tui = new TuiMainScreen(new VirtualTerminal(20, 5));
+		assert.strictEqual(
+			handleLinkScheme(tui, "app-copy:", () => {}),
+			false,
+		);
 	});
 });

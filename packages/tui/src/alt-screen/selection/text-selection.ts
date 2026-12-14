@@ -7,7 +7,7 @@ import {
 	stripTerminalSequences,
 	visibleWidth,
 } from "../../ansi-text/ansi-text.ts";
-import { isImageLine, isSafeHyperlinkTarget } from "../../image/terminal-image.ts";
+import { isImageLine } from "../../image/terminal-image.ts";
 import { getScrollViewBox, getScrollViewsAt, type LayoutFrame } from "../../layout/layout.ts";
 import type { ScrollView } from "../../layout/scroll-view.ts";
 import type { Terminal } from "../../terminal/terminal.ts";
@@ -19,8 +19,6 @@ export const DOUBLE_CLICK_INTERVAL_MS = 500;
 // https://github.com/gnachman/iTerm2/blob/7f4ff739721f95d0b93003d8701c4523a7edf261/sources/Settings/iTermPreferences.m#L743
 const TERMINAL_WORD_SELECTION_JOINERS = new Set(["/", "-", "+", "\\", "~", "_", "."]);
 const wordSegmenter = getWordSegmenter();
-// Only these schemes reach the host opener on a click; `file:` and custom handlers stay plain text.
-const OPENABLE_SCHEME = /^(?:https?|mailto):/i;
 
 interface SelectionPoint {
 	row: number;
@@ -61,8 +59,8 @@ export interface TextSelectionHost {
 	hasOverlay(): boolean;
 	requestRender(): void;
 	requestViewRender(): void;
-	/** Open a safe OSC 8 target clicked in the transcript; undefined when the host opens no links. */
-	readonly openLink: ((url: string) => void) | undefined;
+	/** Open an OSC 8 target clicked in the transcript; false when the host opens nothing for it (a plain click then). */
+	openLink(url: string): boolean;
 	/** Dispatch a click to components: undefined when none handled it, else whether to render. */
 	dispatchClick(event: SgrMouseEvent, clickCount: number): boolean | undefined;
 	/** A drag or click selection ended on a mouse release. */
@@ -410,12 +408,10 @@ export class TextSelection {
 			this.anchor.col === point.col;
 		const clickedUrl = isClick ? this.pressedUrl : undefined;
 		this.pressedUrl = undefined;
-		// Link targets come from transcript content (model output), so unsafe schemes are plain text here too.
-		// A click hands the URL to the OS opener, which may run a `file:` target (a .bat, a .desktop): only web and mail.
-		if (clickedUrl && this.host.openLink && isSafeHyperlinkTarget(clickedUrl) && OPENABLE_SCHEME.test(clickedUrl)) {
+		// nycode: K10 the host decides which link schemes open (registered handlers, then safe targets only)
+		if (clickedUrl && this.host.openLink(clickedUrl)) {
 			this.anchor = undefined;
 			this.focus = undefined;
-			this.host.openLink(clickedUrl);
 			this.host.requestRender();
 			return;
 		}

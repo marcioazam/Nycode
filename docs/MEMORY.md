@@ -444,6 +444,13 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   em `result.json` (`config.task.git_commit_id`) em todas essas versões, e o S2 o confere (ADR-0051). Evidência:
   `~/.local/share/uv/tools/harbor/uv-receipt.toml`; a classe base que `bench/harbor/nycode_agent.py` importa, em
   `harbor/agents/installed/` das duas versões no cache do uv.
+- 2026-12-11 tui: extensão embutida que alcança um campo privado do TUI por cast (`tui as never`, `as unknown as`)
+  não tem checagem de tipo, e uma refatoração da TUI a quebra sem erro nem teste vermelho. A divisão do
+  `tui-alt-screen.ts` em `alt-screen/` (#539) trocou o campo `openUrl` por uma constante do construtor; a
+  `code-blocks`, que embrulhava esse campo, passou a mostrar `/copy-code` em todo bloco no fullscreen e o clique deixou
+  de copiar. O que a extensão precisa da TUI vira gancho público K10 (`packages/tui/src/alt-screen/public-hooks.ts`)
+  com teste. Evidência: `git show 6df0983fc -- packages/tui/src/alt-screen/tui-alt-screen.ts`
+  (`const openUrl = options.openUrl`); `packages/coding-agent/test/extensions/code-blocks/click.test.ts`.
 - 2026-12-11 medição: o pico de RSS (`ru_maxrss`, `/usr/bin/time`) do binário Bun do Nycode varia ~28 MiB com a
   residência das páginas do próprio executável (tmpfs ou cache de página, mais o fault-around do kernel), sem mudança
   no build: o mesmo arquivo mediu 94 MiB e 122 MiB no `--version` com 10 minutos de diferença, e duas árvores com o
@@ -471,6 +478,16 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `bench/arms/oauth-token.sh` guarda a trava de refresh. Uma suspensão do host não dispara o timeout do agente antes
   da hora (o asyncio usa o relógio monotônico), mas soma a janela ao `wall_s` e pode vencer o token OAuth. Evidência:
   `~/.local/state/tmp-guard.log` e o journal de 2026-12-11 (04:22-08:56); testes `test_*_gives_harbor_a_disk_tmpdir`.
+- 2026-12-13 bench: uma rodada longa do TB (`sota run`, horas) não impede a suspensão do host, e um desligamento
+  pedido pela sessão gráfica mata a rodada. Na rodada 3 do goal 2026-12-11 o host suspendeu às 03:21 (`systemd-logind`),
+  acordou às 10:18:57 e desligou às 10:19:48 (`gnome-shell endSessionDialog` às 10:19:46): 7 trials morreram sem
+  linha, que o `--resume` refaz, e 1 gravou com custo `401 ... OAuth access token has expired`. Essa linha o
+  `--resume` não refaz (`runners.is_infra` só refaz erro sem custo), e o `stats.excluded_run` tira a tarefa do
+  pareamento. Lançar como unidade de usuário do systemd sob `systemd-inhibit --what=sleep:idle --mode=block`, que
+  bloqueia a suspensão pelo logind (um pedido forçado ainda passa). O inibidor não cobre o desligamento, e a unidade
+  também morre nele: a recuperação é o `--resume` mais a retirada das linhas pagas de infraestrutura. Evidência:
+  journal de 2026-12-13 (03:21:24, 10:18:57, 10:19:46 e 10:19:48) e "Incidente da rodada 3" em
+  `docs/bench/goal-2026-12-11.md`.
 - 2026-12-11 testes: limite de tempo de parede em teste unitário falha com a máquina carregada pelo bench. O `reads
   deep nesting without recursion and in linear time` (`packages/ai/test/utils/json/streaming-json/`
   `malformed-changes-and-cost.test.ts`) pedia menos de 5 s de `performance.now()` e reprovou o gate local com 6.483 ms
@@ -533,3 +550,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   (`atomic-config-write.test.ts`): antes a escrita sob lock alheio falhava de imediato; agora espera até 5 s e então
   falha com o mesmo erro sem tocar o arquivo; a leitura não mudou. `auth-storage.ts` e `trust-manager.ts` mantêm o
   mesmo giro de 10 x 20 ms.
+- 2026-12-13 ci: mudar um arquivo de shell do upstream que não é costura ativa reprova o `ci-static`: `shellcheck -x` e
+  `shfmt -i 2` rodam no arquivo inteiro alterado, e o upstream usa outro estilo (indentação de 4 espaços, `SC2054`).
+  Reformatar é proibido (08, seção 7, regra 2), então a edição vira costura em `scripts/fork/seams.txt`.
+  Evidência: `scripts/ci/run-static.sh` linhas 94-105 e 316-318, `scripts/ci/seams/seam-files.sh`, ADR-0054 (K26,
+  `packages/tui/native/linux/build.sh`).

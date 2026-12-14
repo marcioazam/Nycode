@@ -1067,3 +1067,24 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   primeiros PRs que alterarem fontes de `coding-agent`, e o `timeout-minutes` se ajusta pela regra da ADR-0049 se
   preciso. Verificação: `scripts/ci/ts-coverage/test_ts_diff_coverage.py` e `scripts/harness/repo/test_verify_all.py`.
   Rollback: reverter o PR.
+
+## ADR-0054: o endurecimento do addon nativo do Linux é a costura K26 (2026-12-13, aceita)
+
+- Contexto: o achado L1-06/L6-02 de `docs/audits/soteiros-tui-2026-12-09.md` pediu protetor de pilha, `relro`, ligação
+  imediata e pilha não executável nos prebuilds do clipboard X11 do Linux. O `build.sh` que os gera é arquivo do
+  upstream (`upstream/main:packages/tui/native/linux/build.sh` existe), e a seção 7 de
+  `docs/migration/nycode-core/08-sincronizacao-upstream.md` manda editar arquivo do upstream só numa costura (regra 1) e
+  nunca reformatá-lo (regra 2). O lint de shell dos arquivos alterados (`shellcheck -x` e `shfmt -i 2` em
+  `scripts/ci/run-static.sh`) reprova o estilo do upstream: `SC2054` no array `common_flags` e a indentação de 4
+  espaços do arquivo inteiro.
+- Opções: (a) reformatar o arquivo para o lint: quebra a regra 2 e dá conflito em toda linha na próxima sincronização;
+  (b) um script de build do Nycode ao lado do do upstream: dois scripts para os mesmos binários, e o
+  `build:native:linux` do pacote continuaria gerando o binário sem endurecimento; (c) registrar o `build.sh` como
+  costura, com marcadores e o teste que reprova se o endurecimento se perder.
+- Decisão: (c), como K26 (a K25 saiu com a ADR-0042 e o número não é reaproveitado). São 25 costuras;
+  `scripts/ci/seams/check-seams.sh` e o teste dele contam 25. O `build.sh` mantém o estilo do upstream e fica fora do
+  lint de shell, como todo arquivo de costura (`scripts/ci/seams/seam-files.sh`). O teste da costura é
+  `packages/tui/test/native-clipboard-linux.test.ts` (`readelf` nos dois prebuilds).
+- Consequências: numa sincronização que mude o `build.sh`, reaplicar as linhas marcadas `# nycode: K26` e refazer os
+  dois prebuilds pela receita do README do addon. O `check-seams.sh` acusa um marcador perdido e o teste de `readelf`
+  acusa um prebuild sem endurecimento. Custo por execução: nenhum (não há job novo; a checagem de costuras já roda).
