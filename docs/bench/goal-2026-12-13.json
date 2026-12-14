@@ -230,9 +230,9 @@
       "cause": "FileSettingsStorage.withLock holds the lock across writeFileAtomicSync (fdatasync); acquireLockSyncWithRetry gives up after 10 x 20 ms (~200 ms busy spin), so the last of several queued writers fails with ELOCKED when syncs take tens of ms",
       "fix": "reads keep the 200 ms wait and the lock-free fallback; a write waits up to 5 s (Atomics.wait, no spin), like extensions/antigravity-acp/acp/setup/store-lock.ts",
       "branch": "fix/settings-lock-write-ceiling",
-      "class": "functional (packages/coding-agent/src): a real bench-pr round after the bench-pr base is re-recorded",
+      "class": "functional (packages/coding-agent/src): a real bench-pr round; first planned after a base re-record, changed 2026-12-14 00:32 to a round against the current base 0ea0ea895 (see decisions)",
       "out_of_scope": "core/auth/auth-storage.ts and core/trust/trust-manager.ts keep the same 10 x 20 ms spin",
-      "commit": "1a0f28852 (local, not pushed: functional, waits for the bench-pr base re-record)",
+      "commit": "1a0f28852 + merge of origin/main 6f66a75b1 = 639acb87d; shipped as a new PR 2026-12-14 (git-delivery, --no-merge)",
       "tdd": {
         "red_new_test": "'settings.json: a write waits for another process's lock, then merges' failed with 'Lock file is already being held'",
         "red_l3_02": "lower bound failed: expected 180 to be greater than or equal to 5000",
@@ -283,7 +283,7 @@
   "hypotheses": [],
   "rounds": {
     "goal11-r3": {
-      "status": "running",
+      "status": "paused for the Phase 1 bench-pr rounds",
       "unit": "goal11-r3-a3",
       "rows_at_2026-12-13T20:39": 274,
       "planned": 972,
@@ -296,13 +296,24 @@
       "attempt2": {
         "resumed": "2026-12-13T23:40:59-03:00",
         "rate_limit_rows_backed_up": "resume-backups/20261214T024059Z (13 ApiRateLimitError rows)",
-        "rows_at_2026-12-14T00:17": 396
+        "rows_at_2026-12-14T00:17": 396,
+        "ended": "2026-12-14T00:21:44-03:00",
+        "results_per_arm": "63/162 (66-67 rows incl. ApiRateLimitError rows)",
+        "audit": "SCORE_INTEGRITY: PASS (partial)",
+        "reset": "2026-12-14T04:39:59-03:00 (429 asked for a 16108 s retry delay)"
+      },
+      "supervisor_stopped": {
+        "at": "2026-12-14T00:32:30-03:00",
+        "why": "Phase 1 bench-pr rounds go first (decision 2026-12-14 00:32); the supervisor was waiting for the reset, no run in flight",
+        "relaunch": "launch-unit.sh goal11-r3-a4 ARMS=nycode,nycode-h20,nycode-h17,nycode-h17-placebo,nycode-h22,nycode-h11-h16-h23 OUT=~/.local/state/bench/goal11-tb21-r3-20261212 BUDGET=1000 -- bash goal11-tools/goal11-r3-supervisor.sh"
       }
     }
   },
   "spend_usd": {
-    "this_goal": 0.0,
-    "notes": []
+    "this_goal": 16.1858,
+    "notes": [
+      "round 3 supervisor counters: attempt 1 US$9.06 (started before this goal's start at 20:38, ended 21:21) and attempt 2 US$7.13; this_goal sums both"
+    ]
   },
   "prs": [
     {
@@ -369,9 +380,34 @@
   ],
   "decisions": [
     "gates of PRs that need no bench queue (#593, docs) run during round 3 at nice 19, idle IO, MemoryHigh=6G",
-    "functional PRs (#592, #598) merge after round 3, one at a time, each with a real bench-pr round on the head integrated with main",
+    "functional PRs (#592, #598) merge after round 3, one at a time, each with a real bench-pr round on the head integrated with main (superseded 2026-12-14 00:32, below)",
     "the H18 probe's staged files are committed to a branch and archived with a tag before removal",
     "archive tags and worktree/branch removal run in the main session: git-delivery blocked (git-deliver has no tag or arbitrary-branch-delete step; its agent file forbids agents creating tags); code commits, pushes, PRs and merges stay with git-delivery",
-    "a load-flaky codemode test (limits-and-lifetime 'fails a script whose output passes the limits', vitest default 5 s) failed the docs-r3rec gate: fixed in its own PR (30 s ceiling like the sibling ALLOCATION_TIMEOUT) and merged before re-gating docs-r3rec and #593; the gate is never re-run until it passes"
-  ]
+    "a load-flaky codemode test (limits-and-lifetime 'fails a script whose output passes the limits', vitest default 5 s) failed the docs-r3rec gate: fixed in its own PR (30 s ceiling like the sibling ALLOCATION_TIMEOUT) and merged before re-gating docs-r3rec and #593; the gate is never re-run until it passes",
+    "2026-12-14 00:32: Phase 1 bench-pr rounds (settings fix, #592, #598, in this order) go before the rest of round 3: same total account time either way, and Phase 1 is safe from a weekly cap; each PR integrates, gates, pushes, runs its round, waits for CI and merges before the next integrates main",
+    "2026-12-14 00:32: no bench-pr base re-record for the Phase 1 rounds: since base 0ea0ea895 only #595 merged functional, with its own bench-pr PASS (bench/run.py affects per merge, 10 merges); the RUNBOOK re-records only on NOT_COMPARABLE and the goal asks the re-record before the round 3 winner's bench-pr"
+  ],
+  "capacity": {
+    "at": "2026-12-14T00:30-03:00",
+    "account": "~/.claude oauthAccount.organizationType claude_pro (subscriptionCreatedAt 2026-12-08), not Max",
+    "tb_runs_per_5h_window_round3": [
+      127,
+      120,
+      86,
+      64
+    ],
+    "attempt2_window_used_in_min": 40,
+    "supervisor_spend_counter_per_attempt_usd": {
+      "attempt1": 9.0584,
+      "attempt2": 7.1274
+    },
+    "bench_pr_round_cost_usd": {
+      "598@55ef0dbeb": 4.36,
+      "592@0e87b5e98": 4.57,
+      "595@da42d8016": 5.16
+    },
+    "other_users_of_the_account": "none: no Nycode session used provider 'anthropic' in those windows (goal11-tools/account-usage-window.py); ~/.claude/projects shows only the 20-min haiku token keepalives",
+    "remaining_bench_work": "round 3 594 runs, bench-pr base ~US$12, 4 bench-pr rounds ~US$20, final rounds ~US$30: ~15-17 windows (~80 h) on this plan; weekly cap risk unknown",
+    "blocked": "bench throughput is set by the account plan (out of reach); work continues inside the windows; a Max plan would cut the time; the API-key mode of bench-pr.sh does not fit the criterion rounds, which fix the references' OAuth"
+  }
 }
