@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import {
 	closeSync,
 	lstatSync,
@@ -12,8 +13,10 @@ import {
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import lockfile from "proper-lockfile";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FileAuthStorageBackend } from "../../../../src/core/auth/auth-storage.ts";
@@ -107,8 +110,36 @@ describe("config stores write atomically", () => {
 		expect(readFileSync(target, "utf-8")).toBe('{"theme":"light"}');
 	});
 
+	it("settings.json: a write waits for another process's lock, then merges", async () => {
+		const agentDir = join(dir, "agent");
+		mkdirSync(agentDir);
+		const path = join(agentDir, "settings.json");
+		writeFileSync(path, '{"theme":"dark"}');
+		const lockUrl = pathToFileURL(createRequire(import.meta.url).resolve("proper-lockfile")).href;
+		const code = `import lockfile from ${JSON.stringify(lockUrl)};
+const release = lockfile.lockSync(${JSON.stringify(path)}, { realpath: false });
+setTimeout(() => { release(); process.exit(0); }, 800);`;
+		const child = spawn(process.execPath, ["--input-type=module", "-e", code], { stdio: "ignore" });
+		const exited = new Promise<number | null>((resolve) => child.once("exit", resolve));
+		try {
+			const ceiling = Date.now() + 10_000;
+			while (!lockfile.checkSync(path, { realpath: false })) {
+				if (Date.now() > ceiling) throw new Error("child never took the lock");
+				await new Promise((resolve) => setTimeout(resolve, 10));
+			}
+			const storage = new FileSettingsStorage(dir, agentDir);
+			expect(() =>
+				storage.withLock("global", (current) => JSON.stringify({ ...JSON.parse(current ?? "{}"), added: 1 })),
+			).not.toThrow();
+			expect(JSON.parse(readFileSync(path, "utf-8"))).toEqual({ theme: "dark", added: 1 });
+		} finally {
+			child.kill();
+			await exited;
+		}
+	}, 20_000);
+
 	// L3-02: under another process's lock a read-only call reads the file (writers replace it by rename, so a lock-free
-	// read sees a whole file), and a write still fails without touching it.
+	// read sees a whole file), and a write waits up to the ceiling (5 s), then fails without touching the file.
 	it("settings.json: a read under another process's lock reads the file; a write still needs the lock", () => {
 		const agentDir = join(dir, "agent");
 		mkdirSync(agentDir);
@@ -125,10 +156,12 @@ describe("config stores write atomically", () => {
 				}),
 			).not.toThrow();
 			expect(seen).toBe('{"theme":"dark"}');
+			const started = Date.now();
 			expect(() => storage.withLock("global", () => '{"theme":"light"}')).toThrow(/already being held/);
+			expect(Date.now() - started).toBeGreaterThanOrEqual(5_000);
 			expect(readFileSync(path, "utf-8")).toBe('{"theme":"dark"}');
 		} finally {
 			release();
 		}
-	});
+	}, 20_000);
 });
