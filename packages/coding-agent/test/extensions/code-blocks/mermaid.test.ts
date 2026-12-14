@@ -111,4 +111,31 @@ describe("mermaid blocks in markdown", () => {
 			"-->",
 		);
 	});
+
+	it("J5-7: markdown.mermaid off keeps the source of a closed flowchart; final and the default draw it", () => {
+		const source = "graph TD\nA[Start] --> B[End]";
+		const fence = `\`\`\`mermaid\n${source}\n\`\`\``;
+		const start = (settings: Record<string, unknown>) => {
+			let onStart: ((event: unknown, ctx: unknown) => void) | undefined;
+			codeBlocks({
+				on: (_name: string, handler: typeof onStart) => {
+					onStart = handler;
+				},
+				getSettings: () => settings,
+			} as never);
+			onStart?.({}, { hasUI: true, ui: { notify: () => {}, setWidget: () => {} } });
+		};
+		try {
+			start({ markdown: { mermaid: "off" } });
+			expect(render(fence)).toContain("-->");
+			expect(render(fence)).not.toContain("│ Start │");
+			start({ markdown: { mermaid: "final" } });
+			expect(render(fence)).toContain("│ Start │");
+			start({ markdown: { mermaid: "off" } });
+			start({});
+			expect(render(fence)).toContain("│ Start │");
+		} finally {
+			start({});
+		}
+	});
 });

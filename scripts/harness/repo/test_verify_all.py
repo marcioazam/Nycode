@@ -252,14 +252,20 @@ class VerifyAll(unittest.TestCase):
         self.assertIn("failed check", result.stderr)
         self.assertNotIn("local.sh", "\n".join(self.logged()))
 
-    def test_full_adds_mutation_build_and_tests(self) -> None:
+    def test_full_adds_mutation_build_tests_and_e2e(self) -> None:
         result = self.run_mode("full")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             self.logged(),
-            [*CHECK_CALLS, "local.sh --mutation", "npm run build:offline", "test.sh"],
+            [
+                *CHECK_CALLS,
+                "local.sh --mutation",
+                "npm run build:offline",
+                "test.sh",
+                "npm run test:e2e",
+            ],
         )
-        self.assertIn("verify-all full: ok (4 passed, 2 skipped)", result.stdout)
+        self.assertIn("verify-all full: ok (5 passed, 2 skipped)", result.stdout)
         self.assertIn(
             "skipped ts-coverage (no first-party TypeScript source", result.stdout
         )
@@ -279,7 +285,11 @@ class VerifyAll(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 expected = [*CHECK_CALLS, *others, *run_and_gate]
                 self.assertEqual(
-                    self.logged(), [*expected, *(["test.sh"] if mode == "full" else [])]
+                    self.logged(),
+                    [
+                        *expected,
+                        *(["test.sh", "npm run test:e2e"] if mode == "full" else []),
+                    ],
                 )
                 self.assertIn("passed ts-coverage", result.stdout)
 

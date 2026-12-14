@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, test } from "vitest";
 import * as n from "../../../../src/extensions/subagent/nesting/index.ts";
+import { withEnv } from "../fleet-fixtures/fleet-records.ts";
 
 const src = fileURLToPath(new URL("../../../../src/extensions/subagent/", import.meta.url));
 const roots: string[] = [];
@@ -70,6 +71,18 @@ test("orçamento por lane: conta, recusa o excesso sem gastar, árvores separada
 	assert.match(err ?? "", /5 of 5/);
 	assert.equal(readdirSync(join(root, "nycode-subagent-tree-t1")).length, 5);
 	assert.equal(n.claimSpawns(1, { ...env, NYCODE_SUBAGENT_TREE: "t2" }, root), undefined);
+});
+
+// BUG-Q: each process of a lane has its own scratch TMPDIR; the lane's budget lives under the scratch base they share.
+test("orçamento por lane: filho e neto com TMPDIR de scratch diferentes dividem o orçamento", () => {
+	const base = tmpRoot("nesting-scratch-");
+	const lane = { NYCODE_SUBAGENT_TREE: "s1", NYCODE_SUBAGENT_BUDGET: "1", NYCODE_SCRATCH_BASE: base };
+	withEnv({ ...lane, NYCODE_SUBAGENT_DEPTH: "1", TMPDIR: join(base, "nycode-scratch", "1-a") }, () =>
+		assert.equal(n.claimSpawns(1), undefined),
+	);
+	withEnv({ ...lane, NYCODE_SUBAGENT_DEPTH: "2", TMPDIR: join(base, "nycode-scratch", "2-b") }, () =>
+		assert.match(n.claimSpawns(1) ?? "", /1 of 1 runs/),
+	);
 });
 
 test("fiação: run, background, modes e index usam o módulo de nesting", () => {

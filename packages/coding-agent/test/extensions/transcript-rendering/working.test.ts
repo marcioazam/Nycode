@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test, vi } from "vitest";
@@ -120,6 +120,7 @@ function setup(hasUI = true) {
 		on: (n: string, h: Handler) => {
 			handlers[n] = h;
 		},
+		getSettings: () => ({}),
 	} as unknown as ExtensionAPI);
 	return { handlers, calls, ctx };
 }
@@ -325,6 +326,7 @@ test("P01 desligado: texto fixo, sem relógio; /dicas desliga e grava", async ()
 	// partial fake: só `on` e `registerCommand` são usados pela extensão
 	working({
 		on: () => {},
+		getSettings: () => ({}),
 		registerCommand: (_n: string, c: Cmd) => {
 			cmd = c;
 		},
@@ -349,4 +351,31 @@ test("S02R2-9: toolTarget e phaseText removem sequências de controle e C0/C1 an
 	assert.ok(!/[\x00-\x1f\x7f-\x9f]/.test(phase), `phaseText vazou controle: ${JSON.stringify(phase)}`);
 	assert.ok(!phase.includes("pwn"));
 	assert.equal(phase, "bash · cmd · 1s · esc interrompe");
+});
+
+test("J5-1: /dicas grava no arquivo de terminal.uiState; NYCODE_UI_STATE vence", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "working-uistate-"));
+	const configured = join(dir, "configured.json");
+	const fromEnv = process.env.NYCODE_UI_STATE;
+	delete process.env.NYCODE_UI_STATE;
+	try {
+		type Cmd = { handler: (args: string, ctx: { ui: { notify: (m: string) => void } }) => unknown };
+		let cmd: Cmd = { handler: () => {} };
+		working({
+			on: () => {},
+			getSettings: () => ({ terminal: { uiState: configured } }),
+			registerCommand: (_n: string, c: Cmd) => {
+				cmd = c;
+			},
+		} as unknown as ExtensionAPI);
+		await cmd.handler("", { ui: { notify: () => {} } });
+		assert.deepEqual(JSON.parse(readFileSync(configured, "utf8")), { dicas: false });
+		process.env.NYCODE_UI_STATE = join(dir, "env.json");
+		await cmd.handler("", { ui: { notify: () => {} } });
+		assert.deepEqual(JSON.parse(readFileSync(join(dir, "env.json"), "utf8")), { dicas: true });
+	} finally {
+		if (fromEnv === undefined) delete process.env.NYCODE_UI_STATE;
+		else process.env.NYCODE_UI_STATE = fromEnv;
+		rmSync(dir, { recursive: true, force: true });
+	}
 });

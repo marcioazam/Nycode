@@ -96,7 +96,7 @@ The comparison is paired by task, with Nycode against each reference and a 90% i
 ### `main` baseline
 
 <!-- bench:base -->
-- **Current `main` baseline (2026-12-12, Nycode 2.1.0, `0ea0ea8`):** 433 of 444 runs pass; mean per-task pass rate 97.9% (90% interval 95.8% to 99.6%, task bootstrap) on 42 tasks, US$ 12.36 in total. It estimates accuracy on this fixed task set, not general accuracy. 6 tasks were re-measured by later pull requests. The `bench-pr` gate compares every pull request against it.
+- **Current `main` baseline (2026-12-12, Nycode 2.1.0, `0ea0ea8`):** 433 of 444 runs pass; mean per-task pass rate 97.9% (90% interval 95.8% to 99.6%, task bootstrap) on 42 tasks, US$ 12.37 in total. It estimates accuracy on this fixed task set, not general accuracy. 6 tasks were re-measured by later pull requests. The `bench-pr` gate compares every pull request against it.
 <!-- /bench:base -->
 
 The suite's only external part is S2. Its 4 Terminal-Bench 2.0 task files match the official `laude-institute/terminal-bench-2` commit `69671fba` byte for byte. Notes: [docs/bench/baseline-main-2026-12-02.md](docs/bench/baseline-main-2026-12-02.md).
@@ -361,6 +361,7 @@ npm run build         # Refresh model data, then build all packages
 npm run build:offline # Rebuild using existing model data without network access
 npm run check         # Lint, format, and type check
 ./test.sh            # Run tests (skips LLM-dependent tests without API keys)
+npm run test:e2e     # Offline E2E suite over the built CLI (fake provider, tmux); build first
 ./nycode-test.sh         # Run nycode from sources (can be run from any directory)
 ```
 

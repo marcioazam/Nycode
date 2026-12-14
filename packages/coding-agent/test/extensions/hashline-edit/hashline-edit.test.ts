@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ENV_AGENT_DIR } from "../../../src/config.ts";
 import type { ExtensionAPI, ToolDefinition } from "../../../src/core/extensions/types.ts";
-import { applyLineEdit, lineTag } from "../../../src/extensions/hashline-edit/hashline.ts";
+import { applyLineEdit, lineTag, withoutReadNumbers } from "../../../src/extensions/hashline-edit/hashline.ts";
 import hashlineEdit from "../../../src/extensions/hashline-edit/index.ts";
 
 // heterogeneous fake bus: each event has its own event/ctx type, the registry stores them all
@@ -62,6 +62,30 @@ describe("hashline edit mode", () => {
 		expect(result.content[0].text).toBe(
 			`10#${lineTag("a")}|a\n11#${lineTag("b")}|b\n\n[39 more lines in file. Use offset=12 to continue.]`,
 		);
+	});
+
+	// read numbers its lines (" 9\t", read.ts formatNumberedLines): the tag hashes the file line, as edit_lines does.
+	it("tags the file line, not read's own line number, so edit_lines accepts the tag", () => {
+		const { handlers } = load({ NYCODE_EDIT_MODE: "hashline" });
+		const result = must(handlers.tool_result, "tool_result")(
+			{
+				toolName: "read",
+				isError: false,
+				details: { range: { absolutePath: "/f", startLine: 9, endLine: 10, totalLines: 10 } },
+				content: [{ type: "text", text: " 9\talpha\n10\tbeta" }],
+			},
+			{},
+		);
+		expect(result.content[0].text).toBe(`9#${lineTag("alpha")}|alpha\n10#${lineTag("beta")}|beta`);
+		const file = [...Array.from({ length: 8 }, (_, i) => `l${i + 1}`), "alpha", "beta"].join("\n");
+		const edit = { startLine: 10, startTag: lineTag("beta"), endLine: 10, endTag: lineTag("beta"), newText: "BETA" };
+		expect(applyLineEdit(file, edit).endsWith("alpha\nBETA")).toBe(true);
+	});
+
+	it("keeps a line that only looks numbered when another line is not", () => {
+		expect(withoutReadNumbers(["1\ta", "2\tb"], 1)).toEqual(["a", "b"]);
+		expect(withoutReadNumbers(["1\ta", "b"], 1)).toEqual(["1\ta", "b"]);
+		expect(withoutReadNumbers(["7\ta"], 1)).toEqual(["7\ta"]);
 	});
 
 	it("strips tags copied into edit text", () => {

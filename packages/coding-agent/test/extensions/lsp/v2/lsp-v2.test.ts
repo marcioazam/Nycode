@@ -173,6 +173,14 @@ describe("diagnostics with lspV2", () => {
 		expect(await call("lsp_diagnostics", { path: "quiet.txt" })).toContain("verdict=cold");
 	});
 
+	// BUG-R: an empty publish clears the stored list, and lsp_diagnostics read that as a server that never published.
+	it("says clean, not cold, for a file the server published with no diagnostics", async () => {
+		write("clean.txt", "fine\n");
+		expect(await call("lsp_diagnostics", { path: "clean.txt" })).toBe(
+			`LSP diagnostics:\n\n✅ no diagnostics recorded for ${path.join(workspace, "clean.txt")}`,
+		);
+	});
+
 	it("reports errors of open files that import the edited one", async () => {
 		write("dep.txt", 'BAD import "./base";\n');
 		await afterWrite("dep.txt");

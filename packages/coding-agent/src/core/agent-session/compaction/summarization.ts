@@ -16,6 +16,7 @@ import {
 } from "@nycode/ai/compat";
 import { activeGoalCondition } from "../../../extensions/_shared/goal/active-goal.ts";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "../../auth/auth-guidance.ts";
+import { algorithmicCompaction, algorithmicFallback } from "../../compaction/compaction.ts";
 import {
 	buildPostCompactionAttachment,
 	type CompactionDetails,
@@ -190,6 +191,8 @@ export class Summarization {
 		signal: AbortSignal,
 		reason: "manual" | "threshold" | "overflow",
 	): Promise<CompactionResult> {
+		// compaction.mode "algorithmic" calls no model (docs/settings.md): no routing, no cache-reuse or textual request.
+		if (preparation.settings.mode === "algorithmic") return algorithmicCompaction(preparation, customInstructions);
 		// Resolve the request only when Nycode summarizes itself: routing may call models or fail.
 		const request = await this.getSummarizationRequestAuth(model, signal);
 		const retry = this.#s.settingsManager.getRetrySettings();
@@ -213,8 +216,12 @@ export class Summarization {
 					callbacks,
 				);
 			} catch (error) {
-				// Fall back only where the textual request can do better (see CacheReuseSummaryError).
-				if (signal.aborted || !(error instanceof CacheReuseSummaryError)) throw error;
+				if (signal.aborted) throw error;
+				// The textual request does better only on a CacheReuseSummaryError. Any other error (a transient one that
+				// outlived the retries) would fail it too: the algorithmic fallback of compact() applies (ADR-0026).
+				if (!(error instanceof CacheReuseSummaryError)) {
+					return algorithmicFallback(preparation, customInstructions, error, signal);
+				}
 				// The fallback stays, but not silently: the reason and the tokens of the lost attempt are kept (F-09).
 				fallback = {
 					reason: error.message,

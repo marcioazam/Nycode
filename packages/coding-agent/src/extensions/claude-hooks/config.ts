@@ -112,6 +112,8 @@ export interface HookCommand {
 	declarationKey?: string;
 	/** Claude's `statusMessage`: text displayed in the UI working spinner while this hook executes. */
 	statusMessage?: string;
+	/** The declaring entry's matcher, stamped at load: `--include-hook-events` reports the matcher a hook ran under. */
+	matcher?: string;
 }
 export interface HookMatcher {
 	matcher?: string;
@@ -401,6 +403,10 @@ function mergeHooksJson(
 		if (plugin !== undefined) stampPluginPaths(usable, plugin);
 		if (stamp !== undefined)
 			for (const entry of usable) for (const hook of entry.hooks ?? []) Object.assign(hook, stamp);
+		for (const entry of usable) {
+			if (entry.matcher === undefined) continue;
+			for (const hook of entry.hooks ?? []) if (isRecord(hook)) hook.matcher = entry.matcher;
+		}
 		const existing = Object.hasOwn(config, event) ? (config[event] ?? []) : [];
 		config[event] = [...existing, ...usable];
 		// Each parse produces fresh entry objects, so object identity keys the /hooks

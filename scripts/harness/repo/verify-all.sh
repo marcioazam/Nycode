@@ -7,7 +7,8 @@
 #          remote gates through scripts/ci/local.sh and the TypeScript diff coverage (a build, then only the suites of
 #          the packages whose sources the change touches). Run by .husky/pre-push.
 #   full   pr with the mutation gate, then `npm run build:offline` (the dist/ the tests import, without regenerating
-#          the tracked model catalog), the same coverage gate and ./test.sh.
+#          the tracked model catalog), the same coverage gate, ./test.sh and the offline E2E suite over the built CLI
+#          (`npm run test:e2e`).
 # Read-only: never formats, restages, commits or publishes. A step without input prints `skipped`, never `passed`;
 # the first failed step ends the run (cheapest steps first).
 # Exit: 0 every executed step passed, 1 a step failed, 2 usage error.
@@ -160,6 +161,7 @@ full)
   step build npm run build:offline
   ts_coverage_step
   step test bash test.sh
+  step e2e npm run test:e2e
   ;;
 esac
 echo "verify-all $mode: ok ($passed passed, $skipped skipped)"

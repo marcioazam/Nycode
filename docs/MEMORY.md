@@ -444,6 +444,7 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   em `result.json` (`config.task.git_commit_id`) em todas essas versões, e o S2 o confere (ADR-0051). Evidência:
   `~/.local/share/uv/tools/harbor/uv-receipt.toml`; a classe base que `bench/harbor/nycode_agent.py` importa, em
   `harbor/agents/installed/` das duas versões no cache do uv.
+- 2026-12-11 extensões: resume, fork, `/new` e reload criam um runtime novo com instâncias novas das extensões; o estado em closure (índices, contadores) começa vazio enquanto as entradas da sessão continuam. Um nome gerado por contador em memória (os handles `ctx-N` do `experimental.contextIndex`) precisa continuar acima dos que já estão nas entradas, senão o recibo antigo e a saída nova dividem o mesmo nome. Evidência: `core/agent-session/agent-session-runtime.ts:209-235` (`teardownCurrent` + `createReplacement`) e `core/agent-session/extensions/extension-host.ts:382-424`; `packages/coding-agent/test/core/context-index/context-index.test.ts` ("continues numbering above the receipts").
 - 2026-12-11 tui: extensão embutida que alcança um campo privado do TUI por cast (`tui as never`, `as unknown as`)
   não tem checagem de tipo, e uma refatoração da TUI a quebra sem erro nem teste vermelho. A divisão do
   `tui-alt-screen.ts` em `alt-screen/` (#539) trocou o campo `openUrl` por uma constante do construtor; a
@@ -451,6 +452,70 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   de copiar. O que a extensão precisa da TUI vira gancho público K10 (`packages/tui/src/alt-screen/public-hooks.ts`)
   com teste. Evidência: `git show 6df0983fc -- packages/tui/src/alt-screen/tui-alt-screen.ts`
   (`const openUrl = options.openUrl`); `packages/coding-agent/test/extensions/code-blocks/click.test.ts`.
+- 2026-12-11 testes E2E: o TUI que perde o terminal (tmux `kill-server`, janela fechada) grava `terminal_lost` em
+  `<agentDir>/crashes.json` e ainda fecha `diag/traces.jsonl` e transcrições ao sair. Um harness que mata o tmux e apaga
+  o HOME logo em seguida vê o diretório recriado depois do `rm`: 145 sandboxes `/tmp/nye2e-*` vazaram numa madrugada de
+  testes. O `cleanup()` do sandbox E2E mata por SIGKILL todo processo com o HOME do sandbox (varre `/proc/*/environ`) e
+  espera antes do `rm`. Evidência: `src/core/bug-report/crash-log.ts` (`terminal_lost`) e
+  `packages/coding-agent/test/e2e/support/sandbox.e2e.test.ts` (vermelho sem a varredura). O vitest encerra os workers
+  com sinal, então um `process.on("exit")` dentro de um worker de teste não roda no fim da rodada. Estado de uma rodada
+  inteira (o compile cache das CLIs da suíte E2E) vai num `globalSetup` (`test/e2e/global-setup.ts`), que roda no
+  processo principal antes e depois dos workers; o diretório por worker que o testou vazava uma pasta por worker.
+  Evidência: a Decisão do compile cache na spec 0013 e a contagem de raízes `/tmp/nye2e-*` depois de uma rodada (zero).
+  Com `remain-on-exit on`, quando o processo do painel sai o tmux escreve "Pane is dead" depois de uma quebra de linha
+  na última linha e rola a tela uma linha; um texto impresso logo antes da saída (o anúncio do `--tmux`) sobe para o
+  histórico. Leia com `capture-pane -J -S -`. E provar ausência (nenhum pedido ao provedor) pede um controle positivo,
+  não um prazo: o run assenta 50 a 90 ms depois do pedido, antes de qualquer timer. Evidência: spec 0013, "Testes
+  corrigidos" (G3-12: 4 falhas em 10 execuções isoladas antes, 0 depois; K4-1 `off` e o vermelho provocado I23).
+- 2026-12-11 gate local: o `pytest` do `ci-static` roda ~1300 testes Python num processo, sob `coverage` com `patch =
+  subprocess`, nesta máquina dividida com outras sessões (OOM de containers e swap quase cheia durante o gate). Teste do
+  bench com folga de tempo de parede curta reprova ali e passa isolado: a fixture `speed_arms` do `bench/contract` (0,1
+  s entre o efeito e o limiar) e o prazo de 3 s do agente no `make_case` falharam, cada um num gate, e o `timeout=0.5`
+  do `bench/routing` (`test_unknown_cost_and_timeout`) em outro. O `patch = subprocess` liga a cobertura em todo
+  subprocesso Python: o CLI falso de um teste leva umas 5 vezes mais para partir (mediana de 14 para 70 ms com load 20).
+  Folga é o efeito muito acima do ruído de partida de processo, e uma asserção sobre runs mostra o erro de cada run.
+  Para reproduzir sem carregar a máquina, limite a CPU só da árvore do teste (`systemd-run --user --scope -p
+  CPUQuota=10% -- coverage run -m pytest ...`, com o coveragerc do `run-static.sh`). Antes de chamar o gate de vermelho,
+  leia o journal (`journalctl --since ... | grep -i oom`). Evidência: spec 0013, "Andamento" (`728ad36cb`, `94c37c273`,
+  `7a68ccf5a`). Com os watches de inotify do usuário esgotados, os testes de `fs.watch` do `./test.sh` reprovavam o gate
+  em `ea9a4613a`; desde o `d815ffde8` usam observador falso (entrada do 2791 abaixo). Antes de chamar um gate de
+  vermelho por `fs.watch`, rode `node -e "require('fs').watch('/tmp')"`. Nesse estado o `tail -F` também cai ("OS file
+  watch limit reached"), e `tail ---disable-inotify -F` segue o arquivo. Uma janela de relógio entre processos (o lote
+  de 100 ms do `antigravity-acp`) só se reproduz com a CPU da árvore a 5% (`CPUQuota`), não a 10% ou 20%. Evidência:
+  spec 0013, "Andamento" (quinto gate, `5281f4079`).
+- 2026-12-11 API de extensões: `nycode.getSettings()` lança erro durante o carregamento das extensões (o runtime só
+  ganha as ações no `bindCore`). Uma fábrica que lê settings ali e cai num `try` lê o padrão: a `cross-session` nunca
+  registrava `list_agents` e `send_message` com `crossSession.enabled: true`, embora servisse o socket. Registro que
+  depende de settings vai no `session_start`, como `apply-patch` e `context-index`. Evidência:
+  `test/e2e/process/session/cross-session.e2e.test.ts` (vermelhos antes do fix) e
+  `test/extensions/cross-session/security-and-uds.test.ts`. O `message_end` chega às extensões antes de a sessão gravar
+  a mensagem (`events/event-dispatch.ts`: extensões, ouvintes e só então `appendMessage`). Quem lê `getBranch()` ali não
+  vê a mensagem nova: o sticky-prompt perdia o prompt mais recente. Use a mensagem do evento. Evidência:
+  `test/extensions/sticky-prompt/index.test.ts` (BUG-K) e `test/e2e/tui-ui/transcript-view.e2e.test.ts` (H14). Depois de
+  um `ctx.abort()` o run não drena a fila: `handlePostAgentRun` (`src/core/agent-session/run/run-lifecycle.ts`) devolve
+  false com `agentRunAbortRequested`. Um `sendMessage(..., { triggerTurn: true })` feito no `agent_end` cai como steer
+  (a sessão ainda está em run) e espera o próximo prompt. Quem aborta e quer um turno novo envia no `agent_settled`, que
+  adia o envio para depois do settle (`deferredSettledActions`) e abre um run novo. Era o caso do stream-edit guard
+  (`src/extensions/tool-guards/`). Evidência: `test/e2e/integrations/guards.e2e.test.ts` (dois testes, vermelhos antes
+  do fix) e `test/extensions/tool-guards/tool-guards.test.ts`. `nycode.sendUserMessage` expande `/skill:` e templates e
+  despacha comandos só com `expandPromptTemplates: true` (padrão `false` desde a v2.0.3); sem a opção o texto vai cru ao
+  modelo. Os aliases `/ponytail-*` (`extensions/ponytail/index.ts` `sendAlias`) nasceram sem ela e nunca expandiram a
+  skill; o teste de unidade fixava o texto cru e foi corrigido para o contrato do `docs/extensions.md` (o irmão
+  `claude-compat/commands/skills/prompts.ts` já passava a opção). Evidência: `test/extensions/ponytail/index.test.ts`
+  (BUG-AA) e `test/e2e/commands/extension.e2e.test.ts` (K1-9).
+- 2026-12-13 testes E2E: os fatos de comportamento que a suíte E2E confirmou (RPC, ACP, flags, hooks, TUI, temas,
+  overlays, settings, teclas, subagentes, sessões `--bg`, LSP, `run`) estão em `docs/specs/0013-suite-e2e.md`, seção
+  "Fatos de comportamento confirmados pela suíte", e nas seções "Bugs encontrados" e "Observações"; consulte-os antes de
+  mexer nessas áreas. Termos para `rg -i`: `hasUI`, `ui.custom`, `JSON.stringify`, `get_last_assistant_text`,
+  `set_steering_mode`, `summarizeForCompaction`, `algorithmicFallback`, `CodemodeSandbox`, `--no-skills`, `--bare`,
+  `NYCODE_BARE`, `isBareMode`, `--managed-only`, `unknownFlags`, `--include-hook-events`, `--use-theme`, `--no-themes`,
+  `TMPDIR`, `scratchBase`, `NYCODE_SUBAGENT_RESPAWN`, `DiagnosticsStore`, `NYCODE_BG_DAEMON`, `onStopRequested`,
+  `instructionDiff`, `uiStatePath`, `NYCODE_UI_STATE`, `NYCODE_REDUCED_MOTION`, `clearOnShrink`, `editorPaddingX`,
+  `renderToken`, `markdown.mermaid`, `marked`, `overlay`, `LoginDialogComponent`, `CLAUDE_KEYBINDINGS`, `cycleBackward`,
+  `keyDisplayText`, `claude-compat`, `/color`, `/focus`, `/cd`, `/checkup`, `command-palette`, `withoutReadNumbers`,
+  `hashline`, `noOpUIContext`, `acpUiContext`, `unref`, `lspV2`, `Retry-After`, `prepareRetry`, `doctor`,
+  `silentVerdict`, `respawnBgSession`, `run wait`, `compaction.mode`, `getControls`. Evidência:
+  `docs/specs/0013-suite-e2e.md`.
 - 2026-12-11 medição: o pico de RSS (`ru_maxrss`, `/usr/bin/time`) do binário Bun do Nycode varia ~28 MiB com a
   residência das páginas do próprio executável (tmpfs ou cache de página, mais o fault-around do kernel), sem mudança
   no build: o mesmo arquivo mediu 94 MiB e 122 MiB no `--version` com 10 minutos de diferença, e duas árvores com o

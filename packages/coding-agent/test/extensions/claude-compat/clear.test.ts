@@ -116,7 +116,6 @@ test("registra clear, reset, help, skills, compat e os comandos locais; nunca fo
 		"theme-set",
 		"tui-set",
 		"deep-research",
-		"doctor",
 		"heapdump",
 		"insights",
 		"list-agents",

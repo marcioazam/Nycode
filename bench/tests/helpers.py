@@ -48,8 +48,10 @@ def make_case(root: Path, cid: str, **kw: Any) -> dict[str, Any]:
     (d / "repo" / "a.txt").write_text("x")
     (d / "hidden").mkdir()
     (d / "hidden" / "hidden.txt").write_text("h")
+    # The fake arms finish in ~0.2 s, but a fresh python3 on a shared machine under memory pressure can stall for
+    # seconds (the local gate of 2026-12-11 ran amid OOM kills); tests about timeouts set their own `timeout_s`.
     case = {
-        "id": cid, "suite": "plan", "kind": "outcome", "prompt": "do it", "timeout_s": 3,
+        "id": cid, "suite": "plan", "kind": "outcome", "prompt": "do it", "timeout_s": 30,
         "budget_usd": 1.0, "split": "dev", "security": False,
         "test_cmd": "test -f hidden/hidden.txt && test -f out.txt", "ask_terms": ["file"],
     } | kw  # fmt: skip

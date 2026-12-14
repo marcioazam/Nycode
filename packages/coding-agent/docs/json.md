@@ -181,6 +181,17 @@ Compaction and branch-summary retry emit:
 
 For a branch summary, `source` is `"branchSummary"` and `reason` is absent. The `reason` on a compaction retry is `"manual"`, `"threshold"`, or `"overflow"`.
 
+## Hook lifecycle events
+
+With `--include-hook-events` (JSON mode, including `--output-format stream-json`), every hook that a configuration declares emits `hook_started` when it begins and `hook_response` when it ends:
+
+```json
+{"type":"hook_started","hookEvent":"PreToolUse","matcher":"Bash"}
+{"type":"hook_response","hookEvent":"PreToolUse","matcher":"Bash","durationMs":12,"outcome":"success"}
+```
+
+`matcher` is absent for a hook entry without one. `outcome` is `success`, `blocked`, `timeout` or `error`. The hooks of one event run in parallel, so their responses do not follow the declared order. Nycode's built-in `internal` hooks are not reported. Without the flag the hooks still run and nothing is printed.
+
 ## RPC-only events
 
 A direct RPC [`bash`](rpc-commands.md#bash) command emits one `bash_execution_update` for each output chunk. Its optional `id` matches the command ID. The final command response can contain truncated output, but these events stream all output:

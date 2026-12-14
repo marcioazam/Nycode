@@ -6,9 +6,9 @@
 
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 import type { Message } from "@nycode/ai";
+import { scratchBase } from "../../../core/subagent/scratch.ts";
 import type { SingleResult } from "../core/types.ts";
 import type { AgentWorktree } from "../core/worktree.ts";
 import { buildCappedRunSummary, tailCappedActions } from "../render/render.ts";
@@ -43,7 +43,9 @@ export function appendWorktreeNote(result: SingleResult, worktree: AgentWorktree
 export function writeCappedTranscript(messages: Message[], runId: string): string | undefined {
 	const safeId = runId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64) || "run";
 	const payload = `${messages.map((msg) => JSON.stringify(msg)).join("\n")}\n`;
-	const tmp = os.tmpdir();
+	// The scratch base, not os.tmpdir(): in a subagent child TMPDIR is its private scratch dir, deleted when it exits,
+	// and this path may be passed up for later diagnosis.
+	const tmp = scratchBase();
 	const candidates = [
 		path.join(tmp, `nycode-subagent-capped-${safeId}.jsonl`),
 		path.join(tmp, `nycode-subagent-capped-${safeId}-${randomUUID().slice(0, 8)}.jsonl`),

@@ -8,7 +8,7 @@ Delegate tasks to specialized subagents with isolated context windows.
 - **Streaming output**: See tool calls and progress as they happen
 - **Parallel streaming**: All parallel tasks stream updates simultaneously
 - **Background runs**: `{background: true}` returns a run id and notifies on completion; `{status: true}` lists runs, `{cancel: "<id>"}` stops one (signalling its process group), and `{resume: "<id>", task: "..."}` continues a finished run under its own session, so the child keeps everything it already saw; max 8 running at once
-- **Bounded fan-out**: A subagent refuses to spawn subagents of its own (an env marker the tool honors: steering, not a sandbox)
+- **Bounded fan-out**: a session may call `subagent` while its depth is below `NYCODE_SUBAGENT_MAX_DEPTH` (default 3, range 1..5; main session = 0, the deepest level is a leaf and gets a refusal). Each child of the main session roots a lane whose runs share `NYCODE_SUBAGENT_BUDGET` (default 64 runs) and `NYCODE_SUBAGENT_COST_BUDGET` (default 20 USD of finished descendants, also capped by `NYCODE_MAX_BUDGET_USD` when set); nested parallel calls run `NYCODE_SUBAGENT_NESTED_CONCURRENCY` at once (default 2, range 1..4; the main session runs 4). Steering, not a sandbox
 - **Markdown rendering**: Final output rendered with proper formatting (expanded view)
 - **Usage tracking**: Shows turns, tokens, cost, and context usage per agent
 - **Abort support**: Ctrl+C propagates to kill subagent processes

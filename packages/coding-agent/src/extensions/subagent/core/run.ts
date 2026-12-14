@@ -29,7 +29,7 @@ import {
 	withStructuredOutputTool,
 	writeForkSession,
 } from "../delegation.ts";
-import { childRunEnv, turnKillLimit } from "../env/child-env.ts";
+import { childRunEnv, respawnEnabled, turnKillLimit } from "../env/child-env.ts";
 import { currentFleetDir, fleetChildEnv, stopOrigin } from "../fleet/store.ts";
 import { configuredRuntime, finishExitCode, startTracking, stopNote, toolCallScope } from "../fleet/tracker.ts";
 import { FORK_PREFIX_1H_ENV, FORK_SNAPSHOT_ENV, type ForkSnapshotManifest } from "../fork/fork-snapshot.ts";
@@ -530,6 +530,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 					}
 					respawnWhy = sessionDir
 						? shouldRespawn({
+								enabled: respawnEnabled(),
 								wasAborted,
 								...(stopBy !== undefined ? { stopBy } : {}),
 								...(currentResult.partial !== undefined ? { partial: currentResult.partial } : {}),

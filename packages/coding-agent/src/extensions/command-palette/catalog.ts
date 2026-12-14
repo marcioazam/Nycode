@@ -114,6 +114,7 @@ Configuração|painel|||Visão geral do que está ligado
 Configuração|notifications|avisos||Avisos, notificação, som e progresso na aba
 Configuração|diagnostico|||Erros, avisos e eventos do Nycode nesta sessão
 Configuração|doctor|||Verifica a saúde do harness
+Configuração|checkup|||Checagens locais: Node, configs JSON, guarda, skills e comandos
 Configuração|keybindings|||Edita keybindings.json direto (avançado)
 Ajuda|atalhos|hotkeys|ext.atalhos|Ver, buscar e mudar atalhos
 Ajuda|help|||Ajuda: compatibilidade com o Claude Code e comandos carregados

@@ -325,6 +325,60 @@ export function prepareCompactionUpTo(
 // ============================================================================
 
 /**
+ * The deterministic summary of `preparation`, built with no model call: `compaction.mode: "algorithmic"`, or, with
+ * `fallbackReason`, the fallback for a failed LLM summary.
+ */
+export function algorithmicCompaction(
+	preparation: CompactionPreparation,
+	customInstructions: string | undefined,
+	fallbackReason?: string,
+): CompactionResult {
+	if (!preparation.firstKeptEntryId) {
+		throw new Error("First kept entry has no UUID - session may need migration");
+	}
+	const { messagesToSummarize, turnPrefixMessages, isSplitTurn, previousSummary, fileOps, charsPerToken } =
+		preparation;
+	const { readFiles, modifiedFiles } = computeFileLists(fileOps);
+	const messages = isSplitTurn ? [...messagesToSummarize, ...turnPrefixMessages] : messagesToSummarize;
+	const options: AlgorithmicSummaryOptions = {
+		...(previousSummary !== undefined ? { previousSummary } : {}),
+		...(customInstructions !== undefined ? { customInstructions } : {}),
+	};
+	const details: CompactionDetails = {
+		readFiles,
+		modifiedFiles,
+		mode: fallbackReason === undefined ? "algorithmic" : "algorithmic-fallback",
+		...(fallbackReason ? { fallbackReason } : {}),
+		...(charsPerToken !== undefined ? { charsPerToken } : {}),
+	};
+	return {
+		summary:
+			redactSecrets(buildAlgorithmicSummary(messages, options)) + formatFileOperations(readFiles, modifiedFiles),
+		firstKeptEntryId: preparation.firstKeptEntryId,
+		tokensBefore: preparation.tokensBefore,
+		details,
+	};
+}
+
+/**
+ * The algorithmic summary in place of an LLM summary that failed with `error`: only for a recoverable error with
+ * `compaction.algorithmicFallback` on (ADR-0026); any other error is rethrown.
+ */
+export function algorithmicFallback(
+	preparation: CompactionPreparation,
+	customInstructions: string | undefined,
+	error: unknown,
+	signal: AbortSignal | undefined,
+): CompactionResult {
+	if (preparation.settings.algorithmicFallback !== true || !isRecoverableCompactionError(error, signal)) throw error;
+	return algorithmicCompaction(
+		preparation,
+		customInstructions,
+		error instanceof Error ? error.message : String(error),
+	);
+}
+
+/**
  * Generate summaries for compaction using prepared data.
  * Returns CompactionResult - SessionManager adds uuid/parentUuid when saving.
  *
@@ -362,37 +416,11 @@ export async function compact(
 		throw new Error("First kept entry has no UUID - session may need migration");
 	}
 
-	// Compute file lists up front so both LLM and algorithmic paths append consistent file anchors
-	const { readFiles, modifiedFiles } = computeFileLists(fileOps);
-	const allSummarizedMessages = isSplitTurn ? [...messagesToSummarize, ...turnPrefixMessages] : messagesToSummarize;
-	const algorithmicOptions: AlgorithmicSummaryOptions = {
-		...(previousSummary !== undefined ? { previousSummary } : {}),
-		...(customInstructions !== undefined ? { customInstructions } : {}),
-	};
-
-	if (settings.mode === "algorithmic") {
-		const algorithmicText =
-			redactSecrets(buildAlgorithmicSummary(allSummarizedMessages, algorithmicOptions)) +
-			formatFileOperations(readFiles, modifiedFiles);
-		const details: CompactionDetails = {
-			readFiles,
-			modifiedFiles,
-			mode: "algorithmic",
-			...(charsPerToken !== undefined ? { charsPerToken } : {}),
-		};
-		return {
-			summary: algorithmicText,
-			firstKeptEntryId,
-			tokensBefore,
-			details,
-		};
-	}
+	if (settings.mode === "algorithmic") return algorithmicCompaction(preparation, customInstructions);
 
 	// Generate summaries and merge into one (with automatic algorithmic fallback on recoverable provider errors)
 	let summary: string;
 	let summaryUsage: Usage | undefined;
-	let executionMode: CompactionExecutionMode = "llm";
-	let fallbackReason: string | undefined;
 
 	try {
 		if (isSplitTurn && turnPrefixMessages.length > 0) {
@@ -457,24 +485,17 @@ export async function compact(
 			summaryUsage = result.usage;
 		}
 	} catch (error) {
-		if (settings.algorithmicFallback === true && isRecoverableCompactionError(error, signal)) {
-			executionMode = "algorithmic-fallback";
-			fallbackReason = error instanceof Error ? error.message : String(error);
-			summary = buildAlgorithmicSummary(allSummarizedMessages, algorithmicOptions);
-		} else {
-			throw error;
-		}
+		return algorithmicFallback(preparation, customInstructions, error, signal);
 	}
 
 	// Redact any echoed secrets before appending file lists
+	const { readFiles, modifiedFiles } = computeFileLists(fileOps);
 	summary = redactSecrets(summary);
 	summary += formatFileOperations(readFiles, modifiedFiles);
 
 	const details: CompactionDetails = {
 		readFiles,
 		modifiedFiles,
-		...(executionMode !== "llm" ? { mode: executionMode } : {}),
-		...(fallbackReason ? { fallbackReason } : {}),
 		...(charsPerToken !== undefined ? { charsPerToken } : {}),
 	};
 

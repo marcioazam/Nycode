@@ -68,6 +68,9 @@ describe("fresh install keybindings and builtin shortcuts (s06-001)", () => {
 		expect(effective["app.tools.expand"]).toBe("alt+o"); // red without the fix: "ctrl+o"
 		expect(effective["app.tree.filter.cycleForward"]).toBe("alt+shift+o");
 		expect(keybindings.getKeys("tui.editor.cursorLineEnd")).toEqual(["end"]);
+		// BUG-AC: the model cycle is symmetric (docs/claude-code-compat.md); the core's shift+ctrl+p is plan mode's.
+		expect(effective["app.model.cycleForward"]).toBe("ctrl+shift+.");
+		expect(effective["app.model.cycleBackward"]).toBe("ctrl+shift+,");
 
 		const shortcuts = runner.getShortcuts(effective);
 		expect(runner.getShortcutDiagnostics()).toEqual([]); // red without the fix: ctrl+o reserved + ctrl+e conflict warnings

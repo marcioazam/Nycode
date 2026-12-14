@@ -3,6 +3,7 @@
 /** Aplicado ao ~/.nycode/agent/keybindings.json (merge; as demais chaves do usuário ficam). */
 export const CLAUDE_KEYBINDINGS: Readonly<Record<string, string | string[]>> = {
 	"app.model.cycleForward": "ctrl+shift+.", // Ctrl+P/N viram ↑/↓ no UiEditor (cursor e, no limite, histórico); simétrico ao cycleBackward ctrl+shift+,
+	"app.model.cycleBackward": "ctrl+shift+,", // o padrão shift+ctrl+p é capturado antes pelo plan mode
 	"app.model.select": "alt+p",
 	"tui.editor.undo": ["ctrl+-", "ctrl+_"],
 	"tui.input.newLine": ["shift+enter", "ctrl+j", "alt+enter"],

@@ -19,6 +19,7 @@ import { checkTypedText } from "../../../../src/extensions/subagent/typed-output
 
 const savedFrame = process.env.NYCODE_SUBAGENT_HANDBACK_FRAME;
 const savedTmpdir = process.env.TMPDIR;
+const savedScratchBase = process.env.NYCODE_SCRATCH_BASE;
 const createdDirs: string[] = [];
 
 function freshTmpDir(prefix: string): string {
@@ -32,6 +33,8 @@ afterEach(() => {
 	else process.env.NYCODE_SUBAGENT_HANDBACK_FRAME = savedFrame;
 	if (savedTmpdir === undefined) delete process.env.TMPDIR;
 	else process.env.TMPDIR = savedTmpdir;
+	if (savedScratchBase === undefined) delete process.env.NYCODE_SCRATCH_BASE;
+	else process.env.NYCODE_SCRATCH_BASE = savedScratchBase;
 	for (const dir of createdDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
@@ -66,6 +69,21 @@ describe("handback/result-notes.ts hardening (U02-EXT35-001)", () => {
 		if (!written) throw new Error("expected fallback transcript path");
 		expect(written).not.toBe(predictable);
 		expect(lstatSync(written).isSymbolicLink()).toBe(false);
+	});
+
+	// BUG-AE: in a subagent child TMPDIR is its private scratch dir, deleted when the child exits; the transcript path
+	// rides the note "for later diagnosis" and may be passed up, so it goes under the scratch base like at depth 0.
+	it("writes the capped transcript under the scratch base, not the child's own scratch dir", () => {
+		const base = freshTmpDir("nycode-capped-base-");
+		const scratch = join(base, "nycode-scratch", "1-abcdef12");
+		mkdirSync(scratch, { recursive: true });
+		process.env.NYCODE_SCRATCH_BASE = base;
+		process.env.TMPDIR = scratch;
+
+		const written = writeCappedTranscript([] as Message[], "fg-nested");
+		expect(written).toBeDefined();
+		if (!written) throw new Error("expected transcript path");
+		expect(dirname(written)).toBe(base);
 	});
 });
 

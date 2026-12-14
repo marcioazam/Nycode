@@ -64,4 +64,20 @@ describe("thinking selector", () => {
 
 		expect(onSelect).toHaveBeenCalledWith("high");
 	});
+
+	// BUG-AD: claude-compat unbinds app.thinking.save (Ctrl+S is the editor's draft), and the hint showed an empty key
+	// name: "Enter to select ·  to set as default · Esc to cancel".
+	it("leaves the set-as-default hint out while app.thinking.save has no key", () => {
+		setKeybindings(new KeybindingsManager({ "app.thinking.save": [] }));
+		const selector = new ThinkingSelectorComponent(
+			"medium",
+			["medium", "high"],
+			() => {},
+			() => {},
+			vi.fn(),
+		);
+		const text = stripAnsi(selector.render(80).join("\n"));
+		expect(text).toContain("Enter to select · Escape/Ctrl+C to cancel");
+		expect(text).not.toContain("set as default");
+	});
 });

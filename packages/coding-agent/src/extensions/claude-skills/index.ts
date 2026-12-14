@@ -338,7 +338,7 @@ export default function skillsExtension(nycode: ExtensionAPI) {
 
 	nycode.on("resources_discover", (_event, ctx) => {
 		try {
-			// Nycode's --no-skills does not cover paths an extension hands over here; a routed subagent has no skill catalog.
+			// --no-skills, --bare and a routed subagent set this: no skill catalog from here (startup-flags.ts, routing/apply.ts).
 			if (process.env.NYCODE_SUBAGENT_NO_SKILLS === "1") return undefined;
 			// resources_discover fires after session_start, so the approval is already
 			// resolved; reading it silently keeps a second trust dialog off the screen.
@@ -372,7 +372,7 @@ export default function skillsExtension(nycode: ExtensionAPI) {
 	// The dynamic-content shim: only for skills this extension contributed; Nycode's own
 	// `.pi/skills` (or an unknown name) pass through to Nycode's plain expansion.
 	nycode.on("input", async (event, ctx) => {
-		if (event.source === "extension") return;
+		if (event.source === "extension" || process.env.NYCODE_SUBAGENT_NO_SKILLS === "1") return;
 		return expand(event.text, ctx);
 	});
 }

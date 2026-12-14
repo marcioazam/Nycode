@@ -8,6 +8,9 @@ import { MAX_PROMPT_ID_LENGTH, type PromptIdStore } from "../rpc-idempotency.ts"
 import type { RpcCommand, RpcPromptErrorEvent, RpcResponse, RpcSessionState } from "../rpc-types.ts";
 import { MAX_LIVE_WAITERS, type RpcWaiters } from "../rpc-wait.ts";
 
+const QUEUE_MODE_ERROR = 'mode must be "all" or "one-at-a-time"';
+const isQueueMode = (mode: string): boolean => mode === "all" || mode === "one-at-a-time";
+
 /** A successful response; `id` is left out when the command had none. */
 export function rpcSuccess<T extends RpcCommand["type"]>(
 	id: string | undefined,
@@ -277,6 +280,8 @@ export function createRpcCommandHandler(
 			// =================================================================
 
 			case "set_steering_mode": {
+				// Wire input: a client may send any string as the mode.
+				if (!isQueueMode(command.mode)) return rpcError(id, "set_steering_mode", QUEUE_MODE_ERROR);
 				session.setSteeringMode(command.mode);
 				return rpcSuccess(id, "set_steering_mode");
 			}
@@ -291,6 +296,7 @@ export function createRpcCommandHandler(
 			}
 
 			case "set_follow_up_mode": {
+				if (!isQueueMode(command.mode)) return rpcError(id, "set_follow_up_mode", QUEUE_MODE_ERROR);
 				session.setFollowUpMode(command.mode);
 				return rpcSuccess(id, "set_follow_up_mode");
 			}
@@ -418,7 +424,8 @@ export function createRpcCommandHandler(
 
 			case "get_last_assistant_text": {
 				const text = session.getLastAssistantText();
-				return rpcSuccess(id, "get_last_assistant_text", { text });
+				// JSON drops an undefined field; the wire type and docs/rpc-commands.md say null when there is no text.
+				return rpcSuccess(id, "get_last_assistant_text", { text: text ?? null });
 			}
 
 			case "set_session_name": {
