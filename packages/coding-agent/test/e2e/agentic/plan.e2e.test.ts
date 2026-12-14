@@ -155,7 +155,8 @@ test("I1-2 --plan in -p: the plan file named in the brief is the one write targe
 	// The plan file name carries the session id, a time-ordered UUIDv7, so another run has another plan file: read the
 	// name from this run's own brief.
 	let answered = false;
-	let planFile = "no-plan-file-in-the-brief";
+	const noPlanFile = "no-plan-file-in-the-brief";
+	let planFile = noPlanFile;
 	llm.route((request) => {
 		if (request.background || answered) return undefined;
 		answered = true;
@@ -174,6 +175,7 @@ test("I1-2 --plan in -p: the plan file named in the brief is the one write targe
 	expect(turns).toHaveLength(4);
 	expect(llm.unscripted).toHaveLength(0);
 	expect(briefOf(turns[0] as RecordedRequest)).toContain(PLAN_BRIEF);
+	expect(planFile, "the plan brief names no plan file").not.toBe(noPlanFile);
 	const [written, listed, refused] = toolResults(turns[3] as RecordedRequest);
 	expect(written).toContain("Successfully wrote");
 	expect(readFileSync(planFile, "utf8")).toBe("draft notes\n");
