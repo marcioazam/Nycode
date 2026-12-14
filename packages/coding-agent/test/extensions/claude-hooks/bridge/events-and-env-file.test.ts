@@ -367,6 +367,30 @@ describe("extended hook events & CLAUDE_ENV_FILE", () => {
 			if (event.type === "hook_response") expect(event.durationMs).toBeGreaterThanOrEqual(0);
 	});
 
+	/** The `outcome` that `--include-hook-events` reports for one SessionStart hook. */
+	const hookOutcomeOf = async (hook: Record<string, unknown>): Promise<unknown[]> => {
+		const stub = makeStubApi({ SessionStart: [{ matcher: "startup", hooks: [hook] }] });
+		const events: HookLifecycleEvent[] = [];
+		const unsubscribe = onHookLifecycleEvent((event) => events.push(event));
+		try {
+			claudeHooksExtension(stub.api);
+			await stub.emit("session_start", { reason: "startup" }, makeCtx(tmpDir).ctx);
+		} finally {
+			unsubscribe();
+		}
+		return events.flatMap((e) => (e.type === "hook_response" ? [e.outcome] : []));
+	};
+
+	it("--include-hook-events: a hook killed at its timeout reports `timeout`", async () => {
+		expect(await hookOutcomeOf({ type: "command", command: "sleep 30", timeout: 0.2 })).toEqual(["timeout"]);
+	});
+
+	it("--include-hook-events: a hook that cannot spawn reports `error`, not a clean exit", async () => {
+		expect(await hookOutcomeOf({ type: "command", command: "/nonexistent/hook-binary", args: [] })).toEqual([
+			"error",
+		]);
+	});
+
 	it("parseEnvFileContent invariants hold for arbitrary input (property test)", () => {
 		fc.assert(
 			fc.property(fc.string(), (raw) => {
