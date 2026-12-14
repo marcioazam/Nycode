@@ -2,7 +2,7 @@
 
 Política para o Nycode continuar recebendo o upstream durante e depois da migração. O registro do fork
 (`docs/fork/2026-11-20-fork-do-pi.md`) não tem esta política (lido inteiro em 2026-11-20); este documento a cria.
-Decisões citadas: [D-06, D-07](11-decisoes-e-pendencias.md). Costuras K1..K24: [02, seção 4](02-arquitetura-alvo.md).
+Decisões citadas: [D-06, D-07](11-decisoes-e-pendencias.md). Costuras K1..K24 e K26: [02, seção 4](02-arquitetura-alvo.md).
 Estado: **proposta, ferramentas criadas** (C-F6-17, PR A, 2026-11-21). Existem `scripts/fork/{all,image,test_reproduction}.sh`,
 `scripts/fork/seams.txt`, `scripts/ci/seams/check-seams.sh`, `docs/fork/sync-pr-template.md` e `docs/fork/syncs/`; o job
 `merge-policy` já existe (`.github/workflows/merge-policy.yml`). Nenhuma sincronização foi feita ainda: o restante
@@ -142,10 +142,10 @@ primeiras sincronizações.
 
 ## 4. Costuras
 
-Costura é uma edição do Nycode dentro de arquivo do upstream. A lista é fechada: são as 24 de
+Costura é uma edição do Nycode dentro de arquivo do upstream. A lista é fechada: são as 25 de
 [02, seção 4](02-arquitetura-alvo.md), mais as costuras do renome (seção 4.3).
 
-### 4.1 Tabela de costuras K1..K24
+### 4.1 Tabela de costuras K1..K24 e K26
 
 Frequência medida em 2026-11-20 com `git log --oneline --since='3 months ago' 073b0ba -- <arquivo>` (só commits do
 upstream, antes do renome; inclui merges; coluna 1m = `--since='1 month ago'`). Sem a ponta `073b0ba` o comando pedido
@@ -183,8 +183,9 @@ Abreviação: `CA` = `packages/coding-agent/src`; `core/` e `cli/` abaixo são d
 | K23 | `packages/coding-agent/src/modes/interactive/interactive-mode.ts` | Uma linha no início de `handleResumeSession` (desvio) | 91 / 25 | 0 (região: `handleResumeSession`) | médio |
 | K23 | `packages/coding-agent/src/core/session/session-manager.ts` | Uma chamada `installCwdFinders(SessionManager)` depois da classe | 17 / 6 | 0 (região: `export class SessionManager`) | médio |
 | K24 | `packages/coding-agent/src/cli.ts` | Uma chamada `launch(...)` em `cli.ts`; o corpo antigo vive em `cli/run.ts` | 1 / 0 | 0 (região: `launch`) | médio |
+| K26 | `packages/tui/native/linux/build.sh` | Flags de endurecimento em `common_flags` (`-fstack-protector-strong`, `-z relro`, `-z now`, `-z noexecstack`) e a arquitetura-alvo lida de `$CC -dumpmachine`; o `if` do compilador sobe antes do `case` | 0 / 0 (medido em 2026-12-13 na ponta `0c67f9118`; último commit do arquivo em 2026-09-05) | 0 (região: `common_flags`) | baixo |
 
-A K25 (daemon Rust de `packages/env`) saiu com o pacote em 2026-12-08 (ADR-0042).
+A K25 (daemon Rust de `packages/env`) saiu com o pacote em 2026-12-08 (ADR-0042); o número não é reaproveitado e a próxima costura é a K26.
 
 Legenda: 3m/1m = commits em 3 meses e em 1 mês; Região = commits dos 3 meses cujo diff casa o termo (aproximação por
 `git log -G`); n. med. = região não medida; indef. = ponto do gancho ainda não decidido.
@@ -263,6 +264,7 @@ Para cada costura: como reduzir (arquivo novo e chamada única) e o teste que fa
 - **K22.** Duas chamadas `installSendNow(this)` marcadas `// nycode: K22` em `interactive-mode.ts` (início de `setupKeyHandlers()` e depois de `clearExtensionTerminalInputListeners()` na reinicialização da UI de extensões), uma linha na tabela de ajuda e cinco entradas (`app.message.sendNow`, `app.message.sendNowChord`, `app.queue.drop`, `app.queue.selectPrev`, `app.queue.selectNext`) em `DEFAULT_APP_KEYBINDINGS`, marcadas `// nycode: K22` em `core/keybindings/keybindings.ts`. A lógica fica em `modes/interactive/send-now/`. No merge, reaplicar as linhas marcadas. Teste: `packages/coding-agent/test/modes/interactive/send-now/index.test.ts`.
 - **K23.** Duas linhas marcadas `// nycode: K23`: o desvio no início de `handleResumeSession` em `interactive-mode.ts` (`hasSessionCwd(options)`) e `installCwdFinders(SessionManager)` depois da classe em `session-manager.ts`, que troca `list`, `continueRecent` e `findById` da pasta padrão pelo cwd do cabeçalho (pasta explícita segue nativa). A lógica fica em `core/cwd-switch/`. No merge, reaplicar as linhas marcadas. Teste: `packages/coding-agent/test/core/cwd-switch/transition-and-finders.test.ts`.
 - **K24.** O arquivo `cli.ts` passa a conter só a chamada `launch(process.argv.slice(2));` marcada `// nycode: K24`. O corpo antigo (`setupCli` e `main`) foi para `cli/run.ts`, carregado sob demanda por `core/lifecycle/launch.ts` depois que o supervisor decide (o pai supervisor não carrega o CLI inteiro). No merge, se o upstream mudar `cli.ts`, o conteúdo novo vai para `cli/run.ts` e a chamada fica. Teste: `packages/coding-agent/test/core/lifecycle/supervisor.test.ts`. O launcher do binário Bun (`src/bun/cli.ts`) chama `launchWith` e carrega o CLI como segundo entrypoint embutido (`src/bun/cli-main.ts`), sem passar por `cli.ts`.
+- **K26.** Linhas marcadas `# nycode: K26` em `packages/tui/native/linux/build.sh`: as flags de endurecimento em `common_flags` (`-fstack-protector-strong`, `-z relro`, `-z now`, `-z noexecstack`) e a arquitetura-alvo lida de `$CC -dumpmachine` (o `if` do compilador sobe antes do `case`). Sem arquivo novo: são flags e um `case`, não lógica. No merge, reaplicar as linhas marcadas e, se o upstream mudou o código C ou o script, refazer os dois prebuilds com a receita do README do addon (`packages/tui/native/linux/README.md`). Teste: `packages/tui/test/native-clipboard-linux.test.ts` (`describe("Linux prebuild hardening")`).
 
 ### 4.3 Costuras do renome
 
@@ -471,7 +473,7 @@ Ordem de resolução quando há conflito (regra de cada arquivo, nesta ordem):
    lançadas são imutáveis. Desde que o Nycode tem versões lançadas (`2.0.x`), elas ficam entre o `[Unreleased]` e as
    seções do upstream, conferindo que nenhuma linha foi inventada nem perdida (sincronização de 2026-12-03,
    `docs/fork/syncs/2026-12-03-b31a891949ca.md`).
-4. **Costuras K1..K24**: resolver mantendo a linha com o marcador `// nycode: K<n>`; conferir com
+4. **Costuras K1..K24 e K26**: resolver mantendo a linha com o marcador `// nycode: K<n>`; conferir com
    `scripts/ci/seams/check-seams.sh` e o teste da costura (seção 4.2).
 5. **Arquivos do fork que não vêm do upstream** (`NOTICE`, `docs/fork/2026-11-20-fork-do-pi.md`): manter o nosso. A
    imagem não os tem, porque `P` não os cria; já `R_prev = f523ebd25` os tem, então a primeira fusão os vê como
@@ -515,7 +517,7 @@ estar limpo ou o resultado entra no mesmo commit.
 
 1. **Arquivo novo em vez de edição.** Código do Nycode mora em diretórios próprios (`extensions/<nome>/`,
    `core/permissions/`, `packages/coding-agent/resources/`, `scripts/fork/`, `bench/`). A edição de arquivo do
-   upstream só existe nas 24 costuras (K1..K24).
+   upstream só existe nas 25 costuras (K1..K24 e K26).
 2. **Nunca reformatar arquivo do upstream.** O `npm run check` roda o `biome --write`. O renome já reformatou 224
    arquivos (seção 4.3); depois de cada `check`, revisar o `git diff` e reverter reformatação de arquivo que a mudança
    não tocou. Formatação em massa esconde mudança real e gera conflito. Pelo mesmo motivo, os checks de arquivos
@@ -541,7 +543,7 @@ Exemplos: o upstream ganha subagentes ou plan mode nativos; muda a `ExtensionAPI
 
 Regra de decisão, nesta ordem:
 
-1. **Detectar.** Cada sincronização lista, no registro da fusão, os arquivos do upstream que tocam: as 24 costuras,
+1. **Detectar.** Cada sincronização lista, no registro da fusão, os arquivos do upstream que tocam: as 25 costuras,
    `core/extensions/types.ts` e `runner.ts` (API de extensão), `resource-loader.ts`, e qualquer nome novo contendo
    `subagent`, `plan`, `goal`, `hook`, `permission`. Hoje não existe nada disso no core (`rg` em 2026-11-20:
    documento anexo B, seção 2; não reverificado depois).
@@ -589,7 +591,7 @@ Registradas em cada registro do mantenedor (e, depois de F12, em `docs/fork/sync
 | 9.2 | Arquivos em conflito | `git diff --name-only --diff-filter=U` logo depois do `git merge` |
 | 9.3 | Delta próprio | `git diff --stat upstream-renamed/<sha>..main` sem os diretórios novos (nota abaixo) |
 | 9.4 | Atraso | `git rev-list --count <U do registro mais novo>..refs/remotes/upstream/main` depois do `git fetch upstream` (passo 2 da seção 6) |
-| 9.5 | Costuras intactas | Saída de `check-seams.sh` (24 de 24) |
+| 9.5 | Costuras intactas | Saída de `check-seams.sh` (25 de 25) |
 | 9.6 | Resoluções reaproveitadas | Mensagens "Resolved ... using previous resolution" do `rerere` |
 
 Na métrica 9.3, "diretórios novos" são `packages/coding-agent/resources/`, `bench/`, `scripts/fork/`, `docs/` e as
@@ -613,7 +615,7 @@ sincronização e tempo de uma hora ou menos; é proposta, a ser recalibrada com
 2. `merge-policy` passou nas duas, recalculando `P(U)`; uma terceira rodada de teste negativo (merge commit sem imagem
    válida) foi reprovada pelo job.
 3. `npm run check` e `./test.sh` verdes na ponta do ramo de cada sincronização.
-4. `check-seams.sh` com todas as costuras intactas (`seams 24/24` em 2026-12-10).
+4. `check-seams.sh` com todas as costuras intactas (`seams 24/24` em 2026-12-10) (`seams 25/25` desde 2026-12-13, com a K26).
 5. Pipeline de renome versionado em `scripts/fork/` (PC-1) e teste de reprodução do `f523ebd25` verde.
 6. Duas sincronizações dentro do atraso máximo de 14 dias.
 

@@ -4,7 +4,7 @@
       "id": "a1",
       "texto": "Os três achados soteiros que seguiam abertos no head do PR #595 (L5-02, L5-01/Q3 e L1-06/L6-02) estão fechados ou adiados com motivo",
       "status": "met",
-      "evidencia": "docs/audits/soteiros-tui-2026-12-09.md, seção \"Fechamento 2026-12-12 (itens restantes)\": L5-02 e L5-01 corrigidos neste PR; L1-06 adiado com motivo"
+      "evidencia": "docs/audits/soteiros-tui-2026-12-09.md, seção \"Fechamento 2026-12-12 (itens restantes)\": L5-02 e L5-01 corrigidos neste PR; L1-06 adiado com motivo; L1-06 corrigido depois (2026-12-13, linha \"(b) corrigido\" da mesma seção)"
     }
   ],
   "items": [
@@ -37,9 +37,9 @@
       "fonte": "docs/audits/soteiros-tui-2026-12-09.md, L1-06 e L6-02",
       "beneficio": 3,
       "custo": 6,
-      "status": "deferred",
-      "motivo": "adiado com motivo (achado baixo, regra da skill sota-gap-audit): os dois `linux-platform-x11.node` já têm `GNU_RELRO` e pilha não executável (`readelf -lW`: `GNU_STACK` RW); faltam canário de pilha e `BIND_NOW`. Corrigir exige reconstruir os binários de x64 e arm64 com as flags novas, e este host não tem toolchain de arm64 nem os headers do `xcb` (`aarch64-linux-gnu-gcc` ausente, `pkg-config --exists xcb` falso em 2026-12-12); mudar o `build.sh` sem reconstruir deixaria fonte e binário divergentes. O addon é `-nostdlib` e resolve 35 (x64) e 36 (arm64) símbolos da N-API e da libc no processo que o carrega, então `-z now` transformaria um símbolo opcional ausente num host antigo em falha de carga. Caminho: um job de CI em runners x64 e arm64 que reconstrua os dois binários com `-fstack-protector-strong` e `-Wl,-z,now` e rode `native-clipboard-linux.test.ts` contra eles (que este PR passa a rodar no CI).",
-      "rollback": "n/a: nada foi alterado"
+      "status": "done-verified",
+      "check": "describe(\"Linux prebuild hardening\") em packages/tui/test/native-clipboard-linux.test.ts (readelf nos dois prebuilds: vermelho nos binários antigos, verde nos novos); reconstrução bit a bit dos dois prebuilds na imagem por digest (mesmo sha256); bash scripts/ci/seams/check-seams.sh --strict (seams 25/25, K26 é o build.sh)",
+      "rollback": "reverter o PR"
     }
   ]
 }
