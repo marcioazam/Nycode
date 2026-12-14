@@ -270,17 +270,20 @@ describe("native Linux clipboard", { skip: !dependenciesAvailable, timeout: 6000
 
 const readelfAvailable = hasCommand("readelf");
 
-// readelf comes from binutils; where CI is meant to have it, a missing one fails instead of skipping.
-if (process.env.CI === "true" && !readelfAvailable) {
+// readelf comes from binutils; where CI is meant to have it, a missing one fails instead of skipping (Linux only,
+// like the guard above).
+if (process.platform === "linux" && process.env.CI === "true" && !readelfAvailable) {
 	it("has readelf for the prebuild hardening checks", () => {
 		assert.fail("prebuild hardening tests need: readelf (binutils)");
 	});
 }
 
 describe("Linux prebuild hardening", { skip: !readelfAvailable, timeout: 30000 }, () => {
+	// LC_ALL=C keeps readelf untranslated: a localized "Version needs section" would let the doesNotMatch below pass vacuously.
 	function readelf(arch: string, ...args: string[]): string {
 		return execFileSync("readelf", [...args, join(native, "prebuilds", `linux-${arch}`, "linux-platform-x11.node")], {
 			encoding: "utf8",
+			env: { ...process.env, LC_ALL: "C" },
 		});
 	}
 

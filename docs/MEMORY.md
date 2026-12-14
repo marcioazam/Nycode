@@ -523,3 +523,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   Evidência: PR #595, job `mcp-conformance` de `c831dc2cf` (`auth/resource-mismatch` deixou de reportar
   `authorization-server-metadata` depois que o cliente passou a conferir o recurso antes de consultar o servidor de
   autorização).
+- 2026-12-13 ci: mudar um arquivo de shell do upstream que não é costura ativa reprova o `ci-static`: `shellcheck -x` e
+  `shfmt -i 2` rodam no arquivo inteiro alterado, e o upstream usa outro estilo (indentação de 4 espaços, `SC2054`).
+  Reformatar é proibido (08, seção 7, regra 2), então a edição vira costura em `scripts/fork/seams.txt`.
+  Evidência: `scripts/ci/run-static.sh` linhas 94-105 e 316-318, `scripts/ci/seams/seam-files.sh`, ADR-0054 (K26,
+  `packages/tui/native/linux/build.sh`).
