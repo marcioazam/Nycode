@@ -615,7 +615,7 @@ sincronização e tempo de uma hora ou menos; é proposta, a ser recalibrada com
 2. `merge-policy` passou nas duas, recalculando `P(U)`; uma terceira rodada de teste negativo (merge commit sem imagem
    válida) foi reprovada pelo job.
 3. `npm run check` e `./test.sh` verdes na ponta do ramo de cada sincronização.
-4. `check-seams.sh` com todas as costuras intactas (`seams 24/24` em 2026-12-10).
+4. `check-seams.sh` com todas as costuras intactas (`seams 24/24` em 2026-12-10) (`seams 25/25` desde 2026-12-13, com a K26).
 5. Pipeline de renome versionado em `scripts/fork/` (PC-1) e teste de reprodução do `f523ebd25` verde.
 6. Duas sincronizações dentro do atraso máximo de 14 dias.
 
