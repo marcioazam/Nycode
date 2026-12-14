@@ -306,7 +306,7 @@
   "hypotheses": [],
   "rounds": {
     "goal11-r3": {
-      "status": "running (unit goal11-r3-a4, attempt 2)",
+      "status": "running (unit goal11-r3-a4, attempt 3)",
       "unit": "goal11-r3-a4",
       "rows_at_2026-12-13T20:39": 274,
       "planned": 972,
@@ -345,20 +345,44 @@
           "rate_limit_rows_backed_up": "resume-backups/20261214T124059Z (21 ApiRateLimitError rows)",
           "rows_at_2026-12-14T12:11": 629,
           "rate_limit_rows_at_2026-12-14T12:14": 0,
-          "rows_at_2026-12-14T12:35": 664
+          "rows_at_2026-12-14T12:35": 664,
+          "ended": "2026-12-14T13:53:17-03:00",
+          "exit": 5,
+          "spend_usd": 29.4912,
+          "results_per_arm": "129-130/162 (776 results; 795 rows incl. 19 ApiRateLimitError rows)",
+          "audit": "SCORE_INTEGRITY: PASS (partial)",
+          "reset": "2026-12-14T15:49:59-03:00 (end of account 20's 5 h window)"
         },
-        "account_switch": "bench account in ~/.claude changed from claudetemp6 to claudetemp17 between 10:47 and ~10:54, mid attempt 2; blind amendment 'Emenda da rodada 3 (2026-12-14): troca da conta do bench' in docs/bench/goal-2026-12-11.md"
+        "account_switch": "bench account in ~/.claude changed from claudetemp6 to claudetemp17 between 10:47 and ~10:54, mid attempt 2; blind amendment 'Emenda da rodada 3 (2026-12-14): troca da conta do bench' in docs/bench/goal-2026-12-11.md",
+        "account_switch_2": "bench account in ~/.claude changed from claudetemp17 to claudetemp9 between attempts 2 and 3 (after 13:53:17, seen at 14:08:15; the owner's message), with no trial in flight; blind addendum 'Segunda troca da conta do bench (2026-12-14)' in docs/bench/goal-2026-12-11.md",
+        "attempt3": {
+          "resumed": "2026-12-14T14:09:04-03:00",
+          "bench_run_started": "2026-12-14T14:09:06-03:00",
+          "wait_cut": "SIGTERM at 14:09:04 to the supervisor's r2-resume-prep.py wait, which slept until 15:50:59 for account 20's window; the supervisor then ran its own strip and --resume",
+          "rate_limit_rows_backed_up": "resume-backups/20261214T170904Z (19 ApiRateLimitError rows: nycode 4, nycode-h20 3, nycode-h17 4, nycode-h17-placebo 2, nycode-h22 3, nycode-h11-h16-h23 3)",
+          "rows_at_start": {
+            "nycode": 129,
+            "nycode-h20": 130,
+            "nycode-h17": 129,
+            "nycode-h17-placebo": 130,
+            "nycode-h22": 129,
+            "nycode-h11-h16-h23": 129,
+            "total": 776
+          },
+          "account": "claudetemp9 (proxy store #12)"
+        }
       }
     }
   },
   "spend_usd": {
-    "this_goal": 36.8301,
+    "this_goal": 66.3213,
     "notes": [
-      "this_goal = 9.0584 + 7.1274 + 4.959 + 4.4139 + 4.1159 + 7.1555",
+      "this_goal = 9.0584 + 7.1274 + 4.959 + 4.4139 + 4.1159 + 7.1555 + 29.4912",
       "round 3 supervisor attempt 1 (US$ 9.0584) is counted in full although it started before this goal's start at 20:38 (ended 21:21); attempt 2 US$ 7.1274",
       "bench-pr round #616 US$ 4.959, bench-pr round #592 US$ 4.4139 and bench-pr round #598 US$ 4.1159 (1.5611 + 2.2805 + 0.2742)",
       "session and subagent tokens are excluded (subscription)",
-      "round 3 unit goal11-r3-a4 attempt 1 (08:22:49 to 09:01:23) US$ 7.1555"
+      "round 3 unit goal11-r3-a4 attempt 1 (08:22:49 to 09:01:23) US$ 7.1555",
+      "round 3 unit goal11-r3-a4 attempt 2 (09:40:59 to 13:53:17) US$ 29.4912"
     ]
   },
   "prs": [
@@ -501,6 +525,38 @@
       "merged_at": "2026-12-14T07:54:43-03:00",
       "ci": "14 of 14 checks passed on 431aff330 (started 2026-12-14T10:43:36Z): test (coding-agent) 10m28s, ci-static 6m23s, test (other) 3m54s, Analyze (javascript-typescript) 3m49s, ci-security 3m7s, build-check 1m32s, mcp-conformance 1m28s, Analyze (python) 1m11s, ci-mutation 39s, Analyze (actions) 34s, dependency review 27s, instruction-budget 27s, CodeQL 4s, and bench-pr (the non-functional status)",
       "merged_by": "git-delivery bg-6c7f3a7a (squash, merge commit cbd37398aa7a37625e6ec68eb7213d5edc9f682e; gate not rerun, the proof for 431aff330 was valid because main had not moved; local main == origin/main == cbd37398a; worktree nycode-plan-e2e and the local branch removed; GitHub deleted the remote branch on merge, event head_ref_deleted at 10:54:46Z)"
+    },
+    {
+      "number": 618,
+      "branch": "docs/goal-2026-12-13",
+      "head": "64008de0a",
+      "class": "non-functional (docs)",
+      "opened": "2026-12-14T08:07:37-03:00",
+      "gate": "verify-all full exit 0 on 64008de0a (git-delivery bg-d849f157): deps 0, model-data 0, verify-full 0 (586.5 s; e2e 128 s; ts-coverage skipped); head = f7fa5deb4 + merge of origin/main cbd37398a",
+      "bench_pr": "success N/A (não funcional, sem rodada) posted on 64008de0a by goal11-tools/bench-pr-na.sh",
+      "review": "bench-reviewer pass 1: 14 findings, all fixed; pass 2 APPROVE on 6529405e5; the later record commits were checked by the orchestrator against gh and git facts",
+      "doces": "N/A (no test change)",
+      "state": "merged",
+      "merge_commit": "66c30470f",
+      "merged_at": "2026-12-14T08:18:45-03:00",
+      "ci": "14 of 14 checks passed on 64008de0a (test (coding-agent) 10m0s, ci-static 7m10s, bench-pr N/A)",
+      "merged_by": "git-delivery bg-9ee93174 (squash)"
+    },
+    {
+      "number": 620,
+      "branch": "docs/goal11-r3-account-switch",
+      "head": "707e22710",
+      "class": "non-functional (docs)",
+      "opened": "2026-12-14T12:27:00-03:00",
+      "gate": "docs checks green (check-refs, residuo, criterio2, bench.cli publish --check, JSON parse, markdownlint, line length) by git-delivery ship --no-merge on d50d885d3 (bg-09e53023) and 707e22710 (bg-907fe4c4); heavy gates stay off while round 3 runs; the remote CI ran the full set",
+      "bench_pr": "success N/A (não funcional, sem rodada) posted on 707e22710 by goal11-tools/bench-pr-na.sh",
+      "review": "bench-reviewer pass 1 CHANGES_REQUESTED (3 blocking, 6 nits), fixed in 88d55def0; pass 2 APPROVE with 4 nits, fixed in 707e22710",
+      "doces": "N/A (no test change)",
+      "state": "merged",
+      "merge_commit": "e561b7d45",
+      "merged_at": "2026-12-14T12:55:09-03:00",
+      "ci": "14 of 14 checks passed on 707e22710, bench-pr N/A included",
+      "merged_by": "git-delivery bg-ae0b2210 (squash: ci, merge --require-remote-ci, cleanup without switching the main checkout)"
     }
   ],
   "decisions": [
@@ -513,7 +569,8 @@
     "2026-12-14 00:32: no bench-pr base re-record for the Phase 1 rounds: since base 0ea0ea895 only #595 merged functional, with its own bench-pr PASS (bench/run.py affects per merge, 12 merges); the RUNBOOK re-records only on NOT_COMPARABLE and the goal asks the re-record before the round 3 winner's bench-pr",
     "2026-12-14 07:15: the E2E I1-2 flake is fixed in its own test-only PR before this record re-gates (as #613)",
     "2026-12-14 07:21: the plan-file collision of concurrent plan-mode sessions is reported, not fixed in this goal (out of scope; phase 2 keeps only cheaper changes; a fix would spend a bench-pr round)",
-    "2026-12-14 12:30: the mid-round bench account switch (claudetemp6 -> claudetemp17, 10:47 to ~10:54) is recorded as a blind amendment before any round 3 outcome: primary analysis unchanged; sensitivity reads S-conta-1 (per arm and rep, trial start before 13:47Z / 13:47Z-14:00Z / from 14:00Z / no time) and S-conta-2 (pinned h6.py on rep 0 copies, run only after the primary decision is written; a sign flip is a caveat), both by goal11-tools/r3-account-switch.py (sha256 cad7a2d1002a5ed6...), never decisive; a 401 row of a trial in flight at the switch would be stripped between attempts and redone (2026-12-13 incident rule); no subagent runs on anthropic20 while claudetemp17 is the bench account"
+    "2026-12-14 12:30: the mid-round bench account switch (claudetemp6 -> claudetemp17, 10:47 to ~10:54) is recorded as a blind amendment before any round 3 outcome: primary analysis unchanged; sensitivity reads S-conta-1 (per arm and rep, trial start before 13:47Z / 13:47Z-14:00Z / from 14:00Z / no time) and S-conta-2 (pinned h6.py on rep 0 copies, run only after the primary decision is written; a sign flip is a caveat), both by goal11-tools/r3-account-switch.py (sha256 cad7a2d1002a5ed6...), never decisive; a 401 row of a trial in flight at the switch would be stripped between attempts and redone (2026-12-13 incident rule); no subagent runs on anthropic20 while claudetemp17 is the bench account",
+    "2026-12-14 14:10: the second bench account switch (claudetemp17 -> claudetemp9, between attempts 2 and 3, no trial in flight) is recorded as a blind addendum before any round 3 outcome; the supervisor's wait for account 20's window was cut (SIGTERM to r2-resume-prep.py wait) and its own strip and --resume followed; primary analysis, S-conta-1 and S-conta-2 unchanged (account 12's rows fall in S-conta-1's 'from 14:00Z' bucket); the analysis record adds, per arm, the rows added after 14:09:04 (wc -l at the end of the k=2 round minus the attempt 3 start counts); no subagent runs on anthropic12 while claudetemp9 is the bench account"
   ],
   "capacity": {
     "at": "2026-12-14T00:30-03:00",
@@ -599,6 +656,21 @@
       "plan": "both Pro, rateLimitTier default_claude_ai",
       "cause": "inferred: a /login in ~/.claude by the owner, to be confirmed; nothing scheduled writes that credential",
       "auth_failure_rows_at_12:35": 0
+    },
+    "account_switch_2_2026-12-14": {
+      "reading_14:08": {
+        "five_hour_pct": 4,
+        "five_hour_reset": "2026-12-14T19:00-03:00",
+        "seven_day_pct": 2,
+        "seven_day_reset": "2026-12-21T11:00-03:00",
+        "account": "claudetemp9 (proxy store #12)",
+        "token_minutes_left": 479,
+        "token_issued_about": "2026-12-14T14:07-03:00 (479 min left of 8 h at 14:08:15): the login of the switch; nothing on the host renews that token between attempts"
+      },
+      "plan": "Pro (claude_pro), rateLimitTier default_claude_ai, as claudetemp6 (#9) and claudetemp17 (#20); extra usage off (hasExtraUsageEnabled false in the oauthAccount of ~/.claude.json, read at 14:08:15)",
+      "first_use_in_window": "14:00 or later (the 5 h window resets at 19:00)",
+      "cause": "the owner's message: 'troquei a conta para uma com mais creditos'",
+      "no_bench_in_flight_at_14:09:04": "the supervisor's wait_queue printed no '== waiting' line before attempt 3"
     }
   }
 }
