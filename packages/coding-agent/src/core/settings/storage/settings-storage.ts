@@ -33,6 +33,28 @@ const NEW_FILE_MODE: Record<SettingsScope, number> = { global: 0o600, project: 0
 /** Mode of a directory created for a settings file: owner-only for the global one, like the file it holds. */
 const NEW_DIR_MODE: Record<SettingsScope, number> = { global: 0o700, project: 0o777 };
 
+/** A read-only call must not stall startup on a lock a killed process left (stale only after 10 s). */
+const READ_LOCK_WAIT_MS = 200;
+/** A write holds the lock across fdatasync, which takes tens of ms on a slow disk: queued writers outlast 200 ms. */
+const WRITE_LOCK_WAIT_MS = 5_000;
+const LOCK_RETRY_MS = 20;
+const sleeper = new Int32Array(new SharedArrayBuffer(4));
+
+/** Take the lock, retrying only on ELOCKED until the deadline; sleeps without spinning to stay synchronous. */
+function acquireLockSync(path: string, waitMs: number): () => void {
+	const deadline = Date.now() + waitMs;
+	for (;;) {
+		try {
+			return lockfile.lockSync(path, { realpath: false });
+		} catch (error) {
+			if ((error as { code?: unknown } | null)?.code !== "ELOCKED" || Date.now() >= deadline) {
+				throw error;
+			}
+			Atomics.wait(sleeper, 0, 0, LOCK_RETRY_MS);
+		}
+	}
+}
+
 export class FileSettingsStorage implements SettingsStorage {
 	private globalSettingsPath: string;
 	private projectSettingsPath: string;
@@ -44,33 +66,6 @@ export class FileSettingsStorage implements SettingsStorage {
 		this.projectSettingsPath = join(resolvedCwd, CONFIG_DIR_NAME, "settings.json");
 	}
 
-	private acquireLockSyncWithRetry(path: string): () => void {
-		const maxAttempts = 10;
-		const delayMs = 20;
-		let lastError: unknown;
-
-		for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-			try {
-				return lockfile.lockSync(path, { realpath: false });
-			} catch (error) {
-				const code =
-					typeof error === "object" && error !== null && "code" in error
-						? String((error as { code?: unknown }).code)
-						: undefined;
-				if (code !== "ELOCKED" || attempt === maxAttempts) {
-					throw error;
-				}
-				lastError = error;
-				const start = Date.now();
-				while (Date.now() - start < delayMs) {
-					// Sleep synchronously to avoid changing callers to async.
-				}
-			}
-		}
-
-		throw lastError instanceof Error ? lastError : new Error("Failed to acquire settings lock");
-	}
-
 	withLock(scope: SettingsScope, fn: (current: string | undefined) => string | undefined): void {
 		const path = scope === "global" ? this.globalSettingsPath : this.projectSettingsPath;
 		const dir = dirname(path);
@@ -80,15 +75,18 @@ export class FileSettingsStorage implements SettingsStorage {
 		try {
 			if (existsSync(dir)) {
 				try {
-					release = this.acquireLockSyncWithRetry(path);
+					release = acquireLockSync(path, READ_LOCK_WAIT_MS);
 				} catch (error) {
 					// Another process holds the lock: a read-only call still reads, because writers replace the file by
-					// rename and a lock-free read never sees half of it. A write keeps needing the lock.
+					// rename and a lock-free read never sees half of it. A write waits for the lock instead.
 					const code = (error as { code?: unknown } | null)?.code;
-					if (code !== "ELOCKED" || fn(existsSync(path) ? readFileSync(path, "utf-8") : undefined) !== undefined) {
+					if (code !== "ELOCKED") {
 						throw error;
 					}
-					return;
+					if (fn(existsSync(path) ? readFileSync(path, "utf-8") : undefined) === undefined) {
+						return;
+					}
+					release = acquireLockSync(path, WRITE_LOCK_WAIT_MS);
 				}
 				const current = existsSync(path) ? readFileSync(path, "utf-8") : undefined;
 				const next = fn(current);
@@ -104,7 +102,7 @@ export class FileSettingsStorage implements SettingsStorage {
 				return;
 			}
 			mkdirSync(dir, { recursive: true, mode: NEW_DIR_MODE[scope] });
-			release = this.acquireLockSyncWithRetry(path);
+			release = acquireLockSync(path, WRITE_LOCK_WAIT_MS);
 			if (existsSync(path)) {
 				next = fn(readFileSync(path, "utf-8"));
 			}
