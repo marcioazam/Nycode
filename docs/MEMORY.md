@@ -444,6 +444,7 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   em `result.json` (`config.task.git_commit_id`) em todas essas versões, e o S2 o confere (ADR-0051). Evidência:
   `~/.local/share/uv/tools/harbor/uv-receipt.toml`; a classe base que `bench/harbor/nycode_agent.py` importa, em
   `harbor/agents/installed/` das duas versões no cache do uv.
+- 2026-12-11 extensões: resume, fork, `/new` e reload criam um runtime novo com instâncias novas das extensões; o estado em closure (índices, contadores) começa vazio enquanto as entradas da sessão continuam. Um nome gerado por contador em memória (os handles `ctx-N` do `experimental.contextIndex`) precisa continuar acima dos que já estão nas entradas, senão o recibo antigo e a saída nova dividem o mesmo nome. Evidência: `core/agent-session/agent-session-runtime.ts:209-235` (`teardownCurrent` + `createReplacement`) e `core/agent-session/extensions/extension-host.ts:382-424`; `packages/coding-agent/test/core/context-index/context-index.test.ts` ("continues numbering above the receipts").
 - 2026-12-11 tui: extensão embutida que alcança um campo privado do TUI por cast (`tui as never`, `as unknown as`)
   não tem checagem de tipo, e uma refatoração da TUI a quebra sem erro nem teste vermelho. A divisão do
   `tui-alt-screen.ts` em `alt-screen/` (#539) trocou o campo `openUrl` por uma constante do construtor; a
@@ -604,6 +605,16 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   Evidência: PR #595, job `mcp-conformance` de `c831dc2cf` (`auth/resource-mismatch` deixou de reportar
   `authorization-server-metadata` depois que o cliente passou a conferir o recurso antes de consultar o servidor de
   autorização).
+- 2026-12-13 coding-agent: `FileSettingsStorage.withLock` (`settings-storage.ts`) segura o lock durante o
+  `writeFileAtomicSync` (com `fdatasync`) e desistia após 10 tentativas x 20 ms (~200 ms, espera ocupada): num disco
+  lento, escritores concorrentes enfileirados estouravam o prazo e o último falhava com ELOCKED ("Lock file is already
+  being held"). Evidência: CI run 49057057425 (head 2559b0b5a), `claude-compat/commands/settings.test.ts`, 1 de 120
+  runs; sonda com `fdatasync` atrasado 80 ms via `strace -e inject`: 4 de 4 iterações vermelhas, 0 de 4 sem atraso.
+  Agora `acquireLockSync(path, waitMs)` espera até um prazo com `Atomics.wait`: leitura 200 ms (não travar a
+  partida num lock de processo morto, stale só após 10 s), escrita 5 s. Contrato do teste L3-02
+  (`atomic-config-write.test.ts`): antes a escrita sob lock alheio falhava de imediato; agora espera até 5 s e então
+  falha com o mesmo erro sem tocar o arquivo; a leitura não mudou. `auth-storage.ts` e `trust-manager.ts` mantêm o
+  mesmo giro de 10 x 20 ms.
 - 2026-12-13 ci: mudar um arquivo de shell do upstream que não é costura ativa reprova o `ci-static`: `shellcheck -x` e
   `shfmt -i 2` rodam no arquivo inteiro alterado, e o upstream usa outro estilo (indentação de 4 espaços, `SC2054`).
   Reformatar é proibido (08, seção 7, regra 2), então a edição vira costura em `scripts/fork/seams.txt`.

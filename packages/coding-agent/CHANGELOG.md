@@ -100,6 +100,7 @@
 - Denying `mcp__*` for a subagent also denies the MCP resource tools (`list_mcp_resources`, `list_mcp_resource_templates`, `read_mcp_resource`), which `tool_search` could otherwise load
 - `headless-lean` now recognizes the embedded `# Working contract (Nycode)` title, so the short headless contract replaces it
 - The `mcp_servers` prompt section no longer lists a connected server when `--tools`/`--exclude-tools` leave the session none of its tools
+- `experimental.contextIndex` handles no longer collide after `/resume`, fork, `/new` or reload: new outputs are numbered above the highest `ctx-N` receipt already in the session, and `context_search` answers a handle it did not index (an invented one or a receipt from before the resume) with an explicit message instead of searching the new outputs
 - In fullscreen mode, code block headers show the clickable `⧉ copiar` button again, and a click copies the block; before, every header showed `/copy-code`, because the `code-blocks` extension wrapped a TUI field that the alternate-screen renderer split (#539) had removed. The extension now uses the public `handleLinkScheme` hook of `@nycode/tui`
 - In RPC and ACP mode, a permission confirm (such as a declarative `ask` rule) reaches the client again as a `confirm` request; before, the built-in confirm card (`folha`) answered it with a denial, because its card needs a terminal. The cards now replace `confirm` and `notify` only in the TUI
 - RPC `get_last_assistant_text` answers `{"text": null}` when the session has no assistant text, as `docs/rpc-commands.md` and the wire type say; before, `data` was an empty object
@@ -186,6 +187,7 @@
 - A click in the full-screen TUI opens only `http`, `https` and `mailto` links; a `file:` link, which the system opener could run, no longer opens
 - The output of a `!` command in interactive mode is held as a bounded tail (the last 2000 lines or 100 KB; an oversized single line is cut from its head) instead of every chunk, so a large output no longer grows memory and redraw time without limit; the truncation note stays and the full output remains in the executor's file
 - The cross-session delivery confirmation says how many characters of a message longer than 400 it does not show (`… (N more characters)`); the server delivers up to 1 MiB
+- A settings write waits up to 5 s for another process's lock instead of failing after about 200 ms, so concurrent writers on a slow disk no longer lose a write; read-only loads keep the 200 ms wait.
 
 ### Removed
 
