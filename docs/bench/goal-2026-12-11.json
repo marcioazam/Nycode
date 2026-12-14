@@ -3,7 +3,7 @@
   "main_start": "85dcb369b",
   "budget": "no cap (owner 2026-12-11 ~03:10/03:15); --budget-usd is a non-binding technical parameter (>= 3x the sota plan max)",
   "criteria": {
-    "a_suites_ahead": "open",
+    "a_suites_ahead": "open; the TB 2.1 part is unlikely with the known arms (decisions.TB_feasibility_2026_12_13); not BLOQUEADO (goal text of 2026-12-11 ~03:15: only what is out of reach); the internal aggregate is measured by the final round",
     "b_eleven_dimensions": "open",
     "c_soteiros_and_footprint": "open",
     "d_merged_readme_reviewed": "open"
@@ -604,6 +604,31 @@
         },
         "summary_tool": "goal11-tools/r2-ext-summary.py (local state), run from a bench checkout, $HOME paths replaced by ~/"
       }
+    },
+    {
+      "id": "goal11-tb21-r3-20261212",
+      "status": "running as of 2026-12-13 21:00 -03: started 2026-12-12 22:45:36; relaunched 2026-12-13 18:58 as the systemd user unit goal11-r3-a3 under systemd-inhibit sleep:idle (same supervisor, args and env; PYTHONUNBUFFERED=1)",
+      "arms": [
+        "nycode",
+        "nycode-h20",
+        "nycode-h17",
+        "nycode-h17-placebo",
+        "nycode-h22",
+        "nycode-h11-h16-h23"
+      ],
+      "k": 2,
+      "runs": 972,
+      "budget_usd": 1000,
+      "prereg": "docs/bench/goal-2026-12-11.md, 'Rodada 3: desenho condicional' and its amendments, 'Retirada do braço H17 + H20 e regras da rodada 3', 'Linha de pré-início da rodada 3'",
+      "incidents": [
+        "attempt 1 (2026-12-12 22:45:36 to ~00:14) stopped on the account limit; 9 ApiRateLimitError rows moved to resume-removed.jsonl (backup resume-backups/20261213T051059Z); attempt 2 started 02:11:01",
+        "host suspended 2026-12-13 03:21:24 (systemd-logind, not requested by the round), woke ~10:19, shut down 10:19:48, back 18:40; supervisor and runner died with 41-42 rows per arm",
+        "7 in-flight trials died without a row (2 compile-compcert, 5 schemelike-metacircular-eval; containers Exited 137): --resume redoes them; their 14 containers and 7 networks removed",
+        "1 row written at 10:19:33 (nycode-h11-h16-h23 compile-compcert rep 0, NonZeroAgentExitCodeError, wall_s 25127, US$ 0.011; exception.txt: 401 OAuth access token has expired): infra, moved to resume-removed.jsonl with goal11-tools/strip-row.py (backup resume-backups/20261213T215802Z) so --resume redoes it, like the 7 rowless trials of the same event; decided from the error text and the journal only, before any outcome"
+      ],
+      "spent_usd": null,
+      "records": null,
+      "results": null
     }
   ],
   "spend_usd": 147.92,
@@ -1392,6 +1417,36 @@
         "goal11-tb21-r3-ext.sh": "7049a57a..."
       },
       "review": "bench-reviewer before any outcome: no case decides differently from the text; three guards added (k2 refused after the extension or over an existing outcome; k4 arms checked against outcome.json; checkout a959af4b8 and stats sha256 checked; k=2 completeness in the extension)"
+    },
+    "TB_feasibility_2026_12_13": {
+      "when": "2026-12-13, zero cost, before any round 3 outcome",
+      "tool": "goal11-tools/tb-feasibility.py sha256 0d435112ad4d4996... (type annotation only after the review; output identical), output tb-feasibility.txt sha256 fb989f0148a192ee... (reproduced byte for byte by the bench-reviewer)",
+      "model": "reference runs fixed; Nycode true per-task success = round 2 control at k=4 (Jeffreys posterior mean) shifted on the logit scale to a target mean; 1,000 simulated k=2 final rounds; P = task-clustered bootstrap P(mean diff > 0), ties 0 (2,000 numpy resamples); power = share with P >= 0.80",
+      "calibration": "check, not calibration: at the measured control (0.793) the simulated median P vs Pi is 0.08; on real k=2 subsets of the control the observed P ranges 0.045 to 0.205 (0.069 at k=4)",
+      "power_vs_pi": {
+        "0.793": 0.0,
+        "0.820": 0.0,
+        "0.846": 0.06,
+        "0.860": 0.16,
+        "0.880": 0.55,
+        "0.900": 0.87
+      },
+      "power_vs_cc": {
+        "0.793": 0.0,
+        "0.820": 0.01,
+        "0.846": 0.13,
+        "0.860": 0.29,
+        "0.880": 0.66,
+        "0.900": 0.93
+      },
+      "reading": "accuracy alone needs a true ~88% for even odds vs Pi and ~90% for 0.87 power (+9 to +11 pp over the measured control); the load estimate 82.7% is a ceiling (k=4 extension at Pi-level load: control -1.9 pp [-6.2; +2.5]); best measured arm H7 +0.9 pp at k=4; HarnessTax (context, not a ceiling): Codex component removals -1.9% [-5.0; +1.0], shorter tool descriptions +5.0% [-1.7; +11.7]; cost per solved is 1.37x Pi and must be ahead too",
+      "decision": "orchestrator assessment, not BLOQUEADO (goal text of 2026-12-11 ~03:15: BLOQUEADO only for what is out of reach; decisions are delegated): with the known arms the TB part of (a) is unlikely (against Pi, the harder of the two, power <= ~0.16 up to a true 86%, 0.29 against CC; ~88-90% needed), no path found so far, the criterion does not change. Delegated decision: the final TB round still runs (it feeds dimensions 1-6 and 10 of (b) and the README); after round 3 the cycle continues with research for larger TB levers, and every new hypothesis states its expected effect against this bar before preregistration",
+      "optimistic_structured_case": "raw rates, Nycode reaches the reference's rate on every task where it did better and keeps its own elsewhere: true 0.901 and power 0.99 vs Pi (0.880 and 0.96 vs CC); inflated by the max of two noisy rates, and it needs all 20 Pi-better tasks fixed, whose failures the forensics puts mostly on sampling and environment",
+      "sensitivity": "bench-reviewer, 600 simulations each: Laplace prior, gain only on mixed tasks, gain proportional to headroom, gain only where Pi is ahead, k=2 control: the needed true accuracy stays ~88-90%; best case (gain only where Pi is ahead) power 0.68 at 88%",
+      "not_modelled": "Nycode infra exclusions and refusals in the final round (second order)",
+      "review": "bench-reviewer bg-c38e2a04 (2026-12-13): changes-requested, 2 should-fix and 5 nits applied; re-check approved, 4 nits applied",
+      "research_2026_12_13": "docs/research/2026-12-13-alavancas-tb.md (perplexity-scout, Perplexity + Exa + Keenable, primary pages): no mechanism with ablation evidence of >= +5 pp fits a headless run without benchmark-fitted information; the only generic one with a number (finish hook) is worth up to ~+2 pp; no preregistration",
+      "research_2026_12_13_fronts": "docs/research/2026-12-13-quatro-frentes-tb.md (four parallel fronts: Anthropic and Pi prompting guidance, TB harness spread and per-task issues, papers, cost and latency; 18 verified findings): supports what round 3 already tests (H17, indirectly H20, the lean arm); dropped elapsed time in the prompt, restart on quit, container CPU info; parallel-call prompting measured and dropped (6.4% vs Pi 7.6%, CC 8.3%); no new hypothesis before round 3"
     }
   }
 }

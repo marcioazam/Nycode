@@ -3,6 +3,7 @@ import {
 	getCapabilities,
 	type ImageProtocol,
 	isImageLine,
+	isSafeHyperlinkTarget,
 	setCapabilities,
 	type TerminalCapabilities,
 } from "../image/terminal-image.ts";
@@ -68,6 +69,8 @@ const ENABLE_ALL_MOTION_MOUSE = "\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1004h\x1
 const DISABLE_MOUSE = "\x1b[?1006l\x1b[?1004l\x1b[?1003l\x1b[?1002l\x1b[?1000l";
 const FOCUS_IN = "\x1b[I";
 const FOCUS_OUT = "\x1b[O";
+// Only these schemes reach the host opener on a click; `file:` and custom handlers stay plain text.
+const OPENABLE_SCHEME = /^(?:https?|mailto):/i;
 const OSC133_PROMPT_START = /^\x1b\]133;A(?:\x07|\x1b\\)/;
 const PAGE_SCROLL_OVERLAP = 4;
 const ALT_WHEEL_SCROLL_MULTIPLIER = 5;
@@ -148,6 +151,8 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 	private readonly onRightClickPaste: (() => void) | undefined;
 	private copyOnSelect: boolean;
 	private readonly copySelection: CopySelection | undefined;
+	// nycode: K10 in-process handlers for OSC 8 link schemes (public-hooks.ts handleLinkScheme)
+	private readonly linkHandlers = new Map<string, (url: string) => void>();
 
 	constructor(
 		terminal: Terminal,
@@ -194,15 +199,20 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 			getScreen: () => this.previousScreen,
 			requestRender: () => this.requestRender(),
 			requestViewRender: () => this.requestViewRender(),
-			openLink: openUrl
-				? (url) => {
-						try {
-							openUrl(url);
-						} catch (error) {
-							this.flash(`Open link failed: ${describeError(error)}`, ERROR_FLASH_DURATION_MS);
-						}
-					}
-				: undefined,
+			// nycode: K10 transcript links come from model output: a registered scheme handler, else only safe web or mail
+			// targets open. A click hands the URL to the OS opener, which may run a `file:` target (a .bat, a .desktop).
+			openLink: (url) => {
+				const open =
+					this.linkHandlers.get(url.slice(0, url.indexOf(":") + 1)) ??
+					(openUrl && isSafeHyperlinkTarget(url) && OPENABLE_SCHEME.test(url) ? openUrl : undefined);
+				if (!open) return false;
+				try {
+					open(url);
+				} catch (error) {
+					this.flash(`Open link failed: ${describeError(error)}`, ERROR_FLASH_DURATION_MS);
+				}
+				return true;
+			},
 			dispatchClick: (event, clickCount) => this.dispatchSelectionClick(event, clickCount),
 			onSelectionReleased: () => {
 				if (this.copyOnSelect) void this.copyActiveSelectionToClipboard();
@@ -304,6 +314,11 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 	// nycode: K10 selection state for built-in extensions (public-hooks.ts)
 	isSelectionPressActive(): boolean {
 		return this.selection.isPressActive;
+	}
+
+	// nycode: K10 in-process handler for an OSC 8 link scheme, for built-in extensions (public-hooks.ts)
+	setLinkHandler(scheme: string, handler: (url: string) => void): void {
+		this.linkHandlers.set(scheme, handler);
 	}
 
 	private getPrimaryScrollView(): ScrollView {
