@@ -112,7 +112,7 @@ A server that rejects `initialize` is asked with `server/discover` and spoken to
 
 Set `"protocol": "2026-07-28"` to use the stateless revision with a server that speaks both.
 
-With `2026-07-28` servers, nycode answers their requests for the workspace roots, and fails tool calls that ask for other input (elicitation or sampling), which nycode does not support. Nycode follows their tool list changes on a `subscriptions/listen` stream, which it reopens when it ends.
+With `2026-07-28` servers, nycode answers their requests for the workspace roots and for elicitation (form and URL, declined when there is no UI). Tool calls that ask for sampling fail, because nycode does not support it. Nycode follows their tool list changes on a `subscriptions/listen` stream, which it reopens when it ends.
 
 ## Migrate configuration from another client
 
