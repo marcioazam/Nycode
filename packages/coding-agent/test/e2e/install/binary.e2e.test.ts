@@ -1,6 +1,7 @@
-// The standalone binary: `bun build --compile` of dist/bun/cli.js (the `build:binary` step without its `npm run build`,
-// which would rewrite the shared dist/bundle), compiled into a sandbox directory with the assets that sit next to it
-// in a release. NYCODE_E2E_BINARY names a ready binary instead. Bun comes from PATH; without it the suite fails.
+// The standalone binary: `bun build --compile` of the `build:binary` entrypoints (dist/bun/cli.js, its lazily loaded
+// dist/bun/cli-main.js and the workers), without its `npm run build` (which would rewrite the shared dist/bundle),
+// compiled into a sandbox directory with the assets that sit next to it in a release. NYCODE_E2E_BINARY names a ready
+// binary instead. Bun comes from PATH; without it the suite fails.
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

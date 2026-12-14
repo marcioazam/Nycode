@@ -16,6 +16,8 @@ test("E1-5 a user skill is loaded by /skill:<name> with the arguments; the skill
 	// A top-level headless run drops the `skill` tool (ADR-0052, #595): the model is not offered the list.
 	expect((await runCli(box, ["-p", "hello"])).code).toBe(0);
 	const [lean] = llm.turns();
+	// The default -p request still carries tools, so the absences below are not vacuous.
+	expect(lean && toolNames(lean)).toContain("bash");
 	expect(lean && toolNames(lean)).not.toContain("skill");
 	expect(JSON.stringify(lean?.body.tools)).not.toContain("/pdf-tools - ");
 	// The user-typed /skill:<name> still loads the body.
