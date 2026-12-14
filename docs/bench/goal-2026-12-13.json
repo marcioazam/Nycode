@@ -320,11 +320,11 @@
     }
   },
   "spend_usd": {
-    "this_goal": 25.5587,
+    "this_goal": 29.6746,
     "notes": [
-      "this_goal = 9.0584 + 7.1274 + 4.959 + 4.4139",
+      "this_goal = 9.0584 + 7.1274 + 4.959 + 4.4139 + 4.1159",
       "round 3 supervisor attempt 1 (US$ 9.0584) is counted in full although it started before this goal's start at 20:38 (ended 21:21); attempt 2 US$ 7.1274",
-      "bench-pr round #616 US$ 4.959 and bench-pr round #592 US$ 4.4139",
+      "bench-pr round #616 US$ 4.959, bench-pr round #592 US$ 4.4139 and bench-pr round #598 US$ 4.1159 (1.5611 + 2.2805 + 0.2742)",
       "session and subagent tokens are excluded (subscription)"
     ]
   },
@@ -429,23 +429,24 @@
     {
       "number": 598,
       "branch": "test/e2e-suite",
-      "head": "01413a690",
-      "local_head": "727b678ed",
+      "head": "727b678ed",
       "class": "functional (packages/coding-agent/src)",
-      "gate": "verify-all full exit 0 (759.5 s) on 01413a690; proof .git/worktrees/nycode-e2e/git-deliver/proof-01413a6900836d9f9f05a17e47fc6292869a6ea3.json",
+      "gate": "verify-all full exit 0 on 727b678ed (git-delivery bg-63e99c92, ship --no-merge, 2026-12-14 ~06:28): integrate a no-op (head already contained main 9c05c8ea9), deps 2.3 s, model-data 0.2 s, verify-full 765.2 s, all exit 0; proof .git/worktrees/nycode-e2e/git-deliver/proof-727b678ed03b26e76bf8a99aeedf535f3bb73689.json; pushed; PR body updated with the gate proof (gh pr edit, checked: only a trailing newline differs)",
       "gate_history": [
         "1 adceb6953 FAIL: ruff format of test_verify_all.py; instruction-budget repo +6 tokens; fix 8feef107c",
         "2 8feef107c FAIL: ts-coverage 75% (45 of 180 changed lines; floor 80%, ADR-0053); fix cdc864380",
         "3 cdc864380 FAIL: e2e 7 tests in 4 files (contracts changed by #595); fix 01413a690",
         "4 01413a690 PASS: verify-all full 759.5 s",
-        "5 2a76d47bd (integrate of main 9c05c8ea9, clean merge) FAIL: e2e I3-10, 1 of 1119 tests (verify-full 769.5 s; log ~/.cache/git-deliver/nycode-e2e/20261214T085954Z-gate/): contract changed by #592 (unknown handle ctx-9 now answers 'Handle ctx-9 is not indexed in this session: ...', context-index.ts lines 53-56, unit test context-index.test.ts:190); fix 727b678ed asserts the new exact text (absent-term case keeps 'No indexed output matches.'), spec 0013 records old and new contract, test file 6 of 6; doces: same 12 justified spots, none in that test; eleventh code-reviewer pass on the merge and 727b678ed approved with no finding; nothing pushed by the failed run; gate reruns on 727b678ed (git-delivery bg-63e99c92)"
+        "5 2a76d47bd (integrate of main 9c05c8ea9, clean merge) FAIL: e2e I3-10, 1 of 1119 tests (verify-full 769.5 s; log ~/.cache/git-deliver/nycode-e2e/20261214T085954Z-gate/): contract changed by #592 (unknown handle ctx-9 now answers 'Handle ctx-9 is not indexed in this session: ...', context-index.ts lines 53-56, unit test context-index.test.ts:190); fix 727b678ed asserts the new exact text (absent-term case keeps 'No indexed output matches.'), spec 0013 records old and new contract, test file 6 of 6; doces: same 12 justified spots, none in that test; eleventh code-reviewer pass on the merge and 727b678ed approved with no finding; nothing pushed by the failed run; gate reruns on 727b678ed (git-delivery bg-63e99c92)",
+        "6 727b678ed PASS: verify-all full 765.2 s"
       ],
-      "bench_pr": "real round after #616 merges, against base 0ea0ea895",
-      "review": "bg-21324ffa approved adceb6953..cdc864380; bg-d4d701d6 approved cdc864380..01413a690 (nits in local 56150d85c)",
-      "doces": "01413a690: DOCE; whole branch vs origin/main on 56150d85c: TRAVESSURA, 9 high + 3 review, justified in PR body and spec 0013",
-      "ci": "13/13 pass on 01413a690, settled 2026-12-14 02:20:32 (test (coding-agent) 10m17s)",
-      "state": "open",
-      "shipped_by": "git-delivery bg-e45deaf6, --no-merge"
+      "bench_pr": "real round 2026-12-14 06:29:26 to 06:45:17 on 727b678ed (unit bench-pr-598, log ~/.local/state/nycode-runs/bench-pr-598.log, round json docs/bench/rounds/2026-12-14-pr598-727b678ed03b.json on the PR branch): PASS at look 2 (alpha 0.1), n=42 tasks, 180 live runs, 0 reused, 0 excluded; accuracy vs base 90% two-sided interval (paired-by-task BCa bootstrap, RUNBOOK line 228) -2.5 to +2.9 pp (ci [-0.0251, 0.0291]); cost ratio 1.033, turns ratio 1.00, wall ratio 0.77; no task or security regression; the only failed runs were s5 multi-schedkit (reps 0 and 2) and multi-timekit (rep 1); spend US$ 4.1159 (1.5611 + 2.2805 + 0.2742); gate is a non-inferiority test (PASS when the lower limit of the two-sided 90% interval, paired-by-task BCa bootstrap, is above -10 pp; RUNBOOK lines 228-230); the interval is measured against base 0ea0ea895 and the gated head contains main 9c05c8ea9 (#595, #616 and #592 among the merges after that base), so it measures the branch integrated with main, not the PR alone; data commit bafdd17eb pushed (round json, baseline-main tasks_updated, README base line US$ 12.36 -> 12.37), bench-pr success posted on it",
+      "review": "bg-21324ffa approved adceb6953..cdc864380; bg-d4d701d6 approved cdc864380..01413a690 (nits in local 56150d85c); eleventh pass bg-71d274ae on the merge of main 9c05c8ea9 (2a76d47bd) and 727b678ed: approved, no finding; no other E2E or unit test of the branch depends on #592's handle numbering or unknown-handle text or on #616's lock timing; the new I3-10 assertion is stricter than the old one",
+      "doces": "01413a690: DOCE; whole branch vs origin/main on 56150d85c: TRAVESSURA, 9 high + 3 review, justified in PR body and spec 0013; on 727b678ed vs origin/main 9c05c8ea9: the same 12 justified spots, none in the I3-10 test",
+      "ci": "13/13 pass on 727b678ed before the round (bench-pr pending then); re-running on bafdd17eb",
+      "state": "open, merging",
+      "data_head": "bafdd17eb",
+      "shipped_by": "git-delivery bg-63e99c92, --no-merge"
     }
   ],
   "decisions": [
@@ -476,7 +477,8 @@
       "592@0e87b5e98": 4.57,
       "595@da42d8016": 5.16,
       "616@639acb87d": 4.959,
-      "592@b98a9b8d8": 4.4139
+      "592@b98a9b8d8": 4.4139,
+      "598@727b678ed": 4.1159
     },
     "bench_pr_round_cost_usd_note": "598@55ef0dbeb (US$ 4.36) and 592@0e87b5e98 (US$ 4.57) have no round JSON in docs/bench/rounds/ (those PRs did not merge then): local state, summary.md and verdict.json (PASS, spend confirmed) in ~/.local/state/bench/runs/55ef0dbeb0413773c2d5d492a32b2eda56ecfea8/ and ~/.local/state/bench/runs/0e87b5e98c339581dd05046f9fe53f5ce7871527/",
     "bench_pr_round_share_measured": [
@@ -496,6 +498,15 @@
         "five_hour_pct": 47,
         "seven_day_pct_before": 75,
         "seven_day_pct_after": 78
+      },
+      {
+        "at": "2026-12-14T06:45-03:00",
+        "round": "598@727b678ed",
+        "spend_usd": 4.1159,
+        "five_hour_pct_before": 47,
+        "five_hour_pct": 67,
+        "seven_day_pct_before": 78,
+        "seven_day_pct_after": 81
       }
     ],
     "other_users_of_the_account": "none: no Nycode session used provider 'anthropic' in those windows (goal11-tools/account-usage-window.py); ~/.claude/projects shows only the 20-min haiku token keepalives",
