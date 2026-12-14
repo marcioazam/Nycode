@@ -1,0 +1,67 @@
+Untruncated tail of the perplexity-scout bg-a82ce4b5 handback (2026-12-14), copied by the orchestrator from the
+completion notification (the stored transcript caps the text at 20,000 characters and cuts inside the exa row).
+
+## Consultas (queries and providers)
+
+| Question | Provider and tool | Query topic |
+|---|---|---|
+| Q1 | perplexity_search | masking vs summarization (Complexity Trap), short trajectories, Terminal-Bench |
+| Q1 | perplexity_search with `domains` anthropic.com, claude.com | context editing, `clear_tool_uses`, memory tool, cache trade-off |
+| Q1 | parallel:web_search | Complexity Trap, OpenHands condenser, tool-result clearing on Terminal-Bench |
+| Q1 | paper_search:search_arxiv | Complexity Trap (identity check) |
+| Q1/Q2 | exa:web_search_exa | token and cost papers for coding agents (surfaced R11, R14 and R9-adjacent work) |
+| Q2 | perplexity_search with `domains` | Claude effort parameter trade-offs |
+| Q2 | perplexity_search `sources` web+scholar | A/B of concise output, thinking budget, tool-call batching |
+| Q2 | parallel:web_search | effort docs, context editing, concise output |
+
+Readers (12 fetches):
+- parallel:web_fetch ×10: arxiv abs 2508.21433, platform.claude.com optimizing-for-cost-and-intelligence, arxiv abs
+  2609.32961, arxiv html 2611.22238, arxiv html 2609.32961, arxiv html 2508.21433, arxiv html 2609.26779,
+  platform.claude.com context-editing, arxiv html 2607.12161v5, omnara.com blog.
+- exa:web_fetch_exa ×2 URLs in one call: platform.claude.com effort, anthropic.com news/context-management.
+- The two abs-page fetches (arxiv.org/abs/2508.21433 and arxiv.org/abs/2609.32961) returned only the abstract or
+  header. The claims rely on the html fetches.
+
+Budget spent: Perplexity 4/4, independent searches 4/4, fetches 12/12. No provider failed and no retry was needed.
+Perplexity was not the only provider on any decision-driving claim. `quote_check.py` was not run because this role has
+no shell, so every row uses the reader path.
+
+## Lacunas (gaps)
+
+- The deliverable file was not written (role boundary; no write tool).
+- Perplexity said no measurement exists for short trajectories. The primary text (R3) has one, so that Perplexity gap
+  was contradicted rather than corroborated.
+- Not fetched (fetch budget spent), so none is a table row:
+  - anthropic.com/news/claude-opus-4-5 (the 76% / 48% fewer-token claims, found only by Perplexity)
+  - arxiv 2610.22732 TokenEconomizer (-18.4-30.9% cost, SWE-Bench)
+  - dl.acm.org minification (-42% input, 50.0% → 38.0%)
+  - arxiv 2610.25516 ContextCompact ("short sessions unchanged")
+  - arxiv 2606.24820 SHERLOC
+  - arxiv 2601.11868 (Terminal-Bench paper)
+  - arxiv 2601.16746 SWE-Pruner
+  - arxiv 2607.02911 CoACT
+  - arxiv 2605.18854 (OpenHands condenser on DiscoveryBench)
+  - the TAE-Bench page (batching, non-coding)
+  - the JetBrains blog, the OpenHands blog, claude.com/blog/reducing-cost-and-improving-performance-with-claude-platform
+    and the Medium effort-levels post
+- Not corroborated by an independent origin:
+  - R5, R19-R25 (Anthropic internal evals, one origin; not reproducible).
+  - R26 (vendor blog).
+  - R9 and R10 (single paper, partly corroborated in direction by R7 and R8).
+- The optimizing-for-cost page was read in excerpt mode, not in full. The workload of the "shorter answers" experiment
+  is not identified in the excerpts read.
+- All Terminal-Bench compression evidence (R11, R14) uses open-weight models and other scaffolds: Terminus-2 and a local
+  harness. Transfer to Sonnet 5.5 in Nycode is unverified. R7 and R8 use local vLLM, and R7's cache prices were set as
+  a parameter (tenth-price and full-price), not Anthropic's real billing.
+- No data found for:
+  - Sonnet 5.5 at `low`
+  - any effort-level A/B on Terminal-Bench
+  - tool-output management measured on Claude-class models with contexts under 10k
+  - a controlled A/B of concise-output instructions or fewer-larger-calls on a coding or terminal benchmark
+  - OAuth-subscription support for the context-management beta
+- Several pages are undated, and R7's date is inferred from the arXiv id only.
+
+## Providers, failures
+
+Providers used: Perplexity (4 calls), parallel (web_search ×2, web_fetch ×10), paper_search (search_arxiv), exa
+(web_search_exa, web_fetch_exa). No provider failure.

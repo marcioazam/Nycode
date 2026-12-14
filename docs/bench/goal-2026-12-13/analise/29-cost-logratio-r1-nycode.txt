@@ -1,0 +1,32 @@
+# python3 ~/.local/state/bench/goal11-tools/cost-logratio.py [tokens-light.py docs/bench/goal-2026-12-11/tb21-r1/arms/nycode/runs.jsonl] [tokens-light.py docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl] 10 tokens_total
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+# [tokens-light.py ...] = ~/.local/state/bench/goal11-tools/tokens-light.py docs/bench/goal-2026-12-11/tb21-r1/arms/nycode/runs.jsonl > /tmp file (enriched copy with tokens_total, not versioned)
+# [tokens-light.py ...] = ~/.local/state/bench/goal11-tools/tokens-light.py docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl > /tmp file (enriched copy with tokens_total, not versioned)
+tasks 81; geometric-mean ratio 1.467x; ratio of sums 1.482x
+top 10 by log ratio (share of the summed log):
+  break-filter-js-from-html                     focus 443639.0000 ref 2554.0000 ratio    173.70x log +5.16 (17%)
+  crack-7z-hash                                 focus 109820.5000 ref 5101.5000 ratio     21.53x log +3.07 (10%)
+  extract-moves-from-video                      focus 1549094.0000 ref 78352.5000 ratio     19.77x log +2.98 (10%)
+  feal-differential-cryptanalysis               focus 431315.0000 ref 27142.0000 ratio     15.89x log +2.77 (9%)
+  vulnerable-secret                             focus 69276.5000 ref 5319.0000 ratio     13.02x log +2.57 (8%)
+  torch-tensor-parallelism                      focus 40358.0000 ref 9557.5000 ratio      4.22x log +1.44 (5%)
+  video-processing                              focus 93494.0000 ref 23437.5000 ratio      3.99x log +1.38 (4%)
+  custom-memory-heap-crash                      focus 111771.5000 ref 39268.5000 ratio      2.85x log +1.05 (3%)
+  install-windows-3.11                          focus 3631769.0000 ref 1506598.5000 ratio      2.41x log +0.88 (3%)
+  compile-compcert                              focus 82331.0000 ref 36348.5000 ratio      2.27x log +0.82 (3%)
+  without the top 1: geometric mean 1.382x (n 80)
+  without the top 2: geometric mean 1.335x (n 79)
+  without the top 3: geometric mean 1.289x (n 78)
+  without the top 5: geometric mean 1.210x (n 76)
+bottom 10:
+  winning-avg-corewars                          focus 148787.5000 ref 192853.0000 ratio     0.772x log -0.26
+  largest-eigenval                              focus 47163.0000 ref 62648.0000 ratio     0.753x log -0.28
+  adaptive-rejection-sampler                    focus 61619.0000 ref 86247.5000 ratio     0.714x log -0.34
+  overfull-hbox                                 focus 119845.5000 ref 176261.5000 ratio     0.680x log -0.39
+  mailman                                       focus 109077.0000 ref 188999.0000 ratio     0.577x log -0.55
+  chess-best-move                               focus 15129.5000 ref 27632.0000 ratio     0.548x log -0.60
+  path-tracing-reverse                          focus 207748.5000 ref 388380.5000 ratio     0.535x log -0.63
+  write-compressor                              focus 41719.0000 ref 84538.5000 ratio     0.493x log -0.71
+  path-tracing                                  focus 254999.0000 ref 631831.5000 ratio     0.404x log -0.91
+  gpt2-codegolf                                 focus 55441.5000 ref 151367.0000 ratio     0.366x log -1.00
+median per-task ratio 1.329x

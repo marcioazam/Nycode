@@ -1,0 +1,12 @@
+# python3 ~/.local/state/bench/goal11-tools/token-parts.py [docs/bench/goal-2026-12-11/tb21-r2-ext/arms/nycode/runs.jsonl | rep>=2] docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+# [docs/bench/goal-2026-12-11/tb21-r2-ext/arms/nycode/runs.jsonl | rep>=2] = jq -c 'select(.rep>=2)' docs/bench/goal-2026-12-11/tb21-r2-ext/arms/nycode/runs.jsonl (repetitions 2 and 3 of the extension), written to a /tmp file
+tasks 78; total tokens focus 12,964,910 ref 8,100,894 ratio 1.600
+  input      focus          1,517 ref          1,322 ratio 1.148 share of diff 0%
+  output     focus        462,899 ref        365,127 ratio 1.268 share of diff 2%
+  cacheRead  focus     11,576,194 ref      6,907,274 ratio 1.676 share of diff 96%
+  cacheWrite focus        924,299 ref        827,170 ratio 1.117 share of diff 2%
+  turns      focus            678 ref            584 ratio 1.162
+  first_ctx  focus        310,837 ref        212,245 ratio 1.465
+  last_ctx   focus      1,151,170 ref        942,083 ratio 1.222
+  median per task first_ctx focus 3883 ref 2619; last_ctx focus 7810 ref 6599

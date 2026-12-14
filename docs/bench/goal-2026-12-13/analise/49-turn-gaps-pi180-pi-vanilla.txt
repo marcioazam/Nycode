@@ -1,0 +1,8 @@
+# python3 ~/.local/state/bench/goal11-tools/turn-gaps.py docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+first tool result wait       n  1011 median   0.330 p90   40.586 sum   22674.9
+harness before next request  n  1011 median   0.002 p90    0.008 sum       3.9
+session start -> 1st request n   156 median   0.070 p90    0.153 sum      13.1
+  single bash                n   896 median   0.322 p90   32.326 sum   20804.3
+  single read                n    36 median   0.101 p90    0.354 sum       5.3
+  single write               n     1 median   0.034 p90    0.034 sum       0.0
