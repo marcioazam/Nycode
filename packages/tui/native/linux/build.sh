@@ -10,23 +10,26 @@ if [[ "$(uname -s)" != "Linux" ]]; then
     exit 1
 fi
 
-case "$(uname -m)" in
-    x86_64)
-        arch="x64"
-        ;;
-    aarch64|arm64)
-        arch="arm64"
-        ;;
-    *)
-        echo "Unsupported Linux architecture: $(uname -m)" >&2
-        exit 1
-        ;;
-esac
-
+# nycode: K26 the compiler is checked first because its target, not the host's, picks the prebuild (-dumpmachine), so CC=aarch64-linux-gnu-gcc cross-builds arm64.
 if ! command -v "$compiler" >/dev/null 2>&1; then
     echo "Linux C compiler not found: $compiler" >&2
     exit 1
 fi
+
+machine="$("$compiler" -dumpmachine)"
+case "$machine" in
+    x86_64-*)
+        arch="x64"
+        ;;
+    aarch64-*)
+        arch="arm64"
+        ;;
+    *)
+        echo "Unsupported Linux architecture: $machine" >&2
+        exit 1
+        ;;
+esac
+
 build_dir="$(mktemp -d "${TMPDIR:-/tmp}/nycode-tui-linux.XXXXXX")"
 trap 'rm -rf "$build_dir"' EXIT
 
@@ -41,13 +44,18 @@ common_flags=(
     -fPIC
     -pthread
     -fvisibility=hidden
-    -fno-stack-protector
+    # nycode: K26 hardening (soteiros L1-06/L6-02): stack protector here; relro, immediate binding and a non-executable stack below.
+    -fstack-protector-strong
     -shared
     -nostdlib
     -Wl,--unresolved-symbols=ignore-all
     -Wl,--no-as-needed
     -Wl,-O2
     -Wl,--gc-sections
+    # nycode: K26 with -z now a missing system symbol fails the load (the loader falls back) instead of killing the process at the first call.
+    -Wl,-z,relro
+    -Wl,-z,now
+    -Wl,-z,noexecstack
     # A timed-out private thread may outlive the Node environment that loaded us.
     -Wl,-z,nodelete
     -Wl,-s

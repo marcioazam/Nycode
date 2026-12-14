@@ -1,9 +1,10 @@
 // Core TUI interfaces and classes
 
 export { Marked, type Token } from "marked";
-// nycode: K10 public hooks for built-in extensions (scroll snapshot, selection state, raw input observer)
+// nycode: K10 public hooks for built-in extensions (scroll snapshot, selection state, raw input observer, link schemes)
 export {
 	getPrimaryScrollSnapshot,
+	handleLinkScheme,
 	isSelectionPressActive,
 	observeTerminalInput,
 	type PrimaryScrollSnapshot,
