@@ -116,7 +116,9 @@ describe("memory_search, session_search and context_search in print mode", () =>
 		expect(results[0]).not.toContain("needlequartz7421 here");
 		expect(results[2]).toMatch(/^--- ctx-1 \(read\) chunk \d+ ---\n/);
 		expect(results[2]).toContain("the needle is needlequartz7421 here");
-		expect(results[3]).toBe("No indexed output matches.");
+		expect(results[3]).toBe(
+			"Handle ctx-9 is not indexed in this session: it never existed, or it came from before a resume, fork or reload (the index lives in memory and starts empty after them). Run the tool that produced it again to see that output.",
+		);
 		expect(results[4]).toBe("No indexed output matches.");
 	});
 });

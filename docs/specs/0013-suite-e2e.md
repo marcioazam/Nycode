@@ -532,7 +532,7 @@ Nota: as BUG-M a BUG-P desta onda são as BUG-1 a BUG-4 do handback da lane. Os 
 | I3-7 | lsp_definition/references/symbols sem servidor | n/a | "No matching LSP server for notes.txt" | E2E print | lsp-dap "I3-7 ..." | coberto |
 | I3-8 | memory_search | acha a memória salva por palavra; deferida (fora do 1º pedido, oferecida após tool_search) | "No memory matches." (palavra ausente e palavra curta); sem o flag a ferramenta não existe | E2E print | search-tools "I3-8 ..." (2) | coberto |
 | I3-9 | session_search | acha a sessão anterior (arquivo#entrada, user e assistant) | "No matches in earlier sessions." | E2E print | search-tools "I3-9 ..." | coberto |
-| I3-10 | context_search | saída grande indexada (ctx-1), busca acha o miolo | handle inexistente e termo ausente: "No indexed output matches." | E2E print | search-tools "I3-10 ..." | coberto |
+| I3-10 | context_search | saída grande indexada (ctx-1), busca acha o miolo | handle inexistente: "Handle ctx-9 is not indexed in this session: …" (desde o #592); termo ausente: "No indexed output matches." | E2E print | search-tools "I3-10 ..." | coberto |
 | I3-11 | compaction_archive | após `compact` no RPC: busca por texto, escreve o bloco em arquivo (TMPDIR do sandbox) | sem compactação ("No compaction has been archived in this session yet."), busca sem acerto, bloco inexistente | E2E RPC | search-tools "I3-11 ..." (2) | coberto |
 | I3-12 | slash_command | descrição lista `/ship - ... (<version>)`; resultado traz o comando expandido com o argumento | comando inexistente e comando user-only: textos exatos | E2E print | skills-commands "I3-12 ..." (2) | coberto |
 | I3-13 | team | lead: tasks add/claim/done/list, board append/read, roster; filho escreve no board e manda mensagem ao parent, com `NYCODE_SUBAGENT_SCRATCH=0` e com o `TMPDIR` privado padrão | recusas exatas (task inexistente, título vazio, id ruim, ninguém rodando, destino desconhecido, auto-envio, texto vazio); sem NYCODE_TEAMS a ferramenta não existe | E2E print + subagente | delegation "I3-13 ..." (5) | coberto (fix `83a0238e5`, BUG-Q) |
@@ -1126,6 +1126,10 @@ anteriores completam a lista. As armadilhas de teste, de gate e da API de extens
   (`resolveAppMode` com stdio ignorado dá print; `BgDaemonServer.writeOutput` não tem chamador) e o daemon relançado
   não tem prompt, então termina na hora. O que um respawn deve rodar é decisão do dono. Evidência:
   `test/e2e/cli/background.e2e.test.ts` (I1-7, BUG-T, bloqueado na parte da sessão viva).
+- `context_search` com handle inexistente: era "No indexed output matches."; desde o #592 (`9c05c8ea9`, handles
+  únicos entre resume e fork) a ferramenta responde que o handle não está indexado nesta sessão e pede para rodar
+  de novo a ferramenta que o produziu. O I3-10 afirma o texto novo; o termo ausente segue com "No indexed output
+  matches.". Evidência: `test/e2e/sessions/search-tools.e2e.test.ts` (I3-10).
 
 ### CLI, flags e eventos
 
