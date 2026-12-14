@@ -115,8 +115,10 @@ Perplexity rodou com o modelo `gpt6_2_sol_thinking` (como a ferramenta informou)
   usage, latency, and billed cost to $0.57\times$ , $0.79\times$ , and $0.71\times$ , respectively." e "the same
   compression policy can have very different effects on resolve rate, latency, and billed cost depending on the
   model." Achado por exa:web_search_exa; lido por parallel:web_fetch.
-- R14: Terminal-Bench 2.0 (Terminus-2): a compactação por regra a 32K/16K iguala ou supera o contexto completo com
-  25-52% menos custo (Kimi); a 8K o acerto cai (Kimi 50,00 contra 59,16; GLM 44,93 contra 49,83). Fonte:
+- R14: Terminal-Bench 2.0 (Terminus-2): a compactação por regra (CliffCompaction) em limiares moderados iguala ou
+  supera o contexto completo, com economia de custo de 25,0% a 52,1% (Kimi K2.6) e de 35,8% a 64,6% (GLM 5.1). A
+  linha do GLM 5.1 citada abaixo não traz os cabeçalhos das colunas, então este registro não atribui esses valores a
+  8K, 16K ou 32K. Fonte:
   <https://arxiv.org/html/2609.26779> (arxiv.org, 2026-09-22). "On Terminal-Bench 2.0, CliffCompaction matches or
   improves upon the full-context setting at moderate thresholds." e "the largest savings are observed on
   Terminal-Bench, where CliffCompaction reduces cost by 25.0%–52.1% for Kimi K2.6 and 35.8%–64.6% for GLM 5.1" e "GLM
@@ -213,14 +215,16 @@ fixo. R9 concorda: prompt de sistema e definições de ferramenta são 74,7% do 
 3. Resumo por LLM e compactação.
    - Não. Exige 31 turnos de aquecimento (R4) e alonga as execuções. As chamadas de resumo foram 28-46% da parede no
      Terminal-Bench (R12).
-   - No Terminus-2 (R14), a compactação por regra a 8K deixou o acerto abaixo do contexto completo: Kimi 50,00 contra
-     59,16 e GLM 44,93 contra 49,83.
+   - No Terminus-2 (R14), na linha do GLM 5.1 da tabela citada (sem cabeçalhos), o último valor de acerto (44,93) fica
+     abaixo do primeiro (49,83); o pesquisador leu isso como queda no limiar mais baixo, mas a citação guardada não
+     traz os limiares.
 4. Limiares de compactação em 8-16 mil tokens (estilo CliffCompaction, resultados de ferramenta acima de 500
    caracteres descartados).
    - O custo -25 a -52% no Terminal-Bench 2.0 (R14) vem de sessões longas do Terminus-2. A trajetória mediana do
      Terminal-Bench tem 14-67 mil tokens (divisão do pesquisador de 1M de R15 por 15-70; conta do pesquisador) e a
      nossa fica abaixo de 10 mil.
-   - O acerto caiu a 8K (R14). O efeito no nosso regime não foi medido e provavelmente é pequeno.
+   - O acerto da linha do GLM 5.1 cai no último valor da tabela (R14), sem limiar na citação. O efeito no nosso regime
+     não foi medido e provavelmente é pequeno.
 5. Limitar ou truncar a saída da ferramenta na entrada (16 KiB do Omnara).
    - R8: custo 4% maior e execuções de 52 para 60 comandos (Qwen, local).
    - R26 é afirmação de fornecedor com confusores (o teto vem junto com notificações de espera e outro harness).

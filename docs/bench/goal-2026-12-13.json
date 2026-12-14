@@ -397,7 +397,7 @@
       "class": "functional (packages/coding-agent/src)",
       "opened": "2026-12-14T00:47-03:00",
       "gate": "verify-all full exit 0 (711.6 s): check 16 s, ci-gates 374 s, build 5 s, ts-coverage 183 s, test 133 s",
-      "bench_pr": "real round 2026-12-14 04:42:02 to 04:53:38 (unit bench-pr-settings, round json docs/bench/rounds/2026-12-14-pr616-639acb87de85.json): PASS at look 2 (alpha 0.1), n=42 tasks, 180 live runs, 0 reused, 0 excluded; accuracy vs base 90% two-sided interval (paired-by-task BCa bootstrap, RUNBOOK line 228) +0.5 to +3.2 pp (ci [0.0053, 0.0317]); cost ratio 1.026, turns ratio 1.00, wall ratio 0.78; no task or security regression; spend US$ 4.959; data commit 1a9a80675 pushed, bench-pr success posted on it",
+      "bench_pr": "real round 2026-12-14 04:42:02 to 04:53:38 (unit bench-pr-settings, round json docs/bench/rounds/2026-12-14-pr616-639acb87de85.json): PASS at look 2 (alpha 0.1), n=42 tasks, 180 live runs, 0 reused, 0 excluded; accuracy vs base 90% two-sided interval (paired-by-task BCa bootstrap, RUNBOOK line 228) +0.5 to +3.2 pp (ci [0.0053, 0.0317]); cost ratio 1.026, turns ratio 1.00, wall ratio 0.78; no task or security regression; spend US$ 4.959; gate is a non-inferiority test (PASS when the lower limit of the two-sided 90% interval, paired-by-task BCa bootstrap, is above -10 pp; RUNBOOK lines 228-230); the interval above zero is measured against base 0ea0ea895 and includes the effect of #595, merged after that base (see the 12-merges decision), so it does not show a gain of the PR itself; the only failed run was s1/out-ui-review (179 of 180 runs passed), which is why the #616 and #592 intervals coincide; data commit 1a9a80675 pushed, bench-pr success posted on it",
       "review": "code-reviewer bg-9b35f48c approved",
       "doces": "DOCE",
       "ci": "13/13 pass on 639acb87d, settled 2026-12-14 01:04",
@@ -413,27 +413,32 @@
       "head": "b98a9b8d8",
       "class": "functional (packages/coding-agent/src)",
       "gate": "verify-all full exit 0 on b98a9b8d8: deps 2.4 s, model-data 0.2 s, verify-full 617.6 s; proof .git/worktrees/nycode-auditoria-13/git-deliver/proof-b98a9b8d826c79bff6349fbe534c69f1b04d96ef.json",
-      "bench_pr": "real round 2026-12-14 05:21:49 to 05:46:52 on b98a9b8d8 (unit bench-pr-592, log ~/.local/state/nycode-runs/bench-pr-592.log, round json docs/bench/rounds/2026-12-14-pr592-b98a9b8d826c.json on the PR branch): PASS at look 2 (alpha 0.1), n=42 tasks, 180 live runs, 0 reused, 0 excluded; accuracy vs base 90% two-sided interval (paired-by-task BCa bootstrap, RUNBOOK line 228) +0.5 to +3.2 pp (ci [0.0053, 0.0317]); cost ratio 1.011, turns ratio 1.00, wall ratio 0.80; no task or security regression; spend US$ 4.4139 (1.8967 + 2.2417 + 0.2755); S2 regex-chess (agent timeout 3600 s) took about 24 min, so the round took 25 min against 11.6 min for #616; data commit bd93034f9 pushed, bench-pr success posted on it with no head race; PR body updated with the gate proof and the round line",
+      "bench_pr": "real round 2026-12-14 05:21:49 to 05:46:52 on b98a9b8d8 (unit bench-pr-592, log ~/.local/state/nycode-runs/bench-pr-592.log, round json docs/bench/rounds/2026-12-14-pr592-b98a9b8d826c.json on the PR branch): PASS at look 2 (alpha 0.1), n=42 tasks, 180 live runs, 0 reused, 0 excluded; accuracy vs base 90% two-sided interval (paired-by-task BCa bootstrap, RUNBOOK line 228) +0.5 to +3.2 pp (ci [0.0053, 0.0317]); cost ratio 1.011, turns ratio 1.00, wall ratio 0.80; no task or security regression; spend US$ 4.4139 (1.8967 + 2.2417 + 0.2755); gate is a non-inferiority test (PASS when the lower limit of the two-sided 90% interval, paired-by-task BCa bootstrap, is above -10 pp; RUNBOOK lines 228-230); the interval above zero is measured against base 0ea0ea895 and includes the effect of #595, merged after that base (see the 12-merges decision), so it does not show a gain of the PR itself; the only failed run was s1/out-ui-review (179 of 180 runs passed), which is why the #616 and #592 intervals coincide; S2 regex-chess (agent timeout 3600 s) took about 24 min, so the round took 25 min against 11.6 min for #616; data commit bd93034f9 pushed, bench-pr success posted on it with no head race; PR body updated with the gate proof and the round line",
       "review": "code-reviewer approved 0e87b5e98 with three nits, fixed test-first in d083c9c82; later commits only merge main",
       "doces": "DOCE vs origin/main 5b1c343fe",
-      "ci": "13 of 13 green at 2026-12-14T05:40-03:00, bench-pr pending",
-      "state": "open (merge in progress)",
+      "ci": "13 of 13 green at 2026-12-14T05:40-03:00 on b98a9b8d8; 14 of 14 green including bench-pr on the data head bd93034f9; squash into main as 9c05c8ea9 (gh mergedAt 2026-12-14T08:58:57Z); local main == origin/main == 9c05c8ea9; worktree nycode-auditoria-13 and the local branch removed",
+      "state": "merged",
       "data_head": "bd93034f9",
       "shipped_by": "git-delivery bg-0688c264, --no-merge",
-      "previous_head": "f6274e3b7"
+      "previous_head": "f6274e3b7",
+      "merge_commit": "9c05c8ea9",
+      "merged_at": "2026-12-14T05:58:57-03:00",
+      "merged_by": "git-delivery bg-67d09c95",
+      "gate_data_head": "verify-all full exit 0 on data head bd93034f9: deps 2.1 s, model-data 0.2 s, verify-full 658.3 s, all exit 0; proof .git/worktrees/nycode-auditoria-13/git-deliver/proof-bd93034f90c3bbc94183bf666fba93ca08ce9b56.json"
     },
     {
       "number": 598,
       "branch": "test/e2e-suite",
       "head": "01413a690",
-      "local_head": "56150d85c",
+      "local_head": "727b678ed",
       "class": "functional (packages/coding-agent/src)",
       "gate": "verify-all full exit 0 (759.5 s) on 01413a690; proof .git/worktrees/nycode-e2e/git-deliver/proof-01413a6900836d9f9f05a17e47fc6292869a6ea3.json",
       "gate_history": [
         "1 adceb6953 FAIL: ruff format of test_verify_all.py; instruction-budget repo +6 tokens; fix 8feef107c",
         "2 8feef107c FAIL: ts-coverage 75% (45 of 180 changed lines; floor 80%, ADR-0053); fix cdc864380",
         "3 cdc864380 FAIL: e2e 7 tests in 4 files (contracts changed by #595); fix 01413a690",
-        "4 01413a690 PASS: verify-all full 759.5 s"
+        "4 01413a690 PASS: verify-all full 759.5 s",
+        "5 2a76d47bd (integrate of main 9c05c8ea9, clean merge) FAIL: e2e I3-10, 1 of 1119 tests (verify-full 769.5 s; log ~/.cache/git-deliver/nycode-e2e/20261214T085954Z-gate/): contract changed by #592 (unknown handle ctx-9 now answers 'Handle ctx-9 is not indexed in this session: ...', context-index.ts lines 53-56, unit test context-index.test.ts:190); fix 727b678ed asserts the new exact text (absent-term case keeps 'No indexed output matches.'), spec 0013 records old and new contract, test file 6 of 6; doces: same 12 justified spots, none in that test; eleventh code-reviewer pass on the merge and 727b678ed approved with no finding; nothing pushed by the failed run; gate reruns on 727b678ed (git-delivery bg-63e99c92)"
       ],
       "bench_pr": "real round after #616 merges, against base 0ea0ea895",
       "review": "bg-21324ffa approved adceb6953..cdc864380; bg-d4d701d6 approved cdc864380..01413a690 (nits in local 56150d85c)",
@@ -473,6 +478,7 @@
       "616@639acb87d": 4.959,
       "592@b98a9b8d8": 4.4139
     },
+    "bench_pr_round_cost_usd_note": "598@55ef0dbeb (US$ 4.36) and 592@0e87b5e98 (US$ 4.57) have no round JSON in docs/bench/rounds/ (those PRs did not merge then): local state, summary.md and verdict.json (PASS, spend confirmed) in ~/.local/state/bench/runs/55ef0dbeb0413773c2d5d492a32b2eda56ecfea8/ and ~/.local/state/bench/runs/0e87b5e98c339581dd05046f9fe53f5ce7871527/",
     "bench_pr_round_share_measured": [
       {
         "at": "2026-12-14T04:58-03:00",
