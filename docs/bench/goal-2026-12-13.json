@@ -344,7 +344,8 @@
           "resumed": "2026-12-14T09:40:59-03:00",
           "rate_limit_rows_backed_up": "resume-backups/20261214T124059Z (21 ApiRateLimitError rows)",
           "rows_at_2026-12-14T12:11": 629,
-          "rate_limit_rows_at_2026-12-14T12:14": 0
+          "rate_limit_rows_at_2026-12-14T12:14": 0,
+          "rows_at_2026-12-14T12:35": 664
         },
         "account_switch": "bench account in ~/.claude changed from claudetemp6 to claudetemp17 between 10:47 and ~10:54, mid attempt 2; blind amendment 'Emenda da rodada 3 (2026-12-14): troca da conta do bench' in docs/bench/goal-2026-12-11.md"
       }
@@ -512,7 +513,7 @@
     "2026-12-14 00:32: no bench-pr base re-record for the Phase 1 rounds: since base 0ea0ea895 only #595 merged functional, with its own bench-pr PASS (bench/run.py affects per merge, 12 merges); the RUNBOOK re-records only on NOT_COMPARABLE and the goal asks the re-record before the round 3 winner's bench-pr",
     "2026-12-14 07:15: the E2E I1-2 flake is fixed in its own test-only PR before this record re-gates (as #613)",
     "2026-12-14 07:21: the plan-file collision of concurrent plan-mode sessions is reported, not fixed in this goal (out of scope; phase 2 keeps only cheaper changes; a fix would spend a bench-pr round)",
-    "2026-12-14 12:30: the mid-round bench account switch (claudetemp6 -> claudetemp17, 10:47 to ~10:54) is recorded as a blind amendment before any round 3 outcome: primary analysis unchanged; sensitivity reads S-conta-1 (per-arm start-time balance) and S-conta-2 (rep 0 only), never decisive; no subagent runs on anthropic20 while claudetemp17 is the bench account"
+    "2026-12-14 12:30: the mid-round bench account switch (claudetemp6 -> claudetemp17, 10:47 to ~10:54) is recorded as a blind amendment before any round 3 outcome: primary analysis unchanged; sensitivity reads S-conta-1 (per arm and rep, trial start before 13:47Z / 13:47Z-14:00Z / from 14:00Z / no time) and S-conta-2 (pinned h6.py on rep 0 copies, run only after the primary decision is written; a sign flip is a caveat), both by goal11-tools/r3-account-switch.py (sha256 cad7a2d1002a5ed6...), never decisive; a 401 row of a trial in flight at the switch would be stripped between attempts and redone (2026-12-13 incident rule); no subagent runs on anthropic20 while claudetemp17 is the bench account"
   ],
   "capacity": {
     "at": "2026-12-14T00:30-03:00",
@@ -596,7 +597,8 @@
         "token_issued_about": "2026-12-14T10:54-03:00"
       },
       "plan": "both Pro, rateLimitTier default_claude_ai",
-      "cause": "inferred: a /login in ~/.claude by the owner, to be confirmed; nothing scheduled writes that credential"
+      "cause": "inferred: a /login in ~/.claude by the owner, to be confirmed; nothing scheduled writes that credential",
+      "auth_failure_rows_at_12:35": 0
     }
   }
 }
