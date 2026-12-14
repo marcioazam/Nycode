@@ -6,13 +6,16 @@
 
 - The package now has an `exports` map (`.` with `types`, `import` and `default`, plus `./package.json`): deep imports such as `@nycode/tui/dist/...` stop resolving. Nothing in the repository imports a subpath (tui audit, L6-06).
 - Removed 21 values and 40 types from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
+
 ### Added
 
 - `tui.app.debug` keybinding (default `shift+ctrl+d`) for the `TUI.onDebug` callback; it can be rebound or disabled in `keybindings.json` like any other action. The key was fixed before (tui audit, Q9).
 - `tui.select.toggle` keybinding (default `space`) for the key that changes a setting in `SettingsList`, and the hint names the configured key; before, a plain space was hard-coded (tui coverage audit, F5). A terminal that reports a plain space as `ESC[32u` now toggles too.
+- `handleLinkScheme(tui, scheme, handler)` sends primary-button clicks on OSC 8 links of a scheme such as `app-copy:` to an in-process handler instead of the host URL opener; outside fullscreen mode it registers nothing and returns false
 
 ### Fixed
 
+- `handleLinkScheme` throws for a scheme that is not `name:` or that is `http:`, `https:`, `mailto:` or `file:`; before, `""` or `"https:"` captured ordinary link clicks (review of #593)
 - Clicking a link opens it through the OS opener only for `http:`, `https:` and `mailto:` targets; any other scheme, `file:` included, is not opened and the click falls through as an ordinary click. Link targets come from model output, and the OS openers may run a `file:` target such as a `.bat`. Emitting `file://` links is unchanged, and the terminal's own Ctrl+click on OSC 8 links is outside the TUI (tui audit, `file:` click)
 - Text drawn by the TUI no longer carries bidi embeddings, overrides and isolates (U+202A to U+202E, U+2066 to U+2069); before, only the window title dropped them, so text that others wrote could reorder what a line showed (Trojan Source). Directional marks, Unicode tags and right-to-left letters are untouched (tui audit, Q10).
 - `VStack.render` without a viewport gives a growing `ScrollView` (`basis: 0, grow: 1`) its content height, so the repaint `ui.stop()` leaves behind shows the whole transcript and not only the dock (tui audit, L3-02).
