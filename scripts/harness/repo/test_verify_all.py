@@ -286,7 +286,10 @@ class VerifyAll(unittest.TestCase):
                 expected = [*CHECK_CALLS, *others, *run_and_gate]
                 self.assertEqual(
                     self.logged(),
-                    [*expected, *(["test.sh", "npm run test:e2e"] if mode == "full" else [])],
+                    [
+                        *expected,
+                        *(["test.sh", "npm run test:e2e"] if mode == "full" else []),
+                    ],
                 )
                 self.assertIn("passed ts-coverage", result.stdout)
 
