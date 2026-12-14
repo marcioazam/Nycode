@@ -187,8 +187,98 @@
         "what": "#593 merge of origin/main resolved locally",
         "sha": "c91de25f3",
         "doces": "DOCE"
+      },
+      {
+        "at": "2026-12-13T22:10-03:00",
+        "what": "PR #613 squash-merged; remote branch already gone",
+        "sha": "fe0509452"
+      },
+      {
+        "at": "2026-12-13T22:17-03:00",
+        "what": "docs/goal11-r3-record shipped with --no-merge as PR #614 (head 2d38092d4 = c4618a9c1 + main fe0509452); gate green; bench-pr N/A posted",
+        "sha": "2d38092d4"
+      },
+      {
+        "at": "2026-12-13T22:28-03:00",
+        "what": "PR #614 (docs/goal11-r3-record) squash-merged; local main synced; worktree and branch removed",
+        "sha": "5f9ea2545"
       }
-    ]
+    ],
+    "flaky_gate_test": {
+      "at": "2026-12-13T21:20-03:00",
+      "test": "packages/codemode/test/sandbox/limits-and-lifetime.test.ts > worker backend > limits and lifetime > fails a script whose output passes the limits, even if it catches the error",
+      "failure": "Test timed out in 5000ms (gate of docs/goal11-r3-record c4618a9c1, verify-full exit 1)",
+      "repro": "CPUQuota=15% scope on the test process only: worker 5296 and 5094 ms timed out (2/2); inline 3.7-4.1 s; remote 4.1-4.3 s; standalone at load ~11: 736-830 ms",
+      "fix_branch": "fix/codemode-output-limit-test-ceiling",
+      "pr": 613,
+      "merged": "fe0509452"
+    },
+    "flaky_main_ci_test": {
+      "at": "2026-12-13T21:52-03:00",
+      "ci_run": 49057057425,
+      "head": "2559b0b5a",
+      "test": "packages/coding-agent/test/extensions/claude-compat/commands/settings.test.ts > realOpener: storage nativo com lock; gravações concorrentes de chaves distintas se fundem",
+      "failure": "child exit codes [0,0,0,1,0,0] (vimInsertModeRemaps child exited 1)",
+      "frequency": "1 of the last 120 CI runs (the 17 other failed runs failed on other, real errors)",
+      "repro": {
+        "tool": "/tmp/settings-lock-repro.mjs (the test's six children, stderr captured)",
+        "no_quota_load_10": "0 of 5 iterations failed",
+        "cpu_quota_50_and_25": "0 of 16 iterations failed",
+        "strace_no_inject": "0 of 4 iterations failed",
+        "strace_fdatasync_delay_80ms": "4 of 4 iterations failed, one child each: 'falha ao gravar: Lock file is already being held'"
+      },
+      "cause": "FileSettingsStorage.withLock holds the lock across writeFileAtomicSync (fdatasync); acquireLockSyncWithRetry gives up after 10 x 20 ms (~200 ms busy spin), so the last of several queued writers fails with ELOCKED when syncs take tens of ms",
+      "fix": "reads keep the 200 ms wait and the lock-free fallback; a write waits up to 5 s (Atomics.wait, no spin), like extensions/antigravity-acp/acp/setup/store-lock.ts",
+      "branch": "fix/settings-lock-write-ceiling",
+      "class": "functional (packages/coding-agent/src): a real bench-pr round after the bench-pr base is re-recorded",
+      "out_of_scope": "core/auth/auth-storage.ts and core/trust/trust-manager.ts keep the same 10 x 20 ms spin",
+      "commit": "1a0f28852 (local, not pushed: functional, waits for the bench-pr base re-record)",
+      "tdd": {
+        "red_new_test": "'settings.json: a write waits for another process's lock, then merges' failed with 'Lock file is already being held'",
+        "red_l3_02": "lower bound failed: expected 180 to be greater than or equal to 5000",
+        "red_probe": "SUMMARY iterations=4 failed_iterations=3 failed_children=3 lost_keys=3 (fdatasync +80 ms)",
+        "green_probe": "SUMMARY iterations=4 failed_iterations=0 failed_children=0 lost_keys=0 (fdatasync +80 ms)",
+        "green_tests": "atomic-config-write 8/8, file-integrity 11/11, external-edit-preservation 7/7, settings-manager 30/30, claude-compat settings 15/15",
+        "check": "npm run check clean",
+        "doces": "DOCE (no findings) vs fe0509452"
+      },
+      "worker": "swarm-worker bg-34a58802 (anthropic15)",
+      "review": "code-reviewer bg-9b35f48c (anthropic17, effort high): approved, 0 blocking or should-fix; nits accepted by design (a stale lock left by a killed process makes a write block ~5.2 s instead of 200 ms until the 10 s stale reclaim; '5 s' wording vs ~5.2 s worst case; L3-02 adds ~5 s of wall time)"
+    },
+    "soteiros_last_finding": {
+      "at": "2026-12-13T22:43-03:00",
+      "finding": "tui L1-06/L6-02: Linux X11 clipboard addon built with -fno-stack-protector, without BIND_NOW and without explicit relro/noexecstack (docs/audits/soteiros-tui-2026-12-09.md:153-154; closure row was '(c) adiado')",
+      "why_last": "second-pass triage found 14 FINDINGs; #595 closed 11; #610 closed L5-01 and L5-02 (soteiros-tui:883-884); this is the only one left on main",
+      "branch": "fix/tui-native-linux-hardening",
+      "commit": "6bf4a24de (local)",
+      "change": "-fstack-protector-strong, -Wl,-z,relro, -Wl,-z,now, -Wl,-z,noexecstack; arch from $CC -dumpmachine (arm64 cross-build); both prebuilds rebuilt in debian@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+      "tdd": "readelf test red on the old binaries (BIND_NOW, __stack_chk_fail on x64 and arm64; 4 pass / 4 fail), green 8/8",
+      "runtime": "x64 glibc and musl: whole native test file 24/24 each (CI=true, node:22 containers); arm64 glibc and musl: clipboard-reader fixture under qemu-user returned the exact UTF-8 text (old binary too, as control); no real arm64 hardware",
+      "binaries": {
+        "x64": "9c08a01c20af8e53060e5f1dea2ac86226fb23533b7a4aa027b909d69d9de77c (17720 B)",
+        "arm64": "2bd686187386fce3fe16d92e9c8587337becf7c3fe3fcb7e34de2f14a353ceb4 (66880 B)"
+      },
+      "doces": "DOCE vs fe0509452",
+      "class": "non-functional (ui, docs): bench-pr N/A",
+      "worker": "swarm-worker bg-4f62b636 (anthropic19, high)",
+      "review": "code-reviewer bg-7ab09109 (anthropic20, high): approved, 0 blocking/should-fix; independent rebuild from the commit in the same image by digest gave bit-identical prebuilds (cmp; gcc 12.2.0-14+deb12u1, aarch64-linux-gnu-gcc 12.2.0-14); mutation checks (GNU_STACK RWE, no GNU_STACK, NODELETE without NOW, CI without readelf) all fail as they should; 5 nits",
+      "gate_blocker_found": {
+        "at": "2026-12-13T22:58-03:00",
+        "fact": "build.sh is an upstream file (upstream/main has it; before 6bf4a24de it differed only by the rename) and not an active seam, so ci-static's changed-file shellcheck -x (SC2054 on the -Wl, flags) and shfmt -i 2 (4-space upstream indent) fail on it; 08 section 7 rule 2 forbids reformatting upstream files",
+        "decision": "register build.sh as seam K26 (K25 was the env daemon, removed by ADR-0042; ids are not reused) with ADR-0054; seams 24 -> 25 in check-seams.sh, its test, 08 and 02 docs and the upstream-sync skill",
+        "worker": "swarm-worker bg-d6614c35 (anthropic19, high), brief lanes/brief-tui-hardening-nits.md (seam + the 5 review nits)"
+      },
+      "commits": {
+        "hardening": "6bf4a24de",
+        "seam_k26_and_nits": "90a726382",
+        "merge_main_169458ef7": "ff8180c57",
+        "drop_stale_k25_row_02": "d96398bee",
+        "rereview_nits": "618d95056"
+      },
+      "rereview": "code-reviewer bg-7ab09109 (anthropic20, high) on 6bf4a24de..d96398bee: approved, 0 blocking/should-fix; K26 measurement rerun on upstream 0c67f9118 (0/0/0); run-static.sh:94-105 drops active-seam files before shellcheck/shfmt (316-318); 2 comment nits fixed in 618d95056",
+      "checks_local": "check-seams --strict seams 25/25; test_check_seams ok; doces DOCE vs origin/main; affects non-functional; 16 files vs origin/main",
+      "ship": "git-delivery bg-30f4557d (anthropic13), --no-merge, gate verify-full once"
+    }
   },
   "hypotheses": [],
   "rounds": {
@@ -196,18 +286,87 @@
       "status": "running",
       "unit": "goal11-r3-a3",
       "rows_at_2026-12-13T20:39": 274,
-      "planned": 972
+      "planned": 972,
+      "attempt1_rate_limit": {
+        "stopped": "2026-12-13T21:21:33-03:00",
+        "results_per_arm": "55-56/162",
+        "reset": "2026-12-13T23:39:59-03:00",
+        "action": "supervisor resumes with --resume (pre-registered rule)"
+      }
     }
   },
   "spend_usd": {
     "this_goal": 0.0,
     "notes": []
   },
-  "prs": [],
+  "prs": [
+    {
+      "number": 613,
+      "branch": "fix/codemode-output-limit-test-ceiling",
+      "head": "8debdccea",
+      "class": "non-functional",
+      "opened": "2026-12-13T21:45-03:00",
+      "gate": "verify-all full exit 0 (548.9 s)",
+      "bench_pr": "success N/A (não funcional, sem rodada) posted 2026-12-14T00:45:45Z",
+      "review": "code-reviewer approved; NIT fixed; re-check approved",
+      "doces": "DOCE",
+      "state": "merged",
+      "merge_commit": "fe0509452",
+      "merged_at": "2026-12-13T22:10-03:00",
+      "ci": "14 checks green on 8debdccea (test (coding-agent) 13m29s); bench-pr N/A; mergeStateStatus CLEAN",
+      "merged_by": "git-delivery bg-235a2fc4 (gate proof reused: same head and base)"
+    },
+    {
+      "number": 614,
+      "branch": "docs/goal11-r3-record",
+      "head": "2d38092d4",
+      "class": "non-functional",
+      "opened": "2026-12-13T22:17-03:00",
+      "gate": "verify-all full exit 0 (646.6 s): check 23 s, ci-gates 359 s, build 13 s, test 251 s",
+      "bench_pr": "success N/A (não funcional, sem rodada)",
+      "review": "bench-reviewer pass 1 changes-requested (3 blocking + 4 nits) fixed in c4618a9c1; pass 2 approved",
+      "doces": "DOCE (no findings) vs origin/main fe0509452; no test file in the diff",
+      "state": "merged",
+      "shipped_by": "git-delivery bg-eb68674f (anthropic13), --no-merge",
+      "merge_commit": "5f9ea2545",
+      "merged_at": "2026-12-13T22:28-03:00",
+      "ci": "14 checks green on 2d38092d4 (test (coding-agent) 9m58s); bench-pr N/A; mergeStateStatus CLEAN",
+      "merged_by": "git-delivery bg-0e19c46c (anthropic13; gate proof of 2d38092d4)"
+    },
+    {
+      "number": 593,
+      "branch": "fix/code-block-copy-button",
+      "head": "85439f14e",
+      "class": "non-functional",
+      "gate": "verify-all full exit 0 (702.1 s) on 85439f14e = 2d7c2a1ce + main 5f9ea2545",
+      "bench_pr": "success N/A (não funcional, sem rodada); affects: 7 ui, 4 docs, 1 test",
+      "review": "code-reviewer pass 1 approved with 3 NITs fixed test-first in 2d7c2a1ce; pass 2 bg-da13738d approved",
+      "doces": "DOCE (no findings) vs origin/main 5f9ea2545",
+      "state": "merged",
+      "shipped_by": "git-delivery bg-7645e801 (anthropic13), --no-merge",
+      "merge_commit": "169458ef7e6ef86249bbc32738986793e7762688",
+      "merged_at": "2026-12-13T22:55:49-03:00",
+      "ci": "14/14 green on 85439f14e (test (coding-agent) 13m15s, ci-static 6m14s)",
+      "merged_by": "git-delivery bg-e624ff5a (anthropic13): gate proof valid (not rerun), squash"
+    },
+    {
+      "number": 615,
+      "state": "merged",
+      "head": "618d9505673f529d2dea3221af869312a0f74b40",
+      "branch": "fix/tui-native-linux-hardening",
+      "gate": "verify-full 509.1 s exit 0 (proof-618d95056)",
+      "bench_pr": "success não funcional, sem rodada",
+      "doces": "DOCE",
+      "review": "code-reviewer 2 passes approved, all nits fixed",
+      "merge_commit": "6f66a75b17ad04591fb9419e897870082680f1dd",
+      "merged_at": "2026-12-14T02:28:14Z"
+    }
+  ],
   "decisions": [
     "gates of PRs that need no bench queue (#593, docs) run during round 3 at nice 19, idle IO, MemoryHigh=6G",
     "functional PRs (#592, #598) merge after round 3, one at a time, each with a real bench-pr round on the head integrated with main",
     "the H18 probe's staged files are committed to a branch and archived with a tag before removal",
-    "archive tags and worktree/branch removal run in the main session: git-delivery blocked (git-deliver has no tag or arbitrary-branch-delete step; its agent file forbids agents creating tags); code commits, pushes, PRs and merges stay with git-delivery"
+    "archive tags and worktree/branch removal run in the main session: git-delivery blocked (git-deliver has no tag or arbitrary-branch-delete step; its agent file forbids agents creating tags); code commits, pushes, PRs and merges stay with git-delivery",
+    "a load-flaky codemode test (limits-and-lifetime 'fails a script whose output passes the limits', vitest default 5 s) failed the docs-r3rec gate: fixed in its own PR (30 s ceiling like the sibling ALLOCATION_TIMEOUT) and merged before re-gating docs-r3rec and #593; the gate is never re-run until it passes"
   ]
 }
