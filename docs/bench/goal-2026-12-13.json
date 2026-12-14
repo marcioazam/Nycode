@@ -664,11 +664,13 @@
         "seven_day_pct": 2,
         "seven_day_reset": "2026-12-21T11:00-03:00",
         "account": "claudetemp9 (proxy store #12)",
-        "token_minutes_left": 479
+        "token_minutes_left": 479,
+        "token_issued_about": "2026-12-14T14:07-03:00 (479 min left of 8 h at 14:08:15): the login of the switch; nothing on the host renews that token between attempts"
       },
-      "plan": "Pro (claude_pro), rateLimitTier default_claude_ai, extra usage off",
+      "plan": "Pro (claude_pro), rateLimitTier default_claude_ai, as claudetemp6 (#9) and claudetemp17 (#20); extra usage off (hasExtraUsageEnabled false in the oauthAccount of ~/.claude.json, read at 14:08:15)",
       "first_use_in_window": "14:00 or later (the 5 h window resets at 19:00)",
-      "cause": "the owner's message: 'troquei a conta para uma com mais creditos'"
+      "cause": "the owner's message: 'troquei a conta para uma com mais creditos'",
+      "no_bench_in_flight_at_14:09:04": "the supervisor's wait_queue printed no '== waiting' line before attempt 3"
     }
   }
 }
