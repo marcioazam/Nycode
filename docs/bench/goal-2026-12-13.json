@@ -306,8 +306,8 @@
   "hypotheses": [],
   "rounds": {
     "goal11-r3": {
-      "status": "paused for the Phase 1 bench-pr rounds",
-      "unit": "goal11-r3-a3",
+      "status": "running (unit goal11-r3-a4, attempt 2)",
+      "unit": "goal11-r3-a4",
       "rows_at_2026-12-13T20:39": 274,
       "planned": 972,
       "attempt1_rate_limit": {
@@ -329,16 +329,36 @@
         "at": "2026-12-14T00:32:30-03:00",
         "why": "Phase 1 bench-pr rounds go first (decision 2026-12-14 00:32); the supervisor was waiting for the reset, no run in flight",
         "relaunch": "launch-unit.sh goal11-r3-a4 ARMS=nycode,nycode-h20,nycode-h17,nycode-h17-placebo,nycode-h22,nycode-h11-h16-h23 OUT=~/.local/state/bench/goal11-tb21-r3-20261212 BUDGET=1000 -- bash goal11-tools/goal11-r3-supervisor.sh"
+      },
+      "a4": {
+        "relaunched": "2026-12-14T08:22:49-03:00",
+        "rate_limit_rows_backed_up_at_relaunch": "resume-backups/20261214T112247Z (19 ApiRateLimitError rows)",
+        "attempt1": {
+          "ended": "2026-12-14T09:01:23-03:00",
+          "exit": 5,
+          "spend_usd": 7.1555,
+          "results_per_arm": "79-80/162 (83 rows per arm incl. ApiRateLimitError rows)",
+          "audit": "SCORE_INTEGRITY: PASS (partial)"
+        },
+        "attempt2": {
+          "resumed": "2026-12-14T09:40:59-03:00",
+          "rate_limit_rows_backed_up": "resume-backups/20261214T124059Z (21 ApiRateLimitError rows)",
+          "rows_at_2026-12-14T12:11": 629,
+          "rate_limit_rows_at_2026-12-14T12:14": 0,
+          "rows_at_2026-12-14T12:35": 664
+        },
+        "account_switch": "bench account in ~/.claude changed from claudetemp6 to claudetemp17 between 10:47 and ~10:54, mid attempt 2; blind amendment 'Emenda da rodada 3 (2026-12-14): troca da conta do bench' in docs/bench/goal-2026-12-11.md"
       }
     }
   },
   "spend_usd": {
-    "this_goal": 29.6746,
+    "this_goal": 36.8301,
     "notes": [
-      "this_goal = 9.0584 + 7.1274 + 4.959 + 4.4139 + 4.1159",
+      "this_goal = 9.0584 + 7.1274 + 4.959 + 4.4139 + 4.1159 + 7.1555",
       "round 3 supervisor attempt 1 (US$ 9.0584) is counted in full although it started before this goal's start at 20:38 (ended 21:21); attempt 2 US$ 7.1274",
       "bench-pr round #616 US$ 4.959, bench-pr round #592 US$ 4.4139 and bench-pr round #598 US$ 4.1159 (1.5611 + 2.2805 + 0.2742)",
-      "session and subagent tokens are excluded (subscription)"
+      "session and subagent tokens are excluded (subscription)",
+      "round 3 unit goal11-r3-a4 attempt 1 (08:22:49 to 09:01:23) US$ 7.1555"
     ]
   },
   "prs": [
@@ -492,7 +512,8 @@
     "2026-12-14 00:32: Phase 1 bench-pr rounds (settings fix, #592, #598, in this order) go before the rest of round 3: same total account time either way, and Phase 1 is safe from a weekly cap; each PR integrates, gates, pushes, runs its round, waits for CI and merges before the next integrates main",
     "2026-12-14 00:32: no bench-pr base re-record for the Phase 1 rounds: since base 0ea0ea895 only #595 merged functional, with its own bench-pr PASS (bench/run.py affects per merge, 12 merges); the RUNBOOK re-records only on NOT_COMPARABLE and the goal asks the re-record before the round 3 winner's bench-pr",
     "2026-12-14 07:15: the E2E I1-2 flake is fixed in its own test-only PR before this record re-gates (as #613)",
-    "2026-12-14 07:21: the plan-file collision of concurrent plan-mode sessions is reported, not fixed in this goal (out of scope; phase 2 keeps only cheaper changes; a fix would spend a bench-pr round)"
+    "2026-12-14 07:21: the plan-file collision of concurrent plan-mode sessions is reported, not fixed in this goal (out of scope; phase 2 keeps only cheaper changes; a fix would spend a bench-pr round)",
+    "2026-12-14 12:30: the mid-round bench account switch (claudetemp6 -> claudetemp17, 10:47 to ~10:54) is recorded as a blind amendment before any round 3 outcome: primary analysis unchanged; sensitivity reads S-conta-1 (per arm and rep, trial start before 13:47Z / 13:47Z-14:00Z / from 14:00Z / no time) and S-conta-2 (pinned h6.py on rep 0 copies, run only after the primary decision is written; a sign flip is a caveat), both by goal11-tools/r3-account-switch.py (sha256 cad7a2d1002a5ed6...), never decisive; a 401 row of a trial in flight at the switch would be stripped between attempts and redone (2026-12-13 incident rule); no subagent runs on anthropic20 while claudetemp17 is the bench account"
   ],
   "capacity": {
     "at": "2026-12-14T00:30-03:00",
@@ -557,6 +578,27 @@
       "seven_day_utilization_pct": 72,
       "seven_day_resets_at": "2026-12-19T01:59:59-03:00",
       "consequence": "the weekly cap is now the binding limit: the 28% left does not cover the remaining bench work; the order stays (Phase 1 bench-pr rounds, then round 3 until the cap) and the rest waits for the 2026-12-19 reset"
+    },
+    "account_switch_2026-12-14": {
+      "reading_10:47": {
+        "five_hour_pct": 37,
+        "five_hour_reset": "2026-12-14T14:39:59-03:00",
+        "seven_day_pct": 90,
+        "seven_day_reset": "2026-12-19T01:59:59-03:00",
+        "account": "claudetemp6 (proxy store #9)"
+      },
+      "reading_12:11": {
+        "five_hour_pct": 41,
+        "five_hour_reset": "2026-12-14T15:50-03:00",
+        "seven_day_pct": 6,
+        "seven_day_reset": "2026-12-21T10:00-03:00",
+        "account": "claudetemp17 (proxy store #20)",
+        "token_minutes_left": 403,
+        "token_issued_about": "2026-12-14T10:54-03:00"
+      },
+      "plan": "both Pro, rateLimitTier default_claude_ai",
+      "cause": "inferred: a /login in ~/.claude by the owner, to be confirmed; nothing scheduled writes that credential",
+      "auth_failure_rows_at_12:35": 0
     }
   }
 }
