@@ -243,7 +243,17 @@
         "doces": "DOCE (no findings) vs fe0509452"
       },
       "worker": "swarm-worker bg-34a58802 (anthropic15)",
-      "review": "code-reviewer bg-9b35f48c (anthropic17, effort high): approved, 0 blocking or should-fix; nits accepted by design (a stale lock left by a killed process makes a write block ~5.2 s instead of 200 ms until the 10 s stale reclaim; '5 s' wording vs ~5.2 s worst case; L3-02 adds ~5 s of wall time)"
+      "review": "code-reviewer bg-9b35f48c (anthropic17, effort high): approved, 0 blocking or should-fix; nits accepted by design (a stale lock left by a killed process makes a write block ~5.2 s instead of 200 ms until the 10 s stale reclaim; '5 s' wording vs ~5.2 s worst case; L3-02 adds ~5 s of wall time)",
+      "pr": {
+        "number": 616,
+        "url": "https://github.com/marcioazam/Nycode/pull/616",
+        "title": "fix(coding-agent): a settings write waits up to 5 s for another process's lock",
+        "head": "639acb87de85b6f7d19d41ab9906529e44818c1c",
+        "opened_by": "git-delivery bg-bff598da (ship --no-merge; integrate no-op on main 6f66a75b1)",
+        "gate": "deps 0, model-data 0, verify-full 0 (711.6 s); proof .git/worktrees/nycode-settings-lock/git-deliver/proof-639acb87de85b6f7d19d41ab9906529e44818c1c.json",
+        "ci": "13/13 pass on 639acb87d, settled 2026-12-14 01:04 (test (coding-agent) 16m26s)",
+        "bench_pr": "round scheduled 2026-12-14 04:42 (unit bench-pr-settings, goal11-tools/bench-pr-at.sh, base 0ea0ea895)"
+      }
     },
     "soteiros_last_finding": {
       "at": "2026-12-13T22:43-03:00",
@@ -376,6 +386,20 @@
       "review": "code-reviewer 2 passes approved, all nits fixed",
       "merge_commit": "6f66a75b17ad04591fb9419e897870082680f1dd",
       "merged_at": "2026-12-14T02:28:14Z"
+    },
+    {
+      "number": 616,
+      "branch": "fix/settings-lock-write-ceiling",
+      "head": "639acb87d",
+      "class": "functional (packages/coding-agent/src)",
+      "opened": "2026-12-14T00:47-03:00",
+      "gate": "verify-all full exit 0 (711.6 s): check 16 s, ci-gates 374 s, build 5 s, ts-coverage 183 s, test 133 s",
+      "bench_pr": "real round scheduled 2026-12-14 04:42 against base 0ea0ea895",
+      "review": "code-reviewer bg-9b35f48c approved",
+      "doces": "DOCE",
+      "ci": "13/13 pass on 639acb87d, settled 2026-12-14 01:04",
+      "state": "open",
+      "shipped_by": "git-delivery bg-bff598da, --no-merge"
     }
   ],
   "decisions": [
@@ -407,7 +431,17 @@
       "595@da42d8016": 5.16
     },
     "other_users_of_the_account": "none: no Nycode session used provider 'anthropic' in those windows (goal11-tools/account-usage-window.py); ~/.claude/projects shows only the 20-min haiku token keepalives",
-    "remaining_bench_work": "round 3 594 runs, bench-pr base ~US$12, 4 bench-pr rounds ~US$20, final rounds ~US$30: ~15-17 windows (~80 h) on this plan; weekly cap risk unknown",
-    "blocked": "bench throughput is set by the account plan (out of reach); work continues inside the windows; a Max plan would cut the time; the API-key mode of bench-pr.sh does not fit the criterion rounds, which fix the references' OAuth"
+    "remaining_bench_work": "round 3 594 runs, bench-pr base ~US$12, 4 bench-pr rounds ~US$20, final rounds ~US$30: ~15-17 windows (~80 h) on this plan",
+    "blocked": "bench throughput is set by the account plan (out of reach); work continues inside the windows; a Max plan would cut the time; the API-key mode of bench-pr.sh does not fit the criterion rounds, which fix the references' OAuth",
+    "weekly": {
+      "at": "2026-12-14T01:00-03:00",
+      "tool": "goal11-tools/account-limits.py (GET api.anthropic.com/api/oauth/usage with the account's OAuth token, read-only, the token never printed; the same numbers Claude Code's /usage shows)",
+      "subscription": "pro, rateLimitTier default_claude_ai",
+      "five_hour_utilization_pct": 100,
+      "five_hour_resets_at": "2026-12-14T04:39:59-03:00",
+      "seven_day_utilization_pct": 72,
+      "seven_day_resets_at": "2026-12-19T01:59:59-03:00",
+      "consequence": "the weekly cap is now the binding limit: the 28% left does not cover the remaining bench work; the order stays (Phase 1 bench-pr rounds, then round 3 until the cap) and the rest waits for the 2026-12-19 reset"
+    }
   }
 }
