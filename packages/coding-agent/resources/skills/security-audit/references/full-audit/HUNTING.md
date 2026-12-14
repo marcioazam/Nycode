@@ -150,10 +150,14 @@ file separately:
    needs_validation. Name exact blockers; do not give it severity or speculative completion.
 5. A missing best practice with no affected principal/resource is excluded or hardening,
    not a finding. A candidate disproved by source is not needs_validation.
-6. Use the same source-derived fingerprint for the same root cause in every state.
+6. A candidate reachable only through a debug-only route, mocked or test-only
+   authentication, test code, fixtures, or sample/example code that the production
+   configuration does not ship is excluded, or needs_validation with the deployment
+   fact named as the blocker; it is not confirmed.
+7. Use the same source-derived fingerprint for the same root cause in every state.
    It must match `^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$` and must not include a line,
    wave, agent, severity, or verdict.
-7. Return an empty candidate array when nothing survives these gates.
+8. Return an empty candidate array when nothing survives these gates.
 ```
 
 ## Local validation boundaries

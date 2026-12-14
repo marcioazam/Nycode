@@ -164,6 +164,8 @@ Write:
 6. Separate hardening notes and positive source patterns.
 7. Coverage summary from the ledger: covered, candidate, blocked, and deferred counts, plus important exclusions and the final critic result.
 
+Title each finding by the flaw and the boundary it crosses, not by the worst conceivable impact, and state only what was observed or traced. A confirmed finding uses no hedging words (may, might, potentially, could possibly); uncertainty belongs to `needs_validation`.
+
 Do not describe rejected records as findings. Mention their fingerprints only when they explain a prior disagreement or coverage decision.
 
 #### `FINDINGS-DETAIL.md`
