@@ -328,9 +328,9 @@ async function childTeamScenario(llm: FakeLlm, box: Sandbox, extra: Record<strin
 	});
 }
 
-// Red on purpose (I3-13): a child's TMPDIR is its private scratch dir (core/subagent/scratch.ts), and fleetRoot()
-// derives the fleet root from os.tmpdir(), so currentFleetDir() in the child never matches the parent's fleet dir and
-// every team call answers "no fleet directory".
+// Regression test for BUG-Q (I3-13). A child's TMPDIR is its private scratch dir (core/subagent/scratch.ts) and
+// fleetRoot() used os.tmpdir(), so the child's currentFleetDir() never matched the parent's and every team call
+// answered "no fleet directory". The fix resolves the fleet root from scratchBase() (the main session's tmpdir).
 test("I3-13 a child agent with the default private TMPDIR can use the team tool", async ({ llm, box }) => {
 	await childTeamScenario(llm, box, {});
 });
