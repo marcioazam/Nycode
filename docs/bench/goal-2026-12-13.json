@@ -7,15 +7,15 @@
   "criteria": {
     "a": {
       "status": "open",
-      "evidence": null
+      "evidence": "not met on stored data; honest-exit evidence gathered, pending round 3 and the final round (md: 'Saída honesta do critério (a)')"
     },
     "b": {
       "status": "open",
-      "evidence": null
+      "evidence": "against Pi, dims 3-5 dominated by Pi's 3 cyber-refusal tasks: the other 78 need 0.87-0.90x (md: 'onde o Pi ganha custo e parede')"
     },
     "c": {
       "status": "open",
-      "evidence": null
+      "evidence": "startup, memory and soteiros met; prefix 3877 vs Pi 2613 tokens"
     },
     "d": {
       "status": "open",
@@ -292,6 +292,11 @@
         "results_per_arm": "55-56/162",
         "reset": "2026-12-13T23:39:59-03:00",
         "action": "supervisor resumes with --resume (pre-registered rule)"
+      },
+      "attempt2": {
+        "resumed": "2026-12-13T23:40:59-03:00",
+        "rate_limit_rows_backed_up": "resume-backups/20261214T024059Z (13 ApiRateLimitError rows)",
+        "rows_at_2026-12-14T00:17": 396
       }
     }
   },
