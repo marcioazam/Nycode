@@ -369,7 +369,7 @@
             "nycode-h11-h16-h23": 129,
             "total": 776
           },
-          "account": "claudetemp9 (proxy store #12)",
+          "account": "claudetemp9 (proxy store #12) until 16:45:33; claudetemp17 (#20) for the one trial started after (nycode-h20 tune-mjcf rep 1)",
           "bench_run_ended": "2026-12-14T17:14:22-03:00",
           "exit": 0,
           "spend_usd": 19.8706,
@@ -405,7 +405,7 @@
       "round 3 unit goal11-r3-a4 attempt 1 (08:22:49 to 09:01:23) US$ 7.1555",
       "round 3 unit goal11-r3-a4 attempt 2 (09:40:59 to 13:53:17) US$ 29.4912",
       "round 3 unit goal11-r3-a4 attempt 3 (14:09:06 to 17:14:22) US$ 19.8706",
-      "round 3 unit goal11-r3-a4 attempt 4 (19:01:01 to 19:02:16) US$ 0.0000"
+      "round 3 unit goal11-r3-a4 attempt 4 (started 19:00:59; bench/run.py 19:01:01 to 19:02:16) US$ 0.0000"
     ]
   },
   "prs": [
@@ -610,7 +610,7 @@
     "2026-12-14 07:21: the plan-file collision of concurrent plan-mode sessions is reported, not fixed in this goal (out of scope; phase 2 keeps only cheaper changes; a fix would spend a bench-pr round)",
     "2026-12-14 12:30: the mid-round bench account switch (claudetemp6 -> claudetemp17, 10:47 to ~10:54) is recorded as a blind amendment before any round 3 outcome: primary analysis unchanged; sensitivity reads S-conta-1 (per arm and rep, trial start before 13:47Z / 13:47Z-14:00Z / from 14:00Z / no time) and S-conta-2 (pinned h6.py on rep 0 copies, run only after the primary decision is written; a sign flip is a caveat), both by goal11-tools/r3-account-switch.py (sha256 cad7a2d1002a5ed6...), never decisive; a 401 row of a trial in flight at the switch would be stripped between attempts and redone (2026-12-13 incident rule); no subagent runs on anthropic20 while claudetemp17 is the bench account",
     "2026-12-14 14:10: the second bench account switch (claudetemp17 -> claudetemp9, between attempts 2 and 3, no trial in flight) is recorded as a blind addendum before any round 3 outcome; the supervisor's wait for account 20's window was cut (SIGTERM to r2-resume-prep.py wait) and its own strip and --resume followed; primary analysis, S-conta-1 and S-conta-2 unchanged (account 12's rows fall in S-conta-1's 'from 14:00Z' bucket); the analysis record adds, per arm, the rows added after 14:09:04 (wc -l at the end of the k=2 round minus the attempt 3 start counts); no subagent runs on anthropic12 while claudetemp9 is the bench account",
-    "2026-12-14 19:40: the third bench account switch (claudetemp9 -> claudetemp17, /login at 16:45:33 mid attempt 3; one trial started after it) is recorded as a blind addendum before any round 3 outcome; attempt 4's 429 came from account 20's window, used by other Nycode sessions; anthropic20 leaves the claude-fallback rotation while it is the bench account; primary analysis, S-conta-1 and S-conta-2 unchanged (the switch touches only rep-1 rows of nycode-h20; S-conta-2 reads rep 0)"
+    "2026-12-14 19:40: the third bench account switch (claudetemp9 -> claudetemp17, /login at 16:45:33 mid attempt 3; one trial started after it) is recorded as a blind addendum before any round 3 outcome; attempt 4's 429 came from account 20's window, used by other Nycode sessions from 16:55:41, after the switch; anthropic20 leaves the claude-fallback rotation while it is the bench account; primary analysis, S-conta-1 and S-conta-2 unchanged (the switch touches only rep-1 rows of nycode-h20; S-conta-2 reads rep 0)"
   ],
   "capacity": {
     "at": "2026-12-14T00:30-03:00",
@@ -724,8 +724,10 @@
         "token_issued_about": "2026-12-14T16:46-03:00 (the login)"
       },
       "plan": "Pro, rateLimitTier default_claude_ai, extra usage off (hasExtraUsageEnabled false)",
-      "window_users_16:40_to_19:02": "bench: the tune-mjcf run and the keepalives; 490 Nycode calls by 34 sessions on provider anthropic20 (375 subagent, 115 main; ~/.nycode/agent/diag traces), main sessions moved there by the personal claude-fallback extension at 17:53-17:57; none from this goal's session or its subagents",
-      "action_19:38": "anthropic20 added to $meta.disabled in ~/.nycode/agent/multi-accounts.json (claude-fallback skips it and moves a child off it) while claudetemp17 is the bench account; backup and revert: goal11-tools/multi-accounts.before-anthropic20.json, goal11-tools/ma-disable.py anthropic20 --remove",
+      "window_opened": "16:40: 5 h windows start at the 10-min mark before the first use (account 12: 19:10, first call 19:15:23; account 9: 09:40, attempt 2 at 09:40:59), so the first use fell in 16:40-16:50; the known uses there come after the 16:45:33 login: the tune-mjcf trial (16:46:36), the keepalive near 16:49 (by cadence) and the owner's interactive Claude Code (only /login and a /usage at 16:46:40, no prompt); the first Nycode call on anthropic20 in the traces is at 16:55:41",
+      "window_users": "bench: the tune-mjcf run and the keepalives (a short haiku claude -p every 20 min from the attempt's start; by cadence near 16:49 and 17:09); other Nycode sessions on this host: 490 calls on provider anthropic20 (the same account) from 16:55:41 to 19:02 (~/.nycode/agent/diag traces), none from this goal's session or its subagents, plus 5 main-session calls from 19:02 to 19:27 (none after that up to 19:52). Subagents: 375 calls from 23 sessions (315 before 17:53, 60 at 17:53-17:58); 13 made their first call on anthropic20 (router or claude-fallback's start check; the traces do not tell them apart) and 10, with 81 calls there, came from anthropic22, anthropic16 or anthropic27 at 17:41-17:57, 0-1 s after their last call on the previous account (claude-fallback's limit switch, which leaves no notify line in diag.jsonl for a child). Main: 115 calls from 11 sessions that claude-fallback moved there at 17:53-17:57 (the 11 notify lines to anthropic20 in diag.jsonl, one per session): 46 calls to 17:58, 69 by 7 of them from 17:58 to 19:02",
+      "action_19:38": "anthropic20 added to $meta.disabled in ~/.nycode/agent/multi-accounts.json (anthropic3 was already listed) while claudetemp17 is the bench account; backup and revert: goal11-tools/multi-accounts.before-anthropic20.json, goal11-tools/ma-disable.py anthropic20 --remove. By the extension's code, the limit switch skips listed accounts and the child start check moves a subagent that starts on one (when the proxy answers); a main session already on the account stays there until its next limit error (at 19:52, four idle main sessions, idle since 17:53-17:56, still had their last call on anthropic20). The first amendment's ban on this session's subagents in anthropic20 returns and the anthropic12 one is lifted; attempt 5 and a k=4 extension run on account 20 while it is ~/.claude's account, and another switch gets another amendment",
+      "auth_failure_rows_at_19:57": "0 (goal11-tools/r3-account-switch.py auth, all 972 rows)",
       "earlier_logins": {
         "09:18:40": "kept claudetemp6 (#9): weekly 86% at 09:13 and 09:43; still #9 at 10:47",
         "10:54:52": "switch 1 (claudetemp6 -> claudetemp17): the first amendment's inferred cause, now confirmed",
