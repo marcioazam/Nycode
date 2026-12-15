@@ -43,7 +43,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   do gateway deixa de pedir o modelo pelo nome e pega no catálogo o `anthropic-messages` com `reasoning` mais
   barato. O `skipIf` dele mantém as duas condições antigas (credenciais) e ganha uma: nenhum modelo assim listado.
   O `doces` marca esse `skipIf` como pulo novo; ele é aceito porque sem modelo não há o que testar. Evidência: PR
-  #628, run 49629768928, job 152847553094.
+  #628, run 49629768928, job 152847553094. Fica como no upstream o par `claude-sonnet-4-5` do gateway em
+  `message-replay/cross-provider-handoff.test.ts`: a tabela tipa o id como `string`, então o type-check passa, e numa
+  execução ao vivo o teste só registra `Model not found` e pula o par.
 
 - 2026-12-12 testes: num e2e com tmux, `tmux kill-server` volta antes de as CLIs que ele derruba terminarem o
   desligamento, e uma CLI ainda gravando no diretório do agente fez o `rmSync` da limpeza falhar com `ENOTEMPTY`
