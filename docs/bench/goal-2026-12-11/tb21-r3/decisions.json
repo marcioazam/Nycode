@@ -1,0 +1,157 @@
+{
+  "nycode-h20 vs nycode": {
+    "n_tasks": 81,
+    "dropped_infra": 0,
+    "acc_treatment": 0.84,
+    "acc_control": 0.796,
+    "dacc": 0.043,
+    "dacc_ci90": [
+      0.0,
+      0.07407407407407407
+    ],
+    "p_dacc_gt0": 0.971,
+    "usd_per_solved_ratio": 0.9628845083998744,
+    "ratio_ci90": [
+      0.8306187228735465,
+      1.1131249844489444
+    ],
+    "p_ratio_lt1": 0.6823,
+    "usd_per_task_ratio": 0.9598699509599491,
+    "usd_per_task_ci90": [
+      0.8929595500331513,
+      1.0267063549707909
+    ],
+    "p_usd_per_task_lt1": 0.8327,
+    "wall_p50": 1.092,
+    "wall_p90": 0.742,
+    "verdict_h6_rule": "INCONCLUSIVO: uma extensao para k=4",
+    "p_dacc_gt_minus2pp": 0.999,
+    "cost_path": false,
+    "verdict_amended": "INCONCLUSIVO: uma extensao para k=4",
+    "h11_extra_condition": "met"
+  },
+  "nycode-h17 vs nycode": {
+    "n_tasks": 81,
+    "dropped_infra": 0,
+    "acc_treatment": 0.833,
+    "acc_control": 0.796,
+    "dacc": 0.037,
+    "dacc_ci90": [
+      0.0,
+      0.06790123456790123
+    ],
+    "p_dacc_gt0": 0.951,
+    "usd_per_solved_ratio": 0.9573821511422396,
+    "ratio_ci90": [
+      0.8574891352982433,
+      1.068891726957656
+    ],
+    "p_ratio_lt1": 0.7545,
+    "usd_per_task_ratio": 0.978531771951216,
+    "usd_per_task_ci90": [
+      0.9181214906426752,
+      1.0439745152250213
+    ],
+    "p_usd_per_task_lt1": 0.7114,
+    "wall_p50": 1.181,
+    "wall_p90": 0.852,
+    "verdict_h6_rule": "INCONCLUSIVO: uma extensao para k=4",
+    "p_dacc_gt_minus2pp": 0.998,
+    "cost_path": false,
+    "verdict_amended": "INCONCLUSIVO: uma extensao para k=4",
+    "h11_extra_condition": "met"
+  },
+  "nycode-h22 vs nycode": {
+    "n_tasks": 81,
+    "dropped_infra": 0,
+    "acc_treatment": 0.802,
+    "acc_control": 0.796,
+    "dacc": 0.006,
+    "dacc_ci90": [
+      -0.037037037037037035,
+      0.043209876543209874
+    ],
+    "p_dacc_gt0": 0.541,
+    "usd_per_solved_ratio": 1.130900837188004,
+    "ratio_ci90": [
+      0.9848771728531962,
+      1.2986099960212951
+    ],
+    "p_ratio_lt1": 0.0761,
+    "usd_per_task_ratio": 1.0185805862469288,
+    "usd_per_task_ci90": [
+      0.9559305653459648,
+      1.0918258674261627
+    ],
+    "p_usd_per_task_lt1": 0.3279,
+    "wall_p50": 1.038,
+    "wall_p90": 1.458,
+    "verdict_h6_rule": "REJEITAR",
+    "p_dacc_gt_minus2pp": 0.868,
+    "cost_path": false,
+    "verdict_amended": "REJEITAR",
+    "h11_extra_condition": "not met"
+  },
+  "nycode-h11-h16-h23 vs nycode": {
+    "n_tasks": 81,
+    "dropped_infra": 0,
+    "acc_treatment": 0.809,
+    "acc_control": 0.796,
+    "dacc": 0.012,
+    "dacc_ci90": [
+      -0.037037037037037035,
+      0.05555555555555555
+    ],
+    "p_dacc_gt0": 0.616,
+    "usd_per_solved_ratio": 0.9706258760721469,
+    "ratio_ci90": [
+      0.840050160020734,
+      1.1052205227375869
+    ],
+    "p_ratio_lt1": 0.6566,
+    "usd_per_task_ratio": 0.9197611731564305,
+    "usd_per_task_ci90": [
+      0.8496259082216111,
+      0.980312118798091
+    ],
+    "p_usd_per_task_lt1": 0.9789,
+    "wall_p50": 0.986,
+    "wall_p90": 0.82,
+    "verdict_h6_rule": "INCONCLUSIVO: uma extensao para k=4",
+    "p_dacc_gt_minus2pp": 0.882,
+    "cost_path": false,
+    "verdict_amended": "INCONCLUSIVO: uma extensao para k=4",
+    "h11_extra_condition": "not met"
+  },
+  "nycode-h17 vs nycode-h17-placebo": {
+    "n_tasks": 81,
+    "dropped_infra": 0,
+    "acc_treatment": 0.833,
+    "acc_control": 0.796,
+    "dacc": 0.037,
+    "dacc_ci90": [
+      0.0,
+      0.06172839506172839
+    ],
+    "p_dacc_gt0": 0.967,
+    "usd_per_solved_ratio": 0.9923817808459878,
+    "ratio_ci90": [
+      0.8306819360388056,
+      1.1807265428367792
+    ],
+    "p_ratio_lt1": 0.5242,
+    "usd_per_task_ratio": 1.0352658007466078,
+    "usd_per_task_ci90": [
+      0.9628255410854754,
+      1.1194741656106586
+    ],
+    "p_usd_per_task_lt1": 0.2242,
+    "wall_p50": 1.129,
+    "wall_p90": 0.585,
+    "verdict_h6_rule": "INCONCLUSIVO: uma extensao para k=4",
+    "p_dacc_gt_minus2pp": 0.999,
+    "cost_path": false,
+    "verdict_amended": "INCONCLUSIVO: uma extensao para k=4",
+    "h11_extra_condition": "met"
+  }
+}

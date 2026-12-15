@@ -1,0 +1,35 @@
+{
+  "arms": {
+    "nycode-h20": {
+      "k": 2,
+      "decision": "INCONCLUSIVO",
+      "acc": 0.84,
+      "cps_ratio": 0.9628845083998744
+    },
+    "nycode-h17": {
+      "k": 2,
+      "decision": "INCONCLUSIVO",
+      "acc": 0.833,
+      "cps_ratio": 0.9573821511422396
+    },
+    "nycode-h22": {
+      "k": 2,
+      "decision": "REJEITAR",
+      "acc": 0.802,
+      "cps_ratio": 1.130900837188004
+    },
+    "nycode-h11-h16-h23": {
+      "k": 2,
+      "decision": "ADOTAR",
+      "acc": 0.809,
+      "cps_ratio": 0.9706258760721469
+    }
+  },
+  "h17_condition_k2": true,
+  "extension_needed": [
+    "nycode",
+    "nycode-h20",
+    "nycode-h17",
+    "nycode-h17-placebo"
+  ]
+}
