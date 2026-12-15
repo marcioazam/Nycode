@@ -1,0 +1,27 @@
+# python3 ~/.local/state/bench/goal11-tools/resp-by-task.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h11-h16-h23/runs.jsonl docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl 15 --rest=crack-7z-hash,break-filter-js-from-html,vulnerable-secret
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+# each run is read from its top-level session: the largest agent/pi/sessions/*.jsonl of the trial_dir
+tasks 81; sum of per-task mean differences +75.5 (A more: 35, B more: 28, equal: 18); positive part +117.5
+ 1  +32.0 (cum  42.4% of net) break-filter-js-from-html                A  33.0 2/2  B   1.0 0/2
+ 2  +18.5 (cum  66.9% of net) crack-7z-hash                            A  20.5 2/2  B   2.0 0/2
+ 3  +11.5 (cum  82.1% of net) vulnerable-secret                        A  13.5 2/2  B   2.0 0/2
+ 4   +6.0 (cum  90.1% of net) schemelike-metacircular-eval             A  13.0 2/2  B   7.0 2/2
+ 5   +5.5 (cum  97.4% of net) dna-insert                               A  12.5 0/2  B   7.0 1/2
+ 6   +5.0 (cum 104.0% of net) install-windows-3.11                     A  66.0 2/2  B  61.0 1/2
+ 7   +4.5 (cum 109.9% of net) gcode-to-text                            A  15.5 2/2  B  11.0 2/2
+ 8   +4.0 (cum 115.2% of net) extract-moves-from-video                 A  16.5 0/2  B  12.5 0/2
+ 9   +3.5 (cum 119.9% of net) mteb-leaderboard                         A  10.5 0/2  B   7.0 1/2
+10   +3.5 (cum 124.5% of net) dna-assembly                             A   8.0 1/2  B   4.5 1/2
+11   +2.5 (cum 127.8% of net) path-tracing                             A  34.5 2/2  B  32.0 2/2
+12   +2.5 (cum 131.1% of net) cancel-async-tasks                       A   5.0 2/2  B   2.5 2/2
+13   +2.0 (cum 133.8% of net) llm-inference-batching-scheduler         A  11.0 2/2  B   9.0 2/2
+14   +2.0 (cum 136.4% of net) build-pov-ray                            A  11.0 2/2  B   9.0 2/2
+15   +1.5 (cum 138.4% of net) video-processing                         A   6.5 0/2  B   5.0 1/2
+... bottom (B more):
+     -2.5 financial-document-processor             A   8.0 2/2  B  10.5 2/2
+     -3.0 path-tracing-reverse                     A   7.0 2/2  B  10.0 2/2
+     -3.5 write-compressor                         A   6.5 2/2  B  10.0 2/2
+     -3.5 overfull-hbox                            A  12.0 2/2  B  15.5 2/2
+     -3.5 chess-best-move                          A   3.0 0/2  B   6.5 2/2
+     -4.5 mailman                                  A   8.5 2/2  B  13.0 2/2
+without ['break-filter-js-from-html', 'crack-7z-hash', 'vulnerable-secret']: tasks 78, summed mean responses A 597.0 B 583.5, ratio 1.023

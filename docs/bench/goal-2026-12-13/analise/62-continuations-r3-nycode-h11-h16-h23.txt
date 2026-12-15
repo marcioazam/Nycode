@@ -1,0 +1,12 @@
+# python3 ~/.local/state/bench/goal11-tools/continuations.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h11-h16-h23/runs.jsonl
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+# each run is read from its top-level session: the largest agent/pi/sessions/*.jsonl of the trial_dir
+cancel-async-tasks 0 prev=stop between=custom+custom_message
+crack-7z-hash 0 prev=error between=context_edit
+break-filter-js-from-html 0 prev=error between=context_edit
+crack-7z-hash 1 prev=error between=context_edit
+adaptive-rejection-sampler 1 prev=stop between=custom+custom_message
+break-filter-js-from-html 1 prev=error between=context_edit
+cancel-async-tasks 1 prev=stop between=custom+custom_message
+vulnerable-secret 1 prev=error between=context_edit
+total 8 {'prev=stop between=custom+custom_message': 3, 'prev=error between=context_edit': 5}

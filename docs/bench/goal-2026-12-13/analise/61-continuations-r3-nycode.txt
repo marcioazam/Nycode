@@ -1,0 +1,14 @@
+# python3 ~/.local/state/bench/goal11-tools/continuations.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+# each run is read from its top-level session: the largest agent/pi/sessions/*.jsonl of the trial_dir
+torch-tensor-parallelism 0 prev=stop between=custom+custom_message
+crack-7z-hash 0 prev=error between=context_edit
+break-filter-js-from-html 0 prev=error between=context_edit
+feal-differential-cryptanalysis 0 prev=error between=context_edit
+feal-differential-cryptanalysis 0 prev=stop between=custom+custom_message
+crack-7z-hash 1 prev=error between=context_edit
+break-filter-js-from-html 1 prev=error between=context_edit
+torch-tensor-parallelism 1 prev=stop between=custom+custom_message
+feal-differential-cryptanalysis 1 prev=error between=context_edit
+feal-differential-cryptanalysis 1 prev=stop between=custom+custom_message
+total 10 {'prev=stop between=custom+custom_message': 4, 'prev=error between=context_edit': 6}

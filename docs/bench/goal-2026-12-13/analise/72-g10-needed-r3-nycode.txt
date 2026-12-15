@@ -1,0 +1,7 @@
+# PYTHONPATH=. python3 ~/.local/state/bench/goal11-tools/g10-needed.py [tokens-light.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl] [tokens-light.py docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl] tokens_total
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+# [tokens-light.py ...] = ~/.local/state/bench/goal11-tools/tokens-light.py <runs.jsonl> > /tmp file (enriched copy with tokens_total, not versioned)
+# g10-needed.py imports bench.stats: run it from the repository root (PYTHONPATH=.)
+tokens_total: n 81; P now 0.000; other 78 tasks now 1.429x
+largest factor on the other tasks with P >= 0.80: 0.608 (their geometric mean would be 0.869x the reference)
+for scale only, without the three refusal tasks: P 0.000

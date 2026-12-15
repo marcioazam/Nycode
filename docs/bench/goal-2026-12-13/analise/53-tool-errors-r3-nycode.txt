@@ -1,0 +1,22 @@
+# python3 ~/.local/state/bench/goal11-tools/tool-errors.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+# each run is read from its top-level session: the largest agent/pi/sessions/*.jsonl of the trial_dir
+== docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl
+runs 162  responses 1310 (8.09/run)  tool calls 1247
+calls by tool: {'bash': 1121, 'read': 107, 'web_fetch': 10, 'write': 9}
+error results 173 (1.07/run)  by tool: {'bash': 147, 'read': 22, 'web_fetch': 3, 'write': 1}
+read-before-edit refusals 1 in 1 runs (0.006/run); those runs passed 1/1
+    22  read: ENOENT: no such file or directory, access '<p>'
+    15  bash: Traceback (most recent call last):
+    13  bash: <p>: line N: pythonN: command not found
+     8  bash: <p>
+     7  bash: total N
+     7  bash: Bloqueado pelo guard: rm recursivo forçado
+     4  bash: <p>: line N: python: command not found
+     4  bash: (no output)
+     4  bash: sequences.fasta
+     4  bash: <p>: line N: file: command not found
+     2  bash: Final state difference: N.N
+     2  bash: N,N	N,N
+     2  bash: nginx: the configuration file <p> syntax is ok
+     2  bash: >input
