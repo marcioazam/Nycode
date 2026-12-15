@@ -38,6 +38,12 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   no teste de preço de API, porque o preço dele no plano é zero), e o que valia só para `glm-5.2` e `-highspeed`
   (mapa `off: "none"`, custo zero sem preço de API) passou para
   `packages/ai/test/catalog/providers/labs-cn/zai-models.test.ts`, com fonte sintética.
+  Caso de 2026-12-15: o models.dev tirou `anthropic/claude-sonnet-4.5` do `cloudflare-ai-gateway` (restaram 4.6, 5 e
+  5.5) e o `build-check` caiu com TS2345 em `major-providers.test.ts:403`. Port do upstream 6744d7d57f: o caso BYOK
+  do gateway deixa de pedir o modelo pelo nome e pega no catálogo o `anthropic-messages` com `reasoning` mais
+  barato. O `skipIf` dele mantém as duas condições antigas (credenciais) e ganha uma: nenhum modelo assim listado.
+  O `doces` marca esse `skipIf` como pulo novo; ele é aceito porque sem modelo não há o que testar. Evidência: PR
+  #628, run 49629768928, job 152847553094.
 
 - 2026-12-12 testes: num e2e com tmux, `tmux kill-server` volta antes de as CLIs que ele derruba terminarem o
   desligamento, e uma CLI ainda gravando no diretório do agente fez o `rmSync` da limpeza falhar com `ENOTEMPTY`
