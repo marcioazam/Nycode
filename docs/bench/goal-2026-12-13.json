@@ -771,6 +771,23 @@
       "merged_at": "2026-12-15T02:21:02-03:00",
       "ci": "14 of 14 checks passed on 52ccf1a98, bench-pr N/A included",
       "merged_by": "git-delivery (squash: ci, merge --require-remote-ci, cleanup without switching the main checkout); local main synced by git-delivery sync"
+    },
+    {
+      "number": 627,
+      "branch": "docs/goal13-custo-ttl-2026-12-15",
+      "head": "c44091626",
+      "class": "non-functional (docs)",
+      "opened": "2026-12-15T04:27:23-03:00",
+      "why_separate": "the zero-cost cost and cache TTL analyses written during the round 3 k=4 extension shipped before its end, so their commit precedes the outcome; the extension result goes in its own PR",
+      "gate": "docs checks green (check-refs, residuo, criterio2, bench.cli publish --check, json, markdownlint) by git-delivery ship --no-merge (bg-b80835bd); the remote CI ran the full set",
+      "bench_pr": "success N/A (não funcional, sem rodada) posted on c44091626 by goal11-tools/bench-pr-na.sh",
+      "review": "bench-reviewer bg-d1e3185a pass 1 APPROVE (0 blocking, 7 minor, 4 nits), all applied; pass 2 CHANGES_REQUESTED (0 blocking, 2 minor, 4 nits), all applied with the reviewer's text; pass 3 APPROVE confirming each fix verbatim",
+      "doces": "N/A (no test change)",
+      "state": "merged",
+      "merge_commit": "0e94055d1",
+      "merged_at": "2026-12-15T04:37:54-03:00",
+      "ci": "14 of 14 checks passed on c44091626, bench-pr N/A included",
+      "merged_by": "git-delivery (squash: ci, merge --require-remote-ci, cleanup without switching the main checkout); local main synced by git-delivery sync"
     }
   ],
   "decisions": [
