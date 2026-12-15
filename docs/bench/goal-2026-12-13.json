@@ -477,7 +477,24 @@
         "runs": "reps 2 and 3 on the 81 tasks (648 runs)",
         "script": "goal11-tools/goal11-tb21-r3-ext.sh (keeps the k=2 files in k2/ first; MODE=k4 r3-analysis.sh at the end, outputs in r3-ext-results/)",
         "budget_usd": 1000,
-        "winner_rule": "highest estimated accuracy among adopted arms, each at the k where it was decided (lean 0.809 at k=2); ties go to the lower US$/solved ratio"
+        "winner_rule": "highest estimated accuracy among adopted arms, each at the k where it was decided (lean 0.809 at k=2); ties go to the lower US$/solved ratio",
+        "started": "2026-12-15T02:41:00-03:00 (k=2 files kept in k2/ first; counts only are watched until it ends)",
+        "account_2026-12-15T03:13": {
+          "tool": "goal11-tools/account-limits.py",
+          "five_hour_utilization_pct": 16,
+          "five_hour_resets_at": "2026-12-15T07:39:59-03:00",
+          "seven_day_utilization_pct": 43,
+          "seven_day_resets_at": "2026-12-21T09:59:59-03:00",
+          "pace": "about 2 weekly points and 16% of the 5 h window per 40 rows: the extension pauses at the 5 h limit and should end near 15:00 with the weekly near 75%"
+        },
+        "account_2026-12-15T04:10": {
+          "tool": "goal11-tools/account-limits.py",
+          "five_hour_utilization_pct": 62,
+          "five_hour_resets_at": "2026-12-15T07:39:59-03:00",
+          "seven_day_utilization_pct": 49,
+          "seven_day_resets_at": "2026-12-21T09:59:59-03:00",
+          "pace": "revises the 03:13 pace: 128 extension rows by 04:12 (776 of 1,296) used 62% of the 5 h window, and from 03:13 to 04:10 the window rose 46 points while the weekly rose 6, so a full window holds about 200 rows and costs about 13 weekly points; by that arithmetic the 520 remaining rows end the extension near 18:00 to 19:00 (three more 5 h windows) with the weekly near 82% to 85% (49 + 520 x 13/200 = 83; 128 rows / 62% = 206 and 88 rows since 03:13 / 46 points = 191 rows per window), and the base re-record after it (about 9 weekly points, an input not derived here) would bring it to about 91% to 94%, close to the weekly limit: other use of the account could reach it and make the round wait for the 2026-12-21 reset"
+        }
       }
     },
     "goal11-r4": {
@@ -738,6 +755,22 @@
       "merged_at": "2026-12-15T01:53:22-03:00",
       "ci": "14 of 14 checks passed on 18da7062d, bench-pr N/A included",
       "merged_by": "git-delivery (squash: ci, merge --require-remote-ci, cleanup without switching the main checkout); local main synced by git-delivery sync"
+    },
+    {
+      "number": 626,
+      "branch": "docs/goal13-analise-r3-2026-12-15",
+      "head": "52ccf1a98",
+      "class": "non-functional (docs)",
+      "opened": "2026-12-15T02:10:32-03:00",
+      "gate": "docs checks green (check-refs, residuo, criterio2, bench.cli publish --check, json, markdownlint) by git-delivery ship --no-merge (bg-1136fd74); the remote CI ran the full set",
+      "bench_pr": "success N/A (não funcional, sem rodada) posted on 52ccf1a98 by goal11-tools/bench-pr-na.sh",
+      "review": "bench-reviewer bg-e9a065b1 pass 1 CHANGES_REQUESTED (3 blocking, 8 minor, 4 nits), all applied and re-verified on the captures and stored rows; pass 2 APPROVE with 2 nits needing no action",
+      "doces": "N/A (no test change)",
+      "state": "merged",
+      "merge_commit": "cf2a23ef1",
+      "merged_at": "2026-12-15T02:21:02-03:00",
+      "ci": "14 of 14 checks passed on 52ccf1a98, bench-pr N/A included",
+      "merged_by": "git-delivery (squash: ci, merge --require-remote-ci, cleanup without switching the main checkout); local main synced by git-delivery sync"
     }
   ],
   "decisions": [
@@ -756,7 +789,8 @@
     "2026-12-14 22:31: round 3 k=2 decisions applied by hand and written to goal11-tools/lanes/status.md before any sensitivity read; r3-outcome.py (outcome.json) agrees: H20 and H17 inconclusive -> the one k=4 extension (nycode, nycode-h20, nycode-h17, nycode-h17-placebo, reps 2-3); H22 rejected (US$/solved ratio 1.131 > 1.10); the lean arm nycode-h11-h16-h23 adopted at k=2 by the cut path; the winner is picked only after the extension",
     "2026-12-14 22:34: the k=4 extension (unit goal11-r3-ext) waits until 2026-12-15 02:41:00: other Nycode sessions filled account 20's 5 h window from 21:41 to 22:20, and starting after the reset avoids 429 rows; the 429 rule is unchanged",
     "2026-12-14 22:43: sensitivity reads S-conta-1 and S-conta-2 run after the decision was written; no decision changes; H22's accuracy delta changes sign on rep 0 alone (+0.6 -> -1.2 pp), recorded as a caveat",
-    "2026-12-15 02:02: zero-cost analyses of round 3 at k=2 before the extension starts (stored runs; a local fake server for the OAuth request): in the 78 tasks without the refusal the Nycode answers 1.032x (control) and 1.023x (lean) as often as the Pi, with about as many tool errors per run (1.07, 0.99, 0.97); under OAuth Pi 1.8.0 and the round 3 build send the same measured request parameters and headers (effort 'low' on top plus the 'medium' marker in both, so the 'medium on top' sentence for the Pi in goal-2026-12-11.md gets a dated correction: it read the mapThinkingLevelToEffort branch, which claude-sonnet-5-5 (supportsMidConvoEffort) does not use); no new hypothesis"
+    "2026-12-15 02:02: zero-cost analyses of round 3 at k=2 before the extension starts (stored runs; a local fake server for the OAuth request): in the 78 tasks without the refusal the Nycode answers 1.032x (control) and 1.023x (lean) as often as the Pi, with about as many tool errors per run (1.07, 0.99, 0.97); under OAuth Pi 1.8.0 and the round 3 build send the same measured request parameters and headers (effort 'low' on top plus the 'medium' marker in both, so the 'medium on top' sentence for the Pi in goal-2026-12-11.md gets a dated correction: it read the mapThinkingLevelToEffort branch, which claude-sonnet-5-5 (supportsMidConvoEffort) does not use); no new hypothesis",
+    "2026-12-15 03:00: zero-cost analyses during the extension (stored k=2 rows and the Pi's only). Paired per-task cost (pair-cost.py, NN 91-93): lean 0.920x the control [0.855, 0.985]; lean vs Pi 1.183x [1.012, 1.427] on the 81 tasks and 0.998x on the other 78 (scale only); round 1 ponytail on/off 0.891x [0.819, 0.977]. A lean arm with the full ponytail would reach about 0.90x the Pi on the 78 (0.998 x 0.902, approximate IC90 0.817-1.000, assuming the round 1 ponytail effect holds on the round 3 build; the interval includes the 0.846x the G10 rule needs on dimension 3, so cost does not decide) with an estimated prefix of about 3,100-3,300 tokens (above the Pi's 2,613), which decides: no new arm. The compact ponytail (H15, 685 characters with its wrapper) would put the prefix at about 2,600-2,650 tokens, at the Pi's limit; never measured. 1 h cache TTL (cache-gaps.py, NN 97-98): no request starts more than 60 min after the previous one, and the counterfactual adds about 17% cost in every arm (control +17.5%, lean +17.8%, h20 +16.9%, h17 +16.9%, Pi +17.0%; 162 runs per arm): rejected without a round for TB 2.1 (even with no write premium, reading instead of rewriting the lost prefix saves at most about 1% of the cost, US$ 0.14 of US$ 14.56 in the control; interactive sessions not measured); the 28 no-gap prefix losses of the Nycode arms are all at the claude-sonnet-5-5 -> claude-sonnet-5 switch after a refusal. Correction in goal-2026-12-13.md: the 4,582 characters are the control's whole third system block (project_context 1,032, ponytail 2,882, headless 664), not its project_context"
   ],
   "capacity": {
     "at": "2026-12-14T00:30-03:00",
