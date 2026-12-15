@@ -1,0 +1,17 @@
+arm rep antes depois sem_hora divergem
+nycode 0 81 0 0 0
+nycode 1 81 0 0 0
+nycode 2 81 0 0 0
+nycode 3 48 33 0 0
+nycode-h20 0 81 0 0 0
+nycode-h20 1 81 0 0 0
+nycode-h20 2 81 0 0 0
+nycode-h20 3 46 35 0 0
+nycode-h17 0 81 0 0 0
+nycode-h17 1 81 0 0 0
+nycode-h17 2 81 0 0 0
+nycode-h17 3 46 35 0 0
+nycode-h17-placebo 0 81 0 0 0
+nycode-h17-placebo 1 81 0 0 0
+nycode-h17-placebo 2 81 0 0 0
+nycode-h17-placebo 3 45 36 0 0

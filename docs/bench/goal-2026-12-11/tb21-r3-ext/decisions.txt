@@ -1,0 +1,33 @@
+=== nycode-h20 vs nycode
+n tasks 81 (dropped infra 0); runs nycode 324, nycode-h20 324
+acc nycode-h20 0.824 vs nycode 0.796: diff +0.028 IC90 [-0.0030864197530864196, 0.05555555555555555] P(>0) 0.928
+US$/solved ratio 1.0932639194241955 IC90 [0.9704105155785683, 1.2318793705348317] P(<1) 0.1209
+US$/task ratio 1.0223204914886097 IC90 [0.9755465655651837, 1.0856082521150374] P(<1) 0.2509 sums 8.070056750000001 / 7.132799525000001
+wall p50 ratio 1.091 p90 ratio 1.031
+exclusive nycode-h20: []; exclusive nycode: []
+H rule verdict: INCONCLUSIVO: uma extensao para k=4
+P(delta acc > -2 pp) 0.997; cost path (P(ratio<1)>=0.90, P(>-2pp)>=0.80, wall<=1.25x): False
+amended verdict (round 2, third amendment): INCONCLUSIVO: uma extensao para k=4
+H11 extra condition (only for nycode-parity-bashbg vs nycode-bashbg): met
+=== nycode-h17 vs nycode
+n tasks 81 (dropped infra 0); runs nycode 324, nycode-h17 324
+acc nycode-h17 0.818 vs nycode 0.796: diff +0.022 IC90 [-0.006172839506172839, 0.046296296296296294] P(>0) 0.902
+US$/solved ratio 0.9586354734959415 IC90 [0.8886351886218029, 1.0308303054018761] P(<1) 0.833
+US$/task ratio 0.9704614338439479 IC90 [0.9256290119533942, 1.010831236163387] P(<1) 0.8719 sums 7.023275125000001 / 7.132799525000001
+wall p50 ratio 1.114 p90 ratio 1.241
+exclusive nycode-h17: []; exclusive nycode: []
+H rule verdict: INCONCLUSIVO: uma extensao para k=4
+P(delta acc > -2 pp) 0.997; cost path (P(ratio<1)>=0.90, P(>-2pp)>=0.80, wall<=1.25x): False
+amended verdict (round 2, third amendment): INCONCLUSIVO: uma extensao para k=4
+H11 extra condition (only for nycode-parity-bashbg vs nycode-bashbg): met
+=== nycode-h17 vs nycode-h17-placebo (H17 condition: P(dacc > 0) >= 0.80)
+n tasks 81 (dropped infra 0); runs nycode-h17-placebo 324, nycode-h17 324
+acc nycode-h17 0.818 vs nycode-h17-placebo 0.812: diff +0.006 IC90 [-0.021604938271604937, 0.027777777777777776] P(>0) 0.617
+US$/solved ratio 0.962542609982255 IC90 [0.8507644183996149, 1.0814505597979804] P(<1) 0.6934
+US$/task ratio 0.990602059120248 IC90 [0.9357627927721808, 1.044417119991401] P(<1) 0.6073 sums 7.023275125000001 / 7.241517625000004
+wall p50 ratio 1.107 p90 ratio 0.793
+exclusive nycode-h17: []; exclusive nycode-h17-placebo: []
+H rule verdict: INCONCLUSIVO: uma extensao para k=4
+P(delta acc > -2 pp) 0.954; cost path (P(ratio<1)>=0.90, P(>-2pp)>=0.80, wall<=1.25x): False
+amended verdict (round 2, third amendment): INCONCLUSIVO: uma extensao para k=4
+H11 extra condition (only for nycode-parity-bashbg vs nycode-bashbg): not met

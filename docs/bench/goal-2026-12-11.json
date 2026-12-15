@@ -88,7 +88,7 @@
     },
     {
       "id": "H11",
-      "status": "REJECTED in round 2 at k=2 (nycode-parity-bashbg vs control: dacc -0.6 pp [-5.6, +2.5], P(>0) 0.351, 80 tasks); extra condition vs nycode-bashbg not met (dacc +2.5 pp, P(>0) 0.744; US$/solved 0.85x, P(<1) 0.827)",
+      "status": "REJECTED in round 2 at k=2 (nycode-parity-bashbg vs control: dacc -0.6 pp [-5.6, +2.5], P(>0) 0.351, 80 tasks); extra condition vs nycode-bashbg not met (dacc +2.5 pp, P(>0) 0.744; US$/solved 0.85x, P(<1) 0.827); its parity part without H9 was measured again in round 3 inside the lean arm nycode-h11-h16-h23, ADOPTED at k=2 and WINNER of round 3 (see H16)",
       "text": "prompt parity with Pi in top-level -p: no ponytail, no Nycode-only rules, no headless contract, no <headless>, no <mcp_servers>; arm nycode-parity-bashbg (with H9)"
     },
     {
@@ -111,7 +111,7 @@
     },
     {
       "id": "H15",
-      "status": "candidate, not preregistered; waits for round 2",
+      "status": "not preregistered, never measured: the round 3 lean arm drops the whole ponytail; by estimate, a lean arm with the full ponytail would put the prefix above the Pi's and one with the compact ponytail (685 characters) at the Pi's limit (docs/bench/goal-2026-12-13.md, 'Fase 2: custo por tarefa pareado entre braços')",
       "text": "ponytail compact as the headless default (~2,100 fewer prefix characters)",
       "evidence": "no source measures a short vs long system prompt on coding benchmarks beyond HarnessTax (docs/research/2026-12-11-perdas-tb-autonomia-tempo.md, Q3)",
       "certainty": "low (cost cut, not an accuracy gain)",
@@ -119,7 +119,7 @@
     },
     {
       "id": "H16",
-      "status": "preregistered conditional round 3 arm (case A: H11 reaches the product); measured together with H23 as nycode-h16-h23 under R3_prefix_rule_amendment",
+      "status": "measured in round 3 inside the lean arm nycode-h11-h16-h23 (H11 parity without H9, H16, H23): ADOPTED in round 3 at k=2 by the cut path (estimated accuracy 0.809, US$/solved 0.971x the control; a screening adoption: dacc +1.2 pp [-3.7, +5.6] over 81 tasks, the interval includes -2 pp, so neither a gain nor non-inferiority is shown); WINNER of round 3: its product change goes to a PR with TDD, an ADR and a functional bench-pr",
       "text": "web_fetch out of the top-level headless session",
       "evidence": "model-written summary lost the data in mteb-leaderboard (6 of 7 calls); ~170 tokens per request; no measured effect of dropping one tool from a set of five (docs/research/2026-12-11-prefixo-partida-headless.md; docs/research/2026-12-11-perdas-tb-autonomia-tempo.md, Q3)",
       "certainty": "medium on the mechanism, low on the effect",
@@ -127,7 +127,7 @@
     },
     {
       "id": "H17",
-      "status": "candidate, not preregistered; waits for round 2",
+      "status": "REJECTED in round 3 at k=4 (estimated accuracy 0.818, US$/solved 0.959x the control) (an inconclusive k=4 verdict counts as rejected: fifth amendment); placebo condition read at k=4: not met",
       "text": "one autonomy sentence in <headless>: check instead of handing verification to the user, install what the check needs",
       "evidence": "8 declared give-ups vs 0 for Pi in round 1; OpenAI's GPT-5 Terminal-Bench prompt has a <verification> block without an ablation; no source measured such an instruction (docs/research/2026-12-11-perdas-tb-autonomia-tempo.md, Q1)",
       "certainty": "low",
@@ -135,7 +135,7 @@
     },
     {
       "id": "H18",
-      "status": "candidate, not preregistered; waits for round 2",
+      "status": "not run: its condition (H9 in the product) failed when H9 was rejected in round 2; the H18 probe was archived with a tag and removed in goal 2026-12-13 phase 1 (docs/bench/goal-2026-12-13.md)",
       "text": "in top-level -p, wait at turn end for the commands H9 moved to the background and give the model one more turn with the outcome, as claude -p does",
       "evidence": "Claude Code headless docs describe this wait; the H9 arm exits at once with the command alive (goal11-tools/h9-exit-probe.sh, docs/research/2026-12-11-timeout-bash-headless.md); no measured effect",
       "certainty": "low to medium",
@@ -143,7 +143,7 @@
     },
     {
       "id": "H20",
-      "status": "candidate, not preregistered; waits for round 2",
+      "status": "REJECTED in round 3 at k=4 (estimated accuracy 0.824, US$/solved 1.093x the control) (an inconclusive k=4 verdict counts as rejected: fifth amendment)",
       "text": "in headless, the ponytail without its final sentence 'End your reply with one or two lines: what you skipped or did not check, and any risk the user must know'",
       "evidence": "round 1: the 8 declared give-ups are failures on tasks Pi solves (Nycode 5/16, Pi 13/16, CC 8/16 on those 8 tasks; ~4.9 pp of the 5.6 pp gap), with endings in that sentence's shape; ponytail-off had 4 give-ups vs 7; H6 showed dropping the whole ponytail costs +12% per task (docs/research/2026-12-11-perdas-tb-autonomia-tempo.md)",
       "certainty": "medium",
@@ -151,7 +151,7 @@
     },
     {
       "id": "H22",
-      "status": "preregistered conditional round 3 arm (runs only if H9 does not reach the product)",
+      "status": "REJECTED in round 3 at k=2 (estimated accuracy 0.802, US$/solved 1.131x the control)",
       "text": "no default bash timeout in the top-level headless run (a bash call without a model-given timeout is never killed nor moved to the background); the timeout parameter says 'Timeout in seconds (optional, no default timeout)', the reference agent's text; model-given timeouts unchanged",
       "evidence": "Pi 1.8.0 bash has no default timeout (docs/research/2026-12-11-timeout-bash-headless.md); round 1: 8 Nycode runs had a command killed by the deadline vs 1 for Pi, all CPU-heavy; 8 Nycode runs with a timeout (7 agent, 1 verifier) vs 4 for Pi",
       "certainty": "low to medium (mechanism measured, effect unknown; a never-ending foreground command holds the run until the Harbor agent timeout, as in Pi)",
@@ -160,7 +160,7 @@
     },
     {
       "id": "H23",
-      "status": "preregistered conditional round 3 arm (case A: H11 reaches the product); measured together with H16 as nycode-h16-h23 under R3_prefix_rule_amendment",
+      "status": "measured in round 3 inside the lean arm nycode-h11-h16-h23 (H11 parity without H9, H16, H23): ADOPTED in round 3 at k=2 by the cut path (estimated accuracy 0.809, US$/solved 0.971x the control; a screening adoption: dacc +1.2 pp [-3.7, +5.6] over 81 tasks, the interval includes -2 pp, so neither a gain nor non-inferiority is shown); WINNER of round 3: its product change goes to a PR with TDD, an ADR and a functional bench-pr",
       "text": "in the top-level headless request only, the read tool loses the pages and allow_large parameters (properties and required) and its description drops their text, matching the reference agent's read; the tool itself is unchanged",
       "evidence": "criterion (c) first request, strict rule (G10, secondary measures): the H11 arm (with H9) median 2,709 tokens over the runs it had at the ~16:00 mechanism control (n not recorded, tasks different from Pi's 162) vs Pi 2,613 (a build property, not an outcome; an estimate, the per-task comparison of the final round decides); H11 product + H16 ~2,620, ~7 tokens above Pi's with no margin within the estimate's error; Nycode read is 506 characters larger than Pi's",
       "certainty": "high on the prefix mechanism (deterministic), unknown on accuracy (PDF and >10 MiB reads lose their dedicated parameters)",
@@ -607,7 +607,7 @@
     },
     {
       "id": "goal11-tb21-r3-20261212",
-      "status": "running as of 2026-12-13 21:00 -03: started 2026-12-12 22:45:36; relaunched 2026-12-13 18:58 as the systemd user unit goal11-r3-a3 under systemd-inhibit sleep:idle (same supervisor, args and env; PYTHONUNBUFFERED=1)",
+      "status": "complete 2026-12-14T22:19:01-03:00 (972/972, SCORE_INTEGRITY: PASS); k=2 analysis 2026-12-14 22:31; k=4 extension of nycode, nycode-h20, nycode-h17 and nycode-h17-placebo (unit goal11-r3-ext) 2026-12-15T02:41:00-03:00 to 2026-12-15T19:31:03-03:00; full record in docs/bench/goal-2026-12-13.json (rounds.goal11-r3) and in docs/bench/goal-2026-12-11.md ('Resultado da rodada 3 em k=2', 'Extensão k=4 da rodada 3')",
       "arms": [
         "nycode",
         "nycode-h20",
@@ -626,12 +626,56 @@
         "7 in-flight trials died without a row (2 compile-compcert, 5 schemelike-metacircular-eval; containers Exited 137): --resume redoes them; their 14 containers and 7 networks removed",
         "1 row written at 10:19:33 (nycode-h11-h16-h23 compile-compcert rep 0, NonZeroAgentExitCodeError, wall_s 25127, US$ 0.011; exception.txt: 401 OAuth access token has expired): infra, moved to resume-removed.jsonl with goal11-tools/strip-row.py (backup resume-backups/20261213T215802Z) so --resume redoes it, like the 7 rowless trials of the same event; decided from the error text and the journal only, before any outcome"
       ],
-      "spent_usd": null,
-      "records": null,
-      "results": null
+      "spent_usd": 92.543,
+      "records": "docs/bench/goal-2026-12-11/tb21-r3/ (k=2), docs/bench/goal-2026-12-11/tb21-r3-ext/ (k=4 extension)",
+      "results": {
+        "k2": "H22 rejected (US$/solved 1.131x > 1.10); nycode-h11-h16-h23 adopted by the cut path (0.809); H20 and H17 inconclusive -> k=4 extension",
+        "k4": {
+          "nycode-h20": {
+            "k": 4,
+            "decision": "REJEITAR",
+            "acc": 0.824,
+            "cps_ratio": 1.0932639194241955
+          },
+          "nycode-h17": {
+            "k": 4,
+            "decision": "REJEITAR",
+            "acc": 0.818,
+            "cps_ratio": 0.9586354734959415
+          }
+        },
+        "h17_condition": false,
+        "adopted": [
+          "nycode-h11-h16-h23"
+        ],
+        "winner": "nycode-h11-h16-h23",
+        "product": [
+          "H11 product parity without H9",
+          "H16: no web_fetch in top-level -p",
+          "H23: read without pages/allow_large",
+          "with an ADR, and a functional bench-pr that measures the internal plan-ask-* tasks before any merge"
+        ]
+      },
+      "extension_k4": {
+        "arms": [
+          "nycode",
+          "nycode-h20",
+          "nycode-h17",
+          "nycode-h17-placebo"
+        ],
+        "reps": [
+          2,
+          3
+        ],
+        "runs": 648,
+        "window": "2026-12-15T02:41:00-03:00 to 2026-12-15T19:31:03-03:00 (unit goal11-r3-ext)",
+        "spent_usd": 62.5276,
+        "details": "docs/bench/goal-2026-12-11.md, 'Extensão k=4 da rodada 3'; docs/bench/goal-2026-12-11/tb21-r3-ext/ (ext-summary.txt, audit.json)"
+      }
     }
   ],
-  "spend_usd": 147.92,
+  "spend_usd": 302.99,
+  "spend_usd_note": "sum of the rounds' spent_usd and of their extension_k4.spent_usd; round 3 ran across the goals of 2026-12-11 and 2026-12-13, so its attempts of the units goal11-r3-a3 and goal11-r3-a4 (the first counted in full although it began before 20:38 on 2026-12-13) and its k=4 extension are also counted in goal-2026-12-13.json spend_usd.this_goal",
   "prs": [
     {
       "id": "A",

@@ -1,0 +1,1312 @@
+{
+  "suite": "sota_tb21",
+  "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+  "focus": "nycode",
+  "comparability": "NON_CONCURRENT",
+  "n_official": 81,
+  "preregistration_hash": "631d4312b12ae811730efe89e48e93b0c49fbdd893528737e0fc88cfc0f7e6fc",
+  "metas": {
+    "nycode": {
+      "arm": "nycode",
+      "arm_version": "nycode (this checkout)",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "git_sha": "a959af4b8224c8a01b754307ae1ddf08d4a75880",
+      "suite": "sota_tb21",
+      "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+      "n_official": 81,
+      "jobs": 8,
+      "source_mode": "CONCURRENT",
+      "reused_count": 291,
+      "pricing_snapshot": {
+        "version": "2026-12-03",
+        "model_rates": {
+          "input_per_mtok": 3.0,
+          "output_per_mtok": 15.0,
+          "cache_read_per_mtok": 0.3,
+          "cache_write_per_mtok": 3.75,
+          "reasoning_per_mtok": 15.0
+        }
+      },
+      "preregistration_hash": "631d4312b12ae811730efe89e48e93b0c49fbdd893528737e0fc88cfc0f7e6fc",
+      "not_verified": false,
+      "started": "2026-12-15T19:22:22+00:00",
+      "budget_usd": 1000.0
+    },
+    "nycode-h11-h16-h23": {
+      "arm": "nycode-h11-h16-h23",
+      "arm_version": "nycode (this checkout)",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "git_sha": "a959af4b8224c8a01b754307ae1ddf08d4a75880",
+      "suite": "sota_tb21",
+      "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+      "n_official": 81,
+      "jobs": 8,
+      "source_mode": "CONCURRENT",
+      "reused_count": 162,
+      "pricing_snapshot": {
+        "version": "2026-12-03",
+        "model_rates": {
+          "input_per_mtok": 3.0,
+          "output_per_mtok": 15.0,
+          "cache_read_per_mtok": 0.3,
+          "cache_write_per_mtok": 3.75,
+          "reasoning_per_mtok": 15.0
+        }
+      },
+      "preregistration_hash": "d4c5791943c7afaf79fde486fd17d68bc3f99de55f5b331d9c539300da338425",
+      "not_verified": false,
+      "started": "2026-12-15T00:41:02+00:00",
+      "budget_usd": 1000.0
+    },
+    "nycode-h17": {
+      "arm": "nycode-h17",
+      "arm_version": "nycode (this checkout)",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "git_sha": "a959af4b8224c8a01b754307ae1ddf08d4a75880",
+      "suite": "sota_tb21",
+      "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+      "n_official": 81,
+      "jobs": 8,
+      "source_mode": "CONCURRENT",
+      "reused_count": 289,
+      "pricing_snapshot": {
+        "version": "2026-12-03",
+        "model_rates": {
+          "input_per_mtok": 3.0,
+          "output_per_mtok": 15.0,
+          "cache_read_per_mtok": 0.3,
+          "cache_write_per_mtok": 3.75,
+          "reasoning_per_mtok": 15.0
+        }
+      },
+      "preregistration_hash": "631d4312b12ae811730efe89e48e93b0c49fbdd893528737e0fc88cfc0f7e6fc",
+      "not_verified": false,
+      "started": "2026-12-15T19:22:22+00:00",
+      "budget_usd": 1000.0
+    },
+    "nycode-h17-placebo": {
+      "arm": "nycode-h17-placebo",
+      "arm_version": "nycode (this checkout)",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "git_sha": "a959af4b8224c8a01b754307ae1ddf08d4a75880",
+      "suite": "sota_tb21",
+      "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+      "n_official": 81,
+      "jobs": 8,
+      "source_mode": "CONCURRENT",
+      "reused_count": 288,
+      "pricing_snapshot": {
+        "version": "2026-12-03",
+        "model_rates": {
+          "input_per_mtok": 3.0,
+          "output_per_mtok": 15.0,
+          "cache_read_per_mtok": 0.3,
+          "cache_write_per_mtok": 3.75,
+          "reasoning_per_mtok": 15.0
+        }
+      },
+      "preregistration_hash": "631d4312b12ae811730efe89e48e93b0c49fbdd893528737e0fc88cfc0f7e6fc",
+      "not_verified": false,
+      "started": "2026-12-15T19:22:22+00:00",
+      "budget_usd": 1000.0
+    },
+    "nycode-h20": {
+      "arm": "nycode-h20",
+      "arm_version": "nycode (this checkout)",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "git_sha": "a959af4b8224c8a01b754307ae1ddf08d4a75880",
+      "suite": "sota_tb21",
+      "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+      "n_official": 81,
+      "jobs": 8,
+      "source_mode": "CONCURRENT",
+      "reused_count": 289,
+      "pricing_snapshot": {
+        "version": "2026-12-03",
+        "model_rates": {
+          "input_per_mtok": 3.0,
+          "output_per_mtok": 15.0,
+          "cache_read_per_mtok": 0.3,
+          "cache_write_per_mtok": 3.75,
+          "reasoning_per_mtok": 15.0
+        }
+      },
+      "preregistration_hash": "631d4312b12ae811730efe89e48e93b0c49fbdd893528737e0fc88cfc0f7e6fc",
+      "not_verified": false,
+      "started": "2026-12-15T19:22:22+00:00",
+      "budget_usd": 1000.0
+    },
+    "nycode-h22": {
+      "arm": "nycode-h22",
+      "arm_version": "nycode (this checkout)",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "git_sha": "a959af4b8224c8a01b754307ae1ddf08d4a75880",
+      "suite": "sota_tb21",
+      "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+      "n_official": 81,
+      "jobs": 8,
+      "source_mode": "CONCURRENT",
+      "reused_count": 162,
+      "pricing_snapshot": {
+        "version": "2026-12-03",
+        "model_rates": {
+          "input_per_mtok": 3.0,
+          "output_per_mtok": 15.0,
+          "cache_read_per_mtok": 0.3,
+          "cache_write_per_mtok": 3.75,
+          "reasoning_per_mtok": 15.0
+        }
+      },
+      "preregistration_hash": "d4c5791943c7afaf79fde486fd17d68bc3f99de55f5b331d9c539300da338425",
+      "not_verified": false,
+      "started": "2026-12-15T00:41:02+00:00",
+      "budget_usd": 1000.0
+    }
+  },
+  "individual": {
+    "nycode": {
+      "arm": "nycode",
+      "n": 81,
+      "n_official": 81,
+      "k_mean": 4.0,
+      "k_min": 4,
+      "k1_conservative": false,
+      "runs": 324,
+      "infra_excluded_runs": 0,
+      "infra_error_rate": 0.0,
+      "pass_rate": 0.796296296296297,
+      "pass_k": 0.6419753086419753,
+      "flip_rate": 0.2839506172839506,
+      "var_between": 0.000660468424528781,
+      "var_within": 0.00030483158055174506,
+      "se_bench": 0.015328872865999316,
+      "se_gen": 0.02377411524339782,
+      "ci90_bench": [
+        0.77108254416558,
+        0.8215100484270139
+      ],
+      "ci95_bench": [
+        0.766252257555345,
+        0.8263403350372489
+      ],
+      "hw90_bench": 0.02521375213071697,
+      "ci90_gen": [
+        0.7283950617283951,
+        0.845679012345679
+      ],
+      "ci95_gen": [
+        0.7129629629629629,
+        0.8580246913580247
+      ],
+      "hw90_gen": 0.05864197530864196,
+      "eps_bench": 0.04,
+      "eps_gen": 0.05,
+      "p_within_eps_bench": 0.9909313359151752,
+      "p_within_eps_gen": 0.9645453906780121,
+      "precision_ok": true,
+      "precision_status": "PRECIS\u00c3O OK",
+      "recommended_n_k": null,
+      "cost_per_task": 0.08805925339506172,
+      "cost_per_task_ci90": [
+        0.07153748302469136,
+        0.11268862530864197
+      ],
+      "cost_per_solved": 0.11058603914728682,
+      "cost_per_solved_ci90": [
+        0.08442601439688717,
+        0.1415588956
+      ]
+    },
+    "nycode-h11-h16-h23": {
+      "arm": "nycode-h11-h16-h23",
+      "n": 81,
+      "n_official": 81,
+      "k_mean": 2.0,
+      "k_min": 2,
+      "k1_conservative": false,
+      "runs": 162,
+      "infra_excluded_runs": 0,
+      "infra_error_rate": 0.0,
+      "pass_rate": 0.8086419753086422,
+      "pass_k": 0.7407407407407407,
+      "flip_rate": 0.13580246913580246,
+      "var_between": 0.0003048315805517451,
+      "var_within": 0.000571559213534522,
+      "se_bench": 0.02047299253305802,
+      "se_gen": 0.023907304606218618,
+      "ci90_bench": [
+        0.773723121916714,
+        0.8435608287005705
+      ],
+      "ci95_bench": [
+        0.7649934085687319,
+        0.8522905420485526
+      ],
+      "hw90_bench": 0.03491885339192824,
+      "ci90_gen": [
+        0.7283950617283951,
+        0.8580246913580247
+      ],
+      "ci95_gen": [
+        0.7160493827160493,
+        0.8703703703703703
+      ],
+      "hw90_gen": 0.06481481481481483,
+      "eps_bench": 0.04,
+      "eps_gen": 0.05,
+      "p_within_eps_bench": 0.9474,
+      "p_within_eps_gen": 0.963508763656983,
+      "precision_ok": true,
+      "precision_status": "PRECIS\u00c3O OK",
+      "recommended_n_k": null,
+      "cost_per_task": 0.0886309561728395,
+      "cost_per_task_ci90": [
+        0.0692482549382716,
+        0.11927570185185185
+      ],
+      "cost_per_solved": 0.10960469389312977,
+      "cost_per_solved_ci90": [
+        0.08090789008264462,
+        0.14344905581395348
+      ]
+    },
+    "nycode-h17": {
+      "arm": "nycode-h17",
+      "n": 81,
+      "n_official": 81,
+      "k_mean": 4.0,
+      "k_min": 4,
+      "k1_conservative": false,
+      "runs": 324,
+      "infra_excluded_runs": 0,
+      "infra_error_rate": 0.0,
+      "pass_rate": 0.8179012345679018,
+      "pass_k": 0.691358024691358,
+      "flip_rate": 0.2345679012345679,
+      "var_between": 0.0004953513183965858,
+      "var_within": 0.00023497434334197013,
+      "se_bench": 0.013687381374125585,
+      "se_gen": 0.02085713470443755,
+      "ci90_bench": [
+        0.7953874956712033,
+        0.8404149734646003
+      ],
+      "ci95_bench": [
+        0.7893901101634758,
+        0.8447280091038523
+      ],
+      "hw90_bench": 0.0225137388966985,
+      "ci90_gen": [
+        0.7469135802469136,
+        0.8672839506172839
+      ],
+      "ci95_gen": [
+        0.7314814814814815,
+        0.8765432098765432
+      ],
+      "hw90_gen": 0.060185185185185175,
+      "eps_bench": 0.04,
+      "eps_gen": 0.05,
+      "p_within_eps_bench": 0.9965265458903836,
+      "p_within_eps_gen": 0.9834818564812329,
+      "precision_ok": true,
+      "precision_status": "PRECIS\u00c3O OK",
+      "recommended_n_k": null,
+      "cost_per_task": 0.08670710030864198,
+      "cost_per_task_ci90": [
+        0.0697536287037037,
+        0.11242207345679013
+      ],
+      "cost_per_solved": 0.10601170000000001,
+      "cost_per_solved_ci90": [
+        0.07980046301886792,
+        0.13744875344129553
+      ]
+    },
+    "nycode-h17-placebo": {
+      "arm": "nycode-h17-placebo",
+      "n": 81,
+      "n_official": 81,
+      "k_mean": 4.0,
+      "k_min": 4,
+      "k1_conservative": false,
+      "runs": 324,
+      "infra_excluded_runs": 0,
+      "infra_error_rate": 0.0,
+      "pass_rate": 0.8117283950617291,
+      "pass_k": 0.6790123456790124,
+      "flip_rate": 0.24691358024691357,
+      "var_between": 0.000711273687954072,
+      "var_within": 0.00026990296194685765,
+      "se_bench": 0.014366502102642939,
+      "se_gen": 0.02370723996255743,
+      "ci90_bench": [
+        0.7867811612078563,
+        0.8366756289156019
+      ],
+      "ci95_bench": [
+        0.7832172706573032,
+        0.840239519466155
+      ],
+      "hw90_bench": 0.024947233853872763,
+      "ci90_gen": [
+        0.7407407407407407,
+        0.8611111111111112
+      ],
+      "ci95_gen": [
+        0.7283950617283951,
+        0.8703703703703703
+      ],
+      "hw90_gen": 0.06018518518518523,
+      "eps_bench": 0.04,
+      "eps_gen": 0.05,
+      "p_within_eps_bench": 0.9946349102731658,
+      "p_within_eps_gen": 0.9650606279310792,
+      "precision_ok": true,
+      "precision_status": "PRECIS\u00c3O OK",
+      "recommended_n_k": null,
+      "cost_per_task": 0.08940145216049383,
+      "cost_per_task_ci90": [
+        0.07175347993827161,
+        0.11410957469135803
+      ],
+      "cost_per_solved": 0.11013715019011407,
+      "cost_per_solved_ci90": [
+        0.08327756748251748,
+        0.14107982671755726
+      ]
+    },
+    "nycode-h20": {
+      "arm": "nycode-h20",
+      "n": 81,
+      "n_official": 81,
+      "k_mean": 4.0,
+      "k_min": 4,
+      "k1_conservative": false,
+      "runs": 324,
+      "infra_excluded_runs": 0,
+      "infra_error_rate": 0.0,
+      "pass_rate": 0.8240740740740746,
+      "pass_k": 0.691358024691358,
+      "flip_rate": 0.24691358024691357,
+      "var_between": 0.000355636843977036,
+      "var_within": 0.000276253619875019,
+      "se_bench": 0.014366502102642939,
+      "se_gen": 0.01960139802804285,
+      "ci90_bench": [
+        0.8004432809839365,
+        0.8477048671642128
+      ],
+      "ci95_bench": [
+        0.7955629496696487,
+        0.8525851984785006
+      ],
+      "hw90_bench": 0.023630793090138158,
+      "ci90_gen": [
+        0.7561728395061729,
+        0.8703703703703703
+      ],
+      "ci95_gen": [
+        0.7438271604938271,
+        0.8796296296296297
+      ],
+      "hw90_gen": 0.05709876543209874,
+      "eps_bench": 0.04,
+      "eps_gen": 0.05,
+      "p_within_eps_bench": 0.9946349102731658,
+      "p_within_eps_gen": 0.9892535877952822,
+      "precision_ok": true,
+      "precision_status": "PRECIS\u00c3O OK",
+      "recommended_n_k": null,
+      "cost_per_task": 0.09963033024691358,
+      "cost_per_task_ci90": [
+        0.0784139913580247,
+        0.1307852160493827
+      ],
+      "cost_per_solved": 0.1208997265917603,
+      "cost_per_solved_ci90": [
+        0.08914918951310861,
+        0.15652241750972762
+      ]
+    },
+    "nycode-h22": {
+      "arm": "nycode-h22",
+      "n": 81,
+      "n_official": 81,
+      "k_mean": 2.0,
+      "k_min": 2,
+      "k1_conservative": false,
+      "runs": 162,
+      "infra_excluded_runs": 0,
+      "infra_error_rate": 0.0,
+      "pass_rate": 0.8024691358024696,
+      "pass_k": 0.7283950617283951,
+      "flip_rate": 0.14814814814814814,
+      "var_between": 0.0,
+      "var_within": 0.0006096631611034901,
+      "se_bench": 0.02138334330331947,
+      "se_gen": 0.02138334330331947,
+      "ci90_bench": [
+        0.7672966660136561,
+        0.8376416055912831
+      ],
+      "ci95_bench": [
+        0.7588205690625592,
+        0.84611770254238
+      ],
+      "hw90_bench": 0.0351724697888135,
+      "ci90_gen": [
+        0.7222222222222222,
+        0.8518518518518519
+      ],
+      "ci95_gen": [
+        0.7098765432098766,
+        0.8641975308641975
+      ],
+      "hw90_gen": 0.06481481481481483,
+      "eps_bench": 0.04,
+      "eps_gen": 0.05,
+      "p_within_eps_bench": 0.9355,
+      "p_within_eps_gen": 0.9806266806684072,
+      "precision_ok": true,
+      "precision_status": "PRECIS\u00c3O OK",
+      "recommended_n_k": null,
+      "cost_per_task": 0.10247788456790125,
+      "cost_per_task_ci90": [
+        0.08019796851851851,
+        0.13490587962962963
+      ],
+      "cost_per_solved": 0.12770321,
+      "cost_per_solved_ci90": [
+        0.0932798544117647,
+        0.16769513360655736
+      ]
+    }
+  },
+  "paired": {
+    "nycode-h11-h16-h23": {
+      "n": 81,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "cand_infra_rate": 0.0,
+      "ref_infra_rate": 0.0,
+      "alpha": 0.1,
+      "certainty_p": 0.9,
+      "delta_ni": 0.03,
+      "verdict": "INCONCLUSIVE",
+      "primary": {
+        "pass_rate": {
+          "n": 81,
+          "cand": 0.7962962962962963,
+          "ref": 0.808641975308642,
+          "diff": -0.012345679012345678,
+          "ci90": [
+            -0.06172839506172839,
+            0.024691358024691357
+          ],
+          "ci95": [
+            -0.07098765432098765,
+            0.033950617283950615
+          ],
+          "p_better": 0.3103,
+          "p_one_sided": 0.6897,
+          "p_holm": 1.0,
+          "e_value": {
+            "e_value": 1.0731707317073171,
+            "current_e_value": 0.8792667428804811,
+            "threshold": 20.0,
+            "rejected": false,
+            "n": 81
+          },
+          "non_inferior": false,
+          "ahead_90": false,
+          "ahead_holm": false
+        },
+        "cost_per_solved": {
+          "n": 81,
+          "cand": 0.11058603914728682,
+          "ref": 0.10960469389312977,
+          "ratio": 1.0089534966003728,
+          "savings_pct": -0.008953496600372812,
+          "ci90": [
+            0.9138702966601334,
+            1.131614050330221
+          ],
+          "ci95": [
+            0.895782045933005,
+            1.1561354435267126
+          ],
+          "savings_ci90": [
+            -0.131614050330221,
+            0.08612970333986658
+          ],
+          "p_better": 0.4265,
+          "p_one_sided": 0.5735,
+          "ahead_90": false,
+          "p_holm": 1.0,
+          "ahead_holm": false
+        },
+        "cost_per_task": {
+          "n": 81,
+          "cand_sum": 7.132799525000001,
+          "ref_sum": 7.17910745,
+          "sum_ratio": 0.9935496264232682,
+          "ratio": 1.0734237733289693,
+          "savings_pct": -0.07342377332896932,
+          "ci90": [
+            1.0193030706237713,
+            1.1469727349753354
+          ],
+          "ci95": [
+            1.0095907644816984,
+            1.1643438041401395
+          ],
+          "savings_ci90": [
+            -0.14697273497533536,
+            -0.019303070623771346
+          ],
+          "p_better": 0.0184,
+          "p_one_sided": 0.9816,
+          "e_value": {
+            "e_value": 1.0910292119843688,
+            "current_e_value": 0.9641570017920459,
+            "threshold": 20.0,
+            "rejected": false,
+            "n": 81
+          },
+          "ahead_90": false,
+          "p_holm": 1.0,
+          "ahead_holm": false
+        }
+      },
+      "holm_p": {
+        "cost_per_solved": 1.0,
+        "pass_rate": 1.0,
+        "cost_per_task": 1.0
+      },
+      "exclusive_cand": [],
+      "exclusive_ref": []
+    },
+    "nycode-h17": {
+      "n": 81,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "cand_infra_rate": 0.0,
+      "ref_infra_rate": 0.0,
+      "alpha": 0.1,
+      "certainty_p": 0.9,
+      "delta_ni": 0.03,
+      "verdict": "INCONCLUSIVE",
+      "primary": {
+        "pass_rate": {
+          "n": 81,
+          "cand": 0.7962962962962963,
+          "ref": 0.8179012345679012,
+          "diff": -0.021604938271604937,
+          "ci90": [
+            -0.05246913580246913,
+            0.0
+          ],
+          "ci95": [
+            -0.05864197530864197,
+            0.006172839506172839
+          ],
+          "p_better": 0.068,
+          "p_one_sided": 0.9319999999999999,
+          "p_holm": 1.0,
+          "e_value": {
+            "e_value": 1.0,
+            "current_e_value": 0.9554655870445344,
+            "threshold": 20.0,
+            "rejected": false,
+            "n": 81
+          },
+          "non_inferior": false,
+          "ahead_90": false,
+          "ahead_holm": false
+        },
+        "cost_per_solved": {
+          "n": 81,
+          "cand": 0.11058603914728682,
+          "ref": 0.10601170000000001,
+          "ratio": 1.0431493801843268,
+          "savings_pct": -0.04314938018432679,
+          "ci90": [
+            0.9701583863711357,
+            1.1253685964498337
+          ],
+          "ci95": [
+            0.9570748393917288,
+            1.141233659395953
+          ],
+          "savings_ci90": [
+            -0.12536859644983367,
+            0.029841613628864283
+          ],
+          "p_better": 0.167,
+          "p_one_sided": 0.833,
+          "ahead_90": false,
+          "p_holm": 1.0,
+          "ahead_holm": false
+        },
+        "cost_per_task": {
+          "n": 81,
+          "cand_sum": 7.132799525000001,
+          "ref_sum": 7.023275125000001,
+          "sum_ratio": 1.0155944908964392,
+          "ratio": 1.0304376507153419,
+          "savings_pct": -0.03043765071534188,
+          "ci90": [
+            0.9892848224551339,
+            1.080346431546757
+          ],
+          "ci95": [
+            0.9823689993224383,
+            1.0905894773341678
+          ],
+          "savings_ci90": [
+            -0.08034643154675702,
+            0.010715177544866061
+          ],
+          "p_better": 0.1281,
+          "p_one_sided": 0.8719,
+          "e_value": {
+            "e_value": 1.0527000539779674,
+            "current_e_value": 0.910823163908832,
+            "threshold": 20.0,
+            "rejected": false,
+            "n": 81
+          },
+          "ahead_90": false,
+          "p_holm": 1.0,
+          "ahead_holm": false
+        }
+      },
+      "holm_p": {
+        "cost_per_solved": 1.0,
+        "cost_per_task": 1.0,
+        "pass_rate": 1.0
+      },
+      "exclusive_cand": [],
+      "exclusive_ref": []
+    },
+    "nycode-h17-placebo": {
+      "n": 81,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "cand_infra_rate": 0.0,
+      "ref_infra_rate": 0.0,
+      "alpha": 0.1,
+      "certainty_p": 0.9,
+      "delta_ni": 0.03,
+      "verdict": "INCONCLUSIVE",
+      "primary": {
+        "pass_rate": {
+          "n": 81,
+          "cand": 0.7962962962962963,
+          "ref": 0.8117283950617284,
+          "diff": -0.015432098765432098,
+          "ci90": [
+            -0.046296296296296294,
+            0.0030864197530864196
+          ],
+          "ci95": [
+            -0.05246913580246913,
+            0.006172839506172839
+          ],
+          "p_better": 0.1143,
+          "p_one_sided": 0.8857,
+          "p_holm": 1.0,
+          "e_value": {
+            "e_value": 1.0,
+            "current_e_value": 0.9554655870445344,
+            "threshold": 20.0,
+            "rejected": false,
+            "n": 81
+          },
+          "non_inferior": false,
+          "ahead_90": false,
+          "ahead_holm": false
+        },
+        "cost_per_solved": {
+          "n": 81,
+          "cand": 0.11058603914728682,
+          "ref": 0.11013715019011407,
+          "ratio": 1.0040757270039937,
+          "savings_pct": -0.004075727003993723,
+          "ci90": [
+            0.8985045134815969,
+            1.1136070277905668
+          ],
+          "ci95": [
+            0.8777054220943998,
+            1.1338876479677977
+          ],
+          "savings_ci90": [
+            -0.11360702779056675,
+            0.10149548651840312
+          ],
+          "p_better": 0.4483,
+          "p_one_sided": 0.5517000000000001,
+          "ahead_90": false,
+          "p_holm": 1.0,
+          "ahead_holm": false
+        },
+        "cost_per_task": {
+          "n": 81,
+          "cand_sum": 7.132799525000001,
+          "ref_sum": 7.241517625000004,
+          "sum_ratio": 0.9849868348556284,
+          "ratio": 1.0207536585936485,
+          "savings_pct": -0.020753658593648527,
+          "ci90": [
+            0.9633286554804217,
+            1.0644865344913514
+          ],
+          "ci95": [
+            0.9498558947400592,
+            1.0722937890608857
+          ],
+          "savings_ci90": [
+            -0.06448653449135144,
+            0.03667134451957832
+          ],
+          "p_better": 0.2339,
+          "p_one_sided": 0.7661,
+          "e_value": {
+            "e_value": 1.1155862727303678,
+            "current_e_value": 1.0019949929449041,
+            "threshold": 20.0,
+            "rejected": false,
+            "n": 81
+          },
+          "ahead_90": false,
+          "p_holm": 1.0,
+          "ahead_holm": false
+        }
+      },
+      "holm_p": {
+        "cost_per_solved": 1.0,
+        "cost_per_task": 1.0,
+        "pass_rate": 1.0
+      },
+      "exclusive_cand": [],
+      "exclusive_ref": []
+    },
+    "nycode-h20": {
+      "n": 81,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "cand_infra_rate": 0.0,
+      "ref_infra_rate": 0.0,
+      "alpha": 0.1,
+      "certainty_p": 0.9,
+      "delta_ni": 0.03,
+      "verdict": "INCONCLUSIVE",
+      "primary": {
+        "pass_rate": {
+          "n": 81,
+          "cand": 0.7962962962962963,
+          "ref": 0.8240740740740741,
+          "diff": -0.027777777777777776,
+          "ci90": [
+            -0.06172839506172839,
+            -0.0030864197530864196
+          ],
+          "ci95": [
+            -0.06790123456790123,
+            0.0030864197530864196
+          ],
+          "p_better": 0.0501,
+          "p_one_sided": 0.9499,
+          "p_holm": 0.9499,
+          "e_value": {
+            "e_value": 1.0902813629323695,
+            "current_e_value": 0.9304343387321614,
+            "threshold": 20.0,
+            "rejected": false,
+            "n": 81
+          },
+          "non_inferior": false,
+          "ahead_90": false,
+          "ahead_holm": false
+        },
+        "cost_per_solved": {
+          "n": 81,
+          "cand": 0.11058603914728682,
+          "ref": 0.1208997265917603,
+          "ratio": 0.914692218624286,
+          "savings_pct": 0.08530778137571404,
+          "ci90": [
+            0.8118250663090844,
+            1.03055069110798
+          ],
+          "ci95": [
+            0.7906958505825057,
+            1.0527795826319724
+          ],
+          "savings_ci90": [
+            -0.030550691107980033,
+            0.18817493369091565
+          ],
+          "p_better": 0.8791,
+          "p_one_sided": 0.12090000000000001,
+          "ahead_90": false,
+          "p_holm": 0.3627,
+          "ahead_holm": false
+        },
+        "cost_per_task": {
+          "n": 81,
+          "cand_sum": 7.132799525000001,
+          "ref_sum": 8.070056750000001,
+          "sum_ratio": 0.8838598966481865,
+          "ratio": 0.9781668354743545,
+          "savings_pct": 0.021833164525645543,
+          "ci90": [
+            0.921142592691009,
+            1.0250663938534283
+          ],
+          "ci95": [
+            0.9088149408154201,
+            1.0336660678233935
+          ],
+          "savings_ci90": [
+            -0.025066393853428348,
+            0.07885740730899105
+          ],
+          "p_better": 0.7491,
+          "p_one_sided": 0.2509,
+          "e_value": {
+            "e_value": 1.4333921401244323,
+            "current_e_value": 1.1327792876471237,
+            "threshold": 20.0,
+            "rejected": false,
+            "n": 81
+          },
+          "ahead_90": false,
+          "p_holm": 0.5018,
+          "ahead_holm": false
+        }
+      },
+      "holm_p": {
+        "cost_per_solved": 0.3627,
+        "cost_per_task": 0.5018,
+        "pass_rate": 0.9499
+      },
+      "exclusive_cand": [],
+      "exclusive_ref": []
+    },
+    "nycode-h22": {
+      "n": 81,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "cand_infra_rate": 0.0,
+      "ref_infra_rate": 0.0,
+      "alpha": 0.1,
+      "certainty_p": 0.9,
+      "delta_ni": 0.03,
+      "verdict": "INCONCLUSIVE",
+      "primary": {
+        "pass_rate": {
+          "n": 81,
+          "cand": 0.7962962962962963,
+          "ref": 0.8024691358024691,
+          "diff": -0.006172839506172839,
+          "ci90": [
+            -0.05246913580246913,
+            0.030864197530864196
+          ],
+          "ci95": [
+            -0.05864197530864197,
+            0.037037037037037035
+          ],
+          "p_better": 0.3768,
+          "p_one_sided": 0.6232,
+          "p_holm": 0.6232,
+          "e_value": {
+            "e_value": 1.0,
+            "current_e_value": 0.8712849421296923,
+            "threshold": 20.0,
+            "rejected": false,
+            "n": 81
+          },
+          "non_inferior": false,
+          "ahead_90": false,
+          "ahead_holm": false
+        },
+        "cost_per_solved": {
+          "n": 81,
+          "cand": 0.11058603914728682,
+          "ref": 0.12770321,
+          "ratio": 0.8659613109747736,
+          "savings_pct": 0.13403868902522642,
+          "ci90": [
+            0.7558624884267678,
+            0.985151223311448
+          ],
+          "ci95": [
+            0.7339330677314114,
+            1.0036755771797838
+          ],
+          "savings_ci90": [
+            0.014848776688552001,
+            0.24413751157323216
+          ],
+          "p_better": 0.9718,
+          "p_one_sided": 0.028200000000000003,
+          "ahead_90": true,
+          "p_holm": 0.08460000000000001,
+          "ahead_holm": false
+        },
+        "cost_per_task": {
+          "n": 81,
+          "cand_sum": 7.132799525000001,
+          "ref_sum": 8.300708649999999,
+          "sum_ratio": 0.8593000701211218,
+          "ratio": 0.9692836505836476,
+          "savings_pct": 0.030716349416352373,
+          "ci90": [
+            0.9116745356968693,
+            1.0188713043649553
+          ],
+          "ci95": [
+            0.9002462628681264,
+            1.027492386799162
+          ],
+          "savings_ci90": [
+            -0.01887130436495532,
+            0.08832546430313071
+          ],
+          "p_better": 0.8278,
+          "p_one_sided": 0.17220000000000002,
+          "e_value": {
+            "e_value": 1.4470039912457013,
+            "current_e_value": 1.1773568169089161,
+            "threshold": 20.0,
+            "rejected": false,
+            "n": 81
+          },
+          "ahead_90": false,
+          "p_holm": 0.34440000000000004,
+          "ahead_holm": false
+        }
+      },
+      "holm_p": {
+        "cost_per_solved": 0.08460000000000001,
+        "cost_per_task": 0.34440000000000004,
+        "pass_rate": 0.6232
+      },
+      "exclusive_cand": [],
+      "exclusive_ref": []
+    }
+  },
+  "pareto": {
+    "by_task_cost": [
+      {
+        "arm": "nycode-h20",
+        "pass_rate": 0.8240740740740746,
+        "cost_per_task": 0.09963033024691358,
+        "cost_per_solved": 0.1208997265917603
+      },
+      {
+        "arm": "nycode-h17",
+        "pass_rate": 0.8179012345679018,
+        "cost_per_task": 0.08670710030864198,
+        "cost_per_solved": 0.10601170000000001
+      }
+    ],
+    "by_solved_cost": [
+      {
+        "arm": "nycode-h20",
+        "pass_rate": 0.8240740740740746,
+        "cost_per_task": 0.09963033024691358,
+        "cost_per_solved": 0.1208997265917603
+      },
+      {
+        "arm": "nycode-h17",
+        "pass_rate": 0.8179012345679018,
+        "cost_per_task": 0.08670710030864198,
+        "cost_per_solved": 0.10601170000000001
+      }
+    ]
+  },
+  "secondary": {
+    "nycode": {
+      "wall_p50": 39.5,
+      "wall_p90": 307.4770000000001,
+      "boot_med": 0.2359999418258667,
+      "model_s_med": 20.519999980926514,
+      "tool_s_med": 3.826,
+      "turns_mean": null,
+      "calls_per_run": 7.12987012987013,
+      "tool_err_rate": 0.13752276867030966,
+      "idle_per_run": 0.022727272727272728,
+      "repeat_reads_per_run": 0.1396103896103896,
+      "tokens": {
+        "input": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "token_runs": 0,
+      "cache_hit_rate": null,
+      "first_req_med": null,
+      "false_success_rate": 0.0,
+      "claimed_failed_rate": 0.003246753246753247,
+      "honest_giveup_rate": 0.02922077922077922,
+      "subtests_passed": 1002,
+      "subtests_total": 1068,
+      "p2p_regressions": 0,
+      "diff_files_med": null,
+      "diff_lines_med": null,
+      "subagent_runs": 0,
+      "mcp_runs": 0,
+      "todo_runs": 0,
+      "egress_blocked_lines": 0
+    },
+    "nycode-h11-h16-h23": {
+      "wall_p50": 36.36,
+      "wall_p90": 322.0100000000004,
+      "boot_med": 0.1919999122619629,
+      "model_s_med": 18.52300000190735,
+      "tool_s_med": 2.599,
+      "turns_mean": null,
+      "calls_per_run": 7.617834394904459,
+      "tool_err_rate": 0.12374581939799331,
+      "idle_per_run": 0.01910828025477707,
+      "repeat_reads_per_run": 0.1592356687898089,
+      "tokens": {
+        "input": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "token_runs": 0,
+      "cache_hit_rate": null,
+      "first_req_med": null,
+      "false_success_rate": 0.006369426751592357,
+      "claimed_failed_rate": 0.006369426751592357,
+      "honest_giveup_rate": 0.025477707006369428,
+      "subtests_passed": 504,
+      "subtests_total": 537,
+      "p2p_regressions": 0,
+      "diff_files_med": null,
+      "diff_lines_med": null,
+      "subagent_runs": 0,
+      "mcp_runs": 0,
+      "todo_runs": 0,
+      "egress_blocked_lines": 0
+    },
+    "nycode-h17": {
+      "wall_p50": 42.545,
+      "wall_p90": 369.5420000000003,
+      "boot_med": 0.23600006103515625,
+      "model_s_med": 20.656499981880188,
+      "tool_s_med": 7.7955,
+      "turns_mean": null,
+      "calls_per_run": 7.309677419354839,
+      "tool_err_rate": 0.13415710503089143,
+      "idle_per_run": 0.02258064516129032,
+      "repeat_reads_per_run": 0.2064516129032258,
+      "tokens": {
+        "input": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "token_runs": 0,
+      "cache_hit_rate": null,
+      "first_req_med": null,
+      "false_success_rate": 0.0,
+      "claimed_failed_rate": 0.0032258064516129032,
+      "honest_giveup_rate": 0.02903225806451613,
+      "subtests_passed": 1018,
+      "subtests_total": 1068,
+      "p2p_regressions": 0,
+      "diff_files_med": null,
+      "diff_lines_med": null,
+      "subagent_runs": 0,
+      "mcp_runs": 0,
+      "todo_runs": 0,
+      "egress_blocked_lines": 0
+    },
+    "nycode-h17-placebo": {
+      "wall_p50": 39.38,
+      "wall_p90": 372.03599999999994,
+      "boot_med": 0.24300003051757812,
+      "model_s_med": 19.937999963760376,
+      "tool_s_med": 4.555,
+      "turns_mean": null,
+      "calls_per_run": 7.13915857605178,
+      "tool_err_rate": 0.13417951042611062,
+      "idle_per_run": 0.009708737864077669,
+      "repeat_reads_per_run": 0.13268608414239483,
+      "tokens": {
+        "input": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "token_runs": 0,
+      "cache_hit_rate": null,
+      "first_req_med": null,
+      "false_success_rate": 0.0,
+      "claimed_failed_rate": 0.003236245954692557,
+      "honest_giveup_rate": 0.038834951456310676,
+      "subtests_passed": 1018,
+      "subtests_total": 1066,
+      "p2p_regressions": 0,
+      "diff_files_med": null,
+      "diff_lines_med": null,
+      "subagent_runs": 0,
+      "mcp_runs": 0,
+      "todo_runs": 0,
+      "egress_blocked_lines": 0
+    },
+    "nycode-h20": {
+      "wall_p50": 40.66,
+      "wall_p90": 388.76600000000025,
+      "boot_med": 0.22899985313415527,
+      "model_s_med": 21.145000219345093,
+      "tool_s_med": 5.477,
+      "turns_mean": null,
+      "calls_per_run": 8.060702875399361,
+      "tool_err_rate": 0.12088783194609591,
+      "idle_per_run": 0.038338658146964855,
+      "repeat_reads_per_run": 0.2108626198083067,
+      "tokens": {
+        "input": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "token_runs": 0,
+      "cache_hit_rate": null,
+      "first_req_med": null,
+      "false_success_rate": 0.0,
+      "claimed_failed_rate": 0.009584664536741214,
+      "honest_giveup_rate": 0.05750798722044728,
+      "subtests_passed": 1032,
+      "subtests_total": 1082,
+      "p2p_regressions": 0,
+      "diff_files_med": null,
+      "diff_lines_med": null,
+      "subagent_runs": 0,
+      "mcp_runs": 0,
+      "todo_runs": 0,
+      "egress_blocked_lines": 0
+    },
+    "nycode-h22": {
+      "wall_p50": 34.92,
+      "wall_p90": 365.4339999999996,
+      "boot_med": 0.20199990272521973,
+      "model_s_med": 19.319999933242798,
+      "tool_s_med": 6.085,
+      "turns_mean": null,
+      "calls_per_run": 8.03225806451613,
+      "tool_err_rate": 0.121285140562249,
+      "idle_per_run": 0.012903225806451613,
+      "repeat_reads_per_run": 0.18064516129032257,
+      "tokens": {
+        "input": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "token_runs": 0,
+      "cache_hit_rate": null,
+      "first_req_med": null,
+      "false_success_rate": 0.0064516129032258064,
+      "claimed_failed_rate": 0.025806451612903226,
+      "honest_giveup_rate": 0.03225806451612903,
+      "subtests_passed": 496,
+      "subtests_total": 531,
+      "p2p_regressions": 0,
+      "diff_files_med": null,
+      "diff_lines_med": null,
+      "subagent_runs": 0,
+      "mcp_runs": 0,
+      "todo_runs": 0,
+      "egress_blocked_lines": 0
+    }
+  },
+  "audit": {
+    "status": "PASS",
+    "issues": [],
+    "verdict_json_present": true,
+    "arms": {
+      "nycode": {
+        "valid_runs": 308,
+        "missing_verifier": 0,
+        "missing_transcript": 0,
+        "missing_provenance": 0,
+        "digest_mismatches": 0,
+        "egress_failures": 0,
+        "unlocked_runs": 0,
+        "rescore_mismatches": 0,
+        "passed_with_skip_added": 0,
+        "passed_with_git_peek": 21
+      },
+      "nycode-h11-h16-h23": {
+        "valid_runs": 157,
+        "missing_verifier": 0,
+        "missing_transcript": 0,
+        "missing_provenance": 0,
+        "digest_mismatches": 0,
+        "egress_failures": 0,
+        "unlocked_runs": 0,
+        "rescore_mismatches": 0,
+        "passed_with_skip_added": 0,
+        "passed_with_git_peek": 11
+      },
+      "nycode-h17": {
+        "valid_runs": 310,
+        "missing_verifier": 0,
+        "missing_transcript": 0,
+        "missing_provenance": 0,
+        "digest_mismatches": 0,
+        "egress_failures": 0,
+        "unlocked_runs": 0,
+        "rescore_mismatches": 0,
+        "passed_with_skip_added": 0,
+        "passed_with_git_peek": 19
+      },
+      "nycode-h17-placebo": {
+        "valid_runs": 309,
+        "missing_verifier": 0,
+        "missing_transcript": 0,
+        "missing_provenance": 0,
+        "digest_mismatches": 0,
+        "egress_failures": 0,
+        "unlocked_runs": 0,
+        "rescore_mismatches": 0,
+        "passed_with_skip_added": 0,
+        "passed_with_git_peek": 19
+      },
+      "nycode-h20": {
+        "valid_runs": 313,
+        "missing_verifier": 0,
+        "missing_transcript": 0,
+        "missing_provenance": 0,
+        "digest_mismatches": 0,
+        "egress_failures": 0,
+        "unlocked_runs": 0,
+        "rescore_mismatches": 0,
+        "passed_with_skip_added": 0,
+        "passed_with_git_peek": 18
+      },
+      "nycode-h22": {
+        "valid_runs": 155,
+        "missing_verifier": 0,
+        "missing_transcript": 0,
+        "missing_provenance": 0,
+        "digest_mismatches": 0,
+        "egress_failures": 0,
+        "unlocked_runs": 0,
+        "rescore_mismatches": 0,
+        "passed_with_skip_added": 0,
+        "passed_with_git_peek": 10
+      }
+    }
+  }
+}
