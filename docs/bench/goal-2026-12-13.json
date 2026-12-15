@@ -7,7 +7,7 @@
   "criteria": {
     "a": {
       "status": "open",
-      "evidence": "not met on stored data; honest-exit evidence gathered, pending round 3 and the final round (md: 'Saída honesta do critério (a)')"
+      "evidence": "not met: round 3 at k=2 (2026-12-14) has no arm ahead of the Pi; the best, nycode-h20, is -0.6 pp [-6.8, +4.3], P(ahead) 0.392, at 1.16x [1.02, 1.36] the Pi's US$/success; every arm costs 0.60-0.70x the CC per success; the k=4 extension and the final round are pending (md: 'Saída honesta do critério (a)'; goal-2026-12-11.md: 'Resultado da rodada 3 em k=2')"
     },
     "b": {
       "status": "open",
@@ -15,7 +15,7 @@
     },
     "c": {
       "status": "open",
-      "evidence": "startup and memory met on main 3166fd30d (docs/bench/goal-2026-12-11/final-startup/, 2026-12-12 22:32-22:45: 8 comparisons against Pi 1.8.0 and CC 2.1.336, P(Nycode lower) = 1.000 in each; re-measured on the final main SHA by goal11-final-startup.sh); soteiros: last FINDING fixed by #615; prefix not met: 3877 vs Pi 2613 tokens, median first request of 162 TB 2.1 runs (docs/bench/goal-2026-12-11.md)"
+      "evidence": "startup and memory met on main 3166fd30d (docs/bench/goal-2026-12-11/final-startup/, 2026-12-12 22:32-22:45: 8 comparisons against Pi 1.8.0 and CC 2.1.336, P(Nycode lower) = 1.000 in each; re-measured on the final main SHA by goal11-final-startup.sh); soteiros: last FINDING fixed by #615; prefix not met on main: the round 3 control's median first request is 4261 tokens vs the Pi's 2613 (3877 in round 2, whose bundle lacked resources/, so no headless contract and no skill tool; round 3's bundle has them; 162 TB 2.1 runs); the lean arm nycode-h11-h16-h23 (2437, below the Pi's median on 81 of 81 tasks) was adopted at k=2 and goes to the product if it wins after the k=4 extension (docs/bench/goal-2026-12-11.md)"
     },
     "d": {
       "status": "open",
@@ -306,7 +306,7 @@
   "hypotheses": [],
   "rounds": {
     "goal11-r3": {
-      "status": "running (unit goal11-r3-a4): attempt 5 redoes 1 run after account 20's window resets at 21:39:59",
+      "status": "complete 2026-12-14T22:19:01-03:00 (972/972 rows, SCORE_INTEGRITY: PASS); analysed at k=2 (r3-analysis.sh, 2026-12-14 22:28-22:29); the one k=4 extension (unit goal11-r3-ext) starts 2026-12-15T02:41:00-03:00",
       "unit": "goal11-r3-a4",
       "rows_at_2026-12-13T20:39": 274,
       "planned": 972,
@@ -391,21 +391,109 @@
           "ended": "2026-12-14T19:05:39-03:00",
           "results_per_arm": "unchanged: 162/162 except nycode-h20 161/162",
           "reset": "2026-12-14T21:39:59-03:00 (end of account 20's 5 h window); attempt 5 at 21:40:59 strips the row and redoes it"
+        },
+        "attempt5": {
+          "started": "2026-12-14T21:40:59-03:00",
+          "rate_limit_rows_backed_up": "resume-backups/20261215T004059Z (1 ApiRateLimitError row: nycode-h20)",
+          "bench_run": "2026-12-14T21:41:02-03:00 to 22:14:39, exit 0, US$ 0.4004",
+          "account": "claudetemp17 (proxy store #20)",
+          "result": "the one trial (nycode-h20 install-windows-3.11 rep 1, 21:41:20 to 22:14:37) finished, no 429 in its transcript",
+          "report_and_audit": "SCORE_INTEGRITY: PASS (audit exit 0 at 22:19:01)",
+          "ended": "2026-12-14T22:19:01-03:00",
+          "results_per_arm": "162/162 in every arm (972 results)"
         }
+      },
+      "k2": {
+        "analysis": "goal11-tools/r3-analysis.sh exit 0, outputs 2026-12-14 22:28:08 to 22:29:25 in goal11-tools/r3-results/; versioned copy docs/bench/goal-2026-12-11/tb21-r3/",
+        "decided": "2026-12-14 22:31 by hand from decisions.txt and cut.json, written to goal11-tools/lanes/status.md before any sensitivity read; r3-outcome.py (outcome.json) agrees, no divergence",
+        "pass_at_1": {
+          "nycode": 0.796,
+          "nycode-h20": 0.84,
+          "nycode-h17": 0.833,
+          "nycode-h17-placebo": 0.796,
+          "nycode-h22": 0.802,
+          "nycode-h11-h16-h23": 0.809,
+          "pi-vanilla": 0.846,
+          "cc-vanilla": 0.84
+        },
+        "usd_per_task": {
+          "nycode": 0.09,
+          "nycode-h20": 0.091,
+          "nycode-h17": 0.09,
+          "nycode-h17-placebo": 0.087,
+          "nycode-h22": 0.102,
+          "nycode-h11-h16-h23": 0.089,
+          "pi-vanilla": 0.079,
+          "cc-vanilla": 0.152
+        },
+        "usd_per_success": {
+          "nycode": 0.113,
+          "nycode-h20": 0.109,
+          "nycode-h17": 0.108,
+          "nycode-h17-placebo": 0.109,
+          "nycode-h22": 0.128,
+          "nycode-h11-h16-h23": 0.11,
+          "pi-vanilla": 0.094,
+          "cc-vanilla": 0.181
+        },
+        "first_request_median_tokens": {
+          "nycode": 4261,
+          "nycode-h20": 4231,
+          "nycode-h17": 4306,
+          "nycode-h17-placebo": 4303,
+          "nycode-h22": 4284,
+          "nycode-h11-h16-h23": 2437,
+          "pi-vanilla": 2613
+        },
+        "vs_control": {
+          "nycode-h20": "+4.3 pp [0.0, 7.4], P(>0) 0.971; US$/solved 0.963x [0.83, 1.11], P(<1) 0.6823; US$/task 0.960x; wall p50 1.09x",
+          "nycode-h17": "+3.7 pp [0.0, 6.8], P(>0) 0.951; US$/solved 0.957x [0.86, 1.07], P(<1) 0.7545; US$/task 0.979x; wall p50 1.18x; vs placebo +3.7 pp [0.0, 6.2], P(>0) 0.967",
+          "nycode-h22": "+0.6 pp [-3.7, 4.3], P(>0) 0.541; US$/solved 1.131x [0.98, 1.30], P(<1) 0.0761; US$/task 1.019x; wall p50 1.04x",
+          "nycode-h11-h16-h23": "+1.2 pp [-3.7, 5.6], P(>0) 0.616; US$/solved 0.971x [0.84, 1.11], P(<1) 0.6566; P(dacc > -2 pp) 0.882; US$/task 0.920x [0.850, 0.980], P(<1.10) 1.000; wall p50 0.986x; mechanism 81/81 tasks (medians 2437 vs 4261); Pi check 81/81, P(arm smaller) 1.000 (2437 vs 2613)"
+        },
+        "decisions": {
+          "nycode-h20": "inconclusive -> k=4 extension",
+          "nycode-h17": "inconclusive -> k=4 extension; the placebo condition, met at k=2, is re-read at k=4",
+          "nycode-h22": "rejected (US$/solved ratio 1.131 > 1.10)",
+          "nycode-h11-h16-h23": "adopted at k=2 by the cut path (r3-cut-decide.py); estimated accuracy 0.809; screening, not non-inferiority (IC90 of dacc [-3.7, +5.6] includes -2 pp; the 4th amendment power table adopts a no-effect, equal-cost arm at k=2 35.5% of the time)"
+        },
+        "vs_pi": {
+          "nycode": "-4.9 pp [-11.1, +0.6], P(ahead) 0.070; US$/success 1.21x [1.08, 1.37], P(cheaper) 0.003",
+          "nycode-h20": "-0.6 pp [-6.8, +4.3], P(ahead) 0.392; US$/success 1.16x [1.02, 1.36], P(cheaper) 0.026",
+          "nycode-h17": "-1.2 pp [-8.0, +4.3], P(ahead) 0.343; US$/success 1.15x [1.00, 1.35], P(cheaper) 0.054",
+          "nycode-h17-placebo": "-4.9 pp [-11.1, +0.6], P(ahead) 0.082; US$/success 1.16x [1.01, 1.37], P(cheaper) 0.040",
+          "nycode-h22": "-4.3 pp [-11.7, +1.9], P(ahead) 0.126; US$/success 1.36x [1.15, 1.65], P(cheaper) 0.000",
+          "nycode-h11-h16-h23": "-3.7 pp [-10.5, +2.5], P(ahead) 0.149; US$/success 1.17x [1.05, 1.32], P(cheaper) 0.004"
+        },
+        "vs_cc": "accuracy -4.3 to +0.0 pp (P(ahead) 0.078 to 0.465); US$/success 0.60x to 0.70x, P(cheaper) 1.000 in every arm; the CC reference keeps SCORE_INTEGRITY: FAIL (round 1)",
+        "load_at_start": "mean 11.3 to 11.7 in every arm vs 16.0 for the Pi reference (load-effect.py --start); no load penalty in the discordant pairs (binomial p 0.146 to 1.000)",
+        "sensitivity": "run after the decision was written, never decisive: S-conta-1 rep 0 81/81 rows per arm before 13:47Z, rep 1 9-10 before, 5-6 uncertain, 66 from 14:00Z; S-conta-2 (rep 0 only) dacc vs control h20 +7.4 pp, h17 +2.5, h22 -1.2 (sign differs from the primary +0.6: a caveat only), lean +3.7 (US$/solved 0.905), h17 vs placebo +4.9; rep-0 P(dacc > 0) and P(US$/solved ratio < 1): h20 0.986 and 0.9147 (both adoption thresholds met on rep 0 alone), h17 0.690 and 0.8299, h22 0.327 and 0.0255, lean 0.780 and 0.8704, h17 vs placebo 0.934 and 0.9103; the pre-registered S-conta-2 comparison is sign-only, so no decision changes"
+      },
+      "extension": {
+        "unit": "goal11-r3-ext",
+        "launched": "2026-12-14T22:34:12-03:00",
+        "starts": "2026-12-15T02:41:00-03:00 (account 20's 5 h window resets at 02:39:59)",
+        "arms": "nycode, nycode-h20, nycode-h17, nycode-h17-placebo",
+        "runs": "reps 2 and 3 on the 81 tasks (648 runs)",
+        "script": "goal11-tools/goal11-tb21-r3-ext.sh (keeps the k=2 files in k2/ first; MODE=k4 r3-analysis.sh at the end, outputs in r3-ext-results/)",
+        "budget_usd": 1000,
+        "winner_rule": "highest estimated accuracy among adopted arms, each at the k where it was decided (lean 0.809 at k=2); ties go to the lower US$/solved ratio"
       }
     }
   },
   "spend_usd": {
-    "this_goal": 86.1919,
+    "this_goal": 86.5923,
     "notes": [
-      "this_goal = 9.0584 + 7.1274 + 4.959 + 4.4139 + 4.1159 + 7.1555 + 29.4912 + 19.8706",
+      "this_goal = 9.0584 + 7.1274 + 4.959 + 4.4139 + 4.1159 + 7.1555 + 29.4912 + 19.8706 + 0.4004",
       "round 3 supervisor attempt 1 (US$ 9.0584) is counted in full although it started before this goal's start at 20:38 (ended 21:21); attempt 2 US$ 7.1274",
       "bench-pr round #616 US$ 4.959, bench-pr round #592 US$ 4.4139 and bench-pr round #598 US$ 4.1159 (1.5611 + 2.2805 + 0.2742)",
       "session and subagent tokens are excluded (subscription)",
       "round 3 unit goal11-r3-a4 attempt 1 (08:22:49 to 09:01:23) US$ 7.1555",
       "round 3 unit goal11-r3-a4 attempt 2 (09:40:59 to 13:53:17) US$ 29.4912",
       "round 3 unit goal11-r3-a4 attempt 3 (14:09:06 to 17:14:22) US$ 19.8706",
-      "round 3 unit goal11-r3-a4 attempt 4 (started 19:00:59; bench/run.py 19:01:01 to 19:02:16) US$ 0.0000"
+      "round 3 unit goal11-r3-a4 attempt 4 (started 19:00:59; bench/run.py 19:01:01 to 19:02:16) US$ 0.0000",
+      "round 3 unit goal11-r3-a4 attempt 5 (bench/run.py 21:41:02 to 22:14:39) US$ 0.4004; round 3 total over all its attempts US$ 92.5430: arms 88.9618 (runs.jsonl cost_usd) plus 3.5812 in the 23 paid rows among the 84 removed (83 ApiRateLimitError and the 401 of the host shutdown)",
+      "round 3 total US$ 92.5430 = this goal's seven attempts above (a3 9.0584 + 7.1274; a4 7.1555 + 29.4912 + 19.8706 + 0.0000 + 0.4004; 73.1035) + the round's first attempt under the goal of 2026-12-11 (2026-12-12 22:45:38 to 2026-12-13 00:14:03, US$ 11.7205, runner log) + its second attempt (from 2026-12-13 02:11:01, killed by the host shutdown before the runner printed its spend; US$ 7.7190 by difference, recorded rows only)"
     ]
   },
   "prs": [
@@ -596,6 +684,22 @@
       "merged_at": "2026-12-14T14:37:57-03:00",
       "ci": "14 of 14 checks passed on 9b6a87720, bench-pr N/A and CodeQL included",
       "merged_by": "git-delivery bg-4dc2c5f3 (squash: ci, merge --require-remote-ci, cleanup without switching the main checkout); local main synced by bg-30ccd9ac through the temporary worktree nycode-main-sync"
+    },
+    {
+      "number": 623,
+      "branch": "docs/goal11-r3-result",
+      "head": "f2e90a152",
+      "class": "non-functional (docs)",
+      "opened": "2026-12-14T19:48:22-03:00",
+      "gate": "docs checks green (check-refs, residuo, criterio2, bench.cli publish --check, JSON parse, markdownlint, line length) by git-delivery ship --no-merge; heavy gates stay off while round 3 runs; the remote CI ran the full set",
+      "bench_pr": "success N/A (não funcional, sem rodada) posted on f2e90a152 by goal11-tools/bench-pr-na.sh",
+      "review": "bench-reviewer pass 1 CHANGES_REQUESTED (3 blocking, 5 minor), all fixed in ca023b6c3; pass 2 APPROVE with 2 minor items and 3 nits, fixed in f2e90a152",
+      "doces": "N/A (no test change)",
+      "state": "merged",
+      "merge_commit": "68822d659",
+      "merged_at": "2026-12-14T21:12:45-03:00",
+      "ci": "14 of 14 checks passed on f2e90a152, bench-pr N/A and CodeQL included",
+      "merged_by": "git-delivery (squash: ci, merge --require-remote-ci, cleanup without switching the main checkout); local main synced by git-delivery sync"
     }
   ],
   "decisions": [
@@ -610,7 +714,10 @@
     "2026-12-14 07:21: the plan-file collision of concurrent plan-mode sessions is reported, not fixed in this goal (out of scope; phase 2 keeps only cheaper changes; a fix would spend a bench-pr round)",
     "2026-12-14 12:30: the mid-round bench account switch (claudetemp6 -> claudetemp17, 10:47 to ~10:54) is recorded as a blind amendment before any round 3 outcome: primary analysis unchanged; sensitivity reads S-conta-1 (per arm and rep, trial start before 13:47Z / 13:47Z-14:00Z / from 14:00Z / no time) and S-conta-2 (pinned h6.py on rep 0 copies, run only after the primary decision is written; a sign flip is a caveat), both by goal11-tools/r3-account-switch.py (sha256 cad7a2d1002a5ed6...), never decisive; a 401 row of a trial in flight at the switch would be stripped between attempts and redone (2026-12-13 incident rule); no subagent runs on anthropic20 while claudetemp17 is the bench account",
     "2026-12-14 14:10: the second bench account switch (claudetemp17 -> claudetemp9, between attempts 2 and 3, no trial in flight) is recorded as a blind addendum before any round 3 outcome; the supervisor's wait for account 20's window was cut (SIGTERM to r2-resume-prep.py wait) and its own strip and --resume followed; primary analysis, S-conta-1 and S-conta-2 unchanged (account 12's rows fall in S-conta-1's 'from 14:00Z' bucket); the analysis record adds, per arm, the rows added after 14:09:04 (wc -l at the end of the k=2 round minus the attempt 3 start counts); no subagent runs on anthropic12 while claudetemp9 is the bench account",
-    "2026-12-14 19:40: the third bench account switch (claudetemp9 -> claudetemp17, /login at 16:45:33 mid attempt 3; one trial started after it) is recorded as a blind addendum before any round 3 outcome; attempt 4's 429 came from account 20's window, used by other Nycode sessions from 16:55:41, after the switch; anthropic20 leaves the claude-fallback rotation while it is the bench account; primary analysis, S-conta-1 and S-conta-2 unchanged (the switch touches only rep-1 rows of nycode-h20; S-conta-2 reads rep 0)"
+    "2026-12-14 19:40: the third bench account switch (claudetemp9 -> claudetemp17, /login at 16:45:33 mid attempt 3; one trial started after it) is recorded as a blind addendum before any round 3 outcome; attempt 4's 429 came from account 20's window, used by other Nycode sessions from 16:55:41, after the switch; anthropic20 leaves the claude-fallback rotation while it is the bench account; primary analysis, S-conta-1 and S-conta-2 unchanged (the switch touches only rep-1 rows of nycode-h20; S-conta-2 reads rep 0)",
+    "2026-12-14 22:31: round 3 k=2 decisions applied by hand and written to goal11-tools/lanes/status.md before any sensitivity read; r3-outcome.py (outcome.json) agrees: H20 and H17 inconclusive -> the one k=4 extension (nycode, nycode-h20, nycode-h17, nycode-h17-placebo, reps 2-3); H22 rejected (US$/solved ratio 1.131 > 1.10); the lean arm nycode-h11-h16-h23 adopted at k=2 by the cut path; the winner is picked only after the extension",
+    "2026-12-14 22:34: the k=4 extension (unit goal11-r3-ext) waits until 2026-12-15 02:41:00: other Nycode sessions filled account 20's 5 h window from 21:41 to 22:20, and starting after the reset avoids 429 rows; the 429 rule is unchanged",
+    "2026-12-14 22:43: sensitivity reads S-conta-1 and S-conta-2 run after the decision was written; no decision changes; H22's accuracy delta changes sign on rep 0 alone (+0.6 -> -1.2 pp), recorded as a caveat"
   ],
   "capacity": {
     "at": "2026-12-14T00:30-03:00",
@@ -733,6 +840,13 @@
         "10:54:52": "switch 1 (claudetemp6 -> claudetemp17): the first amendment's inferred cause, now confirmed",
         "14:06:58": "switch 2 (claudetemp17 -> claudetemp9), announced by the owner"
       }
+    },
+    "account20_window_2026-12-14_21:41": {
+      "window": "account 20 (the bench account) 5 h window from 16% at 21:48 to 100% at the reading logged at 22:34 (reset 2026-12-15T02:39:59-03:00); weekly 41% at 22:34",
+      "users": "three Nycode main sessions of another project on this host, still on anthropic20, called again at 21:41:00, a minute after the 21:39:59 reset; with 11 subagents they made 570 calls there from 21:40 to 22:20 (112 main-session calls on Opus from 21:41:00 to 22:18:22, 458 subagent calls from 21:55:28 to 22:19:16; local diagnostic traces); one main session made one more call at 22:20:07, then moved to another account",
+      "flag": "$meta.disabled did not move those subagents off anthropic20; cause not established",
+      "effect": "attempt 5's one trial ended at 22:14:37, before the window filled; the k=4 extension waits for the reset",
+      "open_risk": "at 22:59 the other two main sessions (last calls 21:54:25 and 22:09:38) still had anthropic20 as their last account and may resume there after the reset, competing with the extension; only the owner can stop them"
     }
   }
 }

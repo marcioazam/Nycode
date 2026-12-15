@@ -1,0 +1,44 @@
+{
+  "n_tasks": 81,
+  "dropped_infra": 0,
+  "acc_diff": 0.012345679012345678,
+  "acc_ci90": [
+    -0.037037037037037035,
+    0.05555555555555555
+  ],
+  "p_acc": 0.6164,
+  "p_ni": 0.8818,
+  "cps_ratio": 0.9706258760721469,
+  "cps_ci90": [
+    0.840050160020734,
+    1.1052205227375869
+  ],
+  "p_cps": 0.6566,
+  "cpt_ratio": 0.9197611731564305,
+  "cpt_ci90": [
+    0.8496259082216111,
+    0.980312118798091
+  ],
+  "p_cpt110": 1.0,
+  "wall_p50": 0.9861058481748137,
+  "mechanism": "pass",
+  "mechanism_info": {
+    "paired": 81,
+    "covered": 81,
+    "coverage": 1.0,
+    "not_below": [],
+    "arm_median": 2437.0,
+    "control_median": 4261.0
+  },
+  "pi_check": "pass",
+  "pi_info": {
+    "universe": 81,
+    "covered": 81,
+    "coverage": 1.0,
+    "p_arm_smaller": 1.0,
+    "arm_median": 2437.0,
+    "pi_median": 2613.0,
+    "median_diff": -176.0
+  },
+  "verdict": "ADOTAR (caminho do corte)"
+}
