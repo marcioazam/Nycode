@@ -1,0 +1,42 @@
+# MISSES=1 python3 ~/.local/state/bench/goal11-tools/cache-gaps.py ctl=docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl lean=docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h11-h16-h23/runs.jsonl h20=docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h20/runs.jsonl h17=docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h17/runs.jsonl
+# sha256 56704d926c57d57f; the 4 Nycode arms of round 3 at k=2, top-level session only; a miss is a prefix loss over 1,024 tokens with no >5 min gap; each miss line: trial, request index, gap, model switch, previous cache read and write -> this request's
+   miss crack-7z-hash__gLapncm req 2/17 gap 1s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 4053 write 147 -> read 2439 write 1734
+   miss vulnerable-secret__bnnbLpS req 1/11 gap 2s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 3924 write 209 -> read 2439 write 1669
+   miss break-filter-js-from-html__7CMFW6Y req 1/19 gap 2s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 3924 write 274 -> read 2439 write 1734
+   miss feal-differential-cryptanalysis__GCrUNsw req 2/11 gap 24s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 4191 write 1001 -> read 2439 write 2726
+   miss crack-7z-hash__YXrm3Kb req 2/27 gap 2s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 4053 write 147 -> read 2439 write 1734
+   miss break-filter-js-from-html__H4wojvh req 1/18 gap 1s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 0 write 4198 -> read 2439 write 1734
+   miss feal-differential-cryptanalysis__5NsRFjN req 2/11 gap 20s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 4191 write 1001 -> read 2439 write 2726
+   miss vulnerable-secret__UZMinDm req 1/14 gap 2s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 3924 write 209 -> read 2439 write 1669
+ctl: trials 162 requests 1310 session cost $14.56 (rows $14.57); requests after a >5 min gap 24 (>60 min 0), prefix lost 58,940 tok; other misses 8 (15,726 tok); cache writes 1,848,477 tok; 1h-TTL delta $+2.54 (+17.5%)
+   most saved: train-fasttext -0.028, compile-compcert -0.024, pypi-server +0.004, mteb-retrieve +0.004, git-leak-recovery +0.004, headless-terminal +0.005
+   most added: path-tracing-reverse +0.119, install-windows-3.11 +0.123, financial-document-processor +0.179, make-doom-for-mips +0.210
+   miss crack-7z-hash__omUfn29 req 2/20 gap 1s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 2229 write 177 -> read 0 write 2379
+   miss break-filter-js-from-html__RFZiRLy req 1/26 gap 2s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 0 write 2374 -> read 0 write 2349
+   miss crack-7z-hash__XMmyZTp req 2/21 gap 1s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 2229 write 177 -> read 0 write 2379
+   miss break-filter-js-from-html__aRdraUZ req 1/40 gap 1s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 0 write 2374 -> read 0 write 2349
+   miss vulnerable-secret__6mRkDC4 req 1/15 gap 1s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 2100 write 209 -> read 0 write 2284
+lean: trials 162 requests 1328 session cost $14.36 (rows $14.36); requests after a >5 min gap 16 (>60 min 0), prefix lost 49,744 tok; other misses 5 (11,740 tok); cache writes 1,835,227 tok; 1h-TTL delta $+2.56 (+17.8%)
+   most saved: train-fasttext -0.013, compile-compcert -0.000, polyglot-c-py +0.003, mteb-retrieve +0.004, git-leak-recovery +0.004, pypi-server +0.004
+   most added: path-tracing-reverse +0.127, financial-document-processor +0.161, install-windows-3.11 +0.171, make-doom-for-mips +0.277
+   miss feal-linear-cryptanalysis__Ge4JXoi req 2/11 gap 36s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 4210 write 3832 -> read 0 write 8015
+   miss crack-7z-hash__hcc8vky req 2/20 gap 1s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 4023 write 147 -> read 0 write 4143
+   miss vulnerable-secret__nEi9AGU req 1/14 gap 2s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 3894 write 209 -> read 0 write 4078
+   miss break-filter-js-from-html__FJpW7KN req 1/19 gap 2s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 3894 write 274 -> read 2439 write 1704
+   miss crack-7z-hash__L7uc2v8 req 2/22 gap 2s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 4023 write 270 -> read 2439 write 1827
+   miss break-filter-js-from-html__PWNdYbL req 1/22 gap 1s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 0 write 4168 -> read 2439 write 1704
+   miss vulnerable-secret__bSjeaGH req 1/16 gap 2s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 3894 write 209 -> read 2439 write 1639
+h20: trials 162 requests 1374 session cost $14.78 (rows $14.79); requests after a >5 min gap 21 (>60 min 0), prefix lost 56,927 tok; other misses 7 (23,110 tok); cache writes 1,816,451 tok; 1h-TTL delta $+2.50 (+16.9%)
+   most saved: compile-compcert -0.025, train-fasttext -0.003, prove-plus-comm +0.002, polyglot-c-py +0.003, mteb-retrieve +0.004, pypi-server +0.004
+   most added: path-tracing +0.173, extract-moves-from-video +0.173, financial-document-processor +0.186, make-doom-for-mips +0.193
+   miss feal-linear-cryptanalysis__9wNA8tX req 2/14 gap 31s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 4285 write 3832 -> read 2439 write 5651
+   miss crack-7z-hash__h28rmvH req 2/18 gap 1s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 4098 write 147 -> read 2439 write 1779
+   miss vulnerable-secret__vK6Lfi8 req 1/12 gap 2s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 3969 write 209 -> read 2439 write 1714
+   miss break-filter-js-from-html__JUZYUaw req 1/21 gap 2s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 0 write 4243 -> read 0 write 4218
+   miss crack-7z-hash__8NV6MaD req 2/15 gap 2s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 4098 write 147 -> read 0 write 4218
+   miss break-filter-js-from-html__QvnQ4pt req 1/16 gap 1s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 0 write 4243 -> read 0 write 4218
+   miss feal-differential-cryptanalysis__2Y7diGC req 2/13 gap 25s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 4236 write 1001 -> read 0 write 5210
+   miss vulnerable-secret__Bk6oyPa req 2/9 gap 2s model claude-sonnet-5-5 -> claude-sonnet-5 prev read 4178 write 217 -> read 0 write 4368
+h17: trials 162 requests 1339 session cost $14.59 (rows $14.59); requests after a >5 min gap 18 (>60 min 0), prefix lost 62,759 tok; other misses 8 (31,376 tok); cache writes 1,802,798 tok; 1h-TTL delta $+2.46 (+16.9%)
+   most saved: train-fasttext -0.054, compile-compcert -0.009, pypi-server +0.004, git-leak-recovery +0.004, mteb-retrieve +0.004, openssl-selfsigned-cert +0.005
+   most added: path-tracing-reverse +0.132, financial-document-processor +0.163, install-windows-3.11 +0.168, make-doom-for-mips +0.172

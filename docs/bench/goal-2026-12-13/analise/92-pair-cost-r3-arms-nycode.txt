@@ -1,0 +1,25 @@
+# python3 ~/.local/state/bench/goal11-tools/pair-cost.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h20/runs.jsonl docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl [cost_usd --drop=break-filter-js-from-html,crack-7z-hash,vulnerable-secret]
+# per-task mean of cost_usd over the stored rows, tasks with cost > 0 on both sides; unlike bench.dimensions.rule,
+# no task leaves for an infra-excluded run; the --drop lines are scale only (the goal forbids post hoc exclusion)
+field cost_usd; tasks 81; geometric-mean ratio A/B 0.960x; IC90 [0.893, 1.030]; P(<1) 0.833
+field cost_usd; tasks 78; geometric-mean ratio A/B 0.961x; IC90 [0.892, 1.031]; P(<1) 0.824
+# python3 ~/.local/state/bench/goal11-tools/pair-cost.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h17/runs.jsonl docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl [cost_usd --drop=break-filter-js-from-html,crack-7z-hash,vulnerable-secret]
+# per-task mean of cost_usd over the stored rows, tasks with cost > 0 on both sides; unlike bench.dimensions.rule,
+# no task leaves for an infra-excluded run; the --drop lines are scale only (the goal forbids post hoc exclusion)
+field cost_usd; tasks 81; geometric-mean ratio A/B 0.979x; IC90 [0.918, 1.044]; P(<1) 0.715
+field cost_usd; tasks 78; geometric-mean ratio A/B 0.991x; IC90 [0.929, 1.057]; P(<1) 0.604
+# python3 ~/.local/state/bench/goal11-tools/pair-cost.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h17-placebo/runs.jsonl docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl [cost_usd --drop=break-filter-js-from-html,crack-7z-hash,vulnerable-secret]
+# per-task mean of cost_usd over the stored rows, tasks with cost > 0 on both sides; unlike bench.dimensions.rule,
+# no task leaves for an infra-excluded run; the --drop lines are scale only (the goal forbids post hoc exclusion)
+field cost_usd; tasks 81; geometric-mean ratio A/B 0.945x; IC90 [0.880, 1.011]; P(<1) 0.911
+field cost_usd; tasks 78; geometric-mean ratio A/B 0.943x; IC90 [0.881, 1.005]; P(<1) 0.934
+# python3 ~/.local/state/bench/goal11-tools/pair-cost.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h22/runs.jsonl docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl [cost_usd --drop=break-filter-js-from-html,crack-7z-hash,vulnerable-secret]
+# per-task mean of cost_usd over the stored rows, tasks with cost > 0 on both sides; unlike bench.dimensions.rule,
+# no task leaves for an infra-excluded run; the --drop lines are scale only (the goal forbids post hoc exclusion)
+field cost_usd; tasks 81; geometric-mean ratio A/B 1.019x; IC90 [0.954, 1.089]; P(<1) 0.324
+field cost_usd; tasks 78; geometric-mean ratio A/B 1.025x; IC90 [0.960, 1.095]; P(<1) 0.276
+# python3 ~/.local/state/bench/goal11-tools/pair-cost.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h11-h16-h23/runs.jsonl docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl [cost_usd --drop=break-filter-js-from-html,crack-7z-hash,vulnerable-secret]
+# per-task mean of cost_usd over the stored rows, tasks with cost > 0 on both sides; unlike bench.dimensions.rule,
+# no task leaves for an infra-excluded run; the --drop lines are scale only (the goal forbids post hoc exclusion)
+field cost_usd; tasks 81; geometric-mean ratio A/B 0.920x; IC90 [0.855, 0.985]; P(<1) 0.980
+field cost_usd; tasks 78; geometric-mean ratio A/B 0.907x; IC90 [0.842, 0.970]; P(<1) 0.994
