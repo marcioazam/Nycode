@@ -306,7 +306,7 @@
   "hypotheses": [],
   "rounds": {
     "goal11-r3": {
-      "status": "running (unit goal11-r3-a4, attempt 3)",
+      "status": "running (unit goal11-r3-a4): attempt 5 redoes 1 run after account 20's window resets at 21:39:59",
       "unit": "goal11-r3-a4",
       "rows_at_2026-12-13T20:39": 274,
       "planned": 972,
@@ -369,20 +369,43 @@
             "nycode-h11-h16-h23": 129,
             "total": 776
           },
-          "account": "claudetemp9 (proxy store #12)"
+          "account": "claudetemp9 (proxy store #12) until 16:45:33; claudetemp17 (#20) for the one trial started after (nycode-h20 tune-mjcf rep 1)",
+          "bench_run_ended": "2026-12-14T17:14:22-03:00",
+          "exit": 0,
+          "spend_usd": 19.8706,
+          "report_and_audit": "SCORE_INTEGRITY: PASS (audit exit 0 at 17:23:56)",
+          "ended": "2026-12-14T17:23:56-03:00",
+          "results_per_arm": "162/162 except nycode-h20 161/162 (971 results; 972 rows incl. 1 ApiRateLimitError row)",
+          "rate_limit_row": "nycode-h20 terminal-bench/install-windows-3.11 rep 1 (429 at the end of account 12's 5 h window); the supervisor strips it and redoes it in attempt 4 (pre-registered rule)",
+          "reset": "2026-12-14T18:59:59-03:00 (end of account 12's 5 h window)",
+          "rate_limit_row_account": "claudetemp9 (#12): the trial started at 16:33:12, before the 16:45:33 login, and its 429 asked to wait until 18:59:59, the end of account 12's 5 h window"
+        },
+        "account_switch_3": "bench account in ~/.claude changed from claudetemp9 to claudetemp17 by a /login at 16:45:33 (~/.claude/history.jsonl), mid attempt 3; one trial started after it (nycode-h20 tune-mjcf rep 1, 16:46:36 to 16:51:09); blind addendum 'Terceira troca da conta do bench (2026-12-14)' in docs/bench/goal-2026-12-11.md",
+        "attempt4": {
+          "started": "2026-12-14T19:00:59-03:00",
+          "rate_limit_rows_backed_up": "resume-backups/20261214T220059Z (1 ApiRateLimitError row: nycode-h20)",
+          "bench_run": "2026-12-14T19:01:01-03:00 to 19:02:16, exit 0, US$ 0.0000",
+          "account": "claudetemp17 (proxy store #20)",
+          "result": "the one trial (19:01:10 to 19:02:14) got a 429 again: account 20's 5 h window (16:40 to 21:40) was full",
+          "report_and_audit": "SCORE_INTEGRITY: PASS (audit exit 0 at 19:05:39)",
+          "ended": "2026-12-14T19:05:39-03:00",
+          "results_per_arm": "unchanged: 162/162 except nycode-h20 161/162",
+          "reset": "2026-12-14T21:39:59-03:00 (end of account 20's 5 h window); attempt 5 at 21:40:59 strips the row and redoes it"
         }
       }
     }
   },
   "spend_usd": {
-    "this_goal": 66.3213,
+    "this_goal": 86.1919,
     "notes": [
-      "this_goal = 9.0584 + 7.1274 + 4.959 + 4.4139 + 4.1159 + 7.1555 + 29.4912",
+      "this_goal = 9.0584 + 7.1274 + 4.959 + 4.4139 + 4.1159 + 7.1555 + 29.4912 + 19.8706",
       "round 3 supervisor attempt 1 (US$ 9.0584) is counted in full although it started before this goal's start at 20:38 (ended 21:21); attempt 2 US$ 7.1274",
       "bench-pr round #616 US$ 4.959, bench-pr round #592 US$ 4.4139 and bench-pr round #598 US$ 4.1159 (1.5611 + 2.2805 + 0.2742)",
       "session and subagent tokens are excluded (subscription)",
       "round 3 unit goal11-r3-a4 attempt 1 (08:22:49 to 09:01:23) US$ 7.1555",
-      "round 3 unit goal11-r3-a4 attempt 2 (09:40:59 to 13:53:17) US$ 29.4912"
+      "round 3 unit goal11-r3-a4 attempt 2 (09:40:59 to 13:53:17) US$ 29.4912",
+      "round 3 unit goal11-r3-a4 attempt 3 (14:09:06 to 17:14:22) US$ 19.8706",
+      "round 3 unit goal11-r3-a4 attempt 4 (started 19:00:59; bench/run.py 19:01:01 to 19:02:16) US$ 0.0000"
     ]
   },
   "prs": [
@@ -557,6 +580,22 @@
       "merged_at": "2026-12-14T12:55:09-03:00",
       "ci": "14 of 14 checks passed on 707e22710, bench-pr N/A included",
       "merged_by": "git-delivery bg-ae0b2210 (squash: ci, merge --require-remote-ci, cleanup without switching the main checkout)"
+    },
+    {
+      "number": 621,
+      "branch": "docs/goal11-r3-account-switch-2",
+      "head": "9b6a87720",
+      "class": "non-functional (docs)",
+      "opened": "2026-12-14T14:20:59-03:00",
+      "gate": "docs checks green (check-refs, residuo, criterio2, bench.cli publish --check, JSON parse, markdownlint, line length) by git-delivery ship --no-merge on d5b021de7 (bg-9886830f) and 9b6a87720 (bg-ba11c426); heavy gates stay off while round 3 runs; the remote CI ran the full set",
+      "bench_pr": "success N/A (não funcional, sem rodada) posted on 9b6a87720 by goal11-tools/bench-pr-na.sh",
+      "review": "bench-reviewer APPROVE on d5b021de7 with 0 blocking findings and 4 nits, fixed in 9b6a87720",
+      "doces": "N/A (no test change)",
+      "state": "merged",
+      "merge_commit": "bc07c45a4",
+      "merged_at": "2026-12-14T14:37:57-03:00",
+      "ci": "14 of 14 checks passed on 9b6a87720, bench-pr N/A and CodeQL included",
+      "merged_by": "git-delivery bg-4dc2c5f3 (squash: ci, merge --require-remote-ci, cleanup without switching the main checkout); local main synced by bg-30ccd9ac through the temporary worktree nycode-main-sync"
     }
   ],
   "decisions": [
@@ -570,7 +609,8 @@
     "2026-12-14 07:15: the E2E I1-2 flake is fixed in its own test-only PR before this record re-gates (as #613)",
     "2026-12-14 07:21: the plan-file collision of concurrent plan-mode sessions is reported, not fixed in this goal (out of scope; phase 2 keeps only cheaper changes; a fix would spend a bench-pr round)",
     "2026-12-14 12:30: the mid-round bench account switch (claudetemp6 -> claudetemp17, 10:47 to ~10:54) is recorded as a blind amendment before any round 3 outcome: primary analysis unchanged; sensitivity reads S-conta-1 (per arm and rep, trial start before 13:47Z / 13:47Z-14:00Z / from 14:00Z / no time) and S-conta-2 (pinned h6.py on rep 0 copies, run only after the primary decision is written; a sign flip is a caveat), both by goal11-tools/r3-account-switch.py (sha256 cad7a2d1002a5ed6...), never decisive; a 401 row of a trial in flight at the switch would be stripped between attempts and redone (2026-12-13 incident rule); no subagent runs on anthropic20 while claudetemp17 is the bench account",
-    "2026-12-14 14:10: the second bench account switch (claudetemp17 -> claudetemp9, between attempts 2 and 3, no trial in flight) is recorded as a blind addendum before any round 3 outcome; the supervisor's wait for account 20's window was cut (SIGTERM to r2-resume-prep.py wait) and its own strip and --resume followed; primary analysis, S-conta-1 and S-conta-2 unchanged (account 12's rows fall in S-conta-1's 'from 14:00Z' bucket); the analysis record adds, per arm, the rows added after 14:09:04 (wc -l at the end of the k=2 round minus the attempt 3 start counts); no subagent runs on anthropic12 while claudetemp9 is the bench account"
+    "2026-12-14 14:10: the second bench account switch (claudetemp17 -> claudetemp9, between attempts 2 and 3, no trial in flight) is recorded as a blind addendum before any round 3 outcome; the supervisor's wait for account 20's window was cut (SIGTERM to r2-resume-prep.py wait) and its own strip and --resume followed; primary analysis, S-conta-1 and S-conta-2 unchanged (account 12's rows fall in S-conta-1's 'from 14:00Z' bucket); the analysis record adds, per arm, the rows added after 14:09:04 (wc -l at the end of the k=2 round minus the attempt 3 start counts); no subagent runs on anthropic12 while claudetemp9 is the bench account",
+    "2026-12-14 19:40: the third bench account switch (claudetemp9 -> claudetemp17, /login at 16:45:33 mid attempt 3; one trial started after it) is recorded as a blind addendum before any round 3 outcome; attempt 4's 429 came from account 20's window, used by other Nycode sessions from 16:55:41, after the switch; anthropic20 leaves the claude-fallback rotation while it is the bench account; primary analysis, S-conta-1 and S-conta-2 unchanged (the switch touches only rep-1 rows of nycode-h20; S-conta-2 reads rep 0)"
   ],
   "capacity": {
     "at": "2026-12-14T00:30-03:00",
@@ -671,6 +711,28 @@
       "first_use_in_window": "14:00 or later (the 5 h window resets at 19:00)",
       "cause": "the owner's message: 'troquei a conta para uma com mais creditos'",
       "no_bench_in_flight_at_14:09:04": "the supervisor's wait_queue printed no '== waiting' line before attempt 3"
+    },
+    "account_switch_3_2026-12-14": {
+      "login": "2026-12-14T16:45:33-03:00 (/login line in ~/.claude/history.jsonl, interactive Claude Code in ~); the ~/.claude.json backup of 16:49:22 already held account 20 (checked in the first review; since dropped from ~/.claude/backups); not announced in the conversation",
+      "reading_about_19:30": {
+        "five_hour_pct": 100,
+        "five_hour_reset": "2026-12-14T21:39:59-03:00",
+        "seven_day_pct": 28,
+        "seven_day_reset": "2026-12-21T09:59:59-03:00",
+        "account": "claudetemp17 (proxy store #20)",
+        "token_minutes_left": 316,
+        "token_issued_about": "2026-12-14T16:46-03:00 (the login)"
+      },
+      "plan": "Pro, rateLimitTier default_claude_ai, extra usage off (hasExtraUsageEnabled false)",
+      "window_opened": "16:40: 5 h windows start at the 10-min mark before the first use (account 12's window opened after the 19:00 reset: 19:10, first call 19:15:23; account 9: 09:40, attempt 2 at 09:40:59; account 20's previous window, which ended 15:49:59, started 10:50, before the 10:54:52 login that made it the bench account, with no Nycode call on it from 10:30 to 11:30 in the traces), so the first use fell in 16:40-16:50; the known uses there come after the 16:45:33 login: the tune-mjcf trial (16:46:36), the keepalive near 16:49 (by cadence) and the owner's interactive Claude Code (only /login and a /usage at 16:46:40, no prompt; a /usage probably opens no window); the first Nycode call on anthropic20 in the traces is at 16:55:41",
+      "window_users": "bench: the tune-mjcf run and the keepalives (a short haiku claude -p every 20 min from the attempt's start; by cadence near 16:49 and 17:09); other Nycode sessions on this host, as far as the traces show: 490 calls on provider anthropic20 (the same account) from 16:55:41 to 19:02 (~/.nycode/agent/diag traces), none from this goal's session or its subagents, plus 5 main-session calls from 19:02 to 19:27 (none after that up to 19:52). Subagents: 375 calls from 23 sessions (315 before 17:53, 60 at 17:53-17:58); 13 made their first call on anthropic20 (router or claude-fallback's start check; the traces do not tell them apart) and 10, with 81 calls there, came from anthropic22, anthropic16 or anthropic27 at 17:41-17:57, 0-1 s after their last call on the previous account (claude-fallback's limit switch, which leaves no notify line in diag.jsonl for a child). Main: 115 calls from 11 sessions that claude-fallback moved there at 17:53-17:57 (the 11 notify lines to anthropic20 in diag.jsonl, one per session): 46 calls to 17:58, 69 by 7 of them from 17:58 to 19:02",
+      "action_19:38": "anthropic20 added to $meta.disabled in ~/.nycode/agent/multi-accounts.json (anthropic3 was already listed) while claudetemp17 is the bench account; backup and revert: goal11-tools/multi-accounts.before-anthropic20.json, goal11-tools/ma-disable.py anthropic20 --remove. By the extension's code, the limit switch skips listed accounts and the child start check moves a subagent that starts on one (when the proxy answers); a main session already on the account stays there until its next limit error (at 19:52, four idle main sessions, idle since 17:53-17:56, still had their last call on anthropic20). The first amendment's ban on this session's subagents in anthropic20 returns and the anthropic12 one is lifted; attempt 5 and a k=4 extension run on account 20 while it is ~/.claude's account, and another switch gets another amendment",
+      "auth_failure_rows_at_19:57": "0 (goal11-tools/r3-account-switch.py auth, all 972 rows)",
+      "earlier_logins": {
+        "09:18:40": "kept claudetemp6 (#9): weekly 86% at 09:13 and 09:43; still #9 at 10:47",
+        "10:54:52": "switch 1 (claudetemp6 -> claudetemp17): the first amendment's inferred cause, now confirmed",
+        "14:06:58": "switch 2 (claudetemp17 -> claudetemp9), announced by the owner"
+      }
     }
   }
 }
