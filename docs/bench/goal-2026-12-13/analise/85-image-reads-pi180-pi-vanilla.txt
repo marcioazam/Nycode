@@ -1,0 +1,8 @@
+# python3 ~/.local/state/bench/goal11-tools/image-reads.py docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl
+# each run is read from its top-level session: the most recent (latest mtime) agent/pi/sessions/*.jsonl of the trial_dir, as Harbor pi.py does (transcript.py)
+===== pi-vanilla: image reads ok 79, base64 len median 38972, max 620932
+    57 (('text', None), ('image', 'image/png'))
+    22 (('text', None), ('image', 'image/jpeg'))
+  texts: [['Read image file [image/png]'], ['Read image file [image/png]'], ['Read image file [image/png]']]
+  tasks: {'install-windows-3.11': 37, 'financial-document-processor': 22, 'gcode-to-text': 7, 'path-tracing': 3, 'make-mips-interpreter': 2, 'code-from-image': 2, 'chess-best-move': 2, 'make-doom-for-mips': 2}
+  with a text block after the image: 0, by task: {}

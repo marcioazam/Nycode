@@ -1,0 +1,4 @@
+# python3 ~/.local/state/bench/goal11-tools/bash-timeouts.py docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl
+# each run is read from its top-level session: the most recent (latest mtime) agent/pi/sessions/*.jsonl of the trial_dir, as Harbor pi.py does (transcript.py)
+===== pi-vanilla: bash calls 1000, {'explicit': 998, 'none': 2}; timeout-like results 1
+   ('extract-moves-from-video', 0, False, 900, '380 Command timed out after 900 seconds')

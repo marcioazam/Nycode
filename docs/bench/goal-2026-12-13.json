@@ -11,7 +11,7 @@
     },
     "b": {
       "status": "open",
-      "evidence": "against Pi, dims 3-5 dominated by Pi's 3 cyber-refusal tasks: the other 78 need 0.87-0.90x (md: 'onde o Pi ganha custo e parede')"
+      "evidence": "against Pi, dims 3-5 dominated by Pi's 3 cyber-refusal tasks: the other 78 need 0.87-0.90x (md: 'onde o Pi ganha custo e parede'); round 3 at k=2 (stored runs): the lean arm puts the other 78 at the Pi's level (cost 0.998x, wall 0.987x, tokens 0.985x) and its G10 P is 0.264/0.417/0.366 (cost/wall/tokens; the 78 would need 0.846-0.894x), the control's 0.042/0.097/0.000 (md: 'Fase 2: turnos e erros de ferramenta na rodada 3')"
     },
     "c": {
       "status": "open",
@@ -479,6 +479,12 @@
         "budget_usd": 1000,
         "winner_rule": "highest estimated accuracy among adopted arms, each at the k where it was decided (lean 0.809 at k=2); ties go to the lower US$/solved ratio"
       }
+    },
+    "goal11-r4": {
+      "status": "pre-registered before any outcome of the round 3 k=4 extension (#625, merged as 0783a1818 at 2026-12-15T01:53:22-03:00; goal-2026-12-11.md, section 'Rodada 4, pré-registrada antes de qualquer desfecho da extensão k=4 da rodada 3')",
+      "runs_if": "the round 3 winner (r3-outcome.py, outcome.json) is H20 or H17 and its product PR merges",
+      "arms": "nycode (NYCODE_HEADLESS_PARITY=0) and nycode-lean (=1) on one build of the experiment branch exp/goal11-r4-lean, never merged",
+      "decision": "the pinned r3-cut-decide.py (sha256 a2bd9cfcd7216b13...)"
     }
   },
   "spend_usd": {
@@ -700,6 +706,38 @@
       "merged_at": "2026-12-14T21:12:45-03:00",
       "ci": "14 of 14 checks passed on f2e90a152, bench-pr N/A and CodeQL included",
       "merged_by": "git-delivery (squash: ci, merge --require-remote-ci, cleanup without switching the main checkout); local main synced by git-delivery sync"
+    },
+    {
+      "number": 624,
+      "branch": "docs/goal11-r3-outcome",
+      "head": "dfefa63ca",
+      "class": "non-functional (docs)",
+      "opened": "2026-12-14T23:19:38-03:00",
+      "gate": "docs checks green (check-refs, residuo, criterio2, bench.cli publish --check, JSON parse, markdownlint) by git-delivery ship --no-merge (bg-3549c341); the remote CI ran the full set",
+      "bench_pr": "success N/A (não funcional, sem rodada) posted on dfefa63ca by goal11-tools/bench-pr-na.sh",
+      "review": "bench-reviewer pass 1 CHANGES_REQUESTED (1 blocking, 8 minor, nits) and pass 2 APPROVE with 2 minor items and 1 nit, all fixed before the first commit dfefa63ca",
+      "doces": "N/A (no test change)",
+      "state": "merged",
+      "merge_commit": "e92e5f3a0",
+      "merged_at": "2026-12-14T23:30:11-03:00",
+      "ci": "14 of 14 checks passed on dfefa63ca, bench-pr N/A included",
+      "merged_by": "git-delivery (squash: ci, merge --require-remote-ci, cleanup without switching the main checkout); local main synced by git-delivery sync"
+    },
+    {
+      "number": 625,
+      "branch": "docs/goal11-r3-ext-2026-12-15",
+      "head": "18da7062d",
+      "class": "non-functional (docs)",
+      "opened": "2026-12-15T01:40:38-03:00",
+      "gate": "docs checks green (check-refs, residuo, criterio2, bench.cli publish --check, markdownlint) by git-delivery ship --no-merge (bg-a527aa45); the remote CI ran the full set",
+      "bench_pr": "success N/A (não funcional, sem rodada) posted on 18da7062d by goal11-tools/bench-pr-na.sh",
+      "review": "bench-reviewer pass 1 CHANGES_REQUESTED (1 blocking, 8 minor or nit), pass 2 APPROVE with 2 minor items, pass 3 APPROVE with 4 minor items, all fixed before the first commit 18da7062d",
+      "doces": "N/A (no test change)",
+      "state": "merged",
+      "merge_commit": "0783a1818",
+      "merged_at": "2026-12-15T01:53:22-03:00",
+      "ci": "14 of 14 checks passed on 18da7062d, bench-pr N/A included",
+      "merged_by": "git-delivery (squash: ci, merge --require-remote-ci, cleanup without switching the main checkout); local main synced by git-delivery sync"
     }
   ],
   "decisions": [
@@ -717,7 +755,8 @@
     "2026-12-14 19:40: the third bench account switch (claudetemp9 -> claudetemp17, /login at 16:45:33 mid attempt 3; one trial started after it) is recorded as a blind addendum before any round 3 outcome; attempt 4's 429 came from account 20's window, used by other Nycode sessions from 16:55:41, after the switch; anthropic20 leaves the claude-fallback rotation while it is the bench account; primary analysis, S-conta-1 and S-conta-2 unchanged (the switch touches only rep-1 rows of nycode-h20; S-conta-2 reads rep 0)",
     "2026-12-14 22:31: round 3 k=2 decisions applied by hand and written to goal11-tools/lanes/status.md before any sensitivity read; r3-outcome.py (outcome.json) agrees: H20 and H17 inconclusive -> the one k=4 extension (nycode, nycode-h20, nycode-h17, nycode-h17-placebo, reps 2-3); H22 rejected (US$/solved ratio 1.131 > 1.10); the lean arm nycode-h11-h16-h23 adopted at k=2 by the cut path; the winner is picked only after the extension",
     "2026-12-14 22:34: the k=4 extension (unit goal11-r3-ext) waits until 2026-12-15 02:41:00: other Nycode sessions filled account 20's 5 h window from 21:41 to 22:20, and starting after the reset avoids 429 rows; the 429 rule is unchanged",
-    "2026-12-14 22:43: sensitivity reads S-conta-1 and S-conta-2 run after the decision was written; no decision changes; H22's accuracy delta changes sign on rep 0 alone (+0.6 -> -1.2 pp), recorded as a caveat"
+    "2026-12-14 22:43: sensitivity reads S-conta-1 and S-conta-2 run after the decision was written; no decision changes; H22's accuracy delta changes sign on rep 0 alone (+0.6 -> -1.2 pp), recorded as a caveat",
+    "2026-12-15 02:02: zero-cost analyses of round 3 at k=2 before the extension starts (stored runs; a local fake server for the OAuth request): in the 78 tasks without the refusal the Nycode answers 1.032x (control) and 1.023x (lean) as often as the Pi, with about as many tool errors per run (1.07, 0.99, 0.97); under OAuth Pi 1.8.0 and the round 3 build send the same measured request parameters and headers (effort 'low' on top plus the 'medium' marker in both, so the 'medium on top' sentence for the Pi in goal-2026-12-11.md gets a dated correction: it read the mapThinkingLevelToEffort branch, which claude-sonnet-5-5 (supportsMidConvoEffort) does not use); no new hypothesis"
   ],
   "capacity": {
     "at": "2026-12-14T00:30-03:00",

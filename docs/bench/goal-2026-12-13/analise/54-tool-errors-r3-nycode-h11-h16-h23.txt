@@ -1,0 +1,22 @@
+# python3 ~/.local/state/bench/goal11-tools/tool-errors.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h11-h16-h23/runs.jsonl
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+# each run is read from its top-level session: the largest agent/pi/sessions/*.jsonl of the trial_dir
+== docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h11-h16-h23/runs.jsonl
+runs 162  responses 1328 (8.20/run)  tool calls 1262
+calls by tool: {'bash': 1136, 'read': 117, 'write': 8, 'edit': 1}
+error results 160 (0.99/run)  by tool: {'bash': 138, 'read': 20, 'edit': 1, 'write': 1}
+read-before-edit refusals 2 in 2 runs (0.012/run); those runs passed 2/2
+    20  read: ENOENT: no such file or directory, access '<p>'
+    15  bash: Traceback (most recent call last):
+    11  bash: <p>: line N: pythonN: command not found
+     7  bash: total N
+     7  bash: <p>
+     4  bash: Bloqueado pelo guard: rm recursivo forçado
+     4  bash: N
+     4  bash: N-Zip N.N (xN) : Copyright (c) N-N Igor Pavlov : N-N-N
+     3  bash: Final state difference: N.N
+     3  bash: <p>: line N: cd: <p>: No such file or directory
+     3  bash: <p>: line N: python: command not found
+     3  bash: N gptN.c
+     3  bash: john
+     3  bash: <p>: line N: file: command not found

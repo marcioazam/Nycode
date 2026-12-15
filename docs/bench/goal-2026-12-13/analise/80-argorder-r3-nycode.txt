@@ -1,0 +1,18 @@
+# python3 ~/.local/state/bench/goal11-tools/argorder.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl
+# each run is read from its top-level session: the most recent (latest mtime) agent/pi/sessions/*.jsonl of the trial_dir, as Harbor pi.py does (transcript.py)
+===== nycode: 162 trials read of 162 rows
+  bash   calls= 1121 errors= 147 rate=0.131
+  read   calls=  107 errors=  22 rate=0.206
+  edit   calls=    0 errors=   0 rate=0.000
+  write  calls=    9 errors=   1 rate=0.111
+  read calls with offset or limit set: 55
+  order read: {('allow_large', 'limit', 'offset', 'pages', 'path'): 107}
+  order write: {('content', 'path'): 9}
+  err read:   4 "ENOENT: no such file or directory, access '/tmp/s.png'"
+  err read:   2 "ENOENT: no such file or directory, access '/tmp/a.png'"
+  err read:   2 "ENOENT: no such file or directory, access '/tmp/f.png'"
+  err read:   2 "ENOENT: no such file or directory, access '/tmp/s2.png'"
+  err read:   1 "ENOENT: no such file or directory, access '/app/part0.png'"
+  err read:   1 "ENOENT: no such file or directory, access '/app/q0.png'"
+  err read:   1 "ENOENT: no such file or directory, access '/app/q1.png'"
+  err read:   1 "ENOENT: no such file or directory, access '/app/q2.png'"

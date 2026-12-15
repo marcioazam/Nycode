@@ -1,0 +1,30 @@
+# python3 ~/.local/state/bench/goal11-tools/cost-logratio.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl 10
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+tasks 81; geometric-mean ratio 1.287x; ratio of sums 1.135x
+top 10 by log ratio (share of the summed log):
+  break-filter-js-from-html                     focus 0.1997 ref 0.0009 ratio    224.55x log +5.41 (27%)
+  crack-7z-hash                                 focus 0.1576 ref 0.0023 ratio     67.33x log +4.21 (21%)
+  vulnerable-secret                             focus 0.0800 ref 0.0028 ratio     28.75x log +3.36 (16%)
+  feal-differential-cryptanalysis               focus 0.3525 ref 0.0664 ratio      5.31x log +1.67 (8%)
+  sqlite-db-truncate                            focus 0.0635 ref 0.0230 ratio      2.76x log +1.01 (5%)
+  gcode-to-text                                 focus 0.1639 ref 0.0619 ratio      2.65x log +0.97 (5%)
+  tune-mjcf                                     focus 0.1044 ref 0.0413 ratio      2.53x log +0.93 (5%)
+  extract-moves-from-video                      focus 0.2454 ref 0.1004 ratio      2.44x log +0.89 (4%)
+  compile-compcert                              focus 0.0684 ref 0.0302 ratio      2.26x log +0.82 (4%)
+  winning-avg-corewars                          focus 0.3000 ref 0.1493 ratio      2.01x log +0.70 (3%)
+  without the top 1: geometric mean 1.206x (n 80)
+  without the top 2: geometric mean 1.146x (n 79)
+  without the top 3: geometric mean 1.100x (n 78)
+  without the top 5: geometric mean 1.064x (n 76)
+bottom 10:
+  adaptive-rejection-sampler                    focus 0.1114 ref 0.1544 ratio     0.721x log -0.33
+  sam-cell-seg                                  focus 0.0374 ref 0.0536 ratio     0.698x log -0.36
+  password-recovery                             focus 0.0284 ref 0.0406 ratio     0.698x log -0.36
+  headless-terminal                             focus 0.0178 ref 0.0262 ratio     0.678x log -0.39
+  largest-eigenval                              focus 0.0398 ref 0.0652 ratio     0.611x log -0.49
+  write-compressor                              focus 0.0556 ref 0.0910 ratio     0.611x log -0.49
+  raman-fitting                                 focus 0.0510 ref 0.0873 ratio     0.584x log -0.54
+  train-fasttext                                focus 0.0724 ref 0.1252 ratio     0.578x log -0.55
+  filter-js-from-html                           focus 0.0287 ref 0.0513 ratio     0.559x log -0.58
+  path-tracing                                  focus 0.1924 ref 0.3549 ratio     0.542x log -0.61
+median per-task ratio 1.094x
