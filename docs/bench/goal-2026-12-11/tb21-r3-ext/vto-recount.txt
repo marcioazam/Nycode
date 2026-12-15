@@ -1,0 +1,21 @@
+=== recount without torch-tensor-parallelism (H6 'Exclusoes': verifier timeout = infra), report only
+n tasks 80 (dropped infra 0); runs nycode 320, nycode-h20 320
+acc nycode-h20 0.822 vs nycode 0.797: diff +0.025 IC90 [-0.00625, 0.053125] P(>0) 0.911
+US$/solved ratio 1.0973215780407055 IC90 [0.9729578683834085, 1.237872429198277] P(<1) 0.1096
+US$/task ratio 1.0217880779084696 IC90 [0.9737430242326993, 1.0853599507057359] P(<1) 0.2557 sums 8.030118400000001 / 7.095327750000001
+wall p50 ratio 1.090 p90 ratio 1.068
+exclusive nycode-h20: []; exclusive nycode: []
+H rule verdict: INCONCLUSIVO: uma extensao para k=4
+P(delta acc > -2 pp) 0.995; cost path (P(ratio<1)>=0.90, P(>-2pp)>=0.80, wall<=1.25x): False
+amended verdict (round 2, third amendment): INCONCLUSIVO: uma extensao para k=4
+H11 extra condition (only for nycode-parity-bashbg vs nycode-bashbg): met
+n tasks 80 (dropped infra 0); runs nycode 320, nycode-h17 320
+acc nycode-h17 0.816 vs nycode 0.797: diff +0.019 IC90 [-0.009375, 0.04375] P(>0) 0.869
+US$/solved ratio 0.9602254186084704 IC90 [0.8909557184468633, 1.0311605261049193] P(<1) 0.8218
+US$/task ratio 0.9666421451522323 IC90 [0.9208183817245146, 1.0055916532442226] P(<1) 0.9011 sums 6.973422625000001 / 7.095327750000001
+wall p50 ratio 1.091 p90 ratio 1.203
+exclusive nycode-h17: []; exclusive nycode: []
+H rule verdict: INCONCLUSIVO: uma extensao para k=4
+P(delta acc > -2 pp) 0.994; cost path (P(ratio<1)>=0.90, P(>-2pp)>=0.80, wall<=1.25x): False
+amended verdict (round 2, third amendment): INCONCLUSIVO: uma extensao para k=4
+H11 extra condition (only for nycode-parity-bashbg vs nycode-bashbg): met

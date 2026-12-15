@@ -306,7 +306,7 @@
   "hypotheses": [],
   "rounds": {
     "goal11-r3": {
-      "status": "complete 2026-12-14T22:19:01-03:00 (972/972 rows, SCORE_INTEGRITY: PASS); analysed at k=2 (r3-analysis.sh, 2026-12-14 22:28-22:29); the one k=4 extension (unit goal11-r3-ext) starts 2026-12-15T02:41:00-03:00",
+      "status": "complete 2026-12-14T22:19:01-03:00 (972/972 rows, SCORE_INTEGRITY: PASS); analysed at k=2 (r3-analysis.sh, 2026-12-14 22:28-22:29); the k=4 extension (unit goal11-r3-ext) complete 2026-12-15T19:31:03-03:00 (1,296/1,296 rows, SCORE_INTEGRITY: PASS) and decided 19:42: H20 and H17 rejected, winner nycode-h11-h16-h23",
       "unit": "goal11-r3-a4",
       "rows_at_2026-12-13T20:39": 274,
       "planned": 972,
@@ -494,20 +494,76 @@
           "seven_day_utilization_pct": 49,
           "seven_day_resets_at": "2026-12-21T09:59:59-03:00",
           "pace": "revises the 03:13 pace: 128 extension rows by 04:12 (776 of 1,296) used 62% of the 5 h window, and from 03:13 to 04:10 the window rose 46 points while the weekly rose 6, so a full window holds about 200 rows and costs about 13 weekly points; by that arithmetic the 520 remaining rows end the extension near 18:00 to 19:00 (three more 5 h windows) with the weekly near 82% to 85% (49 + 520 x 13/200 = 83; 128 rows / 62% = 206 and 88 rows since 03:13 / 46 points = 191 rows per window), and the base re-record after it (about 9 weekly points, an input not derived here) would bring it to about 91% to 94%, close to the weekly limit: other use of the account could reach it and make the round wait for the 2026-12-21 reset"
-        }
+        },
+        "ended": "2026-12-15T19:31:03-03:00 (audit 19:32:52, SCORE_INTEGRITY: PASS; 1,296/1,296 rows)",
+        "attempts": [
+          "1: 02:41:00 to 05:38:00 on account 20, exit 5 (5 h limit), runner spend US$ 19.9783",
+          "2: 07:40:59 to 11:13:07 on account 20, exit 5, US$ 20.8860; at its start strip moved 16 rate-limit rows and --resume dropped 0",
+          "3: 12:40:59 to 14:09:02 on account 20, exit 5, US$ 6.5242; strip 19, --resume 0",
+          "4: 16:22:20 to 19:31:03 on account 2, exit 0, US$ 15.1391; strip 12 (4, 3, 2, 3 by arm), --resume dropped 8 zero-cost rows (0, 2, 3, 3; harbor exit 1 or NonZeroAgentExitCode, opened after the end with goal11-tools/resume-drops.py)"
+        ],
+        "account_switch": "about 16:19 the owner logged ~/.claude into proxy pool account 2 (Team, default_claude_max_5x) while the extension waited for account 20's window (Pro, default_claude_ai); SIGTERM to the supervisor's wait at 16:22:20; blind amendment 'Quarta troca da conta do bench' (#628, commit 1), with the readings S-conta-3 and S-conta-4 pinned at 16:37 (r3-ext-account-switch.py, sha256 797bd30b5b1cab88...)",
+        "removed_rows": "strip moved 47 rate-limit rows (16, 19, 12; by arm nycode 13, h20 12, h17 10, placebo 12; 18 paid, US$ 2.6591) to resume-removed.jsonl under the preregistered infra rule; --resume dropped 0, 0 and 8 zero-cost rows",
+        "spend_usd": 62.5276,
+        "spend_note": "runner spend by attempt 19.9783 + 20.8860 + 6.5242 + 15.1391; equals 59.8685 in the 648 extension rows (nycode 13.9643, h20 17.4929, h17 13.4984, placebo 14.9129) + 2.6591 in the 18 paid stripped rows",
+        "analysis": "MODE=k4 goal11-tools/r3-analysis.sh exit 0, outputs 2026-12-15 19:32:52 to 19:32:53 in goal11-tools/r3-ext-results/; versioned copy docs/bench/goal-2026-12-11/tb21-r3-ext/",
+        "decided": "2026-12-15 19:42:37 by hand from decisions.txt, written to goal11-tools/lanes/status.md before opening outcome.json (checked 19:43:54: r3-outcome.py agrees, no divergence), the account-switch readings and the reference summary",
+        "pass_at_1": {
+          "nycode": 0.796,
+          "nycode-h20": 0.824,
+          "nycode-h17": 0.818,
+          "nycode-h17-placebo": 0.812
+        },
+        "vs_control": {
+          "nycode-h20": "+2.8 pp [-0.3, 5.6], P(>0) 0.928; US$/solved 1.093x [0.970, 1.232], P(<1) 0.1209; US$/task 1.022x; wall p50 1.09x",
+          "nycode-h17": "+2.2 pp [-0.6, 4.6], P(>0) 0.902; US$/solved 0.959x [0.889, 1.031], P(<1) 0.833; US$/task 0.970x; wall p50 1.11x; vs placebo +0.6 pp [-2.2, 2.8], P(>0) 0.617"
+        },
+        "decisions": {
+          "nycode-h20": "rejected: inconclusive at k=4 (no adoption path: P(US$/solved < 1) 0.1209 < 0.90; the old rule does not reject: P(>0) 0.928, ratio 1.093 <= 1.10) and inconclusive after the extension means reject (round 2 fifth amendment)",
+          "nycode-h17": "rejected: inconclusive at k=4 (P(US$/solved < 1) 0.833 < 0.90; P(>0) 0.902, ratio 0.959); the placebo condition, re-read at k=4, is not met (P(dacc > 0) 0.617 < 0.80)",
+          "nycode-h22": "rejected at k=2 (unchanged)",
+          "nycode-h11-h16-h23": "adopted at k=2 by the cut path (unchanged; estimated accuracy 0.809; a screening adoption: dacc +1.2 pp [-3.7, +5.6], the interval includes -2 pp)"
+        },
+        "outcome": {
+          "adopted": [
+            "nycode-h11-h16-h23"
+          ],
+          "winner": "nycode-h11-h16-h23",
+          "h17_condition": false,
+          "h17_condition_read_at_k": 4,
+          "round_4": "does not run (the winner is the lean arm)",
+          "product": "the lean arm's PR from worktree nycode-lean-parity (ADR-0055), after the bench-pr base re-record, with a functional bench-pr that measures the plan-ask-* tasks; the H20 and H17 changes do not go to the product"
+        },
+        "verifier_timeout": "nycode torch-tensor-parallelism rep 3 (trial started 16:55:29, attempt 4, the last): VerifierTimeoutError, passed false, US$ 0.026; counted as a failure by the pinned stats.agent_timeout, against the H6 'Exclusões' preregistration (verifier timeout = infra), as in round 1; runners.is_infra would not redo it (it has cost); recount without the task (vto-recount.py, 80 tasks): h20 +2.5 pp, P(>0) 0.911, 1.097x, P(<1) 0.110; h17 +1.9 pp, P(>0) 0.869, 0.960x, P(<1) 0.822; both still inconclusive, decision unchanged",
+        "sensitivity": "run after the decision was written, never decisive: S-conta-3 reps 0-2 all before the switch, rep 3 before/after 48/33, 46/35, 46/35, 45/36, divergem 0, sem_hora 0; S-conta-4 (43 tasks without a post-switch row) dacc h20 +1.7 pp (P 0.711), h17 +1.2 (P 0.642), h17 vs placebo +0.6 (P 0.547): same signs as the primary; the copy's printed h17 ADOTAR (cost path 0.896x, P(<1) 0.959) does not count; no caveat",
+        "vs_pi": {
+          "nycode": "-4.9 pp [-9.9, +0.3], P(ahead) 0.057; US$/success 1.180x [1.08, 1.32], P(cheaper) 0.000",
+          "nycode-h20": "-2.2 pp [-7.4, +3.1], P(ahead) 0.227; US$/success 1.290x [1.11, 1.54], P(cheaper) 0.001",
+          "nycode-h17": "-2.8 pp [-8.3, +2.8], P(ahead) 0.194; US$/success 1.131x [1.02, 1.26], P(cheaper) 0.021",
+          "nycode-h17-placebo": "-3.4 pp [-8.3, +2.2], P(ahead) 0.131; US$/success 1.175x [1.04, 1.36], P(cheaper) 0.009"
+        },
+        "vs_cc": "accuracy -4.3 to -1.5 pp (P(ahead) 0.066 to 0.263); US$/success 0.585x to 0.667x, P(cheaper) 1.000 in every arm; the CC reference keeps SCORE_INTEGRITY: FAIL (round 1)",
+        "vs_references_note": "report only, not the final round of criterion (a): r3-ext-summary.py (bench.sota.stats_paired.paired_comparison, four Nycode reps vs the two stored reps of each reference; ext-summary.txt); the symmetric refusal reading gives the same numbers (no refusal in the pairs); caveats: account 2's speed and the start load",
+        "load_at_start": "reps 2-3 mean 25.3, 24.9, 24.8, 25.1 (nycode, h20, h17, placebo) vs 11.4, 11.5, 11.4, 11.3 in reps 0-1 and 16.0 for the Pi reference (load-effect.py --start); above the final rounds' 20.0 cap, a caveat for the reference comparison only (arms interleaved; another project's VM and another session's Chrome on the host)",
+        "window_3": "account 20 fit US$ 19.98 and 20.89 of runs in the 02:40 and 07:40 windows but 6.52 in the 12:40 one; the diag traces (from 01:46) show 0 calls from this host's Nycode sessions on that account in the first two windows and 424 in 12:40-14:09 from 21 Sonnet 5.5 subagent runs of other sessions: the likely cause, as at k=2",
+        "account_at_end": "account 2 at 19:57: 5 h window 20% (resets 21:00), week 4% (resets 2026-12-22 16:00)",
+        "timeouts": "agent timeouts reps 0-1 / 2-3 / total: nycode 9/6/15 (+1 verifier timeout), h20 5/6/11, h17 6/8/14, placebo 9/6/15; Pi 3 and CC 2 in 162 runs each; passes by half 129/129, 136/131, 135/130, 129/134",
+        "audit": "valid runs 308, 313, 310, 309 of 324; no final refusal; passed_with_git_peek flagged in 21, 18, 19, 19 runs (not failing), as at k=2",
+        "records": "docs/bench/goal-2026-12-11/tb21-r3-ext/ (r3-ext-record-files.sh, plus s-conta-3.txt, s-conta-4-input.txt, s-conta-4.txt and vto-recount.txt by hand); the runner did not rewrite the paired reports (tb21-r3/ unchanged)"
       }
     },
     "goal11-r4": {
       "status": "pre-registered before any outcome of the round 3 k=4 extension (#625, merged as 0783a1818 at 2026-12-15T01:53:22-03:00; goal-2026-12-11.md, section 'Rodada 4, pré-registrada antes de qualquer desfecho da extensão k=4 da rodada 3')",
       "runs_if": "the round 3 winner (r3-outcome.py, outcome.json) is H20 or H17 and its product PR merges",
       "arms": "nycode (NYCODE_HEADLESS_PARITY=0) and nycode-lean (=1) on one build of the experiment branch exp/goal11-r4-lean, never merged",
-      "decision": "the pinned r3-cut-decide.py (sha256 a2bd9cfcd7216b13...)"
+      "decision": "the pinned r3-cut-decide.py (sha256 a2bd9cfcd7216b13...)",
+      "outcome": "does not run: the round 3 winner is the lean arm (outcome.json 2026-12-15 19:32:53; 'Se o vencedor for o braço enxuto, não há rodada 4')"
     }
   },
   "spend_usd": {
-    "this_goal": 86.5923,
+    "this_goal": 149.1199,
     "notes": [
-      "this_goal = 9.0584 + 7.1274 + 4.959 + 4.4139 + 4.1159 + 7.1555 + 29.4912 + 19.8706 + 0.4004",
+      "this_goal = 9.0584 + 7.1274 + 4.959 + 4.4139 + 4.1159 + 7.1555 + 29.4912 + 19.8706 + 0.4004 + 62.5276",
       "round 3 supervisor attempt 1 (US$ 9.0584) is counted in full although it started before this goal's start at 20:38 (ended 21:21); attempt 2 US$ 7.1274",
       "bench-pr round #616 US$ 4.959, bench-pr round #592 US$ 4.4139 and bench-pr round #598 US$ 4.1159 (1.5611 + 2.2805 + 0.2742)",
       "session and subagent tokens are excluded (subscription)",
@@ -516,7 +572,8 @@
       "round 3 unit goal11-r3-a4 attempt 3 (14:09:06 to 17:14:22) US$ 19.8706",
       "round 3 unit goal11-r3-a4 attempt 4 (started 19:00:59; bench/run.py 19:01:01 to 19:02:16) US$ 0.0000",
       "round 3 unit goal11-r3-a4 attempt 5 (bench/run.py 21:41:02 to 22:14:39) US$ 0.4004; round 3 total over all its attempts US$ 92.5430: arms 88.9618 (runs.jsonl cost_usd) plus 3.5812 in the 23 paid rows among the 84 removed (83 ApiRateLimitError and the 401 of the host shutdown)",
-      "round 3 total US$ 92.5430 = this goal's seven attempts above (a3 9.0584 + 7.1274; a4 7.1555 + 29.4912 + 19.8706 + 0.0000 + 0.4004; 73.1035) + the round's first attempt under the goal of 2026-12-11 (2026-12-12 22:45:38 to 2026-12-13 00:14:03, US$ 11.7205, runner log) + its second attempt (from 2026-12-13 02:11:01, killed by the host shutdown before the runner printed its spend; US$ 7.7190 by difference, recorded rows only)"
+      "round 3 total US$ 92.5430 = this goal's seven attempts above (a3 9.0584 + 7.1274; a4 7.1555 + 29.4912 + 19.8706 + 0.0000 + 0.4004; 73.1035) + the round's first attempt under the goal of 2026-12-11 (2026-12-12 22:45:38 to 2026-12-13 00:14:03, US$ 11.7205, runner log) + its second attempt (from 2026-12-13 02:11:01, killed by the host shutdown before the runner printed its spend; US$ 7.7190 by difference, recorded rows only)",
+      "round 3 k=4 extension (unit goal11-r3-ext, 2026-12-15 02:41:00 to 19:31:03, four attempts) US$ 62.5276 = runner spend 19.9783 + 20.8860 + 6.5242 + 15.1391 (59.8685 in the 648 rows + 2.6591 in the 18 paid stripped rows)"
     ]
   },
   "prs": [
@@ -771,6 +828,40 @@
       "merged_at": "2026-12-15T02:21:02-03:00",
       "ci": "14 of 14 checks passed on 52ccf1a98, bench-pr N/A included",
       "merged_by": "git-delivery (squash: ci, merge --require-remote-ci, cleanup without switching the main checkout); local main synced by git-delivery sync"
+    },
+    {
+      "number": 627,
+      "branch": "docs/goal13-custo-ttl-2026-12-15",
+      "head": "c44091626",
+      "class": "non-functional (docs)",
+      "opened": "2026-12-15T04:27:23-03:00",
+      "why_separate": "the zero-cost cost and cache TTL analyses written during the round 3 k=4 extension shipped before its end, so their commit precedes the outcome; the extension result goes in its own PR",
+      "gate": "docs checks green (check-refs, residuo, criterio2, bench.cli publish --check, json, markdownlint) by git-delivery ship --no-merge (bg-b80835bd); the remote CI ran the full set",
+      "bench_pr": "success N/A (não funcional, sem rodada) posted on c44091626 by goal11-tools/bench-pr-na.sh",
+      "review": "bench-reviewer bg-d1e3185a pass 1 APPROVE (0 blocking, 7 minor, 4 nits), all applied; pass 2 CHANGES_REQUESTED (0 blocking, 2 minor, 4 nits), all applied with the reviewer's text; pass 3 APPROVE confirming each fix verbatim",
+      "doces": "N/A (no test change)",
+      "state": "merged",
+      "merge_commit": "0e94055d1",
+      "merged_at": "2026-12-15T04:37:54-03:00",
+      "ci": "14 of 14 checks passed on c44091626, bench-pr N/A included",
+      "merged_by": "git-delivery (squash: ci, merge --require-remote-ci, cleanup without switching the main checkout); local main synced by git-delivery sync"
+    },
+    {
+      "number": 629,
+      "branch": "fix/ai-cf-gateway-byok-model",
+      "head": "e6d64b4bb",
+      "class": "non-functional (test and docs)",
+      "opened": "2026-12-15T17:40:18-03:00",
+      "why_separate": "CI drift fix (models.dev dropped a gateway model): build-check failed on every PR, so it shipped before the k=4 result",
+      "gate": "light checks green (biome on the test file, check-refs, residuo, criterio2, markdownlint, affects=non-functional) by git-delivery ship --no-merge (bg-4d0b9f50, bg-8acde454); tsc and vitest only in the remote CI (bench round on the host)",
+      "bench_pr": "success N/A (não funcional, sem rodada) posted by goal11-tools/bench-pr-na.sh",
+      "review": "code-reviewer bg-97d9eb42 APPROVE (0 blocking); the minor (the cross-provider-handoff.test.ts gateway pair) kept as upstream: string table, a live run skips it; the nit (docs/MEMORY.md did not mention it) fixed in e6d64b4bb",
+      "doces": "1 TRAVESSURA kept (the rewritten describe.skipIf adds 'no such model listed'), justified in docs/MEMORY.md",
+      "state": "merged",
+      "merge_commit": "a0eb32b39",
+      "merged_at": "2026-12-15T17:56:31-03:00",
+      "ci": "14 of 14 checks passed on e6d64b4bb, bench-pr N/A included",
+      "merged_by": "git-delivery bg-046b3477 (squash: ci, merge --require-remote-ci, cleanup removed the worktree and the local branch); local main synced"
     }
   ],
   "decisions": [
@@ -790,7 +881,9 @@
     "2026-12-14 22:34: the k=4 extension (unit goal11-r3-ext) waits until 2026-12-15 02:41:00: other Nycode sessions filled account 20's 5 h window from 21:41 to 22:20, and starting after the reset avoids 429 rows; the 429 rule is unchanged",
     "2026-12-14 22:43: sensitivity reads S-conta-1 and S-conta-2 run after the decision was written; no decision changes; H22's accuracy delta changes sign on rep 0 alone (+0.6 -> -1.2 pp), recorded as a caveat",
     "2026-12-15 02:02: zero-cost analyses of round 3 at k=2 before the extension starts (stored runs; a local fake server for the OAuth request): in the 78 tasks without the refusal the Nycode answers 1.032x (control) and 1.023x (lean) as often as the Pi, with about as many tool errors per run (1.07, 0.99, 0.97); under OAuth Pi 1.8.0 and the round 3 build send the same measured request parameters and headers (effort 'low' on top plus the 'medium' marker in both, so the 'medium on top' sentence for the Pi in goal-2026-12-11.md gets a dated correction: it read the mapThinkingLevelToEffort branch, which claude-sonnet-5-5 (supportsMidConvoEffort) does not use); no new hypothesis",
-    "2026-12-15 03:00: zero-cost analyses during the extension (stored k=2 rows and the Pi's only). Paired per-task cost (pair-cost.py, NN 91-93): lean 0.920x the control [0.855, 0.985]; lean vs Pi 1.183x [1.012, 1.427] on the 81 tasks and 0.998x on the other 78 (scale only); round 1 ponytail on/off 0.891x [0.819, 0.977]. A lean arm with the full ponytail would reach about 0.90x the Pi on the 78 (0.998 x 0.902, approximate IC90 0.817-1.000, assuming the round 1 ponytail effect holds on the round 3 build; the interval includes the 0.846x the G10 rule needs on dimension 3, so cost does not decide) with an estimated prefix of about 3,100-3,300 tokens (above the Pi's 2,613), which decides: no new arm. The compact ponytail (H15, 685 characters with its wrapper) would put the prefix at about 2,600-2,650 tokens, at the Pi's limit; never measured. 1 h cache TTL (cache-gaps.py, NN 97-98): no request starts more than 60 min after the previous one, and the counterfactual adds about 17% cost in every arm (control +17.5%, lean +17.8%, h20 +16.9%, h17 +16.9%, Pi +17.0%; 162 runs per arm): rejected without a round for TB 2.1 (even with no write premium, reading instead of rewriting the lost prefix saves at most about 1% of the cost, US$ 0.14 of US$ 14.56 in the control; interactive sessions not measured); the 28 no-gap prefix losses of the Nycode arms are all at the claude-sonnet-5-5 -> claude-sonnet-5 switch after a refusal. Correction in goal-2026-12-13.md: the 4,582 characters are the control's whole third system block (project_context 1,032, ponytail 2,882, headless 664), not its project_context"
+    "2026-12-15 03:00: zero-cost analyses during the extension (stored k=2 rows and the Pi's only). Paired per-task cost (pair-cost.py, NN 91-93): lean 0.920x the control [0.855, 0.985]; lean vs Pi 1.183x [1.012, 1.427] on the 81 tasks and 0.998x on the other 78 (scale only); round 1 ponytail on/off 0.891x [0.819, 0.977]. A lean arm with the full ponytail would reach about 0.90x the Pi on the 78 (0.998 x 0.902, approximate IC90 0.817-1.000, assuming the round 1 ponytail effect holds on the round 3 build; the interval includes the 0.846x the G10 rule needs on dimension 3, so cost does not decide) with an estimated prefix of about 3,100-3,300 tokens (above the Pi's 2,613), which decides: no new arm. The compact ponytail (H15, 685 characters with its wrapper) would put the prefix at about 2,600-2,650 tokens, at the Pi's limit; never measured. 1 h cache TTL (cache-gaps.py, NN 97-98): no request starts more than 60 min after the previous one, and the counterfactual adds about 17% cost in every arm (control +17.5%, lean +17.8%, h20 +16.9%, h17 +16.9%, Pi +17.0%; 162 runs per arm): rejected without a round for TB 2.1 (even with no write premium, reading instead of rewriting the lost prefix saves at most about 1% of the cost, US$ 0.14 of US$ 14.56 in the control; interactive sessions not measured); the 28 no-gap prefix losses of the Nycode arms are all at the claude-sonnet-5-5 -> claude-sonnet-5 switch after a refusal. Correction in goal-2026-12-13.md: the 4,582 characters are the control's whole third system block (project_context 1,032, ponytail 2,882, headless 664), not its project_context",
+    "2026-12-15 17:40: models.dev dropped anthropic/claude-sonnet-4.5 from cloudflare-ai-gateway, so build-check went red on every PR with no repository change (TS2345 at major-providers.test.ts:403; #628 run 49629768928, job 152847553094); delegated decision (owner 2026-12-11): port upstream 6744d7d57f textually faithful in its own PR (#629: the gateway's Anthropic BYOK case takes the cheapest anthropic-messages model with reasoning from the catalog), as #606/#608 and the docs/MEMORY.md '2026-12-12 ci' entry did; the gateway pair in cross-provider-handoff.test.ts stays as upstream (string table, a live run skips it)",
+    "2026-12-15 19:42: round 3 k=4 extension decided by hand before opening outcome.json (r3-outcome.py agrees): H20 (+2.8 pp, P(>0) 0.928; US$/solved 1.093x, P(<1) 0.1209) and H17 (+2.2 pp, P(>0) 0.902; 0.959x, P(<1) 0.833; placebo condition P(dacc > 0) 0.617, not met) stay inconclusive at k=4 and are rejected (round 2 fifth amendment); winner the lean arm nycode-h11-h16-h23 (adopted at k=2 by the cut path, a screening adoption, 0.809); round 4 does not run; the product PR comes from worktree nycode-lean-parity (ADR-0055) after the bench-pr base re-record; the verifier timeout counted as a failure (against H6 'Exclusões') is recorded as a deviation, and its recount leaves the decision unchanged"
   ],
   "capacity": {
     "at": "2026-12-14T00:30-03:00",
