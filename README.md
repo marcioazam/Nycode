@@ -107,7 +107,7 @@ The gate passes a pull request when accuracy is not worse than `main` and cost i
 <!-- bench:rounds -->
 | PR | Head | Date | Verdict | Accuracy vs base (interval) | Cost vs base | Turns vs base | Look | Runs live / reused | Spend |
 |---|---|---|---|---|---|---|---|---|---|
-| #619 | `88bb3f3` | 2026-12-16 | PASS | -4.0 to +3.0 pp (90%) | 1.014x | 1.00x | 2 | 180 / 0 | US$ 4.13 |
+| #636 | `d3f9eda` | 2026-12-16 | PASS | +1.0 to +6.2 pp (90%) | 1.033x | 1.00x | 2 | 180 / 0 | US$ 4.47 |
 <!-- /bench:rounds -->
 
 ### Limits
