@@ -659,6 +659,7 @@ Notas da onda 4:
 | J4-22 | `/todos-widget` na TUI | sem argumento mostra o modo ("Todo widget: full. Usage: /todos-widget off\|compact\|full"); `compact` e `off` mudam e são reportados | um argumento desconhecido (`sideways`) mostra o uso; nenhum turno do modelo | tui | `commands/bundled.e2e.test.ts` (`/todos-widget`, 1 teste) | coberto |
 | J4-23 | `/todos-widget` fora da TUI | n/a | no RPC recusa com "/todos-widget needs the terminal UI; /todos lists the todos" e nenhum turno roda | rpc | `commands/bundled.e2e.test.ts` (`/todos-widget outside the terminal UI`, 1 teste) | coberto |
 | J4-24 | `statusLine` | um comando de duas linhas substitui o HUD padrão; sem o setting o HUD embutido mostra modelo, barra de contexto e totais; no RPC o comando recebe o JSON da sessão (`hook_event_name: "Status"`) e a saída vira o status do rodapé | um comando que falha vira contagem de erro no rodapé e o app segue; `command: ""` desliga a linha. A ausência no `-p` e no JSON (sem UI, `packages/coding-agent/docs/settings.md:268`) não tem teste | tui, rpc | `tui-ui/queue-chrome.e2e.test.ts` (`status-line`, H13, 4 testes) e `context/context-usage.e2e.test.ts` (F2-24) | coberto |
+| J4-25 | `harness.headless.parity` | num modelo Anthropic o 1º pedido de um `-p` de topo não tem as seções `<mcp_servers>`, `<ponytail>` e `<headless>` nem as linhas "Keep to the scope" e "When the task is ambiguous"; o contrato fica com o título e as duas linhas de segurança; `web_fetch` não é oferecido e o `read` tem a descrição de referência, sem `pages` e `allow_large`; `parity: false` e `NYCODE_HEADLESS_PARITY=0` trazem tudo de volta; a variável vence o arquivo nos dois sentidos | um valor inválido (`maybe`) cai para o arquivo; `web_fetch` sai em qualquer provedor e `tools: "all"` o mantém; um subagente (`NYCODE_SUBAGENT_DEPTH=1`) mantém o pedido inteiro | -p | `modes/print-parity.e2e.test.ts` (5 testes) | coberto |
 | J5-1 | `terminal.uiState` (extensões padrão) | o setting move o arquivo que `/movimento reduzido` grava (`{movimento: "reduzido"}` no caminho do setting e nada no `ui-state.json` do diretório do agente); sem o setting o arquivo fica no diretório do agente | `NYCODE_UI_STATE` vence o setting: grava só no caminho do env | tui | `display/settings-fx.e2e.test.ts` (J5-1, 2 testes) | coberto (fix `139e0d940`, BUG-V) |
 | J5-2 | `terminal.reducedMotion` | `true` troca o spinner por `●` | `false` e o padrão mantêm o spinner braille; `NYCODE_REDUCED_MOTION=0` vence o setting `true` | tui | `display/settings-fx.e2e.test.ts` (J5-2) | coberto (fix `fef57697e`, BUG-W) |
 | J5-3 | `terminal.clearOnShrink` (modo regular, extensões padrão) | `true` e `NYCODE_CLEAR_ON_SHRINK=1` escrevem `ESC[2J` quando a lista de `/` abre e fecha e o conteúdo encolhe | o padrão não limpa (0 sequências); o setting `false` vence o env `1` | tui | `display/settings-fx.e2e.test.ts` (J5-3) | coberto (fix `017f7a669`, BUG-X) |
@@ -814,7 +815,7 @@ chamada, `/comando` digitado) ou quando uma linha da matriz o cita.
 | Flags do `nycode --help` (`src/cli/args/help.ts`) | 68 | 0 | cada flag passada por algum teste (`--no-prompt-templates` pelo alias `-np`) |
 | Comandos RPC (`docs/rpc-commands.md`) | 44 | 0 | cada `type` enviado por algum teste, o plano de controle v2 incluído |
 | Ferramentas registradas por nome (`registerTool`) | 40 | 0 | cada nome chamado pelo LLM falso em algum teste |
-| Chaves de `docs/settings.md` | 146 | 0 | chave citada num teste ou na matriz; 2 são N/A com motivo (J3-3 `websocketConnectTimeoutMs`, J3-23 `enableAnalytics`) |
+| Chaves de `docs/settings.md` | 147 | 0 | chave citada num teste ou na matriz; 2 são N/A com motivo (J3-3 `websocketConnectTimeoutMs`, J3-23 `enableAnalytics`) |
 | Slash commands (RPC `get_commands` mais os embutidos do TUI) | 146 | 0 | `/nome` num teste ou na matriz; os 13 comandos e as 12 skills embutidos rodam pelos testes guiados por tabela de `commands/bundled.e2e.test.ts` (J4) |
 | Ações `app.*` de `docs/keybindings.md` | 46 | 0 | tabela abaixo |
 | Ações `tui.*` de `docs/keybindings.md` | 47 | N/A | primitivas do editor do `packages/tui` (cursor, apagar, desfazer, seleção), cobertas pelos testes de unidade desse pacote; o E2E as usa como meio (digitar, Enter, Esc, setas), não como alvo |
@@ -1477,22 +1478,22 @@ resize, um teste de unidade novo (revisão 6), um teste de tempo do bench e o ag
 de unidade, um teste do bench e docs). Nada disso muda o `src` nem roda no `test:e2e`. O gate final (`verify-all.sh
 full`, que inclui o `test:e2e`) roda no head do PR, e o resultado dele está na descrição do PR.
 
-- **Cenários:** 532 linhas na matriz: 520 cobertas, 11 N/A com motivo e 1 bloqueada (J2-18, BUG-U). Cada linha
+- **Cenários:** 533 linhas na matriz: 521 cobertas, 11 N/A com motivo e 1 bloqueada (J2-18, BUG-U). Cada linha
   tem um caminho feliz e um de falha ou contraste. Conta-se cada linha das tabelas da seção "Matriz" cujo primeiro
-  campo é um id (`A1-2`, `J4-7b`, `S20`), e o estado é o começo da última célula; este comando dá 532:
+  campo é um id (`A1-2`, `J4-7b`, `S20`), e o estado é o começo da última célula; este comando dá 533:
 
   ```sh
   awk '/^## Matriz/,/^## Cobertura/' docs/specs/0013-suite-e2e.md | grep -cE '^\| [A-Z][A-Za-z0-9]*-?[0-9]+[a-z]? \|'
   ```
 
-- **Testes:** 1119 testes em 99 arquivos `*.e2e.test.ts` (`packages/coding-agent/test/e2e/`), pelas interfaces
-  `-p`, `--mode json`, `--output-format stream-json`, `--mode rpc`, `--mode acp`, SDK, TUI no tmux, `npm install` dos
-  pacotes empacotados e o binário standalone.
-- **Cobertura por fonte:** 74 extensões, 68 flags do `--help`, 44 comandos RPC, 40 ferramentas, 146 chaves de
+- **Testes:** 1124 testes em 100 arquivos `*.e2e.test.ts` (`packages/coding-agent/test/e2e/`; `vitest list` com
+  `vitest.e2e.config.ts`, 2026-12-15), pelas interfaces `-p`, `--mode json`, `--output-format stream-json`,
+  `--mode rpc`, `--mode acp`, SDK, TUI no tmux, `npm install` dos pacotes empacotados e o binário standalone.
+- **Cobertura por fonte:** 74 extensões, 68 flags do `--help`, 44 comandos RPC, 40 ferramentas, 147 chaves de
   settings, 146 comandos de barra e 46 ações `app.*`, sem pendência (seção "Cobertura por fonte"). A auditoria do
   código dos testes, e não dos títulos, não acha comando citado sem rodar nem chave sem linha na matriz.
-- **Tempo:** três rodadas seguidas de `npm run test:e2e`, offline, sem nova tentativa (`retry: 0`), na mesma máquina
-  em uso por outras sessões (24 threads, 31 GB):
+- **Tempo:** três rodadas seguidas de `npm run test:e2e` em 2026-12-11, com os 1119 testes de então, offline, sem
+  nova tentativa (`retry: 0`), na mesma máquina em uso por outras sessões (24 threads, 31 GB):
 
 | Rodada | Início (UTC) | Duração | Load no início e no fim | Resultado |
 |---|---|---|---|---|

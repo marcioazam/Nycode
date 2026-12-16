@@ -208,14 +208,21 @@ test("rewriteResult troca só os dois becos sem saída", () => {
 });
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
-function load(active: string[], env: Record<string, string | undefined> = {}) {
+function load(
+	active: string[],
+	env: Record<string, string | undefined> = {},
+	settings: Record<string, unknown> | undefined = undefined,
+) {
 	const saved = { ...process.env };
 	for (const k of [
 		"NYCODE_HEADLESS_LEAN",
 		"NYCODE_HEADLESS_FLOOR",
+		"NYCODE_HEADLESS_PARITY",
 		"NYCODE_HEADLESS_TOOLS",
 		"NYCODE_HEADLESS_TRIM",
+		"NYCODE_SUBAGENT",
 		"NYCODE_SUBAGENT_DEPTH",
+		"NYCODE_FORK_SNAPSHOT",
 		"NYCODE_CODING_AGENT_DIR",
 		"CLAUDE_CODE_DISABLE_TERMINAL_TITLE",
 	])
@@ -223,6 +230,7 @@ function load(active: string[], env: Record<string, string | undefined> = {}) {
 	// hermetic: a default agent dir keeps the developer's own settings.json out of the run
 	process.env.NYCODE_CODING_AGENT_DIR = mkdtempSync(join(tmpdir(), "hlean-agent-"));
 	for (const [k, v] of Object.entries(env)) if (v !== undefined) process.env[k] = v;
+	if (settings) writeFileSync(join(process.env.NYCODE_CODING_AGENT_DIR, "settings.json"), JSON.stringify(settings));
 	const handlers: Record<string, Handler> = {};
 	const sets: string[][] = [];
 	const nycode = {
@@ -519,11 +527,14 @@ const run = (env: Record<string, string | undefined>, ctx: unknown, payload: unk
 };
 const AN = { model: { api: "anthropic-messages" } };
 
+// Item 10 (parity.test.ts) reduces the contract further; the floor tests below are about the floor alone.
+const NO_PARITY = { NYCODE_HEADLESS_PARITY: "0" };
+
 test("sessão headless de topo: contrato curto, sem skills, <cwd> continua no bloco final", () => {
 	withConfig(`${FLOOR}\n`, (dir) => {
 		for (const depth of [undefined, "0"]) {
 			const out = run(
-				{ NYCODE_CODING_AGENT_DIR: dir, NYCODE_SUBAGENT_DEPTH: depth },
+				{ ...NO_PARITY, NYCODE_CODING_AGENT_DIR: dir, NYCODE_SUBAGENT_DEPTH: depth },
 				{ hasUI: false, ...AN },
 			) as Sys;
 			const all = out.system.map((b) => b.text).join("\n");
@@ -540,16 +551,21 @@ test("piso fica de fora: subagente, interativo, opt-out, arquivo ausente", () =>
 		assert.ok(all.includes(BIG) && all.includes("available_skills"));
 	};
 	withConfig(FLOOR, (dir) => {
-		untouched(run({ NYCODE_CODING_AGENT_DIR: dir, NYCODE_SUBAGENT_DEPTH: "1" }, { hasUI: false, ...AN }));
-		untouched(run({ NYCODE_CODING_AGENT_DIR: dir }, { hasUI: true, ...AN }));
-		untouched(run({ NYCODE_CODING_AGENT_DIR: dir, NYCODE_HEADLESS_FLOOR: "0" }, { hasUI: false, ...AN }));
+		untouched(
+			run({ ...NO_PARITY, NYCODE_CODING_AGENT_DIR: dir, NYCODE_SUBAGENT_DEPTH: "1" }, { hasUI: false, ...AN }),
+		);
+		untouched(run({ ...NO_PARITY, NYCODE_CODING_AGENT_DIR: dir }, { hasUI: true, ...AN }));
+		untouched(
+			run({ ...NO_PARITY, NYCODE_CODING_AGENT_DIR: dir, NYCODE_HEADLESS_FLOOR: "0" }, { hasUI: false, ...AN }),
+		);
 	});
 	// sem o arquivo do usuário e sem recursos embarcados (NYCODE_PACKAGE_DIR vazio): nada a trocar
 	withConfig(null, (dir) =>
-		untouched(run({ NYCODE_CODING_AGENT_DIR: dir, NYCODE_PACKAGE_DIR: dir }, { hasUI: false, ...AN })),
+		untouched(run({ ...NO_PARITY, NYCODE_CODING_AGENT_DIR: dir, NYCODE_PACKAGE_DIR: dir }, { hasUI: false, ...AN })),
 	);
-	withConfig(null, (dir) => untouched(run({ NYCODE_PACKAGE_DIR: dir }, { hasUI: false, ...AN }))); // diretório do agente sem o arquivo
-	withConfig("", (dir) => untouched(run({ NYCODE_CODING_AGENT_DIR: dir }, { hasUI: false, ...AN })));
+	// diretório do agente sem o arquivo
+	withConfig(null, (dir) => untouched(run({ ...NO_PARITY, NYCODE_PACKAGE_DIR: dir }, { hasUI: false, ...AN })));
+	withConfig("", (dir) => untouched(run({ ...NO_PARITY, NYCODE_CODING_AGENT_DIR: dir }, { hasUI: false, ...AN })));
 });
 
 test("formato inesperado no handler: payload como está, sem lançar", () => {
@@ -675,4 +691,46 @@ test("handler: sem UI (topo ou subagente) tira run_in_background; com UI ou fork
 	assert.equal(has(run({ NYCODE_SUBAGENT_DEPTH: "1" }, { hasUI: false, ...AN }, req())), false);
 	assert.equal(has(run({}, { hasUI: true, ...AN }, req())), true);
 	assert.equal(has(run({ NYCODE_FORK_SNAPSHOT: "1" }, { hasUI: false, ...AN }, req())), true);
+});
+
+// --- item 10: web_fetch leaves the top-level headless tool list with harness.headless.parity ---
+const WEB_TOOLS = ["read", "web_fetch", "subagent"];
+const startSets = (env: Record<string, string | undefined>, hasUI: boolean, settings?: Record<string, unknown>) => {
+	const { handlers, sets, restore } = load(WEB_TOOLS, env, settings);
+	try {
+		must(handlers.session_start, "session_start")({}, { hasUI });
+		return sets;
+	} finally {
+		restore();
+	}
+};
+
+test("session_start: parity (the default) takes web_fetch out of the top-level headless tool list, any provider", () => {
+	assert.deepEqual(startSets({}, false), [["read"]]);
+	assert.deepEqual(startSets({ NYCODE_HEADLESS_PARITY: "1" }, false, { harness: { headless: { parity: false } } }), [
+		["read"],
+	]);
+});
+
+test("session_start: parity off (setting or variable) keeps web_fetch; the variable beats the file; a bad value falls back to the file", () => {
+	const keep = [["read", "web_fetch"]];
+	assert.deepEqual(startSets({}, false, { harness: { headless: { parity: false } } }), keep);
+	assert.deepEqual(startSets({ NYCODE_HEADLESS_PARITY: "0" }, false), keep);
+	assert.deepEqual(
+		startSets({ NYCODE_HEADLESS_PARITY: "0" }, false, { harness: { headless: { parity: true } } }),
+		keep,
+	);
+	const bad = { NYCODE_HEADLESS_PARITY: "maybe" };
+	assert.deepEqual(startSets(bad, false, { harness: { headless: { parity: false } } }), keep);
+	assert.deepEqual(startSets(bad, false, { harness: { headless: { parity: true } } }), [["read"]]);
+});
+
+test("session_start: web_fetch stays with tools=all (setting or variable), in a subagent, with UI, in a fork snapshot", () => {
+	const none: string[][] = [];
+	const all = { harness: { headless: { tools: "all" } } };
+	assert.deepEqual(startSets({}, false, all), none);
+	assert.deepEqual(startSets({ NYCODE_HEADLESS_TOOLS: "all" }, false), none);
+	assert.deepEqual(startSets({ NYCODE_SUBAGENT_DEPTH: "1" }, false), none);
+	assert.deepEqual(startSets({}, true), none);
+	assert.deepEqual(startSets({ NYCODE_FORK_SNAPSHOT: "1" }, false), none);
 });

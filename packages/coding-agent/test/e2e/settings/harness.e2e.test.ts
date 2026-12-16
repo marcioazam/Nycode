@@ -143,7 +143,8 @@ describe.concurrent("harness.headless.floor", () => {
 		env?: Record<string, string>,
 	): Promise<string> => {
 		llm.script(reply("ok"));
-		const run = await runCli(box, [...args, "-p", "hi"], { env });
+		// parity (spec 0002, item 10) reduces the contract further; these tests are about the floor alone
+		const run = await runCli(box, [...args, "-p", "hi"], { env: { NYCODE_HEADLESS_PARITY: "0", ...env } });
 		expect(run.code, run.stderr).toBe(0);
 		return systemText(last(llm.turns()));
 	};

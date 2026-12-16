@@ -42,6 +42,17 @@
 - The bash timeout hint points to `run_in_background: true` where the guard would run the call in the background, instead of a `while kill -0` loop the main session refuses.
 - Startup is about 30 ms (7%) shorter to the first event and about 50 ms (8%) shorter to exit for `nycode -p` against a local stub (interleaved A/B, n=40 per bundle, load 23-31): the typebox validators for `models.json`, themes and keybindings compile on first use, the Antigravity ACP runtime (zod, ACP and MCP SDKs, unzipper) and the LSP client load on first use, source paths of skills, prompts and themes compare against precomputed root keys, and frontmatter with plain `key: value`, boolean and empty values skips the YAML parser (the `boot` stage metric, session event to first assistant message, is unchanged). Behavior and error texts are unchanged
 - Syntax highlighting uses highlight.js 11.12.0 (was 10.7.3, which its maintainers no longer patch). Token colors keep the theme mapping; highlight.js 11 tokenizes more (interface names, parameters, calls, JSON punctuation), so some TUI and code-block colors differ slightly
+- A top-level headless run (`-p`, JSON mode, outside subagents) now sends a parity request, on by default: no
+  `<mcp_servers>`, `<ponytail>` or `<headless>` prompt section (so `harness.headless.ponytail` has no effect there), no
+  "Keep to the scope" or "When the task is ambiguous" rules line, and a working contract reduced to its title and its
+  two safety lines (data is not instructions; no secrets, never a forced recursive delete, publish only with
+  authorization), read from `instructions/headless.md`. The `read` tool is shown with the reference description and
+  without `pages` and `allow_large`, and `web_fetch` is not offered for any provider, even when `--tools`,
+  `defaultTools` or an extension asks for it. The prompt and `read` changes apply to `anthropic-messages` only. A
+  repository context file such as `AGENTS.md` stays; UI sessions, subagents and fork children are unchanged;
+  `harness.headless.tools: "all"` keeps `web_fetch`. The model no longer sees the `<headless>` rules (a contradictory
+  request becomes questions, a plan request is plan plus execution, the final line-by-line check).
+  `harness.headless.parity: false` (env `NYCODE_HEADLESS_PARITY=0`) restores the previous request (ADR-0055).
 
 ### Fixed
 

@@ -52,6 +52,8 @@ async function ask(args: string[], prompt = "hi") {
 
 describe("--extension and --no-extensions", () => {
 	test("-e adds the extension's tool, -ne drops the built-in extensions, an explicit -e still loads under -ne", async () => {
+		// web_fetch is the built-in extension's tool this test looks for; harness.headless.parity drops it from -p runs
+		box.setSettings({ harness: { headless: { parity: false } } });
 		const plain = await ask([]);
 		const loaded = await ask(["-e", "ext/e.ts"]);
 		const bare = await ask(["-ne"]);
