@@ -8,7 +8,7 @@ import {
 	StreamingJsonParser,
 	ToolCallArgumentsStream,
 } from "../../../../src/utils/json/streaming-json.ts";
-import { allocatedBytes, collectGarbage } from "../../../gc-measurement/gc-measurement.ts";
+import { allocatedBytes, collectGarbageUntil } from "../../../gc-measurement/gc-measurement.ts";
 import {
 	CHUNK_SIZES,
 	expectJson,
@@ -324,7 +324,8 @@ describe("ToolCallArgumentsStream", () => {
 			for (let index = 0; index < 100; index++) references.push(new WeakRef(args.append(`{"a${index}":"${index}`)));
 			references.push(new WeakRef(args));
 		})();
-		await collectGarbage();
-		expect(references.filter((reference) => reference.deref() !== undefined)).toEqual([]);
+		const alive = () => references.filter((reference) => reference.deref() !== undefined);
+		await collectGarbageUntil(() => alive().length === 0);
+		expect(alive()).toEqual([]);
 	});
 });
