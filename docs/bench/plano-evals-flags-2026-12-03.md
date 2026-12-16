@@ -70,11 +70,14 @@ Consolidar só depois da onda que cobre a chave, porque unificar muda comportame
 
 ## Ideias de intake que esperam a medição (2026-12-14)
 
-Do intake de 10 repositórios de 2026-12-14 (registro no harness pessoal do mantenedor). Nenhuma tem código nem
-braço ainda; cada uma só vira trabalho depois da medição que a precede.
+Do intake de 10 repositórios de 2026-12-14. Nenhuma tem código nem braço ainda; cada uma só vira trabalho depois da
+medição que a precede.
 
 - Aposta perdida (lost bet): se o modelo pede de novo uma saída que o índice de contexto substituiu, devolvê-la inteira.
-  Hoje só o `read` paginado passa sem substituição (`packages/coding-agent/src/core/context-index/replace.ts:63-64`).
+  Hoje, entre as saídas de texto acima de 8 KiB de chamadas feitas direto pelo modelo, só voltam inteiras as do `read`
+  paginado (`offset` ou `limit`) e as das ferramentas que o índice não toca (`context_search`, `question`, `todo`,
+  `memory`); as outras voltam como início, trechos, fim e o handle
+  (`packages/coding-agent/src/core/context-index/replace.ts:60-69`).
 - Recall pós-compact ranqueado pelo próximo prompt, em vez do journal fixo
   (`packages/coding-agent/src/core/context-index/journal.ts:45`;
   `packages/coding-agent/src/extensions/compaction-controls/context-index.ts`).

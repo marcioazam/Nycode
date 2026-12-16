@@ -151,9 +151,12 @@ file separately:
 5. A missing best practice with no affected principal/resource is excluded or hardening,
    not a finding. A candidate disproved by source is not needs_validation.
 6. A candidate reachable only through a debug-only route, mocked or test-only
-   authentication, test code, fixtures, or sample/example code that the production
-   configuration does not ship is excluded, or needs_validation with the deployment
-   fact named as the blocker; it is not confirmed.
+   authentication, test code, fixtures, or sample/example code is excluded when
+   source shows the production configuration does not ship it; when that fact is
+   not source-visible, it is needs_validation with the deployment fact named as
+   the blocker; it is never confirmed. This does not cover a real credential
+   committed in such a file, or CI/release automation that runs it with secrets
+   or publish rights.
 7. Use the same source-derived fingerprint for the same root cause in every state.
    It must match `^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$` and must not include a line,
    wave, agent, severity, or verdict.

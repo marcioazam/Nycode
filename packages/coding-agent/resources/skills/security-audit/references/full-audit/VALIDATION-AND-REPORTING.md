@@ -131,6 +131,7 @@ For `confirmed`, require it to check:
 4. Affected principal/resource and demonstrated impact.
 5. Severity separation: realistic likelihood, demonstrated impact, overall no greater than impact.
 6. Remediation strategy and any `code_changes`, including whether the fix enforces the invariant without merely moving trust.
+7. The `title` names the flaw and the boundary it crosses, not the worst conceivable impact, and no field hedges on whether the flaw exists (may, might, potentially, could possibly); that uncertainty belongs to `needs_validation`.
 
 For `needs_validation`, require it to check:
 
@@ -164,7 +165,7 @@ Write:
 6. Separate hardening notes and positive source patterns.
 7. Coverage summary from the ledger: covered, candidate, blocked, and deferred counts, plus important exclusions and the final critic result.
 
-Title each finding by the flaw and the boundary it crosses, not by the worst conceivable impact, and state only what was observed or traced. A confirmed finding uses no hedging words (may, might, potentially, could possibly); uncertainty belongs to `needs_validation`.
+Use each record's `title` (for `confirmed` records, Phase 5 item 7 checks that it names the flaw and the boundary it crosses), and state only what was observed or traced. Confirmed findings carry no hedging words about whether the flaw exists (may, might, potentially, could possibly); uncertainty belongs to `needs_validation`.
 
 Do not describe rejected records as findings. Mention their fingerprints only when they explain a prior disagreement or coverage decision.
 
