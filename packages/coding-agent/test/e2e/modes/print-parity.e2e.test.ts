@@ -108,6 +108,8 @@ describe.concurrent("harness.headless.parity", () => {
 		box,
 	}) => {
 		expect((await firstRequest(llm, box, {}, [])).tools).not.toContain("web_fetch");
+		// a flag does not bring it back: with --no-builtin-tools the default setup has no tool left to offer
+		expect((await firstRequest(llm, box, {}, ["--no-builtin-tools"])).tools).toEqual([]);
 		box.setSettings({ harness: { headless: { tools: "all" } } });
 		expect((await firstRequest(llm, box, {}, [])).tools).toContain("web_fetch");
 	});
