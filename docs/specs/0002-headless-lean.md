@@ -164,7 +164,9 @@ Testes existentes que o novo padrão muda, sem enfraquecer nenhuma asserção: o
 que procuram o `web_fetch` (`test/e2e/cli/flags-resources.e2e.test.ts`, `integrations/web.e2e.test.ts` e
 `web.allowedDomains` em `settings/runtime.e2e.test.ts`) fixam `harness.headless.parity: false`, porque tratam da
 própria ferramenta. O `defaultTools` do mesmo arquivo fica no padrão: com a lista vazia e sem `web_fetch`, o pedido
-não tem o campo `tools`, e o teste o lê como lista vazia (a asserção `[]` não muda).
+não tem o campo `tools`, e o teste o lê como lista vazia (a asserção `[]` não muda). O T35 (`--no-builtin-tools`,
+`test/e2e/tools/flags.e2e.test.ts`) também fixa `harness.headless.parity: false`: o `web_fetch` é a única ferramenta
+de extensão que o `-p` de topo mantém, e com a paridade ligada o pedido sai sem ferramenta nenhuma.
 
 Reverter: `NYCODE_HEADLESS_PARITY=0` ou `harness.headless.parity: false`; para tirar o item, apagar `parity.ts` e
 `read-parity.ts`, os usos em `index.ts` e a chave.

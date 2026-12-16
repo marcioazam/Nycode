@@ -61,6 +61,8 @@ describe("offered tool set", () => {
 	});
 
 	test("T35 --no-builtin-tools drops the built-ins but keeps extension tools", async () => {
+		// web_fetch is the only extension tool a top-level -p run keeps, and harness.headless.parity drops it
+		box.setSettings({ harness: { headless: { parity: false } } });
 		const run = await runTools(box, llm, [], ["--no-builtin-tools"]);
 		const names = offeredTools(run);
 		for (const builtin of ["read", "bash", "edit", "write"]) expect(names).not.toContain(builtin);
