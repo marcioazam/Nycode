@@ -558,12 +558,24 @@
       "arms": "nycode (NYCODE_HEADLESS_PARITY=0) and nycode-lean (=1) on one build of the experiment branch exp/goal11-r4-lean, never merged",
       "decision": "the pinned r3-cut-decide.py (sha256 a2bd9cfcd7216b13...)",
       "outcome": "does not run: the round 3 winner is the lean arm (outcome.json 2026-12-15 19:32:53; 'Se o vencedor for o braço enxuto, não há rodada 4')"
+    },
+    "bench-pr-base-2026-12-15": {
+      "status": "complete 2026-12-15T21:20:44-03:00 (428 of 428 rows in one pass, 0 infrastructure rows, not_verified false); replay-aa 0 of 22 tasks reproduce their own recording (21:22:59), as on 2026-12-12; base-pr-files.py --check exit 0",
+      "why": "phase 2 step 1 ('refazendo antes a base do bench-pr'): the functional bench-pr rounds of #619 and the lean product PR compare against a base with every row on one commit and one bundle",
+      "unit": "goal11-base (goal11-tools/base-runner.sh, detached checkout of origin/main)",
+      "main": "a0eb32b39 (the merge of #629)",
+      "window": "2026-12-15T19:43:42-03:00 (select --fresh: 42 tasks, all live) to 21:20:44 (end of record)",
+      "result": "418 of 428 runs pass (97.7%): S1 145/148, S2 14/16, S4 141/144, S5 118/120; failures out-ui-review 3 of 12, gcode-to-text 2 of 4, plan-people-store-v2 3 of 12, multi-schedkit 1 of 12 and multi-timekit 1 of 12; no row has an error",
+      "s2_bundle": "nycode-bundle.tgz sha256 f0cbc42fa4f8d866..., with resources/ (the bundle.sh fix)",
+      "replaces": "base 0ea0ea895 (2026-12-12) with 6 tasks_updated (4 S1 tasks from #598, 2 S5 tasks from #595): 444 rows, 433 pass",
+      "spend_usd": 12.1251,
+      "record": "docs/bench/baseline-main/ and docs/bench/baseline-main-2026-12-15.md, in the base-data PR (branch docs/baseline-main-2026-12-15)"
     }
   },
   "spend_usd": {
-    "this_goal": 149.1199,
+    "this_goal": 161.245,
     "notes": [
-      "this_goal = 9.0584 + 7.1274 + 4.959 + 4.4139 + 4.1159 + 7.1555 + 29.4912 + 19.8706 + 0.4004 + 62.5276",
+      "this_goal = 9.0584 + 7.1274 + 4.959 + 4.4139 + 4.1159 + 7.1555 + 29.4912 + 19.8706 + 0.4004 + 62.5276 + 12.1251",
       "round 3 supervisor attempt 1 (US$ 9.0584) is counted in full although it started before this goal's start at 20:38 (ended 21:21); attempt 2 US$ 7.1274",
       "bench-pr round #616 US$ 4.959, bench-pr round #592 US$ 4.4139 and bench-pr round #598 US$ 4.1159 (1.5611 + 2.2805 + 0.2742)",
       "session and subagent tokens are excluded (subscription)",
@@ -573,7 +585,8 @@
       "round 3 unit goal11-r3-a4 attempt 4 (started 19:00:59; bench/run.py 19:01:01 to 19:02:16) US$ 0.0000",
       "round 3 unit goal11-r3-a4 attempt 5 (bench/run.py 21:41:02 to 22:14:39) US$ 0.4004; round 3 total over all its attempts US$ 92.5430: arms 88.9618 (runs.jsonl cost_usd) plus 3.5812 in the 23 paid rows among the 84 removed (83 ApiRateLimitError and the 401 of the host shutdown)",
       "round 3 total US$ 92.5430 = this goal's seven attempts above (a3 9.0584 + 7.1274; a4 7.1555 + 29.4912 + 19.8706 + 0.0000 + 0.4004; 73.1035) + the round's first attempt under the goal of 2026-12-11 (2026-12-12 22:45:38 to 2026-12-13 00:14:03, US$ 11.7205, runner log) + its second attempt (from 2026-12-13 02:11:01, killed by the host shutdown before the runner printed its spend; US$ 7.7190 by difference, recorded rows only)",
-      "round 3 k=4 extension (unit goal11-r3-ext, 2026-12-15 02:41:00 to 19:31:03, four attempts) US$ 62.5276 = runner spend 19.9783 + 20.8860 + 6.5242 + 15.1391 (59.8685 in the 648 rows + 2.6591 in the 18 paid stripped rows)"
+      "round 3 k=4 extension (unit goal11-r3-ext, 2026-12-15 02:41:00 to 19:31:03, four attempts) US$ 62.5276 = runner spend 19.9783 + 20.8860 + 6.5242 + 15.1391 (59.8685 in the 648 rows + 2.6591 in the 18 paid stripped rows)",
+      "bench-pr base re-record (unit goal11-base, 2026-12-15 19:43:42 to 21:20:44, one pass) US$ 12.1251, the runner's spend (the sum of the 428 rows); replay-aa is not counted (it runs against the round's recording)"
     ]
   },
   "prs": [
@@ -879,6 +892,23 @@
       "merged_at": "2026-12-15T20:42:14-03:00",
       "ci": "14 of 14 checks passed on f31eb6fe8, bench-pr N/A included",
       "merged_by": "git-delivery bg-b8798cbb (squash: ci, merge --require-remote-ci, cleanup removed the worktree and the local branch); local main synced"
+    },
+    {
+      "number": 630,
+      "branch": "docs/goal11-final-vto",
+      "head": "195bb109c",
+      "class": "non-functional (docs)",
+      "opened": "2026-12-15T20:56:31-03:00",
+      "why_separate": "the final-round verifier-timeout amendment had to reach main before any final-round data and apart from the base re-record data, so it shipped as its own docs PR right after #628",
+      "gate": "docs checks green (check-refs, residuo, criterio2, bench.cli publish --check, json, markdownlint, affects=non-functional) on 195bb109c by git-delivery ship --no-merge (bg-4f94995b); the remote CI ran the full set",
+      "bench_pr": "success N/A (não funcional, sem rodada) posted on 195bb109c by goal11-tools/bench-pr-na.sh",
+      "review": "bench-reviewer bg-f65f83f3: pass 1 APPROVE (0 blocking, 0 minor, 3 nits), all applied; pass 2 APPROVE confirming the fixes, no other change",
+      "doces": "N/A (no test change)",
+      "state": "merged",
+      "merge_commit": "cd363a382",
+      "merged_at": "2026-12-15T21:09:39-03:00",
+      "ci": "14 of 14 checks passed on 195bb109c, bench-pr N/A included",
+      "merged_by": "git-delivery bg-0262f540 (squash: ci, merge --require-remote-ci, cleanup removed the worktree and the local branch); local main synced"
     }
   ],
   "decisions": [
