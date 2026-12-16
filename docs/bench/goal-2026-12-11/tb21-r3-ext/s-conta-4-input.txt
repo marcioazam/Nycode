@@ -1,0 +1,5 @@
+tasks with a post-switch row in some arm: 38
+nycode: 172 rows, 43 tasks
+nycode-h20: 172 rows, 43 tasks
+nycode-h17: 172 rows, 43 tasks
+nycode-h17-placebo: 172 rows, 43 tasks

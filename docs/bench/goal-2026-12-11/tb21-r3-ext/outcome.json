@@ -1,0 +1,40 @@
+{
+  "arms": {
+    "nycode-h20": {
+      "k": 4,
+      "decision": "REJEITAR",
+      "acc": 0.824,
+      "cps_ratio": 1.0932639194241955
+    },
+    "nycode-h17": {
+      "k": 4,
+      "decision": "REJEITAR",
+      "acc": 0.818,
+      "cps_ratio": 0.9586354734959415
+    },
+    "nycode-h22": {
+      "k": 2,
+      "decision": "REJEITAR",
+      "acc": 0.802,
+      "cps_ratio": 1.130900837188004
+    },
+    "nycode-h11-h16-h23": {
+      "k": 2,
+      "decision": "ADOTAR",
+      "acc": 0.809,
+      "cps_ratio": 0.9706258760721469
+    }
+  },
+  "h17_condition": false,
+  "h17_condition_read_at_k": 4,
+  "adopted": [
+    "nycode-h11-h16-h23"
+  ],
+  "winner": "nycode-h11-h16-h23",
+  "product": [
+    "H11 product parity without H9",
+    "H16: no web_fetch in top-level -p",
+    "H23: read without pages/allow_large",
+    "with an ADR, and a functional bench-pr that measures the internal plan-ask-* tasks before any merge"
+  ]
+}

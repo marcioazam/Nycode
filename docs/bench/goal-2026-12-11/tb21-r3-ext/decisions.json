@@ -1,0 +1,95 @@
+{
+  "nycode-h20 vs nycode": {
+    "n_tasks": 81,
+    "dropped_infra": 0,
+    "acc_treatment": 0.824,
+    "acc_control": 0.796,
+    "dacc": 0.028,
+    "dacc_ci90": [
+      -0.0030864197530864196,
+      0.05555555555555555
+    ],
+    "p_dacc_gt0": 0.928,
+    "usd_per_solved_ratio": 1.0932639194241955,
+    "ratio_ci90": [
+      0.9704105155785683,
+      1.2318793705348317
+    ],
+    "p_ratio_lt1": 0.1209,
+    "usd_per_task_ratio": 1.0223204914886097,
+    "usd_per_task_ci90": [
+      0.9755465655651837,
+      1.0856082521150374
+    ],
+    "p_usd_per_task_lt1": 0.2509,
+    "wall_p50": 1.091,
+    "wall_p90": 1.031,
+    "verdict_h6_rule": "INCONCLUSIVO: uma extensao para k=4",
+    "p_dacc_gt_minus2pp": 0.997,
+    "cost_path": false,
+    "verdict_amended": "INCONCLUSIVO: uma extensao para k=4",
+    "h11_extra_condition": "met"
+  },
+  "nycode-h17 vs nycode": {
+    "n_tasks": 81,
+    "dropped_infra": 0,
+    "acc_treatment": 0.818,
+    "acc_control": 0.796,
+    "dacc": 0.022,
+    "dacc_ci90": [
+      -0.006172839506172839,
+      0.046296296296296294
+    ],
+    "p_dacc_gt0": 0.902,
+    "usd_per_solved_ratio": 0.9586354734959415,
+    "ratio_ci90": [
+      0.8886351886218029,
+      1.0308303054018761
+    ],
+    "p_ratio_lt1": 0.833,
+    "usd_per_task_ratio": 0.9704614338439479,
+    "usd_per_task_ci90": [
+      0.9256290119533942,
+      1.010831236163387
+    ],
+    "p_usd_per_task_lt1": 0.8719,
+    "wall_p50": 1.114,
+    "wall_p90": 1.241,
+    "verdict_h6_rule": "INCONCLUSIVO: uma extensao para k=4",
+    "p_dacc_gt_minus2pp": 0.997,
+    "cost_path": false,
+    "verdict_amended": "INCONCLUSIVO: uma extensao para k=4",
+    "h11_extra_condition": "met"
+  },
+  "nycode-h17 vs nycode-h17-placebo": {
+    "n_tasks": 81,
+    "dropped_infra": 0,
+    "acc_treatment": 0.818,
+    "acc_control": 0.812,
+    "dacc": 0.006,
+    "dacc_ci90": [
+      -0.021604938271604937,
+      0.027777777777777776
+    ],
+    "p_dacc_gt0": 0.617,
+    "usd_per_solved_ratio": 0.962542609982255,
+    "ratio_ci90": [
+      0.8507644183996149,
+      1.0814505597979804
+    ],
+    "p_ratio_lt1": 0.6934,
+    "usd_per_task_ratio": 0.990602059120248,
+    "usd_per_task_ci90": [
+      0.9357627927721808,
+      1.044417119991401
+    ],
+    "p_usd_per_task_lt1": 0.6073,
+    "wall_p50": 1.107,
+    "wall_p90": 0.793,
+    "verdict_h6_rule": "INCONCLUSIVO: uma extensao para k=4",
+    "p_dacc_gt_minus2pp": 0.954,
+    "cost_path": false,
+    "verdict_amended": "INCONCLUSIVO: uma extensao para k=4",
+    "h11_extra_condition": "not met"
+  }
+}

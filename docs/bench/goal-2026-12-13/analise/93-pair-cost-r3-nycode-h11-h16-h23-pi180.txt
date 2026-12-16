@@ -1,0 +1,5 @@
+# python3 ~/.local/state/bench/goal11-tools/pair-cost.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h11-h16-h23/runs.jsonl docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl [cost_usd --drop=break-filter-js-from-html,crack-7z-hash,vulnerable-secret]
+# per-task mean of cost_usd over the stored rows, tasks with cost > 0 on both sides; unlike bench.dimensions.rule,
+# no task leaves for an infra-excluded run; the --drop lines are scale only (the goal forbids post hoc exclusion)
+field cost_usd; tasks 81; geometric-mean ratio A/B 1.183x; IC90 [1.012, 1.427]; P(<1) 0.034
+field cost_usd; tasks 78; geometric-mean ratio A/B 0.998x; IC90 [0.951, 1.049]; P(<1) 0.526

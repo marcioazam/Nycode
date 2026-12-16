@@ -1,0 +1,9 @@
+# python3 ~/.local/state/bench/goal11-tools/image-reads.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl
+# each run is read from its top-level session: the most recent (latest mtime) agent/pi/sessions/*.jsonl of the trial_dir, as Harbor pi.py does (transcript.py)
+===== nycode: image reads ok 82, base64 len median 22064, max 1528212
+    55 (('text', None), ('image', 'image/png'))
+    22 (('text', None), ('image', 'image/jpeg'), ('text', None))
+     5 (('text', None), ('image', 'image/png'), ('text', None))
+  texts: [['Read image file [image/png]'], ['Read image file [image/png]'], ['Read image file [image/png]']]
+  tasks: {'install-windows-3.11': 28, 'financial-document-processor': 22, 'gcode-to-text': 15, 'extract-moves-from-video': 6, 'path-tracing': 3, 'make-mips-interpreter': 2, 'code-from-image': 2, 'chess-best-move': 2}
+  with a text block after the image: 27, by task: {'financial-document-processor': 22, 'extract-moves-from-video': 4, 'video-processing': 1}

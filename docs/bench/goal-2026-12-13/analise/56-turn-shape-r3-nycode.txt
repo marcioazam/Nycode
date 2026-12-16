@@ -1,0 +1,8 @@
+# python3 ~/.local/state/bench/goal11-tools/turn-shape.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+# each run is read from its top-level session: the largest agent/pi/sessions/*.jsonl of the trial_dir
+== docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl
+runs 162; per run: continuations 0.06, no_tool 1.01, no_tool_no_text 0.04, responses 8.09, with_output 8.06
+stopReason: {'toolUse': 1144, 'stop': 158, 'error': 8}
+message roles: {'assistant': 1310, 'toolResult': 1237, 'system': 162, 'user': 162}
+entry types: {'message': 2871, 'session': 162, 'model_change': 162, 'thinking_level_change': 162, 'usage': 24, 'context_edit': 8, 'custom': 4, 'custom_message': 4}

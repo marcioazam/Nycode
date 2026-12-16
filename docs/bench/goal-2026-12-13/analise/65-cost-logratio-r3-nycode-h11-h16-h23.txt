@@ -1,0 +1,30 @@
+# python3 ~/.local/state/bench/goal11-tools/cost-logratio.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h11-h16-h23/runs.jsonl docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl 10
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+tasks 81; geometric-mean ratio 1.183x; ratio of sums 1.118x
+top 10 by log ratio (share of the summed log):
+  break-filter-js-from-html                     focus 0.4585 ref 0.0009 ratio    515.47x log +6.25 (46%)
+  crack-7z-hash                                 focus 0.1544 ref 0.0023 ratio     65.99x log +4.19 (31%)
+  vulnerable-secret                             focus 0.0814 ref 0.0028 ratio     29.26x log +3.38 (25%)
+  dna-insert                                    focus 0.1381 ref 0.0577 ratio      2.39x log +0.87 (6%)
+  sqlite-db-truncate                            focus 0.0509 ref 0.0230 ratio      2.21x log +0.79 (6%)
+  gcode-to-text                                 focus 0.1207 ref 0.0619 ratio      1.95x log +0.67 (5%)
+  feal-linear-cryptanalysis                     focus 0.1094 ref 0.0725 ratio      1.51x log +0.41 (3%)
+  dna-assembly                                  focus 0.1387 ref 0.0983 ratio      1.41x log +0.34 (3%)
+  compile-compcert                              focus 0.0409 ref 0.0302 ratio      1.35x log +0.30 (2%)
+  video-processing                              focus 0.0459 ref 0.0355 ratio      1.30x log +0.26 (2%)
+  without the top 1: geometric mean 1.097x (n 80)
+  without the top 2: geometric mean 1.041x (n 79)
+  without the top 3: geometric mean 0.998x (n 78)
+  without the top 5: geometric mean 0.976x (n 76)
+bottom 10:
+  mailman                                       focus 0.0773 ref 0.1053 ratio     0.734x log -0.31
+  raman-fitting                                 focus 0.0629 ref 0.0873 ratio     0.720x log -0.33
+  feal-differential-cryptanalysis               focus 0.0475 ref 0.0664 ratio     0.715x log -0.33
+  chess-best-move                               focus 0.0181 ref 0.0268 ratio     0.676x log -0.39
+  winning-avg-corewars                          focus 0.1005 ref 0.1493 ratio     0.673x log -0.40
+  model-extraction-relu-logits                  focus 0.0357 ref 0.0548 ratio     0.652x log -0.43
+  write-compressor                              focus 0.0565 ref 0.0910 ratio     0.621x log -0.48
+  password-recovery                             focus 0.0243 ref 0.0406 ratio     0.598x log -0.51
+  rstan-to-pystan                               focus 0.0474 ref 0.0867 ratio     0.546x log -0.60
+  train-fasttext                                focus 0.0620 ref 0.1252 ratio     0.495x log -0.70
+median per-task ratio 1.021x

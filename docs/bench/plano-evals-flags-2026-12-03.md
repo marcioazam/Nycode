@@ -68,6 +68,28 @@ Consolidar só depois da onda que cobre a chave, porque unificar muda comportame
 - opencode 13 (`openaiLowVerbosity`): só mede com chave de API OpenAI ou Azure.
 - qualidade Q-04 e Q-09: precisam de uma suíte não saturada; desenho próprio.
 
+## Ideias de intake que esperam a medição (2026-12-14)
+
+Do intake de 10 repositórios de 2026-12-14. Nenhuma tem código nem braço ainda; cada uma só vira trabalho depois da
+medição que a precede.
+
+- Aposta perdida (lost bet): se o modelo pede de novo uma saída que o índice de contexto substituiu, devolvê-la inteira.
+  Hoje, entre as saídas de texto acima de 8 KiB de chamadas feitas direto pelo modelo, só voltam inteiras as do `read`
+  paginado (`offset` ou `limit`) e as das ferramentas que o índice não toca (`context_search`, `question`, `todo`,
+  `memory`); as outras voltam como início, trechos, fim e o handle
+  (`packages/coding-agent/src/core/context-index/replace.ts:60-69`).
+- Recall pós-compact ranqueado pelo próximo prompt, em vez do journal fixo
+  (`packages/coding-agent/src/core/context-index/journal.ts:45`;
+  `packages/coding-agent/src/extensions/compaction-controls/context-index.ts`).
+- Seção de decisões no journal: hoje ele só tem `request`, `edited` e `error`
+  (`packages/coding-agent/src/core/context-index/journal.ts:12`).
+- Os três itens acima esperam o braço `nycode-exp-audit` medir `experimental.contextIndex`. Fonte da ideia:
+  mksglu/context-mode@8567571 (Elastic-2.0): só reimplementação clean-room, sem copiar texto nem código.
+- `allowed_tools` da Responses API: restringe as tools sem mudar o array, o que preserva o cache
+  (developers.openai.com/api/docs/guides/prompt-caching). O core só repassa `toolChoice`
+  (`packages/ai/src/api/openai/openai-responses.ts:395-396`) e as tools ativas mudam em runtime (por exemplo
+  `packages/coding-agent/src/extensions/plan-mode`). Precisa de chave de API OpenAI, fora do bench atual.
+
 ## Execução
 
 Por onda: `python3 bench/run.py` com o braço e `--budget-usd` explícito (RUNBOOK, fila única). Cada resultado vai para

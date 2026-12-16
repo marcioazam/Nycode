@@ -1,0 +1,27 @@
+# python3 ~/.local/state/bench/goal11-tools/resp-by-task.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl 15 --rest=crack-7z-hash,break-filter-js-from-html,vulnerable-secret
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+# each run is read from its top-level session: the largest agent/pi/sessions/*.jsonl of the trial_dir
+tasks 81; sum of per-task mean differences +66.5 (A more: 35, B more: 22, equal: 24); positive part +138.5
+ 1  +20.0 (cum  30.1% of net) crack-7z-hash                            A  22.0 2/2  B   2.0 0/2
+ 2  +17.5 (cum  56.4% of net) break-filter-js-from-html                A  18.5 2/2  B   1.0 0/2
+ 3  +12.0 (cum  74.4% of net) extract-moves-from-video                 A  24.5 0/2  B  12.5 0/2
+ 4  +10.5 (cum  90.2% of net) vulnerable-secret                        A  12.5 2/2  B   2.0 0/2
+ 5   +8.0 (cum 102.3% of net) tune-mjcf                                A  15.5 2/2  B   7.5 2/2
+ 6   +7.5 (cum 113.5% of net) gpt2-codegolf                            A  18.5 2/2  B  11.0 2/2
+ 7   +7.0 (cum 124.1% of net) winning-avg-corewars                     A  20.0 2/2  B  13.0 2/2
+ 8   +7.0 (cum 134.6% of net) gcode-to-text                            A  18.0 2/2  B  11.0 2/2
+ 9   +7.0 (cum 145.1% of net) feal-differential-cryptanalysis          A  11.0 2/2  B   4.0 2/2
+10   +4.5 (cum 151.9% of net) dna-assembly                             A   9.0 1/2  B   4.5 1/2
+11   +4.0 (cum 157.9% of net) torch-tensor-parallelism                 A   6.0 2/2  B   2.0 1/2
+12   +4.0 (cum 163.9% of net) schemelike-metacircular-eval             A  11.0 2/2  B   7.0 2/2
+13   +3.5 (cum 169.2% of net) compile-compcert                         A  13.0 2/2  B   9.5 1/2
+14   +3.5 (cum 174.4% of net) circuit-fibsqrt                          A   7.0 2/2  B   3.5 2/2
+15   +3.0 (cum 178.9% of net) merge-diff-arc-agi-task                  A   9.5 2/2  B   6.5 2/2
+... bottom (B more):
+     -3.5 raman-fitting                            A   7.5 1/2  B  11.0 2/2
+     -4.0 write-compressor                         A   6.0 2/2  B  10.0 2/2
+     -4.5 largest-eigenval                         A   5.0 2/2  B   9.5 2/2
+     -6.0 overfull-hbox                            A   9.5 2/2  B  15.5 2/2
+    -16.0 install-windows-3.11                     A  45.0 0/2  B  61.0 1/2
+    -17.5 path-tracing                             A  14.5 2/2  B  32.0 2/2
+without ['break-filter-js-from-html', 'crack-7z-hash', 'vulnerable-secret']: tasks 78, summed mean responses A 602.0 B 583.5, ratio 1.032

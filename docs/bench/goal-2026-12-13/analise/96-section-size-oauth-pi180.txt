@@ -1,0 +1,6 @@
+# python3 ~/.local/state/bench/goal11-tools/section-size.py ~/.cache/goal11-req/oauth-pi180/req-0.json
+# characters, not tokens; the capture of 2026-12-15 (pedido-oauth-outputs.sh), not versioned
+system 2473 tools 3542 messages 233 total 6248
+<ponytail> 0
+<headless> 0
+<project_context> 0

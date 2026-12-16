@@ -2,8 +2,8 @@
   "arm": "nycode",
   "arm_version": "2.1.0",
   "model": "claude-sonnet-5-5",
-  "git_sha": "0ea0ea895ed0b11dd3652450f9350976580a7c92",
-  "started": "2026-12-12T13:44:34+00:00",
+  "git_sha": "a0eb32b39006945182e98069286041eea4cc4e61",
+  "started": "2026-12-15T22:44:03+00:00",
   "budget_usd": 75.0,
   "overlay_sha": "4e2b061ce284eb72",
   "tier": "baseline",
@@ -12,7 +12,7 @@
   "errors": [],
   "host": {
     "cpus": 24,
-    "mem_mb": 30984
+    "mem_mb": 30983
   },
   "harbor_resources": {
     "s2": {
@@ -20,31 +20,23 @@
       "memory": "limit"
     }
   },
-  "cost_usd": 11.9971,
+  "cost_usd": 12.1251,
   "tasks_updated": {
     "s1/out-diagnose-crossfile": {
-      "pr": 598,
-      "git_sha": "727b678ed03b26e76bf8a99aeedf535f3bb73689"
+      "pr": 619,
+      "git_sha": "88bb3f317c3d9901e184cb449e9493be4ba07490"
     },
     "s1/out-negative-trap": {
-      "pr": 598,
-      "git_sha": "727b678ed03b26e76bf8a99aeedf535f3bb73689"
+      "pr": 619,
+      "git_sha": "88bb3f317c3d9901e184cb449e9493be4ba07490"
     },
     "s1/out-review-adjacent": {
-      "pr": 598,
-      "git_sha": "727b678ed03b26e76bf8a99aeedf535f3bb73689"
+      "pr": 619,
+      "git_sha": "88bb3f317c3d9901e184cb449e9493be4ba07490"
     },
     "s1/out-review-uncommitted": {
-      "pr": 598,
-      "git_sha": "727b678ed03b26e76bf8a99aeedf535f3bb73689"
-    },
-    "s5/multi-schedkit": {
-      "pr": 595,
-      "git_sha": "da42d8016f810f75646df9b9edf2ce1ab2957061"
-    },
-    "s5/multi-timekit": {
-      "pr": 595,
-      "git_sha": "da42d8016f810f75646df9b9edf2ce1ab2957061"
+      "pr": 619,
+      "git_sha": "88bb3f317c3d9901e184cb449e9493be4ba07490"
     }
   }
 }
