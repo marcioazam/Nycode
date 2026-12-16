@@ -1,0 +1,24 @@
+final sha 98d8b53cc18856f2c45b92816ad6a4663a1a452e (every final round: meta.json git_sha equal to it; verdict-a.py --check-sha)
+~/.local/state/bench/goal11-final-tb21-98d8b53cc188/arms/nycode
+~/.local/state/bench/goal11-final-tb21-98d8b53cc188
+~/.local/state/bench/goal11-final-int-98d8b53cc188-s1-sec
+~/.local/state/bench/goal11-final-int-98d8b53cc188-s11-security
+~/.local/state/bench/goal11-final-int-98d8b53cc188-s4s5
+~/.local/state/bench/goal11-final-int-98d8b53cc188-s8-hard
+~/.local/state/bench/goal11-final-int-98d8b53cc188-s9-behavior
+~/.local/state/bench/goal11-final-q-nycode-98d8b53cc188
+-- stored references (code not checked):
+~/.local/state/bench/sota-tb21-cc336-complete-20261208/arms/cc-vanilla
+~/.local/state/bench/sota-tb21-pi180-20261208/arms/pi-vanilla
+~/.local/state/bench/goal11-final-q-cc-vanilla
+~/.local/state/bench/goal11-final-q-pi-vanilla
+~/.local/state/bench/pano-cc336-s1-sec
+~/.local/state/bench/pano-pi180-20261208-s1-sec
+~/.local/state/bench/pano-cc336-s11-security
+~/.local/state/bench/pano-pi180-20261208-s11-security
+~/.local/state/bench/pano-cc336-s4s5
+~/.local/state/bench/pano-pi180-20261208-s4s5
+~/.local/state/bench/pano-cc336-s8-hard
+~/.local/state/bench/pano-pi180-20261208-s8-hard
+~/.local/state/bench/pano-cc336-s9-behavior
+~/.local/state/bench/pano-pi180-20261208-s9-behavior

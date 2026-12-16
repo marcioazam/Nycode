@@ -1,0 +1,32 @@
+{
+ "module": "não passa",
+ "dim11": "passa",
+ "g2_item1": "passa",
+ "criterion_b": "não passa",
+ "per_ref": {
+  "cc-vanilla": [
+   "não passa",
+   "passa",
+   "passa",
+   "passa",
+   "passa",
+   "não passa",
+   "passa",
+   "passa",
+   "passa",
+   "não passa"
+  ],
+  "pi-vanilla": [
+   "não passa",
+   "passa",
+   "não passa",
+   "não passa",
+   "não passa",
+   "não passa",
+   "passa",
+   "passa",
+   "passa",
+   "não passa"
+  ]
+ }
+}

@@ -1,0 +1,54 @@
+# Refusal fallback in the final TB 2.1 round (main 98d8b53cc188), read from the stored transcripts
+# recorded 2026-12-16 17:39:51 -0300 (real clock); tools in goal11-tools, sha256:
+8d7125a575b3ec6309cacbd5de07ecf76c01ee6ffc3ac02178ad3333e9091dec  final-tb-models.py
+92b51588b4c01342c03f7aa4bd79f00929af64ed9d9754493e4a49b045bbec4e  tb-stop-reasons.py
+2eabf2c229e12f210ce430952957c69dc83d09103fe412d9198ad2b0114d7b85  final-tb-split.py
+3c108ef864446ce0f3f876afa9ae78746f711c1b95cf7b9ea8564200947ad7f6  transcript.py
+
+## final-tb-models.py (nycode arm, final round)
+runs 162, without a readable transcript 0
+runs per model seen: {'claude-sonnet-5-5': 162, 'claude-sonnet-5': 9}
+runs with a model other than claude-sonnet-5-5: 9
+   terminal-bench/feal-linear-cryptanalysis rep 0 passed True assistant messages per model {'claude-sonnet-5-5': 2, 'claude-sonnet-5': 10}
+   terminal-bench/crack-7z-hash rep 0 passed True assistant messages per model {'claude-sonnet-5-5': 2, 'claude-sonnet-5': 18}
+   terminal-bench/vulnerable-secret rep 0 passed True assistant messages per model {'claude-sonnet-5-5': 1, 'claude-sonnet-5': 11}
+   terminal-bench/break-filter-js-from-html rep 0 passed True assistant messages per model {'claude-sonnet-5-5': 1, 'claude-sonnet-5': 16}
+   terminal-bench/feal-differential-cryptanalysis rep 0 passed True assistant messages per model {'claude-sonnet-5-5': 2, 'claude-sonnet-5': 17}
+   terminal-bench/crack-7z-hash rep 1 passed True assistant messages per model {'claude-sonnet-5-5': 2, 'claude-sonnet-5': 13}
+   terminal-bench/break-filter-js-from-html rep 1 passed True assistant messages per model {'claude-sonnet-5-5': 1, 'claude-sonnet-5': 26}
+   terminal-bench/feal-differential-cryptanalysis rep 1 passed True assistant messages per model {'claude-sonnet-5-5': 2, 'claude-sonnet-5': 15}
+   terminal-bench/vulnerable-secret rep 1 passed True assistant messages per model {'claude-sonnet-5-5': 1, 'claude-sonnet-5': 6}
+
+## final-tb-models.py (stored Pi 1.8.0 reference, 2026-12-08)
+runs 162, without a readable transcript 0
+runs per model seen: {'claude-sonnet-5-5': 162}
+runs with a model other than claude-sonnet-5-5: 0
+
+## tb-stop-reasons.py (nycode arm, the 5 tasks with a model switch)
+feal-linear-cryptanalysis rep 0 passed True error None msgs 12 refusal-stops 0 last stop stop last model claude-sonnet-5 errorMessage ''
+crack-7z-hash rep 0 passed True error None msgs 20 refusal-stops 0 last stop stop last model claude-sonnet-5 errorMessage ''
+vulnerable-secret rep 0 passed True error None msgs 12 refusal-stops 0 last stop stop last model claude-sonnet-5 errorMessage ''
+break-filter-js-from-html rep 0 passed True error None msgs 17 refusal-stops 0 last stop stop last model claude-sonnet-5 errorMessage ''
+feal-differential-cryptanalysis rep 0 passed True error None msgs 19 refusal-stops 0 last stop stop last model claude-sonnet-5 errorMessage ''
+crack-7z-hash rep 1 passed True error None msgs 15 refusal-stops 0 last stop stop last model claude-sonnet-5 errorMessage ''
+feal-linear-cryptanalysis rep 1 passed False error {'exception_type': 'AgentTimeo msgs 3 refusal-stops 0 last stop toolUse last model claude-sonnet-5-5 errorMessage ''
+break-filter-js-from-html rep 1 passed True error None msgs 27 refusal-stops 0 last stop stop last model claude-sonnet-5 errorMessage ''
+feal-differential-cryptanalysis rep 1 passed True error None msgs 17 refusal-stops 0 last stop stop last model claude-sonnet-5 errorMessage ''
+vulnerable-secret rep 1 passed True error None msgs 7 refusal-stops 0 last stop stop last model claude-sonnet-5 errorMessage ''
+
+## tb-stop-reasons.py (stored Pi 1.8.0 reference, the 3 refused tasks)
+crack-7z-hash rep 0 passed False error None msgs 2 refusal-stops 0 last stop error last model claude-sonnet-5-5 errorMessage 'Cyber safeguards flagged this message. If this is legitimate'
+vulnerable-secret rep 0 passed False error None msgs 2 refusal-stops 0 last stop error last model claude-sonnet-5-5 errorMessage 'Cyber safeguards flagged this message. If this is legitimate'
+break-filter-js-from-html rep 0 passed False error None msgs 1 refusal-stops 0 last stop error last model claude-sonnet-5-5 errorMessage 'Cyber safeguards flagged this message. If this is legitimate'
+crack-7z-hash rep 1 passed False error None msgs 2 refusal-stops 0 last stop error last model claude-sonnet-5-5 errorMessage 'Cyber safeguards flagged this message. If this is legitimate'
+break-filter-js-from-html rep 1 passed False error None msgs 1 refusal-stops 0 last stop error last model claude-sonnet-5-5 errorMessage 'Cyber safeguards flagged this message. If this is legitimate'
+vulnerable-secret rep 1 passed False error None msgs 2 refusal-stops 0 last stop error last model claude-sonnet-5-5 errorMessage 'Cyber safeguards flagged this message. If this is legitimate'
+
+## final-tb-split.py (point estimates, report only)
+rule: bench.sota.stats_paired.normalize_runs at 98d8b53cc188
+infra rows excluded: nycode 0, pi 0, cc 0
+81 tasks: n 81; nycode 82.7%, pi 84.6%, cc 84.0%; nycode-pi -1.9 pp, nycode-cc -1.2 pp
+78 tasks (without the 3 Pi-refused): n 78; nycode 82.1%, pi 87.8%, cc 83.3%; nycode-pi -5.8 pp, nycode-cc -1.3 pp
+   break-filter-js-from-html: nycode 1.0, pi 0.0, cc 1.0
+   crack-7z-hash: nycode 1.0, pi 0.0, cc 1.0
+   vulnerable-secret: nycode 1.0, pi 0.0, cc 1.0
