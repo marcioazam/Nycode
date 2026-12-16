@@ -862,6 +862,23 @@
       "merged_at": "2026-12-15T17:56:31-03:00",
       "ci": "14 of 14 checks passed on e6d64b4bb, bench-pr N/A included",
       "merged_by": "git-delivery bg-046b3477 (squash: ci, merge --require-remote-ci, cleanup removed the worktree and the local branch); local main synced"
+    },
+    {
+      "number": 628,
+      "branch": "docs/goal11-r3-ext-k4",
+      "head": "f31eb6fe8",
+      "class": "non-functional (docs)",
+      "opened": "2026-12-15T16:34:31-03:00",
+      "why_separate": "the blind fourth bench-account switch amendment and its pinned tool (commits 9c5f07e6b and 044ed4218) had to precede any extension outcome; the round 3 k=4 extension result (602b341a2) followed in the same PR after the end, apart from the cost analyses (#627) as planned",
+      "gate": "docs checks green (check-refs, residuo, criterio2, bench.cli publish --check, json, markdownlint, affects=non-functional) on f31eb6fe8 by git-delivery ship --no-merge (bg-1f5586a0; the two earlier commits by bg-c1d256d2 and bg-b73c272a); the remote CI ran the full set",
+      "bench_pr": "success N/A (não funcional, sem rodada) posted on f31eb6fe8 by goal11-tools/bench-pr-na.sh",
+      "review": "bench-reviewer bg-a6e12fd4 (two passes on the k=4 result, with the fourth switch amendment's rules): pass 1 APPROVE (0 blocking, 3 minor, 1 nit), all fixed; pass 2 APPROVE confirming the fixes, no findings",
+      "doces": "N/A (no test change)",
+      "state": "merged",
+      "merge_commit": "2988eb456",
+      "merged_at": "2026-12-15T20:42:14-03:00",
+      "ci": "14 of 14 checks passed on f31eb6fe8, bench-pr N/A included",
+      "merged_by": "git-delivery bg-b8798cbb (squash: ci, merge --require-remote-ci, cleanup removed the worktree and the local branch); local main synced"
     }
   ],
   "decisions": [
@@ -883,7 +900,8 @@
     "2026-12-15 02:02: zero-cost analyses of round 3 at k=2 before the extension starts (stored runs; a local fake server for the OAuth request): in the 78 tasks without the refusal the Nycode answers 1.032x (control) and 1.023x (lean) as often as the Pi, with about as many tool errors per run (1.07, 0.99, 0.97); under OAuth Pi 1.8.0 and the round 3 build send the same measured request parameters and headers (effort 'low' on top plus the 'medium' marker in both, so the 'medium on top' sentence for the Pi in goal-2026-12-11.md gets a dated correction: it read the mapThinkingLevelToEffort branch, which claude-sonnet-5-5 (supportsMidConvoEffort) does not use); no new hypothesis",
     "2026-12-15 03:00: zero-cost analyses during the extension (stored k=2 rows and the Pi's only). Paired per-task cost (pair-cost.py, NN 91-93): lean 0.920x the control [0.855, 0.985]; lean vs Pi 1.183x [1.012, 1.427] on the 81 tasks and 0.998x on the other 78 (scale only); round 1 ponytail on/off 0.891x [0.819, 0.977]. A lean arm with the full ponytail would reach about 0.90x the Pi on the 78 (0.998 x 0.902, approximate IC90 0.817-1.000, assuming the round 1 ponytail effect holds on the round 3 build; the interval includes the 0.846x the G10 rule needs on dimension 3, so cost does not decide) with an estimated prefix of about 3,100-3,300 tokens (above the Pi's 2,613), which decides: no new arm. The compact ponytail (H15, 685 characters with its wrapper) would put the prefix at about 2,600-2,650 tokens, at the Pi's limit; never measured. 1 h cache TTL (cache-gaps.py, NN 97-98): no request starts more than 60 min after the previous one, and the counterfactual adds about 17% cost in every arm (control +17.5%, lean +17.8%, h20 +16.9%, h17 +16.9%, Pi +17.0%; 162 runs per arm): rejected without a round for TB 2.1 (even with no write premium, reading instead of rewriting the lost prefix saves at most about 1% of the cost, US$ 0.14 of US$ 14.56 in the control; interactive sessions not measured); the 28 no-gap prefix losses of the Nycode arms are all at the claude-sonnet-5-5 -> claude-sonnet-5 switch after a refusal. Correction in goal-2026-12-13.md: the 4,582 characters are the control's whole third system block (project_context 1,032, ponytail 2,882, headless 664), not its project_context",
     "2026-12-15 17:40: models.dev dropped anthropic/claude-sonnet-4.5 from cloudflare-ai-gateway, so build-check went red on every PR with no repository change (TS2345 at major-providers.test.ts:403; #628 run 49629768928, job 152847553094); delegated decision (owner 2026-12-11): port upstream 6744d7d57f textually faithful in its own PR (#629: the gateway's Anthropic BYOK case takes the cheapest anthropic-messages model with reasoning from the catalog), as #606/#608 and the docs/MEMORY.md '2026-12-12 ci' entry did; the gateway pair in cross-provider-handoff.test.ts stays as upstream (string table, a live run skips it)",
-    "2026-12-15 19:42: round 3 k=4 extension decided by hand before opening outcome.json (r3-outcome.py agrees): H20 (+2.8 pp, P(>0) 0.928; US$/solved 1.093x, P(<1) 0.1209) and H17 (+2.2 pp, P(>0) 0.902; 0.959x, P(<1) 0.833; placebo condition P(dacc > 0) 0.617, not met) stay inconclusive at k=4 and are rejected (round 2 fifth amendment); winner the lean arm nycode-h11-h16-h23 (adopted at k=2 by the cut path, a screening adoption, 0.809); round 4 does not run; the product PR comes from worktree nycode-lean-parity (ADR-0055) after the bench-pr base re-record; the verifier timeout counted as a failure (against H6 'Exclusões') is recorded as a deviation, and its recount leaves the decision unchanged"
+    "2026-12-15 19:42: round 3 k=4 extension decided by hand before opening outcome.json (r3-outcome.py agrees): H20 (+2.8 pp, P(>0) 0.928; US$/solved 1.093x, P(<1) 0.1209) and H17 (+2.2 pp, P(>0) 0.902; 0.959x, P(<1) 0.833; placebo condition P(dacc > 0) 0.617, not met) stay inconclusive at k=4 and are rejected (round 2 fifth amendment); winner the lean arm nycode-h11-h16-h23 (adopted at k=2 by the cut path, a screening adoption, 0.809); round 4 does not run; the product PR comes from worktree nycode-lean-parity (ADR-0055) after the bench-pr base re-record; the verifier timeout counted as a failure (against H6 'Exclusões') is recorded as a deviation, and its recount leaves the decision unchanged",
+    "2026-12-15 20:49: final-round verifier-timeout amendment (goal-2026-12-11.md, before any final-round data; asked by the k=4 extension review): the pinned code reading decides on both sides (a verifier timeout that spent is the arm's failure, not redone; without spend it stays infrastructure); the letter of round 1 'Exclusões' is report only. The 4 stored rows are all torch-tensor-parallelism with spend, one of them in the Pi reference, so the letter would drop that task from every Pi pairing."
   ],
   "capacity": {
     "at": "2026-12-14T00:30-03:00",
