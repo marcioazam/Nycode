@@ -11,7 +11,7 @@ import type { Model } from "../../../src/types/model-types.ts";
 import type { TranscriptContext } from "../../../src/types/tools-and-context.ts";
 import { AssistantMessageEventStream } from "../../../src/utils/stream/event-stream.ts";
 import { normalizeContext } from "../../../src/utils/transcript.ts";
-import { allocatedBytes, collectGarbage } from "../../gc-measurement/gc-measurement.ts";
+import { allocatedBytes, collectGarbageUntil } from "../../gc-measurement/gc-measurement.ts";
 
 // #9265: every provider re-parsed the accumulated tool-call arguments on each delta and kept the raw text on the
 // content block, where it reached partial messages and transcripts.
@@ -385,8 +385,9 @@ describe.each(PATHS)("$name tool-call argument streaming", (path) => {
 				if (call?.type === "toolCall") references.push(new WeakRef(call.arguments));
 			});
 		})();
-		await collectGarbage();
-		expect(references.filter((reference) => reference.deref() !== undefined)).toHaveLength(0);
+		const alive = () => references.filter((reference) => reference.deref() !== undefined);
+		await collectGarbageUntil(() => alive().length === 0);
+		expect(alive()).toHaveLength(0);
 	});
 });
 
