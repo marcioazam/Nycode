@@ -1,0 +1,20 @@
+# python3 ~/.local/state/bench/goal11-tools/argorder.py docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl
+# each run is read from its top-level session: the most recent (latest mtime) agent/pi/sessions/*.jsonl of the trial_dir, as Harbor pi.py does (transcript.py)
+===== pi-vanilla: 162 trials read of 162 rows
+  bash   calls= 1000 errors= 129 rate=0.129
+  read   calls=  107 errors=  28 rate=0.262
+  edit   calls=    1 errors=   0 rate=0.000
+  write  calls=    3 errors=   0 rate=0.000
+  read calls with offset or limit set: 107
+  order read: {('path', 'offset', 'limit'): 107}
+  order write: {('path', 'content'): 3}
+  order edit: {('path', 'edits'): 1}
+  order edit.item: {('oldText', 'newText'): 1}
+  err read:   4 "ENOENT: no such file or directory, access '/tmp/s.png'"
+  err read:   2 "ENOENT: no such file or directory, access '/app/top.png'"
+  err read:   2 "ENOENT: no such file or directory, access '/tmp/a.png'"
+  err read:   2 "ENOENT: no such file or directory, access '/tmp/s8.png'"
+  err read:   1 "ENOENT: no such file or directory, access '/tmp/final.png'"
+  err read:   1 "ENOENT: no such file or directory, access '/tmp/f2.png'"
+  err read:   1 "ENOENT: no such file or directory, access '/tmp/f3.png'"
+  err read:   1 "ENOENT: no such file or directory, access '/tmp/g2.png'"

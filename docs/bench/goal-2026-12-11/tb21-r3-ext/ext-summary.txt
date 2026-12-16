@@ -1,0 +1,34 @@
+== nycode: extension rows 162, stored passed 130, spend US$ 13.9643, errors {'AgentTimeoutError': 6, 'VerifierTimeoutError': 1}, start load mean 25.3 (n 162) (reps 0-1: 11.4 (n 162)); k=4 rows 324
+   vs pi-vanilla, bench reading:     n 81 (infra dropped 0); acc -4.9 pp [-9.9; +0.3] P(>) 0.057; US$/solved 1.180 [1.08; 1.32] P(<1) 0.000
+   vs pi-vanilla, symmetric refusal: n 81 (infra dropped 0); acc -4.9 pp [-9.9; +0.3] P(>) 0.057; US$/solved 1.180 [1.08; 1.32] P(<1) 0.000
+   vs cc-vanilla, bench reading:     n 81 (infra dropped 0); acc -4.3 pp [-9.6; +0.3] P(>) 0.066; US$/solved 0.610 [0.54; 0.69] P(<1) 1.000
+   vs cc-vanilla, symmetric refusal: n 81 (infra dropped 0); acc -4.3 pp [-9.6; +0.3] P(>) 0.066; US$/solved 0.610 [0.54; 0.69] P(<1) 1.000
+== nycode-h20: extension rows 162, stored passed 132, spend US$ 17.4929, errors {'AgentTimeoutError': 6}, start load mean 24.9 (n 162) (reps 0-1: 11.5 (n 162)); k=4 rows 324
+   vs pi-vanilla, bench reading:     n 81 (infra dropped 0); acc -2.2 pp [-7.4; +3.1] P(>) 0.227; US$/solved 1.290 [1.11; 1.54] P(<1) 0.001
+   vs pi-vanilla, symmetric refusal: n 81 (infra dropped 0); acc -2.2 pp [-7.4; +3.1] P(>) 0.227; US$/solved 1.290 [1.11; 1.54] P(<1) 0.001
+   vs cc-vanilla, bench reading:     n 81 (infra dropped 0); acc -1.5 pp [-6.5; +2.8] P(>) 0.263; US$/solved 0.667 [0.58; 0.76] P(<1) 1.000
+   vs cc-vanilla, symmetric refusal: n 81 (infra dropped 0); acc -1.5 pp [-6.5; +2.8] P(>) 0.263; US$/solved 0.667 [0.58; 0.76] P(<1) 1.000
+== nycode-h17: extension rows 162, stored passed 131, spend US$ 13.4984, errors {'AgentTimeoutError': 8}, start load mean 24.8 (n 162) (reps 0-1: 11.4 (n 162)); k=4 rows 324
+   vs pi-vanilla, bench reading:     n 81 (infra dropped 0); acc -2.8 pp [-8.3; +2.8] P(>) 0.194; US$/solved 1.131 [1.02; 1.26] P(<1) 0.021
+   vs pi-vanilla, symmetric refusal: n 81 (infra dropped 0); acc -2.8 pp [-8.3; +2.8] P(>) 0.194; US$/solved 1.131 [1.02; 1.26] P(<1) 0.021
+   vs cc-vanilla, bench reading:     n 81 (infra dropped 0); acc -2.2 pp [-7.4; +2.5] P(>) 0.219; US$/solved 0.585 [0.50; 0.68] P(<1) 1.000
+   vs cc-vanilla, symmetric refusal: n 81 (infra dropped 0); acc -2.2 pp [-7.4; +2.5] P(>) 0.219; US$/solved 0.585 [0.50; 0.68] P(<1) 1.000
+== nycode-h17-placebo: extension rows 162, stored passed 134, spend US$ 14.9129, errors {'AgentTimeoutError': 6}, start load mean 25.1 (n 162) (reps 0-1: 11.3 (n 162)); k=4 rows 324
+   vs pi-vanilla, bench reading:     n 81 (infra dropped 0); acc -3.4 pp [-8.3; +2.2] P(>) 0.131; US$/solved 1.175 [1.04; 1.36] P(<1) 0.009
+   vs pi-vanilla, symmetric refusal: n 81 (infra dropped 0); acc -3.4 pp [-8.3; +2.2] P(>) 0.131; US$/solved 1.175 [1.04; 1.36] P(<1) 0.009
+   vs cc-vanilla, bench reading:     n 81 (infra dropped 0); acc -2.8 pp [-7.4; +2.2] P(>) 0.156; US$/solved 0.608 [0.52; 0.71] P(<1) 1.000
+   vs cc-vanilla, symmetric refusal: n 81 (infra dropped 0); acc -2.8 pp [-7.4; +2.2] P(>) 0.156; US$/solved 0.608 [0.52; 0.71] P(<1) 1.000
+== extension rows moved to resume-removed.jsonl (preregistered infra rule): 47 (18 paid, US$ 2.6591); by arm {'nycode': 13, 'nycode-h17': 10, 'nycode-h17-placebo': 12, 'nycode-h20': 12}; moved at ['20261215T104059Z', '20261215T154059Z', '20261215T192220Z']
+== passes by half (bench rule: an errored run, agent timeouts included, is a failure)
+   nycode reps 0-1: passes 129/162, agent timeouts 9, infra 0
+   nycode reps 2-3: passes 129/162, agent timeouts 6, infra 0
+   nycode reps 0-3: agent timeouts 15 in 324 rows
+   nycode-h20 reps 0-1: passes 136/162, agent timeouts 5, infra 0
+   nycode-h20 reps 2-3: passes 131/162, agent timeouts 6, infra 0
+   nycode-h20 reps 0-3: agent timeouts 11 in 324 rows
+   nycode-h17 reps 0-1: passes 135/162, agent timeouts 6, infra 0
+   nycode-h17 reps 2-3: passes 130/162, agent timeouts 8, infra 0
+   nycode-h17 reps 0-3: agent timeouts 14 in 324 rows
+   nycode-h17-placebo reps 0-1: passes 129/162, agent timeouts 9, infra 0
+   nycode-h17-placebo reps 2-3: passes 134/162, agent timeouts 6, infra 0
+   nycode-h17-placebo reps 0-3: agent timeouts 15 in 324 rows

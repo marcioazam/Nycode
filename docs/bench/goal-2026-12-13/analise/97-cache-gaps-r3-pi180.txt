@@ -1,0 +1,17 @@
+# python3 ~/.local/state/bench/goal11-tools/cache-gaps.py ctl=docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl lean=docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h11-h16-h23/runs.jsonl h20=docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h20/runs.jsonl h17=docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h17/runs.jsonl pi=docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl
+# sha256 56704d926c57d57f; top-level session only; rates from each message's cost fields; with MISSES=1 all 28 no-gap misses of the 4 Nycode arms are at the claude-sonnet-5-5 -> claude-sonnet-5 fallback switch
+ctl: trials 162 requests 1310 session cost $14.56 (rows $14.57); requests after a >5 min gap 24 (>60 min 0), prefix lost 58,940 tok; other misses 8 (15,726 tok); cache writes 1,848,477 tok; 1h-TTL delta $+2.54 (+17.5%)
+   most saved: train-fasttext -0.028, compile-compcert -0.024, pypi-server +0.004, mteb-retrieve +0.004, git-leak-recovery +0.004, headless-terminal +0.005
+   most added: path-tracing-reverse +0.119, install-windows-3.11 +0.123, financial-document-processor +0.179, make-doom-for-mips +0.210
+lean: trials 162 requests 1328 session cost $14.36 (rows $14.36); requests after a >5 min gap 16 (>60 min 0), prefix lost 49,744 tok; other misses 5 (11,740 tok); cache writes 1,835,227 tok; 1h-TTL delta $+2.56 (+17.8%)
+   most saved: train-fasttext -0.013, compile-compcert -0.000, polyglot-c-py +0.003, mteb-retrieve +0.004, git-leak-recovery +0.004, pypi-server +0.004
+   most added: path-tracing-reverse +0.127, financial-document-processor +0.161, install-windows-3.11 +0.171, make-doom-for-mips +0.277
+h20: trials 162 requests 1374 session cost $14.78 (rows $14.79); requests after a >5 min gap 21 (>60 min 0), prefix lost 56,927 tok; other misses 7 (23,110 tok); cache writes 1,816,451 tok; 1h-TTL delta $+2.50 (+16.9%)
+   most saved: compile-compcert -0.025, train-fasttext -0.003, prove-plus-comm +0.002, polyglot-c-py +0.003, mteb-retrieve +0.004, pypi-server +0.004
+   most added: path-tracing +0.173, extract-moves-from-video +0.173, financial-document-processor +0.186, make-doom-for-mips +0.193
+h17: trials 162 requests 1339 session cost $14.59 (rows $14.59); requests after a >5 min gap 18 (>60 min 0), prefix lost 62,759 tok; other misses 8 (31,376 tok); cache writes 1,802,798 tok; 1h-TTL delta $+2.46 (+16.9%)
+   most saved: train-fasttext -0.054, compile-compcert -0.009, pypi-server +0.004, git-leak-recovery +0.004, mteb-retrieve +0.004, openssl-selfsigned-cert +0.005
+   most added: path-tracing-reverse +0.132, financial-document-processor +0.163, install-windows-3.11 +0.168, make-doom-for-mips +0.172
+pi: trials 162 requests 1177 session cost $12.84 (rows $12.84); requests after a >5 min gap 21 (>60 min 0), prefix lost 79,651 tok; other misses 0 (0 tok); cache writes 1,656,264 tok; 1h-TTL delta $+2.18 (+17.0%)
+   most saved: train-fasttext -0.015, rstan-to-pystan -0.014, extract-moves-from-video -0.012, break-filter-js-from-html +0.001, crack-7z-hash +0.001, vulnerable-secret +0.001
+   most added: install-windows-3.11 +0.139, path-tracing-reverse +0.150, financial-document-processor +0.171, make-doom-for-mips +0.229

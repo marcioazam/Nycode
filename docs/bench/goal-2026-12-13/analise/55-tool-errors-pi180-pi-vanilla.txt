@@ -1,0 +1,22 @@
+# python3 ~/.local/state/bench/goal11-tools/tool-errors.py docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl
+# the tools do not expand "~" in the rows' trial_dir: run from a directory whose "~" entry links to $HOME
+# each run is read from its top-level session: the largest agent/pi/sessions/*.jsonl of the trial_dir
+== docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl
+runs 162  responses 1177 (7.27/run)  tool calls 1111
+calls by tool: {'bash': 1000, 'read': 107, 'write': 3, 'edit': 1}
+error results 157 (0.97/run)  by tool: {'bash': 129, 'read': 28}
+read-before-edit refusals 0 in 0 runs (0.000/run); those runs passed 0/0
+    28  read: ENOENT: no such file or directory, access '<p>'
+    22  bash: Traceback (most recent call last):
+    18  bash: <p>: line N: pythonN: command not found
+     9  bash: total N
+     4  bash: N
+     3  bash: Final state difference: N.N
+     3  bash: × Failed to build installable wheels for some pyproject.toml based projects
+     3  bash: sequences.fasta
+     3  bash: (no output)
+     3  bash: <p>
+     2  bash: N:MN SN
+     2  bash: library(readr)
+     2  bash: [notice] A new release of pip is available: N.N -> N.N
+     2  bash: demo_metadata.csv

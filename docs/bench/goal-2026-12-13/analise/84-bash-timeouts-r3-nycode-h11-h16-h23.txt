@@ -1,0 +1,10 @@
+# python3 ~/.local/state/bench/goal11-tools/bash-timeouts.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h11-h16-h23/runs.jsonl
+# each run is read from its top-level session: the most recent (latest mtime) agent/pi/sessions/*.jsonl of the trial_dir, as Harbor pi.py does (transcript.py)
+===== nycode-h11-h16-h23: bash calls 1136, {'explicit': 1135, 'none': 1}; timeout-like results 7
+   ('mailman', 0, True, 120, 't with: while kill -0 PID 2>/dev/null; do sleep 5; done (returns as soon as it ends; no fixed sleep), then read the log.')
+   ('extract-moves-from-video', 0, False, 900, 't with: while kill -0 PID 2>/dev/null; do sleep 5; done (returns as soon as it ends; no fixed sleep), then read the log.')
+   ('regex-chess', 0, True, 1800, 't with: while kill -0 PID 2>/dev/null; do sleep 5; done (returns as soon as it ends; no fixed sleep), then read the log.')
+   ('schemelike-metacircular-eval', 1, True, 1500, 't with: while kill -0 PID 2>/dev/null; do sleep 5; done (returns as soon as it ends; no fixed sleep), then read the log.')
+   ('extract-moves-from-video', 1, False, 900, 't with: while kill -0 PID 2>/dev/null; do sleep 5; done (returns as soon as it ends; no fixed sleep), then read the log.')
+   ('pytorch-model-cli', 1, True, 60, 't with: while kill -0 PID 2>/dev/null; do sleep 5; done (returns as soon as it ends; no fixed sleep), then read the log.')
+   ('mailman', 1, True, 90, 't with: while kill -0 PID 2>/dev/null; do sleep 5; done (returns as soon as it ends; no fixed sleep), then read the log.')

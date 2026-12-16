@@ -1,0 +1,16 @@
+# python3 ~/.local/state/bench/goal11-tools/task-images.py chess-best-move docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl docs/bench/goal-2026-12-11/tb21-r3/arms/nycode/runs.jsonl docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h11-h16-h23/runs.jsonl docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h20/runs.jsonl docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h17/runs.jsonl docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h17-placebo/runs.jsonl docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h22/runs.jsonl
+# each run is read from its top-level session: the most recent (latest mtime) agent/pi/sessions/*.jsonl of the trial_dir, as Harbor pi.py does (transcript.py)
+pi-vanilla             rep0 passed=True /app/chess_board.png image/png b64=49364 png 640x640 sha256=515ad76a13f8ee75
+pi-vanilla             rep1 passed=True /app/chess_board.png image/png b64=49364 png 640x640 sha256=515ad76a13f8ee75
+nycode                 rep0 passed=True /app/chess_board.png image/png b64=49364 png 640x640 sha256=515ad76a13f8ee75
+nycode                 rep1 passed=False /app/chess_board.png image/png b64=49364 png 640x640 sha256=515ad76a13f8ee75
+nycode-h11-h16-h23     rep0 passed=False /app/chess_board.png image/png b64=49364 png 640x640 sha256=515ad76a13f8ee75
+nycode-h11-h16-h23     rep1 passed=False /app/chess_board.png image/png b64=49364 png 640x640 sha256=515ad76a13f8ee75
+nycode-h20             rep0 passed=False /app/chess_board.png image/png b64=49364 png 640x640 sha256=515ad76a13f8ee75
+nycode-h20             rep1 passed=False /app/chess_board.png image/png b64=49364 png 640x640 sha256=515ad76a13f8ee75
+nycode-h17             rep0 passed=False /app/chess_board.png image/png b64=49364 png 640x640 sha256=515ad76a13f8ee75
+nycode-h17             rep1 passed=False /app/chess_board.png image/png b64=49364 png 640x640 sha256=515ad76a13f8ee75
+nycode-h17-placebo     rep0 passed=False /app/chess_board.png image/png b64=49364 png 640x640 sha256=515ad76a13f8ee75
+nycode-h17-placebo     rep1 passed=False /app/chess_board.png image/png b64=49364 png 640x640 sha256=515ad76a13f8ee75
+nycode-h22             rep0 passed=False /app/chess_board.png image/png b64=49364 png 640x640 sha256=515ad76a13f8ee75
+nycode-h22             rep1 passed=True /app/chess_board.png image/png b64=49364 png 640x640 sha256=515ad76a13f8ee75

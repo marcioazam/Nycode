@@ -1,0 +1,25 @@
+# python3 ~/.local/state/bench/goal11-tools/task-diff.py docs/bench/goal-2026-12-11/tb21-r3/arms/nycode-h11-h16-h23/runs.jsonl docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl
+# pass counts per task from the rows only: a run counts as passed when its verifier passed, also with an agent error (one AgentTimeoutError run per arm, both in schemelike-metacircular-eval), which the k=2 table counts as a failure
+common 81: A 0.815 B 0.852; tasks A better 8, B better 14, sign test p=0.286
+  -1.00 break-filter-js-from-html                A 2/2  B 0/2
+  -1.00 crack-7z-hash                            A 2/2  B 0/2
+  -1.00 vulnerable-secret                        A 2/2  B 0/2
+  -0.50 compile-compcert                         A 2/2  B 1/2
+  -0.50 configure-git-webserver                  A 2/2  B 1/2
+  -0.50 install-windows-3.11                     A 2/2  B 1/2
+  -0.50 query-optimize                           A 2/2  B 1/2
+  -0.50 torch-tensor-parallelism                 A 2/2  B 1/2
+  +0.50 build-pmars                              A 1/2  B 2/2
+  +0.50 dna-insert                               A 0/2  B 1/2
+  +0.50 largest-eigenval                         A 1/2  B 2/2
+  +0.50 model-extraction-relu-logits             A 1/2  B 2/2
+  +0.50 mteb-leaderboard                         A 0/2  B 1/2
+  +0.50 polyglot-c-py                            A 1/2  B 2/2
+  +0.50 reshard-c4-data                          A 1/2  B 2/2
+  +0.50 sam-cell-seg                             A 1/2  B 2/2
+  +0.50 sanitize-git-repo                        A 1/2  B 2/2
+  +0.50 sparql-university                        A 1/2  B 2/2
+  +0.50 video-processing                         A 0/2  B 1/2
+  +1.00 chess-best-move                          A 0/2  B 2/2
+  +1.00 raman-fitting                            A 0/2  B 2/2
+  +1.00 rstan-to-pystan                          A 0/2  B 2/2

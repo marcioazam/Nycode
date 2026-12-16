@@ -1,0 +1,70 @@
+# python3 ~/.local/state/bench/goal11-tools/req-params-diff.py ~/.cache/goal11-req/oauth-pi180 ~/.cache/goal11-req/oauth-r3-nycode-h11-h16-h23
+# captures: req-capture.sh (stub-h.py records body and headers; Harbor Pi.run() flags; fake sk-ant-oat token; *_OFFLINE=1; the stub as baseUrl through models.json; a one-line prompt in a temporary HOME and an empty cwd; one bash call; a synthetic signed thinking block)
+===== request 0: A=oauth-pi180 B=oauth-r3-nycode-h11-h16-h23
+-- headers
+  x-stainless-package-version: A='0.129.0' B='0.137.0'
+  same: _path='/v1/messages?beta=true', accept='application/json', accept-encoding='gzip, deflate', accept-language='*', anthropic-beta='claude-code-20250219,oauth-2025-04-20,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01,inline-tools-2026-09-15', anthropic-dangerous-direct-browser-access='true', anthropic-version='2023-06-01', authorization='<oauth>', connection='keep-alive', content-type='application/json', sec-fetch-mode='cors', user-agent='claude-cli/2.1.322', x-app='cli', x-stainless-arch='x64', x-stainless-lang='js', x-stainless-os='Linux', x-stainless-retry-count='0', x-stainless-runtime='node', x-stainless-runtime-version='v24.22.3', x-stainless-timeout='300'
+-- body fields
+  same max_tokens: 128000
+  same model: "claude-sonnet-5-5"
+  same output_config: {"effort": "low"}
+  same stream: true
+  same thinking: {"block_binding": {"prefix_mismatch_behavior": "drop_block"}, "display": "summarized", "type": "adaptive"}
+-- system A (2 blocks)
+   text len=57 {"cache_control": {"type": "ephemeral"}} "You are Claude Code, Anthropic's official CLI for Claude."
+   text len=2416 {"cache_control": {"type": "ephemeral"}} 'You are a coding assistant running inside pi, a coding agent harness. Help users inspect f'
+-- system B (4 blocks)
+   text len=57 {} "You are Claude Code, Anthropic's official CLI for Claude."
+   text len=1057 {"cache_control": {"type": "ephemeral"}} 'You are a coding assistant running inside Nycode, a coding agent harness. Help users inspe'
+   text len=509 {"cache_control": {"type": "ephemeral"}} '<project_context>\nProject-specific instructions and guidelines:\n\n<project_instructions pat'
+   text len=42 {} '<cwd>\n/tmp/goal11/reqhome.nx9Z/work\n</cwd>'
+-- tools A=['Read', 'Bash', 'Edit', 'Write', '__pi_deferred_placeholder__']
+         B=['Read', 'Bash', 'Edit', 'Write', '__nycode_deferred_placeholder__']
+  Read: {"desc_len": [303, 297], "required": [["path", "offset", "limit"], ["limit", "offset", "path"]]}
+  Edit: {"desc_len": [326, 395], "required": [["path", "edits"], ["edits", "path"]]}
+  Write: {"required": [["path", "content"], ["content", "path"]]}
+  only A: __pi_deferred_placeholder__ {"desc_len": 55, "extra": {"defer_loading": true}, "props": [], "required": []}
+  only B: __nycode_deferred_placeholder__ {"desc_len": 55, "extra": {"defer_loading": true}, "props": [], "required": []}
+-- messages A
+   user  [text+cc{"type": "ephemeral"}]
+   system {"output_config": {"effort": "medium"}} []
+-- messages B
+   user  [text+cc{"type": "ephemeral"}]
+   system {"output_config": {"effort": "medium"}} []
+===== request 1: A=oauth-pi180 B=oauth-r3-nycode-h11-h16-h23
+-- headers
+  x-stainless-package-version: A='0.129.0' B='0.137.0'
+  same: _path='/v1/messages?beta=true', accept='application/json', accept-encoding='gzip, deflate', accept-language='*', anthropic-beta='claude-code-20250219,oauth-2025-04-20,mid-conversation-output-config-2026-07-01,thinking-binding-controls-2026-08-01,inline-tools-2026-09-15', anthropic-dangerous-direct-browser-access='true', anthropic-version='2023-06-01', authorization='<oauth>', connection='keep-alive', content-type='application/json', sec-fetch-mode='cors', user-agent='claude-cli/2.1.322', x-app='cli', x-stainless-arch='x64', x-stainless-lang='js', x-stainless-os='Linux', x-stainless-retry-count='0', x-stainless-runtime='node', x-stainless-runtime-version='v24.22.3', x-stainless-timeout='300'
+-- body fields
+  same max_tokens: 128000
+  same model: "claude-sonnet-5-5"
+  same output_config: {"effort": "low"}
+  same stream: true
+  same thinking: {"block_binding": {"prefix_mismatch_behavior": "drop_block"}, "display": "summarized", "type": "adaptive"}
+-- system A (2 blocks)
+   text len=57 {"cache_control": {"type": "ephemeral"}} "You are Claude Code, Anthropic's official CLI for Claude."
+   text len=2416 {"cache_control": {"type": "ephemeral"}} 'You are a coding assistant running inside pi, a coding agent harness. Help users inspect f'
+-- system B (4 blocks)
+   text len=57 {} "You are Claude Code, Anthropic's official CLI for Claude."
+   text len=1057 {"cache_control": {"type": "ephemeral"}} 'You are a coding assistant running inside Nycode, a coding agent harness. Help users inspe'
+   text len=509 {"cache_control": {"type": "ephemeral"}} '<project_context>\nProject-specific instructions and guidelines:\n\n<project_instructions pat'
+   text len=42 {} '<cwd>\n/tmp/goal11/reqhome.nx9Z/work\n</cwd>'
+-- tools A=['Read', 'Bash', 'Edit', 'Write', '__pi_deferred_placeholder__']
+         B=['Read', 'Bash', 'Edit', 'Write', '__nycode_deferred_placeholder__']
+  Read: {"desc_len": [303, 297], "required": [["path", "offset", "limit"], ["limit", "offset", "path"]]}
+  Edit: {"desc_len": [326, 395], "required": [["path", "edits"], ["edits", "path"]]}
+  Write: {"required": [["path", "content"], ["content", "path"]]}
+  only A: __pi_deferred_placeholder__ {"desc_len": 55, "extra": {"defer_loading": true}, "props": [], "required": []}
+  only B: __nycode_deferred_placeholder__ {"desc_len": 55, "extra": {"defer_loading": true}, "props": [], "required": []}
+-- messages A
+   user  [text]
+   system {"output_config": {"effort": "medium"}} []
+   assistant  [thinking(text 38 chars, signature yes), tool_use]
+   user  [tool_result+cc{"type": "ephemeral"}]
+   system {"output_config": {"effort": "medium"}} []
+-- messages B
+   user  [text]
+   system {"output_config": {"effort": "medium"}} []
+   assistant  [thinking(text 38 chars, signature yes), tool_use]
+   user  [tool_result+cc{"type": "ephemeral"}]
+   system {"output_config": {"effort": "medium"}} []

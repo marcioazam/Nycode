@@ -1,7 +1,7 @@
 // Stream conformance against Gemini, Vertex, OpenAI, DeepSeek, Anthropic, Azure, xAI, Groq, Cerebras and gateways.
 
 import { describe, it } from "vitest";
-import { getModel } from "../../../../src/compat.ts";
+import { getModel, getModels } from "../../../../src/compat.ts";
 import type { Model } from "../../../../src/types/model-types.ts";
 import { hasAzureOpenAICredentials, resolveAzureDeploymentName } from "../../../live-credentials/azure-openai.ts";
 import {
@@ -397,10 +397,17 @@ describe("Generate E2E Tests", () => {
 });
 
 describe("Generate E2E Tests", () => {
-	describe.skipIf(!hasCloudflareAiGatewayCredentials() || !process.env.ANTHROPIC_API_KEY)(
-		"Cloudflare AI Gateway → Anthropic BYOK (claude-sonnet-4-5 via /anthropic messages)",
+	// The gateway's Anthropic route by what the model is, never by a name: a regenerated catalog drops old models. The
+	// cheapest one with thinking (the thinking cases need it).
+	const gatewayAnthropic = getModels("cloudflare-ai-gateway")
+		.filter((model) => model.api === "anthropic-messages" && model.reasoning)
+		.sort((a, b) => a.cost.input - b.cost.input)[0];
+	describe.skipIf(
+		!hasCloudflareAiGatewayCredentials() || !process.env.ANTHROPIC_API_KEY || gatewayAnthropic === undefined,
+	)(
+		`Cloudflare AI Gateway → Anthropic BYOK (${gatewayAnthropic?.id ?? "none listed"} via /anthropic messages)`,
 		() => {
-			const llm = getModel("cloudflare-ai-gateway", "claude-sonnet-4-5");
+			const llm = gatewayAnthropic!;
 			const options = { headers: { Authorization: `Bearer ${process.env.ANTHROPIC_API_KEY}` } };
 			const thinkingOptions = {
 				...options,
