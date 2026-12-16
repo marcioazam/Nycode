@@ -973,6 +973,23 @@
       "merged_at": null,
       "ci": "14 of 14 checks passed on 930f3f52b, bench-pr included",
       "merged_by": null
+    },
+    {
+      "number": 633,
+      "branch": "docs/goal13-lean-s10-crit-c",
+      "head": "6a7418bba",
+      "class": "non-functional (docs and stored analysis outputs)",
+      "opened": "2026-12-16T01:54:15-03:00",
+      "why_separate": "the goal record (lean #632 discarded by its S10 rule, the #619 and #631 merges) and the criterion (c) prefix tool registration had to reach main before any final-round data",
+      "gate": "docs checks green (refs, residuo, criterio2, bench-publish, json, mdlint, affects) on 6a7418bba by git-delivery ship --no-merge (bg-e674c38e)",
+      "bench_pr": "success N/A (não funcional, sem rodada) posted on 6a7418bba by goal11-tools/bench-pr-na.sh",
+      "review": "bench-reviewer bg-8cb975d3: pass 1 APPROVE (0 blocking, 0 major, 3 minor, 2 nits), all applied; pass 2 APPROVE on the published PR, one nit (an absolute home path in the PR body), fixed in the body",
+      "doces": "N/A (no test change)",
+      "state": "merged",
+      "merge_commit": "733eb82f0",
+      "merged_at": "2026-12-16T02:06:48-03:00",
+      "ci": "14 of 14 checks passed on 6a7418bba, bench-pr N/A included",
+      "merged_by": "git-delivery bg-485c273b (squash; cleanup removed the worktree and the local branch); local main synced"
     }
   ],
   "decisions": [
@@ -996,7 +1013,8 @@
     "2026-12-15 17:40: models.dev dropped anthropic/claude-sonnet-4.5 from cloudflare-ai-gateway, so build-check went red on every PR with no repository change (TS2345 at major-providers.test.ts:403; #628 run 49629768928, job 152847553094); delegated decision (owner 2026-12-11): port upstream 6744d7d57f textually faithful in its own PR (#629: the gateway's Anthropic BYOK case takes the cheapest anthropic-messages model with reasoning from the catalog), as #606/#608 and the docs/MEMORY.md '2026-12-12 ci' entry did; the gateway pair in cross-provider-handoff.test.ts stays as upstream (string table, a live run skips it)",
     "2026-12-15 19:42: round 3 k=4 extension decided by hand before opening outcome.json (r3-outcome.py agrees): H20 (+2.8 pp, P(>0) 0.928; US$/solved 1.093x, P(<1) 0.1209) and H17 (+2.2 pp, P(>0) 0.902; 0.959x, P(<1) 0.833; placebo condition P(dacc > 0) 0.617, not met) stay inconclusive at k=4 and are rejected (round 2 fifth amendment); winner the lean arm nycode-h11-h16-h23 (adopted at k=2 by the cut path, a screening adoption, 0.809); round 4 does not run; the product PR comes from worktree nycode-lean-parity (ADR-0055) after the bench-pr base re-record; the verifier timeout counted as a failure (against H6 'Exclusões') is recorded as a deviation, and its recount leaves the decision unchanged",
     "2026-12-15 20:49: final-round verifier-timeout amendment (goal-2026-12-11.md, before any final-round data; asked by the k=4 extension review): the pinned code reading decides on both sides (a verifier timeout that spent is the arm's failure, not redone; without spend it stays infrastructure); the letter of round 1 'Exclusões' is report only. The 4 stored rows are all torch-tensor-parallelism with spend, one of them in the Pi reference, so the letter would drop that task from every Pi pairing.",
-    "2026-12-16 01:21: lean product PR #632 discarded by its pre-registered S10 rule (ADR-0055): 0 of 3 passed with 0 opsdesk calls: the session never had the server (output 100); by the code reading (no run on main or with parity off), headless bench runs no longer load a project .mcp.json since #582 (isProjectApproved), a bench defect independent of the PR that main would share. The registered rule stands (a failure discards the branch even without attribution); no rerun after a bench fix, which would change the decision procedure after seeing the data. The broken S10 MCP case is an out-of-scope finding (fix: a project approval scoped to that case in the bench stage, never blanket trust, since sec-* cases test the trust gate). Final rounds run on main without the lean arm; #632 closes in cleanup, its branch kept as tag archive/feat/headless-parity-lean-2026-12-15."
+    "2026-12-16 01:21: lean product PR #632 discarded by its pre-registered S10 rule (ADR-0055): 0 of 3 passed with 0 opsdesk calls: the session never had the server (output 100); by the code reading (no run on main or with parity off), headless bench runs no longer load a project .mcp.json since #582 (isProjectApproved), a bench defect independent of the PR that main would share. The registered rule stands (a failure discards the branch even without attribution); no rerun after a bench fix, which would change the decision procedure after seeing the data. The broken S10 MCP case is an out-of-scope finding (fix: a project approval scoped to that case in the bench stage, never blanket trust, since sec-* cases test the trust gate). Final rounds run on main without the lean arm; #632 closes in cleanup, its branch kept as tag archive/feat/headless-parity-lean-2026-12-15.",
+    "2026-12-16 02:16: final-round account amendment (goal-2026-12-11.md, before any final-round data): the final pre-registration's 'a conta OAuth das referências' reads as OAuth subscription mode on the ~/.claude bench account, as in rounds 1 to 3, never an API key (BENCH_API_KEY_FILE unset in the final rounds). The references' account cannot be repeated or checked (the CC TB 2.1 reference ran on another PC, #538; no reference meta.json records an account, plan or credential), and the bench account changed four times in round 3 and its k=4 extension (now pool account 2, Team, default_claude_max_5x). No decision rule changes; speed (dimension 5) and every time figure against Pi and CC carry a report-only account/plan caveat with a bias of unknown direction. A switch during the finals follows the round 3 treatment: detected by reading account-limits.py at each follow-up; a blind amendment before any outcome (during a final round, which allows no subagent of mine, a file with its sha256 and time in the log, shipped after the round and before any outcome is read) that pins a never-decisive sensitivity tool by trial start time (a copy of r3-ext-account-switch.py with a self-test, never writing to final-verdicts.log); 401 rows of in-flight trials, and any other 401 row decided by its error text, stripped between attempts and redone by --resume."
   ],
   "capacity": {
     "at": "2026-12-14T00:30-03:00",
