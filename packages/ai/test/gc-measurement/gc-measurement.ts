@@ -15,9 +15,9 @@ export async function collectGarbage(): Promise<void> {
 
 /**
  * Collect garbage until `released()` holds, for at most 50 rounds of a 10 ms wait then a full collection. A
- * background compile job keeps the function it compiles, and so that function's closure context, alive until
- * the main thread finalizes the job: a dropped object can outlive a fixed number of collections. A real leak
- * stays alive through every round, and the caller's assertion still fails.
+ * background compile job can keep the function it compiles, and so that function's closure context, alive until
+ * the main thread finalizes the job: a dropped object can outlive a fixed number of collections. This never fails by
+ * itself; the caller asserts afterwards, and a real leak, alive through every round, still fails that assertion.
  */
 export async function collectGarbageUntil(released: () => boolean): Promise<void> {
 	for (let round = 0; round < 50; round++) {
