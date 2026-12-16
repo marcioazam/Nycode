@@ -1,0 +1,18 @@
+{
+  "arm": "cc-vanilla",
+  "arm_version": "2.1.336 (Claude Code)",
+  "model": "claude-sonnet-5-5",
+  "git_sha": "98d8b53cc18856f2c45b92816ad6a4663a1a452e",
+  "started": "2026-12-16T19:57:59+00:00",
+  "budget_usd": 20.0,
+  "tier": "full",
+  "jobs": 3,
+  "not_verified": false,
+  "errors": [],
+  "host": {
+    "cpus": 24,
+    "mem_mb": 30983
+  },
+  "harbor_resources": {},
+  "cost_usd": 2.335
+}

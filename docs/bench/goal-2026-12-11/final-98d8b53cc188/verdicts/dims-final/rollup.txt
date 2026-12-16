@@ -1,0 +1,9 @@
+validity tb: ok
+validity internal: ok
+validity q: ok
+-- nycode@sonnet-5-5 against cc-vanilla: 1=não passa, 2=passa, 3=passa, 4=passa, 5=passa, 6=não passa, 7=passa, 8=passa, 9=passa, 10=não passa
+-- nycode@sonnet-5-5 against pi-vanilla: 1=não passa, 2=passa, 3=não passa, 4=não passa, 5=não passa, 6=não passa, 7=passa, 8=passa, 9=passa, 10=não passa
+dimension 11 (G2 smoke, ~/.local/state/bench/goal11-tools/dim11-final-98d8b53cc188/run.log): 4/4 PASS lines
+G2 item 1 (./test.sh green on 98d8b53cc188): passa (proof: ~/source/nycode/.git/worktrees/nycode-bench-goal11/git-deliver/proof-98d8b53cc18856f2c45b92816ad6a4663a1a452e.json)
+module dimensions 1-10 against both references: não passa
+criterion (b): não passa

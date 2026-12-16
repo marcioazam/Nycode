@@ -1,0 +1,6 @@
+== nycode (goal11-final-tb21-98d8b53cc188): runs 162, load mean 9.4
+   discordant pairs 7: failed rep under more load in 6 (0.86), binomial p 0.125
+   pass rate by load tercile (cuts 7.7 / 11.1): low 0.867 (n 60)  mid 0.825 (n 57)  high 0.800 (n 45)
+== pi-vanilla (sota-tb21-pi180-20261208): runs 161, load mean 16.0
+   discordant pairs 9: failed rep under more load in 3 (0.33), binomial p 0.508
+   pass rate by load tercile (cuts 4.3 / 19.3): low 0.857 (n 70)  mid 0.808 (n 52)  high 0.923 (n 39)

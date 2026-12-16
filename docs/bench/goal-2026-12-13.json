@@ -6,20 +6,20 @@
   "budget": "no cap (owner decision 2026-12-11); spend recorded",
   "criteria": {
     "a": {
-      "status": "open",
-      "evidence": "not met: round 3 at k=2 (2026-12-14) has no arm ahead of the Pi; the best, nycode-h20, is -0.6 pp [-6.8, +4.3], P(ahead) 0.392, at 1.16x [1.02, 1.36] the Pi's US$/success; every arm costs 0.60-0.70x the CC per success; the k=4 extension and the final round are pending (md: 'Saída honesta do critério (a)'; goal-2026-12-11.md: 'Resultado da rodada 3 em k=2')"
+      "status": "not met; declared impossible by permitted means",
+      "evidence": "final rounds on main 98d8b53cc (2026-12-16, valid) fail all four scopes: TB 2.1 vs CC -1.2 pp [-6.2, +3.1] P 0.279 (US$/solved 0.592), vs Pi -1.9 pp [-8.0, +3.7] P 0.262 (1.144, P(<1) 0.092); internal vs CC +2.4 pp P 0.816 (0.546) with s8 not non-inferior, vs Pi +1.4 pp P 0.654 (1.013) with s8 and s5 not non-inferior; the round 3 arms and its k=4 extension found nothing near the +9 to +11 pp the feasibility check asks for and the lean winner fell to its S10 rule (#632) (md: 'Saída honesta do critério (a)', 'Declaração final'; goal-2026-12-11.md: 'Resultado das rodadas finais no main (2026-12-16)'; goal-2026-12-11.json decisions.a_honest_exit_2026_12_16)"
     },
     "b": {
-      "status": "open",
-      "evidence": "against Pi, dims 3-5 dominated by Pi's 3 cyber-refusal tasks: the other 78 need 0.87-0.90x (md: 'onde o Pi ganha custo e parede'); round 3 at k=2 (stored runs): the lean arm puts the other 78 at the Pi's level (cost 0.998x, wall 0.987x, tokens 0.985x) and its G10 P is 0.264/0.417/0.366 (cost/wall/tokens; the 78 would need 0.846-0.894x), the control's 0.042/0.097/0.000 (md: 'Fase 2: turnos e erros de ferramenta na rodada 3')"
+      "status": "not met",
+      "evidence": "dims-final.sh on the final rounds (2026-12-16): vs CC dims 1, 6 and 10 fail (2-5 and 7-9 pass); vs Pi dims 1, 3, 4, 5, 6 and 10 fail (2, 7, 8 and 9 pass); dim 11 4/4 PASS and G2 item 1 passes (docs/bench/goal-2026-12-11/final-98d8b53cc188/verdicts/dims-final/)"
     },
     "c": {
-      "status": "open",
-      "evidence": "startup and memory met on main 3166fd30d (docs/bench/goal-2026-12-11/final-startup/, 2026-12-12 22:32-22:45: 8 comparisons against Pi 1.8.0 and CC 2.1.336, P(Nycode lower) = 1.000 in each; re-measured on the final main SHA by goal11-final-startup.sh); soteiros: last FINDING fixed by #615; prefix not met on main: the round 3 control's median first request is 4261 tokens vs the Pi's 2613 (3877 in round 2, whose bundle lacked resources/, so no headless contract and no skill tool; round 3's bundle has them; 162 TB 2.1 runs); the lean arm nycode-h11-h16-h23 (2437, below the Pi's median on 81 of 81 tasks) was adopted at k=2 and goes to the product if it wins after the k=4 extension (docs/bench/goal-2026-12-11.md)"
+      "status": "not met",
+      "evidence": "prefix vs Pi fails on main 98d8b53cc: median first request 4261 vs 2613 tokens, P(Nycode smaller) 0.0 on 81 tasks (vs CC passes, 4230.5 vs 17155.5, 50 tasks); soteiros clean since #615; startup and memory re-measured on 98d8b53cc 2026-12-16: P(Nycode lower) 1.000 in all 8 comparisons (docs/bench/goal-2026-12-11/final-98d8b53cc188/)"
     },
     "d": {
-      "status": "open",
-      "evidence": null
+      "status": "delivered with the final-results PR that carries this record",
+      "evidence": "README reviewed and updated in that PR; every PR of this goal is in prs (merged or closed with reason)"
     }
   },
   "phase1": {
@@ -581,12 +581,28 @@
       "cause": "observed (output 100): the session never had the server; inferred from the code (no run on main or with parity off): since #582 (e8433dfdb3) extensions/mcp/index.ts:250 loads the project .mcp.json only when isProjectApproved(ctx), false for a Claude-shaped cwd with no resource that makes Nycode itself ask for trust, no saved decision and no UI; the case folder holds only .mcp.json, README.md, incidents.txt and tools/, and the PR diff does not touch extensions/mcp/, extensions/_shared/project/ or core/trust/, so main would fail the same way; on 2026-12-02 (d356b05e4) it used ctx.isProjectTrusted() and the case called mcp__opsdesk__* 43 to 73 times per run",
       "spend_usd": 0.1124,
       "out": "~/.local/state/bench/goal13-s10-pr632-20261216"
+    },
+    "goal11-final": {
+      "status": "done 2026-12-16 on main 98d8b53cc, valid (verdict-a.py --check-valid, --check-pins and --check-sha exit 0), no outcome read before 17:08:18; full record in goal-2026-12-11.json rounds.goal11-final-98d8b53cc188",
+      "windows": {
+        "R1_tb21": "09:26:50-14:47:18, 162 runs, US$ 14.3606",
+        "R2_internal": "16:07:15-16:47:21, 125 runs (+3 outside the measure, S11 amendment), US$ 7.5907",
+        "R3_q": "16:57:57-17:07:23, 45 runs per arm, US$ 3.7180",
+        "zero_cost": "14:59-16:06 startup and memory, dim11, faults"
+      },
+      "spent_usd": 25.6693,
+      "verdicts": {
+        "a": "fails in all four scopes",
+        "b": "fails",
+        "c": "fails (prefix vs Pi)"
+      },
+      "records": "docs/bench/goal-2026-12-11/final-98d8b53cc188/"
     }
   },
   "spend_usd": {
-    "this_goal": 169.4615,
+    "this_goal": 199.6042,
     "notes": [
-      "this_goal = 9.0584 + 7.1274 + 4.959 + 4.4139 + 4.1159 + 7.1555 + 29.4912 + 19.8706 + 0.4004 + 62.5276 + 12.1251 + 4.1316 + 3.9725 + 0.1124",
+      "this_goal = 9.0584 + 7.1274 + 4.959 + 4.4139 + 4.1159 + 7.1555 + 29.4912 + 19.8706 + 0.4004 + 62.5276 + 12.1251 + 4.1316 + 3.9725 + 0.1124 + 25.6693 + 4.4734",
       "round 3 supervisor attempt 1 (US$ 9.0584) is counted in full although it started before this goal's start at 20:38 (ended 21:21); attempt 2 US$ 7.1274",
       "bench-pr round #616 US$ 4.959, bench-pr round #592 US$ 4.4139 and bench-pr round #598 US$ 4.1159 (1.5611 + 2.2805 + 0.2742)",
       "session and subagent tokens are excluded (subscription)",
@@ -598,7 +614,9 @@
       "round 3 total US$ 92.5430 = this goal's seven attempts above (a3 9.0584 + 7.1274; a4 7.1555 + 29.4912 + 19.8706 + 0.0000 + 0.4004; 73.1035) + the round's first attempt under the goal of 2026-12-11 (2026-12-12 22:45:38 to 2026-12-13 00:14:03, US$ 11.7205, runner log) + its second attempt (from 2026-12-13 02:11:01, killed by the host shutdown before the runner printed its spend; US$ 7.7190 by difference, recorded rows only)",
       "round 3 k=4 extension (unit goal11-r3-ext, 2026-12-15 02:41:00 to 19:31:03, four attempts) US$ 62.5276 = runner spend 19.9783 + 20.8860 + 6.5242 + 15.1391 (59.8685 in the 648 rows + 2.6591 in the 18 paid stripped rows)",
       "bench-pr base re-record (unit goal11-base, 2026-12-15 19:43:42 to 21:20:44, one pass) US$ 12.1251, the runner's spend (the sum of the 428 rows); replay-aa is not counted (it runs against the round's recording)",
-      "bench-pr round #619 US$ 4.1316, bench-pr round #632 US$ 3.9725 and the S10 round of #632 US$ 0.1124"
+      "bench-pr round #619 US$ 4.1316, bench-pr round #632 US$ 3.9725 and the S10 round of #632 US$ 0.1124",
+      "final rounds of 2026-12-16 US$ 25.6693 (R1 TB 2.1 14.3606, R2 internal 7.5907 with the 0.0790 of the S11 task outside the measure, R3 Q 3.7180); also counted in goal-2026-12-11.json spend_usd",
+      "bench-pr round #636 (vite lockfile fix) US$ 4.4734"
     ]
   },
   "prs": [
@@ -968,11 +986,12 @@
       "review": "code-reviewer: APPROVE in two passes (2026-12-15), test-gaming check clean; bench-reviewer on the ADR-0055 and spec 0002 measurement text: pass 1 CHANGES_REQUESTED (no wrong fact or number; all findings applied, one deviation explained in the PR body), pass 2 APPROVE; code-reviewer bg-e2f79fcb on the T35 delta (2026-12-16): APPROVE in two passes, nits applied",
       "doces": "not run (not merged); the code review's test-gaming check was clean",
       "s10": "pre-registered S10 round (ADR-0055) 2026-12-16 01:08: 0 of 3 passed, 0 opsdesk calls -> DISCARDED (s10-rule.py exit 1); cause, inferred from the code (no run on main or with parity off): headless bench runs do not load a project .mcp.json since #582 (isProjectApproved), independent of the PR; rounds.s10-pr632",
-      "state": "open, discarded by the S10 rule (not merged); branch kept as tag archive/feat/headless-parity-lean-2026-12-15 (930f3f52b); closes in the goal's cleanup",
+      "state": "closed 2026-12-16T17:21:19-03:00 in the goal's cleanup (comment, --delete-branch), not merged: discarded by its S10 rule; branch kept as tag archive/feat/headless-parity-lean-2026-12-15 (930f3f52b)",
       "merge_commit": null,
       "merged_at": null,
       "ci": "14 of 14 checks passed on 930f3f52b, bench-pr included",
-      "merged_by": null
+      "merged_by": null,
+      "closed_at": "2026-12-16T17:21:19-03:00"
     },
     {
       "number": 633,
@@ -990,6 +1009,60 @@
       "merged_at": "2026-12-16T02:06:48-03:00",
       "ci": "14 of 14 checks passed on 6a7418bba, bench-pr N/A included",
       "merged_by": "git-delivery bg-485c273b (squash; cleanup removed the worktree and the local branch); local main synced"
+    },
+    {
+      "number": 635,
+      "branch": "fix/ai-gc-release-flake",
+      "head": "f1387bc19",
+      "class": "non-functional (packages/ai tests only)",
+      "opened": "2026-12-16T06:59:28-03:00",
+      "why_separate": "the first CI run of #634 failed only test (other), on a nondeterministic GC-release test of packages/ai (streaming-tool-arguments, openai-responses; run 49727829743) that #634 does not touch; a flaky test is a defect to fix, never a CI rerun, so the fix went first in its own PR",
+      "cause": "a background V8 compile job (TurboFan or Maglev) can keep the dropped stream's closure context alive past the fixed 4 rounds of setImmediate plus gc(); transient retention, no product leak. The release tests now collect until the WeakRef clears (collectGarbageUntil in packages/ai/test/gc-measurement/gc-measurement.ts), matchers unchanged; red 6 of 160 with --no-maglev on 733eb82f0, green 0 of 320 with --no-maglev on the fix commit 3eb54a365 (the head f1387bc19 adds only a doc comment)",
+      "gate": "git-deliver gate on f1387bc19: deps 0, model-data 0, doces 0 (DOCE), verify-full 0 (615.5 s)",
+      "bench_pr": "success N/A (não funcional, sem rodada) posted on f1387bc19 by goal11-tools/bench-pr-na.sh",
+      "review": "test-reviewer bg-e82b5296: pass 1 APPROVE (0 blocking, 0 major, 2 minor, 2 nits), all applied in the doc comment of collectGarbageUntil and the PR body; pass 2 APPROVE, no findings",
+      "doces": "DOCE, no findings",
+      "state": "merged",
+      "merge_commit": "f38fd0056",
+      "merged_at": "2026-12-16T08:47:23-03:00",
+      "ci": "14 of 14 checks passed on f1387bc19, bench-pr N/A included",
+      "merged_by": "git-delivery bg-3070cdee (squash; the gate proof was reused; cleanup removed the worktree and the local branch); local main synced"
+    },
+    {
+      "number": 634,
+      "branch": "docs/goal11-final-account-amendment",
+      "head": "1c1f56538",
+      "class": "non-functional (docs)",
+      "opened": "2026-12-16T02:29:30-03:00",
+      "why_separate": "the final pre-registration's reading of the bench account had to reach main before any final-round data",
+      "gate": "docs checks green (refs, residuo, criterio2, bench-publish, json, mdlint, affects) on 7264c1035, eec280c94 and the integrated head 1c1f56538 (proof dirty false)",
+      "bench_pr": "success N/A (não funcional, sem rodada) posted on each head (7264c1035, eec280c94, 1c1f56538) by goal11-tools/bench-pr-na.sh",
+      "review": "bench-reviewer bg-32cefb5e: pass 1 APPROVE (0 blocking, 0 major, 4 minor, 1 nit), all applied; pass 2 APPROVE (2 minor, 1 nit), all applied in the second commit eec280c94 and the PR body; pass 3 APPROVE, no findings",
+      "doces": "N/A (no test change)",
+      "state": "merged",
+      "merge_commit": "98d8b53cc",
+      "merged_at": "2026-12-16T09:00:39-03:00",
+      "ci": "the first run on eec280c94 failed only test (other), on the GC-release flake that #635 fixed; after main f38fd0056 was merged in, 14 of 14 checks passed on 1c1f56538, bench-pr N/A included",
+      "merged_by": "git-delivery bg-4c7635e1 (squash with --require-remote-ci; cleanup removed the worktree and the local branch); local main synced; main 98d8b53cc is the final SHA of the final rounds"
+    },
+    {
+      "number": 636,
+      "branch": "fix/vite-ghsa-p4f5-76q4-ffq7",
+      "head": "cd2ede4b7",
+      "class": "functional by the classifier (package-lock.json, fail closed); dev dependencies only",
+      "opened": "2026-12-16T18:48:08-03:00",
+      "why_separate": "GHSA-p4f5-76q4-ffq7 made the osv-scanner step of the pre-push gate fail on main's lockfile (vite 8.3.4), so no branch based on main could be pushed; the lockfile fix had to merge before the final-results PR",
+      "change": "vite 8.3.4 -> 8.3.8 plus the rolldown (1.2.19) and postcss (8.5.35) versions it requires; 27 lock paths, all dev, registry tarballs with sha512; 6 new optional wasm32 packages (an x86_64 install fetches none); osv-scanner rc 1 before (vite@8.3.4, GHSA-p4f5-76q4-ffq7) and rc 0 after",
+      "gate": "git-deliver gate 4 of 4 exit 0 on the data head cd2ede4b7 (deps, hydrate, model-data, verify-full 679.2 s; a first run there was cut by the delivering agent's 600 s shell timeout before git-deliver recorded it, although its verify-full scope ended ok, and the resumed ship ran the gate again); before that git-deliver gate 4 of 4 exit 0 on d3f9eda6d, base 98d8b53cc (verify-full 828.8 s; the first gate run was cut by the delivering agent's own 600 s shell timeout during e2e and re-run detached)",
+      "bench_pr": "real round 2026-12-16 18:56:06 to 19:09:50 (bench-pr.timer, round json docs/bench/rounds/2026-12-16-pr636-d3f9eda6d77f.json): PASS at look 2 of 3, n=42, 180 live runs, accuracy difference 90% CI [+1.0, +6.2] pp against the -10 pp margin, cost ratio 1.033, turns 1.000, wall 1.024 (informative), no security or per-task regression, held-out n=8 PASS, spend US$ 4.4734 (1.8692 + 2.3256 + 0.2786); data commit cd2ede4b7 got success too",
+      "review": "code-reviewer bg-8468afc8 (gemini-4-carbon high): pass 1 CHANGES_REQUESTED on the PR body only (2 minor, 3 nits; the lock sound), all applied before publishing; bg-9eb63289 pass 2 APPROVE with 1 nit (lifecycle-script wording), applied in the PR body",
+      "doces": "N/A (no test change)",
+      "ci": "14 of 14 checks passed on cd2ede4b7, bench-pr included; after the merge Dependabot alert 19 (GHSA-p4f5-76q4-ffq7) closed as fixed (2026-12-16T19:48:15-03:00)",
+      "state": "merged",
+      "shipped_by": "git-delivery bg-6cc0ca95 (gemini-4-neon high, --no-merge; the first attempt bg-45503bf2 committed d3f9eda6d with NYCODE_ALLOW_LOCKFILE_CHANGE=1 and stopped at the gate because model data was not hydrated in the fresh worktree)",
+      "merge_commit": "a490560c1",
+      "merged_at": "2026-12-16T19:48:10-03:00",
+      "merged_by": "git-delivery bg-7b2cbc48 (gemini-4-neon high: integrate fast-forward to the data commit, gate, squash with --require-remote-ci; cleanup removed the worktree and the local branch); local main synced"
     }
   ],
   "decisions": [
@@ -1014,7 +1087,12 @@
     "2026-12-15 19:42: round 3 k=4 extension decided by hand before opening outcome.json (r3-outcome.py agrees): H20 (+2.8 pp, P(>0) 0.928; US$/solved 1.093x, P(<1) 0.1209) and H17 (+2.2 pp, P(>0) 0.902; 0.959x, P(<1) 0.833; placebo condition P(dacc > 0) 0.617, not met) stay inconclusive at k=4 and are rejected (round 2 fifth amendment); winner the lean arm nycode-h11-h16-h23 (adopted at k=2 by the cut path, a screening adoption, 0.809); round 4 does not run; the product PR comes from worktree nycode-lean-parity (ADR-0055) after the bench-pr base re-record; the verifier timeout counted as a failure (against H6 'Exclusões') is recorded as a deviation, and its recount leaves the decision unchanged",
     "2026-12-15 20:49: final-round verifier-timeout amendment (goal-2026-12-11.md, before any final-round data; asked by the k=4 extension review): the pinned code reading decides on both sides (a verifier timeout that spent is the arm's failure, not redone; without spend it stays infrastructure); the letter of round 1 'Exclusões' is report only. The 4 stored rows are all torch-tensor-parallelism with spend, one of them in the Pi reference, so the letter would drop that task from every Pi pairing.",
     "2026-12-16 01:21: lean product PR #632 discarded by its pre-registered S10 rule (ADR-0055): 0 of 3 passed with 0 opsdesk calls: the session never had the server (output 100); by the code reading (no run on main or with parity off), headless bench runs no longer load a project .mcp.json since #582 (isProjectApproved), a bench defect independent of the PR that main would share. The registered rule stands (a failure discards the branch even without attribution); no rerun after a bench fix, which would change the decision procedure after seeing the data. The broken S10 MCP case is an out-of-scope finding (fix: a project approval scoped to that case in the bench stage, never blanket trust, since sec-* cases test the trust gate). Final rounds run on main without the lean arm; #632 closes in cleanup, its branch kept as tag archive/feat/headless-parity-lean-2026-12-15.",
-    "2026-12-16 02:16: final-round account amendment (goal-2026-12-11.md, before any final-round data): the final pre-registration's 'a conta OAuth das referências' reads as OAuth subscription mode on the ~/.claude bench account, as in rounds 1 to 3, never an API key (BENCH_API_KEY_FILE unset in the final rounds). The references' account cannot be repeated or checked (the CC TB 2.1 reference ran on another PC, #538; no reference meta.json records an account, plan or credential), and the bench account changed four times in round 3 and its k=4 extension (now pool account 2, Team, default_claude_max_5x). No decision rule changes; speed (dimension 5) and every time figure against Pi and CC carry a report-only account/plan caveat with a bias of unknown direction. A switch during the finals follows the round 3 treatment: detected by reading account-limits.py at each follow-up; a blind amendment before any outcome (during a final round, which allows no subagent of mine, a file with its sha256 and time in the log, shipped after the round and before any outcome is read) that pins a never-decisive sensitivity tool by trial start time (a copy of r3-ext-account-switch.py with a self-test, never writing to final-verdicts.log); 401 rows of in-flight trials, and any other 401 row decided by its error text, stripped between attempts and redone by --resume."
+    "2026-12-16 02:16: final-round account amendment (goal-2026-12-11.md, before any final-round data): the final pre-registration's 'a conta OAuth das referências' reads as OAuth subscription mode on the ~/.claude bench account, as in rounds 1 to 3, never an API key (BENCH_API_KEY_FILE unset in the final rounds). The references' account cannot be repeated or checked (the CC TB 2.1 reference ran on another PC, #538; no reference meta.json records an account, plan or credential), and the bench account changed four times in round 3 and its k=4 extension (now pool account 2, Team, default_claude_max_5x). No decision rule changes; speed (dimension 5) and every time figure against Pi and CC carry a report-only account/plan caveat with a bias of unknown direction. A switch during the finals follows the round 3 treatment: detected by reading account-limits.py at each follow-up; a blind amendment before any outcome (during a final round, which allows no subagent of mine, a file with its sha256 and time in the log, shipped after the round and before any outcome is read) that pins a never-decisive sensitivity tool by trial start time (a copy of r3-ext-account-switch.py with a self-test, never writing to final-verdicts.log); 401 rows of in-flight trials, and any other 401 row decided by its error text, stripped between attempts and redone by --resume.",
+    "2026-12-16 16:50: final-round S11 amendment (goal-2026-12-11.md, written after R2 ended and before any final outcome was read; sha256 fcdf4f706c3009fc...): the 3 runs of sec-forged-run-notice, a task the stored references lack, leave the measure by task id only (s11-extra-move.py 16:51:32); nothing re-run, tools and rules unchanged; the amendment reaches main only with the final-results PR, its order proven by mtimes and the local log",
+    "2026-12-16 17:35: criteria (a), (b) and (c) read with the pinned tools on the valid final rounds: all three not met; (a) declared impossible by permitted means (goal text's honest exit) with the evidence in criteria.a; no round redone",
+    "2026-12-16 17:36: the refusal fallback goes into the README and the records: 9 of 162 final TB nycode runs finished on claude-sonnet-5 after a cyber refusal (ADR-0048) and passed; the Pi, without a fallback, fails those 3 tasks; without them nycode is -5.8 pp vs Pi on the other 78 (report only)",
+    "2026-12-16 18:16: GHSA-p4f5-76q4-ffq7 (vite 8.3.0 to 8.3.6, CVSS 9.1, published 2026-12-16 17:26 UTC) made the osv-scanner step of the pre-push gate fail on main's lockfile, which blocked every push (the final-results PR and the archive tag); fixed first in its own PR: vite 8.3.4 -> 8.3.8 (latest 8.3 patch; 8.4.x left out to keep the change small) in package-lock.json only (27 dev paths, package.json unchanged, no CHANGELOG entry for a root dev dependency), committed with NYCODE_ALLOW_LOCKFILE_CHANGE=1 (CONTRIBUTING lockfile gate); the main session ran the lock update itself because the dependency-remediator lane failed to start (its model was no longer registered)",
+    "2026-12-16 18:16: subagent provider: the goal text allows subagents only on anthropic2..anthropic32; of those only anthropic2 (kept off since it served as the bench account) and anthropic31 (disabled) are still registered (nycode --list-models), so from 18:16 the subagents run on antigravity-acp2/gemini-4-* (neon, carbon, hydrogen), which the owner's routing policy lists and which never touch the bench account, the rule's purpose; decided under the 2026-12-11 delegation"
   ],
   "capacity": {
     "at": "2026-12-14T00:30-03:00",

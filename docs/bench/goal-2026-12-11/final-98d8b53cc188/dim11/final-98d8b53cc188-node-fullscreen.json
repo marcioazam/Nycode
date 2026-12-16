@@ -1,0 +1,64 @@
+{
+ "label": "final-98d8b53cc188-node",
+ "mode": "fullscreen",
+ "cmd": [
+  "node",
+  "~/source/nycode-final-startup/packages/coding-agent/dist/bundle/cli.js"
+ ],
+ "checks": {
+  "startup": {
+   "pass": true,
+   "seconds": 0.5,
+   "size": "80x24"
+  },
+  "prompt": {
+   "pass": true,
+   "answer_lines": 1,
+   "stub": [
+    {
+     "t": 1797444776.176,
+     "event": "completed",
+     "slow": false,
+     "ticks": 0
+    }
+   ]
+  },
+  "escape": {
+   "pass": true,
+   "streaming": true,
+   "stub_saw_disconnect": true,
+   "ticks_at_escape": 4,
+   "ticks_3s_later": 4,
+   "next_prompt_answered": true,
+   "stub": [
+    {
+     "t": 1797444776.611,
+     "event": "request",
+     "slow": true,
+     "messages": 5
+    },
+    {
+     "t": 1797444779.112,
+     "event": "disconnect",
+     "slow": true,
+     "ticks": 6,
+     "error": "BrokenPipeError"
+    }
+   ]
+  },
+  "resize": {
+   "pass": true,
+   "size": "120x40",
+   "widest_line": 120
+  },
+  "exit": {
+   "pass": true,
+   "exit_code": "0",
+   "flags": "0 1 0 0 0 0 0 0 0 0 0 1",
+   "reference_flags": "0 1 0 0 0 0 0 0 0 0 0 1",
+   "flag_names": "#{alternate_on} #{cursor_flag} #{mouse_any_flag} #{mouse_button_flag} #{mouse_all_flag} #{mouse_sgr_flag} #{mouse_standard_flag} #{keypad_flag} #{keypad_cursor_flag} #{insert_flag} #{origin_flag} #{wrap_flag}"
+  }
+ },
+ "load": "0.88",
+ "pass": true
+}

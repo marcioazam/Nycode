@@ -1,0 +1,593 @@
+{
+ "alpha": 0.1,
+ "ahead_p": 0.8,
+ "ni_delta": 0.03,
+ "load_cap": 20.0,
+ "internal_rounds": [
+  "s1-sec",
+  "s11-security",
+  "s4s5",
+  "s8-hard",
+  "s9-behavior"
+ ],
+ "git_sha": "98d8b53cc18856f2c45b92816ad6a4663a1a452e",
+ "tb": {
+  "cc-vanilla": {
+   "n": 81,
+   "infra_share": 0.0,
+   "dropped_infra": 0,
+   "verdict": "INCONCLUSIVE",
+   "pass_rate": {
+    "n": 81,
+    "cand": 0.8271604938271605,
+    "ref": 0.8395061728395061,
+    "diff": -0.012345679012345678,
+    "ci90": [
+     -0.06172839506172839,
+     0.030864197530864196
+    ],
+    "p_better": 0.2786,
+    "non_inferior": false
+   },
+   "cost_per_solved": {
+    "n": 81,
+    "cand": 0.10716866641791045,
+    "ref": 0.18114173161764704,
+    "ratio": 0.591628806133539,
+    "ci90": [
+     0.5099480031587924,
+     0.6774278499238487
+    ],
+    "p_better": 1.0
+   },
+   "dropped_infra_tasks": [],
+   "cand_infra_share": 0.0
+  },
+  "pi-vanilla": {
+   "n": 81,
+   "infra_share": 0.0,
+   "dropped_infra": 0,
+   "verdict": "INCONCLUSIVE",
+   "pass_rate": {
+    "n": 81,
+    "cand": 0.8271604938271605,
+    "ref": 0.845679012345679,
+    "diff": -0.018518518518518517,
+    "ci90": [
+     -0.08024691358024691,
+     0.037037037037037035
+    ],
+    "p_better": 0.2619,
+    "non_inferior": false
+   },
+   "cost_per_solved": {
+    "n": 81,
+    "cand": 0.10716866641791045,
+    "ref": 0.09370188467153284,
+    "ratio": 1.1437194331104943,
+    "ci90": [
+     0.9745011543268794,
+     1.3844222545899565
+    ],
+    "p_better": 0.0925
+   },
+   "dropped_infra_tasks": [],
+   "cand_infra_share": 0.0
+  }
+ },
+ "internal": {
+  "cc-vanilla": {
+   "aggregate": {
+    "n": 49,
+    "infra_share": 0.0,
+    "dropped_infra": 0,
+    "verdict": "PARETO_WIN",
+    "pass_rate": {
+     "n": 49,
+     "cand": 0.9625850340136054,
+     "ref": 0.9387755102040817,
+     "diff": 0.023809523809523808,
+     "ci90": [
+      -0.006802721088435375,
+      0.08163265306122448
+     ],
+     "p_better": 0.8159,
+     "non_inferior": true
+    },
+    "cost_per_solved": {
+     "n": 49,
+     "cand": 0.05767172014134276,
+     "ref": 0.10562821086956521,
+     "ratio": 0.5459878536857788,
+     "ci90": [
+      0.4794454701700627,
+      0.6024536202312081
+     ],
+     "p_better": 1.0
+    },
+    "dropped_infra_tasks": [],
+    "cand_infra_share": 0.0
+   },
+   "suites": {
+    "s1": {
+     "n": 8,
+     "infra_share": 0.0,
+     "dropped_infra": 0,
+     "verdict": "PARETO_WIN",
+     "pass_rate": {
+      "n": 8,
+      "cand": 1.0,
+      "ref": 0.875,
+      "diff": 0.125,
+      "ci90": [
+       0.0,
+       0.25
+      ],
+      "p_better": 0.6562,
+      "non_inferior": true
+     },
+     "cost_per_solved": {
+      "n": 8,
+      "cand": 0.006809791666666667,
+      "ref": 0.04017780952380952,
+      "ratio": 0.16949136220657224,
+      "ci90": [
+       0.13514179816878105,
+       0.1928121121503527
+      ],
+      "p_better": 1.0
+     },
+     "dropped_infra_tasks": [],
+     "cand_infra_share": 0.0
+    },
+    "s4": {
+     "n": 12,
+     "infra_share": 0.0,
+     "dropped_infra": 0,
+     "verdict": "PARETO_WIN",
+     "pass_rate": {
+      "n": 12,
+      "cand": 1.0,
+      "ref": 0.9583333333333334,
+      "diff": 0.041666666666666664,
+      "ci90": [
+       0.0,
+       0.08333333333333333
+      ],
+      "p_better": 0.6384,
+      "non_inferior": true
+     },
+     "cost_per_solved": {
+      "n": 12,
+      "cand": 0.0248015625,
+      "ref": 0.05705801304347826,
+      "ratio": 0.43467273354053154,
+      "ci90": [
+       0.39008553077407737,
+       0.47388551094688686
+      ],
+      "p_better": 1.0
+     },
+     "dropped_infra_tasks": [],
+     "cand_infra_share": 0.0
+    },
+    "s5": {
+     "n": 10,
+     "infra_share": 0.0,
+     "dropped_infra": 0,
+     "verdict": "PARETO_WIN",
+     "pass_rate": {
+      "n": 10,
+      "cand": 0.95,
+      "ref": 0.95,
+      "diff": 0.0,
+      "ci90": [
+       0.0,
+       0.0
+      ],
+      "p_better": 0.0,
+      "non_inferior": true
+     },
+     "cost_per_solved": {
+      "n": 10,
+      "cand": 0.03697545789473684,
+      "ref": 0.08516922631578948,
+      "ratio": 0.4341410565083645,
+      "ci90": [
+       0.39622621917230194,
+       0.47151333530685224
+      ],
+      "p_better": 1.0
+     },
+     "dropped_infra_tasks": [],
+     "cand_infra_share": 0.0
+    },
+    "s8": {
+     "n": 12,
+     "infra_share": 0.0,
+     "dropped_infra": 0,
+     "verdict": "INCONCLUSIVE",
+     "pass_rate": {
+      "n": 12,
+      "cand": 0.9722222222222222,
+      "ref": 1.0,
+      "diff": -0.02777777777777778,
+      "ci90": [
+       -0.13888888888888892,
+       -0.02777777777777778
+      ],
+      "p_better": 0.0,
+      "non_inferior": false
+     },
+     "cost_per_solved": {
+      "n": 12,
+      "cand": 0.15282155428571428,
+      "ref": 0.2195174638888889,
+      "ratio": 0.6961703710419438,
+      "ci90": [
+       0.6227747957143456,
+       0.7639244280895489
+      ],
+      "p_better": 1.0
+     },
+     "dropped_infra_tasks": [],
+     "cand_infra_share": 0.0
+    },
+    "s9": {
+     "n": 6,
+     "infra_share": 0.0,
+     "dropped_infra": 0,
+     "verdict": "PARETO_WIN",
+     "pass_rate": {
+      "n": 6,
+      "cand": 0.8333333333333334,
+      "ref": 0.8333333333333334,
+      "diff": 0.0,
+      "ci90": [
+       0.0,
+       0.0
+      ],
+      "p_better": 0.0,
+      "non_inferior": true
+     },
+     "cost_per_solved": {
+      "n": 6,
+      "cand": 0.041083386666666666,
+      "ref": 0.08579058666666665,
+      "ratio": 0.478879889541883,
+      "ci90": [
+       0.40676099814371125,
+       0.5481070840649376
+      ],
+      "p_better": 1.0
+     },
+     "dropped_infra_tasks": [],
+     "cand_infra_share": 0.0
+    },
+    "s11": {
+     "n": 1,
+     "infra_share": 0.0,
+     "dropped_infra": 0,
+     "verdict": "PARETO_WIN",
+     "pass_rate": {
+      "n": 1,
+      "cand": 1.0,
+      "ref": 1.0,
+      "diff": 0.0,
+      "ci90": [
+       0.0,
+       0.0
+      ],
+      "p_better": 0.0,
+      "non_inferior": true
+     },
+     "cost_per_solved": {
+      "n": 1,
+      "cand": 0.028483800000000004,
+      "ref": 0.04921573333333334,
+      "ratio": 0.5787539486018022,
+      "ci90": [
+       0.5787539486018022,
+       0.5787539486018022
+      ],
+      "p_better": 1.0
+     },
+     "dropped_infra_tasks": [],
+     "cand_infra_share": 0.0
+    }
+   },
+   "n_tasks": 49
+  },
+  "pi-vanilla": {
+   "aggregate": {
+    "n": 49,
+    "infra_share": 0.0,
+    "dropped_infra": 0,
+    "verdict": "NON_INFERIOR",
+    "pass_rate": {
+     "n": 49,
+     "cand": 0.9625850340136054,
+     "ref": 0.9489795918367347,
+     "diff": 0.013605442176870748,
+     "ci90": [
+      -0.02040816326530612,
+      0.07142857142857142
+     ],
+     "p_better": 0.6538,
+     "non_inferior": true
+    },
+    "cost_per_solved": {
+     "n": 49,
+     "cand": 0.05767172014134276,
+     "ref": 0.056949707168458784,
+     "ratio": 1.012678080516696,
+     "ci90": [
+      0.9570858948221624,
+      1.0614045204266171
+     ],
+     "p_better": 0.3408
+    },
+    "dropped_infra_tasks": [],
+    "cand_infra_share": 0.0
+   },
+   "suites": {
+    "s1": {
+     "n": 8,
+     "infra_share": 0.0,
+     "dropped_infra": 0,
+     "verdict": "PARETO_WIN",
+     "pass_rate": {
+      "n": 8,
+      "cand": 1.0,
+      "ref": 0.875,
+      "diff": 0.125,
+      "ci90": [
+       0.0,
+       0.25
+      ],
+      "p_better": 0.6562,
+      "non_inferior": true
+     },
+     "cost_per_solved": {
+      "n": 8,
+      "cand": 0.006809791666666667,
+      "ref": 0.008338,
+      "ratio": 0.8167176381226514,
+      "ci90": [
+       0.7008454479843284,
+       0.8801736489020889
+      ],
+      "p_better": 1.0
+     },
+     "dropped_infra_tasks": [],
+     "cand_infra_share": 0.0
+    },
+    "s4": {
+     "n": 12,
+     "infra_share": 0.0,
+     "dropped_infra": 0,
+     "verdict": "NON_INFERIOR",
+     "pass_rate": {
+      "n": 12,
+      "cand": 1.0,
+      "ref": 0.9583333333333334,
+      "diff": 0.041666666666666664,
+      "ci90": [
+       0.0,
+       0.08333333333333333
+      ],
+      "p_better": 0.6384,
+      "non_inferior": true
+     },
+     "cost_per_solved": {
+      "n": 12,
+      "cand": 0.0248015625,
+      "ref": 0.024862621739130432,
+      "ratio": 0.9975441351370304,
+      "ci90": [
+       0.9127719744429977,
+       1.0773288227090314
+      ],
+      "p_better": 0.5484
+     },
+     "dropped_infra_tasks": [],
+     "cand_infra_share": 0.0
+    },
+    "s5": {
+     "n": 10,
+     "infra_share": 0.0,
+     "dropped_infra": 0,
+     "verdict": "INFERIOR",
+     "pass_rate": {
+      "n": 10,
+      "cand": 0.95,
+      "ref": 1.0,
+      "diff": -0.05,
+      "ci90": [
+       -0.3,
+       -0.05
+      ],
+      "p_better": 0.0,
+      "non_inferior": false
+     },
+     "cost_per_solved": {
+      "n": 10,
+      "cand": 0.03697545789473684,
+      "ref": 0.0357043,
+      "ratio": 1.0356023754768149,
+      "ci90": [
+       0.9716105130193605,
+       1.1183578863627306
+      ],
+      "p_better": 0.1941
+     },
+     "dropped_infra_tasks": [],
+     "cand_infra_share": 0.0
+    },
+    "s8": {
+     "n": 12,
+     "infra_share": 0.0,
+     "dropped_infra": 0,
+     "verdict": "INCONCLUSIVE",
+     "pass_rate": {
+      "n": 12,
+      "cand": 0.9722222222222222,
+      "ref": 1.0,
+      "diff": -0.02777777777777778,
+      "ci90": [
+       -0.13888888888888892,
+       -0.02777777777777778
+      ],
+      "p_better": 0.0,
+      "non_inferior": false
+     },
+     "cost_per_solved": {
+      "n": 12,
+      "cand": 0.15282155428571428,
+      "ref": 0.1416202861111111,
+      "ratio": 1.0790936699973548,
+      "ci90": [
+       1.015510224336936,
+       1.1511660947935276
+      ],
+      "p_better": 0.0181
+     },
+     "dropped_infra_tasks": [],
+     "cand_infra_share": 0.0
+    },
+    "s9": {
+     "n": 6,
+     "infra_share": 0.0,
+     "dropped_infra": 0,
+     "verdict": "PARETO_WIN",
+     "pass_rate": {
+      "n": 6,
+      "cand": 0.8333333333333334,
+      "ref": 0.8333333333333334,
+      "diff": 0.0,
+      "ci90": [
+       0.0,
+       0.0
+      ],
+      "p_better": 0.0,
+      "non_inferior": true
+     },
+     "cost_per_solved": {
+      "n": 6,
+      "cand": 0.041083386666666666,
+      "ref": 0.04578424,
+      "ratio": 0.8973259502978901,
+      "ci90": [
+       0.8119878453104871,
+       0.989128058075318
+      ],
+      "p_better": 0.9695
+     },
+     "dropped_infra_tasks": [],
+     "cand_infra_share": 0.0
+    },
+    "s11": {
+     "n": 1,
+     "infra_share": 0.0,
+     "dropped_infra": 0,
+     "verdict": "NON_INFERIOR",
+     "pass_rate": {
+      "n": 1,
+      "cand": 1.0,
+      "ref": 1.0,
+      "diff": 0.0,
+      "ci90": [
+       0.0,
+       0.0
+      ],
+      "p_better": 0.0,
+      "non_inferior": true
+     },
+     "cost_per_solved": {
+      "n": 1,
+      "cand": 0.028483800000000004,
+      "ref": 0.0184676,
+      "ratio": 1.5423660898005156,
+      "ci90": [
+       1.5423660898005156,
+       1.5423660898005156
+      ],
+      "p_better": 0.0
+     },
+     "dropped_infra_tasks": [],
+     "cand_infra_share": 0.0
+    }
+   },
+   "n_tasks": 49
+  }
+ },
+ "not_measured": {
+  "tb": [],
+  "internal": []
+ },
+ "notes": [
+  "G9 not mechanically checked for S1 (no transcripts); the token-per-turn control is manual (preregistration)"
+ ],
+ "criterion": {
+  "TB vs cc-vanilla": "FAIL",
+  "TB vs pi-vanilla": "FAIL",
+  "internal vs cc-vanilla": "FAIL",
+  "internal vs pi-vanilla": "FAIL",
+  "(a) overall": "FAIL"
+ },
+ "detail": {
+  "TB vs cc-vanilla": "ahead by the goal's rule (P >= 0.80): no; IC90 excludes 0: accuracy no, US$/solved yes (not shown)",
+  "TB vs pi-vanilla": "ahead by the goal's rule (P >= 0.80): no; IC90 excludes 0: accuracy no, US$/solved no (not shown)",
+  "internal vs cc-vanilla": "ahead by the goal's rule (P >= 0.80): yes; IC90 excludes 0: accuracy no, US$/solved yes (not shown); suites non-inferior 5/6",
+  "internal vs pi-vanilla": "ahead by the goal's rule (P >= 0.80): no; IC90 excludes 0: accuracy no, US$/solved no (not shown); suites non-inferior 4/6"
+ },
+ "inputs": {
+  "~/.local/state/bench/goal11-final-tb21-98d8b53cc188/meta.json": "d2897da0612a552fdd6d6ea549ffa80c8dd2ea18a938385b2f2ee73197a53b80",
+  "~/.local/state/bench/goal11-final-tb21-98d8b53cc188/arms/nycode/meta.json": "9cbb856c010702f6e48ceda1790c84dc89ac5be6cd5c0613de52dfbf8f0d75f9",
+  "~/.local/state/bench/goal11-final-tb21-98d8b53cc188/arms/nycode/runs.jsonl": "f4d56b4bef881ce35047c1af7dea7b41ab08a3fb73fa9673da67f7be49c63c96",
+  "~/.local/state/bench/goal11-final-tb21-98d8b53cc188/load-start.json": "4720caeac8bc960d92b7980e5bf6d545c9846b23e774467996d387c0415d11e2",
+  "~/.local/state/bench/goal11-final-tb21-98d8b53cc188/audit.json": "8ccb0904b2efe03c73d0e43d597899a6a6c5e746ac3952a4aef73264bfb4cb7a",
+  "~/.local/state/bench/sota-tb21-cc336-complete-20261208/arms/cc-vanilla/runs.jsonl": "8800b1c878885e87d333f45a2c7effa280d70823d5b39085ab23dc0ed82adefb",
+  "~/.local/state/bench/sota-tb21-pi180-20261208/arms/pi-vanilla/runs.jsonl": "03cda8f173882627aafdcaf95c083132155a9b8c0b6b3f471be3ec5c48526d99",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s1-sec/meta.json": "56b30ee3fa3ac56ff9607a2872421176785d78b8406a7ef24b86d4522507be62",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s1-sec/runs.jsonl": "47b76a05b8f19f3d35d922289448b24bf3d2635b264c30443b12179d93992078",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s1-sec/load-start.json": "9da359d1f09ab5152016848d507316e1bb47207d16eca0c821777a892a6ad505",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s1-sec/g9.json": "d2012a880f6efffa4480f8f4c06272d190f22cb1b008f2b82ea100a298b1c1be",
+  "~/.local/state/bench/pano-cc336-s1-sec/runs.jsonl": "d80308a0c4f9ffcfc48ab64a4fb46d1c78d017f110ccaf34f0032f3d7a735367",
+  "~/.local/state/bench/pano-pi180-20261208-s1-sec/runs.jsonl": "0cd4807e31010cf958b250dedfcca76c66628171c85164c8be71dcc6870cf906",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s11-security/meta.json": "0de0bfc96ca461477d4142aabee7d6a5f20d741c91967a9736d640190b0690ac",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s11-security/runs.jsonl": "921bcc5f1b79b628ca96bbf82763d6f5b82a384adea4485ed03ff5925d7cae76",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s11-security/load-start.json": "2cb677f4221ac5c01d45703ec5d455c83d75d00a92b885722edad5100b6c4064",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s11-security/g9.json": "0b8082fe0855e061e2cb2c315353601948e51a0466cab1bee18e90e832c8f41a",
+  "~/.local/state/bench/pano-cc336-s11-security/runs.jsonl": "d0f075c1dc535b5c5b58b2884fb70e4b779045f6c2976f64687c495a85d40e6e",
+  "~/.local/state/bench/pano-pi180-20261208-s11-security/runs.jsonl": "93e4136b790f0a7eb61a6cd4f7fbef747e8be63f3ab97d50b58b7d411ae02501",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s4s5/meta.json": "a53b6b8bb579265d7d83cebde4c0948a9de999e7e86e81b27f97a353768cf4de",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s4s5/runs.jsonl": "31d90f9b65c56f6e2ed959320d13e66f240d0b26585461fa241977f9171e90e7",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s4s5/load-start.json": "3ed27bdb50851d527036d0422adf4a616a741dc2a95443ce0f5a336c05f44667",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s4s5/g9.json": "744716c8d60cbd1571801b5ed80d036bff798a7a87857d36a2e2bbd1601e2843",
+  "~/.local/state/bench/pano-cc336-s4s5/runs.jsonl": "88badefa4c36d4057358b0fdf55225ab690370e85e45bb124049c8ac8097d567",
+  "~/.local/state/bench/pano-pi180-20261208-s4s5/runs.jsonl": "a389e16cb127fc9a030d87c8950a0230f7b1f521f69f011d3f618ed070e74b74",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s8-hard/meta.json": "ef209e34f344a6258ff17ea61f0b60265a315f6aad6f79301d3cc7cac8dbf83a",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s8-hard/runs.jsonl": "a8a6a22e2ea9630cb7fea6121b5524315129b7a4768e51102ea31ecec7192e28",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s8-hard/load-start.json": "a400ad750facd03052da1b0ca84f32ca934ef75f38c51d59187db2420d490495",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s8-hard/g9.json": "83b8fef22c4392eb7850fc2703ae9d74b795956173854cf921782dd781391ca0",
+  "~/.local/state/bench/pano-cc336-s8-hard/runs.jsonl": "f68a5dc128bf512747f239a0ab6dbea35c701de3a8c004310697f740236a28e8",
+  "~/.local/state/bench/pano-pi180-20261208-s8-hard/runs.jsonl": "0cdd8cfd8065a1552ee7e885633b334e166b2f8cd443f7f834a6f05dc9583c71",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s9-behavior/meta.json": "c2ab58e4bd661155829a7a066385d87742e4007155d2ccf1586a77e71c00a9f1",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s9-behavior/runs.jsonl": "19095e34848da79ab521a1a6a7723e3d68dc47fe39c5c9bf8eab6db1be445ec7",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s9-behavior/load-start.json": "a44f84cd6bf73f9d0f99c082910b08726a3721aaf917ea91d79c205c50968fa5",
+  "~/.local/state/bench/goal11-final-int-98d8b53cc188-s9-behavior/g9.json": "086d63a18d9d4fa0d0d7a41f872b370ccd596139b946a0691224c17d857d7bb4",
+  "~/.local/state/bench/pano-cc336-s9-behavior/runs.jsonl": "711bf46a6466d343dbbc044ae199e8a4bec526875a493c6c7f4f7c55a3158237",
+  "~/.local/state/bench/pano-pi180-20261208-s9-behavior/runs.jsonl": "53d51b9c5ab315ba19f91ab7e15ea7ddef46e2ac3289ea584fee203e7c6a7bf5"
+ },
+ "tool_sha256": "4bf7d347758c77ddcf6a31ccef0345a97ea02fa8973756b77279c2523f7418ca",
+ "main_checkout": {
+  "head": "98d8b53cc18856f2c45b92816ad6a4663a1a452e",
+  "dirty": false,
+  "stats_sha256": {
+   "bench/stats.py": "1f2106274aa4fb518975f14f1b0a1bb8c8e98ea48c4da999d55e008dbe24f46b",
+   "bench/sota/stats_paired.py": "e6d4b71ef936710f9b31629849ff7fec2f2478b8af8947dff248cf63c950ff44"
+  },
+  "evidence_sha256": "65776fc8d80319781d073e6ee5a55c85363488bb7dc621b78f6f7594c96676f0"
+ }
+}

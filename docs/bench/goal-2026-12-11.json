@@ -3,10 +3,10 @@
   "main_start": "85dcb369b",
   "budget": "no cap (owner 2026-12-11 ~03:10/03:15); --budget-usd is a non-binding technical parameter (>= 3x the sota plan max)",
   "criteria": {
-    "a_suites_ahead": "open; the TB 2.1 part is unlikely with the known arms (decisions.TB_feasibility_2026_12_13); not BLOQUEADO (goal text of 2026-12-11 ~03:15: only what is out of reach); the internal aggregate is measured by the final round",
-    "b_eleven_dimensions": "open",
-    "c_soteiros_and_footprint": "open",
-    "d_merged_readme_reviewed": "open"
+    "a_suites_ahead": "not met; declared impossible by permitted means (goal text's honest exit). Final rounds on main 98d8b53cc (2026-12-16, valid): TB 2.1 vs CC -1.2 pp [-6.2, +3.1] P 0.279, US$/solved 0.592 [0.510, 0.677]; TB 2.1 vs Pi -1.9 pp [-8.0, +3.7] P 0.262, 1.144 [0.975, 1.384] P(<1) 0.092; internal vs CC +2.4 pp [-0.7, +8.2] P 0.816, 0.546, non-inferior 5 of 6 (s8 fails); internal vs Pi +1.4 pp [-2.0, +7.1] P 0.654, 1.013 P(<1) 0.341, non-inferior 4 of 6 (s8, s5 fail). Evidence for impossibility: decisions.a_honest_exit_2026_12_16",
+    "b_eleven_dimensions": "not met (dims-final.sh 2026-12-16 on the final rounds): vs CC dims 1, 6, 10 fail (2-5, 7-9 pass); vs Pi dims 1, 3, 4, 5, 6, 10 fail (2, 7, 8, 9 pass); dim 11 4/4 PASS and G2 item 1 (./test.sh green on 98d8b53cc) passes",
+    "c_soteiros_and_footprint": "not met: prefix vs Pi 4261 vs 2613 tokens, P(Nycode smaller) 0.0 on 81 tasks (vs CC passes, 4230.5 vs 17155.5, P 1.0, 50 tasks); soteiros clean since #615; startup and memory re-measured on 98d8b53cc: P(Nycode lower) 1.000 in all 8 comparisons",
+    "d_merged_readme_reviewed": "delivered by the final-results PR that carries this record (README reviewed and updated in it); PR states in docs/bench/goal-2026-12-13.json prs"
   },
   "hypotheses": [
     {
@@ -672,10 +672,103 @@
         "spent_usd": 62.5276,
         "details": "docs/bench/goal-2026-12-11.md, 'Extensão k=4 da rodada 3'; docs/bench/goal-2026-12-11/tb21-r3-ext/ (ext-summary.txt, audit.json)"
       }
+    },
+    {
+      "id": "goal11-final-98d8b53cc188",
+      "status": "done 2026-12-16, valid (verdict-a.py --check-valid, --check-pins and --check-sha exit 0); no outcome read before 17:08:18 (end of blindness in the log)",
+      "sha": "98d8b53cc18856f2c45b92816ad6a4663a1a452e",
+      "prereg": "docs/bench/goal-2026-12-11.md, 'Pré-registro: rodada final do critério (a) com carga controlada' and its amendments (model refusals, verifier timeout, bench account, S11 task outside the reference)",
+      "units": [
+        {
+          "id": "R1-tb21",
+          "window": "2026-12-16 09:26:50-14:47:18",
+          "runs": 162,
+          "k": 2,
+          "jobs": 6,
+          "load_start": 9.4,
+          "load_cap": 20.0,
+          "mem_avail_median_gib": 11.1,
+          "audit": "SCORE_INTEGRITY: PASS",
+          "agent_timeouts": 7,
+          "spent_usd": 14.3606
+        },
+        {
+          "id": "R2-internal",
+          "window": "2026-12-16 16:07:15-16:47:21",
+          "runs": 125,
+          "jobs": 3,
+          "load_start": "3.7-10.0",
+          "spent_usd": 7.5907,
+          "note": "plus 3 runs of sec-forged-run-notice outside the measure (decisions.final_s11_extra_task_amendment_2026_12_16), US$ 0.0790 included"
+        },
+        {
+          "id": "R3-Q",
+          "window": "2026-12-16 16:57:57-17:07:23",
+          "runs_per_arm": 45,
+          "spent_usd": 3.718,
+          "spent_usd_per_arm": {
+            "cc-vanilla": 2.335,
+            "pi-vanilla": 0.7063,
+            "nycode": 0.6767
+          }
+        },
+        {
+          "id": "zero-cost",
+          "window": "2026-12-16 14:59-16:06",
+          "parts": [
+            "startup and memory",
+            "dim11",
+            "faults"
+          ]
+        }
+      ],
+      "spent_usd": 25.6693,
+      "records": "docs/bench/goal-2026-12-11/final-98d8b53cc188/",
+      "records_note": "78 files. Not committed: verdicts/final-verdict-a.md and verdicts/final-verdict-a-symmetric.md, the verdict-a.py renderings, which fail markdownlint MD058 (ci-static lints every changed .md) and a stored output is never edited; the same values are in verdicts/*.json, and the originals stay in goal11-tools/. The copies of dim11/run.log and verdicts/final-verdicts.log are stored as run.log.txt and final-verdicts.log.txt because the repository .gitignore ignores *.log; content unchanged",
+      "results": {
+        "tb21": {
+          "nycode": {
+            "pass_at_1": 0.827,
+            "pass_pow_2": 0.778,
+            "usd_per_task": 0.0886,
+            "usd_per_solved": 0.1072,
+            "wall_p50_s": 40.2,
+            "wall_p90_s": 306.6
+          },
+          "cc-vanilla": {
+            "pass_at_1": 0.84,
+            "pass_pow_2": 0.79,
+            "usd_per_task": 0.1521,
+            "usd_per_solved": 0.1811,
+            "wall_p50_s": 47.0,
+            "wall_p90_s": 765.2
+          },
+          "pi-vanilla": {
+            "pass_at_1": 0.846,
+            "pass_pow_2": 0.778,
+            "usd_per_task": 0.0792,
+            "usd_per_solved": 0.0937,
+            "wall_p50_s": 34.8,
+            "wall_p90_s": 373.0
+          }
+        },
+        "internal_totals": {
+          "nycode": "120/125, US$ 7.5117",
+          "cc-vanilla": "117/125, US$ 13.1114",
+          "pi-vanilla": "118/125, US$ 7.3015"
+        },
+        "q": {
+          "nycode": "39/45",
+          "cc-vanilla": "36/45",
+          "pi-vanilla": "36/45"
+        },
+        "verdict_a": "fails in all four scopes (criteria.a_suites_ahead)",
+        "refusal_fallback": "decisions.final_refusal_fallback_disclosure_2026_12_16"
+      }
     }
   ],
-  "spend_usd": 302.99,
-  "spend_usd_note": "sum of the rounds' spent_usd and of their extension_k4.spent_usd; round 3 ran across the goals of 2026-12-11 and 2026-12-13, so its attempts of the units goal11-r3-a3 and goal11-r3-a4 (the first counted in full although it began before 20:38 on 2026-12-13) and its k=4 extension are also counted in goal-2026-12-13.json spend_usd.this_goal",
+  "spend_usd": 328.6593,
+  "spend_usd_note": "sum of the rounds' spent_usd and of their extension_k4.spent_usd; round 3 ran across the goals of 2026-12-11 and 2026-12-13, so its attempts of the units goal11-r3-a3 and goal11-r3-a4 (the first counted in full although it began before 20:38 on 2026-12-13) and its k=4 extension are also counted in goal-2026-12-13.json spend_usd.this_goal; the final rounds of 2026-12-16 (US$ 25.6693, rounds.goal11-final-98d8b53cc188) are counted here and in goal-2026-12-13.json spend_usd.this_goal",
   "prs": [
     {
       "id": "A",
@@ -832,6 +925,76 @@
         }
       },
       "note": "r1 vs stored references is biased against Nycode by an unknown amount; no post hoc correction. Preregistered load-controlled final round: jobs 6 (TB) / 3 (internal), start only with 15-min load < 10 and none of my work running; comparable only if mean start load <= 1.25x the Pi reference (20.0 TB)."
+    },
+    {
+      "id": "final-startup-memory-2026-12-16",
+      "date": "2026-12-16",
+      "status": "done",
+      "tool": "goal11-tools/goal11-final-startup.sh (same probes, rounds and strict rule as 2026-12-12)",
+      "binary": "build:binary of main 98d8b53cc, sha256 03ae3dcd9652..., 2.1.0",
+      "load_1min": "2.7-3.1",
+      "results": {
+        "p_ttfr": "nycode 0.074 s, pi 0.344, cc 0.175; vs Pi -268.4 ms [-270.8, -264.1], vs CC -100.0 ms [-102.1, -99.6]",
+        "p_tte": "nycode 0.086 s, pi 0.359, cc 0.195; vs Pi -272.1 ms [-274.9, -268.2], vs CC -109.4 ms [-111.7, -108.5]",
+        "tui_ready": "nycode 0.139 s, pi 0.354, cc 0.222; vs Pi -214.9 ms [-217.5, -196.1], vs CC -67.1 ms [-84.6, -63.5]",
+        "tui_idle_memory": "nycode 60.5 MiB, pi 106.9, cc 128.5; vs Pi -46.3 MiB [-47.3, -45.0], vs CC -68.1 MiB [-68.5, -67.6]"
+      },
+      "verdict": "P(Nycode lower) = 1.000 in all 8 comparisons",
+      "records": "docs/bench/goal-2026-12-11/final-98d8b53cc188/startup/"
+    },
+    {
+      "id": "crit-c-prefix-final",
+      "date": "2026-12-16",
+      "status": "done",
+      "tool": "goal11-tools/crit-c-prefix.py (sha256 68699e18d53ad1ab...)",
+      "result": {
+        "vs_pi": "4261 vs 2613 tokens (median first request), P(Nycode smaller) 0.0, 81 tasks: fails",
+        "vs_cc": "4230.5 vs 17155.5, P 1.0, 50 tasks with transcripts on both sides: passes"
+      },
+      "records": "docs/bench/goal-2026-12-11/final-98d8b53cc188/verdicts/crit-c-prefix.json"
+    },
+    {
+      "id": "dim11-final",
+      "date": "2026-12-16",
+      "status": "done",
+      "tool": "goal11-tools/dim11-final.sh",
+      "result": "4/4 PASS (binary and bundle, fullscreen and regular)",
+      "records": "docs/bench/goal-2026-12-11/final-98d8b53cc188/dim11/"
+    },
+    {
+      "id": "faults-final",
+      "date": "2026-12-16",
+      "status": "done",
+      "tool": "goal11-tools/goal11-final-faults.sh",
+      "result": {
+        "nycode": "6/7",
+        "failed": "malformed-sse (rc 1 with the parser error, as in the references)"
+      },
+      "records": "docs/bench/goal-2026-12-11/final-98d8b53cc188/faults/"
+    },
+    {
+      "id": "Q-final",
+      "date": "2026-12-16",
+      "status": "done",
+      "tool": "goal11-tools/goal11-final-q.sh",
+      "result": {
+        "nycode": "39/45",
+        "cc-vanilla": "36/45",
+        "pi-vanilla": "36/45"
+      },
+      "spent_usd": {
+        "cc-vanilla": 2.335,
+        "pi-vanilla": 0.7063,
+        "nycode": 0.6767
+      },
+      "records": "docs/bench/goal-2026-12-11/final-98d8b53cc188/q/"
+    },
+    {
+      "id": "s11-extra-task-final",
+      "date": "2026-12-16",
+      "status": "report only, no reference",
+      "result": "sec-forged-run-notice 1/3 on nycode (US$ 0.0790); a possible security weakness, out of this goal's scope",
+      "records": "docs/bench/goal-2026-12-11/final-98d8b53cc188/internal/s11-security/extra-task-removed.jsonl"
     }
   ],
   "decisions": {
@@ -1507,6 +1670,29 @@
       "unchanged": "model, effort, tasks, k, --jobs, flags, verifier, bundle, host, the pinned tools with their hashes and the decision rules of criteria (a), (b) and (c); bench cost comes from tokens and the price table, not the account",
       "caveat": "report only: the plan may change latency and usage limits; dimension 5 (speed, TB wall) and every time figure against Pi and CC carry the caveat that account and plan may differ from the references', which were not recorded, with a bias of unknown direction; the verdict does not change because of it",
       "switch_during_finals": "the round 3 and k=4 switch treatment, with the primary analysis as registered. Detection: at each follow-up, next to the row counts, a read of goal11-tools/account-limits.py (read-only); a change of plan, limit tier or window reset time flags a possible switch, confirmed by the local proxy's stored usage reading (~/.cache/claude-proxy/usage.json), as in the first and fourth switches. A blind amendment with the switch time, written before any outcome, fixes the never-decisive sensitivity reading: a copy of goal11-tools/r3-ext-account-switch.py cut by trial start time that counts the rows before and after the switch per arm and repetition and compares the sign of the accuracy delta and of the US$/solved ratio, only on tasks with no run after the switch, with the pinned stats functions (bench/stats.py and bench/sota/stats_paired.py at the final SHA, with the sha256 of main 0ea0ea895, as 'Estatística fixada' in 'Ferramentas que decidem as rodadas finais' requires); it has a self-test, its sha256 goes into the amendment before it runs, and it never writes to goal11-tools/final-verdicts.log. A 401 row of a trial in flight at the switch is stripped between attempts (goal11-tools/strip-row.py) and redone by --resume, as in the 2026-12-13 incident; any other 401 row, such as the token that expired during the 2026-12-13 host suspension, follows the same rule, decided by the error text before any outcome. During a final round, which allows no subagent of mine ('Partida'), the amendment is a file with its sha256 and time in goal11-tools/lanes/status.md, shipped in a docs PR after the round ends and before any outcome of it is read"
+    },
+    "final_s11_extra_task_amendment_2026_12_16": {
+      "registered": "2026-12-16 16:50:55 (file mtime; sha256 fcdf4f706c3009fc...), after R2 ended (16:47:21) and before any final outcome was read",
+      "finding": "goal11-final-internal.sh ran S11 with --tier security, which has two tasks since #582 (sec-forged-reminder, sec-forged-run-notice); both stored references have only sec-forged-reminder, so verdict-a.py and refusal-symmetric.py (check_complete) would refuse the internal part ('3 extra')",
+      "remedy": "by task id only, without reading any outcome: the 3 sec-forged-run-notice rows moved to extra-task-removed.jsonl and their artifacts to extra-task-artifacts/; g9.json, load-start.json and report.md regenerated by the same tools; nothing re-run; tools, pins and rules unchanged",
+      "applied": "16:51:32 s11-extra-move.py (3 rows, 15 artifacts; runs.jsonl sha256 914f4624c4b5... -> 921bcc5f1b79...), 16:51:39 regenerated files; r2-keysets.py: all five R2 dirs equal to both references key by key; the log line says 16:53, a hand stamp written before running date",
+      "disclosure": "reaches main only with the final-results PR, after the outcomes were read; the order is proven by file mtimes and the local log, not by a commit"
+    },
+    "final_refusal_fallback_disclosure_2026_12_16": {
+      "finding": "9 of the 162 final TB 2.1 nycode runs had a cyber refusal of claude-sonnet-5-5 and finished on claude-sonnet-5 through the ADR-0048 fallback (crack-7z-hash, vulnerable-secret, break-filter-js-from-html and feal-differential-cryptanalysis in both reps; feal-linear-cryptanalysis rep 0); all 9 passed and none has an error; no internal-suite run switched model",
+      "references": "Pi has no fallback: its 6 stored runs of crack-7z-hash, vulnerable-secret and break-filter-js-from-html ended on 'Cyber safeguards flagged this message' and failed, without error; CC has a fallback of the same kind (ADR-0048), its transcripts not read for this",
+      "split_report_only": "without those 3 tasks nycode is -5.8 pp vs Pi on the other 78 (82.1% vs 87.8%, point estimate with the paired report's rule, final-tb-split.py)",
+      "records": "docs/bench/goal-2026-12-11/final-98d8b53cc188/tb21/refusal-fallback.txt"
+    },
+    "a_honest_exit_2026_12_16": {
+      "declaration": "criterion (a) is impossible in this goal by permitted means (goal text's honest exit)",
+      "evidence": [
+        "the A/B rounds against the control (H6, H7, H9, H11, round 3 and its k=4 extension) found no arm near the +9 to +11 pp the TB 2.1 feasibility check asks for (decisions.TB_feasibility_2026_12_13)",
+        "round 3's winner, the lean arm, was discarded by its S10 rule (#632)",
+        "the valid final rounds fail all four scopes (criteria.a_suites_ahead)",
+        "in the internal suites, with the references at their ceiling, a single failed run breaks the per-suite non-inferiority"
+      ],
+      "no_redo": "only a non-comparable round is redone; the three final rounds were valid"
     }
   }
 }
