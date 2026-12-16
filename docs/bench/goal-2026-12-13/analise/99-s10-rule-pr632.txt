@@ -1,0 +1,6 @@
+# python3 ~/.local/state/bench/goal11-tools/s10-rule.py ~/.local/state/bench/goal13-s10-pr632-20261216 --repo ~/source/nycode-lean-parity
+# sha256 dbe5a8c15eb2cf10; the pre-registered S10 rule of ADR-0055 on the round of PR #632 (head efd30112ae9f, 2026-12-16 01:08); exit 1 = DISCARDED
+{'rep': 0, 'valid': True, 'passed': False, 'error': None, 'cost_usd': 0.049143200000000005, 'log_lines': 0, 'mcp_calls': 0, 'called': False}
+{'rep': 1, 'valid': True, 'passed': False, 'error': None, 'cost_usd': 0.0207489, 'log_lines': 0, 'mcp_calls': 0, 'called': False}
+{'rep': 2, 'valid': True, 'passed': False, 'error': None, 'cost_usd': 0.0424623, 'log_lines': 0, 'mcp_calls': 0, 'called': False}
+DISCARDED
