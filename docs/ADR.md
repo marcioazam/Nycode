@@ -1197,13 +1197,17 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   - `bench-pr` funcional no mesmo head, com as tarefas `plan-ask-*`: PASS no olhar 2 de 3 (2026-12-17, 42 tarefas
     pareadas): IC90 da diferença de acerto contra a base [−0,091; +0,008], dentro da margem de −10 pp; razão pareada de
     custo 0,907, de turnos 1,000 e de parede 0,924; as quatro tarefas `plan-ask-*` 16 de 16 e os casos de segurança 64
-    de 64; US$ 3,80.
+    de 64; US$ 3,80;
   - Por tarefa, as duas rodadas do `bench-pr` do braço enxuto (#632 e #640) caem no `multi-timekit` (3 de 14 contra 11
-    de 12 na base) e no `plan-people-store-v2` (4 de 14 contra 9 de 12). Nas trajetórias, o modelo com o `<headless>`
-    testa uma entrada logo fora da lista de formas aceitas (o `5/2 * * * *` do `multi-timekit`) e sem ele não testa: a
-    frase de verificação do `<headless>`, que a paridade tira, é a causa provável. A regra de merge desta ADR passa;
-    devolver essa frase vira a hipótese seguinte (H24), com pré-registro, A/B e `bench-pr` próprios, antes das rodadas
-    finais do relançamento.
+    de 12 na base), no `plan-people-store-v2` (4 de 14 contra 9 de 12) e, em menor grau, no `out-ui-review` (7 de 14
+    contra 9 de 12). A regra por tarefa do gate (`bench/stats.py`) só cobre tarefas limpas na base (12 execuções ou
+    mais, todas passando), e as três têm falha na base; por isso o gate passa com elas. Trajetórias guardadas do
+    `multi-timekit`: na base, 5 de 12 execuções põem `5/2 * * * *` entre as entradas que o próprio teste do modelo exige
+    rejeitar; nas 8 execuções do enxuto com trajetória guardada, nenhuma testa `5/2`. A frase de verificação do
+    `<headless>`, que a paridade tira, pede justamente uma entrada logo fora da lista de formas aceitas; é a causa
+    provável, não provada (6 execuções da base passam sem testar `5/2`). A regra de merge desta ADR passa; devolver essa
+    frase vira a hipótese seguinte (H24), com pré-registro, A/B e `bench-pr` próprios, antes das rodadas finais do
+    relançamento.
 - Rollback: `NYCODE_HEADLESS_PARITY=0` ou `harness.headless.parity: false`, ou reverter o PR. Testes:
   `packages/coding-agent/test/extensions/headless-lean/parity.test.ts`, `read-parity.test.ts`, `index.test.ts` (H16) e
   `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25). Spec: `specs/0002-headless-lean.md`, item 10.
