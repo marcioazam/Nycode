@@ -118,11 +118,12 @@ describe("/focus and /color", () => {
 		expect(focused).not.toContain("FIRST-REPLY");
 		expect(focused).toContain("⏺ 1 ferramenta");
 		expect(focused).not.toContain("A-FILE");
-		expect(json(join(rig.box.agentDir, "settings.json")).viewMode).toBe("focus");
+		// /focus redraws before it awaits the write; the saved notice comes after the flush, so read the file after it.
 		const saved = await tui.waitFor("the saved notice", (s) =>
 			squash(s).includes('viewMode = "focus" salvo em settings.json'),
 		);
 		expect(squash(saved)).toContain("Modo foco ligado;");
+		expect(json(join(rig.box.agentDir, "settings.json")).viewMode).toBe("focus");
 
 		await command(tui, "/focus off");
 		const back = await tui.waitFor("the history again", (s) => s.includes("FIRST-PROMPT"));
