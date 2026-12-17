@@ -78,9 +78,9 @@ const tmux = (a: string[], dir: string, opts: object = {}) => {
 	tmuxCalls.push(args);
 	return spawnSync(TMUX, args, { env: cleanEnv(dir), ...opts });
 };
-// tmux exits when its last session ends, and a new-session racing that exit fails ("server exited unexpectedly"): with
-// exit-empty off the private server outlives every session until afterAll's kill-server. A worker killed before afterAll
-// leaves that server running with no session; /tmp/nye-* holds its socket.
+// tmux exits when its last session ends, and a new-session racing that exit fails ("server exited unexpectedly"):
+// with exit-empty off the private server outlives every session until afterAll's kill-server. A worker killed
+// before afterAll leaves that server running with no session; /tmp/nye-* holds its socket.
 beforeAll(() => {
 	const up = tmux(["start-server", ";", "set-option", "-s", "exit-empty", "off"], root, { encoding: "utf8" });
 	assert.equal(up.status, 0, `tmux start-server: ${up.stderr}`);
@@ -410,9 +410,10 @@ test("native e2e: isolation - CLI run by Node, private tmux, allowlisted environ
 	assert.ok(tmuxCalls.every((a) => a[0] === "-S" && a[1] === SOCK && a[2] === "-f" && a[3] === "/dev/null"));
 });
 
-// tmux exits when its last session ends (`exit-empty`, on by default), and a new-session that races that exit fails with
-// "server exited unexpectedly" (124 of 300 back-to-back tries on tmux 3.6): a test then waited 40 s for a prompt in a pane
-// that never existed (gate of 2026-12-17). The harness keeps its private server up until the final kill-server.
+// tmux exits when its last session ends (`exit-empty`, on by default), and a new-session that races that exit
+// fails with "server exited unexpectedly" (124 of 300 back-to-back tries on tmux 3.6): a test then waited 40 s for
+// a prompt in a pane that never existed (gate of 2026-12-17). The harness keeps its private server up until the
+// final kill-server.
 test("native e2e: the private tmux server outlives the end of its last session", async () => {
 	assert.equal(tmux(["new-session", "-d", "-s", "outlive", "sleep 30"], root).status, 0, "new-session");
 	assert.equal(tmux(["kill-session", "-t", "outlive"], root).status, 0, "kill-session");

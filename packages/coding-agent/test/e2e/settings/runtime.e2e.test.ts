@@ -167,7 +167,7 @@ describe.concurrent("httpIdleTimeoutMs", () => {
 			expect(at).toHaveLength(seen + 1);
 			cuts.push(ended - (at[seen] ?? ended));
 		}
-		// Both cuts happen no earlier than their timeout; the larger value keeps the stalled request open at least that long.
+		// Both cuts happen no earlier than their timeout; the larger one keeps the stalled request open at least 3000 ms.
 		expect(cuts[1]).toBeGreaterThanOrEqual(3000);
 		expect(cuts[0]).toBeLessThan(cuts[1] ?? 0);
 	});
