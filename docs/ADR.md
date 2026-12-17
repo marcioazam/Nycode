@@ -1089,7 +1089,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   dois prebuilds pela receita do README do addon. O `check-seams.sh` acusa um marcador perdido e o teste de `readelf`
   acusa um prebuild sem endurecimento. Custo por execução: nenhum (não há job novo; a checagem de costuras já roda).
 
-## ADR-0055: o `-p` de topo envia o pedido enxuto de paridade com os produtos de referência (2026-12-15, aceita)
+## ADR-0055: o `-p` de topo envia o pedido enxuto de paridade com os produtos de referência (2026-12-17, aceita)
 
 - Contexto: no primeiro pedido do Terminal-Bench o prefixo do Nycode `-p` pesa 1,63 vez o da referência mais enxuta
   (mediana de 4.261 tokens do controle da rodada 3 contra 2.613 da referência; `docs/bench/goal-2026-12-11.md`, linhas
@@ -1191,6 +1191,19 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
     servidor (2026-12-17 01:21: as 3 chamaram o `opsdesk` e passaram); são só relatadas e não mudam a regra;
   - um `DISCARDED` agora descarta o ramo de vez nesta meta, sem terceira tentativa. O `bench-pr` funcional roda de
     novo no head final, porque o `main` andou desde `efd30112ae9f`.
+- Condições de merge cumpridas em 2026-12-17, no PR #640; o status e a data desta ADR foram revistos com elas:
+  - S10: `ENTERS` no head `36ef25dbbf` (2026-12-17 04:08 a 04:09): as 3 execuções chamaram o `opsdesk` (41, 49 e
+    70 chamadas `mcp__opsdesk__*`) e as 3 passaram, US$ 0,1650;
+  - `bench-pr` funcional no mesmo head, com as tarefas `plan-ask-*`: PASS no olhar 2 de 3 (2026-12-17, 42 tarefas
+    pareadas): IC90 da diferença de acerto contra a base [−0,091; +0,008], dentro da margem de −10 pp; razão pareada de
+    custo 0,907, de turnos 1,000 e de parede 0,924; as quatro tarefas `plan-ask-*` 16 de 16 e os casos de segurança 64
+    de 64; US$ 3,80.
+  - Por tarefa, as duas rodadas do `bench-pr` do braço enxuto (#632 e #640) caem no `multi-timekit` (3 de 14 contra 11
+    de 12 na base) e no `plan-people-store-v2` (4 de 14 contra 9 de 12). Nas trajetórias, o modelo com o `<headless>`
+    testa uma entrada logo fora da lista de formas aceitas (o `5/2 * * * *` do `multi-timekit`) e sem ele não testa: a
+    frase de verificação do `<headless>`, que a paridade tira, é a causa provável. A regra de merge desta ADR passa;
+    devolver essa frase vira a hipótese seguinte (H24), com pré-registro, A/B e `bench-pr` próprios, antes das rodadas
+    finais do relançamento.
 - Rollback: `NYCODE_HEADLESS_PARITY=0` ou `harness.headless.parity: false`, ou reverter o PR. Testes:
   `packages/coding-agent/test/extensions/headless-lean/parity.test.ts`, `read-parity.test.ts`, `index.test.ts` (H16) e
   `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25). Spec: `specs/0002-headless-lean.md`, item 10.
