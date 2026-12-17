@@ -1,0 +1,7 @@
+31c31
+< | pi-vanilla | 34.8/373.0 | 0.1/17.2/3.5 | n/a | 6.9 | 14.0% | n/a | 0.0% | 0.0% | 515/546 (reg=0) | - | 0 |
+---
+> | pi-vanilla | 34.8/373.0 | n/a/n/a/n/a | n/a | n/a | n/a | n/a | n/a | n/a | - | - | 0 |
+36a37,38
+> - FALHA: pi-vanilla: 158/158 runs missing verifier output
+> - FALHA: pi-vanilla: 158/158 runs missing sota_provenance.json

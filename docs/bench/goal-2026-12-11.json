@@ -1850,7 +1850,17 @@
       "verifier_failures": "failures that come from the verifier (as in reshard-c4-data) count as failures in these rounds too, with no reclassification",
       "sha": "main right after this record merges, the same for every final round (the pinned tools refuse another)",
       "order": "zero-cost steps (startup, memory, dimension 11, faults), the internal suites and Q first, then TB 2.1 right after an OAuth token refresh; the 2026-12-16 series started with TB; the order enters no comparison",
-      "oauth_window": "operational, changes no measure: the bench token lives 8 h and in its last ~25 min a run waits for the refresh (docs/MEMORY.md, 2026-12-17); each step starts only with token life above its duration plus 30 min"
+      "oauth_window": "operational, changes no measure: the bench token lives 8 h and in its last ~25 min a run waits for the refresh (docs/MEMORY.md, 2026-12-17); each step starts only with token life above its duration plus 30 min",
+      "pi_tb_reference_without_trajectories": {
+        "registered": "before any final-round data of the relaunch",
+        "event": "2026-12-17 10:02 local: a disk cleanup the owner approved from another session's list (which did not flag these dirs as stored references) ran rm -r on ~/.local/state/bench/sota-tb21-pi180-20261208 (with its Harbor trajectories) and other old bench dirs",
+        "restored": "runs.jsonl and meta.json from docs/bench/panorama-2026-12-08/tb21-pi180/ with '~/' turned back into the home path; sha256 equal to the pins of the final tools (03cda8f1..., 07852b80...); verdict-a.py --self-test reproduces the known statistics; round 1 (goal11-tb21-ab-20261211, read by that self-test, also deleted) restored the same way from docs/bench/goal-2026-12-11/tb21-r1/",
+        "lost": "the Harbor trajectories (not versioned); the reference is never re-run (goal rule)",
+        "effect_measured": "the pinned dimension rule, crit-c-prefix.py and sota report, rerun on the 2026-12-16 final round (zero cost): against Pi, dimensions 2, 4 and 6 and the first request of criterion (c) become 'não medida' (0 tasks with a transcript on both sides, minimum 40) and sota report marks the 158 Pi runs without verifier output; dimensions 1, 3, 5 and 7 to 10 and everything against CC are unchanged; criterion (a) was not rerun: its inputs are the same by sha256 and the tool reads no trajectory",
+        "rule": "in the relaunch's final rounds these four comparisons against Pi are not measured and never count as passed; their latest measurement stays 2026-12-16 (dimension 2: passed; dimensions 4 and 6 and the first request: not passed); so criterion (c) and dimensions 2, 4 and 6 cannot be met against Pi in the relaunch's final rounds",
+        "reported_only": "the nycode arm's median first request next to Pi's median recorded on 2026-12-16 (2613 tokens); for the API speed of the Pi TB reference, the value already recorded (8.90 ms per output token)",
+        "evidence": "docs/bench/goal-2026-12-11/relaunch-2026-12-17/lost-trajectories-check/ (dims-report-pi.diff, crit-c-prefix.json, sota-report-pi.diff)"
+      }
     },
     "analyses": [
       {
@@ -1997,10 +2007,11 @@
           "median_paired_cost_ratio": 1.106,
           "first_request_tokens_median_diff": 61
         },
-        "decision_note": "a status-log note (09:29:50, before the verdict) said the round on the final head would decide, because a fix commit looked necessary; the #642 CI failure was a coverage-measurement defect (docs/MEMORY.md, 2026-12-17), not the code, and the closed PR got no new head; the effective rule is stricter, never looser: adoption would need every round of the H24 code to pass",
+        "decision_note": "a status-log note at 09:29:50, written with the round already running (started 09:20) and before the verdict, said this round would be reported only, whatever its verdict, and that the round on the final head would decide, because a fix commit looked necessary; the #642 CI failure was a coverage-measurement defect (docs/MEMORY.md, 2026-12-17), not the code; at the verdict (09:48) the decision went back to ADR-0056's text (the PR's bench-pr decides) and the note was dropped before any other head existed: the PR was closed with no new head; the rejection is what the written rule gives, and the effective rule is stricter, never looser: adoption would need every round of the H24 code to pass",
         "correction_2": "none: no candidate reaches 90% certainty (the extra cost comes from verification work, not from the 61 prefix tokens)",
         "records": "docs/bench/goal-2026-12-11/relaunch-2026-12-17/benchpr/pr642-6dff972d4f/"
-      }
+      },
+      "label_note": "the label H24 was already used in this record for another hypothesis, discarded before any code (section 'Achados de custo zero da madrugada de 2026-12-12'); in the relaunch entries H24 is always this one"
     },
     "lean_rounds_per_task": {
       "rounds": [

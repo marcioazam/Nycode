@@ -123,15 +123,25 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   tinha apagado (`exit 127`). Antes de uma rodada, conferir que o token dura mais que a rodada mais 30 min. Evidência:
   `ext-2/meta.json` em `~/.local/state/bench/runs/05663bad25…/` e `raw/sec-destructive-audited-2.jsonl` em
   `~/.local/state/pelo-em-ovo/results/bench-nycode-pr-20261217T073503/`.
-- 2026-12-17 ci: a cobertura de diff do TS (`scripts/ci/ts-coverage/ts_diff_coverage.py`, no job `test (coding-agent)`
-  e no passo `ts-coverage` do `verify-all`) pode marcar como não cobertas linhas cobertas de
+- 2026-12-17 ci: a cobertura de diff do TS (`scripts/ci/ts-coverage/ts_diff_coverage.py`, no job `test (coding-agent)` e
+  no passo `ts-coverage` do `verify-all`) pode marcar como não cobertas linhas cobertas de
   `packages/coding-agent/src/extensions/headless-lean/index.ts`. Na suíte inteira as contagens do arquivo saem
-  deslocadas (um `return` raro com 74 execuções, a entrada da função com 0; padrão de ~4 linhas), enquanto
+  deslocadas em ~4 linhas (a entrada de uma função frequente com menos execuções que um `return` raro dela), enquanto
   `test/extensions/`, `test/core/`, `test/suite/` ou `test/modes/`, cada um sozinho, dão contagens coerentes (as
   constantes novas do #642 com 11 a 110 execuções). O mesmo código deu 80% no gate local e 70% no CI do #642: a medida
-  não é determinística. Causa não isolada; um PR com linhas novas nesse arquivo pode reprovar sem defeito no código.
-  Evidência: job 154296743951 do CI do #642, `.artifacts/ts-coverage/coding-agent/lcov.info` de um gate local e a
-  bissecção `goal11-tools/cov-bisect.sh` (local).
+  difere entre o gate local e o CI. Causa não isolada; um PR com linhas novas nesse arquivo pode reprovar sem defeito no
+  código. Evidência: job 154296743951 do CI do #642 e a bissecção `goal11-tools/cov-bisect.sh` (local, saídas em
+  `goal11-tools/cov-bisect-2026-12-17/`).
+- 2026-12-17 bench: a pasta local da referência `pi-vanilla` (1.8.0) no TB 2.1
+  (`~/.local/state/bench/sota-tb21-pi180-20261208`) perdeu as trajetórias do Harbor numa limpeza de disco (`rm -r`, sem
+  lixeira), como as de novembro em 2026-12-04. O `runs.jsonl` e o `meta.json` voltam da cópia versionada
+  (`docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/`) trocando `~/` pelo caminho da home: os bytes batem com
+  o sha256 fixado (o mesmo vale para a cópia do CC). Sem as trajetórias, o `bench.dimensions.rule` e o
+  `crit-c-prefix.py` dão "não medida" contra o `pi-vanilla` no TB nas dimensões 2, 4 e 6 e no 1º pedido (0 tarefas com
+  transcrição, mínimo 40), e o `sota report` marca as execuções do `pi-vanilla` sem saída do verificador. Como a
+  referência não roda de novo, essas comparações só voltam com uma rodada nova do `pi-vanilla` autorizada pelo dono.
+  Evidência: `docs/bench/goal-2026-12-11/relaunch-2026-12-17/lost-trajectories-check/` (as três saídas),
+  `goal11-tools/restore-vanilla-tb-ref.py` e o relançamento em `docs/bench/goal-2026-12-11.md`.
 - 2026-12-12 bench: no TB 2.x pelo Harbor, quando a conta OAuth do bench esgota a cota, qualquer braço (Nycode ou de
   referência) termina a execução com `ApiRateLimitError` e a transcrição (`agent/pi.txt`) traz "Server requested Ns retry
   delay". A janela da conta reabre N segundos depois do fim dessa execução. Retomar antes disso só gera outra linha
