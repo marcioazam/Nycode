@@ -78,6 +78,10 @@ const tmux = (a: string[], dir: string, opts: object = {}) => {
 	tmuxCalls.push(args);
 	return spawnSync(TMUX, args, { env: cleanEnv(dir), ...opts });
 };
+// tmux exits when its last session ends, and a new-session racing that exit fails ("server exited unexpectedly"): with
+// exit-empty off the private server outlives every session until the final kill-server.
+const serverUp = tmux(["start-server", ";", "set-option", "-s", "exit-empty", "off"], root, { encoding: "utf8" });
+assert.equal(serverUp.status, 0, `tmux start-server: ${serverUp.stderr}`);
 const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -195,11 +199,12 @@ async function session(name: string, command: string, drive: (s: Driver) => Prom
 		.map(([k, v]) => q(`${k}=${v}`))
 		.join(" ");
 	const cmd = `cd ${q(join(dir, "work"))} && env -i ${envArgs} ${q(NODE)} ${q(BIN)} --offline --model fake/m1 --session-dir ${q(join(dir, "sessions"))}; sleep 20`;
-	tmux(["new-session", "-d", "-s", S, "-x", "140", "-y", "40", cmd], dir);
+	const created = tmux(["new-session", "-d", "-s", S, "-x", "140", "-y", "40", cmd], dir, { encoding: "utf8" });
 	const pane = () => tmux(["capture-pane", "-p", "-t", S, "-S", "-80"], dir, { encoding: "utf8" }).stdout.toString();
 	const keys = (...k: string[]) => void tmux(["send-keys", "-t", S, ...k], dir);
 	const lit = (t: string) => void tmux(["send-keys", "-t", S, "-l", "--", t], dir);
 	try {
+		assert.equal(created.status, 0, `tmux new-session: ${created.stderr}`);
 		await waitFor("nycode prompt", () => /─{10}/.test(pane()), 40000);
 		await sleep(1500);
 		await drive({ pane, keys, lit, bodies });
@@ -400,4 +405,15 @@ test("native e2e: isolation - CLI run by Node, private tmux, allowlisted environ
 	const v = tmux(["-V"], dir, { encoding: "utf8" });
 	assert.equal(v.status, 0, "tmux executable");
 	assert.ok(tmuxCalls.every((a) => a[0] === "-S" && a[1] === SOCK && a[2] === "-f" && a[3] === "/dev/null"));
+});
+
+// tmux exits when its last session ends (`exit-empty`, on by default), and a new-session that races that exit fails with
+// "server exited unexpectedly" (124 of 300 back-to-back tries on tmux 3.6): a test then waited 40 s for a prompt in a pane
+// that never existed (gate of 2026-12-17). The harness keeps its private server up until the final kill-server.
+test("native e2e: the private tmux server outlives the end of its last session", async () => {
+	tmux(["new-session", "-d", "-s", "outlive", "sleep 30"], root);
+	tmux(["kill-session", "-t", "outlive"], root);
+	await sleep(300); // with exit-empty on, the server is gone by now
+	const ls = tmux(["list-sessions"], root, { encoding: "utf8" });
+	assert.equal(ls.status, 0, `the server exited with its last session: ${ls.stderr}`);
 });

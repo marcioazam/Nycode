@@ -52,7 +52,11 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   mesmo com novas tentativas. A limpeza espera sair todo processo que cita o diretório privado na linha de comando
   (`pgrep -f`) e só então remove; quem sobra depois do prazo leva SIGKILL. Evidência: CI do #595, job 150747235632
   (`native-cli-e2e.test.ts`, `ENOTEMPTY ... dequeue/agent`); `test/modes/interactive/send-now/teardown.ts` e o teste
-  ao lado.
+  ao lado. No mesmo e2e (2026-12-17): o servidor do tmux sai quando a última sessão acaba (`exit-empty`, ligado por
+  padrão com `-f /dev/null`), e um `new-session` logo depois falha com "server exited unexpectedly" (124 de 300
+  tentativas seguidas no tmux 3.6); o teste seguinte esperava 40 s por uma tela que não existia. O harness liga o
+  servidor privado com `exit-empty off` e confere o status do `new-session`. Evidência: gate do conserto da S10 em
+  2026-12-17 (`native e2e F1`, tela vazia, 0 pedidos) e o teste "outlives the end of its last session".
 
 - 2026-12-02 testes: `./test.sh` herda o `TMPDIR`, e o de um subagente do Nycode é longo
   (`/tmp/nycode-scratch/<pid>-<id>`, `core/subagent/scratch.ts`). Com ele, dois testes do coding-agent falham só
