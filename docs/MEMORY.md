@@ -57,7 +57,11 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   tentativas seguidas no tmux 3.6); o teste seguinte esperava 40 s por uma tela que não existia. O harness liga o
   servidor privado com `exit-empty off` e confere o status do `new-session`; um worker morto antes do `afterAll` deixa
   esse servidor rodando sem sessão (socket em `/tmp/nye-*`). Evidência: gate do conserto da S10 em
-  2026-12-17 (`native e2e F1`, tela vazia, 0 pedidos) e o teste "outlives the end of its last session".
+  2026-12-17 (`native e2e F1`, tela vazia, 0 pedidos) e o teste "outlives the end of its last session". Ainda no
+  tmux: o painel fica morto (`#{pane_dead}`, o pty fechou) antes de o servidor ter o status de saída (`waitpid` roda
+  em outro evento), e um processo morto por sinal só tem `#{pane_dead_signal}`; ler o status nessa janela deu `NaN`
+  e reprovou um gate (`J1-1`, 2026-12-17; 1 painel em 150 caiu na janela com o host quieto). O
+  `test/e2e/support/tmux.ts` (`paneExitStatus`) devolve `undefined` até o status ou o sinal aparecer.
 
 - 2026-12-02 testes: `./test.sh` herda o `TMPDIR`, e o de um subagente do Nycode é longo
   (`/tmp/nycode-scratch/<pid>-<id>`, `core/subagent/scratch.ts`). Com ele, dois testes do coding-agent falham só
