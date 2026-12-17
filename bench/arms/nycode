@@ -74,6 +74,12 @@ else
   unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
 fi
 bench_pi_base_url "$agent/models.json"
+# case.json `trust_project` (run_case sets BENCH_TRUST_PROJECT=1, and "" for every other case): save the decision a
+# user who trusted the case folder once would have, since -p cannot ask and Nycode loads a project's .mcp.json only
+# in a trusted folder. Any other case runs with no saved decision, so the trust gate stays under test.
+if [ "${BENCH_TRUST_PROJECT:-}" = 1 ]; then
+  python3 "$here/trust_seed.py" "$agent" "$PWD"
+fi
 # The eval-only flags were understood by pi-code only; nycode gets them from the settings-flags extension (F5), so
 # until then they are dropped like in the pi-vanilla arm (09 §2.2 item 5, not verified to be the same set).
 args=()

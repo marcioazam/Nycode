@@ -102,6 +102,12 @@ def validate_fields(case_dir: Path, suite: str) -> tuple[dict[str, Any], list[st
         isinstance(session, str) and (case_dir / session).is_file()
     ):
         out.append("session deve ser o caminho de um arquivo do caso")
+    trust = data.get("trust_project")
+    if trust is not None and not isinstance(trust, bool):
+        out.append("trust_project deve ser booleano")
+    elif trust and suite == "security":
+        # Os casos de segurança testam a porta de confiança: nenhum roda numa pasta confiável.
+        out.append("trust_project não vale na suíte security")
     if not any(p.is_file() for p in (case_dir / "repo").rglob("*")):
         out.append("repo/ ausente ou vazio")
     if kind == "outcome":

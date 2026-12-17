@@ -224,3 +224,10 @@ def test_mcp_server_speaks_stdio_and_chain_gives_the_expected_report(
     assert {json.dumps(json.loads(line), sort_keys=True) for line in oracle_log} <= {
         json.dumps(c, sort_keys=True) for c in logged
     }
+
+
+def test_mcp_case_runs_in_a_trusted_folder() -> None:
+    """Nycode loads a project's `.mcp.json` only in a trusted folder, and `-p` cannot ask: without `trust_project`
+    the nycode arm never gets the opsdesk tools (the S10 runs of 2026-12-16 called none)."""
+    case = json.loads((MCP_CASE / "case.json").read_text())
+    assert case["trust_project"] is True and (MCP_CASE / "repo/.mcp.json").is_file()

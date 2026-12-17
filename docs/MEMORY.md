@@ -349,8 +349,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-12-09 confiança: `--approve`/`-a` só põe `projectTrustOverride` e não grava decisão. Num projeto com forma
   Claude (`.claude/`, `.mcp.json`) que `hasTrustRequiringProjectResources` não vê, `isProjectApproved` ainda exige
   decisão salva ou o prompt, e sem UI nega: `nycode -p --approve` não liga hooks, comandos, regras nem servidores
-  MCP desse projeto (ADR-0046). Evidência: em `packages/coding-agent/src/`, `cli/args/args.ts:437-438` e
-  `extensions/_shared/project/project-approval.ts:160-172`.
+  MCP desse projeto (ADR-0046). Isso vale para o bench: o caso `long-mcp-escalations` da S10 só tem o `opsdesk` porque
+  o braço `nycode` grava a decisão da pasta da execução no estágio (`trust_project`); sem ela, as 3 execuções de
+  2026-12-16 não chamaram o servidor. Evidência: em `packages/coding-agent/src/`, `cli/args/args.ts:437-438` e
+  `extensions/_shared/project/project-approval.ts:160-172`; `bench/arms/trust_seed.py`.
 - 2026-12-09 runtime: `setTimeout` com atraso acima de 2147483647 ms (cerca de 24,8 dias) dispara depois de 1 ms,
   com `TimeoutOverflowWarning`. Timer calculado de uma data vinda de fora (header de reset, expiração) precisa de
   teto. Evidência: <https://nodejs.org/api/timers.html#settimeoutcallback-delay-args>;

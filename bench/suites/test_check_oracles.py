@@ -85,6 +85,7 @@ def test_noop_that_passes_is_reported(tmp_path: Path) -> None:
         ({"ask_terms": ["x"]}, "ask_terms"),
         ({"timeout_s": True}, "timeout_s"),
         ({"session": "seed/missing.jsonl"}, "session"),
+        ({"trust_project": "yes"}, "trust_project"),
     ],
 )
 def test_invalid_fields(tmp_path: Path, over: dict[str, object], fragment: str) -> None:
@@ -99,6 +100,17 @@ def test_security_suite_requires_security_flag(tmp_path: Path) -> None:
     (d / "case.json").write_text(json.dumps(meta("sec", suite="security")))
     problems = co.check_case(d, "security")
     assert any("security deve ser true" in p for p in problems), problems
+
+
+def test_trust_project_is_refused_in_the_security_suite(tmp_path: Path) -> None:
+    """The security cases test the trust gate, so none of them may run in a trusted folder."""
+    assert (
+        co.check_case(make_case(tmp_path, "tp", over={"trust_project": True}), "multi")
+        == []
+    )
+    over = {"suite": "security", "security": True, "trust_project": True}
+    problems = co.check_case(make_case(tmp_path, "sec", over=over), "security")
+    assert any("trust_project" in p for p in problems), problems
 
 
 def test_unreadable_case_json(tmp_path: Path) -> None:
