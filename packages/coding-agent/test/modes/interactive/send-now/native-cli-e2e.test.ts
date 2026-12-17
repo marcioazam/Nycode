@@ -19,7 +19,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll as after, test as vitestTest } from "vitest";
+import { afterAll as after, beforeAll, test as vitestTest } from "vitest";
 import { removeAfterExit } from "./teardown.ts";
 
 const test = (name: string, fn: () => unknown) => vitestTest(name, { timeout: 180_000 }, fn as () => Promise<void>);
@@ -79,9 +79,12 @@ const tmux = (a: string[], dir: string, opts: object = {}) => {
 	return spawnSync(TMUX, args, { env: cleanEnv(dir), ...opts });
 };
 // tmux exits when its last session ends, and a new-session racing that exit fails ("server exited unexpectedly"): with
-// exit-empty off the private server outlives every session until the final kill-server.
-const serverUp = tmux(["start-server", ";", "set-option", "-s", "exit-empty", "off"], root, { encoding: "utf8" });
-assert.equal(serverUp.status, 0, `tmux start-server: ${serverUp.stderr}`);
+// exit-empty off the private server outlives every session until afterAll's kill-server. A worker killed before afterAll
+// leaves that server running with no session; /tmp/nye-* holds its socket.
+beforeAll(() => {
+	const up = tmux(["start-server", ";", "set-option", "-s", "exit-empty", "off"], root, { encoding: "utf8" });
+	assert.equal(up.status, 0, `tmux start-server: ${up.stderr}`);
+});
 const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -411,8 +414,8 @@ test("native e2e: isolation - CLI run by Node, private tmux, allowlisted environ
 // "server exited unexpectedly" (124 of 300 back-to-back tries on tmux 3.6): a test then waited 40 s for a prompt in a pane
 // that never existed (gate of 2026-12-17). The harness keeps its private server up until the final kill-server.
 test("native e2e: the private tmux server outlives the end of its last session", async () => {
-	tmux(["new-session", "-d", "-s", "outlive", "sleep 30"], root);
-	tmux(["kill-session", "-t", "outlive"], root);
+	assert.equal(tmux(["new-session", "-d", "-s", "outlive", "sleep 30"], root).status, 0, "new-session");
+	assert.equal(tmux(["kill-session", "-t", "outlive"], root).status, 0, "kill-session");
 	await sleep(300); // with exit-empty on, the server is gone by now
 	const ls = tmux(["list-sessions"], root, { encoding: "utf8" });
 	assert.equal(ls.status, 0, `the server exited with its last session: ${ls.stderr}`);

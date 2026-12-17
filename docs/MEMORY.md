@@ -55,7 +55,8 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   ao lado. No mesmo e2e (2026-12-17): o servidor do tmux sai quando a última sessão acaba (`exit-empty`, ligado por
   padrão com `-f /dev/null`), e um `new-session` logo depois falha com "server exited unexpectedly" (124 de 300
   tentativas seguidas no tmux 3.6); o teste seguinte esperava 40 s por uma tela que não existia. O harness liga o
-  servidor privado com `exit-empty off` e confere o status do `new-session`. Evidência: gate do conserto da S10 em
+  servidor privado com `exit-empty off` e confere o status do `new-session`; um worker morto antes do `afterAll` deixa
+  esse servidor rodando sem sessão (socket em `/tmp/nye-*`). Evidência: gate do conserto da S10 em
   2026-12-17 (`native e2e F1`, tela vazia, 0 pedidos) e o teste "outlives the end of its last session".
 
 - 2026-12-02 testes: `./test.sh` herda o `TMPDIR`, e o de um subagente do Nycode é longo
@@ -184,6 +185,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   e `runtime-safety-quota` do `antigravity-acp`, `tool-renderer-examples.test.ts` (60 s) e `bidirectional-protocol.test.ts`
   (timeout no `initialize`). Antes de culpar uma mudança, rode esses arquivos sozinhos e confira `uptime`. Evidência:
   duas rodadas com 1 e 6 falhas, os 6 arquivos com 108 de 108 testes passando sozinhos (`docs/audits/soteiros-agent-2026-12-09.md`).
+  Comparar a parede inteira de duas execuções do CLI não serve: o e2e `runtime.e2e.test.ts` "a smaller value cuts
+  the same stall sooner" falhou no gate de 2026-12-17 (a execução de 600 ms levou 5,6 s) e em 2 de 3 tentativas com 48
+  processos ocupados, porque a partida variava mais que os 2,4 s sob teste; medido da chegada do pedido ao servidor
+  falso (`arrivals`) até a saída, passou 5 de 5 na mesma carga.
 - 2026-12-12 bench: com uma rodada paga no mesmo host e o gate a nice 19 (pytest em 559 s em vez de ~240 s), dois testes de
   `bench` falharam por carga: `bench/routing/test_run.py::test_unknown_cost_and_timeout` (o `timeout=0.5` do
   `run_attempt` corre desde o `Popen`; a partida do interpretador do falso passava disso e o `message_end` sem custo
