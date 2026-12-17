@@ -11,14 +11,14 @@ import {
 import * as net from "node:net";
 import { dirname, join } from "node:path";
 import * as fc from "fast-check";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	attachBgSession,
 	readBgLogs,
 	runBgCliCommand,
 	stopBgSession,
 } from "../../../src/core/background-sessions/client.ts";
-import { BgDaemonServer } from "../../../src/core/background-sessions/daemon.ts";
+import { BgDaemonServer, createBgStopHook } from "../../../src/core/background-sessions/daemon.ts";
 import {
 	type BgClientFrame,
 	type BgServerFrame,
@@ -149,6 +149,66 @@ describe("Background sessions hardening (U01-RA-005..007)", () => {
 		);
 		await expect(failingDaemon.start()).rejects.toThrow();
 		expect(readSessionLock(badSessionFile)).toBeUndefined();
+	});
+
+	it("F1-1: stop and kill clean the socket and the session lock before the process signal is scheduled", async () => {
+		for (const [force, signal] of [
+			[false, "SIGTERM"],
+			[true, "SIGKILL"],
+		] as const) {
+			const id = `bg-k${signal}`;
+			const file = join(root, `${id}.jsonl`);
+			writeFileSync(file, '{"type":"session","id":"s1"}\n', "utf8");
+			let daemon: BgDaemonServer | undefined;
+			const signalled = new Promise<{ signal: NodeJS.Signals; lockExists: boolean; socketExists: boolean }>(
+				(resolve) => {
+					daemon = new BgDaemonServer({
+						agentDir,
+						id,
+						sessionId: "s1",
+						sessionFile: file,
+						cwd: root,
+						version: "1.0.0",
+						onStopRequested: createBgStopHook(
+							() => daemon,
+							(sig) =>
+								resolve({
+									signal: sig,
+									lockExists: existsSync(`${file}.lock`),
+									socketExists: existsSync(socketPath),
+								}),
+						),
+					});
+				},
+			);
+			if (!daemon) throw new Error("daemon not created");
+			activeDaemons.push(daemon);
+			const socketPath = (await daemon.start()).socketPath;
+			expect(existsSync(`${file}.lock`)).toBe(true);
+			expect((await stopBgSession({ agentDir, target: id, force })).ok).toBe(true);
+			expect(await signalled).toEqual({ signal, lockExists: false, socketExists: false });
+		}
+	});
+
+	it("F1-1: the process signal still comes when the daemon's cleanup never finishes (bounded wait)", async () => {
+		vi.useFakeTimers();
+		try {
+			const stuck = { stop: () => new Promise<void>(() => {}) };
+			const signals: string[] = [];
+			const done = createBgStopHook(
+				() => stuck,
+				(sig) => signals.push(sig),
+				30,
+			)(true);
+			await vi.advanceTimersByTimeAsync(29);
+			expect(signals).toEqual([]);
+			await vi.advanceTimersByTimeAsync(1);
+			await done;
+			await vi.runOnlyPendingTimersAsync();
+			expect(signals).toEqual(["SIGKILL"]);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("U01-RA-006: store rejects symlink meta.json, loose/empty token files, and incomplete meta.json", () => {

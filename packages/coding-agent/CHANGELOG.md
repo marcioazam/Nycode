@@ -201,6 +201,18 @@
 - The cross-session delivery confirmation says how many characters of a message longer than 400 it does not show (`… (N more characters)`); the server delivers up to 1 MiB
 - A settings write waits up to 5 s for another process's lock instead of failing after about 200 ms, so concurrent writers on a slow disk no longer lose a write; read-only loads keep the 200 ms wait.
 - The MCP docs and the conformance notes no longer say that nycode does not support elicitation: it answers elicitation requests (form and URL) from servers, including `2026-07-28` ones, and declines them when there is no UI. Sampling requests still fail. A test covers the answer on `2026-07-28`.
+- `nycode stop` and `nycode kill` end a background session after its daemon removed the control socket and the session lock; the signal was sent before, so both files stayed behind
+- `nycode respawn` of a background session that ignores the stop for 10 s restores the session's `running` status before reporting the error, so a retry stops it again instead of starting a second process on the same session
+- `nycode respawn` no longer passes the caller's `NYCODE_BG_WORKTREE` to a session that has no worktree, which could make `nycode rm` remove the caller's worktree and branch
+- `editorPaddingX` with a non-numeric value in `settings.json` reads as the default (0); it read as `NaN`
+- `--no-skills` and `--bare` register no `/<plugin>:<skill>` commands
+- With `experimental.lspV2`, `lsp_diagnostics` reports `cold` for an edited file whose server answers only with an older publish that names no document version; it reported the file as clean
+- The `fallbackReason` of an algorithmic compaction fallback has bearer tokens and other credentials redacted
+- Compaction falls back to the algorithmic summary when resolving the summary request (virtual-model routing, auth refresh) fails with a transient error, as it does for the same error at the model call; a missing API key still fails
+- A live `/settings` change of `markdown.mermaid` now applies to the next render instead of the value read at session start
+- `/cd` is refused, not reported as done, when no command-context actions are bound (ACP, SDK)
+- `/painel` notifies instead of doing nothing in RPC and ACP, where `custom()` is a no-op
+- The UI prompt tracker no longer emits `ui_prompt` events for no-op `confirm`, `input`, `editor` and `custom`
 
 ### Removed
 

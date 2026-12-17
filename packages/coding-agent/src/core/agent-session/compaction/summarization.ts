@@ -15,6 +15,7 @@ import {
 	type Usage,
 } from "@nycode/ai/compat";
 import { activeGoalCondition } from "../../../extensions/_shared/goal/active-goal.ts";
+import { redactSecretsText } from "../../../text/redact-secrets.ts";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "../../auth/auth-guidance.ts";
 import { algorithmicCompaction, algorithmicFallback } from "../../compaction/compaction.ts";
 import {
@@ -194,7 +195,14 @@ export class Summarization {
 		// compaction.mode "algorithmic" calls no model (docs/settings.md): no routing, no cache-reuse or textual request.
 		if (preparation.settings.mode === "algorithmic") return algorithmicCompaction(preparation, customInstructions);
 		// Resolve the request only when Nycode summarizes itself: routing may call models or fail.
-		const request = await this.getSummarizationRequestAuth(model, signal);
+		let request: Awaited<ReturnType<Summarization["getSummarizationRequestAuth"]>>;
+		try {
+			request = await this.getSummarizationRequestAuth(model, signal);
+		} catch (error) {
+			// A transient routing or auth-refresh failure is as recoverable as one at the stream; anything else rethrows.
+			if (signal.aborted) throw error;
+			return algorithmicFallback(preparation, customInstructions, error, signal);
+		}
 		const retry = this.#s.settingsManager.getRetrySettings();
 		const callbacks = this.summarizationRetryCallbacks({ source: "compaction", reason });
 		// Finding 22: reuse the session's cached prefix when the context still fits and the request
@@ -224,7 +232,7 @@ export class Summarization {
 				}
 				// The fallback stays, but not silently: the reason and the tokens of the lost attempt are kept (F-09).
 				fallback = {
-					reason: error.message,
+					reason: redactSecretsText(error.message),
 					usage: error.usage,
 				};
 			}

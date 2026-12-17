@@ -22,16 +22,29 @@ export class UIPromptTracker {
 	wrap(ui: ExtensionUIContext): ExtensionUIContext {
 		return {
 			...ui,
-			// A partial UI spreads noOpUIContext (ACP's overrides only confirm): its no-op select opens no dialog, and kept
-			// as it is, it tells a caller that this UI cannot select (core/permissions/gate.ts asks it with confirm).
+			// A partial UI spreads noOpUIContext (ACP's overrides only confirm): a no-op dialog opens nothing, so it emits no
+			// prompt events. `select` kept as it is also tells a caller that this UI cannot select (core/permissions/gate.ts
+			// asks it with confirm).
 			select:
 				ui.select === noOpUIContext.select
 					? ui.select
 					: (title, options, opts) => this.#run("select", title, () => ui.select(title, options, opts)),
-			confirm: (title, message, opts) => this.#run("confirm", title, () => ui.confirm(title, message, opts)),
-			input: (title, placeholder, opts) => this.#run("input", title, () => ui.input(title, placeholder, opts)),
-			editor: (title, prefill) => this.#run("editor", title, () => ui.editor(title, prefill)),
-			custom: (factory, options) => this.#run("custom", undefined, () => ui.custom(factory, options)),
+			confirm:
+				ui.confirm === noOpUIContext.confirm
+					? ui.confirm
+					: (title, message, opts) => this.#run("confirm", title, () => ui.confirm(title, message, opts)),
+			input:
+				ui.input === noOpUIContext.input
+					? ui.input
+					: (title, placeholder, opts) => this.#run("input", title, () => ui.input(title, placeholder, opts)),
+			editor:
+				ui.editor === noOpUIContext.editor
+					? ui.editor
+					: (title, prefill) => this.#run("editor", title, () => ui.editor(title, prefill)),
+			custom:
+				ui.custom === noOpUIContext.custom
+					? ui.custom
+					: (factory, options) => this.#run("custom", undefined, () => ui.custom(factory, options)),
 		};
 	}
 

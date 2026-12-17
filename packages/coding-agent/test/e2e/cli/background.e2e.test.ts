@@ -98,11 +98,24 @@ describe("--bg and the session commands", () => {
 			["bgkill", "kill"],
 		] as const) {
 			const id = await startBackground(name);
-			const sessions = JSON.parse((await runCli(box, ["agents", "--json"])).stdout) as { id: string; pid: number }[];
-			const pid = sessions.find((s) => s.id === id)?.pid ?? 0;
-			expect(alive(pid), name).toBe(true);
+			const sessions = JSON.parse((await runCli(box, ["agents", "--json"])).stdout) as {
+				id: string;
+				pid: number;
+				sessionFile: string;
+				socketPath: string;
+			}[];
+			const session = sessions.find((s) => s.id === id);
+			if (!session) throw new Error(`${id} missing from agents --json`);
+			const lock = `${session.sessionFile}.lock`;
+			expect(alive(session.pid), name).toBe(true);
+			// Both files exist while the session runs, so the checks after the stop cannot pass on a wrong path.
+			expect(existsSync(lock), `${name} session lock while running`).toBe(true);
+			expect(existsSync(session.socketPath), `${name} control socket while running`).toBe(true);
 			expect((await runCli(box, [command, name])).code, name).toBe(0);
-			await eventually(`the ${name} process gone`, async () => !alive(pid), 10_000);
+			await eventually(`the ${name} process gone`, async () => !alive(session.pid), 10_000);
+			// F1-1: the daemon removes its control socket and the session lock before the signal ends it.
+			expect(existsSync(lock), `${name} session lock`).toBe(false);
+			expect(existsSync(session.socketPath), `${name} control socket`).toBe(false);
 		}
 	});
 });

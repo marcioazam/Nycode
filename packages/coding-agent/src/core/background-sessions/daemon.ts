@@ -346,10 +346,45 @@ export class BgDaemonServer {
 				if (this.onStopRequested) {
 					await this.onStopRequested(frame.force === true);
 				}
-				await this.stop(frame.force ? "Killed by client" : "Stopped by client", "stopped");
+				await this.stop(bgStopReason(frame.force === true), "stopped");
 				return;
 		}
 	}
+}
+
+const bgStopReason = (force: boolean): string => (force ? "Killed by client" : "Stopped by client");
+
+/** Upper bound of the cleanup before the signal: under client.ts stopBgSession's 3 s fallback, so a connection that
+ * keeps `srv.close()` open cannot hold the process. */
+const BG_STOP_CLEANUP_MS = 2000;
+
+/**
+ * `onStopRequested` hook that ends the process like the socket-less fallback in client.ts stopBgSession: SIGTERM for
+ * stop, SIGKILL for kill. The daemon cleans up first (socket, session lock, meta), then the signal is scheduled;
+ * a signal sent earlier left the socket and the lock behind. The cleanup gets at most `cleanupMs`.
+ */
+export function createBgStopHook(
+	getDaemon: () => Pick<BgDaemonServer, "stop"> | undefined,
+	signalSelf: (signal: "SIGTERM" | "SIGKILL") => void,
+	cleanupMs = BG_STOP_CLEANUP_MS,
+): (force: boolean) => Promise<void> {
+	return async (force) => {
+		let timer: NodeJS.Timeout | undefined;
+		try {
+			const stop = getDaemon()?.stop(bgStopReason(force));
+			if (stop) {
+				await Promise.race([
+					stop,
+					new Promise<void>((resolve) => {
+						timer = setTimeout(resolve, cleanupMs);
+					}),
+				]);
+			}
+		} finally {
+			clearTimeout(timer);
+			setImmediate(() => signalSelf(force ? "SIGKILL" : "SIGTERM"));
+		}
+	};
 }
 
 export interface SpawnDetachedBgOptions {

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
+import { type Settings, SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
 
 describe("SettingsManager display and shell settings", () => {
 	const testDir = join(process.cwd(), "test-settings-tmp-display");
@@ -36,6 +36,12 @@ describe("SettingsManager display and shell settings", () => {
 		])("reads %s from the file as %s", (stored, expected) => {
 			const manager = SettingsManager.inMemory(stored === undefined ? {} : { editorPaddingX: stored });
 			expect(manager.getEditorPaddingX()).toBe(expected);
+		});
+
+		it("reads a non-numeric value from the file as the default, not NaN", () => {
+			// A hand-edited file reaches the manager unchecked, so the type system cannot rule the value out.
+			const manager = SettingsManager.inMemory({ editorPaddingX: "abc" } as unknown as Partial<Settings>);
+			expect(manager.getEditorPaddingX()).toBe(0);
 		});
 	});
 
