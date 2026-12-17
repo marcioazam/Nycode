@@ -1240,7 +1240,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   linhas de `<rules>` saem, o contrato reduzido, a superfície do `read` e a retirada do `web_fetch` não mudam. O bloco
   completo das sessões headless sem paridade fica byte a byte o mesmo (`HEADLESS_ASK` + `\n` + `HEADLESS_VERIFY`). O
   prefixo cresce uma estimativa de 40 a 50 tokens (a rodada do `bench-pr` registra `first_request_tokens`), ainda abaixo
-  da mediana de 2.613 tokens do primeiro pedido da referência Pi; o braço enxuto mediu 2.437 na rodada 3.
+  da mediana de 2.613 tokens do primeiro pedido da referência mais enxuta; o braço enxuto mediu 2.437 na rodada 3.
 - Regra de adoção, registrada antes de qualquer dado desta mudança: o `bench-pr` funcional na cabeça deste PR decide.
   Ele é o A/B pré-registrado desta hipótese: execuções do PR contra a base, pareadas por tarefa, com o portão sequencial
   e as regras do `bench/gate.py`. Vale a regra da meta (`docs/bench/goal-2026-12-11.md`, ciclo, passo 5: "custo menor,
