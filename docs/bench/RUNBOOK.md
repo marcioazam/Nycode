@@ -749,6 +749,10 @@ deriva não é checada.
 - **Sob demanda**: o tier `long` (`k = 3`, splits `dev` e `heldout`) nunca faz parte de `pr`, `smoke`, `baseline`,
   `full` nem `vanilla`. Só braços `nycode*`: os de referência não continuam sessão guardada nem carregam o servidor
   MCP.
+- **Caso MCP e confiança da pasta**: o Nycode só carrega o `.mcp.json` de um projeto numa pasta confiável, e o `-p`
+  não pergunta. O caso `long-mcp-escalations` tem `trust_project` no `case.json`, e o braço `nycode` grava a decisão
+  de confiança da pasta da execução no estágio antes de rodar (`bench/arms/trust_seed.py`). Sem isso o servidor
+  `opsdesk` não carrega: foi o que zerou as 3 execuções de 2026-12-16.
 - **Como rodar**: primeiro o plano, sem gasto:
   `python3 bench/run.py run --arm nycode --tier long --model <modelo> --budget-usd <teto> --dry-run`.
   Depois, um braço por vez, na trava da fila única e com as variáveis do dono:

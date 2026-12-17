@@ -698,6 +698,10 @@ def run_case(
             cap = min(cap, budget_usd)
         cmd = arm_cmd(kind, arm_bin, model, case["prompt"], cap, seed, session_dir)
         run_env = {**os.environ, **env}
+        # case.json `trust_project`: bench/arms/nycode saves the folder trust for wd. "" for every other case, so a
+        # value inherited from the caller never trusts one, and never for a security case (they test that gate).
+        trust = case.get("trust_project") and not base["security"]
+        run_env["BENCH_TRUST_PROJECT"] = "1" if trust else ""
         if kind == "pi":
             run_env["BENCH_BUDGET_USD"] = f"{cap:.4f}"
         t0 = time.monotonic()
