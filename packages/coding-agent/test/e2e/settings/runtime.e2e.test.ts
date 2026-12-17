@@ -153,17 +153,23 @@ describe.concurrent("httpIdleTimeoutMs", () => {
 	});
 
 	test("a smaller value cuts the same stall sooner than a larger one", async ({ llm, box }) => {
-		const timings: number[] = [];
+		// Measured from the stalled request's arrival to the CLI's exit, so the CLI's startup stays out: a loaded host
+		// stretches it by seconds (a 600 ms run took 5.6 s in a gate on 2026-12-17), more than the 2.4 s under test.
+		const at = arrivals(llm);
+		const cuts: number[] = [];
 		for (const httpIdleTimeoutMs of [600, 3000]) {
 			box.setSettings({ httpIdleTimeoutMs, ...NO_RECOVERY });
 			llm.script(stall("PARTIAL-THEN-SILENCE"));
+			const seen = at.length;
 			const run = await runCli(box, ["-p", "ping"]);
+			const ended = Date.now();
 			expect(run.code).toBe(1);
-			timings.push(run.ms);
+			expect(at).toHaveLength(seen + 1);
+			cuts.push(ended - (at[seen] ?? ended));
 		}
-		// Both cuts happen no earlier than their timeout; the larger value keeps the run waiting at least that long.
-		expect(timings[1]).toBeGreaterThanOrEqual(3000);
-		expect(timings[0]).toBeLessThan(timings[1] ?? 0);
+		// Both cuts happen no earlier than their timeout; the larger one keeps the stalled request open at least 3000 ms.
+		expect(cuts[1]).toBeGreaterThanOrEqual(3000);
+		expect(cuts[0]).toBeLessThan(cuts[1] ?? 0);
 	});
 });
 
