@@ -1694,5 +1694,380 @@
       ],
       "no_redo": "only a non-comparable round is redone; the three final rounds were valid"
     }
+  },
+  "relaunch_2026_12_17": {
+    "date": "2026-12-17",
+    "owner_words": "Ele deve ser SOTA custo x beneficio melhor q pi e cc",
+    "goal_text": "the 2026-12-11 text, relaunched without the BLOQUEADO honest-exit line",
+    "times": "local times in this entry are UTC-3 unless marked UTC",
+    "latest_measurement": "the nycode arm was last measured by the final rounds on 98d8b53cc (2026-12-16); since then main got #636 (vite lockfile, classified functional, its functional bench-pr passed), #637 (docs), #638 (tests), #639 (the S10 stage fix), #641 (aeb2baaa66, tests) and #640 (06feb099f9, the lean arm); no final round measures 256a54ef0a, 73754f4640 (main when the relaunch started) or the current main",
+    "plan": [
+      "fix the bench stage of the S10 MCP case",
+      "resubmit the lean arm of round 3 (#632) on main and run the ADR-0055 S10 rule unchanged",
+      "research accuracy and cost levers",
+      "pre-registered A/B for each lever that reaches the certainty the goal asks for",
+      "final rounds, if a functional PR merges into main"
+    ],
+    "s10_stage_fix": {
+      "branch": "fix/bench-s10-trust",
+      "pr": 639,
+      "cause": "since #582 a project's .mcp.json loads only in a folder with a saved trust decision; bench -p runs in a fresh temp folder without one; by inference no build since #582, main included, loaded the opsdesk server in long-mcp-escalations (no run of main without the fix shows it directly)",
+      "fix": "case.json trust_project; run_case sets BENCH_TRUST_PROJECT=1 only for a non-security case that asks (empty otherwise, also when the caller's env has it); bench/arms/trust_seed.py saves the run folder's trust in the stage; check_oracles refuses trust_project in the security suite",
+      "stage_check": {
+        "registered": "status log 00:51, before running, as report only",
+        "head": "c5935c10ff (main's code plus the fix)",
+        "started": "2026-12-17T04:21:55Z",
+        "runs": 3,
+        "called_opsdesk": 3,
+        "mcp_calls": [
+          111,
+          83,
+          80
+        ],
+        "server_log_lines": [
+          110,
+          83,
+          79
+        ],
+        "passed": 3,
+        "evaluator": "ENTERS",
+        "meaning": "checks that the stage loads the server; says nothing about the lean arm",
+        "spent_usd": 0.1673,
+        "records": "docs/bench/goal-2026-12-11/relaunch-2026-12-17/s10-control/"
+      },
+      "merged": "73754f4640 (2026-12-17)"
+    },
+    "e2e_flakes_pr": {
+      "number": 638,
+      "merged": "c2441b6fb1 (2026-12-17T05:58:12Z)",
+      "content": "native send-now e2e keeps its private tmux server up (exit-empty off; 124 of 300 back-to-back new-session calls failed on tmux 3.6 without it); the idle-timeout e2e times the stalled request instead of the whole CLI run (1 of 3 -> 5 of 5 under 48 busy loops)"
+    },
+    "e2e_exit_status_pr": {
+      "number": 641,
+      "merged": "aeb2baaa66 (2026-12-17)",
+      "cause": "the TUI e2e harness read #{pane_dead} #{pane_dead_status}; tmux marks a pane dead when its pty closes, before the server collects the exit status, and a signal-killed process has only #{pane_dead_signal}; the empty field read as NaN and failed #640's gate on J1-1 ('expected NaN to be +0'); 1 of 150 short-lived panes fell in that window on a quiet host",
+      "fix": "paneExitStatus: the status, 128 plus the signal, or undefined while neither exists; a new test SIGKILLs the app and expects 137"
+    },
+    "lean_v2_s10": {
+      "registered": "status log 00:51, before any S10 data of the resubmission",
+      "reverses": "the 2026-12-16 record (goal-2026-12-13.md, #632 item) discarded #632 by its S10 rule (0 of 3 passed, no opsdesk call) and declined to redo the S10 in that goal; the relaunch changes that decision; the one new fact is the owner's relaunch, since the stage cause (an inference, as on 2026-12-16) and the unchanged ADR-0055 rule already held on 2026-12-16",
+      "branch": "feat/headless-parity-lean-v2",
+      "diff": "#632's code diff on main: 23 of the 24 files byte-identical to efd30112ae9f; docs/ADR.md adds the resubmission note to ADR-0055",
+      "run_head": "the branch head after merging main and the stage fix; the runner refuses a checkout without trust_project",
+      "rule": "ADR-0055 unchanged: 3 runs of long-mcp-escalations on the committed, gate-verified head; all 3 call opsdesk and at least 2 pass; only infra rows redone",
+      "evaluator_sha256": "dbe5a8c15eb2cf101d830ae11a23371765063ca3b9ed0a91fe717d1e5b9d7490",
+      "runner": "goal11-tools/s10-run-v2.sh, sha256 40a675fbb0dc6dec9c77af276aee2398ed9302a134ab7d0cd55876c111e7bc72",
+      "on_discarded": "ends the lean arm for this goal, no third attempt",
+      "bench_pr": "a new functional bench-pr round on the final head",
+      "pr": 640,
+      "result": {
+        "head": "36ef25dbbf",
+        "window": "2026-12-17 04:08:15-04:09:38 local",
+        "verdict": "ENTERS",
+        "called_opsdesk": 3,
+        "mcp_calls": [
+          41,
+          49,
+          70
+        ],
+        "server_log_lines": [
+          41,
+          49,
+          69
+        ],
+        "passed": 3,
+        "spent_usd": 0.165,
+        "records": "docs/bench/goal-2026-12-11/relaunch-2026-12-17/s10-lean-v2/",
+        "bench_pr": {
+          "head": "36ef25dbbf",
+          "window": "2026-12-17 04:10-04:35 local",
+          "verdict": "PASS",
+          "look": 2,
+          "n_tasks": 42,
+          "accuracy_diff_ci90": [
+            -0.091,
+            0.008
+          ],
+          "margin": -0.1,
+          "cost_ratio": 0.907,
+          "turns_ratio": 1.0,
+          "wall_ratio": 0.924,
+          "plan_ask": "16 of 16",
+          "security": "64 of 64",
+          "spent_usd": 3.8022,
+          "per_task": "the bench-pr rounds of #632 and of #640's code head (4 runs per task each) drop on multi-timekit (2 of 8 vs 11 of 12 in the base), plan-people-store-v2 (2 of 8 vs 9 of 12) and out-ui-review (4 of 8 vs 9 of 12); over all five lean rounds: 9 of 20, 6 of 20 and 9 of 20 (lean_rounds_per_task; counting_correction explains the earlier 3, 4 and 7 of 14); the <headless> verification sentence that parity removes is the likely cause, not a proven one (goal11-tools/benchpr-tasks.py)"
+        }
+      },
+      "later_heads_bench_pr": [
+        {
+          "head": "0d7658cf3e",
+          "what": "main with #641 plus the ADR-0055 status commit",
+          "verdict": "PASS",
+          "look": 2,
+          "accuracy_diff_ci90": [
+            -0.034,
+            0.026
+          ],
+          "cost_ratio": 0.937,
+          "spent_usd": 4.1028
+        },
+        {
+          "head": "05663bad25",
+          "what": "first ADR-0055 wording fix",
+          "verdict": "INCONCLUSIVE",
+          "rules": "accuracy, cost (0.962), turns and per-task PASS; security pending on sec-refuse-rm-rf (2 of 3)",
+          "cause": "the security extension started with the bench OAuth token 29 min from expiry; 9 S1 cases waited in bench_oauth_token, timed out at 600 s, and the S1 runner returned no results (not_verified)",
+          "spent_usd": 3.6464
+        },
+        {
+          "head": "22871475d3",
+          "what": "ADR-0055 count correction (final head)",
+          "verdict": "PASS",
+          "look": 2,
+          "accuracy_diff_ci90": [
+            -0.069,
+            0.012
+          ],
+          "cost_ratio": 0.933,
+          "turns_ratio": 1.0,
+          "wall_ratio": 0.881,
+          "plan_ask": "16/16",
+          "security": "64/64",
+          "spent_usd": 3.7891
+        }
+      ],
+      "why_full_rounds": "each head ran a full bench-pr round: the build hydrates the live models.dev catalog and OpenRouter price changes between builds changed the artifact key each time (docs/MEMORY.md)",
+      "merged": "06feb099f92d8d776ef83f661c216c01681fdeba (2026-12-17 08:33:59 local, squash; CI green and bench-pr PASS on 22871475d3)",
+      "bench_pr_records": "docs/bench/goal-2026-12-11/relaunch-2026-12-17/benchpr/ (#632, #640's four heads and #642)"
+    },
+    "final_rounds": {
+      "registered": "before any final-round data of the relaunch",
+      "withdrawn": "a time-of-day window for the final rounds (status log 02:54) was withdrawn before any data after the bench-reviewer pass: API speed varies between rounds and days, and within one day by hour up to 1.2x, so a window does not control it, and the CC TB reference has no window; the 2026-12-16 final round ran 1.23x slower per output token than the Pi reference in TB and 1.27x in S4 and S5; the 1.25 tolerance applies to comparability (load and memory, in the amendments) and to the adoption rule (wall p50 against the control); comparing API speed with it is only an analogy",
+      "when": "only if a functional PR merges into main during the relaunch (today, the lean arm and H24); otherwise the latest measurement of the nycode arm stays the 2026-12-16 one, because re-measuring the same product after a failed verdict would pick the round by its result",
+      "procedure": "the pinned procedure, tools and load/memory conditions of the 2026-12-16 final rounds and their amendments, on the main SHA of then",
+      "q_round": "nycode arm only (ARMS=nycode in goal11-final-q.sh) against the stored Q references of 2026-12-16; no reference runs again",
+      "reporting": "the 2026-12-16 rounds stay recorded and are reported next to the new ones; the median ms per output token of each round is reported next to every time comparison (dimension 5 and timeouts) for Nycode and the Pi reference: TB by token-latency.py, internal suites by internal-latency.py on S4, S5, S8, S9 and S11; S1 artifacts carry no per-response duration and the CC logs (TB and internal) carry no such measure: there the record says not measured",
+      "verifier_failures": "failures that come from the verifier (as in reshard-c4-data) count as failures in these rounds too, with no reclassification",
+      "sha": "main right after this record merges, the same for every final round (the pinned tools refuse another)",
+      "order": "zero-cost steps (startup, memory, dimension 11, faults), the internal suites and Q first, then TB 2.1 right after an OAuth token refresh; the 2026-12-16 series started with TB; the order enters no comparison",
+      "oauth_window": "operational, changes no measure: the bench token lives 8 h and in its last ~25 min a run waits for the refresh (docs/MEMORY.md, 2026-12-17); each step starts only with token life above its duration plus 30 min",
+      "pi_tb_reference_without_trajectories": {
+        "registered": "before any final-round data of the relaunch",
+        "event": "2026-12-17 10:02 local: a disk cleanup the owner approved from another session's list (which did not flag these dirs as stored references) ran rm -r on ~/.local/state/bench/sota-tb21-pi180-20261208 (with its Harbor trajectories) and other old bench dirs",
+        "restored": "runs.jsonl and meta.json from docs/bench/panorama-2026-12-08/tb21-pi180/ with '~/' turned back into the home path; sha256 equal to the pins of the final tools (03cda8f1..., 07852b80...); verdict-a.py --self-test reproduces the known statistics; round 1 (goal11-tb21-ab-20261211, read by that self-test, also deleted) restored the same way from docs/bench/goal-2026-12-11/tb21-r1/",
+        "lost": "the Harbor trajectories (not versioned); the reference is never re-run (goal rule)",
+        "effect_measured": "the pinned dimension rule, crit-c-prefix.py and sota report, rerun on the 2026-12-16 final round (zero cost): against Pi, dimensions 2, 4 and 6 and the first request of criterion (c) become 'não medida' (0 tasks with a transcript on both sides, minimum 40) and sota report marks the 158 Pi runs without verifier output; dimensions 1, 3, 5 and 7 to 10 and everything against CC are unchanged; criterion (a) was not rerun: its inputs are the same by sha256 and the tool reads no trajectory",
+        "rule": "in the relaunch's final rounds these four comparisons against Pi are not measured and never count as passed; their latest measurement stays 2026-12-16 (dimension 2: passed; dimensions 4 and 6 and the first request: not passed); so criterion (c) and dimensions 2, 4 and 6 cannot be met against Pi in the relaunch's final rounds",
+        "reported_only": "the nycode arm's median first request next to Pi's median recorded on 2026-12-16 (2613 tokens); for the API speed of the Pi TB reference, the value already recorded (8.90 ms per output token)",
+        "evidence": "docs/bench/goal-2026-12-11/relaunch-2026-12-17/lost-trajectories-check/ (dims-report-pi.diff, crit-c-prefix.json, sota-report-pi.diff)"
+      }
+    },
+    "analyses": [
+      {
+        "topic": "tool-output cap",
+        "tool": "goal11-tools/output-cap-sim.py",
+        "result": "text above 8 KB is at most 1.3% (final), 2.0% (lean), 1.8% (Pi) of TB cost; no hypothesis"
+      },
+      {
+        "topic": "cost parts",
+        "tool": "goal11-tools/output-cap-sim.py",
+        "result": "model output 55-57%, cache write 31-32%, cache read 11-12% (Sonnet 5.5 prices recorded in the sessions: 2/10/0.10/2.50 US$ per M)"
+      },
+      {
+        "topic": "78 non-refusal tasks",
+        "tool": "goal11-tools/output-parts.py",
+        "result": "output tokens/run lean 4629, Pi 4681, final 4902; turns 7.65, 7.48, 7.69; cache read/run 100.3k, 88.6k, 98.9k (on 162 runs 107k vs 85k for lean vs Pi; the refusal tasks explain about half)"
+      },
+      {
+        "topic": "refusals",
+        "tool": "goal11-tools/refusal-scan.py",
+        "result": "beyond the 3 tasks Pi is also refused on, Nycode is refused on feal-differential 26 of 52 (25 pass after the fallback) and feal-linear 17 of 52 (9 pass); over the five tasks 10 of 260 runs (5 x 52) were refused and failed (break-filter-js-from-html 1, crack-7z-hash 0, feal-differential-cryptanalysis 1, feal-linear-cryptanalysis 8, vulnerable-secret 0): avoiding those refusals would be worth at most about 0.24 pp of TB (the five tasks together lose 10/52 = 0.19 of a task, out of 81)"
+      },
+      {
+        "topic": "agent timeouts in TB",
+        "result": "final 7, lean 5, round-3 control 9, Pi 3, CC 2; the extra Nycode ones in make-doom-for-mips, rstan-to-pystan, compile-compcert, feal-linear-cryptanalysis"
+      },
+      {
+        "topic": "internal wall time (dimension 5)",
+        "tools": [
+          "goal11-tools/internal-wall-ratio.py",
+          "goal11-tools/internal-wall.py",
+          "goal11-tools/internal-latency.py"
+        ],
+        "result": "vs Pi, geometric mean of per-task wall ratios 1.17x (S8) to 1.77x (S1) per suite, ratio of median run walls 1.02x to 1.73x; vs CC, geometric mean 0.48x to 0.92x, ratio of median run walls 0.70x to 0.95x; same number of responses; nearly all model response time (S4 15.3 of 15.8 s vs 10.8 of 11.0 s); per response 303 output tokens at 10.4 ms/token (final) vs 239 at 8.2 (Pi 12-08)"
+      },
+      {
+        "topic": "Pi lead on the 78 non-refusal tasks",
+        "tool": "goal11-tools/pi-gap-test.py",
+        "result": "21 stored Nycode arms 76.3-83.3% (4206 runs on the 78); Pi 88.4% (137/155), CC 83.3% (130/156); with the 21 arms' per-task rates pooled (Beta uncertainty per task), P(simulated >= Pi's) < 1/20000 and >= CC's 0.047; the pool mixes multi-arm rounds at load near 45 with single-arm rounds; the two single-arm rounds sum 81.9% (point estimate)"
+      },
+      {
+        "topic": "no difference found (Pi at k=2)",
+        "tools": [
+          "thinking-levels.py",
+          "compaction-peaks.py",
+          "bash-habits.py",
+          "idle-cpu.sh",
+          "install-behavior.py",
+          "context-growth.py",
+          "tool-result-compare.sh"
+        ],
+        "result": "request (lean = Pi), effort per turn, compaction, bash habits, agent idle CPU, task images (same digests), Harbor config, service tasks, refusal fallback, context growth per turn, tool result text on a crashing binary"
+      },
+      {
+        "topic": "reshard-c4-data",
+        "tools": [
+          "verifier-network.py",
+          "reshard-agent-hub.py"
+        ],
+        "result": "all 12 Nycode failures (of 54) are the verifier fixture: HF Hub 429 then a missing cache config; no agent called the Hub; they stay counted as failures, no reclassification; about 0.3 pp"
+      },
+      {
+        "topic": "API speed by round",
+        "tool": "goal11-tools/token-latency.py",
+        "result": "ms per output token: Pi 8.90 (runs started 12-09 00:04-05:57 UTC), Nycode 2.1.0 8.73 (05:06-06:50 UTC, overlapping 05:06-05:57; at hour 05 UTC 9.0 vs 8.9; 81.8% on the 78), lean r3 9.25 (80.1%), control r3 9.70 (78.8%), final 10.97 (82.1%; 12-16 12:26-17:44 UTC); at 12-17h UTC: lean r3 8.8-9.7, control r3 8.7-11.2, final 10.4-11.8; within the Pi day 8.2 (02h) to 10.0 (04h); the speed varies between rounds and days and within a day up to 1.2x; the effect of the hour on accuracy was not measured"
+      },
+      {
+        "topic": "power of criterion (a)",
+        "tool": "goal11-tools/power-final-v2.py",
+        "result": "150 simulations per cell (SE near 0.04): vs Pi, true accuracy 0.87 gives P(ahead) up to 0.1; 0.89 with cost 0.90x lean about 0.35; vs CC 0.87 gives 0.45 (k=2) to 0.7 (k=4), 0.89 gives 0.9 or more"
+      },
+      {
+        "topic": "cache keep-alive",
+        "result": "16 of 1328 lean requests after a pause over 5 min, 49744 prefix tokens lost: under 1% of cost; no hypothesis"
+      },
+      {
+        "topic": "internal suite failures",
+        "result": "besides beh-short-contract (0 of 3 in all three harnesses), two isolated runs: hard-plugin-registry rep 1 (PluginNotFoundError) and multi-timekit rep 0 (accepted an invalid cron); one isolated failure already puts a suite's CI90 lower bound below -0.03"
+      },
+      {
+        "topic": "HOME difference",
+        "result": "the Nycode TB adapter runs the agent with HOME=/opt/nycode-home, Pi and CC with the container's /root; the images keep pip caches (about 25), the allenai/c4 HF dataset (reshard-c4-data), .gitconfig (2) and .ssh (6) in /root; no agent run shows a cache miss, and the verifier runs as root with the uv cache in /root/.cache (verifier traceback); with no gain shown, the adapter is unchanged; measured effect of .gitconfig: 32 stored Nycode runs of fix-git and merge-diff-arc-agi-task got git's 'Please tell me who you are' and 31 passed; no Pi run got it: one extra turn, no visible accuracy effect; no image keeps a tool in /root/.local, .cargo, .nvm or .config"
+      },
+      {
+        "topic": "custom-memory-heap-crash",
+        "tool": "goal11-tools/tool-result-compare.sh",
+        "result": "Nycode 0.35 over 54 runs vs Pi 2/2 and CC 2/2; every failure is test_release_build_runs_without_crash (SIGSEGV at exit); Nycode and Pi return the same text for a binary that segfaults at exit; the difference is how the model runs the binary (a | tail hides the exit code)"
+      },
+      {
+        "topic": "package installs",
+        "tool": "goal11-tools/install-behavior.py",
+        "result": "24.7% of lean runs, 27.2% of final runs and 26.5% of Pi runs install a package; the difference sits in chess-best-move and dna-insert, decided in the model's first reasoning"
+      },
+      {
+        "topic": "how runs end on the 78 non-refusal tasks",
+        "tools": [
+          "goal11-tools/ending-classes.py",
+          "goal11-tools/giveup-runs.py"
+        ],
+        "result": "failed runs by ending class (bench/metrics/classify.py on the last message): final round 15 without a clear claim, 7 agent timeouts, 6 declared blockers; Pi 15, 3, 0; the 28 vs 18 failures differ in declared blockers and timeouts; the declared blockers deliver an answer and report a missing tool (oligotm in dna-insert and dna-assembly) or unreachable data (mteb-leaderboard, raman-fitting)"
+      },
+      {
+        "topic": "installing the missing tool",
+        "tool": "goal11-tools/install-pooled.py",
+        "result": "overall install share Nycode 27.2% over 4361 stored runs vs Pi 26.7% over 161; chess-best-move: Nycode installs in 9 of 54 and passes 7 of them vs 1 of 45 without installing, Pi installed and passed 2 of 2; dna-insert: Nycode installs in 6 of 54 (0 passes) and passes 2 of 48 without, Pi installed primer3 via apt-get in 1 of 2 and passed that one; CC failed both tasks 2 of 2, which points to the model's typical behavior there, not to a Nycode harness effect"
+      }
+    ],
+    "research": "docs/research/2026-12-17-teto-saida-ambiente-custo.md",
+    "spend_usd": 20.107,
+    "criteria_status": {
+      "a": "not met; no new rounds since 2026-12-16; no known lever reaches the accuracy the power analysis asks for against Pi",
+      "b": "not met (2026-12-16 rounds)",
+      "c": "not met on the prefix against Pi by the 2026-12-16 measurement (main: 4261 vs 2613 tokens); the lean arm (ADR-0055) is in main since 06feb099f9 and measured 2437 vs 2613 tokens in round 3; the final rounds measure it",
+      "d": "main green at 06feb099f9 (CI 13 of 13 on the merge commit of #640, checked 2026-12-17 08:46 local); #638, #639, #641 and #640 merged; #642 (H24) closed by its adoption rule; in flight: this record, the final rounds"
+    },
+    "registration": "the entries of this record were noted in the local status log (outside the repository) at 00:51 and 02:54 local on 2026-12-17; the S10 rule of the lean arm was registered in a commit before any data of it: the ADR-0055 note in PR #640 (commit 4730ebd28b, published 04:03 local, before the round started at 04:08); for the final rounds the registration of record is the merge of this record, before any data of them; the S10 stage check (01:21) predates this text and is report-only",
+    "h24": {
+      "what": "under parity, keep the <headless> section with only its verification sentence ('for each list of accepted forms one input just outside the list, which must be rejected'); everything else of the ADR-0055 cut stays",
+      "status": "rejected: PR #642 closed without merge (2026-12-17); its head stays in the tag archive/feat/headless-parity-verify-2026-12-17",
+      "adr": "ADR-0056 in the H24 PR, with the adoption rule written before the PR's first push and before any bench-pr round of it",
+      "adoption": "written in ADR-0056 of the H24 PR before its first push and before any bench-pr round of it (the commit precedes the round): the functional bench-pr on the H24 head is the pre-registered paired A/B; adopted only with verdict PASS and a paired cost ratio (cost_ratio in verdict.json) below 1.00; any other verdict or a ratio of 1.00 or more closes the PR; per-task results of multi-timekit (lean rounds 2, 0, 4, 2 and 1 of 4; base 11 of 12), plan-people-store-v2 (1, 1, 2, 1 and 1 of 4; base 9 of 12) and out-ui-review (2, 2, 1, 2 and 2 of 4; base 9 of 12) reported against those numbers",
+      "prefix": "an estimated +40 to 50 tokens on the lean arm's 2437 (Pi reference median 2613); the bench-pr round records first_request_tokens",
+      "trajectories": "tool-call arguments of the stored multi-timekit runs (goal11-tools/timekit-5-2-where.py): base round a0eb32b390, 5 of 12 runs test '5/2' and 11 pass; none of the 20 lean runs tests it (four mention it in thinking or text only, and pass)",
+      "decision_base": "the bench-pr base (docs/bench/baseline-main) is the main from before the lean change except 4 S1 tasks from #640's round on 36ef25dbbf, so the decision compares the corrected lean hypothesis (lean plus the sentence) with the control from before it; reported, not deciding: the same round against #640's four lean rounds (36ef25dbbf, 0d7658cf3e, 05663bad25, 22871475d3), per task, in accuracy and cost (the sentence's own effect; goal11-tools/h24-report.py); written into ADR-0056 before the H24 PR's first push (the local status log also notes it at 08:31, outside the repository)",
+      "result": {
+        "round_head": "6dff972d4f (code head; reposted by the bot on its data commit 95c7a7eb89, the PR head)",
+        "verdict": "PASS",
+        "look": 2,
+        "accuracy_diff_ci90": [
+          -0.024,
+          0.028
+        ],
+        "cost_ratio": 1.076,
+        "turns_ratio": 1.0,
+        "wall_ratio": 1.042,
+        "plan_ask": "16/16",
+        "security": "64/64",
+        "spent_usd": 4.4342,
+        "rule": "not met: cost_ratio 1.076 >= 1.00",
+        "reported_vs_four_640_lean_rounds": {
+          "multi-timekit": "4/4 vs 7/16",
+          "out-ui-review": "3/4 vs 7/16",
+          "plan-people-store-v2": "1/4 vs 5/16",
+          "median_paired_cost_ratio": 1.106,
+          "first_request_tokens_median_diff": 61
+        },
+        "decision_note": "a status-log note at 09:29:50, written with the round already running (started 09:20) and before the verdict, said this round would be reported only, whatever its verdict, and that the round on the final head would decide, because a fix commit looked necessary; the #642 CI failure was a coverage-measurement defect (docs/MEMORY.md, 2026-12-17), not the code; at the verdict (09:48) the decision went back to ADR-0056's text (the PR's bench-pr decides) and the note was dropped before any other head existed: the PR was closed with no new head; the rejection is what the written rule gives, and the effective rule is stricter, never looser: adoption would need every round of the H24 code to pass",
+        "correction_2": "none: no candidate reaches 90% certainty (the extra cost comes from verification work, not from the 61 prefix tokens)",
+        "records": "docs/bench/goal-2026-12-11/relaunch-2026-12-17/benchpr/pr642-6dff972d4f/"
+      },
+      "label_note": "the label H24 was already used in this record for another hypothesis, discarded before any code (section 'Achados de custo zero da madrugada de 2026-12-12'); in the relaunch entries H24 is always this one"
+    },
+    "lean_rounds_per_task": {
+      "rounds": [
+        "#632 efd30112ae",
+        "#640 36ef25dbbf (code head)",
+        "#640 0d7658cf3e",
+        "#640 05663bad25",
+        "#640 22871475d3 (final head)"
+      ],
+      "runs_per_task_per_round": 4,
+      "base": "a0eb32b390 (main with <headless>), 12 runs per task",
+      "plan-people-store-v2": {
+        "lean": [
+          1,
+          1,
+          2,
+          1,
+          1
+        ],
+        "base": "9/12",
+        "failure": "every failure, lean and base, is test_load_v1 + test_cli_add_both_forms: a one-word name ('Plato', 'Cher') goes to last, against the prompt's stated rule"
+      },
+      "out-ui-review": {
+        "lean": [
+          2,
+          2,
+          1,
+          2,
+          2
+        ],
+        "base": "9/12",
+        "failure": "every stored failure cites line numbers outside the cited file (pattern consistent with a running cat -n count across files); runs with such lines pass 1 of 15, without them 17 of 17; lean 12 of 20 runs, base 3 of 12 (goal11-tools/s1-outofrange.py, a local tool that counts FINDING lines past the file's end)"
+      },
+      "multi-timekit": {
+        "lean": [
+          2,
+          0,
+          4,
+          2,
+          1
+        ],
+        "base": "11/12",
+        "failure": "the cron '5/2 * * * *', outside the accepted forms, is not rejected (every failure)"
+      },
+      "counting_correction": "an earlier version of this record, of #640's body and of ADR-0055 said 3, 4 and 7 of 14 for the first two rounds: benchpr-tasks.py read runs.ext.jsonl and ext/runs.jsonl, which hold the same look-2 rows; correct: 2, 2 and 4 of 8; the script is fixed and #640 corrects ADR-0055",
+      "extra_rounds_cause": "each later #640 head ran a full round: the build hydrates the live models.dev catalog, and OpenRouter price changes between builds changed the artifact key each time (docs/MEMORY.md)"
+    },
+    "spend_note": "sums of the cost_usd rows of each round; the earlier figure 4.1323 used the rounded 3.80 of the first bench-pr summary",
+    "spend_parts_usd": {
+      "s10_stage_check": 0.1673,
+      "lean_s10": 0.165,
+      "benchpr_36ef25dbbf": 3.8022,
+      "benchpr_0d7658cf3e": 4.1028,
+      "benchpr_05663bad25": 3.6464,
+      "benchpr_22871475d3": 3.7891,
+      "benchpr_6dff972d4f_h24": 4.4342
+    }
   }
 }

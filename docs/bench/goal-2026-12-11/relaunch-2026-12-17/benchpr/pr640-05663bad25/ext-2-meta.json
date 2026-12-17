@@ -1,0 +1,22 @@
+{
+  "arm": "nycode",
+  "arm_version": "2.1.0",
+  "model": "claude-sonnet-5-5",
+  "git_sha": "05663bad253fca1db9a9f1e298008acbfabfd8c6",
+  "started": "2026-12-17T10:35:03+00:00",
+  "budget_usd": 6.0,
+  "overlay_sha": "4e2b061ce284eb72",
+  "tier": "pr",
+  "jobs": 6,
+  "not_verified": true,
+  "errors": [
+    "s1: infra: no results dir (exit 1)",
+    "s1: stage returned no runs"
+  ],
+  "host": {
+    "cpus": 24,
+    "mem_mb": 30983
+  },
+  "harbor_resources": {},
+  "cost_usd": 0
+}

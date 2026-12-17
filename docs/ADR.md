@@ -1210,6 +1210,10 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
     (4 de 4 numa, 2 de 4 na outra); os números ficam no registro do goal. A regra de merge desta ADR passa; devolver
     essa frase vira a hipótese seguinte (H24), com pré-registro, A/B e `bench-pr` próprios, antes das rodadas finais do
     relançamento.
+- H24 (correção 1 desta hipótese; ADR-0056 proposta no #642): a seção `<headless>` com só a frase de verificação foi
+  rejeitada pela regra de adoção dela, registrada antes de qualquer rodada: a rodada do `bench-pr` deu PASS, mas com
+  razão de custo pareada de 1,076, acima de 1,00, e o #642 foi fechado sem merge. Esta ADR fica como está; o registro
+  está em `docs/bench/goal-2026-12-11.md`, seção "Relançamento de 2026-12-17".
 - Rollback: `NYCODE_HEADLESS_PARITY=0` ou `harness.headless.parity: false`, ou reverter o PR. Testes:
   `packages/coding-agent/test/extensions/headless-lean/parity.test.ts`, `read-parity.test.ts`, `index.test.ts` (H16) e
   `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25). Spec: `specs/0002-headless-lean.md`, item 10.

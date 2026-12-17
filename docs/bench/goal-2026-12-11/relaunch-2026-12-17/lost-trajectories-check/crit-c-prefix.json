@@ -1,0 +1,36 @@
+{
+  "arm": "nycode",
+  "arm_runs_nonpositive": 0,
+  "provenance": {
+    "bench/evidence.py": "65776fc8d80319781d073e6ee5a55c85363488bb7dc621b78f6f7594c96676f0",
+    "bench/events/parse.py": "c90398dda0c9cd3a93c3718106c8b36bd1c1a2c988a16240b5a04debc9916191"
+  },
+  "pi": {
+    "universe": 81,
+    "covered": 0,
+    "p_nycode_smaller": 0.0,
+    "nycode_median": null,
+    "reference_median": null,
+    "median_diff": null,
+    "verdict": "não medida",
+    "reference_tasks": 81,
+    "infra_out_arm": 0,
+    "infra_out_reference": 0,
+    "not_run_by_arm": 0,
+    "reference_runs_nonpositive": 0
+  },
+  "cc": {
+    "universe": 50,
+    "covered": 50,
+    "p_nycode_smaller": 1.0,
+    "nycode_median": 4230.5,
+    "reference_median": 17155.5,
+    "median_diff": -12918.0,
+    "verdict": "passa",
+    "reference_tasks": 81,
+    "infra_out_arm": 0,
+    "infra_out_reference": 0,
+    "not_run_by_arm": 0,
+    "reference_runs_nonpositive": 0
+  }
+}
