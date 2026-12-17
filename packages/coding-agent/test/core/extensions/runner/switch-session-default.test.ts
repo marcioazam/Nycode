@@ -7,7 +7,7 @@ import { SessionManager } from "../../../../src/core/session/session-manager.ts"
 import { createInMemoryModelRegistry } from "../../../session-builders/in-memory-model-registry.ts";
 
 describe("default switchSession handler", () => {
-	const setup = async () => {
+	const setup = async (bindWithoutActions = false) => {
 		const runner = new ExtensionRunner(
 			[],
 			createExtensionRuntime(),
@@ -15,11 +15,22 @@ describe("default switchSession handler", () => {
 			SessionManager.inMemory(),
 			await createInMemoryModelRegistry(AuthStorage.inMemory()),
 		);
+		if (bindWithoutActions) runner.bindCommandContext();
 		return runner.createCommandContext();
 	};
 
 	it("refuses a session-cwd switch when no command-context actions are bound", async () => {
 		const ctx = await setup();
+		const options = { piSessionCwd: { cwd: "/elsewhere" } } as unknown as Parameters<typeof ctx.switchSession>[1];
+		expect(await ctx.switchSession("/s.jsonl", options)).toEqual({
+			cancelled: true,
+			piSessionCwd: { ok: false, reason: expect.stringContaining("não está disponível neste modo") },
+		});
+	});
+
+	// The ACP and SDK hosts bind the command context without actions: the runner's own fallback must refuse too.
+	it("keeps refusing a session-cwd switch after bindCommandContext() without actions", async () => {
+		const ctx = await setup(true);
 		const options = { piSessionCwd: { cwd: "/elsewhere" } } as unknown as Parameters<typeof ctx.switchSession>[1];
 		expect(await ctx.switchSession("/s.jsonl", options)).toEqual({
 			cancelled: true,

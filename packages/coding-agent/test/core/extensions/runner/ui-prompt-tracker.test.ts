@@ -29,4 +29,22 @@ describe("UIPromptTracker.wrap", () => {
 		expect(ui.custom).toBe(noOpUIContext.custom);
 		expect(ui.confirm).toBe(noOpUIContext.confirm);
 	});
+
+	// The other half of the contract: only the no-op dialogs pass through; a real editor or custom dialog is tracked.
+	it("still emits events for an implemented editor and custom dialog", async () => {
+		const events: string[] = [];
+		const tracker = new UIPromptTracker((event) => events.push(`${event.type}:${event.kind}`));
+		const ui = tracker.wrap({ ...noOpUIContext, editor: async () => "edited", custom: async () => undefined });
+
+		expect(await ui.editor("Edit", "draft")).toBe("edited");
+		await ui.custom(() => ({ render: () => [], invalidate: () => {} }));
+		await Promise.resolve();
+		expect(events).toEqual([
+			"ui_prompt_start:editor",
+			"ui_prompt_end:editor",
+			"ui_prompt_start:custom",
+			"ui_prompt_end:custom",
+		]);
+		expect(tracker.isOpen).toBe(false);
+	});
 });
