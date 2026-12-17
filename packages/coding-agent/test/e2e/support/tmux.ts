@@ -45,6 +45,20 @@ function resolveTmux(): string {
 }
 
 const TMUX = resolveTmux();
+
+/**
+ * Exit status from `#{pane_dead}:#{pane_dead_status}:#{pane_dead_signal}`: the status, 128 plus the signal for a
+ * process a signal killed, undefined while the app runs. tmux marks a pane dead when its pty closes, before the
+ * server collects the status (waitpid runs on another event): a dead pane with neither field is still undefined, so
+ * a poll never reads that window as an exit (it read NaN and failed a gate, 2026-12-17).
+ */
+export function paneExitStatus(shown: string): number | undefined {
+	const [dead, status, signal] = shown.trim().split(":");
+	if (dead !== "1") return undefined;
+	if (status) return Number(status);
+	return signal ? 128 + Number(signal) : undefined;
+}
+
 const quote = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
 
 export function startTui(sandbox: Sandbox, options: TuiOptions = {}): Tui {
@@ -118,12 +132,10 @@ export function startTui(sandbox: Sandbox, options: TuiOptions = {}): Tui {
 		},
 		resize: (c, r) => void run(["resize-window", "-t", "main", "-x", String(c), "-y", String(r)]),
 		alternateScreen: () => run(["display-message", "-p", "-t", "main", "#{alternate_on}"]).stdout.trim() === "1",
-		exitStatus: () => {
-			const [dead, status] = run(["display-message", "-p", "-t", "main", "#{pane_dead} #{pane_dead_status}"])
-				.stdout.trim()
-				.split(" ");
-			return dead === "1" ? Number(status) : undefined;
-		},
+		exitStatus: () =>
+			paneExitStatus(
+				run(["display-message", "-p", "-t", "main", "#{pane_dead}:#{pane_dead_status}:#{pane_dead_signal}"]).stdout,
+			),
 		close: () => void run(["kill-server"]),
 	};
 	return tui;

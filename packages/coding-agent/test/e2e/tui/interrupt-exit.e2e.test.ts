@@ -1,7 +1,9 @@
 // Interrupting a run, and leaving the app: Escape and Ctrl+C in the middle of a stream, quit paths and their limits.
+import { spawnSync } from "node:child_process";
 import { describe, expect, test } from "vitest";
 import { waitFor } from "../support/cli.ts";
 import { lastUserText, reply, stall } from "../support/fake-llm.ts";
+import { paneExitStatus } from "../support/tmux.ts";
 import { exited, idle, submit, useRig } from "./helpers.ts";
 
 const rig = useRig();
@@ -94,5 +96,34 @@ describe("leaving the app", () => {
 		tui.type("alive");
 		await tui.waitFor("new text in the editor", (s) => s.includes("❯ alive"));
 		expect(tui.exitStatus()).toBeUndefined();
+	});
+
+	// tmux shows a pane dead (its pty closed) before the server has the exit status (waitpid runs on another event), and
+	// a process killed by a signal never gets a status, only #{pane_dead_signal}: a dead pane read as Number("") or
+	// Number(undefined) failed a gate with "expected NaN to be +0" (J1-1, 2026-12-17).
+	test("an app killed by a signal reports 128 plus the signal, never NaN", async () => {
+		const tui = await rig.start();
+		const shown = spawnSync(
+			"tmux",
+			["-S", tui.socket, "-f", "/dev/null", "display-message", "-p", "-t", "main", "#{pane_pid}"],
+			{
+				env: rig.box.env(),
+				encoding: "utf8",
+			},
+		);
+		const pid = Number(shown.stdout.trim());
+		// An empty answer would be pid 0, and kill(0) signals the whole process group of the test worker.
+		expect(pid).toBeGreaterThan(0);
+		process.kill(pid, "SIGKILL");
+		const { code } = await waitFor("the app to die", () => exited(tui));
+		expect(code).toBe(137);
+	});
+
+	test("paneExitStatus reads the status, the signal and the window before the status is collected", () => {
+		expect(paneExitStatus("0::")).toBeUndefined();
+		expect(paneExitStatus("1::")).toBeUndefined();
+		expect(paneExitStatus("1:0:")).toBe(0);
+		expect(paneExitStatus("1:3:")).toBe(3);
+		expect(paneExitStatus("1::15")).toBe(143);
 	});
 });
