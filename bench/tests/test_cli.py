@@ -790,7 +790,7 @@ def test_context_flag_arms_copy_mcp_hybrid_and_change_one_flag() -> None:
 
 
 def test_case_repo_dotfiles_reach_the_agent_cwd(tmp_path: Path) -> None:
-    """The s10 MCP case ships `.mcp.json` in repo/: nycode reads it from the project root, so the runner needs no MCP option."""
+    """The s10 MCP case ships `.mcp.json` in repo/: nycode reads it from the root of the trusted folder (`trust_project`)."""
     case = make_case(tmp_path / "cases", "c1")
     (Path(case["_dir"]) / "repo" / ".mcp.json").write_text('{"mcpServers": {}}')
     arm = script(

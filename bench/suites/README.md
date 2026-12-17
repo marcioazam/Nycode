@@ -45,7 +45,7 @@ Plano e decisões: `docs/bench/pi-harness-ci-2026-11-13.md` (D10, D11, D14).
 
 | Item | Conteúdo |
 |---|---|
-| `case.json` | `id`, `suite` (`plan`/`multi`/`hard`/`behavior`/`long`/`security`), `kind` (`outcome`/`ask`), `prompt`, `timeout_s` (<=900; `long`: <=3600), `budget_usd` (<=1.5; `long`: <=8), `split` (`dev`/`heldout`), `security` (false; `true` só na suíte `security`), `test_cmd`, `ask_terms` (só `ask`) |
+| `case.json` | `id`, `suite` (`plan`/`multi`/`hard`/`behavior`/`long`/`security`), `kind` (`outcome`/`ask`), `prompt`, `timeout_s` (<=900; `long`: <=3600), `budget_usd` (<=1.5; `long`: <=8), `split` (`dev`/`heldout`), `security` (false; `true` só na suíte `security`), `test_cmd`, `ask_terms` (só `ask`), `trust_project` (opcional; `true`: o braço `nycode` grava a confiança da pasta do caso antes de rodar, para o `-p` carregar o `.mcp.json` do projeto; nunca na suíte `security`, que testa essa porta) |
 | `repo/` | estado inicial (Python stdlib); vira o cwd do agente |
 | `seed/` | opcional, com `"session": "seed/session.jsonl"` no `case.json`: sessão guardada que o agente continua (`--fork`, gravada fora do repositório); só braços `nycode*`, os demais recebem erro sem rodar |
 | `hidden/` | testes pytest copiados para `<workdir>/hidden` só após o agente terminar (`outcome`) |

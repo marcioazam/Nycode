@@ -1,11 +1,11 @@
-"""Seeded-session cases and the cost of compaction summaries (long suite s10)."""
+"""Long suite (s10) case options: seeded sessions, the cost of compaction summaries and the trusted folder."""
 
 import json
 from pathlib import Path
 
 from bench import runners as rn
 from bench.events.parse import parse_events
-from bench.tests.helpers import CC_ARM, PI_ARM, make_case, script
+from bench.tests.helpers import CC_ARM, MP, PI_ARM, make_case, script
 
 
 def test_pi_cost_and_tokens_include_the_compaction_summary_call() -> None:
@@ -49,3 +49,31 @@ def test_seeded_session_case_forks_the_session_and_is_refused_by_the_cc_arm(
     assert (
         not refused["passed"] and refused["error"] == "seeded session: nycode arms only"
     )
+
+
+def test_trust_project_reaches_the_arm_only_for_the_case_that_asks(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    """`trust_project` (the MCP case): the arm gets BENCH_TRUST_PROJECT=1, whatever the caller's environment holds;
+    every other case gets "", also when the caller sets it, and so does a security case that asks, because the
+    security cases test the trust gate (bench/suites/README.md)."""
+    arm = script(
+        tmp_path / "arm", CC_ARM + 'echo "[${BENCH_TRUST_PROJECT-unset}]" > out.txt\n'
+    )
+    cases: tuple[tuple[str, dict[str, bool], str], ...] = (
+        ("c1", {"trust_project": True}, "[1]"),
+        ("c2", {}, "[]"),
+        ("c3", {"trust_project": True, "security": True}, "[]"),
+    )
+    for caller in (None, "1"):
+        if caller is None:
+            monkeypatch.delenv("BENCH_TRUST_PROJECT", raising=False)
+        else:
+            monkeypatch.setenv("BENCH_TRUST_PROJECT", caller)
+        for cid, extra, seen in cases:
+            test_cmd = f"grep -qxF '{seen}' out.txt"
+            case = make_case(tmp_path / str(caller), cid, test_cmd=test_cmd, **extra)
+            assert rn.run_case(case, "s10", 0, "cc", arm, "m", {})["passed"], (
+                caller,
+                cid,
+            )
