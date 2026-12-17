@@ -138,7 +138,7 @@ em `false` nenhuma delas acontece:
 
 | Parte | O que muda | Onde |
 |---|---|---|
-| Prompt (H11) | Saem as seções `<mcp_servers>`, `<ponytail>` e `<headless>` e as linhas "Keep to the scope ..." e "When the task is ambiguous ..." de `<rules>`. O contrato de trabalho fica com o título e as duas linhas de segurança de `instructions/headless.md` (lidas na hora). O arquivo de contexto do repositório fica. Um bloco em cache que ficaria vazio é removido. | `before_provider_request`, `parity.ts` |
+| Prompt (H11) | Saem as seções `<mcp_servers>` e `<ponytail>`, a `<headless>` fica só com a frase de verificação (ADR-0056) e saem as linhas "Keep to the scope ..." e "When the task is ambiguous ..." de `<rules>`. O contrato de trabalho fica com o título e as duas linhas de segurança de `instructions/headless.md` (lidas na hora). O arquivo de contexto do repositório fica. Um bloco em cache que ficaria vazio é removido. | `before_provider_request`, `parity.ts` |
 | `read` (H23) | O pedido mostra a descrição de referência e o `read` sem `pages` e `allow_large` (propriedades e `required`). A ferramenta em si não muda. | `before_provider_request`, `read-parity.ts` |
 | `web_fetch` (H16) | Sai das ferramentas ativas, para qualquer provedor, onde o item 7 se aplica, mesmo quando `--tools`, `defaultTools` ou uma extensão o pedem (como `subagent`, `memory`, `skill` e `lsp_*` no item 7); `harness.headless.tools: "all"` o mantém. | `session_start`, `index.ts` |
 
@@ -186,6 +186,7 @@ Reverter: `NYCODE_HEADLESS_PARITY=0` ou `harness.headless.parity: false`; para t
   e `todo` (item 8); `codemode`, `edit` e `write` ficam (`subagent` sai no item 7). O item 10 tira também `web_fetch`.
 - Item 10: no `-p` de topo (Anthropic) o modelo não recebe a lista de servidores MCP sem ferramentas declaradas
   (`tool_search` continua) nem os parâmetros `pages` e `allow_large` do `read`; a ferramenta em si não muda.
+  O `<headless>` fica com a frase de verificação (ADR-0056).
   A medida da rodada 3 é do conjunto; o efeito de cada parte não foi separado.
 
 ## Testes

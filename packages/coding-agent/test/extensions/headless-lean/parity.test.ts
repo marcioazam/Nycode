@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
-import ext, { splitCwd } from "../../../src/extensions/headless-lean/index.ts";
+import ext, { HEADLESS_VERIFY, splitCwd } from "../../../src/extensions/headless-lean/index.ts";
 import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "../../../src/extensions/headless-lean/parity.ts";
 
 const CC = { type: "ephemeral" };
@@ -71,6 +71,35 @@ test("parityPrompt cuts three sections and two rules; the contract keeps its tit
 	assert.deepEqual((out as { tools: unknown }).tools, [{ name: "bash", input_schema: { properties: {} } }]);
 });
 
+const VERIFIED = `<headless>\n${HEADLESS_VERIFY}\n</headless>`;
+
+test("with a verify sentence the real <headless> section keeps only it, in place; the other cuts stay (ADR-0056)", () => {
+	const out = parityPrompt(raw(context(CONTRACT, REPO)), SAFETY, HEADLESS_VERIFY);
+	assert.deepEqual(texts(out), [
+		`${HEAD}\n\n${rules(false)}\n\n`,
+		[context(REDUCED, REPO), CWD, VERIFIED].join("\n\n"),
+	]);
+	const all = texts(out).join("\n");
+	assert.equal(all.split("<headless>").length, 2);
+	for (const gone of ["<ponytail>", "<mcp_servers>", "Nobody can reply", SCOPE, AMBIGUOUS])
+		assert.ok(!all.includes(gone), gone);
+});
+
+test("the verify replacement follows the section rules: look-alikes stay, the last section at the end is replaced", () => {
+	const ctx = context(REDUCED, REPO_WITH_BLOCKS);
+	const at = (text: string) => texts(parityPrompt({ system: [{ type: "text", text }] }, SAFETY, HEADLESS_VERIFY))[0];
+	assert.equal(at(`${ctx}\n\n${HEADLESS}`), `${ctx}\n\n${VERIFIED}`);
+	assert.equal(at(`${ctx}\n\n${HEADLESS}\n\nz`), `${ctx}\n\n${VERIFIED}\n\nz`);
+	assert.equal(at(`${ctx}\n\n${HEADLESS}\n`), `${ctx}\n\n${VERIFIED}\n`);
+	// no real section: the look-alikes alone leave the prompt unchanged
+	assert.equal(parityPrompt({ system: [{ type: "text", text: ctx }] }, SAFETY, HEADLESS_VERIFY), undefined);
+});
+
+test("without a verify sentence the <headless> section is removed (fallback)", () => {
+	const all = texts(parityPrompt(raw(context(CONTRACT, REPO)), SAFETY)).join("\n");
+	assert.ok(!all.includes("<headless>"));
+});
+
 test("the contract entry keeps exactly its title and the two safety lines, whatever its title variant", () => {
 	for (const title of ["Nycode", "nycode", "Nycode, headless"]) {
 		const out = parityPrompt(raw(context(entry(title, "\n- a\n- b\n- c"))), SAFETY);
@@ -102,9 +131,12 @@ test("sections inside the project context stay; only the real sections after it 
 test("look-alike sections in the project context and no real section: the prompt is unchanged", () => {
 	const ctx = context(REDUCED, REPO_WITH_BLOCKS);
 	const text = `${HEAD}\n\n${rules(false)}\n\n${ctx}\n\n${CWD}`;
-	assert.equal(parityPrompt({ system: [{ type: "text", text }] }, SAFETY), undefined);
-	// the same at the very end of the text, with no project context at all
-	assert.equal(parityPrompt({ system: [{ type: "text", text: `${HEAD}\n\n${rules(false)}` }] }, SAFETY), undefined);
+	for (const verify of [undefined, HEADLESS_VERIFY]) {
+		assert.equal(parityPrompt({ system: [{ type: "text", text }] }, SAFETY, verify), undefined);
+		// the same at the very end of the text, with no project context at all
+		const bare = `${HEAD}\n\n${rules(false)}`;
+		assert.equal(parityPrompt({ system: [{ type: "text", text: bare }] }, SAFETY, verify), undefined);
+	}
 });
 
 test("sections are removed the same way anywhere in a prompt without a project context", () => {
@@ -126,10 +158,13 @@ test("sections are removed the same way anywhere in a prompt without a project c
 test("a prompt full of unterminated section openers is scanned in linear time", () => {
 	const filler = "\n\n<ponytail>\n<headless>\n<mcp_servers>";
 	const text = `${HEAD}\n\n${context(REPO)}${filler.repeat(Math.ceil(1_000_000 / filler.length))}`;
-	const started = performance.now();
-	assert.equal(parityPrompt({ system: [{ type: "text", text }] }, SAFETY), undefined);
-	// the lazy-regex version takes seconds on this input
-	assert.ok(performance.now() - started < 500, `took ${performance.now() - started} ms`);
+	// production passes the verify sentence; the removal path without it stays covered
+	for (const verify of [undefined, HEADLESS_VERIFY]) {
+		const started = performance.now();
+		assert.equal(parityPrompt({ system: [{ type: "text", text }] }, SAFETY, verify), undefined);
+		// the lazy-regex version takes seconds on this input
+		assert.ok(performance.now() - started < 500, `took ${performance.now() - started} ms`);
+	}
 });
 
 test("a context block full of unterminated <rules> openers is scanned in linear time and left as it is", () => {
@@ -264,8 +299,9 @@ test("parity is on by default in a top-level headless session (no UI, depth unse
 	for (const depth of [undefined, "0"]) {
 		const input = raw(context(CONTRACT, REPO));
 		const all = joined(hook({ ...NO_FLOOR_TRIM, NYCODE_SUBAGENT_DEPTH: depth }, { hasUI: false }, input));
-		for (const gone of ["<ponytail>", "<headless>", "<mcp_servers>", SCOPE, AMBIGUOUS, "Act by default"])
+		for (const gone of ["<ponytail>", "<mcp_servers>", SCOPE, AMBIGUOUS, "Act by default", "Nobody can reply"])
 			assert.ok(!all.includes(gone), gone);
+		assert.ok(all.includes(VERIFIED));
 		assert.ok(all.includes(REDUCED));
 		assert.ok(all.includes("# Repo rules"));
 	}
@@ -341,9 +377,11 @@ test("before_provider_request: contract-less context leaves cwd as the last, unm
 		out.system.map((b) => [b.text.length > 0, b.cache_control]),
 		[
 			[true, CC],
+			[true, CC], // the kept <headless> sentence (ADR-0056) leaves the cached block non-empty
 			[true, undefined],
 		],
 	);
+	assert.equal(out.system[1]?.text, VERIFIED);
 	assert.equal(out.system.at(-1)?.text, CWD);
 });
 
@@ -357,8 +395,9 @@ test("floor, trim and parity on, embedded headless.md: contract reduced, section
 	// title plus exactly the two safety lines, inside the wrapper
 	const wrapped = /<project_instructions path="\/r\/contract\.md">\n([\s\S]*?)\n<\/project_instructions>/.exec(all);
 	assert.equal(wrapped?.[1], `# Working contract (Nycode, headless)\n\n${SAFETY.join("\n")}`);
-	for (const gone of ["<docs>", "<mcp_servers>", "<ponytail>", "<headless>", "Act by default"])
+	for (const gone of ["<docs>", "<mcp_servers>", "<ponytail>", "Nobody can reply", "Act by default"])
 		assert.ok(!all.includes(gone), gone);
+	assert.ok(all.includes(VERIFIED));
 	assert.ok(all.includes(REPO));
 });
 
@@ -404,8 +443,9 @@ test("by default a top-level headless session offers no web_fetch, no pages/allo
 	assert.deepEqual(Object.keys(read?.input_schema.properties ?? {}), ["path", "offset", "limit"]);
 	assert.deepEqual(read?.input_schema.required, ["path", "offset", "limit"]);
 	const all = joined(out);
-	for (const gone of ["<ponytail>", "<headless>", "<mcp_servers>", "Act by default"])
+	for (const gone of ["<ponytail>", "<mcp_servers>", "Nobody can reply", "Act by default"])
 		assert.ok(!all.includes(gone), gone);
+	assert.ok(all.includes(VERIFIED));
 	// the floor (on by default) retitles the contract to `Nycode, headless`; parity keeps that title and the two lines
 	assert.ok(all.includes(entry("Nycode, headless", `\n${SAFETY.join("\n")}`)));
 	for (const line of SAFETY) assert.ok(all.includes(line), line);

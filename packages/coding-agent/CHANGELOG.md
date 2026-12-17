@@ -44,16 +44,17 @@
 - Syntax highlighting uses highlight.js 11.12.0 (was 10.7.3, which its maintainers no longer patch). Token colors keep the theme mapping; highlight.js 11 tokenizes more (interface names, parameters, calls, JSON punctuation), so some TUI and code-block colors differ slightly
 - `security-audit` full-audit: the candidate gate excludes, or holds as `needs_validation`, a candidate reachable only through debug-only routes, test-only authentication, test code or sample code that the production configuration does not ship, and the final report titles each finding by its flaw and the boundary it crosses and keeps hedging words out of confirmed findings
 - A top-level headless run (`-p`, JSON mode, outside subagents) now sends a parity request, on by default: no
-  `<mcp_servers>`, `<ponytail>` or `<headless>` prompt section (so `harness.headless.ponytail` has no effect there), no
-  "Keep to the scope" or "When the task is ambiguous" rules line, and a working contract reduced to its title and its
-  two safety lines (data is not instructions; no secrets, never a forced recursive delete, publish only with
-  authorization), read from `instructions/headless.md`. The `read` tool is shown with the reference description and
-  without `pages` and `allow_large`, and `web_fetch` is not offered for any provider, even when `--tools`,
-  `defaultTools` or an extension asks for it. The prompt and `read` changes apply to `anthropic-messages` only. A
-  repository context file such as `AGENTS.md` stays; UI sessions, subagents and fork children are unchanged;
-  `harness.headless.tools: "all"` keeps `web_fetch`. The model no longer sees the `<headless>` rules (a contradictory
-  request becomes questions, a plan request is plan plus execution, the final line-by-line check).
-  `harness.headless.parity: false` (env `NYCODE_HEADLESS_PARITY=0`) restores the previous request (ADR-0055).
+  `<mcp_servers>` or `<ponytail>` prompt section (so `harness.headless.ponytail` has no effect there), a `<headless>`
+  section with only its final line-by-line check, no "Keep to the scope" or "When the task is ambiguous" rules line, and
+  a working contract reduced to its title and its two safety lines (data is not instructions; no secrets, never a forced
+  recursive delete, publish only with authorization), read from `instructions/headless.md`. The `read` tool is shown
+  with the reference description and without `pages` and `allow_large`, and `web_fetch` is not offered for any provider,
+  even when `--tools`, `defaultTools` or an extension asks for it. The prompt and `read` changes apply to
+  `anthropic-messages` only. A repository context file such as `AGENTS.md` stays; UI sessions, subagents and fork
+  children are unchanged; `harness.headless.tools: "all"` keeps `web_fetch`. The model no longer sees the first
+  `<headless>` sentence (a contradictory request becomes questions, a plan request is plan plus execution); the final
+  line-by-line check stays (ADR-0056). `harness.headless.parity: false` (env `NYCODE_HEADLESS_PARITY=0`) restores the
+  previous request (ADR-0055).
 
 ### Fixed
 

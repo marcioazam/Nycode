@@ -1213,3 +1213,48 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Rollback: `NYCODE_HEADLESS_PARITY=0` ou `harness.headless.parity: false`, ou reverter o PR. Testes:
   `packages/coding-agent/test/extensions/headless-lean/parity.test.ts`, `read-parity.test.ts`, `index.test.ts` (H16) e
   `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25). Spec: `specs/0002-headless-lean.md`, item 10.
+  Correção da frase de verificação: ADR-0056.
+
+## ADR-0056: a paridade do `-p` de topo mantém a frase de verificação do `<headless>` (2026-12-17, proposta)
+
+- Contexto: a ADR-0055 tirou a seção `<headless>` inteira do `-p` de topo. Em cinco rodadas do `bench-pr` do braço
+  enxuto (o #632 e os heads `36ef25dbbf`, `0d7658cf3e`, `05663bad25` e `22871475d3` do #640, 4 execuções por tarefa em
+  cada), três tarefas ficam abaixo da base (o `main` com o `<headless>`), e as três falham por não conferir o próprio
+  resultado. `plan-people-store-v2`: 1, 1, 2, 1 e 1 de 4 (base 9 de 12); toda falha, no enxuto e na base, é o mesmo par
+  de testes ocultos (`test_load_v1` e `test_cli_add_both_forms`), pela mesma causa: o nome de uma palavra ('Plato',
+  'Cher') vai para `last`, contra a regra que o pedido declara ("nome de uma palavra -> last ''"). `out-ui-review`
+  (revisão de UI com recall mínimo): 2, 2, 1, 2 e 2 de 4 (base 9 de 12); toda reprovação guardada cita linhas que não
+  existem no arquivo (a contagem corrida de um `cat -n` sobre vários arquivos, como `styles.css:131` num arquivo de 126
+  linhas): com linhas fora do arquivo passam 1 de 15 execuções, sem elas 17 de 17 (`goal11-tools/s1-outofrange.py`), e o
+  enxuto cai nisso em 12 de 20 execuções guardadas, a base em 3 de 12. `multi-timekit`: 2, 0, 4, 2 e 1 de 4 (base 11 de
+  12); a falha é o cron `5/2 * * * *`, fora da lista de formas aceitas, que devia levantar `ValueError`; a terceira
+  rodada (4 de 4) mostra que parte dessa queda é variação entre rodadas. A segunda frase do `<headless>` pede justamente
+  isso: conferir o resultado contra o pedido linha a linha, com uma asserção para cada regra e exemplo e, para cada
+  lista de formas aceitas, uma entrada logo fora dela. Os dados combinam com "a frase ajuda", sem provar a causa: a base
+  também falha nas três tarefas, com menos frequência. O vínculo é a hipótese que a regra de adoção testa. Sem a
+  primeira frase (ninguém responde, decida se o pedido é claro, plano é plano mais execução), as tarefas `plan-ask-*`,
+  que medem esse comportamento, passaram 16 de 16 em cada rodada do #640.
+- Decisão: sob a paridade, a seção `<headless>` fica só com a segunda frase (`HEADLESS_VERIFY` em
+  `src/extensions/headless-lean/index.ts`: "Before the final reply, check the result against the request line by line
+  ..."). `HEADLESS_ASK` (a primeira) sai. Todo o resto da ADR-0055 fica: `<mcp_servers>` e `<ponytail>` saem, as duas
+  linhas de `<rules>` saem, o contrato reduzido, a superfície do `read` e a retirada do `web_fetch` não mudam. O bloco
+  completo das sessões headless sem paridade fica byte a byte o mesmo (`HEADLESS_ASK` + `\n` + `HEADLESS_VERIFY`). O
+  prefixo cresce uma estimativa de 40 a 50 tokens (a rodada do `bench-pr` registra `first_request_tokens`), ainda abaixo
+  da mediana de 2.613 tokens do primeiro pedido da referência Pi; o braço enxuto mediu 2.437 na rodada 3.
+- Regra de adoção, registrada antes de qualquer dado desta mudança: o `bench-pr` funcional na cabeça deste PR decide.
+  Ele é o A/B pré-registrado desta hipótese: execuções do PR contra a base, pareadas por tarefa, com o portão sequencial
+  e as regras do `bench/gate.py`. Vale a regra da meta (`docs/bench/goal-2026-12-11.md`, ciclo, passo 5: "custo menor,
+  acerto não inferior"). O PR só é adotado com veredito PASS e razão de custo pareada (`cost_ratio` do `verdict.json`,
+  mediana entre tarefas de custo médio do PR sobre custo médio da base) abaixo de 1,00. Qualquer outro veredito (FAIL,
+  INCONCLUSIVE, NOT_COMPARABLE, NOT_VERIFIED) ou razão de 1,00 ou mais fecha o PR e fica registrado. A base do
+  `bench-pr` (`docs/bench/baseline-main`) é a do `main` de antes do enxuto, salvo 4 tarefas da S1 que vieram da rodada
+  `36ef25dbbf` do #640; então a regra compara a hipótese do enxuto já corrigida (enxuto mais esta frase) com o controle
+  de antes dela, como cabe a uma correção da hipótese. Relatado, sem decidir: a mesma rodada contra as quatro rodadas do
+  enxuto no #640 (`36ef25dbbf`, `0d7658cf3e`, `05663bad25` e `22871475d3`), por tarefa, em acerto e em custo, para medir
+  o efeito da frase sozinha. Os resultados por tarefa de `multi-timekit` (rodadas do enxuto: 2, 0, 4, 2 e 1 de 4; base
+  11 de 12), `plan-people-store-v2` (1, 1, 2, 1 e 1 de 4; base 9 de 12) e `out-ui-review` (2, 2, 1, 2 e 2 de 4; base 9
+  de 12) são relatados contra esses números. Esta é a correção 1 da hipótese da ADR-0055 (a meta permite no máximo duas:
+  "No máximo 2 rodadas de correção por hipótese", mesmo arquivo).
+- Rollback: `NYCODE_HEADLESS_PARITY=0` ou `harness.headless.parity: false` (pedido de antes, byte a byte), ou reverter o
+  PR. Testes: `parity.test.ts`, `index.test.ts` e `print-parity.e2e.test.ts` (J4-25). Spec:
+  `specs/0002-headless-lean.md`, item 10.

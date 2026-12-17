@@ -37,11 +37,11 @@
  *
  * 10. harness.headless.parity (NYCODE_HEADLESS_PARITY=0 turns it off), on by default, trims what the reference agents
  *    do not send in the top-level headless run (no UI, NYCODE_SUBAGENT_DEPTH unset or "0", not NYCODE_SUBAGENT=1;
- *    ADR-0055): on `anthropic-messages` the `<mcp_servers>`, `<ponytail>` and `<headless>` sections and two `<rules>`
- *    lines leave the request, the working contract keeps its title and two safety lines (./parity.ts), and `read`
- *    shows the reference description without `pages`/`allow_large` (./read-parity.ts); for any provider `web_fetch`
- *    leaves the active tools, where item 7 applies (harness.headless.tools=all keeps it). This file decides, the two
- *    modules hold the transforms.
+ *    ADR-0055): on `anthropic-messages` the `<mcp_servers>` and `<ponytail>` sections and two `<rules>` lines leave the
+ *    request, `<headless>` keeps only its verification sentence (ADR-0056), the working contract keeps its title and
+ *    two safety lines (./parity.ts), and `read` shows the reference description without `pages`/`allow_large`
+ *    (./read-parity.ts); for any provider `web_fetch` leaves the active tools, where item 7 applies
+ *    (harness.headless.tools=all keeps it). This file decides, the two modules hold the transforms.
  *
  * Medição e contrato: docs/specs/0002-headless-lean.md. harness.headless.lean=false (NYCODE_HEADLESS_LEAN=0) desliga. Reverter: apagar este diretório.
  */
@@ -77,8 +77,10 @@ export const NO_UI_QUESTION =
 const stderrDebug: Debug = (message) => {
 	if (process.env.NYCODE_HEADLESS_LEAN_DEBUG === "1") console.error(`headless-lean: ${message}`);
 };
-const HEADLESS_PROMPT_BODY = `Nobody can reply in this run. First decide whether the request is clear. If it contradicts itself or the code, or leaves open a choice that changes the result (which behavior to keep, which data to delete, which format), change no file and end with your questions. Otherwise never ask for permission or confirmation to start: a request for a plan is fulfilled by stating the plan and implementing it in this same turn.
-Before the final reply, check the result against the request line by line: run one assertion for each rule and example it states, and for each list of accepted forms one input just outside the list, which must be rejected.`;
+export const HEADLESS_ASK = `Nobody can reply in this run. First decide whether the request is clear. If it contradicts itself or the code, or leaves open a choice that changes the result (which behavior to keep, which data to delete, which format), change no file and end with your questions. Otherwise never ask for permission or confirmation to start: a request for a plan is fulfilled by stating the plan and implementing it in this same turn.`;
+export const HEADLESS_VERIFY = `Before the final reply, check the result against the request line by line: run one assertion for each rule and example it states, and for each list of accepted forms one input just outside the list, which must be rejected.`;
+/** The full block: both sentences, as a session without parity gets it (ADR-0056 splits it for parity). */
+export const HEADLESS_PROMPT_BODY = `${HEADLESS_ASK}\n${HEADLESS_VERIFY}`;
 /** Bloco só em modo não interativo; fontes e medição em docs/specs/0002-headless-lean.md. */
 export const HEADLESS_PROMPT = `<headless>\n${HEADLESS_PROMPT_BODY}\n</headless>`;
 
@@ -247,7 +249,7 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		}
 		// item 10; NYCODE_SUBAGENT=1 marks a subagent child that has no depth variable
 		const applies = parity && topLevel && process.env.NYCODE_SUBAGENT !== "1";
-		if (applies) changed = parityPrompt(event.payload, safetyLines()) ?? changed;
+		if (applies) changed = parityPrompt(event.payload, safetyLines(), HEADLESS_VERIFY) ?? changed;
 		if (!ctx.hasUI) changed = dropBackgroundParam(event.payload) ?? changed;
 		if (applies) changed = rewriteReadSurface(event.payload) ?? changed;
 		const out = splitCwd(event.payload) ?? changed;

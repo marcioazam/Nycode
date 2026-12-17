@@ -1,8 +1,9 @@
 /**
- * Item 10 of the headless-lean extension (ADR-0055, docs/specs/0002-headless-lean.md): the prompt edits that
- * harness.headless.parity applies to a top-level headless Anthropic request. The `<mcp_servers>`, `<ponytail>` and
- * `<headless>` sections and two `<rules>` lines leave the request, and the working-contract entry keeps its title and
- * the two safety lines of `instructions/headless.md` (read at run time, the single source). Transforms only: ./index.ts
+ * Item 10 of the headless-lean extension (ADR-0055, ADR-0056, docs/specs/0002-headless-lean.md): the prompt edits that
+ * harness.headless.parity applies to a top-level headless Anthropic request. The `<mcp_servers>` and `<ponytail>`
+ * sections and two `<rules>` lines leave the request, the `<headless>` section keeps only its verification sentence
+ * (removed when the caller passes none), and the working-contract entry keeps its title and the two safety lines of
+ * `instructions/headless.md` (read at run time, the single source). Transforms only: ./index.ts
  * decides when they run (no UI, NYCODE_SUBAGENT_DEPTH unset or "0", not a subagent or fork-snapshot child).
  */
 import { readBuiltinInstruction } from "../../core/prompts/builtin-instructions.ts";
@@ -12,7 +13,7 @@ type Block = { type?: string; text?: string; cache_control?: unknown };
 // The working contract entry, as the core renders it (system-prompt.ts) and as `headlessFloor` leaves it (`Nycode, headless`).
 const CONTRACT_ENTRY =
 	/(<project_instructions path="[^"]*">\n# Working contract \((?:pi|[Nn]ycode)(?:, headless)?\)\n)[\s\S]*?(\n<\/project_instructions>)/;
-const PARITY_SECTIONS = ["mcp_servers", "ponytail", "headless"];
+const PARITY_SECTIONS = ["mcp_servers", "ponytail"];
 // buildRules in system-prompt.ts adds both lines; the gpt-base-prompt extension words them differently (GPT models only).
 const PARITY_DROPPED_RULES = new Set([
 	"- Keep to the scope of the request: make the smallest sufficient change and stop once its acceptance criteria are met",
@@ -33,10 +34,11 @@ const atSectionStart = (text: string, i: number) => i === 0 || (i >= 2 && text.s
 /**
  * Removes the first `<tag>...</tag>` section that starts at or after `from`, with one blank-line separator (prompt
  * sections are joined by blank lines): the section followed by a blank line, else the last one at the end of the text.
+ * With `replacement` the section is replaced in place and the separator stays.
  * Same result as `(?<=^|\n\n)<tag>[\s\S]*?</tag>\n\n`, then `(?:^|\n\n)<tag>[\s\S]*?</tag>\n*$`, in linear time: a lazy
  * regex rescans the rest of the text for every unterminated opener a repository file may hold.
  */
-function stripSection(text: string, tag: string, from: number): string {
+function stripSection(text: string, tag: string, from: number, replacement?: string): string {
 	const open = `<${tag}>`;
 	const close = `</${tag}>`;
 	// only the first opener that may start a section matters: with no closer after it there is none after a later one
@@ -46,19 +48,24 @@ function stripSection(text: string, tag: string, from: number): string {
 		while (closeAt !== -1 && !text.startsWith("\n\n", closeAt + close.length))
 			closeAt = text.indexOf(close, closeAt + 1);
 		if (closeAt === -1) break;
-		return text.slice(0, i) + text.slice(closeAt + close.length + 2);
+		return replacement === undefined
+			? text.slice(0, i) + text.slice(closeAt + close.length + 2)
+			: text.slice(0, i) + replacement + text.slice(closeAt + close.length);
 	}
 	let end = text.length;
 	while (end > 0 && text[end - 1] === "\n") end--;
 	if (!text.endsWith(close, end)) return text;
 	const lastOpen = end - close.length - open.length;
 	for (let i = text.indexOf(open, from); i !== -1 && i <= lastOpen; i = text.indexOf(open, i + 1)) {
-		if (atSectionStart(text, i)) return text.slice(0, i === 0 ? 0 : i - 2);
+		if (!atSectionStart(text, i)) continue;
+		return replacement === undefined
+			? text.slice(0, i === 0 ? 0 : i - 2)
+			: text.slice(0, i) + replacement + text.slice(end);
 	}
 	return text;
 }
 
-function parityText(text: string, safety: string[] | undefined): string {
+function parityText(text: string, safety: string[] | undefined, verify: string | undefined): string {
 	let out = safety
 		? text.replace(CONTRACT_ENTRY, (_m, open: string, close: string) => `${open}\n${safety.join("\n")}${close}`)
 		: text;
@@ -66,6 +73,7 @@ function parityText(text: string, safety: string[] | undefined): string {
 	const contextEnd = out.lastIndexOf("</project_context>");
 	const from = contextEnd === -1 ? 0 : contextEnd + "</project_context>".length;
 	for (const tag of PARITY_SECTIONS) out = stripSection(out, tag, from);
+	out = stripSection(out, "headless", from, verify === undefined ? undefined : `<headless>\n${verify}\n</headless>`);
 	// the real <rules> section precedes the project context; repository files may quote one
 	const contextStart = out.indexOf("<project_context>");
 	const head = contextStart === -1 ? out : out.slice(0, contextStart);
@@ -80,14 +88,14 @@ function parityText(text: string, safety: string[] | undefined): string {
 }
 
 /** New blocks and strings; the payload is returned only if it changed. */
-export function parityPrompt(payload: unknown, safety: string[] | undefined): unknown {
+export function parityPrompt(payload: unknown, safety: string[] | undefined, verify?: string): unknown {
 	if (!payload || typeof payload !== "object" || !("system" in payload)) return undefined;
 	const system = (payload as { system: unknown }).system;
 	if (!Array.isArray(system)) return undefined;
 	let changed = false;
 	const next = (system as Array<Block | null>).map((b) => {
 		if (typeof b?.text !== "string") return b;
-		const text = parityText(b.text, safety);
+		const text = parityText(b.text, safety, verify);
 		if (text === b.text) return b;
 		changed = true;
 		return { ...b, text };
