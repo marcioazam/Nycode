@@ -103,10 +103,14 @@ const HarnessSettingsSchema = Type.Object({
 				}),
 			),
 			floor: flag("Add the headless instruction floor. NYCODE_HEADLESS_FLOOR takes precedence.", true),
+			parity: flag(
+				"Top-level headless runs drop the mcp_servers, ponytail and headless prompt sections, two rules lines, all but the two safety lines of the working contract, the web_fetch tool and the pages and allow_large parameters of read. NYCODE_HEADLESS_PARITY takes precedence.",
+				true,
+			),
 			ponytail: Type.Optional(
 				Type.Union([Type.Literal("off"), Type.Literal("compact"), Type.Literal("lite"), Type.Literal("full")], {
 					description:
-						'Ponytail terseness level in top-level headless runs ("off", "compact", "lite", "full"); unset keeps the ponytail default level. PONYTAIL_HEADLESS_MODE takes precedence.',
+						'Ponytail terseness level in top-level headless runs ("off", "compact", "lite", "full"); unset keeps the ponytail default level. PONYTAIL_HEADLESS_MODE takes precedence. No effect on Anthropic requests while harness.headless.parity applies, which cuts the ponytail section.',
 					default: SETTINGS_DEFAULTS.harness.headless.ponytail,
 				}),
 			),

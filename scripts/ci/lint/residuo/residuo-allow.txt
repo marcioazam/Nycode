@@ -27,6 +27,7 @@ packages/coding-agent/test/core/extensions/discovery.test.ts | @mariozechner/pi-
 packages/coding-agent/test/suite/regressions/extensions/loading/11156-nycode-ai-models-virtual-module.test.ts | @mariozechner | compat | proves the legacy scope is gone
 packages/coding-agent/test/extensions/headless-lean/index.test.ts | # Working contract \(pi\) | compat | the headless-lean extension still accepts the origin contract title
 packages/coding-agent/src/extensions/headless-lean/index.ts | \(pi\)|\(\?:pi|nycode\) | compat | the headless-lean extension still accepts the origin contract title
+packages/coding-agent/src/extensions/headless-lean/parity.ts | \(\?:pi | compat | the parity prompt still recognizes the origin contract title
 packages/coding-agent/test/core/prompts/builtin-instructions.test.ts | \(pi\) | compat | same title, tested
 packages/coding-agent/src/self-update/changelog.ts | earendil-works\)\\/pi-mono | upstream | legacy repository the changelog links are normalized from
 scripts/release/release-notes.mjs | earendil-works\)\\/pi-mono | upstream | legacy repository the release-note links are normalized from

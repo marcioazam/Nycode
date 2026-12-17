@@ -16,7 +16,8 @@ let siteUrl: string;
 
 beforeEach(async () => {
 	llm = await startFakeLlm();
-	box = createSandbox({ llm });
+	// web_fetch is the tool under test: harness.headless.parity drops it from -p runs, so it is off here
+	box = createSandbox({ llm, settings: { harness: { headless: { parity: false } } } });
 	hits = [];
 	site = createServer((req, res) => {
 		hits.push(`${req.method} ${req.url}`);

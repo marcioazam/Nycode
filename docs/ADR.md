@@ -1088,3 +1088,109 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: numa sincronização que mude o `build.sh`, reaplicar as linhas marcadas `# nycode: K26` e refazer os
   dois prebuilds pela receita do README do addon. O `check-seams.sh` acusa um marcador perdido e o teste de `readelf`
   acusa um prebuild sem endurecimento. Custo por execução: nenhum (não há job novo; a checagem de costuras já roda).
+
+## ADR-0055: o `-p` de topo envia o pedido enxuto de paridade com os produtos de referência (2026-12-15, aceita)
+
+- Contexto: no primeiro pedido do Terminal-Bench o prefixo do Nycode `-p` pesa 1,63 vez o da referência mais enxuta
+  (mediana de 4.261 tokens do controle da rodada 3 contra 2.613 da referência; `docs/bench/goal-2026-12-11.md`, linhas
+  2233 e 2239). Parte da diferença é texto que os produtos de referência não enviam: as seções `<mcp_servers>`,
+  `<ponytail>` e `<headless>`, duas linhas de `<rules>` ("Keep to the scope ..." e "When the task is ambiguous ..."), o
+  contrato de trabalho além das linhas de segurança, a ferramenta `web_fetch` e os parâmetros `pages` e `allow_large`
+  do `read` com o texto deles na descrição (o `read` do Nycode tinha 506 caracteres a mais que o da referência:
+  `docs/research/2026-12-11-prefixo-partida-headless.md:185`). A rodada 3 da meta de 2026-12-11 mediu o corte inteiro
+  no braço `nycode-h11-h16-h23` (H11 sem a H9, mais a H16 e a H23, só no `-p` de topo).
+- Evidência (`docs/bench/goal-2026-12-11.md`, 81 tarefas pareadas, k=2):
+  - acerto 80,9% [77,4; 84,4] contra 79,6% [76,1; 83,1] do controle (linhas 2238 e 2233); US$/tarefa 0,089 contra 0,090;
+    1º pedido de 2.437 tokens contra 4.261 do controle e 2.613 da referência;
+  - decisão pelo caminho do corte (linhas 2254 e 2266 a 2270): Δ +1,2 pp [−3,7; +5,6], P(Δ > 0) 0,616, P(Δ > −2 pp)
+    0,882, US$/tarefa 0,920× [0,850; 0,980] com P(< 1,10) 1,000 e wall p50 0,986×; as vias de acerto e de custo não
+    adotam (P(razão de US$/acerto < 1) 0,6566);
+  - a rodada 2 rejeitou o braço da H11 com a H9 (H11 + H9: Δ −0,6 pp [−5,6; +2,5], P(Δ > −2 pp) 0,748, linha 1052), por
+    isso a H9 (`bash` em segundo plano no timeout) não entra aqui.
+- Limite da evidência: a adoção em k=2 pelo caminho do corte é triagem e não prova de não inferioridade no sentido do
+  repositório. O IC90 de Δ inclui −2 pp, e um braço sem efeito e de custo igual é adotado em k=2 em ~35% das vezes
+  (35,5%, tabela de poder da quarta emenda da rodada 3). A rodada atribui o efeito ao conjunto; não há medida de cada
+  parte separada.
+- Opções: (a) manter o pedido; (b) uma chave por parte (prompt, `read`, `web_fetch`), como no braço medido; (c) uma
+  chave só, que liga as três partes juntas.
+- Decisão: (c), enquanto a rodada mediu só a combinação. A chave `harness.headless.parity` (booleano, padrão ligado; env
+  `NYCODE_HEADLESS_PARITY`, `0` desliga, `1` liga, valor inválido cai para o arquivo) liga na sessão headless de topo:
+  - H11: no provedor `anthropic-messages`, em `before_provider_request`, saem as seções `<mcp_servers>`, `<ponytail>` e
+    `<headless>` e as duas linhas de `<rules>` citadas; o contrato de trabalho mantém o invólucro
+    `<project_instructions>`, o título e as duas linhas de segurança, as duas últimas de
+    `resources/instructions/headless.md`, lidas na hora (o arquivo é a única fonte); o arquivo de contexto do
+    repositório (`AGENTS.md`) fica; um bloco em cache que ficaria vazio é removido e o marcador passa ao bloco anterior;
+  - H23: no mesmo pedido, o `read` mostra a descrição de referência e perde `pages` e `allow_large` (propriedades e
+    `required`); a ferramenta em si não muda;
+  - H16: `web_fetch` sai das ferramentas ativas no `session_start`, para qualquer provedor, onde o item 7 já tira
+    `subagent`, `memory` e `lsp_*`; `harness.headless.tools: "all"` o mantém.
+- Escopo: sem UI, `NYCODE_SUBAGENT` diferente de `1` e `NYCODE_SUBAGENT_DEPTH` ausente ou `0` (H11 e H23); filhos de
+  fork snapshot, sessões com UI, subagentes e provedores que não são `anthropic-messages` ficam como estão (H16 vale
+  também para outros provedores, como medido). `harness.headless.lean=false` desliga tudo. Desligada, o pedido é o de
+  antes, byte a byte. As transformações são as do braço medido; só a ativação mudou (a chave no lugar das três
+  variáveis). `index.ts` decide, `parity.ts` e `read-parity.ts` só transformam.
+- Consequências: o modelo da sessão `-p` de topo deixa de ver o ponytail (o nível de `harness.headless.ponytail` não
+  chega mais ao prompt) e o bloco `<headless>`, inclusive a regra de que um pedido que se contradiz vira pergunta e não
+  alteração, a de que um pedido de plano é plano mais execução e a conferência final linha a linha do pedido. Deixa de
+  ver a lista de servidores MCP sem ferramentas declaradas (`tool_search` continua), as linhas de escopo e de
+  ambiguidade e as outras regras do contrato (agir por padrão, ler antes de editar, verificar antes de concluir, relatar
+  o que rodou); ficam as duas linhas de segurança. Não oferece os parâmetros `pages` e `allow_large` do `read` nem o
+  `web_fetch`, mesmo quando `--tools`, `defaultTools` ou uma extensão o pedem, como o item 7 da spec 0002 já faz com
+  `subagent`, `memory`, `skill` e `lsp_*`; `harness.headless.tools: "all"` o mantém.
+  Um `<agentDir>/CLAUDE.headless.md` do usuário cujo título não é `# Working contract (...)` não é reduzido (lado
+  seguro). O ponytail e o `<headless>` continuam em sessões com UI e em subagentes.
+- Condição de merge: esta mudança só entra no `main` se o braço `nycode-h11-h16-h23` vencer a rodada 3 depois da
+  extensão para k=4 ou, se o vencedor for a H20 ou a H17, se o braço enxuto for adotado na rodada 4, contra o `main`
+  com a mudança do vencedor e levando essa mudança (com a H17, um `<headless>` só com a frase dela, regra que esta
+  ADR passa a registrar antes da rodada; `docs/bench/goal-2026-12-11.md`, seção "Rodada 4, pré-registrada antes de
+  qualquer desfecho da extensão k=4 da rodada 3"). E só depois de um `bench-pr` funcional que inclua as tarefas
+  `plan-ask-*` das suítes internas, que o bloco `<headless>` protege (`docs/bench/goal-2026-12-11.md:1921` a `1928`), e
+  de uma rodada do caso `long-mcp-escalations` da S10 (servidor MCP declarado no repositório), que mede se o modelo
+  ainda acha as ferramentas MCP sem a seção `<mcp_servers>`. Sem isso o ramo é descartado. Antes do merge, o status e
+  a data desta ADR são revistos com o resultado da rodada que decidiu.
+- Proposta em 2026-12-14 e aceita em 2026-12-15 com o resultado da extensão da rodada 3 para k=4
+  (`docs/bench/goal-2026-12-11.md`, seção "Extensão k=4 da rodada 3"): a H20 e a H17 ficaram inconclusivas em k=4 e
+  foram rejeitadas, e o braço `nycode-h11-h16-h23`, o único adotado (em k=2, pelo caminho do corte), venceu; a rodada
+  4 não roda. A adoção segue sendo de triagem (acima, "Limite da evidência"). O `bench-pr` funcional com as tarefas
+  `plan-ask-*` e a rodada do caso `long-mcp-escalations` da S10 rodam neste PR, antes do merge.
+- Regra da rodada da S10, registrada antes de ela rodar. Comando, no checkout deste PR, no head commitado e verificado
+  (o braço `nycode` compila o próprio checkout; um checkout sujo vira outro estágio, `-dirty`):
+  `python3 bench/run.py run --arm nycode --tier long --tasks long-mcp-escalations --k 3 --model claude-sonnet-5-5
+  --budget-usd 30 --jobs 1 --out <pasta>`, com a paridade ligada (o padrão: nenhuma variável `NYCODE_HEADLESS_*` no
+  ambiente e nenhuma chave `harness.headless` no `settings.json` que a camada do dono copia para o estágio). Uma
+  execução chama o servidor quando o `.agent.out` dela tem ao menos um evento `tool_execution_start` com `toolName`
+  `mcp__opsdesk__*` (chamada pelo cliente MCP do harness) e o `.opsdesk/calls.jsonl` que o artefato `.diff` dela
+  guarda não está vazio. O ramo só entra se as 3 execuções chamarem o servidor e se o caso passar (`passed` no
+  `runs.jsonl`) em pelo menos 2 das 3. Só a linha de infraestrutura (`runners.is_infra`: erro `infra*` ou
+  `harbor exit*`, ou erro sem custo; `refusal` e `max_budget_usd` são execuções válidas) é refeita, com
+  `--resume --out <pasta>`, até haver 3 válidas; as outras ficam. Sem repetição extra e sem trocar `k` nem o modelo:
+  uma execução sem chamada ao servidor ou duas sem passe descartam o ramo. O veredito sai do avaliador fixado antes
+  da rodada (`s10-rule.py`, sha256 `dbe5a8c15eb2…`): `ENTERS`, `DISCARDED` ou `INCOMPLETE` (sem 3 execuções válidas).
+- Por que 2 de 3 no passe: o teste oculto também confere o relatório (plantão na data, substituições, canal), que
+  depende de raciocínio e não só de achar as ferramentas. Com acerto de 0,9 por execução, 3 de 3 barraria uma
+  mudança inofensiva em 27% das vezes e 2 de 3 em 3%; uma queda para 0,3 ainda é barrada em 78%. Alcance: o pedido
+  do caso nomeia o servidor `opsdesk` e o `.mcp.json`, então a rodada mede se o modelo ainda usa o servidor declarado
+  sem a seção, não a descoberta sem dica; sem braço com a paridade desligada, uma falha não se atribui à remoção da
+  seção, mas descarta o ramo do mesmo jeito. Execuções anteriores do caso, todas com `claude-sonnet-5-5`, em builds
+  sem esta mudança e aprovadas, ficam fora da regra: 24, a da rodada de controle de 2026-12-01
+  (`docs/audits/economia-contexto-2026-12-01/implementacao.md`) e 23 guardadas localmente, de três rodadas A/B de
+  2026-12-02.
+- Rodada da S10 de 2026-12-16 e reproposta de 2026-12-17, registrada antes da nova rodada:
+  - a rodada de 2026-12-16 01:08 (3 execuções no head `efd30112ae9f`, PR #632) deu `DISCARDED`: nenhuma execução
+    chamou o `opsdesk`. A causa estava no estágio do bench, não no diff: desde a #582 a extensão de MCP só carrega o
+    `.mcp.json` do projeto com uma decisão de confiança salva, e o `-p` numa pasta temporária nova não tinha
+    nenhuma (`docs/bench/goal-2026-12-13.md`, item do PR #632). O descarte daquela meta fica, e o registro de
+    2026-12-16 não refazia a S10 naquela meta, porque isso mudaria o procedimento de decisão depois de ver o dado;
+  - o dono relançou a meta de 2026-12-11 em 2026-12-17, e o relançamento repõe o mesmo diff de código sobre o `main`
+    com o conserto do estágio (PR #639: o caso ganha `trust_project`, e o braço `nycode` grava a confiança só
+    da pasta desse caso): 23 dos 24 arquivos são iguais byte a byte aos de `efd30112ae9f`, e só este `docs/ADR.md`
+    ganha esta nota. A regra acima vale sem mudança: o mesmo comando (pelo `goal11-tools/s10-run-v2.sh`, que só
+    recebe o checkout e o head como argumentos), o mesmo avaliador (sha256 `dbe5a8c15eb2…`), 3 execuções, as 3
+    chamando o servidor e ao menos 2 passes, e só linha de infraestrutura refeita;
+  - antes dela, 3 execuções no head do PR do conserto (o código do `main`) mostraram que o estágio agora carrega o
+    servidor (2026-12-17 01:21: as 3 chamaram o `opsdesk` e passaram); são só relatadas e não mudam a regra;
+  - um `DISCARDED` agora descarta o ramo de vez nesta meta, sem terceira tentativa. O `bench-pr` funcional roda de
+    novo no head final, porque o `main` andou desde `efd30112ae9f`.
+- Rollback: `NYCODE_HEADLESS_PARITY=0` ou `harness.headless.parity: false`, ou reverter o PR. Testes:
+  `packages/coding-agent/test/extensions/headless-lean/parity.test.ts`, `read-parity.test.ts`, `index.test.ts` (H16) e
+  `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25). Spec: `specs/0002-headless-lean.md`, item 10.

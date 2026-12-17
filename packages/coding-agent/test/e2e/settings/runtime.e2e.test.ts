@@ -226,7 +226,8 @@ describe.concurrent("web.allowedDomains and web.blockedDomains", () => {
 		url: string,
 		env: Record<string, string> = {},
 	): Promise<string> {
-		box.setSettings({ web, permissions: { allow: ["WebFetch"] } });
+		// web_fetch is the tool under test: harness.headless.parity drops it from -p runs, so it is off here
+		box.setSettings({ web, permissions: { allow: ["WebFetch"] }, harness: { headless: { parity: false } } });
 		llm.script(toolCall("web_fetch", { url }), reply("FETCH-DONE"));
 		const run = await runCli(box, ["--tools", "web_fetch", "-p", "go"], { env: { NYCODE_OFFLINE: "0", ...env } });
 		expect(run.code, run.stderr).toBe(0);
@@ -569,9 +570,10 @@ describe.concurrent("enabledModels", () => {
 
 describe.concurrent("defaultTools", () => {
 	const BUILTINS = ["read", "bash", "edit", "write", "grep", "find", "ls", "codemode"];
-	/** The built-in tool names offered in the first request (extension tools such as web_fetch are ignored). */
+	/** The built-in tool names offered in the first request (extension tools are ignored; a request with no active tool
+	 * has no `tools` field, read as an empty list). */
 	const offered = (body: Record<string, unknown>): string[] =>
-		(body.tools as { function: { name: string } }[])
+		((body.tools ?? []) as { function: { name: string } }[])
 			.map((tool) => tool.function.name)
 			.filter((name) => BUILTINS.includes(name));
 
