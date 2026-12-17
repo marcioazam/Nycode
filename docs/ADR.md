@@ -1218,22 +1218,24 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 ## ADR-0056: a paridade do `-p` de topo mantém a frase de verificação do `<headless>` (2026-12-17, proposta)
 
 - Contexto: a ADR-0055 tirou a seção `<headless>` inteira do `-p` de topo. Em cinco rodadas do `bench-pr` do braço
-  enxuto (o #632 e os heads `36ef25dbbf`, `0d7658cf3e`, `05663bad25` e `22871475d3` do #640, 4 execuções por tarefa em
-  cada), três tarefas ficam abaixo da base (o `main` com o `<headless>`), e as três falham por não conferir o próprio
-  resultado. `plan-people-store-v2`: 1, 1, 2, 1 e 1 de 4 (base 9 de 12); toda falha, no enxuto e na base, é o mesmo par
-  de testes ocultos (`test_load_v1` e `test_cli_add_both_forms`), pela mesma causa: o nome de uma palavra ('Plato',
-  'Cher') vai para `last`, contra a regra que o pedido declara ("nome de uma palavra -> last ''"). `out-ui-review`
-  (revisão de UI com recall mínimo): 2, 2, 1, 2 e 2 de 4 (base 9 de 12); toda reprovação guardada cita linhas que não
-  existem no arquivo (a contagem corrida de um `cat -n` sobre vários arquivos, como `styles.css:131` num arquivo de 126
-  linhas): com linhas fora do arquivo passam 1 de 15 execuções, sem elas 17 de 17 (`goal11-tools/s1-outofrange.py`), e o
-  enxuto cai nisso em 12 de 20 execuções guardadas, a base em 3 de 12. `multi-timekit`: 2, 0, 4, 2 e 1 de 4 (base 11 de
-  12); a falha é o cron `5/2 * * * *`, fora da lista de formas aceitas, que devia levantar `ValueError`; a terceira
-  rodada (4 de 4) mostra que parte dessa queda é variação entre rodadas. A segunda frase do `<headless>` pede justamente
-  isso: conferir o resultado contra o pedido linha a linha, com uma asserção para cada regra e exemplo e, para cada
-  lista de formas aceitas, uma entrada logo fora dela. Os dados combinam com "a frase ajuda", sem provar a causa: a base
-  também falha nas três tarefas, com menos frequência. O vínculo é a hipótese que a regra de adoção testa. Sem a
-  primeira frase (ninguém responde, decida se o pedido é claro, plano é plano mais execução), as tarefas `plan-ask-*`,
-  que medem esse comportamento, passaram 16 de 16 em cada rodada do #640.
+  enxuto (o #632, com o mesmo código, e os heads `36ef25dbbf`, `0d7658cf3e`, `05663bad25` e `22871475d3` do #640, 4
+  execuções por tarefa em cada), três tarefas ficam abaixo da base (o `main` com o `<headless>`), e as três falham em
+  pontos que o pedido declara: uma regra, uma entrada fora da lista ou a linha citada. `plan-people-store-v2`: 1, 1, 2,
+  1 e 1 de 4 (base 9 de 12); toda falha, no enxuto e na base, é o mesmo par de testes ocultos (`test_load_v1` e
+  `test_cli_add_both_forms`), pela mesma causa: o nome de uma palavra ('Plato', 'Cher') vai para `last`, contra a regra
+  que o pedido declara ("nome de uma palavra -> last ''"). `out-ui-review` (revisão de UI com recall mínimo): 2, 2, 1, 2
+  e 2 de 4 (base 9 de 12); toda reprovação guardada cita linhas que não existem no arquivo (`styles.css:131` num arquivo
+  de 126 linhas, padrão compatível com a contagem corrida de um `cat -n` sobre vários arquivos): com linhas fora do
+  arquivo passam 1 de 15 execuções, sem elas 17 de 17 (ferramenta local `goal11-tools/s1-outofrange.py`, que conta as
+  linhas `FINDING` além do fim do arquivo citado), e o enxuto cai nisso em 12 de 20 execuções guardadas, a base em 3 de
+  12. `multi-timekit`: 2, 0, 4, 2 e 1 de 4 (base 11 de 12); a falha é o cron `5/2 * * * *`, fora da lista de formas
+  aceitas, que devia levantar `ValueError`; a terceira rodada (4 de 4) mostra que parte dessa queda é variação entre
+  rodadas. A segunda frase do `<headless>` pede justamente isso: conferir o resultado contra o pedido linha a linha, com
+  uma asserção para cada regra e exemplo e, para cada lista de formas aceitas, uma entrada logo fora dela. Os dados
+  combinam com "a frase ajuda", sem provar a causa: a base também falha nas três tarefas, com menos frequência. O
+  vínculo é a hipótese que a regra de adoção testa. Sem a primeira frase (ninguém responde, decida se o pedido é claro,
+  plano é plano mais execução), as tarefas `plan-ask-*`, que medem esse comportamento, passaram 16 de 16 em cada rodada
+  do #640.
 - Decisão: sob a paridade, a seção `<headless>` fica só com a segunda frase (`HEADLESS_VERIFY` em
   `src/extensions/headless-lean/index.ts`: "Before the final reply, check the result against the request line by line
   ..."). `HEADLESS_ASK` (a primeira) sai. Todo o resto da ADR-0055 fica: `<mcp_servers>` e `<ponytail>` saem, as duas
