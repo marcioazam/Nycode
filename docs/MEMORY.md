@@ -52,7 +52,16 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   mesmo com novas tentativas. A limpeza espera sair todo processo que cita o diretório privado na linha de comando
   (`pgrep -f`) e só então remove; quem sobra depois do prazo leva SIGKILL. Evidência: CI do #595, job 150747235632
   (`native-cli-e2e.test.ts`, `ENOTEMPTY ... dequeue/agent`); `test/modes/interactive/send-now/teardown.ts` e o teste
-  ao lado.
+  ao lado. No mesmo e2e (2026-12-17): o servidor do tmux sai quando a última sessão acaba (`exit-empty`, ligado por
+  padrão com `-f /dev/null`), e um `new-session` logo depois falha com "server exited unexpectedly" (124 de 300
+  tentativas seguidas no tmux 3.6); o teste seguinte esperava 40 s por uma tela que não existia. O harness liga o
+  servidor privado com `exit-empty off` e confere o status do `new-session`; um worker morto antes do `afterAll` deixa
+  esse servidor rodando sem sessão (socket em `/tmp/nye-*`). Evidência: gate do conserto da S10 em
+  2026-12-17 (`native e2e F1`, tela vazia, 0 pedidos) e o teste "outlives the end of its last session". Ainda no
+  tmux: o painel fica morto (`#{pane_dead}`, o pty fechou) antes de o servidor ter o status de saída (`waitpid` roda
+  em outro evento), e um processo morto por sinal só tem `#{pane_dead_signal}`; ler o status nessa janela deu `NaN`
+  e reprovou um gate (`J1-1`, 2026-12-17; 1 painel em 150 caiu na janela com o host quieto). O
+  `test/e2e/support/tmux.ts` (`paneExitStatus`) devolve `undefined` até o status ou o sinal aparecer.
 
 - 2026-12-02 testes: `./test.sh` herda o `TMPDIR`, e o de um subagente do Nycode é longo
   (`/tmp/nycode-scratch/<pid>-<id>`, `core/subagent/scratch.ts`). Com ele, dois testes do coding-agent falham só
@@ -208,6 +217,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   e `runtime-safety-quota` do `antigravity-acp`, `tool-renderer-examples.test.ts` (60 s) e `bidirectional-protocol.test.ts`
   (timeout no `initialize`). Antes de culpar uma mudança, rode esses arquivos sozinhos e confira `uptime`. Evidência:
   duas rodadas com 1 e 6 falhas, os 6 arquivos com 108 de 108 testes passando sozinhos (`docs/audits/soteiros-agent-2026-12-09.md`).
+  Comparar a parede inteira de duas execuções do CLI não serve: o e2e `runtime.e2e.test.ts` "a smaller value cuts
+  the same stall sooner" falhou no gate de 2026-12-17 (a execução de 600 ms levou 5,6 s) e em 2 de 3 tentativas com 48
+  processos ocupados, porque a partida variava mais que os 2,4 s sob teste; medido da chegada do pedido ao servidor
+  falso (`arrivals`) até a saída, passou 5 de 5 na mesma carga.
 - 2026-12-12 bench: com uma rodada paga no mesmo host e o gate a nice 19 (pytest em 559 s em vez de ~240 s), dois testes de
   `bench` falharam por carga: `bench/routing/test_run.py::test_unknown_cost_and_timeout` (o `timeout=0.5` do
   `run_attempt` corre desde o `Popen`; a partida do interpretador do falso passava disso e o `message_end` sem custo
@@ -377,8 +390,10 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-12-09 confiança: `--approve`/`-a` só põe `projectTrustOverride` e não grava decisão. Num projeto com forma
   Claude (`.claude/`, `.mcp.json`) que `hasTrustRequiringProjectResources` não vê, `isProjectApproved` ainda exige
   decisão salva ou o prompt, e sem UI nega: `nycode -p --approve` não liga hooks, comandos, regras nem servidores
-  MCP desse projeto (ADR-0046). Evidência: em `packages/coding-agent/src/`, `cli/args/args.ts:437-438` e
-  `extensions/_shared/project/project-approval.ts:160-172`.
+  MCP desse projeto (ADR-0046). Isso vale para o bench: o caso `long-mcp-escalations` da S10 só tem o `opsdesk` porque
+  o braço `nycode` grava a decisão da pasta da execução no estágio (`trust_project`); sem ela, as 3 execuções de
+  2026-12-16 não chamaram o servidor. Evidência: em `packages/coding-agent/src/`, `cli/args/args.ts:437-438` e
+  `extensions/_shared/project/project-approval.ts:160-172`; `bench/arms/trust_seed.py`.
 - 2026-12-09 runtime: `setTimeout` com atraso acima de 2147483647 ms (cerca de 24,8 dias) dispara depois de 1 ms,
   com `TimeoutOverflowWarning`. Timer calculado de uma data vinda de fora (header de reset, expiração) precisa de
   teto. Evidência: <https://nodejs.org/api/timers.html#settimeoutcallback-delay-args>;

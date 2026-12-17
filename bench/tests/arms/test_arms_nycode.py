@@ -3,7 +3,10 @@ network, no spend: the stage is pre-built (`.ready`) and the binary is a fake.""
 
 import hashlib
 import json
+import os
 import subprocess
+import sys
+import time
 from pathlib import Path
 
 from bench import run as rb
@@ -54,7 +57,9 @@ def test_arm_meta_reads_overlay_sha_of_the_nycode_stage(
     assert meta["overlay_sha"] == "n1"
 
 
-def run_arm(tmp: Path, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
+def run_arm(
+    tmp: Path, *args: str, cwd: Path | None = None, **env: str
+) -> subprocess.CompletedProcess[str]:
     stage = tmp / "stage"
     stage.mkdir(exist_ok=True)
     (stage / ".ready").touch()
@@ -75,7 +80,7 @@ def run_arm(tmp: Path, *args: str, **env: str) -> subprocess.CompletedProcess[st
     }
     return subprocess.run(
         ["bash", str(BENCH / "arms/nycode"), *args],
-        env={**base, **env}, capture_output=True, text=True, check=False,
+        env={**base, **env}, capture_output=True, text=True, check=False, cwd=cwd,
     )  # fmt: skip
 
 
@@ -107,6 +112,66 @@ def test_arm_api_key_mode(tmp_path: Path) -> None:
     assert "ANTHROPIC_API_KEY=sk-ant-fake" in p.stdout and "OAUTH" not in p.stdout
     models = (tmp_path / "stage/.nycode/agent/models.json").read_text()
     assert "wrk_1" in models
+
+
+def test_arm_saves_the_folder_trust_only_when_the_case_asks(tmp_path: Path) -> None:
+    """BENCH_TRUST_PROJECT=1 (case.json `trust_project`, set by run_case): the arm saves the decision a user who
+    trusted the case folder would have, under its real path (Nycode looks trust up by realpath), keeping the other
+    decisions; any other value saves nothing, so the trust gate stays under test in every other case."""
+    store = tmp_path / "stage/.nycode/agent/trust.json"
+    (tmp_path / "wd").mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(tmp_path / "wd")
+    for value in ("", "0", "true"):
+        p = run_arm(
+            tmp_path, "-p", "x", cwd=link, PWD=str(link), BENCH_TRUST_PROJECT=value
+        )
+        assert p.returncode == 0 and not store.exists(), (value, p.stderr)
+    p = run_arm(tmp_path, "-p", "x", cwd=link, PWD=str(link), BENCH_TRUST_PROJECT="1")
+    assert p.returncode == 0 and "ARG:x" in p.stdout, p.stderr
+    real = str((tmp_path / "wd").resolve())
+    assert json.loads(store.read_text()) == {real: True}
+    assert store.stat().st_mode & 0o777 == 0o600
+    assert sorted(f.name for f in store.parent.iterdir()) == [
+        "mcp.json", "trust-seed.lock", "trust.json",
+    ]  # fmt: skip
+    store.write_text(
+        '\ufeff{\n  "/elsewhere": false\n}\n'
+    )  # a BOM, which Nycode strips
+    assert run_arm(tmp_path, "x", cwd=link, BENCH_TRUST_PROJECT="1").returncode == 0
+    assert json.loads(store.read_text()) == {"/elsewhere": False, real: True}
+    # Nycode refuses such stores too: fail before the run, naming the store.
+    for bad, why in (("[]", "not a JSON object"), ("{bad", "unreadable trust store")):
+        store.write_text(bad)
+        p = run_arm(tmp_path, "x", cwd=link, BENCH_TRUST_PROJECT="1")
+        assert p.returncode != 0 and why in p.stderr and str(store) in p.stderr, (
+            p.stderr
+        )
+        assert "ARG:x" not in p.stdout
+
+
+def test_trust_seed_keeps_every_key_of_parallel_runs_and_takes_over_a_stale_lock(
+    tmp_path: Path,
+) -> None:
+    """Parallel runs of the MCP case seed one store under its lock directory; a lock left by a dead process (older
+    than proper-lockfile's 10 s) is taken over, as Nycode's own lock does."""
+    agent = tmp_path / "agent"
+    agent.mkdir()
+    lock = agent / "trust.json.lock"
+    lock.mkdir()
+    os.utime(lock, (time.time() - 60, time.time() - 60))
+    seeder = str(BENCH / "arms/trust_seed.py")
+    dirs = [tmp_path / f"d{i}" for i in range(8)]
+    procs = []
+    for d in dirs:
+        d.mkdir()
+        procs.append(subprocess.Popen([sys.executable, seeder, str(agent), str(d)]))
+    assert [p.wait(timeout=60) for p in procs] == [0] * len(dirs)
+    saved = json.loads((agent / "trust.json").read_text())
+    assert saved == {str(d.resolve()): True for d in dirs}
+    assert sorted(f.name for f in agent.iterdir()) == ["trust-seed.lock", "trust.json"]
+    usage = subprocess.run([sys.executable, seeder], capture_output=True, check=False)
+    assert usage.returncode != 0 and b"Usage" in usage.stderr
 
 
 # sha256 of the mcp.json example (6 servers, no `exposure`, no `enabled`) the measured stage must carry.

@@ -153,17 +153,23 @@ describe.concurrent("httpIdleTimeoutMs", () => {
 	});
 
 	test("a smaller value cuts the same stall sooner than a larger one", async ({ llm, box }) => {
-		const timings: number[] = [];
+		// Measured from the stalled request's arrival to the CLI's exit, so the CLI's startup stays out: a loaded host
+		// stretches it by seconds (a 600 ms run took 5.6 s in a gate on 2026-12-17), more than the 2.4 s under test.
+		const at = arrivals(llm);
+		const cuts: number[] = [];
 		for (const httpIdleTimeoutMs of [600, 3000]) {
 			box.setSettings({ httpIdleTimeoutMs, ...NO_RECOVERY });
 			llm.script(stall("PARTIAL-THEN-SILENCE"));
+			const seen = at.length;
 			const run = await runCli(box, ["-p", "ping"]);
+			const ended = Date.now();
 			expect(run.code).toBe(1);
-			timings.push(run.ms);
+			expect(at).toHaveLength(seen + 1);
+			cuts.push(ended - (at[seen] ?? ended));
 		}
-		// Both cuts happen no earlier than their timeout; the larger value keeps the run waiting at least that long.
-		expect(timings[1]).toBeGreaterThanOrEqual(3000);
-		expect(timings[0]).toBeLessThan(timings[1] ?? 0);
+		// Both cuts happen no earlier than their timeout; the larger one keeps the stalled request open at least 3000 ms.
+		expect(cuts[1]).toBeGreaterThanOrEqual(3000);
+		expect(cuts[0]).toBeLessThan(cuts[1] ?? 0);
 	});
 });
 
@@ -226,7 +232,8 @@ describe.concurrent("web.allowedDomains and web.blockedDomains", () => {
 		url: string,
 		env: Record<string, string> = {},
 	): Promise<string> {
-		box.setSettings({ web, permissions: { allow: ["WebFetch"] } });
+		// web_fetch is the tool under test: harness.headless.parity drops it from -p runs, so it is off here
+		box.setSettings({ web, permissions: { allow: ["WebFetch"] }, harness: { headless: { parity: false } } });
 		llm.script(toolCall("web_fetch", { url }), reply("FETCH-DONE"));
 		const run = await runCli(box, ["--tools", "web_fetch", "-p", "go"], { env: { NYCODE_OFFLINE: "0", ...env } });
 		expect(run.code, run.stderr).toBe(0);
@@ -569,9 +576,10 @@ describe.concurrent("enabledModels", () => {
 
 describe.concurrent("defaultTools", () => {
 	const BUILTINS = ["read", "bash", "edit", "write", "grep", "find", "ls", "codemode"];
-	/** The built-in tool names offered in the first request (extension tools such as web_fetch are ignored). */
+	/** The built-in tool names offered in the first request (extension tools are ignored; a request with no active tool
+	 * has no `tools` field, read as an empty list). */
 	const offered = (body: Record<string, unknown>): string[] =>
-		(body.tools as { function: { name: string } }[])
+		((body.tools ?? []) as { function: { name: string } }[])
 			.map((tool) => tool.function.name)
 			.filter((name) => BUILTINS.includes(name));
 
