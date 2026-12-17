@@ -35,6 +35,14 @@
  *    então o parâmetro só levava a erro, e o esquema estrito fazia o modelo escrevê-lo em 1.036 de 1.039 chamadas do
  *    TB 2.1 (docs/research/2026-12-09-bash-sem-background.md).
  *
+ * 10. harness.headless.parity (NYCODE_HEADLESS_PARITY=0 turns it off), on by default, trims what the reference agents
+ *    do not send in the top-level headless run (no UI, NYCODE_SUBAGENT_DEPTH unset or "0", not NYCODE_SUBAGENT=1;
+ *    ADR-0055): on `anthropic-messages` the `<mcp_servers>`, `<ponytail>` and `<headless>` sections and two `<rules>`
+ *    lines leave the request, the working contract keeps its title and two safety lines (./parity.ts), and `read`
+ *    shows the reference description without `pages`/`allow_large` (./read-parity.ts); for any provider `web_fetch`
+ *    leaves the active tools, where item 7 applies (harness.headless.tools=all keeps it). This file decides, the two
+ *    modules hold the transforms.
+ *
  * Medição e contrato: docs/specs/0002-headless-lean.md. harness.headless.lean=false (NYCODE_HEADLESS_LEAN=0) desliga. Reverter: apagar este diretório.
  */
 import { readFileSync } from "node:fs";
@@ -44,6 +52,8 @@ import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { readBuiltinInstruction } from "../../core/prompts/builtin-instructions.ts";
 import { SettingsManager } from "../../core/settings/settings-manager.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
+import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "./parity.ts";
+import { rewriteReadSurface } from "./read-parity.ts";
 
 type Block = { type?: string; text?: string; cache_control?: unknown };
 type Debug = (message: string) => void;
@@ -214,7 +224,7 @@ export function rewriteResult(toolName: string, content: unknown): string | unde
 
 export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	// chaves harness.headless.* (env > settings.json global > padrão); lidas no carregamento
-	const { lean, trim, tools, floor } = SettingsManager.create(process.cwd(), getAgentDir(), {
+	const { lean, trim, tools, floor, parity } = SettingsManager.create(process.cwd(), getAgentDir(), {
 		projectTrusted: false,
 	}).getNycodeSettings().harness.headless;
 	if (!lean) return;
@@ -227,15 +237,22 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 			return splitCwd(event.payload);
 		}
 		let changed: unknown;
-		if (isTopLevelHeadless(ctx.hasUI, process.env.NYCODE_SUBAGENT_DEPTH)) {
+		const topLevel = isTopLevelHeadless(ctx.hasUI, process.env.NYCODE_SUBAGENT_DEPTH);
+		if (topLevel) {
 			if (floor) {
 				const contract = floorContract(stderrDebug);
 				if (contract) changed = headlessFloor(event.payload, contract);
 			}
 			if (trim) changed = trimDocs(event.payload) ?? changed;
 		}
+		// item 10; NYCODE_SUBAGENT=1 marks a subagent child that has no depth variable
+		const applies = parity && topLevel && process.env.NYCODE_SUBAGENT !== "1";
+		if (applies) changed = parityPrompt(event.payload, safetyLines()) ?? changed;
 		if (!ctx.hasUI) changed = dropBackgroundParam(event.payload) ?? changed;
-		return splitCwd(event.payload) ?? changed;
+		if (applies) changed = rewriteReadSurface(event.payload) ?? changed;
+		const out = splitCwd(event.payload) ?? changed;
+		// a cached block that parity and splitCwd emptied is invalid for the API
+		return applies ? (dropEmptySystemBlocks(event.payload) ?? out) : out;
 	});
 	nycode.on("tool_result", (event) => {
 		const text = rewriteResult(event.toolName, event.content);
@@ -259,7 +276,7 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		const kept = headlessTools(active, process.argv);
 		// subagente (depth >= 1) também roda sem UI e precisa de memory/lsp_*: fica fora do corte
 		const keepAll = tools === "all" || !isTopLevelHeadless(false, process.env.NYCODE_SUBAGENT_DEPTH);
-		const dropped = keepAll ? kept : dropUnused(kept);
+		const dropped = keepAll ? kept : dropUnused(kept).filter((t) => !parity || t !== "web_fetch"); // item 10
 		const next = keepAll || !trim ? dropped : trimTools(dropped);
 		if (next.length !== active.length) nycode.setActiveTools(next);
 	});

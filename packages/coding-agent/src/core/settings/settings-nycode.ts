@@ -78,6 +78,7 @@ export interface NycodeSettings {
 			trim: boolean;
 			tools: "lean" | "all";
 			floor: boolean;
+			parity: boolean;
 			ponytail: HeadlessPonytailSetting;
 		};
 		/** "auto" means on in interactive sessions only. */
@@ -347,6 +348,7 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 				trim: pick(BOOLEAN, env.NYCODE_HEADLESS_TRIM, h?.headless?.trim, d.harness.headless.trim),
 				tools: pick(TOOLS, env.NYCODE_HEADLESS_TOOLS, h?.headless?.tools, d.harness.headless.tools),
 				floor: pick(BOOLEAN, env.NYCODE_HEADLESS_FLOOR, h?.headless?.floor, d.harness.headless.floor),
+				parity: pick(BOOLEAN, env.NYCODE_HEADLESS_PARITY, h?.headless?.parity, d.harness.headless.parity),
 				ponytail: pick(
 					HEADLESS_PONYTAIL,
 					env.PONYTAIL_HEADLESS_MODE,

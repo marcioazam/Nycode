@@ -33,7 +33,9 @@ item 3 e a rede do item 1, que valem para toda sessão.
 ### Bloco `<headless>` (2026-11-15)
 
 Sem UI, `before_agent_start` acrescenta ao prompt de sistema o bloco `HEADLESS_PROMPT` (cerca de 130 tokens, texto
-fixo, no prefixo em cache). Com UI nada muda. O bloco tem três regras, nesta ordem:
+fixo, no prefixo em cache). Com UI nada muda. Na sessão `-p` de topo no `anthropic-messages`, o item 10
+(`harness.headless.parity`, ligado por padrão) tira o bloco do pedido ao provedor; ele continua em subagentes, no
+modo JSON de subagente e com `harness.headless.parity: false`. O bloco tem três regras, nesta ordem:
 
 1. Decidir primeiro se o pedido está claro; contradição ou escolha em aberto termina em perguntas, sem alterar arquivo.
 2. Fora disso, nunca pedir permissão para começar: um pedido de plano é plano mais execução no mesmo turno.
@@ -121,6 +123,55 @@ subagente, o pedido ao Anthropic leva o esquema sem o parâmetro; o esquema da f
 payload). Fork snapshot fica de fora, como nos outros itens. Medição e certeza:
 [docs/research/2026-12-09-bash-sem-background.md](../research/2026-12-09-bash-sem-background.md).
 
+## Item 10: pedido de paridade com os produtos de referência (2026-12-14, ADR-0055)
+
+Medição: o braço `nycode-h11-h16-h23` da rodada 3 da meta de 2026-12-11 (`docs/bench/goal-2026-12-11.md`, linhas 2233
+a 2270) tirou do `-p` de topo o que os produtos de referência não enviam. Acerto 80,9% contra 79,6% do controle,
+US$/tarefa 0,920× [0,850; 0,980], 1º pedido de 2.437 tokens contra 4.261 do controle e 2.613 da referência. A adoção
+em k=2 foi de triagem, não de não inferioridade. O braço venceu a rodada 3 depois da extensão para k=4, em que a H20 e
+a H17 foram rejeitadas (seção "Extensão k=4 da rodada 3" do mesmo arquivo), e a mudança entra no `main` depois de um
+`bench-pr` funcional com as tarefas `plan-ask-*` e uma rodada do caso `long-mcp-escalations` da S10 (ADR-0055).
+
+Regra: com `harness.headless.parity` ligado (padrão; `NYCODE_HEADLESS_PARITY=0` desliga, `1` liga e vence o arquivo,
+valor inválido cai para o arquivo), a extensão faz três coisas na sessão headless de topo. Com `harness.headless.lean`
+em `false` nenhuma delas acontece:
+
+| Parte | O que muda | Onde |
+|---|---|---|
+| Prompt (H11) | Saem as seções `<mcp_servers>`, `<ponytail>` e `<headless>` e as linhas "Keep to the scope ..." e "When the task is ambiguous ..." de `<rules>`. O contrato de trabalho fica com o título e as duas linhas de segurança de `instructions/headless.md` (lidas na hora). O arquivo de contexto do repositório fica. Um bloco em cache que ficaria vazio é removido. | `before_provider_request`, `parity.ts` |
+| `read` (H23) | O pedido mostra a descrição de referência e o `read` sem `pages` e `allow_large` (propriedades e `required`). A ferramenta em si não muda. | `before_provider_request`, `read-parity.ts` |
+| `web_fetch` (H16) | Sai das ferramentas ativas, para qualquer provedor, onde o item 7 se aplica, mesmo quando `--tools`, `defaultTools` ou uma extensão o pedem (como `subagent`, `memory`, `skill` e `lsp_*` no item 7); `harness.headless.tools: "all"` o mantém. | `session_start`, `index.ts` |
+
+Escopo: o prompt e o `read` valem sem UI, com `NYCODE_SUBAGENT` diferente de `1`, `NYCODE_SUBAGENT_DEPTH` ausente ou
+`0` e provedor `anthropic-messages` (filhos de fork snapshot já saem antes). `web_fetch` vale onde `dropUnused` vale
+(sem UI, fora de subagente e de fork snapshot, `tools` diferente de `all`). Sessões com UI, subagentes e fork snapshot
+ficam como estão. A ordem no pedido é: piso, `trimDocs`, prompt de paridade, `dropBackgroundParam`, `read`, `splitCwd`
+e, só quando a paridade se aplicou, a remoção de bloco de sistema vazio. Com a chave desligada o pedido é o de antes,
+byte a byte. Um `CLAUDE.headless.md` do usuário cujo título não é `# Working contract (...)` não é reduzido.
+
+Contrato antes e depois, no `-p` de topo (Anthropic): antes o modelo via as três seções, as duas linhas de regras, o
+contrato inteiro (ou o do piso), a lista de servidores MCP, `web_fetch` e o `read` com `pages` e `allow_large`; depois
+não vê nada disso, e perde a regra de que pedido contraditório vira pergunta, a de que pedido de plano é plano mais
+execução e a conferência final linha a linha. Ficam as duas linhas de segurança.
+
+Testes: `test/extensions/headless-lean/parity.test.ts` (transformações, chave e escopo do prompt),
+`read-parity.test.ts` (transformação, chave e escopo do `read`), `index.test.ts` (`web_fetch` no `session_start` e o
+piso com a paridade desligada), `test/core/settings/settings-keys.test.ts` (chave, variável, padrão) e o E2E J4-25
+(`test/e2e/modes/print-parity.e2e.test.ts`, `docs/specs/0013-suite-e2e.md`).
+
+Testes existentes que o novo padrão muda, sem enfraquecer nenhuma asserção: os testes do piso (`index.test.ts` e
+`test/e2e/settings/harness.e2e.test.ts`, J4-3) fixam `NYCODE_HEADLESS_PARITY=0`, porque medem o contrato do piso; os
+que procuram o `web_fetch` (`test/e2e/cli/flags-resources.e2e.test.ts`, `integrations/web.e2e.test.ts` e
+`web.allowedDomains` em `settings/runtime.e2e.test.ts`) fixam `harness.headless.parity: false`, porque tratam da
+própria ferramenta. O `defaultTools` do mesmo arquivo fica no padrão: com a lista vazia e sem `web_fetch`, o pedido
+não tem o campo `tools`, e o teste o lê como lista vazia (a asserção `[]` não muda). O T35 (`--no-builtin-tools`,
+`test/e2e/tools/flags.e2e.test.ts`) também fixa `harness.headless.parity: false`: na configuração padrão (sem
+extensão do usuário nem servidor MCP), o `web_fetch` é a única ferramenta de extensão que o `-p` de topo mantém, e
+com a paridade ligada o pedido sai sem ferramenta nenhuma (o J4-25 confere esse pedido vazio).
+
+Reverter: `NYCODE_HEADLESS_PARITY=0` ou `harness.headless.parity: false`; para tirar o item, apagar `parity.ts` e
+`read-parity.ts`, os usos em `index.ts` e a chave.
+
 ## Limites conhecidos
 
 - O modo plano é detectado pelo `argv` (`--plan`, prompt `/plan ...`): um `/plan` enviado por stdin não é visto e
@@ -132,11 +183,16 @@ payload). Fork snapshot fica de fora, como nos outros itens. Medição e certeza
   `subagent` (item 7), logo não há fork nem subagente que faça fork. Com `tools=all` ou `trim=false` o fork já
   divergia do pai pelo piso e pelo `trimDocs`.
 - Ferramentas removidas só na sessão `pi -p` de topo e só com uso medido zero: `memory`, `skill` e `lsp_*` (item 7)
-  e `todo` (item 8); `codemode`, `edit` e `write` ficam (`subagent` sai no item 7).
+  e `todo` (item 8); `codemode`, `edit` e `write` ficam (`subagent` sai no item 7). O item 10 tira também `web_fetch`.
+- Item 10: no `-p` de topo (Anthropic) o modelo não recebe a lista de servidores MCP sem ferramentas declaradas
+  (`tool_search` continua) nem os parâmetros `pages` e `allow_large` do `read`; a ferramenta em si não muda.
+  A medida da rodada 3 é do conjunto; o efeito de cada parte não foi separado.
 
 ## Testes
 
 - `packages/coding-agent/test/extensions/headless-lean/index.test.ts` (no harness Nycode: `node --experimental-strip-types --test extensions/headless-lean/index.test.ts`; o executor no Nycode é definido na conversão do teste, F7)
+- `packages/coding-agent/test/extensions/headless-lean/parity.test.ts` e `read-parity.test.ts` (item 10).
+- `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25, item 10).
 
 ## Reverter
 
