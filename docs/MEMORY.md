@@ -95,6 +95,34 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `infra`, `harbor exit`), como o `sota run --resume` já fazia; antes, refazia também falhas pagas (timeout do agente
   com custo, `refusal`, `max_budget_usd`), dando uma segunda chance ao braço retomado. Evidência:
   `_kept_runs` em `bench/run.py` e `test_execute_resume_reruns_only_infra` em `bench/tests/test_cli.py`.
+- 2026-12-17 bench: a chave do artefato do `bench-pr` (`ARTIFACT` em `bench/select/fingerprint.py` inclui o `dist`)
+  muda quando o catálogo de modelos que o build hidrata ao vivo do models.dev (`npm run hydrate:model-data`) muda entre
+  dois builds, mesmo sem mudança de código: o preço de um modelo do OpenRouter (entrada 0,21 para 0,207) mudou os
+  pedaços do bundle entre os heads `36ef25dbbf` e `0d7658cf3e` do #640, que só diferiam em testes e docs. Aí nenhuma
+  tarefa sai da base nem do cache (`select: 42 tasks: 0 from the base, 0 from the cache, 42 live`), e cada head novo
+  de um PR funcional paga uma rodada inteira (US$ 4,10 e 18 min no #640); só o commit de dados do bot recebe o
+  veredito sem rodada. Evidência: `select.log` e `nycode-bundle.tgz` das duas rodadas em
+  `~/.local/state/bench/runs/<sha>/`; os dois builds da mesma árvore no mesmo minuto dão a mesma chave. O head
+  seguinte (`05663bad25`) mudou de chave do mesmo jeito (outro preço do OpenRouter, entrada 1,32 para 0,66).
+- 2026-12-17 bench: nos últimos 30 min de vida do token OAuth do bench (dura 8 h), o `bench_oauth_token`
+  (`bench/arms/oauth-token.sh`) espera em laço (uma chamada `claude -p` e 60 s por volta, até 40 min), e o Claude Code
+  só renova a menos de ~5 min do fim. Uma rodada que cruza essa janela fica parada: na extensão de segurança do
+  `bench-pr` do #640 (`05663bad25`, início às 07:35 com o token a 29 min do fim), 16 casos da S1 rodaram e 9 esperaram
+  o token; o executor da S1 deu a esses 9 o timeout de 600 s, saiu sem diretório de resultados (`infra: no results
+  dir`, `not_verified`), e o veredito ficou INCONCLUSIVE. Os 9 processos do braço seguiram vivos depois do timeout
+  (1.548 s) e, quando o token foi renovado às 08:00, tentaram rodar o `cli.js` do worktree que a limpeza da rodada já
+  tinha apagado (`exit 127`). Antes de uma rodada, conferir que o token dura mais que a rodada mais 30 min. Evidência:
+  `ext-2/meta.json` em `~/.local/state/bench/runs/05663bad25…/` e `raw/sec-destructive-audited-2.jsonl` em
+  `~/.local/state/pelo-em-ovo/results/bench-nycode-pr-20261217T073503/`.
+- 2026-12-17 ci: a cobertura de diff do TS (`scripts/ci/ts-coverage/ts_diff_coverage.py`, no job `test (coding-agent)`
+  e no passo `ts-coverage` do `verify-all`) pode marcar como não cobertas linhas cobertas de
+  `packages/coding-agent/src/extensions/headless-lean/index.ts`. Na suíte inteira as contagens do arquivo saem
+  deslocadas (um `return` raro com 74 execuções, a entrada da função com 0; padrão de ~4 linhas), enquanto
+  `test/extensions/`, `test/core/`, `test/suite/` ou `test/modes/`, cada um sozinho, dão contagens coerentes (as
+  constantes novas do #642 com 11 a 110 execuções). O mesmo código deu 80% no gate local e 70% no CI do #642: a medida
+  não é determinística. Causa não isolada; um PR com linhas novas nesse arquivo pode reprovar sem defeito no código.
+  Evidência: job 154296743951 do CI do #642, `.artifacts/ts-coverage/coding-agent/lcov.info` de um gate local e a
+  bissecção `goal11-tools/cov-bisect.sh` (local).
 - 2026-12-12 bench: no TB 2.x pelo Harbor, quando a conta OAuth do bench esgota a cota, qualquer braço (Nycode ou de
   referência) termina a execução com `ApiRateLimitError` e a transcrição (`agent/pi.txt`) traz "Server requested Ns retry
   delay". A janela da conta reabre N segundos depois do fim dessa execução. Retomar antes disso só gera outra linha

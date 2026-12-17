@@ -1,0 +1,29 @@
+{
+  "verdict": "PASS",
+  "alpha": 0.1,
+  "rules": {
+    "accuracy": "PASS",
+    "cost": "PASS",
+    "turns": "PASS",
+    "security": "PASS",
+    "task": "PASS"
+  },
+  "n": 42,
+  "ci": [
+    -0.023809523809523808,
+    0.02777777777777778
+  ],
+  "cost_ratio": 1.076139632000569,
+  "wall_ratio": 1.0420437898089172,
+  "turns_ratio": 1.0,
+  "turns_n": 38,
+  "security_regressions": [],
+  "security_pending": [],
+  "task_regressions": [],
+  "task_pending": [],
+  "score": 98.18,
+  "excluded": 0,
+  "tasks_seen": 42,
+  "missing": [],
+  "look": 2
+}
