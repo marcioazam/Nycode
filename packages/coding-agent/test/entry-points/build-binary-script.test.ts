@@ -22,8 +22,10 @@ const dirByName = new Map(
 		.flatMap((entry) => {
 			try {
 				return [[read(entry.name).name, entry.name] as const];
-			} catch {
-				return []; // a directory without package.json is not a workspace package
+			} catch (error) {
+				// A directory without package.json is not a workspace package; a malformed one fails the test.
+				if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+				throw error;
 			}
 		}),
 );
