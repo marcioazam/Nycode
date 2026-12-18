@@ -1236,6 +1236,14 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   dele depende do `HOME`. O `nvm` da instalação vai para o `HOME` do contêiner, como nos braços de referência, e a
   execução o carrega por `~/.nvm/nvm.sh`, o mesmo comando do agente de referência do Harbor.
 - Consequências: as rodadas do TB 2.1 anteriores a esta ADR mediram o braço com o `HOME` separado; a rodada intercalada
-  do goal de 2026-12-18 mede os três braços com o mesmo `HOME`. Teste: `bench/tests/harbor/test_nycode_agent.py`
+  do goal de 2026-12-18 mede os três braços com o mesmo `HOME`. Com o `HOME` em `/root`, a guarda de permissões do
+  Nycode (`core/permissions/guard/rules/read.ts` e `edit.ts`: leitura negada dos segredos sob o `HOME`, como `.ssh`,
+  `.netrc`, `.pypirc`, `.npmrc` e `.aws`, e escrita negada ou pedida, conforme o arquivo) passa a valer para os
+  arquivos de `/root` do contêiner, como valeria para um usuário root de verdade; os braços de referência não têm
+  guarda. Medido antes da rodada intercalada (`docs/bench/goal-2026-12-18.md`, "O que muda"): nenhuma das 3.078
+  execuções guardadas do braço `nycode` nem das 98 do Claude Code com transcrição chama ferramenta nesses caminhos ou
+  busca na raiz do `HOME`, e no TB 2.1 só os verificadores de
+  `configure-git-webserver` e `git-multibranch` mexem em `~/.ssh`, fora da guarda. A instalação pede um `HOME`
+  gravável, como nos braços de referência. Teste: `bench/tests/harbor/test_nycode_agent.py`
   (ambiente exato da instalação e da execução, e o contrato com o agente real do Harbor). Rollback: devolver `HOME` ao
   ambiente do agente no adaptador.
