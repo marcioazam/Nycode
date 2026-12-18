@@ -8,6 +8,7 @@
 import type { AgentMessage, StreamFn, ThinkingLevel } from "@nycode/agent-core";
 import type { Api, RetryCallbacks, RetryPolicy } from "@nycode/ai";
 import type { Model, Usage } from "@nycode/ai/compat";
+import { redactSecretsText } from "../../text/redact-secrets.ts";
 import { buildSessionProjection, type ProjectedSessionEntry, type SessionEntry } from "../session/session-manager.ts";
 import { combineUsage } from "../session/usage-totals.ts";
 import { itemAt } from "./cut-point/cut-point.ts";
@@ -374,7 +375,7 @@ export function algorithmicFallback(
 	return algorithmicCompaction(
 		preparation,
 		customInstructions,
-		error instanceof Error ? error.message : String(error),
+		redactSecretsText(error instanceof Error ? error.message : String(error)), // provider errors may echo a credential
 	);
 }
 

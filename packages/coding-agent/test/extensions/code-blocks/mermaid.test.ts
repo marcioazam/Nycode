@@ -112,6 +112,25 @@ describe("mermaid blocks in markdown", () => {
 		);
 	});
 
+	it("F4-2: a live markdown.mermaid change applies to the next render without a new session", () => {
+		const source = "graph TD\nA[Start] --> B[End]";
+		const fence = `\`\`\`mermaid\n${source}\n\`\`\``;
+		const settings: { markdown: { mermaid: string } } = { markdown: { mermaid: "final" } };
+		let onStart: ((event: unknown, ctx: unknown) => void) | undefined;
+		codeBlocks({
+			on: (_name: string, handler: typeof onStart) => {
+				onStart = handler;
+			},
+			getSettings: () => settings,
+		} as never);
+		onStart?.({}, { hasUI: true, ui: { notify: () => {}, setWidget: () => {} } });
+		expect(render(fence)).toContain("│ Start │");
+		settings.markdown.mermaid = "off";
+		expect(render(fence)).toContain("-->");
+		settings.markdown.mermaid = "final";
+		expect(render(fence)).toContain("│ Start │");
+	});
+
 	it("J5-7: markdown.mermaid off keeps the source of a closed flowchart; final and the default draw it", () => {
 		const source = "graph TD\nA[Start] --> B[End]";
 		const fence = `\`\`\`mermaid\n${source}\n\`\`\``;

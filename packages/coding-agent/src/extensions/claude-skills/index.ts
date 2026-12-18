@@ -327,7 +327,8 @@ export default function skillsExtension(nycode: ExtensionAPI) {
 	nycode.on("session_start", (_event, ctx) => {
 		turnScope.reset();
 		forkResults.attach(nycode, sessionHasTurns(ctx));
-		syncPluginSkills(ctx);
+		// --no-skills / --bare: no plugin skill commands either (the model sees no catalog; see resources_discover below).
+		if (process.env.NYCODE_SUBAGENT_NO_SKILLS !== "1") syncPluginSkills(ctx);
 		syncSkillTool(ctx);
 	});
 	nycode.on("agent_start", () => forkResults.markPrompted(nycode));

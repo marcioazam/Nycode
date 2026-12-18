@@ -224,14 +224,14 @@ class LspManager {
 	}
 
 	/** The verdict for a file without recorded diagnostics: no server, not opened, a server still silent, or clean. */
-	async silentVerdict(ctx: ExtensionContext, file: string): Promise<DiagnosticVerdict> {
+	async silentVerdict(ctx: ExtensionContext, file: string, syncedAt?: number): Promise<DiagnosticVerdict> {
 		const { matches } = await this.matchingServers(ctx, file);
 		const match = matches[0];
 		if (!match) return { kind: "no_server" };
 		const doc = this.clients.get(clientKey(match.server.id, match.root))?.getOpenDocument(file);
 		if (!doc) return { kind: "not_opened", server: match.server.id };
 		// An empty publish deletes the stored list, so an answer for this version with nothing recorded is clean.
-		return this.diagnostics.publishedFor(match.server.id, match.root, file, doc.version)
+		return this.diagnostics.publishedFor(match.server.id, match.root, file, doc.version, syncedAt)
 			? { kind: "clean" }
 			: { kind: "cold", server: match.server.id };
 	}
@@ -256,6 +256,7 @@ class LspManager {
 		const file = toAbsolutePath(inputPath, ctx.cwd);
 		const effectiveSignal = signal ?? ctx.signal;
 		const { matches, workspace } = await this.matchingServers(ctx, file);
+		let syncedAt: number | undefined;
 		for (const match of matches) {
 			try {
 				const maxFileSizeBytes = match.server.maxFileSizeBytes ?? DEFAULT_MAX_FILE_SIZE_BYTES;
@@ -270,7 +271,8 @@ class LspManager {
 					openDoc.text !== text ||
 					!this.diagnostics.hasReceived(match.server.id, match.root, file);
 				if (!needsSync) continue;
-				await this.syncMatchDiagnostics(match, file, workspace, text, effectiveSignal);
+				const synced = await this.syncMatchDiagnostics(match, file, workspace, text, effectiveSignal);
+				if (match === matches[0]) syncedAt = synced.editedAt;
 			} catch (error) {
 				if (effectiveSignal?.aborted) throw error;
 				// Best-effort sync; fall back to any cached diagnostics for this file.
@@ -278,7 +280,7 @@ class LspManager {
 		}
 		const entries = this.diagnostics.getAllForFile(file);
 		if (entries.length === 0) {
-			const verdict = this.v2 ? verdictLine(await this.silentVerdict(ctx, file), file) : undefined;
+			const verdict = this.v2 ? verdictLine(await this.silentVerdict(ctx, file, syncedAt), file) : undefined;
 			return `LSP diagnostics:\n\n${verdict ?? `✅ no diagnostics recorded for ${file}`}`;
 		}
 		return joinSections(

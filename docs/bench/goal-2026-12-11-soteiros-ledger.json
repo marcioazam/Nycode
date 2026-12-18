@@ -5,6 +5,12 @@
       "texto": "Os três achados soteiros que seguiam abertos no head do PR #595 (L5-02, L5-01/Q3 e L1-06/L6-02) estão fechados ou adiados com motivo",
       "status": "met",
       "evidencia": "docs/audits/soteiros-tui-2026-12-09.md, seção \"Fechamento 2026-12-12 (itens restantes)\": L5-02 e L5-01 corrigidos neste PR; L1-06 adiado com motivo; L1-06 corrigido depois (2026-12-13, linha \"(b) corrigido\" da mesma seção)"
+    },
+    {
+      "id": "a2",
+      "texto": "Os achados da auditoria delta de 2026-12-17 (código de packages/*/src mesclado depois do #615) estão fechados: corrigidos com teste ou rejeitados com motivo",
+      "status": "met",
+      "evidencia": "docs/audits/soteiros-delta-2026-12-17.md; testes vermelhos antes e verdes depois de cada correção"
     }
   ],
   "items": [
@@ -40,6 +46,178 @@
       "status": "done-verified",
       "check": "describe(\"Linux prebuild hardening\") em packages/tui/test/native-clipboard-linux.test.ts (readelf nos dois prebuilds: vermelho nos binários antigos, verde nos novos); reconstrução bit a bit dos dois prebuilds na imagem por digest (mesmo sha256); bash scripts/ci/seams/check-seams.sh --strict (seams 25/25, K26 é o build.sh)",
       "rollback": "reverter o PR"
+    },
+    {
+      "id": "D-F1-1",
+      "gap": "`nycode stop`/`kill`: o hook `onStopRequested` agendava o sinal antes da limpeza do daemon (socket e lock da sessão ficavam para trás)",
+      "alvo": "o daemon limpa antes do sinal, com espera limitada a 2 s",
+      "fonte": "docs/audits/soteiros-delta-2026-12-17.md, F1-1",
+      "beneficio": 3,
+      "custo": 1,
+      "status": "done-verified",
+      "check": "test/core/background-sessions/hardening.test.ts: 'F1-1: stop and kill clean...' (vermelho com a ordem antiga: lock e socket presentes no sinal) e 'bounded wait' (vermelho sem o limite: timeout); e2e I1-8 estendido",
+      "rollback": "reverter o PR"
+    },
+    {
+      "id": "D-F1-2",
+      "gap": "`getEditorPaddingX` devolvia NaN para valor não numérico no settings.json",
+      "alvo": "valor não finito lê como o padrão, como os leitores irmãos",
+      "fonte": "docs/audits/soteiros-delta-2026-12-17.md, F1-2",
+      "beneficio": 3,
+      "custo": 1,
+      "status": "done-verified",
+      "check": "test/core/settings/settings-manager/settings-display.test.ts (vermelho: NaN)",
+      "rollback": "reverter o PR"
+    },
+    {
+      "id": "D-F2-1",
+      "gap": "`nycode respawn` com daemon travado deixava a sessão marcada `stopped` sem lock; nova tentativa criava um segundo escritor",
+      "alvo": "o status `running` volta antes do erro",
+      "fonte": "docs/audits/soteiros-delta-2026-12-17.md, F2-1",
+      "beneficio": 4,
+      "custo": 1,
+      "status": "done-verified",
+      "check": "test/core/background-sessions/respawn.test.ts (vermelho: 'stopped' em vez de 'running')",
+      "rollback": "reverter o PR"
+    },
+    {
+      "id": "D-F2-2",
+      "gap": "`nycode respawn` passava o `NYCODE_BG_WORKTREE` de quem chamou a uma sessão sem worktree",
+      "alvo": "a variável vai só quando a sessão tem worktree",
+      "fonte": "docs/audits/soteiros-delta-2026-12-17.md, F2-2",
+      "beneficio": 3,
+      "custo": 1,
+      "status": "done-verified",
+      "check": "test/core/background-sessions/respawn.test.ts (vermelho: a variável presente no env do daemon)",
+      "rollback": "reverter o PR"
+    },
+    {
+      "id": "D-F3-1",
+      "gap": "`--no-skills`/`--bare` ainda registravam comandos `/<plugin>:<skill>`",
+      "alvo": "sem comandos de skill de plugin nesses modos",
+      "fonte": "docs/audits/soteiros-delta-2026-12-17.md, F3-1",
+      "beneficio": 4,
+      "custo": 2,
+      "status": "done-verified",
+      "check": "test/extensions/claude-skills/plugins/plugin-skills.test.ts (vermelho: comandos registrados)",
+      "rollback": "reverter o PR"
+    },
+    {
+      "id": "D-F3-2",
+      "gap": "`lsp_diagnostics` dava `clean` depois de uma edição quando o servidor só tinha publicado antes, sem versão",
+      "alvo": "depois de uma sincronização, publicação sem versão só vale se veio depois da edição",
+      "fonte": "docs/audits/soteiros-delta-2026-12-17.md, F3-2",
+      "beneficio": 4,
+      "custo": 2,
+      "status": "done-verified",
+      "check": "test/extensions/lsp/reactive/reactive-diagnostics.test.ts e test/extensions/lsp/v2/lsp-v2.test.ts (vermelho: fresh=true e sem verdict=cold)",
+      "rollback": "reverter o PR"
+    },
+    {
+      "id": "D-F3-4",
+      "gap": "o `fallbackReason` da compactação algorítmica gravava o erro do provedor sem redação",
+      "alvo": "redação de segredos (`redactSecretsText`) no motivo",
+      "fonte": "docs/audits/soteiros-delta-2026-12-17.md, F3-4",
+      "beneficio": 3,
+      "custo": 1,
+      "status": "done-verified",
+      "check": "test/core/compaction/summary/algorithmic-summary.test.ts (vermelho: o Bearer aparecia)",
+      "rollback": "reverter o PR"
+    },
+    {
+      "id": "D-F3-5",
+      "gap": "falha passageira ao resolver o pedido de resumo abortava a compactação, sem o fallback algorítmico (ADR-0026)",
+      "alvo": "a mesma recuperação da chamada do modelo; erro não recuperável continua subindo",
+      "fonte": "docs/audits/soteiros-delta-2026-12-17.md, F3-5",
+      "beneficio": 3,
+      "custo": 1,
+      "status": "done-verified",
+      "check": "test/core/agent-session/compaction/compaction-wiring.test.ts (vermelho: 503 abortava)",
+      "rollback": "reverter o PR"
+    },
+    {
+      "id": "D-F4-2",
+      "gap": "mudar `markdown.mermaid` em `/settings` não valia até uma nova sessão",
+      "alvo": "o valor é lido na hora de desenhar",
+      "fonte": "docs/audits/soteiros-delta-2026-12-17.md, F4-2",
+      "beneficio": 3,
+      "custo": 1,
+      "status": "done-verified",
+      "check": "test/extensions/code-blocks/mermaid.test.ts (vermelho: ainda desenhava)",
+      "rollback": "reverter o PR"
+    },
+    {
+      "id": "D-F4-3",
+      "gap": "`/cd` em ACP/SDK sem ações de contexto dizia que mudou e não mudava",
+      "alvo": "o padrão recusa a troca de cwd",
+      "fonte": "docs/audits/soteiros-delta-2026-12-17.md, F4-3",
+      "beneficio": 3,
+      "custo": 2,
+      "status": "done-verified",
+      "check": "test/core/extensions/runner/switch-session-default.test.ts (vermelho: cancelled false)",
+      "rollback": "reverter o PR"
+    },
+    {
+      "id": "D-F4-4",
+      "gap": "`/painel` não fazia nada em RPC e ACP, sem aviso",
+      "alvo": "avisa fora da TUI",
+      "fonte": "docs/audits/soteiros-delta-2026-12-17.md, F4-4",
+      "beneficio": 2,
+      "custo": 1,
+      "status": "done-verified",
+      "check": "test/extensions/sheet-dialogs/overview-panel.test.ts (vermelho: custom chamado)",
+      "rollback": "reverter o PR"
+    },
+    {
+      "id": "D-F4-5",
+      "gap": "o rastreador de prompts emitia `ui_prompt_*` para diálogos que não abrem nada",
+      "alvo": "os diálogos no-op passam direto, como o select",
+      "fonte": "docs/audits/soteiros-delta-2026-12-17.md, F4-5",
+      "beneficio": 2,
+      "custo": 2,
+      "status": "done-verified",
+      "check": "test/core/extensions/runner/ui-prompt-tracker.test.ts (vermelho: 6 eventos)",
+      "rollback": "reverter o PR"
+    },
+    {
+      "id": "D-F1-3",
+      "gap": "prazo do lock de settings com `Date.now()` e espera fixa de 20 ms",
+      "alvo": "relógio monotônico e jitter",
+      "fonte": "docs/audits/soteiros-delta-2026-12-17.md, F1-3",
+      "beneficio": 2,
+      "custo": 1,
+      "status": "rejected",
+      "motivo": "nota, sem defeito: prazo curto e limitado; só um salto do relógio para trás alonga a espera"
+    },
+    {
+      "id": "D-F2-3",
+      "gap": "ferramentas de cross-session continuariam registradas depois de desligar",
+      "alvo": "desregistrar",
+      "fonte": "docs/audits/soteiros-delta-2026-12-17.md, F2-3",
+      "beneficio": 2,
+      "custo": 1,
+      "status": "rejected",
+      "motivo": "a troca de sessão recria a extensão; sobra só a mudança de `/settings` no meio da sessão, saída apenas"
+    },
+    {
+      "id": "D-F3-3",
+      "gap": "hook com saída JSON de bloqueio e exit 0 reportado como sucesso",
+      "alvo": "reportar bloqueio",
+      "fonte": "docs/audits/soteiros-delta-2026-12-17.md, F3-3",
+      "beneficio": 3,
+      "custo": 2,
+      "status": "rejected",
+      "motivo": "o contrato documentado e o SDK de referência classificam pelo código de saída"
+    },
+    {
+      "id": "D-F4-1",
+      "gap": "`showOverlay` muta as opções de quem chama",
+      "alvo": "não mutar",
+      "fonte": "docs/audits/soteiros-delta-2026-12-17.md, F4-1",
+      "beneficio": 3,
+      "custo": 2,
+      "status": "rejected",
+      "motivo": "a mutação é proposital (o host relê as opções a cada quadro; o sticky-prompt depende dela)"
     }
   ]
 }

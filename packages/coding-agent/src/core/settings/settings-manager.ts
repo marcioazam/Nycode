@@ -720,7 +720,8 @@ export class SettingsManager {
 	}
 
 	getEditorPaddingX(): number {
-		const padding = this.#store.settings.editorPaddingX ?? SETTINGS_DEFAULTS.editorPaddingX;
+		const stored = this.#store.settings.editorPaddingX;
+		const padding = typeof stored === "number" && Number.isFinite(stored) ? stored : SETTINGS_DEFAULTS.editorPaddingX; // a hand-edited file can hold any JSON
 		return Math.max(0, Math.min(3, Math.floor(padding))); // the documented range, also for a value written into the file
 	}
 	setEditorPaddingX(padding: number): void {

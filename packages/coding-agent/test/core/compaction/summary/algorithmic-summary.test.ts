@@ -342,6 +342,21 @@ describe("algorithmic compaction mode and fail-safe fallback (Achado 06)", () =>
 		});
 	});
 
+	// F3-4: the reason is the provider's error text, which may echo a credential; it is persisted in the session.
+	it("algorithmicFallback keeps a bearer token of the provider error out of fallbackReason", () => {
+		const token = ["abcdef", "0123456789", "ABCDEF"].join(""); // built from parts so the secret scan skips the fake
+		const on = makeSamplePreparation({ algorithmicFallback: true });
+		const result = algorithmicFallback(
+			on,
+			undefined,
+			new Error(`503 Service Unavailable: Bearer ${token}`),
+			undefined,
+		);
+		const details = result.details as { fallbackReason: string };
+		expect(details.fallbackReason).toContain("503 Service Unavailable");
+		expect(details.fallbackReason).not.toContain(token);
+	});
+
 	it("algorithmicFallback converts a recoverable error only when the setting is on, and rethrows anything else", () => {
 		const on = makeSamplePreparation({ algorithmicFallback: true });
 		const result = algorithmicFallback(on, undefined, new Error("503 Service Unavailable"), undefined);
