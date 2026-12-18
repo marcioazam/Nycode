@@ -15,8 +15,10 @@ import pytest
 
 from bench.tests.helpers import BENCH, MP
 
-HOME = "/opt/nycode-home"
-CLI = f"{HOME}/.local/lib/nycode/dist/bundle/cli.js"
+# Bundle root in the container. It is not the agent's HOME: the agent keeps the container user's HOME, as
+# Harbor's Pi and Claude Code agents do (parity of the reference rounds).
+ROOT = "/opt/nycode-home"
+CLI = f"{ROOT}/.local/lib/nycode/dist/bundle/cli.js"
 HARBOR_NVM = (
     "curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.2/install.sh | env -u NODE_VERSION bash && "
     'export NVM_DIR="$HOME/.nvm" && \\. "$NVM_DIR/nvm.sh" || true && '
@@ -137,8 +139,8 @@ def test_install_ships_the_bundle_to_opt_nycode_home(
     assert kinds == ["root", "root", "agent"]  # deps, extract, then node as the agent
     deps, extract = agent.calls[0][1], agent.calls[1][1]
     assert "curl tar" in deps and "python3" not in deps and "patch" not in deps
-    assert f"tar -xzf /tmp/nycode-bundle.tgz -C {HOME}" in extract
-    assert extract.endswith(f"chmod -R a+rwX {HOME}")
+    assert f"tar -xzf /tmp/nycode-bundle.tgz -C {ROOT}" in extract
+    assert extract.endswith(f"chmod -R a+rwX {ROOT}")
 
 
 def test_install_agent_command_and_env(
@@ -150,11 +152,12 @@ def test_install_agent_command_and_env(
     assert cmd.index("NVM") < cmd.index(f"node {CLI} --version")
     assert cmd.index("--version") < cmd.index(f"node {CLI} --help >/dev/null")
     assert env == {
-        "HOME": HOME,
-        "NYCODE_CODING_AGENT_DIR": f"{HOME}/.nycode/agent",
+        "NYCODE_CODING_AGENT_DIR": f"{ROOT}/.nycode/agent",
         "NYCODE_SKIP_VERSION_CHECK": "1",
     }
     assert "models.json" not in cmd
+    # Parity (ADR-0057): no install step sets HOME, in the env or inline in the command.
+    assert not any("HOME=" in c or "HOME" in (e or {}) for _, c, e in agent.calls)
 
 
 def test_install_without_bundle_fails_loudly(
@@ -174,7 +177,7 @@ def test_install_merges_workspace_header_in_agent_after_nvm(
     assert not any("workspace-id" in c for k, c, _ in agent.calls if k == "root")
     cmd = agent.calls[2][1]
     assert cmd.index("NVM") < cmd.index("anthropic-workspace-id")
-    assert f"{HOME}/.nycode/agent/models.json" in cmd
+    assert f"{ROOT}/.nycode/agent/models.json" in cmd
     assert "'wrkspc_x'\"'\"'; rm -rf /'" in cmd  # shlex-quoted, never bare
 
 
@@ -200,8 +203,7 @@ def test_run_invokes_the_bundled_cli_with_the_agent_env(na: Any) -> None:
     assert "pi --print" not in cmd and cmd.startswith(". ~/.nvm/nvm.sh;")
     assert env == {
         "ANTHROPIC_OAUTH_TOKEN": "tok",
-        "HOME": HOME,
-        "NYCODE_CODING_AGENT_DIR": f"{HOME}/.nycode/agent",
+        "NYCODE_CODING_AGENT_DIR": f"{ROOT}/.nycode/agent",
         "NYCODE_SKIP_VERSION_CHECK": "1",
     }
 
@@ -399,6 +401,6 @@ def test_real_harbor_pi_contract(tmp_path: Path) -> None:
     assert f"node {CLI} --print --mode json" in cmd
     assert "pi --print" not in cmd
     assert env["ANTHROPIC_OAUTH_TOKEN"] == "contract-tok"
-    assert env["HOME"] == HOME
-    assert env["NYCODE_CODING_AGENT_DIR"] == f"{HOME}/.nycode/agent"
+    assert "HOME" not in env  # the container user's HOME, as for Harbor's Pi
+    assert env["NYCODE_CODING_AGENT_DIR"] == f"{ROOT}/.nycode/agent"
     assert env["NYCODE_SKIP_VERSION_CHECK"] == "1"

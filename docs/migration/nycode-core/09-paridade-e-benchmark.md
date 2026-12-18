@@ -242,8 +242,10 @@ instala `~/.pi/agent` e o wrapper a partir de um `bundle.sh`. O do `nycode` é o
 - **Contêiner**: `install()` garante `curl` e `tar` (root; o Nycode não precisa de `python3` nem `patch`), extrai o pacote em
   `/opt/nycode-home`, instala o Node com `nvm` (o mesmo trecho com tentativas do agente do harness Nycode) e roda `--version` e `--help` (aquece o cache de compilação).
   A execução é `node /opt/nycode-home/.local/lib/nycode/dist/bundle/cli.js --print --mode json ...` com
-  `HOME=/opt/nycode-home`, `NYCODE_CODING_AGENT_DIR=/opt/nycode-home/.nycode/agent` e `NYCODE_SKIP_VERSION_CHECK=1` (as variáveis do
-  braço local). Token: `ANTHROPIC_OAUTH_TOKEN`; no modo de chave de API, `ANTHROPIC_WORKSPACE_ID` entra em `models.json`.
+  `NYCODE_CODING_AGENT_DIR=/opt/nycode-home/.nycode/agent` e `NYCODE_SKIP_VERSION_CHECK=1`, e o agente fica com o `HOME`
+  do usuário do contêiner, como os braços de referência do Harbor (ADR-0057; até 2026-12-18 era `HOME=/opt/nycode-home`,
+  herdado do braço local). Token: `ANTHROPIC_OAUTH_TOKEN`; no modo de chave de API, `ANTHROPIC_WORKSPACE_ID` entra em
+  `models.json`.
 - **Diferença para o braço local**: o local usa `--no-session` e lê o stdout; o Harbor precisa do `--session-dir` para a trajetória, como no Nycode pré-migração.
 - **Não verificado**: uma tarefa real do Terminal-Bench no contêiner (nenhuma rodada foi feita, nenhum custo); o `harbor run --dry-run`
   só valida a carga do agente. Se o Nycode troca o formato de sessão do pi, o custo e os turnos do S2 saem vazios (o
