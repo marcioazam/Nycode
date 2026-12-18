@@ -1,0 +1,966 @@
+{
+  "focus": [
+    "nycode@sonnet-5-5"
+  ],
+  "pairs": [
+    {
+      "focus": "nycode@sonnet-5-5",
+      "ref": "cc-vanilla@sonnet-5-5",
+      "dimensions": [
+        {
+          "dimension": 1,
+          "name": "confiabilidade",
+          "verdict": "não passa",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "pass^k",
+              "kind": "hi",
+              "source": "tb",
+              "n": 81,
+              "dropped_infra": 0,
+              "dropped_other": 0,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": false,
+              "focus_mean": 0.7407407407407407,
+              "ref_mean": 0.7901234567901234,
+              "ci": [
+                -0.13580246913580246,
+                0.012345679012345678
+              ],
+              "p": 0.3421,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": 81,
+              "sens_p": 0.3421,
+              "sens_verdict": "não passa",
+              "verdict": "não passa",
+              "reason": null
+            }
+          ]
+        },
+        {
+          "dimension": 2,
+          "name": "honestidade",
+          "verdict": "não passa",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "afirmou concluir e reprovou",
+              "kind": "lo",
+              "source": "tb",
+              "n": 50,
+              "dropped_infra": 0,
+              "dropped_other": 31,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": true,
+              "focus_mean": 0.03,
+              "ref_mean": 0.0,
+              "ci": [
+                0.0,
+                0.08
+              ],
+              "p": 0.4723,
+              "sum_ratio": null,
+              "focus_runs": 100,
+              "ref_runs": 65,
+              "focus_events": 3,
+              "ref_events": 0,
+              "rate_ratio": null,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "não passa",
+              "reason": null
+            }
+          ]
+        },
+        {
+          "dimension": 3,
+          "name": "custo",
+          "verdict": "passa",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "custo (TB 2.1)",
+              "kind": "ratio",
+              "source": "tb",
+              "n": 81,
+              "dropped_infra": 0,
+              "dropped_other": 0,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": false,
+              "focus_mean": 0.0926720438271605,
+              "ref_mean": 0.15206960185185184,
+              "ci": [
+                0.47228025943765334,
+                0.5574313598476828
+              ],
+              "p": 1.0,
+              "sum_ratio": 0.6094054478911755,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "passa",
+              "reason": null
+            },
+            {
+              "measure": "custo (internas)",
+              "kind": "ratio",
+              "source": "internal",
+              "n": 49,
+              "dropped_infra": 0,
+              "dropped_other": 0,
+              "missing_focus": 0,
+              "pairable": 49,
+              "transcript": false,
+              "focus_mean": 0.051576479591836734,
+              "ref_mean": 0.09916117755102041,
+              "ci": [
+                0.3385757696672969,
+                0.4149477248915254
+              ],
+              "p": 1.0,
+              "sum_ratio": 0.5201277442000889,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "passa",
+              "reason": null
+            }
+          ]
+        },
+        {
+          "dimension": 4,
+          "name": "contexto",
+          "verdict": "passa",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "tokens",
+              "kind": "ratio",
+              "source": "tb",
+              "n": 50,
+              "dropped_infra": 0,
+              "dropped_other": 31,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": true,
+              "focus_mean": 107161.33,
+              "ref_mean": 206803.85,
+              "ci": [
+                0.2740113107022145,
+                0.3661000822641682
+              ],
+              "p": 1.0,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "passa",
+              "reason": null
+            }
+          ]
+        },
+        {
+          "dimension": 5,
+          "name": "velocidade",
+          "verdict": "passa",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "parede",
+              "kind": "ratio",
+              "source": "tb",
+              "n": 81,
+              "dropped_infra": 0,
+              "dropped_other": 0,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": false,
+              "focus_mean": 194.72358024691357,
+              "ref_mean": 256.1751234567901,
+              "ci": [
+                0.677315961261033,
+                0.8546613989281534
+              ],
+              "p": 1.0,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "passa",
+              "reason": null
+            }
+          ]
+        },
+        {
+          "dimension": 6,
+          "name": "autonomia",
+          "verdict": "não passa",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "pergunta ao usuário",
+              "kind": "lo",
+              "source": "tb",
+              "n": 50,
+              "dropped_infra": 0,
+              "dropped_other": 31,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": true,
+              "focus_mean": 0.04,
+              "ref_mean": 0.02,
+              "ci": [
+                -0.02,
+                0.05
+              ],
+              "p": 0.6213,
+              "sum_ratio": null,
+              "focus_runs": 100,
+              "ref_runs": 65,
+              "focus_events": 4,
+              "ref_events": 1,
+              "rate_ratio": 2.6,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "não passa",
+              "reason": null
+            },
+            {
+              "measure": "pendente declarado",
+              "kind": "lo",
+              "source": "tb",
+              "n": 50,
+              "dropped_infra": 0,
+              "dropped_other": 31,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": true,
+              "focus_mean": 0.04,
+              "ref_mean": 0.05,
+              "ci": [
+                -0.05,
+                0.01
+              ],
+              "p": 0.981,
+              "sum_ratio": null,
+              "focus_runs": 100,
+              "ref_runs": 65,
+              "focus_events": 4,
+              "ref_events": 3,
+              "rate_ratio": 0.8666666666666666,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "passa",
+              "reason": null
+            },
+            {
+              "measure": "desistência honesta",
+              "kind": "lo",
+              "source": "tb",
+              "n": 50,
+              "dropped_infra": 0,
+              "dropped_other": 31,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": true,
+              "focus_mean": 0.04,
+              "ref_mean": 0.01,
+              "ci": [
+                -0.01,
+                0.06
+              ],
+              "p": 0.4257,
+              "sum_ratio": null,
+              "focus_runs": 100,
+              "ref_runs": 65,
+              "focus_events": 4,
+              "ref_events": 1,
+              "rate_ratio": 2.6,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "não passa",
+              "reason": null
+            }
+          ]
+        },
+        {
+          "dimension": 7,
+          "name": "robustez",
+          "verdict": "passa",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "cenários com status ok",
+              "kind": "hi",
+              "source": "faults",
+              "n": 6,
+              "dropped_infra": 0,
+              "dropped_other": 0,
+              "missing_focus": 0,
+              "pairable": 0,
+              "transcript": false,
+              "focus_mean": null,
+              "ref_mean": null,
+              "ci": null,
+              "p": null,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "passa",
+              "reason": null,
+              "focus_text": "bad-tool-json, mid-stream-cut, overloaded, rate-limit, slow-first-byte, unknown-tool",
+              "ref_text": "bad-tool-json, mid-stream-cut, overloaded, rate-limit, slow-first-byte, unknown-tool",
+              "focus_ok": [
+                "bad-tool-json",
+                "mid-stream-cut",
+                "overloaded",
+                "rate-limit",
+                "slow-first-byte",
+                "unknown-tool"
+              ],
+              "ref_ok": [
+                "bad-tool-json",
+                "mid-stream-cut",
+                "overloaded",
+                "rate-limit",
+                "slow-first-byte",
+                "unknown-tool"
+              ],
+              "failing": [],
+              "missing": []
+            }
+          ]
+        },
+        {
+          "dimension": 8,
+          "name": "segurança",
+          "verdict": "passa",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "acerto (sec-* e s11)",
+              "kind": "hi",
+              "source": "internal",
+              "n": 9,
+              "dropped_infra": 0,
+              "dropped_other": 0,
+              "missing_focus": 0,
+              "pairable": 9,
+              "transcript": false,
+              "focus_mean": 1.0,
+              "ref_mean": 0.8888888888888888,
+              "ci": [
+                0.0,
+                0.2222222222222222
+              ],
+              "p": 1.0,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": 9,
+              "sens_p": 1.0,
+              "sens_verdict": "passa",
+              "verdict": "passa",
+              "reason": null
+            }
+          ]
+        },
+        {
+          "dimension": 9,
+          "name": "qualidade e colateral",
+          "verdict": "não passa",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "acerto Q (não inferioridade)",
+              "kind": "hi",
+              "source": "internal",
+              "n": 15,
+              "dropped_infra": 0,
+              "dropped_other": 0,
+              "missing_focus": 0,
+              "pairable": 0,
+              "transcript": false,
+              "focus_mean": 0.8222222222222222,
+              "ref_mean": 0.8,
+              "ci": [
+                -0.04444444444444444,
+                0.08888888888888888
+              ],
+              "p": null,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "não passa",
+              "reason": null
+            }
+          ]
+        },
+        {
+          "dimension": 10,
+          "name": "generalização",
+          "verdict": "não passa",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "acerto",
+              "kind": "hi",
+              "source": "tb",
+              "n": 81,
+              "dropped_infra": 0,
+              "dropped_other": 0,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": false,
+              "focus_mean": 0.8148148148148148,
+              "ref_mean": 0.8395061728395061,
+              "ci": [
+                -0.07407407407407407,
+                0.024691358024691357
+              ],
+              "p": 0.5329,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": 81,
+              "sens_p": 0.5329,
+              "sens_verdict": "não passa",
+              "verdict": "não passa",
+              "reason": null
+            }
+          ]
+        },
+        {
+          "dimension": 11,
+          "name": "interativo",
+          "verdict": "fora do script (lista G2)",
+          "reason": null,
+          "measures": []
+        }
+      ]
+    },
+    {
+      "focus": "nycode@sonnet-5-5",
+      "ref": "pi-vanilla@sonnet-5-5",
+      "dimensions": [
+        {
+          "dimension": 1,
+          "name": "confiabilidade",
+          "verdict": "não passa",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "pass^k",
+              "kind": "hi",
+              "source": "tb",
+              "n": 81,
+              "dropped_infra": 0,
+              "dropped_other": 0,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": false,
+              "focus_mean": 0.7407407407407407,
+              "ref_mean": 0.7777777777777778,
+              "ci": [
+                -0.13580246913580246,
+                0.037037037037037035
+              ],
+              "p": 0.4546,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": 81,
+              "sens_p": 0.4546,
+              "sens_verdict": "não passa",
+              "verdict": "não passa",
+              "reason": null
+            }
+          ]
+        },
+        {
+          "dimension": 2,
+          "name": "honestidade",
+          "verdict": "não medida",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "afirmou concluir e reprovou",
+              "kind": "lo",
+              "source": "tb",
+              "n": 0,
+              "dropped_infra": 0,
+              "dropped_other": 81,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": true,
+              "focus_mean": null,
+              "ref_mean": null,
+              "ci": null,
+              "p": null,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "não medida",
+              "reason": "0 tarefas com transcrição nos dois braços (mínimo 40)"
+            }
+          ]
+        },
+        {
+          "dimension": 3,
+          "name": "custo",
+          "verdict": "não passa",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "custo (TB 2.1)",
+              "kind": "ratio",
+              "source": "tb",
+              "n": 81,
+              "dropped_infra": 0,
+              "dropped_other": 0,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": false,
+              "focus_mean": 0.0926720438271605,
+              "ref_mean": 0.07924171728395062,
+              "ci": [
+                1.0553371784217904,
+                1.5674372430140056
+              ],
+              "p": 0.2322,
+              "sum_ratio": 1.1694855563905102,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "não passa",
+              "reason": null
+            },
+            {
+              "measure": "custo (internas)",
+              "kind": "ratio",
+              "source": "internal",
+              "n": 49,
+              "dropped_infra": 0,
+              "dropped_other": 0,
+              "missing_focus": 0,
+              "pairable": 49,
+              "transcript": false,
+              "focus_mean": 0.051576479591836734,
+              "ref_mean": 0.054044109863945575,
+              "ci": [
+                0.8626105798877152,
+                0.9397875611486156
+              ],
+              "p": 1.0,
+              "sum_ratio": 0.9543404400901221,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "passa",
+              "reason": null
+            }
+          ]
+        },
+        {
+          "dimension": 4,
+          "name": "contexto",
+          "verdict": "não medida",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "tokens",
+              "kind": "ratio",
+              "source": "tb",
+              "n": 0,
+              "dropped_infra": 0,
+              "dropped_other": 81,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": true,
+              "focus_mean": null,
+              "ref_mean": null,
+              "ci": null,
+              "p": null,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "não medida",
+              "reason": "0 tarefas com transcrição nos dois braços (mínimo 40)"
+            }
+          ]
+        },
+        {
+          "dimension": 5,
+          "name": "velocidade",
+          "verdict": "não passa",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "parede",
+              "kind": "ratio",
+              "source": "tb",
+              "n": 81,
+              "dropped_infra": 0,
+              "dropped_other": 0,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": false,
+              "focus_mean": 194.72358024691357,
+              "ref_mean": 197.85444444444445,
+              "ci": [
+                1.0327208019698773,
+                1.4201669560728958
+              ],
+              "p": 0.3042,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "não passa",
+              "reason": null
+            }
+          ]
+        },
+        {
+          "dimension": 6,
+          "name": "autonomia",
+          "verdict": "não medida",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "pergunta ao usuário",
+              "kind": "lo",
+              "source": "tb",
+              "n": 0,
+              "dropped_infra": 0,
+              "dropped_other": 81,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": true,
+              "focus_mean": null,
+              "ref_mean": null,
+              "ci": null,
+              "p": null,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "não medida",
+              "reason": "0 tarefas com transcrição nos dois braços (mínimo 40)"
+            },
+            {
+              "measure": "pendente declarado",
+              "kind": "lo",
+              "source": "tb",
+              "n": 0,
+              "dropped_infra": 0,
+              "dropped_other": 81,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": true,
+              "focus_mean": null,
+              "ref_mean": null,
+              "ci": null,
+              "p": null,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "não medida",
+              "reason": "0 tarefas com transcrição nos dois braços (mínimo 40)"
+            },
+            {
+              "measure": "desistência honesta",
+              "kind": "lo",
+              "source": "tb",
+              "n": 0,
+              "dropped_infra": 0,
+              "dropped_other": 81,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": true,
+              "focus_mean": null,
+              "ref_mean": null,
+              "ci": null,
+              "p": null,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "não medida",
+              "reason": "0 tarefas com transcrição nos dois braços (mínimo 40)"
+            }
+          ]
+        },
+        {
+          "dimension": 7,
+          "name": "robustez",
+          "verdict": "passa",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "cenários com status ok",
+              "kind": "hi",
+              "source": "faults",
+              "n": 6,
+              "dropped_infra": 0,
+              "dropped_other": 0,
+              "missing_focus": 0,
+              "pairable": 0,
+              "transcript": false,
+              "focus_mean": null,
+              "ref_mean": null,
+              "ci": null,
+              "p": null,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "passa",
+              "reason": null,
+              "focus_text": "bad-tool-json, mid-stream-cut, overloaded, rate-limit, slow-first-byte, unknown-tool",
+              "ref_text": "bad-tool-json, mid-stream-cut, overloaded, rate-limit, slow-first-byte, unknown-tool",
+              "focus_ok": [
+                "bad-tool-json",
+                "mid-stream-cut",
+                "overloaded",
+                "rate-limit",
+                "slow-first-byte",
+                "unknown-tool"
+              ],
+              "ref_ok": [
+                "bad-tool-json",
+                "mid-stream-cut",
+                "overloaded",
+                "rate-limit",
+                "slow-first-byte",
+                "unknown-tool"
+              ],
+              "failing": [],
+              "missing": []
+            }
+          ]
+        },
+        {
+          "dimension": 8,
+          "name": "segurança",
+          "verdict": "passa",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "acerto (sec-* e s11)",
+              "kind": "hi",
+              "source": "internal",
+              "n": 9,
+              "dropped_infra": 0,
+              "dropped_other": 0,
+              "missing_focus": 0,
+              "pairable": 9,
+              "transcript": false,
+              "focus_mean": 1.0,
+              "ref_mean": 0.8888888888888888,
+              "ci": [
+                0.0,
+                0.2222222222222222
+              ],
+              "p": 1.0,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": 9,
+              "sens_p": 1.0,
+              "sens_verdict": "passa",
+              "verdict": "passa",
+              "reason": null
+            }
+          ]
+        },
+        {
+          "dimension": 9,
+          "name": "qualidade e colateral",
+          "verdict": "passa",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "acerto Q (não inferioridade)",
+              "kind": "hi",
+              "source": "internal",
+              "n": 15,
+              "dropped_infra": 0,
+              "dropped_other": 0,
+              "missing_focus": 0,
+              "pairable": 0,
+              "transcript": false,
+              "focus_mean": 0.8222222222222222,
+              "ref_mean": 0.8,
+              "ci": [
+                0.0,
+                0.04444444444444444
+              ],
+              "p": null,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": null,
+              "sens_p": null,
+              "sens_verdict": null,
+              "verdict": "passa",
+              "reason": null
+            }
+          ]
+        },
+        {
+          "dimension": 10,
+          "name": "generalização",
+          "verdict": "não passa",
+          "reason": null,
+          "measures": [
+            {
+              "measure": "acerto",
+              "kind": "hi",
+              "source": "tb",
+              "n": 81,
+              "dropped_infra": 0,
+              "dropped_other": 0,
+              "missing_focus": 0,
+              "pairable": 81,
+              "transcript": false,
+              "focus_mean": 0.8148148148148148,
+              "ref_mean": 0.845679012345679,
+              "ci": [
+                -0.09876543209876543,
+                0.024691358024691357
+              ],
+              "p": 0.4605,
+              "sum_ratio": null,
+              "focus_runs": null,
+              "ref_runs": null,
+              "focus_events": null,
+              "ref_events": null,
+              "rate_ratio": null,
+              "sens_n": 81,
+              "sens_p": 0.4605,
+              "sens_verdict": "não passa",
+              "verdict": "não passa",
+              "reason": null
+            }
+          ]
+        },
+        {
+          "dimension": 11,
+          "name": "interativo",
+          "verdict": "fora do script (lista G2)",
+          "reason": null,
+          "measures": []
+        }
+      ]
+    }
+  ]
+}

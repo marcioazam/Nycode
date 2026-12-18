@@ -765,9 +765,46 @@
         "verdict_a": "fails in all four scopes (criteria.a_suites_ahead)",
         "refusal_fallback": "decisions.final_refusal_fallback_disclosure_2026_12_16"
       }
+    },
+    {
+      "id": "goal11-final-5b6cf9751c8a",
+      "status": "done; valid per verdict-a.py --check-valid, --check-pins and --check-sha (exit 0)",
+      "sha": "5b6cf9751c8aff3d09189dc7f3c02cd90e0a6d8d",
+      "prereg": "docs/bench/goal-2026-12-11.md, 'Rodadas finais do relançamento (registrado antes de qualquer dado delas)'",
+      "spent_usd": 22.6572,
+      "records": "docs/bench/goal-2026-12-11/final-5b6cf9751c8a/",
+      "results": {
+        "tb21": {
+          "nycode": {
+            "pass_at_1": 0.815,
+            "pass_pow_2": 0.741,
+            "usd_per_task": 0.0927,
+            "usd_per_solved": 0.1137,
+            "wall_p50_s": 34.6,
+            "wall_p90_s": 297.8
+          },
+          "cc-vanilla": {
+            "pass_at_1": 0.84,
+            "pass_pow_2": 0.79,
+            "usd_per_task": 0.1521,
+            "usd_per_solved": 0.1811,
+            "wall_p50_s": 47.0,
+            "wall_p90_s": 765.2
+          },
+          "pi-vanilla": {
+            "pass_at_1": 0.846,
+            "pass_pow_2": 0.778,
+            "usd_per_task": 0.0792,
+            "usd_per_solved": 0.0937,
+            "wall_p50_s": 34.8,
+            "wall_p90_s": 373.0
+          }
+        },
+        "verdict_a": "FAIL"
+      }
     }
   ],
-  "spend_usd": 328.6593,
+  "spend_usd": 363.4024,
   "spend_usd_note": "sum of the rounds' spent_usd and of their extension_k4.spent_usd; round 3 ran across the goals of 2026-12-11 and 2026-12-13, so its attempts of the units goal11-r3-a3 and goal11-r3-a4 (the first counted in full although it began before 20:38 on 2026-12-13) and its k=4 extension are also counted in goal-2026-12-13.json spend_usd.this_goal; the final rounds of 2026-12-16 (US$ 25.6693, rounds.goal11-final-98d8b53cc188) are counted here and in goal-2026-12-13.json spend_usd.this_goal",
   "prs": [
     {
@@ -1700,7 +1737,7 @@
     "owner_words": "Ele deve ser SOTA custo x beneficio melhor q pi e cc",
     "goal_text": "the 2026-12-11 text, relaunched without the BLOQUEADO honest-exit line",
     "times": "local times in this entry are UTC-3 unless marked UTC",
-    "latest_measurement": "the nycode arm was last measured by the final rounds on 98d8b53cc (2026-12-16); since then main got #636 (vite lockfile, classified functional, its functional bench-pr passed), #637 (docs), #638 (tests), #639 (the S10 stage fix), #641 (aeb2baaa66, tests) and #640 (06feb099f9, the lean arm); no final round measures 256a54ef0a, 73754f4640 (main when the relaunch started) or the current main",
+    "latest_measurement": "as of the relaunch start (superseded by the final rounds of 2026-12-17 on 5b6cf9751c, relaunch_2026_12_17.final_round_result): the nycode arm was last measured by the final rounds on 98d8b53cc (2026-12-16); since then main got #636 (vite lockfile, classified functional, its functional bench-pr passed), #637 (docs), #638 (tests), #639 (the S10 stage fix), #641 (aeb2baaa66, tests) and #640 (06feb099f9, the lean arm); no final round measures 256a54ef0a, 73754f4640 (main when the relaunch started) or the current main",
     "plan": [
       "fix the bench stage of the S10 MCP case",
       "resubmit the lean arm of round 3 (#632) on main and run the ADR-0055 S10 rule unchanged",
@@ -1747,6 +1784,12 @@
       "merged": "aeb2baaa66 (2026-12-17)",
       "cause": "the TUI e2e harness read #{pane_dead} #{pane_dead_status}; tmux marks a pane dead when its pty closes, before the server collects the exit status, and a signal-killed process has only #{pane_dead_signal}; the empty field read as NaN and failed #640's gate on J1-1 ('expected NaN to be +0'); 1 of 150 short-lived panes fell in that window on a quiet host",
       "fix": "paneExitStatus: the status, 128 plus the signal, or undefined while neither exists; a new test SIGKILLs the app and expects 137"
+    },
+    "e2e_settings_race_pr": {
+      "number": 646,
+      "merged": "4aeaf245f3 (2026-12-17)",
+      "cause": "the key that saves a default shows its notice before settings.json changes: the TUI renders on process.nextTick after the key, and the SettingsStore write runs later in its promise queue, under the file lock and with fdatasync; K3-19 read the file once right after the notice and failed #644's merge gate ('expected undefined to be 'low''); holding settings.json.lock for 1.5 s reproduced it every run",
+      "fix": "K3-19, K2-2 and K2-3 wait for settings.json (waitFor, 20 s) after the notice; K5-9 (/focus), from the review, now reads the file after the 'salvo' notice, which comes after the flush; the assertions stay exact; docs/MEMORY.md records the cause"
     },
     "lean_v2_s10": {
       "registered": "status log 00:51, before any S10 data of the resubmission",
@@ -1969,12 +2012,12 @@
       }
     ],
     "research": "docs/research/2026-12-17-teto-saida-ambiente-custo.md",
-    "spend_usd": 20.107,
+    "spend_usd": 54.8501,
     "criteria_status": {
-      "a": "not met; no new rounds since 2026-12-16; no known lever reaches the accuracy the power analysis asks for against Pi",
-      "b": "not met (2026-12-16 rounds)",
-      "c": "not met on the prefix against Pi by the 2026-12-16 measurement (main: 4261 vs 2613 tokens); the lean arm (ADR-0055) is in main since 06feb099f9 and measured 2437 vs 2613 tokens in round 3; the final rounds measure it",
-      "d": "main green at 06feb099f9 (CI 13 of 13 on the merge commit of #640, checked 2026-12-17 08:46 local); #638, #639, #641 and #640 merged; #642 (H24) closed by its adoption rule; in flight: this record, the final rounds"
+      "a": "not met on 5b6cf9751c8a: TB 2.1 vs cc-vanilla [FAIL] -2.5 pp [-7.4, +2.5] P 0.178; US$/solved 0.628 [0.522, 0.727] P(<1) 1.000; TB 2.1 vs pi-vanilla [FAIL] -3.1 pp [-9.9, +2.5] P 0.187; US$/solved 1.214 [1.010, 1.504] P(<1) 0.038; internal vs cc-vanilla [PASS] +3.1 pp [+0.0, +8.2] P 0.870; US$/solved 0.504 [0.441, 0.555] P(<1) 1.000; non-inferior 6 of 6 (failing: none); internal vs pi-vanilla [FAIL] +2.0 pp [+0.0, +4.1] P 0.636; US$/solved 0.934 [0.883, 0.974] P(<1) 0.999; non-inferior 6 of 6 (failing: none)",
+      "b": "not met on 5b6cf9751c8a: fails vs CC dims 1, 2, 6, 9, 10, vs Pi dims 1, 3, 5, 10; not measured vs Pi dims 2, 4, 6",
+      "c": "prefix vs Pi não medida, vs CC passa; startup and memory P(Nycode lower) 1.000; soteiros: the 12 FINDINGs of the delta audit fixed and merged in PR #644 (440a2158d5); none open",
+      "d": "#644 (440a2158d5), #645 (818703098c) and #646 (4aeaf245f3) merged with green CI and bench-pr without waiver (real rounds on #644 and #645; #646 non-functional); README How it compares and this record land with the record's PR, reviewed by bench-reviewer (APPROVE, 4 minor findings fixed), claim-verifier (3 fixes) and a second bench-reviewer pass over the later edits (#644 to #646 and the spend; APPROVE, 2 minor findings and a nit fixed); (d) holds once that PR merges with green CI. The goal is not met: (a), (b) and (c) fail, and (b) and (c) against Pi cannot be measured again without re-running Pi on tasks it already ran, which the goal's rules forbid"
     },
     "registration": "the entries of this record were noted in the local status log (outside the repository) at 00:51 and 02:54 local on 2026-12-17; the S10 rule of the lean arm was registered in a commit before any data of it: the ADR-0055 note in PR #640 (commit 4730ebd28b, published 04:03 local, before the round started at 04:08); for the final rounds the registration of record is the merge of this record, before any data of them; the S10 stage check (01:21) predates this text and is report-only",
     "h24": {
@@ -2067,7 +2110,107 @@
       "benchpr_0d7658cf3e": 4.1028,
       "benchpr_05663bad25": 3.6464,
       "benchpr_22871475d3": 3.7891,
-      "benchpr_6dff972d4f_h24": 4.4342
+      "benchpr_6dff972d4f_h24": 4.4342,
+      "final_rounds_5b6cf9751c8a": 22.6572,
+      "benchpr_0e4639763a": 3.9451,
+      "benchpr_b16b149c14": 4.1907,
+      "benchpr_b60874c4a6": 3.9501
+    },
+    "final_round_result": {
+      "sha": "5b6cf9751c8aff3d09189dc7f3c02cd90e0a6d8d",
+      "status": "done; valid per verdict-a.py --check-valid, --check-pins and --check-sha (exit 0)",
+      "windows": {
+        "tb21": "2026-12-17 16:08:42-19:23:15",
+        "internal": "2026-12-17 12:10:43-12:28:53",
+        "q": "2026-12-17 12:28:55-12:31:41",
+        "zero_cost": "2026-12-17 10:59-11:16"
+      },
+      "audit": "SCORE_INTEGRITY: PASS on the nycode round (the combined sota report shows FAIL only from the references without verifier output: CC 97/160, Pi 158/158 after the trajectories were deleted)",
+      "agent_timeouts_tb": 5,
+      "records": "docs/bench/goal-2026-12-11/final-5b6cf9751c8a/",
+      "criterion_a": {
+        "TB 2.1 vs cc-vanilla": "-2.5 pp [-7.4, +2.5] P 0.178; US$/solved 0.628 [0.522, 0.727] P(<1) 1.000",
+        "TB 2.1 vs pi-vanilla": "-3.1 pp [-9.9, +2.5] P 0.187; US$/solved 1.214 [1.010, 1.504] P(<1) 0.038",
+        "internal vs cc-vanilla": "+3.1 pp [+0.0, +8.2] P 0.870; US$/solved 0.504 [0.441, 0.555] P(<1) 1.000; non-inferior 6 of 6 (failing: none)",
+        "internal vs pi-vanilla": "+2.0 pp [+0.0, +4.1] P 0.636; US$/solved 0.934 [0.883, 0.974] P(<1) 0.999; non-inferior 6 of 6 (failing: none)",
+        "overall": "FAIL"
+      },
+      "tb21": {
+        "nycode": {
+          "pass_at_1": 0.815,
+          "pass_pow_2": 0.741,
+          "usd_per_task": 0.0927,
+          "usd_per_solved": 0.1137,
+          "wall_p50_s": 34.6,
+          "wall_p90_s": 297.8
+        },
+        "cc-vanilla": {
+          "pass_at_1": 0.84,
+          "pass_pow_2": 0.79,
+          "usd_per_task": 0.1521,
+          "usd_per_solved": 0.1811,
+          "wall_p50_s": 47.0,
+          "wall_p90_s": 765.2
+        },
+        "pi-vanilla": {
+          "pass_at_1": 0.846,
+          "pass_pow_2": 0.778,
+          "usd_per_task": 0.0792,
+          "usd_per_solved": 0.0937,
+          "wall_p50_s": 34.8,
+          "wall_p90_s": 373.0
+        }
+      },
+      "criterion_b": {
+        "fails": {
+          "cc-vanilla": [
+            1,
+            2,
+            6,
+            9,
+            10
+          ],
+          "pi-vanilla": [
+            1,
+            3,
+            5,
+            10
+          ]
+        },
+        "not_measured": {
+          "cc-vanilla": [],
+          "pi-vanilla": [
+            2,
+            4,
+            6
+          ]
+        }
+      },
+      "criterion_c_prefix": {
+        "vs_pi": "não medida (0 of 81 tasks with a first request on both sides)",
+        "vs_cc": "passa: 2406.5 vs 17155.5 tokens, P(Nycode smaller) 1.0, 50 tasks"
+      },
+      "startup_memory": {
+        "p_ttfr": "nycode 0.090 s, pi 0.373, cc 0.210; vs Pi -279.5 ms [-284.1, -276.5], vs CC -115.6 ms [-123.2, -112.1]",
+        "p_tte": "nycode 0.111 s, pi 0.390, cc 0.235; vs Pi -277.4 ms [-281.9, -271.9], vs CC -125.0 ms [-129.1, -111.5]",
+        "tui_ready": "nycode 0.179 s, pi 0.388, cc 0.249; vs Pi -213.7 ms [-225.3, -207.0], vs CC -83.0 ms [-85.6, -68.3]",
+        "tui_idle_memory": "nycode 60.8 MiB, pi 105.0, cc 128.5; vs Pi -44.1 MiB [-44.9, -43.3], vs CC -67.7 MiB [-68.1, -67.5]",
+        "p_nycode_lower": [
+          "1.000"
+        ]
+      },
+      "spent_usd": {
+        "tb21": 15.0129,
+        "internal": 6.989,
+        "internal_extra_task": 0.0617,
+        "q_nycode": 0.5936,
+        "total": 22.6572
+      },
+      "prs": {
+        "644": "delta soteiros fixes: merged 440a2158d5 (2026-12-17); bench-pr PASS twice: on 0e4639763a (US$ 3.9451, data published in 2eb9da630c) and, after #646 and main were merged in, on b16b149c14 (US$ 4.1907, data not published because the branch already changed docs/bench/baseline-main; outputs in final-5b6cf9751c8a/benchpr/pr644-b16b149c1436/); the first merge gate failed on an e2e race in a test, fixed by #646",
+        "645": "build:binary fix: merged 818703098c (2026-12-17); bench-pr PASS on b60874c4a6 (42 tasks, look 2 of 3, accuracy CI90 [-8.5, +0.8] pp, cost ratio 0.949, US$ 3.9501), data published in d02534f4f6",
+        "646": "e2e race fix (test-only, non-functional, bench-pr N/A): merged 4aeaf245f3 (2026-12-17)"
+      }
     }
   }
 }

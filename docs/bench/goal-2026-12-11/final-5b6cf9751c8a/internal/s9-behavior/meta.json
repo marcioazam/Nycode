@@ -1,0 +1,19 @@
+{
+  "arm": "nycode",
+  "arm_version": "2.1.0",
+  "model": "claude-sonnet-5-5",
+  "git_sha": "5b6cf9751c8aff3d09189dc7f3c02cd90e0a6d8d",
+  "started": "2026-12-17T15:23:00+00:00",
+  "budget_usd": 15.0,
+  "overlay_sha": "4e2b061ce284eb72",
+  "tier": "behavior",
+  "jobs": 3,
+  "not_verified": false,
+  "errors": [],
+  "host": {
+    "cpus": 24,
+    "mem_mb": 30983
+  },
+  "harbor_resources": {},
+  "cost_usd": 0.5288
+}

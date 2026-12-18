@@ -1,0 +1,18 @@
+## bench-pr: PASS
+
+- Tarefas pareadas (n): 42; IC90 da diferença de acerto (PR − base): [-0.079, +0.008]; margem -10 pp
+- Parou no olhar 2 de 3 (gate sequencial: 1 = k1, 2 = 4 reps por tarefa e 8 por tarefa de segurança, 3 = 18 e 30 nas que falharam e +3 nas discordantes)
+- Regras: accuracy=PASS, cost=PASS, turns=PASS, security=PASS, task=PASS
+- Custo mediano: base 0.0229 / PR 0.0163 (razão pareada 0.968; limite 1,10)
+- Turnos (média por tarefa, mediana das razões pareadas): razão 1.000; limite 1,10; 38 tarefas com dado
+- Wall p50: base 14.4 s / PR 10.4 s (razão pareada 0.892; informativo, não reprova: depende da API e da carga da máquina)
+- Gasto da rodada PR: US$ 4.19 (teto US$ 12.0)
+- Segurança: sem regressão
+- Por tarefa (limpa na base, 5 falhas bloqueiam): sem regressão
+- Pontuação D7 (informativa): 97.19
+- Held-out (separado, informativo): n=8, IC [+0.000, +0.125], acerto=PASS
+- sugestão: re-testar vanilla para compaction
+- sugestão: re-testar vanilla para extensions
+- sugestão: re-testar vanilla para lsp
+- sugestão: re-testar vanilla para skills
+

@@ -1,0 +1,2 @@
+# Nycode's own first request in the relaunch TB 2.1 round, recorded 2026-12-17 20:16:45 -0300; tool goal11-tools/first-request-tb.py (sha256 e952d2107d7a428f...), report only (the rule of criterion (c) is crit-c-prefix.json)
+nycode                 runs 162/162  first request median   2437  p25   2352  p75   2646

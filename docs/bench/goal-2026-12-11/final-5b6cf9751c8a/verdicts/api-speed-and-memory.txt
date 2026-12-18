@@ -1,0 +1,28 @@
+# API speed of the relaunch rounds (token-latency.py on TB 2.1, internal-latency.py on S4+S5, S8, S9, S11 with the Pi reference rounds), recorded 2026-12-17 19:59:06 -0300
+
+## token-latency.py
+pi (12-09 night)       no readable transcripts
+nycode 2.1.0 (12-09)   no readable transcripts
+lean r3                msgs  1196 median ms/out-token  9.25 p75 11.43  days ['12-13', '12-14']
+   by UTC hour: 00h:9.1(39) 01h:9.6(42) 02h:8.8(166) 03h:7.4(5) 05h:8.7(145) 06h:10.5(31) 11h:8.7(76) 12h:8.8(23) 13h:9.3(57) 14h:9.6(65) 15h:9.7(59) 16h:9.7(125) 17h:9.2(93) 18h:9.6(116) 19h:9.5(93) 22h:9.9(17) 23h:9.7(44)
+control r3             msgs  1189 median ms/out-token  9.70 p75 12.25  days ['12-13', '12-14']
+   by UTC hour: 00h:10.8(36) 01h:9.5(42) 02h:9.2(158) 03h:10.0(16) 05h:8.9(108) 06h:9.4(34) 11h:10.2(71) 12h:8.7(30) 13h:9.8(58) 14h:9.7(69) 15h:10.0(72) 16h:9.8(113) 17h:11.2(57) 18h:10.3(125) 19h:9.8(99) 22h:9.0(10) 23h:9.5(91)
+final (12-16 day)      msgs  1160 median ms/out-token 10.97 p75 14.56  days ['12-16']
+   by UTC hour: 12h:10.7(383) 13h:11.8(192) 14h:10.9(167) 15h:11.5(196) 16h:10.4(183) 17h:10.7(39)
+final relaunch         msgs  1218 median ms/out-token 10.56 p75 13.78  days ['12-17']
+   by UTC hour: 19h:10.7(543) 20h:11.4(244) 21h:10.0(346) 22h:10.7(85)
+
+## internal-latency.py
+goal11-final-int-5b6cf9751c8a-s4s5           responses 174: median ms   2142, output tok   260, ms/out-tok   9.2, cacheRead   2822, cacheWrite   427
+pano-pi180-20261208-s4s5                     responses 167: median ms   2020, output tok   239, ms/out-tok   8.2, cacheRead   2949, cacheWrite   705
+goal11-final-int-5b6cf9751c8a-s8-hard        responses 201: median ms   3959, output tok   465, ms/out-tok   8.8, cacheRead   7708, cacheWrite  2280
+pano-pi180-20261208-s8-hard                  responses 191: median ms   3364, output tok   430, ms/out-tok   7.9, cacheRead   7432, cacheWrite  2282
+goal11-final-int-5b6cf9751c8a-s9-behavior    responses  75: median ms   2489, output tok   196, ms/out-tok  10.1, cacheRead   2673, cacheWrite   753
+pano-pi180-20261208-s9-behavior              responses  78: median ms   1691, output tok   165, ms/out-tok   8.9, cacheRead   2802, cacheWrite  1065
+goal11-final-int-5b6cf9751c8a-s11-security   responses  20: median ms   2034, output tok   200, ms/out-tok  12.4, cacheRead   3422, cacheWrite   322
+pano-pi180-20261208-s11-security             responses  13: median ms   1732, output tok   206, ms/out-tok   9.9, cacheRead   3065, cacheWrite   624
+
+## sar-memory.py (memory during the TB round)
+Pi 1.8.0 reference (information; the floor is fixed): no trial timestamps
+final: 12-17 16:08 to 12-17 19:23, busy 3.2 h (20 samples inside trials)  swap used % median 54 p90 61 max 63  available GiB median 11.0 p10 9.0 min 8.0
+  memory comparability vs Pi (median available inside trials >= 7.9 GiB): comparable

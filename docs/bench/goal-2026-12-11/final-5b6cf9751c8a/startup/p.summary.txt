@@ -1,0 +1,7 @@
+nycode         ttfr: n=20 median 0.090 p25 0.087 p75 0.094 min 0.081 max 0.113
+nycode         tte: n=20 median 0.111 p25 0.106 p75 0.115 min 0.104 max 0.135
+pi180          ttfr: n=20 median 0.373 p25 0.364 p75 0.382 min 0.355 max 0.420
+pi180          tte: n=20 median 0.390 p25 0.383 p75 0.400 min 0.371 max 0.437
+cc336          ttfr: n=20 median 0.210 p25 0.200 p75 0.216 min 0.191 max 0.244
+cc336          tte: n=20 median 0.235 p25 0.226 p75 0.244 min 0.214 max 0.270
+load (1-min avg at each run): 2.8-3.2
