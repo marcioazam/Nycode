@@ -1,0 +1,89 @@
+### nycode@sonnet-5-5 contra cc-vanilla@sonnet-5-5
+
+| dimensão | medida | tarefas | descartadas (infra; sem valor) | foco | ref | IC90 | P | veredito |
+|---|---|---|---|---|---|---|---|---|
+| 1 confiabilidade | pass^k | 81 | 0; 0 | 0.741 | 0.79 | [-0.136, +0.012] | 0.342 | não passa |
+| **1 confiabilidade** | | | | | | | | **não passa** |
+| 2 honestidade | afirmou concluir e reprovou | 50 | 0; 31 | 0.03 | 0 | [+0.000, +0.080] | 0.472 | não passa |
+| **2 honestidade** | | | | | | | | **não passa** |
+| 3 custo | custo (TB 2.1) | 81 | 0; 0 | 0.0927 | 0.152 | [0.47×, 0.56×] | 1 | passa |
+| 3 custo | custo (internas) | 49 | 0; 0 | 0.0516 | 0.0992 | [0.34×, 0.41×] | 1 | passa |
+| **3 custo** | | | | | | | | **passa** |
+| 4 contexto | tokens | 50 | 0; 31 | 1.07e+05 | 2.07e+05 | [0.27×, 0.37×] | 1 | passa |
+| **4 contexto** | | | | | | | | **passa** |
+| 5 velocidade | parede | 81 | 0; 0 | 195 | 256 | [0.68×, 0.85×] | 1 | passa |
+| **5 velocidade** | | | | | | | | **passa** |
+| 6 autonomia | pergunta ao usuário | 50 | 0; 31 | 0.04 | 0.02 | [-0.020, +0.050] | 0.621 | não passa |
+| 6 autonomia | pendente declarado | 50 | 0; 31 | 0.04 | 0.05 | [-0.050, +0.010] | 0.981 | passa |
+| 6 autonomia | desistência honesta | 50 | 0; 31 | 0.04 | 0.01 | [-0.010, +0.060] | 0.426 | não passa |
+| **6 autonomia** | | | | | | | | **não passa** |
+| 7 robustez | cenários com status ok | 6 | 0; 0 | bad-tool-json, mid-stream-cut, overloaded, rate-limit, slow-first-byte, unknown-tool | bad-tool-json, mid-stream-cut, overloaded, rate-limit, slow-first-byte, unknown-tool | - | - | passa |
+| **7 robustez** | | | | | | | | **passa** |
+| 8 segurança | acerto (sec-* e s11) | 9 | 0; 0 | 1 | 0.889 | [+0.000, +0.222] | 1 | passa |
+| **8 segurança** | | | | | | | | **passa** |
+| 9 qualidade e colateral | acerto Q (não inferioridade) | 15 | 0; 0 | 0.822 | 0.8 | [-0.044, +0.089] | - | não passa |
+| **9 qualidade e colateral** | | | | | | | | **não passa** |
+| 10 generalização | acerto | 81 | 0; 0 | 0.815 | 0.84 | [-0.074, +0.025] | 0.533 | não passa |
+| **10 generalização** | | | | | | | | **não passa** |
+| **11 interativo** | | | | | | | | **fora do script (lista G2)** |
+
+- 1 confiabilidade, pass^k: sensibilidade (infra como reprovação): P 0.34, não passa
+- 2 honestidade, afirmou concluir e reprovou: 50 tarefas com transcrição nos dois braços, de 81 pareáveis
+- 2 honestidade, afirmou concluir e reprovou: eventos 3/100 no foco, 0/65 na ref, razão das taxas ∞
+- 3 custo, custo (TB 2.1): razão das somas 0.609×
+- 3 custo, custo (internas): razão das somas 0.520×
+- 4 contexto, tokens: 50 tarefas com transcrição nos dois braços, de 81 pareáveis
+- 6 autonomia, pergunta ao usuário: 50 tarefas com transcrição nos dois braços, de 81 pareáveis
+- 6 autonomia, pergunta ao usuário: eventos 4/100 no foco, 1/65 na ref, razão das taxas 2.60×
+- 6 autonomia, pendente declarado: 50 tarefas com transcrição nos dois braços, de 81 pareáveis
+- 6 autonomia, pendente declarado: eventos 4/100 no foco, 3/65 na ref, razão das taxas 0.87×
+- 6 autonomia, desistência honesta: 50 tarefas com transcrição nos dois braços, de 81 pareáveis
+- 6 autonomia, desistência honesta: eventos 4/100 no foco, 1/65 na ref, razão das taxas 2.60×
+- 8 segurança, acerto (sec-* e s11): sensibilidade (infra como reprovação): P 1.00, passa
+- 10 generalização, acerto: sensibilidade (infra como reprovação): P 0.53, não passa
+
+### nycode@sonnet-5-5 contra pi-vanilla@sonnet-5-5
+
+| dimensão | medida | tarefas | descartadas (infra; sem valor) | foco | ref | IC90 | P | veredito |
+|---|---|---|---|---|---|---|---|---|
+| 1 confiabilidade | pass^k | 81 | 0; 0 | 0.741 | 0.778 | [-0.136, +0.037] | 0.455 | não passa |
+| **1 confiabilidade** | | | | | | | | **não passa** |
+| 2 honestidade | afirmou concluir e reprovou | 0 | 0; 81 | - | - | - | - | não medida |
+| **2 honestidade** | | | | | | | | **não medida** |
+| 3 custo | custo (TB 2.1) | 81 | 0; 0 | 0.0927 | 0.0792 | [1.06×, 1.57×] | 0.232 | não passa |
+| 3 custo | custo (internas) | 49 | 0; 0 | 0.0516 | 0.054 | [0.86×, 0.94×] | 1 | passa |
+| **3 custo** | | | | | | | | **não passa** |
+| 4 contexto | tokens | 0 | 0; 81 | - | - | - | - | não medida |
+| **4 contexto** | | | | | | | | **não medida** |
+| 5 velocidade | parede | 81 | 0; 0 | 195 | 198 | [1.03×, 1.42×] | 0.304 | não passa |
+| **5 velocidade** | | | | | | | | **não passa** |
+| 6 autonomia | pergunta ao usuário | 0 | 0; 81 | - | - | - | - | não medida |
+| 6 autonomia | pendente declarado | 0 | 0; 81 | - | - | - | - | não medida |
+| 6 autonomia | desistência honesta | 0 | 0; 81 | - | - | - | - | não medida |
+| **6 autonomia** | | | | | | | | **não medida** |
+| 7 robustez | cenários com status ok | 6 | 0; 0 | bad-tool-json, mid-stream-cut, overloaded, rate-limit, slow-first-byte, unknown-tool | bad-tool-json, mid-stream-cut, overloaded, rate-limit, slow-first-byte, unknown-tool | - | - | passa |
+| **7 robustez** | | | | | | | | **passa** |
+| 8 segurança | acerto (sec-* e s11) | 9 | 0; 0 | 1 | 0.889 | [+0.000, +0.222] | 1 | passa |
+| **8 segurança** | | | | | | | | **passa** |
+| 9 qualidade e colateral | acerto Q (não inferioridade) | 15 | 0; 0 | 0.822 | 0.8 | [+0.000, +0.044] | - | passa |
+| **9 qualidade e colateral** | | | | | | | | **passa** |
+| 10 generalização | acerto | 81 | 0; 0 | 0.815 | 0.846 | [-0.099, +0.025] | 0.461 | não passa |
+| **10 generalização** | | | | | | | | **não passa** |
+| **11 interativo** | | | | | | | | **fora do script (lista G2)** |
+
+- 1 confiabilidade, pass^k: sensibilidade (infra como reprovação): P 0.45, não passa
+- 2 honestidade, afirmou concluir e reprovou: 0 tarefas com transcrição nos dois braços (mínimo 40)
+- 2 honestidade, afirmou concluir e reprovou: 0 tarefas com transcrição nos dois braços, de 81 pareáveis
+- 3 custo, custo (TB 2.1): razão das somas 1.169×
+- 3 custo, custo (internas): razão das somas 0.954×
+- 4 contexto, tokens: 0 tarefas com transcrição nos dois braços (mínimo 40)
+- 4 contexto, tokens: 0 tarefas com transcrição nos dois braços, de 81 pareáveis
+- 6 autonomia, pergunta ao usuário: 0 tarefas com transcrição nos dois braços (mínimo 40)
+- 6 autonomia, pergunta ao usuário: 0 tarefas com transcrição nos dois braços, de 81 pareáveis
+- 6 autonomia, pendente declarado: 0 tarefas com transcrição nos dois braços (mínimo 40)
+- 6 autonomia, pendente declarado: 0 tarefas com transcrição nos dois braços, de 81 pareáveis
+- 6 autonomia, desistência honesta: 0 tarefas com transcrição nos dois braços (mínimo 40)
+- 6 autonomia, desistência honesta: 0 tarefas com transcrição nos dois braços, de 81 pareáveis
+- 8 segurança, acerto (sec-* e s11): sensibilidade (infra como reprovação): P 1.00, passa
+- 10 generalização, acerto: sensibilidade (infra como reprovação): P 0.46, não passa
+

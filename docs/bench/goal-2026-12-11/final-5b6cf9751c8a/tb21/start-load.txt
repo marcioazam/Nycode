@@ -1,0 +1,4 @@
+# Load at the TB start: the lines of the unit log goal11-final-tb (2026-12-17), copied verbatim
+== tb launch 2026-12-17T16:08:38-03:00 sha=5b6cf9751c8a budget=200 load 1.18 1.39 2.00
+quiet: load 1.18 1.39 2.00, avail 11.77 GiB swap 50.00% at 2026-12-17T16:08:40-03:00
+== goal11 final tb attempt 1 start 2026-12-17T16:08:42-03:00 sha=5b6cf9751c8a load=1.18 1.39 2.00

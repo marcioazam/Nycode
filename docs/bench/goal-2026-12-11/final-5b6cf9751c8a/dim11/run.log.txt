@@ -1,0 +1,4 @@
+final-5b6cf9751c8a-bin fullscreen: PASS startup=ok prompt=ok escape=ok resize=ok exit=ok
+final-5b6cf9751c8a-node fullscreen: PASS startup=ok prompt=ok escape=ok resize=ok exit=ok
+final-5b6cf9751c8a-bin regular: PASS startup=ok prompt=ok escape=ok resize=ok exit=ok
+final-5b6cf9751c8a-node regular: PASS startup=ok prompt=ok escape=ok resize=ok exit=ok

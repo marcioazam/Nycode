@@ -1,0 +1,41 @@
+{
+ "version": 1,
+ "head": "5b6cf9751c8aff3d09189dc7f3c02cd90e0a6d8d",
+ "tree": "4a00e303e88310d4d580649e085ca513ea5ffe0a",
+ "base_ref": "main",
+ "base_sha": "5b6cf9751c8aff3d09189dc7f3c02cd90e0a6d8d",
+ "dirty": false,
+ "created": "2026-12-17T13:58:31+00:00",
+ "checks": [
+  {
+   "name": "deps",
+   "cmd": "nice -n 19 ionice -c3 npm ci --ignore-scripts --no-audit --no-fund",
+   "exit": 0,
+   "secs": 2.6
+  },
+  {
+   "name": "hydrate",
+   "cmd": "npm run hydrate:model-data",
+   "exit": 0,
+   "secs": 1.5
+  },
+  {
+   "name": "model-data",
+   "cmd": "nice -n 19 npm run check:model-data",
+   "exit": 0,
+   "secs": 0.2
+  },
+  {
+   "name": "build",
+   "cmd": "npm run build:offline",
+   "exit": 0,
+   "secs": 5.2
+  },
+  {
+   "name": "test",
+   "cmd": "bash test.sh",
+   "exit": 0,
+   "secs": 164.1
+  }
+ ]
+}

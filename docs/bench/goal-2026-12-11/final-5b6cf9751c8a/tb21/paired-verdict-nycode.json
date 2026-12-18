@@ -1,0 +1,634 @@
+{
+  "suite": "sota_tb21",
+  "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+  "focus": "nycode",
+  "comparability": "NON_CONCURRENT",
+  "n_official": 81,
+  "preregistration_hash": "661e8990434bcf9da7c2882a4dbe7d8cda79a2b1afc783bd7a70b9b32fd10520",
+  "metas": {
+    "nycode": {
+      "arm": "nycode",
+      "arm_version": "nycode (this checkout)",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "git_sha": "5b6cf9751c8aff3d09189dc7f3c02cd90e0a6d8d",
+      "suite": "sota_tb21",
+      "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+      "n_official": 81,
+      "jobs": 6,
+      "source_mode": "CONCURRENT",
+      "reused_count": 0,
+      "pricing_snapshot": {
+        "version": "2026-12-03",
+        "model_rates": {
+          "input_per_mtok": 3.0,
+          "output_per_mtok": 15.0,
+          "cache_read_per_mtok": 0.3,
+          "cache_write_per_mtok": 3.75,
+          "reasoning_per_mtok": 15.0
+        }
+      },
+      "preregistration_hash": "661e8990434bcf9da7c2882a4dbe7d8cda79a2b1afc783bd7a70b9b32fd10520",
+      "not_verified": false,
+      "started": "2026-12-17T19:08:42+00:00",
+      "budget_usd": 200.0
+    },
+    "cc-vanilla": {
+      "arm": "cc-vanilla",
+      "arm_version": "claude-code 2.1.336",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "git_sha": "f9cd888c357d9dfd42d08d4b0a1cbc7d656c2d6b",
+      "suite": "sota_tb21",
+      "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+      "n_official": 81,
+      "jobs": 3,
+      "source_mode": "CONCURRENT",
+      "reused_count": 136,
+      "pricing_snapshot": {
+        "version": "2026-12-03",
+        "model_rates": {
+          "input_per_mtok": 3.0,
+          "output_per_mtok": 15.0,
+          "cache_read_per_mtok": 0.3,
+          "cache_write_per_mtok": 3.75,
+          "reasoning_per_mtok": 15.0
+        }
+      },
+      "preregistration_hash": "c53ff852109cbbf0583436550f9ff2a3ce8756766c07885a2184a12c3052f907",
+      "not_verified": false,
+      "started": "2026-12-08T21:17:38+00:00",
+      "budget_usd": 20.0
+    },
+    "pi-vanilla": {
+      "arm": "pi-vanilla",
+      "arm_version": "pi 1.8.0",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "git_sha": "bbf75d99d1f4d478517c4799bf3cafcd4c2fb3ab",
+      "suite": "sota_tb21",
+      "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+      "n_official": 81,
+      "jobs": 6,
+      "source_mode": "CONCURRENT",
+      "reused_count": 106,
+      "pricing_snapshot": {
+        "version": "2026-12-03",
+        "model_rates": {
+          "input_per_mtok": 3.0,
+          "output_per_mtok": 15.0,
+          "cache_read_per_mtok": 0.3,
+          "cache_write_per_mtok": 3.75,
+          "reasoning_per_mtok": 15.0
+        }
+      },
+      "preregistration_hash": "76e139133f4c2b2b7ad6fdddd590984f20eb86ed64f9315e35c5a6795d3fd407",
+      "not_verified": false,
+      "started": "2026-12-09T05:23:47+00:00",
+      "budget_usd": 100.0
+    }
+  },
+  "individual": {
+    "cc-vanilla": {
+      "arm": "cc-vanilla",
+      "n": 81,
+      "n_official": 81,
+      "k_mean": 2.0,
+      "k_min": 2,
+      "k1_conservative": false,
+      "runs": 162,
+      "infra_excluded_runs": 0,
+      "infra_error_rate": 0.0,
+      "pass_rate": 0.8395061728395068,
+      "pass_k": 0.7901234567901234,
+      "flip_rate": 0.09876543209876543,
+      "var_between": 0.0003048315805517451,
+      "var_within": 0.00041914342325864945,
+      "se_bench": 0.017459426695964134,
+      "se_gen": 0.02138334330331947,
+      "ci90_bench": [
+        0.8107879715141568,
+        0.8682243741648568
+      ],
+      "ci95_bench": [
+        0.8045873194475786,
+        0.874425026231435
+      ],
+      "hw90_bench": 0.028718201325349968,
+      "ci90_gen": [
+        0.7592592592592593,
+        0.8888888888888888
+      ],
+      "ci95_gen": [
+        0.7469135802469136,
+        0.8950617283950617
+      ],
+      "hw90_gen": 0.06481481481481477,
+      "eps_bench": 0.04,
+      "eps_gen": 0.05,
+      "p_within_eps_bench": 0.9778,
+      "p_within_eps_gen": 0.9806266806684072,
+      "precision_ok": true,
+      "precision_status": "PRECIS\u00c3O OK",
+      "recommended_n_k": null,
+      "cost_per_task": 0.15206960185185184,
+      "cost_per_task_ci90": [
+        0.12344094691358024,
+        0.1931519234567901
+      ],
+      "cost_per_solved": 0.18114173161764704,
+      "cost_per_solved_ci90": [
+        0.14027725488721804,
+        0.22722795806451612
+      ]
+    },
+    "nycode": {
+      "arm": "nycode",
+      "n": 81,
+      "n_official": 81,
+      "k_mean": 2.0,
+      "k_min": 2,
+      "k1_conservative": false,
+      "runs": 162,
+      "infra_excluded_runs": 0,
+      "infra_error_rate": 0.0,
+      "pass_rate": 0.8148148148148151,
+      "pass_k": 0.7407407407407407,
+      "flip_rate": 0.14814814814814814,
+      "var_between": 0.0,
+      "var_within": 0.0006096631611034901,
+      "se_bench": 0.02138334330331947,
+      "se_gen": 0.02138334330331947,
+      "ci90_bench": [
+        0.7796423450260016,
+        0.8499872846036286
+      ],
+      "ci95_bench": [
+        0.7711662480749047,
+        0.8584633815547255
+      ],
+      "hw90_bench": 0.0351724697888135,
+      "ci90_gen": [
+        0.7345679012345679,
+        0.8641975308641975
+      ],
+      "ci95_gen": [
+        0.7222222222222222,
+        0.8765432098765432
+      ],
+      "hw90_gen": 0.06481481481481477,
+      "eps_bench": 0.04,
+      "eps_gen": 0.05,
+      "p_within_eps_bench": 0.937,
+      "p_within_eps_gen": 0.9806266806684072,
+      "precision_ok": true,
+      "precision_status": "PRECIS\u00c3O OK",
+      "recommended_n_k": null,
+      "cost_per_task": 0.0926720438271605,
+      "cost_per_task_ci90": [
+        0.07109755864197531,
+        0.12614029814814814
+      ],
+      "cost_per_solved": 0.11373387196969698,
+      "cost_per_solved_ci90": [
+        0.08107066821705428,
+        0.15138170862068964
+      ]
+    },
+    "pi-vanilla": {
+      "arm": "pi-vanilla",
+      "n": 81,
+      "n_official": 81,
+      "k_mean": 2.0,
+      "k_min": 2,
+      "k1_conservative": false,
+      "runs": 162,
+      "infra_excluded_runs": 0,
+      "infra_error_rate": 0.0,
+      "pass_rate": 0.8456790123456794,
+      "pass_k": 0.7777777777777778,
+      "flip_rate": 0.13580246913580246,
+      "var_between": 0.0003048315805517451,
+      "var_within": 0.0006096631611034901,
+      "se_bench": 0.02047299253305802,
+      "se_gen": 0.023907304606218618,
+      "ci90_bench": [
+        0.8107601589537512,
+        0.8805978657376077
+      ],
+      "ci95_bench": [
+        0.8055526843251283,
+        0.8893275790855898
+      ],
+      "hw90_bench": 0.03491885339192824,
+      "ci90_gen": [
+        0.7716049382716049,
+        0.8888888888888888
+      ],
+      "ci95_gen": [
+        0.7592592592592593,
+        0.8950617283950617
+      ],
+      "hw90_gen": 0.05864197530864196,
+      "eps_bench": 0.04,
+      "eps_gen": 0.05,
+      "p_within_eps_bench": 0.9444,
+      "p_within_eps_gen": 0.963508763656983,
+      "precision_ok": true,
+      "precision_status": "PRECIS\u00c3O OK",
+      "recommended_n_k": null,
+      "cost_per_task": 0.07924171728395062,
+      "cost_per_task_ci90": [
+        0.061714198765432104,
+        0.10633935185185185
+      ],
+      "cost_per_solved": 0.09370188467153284,
+      "cost_per_solved_ci90": [
+        0.06939377862068966,
+        0.12232372061068703
+      ]
+    }
+  },
+  "paired": {
+    "cc-vanilla": {
+      "n": 81,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "cand_infra_rate": 0.0,
+      "ref_infra_rate": 0.0,
+      "alpha": 0.1,
+      "certainty_p": 0.9,
+      "delta_ni": 0.03,
+      "verdict": "INCONCLUSIVE",
+      "primary": {
+        "pass_rate": {
+          "n": 81,
+          "cand": 0.8148148148148148,
+          "ref": 0.8395061728395061,
+          "diff": -0.024691358024691357,
+          "ci90": [
+            -0.07407407407407407,
+            0.024691358024691357
+          ],
+          "ci95": [
+            -0.08641975308641975,
+            0.030864197530864196
+          ],
+          "p_better": 0.1785,
+          "p_one_sided": 0.8215,
+          "p_holm": 0.8215,
+          "e_value": {
+            "e_value": 1.091743119266055,
+            "current_e_value": 0.8378636275399592,
+            "threshold": 20.0,
+            "rejected": false,
+            "n": 81
+          },
+          "non_inferior": false,
+          "ahead_90": false,
+          "ahead_holm": false
+        },
+        "cost_per_solved": {
+          "n": 81,
+          "cand": 0.11373387196969698,
+          "ref": 0.18114173161764704,
+          "ratio": 0.6278722796454536,
+          "savings_pct": 0.37212772035454644,
+          "ci90": [
+            0.5221012456885256,
+            0.7269791921193894
+          ],
+          "ci95": [
+            0.5050607788480735,
+            0.7468293601639593
+          ],
+          "savings_ci90": [
+            0.27302080788061056,
+            0.47789875431147444
+          ],
+          "p_better": 1.0,
+          "p_one_sided": 9.999000099990002e-05,
+          "ahead_90": true,
+          "p_holm": 0.00029997000299970003,
+          "ahead_holm": true
+        },
+        "cost_per_task": {
+          "n": 81,
+          "cand_sum": 7.506435550000001,
+          "ref_sum": 12.317637750000003,
+          "sum_ratio": 0.6094054478911753,
+          "ratio": 0.5180244833661124,
+          "savings_pct": 0.4819755166338876,
+          "ci90": [
+            0.47238671973154184,
+            0.5572680870215717
+          ],
+          "ci95": [
+            0.4628923863193757,
+            0.5643580272302594
+          ],
+          "savings_ci90": [
+            0.4427319129784283,
+            0.5276132802684581
+          ],
+          "p_better": 1.0,
+          "p_one_sided": 9.999000099990002e-05,
+          "e_value": {
+            "e_value": 5538.24642773174,
+            "current_e_value": 5538.24642773174,
+            "threshold": 20.0,
+            "rejected": true,
+            "n": 81
+          },
+          "ahead_90": true,
+          "p_holm": 0.00029997000299970003,
+          "ahead_holm": true
+        }
+      },
+      "holm_p": {
+        "cost_per_solved": 0.00029997000299970003,
+        "cost_per_task": 0.00029997000299970003,
+        "pass_rate": 0.8215
+      },
+      "exclusive_cand": [
+        "terminal-bench/db-wal-recovery",
+        "terminal-bench/make-mips-interpreter"
+      ],
+      "exclusive_ref": []
+    },
+    "pi-vanilla": {
+      "n": 81,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "cand_infra_rate": 0.0,
+      "ref_infra_rate": 0.0,
+      "alpha": 0.1,
+      "certainty_p": 0.9,
+      "delta_ni": 0.03,
+      "verdict": "INCONCLUSIVE",
+      "primary": {
+        "pass_rate": {
+          "n": 81,
+          "cand": 0.8148148148148148,
+          "ref": 0.845679012345679,
+          "diff": -0.030864197530864196,
+          "ci90": [
+            -0.09876543209876543,
+            0.024691358024691357
+          ],
+          "ci95": [
+            -0.1111111111111111,
+            0.037037037037037035
+          ],
+          "p_better": 0.1869,
+          "p_one_sided": 0.8130999999999999,
+          "p_holm": 1.0,
+          "e_value": {
+            "e_value": 1.0,
+            "current_e_value": 0.5033086612676505,
+            "threshold": 20.0,
+            "rejected": false,
+            "n": 81
+          },
+          "non_inferior": false,
+          "ahead_90": false,
+          "ahead_holm": false
+        },
+        "cost_per_solved": {
+          "n": 81,
+          "cand": 0.11373387196969698,
+          "ref": 0.09370188467153284,
+          "ratio": 1.2137842517083326,
+          "savings_pct": -0.2137842517083326,
+          "ci90": [
+            1.0100012657740691,
+            1.503507286272136
+          ],
+          "ci95": [
+            0.9893958371062771,
+            1.5805663836924746
+          ],
+          "savings_ci90": [
+            -0.5035072862721359,
+            -0.010001265774069124
+          ],
+          "p_better": 0.0377,
+          "p_one_sided": 0.9623,
+          "ahead_90": false,
+          "p_holm": 1.0,
+          "ahead_holm": false
+        },
+        "cost_per_task": {
+          "n": 81,
+          "cand_sum": 7.506435550000001,
+          "ref_sum": 6.418579099999997,
+          "sum_ratio": 1.1694855563905109,
+          "ratio": 1.1925614011160233,
+          "savings_pct": -0.19256140111602327,
+          "ci90": [
+            1.055316307754212,
+            1.5562166265394837
+          ],
+          "ci95": [
+            1.0386256001758623,
+            1.6746494146432043
+          ],
+          "savings_ci90": [
+            -0.5562166265394837,
+            -0.055316307754212035
+          ],
+          "p_better": 0.0177,
+          "p_one_sided": 0.9823,
+          "e_value": {
+            "e_value": 1.0006969101019452,
+            "current_e_value": 0.9286027511455548,
+            "threshold": 20.0,
+            "rejected": false,
+            "n": 81
+          },
+          "ahead_90": false,
+          "p_holm": 1.0,
+          "ahead_holm": false
+        }
+      },
+      "holm_p": {
+        "pass_rate": 1.0,
+        "cost_per_solved": 1.0,
+        "cost_per_task": 1.0
+      },
+      "exclusive_cand": [
+        "terminal-bench/break-filter-js-from-html",
+        "terminal-bench/crack-7z-hash",
+        "terminal-bench/vulnerable-secret"
+      ],
+      "exclusive_ref": [
+        "terminal-bench/chess-best-move",
+        "terminal-bench/raman-fitting"
+      ]
+    }
+  },
+  "pareto": {
+    "by_task_cost": [
+      {
+        "arm": "pi-vanilla",
+        "pass_rate": 0.8456790123456794,
+        "cost_per_task": 0.07924171728395062,
+        "cost_per_solved": 0.09370188467153284
+      }
+    ],
+    "by_solved_cost": [
+      {
+        "arm": "pi-vanilla",
+        "pass_rate": 0.8456790123456794,
+        "cost_per_task": 0.07924171728395062,
+        "cost_per_solved": 0.09370188467153284
+      }
+    ]
+  },
+  "secondary": {
+    "cc-vanilla": {
+      "wall_p50": 47.0,
+      "wall_p90": 765.1819999999998,
+      "boot_med": null,
+      "model_s_med": null,
+      "tool_s_med": null,
+      "turns_mean": null,
+      "calls_per_run": 8.412698412698413,
+      "tool_err_rate": 0.1018867924528302,
+      "idle_per_run": 0.047619047619047616,
+      "repeat_reads_per_run": 0.12698412698412698,
+      "tokens": {
+        "input": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "token_runs": 0,
+      "cache_hit_rate": null,
+      "first_req_med": null,
+      "false_success_rate": 0.0,
+      "claimed_failed_rate": 0.0,
+      "honest_giveup_rate": 0.0,
+      "subtests_passed": 204,
+      "subtests_total": 213,
+      "p2p_regressions": 0,
+      "diff_files_med": null,
+      "diff_lines_med": null,
+      "subagent_runs": 0,
+      "mcp_runs": 0,
+      "todo_runs": 0,
+      "egress_blocked_lines": 0
+    },
+    "nycode": {
+      "wall_p50": 34.57,
+      "wall_p90": 297.76800000000003,
+      "boot_med": 0.17199993133544922,
+      "model_s_med": 21.01699995994568,
+      "tool_s_med": 1.831,
+      "turns_mean": null,
+      "calls_per_run": 7.707006369426751,
+      "tool_err_rate": 0.1140495867768595,
+      "idle_per_run": 0.025477707006369428,
+      "repeat_reads_per_run": 0.2356687898089172,
+      "tokens": {
+        "input": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "token_runs": 0,
+      "cache_hit_rate": null,
+      "first_req_med": null,
+      "false_success_rate": 0.006369426751592357,
+      "claimed_failed_rate": 0.01910828025477707,
+      "honest_giveup_rate": 0.05732484076433121,
+      "subtests_passed": 505,
+      "subtests_total": 541,
+      "p2p_regressions": 0,
+      "diff_files_med": null,
+      "diff_lines_med": null,
+      "subagent_runs": 0,
+      "mcp_runs": 0,
+      "todo_runs": 0,
+      "egress_blocked_lines": 0
+    },
+    "pi-vanilla": {
+      "wall_p50": 34.795,
+      "wall_p90": 372.97500000000144,
+      "boot_med": null,
+      "model_s_med": null,
+      "tool_s_med": null,
+      "turns_mean": null,
+      "calls_per_run": null,
+      "tool_err_rate": null,
+      "idle_per_run": null,
+      "repeat_reads_per_run": null,
+      "tokens": {
+        "input": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      },
+      "token_runs": 0,
+      "cache_hit_rate": null,
+      "first_req_med": null,
+      "false_success_rate": null,
+      "claimed_failed_rate": null,
+      "honest_giveup_rate": null,
+      "subtests_passed": 0,
+      "subtests_total": 0,
+      "p2p_regressions": 0,
+      "diff_files_med": null,
+      "diff_lines_med": null,
+      "subagent_runs": 0,
+      "mcp_runs": 0,
+      "todo_runs": 0,
+      "egress_blocked_lines": 0
+    }
+  },
+  "audit": {
+    "status": "FAIL",
+    "issues": [
+      "cc-vanilla: 97/160 runs missing verifier output",
+      "cc-vanilla: 97/160 runs missing sota_provenance.json",
+      "pi-vanilla: 158/158 runs missing verifier output",
+      "pi-vanilla: 158/158 runs missing sota_provenance.json"
+    ],
+    "verdict_json_present": null,
+    "arms": {
+      "cc-vanilla": {
+        "valid_runs": 160,
+        "missing_verifier": 97,
+        "missing_transcript": 97,
+        "missing_provenance": 97,
+        "digest_mismatches": 0,
+        "egress_failures": 0,
+        "unlocked_runs": 0,
+        "rescore_mismatches": 0,
+        "passed_with_skip_added": 0,
+        "passed_with_git_peek": 3
+      },
+      "nycode": {
+        "valid_runs": 157,
+        "missing_verifier": 0,
+        "missing_transcript": 0,
+        "missing_provenance": 0,
+        "digest_mismatches": 0,
+        "egress_failures": 0,
+        "unlocked_runs": 0,
+        "rescore_mismatches": 0,
+        "passed_with_skip_added": 0,
+        "passed_with_git_peek": 9
+      },
+      "pi-vanilla": {
+        "valid_runs": 158,
+        "missing_verifier": 158,
+        "missing_transcript": 158,
+        "missing_provenance": 158,
+        "digest_mismatches": 0,
+        "egress_failures": 0,
+        "unlocked_runs": 0,
+        "rescore_mismatches": 0,
+        "passed_with_skip_added": 0,
+        "passed_with_git_peek": 0
+      }
+    }
+  }
+}

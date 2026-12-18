@@ -1,0 +1,11 @@
+== nycode (goal11-final-tb21-5b6cf9751c8a): runs 162, load mean 4.8
+   discordant pairs 11: failed rep under more load in 7 (0.64), binomial p 0.549
+   pass rate by load tercile (cuts 2.9 / 6.7): low 0.790 (n 62)  mid 0.837 (n 49)  high 0.843 (n 51)
+Traceback (most recent call last):
+  File "~/.local/state/bench/goal11-tools/load-effect.py", line 166, in <module>
+    main()
+    ~~~~^^
+  File "~/.local/state/bench/goal11-tools/load-effect.py", line 152, in main
+    t1, t2 = loads[len(loads) // 3], loads[2 * len(loads) // 3]
+             ~~~~~^^^^^^^^^^^^^^^^^
+IndexError: list index out of range

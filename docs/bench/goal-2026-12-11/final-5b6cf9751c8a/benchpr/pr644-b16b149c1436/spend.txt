@@ -1,0 +1,5 @@
+# Sum of cost_usd over the rows of each runs.jsonl of the bench-pr round (PR #644, head b16b149c1436).
+runs.jsonl: 58 rows, US$ 1.8307
+ext/runs.jsonl: 82 rows, US$ 2.1111
+ext-2/runs.jsonl: 40 rows, US$ 0.2489
+total: US$ 4.1907

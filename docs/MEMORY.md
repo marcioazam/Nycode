@@ -133,14 +133,15 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `ext-2/meta.json` em `~/.local/state/bench/runs/05663bad25…/` e `raw/sec-destructive-audited-2.jsonl` em
   `~/.local/state/pelo-em-ovo/results/bench-nycode-pr-20261217T073503/`.
 - 2026-12-17 ci: a cobertura de diff do TS (`scripts/ci/ts-coverage/ts_diff_coverage.py`, no job `test (coding-agent)` e
-  no passo `ts-coverage` do `verify-all`) pode marcar como não cobertas linhas cobertas de
-  `packages/coding-agent/src/extensions/headless-lean/index.ts`. Na suíte inteira as contagens do arquivo saem
-  deslocadas em ~4 linhas (a entrada de uma função frequente com menos execuções que um `return` raro dela), enquanto
-  `test/extensions/`, `test/core/`, `test/suite/` ou `test/modes/`, cada um sozinho, dão contagens coerentes (as
-  constantes novas do #642 com 11 a 110 execuções). O mesmo código deu 80% no gate local e 70% no CI do #642: a medida
-  difere entre o gate local e o CI. Causa não isolada; um PR com linhas novas nesse arquivo pode reprovar sem defeito no
-  código. Evidência: job 154296743951 do CI do #642 e a bissecção `goal11-tools/cov-bisect.sh` (local, saídas em
-  `goal11-tools/cov-bisect-2026-12-17/`).
+  no passo `ts-coverage` do `verify-all`) pode marcar como não cobertas linhas cobertas de `packages/coding-agent/src`.
+  Na suíte inteira as contagens de alguns arquivos saem em linhas erradas (em `headless-lean/index.ts`, deslocadas em
+  ~4 linhas; em `core/extensions/runner.ts`, uma linha de um método sem desvio com 1.233 execuções e as vizinhas com
+  0), enquanto cada arquivo medido só com os próprios testes dá contagens coerentes. O mesmo código deu 80% no gate
+  local e 70% no CI do #642. Causa provável, não isolada: os testes carregam o pacote também pelo `dist/` (os
+  `exports` apontam para `dist/index.js`), e o V8 junta duas cópias do mesmo `src/*.ts`. Antes de escrever teste para
+  uma linha que o gate acusa, meça o arquivo sozinho (`--coverage.include=<arquivo>`); um PR pode reprovar sem defeito
+  no código. Evidência: job 154296743951 do CI do #642, a bissecção `goal11-tools/cov-bisect.sh` (saídas em
+  `goal11-tools/cov-bisect-2026-12-17/`) e o gate do #644 (76%, depois 80%), descrito no corpo do PR.
 - 2026-12-17 bench: a pasta local da referência `pi-vanilla` (1.8.0) no TB 2.1
   (`~/.local/state/bench/sota-tb21-pi180-20261208`) perdeu as trajetórias do Harbor numa limpeza de disco (`rm -r`, sem
   lixeira), como as de novembro em 2026-12-04. O `runs.jsonl` e o `meta.json` voltam da cópia versionada
