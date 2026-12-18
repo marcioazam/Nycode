@@ -86,6 +86,7 @@ describe("AgentSession compaction wiring", () => {
 	let session: AgentSession;
 	let sessionManager: SessionManager;
 	let tempDir: string;
+	let runtime: ReturnType<typeof getModelRuntime>;
 	let reuseEnv: string | undefined;
 	/** The assistant message that ended the seeded turns (150k tokens of context). */
 	let lastReply: AssistantMessage;
@@ -102,12 +103,13 @@ describe("AgentSession compaction wiring", () => {
 		});
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
+		runtime = getModelRuntime(await createModelRegistry(authStorage, tempDir));
 		session = new AgentSession({
 			agent,
 			sessionManager,
 			settingsManager,
 			cwd: tempDir,
-			modelRuntime: getModelRuntime(await createModelRegistry(authStorage, tempDir)),
+			modelRuntime: runtime,
 			resourceLoader: createTestResourceLoader(),
 		});
 		for (let i = 0; i < 3; i++) {
@@ -291,6 +293,27 @@ describe("AgentSession compaction wiring", () => {
 			await expect(session.compact()).rejects.toThrow("terminated");
 			expect(calls).toHaveLength(2); // the cache-reuse request and its one retry; a textual fallback would add two
 			expect(JSON.stringify(calls.map((call) => call.context.messages))).not.toContain("<conversation>");
+			expect(compactionEntry()).toBeUndefined();
+		});
+
+		// F3-5: resolving the request (routing, auth refresh) ran outside the fallback, so a transient failure there
+		// aborted the compaction that the same failure at the stream would have survived.
+		it("falls back to the algorithmic compaction when resolving the request fails with a recoverable error", async () => {
+			await setup({});
+			vi.spyOn(runtime, "getAuth").mockRejectedValue(new Error("503 Service Unavailable"));
+
+			const result = await session.compact();
+			expect(result.details).toMatchObject({
+				mode: "algorithmic-fallback",
+				fallbackReason: "503 Service Unavailable",
+			});
+		});
+
+		it("rethrows a missing API key instead of falling back", async () => {
+			await setup({});
+			vi.spyOn(runtime, "getAuth").mockResolvedValue(undefined);
+
+			await expect(session.compact()).rejects.toThrow(/API key/i);
 			expect(compactionEntry()).toBeUndefined();
 		});
 

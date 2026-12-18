@@ -59,8 +59,9 @@ const g = globalThis as Record<symbol, unknown>;
 g[KEY] ??= { codes: new Map() };
 const state = g[KEY] as State;
 const liveTheme = (): Theme | undefined => g[THEME_KEY] as Theme | undefined;
-// markdown.mermaid "off", read at session start: getSettings clones the settings, too dear for every code token.
-let mermaidOff = false;
+// markdown.mermaid "off", read per mermaid block (getSettings clones the settings, too dear for every code token) so a
+// live /settings change applies to the next render.
+let mermaidOff = (): boolean => false;
 
 // Bloco em stream (cerca ainda aberta) cresce a cada render: ocupa UMA entrada por dono (instância do Markdown), trocada
 // a cada prefixo maior. Sem isso cada prefixo vira entrada (O(n²) de memória) e MAX_BLOCKS expulsa os blocos fechados.
@@ -271,7 +272,7 @@ function install(clickable: () => boolean): void {
 			const button = clickable() && getCapabilities().hyperlinks ? osc8(SCHEME + id, "⧉ copiar") : "/copy-code";
 			// A closed mermaid flowchart that fits is drawn; the copy button still copies its source.
 			const diagram =
-				lang.name === "mermaid" && !mermaidOff
+				lang.name === "mermaid" && !mermaidOff()
 					? renderMermaid(token.text, codeBlockInnerWidth(width), open)
 					: undefined;
 			const lines = renderCodeBlock(
@@ -336,7 +337,7 @@ export default function (nycode: ExtensionAPI) {
 	install(() => ui !== undefined && handleLinkScheme(ui, SCHEME, (url) => void copyBlock(url.slice(SCHEME.length))));
 	nycode.on("session_start", (_e, ctx) => {
 		if (!ctx.hasUI) return;
-		mermaidOff = nycode.getSettings().markdown?.mermaid === "off";
+		mermaidOff = () => nycode.getSettings().markdown?.mermaid === "off";
 		state.notify = (msg, level) => ctx.ui.notify(msg, level);
 		ctx.ui.setWidget("code-blocks", (tui) => {
 			ui = tui;

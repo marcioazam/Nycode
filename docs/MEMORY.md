@@ -61,7 +61,16 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   tmux: o painel fica morto (`#{pane_dead}`, o pty fechou) antes de o servidor ter o status de saída (`waitpid` roda
   em outro evento), e um processo morto por sinal só tem `#{pane_dead_signal}`; ler o status nessa janela deu `NaN`
   e reprovou um gate (`J1-1`, 2026-12-17; 1 painel em 150 caiu na janela com o host quieto). O
-  `test/e2e/support/tmux.ts` (`paneExitStatus`) devolve `undefined` até o status ou o sinal aparecer.
+  `test/e2e/support/tmux.ts` (`paneExitStatus`) devolve `undefined` até o status ou o sinal aparecer. Fora do tmux,
+  no mesmo e2e (2026-12-17): as teclas que salvam um padrão no TUI (`app.thinking.save`, sem tecla padrão; Ctrl+S
+  nos seletores de modelo) mostram o aviso ("Default thinking level: low") antes de o `settings.json` mudar. O
+  `handleInput` do TUI desenha no `process.nextTick` (`requestImmediateRender`, `packages/tui/src/tui/tui-base.ts`),
+  e a gravação do `SettingsStore` roda depois, num `.then` da fila (`enqueueWrite`), com trava e `fdatasync`. Ler o
+  arquivo logo depois do aviso falha quando a gravação demora (trava ocupada ou disco lento; o gate roda com
+  `ionice -c3`): o `K3-19` reprovou o gate do #644 com `expected undefined to be 'low'`, e segurar a trava
+  (`settings.json.lock`) por 1,5 s reproduz sempre. O e2e espera o arquivo com `waitFor` (`keys-2.e2e.test.ts`
+  K3-19, `builtin.e2e.test.ts` K2-2 e K2-3). Os comandos do claude-compat chamam `flush()` antes de dizer "salvo",
+  mas o `/focus` redesenha a tela antes de gravar: o e2e dele lê o arquivo depois do aviso "salvo".
 
 - 2026-12-02 testes: `./test.sh` herda o `TMPDIR`, e o de um subagente do Nycode é longo
   (`/tmp/nycode-scratch/<pid>-<id>`, `core/subagent/scratch.ts`). Com ele, dois testes do coding-agent falham só

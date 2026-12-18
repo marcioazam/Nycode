@@ -48,10 +48,14 @@ export class DiagnosticsStore {
 		return this.published.has(this.key(serverId, root, file));
 	}
 
-	/** Whether the server's last publish for `file` answers document `version` (an empty publish counts). */
-	publishedFor(serverId: string, root: string, file: string, version: number): boolean {
+	/**
+	 * Whether the server's last publish for `file` answers document `version` (an empty publish counts). With `since`
+	 * (the time of the sync that opened this version), a publish without a version counts only if it came after it.
+	 */
+	publishedFor(serverId: string, root: string, file: string, version: number, since?: number): boolean {
 		const last = this.published.get(this.key(serverId, root, file));
-		return last !== undefined && fresh(last.version, version);
+		if (last === undefined || !fresh(last.version, version)) return false;
+		return last.version !== undefined || since === undefined || last.at >= since;
 	}
 
 	get(serverId: string, root: string, file: string): StoredDiagnostics | undefined {

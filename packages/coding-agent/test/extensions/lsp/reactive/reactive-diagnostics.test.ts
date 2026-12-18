@@ -74,6 +74,22 @@ describe("DiagnosticsStore.publishedFor", () => {
 		store.set("s", "/r", "file:///r/a.ts", []);
 		expect(store.publishedFor("s", "/r", "/r/a.ts", 2)).toBe(true);
 	});
+
+	it("counts an unversioned publish after a sync only when it came since the edit", () => {
+		vi.useFakeTimers();
+		try {
+			const store = new DiagnosticsStore();
+			vi.setSystemTime(1000);
+			store.set("s", "/r", "file:///r/a.ts", []);
+			expect(store.publishedFor("s", "/r", "/r/a.ts", 2)).toBe(true); // no sync ran: the old publish stays valid
+			expect(store.publishedFor("s", "/r", "/r/a.ts", 2, 1000)).toBe(true);
+			expect(store.publishedFor("s", "/r", "/r/a.ts", 2, 1001)).toBe(false); // synced after it: stale
+			store.set("s", "/r", "file:///r/a.ts", [], 2);
+			expect(store.publishedFor("s", "/r", "/r/a.ts", 2, 1001)).toBe(true); // a versioned answer is judged by version
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });
 
 describe("DiagnosticsLedger", () => {

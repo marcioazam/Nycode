@@ -88,11 +88,14 @@ const attempt = <T>(f: () => T): T | undefined => {
 
 export interface PainelContext {
 	hasUI: boolean;
+	/** Undefined only in test fakes; RPC/ACP report hasUI true but custom() is a no-op there. */
+	mode?: string;
 	cwd?: string | undefined;
 	model?: { name?: string | undefined; id?: string | undefined; contextWindow?: number | undefined } | undefined;
 	getContextUsage?: () => { tokens?: number | null; contextWindow?: number; percent?: number | null } | undefined;
 	isProjectTrusted?: () => boolean;
 	ui: {
+		notify?: (message: string, type?: "info" | "warning" | "error") => void;
 		custom: <T>(
 			factory: (
 				tui: { requestRender(): void },
@@ -119,6 +122,10 @@ export function registerPainel(nycode: PainelNycode): void {
 		description: "Visão geral do que está ligado",
 		handler: async (_args: string, ctx: PainelContext) => {
 			if (!ctx.hasUI) return;
+			if (ctx.mode !== undefined && ctx.mode !== "tui") {
+				ctx.ui.notify?.("/painel precisa do terminal interativo.", "warning");
+				return;
+			}
 			const u = attempt(() => ctx.getContextUsage?.());
 			const model = attempt(() => ctx.model?.name ?? ctx.model?.id);
 			const thinking = attempt(() => nycode.getThinkingLevel?.());

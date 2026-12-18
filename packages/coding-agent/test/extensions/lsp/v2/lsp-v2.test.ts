@@ -181,6 +181,15 @@ describe("diagnostics with lspV2", () => {
 		);
 	});
 
+	// The fake server publishes without a version. After lsp_diagnostics syncs a changed file, that old publish says
+	// nothing about the new text, so a silent server reads as cold, not clean.
+	it("says cold when a synced edit gets no answer and only an older unversioned publish exists", async () => {
+		write("flip.txt", "fine\n");
+		expect(await call("lsp_diagnostics", { path: "flip.txt" })).toContain("✅ no diagnostics recorded");
+		write("flip.txt", "SILENT\n");
+		expect(await call("lsp_diagnostics", { path: "flip.txt" })).toContain("verdict=cold");
+	});
+
 	it("reports errors of open files that import the edited one", async () => {
 		write("dep.txt", 'BAD import "./base";\n');
 		await afterWrite("dep.txt");
