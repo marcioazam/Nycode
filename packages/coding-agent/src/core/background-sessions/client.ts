@@ -442,6 +442,8 @@ export async function respawnBgSession(
 			await stopBgSession({ agentDir, target: meta.id });
 			// The new daemon takes the session lock and the socket path the old process may still hold.
 			if (meta.pid !== process.pid && !(await waitForPidExit(meta.pid, 10_000))) {
+				// stopBgSession wrote `stopped`; a retry that saw it would skip the stop and start a second writer.
+				writeBgMeta(agentDir, meta);
 				return { ok: false, error: `Background session ${meta.id} did not stop (pid ${meta.pid})` };
 			}
 		}
@@ -463,12 +465,14 @@ export async function respawnBgSession(
 			// that opened another session under a new id and exited, leaving this meta on a dead pid.
 			const name = meta.name ? ["--name", meta.name] : [];
 			const spawnArgs = [process.argv[1] ?? "", "--bg", "--session", meta.sessionFile, ...name].filter(Boolean);
+			// The caller's own NYCODE_BG_WORKTREE (a shell inside a worktree --bg daemon) must not leak into this session.
+			const { NYCODE_BG_WORKTREE: _callerWorktree, ...callerEnv } = process.env;
 			const spawned = spawnDetachedBgProcess({
 				command: cmd,
 				args: spawnArgs,
 				cwd: meta.worktree?.dir ?? meta.cwd,
 				env: {
-					...process.env,
+					...callerEnv,
 					NYCODE_BG_DAEMON: "1",
 					NYCODE_BG_ID: meta.id,
 					...(meta.worktree ? { NYCODE_BG_WORKTREE: JSON.stringify(meta.worktree) } : {}),

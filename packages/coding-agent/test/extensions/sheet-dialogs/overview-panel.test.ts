@@ -98,3 +98,30 @@ test("comando: sem UI não faz nada; escolha vai ao campo", async () => {
 	await cmd.handler("", ctx);
 	assert.equal(text, "/memory");
 });
+
+test("comando: em RPC/ACP (hasUI true, mode rpc) avisa em vez de abrir a folha", async () => {
+	let cmd: { handler: (args: string, ctx: m.PainelContext) => Promise<void> } | undefined;
+	m.registerPainel({
+		registerCommand: (_n, o) => {
+			cmd = o;
+		},
+	});
+	assert.ok(cmd);
+	let opened = 0;
+	const notices: string[] = [];
+	await cmd.handler("", {
+		hasUI: true,
+		mode: "rpc",
+		ui: {
+			custom: async <T>() => {
+				opened++;
+				return undefined as T;
+			},
+			notify: (message: string) => {
+				notices.push(message);
+			},
+		},
+	});
+	assert.equal(opened, 0);
+	assert.equal(notices.length, 1);
+});

@@ -94,6 +94,40 @@ describe("plugin skills", () => {
 		expect(viaSkill.content[0]?.text).toContain("corpo");
 	});
 
+	it("register no /plugin:skill command under --no-skills / --bare (NYCODE_SUBAGENT_NO_SKILLS=1)", async () => {
+		const commands: string[] = [];
+		const handlers = new Map<string, Array<(event: unknown, ctx: unknown) => unknown>>();
+		const api = {
+			on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) => {
+				handlers.set(name, [...(handlers.get(name) ?? []), handler]);
+			},
+			events: { on: () => () => {}, emit: () => {} },
+			registerCommand: (name: string) => commands.push(name),
+			registerTool: () => {},
+			getCommands: () => [],
+			sendUserMessage: () => {},
+			getSettings: () => ({}),
+		};
+		const ctx = {
+			cwd: tmp,
+			hasUI: false,
+			isIdle: () => true,
+			ui: { notify() {} },
+			sessionManager: { getEntries: () => [], getBranch: () => [] },
+			isProjectTrusted: () => false,
+		};
+		const saved = process.env.NYCODE_SUBAGENT_NO_SKILLS;
+		process.env.NYCODE_SUBAGENT_NO_SKILLS = "1";
+		try {
+			skillsExtension(api as unknown as ExtensionAPI);
+			for (const h of handlers.get("session_start") ?? []) await h({}, ctx);
+		} finally {
+			if (saved === undefined) delete process.env.NYCODE_SUBAGENT_NO_SKILLS;
+			else process.env.NYCODE_SUBAGENT_NO_SKILLS = saved;
+		}
+		expect(commands.filter((name) => name.includes(":"))).toEqual([]);
+	});
+
 	it("ignores symlinked skill directories and SKILL.md files that escape the plugin root", () => {
 		const outside = join(tmp, "outside-secret");
 		mkdirSync(join(outside, "escaped-dir"), { recursive: true });

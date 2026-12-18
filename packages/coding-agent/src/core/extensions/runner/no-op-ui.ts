@@ -3,9 +3,10 @@ import type { Theme } from "../../../modes/interactive/theme/theme.ts";
 import type { ExtensionUIContext } from "../types.ts";
 
 /**
- * The UI of a session without one; a host with a partial UI spreads it and overrides what it has. `select` is compared
- * by identity (core/permissions/gate.ts asks a UI whose select is this one with confirm): keep it one shared function,
- * and a wrapper must pass it through unchanged (runner/ui-prompt-tracker.ts does).
+ * The UI of a session without one; a host with a partial UI spreads it and overrides what it has. Its dialogs are
+ * compared by identity (core/permissions/gate.ts asks a UI whose select is this one with confirm): keep each one a
+ * shared function, and a wrapper must pass them through unchanged (runner/ui-prompt-tracker.ts does for select,
+ * confirm, input, editor and custom).
  */
 export const noOpUIContext: ExtensionUIContext = {
 	select: async () => undefined,

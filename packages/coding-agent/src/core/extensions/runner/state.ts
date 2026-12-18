@@ -1,5 +1,6 @@
 import type { AgentTool } from "@nycode/agent-core";
 import type { Model } from "@nycode/ai";
+import { switchSessionWithoutActions } from "../../cwd-switch/no-cwd-switch.ts";
 import type { ModelRegistry } from "../../models/model-registry.ts";
 import type { ScopedModel } from "../../models/model-resolver.ts";
 import { type BuildSystemPromptOptions, normalizeBuildSystemPromptOptions } from "../../prompts/system-prompt.ts";
@@ -108,7 +109,7 @@ export function createRunnerState(
 		newSessionHandler: async () => ({ cancelled: false }),
 		forkHandler: async () => ({ cancelled: false }),
 		navigateTreeHandler: async () => ({ cancelled: false }),
-		switchSessionHandler: async () => ({ cancelled: false }),
+		switchSessionHandler: switchSessionWithoutActions,
 		reloadHandler: async () => {},
 		shutdownHandler: () => {},
 	};

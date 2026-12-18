@@ -53,7 +53,7 @@ import { createAgentSessionFromServices } from "./core/agent-session/sdk.ts";
 import { formatNoModelsAvailableMessage } from "./core/auth/auth-guidance.ts";
 import { AuthStorage, InMemoryAuthStorageBackend } from "./core/auth/auth-storage.ts";
 import { attachBgSession } from "./core/background-sessions/client.ts";
-import { BgDaemonServer } from "./core/background-sessions/daemon.ts";
+import { BgDaemonServer, createBgStopHook } from "./core/background-sessions/daemon.ts";
 import { findLiveBgSessionForSessionFile } from "./core/background-sessions/store.ts";
 import { exportFromFile } from "./core/export-html/index.ts";
 import type { InlineExtension } from "./core/extensions/types.ts";
@@ -642,11 +642,12 @@ export async function main(cliArgs: string[], options?: MainOptions) {
 			version: VERSION,
 			...(bgWorktree !== undefined ? { worktree: bgWorktree } : {}),
 			// `nycode stop|kill` end the process like their socket-less fallback in client.ts stopBgSession: stop by SIGTERM
-			// (each mode's shutdown aborts the run), kill by SIGKILL. setImmediate lets the daemon first send "stopped" and
-			// write its meta; before, only the socket closed and the run went on.
-			onStopRequested: (force) => {
-				setImmediate(() => process.kill(process.pid, force ? "SIGKILL" : "SIGTERM"));
-			},
+			// (each mode's shutdown aborts the run), kill by SIGKILL. The daemon stops first (socket, session lock, meta),
+			// then the signal is scheduled; before, only the socket closed and the run went on.
+			onStopRequested: createBgStopHook(
+				() => bgDaemon,
+				(signal) => process.kill(process.pid, signal),
+			),
 		});
 		await bgDaemon.start();
 	}

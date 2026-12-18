@@ -102,7 +102,8 @@ describe("respawnBgSession", () => {
 		const script = join(root, "fake-daemon.sh");
 		writeFileSync(script, `#!/bin/sh\n{ printf 'ARG:%s\\n' "$@"; env; } > "${out}.tmp"\nmv "${out}.tmp" "${out}"\n`);
 		chmodSync(script, 0o755);
-		vi.stubEnv("NYCODE_BG_WORKTREE", undefined);
+		// The caller's own worktree variable (a shell started by a worktree --bg daemon) must not reach this daemon.
+		vi.stubEnv("NYCODE_BG_WORKTREE", JSON.stringify({ dir: "/caller/wt", branch: "caller", repoRoot: "/caller" }));
 
 		const res = await respawnBgSession({ agentDir, target: "bg-rsp1", command: script });
 
@@ -139,28 +140,33 @@ describe("respawnBgSession", () => {
 		let spawned = false;
 		vi.useFakeTimers({ toFake: ["Date", "setTimeout"] });
 
-		let result: Awaited<ReturnType<typeof respawnBgSession>> | undefined;
-		const pending = respawnBgSession({
-			agentDir,
-			target: "bg-rsp1",
-			spawner: async () => {
-				spawned = true;
-				return { ok: true, pid: process.pid };
-			},
-		}).then((r) => {
-			result = r;
-		});
-		// stopBgSession does real socket I/O first; advance the virtual clock in steps until the wait gives up.
-		for (let i = 0; i < 40 && !result; i++) {
-			await vi.advanceTimersByTimeAsync(1000);
-			await new Promise((resolve) => setImmediate(resolve));
-		}
-		await pending;
+		const attempt = async (): Promise<Awaited<ReturnType<typeof respawnBgSession>> | undefined> => {
+			let result: Awaited<ReturnType<typeof respawnBgSession>> | undefined;
+			const pending = respawnBgSession({
+				agentDir,
+				target: "bg-rsp1",
+				spawner: async () => {
+					spawned = true;
+					return { ok: true, pid: process.pid };
+				},
+			}).then((r) => {
+				result = r;
+			});
+			// stopBgSession does real socket I/O first; advance the virtual clock in steps until the wait gives up.
+			for (let i = 0; i < 40 && !result; i++) {
+				await vi.advanceTimersByTimeAsync(1000);
+				await new Promise((resolve) => setImmediate(resolve));
+			}
+			await pending;
+			return result;
+		};
+		const failure = { ok: false, error: `Background session bg-rsp1 did not stop (pid ${stubborn})` };
 
-		expect(result).toEqual({
-			ok: false,
-			error: `Background session bg-rsp1 did not stop (pid ${stubborn})`,
-		});
+		expect(await attempt()).toEqual(failure);
+		expect(spawned).toBe(false);
+		// stopBgSession marked the session stopped; a retry that sees `stopped` would skip the stop and spawn a second writer.
+		expect(readBgMeta(agentDir, "bg-rsp1")?.status).toBe("running");
+		expect(await attempt()).toEqual(failure);
 		expect(spawned).toBe(false);
 	});
 });

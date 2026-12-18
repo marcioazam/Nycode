@@ -8,6 +8,7 @@
 import type { AgentMessage } from "@nycode/agent-core";
 import type { ImageContent, ProviderHeaders } from "@nycode/ai";
 import type { KeyId } from "@nycode/tui";
+import { switchSessionWithoutActions } from "../cwd-switch/no-cwd-switch.ts";
 import type { KeybindingsConfig } from "../keybindings/keybindings.ts";
 import type { ModelRegistry } from "../models/model-registry.ts";
 import type { CacheWarmingAction } from "../prompt-cache/cache-warmer.ts";
@@ -236,7 +237,7 @@ export class ExtensionRunner {
 		s.newSessionHandler = actions?.newSession ?? (async () => ({ cancelled: false }));
 		s.forkHandler = actions?.fork ?? (async () => ({ cancelled: false }));
 		s.navigateTreeHandler = actions?.navigateTree ?? (async () => ({ cancelled: false }));
-		s.switchSessionHandler = actions?.switchSession ?? (async () => ({ cancelled: false }));
+		s.switchSessionHandler = actions?.switchSession ?? switchSessionWithoutActions;
 		s.reloadHandler = actions?.reload ?? (async () => {});
 	}
 
