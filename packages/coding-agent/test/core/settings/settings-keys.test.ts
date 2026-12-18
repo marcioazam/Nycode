@@ -193,6 +193,15 @@ const rows: Row[] = [
 		envExpected: true,
 	},
 	{
+		key: "fallback.refusalThinking",
+		env: "NYCODE_REFUSAL_FALLBACK_THINKING",
+		def: undefined,
+		set: "low",
+		invalid: "turbo",
+		envRaw: "high",
+		envExpected: "high",
+	},
+	{
 		key: "notify.sound",
 		env: "NYCODE_SOUND_NOTIFY",
 		def: true, // pre-migration Nycode parity: sound-notify was on unless NYCODE_SOUND_NOTIFY=0
@@ -291,6 +300,13 @@ describe("settings keys of 02 section 5", () => {
 		const manager = SettingsManager.inMemory({ plan: { gate: false }, compaction: { maxContextTokens: 5 } });
 		expect(manager.getNycodeSettings().plan.gate).toBe(false);
 		expect(manager.getNycodeSettings().compaction.maxContextTokens).toBe(5);
+	});
+
+	it("ignores an invalid NYCODE_REFUSAL_FALLBACK_THINKING and keeps the settings.json value", () => {
+		vi.stubEnv("NYCODE_REFUSAL_FALLBACK_THINKING", "turbo");
+		const manager = SettingsManager.inMemory({ fallback: { refusalThinking: "medium" } });
+		expect(manager.getNycodeSettings().fallback.refusalThinking).toBe("medium");
+		expect(SettingsManager.inMemory().getNycodeSettings().fallback).not.toHaveProperty("refusalThinking");
 	});
 
 	it("permissions.engine defaults to native, accepts only native and keeps any other value (the removed script included) for the gate to deny", () => {

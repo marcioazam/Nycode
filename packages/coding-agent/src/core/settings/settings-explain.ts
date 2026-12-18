@@ -332,6 +332,11 @@ export function explainSettings(input: ExplainSettingsInput): SettingsExplainRep
 			source: sourceOf({ ...common, key: "harness.autoResume", envVar: "NYCODE_AUTO_RESUME" }),
 		},
 		{
+			key: "fallback.refusalThinking",
+			value: ny.fallback.refusalThinking,
+			source: sourceOf({ ...common, key: "fallback.refusalThinking", envVar: "NYCODE_REFUSAL_FALLBACK_THINKING" }),
+		},
+		{
 			key: "plan.gate",
 			value: ny.plan.gate,
 			source: sourceOf({ ...common, key: "plan.gate", envVar: "NYCODE_PLAN_GATE" }),

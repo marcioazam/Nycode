@@ -301,6 +301,15 @@ const FallbackSettingsSchema = Type.Object({
 	refusalTarget: text(
 		"Optional model pattern to use specifically for refusal fallbacks instead of the default fallback model.",
 	),
+	refusalThinking: Type.Optional(
+		Type.Union(
+			["off", "minimal", "low", "medium", "high", "xhigh", "max"].map((level) => Type.Literal(level)),
+			{
+				description:
+					"Thinking level of the model a provider refusal falls back to. Unset: the session's level. NYCODE_REFUSAL_FALLBACK_THINKING takes precedence.",
+			},
+		),
+	),
 });
 
 const WebSearchSettingsSchema = Type.Object({

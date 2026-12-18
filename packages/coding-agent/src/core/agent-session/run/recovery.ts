@@ -70,7 +70,13 @@ export class Recovery {
 		this.#s.failedResponse = message;
 
 		const previousThinkingLevel = this.#s.session.thinkingLevel;
-		const nextThinkingLevel = this.#s.models.getThinkingLevelForModelSwitch(decision.target);
+		// Refusal fallbacks only: `fallback.refusalThinking` sets the level; unset keeps the session's level. Why it exists:
+		// hypothesis H-N4, docs/bench/goal-2026-12-18.md ("Ciclo 2").
+		const refusalThinking =
+			decision.reason === "refusal"
+				? this.#s.settingsManager.getNycodeSettings().fallback.refusalThinking
+				: undefined;
+		const nextThinkingLevel = this.#s.models.getThinkingLevelForModelSwitch(decision.target, refusalThinking);
 		this.#s.agent.state.model = decision.target;
 
 		if (decision.scope === "turn") {

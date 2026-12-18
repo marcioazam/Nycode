@@ -11,6 +11,7 @@ STAGED_ARMS = (
     "nycode-mcp-hybrid",
     "nycode-exp-audit",
     "nycode-ponytail-off",
+    "nycode-fallback-low",
 )
 STAGE_PREFIX = "bench-nycode"
 

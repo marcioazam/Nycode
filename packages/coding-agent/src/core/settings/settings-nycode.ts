@@ -100,6 +100,8 @@ export interface NycodeSettings {
 		onOverload: boolean;
 		onRefusal: RefusalFallbackSetting;
 		refusalTarget?: string;
+		/** Thinking level of a refusal fallback; unset keeps the session level. */
+		refusalThinking?: ThinkingLevelOverride;
 	};
 	web: {
 		fetchModel?: string;
@@ -248,6 +250,13 @@ const THINKING_LEVELS: ReadonlySet<string> = new Set<ThinkingLevelOverride>([
 function isThinkingLevelOverride(value: unknown): value is ThinkingLevelOverride {
 	return typeof value === "string" && THINKING_LEVELS.has(value);
 }
+const THINKING_LEVEL: Field<ThinkingLevelOverride> = {
+	fromEnv: (raw) => {
+		const v = raw.trim().toLowerCase();
+		return isThinkingLevelOverride(v) ? v : undefined;
+	},
+	fromSettings: (raw) => (isThinkingLevelOverride(raw) ? raw : undefined),
+};
 
 /** The model (`provider/id`) and thinking level a plan phase runs with. */
 export interface PhaseProfileOverride {
@@ -400,6 +409,11 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 		fallback: (() => {
 			const model = pickOptional(TEXT, undefined, settings.fallback?.model);
 			const refusalTarget = pickOptional(TEXT, undefined, settings.fallback?.refusalTarget);
+			const refusalThinking = pickOptional(
+				THINKING_LEVEL,
+				env.NYCODE_REFUSAL_FALLBACK_THINKING,
+				settings.fallback?.refusalThinking,
+			);
 			return {
 				...(model === undefined ? {} : { model }),
 				onOverload: pick(BOOLEAN, undefined, settings.fallback?.onOverload, d.fallback.onOverload),
@@ -410,6 +424,7 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 					d.fallback.onRefusal,
 				),
 				...(refusalTarget === undefined ? {} : { refusalTarget }),
+				...(refusalThinking === undefined ? {} : { refusalThinking }),
 			};
 		})(),
 		web: (() => {
