@@ -1,0 +1,245 @@
+{
+  "goal": "2026-12-18: Nycode ahead of Claude Code 2.1.336 and Pi 1.8.0 in accuracy and USD per success on TB 2.1 and the internal aggregate, proven in a final round with the three arms interleaved",
+  "goal_file": "~/.nycode/agent/goals/goal-2026-12-17-frente-cc-pi.md",
+  "continues": "docs/bench/goal-2026-12-11.md",
+  "main_start": "bbaeaa6bb7",
+  "log": "~/.local/state/bench/goal18-tools/lanes/status.md",
+  "budget": "no cap (owner); --budget-usd at least 3x the sota plan max",
+  "criteria": {
+    "a": {
+      "status": "not measured",
+      "evidence": "the verdict comes only from the pre-registered final round (ii)"
+    },
+    "b": {
+      "status": "not measured",
+      "evidence": "margins are pre-registered before the final round"
+    },
+    "c": {
+      "status": "not measured",
+      "evidence": "startup, memory and token prefix are measured with the final round"
+    },
+    "d": {
+      "status": "open",
+      "evidence": "README and scoreboard follow the final round"
+    }
+  },
+  "rounds": {
+    "i": {
+      "role": "base and analysis material, not a verdict",
+      "status": "pre-registered (docs/bench/goal-2026-12-18.md, 'Rodada inicial (i): pré-registro')",
+      "tb21": {
+        "arms": [
+          "nycode",
+          "cc-vanilla",
+          "pi-vanilla"
+        ],
+        "k": 4,
+        "jobs": 6,
+        "waves": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "budget_usd_per_wave": 1200,
+        "dry_run_prereg": "a264c80bb6129df3",
+        "paid_runs": 972,
+        "seed": 20261113,
+        "ref_store": "round-local ~/.local/state/bench/g18-round-i-refstore-<sha12>",
+        "batches": "rep 0 one batch of 81 tasks; reps 1-3 batches of 15 (BENCH_WAVE2_STEP default)",
+        "harbor": "0.27.0 (bench.runners.SOTA_HARBOR_VERSION, via uvx)",
+        "agent_pins": {
+          "claude-code": "2.1.336",
+          "pi": "1.8.0"
+        }
+      },
+      "internal": {
+        "pairs": 50,
+        "k": 3,
+        "jobs": 3,
+        "seed": 20261218,
+        "groups": {
+          "s8": 12,
+          "s9": 6,
+          "s11": 2,
+          "s1-sec": 8,
+          "s4": 12,
+          "s5": 10
+        },
+        "budget_usd_per_arm_group": 100,
+        "max_stored_cost_k3_usd": 7.9
+      },
+      "sha": null,
+      "scoring": {
+        "refusal": "failure in all arms (symmetric reading)",
+        "agent_timeout": "failure, also with passed:true",
+        "verifier_timeout": "paid: failure; unpaid: infrastructure",
+        "infrastructure": "bench.runners.is_infra, or a trajectory that ends on a rate/usage limit or a failed login (goal18-tools/ratelimit.py; Claude Code: result.api_error_status/api_error_type, SDK error codes, api_retry error_status, rejected rate_limit_event; Pi format: last assistant stopReason error with a limit/login message); moved out with backup and redone",
+        "s1": "is_infra only (the external runner keeps no agent stdout)",
+        "other_errors": "any row with an error that is neither infrastructure nor a timeout (refusal, a provider error the run ends on, any other non-zero exit) counts as a failure, cost kept, in all arms; generalizes the refusal rule of goal 2026-12-11; the bench reading (bench.stats.excluded_run drops the task from the pairing) is reported alongside (goal18-tools/round-i-analyze.py)",
+        "cc_detector": "result with is_error: an integer api_error_status decides (429 limit, 401 login, other none); else the result counts only when it is an API error (api_error_type or terminal_reason api_error); no result: last relevant event, cleared by a good reply or a tool result",
+        "s1_unrecorded": "S1 group: a call that leaves the pair incomplete with no new row counts as a limit",
+        "unpaid_provider_error": "TB, Pi format (Nycode, Pi): a run that ended on a provider error (not a refusal) before any spend is infrastructure, as is_infra already treats the same run of an arm that exits non-zero; 0 of 3,078 stored Nycode runs flagged",
+        "refusal_detection": "rawStopReason refusal/sensitive (Pi 1.8.0 and Nycode) or stopDetails.type refusal (Nycode); text fallback only without those fields, word-bounded"
+      },
+      "cost_estimate_usd": {
+        "tb21": 105,
+        "internal": 30,
+        "total": 135
+      },
+      "review": {
+        "pass1": "bench-reviewer REQUEST_CHANGES (B1, B2, M1-M5, m1-m11); all addressed",
+        "pass2": "bench-reviewer REQUEST_CHANGES (N1, N2 major; N3-N8 minor); all addressed",
+        "pass3": "bench-reviewer APPROVE with 6 minor + 3 nits (CC result-status precedence, tool-result clears signal, S1 unrecorded limit, analysis reads terminal rows as infra, power-text wording, final archive exit 8); all addressed",
+        "pass4": "bench-reviewer APPROVE with 4 minor + nits (analysis promises reworded, start refuses non-docs changes since #650, who stops bench-pr.timer, widened guard scan, Pi unpaid provider error asymmetry, .npmrc wording, ma-disable.py hashed, merged_at); all addressed",
+        "pass5": "bench-reviewer APPROVE with 2 minor + 1 note (refusal text matched 'Connection refused'; a deterministic zero-cost error halts the wave; transient timer lost on reboot); all addressed: refusal read from rawStopReason/stopDetails with a word-bounded text fallback, the halt recorded as a deviation rule, unit files in ~/.config/systemd/user with bench-pr.timer disabled"
+      },
+      "detector_check": {
+        "tool": "goal18-tools/detector-check.py",
+        "flagged_removed_rows": {
+          "rate-limit": 200,
+          "auth": 1
+        },
+        "flagged_valid_runs": 0,
+        "valid_runs_checked": {
+          "tb_cc": 98,
+          "tb_nycode": 324,
+          "internal_cc": 101,
+          "internal_pi": 101,
+          "internal_nycode": 202
+        }
+      },
+      "stub_test": {
+        "tool": "goal18-tools/stub-test/run-stub-test.sh (local API stand-in, no outbound call)",
+        "cc_2.1.336": {
+          "429": "exit 1 at once, 1 request",
+          "401": "exit 1, 2 requests (api_retry)"
+        },
+        "pi_1.8.0": {
+          "429": "exit 0 after 3 retries (14 s)",
+          "401": "exit 0 at once"
+        },
+        "nycode": {
+          "429": "exit 1 at once",
+          "401": "exit 1 at once"
+        },
+        "harbor_0.27.0_label": {
+          "cc_429": "ApiRateLimitError",
+          "cc_401": "UnknownApiError",
+          "pi": "none (exit 0)"
+        }
+      },
+      "prep_test": {
+        "sha": "9dc7842596",
+        "dir": "g18-preptest2-9dc7842596d3",
+        "dry_run_prereg": "22fa9206a472eee5",
+        "paid_runs": 972,
+        "tools_snapshot_files": 42,
+        "harbor": "0.27.0",
+        "agent_pins": [
+          "2.1.336",
+          "1.8.0"
+        ]
+      },
+      "guard_home": {
+        "tool": "goal18-tools/guard-home-scan.py",
+        "finding": "with HOME=/root the Nycode guard's HOME secrets list covers the container's /root",
+        "stored_tool_calls_on_guarded_home_paths": {
+          "nycode_runs": 3078,
+          "cc_runs": 98,
+          "hits": 0
+        },
+        "tasks_whose_files_name_them": [
+          "configure-git-webserver (verifier)",
+          "git-multibranch (verifier)"
+        ],
+        "existing_guard_denials": "136 in 23 tasks (rm -rf, pkill -f), independent of HOME",
+        "scan_scope": "every HOME-relative name of the guard lists plus searches over the HOME root"
+      },
+      "start": {
+        "tool": "goal18-tools/round-i-start.sh",
+        "when": "systemd timer 2026-12-19 01:05",
+        "gates": [
+          "origin/main has the record and PR #650",
+          "every tool in the record table matches its sha256",
+          "bench-pr.timer inactive",
+          "unit g18-round-i not active",
+          "no change outside docs/ in origin/main since PR #650"
+        ],
+        "scheduler": "goal18-tools/round-i-schedule.sh right after the merge: disables bench-pr.timer (re-enable after round (i)), checks bench-nightly.timer inactive, installs g18-round-i-start.service and .timer in ~/.config/systemd/user (Persistent=true, survives a reboot); linger on"
+      },
+      "same_model_reading": {
+        "tool": "goal18-tools/same-model-reading.py",
+        "rule": "any response from a model other than Sonnet 5.5 -> failure; reported, product reading decides",
+        "decided": "2026-12-18 ~13:40, before any round-(i) data"
+      }
+    },
+    "ii": {
+      "role": "verdict",
+      "status": "not pre-registered yet",
+      "k_tb21": "from the power table after the hypotheses"
+    }
+  },
+  "power": {
+    "tool": "goal18-tools/power-interleaved.py",
+    "sha256": "0335b6302936d2401eafd46e2c4226c608d45a87ab0b1ddfe152ac917f50e1cf",
+    "target": "TB 2.1 true accuracy near 0.88 and cost per run near 0.75x of US$ 0.0927 (k8: P(both ahead) 0.97 vs Pi, 0.99 vs CC)"
+  },
+  "hypotheses": [],
+  "prs": [
+    {
+      "pr": 650,
+      "title": "fix(bench): the nycode Harbor arm keeps the container HOME, like the reference arms",
+      "kind": "environment parity before round (i) (ADR-0057)",
+      "status": "merged",
+      "merge_commit": "9dc7842596d3e462c89f41b93b0e0487b8218a07",
+      "merged_at": "2026-12-18T13:33:13Z",
+      "ci": "14/14 green incl. bench-pr (non-functional)",
+      "review": "code-reviewer APPROVE (1 minor + 2 nits fixed)"
+    },
+    {
+      "pr": null,
+      "title": "docs(bench): goal 2026-12-18 record and pre-registration of the initial round",
+      "kind": "pre-registration of round (i), ADR-0057 consequences (guard under the container HOME)",
+      "status": "pending"
+    }
+  ],
+  "spend_usd": {
+    "smoke_home_parity": 0.1064
+  },
+  "analysis": {
+    "2026-12-18_cost": {
+      "cost_per_run_78_no_refusal": {
+        "nycode_final_1217": 0.0842,
+        "lean_r3": 0.0831,
+        "pi": 0.0822,
+        "cc": 0.1379
+      },
+      "cost_per_run_3_refusal": {
+        "nycode_final_1217": 0.3135,
+        "pi": 0.002,
+        "cc": 0.5213
+      },
+      "finding": "on the 78 tasks the Nycode costs what the Pi costs; the 81-task gap is break-filter-js-from-html (0.83/0.85 per run on Sonnet 5 after the refusal, 49k output tokens, one model switch)",
+      "tools": [
+        "goal18-tools/trial-responses.py"
+      ],
+      "accuracy_rule": "agent timeout counts as failure",
+      "accuracy_78": {
+        "nycode_final_1217": 0.808,
+        "lean_r3": 0.801,
+        "pi": 0.878,
+        "cc": 0.833
+      },
+      "usd_per_solved_ratio_vs_pi": {
+        "81": 1.214,
+        "78": 1.113
+      },
+      "break_even_cost_per_run_81": {
+        "acc_0.88": 0.0825,
+        "acc_pi_0.846": 0.0792,
+        "acc_now_0.815": 0.0763
+      }
+    }
+  }
+}

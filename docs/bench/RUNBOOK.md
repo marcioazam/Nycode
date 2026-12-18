@@ -1000,6 +1000,15 @@ estado local, e com elas todos os diretórios da tabela acima. O que sobrou:
 
 Uma tarefa sem `runs.jsonl` versionado conta como não medida para a regra de não repetir.
 
+Exceção do dono (goal de 2026-12-18, [goal-2026-12-18.md](goal-2026-12-18.md)): duas rodadas com os três braços
+intercalados no TB 2.1 e nas suítes internas, a inicial e a final, rodam as referências de novo. Fora dessas duas, a
+regra acima continua valendo.
+
+Cópia durável das trajetórias (desde 2026-12-18): `~/bench-archive/`, fora do estado local e de `/tmp`, que as
+limpezas de disco e o tmp-guard apagam. Cada rodada vira um `<rótulo>.tar.zst` com o `.sha256` ao lado e uma linha
+no `MANIFEST.tsv` (`goal18-tools/archive-round.sh`, que não sobrescreve). **Não apagar esse diretório** em limpeza
+de disco: é a prova dos registros `docs/bench/goal-*.md`.
+
 ## nycode: braços, tier `smoke` e modo de paridade (F3)
 
 Decisões de F3 (`docs/migration/nycode-core/09-paridade-e-benchmark.md`):
