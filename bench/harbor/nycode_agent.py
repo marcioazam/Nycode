@@ -3,7 +3,9 @@
 Subclasses Harbor's built-in Pi agent, so the CLI flags, the session-dir
 trajectory and the cost parsing are inherited (Nycode keeps pi's `--print --mode json` contract and session format).
 Only install() (ships the bundle of bundle.sh instead of `npm i -g pi`) and the final invocation differ: the bundled
-`cli.js` runs under Node from nvm, with HOME and NYCODE_CODING_AGENT_DIR inside /opt/nycode-home.
+`cli.js` runs under Node from nvm, with NYCODE_CODING_AGENT_DIR inside /opt/nycode-home. The agent keeps the container
+user's HOME, as Harbor's Pi and Claude Code agents do, so the three arms see the same home (git identity, caches, what
+the agent installs for the verifier).
 Build the bundle first with bundle.sh. The OAuth token (ANTHROPIC_OAUTH_TOKEN) comes from the harbor process env.
 """
 
@@ -18,12 +20,11 @@ from harbor.agents.installed.node_install import nvm_node_install_snippet  # typ
 from harbor.agents.installed.pi import Pi  # type: ignore[import-not-found]
 from harbor.environments.base import BaseEnvironment  # type: ignore[import-not-found]
 
-_HOME = "/opt/nycode-home"  # fixed in-container home; independent of the host user
-_AGENT_DIR = f"{_HOME}/.nycode/agent"  # NYCODE_CODING_AGENT_DIR: the owner layer
-_CLI = f"{_HOME}/.local/lib/nycode/dist/bundle/cli.js"
+_ROOT = "/opt/nycode-home"  # fixed in-container bundle root; independent of the host user, never the agent's HOME
+_AGENT_DIR = f"{_ROOT}/.nycode/agent"  # NYCODE_CODING_AGENT_DIR: the owner layer
+_CLI = f"{_ROOT}/.local/lib/nycode/dist/bundle/cli.js"
 _REMOTE_BUNDLE = "/tmp/nycode-bundle.tgz"
 _AGENT_ENV = {
-    "HOME": _HOME,
     "NYCODE_CODING_AGENT_DIR": _AGENT_DIR,
     "NYCODE_SKIP_VERSION_CHECK": "1",  # same as bench/arms/nycode: no update check in a measured run
 }
@@ -139,12 +140,12 @@ class NycodeAgent(Pi):  # type: ignore[misc]
             raise FileNotFoundError(f"{bundle} missing; run bundle.sh first")
         await self.exec_as_root(environment, _ROOT_DEPS)
         await environment.upload_file(bundle, _REMOTE_BUNDLE)
-        # The bundle is rooted at a fixed container home, whatever user runs the task; chmod a+rwX lets the agent
+        # The bundle is rooted at a fixed container path, whatever user runs the task; chmod a+rwX lets the agent
         # user write sessions and caches there.
         await self.exec_as_root(
             environment,
-            f"mkdir -p {_HOME} && tar -xzf {_REMOTE_BUNDLE} -C {_HOME} && rm {_REMOTE_BUNDLE} "
-            f"&& chmod -R a+rwX {_HOME}",
+            f"mkdir -p {_ROOT} && tar -xzf {_REMOTE_BUNDLE} -C {_ROOT} && rm {_REMOTE_BUNDLE} "
+            f"&& chmod -R a+rwX {_ROOT}",
         )
         # API-key mode (bench): a user key without workspace needs the header on every call.
         ws = os.environ.get("ANTHROPIC_WORKSPACE_ID")

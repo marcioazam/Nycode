@@ -1217,3 +1217,25 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Rollback: `NYCODE_HEADLESS_PARITY=0` ou `harness.headless.parity: false`, ou reverter o PR. Testes:
   `packages/coding-agent/test/extensions/headless-lean/parity.test.ts`, `read-parity.test.ts`, `index.test.ts` (H16) e
   `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25). Spec: `specs/0002-headless-lean.md`, item 10.
+
+## ADR-0057: o braço `nycode` do Harbor usa o `HOME` do contêiner, como os braços de referência (2026-12-18, aceita)
+
+- Contexto: o adaptador do Harbor (`bench/harbor/nycode_agent.py`) rodava o agente com `HOME=/opt/nycode-home`, herança
+  do braço local (`docs/migration/nycode-core/09-paridade-e-benchmark.md`, §2.2), enquanto os dois braços de
+  referência rodam com o `HOME` do usuário do contêiner (`/root`). Efeito já registrado
+  (`docs/bench/goal-2026-12-11.md`, análise das 78 tarefas sem recusa): sem o `.gitconfig` de `/root`, o git
+  pede identidade no `fix-git` e no `merge-diff-arc-agi-task` (um turno a mais), e os caches do pip e do HuggingFace
+  guardados em `/root` ficam fora do alcance do agente. Nas 162 execuções da rodada final de 2026-12-17 nenhuma
+  reprovação vem do `HOME` (nenhuma instalação com `--user`, `pipx`, `uv tool`, `cargo` ou `go install`, nenhum "command
+  not found" nem caminho de `/root` faltando no verificador; as 3 reprovações que citam `/opt/nycode-home` só têm
+  sondas do agente, como `ls /opt/nycode-home/.local/bin`). O goal de 2026-12-18 exige paridade de ambiente antes da
+  rodada intercalada dos três braços.
+- Opções: (a) manter o `HOME` separado e justificar no registro; (b) rodar o agente com o `HOME` do contêiner.
+- Decisão: (b). O pacote continua em `/opt/nycode-home` e é lido por caminho absoluto (`cli.js`) e pela variável
+  `NYCODE_CODING_AGENT_DIR` (camada do dono); o `bundle.sh` só traz `.nycode/agent` e `.local/lib/nycode`, então nada
+  dele depende do `HOME`. O `nvm` da instalação vai para o `HOME` do contêiner, como nos braços de referência, e a
+  execução o carrega por `~/.nvm/nvm.sh`, o mesmo comando do agente de referência do Harbor.
+- Consequências: as rodadas do TB 2.1 anteriores a esta ADR mediram o braço com o `HOME` separado; a rodada intercalada
+  do goal de 2026-12-18 mede os três braços com o mesmo `HOME`. Teste: `bench/tests/harbor/test_nycode_agent.py`
+  (ambiente exato da instalação e da execução, e o contrato com o agente real do Harbor). Rollback: devolver `HOME` ao
+  ambiente do agente no adaptador.
