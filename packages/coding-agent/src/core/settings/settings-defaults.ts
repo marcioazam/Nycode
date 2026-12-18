@@ -111,6 +111,8 @@ export const SETTINGS_DEFAULTS = {
 		prefixCache1h: "auto",
 		autoResume: true,
 		completionGate: true,
+		// Off until a bench A/B adopts it (goal 2026-12-18, hypothesis H-N1).
+		verifyReminder: false,
 		instructionFiles: "claude-md-or-agents-md",
 	},
 	subagent: { respawn: true },

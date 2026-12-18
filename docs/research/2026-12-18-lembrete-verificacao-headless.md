@@ -1,0 +1,58 @@
+# Lembrete de verificação antes da resposta final no headless (2026-12-18)
+
+Hipótese H-N1 do goal de 2026-12-18 ([goal-2026-12-18.md](../bench/goal-2026-12-18.md)): no `-p` de topo, uma vez por
+execução, antes da resposta final de um turno que chamou ferramenta, uma mensagem pede para conferir cada requisito da
+tarefa contra o estado real, rodando o que foi feito. Continua
+[2026-12-11-verificacao-headless.md](2026-12-11-verificacao-headless.md) (H7, verificação no prompt de sistema).
+
+## Perguntas
+
+1. Um passo de conferência na hora de terminar, num harness de agente de código, tem efeito medido? Quanto custa?
+2. Que texto funciona: reler o trabalho ou rodar o que foi feito?
+3. Algum harness aberto tem esse passo, e com que resultado?
+
+## Evidência nas trajetórias (sem gasto)
+
+- Finais do Nycode de 2026-12-17 (`5b6cf9751`, k=2, TB 2.1): as execuções terminam com mediana de 2% a 3% do prazo da
+  tarefa, aprovadas e reprovadas (`goal18-tools/doubt-scan.py`).
+- 64% das reprovadas terminam com uma ressalva do próprio modelo ("I haven't tested", "I don't trust the fit", "by
+  eye", "did not run oligotm"); 55% das aprovadas também. Exemplos: `chess-best-move` (um lance de mate achado a olho;
+  a tarefa pede todos), `raman-fitting` (não descobre a conversão do eixo e para com "não confio no ajuste"),
+  `custom-memory-heap-crash` (não confere o código de saída do build de release; quando confere, abre o gdb e acha o
+  crash).
+- Emulador do pedido (mesmo dia, mesmas tarefas): a ressalva aparece no formato do pedido do Pi na mesma proporção que
+  no do Nycode. É comportamento do modelo, não do prompt do Nycode.
+
+## Evidência externa
+
+| Afirmação | Fonte | Trecho | Tipo |
+|---|---|---|---|
+| deepagents-cli de 52,8% para 66,5% no TB 2.0 com o modelo fixo; entre as mudanças, um middleware que intercepta o agente antes de sair e pede uma passada de verificação contra a especificação; sem ablação por peça | [LangChain, 2026-02-17](https://www.langchain.com/blog/improving-deep-agents-with-harness-engineering) | "a PreCompletionChecklistMiddleware that intercepts the agent before it exits and reminds it to run a verification pass against the Task spec" | medido, sem ablação |
+| TB 2.1 (31 de 89 tarefas, 3 tentativas por modelo e tarefa, sem barras de erro), média de sete modelos de código sem Claude: reabrir a conclusão só para reler as mudanças rende +0,7 pp; "rodar e conferir" +2,6 (mensagem automática) a +4,5 pp (sistema); "conferir rodando antes de terminar" no papel de usuário +4,1 pp, e +4,8 pp a 1,13x o custo quando dispara cedo | [arXiv 2610.34577](https://arxiv.org/html/2610.34577), tabela de resultados | "Before you finish: re-read every change you made" (+0,7) contra "Before we call this done - please double-check your work by actually running it, not by re-reading it" (+4,1) | medido |
+| Mesmo artigo: lembrete depois de editar, no papel de usuário, +5,4 pp a 0,90x a 1,12x; gates que rejeitam a conclusão +2,1 a +6,0 pp a 1,60x a 1,76x; crítico independente (outro modelo, contexto novo, shell sem poder mudar o entregável) +5,9 a +9,5 pp a 1,13x a 1,25x | idem | "we recommend avoiding completion-time self-checking, as its gains are limited relative to the additional cost" | medido |
+| SWE-agent intercepta o primeiro `submit` e mostra o diff com uma lista de higiene (rodar de novo a reprodução, apagar o script, reverter testes); nenhuma ablação publicada | [docs do SWE-agent](https://swe-agent.com/latest/config/config/), [changelog](https://swe-agent.com/latest/installation/changelog/) | "review_on_submit_m" | descrição |
+| Sonnet 5.5 em esforço baixo às vezes dá a tarefa por pronta sem rodar uma checagem; o parágrafo de verificação do guia torna isso raro (sem números) | guia do Sonnet 5.5, já lido em [2026-12-11-verificacao-headless.md](2026-12-11-verificacao-headless.md) | "reports a change as done without" | fornecedor |
+
+## Consultas
+
+| Pergunta | Perplexity | Provedor independente | Leitor |
+|---|---|---|---|
+| 1 | `perplexity_search` (LangChain, TB 2.0) | keenable `search_web_pages` | keenable `fetch_page_content` (arXiv 2610.34577) |
+| 3 | `perplexity_search` (SWE-agent review_on_submit) | keenable `search_web_pages` | - |
+
+## Lacunas
+
+- Nenhuma ablação com Claude. O artigo de 2610.34577 usa sete modelos de outros fornecedores; o efeito varia por
+  modelo, e o próprio artigo desaconselha a autochecagem na conclusão pelo custo.
+- O texto da H-N1 não é o do artigo: junta "reler a tarefa" (requisitos esquecidos) com "conferir rodando". Só o A/B
+  diz se funciona no Nycode.
+
+## Decisão
+
+- H-N1 com o texto "conferir rodando" (o desenho com melhor relação ganho por custo entre as conferências na
+  conclusão do artigo), atrás de `harness.verifyReminder` (padrão desligado) até um A/B pré-registrado.
+- Triagem antes do A/B: o D2 (harness real, 11 tarefas, k=4) mede direção e custo; o A/B completo segue a regra do
+  goal (caminho A ou B) e mede também honestidade (afirmou concluir e reprovou) e autonomia, que o lembrete pode
+  piorar.
+- O crítico independente (o maior ganho do artigo) fica como candidata para depois, por custar 1,13x a 1,25x: com o
+  critério de US$ por acerto contra o Pi, ganho de acerto precisa superar o aumento de custo.

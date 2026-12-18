@@ -17,6 +17,13 @@
  * entry `completion-gate`). Stays out of `subagent` workers, whose orchestrator runs the gate, and of plan mode.
  * It also blocks once when the turn net-added an unconditional skip marker to a test file (test-skips.ts), even after a
  * passing check. `harness.completionGate` (NYCODE_COMPLETION_GATE wins) switches it off. On failure, releases.
+ *
+ * Verification reminder (hypothesis H-N1 of the goal of 2026-12-18, off by default: `harness.verifyReminder`,
+ * NYCODE_VERIFY_REMINDER wins): in a top-level headless run (no UI, not a subagent), the first time the turn would end
+ * after at least one tool call, one message asks for a check of the current state against each requirement of the
+ * task before the final answer. Once per turn (a `custom` entry `verify-reminder`), never after the completion gate
+ * blocked in the same turn, never in plan mode, never after a run that ended in an error or an abort. Evidence: stored Terminal-Bench runs end with 90% or more of the time
+ * budget left, most failures with a caveat ("I haven't tested"); LangChain's PreCompletionChecklistMiddleware.
  */
 
 import { tmpdir } from "node:os";
@@ -24,6 +31,7 @@ import { isAbsolute, relative, resolve } from "node:path";
 import type { AgentBeforeSettleEvent, ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
 import { splitSegments } from "../_shared/shell/shell-split.ts";
+import { isTopLevelHeadless } from "../headless-lean/index.ts";
 import { detectAddedTestSkips, type TestEditCall } from "./test-skips.ts";
 
 type Entry = Record<string, any>;
@@ -295,18 +303,73 @@ export function decideCompletionGate(entries: Entry[], cwd: string = process.cwd
 	return { action: "block", files, message };
 }
 
+/** Model-facing text of the verification reminder (H-N1). "Check by running" because a recheck that only re-reads the work
+ * gained +0.7 pp on Terminal-Bench 2.1, against +4.1 to +4.8 pp for one that runs it (arXiv 2610.34577, seven non-Claude
+ * models); re-reading the task covers requirements the run left out ("print all winning moves"). */
+export const VERIFY_REMINDER =
+	"Before you finish: re-read the task and check each of its requirements (every requested output, file, path, format " +
+	"and item) against the actual current state. Check by running what you built the way it is really used and reading " +
+	"the real output, not by re-reading your own code. If anything is missing, wrong or not yet verified and you can " +
+	"still fix or check it, do that now. This does not override a safety decision you made. Then give your final answer.";
+
+/** The turn (since the last user message) called a tool and has no reminder or completion-gate block yet. */
+export function shouldRemindToVerify(entries: Entry[]): boolean {
+	let start = 0;
+	let planMode = false;
+	for (let i = 0; i < entries.length; i++) {
+		const entry = entries[i];
+		if (entry === undefined) continue;
+		if (role(entry) === "user") start = i + 1;
+		if (entry.type === "custom" && entry.customType === "plan-mode") planMode = entry.data?.enabled === true;
+	}
+	if (planMode) return false;
+	let toolCalls = 0;
+	for (let i = start; i < entries.length; i++) {
+		const e = entries[i];
+		if (e === undefined) continue;
+		if (e.type === "custom" && (e.customType === "verify-reminder" || e.customType === "completion-gate"))
+			return false;
+		toolCalls += calls(e).length;
+	}
+	return toolCalls > 0;
+}
+
 export default function completionGateExtension(nycode: ExtensionAPI): void {
 	if (process.env.NYCODE_SUBAGENT === "1") return; // workers: the orchestrator verifies
 	nycode.on("agent_before_settle", async (event: AgentBeforeSettleEvent, ctx: ExtensionContext) => {
 		try {
-			if (!resolveNycodeSettings(nycode.getSettings(), process.env).harness.completionGate) return;
-			const decision = decideCompletionGate(ctx.sessionManager.getBranch() as Entry[], ctx.cwd);
-			if (decision.action !== "block") return;
+			const harness = resolveNycodeSettings(nycode.getSettings(), process.env).harness;
+			const entries = ctx.sessionManager.getBranch() as Entry[];
+			if (harness.completionGate) {
+				const decision = decideCompletionGate(entries, ctx.cwd);
+				if (decision.action === "block") {
+					return {
+						entries: [
+							...event.entries,
+							{ type: "custom", customType: "completion-gate", data: { files: decision.files } },
+							{
+								type: "custom_message",
+								customType: "completion-gate",
+								content: decision.message,
+								display: true,
+							},
+						],
+						continue: true,
+					};
+				}
+			}
+			if (
+				!harness.verifyReminder ||
+				event.outcome !== "completed" ||
+				!isTopLevelHeadless(ctx.hasUI, process.env.NYCODE_SUBAGENT_DEPTH) ||
+				!shouldRemindToVerify(entries)
+			)
+				return;
 			return {
 				entries: [
 					...event.entries,
-					{ type: "custom", customType: "completion-gate", data: { files: decision.files } },
-					{ type: "custom_message", customType: "completion-gate", content: decision.message, display: true },
+					{ type: "custom", customType: "verify-reminder", data: {} },
+					{ type: "custom_message", customType: "verify-reminder", content: VERIFY_REMINDER, display: true },
 				],
 				continue: true,
 			};

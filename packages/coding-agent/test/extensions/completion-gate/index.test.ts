@@ -6,6 +6,8 @@ import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import completionGateExtension, {
 	decideCompletionGate,
 	isCheckCommand,
+	shouldRemindToVerify,
+	VERIFY_REMINDER,
 } from "../../../src/extensions/completion-gate/index.ts";
 
 describe("completion-gate", () => {
@@ -576,6 +578,72 @@ describe("completion-gate", () => {
 				say("ok"),
 			]);
 			assert.equal(bashTestTitle.action, "none");
+		});
+	});
+
+	describe("verification reminder (H-N1, top-level headless only)", () => {
+		afterEach(() => {
+			delete process.env.NYCODE_VERIFY_REMINDER;
+			delete process.env.NYCODE_COMPLETION_GATE;
+			delete process.env.NYCODE_SUBAGENT_DEPTH;
+		});
+		const headless = (entries: Entry[], hasUI = false) => ({
+			cwd: "/home/u/repo",
+			hasUI,
+			sessionManager: { getBranch: () => entries },
+		});
+		const worked = (): Entry[] => [user(), ...bash("ls /app", "r1"), say("done")];
+		const on = { harness: { verifyReminder: true } };
+		const DONE = { entries: [], outcome: "completed" };
+
+		it("asks once in a turn that called a tool", () => {
+			assert.equal(shouldRemindToVerify(worked()), true);
+			const reminded = [...worked(), { type: "custom", customType: "verify-reminder", data: {} }, say("ok")];
+			assert.equal(shouldRemindToVerify(reminded), false);
+		});
+
+		it("does not ask without a tool call in the turn, after a completion-gate block, or in plan mode", () => {
+			assert.equal(shouldRemindToVerify([user(), say("oi")]), false);
+			assert.equal(shouldRemindToVerify([user(), ...bash("ls", "r2"), say("a"), user("de novo"), say("b")]), false);
+			const gated = [...worked(), { type: "custom", customType: "completion-gate", data: { files: [] } }, say("ok")];
+			assert.equal(shouldRemindToVerify(gated), false);
+			const plan = [{ type: "custom", customType: "plan-mode", data: { enabled: true } }, ...worked()];
+			assert.equal(shouldRemindToVerify(plan), false);
+		});
+
+		it("continues the turn with the reminder entries when on, headless and top-level", async () => {
+			const out = await load(on)(DONE, headless(worked()));
+			assert.equal(out?.continue, true);
+			assert.equal(out?.entries?.[0]?.customType, "verify-reminder");
+			assert.equal(out?.entries?.[1]?.type, "custom_message");
+			assert.equal((out?.entries?.[1] as { content?: string } | undefined)?.content, VERIFY_REMINDER);
+		});
+
+		it("stays off by default, with a UI, and inside a subagent depth", async () => {
+			assert.equal(await load({})(DONE, headless(worked())), undefined);
+			assert.equal(await load(on)(DONE, headless(worked(), true)), undefined);
+			process.env.NYCODE_SUBAGENT_DEPTH = "1";
+			assert.equal(await load(on)(DONE, headless(worked())), undefined);
+		});
+
+		it("NYCODE_VERIFY_REMINDER wins over the setting both ways", async () => {
+			process.env.NYCODE_VERIFY_REMINDER = "1";
+			assert.equal((await load({})(DONE, headless(worked())))?.entries?.[0]?.customType, "verify-reminder");
+			process.env.NYCODE_VERIFY_REMINDER = "0";
+			assert.equal(await load(on)(DONE, headless(worked())), undefined);
+		});
+
+		it("stays off after a run that ended in an error or an abort", async () => {
+			for (const outcome of ["error", "aborted"]) {
+				assert.equal(await load(on)({ entries: [], outcome }, headless(worked())), undefined, outcome);
+			}
+		});
+
+		it("lets the completion gate block first, and still asks when only the gate is switched off", async () => {
+			const edited = [user(), edit("a.py"), say("ok")];
+			assert.equal((await load(on)(DONE, headless(edited)))?.entries?.[0]?.customType, "completion-gate");
+			process.env.NYCODE_COMPLETION_GATE = "0";
+			assert.equal((await load(on)(DONE, headless(edited)))?.entries?.[0]?.customType, "verify-reminder");
 		});
 	});
 });

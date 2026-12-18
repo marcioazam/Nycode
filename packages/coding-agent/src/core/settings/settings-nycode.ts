@@ -85,6 +85,7 @@ export interface NycodeSettings {
 		prefixCache1h: boolean | "auto";
 		autoResume: boolean;
 		completionGate: boolean;
+		verifyReminder: boolean;
 		instructionFiles: InstructionFilesSetting;
 	};
 	subagent: { respawn: boolean };
@@ -359,6 +360,7 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 			prefixCache1h: pick(AUTO, env.NYCODE_PREFIX_CACHE_1H, h?.prefixCache1h, d.harness.prefixCache1h),
 			autoResume: pick(BOOLEAN, env.NYCODE_AUTO_RESUME, h?.autoResume, d.harness.autoResume),
 			completionGate: pick(BOOLEAN, env.NYCODE_COMPLETION_GATE, h?.completionGate, d.harness.completionGate),
+			verifyReminder: pick(BOOLEAN, env.NYCODE_VERIFY_REMINDER, h?.verifyReminder, d.harness.verifyReminder),
 			instructionFiles: pick(
 				INSTRUCTION_FILES,
 				env.NYCODE_INSTRUCTION_FILES,

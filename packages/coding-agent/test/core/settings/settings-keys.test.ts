@@ -193,6 +193,15 @@ const rows: Row[] = [
 		envExpected: true,
 	},
 	{
+		key: "harness.verifyReminder",
+		env: "NYCODE_VERIFY_REMINDER",
+		def: false,
+		set: true,
+		invalid: "no",
+		envRaw: "0",
+		envExpected: false,
+	},
+	{
 		key: "notify.sound",
 		env: "NYCODE_SOUND_NOTIFY",
 		def: true, // pre-migration Nycode parity: sound-notify was on unless NYCODE_SOUND_NOTIFY=0

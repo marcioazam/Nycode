@@ -75,6 +75,7 @@ const EXTENSION_REQUIRES = {
 	"claude-skills": ["claude-commands"],
 	"code-blocks": ["ui"],
 	codemode: ["tool-search"],
+	"completion-gate": ["headless-lean"],
 	"command-palette": ["claude-compat", "dev-commands", "sheet-dialogs", "transcript-rendering"],
 	diagnostics: ["sheet-dialogs", "transcript-rendering"],
 	"effort-sandwich": ["headless-lean"],

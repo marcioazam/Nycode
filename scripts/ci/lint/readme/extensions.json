@@ -18,7 +18,7 @@
     "command-palette": ["Terminal UI", "Portuguese `/` palette, `?` panel and `/atalhos`"],
     "commit": ["Agent workflow", "`/commit` and `/conflicts`, zero tokens until invoked"],
     "compaction-controls": ["Context and cost", "`/contexto`: per-session compaction limit"],
-    "completion-gate": ["Agent workflow", "Asks for a check before ending a turn that edited code"],
+    "completion-gate": ["Agent workflow", "Asks for a check before ending a turn that edited code; optionally (harness.verifyReminder) a requirements check before a headless final answer"],
     "context-file-imports": ["Context and cost", "`@file` imports in instruction files"],
     "context-usage": ["Context and cost", "`/context`: what fills the context window"],
     "cross-session": ["Agent workflow", "Messages between running sessions (`list_agents`, `send_message`)"],

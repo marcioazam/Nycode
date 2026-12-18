@@ -142,6 +142,7 @@ Every variable below overrides the `settings.json` key in the second column; the
 | `NYCODE_AUTO_RESUME` | `harness.autoResume` |
 | `NYCODE_PLAN_GATE` | `plan.gate` |
 | `NYCODE_COMPLETION_GATE` | `harness.completionGate` |
+| `NYCODE_VERIFY_REMINDER` | `harness.verifyReminder` |
 | `NYCODE_SOUND_NOTIFY` | `notify.sound` |
 | `NYCODE_UI_STATE`, `NYCODE_REDUCED_MOTION`, `NYCODE_NERD_FONT`, `NYCODE_ASCII_ICONS` | `terminal.uiState`, `.reducedMotion`, `.nerdFont`, `.asciiIcons` |
 | `NYCODE_MCP_CONFIG` | `mcp.configPath` |

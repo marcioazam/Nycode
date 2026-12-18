@@ -128,6 +128,10 @@ const HarnessSettingsSchema = Type.Object({
 		"Block a final answer while the task has unfinished steps. NYCODE_COMPLETION_GATE takes precedence.",
 		true,
 	),
+	verifyReminder: flag(
+		"In a top-level headless run, ask once before the final answer for a check against the task's requirements. NYCODE_VERIFY_REMINDER takes precedence.",
+		false,
+	),
 	instructionFiles: Type.Optional(
 		Type.Union(
 			[
