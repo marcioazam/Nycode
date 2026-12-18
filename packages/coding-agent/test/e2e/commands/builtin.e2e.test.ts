@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { waitFor } from "../support/cli.ts";
 import { reply } from "../support/fake-llm.ts";
 import type { Tui } from "../support/tmux.ts";
 import { command, settled, squash, submit, useUiRig } from "../tui-ui/helpers.ts";
@@ -87,6 +88,8 @@ describe("/model", () => {
 		await search(tui, "mcost");
 		tui.keys("C-s");
 		await tui.waitFor("the default notice", (s) => s.includes("Default model: fake/mcost"));
+		// The keypress renders the notice on nextTick, before the queued settings write runs: wait for the file.
+		await waitFor("the saved default", () => settings().defaultModel === "mcost");
 		expect(settings().defaultModel).toBe("mcost");
 		expect(settings().defaultProvider).toBe("fake");
 		rig.llm.script(reply("ANSWER-ON-MCOST"));
@@ -168,6 +171,8 @@ describe("/scoped-models", () => {
 		tui.keys("C-s"); // app.models.save
 		const saved = await tui.waitFor("the save notice", (s) => s.includes("Model selection saved to settings"));
 		expect(saved).not.toContain("(unsaved)");
+		// As above: the save notice can reach the screen before the queued write lands.
+		await waitFor("the saved selection", () => settings().enabledModels !== undefined);
 		expect(settings().enabledModels).toEqual(["fake/m2", "fake/m1"]);
 		tui.keys("Escape");
 		await tui.waitFor("the dialog closed", settled);

@@ -235,6 +235,8 @@ describe("app.thinking.save", () => {
 		await tui.waitFor("the filtered level", (s) => s.includes("> low"));
 		tui.keys("M-s");
 		await tui.waitFor("the default notice", (s) => squash(s).includes("Default thinking level: low"));
+		// The keypress renders the notice on nextTick, before the queued settings write runs: wait for the file.
+		await waitFor("the saved default", () => settings().defaultThinkingLevel === "low");
 		expect(settings().defaultThinkingLevel).toBe("low");
 	});
 });
