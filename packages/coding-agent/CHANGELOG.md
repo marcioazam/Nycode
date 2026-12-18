@@ -14,6 +14,7 @@
 
 ### Added
 
+- `harness.headless.regressionTest` (`NYCODE_HEADLESS_REGRESSION_TEST`, off by default): top-level headless runs add a working-contract rule asking a bug fix in a project with its own tests to add a test that fails without the fix
 - OTLP exporter settings from the standard variables: `OTEL_EXPORTER_OTLP_{PROTOCOL,TIMEOUT,COMPRESSION}` and their per-signal forms, `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE`, `OTEL_METRIC_EXPORT_INTERVAL` and `OTEL_SDK_DISABLED`; `/doctor` warns about `grpc`, invalid values and the unsupported TLS file variables
 - OTLP export retries network errors and HTTP 408/429/502/503/504 with `Retry-After` or exponential backoff and jitter within the export timeout, sends gzip bodies on request and a `Nycode-OTLP-Exporter-JavaScript/<version>` User-Agent
 - `bash` and `powershell` commands get the `TRACEPARENT` of their `execute_tool` span; MCP `tools/call` requests carry `params._meta.traceparent` when OTLP trace export is configured

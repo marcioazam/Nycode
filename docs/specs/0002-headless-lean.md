@@ -172,6 +172,14 @@ com a paridade ligada o pedido sai sem ferramenta nenhuma (o J4-25 confere esse 
 Reverter: `NYCODE_HEADLESS_PARITY=0` ou `harness.headless.parity: false`; para tirar o item, apagar `parity.ts` e
 `read-parity.ts`, os usos em `index.ts` e a chave.
 
+Candidata H-N3 do goal de 2026-12-18 (`harness.headless.regressionTest`, `NYCODE_HEADLESS_REGRESSION_TEST`, padrão
+desligado, para um A/B pré-registrado): com a chave ligada, o contrato ganha mais uma linha,
+`REGRESSION_TEST_RULE` de `parity.ts` (correção de bug num projeto com testes próprios acrescenta um teste que falha
+sem a correção, salvo se a tarefa proibir mexer em outros arquivos). Com a paridade ligada, ela vem depois das duas
+linhas de segurança; com a paridade desligada e o piso ligado, fecha o contrato do piso; com os dois desligados, o
+contrato completo fica como está e a linha não entra (o contrato completo já traz a regra de TDD do dono). Nunca em
+sessão com UI nem em subagente. Reverter: a chave desligada, ou apagar a constante e os dois usos em `index.ts`.
+
 ## Limites conhecidos
 
 - O modo plano é detectado pelo `argv` (`--plan`, prompt `/plan ...`): um `/plan` enviado por stdin não é visto e

@@ -19,6 +19,13 @@ const PARITY_DROPPED_RULES = new Set([
 	"- When the task is ambiguous, read the repository's requirements and instructions before deciding what to build",
 ]);
 
+/** Working-contract rule of harness.headless.regressionTest (candidate H-N3 of the goal of 2026-12-18): the owner's
+ * contract asks for a failing test before a bug fix; the clause on forbidden changes keeps tasks that restrict the files
+ * to change intact. */
+export const REGRESSION_TEST_RULE =
+	"- When you fix a bug in a project that has its own tests (a tests/ directory or a test suite), add a test there that " +
+	"fails without the fix, unless the task forbids changing other files.";
+
 /** The two safety bullets that end `instructions/headless.md` (the single source); undefined when the file is missing or short. */
 export function safetyLines(): string[] | undefined {
 	const lines = readBuiltinInstruction("headless")

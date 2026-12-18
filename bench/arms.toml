@@ -46,6 +46,17 @@ profile = "arm nycode-todo-v1 plus NYCODE_TODO_SYNC_V2=1 (todo.sync: turn-end ch
 stage_prefix = "bench-nycode"
 env = { NYCODE_HEADLESS_TRIM = "0", NYCODE_TODO_SYNC_V2 = "1" }
 
+# Candidate H-N3 (docs/bench/goal-2026-12-18.md): the regression-test rule in the headless working contract.
+# A/B against `nycode` (same stage and build, only this env differs).
+[nycode-regression-test]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with NYCODE_HEADLESS_REGRESSION_TEST=1 (harness.headless.regressionTest: contract rule asking bug fixes to add a failing test)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_HEADLESS_REGRESSION_TEST = "1" }
+
 [nycode-mcp-hybrid]
 bin = "arms/nycode"
 runner = "run_pi.py"

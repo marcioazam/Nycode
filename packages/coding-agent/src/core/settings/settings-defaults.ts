@@ -107,7 +107,16 @@ export const SETTINGS_DEFAULTS = {
 	sandbox: { mode: "off", writableRoots: [] as string[], allowNetwork: true },
 	harness: {
 		effortSandwich: { enabled: false, turns: 1 },
-		headless: { lean: true, trim: true, tools: "lean", floor: true, parity: true, ponytail: "full" },
+		// regressionTest: candidate H-N3 of the goal of 2026-12-18, off until a bench A/B adopts it
+		headless: {
+			lean: true,
+			trim: true,
+			tools: "lean",
+			floor: true,
+			parity: true,
+			regressionTest: false,
+			ponytail: "full",
+		},
 		prefixCache1h: "auto",
 		autoResume: true,
 		completionGate: true,

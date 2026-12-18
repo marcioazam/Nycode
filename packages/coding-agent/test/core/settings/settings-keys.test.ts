@@ -137,6 +137,15 @@ const rows: Row[] = [
 		envExpected: false,
 	},
 	{
+		key: "harness.headless.regressionTest",
+		env: "NYCODE_HEADLESS_REGRESSION_TEST",
+		def: false,
+		set: true,
+		invalid: "no",
+		envRaw: "0",
+		envExpected: false,
+	},
+	{
 		key: "tools.bash.backgroundOnTimeout",
 		env: "NYCODE_BASH_TIMEOUT_BG",
 		// On since ADR-0044 (a timeout of 120 s or more keeps the command running in the background).

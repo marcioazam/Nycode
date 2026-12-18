@@ -107,6 +107,10 @@ const HarnessSettingsSchema = Type.Object({
 				"Top-level headless runs drop the mcp_servers, ponytail and headless prompt sections, two rules lines, all but the two safety lines of the working contract, the web_fetch tool and the pages and allow_large parameters of read. NYCODE_HEADLESS_PARITY takes precedence.",
 				true,
 			),
+			regressionTest: flag(
+				"Top-level headless runs add a working-contract rule: a bug fix in a project with its own tests adds a test that fails without the fix. NYCODE_HEADLESS_REGRESSION_TEST takes precedence.",
+				false,
+			),
 			ponytail: Type.Optional(
 				Type.Union([Type.Literal("off"), Type.Literal("compact"), Type.Literal("lite"), Type.Literal("full")], {
 					description:

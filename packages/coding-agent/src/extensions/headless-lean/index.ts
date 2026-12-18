@@ -52,7 +52,7 @@ import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { readBuiltinInstruction } from "../../core/prompts/builtin-instructions.ts";
 import { SettingsManager } from "../../core/settings/settings-manager.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
-import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "./parity.ts";
+import { dropEmptySystemBlocks, parityPrompt, REGRESSION_TEST_RULE, safetyLines } from "./parity.ts";
 import { rewriteReadSurface } from "./read-parity.ts";
 
 type Block = { type?: string; text?: string; cache_control?: unknown };
@@ -224,7 +224,7 @@ export function rewriteResult(toolName: string, content: unknown): string | unde
 
 export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	// chaves harness.headless.* (env > settings.json global > padrão); lidas no carregamento
-	const { lean, trim, tools, floor, parity } = SettingsManager.create(process.cwd(), getAgentDir(), {
+	const { lean, trim, tools, floor, parity, regressionTest } = SettingsManager.create(process.cwd(), getAgentDir(), {
 		projectTrusted: false,
 	}).getNycodeSettings().harness.headless;
 	if (!lean) return;
@@ -241,13 +241,20 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		if (topLevel) {
 			if (floor) {
 				const contract = floorContract(stderrDebug);
-				if (contract) changed = headlessFloor(event.payload, contract);
+				if (contract) {
+					const text = regressionTest ? `${contract}\n${REGRESSION_TEST_RULE}` : contract;
+					changed = headlessFloor(event.payload, text);
+				}
 			}
 			if (trim) changed = trimDocs(event.payload) ?? changed;
 		}
 		// item 10; NYCODE_SUBAGENT=1 marks a subagent child that has no depth variable
 		const applies = parity && topLevel && process.env.NYCODE_SUBAGENT !== "1";
-		if (applies) changed = parityPrompt(event.payload, safetyLines()) ?? changed;
+		if (applies) {
+			const safety = safetyLines();
+			const contractLines = regressionTest && safety ? [...safety, REGRESSION_TEST_RULE] : safety;
+			changed = parityPrompt(event.payload, contractLines) ?? changed;
+		}
 		if (!ctx.hasUI) changed = dropBackgroundParam(event.payload) ?? changed;
 		if (applies) changed = rewriteReadSurface(event.payload) ?? changed;
 		const out = splitCwd(event.payload) ?? changed;

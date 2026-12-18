@@ -7,7 +7,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
 import ext, { splitCwd } from "../../../src/extensions/headless-lean/index.ts";
-import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "../../../src/extensions/headless-lean/parity.ts";
+import {
+	dropEmptySystemBlocks,
+	parityPrompt,
+	REGRESSION_TEST_RULE,
+	safetyLines,
+} from "../../../src/extensions/headless-lean/parity.ts";
 
 const CC = { type: "ephemeral" };
 const SCOPE =
@@ -210,6 +215,7 @@ const ENV_KEYS = [
 	"NYCODE_HEADLESS_TRIM",
 	"NYCODE_HEADLESS_LEAN",
 	"NYCODE_HEADLESS_TOOLS",
+	"NYCODE_HEADLESS_REGRESSION_TEST",
 	"NYCODE_SUBAGENT",
 ];
 /** Loads the extension in a hermetic agent dir (settings.json from `settings`, variables from `env`) and runs `fn`. */
@@ -409,4 +415,58 @@ test("by default a top-level headless session offers no web_fetch, no pages/allo
 	// the floor (on by default) retitles the contract to `Nycode, headless`; parity keeps that title and the two lines
 	assert.ok(all.includes(entry("Nycode, headless", `\n${SAFETY.join("\n")}`)));
 	for (const line of SAFETY) assert.ok(all.includes(line), line);
+});
+
+// Candidate H-N3 of the goal of 2026-12-18 (off by default): the regression-test rule of the owner's contract.
+test("the regression-test rule is a contract bullet about bug fixes in projects with their own tests", () => {
+	assert.match(REGRESSION_TEST_RULE, /^- When you fix a bug in a project that has its own tests/);
+	assert.match(REGRESSION_TEST_RULE, /fails without the fix, unless the task forbids changing other files\.$/);
+});
+
+test("harness.headless.regressionTest adds the rule after the safety lines; off by default", () => {
+	const input = () => raw(context(CONTRACT, REPO));
+	const withRule = entry("Nycode", `\n${[...SAFETY, REGRESSION_TEST_RULE].join("\n")}`);
+	assert.ok(!joined(hook({ ...NO_FLOOR_TRIM }, { hasUI: false }, input())).includes(REGRESSION_TEST_RULE));
+	const on = joined(hook({ ...NO_FLOOR_TRIM, NYCODE_HEADLESS_REGRESSION_TEST: "1" }, { hasUI: false }, input()));
+	assert.ok(on.includes(withRule), on);
+	const byFile = { harness: { headless: { regressionTest: true } } };
+	assert.ok(joined(hook({ ...NO_FLOOR_TRIM }, { hasUI: false }, input(), byFile)).includes(withRule));
+	const envOff = hook({ ...NO_FLOOR_TRIM, NYCODE_HEADLESS_REGRESSION_TEST: "0" }, { hasUI: false }, input(), byFile);
+	assert.ok(!joined(envOff).includes(REGRESSION_TEST_RULE));
+});
+
+test("with parity off, the floor contract ends with the regression-test rule when it is on", () => {
+	const input = raw(context(entry("Nycode", "\n- one\n- two"), REPO));
+	const out = joined(
+		hook({ ...OFF, NYCODE_HEADLESS_TRIM: "0", NYCODE_HEADLESS_REGRESSION_TEST: "1" }, { hasUI: false }, input),
+	);
+	assert.ok(out.includes(`${REGRESSION_TEST_RULE}\n</project_instructions>`), out);
+	assert.ok(out.includes("# Working contract (Nycode, headless)"));
+});
+
+test("the regression-test rule stays out of UI sessions and subagents", () => {
+	const on = { ...NO_FLOOR_TRIM, NYCODE_HEADLESS_REGRESSION_TEST: "1" };
+	assert.ok(!joined(hook(on, { hasUI: true }, raw(context(CONTRACT, REPO)))).includes(REGRESSION_TEST_RULE));
+	const sub = hook({ ...on, NYCODE_SUBAGENT_DEPTH: "1" }, { hasUI: false }, raw(context(CONTRACT, REPO)));
+	assert.ok(!joined(sub).includes(REGRESSION_TEST_RULE));
+});
+
+test("floor and parity on (the default) with the rule: the contract is its title, the safety lines and the rule, once", () => {
+	const input = raw(context(entry("Nycode", "\n- one\n- two"), REPO));
+	const out = joined(
+		hook({ NYCODE_HEADLESS_TRIM: "0", NYCODE_HEADLESS_REGRESSION_TEST: "1" }, { hasUI: false }, input),
+	);
+	assert.ok(out.includes(entry("Nycode, headless", `\n${[...SAFETY, REGRESSION_TEST_RULE].join("\n")}`)), out);
+	assert.equal(out.split(REGRESSION_TEST_RULE).length - 1, 1);
+});
+
+test("floor off with parity on: the rule follows the safety lines once; floor and parity off: no rule", () => {
+	const input = () => raw(context(CONTRACT, REPO));
+	const on = { NYCODE_HEADLESS_TRIM: "0", NYCODE_HEADLESS_FLOOR: "0", NYCODE_HEADLESS_REGRESSION_TEST: "1" };
+	const parityOnly = joined(hook(on, { hasUI: false }, input()));
+	assert.ok(parityOnly.includes(entry("Nycode", `\n${[...SAFETY, REGRESSION_TEST_RULE].join("\n")}`)), parityOnly);
+	assert.equal(parityOnly.split(REGRESSION_TEST_RULE).length - 1, 1);
+	const neither = joined(hook({ ...on, ...OFF }, { hasUI: false }, input()));
+	assert.ok(!neither.includes(REGRESSION_TEST_RULE));
+	assert.ok(neither.includes("Act by default"));
 });
