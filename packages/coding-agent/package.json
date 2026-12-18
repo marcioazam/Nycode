@@ -42,7 +42,7 @@
 		"prepublishOnly": "npm run clean && npm run build"
 	},
 	"dependencies": {
-		"@agentclientprotocol/sdk": "2.12.1",
+		"@agentclientprotocol/sdk": "2.14.0",
 		"@modelcontextprotocol/sdk": "1.32.2",
 		"@nycode/agent-core": "2.1.0",
 		"@nycode/ai": "2.1.0",
@@ -61,11 +61,11 @@
 		"ignore": "7.0.17",
 		"jiti": "2.7.0",
 		"lovely-mermaid": "0.3.3",
-		"minimatch": "11.0.11",
+		"minimatch": "11.0.12",
 		"proper-lockfile": "4.1.2",
 		"quickjs-wasi": "3.7.1",
 		"semver": "7.8.6",
-		"typebox": "1.4.7",
+		"typebox": "1.4.9",
 		"undici": "8.14.1",
 		"unzipper": "0.12.5",
 		"vscode-jsonrpc": "10.0.2",
@@ -80,12 +80,12 @@
 		"@earendil-works/gondolin": "0.14.0",
 		"@types/cross-spawn": "6.0.6",
 		"@types/hosted-git-info": "3.0.5",
-		"@types/node": "22.20.7",
+		"@types/node": "22.20.8",
 		"@types/proper-lockfile": "4.1.4",
 		"@types/semver": "7.8.0",
 		"@types/unzipper": "0.10.11",
 		"fast-check": "4.11.0",
-		"marked": "18.4.0",
+		"marked": "18.4.1",
 		"vitest": "4.1.12"
 	},
 	"keywords": [
