@@ -57,6 +57,7 @@
 
 ### Fixed
 
+- `npm run build:binary` builds `@nycode/schema`, `@nycode/codemode` and `@nycode/mcp` before `@nycode/ai`, in the order of the root build, so it works in a fresh checkout; before, `@nycode/ai` failed with "Cannot find module '@nycode/schema'"
 - `nycode-session start` returns the Nycode exit code when the process exits between the running check and the attach; before, the attach pre-check failed to list the clients of the vanished tmux server and the command exited 1 with "attach recusado" and a wrong "sessão segue viva".
 - `nycode -p "/goal ..." --output-format json` now writes the result with `"is_error": true` and `"subtype": "error"` when the goal ends with exit code 3 (impossible) or 6 (budget); before it wrote `false` and `"success"` and then exited non-zero. `docs/cli.md` says so.
 - The settings schema no longer accepts `extensionsIsolation: "auto"`; the reader never honoured it and used `"worker"`. Only `"worker"` and `"in-process"` validate.
