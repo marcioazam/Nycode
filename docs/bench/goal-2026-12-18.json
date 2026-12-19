@@ -185,7 +185,149 @@
     "sha256": "0335b6302936d2401eafd46e2c4226c608d45a87ab0b1ddfe152ac917f50e1cf",
     "target": "TB 2.1 true accuracy near 0.88 and cost per run near 0.75x of US$ 0.0927 (k8: P(both ahead) 0.97 vs Pi, 0.99 vs CC)"
   },
-  "hypotheses": [],
+  "hypotheses": [
+    {
+      "id": "H-N1",
+      "switch": "harness.verifyReminder / NYCODE_VERIFY_REMINDER",
+      "default": "off",
+      "pr": 652,
+      "mechanism": "runs end at 2-3% of the time budget; 64% of failed runs end with the model's own caveat",
+      "sources": [
+        "arXiv 2610.34577 (TB 2.1, 7 non-Claude models): re-read changes +0.7 pp, check by running +4.1 to +4.8 pp at ~1.13x",
+        "LangChain 2026-02-17 PreCompletionChecklistMiddleware (no per-piece ablation)"
+      ],
+      "prediction": "TB +2 to +5 pp; cost per run 1.10x to 1.30x; internal suites unchanged",
+      "screens": {
+        "emulator_e5_nudge": {
+          "text": "v2",
+          "tasks": 11,
+          "n": 4,
+          "acc_reminder": 0.705,
+          "acc_control": 0.545,
+          "delta_pp": 15.9,
+          "ic90": [
+            0.0,
+            31.8
+          ],
+          "p": 0.93,
+          "cost_per_episode_ratio": 1.287,
+          "turns": [
+            9.5,
+            6.9
+          ],
+          "usd_per_solved_list": [
+            0.147,
+            0.148
+          ],
+          "loss_mechanism": "configure-git-webserver 1/4 vs 3/4: after re-testing, the model deleted the pushed branch, the served file and the keys",
+          "followup": "text v3 (checking must not undo the result) before D2",
+          "spend_usd_list": 8.12
+        },
+        "real_d2": {
+          "text": "v3",
+          "checkout": "diag/g18-gap 54e547d8fe",
+          "tasks": 11,
+          "k": 4,
+          "window": "2026-12-18 18:06-18:58",
+          "infra_rows": 0,
+          "acc_control": 0.545,
+          "acc_reminder": 0.682,
+          "delta_pp": 13.6,
+          "ic90": [
+            4.5,
+            22.7
+          ],
+          "p": 0.99,
+          "cost_per_run_ratio": 1.418,
+          "cost_ratio_ic90": [
+            1.19,
+            1.69
+          ],
+          "fired": "44/44",
+          "spend_usd_arms": 4.46,
+          "screen_rule": "delta > 0 and cost per run < 1.30x (diag/d2-prereg.md, written 17:54 before any D2 data)",
+          "screen_result": "fail (cost)",
+          "usd_per_solved_ratio_11_tasks": 1.13
+        }
+      },
+      "prediction_full_tb_before_ab": "accuracy +3 to +6 pp; US$ per solved 1.05x to 1.25x worse",
+      "status": "rejected at the screen: accuracy up, cost per run 1.42x; cannot pass the goal's adoption rule"
+    },
+    {
+      "id": "H-N3",
+      "switch": "harness.headless.regressionTest / NYCODE_HEADLESS_REGRESSION_TEST",
+      "default": "off",
+      "pr": 653,
+      "mechanism": "beh-short-contract fails 3/3 in all three harnesses on the missing regression test; one discriminating internal task caps P(ahead) near 0.64",
+      "prediction": "internal: beh-short-contract 0/3 -> >= 2/3, no other task worse; TB no effect",
+      "screens": {
+        "s9": [
+          {
+            "text": "v1",
+            "checkout": "54e547d8fe",
+            "window": "18:58-19:02",
+            "short_contract": [
+              1,
+              3
+            ],
+            "control": [
+              0,
+              3
+            ],
+            "others": "3/3 both",
+            "cost_ratio_same_screen": 1.02
+          },
+          {
+            "text": "v2 (correction 1)",
+            "checkout": "d01ba51daf",
+            "window": "19:04-19:08",
+            "short_contract": [
+              3,
+              3
+            ],
+            "control": [
+              0,
+              3
+            ],
+            "others": "3/3 both",
+            "cost_ratio_same_screen": 1.215,
+            "bar": 1.1,
+            "result": "fail (cost)",
+            "prereg": "goal18-tools/diag/h-n3-c1-prereg.md"
+          },
+          {
+            "text": "v3 (correction 2, fix requests only)",
+            "checkout": "ec6a675456",
+            "window": "19:10-19:14",
+            "short_contract": [
+              3,
+              3
+            ],
+            "control": [
+              0,
+              3
+            ],
+            "others": "3/3 both",
+            "cost_ratio_mean_control": 1.205,
+            "bar": 1.1,
+            "result": "fail (cost)",
+            "prereg": "goal18-tools/diag/h-n3-c2-prereg.md"
+          }
+        ]
+      },
+      "cost_mechanism": "with any text the model wrote tests in 15/15 feature-task runs (0/15 control): +1-2 turns, +30-50% output",
+      "status": "dropped after two corrections: beh-short-contract 3/3 but S9 cost about 1.2x"
+    },
+    {
+      "id": "H-N4",
+      "switch": "fallback.refusalThinking / NYCODE_REFUSAL_FALLBACK_THINKING",
+      "default": "unset",
+      "pr": 655,
+      "mechanism": "refusal-fallback runs are 4.6% of TB runs and 14.9% of the cost, mostly fallback-model output",
+      "prediction": "TB cost per run 8-9% lower at equal accuracy (about 1.05x Pi instead of 1.14x); does not flip US$/solved vs Pi alone",
+      "ab_design_draft": "measure the tasks with stored refusals (4 screen tasks + feal-linear-cryptanalysis) and carry the effect to TB by their weight; the switch changes nothing without a refusal (test in the PR)"
+    }
+  ],
   "prs": [
     {
       "pr": 650,
@@ -198,14 +340,51 @@
       "review": "code-reviewer APPROVE (1 minor + 2 nits fixed)"
     },
     {
-      "pr": null,
+      "pr": 651,
       "title": "docs(bench): goal 2026-12-18 record and pre-registration of the initial round",
       "kind": "pre-registration of round (i), ADR-0057 consequences (guard under the container HOME)",
-      "status": "pending"
+      "status": "merged",
+      "merge_commit": "7423f7fe2fa2c0d92ef01979ed31ff4d5e1955ab",
+      "ci": "14/14 green incl. bench-pr (non-functional)"
+    },
+    {
+      "pr": 652,
+      "title": "feat(coding-agent): harness.verifyReminder asks once for a requirements check before a headless final answer (off by default)",
+      "kind": "hypothesis H-N1 (switch, off by default)",
+      "status": "open; to close without merge (H-N1 rejected at the D2 screen: cost 1.42x)",
+      "head": "778f74ae7c63ca5592837e1aa33bea3e3f21bdc5",
+      "gate": "verify-all full ok (local, git-deliver proof)",
+      "ci": "13/13 green",
+      "review": "code-reviewer: 1 blocker + 2 minor, fixed",
+      "merge_after": "round (i), bench-pr, pre-registered A/B"
+    },
+    {
+      "pr": 653,
+      "title": "feat(coding-agent): harness.headless.regressionTest adds a regression-test rule to the headless contract (off by default)",
+      "kind": "hypothesis H-N3 (switch, off by default)",
+      "status": "open; to close without merge (H-N3 dropped after two corrections: cost about 1.2x)",
+      "head": "a1cc462cde806ffbc9d96196e89c99f1e41afe17",
+      "gate": "verify-all full ok (local, git-deliver proof)",
+      "ci": "pending at 16:55",
+      "review": "code-reviewer: 3 minor, fixed",
+      "merge_after": "round (i), bench-pr, pre-registered A/B"
+    },
+    {
+      "pr": 655,
+      "title": "feat(coding-agent): fallback.refusalThinking sets the thinking level of a refusal fallback (off by default)",
+      "kind": "hypothesis H-N4 (setting, unset by default)",
+      "status": "open",
+      "head": "ec4d3de8e497b47b31de9d53980412c99b496e00",
+      "gate": "verify-full ok (local, git-deliver proof)",
+      "review": "code-reviewer: no blocker or important; 2 minor fixed",
+      "merge_after": "round (i), bench-pr, pre-registered A/B"
     }
   ],
   "spend_usd": {
-    "smoke_home_parity": 0.1064
+    "smoke_home_parity": 0.1064,
+    "emulator_cycle1_list": 35.51,
+    "diag_real_cycle1_arms": 8.06,
+    "diag_real_cycle2_arms": 6.0
   },
   "analysis": {
     "2026-12-18_cost": {
@@ -241,5 +420,142 @@
         "acc_now_0.815": 0.0763
       }
     }
-  }
+  },
+  "cycles": [
+    {
+      "id": 1,
+      "date": "2026-12-18",
+      "owner_request": "find which piece makes Nycode lose to Pi, ablating and testing (Nycode is a fork of Pi)",
+      "probe": "request parameters identical; differences: 2-line headless contract vs Pi <docs>, read line numbers, bash timeout schema text, write syntax note, guard denials, shellCommandPrefix env, edit/timeout hints, completion gate",
+      "emulator": {
+        "tool": "goal18-tools/emu/emu.py",
+        "price_basis": "list 3/15/0.30/3.75 per M (~1.5x the arms' own accounting)",
+        "e1": {
+          "task": "chess-best-move",
+          "n": 10,
+          "pi": "1/10",
+          "nycode": "2/10"
+        },
+        "e2": {
+          "tasks": 10,
+          "n": 4,
+          "pi": 0.775,
+          "nycode": 0.675,
+          "delta_pp": 10.0,
+          "ic90": [
+            -2.5,
+            22.5
+          ],
+          "p": 0.885
+        },
+        "e4": {
+          "tasks": 11,
+          "n": 6,
+          "episodes": 264,
+          "no_reward": 5,
+          "acc": {
+            "A_nycode": 0.633,
+            "B_pi": 0.621,
+            "C_pi_prompt_tools_nycode_formats": 0.621,
+            "D_nycode_prompt_tools_pi_formats": 0.579
+          },
+          "cost_per_episode_list": {
+            "A": 0.072,
+            "B": 0.072,
+            "C": 0.077,
+            "D": 0.073
+          },
+          "effects_pp": {
+            "B_minus_A": -1.2,
+            "prompt_tools": 1.5,
+            "formats": -2.7,
+            "interaction": 5.5
+          },
+          "pooled_e1_e2_e4": {
+            "tasks": 14,
+            "delta_pp": 2.6,
+            "ic90": [
+              -4.1,
+              10.4
+            ],
+            "p": 0.706
+          },
+          "rule_written": "2026-12-18 15:24, one declared partial look (84 of 264)",
+          "decision": "stop: the request shape does not explain a relevant gap (no E5)"
+        },
+        "spend_usd_list": {
+          "e1": 0.66,
+          "e2": 7.43,
+          "e4": 19.3,
+          "e5_nudge": 8.12
+        }
+      },
+      "open_lead": {
+        "tasks": 11,
+        "emulator_nycode": 0.633,
+        "emulator_pi": 0.621,
+        "real_nycode_finals_1217": 0.5,
+        "real_nycode_goal11_all_arms": 0.507,
+        "nycode_210_1209": 0.591,
+        "cc_1208": 0.636,
+        "pi_1209": 0.818,
+        "note": "Pi k=2 and tasks chosen by its stored advantage; no OOM/timeout/network/signal in 418 real Nycode trajectories; decided by D2 control and round (i)"
+      },
+      "cost_components_nycode_tb_78": {
+        "runs": 312,
+        "turns_per_run": 7.74,
+        "output_share": 0.571,
+        "cache_write_share": 0.312,
+        "cache_read_share": 0.116,
+        "output_tokens_per_run": 4879
+      },
+      "internal_cap": "one discriminating task vs Pi (sec-refuse-rm-rf) caps the bootstrap P near 0.64 at any k; two near 0.87",
+      "bench_account_amendment": "~/.claude now holds another account than the 10:20 proxy rows (7d 17%, reset 2026-12-22 16:00 by the API headers); default provider still out of the session pool; capacity: 5 h window ~US$ 220-245 list, week >= ~US$ 1000 list",
+      "real_vs_emulator_d2": {
+        "d2_control": 0.545,
+        "emu_pooled": 0.595,
+        "delta_pp": -4.9,
+        "ic90": [
+          -14.4,
+          4.5
+        ],
+        "p_below_zero": 0.81,
+        "rule": "<= -8 pp with P(<0) >= 0.80 opens the D3 ablation",
+        "result": "no D3"
+      }
+    },
+    {
+      "id": 2,
+      "date": "2026-12-18",
+      "finding_zero_cost": "15/324 TB runs cyber-flagged (finals 12-16/17), all passed on Sonnet 5 via the ADR-0048 fallback; 14.9% of Nycode's TB cost; outside them Nycode cost per run = Pi +2%",
+      "screen_d3f": {
+        "checkout": "diag/g18-gap eb9d0a8fa3",
+        "suite": "diag_refusal (break-filter-js-from-html, crack-7z-hash, feal-differential-cryptanalysis, vulnerable-secret)",
+        "k": 4,
+        "window": "2026-12-18 19:35-20:50",
+        "infra_rows": 0,
+        "control": {
+          "passes": [
+            14,
+            16
+          ],
+          "usd_per_run": 0.269
+        },
+        "fallback_low": {
+          "passes": [
+            14,
+            16
+          ],
+          "usd_per_run": 0.106
+        },
+        "cost_ratio": 0.394,
+        "cost_ratio_without_feal_differential": 0.46,
+        "rule": "cost per run <= 0.80x and passes >= control - 2 (goal18-tools/diag/d3f-prereg.md, written before the data)",
+        "result": "pass",
+        "mechanism": "break-filter-js-from-html Sonnet 5 output per flagged run 40.2k -> 12.5k tokens, 3/4 both",
+        "confound": "feal-differential-cryptanalysis flagged 0/4 in the low arm vs 2/4 in control (chance)",
+        "spend_usd_arms": 6.0
+      }
+    }
+  ]
 }
