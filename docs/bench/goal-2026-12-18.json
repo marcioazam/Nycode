@@ -317,6 +317,15 @@
       },
       "cost_mechanism": "with any text the model wrote tests in 15/15 feature-task runs (0/15 control): +1-2 turns, +30-50% output",
       "status": "dropped after two corrections: beh-short-contract 3/3 but S9 cost about 1.2x"
+    },
+    {
+      "id": "H-N4",
+      "switch": "fallback.refusalThinking / NYCODE_REFUSAL_FALLBACK_THINKING",
+      "default": "unset",
+      "pr": 655,
+      "mechanism": "refusal-fallback runs are 4.6% of TB runs and 14.9% of the cost, mostly fallback-model output",
+      "prediction": "TB cost per run 8-9% lower at equal accuracy (about 1.05x Pi instead of 1.14x); does not flip US$/solved vs Pi alone",
+      "ab_design_draft": "measure the tasks with stored refusals (4 screen tasks + feal-linear-cryptanalysis) and carry the effect to TB by their weight; the switch changes nothing without a refusal (test in the PR)"
     }
   ],
   "prs": [
@@ -359,12 +368,23 @@
       "ci": "pending at 16:55",
       "review": "code-reviewer: 3 minor, fixed",
       "merge_after": "round (i), bench-pr, pre-registered A/B"
+    },
+    {
+      "pr": 655,
+      "title": "feat(coding-agent): fallback.refusalThinking sets the thinking level of a refusal fallback (off by default)",
+      "kind": "hypothesis H-N4 (setting, unset by default)",
+      "status": "open",
+      "head": "ec4d3de8e497b47b31de9d53980412c99b496e00",
+      "gate": "verify-full ok (local, git-deliver proof)",
+      "review": "code-reviewer: no blocker or important; 2 minor fixed",
+      "merge_after": "round (i), bench-pr, pre-registered A/B"
     }
   ],
   "spend_usd": {
     "smoke_home_parity": 0.1064,
     "emulator_cycle1_list": 35.51,
-    "diag_real_cycle1_arms": 8.06
+    "diag_real_cycle1_arms": 8.06,
+    "diag_real_cycle2_arms": 6.0
   },
   "analysis": {
     "2026-12-18_cost": {
@@ -502,6 +522,39 @@
         "p_below_zero": 0.81,
         "rule": "<= -8 pp with P(<0) >= 0.80 opens the D3 ablation",
         "result": "no D3"
+      }
+    },
+    {
+      "id": 2,
+      "date": "2026-12-18",
+      "finding_zero_cost": "15/324 TB runs cyber-flagged (finals 12-16/17), all passed on Sonnet 5 via the ADR-0048 fallback; 14.9% of Nycode's TB cost; outside them Nycode cost per run = Pi +2%",
+      "screen_d3f": {
+        "checkout": "diag/g18-gap eb9d0a8fa3",
+        "suite": "diag_refusal (break-filter-js-from-html, crack-7z-hash, feal-differential-cryptanalysis, vulnerable-secret)",
+        "k": 4,
+        "window": "2026-12-18 19:35-20:50",
+        "infra_rows": 0,
+        "control": {
+          "passes": [
+            14,
+            16
+          ],
+          "usd_per_run": 0.269
+        },
+        "fallback_low": {
+          "passes": [
+            14,
+            16
+          ],
+          "usd_per_run": 0.106
+        },
+        "cost_ratio": 0.394,
+        "cost_ratio_without_feal_differential": 0.46,
+        "rule": "cost per run <= 0.80x and passes >= control - 2 (goal18-tools/diag/d3f-prereg.md, written before the data)",
+        "result": "pass",
+        "mechanism": "break-filter-js-from-html Sonnet 5 output per flagged run 40.2k -> 12.5k tokens, 3/4 both",
+        "confound": "feal-differential-cryptanalysis flagged 0/4 in the low arm vs 2/4 in control (chance)",
+        "spend_usd_arms": 6.0
       }
     }
   ]
