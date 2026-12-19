@@ -170,3 +170,14 @@ effort = "settings.json"
 profile = "arm nycode with PONYTAIL_HEADLESS_MODE=off (no ponytail section in headless runs; control: nycode)"
 stage_prefix = "bench-nycode"
 env = { PONYTAIL_HEADLESS_MODE = "off" }
+
+# Hypothesis H-N4 (docs/bench/goal-2026-12-18.md): the model a provider refusal falls back to runs at thinking `low`.
+# A/B against `nycode` (same stage and build, only this env differs).
+[nycode-fallback-low]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with NYCODE_REFUSAL_FALLBACK_THINKING=low (fallback.refusalThinking: refusal fallbacks run at thinking low)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_REFUSAL_FALLBACK_THINKING = "low" }

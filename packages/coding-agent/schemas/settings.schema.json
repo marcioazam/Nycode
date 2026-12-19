@@ -2217,6 +2217,39 @@
         "refusalTarget": {
           "type": "string",
           "description": "Optional model pattern to use specifically for refusal fallbacks instead of the default fallback model."
+        },
+        "refusalThinking": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "off"
+            },
+            {
+              "type": "string",
+              "const": "minimal"
+            },
+            {
+              "type": "string",
+              "const": "low"
+            },
+            {
+              "type": "string",
+              "const": "medium"
+            },
+            {
+              "type": "string",
+              "const": "high"
+            },
+            {
+              "type": "string",
+              "const": "xhigh"
+            },
+            {
+              "type": "string",
+              "const": "max"
+            }
+          ],
+          "description": "Thinking level of the model a provider refusal falls back to. Unset: the session's level. NYCODE_REFUSAL_FALLBACK_THINKING takes precedence."
         }
       }
     },
