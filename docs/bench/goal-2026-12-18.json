@@ -408,7 +408,8 @@
           }
         },
         "timeouts": "goal18-tools/timeout-choices-v2.py (2a2b7e002e93c2f2): nycode 10/324 all on an open bash call, cc 5, pi 13; the verifier passed 1, 1 and 4 of them (passed:true in round-i/tb21/arms/*/runs.jsonl), counted as failures by the pre-registered rule; raw-passed pass@1 0.864, 0.858, 0.806",
-        "real_vs_emu": "no-runtime-lead: real Pi 20.5 pp below real Nycode on the 11 E4 tasks"
+        "real_vs_emu": "no-runtime-lead: real Pi 20.5 pp below real Nycode on the 11 E4 tasks",
+        "pi_drop": "descriptive, cause not isolated (owner question 2026-12-20): Pi TB 2.1 pass@1 0.846 (stored 2026-12-08, k2, arm alone) -> 0.793 (round i, k4, interleaved), same symmetric reading; paired by task -5.2 pp, IC90 [-9.6; -0.9] (bootstrap over 81 tasks, seed 20261220); not from the 3 TB refusal tasks (0% in both); 19 tasks down (-8.6 pp), 6 up (+3.4 pp), 56 unchanged; agent timeouts 4/162 -> 13/324 (excess at most ~1.5 pp); CC 2.1.336 0.840 -> 0.855 over the same change; k2 noise explains which tasks swing, not the mean; goal18-tools/research/pi-drop.py (f1d88ab56e608b37), pi-drop2.py (c38740bf16e54091), outputs in goal-2026-12-18/analise/pesquisa/pi-drop.out.txt and pi-drop2.out.txt"
       },
       "deviations": {
         "suspension": {
@@ -871,7 +872,7 @@
       "title": "docs(bench): goal 2026-12-18 record: cycles 1 to 3, round (i) result and data, README",
       "kind": "goal record (this file and the .md), byte-exact copies of round (i), screens and analysis, README How it compares, lint and leak allowlists",
       "status": "open (this record's own PR)",
-      "review": "2026-12-20, goal18-tools/lanes/review-654-{A..H}.md: bench-reviewer lanes A, B, D, F, G and H, code-reviewer lane C, claim-verifier lane E; findings fixed except G5 (.leak-allow home paths in byte-exact copies, left for the owner); lane H (the A/B record, the final snapshot and a last pass; its re-run of the A/B analysis is byte-identical) found 2 minor and 1 nit, all fixed; a resumed H pass found the fixes clean (lanes/review-654-H-verify.md)",
+      "review": "2026-12-20, goal18-tools/lanes/review-654-{A..I}.md: bench-reviewer lanes A, B, D, F, G and H, code-reviewer lane C, claim-verifier lane E; findings fixed except G5 (.leak-allow home paths in byte-exact copies, left for the owner); lane H (the A/B record, the final snapshot and a last pass; its re-run of the A/B analysis is byte-identical) found 2 minor and 1 nit, all fixed; a resumed H pass found the fixes clean (lanes/review-654-H-verify.md); claim-verifier lane I (the Pi-drop reading) found 3 minor and 1 nit, all fixed",
       "merge_after": "reviews with no open finding, CI green on the final head and the non-functional bench-pr status; before any round (ii) CODE_SHA is fixed (decisions.merge_order_2026_12_20)"
     },
     {

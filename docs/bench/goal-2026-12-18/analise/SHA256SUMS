@@ -15,6 +15,8 @@
 92e94e61383d2aac8303da0aaaf039d573edb4f2a2e8aed980e7b9f500764f36  ./pesquisa/after-deny-runs.txt
 4a0fcc8478fe9f295ffa1fd9622729d34980b94fa04c8e66f96b0165f416d5ff  ./pesquisa/finais-contra-pi-78.txt
 aa62ea0c3e0b7d37023732e4570d17fa54e16d70179ff03ceec6e48df2ae7261  ./pesquisa/hn4-oc.out.txt
+3ccfba7f11d8c6aa37a8ae14880f0cbc80db447d327fba28092dd77c1cca5f25  ./pesquisa/pi-drop2.out.txt
+94fa6520270554939c2256bfb7eeffc924de46456ac1ac737629f6ec115be725  ./pesquisa/pi-drop.out.txt
 377b243a40c510d630431322d5fdb1ef1f3dcf1f3699a0c3d9802fd3ae6bb9e0  ./pesquisa/power-scenarios.out.txt
 8d82a27c20c849827ad6ab18232fc1dc6169b21c7fd423031618d03a9e60f9fc  ./pesquisa/round-i-suspension-b.out.txt
 aea164c42579ceaf4f91bbcb5bae64c9199a256e5422d94b1c9f150d0575c19c  ./pesquisa/round-i-suspension.out.txt
