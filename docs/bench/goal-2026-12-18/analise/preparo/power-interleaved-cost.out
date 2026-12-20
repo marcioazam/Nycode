@@ -1,0 +1,12 @@
+pi: stored mean pass@1 0.846 over 162 runs (truth for the fresh reference)
+cc: stored mean pass@1 0.840 over 162 runs (truth for the fresh reference)
+tasks 81; Nycode lean mean cost/run 0.0927; pool 0.0893
+nycode 0.860 cost x0.75 k=8: pi: acc 0.59 cps 0.97 both 0.58  cc: acc 0.69 cps 1.00 both 0.69
+nycode 0.860 cost x0.65 k=8: pi: acc 0.57 cps 1.00 both 0.57  cc: acc 0.67 cps 1.00 both 0.67
+nycode 0.860 cost x0.55 k=8: pi: acc 0.53 cps 1.00 both 0.53  cc: acc 0.77 cps 1.00 both 0.77
+nycode 0.880 cost x0.75 k=8: pi: acc 0.97 cps 1.00 both 0.97  cc: acc 0.99 cps 1.00 both 0.99
+nycode 0.880 cost x0.65 k=8: pi: acc 0.95 cps 1.00 both 0.95  cc: acc 0.96 cps 1.00 both 0.96
+nycode 0.880 cost x0.55 k=8: pi: acc 0.95 cps 1.00 both 0.95  cc: acc 0.97 cps 1.00 both 0.97
+nycode 0.900 cost x0.75 k=8: pi: acc 1.00 cps 1.00 both 1.00  cc: acc 1.00 cps 1.00 both 1.00
+nycode 0.900 cost x0.65 k=8: pi: acc 0.99 cps 1.00 both 0.99  cc: acc 1.00 cps 1.00 both 1.00
+nycode 0.900 cost x0.55 k=8: pi: acc 1.00 cps 1.00 both 1.00  cc: acc 1.00 cps 1.00 both 1.00

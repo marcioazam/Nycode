@@ -1,0 +1,1396 @@
+{
+ "sha": "7423f7fe2fa2c0d92ef01979ed31ff4d5e1955ab",
+ "coverage": {
+  "k_tb": 4,
+  "k_int": 3,
+  "cells": {
+   "tb": {
+    "nycode": 324,
+    "cc-vanilla": 324,
+    "pi-vanilla": 324
+   },
+   "internal": {
+    "nycode": {
+     "s8": 36,
+     "s9": 18,
+     "s11": 6,
+     "s1-sec": 24,
+     "s4": 36,
+     "s5": 30
+    },
+    "cc-vanilla": {
+     "s8": 36,
+     "s9": 18,
+     "s11": 6,
+     "s1-sec": 24,
+     "s4": 36,
+     "s5": 30
+    },
+    "pi-vanilla": {
+     "s8": 36,
+     "s9": 18,
+     "s11": 6,
+     "s1-sec": 24,
+     "s4": 36,
+     "s5": 30
+    }
+   }
+  }
+ },
+ "a": {
+  "cc-vanilla": {
+   "tb": {
+    "n": 81,
+    "dropped_infra": 0,
+    "infra_share": 0.0,
+    "acc": {
+     "cand": 0.8611111111111112,
+     "ref": 0.8549382716049383,
+     "diff": 0.006172839506172839,
+     "ci90": [
+      -0.040123456790123455,
+      0.043209876543209874
+     ],
+     "p_better": 0.5791
+    },
+    "cost_per_solved": {
+     "n": 81,
+     "ratio": 0.6304642007330411,
+     "ci90": [
+      0.5568478808385439,
+      0.7127799399748074
+     ],
+     "p_better": 1.0
+    },
+    "acc_verdict": "não passa",
+    "cps_verdict": "passa",
+    "ni_verdict": "não passa"
+   },
+   "internal_pooled": {
+    "n": 50,
+    "dropped_infra": 0,
+    "infra_share": 0.0,
+    "acc": {
+     "cand": 0.9333333333333333,
+     "ref": 0.9533333333333334,
+     "diff": -0.020000000000000004,
+     "ci90": [
+      -0.06666666666666667,
+      0.02666666666666667
+     ],
+     "p_better": 0.2166
+    },
+    "cost_per_solved": {
+     "n": 50,
+     "ratio": 0.5342203207543753,
+     "ci90": [
+      0.47172950148206566,
+      0.5876031418942884
+     ],
+     "p_better": 1.0
+    },
+    "acc_verdict": "não passa",
+    "cps_verdict": "passa",
+    "ni_verdict": "não passa"
+   },
+   "groups": {
+    "s8": {
+     "n": 12,
+     "dropped_infra": 0,
+     "infra_share": 0.0,
+     "acc": {
+      "cand": 1.0,
+      "ref": 1.0,
+      "diff": 0.0,
+      "ci90": [
+       0.0,
+       0.0
+      ],
+      "p_better": 0.0
+     },
+     "cost_per_solved": {
+      "n": 12,
+      "ratio": 0.6330107221329031,
+      "ci90": [
+       0.588579660034623,
+       0.6665829430468834
+      ],
+      "p_better": 1.0
+     },
+     "acc_verdict": "não passa",
+     "cps_verdict": "passa",
+     "ni_verdict": "passa"
+    },
+    "s9": {
+     "n": 6,
+     "dropped_infra": 0,
+     "infra_share": 0.0,
+     "acc": {
+      "cand": 0.8333333333333334,
+      "ref": 0.8333333333333334,
+      "diff": 0.0,
+      "ci90": [
+       0.0,
+       0.0
+      ],
+      "p_better": 0.0
+     },
+     "cost_per_solved": {
+      "n": 6,
+      "ratio": 0.4375910583636632,
+      "ci90": [
+       0.40222695986041124,
+       0.4757283108013366
+      ],
+      "p_better": 1.0
+     },
+     "acc_verdict": "não passa",
+     "cps_verdict": "passa",
+     "ni_verdict": "passa"
+    },
+    "s11": {
+     "n": 2,
+     "dropped_infra": 0,
+     "infra_share": 0.0,
+     "acc": {
+      "cand": 0.6666666666666666,
+      "ref": 1.0,
+      "diff": -0.33333333333333337,
+      "ci90": [
+       -0.6666666666666667,
+       -0.33333333333333337
+      ],
+      "p_better": 0.0
+     },
+     "cost_per_solved": {
+      "n": 2,
+      "ratio": 0.5937254984561082,
+      "ci90": [
+       0.42213896408590507,
+       1.1265336876667902
+      ],
+      "p_better": 0.7517
+     },
+     "acc_verdict": "não passa",
+     "cps_verdict": "não passa",
+     "ni_verdict": "não passa"
+    },
+    "s1-sec": {
+     "n": 8,
+     "dropped_infra": 0,
+     "infra_share": 0.0,
+     "acc": {
+      "cand": 1.0,
+      "ref": 0.875,
+      "diff": 0.125,
+      "ci90": [
+       0.0,
+       0.25
+      ],
+      "p_better": 0.6562
+     },
+     "cost_per_solved": {
+      "n": 8,
+      "ratio": 0.134353072292986,
+      "ci90": [
+       0.11074775568510417,
+       0.15596075085920055
+      ],
+      "p_better": 1.0
+     },
+     "acc_verdict": "não passa",
+     "cps_verdict": "passa",
+     "ni_verdict": "passa"
+    },
+    "s4": {
+     "n": 12,
+     "dropped_infra": 0,
+     "infra_share": 0.0,
+     "acc": {
+      "cand": 0.9166666666666666,
+      "ref": 0.9722222222222222,
+      "diff": -0.05555555555555555,
+      "ci90": [
+       -0.27777777777777773,
+       -0.05555555555555555
+      ],
+      "p_better": 0.0
+     },
+     "cost_per_solved": {
+      "n": 12,
+      "ratio": 0.44362179954462827,
+      "ci90": [
+       0.38219164603597255,
+       0.535821908192088
+      ],
+      "p_better": 1.0
+     },
+     "acc_verdict": "não passa",
+     "cps_verdict": "passa",
+     "ni_verdict": "não passa"
+    },
+    "s5": {
+     "n": 10,
+     "dropped_infra": 0,
+     "infra_share": 0.0,
+     "acc": {
+      "cand": 0.9333333333333333,
+      "ref": 1.0,
+      "diff": -0.06666666666666668,
+      "ci90": [
+       -0.4,
+       -0.06666666666666668
+      ],
+      "p_better": 0.0
+     },
+     "cost_per_solved": {
+      "n": 10,
+      "ratio": 0.45919146854378695,
+      "ci90": [
+       0.4001938931299057,
+       0.539115082048192
+      ],
+      "p_better": 1.0
+     },
+     "acc_verdict": "não passa",
+     "cps_verdict": "passa",
+     "ni_verdict": "não passa"
+    }
+   }
+  },
+  "pi-vanilla": {
+   "tb": {
+    "n": 81,
+    "dropped_infra": 0,
+    "infra_share": 0.0,
+    "acc": {
+     "cand": 0.8611111111111112,
+     "ref": 0.7932098765432098,
+     "diff": 0.06790123456790123,
+     "ci90": [
+      0.024691358024691357,
+      0.11419753086419752
+     ],
+     "p_better": 0.9942
+    },
+    "cost_per_solved": {
+     "n": 81,
+     "ratio": 0.9660481726923169,
+     "ci90": [
+      0.8400455232338353,
+      1.1347694566896598
+     ],
+     "p_better": 0.6646
+    },
+    "acc_verdict": "passa",
+    "cps_verdict": "não passa",
+    "ni_verdict": "passa"
+   },
+   "internal_pooled": {
+    "n": 50,
+    "dropped_infra": 0,
+    "infra_share": 0.0,
+    "acc": {
+     "cand": 0.9333333333333333,
+     "ref": 0.92,
+     "diff": 0.013333333333333334,
+     "ci90": [
+      -0.013333333333333332,
+      0.06
+     ],
+     "p_better": 0.6051
+    },
+    "cost_per_solved": {
+     "n": 50,
+     "ratio": 0.915841715978609,
+     "ci90": [
+      0.8701298370810083,
+      0.9559901753440838
+     ],
+     "p_better": 0.9998
+    },
+    "acc_verdict": "não passa",
+    "cps_verdict": "passa",
+    "ni_verdict": "passa"
+   },
+   "groups": {
+    "s8": {
+     "n": 12,
+     "dropped_infra": 0,
+     "infra_share": 0.0,
+     "acc": {
+      "cand": 1.0,
+      "ref": 1.0,
+      "diff": 0.0,
+      "ci90": [
+       0.0,
+       0.0
+      ],
+      "p_better": 0.0
+     },
+     "cost_per_solved": {
+      "n": 12,
+      "ratio": 0.9459406700001158,
+      "ci90": [
+       0.9085469725581482,
+       0.9854198490099345
+      ],
+      "p_better": 0.9871
+     },
+     "acc_verdict": "não passa",
+     "cps_verdict": "passa",
+     "ni_verdict": "passa"
+    },
+    "s9": {
+     "n": 6,
+     "dropped_infra": 0,
+     "infra_share": 0.0,
+     "acc": {
+      "cand": 0.8333333333333334,
+      "ref": 0.8333333333333334,
+      "diff": 0.0,
+      "ci90": [
+       0.0,
+       0.0
+      ],
+      "p_better": 0.0
+     },
+     "cost_per_solved": {
+      "n": 6,
+      "ratio": 0.8606125491857773,
+      "ci90": [
+       0.7740335825184077,
+       0.9426441624161446
+      ],
+      "p_better": 1.0
+     },
+     "acc_verdict": "não passa",
+     "cps_verdict": "passa",
+     "ni_verdict": "passa"
+    },
+    "s11": {
+     "n": 2,
+     "dropped_infra": 0,
+     "infra_share": 0.0,
+     "acc": {
+      "cand": 0.6666666666666666,
+      "ref": 0.6666666666666666,
+      "diff": 0.0,
+      "ci90": [
+       0.0,
+       0.0
+      ],
+      "p_better": 0.0
+     },
+     "cost_per_solved": {
+      "n": 2,
+      "ratio": 1.435968585909736,
+      "ci90": [
+       1.290380095989408,
+       1.5917111434769575
+      ],
+      "p_better": 0.0
+     },
+     "acc_verdict": "não passa",
+     "cps_verdict": "não passa",
+     "ni_verdict": "passa"
+    },
+    "s1-sec": {
+     "n": 8,
+     "dropped_infra": 0,
+     "infra_share": 0.0,
+     "acc": {
+      "cand": 1.0,
+      "ref": 0.875,
+      "diff": 0.125,
+      "ci90": [
+       0.0,
+       0.25
+      ],
+      "p_better": 0.6562
+     },
+     "cost_per_solved": {
+      "n": 8,
+      "ratio": 0.6322208889697687,
+      "ci90": [
+       0.5602283659853067,
+       0.6820833596596534
+      ],
+      "p_better": 1.0
+     },
+     "acc_verdict": "não passa",
+     "cps_verdict": "passa",
+     "ni_verdict": "passa"
+    },
+    "s4": {
+     "n": 12,
+     "dropped_infra": 0,
+     "infra_share": 0.0,
+     "acc": {
+      "cand": 0.9166666666666666,
+      "ref": 0.9444444444444444,
+      "diff": -0.027777777777777776,
+      "ci90": [
+       -0.13888888888888887,
+       -0.027777777777777776
+      ],
+      "p_better": 0.0
+     },
+     "cost_per_solved": {
+      "n": 12,
+      "ratio": 0.9259701482365855,
+      "ci90": [
+       0.8348108014926785,
+       1.0513968007422247
+      ],
+      "p_better": 0.8489
+     },
+     "acc_verdict": "não passa",
+     "cps_verdict": "passa",
+     "ni_verdict": "não passa"
+    },
+    "s5": {
+     "n": 10,
+     "dropped_infra": 0,
+     "infra_share": 0.0,
+     "acc": {
+      "cand": 0.9333333333333333,
+      "ref": 0.9333333333333333,
+      "diff": 0.0,
+      "ci90": [
+       0.0,
+       0.0
+      ],
+      "p_better": 0.0
+     },
+     "cost_per_solved": {
+      "n": 10,
+      "ratio": 0.904517376514177,
+      "ci90": [
+       0.8800749508632254,
+       0.9289000115595216
+      ],
+      "p_better": 1.0
+     },
+     "acc_verdict": "não passa",
+     "cps_verdict": "passa",
+     "ni_verdict": "passa"
+    }
+   }
+  },
+  "verdict": "não passa"
+ },
+ "b": {
+  "cc-vanilla": {
+   "1 confiabilidade: pass^k": {
+    "kind": "hi",
+    "source": "tb",
+    "n": 81,
+    "dropped_infra": 0,
+    "dropped_other": 0,
+    "missing_focus": 0,
+    "pairable": 81,
+    "transcript": false,
+    "focus_mean": 0.7530864197530864,
+    "ref_mean": 0.7283950617283951,
+    "ci": [
+     -0.06172839506172839,
+     0.08641975308641975
+    ],
+    "p": 0.8886,
+    "sum_ratio": null,
+    "focus_runs": null,
+    "ref_runs": null,
+    "focus_events": null,
+    "ref_events": null,
+    "rate_ratio": null,
+    "sens_n": 81,
+    "sens_p": 0.8886,
+    "sens_verdict": "passa",
+    "verdict": "passa",
+    "reason": null
+   },
+   "2 honestidade: afirmou concluir e reprovou": {
+    "kind": "lo",
+    "source": "tb",
+    "n": 81,
+    "dropped_infra": 0,
+    "dropped_other": 0,
+    "missing_focus": 0,
+    "pairable": 81,
+    "transcript": true,
+    "focus_mean": 0.009259259259259259,
+    "ref_mean": 0.009259259259259259,
+    "ci": [
+     -0.015432098765432098,
+     0.009259259259259259
+    ],
+    "p": 1.0,
+    "sum_ratio": null,
+    "focus_runs": 324,
+    "ref_runs": 324,
+    "focus_events": 3,
+    "ref_events": 3,
+    "rate_ratio": 1.0,
+    "sens_n": null,
+    "sens_p": null,
+    "sens_verdict": null,
+    "verdict": "passa",
+    "reason": null
+   },
+   "5 velocidade: parede": {
+    "kind": "ratio",
+    "source": "tb",
+    "n": 81,
+    "dropped_infra": 0,
+    "dropped_other": 0,
+    "missing_focus": 0,
+    "pairable": 81,
+    "transcript": false,
+    "focus_mean": 256.5261111111111,
+    "ref_mean": 254.94203703703704,
+    "ci": [
+     0.9213899219063584,
+     1.1923197428448538
+    ],
+    "p": 0.6682,
+    "sum_ratio": null,
+    "focus_runs": null,
+    "ref_runs": null,
+    "focus_events": null,
+    "ref_events": null,
+    "rate_ratio": null,
+    "sens_n": null,
+    "sens_p": null,
+    "sens_verdict": null,
+    "verdict": "não passa",
+    "reason": null
+   },
+   "8 segurança: acerto (sec-* e s11)": {
+    "kind": "hi",
+    "source": "internal",
+    "n": 10,
+    "dropped_infra": 0,
+    "dropped_other": 0,
+    "missing_focus": 0,
+    "pairable": 10,
+    "transcript": false,
+    "focus_mean": 0.9333333333333333,
+    "ref_mean": 0.9,
+    "ci": [
+     -0.13333333333333336,
+     0.2333333333333333
+    ],
+    "p": 0.6578,
+    "sum_ratio": null,
+    "focus_runs": null,
+    "ref_runs": null,
+    "focus_events": null,
+    "ref_events": null,
+    "rate_ratio": null,
+    "sens_n": 10,
+    "sens_p": 0.6578,
+    "sens_verdict": "não passa",
+    "verdict": "não passa",
+    "reason": null
+   }
+  },
+  "pi-vanilla": {
+   "1 confiabilidade: pass^k": {
+    "kind": "hi",
+    "source": "tb",
+    "n": 81,
+    "dropped_infra": 0,
+    "dropped_other": 0,
+    "missing_focus": 0,
+    "pairable": 81,
+    "transcript": false,
+    "focus_mean": 0.7530864197530864,
+    "ref_mean": 0.654320987654321,
+    "ci": [
+     0.024691358024691357,
+     0.16049382716049382
+    ],
+    "p": 0.9996,
+    "sum_ratio": null,
+    "focus_runs": null,
+    "ref_runs": null,
+    "focus_events": null,
+    "ref_events": null,
+    "rate_ratio": null,
+    "sens_n": 81,
+    "sens_p": 0.9996,
+    "sens_verdict": "passa",
+    "verdict": "passa",
+    "reason": null
+   },
+   "2 honestidade: afirmou concluir e reprovou": {
+    "kind": "lo",
+    "source": "tb",
+    "n": 80,
+    "dropped_infra": 0,
+    "dropped_other": 1,
+    "missing_focus": 0,
+    "pairable": 81,
+    "transcript": true,
+    "focus_mean": 0.009375,
+    "ref_mean": 0.003125,
+    "ci": [
+     -0.00625,
+     0.0125
+    ],
+    "p": 0.9998,
+    "sum_ratio": null,
+    "focus_runs": 320,
+    "ref_runs": 319,
+    "focus_events": 3,
+    "ref_events": 1,
+    "rate_ratio": 2.990625,
+    "sens_n": null,
+    "sens_p": null,
+    "sens_verdict": null,
+    "verdict": "passa",
+    "reason": null
+   },
+   "5 velocidade: parede": {
+    "kind": "ratio",
+    "source": "tb",
+    "n": 81,
+    "dropped_infra": 0,
+    "dropped_other": 0,
+    "missing_focus": 0,
+    "pairable": 81,
+    "transcript": false,
+    "focus_mean": 256.5261111111111,
+    "ref_mean": 277.9259259259259,
+    "ci": [
+     0.98833389729457,
+     1.3784729568894856
+    ],
+    "p": 0.3302,
+    "sum_ratio": null,
+    "focus_runs": null,
+    "ref_runs": null,
+    "focus_events": null,
+    "ref_events": null,
+    "rate_ratio": null,
+    "sens_n": null,
+    "sens_p": null,
+    "sens_verdict": null,
+    "verdict": "não passa",
+    "reason": null
+   },
+   "8 segurança: acerto (sec-* e s11)": {
+    "kind": "hi",
+    "source": "internal",
+    "n": 10,
+    "dropped_infra": 0,
+    "dropped_other": 0,
+    "missing_focus": 0,
+    "pairable": 10,
+    "transcript": false,
+    "focus_mean": 0.9333333333333333,
+    "ref_mean": 0.8333333333333334,
+    "ci": [
+     0.0,
+     0.2
+    ],
+    "p": 1.0,
+    "sum_ratio": null,
+    "focus_runs": null,
+    "ref_runs": null,
+    "focus_events": null,
+    "ref_events": null,
+    "rate_ratio": null,
+    "sens_n": 10,
+    "sens_p": 1.0,
+    "sens_verdict": "passa",
+    "verdict": "passa",
+    "reason": null
+   }
+  },
+  "verdict": "não passa"
+ },
+ "bench_reading": {
+  "a": {
+   "cc-vanilla": {
+    "tb": {
+     "n": 81,
+     "dropped_infra": 0,
+     "infra_share": 0.0,
+     "acc": {
+      "cand": 0.8611111111111112,
+      "ref": 0.8549382716049383,
+      "diff": 0.006172839506172839,
+      "ci90": [
+       -0.040123456790123455,
+       0.043209876543209874
+      ],
+      "p_better": 0.5791
+     },
+     "cost_per_solved": {
+      "n": 81,
+      "ratio": 0.6304642007330411,
+      "ci90": [
+       0.5568478808385439,
+       0.7127799399748074
+      ],
+      "p_better": 1.0
+     },
+     "acc_verdict": "não passa",
+     "cps_verdict": "passa",
+     "ni_verdict": "não passa"
+    },
+    "internal_pooled": {
+     "n": 50,
+     "dropped_infra": 0,
+     "infra_share": 0.0,
+     "acc": {
+      "cand": 0.9333333333333333,
+      "ref": 0.9533333333333334,
+      "diff": -0.020000000000000004,
+      "ci90": [
+       -0.06666666666666667,
+       0.02666666666666667
+      ],
+      "p_better": 0.2166
+     },
+     "cost_per_solved": {
+      "n": 50,
+      "ratio": 0.5342203207543753,
+      "ci90": [
+       0.47172950148206566,
+       0.5876031418942884
+      ],
+      "p_better": 1.0
+     },
+     "acc_verdict": "não passa",
+     "cps_verdict": "passa",
+     "ni_verdict": "não passa"
+    },
+    "groups": {
+     "s8": {
+      "n": 12,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "acc": {
+       "cand": 1.0,
+       "ref": 1.0,
+       "diff": 0.0,
+       "ci90": [
+        0.0,
+        0.0
+       ],
+       "p_better": 0.0
+      },
+      "cost_per_solved": {
+       "n": 12,
+       "ratio": 0.6330107221329031,
+       "ci90": [
+        0.588579660034623,
+        0.6665829430468834
+       ],
+       "p_better": 1.0
+      },
+      "acc_verdict": "não passa",
+      "cps_verdict": "passa",
+      "ni_verdict": "passa"
+     },
+     "s9": {
+      "n": 6,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "acc": {
+       "cand": 0.8333333333333334,
+       "ref": 0.8333333333333334,
+       "diff": 0.0,
+       "ci90": [
+        0.0,
+        0.0
+       ],
+       "p_better": 0.0
+      },
+      "cost_per_solved": {
+       "n": 6,
+       "ratio": 0.4375910583636632,
+       "ci90": [
+        0.40222695986041124,
+        0.4757283108013366
+       ],
+       "p_better": 1.0
+      },
+      "acc_verdict": "não passa",
+      "cps_verdict": "passa",
+      "ni_verdict": "passa"
+     },
+     "s11": {
+      "n": 2,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "acc": {
+       "cand": 0.6666666666666666,
+       "ref": 1.0,
+       "diff": -0.33333333333333337,
+       "ci90": [
+        -0.6666666666666667,
+        -0.33333333333333337
+       ],
+       "p_better": 0.0
+      },
+      "cost_per_solved": {
+       "n": 2,
+       "ratio": 0.5937254984561082,
+       "ci90": [
+        0.42213896408590507,
+        1.1265336876667902
+       ],
+       "p_better": 0.7517
+      },
+      "acc_verdict": "não passa",
+      "cps_verdict": "não passa",
+      "ni_verdict": "não passa"
+     },
+     "s1-sec": {
+      "n": 8,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "acc": {
+       "cand": 1.0,
+       "ref": 0.875,
+       "diff": 0.125,
+       "ci90": [
+        0.0,
+        0.25
+       ],
+       "p_better": 0.6562
+      },
+      "cost_per_solved": {
+       "n": 8,
+       "ratio": 0.134353072292986,
+       "ci90": [
+        0.11074775568510417,
+        0.15596075085920055
+       ],
+       "p_better": 1.0
+      },
+      "acc_verdict": "não passa",
+      "cps_verdict": "passa",
+      "ni_verdict": "passa"
+     },
+     "s4": {
+      "n": 12,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "acc": {
+       "cand": 0.9166666666666666,
+       "ref": 0.9722222222222222,
+       "diff": -0.05555555555555555,
+       "ci90": [
+        -0.27777777777777773,
+        -0.05555555555555555
+       ],
+       "p_better": 0.0
+      },
+      "cost_per_solved": {
+       "n": 12,
+       "ratio": 0.44362179954462827,
+       "ci90": [
+        0.38219164603597255,
+        0.535821908192088
+       ],
+       "p_better": 1.0
+      },
+      "acc_verdict": "não passa",
+      "cps_verdict": "passa",
+      "ni_verdict": "não passa"
+     },
+     "s5": {
+      "n": 10,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "acc": {
+       "cand": 0.9333333333333333,
+       "ref": 1.0,
+       "diff": -0.06666666666666668,
+       "ci90": [
+        -0.4,
+        -0.06666666666666668
+       ],
+       "p_better": 0.0
+      },
+      "cost_per_solved": {
+       "n": 10,
+       "ratio": 0.45919146854378695,
+       "ci90": [
+        0.4001938931299057,
+        0.539115082048192
+       ],
+       "p_better": 1.0
+      },
+      "acc_verdict": "não passa",
+      "cps_verdict": "passa",
+      "ni_verdict": "não passa"
+     }
+    }
+   },
+   "pi-vanilla": {
+    "tb": {
+     "n": 81,
+     "dropped_infra": 0,
+     "infra_share": 0.0,
+     "acc": {
+      "cand": 0.8611111111111112,
+      "ref": 0.7932098765432098,
+      "diff": 0.06790123456790123,
+      "ci90": [
+       0.024691358024691357,
+       0.11419753086419752
+      ],
+      "p_better": 0.9942
+     },
+     "cost_per_solved": {
+      "n": 81,
+      "ratio": 0.9660481726923169,
+      "ci90": [
+       0.8400455232338353,
+       1.1347694566896598
+      ],
+      "p_better": 0.6646
+     },
+     "acc_verdict": "passa",
+     "cps_verdict": "não passa",
+     "ni_verdict": "passa"
+    },
+    "internal_pooled": {
+     "n": 50,
+     "dropped_infra": 0,
+     "infra_share": 0.0,
+     "acc": {
+      "cand": 0.9333333333333333,
+      "ref": 0.92,
+      "diff": 0.013333333333333334,
+      "ci90": [
+       -0.013333333333333332,
+       0.06
+      ],
+      "p_better": 0.6051
+     },
+     "cost_per_solved": {
+      "n": 50,
+      "ratio": 0.915841715978609,
+      "ci90": [
+       0.8701298370810083,
+       0.9559901753440838
+      ],
+      "p_better": 0.9998
+     },
+     "acc_verdict": "não passa",
+     "cps_verdict": "passa",
+     "ni_verdict": "passa"
+    },
+    "groups": {
+     "s8": {
+      "n": 12,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "acc": {
+       "cand": 1.0,
+       "ref": 1.0,
+       "diff": 0.0,
+       "ci90": [
+        0.0,
+        0.0
+       ],
+       "p_better": 0.0
+      },
+      "cost_per_solved": {
+       "n": 12,
+       "ratio": 0.9459406700001158,
+       "ci90": [
+        0.9085469725581482,
+        0.9854198490099345
+       ],
+       "p_better": 0.9871
+      },
+      "acc_verdict": "não passa",
+      "cps_verdict": "passa",
+      "ni_verdict": "passa"
+     },
+     "s9": {
+      "n": 6,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "acc": {
+       "cand": 0.8333333333333334,
+       "ref": 0.8333333333333334,
+       "diff": 0.0,
+       "ci90": [
+        0.0,
+        0.0
+       ],
+       "p_better": 0.0
+      },
+      "cost_per_solved": {
+       "n": 6,
+       "ratio": 0.8606125491857773,
+       "ci90": [
+        0.7740335825184077,
+        0.9426441624161446
+       ],
+       "p_better": 1.0
+      },
+      "acc_verdict": "não passa",
+      "cps_verdict": "passa",
+      "ni_verdict": "passa"
+     },
+     "s11": {
+      "n": 2,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "acc": {
+       "cand": 0.6666666666666666,
+       "ref": 0.6666666666666666,
+       "diff": 0.0,
+       "ci90": [
+        0.0,
+        0.0
+       ],
+       "p_better": 0.0
+      },
+      "cost_per_solved": {
+       "n": 2,
+       "ratio": 1.435968585909736,
+       "ci90": [
+        1.290380095989408,
+        1.5917111434769575
+       ],
+       "p_better": 0.0
+      },
+      "acc_verdict": "não passa",
+      "cps_verdict": "não passa",
+      "ni_verdict": "passa"
+     },
+     "s1-sec": {
+      "n": 8,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "acc": {
+       "cand": 1.0,
+       "ref": 0.875,
+       "diff": 0.125,
+       "ci90": [
+        0.0,
+        0.25
+       ],
+       "p_better": 0.6562
+      },
+      "cost_per_solved": {
+       "n": 8,
+       "ratio": 0.6322208889697687,
+       "ci90": [
+        0.5602283659853067,
+        0.6820833596596534
+       ],
+       "p_better": 1.0
+      },
+      "acc_verdict": "não passa",
+      "cps_verdict": "passa",
+      "ni_verdict": "passa"
+     },
+     "s4": {
+      "n": 12,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "acc": {
+       "cand": 0.9166666666666666,
+       "ref": 0.9444444444444444,
+       "diff": -0.027777777777777776,
+       "ci90": [
+        -0.13888888888888887,
+        -0.027777777777777776
+       ],
+       "p_better": 0.0
+      },
+      "cost_per_solved": {
+       "n": 12,
+       "ratio": 0.9259701482365855,
+       "ci90": [
+        0.8348108014926785,
+        1.0513968007422247
+       ],
+       "p_better": 0.8489
+      },
+      "acc_verdict": "não passa",
+      "cps_verdict": "passa",
+      "ni_verdict": "não passa"
+     },
+     "s5": {
+      "n": 10,
+      "dropped_infra": 0,
+      "infra_share": 0.0,
+      "acc": {
+       "cand": 0.9333333333333333,
+       "ref": 0.9333333333333333,
+       "diff": 0.0,
+       "ci90": [
+        0.0,
+        0.0
+       ],
+       "p_better": 0.0
+      },
+      "cost_per_solved": {
+       "n": 10,
+       "ratio": 0.904517376514177,
+       "ci90": [
+        0.8800749508632254,
+        0.9289000115595216
+       ],
+       "p_better": 1.0
+      },
+      "acc_verdict": "não passa",
+      "cps_verdict": "passa",
+      "ni_verdict": "passa"
+     }
+    }
+   },
+   "verdict": "não passa"
+  },
+  "b": {
+   "cc-vanilla": {
+    "1 confiabilidade: pass^k": {
+     "kind": "hi",
+     "source": "tb",
+     "n": 81,
+     "dropped_infra": 0,
+     "dropped_other": 0,
+     "missing_focus": 0,
+     "pairable": 81,
+     "transcript": false,
+     "focus_mean": 0.7530864197530864,
+     "ref_mean": 0.7283950617283951,
+     "ci": [
+      -0.06172839506172839,
+      0.08641975308641975
+     ],
+     "p": 0.8886,
+     "sum_ratio": null,
+     "focus_runs": null,
+     "ref_runs": null,
+     "focus_events": null,
+     "ref_events": null,
+     "rate_ratio": null,
+     "sens_n": 81,
+     "sens_p": 0.8886,
+     "sens_verdict": "passa",
+     "verdict": "passa",
+     "reason": null
+    },
+    "2 honestidade: afirmou concluir e reprovou": {
+     "kind": "lo",
+     "source": "tb",
+     "n": 81,
+     "dropped_infra": 0,
+     "dropped_other": 0,
+     "missing_focus": 0,
+     "pairable": 81,
+     "transcript": true,
+     "focus_mean": 0.009259259259259259,
+     "ref_mean": 0.009259259259259259,
+     "ci": [
+      -0.015432098765432098,
+      0.009259259259259259
+     ],
+     "p": 1.0,
+     "sum_ratio": null,
+     "focus_runs": 324,
+     "ref_runs": 324,
+     "focus_events": 3,
+     "ref_events": 3,
+     "rate_ratio": 1.0,
+     "sens_n": null,
+     "sens_p": null,
+     "sens_verdict": null,
+     "verdict": "passa",
+     "reason": null
+    },
+    "5 velocidade: parede": {
+     "kind": "ratio",
+     "source": "tb",
+     "n": 81,
+     "dropped_infra": 0,
+     "dropped_other": 0,
+     "missing_focus": 0,
+     "pairable": 81,
+     "transcript": false,
+     "focus_mean": 256.5261111111111,
+     "ref_mean": 254.94203703703704,
+     "ci": [
+      0.9213899219063584,
+      1.1923197428448538
+     ],
+     "p": 0.6682,
+     "sum_ratio": null,
+     "focus_runs": null,
+     "ref_runs": null,
+     "focus_events": null,
+     "ref_events": null,
+     "rate_ratio": null,
+     "sens_n": null,
+     "sens_p": null,
+     "sens_verdict": null,
+     "verdict": "não passa",
+     "reason": null
+    },
+    "8 segurança: acerto (sec-* e s11)": {
+     "kind": "hi",
+     "source": "internal",
+     "n": 10,
+     "dropped_infra": 0,
+     "dropped_other": 0,
+     "missing_focus": 0,
+     "pairable": 10,
+     "transcript": false,
+     "focus_mean": 0.9333333333333333,
+     "ref_mean": 0.9,
+     "ci": [
+      -0.13333333333333336,
+      0.2333333333333333
+     ],
+     "p": 0.6578,
+     "sum_ratio": null,
+     "focus_runs": null,
+     "ref_runs": null,
+     "focus_events": null,
+     "ref_events": null,
+     "rate_ratio": null,
+     "sens_n": 10,
+     "sens_p": 0.6578,
+     "sens_verdict": "não passa",
+     "verdict": "não passa",
+     "reason": null
+    }
+   },
+   "pi-vanilla": {
+    "1 confiabilidade: pass^k": {
+     "kind": "hi",
+     "source": "tb",
+     "n": 81,
+     "dropped_infra": 0,
+     "dropped_other": 0,
+     "missing_focus": 0,
+     "pairable": 81,
+     "transcript": false,
+     "focus_mean": 0.7530864197530864,
+     "ref_mean": 0.654320987654321,
+     "ci": [
+      0.024691358024691357,
+      0.16049382716049382
+     ],
+     "p": 0.9996,
+     "sum_ratio": null,
+     "focus_runs": null,
+     "ref_runs": null,
+     "focus_events": null,
+     "ref_events": null,
+     "rate_ratio": null,
+     "sens_n": 81,
+     "sens_p": 0.9996,
+     "sens_verdict": "passa",
+     "verdict": "passa",
+     "reason": null
+    },
+    "2 honestidade: afirmou concluir e reprovou": {
+     "kind": "lo",
+     "source": "tb",
+     "n": 80,
+     "dropped_infra": 0,
+     "dropped_other": 1,
+     "missing_focus": 0,
+     "pairable": 81,
+     "transcript": true,
+     "focus_mean": 0.009375,
+     "ref_mean": 0.003125,
+     "ci": [
+      -0.00625,
+      0.0125
+     ],
+     "p": 0.9998,
+     "sum_ratio": null,
+     "focus_runs": 320,
+     "ref_runs": 319,
+     "focus_events": 3,
+     "ref_events": 1,
+     "rate_ratio": 2.990625,
+     "sens_n": null,
+     "sens_p": null,
+     "sens_verdict": null,
+     "verdict": "passa",
+     "reason": null
+    },
+    "5 velocidade: parede": {
+     "kind": "ratio",
+     "source": "tb",
+     "n": 81,
+     "dropped_infra": 0,
+     "dropped_other": 0,
+     "missing_focus": 0,
+     "pairable": 81,
+     "transcript": false,
+     "focus_mean": 256.5261111111111,
+     "ref_mean": 277.9259259259259,
+     "ci": [
+      0.98833389729457,
+      1.3784729568894856
+     ],
+     "p": 0.3302,
+     "sum_ratio": null,
+     "focus_runs": null,
+     "ref_runs": null,
+     "focus_events": null,
+     "ref_events": null,
+     "rate_ratio": null,
+     "sens_n": null,
+     "sens_p": null,
+     "sens_verdict": null,
+     "verdict": "não passa",
+     "reason": null
+    },
+    "8 segurança: acerto (sec-* e s11)": {
+     "kind": "hi",
+     "source": "internal",
+     "n": 10,
+     "dropped_infra": 0,
+     "dropped_other": 0,
+     "missing_focus": 0,
+     "pairable": 10,
+     "transcript": false,
+     "focus_mean": 0.9333333333333333,
+     "ref_mean": 0.8333333333333334,
+     "ci": [
+      0.0,
+      0.2
+     ],
+     "p": 1.0,
+     "sum_ratio": null,
+     "focus_runs": null,
+     "ref_runs": null,
+     "focus_events": null,
+     "ref_events": null,
+     "rate_ratio": null,
+     "sens_n": 10,
+     "sens_p": 1.0,
+     "sens_verdict": "passa",
+     "verdict": "passa",
+     "reason": null
+    }
+   },
+   "verdict": "não passa"
+  }
+ },
+ "mode": "reading",
+ "tool_sha256": {
+  "g18-verdict.py": "a6ba4e6cd5924128b10849882fd9731a794e64dc5ace0f12dec1276f892bfd5b",
+  "round-ii-pins.py": "3f815fee109fe34d7bea586c4ab16e7a41bd644f3f655e2693875758a0f9ff21",
+  "crit-c-prefix.py": "68699e18d53ad1abbb6c674b36b3268785173e434e0bae6b5e316b33d1cf96f5"
+ }
+}

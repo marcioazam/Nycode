@@ -1,0 +1,6 @@
+[
+ {"id": "bea-abs", "url": "https://www.anthropic.com/research/building-effective-agents", "quote": "we changed the tool to always require absolute filepaths"},
+ {"id": "swe-abs", "url": "https://www.anthropic.com/engineering/swe-bench-sonnet", "quote": "To prevent this, we simply made the tool always require an absolute path."},
+ {"id": "apb-refusal", "url": "https://arxiv.org/html/2606.04874v3", "quote": "Claude Sonnet 4.5"},
+ {"id": "tbh-missing", "url": "https://arxiv.org/html/2406.20015v2", "quote": "missing necessary tools, potential tools, and limited functionality tools"}
+]

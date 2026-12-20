@@ -1,0 +1,47 @@
+{
+ "nycode": {
+  "runs": 324,
+  "switched_model": 12,
+  "unreadable": 0
+ },
+ "cc-vanilla": {
+  "runs": 324,
+  "switched_model": 12,
+  "unreadable": 0
+ },
+ "pi-vanilla": {
+  "runs": 324,
+  "switched_model": 0,
+  "unreadable": 0
+ },
+ "nycode_vs_cc-vanilla_strict": {
+  "n": 81,
+  "acc_diff": 0.012345679012345678,
+  "acc_ci90": [
+   -0.033950617283950615,
+   0.04938271604938271
+  ],
+  "acc_p": 0.6698,
+  "cps_ratio": 0.6255736674298095,
+  "cps_ci90": [
+   0.5493437698774201,
+   0.710018748699578
+  ],
+  "cps_p": 1.0
+ },
+ "nycode_vs_pi-vanilla_strict": {
+  "n": 81,
+  "acc_diff": 0.037037037037037035,
+  "acc_ci90": [
+   0.0,
+   0.06790123456790123
+  ],
+  "acc_p": 0.9553,
+  "cps_ratio": 1.0019607441678677,
+  "cps_ci90": [
+   0.865279537011896,
+   1.1867101324151799
+  ],
+  "cps_p": 0.5102
+ }
+}

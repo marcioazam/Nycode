@@ -1,0 +1,9 @@
+p ttfr nycode vs pi180: pairs 20 of 20 (minimum 18); nycode invalid rounds 0; P(nycode lower) = 1.000000000; passa
+p tte nycode vs pi180: pairs 20 of 20 (minimum 18); nycode invalid rounds 0; P(nycode lower) = 1.000000000; passa
+tui ready nycode vs pi180: pairs 15 of 15 (minimum 14); nycode invalid rounds 0; P(nycode lower) = 1.000000000; passa
+tui mem nycode vs pi180: pairs 10 of 10 (minimum 9); nycode invalid rounds 0; P(nycode lower) = 1.000000000; passa
+p ttfr nycode vs cc336: pairs 20 of 20 (minimum 18); nycode invalid rounds 0; P(nycode lower) = 1.000000000; passa
+p tte nycode vs cc336: pairs 20 of 20 (minimum 18); nycode invalid rounds 0; P(nycode lower) = 1.000000000; passa
+tui ready nycode vs cc336: pairs 15 of 15 (minimum 14); nycode invalid rounds 0; P(nycode lower) = 1.000000000; passa
+tui mem nycode vs cc336: pairs 10 of 10 (minimum 9); nycode invalid rounds 0; P(nycode lower) = 1.000000000; passa
+startup and memory (criterion c): passa; passa 8 of 8, não passa 0, não medida 0; lowest P(nycode lower) 1.000000000

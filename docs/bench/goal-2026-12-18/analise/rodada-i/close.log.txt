@@ -1,0 +1,34 @@
+== close round (i) sha=7423f7fe2fa2; driver's last lines: 2026-12-20T04:16:58-03:00
+== g18 round-i tb wave 4 complete 2026-12-20T03:59:13-03:00
+== g18 round-i tb audit exit=0 2026-12-20T03:59:21-03:00
+== g18 round-i tb report exit=0 2026-12-20T03:59:30-03:00
+== g18 round-i done 2026-12-20T03:59:32-03:00 internal=complete archive_ok=1
+== check unit g18-round-i ActiveState=inactive 2026-12-20T04:16:58-03:00
+== check driver end: == g18 round-i done 2026-12-20T03:59:32-03:00 internal=complete archive_ok=1 2026-12-20T04:16:58-03:00
+== check archive ok g18-round-i-tb21-7423f7fe2fa2 c859b009de94b9addf3db7b3e9ec95ecf57c994702b69217fc6404ef6c833c24 (size, path, 36 copied files equal to live) 2026-12-20T04:16:58-03:00
+== check archive ok g18-round-i-int-7423f7fe2fa2 0d5ecb967955b9c3cc58eeaf5eb49b4ac49c9e9fda44181e241921d7de5131e0 (size, path, 39 copied files equal to live) 2026-12-20T04:16:58-03:00
+== check audit status PASS 2026-12-20T04:16:58-03:00
+== step analyze start 2026-12-20T04:16:58-03:00
+== step analyze exit=0 2026-12-20T04:17:00-03:00
+== step extras-summary start 2026-12-20T04:17:00-03:00
+== step extras-summary exit=0 2026-12-20T04:17:01-03:00
+== step extras-gaps start 2026-12-20T04:17:01-03:00
+== step extras-gaps exit=0 2026-12-20T04:17:01-03:00
+== step same-model start 2026-12-20T04:17:01-03:00
+== step same-model exit=0 2026-12-20T04:17:02-03:00
+== step timeout-choices start 2026-12-20T04:17:02-03:00
+== step timeout-choices exit=1 2026-12-20T04:17:02-03:00
+== step explore-turns start 2026-12-20T04:17:02-03:00
+== step explore-turns exit=0 2026-12-20T04:17:02-03:00
+== step prefix start 2026-12-20T04:17:02-03:00
+== step prefix exit=0 2026-12-20T04:17:03-03:00
+== step verdict-reading start 2026-12-20T04:17:03-03:00
+== step verdict-reading exit=0 2026-12-20T04:17:27-03:00
+== step hn4-tasks start 2026-12-20T04:17:27-03:00
+== step hn4-tasks exit=0 2026-12-20T04:17:27-03:00
+== step power-preview start 2026-12-20T04:17:27-03:00
+== step power-preview exit=0 2026-12-20T04:24:30-03:00
+== step real-vs-emu start 2026-12-20T04:24:30-03:00
+== step real-vs-emu exit=0 2026-12-20T04:24:30-03:00
+== copied 77 files into /home/marcio/source/nycode-g18-cycle1/docs/bench/goal-2026-12-18/round-i 2026-12-20T04:24:30-03:00
+== done: /home/marcio/.local/state/bench/goal18-tools/round-i-results (steps OR=1, copy failures=0) 2026-12-20T04:24:30-03:00

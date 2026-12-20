@@ -1,0 +1,27 @@
+{
+  "arm": "nycode",
+  "arm_version": "nycode (this checkout)",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "git_sha": "7423f7fe2fa2c0d92ef01979ed31ff4d5e1955ab",
+  "suite": "sota_tb21",
+  "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+  "n_official": 81,
+  "jobs": 6,
+  "source_mode": "CONCURRENT",
+  "reused_count": 243,
+  "pricing_snapshot": {
+    "version": "2026-12-03",
+    "model_rates": {
+      "input_per_mtok": 3.0,
+      "output_per_mtok": 15.0,
+      "cache_read_per_mtok": 0.3,
+      "cache_write_per_mtok": 3.75,
+      "reasoning_per_mtok": 15.0
+    }
+  },
+  "preregistration_hash": "0c970d0f14fe6dff3f28d5fa781787779c347883252189a9c2e0f15ca3993abf",
+  "not_verified": false,
+  "started": "2026-12-20T02:39:35+00:00",
+  "budget_usd": 1200.0
+}

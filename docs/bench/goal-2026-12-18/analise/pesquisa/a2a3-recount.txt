@@ -1,0 +1,8 @@
+keys: ['cost_usd', 'egress_blocked_lines', 'error', 'first_request_tokens', 'image_digest', 'passed', 'rep', 'security', 'split', 'subagents_used', 'suite', 'task_id', 'tokens', 'tool_errors', 'trial_dir', 'turns', 'wall_s']
+A2 runs: 324 162 tasks: 81 81
+A2 unmarked: nycode 0.0810 (n 304) pi 0.0825 (n 152) ratio 0.981
+A2 marked: nycode 0.2379 (n 20) pi 0.0290 (n 10) ratio 8.211
+A2 all: nycode 0.0907 (n 324) pi 0.0792 (n 162) ratio 1.144
+A3 hn3-s9-54e547d8fe6b [('nycode', 18, 15, 0.6120378, '2026-12-18T22:01:26+00:00'), ('nycode-regression-test', 18, 16, 0.6255634, '2026-12-18T22:01:39+00:00')]
+A3 hn3-s9-d01ba51dafe2 [('nycode', 18, 15, 0.5342526, '2026-12-18T22:08:09+00:00'), ('nycode-regression-test', 18, 18, 0.6493632, '2026-12-18T22:08:24+00:00')]
+A3 hn3-s9-ec6a6754569b [('nycode', 18, 15, 0.5134365, '2026-12-18T22:14:12+00:00'), ('nycode-regression-test', 18, 18, 0.6667273, '2026-12-18T22:14:25+00:00')]

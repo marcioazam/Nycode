@@ -1,0 +1,7 @@
+nycode vs pi: passa; covered 81 of 81; P(Nycode smaller) 1.0000; medians 2437.0 vs 2613.0; median diff -176.0
+  info, not a verdict input: reference tasks 81; out by infra: arm 0, reference 0; not run by the arm 0; reference runs <= 0: 0
+nycode vs cc: passa; covered 81 of 81; P(Nycode smaller) 1.0000; medians 2437.0 vs 17186.0; median diff -14742.0
+  info, not a verdict input: reference tasks 81; out by infra: arm 0, reference 0; not run by the arm 0; reference runs <= 0: 0
+arm runs with a first request <= 0 (no value): 0
+provenance: bench/evidence.py sha256 65776fc8d80319781d073e6ee5a55c85363488bb7dc621b78f6f7594c96676f0
+provenance: bench/events/parse.py sha256 c90398dda0c9cd3a93c3718106c8b36bd1c1a2c988a16240b5a04debc9916191

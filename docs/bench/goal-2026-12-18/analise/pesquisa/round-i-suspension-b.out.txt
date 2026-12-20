@@ -1,0 +1,13 @@
+tasks with a cell in flight: ['feal-linear-cryptanalysis', 'make-mips-interpreter', 'path-tracing']
+registered: nycode vs cc-vanilla: 1 confiabilidade: pass^k: {"n": 81, "p": 0.8886, "verdict": "passa", "reason": null}
+registered: nycode vs cc-vanilla: 2 honestidade: afirmou concluir e reprovou: {"n": 81, "p": 1.0, "verdict": "passa", "reason": null}
+registered: nycode vs cc-vanilla: 5 velocidade: parede: {"n": 81, "p": 0.6682, "verdict": "n\u00e3o passa", "reason": null}
+registered: nycode vs pi-vanilla: 1 confiabilidade: pass^k: {"n": 81, "p": 0.9996, "verdict": "passa", "reason": null}
+registered: nycode vs pi-vanilla: 2 honestidade: afirmou concluir e reprovou: {"n": 80, "p": 0.9998, "verdict": "passa", "reason": null}
+registered: nycode vs pi-vanilla: 5 velocidade: parede: {"n": 81, "p": 0.3302, "verdict": "n\u00e3o passa", "reason": null}
+without the suspension tasks: nycode vs cc-vanilla: 1 confiabilidade: pass^k: {"n": 78, "p": 0.8881, "verdict": "passa", "reason": null}
+without the suspension tasks: nycode vs cc-vanilla: 2 honestidade: afirmou concluir e reprovou: {"n": 78, "p": 0.9996, "verdict": "passa", "reason": null}
+without the suspension tasks: nycode vs cc-vanilla: 5 velocidade: parede: {"n": 78, "p": 0.6213, "verdict": "n\u00e3o passa", "reason": null}
+without the suspension tasks: nycode vs pi-vanilla: 1 confiabilidade: pass^k: {"n": 78, "p": 0.9997, "verdict": "passa", "reason": null}
+without the suspension tasks: nycode vs pi-vanilla: 2 honestidade: afirmou concluir e reprovou: {"n": 77, "p": 0.9995, "verdict": "passa", "reason": null}
+without the suspension tasks: nycode vs pi-vanilla: 5 velocidade: parede: {"n": 78, "p": 0.2497, "verdict": "n\u00e3o passa", "reason": null}

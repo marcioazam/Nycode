@@ -1,0 +1,19 @@
+{
+  "arm": "nycode-regression-test",
+  "arm_version": "2.1.0",
+  "model": "claude-sonnet-5-5",
+  "git_sha": "ec6a6754569bd3fd7dc05c368bd6bc1812d40ead",
+  "started": "2026-12-18T22:14:25+00:00",
+  "budget_usd": 10.0,
+  "overlay_sha": "4e2b061ce284eb72",
+  "tier": "behavior",
+  "jobs": 3,
+  "not_verified": false,
+  "errors": [],
+  "host": {
+    "cpus": 24,
+    "mem_mb": 30983
+  },
+  "harbor_resources": {},
+  "cost_usd": 0.6667
+}

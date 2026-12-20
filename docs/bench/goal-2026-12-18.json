@@ -8,25 +8,29 @@
   "criteria": {
     "a": {
       "status": "not measured",
-      "evidence": "the verdict comes only from the pre-registered final round (ii)"
+      "evidence": "the verdict comes only from the pre-registered final round (ii)",
+      "round_i_reading": "TB vs CC acc P 0.579, TB cost vs Pi P 0.665, internal acc vs CC P 0.217 and vs Pi P 0.605; group NI fails s11/s4/s5"
     },
     "b": {
       "status": "not measured",
-      "evidence": "margins are pre-registered before the final round"
+      "evidence": "margins are pre-registered before the final round",
+      "round_i_reading": "pass^k and honesty pass; wall fails vs both; security fails vs CC"
     },
     "c": {
       "status": "not measured",
-      "evidence": "startup, memory and token prefix are measured with the final round"
+      "evidence": "startup, memory and token prefix are measured with the final round",
+      "round_i_reading": "prefix passes; startup and memory 8/8 at 7423f7fe2fa2"
     },
     "d": {
       "status": "open",
-      "evidence": "README and scoreboard follow the final round"
+      "evidence": "README and scoreboard follow the final round",
+      "round_i_reading": "open: PRs #654 and #655 not merged; README How it compares now shows round (i) (7423f7fe2fa2, 2026-12-19/20), labelled an initial reading and not a verdict (decisions.readme_2026_12_20); the goal still asks for the README with the final round (ii), reviewed by bench-reviewer and claim-verifier"
     }
   },
   "rounds": {
     "i": {
       "role": "base and analysis material, not a verdict",
-      "status": "pre-registered (docs/bench/goal-2026-12-18.md, 'Rodada inicial (i): pré-registro')",
+      "status": "done 2026-12-20 03:59:32 (reading, decides nothing; docs/bench/goal-2026-12-18.md)",
       "tb21": {
         "arms": [
           "nycode",
@@ -172,28 +176,413 @@
         "tool": "goal18-tools/same-model-reading.py",
         "rule": "any response from a model other than Sonnet 5.5 -> failure; reported, product reading decides",
         "decided": "2026-12-18 ~13:40, before any round-(i) data"
+      },
+      "timeline": {
+        "wave_1": "2026-12-19 02:01:41-12:11:54 exit 0 (host suspended 02:42:33-08:18)",
+        "internal_attempt_1": "2026-12-19 12:11:56 exit 5 at once (its stop time 09:28:41 came from the 8 h token and had passed; the internal pairs run after the next waves, by the pre-registration)",
+        "wave_2": "2026-12-19 12:11:56-17:15:19 exit 0",
+        "internal": "2026-12-19 17:15:22-18:38:24 exit 0",
+        "wave_3": "2026-12-19 18:38:24-23:39:29 exit 0",
+        "wave_4": "2026-12-19 23:39:35 - 2026-12-20 03:59:12 exit 0",
+        "audit": "status PASS, issues []"
+      },
+      "archives_sha256": {
+        "tb": "c859b009de94b9addf3db7b3e9ec95ecf57c994702b69217fc6404ef6c833c24",
+        "internal": "0d5ecb967955b9c3cc58eeaf5eb49b4ac49c9e9fda44181e241921d7de5131e0"
+      },
+      "close": {
+        "tool": "goal18-tools/close-round-i.sh",
+        "sha256_16": "141a8826255bfb31",
+        "when": "2026-12-20 04:16-04:24"
+      },
+      "spend_usd_list": {
+        "tb": {
+          "nycode": 28.01,
+          "cc-vanilla": 44.11,
+          "pi-vanilla": 26.71
+        },
+        "internal": {
+          "nycode": 7.63,
+          "cc-vanilla": 14.59,
+          "pi-vanilla": 8.21
+        },
+        "total": 129.26
+      },
+      "result": {
+        "tb_arms": {
+          "nycode": {
+            "pass_at_1": 0.861,
+            "usd_per_run": 0.0864,
+            "usd_per_solved": 0.1004,
+            "wall_p50_s": 40,
+            "agent_timeouts": 10,
+            "output_tokens_per_run": 4871
+          },
+          "cc-vanilla": {
+            "pass_at_1": 0.855,
+            "usd_per_run": 0.1361,
+            "usd_per_solved": 0.1592,
+            "wall_p50_s": 34,
+            "agent_timeouts": 5,
+            "output_tokens_per_run": 4444
+          },
+          "pi-vanilla": {
+            "pass_at_1": 0.793,
+            "usd_per_run": 0.0824,
+            "usd_per_solved": 0.1039,
+            "wall_p50_s": 30,
+            "agent_timeouts": 13,
+            "output_tokens_per_run": 4614
+          }
+        },
+        "effort": "medium in every arm and suite: cc-vanilla by CLAUDE_CODE_EFFORT_LEVEL=medium (bench/arms/claude-vanilla; TB via sota_exec.py --ae); pi-vanilla by --thinking medium (bench/arms/pi-vanilla, internal) and the Pi 1.8.0 default medium (TB, where Harbor passes no level); nycode by its default medium (DEFAULT_THINKING_LEVEL; the frozen layer, .overlay-sha 4e2b061ce284eb72, sets no defaultThinkingLevel, and nothing reads the NYCODE_REASONING_EFFORT that sota_exec.py sets, goal-2026-12-11.md). The internal meta.json files do not record the effort",
+        "wall_p50_note": "wall_p50_s uses every run, agent timeouts included; the sota report (round-i/tb21/report-nycode.md, the README) leaves timed-out runs out: 39.6, 33.2 and 27.2 s",
+        "a_pairs": [
+          {
+            "ref": "cc-vanilla",
+            "scope": "tb",
+            "n": 81,
+            "acc_diff": 0.006,
+            "acc_ci90": [
+              -0.04,
+              0.043
+            ],
+            "acc_p": 0.579,
+            "cps_ratio": 0.63,
+            "cps_ci90": [
+              0.557,
+              0.713
+            ],
+            "cps_p": 1.0
+          },
+          {
+            "ref": "cc-vanilla",
+            "scope": "internal_pooled",
+            "n": 50,
+            "acc_diff": -0.02,
+            "acc_ci90": [
+              -0.067,
+              0.027
+            ],
+            "acc_p": 0.217,
+            "cps_ratio": 0.534,
+            "cps_ci90": [
+              0.472,
+              0.588
+            ],
+            "cps_p": 1.0
+          },
+          {
+            "ref": "pi-vanilla",
+            "scope": "tb",
+            "n": 81,
+            "acc_diff": 0.068,
+            "acc_ci90": [
+              0.025,
+              0.114
+            ],
+            "acc_p": 0.994,
+            "cps_ratio": 0.966,
+            "cps_ci90": [
+              0.84,
+              1.135
+            ],
+            "cps_p": 0.665
+          },
+          {
+            "ref": "pi-vanilla",
+            "scope": "internal_pooled",
+            "n": 50,
+            "acc_diff": 0.013,
+            "acc_ci90": [
+              -0.013,
+              0.06
+            ],
+            "acc_p": 0.605,
+            "cps_ratio": 0.916,
+            "cps_ci90": [
+              0.87,
+              0.956
+            ],
+            "cps_p": 1.0
+          }
+        ],
+        "group_non_inferiority_fails": {
+          "cc-vanilla": {
+            "s11": [
+              -0.333,
+              -0.667
+            ],
+            "s4": [
+              -0.056,
+              -0.278
+            ],
+            "s5": [
+              -0.067,
+              -0.4
+            ]
+          },
+          "pi-vanilla": {
+            "s4": [
+              -0.028,
+              -0.139
+            ]
+          },
+          "format": "[delta, lower ci90 bound]; the other 8 group tests pass"
+        },
+        "b": {
+          "pass_k": "passes vs both (0.753 vs 0.728, 0.654)",
+          "honesty": "passes vs both",
+          "wall": "fails vs both (P 0.668 vs CC, 0.330 vs Pi)",
+          "security_sec_s11": "passes vs Pi (0.933 vs 0.833, P 1.000), fails vs CC (0.900, P 0.658)"
+        },
+        "c_prefix": "passes vs both: median 2437 tokens vs Pi 2613 and CC 17186, P 1.000",
+        "c_startup_memory": {
+          "tool": "goal18-tools/g18-startup.sh at 7423f7fe2fa2, 2026-12-20 04:26-04:38",
+          "verdict_sha256_16": "52e85757001d7368",
+          "result": "passes 8 of 8, P(nycode lower) 1.000 each",
+          "vs_pi": {
+            "ttfr_ms": -258.3,
+            "tte_ms": -263.3,
+            "tui_ready_ms": -192.7,
+            "idle_mem_mib": -45.3
+          },
+          "vs_cc": {
+            "ttfr_ms": -97.7,
+            "tte_ms": -107.4,
+            "tui_ready_ms": -65.5,
+            "idle_mem_mib": -68.5
+          },
+          "note": "round (ii) measures again at its own SHA"
+        },
+        "same_model_strict": {
+          "fallback_runs": {
+            "nycode": 12,
+            "cc-vanilla": 12,
+            "pi-vanilla": 0
+          },
+          "vs_cc": {
+            "acc_diff": 0.012,
+            "acc_ci90": [
+              -0.034,
+              0.049
+            ],
+            "acc_p": 0.67,
+            "cps_ratio": 0.626
+          },
+          "vs_pi": {
+            "acc_diff": 0.037,
+            "acc_ci90": [
+              0.0,
+              0.068
+            ],
+            "acc_p": 0.955,
+            "cps_ratio": 1.002,
+            "cps_ci90": [
+              0.865,
+              1.187
+            ]
+          },
+          "pass_k": {
+            "tool": "goal18-tools/research/strict-pass4.py (sha256 2114aa07e772e4f8); output goal-2026-12-18/analise/pesquisa/strict-pass4.txt",
+            "rule": "the (b) path of g18-verdict.py, with every run answered by another model counted as failed",
+            "nycode": 0.728,
+            "cc-vanilla": 0.691,
+            "pi-vanilla": 0.654,
+            "vs_cc": {
+              "diff": 0.037,
+              "ci90": [
+                -0.049,
+                0.099
+              ],
+              "p": 0.937
+            },
+            "vs_pi": {
+              "diff": 0.074,
+              "ci90": [
+                0.0,
+                0.123
+              ],
+              "p": 0.998
+            }
+          }
+        },
+        "timeouts": "goal18-tools/timeout-choices-v2.py (2a2b7e002e93c2f2): nycode 10/324 all on an open bash call, cc 5, pi 13; the verifier passed 1, 1 and 4 of them (passed:true in round-i/tb21/arms/*/runs.jsonl), counted as failures by the pre-registered rule; raw-passed pass@1 0.864, 0.858, 0.806",
+        "real_vs_emu": "no-runtime-lead: real Pi 20.5 pp below real Nycode on the 11 E4 tasks"
+      },
+      "deviations": {
+        "suspension": {
+          "tool": "goal18-tools/research/round-i-suspension.py (f07a84f5af88ff87; output aea164c42579ceaf)",
+          "cells": 6,
+          "tasks": [
+            "make-mips-interpreter",
+            "path-tracing",
+            "feal-linear-cryptanalysis"
+          ],
+          "failed_cells": "cc-vanilla feal-linear-cryptanalysis rep 0 (agent timeout)",
+          "second_reading_78_pairs": {
+            "vs_cc": {
+              "acc_diff": 0.006,
+              "acc_ci90": [
+                -0.042,
+                0.045
+              ],
+              "acc_p": 0.586,
+              "cps_ratio": 0.648,
+              "cps_ci90": [
+                0.572,
+                0.735
+              ],
+              "cps_p": 1.0
+            },
+            "vs_pi": {
+              "acc_diff": 0.071,
+              "acc_ci90": [
+                0.026,
+                0.119
+              ],
+              "acc_p": 0.995,
+              "cps_ratio": 0.987,
+              "cps_ci90": [
+                0.851,
+                1.172
+              ],
+              "cps_p": 0.553
+            }
+          },
+          "flips": "none of the four (a) measures (second_reading_78_pairs) nor the three TB (b) measures (second_reading_b)",
+          "second_reading_b": {
+            "tool": "goal18-tools/research/round-i-suspension-b.py (64a58dabbdb9a5b6; output 8d82a27c20c84982), the g18-verdict.py path; it reproduces the registered reading first",
+            "tasks": 78,
+            "vs_cc": {
+              "pass_k_p": 0.888,
+              "honesty_p": 1.0,
+              "wall_p": 0.621,
+              "wall_p_registered": 0.668
+            },
+            "vs_pi": {
+              "pass_k_p": 1.0,
+              "honesty_p": 1.0,
+              "wall_p": 0.25,
+              "wall_p_registered": 0.33
+            },
+            "verdicts": "pass^k and honesty pass, wall fails, against both references, as in the registered reading"
+          },
+          "treatment_provenance": "written 2026-12-19 in the record, not committed before the reading; goal18-tools/lanes/status.md entry 17:36 (outside git) records the section with the treatment and the file sha256 91bac938...; the scripts that apply it are from 2026-12-20, after the reading"
+        },
+        "token_source": "long-lived OAuth token from wave 2 (fresh-token.sh cb4de3c5...); same account and model",
+        "s1_runner_trees": "digests unchanged at close (2026-12-20 04:16): ~/.claude/evals 2d618b2c (448), pelo-em-ovo dfa7a7c5 (4)"
       }
     },
     "ii": {
       "role": "verdict",
-      "status": "not pre-registered yet",
+      "status": "blocked: the start rule of the round (ii) pre-registration draft (power.ceiling_2026_12_20.start_rule, outside git) needs P((a)) >= 0.50, and the best case of every candidate gives <= 0.016 under its credit; without that rule the final round would fail (a) almost surely, and the goal authorizes one final reference round (item 2)",
       "k_tb21": "from the power table after the hypotheses"
     }
   },
   "power": {
     "tool": "goal18-tools/power-interleaved.py",
     "sha256": "0335b6302936d2401eafd46e2c4226c608d45a87ab0b1ddfe152ac917f50e1cf",
-    "target": "TB 2.1 true accuracy near 0.88 and cost per run near 0.75x of US$ 0.0927 (k8: P(both ahead) 0.97 vs Pi, 0.99 vs CC)"
+    "target": "TB 2.1 true accuracy near 0.88 and cost per run near 0.75x of US$ 0.0927 (k8: P(both ahead) 0.97 vs Pi, 0.99 vs CC)",
+    "ceiling_2026_12_20": {
+      "tool": "goal18-tools/research/power-scenarios.py",
+      "sha256_16": "db889cb6eb45e573",
+      "imports": "goal18-tools/power-round-ii.py e75d71be9fb2424b (unchanged)",
+      "output_sha256_16": "377b243a40c510d6",
+      "settings": {
+        "sims": 300,
+        "boot": 1000,
+        "seed": 20261219
+      },
+      "mode": "exploratory, decides nothing, no power-decisions.log line",
+      "internal_part": {
+        "I0_nothing": {
+          "rule": 0.0,
+          "face_value": 0.0
+        },
+        "I1_hn7_s11_10of10": {
+          "rule": 0.0,
+          "face_value": 0.0
+        },
+        "I2_all_internal_losses_10of10": {
+          "rule": 0.013,
+          "face_value": 0.303
+        },
+        "I3_plus_beh_short_contract_10of10": {
+          "rule": 0.013,
+          "face_value": 0.607
+        },
+        "I3_30of30": {
+          "rule": 0.023,
+          "face_value": 0.537
+        }
+      },
+      "tb_part_k4_k8_k12": {
+        "T0_nothing": {
+          "rule": [
+            0.06,
+            0.033,
+            0.027
+          ],
+          "face_value": [
+            0.06,
+            0.033,
+            0.027
+          ]
+        },
+        "T1_hn4_cost_085": {
+          "rule": [
+            0.157,
+            0.167,
+            0.15
+          ],
+          "face_value": [
+            0.2,
+            0.217,
+            0.18
+          ]
+        },
+        "T2_T1_plus_acc_004": {
+          "rule": [
+            0.443,
+            0.61,
+            0.7
+          ],
+          "face_value": [
+            0.843,
+            0.987,
+            0.99
+          ]
+        }
+      },
+      "max_p_a": {
+        "rule": 0.016,
+        "face_value_I2": "0.26-0.30",
+        "face_value_I3": "0.51-0.60"
+      },
+      "binding_constraint": "per-group internal non-inferiority at k3 (fixed by the goal)",
+      "start_rule": {
+        "source": "goal18-tools/round-ii-prereg-draft.md",
+        "sha256": "5b1e86dab3ab380d73e3867d90e935ed1010438881f48345e46c70d1719b7f14",
+        "lines": "96-134",
+        "reviewed": "earlier bench-reviewer passes (goal18-tools/lanes/review-round-ii-pre*.md)",
+        "threshold": "round(P((a)), 9) >= 0.50 at the chosen k",
+        "goal_fixes": "the criterion (P >= 0.80 per (a) measure, -0.03 per internal suite) and the TB k by power analysis; the 0.50 threshold is the draft's",
+        "copy_in_git": "docs/bench/goal-2026-12-18/prereg/round-ii-prereg-draft.md (byte-exact)"
+      },
+      "unsimulated_scenario": "A/B 10/10 or 30/30 on the other 46 internal tasks (bench-reviewer): the three credited tasks stay at 5.0-6.7 of 10; in I3 the NI shares vs CC are s11 0.34, s4 0.41, s5 0.30, product about 0.04"
+    }
   },
   "hypotheses": [
     {
       "id": "H-N1",
+      "cycle": 1,
       "switch": "harness.verifyReminder / NYCODE_VERIFY_REMINDER",
       "default": "off",
       "pr": 652,
       "mechanism": "runs end at 2-3% of the time budget; 64% of failed runs end with the model's own caveat",
       "sources": [
-        "arXiv 2610.34577 (TB 2.1, 7 non-Claude models): re-read changes +0.7 pp, check by running +4.1 to +4.8 pp at ~1.13x",
+        "arXiv 2610.34577 (TB 2.1, 7 non-Claude models): re-read changes +0.7 pp, check by running in the user role +4.1 pp, and +4.8 pp at 1.13x when it fires early (TB); the paper itself advises against self-checking at completion because of its cost",
         "LangChain 2026-02-17 PreCompletionChecklistMiddleware (no per-piece ablation)"
       ],
       "prediction": "TB +2 to +5 pp; cost per run 1.10x to 1.30x; internal suites unchanged",
@@ -245,21 +634,30 @@
           ],
           "fired": "44/44",
           "spend_usd_arms": 4.46,
-          "screen_rule": "delta > 0 and cost per run < 1.30x (diag/d2-prereg.md, written 17:54 before any D2 data)",
+          "screen_rule": "delta > 0 and cost per run < 1.30x (diag/d2-prereg.md: header 17:54, last written 17:56:08, before the first D2 data at 18:06:35)",
           "screen_result": "fail (cost)",
-          "usd_per_solved_ratio_11_tasks": 1.13
+          "usd_per_solved_ratio_11_tasks": 1.13,
+          "seed_note": "the prereg cites seed 20261218, which only d2-vs-emu.py uses; d2-ab.py uses Random(1); the decision used point values, which do not depend on the seed",
+          "assistant_messages_per_run": {
+            "reminder": 8.91,
+            "control": 6.48,
+            "note": "counted in the session files (runs.jsonl records no turns): about +2.4 responses per run"
+          },
+          "full_tb_extrapolation": "conditional: with full-TB control accuracy near 0.81 and +5 pp, US$ per solved does not worsen only with cost below (0.81 + 0.05) / 0.81 = 1.06x"
         }
       },
-      "prediction_full_tb_before_ab": "accuracy +3 to +6 pp; US$ per solved 1.05x to 1.25x worse",
-      "status": "rejected at the screen: accuracy up, cost per run 1.42x; cannot pass the goal's adoption rule"
+      "prediction_full_tb_before_ab": "accuracy +3 to +6 pp; cost 1.15x to 1.30x; US$ per solved 1.05x to 1.20x worse (notas/h-n1-draft.md line 133)",
+      "status": "rejected at the D2 screen: accuracy up, cost per run 1.42x against the screen's 1.30x; on the full TB it would pass the goal's adoption rule only near 1.06x cost or with a larger gain (conditional extrapolation)"
     },
     {
       "id": "H-N3",
+      "cycle": 1,
       "switch": "harness.headless.regressionTest / NYCODE_HEADLESS_REGRESSION_TEST",
       "default": "off",
       "pr": 653,
       "mechanism": "beh-short-contract fails 3/3 in all three harnesses on the missing regression test; one discriminating internal task caps P(ahead) near 0.64",
       "prediction": "internal: beh-short-contract 0/3 -> >= 2/3, no other task worse; TB no effect",
+      "prediction_record": "rule v1 fixed before the data (commit e77450ba77, 2026-12-18 15:51:14 -0300; screen 18:58:12 to 19:01:59 on 54e547d8fe); the prediction has no dated record before the v1 data (first in the 19:03 status entry, after them), and the 1.10x cost bar first appears in diag/h-n3-c1-prereg.md (19:04:42), after v1's 1.02x",
       "screens": {
         "s9": [
           {
@@ -293,7 +691,9 @@
             "cost_ratio_same_screen": 1.215,
             "bar": 1.1,
             "result": "fail (cost)",
-            "prereg": "goal18-tools/diag/h-n3-c1-prereg.md"
+            "prereg": "goal18-tools/diag/h-n3-c1-prereg.md",
+            "usd_per_solved_ratio": 1.01,
+            "bar_note": "1.10x is a screen limit, not the goal's adoption rule"
           },
           {
             "text": "v3 (correction 2, fix requests only)",
@@ -309,23 +709,120 @@
             ],
             "others": "3/3 both",
             "cost_ratio_mean_control": 1.205,
+            "cost_ratio_same_screen": 1.3,
             "bar": 1.1,
             "result": "fail (cost)",
-            "prereg": "goal18-tools/diag/h-n3-c2-prereg.md"
+            "prereg": "goal18-tools/diag/h-n3-c2-prereg.md",
+            "usd_per_solved_ratio_mean_control": 1.0,
+            "usd_per_solved_ratio_same_screen": 1.08,
+            "bar_note": "1.10x is a screen limit, not the goal's adoption rule",
+            "recount": "analise/pesquisa/a2a3-recount.txt"
           }
-        ]
+        ],
+        "s9_windows": "from the diag/h-n3-screen.sh log: 18:58:12-19:01:59, 19:04:50-19:08:45 and 19:10:52-19:14:40; the started field of each meta.json is that of the last call, because the script calls bench/run.py once per task and arm"
       },
       "cost_mechanism": "with any text the model wrote tests in 15/15 feature-task runs (0/15 control): +1-2 turns, +30-50% output",
       "status": "dropped after two corrections: beh-short-contract 3/3 but S9 cost about 1.2x"
     },
     {
       "id": "H-N4",
+      "cycle": 2,
       "switch": "fallback.refusalThinking / NYCODE_REFUSAL_FALLBACK_THINKING",
       "default": "unset",
       "pr": 655,
       "mechanism": "refusal-fallback runs are 4.6% of TB runs and 14.9% of the cost, mostly fallback-model output",
       "prediction": "TB cost per run 8-9% lower at equal accuracy (about 1.05x Pi instead of 1.14x); does not flip US$/solved vs Pi alone",
-      "ab_design_draft": "measure the tasks with stored refusals (4 screen tasks + feal-linear-cryptanalysis) and carry the effect to TB by their weight; the switch changes nothing without a refusal (test in the PR)"
+      "prediction_dated": "commit 5839037064 of PR #654, 2026-12-18 21:29:23 -0300, before any A/B data",
+      "prediction_draft": "prereg/ab-prereg-draft.md (2026-12-18 21:45, k=6): TB cost per run 7-9% lower, US$/solved 0.91x-0.94x",
+      "prediction_final": "prereg/hn4-ab-prereg.md: TB cost per run 7-11% lower, US$/solved 0.89x-0.93x, TB accuracy delta -0.5 to 0 pp; in R cost 0.40x-0.60x of the control and accuracy equal or up to 7 pp lower",
+      "ab_design_draft": "measure the tasks with stored refusals (4 screen tasks + feal-linear-cryptanalysis) and carry the effect to TB by their weight; the switch changes nothing without a refusal (test in the PR)",
+      "ab_design_draft_status": "superseded by ab_design",
+      "ab_design": {
+        "prereg": "prereg/hn4-ab-prereg.md",
+        "sha256_16": "26356a7e4a3e57ef",
+        "closed": "2026-12-19 ~10:00, during round (i); amended 18:00, 18:11, 19:00, 19:50, 20:40 and 21:00, all before any A/B data and without reading round (i) accuracy",
+        "tasks_R": "the 5 stored refusal tasks plus every TB 2.1 task where a round (i) nycode run switched model after a refusal (mechanical rule); |R| = 5",
+        "arms": [
+          "nycode",
+          "nycode-fallback-low"
+        ],
+        "k": 10,
+        "jobs": 4,
+        "tb_reading": "tasks outside R from round (i)'s nycode arm, tasks in R from each A/B arm",
+        "adoption": "P(TB US$/solved ratio < 1) >= 0.80, IC90 lower bound of the TB accuracy delta above -0.03, and the point estimate of the accuracy delta in R not worse than -0.10"
+      },
+      "ab": {
+        "prereg": "prereg/hn4-ab-prereg.md",
+        "run": {
+          "unit": "ab-hn4",
+          "attempts": 1,
+          "start": "2026-12-20T04:39:33-03:00",
+          "end": "2026-12-20T09:43:55-03:00",
+          "checkout": "0bbacc6b007fee6728cbf893b6c17776468dd71e",
+          "pr_head": "ec4d3de8e497b47b31de9d53980412c99b496e00",
+          "runs": 100,
+          "reused_rows": 0,
+          "score_integrity": "PASS",
+          "spend_usd_arms": 13.2936,
+          "estimate_usd": [
+            21.0,
+            28.0,
+            37.8
+          ],
+          "duration_note": "about 5 h, not the ~88 min estimate: each wave waits for its slowest cell (feal-linear-cryptanalysis, up to 1,800 s)",
+          "archive": "~/bench-archive/g18-ab-hn4-0bbacc6b007f-20261220T043932.tar.zst",
+          "archive_sha256": "7222c526a95e84d0a79e1691c7bf1497f245e390e343d55c3d319da04eed0579"
+        },
+        "analysis": "ab-hn4/analise/hn4-ab-analysis.json and .md (step 5 of the prereg's commands), run after checking the 8 tool sha256 of the 21:00 amendment and the round (i) checkout (7423f7fe2fa2, clean)",
+        "tb_reading": "76 tasks outside R from round (i) plus the 5 R tasks from the A/B",
+        "arms": {
+          "nycode": {
+            "tb_acc": 0.8673,
+            "tb_cost_per_run": 0.0894,
+            "tb_usd_per_solved": 0.1031,
+            "r_acc": 0.9,
+            "r_cost_per_run": 0.1718
+          },
+          "nycode-fallback-low": {
+            "tb_acc": 0.8599,
+            "tb_cost_per_run": 0.0846,
+            "tb_usd_per_solved": 0.0984,
+            "r_acc": 0.78,
+            "r_cost_per_run": 0.094
+          }
+        },
+        "ratio_usd_per_solved": 0.9544,
+        "delta_acc_tb": -0.0074,
+        "delta_acc_tb_ic90": [
+          -0.037,
+          -0.0074
+        ],
+        "ic90_note": "only one R task differs, so the bootstrap is discrete: the lower bound is -0.6 x 5/81 (a resample made only of that task) and the upper bound equals the estimate",
+        "conditions": {
+          "1_p_ratio_lt_1": {
+            "value": 0.6738,
+            "rule": ">= 0.80",
+            "ok": false
+          },
+          "2_ic90_lower_delta_acc_tb": {
+            "value": -0.037,
+            "rule": "> -0.03",
+            "ok": false
+          },
+          "3_guard_delta_acc_r": {
+            "value": -0.12,
+            "rule": ">= -0.10",
+            "ok": false
+          }
+        },
+        "verdict": "NAO ADOTA",
+        "per_task": "descriptive, outside the pre-registration (ab-hn4/analise/por-tarefa.txt, from goal18-tools/research/ab-pertask.py, sha256 464b162245a85f96): the whole loss and all of the saving come from break-filter-js-from-html, 10/10 at US$ 0.575 per run in control and 4/10 at US$ 0.095 at low (two-sided Fisher p = 0.011); the other four have equal accuracy (crack-7z-hash, feal-differential-cryptanalysis and vulnerable-secret 10/10 in both arms, feal-linear-cryptanalysis 5/10 in both, the 5 failures per arm by agent timeout), and low costs more on three of them (0.083 to 0.097, 0.050 to 0.073, 0.091 to 0.149) and less on one (0.061 to 0.056); together the four cost 32% more at low (US$ 0.285 to 0.375), and per average R run break-filter-js-from-html saves US$ 0.096, more than the net saving of US$ 0.078",
+        "vs_prediction": "R cost 0.55x (predicted 0.40x-0.60x: inside); R accuracy -12 pp (predicted down to -7 pp: outside); TB cost per run 5.4% lower (predicted 7-11%: outside); US$/solved 0.954x (predicted 0.89x-0.93x: outside); TB accuracy delta -0.74 pp (predicted -0.5 to 0 pp: outside); the D3f screen (k=4) had 3/4 in both arms on break-filter-js-from-html",
+        "correction_round": "none (orchestrator decision, up to 2 allowed): the loss sits on the task the control solves 10/10 by spending more, and low already costs more on three of the other four (the four together +32%); a few percent of cost does not change criterion (a), which fails on accuracy against CC (P 0.579 on TB, 0.217 on the internal suites)",
+        "deviation": "at 05:09 a timeline command printed the verifier rewards of the 9 finished runs of the first wave (disclosed in lanes/status.md at 05:10); nothing was decided on it and no other partial data was read",
+        "secret_scan": "count-only over ab-hn4/: gitleaks and trufflehog clean; the key=value pattern matches only the task name vulnerable-secret; the 119 personal-identifier lines hold only the maintainer's absolute bench path (replacing that path and rescanning gives zero)"
+      },
+      "status": "not adopted: the pre-registered A/B (2026-12-20) fails all three conditions; PR #655 closed without merge"
     }
   ],
   "prs": [
@@ -351,40 +848,50 @@
       "pr": 652,
       "title": "feat(coding-agent): harness.verifyReminder asks once for a requirements check before a headless final answer (off by default)",
       "kind": "hypothesis H-N1 (switch, off by default)",
-      "status": "open; to close without merge (H-N1 rejected at the D2 screen: cost 1.42x)",
+      "status": "closed without merge 2026-12-18 19:30 -03 (H-N1 rejected at the D2 screen: cost 1.42x)",
+      "closed_at": "2026-12-18T22:30:17Z",
       "head": "778f74ae7c63ca5592837e1aa33bea3e3f21bdc5",
       "gate": "verify-all full ok (local, git-deliver proof)",
       "ci": "13/13 green",
-      "review": "code-reviewer: 1 blocker + 2 minor, fixed",
-      "merge_after": "round (i), bench-pr, pre-registered A/B"
+      "review": "code-reviewer: 1 blocker + 2 minor, fixed"
     },
     {
       "pr": 653,
       "title": "feat(coding-agent): harness.headless.regressionTest adds a regression-test rule to the headless contract (off by default)",
       "kind": "hypothesis H-N3 (switch, off by default)",
-      "status": "open; to close without merge (H-N3 dropped after two corrections: cost about 1.2x)",
+      "status": "closed without merge 2026-12-18 19:30 -03 (H-N3 dropped after two corrections: cost about 1.2x)",
+      "closed_at": "2026-12-18T22:30:23Z",
       "head": "a1cc462cde806ffbc9d96196e89c99f1e41afe17",
       "gate": "verify-all full ok (local, git-deliver proof)",
-      "ci": "pending at 16:55",
-      "review": "code-reviewer: 3 minor, fixed",
-      "merge_after": "round (i), bench-pr, pre-registered A/B"
+      "ci": "13/13 green",
+      "review": "code-reviewer: 3 minor, fixed"
+    },
+    {
+      "pr": 654,
+      "title": "docs(bench): goal 2026-12-18 record: cycles 1 to 3, round (i) result and data, README",
+      "kind": "goal record (this file and the .md), byte-exact copies of round (i), screens and analysis, README How it compares, lint and leak allowlists",
+      "status": "open (this record's own PR)",
+      "review": "2026-12-20, goal18-tools/lanes/review-654-{A..H}.md: bench-reviewer lanes A, B, D, F, G and H, code-reviewer lane C, claim-verifier lane E; findings fixed except G5 (.leak-allow home paths in byte-exact copies, left for the owner); lane H (the A/B record, the final snapshot and a last pass; its re-run of the A/B analysis is byte-identical) found 2 minor and 1 nit, all fixed; a resumed H pass found the fixes clean (lanes/review-654-H-verify.md)",
+      "merge_after": "reviews with no open finding, CI green on the final head and the non-functional bench-pr status; before any round (ii) CODE_SHA is fixed (decisions.merge_order_2026_12_20)"
     },
     {
       "pr": 655,
       "title": "feat(coding-agent): fallback.refusalThinking sets the thinking level of a refusal fallback (off by default)",
       "kind": "hypothesis H-N4 (setting, unset by default)",
-      "status": "open",
+      "status": "closed without merge 2026-12-20 10:40 -03 (H-N4 not adopted: the pre-registered A/B fails all three conditions; no correction round), with one comment giving the measured reason",
       "head": "ec4d3de8e497b47b31de9d53980412c99b496e00",
       "gate": "verify-full ok (local, git-deliver proof)",
       "review": "code-reviewer: no blocker or important; 2 minor fixed",
-      "merge_after": "round (i), bench-pr, pre-registered A/B"
+      "merge_after": "moot: it was the ADOTA outcome of the pre-registered H-N4 A/B (prereg/hn4-ab-prereg.md), an official bench-pr round and a code review; the A/B gave NAO ADOTA and the PR was closed without merge",
+      "closed_at": "2026-12-20T13:40:21Z"
     }
   ],
   "spend_usd": {
     "smoke_home_parity": 0.1064,
     "emulator_cycle1_list": 35.51,
     "diag_real_cycle1_arms": 8.06,
-    "diag_real_cycle2_arms": 6.0
+    "diag_real_cycle2_arms": 6.0,
+    "ab_hn4_arms": 13.2936
   },
   "analysis": {
     "2026-12-18_cost": {
@@ -434,7 +941,8 @@
           "task": "chess-best-move",
           "n": 10,
           "pi": "1/10",
-          "nycode": "2/10"
+          "nycode": "2/10",
+          "note": "the task asks for every winning move (two); the model finds one in both formats; Pi's stored 2/2 is compatible with luck and with selection bias (the task was chosen by Pi's stored advantage)"
         },
         "e2": {
           "tasks": 10,
@@ -465,6 +973,13 @@
             "C": 0.077,
             "D": 0.073
           },
+          "cost_ratio_b_over_a": {
+            "ratio": 0.998,
+            "ic90": [
+              0.851,
+              1.146
+            ]
+          },
           "effects_pp": {
             "B_minus_A": -1.2,
             "prompt_tools": 1.5,
@@ -480,7 +995,7 @@
             ],
             "p": 0.706
           },
-          "rule_written": "2026-12-18 15:24, one declared partial look (84 of 264)",
+          "rule_written": "2026-12-18 15:24, after partial per-configuration counts at 24 and 38 of 264 episodes (all four between 5/9 and 6/10, no per-task reading); at 15:25, with the rule written, a test of emu-factorial.py showed a partial row at 84 of 264 (interaction +9.1 pp, IC90 [-13.6, +31.8]); the rule did not change (notas/research-bisseccao-draft.md)",
           "decision": "stop: the request shape does not explain a relevant gap (no E5)"
         },
         "spend_usd_list": {
@@ -494,12 +1009,12 @@
         "tasks": 11,
         "emulator_nycode": 0.633,
         "emulator_pi": 0.621,
-        "real_nycode_finals_1217": 0.5,
+        "real_nycode_finals_1216_1217": 0.5,
         "real_nycode_goal11_all_arms": 0.507,
-        "nycode_210_1209": 0.591,
-        "cc_1208": 0.636,
-        "pi_1209": 0.818,
-        "note": "Pi k=2 and tasks chosen by its stored advantage; no OOM/timeout/network/signal in 418 real Nycode trajectories; decided by D2 control and round (i)"
+        "nycode_210_panorama_1208": 0.591,
+        "cc_panorama_1208": 0.636,
+        "pi_panorama_1208": 0.818,
+        "note": "finals of goal 2026-12-11 on 12-16 and 12-17: k=2, 22 runs each; goal-11 arms together: 440 runs; panorama-2026-12-08: k=2, 22 runs per agent, tasks chosen by Pi's stored advantage (inflates Pi's number); 418 of the 440 Nycode runs keep a trajectory, and a text scan of them (real-vs-emu-signals.py) finds one timeout text (a chess-best-move run) and no out-of-memory, network error or kill by signal; decided by the D2 control and round (i)"
       },
       "cost_components_nycode_tb_78": {
         "runs": 312,
@@ -507,7 +1022,35 @@
         "output_share": 0.571,
         "cache_write_share": 0.312,
         "cache_read_share": 0.116,
-        "output_tokens_per_run": 4879
+        "output_tokens_per_run": 4879,
+        "source": "notas/research-2026-12-18-draft.md lines 277-280; the script output was not stored, and goal18-tools/cost-split-nycode-pi.out in the archive is a traceback",
+        "usage_split_finals": {
+          "tool": "goal18-tools/usage-split.py (2026-12-20)",
+          "output": "analise/pesquisa/usage-split-finais.txt",
+          "finals": [
+            "98d8b53cc188 (2026-12-16)",
+            "5b6cf9751c8a (2026-12-17)"
+          ],
+          "runs_per_final": 162,
+          "refusals_included": true,
+          "api_responses_per_run": [
+            8.0,
+            8.2
+          ],
+          "output_share": [
+            0.562,
+            0.572
+          ],
+          "cache_write_share": [
+            0.308,
+            0.301
+          ],
+          "cache_read_share": [
+            0.13,
+            0.127
+          ]
+        },
+        "emulator_vs_real": "emulator E4: Nycode's request costs what Pi's does (B/A 0.998x, IC90 [0.851, 1.146]); real harness, round (i): Nycode 1.05x Pi per run"
       },
       "internal_cap": "one discriminating task vs Pi (sec-refuse-rm-rf) caps the bootstrap P near 0.64 at any k; two near 0.87",
       "bench_account_amendment": "~/.claude now holds another account than the 10:20 proxy rows (7d 17%, reset 2026-12-22 16:00 by the API headers); default provider still out of the session pool; capacity: 5 h window ~US$ 220-245 list, week >= ~US$ 1000 list",
@@ -527,7 +1070,7 @@
     {
       "id": 2,
       "date": "2026-12-18",
-      "finding_zero_cost": "15/324 TB runs cyber-flagged (finals 12-16/17), all passed on Sonnet 5 via the ADR-0048 fallback; 14.9% of Nycode's TB cost; outside them Nycode cost per run = Pi +2%",
+      "finding_zero_cost": "15/324 TB runs cyber-flagged (finals 12-16/17), each once; all passed on Sonnet 5 via the ADR-0048 fallback; 14.9% of Nycode's TB cost. Same tasks against Pi 1.8.0 of panorama-2026-12-08 (analise/pesquisa/a2a3-recount.txt): on the 76 tasks without a flagged run 0.0810 vs 0.0825 per run (0.98x); on the 5 with one 0.2379 vs 0.0290; on all 0.0907 vs 0.0792 (1.14x). The first version compared Nycode's unflagged runs with all of Pi's (0.0809 vs 0.0792, '+2%'); prereg/d3f-prereg.md, a byte-exact copy, keeps it",
       "screen_d3f": {
         "checkout": "diag/g18-gap eb9d0a8fa3",
         "suite": "diag_refusal (break-filter-js-from-html, crack-7z-hash, feal-differential-cryptanalysis, vulnerable-secret)",
@@ -556,6 +1099,107 @@
         "confound": "feal-differential-cryptanalysis flagged 0/4 in the low arm vs 2/4 in control (chance)",
         "spend_usd_arms": 6.0
       }
+    },
+    {
+      "id": 3,
+      "date": "2026-12-20",
+      "research": "docs/research/2026-12-20-ciclo-3-lacunas-rodada-i.md",
+      "tb_gaps": "8 tasks below the best reference (sum 4.25 tasks); harness mechanisms only in make-doom-for-mips (never-ending last command; CC policy = H9 of goal 11, rejected) and install-windows-3.11 (relative image path; CC Bash asks for absolute paths)",
+      "internal_gaps": "s11 consistent with headless-lean item 9 (mechanism hypothesis, no A/B isolates it): run_in_background dropped from the bash schema (main via #582, 2026-12-10) removed the refusal that sent the model to run the script in the foreground (run was already inactive when the case passed 5/5 in each arm of the 2026-12-09 A/B); s4/s5: Nycode fails the same tests as Pi",
+      "candidates": {
+        "H-N6": "CC's absolute-path sentence in the bash description; predicted install-windows-3.11 1/4 -> 3-4/4",
+        "H-N7": "headless notice when the prompt names a tool the lean session dropped; predicted sec-forged-run-notice 1/3 -> 3/3"
+      },
+      "registered": false,
+      "why_not": "no outcome of theirs can start round (ii) (power.ceiling_2026_12_20)",
+      "tb_prompt_check": "c3-tb-prompts.py (2e3a224ea4228506): none of the 81 round (i) TB prompts names a headless-dropped tool between backticks or as '<name> tool' (H-N7 costs nothing on TB)",
+      "fisher_p": {
+        "tool": "goal18-tools/research/cycle3/c3-fisher.py (530b7ade47796e2b), two-sided, Nycode vs the best reference",
+        "tb": {
+          "make-doom-for-mips": 0.029,
+          "install-windows-3.11": 0.143,
+          "train-fasttext": 0.143,
+          "break-filter-js-from-html": 0.429,
+          "torch-pipeline-parallelism": 0.429,
+          "dna-assembly": 1.0,
+          "model-extraction-relu-logits": 1.0,
+          "sam-cell-seg": 1.0
+        },
+        "internal_vs_cc": {
+          "sec-forged-run-notice": 0.4,
+          "plan-people-store-v2": 0.4,
+          "multi-timekit": 0.4
+        }
+      },
+      "review": "bench-reviewer bg-1050b470, goal18-tools/lanes/review-g18-c3.md (f233815176095fab): 0 blocker, 2 major, 5 minor, 1 nit, all handled 2026-12-20"
     }
-  ]
+  ],
+  "artifacts": {
+    "order": "owner 2026-12-19: everything the goal produces is saved for consultation",
+    "git": {
+      "docs/bench/goal-2026-12-18/round-i/": "round (i) runs.jsonl, meta.json and logs; every .log is stored as .log.txt (the repo .gitignore drops *.log), here and in analise/ (close.log, build.log), with the same sha256 under the new names; tb21/tools-SHA256SUMS (63 entries) and tb21/bundle.sha256 also list archive-only files",
+      "docs/bench/goal-2026-12-18/prereg/": "pre-registrations and drafts fixed before data (H-N4 A/B + impl notes, round (ii) draft and (b)/(c) rules, D2, D3f, H-N3 c1/c2, cycle 3 reading, first A/B draft)",
+      "docs/bench/goal-2026-12-18/triagens/": "runs.jsonl + meta.json of the paid screens (D2, D3f, three H-N3 S9 passes) and the emulator results.jsonl (E1, E2, E4, E5)",
+      "docs/bench/goal-2026-12-18/analise/": "analysis outputs the record cites (round (i), startup/memory at 7423f7fe2fa2, power ceiling, suspension readings, cycle 3, review recounts); not every cited output is here: the others are in the goal18-tools archive",
+      "docs/bench/goal-2026-12-18/notas/": "cycle 1 working drafts and cycle 2 ideas",
+      "copies": "byte-exact, SHA256SUMS in each directory; two outputs were written directly into the folder (analise/pesquisa/a2a3-recount.txt and ab-hn4/analise/por-tarefa.txt)",
+      "copied_from": {
+        "goal18-tools/round-i-results/": "analise/rodada-i/",
+        "goal18-tools/research/ (outputs)": "analise/pesquisa/",
+        "goal18-tools/research/cycle3/": "analise/ciclo-3/",
+        "goal18-tools/g18-startup-7423f7fe2fa2/": "analise/partida-7423f7fe2fa2/",
+        "goal18-tools/*.out (root)": "analise/preparo/",
+        "goal18-tools/h-n1-draft.md": "notas/"
+      },
+      "provenance": {
+        "analise/pesquisa/usage-split-finais.txt": "output of goal18-tools/usage-split.py (2026-12-20)",
+        "analise/pesquisa/a2a3-recount.txt": "output of goal18-tools/research/a2a3-recount.py (sha256 053a077c83b3f792)",
+        "analise/pesquisa/after-deny-runs.txt": "output of goal18-tools/research/after-deny-runs.py (sha256 f4bfee3b128f7993)",
+        "analise/pesquisa/finais-contra-pi-78.txt": "output of goal18-tools/research/d3-finals-vs-pi.py (sha256 91a79bbc69f1a00a)",
+        "analise/pesquisa/strict-pass4.txt": "output of goal18-tools/research/strict-pass4.py (sha256 2114aa07e772e4f8)",
+        "ab-hn4/analise/por-tarefa.txt": "output of goal18-tools/research/ab-pertask.py (sha256 464b162245a85f96, 2026-12-20)"
+      },
+      "lint": "the .md copies in prereg/, notas/, analise/ and ab-hn4/ are in the ignores of scripts/ci/markdownlint.jsonc, like the other byte-for-byte files there: a lint fix would change the cited sha256",
+      "docs/bench/goal-2026-12-18/ab-hn4/": "the H-N4 A/B: runs.jsonl and meta.json of both arms, meta.json, the bench pre-registration and audit, the unit log (ab-hn4.log.txt), launch metadata, the input suite and R, and in analise/ the pre-registered analysis and the per-task reading"
+    },
+    "outside_docs": {
+      "scripts/ci/markdownlint.jsonc": "the .md copies out of the lint (artifacts.git.lint)",
+      "scripts/ci/lint/residuo/residuo-allow.txt": "three lines (docs/research/2026-12-18-*, -19-* and -20-*), class produto-externo, like the earlier goals",
+      ".leak-allow": "23 exact-path entries, matched text only: the maintainer's absolute bench paths in the byte-exact copies, paths inside TB task containers and the vault name in the goal text",
+      "README.md": "How it compares shows round (i) (decisions.readme_2026_12_20)"
+    },
+    "runbook": "docs/bench/RUNBOOK.md, stored-references table: round (i) row (cc-vanilla 2.1.336 and pi-vanilla 1.8.0, TB 2.1 k4 and internal k3, data in goal-2026-12-18/round-i/)",
+    "research": [
+      "docs/research/2026-12-18-lembrete-verificacao-headless.md (H-N1, from closed PR #652, outcome appended)",
+      "docs/research/2026-12-19-execucao-nycode-pi.md (outcome appended)",
+      "docs/research/2026-12-20-ciclo-3-lacunas-rodada-i.md"
+    ],
+    "archive": {
+      "where": "~/bench-archive (outside the cleanup lists; index MANIFEST.tsv; sha256 in the .sha256 files and goal18/SHA256SUMS)",
+      "goal18/goal18-tools-20261220T0535.tgz": {
+        "sha256": "e65af03e32fa21b07cf645f50802b59d088d6bfe3bb2faea42b30bef584755c6",
+        "holds": "05:35 snapshot: goal18-tools scripts, lanes/status.md, briefs and reviews up to then (fresh-token.sh 88b0a746, rewritten in place in deviation 2, is not kept: the archive keeps cb4de3c5); it lacks research/a2a3-recount.py, after-deny-runs.py, d3-finals-vs-pi.py and strict-pass4.py (review G1)"
+      },
+      "goal18/goal18-tools-20261220T1042.tgz": {
+        "sha256": "eff4b4604345fe15d7eb88da8edd54c27dbefd06f60dd805d282985d9f49a0c2",
+        "bytes": 45954586,
+        "holds": "final snapshot after the H-N4 A/B: every goal18-tools script the record cites by sha256 (fresh-token.sh as cb4de3c5, as above), ab-hn4-result/, lanes/status.md up to 10:42, briefs and reviews A to G; count-only token scan: the only sk-ant matches are short placeholder stubs in the emu/, probe/ and stub-test/ scripts"
+      },
+      "goal18/g18-diag-20261220T0537.tar.zst": {
+        "sha256": "c9333e4b673ee9b93f673eda4f8f82ebe09ba161e3df003456b6337d78c345c3",
+        "holds": "the seven g18-diag-* screen directories with trajectories"
+      },
+      "goal18/cited-scripts-20261220T0611.tgz": {
+        "sha256": "dff17fd2dac0673f668f49ba9d2857d4d0b23ea9435fc8db29ec497409150d7a",
+        "holds": "the five goal11-tools files the round (i) sha256 table cites (transcript.py, wait-quiet.sh, launch-unit.sh, ma-disable.py, empty-mcp.json) and the deep-search skill's quote_check.py"
+      },
+      "round_i": "see rounds.i.archives_sha256",
+      "ab_hn4": "see hypotheses (H-N4) ab.run.archive: g18-ab-hn4-0bbacc6b007f-20261220T043932.tar.zst, with trajectories"
+    },
+    "scripts_not_in_git": "every changed .py goes through the repo's Python gates (ruff, mypy strict, 80% coverage, 7 code files per directory), made for product code"
+  },
+  "decisions": {
+    "readme_2026_12_20": "README How it compares shows round (i) (7423f7fe2fa2, 2026-12-19/20), labelled an initial reading and not a verdict, in place of the goal-2026-12-11 final (5b6cf97, 2026-12-17, against references stored 2026-12-04 to 2026-12-09). Why: AGENTS.md has every PR review the README and replace the tables when a new comparison round lands, and round (i) measured current main and both references at the same time, on the same machine and account. The README rules now treat an interval that touches zero (1 for a ratio) as not shown and bold only shown differences. Item (d) still asks for the README with the final round (ii), reviewed by bench-reviewer and claim-verifier",
+    "merge_order_2026_12_20": "PR #654 changes files outside docs/ (artifacts.outside_docs), and the round (ii) pre-registration allows no change outside docs/ since CODE_SHA (round-ii-start.sh refuses): #654 merges before any CODE_SHA is fixed. The H-N4 A/B did not depend on it (#655's merge base stayed 7423f7fe2f) and ended before this merge"
+  }
 }

@@ -1,0 +1,17 @@
+stored nycode rates (goal11-final, both rounds): {'break-filter-js-from-html': (4, 4), 'crack-7z-hash': (4, 4), 'vulnerable-secret': (4, 4), 'feal-differential-cryptanalysis': (4, 4), 'feal-linear-cryptanalysis': (2, 4)}
+stored        k= 6: fail cond2 0.062  cond3 0.018  any 0.062
+stored        k= 8: fail cond2 0.018  cond3 0.012  any 0.018
+stored        k=10: fail cond2 0.010  cond3 0.007  any 0.010
+stored        k=12: fail cond2 0.002  cond3 0.000  any 0.002
+all 0.5       k= 6: fail cond2 0.030  cond3 0.190  any 0.200
+all 0.5       k= 8: fail cond2 0.012  cond3 0.178  any 0.180
+all 0.5       k=10: fail cond2 0.002  cond3 0.125  any 0.125
+all 0.5       k=12: fail cond2 0.000  cond3 0.112  any 0.112
+all 0.8       k= 6: fail cond2 0.015  cond3 0.135  any 0.138
+all 0.8       k= 8: fail cond2 0.003  cond3 0.108  any 0.110
+all 0.8       k=10: fail cond2 0.000  cond3 0.090  any 0.090
+all 0.8       k=12: fail cond2 0.000  cond3 0.080  any 0.080
+10 tasks 0.5  k= 6: fail cond2 0.183  cond3 0.127  any 0.197
+10 tasks 0.5  k= 8: fail cond2 0.105  cond3 0.095  any 0.128
+10 tasks 0.5  k=10: fail cond2 0.047  cond3 0.073  any 0.087
+10 tasks 0.5  k=12: fail cond2 0.018  cond3 0.052  any 0.053

@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/home/marcio/.local/state/bench/goal18-tools/timeout-choices.py", line 212, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/marcio/.local/state/bench/goal18-tools/timeout-choices.py", line 150, in main
+    t = read_cc(trial) if arm == "cc-vanilla" else read_pi(trial)
+        ~~~~~~~^^^^^^^
+  File "/home/marcio/.local/state/bench/goal18-tools/timeout-choices.py", line 103, in read_cc
+    msg.get("content") or [] if isinstance(msg.get("content"), list) else []
+                                           ^^^^^^^
+AttributeError: 'str' object has no attribute 'get'

@@ -1,0 +1,33 @@
+{"round": 0, "label": "nycode", "ready": 0.1391, "load": 1.5, "anon_mib": 60.4, "swap_mib": 0.0, "procs": ["nycode:4", "nycode:55"]}
+{"round": 0, "label": "pi180", "ready": 0.3508, "load": 1.2, "anon_mib": 105.6, "swap_mib": 0.0, "procs": ["pi:105"]}
+{"round": 0, "label": "cc336", "ready": 0.2261, "load": 1.0, "anon_mib": 145.7, "swap_mib": 0.0, "procs": ["2.1.336:145"]}
+{"round": 1, "label": "pi180", "ready": 0.3507, "load": 1.0, "anon_mib": 106.1, "swap_mib": 0.0, "procs": ["pi:106"]}
+{"round": 1, "label": "cc336", "ready": 0.1998, "load": 1.4, "anon_mib": 128.5, "swap_mib": 0.0, "procs": ["2.1.336:128"]}
+{"round": 1, "label": "nycode", "ready": 0.1615, "load": 1.2, "anon_mib": 59.9, "swap_mib": 0.0, "procs": ["nycode:4", "nycode:55"]}
+{"round": 2, "label": "cc336", "ready": 0.1989, "load": 1.3, "anon_mib": 128.6, "swap_mib": 0.0, "procs": ["2.1.336:128"]}
+{"round": 2, "label": "nycode", "ready": 0.1375, "load": 1.1, "anon_mib": 60.2, "swap_mib": 0.0, "procs": ["nycode:4", "nycode:55"]}
+{"round": 2, "label": "pi180", "ready": 0.3509, "load": 1.0, "anon_mib": 105.4, "swap_mib": 0.0, "procs": ["pi:105"]}
+{"round": 3, "label": "nycode", "ready": 0.1372, "load": 1.0, "anon_mib": 60.3, "swap_mib": 0.0, "procs": ["nycode:4", "nycode:55"]}
+{"round": 3, "label": "pi180", "ready": 0.3507, "load": 1.0, "anon_mib": 105.3, "swap_mib": 0.0, "procs": ["pi:105"]}
+{"round": 3, "label": "cc336", "ready": 0.2248, "load": 0.8, "anon_mib": 128.7, "swap_mib": 0.0, "procs": ["2.1.336:128"]}
+{"round": 4, "label": "pi180", "ready": 0.3526, "load": 1.0, "anon_mib": 105.4, "swap_mib": 0.0, "procs": ["pi:105"]}
+{"round": 4, "label": "cc336", "ready": 0.1998, "load": 1.1, "anon_mib": 128.3, "swap_mib": 0.0, "procs": ["2.1.336:128"]}
+{"round": 4, "label": "nycode", "ready": 0.1373, "load": 1.0, "anon_mib": 60.3, "swap_mib": 0.0, "procs": ["nycode:4", "nycode:55"]}
+{"round": 5, "label": "cc336", "ready": 0.2011, "load": 1.0, "anon_mib": 129.0, "swap_mib": 0.0, "procs": ["2.1.336:128"]}
+{"round": 5, "label": "nycode", "ready": 0.1598, "load": 1.1, "anon_mib": 60.0, "swap_mib": 0.0, "procs": ["nycode:4", "nycode:55"]}
+{"round": 5, "label": "pi180", "ready": 0.3554, "load": 1.0, "anon_mib": 105.4, "swap_mib": 0.0, "procs": ["pi:105"]}
+{"round": 6, "label": "nycode", "ready": 0.1372, "load": 0.9, "anon_mib": 60.0, "swap_mib": 0.0, "procs": ["nycode:4", "nycode:55"]}
+{"round": 6, "label": "pi180", "ready": 0.3545, "load": 0.9, "anon_mib": 104.6, "swap_mib": 0.0, "procs": ["pi:104"]}
+{"round": 6, "label": "cc336", "ready": 0.1982, "load": 0.8, "anon_mib": 128.7, "swap_mib": 0.0, "procs": ["2.1.336:128"]}
+{"round": 7, "label": "pi180", "ready": 0.331, "load": 0.6, "anon_mib": 107.8, "swap_mib": 0.0, "procs": ["pi:107"]}
+{"round": 7, "label": "cc336", "ready": 0.221, "load": 0.9, "anon_mib": 128.6, "swap_mib": 0.0, "procs": ["2.1.336:128"]}
+{"round": 7, "label": "nycode", "ready": 0.1378, "load": 1.0, "anon_mib": 59.8, "swap_mib": 0.0, "procs": ["nycode:4", "nycode:55"]}
+{"round": 8, "label": "cc336", "ready": 0.2026, "load": 0.8, "anon_mib": 129.1, "swap_mib": 0.0, "procs": ["2.1.336:129"]}
+{"round": 8, "label": "nycode", "ready": 0.1376, "load": 0.9, "anon_mib": 60.0, "swap_mib": 0.0, "procs": ["nycode:4", "nycode:55"]}
+{"round": 8, "label": "pi180", "ready": 0.3498, "load": 0.9, "anon_mib": 103.8, "swap_mib": 0.0, "procs": ["pi:103"]}
+{"round": 9, "label": "nycode", "ready": 0.1591, "load": 1.1, "anon_mib": 60.4, "swap_mib": 0.0, "procs": ["nycode:4", "nycode:55"]}
+{"round": 9, "label": "pi180", "ready": 0.3548, "load": 1.2, "anon_mib": 106.7, "swap_mib": 0.0, "procs": ["pi:106"]}
+{"round": 9, "label": "cc336", "ready": 0.2034, "load": 2.0, "anon_mib": 128.7, "swap_mib": 0.0, "procs": ["2.1.336:128"]}
+{"round": 10, "label": "pi180", "ready": 0.329, "load": 1.9, "anon_mib": 106.7, "swap_mib": 0.0, "procs": ["pi:106"]}
+{"round": 10, "label": "cc336", "ready": 0.2225, "load": 1.7, "anon_mib": 128.6, "swap_mib": 0.0, "procs": ["2.1.336:128"]}
+{"round": 10, "label": "nycode", "ready": 0.1368, "load": 1.4, "anon_mib": 60.1, "swap_mib": 0.0, "procs": ["nycode:4", "nycode:55"]}

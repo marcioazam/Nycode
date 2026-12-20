@@ -1,0 +1,14 @@
+| Arm | Task | rep | start | end | wall_s | passed | error |
+|---|---|---|---|---|---|---|---|
+| nycode | make-mips-interpreter | 0 | 05:40:57Z | 11:21:48Z | 20413.43 | True | None |
+| cc-vanilla | feal-linear-cryptanalysis | 0 | 05:05:02Z | 11:19:50Z | 1800.03 | False | {'exception_type': 'AgentTimeoutError', 'exception_message': |
+| cc-vanilla | path-tracing | 0 | 05:37:15Z | 11:22:09Z | 20450.63 | True | None |
+| cc-vanilla | make-mips-interpreter | 0 | 05:42:08Z | 11:25:15Z | 306.08 | True | None |
+| pi-vanilla | path-tracing | 0 | 05:40:00Z | 11:21:27Z | 20407.8 | True | None |
+| pi-vanilla | make-mips-interpreter | 0 | 05:42:20Z | 11:22:09Z | 157.54 | True | None |
+
+tasks with a cell in flight: 3
+registered: nycode vs cc-vanilla: n 81 acc 0.006 [-0.040; 0.043] P 0.579; US$/solved 0.630 [0.557; 0.713] P 1.000
+registered: nycode vs pi-vanilla: n 81 acc 0.068 [0.025; 0.114] P 0.994; US$/solved 0.966 [0.840; 1.135] P 0.665
+without the suspension tasks: nycode vs cc-vanilla: n 78 acc 0.006 [-0.042; 0.045] P 0.586; US$/solved 0.648 [0.572; 0.735] P 1.000
+without the suspension tasks: nycode vs pi-vanilla: n 78 acc 0.071 [0.026; 0.119] P 0.995; US$/solved 0.987 [0.851; 1.172] P 0.553

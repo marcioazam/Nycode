@@ -1,0 +1,11 @@
+1. rows moved out by goal 11 (round dir, detector reason): count
+   ('goal11-tb21-h7-20261211', 'rate-limit'): 70
+   ('goal11-tb21-r3-20261212', 'auth'): 1
+   ('goal11-tb21-r3-20261212', 'rate-limit'): 130
+2. stored valid runs (must be None)
+   TB cc-vanilla trials with a transcript: 98 -> {None: 98}
+   TB nycode goal11-final-tb21-5b6cf9751c8a: 162 -> {None: 162}
+   TB nycode goal11-final-tb21-98d8b53cc188: 162 -> {None: 162}
+   internal cc-vanilla (pano-cc336-*): 101 agent stdouts -> {None: 101}
+   internal pi-vanilla (pano-pi180-20261208-*): 101 agent stdouts -> {None: 101}
+   internal nycode (goal11-final-int-*): 202 agent stdouts -> {None: 202}

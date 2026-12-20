@@ -1,0 +1,50 @@
+exploratory: decides nothing
+TB tasks 81; internal groups ['s8', 's9', 's11', 's1-sec', 's4', 's5']
+  nycode: TB mean 0.861, mean cost/run 0.0864; s8 1.000, s9 0.833, s11 0.667, s1-sec 1.000, s4 0.917, s5 0.933
+    internal EB: alpha 0.2590 beta 0.0168; per-run failure of a 3/3 task 0.0051
+  cc-vanilla: TB mean 0.855, mean cost/run 0.1361; s8 1.000, s9 0.833, s11 1.000, s1-sec 0.875, s4 0.972, s5 1.000
+    internal EB: alpha 0.1776 beta 0.0091; per-run failure of a 3/3 task 0.0029
+  pi-vanilla: TB mean 0.793, mean cost/run 0.0824; s8 1.000, s9 0.833, s11 0.667, s1-sec 0.875, s4 0.944, s5 0.933
+    internal EB: alpha 0.3105 beta 0.0248; per-run failure of a 3/3 task 0.0074
+internal k3 cost x1.00: cc-vanilla acc 0.01  cc-vanilla cps 1.00  cc-vanilla groups NI 0.00  pi-vanilla acc 0.28  pi-vanilla cps 0.99  pi-vanilla groups NI 0.09  internal (a) 0.00
+internal k3 cost x0.92: cc-vanilla acc 0.00  cc-vanilla cps 1.00  cc-vanilla groups NI 0.01  pi-vanilla acc 0.27  pi-vanilla cps 1.00  pi-vanilla groups NI 0.11  internal (a) 0.00
+TB nycode 0.861 (+0.00) cost x1.00 k=4: cc-vanilla both 0.21  pi-vanilla both 0.24  TB (a) 0.07  -> (a) ~0.00
+TB nycode 0.861 (+0.00) cost x1.00 k=6: cc-vanilla both 0.19  pi-vanilla both 0.17  TB (a) 0.04  -> (a) ~0.00
+TB nycode 0.861 (+0.00) cost x1.00 k=8: cc-vanilla both 0.21  pi-vanilla both 0.17  TB (a) 0.07  -> (a) ~0.00
+TB nycode 0.861 (+0.00) cost x1.00 k=10: cc-vanilla both 0.18  pi-vanilla both 0.15  TB (a) 0.06  -> (a) ~0.00
+TB nycode 0.861 (+0.00) cost x1.00 k=12: cc-vanilla both 0.18  pi-vanilla both 0.09  TB (a) 0.02  -> (a) ~0.00
+TB nycode 0.861 (+0.00) cost x0.92 k=4: cc-vanilla both 0.24  pi-vanilla both 0.55  TB (a) 0.15  -> (a) ~0.00
+TB nycode 0.861 (+0.00) cost x0.92 k=6: cc-vanilla both 0.18  pi-vanilla both 0.65  TB (a) 0.12  -> (a) ~0.00
+TB nycode 0.861 (+0.00) cost x0.92 k=8: cc-vanilla both 0.23  pi-vanilla both 0.74  TB (a) 0.17  -> (a) ~0.00
+TB nycode 0.861 (+0.00) cost x0.92 k=10: cc-vanilla both 0.12  pi-vanilla both 0.77  TB (a) 0.10  -> (a) ~0.00
+TB nycode 0.861 (+0.00) cost x0.92 k=12: cc-vanilla both 0.18  pi-vanilla both 0.78  TB (a) 0.15  -> (a) ~0.00
+TB nycode 0.881 (+0.02) cost x1.00 k=4: cc-vanilla both 0.52  pi-vanilla both 0.30  TB (a) 0.17  -> (a) ~0.00
+TB nycode 0.881 (+0.02) cost x1.00 k=6: cc-vanilla both 0.62  pi-vanilla both 0.29  TB (a) 0.20  -> (a) ~0.00
+TB nycode 0.881 (+0.02) cost x1.00 k=8: cc-vanilla both 0.62  pi-vanilla both 0.30  TB (a) 0.23  -> (a) ~0.00
+TB nycode 0.881 (+0.02) cost x1.00 k=10: cc-vanilla both 0.71  pi-vanilla both 0.24  TB (a) 0.17  -> (a) ~0.00
+TB nycode 0.881 (+0.02) cost x1.00 k=12: cc-vanilla both 0.68  pi-vanilla both 0.28  TB (a) 0.20  -> (a) ~0.00
+TB nycode 0.881 (+0.02) cost x0.92 k=4: cc-vanilla both 0.57  pi-vanilla both 0.79  TB (a) 0.49  -> (a) ~0.00
+TB nycode 0.881 (+0.02) cost x0.92 k=6: cc-vanilla both 0.56  pi-vanilla both 0.79  TB (a) 0.46  -> (a) ~0.00
+TB nycode 0.881 (+0.02) cost x0.92 k=8: cc-vanilla both 0.66  pi-vanilla both 0.84  TB (a) 0.57  -> (a) ~0.00
+TB nycode 0.881 (+0.02) cost x0.92 k=10: cc-vanilla both 0.72  pi-vanilla both 0.92  TB (a) 0.65  -> (a) ~0.00
+TB nycode 0.881 (+0.02) cost x0.92 k=12: cc-vanilla both 0.82  pi-vanilla both 0.88  TB (a) 0.72  -> (a) ~0.00
+TB nycode 0.901 (+0.04) cost x1.00 k=4: cc-vanilla both 0.84  pi-vanilla both 0.47  TB (a) 0.40  -> (a) ~0.00
+TB nycode 0.901 (+0.04) cost x1.00 k=6: cc-vanilla both 0.94  pi-vanilla both 0.44  TB (a) 0.43  -> (a) ~0.00
+TB nycode 0.901 (+0.04) cost x1.00 k=8: cc-vanilla both 0.95  pi-vanilla both 0.41  TB (a) 0.41  -> (a) ~0.00
+TB nycode 0.901 (+0.04) cost x1.00 k=10: cc-vanilla both 0.99  pi-vanilla both 0.48  TB (a) 0.48  -> (a) ~0.00
+TB nycode 0.901 (+0.04) cost x1.00 k=12: cc-vanilla both 1.00  pi-vanilla both 0.46  TB (a) 0.46  -> (a) ~0.00
+TB nycode 0.901 (+0.04) cost x0.92 k=4: cc-vanilla both 0.83  pi-vanilla both 0.89  TB (a) 0.75  -> (a) ~0.00
+TB nycode 0.901 (+0.04) cost x0.92 k=6: cc-vanilla both 0.93  pi-vanilla both 0.91  TB (a) 0.84  -> (a) ~0.00
+TB nycode 0.901 (+0.04) cost x0.92 k=8: cc-vanilla both 0.96  pi-vanilla both 0.94  TB (a) 0.92  -> (a) ~0.00
+TB nycode 0.901 (+0.04) cost x0.92 k=10: cc-vanilla both 0.98  pi-vanilla both 0.95  TB (a) 0.94  -> (a) ~0.00
+TB nycode 0.901 (+0.04) cost x0.92 k=12: cc-vanilla both 0.99  pi-vanilla both 0.95  TB (a) 0.94  -> (a) ~0.00
+TB nycode 0.921 (+0.06) cost x1.00 k=4: cc-vanilla both 0.98  pi-vanilla both 0.55  TB (a) 0.54  -> (a) ~0.00
+TB nycode 0.921 (+0.06) cost x1.00 k=6: cc-vanilla both 1.00  pi-vanilla both 0.55  TB (a) 0.55  -> (a) ~0.00
+TB nycode 0.921 (+0.06) cost x1.00 k=8: cc-vanilla both 1.00  pi-vanilla both 0.60  TB (a) 0.60  -> (a) ~0.00
+TB nycode 0.921 (+0.06) cost x1.00 k=10: cc-vanilla both 1.00  pi-vanilla both 0.62  TB (a) 0.62  -> (a) ~0.00
+TB nycode 0.921 (+0.06) cost x1.00 k=12: cc-vanilla both 1.00  pi-vanilla both 0.66  TB (a) 0.66  -> (a) ~0.00
+TB nycode 0.921 (+0.06) cost x0.92 k=4: cc-vanilla both 0.99  pi-vanilla both 0.85  TB (a) 0.85  -> (a) ~0.00
+TB nycode 0.921 (+0.06) cost x0.92 k=6: cc-vanilla both 1.00  pi-vanilla both 0.96  TB (a) 0.96  -> (a) ~0.00
+TB nycode 0.921 (+0.06) cost x0.92 k=8: cc-vanilla both 1.00  pi-vanilla both 1.00  TB (a) 1.00  -> (a) ~0.00
+TB nycode 0.921 (+0.06) cost x0.92 k=10: cc-vanilla both 1.00  pi-vanilla both 0.99  TB (a) 0.99  -> (a) ~0.00
+TB nycode 0.921 (+0.06) cost x0.92 k=12: cc-vanilla both 1.00  pi-vanilla both 0.98  TB (a) 0.98  -> (a) ~0.00
