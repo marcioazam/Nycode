@@ -24,7 +24,7 @@
     "d": {
       "status": "open",
       "evidence": "README and scoreboard follow the final round",
-      "round_i_reading": "open: PRs #654 and #655 not merged; README How it compares now shows round (i) (7423f7fe2fa2, 2026-12-19/20), labelled an initial reading and not a verdict (decisions.readme_2026_12_20); the goal still asks for the README with the final round (ii), reviewed by bench-reviewer and claim-verifier"
+      "round_i_reading": "open: #654 (this record) merged 2026-12-20 as 1cd8b08bbe, #656 merged as 7b7942381b, #655 closed without merge; README How it compares now shows round (i) (7423f7fe2fa2, 2026-12-19/20), labelled an initial reading and not a verdict (decisions.readme_2026_12_20); the goal still asks for the README with the final round (ii), reviewed by bench-reviewer and claim-verifier"
     }
   },
   "rounds": {
@@ -871,9 +871,13 @@
       "pr": 654,
       "title": "docs(bench): goal 2026-12-18 record: cycles 1 to 3, round (i) result and data, README",
       "kind": "goal record (this file and the .md), byte-exact copies of round (i), screens and analysis, README How it compares, lint and leak allowlists",
-      "status": "open (this record's own PR)",
+      "status": "merged",
       "review": "2026-12-20, goal18-tools/lanes/review-654-{A..I}.md: bench-reviewer lanes A, B, D, F, G and H, code-reviewer lane C, claim-verifier lane E; findings fixed except G5 (.leak-allow home paths in byte-exact copies, left for the owner); lane H (the A/B record, the final snapshot and a last pass; its re-run of the A/B analysis is byte-identical) found 2 minor and 1 nit, all fixed; a resumed H pass found the fixes clean (lanes/review-654-H-verify.md); claim-verifier lane I (the Pi-drop reading) found 3 minor and 1 nit, all fixed",
-      "merge_after": "reviews with no open finding, CI green on the final head and the non-functional bench-pr status; before any round (ii) CODE_SHA is fixed (decisions.merge_order_2026_12_20)"
+      "head": "414f1d1988a4291ccfd0b145b787fc6669c7e952",
+      "merge_commit": "1cd8b08bbe63b347668941e60a1cf22dc0ac2753",
+      "merged_at": "2026-12-20T15:04:09Z",
+      "gate": "verify-full ok (local, git-deliver proof of 414f1d1988)",
+      "ci": "14/14 green incl. bench-pr (non-functional)"
     },
     {
       "pr": 655,
@@ -885,6 +889,18 @@
       "review": "code-reviewer: no blocker or important; 2 minor fixed",
       "merge_after": "moot: it was the ADOTA outcome of the pre-registered H-N4 A/B (prereg/hn4-ab-prereg.md), an official bench-pr round and a code review; the A/B gave NAO ADOTA and the PR was closed without merge",
       "closed_at": "2026-12-20T13:40:21Z"
+    },
+    {
+      "pr": 656,
+      "title": "fix(ai): OpenRouter tests use z-ai/glm-4.6v, which the live catalog still lists",
+      "kind": "unblocked #654's verify-full: the live model-data hydrate no longer lists z-ai/glm-4.5v (port of upstream 4286007799)",
+      "status": "merged",
+      "head": "021b7066751678f1c2026914e126329cd1d822c3",
+      "merge_commit": "7b7942381b0ae7875d28afa1e3981288e36432fa",
+      "merged_at": "2026-12-20T14:39:23Z",
+      "gate": "verify-full ok (local, git-deliver proof)",
+      "ci": "14/14 green incl. bench-pr (non-functional)",
+      "review": "code-reviewer, no open finding"
     }
   ],
   "spend_usd": {
