@@ -1,0 +1,12 @@
+# Dry-run SOTA: ab_hn4 (terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8)
+
+- Pré-registro SHA-256: `76b231ec397e0e8e`
+- Tarefas: n=5 / N_official=5, k=10, lotes=10 (batch_size=100), jobs=4
+- Digests de imagem conhecidos no manifesto: 5/5
+- Braços: nycode, nycode-fallback-low | Modelo: claude-sonnet-5-5 | Effort: medium
+- Política de rede: locked=True (agent=api.anthropic.com,archive.ubuntu.com,security.ubuntu.com,deb.debian.org,pypi.org,files.pythonhosted.org,astral.sh,releases.astral.sh,download.pytorch.org,cloud.r-project.org,github.com,codeload.github.com,objects.githubusercontent.com,release-assets.githubusercontent.com,raw.githubusercontent.com,huggingface.co,cdn-lfs.hf.co,cdn-lfs-us-1.hf.co,cas-bridge.xethub.hf.co,cas-server.xethub.hf.co,transfer.xethub.hf.co,us.aws.cdn.hf.co,eu.aws.cdn.hf.co,registry.npmjs.org,download.qemu.org,archive.org,*.us.archive.org,opam.ocaml.org,coq.inria.fr,www.povray.org,19100.neocities.org,data.rcsb.org,pubchem.ncbi.nlm.nih.gov,download-r2.pytorch.org,api.launchpad.net,launchpad.net,ppa.launchpadcontent.net,keyserver.ubuntu.com,www.fpbase.org,ossci-datasets.s3.amazonaws.com, verifier=allowlist:archive.ubuntu.com,security.ubuntu.com,deb.debian.org,pypi.org,files.pythonhosted.org,astral.sh,releases.astral.sh,download.pytorch.org,cloud.r-project.org,github.com,codeload.github.com,objects.githubusercontent.com,release-assets.githubusercontent.com,raw.githubusercontent.com,huggingface.co,cdn-lfs.hf.co,cdn-lfs-us-1.hf.co,cas-bridge.xethub.hf.co,cas-server.xethub.hf.co,transfer.xethub.hf.co,us.aws.cdn.hf.co,eu.aws.cdn.hf.co,registry.npmjs.org,download.qemu.org,archive.org,*.us.archive.org,opam.ocaml.org,coq.inria.fr,www.povray.org,19100.neocities.org,data.rcsb.org,pubchem.ncbi.nlm.nih.gov,download-r2.pytorch.org,api.launchpad.net,launchpad.net,ppa.launchpadcontent.net,keyserver.ubuntu.com,www.fpbase.org,ossci-datasets.s3.amazonaws.com)
+- Reaproveitados do cofre/cache (US$ 0): nycode=0, nycode-fallback-low=0
+- Execuções pagas pendentes: 100 | Custo estimado: US$ 21.00 / 28.00 / 37.80 (teto US$ 600.00) | Tempo est.: ~88 min
+- Precisão individual esperada (IC90 bench FPC): ±7.4 pp (P≤ε=0.00); poder economia=0.95; poder Pareto=0.45
+dry-run: nenhuma chamada de API ou container foi executado
+

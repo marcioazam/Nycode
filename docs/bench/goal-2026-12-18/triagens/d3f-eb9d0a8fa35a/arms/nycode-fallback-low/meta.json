@@ -1,0 +1,27 @@
+{
+  "arm": "nycode-fallback-low",
+  "arm_version": "nycode (this checkout)",
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "git_sha": "eb9d0a8fa35aac678bcde033e09b708ce1c970b0",
+  "suite": "diag_refusal",
+  "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+  "n_official": 4,
+  "jobs": 4,
+  "source_mode": "CONCURRENT",
+  "reused_count": 0,
+  "pricing_snapshot": {
+    "version": "2026-12-03",
+    "model_rates": {
+      "input_per_mtok": 3.0,
+      "output_per_mtok": 15.0,
+      "cache_read_per_mtok": 0.3,
+      "cache_write_per_mtok": 3.75,
+      "reasoning_per_mtok": 15.0
+    }
+  },
+  "preregistration_hash": "1488d64fdfbb79ef99d83807e9fb8d20aae67844fb8aca9f438878df59e1e6f5",
+  "not_verified": false,
+  "started": "2026-12-18T22:35:27+00:00",
+  "budget_usd": 80.0
+}

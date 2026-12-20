@@ -1,0 +1,27 @@
+pi: stored mean pass@1 0.846 over 162 runs (truth for the fresh reference)
+cc: stored mean pass@1 0.840 over 162 runs (truth for the fresh reference)
+tasks 81; Nycode lean mean cost/run 0.0927; pool 0.0893
+nycode 0.815 cost x1.00 k=4: pi: acc 0.01 cps 0.00 both 0.00  cc: acc 0.04 cps 1.00 both 0.04
+nycode 0.815 cost x1.00 k=6: pi: acc 0.02 cps 0.00 both 0.00  cc: acc 0.01 cps 1.00 both 0.01
+nycode 0.815 cost x1.00 k=8: pi: acc 0.00 cps 0.00 both 0.00  cc: acc 0.01 cps 1.00 both 0.01
+nycode 0.815 cost x0.85 k=4: pi: acc 0.01 cps 0.01 both 0.00  cc: acc 0.03 cps 1.00 both 0.03
+nycode 0.815 cost x0.85 k=6: pi: acc 0.01 cps 0.01 both 0.00  cc: acc 0.03 cps 1.00 both 0.03
+nycode 0.815 cost x0.85 k=8: pi: acc 0.00 cps 0.00 both 0.00  cc: acc 0.00 cps 1.00 both 0.00
+nycode 0.840 cost x1.00 k=4: pi: acc 0.13 cps 0.00 both 0.00  cc: acc 0.20 cps 1.00 both 0.20
+nycode 0.840 cost x1.00 k=6: pi: acc 0.11 cps 0.00 both 0.00  cc: acc 0.19 cps 1.00 both 0.19
+nycode 0.840 cost x1.00 k=8: pi: acc 0.06 cps 0.00 both 0.00  cc: acc 0.20 cps 1.00 both 0.20
+nycode 0.840 cost x0.85 k=4: pi: acc 0.11 cps 0.10 both 0.06  cc: acc 0.19 cps 1.00 both 0.19
+nycode 0.840 cost x0.85 k=6: pi: acc 0.15 cps 0.05 both 0.03  cc: acc 0.14 cps 1.00 both 0.14
+nycode 0.840 cost x0.85 k=8: pi: acc 0.12 cps 0.01 both 0.01  cc: acc 0.20 cps 1.00 both 0.20
+nycode 0.860 cost x1.00 k=4: pi: acc 0.48 cps 0.00 both 0.00  cc: acc 0.50 cps 1.00 both 0.50
+nycode 0.860 cost x1.00 k=6: pi: acc 0.59 cps 0.00 both 0.00  cc: acc 0.69 cps 1.00 both 0.69
+nycode 0.860 cost x1.00 k=8: pi: acc 0.53 cps 0.00 both 0.00  cc: acc 0.71 cps 1.00 both 0.71
+nycode 0.860 cost x0.85 k=4: pi: acc 0.51 cps 0.19 both 0.13  cc: acc 0.57 cps 1.00 both 0.57
+nycode 0.860 cost x0.85 k=6: pi: acc 0.45 cps 0.07 both 0.06  cc: acc 0.59 cps 1.00 both 0.59
+nycode 0.860 cost x0.85 k=8: pi: acc 0.53 cps 0.09 both 0.08  cc: acc 0.74 cps 1.00 both 0.74
+nycode 0.880 cost x1.00 k=4: pi: acc 0.81 cps 0.00 both 0.00  cc: acc 0.83 cps 1.00 both 0.83
+nycode 0.880 cost x1.00 k=6: pi: acc 0.91 cps 0.00 both 0.00  cc: acc 0.96 cps 1.00 both 0.96
+nycode 0.880 cost x1.00 k=8: pi: acc 0.97 cps 0.00 both 0.00  cc: acc 0.99 cps 1.00 both 0.99
+nycode 0.880 cost x0.85 k=4: pi: acc 0.84 cps 0.29 both 0.29  cc: acc 0.89 cps 1.00 both 0.89
+nycode 0.880 cost x0.85 k=6: pi: acc 0.93 cps 0.30 both 0.29  cc: acc 0.96 cps 1.00 both 0.96
+nycode 0.880 cost x0.85 k=8: pi: acc 0.94 cps 0.27 both 0.27  cc: acc 0.98 cps 1.00 both 0.98

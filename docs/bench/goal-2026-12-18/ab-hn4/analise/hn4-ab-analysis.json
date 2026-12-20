@@ -1,0 +1,69 @@
+{
+ "n_tb_tasks": 81,
+ "n_r_tasks": 5,
+ "n_non_r_tasks": 76,
+ "r_paired": [
+  "terminal-bench/break-filter-js-from-html",
+  "terminal-bench/crack-7z-hash",
+  "terminal-bench/feal-differential-cryptanalysis",
+  "terminal-bench/feal-linear-cryptanalysis",
+  "terminal-bench/vulnerable-secret"
+ ],
+ "arms": {
+  "nycode": {
+   "acc": 0.8672839506172839,
+   "cost_per_run": 0.08942620104938273,
+   "usd_per_solved": 0.1031106375088968,
+   "r_acc": 0.9,
+   "r_cost": 0.171838042
+  },
+  "nycode-fallback-low": {
+   "acc": 0.8598765432098766,
+   "cost_per_run": 0.08462344413580247,
+   "usd_per_solved": 0.09841348133524766,
+   "r_acc": 0.78,
+   "r_cost": 0.09403338
+  }
+ },
+ "ratio_usd_per_solved": 0.9544454744231035,
+ "delta_acc_tb": -0.007407407407407307,
+ "delta_acc_tb_ic90": [
+  -0.037037037037037035,
+  -0.007407407407407407
+ ],
+ "p_ratio_lt_1": 0.6738,
+ "guard_delta_acc_r": -0.12,
+ "conditions": {
+  "1_p_ratio_lt_1": {
+   "value": 0.6738,
+   "rule": ">= 0.8",
+   "ok": false
+  },
+  "2_ic90_lower_delta_acc_tb": {
+   "value": -0.037037037037037035,
+   "rule": "> -0.03",
+   "ok": false
+  },
+  "3_guard_delta_acc_r": {
+   "value": -0.12,
+   "rule": ">= -0.1",
+   "ok": false
+  }
+ },
+ "verdict": "NAO ADOTA",
+ "no_cost": [],
+ "non_r_no_valid": [],
+ "round_i_lost_cells": [],
+ "wt_head": "7423f7fe2fa2c0d92ef01979ed31ff4d5e1955ab",
+ "inputs": {
+  "tool": "16c2d461219ffdde97502a33c0e0267d419e3199e98e98d69c1918ff431872ca",
+  "r_tool": "806a60593d9acb59572117f0e9999849e4c7703c64a06bbe88f96169d9e1d821",
+  "round_i_runs": "da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f",
+  "round_i_meta": "06bddb67beb40b708d20e458a980e89c64de945fb5f5716d4b402a660f98c5d4",
+  "ab_control_runs": "4d067bcbeb653c305e41b16e61e546686788b76f88aebded35c2d8ac9e211d8c",
+  "ab_treatment_runs": "b3985a71ff075baf8cf82eee852910e3d78cea76ea878f5d41ad9fcee234ba15",
+  "suite": "2cc5545a448b5dddc752b478f9cc99b54651276203abc8ddb16dc6cae77cf576",
+  "ab_preregistration": "16b958e9f98fb9bfcc7929c33219cd4f95a67fca0ca63ed69e99203f173823fb",
+  "ab_audit": "a3391c76317d5e74de35b41e747e2f8e1e92c144d1120485d6a2365bd7ede2ac"
+ }
+}

@@ -1,0 +1,7 @@
+nycode: runs 324, answered by another model 12, unreadable 0
+cc-vanilla: runs 324, answered by another model 12, unreadable 0
+pi-vanilla: runs 324, answered by another model 0, unreadable 0
+product reading (verdict): nycode vs cc-vanilla: n 81, pass^k 0.753 vs 0.728, diff +0.025 IC90 [-0.062; 0.086], P 0.889, passa
+product reading (verdict): nycode vs pi-vanilla: n 81, pass^k 0.753 vs 0.654, diff +0.099 IC90 [0.025; 0.160], P 1.000, passa
+strict same-model reading: nycode vs cc-vanilla: n 81, pass^k 0.728 vs 0.691, diff +0.037 IC90 [-0.049; 0.099], P 0.937, passa
+strict same-model reading: nycode vs pi-vanilla: n 81, pass^k 0.728 vs 0.654, diff +0.074 IC90 [0.000; 0.123], P 0.998, passa

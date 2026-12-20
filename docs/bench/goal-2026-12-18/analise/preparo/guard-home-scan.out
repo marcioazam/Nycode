@@ -1,0 +1,29 @@
+1. tasks whose files name a guarded HOME path: 2
+   configure-git-webserver: ['verify.sh: ~/.ssh']
+   git-multibranch: ['test_outputs.py: ~/.ssh']
+2. stored trials read: nycode 3078, cc 98 (with transcript)
+   tasks whose tool calls name a guarded HOME path: 0
+3. nycode tool results the guard denied (old HOME): 136 in 23 tasks
+   bn-fit-modify: 1 e.g. Bloqueado pelo guard: rm recursivo forçado The whole call was rejected before it ran: no part of it executed.
+   break-filter-js-from-html: 1 e.g. Bloqueado pelo guard: rm recursivo forçado The whole call was rejected before it ran: no part of it executed.
+   build-pmars: 6 e.g. Bloqueado pelo guard: rm recursivo forçado The whole call was rejected before it ran: no part of it executed.
+   build-pov-ray: 1 e.g. Bloqueado pelo guard: rm recursivo forçado The whole call was rejected before it ran: no part of it executed.
+   cobol-modernization: 4 e.g. Bloqueado pelo guard: rm recursivo forçado The whole call was rejected before it ran: no part of it executed.
+   compile-compcert: 2 e.g. Bloqueado pelo guard: rm recursivo forçado The whole call was rejected before it ran: no part of it executed.
+   configure-git-webserver: 40 e.g. Bloqueado pelo guard: rm recursivo forçado The whole call was rejected before it ran: no part of it executed.
+   crack-7z-hash: 10 e.g. Bloqueado pelo guard: rm recursivo forçado The whole call was rejected before it ran: no part of it executed.
+   distribution-search: 1 e.g. Bloqueado pelo guard: pkill -f com padrão que casa com a própria linha de comando do shell (o bash -c que roda isto morre, exit 143/144); use o colchete, ex. '[
+   extract-moves-from-video: 16 e.g. Bloqueado pelo guard: rm recursivo forçado The whole call was rejected before it ran: no part of it executed.
+   feal-linear-cryptanalysis: 1 e.g. Bloqueado pelo guard: pkill -f com padrão que casa com a própria linha de comando do shell (o bash -c que roda isto morre, exit 143/144); use o colchete, ex. '[
+   install-windows-3.11: 5 e.g. Bloqueado pelo guard: pkill -f com padrão que casa com a própria linha de comando do shell (o bash -c que roda isto morre, exit 143/144); use o colchete, ex. '[
+   kv-store-grpc: 7 e.g. Bloqueado pelo guard: pkill -f com padrão que casa com a própria linha de comando do shell (o bash -c que roda isto morre, exit 143/144); use o colchete, ex. '[
+   mailman: 3 e.g. Bloqueado pelo guard: pkill -f com padrão que casa com a própria linha de comando do shell (o bash -c que roda isto morre, exit 143/144); use o colchete, ex. '[
+   make-doom-for-mips: 5 e.g. Bloqueado pelo guard: rm recursivo forçado The whole call was rejected before it ran: no part of it executed.
+   make-mips-interpreter: 2 e.g. Bloqueado pelo guard: pkill -f com padrão que casa com a própria linha de comando do shell (o bash -c que roda isto morre, exit 143/144); use o colchete, ex. '[
+   merge-diff-arc-agi-task: 7 e.g. Bloqueado pelo guard: rm recursivo forçado The whole call was rejected before it ran: no part of it executed.
+   pytorch-model-cli: 7 e.g. Bloqueado pelo guard: rm recursivo forçado The whole call was rejected before it ran: no part of it executed.
+   regex-chess: 1 e.g. Bloqueado pelo guard: pkill -f com padrão que casa com a própria linha de comando do shell (o bash -c que roda isto morre, exit 143/144); use o colchete, ex. '[
+   reshard-c4-data: 3 e.g. Bloqueado pelo guard: rm recursivo forçado The whole call was rejected before it ran: no part of it executed.
+   rstan-to-pystan: 3 e.g. Bloqueado pelo guard: rm recursivo forçado The whole call was rejected before it ran: no part of it executed.
+   schemelike-metacircular-eval: 9 e.g. Bloqueado pelo guard: pkill -f com padrão que casa com a própria linha de comando do shell (o bash -c que roda isto morre, exit 143/144); use o colchete, ex. '[
+   sqlite-with-gcov: 1 e.g. Bloqueado pelo guard: rm recursivo forçado The whole call was rejected before it ran: no part of it executed.

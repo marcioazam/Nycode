@@ -1,0 +1,19 @@
+11 of 11 E4 tasks with real data in both arms; missing []
+task | real pi | real nycode | emu pi (n) | emu nycode (n) | DiD
+chess-best-move | 0.25 | 0.50 | 0.12 (16) | 0.12 (16) | -0.25
+configure-git-webserver | 0.75 | 1.00 | 0.50 (6) | 0.67 (6) | -0.08
+custom-memory-heap-crash | 0.50 | 0.75 | 0.70 (10) | 0.70 (10) | -0.25
+dna-insert | 0.25 | 0.25 | 0.20 (10) | 0.00 (10) | -0.20
+large-scale-text-editing | 0.50 | 1.00 | 0.78 (9) | 0.80 (10) | -0.48
+largest-eigenval | 1.00 | 1.00 | 1.00 (9) | 0.90 (10) | -0.10
+overfull-hbox | 0.75 | 1.00 | 0.90 (10) | 0.80 (10) | -0.35
+polyglot-c-py | 0.75 | 1.00 | 0.70 (10) | 0.90 (10) | -0.05
+query-optimize | 1.00 | 1.00 | 1.00 (6) | 1.00 (6) | +0.00
+raman-fitting | 0.25 | 0.50 | 0.30 (10) | 0.44 (9) | -0.11
+video-processing | 0.25 | 0.50 | 0.67 (6) | 0.17 (6) | -0.75
+did: -23.8 pp IC90 [-34.8; -14.1] P(>0) 0.000
+real_gap: -20.5 pp IC90 [-27.3; -13.6] P(>0) 0.000
+emu_gap: +3.3 pp IC90 [-5.5; +13.3] P(>0) 0.711
+pi_real_minus_emu: -5.6 pp IC90 [-14.8; +3.2] P(>0) 0.150
+nycode_real_minus_emu: +18.2 pp IC90 [+12.1; +24.4] P(>0) 1.000
+decision: no-runtime-lead

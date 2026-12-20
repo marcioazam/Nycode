@@ -1,0 +1,6 @@
+nycode         ready: n=10/10 median 0.138 min 0.137 max 0.162
+nycode         idle anon (RssAnon+VmSwap) MiB: n=10 median 60.0 min 59.8 max 60.4
+pi180          ready: n=10/10 median 0.351 min 0.329 max 0.355
+pi180          idle anon (RssAnon+VmSwap) MiB: n=10 median 105.4 min 103.8 max 107.8
+cc336          ready: n=10/10 median 0.202 min 0.198 max 0.225
+cc336          idle anon (RssAnon+VmSwap) MiB: n=10 median 128.6 min 128.3 max 129.1

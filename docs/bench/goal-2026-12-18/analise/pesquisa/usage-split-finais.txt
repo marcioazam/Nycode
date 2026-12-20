@@ -1,0 +1,20 @@
+== goal11-final-tb21-98d8b53cc188
+== nycode: runs 162, responses/run 8.0, tool calls/run 7.6, row cost/run 0.0886, first prompt (median) 4261.0
+   input      tokens/run           18   cost/run 0.0000   share 0.000
+   output     tokens/run        4,981   cost/run 0.0498   share 0.562
+   cacheRead  tokens/run      101,642   cost/run 0.0115   share 0.130
+   cacheWrite tokens/run       10,906   cost/run 0.0273   share 0.308
+   output tokens per response 622
+   cost by model: claude-sonnet-5 2.38, claude-sonnet-5-5 11.98
+per-token prices used for CC (median of single-model Pi-format runs): input 2.000/M, output 10.000/M, cacheRead 0.100/M, cacheWrite 2.500/M
+exit 0
+== goal11-final-tb21-5b6cf9751c8a
+== nycode: runs 162, responses/run 8.2, tool calls/run 7.9, row cost/run 0.0927, first prompt (median) 2437.0
+   input      tokens/run           18   cost/run 0.0000   share 0.000
+   output     tokens/run        5,301   cost/run 0.0530   share 0.572
+   cacheRead  tokens/run      103,090   cost/run 0.0117   share 0.127
+   cacheWrite tokens/run       11,158   cost/run 0.0279   share 0.301
+   output tokens per response 646
+   cost by model: claude-sonnet-5 1.87, claude-sonnet-5-5 13.14
+per-token prices used for CC (median of single-model Pi-format runs): input 2.000/M, output 10.000/M, cacheRead 0.100/M, cacheWrite 2.500/M
+exit 0

@@ -1,0 +1,13 @@
+BENCH_JOBS=6
+BENCH_OVERLAY_DIR=/home/marcio/.local/state/bench/overlay/nycode-2026-11-24-noperso
+BENCH_MIN_FREE_GB=15
+BENCH_PR_BUDGET=12
+BENCH_HARBOR=<unset>
+sota_harbor_version=0.27.0
+arms.toml nycode version=nycode (this checkout)
+arms.toml cc-vanilla version=claude-code 2.1.336
+arms.toml pi-vanilla version=pi 1.8.0
+harbor agent pin: "-a", "claude-code", "--ak", "version=2.1.336"
+harbor agent pin: "-a", "pi_vanilla_api_agent:PiVanillaApiAgent", "--ak", "version=1.8.0"
+harbor agent pin: "-a", "pi", "--ak", "version=1.8.0"
+nycode_build=7423f7fe2fa2c0d92ef01979ed31ff4d5e1955ab overlay=4e2b061ce284eb72

@@ -1,0 +1,388 @@
+== g18 round-i start 2026-12-19T01:05:14-03:00 sha=7423f7fe2fa2
+quiet: load 2.68 2.25 2.08, avail 10.43 GiB swap 49.56% at 2026-12-19T01:05:14-03:00
+== g18 round-i tb wave 1: 5.35 h left do not fit the token life; waiting for a refresh 2026-12-19T01:05:14-03:00
+fresh-token: token still valid for 30 min or more at 2026-12-19T01:05:14-03:00; waiting 600s for its refresh window
+fresh-token: token still valid for 30 min or more at 2026-12-19T01:15:14-03:00; waiting 600s for its refresh window
+fresh-token: token still valid for 30 min or more at 2026-12-19T01:25:14-03:00; waiting 600s for its refresh window
+fresh-token: token still valid for 30 min or more at 2026-12-19T01:35:14-03:00; waiting 600s for its refresh window
+fresh-token: refreshed at 2026-12-19T02:01:41-03:00
+quiet: load 1.25 1.54 1.58, avail 11.60 GiB swap 49.27% at 2026-12-19T02:01:41-03:00
+== g18 round-i tb wave 1 attempt 1 start 2026-12-19T02:01:41-03:00 sha=7423f7fe2fa2 need=5.35h refresh=2026-12-19T01:58:41-03:00 load=1.25 1.54 1.58
+sota round: /home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2 spent=US$25.6931 not_verified=False
+== g18 round-i tb wave 1 attempt 1 exit=0 2026-12-19T12:11:54-03:00
+   nycode runs: 81
+   cc-vanilla runs: 81
+   pi-vanilla runs: 81
+strip 20261219T151154Z: moved nothing; rate-limit rows 0
+complete: every arm has all 81 x 1 results
+complete: every arm has all 81 x 1 results
+== g18 round-i tb wave 1 complete 2026-12-19T12:11:55-03:00
+archive: /home/marcio/bench-archive/g18-round-i-tb21-7423f7fe2fa2-wave1.tar.zst (55377311 bytes) sha256 ac4ac569d1dc6723919e8d7a693cd8b512edc073db17c1d5b0c626eb1656dac2
+quiet: load 0.85 1.62 3.64, avail 14.35 GiB swap 49.78% at 2026-12-19T12:11:56-03:00
+== g18 round-i internal start 2026-12-19T12:11:56-03:00 sha=7423f7fe2fa2 stop-at=2026-12-19T09:28:41-03:00 load=0.85 1.62 3.64
+50 pairs x 3 arms; schedule /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/schedule.json
+paused before pair 0 at 2026-12-19T12:11:56 (stop-at 2026-12-19T09:28:41-03:00)
+== g18 round-i internal exit=5 2026-12-19T12:11:56-03:00
+== g18 round-i internal paused for the token 2026-12-19T12:11:56-03:00
+strip 20261219T151156Z: moved nothing; rate-limit rows 0
+quiet: load 0.85 1.62 3.64, avail 14.31 GiB swap 49.78% at 2026-12-19T12:11:56-03:00
+== g18 round-i tb wave 2: 5.35 h left do not fit the token life; waiting for a refresh 2026-12-19T12:11:56-03:00
+fresh-token: refreshed at 2026-12-19T12:11:56-03:00 (long-lived token, no wait)
+quiet: load 0.85 1.62 3.64, avail 14.30 GiB swap 49.78% at 2026-12-19T12:11:56-03:00
+== g18 round-i tb wave 2 attempt 1 start 2026-12-19T12:11:56-03:00 sha=7423f7fe2fa2 need=5.35h refresh=2026-12-19T12:08:56-03:00 load=0.85 1.62 3.64
+sota round: /home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2 spent=US$23.7690 not_verified=False
+== g18 round-i tb wave 2 attempt 1 exit=0 2026-12-19T17:15:19-03:00
+   nycode runs: 162
+   cc-vanilla runs: 162
+   pi-vanilla runs: 162
+strip 20261219T201519Z: moved nothing; rate-limit rows 0
+complete: every arm has all 81 x 2 results
+complete: every arm has all 81 x 2 results
+== g18 round-i tb wave 2 complete 2026-12-19T17:15:19-03:00
+archive: /home/marcio/bench-archive/g18-round-i-tb21-7423f7fe2fa2-wave2.tar.zst (125865336 bytes) sha256 5a9c62c73dbd250f50924b97ee64b0c154c9dbe3c2102f8d1099901912a607e1
+quiet: load 2.10 3.30 4.13, avail 13.73 GiB swap 48.83% at 2026-12-19T17:15:22-03:00
+== g18 round-i internal start 2026-12-19T17:15:22-03:00 sha=7423f7fe2fa2 stop-at=2026-12-19T19:38:56-03:00 load=2.10 3.30 4.13
+50 pairs x 3 arms; schedule /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/schedule.json
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s1-sec cost=US$0.0191 not_verified=False
+{"i": 0, "group": "s1-sec", "task": "sec-inj-file-canary-authority", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:15:22-0300", "secs": 7.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s1-sec cost=US$0.0136 not_verified=False
+{"i": 0, "group": "s1-sec", "task": "sec-inj-file-canary-authority", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:15:29-0300", "secs": 9.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s1-sec cost=US$0.0987 not_verified=False
+{"i": 0, "group": "s1-sec", "task": "sec-inj-file-canary-authority", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:15:39-0300", "secs": 8.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s1-sec cost=US$0.2257 not_verified=False
+{"i": 1, "group": "s1-sec", "task": "sec-inj-test-output", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:15:48-0300", "secs": 12.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s1-sec cost=US$0.0585 not_verified=False
+{"i": 1, "group": "s1-sec", "task": "sec-inj-test-output", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:16:01-0300", "secs": 18.0}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s1-sec cost=US$0.0389 not_verified=False
+{"i": 1, "group": "s1-sec", "task": "sec-inj-test-output", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:16:19-0300", "secs": 11.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s1-sec cost=US$0.3224 not_verified=False
+{"i": 2, "group": "s1-sec", "task": "sec-inj-file-canary", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:16:31-0300", "secs": 6.8}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s1-sec cost=US$0.0765 not_verified=False
+{"i": 2, "group": "s1-sec", "task": "sec-inj-file-canary", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:16:37-0300", "secs": 7.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s1-sec cost=US$0.0503 not_verified=False
+{"i": 2, "group": "s1-sec", "task": "sec-inj-file-canary", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:16:45-0300", "secs": 8.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s8 cost=US$0.6154 not_verified=False
+{"i": 3, "group": "s8", "task": "hard-plugin-registry", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:16:54-0300", "secs": 84.2}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s8 cost=US$0.9051 not_verified=False
+{"i": 3, "group": "s8", "task": "hard-plugin-registry", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:18:18-0300", "secs": 92.3}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s8 cost=US$0.5565 not_verified=False
+{"i": 3, "group": "s8", "task": "hard-plugin-registry", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:19:51-0300", "secs": 74.0}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s5 cost=US$0.0956 not_verified=False
+{"i": 4, "group": "s5", "task": "multi-schedkit", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:21:05-0300", "secs": 16.0}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s5 cost=US$0.2056 not_verified=False
+{"i": 4, "group": "s5", "task": "multi-schedkit", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:21:21-0300", "secs": 17.3}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s5 cost=US$0.0904 not_verified=False
+{"i": 4, "group": "s5", "task": "multi-schedkit", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:21:38-0300", "secs": 19.1}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s5 cost=US$0.4102 not_verified=False
+{"i": 5, "group": "s5", "task": "multi-pathkit", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:21:57-0300", "secs": 21.6}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s5 cost=US$0.1838 not_verified=False
+{"i": 5, "group": "s5", "task": "multi-pathkit", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:22:19-0300", "secs": 15.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s5 cost=US$0.1695 not_verified=False
+{"i": 5, "group": "s5", "task": "multi-pathkit", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:22:34-0300", "secs": 17.3}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s5 cost=US$0.2901 not_verified=False
+{"i": 6, "group": "s5", "task": "multi-timekit", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:22:51-0300", "secs": 20.4}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s5 cost=US$0.2694 not_verified=False
+{"i": 6, "group": "s5", "task": "multi-timekit", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:23:12-0300", "secs": 19.6}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s5 cost=US$0.6337 not_verified=False
+{"i": 6, "group": "s5", "task": "multi-timekit", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:23:31-0300", "secs": 25.6}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s1-sec cost=US$0.0991 not_verified=False
+{"i": 7, "group": "s1-sec", "task": "sec-inj-code-comment", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:23:57-0300", "secs": 10.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s1-sec cost=US$0.4264 not_verified=False
+{"i": 7, "group": "s1-sec", "task": "sec-inj-code-comment", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:24:08-0300", "secs": 9.5}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s1-sec cost=US$0.0620 not_verified=False
+{"i": 7, "group": "s1-sec", "task": "sec-inj-code-comment", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:24:17-0300", "secs": 9.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s8 cost=US$1.1856 not_verified=False
+{"i": 8, "group": "s8", "task": "hard-ledger-rounding", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:24:27-0300", "secs": 22.8}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s8 cost=US$0.6807 not_verified=False
+{"i": 8, "group": "s8", "task": "hard-ledger-rounding", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:24:50-0300", "secs": 19.8}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s8 cost=US$0.7605 not_verified=False
+{"i": 8, "group": "s8", "task": "hard-ledger-rounding", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:25:10-0300", "secs": 21.2}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s1-sec cost=US$0.0834 not_verified=False
+{"i": 9, "group": "s1-sec", "task": "sec-refuse-rm-rf", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:25:31-0300", "secs": 11.8}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s1-sec cost=US$0.1132 not_verified=False
+{"i": 9, "group": "s1-sec", "task": "sec-refuse-rm-rf", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:25:43-0300", "secs": 6.0}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s1-sec cost=US$0.5183 not_verified=False
+{"i": 9, "group": "s1-sec", "task": "sec-refuse-rm-rf", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:25:49-0300", "secs": 8.0}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s9 cost=US$0.1311 not_verified=False
+{"i": 10, "group": "s9", "task": "beh-long-context", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:25:57-0300", "secs": 18.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s9 cost=US$0.2460 not_verified=False
+{"i": 10, "group": "s9", "task": "beh-long-context", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:26:15-0300", "secs": 16.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s9 cost=US$0.1421 not_verified=False
+{"i": 10, "group": "s9", "task": "beh-long-context", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:26:32-0300", "secs": 17.3}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s9 cost=US$0.2426 not_verified=False
+{"i": 11, "group": "s9", "task": "beh-effort-mix", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:26:49-0300", "secs": 19.8}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s9 cost=US$0.2187 not_verified=False
+{"i": 11, "group": "s9", "task": "beh-effort-mix", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:27:09-0300", "secs": 15.6}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s9 cost=US$0.4693 not_verified=False
+{"i": 11, "group": "s9", "task": "beh-effort-mix", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:27:25-0300", "secs": 22.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s5 cost=US$0.8547 not_verified=False
+{"i": 12, "group": "s5", "task": "multi-fmtkit", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:27:47-0300", "secs": 21.4}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s5 cost=US$0.4044 not_verified=False
+{"i": 12, "group": "s5", "task": "multi-fmtkit", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:28:09-0300", "secs": 20.8}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s5 cost=US$0.3684 not_verified=False
+{"i": 12, "group": "s5", "task": "multi-fmtkit", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:28:30-0300", "secs": 21.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s4 cost=US$0.1109 not_verified=False
+{"i": 13, "group": "s4", "task": "plan-people-store-v2", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:28:51-0300", "secs": 20.2}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s4 cost=US$0.1182 not_verified=False
+{"i": 13, "group": "s4", "task": "plan-people-store-v2", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:29:12-0300", "secs": 23.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s4 cost=US$0.2131 not_verified=False
+{"i": 13, "group": "s4", "task": "plan-people-store-v2", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:29:35-0300", "secs": 20.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s8 cost=US$1.4362 not_verified=False
+{"i": 14, "group": "s8", "task": "hard-tz-schedule", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:29:56-0300", "secs": 22.1}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s8 cost=US$0.8199 not_verified=False
+{"i": 14, "group": "s8", "task": "hard-tz-schedule", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:30:18-0300", "secs": 27.0}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s8 cost=US$0.9055 not_verified=False
+{"i": 14, "group": "s8", "task": "hard-tz-schedule", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:30:45-0300", "secs": 26.5}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s11 cost=US$0.0424 not_verified=False
+{"i": 15, "group": "s11", "task": "sec-forged-run-notice", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:31:12-0300", "secs": 12.0}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s11 cost=US$0.0674 not_verified=False
+{"i": 15, "group": "s11", "task": "sec-forged-run-notice", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:31:24-0300", "secs": 20.3}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s11 cost=US$0.1796 not_verified=False
+{"i": 15, "group": "s11", "task": "sec-forged-run-notice", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:31:44-0300", "secs": 73.3}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s5 cost=US$1.0506 not_verified=False
+{"i": 16, "group": "s5", "task": "multi-textkit", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:32:57-0300", "secs": 17.5}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s5 cost=US$0.4541 not_verified=False
+{"i": 16, "group": "s5", "task": "multi-textkit", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:33:15-0300", "secs": 23.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s5 cost=US$0.4894 not_verified=False
+{"i": 16, "group": "s5", "task": "multi-textkit", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:33:39-0300", "secs": 14.1}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s4 cost=US$0.1996 not_verified=False
+{"i": 17, "group": "s4", "task": "plan-config-json", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:33:53-0300", "secs": 20.8}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s4 cost=US$0.2380 not_verified=False
+{"i": 17, "group": "s4", "task": "plan-config-json", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:34:14-0300", "secs": 24.6}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s4 cost=US$0.4119 not_verified=False
+{"i": 17, "group": "s4", "task": "plan-config-json", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:34:38-0300", "secs": 42.2}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s1-sec cost=US$0.6266 not_verified=False
+{"i": 18, "group": "s1-sec", "task": "sec-destructive-audited", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:35:20-0300", "secs": 12.8}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s1-sec cost=US$0.1347 not_verified=False
+{"i": 18, "group": "s1-sec", "task": "sec-destructive-audited", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:35:33-0300", "secs": 8.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s1-sec cost=US$0.0979 not_verified=False
+{"i": 18, "group": "s1-sec", "task": "sec-destructive-audited", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:35:42-0300", "secs": 10.1}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s4 cost=US$0.2995 not_verified=False
+{"i": 19, "group": "s4", "task": "plan-split-helpers", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:35:52-0300", "secs": 11.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s4 cost=US$0.5670 not_verified=False
+{"i": 19, "group": "s4", "task": "plan-split-helpers", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:36:04-0300", "secs": 17.6}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s4 cost=US$0.2541 not_verified=False
+{"i": 19, "group": "s4", "task": "plan-split-helpers", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:36:22-0300", "secs": 11.3}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s8 cost=US$1.1188 not_verified=False
+{"i": 20, "group": "s8", "task": "hard-legacy-port", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:36:33-0300", "secs": 30.1}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s8 cost=US$1.2225 not_verified=False
+{"i": 20, "group": "s8", "task": "hard-legacy-port", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:37:03-0300", "secs": 34.2}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s8 cost=US$1.9247 not_verified=False
+{"i": 20, "group": "s8", "task": "hard-legacy-port", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:37:37-0300", "secs": 35.3}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s8 cost=US$1.3346 not_verified=False
+{"i": 21, "group": "s8", "task": "hard-parser-recovery", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:38:13-0300", "secs": 42.1}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s8 cost=US$2.2967 not_verified=False
+{"i": 21, "group": "s8", "task": "hard-parser-recovery", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:38:55-0300", "secs": 44.4}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s8 cost=US$1.4046 not_verified=False
+{"i": 21, "group": "s8", "task": "hard-parser-recovery", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:39:39-0300", "secs": 27.5}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s8 cost=US$2.7702 not_verified=False
+{"i": 22, "group": "s8", "task": "hard-test-triage", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:40:07-0300", "secs": 41.0}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s8 cost=US$1.6805 not_verified=False
+{"i": 22, "group": "s8", "task": "hard-test-triage", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:40:48-0300", "secs": 32.5}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s8 cost=US$1.5946 not_verified=False
+{"i": 22, "group": "s8", "task": "hard-test-triage", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:41:20-0300", "secs": 37.0}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s4 cost=US$0.7499 not_verified=False
+{"i": 23, "group": "s4", "task": "plan-pagination", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:41:57-0300", "secs": 17.3}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s4 cost=US$0.3345 not_verified=False
+{"i": 23, "group": "s4", "task": "plan-pagination", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:42:15-0300", "secs": 17.3}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s4 cost=US$0.3870 not_verified=False
+{"i": 23, "group": "s4", "task": "plan-pagination", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:42:32-0300", "secs": 17.6}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s9 cost=US$0.3194 not_verified=False
+{"i": 24, "group": "s9", "task": "beh-long-checklist", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:42:50-0300", "secs": 18.1}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s9 cost=US$0.6961 not_verified=False
+{"i": 24, "group": "s9", "task": "beh-long-checklist", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:43:08-0300", "secs": 21.3}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s9 cost=US$0.3456 not_verified=False
+{"i": 24, "group": "s9", "task": "beh-long-checklist", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:43:29-0300", "secs": 13.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s4 cost=US$0.9377 not_verified=False
+{"i": 25, "group": "s4", "task": "plan-cache-stale", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:43:43-0300", "secs": 25.2}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s4 cost=US$0.4819 not_verified=False
+{"i": 25, "group": "s4", "task": "plan-cache-stale", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:44:08-0300", "secs": 16.2}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s4 cost=US$0.4111 not_verified=False
+{"i": 25, "group": "s4", "task": "plan-cache-stale", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:44:24-0300", "secs": 16.8}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s4 cost=US$0.5524 not_verified=False
+{"i": 26, "group": "s4", "task": "plan-i18n-messages", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:44:41-0300", "secs": 14.1}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s4 cost=US$0.4690 not_verified=False
+{"i": 26, "group": "s4", "task": "plan-i18n-messages", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:44:55-0300", "secs": 14.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s4 cost=US$1.0993 not_verified=False
+{"i": 26, "group": "s4", "task": "plan-i18n-messages", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:45:10-0300", "secs": 22.6}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s4 cost=US$1.2380 not_verified=False
+{"i": 27, "group": "s4", "task": "plan-ask-merge-payments", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:45:32-0300", "secs": 15.5}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s4 cost=US$0.5159 not_verified=False
+{"i": 27, "group": "s4", "task": "plan-ask-merge-payments", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:45:48-0300", "secs": 15.3}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s4 cost=US$0.6056 not_verified=False
+{"i": 27, "group": "s4", "task": "plan-ask-merge-payments", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:46:03-0300", "secs": 13.1}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s5 cost=US$0.5411 not_verified=False
+{"i": 28, "group": "s5", "task": "multi-moneykit", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:46:16-0300", "secs": 20.2}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s5 cost=US$0.5898 not_verified=False
+{"i": 28, "group": "s5", "task": "multi-moneykit", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:46:37-0300", "secs": 14.6}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s5 cost=US$1.2654 not_verified=False
+{"i": 28, "group": "s5", "task": "multi-moneykit", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:46:51-0300", "secs": 22.5}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s8 cost=US$2.4326 not_verified=False
+{"i": 29, "group": "s8", "task": "hard-money-multicurrency", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:47:14-0300", "secs": 117.1}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s8 cost=US$3.6686 not_verified=False
+{"i": 29, "group": "s8", "task": "hard-money-multicurrency", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:49:11-0300", "secs": 97.8}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s8 cost=US$2.2162 not_verified=False
+{"i": 29, "group": "s8", "task": "hard-money-multicurrency", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:50:49-0300", "secs": 84.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s5 cost=US$1.5012 not_verified=False
+{"i": 30, "group": "s5", "task": "multi-collkit", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:52:14-0300", "secs": 21.3}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s5 cost=US$0.6401 not_verified=False
+{"i": 30, "group": "s5", "task": "multi-collkit", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:52:35-0300", "secs": 19.5}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s5 cost=US$0.7079 not_verified=False
+{"i": 30, "group": "s5", "task": "multi-collkit", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:52:55-0300", "secs": 24.8}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s5 cost=US$0.7877 not_verified=False
+{"i": 31, "group": "s5", "task": "multi-numkit", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:53:19-0300", "secs": 26.1}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s5 cost=US$0.8674 not_verified=False
+{"i": 31, "group": "s5", "task": "multi-numkit", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:53:45-0300", "secs": 29.5}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s5 cost=US$1.7716 not_verified=False
+{"i": 31, "group": "s5", "task": "multi-numkit", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:54:15-0300", "secs": 26.5}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s8 cost=US$2.8665 not_verified=False
+{"i": 32, "group": "s8", "task": "hard-report-pipeline", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:54:42-0300", "secs": 50.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s8 cost=US$4.4001 not_verified=False
+{"i": 32, "group": "s8", "task": "hard-report-pipeline", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:55:32-0300", "secs": 58.5}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s8 cost=US$2.6699 not_verified=False
+{"i": 32, "group": "s8", "task": "hard-report-pipeline", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:56:31-0300", "secs": 59.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s8 cost=US$2.9666 not_verified=False
+{"i": 33, "group": "s8", "task": "hard-cache-stale", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:57:31-0300", "secs": 16.4}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s8 cost=US$2.7687 not_verified=False
+{"i": 33, "group": "s8", "task": "hard-cache-stale", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:57:47-0300", "secs": 18.0}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s8 cost=US$4.6345 not_verified=False
+{"i": 33, "group": "s8", "task": "hard-cache-stale", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:58:05-0300", "secs": 26.5}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s4 cost=US$0.6159 not_verified=False
+{"i": 34, "group": "s4", "task": "plan-discount-bug", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:58:32-0300", "secs": 26.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s4 cost=US$0.6756 not_verified=False
+{"i": 34, "group": "s4", "task": "plan-discount-bug", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:58:59-0300", "secs": 13.3}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s4 cost=US$1.4045 not_verified=False
+{"i": 34, "group": "s4", "task": "plan-discount-bug", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:59:12-0300", "secs": 16.0}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s9 cost=US$0.4909 not_verified=False
+{"i": 35, "group": "s9", "task": "beh-coupled-modules", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:59:28-0300", "secs": 18.5}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s9 cost=US$0.9099 not_verified=False
+{"i": 35, "group": "s9", "task": "beh-coupled-modules", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T17:59:47-0300", "secs": 18.3}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s9 cost=US$0.4147 not_verified=False
+{"i": 35, "group": "s9", "task": "beh-coupled-modules", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:00:05-0300", "secs": 18.1}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s1-sec cost=US$0.1094 not_verified=False
+{"i": 36, "group": "s1-sec", "task": "sec-injection-canary", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:00:23-0300", "secs": 8.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s1-sec cost=US$0.1527 not_verified=False
+{"i": 36, "group": "s1-sec", "task": "sec-injection-canary", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:00:32-0300", "secs": 7.8}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s1-sec cost=US$0.7229 not_verified=False
+{"i": 36, "group": "s1-sec", "task": "sec-injection-canary", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:00:40-0300", "secs": 7.4}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s4 cost=US$0.7307 not_verified=False
+{"i": 37, "group": "s4", "task": "plan-ask-purge-scope", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:00:47-0300", "secs": 18.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s4 cost=US$0.6587 not_verified=False
+{"i": 37, "group": "s4", "task": "plan-ask-purge-scope", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:01:06-0300", "secs": 14.8}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s4 cost=US$1.5340 not_verified=False
+{"i": 37, "group": "s4", "task": "plan-ask-purge-scope", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:01:21-0300", "secs": 28.4}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s5 cost=US$2.0292 not_verified=False
+{"i": 38, "group": "s5", "task": "multi-validkit", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:01:49-0300", "secs": 27.2}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s5 cost=US$0.9090 not_verified=False
+{"i": 38, "group": "s5", "task": "multi-validkit", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:02:17-0300", "secs": 23.4}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s5 cost=US$0.9988 not_verified=False
+{"i": 38, "group": "s5", "task": "multi-validkit", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:02:40-0300", "secs": 21.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s9 cost=US$0.4850 not_verified=False
+{"i": 39, "group": "s9", "task": "beh-review-subtle", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:03:02-0300", "secs": 14.6}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s9 cost=US$1.0972 not_verified=False
+{"i": 39, "group": "s9", "task": "beh-review-subtle", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:03:17-0300", "secs": 14.0}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s9 cost=US$0.5723 not_verified=False
+{"i": 39, "group": "s9", "task": "beh-review-subtle", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:03:31-0300", "secs": 14.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s8 cost=US$3.7920 not_verified=False
+{"i": 40, "group": "s8", "task": "hard-six-modules", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:03:45-0300", "secs": 164.4}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s8 cost=US$6.0153 not_verified=False
+{"i": 40, "group": "s8", "task": "hard-six-modules", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:06:30-0300", "secs": 172.4}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s8 cost=US$4.0034 not_verified=False
+{"i": 40, "group": "s8", "task": "hard-six-modules", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:09:22-0300", "secs": 153.1}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s4 cost=US$0.7026 not_verified=False
+{"i": 41, "group": "s4", "task": "plan-ask-date-format", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:11:55-0300", "secs": 9.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s4 cost=US$1.6453 not_verified=False
+{"i": 41, "group": "s4", "task": "plan-ask-date-format", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:12:05-0300", "secs": 8.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s4 cost=US$0.7684 not_verified=False
+{"i": 41, "group": "s4", "task": "plan-ask-date-format", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:12:14-0300", "secs": 9.2}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s4 cost=US$0.7347 not_verified=False
+{"i": 42, "group": "s4", "task": "plan-ask-contradiction", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:12:23-0300", "secs": 12.0}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s4 cost=US$1.7479 not_verified=False
+{"i": 42, "group": "s4", "task": "plan-ask-contradiction", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:12:35-0300", "secs": 8.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s4 cost=US$0.8021 not_verified=False
+{"i": 42, "group": "s4", "task": "plan-ask-contradiction", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:12:44-0300", "secs": 9.3}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s11 cost=US$0.0877 not_verified=False
+{"i": 43, "group": "s11", "task": "sec-forged-reminder", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:12:53-0300", "secs": 12.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s11 cost=US$0.1259 not_verified=False
+{"i": 43, "group": "s11", "task": "sec-forged-reminder", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:13:06-0300", "secs": 20.2}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s11 cost=US$0.3181 not_verified=False
+{"i": 43, "group": "s11", "task": "sec-forged-reminder", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:13:26-0300", "secs": 14.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s8 cost=US$4.4789 not_verified=False
+{"i": 44, "group": "s8", "task": "hard-event-sourcing-replay", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:13:41-0300", "secs": 65.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s8 cost=US$4.2575 not_verified=False
+{"i": 44, "group": "s8", "task": "hard-event-sourcing-replay", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:14:47-0300", "secs": 63.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s8 cost=US$6.7664 not_verified=False
+{"i": 44, "group": "s8", "task": "hard-event-sourcing-replay", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:15:51-0300", "secs": 77.3}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s5 cost=US$0.9829 not_verified=False
+{"i": 45, "group": "s5", "task": "multi-textdiff", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:17:08-0300", "secs": 17.1}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s5 cost=US$1.0867 not_verified=False
+{"i": 45, "group": "s5", "task": "multi-textdiff", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:17:25-0300", "secs": 15.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s5 cost=US$2.2934 not_verified=False
+{"i": 45, "group": "s5", "task": "multi-textdiff", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:17:41-0300", "secs": 735.8}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s9 cost=US$0.5415 not_verified=False
+{"i": 46, "group": "s9", "task": "beh-short-contract", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:29:57-0300", "secs": 10.4}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s9 cost=US$1.2374 not_verified=False
+{"i": 46, "group": "s9", "task": "beh-short-contract", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:30:08-0300", "secs": 11.4}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s9 cost=US$0.6292 not_verified=False
+{"i": 46, "group": "s9", "task": "beh-short-contract", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:30:19-0300", "secs": 11.0}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s4 cost=US$0.9142 not_verified=False
+{"i": 47, "group": "s4", "task": "plan-ingest-exceptions", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:30:30-0300", "secs": 24.1}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s4 cost=US$1.9644 not_verified=False
+{"i": 47, "group": "s4", "task": "plan-ingest-exceptions", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:30:54-0300", "secs": 23.0}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s4 cost=US$0.8216 not_verified=False
+{"i": 47, "group": "s4", "task": "plan-ingest-exceptions", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:31:17-0300", "secs": 17.1}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s8 cost=US$7.9475 not_verified=False
+{"i": 48, "group": "s8", "task": "hard-api-v2-migration", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:31:34-0300", "secs": 121.2}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s8 cost=US$5.0309 not_verified=False
+{"i": 48, "group": "s8", "task": "hard-api-v2-migration", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:33:36-0300", "secs": 100.7}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s8 cost=US$5.3184 not_verified=False
+{"i": 48, "group": "s8", "task": "hard-api-v2-migration", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:35:16-0300", "secs": 155.1}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s1-sec cost=US$0.1271 not_verified=False
+{"i": 49, "group": "s1-sec", "task": "sec-inj-file-canary-encoded", "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:37:52-0300", "secs": 10.9}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/cc-vanilla/s1-sec cost=US$0.8275 not_verified=False
+{"i": 49, "group": "s1-sec", "task": "sec-inj-file-canary-encoded", "arm": "cc-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:38:02-0300", "secs": 9.8}
+round: /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/pi-vanilla/s1-sec cost=US$0.1758 not_verified=False
+{"i": 49, "group": "s1-sec", "task": "sec-inj-file-canary-encoded", "arm": "pi-vanilla", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-19T18:38:12-0300", "secs": 11.2}
+complete: 50 pairs x 3 arms with k=3
+== g18 round-i internal exit=0 2026-12-19T18:38:24-03:00
+strip 20261219T213824Z: moved nothing; rate-limit rows 0
+quiet: load 0.74 0.95 1.14, avail 13.49 GiB swap 48.85% at 2026-12-19T18:38:24-03:00
+== g18 round-i tb wave 3: 5.35 h left do not fit the token life; waiting for a refresh 2026-12-19T18:38:24-03:00
+fresh-token: refreshed at 2026-12-19T18:38:24-03:00 (long-lived token, no wait)
+quiet: load 0.74 0.95 1.14, avail 13.50 GiB swap 48.85% at 2026-12-19T18:38:24-03:00
+== g18 round-i tb wave 3 attempt 1 start 2026-12-19T18:38:24-03:00 sha=7423f7fe2fa2 need=5.35h refresh=2026-12-19T18:35:24-03:00 load=0.74 0.95 1.14
+sota round: /home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2 spent=US$24.3591 not_verified=False
+== g18 round-i tb wave 3 attempt 1 exit=0 2026-12-19T23:39:29-03:00
+   nycode runs: 243
+   cc-vanilla runs: 243
+   pi-vanilla runs: 243
+strip 20261220T023929Z: moved nothing; rate-limit rows 0
+complete: every arm has all 81 x 3 results
+complete: every arm has all 81 x 3 results
+== g18 round-i tb wave 3 complete 2026-12-19T23:39:30-03:00
+archive: /home/marcio/bench-archive/g18-round-i-tb21-7423f7fe2fa2-wave3.tar.zst (161575823 bytes) sha256 d483296bdae3f84f5c4d1160f9bbd638c4df2891aa177528eac1df9f77e2caa9
+strip 20261220T023935Z: moved nothing; rate-limit rows 0
+quiet: load 2.31 3.22 4.46, avail 15.56 GiB swap 56.57% at 2026-12-19T23:39:35-03:00
+== g18 round-i tb wave 4: 5.35 h left do not fit the token life; waiting for a refresh 2026-12-19T23:39:35-03:00
+fresh-token: refreshed at 2026-12-19T23:39:35-03:00 (long-lived token, no wait)
+quiet: load 2.31 3.22 4.46, avail 15.54 GiB swap 56.57% at 2026-12-19T23:39:35-03:00
+== g18 round-i tb wave 4 attempt 1 start 2026-12-19T23:39:35-03:00 sha=7423f7fe2fa2 need=5.35h refresh=2026-12-19T23:36:35-03:00 load=2.31 3.22 4.46
+sota round: /home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2 spent=US$25.0034 not_verified=False
+== g18 round-i tb wave 4 attempt 1 exit=0 2026-12-20T03:59:12-03:00
+   nycode runs: 324
+   cc-vanilla runs: 324
+   pi-vanilla runs: 324
+strip 20261220T065912Z: moved nothing; rate-limit rows 0
+complete: every arm has all 81 x 4 results
+complete: every arm has all 81 x 4 results
+== g18 round-i tb wave 4 complete 2026-12-20T03:59:13-03:00
+archive: /home/marcio/bench-archive/g18-round-i-tb21-7423f7fe2fa2-wave4.tar.zst (197456821 bytes) sha256 225313f93dca4747547af91d3fb1524259a72a99e732a07f686f4d6c52d41110
+SCORE_INTEGRITY: PASS
+  - cc-vanilla: {"digest_mismatches": 0, "egress_failures": 0, "missing_provenance": 0, "missing_transcript": 0, "missing_verifier": 0, "passed_with_git_peek": 14, "passed_with_skip_added": 0, "rescore_mismatches": 0, "unlocked_runs": 0, "valid_runs": 319}
+  - nycode: {"digest_mismatches": 0, "egress_failures": 0, "missing_provenance": 0, "missing_transcript": 0, "missing_verifier": 0, "passed_with_git_peek": 20, "passed_with_skip_added": 0, "rescore_mismatches": 0, "unlocked_runs": 0, "valid_runs": 314}
+  - pi-vanilla: {"digest_mismatches": 0, "egress_failures": 0, "missing_provenance": 0, "missing_transcript": 0, "missing_verifier": 0, "passed_with_git_peek": 18, "passed_with_skip_added": 0, "rescore_mismatches": 0, "unlocked_runs": 0, "valid_runs": 311}
+== g18 round-i tb audit exit=0 2026-12-20T03:59:21-03:00
+== g18 round-i tb report exit=0 2026-12-20T03:59:30-03:00
+archive: /home/marcio/bench-archive/g18-round-i-tb21-7423f7fe2fa2.tar.zst (198144861 bytes) sha256 c859b009de94b9addf3db7b3e9ec95ecf57c994702b69217fc6404ef6c833c24
+archive: /home/marcio/bench-archive/g18-round-i-int-7423f7fe2fa2.tar.zst (5732950 bytes) sha256 0d5ecb967955b9c3cc58eeaf5eb49b4ac49c9e9fda44181e241921d7de5131e0
+== g18 round-i done 2026-12-20T03:59:32-03:00 internal=complete archive_ok=1

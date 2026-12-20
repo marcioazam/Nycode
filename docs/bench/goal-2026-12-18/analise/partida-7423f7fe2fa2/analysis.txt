@@ -1,0 +1,16 @@
+-- p ttfr nycode vs pi180
+ttfr nycode - pi180: pairs=20 median diff -258.3 ms (CI90 -259.0 to -257.0 ms), P(nycode lower) = 1.000, nycode lower in 20/20 rounds
+-- p tte nycode vs pi180
+tte nycode - pi180: pairs=20 median diff -263.3 ms (CI90 -264.6 to -260.3 ms), P(nycode lower) = 1.000, nycode lower in 20/20 rounds
+-- tui ready nycode vs pi180
+ready nycode - pi180: pairs=15 median diff -192.7 ms (CI90 -213.1 to -192.1 ms), P(nycode lower) = 1.000, nycode lower in 15/15 rounds
+-- tui memory nycode vs pi180
+mem nycode - pi180: pairs=10 median diff -45.3 MiB (CI90 -46.3 to -45.0 MiB), P(nycode lower) = 1.000, nycode lower in 10/10 rounds
+-- p ttfr nycode vs cc336
+ttfr nycode - cc336: pairs=20 median diff -97.7 ms (CI90 -102.1 to -96.4 ms), P(nycode lower) = 1.000, nycode lower in 20/20 rounds
+-- p tte nycode vs cc336
+tte nycode - cc336: pairs=20 median diff -107.4 ms (CI90 -108.5 to -103.7 ms), P(nycode lower) = 1.000, nycode lower in 20/20 rounds
+-- tui ready nycode vs cc336
+ready nycode - cc336: pairs=15 median diff -65.5 ms (CI90 -81.7 to -64.7 ms), P(nycode lower) = 1.000, nycode lower in 15/15 rounds
+-- tui memory nycode vs cc336
+mem nycode - cc336: pairs=10 median diff -68.5 MiB (CI90 -68.8 to -68.4 MiB), P(nycode lower) = 1.000, nycode lower in 10/10 rounds

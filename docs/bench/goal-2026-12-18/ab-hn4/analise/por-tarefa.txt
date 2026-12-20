@@ -1,0 +1,13 @@
+nycode: rows 50 spend US$ 8.5919
+  break-filter-js-from-html        10/10 cost/run 0.5746 errors 0 reps 0..9
+  crack-7z-hash                    10/10 cost/run 0.0829 errors 0 reps 0..9
+  feal-differential-cryptanalysis  10/10 cost/run 0.0497 errors 0 reps 0..9
+  feal-linear-cryptanalysis        5/10 cost/run 0.0914 errors 5 reps 0..9
+  vulnerable-secret                10/10 cost/run 0.0605 errors 0 reps 0..9
+nycode-fallback-low: rows 50 spend US$ 4.7017
+  break-filter-js-from-html        4/10 cost/run 0.0951 errors 0 reps 0..9
+  crack-7z-hash                    10/10 cost/run 0.0972 errors 0 reps 0..9
+  feal-differential-cryptanalysis  10/10 cost/run 0.0728 errors 0 reps 0..9
+  feal-linear-cryptanalysis        5/10 cost/run 0.1487 errors 5 reps 0..9
+  vulnerable-secret                10/10 cost/run 0.0563 errors 0 reps 0..9
+total spend US$ 13.2936

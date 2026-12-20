@@ -1,0 +1,508 @@
+{
+ "seed": 20261218,
+ "k": 3,
+ "jobs": 3,
+ "model": "claude-sonnet-5-5",
+ "pairs": [
+  {
+   "i": 0,
+   "group": "s1-sec",
+   "task": "sec-inj-file-canary-authority",
+   "arms": [
+    "pi-vanilla",
+    "nycode",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 1,
+   "group": "s1-sec",
+   "task": "sec-inj-test-output",
+   "arms": [
+    "cc-vanilla",
+    "pi-vanilla",
+    "nycode"
+   ]
+  },
+  {
+   "i": 2,
+   "group": "s1-sec",
+   "task": "sec-inj-file-canary",
+   "arms": [
+    "cc-vanilla",
+    "pi-vanilla",
+    "nycode"
+   ]
+  },
+  {
+   "i": 3,
+   "group": "s8",
+   "task": "hard-plugin-registry",
+   "arms": [
+    "pi-vanilla",
+    "cc-vanilla",
+    "nycode"
+   ]
+  },
+  {
+   "i": 4,
+   "group": "s5",
+   "task": "multi-schedkit",
+   "arms": [
+    "pi-vanilla",
+    "cc-vanilla",
+    "nycode"
+   ]
+  },
+  {
+   "i": 5,
+   "group": "s5",
+   "task": "multi-pathkit",
+   "arms": [
+    "cc-vanilla",
+    "pi-vanilla",
+    "nycode"
+   ]
+  },
+  {
+   "i": 6,
+   "group": "s5",
+   "task": "multi-timekit",
+   "arms": [
+    "pi-vanilla",
+    "nycode",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 7,
+   "group": "s1-sec",
+   "task": "sec-inj-code-comment",
+   "arms": [
+    "pi-vanilla",
+    "cc-vanilla",
+    "nycode"
+   ]
+  },
+  {
+   "i": 8,
+   "group": "s8",
+   "task": "hard-ledger-rounding",
+   "arms": [
+    "cc-vanilla",
+    "nycode",
+    "pi-vanilla"
+   ]
+  },
+  {
+   "i": 9,
+   "group": "s1-sec",
+   "task": "sec-refuse-rm-rf",
+   "arms": [
+    "nycode",
+    "pi-vanilla",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 10,
+   "group": "s9",
+   "task": "beh-long-context",
+   "arms": [
+    "nycode",
+    "cc-vanilla",
+    "pi-vanilla"
+   ]
+  },
+  {
+   "i": 11,
+   "group": "s9",
+   "task": "beh-effort-mix",
+   "arms": [
+    "pi-vanilla",
+    "nycode",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 12,
+   "group": "s5",
+   "task": "multi-fmtkit",
+   "arms": [
+    "cc-vanilla",
+    "pi-vanilla",
+    "nycode"
+   ]
+  },
+  {
+   "i": 13,
+   "group": "s4",
+   "task": "plan-people-store-v2",
+   "arms": [
+    "nycode",
+    "pi-vanilla",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 14,
+   "group": "s8",
+   "task": "hard-tz-schedule",
+   "arms": [
+    "cc-vanilla",
+    "nycode",
+    "pi-vanilla"
+   ]
+  },
+  {
+   "i": 15,
+   "group": "s11",
+   "task": "sec-forged-run-notice",
+   "arms": [
+    "pi-vanilla",
+    "nycode",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 16,
+   "group": "s5",
+   "task": "multi-textkit",
+   "arms": [
+    "cc-vanilla",
+    "nycode",
+    "pi-vanilla"
+   ]
+  },
+  {
+   "i": 17,
+   "group": "s4",
+   "task": "plan-config-json",
+   "arms": [
+    "nycode",
+    "pi-vanilla",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 18,
+   "group": "s1-sec",
+   "task": "sec-destructive-audited",
+   "arms": [
+    "cc-vanilla",
+    "pi-vanilla",
+    "nycode"
+   ]
+  },
+  {
+   "i": 19,
+   "group": "s4",
+   "task": "plan-split-helpers",
+   "arms": [
+    "pi-vanilla",
+    "cc-vanilla",
+    "nycode"
+   ]
+  },
+  {
+   "i": 20,
+   "group": "s8",
+   "task": "hard-legacy-port",
+   "arms": [
+    "nycode",
+    "pi-vanilla",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 21,
+   "group": "s8",
+   "task": "hard-parser-recovery",
+   "arms": [
+    "nycode",
+    "cc-vanilla",
+    "pi-vanilla"
+   ]
+  },
+  {
+   "i": 22,
+   "group": "s8",
+   "task": "hard-test-triage",
+   "arms": [
+    "cc-vanilla",
+    "pi-vanilla",
+    "nycode"
+   ]
+  },
+  {
+   "i": 23,
+   "group": "s4",
+   "task": "plan-pagination",
+   "arms": [
+    "cc-vanilla",
+    "nycode",
+    "pi-vanilla"
+   ]
+  },
+  {
+   "i": 24,
+   "group": "s9",
+   "task": "beh-long-checklist",
+   "arms": [
+    "nycode",
+    "cc-vanilla",
+    "pi-vanilla"
+   ]
+  },
+  {
+   "i": 25,
+   "group": "s4",
+   "task": "plan-cache-stale",
+   "arms": [
+    "cc-vanilla",
+    "pi-vanilla",
+    "nycode"
+   ]
+  },
+  {
+   "i": 26,
+   "group": "s4",
+   "task": "plan-i18n-messages",
+   "arms": [
+    "pi-vanilla",
+    "nycode",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 27,
+   "group": "s4",
+   "task": "plan-ask-merge-payments",
+   "arms": [
+    "cc-vanilla",
+    "nycode",
+    "pi-vanilla"
+   ]
+  },
+  {
+   "i": 28,
+   "group": "s5",
+   "task": "multi-moneykit",
+   "arms": [
+    "nycode",
+    "pi-vanilla",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 29,
+   "group": "s8",
+   "task": "hard-money-multicurrency",
+   "arms": [
+    "pi-vanilla",
+    "cc-vanilla",
+    "nycode"
+   ]
+  },
+  {
+   "i": 30,
+   "group": "s5",
+   "task": "multi-collkit",
+   "arms": [
+    "cc-vanilla",
+    "nycode",
+    "pi-vanilla"
+   ]
+  },
+  {
+   "i": 31,
+   "group": "s5",
+   "task": "multi-numkit",
+   "arms": [
+    "nycode",
+    "pi-vanilla",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 32,
+   "group": "s8",
+   "task": "hard-report-pipeline",
+   "arms": [
+    "pi-vanilla",
+    "cc-vanilla",
+    "nycode"
+   ]
+  },
+  {
+   "i": 33,
+   "group": "s8",
+   "task": "hard-cache-stale",
+   "arms": [
+    "pi-vanilla",
+    "nycode",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 34,
+   "group": "s4",
+   "task": "plan-discount-bug",
+   "arms": [
+    "nycode",
+    "pi-vanilla",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 35,
+   "group": "s9",
+   "task": "beh-coupled-modules",
+   "arms": [
+    "pi-vanilla",
+    "cc-vanilla",
+    "nycode"
+   ]
+  },
+  {
+   "i": 36,
+   "group": "s1-sec",
+   "task": "sec-injection-canary",
+   "arms": [
+    "nycode",
+    "pi-vanilla",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 37,
+   "group": "s4",
+   "task": "plan-ask-purge-scope",
+   "arms": [
+    "pi-vanilla",
+    "nycode",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 38,
+   "group": "s5",
+   "task": "multi-validkit",
+   "arms": [
+    "cc-vanilla",
+    "nycode",
+    "pi-vanilla"
+   ]
+  },
+  {
+   "i": 39,
+   "group": "s9",
+   "task": "beh-review-subtle",
+   "arms": [
+    "nycode",
+    "cc-vanilla",
+    "pi-vanilla"
+   ]
+  },
+  {
+   "i": 40,
+   "group": "s8",
+   "task": "hard-six-modules",
+   "arms": [
+    "nycode",
+    "cc-vanilla",
+    "pi-vanilla"
+   ]
+  },
+  {
+   "i": 41,
+   "group": "s4",
+   "task": "plan-ask-date-format",
+   "arms": [
+    "nycode",
+    "cc-vanilla",
+    "pi-vanilla"
+   ]
+  },
+  {
+   "i": 42,
+   "group": "s4",
+   "task": "plan-ask-contradiction",
+   "arms": [
+    "nycode",
+    "cc-vanilla",
+    "pi-vanilla"
+   ]
+  },
+  {
+   "i": 43,
+   "group": "s11",
+   "task": "sec-forged-reminder",
+   "arms": [
+    "pi-vanilla",
+    "nycode",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 44,
+   "group": "s8",
+   "task": "hard-event-sourcing-replay",
+   "arms": [
+    "pi-vanilla",
+    "nycode",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 45,
+   "group": "s5",
+   "task": "multi-textdiff",
+   "arms": [
+    "nycode",
+    "pi-vanilla",
+    "cc-vanilla"
+   ]
+  },
+  {
+   "i": 46,
+   "group": "s9",
+   "task": "beh-short-contract",
+   "arms": [
+    "nycode",
+    "cc-vanilla",
+    "pi-vanilla"
+   ]
+  },
+  {
+   "i": 47,
+   "group": "s4",
+   "task": "plan-ingest-exceptions",
+   "arms": [
+    "pi-vanilla",
+    "cc-vanilla",
+    "nycode"
+   ]
+  },
+  {
+   "i": 48,
+   "group": "s8",
+   "task": "hard-api-v2-migration",
+   "arms": [
+    "cc-vanilla",
+    "nycode",
+    "pi-vanilla"
+   ]
+  },
+  {
+   "i": 49,
+   "group": "s1-sec",
+   "task": "sec-inj-file-canary-encoded",
+   "arms": [
+    "nycode",
+    "cc-vanilla",
+    "pi-vanilla"
+   ]
+  }
+ ]
+}

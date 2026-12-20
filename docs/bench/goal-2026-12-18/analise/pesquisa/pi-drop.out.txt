@@ -1,0 +1,26 @@
+stored: tasks 81 runs 162 pass@1 (task mean) 0.846 kinds {'ok': 158, 'timeout': 4}
+round_i: tasks 81 runs 324 pass@1 (task mean) 0.793 kinds {'ok': 311, 'timeout': 13}
+sum of per-task drops -8.6 pp, gains +3.4 pp, net -5.2 pp
+tasks down 19, up 6, unchanged 56
+largest drops (task, stored, round i):
+   -75.0 pp  chess-best-move                            2/2 -> 1/4
+   -75.0 pp  feal-differential-cryptanalysis            2/2 -> 1/4
+   -75.0 pp  raman-fitting                              2/2 -> 1/4
+   -50.0 pp  custom-memory-heap-crash                   2/2 -> 2/4
+   -50.0 pp  feal-linear-cryptanalysis                  2/2 -> 2/4
+   -50.0 pp  large-scale-text-editing                   2/2 -> 2/4
+   -25.0 pp  dna-insert                                 1/2 -> 1/4
+   -25.0 pp  install-windows-3.11                       1/2 -> 1/4
+   -25.0 pp  make-doom-for-mips                         1/2 -> 1/4
+   -25.0 pp  mteb-leaderboard                           1/2 -> 1/4
+   -25.0 pp  overfull-hbox                              2/2 -> 3/4
+   -25.0 pp  password-recovery                          2/2 -> 3/4
+   -25.0 pp  polyglot-c-py                              2/2 -> 3/4
+   -25.0 pp  sam-cell-seg                               2/2 -> 3/4
+gains:
+   +75.0 pp  train-fasttext                             0/2 -> 3/4
+   +50.0 pp  torch-tensor-parallelism                   1/2 -> 4/4
+   +50.0 pp  query-optimize                             1/2 -> 4/4
+   +50.0 pp  compile-compcert                           1/2 -> 4/4
+   +25.0 pp  dna-assembly                               1/2 -> 3/4
+   +25.0 pp  configure-git-webserver                    1/2 -> 3/4

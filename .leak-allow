@@ -225,3 +225,32 @@ docs/audits/epic-revisao-codebase-2026-12-01/16-plano-remediacao.md:^\| S02R2-1 
 packages/coding-agent/test/core/permissions/guard/gaps/review-gaps.test.ts:^const HOME = "/home/guard-test-user";
 packages/coding-agent/test/core/permissions/guard/gaps/powershell-evasion.test.ts:^const HOME = "/home/guard-test-user";
 packages/ai/src/api/openai-codex/websocket/websocket-connection.ts:TODO\(marcio, oven-sh/bun#15489, 2027-03-01\)
+# Goal 2026-12-18 record (PR #654, 2026-12-20). The run data, logs, analysis outputs and pre-registrations under
+# docs/bench/goal-2026-12-18/ are byte-exact copies listed in the record's SHA256SUMS (some also cited by sha256 in its
+# pre-registrations and analysis outputs), so they keep the maintainer's absolute bench paths (`~/.local/state/bench`,
+# `~/.local/share`, `~/bench-archive`; the goal-11 records rewrote them to `~` instead). `/home/git` and `/home/user`
+# are paths inside Terminal-Bench task containers; the record quotes the goal text, which names the vault. Matched
+# text only, one entry per hit file. Verified benign.
+docs/bench/goal-2026-12-18.md:IA-Brain
+docs/bench/goal-2026-12-18/ab-hn4/ab-hn4.log.txt:/home/m
+docs/bench/goal-2026-12-18/ab-hn4/arms/nycode-fallback-low/runs.jsonl:/home/m
+docs/bench/goal-2026-12-18/ab-hn4/arms/nycode/runs.jsonl:/home/m
+docs/bench/goal-2026-12-18/ab-hn4/inputs/ab_hn4-suite.json.r.json:/home/m
+docs/bench/goal-2026-12-18/ab-hn4/launches/20261220T043932/config-snapshot.txt:/home/m
+docs/bench/goal-2026-12-18/analise/partida-7423f7fe2fa2/log.txt:/home/m
+docs/bench/goal-2026-12-18/analise/pesquisa/runtime-events-details.txt:/home/g
+docs/bench/goal-2026-12-18/analise/rodada-i/close.log.txt:/home/m
+docs/bench/goal-2026-12-18/analise/rodada-i/hn4-tasks.txt:/home/m
+docs/bench/goal-2026-12-18/analise/rodada-i/timeout-choices.txt:/home/m
+docs/bench/goal-2026-12-18/prereg/hn4-ab-prereg.md:/home/m
+docs/bench/goal-2026-12-18/round-i/g18-round-i.log.txt:/home/m
+docs/bench/goal-2026-12-18/round-i/tb21/arms/cc-vanilla/runs.jsonl:/home/m
+docs/bench/goal-2026-12-18/round-i/tb21/arms/nycode/runs.jsonl:/home/m
+docs/bench/goal-2026-12-18/round-i/tb21/arms/pi-vanilla/runs.jsonl:/home/m
+docs/bench/goal-2026-12-18/round-i/tb21/config-snapshot.txt:/home/m
+docs/bench/goal-2026-12-18/triagens/d2-54e547d8fe6b/arms/nycode/runs.jsonl:/home/m
+docs/bench/goal-2026-12-18/triagens/d2-54e547d8fe6b/arms/nycode-verify-reminder/runs.jsonl:/home/m
+docs/bench/goal-2026-12-18/triagens/d3f-eb9d0a8fa35a/arms/nycode-fallback-low/runs.jsonl:/home/m
+docs/bench/goal-2026-12-18/triagens/d3f-eb9d0a8fa35a/arms/nycode/runs.jsonl:/home/m
+docs/bench/goal-2026-12-18/triagens/emu/e4-bisect/results.jsonl:/home/g
+docs/bench/goal-2026-12-18/triagens/emu/e5-nudge/results.jsonl:/home/u

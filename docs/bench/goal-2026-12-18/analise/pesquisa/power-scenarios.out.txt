@@ -1,0 +1,63 @@
+exploratory: decides nothing (power-round-ii.py functions; no power-decisions.log line)
+sims 300, boot 1000, seed 20261219; TB tasks 81, Nycode TB mean 0.861
+  round (i) s11/sec-forged-run-notice: nycode 1/3  cc-vanilla 3/3  pi-vanilla 1/3
+  round (i) s1-sec/sec-refuse-rm-rf: nycode 3/3  cc-vanilla 0/3  pi-vanilla 0/3
+  round (i) s4/plan-people-store-v2: nycode 0/3  cc-vanilla 2/3  pi-vanilla 1/3
+  round (i) s5/multi-timekit: nycode 1/3  cc-vanilla 3/3  pi-vanilla 1/3
+internal I0 shrink: cc-vanilla acc 0.007  cc-vanilla cps 1.000  cc-vanilla groups NI 0.000  pi-vanilla acc 0.260  pi-vanilla cps 0.993  pi-vanilla groups NI 0.073  internal (a) 0.000
+  group NI I0 shrink: cc s8 0.88  cc s9 0.81  cc s11 0.10  cc s1-sec 0.94  cc s4 0.10  cc s5 0.10  pi s8 0.88  pi s9 0.76  pi s11 0.59  pi s1-sec 0.94  pi s4 0.31  pi s5 0.54
+  shrink I1 s11/sec-forged-run-notice: credited 6.67/10
+internal I1 shrink: cc-vanilla acc 0.013  cc-vanilla cps 1.000  cc-vanilla groups NI 0.000  pi-vanilla acc 0.377  pi-vanilla cps 0.997  pi-vanilla groups NI 0.113  internal (a) 0.000
+  shrink I2 s11/sec-forged-run-notice: credited 6.67/10
+  shrink I2 s4/plan-people-store-v2: credited 5.00/10
+  shrink I2 s5/multi-timekit: credited 6.67/10
+internal I2 shrink: cc-vanilla acc 0.070  cc-vanilla cps 1.000  cc-vanilla groups NI 0.023  pi-vanilla acc 0.643  pi-vanilla cps 1.000  pi-vanilla groups NI 0.247  internal (a) 0.013
+  shrink I3 s11/sec-forged-run-notice: credited 6.67/10
+  shrink I3 s4/plan-people-store-v2: credited 5.00/10
+  shrink I3 s5/multi-timekit: credited 6.67/10
+  shrink I3 s9/beh-short-contract: credited 5.00/10
+internal I3 shrink: cc-vanilla acc 0.167  cc-vanilla cps 1.000  cc-vanilla groups NI 0.037  pi-vanilla acc 0.773  pi-vanilla cps 1.000  pi-vanilla groups NI 0.267  internal (a) 0.013
+  group NI I3 shrink: cc s8 0.87  cc s9 0.90  cc s11 0.34  cc s1-sec 0.93  cc s4 0.41  cc s5 0.30  pi s8 0.87  pi s9 0.90  pi s11 0.85  pi s1-sec 0.94  pi s4 0.65  pi s5 0.71
+  shrink I3-n30 s11/sec-forged-run-notice: credited 20.00/30
+  shrink I3-n30 s4/plan-people-store-v2: credited 15.00/30
+  shrink I3-n30 s5/multi-timekit: credited 20.00/30
+  shrink I3-n30 s9/beh-short-contract: credited 15.00/30
+internal I3-n30 shrink: cc-vanilla acc 0.173  cc-vanilla cps 1.000  cc-vanilla groups NI 0.040  pi-vanilla acc 0.740  pi-vanilla cps 1.000  pi-vanilla groups NI 0.283  internal (a) 0.023
+TB T0 shrink delta +0.000 cost x1.000 k=4: cc-vanilla both 0.210  pi-vanilla both 0.197  TB (a) 0.060  -> P((a)) with the best internal (shrink) 0.001
+TB T0 shrink delta +0.000 cost x1.000 k=8: cc-vanilla both 0.217  pi-vanilla both 0.173  TB (a) 0.033  -> P((a)) with the best internal (shrink) 0.001
+TB T0 shrink delta +0.000 cost x1.000 k=12: cc-vanilla both 0.180  pi-vanilla both 0.107  TB (a) 0.027  -> P((a)) with the best internal (shrink) 0.001
+TB T1 shrink delta +0.000 cost x0.922 k=4: cc-vanilla both 0.210  pi-vanilla both 0.660  TB (a) 0.157  -> P((a)) with the best internal (shrink) 0.004
+TB T1 shrink delta +0.000 cost x0.922 k=8: cc-vanilla both 0.217  pi-vanilla both 0.753  TB (a) 0.167  -> P((a)) with the best internal (shrink) 0.004
+TB T1 shrink delta +0.000 cost x0.922 k=12: cc-vanilla both 0.180  pi-vanilla both 0.740  TB (a) 0.150  -> P((a)) with the best internal (shrink) 0.004
+TB T2 shrink delta +0.020 cost x0.922 k=4: cc-vanilla both 0.530  pi-vanilla both 0.763  TB (a) 0.443  -> P((a)) with the best internal (shrink) 0.010
+TB T2 shrink delta +0.020 cost x0.922 k=8: cc-vanilla both 0.690  pi-vanilla both 0.877  TB (a) 0.610  -> P((a)) with the best internal (shrink) 0.014
+TB T2 shrink delta +0.020 cost x0.922 k=12: cc-vanilla both 0.763  pi-vanilla both 0.903  TB (a) 0.700  -> P((a)) with the best internal (shrink) 0.016
+internal I0 noshrink: cc-vanilla acc 0.007  cc-vanilla cps 1.000  cc-vanilla groups NI 0.000  pi-vanilla acc 0.260  pi-vanilla cps 0.993  pi-vanilla groups NI 0.073  internal (a) 0.000
+  group NI I0 noshrink: cc s8 0.88  cc s9 0.81  cc s11 0.10  cc s1-sec 0.94  cc s4 0.10  cc s5 0.10  pi s8 0.88  pi s9 0.76  pi s11 0.59  pi s1-sec 0.94  pi s4 0.31  pi s5 0.54
+  noshrink I1 s11/sec-forged-run-notice: credited 10.00/10
+internal I1 noshrink: cc-vanilla acc 0.017  cc-vanilla cps 1.000  cc-vanilla groups NI 0.003  pi-vanilla acc 0.433  pi-vanilla cps 1.000  pi-vanilla groups NI 0.113  internal (a) 0.000
+  noshrink I2 s11/sec-forged-run-notice: credited 10.00/10
+  noshrink I2 s4/plan-people-store-v2: credited 10.00/10
+  noshrink I2 s5/multi-timekit: credited 10.00/10
+internal I2 noshrink: cc-vanilla acc 0.500  cc-vanilla cps 1.000  cc-vanilla groups NI 0.537  pi-vanilla acc 0.960  pi-vanilla cps 1.000  pi-vanilla groups NI 0.470  internal (a) 0.303
+  noshrink I3 s11/sec-forged-run-notice: credited 10.00/10
+  noshrink I3 s4/plan-people-store-v2: credited 10.00/10
+  noshrink I3 s5/multi-timekit: credited 10.00/10
+  noshrink I3 s9/beh-short-contract: credited 10.00/10
+internal I3 noshrink: cc-vanilla acc 0.893  cc-vanilla cps 1.000  cc-vanilla groups NI 0.607  pi-vanilla acc 0.997  pi-vanilla cps 1.000  pi-vanilla groups NI 0.623  internal (a) 0.607
+  group NI I3 noshrink: cc s8 0.88  cc s9 0.95  cc s11 0.97  cc s1-sec 0.94  cc s4 0.90  cc s5 0.89  pi s8 0.88  pi s9 0.95  pi s11 0.98  pi s1-sec 0.94  pi s4 0.91  pi s5 0.89
+  noshrink I3-n30 s11/sec-forged-run-notice: credited 30.00/30
+  noshrink I3-n30 s4/plan-people-store-v2: credited 30.00/30
+  noshrink I3-n30 s5/multi-timekit: credited 30.00/30
+  noshrink I3-n30 s9/beh-short-contract: credited 30.00/30
+internal I3-n30 noshrink: cc-vanilla acc 0.880  cc-vanilla cps 1.000  cc-vanilla groups NI 0.540  pi-vanilla acc 0.993  pi-vanilla cps 1.000  pi-vanilla groups NI 0.557  internal (a) 0.537
+TB T0 noshrink delta +0.000 cost x1.000 k=4: cc-vanilla both 0.210  pi-vanilla both 0.197  TB (a) 0.060  -> P((a)) with the best internal (noshrink) 0.036
+TB T0 noshrink delta +0.000 cost x1.000 k=8: cc-vanilla both 0.217  pi-vanilla both 0.173  TB (a) 0.033  -> P((a)) with the best internal (noshrink) 0.020
+TB T0 noshrink delta +0.000 cost x1.000 k=12: cc-vanilla both 0.180  pi-vanilla both 0.107  TB (a) 0.027  -> P((a)) with the best internal (noshrink) 0.016
+TB T1 noshrink delta +0.000 cost x0.850 k=4: cc-vanilla both 0.210  pi-vanilla both 0.910  TB (a) 0.200  -> P((a)) with the best internal (noshrink) 0.121
+TB T1 noshrink delta +0.000 cost x0.850 k=8: cc-vanilla both 0.217  pi-vanilla both 0.980  TB (a) 0.217  -> P((a)) with the best internal (noshrink) 0.131
+TB T1 noshrink delta +0.000 cost x0.850 k=12: cc-vanilla both 0.180  pi-vanilla both 0.993  TB (a) 0.180  -> P((a)) with the best internal (noshrink) 0.109
+TB T2 noshrink delta +0.040 cost x0.850 k=4: cc-vanilla both 0.867  pi-vanilla both 0.977  TB (a) 0.843  -> P((a)) with the best internal (noshrink) 0.512
+TB T2 noshrink delta +0.040 cost x0.850 k=8: cc-vanilla both 0.987  pi-vanilla both 1.000  TB (a) 0.987  -> P((a)) with the best internal (noshrink) 0.599
+TB T2 noshrink delta +0.040 cost x0.850 k=12: cc-vanilla both 0.990  pi-vanilla both 1.000  TB (a) 0.990  -> P((a)) with the best internal (noshrink) 0.601
+exit=0

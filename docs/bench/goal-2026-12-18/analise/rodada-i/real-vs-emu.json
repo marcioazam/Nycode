@@ -1,0 +1,58 @@
+{
+ "tasks": [
+  "chess-best-move",
+  "configure-git-webserver",
+  "custom-memory-heap-crash",
+  "dna-insert",
+  "large-scale-text-editing",
+  "largest-eigenval",
+  "overfull-hbox",
+  "polyglot-c-py",
+  "query-optimize",
+  "raman-fitting",
+  "video-processing"
+ ],
+ "missing": [],
+ "emu_errors": 5,
+ "did": {
+  "mean": -0.23787878787878788,
+  "ic90": [
+   -0.34848484848484845,
+   -0.1409090909090909
+  ],
+  "p_gt_0": 0.0
+ },
+ "real_gap": {
+  "mean": -0.20454545454545456,
+  "ic90": [
+   -0.2727272727272727,
+   -0.13636363636363635
+  ],
+  "p_gt_0": 0.0
+ },
+ "emu_gap": {
+  "mean": 0.033333333333333326,
+  "ic90": [
+   -0.05454545454545456,
+   0.13333333333333333
+  ],
+  "p_gt_0": 0.7113
+ },
+ "pi_real_minus_emu": {
+  "mean": -0.05631313131313131,
+  "ic90": [
+   -0.14848484848484847,
+   0.03181818181818183
+  ],
+  "p_gt_0": 0.15035
+ },
+ "nycode_real_minus_emu": {
+  "mean": 0.18156565656565657,
+  "ic90": [
+   0.12121212121212123,
+   0.24393939393939396
+  ],
+  "p_gt_0": 1.0
+ },
+ "decision": "no-runtime-lead"
+}

@@ -1,0 +1,94 @@
+
+added 362 packages in 2s
+npm notice run nycode-monorepo@0.0.3 check:model-data
+npm notice run npm --prefix packages/ai run check:model-data
+npm notice run @nycode/ai@2.1.0 check:model-data
+npm notice run node scripts/check-model-data.ts
+Generated model data is valid.
+npm notice run @nycode/coding-agent@2.1.0 build:binary
+npm notice run npm --prefix ../telemetry run build && npm --prefix ../schema run build && npm --prefix ../tui run build && npm --prefix ../codemode run build && npm --prefix ../mcp run build && npm --prefix ../ai run build && npm --prefix ../agent run build && npm run build && bun build --compile --bytecode --format=esm --no-compile-autoload-bunfig --no-compile-autoload-dotenv --compile-autoload-package-json --external @aws-sdk/client-s3 ./dist/bun/cli.js ./dist/bun/cli-main.js ./src/image/resize/image-resize-worker.ts ./src/extensions/codemode/worker.ts --outfile dist/nycode && npm run copy-binary-assets
+npm notice run @nycode/telemetry@2.1.0 build
+npm notice run tsc -p tsconfig.build.json
+npm notice run @nycode/schema@2.1.0 build
+npm notice run tsc -p tsconfig.build.json
+npm notice run @nycode/tui@2.1.0 build
+npm notice run tsc -p tsconfig.build.json
+npm notice run @nycode/codemode@2.1.0 build
+npm notice run tsc -p tsconfig.build.json
+npm notice run @nycode/mcp@2.1.0 build
+npm notice run tsc -p tsconfig.build.json
+npm notice run @nycode/ai@2.1.0 build
+npm notice run npm run generate-models && npm run build:offline
+npm notice run @nycode/ai@2.1.0 generate-models
+npm notice run node catalog/generate.ts --strict
+Fetching models.dev catalog...
+Fetching models.dev decision models...
+Fetching NVIDIA NIM models...
+Fetching OpenRouter models...
+Fetching Vercel AI Gateway models...
+Generated provider catalogs and src/models.generated.ts
+Generated JSON model values under src/providers/data/
+
+Model Statistics:
+  Total tool-capable models: 1684
+  Reasoning-capable models: 1483
+  amazon-bedrock: 215 chat models, 0 image models, 0 classifier models
+  ant-ling: 5 chat models, 0 image models, 0 classifier models
+  anthropic: 16 chat models, 0 image models, 0 classifier models
+  azure: 40 chat models, 0 image models, 0 classifier models
+  baseten: 17 chat models, 0 image models, 5 classifier models
+  cerebras: 3 chat models, 0 image models, 0 classifier models
+  cloudflare-ai-gateway: 50 chat models, 0 image models, 0 classifier models
+  cloudflare-workers-ai: 14 chat models, 0 image models, 5 classifier models
+  deepseek: 2 chat models, 0 image models, 0 classifier models
+  fireworks: 73 chat models, 0 image models, 0 classifier models
+  github-copilot: 30 chat models, 0 image models, 2 classifier models
+  google-vertex: 14 chat models, 0 image models, 0 classifier models
+  google: 25 chat models, 0 image models, 0 classifier models
+  groq: 4 chat models, 0 image models, 0 classifier models
+  huggingface: 95 chat models, 0 image models, 0 classifier models
+  kimi-coding: 6 chat models, 0 image models, 0 classifier models
+  meta: 6 chat models, 0 image models, 0 classifier models
+  minimax-cn: 7 chat models, 0 image models, 0 classifier models
+  minimax: 7 chat models, 0 image models, 0 classifier models
+  mistral: 24 chat models, 0 image models, 0 classifier models
+  moonshotai-cn: 6 chat models, 0 image models, 0 classifier models
+  moonshotai: 6 chat models, 0 image models, 0 classifier models
+  nvidia: 13 chat models, 0 image models, 0 classifier models
+  openai-codex: 10 chat models, 0 image models, 0 classifier models
+  openai: 39 chat models, 0 image models, 1 classifier models
+  opencode-go: 30 chat models, 0 image models, 5 classifier models
+  opencode: 89 chat models, 0 image models, 7 classifier models
+  openrouter: 424 chat models, 79 image models, 57 classifier models
+  qwen-token-plan-cn: 20 chat models, 0 image models, 0 classifier models
+  qwen-token-plan-individual: 13 chat models, 0 image models, 0 classifier models
+  qwen-token-plan-individual-cn: 13 chat models, 0 image models, 0 classifier models
+  qwen-token-plan: 20 chat models, 0 image models, 0 classifier models
+  together: 22 chat models, 0 image models, 0 classifier models
+  typesafe: 0 chat models, 0 image models, 1 classifier models
+  vercel-ai-gateway: 304 chat models, 0 image models, 30 classifier models
+  xai: 4 chat models, 0 image models, 0 classifier models
+  xiaomi-token-plan-ams: 3 chat models, 0 image models, 0 classifier models
+  xiaomi-token-plan-cn: 3 chat models, 0 image models, 0 classifier models
+  xiaomi-token-plan-sgp: 3 chat models, 0 image models, 0 classifier models
+  xiaomi: 3 chat models, 0 image models, 0 classifier models
+  zai-coding-cn: 3 chat models, 0 image models, 0 classifier models
+  zai: 3 chat models, 0 image models, 0 classifier models
+npm notice run @nycode/ai@2.1.0 build:offline
+npm notice run npm run check:model-data && tsc -p tsconfig.build.json && node ../../scripts/package-files.mjs clean dist/providers/data && node ../../scripts/package-files.mjs copy src/providers/data dist/providers
+npm notice run @nycode/ai@2.1.0 check:model-data
+npm notice run node scripts/check-model-data.ts
+Generated model data is valid.
+npm notice run @nycode/agent-core@2.1.0 build
+npm notice run tsc -p tsconfig.build.json
+npm notice run @nycode/coding-agent@2.1.0 build
+npm notice run npm run build:unbundled && node ../../scripts/build/build-coding-agent-bundle.mjs
+npm notice run @nycode/coding-agent@2.1.0 build:unbundled
+npm notice run tsc -p tsconfig.build.json && node ../../scripts/package-files.mjs executable dist/cli.js dist/rpc-entry.js && npm run copy-assets
+npm notice run @nycode/coding-agent@2.1.0 copy-assets
+npm notice run node ../../scripts/package-files.mjs copy "src/modes/interactive/theme/*.json" dist/modes/interactive/theme && node ../../scripts/package-files.mjs copy "src/modes/interactive/assets/*.png" dist/modes/interactive/assets && node ../../scripts/package-files.mjs copy src/core/export-html/template.html dist/core/export-html && node ../../scripts/package-files.mjs copy "src/core/export-html/styles/*.css" dist/core/export-html/styles && node ../../scripts/package-files.mjs copy "src/core/export-html/scripts/*.js" dist/core/export-html/scripts && node ../../scripts/package-files.mjs copy "src/core/export-html/vendor/*.js" dist/core/export-html/vendor && node ../../scripts/package-files.mjs copy "src/extensions/_shared/builtin-styles/*.md" dist/extensions/_shared/builtin-styles && node ../../scripts/package-files.mjs copy "src/extensions/subagent/agents/*.md" dist/extensions/subagent/agents && node ../../scripts/package-files.mjs copy "src/extensions/antigravity-acp/assets/*" dist/extensions/antigravity-acp/assets
+Built packages/coding-agent/dist/bundle (113 files, 15.3 MiB)
+[2.632s]  bundle  4019 modules
+ [206ms] compile  dist/nycode
+npm notice run @nycode/coding-agent@2.1.0 copy-binary-assets
+npm notice run node ../../scripts/package-files.mjs copy package.json README.md CHANGELOG.md docs examples ../../node_modules/@silvia-odwyer/photon-node/photon_rs_bg.wasm dist && node ../../scripts/package-files.mjs copy "src/modes/interactive/theme/*.json" dist/theme && node ../../scripts/package-files.mjs copy "src/modes/interactive/assets/*.png" dist/assets && node ../../scripts/package-files.mjs copy src/core/export-html/template.html dist/export-html && node ../../scripts/package-files.mjs copy "src/core/export-html/styles/*.css" dist/export-html/styles && node ../../scripts/package-files.mjs copy "src/core/export-html/scripts/*.js" dist/export-html/scripts && node ../../scripts/package-files.mjs copy "src/core/export-html/vendor/*.js" dist/export-html/vendor && node ../../scripts/package-files.mjs copy "src/extensions/_shared/builtin-styles/*.md" dist/builtin-styles && node ../../scripts/package-files.mjs copy "src/extensions/subagent/agents/*.md" dist/builtin-agents && node ../../scripts/package-files.mjs copy "src/extensions/antigravity-acp/assets/*" dist/antigravity-acp

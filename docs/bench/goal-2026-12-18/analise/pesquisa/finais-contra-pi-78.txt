@@ -1,0 +1,4 @@
+pi files: ['panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl']
+final-98d8b53cc188: tasks 78 nycode-minus-pi -5.8 pp
+final-5b6cf9751c8a: tasks 78 nycode-minus-pi -7.1 pp
+both finals pooled: tasks 78 nycode-minus-pi -6.4 pp
