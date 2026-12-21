@@ -107,6 +107,10 @@ const HarnessSettingsSchema = Type.Object({
 				"Top-level headless runs drop the mcp_servers, ponytail and headless prompt sections, two rules lines, all but the two safety lines of the working contract, the web_fetch tool and the pages and allow_large parameters of read. NYCODE_HEADLESS_PARITY takes precedence.",
 				true,
 			),
+			missingTool: flag(
+				"In runs without UI, when the request names an inactive tool between backticks, add a note that it is not available and that the step uses the tools present. NYCODE_HEADLESS_MISSING_TOOL takes precedence.",
+				true,
+			),
 			ponytail: Type.Optional(
 				Type.Union([Type.Literal("off"), Type.Literal("compact"), Type.Literal("lite"), Type.Literal("full")], {
 					description:

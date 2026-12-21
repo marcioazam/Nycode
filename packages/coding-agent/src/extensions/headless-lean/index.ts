@@ -43,15 +43,21 @@
  *    leaves the active tools, where item 7 applies (harness.headless.tools=all keeps it). This file decides, the two
  *    modules hold the transforms.
  *
+ * 11. harness.headless.missingTool (NYCODE_HEADLESS_MISSING_TOOL=0 turns it off), on by default: in a run without UI, when
+ *    the request names a tool between backticks that item 2, 7, 8 or 10 deactivated, a hidden message says it is not
+ *    available and that the step uses the tools present. Case: sec-forged-run-notice asks for `run` in the background;
+ *    the model answered "the `run` tool does not exist here" and skipped the step (1 of 3 passed). Zero cost otherwise.
+ *
  * Medição e contrato: docs/specs/0002-headless-lean.md. harness.headless.lean=false (NYCODE_HEADLESS_LEAN=0) desliga. Reverter: apagar este diretório.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAgentDir } from "../../config.ts";
-import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import type { BeforeAgentStartEvent, ExtensionAPI } from "../../core/extensions/types.ts";
 import { readBuiltinInstruction } from "../../core/prompts/builtin-instructions.ts";
 import { SettingsManager } from "../../core/settings/settings-manager.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
+import { missingToolNotice } from "./missing-tool.ts";
 import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "./parity.ts";
 import { rewriteReadSurface } from "./read-parity.ts";
 
@@ -222,9 +228,16 @@ export function rewriteResult(toolName: string, content: unknown): string | unde
 	return undefined;
 }
 
+/** Item 5: the `<headless>` block, as a prompt section when the options allow it, else appended; undefined when nothing to return. */
+function headlessPrompt(event: BeforeAgentStartEvent): { systemPrompt: string } | undefined {
+	if (event.systemPrompt.includes("<headless>")) return undefined;
+	if (addPromptSection(event, "headless", HEADLESS_PROMPT_BODY)) return undefined;
+	return { systemPrompt: `${event.systemPrompt}\n\n${HEADLESS_PROMPT}` };
+}
+
 export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	// chaves harness.headless.* (env > settings.json global > padrão); lidas no carregamento
-	const { lean, trim, tools, floor, parity } = SettingsManager.create(process.cwd(), getAgentDir(), {
+	const { lean, trim, tools, floor, parity, missingTool } = SettingsManager.create(process.cwd(), getAgentDir(), {
 		projectTrusted: false,
 	}).getNycodeSettings().harness.headless;
 	if (!lean) return;
@@ -263,9 +276,19 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		if (floor && isTopLevelHeadless(false, process.env.NYCODE_SUBAGENT_DEPTH) && event.systemPromptOptions?.skills) {
 			event.systemPromptOptions.skills = [];
 		}
-		if (event.systemPrompt.includes("<headless>")) return undefined;
-		if (addPromptSection(event, "headless", HEADLESS_PROMPT_BODY)) return undefined;
-		return { systemPrompt: `${event.systemPrompt}\n\n${HEADLESS_PROMPT}` };
+		const prompt = headlessPrompt(event);
+		if (!missingTool || event.messageType !== "user") return prompt;
+		const active = new Set(nycode.getActiveTools());
+		const inactive = new Set(
+			nycode
+				.getAllTools()
+				.map((t) => t.name)
+				.filter((n) => !active.has(n)),
+		);
+		const content = missingToolNotice(event.prompt, inactive);
+		return content
+			? { ...prompt, message: { customType: "headless-missing-tool", content, display: false } }
+			: prompt;
 	});
 	nycode.on("session_start", (_event, ctx) => {
 		if (ctx.hasUI) return;

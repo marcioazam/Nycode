@@ -194,6 +194,7 @@ These arm variants in `bench/arms.toml` share the stage of `nycode` and differ o
 | `nycode-mcp-toolsearch` | `NYCODE_MCP_TOOL_SEARCH=1`, `NYCODE_MCP_AUTO_CODEMODE=0` | MCP tools only through `tool_search` (codemode not auto-enabled); compare with `nycode-mcp-hybrid` |
 | `nycode-opencode-b` | the 16 `NYCODE_EXP_*` flags of the OpenCode audit | smoke of the bundle (case suites only: the Harbor allowlist does not pass these) |
 | `nycode-ponytail-off` | `PONYTAIL_HEADLESS_MODE=off` | headless runs without the `ponytail` prompt section; control: `nycode` |
+| `nycode-missing-tool-off` | `NYCODE_HEADLESS_MISSING_TOOL=0` | headless runs without the missing-tool note; control: `nycode` |
 
 ```bash
 # same tasks, tier and k for every arm; add --model etc. as for any round
