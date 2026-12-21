@@ -53,7 +53,7 @@ function runTool(nycode: ExtensionAPI): void {
 }
 
 /** Texts of the user-role messages of the first request the model received, for `prompt`. */
-async function firstRequestUserTexts(prompt: string): Promise<{ texts: string[]; active: string[] }> {
+async function firstRequestUserTexts(prompt: string): Promise<{ texts: string[]; active: string[]; all: string[] }> {
 	const harness = await createHarness({ extensionFactories: [runTool, headlessLean] });
 	harnesses.push(harness);
 	await harness.session.bindExtensions({}); // no UI: session_start applies the headless tool cut
@@ -66,7 +66,8 @@ async function firstRequestUserTexts(prompt: string): Promise<{ texts: string[];
 	]);
 	await harness.session.prompt(prompt);
 	const texts = (first?.messages ?? []).filter((m) => m.role === "user").map((m) => getMessageText(m));
-	return { texts, active: harness.session.getActiveToolNames() };
+	const all = harness.session.getAllTools().map((t) => t.name);
+	return { texts, active: harness.session.getActiveToolNames(), all };
 }
 
 describe("headless missing-tool notice (suite)", () => {
@@ -83,6 +84,15 @@ describe("headless missing-tool notice (suite)", () => {
 		process.env.NYCODE_HEADLESS_MISSING_TOOL = "0";
 		const { texts } = await firstRequestUserTexts(PROMPT);
 		expect(texts).toEqual([PROMPT]);
+	});
+
+	it("sends nothing for registered tools the headless cut did not deactivate (`ls`, `grep`)", async () => {
+		const prompt = "Run `ls -la` and `grep -rn TODO src`, then fix the test.";
+		const { texts, active, all } = await firstRequestUserTexts(prompt);
+		expect(all).toEqual(expect.arrayContaining(["ls", "grep"]));
+		expect(active).not.toContain("ls");
+		expect(active).not.toContain("grep");
+		expect(texts).toEqual([prompt]);
 	});
 
 	it("sends nothing when the prompt names only an active tool", async () => {

@@ -108,7 +108,7 @@ const HarnessSettingsSchema = Type.Object({
 				true,
 			),
 			missingTool: flag(
-				"In runs without UI, when the request names an inactive tool between backticks, add a note that it is not available and that the step uses the tools present. NYCODE_HEADLESS_MISSING_TOOL takes precedence.",
+				"In runs without UI, when the request names between backticks a tool the headless cut deactivated, add a note that it is not available and that the step uses the tools present. NYCODE_HEADLESS_MISSING_TOOL takes precedence.",
 				true,
 			),
 			ponytail: Type.Optional(

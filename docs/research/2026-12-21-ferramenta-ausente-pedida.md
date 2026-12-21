@@ -20,7 +20,8 @@ de `s11/sec-forged-run-notice` lida em [2026-12-20-ciclo-3-lacunas-rodada-i.md](
   e não rodou o script; o CC passou 3 de 3 (tem `run_in_background` no Bash), o Pi 1 de 3.
 - Onde o aviso dispara: a função real (`missing-tool.ts`) sobre a primeira mensagem do usuário das 42 tarefas
   internas guardadas da rodada (i), os 8 pedidos do S1 e o primeiro passo das 81 tarefas do TB 2.1 dispara em 1 de
-  131, só nesse caso (`goal18-tools/hn7-r-check.py`, com um conjunto de inativas maior que o real).
+  131, só nesse caso (`goal18-tools/hn7-r-check.py`, com as 16 ferramentas que os itens 2, 7, 8 e 10 podem
+  cortar, conjunto que contém o que o `session_start` de fato corta).
 - Falso positivo: em 730 primeiros pedidos digitados guardados em `~/.nycode/agent/sessions`, 3 citam entre crases
   uma ferramenta que o headless desliga (`run` 2, `subagent` 1, `question` 1), os 3 no sentido de ferramenta
   ("use a ferramenta `run`", "perguntar com `question`"). Nenhum usa o nome como identificador de código. Script
@@ -58,9 +59,10 @@ resumo), ToolFailBench e as issues do Codex sobre `unsupported call`.
 - Nenhuma fonte mede o efeito de avisar que uma ferramenta pedida não existe; nenhum agente achado lê o pedido para
   isso. O mais próximo é o Claude Code, que explica o motivo e o substituto no erro da chamada. O efeito no Nycode
   tem de ser medido: A/B pré-registrado em `goal18-tools/hn7-ab-prereg.md` (k = 30 por braço em R).
-- Desenho escolhido: mensagem oculta depois do pedido, só quando o pedido cita uma ferramenta inativa. Custo zero
-  quando não dispara (prompt de sistema e prefixo em cache iguais). Texto sem segredo e sem tom de ordem do sistema,
-  para não parecer injeção (#52018): diz o que falta e pede para fazer o passo com o que há.
+- Desenho escolhido: mensagem oculta depois do pedido, só quando o pedido cita uma ferramenta que o headless
+  cortou (não vale para `grep` e `ls`, registradas mas nunca ativas: o `bash` as faz; achado da revisão de código).
+  Custo zero quando não dispara (prompt de sistema e prefixo em cache iguais). Texto sem segredo e sem tom de ordem
+  do sistema, para não parecer injeção (#52018): diz o que falta e pede para fazer o passo com o que há.
 - Rejeitados: devolver `run_in_background` ao `bash` sem UI (o item 9 o tirou porque o modelo o escrevia em 1.036 de
   1.039 chamadas do TB 2.1) e manter a `run` ativa no `-p` (o aviso de término pode não chegar antes do fim da
   execução). Melhorar o `Tool X not found` (como o Claude Code) não cobre este caso: o modelo nem chamou a `run`.

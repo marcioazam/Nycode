@@ -14,7 +14,7 @@
 
 ### Added
 
-- A run without UI (`-p`, JSON mode) whose request names an inactive tool between backticks (for example `run`, off in top-level headless runs) now gets a hidden note that the tool is not available and that the step is done with the tools present, instead of the model skipping the step; `harness.headless.missingTool: false` (env `NYCODE_HEADLESS_MISSING_TOOL=0`) turns it off
+- A run without UI (`-p`, JSON mode) whose request names between backticks a tool the headless cut deactivated (for example `run`, off in top-level headless runs; `grep` or `ls`, never active, do not count) now gets a hidden note that the tool is not available and that the step is done with the tools present, instead of the model skipping the step; `harness.headless.missingTool: false` (env `NYCODE_HEADLESS_MISSING_TOOL=0`) turns it off
 - OTLP exporter settings from the standard variables: `OTEL_EXPORTER_OTLP_{PROTOCOL,TIMEOUT,COMPRESSION}` and their per-signal forms, `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE`, `OTEL_METRIC_EXPORT_INTERVAL` and `OTEL_SDK_DISABLED`; `/doctor` warns about `grpc`, invalid values and the unsupported TLS file variables
 - OTLP export retries network errors and HTTP 408/429/502/503/504 with `Retry-After` or exponential backoff and jitter within the export timeout, sends gzip bodies on request and a `Nycode-OTLP-Exporter-JavaScript/<version>` User-Agent
 - `bash` and `powershell` commands get the `TRACEPARENT` of their `execute_tool` span; MCP `tools/call` requests carry `params._meta.traceparent` when OTLP trace export is configured

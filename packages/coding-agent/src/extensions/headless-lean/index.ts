@@ -241,6 +241,9 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		projectTrusted: false,
 	}).getNycodeSettings().harness.headless;
 	if (!lean) return;
+	// item 11: tools session_start deactivated (items 2, 7, 8, 10). Tools that were never active (`grep`, `ls`, deferred
+	// MCP tools, a subagent allowlist, plan mode) work another way or are not this run's to offer: no note for them.
+	const cut = new Set<string>();
 	nycode.on("before_provider_request", (event, ctx) => {
 		const api = ctx.model?.api;
 		if (api !== undefined && api !== "anthropic-messages") return undefined;
@@ -279,13 +282,7 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		const prompt = headlessPrompt(event);
 		if (!missingTool || event.messageType !== "user") return prompt;
 		const active = new Set(nycode.getActiveTools());
-		const inactive = new Set(
-			nycode
-				.getAllTools()
-				.map((t) => t.name)
-				.filter((n) => !active.has(n)),
-		);
-		const content = missingToolNotice(event.prompt, inactive);
+		const content = missingToolNotice(event.prompt, new Set([...cut].filter((n) => !active.has(n))));
 		return content
 			? { ...prompt, message: { customType: "headless-missing-tool", content, display: false } }
 			: prompt;
@@ -302,5 +299,6 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		const dropped = keepAll ? kept : dropUnused(kept).filter((t) => !parity || t !== "web_fetch"); // item 10
 		const next = keepAll || !trim ? dropped : trimTools(dropped);
 		if (next.length !== active.length) nycode.setActiveTools(next);
+		for (const t of active) if (!next.includes(t)) cut.add(t);
 	});
 }

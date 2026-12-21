@@ -62,17 +62,21 @@ afterEach(() => {
 	Object.assign(process.env, saved);
 });
 
+/** The before_agent_start handler after a headless session_start: `run` (item 7) and `todo` (item 8) are cut, `ls` was
+ * never active. */
 function beforeStart(): Handler {
-	let handler: Handler | undefined;
-	const tool = (name: string) => ({ name });
+	const handlers = new Map<string, Handler>();
+	let active = ["read", "bash", "run", "todo"];
 	ext({
-		on: (name: string, h: Handler) => {
-			if (name === "before_agent_start") handler = h;
+		on: (name: string, h: Handler) => void handlers.set(name, h),
+		getAllTools: () => ["read", "bash", "run", "todo", "ls"].map((name) => ({ name })),
+		getActiveTools: () => active,
+		setActiveTools: (next: string[]) => {
+			active = next;
 		},
-		getAllTools: () => ["read", "bash", "run", "todo"].map(tool),
-		getActiveTools: () => ["read", "bash"],
-		setActiveTools: () => undefined,
 	} as never);
+	handlers.get("session_start")?.({}, { hasUI: false });
+	const handler = handlers.get("before_agent_start");
 	assert.ok(handler);
 	return handler;
 }
@@ -99,6 +103,11 @@ test("handler: with the headless section already present only the message is ret
 
 test("handler: nothing for a prompt without an inactive cited tool (the systemPrompt path is unchanged)", () => {
 	const out = beforeStart()(userEvent("use `bash`"), { hasUI: false }) as Record<string, unknown>;
+	assert.deepEqual(Object.keys(out), ["systemPrompt"]);
+});
+
+test("handler: nothing for a registered tool the headless cut did not deactivate (`ls` works through bash)", () => {
+	const out = beforeStart()(userEvent("Run `ls -la` first"), { hasUI: false }) as Record<string, unknown>;
 	assert.deepEqual(Object.keys(out), ["systemPrompt"]);
 });
 
