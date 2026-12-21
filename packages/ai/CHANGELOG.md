@@ -20,6 +20,7 @@
 - `isLoopbackHostname` (`@nycode/ai/utils/host`), shared by the Radius and Kimi transport checks
 - `isSecureRadiusUrl` and `assertSecureRadiusGateway` (`@nycode/ai/providers/radius-config`)
 - `jitterDelayMs` (`@nycode/ai/utils/retry`), and an optional `random` parameter on `retryAssistantCall` (soteiros close-out 2026-12-11)
+- Added Claude Opus 5.6 (`claude-opus-5-6`) and Claude Sonnet 5.6 (`claude-sonnet-5-6`) to the `anthropic` provider, with effort levels `low` to `max`, per-message effort changes, and system prompt and tool changes mid-conversation, as on Claude 5.5. Sonnet 5.6 is defined in the catalog until models.dev lists it
 
 ### Changed
 
