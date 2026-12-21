@@ -77,7 +77,13 @@ def _models_merge(path: str, workspace: str) -> str:
     )
 
 
-_CURL_RETRY = "curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors --connect-timeout 10 --max-time 120"
+# --retry-all-errors needs curl >= 7.71; Ubuntu 20.04 images ship 7.68, which rejects it (TB 4.1 wdm-design), so it is
+# passed only when `curl --help all` lists it (no pipe: under pipefail a SIGPIPE would drop it on a new curl too).
+_CURL_RETRY = (
+    "curl -fsSL --retry 5 --retry-delay 3 "
+    '$(case "$(curl --help all 2>/dev/null)" in *--retry-all-errors*) echo --retry-all-errors;; esac) '
+    "--connect-timeout 10 --max-time 120"
+)
 
 
 def _retry_cmd(cmd: str) -> str:

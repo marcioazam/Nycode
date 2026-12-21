@@ -93,4 +93,4 @@ while [ $# -gt 0 ]; do
     ;;
   esac
 done
-HOME=$stage NYCODE_CODING_AGENT_DIR=$agent NYCODE_SKIP_VERSION_CHECK=1 exec "$bin" ${args[@]+"${args[@]}"}
+HOME=$stage NYCODE_CODING_AGENT_DIR=$agent NYCODE_SKIP_VERSION_CHECK=1 exec "$bin" --thinking medium ${args[@]+"${args[@]}"}

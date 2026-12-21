@@ -1,0 +1,138 @@
+{
+  "protocol_version": "sota-1.1",
+  "suite": "sota_tb41_opus",
+  "dataset": "terminal-bench/terminal-bench-cpu-only@sha256:ff571d9450cd190a7c4b3b5e0d53cb287943c3de493a3c443efceeaf2c7a7a73",
+  "n_official": 20,
+  "n": 20,
+  "k": 1,
+  "wave2_n": null,
+  "wave2_order": null,
+  "tasks": [
+    "terminal-bench/atrx-vep-crispr",
+    "terminal-bench/batched-eval-parity",
+    "terminal-bench/coq-block-bound",
+    "terminal-bench/ctr-optimization",
+    "terminal-bench/embedding-drift-monitor",
+    "terminal-bench/foodstuff-beta-activity",
+    "terminal-bench/freecad-platform-drawing",
+    "terminal-bench/freecad-spring-clip",
+    "terminal-bench/gsea-proteomics",
+    "terminal-bench/interleaved-vigenere",
+    "terminal-bench/mp-checkpoint-consolidation",
+    "terminal-bench/ontology-kg-querying",
+    "terminal-bench/pretrain-shard-corruption",
+    "terminal-bench/roy-polymorph-cn",
+    "terminal-bench/sglang-qwen-burst",
+    "terminal-bench/takens-embedding-lean",
+    "terminal-bench/uefi-bootkit",
+    "terminal-bench/vf2-speedup-networkx",
+    "terminal-bench/vpp-loss-divergence",
+    "terminal-bench/wdm-design"
+  ],
+  "strata_totals": {
+    "atrx": 1,
+    "batched": 1,
+    "coq": 1,
+    "ctr": 1,
+    "embedding": 1,
+    "foodstuff": 1,
+    "freecad": 2,
+    "gsea": 1,
+    "interleaved": 1,
+    "mp": 1,
+    "ontology": 1,
+    "pretrain": 1,
+    "roy": 1,
+    "sglang": 1,
+    "takens": 1,
+    "uefi": 1,
+    "vf2": 1,
+    "vpp": 1,
+    "wdm": 1
+  },
+  "arms": [
+    "nycode",
+    "cc-vanilla",
+    "pi-vanilla"
+  ],
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "jobs": 6,
+  "batch_size": 100,
+  "budget_usd": 250.0,
+  "network_policy": {
+    "locked": true,
+    "agent_allowed_hosts": "api.anthropic.com,archive.ubuntu.com,security.ubuntu.com,deb.debian.org,pypi.org,files.pythonhosted.org,astral.sh,releases.astral.sh,download.pytorch.org,cloud.r-project.org,github.com,codeload.github.com,objects.githubusercontent.com,release-assets.githubusercontent.com,raw.githubusercontent.com,huggingface.co,cdn-lfs.hf.co,cdn-lfs-us-1.hf.co,cas-bridge.xethub.hf.co,cas-server.xethub.hf.co,transfer.xethub.hf.co,us.aws.cdn.hf.co,eu.aws.cdn.hf.co,registry.npmjs.org,download.qemu.org,archive.org,*.us.archive.org,opam.ocaml.org,coq.inria.fr,www.povray.org,19100.neocities.org,data.rcsb.org,pubchem.ncbi.nlm.nih.gov,download-r2.pytorch.org,api.launchpad.net,launchpad.net,ppa.launchpadcontent.net,keyserver.ubuntu.com,www.fpbase.org,ossci-datasets.s3.amazonaws.com",
+    "verifier_mode": "allowlist:archive.ubuntu.com,security.ubuntu.com,deb.debian.org,pypi.org,files.pythonhosted.org,astral.sh,releases.astral.sh,download.pytorch.org,cloud.r-project.org,github.com,codeload.github.com,objects.githubusercontent.com,release-assets.githubusercontent.com,raw.githubusercontent.com,huggingface.co,cdn-lfs.hf.co,cdn-lfs-us-1.hf.co,cas-bridge.xethub.hf.co,cas-server.xethub.hf.co,transfer.xethub.hf.co,us.aws.cdn.hf.co,eu.aws.cdn.hf.co,registry.npmjs.org,download.qemu.org,archive.org,*.us.archive.org,opam.ocaml.org,coq.inria.fr,www.povray.org,19100.neocities.org,data.rcsb.org,pubchem.ncbi.nlm.nih.gov,download-r2.pytorch.org,api.launchpad.net,launchpad.net,ppa.launchpadcontent.net,keyserver.ubuntu.com,www.fpbase.org,ossci-datasets.s3.amazonaws.com"
+  },
+  "timeout_policy": {
+    "mode": "official",
+    "agent_timeout_multiplier": 0.125
+  },
+  "stats_protocol": {
+    "eps_bench": 0.04,
+    "eps_gen": 0.05,
+    "alpha": 0.1,
+    "certainty_p": 0.9,
+    "delta_ni": 0.03,
+    "primary_family": [
+      "pass_rate",
+      "cost_per_solved",
+      "cost_per_task"
+    ],
+    "multiplicity": "holm-bonferroni+hierarchical",
+    "sequential": "lan-demets-obf+betting-evalue",
+    "max_infra_err": 0.05
+  },
+  "pricing_snapshot": {
+    "version": "2026-12-20",
+    "model_rates": {
+      "input_per_mtok": 4.0,
+      "output_per_mtok": 20.0,
+      "cache_read_per_mtok": 0.2,
+      "cache_write_per_mtok": 5.0,
+      "reasoning_per_mtok": 20.0
+    }
+  },
+  "image_digests": {
+    "terminal-bench/atrx-vep-crispr": "harborframework/terminal-bench@sha256:ac47d0daf3b31dc8584881848ca7777fc331829808cbf5906a3fcea1c49dc66a",
+    "terminal-bench/batched-eval-parity": "harborframework/terminal-bench@sha256:6b04e77601123a97056a3163716fa768811364ed70a1b18877eb30b8c6ec8bd4",
+    "terminal-bench/coq-block-bound": "harborframework/terminal-bench@sha256:1e5f9f7cba6a8b5f5956addaabd0b357e013649a590532a4257f43ff2349f252",
+    "terminal-bench/ctr-optimization": "harborframework/terminal-bench@sha256:2d67182f5a1ebf0632738175a4f847988f219937b554a0e3c47c854f24130b71",
+    "terminal-bench/embedding-drift-monitor": "harborframework/terminal-bench@sha256:7fad91f14fc0840e32616158ef1e7cdfcb60669f4e61d89e23012208cd112dea",
+    "terminal-bench/foodstuff-beta-activity": "harborframework/terminal-bench@sha256:4e2960b3431fc38b521f7f3565e50d979e1a541292e2477422586bc4f7f389f5",
+    "terminal-bench/freecad-platform-drawing": "harborframework/terminal-bench@sha256:85299124ed6f65f185bf3b39bfebe94bf0be935f92eef8223073e3bc0739d97c",
+    "terminal-bench/freecad-spring-clip": "harborframework/terminal-bench@sha256:a0a4349c70621be0273887890f1eac23328b936817e91d033bfe30190fca3e2f",
+    "terminal-bench/gsea-proteomics": "harborframework/terminal-bench@sha256:43e108555adb2bc0a74a2a8c02b069829d5b06bf4149ea652dd967939709259a",
+    "terminal-bench/interleaved-vigenere": "harborframework/terminal-bench@sha256:2d6db4bb37f3ee1936d0c5c8ba8f518f6d36658b4e409ad8a2cfe60024cdb402",
+    "terminal-bench/mp-checkpoint-consolidation": "harborframework/terminal-bench@sha256:b07eed52851325e3140de2355cf00f4a65287e04f70031ab147da17b041a530c",
+    "terminal-bench/ontology-kg-querying": "harborframework/terminal-bench@sha256:49d24520c6c588c3318c811c2b439ed23bdef78b04d469f22f51f28f52481a27",
+    "terminal-bench/pretrain-shard-corruption": "harborframework/terminal-bench@sha256:336d1e81ebfa73fc34df74663de0647530018f0514de573b5ef344cccf1ec456",
+    "terminal-bench/roy-polymorph-cn": "harborframework/terminal-bench@sha256:4606480cae2b2681421d1787c3b877f01a3328db44a4ab6488e2065244bbb052",
+    "terminal-bench/sglang-qwen-burst": "harborframework/terminal-bench@sha256:8927007eb2b4c48d81009d30952641ff7a20a27a9a848178878b14786f0ea020",
+    "terminal-bench/takens-embedding-lean": "harborframework/terminal-bench@sha256:fe1b774eee23bfca24aaa1686c2e9b662ad6690d698a7bbcd054e59ed4e2beb4",
+    "terminal-bench/uefi-bootkit": "harborframework/terminal-bench@sha256:66b6bc52d81ab3d4e303a67f48de0df26e64896fdcc11af4d5dfb2e7465af90c",
+    "terminal-bench/vf2-speedup-networkx": "harborframework/terminal-bench@sha256:a84e6fc87075ee3f62ff8479a1566731cc52b3231decca45b3c235c455b00ed4",
+    "terminal-bench/vpp-loss-divergence": "harborframework/terminal-bench@sha256:460f7e2596897c3303791a72ae171841ca55231077f866180c771401a480fe99",
+    "terminal-bench/wdm-design": "harborframework/terminal-bench@sha256:154476d6f2e30109902699683fda3e59c21061f1dbbc585dea13dabde683ad90"
+  },
+  "reused_from_store": {
+    "nycode": 18,
+    "cc-vanilla": 18,
+    "pi-vanilla": 18
+  },
+  "seed": 20261220,
+  "git_sha": "1cd8b08bbe63b347668941e60a1cf22dc0ac2753",
+  "created_at": "2026-12-20T23:27:55+00:00",
+  "preregistration_hash": "218e325fbc2ecdb9a49e86efc8b5b2556e75de66d6d3e25f72684d91cbae237d",
+  "finished_at": "2026-12-21T00:31:50+00:00",
+  "cost_usd_spent": 17.655,
+  "not_verified": false,
+  "errors": [],
+  "arm_sources": {
+    "nycode": "CONCURRENT",
+    "cc-vanilla": "CONCURRENT",
+    "pi-vanilla": "CONCURRENT"
+  },
+  "checkpoints": []
+}

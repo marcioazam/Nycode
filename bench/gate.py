@@ -36,6 +36,12 @@ def load_round(d: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     return runs, json.loads((d / "meta.json").read_text())
 
 
+def effort_of(meta: dict[str, Any]) -> str:
+    # A round without `effort` ran at medium: the product default of all three arms before the pins (2026-12-20),
+    # the frozen docs/bench/baseline-main included.
+    return str(meta.get("effort", "medium"))
+
+
 def suite_ratio(
     base: list[dict[str, Any]], cand: list[dict[str, Any]], suite: str
 ) -> float:
@@ -140,6 +146,14 @@ def decide(
     when no task needs more reps; look 2 brings every non-Harbor task to stats.TASK_REPS1 (security stats.SEC_REPS1)
     and applies the single-round rule, whose extension is look 3. Single-round (any other tier): that rule alone.
     `kw` goes to stats.verdict/look1 (alpha1, cost1, turns1, n_boot)."""
+    b_eff, c_eff = effort_of(b_meta), effort_of(c_meta)
+    if b_eff != c_eff:
+        # stats.META_KEYS stays as it is (hash-pinned): take the NOT_COMPARABLE shell stats gives metas that differ,
+        # before any run is extended, so nothing is spent on a comparison that cannot stand.
+        v = stats.verdict(
+            [], [], {"model": f"effort {b_eff}"}, {"model": f"effort {c_eff}"}
+        )
+        return v | {"effort": {"base": b_eff, "cand": c_eff}}, c_runs, False
     vkw = {k: x for k, x in kw.items() if k not in ("alpha1", "cost1", "turns1")}
     split: dict[str, Any] = {
         "plan": suite_ratio(b_runs, c_runs, "s4"),
@@ -242,7 +256,7 @@ def gate(
     held_c = [r for r in c_runs if r.get("split") == "heldout"]
     held = (
         stats.verdict(held_b, held_c, b_meta, c_meta, True, **pkw)
-        if held_b and held_c
+        if held_b and held_c and v.get("effort") is None
         else None
     )
     try:

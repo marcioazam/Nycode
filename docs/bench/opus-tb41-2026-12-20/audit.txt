@@ -1,0 +1,4 @@
+SCORE_INTEGRITY: PASS
+  - cc-vanilla: {"digest_mismatches": 0, "egress_failures": 0, "missing_provenance": 0, "missing_transcript": 0, "missing_verifier": 0, "passed_with_git_peek": 1, "passed_with_skip_added": 0, "rescore_mismatches": 0, "unlocked_runs": 0, "valid_runs": 35}
+  - nycode: {"digest_mismatches": 0, "egress_failures": 0, "missing_provenance": 0, "missing_transcript": 0, "missing_verifier": 0, "passed_with_git_peek": 5, "passed_with_skip_added": 0, "rescore_mismatches": 0, "unlocked_runs": 0, "valid_runs": 34}
+  - pi-vanilla: {"digest_mismatches": 0, "egress_failures": 0, "missing_provenance": 0, "missing_transcript": 0, "missing_verifier": 0, "passed_with_git_peek": 3, "passed_with_skip_added": 0, "rescore_mismatches": 0, "unlocked_runs": 0, "valid_runs": 32}

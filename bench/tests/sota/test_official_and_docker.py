@@ -90,8 +90,8 @@ def test_pricing_standardized_cost() -> None:
         pricing,
         "claude-sonnet-5-5",
     )
-    # 0.1*3 + 0.01*15 + 0.5*0.3 + 0.005*15 = 0.30 + 0.15 + 0.15 + 0.075 = 0.675
-    assert cost == 0.675
+    # published 2026-12-20: 2 / 10 / 0.10 per MTok; 0.1*2 + 0.01*10 + 0.5*0.1 + 0.005*10 = 0.20 + 0.10 + 0.05 + 0.05
+    assert cost == pytest.approx(0.40)
 
 
 def test_stratified_sample_preserves_proportions() -> None:

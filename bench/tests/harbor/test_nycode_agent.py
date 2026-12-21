@@ -275,7 +275,7 @@ def test_non_run_commands_are_untouched(na: Any) -> None:
 def test_nvm_download_retries_and_fails_closed(na: Any, monkeypatch: MP) -> None:
     monkeypatch.setattr(na, "nvm_node_install_snippet", lambda: HARBOR_NVM)
     s = na._resilient_nvm_snippet()
-    assert "curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors" in s
+    assert "curl -fsSL --retry 5 --retry-delay 3 $(case" in s
     assert "curl -o-" not in s
     assert (
         s.count("nvm install 22") == 3
@@ -292,6 +292,23 @@ def test_retry_runs_once_on_success_and_fails_after_three(na: Any) -> None:
     assert ok.stdout == "x\n"
     bad = subprocess.run(["bash", "-c", f"nvm() {{ return 1; }}; {s}"], check=False)
     assert bad.returncode != 0
+
+
+@pytest.mark.parametrize("supported", [True, False])
+def test_retry_all_errors_only_when_curl_supports_it(na: Any, supported: bool) -> None:
+    """curl < 7.71 (Ubuntu 20.04 ships 7.68) rejects --retry-all-errors: TB 4.1 wdm-design failed every install."""
+    help_text = (
+        "--retry-all-errors Retry all errors"
+        if supported
+        else "--retry <num> Retry request"
+    )
+    fake = f'curl() {{ if [ "$1" = --help ]; then echo "{help_text}"; else printf "%s\\n" "$@"; fi; }}'
+    out = subprocess.run(
+        ["bash", "-c", f"set -euo pipefail; {fake}; {na._CURL_RETRY} URL"],
+        capture_output=True, text=True, check=True,
+    ).stdout.split()  # fmt: skip
+    assert ("--retry-all-errors" in out) is supported
+    assert out[-1] == "URL" and "--retry" in out and "--max-time" in out
 
 
 @pytest.mark.parametrize(
@@ -404,3 +421,13 @@ def test_real_harbor_pi_contract(tmp_path: Path) -> None:
     assert "HOME" not in env  # the container user's HOME, as for Harbor's Pi
     assert env["NYCODE_CODING_AGENT_DIR"] == f"{ROOT}/.nycode/agent"
     assert env["NYCODE_SKIP_VERSION_CHECK"] == "1"
+
+
+def test_thinking_flag_of_the_pi_agent_survives_the_rewrite(na: Any) -> None:
+    """`--ak thinking=medium` makes Harbor's Pi emit `--thinking medium` (bench/pins); the bundled CLI must get it."""
+    agent = na.NycodeAgent()
+    cmd = ". ~/.nvm/nvm.sh; pi --print --mode json --session-dir /l --model m --thinking medium hi 2>&1 </dev/null | tee /o"  # fmt: skip
+    asyncio.run(agent.exec_as_agent(_Env(), command=cmd))
+    out = agent.calls[0][1]
+    assert "--print --mode json" in out and "--model m --thinking medium -- hi 2>&1" in out  # fmt: skip
+    assert out.count("--thinking") == 1

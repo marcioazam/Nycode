@@ -8,6 +8,7 @@ bench/run.py subcommand (anything not listed in COMMANDS goes to bench.run.main)
   record        run a round command behind the recording proxy (the base, once per base commit)
   replay-aa     replay the base checkout against its own recording: which tasks reproduce themselves
   pieces-map, pr-plan, pr-adaptive, pr-replay   adaptive bench-pr (bench/classify/prcli.py)
+  opus-base, opus-guard   Opus integrity guard of bench-pr: freeze its base, judge a round (bench/cli/opus_guard.py)
 """
 
 import argparse
@@ -22,6 +23,7 @@ from typing import Any
 from bench import gate, run, stats
 from bench.classify import affects
 from bench.classify import prcli as adaptive
+from bench.cli import opus_guard
 from bench.ledger import base as ledger
 from bench.publish import readme, rounds
 from bench.select import audit, cache, fingerprint, plan, proxy, replay
@@ -35,6 +37,7 @@ COMMANDS = (
     "record",
     "replay-aa",
     *adaptive.COMMANDS,
+    *opus_guard.COMMANDS,
 )
 
 
@@ -331,9 +334,11 @@ def main(argv: list[str] | None = None) -> int:
     aa.add_argument("--out", type=Path, required=True)
     aa.add_argument("--jobs", type=int, default=int(os.environ.get("BENCH_JOBS", "4")))
     adaptive.add_parsers(sub)
+    opus_guard.add_parsers(sub)
     a = p.parse_args(args)
-    if a.cmd in adaptive.COMMANDS:
-        rc: int = adaptive.COMMANDS[a.cmd](a)
+    shared = adaptive.COMMANDS | opus_guard.COMMANDS
+    if a.cmd in shared:
+        rc: int = shared[a.cmd](a)
         return rc
     if a.cmd == "record" and a.cmd_args[:1] == ["--"]:
         a.cmd_args = a.cmd_args[1:]

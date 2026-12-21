@@ -228,7 +228,6 @@ def test_build_harbor_env_uses_explicit_allowlist_and_validates_overrides(
         auth_env={"ANTHROPIC_API_KEY": "sk-test", "ANTHROPIC_WORKSPACE_ID": "wrk_1"},
         api_mode=True,
         bundle_path=bundle,
-        effort="high",
         harbor_dir=hdir,
     )
     assert penv["PATH"] == "/usr/bin:/bin"
@@ -239,7 +238,9 @@ def test_build_harbor_env_uses_explicit_allowlist_and_validates_overrides(
     assert penv["ANTHROPIC_WORKSPACE_ID"] == "wrk_1"
     assert penv["NYCODE_BUNDLE"] == str(bundle.resolve())
     assert penv["NYCODE_SOTA_EXPORT_DIFF"] == "1"
-    assert penv["NYCODE_REASONING_EFFORT"] == "high"
+    assert (
+        "NYCODE_REASONING_EFFORT" not in penv
+    )  # nothing read it: effort is a Harbor agent flag
     assert penv["PYTHONPATH"] == f"{hdir.resolve()}:/extra"
     for secret in (
         "AWS_SECRET_ACCESS_KEY",
@@ -453,7 +454,8 @@ def test_make_harbor_executor_runs_with_sanitized_cmd_and_env(
     assert captured["env"]["ANTHROPIC_API_KEY"] == "sk-ant-test-key"
     assert captured["env"]["ANTHROPIC_WORKSPACE_ID"] == "wrk_clean_1"
     assert captured["env"]["NYCODE_HEADLESS_TRIM"] == "0"
-    assert captured["env"]["NYCODE_REASONING_EFFORT"] == "medium"
+    assert "NYCODE_REASONING_EFFORT" not in captured["env"]
+    assert captured["cmd"][captured["cmd"].index("--ak") + 1] == "thinking=medium"
     assert "AWS_SECRET_ACCESS_KEY" not in captured["env"]
     assert "ANTHROPIC_OAUTH_TOKEN" not in captured["env"]
 

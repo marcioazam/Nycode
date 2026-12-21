@@ -37,9 +37,12 @@ Pré-requisitos no PATH: `gh` autenticado como o dono do repositório, `git`, `j
 | `BENCH_STATE` | não | estado e clone (default `~/.local/state/bench`) |
 | `BENCH_NIGHTLY_BUDGET` | não | teto em US$ do nightly (default 30) |
 | `BENCH_WAVE2_STEP` | não | teto do micro-lote da onda 2 em `bench/sota/interleave.py` (default 15; valores maiores desligam na prática o lote curto do early stop) |
-| `BENCH_MODEL` | não | modelo fixo da rodada (default `claude-sonnet-5-5`) |
+| `BENCH_MODEL` | não | modelo da rodada (default `claude-sonnet-5-5`); outro valor é recusado com exit 2 pelo pino do escopo (ADR-0058, "Modelo e esforço fixos") |
 | `BENCH_JOBS` | não | paralelismo da rodada (default 4); tem de ser igual ao `jobs` do `baseline-main` (hoje 6), senão o gate dá NOT_COMPARABLE |
 | `BENCH_PR_BUDGET` | não | teto em US$ da rodada de PR (default 12) |
+| `BENCH_PR_OPUS` | não | `0` desliga a guarda Opus do `bench-pr` (default `1`); outro valor faz o script sair com 2 |
+| `BENCH_PR_OPUS_BUDGET` | não | teto em US$ da guarda Opus por PR (default 15) |
+| `BENCH_BASELINE_MAIN_OPUS` | não | diretório da base Opus; sem ele o `bench-pr` extrai `docs/bench/baseline-main-opus/` da `main` |
 
 O token OAuth da conta de benchmark só é renovado entre braços, nunca durante um braço: a renovação revoga o token que os contêineres em execução copiaram (2026-11-16: 5 execuções do braço Claude Code com 401 "OAuth token revoked").
 Exceção (2026-12-09, PR #558): quando faltam menos de 30 min, `bench_oauth_token` chama `claude -p` (modelo `BENCH_OAUTH_REFRESH_MODEL`, padrão `claude-haiku-5-5`, sob uma trava para chamadas paralelas) para o Claude Code renovar o token e espera até `BENCH_OAUTH_WAIT_S` segundos (padrão 2400) ou 40 tentativas. Essa renovação pode revogar o token de execuções em andamento, que já iam expirar em menos de 30 min; sem ela a rodada caía inteira.
@@ -80,6 +83,18 @@ Trocar OAuth por API muda o pedido do pi (sem a identidade do Claude Code no sys
    quando toda entrada tocada é não funcional (ex.: `docs`, `CHANGELOG.md`).
 7. Modo chave de API no `bench-pr.sh`: com `BENCH_API_KEY_FILE` definido (e `BENCH_ANTHROPIC_WORKSPACE_ID` para chave de
    usuário) ele não exige `BENCH_CC_CREDENTIALS`; as variáveis vêm do env file do dono, e o preflight é do `run.py`.
+8. Guarda Opus (2026-12-20, ADR-0058): depois de um `success` do gate com Sonnet, num PR funcional, o `bench-pr.sh`
+   roda só o braço `nycode` nas 8 tarefas da suíte `sota_tb41_opus_pr` (TB 4.1 só de CPU, k=1, sempre ao vivo,
+   teto `BENCH_PR_OPUS_BUDGET`) e compara com `docs/bench/baseline-main-opus/`
+   (`python3 -m bench.cli opus-guard`). Ela reprova
+   erro de configuração do provedor (HTTP 400, `invalid_request_error`, `output_config`, `thinking` ou `effort`
+   recusados), erro do harness com gasto e timeouts em massa (pelo menos 4 de 8 e 3 acima da base; limiar
+   provisório). O acerto, o custo e os turnos só aparecem no resumo. Base ou manifesto ausente ou inconsistente dá
+   `error` antes de gastar; um veredito de infraestrutura ganha uma repetição com `--resume`. A guarda julga as linhas
+   mesmo quando o `sota run` sai com 5 (que também vem de erro de infraestrutura acima de 5%); só o erro
+   `budget_exceeded` do `meta.json` da rodada vira "orçamento esgotado". Um `error` depois de gasto vira
+   `NOT_VERIFIED: opus ...`, que o `--poll` não repete (cada repetição pagaria as 8 de novo); só `--pr N` roda de novo.
+   O status `bench-pr` é um só: o pior dos dois estados, com a linha da guarda no fim da descrição.
 
 | Exit do gate | Status | Significado |
 | --- | --- | --- |
@@ -90,6 +105,39 @@ Trocar OAuth por API muda o pedido do pi (sem a identidade do Claude Code no sys
 | 5 NOT_VERIFIED | `error` | orçamento esgotado, etapa sem nenhuma linha, base ou PR não verificado, ou exclusões acima de 10% (nunca aprovado) |
 
 Sem baseline main, run que falha ou exit inesperado também viram `error` (fail closed): o merge fica bloqueado.
+
+## Modelo e esforço fixos (2026-12-20, ADR-0058)
+
+Todo braço de comparação (`nycode`, `cc-vanilla`, `pi-vanilla`) roda com modelo e esforço fixos, definidos em
+`bench/suites.toml`:
+
+| Escopo | Modelo | Esforço |
+|---|---|---|
+| `[pins.default]`: todo tier e suíte | `claude-sonnet-5-5` | `medium` |
+| `[pins.opus]`: `sota_tb41_opus`, `sota_tb41_opus_pr` | `claude-opus-5-5` | `medium` |
+
+- `bench run` e `bench sota run|plan` recusam outro modelo ou esforço com exit 2.
+- Cada braço recebe o esforço por flag: `CLAUDE_CODE_EFFORT_LEVEL` no Claude Code, `--thinking` no Pi e no Nycode.
+- O `meta.json` da rodada grava `effort`. O gate (e o caminho adaptativo) dá NOT_COMPARABLE quando o esforço da base
+  e o do PR diferem; um `meta.json` sem `effort` (rodadas anteriores a 2026-12-20, a base congelada inclusive) conta
+  como `medium`, o padrão dos três produtos naquela época.
+- Mudar um pino é uma decisão do dono: entra numa ADR e pede base nova, como uma troca de modelo.
+
+## Suíte Opus: TB 4.1 só de CPU (2026-12-20, ADR-0058)
+
+`sota_tb41_opus`: 20 tarefas do Terminal-Bench 4.1.0 só de CPU (digest fixo, manifesto `bench/tasks/tb41cpu.json`),
+Opus 5.5 com esforço `medium`, prazo de 1 h por tarefa (multiplicador 0,125), rede travada. Registro, sorteio e
+validação: [opus-tb41-2026-12-20.md](opus-tb41-2026-12-20.md).
+
+- Rodar: `bench sota run --suite sota_tb41_opus --arms nycode,cc-vanilla,pi-vanilla --model claude-opus-5-5
+  --effort medium --k 2 --jobs 6 --batch-size 100 --budget-usd 250 --no-early-stop --no-nycode-cache --ref-store
+  <cofre da rodada> --out <dir>` (sem `--n`: o sorteio estratificado desempata pelo nome nas tarefas do TB). A rodada
+  de 2026-12-20 roda em duas ondas (`--k 1`, depois `--k 2 --resume`), com a janela de 7 dias da conta lida entre
+  elas.
+- Limite do ambiente travado: tarefa cujo compose tem serviço extra com `expose` não sobe ao lado do sidecar de
+  egress do Harbor ("conflicting options: port exposing and the container type network mode"). A validação a exclui.
+- `sota_tb41_opus_pr` é a mesma suíte com as 8 tarefas da guarda (`bench/tasks/tb41cpu-pr.json`, escrito pelo
+  `python3 -m bench.cli opus-base` junto com `docs/bench/baseline-main-opus/`).
 
 ## Seleção por impacto (2026-12-01)
 
@@ -989,6 +1037,7 @@ não é pareada no tempo: diga isso no relatório. Nunca misture OAuth e chave d
 | Terminal-Bench 2.1 (81 tarefas, k2) | `cc-vanilla` (2.1.336), `pi-vanilla` (1.8.0) | `sota-tb21-cc336-complete-20261208`, `sota-tb21-pi180-20261208`; versionados em `docs/bench/panorama-2026-12-08/tb21-*` | 2026-12-04/09, Sonnet 5.5, esforço `medium` |
 | Suítes internas S8, S9, S11, S1 `sec-*`, S4 + S5 (49 tarefas, k2/k3) | `cc-vanilla` (2.1.336), `pi-vanilla` (1.8.0) | `pano-cc336-*`, `pano-pi180-20261208-*`; versionados em `docs/bench/panorama-2026-12-08/internal/` | 2026-12-08, Sonnet 5.5 |
 | Rodada (i) do goal de 2026-12-18, intercalada por tarefa com o `nycode`: TB 2.1 (81 tarefas, k4) e suítes internas S8, S9, S11, S1 `sec-*`, S4, S5 (50 tarefas, k3) | `cc-vanilla` (2.1.336), `pi-vanilla` (1.8.0) | `g18-round-i-tb21-7423f7fe2fa2`, `g18-round-i-int-7423f7fe2fa2` (arquivados em `~/bench-archive/`); versionados em `docs/bench/goal-2026-12-18/round-i/` | 2026-12-19/20, Sonnet 5.5, esforço `medium` (pelo lançador do braço ou pelo padrão do agente; o `meta.json` das internas não o registra); leitura, não veredito (`docs/bench/goal-2026-12-18.md`) |
+| Suíte Opus `sota_tb41_opus` (TB 4.1.0 só de CPU, 20 tarefas, k2), intercalada com o `nycode` | `cc-vanilla` (2.1.336), `pi-vanilla` (1.8.0) | `opus/round-tb41-1cd8b08bbe63` (arquivado em `~/bench-archive/`); versionado em `docs/bench/opus-tb41-2026-12-20/` | 2026-12-20/21, Opus 5.5, esforço `medium` |
 
 Em 2026-12-04, às 13:48, uma limpeza de disco pedida pelo dono (outra sessão) apagou as 50 pastas de novembro do
 estado local, e com elas todos os diretórios da tabela acima. O que sobrou:

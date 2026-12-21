@@ -4,6 +4,18 @@
 # Held-out (D14): S1/S4 carry `split` in their own data; S2/S3 take the split from the `heldout` list in their tasks file (frozen, authority);
 # sha256(seed:task) in bench/run.py is only the fallback for a task file without one.
 
+# Model and effort of every comparison arm (nycode, cc-vanilla, pi-vanilla), enforced by bench/pins (owner decision
+# 2026-12-20): `default` for every tier and suite, `opus` for the listed suites only. Top level, outside [suite.*],
+# so bench/select/fingerprint.py (which hashes the suite keys) is unaffected.
+[pins.default]
+model = "claude-sonnet-5-5"
+effort = "medium"
+
+[pins.opus]
+model = "claude-opus-5-5"
+effort = "medium"
+suites = ["sota_tb41_opus", "sota_tb41_opus_pr"]
+
 [suite.s1]
 # Cases (incl. sec-* and doces-*) are defined outside the repo, in ~/.claude/evals/cases/*.jsonl; the external runners
 # stay the executors so stored references remain comparable. Not versioned in-repo yet: bench/suites/README.md

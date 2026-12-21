@@ -32,14 +32,15 @@ from typing import Any
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from bench import evidence, gate, report, runners
+from bench import evidence, gate, pins, report, runners
 from bench.classify import affects
 from bench.harbor import datasets, sota_cli
 from bench.metrics import summary as metrics_summary
 from bench.power import midrange
 from bench.power import sim as power_sim
 from bench.select import plan as select_plan
-from bench.stage import STAGE_PREFIX, STAGED_ARMS, harness_stage, overlay_sha
+from bench.stage import STAGE_PREFIX, STAGED_ARMS, harness_stage
+from bench.stage.meta import arm_meta as arm_meta  # noqa: PLC0414  (re-export: bench.cli and the tests use run.arm_meta)
 
 BENCH = Path(__file__).resolve().parent
 REPO = BENCH.parent
@@ -194,45 +195,6 @@ def read_api_key(path: Path) -> str:
     return key
 
 
-def arm_meta(
-    arm: str, arms: dict[str, Any], kind: str, bin_: Path, model: str, budget: float
-) -> dict[str, Any]:
-    ver = arms[arm].get("version", "")
-    err = ""
-    try:
-        p = subprocess.run(
-            [str(bin_), "--version"],
-            capture_output=True,
-            text=True,
-            timeout=120,
-            env={k: v for k, v in os.environ.items() if k != "BENCH_API_BASE_URL"},
-            check=False,
-        )
-        if p.returncode == 0 and p.stdout.strip():
-            ver = p.stdout.strip().splitlines()[0]
-        err = p.stderr.strip()[-400:]
-    except (OSError, subprocess.TimeoutExpired) as e:
-        err = str(e)
-    sha = subprocess.run(
-        ["git", "-C", str(REPO), "rev-parse", "HEAD"],
-        capture_output=True,
-        text=True,
-        check=False,
-    ).stdout.strip()
-    meta: dict[str, Any] = {
-        "arm": arm, "arm_version": ver, "model": model, "git_sha": sha,
-        "started": datetime.now(UTC).isoformat(timespec="seconds"), "budget_usd": budget,
-    }  # fmt: skip
-    if arm in STAGED_ARMS:
-        meta["overlay_sha"] = overlay_sha(
-            sha[:12], arms[arm].get("stage_prefix", STAGE_PREFIX)
-        )
-        if meta["overlay_sha"] is None:
-            # --version builds the stage; without .ready every parallel run would rebuild it.
-            raise RuntimeError(f"{arm} stage not built: {err or 'no .ready'}")
-    return meta
-
-
 def _harbor_step(
     s: Step,
     arm: str,
@@ -249,6 +211,7 @@ def _harbor_step(
     agent_args, extra, tok_name = runners.harbor_agent(
         arm, model, HARBOR_DIR, api=bool(kf), workspace=ws
     )
+    agent_args += pins.agent_args(arm, pins.scope_for(s["suite"]).effort)
     if kf:
         env = {"ANTHROPIC_API_KEY": read_api_key(kf), **extra}
         if ws:
@@ -357,6 +320,7 @@ def execute(
     host = {"cpus": os.cpu_count(), "mem_mb": os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") >> 20}  # fmt: skip
     resources = {s["suite"]: {r: s["cfg"].get(r) for r in ("cpus", "memory")} for s in steps if s["kind"] == "harbor"}  # fmt: skip
     meta = arm_meta(arm, arms, kind, bin_, model, budget) | {
+        "effort": pins.scope_for(tier).effort,
         "tier": tier,
         "jobs": jobs,
         "not_verified": False,
@@ -689,6 +653,11 @@ def main(argv: list[str] | None = None) -> int:
                 a.out, n = d / f"ext-{n}", n + 1
             a.resume = bool(select_plan.prefill_extension(d, a.out, a.tasks, a.k))
         a.tier = resolve_tier(a.tier, suites_cfg)
+        try:
+            pins.require(a.tier, a.model)
+        except pins.PinError as e:
+            print(f"bench run: {e}", file=sys.stderr)
+            return 2
         steps = build_plan(a.tier, suites_cfg, a.suites, a.k, a.tasks)
         if a.dry_run:
             print(render_plan(a.arm, a.tier, a.model, a.budget_usd, steps))

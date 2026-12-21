@@ -1,0 +1,21 @@
+task                                ny  cc  pi   timeouts ny/cc/pi
+atrx-vep-crispr                      0   2   0   0/0/0 *
+batched-eval-parity                  1   2   1   0/0/0 *
+coq-block-bound                      2   2   2   0/0/0
+ctr-optimization                     0   0   0   2/2/2
+embedding-drift-monitor              2   2   2   0/0/0
+foodstuff-beta-activity              0   0   0   0/0/0
+freecad-platform-drawing             2   2   1   0/0/0 *
+freecad-spring-clip                  1   0   2   0/0/0 *
+gsea-proteomics                      0   1   2   0/0/0 *
+interleaved-vigenere                 0   2   2   0/0/0 *
+mp-checkpoint-consolidation          2   2   2   0/0/0
+ontology-kg-querying                 0   0   0   0/0/0
+pretrain-shard-corruption            2   1   0   0/1/2 *
+roy-polymorph-cn                     0   0   0   0/0/0
+sglang-qwen-burst                    0   0   0   0/0/0
+takens-embedding-lean                2   2   2   0/0/0
+uefi-bootkit                         2   2   2   0/0/0
+vf2-speedup-networkx                 0   1   0   2/0/2 *
+vpp-loss-divergence                  2   2   1   0/0/0 *
+wdm-design                           0   0   0   2/2/2
