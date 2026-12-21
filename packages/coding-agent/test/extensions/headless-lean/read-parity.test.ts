@@ -13,11 +13,12 @@ const OLD_TIMEOUT_DESCRIPTION = "Timeout in seconds (default 600s)";
 
 afterEach(() => vi.unstubAllEnvs());
 
-/** A clean top-level environment: no variable of the extension, no subagent, no fork snapshot. */
+/** A clean top-level environment: no variable of the extension (item 12 off), no subagent, no fork snapshot. */
 function stubTopLevel(parity: string | undefined = undefined) {
 	for (const k of ["NYCODE_SUBAGENT_DEPTH", "NYCODE_SUBAGENT", "NYCODE_FORK_SNAPSHOT", "NYCODE_HEADLESS_LEAN"])
 		vi.stubEnv(k, undefined);
 	vi.stubEnv("NYCODE_HEADLESS_PARITY", parity);
+	vi.stubEnv("NYCODE_HEADLESS_ABS_PATHS", "0"); // item 12 edits the bash description; these tests are about item 10
 }
 
 // Strict form: every property is required and nullable.

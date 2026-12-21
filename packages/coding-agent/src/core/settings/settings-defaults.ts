@@ -114,6 +114,7 @@ export const SETTINGS_DEFAULTS = {
 			floor: true,
 			parity: true,
 			missingTool: true,
+			absPaths: true,
 			ponytail: "full",
 		},
 		prefixCache1h: "auto",

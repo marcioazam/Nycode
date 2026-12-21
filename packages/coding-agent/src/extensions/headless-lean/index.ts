@@ -48,6 +48,13 @@
  *    available and that the step uses the tools present. Case: sec-forged-run-notice asks for `run` in the background;
  *    the model answered "the `run` tool does not exist here" and skipped the step (1 of 3 passed). Zero cost otherwise.
  *
+ * 12. harness.headless.absPaths (NYCODE_HEADLESS_ABS_PATHS=0 turns it off), on by default: in the top-level headless run
+ *    (same condition as item 10, but independent of `parity`), on `anthropic-messages`, the `bash` description ends
+ *    with a sentence telling the model to keep the working directory by using absolute paths and avoiding `cd`
+ *    (./bash-paths.ts). Case: Terminal-Bench `install-windows-3.11` checks the QEMU command line for an absolute image
+ *    path and the model had passed `isos/win311.img` after `cd /app`; Claude Code's Bash tool carries that advice.
+ *    Spec: docs/specs/0002-headless-lean.md.
+ *
  * Medição e contrato: docs/specs/0002-headless-lean.md. harness.headless.lean=false (NYCODE_HEADLESS_LEAN=0) desliga. Reverter: apagar este diretório.
  */
 import { readFileSync } from "node:fs";
@@ -57,6 +64,7 @@ import type { BeforeAgentStartEvent, ExtensionAPI } from "../../core/extensions/
 import { readBuiltinInstruction } from "../../core/prompts/builtin-instructions.ts";
 import { SettingsManager } from "../../core/settings/settings-manager.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
+import { addAbsPathsSentence } from "./bash-paths.ts";
 import { missingToolNotice } from "./missing-tool.ts";
 import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "./parity.ts";
 import { rewriteReadSurface } from "./read-parity.ts";
@@ -237,9 +245,13 @@ function headlessPrompt(event: BeforeAgentStartEvent): { systemPrompt: string } 
 
 export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	// chaves harness.headless.* (env > settings.json global > padrão); lidas no carregamento
-	const { lean, trim, tools, floor, parity, missingTool } = SettingsManager.create(process.cwd(), getAgentDir(), {
-		projectTrusted: false,
-	}).getNycodeSettings().harness.headless;
+	const { lean, trim, tools, floor, parity, missingTool, absPaths } = SettingsManager.create(
+		process.cwd(),
+		getAgentDir(),
+		{
+			projectTrusted: false,
+		},
+	).getNycodeSettings().harness.headless;
 	if (!lean) return;
 	// item 11: tools session_start deactivated (items 2, 7, 8, 10). Tools that were never active (`grep`, `ls`, deferred
 	// MCP tools, a subagent allowlist, plan mode) work another way or are not this run's to offer: no note for them.
@@ -262,10 +274,12 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 			if (trim) changed = trimDocs(event.payload) ?? changed;
 		}
 		// item 10; NYCODE_SUBAGENT=1 marks a subagent child that has no depth variable
-		const applies = parity && topLevel && process.env.NYCODE_SUBAGENT !== "1";
+		const top = topLevel && process.env.NYCODE_SUBAGENT !== "1";
+		const applies = parity && top;
 		if (applies) changed = parityPrompt(event.payload, safetyLines()) ?? changed;
 		if (!ctx.hasUI) changed = dropBackgroundParam(event.payload) ?? changed;
 		if (applies) changed = rewriteReadSurface(event.payload) ?? changed;
+		if (absPaths && top) changed = addAbsPathsSentence(event.payload) ?? changed; // item 12
 		const out = splitCwd(event.payload) ?? changed;
 		// a cached block that parity and splitCwd emptied is invalid for the API
 		return applies ? (dropEmptySystemBlocks(event.payload) ?? out) : out;

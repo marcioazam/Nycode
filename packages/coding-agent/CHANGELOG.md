@@ -14,6 +14,7 @@
 
 ### Added
 
+- Top-level headless runs (`-p`, JSON mode) on Anthropic models add to the `bash` tool description a sentence telling the model to keep the working directory by using absolute paths and avoiding `cd`; `harness.headless.absPaths` (`NYCODE_HEADLESS_ABS_PATHS=0`) turns it off. Subagents and sessions with a UI are unchanged
 - A run without UI (`-p`, JSON mode) whose request names between backticks a tool the headless cut deactivated (for example `run`, off in top-level headless runs; `grep` or `ls`, never active, do not count) now gets a hidden note that the tool is not available and that the step is done with the tools present, instead of the model skipping the step; `harness.headless.missingTool: false` (env `NYCODE_HEADLESS_MISSING_TOOL=0`) turns it off
 - OTLP exporter settings from the standard variables: `OTEL_EXPORTER_OTLP_{PROTOCOL,TIMEOUT,COMPRESSION}` and their per-signal forms, `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE`, `OTEL_METRIC_EXPORT_INTERVAL` and `OTEL_SDK_DISABLED`; `/doctor` warns about `grpc`, invalid values and the unsupported TLS file variables
 - OTLP export retries network errors and HTTP 408/429/502/503/504 with `Retry-After` or exponential backoff and jitter within the export timeout, sends gzip bodies on request and a `Nycode-OTLP-Exporter-JavaScript/<version>` User-Agent

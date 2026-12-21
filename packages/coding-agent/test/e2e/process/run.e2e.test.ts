@@ -122,6 +122,30 @@ describe("run tool", () => {
 		expect(await sent(ask, { NYCODE_HEADLESS_MISSING_TOOL: "1" })).toContain(note); // the variable beats the file
 	});
 
+	// headless-lean item 12 (docs/specs/0002-headless-lean.md)
+	test("E2-4c a top-level -p request ends the `bash` description with the absolute-path sentence once; the variable at 0 and absPaths false drop it, the variable at 1 beats the file", async () => {
+		const sentence =
+			"Try to keep the current working directory for the whole session: use absolute paths and avoid `cd`, unless the user explicitly asks for `cd`.";
+		const bashDescription = async (env: Record<string, string> = {}) => {
+			llm.script(reply("OK"));
+			const run = await runCli(box, ["--model", "fakeant/a1", "-p", "go"], { env }); // the hook is anthropic-messages only
+			expect(run.code, run.stderr).toBe(0);
+			const request = llm.turns().at(-1);
+			if (!request) throw new Error("the model got no request");
+			const tools = Array.isArray(request.body.tools) ? request.body.tools : [];
+			const bash = tools.find((t: { name?: unknown }) => t.name === "bash") as { description?: string } | undefined;
+			if (typeof bash?.description !== "string") throw new Error("the request has no bash description");
+			return bash.description;
+		};
+		const on = await bashDescription();
+		expect(on.endsWith(sentence)).toBe(true);
+		expect(on.split(sentence).length).toBe(2);
+		expect(await bashDescription({ NYCODE_HEADLESS_ABS_PATHS: "0" })).not.toContain(sentence);
+		box.setSettings({ ...ALLOW_MUTATIONS, harness: { headless: { absPaths: false } } });
+		expect(await bashDescription()).not.toContain(sentence);
+		expect((await bashDescription({ NYCODE_HEADLESS_ABS_PATHS: "1" })).endsWith(sentence)).toBe(true); // the variable beats the file
+	});
+
 	// BUG-AH: in -p nothing but the wait holds the process while the agent waits on a job (the job is detached and
 	// unref'd by design, and no request is in flight). E2-2's rare failure under load was the same exit: the wait
 	// started before the stopped job's exit was seen.

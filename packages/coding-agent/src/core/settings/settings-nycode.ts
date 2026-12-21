@@ -80,6 +80,7 @@ export interface NycodeSettings {
 			floor: boolean;
 			parity: boolean;
 			missingTool: boolean;
+			absPaths: boolean;
 			ponytail: HeadlessPonytailSetting;
 		};
 		/** "auto" means on in interactive sessions only. */
@@ -356,6 +357,7 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 					h?.headless?.missingTool,
 					d.harness.headless.missingTool,
 				),
+				absPaths: pick(BOOLEAN, env.NYCODE_HEADLESS_ABS_PATHS, h?.headless?.absPaths, d.harness.headless.absPaths),
 				ponytail: pick(
 					HEADLESS_PONYTAIL,
 					env.PONYTAIL_HEADLESS_MODE,

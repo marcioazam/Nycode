@@ -203,6 +203,38 @@ acima (`docs/bench/goal-2026-12-18.md`, "Ciclo 4"; ADR-0059).
 Reverter: `NYCODE_HEADLESS_MISSING_TOOL=0` ou `harness.headless.missingTool: false`; para tirar o item, apagar
 `missing-tool.ts`, o uso em `index.ts` e a chave.
 
+## Item 12: caminho absoluto no `bash` (2026-12-21)
+
+Caso: Terminal-Bench 2.1 `install-windows-3.11`. O verificador confere a linha de comando do QEMU em execução e exige
+`/app/isos/win311.img`. Nas 3 falhas do Nycode na rodada (i) o modelo fez `cd /app` e passou `-hda isos/win311.img`
+(relativo). O Claude Code passa 4 de 4: a descrição do `Bash` dele manda manter o diretório de trabalho com caminhos
+absolutos e sem `cd`. A descrição do `bash` do Nycode não tem frase sobre caminhos. Pesquisa:
+`docs/research/2026-12-21-caminho-absoluto-bash.md`.
+
+Regra: com `harness.headless.absPaths` ligado (padrão; `NYCODE_HEADLESS_ABS_PATHS=0` desliga, `1` liga e vence o
+arquivo), no `before_provider_request` da sessão headless de topo (sem UI, `NYCODE_SUBAGENT_DEPTH` ausente ou `0`, fora
+de `NYCODE_SUBAGENT=1`, o critério do item 10, mas sem depender de `parity`) e só em `anthropic-messages`, a descrição
+de toda ferramenta `bash` (`Bash` no OAuth) do pedido ganha no fim, depois de um espaço: "Try to keep the current
+working directory for the whole session: use absolute paths and avoid `cd`, unless the user explicitly asks for `cd`."
+A frase não entra duas vezes. A ferramenta em si, as sessões com UI, os subagentes e os filhos de fork snapshot não
+mudam. O texto e a transformação estão em `bash-paths.ts`.
+
+Custo: uma frase de ~30 tokens no prefixo fixo do pedido (a descrição não varia entre sessões, então o prefixo em cache
+continua idêntico); nenhuma chamada a mais.
+
+Testes: `test/extensions/headless-lean/bash-paths.test.ts` (transformação, escopo do gancho, chave e variável),
+`test/suite/extensions/headless-abs-paths.test.ts` (pelo `extensionRunner` da sessão real; o provedor faux não monta
+nem informa o payload, então o payload é montado à mão e o modelo da sessão troca para a API `anthropic-messages`) e
+`test/core/settings/settings-keys.test.ts`.
+
+Medição: braço de controle `nycode-abs-paths-off` em `bench/arms.toml` (também em `STAGED_ARMS` e no `_ARM_ENV` do
+Harbor). O pré-registro do A/B (ciclo 6 do goal de 2026-12-17, H-N6) é um rascunho nas ferramentas do bench
+(`goal18-tools/hn6-ab-prereg.md`) até o PR dos dados copiá-lo para `docs/bench/goal-2026-12-18/prereg/`. O efeito
+ainda não foi medido.
+
+Reverter: `NYCODE_HEADLESS_ABS_PATHS=0` ou `harness.headless.absPaths: false`; para tirar o item, apagar
+`bash-paths.ts`, o uso em `index.ts` e a chave.
+
 ## Limites conhecidos
 
 - O modo plano é detectado pelo `argv` (`--plan`, prompt `/plan ...`): um `/plan` enviado por stdin não é visto e
@@ -226,6 +258,8 @@ Reverter: `NYCODE_HEADLESS_MISSING_TOOL=0` ou `harness.headless.missingTool: fal
 - `packages/coding-agent/test/extensions/headless-lean/missing-tool.test.ts` e
   `test/suite/extensions/headless-missing-tool.test.ts` (item 11; a suíte passa pelo `session.prompt` real).
 - `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25, item 10).
+- `packages/coding-agent/test/extensions/headless-lean/bash-paths.test.ts` e
+  `test/suite/extensions/headless-abs-paths.test.ts` (item 12).
 
 ## Reverter
 

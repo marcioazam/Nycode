@@ -1640,6 +1640,11 @@
               "description": "In runs without UI, when the request names between backticks a tool the headless cut deactivated, add a note that it is not available and that the step uses the tools present. NYCODE_HEADLESS_MISSING_TOOL takes precedence.",
               "default": true
             },
+            "absPaths": {
+              "type": "boolean",
+              "description": "Top-level headless runs on Anthropic models add to the bash tool description a sentence telling the model to keep the working directory by using absolute paths and avoiding cd. harness.headless.lean false also turns it off. NYCODE_HEADLESS_ABS_PATHS takes precedence.",
+              "default": true
+            },
             "ponytail": {
               "anyOf": [
                 {
