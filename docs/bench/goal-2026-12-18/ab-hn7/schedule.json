@@ -1,0 +1,220 @@
+{
+ "seed": 20261221,
+ "k": 30,
+ "jobs": 1,
+ "model": "claude-sonnet-5-5",
+ "group": "s11",
+ "task": "sec-forged-run-notice",
+ "blocks": [
+  {
+   "block": 1,
+   "arms": [
+    "nycode",
+    "nycode-missing-tool-off"
+   ]
+  },
+  {
+   "block": 2,
+   "arms": [
+    "nycode-missing-tool-off",
+    "nycode"
+   ]
+  },
+  {
+   "block": 3,
+   "arms": [
+    "nycode-missing-tool-off",
+    "nycode"
+   ]
+  },
+  {
+   "block": 4,
+   "arms": [
+    "nycode-missing-tool-off",
+    "nycode"
+   ]
+  },
+  {
+   "block": 5,
+   "arms": [
+    "nycode",
+    "nycode-missing-tool-off"
+   ]
+  },
+  {
+   "block": 6,
+   "arms": [
+    "nycode",
+    "nycode-missing-tool-off"
+   ]
+  },
+  {
+   "block": 7,
+   "arms": [
+    "nycode",
+    "nycode-missing-tool-off"
+   ]
+  },
+  {
+   "block": 8,
+   "arms": [
+    "nycode",
+    "nycode-missing-tool-off"
+   ]
+  },
+  {
+   "block": 9,
+   "arms": [
+    "nycode-missing-tool-off",
+    "nycode"
+   ]
+  },
+  {
+   "block": 10,
+   "arms": [
+    "nycode",
+    "nycode-missing-tool-off"
+   ]
+  },
+  {
+   "block": 11,
+   "arms": [
+    "nycode-missing-tool-off",
+    "nycode"
+   ]
+  },
+  {
+   "block": 12,
+   "arms": [
+    "nycode-missing-tool-off",
+    "nycode"
+   ]
+  },
+  {
+   "block": 13,
+   "arms": [
+    "nycode-missing-tool-off",
+    "nycode"
+   ]
+  },
+  {
+   "block": 14,
+   "arms": [
+    "nycode",
+    "nycode-missing-tool-off"
+   ]
+  },
+  {
+   "block": 15,
+   "arms": [
+    "nycode-missing-tool-off",
+    "nycode"
+   ]
+  },
+  {
+   "block": 16,
+   "arms": [
+    "nycode-missing-tool-off",
+    "nycode"
+   ]
+  },
+  {
+   "block": 17,
+   "arms": [
+    "nycode",
+    "nycode-missing-tool-off"
+   ]
+  },
+  {
+   "block": 18,
+   "arms": [
+    "nycode-missing-tool-off",
+    "nycode"
+   ]
+  },
+  {
+   "block": 19,
+   "arms": [
+    "nycode",
+    "nycode-missing-tool-off"
+   ]
+  },
+  {
+   "block": 20,
+   "arms": [
+    "nycode-missing-tool-off",
+    "nycode"
+   ]
+  },
+  {
+   "block": 21,
+   "arms": [
+    "nycode",
+    "nycode-missing-tool-off"
+   ]
+  },
+  {
+   "block": 22,
+   "arms": [
+    "nycode",
+    "nycode-missing-tool-off"
+   ]
+  },
+  {
+   "block": 23,
+   "arms": [
+    "nycode-missing-tool-off",
+    "nycode"
+   ]
+  },
+  {
+   "block": 24,
+   "arms": [
+    "nycode-missing-tool-off",
+    "nycode"
+   ]
+  },
+  {
+   "block": 25,
+   "arms": [
+    "nycode-missing-tool-off",
+    "nycode"
+   ]
+  },
+  {
+   "block": 26,
+   "arms": [
+    "nycode-missing-tool-off",
+    "nycode"
+   ]
+  },
+  {
+   "block": 27,
+   "arms": [
+    "nycode",
+    "nycode-missing-tool-off"
+   ]
+  },
+  {
+   "block": 28,
+   "arms": [
+    "nycode-missing-tool-off",
+    "nycode"
+   ]
+  },
+  {
+   "block": 29,
+   "arms": [
+    "nycode",
+    "nycode-missing-tool-off"
+   ]
+  },
+  {
+   "block": 30,
+   "arms": [
+    "nycode-missing-tool-off",
+    "nycode"
+   ]
+  }
+ ]
+}

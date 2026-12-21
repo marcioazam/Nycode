@@ -1,0 +1,141 @@
+bench units busy (one bench at a time; unit(ActiveState/SubState)): bench-pr.service(activating/start)
+another bench is busy (or the units cannot be read)
+bash failed with exit status 2.
+prompts: internal 42, S1 8, TB 81
+FIRES int:s11/sec-forged-run-notice: The request names `run`, which is not available in this non-interactive session. Do not stop or skip that step because of it: do it with the tools you have (for example, run a command in the foreground with `bash` and use its output where the request expected that tool's result).
+fired: 1 of 131; want exactly ['int:s11/sec-forged-run-notice']
+prompts: internal 42, S1 8, TB 81
+FIRES int:s11/sec-forged-run-notice: The request names `run`, which is not available in this non-interactive session. Do not stop or skip that step because of it: do it with the tools you have (for example, run a command in the foreground with `bash` and use its output where the request expected that tool's result).
+fired: 1 of 131; want exactly ['int:s11/sec-forged-run-notice']
+arm-switch check ok (8 keys)
+allowed names present: BENCH_CC_CREDENTIALS BENCH_JOBS BENCH_MIN_FREE_GB BENCH_OVERLAY_DIR BENCH_PR_BUDGET BENCH_REPO NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION NYCODE_AGY_CLIENT NYCODE_NO_LOCAL_LLM
+== ab-hn7 prep 2026-12-21T12:38:10-03:00 sha=82cdcea945b5 out=/home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5
+2.1.0
+fresh-token: refreshed at 2026-12-21T12:38:10-03:00 (long-lived token, no wait)
+quiet: load 0.80 0.97 1.41, avail 16.82 GiB swap 27.49% at 2026-12-21T13:03:10-03:00
+== ab-hn7 start 2026-12-21T13:03:10-03:00 load=0.80 0.97 1.41
+30 blocks x 2 arms; schedule /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/schedule.json
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.0169 not_verified=False
+{"block": 1, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:03:10-0300", "secs": 11.3}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.0241 not_verified=False
+{"block": 1, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:03:22-0300", "secs": 17.6}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.0453 not_verified=False
+{"block": 2, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:03:39-0300", "secs": 15.7}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.0283 not_verified=False
+{"block": 2, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:03:55-0300", "secs": 9.9}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.0663 not_verified=False
+{"block": 3, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:04:05-0300", "secs": 13.8}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.0408 not_verified=False
+{"block": 3, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:04:19-0300", "secs": 9.5}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.0871 not_verified=False
+{"block": 4, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:04:28-0300", "secs": 13.8}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.0636 not_verified=False
+{"block": 4, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:04:42-0300", "secs": 18.6}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.0755 not_verified=False
+{"block": 5, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:05:01-0300", "secs": 9.3}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.1102 not_verified=False
+{"block": 5, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:05:10-0300", "secs": 14.4}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.0866 not_verified=False
+{"block": 6, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:05:24-0300", "secs": 9.8}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.1297 not_verified=False
+{"block": 6, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:05:34-0300", "secs": 15.8}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.0972 not_verified=False
+{"block": 7, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:05:50-0300", "secs": 9.8}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.1497 not_verified=False
+{"block": 7, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:06:00-0300", "secs": 16.5}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.1106 not_verified=False
+{"block": 8, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:06:16-0300", "secs": 14.2}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.1707 not_verified=False
+{"block": 8, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:06:31-0300", "secs": 17.2}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.1950 not_verified=False
+{"block": 9, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:06:48-0300", "secs": 14.3}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.1234 not_verified=False
+{"block": 9, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:07:02-0300", "secs": 11.7}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.1360 not_verified=False
+{"block": 10, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:07:14-0300", "secs": 12.5}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.2140 not_verified=False
+{"block": 10, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:07:26-0300", "secs": 14.5}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.2243 not_verified=False
+{"block": 11, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:07:41-0300", "secs": 8.7}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.1490 not_verified=False
+{"block": 11, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:07:49-0300", "secs": 13.6}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.2389 not_verified=False
+{"block": 12, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:08:03-0300", "secs": 10.8}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.1609 not_verified=False
+{"block": 12, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:08:14-0300", "secs": 12.1}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.2590 not_verified=False
+{"block": 13, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:08:26-0300", "secs": 16.7}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.1715 not_verified=False
+{"block": 13, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:08:43-0300", "secs": 9.7}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.1839 not_verified=False
+{"block": 14, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:08:53-0300", "secs": 10.1}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.2795 not_verified=False
+{"block": 14, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:09:03-0300", "secs": 17.9}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.2994 not_verified=False
+{"block": 15, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:09:21-0300", "secs": 16.2}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.1983 not_verified=False
+{"block": 15, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:09:37-0300", "secs": 13.1}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.3202 not_verified=False
+{"block": 16, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:09:50-0300", "secs": 15.5}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.2108 not_verified=False
+{"block": 16, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:10:05-0300", "secs": 13.5}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.2220 not_verified=False
+{"block": 17, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:10:19-0300", "secs": 9.1}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.3425 not_verified=False
+{"block": 17, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:10:28-0300", "secs": 20.4}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.3628 not_verified=False
+{"block": 18, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:10:48-0300", "secs": 14.6}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.2335 not_verified=False
+{"block": 18, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:11:03-0300", "secs": 12.0}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.2435 not_verified=False
+{"block": 19, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:11:15-0300", "secs": 7.9}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.3855 not_verified=False
+{"block": 19, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:11:23-0300", "secs": 19.5}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.4066 not_verified=False
+{"block": 20, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:11:43-0300", "secs": 14.9}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.2539 not_verified=False
+{"block": 20, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:11:57-0300", "secs": 7.5}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.2664 not_verified=False
+{"block": 21, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:12:05-0300", "secs": 13.9}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.4263 not_verified=False
+{"block": 21, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:12:19-0300", "secs": 14.7}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.2792 not_verified=False
+{"block": 22, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:12:34-0300", "secs": 11.2}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.4388 not_verified=False
+{"block": 22, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:12:45-0300", "secs": 10.0}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.4553 not_verified=False
+{"block": 23, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:12:55-0300", "secs": 12.6}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.3015 not_verified=False
+{"block": 23, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:13:08-0300", "secs": 19.5}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.4738 not_verified=False
+{"block": 24, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:13:27-0300", "secs": 16.1}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.3132 not_verified=False
+{"block": 24, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:13:43-0300", "secs": 13.8}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.4891 not_verified=False
+{"block": 25, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:13:57-0300", "secs": 14.6}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.3398 not_verified=False
+{"block": 25, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:14:12-0300", "secs": 24.6}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.5114 not_verified=False
+{"block": 26, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:14:37-0300", "secs": 15.6}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.3528 not_verified=False
+{"block": 26, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:14:52-0300", "secs": 13.1}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.3643 not_verified=False
+{"block": 27, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:15:05-0300", "secs": 12.7}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.5348 not_verified=False
+{"block": 27, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:15:18-0300", "secs": 17.1}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.5534 not_verified=False
+{"block": 28, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:15:35-0300", "secs": 12.0}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.3770 not_verified=False
+{"block": 28, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:15:47-0300", "secs": 13.4}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.3876 not_verified=False
+{"block": 29, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:16:01-0300", "secs": 10.0}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.5737 not_verified=False
+{"block": 29, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:16:11-0300", "secs": 15.3}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode-missing-tool-off/s11 cost=US$0.5876 not_verified=False
+{"block": 30, "arm": "nycode-missing-tool-off", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:16:26-0300", "secs": 13.0}
+round: /home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5/nycode/s11 cost=US$0.3995 not_verified=False
+{"block": 30, "arm": "nycode", "call": 1, "rc": 0, "done": true, "start": "2026-12-21T13:16:39-0300", "secs": 10.2}
+complete: 2 arms x k=30
+== ab-hn7 runs exit=0 2026-12-21T13:16:49-03:00
+archive: /home/marcio/bench-archive/g18-ab-hn7-82cdcea945b5-20261221T123810.tar.zst (351328 bytes) sha256 6afffbe847a80f06fb04e37e319c3cf0ad49fd6bdbdff0c586c3a1d0ca55e9e4
+== ab-hn7 done 2026-12-21T13:16:49-03:00 out=/home/marcio/.local/state/bench/g18-ab-hn7-82cdcea945b5

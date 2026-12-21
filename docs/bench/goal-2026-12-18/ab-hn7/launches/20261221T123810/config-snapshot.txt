@@ -1,0 +1,5 @@
+checkout=/home/marcio/source/nycode-h-n7 sha=82cdcea945b5710dd76b189ee4d6410c05b1f568 overlay_sha=4e2b061ce284eb72 stamp=20261221T123810
+82cdcea945b5710dd76b189ee4d6410c05b1f568 891db03b4a5c7e0f6c018a6685fef4b84c0915f2 fix(ci): residuo exception for the cycle-4 research doc
+891db03b4a5c7e0f6c018a6685fef4b84c0915f2 bbe65e80fee55795c04d19bf0eab26d6d583df10 fix(coding-agent): missing-tool note only for tools the headless cut deactivated
+bbe65e80fee55795c04d19bf0eab26d6d583df10 325b2f3010afdb1aec7d31f4277e39b5614c8aec feat(coding-agent): headless note when the request names an inactive tool
+origin/main=325b2f3010afdb1aec7d31f4277e39b5614c8aec merge-base=325b2f3010afdb1aec7d31f4277e39b5614c8aec

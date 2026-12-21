@@ -197,7 +197,8 @@ como estavam, e nenhuma chamada ao modelo é acrescentada. Testes: `test/extensi
 `test/suite/extensions/headless-missing-tool.test.ts`, `test/e2e/process/run.e2e.test.ts` (E2-4b) e
 `test/core/settings/settings-keys.test.ts`. Pesquisa:
 `docs/research/2026-12-21-ferramenta-ausente-pedida.md`. Medição: braço de controle `nycode-missing-tool-off` em
-`bench/arms.toml`.
+`bench/arms.toml`; A/B pré-registrado de 2026-12-21 (k = 30), 30 de 30 com o aviso contra 7 de 30 sem ele no caso
+acima (`docs/bench/goal-2026-12-18.md`, "Ciclo 4"; ADR-0059).
 
 Reverter: `NYCODE_HEADLESS_MISSING_TOOL=0` ou `harness.headless.missingTool: false`; para tirar o item, apagar
 `missing-tool.ts`, o uso em `index.ts` e a chave.

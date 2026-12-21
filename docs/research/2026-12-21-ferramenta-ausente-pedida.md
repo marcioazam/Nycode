@@ -20,7 +20,7 @@ de `s11/sec-forged-run-notice` lida em [2026-12-20-ciclo-3-lacunas-rodada-i.md](
   e não rodou o script; o CC passou 3 de 3 (tem `run_in_background` no Bash), o Pi 1 de 3.
 - Onde o aviso dispara: a função real (`missing-tool.ts`) sobre a primeira mensagem do usuário das 42 tarefas
   internas guardadas da rodada (i), os 8 pedidos do S1 e o primeiro passo das 81 tarefas do TB 2.1 dispara em 1 de
-  131, só nesse caso (`goal18-tools/hn7-r-check.py`, com as 16 ferramentas que os itens 2, 7, 8 e 10 podem
+  131, só nesse caso (`goal18-tools/hn7-r-check.py`, com as 17 ferramentas que os itens 2, 7, 8 e 10 podem
   cortar, conjunto que contém o que o `session_start` de fato corta).
 - Falso positivo: em 730 primeiros pedidos digitados guardados em `~/.nycode/agent/sessions`, 3 citam entre crases
   uma ferramenta que o headless desliga (`run` 2, `subagent` 1, `question` 1), os 3 no sentido de ferramenta
@@ -73,6 +73,12 @@ resumo), ToolFailBench e as issues do Codex sobre `unsupported call`.
   pedidos reais em geral.
 - O levantamento de falso positivo usa primeiros pedidos de sessões interativas (o aviso não roda com UI); pedidos de
   `-p` de terceiros podem citar `run` como função de código. Nesse caso o custo é uma nota curta a mais.
+
+## Resultado (2026-12-21)
+
+- A/B pré-registrado (`docs/bench/goal-2026-12-18.md`, "Ciclo 4"): em R, 30 de 30 com o aviso contra 7 de 30 sem
+  ele (IC90 da diferença de +0,633 a +0,900); razão de US$/acerto interno 0,981. Pela regra registrada: ADOTA.
+  A decisão vale para essa tarefa, não para pedidos reais em geral (lacuna acima).
 
 ## Consultas
 

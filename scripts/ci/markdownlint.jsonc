@@ -18,7 +18,7 @@
   // fix would break that identity and change the prompt.
   // packages/mcp/README.md: upstream README whose TypeScript samples use the repo's tab indentation; untabbing them
   // would reformat an upstream file (08 section 7, rule 2) and conflict on every sync.
-  // docs/bench/goal-2026-12-18/{prereg,notas,analise,ab-hn4}/: byte-for-byte copies of a benchmark goal's
+  // docs/bench/goal-2026-12-18/{prereg,notas,analise,ab-hn4,ab-hn7}/: byte-for-byte copies of a benchmark goal's
   // pre-registrations, working notes, analysis outputs and A/B record; the goal record cites their sha256 (SHA256SUMS
   // in each directory), so a lint fix would break the cited hash.
   "ignores": [
@@ -30,7 +30,8 @@
     "docs/bench/goal-2026-12-18/prereg/*.md",
     "docs/bench/goal-2026-12-18/notas/*.md",
     "docs/bench/goal-2026-12-18/analise/**/*.md",
-    "docs/bench/goal-2026-12-18/ab-hn4/**/*.md"
+    "docs/bench/goal-2026-12-18/ab-hn4/**/*.md",
+    "docs/bench/goal-2026-12-18/ab-hn7/**/*.md"
   ],
   "gitignore": false,
   "noProgress": true
