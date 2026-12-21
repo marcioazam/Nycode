@@ -6,8 +6,9 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
-import ext, { HEADLESS_VERIFY, splitCwd } from "../../../src/extensions/headless-lean/index.ts";
+import ext, { splitCwd } from "../../../src/extensions/headless-lean/index.ts";
 import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "../../../src/extensions/headless-lean/parity.ts";
+import { HEADLESS_VERIFY } from "../../../src/extensions/headless-lean/prompt.ts";
 
 const CC = { type: "ephemeral" };
 const SCOPE =

@@ -1,0 +1,12 @@
+/**
+ * The `<headless>` prompt text of the headless-lean extension (items 4 and 13, docs/specs/0002-headless-lean.md).
+ * Constants only: the full-suite V8 coverage misplaces line counts in ./index.ts (docs/MEMORY.md, 2026-12-17), and a
+ * module without functions has no ranges to misplace.
+ */
+
+export const HEADLESS_ASK = `Nobody can reply in this run. First decide whether the request is clear. If it contradicts itself or the code, or leaves open a choice that changes the result (which behavior to keep, which data to delete, which format), change no file and end with your questions. Otherwise never ask for permission or confirmation to start: a request for a plan is fulfilled by stating the plan and implementing it in this same turn.`;
+export const HEADLESS_VERIFY = `Before the final reply, check the result against the request line by line: run one assertion for each rule and example it states, and for each list of accepted forms one input just outside the list, which must be rejected.`;
+/** The full block: both sentences, as a session without parity gets it (item 13 splits it for parity). */
+export const HEADLESS_PROMPT_BODY = `${HEADLESS_ASK}\n${HEADLESS_VERIFY}`;
+/** Bloco só em modo não interativo; fontes e medição em docs/specs/0002-headless-lean.md. */
+export const HEADLESS_PROMPT = `<headless>\n${HEADLESS_PROMPT_BODY}\n</headless>`;

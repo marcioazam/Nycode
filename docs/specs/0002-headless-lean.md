@@ -219,7 +219,9 @@ valor inválido cai para o arquivo), a paridade (item 10) troca a seção `<head
 continua fora. A troca segue as regras de posição do item 10: só a seção real depois de `</project_context>`, e um
 arquivo do repositório que cite `<headless>` dentro do contexto fica como está. Desligado, o pedido é o do `main`
 antes deste item: a seção sai inteira, byte a byte. Sem paridade (subagente, UI, `parity: false`, outro provedor) o
-bloco de duas frases (`HEADLESS_PROMPT_BODY` = `HEADLESS_ASK` + `HEADLESS_VERIFY`) fica como estava.
+bloco de duas frases (`HEADLESS_PROMPT_BODY` = `HEADLESS_ASK` + `HEADLESS_VERIFY`) fica como estava. As frases ficam
+em `prompt.ts`, um módulo só de constantes: a cobertura V8 da suíte inteira põe contagens em linhas erradas de
+`index.ts` (`docs/MEMORY.md`, 2026-12-17), e um módulo sem funções não tem faixa para deslocar.
 
 Custo: cerca de 45 tokens (estimativa) no prefixo em cache do `-p` de topo; a regra do dono de 2026-12-21 (acerto
 primeiro, custo até 1,25× quando o acerto sobe) o permite se o A/B mostrar ganho.

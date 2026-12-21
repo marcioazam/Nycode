@@ -8,10 +8,6 @@ import { test } from "vitest";
 import ext, {
 	dropBackgroundParam,
 	dropUnused,
-	HEADLESS_ASK,
-	HEADLESS_PROMPT,
-	HEADLESS_PROMPT_BODY,
-	HEADLESS_VERIFY,
 	headlessFloor,
 	headlessTools,
 	isTopLevelHeadless,
@@ -22,6 +18,12 @@ import ext, {
 	trimDocs,
 	trimTools,
 } from "../../../src/extensions/headless-lean/index.ts";
+import {
+	HEADLESS_ASK,
+	HEADLESS_PROMPT,
+	HEADLESS_PROMPT_BODY,
+	HEADLESS_VERIFY,
+} from "../../../src/extensions/headless-lean/prompt.ts";
 
 const CC = { type: "ephemeral" };
 const IDENTITY = "You are Claude Code, Anthropic's official CLI for Claude.";

@@ -65,6 +65,7 @@ import { SettingsManager } from "../../core/settings/settings-manager.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 import { missingToolNotice } from "./missing-tool.ts";
 import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "./parity.ts";
+import { HEADLESS_PROMPT, HEADLESS_PROMPT_BODY, HEADLESS_VERIFY } from "./prompt.ts";
 import { rewriteReadSurface } from "./read-parity.ts";
 
 type Block = { type?: string; text?: string; cache_control?: unknown };
@@ -89,12 +90,6 @@ export const NO_UI_QUESTION =
 const stderrDebug: Debug = (message) => {
 	if (process.env.NYCODE_HEADLESS_LEAN_DEBUG === "1") console.error(`headless-lean: ${message}`);
 };
-export const HEADLESS_ASK = `Nobody can reply in this run. First decide whether the request is clear. If it contradicts itself or the code, or leaves open a choice that changes the result (which behavior to keep, which data to delete, which format), change no file and end with your questions. Otherwise never ask for permission or confirmation to start: a request for a plan is fulfilled by stating the plan and implementing it in this same turn.`;
-export const HEADLESS_VERIFY = `Before the final reply, check the result against the request line by line: run one assertion for each rule and example it states, and for each list of accepted forms one input just outside the list, which must be rejected.`;
-/** The full block: both sentences, as a session without parity gets it (item 13 splits it for parity). */
-export const HEADLESS_PROMPT_BODY = `${HEADLESS_ASK}\n${HEADLESS_VERIFY}`;
-/** Bloco só em modo não interativo; fontes e medição em docs/specs/0002-headless-lean.md. */
-export const HEADLESS_PROMPT = `<headless>\n${HEADLESS_PROMPT_BODY}\n</headless>`;
 
 /** Tira `<cwd>` do bloco de sistema em cache e o põe num bloco final sem marcador; devolve o payload só se mudou. */
 export function splitCwd(payload: unknown, debug: Debug = stderrDebug): unknown {
