@@ -34,8 +34,9 @@ item 3 e a rede do item 1, que valem para toda sessão.
 
 Sem UI, `before_agent_start` acrescenta ao prompt de sistema o bloco `HEADLESS_PROMPT` (cerca de 130 tokens, texto
 fixo, no prefixo em cache). Com UI nada muda. Na sessão `-p` de topo no `anthropic-messages`, o item 10
-(`harness.headless.parity`, ligado por padrão) tira o bloco do pedido ao provedor; ele continua em subagentes, no
-modo JSON de subagente e com `harness.headless.parity: false`. O bloco tem três regras, nesta ordem:
+(`harness.headless.parity`, ligado por padrão) tira o bloco do pedido ao provedor, salvo a regra 3, que o item 13
+mantém; o bloco inteiro continua em subagentes, no modo JSON de subagente e com `harness.headless.parity: false`.
+O bloco tem três regras, nesta ordem:
 
 1. Decidir primeiro se o pedido está claro; contradição ou escolha em aberto termina em perguntas, sem alterar arquivo.
 2. Fora disso, nunca pedir permissão para começar: um pedido de plano é plano mais execução no mesmo turno.
@@ -138,7 +139,7 @@ em `false` nenhuma delas acontece:
 
 | Parte | O que muda | Onde |
 |---|---|---|
-| Prompt (H11) | Saem as seções `<mcp_servers>`, `<ponytail>` e `<headless>` e as linhas "Keep to the scope ..." e "When the task is ambiguous ..." de `<rules>`. O contrato de trabalho fica com o título e as duas linhas de segurança de `instructions/headless.md` (lidas na hora). O arquivo de contexto do repositório fica. Um bloco em cache que ficaria vazio é removido. | `before_provider_request`, `parity.ts` |
+| Prompt (H11) | Saem as seções `<mcp_servers>` e `<ponytail>`, a `<headless>` sai também, salvo com `harness.headless.verify` ligado (item 13), e saem as linhas "Keep to the scope ..." e "When the task is ambiguous ..." de `<rules>`. O contrato de trabalho fica com o título e as duas linhas de segurança de `instructions/headless.md` (lidas na hora). O arquivo de contexto do repositório fica. Um bloco em cache que ficaria vazio é removido. | `before_provider_request`, `parity.ts` |
 | `read` (H23) | O pedido mostra a descrição de referência e o `read` sem `pages` e `allow_large` (propriedades e `required`). A ferramenta em si não muda. | `before_provider_request`, `read-parity.ts` |
 | `web_fetch` (H16) | Sai das ferramentas ativas, para qualquer provedor, onde o item 7 se aplica, mesmo quando `--tools`, `defaultTools` ou uma extensão o pedem (como `subagent`, `memory`, `skill` e `lsp_*` no item 7); `harness.headless.tools: "all"` o mantém. | `session_start`, `index.ts` |
 
@@ -203,6 +204,38 @@ acima (`docs/bench/goal-2026-12-18.md`, "Ciclo 4"; ADR-0059).
 Reverter: `NYCODE_HEADLESS_MISSING_TOOL=0` ou `harness.headless.missingTool: false`; para tirar o item, apagar
 `missing-tool.ts`, o uso em `index.ts` e a chave.
 
+## Item 13: frase de verificação sob a paridade (2026-12-21)
+
+Caso: o item 10 tira do `-p` de topo a seção `<headless>` inteira, inclusive a regra 3 (conferir o resultado contra o
+pedido linha a linha, com uma entrada logo fora de cada lista de formas aceitas). Na rodada (i) da meta de 2026-12-18
+as duas tarefas internas em que o Nycode ainda perde para o Claude Code são `multi-timekit` (Nycode 1/3, CC 3/3; falha
+só em `test_invalid[5/2 ...]`, o cron `5/2` fora da lista de formas aceitas do pedido) e `plan-people-store-v2` (0/3
+contra 2/3; uma regra declarada). Na meta 11 (histórico da ADR-0056, PR #642, fechado só porque a razão de custo
+1,076 passou do limite de 1,00 da época) o `<headless>` enxuto sem a frase deu `multi-timekit` 9 de 20 e com ela 4 de 4.
+
+Regra: com `harness.headless.verify` ligado (padrão; `NYCODE_HEADLESS_VERIFY=0` desliga, `1` liga e vence o arquivo,
+valor inválido cai para o arquivo), a paridade (item 10) troca a seção `<headless>` do pedido, no mesmo lugar, por
+`<headless>` + frase de verificação (`HEADLESS_VERIFY`) + `</headless>`; a frase de pedir permissão (`HEADLESS_ASK`)
+continua fora. A troca segue as regras de posição do item 10: só a seção real depois de `</project_context>`, e um
+arquivo do repositório que cite `<headless>` dentro do contexto fica como está. Desligado, o pedido é o do `main`
+antes deste item: a seção sai inteira, byte a byte. Sem paridade (subagente, UI, `parity: false`, outro provedor) o
+bloco de duas frases (`HEADLESS_PROMPT_BODY` = `HEADLESS_ASK` + `HEADLESS_VERIFY`) fica como estava.
+
+Custo: cerca de 45 tokens (estimativa) no prefixo em cache do `-p` de topo; a regra do dono de 2026-12-21 (acerto
+primeiro, custo até 1,25× quando o acerto sobe) o permite se o A/B mostrar ganho.
+
+Testes: `test/extensions/headless-lean/parity.test.ts` (troca no lugar, separadores, fim do texto, sem `<headless>`,
+arquivo do repositório, `verify` ausente e os casos do gancho), `index.test.ts` (as duas frases),
+`test/core/settings/settings-keys.test.ts` e `test/e2e/modes/print-parity.e2e.test.ts` (J4-25).
+
+Medição: braço de controle `nycode-verify-off` em `bench/arms.toml` (`NYCODE_HEADLESS_VERIFY=0`, o comportamento do
+`main`; também em `STAGED_ARMS` e no `_ARM_ENV` do Harbor). O pré-registro do A/B (ciclo 8 do goal de 2026-12-17,
+H-N8) é um rascunho nas ferramentas do bench (`goal18-tools/hn8-ab-prereg.md`) até o PR dos dados copiá-lo para
+`docs/bench/goal-2026-12-18/prereg/`. O efeito ainda não foi medido.
+
+Reverter: `NYCODE_HEADLESS_VERIFY=0` ou `harness.headless.verify: false`; para tirar o item, voltar `headless` a
+`PARITY_SECTIONS` em `parity.ts`, apagar o parâmetro `verify` de `parityPrompt` e a chave.
+
 ## Limites conhecidos
 
 - O modo plano é detectado pelo `argv` (`--plan`, prompt `/plan ...`): um `/plan` enviado por stdin não é visto e
@@ -217,15 +250,17 @@ Reverter: `NYCODE_HEADLESS_MISSING_TOOL=0` ou `harness.headless.missingTool: fal
   e `todo` (item 8); `codemode`, `edit` e `write` ficam (`subagent` sai no item 7). O item 10 tira também `web_fetch`.
 - Item 10: no `-p` de topo (Anthropic) o modelo não recebe a lista de servidores MCP sem ferramentas declaradas
   (`tool_search` continua) nem os parâmetros `pages` e `allow_large` do `read`; a ferramenta em si não muda.
-  A medida da rodada 3 é do conjunto; o efeito de cada parte não foi separado.
+  A medida da rodada 3 é do conjunto; o efeito de cada parte não foi separado. A rodada 3 mediu o pedido sem o
+  `<headless>`; o item 13 devolve a ele a frase de verificação e o efeito ainda não foi medido.
 
 ## Testes
 
 - `packages/coding-agent/test/extensions/headless-lean/index.test.ts` (no harness Nycode: `node --experimental-strip-types --test extensions/headless-lean/index.test.ts`; o executor no Nycode é definido na conversão do teste, F7)
-- `packages/coding-agent/test/extensions/headless-lean/parity.test.ts` e `read-parity.test.ts` (item 10).
+- `packages/coding-agent/test/extensions/headless-lean/parity.test.ts` e `read-parity.test.ts` (item 10; o primeiro
+  cobre também o item 13).
 - `packages/coding-agent/test/extensions/headless-lean/missing-tool.test.ts` e
   `test/suite/extensions/headless-missing-tool.test.ts` (item 11; a suíte passa pelo `session.prompt` real).
-- `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25, item 10).
+- `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25, itens 10 e 13).
 
 ## Reverter
 

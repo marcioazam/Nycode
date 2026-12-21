@@ -104,7 +104,11 @@ const HarnessSettingsSchema = Type.Object({
 			),
 			floor: flag("Add the headless instruction floor. NYCODE_HEADLESS_FLOOR takes precedence.", true),
 			parity: flag(
-				"Top-level headless runs drop the mcp_servers, ponytail and headless prompt sections, two rules lines, all but the two safety lines of the working contract, the web_fetch tool and the pages and allow_large parameters of read. NYCODE_HEADLESS_PARITY takes precedence.",
+				"Top-level headless runs drop the mcp_servers and ponytail prompt sections, all of the headless one but its verification sentence (see verify), two rules lines, all but the two safety lines of the working contract, the web_fetch tool and the pages and allow_large parameters of read. NYCODE_HEADLESS_PARITY takes precedence.",
+				true,
+			),
+			verify: flag(
+				"Under parity, keep the headless prompt section with its verification sentence only (check the result against the request line by line) instead of dropping the section. NYCODE_HEADLESS_VERIFY takes precedence.",
 				true,
 			),
 			missingTool: flag(

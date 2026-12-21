@@ -8,7 +8,10 @@ import { test } from "vitest";
 import ext, {
 	dropBackgroundParam,
 	dropUnused,
+	HEADLESS_ASK,
 	HEADLESS_PROMPT,
+	HEADLESS_PROMPT_BODY,
+	HEADLESS_VERIFY,
 	headlessFloor,
 	headlessTools,
 	isTopLevelHeadless,
@@ -350,6 +353,13 @@ test("tool_result devolve o texto novo em qualquer modo; before_provider_request
 	} finally {
 		restore();
 	}
+});
+
+test("HEADLESS_PROMPT_BODY is the ask sentence, a newline and the verification sentence (ADR-0056)", () => {
+	assert.equal(HEADLESS_PROMPT_BODY, `${HEADLESS_ASK}\n${HEADLESS_VERIFY}`);
+	assert.match(HEADLESS_ASK, /^Nobody can reply in this run\./);
+	assert.match(HEADLESS_VERIFY, /^Before the final reply, check the result against the request line by line/);
+	assert.ok(!HEADLESS_ASK.includes("Before the final reply"));
 });
 
 test("sem UI o prompt de sistema ganha o bloco headless uma vez; com UI fica como está", () => {

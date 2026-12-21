@@ -182,3 +182,16 @@ effort = "medium"
 profile = "arm nycode with NYCODE_HEADLESS_MISSING_TOOL=0 (no missing-tool notice in runs without UI; control for nycode)"
 stage_prefix = "bench-nycode"
 env = { NYCODE_HEADLESS_MISSING_TOOL = "0" }
+
+# Prompt arm (2026-12-21, goal 2026-12-17 cycle 8, H-N8: does the verification sentence kept under parity raise
+# accuracy on the tasks that fail on a stated rule or a value outside a list?): same stage and build as `nycode`, with
+# the `<headless>` section dropped as `main` sent it before item 13; `nycode` is the treatment.
+
+[nycode-verify-off]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "medium"
+profile = "arm nycode with NYCODE_HEADLESS_VERIFY=0 (no headless verification sentence under parity; control for nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_HEADLESS_VERIFY = "0" }

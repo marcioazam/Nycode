@@ -113,6 +113,7 @@ export const SETTINGS_DEFAULTS = {
 			tools: "lean",
 			floor: true,
 			parity: true,
+			verify: true,
 			missingTool: true,
 			ponytail: "full",
 		},
