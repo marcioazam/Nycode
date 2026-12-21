@@ -1252,10 +1252,10 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 
 - Contexto: pedido do dono de 2026-12-20 ([opus-tb41-2026-12-20.md](bench/opus-tb41-2026-12-20.md)). O modelo vinha de
   `bench run --model` sem conferência, e o esforço não era fixo em todos os caminhos: o Claude Code recebia
-  `CLAUDE_CODE_EFFORT_LEVEL=medium` só no script do braço e no `bench sota`, o Pi recebia `--thinking medium` só no
-  script do braço, e o Nycode nunca recebia esforço explícito (a variável `NYCODE_REASONING_EFFORT` do `bench sota`
-  não era lida por nada). O `meta.json` das rodadas de tier não registrava o esforço. Nenhuma suíte media o Opus 5.5,
-  o modelo que orquestra as sessões do dono.
+  `CLAUDE_CODE_EFFORT_LEVEL=medium` só no script do braço e no `bench sota`, o braço do agente upstream recebia
+  `--thinking medium` só no script do braço, e o Nycode nunca recebia esforço explícito (a variável
+  `NYCODE_REASONING_EFFORT` do `bench sota` não era lida por nada). O `meta.json` das rodadas de tier não registrava o
+  esforço. Nenhuma suíte media o Opus 5.5, o modelo que orquestra as sessões do dono.
 - Opções: esforço (a) manter o padrão de cada produto, só documentado; (b) fixar modelo e esforço por escopo, passar o
   esforço a cada braço por flag e recusar outro valor. Suíte Opus: (i) TB 2.1 com Opus, saturado (o Sonnet já faz de
   79% a 86%); (ii) SWE-bench Pro V2, cujo protocolo sem rede exige Modal, nuvem paga; (iii) TB 4.1.0, conjunto
@@ -1265,7 +1265,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
     `[pins.opus]` (`claude-opus-5-5`, `medium`) para `sota_tb41_opus` e `sota_tb41_opus_pr`.
   - `bench/pins` resolve o escopo (`scope_for`), recusa outro modelo ou esforço (`require`, exit 2 no `bench run` e
     no `bench sota run|plan`) e dá as flags do Harbor (`agent_args`): `CLAUDE_CODE_EFFORT_LEVEL` no Claude Code,
-    `--thinking` no Pi e no Nycode. O script do braço `nycode` passa `--thinking medium`.
+    `--thinking` no agente upstream e no Nycode. O script do braço `nycode` passa `--thinking medium`.
   - O `meta.json` da rodada grava `effort`. O gate e o caminho adaptativo (`bench/classify/prcli.py`) dão
     NOT_COMPARABLE quando o esforço da base e o do PR diferem; um `meta.json` sem `effort` conta como `medium`, que
     era o padrão dos três produtos quando a base congelada rodou.
