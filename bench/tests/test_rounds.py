@@ -58,7 +58,7 @@ def test_gate_summary_turns_and_informative_wall(tmp_path: Path, monkeypatch: MP
     _v, md, code = bg.gate(base, cand)
     assert code == 0 and "accuracy=PASS, cost=PASS, turns=PASS, security=PASS" in md
     assert (
-        "- Turnos (média por tarefa, mediana das razões pareadas): razão 1.000; limite 1,10; 10 tarefas com dado"
+        "- Turnos (média por tarefa, mediana das razões pareadas): razão 1.000; limite 1,25; 10 tarefas com dado"
         in md
     )
     assert "informativo, não reprova: depende da API e da carga da máquina)" in md

@@ -32,7 +32,7 @@ from typing import Any
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from bench import evidence, gate, pins, report, runners
+from bench import evidence, gate, pins, report, runners, stats
 from bench.classify import affects
 from bench.harbor import datasets, sota_cli
 from bench.metrics import summary as metrics_summary
@@ -564,7 +564,8 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument(
         "--parity",
         action="store_true",
-        help="compare two different arms: ignore arm_version and overlay_sha (model and jobs still must match), cost margin 1.10",
+        help="compare two different arms: ignore arm_version and overlay_sha (model and jobs still must match), "
+        f"cost margin {stats.PARITY_COST_MAX:.2f}",
     )
     af = sub.add_parser("affects")
     af.add_argument("--base", required=True)

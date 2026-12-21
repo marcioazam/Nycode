@@ -31,7 +31,8 @@ ND = NormalDist()
 # and −15 pp 100%, at ~146 runs per PR.
 MARGIN = -0.10
 # Wall time is informative only (2026-11-15): it measures the API and the machine load, not the PR.
-COST_MAX, TURNS_MAX = 1.10, 1.10
+# Accuracy first, cost second (owner rule 2026-12-21, ADR-0060): cost and turns are a non-inferiority guard at 1.25.
+COST_MAX, TURNS_MAX = 1.25, 1.25
 N_BOOT, SEED, ALPHA = 10_000, 20261113, 0.10
 Z = NormalDist().inv_cdf(1 - ALPHA / 2)  # normal quantile of the two-sided interval
 # Sequential gate (owner decision 2026-11-18): look 1 stops early only on a stricter interval and stricter
@@ -41,10 +42,10 @@ ALPHA1, COST1, TURNS1 = 0.01, 1.05, 1.05
 # harbor_resources: CPU/memory policy moves S2 scores (~6 points, RUNBOOK), so it is not inert like INERT_CFG keys
 META_KEYS = ("model", "arm_version", "overlay_sha", "harbor_resources")
 # Parity mode (`bench gate --parity`, D-28): two different arms never share arm_version or overlay_sha, so those
-# two stop blocking; model (and jobs, below) still do. The cost margin is the same 1.10 as COST_MAX, stated here
+# two stop blocking; model (and jobs, below) still do. The parity margin follows COST_MAX, stated here
 # so the verdict records the number the parity rule used.
 PARITY_IGNORED_META = ("arm_version", "overlay_sha")
-PARITY_COST_MAX = 1.10
+PARITY_COST_MAX = COST_MAX
 EXIT = {"PASS": 0, "FAIL": 1, "INCONCLUSIVE": 3, "NOT_COMPARABLE": 4, "NOT_VERIFIED": 5}
 # ">90%" rule (owner, 2026-12-01; RUNBOOK "Regra de 90% pré-registrada"), two stages per task, calibrated on the
 # 2026-11-30 base with bench/tools/gate_sim.py (beta-binomial prior of the true pass rate fitted on that base).

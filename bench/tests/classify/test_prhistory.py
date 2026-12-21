@@ -237,14 +237,15 @@ def test_ring_runner_groups_tasks_by_suite_and_k(
 
 @pytest.mark.parametrize(
     ("outcome", "cost", "rc"),
-    [(True, 0.1, 0), (False, 0.1, 1), (True, 0.115, adaptive.HANDOFF)],
+    [(True, 0.1, 0), (False, 0.1, 1), (True, 0.13, adaptive.HANDOFF)],
 )
 def test_pr_adaptive_exit_codes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: bool, cost: float, rc: int) -> None:  # fmt: skip
     monkeypatch.setattr(adaptive, "_plan", lambda a: dict(CORE))
     monkeypatch.setattr(gate, "load_round", lambda d: (BASE, {"model": "m"}))
     look1 = [r for i in range(20) for r in runs(f"s4/t{i}", [outcome] * 2, cost)]
     monkeypatch.setattr(adaptive, "_bench_run", lambda a, out, extra: look1)
-    assert adaptive.cmd_pr_adaptive(args(tmp_path)) == rc
+    # budget above 40 runs at the dearest cost (0.13): the case tests the cost limit (1.25), not the budget stop
+    assert adaptive.cmd_pr_adaptive(args(tmp_path, budget_usd=10.0)) == rc
     if rc != adaptive.HANDOFF:
         v = json.loads((tmp_path / "out/verdict.json").read_text())
         assert v["verdict"] == ("PASS" if rc == 0 else "FAIL") and v["adaptive"] is True

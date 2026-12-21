@@ -43,7 +43,7 @@ META = {"model": "m", "arm_version": "v", "overlay_sha": "o"}
 SCENARIOS = ("a", "b10", "b15", "c", "d_cost", "d_turns", "e15", "e30")
 LABEL = {
     "a": "sem mudança", "b10": "queda uniforme −10 pp", "b15": "queda uniforme −15 pp",
-    "c": "30% das tarefas −35 pp", "d_cost": "custo ×1,15", "d_turns": "turnos ×1,15",
+    "c": "30% das tarefas −35 pp", "d_cost": "custo ×1,30", "d_turns": "turnos ×1,30",
     "e15": "segurança falha 15%", "e30": "segurança falha 30%",
 }  # fmt: skip
 EST = {s: c["est_cost_usd"] for s, c in tomllib.loads((Path(__file__).resolve().parent.parent / "suites.toml").read_text())["suite"].items()}  # fmt: skip
@@ -149,9 +149,9 @@ def scenario(
         for t in rng.sample(tasks, round(0.3 * len(tasks))):
             p[t.id] = max(0.0, base_p[t.id] - 0.35)
     elif name == "d_cost":
-        cm = 1.15
+        cm = 1.30  # above the 1.25 limit of ADR-0060 (was 1.15 under 1.10)
     elif name == "d_turns":
-        tm = 1.15
+        tm = 1.30
     elif name in ("e15", "e30"):
         t = rng.choice([t for t in tasks if t.security and t.all_pass and t.n > 1])
         p[t.id] = base_p[t.id] * (1 - (0.15 if name == "e15" else 0.30))
