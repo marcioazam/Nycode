@@ -111,7 +111,7 @@ def load_suites_cfg() -> dict[str, dict[str, Any]]:
     """Merge SOTA suite defaults with bench/suites.toml (suites.toml entries take precedence)."""
     raw = _load_toml(BENCH / "suites.toml").get("suite") or {}
     cfg = {**DEFAULT_SOTA_SUITES, **raw}
-    # The 8 tasks of the bench-pr Opus guard (bench/cli/opus_guard.py): its parent's config as merged above, so an
+    # The 8 tasks of the bench-pr Opus guard (bench/pins/opus_guard.py): its parent's config as merged above, so an
     # override of `sota_tb41_opus` reaches both; its own manifest, which `bench.cli opus-base` writes (a seeded sample
     # of tasks/tb41cpu.json); no excluded file, the 8 are already valid. A suites.toml entry of its own wins.
     cfg.setdefault("sota_tb41_opus_pr", {

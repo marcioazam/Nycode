@@ -15,7 +15,7 @@ EXT_BUDGET=${BENCH_PR_EXT_BUDGET:-6}
 PUBLISH=${BENCH_PR_PUBLISH:-1}
 HEAD_WAIT_S=${BENCH_PR_HEAD_WAIT_S:-60}
 HEAD_POLL_S=${BENCH_PR_HEAD_POLL_S:-1}
-# Opus integrity step after a Sonnet PASS (bench/cli/opus_guard.py); BENCH_PR_OPUS=0 turns it off. The model is the pin
+# Opus integrity step after a Sonnet PASS (bench/pins/opus_guard.py); BENCH_PR_OPUS=0 turns it off. The model is the pin
 # of bench/suites.toml [pins.opus]: `sota run` refuses any other.
 OPUS=${BENCH_PR_OPUS:-1}
 OPUS_BUDGET=${BENCH_PR_OPUS_BUDGET:-15}

@@ -8,7 +8,7 @@ bench/run.py subcommand (anything not listed in COMMANDS goes to bench.run.main)
   record        run a round command behind the recording proxy (the base, once per base commit)
   replay-aa     replay the base checkout against its own recording: which tasks reproduce themselves
   pieces-map, pr-plan, pr-adaptive, pr-replay   adaptive bench-pr (bench/classify/prcli.py)
-  opus-base, opus-guard   Opus integrity guard of bench-pr: freeze its base, judge a round (bench/cli/opus_guard.py)
+  opus-base, opus-guard   Opus integrity guard of bench-pr: freeze its base, judge a round (bench/pins/opus_guard.py)
 """
 
 import argparse
@@ -23,8 +23,8 @@ from typing import Any
 from bench import gate, run, stats
 from bench.classify import affects
 from bench.classify import prcli as adaptive
-from bench.cli import opus_guard
 from bench.ledger import base as ledger
+from bench.pins import opus_guard
 from bench.publish import readme, rounds
 from bench.select import audit, cache, fingerprint, plan, proxy, replay
 

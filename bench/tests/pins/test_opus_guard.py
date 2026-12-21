@@ -1,4 +1,4 @@
-"""Opus integrity guard (bench/cli/opus_guard.py): the guard tasks, the frozen base, one test per verdict path."""
+"""Opus integrity guard (bench/pins/opus_guard.py): the guard tasks, the frozen base, one test per verdict path."""
 
 import argparse
 import json
@@ -9,8 +9,8 @@ from typing import Any
 import pytest
 
 from bench import cli, pins, runners
-from bench.cli import opus_guard as og
 from bench.harbor import sota_cli
+from bench.pins import opus_guard as og
 from bench.tests.helpers import CF, MP
 
 OPUS, EFFORT = "claude-opus-5-5", "medium"
