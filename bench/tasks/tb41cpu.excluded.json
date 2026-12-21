@@ -1,0 +1,8 @@
+{
+  "terminal-bench/nextjs-performance": "nop_error: {'exception_type': 'RuntimeError', 'exception_message': 'Docker compose command failed for environment nextjs-performance. Command: docker compose --project-name nextjs-performance__hsfneer__env --pro",
+  "terminal-bench/kv-live-surgery": "nop_error: {'exception_type': 'RuntimeError', 'exception_message': 'Docker compose command failed for environment kv-live-surgery. Command: docker compose --project-name kv-live-surgery__otjq92d__env --project-d",
+  "terminal-bench/payments-pipeline-fix": "nop_error: {'exception_type': 'RuntimeError', 'exception_message': 'Docker compose command failed for environment payments-pipeline-fix. Command: docker compose --project-name payments-pipeline-fix__bjnafih__env",
+  "terminal-bench/heat-pump-warranty": "nop_error: {'exception_type': 'RuntimeError', 'exception_message': 'Docker compose command failed for environment heat-pump-warranty. Command: docker compose --project-name heat-pump-warranty__mpvxupe__env --pro",
+  "terminal-bench/medical-claims-processing": "nop_error: {'exception_type': 'RuntimeError', 'exception_message': 'Docker compose command failed for environment medical-claims-processing. Command: docker compose --project-name medical-claims-processing__n2pd",
+  "terminal-bench/freight-dispatch-shift": "nop_error: {'exception_type': 'RuntimeError', 'exception_message': 'Docker compose command failed for environment freight-dispatch-shift. Command: docker compose --project-name freight-dispatch-shift__xp2yhss__e"
+}

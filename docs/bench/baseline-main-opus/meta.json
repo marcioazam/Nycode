@@ -1,0 +1,23 @@
+{
+  "suite": "sota_tb41_opus_pr",
+  "arm": "nycode",
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "dataset": "terminal-bench/terminal-bench-cpu-only@sha256:ff571d9450cd190a7c4b3b5e0d53cb287943c3de493a3c443efceeaf2c7a7a73",
+  "dataset_digest": "sha256:ff571d9450cd190a7c4b3b5e0d53cb287943c3de493a3c443efceeaf2c7a7a73",
+  "tasks": [
+    "terminal-bench/coq-block-bound",
+    "terminal-bench/ctr-optimization",
+    "terminal-bench/embedding-drift-monitor",
+    "terminal-bench/freecad-platform-drawing",
+    "terminal-bench/gsea-proteomics",
+    "terminal-bench/interleaved-vigenere",
+    "terminal-bench/vf2-speedup-networkx",
+    "terminal-bench/wdm-design"
+  ],
+  "seed": 20261220,
+  "rows": 16,
+  "reps": 2,
+  "source_round": "/home/marcio/.local/state/bench/opus/round-tb41-1cd8b08bbe63",
+  "code_sha": "1cd8b08bbe63b347668941e60a1cf22dc0ac2753"
+}

@@ -21,14 +21,20 @@ git init -q "$T/w" -b main
 (
   cd "$T/w" || exit 1
   git config user.email t@t && git config user.name t
-  mkdir -p docs/bench/baseline-main bench
+  mkdir -p docs/bench/baseline-main bench/harbor
   echo '{}' >docs/bench/baseline-main/runs.jsonl
   echo x >bench/run.py
+  cat >bench/harbor/bundle.sh <<'SH'
+#!/usr/bin/env bash
+echo "HOME=$HOME" >"$1"
+SH
   git add -A && git commit -qm base
   git checkout -qb pr && echo y >f && git add -A && git commit -qm pr
 ) >/dev/null
 git clone -q --bare "$T/w" "$T/origin.git"
 SHA=$(git -C "$T/w" rev-parse pr)
+# the stage `bench.cli select` builds from the PR worktree (the Opus step bundles it)
+mkdir -p "$T/stages/bench-nycode-${SHA:0:12}" && : >"$T/stages/bench-nycode-${SHA:0:12}/.ready" && : >"$T/stages/bench-nycode-${SHA:0:12}/.overlay-sha"
 
 # --- stubs
 mkdir "$T/bin"
@@ -68,6 +74,17 @@ bench.cli) case "$3" in
     fi
     exit "${STUB_SELECT_RC:-0}"
     ;;
+  opus-guard)
+    echo "opus-guard ${STUB_GUARD_WORD:-PASS} 6/8 (base 5/8)"
+    echo
+    echo "## guarda Opus: resumo"
+    # preflight = the round directory does not exist yet: the real guard says INFRA (3) there, or ERROR (2) for a bad base
+    if [ ! -d "$5" ]; then
+      [ "${STUB_GUARD_RC:-0}" = 2 ] && exit 2
+      exit "${STUB_GUARD_PRE_RC:-3}"
+    fi
+    exit "${STUB_GUARD_RC:-0}"
+    ;;
   publish)
     mkdir -p docs/bench/rounds && echo '{}' >docs/bench/rounds/r.json && echo docs/bench/rounds/r.json
     if [ -n "${STUB_PUBLISH_EXTRA:-}" ]; then
@@ -77,6 +94,17 @@ bench.cli) case "$3" in
     ;;
   esac ;;
 run) exit "${STUB_RUN_RC:-0}" ;;
+sota)
+  echo "BS=$BENCH_STATE NB=$NYCODE_BUNDLE" >>"$STUB_DIR/sotaenv"
+  # what a round leaves behind: meta.json (errors) and one nycode row, in the --out directory
+  for ((i = 1; i < $#; i++)); do [ "${!i}" = --out ] && o=${@:i+1:1}; done
+  mkdir -p "$o"
+  [ -n "${STUB_SOTA_NOMETA:-}" ] || echo "${STUB_SOTA_META:-{\"cost_usd_spent\":1,\"errors\":[]\}}" >"$o/meta.json"
+  if [ -n "${STUB_SOTA_ROW:-}" ]; then
+    mkdir -p "$o/arms/nycode" && echo "$STUB_SOTA_ROW" >>"$o/arms/nycode/runs.jsonl"
+  fi
+  exit "${STUB_SOTA_RC:-0}"
+  ;;
 gate) echo "## bench-pr"; exit "${STUB_GATE_RC:-0}" ;;
 affects) cat "$STUB_DIR/affects" 2>/dev/null || echo functional ;;
 post-status) echo "$*" | sed -n 's/.*--sha \([0-9a-f]*\) .*/\1/p' >>"$STUB_DIR/postshas"; echo "$*" | sed -n 's/.*--state \([a-z]*\) --description \(.*\)/\1|\2/p' >>"$STUB_DIR/posts" ;;
@@ -85,7 +113,7 @@ STUB
 chmod +x "$T/bin/gh" "$T/bin/python3"
 
 export STUB_DIR=$T PATH="$T/bin:$PATH" BENCH_REPO=repo-owner/nycode BENCH_REPO_URL="$T/origin.git" BENCH_STATE="$T/state" BENCH_CC_CREDENTIALS=/dev/null
-export BENCH_PR_PUBLISH=0
+export BENCH_PR_PUBLISH=0 BENCH_PR_OPUS=0 BENCH_STAGE_ROOT="$T/stages"
 export -n GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
 unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
 unset BENCH_BASELINE_MAIN
@@ -99,7 +127,9 @@ prs() { # extra jq-ish entries appended to a single eligible PR
 ]
 JSON
 }
-reset() { rm -f "$T/calls" "$T/posts" "$T/postshas" "$T/status" "$T/prstate" "$T/comments" "$T/head_seq" "$T/head_fixed"; }
+reset() { rm -f "$T/sotaenv" "$T/calls" "$T/posts" "$T/postshas" "$T/status" "$T/prstate" "$T/comments" "$T/head_seq" "$T/head_fixed"; }
+sotas() { if [ -e "$T/calls" ]; then grep -c ':: bench/run.py sota run ' "$T/calls"; else echo 0; fi; }
+last() { sed -n 's/^\([a-z]*\)|\(.*\)/\1|\2/p' "$T/posts" | tail -1; }
 runs() { if [ -e "$T/calls" ]; then grep -c ':: bench/run.py run ' "$T/calls"; else echo 0; fi; }
 
 # 1. eligibility: fork and foreign author ignored (only PR 1 runs)
@@ -154,6 +184,133 @@ done
 reset
 STUB_RUN_RC=7 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
 check "run falho -> error sem gate" bash -c "! grep -q ' gate ' '$T/calls' && grep -q '^error|run falhou' '$T/posts'"
+
+# 3a. Opus integrity step: after a Sonnet PASS only, one status (the worse of the two), the guard's line appended
+mkdir -p "$T/opusbase" && echo '{}' >"$T/opusbase/meta.json"
+OPUS_CMD="bench/run.py sota run --suite sota_tb41_opus_pr --arms nycode --model claude-opus-5-5 --effort medium --k 1 --jobs 8 --budget-usd 15 --no-nycode-cache --out $T/state/runs/$SHA/opus/round"
+reset
+BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: roda o braço nycode nas 8 tarefas, Opus medium, k=1, ao vivo" grep -q "/wt/$SHA :: $OPUS_CMD\$" "$T/calls"
+check "opus: depois do gate Sonnet" bash -c "[ \$(grep -n ' gate ' '$T/calls' | cut -d: -f1) -lt \$(grep -n ':: bench/run.py sota run ' '$T/calls' | cut -d: -f1) ]"
+check "opus: guarda lê a rodada e a base do Opus" grep -q "/wt/$SHA :: -m bench.cli opus-guard --run $T/state/runs/$SHA/opus/round --base $T/opusbase" "$T/calls"
+check "opus: um só status final, descrição combina os dois" bash -c "[ \"\$(wc -l <'$T/posts')\" = 2 ] && [ \"\$(sed -n 2p '$T/posts')\" = 'success|PASS | opus-guard PASS 6/8 (base 5/8)' ]"
+check "opus: sota run fora do lock do script (BENCH_STATE próprio)" grep -qx "BS=$T/state/opus-sota NB=$T/state/runs/$SHA/opus/nycode-bundle.tgz" "$T/sotaenv"
+check "opus: bundle do estágio do worktree" grep -qx "HOME=$T/stages/bench-nycode-${SHA:0:12}" "$T/state/runs/$SHA/opus/nycode-bundle.tgz"
+check "opus: resumo da guarda no comentário único" bash -c "grep -q 'guarda Opus: resumo' '$T/state/runs/$SHA/summary.md' && [ \"\$(wc -l <'$T/comments')\" = 1 ]"
+check "opus: preflight sem gasto antes da rodada" bash -c "[ \"\$(grep -c 'bench.cli opus-guard' '$T/calls')\" = 2 ]"
+
+reset
+STUB_GATE_RC=1 BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: gate Sonnet FAIL pula o Opus" bash -c "[ \"$(sotas)\" = 0 ] && ! grep -q opus-guard '$T/calls' && [ \"$(last)\" = 'failure|FAIL' ]"
+reset
+BENCH_PR_OPUS=0 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: BENCH_PR_OPUS=0 comporta-se como antes" bash -c "[ \"$(sotas)\" = 0 ] && ! grep -q opus-guard '$T/calls' && [ \"$(last)\" = 'success|PASS' ]"
+reset
+printf 'non-functional\n- docs/a.md: docs/tooling\n' >"$T/affects"
+BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+rm -f "$T/affects"
+check "opus: PR não funcional pula o Opus" bash -c "[ \"$(sotas)\" = 0 ] && ! grep -q opus-guard '$T/calls'"
+reset
+STUB_VERDICT=PASS STUB_SELECT_RC=20 BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: veredito Sonnet em cache PASS também passa pelo Opus" bash -c "[ \"$(sotas)\" = 1 ] && grep -q '^success|PASS n=.* | opus-guard PASS 6/8 (base 5/8)\$' <<<'$(last)'"
+
+reset
+git -C "$T/origin.git" update-ref refs/heads/pr "$SHA"
+STUB_GUARD_RC=1 STUB_GUARD_WORD="FAIL: erro de configuração em 2" BENCH_PR_PUBLISH=1 BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: guarda FAIL -> status failure com a linha da guarda" test "$(last)" = "failure|PASS | opus-guard FAIL: erro de configuração em 2 6/8 (base 5/8)"
+check "opus: guarda FAIL não publica dados" test "$(git -C "$T/origin.git" rev-parse pr)" = "$SHA"
+
+reset
+BENCH_PR_OPUS=1 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: base ausente -> error, sem rodada paga" bash -c "[ \"$(sotas)\" = 0 ] && [ \"$(last)\" = 'error|PASS | opus: base ausente' ]"
+reset
+STUB_GUARD_RC=2 STUB_GUARD_WORD="ERROR: base ausente" BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: guarda ERROR (base inválida) -> error, sem rodada paga" bash -c "[ \"$(sotas)\" = 0 ] && grep -q '^error|PASS | opus-guard ERROR' <<<'$(last)'"
+reset
+STUB_GUARD_RC=3 STUB_GUARD_WORD="INFRA: 5/8" BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: infra refaz uma vez com --resume e depois é error" bash -c "[ \"$(sotas)\" = 2 ] && [ \"\$(grep -c -- '--resume' '$T/calls')\" = 2 ] && grep -q '^error|PASS | opus-guard INFRA' <<<'$(last)'"
+reset
+STUB_SOTA_RC=5 STUB_SOTA_META='{"errors":["budget_exceeded: US$ 15.2 >= 15.0"]}' BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: saída 5 com erro de orçamento -> error NOT_VERIFIED, sem refazer" bash -c "[ \"$(last)\" = 'error|NOT_VERIFIED: opus orçamento esgotado' ] && [ \"$(sotas)\" = 1 ]"
+# exit 5 is not_verified for the budget but also for an infra rate above 5% (one errored row of 8 trips it): the guard decides
+CFG_ROW='{"task_id":"t","rep":0,"passed":false,"cost_usd":0.5,"error":"HTTP 400 invalid_request_error"}'
+reset
+STUB_SOTA_RC=5 STUB_SOTA_ROW="$CFG_ROW" STUB_SOTA_META='{"errors":[]}' STUB_GUARD_RC=1 STUB_GUARD_WORD="FAIL: erro de configuração em 1" BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: saída 5 sem orçamento e linha com erro de configuração -> failure" test "$(last)" = "failure|PASS | opus-guard FAIL: erro de configuração em 1 6/8 (base 5/8)"
+reset
+STUB_SOTA_RC=5 STUB_SOTA_META='{"errors":["budget_exceeded: US$ 15.2 >= 15.0"]}' STUB_GUARD_RC=1 STUB_GUARD_WORD="FAIL: erro de configuração em 1" BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: guarda FAIL vence o orçamento esgotado" bash -c "[ \"$(last)\" = 'failure|PASS | opus-guard FAIL: erro de configuração em 1 6/8 (base 5/8)' ]"
+reset
+STUB_SOTA_RC=5 STUB_SOTA_META='{"errors":[]}' BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: saída 5 sem orçamento e guarda PASS -> success" bash -c "[ \"$(last)\" = 'success|PASS | opus-guard PASS 6/8 (base 5/8)' ]"
+reset
+STUB_SOTA_RC=5 STUB_SOTA_META='{"cost_usd_spent":2,"errors":[]}' STUB_GUARD_RC=3 STUB_GUARD_WORD="INFRA: 5/8" BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: saída 5 sem orçamento e INFRA ainda refaz uma vez" test "$(sotas)" = 2
+check "opus: o refazer leva --resume" test "$(grep -c -e '--resume' "$T/calls")" = 2
+
+# 3a1. preflight on the empty round: only INFRA (3) goes on; ERROR (2) keeps the guard's line; anything else is a free-retry error
+for pre in 0 1 4; do
+  reset
+  STUB_GUARD_PRE_RC=$pre BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+  check "opus: pré-checagem com exit $pre -> error sem bundle nem rodada paga" bash -c "[ \"$(sotas)\" = 0 ] && [ ! -e '$T/state/runs/$SHA/opus/nycode-bundle.tgz' ] && [ \"$(last)\" = 'error|PASS | opus: pré-checagem inesperada (exit $pre)' ]"
+done
+# --resume redo: the remainder of the cap (15 - spent), never a second cap; nothing left = the budget case, no redo
+reset
+STUB_SOTA_META='{"cost_usd_spent":4.5,"errors":[]}' STUB_GUARD_RC=3 STUB_GUARD_WORD="INFRA: 5/8" BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: primeira rodada com --budget-usd 15" test "$(grep -c -e ':: bench/run.py sota run .*--budget-usd 15 ' "$T/calls")" = 1
+check "opus: o refazer leva o resto do teto (15 - 4.5)" test "$(grep -c -e '--budget-usd 10.5 .*--resume' "$T/calls")" = 1
+PAID_ROW='{"task_id":"t","rep":0,"passed":true,"cost_usd":0.5,"error":null}'
+for m in '{"cost_usd_spent":15,"errors":[]}' '{"cost_usd_spent":16.2,"errors":[]}' '{"errors":[]}' 'not json'; do
+  reset
+  STUB_SOTA_ROW="$PAID_ROW" STUB_SOTA_META=$m STUB_GUARD_RC=3 STUB_GUARD_WORD="INFRA: 5/8" BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+  check "opus: teto gasto ou meta ilegível ($m) -> sem refazer, NOT_VERIFIED orçamento" bash -c "[ \"$(sotas)\" = 1 ] && [ \"$(last)\" = 'error|NOT_VERIFIED: opus orçamento esgotado' ]"
+done
+# the run died before writing anything (no meta, no rows): not a spent budget, a free-retry error
+reset
+STUB_SOTA_RC=2 STUB_SOTA_NOMETA=1 STUB_GUARD_RC=3 STUB_GUARD_WORD="INFRA: 0/8" BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: sota run morto sem meta nem gasto -> error simples, uma chamada" bash -c "[ \"$(sotas)\" = 1 ] && [ \"$(last)\" = 'error|PASS | opus: sota run falhou (exit 2)' ]"
+reset
+echo "error PASS | opus: sota run falhou (exit 2)" >"$T/status"
+BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: esse error sem gasto reroda no poll" test "$(runs)" = 1
+reset
+STUB_SOTA_META='{"cost_usd_spent":15,"errors":[]}' STUB_GUARD_RC=1 STUB_GUARD_WORD="FAIL: erro de configuração em 1" BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: guarda FAIL vence o teto gasto" bash -c "[ \"$(last)\" = 'failure|PASS | opus-guard FAIL: erro de configuração em 1 6/8 (base 5/8)' ]"
+
+# 3a2. an Opus error after paid rows is NOT_VERIFIED (poll does not retry it); without spend it stays a free-retry error
+reset
+STUB_SOTA_ROW="$PAID_ROW" STUB_GUARD_RC=3 STUB_GUARD_WORD="INFRA: 5/8" BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: INFRA persistente depois de linhas pagas -> error NOT_VERIFIED" test "$(last)" = "error|NOT_VERIFIED: opus INFRA: 5/8 6/8 (base 5/8)"
+reset
+echo "error NOT_VERIFIED: opus INFRA: 5/8 6/8 (base 5/8)" >"$T/status"
+BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: error NOT_VERIFIED de gasto não reroda no poll" test "$(runs)" = 0
+reset
+STUB_SOTA_ROW="$PAID_ROW" STUB_GUARD_RC=0 STUB_GUARD_WORD="PASS" BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: PASS com linhas pagas segue success" bash -c "[ \"$(last)\" = 'success|PASS | opus-guard PASS 6/8 (base 5/8)' ]"
+reset
+STUB_GUARD_RC=3 STUB_GUARD_WORD="INFRA: 0/8" BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: INFRA sem nenhuma linha paga segue error simples (retry grátis)" bash -c "[ \"$(last)\" = 'error|PASS | opus-guard INFRA: 0/8 6/8 (base 5/8)' ]"
+reset
+echo "error PASS | opus-guard INFRA: 0/8" >"$T/status"
+BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: error sem gasto reroda no poll" test "$(runs)" = 1
+
+reset
+echo "error NOT_VERIFIED: opus orçamento esgotado" >"$T/status"
+BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: NOT_VERIFIED não reroda sozinho" test "$(runs)" = 0
+reset
+BENCH_STAGE_ROOT="$T/nostage" BENCH_PR_OPUS=1 BENCH_BASELINE_MAIN_OPUS="$T/opusbase" bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "opus: sem estágio construído -> error, sem rodada paga" bash -c "[ \"$(sotas)\" = 0 ] && [ \"$(last)\" = 'error|PASS | opus: bundle falhou' ]"
+
+# 3a3. BENCH_PR_OPUS is 0 or 1; anything else is refused before any work
+for v in true off 2; do
+  reset
+  rc=0
+  BENCH_PR_OPUS=$v bash "$here/bench-pr.sh" --poll >"$T/out" 2>"$T/err" || rc=$?
+  check "opus: BENCH_PR_OPUS='$v' recusado com exit 2 antes de qualquer trabalho" bash -c "[ '$rc' = 2 ] && grep -q 'BENCH_PR_OPUS' '$T/err' && [ ! -e '$T/calls' ] && [ ! -d '$T/state/wt/$SHA' ]"
+done
 
 # 3b. cached verdict: reposted without run nor gate; a failed selection is an error without spend
 reset

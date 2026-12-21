@@ -250,6 +250,20 @@ def test_pr_adaptive_exit_codes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         assert v["verdict"] == ("PASS" if rc == 0 else "FAIL") and v["adaptive"] is True
 
 
+@pytest.mark.parametrize(("effort", "rc"), [("high", 4), ("medium", 0)])
+def test_pr_adaptive_compares_effort_like_the_gate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, effort: str, rc: int) -> None:  # fmt: skip
+    """A ring round at another effort than the base is NOT_COMPARABLE; a base without `effort` counts as medium."""
+    monkeypatch.setattr(adaptive, "_plan", lambda a: dict(CORE))
+    monkeypatch.setattr(gate, "load_round", lambda d: (BASE, {"model": "m"}))
+    look1 = [r for i in range(20) for r in runs(f"s4/t{i}", [True] * 2)]
+    monkeypatch.setattr(adaptive, "_bench_run", lambda a, out, extra: look1)
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out/meta.json").write_text(
+        json.dumps({"model": "m", "effort": effort})
+    )
+    assert adaptive.cmd_pr_adaptive(args(tmp_path)) == rc
+
+
 def test_pr_adaptive_not_comparable_and_non_functional(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

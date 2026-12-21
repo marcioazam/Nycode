@@ -18,7 +18,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from bench import runners
+from bench import pins, runners
 
 _ENV_KEY_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 _BAD_ENV_VAL_RE = re.compile(r"[\x00\r\n]")
@@ -331,8 +331,9 @@ def build_harbor_cmd(
     )
     # Replace leading binary prefix with the already-validated binary tokens.
     cmd = [*clean_bin, *cmd[len(clean_bin) :], *clean_env_args]
-    if clean_effort and clean_effort != "default" and clean_arm == "cc-vanilla":
-        cmd.extend(["--ae", f"CLAUDE_CODE_EFFORT_LEVEL={clean_effort}"])
+    # "" and "default" mean the arm's own default: no flag (sota run/plan always pass the pinned effort)
+    if clean_effort not in ("", "default"):
+        cmd.extend(pins.agent_args(clean_arm, clean_effort))
     for arg in cmd:
         validate_env_value(arg, "cmd")
     return cmd, clean_extra, tok_name
@@ -347,12 +348,10 @@ def build_harbor_env(
     auth_env: Mapping[str, str] | None = None,
     api_mode: bool = False,
     bundle_path: Path | None = None,
-    effort: str = "default",
     harbor_dir: Path | None = None,
 ) -> dict[str, str]:
     """Build Harbor subprocess env from an explicit host allowlist + validated overrides."""
     src = os.environ if host_env is None else host_env
-    clean_effort = validate_effort(effort)
     penv: dict[str, str] = {}
     for key in sorted(ALLOWED_HOST_ENV_KEYS):
         if key in src:
@@ -384,8 +383,6 @@ def build_harbor_env(
     if bundle_path is not None:
         penv["NYCODE_BUNDLE"] = validate_path_arg(bundle_path, "bundle_path")
         penv["NYCODE_SOTA_EXPORT_DIFF"] = "1"
-        if clean_effort and clean_effort != "default":
-            penv["NYCODE_REASONING_EFFORT"] = clean_effort
     # Last, so neither the host's nor an arm's TMPDIR reaches Harbor: it keeps each trial's
     # compose files there (runners.harbor_tmpdir).
     penv["TMPDIR"] = validate_env_value(runners.harbor_tmpdir(src), "TMPDIR")
@@ -480,7 +477,6 @@ def prepare_harbor_trial(
         auth_env=auth_env,
         api_mode=api_mode,
         bundle_path=bundle_path,
-        effort=effort,
         harbor_dir=harbor_dir,
     )
     return cmd, penv

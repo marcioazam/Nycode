@@ -34,7 +34,7 @@ Nycode reads and edits files, runs shell commands and talks to many model provid
 
 ## How it compares
 
-Nycode, Claude Code and Pi Agent on the same tasks, at the same time, on the same machine, with the same model (Claude Sonnet 5.5) and subscription account. Only current numbers live here; older rounds stay in [`docs/bench/`](docs/bench/). The rules:
+Nycode, Claude Code and Pi Agent on the same tasks, at the same time, on the same machine, with the same model and effort in each comparison (Claude Sonnet 5.5 at effort medium, or Claude Opus 5.5 at effort medium in the Opus suite) and subscription account. Only current numbers live here; older rounds stay in [`docs/bench/`](docs/bench/). The rules:
 
 - A difference whose 90% interval crosses or touches zero (1 for a ratio) is reported as "not shown", never as a win or a loss.
 - Bold marks only a difference that is shown, and a loss is listed next to the win it offsets.
@@ -100,6 +100,32 @@ The comparison is paired by task, with Nycode against each reference. Accuracy a
 - **Startup and memory** (2026-12-20, this machine, a local stub server in place of the API; [data](docs/bench/goal-2026-12-18/analise/partida-7423f7fe2fa2/)): the Nycode binary built from `7423f7f` sends its first `-p` request 0.073 s after launch and exits after 0.083 s (Claude Code 0.170 s and 0.190 s, Pi Agent 0.330 s and 0.345 s), its TUI is ready in 0.137 s (0.222 s, 0.349 s), and the idle TUI holds 60.0 MiB of anonymous memory (128.6 MiB, 105.4 MiB); medians of 20, 15 and 10 runs. Nycode is lower in all 8 paired comparisons (4 measures against each reference).
 - **Round conditions:** the three agents ran interleaved by task on this machine from 2026-12-19 02:01 to 2026-12-20 03:59 (UTC−3), 6 Terminal-Bench runs at a time, on one subscription account. The machine suspended from 02:42 to 08:18 on 2026-12-19 with 6 runs in progress in 3 tasks; a second reading without those three tasks changes no outcome. From wave 2 on (2026-12-19 12:11), the three agents read a long-lived token of that account instead of an 8-hour one. In the Terminal-Bench task containers, Claude Code's installer also brings `gcc`, `g++` and `make`, which Nycode's and Pi Agent's do not: 31 Nycode runs and 33 Pi Agent runs installed a compiler, against 9 Claude Code runs. The S1 `sec-*` cases and their runners live outside this repository and are not pinned; their file-tree digests were the same before and after the round ([record](docs/bench/goal-2026-12-18.md), deviation 3).
 
+### Opus suite
+
+Measured 2026-12-20 to 2026-12-21 on 20 tasks of the official CPU-only Terminal-Bench 4.1.0 set, drawn with seed 20261220, with Claude Opus 5.5 at effort medium, the model that orchestrates Nycode's own work. Nycode ran from `main` at `1cd8b08` plus the change that added this suite, against Claude Code 2.1.336 and Pi Agent 1.8.0, interleaved by task, 2 runs per task (40 per agent), with a 1-hour limit per task (one eighth of the official limit, so the numbers are not comparable with the public leaderboard), outbound network limited to an allowlist and Harbor 0.27.0. Six of the 26 tasks drawn do not start with that network lock (an extra service with `expose`) and were replaced in draw order, so the suite leaves out tasks with several exposed services. Sources and every run: [docs/bench/opus-tb41-2026-12-20.md](docs/bench/opus-tb41-2026-12-20.md) and [its data](docs/bench/opus-tb41-2026-12-20/).
+
+| Metric | Nycode | Claude Code | Pi Agent |
+|---|---|---|---|
+| Solved (pass@1, 90% interval for these 20 tasks) | 45.0% (37.9 to 52.1) | 57.5% (50.4 to 64.6) | 47.5% (40.4 to 54.6) |
+| Solved in both runs (pass^2) | 40.0% | 50.0% | 40.0% |
+| Cost per task | US$ 2.13 | US$ 2.69 | US$ 1.93 |
+| Cost per solved task | US$ 4.74 | US$ 4.68 | US$ 4.06 |
+| Runs that hit the 1-hour limit | 6 | 5 | 8 |
+| Score audit | PASS | PASS | PASS |
+
+Taking the 20 tasks as a sample of possible tasks, the pass@1 intervals widen to 25.0 to 60.0% (Nycode), 37.5 to 70.0% (Claude Code) and 27.5 to 62.5% (Pi Agent). A run that hits the time limit counts as failed, also when the verifier passed it (1 run of Nycode). Paired by task (task bootstrap, 90% interval):
+
+| Nycode vs | Accuracy | Cost per solved task |
+|---|---|---|
+| Claude Code | **−12.5 pp**† (−32.5 to −2.5) | 1.01x (0.75 to 1.39): not shown |
+| Pi Agent | −2.5 pp (−22.5 to +10.0): not shown | 1.17x (0.85 to 1.69): not shown |
+
+† With each agent's own refusal fallback; counting the runs answered by another model as failed, −7.5 pp (−25.0 to 0.0), not shown ([data](docs/bench/opus-tb41-2026-12-20/analysis/same-model.txt)).
+
+- **Accuracy:** with Opus 5.5, Claude Code solves more than Nycode on these 20 tasks, a loss shown only with each agent's refusal fallback. In `atrx-vep-crispr` Claude Opus 5.5 refused the first request of every run of all three agents: Claude Code's fallback answered both runs with Claude Opus 4.8 and passed them, Nycode's default refusal fallback (Opus to the latest Sonnet) answered with Claude Sonnet 5.5 and failed both, and Pi Agent, with no fallback, stopped ([data](docs/bench/opus-tb41-2026-12-20/analysis/served-models.txt)); no other run of the round got a refusal. Claude Code also solves `interleaved-vigenere` in both runs, which Nycode solves in neither; Nycode solves `freecad-spring-clip` once, which Claude Code never solves. Against Pi Agent no difference is shown; Pi Agent solves `gsea-proteomics` and `interleaved-vigenere` in both runs, Nycode `pretrain-shard-corruption`. The report's verdict is inconclusive against both: it reads a loss as inferior only when the whole interval lies below −3 pp, and the upper end against Claude Code is −2.5 pp.
+- **Cost:** per task Nycode spent US$ 2.13, Claude Code US$ 2.69 and Pi Agent US$ 1.93; no paired interval was computed for cost per task, so no difference is claimed there. Per solved task none is shown. Cost is what each agent reported.
+- **Round conditions:** with 20 tasks the report rates each agent's accuracy as too imprecise for its 90%-certainty standard, so this is a reading, not a ranking. The machine was powered off for 3.5 hours during the first wave; the 5 runs in progress then were redone from scratch, and their earlier spend is in no number. Nycode's Harbor installer failed on the one task whose image ships curl 7.68 (`wdm-design`, an option that needs curl 7.71); it was fixed between the two waves, before any result was read, and that cell was redone ([record](docs/bench/opus-tb41-2026-12-20.md), "Desvios"). Whether Claude Code's installer brought a compiler into these task containers, as in the Sonnet round, was not measured.
+
 ### `main` baseline
 
 <!-- bench:base -->
@@ -110,7 +136,7 @@ The suite's only external part is S2. Its 4 Terminal-Bench 2.0 task files match 
 
 ### Latest `bench-pr` round
 
-The gate passes a pull request when accuracy is not worse than `main` and cost is at most 10% higher; see [docs/bench/RUNBOOK.md](docs/bench/RUNBOOK.md). Ratios in the table below are paired against the `main` baseline. After a PASS, `bench-pr` commits the round to the pull request itself (`docs/bench/rounds/`, this table and the baseline above), so the merge carries current data.
+The gate passes a pull request when accuracy is not worse than `main` and cost is at most 10% higher; see [docs/bench/RUNBOOK.md](docs/bench/RUNBOOK.md). Ratios in the table below are paired against the `main` baseline. After a PASS, `bench-pr` commits the round to the pull request itself (`docs/bench/rounds/`, this table and the baseline above), so the merge carries current data. A functional pull request also runs an integrity guard with Claude Opus 5.5 on 8 of the Opus suite's 20 tasks (Nycode only, 1 run each, US$ 15 cap by default): it fails on a provider configuration error (HTTP 400, a refused `thinking` or `effort`), a harness error with spend, or mass time-outs against the Opus baseline; accuracy there is only reported ([ADR-0058](docs/ADR.md)).
 
 <!-- bench:rounds -->
 | PR | Head | Date | Verdict | Accuracy vs base (interval) | Cost vs base | Turns vs base | Look | Runs live / reused | Spend |
@@ -120,7 +146,7 @@ The gate passes a pull request when accuracy is not worse than `main` and cost i
 
 ### Limits
 
-- **Scope:** one model, one machine and mostly Python tasks. 38 of the 42 tasks are this project's own.
+- **Scope:** two models (Claude Sonnet 5.5 everywhere, Claude Opus 5.5 in the Opus suite), each at effort medium, one machine and mostly Python tasks. 38 of the 42 tasks are this project's own.
 - **Saturation:** S4 and S5 are close to saturated, so the gate separates cost and turns better than accuracy.
 - **Wall-clock time** is not gated, because it depends on API and machine load.
 
@@ -131,6 +157,7 @@ The runner is in [`bench/`](bench/), and its arms (`nycode`, `cc-vanilla`, `pi-v
 ```bash
 python3 bench/run.py run --arm nycode --tier baseline --model claude-sonnet-5-5 --budget-usd 40 --dry-run  # the 42 tasks
 python3 bench/run.py run --arm nycode --tier hard --model claude-sonnet-5-5 --budget-usd 40 --dry-run      # the harder suite
+python3 bench/run.py sota run --suite sota_tb41_opus --arms nycode,cc-vanilla,pi-vanilla --model claude-opus-5-5 --effort medium --k 2 --budget-usd 250 --dry-run  # the Opus suite (the cap is per call)
 ```
 
 ### Keeping this README current

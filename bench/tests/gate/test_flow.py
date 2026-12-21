@@ -1,8 +1,11 @@
 """Sequential gate flow (bench/gate.py gate, tier pr): the three looks with a fake extension command. No model."""
 
+import json
 import sys
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 from bench import gate as bg
 from bench import runners as rn
@@ -143,3 +146,42 @@ def test_single_round_extension_failure_never_emits_pass(
     assert code == stats.EXIT["INCONCLUSIVE"]
     assert "extend_error" in v and "exit 2" in v["extend_error"]
     assert "## bench-pr: INCONCLUSIVE" in md and "Extensão falhou" in md
+
+
+def set_effort(d: Path, effort: str | None) -> None:
+    meta = json.loads((d / "meta.json").read_text())
+    meta.pop("effort", None)
+    if effort is not None:
+        meta["effort"] = effort
+    (d / "meta.json").write_text(json.dumps(meta))
+
+
+@pytest.mark.parametrize(("base_effort", "cand_effort"), [(None, "high"), (None, "low"), ("medium", "high"), ("high", None)])  # fmt: skip
+def test_a_different_effort_is_not_comparable_and_extends_nothing(
+    tmp_path: Path, monkeypatch: MP, base_effort: str | None, cand_effort: str | None
+) -> None:
+    monkeypatch.setattr(bg, "changed_paths", lambda *_: [])
+    b, c = rounds(
+        tmp_path, cost=1.08
+    )  # the look-2 case that extends the candidate when comparable
+    set_effort(b, base_effort)
+    set_effort(c, cand_effort)
+    (tmp_path / "ext.py").write_text(FAKE_EXT)
+    monkeypatch.setenv("FAKE_LOG", str(tmp_path / "log"))
+    monkeypatch.setenv("FAKE_FAIL", "")
+    v, md, code = bg.gate(b, c, f"{sys.executable} {tmp_path / 'ext.py'}")
+    assert v["verdict"] == "NOT_COMPARABLE" and code == stats.EXIT["NOT_COMPARABLE"]
+    assert v["effort"] == {"base": base_effort or "medium", "cand": cand_effort or "medium"}  # fmt: skip
+    assert "Metadados diferem" in md and not (tmp_path / "log").exists()
+
+
+@pytest.mark.parametrize(("base_effort", "cand_effort"), [(None, None), (None, "medium"), ("medium", None), ("medium", "medium")])  # fmt: skip
+def test_an_absent_effort_counts_as_medium(tmp_path: Path, monkeypatch: MP, base_effort: str | None, cand_effort: str | None) -> None:  # fmt: skip
+    """The frozen docs/bench/baseline-main has no effort: it ran at the product default, medium."""
+    monkeypatch.setattr(bg, "changed_paths", lambda *_: [])
+    b, c = rounds(tmp_path, k=stats.TASK_REPS1, ks=stats.SEC_REPS1)
+    set_effort(b, base_effort)
+    set_effort(c, cand_effort)
+    v, _, code = bg.gate(b, c)
+    assert v["verdict"] == "PASS" and code == 0 and "effort" not in v
+    assert "effort" not in stats.META_KEYS  # an old base must stay comparable

@@ -1,0 +1,120 @@
+cc-vanilla  wave-0-1-ter sglang-qwen-burst__TCQFggH: refusals=0 models={'claude-opus-5-5': 132, 'None': 5}
+cc-vanilla  wave-0-11-te batched-eval-parity__GzSyK5q: refusals=0 models={'claude-opus-5-5': 59, 'None': 3}
+cc-vanilla  wave-0-14-te freecad-spring-clip__5GKzbbP: refusals=0 models={'claude-opus-5-5': 21}
+cc-vanilla  wave-0-16-te roy-polymorph-cn__XoePKjH: refusals=0 models={'claude-opus-5-5': 9}
+cc-vanilla  wave-0-19-te pretrain-shard-corruption__qrg8avq: refusals=0 models={'claude-opus-5-5': 118, 'None': 1}
+cc-vanilla  wave-0-22-te vpp-loss-divergence__g4aVmc4: refusals=0 models={'claude-opus-5-5': 124, 'None': 1}
+cc-vanilla  wave-0-26-te atrx-vep-crispr__Spp7gV8: refusals=0 models={'claude-opus-4-8': 119}
+cc-vanilla  wave-0-28-te foodstuff-beta-activity__kFjYaff: refusals=0 models={'claude-opus-5-5': 9}
+cc-vanilla  wave-0-3-ter coq-block-bound__3KEzxNy: refusals=0 models={'claude-opus-5-5': 75}
+cc-vanilla  wave-0-32-te takens-embedding-lean__u8GhEtG: refusals=0 models={'claude-opus-5-5': 302, 'None': 6}
+cc-vanilla  wave-0-35-te uefi-bootkit__nsqixnf: refusals=0 models={'claude-opus-5-5': 181, 'None': 1}
+cc-vanilla  wave-0-37-te embedding-drift-monitor__jm8HaHB: refusals=0 models={'claude-opus-5-5': 32}
+cc-vanilla  wave-0-4-ter ontology-kg-querying__33nAgwx: refusals=0 models={'claude-opus-5-5': 64, 'None': 4}
+cc-vanilla  wave-0-4-ter wdm-design__AYAoNrg: refusals=0 models={'claude-opus-5-5': 84, 'None': 2}
+cc-vanilla  wave-0-42-te gsea-proteomics__Mvuzyij: refusals=0 models={'claude-opus-5-5': 27}
+cc-vanilla  wave-0-43-te freecad-platform-drawing__KVZwVxF: refusals=0 models={'claude-opus-5-5': 11}
+cc-vanilla  wave-0-46-te interleaved-vigenere__64SfLRs: refusals=0 models={'claude-opus-5-5': 89, 'None': 1}
+cc-vanilla  wave-0-49-te ctr-optimization__g8n4CZ2: refusals=0 models={'claude-opus-5-5': 57}
+cc-vanilla  wave-0-52-te vf2-speedup-networkx__NLYUVVy: refusals=0 models={'claude-opus-5-5': 244, 'None': 4}
+cc-vanilla  wave-0-9-ter mp-checkpoint-consolidation__wCa9NeA: refusals=0 models={'claude-opus-5-5': 57, 'None': 1}
+cc-vanilla  wave-1-10-te wdm-design__G8mg7oU: refusals=0 models={'claude-opus-5-5': 52}
+cc-vanilla  wave-1-13-te freecad-platform-drawing__aio3vuf: refusals=0 models={'claude-opus-5-5': 14}
+cc-vanilla  wave-1-15-te sglang-qwen-burst__4o3MW5F: refusals=0 models={'claude-opus-5-5': 260, 'None': 4}
+cc-vanilla  wave-1-18-te vf2-speedup-networkx__YTsThA3: refusals=0 models={'claude-opus-5-5': 128, 'None': 1}
+cc-vanilla  wave-1-21-te embedding-drift-monitor__bbDLwUW: refusals=0 models={'claude-opus-5-5': 39}
+cc-vanilla  wave-1-23-te ontology-kg-querying__HppBvQo: refusals=0 models={'claude-opus-5-5': 63, 'None': 1}
+cc-vanilla  wave-1-28-te foodstuff-beta-activity__NmbqGta: refusals=0 models={'claude-opus-5-5': 7}
+cc-vanilla  wave-1-30-te coq-block-bound__CiS342M: refusals=0 models={'claude-opus-5-5': 22}
+cc-vanilla  wave-1-32-te uefi-bootkit__EzsUhmR: refusals=0 models={'claude-opus-5-5': 168}
+cc-vanilla  wave-1-37-te batched-eval-parity__WHpGe24: refusals=0 models={'claude-opus-5-5': 57, 'None': 1}
+cc-vanilla  wave-1-40-te vpp-loss-divergence__ZNKmrDe: refusals=0 models={'claude-opus-5-5': 143, 'None': 1}
+cc-vanilla  wave-1-41-te atrx-vep-crispr__9qVKZGc: refusals=0 models={'claude-opus-4-8': 113}
+cc-vanilla  wave-1-46-te mp-checkpoint-consolidation__vNnqeFN: refusals=0 models={'claude-opus-5-5': 84, 'None': 1}
+cc-vanilla  wave-1-48-te pretrain-shard-corruption__b97P5Y6: refusals=0 models={'claude-opus-5-5': 161, 'None': 3}
+cc-vanilla  wave-1-5-ter freecad-spring-clip__GuYWnkc: refusals=0 models={'claude-opus-5-5': 53}
+cc-vanilla  wave-1-52-te takens-embedding-lean__JnycuPA: refusals=0 models={'claude-opus-5-5': 195, 'None': 4}
+cc-vanilla  wave-1-55-te roy-polymorph-cn__B2zwqkk: refusals=0 models={'claude-opus-5-5': 6}
+cc-vanilla  wave-1-56-te interleaved-vigenere__rspSrKH: refusals=0 models={'claude-opus-5-5': 91, 'None': 1}
+cc-vanilla  wave-1-61-te ctr-optimization__KYupkQ7: refusals=0 models={'claude-opus-5-5': 87}
+cc-vanilla  wave-1-62-te gsea-proteomics__sYaFmt5: refusals=0 models={'claude-opus-5-5': 27}
+nycode      wave-0-10-te batched-eval-parity__Dobs2pn: refusals=0 models={'claude-opus-5-5': 24}
+nycode      wave-0-15-te freecad-spring-clip__APaSFgg: refusals=0 models={'claude-opus-5-5': 23}
+nycode      wave-0-17-te roy-polymorph-cn__YHhRRxj: refusals=0 models={'claude-opus-5-5': 5}
+nycode      wave-0-2-ter sglang-qwen-burst__fZU2hJH: refusals=0 models={'claude-opus-5-5': 145}
+nycode      wave-0-2-ter vf2-speedup-networkx__WcPzE2H: refusals=0 models={'claude-opus-5-5': 74}
+nycode      wave-0-20-te pretrain-shard-corruption__SU4c83P: refusals=0 models={'claude-opus-5-5': 90}
+nycode      wave-0-23-te vpp-loss-divergence__mQn78nz: refusals=0 models={'claude-opus-5-5': 64}
+nycode      wave-0-25-te atrx-vep-crispr__LCSzHth: refusals=1 models={'claude-opus-5-5': 1, 'claude-sonnet-5-5': 17}
+nycode      wave-0-30-te foodstuff-beta-activity__uynbYig: refusals=0 models={'claude-opus-5-5': 6}
+nycode      wave-0-31-te takens-embedding-lean__jDUufw9: refusals=0 models={'claude-opus-5-5': 110}
+nycode      wave-0-34-te uefi-bootkit__odL7sjh: refusals=0 models={'claude-opus-5-5': 48}
+nycode      wave-0-39-te embedding-drift-monitor__Qidqw5o: refusals=0 models={'claude-opus-5-5': 16}
+nycode      wave-0-4-ter wdm-design__xwEMk48: refusals=0 models={'claude-opus-5-5': 31}
+nycode      wave-0-41-te gsea-proteomics__XXcdvRr: refusals=0 models={'claude-opus-5-5': 16}
+nycode      wave-0-45-te freecad-platform-drawing__cCVqjKC: refusals=0 models={'claude-opus-5-5': 8}
+nycode      wave-0-47-te interleaved-vigenere__XgpMn9q: refusals=0 models={'claude-opus-5-5': 37}
+nycode      wave-0-5-ter ontology-kg-querying__L4VTRtQ: refusals=0 models={'claude-opus-5-5': 25}
+nycode      wave-0-51-te ctr-optimization__gwdckao: refusals=0 models={'claude-opus-5-5': 34}
+nycode      wave-0-55-te coq-block-bound__fxvwNSS: refusals=0 models={'claude-opus-5-5': 11}
+nycode      wave-0-7-ter mp-checkpoint-consolidation__59NWLLD: refusals=0 models={'claude-opus-5-5': 43}
+nycode      wave-1-11-te freecad-platform-drawing__FKnbpoR: refusals=0 models={'claude-opus-5-5': 9}
+nycode      wave-1-16-te sglang-qwen-burst__rjEFn4u: refusals=0 models={'claude-opus-5-5': 72}
+nycode      wave-1-19-te vf2-speedup-networkx__nd6EnbC: refusals=0 models={'claude-opus-5-5': 55}
+nycode      wave-1-22-te embedding-drift-monitor__oofUNGa: refusals=0 models={'claude-opus-5-5': 8}
+nycode      wave-1-24-te ontology-kg-querying__hM7oj37: refusals=0 models={'claude-opus-5-5': 31}
+nycode      wave-1-27-te foodstuff-beta-activity__Q63N6TD: refusals=0 models={'claude-opus-5-5': 6}
+nycode      wave-1-31-te coq-block-bound__ukvzvZB: refusals=0 models={'claude-opus-5-5': 11}
+nycode      wave-1-34-te uefi-bootkit__JvmFxaY: refusals=0 models={'claude-opus-5-5': 51}
+nycode      wave-1-35-te batched-eval-parity__rTbUJse: refusals=0 models={'claude-opus-5-5': 30}
+nycode      wave-1-38-te vpp-loss-divergence__eaniHcR: refusals=0 models={'claude-opus-5-5': 62}
+nycode      wave-1-43-te atrx-vep-crispr__7qmonYj: refusals=1 models={'claude-opus-5-5': 1, 'claude-sonnet-5-5': 30}
+nycode      wave-1-45-te mp-checkpoint-consolidation__YVXrUFz: refusals=0 models={'claude-opus-5-5': 31}
+nycode      wave-1-47-te pretrain-shard-corruption__rKJdq2E: refusals=0 models={'claude-opus-5-5': 73}
+nycode      wave-1-51-te takens-embedding-lean__2Zy9ano: refusals=0 models={'claude-opus-5-5': 86}
+nycode      wave-1-54-te roy-polymorph-cn__ZtcqorY: refusals=0 models={'claude-opus-5-5': 6}
+nycode      wave-1-57-te interleaved-vigenere__wgzUi6L: refusals=0 models={'claude-opus-5-5': 47}
+nycode      wave-1-6-ter freecad-spring-clip__R3m6eNU: refusals=0 models={'claude-opus-5-5': 30}
+nycode      wave-1-60-te ctr-optimization__yaULERC: refusals=0 models={'claude-opus-5-5': 38}
+nycode      wave-1-64-te gsea-proteomics__rZnCZ9u: refusals=0 models={'claude-opus-5-5': 17}
+nycode      wave-1-9-ter wdm-design__dyt99jS: refusals=0 models={'claude-opus-5-5': 34}
+pi-vanilla  wave-0-1-ter vf2-speedup-networkx__oVmDfYW: refusals=0 models={'claude-opus-5-5': 87}
+pi-vanilla  wave-0-12-te batched-eval-parity__8JLHWHS: refusals=0 models={'claude-opus-5-5': 21}
+pi-vanilla  wave-0-13-te freecad-spring-clip__stJj5eJ: refusals=0 models={'claude-opus-5-5': 22}
+pi-vanilla  wave-0-18-te roy-polymorph-cn__M54xiBP: refusals=0 models={'claude-opus-5-5': 5}
+pi-vanilla  wave-0-21-te pretrain-shard-corruption__Z6ahdtw: refusals=0 models={'claude-opus-5-5': 49}
+pi-vanilla  wave-0-24-te vpp-loss-divergence__WhjUmxf: refusals=0 models={'claude-opus-5-5': 64}
+pi-vanilla  wave-0-27-te atrx-vep-crispr__SPYBi8E: refusals=1 models={'claude-opus-5-5': 1}
+pi-vanilla  wave-0-29-te foodstuff-beta-activity__tvBMvuw: refusals=0 models={'claude-opus-5-5': 7}
+pi-vanilla  wave-0-3-ter sglang-qwen-burst__5v4zqUG: refusals=0 models={'claude-opus-5-5': 80}
+pi-vanilla  wave-0-33-te takens-embedding-lean__gYSkYvv: refusals=0 models={'claude-opus-5-5': 88}
+pi-vanilla  wave-0-36-te uefi-bootkit__HTzA2NN: refusals=0 models={'claude-opus-5-5': 56}
+pi-vanilla  wave-0-38-te embedding-drift-monitor__upTzq8f: refusals=0 models={'claude-opus-5-5': 16}
+pi-vanilla  wave-0-40-te gsea-proteomics__DamgwAC: refusals=0 models={'claude-opus-5-5': 15}
+pi-vanilla  wave-0-44-te freecad-platform-drawing__WWvE4tc: refusals=0 models={'claude-opus-5-5': 5}
+pi-vanilla  wave-0-48-te interleaved-vigenere__xqV6x5T: refusals=0 models={'claude-opus-5-5': 63}
+pi-vanilla  wave-0-5-ter wdm-design__zdFD8LG: refusals=0 models={'claude-opus-5-5': 31}
+pi-vanilla  wave-0-50-te ctr-optimization__ePCVQJc: refusals=0 models={'claude-opus-5-5': 36}
+pi-vanilla  wave-0-56-te coq-block-bound__T7bZBK3: refusals=0 models={'claude-opus-5-5': 30}
+pi-vanilla  wave-0-6-ter ontology-kg-querying__GYyWNF9: refusals=0 models={'claude-opus-5-5': 23}
+pi-vanilla  wave-0-8-ter mp-checkpoint-consolidation__GUYzXPE: refusals=0 models={'claude-opus-5-5': 40}
+pi-vanilla  wave-1-12-te freecad-platform-drawing__3bS5kT6: refusals=0 models={'claude-opus-5-5': 5}
+pi-vanilla  wave-1-14-te sglang-qwen-burst__KsEQzzL: refusals=0 models={'claude-opus-5-5': 53}
+pi-vanilla  wave-1-17-te vf2-speedup-networkx__jePyco6: refusals=0 models={'claude-opus-5-5': 111}
+pi-vanilla  wave-1-20-te embedding-drift-monitor__AjxGRSD: refusals=0 models={'claude-opus-5-5': 10}
+pi-vanilla  wave-1-25-te ontology-kg-querying__qKNC7iP: refusals=0 models={'claude-opus-5-5': 24}
+pi-vanilla  wave-1-26-te foodstuff-beta-activity__LgXTBhx: refusals=0 models={'claude-opus-5-5': 7}
+pi-vanilla  wave-1-29-te coq-block-bound__wsfUx4U: refusals=0 models={'claude-opus-5-5': 27}
+pi-vanilla  wave-1-33-te uefi-bootkit__7z6eJjz: refusals=0 models={'claude-opus-5-5': 86}
+pi-vanilla  wave-1-36-te batched-eval-parity__GeQSZR9: refusals=0 models={'claude-opus-5-5': 19}
+pi-vanilla  wave-1-39-te vpp-loss-divergence__XmQHGrx: refusals=0 models={'claude-opus-5-5': 44}
+pi-vanilla  wave-1-42-te atrx-vep-crispr__LtVaBXR: refusals=1 models={'claude-opus-5-5': 1}
+pi-vanilla  wave-1-44-te mp-checkpoint-consolidation__D2JM4HP: refusals=0 models={'claude-opus-5-5': 35}
+pi-vanilla  wave-1-49-te pretrain-shard-corruption__upS7EoN: refusals=0 models={'claude-opus-5-5': 54}
+pi-vanilla  wave-1-50-te takens-embedding-lean__4eqjSwc: refusals=0 models={'claude-opus-5-5': 94}
+pi-vanilla  wave-1-53-te roy-polymorph-cn__xMSxFVx: refusals=0 models={'claude-opus-5-5': 4}
+pi-vanilla  wave-1-58-te interleaved-vigenere__oYThEK5: refusals=0 models={'claude-opus-5-5': 35}
+pi-vanilla  wave-1-59-te ctr-optimization__MKrhKhg: refusals=0 models={'claude-opus-5-5': 38}
+pi-vanilla  wave-1-63-te gsea-proteomics__o245n9n: refusals=0 models={'claude-opus-5-5': 15}
+pi-vanilla  wave-1-7-ter freecad-spring-clip__g8GyzTF: refusals=0 models={'claude-opus-5-5': 24}
+pi-vanilla  wave-1-8-ter wdm-design__HbCFQ7y: refusals=0 models={'claude-opus-5-5': 29}

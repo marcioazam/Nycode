@@ -12,7 +12,9 @@ CF = pytest.CaptureFixture[str]
 
 
 def RA(arm: str, *extra: str, tier: str = "pr", budget: str = "1") -> list[str]:
-    head = f"run --arm {arm} --tier {tier} --model m --budget-usd {budget}"
+    head = (
+        f"run --arm {arm} --tier {tier} --model claude-sonnet-5-5 --budget-usd {budget}"
+    )
     return [*head.split(), *extra]
 
 

@@ -101,7 +101,7 @@ def test_arm_drops_flags_only_pi_code_understood(tmp_path: Path) -> None:
         "--setting-sources", "user", "--add-dir", "d", "-p", "hi",
     )  # fmt: skip
     args = [ln for ln in p.stdout.splitlines() if ln.startswith("ARG:")]
-    assert args == ["ARG:-p", "ARG:hi"], p.stderr
+    assert args == ["ARG:--thinking", "ARG:medium", "ARG:-p", "ARG:hi"], p.stderr
 
 
 def test_arm_api_key_mode(tmp_path: Path) -> None:
@@ -248,7 +248,7 @@ echo "$1:end:$$" >> "{log_file}"
     results = [p.communicate(timeout=15) for p in procs]
     for p, (out, err) in zip(procs, results, strict=True):
         assert p.returncode == 0, err
-        assert "ok:--version" in out
+        assert "ok:--thinking medium --version" in out
 
     events = log_file.read_text().splitlines()
     assert [e.split(":")[0] for e in events] == ["ci", "ci", "run", "run"], events
@@ -329,7 +329,7 @@ exec /bin/cp "$@"
     results = [p.communicate(timeout=15) for p in procs]
     for p, (out, err) in zip(procs, results, strict=True):
         assert p.returncode == 0, err
-        assert "ok:--version" in out
+        assert "ok:--thinking medium --version" in out
     example = BENCH.parent / "packages/coding-agent/examples/config/mcp.json"
     assert (stage / ".nycode/agent/mcp.json").read_bytes() == example.read_bytes()
     assert sorted(p.name for p in (stage / ".nycode/agent").iterdir()) == ["mcp.json"]

@@ -169,7 +169,7 @@ def cmd_pr_adaptive(a: argparse.Namespace) -> int:
         "**/meta.json"
     ):  # every ring directory must measure what the base measured
         c_meta = _load(meta)
-        if any(b_meta.get(k) != c_meta.get(k) for k in stats.META_KEYS):
+        if any(b_meta.get(k) != c_meta.get(k) for k in stats.META_KEYS) or gate.effort_of(b_meta) != gate.effort_of(c_meta):  # fmt: skip
             v["decision"] = "NOT_COMPARABLE"
     runs = v.pop("runs", [])
     _write(a.out / "adaptive.json", v | {"mode": p["mode"], "n_runs_total": len(runs)})

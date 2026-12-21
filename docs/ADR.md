@@ -1247,3 +1247,42 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   gravável, como nos braços de referência. Teste: `bench/tests/harbor/test_nycode_agent.py`
   (ambiente exato da instalação e da execução, e o contrato com o agente real do Harbor). Rollback: devolver `HOME` ao
   ambiente do agente no adaptador.
+
+## ADR-0058: modelo e esforço fixos em todos os braços do benchmark e suíte oficial com Opus 5.5 (2026-12-20, aceita)
+
+- Contexto: pedido do dono de 2026-12-20 ([opus-tb41-2026-12-20.md](bench/opus-tb41-2026-12-20.md)). O modelo vinha de
+  `bench run --model` sem conferência, e o esforço não era fixo em todos os caminhos: o Claude Code recebia
+  `CLAUDE_CODE_EFFORT_LEVEL=medium` só no script do braço e no `bench sota`, o braço do agente upstream recebia
+  `--thinking medium` só no script do braço, e o Nycode nunca recebia esforço explícito (a variável
+  `NYCODE_REASONING_EFFORT` do `bench sota` não era lida por nada). O `meta.json` das rodadas de tier não registrava o
+  esforço. Nenhuma suíte media o Opus 5.5, o modelo que orquestra as sessões do dono.
+- Opções: esforço (a) manter o padrão de cada produto, só documentado; (b) fixar modelo e esforço por escopo, passar o
+  esforço a cada braço por flag e recusar outro valor. Suíte Opus: (i) TB 2.1 com Opus, saturado (o Sonnet já faz de
+  79% a 86%); (ii) SWE-bench Pro V2, cujo protocolo sem rede exige Modal, nuvem paga; (iii) TB 4.1.0, conjunto
+  oficial só de CPU, digest fixo, 20 tarefas por sorteio simples com semente.
+- Decisão: (b) e (iii).
+  - `bench/suites.toml` ganha `[pins.default]` (`claude-sonnet-5-5`, `medium`) para todo tier e suíte e
+    `[pins.opus]` (`claude-opus-5-5`, `medium`) para `sota_tb41_opus` e `sota_tb41_opus_pr`.
+  - `bench/pins` resolve o escopo (`scope_for`), recusa outro modelo ou esforço (`require`, exit 2 no `bench run` e
+    no `bench sota run|plan`) e dá as flags do Harbor (`agent_args`): `CLAUDE_CODE_EFFORT_LEVEL` no Claude Code,
+    `--thinking` no agente upstream e no Nycode. O script do braço `nycode` passa `--thinking medium`.
+  - O `meta.json` da rodada grava `effort`. O gate e o caminho adaptativo (`bench/classify/prcli.py`) dão
+    NOT_COMPARABLE quando o esforço da base e o do PR diferem; um `meta.json` sem `effort` conta como `medium`, que
+    era o padrão dos três produtos quando a base congelada rodou.
+  - O `bench-pr` ganha a guarda Opus: depois de um PASS do Sonnet, só o braço `nycode` roda as 8 tarefas de
+    `sota_tb41_opus_pr` com k=1 contra `docs/bench/baseline-main-opus/`. Ela falha em erro de configuração do
+    provedor (HTTP 400, `invalid_request_error`, `output_config`, `thinking` ou `effort` recusados), erro do harness
+    com gasto e timeouts em massa; o acerto só é relatado. Um único status `bench-pr` leva o pior dos dois estados.
+    Um `error` depois de gasto vira `NOT_VERIFIED`, que o `--poll` não repete.
+  - `bench/tasks/pricing.json` ganha o Opus 5.5 e corrige o Sonnet 5.5, que tinha os preços do Sonnet 4.x (3/15),
+    para os publicados (2/10, cache 0,10 e 2,50). Nenhum número publicado usou a linha errada: ela só entra no custo
+    padronizado de linhas com tokens, e nenhuma linha versionada em `docs/bench` traz `standardized_cost_usd`.
+- Consequências: o comportamento com Sonnet não muda, porque `medium` já era o padrão; a mudança torna o valor
+  explícito, registrado e conferido. Um PR funcional custa até `BENCH_PR_OPUS_BUDGET` (padrão US$ 15) a mais. Sem a
+  base Opus na `main`, o passo dá `error` e bloqueia os PRs funcionais: a base entra no mesmo PR que o código. O
+  limiar de timeouts (pelo menos 4 de 8 e 3 acima da base) é provisório até a calibração na rodada dos três braços.
+  O TB 4.1 com prazo de 1 h (multiplicador 0,125) não é comparável ao placar público, e a rede travada exclui
+  tarefas com serviço extra exposto (6 das 26 olhadas). Teste:
+  `bench/tests/pins/` (pinos, guarda, sorteio e preços), `bench/tests/gate/test_flow.py` (esforço diferente),
+  `bench/tests/classify/test_prhistory.py` (caminho adaptativo), `bench/tools/test_tools.sh` (passo Opus do
+  `bench-pr`). Rollback: `BENCH_PR_OPUS=0` desliga a guarda; reverter o PR devolve os padrões implícitos.

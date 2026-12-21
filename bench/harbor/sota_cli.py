@@ -6,12 +6,13 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from bench import runners
+from bench import pins, runners
 from bench.classify import scope as diff_scope
 from bench.sota import interleave, official, planner, reporting, stats_sota
 
@@ -60,6 +61,26 @@ DEFAULT_SOTA_SUITES: dict[str, dict[str, Any]] = {
         "setup_allowed_hosts": "nodejs.org,downloads.claude.ai," + _TB21_PKG_HOSTS,
         "verifier_mode": "allowlist:" + _TB21_PKG_HOSTS,
     },
+    # Official Opus suite (pins: claude-opus-5-5 at medium, bench/suites.toml [pins.opus]): Terminal-Bench 4.1 CPU-only,
+    # Harbor 0.27 registry, 63 tasks. The manifests exist: tasks/tb41cpu.json holds 20 valid tasks drawn from the 63 and
+    # tasks/tb41cpu.excluded.json the 6 exclusions, validated nop/oracle with the network locked on 2026-12-20
+    # (`n_official` 63 stays: the manifest wins). Nothing here needs them at import time.
+    "sota_tb41_opus": {
+        "kind": "harbor",
+        "dataset": "terminal-bench/terminal-bench-cpu-only@sha256:ff571d9450cd190a7c4b3b5e0d53cb287943c3de493a3c443efceeaf2c7a7a73",  # 4.1.0, pinned
+        "n_official": 63,
+        "tasks_file": "tasks/tb41cpu.json",
+        "excluded_file": "tasks/tb41cpu.excluded.json",
+        "est_cost_usd": 1.00,
+        "seed": 20261220,
+        "heldout_pct": 0,
+        "agent_timeout_multiplier": 0.125,  # 1 h cap per task, as suite s6
+        # TB 4.1 tasks were never run locked here: the TB 2.1 host lists are the starting point; the agent-phase
+        # egress probe runs in the paid round, not in validation (validation ran nop/oracle only).
+        "agent_allowed_hosts": "api.anthropic.com," + _TB21_PKG_HOSTS,
+        "setup_allowed_hosts": "nodejs.org,downloads.claude.ai," + _TB21_PKG_HOSTS,
+        "verifier_mode": "allowlist:" + _TB21_PKG_HOSTS,
+    },
     "sota_swe_pro": {
         "kind": "harbor",
         "dataset": "swebench-pro",
@@ -89,7 +110,15 @@ def _load_toml(path: Path) -> dict[str, Any]:
 def load_suites_cfg() -> dict[str, dict[str, Any]]:
     """Merge SOTA suite defaults with bench/suites.toml (suites.toml entries take precedence)."""
     raw = _load_toml(BENCH / "suites.toml").get("suite") or {}
-    return {**DEFAULT_SOTA_SUITES, **raw}
+    cfg = {**DEFAULT_SOTA_SUITES, **raw}
+    # The 8 tasks of the bench-pr Opus guard (bench/pins/opus_guard.py): its parent's config as merged above, so an
+    # override of `sota_tb41_opus` reaches both; its own manifest, which `bench.cli opus-base` writes (a seeded sample
+    # of tasks/tb41cpu.json); no excluded file, the 8 are already valid. A suites.toml entry of its own wins.
+    cfg.setdefault("sota_tb41_opus_pr", {
+        **{k: v for k, v in cfg["sota_tb41_opus"].items() if k != "excluded_file"},
+        "tasks_file": "tasks/tb41cpu-pr.json",
+    })  # fmt: skip
+    return cfg
 
 
 def _load_suite_manifest(
@@ -155,6 +184,8 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     pl.add_argument("--suite", required=True)
     pl.add_argument("--arms", default="nycode,cc-vanilla")
+    pl.add_argument("--model", help="refused unless it is the suite's pinned model")
+    pl.add_argument("--effort", help="refused unless it is the suite's pinned effort")
     pl.add_argument(
         "--stored-refs",
         default="",
@@ -397,6 +428,11 @@ def main(argv: list[str] | None = None) -> int:
     if a.subcmd == "plan":
         if a.suite not in suites_cfg:
             p.error(f"unknown suite {a.suite}; known: {', '.join(sorted(suites_cfg))}")
+        try:
+            pins.require(a.suite, a.model, a.effort)
+        except pins.PinError as e:
+            print(f"bench sota plan: {e}", file=sys.stderr)
+            return 2
         scfg = suites_cfg[a.suite]
         manifest, excl = _load_suite_manifest(a.suite, scfg)
         n_off = int(manifest["n_official"])
@@ -432,6 +468,11 @@ def main(argv: list[str] | None = None) -> int:
     if a.subcmd == "run":
         if a.suite not in suites_cfg:
             p.error(f"unknown suite {a.suite}; known: {', '.join(sorted(suites_cfg))}")
+        try:
+            pins.require(a.suite, a.model, a.effort)
+        except pins.PinError as e:
+            print(f"bench sota run: {e}", file=sys.stderr)
+            return 2
         scfg = suites_cfg[a.suite]
         arms = _parse_str_list(a.arms)
         for arm in arms:

@@ -1,0 +1,5 @@
+nycode: 40 runs; another model in 2; unreadable 0
+cc-vanilla: 40 runs; another model in 2; unreadable 0
+pi-vanilla: 40 runs; another model in 0; unreadable 0
+strict nycode vs cc-vanilla: {'n': 20, 'acc_diff': -0.075, 'acc_ci90': [-0.25, 0.0], 'acc_p': 0.1117, 'cps_ratio': 0.9236603921524655, 'cps_ci90': [0.6190069955380926, 1.325762826879283], 'cps_p': 0.6329}
+strict nycode vs pi-vanilla: {'n': 20, 'acc_diff': -0.025, 'acc_ci90': [-0.225, 0.1], 'acc_p': 0.3564, 'cps_ratio': 1.1655986186765865, 'cps_ci90': [0.8504122833159634, 1.6891113977093388], 'cps_p': 0.2252}

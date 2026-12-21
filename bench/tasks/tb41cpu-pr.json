@@ -1,0 +1,39 @@
+{
+  "suite": "sota_tb41_opus_pr",
+  "dataset": "terminal-bench/terminal-bench-cpu-only@sha256:ff571d9450cd190a7c4b3b5e0d53cb287943c3de493a3c443efceeaf2c7a7a73",
+  "source_manifest": "sota_tb41_opus",
+  "seed": 20261220,
+  "validated_at": "2026-12-20T15:21:35+00:00",
+  "n_official": 8,
+  "tasks": [
+    "terminal-bench/coq-block-bound",
+    "terminal-bench/ctr-optimization",
+    "terminal-bench/embedding-drift-monitor",
+    "terminal-bench/freecad-platform-drawing",
+    "terminal-bench/gsea-proteomics",
+    "terminal-bench/interleaved-vigenere",
+    "terminal-bench/vf2-speedup-networkx",
+    "terminal-bench/wdm-design"
+  ],
+  "heldout": [],
+  "strata": {
+    "terminal-bench/coq-block-bound": "coq",
+    "terminal-bench/ctr-optimization": "ctr",
+    "terminal-bench/embedding-drift-monitor": "embedding",
+    "terminal-bench/freecad-platform-drawing": "freecad",
+    "terminal-bench/gsea-proteomics": "gsea",
+    "terminal-bench/interleaved-vigenere": "interleaved",
+    "terminal-bench/vf2-speedup-networkx": "vf2",
+    "terminal-bench/wdm-design": "wdm"
+  },
+  "image_digests": {
+    "terminal-bench/coq-block-bound": "harborframework/terminal-bench@sha256:1e5f9f7cba6a8b5f5956addaabd0b357e013649a590532a4257f43ff2349f252",
+    "terminal-bench/ctr-optimization": "harborframework/terminal-bench@sha256:2d67182f5a1ebf0632738175a4f847988f219937b554a0e3c47c854f24130b71",
+    "terminal-bench/embedding-drift-monitor": "harborframework/terminal-bench@sha256:7fad91f14fc0840e32616158ef1e7cdfcb60669f4e61d89e23012208cd112dea",
+    "terminal-bench/freecad-platform-drawing": "harborframework/terminal-bench@sha256:85299124ed6f65f185bf3b39bfebe94bf0be935f92eef8223073e3bc0739d97c",
+    "terminal-bench/gsea-proteomics": "harborframework/terminal-bench@sha256:43e108555adb2bc0a74a2a8c02b069829d5b06bf4149ea652dd967939709259a",
+    "terminal-bench/interleaved-vigenere": "harborframework/terminal-bench@sha256:2d6db4bb37f3ee1936d0c5c8ba8f518f6d36658b4e409ad8a2cfe60024cdb402",
+    "terminal-bench/vf2-speedup-networkx": "harborframework/terminal-bench@sha256:a84e6fc87075ee3f62ff8479a1566731cc52b3231decca45b3c235c455b00ed4",
+    "terminal-bench/wdm-design": "harborframework/terminal-bench@sha256:154476d6f2e30109902699683fda3e59c21061f1dbbc585dea13dabde683ad90"
+  }
+}

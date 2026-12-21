@@ -1,0 +1,4 @@
+arm         runs  timeouts  | guard runs  guard timeouts
+nycode        40         6  |         16               6
+cc-vanilla    40         5  |         16               4
+pi-vanilla    40         8  |         16               6

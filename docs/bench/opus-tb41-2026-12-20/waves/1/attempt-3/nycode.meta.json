@@ -1,0 +1,27 @@
+{
+  "arm": "nycode",
+  "arm_version": "nycode (this checkout)",
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "git_sha": "1cd8b08bbe63b347668941e60a1cf22dc0ac2753",
+  "suite": "sota_tb41_opus",
+  "dataset": "terminal-bench/terminal-bench-cpu-only@sha256:ff571d9450cd190a7c4b3b5e0d53cb287943c3de493a3c443efceeaf2c7a7a73",
+  "n_official": 20,
+  "jobs": 6,
+  "source_mode": "CONCURRENT",
+  "reused_count": 19,
+  "pricing_snapshot": {
+    "version": "2026-12-20",
+    "model_rates": {
+      "input_per_mtok": 4.0,
+      "output_per_mtok": 20.0,
+      "cache_read_per_mtok": 0.2,
+      "cache_write_per_mtok": 5.0,
+      "reasoning_per_mtok": 20.0
+    }
+  },
+  "preregistration_hash": "f41983cbfe278cb8bc3db7eda2be09e612c26864fcd7d5d48fe1c790a496eadf",
+  "not_verified": false,
+  "started": "2026-12-21T00:42:13+00:00",
+  "budget_usd": 250.0
+}
