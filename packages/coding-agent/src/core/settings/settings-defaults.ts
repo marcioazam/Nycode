@@ -107,7 +107,15 @@ export const SETTINGS_DEFAULTS = {
 	sandbox: { mode: "off", writableRoots: [] as string[], allowNetwork: true },
 	harness: {
 		effortSandwich: { enabled: false, turns: 1 },
-		headless: { lean: true, trim: true, tools: "lean", floor: true, parity: true, ponytail: "full" },
+		headless: {
+			lean: true,
+			trim: true,
+			tools: "lean",
+			floor: true,
+			parity: true,
+			missingTool: true,
+			ponytail: "full",
+		},
 		prefixCache1h: "auto",
 		autoResume: true,
 		completionGate: true,

@@ -170,3 +170,15 @@ effort = "medium"
 profile = "arm nycode with PONYTAIL_HEADLESS_MODE=off (no ponytail section in headless runs; control: nycode)"
 stage_prefix = "bench-nycode"
 env = { PONYTAIL_HEADLESS_MODE = "off" }
+
+# Prompt arm (2026-12-21, goal 2026-12-17 cycle 4, H-N7: does the missing-tool note rescue a step that names an inactive
+# tool such as `run`?): same stage and build as `nycode`, without the note; `nycode` is the treatment.
+
+[nycode-missing-tool-off]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "medium"
+profile = "arm nycode with NYCODE_HEADLESS_MISSING_TOOL=0 (no missing-tool notice in runs without UI; control for nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_HEADLESS_MISSING_TOOL = "0" }

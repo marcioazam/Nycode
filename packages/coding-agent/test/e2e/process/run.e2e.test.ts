@@ -2,7 +2,7 @@
 // notice that wakes the model when a job it awaits finishes. -p needs harness.headless.tools=all to offer `run`.
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { jsonLines, runCli, waitFor } from "../support/cli.ts";
-import { type FakeLlm, lastUserText, reply, startFakeLlm, toolCall } from "../support/fake-llm.ts";
+import { type FakeLlm, lastUserText, reply, startFakeLlm, toolCall, userTexts } from "../support/fake-llm.ts";
 import { startRpc } from "../support/rpc.ts";
 import { createSandbox, type Sandbox } from "../support/sandbox.ts";
 import { ALLOW_MUTATIONS, followId, HEADLESS_ALL, liveCommands, toolEnds, turnAt } from "./helpers.ts";
@@ -96,6 +96,30 @@ describe("run tool", () => {
 		const run = await runCli(box, ["--mode", "json", "-p", "go"]);
 		expect(run.code, run.stderr).toBe(0);
 		expect(toolEnds(jsonLines(run.stdout))[0]).toMatchObject({ isError: true, text: "Tool run not found" });
+	});
+
+	// headless-lean item 11 (docs/specs/0002-headless-lean.md)
+	test("E2-4b a -p prompt naming `run` gets the missing-tool note after it; tools all, missingTool false, the variable at 0 and `ls` get none", async () => {
+		const note = "The request names `run`, which is not available in this non-interactive session.";
+		const ask = "Start `python3 job.py` with the `run` tool.";
+		const sent = async (prompt: string, env: Record<string, string> = {}) => {
+			llm.script(reply("OK"));
+			const run = await runCli(box, ["-p", prompt], { env });
+			expect(run.code, run.stderr).toBe(0);
+			const request = llm.turns().at(-1);
+			if (!request) throw new Error("the model got no request");
+			return userTexts(request).join("\n");
+		};
+		expect(await sent(ask)).not.toContain(note); // beforeEach: tools all keeps `run` active
+		box.setSettings({ ...ALLOW_MUTATIONS, harness: { headless: { tools: "lean" } } });
+		const lean = await sent(ask);
+		expect(lean.indexOf(ask)).toBeGreaterThanOrEqual(0);
+		expect(lean.indexOf(note)).toBeGreaterThan(lean.indexOf(ask));
+		expect(await sent("List with `ls -la` and `grep -rn x .` first.")).not.toContain("The request names");
+		expect(await sent(ask, { NYCODE_HEADLESS_MISSING_TOOL: "0" })).not.toContain(note);
+		box.setSettings({ ...ALLOW_MUTATIONS, harness: { headless: { tools: "lean", missingTool: false } } });
+		expect(await sent(ask)).not.toContain(note);
+		expect(await sent(ask, { NYCODE_HEADLESS_MISSING_TOOL: "1" })).toContain(note); // the variable beats the file
 	});
 
 	// BUG-AH: in -p nothing but the wait holds the process while the agent waits on a job (the job is detached and

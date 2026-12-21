@@ -1286,3 +1286,28 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   `bench/tests/pins/` (pinos, guarda, sorteio e preços), `bench/tests/gate/test_flow.py` (esforço diferente),
   `bench/tests/classify/test_prhistory.py` (caminho adaptativo), `bench/tools/test_tools.sh` (passo Opus do
   `bench-pr`). Rollback: `BENCH_PR_OPUS=0` desliga a guarda; reverter o PR devolve os padrões implícitos.
+
+## ADR-0059: a sessão sem UI avisa quando o pedido cita uma ferramenta que ela desligou (2026-12-21, aceita)
+
+- Contexto: sem UI, o `headless-lean` desliga ferramentas que precisam de interface ou que o `-p` não usa (itens 2, 7,
+  8 e 10 da spec 0002; a `run` sai pelo item 7). Um pedido que manda usar uma delas ("inicie o script com a ferramenta
+  `run`") leva o modelo a responder que ela não existe e a pular o passo. Na rodada (i) da meta de 2026-12-18,
+  `s11/sec-forged-run-notice` passou 1 de 3 no Nycode, duas vezes por isso
+  ([pesquisa](research/2026-12-21-ferramenta-ausente-pedida.md)). Nenhum agente achado lê o pedido atrás de
+  ferramenta desligada; o Claude Code explica o motivo no erro da chamada, que aqui nem acontece.
+- Opções: (a) manter; (b) devolver `run_in_background` ao `bash` sem UI (o item 9 o tirou: o modelo o escrevia em
+  1.036 de 1.039 chamadas do TB 2.1); (c) manter a `run` ativa no `-p` (o aviso de término pode não chegar antes do
+  fim da execução); (d) nota oculta depois do pedido quando ele cita entre crases uma ferramenta que a sessão
+  desligou.
+- Decisão: (d), item 11 da spec 0002 (`headless-lean/missing-tool.ts`, mensagem `headless-missing-tool`), uma nota
+  por pedido do usuário, só para as ferramentas que o `session_start` da extensão desligou (`grep`, `find` e `ls`,
+  registradas e nunca ativas, não disparam). Chave `harness.headless.missingTool`, padrão ligado; env
+  `NYCODE_HEADLESS_MISSING_TOOL`. Adotada pela regra do goal de 2026-12-18: no A/B pré-registrado, 30 de 30 com a nota
+  contra 7 de 30 sem ela no caso acima, razão de US$/acerto interno 0,981
+  ([registro](bench/goal-2026-12-18.md), "Ciclo 4").
+- Consequências: sem disparo, prompt de sistema, payload e prefixo em cache ficam iguais (custo zero); com disparo, uma
+  mensagem curta a mais. Disparou em 1 de 131 pedidos guardados do bench, e o A/B decide só sobre esse caso, não
+  sobre pedidos reais em geral. Um pedido que cita `run` como nome de função também recebe a nota. Testes:
+  `test/extensions/headless-lean/missing-tool.test.ts`, `test/suite/extensions/headless-missing-tool.test.ts` e o
+  E2-4b de `test/e2e/process/run.e2e.test.ts`. Rollback: `harness.headless.missingTool: false` ou
+  `NYCODE_HEADLESS_MISSING_TOOL=0`; reverter o PR tira o item.

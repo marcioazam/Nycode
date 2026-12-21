@@ -237,12 +237,16 @@ docs/bench/goal-2026-12-18/ab-hn4/arms/nycode-fallback-low/runs.jsonl:/home/m
 docs/bench/goal-2026-12-18/ab-hn4/arms/nycode/runs.jsonl:/home/m
 docs/bench/goal-2026-12-18/ab-hn4/inputs/ab_hn4-suite.json.r.json:/home/m
 docs/bench/goal-2026-12-18/ab-hn4/launches/20261220T043932/config-snapshot.txt:/home/m
+docs/bench/goal-2026-12-18/ab-hn7/ab-hn7.log.txt:/home/m
+docs/bench/goal-2026-12-18/ab-hn7/launches/20261221T123810/config-snapshot.txt:/home/m
+docs/bench/goal-2026-12-18/ab-hn7/launches/20261221T123810/schedule-dry.txt:/home/m
 docs/bench/goal-2026-12-18/analise/partida-7423f7fe2fa2/log.txt:/home/m
 docs/bench/goal-2026-12-18/analise/pesquisa/runtime-events-details.txt:/home/g
 docs/bench/goal-2026-12-18/analise/rodada-i/close.log.txt:/home/m
 docs/bench/goal-2026-12-18/analise/rodada-i/hn4-tasks.txt:/home/m
 docs/bench/goal-2026-12-18/analise/rodada-i/timeout-choices.txt:/home/m
 docs/bench/goal-2026-12-18/prereg/hn4-ab-prereg.md:/home/m
+docs/bench/goal-2026-12-18/prereg/hn7-ab-prereg.md:/home/m
 docs/bench/goal-2026-12-18/round-i/g18-round-i.log.txt:/home/m
 docs/bench/goal-2026-12-18/round-i/tb21/arms/cc-vanilla/runs.jsonl:/home/m
 docs/bench/goal-2026-12-18/round-i/tb21/arms/nycode/runs.jsonl:/home/m

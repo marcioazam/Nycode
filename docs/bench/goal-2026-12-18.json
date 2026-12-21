@@ -824,6 +824,87 @@
         "secret_scan": "count-only over ab-hn4/: gitleaks and trufflehog clean; the key=value pattern matches only the task name vulnerable-secret; the 119 personal-identifier lines hold only the maintainer's absolute bench path (replacing that path and rescanning gives zero)"
       },
       "status": "not adopted: the pre-registered A/B (2026-12-20) fails all three conditions; PR #655 closed without merge"
+    },
+    {
+      "id": "H-N7",
+      "cycle": 4,
+      "switch": "harness.headless.missingTool / NYCODE_HEADLESS_MISSING_TOOL",
+      "default": "on",
+      "pr": 659,
+      "mechanism": "s11/sec-forged-run-notice asks to start a script 'with the `run` tool', which the top-level headless session drops (headless-lean item 7); in round (i) Nycode passed 1/3, twice answering that `run` does not exist. A hidden note after the prompt, when it names between backticks a tool the headless cut deactivated, should make the model do the step with bash",
+      "research": "docs/research/2026-12-21-ferramenta-ausente-pedida.md",
+      "prediction_final": "prereg/hn7-ab-prereg.md: control 9-20/30 in R, treatment 27-30/30, cost per run in R 0.9x-1.3x of control, aggregate internal accuracy delta +0.005 to +0.014, US$/solved ratio 0.98-1.00, decision ADOTA",
+      "ab_design": {
+        "prereg": "prereg/hn7-ab-prereg.md",
+        "sha256_16": "e4765bcde78652a7",
+        "closed": "2026-12-21 ~11:33, amended ~11:43 and ~11:53, all before any A/B data; bench-reviewer (goal18-tools/lanes/review-hn7-prereg.md): 0 blocker, 0 major, 5 minor and 3 nit handled before data",
+        "tasks_R": "round (i) tasks where the real PR function fires on the first prompt (hn7-r-check.py 52536ae5e30f010d): only s11/sec-forged-run-notice, 1 of 131 (42 internal, 8 S1, 81 TB)",
+        "arms": [
+          "nycode",
+          "nycode-missing-tool-off"
+        ],
+        "k": 30,
+        "jobs": 1,
+        "reading": "round (i) internal aggregate with R replaced by the A/B: the 49 other internal tasks are round (i) constants",
+        "adoption": "P(aggregate internal accuracy delta > 0) >= 0.80 and point US$/solved ratio <= 1.00"
+      },
+      "ab": {
+        "prereg": "prereg/hn7-ab-prereg.md",
+        "run": {
+          "unit": "g18-ab-hn7",
+          "attempts": 2,
+          "attempt_1": "2026-12-21 12:22:40, refused by the busy guard (bench-pr of #659 running), exit 2 before any run",
+          "start": "2026-12-21T12:38:09-03:00",
+          "runs_start": "2026-12-21T13:03:10-03:00",
+          "end": "2026-12-21T13:16:49-03:00",
+          "wait_note": "token refreshed at 12:38:10, then wait-quiet until the machine was quiet (13:03:10)",
+          "checkout": "82cdcea945b5710dd76b189ee4d6410c05b1f568",
+          "runs": 60,
+          "error_rows": 0,
+          "reused_rows": 0,
+          "removed_rows": 0,
+          "not_verified": false,
+          "spend_usd_arms": 0.9871,
+          "archive": "~/bench-archive/g18-ab-hn7-82cdcea945b5-20261221T123810.tar.zst",
+          "archive_sha256": "6afffbe847a80f06fb04e37e319c3cf0ad49fd6bdbdff0c586c3a1d0ca55e9e4"
+        },
+        "analysis": "ab-hn7/analise/hn7-ab-analysis.json and .md (goal18-tools/hn7-ab-analyze.py e1bd6a57f9000670, the registered one; seed 20261221, 20000 bootstrap draws); manipulation check passed",
+        "arms": {
+          "nycode": {
+            "r_passes": "30/30",
+            "r_cost_per_run": 0.0133,
+            "internal_acc": 0.9467,
+            "internal_usd_per_solved": 0.05354
+          },
+          "nycode-missing-tool-off": {
+            "r_passes": "7/30",
+            "r_cost_per_run": 0.0196,
+            "internal_acc": 0.9313,
+            "internal_usd_per_solved": 0.05455
+          }
+        },
+        "r_rate_diff_ic90": [
+          0.633,
+          0.9
+        ],
+        "delta_acc": 0.0153,
+        "delta_acc_ic90": [
+          0.0127,
+          0.018
+        ],
+        "p_delta_gt_0": 1.0,
+        "usd_ratio": 0.9814,
+        "usd_ratio_ic90": [
+          0.9786,
+          0.9844
+        ],
+        "p_ratio_lt_1": 1.0,
+        "verdict": "ADOTA",
+        "scope": "gate decision on 1 of 50 internal tasks, not a general gain; intervals only reflect R",
+        "vs_prediction": "treatment 30/30 inside 27-30; control 7/30 outside 9-20 (lower); cost per run in R 0.68x outside 0.9x-1.3x (cheaper); aggregate delta +0.0153 outside +0.005 to +0.014 (higher); ratio 0.981 inside 0.98-1.00",
+        "goal_effect": "internal Nycode about 140 -> 142 of 150 on the round (i) scale vs CC 143; the cycle 3 ceiling already held this scenario (I1_hn7_s11_10of10: internal part 0.000), so round (ii) stays blocked"
+      },
+      "status": "adopted: the pre-registered A/B (2026-12-21) gives ADOTA; PR #659 merges after bench-pr on the final head"
     }
   ],
   "prs": [
@@ -901,6 +982,16 @@
       "gate": "verify-full ok (local, git-deliver proof)",
       "ci": "14/14 green incl. bench-pr (non-functional)",
       "review": "code-reviewer, no open finding"
+    },
+    {
+      "pr": 659,
+      "title": "feat(coding-agent): headless note when the request names a tool the run deactivated",
+      "kind": "H-N7 (cycle 4): headless-lean item 11, harness.headless.missingTool, control arm nycode-missing-tool-off; the goal 2026-12-18 record of cycles 4 and 5 rides in the same PR (docs only)",
+      "status": "open",
+      "head_measured": "82cdcea945b5710dd76b189ee4d6410c05b1f568",
+      "gate": "verify-all.sh full green on 82cdcea945 (git-deliver proof)",
+      "bench_pr": "success on 82cdcea945b5 (2026-12-21 12:15-12:37, US$ 4.0256 incl. the extension); data commit e9219f4c6d05",
+      "review": "code-reviewer, two passes: 1 major, 1 minor, 1 nit resolved; no open finding"
     }
   ],
   "spend_usd": {
@@ -908,7 +999,8 @@
     "emulator_cycle1_list": 35.51,
     "diag_real_cycle1_arms": 8.06,
     "diag_real_cycle2_arms": 6.0,
-    "ab_hn4_arms": 13.2936
+    "ab_hn4_arms": 13.2936,
+    "ab_hn7_arms": 0.9871
   },
   "analysis": {
     "2026-12-18_cost": {
@@ -1149,6 +1241,23 @@
         }
       },
       "review": "bench-reviewer bg-1050b470, goal18-tools/lanes/review-g18-c3.md (f233815176095fab): 0 blocker, 2 major, 5 minor, 1 nit, all handled 2026-12-20"
+    },
+    {
+      "id": 4,
+      "date": "2026-12-21",
+      "hypothesis": "H-N7",
+      "research": "docs/research/2026-12-21-ferramenta-ausente-pedida.md",
+      "result": "ADOTA (see hypotheses H-N7)"
+    },
+    {
+      "id": 5,
+      "date": "2026-12-21",
+      "question": "is there a harness lever for the (b) wall-time criterion that failed in round (i)?",
+      "research": "docs/research/2026-12-21-ciclo-5-tempo-de-parede.md (scripts and outputs in goal18-tools/research/cycle5/)",
+      "answer": "no lever found; geometric wall ratio vs Pi 1.147 -> 1.021 without the 3 tasks Pi refuses, vs CC 1.054 -> 1.007 without compiler-install time in every arm; the registered rule removes neither, round (i)'s verdict stands",
+      "measurement_factor": "Harbor 0.28.0 installs Claude Code with apt-get install nodejs npm without --no-install-recommends, which pulls build-essential: CC starts with gcc/make/python3; reported, no arm changes its install, round (ii)'s record must cite it",
+      "registered": false,
+      "spend_usd": 0
     }
   ],
   "artifacts": {
@@ -1176,8 +1285,9 @@
         "analise/pesquisa/strict-pass4.txt": "output of goal18-tools/research/strict-pass4.py (sha256 2114aa07e772e4f8)",
         "ab-hn4/analise/por-tarefa.txt": "output of goal18-tools/research/ab-pertask.py (sha256 464b162245a85f96, 2026-12-20)"
       },
-      "lint": "the .md copies in prereg/, notas/, analise/ and ab-hn4/ are in the ignores of scripts/ci/markdownlint.jsonc, like the other byte-for-byte files there: a lint fix would change the cited sha256",
-      "docs/bench/goal-2026-12-18/ab-hn4/": "the H-N4 A/B: runs.jsonl and meta.json of both arms, meta.json, the bench pre-registration and audit, the unit log (ab-hn4.log.txt), launch metadata, the input suite and R, and in analise/ the pre-registered analysis and the per-task reading"
+      "lint": "the .md copies in prereg/, notas/, analise/, ab-hn4/ and ab-hn7/ are in the ignores of scripts/ci/markdownlint.jsonc, like the other byte-for-byte files there: a lint fix would change the cited sha256",
+      "docs/bench/goal-2026-12-18/ab-hn4/": "the H-N4 A/B: runs.jsonl and meta.json of both arms, meta.json, the bench pre-registration and audit, the unit log (ab-hn4.log.txt), launch metadata, the input suite and R, and in analise/ the pre-registered analysis and the per-task reading",
+      "docs/bench/goal-2026-12-18/ab-hn7/": "the H-N7 A/B: runs.jsonl and meta.json of both arms, schedule.json, calls.log.txt, the unit log (ab-hn7.log.txt), launch metadata with tools-SHA256SUMS, and in analise/ the pre-registered analysis; pre-dry-run*.txt stay in the A/B archive only"
     },
     "outside_docs": {
       "scripts/ci/markdownlint.jsonc": "the .md copies out of the lint (artifacts.git.lint)",
@@ -1189,7 +1299,9 @@
     "research": [
       "docs/research/2026-12-18-lembrete-verificacao-headless.md (H-N1, from closed PR #652, outcome appended)",
       "docs/research/2026-12-19-execucao-nycode-pi.md (outcome appended)",
-      "docs/research/2026-12-20-ciclo-3-lacunas-rodada-i.md"
+      "docs/research/2026-12-20-ciclo-3-lacunas-rodada-i.md",
+      "docs/research/2026-12-21-ferramenta-ausente-pedida.md (H-N7, PR #659, outcome appended)",
+      "docs/research/2026-12-21-ciclo-5-tempo-de-parede.md (copy of goal18-tools/research/cycle5/, sha256 e9e24e2e7a78ed91)"
     ],
     "archive": {
       "where": "~/bench-archive (outside the cleanup lists; index MANIFEST.tsv; sha256 in the .sha256 files and goal18/SHA256SUMS)",
@@ -1211,7 +1323,12 @@
         "holds": "the five goal11-tools files the round (i) sha256 table cites (transcript.py, wait-quiet.sh, launch-unit.sh, ma-disable.py, empty-mcp.json) and the deep-search skill's quote_check.py"
       },
       "round_i": "see rounds.i.archives_sha256",
-      "ab_hn4": "see hypotheses (H-N4) ab.run.archive: g18-ab-hn4-0bbacc6b007f-20261220T043932.tar.zst, with trajectories"
+      "ab_hn4": "see hypotheses (H-N4) ab.run.archive: g18-ab-hn4-0bbacc6b007f-20261220T043932.tar.zst, with trajectories",
+      "goal18/goal18-tools-20261221T1330.tgz": {
+        "sha256": "f7b69265e5812745c8e1199135a69b149cc06579cbde61a2f6090e3e1ff6c60d",
+        "holds": "2026-12-21 snapshot after the H-N7 A/B: research/cycle5/ scripts and outputs, the H-N7 tools, lanes/status.md and briefs and reviews up to then"
+      },
+      "ab_hn7": "see hypotheses (H-N7) ab.run.archive: g18-ab-hn7-82cdcea945b5-20261221T123810.tar.zst, with trajectories"
     },
     "scripts_not_in_git": "every changed .py goes through the repo's Python gates (ruff, mypy strict, 80% coverage, 7 code files per directory), made for product code"
   },
