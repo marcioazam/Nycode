@@ -69,8 +69,14 @@ def test_cost_blowup_fails() -> None:
 
 
 def test_cost_above_limit_without_proof_blocks_pass() -> None:
-    v = gate.eprocess(BASE, cand(True, n_tasks=8, cost=0.115), n_population=42)
-    assert v["decision"] == "INCONCLUSIVE" and v["cost_ratio"] == pytest.approx(1.15)
+    v = gate.eprocess(BASE, cand(True, n_tasks=8, cost=0.13), n_population=42)
+    assert v["decision"] == "INCONCLUSIVE" and v["cost_ratio"] == pytest.approx(1.3)
+
+
+def test_cost_within_the_125_margin_still_passes() -> None:
+    # ADR-0060 (2026-12-21): the limit moved from 1.10 to 1.25, so +20% no longer blocks a PASS
+    v = gate.eprocess(BASE, cand(True, n_tasks=8, cost=0.12), n_population=42)
+    assert v["decision"] == "PASS" and v["cost_ratio"] == pytest.approx(1.2)
 
 
 def test_security_failure_never_passes() -> None:

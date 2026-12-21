@@ -566,3 +566,7 @@ def test_a_named_reference_without_an_arm_is_refused(
     # the default names are checked too: cc-vanilla has no arm here, so a Pi-only table is refused
     assert rule.main(args) == 2
     assert "cc-vanilla" in capsys.readouterr().err
+
+
+def test_ratio_margin_is_fixed_and_independent_of_the_bench_pr_cost_margin() -> None:
+    assert rule.RATIO_MARGIN == 1.10

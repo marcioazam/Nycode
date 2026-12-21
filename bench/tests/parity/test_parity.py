@@ -43,7 +43,7 @@ def test_parity_ignores_arm_version_and_overlay_sha(
     assert v["verdict"] == "PASS" and code == 0
     assert v["parity"] == {
         "ignored_meta": ["arm_version", "overlay_sha"],
-        "cost_max": 1.10,
+        "cost_max": 1.25,  # ADR-0060 (2026-12-21): contract change, was 1.10
     }
 
 
@@ -58,11 +58,11 @@ def test_parity_still_refuses_another_model_or_jobs(
         assert v["verdict"] == "NOT_COMPARABLE" and code == 4, meta
 
 
-def test_parity_cost_margin_is_1_10(tmp_path: Path, monkeypatch: MP) -> None:
+def test_parity_cost_margin_is_1_25(tmp_path: Path, monkeypatch: MP) -> None:
     monkeypatch.setattr(bg, "changed_paths", lambda *_: [])
-    v, _md, _ = bg.gate(*rounds(tmp_path / "ok", cost=1.09), parity=True)
+    v, _md, _ = bg.gate(*rounds(tmp_path / "ok", cost=1.2), parity=True)
     assert v["rules"]["cost"] == "PASS"
-    v, _md, code = bg.gate(*rounds(tmp_path / "bad", cost=1.2), parity=True)
+    v, _md, code = bg.gate(*rounds(tmp_path / "bad", cost=1.3), parity=True)
     assert v["rules"]["cost"] == "FAIL" and v["verdict"] == "FAIL" and code == 1
 
 
