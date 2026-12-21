@@ -129,7 +129,7 @@ Taking the 20 tasks as a sample of possible tasks, the pass@1 intervals widen to
 ### `main` baseline
 
 <!-- bench:base -->
-- **Current `main` baseline (2026-12-15, Nycode 2.1.0, `a0eb32b`):** 422 of 432 runs pass; mean per-task pass rate 97.2% (90% interval 94.6% to 99.2%, task bootstrap) on 42 tasks, US$ 12.12 in total. It estimates accuracy on this fixed task set, not general accuracy. 4 tasks were re-measured by later pull requests. The `bench-pr` gate compares every pull request against it.
+- **Current `main` baseline (2026-12-15, Nycode 2.1.0, `a0eb32b`):** 422 of 432 runs pass; mean per-task pass rate 97.2% (90% interval 94.6% to 99.2%, task bootstrap) on 42 tasks, US$ 12.13 in total. It estimates accuracy on this fixed task set, not general accuracy. 4 tasks were re-measured by later pull requests. The `bench-pr` gate compares every pull request against it.
 <!-- /bench:base -->
 
 The suite's only external part is S2. Its 4 Terminal-Bench 2.0 task files match the official `laude-institute/terminal-bench-2` commit `69671fba` byte for byte. Notes: [docs/bench/baseline-main-2026-12-15.md](docs/bench/baseline-main-2026-12-15.md).
@@ -141,7 +141,7 @@ The gate passes a pull request when accuracy is not worse than `main` and cost i
 <!-- bench:rounds -->
 | PR | Head | Date | Verdict | Accuracy vs base (interval) | Cost vs base | Turns vs base | Look | Runs live / reused | Spend |
 |---|---|---|---|---|---|---|---|---|---|
-| #645 | `b60874c` | 2026-12-18 | PASS | -8.5 to +0.8 pp (90%) | 0.949x | 1.00x | 2 | 180 / 0 | US$ 3.95 |
+| #659 | `82cdcea` | 2026-12-21 | PASS | -9.3 to +0.6 pp (90%) | 0.969x | 1.00x | 2 | 180 / 0 | US$ 4.03 |
 <!-- /bench:rounds -->
 
 ### Limits
