@@ -1336,3 +1336,32 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   Testes: `bench/tests/test_stats.py`, `bench/tests/parity/test_parity.py`, `bench/tests/classify/test_adaptive.py`,
   `bench/tests/classify/test_prhistory.py`, `bench/dimensions/test_rule.py`. Rollback: voltar as três constantes
   para 1,10 e reverter os testes e o texto.
+
+## ADR-0063: os comandos do shell recebem a cota de CPU do contêiner (2026-12-22, proposta)
+
+- Contexto: um contêiner com cota de CPU recebe tempo, não núcleos, mas o `nproc` do coreutils anterior ao 9.8 e o
+  OpenMP contam a máquina inteira. No Terminal-Bench 2.1, 77 das 81 tarefas têm 1 CPU numa máquina de 24. Nas execuções
+  guardadas do Nycode, `feal-linear-cryptanalysis` passa 6 de 31 quando o modelo leu `nproc` (24) e 30 de 31 quando não
+  leu; em `extract-moves-from-video` as threads a mais do Tesseract gastam a cota e 35 de 44 execuções esgotam o prazo
+  ([pesquisa](research/2026-12-21-cota-de-cpu-no-shell.md)). O Node já sabe a cota (`os.availableParallelism()`).
+- Opções: (a) manter; (b) dizer a cota numa linha do prompt; (c) `OMP_NUM_THREADS` e `OMP_THREAD_LIMIT` iguais à cota;
+  (d) `OMP_NUM_THREADS` igual à cota e `OMP_WAIT_POLICY=passive`; (e) prender o processo a núcleos ou trocar o `nproc`.
+- Decisão: (c), proposta. Em `getShellEnv()`, quando `availableParallelism()` é menor que `cpus().length`, as duas
+  variáveis entram no ambiente de todo comando do shell, as duas ou nenhuma: se o ambiente do Nycode já tem uma, nada
+  entra, porque um limite ao lado do `OMP_NUM_THREADS=4` da pessoa desfaria a escolha. O `nproc` do coreutils imprime
+  `OMP_NUM_THREADS`, então o modelo passa a ler a cota. A (d) era a preferida, por nunca cortar quem pede threads, e
+  caiu na medida: o Tesseract pede 4 threads por conta própria e leva 1,04 s por quadro com ela, contra 0,34 s com a (c)
+  e 1,15 s sem nada. A (b) gasta tokens em toda sessão. O braço de controle é `nycode-cpu-limit-off`. Adotada só se o
+  A/B pré-registrado (texto em `docs/bench/goal-2026-12-18/prereg/hn9-ab-prereg.md`, com os dados;
+  [registro](bench/goal-2026-12-18.md)) passar a regra da ADR-0060: acerto maior com P >= 0,80 e US$/acerto até 1,25.
+- Consequências: sem cota nem afinidade nada muda; com cota, nenhum token e nenhum turno a mais. Um programa OpenMP usa
+  no máximo a cota, também o que pede mais threads: o OpenMP da LLVM e o da Intel avisam no stderr, e em outros projetos
+  o corte já deu resultado errado (TensorFlow, #61328) e travamento (kraken2, #1059). Quem precisar de mais define uma
+  das duas variáveis no ambiente do Nycode ou desliga; um número definido depois (no comando, no `shellCommandPrefix` ou
+  no arquivo de ambiente de um hook) continua limitado, a não ser que `OMP_THREAD_LIMIT` venha junto. A contagem é lida
+  uma vez, no primeiro comando: uma cota mudada depois não é seguida. `lscpu`, `/proc/cpuinfo` e `os.cpu_count()`
+  continuam mostrando a máquina. O comando de verificação do `/goal` (`core/goal/verify.ts`) não usa `getShellEnv()` e
+  fica de fora. O efeito no acerto ainda não foi medido. Testes: `test/process/shell-env-filter.test.ts`,
+  `test/core/tools/shell/env/bash-cpu-limit.test.ts` e o T75 de `test/e2e/tools/shell.e2e.test.ts`.
+- Reverter: `NYCODE_SHELL_CPU_LIMIT=0`; se o A/B reprovar, esta entrada passa a "descontinuada" e o PR fecha; para tirar
+  o item, apagar `cpuLimitEnv` e o seu uso em `getShellEnv()`, a variável e o braço.
