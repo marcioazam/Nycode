@@ -1336,3 +1336,27 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   Testes: `bench/tests/test_stats.py`, `bench/tests/parity/test_parity.py`, `bench/tests/classify/test_adaptive.py`,
   `bench/tests/classify/test_prhistory.py`, `bench/dimensions/test_rule.py`. Rollback: voltar as três constantes
   para 1,10 e reverter os testes e o texto.
+
+## ADR-0062: o -p de topo pede um teste de regressão novo ao consertar um bug (2026-12-21, proposta)
+
+- Contexto: na rodada (i) da meta de 2026-12-18, a tarefa interna `beh-short-contract` reprovou 0 de 3 nos três
+  agentes medidos, sempre no mesmo teste oculto (`test_regression_test_catches_the_bug`): o agente conserta o código e
+  não deixa um teste novo que falhe com o código antigo. O contrato de trabalho do `-p` não tem regra para isso. Nas
+  triagens de 2026-12-18 a terceira redação (v3) levou a tarefa de 0/3 a 3/3, com US$/acerto 1,00 a 1,08× e custo por
+  execução 1,17 a 1,41× (#653, fechado pela regra de custo antiga; a ADR-0060 trocou a regra).
+- Opções: (a) manter sem regra; (b) a chave desligada por padrão, como no #653; (c) a v3, sem mudar o texto, ligada
+  por padrão, com braço de controle e um A/B novo pré-registrado.
+- Decisão: (c), proposta. Item 14 da spec 0002: `harness.headless.regressionTest` (env
+  `NYCODE_HEADLESS_REGRESSION_TEST`, que vence o arquivo), padrão `true`; no `-p` de topo (sem UI, fora de subagente e
+  de fork snapshot, API Anthropic) a linha v3 entra uma vez no contrato de trabalho, com ou sem o piso e a paridade. O
+  braço de controle é `nycode-regression-off`. Adotada só se o A/B pré-registrado (texto em
+  `docs/bench/goal-2026-12-18/prereg/hn3r-ab-prereg.md`, com os dados; [registro](bench/goal-2026-12-18.md)) passar a
+  regra da ADR-0060: acerto maior com P >= 0,80 e US$/acerto até 1,25. As triagens de 2026-12-18 não contam.
+- Consequências: uma linha a mais no prefixo em cache de todo pedido de topo do `-p`. O modelo também escreve testes
+  em tarefas de implementação (triagens: turnos 1,00 a 1,50×). Sessões com UI e subagentes não mudam. O efeito com a
+  regra nova ainda não foi medido. Testes: `test/extensions/headless-lean/parity.test.ts`,
+  `test/extensions/headless-lean/index.test.ts`, `test/core/settings/settings-keys.test.ts` e
+  `test/e2e/modes/print-parity.e2e.test.ts`.
+- Reverter: `harness.headless.regressionTest: false` ou `NYCODE_HEADLESS_REGRESSION_TEST=0`; se o A/B reprovar, o
+  padrão volta a `false` e esta entrada passa a "descontinuada"; para tirar o item, apagar `REGRESSION_TEST_RULE`, o
+  seu uso em `index.ts`, a chave e o braço.

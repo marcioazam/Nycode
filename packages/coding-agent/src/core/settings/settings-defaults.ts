@@ -114,6 +114,7 @@ export const SETTINGS_DEFAULTS = {
 			floor: true,
 			parity: true,
 			missingTool: true,
+			regressionTest: true,
 			ponytail: "full",
 		},
 		prefixCache1h: "auto",

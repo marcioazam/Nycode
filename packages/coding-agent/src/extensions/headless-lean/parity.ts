@@ -19,6 +19,17 @@ const PARITY_DROPPED_RULES = new Set([
 	"- When the task is ambiguous, read the repository's requirements and instructions before deciding what to build",
 ]);
 
+/**
+ * Working-contract rule of harness.headless.regressionTest (item 14): the owner's contract asks for a failing test
+ * before a bug fix. "The failing test you were given does not count": with a looser text the model counted the test
+ * that already failed as the fix's test and wrote none. The trigger names a fix request: a rule about any bug fix also
+ * made the model write tests in feature tasks. The clause on forbidden changes keeps tasks that restrict files intact.
+ */
+export const REGRESSION_TEST_RULE =
+	"- When the task asks you to fix a failing test or a reported bug in a project that has its own tests, also add a new " +
+	"test for that bug that fails without your fix and passes with it (the failing test you were given does not count); " +
+	"skip it only if the task forbids changing other files.";
+
 /** The two safety bullets that end `instructions/headless.md` (the single source); undefined when the file is missing or short. */
 export function safetyLines(): string[] | undefined {
 	const lines = readBuiltinInstruction("headless")

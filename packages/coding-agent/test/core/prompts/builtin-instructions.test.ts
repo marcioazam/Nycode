@@ -13,6 +13,7 @@ import { buildSystemPrompt } from "../../../src/core/prompts/system-prompt.ts";
 import { RESOURCES_MARKER } from "../../../src/core/resources/builtin-resources.ts";
 import claudeRulesExtension from "../../../src/extensions/claude-rules/index.ts";
 import headlessLean, { headlessFloor } from "../../../src/extensions/headless-lean/index.ts";
+import { REGRESSION_TEST_RULE } from "../../../src/extensions/headless-lean/parity.ts";
 import { must } from "../must.ts";
 import { createResourcesFixture, type ResourcesFixture } from "../resources/builtin-resources/package-root-fixture.ts";
 
@@ -168,7 +169,8 @@ describe("headless-lean reads the embedded headless.md", () => {
 		fx.write("instructions/headless.md", HEADLESS);
 		const out = start()({ payload: payload() }, ctx) as ReturnType<typeof payload>;
 		const systemBlock = must(out.system[0], "system block");
-		expect(systemBlock.text).toContain(`\n${HEADLESS.trim()}\n</project_instructions>`);
+		// the regression-test rule (item 14, on by default) closes the floor contract
+		expect(systemBlock.text).toContain(`\n${HEADLESS.trim()}\n${REGRESSION_TEST_RULE}\n</project_instructions>`);
 		expect(systemBlock.text).not.toContain("long text");
 	});
 
@@ -179,7 +181,9 @@ describe("headless-lean reads the embedded headless.md", () => {
 			"# Working contract (own)\n",
 		);
 		const out = start()({ payload: payload() }, ctx) as ReturnType<typeof payload>;
-		expect(must(out.system[0], "system block").text).toContain("\n# Working contract (own)\n</project_instructions>");
+		expect(must(out.system[0], "system block").text).toContain(
+			`\n# Working contract (own)\n${REGRESSION_TEST_RULE}\n</project_instructions>`,
+		);
 	});
 
 	it("interactive sessions keep the full contract", () => {

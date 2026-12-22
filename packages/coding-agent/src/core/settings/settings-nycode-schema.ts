@@ -111,6 +111,10 @@ const HarnessSettingsSchema = Type.Object({
 				"In runs without UI, when the request names between backticks a tool the headless cut deactivated, add a note that it is not available and that the step uses the tools present. NYCODE_HEADLESS_MISSING_TOOL takes precedence.",
 				true,
 			),
+			regressionTest: flag(
+				"Top-level headless runs add a working-contract rule: when the task asks for a fix of a failing test or a reported bug in a project with its own tests, also add a new test that fails without the fix. NYCODE_HEADLESS_REGRESSION_TEST takes precedence.",
+				true,
+			),
 			ponytail: Type.Optional(
 				Type.Union([Type.Literal("off"), Type.Literal("compact"), Type.Literal("lite"), Type.Literal("full")], {
 					description:

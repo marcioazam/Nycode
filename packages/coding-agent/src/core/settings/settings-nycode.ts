@@ -80,6 +80,7 @@ export interface NycodeSettings {
 			floor: boolean;
 			parity: boolean;
 			missingTool: boolean;
+			regressionTest: boolean;
 			ponytail: HeadlessPonytailSetting;
 		};
 		/** "auto" means on in interactive sessions only. */
@@ -355,6 +356,12 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 					env.NYCODE_HEADLESS_MISSING_TOOL,
 					h?.headless?.missingTool,
 					d.harness.headless.missingTool,
+				),
+				regressionTest: pick(
+					BOOLEAN,
+					env.NYCODE_HEADLESS_REGRESSION_TEST,
+					h?.headless?.regressionTest,
+					d.harness.headless.regressionTest,
 				),
 				ponytail: pick(
 					HEADLESS_PONYTAIL,

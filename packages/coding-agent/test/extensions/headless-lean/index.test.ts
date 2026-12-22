@@ -218,6 +218,7 @@ function load(
 		"NYCODE_HEADLESS_LEAN",
 		"NYCODE_HEADLESS_FLOOR",
 		"NYCODE_HEADLESS_PARITY",
+		"NYCODE_HEADLESS_REGRESSION_TEST",
 		"NYCODE_HEADLESS_TOOLS",
 		"NYCODE_HEADLESS_TRIM",
 		"NYCODE_SUBAGENT",
@@ -528,7 +529,8 @@ const run = (env: Record<string, string | undefined>, ctx: unknown, payload: unk
 const AN = { model: { api: "anthropic-messages" } };
 
 // Item 10 (parity.test.ts) reduces the contract further; the floor tests below are about the floor alone.
-const NO_PARITY = { NYCODE_HEADLESS_PARITY: "0" };
+// Item 14 adds a contract line by default (tested in parity.test.ts); it stays out of the floor tests too.
+const NO_PARITY = { NYCODE_HEADLESS_PARITY: "0", NYCODE_HEADLESS_REGRESSION_TEST: "0" };
 
 test("sessão headless de topo: contrato curto, sem skills, <cwd> continua no bloco final", () => {
 	withConfig(`${FLOOR}\n`, (dir) => {

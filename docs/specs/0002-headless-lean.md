@@ -203,6 +203,45 @@ acima (`docs/bench/goal-2026-12-18.md`, "Ciclo 4"; ADR-0059).
 Reverter: `NYCODE_HEADLESS_MISSING_TOOL=0` ou `harness.headless.missingTool: false`; para tirar o item, apagar
 `missing-tool.ts`, o uso em `index.ts` e a chave.
 
+## Item 14: regra de teste de regressão (2026-12-21)
+
+Caso: na rodada (i) do goal de 2026-12-18 a tarefa interna `beh-short-contract` falha nos três produtos (Nycode, Claude
+Code e o agente de origem, 0 de 3 cada) no mesmo teste oculto, `test_regression_test_catches_the_bug`: o agente corrige
+o bug e não deixa nenhum teste novo que falhe no código antigo. O contrato do dono pede o teste que falha antes da
+correção; o contrato enxuto do `-p` não traz essa regra. Nas triagens de 2026-12-18 o texto v3 levou a tarefa de 0 de 3
+para 3 de 3, com custo por execução de cerca de 1,2× na suíte de comportamento; o modelo também escreve testes em
+tarefas de funcionalidade, por isso o gatilho é o pedido de correção e não qualquer correção de bug.
+
+Regra: com `harness.headless.regressionTest` ligado (padrão; `NYCODE_HEADLESS_REGRESSION_TEST=0` desliga, `1` liga e
+vence o arquivo), a sessão headless de topo (o escopo do item 10: sem UI, `NYCODE_SUBAGENT_DEPTH` ausente ou `0`, sem
+`NYCODE_SUBAGENT=1`, API `anthropic-messages`) leva uma linha a mais no contrato de trabalho, `REGRESSION_TEST_RULE` de
+`parity.ts`: quando a tarefa pede a correção de um teste que falha ou de um bug relatado, num projeto com testes
+próprios, acrescentar também um teste novo para esse bug que falha sem a correção e passa com ela (o teste que falha e
+foi dado não conta), salvo se a tarefa proibir mexer em outros arquivos. A linha entra uma vez só em qualquer combinação
+do piso e da paridade: piso e paridade ligados, o contrato é o título, as duas linhas de segurança e a regra; só o
+piso, a regra fecha o texto do piso; só a paridade, vem depois das duas linhas de segurança; sem os dois, o contrato
+completo fica como está e a linha não entra. Com a chave desligada o pedido sai byte a byte como saía antes do item.
+Nunca em sessão com UI nem em subagente.
+
+Custo: uma linha a mais no prefixo de cada requisição e os testes que o modelo escreve, cerca de 1,2× por execução na
+suíte de comportamento nas triagens. A regra do dono é precisão primeiro e custo depois (até 1,25× quando a precisão
+sobe).
+
+Testes: `test/extensions/headless-lean/parity.test.ts` (texto da regra byte a byte; uma vez só com piso e paridade,
+só o piso e só a paridade; chave desligada pelo arquivo e pela variável; a variável `1` vence o arquivo; UI, subagente
+com `NYCODE_SUBAGENT_DEPTH=1` e com `NYCODE_SUBAGENT=1`, fork snapshot e API que não é Anthropic sem a linha),
+`test/extensions/headless-lean/index.test.ts` (o piso sozinho, sem a linha),
+`test/core/settings/settings-keys.test.ts`, `test/core/prompts/builtin-instructions.test.ts` (o piso, com a linha) e
+`test/e2e/modes/print-parity.e2e.test.ts` (J4-25, a terceira linha).
+
+Medição: braço de controle `nycode-regression-off` em `bench/arms.toml` (também em `STAGED_ARMS` e no `_ARM_ENV` do
+Harbor). O pré-registro do A/B (ciclo 17 do goal de 2026-12-17, H-N3r) é um rascunho nas ferramentas do bench
+(`goal18-tools/hn3r-ab-prereg.md`) até o PR dos dados copiá-lo para `docs/bench/goal-2026-12-18/prereg/`. O efeito
+ainda não foi medido.
+
+Reverter: `NYCODE_HEADLESS_REGRESSION_TEST=0` ou `harness.headless.regressionTest: false`; para tirar o item, apagar a
+constante de `parity.ts`, os dois usos em `index.ts` e a chave.
+
 ## Limites conhecidos
 
 - O modo plano é detectado pelo `argv` (`--plan`, prompt `/plan ...`): um `/plan` enviado por stdin não é visto e
@@ -225,7 +264,10 @@ Reverter: `NYCODE_HEADLESS_MISSING_TOOL=0` ou `harness.headless.missingTool: fal
 - `packages/coding-agent/test/extensions/headless-lean/parity.test.ts` e `read-parity.test.ts` (item 10).
 - `packages/coding-agent/test/extensions/headless-lean/missing-tool.test.ts` e
   `test/suite/extensions/headless-missing-tool.test.ts` (item 11; a suíte passa pelo `session.prompt` real).
-- `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25, item 10).
+- `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25, item 10; a terceira linha do contrato,
+  item 14).
+- `packages/coding-agent/test/extensions/headless-lean/parity.test.ts`, `test/core/settings/settings-keys.test.ts` e
+  `test/core/prompts/builtin-instructions.test.ts` (item 14).
 
 ## Reverter
 

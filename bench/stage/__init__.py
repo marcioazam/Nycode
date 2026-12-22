@@ -12,6 +12,7 @@ STAGED_ARMS = (
     "nycode-exp-audit",
     "nycode-ponytail-off",
     "nycode-missing-tool-off",
+    "nycode-regression-off",
 )
 STAGE_PREFIX = "bench-nycode"
 

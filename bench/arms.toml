@@ -182,3 +182,15 @@ effort = "medium"
 profile = "arm nycode with NYCODE_HEADLESS_MISSING_TOOL=0 (no missing-tool notice in runs without UI; control for nycode)"
 stage_prefix = "bench-nycode"
 env = { NYCODE_HEADLESS_MISSING_TOOL = "0" }
+
+# Prompt arm (2026-12-21, goal 2026-12-17 cycle 17, H-N3r: does the regression-test rule, on by default, make a bug fix
+# add a test that fails without it?): same stage and build as `nycode`, without the rule; `nycode` is the treatment.
+
+[nycode-regression-off]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "medium"
+profile = "arm nycode with NYCODE_HEADLESS_REGRESSION_TEST=0 (no regression-test rule in the headless working contract; control for nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_HEADLESS_REGRESSION_TEST = "0" }

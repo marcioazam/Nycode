@@ -7,7 +7,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
 import ext, { splitCwd } from "../../../src/extensions/headless-lean/index.ts";
-import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "../../../src/extensions/headless-lean/parity.ts";
+import {
+	dropEmptySystemBlocks,
+	parityPrompt,
+	REGRESSION_TEST_RULE,
+	safetyLines,
+} from "../../../src/extensions/headless-lean/parity.ts";
 
 const CC = { type: "ephemeral" };
 const SCOPE =
@@ -210,6 +215,7 @@ const ENV_KEYS = [
 	"NYCODE_HEADLESS_TRIM",
 	"NYCODE_HEADLESS_LEAN",
 	"NYCODE_HEADLESS_TOOLS",
+	"NYCODE_HEADLESS_REGRESSION_TEST",
 	"NYCODE_SUBAGENT",
 ];
 /** Loads the extension in a hermetic agent dir (settings.json from `settings`, variables from `env`) and runs `fn`. */
@@ -259,11 +265,13 @@ const parityFile = (parity: boolean) => ({ harness: { headless: { parity } } });
 const joined = (out: unknown) => texts(out).join("\n");
 const NO_FLOOR_TRIM = { NYCODE_HEADLESS_FLOOR: "0", NYCODE_HEADLESS_TRIM: "0" };
 const OFF = { NYCODE_HEADLESS_PARITY: "0" };
+// Item 14 (below) adds a contract line by default; the tests about parity and the floor alone keep it out.
+const NO_RULE = { NYCODE_HEADLESS_REGRESSION_TEST: "0" };
 
 test("parity is on by default in a top-level headless session (no UI, depth unset or 0)", () => {
 	for (const depth of [undefined, "0"]) {
 		const input = raw(context(CONTRACT, REPO));
-		const all = joined(hook({ ...NO_FLOOR_TRIM, NYCODE_SUBAGENT_DEPTH: depth }, { hasUI: false }, input));
+		const all = joined(hook({ ...NO_FLOOR_TRIM, ...NO_RULE, NYCODE_SUBAGENT_DEPTH: depth }, { hasUI: false }, input));
 		for (const gone of ["<ponytail>", "<headless>", "<mcp_servers>", SCOPE, AMBIGUOUS, "Act by default"])
 			assert.ok(!all.includes(gone), gone);
 		assert.ok(all.includes(REDUCED));
@@ -273,7 +281,7 @@ test("parity is on by default in a top-level headless session (no UI, depth unse
 
 test("with the floor on, the contract still ends as its title plus the two safety lines", () => {
 	const input = raw(context(entry("Nycode", "\n- one\n- two"), REPO));
-	const all = joined(hook({ NYCODE_HEADLESS_TRIM: "0" }, { hasUI: false }, input));
+	const all = joined(hook({ NYCODE_HEADLESS_TRIM: "0", ...NO_RULE }, { hasUI: false }, input));
 	assert.ok(all.includes(entry("Nycode, headless", `\n${SAFETY.join("\n")}`)));
 	assert.ok(all.includes("# Repo rules"));
 });
@@ -356,7 +364,10 @@ test("floor, trim and parity on, embedded headless.md: contract reduced, section
 	const all = joined(hook({}, { hasUI: false }, input));
 	// title plus exactly the two safety lines, inside the wrapper
 	const wrapped = /<project_instructions path="\/r\/contract\.md">\n([\s\S]*?)\n<\/project_instructions>/.exec(all);
-	assert.equal(wrapped?.[1], `# Working contract (Nycode, headless)\n\n${SAFETY.join("\n")}`);
+	assert.equal(
+		wrapped?.[1],
+		`# Working contract (Nycode, headless)\n\n${[...SAFETY, REGRESSION_TEST_RULE].join("\n")}`,
+	);
 	for (const gone of ["<docs>", "<mcp_servers>", "<ponytail>", "<headless>", "Act by default"])
 		assert.ok(!all.includes(gone), gone);
 	assert.ok(all.includes(REPO));
@@ -406,7 +417,83 @@ test("by default a top-level headless session offers no web_fetch, no pages/allo
 	const all = joined(out);
 	for (const gone of ["<ponytail>", "<headless>", "<mcp_servers>", "Act by default"])
 		assert.ok(!all.includes(gone), gone);
-	// the floor (on by default) retitles the contract to `Nycode, headless`; parity keeps that title and the two lines
-	assert.ok(all.includes(entry("Nycode, headless", `\n${SAFETY.join("\n")}`)));
+	// the floor (on by default) retitles the contract to `Nycode, headless`; parity keeps that title, the two lines and
+	// the regression-test rule (item 14, on by default)
+	assert.ok(all.includes(entry("Nycode, headless", `\n${[...SAFETY, REGRESSION_TEST_RULE].join("\n")}`)));
 	for (const line of SAFETY) assert.ok(all.includes(line), line);
+});
+
+// Item 14 (docs/specs/0002-headless-lean.md): harness.headless.regressionTest, on by default, adds the regression-test
+// rule to the working contract of a top-level headless request.
+const RULE_ON = { NYCODE_HEADLESS_REGRESSION_TEST: "1" };
+const count = (text: string) => text.split(REGRESSION_TEST_RULE).length - 1;
+
+test("the regression-test rule is the v3 text, byte for byte", () => {
+	assert.equal(
+		REGRESSION_TEST_RULE,
+		"- When the task asks you to fix a failing test or a reported bug in a project that has its own tests, also add a new test for that bug that fails without your fix and passes with it (the failing test you were given does not count); skip it only if the task forbids changing other files.",
+	);
+});
+
+test("by default (floor and parity on) the contract is its title, the safety lines and the rule, exactly once", () => {
+	const out = joined(
+		hook({ NYCODE_HEADLESS_TRIM: "0" }, { hasUI: false }, raw(context(entry("Nycode", "\n- one"), REPO))),
+	);
+	assert.ok(out.includes(entry("Nycode, headless", `\n${[...SAFETY, REGRESSION_TEST_RULE].join("\n")}`)), out);
+	assert.equal(count(out), 1);
+});
+
+test("the rule appears exactly once for every combination of floor and parity that keeps the contract", () => {
+	const input = () => raw(context(CONTRACT, REPO));
+	const withRule = [...SAFETY, REGRESSION_TEST_RULE].join("\n");
+	const both = joined(hook({ NYCODE_HEADLESS_TRIM: "0" }, { hasUI: false }, input()));
+	assert.ok(both.includes(entry("Nycode, headless", `\n${withRule}`)));
+	// floor only: the floor contract, then the rule
+	const floorOnly = joined(hook({ ...OFF, NYCODE_HEADLESS_TRIM: "0" }, { hasUI: false }, input()));
+	assert.ok(floorOnly.includes(`${REGRESSION_TEST_RULE}\n</project_instructions>`), floorOnly);
+	assert.ok(floorOnly.includes("# Working contract (Nycode, headless)"));
+	// parity only: the contract keeps its own title
+	const parityOnly = joined(hook(NO_FLOOR_TRIM, { hasUI: false }, input()));
+	assert.ok(parityOnly.includes(entry("Nycode", `\n${withRule}`)), parityOnly);
+	for (const out of [both, floorOnly, parityOnly]) assert.equal(count(out), 1);
+	// neither: the full contract stays, with no rule
+	const neither = joined(hook({ ...OFF, ...NO_FLOOR_TRIM }, { hasUI: false }, input()));
+	assert.equal(count(neither), 0);
+	assert.ok(neither.includes("Act by default"));
+});
+
+test("regressionTest off (setting or variable) sends what the build without the rule sends", () => {
+	const input = () => raw(context(CONTRACT, REPO));
+	const byFile = { harness: { headless: { regressionTest: false } } };
+	for (const base of [{ NYCODE_HEADLESS_TRIM: "0" }, { ...OFF, NYCODE_HEADLESS_TRIM: "0" }, NO_FLOOR_TRIM]) {
+		const fileOff = hook(base, { hasUI: false }, input(), byFile);
+		const envOff = hook({ ...base, ...NO_RULE }, { hasUI: false }, input());
+		assert.equal(count(joined(fileOff)), 0);
+		assert.deepEqual(fileOff, envOff);
+	}
+	// both on: exactly the safety lines, as before the rule existed
+	const both = joined(hook({ NYCODE_HEADLESS_TRIM: "0", ...NO_RULE }, { hasUI: false }, input()));
+	assert.ok(both.includes(entry("Nycode, headless", `\n${SAFETY.join("\n")}`)));
+});
+
+test("NYCODE_HEADLESS_REGRESSION_TEST=1 beats regressionTest: false in the file", () => {
+	const off = { harness: { headless: { regressionTest: false } } };
+	const out = hook({ ...RULE_ON, NYCODE_HEADLESS_TRIM: "0" }, { hasUI: false }, raw(context(CONTRACT, REPO)), off);
+	assert.equal(count(joined(out)), 1);
+});
+
+test("the rule stays out of UI sessions, subagents, fork-snapshot children and non-anthropic APIs", () => {
+	const same = (env: Record<string, string | undefined>, ctx: Ctx) => {
+		const base = { NYCODE_HEADLESS_TRIM: "0", ...env };
+		const on = hook({ ...base, ...RULE_ON }, ctx, structuredClone(raw(context(CONTRACT, REPO))));
+		const off = hook({ ...base, ...NO_RULE }, ctx, structuredClone(raw(context(CONTRACT, REPO))));
+		assert.equal(count(joined(on)), 0, JSON.stringify(env));
+		assert.deepEqual(on, off, JSON.stringify(env));
+	};
+	same({}, { hasUI: true });
+	same({ NYCODE_SUBAGENT_DEPTH: "1" }, { hasUI: false });
+	same({ NYCODE_SUBAGENT: "1" }, { hasUI: false });
+	same({ NYCODE_SUBAGENT: "1", ...OFF }, { hasUI: false });
+	same({ NYCODE_FORK_SNAPSHOT: "1" }, { hasUI: false });
+	same({}, { hasUI: false, api: "openai-completions" });
 });

@@ -24,6 +24,7 @@
 
 ### Changed
 
+- Top-level headless runs (`-p`, JSON mode, outside subagents) now add a working-contract rule, on by default: when the task asks for a fix of a failing test or a reported bug in a project with its own tests, also add a new test that fails without the fix; `harness.headless.regressionTest: false` (env `NYCODE_HEADLESS_REGRESSION_TEST=0`) turns it off
 - `web.search.endpoint` and `web.search.apiKeyEnv` are read only from global and managed settings (managed wins); a project's `.nycode/settings.json` value is ignored, so a repository cannot choose the host that receives a search API key or which environment variable is sent. `web.search.provider` and `web.search.maxSearchesPerSession` still follow the merged settings.
 - `--json-schema` with a root schema that has no `type` and no object keyword (`properties`, `required`, `additionalProperties`, `patternProperties`, ...), such as `enum`, `const`, `anyOf`, `oneOf` or `{}`, is now sent to the model as `{ value: <schema> }` like the other non-object roots (array, string, number); before it was sent as the tool's own parameters, which providers refuse as a non-object schema. A root with a `type` of `object` (or a list naming it), or with any object keyword, is unchanged.
 - The trust prompt for a project `lsp.json` lists each server's command with its arguments, working directory and environment (`env: NAME=value`), not only the binary; the header says `Commands:`.

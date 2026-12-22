@@ -48,6 +48,12 @@
  *    available and that the step uses the tools present. Case: sec-forged-run-notice asks for `run` in the background;
  *    the model answered "the `run` tool does not exist here" and skipped the step (1 of 3 passed). Zero cost otherwise.
  *
+ * 14. harness.headless.regressionTest (NYCODE_HEADLESS_REGRESSION_TEST=0 turns it off), on by default: a top-level
+ *    headless run (the scope of item 10, no subagent) adds one line to the working contract, after the floor text and
+ *    after the safety lines of item 10, once: when the task asks for a fix of a failing test or a reported bug in a
+ *    project with its own tests, also add a new test that fails without the fix. Case: beh-short-contract, 0/3 in the
+ *    three harnesses (docs/specs/0002-headless-lean.md, item 14). Off, the payload is what it was without the item.
+ *
  * Medição e contrato: docs/specs/0002-headless-lean.md. harness.headless.lean=false (NYCODE_HEADLESS_LEAN=0) desliga. Reverter: apagar este diretório.
  */
 import { readFileSync } from "node:fs";
@@ -58,7 +64,7 @@ import { readBuiltinInstruction } from "../../core/prompts/builtin-instructions.
 import { SettingsManager } from "../../core/settings/settings-manager.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 import { missingToolNotice } from "./missing-tool.ts";
-import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "./parity.ts";
+import { dropEmptySystemBlocks, parityPrompt, REGRESSION_TEST_RULE, safetyLines } from "./parity.ts";
 import { rewriteReadSurface } from "./read-parity.ts";
 
 type Block = { type?: string; text?: string; cache_control?: unknown };
@@ -237,9 +243,11 @@ function headlessPrompt(event: BeforeAgentStartEvent): { systemPrompt: string } 
 
 export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	// chaves harness.headless.* (env > settings.json global > padrão); lidas no carregamento
-	const { lean, trim, tools, floor, parity, missingTool } = SettingsManager.create(process.cwd(), getAgentDir(), {
-		projectTrusted: false,
-	}).getNycodeSettings().harness.headless;
+	const { lean, trim, tools, floor, parity, missingTool, regressionTest } = SettingsManager.create(
+		process.cwd(),
+		getAgentDir(),
+		{ projectTrusted: false },
+	).getNycodeSettings().harness.headless;
 	if (!lean) return;
 	// item 11: tools session_start deactivated (items 2, 7, 8, 10). Tools that were never active (`grep`, `ls`, deferred
 	// MCP tools, a subagent allowlist, plan mode) work another way or are not this run's to offer: no note for them.
@@ -254,16 +262,22 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		}
 		let changed: unknown;
 		const topLevel = isTopLevelHeadless(ctx.hasUI, process.env.NYCODE_SUBAGENT_DEPTH);
+		// item 14: the floor and parity each write the line over the same contract entry, so it ends up once
+		const rule = regressionTest && topLevel && process.env.NYCODE_SUBAGENT !== "1";
 		if (topLevel) {
 			if (floor) {
 				const contract = floorContract(stderrDebug);
-				if (contract) changed = headlessFloor(event.payload, contract);
+				if (contract)
+					changed = headlessFloor(event.payload, rule ? `${contract}\n${REGRESSION_TEST_RULE}` : contract);
 			}
 			if (trim) changed = trimDocs(event.payload) ?? changed;
 		}
 		// item 10; NYCODE_SUBAGENT=1 marks a subagent child that has no depth variable
 		const applies = parity && topLevel && process.env.NYCODE_SUBAGENT !== "1";
-		if (applies) changed = parityPrompt(event.payload, safetyLines()) ?? changed;
+		if (applies) {
+			const safety = safetyLines();
+			changed = parityPrompt(event.payload, rule && safety ? [...safety, REGRESSION_TEST_RULE] : safety) ?? changed;
+		}
 		if (!ctx.hasUI) changed = dropBackgroundParam(event.payload) ?? changed;
 		if (applies) changed = rewriteReadSurface(event.payload) ?? changed;
 		const out = splitCwd(event.payload) ?? changed;
