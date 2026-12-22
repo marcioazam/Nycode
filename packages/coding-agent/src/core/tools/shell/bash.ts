@@ -14,6 +14,7 @@ import { traceparentEnv } from "../../../extensions/_shared/trace/trace-seams.ts
 import { writeOutputFile } from "../../../fs/output-files.ts";
 import { wrapSpawnWithMemoryLimit } from "../../../process/cgroup-memory.ts";
 import { waitForChildProcess } from "../../../process/child-process.ts";
+import { withPipeCrashNote } from "../../../process/pipe-crash.ts";
 import {
 	getShellConfig,
 	getShellEnv,
@@ -196,9 +197,9 @@ export function createLocalShellOperations(
 
 			const transport = shellConfig.commandTransport ?? "argv";
 			const commandFromStdin = transport === "stdin";
-			const shellEnv = env ?? getShellEnv();
-			const spawnEnv = transport === "env" ? { ...shellEnv, [SHELL_COMMAND_ENV_VAR]: command } : shellEnv;
-			const rawArgs = transport === "argv" ? [...shellConfig.args, command] : shellConfig.args;
+			const noted = withPipeCrashNote(baseShellConfig.shell, command, env ?? getShellEnv());
+			const spawnEnv = transport === "env" ? { ...noted.env, [SHELL_COMMAND_ENV_VAR]: command } : noted.env;
+			const rawArgs = transport === "argv" ? [...shellConfig.args, noted.command] : shellConfig.args;
 			const wrapped = wrapSpawnWithMemoryLimit(shellConfig.shell, rawArgs, spawnEnv, { commandText: command });
 			// nosemgrep: javascript.lang.security.detect-child-process.detect-child-process -- the bash tool runs the model's command by contract; the permission gate and hooks judge it before execute
 			const child = spawn(wrapped.command, wrapped.args, {

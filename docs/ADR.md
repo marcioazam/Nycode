@@ -1336,3 +1336,39 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   Testes: `bench/tests/test_stats.py`, `bench/tests/parity/test_parity.py`, `bench/tests/classify/test_adaptive.py`,
   `bench/tests/classify/test_prhistory.py`, `bench/dimensions/test_rule.py`. Rollback: voltar as três constantes
   para 1,10 e reverter os testes e o texto.
+
+## ADR-0064: a queda escondida por um pipe aparece no resultado do `bash` (2026-12-22, proposta)
+
+- Contexto: o status de um pipeline é o do último comando, e o Bash não imprime nada quando outro comando dele morre por
+  um sinal: `./app | tail -5` mostra as últimas linhas e sai com 0 depois de uma falha de segmentação. Nas 46 execuções
+  guardadas do Nycode em `custom-memory-heap-crash` (Terminal-Bench 2.1) o primeiro teste do programa foi assim. Quando
+  um comando seguinte mostrou a queda, 20 de 20 passaram; quando nenhum mostrou, 1 de 26
+  ([pesquisa](research/2026-12-22-queda-escondida-por-pipe.md)). A causa já tinha sido vista em 2026-12-09 e deixada de
+  lado, com 2 execuções de dados e o custo da armadilha por medir.
+- Opções: (a) manter; (b) `set -o pipefail` em todo comando; (c) uma armadilha `EXIT` que lê o `PIPESTATUS` do último
+  pipeline; (d) armadilhas `EXIT` e `DEBUG`, que leem o de cada pipeline; (e) o código da (d) num arquivo apontado por
+  `BASH_ENV`; (f) uma frase no prompt.
+- Decisão: (d), proposta. `withPipeCrashNote` (`src/process/pipe-crash.ts`) põe `eval "$NYCODE_BASH_PRELUDE";` na frente
+  de um comando do `bash` que tem um `|`, e o corpo vai numa variável de ambiente que some na primeira linha. Se um
+  comando que não é o último morreu por um sinal de falha, sai uma linha no stderr, uma vez por chamada:
+  `[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]`. O status, o `$?`, o
+  `PIPESTATUS` e os números de linha não mudam; como o Bash só devolve o `PIPESTATUS` depois de uma armadilha a partir
+  da versão 4.2, as mais antigas recebem só a `EXIT`. A (b) troca o status de `| head` para 141 (ADR-0016) e não diz
+  qual comando caiu. A (c) alcança 8 das 46 execuções, porque quase todas seguem com `; echo $?` ou outro comando; a (d)
+  alcança todas. A (e) põe mais um arquivo no pacote e no sandbox. A (f) gasta tokens em toda sessão. `SIGPIPE`,
+  `SIGINT` e `SIGTERM` são fins normais num pipeline e ficam de fora, e também o 124 do `timeout`, sem diferença clara
+  de acerto nas execuções guardadas. O braço de controle é `nycode-pipe-crash-off`. Adotada só se o A/B pré-registrado
+  (texto em `docs/bench/goal-2026-12-18/prereg/hn10-ab-prereg.md`, com os dados; [registro](bench/goal-2026-12-18.md))
+  passar a regra da ADR-0060: acerto maior com P >= 0,80 e US$/acerto até 1,25.
+- Consequências: nenhum token a mais no pedido; menos de 0,5 ms numa chamada curta com pipe, ~35 ms num laço de 100 mil
+  comandos internos e ~0,05 ms por comando externo (5.000 pipelines: de 5,6 para 5,9 s de CPU). A armadilha `DEBUG` sai
+  depois de 5.000 comandos, e daí em diante só o último pipeline é lido. Ficam sem nota: pipelines dentro de funções,
+  `( )`, `$( )` e comandos em segundo plano, um `eval 'a | b'` que não é o último comando, a ferramenta `run`, comandos
+  no sandbox de `sandbox.enabled`, outros shells, o Windows nativo e comandos com `set -x`, `set -v` ou armadilha
+  `DEBUG` própria; no Bash anterior ao 4.2 (o `/bin/bash` do macOS é 3.2), todo pipeline que não é o último da chamada.
+  Efeitos conhecidos: o `$_` lido logo depois da nota muda; um erro de sintaxe na primeira linha mostra o prefixo; um
+  programa que devolve por conta própria um desses status (132 a 139, 152, 153 ou 159) também recebe a nota. O efeito no
+  acerto ainda não foi medido. Testes: `test/core/tools/shell/pipeline/pipe-crash.test.ts` e o T76 de
+  `test/e2e/tools/shell.e2e.test.ts`.
+- Reverter: `NYCODE_BASH_PIPE_CRASH=0`; se o A/B reprovar, esta entrada passa a "descontinuada" e o PR fecha; para tirar
+  o item, apagar `src/process/pipe-crash.ts` e o seu uso em `bash.ts`, a variável e o braço.

@@ -20,6 +20,7 @@
 - `bash` and `powershell` commands get the `TRACEPARENT` of their `execute_tool` span; MCP `tools/call` requests carry `params._meta.traceparent` when OTLP trace export is configured
 - `nycode.llm.time_to_first_token` histogram and `nycode.llm.time_to_first_token_ms` on `chat` spans; `error.type` on failed spans; model-call log records carry the `EventName` `nycode.api_request` / `nycode.api_error`
 - [Observability](docs/observability.md) documents the trace model, the exported signals, the environment variables and the local files
+- A `bash` call with a pipeline says when a command other than the last ended with the status of a crash signal, with one line on the error output such as `[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]`; Bash itself prints nothing there, so `./app | tail -5` looked like a success. The exit code, `$?` and `PIPESTATUS` do not change; `NYCODE_BASH_PIPE_CRASH=0` turns it off
 - `tui.app.debug` action (default `shift+ctrl+d`, the same chord as before) in `keybindings.json`, its schema, [Keybindings](docs/keybindings.md) and the shortcut editor, so the debug chord can be rebound or disabled
 
 ### Changed

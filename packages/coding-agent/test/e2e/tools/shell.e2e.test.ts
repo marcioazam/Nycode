@@ -49,6 +49,16 @@ describe("bash", () => {
 		expect(results[0]).toContain('Validation failed for tool "bash"');
 		expect(results[0]).toContain("command: missing");
 	});
+
+	test("T76 a pipeline command killed by a signal is reported; NYCODE_BASH_PIPE_CRASH=0 turns it off", async () => {
+		const command = "sh -c 'ulimit -c 0; echo out; kill -SEGV $$' | tail -1";
+		const { results } = await runTools(box, llm, [toolCall("bash", { command })]);
+		expect(results[0]).toContain("out");
+		expect(results[0]).toContain("command 1 of 2 was killed by SIGSEGV (status 139)");
+		const off = await runTools(box, llm, [toolCall("bash", { command })], [], { NYCODE_BASH_PIPE_CRASH: "0" });
+		expect(off.results[0]).toContain("out");
+		expect(off.results[0]).not.toContain("[pipeline:");
+	});
 });
 
 const SEARCH = ["--tools", "read,grep,find,ls"];

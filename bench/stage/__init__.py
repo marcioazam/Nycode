@@ -10,6 +10,7 @@ STAGED_ARMS = (
     "nycode-todo-v2",
     "nycode-mcp-hybrid",
     "nycode-exp-audit",
+    "nycode-pipe-crash-off",
     "nycode-ponytail-off",
     "nycode-missing-tool-off",
 )
