@@ -112,6 +112,7 @@ export const SETTINGS_DEFAULTS = {
 			trim: true,
 			tools: "lean",
 			floor: true,
+			savings: true,
 			parity: true,
 			missingTool: true,
 			ponytail: "full",

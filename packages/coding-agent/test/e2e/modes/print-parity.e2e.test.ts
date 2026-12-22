@@ -3,12 +3,16 @@
 // the two "Keep to the scope" / "When the task is ambiguous" rules lines, a contract entry of its title plus its two
 // safety lines, no `web_fetch` tool and the reference `read` surface. `harness.headless.parity: false` and
 // NYCODE_HEADLESS_PARITY=0 bring each back; the variable beats the file; a subagent keeps the full request.
+// Item 15 (harness.headless.savings): J4-26 the missing-programs line and two fewer rules lines, J4-27 the cache refresh.
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect } from "vitest";
 import { declareMcpFixture } from "../integrations/fixtures/helpers.ts";
-import { sessionTest as test } from "../sessions/session-helpers.ts";
+import { sessionTest as test, withUsage } from "../sessions/session-helpers.ts";
 import { runCli } from "../support/cli.ts";
-import { type FakeLlm, reply, systemText, toolNames } from "../support/fake-llm.ts";
-import type { Sandbox } from "../support/sandbox.ts";
+import { type FakeLlm, reply, systemText, toolCall, toolNames } from "../support/fake-llm.ts";
+import { fakeProviders, type Sandbox } from "../support/sandbox.ts";
 
 const SECTIONS = ["<mcp_servers>", "<ponytail>", "<headless>"];
 const RULES = ["- Keep to the scope of the request", "- When the task is ambiguous"];
@@ -121,5 +125,106 @@ describe.concurrent("harness.headless.parity", () => {
 		expect(child.system).toContain("<mcp_servers>");
 		expect(child.tools).toContain("web_fetch");
 		expect(child.readParams).toEqual(expect.arrayContaining(["pages", "allow_large"]));
+	});
+});
+
+// Item 15 (harness.headless.savings): the 14 programs the line may name, in the order of the extension.
+const PROGRAMS = [
+	"python3",
+	"python",
+	"pip",
+	"git",
+	"gcc",
+	"make",
+	"file",
+	"xxd",
+	"strings",
+	"ps",
+	"pgrep",
+	"pkill",
+	"bc",
+	"sqlite3",
+];
+const SAVINGS_RULES = [
+	"You can inspect NYCODE_* environment variables for current model and session details.",
+	"Each edits[].oldText must exactly and uniquely match the original file",
+];
+
+/** A PATH made of one temp directory with an executable stub per name; `dispose` removes it. */
+function stubPath(names: string[]): { path: string; dispose: () => void } {
+	const dir = mkdtempSync(join(tmpdir(), "j426-"));
+	for (const name of names) writeFileSync(join(dir, name), "#!/bin/sh\n", { mode: 0o755 });
+	return { path: dir, dispose: () => rmSync(dir, { recursive: true }) };
+}
+
+/** The line after the `<cwd>` section of the system prompt, undefined when there is none. */
+const lineAfterCwd = (system: string) => /<cwd>\n[^\n]*\n<\/cwd>\n\n(Not on PATH at start: [^\n]*)/.exec(system)?.[1];
+
+describe.concurrent("harness.headless.savings", () => {
+	test("J4-26 the system prompt names the programs missing from PATH after <cwd> and lacks the two rules lines", async ({
+		llm,
+		box,
+	}) => {
+		const present = ["git", "make", "pip"];
+		const gaps = stubPath(present);
+		const full = stubPath(PROGRAMS);
+		try {
+			const some = await firstRequest(llm, box, { PATH: gaps.path });
+			expect(lineAfterCwd(some.system)).toBe(
+				`Not on PATH at start: ${PROGRAMS.filter((p) => !present.includes(p)).join(", ")}`,
+			);
+			for (const rule of SAVINGS_RULES) expect(some.system, rule).not.toContain(rule);
+			// every program present: no line
+			const none = await firstRequest(llm, box, { PATH: full.path });
+			expect(lineAfterCwd(none.system)).toBeUndefined();
+			expect(none.system).not.toContain("Not on PATH at start");
+			// the switch off: the old request, rules lines included
+			const off = await firstRequest(llm, box, { PATH: gaps.path, NYCODE_HEADLESS_SAVINGS: "0" });
+			expect(off.system).not.toContain("Not on PATH at start");
+			for (const rule of SAVINGS_RULES) expect(off.system, rule).toContain(rule);
+		} finally {
+			gaps.dispose();
+			full.dispose();
+		}
+	});
+
+	/** fakeant/pc1: priced low enough that a lost cache entry costs less than the US$ 0.05 default threshold. */
+	const withCheapCacheModel = ({ llm, box }: { llm: FakeLlm; box: Sandbox }) => {
+		const providers = fakeProviders(llm) as { fakeant: { models: object[] } };
+		providers.fakeant.models.push({
+			id: "pc1",
+			name: "Fake cheap cache",
+			input: ["text"],
+			contextWindow: 64_000,
+			maxTokens: 4096,
+			cost: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+			promptCache: { short: 15 },
+		});
+		box.writeAgent("models.json", JSON.stringify({ providers }));
+		box.setSettings({ permissions: { allow: ["Bash"] } });
+		// a refresh must not take the scripted DONE from the queue, or the second real request gets the unscripted text
+		llm.route((request) => (Number(request.body.max_tokens) <= 1 ? reply("WARM") : undefined));
+	};
+
+	/** Requests sent during a `-p` run whose bash call sleeps 7 s (the refresh timer of the model is 5 s). */
+	const longCommand = async ({ llm, box }: { llm: FakeLlm; box: Sandbox }, env: Record<string, string>) => {
+		const from = llm.turns().length; // `turns()` keeps the requests of every run of this server
+		llm.script(withUsage(toolCall("bash", { command: "sleep 7" }), 1000), reply("DONE"));
+		const run = await runCli(box, ["--model", "fakeant/pc1", "-p", "go"], { env, timeoutMs: 90_000 });
+		expect(run.code, run.stderr).toBe(0);
+		expect(run.stdout).toContain("DONE");
+		const capOf = (r: { body: Record<string, unknown> }) => Number(r.body.max_tokens);
+		const turns = llm.turns().slice(from);
+		return { real: turns.filter((t) => capOf(t) > 1), refreshes: turns.filter((t) => capOf(t) <= 1) };
+	};
+
+	test("J4-27 a refresh goes out while a long command runs, and none with the switch off", async ({ llm, box }) => {
+		withCheapCacheModel({ llm, box });
+		const on = await longCommand({ llm, box }, {});
+		expect(on.real).toHaveLength(2);
+		expect(on.refreshes).toHaveLength(1);
+		const off = await longCommand({ llm, box }, { NYCODE_HEADLESS_SAVINGS: "0" });
+		expect(off.real).toHaveLength(2);
+		expect(off.refreshes).toHaveLength(0);
 	});
 });

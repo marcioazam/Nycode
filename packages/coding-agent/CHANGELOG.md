@@ -15,6 +15,7 @@
 ### Added
 
 - A run without UI (`-p`, JSON mode) whose request names between backticks a tool the headless cut deactivated (for example `run`, off in top-level headless runs; `grep` or `ls`, never active, do not count) now gets a hidden note that the tool is not available and that the step is done with the tools present, instead of the model skipping the step; `harness.headless.missingTool: false` (env `NYCODE_HEADLESS_MISSING_TOOL=0`) turns it off
+- `harness.headless.savings` (env `NYCODE_HEADLESS_SAVINGS=0` turns it off), on by default, for top-level headless runs on Anthropic models with `harness.headless.parity` on: a line after `<cwd>` names which of 14 common programs (`python3`, `git`, `gcc`, `file`, `xxd`, ...) are not on `PATH` at start, two `<rules>` lines leave the prompt, and the prompt cache is refreshed during a long command whenever losing it costs more than the refresh
 - OTLP exporter settings from the standard variables: `OTEL_EXPORTER_OTLP_{PROTOCOL,TIMEOUT,COMPRESSION}` and their per-signal forms, `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE`, `OTEL_METRIC_EXPORT_INTERVAL` and `OTEL_SDK_DISABLED`; `/doctor` warns about `grpc`, invalid values and the unsupported TLS file variables
 - OTLP export retries network errors and HTTP 408/429/502/503/504 with `Retry-After` or exponential backoff and jitter within the export timeout, sends gzip bodies on request and a `Nycode-OTLP-Exporter-JavaScript/<version>` User-Agent
 - `bash` and `powershell` commands get the `TRACEPARENT` of their `execute_tool` span; MCP `tools/call` requests carry `params._meta.traceparent` when OTLP trace export is configured
@@ -69,6 +70,7 @@
 - Settings load while another process holds their lock instead of failing and keeping the file as a corrupt backup; a write still needs the lock. A new global settings directory is created owner-only (0700)
 - Concurrent appends to one session transcript run one at a time, so the session summary counts every entry
 - A nested tool call to a `concurrency: "exclusive"` tool waits for the other exclusive calls, as a call to a sequential tool already did
+- `read`, `grep`, `find` and `ls` now wait for the earlier calls of the same assistant message (`concurrency: "reader"`), and later calls that may change files wait for them; before, a `read` that followed a `bash` in the same message started before the command ended and could miss a file the command was about to write or read its old content
 - JSONL and HTML session exports, the `session_search` index and bug report archives are written owner-only (0600, new export directories 0700), like the session files they copy
 - LSP rename and code actions apply a server edit that carries both `changes` and `documentChanges` once, from `documentChanges` (LSP 3.17), instead of applying every replacement twice
 - `--worktree` with `--no-approve`, `--safe-mode` or `--restricted` prepares the worktree as for an untrusted project: no `.worktreeinclude` copies and no project worktree settings

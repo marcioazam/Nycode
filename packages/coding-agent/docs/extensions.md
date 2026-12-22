@@ -926,7 +926,7 @@ nycode.on("cache_warming_decision", (event, ctx) => {
 });
 ```
 
-Return `{ action: "warm" }` or `{ action: "stop" }` to override; the last handler that returns an action wins. `"stop"` ends warming until the next real request.
+Return `{ action: "warm" }` or `{ action: "stop" }` to override; the last handler that returns an action wins. `"stop"` ends warming until the next real request. Built-in extensions run after those loaded from files and packages: in a top-level headless run on an Anthropic model, when `event.action` is `"stop"`, `event.continuationProbability` is 1 (the agent is working) and a miss costs more than the refresh, `headless-lean` answers `"warm"`, and that wins over the `"stop"` of your handler; set `harness.headless.savings` to `false` to decide yourself.
 
 ### Model Events
 
@@ -2328,7 +2328,7 @@ async execute(toolCallId, params) {
 
 **Structured output:** Declare `outputSchema` and return a matching `structuredContent` when the result is data. The model still receives `content`; programmatic callers such as codemode scripts receive `structuredContent` instead of the text. Tools without `outputSchema` are passed to scripts as their text content. To report a failure that still carries data, return the result with `isError: true` instead of throwing: the model sees an error, and scripts still receive `structuredContent`.
 
-**Execution mode:** Tool calls from one assistant message run in parallel by default. Set `executionMode: "sequential"` when a tool must not run concurrently with other calls, for example because it shares mutable in-memory state.
+**Execution mode:** Tool calls from one assistant message run in parallel by default. Set `executionMode: "sequential"` when a tool must not run concurrently with other calls, for example because it shares mutable in-memory state. `read`, `grep`, `find` and `ls` wait for the earlier calls of the message that may change files, and later ones wait for them; a custom read-only tool can set `concurrency: "reader"` to get the same ordering.
 
 **Other definition fields:**
 

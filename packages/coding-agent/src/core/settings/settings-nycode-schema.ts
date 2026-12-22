@@ -103,6 +103,10 @@ const HarnessSettingsSchema = Type.Object({
 				}),
 			),
 			floor: flag("Add the headless instruction floor. NYCODE_HEADLESS_FLOOR takes precedence.", true),
+			savings: flag(
+				"Top-level headless runs on Anthropic models, with parity on: a line names the common programs that are not on PATH at start, two rules lines leave the prompt, and the prompt cache is refreshed during a long command whenever losing it costs more than the refresh. NYCODE_HEADLESS_SAVINGS takes precedence.",
+				true,
+			),
 			parity: flag(
 				"Top-level headless runs drop the mcp_servers, ponytail and headless prompt sections, two rules lines, all but the two safety lines of the working contract, the web_fetch tool and the pages and allow_large parameters of read. NYCODE_HEADLESS_PARITY takes precedence.",
 				true,
