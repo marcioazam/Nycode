@@ -1,11 +1,14 @@
 // Built-in bash tool and the search tools (grep, find, ls) through `-p`. The search tools are off by default, so
 // every scenario that uses them offers them with --tools.
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { cpus } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { type FakeLlm, startFakeLlm, toolCall } from "../support/fake-llm.ts";
+import { runCli } from "../support/cli.ts";
+import { type FakeLlm, reply, startFakeLlm, toolCall, toolResults } from "../support/fake-llm.ts";
 import { createSandbox, type Sandbox } from "../support/sandbox.ts";
-import { ALLOW_MUTATIONS, runTools } from "./helpers.ts";
+import { ALLOW_MUTATIONS, FINAL, runTools } from "./helpers.ts";
 
 let llm: FakeLlm;
 let box: Sandbox;
@@ -48,6 +51,24 @@ describe("bash", () => {
 		const { results } = await runTools(box, llm, [toolCall("bash", {})]);
 		expect(results[0]).toContain('Validation failed for tool "bash"');
 		expect(results[0]).toContain("command: missing");
+	});
+});
+
+// A CPU affinity of one CPU lowers availableParallelism() to 1 the way a container quota does. Skipped without
+// `taskset` or when a cpuset leaves CPU 0 out.
+const canPin = cpus().length > 1 && spawnSync("taskset", ["-c", "0", "true"]).status === 0;
+describe.skipIf(!canPin)("bash CPU limit", () => {
+	async function cpuLine(env?: Record<string, string>): Promise<string | undefined> {
+		llm.script(toolCall("bash", { command: 'echo "cpu=$OMP_NUM_THREADS $(nproc)"' }), reply(FINAL));
+		const run = await runCli(box, ["-p", "go"], { env, wrapper: ["taskset", "-c", "0"] });
+		expect(run.code, run.stderr).toBe(0);
+		const last = llm.turns().at(-1);
+		return last && toolResults(last)[0];
+	}
+
+	test("T75 a command in a one-CPU container is told the limit, and NYCODE_SHELL_CPU_LIMIT=0 turns it off", async () => {
+		expect(await cpuLine()).toContain("cpu=1 1");
+		expect(await cpuLine({ NYCODE_SHELL_CPU_LIMIT: "0" })).toContain("cpu= 1");
 	});
 });
 

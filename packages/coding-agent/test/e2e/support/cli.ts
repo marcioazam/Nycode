@@ -30,6 +30,8 @@ export interface RunOptions {
 	env?: Record<string, string> | undefined;
 	cwd?: string;
 	timeoutMs?: number;
+	/** A command prefix run before node (for example `["taskset", "-c", "0"]`). */
+	wrapper?: string[];
 }
 
 const tail = (text: string, lines = 30): string => text.split("\n").slice(-lines).join("\n");
@@ -37,7 +39,8 @@ const tail = (text: string, lines = 30): string => text.split("\n").slice(-lines
 /** Runs `node <cli> ...args` to completion; rejects on timeout with the output tails. */
 export function runCli(sandbox: Sandbox, args: string[], options: RunOptions = {}): Promise<CliResult> {
 	const started = Date.now();
-	const child = spawn(NODE, [CLI, ...args], {
+	const [command = NODE, ...prefix] = options.wrapper ? [...options.wrapper, NODE] : [NODE];
+	const child = spawn(command, [...prefix, CLI, ...args], {
 		cwd: options.cwd ?? sandbox.work,
 		env: sandbox.env(options.env),
 		stdio: ["pipe", "pipe", "pipe"],
