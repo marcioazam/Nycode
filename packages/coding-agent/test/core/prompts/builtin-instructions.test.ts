@@ -159,6 +159,7 @@ describe("headless-lean reads the embedded headless.md", () => {
 			on: (name: string, handler: Handler) => {
 				handlers[name] = handler;
 			},
+			getActiveTools: () => [], // bash inactive: the savings program line stays silent
 		} as unknown as ExtensionAPI);
 		return must(handlers.before_provider_request, "before_provider_request handler");
 	};

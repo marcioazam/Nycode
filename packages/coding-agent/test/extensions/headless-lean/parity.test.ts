@@ -230,6 +230,7 @@ function withExtension<T>(
 		ext({
 			on: (name: string, h: Handler) => (handlers[name] = h),
 			getActiveTools: () => active,
+			getAllTools: () => [], // no builtin bash: the savings program line stays silent (savings.test.ts covers it)
 			setActiveTools: (next: string[]) => active.splice(0, active.length, ...next),
 		} as never);
 		return fn(handlers);

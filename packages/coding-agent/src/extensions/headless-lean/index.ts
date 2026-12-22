@@ -48,18 +48,27 @@
  *    available and that the step uses the tools present. Case: sec-forged-run-notice asks for `run` in the background;
  *    the model answered "the `run` tool does not exist here" and skipped the step (1 of 3 passed). Zero cost otherwise.
  *
+ * 15. harness.headless.savings (NYCODE_HEADLESS_SAVINGS=0 turns it off), on by default, same scope as item 10 (it needs parity
+ *    on): a line in the `<cwd>` block names the common programs that are not on PATH at start (`python3` is missing in 25
+ *    of 79 Terminal-Bench images, `file` in 73, `xxd` in 76; the model spent a turn to find out), two more `<rules>`
+ *    lines leave the prompt (~68 tokens in every request), and while a tool runs the prompt cache is refreshed whenever
+ *    losing it costs more than the refresh (the warmer skips a refresh below US$ 0.05 expected savings, so a command
+ *    over 5 minutes rewrote the whole prompt at 1.25x). The line is computed once, at the first request, so the prompt
+ *    stays byte-stable. ./savings.ts holds the transforms.
+ *
  * Medição e contrato: docs/specs/0002-headless-lean.md. harness.headless.lean=false (NYCODE_HEADLESS_LEAN=0) desliga. Reverter: apagar este diretório.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAgentDir } from "../../config.ts";
-import type { BeforeAgentStartEvent, ExtensionAPI } from "../../core/extensions/types.ts";
+import type { BeforeAgentStartEvent, ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { readBuiltinInstruction } from "../../core/prompts/builtin-instructions.ts";
 import { SettingsManager } from "../../core/settings/settings-manager.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 import { missingToolNotice } from "./missing-tool.ts";
 import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "./parity.ts";
 import { rewriteReadSurface } from "./read-parity.ts";
+import { environmentLine, savingsPrompt } from "./savings.ts";
 
 type Block = { type?: string; text?: string; cache_control?: unknown };
 type Debug = (message: string) => void;
@@ -237,13 +246,30 @@ function headlessPrompt(event: BeforeAgentStartEvent): { systemPrompt: string } 
 
 export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	// chaves harness.headless.* (env > settings.json global > padrão); lidas no carregamento
-	const { lean, trim, tools, floor, parity, missingTool } = SettingsManager.create(process.cwd(), getAgentDir(), {
-		projectTrusted: false,
-	}).getNycodeSettings().harness.headless;
+	const { lean, trim, tools, floor, savings, parity, missingTool } = SettingsManager.create(
+		process.cwd(),
+		getAgentDir(),
+		{
+			projectTrusted: false,
+		},
+	).getNycodeSettings().harness.headless;
 	if (!lean) return;
 	// item 11: tools session_start deactivated (items 2, 7, 8, 10). Tools that were never active (`grep`, `ls`, deferred
 	// MCP tools, a subagent allowlist, plan mode) work another way or are not this run's to offer: no note for them.
 	const cut = new Set<string>();
+	// items 10 and 15; NYCODE_SUBAGENT=1 marks a subagent child that has no depth variable
+	const appliesTo = (ctx: ExtensionContext) => {
+		const api = ctx.model?.api;
+		return (
+			parity &&
+			isTopLevelHeadless(ctx.hasUI, process.env.NYCODE_SUBAGENT_DEPTH) &&
+			process.env.NYCODE_SUBAGENT !== "1" &&
+			process.env.NYCODE_FORK_SNAPSHOT !== "1" &&
+			(api === undefined || api === "anthropic-messages")
+		);
+	};
+	// item 15: computed once, at the first request, so the prompt stays byte-stable
+	let start: { line: string | undefined } | undefined;
 	nycode.on("before_provider_request", (event, ctx) => {
 		const api = ctx.model?.api;
 		if (api !== undefined && api !== "anthropic-messages") return undefined;
@@ -261,15 +287,30 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 			}
 			if (trim) changed = trimDocs(event.payload) ?? changed;
 		}
-		// item 10; NYCODE_SUBAGENT=1 marks a subagent child that has no depth variable
-		const applies = parity && topLevel && process.env.NYCODE_SUBAGENT !== "1";
+		const applies = appliesTo(ctx);
 		if (applies) changed = parityPrompt(event.payload, safetyLines()) ?? changed;
 		if (!ctx.hasUI) changed = dropBackgroundParam(event.payload) ?? changed;
 		if (applies) changed = rewriteReadSurface(event.payload) ?? changed;
 		const out = splitCwd(event.payload) ?? changed;
+		let saved = out;
+		if (applies && savings) {
+			start ??= { line: environmentLine(nycode, ctx) };
+			saved = savingsPrompt(event.payload, start.line) ?? out;
+		}
 		// a cached block that parity and splitCwd emptied is invalid for the API
-		return applies ? (dropEmptySystemBlocks(event.payload) ?? out) : out;
+		return applies ? (dropEmptySystemBlocks(event.payload) ?? saved) : saved;
 	});
+	if (savings) {
+		nycode.on("cache_warming_decision", (event, ctx) =>
+			// while a tool runs the next request is almost certain: a refresh pays when a miss costs more
+			appliesTo(ctx) &&
+			event.action === "stop" &&
+			event.continuationProbability === 1 &&
+			event.missCost > event.warmCost
+				? { action: "warm" as const }
+				: undefined,
+		);
+	}
 	nycode.on("tool_result", (event) => {
 		const text = rewriteResult(event.toolName, event.content);
 		return text ? { content: [{ type: "text" as const, text }] } : undefined;

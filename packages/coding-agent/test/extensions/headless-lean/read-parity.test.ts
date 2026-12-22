@@ -119,6 +119,7 @@ function request(ctx: unknown, extraEnv: Record<string, string | undefined>, set
 		on: (name: string, h: Handler) => {
 			handlers[name] = h;
 		},
+		getActiveTools: () => [], // bash inactive: the savings program line stays silent (savings.test.ts covers it)
 	} as never);
 	const p = payload();
 	const out = handlers.before_provider_request?.({ payload: p }, ctx) ?? p;

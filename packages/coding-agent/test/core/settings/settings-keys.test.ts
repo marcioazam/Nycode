@@ -128,6 +128,15 @@ const rows: Row[] = [
 		envExpected: true,
 	},
 	{
+		key: "harness.headless.savings",
+		env: "NYCODE_HEADLESS_SAVINGS",
+		def: true,
+		set: false,
+		invalid: 5,
+		envRaw: "0",
+		envExpected: false,
+	},
+	{
 		key: "harness.headless.parity",
 		env: "NYCODE_HEADLESS_PARITY",
 		def: true,

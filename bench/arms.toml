@@ -84,6 +84,19 @@ profile = "arm nycode with the 16 experimental flags of the OpenCode audit on (N
 stage_prefix = "bench-nycode"
 env = { NYCODE_EXP_CHECKPOINT_SHELL = "1", NYCODE_EXP_COMPACT_PRECOMPUTE = "1", NYCODE_EXP_GOAL_SESSION_JUDGE = "1", NYCODE_EXP_GOAL_STALL = "1", NYCODE_EXP_OUTPUT_CONTINUE = "1", NYCODE_EXP_MAXTURNS_SUMMARY = "1", NYCODE_EXP_EDIT_MISS_HINT = "1", NYCODE_EXP_HIDE_DENIED_TOOLS = "1", NYCODE_EXP_OPENAI_LOW_VERBOSITY = "1", NYCODE_EXP_GPT_PROMPT = "1", NYCODE_EXP_APPLY_PATCH = "1", NYCODE_EXP_FORK_NOTICE = "1", NYCODE_EXP_MODEL_IDENTITY = "1", NYCODE_EXP_COMPACT_RUNS = "1", NYCODE_EXP_SUBAGENT_CACHE_AFFINITY = "1", NYCODE_EXP_INSTRUCTION_DIFF = "1" }
 
+# Savings arm (2026-12-22, goal 2026-12-17 cycle 27, H-N11: do fewer wasted turns and refreshed caches lower the cost?):
+# same stage and build as `nycode`, without the missing-programs line, the two dropped rules lines and the cache
+# refresh during a long command; `nycode` is the treatment.
+
+[nycode-savings-off]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "medium"
+profile = "arm nycode with NYCODE_HEADLESS_SAVINGS=0 (no missing-programs line, two rules lines kept, no cache refresh override; control for nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_HEADLESS_SAVINGS = "0" }
+
 # Context-economy arms (docs/audits/economia-contexto-2026-12-01, A3): one flag per arm, same stage and build as
 # `nycode`, to be compared with the control `nycode` on the long suite (tier `long`). Never two new flags in one arm.
 

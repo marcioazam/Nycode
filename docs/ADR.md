@@ -1336,3 +1336,52 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   Testes: `bench/tests/test_stats.py`, `bench/tests/parity/test_parity.py`, `bench/tests/classify/test_adaptive.py`,
   `bench/tests/classify/test_prhistory.py`, `bench/dimensions/test_rule.py`. Rollback: voltar as três constantes
   para 1,10 e reverter os testes e o texto.
+
+## ADR-0065: leituras esperam os comandos da mesma mensagem; o `-p` perde menos turnos (2026-12-22, proposta)
+
+- Contexto: nas 324 execuções do Terminal-Bench 2.1 da rodada (i) do goal de 2026-12-18, três custos se repetem no `-p`
+  sem mudar o resultado: o turno gasto para descobrir que a imagem não tem um programa (`python3` falta em 25 das 79
+  imagens medidas, `file` em 73, `xxd` em 76), o cache do prompt que vence durante um comando de mais de 5 minutos e é
+  regravado inteiro (1,90% do custo), e duas linhas de `<rules>` sem uso ali (~68 tokens por pedido). Há também um
+  defeito em toda sessão: um `read` depois de um `bash` na mesma mensagem começa antes de o comando acabar. Em 3.578
+  execuções guardadas, 464 leituras falharam por isso, em 215, e 228 podem ter mostrado o conteúdo antigo
+  ([pesquisa](research/2026-12-22-turnos-perdidos-headless.md)). O item R-21 de
+  `docs/audits/codex-vs-nycode/rejeitados.md` recusou uma trava de leitura e escrita com envio das chamadas durante o
+  streaming, por um ganho de latência sem medida; o achado 17 de `docs/audits/ohmypi-vs-nycode/` trouxe
+  `concurrency: "shared" | "exclusive"` (#471), mas o `bash` ficou `shared` e o cenário de aceite "a leitura aguarda o
+  `bash`" não foi coberto.
+- Opções, ordem: (a) manter; (b) `bash` em fila, como no Claude Code; (c) só as leituras esperam. Programas: (d) aviso
+  no primeiro resultado do `bash`; (e) uma linha no prompt; (f) a linha com módulos do Python. Cache: (g) manter o piso
+  de US$ 0,05 de economia estimada; (h) gravar com validade de 1 hora; (i) refrescar sempre que perder o cache custa
+  mais.
+- Decisão: (c), (e) e (i), proposta, mais a saída das duas linhas.
+  - Ordem, em todas as sessões e sem chave, por ser correção: `read`, `grep`, `find` e `ls` ganham
+    `concurrency: "reader"`. Leituras correm juntas e esperam toda chamada anterior que não seja leitura; as seguintes
+    que não são leituras esperam por elas. Duas chamadas de `bash` continuam em paralelo. A (b) somaria 430 s às 23,1
+    horas de parede da rodada (i); a (c) soma 2,8 s. Nada é enviado durante o streaming, como a R-21 pediu.
+  - No `-p` de topo em modelos da Anthropic, com a chave `harness.headless.savings` (padrão ligada,
+    `NYCODE_HEADLESS_SAVINGS=0` desliga): a linha `Not on PATH at start: python3, file` depois de `<cwd>`, com os que
+    faltam entre 14 nomes; as duas linhas fora de `<rules>`; e o refresco do cache enquanto uma ferramenta roda, pelo
+    evento `cache_warming_decision` que já existia. A (d) chega tarde para 63 dos 152 turnos perdidos. A (f) pede um
+    processo a mais no início de toda sessão. A (h) encarece toda gravação e já foi recusada com dados
+    ([goal de 2026-12-13](bench/goal-2026-12-13.md)). O piso da (g) veio do agente de origem sem razão escrita.
+  - As três mudanças da chave só entram se o A/B pré-registrado (texto em
+    `docs/bench/goal-2026-12-18/prereg/hn11-ab-prereg.md`, com os dados; [registro](bench/goal-2026-12-18.md)) passar o
+    caminho de custo da ADR-0060: US$/acerto menor com P >= 0,80 e perda de acerto menor que 0,5 ponto no agregado com
+    P >= 0,80. O controle é o braço `nycode-savings-off`. Previsão: custo de 0,95x a 0,97x no TB 2.1, acerto igual. Se o
+    A/B reprovar, a ordem das leituras segue sozinha.
+- Consequências: o primeiro pedido do `-p` encolhe de 22 a 50 tokens. A linha é calculada uma vez, no primeiro pedido, e
+  não muda depois, nem quando o modelo instala um dos programas. Ela não aparece quando a busca não prova o que o `bash`
+  verá: `bash` inativo ou trocado por uma extensão, `shellPath` próprio, `BASH_ENV`, um `shellCommandPrefix` que faça
+  mais do que exportar variáveis, uma pasta do `PATH` que começa com `~`, uma função exportada do Bash com o nome de um
+  dos programas, Windows. Cada refresco lê o prompt do cache e pede um token; um `bash` do `-p` acaba em até 30 minutos,
+  o que limita o gasto a 6 refrescos por chamada. A decisão de refrescar vence o "stop" de uma extensão do usuário,
+  porque as embutidas rodam depois. Os refrescos ficam na sessão como `cache_warm` e não entram no `cost_usd` do bench,
+  que soma só as mensagens: o A/B os soma à parte. Riscos: o modelo ler a linha como "instale isto"; uma leitura depois
+  de um comando lento na mesma mensagem agora espera por ele. O efeito no custo ainda não foi medido. Testes:
+  `packages/agent/test/tool-calls/tool-concurrency.test.ts`,
+  `packages/coding-agent/test/extensions/headless-lean/savings.test.ts`, o T77 de `test/e2e/tools/files.e2e.test.ts` e
+  os J4-26 e J4-27 de `test/e2e/modes/print-parity.e2e.test.ts`.
+- Reverter: `NYCODE_HEADLESS_SAVINGS=0` ou `harness.headless.savings: false`; se o A/B reprovar, sai a parte da chave
+  (`savings.ts`, os usos em `index.ts`, a chave e o braço) e esta entrada passa a registrar só a ordem; para tirar a
+  ordem, o valor `"reader"` volta a `"shared"` nas quatro ferramentas.

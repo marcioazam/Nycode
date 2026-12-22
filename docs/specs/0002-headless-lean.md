@@ -203,6 +203,59 @@ acima (`docs/bench/goal-2026-12-18.md`, "Ciclo 4"; ADR-0059).
 Reverter: `NYCODE_HEADLESS_MISSING_TOOL=0` ou `harness.headless.missingTool: false`; para tirar o item, apagar
 `missing-tool.ts`, o uso em `index.ts` e a chave.
 
+## Item 15: menos turnos perdidos e menos cache regravado (2026-12-22)
+
+Caso: três custos que se repetem no `-p` de topo sem mudar o resultado, medidos na rodada (i) do goal de 2026-12-18
+(324 execuções do Terminal-Bench 2.1, `main` em `7423f7fe2f`):
+
+1. O modelo chama um programa que a imagem não tem e gasta um turno para descobrir. Das 79 imagens medidas, `python3`
+   falta em 25, `file` em 73 e `xxd` em 76. Estimativa: 1,3 a 2,8% do custo.
+2. Duas linhas de `<rules>` não servem ali: a que oferece as variáveis `NYCODE_*` (citadas em 1 de ~25 mil chamadas de
+   `bash`) e a que repete a descrição de `edits[].oldText` da ferramenta `edit`. São ~68 tokens em cada pedido.
+3. Um comando de mais de 5 minutos deixa vencer o cache do prompt. O aquecedor (`core/prompt-cache/cache-warmer.ts`) só
+   refresca quando a economia estimada passa de US$ 0,05; abaixo disso, o pedido seguinte regrava o prompt inteiro
+   (1,25× o preço da entrada) em vez de lê-lo do cache.
+
+Regra: com `harness.headless.savings` ligado (padrão; `NYCODE_HEADLESS_SAVINGS=0` desliga, `1` liga e vence o arquivo,
+valor inválido cai para o arquivo), no mesmo escopo do item 10 (paridade ligada, sem UI, `NYCODE_SUBAGENT_DEPTH` ausente
+ou `0`, sem `NYCODE_SUBAGENT=1` nem `NYCODE_FORK_SNAPSHOT=1`, API `anthropic-messages`):
+
+- **Programas ausentes.** Uma linha depois de `<cwd>`, no mesmo bloco sem marcador de cache:
+  `Not on PATH at start: python3, file, xxd`. São 14 nomes fixos (`python3`, `python`, `pip`, `git`, `gcc`, `make`,
+  `file`, `xxd`, `strings`, `ps`, `pgrep`, `pkill`, `bc`, `sqlite3`), procurados uma vez por processo, no primeiro
+  pedido, nas pastas do `PATH` que o `bash` recebe. Por isso a linha não muda durante a sessão, nem quando o modelo
+  instala um deles ("at start"). Sem nome ausente não há linha. Também não há linha quando a busca não prova o que o
+  `bash` verá: ferramenta `bash` inativa ou trocada por uma extensão, `shellPath` próprio, `BASH_ENV` definida,
+  `shellCommandPrefix` que faça mais do que exportar variáveis (ou que exporte `PATH`), uma pasta do `PATH` que começa
+  com `~` (o Bash a expande ao procurar; a busca não), uma função exportada do Bash (`BASH_FUNC_<nome>%%`) com o nome
+  de um dos 14 programas (o `bash` roda a função, e `BASH_FUNC_which%%`, que o Fedora e o RHEL exportam, não conta) e
+  Windows. Um "ausente" falso é pior do que o silêncio.
+- **Linhas de `<rules>`.** As duas linhas saem da seção real, a que vem antes de `<project_context>`; uma cópia num
+  arquivo do repositório fica. As regras das ferramentas não mudam, e nas outras sessões as linhas continuam.
+- **Cache.** No evento `cache_warming_decision`, "stop" vira "warm" quando o agente está trabalhando
+  (`continuationProbability` 1) e perder o cache custa mais do que o refresco. O piso de US$ 0,05 veio do agente de
+  origem sem razão escrita. O pedido seguinte é quase certo nessa fase, e o gasto tem limite: um `bash` do `-p` acaba em
+  até 30 minutos (6 refrescos), e perder o cache custa de 11 a 24 refrescos, conforme os preços do modelo. O limite de
+  60 minutos e os demais cuidados do aquecedor não mudam. Cada refresco fica na sessão como `cache_warm`, com a nota
+  "extension override". As extensões embutidas rodam depois das do usuário, então esse "warm" vence o "stop" de uma
+  extensão do usuário quando a decisão do próprio Nycode também era "stop"; para decidir sozinho,
+  `harness.headless.savings: false`.
+
+Custo: a linha tem de 39 a 101 caracteres nas 79 imagens (até 46 tokens), menos do que as duas linhas que saem; o
+prefixo cai de 22 a 50 tokens. Nenhum turno a mais. Um refresco lê o prompt do cache e pede um token de saída.
+
+Testes: `test/extensions/headless-lean/savings.test.ts`, `test/core/settings/settings-keys.test.ts` e
+`test/e2e/modes/print-parity.e2e.test.ts` (J4-26 e J4-27, `docs/specs/0013-suite-e2e.md`).
+
+Medição: braço de controle `nycode-savings-off` em `bench/arms.toml` (também em `STAGED_ARMS`,
+`bench/stage/__init__.py`, e em `_ARM_ENV`, `bench/harbor/nycode_agent.py`). O A/B é a hipótese H-N11 do ciclo 27 do
+goal de 2026-12-18; o pré-registro está em `goal18-tools/hn11-ab-prereg.md` até o PR dos dados copiá-lo para
+`docs/bench/goal-2026-12-18/prereg/`. O efeito ainda não foi medido. Decisão: ADR-0065. Pesquisa:
+`docs/research/2026-12-22-turnos-perdidos-headless.md`.
+
+Reverter: `NYCODE_HEADLESS_SAVINGS=0` ou `harness.headless.savings: false`; para tirar o item, apagar `savings.ts`, os
+usos em `index.ts` e a chave.
+
 ## Limites conhecidos
 
 - O modo plano é detectado pelo `argv` (`--plan`, prompt `/plan ...`): um `/plan` enviado por stdin não é visto e
@@ -225,7 +278,8 @@ Reverter: `NYCODE_HEADLESS_MISSING_TOOL=0` ou `harness.headless.missingTool: fal
 - `packages/coding-agent/test/extensions/headless-lean/parity.test.ts` e `read-parity.test.ts` (item 10).
 - `packages/coding-agent/test/extensions/headless-lean/missing-tool.test.ts` e
   `test/suite/extensions/headless-missing-tool.test.ts` (item 11; a suíte passa pelo `session.prompt` real).
-- `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25, item 10).
+- `packages/coding-agent/test/extensions/headless-lean/savings.test.ts` (item 15).
+- `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25, item 10; J4-26 e J4-27, item 15).
 
 ## Reverter
 

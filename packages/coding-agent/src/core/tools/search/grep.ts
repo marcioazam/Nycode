@@ -153,6 +153,8 @@ export function createGrepToolDefinition(
 		label: "grep",
 		description: `Search file contents for a pattern. Returns matching lines with file paths and line numbers. Respects .gitignore. Output is truncated to ${DEFAULT_LIMIT} matches or ${DEFAULT_MAX_BYTES / 1024}KB (whichever is hit first). Long lines are truncated to ${GREP_MAX_LINE_LENGTH} chars.`,
 		promptSnippet: grepToolSystemPromptContribution.snippet,
+		// Waits for the earlier calls of the message that may write, so it sees their result.
+		concurrency: "reader",
 		// without searchV2 the schema is grepSchemaV2 minus its two optional fields
 		parameters: v2 ? grepSchemaV2 : (grepSchema as typeof grepSchemaV2),
 		async execute(

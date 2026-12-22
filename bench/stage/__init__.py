@@ -6,6 +6,7 @@ from pathlib import Path
 # Arms that build a stage from this checkout (arms.toml `stage_prefix` names it; `bench-nycode` is the default).
 STAGED_ARMS = (
     "nycode",
+    "nycode-savings-off",
     "nycode-todo-v1",
     "nycode-todo-v2",
     "nycode-mcp-hybrid",
