@@ -88,8 +88,9 @@ describe("tool renderer examples", () => {
 		const withRenderer = await getSessionState(extensionPath, tools);
 
 		expect(withRenderer.systemPrompt).toBe(baseline.systemPrompt);
-		// Two full sessions plus a cold jiti load of the example: ~3 s idle, past 30 s on a loaded host (gate 2026-12-06).
-	}, 60_000);
+		// Two full sessions, and jiti translates ~1,000 source modules when its cache is cold (every gate): 10 s alone,
+		// past 60 s with coverage on a loaded host (gate 2026-12-22). A ceiling, not a delay.
+	}, 180_000);
 
 	it("keeps minimal mode's edit tool in the default shell", async () => {
 		// Regression test for https://github.com/earendil-works/pi/issues/10072
