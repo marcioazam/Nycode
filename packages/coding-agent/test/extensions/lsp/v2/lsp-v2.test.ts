@@ -165,6 +165,9 @@ describe("diagnostics with lspV2", () => {
 	// Since main's #465, lsp_diagnostics opens and syncs a file itself, so not_opened is left for a file it may not
 	// open (over maxFileSizeBytes) and a never-edited small file reads as the server's answer.
 	it("says cold instead of clean when the server did not publish, and not_opened/no_server for lsp_diagnostics", async () => {
+		// The hook waits 4 s at most, and a loaded machine can take longer to start the server: start it with another file.
+		write("first.txt", "fine\n");
+		await call("lsp_diagnostics", { path: "first.txt" });
 		write("quiet.txt", "SILENT\n");
 		expect(await afterWrite("quiet.txt")).toContain("verdict=cold");
 		write("other.txt", `${"x".repeat(5000)}\n`);

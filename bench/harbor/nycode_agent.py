@@ -32,6 +32,7 @@ _AGENT_ENV = {
 # Allowlist, never a blanket copy of os.environ: the host env holds secrets.
 _ARM_ENV = (
     "NYCODE_TODO_SYNC_V2",
+    "NYCODE_BASH_ARG_NOTE",
     "NYCODE_MCP_TOOL_SEARCH",
     "NYCODE_MCP_AUTO_CODEMODE",
     "NYCODE_HEADLESS_TRIM",

@@ -1336,3 +1336,29 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   Testes: `bench/tests/test_stats.py`, `bench/tests/parity/test_parity.py`, `bench/tests/classify/test_adaptive.py`,
   `bench/tests/classify/test_prhistory.py`, `bench/dimensions/test_rule.py`. Rollback: voltar as três constantes
   para 1,10 e reverter os testes e o texto.
+
+## ADR-0067: argumento obrigatório ausente em Python ganha uma nota no resultado do `bash` (2026-12-22, proposta)
+
+- Contexto: quando uma biblioteca recusa uma chamada por falta de um argumento obrigatório, o modelo costuma pôr um
+  valor de enfeite, a chamada passa e o resultado sai errado sem erro. Em `mteb-retrieve` (Terminal-Bench 2.1) isso
+  aconteceu nas 42 execuções guardadas do Nycode, com 0 acertos
+  ([pesquisa](research/2026-12-22-argumento-obrigatorio-ausente.md)).
+- Opções: (a) manter; (b) uma regra no prompt; (c) uma nota no resultado do `bash` quando o erro aparece; (d) recusar a
+  próxima chamada até o modelo ler a documentação.
+- Decisão: (c), proposta. `withMissingArgumentNote` (`src/core/agent-session/tools/missing-argument-note.ts`) procura,
+  no começo de uma linha do resultado, `TypeError: … missing N required … argument(s): …` e põe no fim um bloco que
+  manda ler o que o argumento e os vizinhos fazem, preencher os que descrevem a entrada e usar o ajuste que a biblioteca
+  tem para ela. A (b), com as mesmas duas ideias, também resolve (9 de 10 execuções da tarefa; uma primeira redação, sem
+  a segunda ideia, 0 de 10), mas soma ~70 tokens a todo pedido para um erro raro (42 das 3.578 execuções guardadas), e a
+  nota não soma nenhum. A (d) trava quem já sabe o valor. A nota fica de fora de chamadas feitas por outra ferramenta,
+  cujo script lê o texto, e dos erros em `lambda`, em função dentro de outra e em `self`, que são do código do próprio
+  agente. O braço de controle é `nycode-arg-note-off`. Adotada só se o A/B pré-registrado (texto em
+  `docs/bench/goal-2026-12-18/prereg/hn13-ab-prereg.md`, com os dados; [registro](bench/goal-2026-12-18.md)) passar a
+  regra da ADR-0060: acerto maior com P >= 0,80 e US$/acerto até 1,25.
+- Consequências: nenhum token a mais no pedido; ~110 tokens quando o erro aparece. Só o Python é coberto, e só esse
+  erro: uma chamada com o argumento errado, sem erro, continua sem aviso. Fora do Terminal-Bench, em 11 casos escritos
+  para o teste, ela ajudou em 1, não mudou os outros 5 em que podia ajudar e não atrapalhou nos 5 em que podia. O efeito
+  no produto ainda não foi medido. Testes: `test/core/agent-session/tools/missing-argument-note.test.ts`,
+  `tool-call-hooks.test.ts` e o T81 de `test/e2e/tools/shell.e2e.test.ts`.
+- Reverter: `NYCODE_BASH_ARG_NOTE=0`; se o A/B reprovar, esta entrada passa a "descontinuada" e o PR fecha; para tirar o
+  item, apagar `missing-argument-note.ts` e o seu uso em `tool-call-hooks.ts`, a variável e o braço.

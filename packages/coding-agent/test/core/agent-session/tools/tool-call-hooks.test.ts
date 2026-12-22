@@ -54,3 +54,28 @@ describe("rewritten tool input", () => {
 		});
 	});
 });
+
+describe("the note for a missing required argument", () => {
+	const state = {
+		extensionRunner: { hasHandlers: () => false, hasUI: () => false },
+		experimental: () => false,
+		models: { limitsModel: () => undefined },
+		settingsManager: { getImageAutoResize: () => false },
+	} as unknown as SessionState;
+	const content = [{ type: "text", text: "TypeError: f() missing 1 required positional argument: 'mode'" }];
+	const bashResult = (parentToolCallId?: string) =>
+		new ToolCallHooks(state).afterToolCall(
+			{ toolCall: { id: "c1", name: "bash" }, args: {}, result: { content }, isError: false } as never,
+			parentToolCallId,
+		);
+
+	it("follows the output of a bash call of the model", async () => {
+		const result = await bashResult();
+		expect(result?.isError).toBe(false);
+		expect(result?.content).toEqual([content[0], { type: "text", text: expect.stringMatching(/^\[`mode`: /) }]);
+	});
+
+	it("stays out of a call another tool made, whose script parses the text", async () => {
+		expect(await bashResult("parent")).toBeUndefined();
+	});
+});

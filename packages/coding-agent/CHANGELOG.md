@@ -20,6 +20,7 @@
 - `bash` and `powershell` commands get the `TRACEPARENT` of their `execute_tool` span; MCP `tools/call` requests carry `params._meta.traceparent` when OTLP trace export is configured
 - `nycode.llm.time_to_first_token` histogram and `nycode.llm.time_to_first_token_ms` on `chat` spans; `error.type` on failed spans; model-call log records carry the `EventName` `nycode.api_request` / `nycode.api_error`
 - [Observability](docs/observability.md) documents the trace model, the exported signals, the environment variables and the local files
+- A `bash` result with Python's `TypeError: f() missing 1 required … argument` ends with a note that says to read what the argument, and the ones next to it, do before choosing a value; a placeholder made the call run and return a wrong result with no error. `NYCODE_BASH_ARG_NOTE=0` turns it off
 - `tui.app.debug` action (default `shift+ctrl+d`, the same chord as before) in `keybindings.json`, its schema, [Keybindings](docs/keybindings.md) and the shortcut editor, so the debug chord can be rebound or disabled
 
 ### Changed

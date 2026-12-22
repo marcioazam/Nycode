@@ -80,6 +80,7 @@ docs/research/2026-12-18-* | \b[Pp]i\b|pi-[a-z]+ | produto-externo | research of
 docs/research/2026-12-19-* | \b[Pp]i\b|pi-[a-z]+ | produto-externo | research of the 2026-12-18 goal maps Nycode's execution against that of the Pi 1.8.0 reference product
 docs/research/2026-12-20-* | \b[Pp]i\b|pi-[a-z]+ | produto-externo | research of the 2026-12-18 goal (cycle 3) reads the Claude Code and Pi 1.8.0 reference runs of round (i)
 docs/research/2026-12-21-* | \b[Pp]i\b|pi-[a-z]+ | produto-externo | research of the 2026-12-18 goal (cycle 4, H-N7) compares Nycode with the Claude Code and Pi 1.8.0 reference runs of round (i)
+docs/research/2026-12-22-* | \b[Pp]i\b|pi-[a-z]+ | produto-externo | research of the 2026-12-18 goal (cycle 31, H-N13) reads the Claude Code and Pi 1.8.0 reference runs of round (i)
 docs/MEMORY.md | agent/pi\.txt|pi-vanilla | produto-externo | literal names of the Harbor trace file and of the stored benchmark arm in the bench entries
 docs/research/2026-12-02-observabilidade-sota.md | \bpi\b|pi-observabilidade | produto-externo | observability research cites the upstream agent's session format and docs as a source
 docs/perf/leveza-sota-2026-12-10.md | \bPi\b | produto-externo | the startup and idle record measures Pi 1.8.0 as the external reference product of its scorecard, like the bench records

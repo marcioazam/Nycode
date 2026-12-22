@@ -392,7 +392,8 @@ for await (const line of rl) {
 					}, 250);
 				});
 			void invocation.then(async (result) => {
-				if (text.includes("bridge delayed")) await new Promise((resolve) => setTimeout(resolve, 500));
+				if (text.includes("bridge delayed"))
+					await new Promise((resolve) => setTimeout(resolve, Number(process.env.FAKE_BRIDGE_DELAY_MS ?? 500)));
 				if (bridgePromptId !== id) return;
 				bridgePromptId = undefined;
 				if (reportUsage) usageUpdate(1800);

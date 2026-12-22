@@ -49,6 +49,17 @@ describe("bash", () => {
 		expect(results[0]).toContain('Validation failed for tool "bash"');
 		expect(results[0]).toContain("command: missing");
 	});
+
+	test("T81 a Python call refused for a missing argument gets a note; NYCODE_BASH_ARG_NOTE=0 turns it off", async () => {
+		const error = "TypeError: f() missing 1 required keyword-only argument: 'mode'";
+		const step = () => toolCall("bash", { command: `echo "${error}"` });
+		const { results } = await runTools(box, llm, [step()]);
+		expect(results[0]).toContain(`${error}\n`);
+		expect(results[0]).toContain("[`mode`: a required argument that you did not set");
+		const off = await runTools(box, llm, [step()], [], { NYCODE_BASH_ARG_NOTE: "0" });
+		expect(off.results[0]).toContain(error);
+		expect(off.results[0]).not.toContain("[`mode`");
+	});
 });
 
 const SEARCH = ["--tools", "read,grep,find,ls"];

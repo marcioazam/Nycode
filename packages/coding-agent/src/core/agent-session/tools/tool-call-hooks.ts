@@ -20,6 +20,7 @@ import { withTimeoutHint } from "../../tools/shell/bash-timeout.ts";
 import { capToolResultContent } from "../../tools/tool-result-cap.ts";
 import type { SessionState } from "../state/session-state.ts";
 import { NestedToolCallRunner } from "../turn/nested-tool-calls.ts";
+import { withMissingArgumentNote } from "./missing-argument-note.ts";
 
 export class ToolCallHooks {
 	readonly #s: SessionState;
@@ -150,11 +151,12 @@ export class ToolCallHooks {
 				nested: parentToolCallId !== undefined,
 			}),
 		);
+		const noted = parentToolCallId === undefined ? withMissingArgumentNote(toolCall.name, hinted) : hinted;
 		const loopNote =
 			parentToolCallId === undefined && this.#s.experimental("loopGuard")
 				? this.#s.toolLoopGuard.record(toolCall.name, args)
 				: undefined;
-		const content = loopNote ? [...hinted, { type: "text" as const, text: loopNote }] : hinted;
+		const content = loopNote ? [...noted, { type: "text" as const, text: loopNote }] : noted;
 		// Runs after the extension hook so images injected or replaced by extensions are normalized too.
 		const resizeOptions = this.#s.models.limitsModel()?.inputLimits?.images?.resize;
 		const normalizedContent = await normalizeToolResultImages(content, {
