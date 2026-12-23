@@ -178,10 +178,10 @@ describe("adaptive charsPerToken calibration (Achado 06)", () => {
 });
 
 describe("algorithmic compaction mode and fail-safe fallback (Achado 06)", () => {
-	it("runs opt-in algorithmic mode in < 20ms with 0 LLM calls and preserves goals, files, and active errors", async () => {
+	it("runs opt-in algorithmic mode in < 20ms of CPU with 0 LLM calls and preserves goals, files, and active errors", async () => {
 		let llmCalls = 0;
 		const prep = makeSamplePreparation({ mode: "algorithmic" });
-		const t0 = performance.now();
+		const cpu0 = process.cpuUsage(); // not wall time, which counts the wait for a processor on a loaded machine
 		const result = await compact(
 			prep,
 			FAKE_MODEL,
@@ -195,10 +195,10 @@ describe("algorithmic compaction mode and fail-safe fallback (Achado 06)", () =>
 				throw new Error("should never call LLM in algorithmic mode");
 			},
 		);
-		const elapsedMs = performance.now() - t0;
+		const cpu = process.cpuUsage(cpu0);
 
 		expect(llmCalls).toBe(0);
-		expect(elapsedMs).toBeLessThan(20);
+		expect((cpu.user + cpu.system) / 1000).toBeLessThan(20);
 		expect(result.summary).toContain("Fix invoice rounding failure");
 		expect(result.summary).toContain("negative discounts");
 		expect(result.summary).toContain("AssertionError: expected 500 received 499");

@@ -274,8 +274,6 @@ describe.concurrent("todo.staleReminder", () => {
 
 describe.concurrent("tools.timeouts.mcp_call", () => {
 	const slow = () => toolCall("mcp__fx__slow", {});
-	// The time the server has to start is by default at most mcp_call, 1 s here: too short on a loaded machine.
-	const env = { NYCODE_MCP_STARTUP_TIMEOUT_MS: "15000" };
 
 	test("J4-5 a call slower than the setting is cut with a timeout error; a larger value lets it finish", async ({
 		llm,
@@ -284,7 +282,7 @@ describe.concurrent("tools.timeouts.mcp_call", () => {
 		declareSlowMcp(box);
 		box.setSettings({ tools: { timeouts: { mcp_call: 1000 } } });
 		llm.script(slow(), reply("done"));
-		const cut = await runCli(box, ["-p", "go"], { env });
+		const cut = await runCli(box, ["-p", "go"]);
 		expect(cut.code, cut.stderr).toBe(0);
 		const timedOut = lastResults(llm.turns());
 		expect(timedOut).toContain("MCP request timed out after 1000ms");
@@ -300,7 +298,7 @@ describe.concurrent("tools.timeouts.mcp_call", () => {
 		declareSlowMcp(box);
 		box.setSettings({ tools: { timeouts: { mcp_call: 50 } } });
 		llm.script(slow(), reply("done"));
-		const run = await runCli(box, ["-p", "go"], { env });
+		const run = await runCli(box, ["-p", "go"]);
 		expect(run.code, run.stderr).toBe(0);
 		expect(lastResults(llm.turns())).toContain("MCP request timed out after 1000ms");
 	});
