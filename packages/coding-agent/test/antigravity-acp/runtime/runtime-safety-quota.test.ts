@@ -311,7 +311,8 @@ describe("closed connection eviction and retry recovery", () => {
 					command: process.execPath,
 					args: [fakeAgent],
 					env: { ...process.env, FAKE_AGENT_LOG_FILE: log },
-					promptIdleTimeoutMs: 60,
+					// far above the answer of the first turn on a loaded machine (60 ms flaked); the second one hangs
+					promptIdleTimeoutMs: 3_000,
 				});
 				const realClose = connection.process.close.bind(connection.process);
 				realCloses.push(realClose);

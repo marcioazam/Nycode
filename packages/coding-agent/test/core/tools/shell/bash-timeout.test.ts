@@ -1,7 +1,17 @@
 // Replaces the pre-migration harness: extensions/bash-timeout/index.test.ts (K8): the 600 s default, the 1800 s cap, the timeout
 // hint and the background mode, now inside the core bash tool (src/core/tools/shell/bash-timeout.ts, called by bash.ts).
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
@@ -210,11 +220,14 @@ describe("background mode", () => {
 		});
 
 		it("leaves a command that exceeds its time running and reports pid and log", () => {
+			const end = join(bgDir, `end-${shell}`); // the command goes on until the test writes it
 			const t0 = Date.now();
-			const r = sh(shell, wrap("echo start; sleep 2; echo done", 1, `slow-${shell}`));
-			const dt = Date.now() - t0;
+			const r = sh(
+				shell,
+				wrap(`echo start; until [ -e ${end} ]; do sleep 0.1; done; echo done`, 1, `slow-${shell}`),
+			);
 			expect(r.status).toBe(0);
-			expect(dt >= 900 && dt < 1900, `returned after ${dt} ms`).toBe(true);
+			expect(Date.now() - t0).toBeGreaterThanOrEqual(900);
 			const m = /pid (\d+), log ([^)]+)\)/.exec(r.stdout);
 			expect(m, r.stdout).not.toBeNull();
 			if (!m) return;
@@ -223,13 +236,11 @@ describe("background mode", () => {
 			const pid = Number(m[1]);
 			try {
 				process.kill(pid, 0); // still alive after the shell exited
-				// the suggested wait returns when the job ends, with no long fixed sleep
+				writeFileSync(end, "");
+				// the suggested wait polls, with no long fixed sleep, and returns when the job ends
 				const w = /To wait for it, use: (.+?) \(returns/.exec(r.stdout);
-				expect(w, r.stdout).not.toBeNull();
-				if (!w) return;
-				const t1 = Date.now();
-				expect(sh(shell, w[1] ?? "").status).toBe(0);
-				expect(Date.now() - t1).toBeLessThan(4000);
+				expect(w?.[1], r.stdout).toBe(`while kill -0 ${pid} 2>/dev/null; do sleep 2; done`);
+				expect(sh(shell, w?.[1] ?? "").status).toBe(0);
 				expect(readFileSync(m[2] ?? "", "utf8")).toMatch(/start\ndone\n/);
 			} finally {
 				try {

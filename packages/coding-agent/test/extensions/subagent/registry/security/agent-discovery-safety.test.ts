@@ -2,7 +2,7 @@
 // special files (such as /dev/zero), must enforce a size cap on agent definitions,
 // and must confine project-agent symlinks to the project agents directory while
 // preserving small regular-file symlinks for user agents.
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -36,7 +36,7 @@ describe("agent discovery symlink and size safety (S02G3R1-003)", () => {
 
 	it.skipIf(process.platform === "win32")(
 		"completes in bounded time and ignores project and user symlinks targeting /dev/zero",
-		() => {
+		async () => {
 			writeFileSync(join(projectDir, ".claude", "agents", "ok.md"), VALID_AGENT("ok-project"));
 			symlinkSync("/dev/zero", join(projectDir, ".claude", "agents", "hang-project.md"));
 			symlinkSync("/dev/zero", join(agentDir, "agents", "hang-user.md"));
@@ -47,26 +47,41 @@ describe("agent discovery symlink and size safety (S02G3R1-003)", () => {
 			const probe = join(tmp, "probe.mjs");
 			writeFileSync(
 				probe,
-				`import { discoverAgents } from ${JSON.stringify(agentsModuleUrl)};
+				`import { writeSync } from "node:fs";
+import { discoverAgents } from ${JSON.stringify(agentsModuleUrl)};
+writeSync(1, "loaded\\n");
 const res = discoverAgents(process.argv[2], "both");
 process.stdout.write(JSON.stringify(res.agents.map((a) => a.name)));
 `,
 			);
 
-			const run = spawnSync(process.execPath, [probe, projectDir], {
-				env: { ...process.env, NYCODE_CODING_AGENT_DIR: agentDir },
-				encoding: "utf8",
-				timeout: 2_000,
+			// The 5 s count from the first line, when the module is loaded: how long node takes to start says nothing about the
+			// discovery. A read of /dev/zero never ends and takes about 1 GB of memory per second, so the bound stays short.
+			const run = await new Promise<{ code: number | null; signal: string | null; out: string }>((done, fail) => {
+				const child = spawn(process.execPath, [probe, projectDir], {
+					env: { ...process.env, NYCODE_CODING_AGENT_DIR: agentDir },
+					stdio: ["ignore", "pipe", "ignore"],
+				});
+				let out = "";
+				let limit: NodeJS.Timeout | undefined;
+				child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+					out += chunk;
+					limit ??= setTimeout(() => child.kill("SIGKILL"), 5_000);
+				});
+				child.on("error", fail);
+				child.on("close", (code, signal) => {
+					clearTimeout(limit);
+					done({ code, signal, out });
+				});
 			});
 
-			expect(run.error).toBeUndefined();
-			expect(run.signal).toBeNull();
-			expect(run.status).toBe(0);
-			const names = JSON.parse(run.stdout) as string[];
+			expect(run).toMatchObject({ code: 0, signal: null });
+			const names = JSON.parse(run.out.replace("loaded\n", "")) as string[];
 			expect(names).toContain("ok-project");
 			expect(names).not.toContain("hang-project");
 			expect(names).not.toContain("hang-user");
 		},
+		60_000,
 	);
 
 	it("ignores oversized regular agent files exceeding the byte cap", () => {
