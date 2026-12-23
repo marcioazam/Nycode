@@ -43,6 +43,15 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // Real worker threads: a start takes ~0.25 s alone and several times that in a loaded full suite, past the default 1 s.
 const waitFor: typeof vi.waitFor = (callback) => vi.waitFor(callback, { timeout: 10_000 });
 
+/** A script that its own timeout stops while it runs. On a loaded machine a short one ends before the worker has started. */
+async function runPastTimeout(): Promise<Awaited<ReturnType<typeof run>>> {
+	const held = terminations.size;
+	for (let ms = 200; ; ms *= 4) {
+		const result = await run(`// @options: {"timeout_ms": ${ms}}\nwhile (true) {}`);
+		if (terminations.size > held || ms > 10_000) return result;
+	}
+}
+
 describe("codemode worker admission", () => {
 	// #10748: fresh sandboxes must share capacity and retain it until actual worker exit.
 	it.each(["timeout", "abort", "success"] as const)("bounds surviving workers after %s", async (how) => {
@@ -50,14 +59,10 @@ describe("codemode worker admission", () => {
 		for (let i = 0; i < 2; i++) {
 			const controller = new AbortController();
 			const exitListenersBefore = once.mock.calls.filter(([event]) => event === "exit").length;
-			const pending = run(
+			const pending =
 				how === "timeout"
-					? '// @options: {"timeout_ms": 200}\nwhile (true) {}'
-					: how === "abort"
-						? "while (true) {}"
-						: "return 1",
-				controller.signal,
-			);
+					? runPastTimeout()
+					: run(how === "abort" ? "while (true) {}" : "return 1", controller.signal);
 			if (how === "abort") {
 				await waitFor(() =>
 					expect(once.mock.calls.filter(([event]) => event === "exit").length).toBeGreaterThan(
