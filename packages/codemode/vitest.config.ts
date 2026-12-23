@@ -5,6 +5,7 @@ export default defineConfig({
 		globals: true,
 		environment: "node",
 		reporters: process.env.GITHUB_ACTIONS ? ["dot", "github-actions"] : ["dot"],
+		testTimeout: 30_000, // as in the other packages: a real worker takes over 5 s to start on a loaded machine
 		// Run with `--coverage`; the repository contract is 80% in every first-party file.
 		coverage: {
 			provider: "v8",
