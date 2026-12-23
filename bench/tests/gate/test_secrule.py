@@ -106,7 +106,7 @@ def test_neutral_runs_the_security_first_stage_and_neutralises_security_rule() -
             "error": None,
         }
 
-    # 8 common tasks + 1 security task, all passing in base; candidate cost is +8% (COST1=1.05 < 1.08 <= COST_MAX=1.10)
+    # 8 common tasks + 1 security task, all passing in base; candidate cost is +8% (COST1=1.05 < 1.08 <= COST_MAX=1.25)
     # so look 1 continues into look 2, where security tasks must stay at k3 (not be extended to 5 reps).
     common_tasks = [
         gs.Task(

@@ -47,7 +47,7 @@ Task = tuple[str, str]
 
 FOCUS = "nycode"
 RATE_MARGIN = stats_paired.DEFAULT_DELTA_NI  # 0.03 on a rate
-RATIO_MARGIN = stats.COST_MAX  # 1.10 on a geometric-mean ratio
+RATIO_MARGIN = 1.10  # fixed on a geometric-mean ratio; independent of the bench-pr cost margin since 2026-12-21
 MIN_P = 0.80
 MAX_INFRA = (
     stats_paired.MAX_INFRA_ERR

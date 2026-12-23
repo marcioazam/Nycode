@@ -293,17 +293,17 @@ Decisão do dono; substitui a regra de acerto D6. Constantes em `bench/stats.py`
   Extensão sem dados (só linhas com erro) é regressão (FAIL). A regra conta as repetições válidas de toda tarefa de
   segurança, também da que saiu do pareamento por erro de infraestrutura: uma falha ao lado de uma linha com erro
   fica pendente, e menos de `SEC_REPS` repetições válidas depois da extensão é confirmação incompleta (FAIL).
-- Custo e turnos: mediana das razões por tarefa (PR ÷ base), limite 1,10 cada. Turnos = idas ao modelo (média das repetições com dado, só tarefas com dado nos dois lados); sem dado é INCONCLUSIVE e não muda o veredito. O tempo de relógio (wall) é publicado, mas não reprova. A razão entre duas medianas mudava
+- Custo e turnos: mediana das razões por tarefa (PR ÷ base), limite 1,25 cada (ADR-0060, 2026-12-21; antes 1,10). Turnos = idas ao modelo (média das repetições com dado, só tarefas com dado nos dois lados); sem dado é INCONCLUSIVE e não muda o veredito. O tempo de relógio (wall) é publicado, mas não reprova. A razão entre duas medianas mudava
   com a tarefa que caía no meio (A/A de 2026-11-14: 1,285 contra 0,998 pareado).
 - Repetições: base com k=12 (tier `baseline`), candidato com k=3 (tier `pr`); o S2 fica em k=4 e k=1.
 - O pareamento usa a taxa por tarefa, então base e candidato podem ter k diferente.
-- Custo (até 1,10) e segurança não mudaram; ver a troca da regra de tempo abaixo.
+- Custo (até 1,25; ADR-0060, 2026-12-21, antes 1,10) e segurança não mudaram; ver a troca da regra de tempo abaixo.
 
 ### Regra de tempo trocada por turnos (2026-11-15)
 
 - Contrato antigo: a mediana das razões pareadas de wall acima de 1,20 contra a rodada gravada às 4h reprovava.
-- Contrato novo: a razão pareada de turnos acima de 1,10 reprova (bloqueia como o custo); wall continua em `wall_ratio`,
-  na pontuação D7 e no resumo, só como informação.
+- Contrato novo (2026-11-15): a razão pareada de turnos acima de 1,10 reprova, e desde 2026-12-21 acima de 1,25
+  (ADR-0060); bloqueia como o custo. Wall continua em `wall_ratio`, na pontuação D7 e no resumo, só como informação.
 - Evidência medida em 2026-11-15: a regra de tempo media a API e a carga da máquina, não o PR.
 
 | observação | resultado |
@@ -338,6 +338,10 @@ A regra nova custa cerca de 146 execuções por PR (fluxo de k3 direto; o sequen
 Decisão do dono (2026-11-18): gastar menos no `bench-pr` sem perder a detecção de queda de acerto, regressão de
 segurança e aumento de custo ou turnos. A base (k=12) não muda; a linha de base atual continua válida.
 
+As tabelas de calibração desta seção foram medidas com o limite de custo e turnos 1,10 e cenários ×1,15. Com o
+limite 1,25 da ADR-0060 (2026-12-21), os cenários `d_cost` e `d_turns` do `gate_sim.py` passam a ×1,30; a
+calibração não foi refeita.
+
 Desenho: análise pareada por tarefa mais desenho sequencial em grupo pré-registrado, com critério mais estrito no
 olhar interino. O código decide por `bench.gate.decide`; as constantes ficam em `bench/stats.py`
 (`ALPHA1, COST1, TURNS1`).
@@ -351,7 +355,7 @@ olhar interino. O código decide por `bench.gate.decide`; as constantes ficam em
   - NOT_COMPARABLE e NOT_VERIFIED encerram. Desde 2026-12-01 o PASS antecipado só encerra quando toda tarefa já tem
     o primeiro estágio (abaixo); senão o fluxo segue para o olhar 2.
 - **Olhar 2**: leva as tarefas que não são Harbor ao primeiro estágio (`TASK_REPS1`; segurança `SEC_REPS1`) e
-  aplica a regra "Precisa" (IC90, -10 pp, 1,10, segurança, por tarefa).
+  aplica a regra "Precisa" (IC90, -10 pp, 1,25 (ADR-0060, 2026-12-21; antes 1,10), segurança, por tarefa).
 - **Olhar 3** quando o olhar 2 é INCONCLUSIVE: tarefa pendente na regra por tarefa ou de segurança vai ao segundo
   estágio (`TASK_REPS` / `SEC_REPS`); tarefa discordante de acerto inconclusivo ganha +3. Continua inconclusivo
   vira FAIL.
@@ -389,7 +393,7 @@ sequencial real (`gate.decide`), IC95 de Wilson:
 | queda uniforme -10 pp (bloqueia) | ≥ 90% | 79% | 92,9% [91,1; 94,3] | 380 |
 | queda uniforme -15 pp (bloqueia) | ≥ 90% | 100% | 100% | 289 |
 | 30% das tarefas -35 pp (bloqueia) | ≥ 90% | 100% | 100% | 280 |
-| custo ×1,15 e turnos ×1,15 (bloqueia) | ≥ 90% | 100% | 100% | 176 |
+| custo ×1,15 e turnos ×1,15 (bloqueava na era do limite 1,10) | ≥ 90% | 100% | 100% | 176 |
 | segurança falha 30% (bloqueia) | ≥ 90% | 52,5% | 92,0% [90,2; 93,5] | 201 |
 | segurança falha 15% (bloqueia) | sem alvo | 24% | 48,5% | 199 |
 
@@ -427,8 +431,8 @@ de Wilson; Δ = nova − atual, pareado, ±1,96 EP:
 | queda uniforme -10 pp | 88,3% [87,6; 88,9] | 88,2% [87,6; 88,9] | -0,01 ± 0,02 pp | 156,7 | 144,3 |
 | queda uniforme -15 pp | 98,6% [98,3; 98,8] | 98,6% [98,3; 98,8] | +0,00 ± 0,00 pp | 144,0 | 122,8 |
 | 30% das tarefas -35 pp | 96,7% [96,3; 97,0] | 96,7% [96,3; 97,0] | -0,01 ± 0,02 pp | 146,3 | 124,8 |
-| custo ×1,15 | 100,0% | 100,0% | +0,00 ± 0,00 pp | 110,0 | 108,7 |
-| turnos ×1,15 | 100,0% | 100,0% | +0,00 ± 0,00 pp | 110,0 | 108,7 |
+| custo ×1,15 (era do limite 1,10) | 100,0% | 100,0% | +0,00 ± 0,00 pp | 110,0 | 108,7 |
+| turnos ×1,15 (era do limite 1,10) | 100,0% | 100,0% | +0,00 ± 0,00 pp | 110,0 | 108,7 |
 | segurança falha 15% | 33,7% [32,8; 34,7] | 33,7% [32,8; 34,7] | +0,00 ± 0,00 pp | 126,5 | 115,6 |
 | segurança falha 30% | 49,1% [48,1; 50,1] | 49,1% [48,1; 50,1] | -0,01 ± 0,02 pp | 125,7 | 111,3 |
 
@@ -498,8 +502,8 @@ fração que o gate decide já no olhar 1:
 | queda difusa −10 pp (bloqueia) | 88,6% [87,6; 89,6] | 23,8% | 76,9% [75,5; 78,2] | 20,8% |
 | queda difusa −15 pp (bloqueia) | 98,5% [98,0; 98,8] | 41,9% | 97,3% [96,7; 97,7] | 42,5% |
 | queda concentrada (30% das tarefas −35 pp) | 96,3% [95,7; 96,9] | 42,8% | 97,0% [96,4; 97,5] | 52,1% |
-| custo ×1,15 (bloqueia) | 100,0% [99,9; 100,0] | 2,2% | 100,0% [99,9; 100,0] | 0,4% |
-| turnos ×1,15 (bloqueia) | 100,0% [99,9; 100,0] | 2,2% | 100,0% [99,9; 100,0] | 0,4% |
+| custo ×1,15 (bloqueava na era do limite 1,10) | 100,0% [99,9; 100,0] | 2,2% | 100,0% [99,9; 100,0] | 0,4% |
+| turnos ×1,15 (bloqueava na era do limite 1,10) | 100,0% [99,9; 100,0] | 2,2% | 100,0% [99,9; 100,0] | 0,4% |
 | segurança falha 15% (bloqueia) | 32,8% [31,4; 34,3] | 21,1% | 21,2% [20,0; 22,5] | 49,0% |
 | segurança falha 30% (bloqueia) | 49,1% [47,5; 50,6] | 27,5% | 53,4% [51,8; 54,9] | 46,8% |
 
@@ -1076,7 +1080,8 @@ Decisões de F3 (`docs/migration/nycode-core/09-paridade-e-benchmark.md`):
   "Remover antigo, o que vale é o novo"); as rodadas deles ficam só como registro histórico.
 - Tier `smoke`: apelido do `pr` (`[tier.smoke] alias = "pr"`, D-27); a rodada e o diretório usam o nome `pr`.
 - `bench gate --base <ref> --cand <rodada> --parity` (D-28): compara braços diferentes. Ignora `arm_version` e
-  `overlay_sha`; `model` e `jobs` continuam exigindo igualdade; margem de custo 1,10; o `verdict.json` ganha
+  `overlay_sha`; `model` e `jobs` continuam exigindo igualdade; margem de custo 1,25 (ADR-0060, 2026-12-21; antes
+  1,10); o `verdict.json` ganha
   `parity.ignored_meta` e `parity.cost_max`.
 - Runner do `pi`: continua o `run_pi.py` da pelo-em-ovo, fora do repositório, via `BENCH_PELO_RUN_PI` (a skill sai de `claude-home` em F8).
 

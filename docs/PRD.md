@@ -12,7 +12,7 @@ atualização e são difíceis de reproduzir.
 ## Usuários
 
 - Desenvolvedores que usam um agente de código no terminal, com seus próprios provedores e chaves.
-- O mantenedor, que mede o produto em benchmarks e decide por custo x benefício.
+- O mantenedor, que mede o produto em benchmarks e decide por acerto primeiro e custo segundo.
 
 ## Objetivo e métricas
 
@@ -24,7 +24,8 @@ Custo próximo do agente de origem sem harness, acerto pelo menos igual ao do Cl
 | custo por tarefa resolvida | mesmas rodadas | idem |
 | decisão | diferença com intervalo; "à frente" só com probabilidade ≥ 0,80 | `README.md`, "Benchmarks" |
 
-Prioridade do dono: custo x benefício primeiro (máximo de acertos com máxima economia); velocidade vem depois.
+Prioridade do dono (2026-12-21): acerto primeiro, custo segundo (não inferioridade de US$/acerto com margem 1,25);
+velocidade vem depois.
 
 ## Escopo
 

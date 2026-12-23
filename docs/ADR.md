@@ -677,6 +677,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   sentinelas com selo quebrado, PR que mexe nas entradas da seleção) usa a margem sem escala. Peça isolada usa as
   3-6 tarefas que mais a exercitam mais 4 sentinelas congeladas, k2, com a margem escalada pela população
   (piso -0,5). Segurança roda todos os casos `sec-*` em k3. O último anel é sempre o tier `pr` (o gate de hoje).
+  Margem de custo e turnos mudada para 1,25 pela ADR-0060 (2026-12-21).
 - Consequências: o mapa peça->tarefa vem dos traces guardados do Nycode; hoje só `tool:bash` e `tool:read` têm
   tarefa, e as outras 53 peças estão em `known_uncovered` (rodam como core). Toda a economia do replay vem da
   decisão no olhar 1 em mudanças core. Uma peça nova sem tarefa e fora de `known_uncovered` falha
@@ -1311,3 +1312,27 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   `test/extensions/headless-lean/missing-tool.test.ts`, `test/suite/extensions/headless-missing-tool.test.ts` e o
   E2-4b de `test/e2e/process/run.e2e.test.ts`. Rollback: `harness.headless.missingTool: false` ou
   `NYCODE_HEADLESS_MISSING_TOOL=0`; reverter o PR tira o item.
+
+## ADR-0060: acerto primeiro, custo segundo: margem de custo e de turnos do bench-pr em 1,25 (2026-12-21, aceita)
+
+- Contexto: o dono, em 2026-12-21: "Modifique regras, documentos, goal e etc... Acerto First e Custo Second". Até
+  aqui as regras do ADR e o PRD diziam "custo x benefício primeiro", e o `bench-pr` reprovava razão pareada de custo
+  ou de turnos acima de 1,10. Uma mudança que gasta uma chamada a mais ao modelo por tarefa para ganhar acerto
+  esbarrava nos turnos. A hipótese H-N1 (acerto maior, custo por execução 1,42× na triagem) e a H-N3 (custo ~1,2×)
+  caíram só pelo custo.
+- Opções: (a) manter 1,10; (b) 1,25 para custo e turnos; (c) sem limite de custo.
+- Decisão: (b). `COST_MAX`, `TURNS_MAX` e `PARITY_COST_MAX` em `bench/stats.py` passam a 1,25; o texto do relatório
+  do gate e o `--help` do `--parity` leem a constante. O `RATIO_MARGIN` de `bench/dimensions/rule.py` fica fixo em
+  1,10 (regras registradas das dimensões das rodadas do goal, que não se movem). Não mudam: regra de acerto
+  (-10 pp, IC90), segurança, regra de 90%, valores do olhar 1 (`ALPHA1, COST1, TURNS1 = 0,01, 1,05, 1,05`).
+  Regra de adoção do goal de 2026-12-18: acerto maior com P >= 0,80 e razão pontual de US$/acerto <= 1,25, ou
+  US$/acerto menor com P >= 0,80 e acerto não inferior (`docs/bench/goal-2026-12-18.md`, "Emenda do dono").
+- Consequências: um PR sem ganho de acerto pode agora somar até 25% de custo e de turnos e ainda passar no
+  `bench-pr`; a regra de adoção do goal (A/B com ganho de acerto) e a revisão de código são a guarda. O e-processo
+  adaptativo (`eprocess`) usa o mesmo limite. A leitura da rodada (i) pelo critério antigo fica como registrada.
+  O efeito declarado de custo e de turnos da ADR-0011 (×1,15) deixa de bloquear; a certeza acima de 90% num efeito
+  de ×1,30 não foi medida (as tabelas de calibração do RUNBOOK são da era do limite 1,10). Publicação: a leitura de
+  custo no README continua razão com IC90; razão >= 1 é "não pior dentro da margem", nunca "mais barato".
+  Testes: `bench/tests/test_stats.py`, `bench/tests/parity/test_parity.py`, `bench/tests/classify/test_adaptive.py`,
+  `bench/tests/classify/test_prhistory.py`, `bench/dimensions/test_rule.py`. Rollback: voltar as três constantes
+  para 1,10 e reverter os testes e o texto.

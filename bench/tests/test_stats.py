@@ -68,9 +68,25 @@ def test_inconclusive_extend_then_fail() -> None:
 
 
 def test_fail_cost() -> None:
-    v = stats.verdict(mk(T), mk(T, cost=1.2), META, META)
+    v = stats.verdict(mk(T), mk(T, cost=1.3), META, META)
     assert v["rules"]["cost"] == "FAIL" and v["verdict"] == "FAIL"
-    assert v["cost_ratio"] == pytest.approx(1.2)
+    assert v["cost_ratio"] == pytest.approx(1.3)
+
+
+# Owner rule 2026-12-21 (ADR-0060): accuracy first, cost and turns are a non-inferiority guard at 1.25.
+@pytest.mark.parametrize(
+    ("ratio", "rule"), [(1.2, "PASS"), (1.25, "PASS"), (1.2501, "FAIL"), (1.3, "FAIL")]
+)
+def test_cost_and_turns_margin_is_125(ratio: float, rule: str) -> None:
+    v = stats.verdict(
+        mk(T, cost=1.0, turns=10), mk(T, cost=ratio, turns=10 * ratio), META, META
+    )
+    assert v["rules"]["cost"] == rule and v["rules"]["turns"] == rule
+    assert (stats.COST_MAX, stats.TURNS_MAX, stats.PARITY_COST_MAX) == (
+        1.25,
+        1.25,
+        1.25,
+    )
 
 
 def test_wall_is_informative_only() -> None:
@@ -80,13 +96,13 @@ def test_wall_is_informative_only() -> None:
 
 
 def test_fail_turns() -> None:
-    v = stats.verdict(mk(T, turns=10), mk(T, turns=12), META, META)
+    v = stats.verdict(mk(T, turns=10), mk(T, turns=13), META, META)
     assert v["rules"]["turns"] == "FAIL" and v["verdict"] == "FAIL"
-    assert v["turns_ratio"] == pytest.approx(1.2) and v["turns_n"] == 20
+    assert v["turns_ratio"] == pytest.approx(1.3) and v["turns_n"] == 20
 
 
 def test_turns_boundary_passes() -> None:
-    v = stats.verdict(mk(T, turns=10), mk(T, turns=11), META, META)
+    v = stats.verdict(mk(T, turns=10), mk(T, turns=12.5), META, META)
     assert v["rules"]["turns"] == "PASS" and v["verdict"] == "PASS"
 
 
@@ -184,14 +200,14 @@ def test_task_rule_ignores_a_task_with_a_short_or_failing_base() -> None:
 
 
 def test_cost_ratio_is_paired_per_task() -> None:
-    """One expensive task doubling must not move the gate; every task 20% dearer must."""
+    """One expensive task doubling must not move the gate; every task 30% dearer must."""
     base = [dict(r, cost_usd=0.01 * (1 + int(r["task_id"][1:]))) for r in mk(T)]
     spike = [dict(r, cost_usd=r["cost_usd"] * (3 if r["task_id"] == "t10" else 1)) for r in base]  # fmt: skip
     v = stats.verdict(base, spike, META, META)
     assert v["cost_ratio"] == 1.0 and v["rules"]["cost"] == "PASS"
-    dearer = [dict(r, cost_usd=r["cost_usd"] * 1.2) for r in base]
+    dearer = [dict(r, cost_usd=r["cost_usd"] * 1.3) for r in base]
     v = stats.verdict(base, dearer, META, META)
-    assert abs(v["cost_ratio"] - 1.2) < 1e-9 and v["rules"]["cost"] == "FAIL"
+    assert abs(v["cost_ratio"] - 1.3) < 1e-9 and v["rules"]["cost"] == "FAIL"
 
 
 def test_not_comparable() -> None:

@@ -87,6 +87,10 @@ def _fmt(x: float | None, nd: int = 3) -> str:
     return "n/a" if x is None else f"{x:.{nd}f}"
 
 
+def _pt(x: float) -> str:
+    return f"{x:.2f}".replace(".", ",")
+
+
 def _extend(
     cmd: str, side: str, d: Path, tasks: list[str], reps: int = EXTEND_REPS
 ) -> None:
@@ -289,8 +293,8 @@ def render_summary(
         + (f" (estendido +{EXTEND_REPS} reps do candidato)" if extended else ""),
         *([f"- Parou no olhar {v['look']} de 3 (gate sequencial: 1 = k1, 2 = {stats.TASK_REPS1} reps por tarefa e {stats.SEC_REPS1} por tarefa de segurança, 3 = {stats.TASK_REPS} e {stats.SEC_REPS} nas que falharam e +{EXTEND_REPS} nas discordantes)"] if v.get("look") else []),
         "- Regras: " + ", ".join(f"{k}={x}" for k, x in v["rules"].items()),
-        f"- Custo mediano: base {_fmt(med(b, 'cost_usd'), 4)} / PR {_fmt(med(c, 'cost_usd'), 4)} (razão pareada {_fmt(v['cost_ratio'])}; limite 1,10)",
-        f"- Turnos (média por tarefa, mediana das razões pareadas): razão {_fmt(v['turns_ratio'])}; limite 1,10; {v['turns_n']} tarefas com dado",
+        f"- Custo mediano: base {_fmt(med(b, 'cost_usd'), 4)} / PR {_fmt(med(c, 'cost_usd'), 4)} (razão pareada {_fmt(v['cost_ratio'])}; limite {_pt(stats.COST_MAX)})",
+        f"- Turnos (média por tarefa, mediana das razões pareadas): razão {_fmt(v['turns_ratio'])}; limite {_pt(stats.TURNS_MAX)}; {v['turns_n']} tarefas com dado",
         f"- Wall p50: base {_fmt(med(b, 'wall_s'), 1)} s / PR {_fmt(med(c, 'wall_s'), 1)} s (razão pareada {_fmt(v['wall_ratio'])}; informativo, não reprova: depende da API e da carga da máquina)",
         f"- Gasto da rodada PR: US$ {sum(r.get('cost_usd') or 0 for r in c if not r.get('source')):.2f} (teto US$ {c_meta.get('budget_usd')})",
         *([f"- Reaproveitadas: {sum(r.get('source') == 'base' for r in c)} execuções da base (tarefas com a mesma chave de execução), {sum(r.get('source') == 'cache' for r in c)} do cache local (mesma chave, rodada anterior)"] if any(r.get("source") for r in c) else []),
