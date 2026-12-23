@@ -1336,3 +1336,34 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   Testes: `bench/tests/test_stats.py`, `bench/tests/parity/test_parity.py`, `bench/tests/classify/test_adaptive.py`,
   `bench/tests/classify/test_prhistory.py`, `bench/dimensions/test_rule.py`. Rollback: voltar as três constantes
   para 1,10 e reverter os testes e o texto.
+
+## ADR-0073: sem teste em jogo, a conferência do `-p` copia cada regra do pedido (2026-12-23, proposta)
+
+- Contexto: a frase de verificação do `<headless>` (`harness.headless.verify`, spec 0002, item 13) levou
+  `plan-people-store-v2` de 5 para 13 de 20. As que ainda falham repetem na asserção a leitura errada que está no
+  código: os dois saem de memória, na mesma mensagem. Quando a regra do pedido é copiada acima da asserção, passam 87 de
+  88 execuções; sem ela, 112 de 182 ([pesquisa](research/2026-12-23-regra-copiada-da-frase.md)).
+- Opções: (a) manter a frase em todo pedido; (b) mandar copiar as regras em todo pedido: funciona (20 de 20), mas quem
+  pede testes deixa de recebê-los no projeto (0 de 48 entregues); (c) a mesma, com a exceção dita na frase: o modelo
+  passa a copiar menos (14 e 17 de 20); (d) o Nycode escolhe a frase pelo pedido e pelo projeto.
+- Decisão: (d), proposta. No `-p` de topo com a paridade, a frase passa a ser `HEADLESS_QUOTE_RULES` (escrever a
+  conferência antes do trabalho, num arquivo temporário, com cada regra do pedido copiada num comentário acima da
+  asserção dela; pular quando nenhum arquivo muda) só quando as duas coisas valem: o primeiro pedido não fala em teste
+  nem aponta para um documento que pode pedir (`MAY_WANT_TESTS`), nem pede o melhor resultado possível (`ASKS_BEST`), e
+  o diretório de trabalho está num repositório git em que `testFilesOf` (`extensions/_shared/project/test-files.ts`) não
+  vê arquivo de teste. No resto fica a frase de antes, sem mudança; a varredura incompleta também cai nela. A escolha
+  vale para a sessão, também quando outro processo a retoma, porque o prefixo em cache não pode mudar no meio. Adotada
+  só se o A/B pré-registrado (texto em `docs/bench/goal-2026-12-18/prereg/hn25-ab-prereg.md`, com os dados;
+  [registro](bench/goal-2026-12-18.md)) passar a regra da ADR-0060: acerto maior com P >= 0,80 e US$/acerto até 1,25.
+- Consequências: nesses pedidos o prefixo cresce 34 tokens; nos outros não muda. No emulador, 20 de 20 na tarefa-alvo
+  contra 5 de 20, nenhuma perda nas outras sete tarefas do mesmo tipo, custo 0,99 nas oito e 1,17 em pedidos pequenos do
+  dia a dia. O ganho foi visto numa tarefa só, e a frase foi escolhida nela. Num pedido de "o mais rápido possível" a
+  frase nova faz o modelo parar na primeira versão certa (quatro casos de fora do bench: 0,84 vez a velocidade), por
+  isso ele fica de fora. Um pedido de testes numa língua que `MAY_WANT_TESTS` não cobre recebe a frase nova, e os testes
+  podem ficar em `/tmp`. Uma mudança só de texto (um guia, comentários do código) também a recebe, porque muda um
+  arquivo, e pode ganhar uma conferência que ninguém precisava. O efeito no produto ainda não foi medido. Testes:
+  `test/extensions/_shared/project/test-files.test.ts`, `test/extensions/headless-lean/parity.test.ts` e o J4-25 de
+  `test/e2e/modes/print-parity.e2e.test.ts`.
+- Reverter: `harness.headless.verify: false` ou `NYCODE_HEADLESS_VERIFY=0` tira a frase inteira; se o A/B reprovar, esta
+  entrada passa a "descontinuada" e o PR fecha; para tirar o item, apagar `HEADLESS_QUOTE_RULES`, `MAY_WANT_TESTS` e
+  `pickSentence`, e `test-files.ts` se nada mais o usa.

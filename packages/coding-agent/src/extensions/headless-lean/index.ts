@@ -52,20 +52,26 @@
  *    stays in place with only its verification sentence ("check the result against the request line by line ..."), not
  *    the ask sentence the reference agents have no counterpart for. Case: the internal tasks `multi-timekit` and
  *    `plan-people-store-v2` fail on a stated rule or a value outside a list of accepted forms (docs/specs/0002-headless-lean.md).
- *    Off, the section leaves as in item 10. Sessions without parity keep the full two-sentence block.
+ *    Off, the section leaves as in item 10. Sessions without parity keep the full two-sentence block. When the first request
+ *    names no test and no document that may ask for one, and the git repository has none, the sentence asks to write the
+ *    check first, in a temporary file, with each rule of the request copied above its assertion: written from memory, the
+ *    assertion repeated the misreading of the code (ADR-0073). Asked for everywhere, it sent the tests that a request
+ *    wants to /tmp, and stopped the search of a request for the fastest version at the first that works.
  *
  * Medição e contrato: docs/specs/0002-headless-lean.md. harness.headless.lean=false (NYCODE_HEADLESS_LEAN=0) desliga. Reverter: apagar este diretório.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAgentDir } from "../../config.ts";
-import type { BeforeAgentStartEvent, ExtensionAPI } from "../../core/extensions/types.ts";
+import type { BeforeAgentStartEvent, ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { readBuiltinInstruction } from "../../core/prompts/builtin-instructions.ts";
 import { SettingsManager } from "../../core/settings/settings-manager.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
+import { type TestFiles, testFilesOf } from "../_shared/project/test-files.ts";
+import { firstUserText } from "../_shared/util/first-user-text.ts";
 import { missingToolNotice } from "./missing-tool.ts";
 import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "./parity.ts";
-import { HEADLESS_PROMPT, HEADLESS_PROMPT_BODY, HEADLESS_VERIFY } from "./prompt.ts";
+import { HEADLESS_PROMPT, HEADLESS_PROMPT_BODY, HEADLESS_QUOTE_RULES, HEADLESS_VERIFY } from "./prompt.ts";
 import { rewriteReadSurface } from "./read-parity.ts";
 
 type Block = { type?: string; text?: string; cache_control?: unknown };
@@ -238,6 +244,16 @@ function headlessPrompt(event: BeforeAgentStartEvent): { systemPrompt: string } 
 	return { systemPrompt: `${event.systemPrompt}\n\n${HEADLESS_PROMPT}` };
 }
 
+/** Item 13: a request that names tests, a test program, or a document that may ask for them. "latest" matches too, which only keeps the usual sentence. */
+const MAY_WANT_TESTS =
+	/test|spec|coverage|cobertura|prueba|\b(?:probar|assert|su[ií]te|jest|junit|playwright|cypress|mocha|bats\b)|тест|测试|測試|テスト|테스트|\.(?:md|txt)\b|https?:/i;
+/**
+ * Item 13: a request for the best that can be reached of something that can be measured. "optimize" alone is not one: it often comes
+ * with a target of its own.
+ */
+const ASKS_BEST =
+	/\bas (?:fast|quick|efficient|small|short|compact|light|cheap|accurate|precise|close)(?:ly|weight)?(?: [\w-]+){0,4} as (?:possible|(?:you|it) can)\b|\b(?:fast|small|short|cheap)est\b[^.!?\n]{0,40}\b(?:possible|you can)\b|\b(?:o|a|lo) m[aá]i?s (?:r[aá]pid|eficient|curt|cort|leve|compact|precis|barat)\w*(?: \w+){0,3} (?:poss[ií]vel|posible|que (?:der|conseguir|puedas))/i;
+
 export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	// chaves harness.headless.* (env > settings.json global > padrão); lidas no carregamento
 	const { lean, trim, tools, floor, parity, verify, missingTool } = SettingsManager.create(
@@ -251,6 +267,17 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	// item 11: tools session_start deactivated (items 2, 7, 8, 10). Tools that were never active (`grep`, `ls`, deferred
 	// MCP tools, a subagent allowlist, plan mode) work another way or are not this run's to offer: no note for them.
 	const cut = new Set<string>();
+	// looked at once, by the first request that needs it: the cached prompt must stay the same for the session
+	let seen: TestFiles | undefined;
+	const testFiles = (cwd: string) => (seen ??= testFilesOf(cwd));
+	// item 13: the verification sentence, by the repository and the first request of the session (also of a resumed one:
+	// another sentence would write its whole cached prompt again); chosen once too
+	let sentence: string | undefined;
+	const pickSentence = (ctx: ExtensionContext) => {
+		const request = firstUserText(ctx);
+		const usual = !request || MAY_WANT_TESTS.test(request) || ASKS_BEST.test(request);
+		return !usual && testFiles(ctx.cwd) === "none" ? HEADLESS_QUOTE_RULES : HEADLESS_VERIFY;
+	};
 	nycode.on("before_provider_request", (event, ctx) => {
 		const api = ctx.model?.api;
 		if (api !== undefined && api !== "anthropic-messages") return undefined;
@@ -270,8 +297,10 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		}
 		// item 10; NYCODE_SUBAGENT=1 marks a subagent child that has no depth variable
 		const applies = parity && topLevel && process.env.NYCODE_SUBAGENT !== "1";
-		if (applies)
-			changed = parityPrompt(event.payload, safetyLines(), verify ? HEADLESS_VERIFY : undefined) ?? changed;
+		if (applies) {
+			if (verify) sentence ??= pickSentence(ctx);
+			changed = parityPrompt(event.payload, safetyLines(), sentence) ?? changed;
+		}
 		if (!ctx.hasUI) changed = dropBackgroundParam(event.payload) ?? changed;
 		if (applies) changed = rewriteReadSurface(event.payload) ?? changed;
 		const out = splitCwd(event.payload) ?? changed;

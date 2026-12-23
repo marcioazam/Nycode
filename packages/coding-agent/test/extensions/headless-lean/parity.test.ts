@@ -2,13 +2,13 @@
 // default, sends the top-level headless prompt without text the reference products do not send; the safety lines stay.
 // The first part tests the transforms; the second the setting and the scope of the request handler.
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
 import ext, { splitCwd } from "../../../src/extensions/headless-lean/index.ts";
 import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "../../../src/extensions/headless-lean/parity.ts";
-import { HEADLESS_VERIFY } from "../../../src/extensions/headless-lean/prompt.ts";
+import { HEADLESS_QUOTE_RULES, HEADLESS_VERIFY } from "../../../src/extensions/headless-lean/prompt.ts";
 
 const CC = { type: "ephemeral" };
 const SCOPE =
@@ -281,6 +281,7 @@ function withExtension<T>(
 		Object.assign(process.env, saved);
 	}
 }
+const NO_MESSAGES = { getBranch: () => [] };
 /** The payload after `before_provider_request`; no handler (lean off) or no change leaves it as it is. */
 function hook(
 	env: Record<string, string | undefined>,
@@ -294,7 +295,7 @@ function hook(
 		(handlers) =>
 			handlers.before_provider_request?.(
 				{ payload },
-				{ hasUI: ctx.hasUI, model: { api: ctx.api ?? "anthropic-messages" } },
+				{ hasUI: ctx.hasUI, model: { api: ctx.api ?? "anthropic-messages" }, sessionManager: NO_MESSAGES },
 			) ?? payload,
 	);
 }
@@ -399,6 +400,111 @@ test("verify does not change a request parity leaves alone: parity off keeps the
 	}
 });
 
+/** A project directory: a repository unless `git` is false, with one source file and, when `test` is true, a test. */
+function projectDir({ git = true, test: withTest = false } = {}): string {
+	const root = mkdtempSync(join(tmpdir(), "hlean-project-"));
+	if (git) mkdirSync(join(root, ".git"));
+	writeFileSync(join(root, "a.py"), "");
+	if (withTest) writeFileSync(join(root, "test_a.py"), "");
+	return root;
+}
+/** The system prompt of the last request of a session in `cwd` whose first messages are `texts`; undefined is a message of an extension.
+ * `sent` of them were sent by an earlier process, which this one resumes. */
+function asked(texts: Array<string | undefined>, cwd: string, env: Record<string, string> = {}, sent = 0): string {
+	return withExtension({ ...NO_FLOOR_TRIM, ...env }, {}, (handlers) => {
+		let out: unknown;
+		for (let n = sent + 1; n <= texts.length; n++) {
+			const branch = texts
+				.slice(0, n)
+				.map((text) =>
+					text === undefined
+						? { type: "custom_message", customType: "note", content: "Write the tests." }
+						: { type: "message", message: { role: "user", content: [{ type: "text", text }] } },
+				);
+			out = handlers.before_provider_request?.(
+				{ payload: raw(context(CONTRACT, REPO)) },
+				{ hasUI: false, cwd, model: { api: "anthropic-messages" }, sessionManager: { getBranch: () => branch } },
+			);
+		}
+		return joined(out);
+	});
+}
+const QUOTED = `<headless>\n${HEADLESS_QUOTE_RULES}\n</headless>`;
+
+test("in a repository without tests, a request that names none gets the check that copies each rule (ADR-0073)", () => {
+	const all = asked(["Quero o formato v2 do cadastro."], projectDir());
+	assert.ok(all.includes(QUOTED));
+	assert.ok(!all.includes(HEADLESS_VERIFY));
+	assert.equal(all.split("<headless>").length, 2);
+});
+
+test("a resumed session keeps the sentence of its first request, and with it the cached prefix", () => {
+	const none = projectDir();
+	const format = "Quero o formato v2 do cadastro.";
+	assert.ok(asked([format, "Agora escreva os testes."], none, {}, 1).includes(QUOTED));
+	assert.ok(asked(["Escreva os testes.", format], none, {}, 1).includes(VERIFIED));
+});
+
+test("what Nycode itself puts before the first request does not count as part of it (--exclude-dynamic-system-prompt-sections)", () => {
+	const prefix = "<system-reminder>Project context: CLAUDE.md, with the test command\n</system-reminder>\n\n";
+	assert.ok(asked([`${prefix}Quero o formato v2 do cadastro.`], projectDir()).includes(QUOTED));
+});
+
+test("where tests are asked for, exist or cannot be ruled out, the verification sentence stays as it was", () => {
+	const none = projectDir();
+	for (const request of [
+		"Crie o módulo, com testes próprios.",
+		"Add unit Tests",
+		"Agrega pruebas",
+		"加上测试",
+		"write the specs",
+		"Raise the coverage of the parser",
+		"Do what TASK.md asks", // the rules, and maybe a wish for tests, are in the document
+		"Fix https://example.com/issues/12",
+		"Aumente a cobertura do módulo",
+		"Cover the form with Playwright", // the common test programs, by name
+		"Crie uma suíte de regressão",
+		"Agrega casos para probar cada regla",
+		"Write the unit assertions",
+	])
+		assert.ok(asked([request], none).includes(VERIFIED), request);
+	assert.ok(asked(["Rename it."], projectDir({ test: true })).includes(VERIFIED));
+	assert.ok(asked(["Rename it."], projectDir({ git: false })).includes(VERIFIED));
+});
+
+test("a request for the best result that can be reached keeps the usual sentence: the other one stops the search early", () => {
+	const none = projectDir();
+	for (const request of [
+		"Please make the query as efficient as possible while the same output is produced.",
+		"It has to be as quick as you can make it.",
+		"an image as close as possible to this one",
+		"as small in memory as possible",
+		"Deixe a consulta o mais rápida possível",
+		"Hazlo lo más rápido posible",
+	])
+		assert.ok(asked([request], none).includes(VERIFIED), request);
+	for (const request of [
+		"Reply as soon as possible.",
+		"Optimize it until it takes less than 2 s.",
+		"Keep the change as simple as possible.",
+	])
+		assert.ok(asked([request], none).includes(QUOTED), request);
+});
+
+test("the first request picks the sentence for the session, so the cached prompt stays the same", () => {
+	const cwd = projectDir();
+	assert.ok(asked(["Rename it.", "Now add tests."], cwd).includes(QUOTED));
+	assert.ok(asked(["Add tests.", "Now rename it."], cwd).includes(VERIFIED));
+	// a provider request before any prompt of the user (a message of an extension) settles it too
+	assert.ok(asked([undefined, "Rename it."], cwd).includes(VERIFIED));
+});
+
+test("verify or parity off: no sentence of its own in a repository without tests either", () => {
+	const cwd = projectDir();
+	assert.ok(!asked(["Rename it."], cwd, { NYCODE_HEADLESS_VERIFY: "0" }).includes("<headless>"));
+	assert.ok(asked(["Rename it."], cwd, OFF).includes(HEADLESS));
+});
+
 test("subagents, fork-snapshot children, UI sessions and non-anthropic APIs keep the full <headless> section, verify on", () => {
 	const unchanged = (env: Record<string, string | undefined>, ctx: Ctx) => {
 		const out = hook({ ...NO_FLOOR_TRIM, ...env }, ctx, structuredClone(raw(context(CONTRACT, REPO))));
@@ -497,7 +603,7 @@ test("by default a top-level headless session offers no web_fetch, no pages/allo
 		{},
 		{},
 		(handlers) => {
-			const ctx = { hasUI: false, model: { api: "anthropic-messages" } };
+			const ctx = { hasUI: false, model: { api: "anthropic-messages" }, sessionManager: NO_MESSAGES };
 			handlers.session_start?.({}, ctx);
 			const input = { ...raw(context(CONTRACT, REPO)), tools: active.map(declared) };
 			// the tool list of the request is the active set that session_start left, as in a real session

@@ -213,6 +213,8 @@ test("rewriteResult troca só os dois becos sem saída", () => {
 });
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
+/** A session without a message yet. */
+const sessionManager = { getBranch: () => [] };
 function load(
 	active: string[],
 	env: Record<string, string | undefined> = {},
@@ -344,12 +346,16 @@ test("tool_result devolve o texto novo em qualquer modo; before_provider_request
 		);
 		const out = must(handlers.before_provider_request, "before_provider_request")(
 			{ payload: single("/x") },
-			{ model: { api: "anthropic-messages" } },
+			{ model: { api: "anthropic-messages" }, sessionManager },
 		) as Sys;
 		assert.equal(out.system.length, 2);
 		assert.equal(
-			(must(handlers.before_provider_request, "before_provider_request")({ payload: single("/x") }, {}) as Sys)
-				.system.length,
+			(
+				must(handlers.before_provider_request, "before_provider_request")(
+					{ payload: single("/x") },
+					{ sessionManager },
+				) as Sys
+			).system.length,
 			2,
 		);
 	} finally {
@@ -529,10 +535,13 @@ function withConfig(file: string | null, fn: (dir: string) => void) {
 		rmSync(dir, { recursive: true });
 	}
 }
-const run = (env: Record<string, string | undefined>, ctx: unknown, payload: unknown = floorPayload()) => {
+const run = (env: Record<string, string | undefined>, ctx: object, payload: unknown = floorPayload()) => {
 	const { handlers, restore } = load([], env);
 	try {
-		return must(handlers.before_provider_request, "before_provider_request")({ payload }, ctx) ?? payload; // sem retorno = payload como está
+		return (
+			must(handlers.before_provider_request, "before_provider_request")({ payload }, { sessionManager, ...ctx }) ??
+			payload // sem retorno = payload como está
+		);
 	} finally {
 		restore();
 	}

@@ -74,9 +74,9 @@ function sessionText(box: Sandbox): string {
 }
 
 /**
- * fake/mwarm: priced, with a 15 s prompt cache lifetime: the refresh timer is min(90%, ttl - 10 s) = 5 s after the
- * request. A refresh is priced on the last recorded turn, so the first turn must be recorded by then; the 1 s timer of
- * an 11 s lifetime lost that race on a loaded machine and warming stopped ("cache economics unavailable").
+ * fake/mwarm: priced, with a 30 s prompt cache lifetime: the refresh timer is min(90%, ttl - 10 s) = 20 s after the
+ * request. A refresh is priced on the last recorded turn, so the first turn must be recorded by then; the 1 s and 5 s
+ * timers of shorter lifetimes lost that race on a loaded machine and warming stopped ("cache economics unavailable").
  */
 const WARM_MODEL = {
 	id: "mwarm",
@@ -85,7 +85,7 @@ const WARM_MODEL = {
 	contextWindow: 64_000,
 	maxTokens: 4096,
 	cost: { input: 1000, output: 2000, cacheRead: 0, cacheWrite: 0 },
-	promptCache: { short: 15 },
+	promptCache: { short: 30 },
 };
 
 function withWarmModel(target: Pick<Rig, "llm" | "box">, settings: Record<string, unknown> = {}): void {
@@ -142,7 +142,7 @@ describe.concurrent("cacheWarming", () => {
 		rig,
 	}) => {
 		// Absence needs a clock and the suite has no fixed waits: a second session in the default mode, whose request
-		// goes out after this one's, refreshes 5 s after it. By then a timer that `off` failed to stop would have fired.
+		// goes out after this one's, refreshes 20 s after it. By then a timer that `off` failed to stop would have fired.
 		const { llm, box } = rig;
 		withWarmModel(rig, { cacheWarming: "off" });
 		firstTurn(rig);
@@ -166,7 +166,7 @@ describe.concurrent("cacheWarming", () => {
 
 	test("K4-1 streaming warms only during a run: once the run settles /session reports it stopped", async ({ rig }) => {
 		const { llm } = rig;
-		// The 15 s model on purpose: with a 1 s timer a run still streaming after 1 s gets a refresh this mode allows. The
+		// The 30 s model on purpose: with a 1 s timer a run still streaming after 1 s gets a refresh this mode allows. The
 		// status line is what proves warming stopped at settle; a run left scheduled would show "Decision in ...".
 		withWarmModel(rig, { cacheWarming: "streaming" });
 		firstTurn(rig);

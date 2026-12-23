@@ -223,12 +223,31 @@ bloco de duas frases (`HEADLESS_PROMPT_BODY` = `HEADLESS_ASK` + `HEADLESS_VERIFY
 em `prompt.ts`, um módulo só de constantes: a cobertura V8 da suíte inteira põe contagens em linhas erradas de
 `index.ts` (`docs/MEMORY.md`, 2026-12-17), e um módulo sem funções não tem faixa para deslocar.
 
-Custo: cerca de 45 tokens (estimativa) no prefixo em cache do `-p` de topo; a regra do dono de 2026-12-21 (acerto
-primeiro, custo até 1,25× quando o acerto sobe) o permite se o A/B mostrar ganho.
+Sem teste em jogo, outra frase (2026-12-23, ADR-0073): quando o primeiro pedido da sessão não fala em teste nem aponta
+para um documento (`MAY_WANT_TESTS` de `index.ts`: "test" em qualquer caixa, "spec", "coverage", "cobertura", "prueba",
+as formas em russo, chinês, japonês e coreano, e os nomes dos programas de teste mais comuns; ou um `.md`, um `.txt` ou
+um endereço, onde o pedido de testes pode estar) nem pede o melhor resultado possível (`ASKS_BEST`: "as fast as
+possible", "o mais rápido possível") e o diretório de trabalho está num repositório git em que `testFilesOf`
+(`src/extensions/_shared/project/test-files.ts`) não vê arquivo de teste, a frase é `HEADLESS_QUOTE_RULES`: escrever a
+conferência antes do trabalho, num arquivo temporário, com cada regra e exemplo do pedido copiado num comentário e uma
+asserção embaixo, rodá-la antes da resposta final, e pular tudo isso quando nenhum arquivo muda. Fora de um repositório,
+em `/`, no diretório pessoal ou com a varredura incompleta (sem permissão, mais de 10.000 entradas) fica
+`HEADLESS_VERIFY`. A escolha é feita uma vez, no primeiro pedido ao provedor, e vale para a sessão: o prefixo em cache
+não muda no meio. Uma sessão retomada (`--continue`) lê o primeiro pedido dela, e não o de agora, pelo mesmo motivo; só
+os arquivos de teste são procurados de novo. O bloco que `--exclude-dynamic-system-prompt-sections` põe antes do pedido
+não conta como parte dele. Motivo: nas execuções que ainda falhavam, a asserção repetia a leitura errada do código; num
+pedido que quer testes, porém, essa frase os manda para `/tmp`, e num que quer a versão mais rápida ela faz o modelo
+parar na primeira que funciona.
+
+Custo: 67 tokens no prefixo em cache do `-p` de topo (primeiro pedido, no A/B da H-N8), e 34 a mais com a frase de quem
+não tem teste em jogo; a regra do dono de 2026-12-21 (acerto primeiro, custo até 1,25× quando o acerto sobe) o permite
+se o A/B mostrar ganho.
 
 Testes: `test/extensions/headless-lean/parity.test.ts` (troca no lugar, separadores, fim do texto, sem `<headless>`,
-arquivo do repositório, `verify` ausente e os casos do gancho), `index.test.ts` (as duas frases),
-`test/core/settings/settings-keys.test.ts` e `test/e2e/modes/print-parity.e2e.test.ts` (J4-25).
+arquivo do repositório, `verify` ausente e os casos do gancho; a frase de quem não tem teste em jogo, os pedidos que
+falam em teste, os que pedem o melhor resultado possível, o projeto com teste ou fora de um repositório e a escolha que
+não muda na sessão), `index.test.ts` (as duas frases), `test/extensions/_shared/project/test-files.test.ts` (a
+varredura), `test/core/settings/settings-keys.test.ts` e `test/e2e/modes/print-parity.e2e.test.ts` (J4-25).
 
 Medição: braço de controle `nycode-verify-off` em `bench/arms.toml` (`NYCODE_HEADLESS_VERIFY=0`, o comportamento do
 `main`; também em `STAGED_ARMS` e no `_ARM_ENV` do Harbor). O pré-registro do A/B (ciclo 8 do goal de 2026-12-17,

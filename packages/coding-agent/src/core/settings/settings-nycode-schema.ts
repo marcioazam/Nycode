@@ -108,7 +108,7 @@ const HarnessSettingsSchema = Type.Object({
 				true,
 			),
 			verify: flag(
-				"Under parity, keep the headless prompt section with its verification sentence only (check the result against the request line by line) instead of dropping the section. NYCODE_HEADLESS_VERIFY takes precedence.",
+				"Under parity, keep the headless prompt section with its verification sentence only (check the result against the request line by line; where no test is involved, with each rule copied above its assertion) instead of dropping the section. NYCODE_HEADLESS_VERIFY takes precedence.",
 				true,
 			),
 			missingTool: flag(
