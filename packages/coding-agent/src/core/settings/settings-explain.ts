@@ -327,6 +327,11 @@ export function explainSettings(input: ExplainSettingsInput): SettingsExplainRep
 			source: sourceOf({ ...common, key: "harness.verifyReminder", envVar: "NYCODE_VERIFY_REMINDER" }),
 		},
 		{
+			key: "harness.typedResultCheck",
+			value: ny.harness.typedResultCheck,
+			source: sourceOf({ ...common, key: "harness.typedResultCheck", envVar: "NYCODE_TYPED_RESULT_CHECK" }),
+		},
+		{
 			key: "harness.prefixCache1h",
 			value: ny.harness.prefixCache1h,
 			source: sourceOf({ ...common, key: "harness.prefixCache1h", envVar: "NYCODE_PREFIX_CACHE_1H" }),

@@ -1,6 +1,9 @@
 // Built-in extensions that act on tool calls: `syntax-check` (a tree-sitter parse of the file after edit/write, offline
 // with the bundled wasm) and `completion-gate` (blocks the end of a turn once when code was edited and no check passed
-// after the last edit). Both are observable in what the model receives: the tool result text and the next request.
+// after the last edit, and in a headless run asks for a check of the result). Both are observable in what the model
+// receives: the tool result text and the next request.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { jsonLines, runCli } from "../support/cli.ts";
 import {
@@ -176,6 +179,27 @@ describe("completion-gate", () => {
 		const schema = await runCli(box, ["--json-schema", '{"type":"object","required":["a"]}', "-p", "go"], { env });
 		expect(schema.code, schema.stderr).toBe(0);
 		expect(JSON.parse(schema.stdout)).toEqual({ a: 1 });
+		expect(llm.unscripted).toHaveLength(0);
+	});
+
+	test("T83 a result that was typed gets one request for a program; one that a program wrote does not", async () => {
+		const env = { NYCODE_TYPED_RESULT_CHECK: "1" };
+		const type = toolCall("bash", { command: "echo e2g4 > move.txt" });
+		llm.script(type, reply("FIRST-END"), toolCall("bash", { command: "node -p 6*7" }), reply("OK"));
+		const typed = await runCli(box, ["-p", "go"], { env });
+		expect(typed.code, typed.stderr).toBe(0);
+		const turns = llm.turns();
+		expect(turns).toHaveLength(4);
+		expect(lastUserText(turns[2] as NonNullable<(typeof turns)[number]>)).toContain(
+			"Before you finish: you worked this result out yourself; no program that you ran computed or checked it.",
+		);
+		expect(typed.stdout.trim()).toBe("FIRST-END");
+		expect(readFileSync(join(box.work, "move.txt"), "utf8")).toBe("e2g4\n");
+
+		llm.script(toolCall("bash", { command: "node -p 6*7 > move.txt" }), reply("COMPUTED-END"));
+		const computed = await runCli(box, ["-p", "go"], { env });
+		expect(computed.code, computed.stderr).toBe(0);
+		expect(computed.stdout.trim()).toBe("COMPUTED-END");
 		expect(llm.unscripted).toHaveLength(0);
 	});
 });

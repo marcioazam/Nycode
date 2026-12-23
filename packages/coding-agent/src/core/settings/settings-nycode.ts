@@ -88,6 +88,7 @@ export interface NycodeSettings {
 		autoResume: boolean;
 		completionGate: boolean;
 		verifyReminder: boolean;
+		typedResultCheck: boolean;
 		instructionFiles: InstructionFilesSetting;
 	};
 	subagent: { respawn: boolean };
@@ -370,6 +371,12 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 			autoResume: pick(BOOLEAN, env.NYCODE_AUTO_RESUME, h?.autoResume, d.harness.autoResume),
 			completionGate: pick(BOOLEAN, env.NYCODE_COMPLETION_GATE, h?.completionGate, d.harness.completionGate),
 			verifyReminder: pick(BOOLEAN, env.NYCODE_VERIFY_REMINDER, h?.verifyReminder, d.harness.verifyReminder),
+			typedResultCheck: pick(
+				BOOLEAN,
+				env.NYCODE_TYPED_RESULT_CHECK,
+				h?.typedResultCheck,
+				d.harness.typedResultCheck,
+			),
 			instructionFiles: pick(
 				INSTRUCTION_FILES,
 				env.NYCODE_INSTRUCTION_FILES,

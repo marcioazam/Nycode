@@ -195,6 +195,7 @@ These arm variants in `bench/arms.toml` share the stage of `nycode` and differ o
 | `nycode-ponytail-off` | `PONYTAIL_HEADLESS_MODE=off` | headless runs without the `ponytail` prompt section; control: `nycode` |
 | `nycode-missing-tool-off` | `NYCODE_HEADLESS_MISSING_TOOL=0` | headless runs without the missing-tool note; control: `nycode` |
 | `nycode-verify-reminder-off` | `NYCODE_VERIFY_REMINDER=0`, `NYCODE_HEADLESS_LONG_RUN=0` | headless runs without the check before the final answer, and with a wait bounded over 120 s that holds the turn; control: `nycode` |
+| `nycode-typed-result-off` | `NYCODE_TYPED_RESULT_CHECK=0` | headless runs that typed their result and ran no program end without the request to check it with one; control: `nycode` |
 
 ```bash
 # same tasks, tier and k for every arm; add --model etc. as for any round

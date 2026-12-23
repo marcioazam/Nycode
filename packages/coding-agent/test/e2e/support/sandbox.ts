@@ -217,6 +217,8 @@ export function createSandbox(options: SandboxOptions = {}): Sandbox {
 		// The verification reminder (on by default) adds a model request to a long headless turn; scenarios count requests.
 		// extensions-gates.e2e.test.ts turns it on with NYCODE_VERIFY_REMINDER=1.
 		NYCODE_VERIFY_REMINDER: "0",
+		// The same for the check of a typed result, which comes after a scripted `echo … > file`: T83 turns it on.
+		NYCODE_TYPED_RESULT_CHECK: "0",
 		// Empty display variables keep wl-copy and xclip away from the real clipboard.
 		WAYLAND_DISPLAY: "",
 		DISPLAY: "",

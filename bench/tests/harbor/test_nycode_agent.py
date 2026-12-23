@@ -108,6 +108,7 @@ def _no_arm_env(monkeypatch: MP) -> None:
         "NYCODE_HEADLESS_TRIM",
         "PONYTAIL_HEADLESS_MODE",
         "NYCODE_VERIFY_REMINDER",
+        "NYCODE_TYPED_RESULT_CHECK",
         "NYCODE_SECRET_TOKEN",
     ):
         monkeypatch.delenv(k, raising=False)
@@ -218,6 +219,7 @@ ARM_ENV = {
     "NYCODE_HEADLESS_TRIM": "0",
     "PONYTAIL_HEADLESS_MODE": "off",
     "NYCODE_VERIFY_REMINDER": "0",
+    "NYCODE_TYPED_RESULT_CHECK": "0",
 }
 
 

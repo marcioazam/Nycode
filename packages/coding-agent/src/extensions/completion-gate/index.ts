@@ -33,6 +33,10 @@
  * The reminder lets the model answer only `OK` when its previous answer still holds: a `message_end` handler then
  * swaps the reply text for that answer (`keptAnswer`), because in the screen the model always checked and then wrote
  * the same final answer again (366 tokens at the median, 23.5% of the reminder's cost).
+ *
+ * Typed result (H-N19, ADR-0070; `harness.typedResultCheck`, default `true`, NYCODE_TYPED_RESULT_CHECK wins): a turn that
+ * typed its result into a file and ran no program (typed-result.ts) gets `TYPED_REMINDER` instead, whatever its length. The
+ * general reminder does not help there: the model reads its answer again and says OK.
  */
 
 import { tmpdir } from "node:os";
@@ -43,6 +47,7 @@ import { splitSegments } from "../_shared/shell/shell-split.ts";
 import { isTopLevelHeadless } from "../headless-lean/index.ts";
 import { createPathLog } from "./created-paths.ts";
 import { detectAddedTestSkips, type TestEditCall } from "./test-skips.ts";
+import { typedResult } from "./typed-result.ts";
 
 type Entry = Record<string, any>;
 export type CompletionDecision = { action: "none" } | { action: "block"; files: string[]; message: string };
@@ -332,6 +337,15 @@ export const VERIFY_REMINDER =
 
 const SAFETY = "This does not override a safety decision you made.";
 
+/** The reminder of a turn that typed its result (H-N19). Checked by a program, not by a second reading: on MATH a check that
+ * runs code gained 3.85 points and one in prose lost 0.40 (Zhou et al., ICLR 2024, GPT-4 Code Interpreter). In the emulator
+ * screen 2 of 15 runs of the target task were right before it and 15 of 15 after it (2 of 9 after the general reminder);
+ * outside the benchmark 39 of 45 before and 45 of 45 after. "If a program can": a summary has nothing to compute. */
+export const TYPED_REMINDER =
+	"Before you finish: you worked this result out yourself; no program that you ran computed or checked it. If a program " +
+	"can (a library, a solver, a short script; install one if none is there), work it out again with one, compare the two, " +
+	`and correct the file if they differ or if yours is not complete. ${VERIFY_REMINDER.slice(VERIFY_REMINDER.indexOf(SAFETY))}`;
+
 /** `VERIFY_REMINDER`, with the files that the run created when there are any. */
 export function reminderText(created: string[]): string {
 	if (created.length === 0) return VERIFY_REMINDER;
@@ -347,9 +361,9 @@ export function reminderText(created: string[]): string {
  * below 8 it eats the wall-time margin of the goal (the D2 screen cannot tell 6 from 8). */
 export const VERIFY_REMINDER_MIN_CALLS = 8;
 
-/** The turn (since the last user message) called a tool, has at least `VERIFY_REMINDER_MIN_CALLS` assistant messages
- * and has no reminder or completion-gate block yet. */
-export function shouldRemindToVerify(entries: Entry[]): boolean {
+/** The tool calls and the number of assistant messages of the turn (since the last user message), or undefined when it can
+ * get no reminder: it has one or a completion-gate block already, or the session is in plan mode. */
+function openTurn(entries: Entry[]): { calls: Entry[]; messages: number } | undefined {
 	let start = 0;
 	let planMode = false;
 	for (let i = 0; i < entries.length; i++) {
@@ -358,18 +372,23 @@ export function shouldRemindToVerify(entries: Entry[]): boolean {
 		if (role(entry) === "user") start = i + 1;
 		if (entry.type === "custom" && entry.customType === "plan-mode") planMode = entry.data?.enabled === true;
 	}
-	if (planMode) return false;
-	let toolCalls = 0;
-	let assistantMessages = 0;
+	if (planMode) return undefined;
+	const turn: { calls: Entry[]; messages: number } = { calls: [], messages: 0 };
 	for (let i = start; i < entries.length; i++) {
 		const e = entries[i];
 		if (e === undefined) continue;
 		if (e.type === "custom" && (e.customType === "verify-reminder" || e.customType === "completion-gate"))
-			return false;
-		toolCalls += calls(e).length;
-		if (role(e) === "assistant") assistantMessages++;
+			return undefined;
+		turn.calls.push(...calls(e));
+		if (role(e) === "assistant") turn.messages++;
 	}
-	return toolCalls > 0 && assistantMessages >= VERIFY_REMINDER_MIN_CALLS;
+	return turn;
+}
+
+/** The turn can get the reminder, called a tool and has at least `VERIFY_REMINDER_MIN_CALLS` assistant messages. */
+export function shouldRemindToVerify(entries: Entry[]): boolean {
+	const turn = openTurn(entries);
+	return turn !== undefined && turn.calls.length > 0 && turn.messages >= VERIFY_REMINDER_MIN_CALLS;
 }
 
 // Only OK, with spaces, backticks, quotes or asterisks around it and at most one full stop or exclamation mark. The
@@ -425,13 +444,11 @@ export default function completionGateExtension(nycode: ExtensionAPI): void {
 					};
 				}
 			}
-			if (
-				!harness.verifyReminder ||
-				event.outcome !== "completed" ||
-				!headless(ctx) ||
-				!shouldRemindToVerify(entries)
-			)
-				return;
+			if (event.outcome !== "completed" || !headless(ctx)) return;
+			let content: string;
+			if (harness.typedResultCheck && typedResult(openTurn(entries)?.calls ?? [])) content = TYPED_REMINDER;
+			else if (harness.verifyReminder && shouldRemindToVerify(entries)) content = reminderText(paths.created());
+			else return;
 			return {
 				entries: [
 					...event.entries,
@@ -439,7 +456,7 @@ export default function completionGateExtension(nycode: ExtensionAPI): void {
 					{
 						type: "custom_message",
 						customType: "verify-reminder",
-						content: reminderText(paths.created()),
+						content,
 						display: true,
 					},
 				],

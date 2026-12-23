@@ -1405,3 +1405,31 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   `test/core/tools/shell/bash-timeout.test.ts` e o E2-52.
 - Reverter: `NYCODE_HEADLESS_LONG_RUN=0` ou `harness.headless.longRun: false`; se o A/B reprovar, esta entrada passa a
   "descontinuada" e o PR fecha.
+
+## ADR-0070: no `-p`, um resultado digitado sem rodar programa nenhum volta uma vez para conferência (2026-12-23, proposta)
+
+- Contexto: em 83 de 3.412 execuções guardadas do Terminal-Bench que terminam com resposta, a execução só olhou arquivos e
+  gravou o resultado com `echo`, `printf` ou here-document: 46% delas falham, contra 15% de todas
+  ([pesquisa](research/2026-12-23-resultado-digitado.md)). O lembrete da ADR-0061 não alcança (são turnos de menos de 8
+  chamadas) e não ajuda: o modelo relê a resposta e diz `OK`.
+- Opções: (a) manter; (b) disparar pela dúvida declarada na resposta: medido antes, o modelo a declara quase com a mesma
+  frequência quando acerta; (c) dar o lembrete da ADR-0061 também a esses turnos: 2 de 9 no emulador; (d) um pedido
+  próprio, disparado pelo que a execução fez; (e) uma linha no pedido inicial: custa em toda execução.
+- Decisão: (d), proposta. `harness.typedResultCheck` (env `NYCODE_TYPED_RESULT_CHECK`, que vence o arquivo), padrão
+  `true`. O `completion-gate/typed-result.ts` lê os comandos do turno com o léxico do guarda de permissões: todo comando
+  só olha, move ou digita texto, e ao menos um grava um arquivo com texto digitado. O que ele não entende (outra
+  ferramenta, substituição, programa fora da lista, executável chamado por um caminho do projeto) conta como programa, e
+  o pedido não vem; um texto digitado só em `/tmp` é nota do próprio modelo e também não o dispara. O texto pede para
+  refazer a conta com um programa, se um puder, comparar e corrigir. Uma vez por turno, com as mesmas exclusões da
+  ADR-0061, no lugar do lembrete dela. O braço de controle é `nycode-typed-result-off`. Adotada só se o A/B
+  pré-registrado (texto em `docs/bench/goal-2026-12-18/prereg/hn19-ab-prereg.md`, com os dados;
+  [registro](bench/goal-2026-12-18.md)) passar a regra da ADR-0060.
+- Consequências: o primeiro pedido não muda. O turno alcançado ganha de uma a quatro chamadas (US$ 0,003 a 0,016 no
+  emulador) e pode instalar um programa (`pip install`). Prosa digitada também dispara; o texto diz "se um programa puder",
+  e nos casos feitos para isso o modelo respondeu `OK` sem mexer no arquivo. Resultado gravado pela ferramenta `write` não
+  dispara: não apareceu nos dados. Sessões com UI e subagentes não mudam. Testes:
+  `test/extensions/completion-gate/typed-result.test.ts`, `test/suite/extensions/headless-typed-result.test.ts`,
+  `test/core/settings/settings-keys.test.ts` e o T83 de `test/e2e/tools/extensions-gates.e2e.test.ts`.
+- Reverter: `harness.typedResultCheck: false` ou `NYCODE_TYPED_RESULT_CHECK=0`; se o A/B reprovar, esta entrada passa a
+  "descontinuada" e o PR fecha; para tirar o item, apagar `typed-result.ts`, `TYPED_REMINDER`, o ramo dele em
+  `completion-gate/index.ts`, a chave e o braço.

@@ -122,6 +122,8 @@ export const SETTINGS_DEFAULTS = {
 		completionGate: true,
 		// On since the goal of 2026-12-18 (cycle 12); the pre-registered A/B decides adoption (ADR-0061).
 		verifyReminder: true,
+		// On since the goal of 2026-12-18 (cycle 41); the pre-registered A/B decides adoption (ADR-0070).
+		typedResultCheck: true,
 		instructionFiles: "claude-md-or-agents-md",
 	},
 	subagent: { respawn: true },

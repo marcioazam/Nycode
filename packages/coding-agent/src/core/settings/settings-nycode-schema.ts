@@ -140,6 +140,10 @@ const HarnessSettingsSchema = Type.Object({
 		"In a top-level headless run, ask once before the final answer for a check against the task's requirements, with the files the run created. NYCODE_VERIFY_REMINDER takes precedence.",
 		true,
 	),
+	typedResultCheck: flag(
+		"In a top-level headless run that typed its result into a file and ran no program, ask once before the final answer to work it out again with a program. NYCODE_TYPED_RESULT_CHECK takes precedence.",
+		true,
+	),
 	instructionFiles: Type.Optional(
 		Type.Union(
 			[

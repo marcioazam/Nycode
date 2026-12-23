@@ -211,6 +211,15 @@ const rows: Row[] = [
 		envExpected: true,
 	},
 	{
+		key: "harness.typedResultCheck",
+		env: "NYCODE_TYPED_RESULT_CHECK",
+		def: true,
+		set: false,
+		invalid: "no",
+		envRaw: "0",
+		envExpected: false,
+	},
+	{
 		key: "harness.verifyReminder",
 		env: "NYCODE_VERIFY_REMINDER",
 		def: true,
