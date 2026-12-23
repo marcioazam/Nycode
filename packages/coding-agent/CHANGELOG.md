@@ -20,6 +20,7 @@
 - `bash` and `powershell` commands get the `TRACEPARENT` of their `execute_tool` span; MCP `tools/call` requests carry `params._meta.traceparent` when OTLP trace export is configured
 - `nycode.llm.time_to_first_token` histogram and `nycode.llm.time_to_first_token_ms` on `chat` spans; `error.type` on failed spans; model-call log records carry the `EventName` `nycode.api_request` / `nycode.api_error`
 - [Observability](docs/observability.md) documents the trace model, the exported signals, the environment variables and the local files
+- `harness.headless.leftRunning` (default `true`, `NYCODE_HEADLESS_LEFT_RUNNING` takes precedence): in top-level headless runs on Linux, when a `bash` call leaves a process running with a relative path to a file that the request names by its absolute path, a reminder after the tool result asks to start it with the path of the request, unless a restart would lose or repeat work
 - `tui.app.debug` action (default `shift+ctrl+d`, the same chord as before) in `keybindings.json`, its schema, [Keybindings](docs/keybindings.md) and the shortcut editor, so the debug chord can be rebound or disabled
 
 ### Changed

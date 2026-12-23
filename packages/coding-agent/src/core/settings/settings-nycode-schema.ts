@@ -111,6 +111,10 @@ const HarnessSettingsSchema = Type.Object({
 				"In runs without UI, when the request names between backticks a tool the headless cut deactivated, add a note that it is not available and that the step uses the tools present. NYCODE_HEADLESS_MISSING_TOOL takes precedence.",
 				true,
 			),
+			leftRunning: flag(
+				"In top-level headless runs, when a bash call leaves a process running with a relative path to a file that the request names by its absolute path, send a reminder after the tool result to start it with the path of the request (Linux). NYCODE_HEADLESS_LEFT_RUNNING takes precedence.",
+				true,
+			),
 			ponytail: Type.Optional(
 				Type.Union([Type.Literal("off"), Type.Literal("compact"), Type.Literal("lite"), Type.Literal("full")], {
 					description:

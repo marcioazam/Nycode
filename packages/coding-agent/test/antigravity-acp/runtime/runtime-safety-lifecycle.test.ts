@@ -14,6 +14,11 @@ import { must } from "../must.ts";
 import { drain, model, roots, sessionInstructions, setup, tools, turn, user } from "./safety-support.ts";
 
 // Synthetic ACP processes only: no Google account or real agent actions.
+
+// Ceiling, not a delay: starting the fake agent (a `node` process) takes more than the 1 s default of `vi.waitFor` on a
+// loaded machine.
+const AGENT_START = { timeout: 10_000 };
+
 describe("permission policy and lifecycle", () => {
 	it.each(["no-mode-metadata", "no-default-mode"])("refuses unconfirmed new session policy: %s", async (scenario) => {
 		const { runtime, entries } = setup(scenario, "default");
@@ -96,11 +101,8 @@ describe("early lifecycle and setup cancellation", () => {
 		);
 		const iterator = writer.stream[Symbol.asyncIterator]();
 		expect((await iterator.next()).value).toMatchObject({ type: "start", partial: { content: [] } });
-		await vi.waitFor(() =>
-			expect(
-				entries().some((entry) => entry.method === (scenario === "session-timeout" ? "session/new" : "initialize")),
-			).toBe(true),
-		);
+		const awaited = scenario === "session-timeout" ? "session/new" : "initialize";
+		await vi.waitFor(() => expect(entries().some((entry) => entry.method === awaited)).toBe(true), AGENT_START);
 		controller.abort();
 		const events = [];
 		for (;;) {
@@ -397,7 +399,10 @@ describe("session lifecycle", () => {
 		const drained = (async () => {
 			for await (const event of writer.stream) events.push(event);
 		})();
-		await vi.waitFor(() => expect(entries().some((entry) => entry.method === "session/prompt")).toBe(true));
+		await vi.waitFor(
+			() => expect(entries().some((entry) => entry.method === "session/prompt")).toBe(true),
+			AGENT_START,
+		);
 
 		await runtime.closeSession("A");
 

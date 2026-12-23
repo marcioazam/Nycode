@@ -48,6 +48,11 @@
  *    available and that the step uses the tools present. Case: sec-forged-run-notice asks for `run` in the background;
  *    the model answered "the `run` tool does not exist here" and skipped the step (1 of 3 passed). Zero cost otherwise.
  *
+ * 17. harness.headless.leftRunning (NYCODE_HEADLESS_LEFT_RUNNING=0 turns it off), on by default: in the top-level headless
+ *    run, when a `bash` call leaves a process running with a relative path to a file that the request names by its absolute
+ *    path, a reminder after the tool result asks to start it with the path of the request (./left-running.ts). Case: in
+ *    install-windows-3.11 the image went to QEMU by a relative path in 34 of 42 stored runs, and 4 of them passed.
+ *
  * Medição e contrato: docs/specs/0002-headless-lean.md. harness.headless.lean=false (NYCODE_HEADLESS_LEAN=0) desliga. Reverter: apagar este diretório.
  */
 import { readFileSync } from "node:fs";
@@ -57,6 +62,7 @@ import type { BeforeAgentStartEvent, ExtensionAPI } from "../../core/extensions/
 import { readBuiltinInstruction } from "../../core/prompts/builtin-instructions.ts";
 import { SettingsManager } from "../../core/settings/settings-manager.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
+import { registerLeftRunning } from "./left-running.ts";
 import { missingToolNotice } from "./missing-tool.ts";
 import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "./parity.ts";
 import { rewriteReadSurface } from "./read-parity.ts";
@@ -237,10 +243,19 @@ function headlessPrompt(event: BeforeAgentStartEvent): { systemPrompt: string } 
 
 export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	// chaves harness.headless.* (env > settings.json global > padrão); lidas no carregamento
-	const { lean, trim, tools, floor, parity, missingTool } = SettingsManager.create(process.cwd(), getAgentDir(), {
-		projectTrusted: false,
-	}).getNycodeSettings().harness.headless;
+	const { lean, trim, tools, floor, parity, missingTool, leftRunning } = SettingsManager.create(
+		process.cwd(),
+		getAgentDir(),
+		{ projectTrusted: false },
+	).getNycodeSettings().harness.headless;
 	if (!lean) return;
+	if (leftRunning) {
+		registerLeftRunning(
+			nycode,
+			(ctx) =>
+				isTopLevelHeadless(ctx.hasUI, process.env.NYCODE_SUBAGENT_DEPTH) && process.env.NYCODE_SUBAGENT !== "1",
+		);
+	}
 	// item 11: tools session_start deactivated (items 2, 7, 8, 10). Tools that were never active (`grep`, `ls`, deferred
 	// MCP tools, a subagent allowlist, plan mode) work another way or are not this run's to offer: no note for them.
 	const cut = new Set<string>();

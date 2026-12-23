@@ -1336,3 +1336,35 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   Testes: `bench/tests/test_stats.py`, `bench/tests/parity/test_parity.py`, `bench/tests/classify/test_adaptive.py`,
   `bench/tests/classify/test_prhistory.py`, `bench/dimensions/test_rule.py`. Rollback: voltar as três constantes
   para 1,10 e reverter os testes e o texto.
+
+## ADR-0068: um processo deixado com caminho relativo traz um lembrete depois do resultado (2026-12-22, proposta)
+
+- Contexto: o pedido escreve um arquivo por caminho absoluto e o modelo o passa, por caminho relativo, a um processo que
+  fica rodando; quem olha o processo não sabe de que arquivo se trata. Em `install-windows-3.11` (Terminal-Bench 2.1)
+  isso aconteceu em 34 de 42 execuções guardadas, com 4 acertos; com o caminho inteiro, 5 de 8. Uma frase na descrição
+  da ferramenta (H-N6) foi medida e reprovada. Sondas em 40 estados guardados mostraram que o canal decide: o mesmo
+  aviso é seguido em 5 de 40 no resultado da ferramenta e em 40 de 40 numa mensagem do usuário depois dele (34 de 40 com
+  o texto final, que também diz quando não reiniciar), como a documentação do provedor recomenda
+  ([pesquisa](research/2026-12-22-canal-dos-avisos.md)).
+- Opções: (a) manter; (b) a frase na descrição da ferramenta; (c) o aviso no resultado; (d) um lembrete depois do
+  resultado; (e) trocar o caminho no comando antes de executar; (f) uma linha no prompt de sistema.
+- Decisão: (d), proposta, item 17 da spec 0002 (`src/extensions/headless-lean/left-running.ts`), só no `-p` de topo e no
+  Linux. A (e) muda o que o modelo pediu e erra com aspas e variáveis do shell. A (f) também muda a decisão ("Start a
+  program that you leave running with full paths, as the request writes them.": 40 de 40 sondas, contra 6 de 40) e é
+  mais simples de manter; perde por somar ~20 tokens a todo pedido, numa folga de 165 que outras hipóteses disputam, e
+  por agir em toda execução, o que pede medir também as outras tarefas. É a troca a fazer depois, se sobrar prefixo. O
+  texto pede para reiniciar com o caminho do pedido, a não ser que isso perca ou repita trabalho, e leva só o número do
+  processo e o caminho do pedido: naquele canal um texto de fora da conversa ganharia autoridade de instrução. O script
+  de um interpretador não conta. O braço de controle é `nycode-left-running-off`. Adotada só se o A/B pré-registrado
+  (texto em `docs/bench/goal-2026-12-18/prereg/hn15-ab-prereg.md`, com os dados; [registro](bench/goal-2026-12-18.md))
+  passar a regra da ADR-0060: acerto maior com P >= 0,80 e US$/acerto até 1,25.
+- Consequências: nenhum token a mais no pedido; uma mensagem a mais quando o lembrete aparece (nas execuções guardadas
+  do Terminal-Bench, quase só nessa tarefa). Em três casos escritos para achar dano (estado em memória, trabalho que
+  roda uma vez só, script do usuário) as 24 execuções com o lembrete passaram. O ganho só foi visto numa tarefa. Fica a
+  regra para outros avisos do harness: no resultado da ferramenta, fatos; uma ação que o modelo não pediu, num lembrete
+  depois dele. Testes: `test/extensions/headless-lean/left-running.test.ts`,
+  `test/suite/extensions/headless-left-running.test.ts`, `test/core/settings/settings-keys.test.ts` e o T82 de
+  `test/e2e/tools/shell.e2e.test.ts`.
+- Reverter: `NYCODE_HEADLESS_LEFT_RUNNING=0` ou `harness.headless.leftRunning: false`; se o A/B reprovar, esta entrada
+  passa a "descontinuada" e o PR fecha; para tirar o item, apagar `left-running.ts`, o uso em `index.ts`, a chave e o
+  braço.

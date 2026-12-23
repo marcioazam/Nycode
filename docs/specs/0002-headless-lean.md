@@ -203,6 +203,30 @@ acima (`docs/bench/goal-2026-12-18.md`, "Ciclo 4"; ADR-0059).
 Reverter: `NYCODE_HEADLESS_MISSING_TOOL=0` ou `harness.headless.missingTool: false`; para tirar o item, apagar
 `missing-tool.ts`, o uso em `index.ts` e a chave.
 
+## Item 17: o processo que fica rodando com um caminho relativo
+
+Problema: o pedido escreve um arquivo por caminho absoluto e manda deixar um programa rodando; o modelo entra na pasta e
+passa o arquivo pelo nome curto. Quem olha o processo depois não sabe de que pasta é. Em `install-windows-3.11` a imagem
+foi para o QEMU por caminho relativo em 34 de 42 execuções guardadas, e 4 delas passaram
+([pesquisa](../research/2026-12-22-canal-dos-avisos.md)).
+
+Regra: na sessão headless de topo (fora de subagente), antes e depois de um `bash` cujo comando pode deixar algo em
+segundo plano (`&`, `nohup`, `setsid`, `disown`, `start`, `daemon`, `Popen`), o Nycode lê a lista de processos do
+`/proc`. Se um processo novo tem um argumento relativo, ou um valor relativo dentro de um (`file=x.img,format=raw`), que
+a partir da pasta dele, ou daquela em que o shell o iniciou (um daemon muda para `/`), é um caminho absoluto do pedido,
+vai um `<system-reminder>` numa mensagem do usuário depois do resultado da ferramenta: reiniciar com o caminho do
+pedido, a não ser que isso perca ou repita trabalho. Uma vez por arquivo.
+
+- O lembrete não vai dentro do resultado: ali o modelo trata a ordem como injeção (5 de 40 a seguem; depois do
+  resultado, 40 de 40, e 34 de 40 com o texto final, que também diz quando não reiniciar).
+- Do processo só entra o número; o caminho é o do pedido, e nenhum outro texto de fora da conversa é copiado.
+- O script de um interpretador (`python server.py`, `python -W ignore server.py`) não conta.
+- Só no Linux. Um processo que começa mais de 0,1 s depois de o comando voltar não é visto.
+
+Medição: braço de controle `nycode-left-running-off` em `bench/arms.toml`. Reverter: `NYCODE_HEADLESS_LEFT_RUNNING=0` ou
+`harness.headless.leftRunning: false` (`harness.headless.lean: false` desliga este item com os outros); para tirar o
+item, apagar `left-running.ts`, o uso em `index.ts`, a chave e o braço (ADR-0068).
+
 ## Limites conhecidos
 
 - O modo plano é detectado pelo `argv` (`--plan`, prompt `/plan ...`): um `/plan` enviado por stdin não é visto e
@@ -226,6 +250,9 @@ Reverter: `NYCODE_HEADLESS_MISSING_TOOL=0` ou `harness.headless.missingTool: fal
 - `packages/coding-agent/test/extensions/headless-lean/missing-tool.test.ts` e
   `test/suite/extensions/headless-missing-tool.test.ts` (item 11; a suíte passa pelo `session.prompt` real).
 - `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25, item 10).
+- `packages/coding-agent/test/extensions/headless-lean/left-running.test.ts`,
+  `test/suite/extensions/headless-left-running.test.ts` (processo de verdade, sessão de verdade) e o T82 de
+  `test/e2e/tools/shell.e2e.test.ts` (item 17).
 
 ## Reverter
 
