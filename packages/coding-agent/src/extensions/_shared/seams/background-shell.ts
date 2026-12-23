@@ -51,6 +51,18 @@ export const getBackgroundShellAdopt = (): AdoptBackgroundProcess | undefined =>
 export type DetachLongRunningWork = () => Promise<boolean | number> | boolean | number;
 export const sendNowDetach = sharedSlot<DetachLongRunningWork>("send-now-detach");
 
+/**
+ * Seconds after which a foreground command of a session without a UI gives the turn back and goes on by itself, with its
+ * output in a log; undefined: the command stops at its own timeout. Set by headless-lean (item 18).
+ */
+export type HoldTurn = (command: string, hasUI: boolean) => number | undefined;
+export const holdTurn = sharedSlot<HoldTurn>("hold-turn");
+/** `holdTurn` for one call. A sandbox around the shell ends with it, and so does all that the shell started. */
+export const heldSeconds = (command: string, hasUI: boolean, sandbox: OsSandboxSettings | undefined) =>
+	(sandbox?.mode ?? "off") === "off" && getActiveSandboxRuntime()?.isEnabled() !== true
+		? holdTurn.get()?.(command, hasUI)
+		: undefined;
+
 /** Claude Code: background tasks are off under CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1, and without a UI no later turn
  * could receive the finish notice. */
 export const backgroundAllowed = (hasUI: boolean | undefined, env: NodeJS.ProcessEnv = process.env): boolean =>

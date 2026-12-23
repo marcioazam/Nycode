@@ -6,7 +6,8 @@
  * A1 nudge (plan execution): the model closed its own (unlinked) items but no linked plan step advanced; it runs
  * with plan steps linked, i.e. after approval. Plan mode itself (planning, read-only) is skipped by both, because
  * an enabled `plan-mode` entry means no execution is happening yet.
- * Skips: subagent, plan mode, a completion-gate/plan-gate block already in this turn, this check already fired.
+ * Skips: subagent, plan mode, a completion-gate/plan-gate block or a verification reminder already in this turn, this
+ * check already fired.
  */
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { readTodoTurnState, type TodoSyncItem } from "../_shared/events/plan-mode-state.ts";
@@ -65,7 +66,8 @@ export function decideTurnCheck(
 	const turn = [...branch.slice(start), ...drafts];
 	const marked = (type: string) =>
 		turn.some((e) => e.customType === type && (e.type === "custom" || e.type === "custom_message"));
-	if (marked("completion-gate") || marked("plan-gate") || marked(TURN_CHECK_TYPE)) return undefined;
+	if (marked("completion-gate") || marked("plan-gate") || marked("verify-reminder") || marked(TURN_CHECK_TYPE))
+		return undefined;
 
 	const calls = turn.flatMap(blocksOf).filter((b) => b.type === "toolCall");
 	const confirmed = calls.some((b) => b.name === "todo" && isRecord(b.arguments) && b.arguments.action === "confirm");

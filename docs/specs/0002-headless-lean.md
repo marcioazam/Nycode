@@ -203,6 +203,34 @@ acima (`docs/bench/goal-2026-12-18.md`, "Ciclo 4"; ADR-0059).
 Reverter: `NYCODE_HEADLESS_MISSING_TOOL=0` ou `harness.headless.missingTool: false`; para tirar o item, apagar
 `missing-tool.ts`, o uso em `index.ts` e a chave.
 
+## Item 18: a vez volta em 120 s (2026-12-22, ADR-0069)
+
+Caso: o modelo limita um programa que pode não acabar (`timeout 590 node vm.js`) e fica esperando o limite inteiro em
+primeiro plano. Em 26 de 42 execuções guardadas de `make-doom-for-mips` (Terminal-Bench 2.1) o prazo da tarefa acabou
+com esse comando ainda rodando. No Claude Code a ferramenta devolve a vez em 120 s por padrão, e ele passa 4 de 4.
+
+Regra: com `harness.headless.longRun` ligado (padrão; `NYCODE_HEADLESS_LONG_RUN=0` desliga, `1` liga e vence o arquivo),
+no `-p` de topo, um comando de `bash` com `timeout N` do shell, N acima de 120 s, segura a vez por no máximo 120 s (ou
+pelo `timeout` da ferramenta, se for menor). Passado esse tempo o modelo recebe a saída até ali, e o programa segue em
+segundo plano com a saída num log, como na spec 0008. O aviso dá o comando que espera e o que para o programa com tudo
+o que ele abriu.
+
+- O limite do modelo continua valendo: o programa nunca passa de N.
+- Não mudam: comando sem `timeout N` ou com N até 120 s, chamada feita por um script, subagente, sessão com UI (que tem
+  a adoção), `tools.bash.backgroundOnTimeout` desligado e `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`.
+- Com um sandbox no shell também não: ele acaba com o shell, e o programa junto.
+- Limite: enquanto o programa roda sob o trap, a saída só aparece no fim ou aos 120 s; no `-p` ninguém a vê antes.
+
+O que decide é o limite que o modelo escreveu, e não um padrão de 120 s para todo comando: essa troca foi medida antes e
+custou 3,1 pp (H9).
+
+Testes: `test/extensions/headless-lean/long-run.test.ts` (o limite no texto do comando),
+`test/suite/extensions/headless-long-run.test.ts` (a sessão), `test/core/tools/shell/bash-timeout.test.ts` (o comando
+que para), `test/core/settings/settings-keys.test.ts` e o E2-52 de `test/e2e/process/long-run.e2e.test.ts`. Pesquisa:
+`docs/research/2026-12-22-espera-que-nao-acaba.md`. Medição: braço de controle `nycode-verify-reminder-off` em
+`bench/arms.toml`, que desliga também o lembrete da ADR-0061. Reverter: `NYCODE_HEADLESS_LONG_RUN=0` ou `harness.headless.longRun: false`; para tirar o item, apagar
+`long-run.ts`, `holdTurn`/`heldSeconds`, o uso em `bash.ts` e `index.ts`, a chave e o braço.
+
 ## Limites conhecidos
 
 - O modo plano é detectado pelo `argv` (`--plan`, prompt `/plan ...`): um `/plan` enviado por stdin não é visto e

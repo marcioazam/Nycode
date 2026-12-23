@@ -82,9 +82,10 @@ async function runCli(args: string[], dirs: CliDirs): Promise<CliResult> {
 	});
 
 	return new Promise((resolvePromise, reject) => {
+		// only against a hang: on a loaded machine the CLI takes over 10 s to start
 		const timeout = setTimeout(() => {
 			child.kill("SIGKILL");
-		}, 10_000);
+		}, 25_000);
 		child.on("error", (error) => {
 			clearTimeout(timeout);
 			reject(error);

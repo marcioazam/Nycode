@@ -65,3 +65,39 @@ tarefa contra o estado real, rodando o que foi feito. Continua
   do limite de 1,30× da triagem. O PR #652 fechou sem merge.
 - Detalhes e dados: [goal-2026-12-18.md](../bench/goal-2026-12-18.md), ciclo 1; execuções da triagem em
   `../bench/goal-2026-12-18/triagens/d2-54e547d8fe6b/`.
+
+## Volta pela regra de 2026-12-21 (ciclo 12)
+
+- Regra antiga: o `bench-pr` e o goal só adotavam uma mudança com custo e turnos pareados até 1,10 (1,30 na
+  triagem). A H-N1 caiu só por isso: acerto +13,6 pp, mas custo por execução 1,42×.
+- Regra nova (ADR-0060, [emenda do dono](../bench/goal-2026-12-18.md), 2026-12-21): adota-se quando o acerto sobe
+  com P >= 0,80 e a razão de US$/acerto fica em até 1,25. Na D2 (11 tarefas difíceis do TB, k = 4, commit
+  `54e547d8fe`, braço `nycode-verify-reminder`) o acerto foi de 0,545 para 0,682 (+13,6 pp, P 0,99), com custo por
+  execução 1,42× e US$/acerto 1,13×.
+- Custo projetado, sem o corte por tamanho abaixo (nota do ciclo 12, sobre as trajetórias da D2): TB inteiro de
+  1,17 a 1,22×; tarefas internas de 1,24 a 1,32×, curtas, onde o extra pesa mais.
+  Sem ganho de acerto nas internas, o US$/acerto fica no limite.
+- Mudança: `harness.verifyReminder` passa a `true` por padrão (`NYCODE_VERIFY_REMINDER=0` desliga e vence o
+  arquivo), com o texto v3 que a D2 mediu, sem alteração. O braço de controle é `nycode-verify-reminder-off`
+  (`NYCODE_VERIFY_REMINDER=0`), contra o `nycode`.
+- Corte por tamanho do turno: o lembrete só dispara depois de pelo menos 8 chamadas ao modelo no turno (era 6; ver a
+  nota de 2026-12-22) (`VERIFY_REMINDER_MIN_CALLS`, constante interna, sem chave). O `bench-pr` reprova razão de
+  turnos por tarefa acima de 1,25, e as tarefas internas da rodada (i) terminam quase todas em 2 a 4 chamadas, onde o
+  lembrete somaria cerca de 2; na D2, as execuções que ainda recebem o lembrete guardam cerca de metade do ganho.
+- O A/B novo é pré-registrado antes de qualquer dado; o texto entra em
+  `docs/bench/goal-2026-12-18/prereg/hn1b-ab-prereg.md` junto com os dados. O efeito com a regra nova ainda não foi
+  medido: os dados da D2, vistos antes da emenda, não contam como prova de adoção. Se o A/B não passar pela
+  ADR-0060, o padrão volta a `false` (ADR-0061).
+
+## Nota de 2026-12-22 (H-N1b): resposta `OK` e corte em 8
+
+- Na triagem armazenada o modelo sempre conferia (44 de 44 execuções) e depois escrevia a resposta final de novo: 366
+  tokens na mediana, do tamanho da primeira, 23,5% do que o lembrete custa. Se a primeira ainda vale, a segunda é
+  desperdício.
+- Mudança: a última frase do lembrete deixa o modelo responder só `OK`, e o harness entrega a primeira resposta
+  (`keptAnswer` e o tratador de `message_end`, em `completion-gate/index.ts`). A sonda de 2026-12-22 passou a regra:
+  48 de 48 estados chamam uma ferramenta com o texto novo e 48 de 48 com o antigo.
+- O corte sobe de 6 para 8 mensagens: a conferência custa quase o mesmo tempo qualquer que seja o tamanho da execução, e
+  abaixo de 8 ela gasta a margem de parede do goal. A triagem não separa os dois cortes: na faixa de 6 e 7 mensagens ela
+  tem 3 de 10 sem o lembrete e 8 de 13 com ele, quase tudo de uma tarefa que cai em faixas diferentes nos dois braços. A
+  chave, o braço e o resto ficam como estão.

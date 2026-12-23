@@ -14,6 +14,7 @@
 
 ### Added
 
+- `harness.verifyReminder` (`NYCODE_VERIFY_REMINDER`, on by default; `0` turns it off): in a top-level headless run, one message before the final answer of a turn that called a tool, after at least 8 model calls in the turn (short tasks keep their count, bench-pr turns limit 1.25), asks for a check of the current state against each requirement of the task, running what was built, lists the absolute paths that the request or the commands named and that did not exist before the run, so that the model deletes the ones only its checks needed (Nycode deletes nothing), and lets the model reply with only `OK` when its previous answer still holds (the harness then delivers that answer unchanged, so the final answer is not written twice); the todo end-of-turn check does not add a second nudge in that turn
 - A run without UI (`-p`, JSON mode) whose request names between backticks a tool the headless cut deactivated (for example `run`, off in top-level headless runs; `grep` or `ls`, never active, do not count) now gets a hidden note that the tool is not available and that the step is done with the tools present, instead of the model skipping the step; `harness.headless.missingTool: false` (env `NYCODE_HEADLESS_MISSING_TOOL=0`) turns it off
 - OTLP exporter settings from the standard variables: `OTEL_EXPORTER_OTLP_{PROTOCOL,TIMEOUT,COMPRESSION}` and their per-signal forms, `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE`, `OTEL_METRIC_EXPORT_INTERVAL` and `OTEL_SDK_DISABLED`; `/doctor` warns about `grpc`, invalid values and the unsupported TLS file variables
 - OTLP export retries network errors and HTTP 408/429/502/503/504 with `Retry-After` or exponential backoff and jitter within the export timeout, sends gzip bodies on request and a `Nycode-OTLP-Exporter-JavaScript/<version>` User-Agent
@@ -21,6 +22,7 @@
 - `nycode.llm.time_to_first_token` histogram and `nycode.llm.time_to_first_token_ms` on `chat` spans; `error.type` on failed spans; model-call log records carry the `EventName` `nycode.api_request` / `nycode.api_error`
 - [Observability](docs/observability.md) documents the trace model, the exported signals, the environment variables and the local files
 - `tui.app.debug` action (default `shift+ctrl+d`, the same chord as before) in `keybindings.json`, its schema, [Keybindings](docs/keybindings.md) and the shortcut editor, so the debug chord can be rebound or disabled
+- `harness.headless.longRun` (default `true`, `NYCODE_HEADLESS_LONG_RUN` takes precedence): in a top-level headless run, a `bash` command that the model bounded with the shell's `timeout N`, N over 120 s, gives the turn back after 120 s with its output so far and goes on in the background until that bound
 
 ### Changed
 
@@ -58,6 +60,7 @@
 
 ### Fixed
 
+- The notice of a `bash` command left in the background says how to stop it with everything it started (`To stop it: kill <pids>`): the pid it gave is a subshell's, and killing that one left the program running
 - `npm run build:binary` builds `@nycode/schema`, `@nycode/codemode` and `@nycode/mcp` before `@nycode/ai`, in the order of the root build, so it works in a fresh checkout; before, `@nycode/ai` failed with "Cannot find module '@nycode/schema'"
 - `nycode-session start` returns the Nycode exit code when the process exits between the running check and the attach; before, the attach pre-check failed to list the clients of the vanished tmux server and the command exited 1 with "attach recusado" and a wrong "sessão segue viva".
 - `nycode -p "/goal ..." --output-format json` now writes the result with `"is_error": true` and `"subtype": "error"` when the goal ends with exit code 3 (impossible) or 6 (budget); before it wrote `false` and `"success"` and then exited non-zero. `docs/cli.md` says so.

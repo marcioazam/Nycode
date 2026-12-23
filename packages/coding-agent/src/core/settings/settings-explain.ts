@@ -322,6 +322,11 @@ export function explainSettings(input: ExplainSettingsInput): SettingsExplainRep
 			source: sourceOf({ ...common, key: "harness.completionGate", envVar: "NYCODE_COMPLETION_GATE" }),
 		},
 		{
+			key: "harness.verifyReminder",
+			value: ny.harness.verifyReminder,
+			source: sourceOf({ ...common, key: "harness.verifyReminder", envVar: "NYCODE_VERIFY_REMINDER" }),
+		},
+		{
 			key: "harness.prefixCache1h",
 			value: ny.harness.prefixCache1h,
 			source: sourceOf({ ...common, key: "harness.prefixCache1h", envVar: "NYCODE_PREFIX_CACHE_1H" }),

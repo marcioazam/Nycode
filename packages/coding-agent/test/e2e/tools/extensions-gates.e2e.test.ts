@@ -2,7 +2,7 @@
 // with the bundled wasm) and `completion-gate` (blocks the end of a turn once when code was edited and no check passed
 // after the last edit). Both are observable in what the model receives: the tool result text and the next request.
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { runCli } from "../support/cli.ts";
+import { jsonLines, runCli } from "../support/cli.ts";
 import {
 	type FakeLlm,
 	lastUserText,
@@ -29,6 +29,7 @@ afterEach(async () => {
 });
 
 const writeFile = (path: string, content: string) => toolCall("write", { path, content });
+const lsCalls = (n: number) => Array.from({ length: n }, () => toolCall("bash", { command: "ls" }));
 
 describe("syntax-check", () => {
 	beforeEach(() => {
@@ -129,6 +130,52 @@ describe("completion-gate", () => {
 		expect(run.code, run.stderr).toBe(0);
 		expect(llm.turns()).toHaveLength(2);
 		expect(run.stdout).toContain("ENDED-AT-ONCE");
+		expect(llm.unscripted).toHaveLength(0);
+	});
+
+	test("T78 a turn of at least 8 model calls gets one verification reminder before the final answer; a shorter one does not", async () => {
+		const REMINDER = "Before you finish: re-read the task";
+		llm.script(...lsCalls(7), reply("FIRST-END"), reply("SECOND-END"));
+		const long = await runCli(box, ["-p", "go"], { env: { NYCODE_VERIFY_REMINDER: "1" } });
+		expect(long.code, long.stderr).toBe(0);
+		const turns = llm.turns();
+		expect(turns).toHaveLength(9);
+		expect(lastUserText(turns[8] as NonNullable<(typeof turns)[number]>)).toContain(REMINDER);
+		expect(userTexts(turns[7] as NonNullable<(typeof turns)[number]>).join("\n")).not.toContain(REMINDER);
+		expect(long.stdout).toContain("SECOND-END");
+	});
+
+	test("T79 a short turn ends without the reminder even when it is switched on", async () => {
+		llm.script(toolCall("bash", { command: "ls" }), reply("ENDED-AT-ONCE"));
+		const run = await runCli(box, ["-p", "go"], { env: { NYCODE_VERIFY_REMINDER: "1" } });
+		expect(run.code, run.stderr).toBe(0);
+		expect(llm.turns()).toHaveLength(2);
+		expect(run.stdout).toContain("ENDED-AT-ONCE");
+		expect(llm.unscripted).toHaveLength(0);
+	});
+
+	test("T80 a reply of only OK to the reminder delivers the first answer: text, json events and --json-schema", async () => {
+		const env = { NYCODE_VERIFY_REMINDER: "1" };
+		llm.script(...lsCalls(7), reply("FIRST-END"), reply("OK"));
+		const text = await runCli(box, ["-p", "go"], { env });
+		expect(text.code, text.stderr).toBe(0);
+		expect(llm.turns()).toHaveLength(9);
+		expect(text.stdout.trim()).toBe("FIRST-END");
+
+		llm.script(...lsCalls(7), reply("JSON-FIRST-END"), reply("`OK`."));
+		const json = await runCli(box, ["--mode", "json", "-p", "go"], { env });
+		expect(json.code, json.stderr).toBe(0);
+		const ends = jsonLines(json.stdout).filter((r) => r.type === "message_end");
+		const last = ends.at(-1) as {
+			message: { role: string; stopReason: string; content: { type: string; text?: string }[] };
+		};
+		expect(last.message).toMatchObject({ role: "assistant", stopReason: "stop" });
+		expect(last.message.content).toEqual([{ type: "text", text: "JSON-FIRST-END" }]);
+
+		llm.script(...lsCalls(7), reply('{"a":1}'), reply("OK"));
+		const schema = await runCli(box, ["--json-schema", '{"type":"object","required":["a"]}', "-p", "go"], { env });
+		expect(schema.code, schema.stderr).toBe(0);
+		expect(JSON.parse(schema.stdout)).toEqual({ a: 1 });
 		expect(llm.unscripted).toHaveLength(0);
 	});
 });

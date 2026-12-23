@@ -1,7 +1,17 @@
 // Replaces the pre-migration harness: extensions/bash-timeout/index.test.ts (K8): the 600 s default, the 1800 s cap, the timeout
 // hint and the background mode, now inside the core bash tool (src/core/tools/shell/bash-timeout.ts, called by bash.ts).
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
@@ -210,11 +220,14 @@ describe("background mode", () => {
 		});
 
 		it("leaves a command that exceeds its time running and reports pid and log", () => {
+			const end = join(bgDir, `end-${shell}`); // the command goes on until the test writes it
 			const t0 = Date.now();
-			const r = sh(shell, wrap("echo start; sleep 2; echo done", 1, `slow-${shell}`));
-			const dt = Date.now() - t0;
+			const r = sh(
+				shell,
+				wrap(`echo start; until [ -e ${end} ]; do sleep 0.1; done; echo done; exit 3`, 1, `slow-${shell}`),
+			);
 			expect(r.status).toBe(0);
-			expect(dt >= 900 && dt < 1900, `returned after ${dt} ms`).toBe(true);
+			expect(Date.now() - t0).toBeGreaterThanOrEqual(900);
 			const m = /pid (\d+), log ([^)]+)\)/.exec(r.stdout);
 			expect(m, r.stdout).not.toBeNull();
 			if (!m) return;
@@ -223,18 +236,46 @@ describe("background mode", () => {
 			const pid = Number(m[1]);
 			try {
 				process.kill(pid, 0); // still alive after the shell exited
-				// the suggested wait returns when the job ends, with no long fixed sleep
+				writeFileSync(end, "");
+				// the suggested wait polls, with no long fixed sleep, and returns when the job ends
 				const w = /To wait for it, use: (.+?) \(returns/.exec(r.stdout);
-				expect(w, r.stdout).not.toBeNull();
-				if (!w) return;
-				const t1 = Date.now();
-				expect(sh(shell, w[1] ?? "").status).toBe(0);
-				expect(Date.now() - t1).toBeLessThan(4000);
+				expect(w?.[1], r.stdout).toBe(`while kill -0 ${pid} 2>/dev/null; do sleep 2; done`);
+				expect(sh(shell, w?.[1] ?? "").status).toBe(0);
 				expect(readFileSync(m[2] ?? "", "utf8")).toMatch(/start\ndone\n/);
+				const status = /its exit code is in (\S+)\. /.exec(r.stdout)?.[1] ?? "";
+				expect(readFileSync(status, "utf8")).toBe("3\n"); // the shell that ran it is long gone
 			} finally {
 				try {
 					process.kill(pid);
 				} catch {}
+			}
+		});
+
+		// A shell starts a background command with SIGINT ignored; dash has no way to undo that.
+		it.runIf(shell === "bash")("lets SIGINT end what it runs, as in the foreground", () => {
+			const cmd = "timeout -s INT 1 sleep 15";
+			expect(sh(shell, cmd).status).toBe(124);
+			expect(sh(shell, wrap(cmd, 5, "int")).status).toBe(124);
+		});
+
+		it("says how to stop the command with everything it started", async () => {
+			const r = sh(shell, wrap("timeout 30 sleep 29; echo after", 1, `stop-${shell}`));
+			const stop = /To stop it: (kill [\d ]+)$/m.exec(r.stdout)?.[1] ?? "";
+			const pids = stop.split(" ").slice(1).map(Number);
+			const alive = (pid: number) => {
+				try {
+					return process.kill(pid, 0);
+				} catch {
+					return false;
+				}
+			};
+			try {
+				expect(pids.length, r.stdout).toBe(3); // the subshell, `timeout` (its own process group) and `sleep`
+				expect(pids.every(alive)).toBe(true);
+				sh(shell, stop); // its status may be 1: `timeout` takes `sleep` down before the shell gets to its pid
+				await vi.waitFor(() => expect(pids.filter(alive)).toEqual([]), { timeout: 3000 });
+			} finally {
+				for (const pid of pids.filter(alive)) process.kill(pid);
 			}
 		});
 	});

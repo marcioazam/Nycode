@@ -212,6 +212,11 @@ export function createSandbox(options: SandboxOptions = {}): Sandbox {
 		TERM: "xterm-256color",
 		NYCODE_OFFLINE: "1",
 		NYCODE_NO_LOCAL_LLM: "1",
+		// The tests' MCP servers are Node scripts, which take over the default 15 s to start on a loaded machine.
+		NYCODE_MCP_STARTUP_TIMEOUT_MS: "60000",
+		// The verification reminder (on by default) adds a model request to a long headless turn; scenarios count requests.
+		// extensions-gates.e2e.test.ts turns it on with NYCODE_VERIFY_REMINDER=1.
+		NYCODE_VERIFY_REMINDER: "0",
 		// Empty display variables keep wl-copy and xclip away from the real clipboard.
 		WAYLAND_DISPLAY: "",
 		DISPLAY: "",

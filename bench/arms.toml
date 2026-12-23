@@ -182,3 +182,17 @@ effort = "medium"
 profile = "arm nycode with NYCODE_HEADLESS_MISSING_TOOL=0 (no missing-tool notice in runs without UI; control for nycode)"
 stage_prefix = "bench-nycode"
 env = { NYCODE_HEADLESS_MISSING_TOOL = "0" }
+
+# Headless arm (goal 2026-12-17/18, H-N1' with H-N16 and H-N18, cycles 12, 38 and 39): does the end of a long top-level headless
+# run (the turn back after 120 s of a bounded wait, then a check before the final answer that also lists the files the run
+# created) raise accuracy at <= 1.25x US$/solved (ADR-0060)? Same stage and build as `nycode`, without the two;
+# `nycode` is the treatment.
+
+[nycode-verify-reminder-off]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "medium"
+profile = "arm nycode with NYCODE_VERIFY_REMINDER=0 and NYCODE_HEADLESS_LONG_RUN=0 (no check before the final answer, and a bounded wait holds the turn, in runs without UI; control for nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_VERIFY_REMINDER = "0", NYCODE_HEADLESS_LONG_RUN = "0" }

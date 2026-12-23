@@ -240,7 +240,7 @@ Nycode is a fork of the pi coding agent. Everything that used to sit outside the
 - `auto-resume`: Resumes the session by itself after a transient provider error
 - `bash-main-guard`: Keeps the interactive session responsive: long shell waits move to the background
 - `commit`: `/commit` and `/conflicts`, zero tokens until invoked
-- `completion-gate`: Asks for a check before ending a turn that edited code
+- `completion-gate`: Asks for a check before ending a turn that edited code; in a headless run, a requirements check before the final answer
 - `cross-session`: Messages between running sessions (`list_agents`, `send_message`)
 - `env-settings`: `env` from `settings.json` injected into the session
 - `git-checkpoint`: Shadow git checkpoints and `/rewind`

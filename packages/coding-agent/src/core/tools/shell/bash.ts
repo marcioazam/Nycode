@@ -9,6 +9,7 @@ import {
 	backgroundAllowed,
 	backgroundShell,
 	getBackgroundShellAdopt,
+	heldSeconds,
 } from "../../../extensions/_shared/seams/background-shell.ts";
 import { traceparentEnv } from "../../../extensions/_shared/trace/trace-seams.ts";
 import { writeOutputFile } from "../../../fs/output-files.ts";
@@ -396,7 +397,7 @@ export interface BashToolOptions {
 	spawnHook?: BashSpawnHook | undefined;
 	/**
 	 * Keep a command that hits a timeout of 120 s or more running in the background (`tools.bash.backgroundOnTimeout`):
-	 * adopted by the run registry in a session with a UI, a shell trap for calls without a context. Default: false
+	 * adopted by the run registry with a UI, a shell trap without a context or with `harness.headless.longRun`. Default: false
 	 */
 	backgroundOnTimeout?: boolean | undefined;
 	/** Optional OS kernel sandbox policy (`settings.sandbox`). Default: `{ mode: "off" }` */
@@ -496,26 +497,30 @@ export function createShellToolDefinition(
 				const structuredContent: BashToolOutput = { output, truncated: false, exit_code: 0, wall_time_seconds: 0 };
 				return { content: [{ type: "text", text: output }], details: undefined, structuredContent };
 			}
-			// Auto-background adopt is interactive-only (ctx?.hasUI === true) and never runs in top-level `-p`.
+			// Auto-background adopt is interactive-only (ctx?.hasUI === true); top-level `-p` holds a turn (headless-lean 18).
+			const nested = toolCallId.includes("/");
+			const hold =
+				ctx && backgroundOnTimeout && shellKind === "bash" && !nested
+					? heldSeconds(requestedCommand, ctx.hasUI, typeof sandbox === "function" ? sandbox() : sandbox)
+					: undefined;
+			const limit =
+				hold === undefined
+					? requestedTimeout
+					: Math.min(decideTimeout(requestedTimeout, process.env, defaultTimeoutSeconds), hold);
 			const eligibleForBg =
 				backgroundOnTimeout &&
-				keepsRunningOnTimeout(
-					requestedCommand,
-					decideTimeout(requestedTimeout, process.env, defaultTimeoutSeconds),
-				);
+				keepsRunningOnTimeout(requestedCommand, decideTimeout(limit, process.env, defaultTimeoutSeconds));
 			// A nested call (id `<calling id>/<n>`, see ExtensionToolContext.executeTool) returns to a script, which would
 			// read the adoption's exit code 0 as a finished command.
 			const adoptHook =
-				eligibleForBg && backgroundAllowed(ctx?.hasUI) && !toolCallId.includes("/")
-					? getBackgroundShellAdopt()
-					: undefined;
+				eligibleForBg && backgroundAllowed(ctx?.hasUI) && !nested ? getBackgroundShellAdopt() : undefined;
 			// In a session only adoption backgrounds: the trap sends all output to a log, so with the run extension off it
-			// would hide the live output of every call. Direct callers without a context keep it.
-			const useShellTrapFallback = eligibleForBg && ctx === undefined && shellKind === "bash";
+			// would hide the live output of every call. Direct callers without a context and a held command keep it.
+			const useShellTrapFallback = eligibleForBg && (!ctx || hold !== undefined) && shellKind === "bash";
 			// nycode: K8 default 600 s / cap 1800 s timeout policy applied to both bash and powershell
 			const { command, timeout } = applyBashTimeout(
 				requestedCommand,
-				requestedTimeout,
+				limit,
 				toolCallId,
 				useShellTrapFallback,
 				defaultTimeoutSeconds,

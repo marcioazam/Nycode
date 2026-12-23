@@ -1640,6 +1640,11 @@
               "description": "In runs without UI, when the request names between backticks a tool the headless cut deactivated, add a note that it is not available and that the step uses the tools present. NYCODE_HEADLESS_MISSING_TOOL takes precedence.",
               "default": true
             },
+            "longRun": {
+              "type": "boolean",
+              "description": "In top-level headless runs, a bash command that the model bounded with the shell's `timeout N`, N over 120 s, gives the turn back after 120 s and goes on in the background. NYCODE_HEADLESS_LONG_RUN takes precedence.",
+              "default": true
+            },
             "ponytail": {
               "anyOf": [
                 {
@@ -1685,6 +1690,11 @@
         "completionGate": {
           "type": "boolean",
           "description": "Block a final answer while the task has unfinished steps. NYCODE_COMPLETION_GATE takes precedence.",
+          "default": true
+        },
+        "verifyReminder": {
+          "type": "boolean",
+          "description": "In a top-level headless run, ask once before the final answer for a check against the task's requirements, with the files the run created. NYCODE_VERIFY_REMINDER takes precedence.",
           "default": true
         },
         "instructionFiles": {

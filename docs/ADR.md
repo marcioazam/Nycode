@@ -1336,3 +1336,72 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   Testes: `bench/tests/test_stats.py`, `bench/tests/parity/test_parity.py`, `bench/tests/classify/test_adaptive.py`,
   `bench/tests/classify/test_prhistory.py`, `bench/dimensions/test_rule.py`. Rollback: voltar as três constantes
   para 1,10 e reverter os testes e o texto.
+
+## ADR-0061: o -p de topo pede uma conferência dos requisitos antes da resposta final (2026-12-21, proposta)
+
+- Contexto: execuções do Terminal-Bench terminam com 90% ou mais do orçamento de tempo sobrando e a maioria das
+  falhas vem com ressalva ("não testei"). Na triagem D2 (11 tarefas difíceis, k = 4, commit `54e547d8fe`) uma
+  mensagem antes da resposta final subiu o acerto de 0,545 para 0,682 (+13,6 pp, P 0,99) a custo por execução 1,42×
+  e US$/acerto 1,13×. Ela caiu só pelo custo, pela regra antiga; a ADR-0060 trocou a regra
+  ([pesquisa](research/2026-12-18-lembrete-verificacao-headless.md)).
+- Opções: (a) manter desligada; (b) ligar por padrão com braço de controle e um A/B novo pré-registrado; (c) ligar
+  sem A/B pela leitura da D2.
+- Decisão: (b), proposta. `harness.verifyReminder` (env `NYCODE_VERIFY_REMINDER`, que vence o arquivo) com padrão
+  `true`: no `-p` de topo (sem UI, fora de subagente), na primeira vez que um turno com chamada de ferramenta terminaria
+  depois de pelo menos 8 chamadas ao modelo (`VERIFY_REMINDER_MIN_CALLS`, interna: o `bench-pr` reprova razão de turnos
+  por tarefa acima de 1,25 e as tarefas internas da rodada (i) terminam em 2 a 4 chamadas; na D2 as execuções que ainda
+  recebem o lembrete guardam cerca de metade do ganho; a conferência custa quase o mesmo tempo em qualquer tamanho, e
+  abaixo de 8 gasta a margem de parede do goal), uma mensagem pede reler a tarefa e conferir cada requisito rodando o
+  que foi feito, e então responder. A mensagem deixa o modelo responder só `OK` quando a resposta anterior continua
+  valendo, e o harness entrega a última resposta final do turno sem mudança (`keptAnswer`): na triagem o modelo sempre
+  conferia e depois reescrevia a resposta inteira, 366 tokens na mediana, 23,5% do custo do lembrete. Uma vez por turno;
+  não depois de um bloqueio do `completion-gate` no mesmo turno, não no modo plano, não depois de erro ou aborto. A
+  mensagem lista também os caminhos absolutos que o pedido ou os comandos citaram, que não existiam antes da primeira
+  citação e que existem agora (`completion-gate/created-paths.ts`, H-N18), e pede para apagar, pelo nome, os que só a
+  conferência usou: a sobra dos próprios testes quebra o primeiro uso, e o modelo sozinho não distingue a sobra do que
+  já estava lá. O Nycode não apaga nada. E pede para dar ao resultado a entrada como a tarefa a tem, sem os passos que
+  só os scripts da execução fazem: em `train-fasttext` a conferência passava pelo texto já limpo, e o que se entregava
+  não. O braço de controle é `nycode-verify-reminder-off`, que desliga também a volta da vez da ADR-0069: o A/B mede as
+  duas juntas, porque em `make-doom-for-mips` nenhuma resolve sozinha
+  ([pesquisa](research/2026-12-22-espera-que-nao-acaba.md)). Adotada só se o A/B pré-registrado (texto em
+  `docs/bench/goal-2026-12-18/prereg/hn1b-ab-prereg.md`, com os dados; [registro](bench/goal-2026-12-18.md)) passar a
+  regra da ADR-0060: acerto maior com P >= 0,80 e US$/acerto até 1,25. Os dados da D2, vistos antes da emenda, não
+  contam.
+- Consequências: de uma a duas chamadas a mais ao modelo por turno longo que usou ferramenta; custo projetado sem o
+  corte por tamanho: 1,17 a 1,22× no TB e 1,24 a 1,32× nas internas. O texto pode levar o modelo a refazer ou desfazer
+  trabalho pronto; o texto proíbe desfazer o resultado, e o A/B mede acerto e honestidade. A lista só tem caminhos
+  citados e novos: um arquivo que já existia nunca entra (nem um link sem alvo, nem o que o Nycode não pôde olhar), e
+  cada pedido do mesmo processo começa uma lista. Entram dois casos que só o texto protege: o que outro programa criar
+  depois de a execução citar o caminho, e o que a própria execução apagou sem citar (`make clean`) e refez. Nos casos
+  feitos para isso (emulador) nenhuma de 260 execuções perdeu um arquivo; em 102 delas a lista tinha a própria entrega.
+  Sessões com UI e subagentes não mudam; o aviso de fim de turno do `todo` não soma um segundo empurrão no mesmo turno.
+  O efeito com a regra nova ainda não foi medido. Testes: `test/extensions/completion-gate/index.test.ts`,
+  `reminder-text.test.ts` na mesma pasta, `test/extensions/completion-gate/created-paths.test.ts`,
+  `test/suite/extensions/headless-created-paths.test.ts`, `test/extensions/todo/turn-check.test.ts` e
+  `test/core/settings/settings-keys.test.ts`.
+- Reverter: `harness.verifyReminder: false` ou `NYCODE_VERIFY_REMINDER=0`; se o A/B reprovar, o padrão volta a
+  `false` e esta entrada passa a "rejeitada"; para tirar o item, apagar `VERIFY_REMINDER`, `shouldRemindToVerify`,
+  `keptAnswer`, `isOkReply`, `reminderText`, o ramo do `agent_before_settle` e o tratador de `message_end` em
+  `completion-gate/index.ts`, `created-paths.ts`, a chave e o braço.
+
+## ADR-0069: no `-p`, a espera que o modelo limitou acima de 120 s devolve a vez em 120 s (2026-12-22, proposta)
+
+- Contexto: o modelo limita um programa que pode não acabar (`timeout 590 node vm.js`) e espera o limite inteiro em
+  primeiro plano. Em 26 de 42 execuções guardadas de `make-doom-for-mips` o prazo da tarefa acabou nessa espera
+  ([pesquisa](research/2026-12-22-espera-que-nao-acaba.md)). No Claude Code a ferramenta devolve a vez em 120 s por
+  padrão. Numa sessão com UI o Nycode já faz isso (ADR-0044); no `-p` o comando para no timeout.
+- Opções: (a) manter; (b) 120 s para todo comando, como o Claude Code: medido antes, −3,1 pp (H9), porque corta
+  compilações que o modelo queria esperar; (c) parar o programa aos 120 s; (d) deixá-lo seguir em segundo plano, só
+  quando o próprio modelo o limitou acima disso; (e) devolver a `run` ao `-p` (o item 7 da spec 0002 a tirou, e o aviso
+  de término pode não chegar antes do fim).
+- Decisão: (d), proposta, item 18 da spec 0002 (`src/extensions/headless-lean/long-run.ts`), pelo trap da spec 0008. A
+  (c) perde o trabalho de quem só era lento. O aviso passa a dizer como parar o programa com tudo o que ele abriu: o pid
+  que ele dava era o de um subshell, e matá-lo deixava o programa vivo. Adotada só se o A/B pré-registrado (texto em
+  `docs/bench/goal-2026-12-18/prereg/hn1b-ab-prereg.md`, o mesmo da ADR-0061, com os dados;
+  [registro](bench/goal-2026-12-18.md)) passar a regra dele, que segue a ADR-0060.
+- Consequências: o primeiro pedido não muda. O programa pode passar do fim da execução, até o limite que o modelo
+  escreveu. Sem streaming no `-p` nesses comandos. Com sandbox, subagente ou chamada de script nada muda. Testes:
+  `test/extensions/headless-lean/long-run.test.ts`, `test/suite/extensions/headless-long-run.test.ts`,
+  `test/core/tools/shell/bash-timeout.test.ts` e o E2-52.
+- Reverter: `NYCODE_HEADLESS_LONG_RUN=0` ou `harness.headless.longRun: false`; se o A/B reprovar, esta entrada passa a
+  "descontinuada" e o PR fecha.

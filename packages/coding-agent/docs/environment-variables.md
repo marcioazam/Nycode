@@ -135,13 +135,14 @@ Every variable below overrides the `settings.json` key in the second column; the
 | `NYCODE_COMPACT_AT` | `compaction.maxContextTokens` |
 | `NYCODE_EFFORT_SANDWICH`, `NYCODE_EFFORT_SANDWICH_TURNS` | `harness.effortSandwich.enabled`, `harness.effortSandwich.turns` |
 | `NYCODE_SUBAGENT_RESPAWN` | `subagent.respawn` |
-| `NYCODE_HEADLESS_LEAN`, `NYCODE_HEADLESS_TRIM`, `NYCODE_HEADLESS_TOOLS`, `NYCODE_HEADLESS_FLOOR`, `NYCODE_HEADLESS_PARITY`, `NYCODE_HEADLESS_MISSING_TOOL` | `harness.headless.lean`, `.trim`, `.tools`, `.floor`, `.parity`, `.missingTool` |
+| `NYCODE_HEADLESS_LEAN`, `NYCODE_HEADLESS_TRIM`, `NYCODE_HEADLESS_TOOLS`, `NYCODE_HEADLESS_FLOOR`, `NYCODE_HEADLESS_PARITY`, `NYCODE_HEADLESS_MISSING_TOOL`, `NYCODE_HEADLESS_LONG_RUN` | `harness.headless.lean`, `.trim`, `.tools`, `.floor`, `.parity`, `.missingTool`, `.longRun` |
 | `NYCODE_BASH_TIMEOUT_BG` | `tools.bash.backgroundOnTimeout` |
 | `NYCODE_TODO_SYNC` | `todo.staleReminder` |
 | `NYCODE_PREFIX_CACHE_1H` | `harness.prefixCache1h` |
 | `NYCODE_AUTO_RESUME` | `harness.autoResume` |
 | `NYCODE_PLAN_GATE` | `plan.gate` |
 | `NYCODE_COMPLETION_GATE` | `harness.completionGate` |
+| `NYCODE_VERIFY_REMINDER` | `harness.verifyReminder` |
 | `NYCODE_SOUND_NOTIFY` | `notify.sound` |
 | `NYCODE_UI_STATE`, `NYCODE_REDUCED_MOTION`, `NYCODE_NERD_FONT`, `NYCODE_ASCII_ICONS` | `terminal.uiState`, `.reducedMotion`, `.nerdFont`, `.asciiIcons` |
 | `NYCODE_MCP_CONFIG` | `mcp.configPath` |

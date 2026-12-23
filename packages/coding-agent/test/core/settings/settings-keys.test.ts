@@ -146,6 +146,15 @@ const rows: Row[] = [
 		envExpected: false,
 	},
 	{
+		key: "harness.headless.longRun",
+		env: "NYCODE_HEADLESS_LONG_RUN",
+		def: true,
+		set: false,
+		invalid: 5,
+		envRaw: "0",
+		envExpected: false,
+	},
+	{
 		key: "tools.bash.backgroundOnTimeout",
 		env: "NYCODE_BASH_TIMEOUT_BG",
 		// On since ADR-0044 (a timeout of 120 s or more keeps the command running in the background).
@@ -200,6 +209,15 @@ const rows: Row[] = [
 		invalid: "no",
 		envRaw: "1",
 		envExpected: true,
+	},
+	{
+		key: "harness.verifyReminder",
+		env: "NYCODE_VERIFY_REMINDER",
+		def: true,
+		set: false,
+		invalid: "no",
+		envRaw: "0",
+		envExpected: false,
 	},
 	{
 		key: "notify.sound",

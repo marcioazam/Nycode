@@ -85,15 +85,21 @@ const BG_DIR = "${TMPDIR:-/tmp}/nycode-bg-$(id -u)";
  * POSIX sh script: runs `command` in the background with its output in a log; a watcher sends USR1 to the shell after
  * `seconds` and the trap prints the log tail and exits 0 without killing the command. Normal end: the original
  * output and exit code. The command sits on its own lines (heredocs and trailing comments work).
+ * The pid is that of a subshell: killing it alone leaves its child running, and `timeout` moves its child to another process
+ * group, so the message lists the whole tree (pgrep, or /proc where a small image has no pgrep). Nobody waits for a command
+ * left running, so it writes its own exit code. A shell starts a background command with SIGINT ignored; the reset makes
+ * `timeout -s INT` work as in the foreground (bash; dash keeps the signal ignored).
  */
 export function wrapForBackground(command: string, seconds: number, id: string, dir = BG_DIR): string {
-	const msg = `[bash-timeout] Still running after ${seconds} s: left running in the background (pid $__nycodebg_p, log $__nycodebg_l). Do not start another copy. To wait for it, use: while kill -0 $__nycodebg_p 2>/dev/null; do sleep 2; done (returns as soon as it ends; prefer this to a fixed sleep). Then read: tail -n 50 $__nycodebg_l`;
+	const msg = `[bash-timeout] Still running after ${seconds} s: left running in the background (pid $__nycodebg_p, log $__nycodebg_l). Do not start another copy. To wait for it, use: while kill -0 $__nycodebg_p 2>/dev/null; do sleep 2; done (returns as soon as it ends; prefer this to a fixed sleep). Then read: tail -n 50 $__nycodebg_l; its exit code is in $__nycodebg_l.rc. To stop it: kill $__nycodebg_p$(__nycodebg_t $__nycodebg_p)`;
 	// CWE-377/CWE-59: the log directory is private to the user (0700). One that is a symlink or belongs to someone else
 	// (pre-created in a shared TMPDIR) is not used: a fresh mktemp directory takes its place.
 	return `__nycodebg_d="${dir}"; mkdir -p -m 700 "$__nycodebg_d" 2>/dev/null
 if [ -L "$__nycodebg_d" ] || [ ! -d "$__nycodebg_d" ] || [ ! -O "$__nycodebg_d" ]; then __nycodebg_d=$(mktemp -d "\${TMPDIR:-/tmp}/nycode-bg.XXXXXX") || exit 1; fi
 chmod 700 "$__nycodebg_d" 2>/dev/null; __nycodebg_l="$__nycodebg_d/${id}.log"
+__nycodebg_t() { for __nycodebg_c in $(pgrep -P "$1" 2>/dev/null || cat /proc/"$1"/task/*/children 2>/dev/null); do printf ' %s' "$__nycodebg_c"; __nycodebg_t "$__nycodebg_c"; done; }
 {
+trap - INT QUIT; trap 'echo $? >"$__nycodebg_l.rc"' EXIT
 ${command}
 } >"$__nycodebg_l" 2>&1 &
 __nycodebg_p=$!

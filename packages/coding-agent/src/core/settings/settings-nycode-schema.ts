@@ -111,6 +111,10 @@ const HarnessSettingsSchema = Type.Object({
 				"In runs without UI, when the request names between backticks a tool the headless cut deactivated, add a note that it is not available and that the step uses the tools present. NYCODE_HEADLESS_MISSING_TOOL takes precedence.",
 				true,
 			),
+			longRun: flag(
+				"In top-level headless runs, a bash command that the model bounded with the shell's `timeout N`, N over 120 s, gives the turn back after 120 s and goes on in the background. NYCODE_HEADLESS_LONG_RUN takes precedence.",
+				true,
+			),
 			ponytail: Type.Optional(
 				Type.Union([Type.Literal("off"), Type.Literal("compact"), Type.Literal("lite"), Type.Literal("full")], {
 					description:
@@ -130,6 +134,10 @@ const HarnessSettingsSchema = Type.Object({
 	autoResume: flag("Resume a turn cut short by a transient failure. NYCODE_AUTO_RESUME takes precedence.", true),
 	completionGate: flag(
 		"Block a final answer while the task has unfinished steps. NYCODE_COMPLETION_GATE takes precedence.",
+		true,
+	),
+	verifyReminder: flag(
+		"In a top-level headless run, ask once before the final answer for a check against the task's requirements, with the files the run created. NYCODE_VERIFY_REMINDER takes precedence.",
 		true,
 	),
 	instructionFiles: Type.Optional(
