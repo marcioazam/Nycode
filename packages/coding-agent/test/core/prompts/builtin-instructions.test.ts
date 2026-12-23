@@ -162,7 +162,7 @@ describe("headless-lean reads the embedded headless.md", () => {
 		} as unknown as ExtensionAPI);
 		return must(handlers.before_provider_request, "before_provider_request handler");
 	};
-	const ctx = { hasUI: false, model: { api: "anthropic-messages" } };
+	const ctx = { hasUI: false, model: { api: "anthropic-messages" }, sessionManager: { getBranch: () => [] } };
 
 	it("print mode: headless.md replaces the contract", () => {
 		fx.write("instructions/headless.md", HEADLESS);
