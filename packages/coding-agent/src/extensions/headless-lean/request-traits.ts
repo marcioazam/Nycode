@@ -15,25 +15,25 @@ export const asksBest = (request: string): boolean => ASKS_BEST.test(request);
 
 /** The months in English, Portuguese and Spanish, whole or cut short. */
 const MONTHS = [
-	"jan(?:uary|eiro)?|ene(?:ro)?",
-	"feb(?:ruary|rero)?|fev(?:ereiro)?",
-	"mar(?:ch|ço|zo)?",
-	"apr(?:il)?|abr(?:il)?",
-	"may(?:o)?|mai(?:o)?",
-	"june?|junho|junio",
-	"july?|julho|julio",
-	"aug(?:ust)?|ago(?:sto)?",
-	"sept?(?:ember|iembre)?|set(?:embro)?",
-	"oct(?:ober|ubre)?|out(?:ubro)?",
-	"nov(?:ember|embro|iembre)?",
-	"dec(?:ember)?|dez(?:embro)?|dic(?:iembre)?",
+	/\b(?:jan(?:uary|eiro)?|ene(?:ro)?)\b/i,
+	/\b(?:feb(?:ruary|rero)?|fev(?:ereiro)?)\b/i,
+	/\b(?:mar(?:ch|ço|zo)?)\b/i,
+	/\b(?:apr(?:il)?|abr(?:il)?)\b/i,
+	/\b(?:may(?:o)?|mai(?:o)?)\b/i,
+	/\b(?:june?|junho|junio)\b/i,
+	/\b(?:july?|julho|julio)\b/i,
+	/\b(?:aug(?:ust)?|ago(?:sto)?)\b/i,
+	/\b(?:sept?(?:ember|iembre)?|set(?:embro)?)\b/i,
+	/\b(?:oct(?:ober|ubre)?|out(?:ubro)?)\b/i,
+	/\b(?:nov(?:ember|embro|iembre)?)\b/i,
+	/\b(?:dec(?:ember)?|dez(?:embro)?|dic(?:iembre)?)\b/i,
 ];
 /** What a date may have before its year. Any other word ends it: "as of now, use the 2024 schema" fixes no date. */
 const DATE_WORDS = [
 	String.raw`\d{1,2}(?:st|nd|rd|th|[ºª])?|q[1-4]|early|mid|late|start|beginning|middle|end|first|second|third|fourth|last|half|quarter`,
 	"day|week|year|spring|summer|autumn|fall|winter|the|of|in|on|de|del|do|da|el|o|ano|año|fim|final|fins|finais|finales",
 	"in[íi]cios?|come[çc]o|comienzos|principios|meados|mediados",
-	...MONTHS,
+	...MONTHS.map((names) => names.source),
 ].join("|");
 const ON_DATE =
 	"as (?:of|at)|em vigor em|en vigor en|vigentes? e[mn]|como (?:era|estava)m? em|como (?:era|estaba)n? en".replaceAll(
@@ -51,9 +51,7 @@ const AS_OF = new RegExp(
 /** It fixes a date that is over: what the run finds now may be newer. */
 export function fixesPastDate(request: string, now = new Date()): boolean {
 	for (const [, words = "", year, iso] of request.matchAll(AS_OF)) {
-		const month = iso
-			? Number(iso) - 1
-			: MONTHS.findIndex((names) => new RegExp(`\\b(?:${names})\\b`, "i").test(words));
+		const month = iso ? Number(iso) - 1 : MONTHS.findIndex((names) => names.test(words));
 		// the first day after the period that the request names: a month, or a whole year
 		const end = month < 0 ? new Date(Number(year) + 1, 0) : new Date(Number(year), month + 1);
 		if (end <= now) return true;
