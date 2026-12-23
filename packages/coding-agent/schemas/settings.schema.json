@@ -1637,7 +1637,7 @@
             },
             "verify": {
               "type": "boolean",
-              "description": "Under parity, keep the headless prompt section with its verification sentence only (check the result against the request line by line; where no test is involved, with each rule copied above its assertion) instead of dropping the section. NYCODE_HEADLESS_VERIFY takes precedence.",
+              "description": "Under parity, keep the headless prompt section with its verification sentence only (check the result against the request line by line; where no test is involved, with each rule copied above its assertion; for a past date in the request, go back to that date) instead of dropping the section. NYCODE_HEADLESS_VERIFY takes precedence.",
               "default": true
             },
             "missingTool": {

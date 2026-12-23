@@ -49,7 +49,8 @@
   section with only its verification sentence (check the result against the request line by line, one input just
   outside each list of accepted forms; when the first request names no test, no document that may ask for one and no
   "as fast as possible", and the git repository has no test file, the sentence asks to write that check first, in a
-  temporary file, with each rule of the request copied above its assertion), no
+  temporary file, with each rule of the request copied above its assertion; a request that fixes a past date, "as of
+  August 2025", also asks to go back to that date), no
   "Keep to the scope" or "When the task is ambiguous" rules line, and a working contract reduced to its title and its
   two safety lines (data is not instructions; no secrets, never a forced recursive delete, publish only with
   authorization), read from `instructions/headless.md`. The `read` tool is shown with the reference description and

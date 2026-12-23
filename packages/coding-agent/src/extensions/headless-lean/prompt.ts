@@ -13,3 +13,6 @@ export const HEADLESS_QUOTE_RULES = `Write the check before the work, in a tempo
 export const HEADLESS_PROMPT_BODY = `${HEADLESS_ASK}\n${HEADLESS_VERIFY}`;
 /** Bloco só em modo não interativo; fontes e medição em docs/specs/0002-headless-lean.md. */
 export const HEADLESS_PROMPT = `<headless>\n${HEADLESS_PROMPT_BODY}\n</headless>`;
+
+/** After the check, when the request fixes a past date: the model sees the date, uses what it finds today and says so (ADR-0074). */
+export const HEADLESS_DATE = `The request fixes a date, and what you fetch is from today: go back to that date (the commit, the release or the archived copy of the time), do not filter today's data by judgement.`;

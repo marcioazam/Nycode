@@ -224,10 +224,10 @@ em `prompt.ts`, um módulo só de constantes: a cobertura V8 da suíte inteira p
 `index.ts` (`docs/MEMORY.md`, 2026-12-17), e um módulo sem funções não tem faixa para deslocar.
 
 Sem teste em jogo, outra frase (2026-12-23, ADR-0073): quando o primeiro pedido da sessão não fala em teste nem aponta
-para um documento (`MAY_WANT_TESTS` de `index.ts`: "test" em qualquer caixa, "spec", "coverage", "cobertura", "prueba",
-as formas em russo, chinês, japonês e coreano, e os nomes dos programas de teste mais comuns; ou um `.md`, um `.txt` ou
-um endereço, onde o pedido de testes pode estar) nem pede o melhor resultado possível (`ASKS_BEST`: "as fast as
-possible", "o mais rápido possível") e o diretório de trabalho está num repositório git em que `testFilesOf`
+para um documento (`MAY_WANT_TESTS` de `request-traits.ts`: "test" em qualquer caixa, "spec", "coverage", "cobertura",
+"prueba", as formas em russo, chinês, japonês e coreano, e os nomes dos programas de teste mais comuns; ou um `.md`, um
+`.txt` ou um endereço, onde o pedido de testes pode estar) nem pede o melhor resultado possível (`ASKS_BEST`: "as fast
+as possible", "o mais rápido possível") e o diretório de trabalho está num repositório git em que `testFilesOf`
 (`src/extensions/_shared/project/test-files.ts`) não vê arquivo de teste, a frase é `HEADLESS_QUOTE_RULES`: escrever a
 conferência antes do trabalho, num arquivo temporário, com cada regra e exemplo do pedido copiado num comentário e uma
 asserção embaixo, rodá-la antes da resposta final, e pular tudo isso quando nenhum arquivo muda. Fora de um repositório,
@@ -239,15 +239,23 @@ não conta como parte dele. Motivo: nas execuções que ainda falhavam, a asser�
 pedido que quer testes, porém, essa frase os manda para `/tmp`, e num que quer a versão mais rápida ela faz o modelo
 parar na primeira que funciona.
 
-Custo: 67 tokens no prefixo em cache do `-p` de topo (primeiro pedido, no A/B da H-N8), e 34 a mais com a frase de quem
-não tem teste em jogo; a regra do dono de 2026-12-21 (acerto primeiro, custo até 1,25× quando o acerto sobe) o permite
-se o A/B mostrar ganho.
+Um pedido que fixa uma data que já passou ("as of August 2025", "em vigor em agosto de 2025"; o mês inteiro, ou o ano,
+tem de ter acabado) acrescenta uma frase à de verificação (2026-12-23, ADR-0074), `HEADLESS_DATE`: o que se encontra é
+de hoje, voltar àquela data em vez de filtrar por julgamento. `fixesPastDate`, em `request-traits.ts`, lê o primeiro
+pedido, e a escolha vale para a sessão. Entre "as of" e o ano só valem palavras de data ("as of now, use the 2024
+schema" não fixa nada), e "deprecated as of March 2025" diz desde quando, não em que data. Com `harness.headless.verify`
+desligado a frase não entra.
+
+Custo: 67 tokens no prefixo em cache do `-p` de topo (primeiro pedido, no A/B da H-N8), 34 a mais com a frase de quem
+não tem teste em jogo e 52 a mais com a da data; a regra do dono de 2026-12-21 (acerto primeiro, custo até 1,25× quando
+o acerto sobe) o permite se o A/B mostrar ganho.
 
 Testes: `test/extensions/headless-lean/parity.test.ts` (troca no lugar, separadores, fim do texto, sem `<headless>`,
 arquivo do repositório, `verify` ausente e os casos do gancho; a frase de quem não tem teste em jogo, os pedidos que
-falam em teste, os que pedem o melhor resultado possível, o projeto com teste ou fora de um repositório e a escolha que
-não muda na sessão), `index.test.ts` (as duas frases), `test/extensions/_shared/project/test-files.test.ts` (a
-varredura), `test/core/settings/settings-keys.test.ts` e `test/e2e/modes/print-parity.e2e.test.ts` (J4-25).
+falam em teste, os que pedem o melhor resultado possível, os que fixam uma data, o projeto com teste ou fora de um
+repositório e a escolha que não muda na sessão), `index.test.ts` (as duas frases),
+`test/extensions/_shared/project/test-files.test.ts` (a varredura), `test/core/settings/settings-keys.test.ts` e
+`test/e2e/modes/print-parity.e2e.test.ts` (J4-25).
 
 Medição: braço de controle `nycode-verify-off` em `bench/arms.toml` (`NYCODE_HEADLESS_VERIFY=0`, o comportamento do
 `main`; também em `STAGED_ARMS` e no `_ARM_ENV` do Harbor). O pré-registro do A/B (ciclo 8 do goal de 2026-12-17,

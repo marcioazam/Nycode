@@ -57,6 +57,8 @@
  *    check first, in a temporary file, with each rule of the request copied above its assertion: written from memory, the
  *    assertion repeated the misreading of the code (ADR-0073). Asked for everywhere, it sent the tests that a request
  *    wants to /tmp, and stopped the search of a request for the fastest version at the first that works.
+ *    A request that fixes a past date ("as of August 2025") adds a sentence that sends the run back to it: the model uses what it
+ *    finds today and only says so (ADR-0074).
  *
  * Medição e contrato: docs/specs/0002-headless-lean.md. harness.headless.lean=false (NYCODE_HEADLESS_LEAN=0) desliga. Reverter: apagar este diretório.
  */
@@ -71,8 +73,15 @@ import { type TestFiles, testFilesOf } from "../_shared/project/test-files.ts";
 import { firstUserText } from "../_shared/util/first-user-text.ts";
 import { missingToolNotice } from "./missing-tool.ts";
 import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "./parity.ts";
-import { HEADLESS_PROMPT, HEADLESS_PROMPT_BODY, HEADLESS_QUOTE_RULES, HEADLESS_VERIFY } from "./prompt.ts";
+import {
+	HEADLESS_DATE,
+	HEADLESS_PROMPT,
+	HEADLESS_PROMPT_BODY,
+	HEADLESS_QUOTE_RULES,
+	HEADLESS_VERIFY,
+} from "./prompt.ts";
 import { rewriteReadSurface } from "./read-parity.ts";
+import { asksBest, fixesPastDate, mayWantTests } from "./request-traits.ts";
 
 type Block = { type?: string; text?: string; cache_control?: unknown };
 type Debug = (message: string) => void;
@@ -244,16 +253,6 @@ function headlessPrompt(event: BeforeAgentStartEvent): { systemPrompt: string } 
 	return { systemPrompt: `${event.systemPrompt}\n\n${HEADLESS_PROMPT}` };
 }
 
-/** Item 13: a request that names tests, a test program, or a document that may ask for them. "latest" matches too, which only keeps the usual sentence. */
-const MAY_WANT_TESTS =
-	/test|spec|coverage|cobertura|prueba|\b(?:probar|assert|su[ií]te|jest|junit|playwright|cypress|mocha|bats\b)|тест|测试|測試|テスト|테스트|\.(?:md|txt)\b|https?:/i;
-/**
- * Item 13: a request for the best that can be reached of something that can be measured. "optimize" alone is not one: it often comes
- * with a target of its own.
- */
-const ASKS_BEST =
-	/\bas (?:fast|quick|efficient|small|short|compact|light|cheap|accurate|precise|close)(?:ly|weight)?(?: [\w-]+){0,4} as (?:possible|(?:you|it) can)\b|\b(?:fast|small|short|cheap)est\b[^.!?\n]{0,40}\b(?:possible|you can)\b|\b(?:o|a|lo) m[aá]i?s (?:r[aá]pid|eficient|curt|cort|leve|compact|precis|barat)\w*(?: \w+){0,3} (?:poss[ií]vel|posible|que (?:der|conseguir|puedas))/i;
-
 export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	// chaves harness.headless.* (env > settings.json global > padrão); lidas no carregamento
 	const { lean, trim, tools, floor, parity, verify, missingTool } = SettingsManager.create(
@@ -274,9 +273,16 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	// another sentence would write its whole cached prompt again); chosen once too
 	let sentence: string | undefined;
 	const pickSentence = (ctx: ExtensionContext) => {
-		const request = firstUserText(ctx);
-		const usual = !request || MAY_WANT_TESTS.test(request) || ASKS_BEST.test(request);
-		return !usual && testFiles(ctx.cwd) === "none" ? HEADLESS_QUOTE_RULES : HEADLESS_VERIFY;
+		// a session that a message of an extension opened got an answer before its first request: the first process chose without one
+		const roles = ctx.sessionManager
+			.getBranch()
+			.map((entry) => (entry.type === "message" ? entry.message.role : undefined));
+		const opener = roles.find((role) => role === "user" || role === "assistant");
+		const request = opener === "user" ? firstUserText(ctx) : "";
+		if (!request) return HEADLESS_VERIFY;
+		const quote = !mayWantTests(request) && !asksBest(request) && testFiles(ctx.cwd) === "none";
+		const check = quote ? HEADLESS_QUOTE_RULES : HEADLESS_VERIFY;
+		return fixesPastDate(request) ? `${check} ${HEADLESS_DATE}` : check;
 	};
 	nycode.on("before_provider_request", (event, ctx) => {
 		const api = ctx.model?.api;

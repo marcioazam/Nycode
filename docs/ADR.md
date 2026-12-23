@@ -1367,3 +1367,25 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Reverter: `harness.headless.verify: false` ou `NYCODE_HEADLESS_VERIFY=0` tira a frase inteira; se o A/B reprovar, esta
   entrada passa a "descontinuada" e o PR fecha; para tirar o item, apagar `HEADLESS_QUOTE_RULES`, `MAY_WANT_TESTS` e
   `pickSentence`, e `test-files.ts` se nada mais o usa.
+
+## ADR-0074: um pedido que fixa uma data passada acrescenta uma frase à conferência do `-p` (2026-12-23, proposta)
+
+- Contexto: numa execução sem interface, quem pede algo "em agosto de 2025" recebe o que os dados de hoje dizem, com um
+  aviso de que a data não foi conferida ([pesquisa](research/2026-12-23-pedido-com-data-passada.md)). A condição é lida
+  e não é cumprida, em tarefas diferentes.
+- Opções: (a) uma frase geral para todo pedido: a frase de verificação já pede uma asserção por regra, e a falha fica;
+  (b) devolver a vez ao modelo quando ele para: custa turnos em toda execução, e o que se baixou já é de hoje; (c) uma
+  frase a mais só nos pedidos que têm a data, que o Nycode lê antes de chamar o modelo.
+- Decisão: (c), proposta. `extensions/headless-lean/request-traits.ts` (`fixesPastDate`) lê o primeiro pedido, e a frase
+  de verificação do `<headless>` ganha no fim `HEADLESS_DATE`: o que se baixa é de hoje, voltar à data pelo commit, pela
+  versão ou pela cópia arquivada, sem filtrar por julgamento. A escolha vale para a sessão. Adotada só se o A/B
+  pré-registrado (texto em `docs/bench/goal-2026-12-18/prereg/hn28-ab-prereg.md`, com os dados;
+  [registro](bench/goal-2026-12-18.md)) passar a regra da ADR-0060: acerto maior com P >= 0,80 e US$/acerto até 1,25.
+- Consequências: fora desses pedidos nada muda. Em três repositórios de fora do bench, 20 de 20 contra 9 de 20, a 1,17
+  vez o custo. O traço são palavras em inglês, português e espanhol; um que escapa só deixa a frase de antes. O efeito
+  no produto ainda não foi medido. Duas outras frases por traço caíram antes do A/B: "o mais rápido possível" (melhora o
+  resultado, mas nenhuma tarefa medida o mostra) e "o programa vai rodar em outras entradas" (melhora casos de fora do
+  bench e não muda a tarefa que a motivou). Testes: `request-traits.test.ts` e
+  `parity.test.ts`, em `test/extensions/headless-lean/`.
+- Reverter: `harness.headless.verify: false` ou `NYCODE_HEADLESS_VERIFY=0` tira a frase inteira; para tirar só esta,
+  apagar `HEADLESS_DATE`, `fixesPastDate` e o uso deles em `index.ts`.

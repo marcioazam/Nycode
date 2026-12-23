@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "vitest";
 import ext, { splitCwd } from "../../../src/extensions/headless-lean/index.ts";
 import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "../../../src/extensions/headless-lean/parity.ts";
-import { HEADLESS_QUOTE_RULES, HEADLESS_VERIFY } from "../../../src/extensions/headless-lean/prompt.ts";
+import { HEADLESS_DATE, HEADLESS_QUOTE_RULES, HEADLESS_VERIFY } from "../../../src/extensions/headless-lean/prompt.ts";
 
 const CC = { type: "ephemeral" };
 const SCOPE =
@@ -408,23 +408,25 @@ function projectDir({ git = true, test: withTest = false } = {}): string {
 	if (withTest) writeFileSync(join(root, "test_a.py"), "");
 	return root;
 }
-/** The system prompt of the last request of a session in `cwd` whose first messages are `texts`; undefined is a message of an extension.
- * `sent` of them were sent by an earlier process, which this one resumes. */
+/** The system prompt of the last request of a session in `cwd` whose first messages are `texts`, each answered by the model; undefined is a
+ * message of an extension. `sent` of them were sent by an earlier process, which this one resumes. */
 function asked(texts: Array<string | undefined>, cwd: string, env: Record<string, string> = {}, sent = 0): string {
 	return withExtension({ ...NO_FLOOR_TRIM, ...env }, {}, (handlers) => {
+		const branch: unknown[] = [{ type: "message", message: { role: "system", content: "You are" } }];
 		let out: unknown;
-		for (let n = sent + 1; n <= texts.length; n++) {
-			const branch = texts
-				.slice(0, n)
-				.map((text) =>
-					text === undefined
-						? { type: "custom_message", customType: "note", content: "Write the tests." }
-						: { type: "message", message: { role: "user", content: [{ type: "text", text }] } },
-				);
-			out = handlers.before_provider_request?.(
-				{ payload: raw(context(CONTRACT, REPO)) },
-				{ hasUI: false, cwd, model: { api: "anthropic-messages" }, sessionManager: { getBranch: () => branch } },
+		for (const [n, text] of texts.entries()) {
+			branch.push(
+				text === undefined
+					? { type: "custom_message", customType: "note", content: "Write the tests." }
+					: { type: "message", message: { role: "user", content: [{ type: "text", text }] } },
 			);
+			if (n >= sent) {
+				out = handlers.before_provider_request?.(
+					{ payload: raw(context(CONTRACT, REPO)) },
+					{ hasUI: false, cwd, model: { api: "anthropic-messages" }, sessionManager: { getBranch: () => branch } },
+				);
+			}
+			branch.push({ type: "message", message: { role: "assistant", content: [{ type: "text", text: "Done." }] } });
 		}
 		return joined(out);
 	});
@@ -443,6 +445,7 @@ test("a resumed session keeps the sentence of its first request, and with it the
 	const format = "Quero o formato v2 do cadastro.";
 	assert.ok(asked([format, "Agora escreva os testes."], none, {}, 1).includes(QUOTED));
 	assert.ok(asked(["Escreva os testes.", format], none, {}, 1).includes(VERIFIED));
+	assert.ok(asked([undefined, format], none, {}, 1).includes(VERIFIED)); // an extension opened it, without a request
 });
 
 test("what Nycode itself puts before the first request does not count as part of it (--exclude-dynamic-system-prompt-sections)", () => {
@@ -466,6 +469,7 @@ test("where tests are asked for, exist or cannot be ruled out, the verification 
 		"Crie uma suíte de regressão",
 		"Agrega casos para probar cada regla",
 		"Write the unit assertions",
+		"Añade comprobaciones unitarias",
 	])
 		assert.ok(asked([request], none).includes(VERIFIED), request);
 	assert.ok(asked(["Rename it."], projectDir({ test: true })).includes(VERIFIED));
@@ -479,6 +483,7 @@ test("a request for the best result that can be reached keeps the usual sentence
 		"It has to be as quick as you can make it.",
 		"an image as close as possible to this one",
 		"as small in memory as possible",
+		"Write the shortest version you can.",
 		"Deixe a consulta o mais rápida possível",
 		"Hazlo lo más rápido posible",
 	])
@@ -489,6 +494,42 @@ test("a request for the best result that can be reached keeps the usual sentence
 		"Keep the change as simple as possible.",
 	])
 		assert.ok(asked([request], none).includes(QUOTED), request);
+});
+
+test("a request that fixes a past date: after the check, one sentence that sends the run back to that date (ADR-0074)", () => {
+	const none = projectDir();
+	const tested = projectDir({ test: true });
+	const year = new Date().getFullYear();
+	for (const request of [
+		"Write down the name of the best tool as of August 2025.",
+		"the owners as of 1 March 2025",
+		"as of March 1st, 2025, who could approve",
+		"as of Mar. 3, 2025, who could approve",
+		"the limits as of 2025-03-01",
+		"the prices as of the end of 2024",
+		"Liste os preços em vigor em agosto de 2025.",
+		"a lista de donos como estava em março de 2025",
+		"los precios vigentes en agosto de 2025",
+	]) {
+		assert.ok(
+			asked([request], none).includes(`<headless>\n${HEADLESS_QUOTE_RULES} ${HEADLESS_DATE}\n</headless>`),
+			request,
+		);
+		assert.ok(
+			asked([request], tested).includes(`<headless>\n${HEADLESS_VERIFY} ${HEADLESS_DATE}\n</headless>`),
+			request,
+		);
+	}
+	for (const request of [
+		`the owners as of ${year + 1}`, // not past
+		`the owners as of ${new Date().toISOString().slice(0, 10)}`,
+		"as of now, rename the module",
+		"as of now. Copyright 2024, rename the module",
+		"it works as of version 2024.1",
+		"Copyright 2024, fix the header",
+	])
+		assert.ok(asked([request], tested).includes(VERIFIED), request);
+	assert.ok(asked(["Rename it.", "As of August 2025?"], tested).includes(VERIFIED)); // the first request picks
 });
 
 test("the first request picks the sentence for the session, so the cached prompt stays the same", () => {
