@@ -5,10 +5,12 @@ import { getModel } from "@nycode/ai/compat";
 import type { TUI } from "@nycode/tui";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createAgentSession } from "../../../../src/core/agent-session/sdk.ts";
+import { registerCodingAgentVirtualModule } from "../../../../src/core/extensions/module-loading/virtual-modules.ts";
 import type { ToolDefinition } from "../../../../src/core/extensions/types.ts";
 import { DefaultResourceLoader } from "../../../../src/core/resources/resource-loader.ts";
 import { SessionManager } from "../../../../src/core/session/session-manager.ts";
 import { SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
+import * as codingAgent from "../../../../src/index.ts";
 import { ToolExecutionComponent } from "../../../../src/modes/interactive/components/tool-output/tool-execution.ts";
 import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
 
@@ -20,6 +22,9 @@ describe("tool renderer examples", () => {
 
 	beforeAll(() => {
 		initTheme("dark");
+		// As the entry points do: the examples get the modules of this process. Without it jiti evaluates ~1,000 files of src/ a second time,
+		// and V8 joins both copies by their URL: the coverage of the whole suite then counts wrong lines (gate 2026-12-23).
+		registerCodingAgentVirtualModule(codingAgent);
 	});
 
 	beforeEach(() => {
@@ -88,9 +93,7 @@ describe("tool renderer examples", () => {
 		const withRenderer = await getSessionState(extensionPath, tools);
 
 		expect(withRenderer.systemPrompt).toBe(baseline.systemPrompt);
-		// Two full sessions, and jiti translates ~1,000 source modules when its cache is cold (every gate): 10 s alone,
-		// past 180 s with coverage on a starved host (gate 2026-12-23). A ceiling, not a delay.
-	}, 600_000);
+	});
 
 	it("keeps minimal mode's edit tool in the default shell", async () => {
 		// Regression test for https://github.com/earendil-works/pi/issues/10072
