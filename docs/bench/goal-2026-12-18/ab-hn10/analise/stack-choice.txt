@@ -1,0 +1,4 @@
+main fc9b1febe43c02e51b3bbfcd05e974c3dc7c701a, product PRs since round (i) [659]
+read ff8cccdb322f54d088401a5736eca5793276f84537e7f00f982460b623ae1d85 item-hn10.txt
+H-N7+H-N10: D +0.0022, C 0.9997 (limit 1.15), CI 1.0000 (limit 1.3)
+PASS H-N10 (PR 665): the stacked costs are inside the limits

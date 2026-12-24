@@ -1,0 +1,5 @@
+plan-ask-date-format         20/20  US$ 0.0106   20/20  US$ 0.0096
+plan-ask-merge-payments      19/20  US$ 0.0164   20/20  US$ 0.0145
+plan-ask-purge-scope         20/20  US$ 0.0182   20/20  US$ 0.0149
+ft2r: 59/60, US$ 0.0151 a run; lost: {'changed': 1}
+ft4r: 60/60, US$ 0.0130 a run; lost: {}

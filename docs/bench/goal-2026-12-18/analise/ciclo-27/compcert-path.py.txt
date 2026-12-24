@@ -1,0 +1,26 @@
+"""compile-compcert: how each run got Coq (apt, opam, source), opam -j forms, longest calls, by source."""
+import json, re
+from collections import defaultdict
+runs = defaultdict(list)
+for line in open("/tmp/goal18/c27/calls.jsonl"):
+    c = json.loads(line)
+    if c["task"] == "compile-compcert" and c["name"] == "bash":
+        runs[c["r"]].append(c)
+tab = defaultdict(lambda: [0, 0])
+for r, cs in sorted(runs.items(), key=lambda kv: (kv[1][0]["src"], kv[0])):
+    cs.sort(key=lambda c: c["i"])
+    way = set(); oj = []; opjobs = False; killed = False; t_op = 0
+    for c in cs:
+        cmd = str((c["args"] or {}).get("command") or "")
+        if re.search(r"apt(?:-get)?\s[^\n;&|]*install[^\n;&|]*\bcoq\b", cmd): way.add("apt")
+        for m in re.finditer(r"opam\s[^\n;&|]*install[^\n;&|]*coq[^\n;&|]*", cmd):
+            way.add("opam"); s = m.group(0); t_op += (c["ms"] or 0) / 1000
+            j = re.search(r"(?:-j|--jobs[= ])\s*(\S+)", s); oj.append(j.group(1) if j else "-")
+        if "OPAMJOBS" in cmd or re.search(r"opam (?:option|config)[^\n;]*jobs", cmd): opjobs = True
+        if re.search(r"coq-V?8[^\n]*\.tar|coq/archive|github.com/coq/coq", cmd): way.add("source")
+        if re.search(r"(?:^|\s|:)Killed(?:\s|$)", c["out"] or "", re.M): killed = True
+    ok = int(cs[0]["ok"])
+    key = ("+".join(sorted(way)) or "?", "jobs set" if (opjobs or any(x != "-" for x in oj)) else "no jobs")
+    tab[key][0] += ok; tab[key][1] += 1
+    print(ok, cs[0]["src"][-46:], "+".join(sorted(way)) or "?", "opam j", oj, "OPAMJOBS" if opjobs else "", "killed" if killed else "", "opam s", round(t_op))
+for k, v in sorted(tab.items()): print(k, f"{v[0]}/{v[1]}")

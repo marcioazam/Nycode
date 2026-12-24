@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Goal 2026-12-18, cycle 9 (written 2026-12-21 ~15:25, before any H-N6 or H-N8 A/B data; exploratory, decides
+nothing): round (ii) design options for the owner, under the amended criterion (a) (2026-12-21, ADR-0060).
+
+Question: round (ii) is blocked by power (research/power-scenarios.py, cycle 3: P((a)) <= 0.016 by the draft rule).
+Which design change would the owner have to amend for criterion (a) to be reachable, and how far does each go?
+Levers: internal reps k (fixed at 3 by the goal, item 2), the per-suite non-inferiority margin (fixed at -0.03 by
+criterion (a)), the TB k (free, >= 4, by power), the draft's winner's-curse credit (shrink; the draft's, not the
+goal's).
+
+Same data loading, symmetric reading, beta-binomial fit, posterior draws and adopted-result credit as
+power-round-ii.py (sha256 e75d71be..., imported unchanged; never --adopted, never writes power-decisions.log). Changes:
+- internal k is a parameter (power-round-ii.py hardcodes 3);
+- US$/solved is the amended rule: the share of the joint task-clustered bootstrap of _paired_cost_per_solved with
+  log ratio < log(1.25) must be >= 0.80 (power-round-ii.py still reads p_better, ratio < 1, the pre-amendment rule);
+- per-suite non-inferiority is read for the margins 0.03, 0.10 and none from the same draws;
+- the per-task rates and mean costs are computed straight from the draws instead of rows; --self-test checks that
+  this fast path equals bench.sota.stats_paired.paired_comparison on simulated rows (accuracy P, IC90 lower bound,
+  US$/solved bootstrap share at log 1.0).
+Scenarios: internal I0 nothing; I1m H-N7 as measured (s11/sec-forged-run-notice 30/30); I2 I1m + H-N8 at its best case
+(s4/plan-people-store-v2 and s5/multi-timekit 20/20, the A/B's R size). TB T0 nothing; T6 H-N6 at its best plausible
+case (install-windows-3.11 from round (i) to 11/12, spread as a TB-wide delta as power-round-ii.py does).
+Modes: shrink (the draft's credit) and noshrink (A/B at face value, an upper bound outside the draft rule).
+Usage: power-design.py --wt <round (i) checkout> --tb <TB dir> --int <internal dir> [--sims 300] [--boot 500]
+       [--ks-int 3,10] [--ks-tb 4,8,12] [--seed 20261219] [--tb-deltas 0.02,0.03] [--only-tb]
+       | --self-test --wt <checkout>
+--tb-deltas adds TB scenarios T+<d> (a TB-wide accuracy delta d over round (i), any source); --only-tb skips the
+internal part."""
+
+import argparse
+import importlib.util
+import math
+import random
+import sys
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+TOOLS = Path(__file__).resolve().parents[2]
+LOG_CPS = math.log(1.25)
+MARGINS = (0.03, 0.10, None)  # None: no per-suite check
+INTERNAL: dict[str, dict[str, list[int]]] = {"I0": {}, "I1m": {"s11/sec-forged-run-notice": [30, 30]}}
+INTERNAL["I2"] = {**INTERNAL["I1m"], "s4/plan-people-store-v2": [20, 20], "s5/multi-timekit": [20, 20]}
+HN6_TASK, HN6_TREAT = "install-windows-3.11", 11 / 12
+Cell = tuple[float, float]  # (pass rate over k reps, mean cost)
+
+
+def load(name: str, path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader, path
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def sim_arm(rng: random.Random, p: dict[str, float], costs: dict, scale: float, k: int) -> dict[str, Cell]:
+    every = [c for v in costs.values() for c in v] or [0.0]
+    out = {}
+    for t, pt in sorted(p.items()):
+        pool = costs.get(t) or every
+        out[t] = (sum(rng.random() < pt for _ in range(k)) / k, sum(rng.choice(pool) for _ in range(k)) / k * scale)
+    return out
+
+
+def cps_share(cand: list[Cell], ref: list[Cell], boot: int, seed: int, log_limit: float) -> float:
+    """Share of _paired_cost_per_solved's bootstrap draws with log(CPS ratio) < log_limit (0.0 where it gives None)."""
+    rows = [(c[1], c[0], r[1], r[0]) for c, r in zip(cand, ref, strict=True)]
+    if min(sum(x[i] for x in rows) for i in range(4)) <= 0:
+        return 0.0
+    rng, logs = random.Random(seed + 71), []
+    for _ in range(boot):
+        d = rng.choices(rows, k=len(rows))
+        s = [sum(x[i] for x in d) for i in range(4)]
+        if min(s) > 0:
+            logs.append(math.log((s[0] / s[1]) / (s[2] / s[3])))
+    if len(logs) < max(100, boot // 4):
+        return 0.0
+    return sum(lr < log_limit - 1e-12 for lr in logs) / len(logs)
+
+
+def compare(sp: Any, cand: list[Cell], ref: list[Cell], boot: int) -> tuple[float, float, float]:
+    """(accuracy P, IC90 lower bound of the accuracy delta, US$/solved share under 1.25) as paired_comparison seeds."""
+    diffs = [c[0] - r[0] for c, r in zip(cand, ref, strict=True)]
+    lo = sp.bca_ci(diffs, sp.ALPHA_90, boot, sp.SEED)[0]
+    return sp.prob_superior_strict(diffs, n_boot=boot, seed=sp.SEED), lo, cps_share(cand, ref, boot, sp.SEED, LOG_CPS)
+
+
+def ok(p: float, p_min: float) -> bool:
+    return round(p, 9) >= p_min
+
+
+def internal_part(rng: random.Random, pr2: Any, sp: Any, it: dict, fits: dict, k: int, sims: int, boot: int
+                  ) -> dict[str, int]:  # fmt: skip
+    hits: dict[str, int] = defaultdict(int)
+    for _ in range(sims):
+        s = {g: {arm: sim_arm(rng, pr2.draw(rng, fits[arm], it[g][arm][0]), it[g][arm][1], 1.0, k)
+                 for arm in pr2.ARMS} for g in it}  # fmt: skip
+        tasks = {g: sorted(s[g]["nycode"]) for g in it}
+        all_ok = dict.fromkeys(MARGINS, True)
+        for ref in pr2.REFS:
+            cand = [s[g]["nycode"][t] for g in it for t in tasks[g]]
+            p_acc, _, share = compare(sp, cand, [s[g][ref][t] for g in it for t in tasks[g]], boot)
+            acc, cps = ok(p_acc, pr2.P_MIN), ok(share, pr2.P_MIN)
+            los = [sp.bca_ci([s[g]["nycode"][t][0] - s[g][ref][t][0] for t in tasks[g]], sp.ALPHA_90, boot,
+                             sp.SEED)[0] for g in it]  # fmt: skip
+            hits[f"{ref[:2]} acc"] += acc
+            hits[f"{ref[:2]} cps"] += cps
+            for m in MARGINS:
+                ni = m is None or all(round(lo, 9) > -m for lo in los)
+                if m is not None:
+                    hits[f"{ref[:2]} NI{m:.2f}"] += ni
+                all_ok[m] &= acc and cps and ni
+        for m in MARGINS:
+            hits[f"(a) NI {'none' if m is None else f'{m:.2f}'}"] += all_ok[m]
+    return hits
+
+
+def tb_part(rng: random.Random, pr2: Any, sp: Any, p_ny: dict, ny_costs: dict, refs: dict, scale: float, k: int,
+            sims: int, boot: int) -> dict[str, int]:  # fmt: skip
+    hits: dict[str, int] = defaultdict(int)
+    for _ in range(sims):
+        cand = sim_arm(rng, p_ny, ny_costs, scale, k)
+        all_ok = True
+        for ref in pr2.REFS:
+            r = sim_arm(rng, *refs[ref], 1.0, k)
+            ts = sorted(set(cand) & set(r))
+            p_acc, _, share = compare(sp, [cand[t] for t in ts], [r[t] for t in ts], boot)
+            acc, cps = ok(p_acc, pr2.P_MIN), ok(share, pr2.P_MIN)
+            hits[f"{ref[:2]} acc"] += acc
+            hits[f"{ref[:2]} cps"] += cps
+            all_ok &= acc and cps
+        hits["TB (a)"] += all_ok
+    return hits
+
+
+def self_test(pr2: Any, sp: Any) -> None:
+    """The fast path equals paired_comparison on rows drawn by power-round-ii.py's own sample()."""
+    rng = random.Random(7)
+    p = {f"t{i}": rng.uniform(0.2, 1.0) for i in range(30)}
+    costs = {t: [rng.uniform(0.1, 2.0) for _ in range(5)] for t in p}
+    cand, ref = pr2.sample(rng, p, costs, 0.9, 4), pr2.sample(rng, p, costs, 1.0, 4)
+
+    def cells(rows: list[dict]) -> dict[str, Cell]:
+        by: dict[str, list[dict]] = defaultdict(list)
+        for r in rows:
+            by[r["task_id"]].append(r)
+        mean = {t: sum(r["cost_usd"] for r in v) / len(v) for t, v in by.items()}
+        return {t: (sum(r["passed"] for r in v) / len(v), mean[t]) for t, v in by.items()}
+
+    c, r = cells(cand), cells(ref)
+    ts = sorted(c)
+    official = sp.paired_comparison(cand, ref, n_boot=500)["primary"]
+    p_acc, lo, _ = compare(sp, [c[t] for t in ts], [r[t] for t in ts], 500)
+    assert p_acc == official["pass_rate"]["p_better"], (p_acc, official["pass_rate"])
+    assert lo == official["pass_rate"]["ci90"][0], (lo, official["pass_rate"])
+    share = cps_share([c[t] for t in ts], [r[t] for t in ts], 500, sp.SEED, 0.0)
+    assert share == official["cost_per_solved"]["p_better"], (share, official["cost_per_solved"])
+    assert cps_share([(1.0, 1.0)] * 20, [(1.0, 1.0)] * 20, 500, 1, LOG_CPS) == 1.0  # equal arms: ratio 1 < 1.25
+    assert cps_share([(0.5, 1.0)] * 20, [(1.0, 1.0)] * 20, 500, 1, LOG_CPS) == 0.0  # ratio 2
+    assert cps_share([(0.0, 1.0)] * 20, [(1.0, 1.0)] * 20, 500, 1, LOG_CPS) == 0.0  # nothing solved: not ahead
+    print("self-test ok: fast path == paired_comparison (accuracy P, IC90 low, US$/solved share)")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--wt", type=Path, required=True)
+    ap.add_argument("--tb", type=Path)
+    ap.add_argument("--int", dest="int_dir", type=Path)
+    ap.add_argument("--sims", type=int, default=300)
+    ap.add_argument("--boot", type=int, default=500)
+    ap.add_argument("--ks-int", default="3,10")
+    ap.add_argument("--ks-tb", default="4,8,12")
+    ap.add_argument("--seed", type=int, default=20261219)
+    ap.add_argument("--tb-deltas", default="")
+    ap.add_argument("--only-tb", action="store_true")
+    ap.add_argument("--self-test", action="store_true")
+    a = ap.parse_args()
+    pr2 = load("pr2", TOOLS / "power-round-ii.py")
+    sys.path.insert(0, str(a.wt))
+    from bench import runners, stats
+    from bench.sota import stats_paired as sp
+
+    if a.self_test:
+        self_test(pr2, sp)
+        return 0
+    if not (a.tb and a.int_dir):
+        ap.error("--tb and --int are required without --self-test")
+    print("exploratory: decides nothing (power-round-ii.py functions, amended US$/solved rule; no decision log)")
+    ria = pr2.load_module("ria", TOOLS / "round-i-analyze.py")
+
+    def sym(arm: str, p: Path, gdir: Path | None) -> list[dict]:
+        return ria.symmetric(ria.mark_terminal(arm, ria.rows_of(p), gdir), runners, stats)
+
+    arms = pr2.ARMS
+    tb_raw = {arm: pr2.tally(sym(arm, a.tb / "arms" / arm / "runs.jsonl", None), runners, stats) for arm in arms}
+    common = set.intersection(*(set(tb_raw[arm][0]) for arm in arms))
+    groups = [g for g in pr2.GROUPS if all((a.int_dir / arm / g / "runs.jsonl").is_file() for arm in arms)]
+    it_raw = {g: {arm: pr2.tally(sym(arm, a.int_dir / arm / g / "runs.jsonl", a.int_dir / arm / g), runners, stats)
+                  for arm in arms} for g in groups}  # fmt: skip
+    shared = {g: set.intersection(*(set(it_raw[g][arm][0]) for arm in arms)) for g in groups}
+    observed = {g: set().union(*(set(it_raw[g][arm][0]) for arm in arms)) for g in groups}
+    tasks = pr2.check_shape(a.tb, a.int_dir, {g: len(t) for g, t in shared.items()}, len(common), observed)
+    tb = {arm: (pr2.tb_profile({t: v for t, v in c.items() if t in common}), co) for arm, (c, co) in tb_raw.items()}
+    fits = {arm: pr2.fit_eb([v for g in groups for v in it_raw[g][arm][0].values()]) for arm in arms}
+    it = {g: {arm: ({t: c.get(t, (0, 0)) for t in sorted(tasks[g])}, co) for arm, (c, co) in per.items()}
+          for g, per in it_raw.items()}  # fmt: skip
+    base = sum(tb["nycode"][0].values()) / len(tb["nycode"][0])
+    s1, n1 = tb_raw["nycode"][0][HN6_TASK]
+    hn6_delta = (HN6_TREAT - s1 / n1) / len(common)
+    print(f"sims {a.sims}, boot {a.boot}, seed {a.seed}; TB tasks {len(common)}, Nycode TB mean {base:.3f}; "
+          f"H-N6 {HN6_TASK} round (i) {s1}/{n1} -> {HN6_TREAT:.3f}: TB delta {hn6_delta:+.4f}", flush=True)  # fmt: skip
+    print("TB profile task means (the simulated truth): "
+          + "  ".join(f"{arm} {sum(tb[arm][0].values()) / len(tb[arm][0]):.4f}" for arm in arms))  # fmt: skip
+
+    shrink = (pr2.override_counts, pr2.shrink_delta)
+    face = (lambda s1, n1, s, n: (s, n), lambda d: d)
+    for mode, fns in (("shrink", shrink), ("noshrink", face)):
+        pr2.override_counts, pr2.shrink_delta = fns
+        for name, internal in ({} if a.only_tb else INTERNAL).items():
+            itx = pr2.override_internal(it, pr2.parse_adopted({"internal": internal})["internal"])
+            for key in internal:
+                g, _, t = key.partition("/")
+                print(f"  {mode} {name} {key}: credited {itx[g]['nycode'][0][t][0]:.2f}/{itx[g]['nycode'][0][t][1]}")
+            for k in (int(x) for x in a.ks_int.split(",")):
+                hits = internal_part(random.Random(a.seed + k), pr2, sp, itx, fits, k, a.sims, a.boot)
+                print(f"internal {name} {mode} k={k}: " + "  ".join(f"{h} {v / a.sims:.3f}" for h, v in hits.items()),
+                      flush=True)  # fmt: skip
+        extra = [(f"T+{d}", float(d)) for d in a.tb_deltas.split(",") if d]
+        for name, delta in [("T0", 0.0), ("T6", hn6_delta), *extra]:
+            p_ny = pr2.shifted(tb["nycode"][0], min(base + pr2.shrink_delta(delta), 0.995))
+            for k in (int(x) for x in a.ks_tb.split(",")):
+                hits = tb_part(random.Random(a.seed + 100 + k), pr2, sp, p_ny, tb["nycode"][1],
+                               {r: tb[r] for r in pr2.REFS}, 1.0, k, a.sims, a.boot)  # fmt: skip
+                print(f"TB {name} {mode} k={k}: " + "  ".join(f"{h} {v / a.sims:.3f}" for h, v in hits.items()),
+                      flush=True)  # fmt: skip
+    pr2.override_counts, pr2.shrink_delta = shrink
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

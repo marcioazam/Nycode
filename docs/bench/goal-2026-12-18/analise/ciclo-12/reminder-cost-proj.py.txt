@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Cycle 12 scouting 2026-12-21 (read-only, exploratory, decides nothing): TB-wide cost of the H-N1 verification
+reminder projected from the D2 screen's own trajectories.
+
+1. D2 treatment runs (ATIF agent/trajectory.json): the step whose message carries the reminder text; the cost of the
+   agent steps after it (the reminder's extra), the cost of the last agent step before it, and their ratio r.
+2. Round (i) Nycode TB runs: the cost of the last agent step of each run, times the D2 mean of r (and the median), is
+   that run's projected extra; prints the TB-wide ratio sum(cost + extra) / sum(cost), also per cost quartile.
+Usage: reminder-cost-proj.py <d2 dir> <round (i) TB dir>"""
+
+import json
+import statistics
+import sys
+from pathlib import Path
+
+MARK = "Before you finish: re-read the task"
+
+
+def agent_costs(steps: list[dict]) -> list[tuple[int, float]]:
+    return [(i, float((s.get("metrics") or {}).get("cost_usd") or 0.0)) for i, s in enumerate(steps)
+            if s.get("source") == "agent"]  # fmt: skip
+
+
+def load(td: str) -> list[dict] | None:
+    p = Path(td) / "agent" / "trajectory.json"
+    try:
+        return json.loads(p.read_text())["steps"]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+d2 = Path(sys.argv[1]) / "arms" / "nycode-verify-reminder" / "runs.jsonl"
+ratios, extras, fired, total = [], [], 0, 0
+for line in d2.open():
+    r = json.loads(line)
+    steps = load(r.get("trial_dir") or "")
+    if steps is None:
+        continue
+    total += 1
+    at = next((i for i, s in enumerate(steps) if MARK in str(s.get("message") or "")), None)
+    if at is None:
+        continue
+    fired += 1
+    ac = agent_costs(steps)
+    before = [c for i, c in ac if i < at]
+    after = sum(c for i, c in ac if i > at)
+    extras.append(after)
+    if before and before[-1] > 0:
+        ratios.append(after / before[-1])
+print(f"D2 treatment: {total} runs readable, reminder found in {fired}; extra per fired run mean "
+      f"{statistics.mean(extras):.4f} median {statistics.median(extras):.4f}")  # fmt: skip
+print(f"r = extra / last pre-reminder step cost: mean {statistics.mean(ratios):.2f} median "
+      f"{statistics.median(ratios):.2f} (n {len(ratios)})")  # fmt: skip
+ri = Path(sys.argv[2]) / "arms" / "nycode" / "runs.jsonl"
+runs = []
+for line in ri.open():
+    r = json.loads(line)
+    steps = load(r.get("trial_dir") or "")
+    if steps is None:
+        continue
+    ac = agent_costs(steps)
+    if not ac:
+        continue
+    runs.append((float(r.get("cost_usd") or 0.0), ac[-1][1]))
+base = sum(c for c, _ in runs)
+for name, rr in (("mean r", statistics.mean(ratios)), ("median r", statistics.median(ratios))):
+    extra = sum(rr * last for _, last in runs)
+    print(f"round (i) Nycode TB, {len(runs)} runs, {name} {rr:.2f}: TB-wide cost ratio {(base + extra) / base:.3f}")
+runs.sort()
+q = len(runs) // 4
+rr = statistics.mean(ratios)
+for k in range(4):
+    part = runs[k * q : (k + 1) * q if k < 3 else len(runs)]
+    b = sum(c for c, _ in part)
+    print(f"  cost quartile {k + 1}: mean cost {b / len(part):.4f}, ratio {(b + sum(rr * x for _, x in part)) / b:.3f}")

@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Cycle 21 (read-only): names the TB 2.1 task prompts cite between backticks (the pattern of headless-lean item 11,
+missing-tool.ts CITED), per task, from the round (i) nycode trajectories' first user step. The main session intersects
+the list with the tools a headless run deactivates. Usage: cited-names.py [round-i-dir]
+"""
+
+import json
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+RI = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / ".local/state/bench/g18-round-i-tb21-7423f7fe2fa2"
+CITED = re.compile(r"`([a-z_][a-z0-9_]*)(?=[`\s])")
+
+
+def first_user_text(traj: dict) -> str:
+    for step in traj.get("steps", []):
+        if step.get("source") == "user":
+            msg = step.get("message")
+            return msg if isinstance(msg, str) else json.dumps(msg)
+    return ""
+
+
+def main() -> int:
+    names: dict[str, set[str]] = defaultdict(set)
+    tasks: set[str] = set()
+    for p in sorted((RI / "arms" / "nycode" / "harbor").rglob("trajectory.json")):
+        task = p.parent.parent.name.split("__")[0]
+        if task in tasks:
+            continue
+        tasks.add(task)
+        for n in CITED.findall(first_user_text(json.loads(p.read_text()))):
+            names[n].add(task)
+    print(f"tasks read: {len(tasks)}")
+    for n in sorted(names, key=lambda k: (-len(names[k]), k)):
+        print(f"{n}: {len(names[n])} {sorted(names[n])[:4]}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

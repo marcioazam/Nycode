@@ -1,0 +1,3 @@
+cc-vanilla   runs 324 shell calls 2294 tail 0.206  head 0.245  grep 0.156  status 0.012  runs with a signal death shown 45
+nycode       runs 324 shell calls 2200 tail 0.196  head 0.266  grep 0.162  status 0.008  runs with a signal death shown 40
+pi-vanilla   runs 324 shell calls 2078 tail 0.179  head 0.275  grep 0.170  status 0.008  runs with a signal death shown 38

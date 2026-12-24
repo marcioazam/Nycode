@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Ad hoc 2026-12-21 cycle 7 (read-only): for every stored Sonnet 5.5 TB 2.1 trial of make-doom-for-mips (docs copies
+of the rounds, deduplicated by trial_dir, plus round (i) live dirs), did the agent change vm.js (a bash command with
+sed -i / > / cp / python writing vm.js, or an edit/write tool call on it), and did it pass? Prints arm, round, rep,
+passed, error kind, vm.js changed, wall_s. Usage: doom-vm.py <repo docs/bench>"""
+import json
+import re
+import sys
+from pathlib import Path
+
+PAT = [("nycode", "goal-2026-12-11/tb21-r*/arms/nycode/runs.jsonl"),
+       ("nycode", "panorama-2026-12-08/tb21-nycode210/arms/nycode/runs.jsonl"),
+       ("nycode", "goal-2026-12-18/round-i/tb21/arms/nycode/runs.jsonl"),
+       ("cc", "panorama-2026-12-08/tb21-cc336/arms/cc-vanilla/runs.jsonl"),
+       ("cc", "goal-2026-12-18/round-i/tb21/arms/cc-vanilla/runs.jsonl"),
+       ("pi", "panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl"),
+       ("pi", "goal-2026-12-18/round-i/tb21/arms/pi-vanilla/runs.jsonl")]
+WRITE_VM = re.compile(r"sed\s+-i|\.write(_text)?\(|>\s*\S*vm\.js(\s|$)|\bpatch\b|\bcp\s+\S+\s+\S*vm\.js(\s|$)")
+SEG = re.compile(r"&&|\|\||\n|;\s")
+
+
+def changed_vm(trial: Path) -> str:
+    if not trial.exists():
+        return "no-trial"
+    texts = []
+    for f in list(trial.glob("agent/pi/sessions/*.jsonl")) + list(trial.glob("agent/sessions/projects/*/*.jsonl")):
+        for x in f.read_text(errors="replace").splitlines():
+            o = json.loads(x)
+            m = o.get("message")
+            if not isinstance(m, dict) or not isinstance(m.get("content"), list):
+                continue
+            for c in m["content"]:
+                if c.get("type") in ("toolCall", "tool_use"):
+                    a = c.get("arguments") or c.get("input") or {}
+                    path = str(a.get("path") or a.get("file_path") or "")
+                    if c.get("name", "").lower() in ("edit", "write", "multiedit") and path.endswith("vm.js"):
+                        return "yes(edit)"
+                    texts.append(str(a.get("command") or ""))
+    hit = [s for t in texts for s in SEG.split(t) if re.search(r"vm\.js(\s|'|\"|\)|$)", s) and WRITE_VM.search(s)]
+    return f"yes(bash:{hit[0].strip()[:60]!r})" if hit else "no"
+
+
+docs, seen = Path(sys.argv[1]), set()
+for arm, pat in PAT:
+    for f in sorted(docs.glob(pat)):
+        for x in f.read_text().splitlines():
+            r = json.loads(x)
+            td = str(r.get("trial_dir") or "")
+            if "make-doom" not in r["task_id"] or td in seen:
+                continue
+            seen.add(td)
+            err = "timeout" if "AgentTimeout" in str(r.get("error")) else ("err" if r.get("error") else "")
+            ok = r.get("passed") is True and not r.get("error")
+            print(f"{arm:6} {f.parts[-4] if 'round-i' not in str(f) else 'round-i':22} rep {r['rep']} pass {ok!s:5} "
+                  f"{err:7} vm.js changed {changed_vm(Path(td.replace('~', str(Path.home()), 1))):9} wall {r['wall_s']}")

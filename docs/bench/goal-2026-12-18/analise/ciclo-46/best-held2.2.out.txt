@@ -1,0 +1,13 @@
+prime-list best2 #4: reward=3.024 turns=4 cost=0.0161 wall=43.5 stop=end_turn err=None
+window-max best2 #5: reward=1.766 turns=5 cost=0.034 wall=44.3 stop=end_turn err=None
+close-pairs best2 #5: reward=0.977 turns=4 cost=0.0211 wall=44.3 stop=end_turn err=None
+prime-list best2 #5: reward=2.954 turns=4 cost=0.0208 wall=18.2 stop=end_turn err=None
+top-words best2 #5: reward=1.572 turns=5 cost=0.0318 wall=37.8 stop=end_turn err=None
+task                                                    h8                            best                           best2
+close-pairs                   1/6   US$ 0.0109  3.0m    9s    2/6   US$ 0.0207  3.8m   18s    2/6   US$ 0.0220  4.2m   16s
+prime-list                    6/6   US$ 0.0156  3.3m   12s    6/6   US$ 0.0198  3.8m   16s    6/6   US$ 0.0218  4.2m   16s
+top-words                     3/6   US$ 0.0160  3.0m   13s    5/6   US$ 0.0284  4.2m   20s    4/6   US$ 0.0274  4.2m   21s
+window-max                    6/6   US$ 0.0170  3.0m   12s    6/6   US$ 0.0322  4.7m   44s    6/6   US$ 0.0332  4.5m   26s
+h8: 16/24, US$ 0.36 (0.0149 a run), errors 0
+best: 19/24, US$ 0.61 (0.0253 a run), errors 0
+best2: 18/24, US$ 0.63 (0.0261 a run), errors 0

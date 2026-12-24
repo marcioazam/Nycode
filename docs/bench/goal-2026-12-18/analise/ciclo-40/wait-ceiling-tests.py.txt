@@ -1,0 +1,41 @@
+import sys
+from pathlib import Path
+D = Path(sys.argv[1]); which = sys.argv[2]
+def edit(name, *pairs):
+    p = D / name; t = p.read_text()
+    for a, b, n in pairs:
+        assert t.count(a) == n, f"{name}: {t.count(a)} of {a[:80]!r}"
+        t = t.replace(a, b)
+    p.write_text(t)
+if which == "host":
+    edit("test_wait_host.py",
+      # two mkdir of this machine (uutils 0.10.0) may both succeed on one path: 25 of 300 races (2026-12-23); noclobber opens with O_EXCL
+      ('n=1; until mkdir "$STATE/$n" 2>/dev/null; do n=$((n + 1)); done', 'set -C; n=1; until { : >"$STATE/$n"; } 2>/dev/null; do n=$((n + 1)); done', 1),
+      ('"LOG": str(root / "log"), "STATE"', '"WAIT_SELFTEST": "1", "LOG": str(root / "log"), "STATE"', 1),
+      ('''        assert rc == 1 and out.startswith("busy: CPU probe") and out.endswith("(want wall/CPU <= 1.20)"), out
+''', '''        assert rc == 1 and out.startswith("busy: CPU probe") and out.endswith("(want <= 2.65 s and wall/CPU <= 1.20)"), out
+    slow = "2.75 2.74 2.70 2.69 2.60 2.59 "  # a busy sibling thread: no wait, but a mean of 2.67 s
+    for times in (slow + FAST, FAST[: len(FAST) // 2] + slow):
+        rc, out, _ = run("check", times=times)
+        assert rc == 1 and out.startswith("busy: CPU probe 2.673 1.004"), out
+    assert run("check", times="2.66 2.65 2.66 2.65 2.66 2.65 " * 2)[0] == 0  # the ceiling itself passes
+''', 1),
+      ('''def test_the_wait_ends_at_its_deadline''', '''def test_the_names_of_this_test_do_not_count_in_a_real_run():
+    rc, out, calls = run("check", WAIT_SELFTEST="", line="quiet: from the stub")
+    assert calls == [] and "from the stub" not in out and rc in (0, 1), out  # it looked at the real machine, from outside the slice
+
+
+def test_the_wait_ends_at_its_deadline''', 1),
+      ('for line in ("WALL_CPU=1.20", ', 'for line in ("WALL_CPU=1.20", "LIMIT_S=2.65", ', 1))
+else:
+    edit("test_wait_bench.py",
+      ('"LOG": str(root / "log"), "STATE"', '"WAIT_SELFTEST": "1", "LOG": str(root / "log"), "STATE"', 1),
+      ('''DOCKER = """#!/usr/bin/env bash
+''', '''DOCKER = """#!/usr/bin/env bash
+[ "$1" != image ] || { echo sha256:0123456789abcdef; exit 0; }
+''', 1),
+      ("CPU probes 2.400 1.004 2.440 1.004, load ", "CPU probes 2.400 1.004 2.440 1.004, probe image 0123456789ab, load ", 1),
+      ('''    for line in ("USER_CPUS=6-11,18-23",''', '''    hooks = '[ "${WAIT_SELFTEST:-}" = 1 ] || unset SLICE_CPUS LOADAVG_TOOL DOCKER GAP_S'
+    assert text.index(f"\\n{hooks}\\n") < text.index("\\nSLICE_CPUS=${SLICE_CPUS:-")  # the names of this test count only here
+    for line in ("USER_CPUS=6-11,18-23",''', 1))
+print("ok", which)

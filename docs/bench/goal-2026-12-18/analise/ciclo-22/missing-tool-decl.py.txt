@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Cycle 22 (2026-12-21, read-only, exploratory, decides nothing): does the H17 mechanism of goal 2026-12-11 (a check
+not run because a tool is missing, handed back to the user) show in the round (i) TB runs?
+
+Per run of each arm (ATIF agent/trajectory.json of the trial):
+- install: any shell command that installs a package (same regex family as goal11-tools/install-pooled.py);
+- decl: the last agent text says a tool is missing or a check was not run (DECL below);
+- passed: raw `passed` of runs.jsonl.
+Prints the per-arm table, then every failed Nycode run with decl and no install, with the sentences that matched, and
+per task the pass rate with and without an install over the three arms.
+Usage: missing-tool-decl.py <round (i) TB dir> [--all-fails]"""
+
+import json
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+ARMS = ("nycode", "cc-vanilla", "pi-vanilla")
+INSTALL = re.compile(
+    r"\b(pip3?|uv pip|apt-get|apt|npm|cargo|gem|conda|mamba|pipx|apk|dnf|yum|micromamba)\s+(-\S+\s+)*(install|add)\b"
+    r"|\buv add\b|\buvx\b|\buv run --with\b"
+)
+DECL = re.compile(
+    r"(isn['’]t|is not|aren['’]t|are not|wasn['’]t|not) (installed|available)|no (python|compiler|gcc|node)\b"
+    r"|(couldn['’]t|could not|can['’]t|cannot|didn['’]t|did not|haven['’]t|have not) "
+    r"(run|check|verify|test|confirm|import|compile|execute|compare|validate|reproduce)",
+    re.I,
+)
+
+
+def read_run(trial: Path) -> tuple[bool, str, int]:
+    """(installed anything, last agent text, model steps)"""
+    try:
+        steps = json.loads((trial / "agent" / "trajectory.json").read_text())["steps"]
+    except (OSError, ValueError, KeyError):
+        return False, "", 0
+    inst, last, n = False, "", 0
+    for s in steps:
+        if s.get("source") != "agent":
+            continue
+        n += 1
+        if s.get("message"):
+            last = str(s["message"])
+        for c in s.get("tool_calls") or []:
+            args = c.get("arguments") or {}
+            inst |= bool(INSTALL.search(str(args.get("command") or "")))
+    return inst, last, n
+
+
+def sentences(text: str) -> list[str]:
+    flat = " ".join(text.split())
+    return [s for s in re.split(r"(?<=[.!?])\s+", flat) if DECL.search(s)]
+
+
+def main() -> None:
+    root = Path(sys.argv[1])
+    all_fails = "--all-fails" in sys.argv[2:]
+    per_task: dict[str, dict[str, list[tuple[bool, bool, bool]]]] = defaultdict(lambda: defaultdict(list))
+    shown = []
+    for arm in ARMS:
+        cells = defaultdict(int)
+        for line in open(root / "arms" / arm / "runs.jsonl"):
+            r = json.loads(line)
+            task = str(r["task_id"]).split("/")[-1]
+            inst, last, n = read_run(Path(r["trial_dir"]))
+            sents = sentences(last)
+            ok = bool(r.get("passed"))
+            per_task[task][arm].append((inst, bool(sents), ok))
+            cells["runs"] += 1
+            cells["no trajectory"] += n == 0
+            cells["install"] += inst
+            cells["decl"] += bool(sents)
+            cells["fail"] += not ok
+            cells["fail & decl"] += (not ok) and bool(sents)
+            cells["fail & decl & no install"] += (not ok) and bool(sents) and not inst
+            cells["pass & decl"] += ok and bool(sents)
+            if arm == "nycode" and not ok and (all_fails or (sents and not inst)):
+                shown.append((task, r["rep"], round(r["wall_s"]), n, inst, sents, str(r.get("error") or "")[:40]))
+        print(f"{arm:12} " + "  ".join(f"{k} {v}" for k, v in cells.items()))
+    print("\nfailed Nycode runs with a declaration and no install:")
+    for task, rep, wall, n, inst, sents, err in sorted(shown):
+        print(f"\n{task} rep {rep} ({wall} s, {n} steps, install {inst}{', ' + err if err else ''})")
+        for s in sents[:4]:
+            print(f"   - {s[:300]}")
+    print("\npass with / without an install, tasks where any run installed and any run failed (passes/runs):")
+    for t in sorted(per_task):
+        runs = [x for v in per_task[t].values() for x in v]
+        if not any(x[0] for x in runs) or all(x[2] for x in runs):
+            continue
+        cols = []
+        for arm in ARMS:
+            w = [x[2] for x in per_task[t][arm] if x[0]]
+            o = [x[2] for x in per_task[t][arm] if not x[0]]
+            cols.append(f"{arm[:2]} {sum(w)}/{len(w)} | {sum(o)}/{len(o)}")
+        print(f"  {t:34} " + "   ".join(cols))
+
+
+if __name__ == "__main__":
+    main()

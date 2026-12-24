@@ -1,0 +1,6 @@
+h8    2279 tokens, +0 against h8
+best2 2325 tokens, +46 against h8
+date  2331 tokens, +52 against h8
+ft4   2313 tokens, +34 against h8
+ft4b  2359 tokens, +80 against h8
+ft4d  2365 tokens, +86 against h8

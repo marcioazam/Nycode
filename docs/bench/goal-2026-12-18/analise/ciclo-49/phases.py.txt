@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Cycle 49, zero cost: the phases of each Terminal-Bench 2.1 trial of round (i) (environment, agent install, agent, verifier; result.json of Harbor), how many trials ran at the
+same time, and the idle slots. Timestamps only. Trials that overlap the sleep of the host (2026-12-19 02:42 to 08:18) are left out of the sums. Usage: phases.py [<round dir>]"""
+
+import json
+import sys
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+RI = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / ".local/state/bench/g18-round-i-tb21-7423f7fe2fa2"
+PH = ("environment_setup", "agent_setup", "agent_execution", "verifier")
+t = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp() if s else None  # noqa: E731
+S0, S1 = datetime.fromisoformat("2026-12-19T02:42:00-03:00").timestamp(), datetime.fromisoformat("2026-12-19T08:18:00-03:00").timestamp()
+trials, slept = [], 0
+for f in RI.glob("arms/*/harbor/**/result.json"):
+    d = json.loads(f.read_text() or "{}")
+    if "task_name" not in d or not d.get("started_at") or not d.get("finished_at"):
+        continue
+    a, b = t(d["started_at"]), t(d["finished_at"])
+    if a < S1 and b > S0:
+        slept += 1
+        continue
+    p = {k: (t(d[k]["finished_at"]) - t(d[k]["started_at"])) if d.get(k) and d[k].get("finished_at") and d[k].get("started_at") else 0.0 for k in PH}
+    arm = f.relative_to(RI / "arms").parts[0]
+    trials.append((a, b, arm, d["task_name"].split("/")[-1], p))
+n = len(trials)
+whole = sum(b - a for a, b, *_ in trials)
+print(f"{n} trials ({slept} left out, the host slept); {whole / 3600:.1f} h of trial time, {whole / n / 60:.1f} min per trial")
+for k in PH:
+    s = sum(x[4][k] for x in trials)
+    print(f"  {k:18} {s / 3600:6.1f} h  {100 * s / whole:3.0f}%")
+rest = whole - sum(sum(x[4].values()) for x in trials)
+print(f"  {'between phases':18} {rest / 3600:6.1f} h  {100 * rest / whole:3.0f}%")
+for arm in sorted({x[2] for x in trials}):
+    xs = [x for x in trials if x[2] == arm]
+    print(f"  {arm:12}", ", ".join(f"{k} {sum(x[4][k] for x in xs) / len(xs):.0f} s" for k in PH))
+ev = sorted([(a, 1) for a, *_ in trials] + [(b, -1) for _, b, *_ in trials])
+busy: dict = defaultdict(float)
+now, last = 0, ev[0][0]
+for at, d in ev:
+    busy[now] += at - last
+    now, last = now + d, at
+span = {k: v for k, v in busy.items() if k > 0}
+tot = sum(span.values())
+print("time with N trials at once:", ", ".join(f"{k}: {100 * v / tot:.0f}%" for k, v in sorted(span.items())), f"; mean {sum(k * v for k, v in span.items()) / tot:.2f} over {tot / 3600:.1f} h")

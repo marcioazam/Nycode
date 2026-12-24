@@ -1,0 +1,26 @@
+plate #0: none 0.750 (4 msgs, US$ 0.018, 13 s, end_turn), last 1.000 (3 msgs, US$ 0.030, 17 s, end_turn)
+lift #0: none 0.625 (4 msgs, US$ 0.026, 15 s, end_turn), last 0.625 (4 msgs, US$ 0.028, 20 s, end_turn)
+beeps #0: none 0.500 (4 msgs, US$ 0.024, 16 s, end_turn), last 0.625 (4 msgs, US$ 0.033, 23 s, end_turn)
+steps #0: none 0.500 (5 msgs, US$ 0.030, 19 s, end_turn), last 0.625 (8 msgs, US$ 0.058, 39 s, end_turn)
+plate #1: none 0.750 (4 msgs, US$ 0.018, 11 s, end_turn), last 1.000 (3 msgs, US$ 0.030, 15 s, end_turn)
+beeps #1: none 0.625 (4 msgs, US$ 0.026, 16 s, end_turn), last 0.625 (3 msgs, US$ 0.014, 10 s, end_turn)
+lift #1: none 0.375 (5 msgs, US$ 0.027, 19 s, end_turn), last 0.875 (5 msgs, US$ 0.044, 30 s, end_turn)
+steps #1: none 0.750 (4 msgs, US$ 0.023, 15 s, end_turn), last 0.750 (4 msgs, US$ 0.034, 23 s, end_turn)
+lift #2: none 1.000 (5 msgs, US$ 0.025, 21 s, end_turn), last 1.000 (4 msgs, US$ 0.032, 28 s, end_turn)
+beeps #2: under 4 GB available, not run
+steps #2: under 4 GB available, not run
+marks #2: under 4 GB available, not run
+lift #3: under 4 GB available, not run
+plate #3: under 4 GB available, not run
+beeps #3: under 4 GB available, not run
+steps #3: under 4 GB available, not run
+marks #3: under 4 GB available, not run
+plate #2: none 0.750 (6 msgs, US$ 0.026, 18 s, end_turn), last 1.000 (4 msgs, US$ 0.033, 21 s, end_turn)
+marks #0: none 0.750 (6 msgs, US$ 0.051, 29 s, end_turn), last 0.375 (15 msgs, US$ 0.182, 127 s, end_turn)
+marks #1: none 0.750 (7 msgs, US$ 0.072, 44 s, end_turn), last 0.875 (3 msgs, US$ 0.040, 27 s, end_turn)
+beeps last                   n 2  before 0.562  after 0.625  better 1  worse 0  all right 0 -> 0
+lift last                    n 3  before 0.667  after 0.833  better 1  worse 0  all right 1 -> 1
+marks last                   n 2  before 0.750  after 0.625  better 1  worse 1  all right 0 -> 0
+plate last                   n 3  before 0.750  after 1.000  better 3  worse 0  all right 0 -> 3
+steps last                   n 2  before 0.625  after 0.688  better 1  worse 0  all right 0 -> 0
+mean of the tasks: +0.083 (10th percentile +0.021, 90th +0.146, P(> 0) 0.948); cost of the run 0.0304, of the reminder 0.0465

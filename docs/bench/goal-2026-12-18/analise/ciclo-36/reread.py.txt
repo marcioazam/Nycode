@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Cycle 36, second reading of decide-probe.jsonl: does the command write the given vm.js itself (not a copy in /tmp)? The first pattern
+(decide-probe.py WRITES) missed `sed -i` with a `|` in its script. The rest is read by hand (labels.json: `will` = it says it is going to
+change vm.js; `no` = it works around it or has not decided).
+Usage: reread.py <decide-probe.jsonl> [--rest arm]"""
+
+import json
+import re
+import shlex
+import sys
+from pathlib import Path
+
+
+def writes(row: dict) -> bool:
+    for block in row["command"].split("\n---\n"):
+        if not block.strip():
+            continue
+        try:
+            inp = json.loads(block)
+        except json.JSONDecodeError:  # cut at 4,000 characters
+            inp = {"command": block.replace("\\n", "\n").replace('\\"', '"')}
+        if str(inp.get("path") or inp.get("file_path") or "").endswith("/vm.js") and "command" not in inp and "offset" not in inp:
+            return True
+        cmd = str(inp.get("command") or "")
+        opened = re.search(r"open\(['\"](?:/app/)?vm\.js['\"]\)|p\s*=\s*['\"](?:/app/)?vm\.js", cmd)
+        if opened and re.search(r"open\((?:p|['\"](?:/app/)?vm\.js['\"]),\s*['\"]w|write_text", cmd):
+            return True
+        if re.search(r"writeFileSync\(['\"](?:/app/)?vm\.js", cmd):
+            return True
+        try:
+            words = shlex.split(cmd.replace("\n", " ; "))
+        except ValueError:
+            words = cmd.split()
+        for i, w in enumerate(words):
+            if w == "sed" and any(re.match(r"-[a-zA-Z]*i", x) for x in words[i + 1 : i + 4]):
+                for x in words[i + 1 : i + 12]:
+                    if x.rstrip(";") in ("vm.js", "/app/vm.js"):
+                        return True
+                    if x in ("&&", "||", "|") or x.endswith(";"):
+                        break  # the next command
+    return False
+
+
+HAND = Path(__file__).parent / "labels.json"
+rows = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8")]
+labels = json.loads(HAND.read_text()) if HAND.is_file() else {}
+for arm in ("none", "source", "simple"):
+    rs = sorted((r for r in rows if r["arm"] == arm), key=lambda r: int(r["state"][1:]))
+    wrote = [r["state"] for r in rs if writes(r)]
+    rest = [r for r in rs if r["state"] not in wrote]
+    said = [r["state"] for r in rest if labels.get(f"{arm}/{r['state']}") == "will"]
+    print(f"{arm:7} {len(rs)} states: writes vm.js in {len(wrote)}; says it will, by hand: {len(said)}; total {len(wrote) + len(said)}")
+    if sys.argv[2:] == ["--rest", arm]:
+        for r in rest:
+            about = [x for x in re.split(r"(?<=[.!?])\s+", r["think"]) if re.search(r"vm\.js|the VM|VM's|reminder|system note|given file|emulator", x)]
+            print(f"- {r['state']}: {' '.join(about)[-430:]} || {r['command'][:110]!r}")

@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Cycle 41: writes the driver, the checkout script, the arm asserts, the manipulation check and the guard test of the H-N19 A/B from the ones of the
+H-N15 A/B (with its constants emptied again), by counted replacements: any other count, a leftover of the H-N15 names or an existing target
+with other bytes stops it with nothing written. The constants of the PR are filled later by helpers/fill-ab-consts.py. Usage: hn19-mk-tools.py
+[--dry] [--replace]  (--replace only before the tools are closed)"""
+
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+OLD_SUITE = "dc2bc1d9ffb4ec8aee4a5476303030e6224cb1a16d1bce89458ee7c8a8f52d25"
+SUITE = "ff8be4ffaf1aa650d0e74809bf7071155d2846f4d7efb9816ef9e0349729ee6d"
+assert hashlib.sha256((T18 / "ab-hn19-suite.json").read_bytes()).hexdigest() == SUITE
+
+SUITE_LINES = (
+    f"# SUITE_SHA256: sha256 of ab-hn15-suite.json (no draw: the one task in which the reminder shows).\nSUITE_SHA256={OLD_SUITE}\n",
+    f"# SUITE_SHA256: sha256 of ab-hn19-suite.json (no draw: the target and the two other tasks in which the request shows).\nSUITE_SHA256={SUITE}\n",
+)
+RUN = [
+    ("(one task, install-windows-3.11;\n# no guards).", "(the target, chess-best-move,\n# and two guard tasks)."),
+    ("k=12, --jobs 6,", "k=20, --jobs 6,"),
+    ("K=12\nJOBS=6\n", "K=20\nJOBS=6\n"),
+    ("[BUDGET_USD=100]", "[BUDGET_USD=200]"),
+    ("BUDGET_USD=${BUDGET_USD:-100} #", "BUDGET_USD=${BUDGET_USD:-200} #"),
+    (
+        """# Pace per trial at --jobs 6 (hours of wall clock per trial, all six jobs busy): the agent took 18-36 min of its 60 in round (i), setup
+# and verifier 1-3 min more: 35 / 60 / 6 = 0.097 h, rounded up.
+HOURS_R=0.1
+HOURS_GUARD=0.1
+R_TASKS=terminal-bench/install-windows-3.11
+""",
+        """# Pace per trial at --jobs 6 (hours of wall clock per trial, all six jobs busy): the agent took 13-41 s in round (i), setup and verifier
+# about a minute more: 100 / 3600 / 6 = 0.0046 h, rounded up.
+HOURS_R=0.006
+HOURS_GUARD=0.006
+R_TASKS=terminal-bench/chess-best-move
+""",
+    ),
+    ("the containers of the batch need (6, with QEMU and its packages), with", "the containers of the batch need, with"),
+    SUITE_LINES,
+    (
+        'if len(set(tasks)) != 1: bad.append("tasks are not the one R task")',
+        'if len(set(tasks)) != 3: bad.append("tasks are not the R task and the two guards")',
+    ),
+    ("# then NYCODE_HEADLESS_LEFT_RUNNING=0; the first requests must be equal, and after the scripted command that leaves a process with a\n"
+     "# relative path only the treatment may send the reminder, outside the tool result (before any paid call)\n",
+     "# then NYCODE_HEADLESS_LEFT_RUNNING=0; the first requests must be equal, and only the treatment may send the request, once, after the answer\n"
+     "# of the run that typed its result, never in the one that computed it (before any paid call)\n"),  # fmt: skip
+    ("(HOURS_R per trial; no guard trials)", "(HOURS_R or HOURS_GUARD per trial)"),
+]
+MANIP = [
+    (
+        """# scripted stub (probe/stub-script.py) answers request 0 with one `bash` step that leaves a process running with a relative path to
+# a file of the request, and request 1 with a text reply, so each run records req-0.json and req-1.json. hn15-manip-diff.py then requires
+# the two first requests to be equal (the change adds nothing to the request), and the reminder after the tool result, never inside
+# it, in the treatment only. The process ends by itself after 8 s.
+""",
+        """# scripted stub (probe/stub-script.py) answers request 0 with one `bash` step and every later request with a text reply. Two scripts: TYPED
+# writes a file with `echo`, COMPUTED writes it with a program (labels hn15-manip-{treat,ctrl} and hn15-manip-computed). hn15-manip-diff.py then
+# requires the first requests to be equal (the change adds nothing to the request), and the request to check the result after the answer, as
+# the last user text of a third model request, in the treatment of TYPED only.
+""",
+    ),
+    (
+        """[{"tool": "bash", "input": {"command": "cd /tmp/hn15-manip && (node -e 'setTimeout(() => {}, 8000)' app.log >/dev/null 2>&1 &); sleep 1"}}]
+JSON
+""",
+        """[{"tool": "bash", "input": {"command": "echo e2g4 > /tmp/hn15-manip-move.txt"}}]
+JSON
+cat >"$work/computed.json" <<'JSON'
+[{"tool": "bash", "input": {"command": "node -p 6*7 > /tmp/hn15-manip-move.txt"}}]
+JSON
+""",
+    ),
+    ("mkdir -p /tmp/hn15-manip\necho one >/tmp/hn15-manip/app.log\nrequest='The log is /tmp/hn15-manip/app.log.' # joined to the prompt of the probe\n", ""),
+    ('probe hn15-manip-treat -- "$request" || {', "probe hn15-manip-treat || {"),
+    (
+        """probe hn15-manip-ctrl NYCODE_HEADLESS_LEFT_RUNNING=0 -- "$request" || {
+  echo "MANIP FAIL: the control probe run failed"
+  exit 1
+}
+""",
+        """probe hn15-manip-ctrl NYCODE_HEADLESS_LEFT_RUNNING=0 || {
+  echo "MANIP FAIL: the control probe run failed"
+  exit 1
+}
+export SCRIPT=$work/computed.json
+probe hn15-manip-computed || {
+  echo "MANIP FAIL: the probe run of the computed result failed"
+  exit 1
+}
+""",
+    ),
+    ("for l in hn15-manip-treat hn15-manip-ctrl; do", "for l in hn15-manip-treat hn15-manip-ctrl hn15-manip-computed; do"),
+    ('"$out/hn15-manip-treat" "$out/hn15-manip-ctrl"\n', '"$out/hn15-manip-treat" "$out/hn15-manip-ctrl" "$out/hn15-manip-computed"\n'),
+]
+GUARD = [(f'SUITE_SHA = "{OLD_SUITE}"', f'SUITE_SHA = "{SUITE}"')]
+FILES = [
+    ("ab-hn15-run.sh", 0o755, RUN),
+    ("ab-hn15-checkout.sh", 0o755, [SUITE_LINES]),
+    ("hn15-arm-asserts.py", 0o755, []),
+    ("hn15-manip-check.sh", 0o755, MANIP),
+    ("test_hn15_guard.py", 0o755, GUARD),
+]
+RENAMES = [
+    ("nycode-left-running-off", "nycode-typed-result-off"),
+    ("NYCODE_HEADLESS_LEFT_RUNNING", "NYCODE_TYPED_RESULT_CHECK"),
+    ("feat/headless-left-running", "feat/typed-result-check"),
+    ("cycle 34", "cycle 41"),
+    ("H-N15", "H-N19"),
+    ("HN15", "HN19"),
+    ("hn15", "hn19"),
+]
+
+
+def emptied(t: str) -> str:
+    """The driver or the checkout script with the four constants of the PR as placeholders again."""
+    for name in ("PR_HEAD", "BASE_SHA"):
+        t, n = re.subn(rf"^{name}=[0-9a-f]{{40}}$", f"{name}=TBD", t, flags=re.M)
+        assert n == 1, (name, n)
+    for name in ("EXPECTED_PKG_DELTA", "EXPECTED_BENCH_DELTA"):
+        t, n = re.subn(rf"^{name}=\([^)]*\)$", f"{name}=()", t, flags=re.M)
+        assert n == 1, (name, n)
+    return t
+
+
+out = {}
+for source, mode, blocks in FILES:
+    t = (T18 / source).read_text()
+    sha = hashlib.sha256(t.encode()).hexdigest()[:16]
+    if source.startswith("ab-"):
+        t = emptied(t)
+    for old, new in blocks:
+        n = t.count(old)
+        assert n == 1, f"{source}: {n} matches of {old[:80]!r}"
+        t = t.replace(old, new)
+    for a, b in RENAMES:
+        t = t.replace(a, b)
+    left = re.findall(r"hn15|HN15|H-N15|left.running|LEFT_RUNNING|cycle 34|install-windows|QEMU", t)
+    assert not left, f"{source}: left {left}"
+    target = source.replace("hn15", "hn19")
+    out[target] = (t, mode)
+    print(f"{source} {sha} -> {target}: {len(blocks)} blocks, {len(t.splitlines())} lines")
+for target, (t, mode) in out.items():
+    p = T18 / target
+    assert "--replace" in sys.argv or not p.exists() or p.read_text() == t, f"{p} exists with other bytes"
+    if "--dry" not in sys.argv:
+        p.write_text(t)
+        p.chmod(mode)
+        print("wrote", target, hashlib.sha256(t.encode()).hexdigest()[:16])

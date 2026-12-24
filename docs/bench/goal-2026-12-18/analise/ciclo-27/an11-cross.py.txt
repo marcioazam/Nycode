@@ -1,0 +1,28 @@
+"""Cross-check hn11-ab-analyze.py run_facts on round (i) against hn11-hits.json (lost) and warm-check (refreshes)."""
+import importlib.util, json, sys
+from collections import defaultdict
+from pathlib import Path
+T = Path.home() / ".local/state/bench/goal18-tools"
+s = importlib.util.spec_from_file_location("an11", T / "hn11-ab-analyze.py"); m = importlib.util.module_from_spec(s); sys.modules["an11"] = m; s.loader.exec_module(m)
+RI = Path.home() / ".local/state/bench/g18-round-i-tb21-7423f7fe2fa2"
+rows = m.read_rows(RI / "arms/nycode/runs.jsonl")
+by = defaultdict(list)
+for r in rows:
+    by[r["task_id"].split("/")[-1]].append(r["facts"])
+print("rows", len(rows), "without facts", sum(r["facts"] is None for r in rows))
+tot = {k: sum(f[k] for v in by.values() for f in v) for k in ("turns", "warm", "warm_usd", "override", "after_warm", "after_warm_whole", "lost")}
+print(tot, "runs with refresh", sum(f["warm"] > 0 for v in by.values() for f in v), "runs installing", sum(f["installs"] for v in by.values() for f in v))
+hits = json.loads(Path("/tmp/goal18/c27/hn11-hits.json").read_text())
+print("hits keys", list(hits)[:5] if isinstance(hits, dict) else type(hits))
+def ri(t):
+    h = hits.get(t) or hits.get(f"terminal-bench/{t}") or (hits.get("tasks") or {}).get(t)
+    return None if h is None else h.get("round_i")
+diff = 0
+for t in sorted(by):
+    mine = sum(f["lost"] for f in by[t]) / len(by[t])
+    other = ri(t)
+    if other is None or abs(mine - other) > 1e-9:
+        if mine or other:
+            diff += 1; print(f"  {t:34} mine {mine:.2f} hits {other}")
+print("tasks that differ", diff, "of", len(by))
+print("first sizes vary in", [t for t, v in by.items() if len({f["first"] for f in v}) > 1])

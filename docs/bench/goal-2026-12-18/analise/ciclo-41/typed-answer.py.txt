@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Cycle 41 (2026-12-23, read-only, exploratory, decides nothing): how often a trigger "no program ran and the run typed its result into a file" would
+fire, in the stored TB 2.1 runs and in the internal suites of round (i). Three widths:
+- A: no program ran (every shell segment only looks, moves or writes text) and something was written, by any tool;
+- B: A, and a file was written by the shell (redirect or here-document), not only by `edit` and `write`;
+- C: B, and no `edit` or `write` call at all.
+A program = a shell segment that is none of LOOK and no write (never-run.py, cycle 22). Only runs under 8 messages: longer ones have the reminder.
+Usage: typed-answer.py <calls.jsonl of cycle 27> <rows of admits.py>"""
+
+import collections
+import json
+import re
+import sys
+from pathlib import Path
+
+SRC = (Path(__file__).resolve().parents[1] / "cycle22/never-run.py").read_text()
+ns: dict = {"re": re}
+exec(SRC[SRC.index("EXT = (") : SRC.index("    return out\n") + len("    return out\n")], ns)  # only its patterns and segments()
+SHELL_WRITE = re.compile(r"(?<![\d&<])>>?\s*(?![&(])[\"']?(?!/dev/null)[\w./~$\{-]|\btee\b")
+INT = Path.home() / ".local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode"
+
+
+def widths(calls: list[tuple[str, dict]]) -> str:
+    """The widths that fire, as letters."""
+    ran = shell = tool = False
+    for name, args in calls:
+        if name == "bash":
+            cmd = str(args.get("command") or "")
+            ran |= any(not ns["LOOK"].match(s) and not paths for s, paths in ns["segments"](cmd))
+            shell |= bool(SHELL_WRITE.search(ns["HEREDOC"].sub(lambda m: m.group(0).split("\n", 1)[0], cmd)))
+        tool |= name in ("edit", "write")
+    if ran or not (shell or tool):
+        return ""
+    return "A" + ("B" if shell else "") + ("C" if shell and not tool else "")
+
+
+def table(name: str, runs: list[tuple[str, bool, str, int]]) -> None:
+    """runs: (task, passed, widths, messages)"""
+    short = [r for r in runs if r[3] < 8]
+    print(f"\n{name}: {len(runs)} runs with an answer, {len(short)} under 8 messages")
+    for w in "ABC":
+        s = [r for r in short if w in r[2]]
+        print(f"  width {w}: {len(s)} runs, {sum(not r[1] for r in s)} fail")
+        by = collections.Counter(r[0] for r in s)
+        bad = collections.Counter(r[0] for r in s if not r[1])
+        print("    " + ", ".join(f"{t} {n} ({bad[t]})" for t, n in by.most_common(24)))
+
+
+calls = collections.defaultdict(list)
+for line in open(sys.argv[1], encoding="utf-8"):
+    r = json.loads(line)
+    calls[r["r"]].append((r["name"], r["args"] or {}))
+rows = [x for x in map(json.loads, open(sys.argv[2], encoding="utf-8")) if x["end"] == "answer"]
+table("TB 2.1, stored runs", [(x["task"], x["ok"], widths(calls[x["r"]]), x["n"]) for x in rows])
+
+out = []
+for g in ("s1-sec", "s4", "s5", "s8", "s9", "s11"):
+    ok = {}
+    for x in map(json.loads, (INT / g / "runs.jsonl").read_text().splitlines()):
+        ok[(x["task_id"], x["rep"])] = bool(x["passed"])
+    files = {p.name: p for p in (INT / g).rglob("*.agent.out") if "resume-backups" not in p.parts}
+    for (task, rep), passed in ok.items():
+        f = next((p for n, p in files.items() if n.endswith(f"-{task}-{rep}.agent.out")), None)
+        if f is None:
+            continue
+        n, cs, seen = 0, [], set()
+        for line in open(f, errors="replace"):
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            m = e.get("message") if e.get("type") == "message_end" else None
+            if isinstance(m, dict) and m.get("role") == "assistant" and isinstance(m.get("content"), list):
+                n += 1
+                for b in m["content"]:
+                    if b.get("type") == "toolCall" and b["id"] not in seen:
+                        seen.add(b["id"])
+                        cs.append((b["name"], b.get("arguments") or {}))
+        out.append((f"{g}/{task}" if g != "s1-sec" else "s1-sec", passed, widths(cs), n))
+table("internal suites, round (i)", out)

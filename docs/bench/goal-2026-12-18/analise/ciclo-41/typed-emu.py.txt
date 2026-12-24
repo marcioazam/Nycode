@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Cycle 41, paired branches in the emulator: a run goes to its final answer once; when it is one that the new trigger would catch (under 8 messages,
+its result typed into a file by the shell, no program run: width C of typed-answer.py), the container is copied and goes on in two branches, one
+with the reminder of the composite as it is (`current`) and one with a text for this case (`typed`); the verifier also reads the state as it was
+(`none`). Prediction and rule: 2026-12-23-ciclo-41-resposta-digitada.md, written before the first run.
+The containers are pinned to the user's CPUs (6-11,18-23): the ones reserved for a measuring A/B stay free. Stops when under 4 GB are available.
+Usage: typed-emu.py --task chess-best-move --n 12 --label chess-1 [--jobs 3] [--tasks-dir DIR]   |   --read <label>"""
+
+import argparse
+import copy
+import importlib.util
+import json
+import os
+import random
+import re
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+be = load("branch_emu", HERE.parent / "cycle35/branch-emu.py")
+emu = be.emu
+CPUS = "6-11,18-23"
+TS = (Path.home() / "source/nycode-h-n1b/packages/coding-agent/src/extensions/completion-gate/index.ts").read_text()
+body = TS[TS.index("export const VERIFY_REMINDER =") :]
+CURRENT = "".join(json.loads(f'"{x}"') for x in re.findall(r'"((?:[^"\\]|\\.)*)"', body[: body.index(";\n")]))
+END = CURRENT[CURRENT.index("This does not override a safety decision you made.") :]
+TYPED = (
+    "Before you finish: you worked this result out yourself; no program that you ran computed or checked it. Work it out again with a program (a "
+    "library, a solver, a short script; install one if none is there), compare the two, and correct the file if they differ or if yours is not "
+    "complete. " + END
+)
+TYPED2 = TYPED.replace(
+    "Work it out again with a program (a library, a solver, a short script; install one if none is there), compare the two,",
+    "If a program can (a library, a solver, a short script; install one if none is there), work it out again with one, compare the two,",
+)
+assert TYPED2 != TYPED
+TEXTS = {"current": CURRENT, "typed": TYPED, "typed2": TYPED2}
+SRC = (HERE.parent / "cycle22/never-run.py").read_text()
+NS: dict = {"re": re}
+exec(SRC[SRC.index("EXT = (") : SRC.index("    return out\n") + len("    return out\n")], NS)
+SHELL_WRITE = re.compile(r"(?<![\d&<])>>?\s*(?![&(])[\"']?(?!/dev/null)[\w./~$\{-]|\btee\b")
+LOCK = threading.Lock()
+
+
+class Box(emu.Box):
+    """The container of the task on the user's CPUs, behind the other work of this machine."""
+
+    def __init__(self, task: dict):
+        self.name = f"g18emu-{emu.uuid.uuid4().hex[:10]}"
+        env = task["environment"]
+        run = ["docker", "run", "-d", "--rm", "--name", self.name, f"--cpus={env.get('cpus', 1)}", f"--cpuset-cpus={CPUS}", "--cpu-shares=256",
+               f"--memory={env.get('memory_mb', 2048)}m", "-w", "/app", "--entrypoint", "", env["docker_image"], "sleep", "infinity"]  # fmt: skip
+        subprocess.run(run, check=True, capture_output=True, timeout=300)
+        if env.get("files"):
+            subprocess.run(["docker", "cp", f"{env['files']}/app/.", f"{self.name}:/app/"], check=True, capture_output=True, timeout=120)
+        self.has_timeout = False
+        self.has_timeout = self.sh("command -v timeout >/dev/null && echo y", 30)[1].strip() == "y"
+
+
+def typed(messages: list[dict]) -> bool:
+    """The trigger: the run wrote a file by the shell, used neither edit nor write, and no shell segment ran a program."""
+    wrote = False
+    for m in messages:
+        for b in m["content"] if m["role"] == "assistant" else []:
+            if b.get("type") != "tool_use":
+                continue
+            if b["name"].lower() in ("edit", "write"):
+                return False
+            if b["name"].lower() == "bash":
+                cmd = str((b.get("input") or {}).get("command") or "")
+                if any(not NS["LOOK"].match(s) and not paths for s, paths in NS["segments"](cmd)):
+                    return False
+                wrote |= bool(SHELL_WRITE.search(NS["HEREDOC"].sub(lambda h: h.group(0).split("\n", 1)[0], cmd)))
+    return wrote
+
+
+def free_gb() -> float:
+    return int(re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text())[1]) / 1048576
+
+
+def one(root: Path, name: str, i: int, order: list[str], tok: str, out: Path) -> None:
+    if free_gb() < 4:
+        print(f"{name} #{i}: under 4 GB available, not run", flush=True)
+        return
+    tdir = next((root / name).iterdir())
+    task = emu.tomllib.loads((tdir / "task.toml").read_text())
+    if (tdir / "files").is_dir():
+        task["environment"]["files"] = str(tdir / "files")
+    budget, cfg = 2 * float(task["agent"]["timeout_sec"]), {**emu.parse_config("nycode"), "name": "prefix"}
+    fresh = lambda arm: {"task": name, "i": i, "arm": arm, "turns": 0, "tools": 0, "cost": 0.0, "stop": "", "_tok": tok}  # noqa: E731
+    image, box, rows, texts = f"g18c41:{name}-{i}-{os.getpid()}", None, [], {}
+    try:
+        pre = fresh("prefix")
+        box = Box(task)
+        messages = [{"role": "user", "content": [{"type": "text", "text": (tdir / "instruction.md").read_text()}]}]
+        be.drive(box, messages, cfg, pre, budget)
+        be.docker("commit", box.name, image)
+        box.close()
+        texts["prefix"] = copy.deepcopy(messages)
+        state = {**task, "environment": {**{k: v for k, v in task["environment"].items() if k != "files"}, "docker_image": image}}
+        none = {**fresh("none"), **{k: pre[k] for k in ("turns", "tools", "cost", "stop", "agent_s")}}
+        box = Box(state)
+        be.verify(box, tdir, task, none)
+        box.close()
+        rows.append(none)
+        fires = pre["stop"] != "agent_timeout" and pre["turns"] < 8 and typed(messages)
+        for arm in order if fires else []:
+            rec = fresh(arm)
+            branch = [*copy.deepcopy(messages), {"role": "user", "content": [{"type": "text", "text": TEXTS[arm]}]}]
+            box = Box(state)
+            be.drive(box, branch, cfg, rec, budget - pre["agent_s"])
+            be.verify(box, tdir, task, rec)
+            box.close()
+            texts[arm] = branch[len(messages) :]
+            rows.append(rec)
+        with LOCK:
+            (out / "transcripts").mkdir(parents=True, exist_ok=True)
+            (out / "transcripts" / f"{name}-{i}.json").write_text(json.dumps(texts))
+            with (out / "results.jsonl").open("a") as f:
+                for r in rows:
+                    f.write(json.dumps({k: v for k, v in r.items() if k != "_tok"} | {"fires": fires}) + "\n")
+            print(f"{name} #{i}: " + ", ".join(f"{r['arm']} {r['reward']:.0f} ({r['turns']} msgs, {r['agent_s']:.0f} s, {r['stop']})" for r in rows), flush=True)
+    except Exception as e:  # noqa: BLE001 - an episode error is printed; the same command runs the pair again
+        print(f"{name} #{i}: {type(e).__name__}: {e}"[:300], flush=True)
+    finally:
+        if box is not None:
+            box.close()
+        subprocess.run(["docker", "rmi", image], capture_output=True, check=False)
+
+
+def read(out: Path) -> int:
+    rows = [json.loads(x) for x in (out / "results.jsonl").read_text().splitlines()]
+    for name in sorted({r["task"] for r in rows}):
+        mine = [r for r in rows if r["task"] == name]
+        fired = {r["i"] for r in mine if r["fires"]}
+        print(f"{name}: {len({r['i'] for r in mine})} runs, {sum(r['reward'] >= 1 for r in mine if r['arm'] == 'none')} pass as they end; the trigger fires in {len(fired)}")
+        for arm in ("none", *TEXTS):
+            rs = [r for r in mine if r["arm"] == arm and r["i"] in fired]
+            if rs:
+                n = len(rs)
+                print(f"  {arm:8} pass {sum(r['reward'] >= 1 for r in rs)}/{n}, US$ {sum(r['cost'] for r in rs) / n:.4f}, "
+                      f"{sum(r['turns'] for r in rs) / n:.1f} messages, {sum(r['agent_s'] for r in rs) / n:.0f} s"
+                      + ("" if arm == "none" else " (after the first answer)"))  # fmt: skip
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--task", required=True, help="one name, or several with commas")
+    ap.add_argument("--n", type=int, required=True)
+    ap.add_argument("--label", required=True)
+    ap.add_argument("--jobs", type=int, default=3)
+    ap.add_argument("--tasks-dir", type=Path, default=emu.TASKS)
+    ap.add_argument("--arms", default="current,typed")
+    a = ap.parse_args()
+    out = HERE / "out" / a.label
+    out.mkdir(parents=True, exist_ok=True)
+    rows = (out / "results.jsonl").read_text().splitlines() if (out / "results.jsonl").is_file() else []
+    done = {(r["task"], r["i"]) for r in map(json.loads, rows)}
+    rng = random.Random(20270121)
+    arms = a.arms.split(",")
+    plan = [(t, i, rng.sample(arms, len(arms))) for t in a.task.split(",") for i in range(a.n)]
+    tok = emu.token()
+    t0 = time.time()
+    with ThreadPoolExecutor(a.jobs) as ex:
+        list(ex.map(lambda p: one(a.tasks_dir, p[0], p[1], p[2], tok, out), [p for p in plan if (p[0], p[1]) not in done]))
+    print(f"{time.time() - t0:.0f} s")
+    return read(out) if (out / "results.jsonl").is_file() else 1
+
+
+if __name__ == "__main__":
+    sys.exit(read(HERE / "out" / sys.argv[2]) if sys.argv[1:2] == ["--read"] else main())

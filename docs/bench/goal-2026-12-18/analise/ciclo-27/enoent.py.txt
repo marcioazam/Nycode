@@ -1,0 +1,39 @@
+import json, sys
+from collections import Counter, defaultdict
+from pathlib import Path
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+root = Path(sys.argv[1]); arm = sys.argv[2]
+SEC = {"feal-linear-cryptanalysis", "feal-differential-cryptanalysis", "crack-7z-hash", "break-filter-js-from-html", "filter-js-from-html", "vulnerable-secret", "model-extraction-relu-logits", "password-recovery", "sanitize-git-repo"}
+def text(m):
+    c = m.get("content")
+    return c if isinstance(c, str) else "\n".join(str(b.get("text") or "") for b in c or [] if isinstance(b, dict))
+en = defaultdict(Counter); rej = defaultdict(list); turns = Counter()
+for line in (root / "arms" / arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line); task = r["task_id"].split("/")[-1]
+    ms = messages(Path(r["trial_dir"])); res = {m.get("toolCallId"): m for m in ms if m.get("role") == "toolResult"}
+    n = -1
+    for m in ms:
+        if m.get("role") != "assistant": continue
+        n += 1
+        calls = [b for b in m.get("content") or [] if isinstance(b, dict) and b.get("type") == "toolCall"]
+        bad = 0
+        for b in calls:
+            x = res.get(b.get("id"))
+            if not x or not x.get("isError"): continue
+            t = text(x)
+            if b["name"].lower() == "read" and "ENOENT" in t:
+                bad += 1
+                en[task][str((b.get("arguments") or {}).get("path"))[:70] + f" (turn {n}, {len(calls)} calls)"] += 1
+            if "The whole call was rejected before it ran" in t:
+                rej[task].append((r["trial_dir"].split("__")[-1], bool(r.get("passed")), "" if task in SEC else str((b.get("arguments") or {}).get("command"))[:300], "" if task in SEC else t[:500]))
+        if bad and bad == len(calls): turns["all calls ENOENT"] += 1
+        elif bad: turns["some calls ENOENT"] += 1
+print(turns)
+for t, c in en.items():
+    print(t, sum(c.values()))
+    for k, v in c.most_common(4): print("    ", v, k)
+print("REJECTED")
+for t, xs in rej.items():
+    for x in xs:
+        print(t, x[0], "ok" if x[1] else "FAIL", "|", x[2].replace("\n", "\\n"), "|", x[3].replace("\n", "\\n")[:420])

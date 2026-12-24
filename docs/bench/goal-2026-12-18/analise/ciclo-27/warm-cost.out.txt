@@ -1,0 +1,21 @@
+arm nycode: 324 runs, US$ 28.01; usage entries that are not messages: {'cache_warm': 25}
+  cache_warm refreshes 25 in 10 runs, US$ 0.1088 (0.39% of the cost, outside cost_usd)
+  floor US$ 0.0: 52 refreshes US$ 0.066, saves US$ 0.487, net US$ 0.422 (1.50%), gaps beyond the 1 h limit 1
+  per-task geometric mean cost x0.9868
+    train-fasttext                     pauses  7  net US$ 0.164  -39.2%
+    rstan-to-pystan                    pauses  5  net US$ 0.102  -28.5%
+    extract-moves-from-video           pauses  5  net US$ 0.090  -5.0%
+    schemelike-metacircular-eval       pauses  1  net US$ 0.041  -3.0%
+    feal-linear-cryptanalysis          pauses  2  net US$ 0.034  -8.8%
+    compile-compcert                   pauses  3  net US$ 0.015  -8.8%
+arm pi-vanilla: 324 runs, US$ 26.71; usage entries that are not messages: {'cache_warm': 40}
+  cache_warm refreshes 40 in 10 runs, US$ 0.2980 (1.12% of the cost, outside cost_usd)
+  floor US$ 0.0: 60 refreshes US$ 0.063, saves US$ 0.347, net US$ 0.284 (1.06%), gaps beyond the 1 h limit 1
+  per-task geometric mean cost x0.9902
+    extract-moves-from-video           pauses  5  net US$ 0.057  -12.3%
+    rstan-to-pystan                    pauses  3  net US$ 0.054  -16.8%
+    train-fasttext                     pauses  5  net US$ 0.052  -16.4%
+    feal-linear-cryptanalysis          pauses  3  net US$ 0.048  -11.6%
+    regex-chess                        pauses  2  net US$ 0.039  -2.4%
+    schemelike-metacircular-eval       pauses  1  net US$ 0.031  -2.0%
+    compile-compcert                   pauses  5  net US$ 0.024  -14.2%

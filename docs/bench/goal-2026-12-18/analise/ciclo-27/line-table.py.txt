@@ -1,0 +1,42 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): the text of the H-N11 environment line for each TB 2.1 task image, from
+image-programs.jsonl, with its length and an upper estimate of its tokens (2.2 characters per token), and the net change of the
+prefix against the cuts of part (C).
+Usage: line-table.py <image-programs.jsonl> [--list a,b] [--cut 88] [--all]"""
+
+import argparse
+import json
+from collections import Counter
+
+ap = argparse.ArgumentParser()
+ap.add_argument("programs")
+ap.add_argument("--list", default="python3,python,pip,git,gcc,make,file,xxd,strings,ps,pgrep,pkill,bc,sqlite3")
+ap.add_argument("--cut", type=int, default=88)
+ap.add_argument("--all", action="store_true")
+a = ap.parse_args()
+names = a.list.split(",")
+rows = []
+known: set[str] = set()
+for line in open(a.programs, encoding="utf-8"):
+    d = json.loads(line)
+    if d.get("rc") != 0:
+        print("no data for", d["task"], d.get("err", "")[:80])
+        continue
+    known |= set(d["has"])
+    miss = [n for n in names if n not in d["has"]]
+    rows.append((d["task"], miss))
+never = [n for n in names if n not in known]
+print("names never seen present in any image (check that image-programs.py asked for them):", never)
+c: Counter[str] = Counter()
+out = []
+for t, miss in rows:
+    c.update(miss)
+    text = f"Not on PATH at start: {', '.join(miss)}\n" if miss else ""
+    out.append((len(text), t, text))
+out.sort(reverse=True)
+print(f"{len(rows)} images; missing: " + ", ".join(f"{k} {v}" for k, v in c.most_common()))
+L = [x[0] for x in out]
+print(f"length: max {L[0]}, median {L[len(L) // 2]}, min {L[-1]}; tasks without a line {sum(x == 0 for x in L)}")
+tok = [round(x / 2.2) for x in L]
+print(f"tokens (upper estimate): max {tok[0]}, median {tok[len(tok) // 2]}; net prefix change {tok[0] - a.cut} (longest) .. {-a.cut} (no line)")
+for n, t, text in out if a.all else out[:6]:
+    print(f"  {n:4d} {t:34} {text.strip()}")

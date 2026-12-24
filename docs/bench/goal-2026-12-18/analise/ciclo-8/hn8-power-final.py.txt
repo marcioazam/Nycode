@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""H-N8 power, final pass (exploratory, decides nothing): R2 = {multi-timekit, plan-people-store-v2} at k = 16/20/24,
+and the exact veto of the internal guard (48 tasks x k3) with per-task rates from round (i) plus H-N7.
+Usage: hn8-power-final.py"""
+from math import comb
+
+import numpy as np
+
+rng = np.random.default_rng(20261224)
+SIMS, BOOT = 3000, 2000
+
+
+def p_adopt(k: int, tasks: list[tuple[float, float]]) -> float:
+    pc = np.array([t[0] for t in tasks])
+    pt = np.array([t[1] for t in tasks])
+    hits = 0
+    for _ in range(SIMS):
+        rc = rng.binomial(k, pc) / k
+        rt = rng.binomial(k, pt) / k
+        bc = rng.binomial(k, np.broadcast_to(rc, (BOOT, len(tasks)))).sum(1)
+        bt = rng.binomial(k, np.broadcast_to(rt, (BOOT, len(tasks)))).sum(1)
+        hits += np.mean(bt - bc > 0) >= 0.80
+    return hits / SIMS
+
+
+def fail_pmf(ps: list[float], k: int) -> list[float]:
+    """Distribution of the number of failures over the tasks, k runs each, pass rate p per task."""
+    out = [1.0]
+    for p in ps:
+        f = [comb(k, i) * (1 - p) ** i * p ** (k - i) for i in range(k + 1)]
+        new = [0.0] * (len(out) + k)
+        for i, x in enumerate(out):
+            for j, y in enumerate(f):
+                new[i + j] += x * y
+        out = new
+    return out
+
+
+def veto(fc: list[float], ft: list[float], v: int) -> float:
+    return sum(x * y for i, x in enumerate(fc) for j, y in enumerate(ft) if j - i >= v)
+
+
+print("exploratory: decides nothing")
+SC = {
+    "central tk .45->.93, pp .30->.30": [(0.45, 0.93), (0.30, 0.30)],
+    "tk .45->.93, pp .30->.45": [(0.45, 0.93), (0.30, 0.45)],
+    "weak tk .55->.90, pp .30->.30": [(0.55, 0.90), (0.30, 0.30)],
+    "tk .60->.85, pp .30->.30": [(0.60, 0.85), (0.30, 0.30)],
+    "null tk .45, pp .30": [(0.45, 0.45), (0.30, 0.30)],
+    "null tk .75, pp .50": [(0.75, 0.75), (0.50, 0.50)],
+}
+for name, tasks in SC.items():
+    print(f"{name:34s} " + "  ".join(f"k{k} {p_adopt(k, tasks):.3f}" for k in (16, 20, 24)))
+# internal guard: 48 tasks outside R2; forged-run-notice with H-N7 in both arms (~0.95), beh-short-contract 0/3 (0.02)
+for q in (0.01, 0.03):
+    base = [1 - q] * 46 + [0.95, 0.02]
+    fc = fail_pmf(base, 3)
+    cells = []
+    for v in (4, 5, 6, 7):
+        broad = fail_pmf([min(1.0, max(0.0, p - 0.04)) for p in base], 3)  # every task loses 4 pp
+        one = fail_pmf([0.5] + base[1:], 3)  # one task drops to 0.5
+        cells.append(f"V{v}: null {veto(fc, fc, v):.3f} broad-4pp {veto(fc, broad, v):.3f} one->.5 {veto(fc, one, v):.3f}")
+    print(f"int guard q={q}: " + " | ".join(cells))

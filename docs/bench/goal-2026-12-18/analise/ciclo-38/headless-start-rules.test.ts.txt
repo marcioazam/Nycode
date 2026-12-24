@@ -1,0 +1,82 @@
+// H-N17 (headless-lean item 19) through the real session path: the rules reach the model in a hidden user message right
+// after the first request of a top-level run without UI, and nowhere else.
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fauxAssistantMessage } from "@nycode/ai";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import headlessLean from "../../../src/extensions/headless-lean/index.ts";
+import { START_RULES } from "../../../src/extensions/headless-lean/start-rules.ts";
+import { createHarness, getMessageText, type Harness } from "../harness.ts";
+
+const ENV = [
+	"NYCODE_HEADLESS_LEAN",
+	"NYCODE_HEADLESS_START_RULES",
+	"NYCODE_SUBAGENT",
+	"NYCODE_SUBAGENT_DEPTH",
+	"NYCODE_FORK_SNAPSHOT",
+	"NYCODE_CODING_AGENT_DIR",
+];
+let saved: NodeJS.ProcessEnv;
+let agentDir: string;
+const harnesses: Harness[] = [];
+
+beforeEach(() => {
+	saved = { ...process.env };
+	for (const k of ENV) delete process.env[k];
+	agentDir = mkdtempSync(join(tmpdir(), "hn17-suite-"));
+	process.env.NYCODE_CODING_AGENT_DIR = agentDir;
+});
+afterEach(() => {
+	try {
+		for (const harness of harnesses.splice(0)) harness.cleanup();
+	} finally {
+		rmSync(agentDir, { recursive: true, force: true });
+		for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
+		Object.assign(process.env, saved);
+	}
+});
+
+/** For each prompt, the user-role texts of the request that the model received. */
+async function userTexts(...prompts: string[]): Promise<string[][]> {
+	const harness = await createHarness({ extensionFactories: [headlessLean] });
+	harnesses.push(harness);
+	await harness.session.bindExtensions({}); // no UI
+	const seen: string[][] = [];
+	harness.setResponses(
+		prompts.map(() => (context) => {
+			seen.push(context.messages.filter((m) => m.role === "user").map((m) => getMessageText(m)));
+			return fauxAssistantMessage("done");
+		}),
+	);
+	for (const prompt of prompts) await harness.session.prompt(prompt);
+	return seen;
+}
+
+describe("headless start rules (suite)", () => {
+	it("come right after the first request, once", async () => {
+		expect(await userTexts("Fix the build.", "Now the docs.")).toEqual([
+			["Fix the build.", START_RULES],
+			["Fix the build.", START_RULES, "Now the docs."],
+		]);
+	});
+
+	it("do not come with NYCODE_HEADLESS_START_RULES=0, nor with the setting off; the variable beats the file", async () => {
+		process.env.NYCODE_HEADLESS_START_RULES = "0";
+		expect(await userTexts("Fix the build.")).toEqual([["Fix the build."]]);
+		delete process.env.NYCODE_HEADLESS_START_RULES;
+		writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ harness: { headless: { startRules: false } } }));
+		expect(await userTexts("Fix the build.")).toEqual([["Fix the build."]]);
+		process.env.NYCODE_HEADLESS_START_RULES = "1";
+		expect(await userTexts("Fix the build.")).toEqual([["Fix the build.", START_RULES]]);
+	});
+
+	it.each([
+		["a subagent", { NYCODE_SUBAGENT_DEPTH: "1" }],
+		["a subagent without a depth", { NYCODE_SUBAGENT: "1" }],
+		["a fork of the parent's prefix", { NYCODE_FORK_SNAPSHOT: "1" }],
+	])("do not come in %s", async (_name, env) => {
+		Object.assign(process.env, env);
+		expect(await userTexts("Fix the build.")).toEqual([["Fix the build."]]);
+	});
+});

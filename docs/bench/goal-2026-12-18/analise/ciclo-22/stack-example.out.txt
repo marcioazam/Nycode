@@ -1,0 +1,6 @@
+NOT A MERGE CHECK: --main-prs
+read 1b6b8b3d0b39eede23326701e08bb57a26eeb8e423634fb81c536b66b2d3c136 stack-example.jsonl
+H-N7+EXEMPLO-A+EXEMPLO-B+EXEMPLO-C: D +0.0146, C 1.2204 (limit 1.15), CI 1.1770 (limit 1.3)
+  H-N7+EXEMPLO-A+EXEMPLO-B: D +0.0061 C 1.080 CI 1.070 | TB part of (a) 2909 of 10000 (US$/solved vs Pi 0.994) | internal part 66 of 5000
+  H-N7+EXEMPLO-A+EXEMPLO-B+EXEMPLO-C: D +0.0146 C 1.220 CI 1.177 | TB part of (a) 2643 of 10000 (US$/solved vs Pi 0.429) | internal part 66 of 5000
+PASS EXEMPLO-C (PR 3): over a limit; hits (TB, internal) 2643, 66 with it and 2909, 66 without it

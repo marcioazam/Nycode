@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Cycle 42: what the runs of plan-people-store-v2 checked about a one-word name, from the transcripts of quote-emu.py (or of the real A/B, --ab).
+Per run: is the first assertion on the one-word name right (first = word, last = ''), wrong (the reverse), only by .name, or none; was the check written in
+the same command as store.py; does a comment quote the rule. Numbers only. Usage: read-people.py <transcripts dir> ..."""
+import collections, json, re, sys
+from pathlib import Path
+
+WORD = r"(?:Cher|Plato|Madonna|Pel[eé]|Prince|Solo|Ana|Ada|Zico|Neymar|Sting|Bono|Plat[aã]o|Teller|Xuxa|Seal|Ronaldo|Cleo|Foo|One|Mono|Moby|Adele|X|A|Bob|Bo|Single)"
+RIGHT = re.compile(rf"""['"]{WORD}['"]\s*,\s*(?:last\s*=\s*)?['"]['"]|\.last\s*==\s*['"]['"]""")
+WRONG = re.compile(rf"""['"]['"]\s*,\s*(?:last\s*=\s*)?['"]{WORD}['"]|\.first\s*==\s*['"]['"]""")
+rows = collections.defaultdict(collections.Counter)
+for d in map(Path, sys.argv[1:]):
+    res = {(r["task"], r["config"], r["i"]): r for r in map(json.loads, (d / "../results.jsonl").resolve().read_text().splitlines()) if r.get("reward") is not None}
+    for (task, arm, i), r in sorted(res.items()):
+        if task != "plan-people-store-v2":
+            continue
+        msgs = json.loads((d / f"{task}-{arm}-{i}.json").read_text())
+        msgs = msgs if isinstance(msgs, list) else msgs["messages"]
+        cmds = [str((b.get("input") or {}).get("command") or json.dumps(b.get("input"))) for m in msgs if m["role"] == "assistant" for b in m["content"] if b.get("type") == "tool_use"]
+        kind, same = "none", None
+        for c in cmds:
+            tests = "\n".join(x for x in c.splitlines() if re.search(r"assert|==|print", x))
+            r1, w1 = RIGHT.search(tests), WRONG.search(tests)
+            if r1 or w1:
+                kind = "right" if r1 and (not w1 or r1.start() < w1.start()) else "wrong"
+                same = bool(re.search(r"store\.py|def load", c))
+                break
+            if re.search(r"\.name\s*==", tests) and kind == "none":
+                kind = "by .name"
+        quote = any(re.search(r"#.*(uma palavra|one word|last ''|last \"\")", c) for c in cmds)
+        ok = r["reward"] >= 1
+        rows[arm][f"check {kind}{'' if same is None else ', with the code' if same else ', in its own command'}: {'pass' if ok else 'FAIL'}"] += 1
+        rows[arm][f"quotes the rule: {quote}, {'pass' if ok else 'FAIL'}"] += 1
+for arm, c in rows.items():
+    print("==", arm)
+    for k, v in sorted(c.items()):
+        print(f"   {v:3d}  {k}")

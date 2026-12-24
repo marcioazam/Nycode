@@ -1,0 +1,14 @@
+Fora do registro público, com o motivo. As cópias ficam na máquina do dono e no arquivo privado dele.
+
+130b00506c4da625d689ba48d19e1c4b49ef13e3553f1e78ebae18e11cb1852b  torch-pipeline/cc-vanilla-2pUmqDN-r1.py.txt  (3004 bytes; arquivos que os modelos escreveram para uma tarefa do Terminal-Bench)
+5f8178cb9acd9c8756fd6e6e99c5c7f78c46fc4debbedd1dcf210c5753b69145  torch-pipeline/cc-vanilla-VQ2D6k8-r1.py.txt  (2469 bytes; arquivos que os modelos escreveram para uma tarefa do Terminal-Bench)
+a0618aeb3fb8bbf8ef975e549d733d08836421727539b26044ad7992a18fb13e  torch-pipeline/cc-vanilla-XcgfEPa-r1.py.txt  (2945 bytes; arquivos que os modelos escreveram para uma tarefa do Terminal-Bench)
+bdc12aeb743e542ee1c79aeaa2d641e4137310561b03ba6cd6e5dabefc7254b9  torch-pipeline/cc-vanilla-hxDSv9r-r1.py.txt  (2927 bytes; arquivos que os modelos escreveram para uma tarefa do Terminal-Bench)
+d0025e05aa8814ceb7be272169d72749488b1441219509b8916201a711a57d5e  torch-pipeline/nycode-Ng5NJSC-r1.py.txt  (2396 bytes; arquivos que os modelos escreveram para uma tarefa do Terminal-Bench)
+b202d1e3ff2aa0da9fe0ade1742509e4d981db2a61f9a1441a1158a5dc498ecd  torch-pipeline/nycode-tenxTHT-r0.py.txt  (2369 bytes; arquivos que os modelos escreveram para uma tarefa do Terminal-Bench)
+beca11422f873e83301db48eaa5e13e7fbe05d7e3dfd2afa29112736ad2de01c  torch-pipeline/nycode-tyFFTaT-r1.py.txt  (2460 bytes; arquivos que os modelos escreveram para uma tarefa do Terminal-Bench)
+d66fd7b965910403206fd41657814b665f97d7a0a9904cfaae99f55929bd041c  torch-pipeline/nycode-xkyRcNZ-r0.py.txt  (2572 bytes; arquivos que os modelos escreveram para uma tarefa do Terminal-Bench)
+7995f191a40acde128a2cc6b946631ed5529aa520ddd51c37e475cb0444014ff  torch-pipeline/pi-vanilla-66rZeNz-r1.py.txt  (2227 bytes; arquivos que os modelos escreveram para uma tarefa do Terminal-Bench)
+fbb04b63316e8a7cda459c3a419efcd80c8232a0883e1a660ee2263b3bdf7a30  torch-pipeline/pi-vanilla-JDudGfd-r1.py.txt  (2751 bytes; arquivos que os modelos escreveram para uma tarefa do Terminal-Bench)
+9a7606dc111c9bd91dab6cc57765707c79f3df5a119a35406992a68320e6d8f7  torch-pipeline/pi-vanilla-Z9bJoFX-r1.py.txt  (2593 bytes; arquivos que os modelos escreveram para uma tarefa do Terminal-Bench)
+e18c1209f5e56f2259f2c92498249f14ad185eaad37319b055bb773c010d048c  torch-pipeline/pi-vanilla-tqcacCQ-r1.py.txt  (2299 bytes; arquivos que os modelos escreveram para uma tarefa do Terminal-Bench)

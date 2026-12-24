@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# which group of tests spoils the V8 coverage of two files that their own tests cover in full
+cd ~/source/nycode-h-n25/packages/coding-agent || exit 1
+own=(test/extensions/headless-lean test/extensions/_shared/project)
+out=/tmp/goal18/c49/bis
+mkdir -p "$out"
+read_() { python3 - "$1" <<'PY'
+import sys
+from pathlib import Path
+p=Path(sys.argv[1]); res=[]
+if not p.is_file(): print('no lcov'); sys.exit()
+for l in p.read_text().splitlines():
+    if l.startswith('SF:'): cur=l[3:].split('/')[-1]; h={}
+    elif l.startswith('DA:'): n,c=l[3:].split(',')[:2]; h[int(n)]=int(c)
+    elif l=='end_of_record': res.append(f"{cur} {sum(1 for c in h.values() if not c)}/{len(h)}")
+print('; '.join(res))
+PY
+}
+for g in "$@"; do
+  [ -e "test/$g" ] || continue
+  n=${g//\//_}
+  node ../../node_modules/vitest/dist/cli.js --run --maxWorkers=8 --coverage.enabled --coverage.provider=v8 --coverage.reporter=lcov --coverage.include='src/extensions/_shared/project/test-files.ts' --coverage.include='src/extensions/_shared/util/first-user-text.ts' --coverage.reportsDirectory="$out/$n" "${own[@]}" "test/$g" >"$out/$n.log" 2>&1
+  echo "$g: $(read_ "$out/$n/lcov.info") $(grep -oE 'Test Files .*' "$out/$n.log" | head -1)"
+done

@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Cycle 44, zero tokens: how much more work the two adopted sentences make the model do in the Terminal-Bench part of their A/Bs. Per run, from the session log:
+model calls and output tokens. Treated over control, geometric mean over the tasks of the ratio of the means, with the runs of each task and arm resampled
+(tasks fixed). The model part of the wall time follows the output tokens (7.33 ms each, cycle 30) and the calls (~1 s each). Usage: work-ratio.py"""
+
+import json
+import math
+import random
+import statistics as st
+from collections import defaultdict
+from pathlib import Path
+
+S = Path.home() / ".local/state/bench"
+
+
+def work(ab: Path, arm: str) -> dict:
+    by = defaultdict(list)
+    for line in (ab / "arms" / arm / "runs.jsonl").open():
+        r = json.loads(line)
+        logs = sorted((Path(r["trial_dir"]) / "agent").rglob("sessions/**/*.jsonl")) if r.get("trial_dir") else []
+        if not logs:
+            continue
+        calls = out = 0
+        for x in logs[0].open(errors="replace"):
+            try:
+                m = json.loads(x).get("message") or {}
+            except ValueError:
+                continue
+            if m.get("role") == "assistant":
+                calls += 1
+                out += (m.get("usage") or {}).get("output", 0)
+        if calls:
+            by[r["task_id"].split("/")[-1]].append((calls, out, out * 0.00733 + calls))
+    return by
+
+
+rng = random.Random(44)
+for name, ctrl in (("g18-ab-hn8-4d47e7723a46", "nycode-verify-off"), ("g18-ab-hn3r-9fa6e21257fc", "nycode-regression-off")):
+    t, c = work(S / name, "nycode"), work(S / name, ctrl)
+    tasks = sorted(set(t) & set(c))
+    print(name[7:12], len(tasks), "tasks,", sum(map(len, t.values())), "+", sum(map(len, c.values())), "runs")
+    for i, what in enumerate(("calls", "output tokens", "model seconds (estimate)")):
+        geo = lambda a, b: math.exp(st.mean(math.log(st.mean(x[i] for x in a[k]) / st.mean(x[i] for x in b[k])) for k in tasks))  # noqa: E731
+        d = sorted(geo({k: rng.choices(t[k], k=len(t[k])) for k in tasks}, {k: rng.choices(c[k], k=len(c[k])) for k in tasks}) for _ in range(3000))
+        print(f"  {what:26} {geo(t, c):.3f}  IC90 {d[150]:.3f} to {d[2849]:.3f}")
+    for short in (True, False):
+        ks = [k for k in tasks if (st.mean(x[2] for x in c[k]) < 40) == short]
+        if ks:
+            g = math.exp(st.mean(math.log(st.mean(x[2] for x in t[k]) / st.mean(x[2] for x in c[k])) for k in ks))
+            print(f"    {'short' if short else 'long'} tasks ({len(ks)}): model seconds x{g:.3f}")
+import re  # noqa: E402
+
+SEC = re.compile(r"feal|7z|filter-js|vulnerab|model-extraction|password|sanitize|crack")
+FIX = {"db-wal-recovery", "fix-code-vulnerability", "fix-ocaml-gc", "modernize-scientific-stack", "prove-plus-comm"}
+print("\nH-N3r by task: calls and output tokens, treated / control (mean of 8)")
+t, c = work(S / "g18-ab-hn3r-9fa6e21257fc", "nycode"), work(S / "g18-ab-hn3r-9fa6e21257fc", "nycode-regression-off")
+for k in sorted(t, key=lambda k: -st.mean(x[2] for x in t[k]) / st.mean(x[2] for x in c[k])):
+    m = lambda a, i: st.mean(x[i] for x in a[k])  # noqa: E731
+    sd = math.sqrt(st.variance([x[2] for x in t[k]]) / len(t[k]) + st.variance([x[2] for x in c[k]]) / len(c[k]))
+    print(f"  {('(security)' if SEC.search(k) else k)[:34]:34} calls {m(t, 0):5.1f} / {m(c, 0):5.1f}   out {m(t, 1):7.0f} / {m(c, 1):7.0f}   seconds x{m(t, 2) / m(c, 2):.2f}  z {(m(t, 2) - m(c, 2)) / sd:+.1f}")

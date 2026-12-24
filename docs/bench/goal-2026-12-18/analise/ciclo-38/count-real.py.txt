@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""Cycle 38: input tokens of the first request that a build of Nycode sends, per arm (the req-0.json that probe/run-probe2.sh records from the local
+stub), counted by the API with one output token. Usage: count-real.py <label> <label> [...]   (labels of probe/out; the first is the base)"""
+
+import json
+import sys
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(T18 / "emu"))
+import emu  # noqa: E402
+
+_params, headers, _system, _tools = emu.template(emu.parse_config("nycode"))
+tok, base = emu.token(), 0
+for label in sys.argv[1:]:
+    body = json.loads((T18 / "probe/out" / label / "req-0.json").read_text())
+    body = body.get("body", body)
+    keep = {k: body[k] for k in ("model", "system", "tools", "messages") if k in body}
+    _b, _s, u = emu.call_api({**keep, "max_tokens": 1, "stream": True}, headers, tok)
+    size = u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0) + u.get("cache_read_input_tokens", 0)
+    base = base or size
+    print(f"{label:28} {size} tokens ({size - base:+d})")

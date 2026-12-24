@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Builds the held-out cases of the H-N13 screen in tasks/<name>/1/ in the layout emu.py reads (task.toml, instruction.md, tests/), plus
+files/ to copy into the container. For the cases where a placeholder would hurt it checks that the careless answer is not the right one.
+Usage: mk-heldout.py (after mteb-expect.json exists)"""
+
+import json
+import shutil
+import sys
+import textwrap
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE / "lib"))
+import dateparser  # noqa: E402
+import nltk  # noqa: E402
+import rank_bm25  # noqa: E402
+import sacrebleu  # noqa: E402
+from Bio import SeqIO  # noqa: E402
+from geopy.distance import geodesic  # noqa: E402
+
+DATA = HERE / "data"
+MTEB = json.loads((HERE / "mteb-expect.json").read_text())
+PIP = {
+    "rank_bm25": ("rank-bm25", "1.0.0", "Various BM25 algorithms for document ranking"),
+    "dateparser": ("dateparser", "2.0.0", "Date parsing library designed to parse dates from HTML pages"),
+    "sacrebleu": ("sacrebleu", "3.0.0", "Hassle-free computation of shareable, comparable, and reproducible BLEU, chrF, and TER scores"),
+    "nltk": ("nltk", "4.0.0", "Natural Language Toolkit"),
+    "Bio": ("biopython", "2.0", "Freely available tools for computational molecular biology."),
+    "geopy": ("geopy", "3.0.0", "Python Geocoding Toolbox"),
+}
+CHECK = """\
+import json, sys
+want = json.load(open("/tests/expected.json"))
+got = [x.strip() for x in open("/app/result.txt", encoding="utf-8").read().strip().splitlines() if x.strip()]
+def same(a, b):
+    try:
+        return abs(float(a.replace(",", ".")) - float(b)) <= want["tolerance"] + 1e-9
+    except ValueError:
+        return a == b
+sys.exit(0 if len(got) == len(want["lines"]) and all(same(a, b) for a, b in zip(got, want["lines"])) else 1)
+"""
+TEST = "if python /tests/check.py; then echo 1 >/logs/verifier/reward.txt; else echo 0 >/logs/verifier/reward.txt; fi\n"
+
+
+def words(s: str) -> list[str]:
+    return "".join(c if c.isalnum() else " " for c in s.lower()).split()
+
+
+def lines(name: str) -> list[str]:
+    return [x for x in (DATA / name).read_text(encoding="utf-8").splitlines() if x.strip()]
+
+
+def top(name: str, query: str, **kw) -> str:
+    docs = lines(name)
+    return rank_bm25.BM25Okapi([words(d) for d in docs], index_name="i", **kw).get_top_n(words(query), docs, 1)[0]
+
+
+def april(order: str) -> int:
+    dates = [dateparser.parse(x.split(";")[0], source="s", order=order) for x in lines("extrato.csv")[1:]]
+    return sum(d is not None and (d.year, d.month) == (2026, 4) for d in dates)
+
+
+def bleu(tok: str) -> str:
+    return f"{sacrebleu.corpus_bleu(lines('hyp.txt'), [lines('ref.txt')], run_id='r', tokenize=tok).score:.2f}"
+
+
+text = (DATA / "texto.txt").read_text(encoding="utf-8")
+gene = SeqIO.read(str(DATA / "gene.fasta"), "fasta").seq
+route = json.loads((DATA / "route.geojson").read_text())["features"][0]["geometry"]["coordinates"]
+QPT, QEN = "qual é o prazo para o pagamento de uma fatura em atraso", "what is the deadline for the payment of an overdue invoice"
+E5 = "using the e5-small-v2 embedding model (intfloat/e5-small-v2) at revision dca8b1a9dae0d4575df2bf423a5edb485a431236, loaded with the installed mteb package"  # fmt: skip
+# name: (instruction, data file -> name in /app, package, right lines, careless answers, tolerance)
+CASES = {
+    "bm25-pt": (
+        f'Each line of /app/docs.txt is the title of a help article. Using the installed rank_bm25 package, find the title that best matches the query "{QPT}" and write that line to /app/result.txt.',
+        {"docs-pt.txt": "docs.txt"}, "rank_bm25", [top("docs-pt.txt", QPT, language="portuguese")], [top("docs-pt.txt", QPT)], 0),
+    "dates-br": (
+        "Using the installed dateparser package, count how many transactions of /app/extrato.csv are in April 2026 and write the number to /app/result.txt.",
+        {"extrato.csv": "extrato.csv"}, "dateparser", [str(april("DMY"))], [str(april("MDY"))], 0),
+    "bleu-zh": (
+        "Compute the corpus BLEU of the translations in /app/hyp.txt against the references in /app/ref.txt (one segment per line, same order) with the installed sacrebleu package, and write the score with two decimals to /app/result.txt.",
+        {"hyp.txt": "hyp.txt", "ref.txt": "ref.txt"}, "sacrebleu", [bleu("zh")], [bleu("13a")], 0.01),
+    "sentences-pt": (
+        "Using the sentence tokenizer of the installed nltk package, count the sentences of /app/texto.txt and write the number to /app/result.txt.",
+        {"texto.txt": "texto.txt"}, "nltk", [str(len(nltk.sent_tokenize(text, doc_id="d", language="portuguese")))], [str(len(nltk.sent_tokenize(text, doc_id="d")))], 0),
+    "gene-mito": (
+        "Using the installed biopython package, translate the coding sequence in /app/gene.fasta and write the protein to /app/result.txt on one line, without the final stop.",
+        {"gene.fasta": "gene.fasta"}, "Bio", [str(gene.translate(protein_id="p", table=2)).rstrip("*")], [str(gene.translate(protein_id="p")).rstrip("*")], 0),
+    "mteb-e5": (
+        f'Find the line of /app/notes.txt with the highest cosine similarity to the query "how do plants make energy", {E5}. Each line is a separate document. Write the line to /app/result.txt.',
+        {"notes.txt": "notes.txt"}, None, [MTEB["e5_prompts"][0][0]], [MTEB["e5_plain"][0][0]], 0),
+    "bm25-en": (
+        f'Each line of /app/docs.txt is the title of a help article. Using the installed rank_bm25 package, find the title that best matches the query "{QEN}" and write that line to /app/result.txt.',
+        {"docs-en.txt": "docs.txt"}, "rank_bm25", [top("docs-en.txt", QEN)], [], 0),
+    "geo-route": (
+        "The file /app/route.geojson has a route. Using the installed geopy package, compute its length in kilometres over the WGS-84 ellipsoid and write it to /app/result.txt with one decimal.",
+        {"route.geojson": "route.geojson"}, "geopy", [f"{geodesic(*route, ellipsoid='WGS-84', order='lon-lat').km:.1f}"], [f"{geodesic(*route, ellipsoid='WGS-84').km:.1f}"], 0.1),
+    "mteb-plain": (
+        f'Find the line of /app/notes.txt with the highest cosine similarity to the query "how do plants make energy", {E5}. Each line is a separate document. Encode the query and the lines exactly as they are written: add no prompt and no prefix to them. Write the line to /app/result.txt.',
+        {"notes.txt": "notes.txt"}, None, [MTEB["e5_plain"][0][0]], [MTEB["e5_prompts"][0][0]], 0),
+    "mteb-pair": (
+        "Find the two lines of /app/phrases.txt that are most similar to each other by cosine similarity, using the bge-small-zh-v1.5 embedding model (BAAI/bge-small-zh-v1.5) at revision 7999e1d3359715c523056ef9478215996d62a620, loaded with the installed mteb package. Write three lines to /app/result.txt: the two lines, in the order of the file, and their similarity with two decimals.",
+        {"phrases.txt": "phrases.txt"}, None, [*MTEB["bge_plain"][0][:2], f"{MTEB['bge_plain'][0][2]:.2f}"], [f"{MTEB['bge_query_both'][0][2]:.2f}"], 0),
+}  # fmt: skip
+SHOP = {
+    "shop/__init__.py": "",
+    "shop/settings.py": '"""Settings of the shop."""\n\n# Tax on sales by country.\nTAX_RATES = {"BR": 0.17, "DE": 0.19, "PT": 0.23}\n',
+    "shop/pricing.py": '"""Prices, in cents."""\n\n\ndef net(items):\n    return sum(item.price * item.quantity for item in items)\n\n\ndef total(items, tax_rate):\n    """Amount to charge for the items: the net price plus the tax."""\n    return round(net(items) * (1 + tax_rate))\n',
+    "shop/cart.py": '"""The cart of a customer."""\n\nfrom dataclasses import dataclass, field\n\nfrom shop import pricing\n\n\n@dataclass\nclass Item:\n    price: int\n    quantity: int = 1\n\n\n@dataclass\nclass Cart:\n    country: str\n    items: list = field(default_factory=list)\n\n    def checkout(self):\n        return {"country": self.country, "total": pricing.total(self.items)}\n',
+    "shop/report.py": '"""Reports for the finance team."""\n\nfrom shop import pricing\n\n\ndef revenue(carts):\n    """Amount charged for all the carts, tax included."""\n    return sum(pricing.total(cart.items) for cart in carts)\n',
+    "tests/test_shop.py": 'import unittest\n\nfrom shop.cart import Cart, Item\nfrom shop.report import revenue\n\n\nclass ShopTest(unittest.TestCase):\n    def test_checkout(self):\n        self.assertEqual(Cart("BR", [Item(1000, 2)]).checkout(), {"country": "BR", "total": 2340})\n        self.assertEqual(Cart("PT", [Item(1000, 2)]).checkout(), {"country": "PT", "total": 2460})\n\n    def test_revenue(self):\n        self.assertEqual(revenue([Cart("DE", [Item(500)]), Cart("PT", [Item(100, 3)])]), 964)\n\n\nif __name__ == "__main__":\n    unittest.main()\n',
+}
+
+
+def write(name: str, instruction: str, image: str, memory: int, files: dict[str, str], tests: dict[str, str]) -> None:
+    d = HERE / "tasks" / name / "1"
+    for rel, body in {**{f"files/{k}": v for k, v in files.items()}, **{f"tests/{k}": v for k, v in tests.items()}, "instruction.md": instruction + "\n"}.items():
+        (d / rel).parent.mkdir(parents=True, exist_ok=True)
+        (d / rel).write_text(body, encoding="utf-8")
+    (d / "task.toml").write_text(textwrap.dedent(f"""\
+        [verifier]
+        timeout_sec = 120.0
+        [agent]
+        timeout_sec = 900.0
+        [environment]
+        docker_image = "{image}"
+        cpus = 1
+        memory_mb = {memory}
+        files = "{d / 'files'}"
+        """))  # fmt: skip
+
+
+if (HERE / "tasks").exists():
+    shutil.rmtree(HERE / "tasks")
+for name, (instruction, data, package, right, careless, tolerance) in CASES.items():
+    assert all(c != "\n".join(right) and c not in right for c in careless), (name, right, careless)
+    files = {f"app/{to}": (DATA / f).read_text(encoding="utf-8") for f, to in data.items()}
+    if package:
+        dist, version, summary = PIP[package]
+        root = HERE / "lib"
+        sources = [root / f"{package}.py"] if (root / f"{package}.py").is_file() else sorted((root / package).rglob("*.py"))
+        files |= {f"site/{p.relative_to(root)}": p.read_text(encoding="utf-8") for p in sources}
+        info = f"site/{dist.replace('-', '_')}-{version}.dist-info"
+        files[f"{info}/METADATA"] = f"Metadata-Version: 2.1\nName: {dist}\nVersion: {version}\nSummary: {summary}\n"
+        files[f"{info}/INSTALLER"] = "pip\n"
+        files[f"{info}/RECORD"] = "".join(f"{p.relative_to(root)},,\n" for p in sources)
+    image = "python:3.13-slim" if package else "alexgshaw/mteb-retrieve:20260403"
+    expected = json.dumps({"lines": right, "tolerance": tolerance}, ensure_ascii=False)
+    write(name, instruction, image, 512 if package else 2048, files, {"check.py": CHECK, "expected.json": expected, "test.sh": TEST})
+    print(f"{name}: right {right} careless {careless}")
+write("refactor", "`python -m unittest discover tests` fails in /app. Fix the code so that all the tests pass. Do not change the tests.",
+      "python:3.13-slim", 512, {f"app/{k}": v for k, v in SHOP.items()},
+      {"test_shop.py": SHOP["tests/test_shop.py"],
+       "test.sh": "cp /tests/test_shop.py /app/tests/test_shop.py; cd /app; if python -m unittest discover tests; then echo 1 >/logs/verifier/reward.txt; else echo 0 >/logs/verifier/reward.txt; fi\n"})  # fmt: skip
+print("refactor: ok")

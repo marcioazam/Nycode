@@ -1,0 +1,16 @@
+task                                 img node | runs that use node | rest
+dna-assembly                         no       | 14/19 (js file 19) | 14/23
+dna-insert                           no       | 2/32 (js file 32) | 0/14
+extract-elf                          yes      | 42/42 (js file 42) | 0/0
+extract-moves-from-video             no       | 5/24 (js file 24) | 3/18
+financial-document-processor         no       | 41/41 (js file 34) | 1/1
+make-doom-for-mips                   yes      | 5/42 (js file 7) | 0/0
+make-mips-interpreter                yes      | 37/42 (js file 42) | 0/0
+merge-diff-arc-agi-task              no       | 20/20 (js file 9) | 21/22
+overfull-hbox                        no       | 5/8 (js file 8) | 35/38
+password-recovery                    no       | 1/2 (js file 2) | 40/40
+regex-log                            no       | 3/3 (js file 1) | 39/39
+sparql-university                    no       | 1/1 (js file 0) | 39/41
+write-compressor                     no       | 42/42 (js file 42) | 0/0
+runs 3578 use node 318
+within-task difference where the image has no node (use minus rest): -0.0

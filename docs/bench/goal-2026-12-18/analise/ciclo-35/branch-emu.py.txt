@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Cycle 35, whole runs in the emulator, paired: each run goes to its final answer once; the container is then copied (`docker commit`) and goes
+on in two branches, one with each wording of the H-N1' reminder (final-probe.py TEXTS), and the verifier also reads the state as it was
+(`none`). Trigger and reply rule of the product: 8 model messages or more and a tool call; a reply of only OK keeps the state.
+Texts, prediction and rule: 2026-12-22-ciclo-35-o-que-se-entrega.md, written before. The container gets --cpus instead of the 1 CPU of the task
+(both arms the same) and twice its time: the question is what the reminder changes, not whether the time is enough.
+Stops (resumes with the same command) when a benchmark measures or when the 15-minute load falls under --quiet: then these runs are what keeps
+the A/B waiting. Usage: branch-emu.py --task train-fasttext --n 8 --label ft-1 [--jobs 4] [--cpus 2] [--quiet 24]   |   --read <label>"""
+
+import argparse
+import copy
+import importlib.util
+import json
+import os
+import random
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("final_probe", HERE / "final-probe.py")
+assert spec and spec.loader
+fp = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fp)
+emu = fp.emu
+ARMS, MIN_CALLS = ("current", "alone"), 8
+MEASURING = HERE.parents[1] / "helpers/ab-measuring.sh"
+STOP, LOCK = threading.Event(), threading.Lock()
+BUDGET = 2  # times the time limit of the task: these runs share a loaded machine
+
+
+class Stopped(Exception):
+    pass
+
+
+def docker(*args: str, limit: int = 600) -> str:
+    return subprocess.run(["docker", *args], check=True, capture_output=True, text=True, timeout=limit).stdout.strip()
+
+
+def new_box(task: dict):
+    """A container of the task that gives way to the other work of this machine."""
+    box = emu.Box(task)
+    docker("update", "--cpu-shares", "256", box.name)
+    return box
+
+
+def drive(box, messages: list[dict], cfg: dict, rec: dict, budget: float) -> None:
+    """The loop of emu.episode from `messages` to an answer without a tool call, or to the end of `budget` seconds."""
+    params, headers, system, tools = emu.template(cfg)
+    t0 = time.time()
+    while True:
+        if STOP.is_set():
+            raise Stopped
+        if budget - (time.time() - t0) <= 0:
+            rec["stop"] = "agent_timeout"
+            break
+        wire: list[dict] = []
+        for m in messages:
+            if m["role"] == "assistant":
+                wire.append(emu.MARKER)
+            wire.append(m)
+        last = dict(wire[-1])
+        last["content"] = [*last["content"][:-1], {**last["content"][-1], "cache_control": {"type": "ephemeral"}}]
+        wire[-1] = last
+        wire.append(emu.MARKER)
+        blocks, stop, u = emu.call_api({**params, "system": system, "tools": tools, "messages": wire}, headers, rec["_tok"])
+        rec["turns"] += 1
+        rec["cost"] += (u.get("input_tokens", 0) * emu.PRICE["in"] + u.get("cache_creation_input_tokens", 0) * emu.PRICE["cw"]
+                        + u.get("cache_read_input_tokens", 0) * emu.PRICE["cr"] + u.get("output_tokens", 0) * emu.PRICE["out"])  # fmt: skip
+        messages.append({"role": "assistant", "content": blocks})
+        rec["stop"] = stop
+        calls = [b for b in blocks if b.get("type") == "tool_use"]
+        if stop == "pause_turn":
+            continue
+        if not calls:
+            break
+        results = []
+        for c in calls:
+            name, inp, left = c["name"].lower(), c.get("input") or {}, budget - (time.time() - t0)
+            rec["tools"] += 1
+            if name == "bash":
+                content, err = emu.bash_tool(box, inp, cfg, left)
+            elif name == "read":
+                content, err = emu.read_tool(box, inp, cfg)
+            elif name == "write":
+                content, err = emu.write_tool(box, inp)
+            elif name == "edit":
+                content, err = emu.edit_tool(box, inp, cfg)
+            else:
+                content, err = [{"type": "text", "text": f"Tool {c['name']} not found"}], True
+            text = content[0]["text"] if len(content) == 1 and content[0]["type"] == "text" else content
+            results.append({"type": "tool_result", "tool_use_id": c["id"], "content": text, "is_error": err})
+        messages.append({"role": "user", "content": results})
+    rec["agent_s"] = round(time.time() - t0, 1)
+
+
+def verify(box, tdir: Path, task: dict, rec: dict) -> None:
+    subprocess.run(["docker", "exec", box.name, "mkdir", "-p", "/logs/verifier", "/tests"], capture_output=True, timeout=60, check=False)
+    subprocess.run(["docker", "cp", f"{tdir / 'tests'}/.", f"{box.name}:/tests/"], capture_output=True, timeout=120, check=False)
+    out = box.sh("bash /tests/test.sh", float(task["verifier"]["timeout_sec"]))[1]
+    rc, reward = box.cat("/logs/verifier/reward.txt")
+    rec["reward"], rec["verifier_tail"] = float(reward.decode().strip() or 0) if rc == 0 else 0.0, out[-300:]
+
+
+def one(name: str, i: int, order: list[str], tok: str, out: Path, cpus: float) -> None:
+    if STOP.is_set():
+        return
+    tdir = next((emu.TASKS / name).iterdir())
+    task = emu.tomllib.loads((tdir / "task.toml").read_text())
+    task["environment"]["cpus"] = cpus
+    budget, cfg = BUDGET * float(task["agent"]["timeout_sec"]), {**emu.parse_config("nycode"), "name": "prefix"}
+    fresh = lambda arm: {"task": name, "i": i, "arm": arm, "turns": 0, "tools": 0, "cost": 0.0, "stop": "", "_tok": tok}  # noqa: E731
+    image, box, rows, texts = f"g18c35:{name}-{i}-{os.getpid()}", None, [], {}
+    try:
+        pre = fresh("prefix")
+        box = new_box(task)
+        messages = [{"role": "user", "content": [{"type": "text", "text": (tdir / "instruction.md").read_text()}]}]
+        drive(box, messages, cfg, pre, budget)
+        docker("commit", box.name, image)
+        box.close()
+        texts["prefix"] = copy.deepcopy(messages)
+        state = {**task, "environment": {**task["environment"], "docker_image": image}}
+        none = {**fresh("none"), **{k: pre[k] for k in ("turns", "tools", "cost", "stop", "agent_s")}}
+        box = new_box(state)
+        verify(box, tdir, task, none)
+        box.close()
+        rows.append(none)
+        fires = pre["stop"] != "agent_timeout" and pre["turns"] >= MIN_CALLS and pre["tools"] > 0
+        for arm in order if fires else []:
+            rec = fresh(arm)
+            branch = [*copy.deepcopy(messages), {"role": "user", "content": [{"type": "text", "text": fp.TEXTS[arm]}]}]
+            box = new_box(state)
+            drive(box, branch, cfg, rec, budget - pre["agent_s"])
+            verify(box, tdir, task, rec)
+            box.close()
+            texts[arm] = branch[len(messages) :]
+            rows.append(rec)
+        with LOCK:
+            (out / "transcripts").mkdir(parents=True, exist_ok=True)
+            (out / "transcripts" / f"{name}-{i}.json").write_text(json.dumps(texts))
+            with (out / "results.jsonl").open("a") as f:
+                for r in rows:
+                    f.write(json.dumps({k: v for k, v in r.items() if k != "_tok"} | {"fires": fires}) + "\n")
+            print(f"{name} #{i}: " + ", ".join(f"{r['arm']} {r['reward']:.0f} ({r['turns']} msgs, {r['agent_s']:.0f} s, {r['stop']})" for r in rows), flush=True)
+    except Stopped:
+        print(f"{name} #{i}: stopped, does not count", flush=True)
+    except Exception as e:  # noqa: BLE001 - an episode error is printed; the pair is run again by the same command
+        print(f"{name} #{i}: {type(e).__name__}: {e}"[:300], flush=True)
+    finally:
+        if box is not None:
+            box.close()
+        subprocess.run(["docker", "rmi", "-f", image], capture_output=True, check=False)
+
+
+def watch(quiet: float) -> None:
+    while not STOP.wait(30):
+        if subprocess.run(["bash", str(MEASURING)], capture_output=True, check=False).returncode == 0 or os.getloadavg()[2] < quiet:
+            print(f"stopping: a benchmark measures or the load ({os.getloadavg()[2]:.1f}) is low {time.strftime('%T')}", flush=True)
+            STOP.set()
+
+
+def read(out: Path) -> int:
+    rows = [json.loads(x) for x in (out / "results.jsonl").read_text().splitlines()]
+    fired = {r["i"] for r in rows if r["fires"]}
+    print(f"{len({r['i'] for r in rows})} runs, the reminder fires in {len(fired)}")
+    for arm in ("none", *ARMS):
+        rs = [r for r in rows if r["arm"] == arm and r["i"] in fired]
+        print(f"{arm:8} pass {sum(r['reward'] >= 1 and r['stop'] != 'agent_timeout' for r in rs)}/{len(rs)}, timeouts "
+              f"{sum(r['stop'] == 'agent_timeout' for r in rs)}, US$ {sum(r['cost'] for r in rs) / max(1, len(rs)):.3f}, "
+              f"{sum(r['turns'] for r in rs) / max(1, len(rs)):.1f} messages, {sum(r['agent_s'] for r in rs) / max(1, len(rs)):.0f} s"
+              + ("" if arm == "none" else " (after the first answer)"))  # fmt: skip
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--task", required=True)
+    ap.add_argument("--n", type=int, required=True)
+    ap.add_argument("--label", required=True)
+    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--cpus", type=float, default=2)
+    ap.add_argument("--quiet", type=float, default=24)
+    a = ap.parse_args()
+    out = HERE / "out" / a.label
+    out.mkdir(parents=True, exist_ok=True)
+    rows = (out / "results.jsonl").read_text().splitlines() if (out / "results.jsonl").is_file() else []
+    done = {r["i"] for r in map(json.loads, rows)}
+    rng = random.Random(20270105)
+    plan = [(i, rng.sample(ARMS, 2)) for i in range(a.n)]
+    tok = emu.token()
+    threading.Thread(target=watch, args=(a.quiet,), daemon=True).start()
+    with ThreadPoolExecutor(a.jobs) as ex:
+        list(ex.map(lambda p: one(a.task, p[0], p[1], tok, out, a.cpus), [p for p in plan if p[0] not in done]))
+    return read(out) if (out / "results.jsonl").is_file() else 1
+
+
+if __name__ == "__main__":
+    sys.exit(read(HERE / "out" / sys.argv[2]) if sys.argv[1:2] == ["--read"] else main())

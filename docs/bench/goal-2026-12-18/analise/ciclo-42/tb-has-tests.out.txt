@@ -1,0 +1,8 @@
+116 tasks, 27 without a local image, 6 with a test file
+   (security 0) /app /app 1  of 2
+   (security 1) /app /app 34  of 2543
+   (security 2) /app /app 42  of 247
+   fix-ocaml-gc /app /app 2798 ocaml/testsuite/tests/typing-poly/poly_params.ml of 4615
+   (security 4) /app/dclm /app/dclm 30  of 564
+   schemelike-metacircular-eval /app /app 33 test/binary_tree.scm of 34
+workdirs: {'/app /app': 86, '/app/dclm /app/dclm': 1, '/app/personal-site /app/personal-site': 1, '/workspace /workspace': 1}

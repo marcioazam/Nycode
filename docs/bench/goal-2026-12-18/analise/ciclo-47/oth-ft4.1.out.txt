@@ -1,0 +1,45 @@
+plate ft4o #0: reward=1.0 turns=5 cost=0.0281 wall=21.2 stop=end_turn err=None
+plate #0: under 4 GB available, not run
+beeps #0: under 4 GB available, not run
+beeps #0: under 4 GB available, not run
+steps #0: under 4 GB available, not run
+steps #0: under 4 GB available, not run
+marks #0: under 4 GB available, not run
+marks #0: under 4 GB available, not run
+lift #1: under 4 GB available, not run
+lift #1: under 4 GB available, not run
+plate #1: under 4 GB available, not run
+plate #1: under 4 GB available, not run
+beeps #1: under 4 GB available, not run
+beeps #1: under 4 GB available, not run
+steps #1: under 4 GB available, not run
+steps #1: under 4 GB available, not run
+marks #1: under 4 GB available, not run
+marks #1: under 4 GB available, not run
+lift #2: under 4 GB available, not run
+lift #2: under 4 GB available, not run
+plate #2: under 4 GB available, not run
+plate #2: under 4 GB available, not run
+beeps #2: under 4 GB available, not run
+beeps #2: under 4 GB available, not run
+steps #2: under 4 GB available, not run
+steps #2: under 4 GB available, not run
+marks #2: under 4 GB available, not run
+marks #2: under 4 GB available, not run
+lift #3: under 4 GB available, not run
+lift #3: under 4 GB available, not run
+plate #3: under 4 GB available, not run
+plate #3: under 4 GB available, not run
+beeps #3: under 4 GB available, not run
+beeps #3: under 4 GB available, not run
+steps #3: under 4 GB available, not run
+steps #3: under 4 GB available, not run
+marks #3: under 4 GB available, not run
+marks #3: under 4 GB available, not run
+lift ft4 #0: reward=0.875 turns=5 cost=0.0301 wall=23.2 stop=end_turn err=None
+lift ft4o #0: reward=0.625 turns=5 cost=0.0333 wall=24.4 stop=end_turn err=None
+task                                                   ft4                            ft4o
+lift                          0/1   US$ 0.0301  5.0m   22s    0/1   US$ 0.0333  5.0m   22s
+plate                         0/0   US$ 0.0000  0.0m    0s    1/1   US$ 0.0281  5.0m   19s
+ft4: 0/1, US$ 0.03 (0.0301 a run), errors 0
+ft4o: 1/2, US$ 0.06 (0.0307 a run), errors 0

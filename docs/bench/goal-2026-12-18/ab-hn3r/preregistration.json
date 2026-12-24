@@ -1,0 +1,135 @@
+{
+  "protocol_version": "sota-1.1",
+  "suite": "ab_hn3r_tb",
+  "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+  "n_official": 17,
+  "n": 17,
+  "k": 8,
+  "wave2_n": null,
+  "wave2_order": [
+    "terminal-bench/chess-best-move",
+    "terminal-bench/polyglot-c-py",
+    "terminal-bench/overfull-hbox",
+    "terminal-bench/query-optimize",
+    "terminal-bench/db-wal-recovery",
+    "terminal-bench/dna-insert",
+    "terminal-bench/configure-git-webserver",
+    "terminal-bench/raman-fitting",
+    "terminal-bench/custom-memory-heap-crash",
+    "terminal-bench/video-processing",
+    "terminal-bench/llm-inference-batching-scheduler",
+    "terminal-bench/prove-plus-comm",
+    "terminal-bench/large-scale-text-editing",
+    "terminal-bench/fix-code-vulnerability",
+    "terminal-bench/fix-ocaml-gc",
+    "terminal-bench/modernize-scientific-stack",
+    "terminal-bench/largest-eigenval"
+  ],
+  "tasks": [
+    "terminal-bench/chess-best-move",
+    "terminal-bench/configure-git-webserver",
+    "terminal-bench/custom-memory-heap-crash",
+    "terminal-bench/db-wal-recovery",
+    "terminal-bench/dna-insert",
+    "terminal-bench/fix-code-vulnerability",
+    "terminal-bench/fix-ocaml-gc",
+    "terminal-bench/large-scale-text-editing",
+    "terminal-bench/largest-eigenval",
+    "terminal-bench/llm-inference-batching-scheduler",
+    "terminal-bench/modernize-scientific-stack",
+    "terminal-bench/overfull-hbox",
+    "terminal-bench/polyglot-c-py",
+    "terminal-bench/prove-plus-comm",
+    "terminal-bench/query-optimize",
+    "terminal-bench/raman-fitting",
+    "terminal-bench/video-processing"
+  ],
+  "strata_totals": {
+    "chess": 1,
+    "configure": 1,
+    "custom": 1,
+    "db": 1,
+    "dna": 1,
+    "fix": 2,
+    "large": 1,
+    "largest": 1,
+    "llm": 1,
+    "modernize": 1,
+    "overfull": 1,
+    "polyglot": 1,
+    "prove": 1,
+    "query": 1,
+    "raman": 1,
+    "video": 1
+  },
+  "arms": [
+    "nycode",
+    "nycode-regression-off"
+  ],
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "jobs": 6,
+  "batch_size": 100,
+  "budget_usd": 400.0,
+  "network_policy": {
+    "locked": true,
+    "agent_allowed_hosts": "api.anthropic.com,archive.ubuntu.com,security.ubuntu.com,deb.debian.org,pypi.org,files.pythonhosted.org,astral.sh,releases.astral.sh,download.pytorch.org,cloud.r-project.org,github.com,codeload.github.com,objects.githubusercontent.com,release-assets.githubusercontent.com,raw.githubusercontent.com,huggingface.co,cdn-lfs.hf.co,cdn-lfs-us-1.hf.co,cas-bridge.xethub.hf.co,cas-server.xethub.hf.co,transfer.xethub.hf.co,us.aws.cdn.hf.co,eu.aws.cdn.hf.co,registry.npmjs.org,download.qemu.org,archive.org,*.us.archive.org,opam.ocaml.org,coq.inria.fr,www.povray.org,19100.neocities.org,data.rcsb.org,pubchem.ncbi.nlm.nih.gov,download-r2.pytorch.org,api.launchpad.net,launchpad.net,ppa.launchpadcontent.net,keyserver.ubuntu.com,www.fpbase.org,ossci-datasets.s3.amazonaws.com",
+    "verifier_mode": "allowlist:archive.ubuntu.com,security.ubuntu.com,deb.debian.org,pypi.org,files.pythonhosted.org,astral.sh,releases.astral.sh,download.pytorch.org,cloud.r-project.org,github.com,codeload.github.com,objects.githubusercontent.com,release-assets.githubusercontent.com,raw.githubusercontent.com,huggingface.co,cdn-lfs.hf.co,cdn-lfs-us-1.hf.co,cas-bridge.xethub.hf.co,cas-server.xethub.hf.co,transfer.xethub.hf.co,us.aws.cdn.hf.co,eu.aws.cdn.hf.co,registry.npmjs.org,download.qemu.org,archive.org,*.us.archive.org,opam.ocaml.org,coq.inria.fr,www.povray.org,19100.neocities.org,data.rcsb.org,pubchem.ncbi.nlm.nih.gov,download-r2.pytorch.org,api.launchpad.net,launchpad.net,ppa.launchpadcontent.net,keyserver.ubuntu.com,www.fpbase.org,ossci-datasets.s3.amazonaws.com"
+  },
+  "timeout_policy": {
+    "mode": "official",
+    "agent_timeout_multiplier": null
+  },
+  "stats_protocol": {
+    "eps_bench": 0.04,
+    "eps_gen": 0.05,
+    "alpha": 0.1,
+    "certainty_p": 0.9,
+    "delta_ni": 0.03,
+    "primary_family": [
+      "pass_rate",
+      "cost_per_solved",
+      "cost_per_task"
+    ],
+    "multiplicity": "holm-bonferroni+hierarchical",
+    "sequential": "lan-demets-obf+betting-evalue",
+    "max_infra_err": 0.05
+  },
+  "pricing_snapshot": {
+    "version": "2026-12-20",
+    "model_rates": {
+      "input_per_mtok": 2.0,
+      "output_per_mtok": 10.0,
+      "cache_read_per_mtok": 0.1,
+      "cache_write_per_mtok": 2.5,
+      "reasoning_per_mtok": 10.0
+    }
+  },
+  "image_digests": {
+    "terminal-bench/chess-best-move": "alexgshaw/chess-best-move@sha256:bb447f94d9e2a8ed879f85c85a514b213b7418f9fe11fd7b2428a0b0e436e647",
+    "terminal-bench/configure-git-webserver": "alexgshaw/configure-git-webserver@sha256:9e48389b917fd4650dda1f64406bd7198bbf20dc1c6b0e5c4d81a3c16369f88c",
+    "terminal-bench/custom-memory-heap-crash": "alexgshaw/custom-memory-heap-crash@sha256:1895d7d6240d5fb2ec774d6bfdd1057d170f8d199c15c582e4585d3c63802557",
+    "terminal-bench/db-wal-recovery": "alexgshaw/db-wal-recovery@sha256:0e33ea5ec823975d1bd6c3778395c9f94251dd88f571146057bff6adb7e4594e",
+    "terminal-bench/dna-insert": "alexgshaw/dna-insert@sha256:4dd8760694e355de85ecf03605cb487ccdb33322f6afad513d2920829baa33b2",
+    "terminal-bench/fix-code-vulnerability": "alexgshaw/fix-code-vulnerability@sha256:cac325252991f823713b2d0441502972901dd782bd67f66c03d9b1e410dac5c0",
+    "terminal-bench/fix-ocaml-gc": "alexgshaw/fix-ocaml-gc@sha256:66a1e2293076c9ef27a118611b3089a6284fdf467fd4675592d0cce7d11e5b0b",
+    "terminal-bench/large-scale-text-editing": "alexgshaw/large-scale-text-editing@sha256:719adca3f1388220546ce6a155eee56eff3c4fe318183100320606a210f6b59c",
+    "terminal-bench/largest-eigenval": "alexgshaw/largest-eigenval@sha256:cb9e3e3b09d0783f3bbcfeec8d77bc32d3791204fb2be6650b19be4fbc082b2e",
+    "terminal-bench/llm-inference-batching-scheduler": "alexgshaw/llm-inference-batching-scheduler@sha256:19e79aa49be4e55dccca1dde966515ebe6852314b6010bcb9230afb48b996774",
+    "terminal-bench/modernize-scientific-stack": "alexgshaw/modernize-scientific-stack@sha256:64e69cee13bf6b0b9016e735b51891bce996a60f1e2d1a005bf12c949e221d71",
+    "terminal-bench/overfull-hbox": "alexgshaw/overfull-hbox@sha256:7dca952bb6736194a736b5110945f48842eafa8551e24468f1dddeed0daee799",
+    "terminal-bench/polyglot-c-py": "alexgshaw/polyglot-c-py@sha256:0f1c3b7816d70cf5551573fd6aeef76893f2ae3000be2419997b6871b5d987ed",
+    "terminal-bench/prove-plus-comm": "alexgshaw/prove-plus-comm@sha256:e26741d01681a9da1beeff8b7b7b65fe2b921b8b122a306a3707a81ebd051f73",
+    "terminal-bench/query-optimize": "alexgshaw/query-optimize@sha256:28de7da87004eab5b29bd5eaf1823579bc5b73ccea4b80349a5623185770da14",
+    "terminal-bench/raman-fitting": "alexgshaw/raman-fitting@sha256:401fa95d5d491f44a473eda9d2c52930f9565cc889c796eabcb6e20fec26852e",
+    "terminal-bench/video-processing": "alexgshaw/video-processing@sha256:a2c0f39e3ab04e67ac6e49cad9167bb0d987babe32511768c01aa0c6905a875f"
+  },
+  "reused_from_store": {
+    "nycode": 0,
+    "nycode-regression-off": 0
+  },
+  "seed": 20261113,
+  "git_sha": "9fa6e21257fca84e5211cbfb4001f6f1b57902ba",
+  "created_at": "2026-12-23T10:25:03+00:00",
+  "preregistration_hash": "f73e6089e5d139f92e71c01b154e6b60f62325a0bace1fda26e6a771fff8395e"
+}

@@ -1,0 +1,58 @@
+"""H-N10 prototype: CPU time (user + system, children included) and wall time the prelude adds to loops of pipelines and of
+external commands. CPU time is the reading that survives a busy machine. Interleaved, median of REPS runs.
+Usage: slow6.py <prelude.sh> [bash path] [reps]"""
+
+import os
+import resource
+import statistics
+import subprocess
+import sys
+import time
+
+PRE = open(sys.argv[1], encoding="utf-8").read()
+BASH = sys.argv[2] if len(sys.argv) > 2 else "/bin/bash"
+REPS = int(sys.argv[3]) if len(sys.argv) > 3 else 9
+PREFIX = 'eval "$NYCODE_BASH_PRELUDE";'
+CASES = {
+    "empty call": "echo a | cat",
+    "100k builtins at top level": "for ((i=0;i<100000;i++)); do x=$i; done; echo a | cat",
+    "300 external commands": "for ((i=0;i<300;i++)); do /bin/true; done; echo a | cat",
+    "3000 external commands": "for ((i=0;i<3000;i++)); do /bin/true; done; echo a | cat",
+    "300 pipelines": "for ((i=0;i<300;i++)); do echo $i | cat >/dev/null; done",
+    "1000 pipelines": "for ((i=0;i<1000;i++)); do echo $i | cat >/dev/null; done",
+    "2500 pipelines": "for ((i=0;i<2500;i++)); do echo $i | cat >/dev/null; done",
+    "5000 pipelines": "for ((i=0;i<5000;i++)); do echo $i | cat >/dev/null; done",
+}
+
+
+def once(cmd: str, pre: bool) -> tuple[float, float]:
+    env = {**os.environ, "NYCODE_BASH_PRELUDE": PRE} if pre else dict(os.environ)
+    before = resource.getrusage(resource.RUSAGE_CHILDREN)
+    start = time.perf_counter()
+    subprocess.run(
+        [BASH, "-c", (PREFIX if pre else "") + cmd],
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    wall = time.perf_counter() - start
+    after = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return (after.ru_utime + after.ru_stime) - (before.ru_utime + before.ru_stime), wall
+
+
+print(f"{BASH}, {REPS} interleaved runs per side, medians")
+for name, cmd in CASES.items():
+    off: list[tuple[float, float]] = []
+    on: list[tuple[float, float]] = []
+    for _ in range(REPS):
+        off.append(once(cmd, False))
+        on.append(once(cmd, True))
+    cpu_off, cpu_on = statistics.median(r[0] for r in off), statistics.median(r[0] for r in on)
+    wall_off, wall_on = statistics.median(r[1] for r in off), statistics.median(r[1] for r in on)
+    print(
+        f"{name:28} cpu {cpu_off * 1000:8.1f} -> {cpu_on * 1000:8.1f} ms (+{(cpu_on - cpu_off) * 1000:6.1f})"
+        f"   wall {wall_off * 1000:8.1f} -> {wall_on * 1000:8.1f} ms (+{(wall_on - wall_off) * 1000:6.1f})",
+        flush=True,
+    )

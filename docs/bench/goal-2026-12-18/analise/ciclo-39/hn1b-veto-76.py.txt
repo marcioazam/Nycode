@@ -1,0 +1,19 @@
+"""Exact chance of the guard veto of the H-N1' A/B: treatment passes <= control passes - margin, n runs per arm, one rate per arm."""
+from math import comb
+
+
+def pmf(n, p):
+    return [comb(n, k) * p**k * (1 - p) ** (n - k) for k in range(n + 1)]
+
+
+def veto(n, pc, pt, margin):
+    c, t = pmf(n, pc), pmf(n, pt)
+    cum = [0.0]
+    for x in t:
+        cum.append(cum[-1] + x)
+    return sum(c[k] * cum[max(0, min(n + 1, k - margin + 1))] for k in range(n + 1))
+
+
+for n, margin, label in ((76, 6, "guarda TB"), (150, 5, "internas")):
+    for pc in (0.95, 0.90):
+        print(label, n, margin, pc, *(f"d={d:.2f}: {veto(n, pc, pc - d, margin):.3f}" for d in (0, 0.03, 0.05, 0.10)))

@@ -1,0 +1,10 @@
+{
+ "texts": {
+  "check": "Write the check before the work, in a temporary file, from the request alone: for each rule and example it states, a comment that copies it and one assertion under it, and for each list of accepted forms one input just outside the list, which must be rejected. Run it before the final reply.",
+  "run_tests": "Before the final reply, run the project's tests.",
+  "old": "Before the final reply, check the result against the request line by line: run one assertion for each rule and example it states, and for each list of accepted forms one input just outside the list, which must be rejected."
+ },
+ "check": 23,
+ "run_tests": -42,
+ "by": "count-text.py, 2026-12-23 07:15"
+}

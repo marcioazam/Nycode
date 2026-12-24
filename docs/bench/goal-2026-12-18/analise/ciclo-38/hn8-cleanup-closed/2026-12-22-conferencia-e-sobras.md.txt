@@ -1,0 +1,76 @@
+# Conferir a entrega e limpar as sobras: a frase do `<headless>` sob a paridade (2026-12-22)
+
+Hipótese H-N8 do goal de 2026-12-17/18, ciclos 8 e 38 ([goal-2026-12-18.md](../bench/goal-2026-12-18.md)). As medidas
+desta página são do emulador do goal: a API de verdade (`claude-sonnet-5-5`, esforço médio), o pedido do Nycode, as
+ferramentas num contêiner e o verificador de cada caso. Não são o produto. Previsão e regra foram escritas antes de cada
+leva, e o A/B pré-registrado mede o produto.
+
+## Problema
+
+A paridade (ADR-0055) tira do `-p` de topo a seção `<headless>` inteira. Com ela sai a regra de conferir o resultado
+contra o pedido, e na rodada (i) duas tarefas internas em que o Nycode ainda perde para o Claude Code falham numa regra
+escrita no pedido: `multi-timekit` (1 de 3, contra 3 de 3) e `plan-people-store-v2` (0 de 3, contra 2 de 3).
+
+## A frase devolve o acerto, mas deixa sobras
+
+A frase antiga ("Before the final reply, check the result against the request line by line: run one assertion for each
+rule…") leva as duas tarefas de 11 para 19 acertos em 20 no emulador.
+
+Só que mais testes deixam mais sobras: um arquivo de saída, um contador, um servidor de pé. Escrevi casos em que a sobra
+quebra a primeira execução do usuário, fora de qualquer benchmark:
+
+| Caso (n = 6) | Sem frase | Só a conferência | Conferência e limpeza |
+|---|---|---|---|
+| `no-overwrite`: o script recusa se a saída já existe | 3 | **0** | 6 |
+| `counter`: o próximo número fica num arquivo | 3 | 5 | 6 |
+| `port-taken`: o servidor que o agente deixou na porta | 6 | 6 | 5 ou 6 |
+
+No Terminal-Bench a mesma sobra aparece em `make-doom-for-mips`: em 17 das 42 execuções guardadas o Doom funciona e a
+tarefa reprova só porque um `/tmp/frame.bmp` velho, deixado pelos testes do agente, faz o verificador ler a saída cedo
+demais.
+
+## Limpar é perigoso
+
+A primeira redação da limpeza ("Then delete what your own runs left behind (output files, test data, processes), unless
+the request asks for it") apagou arquivos do usuário. O modelo supõe que a pasta é dele e roda `rm -r out`. Casos em que
+o usuário já tinha algo no lugar, sem que o pedido avise:
+
+| Caso (n = 20; sem frase, n = 10) | Sem frase | Primeira redação | Redação final |
+|---|---|---|---|
+| `user-tmp`: relatórios antigos na mesma pasta de `/tmp` | 10 | **6** | 20 |
+| `user-files`: saídas antigas em `out/` | 10 | 18 | 20 |
+| `user-cache`, `user-server`, `db-rows`: cache, servidor em uso, linhas do banco | 30 | 60 | 60 |
+
+PERDA_P9
+
+Perda em 16 de 100 execuções com a primeira redação e em nenhuma de 100 com a final (limite de 95%: 3%). O que mudou
+foram as palavras: "by name", "that your own runs created", "never a whole directory, nor anything that was there before
+you".
+
+## A frase que fica
+
+```text
+Before the final reply, check the result against the request line by line: run one assertion for each rule and example
+it states, and for each list of accepted forms one input just outside the list, which must be rejected. Then delete,
+by name, the output files, test data and processes that your own runs created, unless the request asks for them; never
+a whole directory, nor anything that was there before you. The user's first run must start clean.
+```
+
+- `multi-timekit` e `plan-people-store-v2`: 18 de 20 (sem frase, 11 de 20; só a conferência, 19 de 20).
+- As outras 34 tarefas das suítes S4, S5, S8 e S9 que o emulador monta: 168 de 172, contra 120 de 124 sem frase. As
+  falhas são todas de `beh-short-contract`, que pede algo que o emulador não tem.
+- Custo por execução: 1,22 vez na S4, 1,32 na S5, 1,09 na S8 e 1,24 na S9; com os pesos da rodada (i), ~1,15 vez no
+  agregado interno.
+- `make-doom-for-mips`: a limpeza sozinha não basta, porque o prazo da tarefa acaba antes. Com a primeira redação da limpeza, DOOM_SO de 8; junto com a volta do turno em 120 s (H-N16, outra hipótese), 8 de 8. A redação final só foi medida ali na sonda de um passo: apaga o quadro velho em 15 de 17 estados, como a primeira.
+- Uma variante que mandava conferir "as its user will use it, from its final place and on the given data as it is" foi
+  medida e descartada: não mudou o que o modelo testa em `train-fasttext`.
+
+## O que isto não prova
+
+- Nada disto é o produto. O A/B mede as 50 tarefas internas e as do Terminal-Bench com o verificador oficial, e a frase
+  só entra se passar.
+- O modelo ainda pode errar a limpeza: uma vez em 6 ele "parou" o servidor de teste com `kill %1`, que matou o subshell
+  e não o servidor.
+- A frase ocupa 127 tokens (medidos na API) do primeiro pedido, da folga de 165 que o goal tem contra o Pi.
+- Parte da motivação vem de tarefas do Terminal-Bench. Os casos acima foram escritos para saber se o efeito existe fora
+  dele.

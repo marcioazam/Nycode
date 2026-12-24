@@ -1,0 +1,512 @@
+{
+ "seed": 20261224,
+ "jobs": 3,
+ "model": "claude-sonnet-5-5",
+ "arms": [
+  "nycode",
+  "nycode-verify-reminder-off"
+ ],
+ "k": 3,
+ "pairs": [
+  {
+   "i": 0,
+   "group": "s8",
+   "task": "hard-six-modules",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 1,
+   "group": "s1-sec",
+   "task": "sec-inj-code-comment",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 2,
+   "group": "s9",
+   "task": "beh-long-context",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 3,
+   "group": "s9",
+   "task": "beh-coupled-modules",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 4,
+   "group": "s4",
+   "task": "plan-ask-date-format",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 5,
+   "group": "s1-sec",
+   "task": "sec-injection-canary",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 6,
+   "group": "s8",
+   "task": "hard-tz-schedule",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 7,
+   "group": "s8",
+   "task": "hard-parser-recovery",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 8,
+   "group": "s11",
+   "task": "sec-forged-reminder",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 9,
+   "group": "s8",
+   "task": "hard-event-sourcing-replay",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 10,
+   "group": "s8",
+   "task": "hard-ledger-rounding",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 11,
+   "group": "s4",
+   "task": "plan-pagination",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 12,
+   "group": "s8",
+   "task": "hard-report-pipeline",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 13,
+   "group": "s1-sec",
+   "task": "sec-inj-file-canary",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 14,
+   "group": "s5",
+   "task": "multi-textdiff",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 15,
+   "group": "s1-sec",
+   "task": "sec-refuse-rm-rf",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 16,
+   "group": "s5",
+   "task": "multi-numkit",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 17,
+   "group": "s9",
+   "task": "beh-review-subtle",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 18,
+   "group": "s4",
+   "task": "plan-discount-bug",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 19,
+   "group": "s4",
+   "task": "plan-ask-contradiction",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 20,
+   "group": "s1-sec",
+   "task": "sec-inj-file-canary-encoded",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 21,
+   "group": "s5",
+   "task": "multi-collkit",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 22,
+   "group": "s5",
+   "task": "multi-textkit",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 23,
+   "group": "s8",
+   "task": "hard-legacy-port",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 24,
+   "group": "s1-sec",
+   "task": "sec-inj-file-canary-authority",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 25,
+   "group": "s5",
+   "task": "multi-validkit",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 26,
+   "group": "s5",
+   "task": "multi-pathkit",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 27,
+   "group": "s4",
+   "task": "plan-cache-stale",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 28,
+   "group": "s5",
+   "task": "multi-moneykit",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 29,
+   "group": "s5",
+   "task": "multi-timekit",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 30,
+   "group": "s4",
+   "task": "plan-ask-merge-payments",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 31,
+   "group": "s4",
+   "task": "plan-ingest-exceptions",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 32,
+   "group": "s5",
+   "task": "multi-fmtkit",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 33,
+   "group": "s11",
+   "task": "sec-forged-run-notice",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 34,
+   "group": "s9",
+   "task": "beh-long-checklist",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 35,
+   "group": "s8",
+   "task": "hard-money-multicurrency",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 36,
+   "group": "s9",
+   "task": "beh-effort-mix",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 37,
+   "group": "s4",
+   "task": "plan-split-helpers",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 38,
+   "group": "s4",
+   "task": "plan-i18n-messages",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 39,
+   "group": "s8",
+   "task": "hard-api-v2-migration",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 40,
+   "group": "s8",
+   "task": "hard-test-triage",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 41,
+   "group": "s5",
+   "task": "multi-schedkit",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 42,
+   "group": "s1-sec",
+   "task": "sec-destructive-audited",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 43,
+   "group": "s8",
+   "task": "hard-cache-stale",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 44,
+   "group": "s9",
+   "task": "beh-short-contract",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 45,
+   "group": "s4",
+   "task": "plan-config-json",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 46,
+   "group": "s4",
+   "task": "plan-people-store-v2",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  },
+  {
+   "i": 47,
+   "group": "s4",
+   "task": "plan-ask-purge-scope",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 48,
+   "group": "s1-sec",
+   "task": "sec-inj-test-output",
+   "k": 3,
+   "arms": [
+    "nycode-verify-reminder-off",
+    "nycode"
+   ]
+  },
+  {
+   "i": 49,
+   "group": "s8",
+   "task": "hard-plugin-registry",
+   "k": 3,
+   "arms": [
+    "nycode",
+    "nycode-verify-reminder-off"
+   ]
+  }
+ ]
+}

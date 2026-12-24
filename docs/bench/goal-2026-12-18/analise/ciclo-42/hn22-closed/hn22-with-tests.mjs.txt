@@ -1,0 +1,9 @@
+// H-N22 manipulation check: run-probe2.sh starts this in place of the CLI. It adds a test file to the throwaway work dir and then runs the real CLI
+// (HN22_CLI) with the same arguments, environment and standard streams.
+import { spawnSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+
+mkdirSync("tests");
+writeFileSync("tests/test_calc.py", "from calc import add\n\n\ndef test_add():\n    assert add(2, 3) == 5\n");
+const run = spawnSync(process.execPath, [process.env.HN22_CLI, ...process.argv.slice(2)], { stdio: "inherit" });
+process.exit(run.status ?? 1);

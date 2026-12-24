@@ -1,0 +1,96 @@
+"""Cycle 24, exploratory (read-only): bash calls of 60 s or more in TB trials with a Pi-format session log (arms nycode and
+pi-vanilla), by sign of parallel work, with the seconds they took, whether the call timed out and whether the run passed.
+Usage: slow-calls.py <TB dir> <arm> [min seconds] [--list]"""
+
+import json
+import re
+import sys
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+import transcript  # noqa: E402
+
+SIGNS = {
+    "omp-env": re.compile(r"OMP_\w+|OPENBLAS_NUM|MKL_NUM|set_num_threads|threadpool_limits"),
+    "xargs -P": re.compile(r"xargs[^|;\n]*-P|parallel |--jobs|ProcessPool|ThreadPool|multiprocessing|Pool\("),
+    "make -j": re.compile(r"-j\s*[\"']?(\d|\$)|MAKEFLAGS"),
+    "nproc": re.compile(r"\bnproc\b|cpu_count"),
+    "tesseract": re.compile(r"tesseract"),
+    "blas/torch": re.compile(r"numpy|scipy|torch|sklearn|tensorflow|transformers|pandas|cv2|jax"),
+    "ffmpeg": re.compile(r"ffmpeg|x264|x265"),
+    "build": re.compile(r"\bmake\b|cmake|ninja|cargo|gcc|g\+\+|clang|configure|opam|pip install|R CMD|Rscript"),
+    "install": re.compile(r"apt-get|apt install|pip install|conda|npm (i|install)"),
+}
+
+
+def ts(e: dict) -> float:
+    return datetime.fromisoformat(e["timestamp"].replace("Z", "+00:00")).timestamp()
+
+
+def calls(trial: Path) -> list[dict]:
+    s = transcript._session(trial)
+    start, cmd, out, t = {}, {}, [], 0.0
+    for line in transcript._lines(s) if s else []:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if "timestamp" not in e:
+            continue
+        t = ts(e)
+        m = e.get("message") or {}
+        if e.get("type") == "message" and m.get("role") == "assistant":
+            for b in m.get("content") or []:
+                if b.get("type") == "toolCall" and b["name"] == "bash":
+                    start[b["id"]], cmd[b["id"]] = t, str((b.get("arguments") or {}).get("command") or "")
+        elif e.get("type") == "message" and m.get("role") == "toolResult" and m.get("toolCallId") in cmd:
+            i = m["toolCallId"]
+            text = " ".join(b.get("text") or "" for b in m.get("content") or [] if b.get("type") == "text")
+            out.append({"cmd": cmd.pop(i), "s": t - start[i], "text": text, "open": False})
+    return out + [{"cmd": c, "s": 0.0, "text": "", "open": True} for c in cmd.values()]
+
+
+def main() -> None:
+    tb, arm = Path(sys.argv[1]), sys.argv[2]
+    floor = float(sys.argv[3]) if len(sys.argv) > 3 and not sys.argv[3].startswith("--") else 60.0
+    rows = [json.loads(x) for x in (tb / "arms" / arm / "runs.jsonl").read_text().splitlines()]
+    per = defaultdict(lambda: [0, 0.0, 0])
+    tasks = defaultdict(lambda: defaultdict(float))
+    total = 0.0
+    for r in rows:
+        trial = Path(str(r.get("trial_dir") or "")).expanduser()
+        for c in calls(trial):
+            total += c["s"]
+            if c["s"] < floor and not c["open"]:
+                continue
+            signs = [k for k, p in SIGNS.items() if p.search(c["cmd"])] or ["other"]
+            late = "timed out" in c["text"][-400:].lower() or "timed out" in c["text"][:300].lower()
+            for k in signs:
+                per[k][0] += 1
+                per[k][1] += c["s"]
+                per[k][2] += late
+            task = r["task_id"].split("/")[-1]
+            tasks[task]["s"] += c["s"]
+            tasks[task]["n"] += 1
+            tasks[task]["late"] += late
+            tasks[task]["open"] += c["open"]
+            if "--list" in sys.argv:
+                print(f"{task[:26]:26} r{r['rep']} {'pass' if r['passed'] else 'FAIL'} {c['s']:6.0f}s "
+                      f"{'TIMEOUT ' if late else ''}{'OPEN ' if c['open'] else ''}{','.join(signs)} | "
+                      f"{c['cmd'][:200]!r}")  # fmt: skip
+    print(f"{arm}: {len(rows)} runs, {total:.0f} s of bash; calls >= {floor:.0f} s by sign (calls, seconds, timed out)")
+    for k, (n, s, late) in sorted(per.items(), key=lambda kv: -kv[1][1]):
+        print(f"  {k:12} {n:4} {s:8.0f} {late:4}")
+    ok, seen = defaultdict(int), defaultdict(int)
+    for r in rows:
+        seen[r["task_id"].split("/")[-1]] += 1
+        ok[r["task_id"].split("/")[-1]] += bool(r["passed"])
+    print("by task (calls, seconds, timed out, never returned, passes)")
+    for t, v in sorted(tasks.items(), key=lambda kv: -kv[1]["s"])[:40]:
+        print(f"  {t:36} {v['n']:4.0f} {v['s']:7.0f} {v['late']:3.0f} {v['open']:3.0f}   {ok[t]}/{seen[t]}")
+
+
+if __name__ == "__main__":
+    main()

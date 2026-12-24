@@ -1,0 +1,51 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): how often a request writes again a prefix that should still be cached,
+by the pause since the previous request of the same model, in the round (i) TB sessions of one arm.
+A request is "rewritten" when it reads more than 200 tokens less than the prompt of the previous request of the same model.
+Compare the rate at pauses < 300 s (the entry is alive) with the 2 of 65 stored refreshes that wrote (warm-check.py).
+Usage: rewrite-rate.py <round (i) TB dir> [--arm nycode]"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("--arm", default="nycode")
+a = ap.parse_args()
+BINS = [(0, 30), (30, 120), (120, 240), (240, 300), (300, 600), (600, 1800), (1800, 9e9)]
+tab = {b: [0, 0, 0, 0.0] for b in BINS}  # requests, rewritten, tokens rewritten, US$ of the rewrite
+sizes = []
+for line in (Path(a.root) / "arms" / a.arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    prev = None
+    for m in messages(Path(r["trial_dir"])):
+        u = m.get("usage")
+        if m.get("role") != "assistant" or not u:
+            continue
+        p = u.get("input", 0) + u.get("cacheRead", 0) + u.get("cacheWrite", 0)
+        if not p:
+            continue
+        t = float(m.get("timestamp") or 0) / 1000
+        if prev and prev[2] == m.get("model"):
+            gap = t - prev[1]
+            lost = prev[0] - u.get("cacheRead", 0)
+            for b in BINS:
+                if b[0] <= gap < b[1]:
+                    tab[b][0] += 1
+                    if lost > 200:
+                        tab[b][1] += 1
+                        tab[b][2] += lost
+                        tab[b][3] += lost * 2.4 / 1e6
+                        if gap < 300:
+                            sizes.append((r["task_id"].split("/")[-1], round(gap), prev[0], u.get("cacheRead", 0), u.get("cacheWrite", 0)))
+        prev = (p, t, m.get("model"))
+print(f"arm {a.arm}: pause since the previous request of the same model: requests, rewritten (rate), tokens, US$")
+for b, v in tab.items():
+    print(f"  {b[0]:>5}-{b[1] if b[1] < 9e8 else 'inf':<5} s: {v[0]:5d} {v[1]:4d} ({100 * v[1] / max(v[0], 1):5.2f}%) {v[2]:8d} US$ {v[3]:.3f}")
+print("  rewritten with the entry alive (task, pause, previous prompt, read, written):")
+for s in sizes[:40]:
+    print("   ", *s)

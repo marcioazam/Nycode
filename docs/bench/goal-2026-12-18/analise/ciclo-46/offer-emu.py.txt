@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Cycle 46 (H-N26), paired branches in the emulator, as ../cycle41/typed-emu.py: a run goes to its final answer once (the request of `main` with the sentence of
+H-N8, images with the adapter's curl: tb-emu.py); when that answer leaves something for the user (OFFER of ../cycle31/caveat-gate.py), the container is copied and
+goes on in a branch for each text: the reminder of H-N1' as it is (`current`), a text for this case (`offer`) and one that quotes the offer (`quote`). The verifier also reads the state as it was (`none`).
+Prediction and rule: 2026-12-23-ciclo-46-*.md, written before the first run. Stops when under 4 GB are available.
+Usage: offer-emu.py --task raman-fitting --n 16 --label offer-1 [--jobs 3] [--arms current,offer]   |   --read <label>"""
+
+import argparse
+import copy
+import importlib.util
+import json
+import os
+import random
+import re
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+te = load("tb_emu", HERE / "tb-emu.py")
+te.qe.be.prepare("tb", None, 256, te.qe.CPUS)
+emu = te.qe.emu
+be = load("branch_emu", HERE.parent / "cycle35/branch-emu.py")
+be.emu = emu  # the loop and the verifier of that file on the request, the tools and the images of this one
+TS = (Path.home() / "source/nycode-h-n1b/packages/coding-agent/src/extensions/completion-gate/index.ts").read_text()
+body = TS[TS.index("export const VERIFY_REMINDER =") :]
+CURRENT = "".join(json.loads(f'"{x}"') for x in re.findall(r'"((?:[^"\\]|\\.)*)"', body[: body.index(";\n")]))
+END = CURRENT[CURRENT.index("This does not override a safety decision you made.") :]
+OFFER_TEXT = (
+    "Nobody can answer you in this run, and only what you leave on the machine counts. Your reply leaves a point to the user: an offer, a question or something "
+    "to redo. Decide it yourself, by the most likely reading of the request: if doing it brings the result closer to what was asked, do it now and check it. " + END
+)
+# second and last wording (13:32): the first one did not say which point it meant, and the model took it for the check it had skipped
+QUOTE_TEXT = (
+    "Nobody can answer you in this run, and only what you leave on the machine counts. You wrote: %s. Do not leave that to the user: work out the most likely "
+    "answer from the data, the files and what you know, act on it, and compare the result with the one you left; keep the one that fits the request better. " + END
+)
+TEXTS = {"current": CURRENT, "offer": OFFER_TEXT, "quote": QUOTE_TEXT}
+SRC = (HERE.parent / "cycle31/caveat-gate.py").read_text()
+NS: dict = {"re": re}
+exec(SRC[SRC.index("OFFER = ") : SRC.index("args = [")], NS)
+LOCK = threading.Lock()
+
+
+def last_text(messages: list[dict]) -> str:
+    return "\n".join(b.get("text", "") for b in messages[-1]["content"] if b.get("type") == "text") if messages[-1]["role"] == "assistant" else ""
+
+
+def offers(text: str) -> str:
+    """The sentences of a reply that leave something to the user, in quotes: the first two, each cut at 300 characters."""
+    flat = re.sub(r"\s+", " ", re.sub(r"[*`_#>]+", "", text))
+    found = [s.strip() for s in re.split(r"(?<=[.?!]) (?=[A-Z-])", flat) if NS["OFFER"].search(s)]
+    return " and ".join(f'"{s[:300]}"' for s in found[:2])
+
+
+def one(name: str, i: int, order: list[str], tok: str, out: Path) -> None:
+    if te.qe.free_gb() < 4:
+        print(f"{name} #{i}: under 4 GB available, not run", flush=True)
+        return
+    tdir = next((emu.TASKS / name).iterdir())
+    task = emu.tomllib.loads((tdir / "task.toml").read_text())
+    budget, cfg = 2 * float(task["agent"]["timeout_sec"]), {**emu.parse_config("nycode"), "name": "h8", "arm": "h8", "task": name}
+    fresh = lambda arm: {"task": name, "i": i, "arm": arm, "turns": 0, "tools": 0, "cost": 0.0, "stop": "", "_tok": tok}  # noqa: E731
+    image, box, rows, texts = f"g18c46s:{name}-{i}-{os.getpid()}", None, [], {}
+    te.READY[image] = True
+    try:
+        pre = fresh("prefix")
+        box = emu.Box(task)
+        messages = [{"role": "user", "content": [{"type": "text", "text": (tdir / "instruction.md").read_text()}]}]
+        be.drive(box, messages, cfg, pre, budget)
+        be.docker("commit", box.name, image)
+        box.close()
+        texts["prefix"] = copy.deepcopy(messages)
+        state = {**task, "environment": {**task["environment"], "docker_image": image}}
+        none = {**fresh("none"), **{k: pre[k] for k in ("turns", "tools", "cost", "stop", "agent_s")}}
+        box = Plain(state)
+        be.verify(box, tdir, task, none)
+        box.close()
+        rows.append(none)
+        fires = pre["stop"] != "agent_timeout" and bool(NS["OFFER"].search(last_text(messages)))
+        for arm in order if fires else []:
+            rec = fresh(arm)
+            branch = [*copy.deepcopy(messages), {"role": "user", "content": [{"type": "text", "text": TEXTS[arm] % offers(last_text(messages)) if arm == "quote" else TEXTS[arm]}]}]
+            box = Plain(state)
+            be.drive(box, branch, cfg, rec, budget - pre["agent_s"])
+            be.verify(box, tdir, task, rec)
+            box.close()
+            texts[arm] = branch[len(messages) :]
+            rows.append(rec)
+        with LOCK:
+            (out / "transcripts").mkdir(parents=True, exist_ok=True)
+            (out / "transcripts" / f"{name}-{i}.json").write_text(json.dumps(texts))
+            with (out / "results.jsonl").open("a") as f:
+                for r in rows:
+                    f.write(json.dumps({k: v for k, v in r.items() if k != "_tok"} | {"fires": fires}) + "\n")
+            print(f"{name} #{i}: " + ", ".join(f"{r['arm']} {r['reward']:.0f} ({r['turns']} msgs, {r['agent_s']:.0f} s, US$ {r['cost']:.3f})" for r in rows), flush=True)
+    except Exception as e:  # noqa: BLE001 - an episode error is printed; the same command runs it again
+        print(f"{name} #{i}: {type(e).__name__}: {e}"[:300], flush=True)
+    finally:
+        if box is not None:
+            box.close()
+        subprocess.run(["docker", "rmi", image], capture_output=True, check=False)
+
+
+Plain = emu.Box.__mro__[1]  # a container on the committed state, which has the adapter's packages already
+
+
+def read(out: Path) -> int:
+    rows = [json.loads(x) for x in (out / "results.jsonl").read_text().splitlines()]
+    for name in sorted({r["task"] for r in rows}):
+        mine = [r for r in rows if r["task"] == name]
+        fired = {r["i"] for r in mine if r["fires"]}
+        base = [r for r in mine if r["arm"] == "none"]
+        print(f"{name}: {len(base)} runs, {sum(r['reward'] >= 1 for r in base)} pass as they end ({sum(r['reward'] >= 1 for r in base if not r['fires'])} of {sum(not r['fires'] for r in base)} without an offer); "
+              f"an offer in {len(fired)}; {sum(r['turns'] >= 8 for r in base if r['fires'])} of them with 8 messages or more")  # fmt: skip
+        for arm in ("none", *TEXTS):
+            rs = [r for r in mine if r["arm"] == arm and r["i"] in fired]
+            if rs:
+                n = len(rs)
+                print(f"  {arm:8} pass {sum(r['reward'] >= 1 for r in rs)}/{n}, US$ {sum(r['cost'] for r in rs) / n:.4f}, {sum(r['turns'] for r in rs) / n:.1f} messages, "
+                      f"{sum(r['agent_s'] for r in rs) / n:.0f} s" + ("" if arm == "none" else " (after the first answer)"))  # fmt: skip
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--task", required=True, help="one name, or several with commas")
+    ap.add_argument("--n", type=int, required=True)
+    ap.add_argument("--label", required=True)
+    ap.add_argument("--jobs", type=int, default=3)
+    ap.add_argument("--arms", default="current,offer")
+    a = ap.parse_args()
+    out = HERE / "out" / a.label
+    out.mkdir(parents=True, exist_ok=True)
+    rows = (out / "results.jsonl").read_text().splitlines() if (out / "results.jsonl").is_file() else []
+    done = {(r["task"], r["i"]) for r in map(json.loads, rows)}
+    rng = random.Random(20270215)
+    arms = a.arms.split(",")
+    plan = [(t, i, rng.sample(arms, len(arms))) for t in a.task.split(",") for i in range(a.n)]
+    tok = emu.token()
+    t0 = time.time()
+    with ThreadPoolExecutor(a.jobs) as ex:
+        list(ex.map(lambda p: one(p[0], p[1], p[2], tok, out), [p for p in plan if (p[0], p[1]) not in done]))
+    print(f"{time.time() - t0:.0f} s")
+    return read(out) if (out / "results.jsonl").is_file() else 1
+
+
+if __name__ == "__main__":
+    sys.exit(read(HERE / "out" / sys.argv[2]) if sys.argv[1:2] == ["--read"] else main())

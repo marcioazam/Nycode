@@ -1,0 +1,58 @@
+[
+ {
+  "id": "rbiobench",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T20:44:14Z",
+  "sha256": "7cd429c95df2a4b18a5e58b429c527d5d81c22c55ba6a59348e99b0d1824bf2e"
+ },
+ {
+  "id": "accepted-wrong",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T20:44:15Z",
+  "sha256": "50ef328f91a893fa8f0be25bda11b88cd34fb92385d86c9dae4a29e763544de9"
+ },
+ {
+  "id": "fabricate",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T20:44:16Z",
+  "sha256": "98533e6780d44d6a404a17932cfb9127d4e926f38c755f59523ae588c855254b"
+ },
+ {
+  "id": "faultbench",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T20:44:17Z",
+  "sha256": "df77e4922e70878f3847c3a1f97f715886c6042d988a37ca4f51590c7e5da849"
+ },
+ {
+  "id": "silentguard",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T20:44:18Z",
+  "sha256": "ab46fb04c25f378be920be51975c7969242db8b86c2d1b01d944b147bb40506d"
+ },
+ {
+  "id": "delivery",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T20:44:19Z",
+  "sha256": "f51970c48de6c0d7106a3ece603beb50b5a41e27b73d6b5b6725e43f4a8bf451"
+ },
+ {
+  "id": "bge-card",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T20:44:20Z",
+  "sha256": "0879a68a55b5e79aa7c2aed15ffee5d24a0087c2bb51b87754ca509426641054"
+ },
+ {
+  "id": "e5-card",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T20:44:21Z",
+  "sha256": "45a748b80ed8a6e01b93410dac7ac6dd8a61acfb3c73dec664de0ddc49565aee"
+ }
+]

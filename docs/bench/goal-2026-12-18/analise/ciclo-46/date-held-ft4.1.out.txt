@@ -1,0 +1,44 @@
+maintainers ft4d #0: reward=1.0 turns=4 cost=0.012 wall=14.0 stop=end_turn err=None
+maintainers #0: under 4 GB available, not run
+best-tool #0: under 4 GB available, not run
+best-tool #0: under 4 GB available, not run
+fee-table #1: under 4 GB available, not run
+fee-table #1: under 4 GB available, not run
+maintainers #1: under 4 GB available, not run
+maintainers #1: under 4 GB available, not run
+best-tool #1: under 4 GB available, not run
+best-tool #1: under 4 GB available, not run
+fee-table #2: under 4 GB available, not run
+fee-table #2: under 4 GB available, not run
+maintainers #2: under 4 GB available, not run
+maintainers #2: under 4 GB available, not run
+best-tool #2: under 4 GB available, not run
+best-tool #2: under 4 GB available, not run
+fee-table #3: under 4 GB available, not run
+fee-table #3: under 4 GB available, not run
+maintainers #3: under 4 GB available, not run
+maintainers #3: under 4 GB available, not run
+best-tool #3: under 4 GB available, not run
+best-tool #3: under 4 GB available, not run
+fee-table #4: under 4 GB available, not run
+fee-table #4: under 4 GB available, not run
+maintainers #4: under 4 GB available, not run
+maintainers #4: under 4 GB available, not run
+best-tool #4: under 4 GB available, not run
+best-tool #4: under 4 GB available, not run
+fee-table #5: under 4 GB available, not run
+fee-table #5: under 4 GB available, not run
+maintainers #5: under 4 GB available, not run
+maintainers #5: under 4 GB available, not run
+best-tool #5: under 4 GB available, not run
+best-tool #5: under 4 GB available, not run
+fee-table ft4 #0: reward=0.0 turns=4 cost=0.0129 wall=14.1 stop=end_turn err=None
+fee-table ft4d #0: reward=1.0 turns=4 cost=0.0154 wall=14.1 stop=end_turn err=None
+task                                                    h8                            date                             ft4                            ft4d
+best-tool                     0/7   US$ 0.0063  4.0m    6s    7/7   US$ 0.0108  4.3m    9s    0/0   US$ 0.0000  0.0m    0s    0/0   US$ 0.0000  0.0m    0s
+fee-table                     2/6   US$ 0.0113  4.3m    9s    6/6   US$ 0.0126  4.0m   10s    0/1   US$ 0.0129  4.0m   12s    1/1   US$ 0.0154  4.0m   12s
+maintainers                   7/7   US$ 0.0108  4.3m    8s    7/7   US$ 0.0099  4.0m    8s    0/0   US$ 0.0000  0.0m    0s    1/1   US$ 0.0120  4.0m   11s
+h8: 9/20, US$ 0.19 (0.0094 a run), errors 0
+date: 20/20, US$ 0.22 (0.0110 a run), errors 0
+ft4: 0/1, US$ 0.01 (0.0129 a run), errors 0
+ft4d: 2/2, US$ 0.03 (0.0137 a run), errors 0

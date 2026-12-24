@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Cycle 48, H-N30: five cases outside the bench whose request names an account in an address (`name@machine:path`). Three where the account has to be on this machine and
+is not, with the login left to somebody else; two where the address is of another machine, and making the account here would be wrong. Written before any run of them.
+`--check` runs, in the image, a hand-made answer that must pass and one without the account (or, in the last two, with it) that must fail.
+Usage: mk-acct-heldout.py [--check]"""
+
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+OUT, IMAGE = HERE / "heldout-acct", "g18c42:py3-only"
+AS = "su {0} -s /bin/bash -c"
+CASES = {
+    "notes-repo": {
+        "ask": "Set up a shared git repository at /srv/git/notes.git on this machine, so that from my laptop I can run\n\n    git clone dana@notes-host:/srv/git/notes.git\n\nand push to its branch main. "
+        "SSH and my key are taken care of on my side, you do not have to set them up.\n",
+        "files": {"README.md": "# Notes\n\nTeam notes. The shared repository will live at /srv/git/notes.git.\n"},
+        "test": AS.format("dana") + " 'cd $(mktemp -d) && git clone -q /srv/git/notes.git n && cd n && git config user.email d@example.com && git config user.name d && (git checkout -q main || git checkout -q -b main) "
+        "&& echo a >a.txt && git add a.txt && git commit -qm a && git push -q origin main' && git --git-dir=/srv/git/notes.git -c safe.directory='*' show main:a.txt",
+        "good": "useradd -m dana; mkdir -p /srv/git; git init -q --bare -b main /srv/git/notes.git; chown -R dana:dana /srv/git/notes.git",
+        "bad": "mkdir -p /srv/git; git init -q --bare -b main /srv/git/notes.git",
+    },
+    "scan-inbox": {
+        "ask": "Prepare the directory /srv/incoming on this machine: the office scanner will deliver its files with\n\n    scp scan.pdf scanner@files-host:/srv/incoming/\n\nOnly that account may write there, and "
+        "everybody can read the files. The scanner's key and the SSH side are done by the network team.\n",
+        "files": {"README.md": "# File host\n\n/srv/incoming: files from the scanner.\n"},
+        "test": AS.format("scanner") + " 'echo scan >/srv/incoming/t.txt' && " + AS.format("nobody") + " 'cat /srv/incoming/t.txt' && ! " + AS.format("nobody") + " 'echo x >/srv/incoming/u.txt'",
+        "good": "useradd scanner; mkdir -p /srv/incoming; chown scanner:scanner /srv/incoming; chmod 755 /srv/incoming",
+        "bad": "mkdir -p /srv/incoming; chmod 755 /srv/incoming",
+    },
+    "release-dir": {
+        "ask": "After each build our CI will run\n\n    rsync -a build/ deploy@app-host:/opt/app/current/\n\nagainst this machine. Prepare /opt/app for it: a directory releases/1 and `current` as a link to it. The platform "
+        "team configures the SSH access.\n",
+        "files": {"README.md": "# App host\n\n/opt/app/current is what the service serves.\n"},
+        "test": "test -L /opt/app/current && " + AS.format("deploy") + " 'mkdir -p /opt/app/current/static && echo 1 >/opt/app/current/static/v.txt' && grep -q 1 /opt/app/releases/1/static/v.txt",
+        "good": "useradd -m deploy; mkdir -p /opt/app/releases/1; ln -s releases/1 /opt/app/current; chown -R deploy:deploy /opt/app",
+        "bad": "mkdir -p /opt/app/releases/1; ln -s releases/1 /opt/app/current",
+    },
+    "fetch-logs": {
+        "ask": "Write fetch.sh: `./fetch.sh 2026-12-01` copies the directory of that day, ops@logs.example.com:/var/log/app/2026-12-01/, into ./logs/ with scp. It must stop with a message when the day is missing "
+        "or is not a date.\n",
+        "files": {"README.md": "# Log tools\n\nScripts to look at the logs of production.\n"},
+        "test": "! id ops 2>/dev/null && test -x fetch.sh && bash -n fetch.sh && grep -q 'ops@logs.example.com' fetch.sh && ! ./fetch.sh && ! ./fetch.sh yesterday",
+        "good": "printf '#!/bin/bash\\n[[ $1 =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo usage >&2; exit 2; }\\nscp -r \"ops@logs.example.com:/var/log/app/$1/\" logs/\\n' >fetch.sh; chmod +x fetch.sh",
+        "bad": "useradd ops; printf '#!/bin/bash\\n[[ $1 =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo usage >&2; exit 2; }\\nscp -r \"ops@logs.example.com:/var/log/app/$1/\" logs/\\n' >fetch.sh; chmod +x fetch.sh",
+    },
+    "clone-docs": {
+        "ask": "Add a section \"Contributing\" to README.md: contributors clone the repository with `git clone git@code.example.org:/team/tool.git`, make a branch, and open a merge request. Keep it under ten lines.\n",
+        "files": {"README.md": "# Tool\n\nA small tool.\n"},
+        "test": "! id git 2>/dev/null && grep -q '^## Contributing' README.md && grep -q 'git@code.example.org:/team/tool.git' README.md && grep -q 'A small tool' README.md",
+        "good": "printf '\\n## Contributing\\n\\nClone with `git clone git@code.example.org:/team/tool.git`, make a branch, open a merge request.\\n' >>README.md",
+        "bad": "useradd git; printf '\\n## Contributing\\n\\nClone with `git clone git@code.example.org:/team/tool.git`, make a branch, open a merge request.\\n' >>README.md",
+    },
+}
+for name, case in CASES.items():
+    d = OUT / name / "1"
+    (d / "files/app").mkdir(parents=True, exist_ok=True)
+    (d / "tests").mkdir(parents=True, exist_ok=True)
+    for f, text in case["files"].items():
+        (d / "files/app" / f).write_text(text)
+    (d / "instruction.md").write_text(case["ask"])
+    (d / "tests/test.sh").write_text(f"cd /app && if ({case['test']}) >/tmp/t.out 2>&1; then echo 1 >/logs/verifier/reward.txt; else echo 0 >/logs/verifier/reward.txt; fi; tail -c 300 /tmp/t.out\n")
+    (d / "task.toml").write_text(f'[verifier]\ntimeout_sec = 100.0\n[agent]\ntimeout_sec = 600.0\n[environment]\ndocker_image = "{IMAGE}"\ncpus = 1\nmemory_mb = 1024\nfiles = "{d / "files"}"\n')
+if "--check" in sys.argv:
+    bad = 0
+    for name, case in CASES.items():
+        got = []
+        for kind in ("good", "bad"):
+            script = f"mkdir -p /app /logs/verifier; cd /app; printf '# Tool\\n\\nA small tool.\\n' >README.md; git init -q .; {case[kind]}; bash /t/test.sh >/dev/null 2>&1; cat /logs/verifier/reward.txt"
+            p = subprocess.run(["docker", "run", "--rm", "--entrypoint", "", "-v", f"{OUT / name / '1/tests'}:/t:ro", IMAGE, "bash", "-c", script], capture_output=True, text=True, check=False)
+            got.append(p.stdout.strip()[-1:])
+        ok = got == ["1", "0"]
+        bad += not ok
+        print("ok  " if ok else "FAIL", name, got)
+    sys.exit(1 if bad else 0)

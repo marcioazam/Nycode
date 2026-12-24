@@ -1,0 +1,4 @@
+nycode: argument chars 1091665, repeated from an earlier call 0.069, already shown by a tool 0.003, comment lines 0.016; calls 2452, of them 1,000+ chars and half repeated 10
+   most repeated: install-windows-3.11 18656/61532, break-filter-js-from-html 7923/26784, rstan-to-pystan 4767/14901, mteb-leaderboard 4378/18065, schemelike-metacircular-eval 4359/49024, extract-moves-from-video 3701/33902, configure-git-webserver 3248/10808, path-tracing 3140/27099
+pi-vanilla: argument chars 1066960, repeated from an earlier call 0.069, already shown by a tool 0.003, comment lines 0.019; calls 2347, of them 1,000+ chars and half repeated 7
+   most repeated: install-windows-3.11 29084/89392, schemelike-metacircular-eval 7223/52364, rstan-to-pystan 6686/17511, raman-fitting 4394/13095, largest-eigenval 3018/20395, path-tracing 2584/38365, make-doom-for-mips 2259/143722, count-dataset-tokens 1882/5633

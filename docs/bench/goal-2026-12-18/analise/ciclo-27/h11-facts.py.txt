@@ -1,0 +1,47 @@
+"""Facts for the H-N11 design, from the calls cache (stored Nycode TB 2.1 runs). Usage: h11-facts.py <calls.jsonl>"""
+import json, sys
+from collections import Counter, defaultdict
+from itertools import groupby
+runs = set(); env = Counter(); envr = set(); edits = Counter(); efail = Counter(); to = Counter()
+msgs = defaultdict(list)
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line)
+    runs.add(c["r"])
+    name = c["name"].lower()
+    a = json.dumps(c["args"]) if not isinstance(c["args"], str) else c["args"]
+    if "NYCODE_" in a:
+        env[name] += 1; envr.add((c["r"], c["task"]))
+    if name == "edit":
+        edits["edit"] += 1
+        if c["err"]:
+            o = (c["out"] or "")[:160].replace("\n", " ")
+            efail[o.split(":")[0][:80]] += 1
+    if name == "bash":
+        t = c["args"].get("timeout") if isinstance(c["args"], dict) else None
+        try: t = float(t)
+        except (TypeError, ValueError): t = None
+        to["none" if t is None else ("<=120" if t <= 120 else "<=600" if t <= 600 else "<=1800" if t <= 1800 else ">1800")] += 1
+    msgs[(c["r"], c["t"])].append((c["i"], name, c["ms"] or 0, c["err"], c["pending"]))
+print(len(runs), "runs; calls citing NYCODE_:", dict(env), "in", len(envr), "runs", sorted({t for _, t in envr})[:8])
+print("edits", dict(edits), "failed:", efail.most_common(12))
+print("bash timeout argument:", dict(to))
+LOOK = {"read", "grep", "find", "ls"}
+pat = Counter(); ser = 0.0; base = 0.0; many = 0
+for k, v in msgs.items():
+    v.sort()
+    if len(v) < 2: continue
+    many += 1
+    kinds = "".join("L" if n in LOOK else "E" if n in ("bash", "powershell") else "X" for _, n, *_ in v)
+    c = "".join(g for g, _ in groupby(kinds))
+    pat[c] += 1
+    # blocking version: a look waits for all earlier effects, later effects wait for the look: time = sum over groups of E of max
+    if "ELE" in c:
+        groups = []; cur = []
+        for (i, n, ms, e, p), q in zip(v, kinds):
+            if q == "L":
+                if cur: groups.append(cur); cur = []
+            else: cur.append(ms)
+        if cur: groups.append(cur)
+        ser += sum(max(g) for g in groups) / 1000; base += max(max(g) for g in groups) / 1000
+print("messages with 2+ calls:", many, "patterns (L look, E bash, X edit/write):", pat.most_common(14))
+print(f"messages with bash-look-bash: extra seconds of a blocking wait {ser - base:.1f} over {len(runs)} runs")

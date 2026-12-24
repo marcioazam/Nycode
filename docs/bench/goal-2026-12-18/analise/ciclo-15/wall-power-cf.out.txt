@@ -1,0 +1,35 @@
+nycode: 322 runs, 81 tasks, 2 suspended dropped
+cc-vanilla: 323 runs, 81 tasks, 1 suspended dropped
+pi-vanilla: 320 runs, 81 tasks, 4 suspended dropped
+
+nycode/cc-vanilla all: 81 tasks, observed geo ratio 1.007, P 0.965
+  k4 f 1.00: P(pass) 0.902  median P 0.941
+  k4 f 1.03: P(pass) 0.625  median P 0.848
+  k4 f 1.06: P(pass) 0.235  median P 0.690
+  k8 f 1.00: P(pass) 0.995  median P 0.952
+  k8 f 1.03: P(pass) 0.755  median P 0.860
+  k8 f 1.06: P(pass) 0.193  median P 0.704
+
+nycode/cc-vanilla no refusal: 78 tasks, observed geo ratio 1.013, P 0.951
+  k4 f 1.00: P(pass) 0.863  median P 0.910
+  k4 f 1.03: P(pass) 0.485  median P 0.796
+  k4 f 1.06: P(pass) 0.150  median P 0.628
+  k8 f 1.00: P(pass) 0.975  median P 0.937
+  k8 f 1.03: P(pass) 0.627  median P 0.832
+  k8 f 1.06: P(pass) 0.122  median P 0.662
+
+nycode/pi-vanilla all: 81 tasks, observed geo ratio 1.147, P 0.320
+  k4 f 1.00: P(pass) 0.000  median P 0.316
+  k4 f 1.03: P(pass) 0.000  median P 0.194
+  k4 f 1.06: P(pass) 0.000  median P 0.103
+  k8 f 1.00: P(pass) 0.000  median P 0.316
+  k8 f 1.03: P(pass) 0.000  median P 0.191
+  k8 f 1.06: P(pass) 0.000  median P 0.097
+
+nycode/pi-vanilla no refusal: 78 tasks, observed geo ratio 1.022, P 0.959
+  k4 f 1.00: P(pass) 0.902  median P 0.930
+  k4 f 1.03: P(pass) 0.522  median P 0.807
+  k4 f 1.06: P(pass) 0.135  median P 0.607
+  k8 f 1.00: P(pass) 0.985  median P 0.948
+  k8 f 1.03: P(pass) 0.632  median P 0.836
+  k8 f 1.06: P(pass) 0.102  median P 0.639

@@ -1,0 +1,39 @@
+"""Cycle 24, exploratory (read-only): how each stored Nycode-like compile-compcert run got Coq (apt or an opam build), the
+`-j` values it used and how it ended. Its image already wraps `nproc` to print 2, the task's quota, so it shows what a
+model does when `nproc` tells the quota. Usage: compcert-path.py [--trace <n>]"""
+
+import re
+import sys
+from collections import Counter
+from importlib import util
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+spec = util.spec_from_file_location("cv", here / "cpu-view.py")
+assert spec and spec.loader
+cv = util.module_from_spec(spec)
+spec.loader.exec_module(cv)
+
+J = re.compile(r"(?:-j\s*[\"']?|OPAMJOBS=|jobs[= ])(\d+|\$\(nproc\)|\$\w+|`nproc`)")
+table: Counter = Counter()
+for n, (round_, arm, kind, _, r) in enumerate(cv.rows("compile-compcert")):
+    trial = Path(str(r.get("trial_dir") or "")).expanduser()
+    cs = cv.commands(trial)
+    if not cs:
+        continue
+    text = "\n".join(c for c, _ in cs)
+    opam = bool(re.search(r"opam install[^\n]*coq|opam (?:pin|install)[^\n]*coq", text))
+    apt = bool(re.search(r"apt(?:-get)? install[^\n]*\bcoq\b", text))
+    late = "AgentTimeoutError" in str(r.get("error"))
+    js = [m.group(1) for m in J.finditer(text)]
+    how = ("opam" if opam else "") + ("+apt" if apt else "") or "other"
+    end = "pass" if r["passed"] else "late" if late else "FAIL"
+    table[kind, how, end] += 1
+    print(f"{n:3} {round_[:22]:22} {arm[:20]:20} r{r['rep']} {end:4} coq from {how:9} -j {','.join(js[:6]):40} "
+          f"{r.get('wall_s') or 0:5.0f} s")  # fmt: skip
+    if sys.argv[1:2] == ["--trace"] and n == int(sys.argv[2]):
+        for c, t in cs:
+            print("   $", c[:700].replace("\n", "\n     "), "\n   >", t[-300:].replace("\n", "\n     "))
+print()
+for key, count in sorted(table.items()):
+    print(*key, count)

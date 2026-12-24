@@ -1,0 +1,26 @@
+"""Cycle 24, exploratory (read-only): the whole message stream of one Pi-format trial, with thinking and text, cut per
+block. Usage: full-trace.py <trial dir> [chars per block] [first message] [last message]"""
+
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+import transcript  # noqa: E402
+
+trial = Path(sys.argv[1])
+cut = int(sys.argv[2]) if len(sys.argv) > 2 else 600
+first = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+last = int(sys.argv[4]) if len(sys.argv) > 4 else 10**9
+for i, m in enumerate(transcript.messages(trial)):
+    if not first <= i <= last:
+        continue
+    content = m.get("content")
+    blocks = content if isinstance(content, list) else [{"type": "text", "text": str(content)}]
+    for b in blocks:
+        kind = b.get("type")
+        body = b.get("text") or b.get("thinking") or ""
+        if kind == "toolCall":
+            body = json.dumps(b.get("arguments") or {}, ensure_ascii=False).replace("\\n", "\n")
+        head, tail = body[:cut], body[-cut:] if len(body) > 2 * cut else body[cut:]
+        print(f"[{i}] {m.get('role')} {kind}: {head}{' (...) ' if len(body) > 2 * cut else ''}{tail}")

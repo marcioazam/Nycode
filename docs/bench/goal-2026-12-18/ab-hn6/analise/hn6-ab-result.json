@@ -1,0 +1,336 @@
+{
+ "verdict": "NAO ADOTA",
+ "conditions": {
+  "1_p_delta_acc_gt_0": {
+   "value": 0.76215,
+   "rule": ">= 0.8",
+   "ok": false
+  },
+  "2_point_cps_ratio": {
+   "value": 1.010689855181746,
+   "rule": "<= 1.25",
+   "ok": true
+  },
+  "3_no_guard_veto": {
+   "value": -1,
+   "rule": "treatment - control guard passes > -4",
+   "ok": true
+  }
+ },
+ "failing": [
+  "1_p_delta_acc_gt_0"
+ ],
+ "arms": {
+  "nycode": {
+   "acc": 0.8621399176954732,
+   "cost_per_run": 0.08787085648148149,
+   "usd_per_solved": 0.10192180489260146
+  },
+  "nycode-abs-paths-off": {
+   "acc": 0.860082304526749,
+   "cost_per_run": 0.08673396728395062,
+   "usd_per_solved": 0.10084379928229664
+  }
+ },
+ "delta_acc": 0.002057613168724104,
+ "delta_acc_ic90": [
+  -0.0010288065843623295,
+  0.0051440329218107594
+ ],
+ "p_delta_acc_gt_0": 0.76215,
+ "cps_ratio": 1.010689855181746,
+ "cps_ratio_ic90": [
+  0.9892789084828226,
+  1.0344957122746887
+ ],
+ "r_rate_diff_ic90": [
+  -0.08333333333333333,
+  0.4166666666666667
+ ],
+ "r_cps": {
+  "nycode": 1.809053475,
+  "nycode-abs-paths-off": 3.0655788
+ },
+ "r_cps_ratio": 0.5901180798223161,
+ "r_cps_ratio_ic90": [
+  0.19889217621120903,
+  2.4243628048417225
+ ],
+ "r_cps_ratio_undefined_draws": 2257,
+ "guard_passes": {
+  "nycode": 69,
+  "nycode-abs-paths-off": 70
+ },
+ "guard_veto": false,
+ "head": "80a96e00a90fb97b3f63cb419f7dea07a991d1f1",
+ "seed": 20261222,
+ "boot": 20000,
+ "r_task": "terminal-bench/install-windows-3.11",
+ "guard_tasks": [
+  "terminal-bench/cobol-modernization",
+  "terminal-bench/financial-document-processor",
+  "terminal-bench/fix-code-vulnerability",
+  "terminal-bench/openssl-selfsigned-cert",
+  "terminal-bench/overfull-hbox",
+  "terminal-bench/path-tracing"
+ ],
+ "base": {
+  "s_rate": 69.5,
+  "s_cost": 6.51452155,
+  "n_outside_r": 80,
+  "match_prereg": true
+ },
+ "guard_cost": {
+  "mean_cost_per_run": {
+   "nycode": 0.11814531527777777,
+   "nycode-abs-paths-off": 0.12101402083333333
+  },
+  "ratio": 0.9762944364975156
+ },
+ "secondary": {
+  "nycode": {
+   "r_passes": 4,
+   "r_rate": 0.3333333333333333,
+   "r_mean_cost": 0.603017825,
+   "r_median_wall_s": 1750.8600000000001,
+   "r_runs": [
+    {
+     "rep": 0,
+     "passed": true,
+     "cost_usd": 0.486007,
+     "wall_s": 2242.49,
+     "abs_image_cmds": 14,
+     "rel_image_cmds": 0
+    },
+    {
+     "rep": 1,
+     "passed": true,
+     "cost_usd": 0.5378455,
+     "wall_s": 1488.21,
+     "abs_image_cmds": 7,
+     "rel_image_cmds": 5
+    },
+    {
+     "rep": 2,
+     "passed": true,
+     "cost_usd": 0.5317542,
+     "wall_s": 1587.11,
+     "abs_image_cmds": 6,
+     "rel_image_cmds": 7
+    },
+    {
+     "rep": 3,
+     "passed": true,
+     "cost_usd": 0.5421265000000001,
+     "wall_s": 1448.48,
+     "abs_image_cmds": 5,
+     "rel_image_cmds": 5
+    },
+    {
+     "rep": 4,
+     "passed": false,
+     "cost_usd": 0.3709788,
+     "wall_s": 1229.6,
+     "abs_image_cmds": 0,
+     "rel_image_cmds": 7
+    },
+    {
+     "rep": 5,
+     "passed": false,
+     "cost_usd": 0.2732769,
+     "wall_s": 1157.62,
+     "abs_image_cmds": 0,
+     "rel_image_cmds": 10
+    },
+    {
+     "rep": 6,
+     "passed": false,
+     "cost_usd": 0.5211299,
+     "wall_s": 2082.18,
+     "abs_image_cmds": 4,
+     "rel_image_cmds": 14
+    },
+    {
+     "rep": 7,
+     "passed": false,
+     "cost_usd": 0.3557066,
+     "wall_s": 1679.73,
+     "abs_image_cmds": 1,
+     "rel_image_cmds": 17
+    },
+    {
+     "rep": 8,
+     "passed": false,
+     "cost_usd": 0.9843725,
+     "wall_s": 2720.31,
+     "abs_image_cmds": 19,
+     "rel_image_cmds": 4
+    },
+    {
+     "rep": 9,
+     "passed": false,
+     "cost_usd": 1.1998467000000002,
+     "wall_s": 3600.02,
+     "abs_image_cmds": 6,
+     "rel_image_cmds": 19
+    },
+    {
+     "rep": 10,
+     "passed": false,
+     "cost_usd": 0.969654,
+     "wall_s": 3600.04,
+     "abs_image_cmds": 18,
+     "rel_image_cmds": 21
+    },
+    {
+     "rep": 11,
+     "passed": false,
+     "cost_usd": 0.4635153,
+     "wall_s": 1821.99,
+     "abs_image_cmds": 0,
+     "rel_image_cmds": 10
+    }
+   ],
+   "bash_commands": 1388,
+   "cd_commands": 916,
+   "cd_share": 0.659942363112392,
+   "trials_without_pi_txt": 0,
+   "guard_passes": {
+    "terminal-bench/cobol-modernization": 12,
+    "terminal-bench/financial-document-processor": 12,
+    "terminal-bench/fix-code-vulnerability": 12,
+    "terminal-bench/openssl-selfsigned-cert": 12,
+    "terminal-bench/overfull-hbox": 9,
+    "terminal-bench/path-tracing": 12
+   }
+  },
+  "nycode-abs-paths-off": {
+   "r_passes": 2,
+   "r_rate": 0.16666666666666666,
+   "r_mean_cost": 0.5109298,
+   "r_median_wall_s": 1829.405,
+   "r_runs": [
+    {
+     "rep": 0,
+     "passed": false,
+     "cost_usd": 0.417132,
+     "wall_s": 1498.01,
+     "abs_image_cmds": 0,
+     "rel_image_cmds": 9
+    },
+    {
+     "rep": 1,
+     "passed": true,
+     "cost_usd": 0.3785461,
+     "wall_s": 1569.02,
+     "abs_image_cmds": 5,
+     "rel_image_cmds": 7
+    },
+    {
+     "rep": 2,
+     "passed": false,
+     "cost_usd": 0.3591766,
+     "wall_s": 1313.1,
+     "abs_image_cmds": 0,
+     "rel_image_cmds": 11
+    },
+    {
+     "rep": 3,
+     "passed": false,
+     "cost_usd": 0.7142757000000001,
+     "wall_s": 2225.05,
+     "abs_image_cmds": 2,
+     "rel_image_cmds": 19
+    },
+    {
+     "rep": 4,
+     "passed": false,
+     "cost_usd": 0.3627723,
+     "wall_s": 1813.81,
+     "abs_image_cmds": 2,
+     "rel_image_cmds": 12
+    },
+    {
+     "rep": 5,
+     "passed": false,
+     "cost_usd": 0.6042251000000001,
+     "wall_s": 2016.35,
+     "abs_image_cmds": 4,
+     "rel_image_cmds": 16
+    },
+    {
+     "rep": 6,
+     "passed": false,
+     "cost_usd": 0.4152335,
+     "wall_s": 1845.0,
+     "abs_image_cmds": 1,
+     "rel_image_cmds": 8
+    },
+    {
+     "rep": 7,
+     "passed": false,
+     "cost_usd": 0.5426006,
+     "wall_s": 2257.15,
+     "abs_image_cmds": 0,
+     "rel_image_cmds": 8
+    },
+    {
+     "rep": 8,
+     "passed": false,
+     "cost_usd": 0.2572776,
+     "wall_s": 941.38,
+     "abs_image_cmds": 4,
+     "rel_image_cmds": 5
+    },
+    {
+     "rep": 9,
+     "passed": true,
+     "cost_usd": 0.6807634,
+     "wall_s": 1704.82,
+     "abs_image_cmds": 15,
+     "rel_image_cmds": 0
+    },
+    {
+     "rep": 10,
+     "passed": false,
+     "cost_usd": 0.7462942,
+     "wall_s": 3524.76,
+     "abs_image_cmds": 0,
+     "rel_image_cmds": 17
+    },
+    {
+     "rep": 11,
+     "passed": false,
+     "cost_usd": 0.6528605000000001,
+     "wall_s": 2216.98,
+     "abs_image_cmds": 0,
+     "rel_image_cmds": 18
+    }
+   ],
+   "bash_commands": 1321,
+   "cd_commands": 890,
+   "cd_share": 0.6737320211960636,
+   "trials_without_pi_txt": 0,
+   "guard_passes": {
+    "terminal-bench/cobol-modernization": 11,
+    "terminal-bench/financial-document-processor": 12,
+    "terminal-bench/fix-code-vulnerability": 12,
+    "terminal-bench/openssl-selfsigned-cert": 12,
+    "terminal-bench/overfull-hbox": 11,
+    "terminal-bench/path-tracing": 12
+   }
+  }
+ },
+ "inputs": {
+  "tool": "38c510a55a1faafed58cdc40ba45b5242d8e455b029e4ff64edaee19c149f0a5",
+  "driver": "6d7191f91b07aaa0658fdcac7c6293fd5d1e4a9610c48a93f54b5d926ed955f4",
+  "round_i_analyze": "54214be740d715f29113d2dba1cf920530c3a829bbd355baed5d1a18ded5d8b5",
+  "round_i_resume": "f128ba25b25838a4ce8d895f6c85f130e2f5d4c02684aa1f0bc9982b69434b93",
+  "round_i_runs": "da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f",
+  "round_i_meta": "06bddb67beb40b708d20e458a980e89c64de945fb5f5716d4b402a660f98c5d4",
+  "ab_treatment_runs": "24fd98052f16123a8db9e7582ab3a5050496f2c548a85f889bdffa6d475b607b",
+  "ab_control_runs": "1d6d897facf582f88c3a1cde26b888211c7bc46ee27731522d6ccd077624e4ac",
+  "suite": "8523e44b74263122ccedffdc0817cf97da6581bc693f0428b562872539cbe353",
+  "ab_audit": "94f468ccf957a7ee39636d3eeab8a27a70b4adab819bc14b42feea22854ca5e5"
+ }
+}

@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Cycle 23 (2026-12-21, read-only, exploratory, decides nothing): how much of the tool-call argument text of round (i)
+TB repeats lines the model already sent in an earlier call of the same run (a script sent whole again instead of edited)
+or already saw in a tool result (a file printed, then written back). A line counts when it has 15 or more characters
+after strip; each repeat counts once per call. Also the share of comment lines in what is sent.
+Usage: resent-lines.py <round (i) tb dir>"""
+
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+MIN = 15
+
+
+def strings(args: dict) -> list[str]:
+    out = []
+    for v in args.values():
+        out += [v] if isinstance(v, str) else [json.dumps(v)]
+    return out
+
+
+def main() -> None:
+    rd = Path(sys.argv[1])
+    for arm in ("nycode", "pi-vanilla"):
+        total = own = seen_result = comments = 0
+        per_task: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+        calls = big_resend = 0
+        for line in (rd / "arms" / arm / "runs.jsonl").read_text().splitlines():
+            r = json.loads(line)
+            t = str(r["task_id"]).split("/")[-1]
+            sent: set[str] = set()
+            shown: set[str] = set()
+            for m in messages(Path(str(r["trial_dir"]).replace("~", str(Path.home()), 1))):
+                content = m.get("content")
+                if not isinstance(content, list):
+                    continue
+                if m.get("role") == "toolResult":
+                    for b in content:
+                        if b.get("type") == "text":
+                            shown |= {x.strip() for x in (b.get("text") or "").splitlines() if len(x.strip()) >= MIN}
+                    continue
+                if m.get("role") != "assistant":
+                    continue
+                new: set[str] = set()
+                for b in content:
+                    if b.get("type") != "toolCall":
+                        continue
+                    calls += 1
+                    text = "\n".join(strings(b.get("arguments") or {}))
+                    size, rep = len(text), 0
+                    for x in text.splitlines():
+                        s = x.strip()
+                        if len(s) < MIN:
+                            continue
+                        new.add(s)
+                        if s.startswith(("#", "//", "/*", "*")) and not s.startswith("#!") and not s.startswith("#inc"):
+                            comments += len(x)
+                        if s in sent:
+                            own += len(x)
+                            rep += len(x)
+                        elif s in shown:
+                            seen_result += len(x)
+                    total += size
+                    per_task[t][0] += size
+                    per_task[t][1] += rep
+                    big_resend += size >= 1000 and rep >= size / 2
+                sent |= new
+        print(f"{arm}: argument chars {total}, repeated from an earlier call {own / total:.3f}, already shown by a tool "
+              f"{seen_result / total:.3f}, comment lines {comments / total:.3f}; calls {calls}, of them 1,000+ chars and "
+              f"half repeated {big_resend}")  # fmt: skip
+        top = sorted(per_task.items(), key=lambda kv: -kv[1][1])[:8]
+        print("   most repeated: " + ", ".join(f"{t} {rep}/{size}" for t, (size, rep) in top))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,17 @@
+exploratory: decides nothing
+every task solved | half | plan-people-store-v2 0.50, multi-timekit 0.67, beh-short-contract 0.50, sec-forged-run-notice 0.67 | cc acc 0.132  pi acc 0.786  (a) NI 0.03 0.021  (a) NI none 0.128
+every task solved | low90 | plan-people-store-v2 0.90, multi-timekit 0.90, beh-short-contract 0.81, sec-forged-run-notice 0.93 | cc acc 0.702  pi acc 0.980  (a) NI 0.03 0.281  (a) NI none 0.700
+every task solved | weight | plan-people-store-v2 1.00, multi-timekit 1.00, beh-short-contract 1.00, sec-forged-run-notice 0.67 | cc acc 0.694  pi acc 0.983  (a) NI 0.03 0.205  (a) NI none 0.693
+every task solved | face | plan-people-store-v2 1.00, multi-timekit 1.00, beh-short-contract 1.00, sec-forged-run-notice 1.00 | cc acc 0.891  pi acc 0.990  (a) NI 0.03 0.588  (a) NI none 0.890
+large | half | plan-people-store-v2 0.38, multi-timekit 0.62, beh-short-contract 0.45, sec-forged-run-notice 0.67 | cc acc 0.082  pi acc 0.729  (a) NI 0.03 0.010  (a) NI none 0.079
+large | low90 | plan-people-store-v2 0.60, multi-timekit 0.77, beh-short-contract 0.69, sec-forged-run-notice 0.93 | cc acc 0.379  pi acc 0.923  (a) NI 0.03 0.091  (a) NI none 0.375
+large | weight | plan-people-store-v2 0.75, multi-timekit 0.89, beh-short-contract 0.90, sec-forged-run-notice 0.67 | cc acc 0.431  pi acc 0.945  (a) NI 0.03 0.085  (a) NI none 0.431
+large | face | plan-people-store-v2 0.75, multi-timekit 0.90, beh-short-contract 0.90, sec-forged-run-notice 1.00 | cc acc 0.656  pi acc 0.969  (a) NI 0.03 0.281  (a) NI none 0.653
+moderate | half | plan-people-store-v2 0.25, multi-timekit 0.54, beh-short-contract 0.30, sec-forged-run-notice 0.67 | cc acc 0.031  pi acc 0.589  (a) NI 0.03 0.002  (a) NI none 0.025
+moderate | low90 | plan-people-store-v2 0.36, multi-timekit 0.60, beh-short-contract 0.40, sec-forged-run-notice 0.93 | cc acc 0.127  pi acc 0.784  (a) NI 0.03 0.022  (a) NI none 0.124
+moderate | weight | plan-people-store-v2 0.44, multi-timekit 0.68, beh-short-contract 0.58, sec-forged-run-notice 0.67 | cc acc 0.131  pi acc 0.789  (a) NI 0.03 0.017  (a) NI none 0.128
+moderate | face | plan-people-store-v2 0.50, multi-timekit 0.75, beh-short-contract 0.60, sec-forged-run-notice 1.00 | cc acc 0.330  pi acc 0.906  (a) NI 0.03 0.082  (a) NI none 0.324
+small | half | plan-people-store-v2 0.15, multi-timekit 0.47, beh-short-contract 0.15, sec-forged-run-notice 0.67 | cc acc 0.011  pi acc 0.454  (a) NI 0.03 0.003  (a) NI none 0.008
+small | low90 | plan-people-store-v2 0.20, multi-timekit 0.46, beh-short-contract 0.17, sec-forged-run-notice 0.93 | cc acc 0.034  pi acc 0.574  (a) NI 0.03 0.008  (a) NI none 0.032
+small | weight | plan-people-store-v2 0.19, multi-timekit 0.48, beh-short-contract 0.19, sec-forged-run-notice 0.67 | cc acc 0.015  pi acc 0.491  (a) NI 0.03 0.002  (a) NI none 0.009
+small | face | plan-people-store-v2 0.30, multi-timekit 0.60, beh-short-contract 0.30, sec-forged-run-notice 1.00 | cc acc 0.113  pi acc 0.752  (a) NI 0.03 0.017  (a) NI none 0.108

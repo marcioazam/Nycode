@@ -1,0 +1,503 @@
+#!/usr/bin/env python3
+"""Self-test of hn22-ab-analyze.py on synthetic A/B dirs (no real A/B data): the pure decision (ADOTA; NAO ADOTA by accuracy,
+by each cost ratio, by each veto), the end-to-end analysis on a synthetic round (part A + part B; the round (i) base is stubbed
+with the prereg constants, the pinned base read from a temporary copy of ab-hn22-run.sh) and the NAO MEDIDO guards. The bench modules come from the round (i) checkout (read-only code, only
+for the imports). The real round (i) data is read by one test when present (--check-base). Run:
+  cd goal18-tools && nice -n 19 python3 test_hn22_analyze.py     (also collectable by pytest)"""
+
+import contextlib
+import importlib.util
+import io
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("hn22_ab_analyze", HERE / "hn22-ab-analyze.py")
+assert spec and spec.loader
+an = importlib.util.module_from_spec(spec)
+sys.modules["hn22_ab_analyze"] = an
+spec.loader.exec_module(an)
+WT = Path.home() / "source/nycode-bench-g18"
+assert (WT / "bench").is_dir(), f"the tests need the round (i) checkout {WT} for the bench imports"
+BENCH = Path.home() / ".local/state/bench"
+HEAD = "a" * 40  # the measurement checkout: PR_HEAD plus the suite commit
+PR, BASE = "c" * 40, "d" * 40
+PKG_FILES, BENCH_FILES = ["packages/a.ts", "packages/b.ts"], ["bench/x.py", "bench/y.py"]
+# the guards of hn22-ab-guards.py are off in this file: test_hn22_guards.py has their cases, on this fixture completed
+for _name, _off in (("suite_pin", "0" * 64), ("check_snapshot_lines", None), ("check_tool_sums", None), ("check_tb_suite", None),
+                    ("report_lines", [])):  # fmt: skip
+    setattr(an.gd.g3, _name, lambda *_, _off=_off: _off)
+an.gd.check_mechanism = lambda *_: {}
+an.gd.delivery = lambda *_: {an.TRT: 47, an.CTRL: 47}
+SHORT = {"verdict": "ADOTA", "tasks": 20, "runs": 60, "passes": {an.TRT: 60, an.CTRL: 60}, "cps_ratio": 0.87, "ic90": [0.8, 0.95], "p_below_1": 0.99}
+an.gd.short_sentence = lambda *_: SHORT
+
+
+def run_sh_text(pr: str = PR, base: str = BASE, pkg: list[str] = PKG_FILES, bench: list[str] = BENCH_FILES) -> str:
+    """The constant lines of ab-hn22-run.sh, in the shape fill-ab-consts.py writes them."""
+    arr = lambda name, files: f"{name}=(\n" + "".join(f"  {f}\n" for f in files) + ")\n" if files else f"{name}=()\n"
+    return f"PR_HEAD={pr}\nBASE_SHA={base}\n" + arr("EXPECTED_PKG_DELTA", pkg) + arr("EXPECTED_BENCH_DELTA", bench)
+
+
+_RUN_TMP = tempfile.TemporaryDirectory(prefix="hn22-run-sh-")
+RUN_SH = Path(_RUN_TMP.name) / "ab-hn22-run.sh"
+RUN_SH.write_text(run_sh_text())
+an.RUN_SH = RUN_SH  # the analysis reads the pinned base from this copy (the real file still has its placeholders)
+T, C = an.TRT, an.CTRL
+MODS = an.bench_modules(WT)
+
+# 48 synthetic tasks outside R spread over the six groups, plus the two R tasks: 50 pairs
+OUT_PAIRS = [(an.GROUPS[i % 6], f"task-{i:02d}") for i in range(48)]
+PAIRS = [*OUT_PAIRS, *an.R_PAIRS]
+S_RATE = an.S_RATE_EXPECTED
+
+
+def jl(p: Path, rows: list[dict]) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
+def fake_base() -> dict:
+    return {
+        "s_rate": S_RATE,
+        "s_cost": 2.5,
+        "n_outside_r": 48,
+        "pairs": PAIRS,
+        "mods": MODS,
+        "tb_d2": {},
+    }
+
+
+an.check_base = lambda *_: fake_base()  # the real one is exercised on the real round (i) in test_check_base_on_real_data
+
+
+def row(suite: str, task: str, rep: int, passed: bool, cost: float, **kw) -> dict:
+    return {
+        "suite": suite,
+        "task_id": task,
+        "rep": rep,
+        "passed": passed,
+        "cost_usd": cost,
+        "turns": 5,
+        "error": None,
+        **kw,
+    }
+
+
+def snapshot(**o) -> str:
+    """A launch config-snapshot.txt as ab-hn22-run.sh writes it (the git log line of the checkout commit has PR_HEAD as parent)."""
+    v = {"sha": HEAD, "overlay": an.OVERLAY, "pr": PR, "base": BASE, "pkg": PKG_FILES, "bench": BENCH_FILES, "parent": PR} | o
+    return (f"checkout=x sha={v['sha']} overlay_sha={v['overlay']} stamp=s\nROUND_I_INT=a ROUND_I_TB=b ROUND_I_WT=c\n"
+            f"{v['sha']} {v['parent']} diag(bench): suite\n{v['parent']} {BASE} feat: the PR\n"
+            f"origin/main=x merge-base={v['base']}\nRI_SHA={an.RI_SHA} PR_HEAD={v['pr']} BASE_SHA={v['base']}\n"
+            f"packages-delta={' '.join(v['pkg'])}\nbench-delta={' '.join(v['bench'])}\n")  # fmt: skip
+
+
+def make_ab(root: Path, r_pass: dict, out_fail: dict, tb_fail: dict, cost: dict, *, drop=None, extra=None, meta=None,
+            arm_meta=None, audit=None, overlay=an.OVERLAY, internal_meta=None, sched_seed=an.SEED, snap=None,
+            manip="MANIP OK\n") -> Path:  # fmt: skip
+    """r_pass[arm] / out_fail[arm]: passes in each R task (of 20) / failed runs outside R (of 144); tb_fail[arm]: failed TB
+    runs (of 88); cost[arm]: (internal run cost, TB run cost). drop: (arm, group or None, task, rep) removed; extra: arm -> rows."""
+    (root / "launches" / "L").mkdir(parents=True)
+    (root / "launches" / "L" / "config-snapshot.txt").write_text(snapshot(overlay=overlay, **(snap or {})))
+    if manip is not False:
+        (root / "launches" / "L" / "manip-check.txt").write_text(manip)
+    (root / f"suite-{an.SUITE}.json").write_text(json.dumps({"suite": an.SUITE, "tasks": an.TB_TASKS, "n_official": 11}))
+    (root / "meta.json").write_text(json.dumps({"suite": an.SUITE, "k": 8, "model": an.MODEL, "effort": an.EFFORT, "git_sha": HEAD,
+        "not_verified": False, "arms": [T, C], "tasks": an.TB_TASKS, **(meta or {})}))  # fmt: skip
+    (root / "audit.txt").write_text(audit if audit is not None else "SCORE_INTEGRITY: PASS\n")
+    sched = [{"i": i, "group": g, "task": t, "k": an.pair_k(g, t), "arms": [T, C]} for i, (g, t) in enumerate(PAIRS)]
+    (root / "internal").mkdir()
+    (root / "internal" / "schedule.json").write_text(json.dumps({"seed": sched_seed, "arms": [T, C], "model": an.MODEL, "pairs": sched}))
+    for arm in (T, C):
+        (root / "arms" / arm).mkdir(parents=True)
+        (root / "arms" / arm / "meta.json").write_text(json.dumps({"arm": arm, "git_sha": HEAD, "model": an.MODEL, "effort": an.EFFORT,
+            "suite": an.SUITE, "not_verified": False, **(arm_meta or {})}))  # fmt: skip
+        trows = []
+        for n, t in enumerate(an.TB_TASKS):
+            trows += [
+                row(
+                    an.SUITE,
+                    t,
+                    i,
+                    (n * 8 + i) >= tb_fail[arm],
+                    cost[arm][1],
+                    wall_s=100.0,
+                )
+                for i in range(8)
+            ]
+        jl(root / "arms" / arm / "runs.jsonl", trows + (extra or {}).get(arm, []))
+        nfail = out_fail[arm]
+        for g in an.GROUPS:
+            (root / "internal" / arm / g).mkdir(parents=True)
+            gm = {"arm": arm, "git_sha": HEAD, "model": an.MODEL, "effort": an.EFFORT, "overlay_sha": an.OVERLAY, "not_verified": False, "jobs": 3,
+                  "tier": an.TIER[g], **(internal_meta or {})}  # fmt: skip
+            (root / "internal" / arm / g / "meta.json").write_text(json.dumps(gm))
+            irows = []
+            for gg, t in PAIRS:
+                if gg != g:
+                    continue
+                for i in range(an.pair_k(gg, t)):
+                    if (gg, t) in an.R_PAIRS:
+                        p = i < r_pass[arm]
+                    else:
+                        idx = OUT_PAIRS.index((gg, t)) * 3 + i
+                        p = idx >= nfail
+                    irows.append(row(gg, t, i, p, cost[arm][0]))
+            if drop and drop[0] == arm and drop[1] == g:
+                irows = [r for r in irows if (r["task_id"], r["rep"]) != drop[2:]]
+            jl(root / "internal" / arm / g / "runs.jsonl", irows)
+    return root
+
+
+def args(ab: Path, out: Path) -> list[str]:
+    """CLI args; the round (i) dirs are stubs holding only the files whose hashes the result records (check_base is stubbed)."""
+    ri_int, ri_tb = ab.parent / "ri-int", ab.parent / "ri-tb"
+    ri_int.mkdir(parents=True, exist_ok=True)
+    (ri_int / "schedule.json").write_text("{}")
+    for g in an.GROUPS:
+        jl(ri_int / T / g / "runs.jsonl", [])
+    jl(ri_tb / "arms" / T / "runs.jsonl", [])
+    return ["--round-i-int", str(ri_int), "--round-i-tb", str(ri_tb), "--wt", str(WT), "--ab", str(ab), "--head", HEAD,
+            "--out", str(out)]  # fmt: skip
+
+
+def run(argv: list[str]) -> tuple[int, str, str]:
+    o, e = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(o), contextlib.redirect_stderr(e):
+        rc = an.main(argv)
+    return rc, o.getvalue(), e.getvalue()
+
+
+def good(**over) -> dict:
+    kw = {"r_pass": {T: 14, C: 4}, "out_fail": {T: 20, C: 20}, "tb_fail": {T: 20, C: 20},
+          "cost": {T: (0.5, 0.5), C: (0.5, 0.5)}}  # fmt: skip
+    return kw | over
+
+
+def case(**kw):
+    """Builds a synthetic A/B dir, runs the analysis; (rc, stdout, stderr, out dir written, result json or None)."""
+    mk = {
+        k: kw.pop(k)
+        for k in (
+            "drop",
+            "extra",
+            "meta",
+            "arm_meta",
+            "audit",
+            "overlay",
+            "internal_meta",
+            "sched_seed",
+            "snap",
+            "manip",
+        )
+        if k in kw
+    }
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        ab = make_ab(root / "ab", **good(**kw), **mk)
+        rc, out, err = run(args(ab, root / "out"))
+        f = root / "out" / "hn22-ab-result.json"
+        return (
+            rc,
+            out,
+            err,
+            (root / "out").exists(),
+            json.loads(f.read_text()) if f.exists() else None,
+        )
+
+
+def verdict(**kw) -> dict:
+    rc, out, err, _, res = case(**kw)
+    assert rc == 0 and res and not err, (rc, err)
+    assert res["verdict"] in out.splitlines()[0] and "Frase curta, só nas 20 tarefas" in out
+    res["verdict"] = res["long_verdict"]  # the cases of this file are about the conditions of the long sentence
+    return res
+
+
+def refused(why: str, **kw) -> None:
+    rc, out, err, written, res = case(**kw)
+    assert rc == 2 and out == "" and not written and res is None, (rc, out, err)
+    assert err.startswith("NAO MEDIDO: ") and why in err, err
+
+
+def test_adota_and_the_result_files():
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        rc, out, err = run(args(make_ab(root / "ab", **good()), root / "out"))
+        res = json.loads((root / "out" / "hn22-ab-result.json").read_text())
+        assert rc == 0 and err == "" and out.splitlines()[0].endswith("ADOTA")
+        assert (root / "out" / "hn22-ab-result.md").read_text() + "\n" == out
+        assert res["verdict"] == "ADOTA" and res["failing"] == [] and res["p_delta_acc_r_only"] >= 0.8 and res["delta_acc"] > 0
+        assert abs(res["arms"][T]["acc"] - (S_RATE + 0.7 + 0.7) / 50) < 1e-9
+        assert res["arms"][T]["r_rates"] == {
+            "s5/multi-timekit": 0.7,
+            "s4/plan-people-store-v2": 0.7,
+        }
+        assert res["arms"][C]["r_rates"]["s5/multi-timekit"] == 0.2
+        assert res["tb"]["passes"] == {T: 68, C: 68} and res["tb"]["n_per_arm"] == 88 and not res["tb"]["veto"]
+        assert res["arms"][T]["passes_outside_r"] == 124 and not res["internal_veto"]
+        assert abs(res["cps_ratio"] - 0.5 / 0.5 * res["arms"][C]["acc"] / res["arms"][T]["acc"]) < 1e-9
+        assert set(res["inputs"]) >= {
+            "tool",
+            "suite",
+            "ab_audit",
+            "round_i_tb_runs",
+            f"tb_{T}_runs",
+            f"internal_{C}_s5_runs",
+        }
+        assert res["secondary"][T]["internal_turns_per_run"] == 5 and res["secondary"][T]["multi_timekit"]["runs"] == 20
+        assert "acerto medido nas 50" in out and "6_tb_cps_ratio" in out and "bench-pr" in out
+
+
+def test_nao_adota_by_accuracy_and_by_each_cost_ratio():
+    res = verdict(r_pass={T: 4, C: 4})
+    assert res["verdict"] == "NAO ADOTA" and res["failing"] == ["1_p_delta_acc_r_only"]
+    res = verdict(cost={T: (0.53, 0.5), C: (0.5, 0.5)})  # 6% dearer runs, higher accuracy: ratio under 1.05
+    assert res["verdict"] == "ADOTA" and 1 < res["cps_ratio"] < 1.05
+    res = verdict(cost={T: (0.6, 0.5), C: (0.5, 0.5)})  # 20% dearer: over the internal limit of this A/B
+    assert res["failing"] == ["2_internal_cps_ratio"] and 1.05 < res["cps_ratio"] < 1.25
+    res = verdict(r_pass={T: 4, C: 4}, cost={T: (0.5, 0.7), C: (0.5, 0.5)})
+    assert "3_tb_cost_ratio" in res["failing"] and res["tb"]["cost_ratio"] > 1.25
+    res = verdict(cost={T: (0.7, 0.5), C: (0.5, 0.5)})
+    assert res["verdict"] == "NAO ADOTA" and "2_internal_cps_ratio" in res["failing"]
+
+
+def test_tb_cps_ratio_is_a_condition_of_its_own():
+    # cost per run 1.2x (under 1.25) but 61 of 88 passes against 68: US$/solved 1.2 * 68 / 61 = 1.34, no veto (7 behind)
+    res = verdict(tb_fail={T: 27, C: 20}, cost={T: (0.5, 0.6), C: (0.5, 0.5)})
+    assert res["failing"] == ["6_tb_cps_ratio"] and not res["tb"]["veto"] and res["tb"]["cost_ratio"] < 1.25
+    assert abs(res["tb"]["cps_ratio"] - 1.2 * 68 / 61) < 1e-9 and abs(res["tb"]["cps"][T] - 0.6 / (61 / 88)) < 1e-9
+    assert verdict(tb_fail={T: 20, C: 27}, cost={T: (0.5, 0.6), C: (0.5, 0.5)})["verdict"] == "ADOTA"  # more passes pay the cost
+    # an arm without any TB pass: infinite US$/solved (treatment) fails; a control without pass leaves the ratio at 0
+    runs = {a: {k: [(1, 1.0)] * (20 if k in an.R_PAIRS else 3) for k in PAIRS} for a in (T, C)}
+    tb = {a: {t: [(0, 1.0)] * 8 for t in an.TB_TASKS} for a in (T, C)}
+    both = an.analyze(S_RATE, runs, tb, n_boot=20)
+    assert both["tb"]["cps_ratio"] == float("inf") and "6_tb_cps_ratio" in both["failing"]
+    tb[T] = {t: [(1, 1.0)] * 8 for t in an.TB_TASKS}
+    assert an.analyze(S_RATE, runs, tb, n_boot=20)["tb"]["cps_ratio"] == 0.0
+
+
+def test_primary_varies_only_r_and_the_full_50_delta_is_printed():
+    res = verdict(out_fail={T: 23, C: 20})  # 3 passes lost outside R: tolerated (the veto fires at 4)
+    assert res["verdict"] == "ADOTA" and res["failing"] == []
+    assert abs(res["delta_acc"] - 0.02) < 1e-9  # R only: (0.7 - 0.2) * 2 / 50
+    assert abs(res["delta_acc_full"]) < 1e-9  # all 50 measured: the 3 lost passes (1.0 of rate) cancel the R gain
+    lo, hi = res["delta_acc_full_ic90"]
+    assert lo <= 0 <= hi and res["arms"][T]["acc_full"] < res["arms"][T]["acc"]
+    assert res["conditions"]["1_p_delta_acc_r_only"]["rule"].startswith("P(delta acc internal > 0), only the 2 R tasks vary")
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        _, out, _ = run(args(make_ab(root / "ab", **good(out_fail={T: 23, C: 20})), root / "out"))
+        assert "não mostrado" in out and "acerto medido nas 50" in out and "tolerad" in out
+
+
+def test_nao_adota_by_each_veto():
+    res = verdict(out_fail={T: 24, C: 20})  # treatment 4 passes behind over the 48 tasks outside R
+    assert res["internal_veto"] and "4_no_internal_veto" in res["failing"]
+    res = verdict(out_fail={T: 23, C: 20})  # 3 behind: no veto
+    assert not res["internal_veto"] and "4_no_internal_veto" not in res["failing"]
+    res = verdict(tb_fail={T: 28, C: 20})  # 8 behind of 88
+    assert res["tb"]["veto"] and "5_no_tb_veto" in res["failing"]
+    res = verdict(tb_fail={T: 27, C: 20})
+    assert not res["tb"]["veto"]
+
+
+def test_analyze_is_deterministic_and_ic90_ordered():
+    a = case(**good())[4]
+    b = case(**good())[4]
+    assert a == b
+    lo, hi = a["delta_acc_ic90"]
+    assert lo <= a["delta_acc"] <= hi and a["cps_ratio_ic90"][0] <= a["cps_ratio_ic90"][1]
+
+
+def test_agent_out_counts_5_2_in_tool_calls_only():
+    with tempfile.TemporaryDirectory() as d:
+        ab = Path(d)
+        art = ab / "internal" / T / "s5" / "artifacts"
+        art.mkdir(parents=True)
+        call = {
+            "type": "tool_execution_start",
+            "toolName": "bash",
+            "args": {"command": "python -c 'cron(\"5/2\")'"},
+        }
+        text = {"type": "message_end", "message": {"content": "I will test 5/2"}}
+        (art / "s5-multi-timekit-0.agent.out").write_text(json.dumps(text) + "\nnot json\n" + json.dumps(call) + "\n")
+        (art / "s5-multi-timekit-1.agent.out").write_text(json.dumps(text) + "\n")
+        other = {**call, "args": {"command": "echo 15/25 x5/2 5/20"}}  # not the value: 15/25, x5/2 and 5/20 are other tokens
+        (art / "s5-multi-timekit-2.agent.out").write_text(json.dumps(other) + "\n")
+        rows = [{"suite": "s5", "task_id": "multi-timekit", "rep": i} for i in range(4)]
+        got = an.agent_out_runs_outside_list(ab / "internal", T, rows)
+        assert got == {"runs_testing_5_2": 1, "runs": 4, "runs_without_agent_out": 1}
+    for text, hit in (("5/2 * * * *", True), ('cron("5/2")', True), ("15/25", False), ("x5/2", False), ("5/2/1", False), ("5/20", False)):
+        assert bool(an.OUTSIDE_LIST.search(text)) is hit, text
+
+
+def test_nao_medido_head_meta_and_audit():
+    refused("meta.json", meta={"git_sha": "b" * 40})
+    refused("meta.json", meta={"k": 4})
+    refused("meta.json", meta={"model": "other"})
+    refused("meta.json", meta={"not_verified": True})
+    refused("arms/nycode/meta.json", arm_meta={"effort": "high"})
+    refused("are not exactly", meta={"arms": [T]})
+    refused("SCORE_INTEGRITY", audit="SCORE_INTEGRITY: FAIL\n")
+    refused("overlay recorded", overlay="deadbeef")
+    refused("meta.json", internal_meta={"git_sha": "b" * 40})
+    refused("overlay_sha", internal_meta={"overlay_sha": "deadbeef"})
+    refused("jobs", internal_meta={"jobs": 4})
+    refused("effort", internal_meta={"effort": "high"})  # part A meta pins the effort like part B
+    refused("effort", internal_meta={"effort": None})
+    refused("not the design", sched_seed=1)
+
+
+def with_run_sh(text: str, why: str) -> None:
+    other = RUN_SH.parent / "other.sh"
+    other.write_text(text)
+    an.RUN_SH = other
+    try:
+        refused(why)
+    finally:
+        an.RUN_SH = RUN_SH
+
+
+def test_nao_medido_pinned_base_placeholders_in_the_run_script():
+    with_run_sh(run_sh_text(pr="TBD"), "PR_HEAD in other.sh is TBD")
+    with_run_sh(run_sh_text(base="TBD"), "BASE_SHA in other.sh is TBD")
+    with_run_sh(run_sh_text(base="d" * 39), "not a full sha")
+    with_run_sh(run_sh_text(pkg=[]), "EXPECTED_PKG_DELTA")
+    with_run_sh(run_sh_text(bench=[]), "EXPECTED_BENCH_DELTA")
+    with_run_sh("", "PR_HEAD in other.sh is missing")
+    assert an.pinned_consts() == {"PR_HEAD": PR, "BASE_SHA": BASE, "EXPECTED_PKG_DELTA": PKG_FILES,
+                                  "EXPECTED_BENCH_DELTA": BENCH_FILES, "SUITE_SHA256": "0" * 64}  # fmt: skip
+
+
+def test_nao_medido_launch_snapshots_and_manipulation_check():
+    refused("sha= is", snap={"sha": "b" * 40})
+    refused("PR_HEAD= is", snap={"pr": "e" * 40})
+    refused("BASE_SHA= is", snap={"base": "e" * 40})
+    refused("packages-delta= is", snap={"pkg": PKG_FILES[:1]})
+    refused("bench-delta= is", snap={"bench": [*BENCH_FILES, "bench/z.py"]})
+    refused("bench-delta= is", snap={"bench": []})
+    refused("is not a commit on PR_HEAD", snap={"parent": "e" * 40})  # --head is not PR_HEAD plus the suite commit
+    refused("manip-check.txt that is exactly", manip=False)
+    refused("manip-check.txt that is exactly", manip="MANIP FAIL: x\n")
+    refused("manip-check.txt that is exactly", manip="== noise\nMANIP OK\n")
+    assert verdict(snap={"pkg": PKG_FILES[::-1]})["verdict"] == "ADOTA"  # the delta is a set of files, any order
+    with tempfile.TemporaryDirectory() as d:  # a second launch with another sha is refused even when the first is fine
+        ab = make_ab(Path(d) / "ab", **good())
+        (ab / "launches" / "M").mkdir()
+        (ab / "launches" / "M" / "config-snapshot.txt").write_text(snapshot(base="e" * 40))
+        rc, out, err = run(args(ab, Path(d) / "out"))
+        assert rc == 2 and out == "" and "M/config-snapshot.txt: BASE_SHA=" in err
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / "launches").mkdir()
+        try:
+            an.check_launches(Path(d), HEAD, an.pinned_consts())
+        except an.NaoMedido as e:
+            assert "no launches" in str(e)
+        else:
+            raise AssertionError("no launches")
+
+
+def test_nao_medido_rows():
+    base = {"suite": an.SUITE, "cost_usd": 0.1, "error": None, "passed": True}
+    refused(
+        "outside the design",
+        extra={T: [{**base, "task_id": "terminal-bench/other", "rep": 0}]},
+    )
+    refused(
+        "not exactly the design",
+        extra={T: [{**base, "task_id": an.TB_TASKS[0], "rep": 8}]},
+    )
+    refused("duplicated", extra={C: [{**base, "task_id": an.TB_TASKS[0], "rep": 0}]})
+    refused(
+        "reused from a cache",
+        extra={T: [{**base, "task_id": an.TB_TASKS[0], "rep": 0, "reused_from_cache": True}]},
+    )
+    refused("not exactly the design", drop=(T, "s5", "multi-timekit", 3))
+    refused("not exactly the design", drop=(C, an.GROUPS[0], "task-00", 0))
+    nocost = {**base, "task_id": an.TB_TASKS[0], "rep": 9, "cost_usd": None}
+    refused("without a numeric cost_usd", extra={T: [nocost]})
+
+
+def test_nao_medido_unreadable_and_cli_usage():
+    with tempfile.TemporaryDirectory() as d:
+        ab = make_ab(Path(d) / "ab", **good())
+        (ab / "audit.txt").unlink()
+        rc, out, err = run(args(ab, Path(d) / "out"))
+        assert rc == 2 and out == "" and err.startswith("NAO MEDIDO: ") and "audit.txt" in err
+        (ab / "audit.txt").write_text("SCORE_INTEGRITY: PASS\n")
+        (ab / "arms" / T / "runs.jsonl").write_text("{broken\n")
+        rc, out, err = run(args(ab, Path(d) / "out"))
+        assert rc == 2 and out == "" and "NAO MEDIDO" in err and not (Path(d) / "out").exists()
+    for argv in (["--round-i-int", "x", "--round-i-tb", "y", "--wt", "z"],
+                 ["--round-i-int", "x", "--round-i-tb", "y", "--wt", "z", "--check-base", "--head", "h"]):  # fmt: skip
+        with contextlib.redirect_stderr(io.StringIO()):
+            try:
+                an.main(argv)
+            except SystemExit as e:
+                assert e.code == 2
+            else:
+                raise AssertionError(argv)
+
+
+def test_check_cells_refuses_missing_infra_and_cost():
+    by = {"t": [{"task_id": "t", "rep": i, "passed": True, "cost_usd": 0.1} for i in range(2)]}
+    an.check_cells("x", by, {"t": 2}, MODS)
+    for bad, why in (
+        (by | {"u": by["t"]}, "outside"),
+        ({"t": by["t"][:1]}, "1 missing"),
+    ):
+        try:
+            an.check_cells("x", bad, {"t": 2}, MODS)
+        except an.NaoMedido as e:
+            assert why in str(e)
+        else:
+            raise AssertionError(why)
+
+
+def test_check_base_on_real_data():
+    ri_int, ri_tb = (
+        BENCH / "g18-round-i-int-7423f7fe2fa2",
+        BENCH / "g18-round-i-tb21-7423f7fe2fa2",
+    )
+    if not (ri_int.is_dir() and ri_tb.is_dir()):
+        print("skip  (no round (i) dirs)", end=" ")
+        return
+    # the stub replaced check_base in `an`: load a pristine copy of the module for this test
+    pristine = importlib.util.module_from_spec(spec)
+    sys.modules["hn22_ab_analyze_real"] = pristine
+    spec.loader.exec_module(pristine)
+    pristine.wt_state = lambda wt: (pristine.RI_SHA, True)
+    b = pristine.check_base(ri_int, ri_tb, WT)
+    assert abs(b["s_rate"] - pristine.S_RATE_EXPECTED) < 1e-3 and b["n_outside_r"] == 48 and len(b["pairs"]) == 50
+    assert set(b["tb_d2"]) == set(pristine.TB_TASKS) and all(v["n"] == 4 for v in b["tb_d2"].values())
+    pristine.wt_state = lambda wt: (
+        "0" * 40,
+        True,
+    )  # a checkout at another commit is not the round (i) code
+    try:
+        pristine.check_base(ri_int, ri_tb, WT)
+    except pristine.NaoMedido as e:
+        assert "is at" in str(e)
+    else:
+        raise AssertionError("another commit")
+    pristine.wt_state = lambda wt: (pristine.RI_SHA, True)
+    pristine.RI_SHA = "1" * 40  # the metas of the round (i) dirs name another git_sha
+    try:
+        pristine.check_base(ri_int, ri_tb, WT)
+    except pristine.NaoMedido as e:
+        assert "RI_SHA" in str(e)
+    else:
+        raise AssertionError("another meta sha")
+
+
+if __name__ == "__main__":
+    names = [n for n in sorted(globals()) if n.startswith("test_")]
+    for n in names:
+        globals()[n]()
+        print(f"ok  {n}")
+    print(f"self-test ok ({len(names)} cases)")

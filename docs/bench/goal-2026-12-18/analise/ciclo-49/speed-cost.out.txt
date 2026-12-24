@@ -1,0 +1,4 @@
+k 16, internal 20    gains measured so far (+2.7 at half): TB 0.57 | 0.52 -> (a) 0.44   if the queue confirms (+4.5 at half): TB 0.84 | 0.83 -> (a) 0.67
+k 10, internal 20    gains measured so far (+2.7 at half): TB 0.52 | 0.47 -> (a) 0.39   if the queue confirms (+4.5 at half): TB 0.77 | 0.76 -> (a) 0.61
+k 8, internal 20     gains measured so far (+2.7 at half): TB 0.49 | 0.45 -> (a) 0.38   if the queue confirms (+4.5 at half): TB 0.71 | 0.71 -> (a) 0.57
+k 4, internal 3      gains measured so far (+2.7 at half): TB 0.41 | 0.39 -> (a) 0.27   if the queue confirms (+4.5 at half): TB 0.58 | 0.58 -> (a) 0.39

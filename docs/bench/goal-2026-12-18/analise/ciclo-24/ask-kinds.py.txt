@@ -1,0 +1,33 @@
+"""Cycle 24, exploratory (read-only): over the stored Nycode-like TB runs (same rows as cpu-view.py), how the model reads the
+CPU count: runs that use nproc, and runs that only use a reader the change does not reach (lscpu, /proc/cpuinfo, Python's
+os.cpu_count). Usage: ask-kinds.py [--all]"""
+
+import re
+from collections import Counter
+from importlib import util
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+spec = util.spec_from_file_location("cv", here / "cpu-view.py")
+assert spec and spec.loader
+cv = util.module_from_spec(spec)
+spec.loader.exec_module(cv)
+
+KINDS = {"nproc": r"\bnproc\b", "lscpu": r"\blscpu\b", "cpuinfo": r"/proc/cpuinfo", "cpu_count": r"cpu_count"}
+total, runs, only_other = 0, Counter(), Counter()
+for _, _, kind, name, r in cv.rows(None):
+    if kind != "nycode":
+        continue
+    cs = cv.commands(Path(str(r.get("trial_dir") or "")).expanduser())
+    if not cs:
+        continue
+    total += 1
+    text = "\n".join(c for c, _ in cs)
+    used = {k for k, pattern in KINDS.items() if re.search(pattern, text)}
+    runs.update(used)
+    if used and "nproc" not in used:
+        only_other[name, "+".join(sorted(used))] += 1
+print(f"{total} runs with a trace; runs that use each reader: {dict(runs)}")
+print(f"runs that read the count without nproc: {sum(only_other.values())}")
+for key, n in only_other.most_common():
+    print("  ", *key, n)

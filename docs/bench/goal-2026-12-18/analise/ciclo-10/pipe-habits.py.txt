@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Cycle 10 scouting 2026-12-21 (read-only, exploratory, decides nothing): pipe habits in shell commands per arm over
+round (i) TB trajectories (ATIF agent/trajectory.json): share of shell calls with `| tail`, `| head`, `| grep`, an
+exit-status check (`echo $?`, PIPESTATUS, pipefail), and runs where a shell result shows a signal death
+("Segmentation fault", "Aborted", "core dumped", exit 13x). Usage: pipe-habits.py <round dir>"""
+
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+root = Path(sys.argv[1]) / "arms"
+PATS = {
+    "tail": re.compile(r"\|\s*tail\b"),
+    "head": re.compile(r"\|\s*head\b"),
+    "grep": re.compile(r"\|\s*grep\b"),
+    "status": re.compile(r"echo\s+\$\?|PIPESTATUS|pipefail"),
+}
+SIG = re.compile(r"Segmentation fault|core dumped|Aborted|\b13[4-9]\b")
+for arm_dir in sorted(root.iterdir()):
+    calls, hits, runs, sig_runs = 0, Counter(), 0, 0
+    for tj in arm_dir.glob("harbor/*/*/agent/trajectory.json"):
+        runs += 1
+        try:
+            steps = json.loads(tj.read_text())["steps"]
+        except (OSError, ValueError, KeyError):
+            continue
+        sig = False
+        for s in steps:
+            for c in s.get("tool_calls") or []:
+                if c.get("function_name", "").lower() != "bash":
+                    continue
+                cmd = str((c.get("arguments") or {}).get("command") or "")
+                calls += 1
+                for k, p in PATS.items():
+                    hits[k] += bool(p.search(cmd))
+            for r in (s.get("observation") or {}).get("results") or []:
+                text = r.get("content") if isinstance(r.get("content"), str) else json.dumps(r.get("content"))
+                sig |= bool(SIG.search(text or ""))
+        sig_runs += sig
+    print(f"{arm_dir.name:12} runs {runs} shell calls {calls} " + "  ".join(f"{k} {v / max(calls, 1):.3f}" for k, v in hits.items())
+          + f"  runs with a signal death shown {sig_runs}")  # fmt: skip

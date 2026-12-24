@@ -1,0 +1,16 @@
+"""Pass counts of the H-N10 suite tasks over every stored Nycode TB run listed in tokens.jsonl (a pass = `ok`)."""
+import json
+from collections import defaultdict
+
+T = ["custom-memory-heap-crash", "extract-elf", "gpt2-codegolf", "pypi-server", "vulnerable-secret", "write-compressor"]
+n = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+with open("/tmp/goal18/c26/tokens.jsonl") as fh:
+    for line in fh:
+        r = json.loads(line)
+        if r["task"] in T:
+            c = n[r["task"]][r["src"]]
+            c[0] += bool(r["ok"])
+            c[1] += 1
+for t in T:
+    a, b = (sum(v[i] for v in n[t].values()) for i in (0, 1))
+    print(f"{t}: {a}/{b}  " + "; ".join(f"{s} {v[0]}/{v[1]}" for s, v in sorted(n[t].items())))

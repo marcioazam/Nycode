@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Cycle 46 (read-only): requests that ask for the best possible result with no number to reach ("as fast as possible", "minimize", "the best ..."), Terminal-Bench 2.1
+and the internal suites, with the loss of the stored Nycode runs. Prints the words around the match; security tasks apart. Usage: superlative.py <calls.jsonl>"""
+import json, re, sys
+from collections import defaultdict
+from pathlib import Path
+T18 = Path(__file__).resolve().parents[2]
+SEC = re.compile(r"feal|7z|filter-js|vulnerab|model-extraction|password|sanitize|crack|^dna|^protein")
+BEST = re.compile(r"as (?:\w+ )?\w+ as (?:you can|possible)|\b(?:fast|small|short|larg|high|low|long|simpl|great|quick)est\b|\b(?:minimi[sz]|maximi[sz]|optimi[sz])\w*|\bbest\b|\bmost (?:efficient|accurate|likely|compact)\b|\boptimal\b", re.I)
+runs = defaultdict(dict)
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line); runs[c["task"]][c["trial"]] = c["ok"]
+PACK = Path.home() / ".cache/harbor/tasks/packages/terminal-bench"
+for t in sorted(p.name for p in PACK.iterdir()):
+    f = next((PACK / t).glob("*/instruction.md"), None)
+    if not f or SEC.search(t): continue
+    s = " ".join(f.read_text().split())
+    m = list(BEST.finditer(s))
+    v = list(runs.get(t, {}).values())
+    if m and v: print(f"{t:36} {sum(v)}/{len(v)}  " + " || ".join(s[max(0, x.start() - 45):x.end() + 45] for x in m[:4]))
+for t in sorted((T18 / "research/cycle38/internal/tasks").iterdir()):
+    s = " ".join((t / "1/instruction.md").read_text().split()); m = list(BEST.finditer(s))
+    if m: print("internal", t.name, " || ".join(s[max(0, x.start() - 45):x.end() + 45] for x in m[:3]))

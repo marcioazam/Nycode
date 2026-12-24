@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Self-test of prefix-budget.py on synthetic rounds built from round (i)'s TB nycode rows and the meta.json of a real
+bench-pr round (read-only on the bench data; temp dirs only). Run from ~/source/nycode-bench-g18:
+python3 test_prefix_budget.py"""
+
+import contextlib
+import functools
+import hashlib
+import importlib.util
+import io
+import json
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("prefix_budget", HERE / "prefix-budget.py")
+assert spec and spec.loader
+pb = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pb)
+cp = pb.load_tool()
+cp.side = functools.cache(cp.side)  # round (i) is read once for all cases
+pb.load_tool = lambda: cp
+
+RI_RUNS = pb.RI / "arms/nycode/runs.jsonl"
+PR_META = json.loads((pb.RUNS / "a9c422f4c49495c37d9e59266ec2c389c30089ab/meta.json").read_text())  # PR #659's round
+ri = cp.side(RI_RUNS)
+TASKS = sorted(cp.medians(ri.by, sorted(ri.by)))[:4]
+MED = cp.medians(ri.by, TASKS)
+ROWS = {t: next(r for r in cp.load(RI_RUNS) if cp.task(r) == t) for t in TASKS}
+tmp = Path(tempfile.mkdtemp(prefix="prefix-budget-test-"))
+pb.RUNS = tmp
+
+
+def write_round(d: Path, deltas: list[float], meta: dict[str, object]) -> None:
+    d.mkdir(parents=True)
+    rows = [{**ROWS[t], "rep": 0, "first_request_tokens": int(MED[t] + x)} for t, x in zip(TASKS, deltas)]
+    (d / "runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    (d / "meta.json").write_text(json.dumps(meta))
+
+
+def bench_pr(name: str, deltas: list[float], drop: str = "", **meta: object) -> str:
+    """A bench-pr round of a made-up head: the real round's meta.json with that git_sha; returns the head."""
+    head = hashlib.sha1(name.encode()).hexdigest()
+    m = {**PR_META, "git_sha": head, **meta}
+    m.pop(drop, None)
+    write_round(tmp / head, deltas, m)
+    names[head] = name
+    return head
+
+
+def run(*argv: str) -> tuple[int, str]:
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        try:
+            rc = pb.main(list(argv))
+        except SystemExit as e:
+            return 1, out.getvalue() + str(e.code)
+    return rc, out.getvalue()
+
+
+def expect(want: str, why: str, *argv: str) -> None:
+    """`why`: text the output must hold, so a case cannot pass for another reason."""
+    rc, text = run(*argv)
+    got = "REFUSED" if "REFUSED" in text else ("PASS" if rc == 0 else "FAIL")
+    assert got == want and why in text, f"{argv}: want {want} ({why!r}), got {got} (rc {rc}):\n{text}"
+    print(f"ok {want}: {' '.join(names.get(a, a).replace(str(tmp), '<tmp>') for a in argv)}")
+
+
+names: dict[str, str] = {}
+expect("PASS", "adds 47.0", "direct", bench_pr("add-47", [47] * 4))
+expect("PASS", "removes 30.0", "direct", bench_pr("cut-30", [-30] * 4))
+expect("PASS", "sum +165.0", "direct", bench_pr("add-165", [165] * 4))
+expect("FAIL", "sum +166.0", "direct", bench_pr("add-166", [166] * 4))
+expect("REFUSED", "spread 13", "direct", bench_pr("spread", [47, 47, 47, 60]))
+expect("REFUSED", "2 tasks", "direct", bench_pr("two-tasks", [47, 47]))
+for key, bad in (("arm", "ny-pi"), ("tier", "smoke"), ("git_sha", "deadbeef"), ("errors", ["s1: x"]),
+                 ("not_verified", True), ("overlay_sha", "0" * 16), ("model", "other"), ("effort", "high")):  # fmt: skip
+    expect("REFUSED", f"the round's {key} is", "direct", bench_pr(f"bad-{key}", [47] * 4, **{key: bad}))
+    expect("REFUSED", f"the round's {key} is None", "direct", bench_pr(f"no-{key}", [47] * 4, drop=key))
+expect("REFUSED", "the round's not_verified is 0,", "direct", bench_pr("zero-is-not-false", [47] * 4, not_verified=0))
+for linked in ("runs.jsonl", "meta.json"):  # one file of the round points to another round's
+    head, other = bench_pr(f"link-{linked}", [47] * 4), bench_pr(f"other-{linked}", [47] * 4)
+    other_file = tmp / other / linked
+    other_file.write_text((tmp / head / linked).read_text())
+    (tmp / head / linked).unlink()
+    (tmp / head / linked).symlink_to(other_file)
+    expect("REFUSED", "is a link", "direct", head)
+expect("REFUSED", "no bench-pr round", "direct", "0" * 40)
+expect("REFUSED", "not a full commit sha", "direct", bench_pr("short", [47] * 4)[:12])
+expect("REFUSED", "not a full commit sha", "direct", str(tmp / bench_pr("path", [47] * 4) / "runs.jsonl"))
+expect("PASS", "sum +165.0", "parts", "tokens:x:165")
+expect("FAIL", "sum +166.0", "parts", "tokens:x:166")
+expect("FAIL", "sum +211.0", "parts", "tokens:hn6:47", "tokens:hn8:85", "tokens:hn3r:79")
+for bad_n in ("-140", "-inf", "inf", "nan"):
+    expect("REFUSED", "finite and >= 0", "parts", "tokens:a:300", f"tokens:b:{bad_n}")
+ab = tmp / "ab"
+for arm, x in (("t", 47), ("c", 0)):
+    write_round(ab / "arms" / arm, [x] * 4, {**PR_META, "arm": "nycode"})
+expect("PASS", "sum +47.0", "parts", f"ab:{ab}:t:c")
+expect("PASS", "sum -47.0", "parts", f"cut:{ab}:c:t")
+expect("PASS", "sum +153.0", "parts", "tokens:x:200", f"cut:{ab}:c:t")
+expect("REFUSED", "same arm", "parts", f"ab:{ab}:t:t")
+expect("REFUSED", "wrong sign for ab:", "parts", f"ab:{ab}:c:t")
+expect("REFUSED", "wrong sign for cut:", "parts", f"cut:{ab}:t:c")
+expect("REFUSED", "wrong sign for ab:", "parts", f"ab:{ab}:t:c", f"ab:{ab}:c:t")
+expect("REFUSED", "bad part", "parts", f"ab:{ab}:t")
+expect("REFUSED", "bad part", "parts", "nope:1")
+expect("REFUSED", "bad part", "parts", "--allow-reduction", f"ab:{ab}:c:t")
+pins = dict(pb.RI_SHA16)
+for arm in pins:
+    pb.RI_SHA16 = {**pins, arm: "0" * 16}
+    expect("REFUSED", "is not the pinned", "parts", "tokens:x:1")
+print("all ok")

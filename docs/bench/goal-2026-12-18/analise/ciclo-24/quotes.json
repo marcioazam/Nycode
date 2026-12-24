@@ -1,0 +1,122 @@
+[
+  {
+    "id": "coreutils-manual",
+    "url": "https://www.gnu.org/software/coreutils/manual/html_node/nproc-invocation.html",
+    "quote": "will determine the minimum and maximum returned value respectively"
+  },
+  {
+    "id": "coreutils-news-98",
+    "url": "https://raw.githubusercontent.com/coreutils/coreutils/master/NEWS",
+    "quote": "nproc now honors any cgroup v2 configured CPU quotas"
+  },
+  {
+    "id": "tesseract-faq",
+    "url": "https://tesseract-ocr.github.io/tessdoc/FAQ.html",
+    "quote": "To disable multithreading, use OMP_THREAD_LIMIT=1"
+  },
+  {
+    "id": "libgomp-wait-policy",
+    "url": "https://gcc.gnu.org/onlinedocs/libgomp/OMP_005fWAIT_005fPOLICY.html",
+    "quote": "If undefined, threads wait actively for a short time before waiting passively"
+  },
+  {
+    "id": "libgomp-spincount",
+    "url": "https://gcc.gnu.org/onlinedocs/libgomp/GOMP_005fSPINCOUNT.html",
+    "quote": "If undefined, 0 is used when OMP_WAIT_POLICY is PASSIVE, 300,000 is used when OMP_WAIT_POLICY is undefined"
+  },
+  {
+    "id": "nemo-gym",
+    "url": "https://docs.nvidia.com/nemo/gym/main/infrastructure/sandbox/opensandbox-best-practices/",
+    "quote": "is the portable mitigation: it injects cap variables derived from"
+  },
+  {
+    "id": "nemo-gym-host-cores",
+    "url": "https://docs.nvidia.com/nemo/gym/main/infrastructure/sandbox/opensandbox-best-practices/",
+    "quote": "report the host’s cores (often 128–192), not your limit"
+  },
+  {
+    "id": "moyai-1459",
+    "url": "https://github.com/BerriAI/moyai/pull/1459",
+    "quote": "instead of the host CPU count"
+  },
+  {
+    "id": "vals-60",
+    "url": "https://github.com/vals-ai/terminal-bench-benchmark-service/pull/60",
+    "quote": "in the same container finished all 5 iterations in 14s with"
+  },
+  {
+    "id": "nemo-helix-3666",
+    "url": "https://github.com/NVIDIA-NeMo/nemo-helix/pull/3666",
+    "quote": "get throttled to a crawl, and ML verifiers time out"
+  },
+  {
+    "id": "nemo-gym-5016",
+    "url": "https://github.com/NVIDIA-NeMo/Gym/issues/5016",
+    "quote": "container sees every core on the host (124 on our nodes), and test suites size their thread pools to it"
+  },
+  {
+    "id": "orbit-188",
+    "url": "https://github.com/AgentsLastExam/orbit/issues/188",
+    "quote": "A program that sizes itself to the machine starts one thread or process per Host CPU and is then throttled to N CPUs of time"
+  },
+  {
+    "id": "bob-24-threads",
+    "url": "https://timetobuildbob.com/blog/twenty-four-threads-in-four-cpus/",
+    "quote": "Any runtime that auto-sizes a thread pool"
+  },
+  {
+    "id": "data-table-3300",
+    "url": "https://github.com/Rdatatable/data.table/issues/3300",
+    "quote": "Cannot form a team with 24 threads, using 2 instead"
+  },
+  {
+    "id": "tensorflow-61328",
+    "url": "https://github.com/tensorflow/tensorflow/issues/61328",
+    "quote": "Random predictions with intel-tensorflow when OMP_THREAD_LIMIT is set"
+  },
+  {
+    "id": "kraken2-1059",
+    "url": "https://github.com/DerrickWood/kraken2/pull/1059",
+    "quote": "The same hang happens in an OpenMP build when the environment limits OpenMP to one thread"
+  },
+  {
+    "id": "go-125",
+    "url": "https://go.dev/blog/container-aware-gomaxprocs",
+    "quote": "If a Go process is running inside a container with a CPU limit"
+  },
+  {
+    "id": "pytorch-204055",
+    "url": "https://github.com/pytorch/pytorch/pull/204055",
+    "quote": "after finishing a parallel operation, its worker threads keep"
+  },
+  {
+    "id": "ipglasma-121",
+    "url": "https://github.com/schenke/ipglasma/issues/121",
+    "quote": "idle threads spin only briefly (GOMP_SPINCOUNT 300000) and then sleep"
+  },
+  {
+    "id": "node-available-parallelism",
+    "url": "https://nodejs.org/api/os.html",
+    "quote": "Returns an estimate of the default amount of parallelism a program should use"
+  },
+  {
+    "id": "ray-omp",
+    "url": "https://docs.ray.io/en/latest/ray-core/scheduling/resources.html",
+    "quote": "Ray sets the environment variable OMP_NUM_THREADS=<num_cpus>"
+  },
+  {
+    "id": "libuv-149",
+    "url": "https://raw.githubusercontent.com/libuv/libuv/v1.x/ChangeLog",
+    "quote": "linux: fix uv_available_parallelism using cgroup"
+  },
+  {
+    "id": "libuv-152",
+    "url": "https://raw.githubusercontent.com/libuv/libuv/v1.x/ChangeLog",
+    "quote": "linux: handle cgroups cpu.max with limit < period"
+  },
+  {
+    "id": "vals-60-before",
+    "url": "https://github.com/vals-ai/terminal-bench-benchmark-service/pull/60",
+    "quote": "made 0 iterations in 4 min and the verifier"
+  }
+]

@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Cycle 22 (2026-12-21, read-only, exploratory, decides nothing): where the H17 arm of goal 2026-12-11 (round 3, full
+TB 2.1, k=4) gained and lost, per task, against its control and its placebo, and how often each arm installed a
+package where the trial is still on disk.
+
+Reads <arms dir>/<arm>/runs.jsonl (goal-2026-12-11/tb21-r3-ext/arms: k=4). `passed` counts only without an agent timeout (the
+round's rule). Usage: h17-per-task.py <arms dir>"""
+
+import json
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages  # noqa: E402
+
+ARMS = ("nycode", "nycode-h17", "nycode-h17-placebo", "nycode-h20")
+INSTALL = re.compile(
+    r"\b(pip3?|uv pip|apt-get|apt|npm|cargo|gem|conda|mamba|pipx|apk|dnf|yum|micromamba)\s+(-\S+\s+)*(install|add)\b"
+    r"|\buv add\b|\buvx\b|\buv run --with\b"
+)
+
+
+def installs(trial: Path) -> bool | None:
+    if not trial.exists():
+        return None
+    for m in messages(trial):
+        if m.get("role") != "assistant" or not isinstance(m.get("content"), list):
+            continue
+        for b in m["content"]:
+            if b.get("type") in ("toolCall", "tool_use") and str(b.get("name")).lower() == "bash":
+                if INSTALL.search(str((b.get("arguments") or b.get("input") or {}).get("command", ""))):
+                    return True
+    return False
+
+
+def main() -> None:
+    root = Path(sys.argv[1])
+    ok: dict[str, dict[str, list[bool]]] = defaultdict(lambda: defaultdict(list))
+    inst: dict[str, dict[str, list[bool]]] = defaultdict(lambda: defaultdict(list))
+    on_disk = defaultdict(int)
+    for arm in ARMS:
+        for line in open(root / arm / "runs.jsonl"):
+            r = json.loads(line)
+            t = str(r["task_id"]).split("/")[-1]
+            ok[t][arm].append(bool(r["passed"]) and "AgentTimeout" not in str(r.get("error") or ""))
+            i = installs(Path(str(r["trial_dir"]).replace("~", str(Path.home()), 1)))
+            if i is not None:
+                on_disk[arm] += 1
+                inst[t][arm].append(i)
+    print("runs per arm:", {a: sum(len(ok[t][a]) for t in ok) for a in ARMS}, " trials on disk:", dict(on_disk))
+    print("passes:", {a: sum(sum(ok[t][a]) for t in ok) for a in ARMS})
+    print(f"\n{'task':34} ctl h17 plc h20 (passes)   install share where on disk")
+    rows = [t for t in ok if len({sum(ok[t][a]) for a in ARMS}) > 1]
+    rows.sort(key=lambda t: sum(ok[t]["nycode"]) - sum(ok[t]["nycode-h17"]))
+    for t in rows:
+        cols = "  ".join(f"{sum(ok[t][a])}/{len(ok[t][a])}" for a in ARMS)
+        ins = "  ".join(f"{sum(inst[t][a])}/{len(inst[t][a])}" if inst[t][a] else "-" for a in ARMS)
+        print(f"{t:34} {cols}   {ins}")
+    for a, b in (("nycode-h17", "nycode"), ("nycode-h17", "nycode-h17-placebo"), ("nycode-h17-placebo", "nycode")):
+        pos = sum(max(0, sum(ok[t][a]) - sum(ok[t][b])) for t in ok)
+        neg = sum(max(0, sum(ok[t][b]) - sum(ok[t][a])) for t in ok)
+        print(f"{a} vs {b}: +{pos} -{neg} = {pos - neg} runs of {sum(len(ok[t][a]) for t in ok)}")
+
+
+if __name__ == "__main__":
+    main()

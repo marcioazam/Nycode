@@ -1,0 +1,18 @@
+unset NYCODE_BASH_PRELUDE
+__nycode_n=0
+__nycode_pipe() {
+	local i=0 n=$#
+	while ((i += 1, i < n)); do
+		case $1 in
+		13[2-9] | 15[239])
+			echo "[pipeline: command $i of $n was killed by SIG$(kill -l "$1") (status $1); reported once per call]" >&2
+			__nycode_pipe() { :; }
+			return
+			;;
+		esac
+		shift
+	done
+}
+__nycode_t='case "${PIPESTATUS[*]-}" in *13[2-9]?* | *15[239]?*) __nycode_pipe "${PIPESTATUS[@]}" ;; esac'
+trap "$__nycode_t" EXIT
+trap "$__nycode_t; ((__nycode_n += 1, __nycode_n < 5000)) || trap - DEBUG" DEBUG

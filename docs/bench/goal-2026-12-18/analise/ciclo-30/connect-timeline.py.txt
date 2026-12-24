@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Cycle 30, exploratory: where does the first request of a `-p` run spend its time on the real network? Nycode (bench bundle) and Pi 1.8.0
+send their first request to api.anthropic.com with a fake token, so the answer is a 401 (nothing is billed). diag.cjs, preloaded in both,
+writes the undici events with their times. Runs alternate. Prints medians in ms.
+Usage: connect-timeline.py <reps>      (NY_CLI, STAGE: another Nycode bundle)"""
+
+import json
+import os
+import shutil
+import statistics as st
+import subprocess
+import sys
+import tempfile
+import time
+from collections import defaultdict
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+H = Path.home()
+NY = os.environ.get("NY_CLI", str(H / "source/nycode-bench-g18/packages/coding-agent/dist/bundle/cli.js"))
+STAGE = Path(os.environ.get("STAGE", H / ".cache/bench/bench-nycode-9dc7842596d3"))
+PI = str(H / ".local/state/bench/pi-install-1.8.0/releases/1.8.0/node_modules/@earendil-works/pi-coding-agent/dist/cli.js")
+NODE = str(H / ".local/state/bench/goal18-tools/node22/node")
+
+
+def one(kind: str) -> list[dict]:
+    home = Path(tempfile.mkdtemp(prefix="g18-net.", dir="/tmp"))
+    (home / "app").mkdir()
+    env = {"PATH": os.environ["PATH"], "HOME": str(home), "ANTHROPIC_OAUTH_TOKEN": "sk-ant-oat01-stub-not-a-real-token",
+           "DIAG_OUT": str(home / "diag.jsonl"), "NODE_OPTIONS": f"--require {HERE / 'diag.cjs'}"}  # fmt: skip
+    if kind == "nycode":
+        a = home / ".nycode/agent"
+        a.mkdir(parents=True)
+        shutil.copy(STAGE / ".nycode/agent/settings.json", a)
+        env |= {"NYCODE_CODING_AGENT_DIR": str(a), "NYCODE_SKIP_VERSION_CHECK": "1"}
+        cli = NY
+    else:
+        (home / ".pi/agent").mkdir(parents=True)
+        cli = PI
+    p = subprocess.run([NODE, cli, "--print", "--mode", "json", "--no-session", "--provider", "anthropic", "--model", "claude-sonnet-5-5",
+                        "--thinking", "medium"], input="Say DONE.", text=True, capture_output=True, env=env, cwd=home / "app", timeout=90, check=False)  # fmt: skip
+    f = home / "diag.jsonl"
+    ev = [json.loads(x) for x in f.read_text().splitlines()] if f.is_file() else []
+    shutil.rmtree(home)
+    if not any(e["ev"] == "headers" for e in ev):
+        print(kind, "no answer:", p.stderr[-300:])
+    return ev
+
+
+got = defaultdict(lambda: defaultdict(list))
+shown = set()
+for i in range(int(sys.argv[1])):
+    for kind in ("nycode", "pi") if i % 2 else ("pi", "nycode"):
+        ev = one(kind)
+        t0 = ev[0]["t"]
+        if kind not in shown:
+            shown.add(kind)
+            print(f"-- {kind}, first run:")
+            for e in ev:
+                print(f"   {1000 * (e['t'] - t0):7.0f} ms  {e['ev']:14}", {k: v for k, v in e.items() if k not in ("t", "ev", "h")})
+        msg = next((e for e in ev if e["ev"] == "create" and str(e.get("path", "")).startswith("/v1/messages")), None)
+        if not msg:
+            continue
+        at = {}
+        for e in ev:
+            if e["t"] >= msg["t"] - 0.0005 and (e.get("id") in (msg["id"], None)):
+                at.setdefault(e["ev"], e["t"])
+        for a, b, name in (("create", "connected", "create to connected"), ("connected", "sendHeaders", "connected to sent"), ("create", "sendHeaders", "create to sent"), ("sendHeaders", "headers", "sent to 401"), ("create", "headers", "create to 401")):  # fmt: skip
+            if a in at and b in at:
+                got[kind][name].append(1000 * (at[b] - at[a]))
+        got[kind]["other requests"].append(sum(e["ev"] == "create" for e in ev) - 1)
+        time.sleep(0.5)
+for kind in got:
+    print(kind, {k: f"{st.median(v):.0f} (n {len(v)})" for k, v in got[kind].items()})

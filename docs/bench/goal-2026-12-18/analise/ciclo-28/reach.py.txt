@@ -1,0 +1,42 @@
+"""Cycle 28 (read-only): the failures a reminder with a minimum of T model messages would reach, by TB task, over ALL stored Nycode runs
+(not the 4 of round (i)): a reached failure is a failed run that ended with an answer and has T messages or more. Prints per task the
+pass rate, the reached failures over the runs, the share of the runs the reminder fires in, and the median and P90 trial time (s).
+Usage: reach.py <calls.jsonl> [T] [--min 0.10]"""
+
+import json
+import statistics as st
+import sys
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+T = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 8
+MIN = float(sys.argv[sys.argv.index("--min") + 1]) if "--min" in sys.argv else 0.10
+
+
+def ts(s: str) -> float:
+    return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+
+
+runs: dict[int, dict] = {}
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line)
+    r = runs.setdefault(c["r"], {"task": c["task"], "ok": bool(c["ok"]), "end": c["end"], "trial": c["trial"], "t": set()})
+    r["t"].add(c["t"])
+by = defaultdict(list)
+for r in runs.values():
+    d = json.loads((Path(r["trial"]) / "result.json").read_text())
+    n = len(r["t"]) + (r["end"] == "answer")  # messages with calls, and the final answer
+    by[r["task"]].append((r["ok"], r["end"] == "answer", n, ts(d["finished_at"]) - ts(d["started_at"])))
+rows = []
+for t, v in by.items():
+    reached = sum(not ok and ans and n >= T for ok, ans, n, _ in v)
+    fires = sum(ans and n >= T for _, ans, n, _ in v)
+    s = sorted(x[3] for x in v)
+    rows.append((reached / len(v), t, len(v), sum(x[0] for x in v), reached, fires, st.median(s), s[int(0.9 * (len(s) - 1))]))
+tot = sum(r[0] for r in rows) / 81
+print(f"T {T}: {sum(len(v) for v in by.values())} runs; reached failures, mean over the 81 tasks {100 * tot:.2f} pp of the TB")
+print(f"{'task':34}  n  pass  reached  fires  median  P90 s")
+for mass, t, n, ok, reached, fires, med, p90 in sorted(rows, reverse=True):
+    if mass >= MIN:
+        print(f"{t:34} {n:3} {ok / n:5.2f}  {reached:3} {mass:.2f}  {fires / n:4.2f}  {med:6.0f} {p90:6.0f}")

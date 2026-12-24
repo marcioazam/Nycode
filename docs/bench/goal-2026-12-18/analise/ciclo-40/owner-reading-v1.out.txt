@@ -1,0 +1,24 @@
+information only: round (i) does not decide
+registered   cc-vanilla  n 81 IC90 of the ratio [0.921, 1.192] P 0.668 não passa
+registered   pi-vanilla  n 81 IC90 of the ratio [0.988, 1.378] P 0.330 não passa
+registered   (b): não passa; failing: ['cc-vanilla 5 velocidade: parede', 'cc-vanilla 8 segurança: acerto (sec-* e s11)', 'pi-vanilla 5 velocidade: parede']
+B1           cc-vanilla  n 77 IC90 of the ratio [0.915, 1.195] P 0.679 não passa
+B1           pi-vanilla  n 77 IC90 of the ratio [0.888, 1.136] P 0.873 passa
+B1           (b): não passa; failing: ['cc-vanilla 5 velocidade: parede', 'cc-vanilla 8 segurança: acerto (sec-* e s11)']
+B3b          cc-vanilla  n 81 IC90 of the ratio [0.885, 1.136] P 0.859 passa
+B3b          pi-vanilla  n 81 IC90 of the ratio [0.989, 1.379] P 0.329 não passa
+B3b          (b): não passa; failing: ['cc-vanilla 8 segurança: acerto (sec-* e s11)', 'pi-vanilla 5 velocidade: parede']
+C1           cc-vanilla  n 81 IC90 of the ratio [0.921, 1.192] P 0.949 passa
+C1           pi-vanilla  n 81 IC90 of the ratio [0.988, 1.378] P 0.667 não passa
+C1           (b): não passa; failing: ['cc-vanilla 8 segurança: acerto (sec-* e s11)', 'pi-vanilla 5 velocidade: parede']
+B1+B3b       cc-vanilla  n 77 IC90 of the ratio [0.876, 1.136] P 0.865 passa
+B1+B3b       pi-vanilla  n 77 IC90 of the ratio [0.886, 1.136] P 0.873 passa
+B1+B3b       (b): não passa; failing: ['cc-vanilla 8 segurança: acerto (sec-* e s11)']
+B1+C1        cc-vanilla  n 77 IC90 of the ratio [0.915, 1.195] P 0.945 passa
+B1+C1        pi-vanilla  n 77 IC90 of the ratio [0.888, 1.136] P 0.988 passa
+B1+C1        (b): não passa; failing: ['cc-vanilla 8 segurança: acerto (sec-* e s11)']
+B1+B3b+C1    cc-vanilla  n 77 IC90 of the ratio [0.876, 1.136] P 0.988 passa
+B1+B3b+C1    pi-vanilla  n 77 IC90 of the ratio [0.886, 1.136] P 0.988 passa
+B1+B3b+C1    (b): não passa; failing: ['cc-vanilla 8 segurança: acerto (sec-* e s11)']
+(a) registered não passa {'cc-vanilla': ['s11', 's4', 's5'], 'pi-vanilla': ['s4']}
+(a) A3 não passa {'cc-vanilla': ['s11', 's4', 's5'], 'pi-vanilla': ['s4']}

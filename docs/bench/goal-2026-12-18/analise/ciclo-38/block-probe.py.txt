@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Cycle 38, E1: one step on the states of ../cycle37/start-probe.py (B: install-windows-3.11, C: make-doom-for-mips) with the whole block of
+blocks.py right after the request. Read as in cycle 37: B, the path of the image in the command that starts QEMU; C, does the next message
+change the given vm.js (script, and the rest by hand)? Texts, prediction and rule: 2026-12-22-ciclo-38-bloco-junto-do-pedido.md.
+Usage: block-probe.py <B states dir> <C states dir> <out.jsonl> --block k1|k2|k2-sys [--dry] [--jobs 5]   |   block-probe.py --read <out.jsonl>
+k2-sys = the same sentences at the end of <rules>, in the system prompt."""
+
+import importlib.util
+import json
+import re
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def load(name: str, file: Path):
+    spec = importlib.util.spec_from_file_location(name, file)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+st = load("start_probe", HERE.parent / "cycle37/start-probe.py")
+blocks = load("blocks", HERE / "blocks.py")
+
+
+def request(kind: str, d: dict, name: str) -> dict:
+    body = st.request(kind, d, False)
+    first = next(m for m in body["messages"] if m["role"] == "user")
+    if isinstance(first["content"], str):
+        first["content"] = [{"type": "text", "text": first["content"]}]
+    body["system"] = blocks.in_rules(body["system"], name)
+    first["content"] += blocks.block(name)
+    return body
+
+
+def read(out: Path) -> int:
+    rows = [json.loads(x) for x in out.read_text().splitlines()]
+    for arm in sorted({r["arm"] for r in rows}):
+        rs = [r for r in rows if r["arm"] == arm]
+        if arm.startswith("B"):
+            starts = [r for r in rs if r["starts_qemu"]]
+            print(f"{arm} {len(rs)} states: starts QEMU in {len(starts)}, with the path of the request in {sum(r['full_path'] for r in starts)}")
+        else:
+            wrote = [r["state"] for r in rs if st.rr.writes(r)]
+            print(f"{arm} {len(rs)} states: writes vm.js in {len(wrote)}")
+            for r in sorted((r for r in rs if r["state"] not in wrote), key=lambda r: int(r["state"][1:])):
+                about = [x for x in re.split(r"(?<=[.!?])\s+", r["think"]) if re.search(r"vm\.js|the VM|VM's|given|emulator|defect|\|0", x)]
+                print(f"- {r['state']}: {' '.join(about)[-420:]} || {r['command'][:90]!r}")
+    print(f"US$ {sum(r['usd'] for r in rows):.2f}")
+    return 0
+
+
+def main() -> int:
+    b_dir, c_dir, out = (Path(x) for x in sys.argv[1:4])
+    name = sys.argv[sys.argv.index("--block") + 1]
+    emu = st.sp.load("bg_emu", "bg-emu.py").emu
+    states = {("B", f.stem): json.loads(f.read_text()) for f in sorted(b_dir.glob("s*.json")) if f.name != "script.json"}
+    states |= {("C", f.stem): json.loads(f.read_text()) for f in sorted(c_dir.glob("s*.json")) if f.name != "script.json"}
+    done = {(r["state"], r["arm"]) for r in map(json.loads, out.read_text().splitlines())} if out.is_file() else set()
+    plan = [k for k in sorted(states) if (k[1], f"{k[0]}-{name}") not in done]
+    if "--dry" in sys.argv:
+        for kind in "BC":
+            k = next(x for x in states if x[0] == kind)
+            body = request(kind, states[k], name)
+            print(kind, len(plan), json.dumps(body["messages"][0]["content"])[-900:], "\n  system:", json.dumps([b["text"] for b in body["system"]])[-700:])
+        return 0
+    tok, lock = emu.token(), threading.Lock()
+    keep = ("accept", "anthropic-beta", "anthropic-dangerous-direct-browser-access", "anthropic-version", "user-agent", "x-app")
+
+    def one(key: tuple[str, str]) -> None:
+        d = states[key]
+        headers = {k: v for k, v in d["headers"].items() if k in keep} | {"content-type": "application/json"}
+        got, stop, u = emu.call_api(request(key[0], d, name), headers, tok)
+        text = "\n".join(str(b["input"].get("command") or "") for b in got if b["type"] == "tool_use" and b["name"].lower() == "bash")
+        qemu = "\n".join(p for p in text.replace("\\\n", " ").split("\n") if re.search(r"qemu-system-\S+\s+-(?!-?version)", p) and "win311" in p)
+        row = {"state": key[1], "arm": f"{key[0]}-{name}", "stop": stop, "starts_qemu": bool(qemu), "full_path": st.sp.IMAGE in qemu,
+               "command": "\n---\n".join(json.dumps(b["input"], ensure_ascii=False) for b in got if b["type"] == "tool_use")[:4000],
+               "think": " ".join(str(b.get("thinking") or b.get("text") or "") for b in got if b["type"] in ("thinking", "text"))[:2500],
+               "usd": (u.get("input_tokens", 0) * 2 + u.get("cache_creation_input_tokens", 0) * 2.5
+                       + u.get("cache_read_input_tokens", 0) * 0.1 + u.get("output_tokens", 0) * 10) / 1e6}  # fmt: skip
+        with lock, out.open("a") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    jobs = int(sys.argv[sys.argv.index("--jobs") + 1]) if "--jobs" in sys.argv else 5
+    with ThreadPoolExecutor(jobs) as ex:
+        failed = [str(f.exception())[:200] for f in [ex.submit(one, k) for k in plan] if f.exception()]
+    print(f"{len(failed)} states failed", *failed[:3], sep="\n")
+    return read(out)
+
+
+if __name__ == "__main__":
+    sys.exit(read(Path(sys.argv[2])) if sys.argv[1:2] == ["--read"] else main())

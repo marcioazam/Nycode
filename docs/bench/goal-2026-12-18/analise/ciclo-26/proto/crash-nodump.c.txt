@@ -1,0 +1,13 @@
+/* Dies by the signal given as argument (default SIGSEGV) after two lines of output, without a core dump. */
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/prctl.h>
+int main(int c, char **v) {
+	prctl(PR_SET_DUMPABLE, 0);
+	puts("line 1");
+	puts("done");
+	fflush(stdout);
+	raise(c > 1 ? atoi(v[1]) : SIGSEGV);
+	return 0;
+}

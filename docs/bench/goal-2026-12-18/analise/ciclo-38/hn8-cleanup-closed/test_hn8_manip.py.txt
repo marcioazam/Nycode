@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""Self-test of hn8-manip-diff.py on synthetic req-0.json pairs (no node, no stub, no real request) and of
+hn8-arm-asserts.py on a synthetic checkout tree. The constant VERIFY is also compared with the code's HEADLESS_VERIFY when
+the H-N8 worktree is present.
+Run: cd goal18-tools && nice -n 19 python3 test_hn8_manip.py   (also collectable by pytest)"""
+
+import copy
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+
+
+def load(name: str, file: str):
+    spec = importlib.util.spec_from_file_location(name, HERE / file)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+md = load("hn8_manip_diff", "hn8-manip-diff.py")
+aa = load("hn8_arm_asserts", "hn8-arm-asserts.py")
+
+CONTEXT = "<project_context>\nrules\n</project_context>"
+HEAD_TEXT = "You are a coding assistant.\n\n<rules>\n- a\n</rules>\n\n"
+
+
+def body(headless: bool, cwd: str = "/tmp/goal18-probe.AbCd", where: str = "end", **top) -> dict:
+    """A request like the probe's: the cached block, then the <cwd> block; `where` puts the treatment's block at the end of
+    the cached block, in its middle (a section follows) or in a block of its own."""
+    tail = "\n\n<tail>\nx\n</tail>" if where == "middle" else ""
+    inline = headless and where in ("end", "middle")
+    main = f"{HEAD_TEXT}{CONTEXT}" + (f"\n\n{md.BLOCK}" if inline else "") + tail
+    blocks = [{"type": "text", "text": "You are Claude Code."},
+              {"type": "text", "text": main, "cache_control": {"type": "ephemeral"}}]  # fmt: skip
+    if headless and where == "alone":
+        blocks.append({"type": "text", "text": md.BLOCK})
+    blocks.append({"type": "text", "text": f"<cwd>\n{cwd}/work\n</cwd>"})
+    return {"model": "claude-sonnet-5-5", "system": blocks, "tools": [{"name": "bash", "description": "d"}],
+            "messages": [{"role": "user", "content": "go"}], "max_tokens": 10, **top}  # fmt: skip
+
+
+def pair(**kw) -> tuple[dict, dict]:
+    return body(True, **kw), body(False, "/tmp/goal18-probe.WxYz", **kw)
+
+
+def test_verify_is_the_code_constant():
+    # the product code that the A/B measures: the PR head once the driver has it filled for this text, the worktree before that
+    path = "packages/coding-agent/src/extensions/headless-lean/prompt.ts"
+    head = re.search(r"^PR_HEAD=(\S+)$", (HERE / "ab-hn8-run.sh").read_text(), re.MULTILINE)
+    assert head
+    repo = Path("/home/marcio/source/nycode")
+    shown = subprocess.run(["git", "-C", str(repo), "show", f"{head[1]}:{path}"], capture_output=True, text=True, check=False).stdout
+    code = shown if "HEADLESS_CHECK" in shown else (repo.parent / "nycode-h-n8" / path).read_text()
+    verify = re.search(r"export const HEADLESS_VERIFY = `([^`]*)`;", code)
+    check = re.search(r"export const HEADLESS_CHECK = `([^`]*)`;", code)
+    assert verify and check and check[1].replace("${HEADLESS_VERIFY}", verify[1]) == md.VERIFY
+
+
+def test_ok_at_the_end_in_the_middle_and_as_its_own_block():
+    for where in ("end", "middle", "alone"):
+        assert md.check(*pair(where=where)) is None, where
+
+
+def test_block_missing_in_the_treatment():
+    _, c = pair()
+    assert "0 times" in md.check(body(False), c)
+
+
+def test_block_twice_in_the_treatment():
+    t, c = pair()
+    t["system"][1]["text"] += f"\n\n{md.BLOCK}"
+    assert "2 times" in md.check(t, c)
+
+
+def test_only_the_verify_sentence_counts():
+    t, c = pair()
+    t["system"][1]["text"] = t["system"][1]["text"].replace(md.VERIFY, "Nobody can reply in this run.\n" + md.VERIFY)
+    assert "0 times" in md.check(t, c)  # the full two-sentence block is not the manipulation
+
+
+def test_headless_in_the_control():
+    t, _ = pair()
+    assert "control system has a <headless>" in md.check(t, copy.deepcopy(t))
+    t, c = pair()
+    c["system"][1]["text"] += "\n\n<headless>\nother\n</headless>"
+    assert "control system has a <headless>" in md.check(t, c)
+
+
+def test_other_field_differs():
+    for key, val in (("model", "other"), ("max_tokens", 11), ("tools", [])):
+        t, c = pair()
+        t[key] = val
+        assert f"/{key}" in md.check(t, c), key
+    t, c = pair()
+    t["messages"].append({"role": "user", "content": "more"})
+    assert "/messages" in md.check(t, c)
+    t, c = pair(extra=1)
+    del c["extra"]
+    assert "/extra" in md.check(t, c)
+
+
+def test_system_differs_elsewhere():
+    t, c = pair()
+    t["system"][1]["text"] = t["system"][1]["text"].replace("- a", "- b")
+    assert "/system[1]/text" in md.check(t, c)
+    t, c = pair()
+    c["system"][0]["text"] = "You are Claude Code!"
+    assert "/system[0]/text" in md.check(t, c)
+    t, c = pair()
+    c["system"][1].pop("cache_control")
+    assert "/system[1]/cache_control" in md.check(t, c)
+    t, c = pair()
+    c["system"].pop()
+    assert "length" in md.check(t, c)
+
+
+def test_separators_must_be_the_strips():
+    t, c = pair()
+    t["system"][1]["text"] = t["system"][1]["text"].replace(f"\n\n{md.BLOCK}", f"\n{md.BLOCK}")  # one newline before
+    assert "no blank line" in md.check(t, c)
+    t, c = pair(where="middle")
+    t["system"][1]["text"] = t["system"][1]["text"].replace(f"{md.BLOCK}\n\n<tail>", f"{md.BLOCK}\n<tail>")
+    assert "no blank line" in md.check(t, c)
+    t, c = pair()
+    t["system"][1]["text"] += "\n\nextra"  # something follows at the end: stripped text differs from the control's
+    assert md.check(t, c) is not None
+
+
+def test_system_as_a_plain_string_and_bad_shapes():
+    t, c = pair()
+    t["system"], c["system"] = (
+        "\n\n".join(b["text"] for b in t["system"]),
+        "\n\n".join(b["text"] for b in c["system"]),
+    )
+    assert md.check(t, c) is None
+    t, c = pair()
+    t["system"] = 3
+    assert "not a string or a list" in md.check(t, c)
+    t, c = pair()
+    c["system"] = [{"type": "text"}]
+    assert "not a string or a list" in md.check(t, c)
+
+
+def test_probe_work_dir_is_normalized_everywhere():
+    t, c = pair()
+    t["messages"][0]["content"] = "cwd /tmp/goal18-probe.AAAA/work"
+    c["messages"][0]["content"] = "cwd /tmp/goal18-probe.BBBB/work"
+    assert md.check(t, c) is None
+
+
+def test_cli_exit_codes_and_lines():
+    t, c = pair()
+    with tempfile.TemporaryDirectory() as d:
+        paths = []
+        for n, b in (("t.json", t), ("c.json", c), ("bad.json", body(False))):
+            (Path(d) / n).write_text(json.dumps(b))
+            paths.append(str(Path(d) / n))
+        (Path(d) / "junk.json").write_text("{")
+
+        def run(*a: str) -> tuple[int, str]:
+            p = subprocess.run([sys.executable, str(HERE / "hn8-manip-diff.py"), *a], capture_output=True, text=True,
+                               check=False)  # fmt: skip
+            return p.returncode, p.stdout.strip()
+
+        assert run(paths[0], paths[1]) == (0, "MANIP OK")
+        rc, out = run(paths[2], paths[1])
+        assert rc == 1 and out.startswith("MANIP FAIL: ")
+        rc, out = run(str(Path(d) / "junk.json"), paths[1])
+        assert rc == 1 and out.startswith("MANIP FAIL: unreadable")
+        rc, out = run(str(Path(d) / "missing.json"), paths[1])
+        assert rc == 1 and out.startswith("MANIP FAIL: unreadable")
+        assert run(paths[0])[0] == 2
+
+
+ARMS_TOML = """
+[nycode]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "medium"
+stage_prefix = "bench-nycode"
+
+[nycode-verify-off]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "medium"
+profile = "control"
+stage_prefix = "bench-nycode"
+env = { NYCODE_HEADLESS_VERIFY = "0" }
+"""
+
+
+def tree(
+    root: Path,
+    arms: str = ARMS_TOML,
+    arm_env: str = "NYCODE_HEADLESS_VERIFY",
+    staged: str = "nycode-verify-off",
+) -> Path:
+    (root / "bench/harbor").mkdir(parents=True)
+    (root / "bench/stage").mkdir(parents=True)
+    (root / "bench/arms.toml").write_text(arms)
+    (root / "bench/harbor/nycode_agent.py").write_text(f'_ARM_ENV = ("NYCODE_HEADLESS_TRIM", "{arm_env}")\n')
+    (root / "bench/stage/__init__.py").write_text(f'STAGED_ARMS = ("nycode", "{staged}")\n')
+    return root
+
+
+def failure(root: Path) -> str | None:
+    try:
+        aa.check(root)
+    except AssertionError as e:
+        return str(e)
+    return None
+
+
+def test_arm_asserts_accept_the_pr_head_and_refuse_each_missing_piece():
+    with tempfile.TemporaryDirectory() as d:
+        assert failure(tree(Path(d) / "ok")) is None
+        assert "has no arm" in failure(tree(Path(d) / "a", arms=ARMS_TOML.split("[nycode-verify")[0]))
+        assert "env is" in failure(tree(Path(d) / "b", arms=ARMS_TOML.replace('"0"', '"1"')))
+        swap = ARMS_TOML.replace('effort = "medium"\nprofile', 'effort = "high"\nprofile')
+        assert "differs from nycode in effort" in failure(tree(Path(d) / "c", arms=swap))
+        assert "extra keys" in failure(tree(Path(d) / "e", arms=ARMS_TOML + 'thinking = "x"\n'))
+        base_env = ARMS_TOML.replace(
+            'stage_prefix = "bench-nycode"\n\n[nycode-verify',
+            'stage_prefix = "bench-nycode"\nenv = { A = "1" }\n\n[nycode-verify',
+            1,
+        )
+        assert "treatment arm nycode has an env" in failure(tree(Path(d) / "f", arms=base_env))
+        assert "not in _ARM_ENV" in failure(tree(Path(d) / "g", arm_env="OTHER"))
+        assert "not in STAGED_ARMS" in failure(tree(Path(d) / "h", staged="nycode"))
+
+
+if __name__ == "__main__":
+    names = [n for n in sorted(globals()) if n.startswith("test_")]
+    for n in names:
+        globals()[n]()
+        print(f"ok  {n}")
+    print(f"self-test ok ({len(names)} cases)")

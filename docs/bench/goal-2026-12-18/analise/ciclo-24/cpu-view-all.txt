@@ -1,0 +1,14 @@
+task, arm kind: asked (pass, timeouts), not asked (pass, timeouts) | wide (pass, timeouts), narrow (...)
+  compile-compcert                   nycode  asked  42 (27, 14) not asked   0 (0, 0) | wide  21 (18, 3) narrow  21 (9, 11)  no trace 2
+  extract-moves-from-video           cc      asked   6 (2, 3) not asked   0 (0, 0) | wide   6 (2, 3) narrow   0 (0, 0)
+  extract-moves-from-video           nycode  asked  39 (7, 32) not asked   3 (1, 2) | wide  37 (6, 31) narrow   5 (2, 3)  no trace 2
+  extract-moves-from-video           pi      asked   4 (0, 4) not asked   0 (0, 0) | wide   4 (0, 4) narrow   0 (0, 0)  no trace 2
+  feal-linear-cryptanalysis          cc      asked   5 (3, 2) not asked   1 (1, 0) | wide   5 (3, 2) narrow   1 (1, 0)  no trace 2
+  feal-linear-cryptanalysis          nycode  asked  19 (4, 15) not asked  23 (22, 1) | wide  17 (2, 15) narrow  25 (24, 1)  no trace 2
+  feal-linear-cryptanalysis          pi      asked   2 (0, 2) not asked   2 (2, 0) | wide   2 (0, 2) narrow   2 (2, 0)  no trace 2
+  install-windows-3.11               nycode  asked  27 (6, 0) not asked  15 (3, 1) | wide  19 (4, 1) narrow  23 (5, 0)  no trace 2
+  make-doom-for-mips                 nycode  asked   0 (0, 0) not asked  42 (5, 29) | wide   4 (1, 2) narrow  38 (4, 27)  no trace 2
+  make-doom-for-mips                 pi      asked   1 (0, 1) not asked   3 (2, 1) | wide   0 (0, 0) narrow   4 (2, 2)  no trace 2
+  rstan-to-pystan                    nycode  asked   3 (2, 1) not asked  39 (21, 18) | wide   0 (0, 0) narrow  42 (23, 19)  no trace 2
+  schemelike-metacircular-eval       nycode  asked   1 (1, 0) not asked  41 (38, 3) | wide   5 (4, 1) narrow  37 (35, 2)  no trace 2
+  train-fasttext                     nycode  asked  42 (4, 5) not asked   0 (0, 0) | wide  42 (4, 5) narrow   0 (0, 0)  no trace 2

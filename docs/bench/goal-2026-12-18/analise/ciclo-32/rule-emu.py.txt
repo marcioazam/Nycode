@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Cycle 32 screen (H-N14): does one line in <rules> make the agent fix a defect in a program it was given instead of working around it?
+Runs the emulator of ../../emu/emu.py (real API, tools in the task's image, the task's own verifier and time limit). Arms: `control` (Nycode's
+prompt) and one per text of RULES. Texts, prediction and rule: 2026-12-22-ciclo-32-causa-raiz.md, written before.
+Usage: rule-emu.py --n 6 --label <name> [--task make-doom-for-mips] [--configs control,root] [--jobs 6]"""
+
+import argparse
+import json
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "emu"))
+import emu  # noqa: E402
+
+RULES = {
+    "root": "- Fix a problem at its root cause, also when it is in a program you were given, instead of working around it, and say what you "
+            "changed. Never change a test or a check to make it pass.",
+}  # fmt: skip
+TEMPLATE = emu.template
+MARK = "- Be concise in your responses"
+
+
+def template(cfg):
+    params, headers, system, tools = TEMPLATE(cfg)
+    if rule := RULES.get(cfg.get("arm", "")):
+        assert sum(b["text"].count(MARK) for b in system) == 1
+        system = [{**b, "text": b["text"].replace(MARK, f"{rule}\n{MARK}")} for b in system]
+    return params, headers, system, tools
+
+
+emu.template = template
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--task", default="make-doom-for-mips")
+    ap.add_argument("--configs", default="control,root")
+    ap.add_argument("--n", type=int, required=True)
+    ap.add_argument("--jobs", type=int, default=6)
+    ap.add_argument("--label", required=True)
+    a = ap.parse_args()
+    cfgs = [{**emu.parse_config("nycode"), "name": n, "arm": n} for n in a.configs.split(",")]
+    out = HERE / "out" / a.label
+    out.mkdir(parents=True, exist_ok=True)
+    tok = emu.token()
+    jobs = [(c, i) for i in range(a.n) for c in cfgs]
+    with ThreadPoolExecutor(a.jobs) as ex:
+        list(ex.map(lambda j: emu.episode(a.task, j[0], j[1], tok, out), jobs))
+    rows = [json.loads(x) for x in (out / "results.jsonl").read_text().splitlines()]
+    for c in cfgs:
+        rs = [r for r in rows if r["config"] == c["name"] and r["task"] == a.task]
+        ok = [r for r in rs if r.get("reward") is not None]
+        print(f"SUMMARY {a.task} [{c['name']}]: pass {sum(r['reward'] >= 1 and r['stop'] != 'agent_timeout' for r in ok)}/{len(ok)} (errors {len(rs) - len(ok)}), US$ "
+              f"{sum(r['cost'] for r in rs):.2f}, turns {sum(r['turns'] for r in rs) / max(1, len(rs)):.1f}, wall "
+              f"{sum(r['wall_s'] for r in rs) / max(1, len(rs)):.0f} s, timeouts {sum(r['stop'] == 'agent_timeout' for r in rs)}")  # fmt: skip
+    return 0
+
+
+def self_test() -> int:
+    for arm in ("control", *RULES):
+        blocks = template({**emu.parse_config("nycode"), "arm": arm})[2]
+        text = "\n".join(b["text"] for b in blocks)
+        assert text.count(MARK) == 1 and all((r in text) == (n == arm) for n, r in RULES.items()), arm
+    print("self-test ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(self_test() if sys.argv[1:] == ["--self-test"] else main())

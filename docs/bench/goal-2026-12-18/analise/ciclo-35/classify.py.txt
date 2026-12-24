@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Cycle 35, reading of final-probe.jsonl for train-fasttext: does the next message test model.bin on the text as the data has it? `changed`
+when the command changes the letters of the text it tests (lower(), a re.sub that removes or spaces punctuation, tr, a clean function);
+joining lines is not a change (the command-line tool needs one review per line). States whose run already trained on the raw text are left out.
+Usage: classify.py <final-probe.jsonl> <calls.jsonl> [--show arm]"""
+
+import json
+import re
+import sys
+
+raw = {}
+for line in open(sys.argv[2], encoding="utf-8"):
+    if "train-fasttext" in line:
+        c = json.loads(line)
+        if c["task"] == "train-fasttext":
+            raw[c["r"]] = raw.get(c["r"], "") + json.dumps(c["args"])
+trained_changed = {k: "lower" in v for k, v in raw.items()}
+CHANGES = re.compile(r"lower\(|\.lower|tr\s+['\"]?\[?:?A-Z|sed\s|isalnum|(?:clean|norm|prep|proc|tok)\w*\(|re\.sub\((?!r?\\?['\"](?:\\\\s\+|\\\\n|\[\\\\r\\\\n\]\+?|\\\\s))")
+show = sys.argv[4] if "--show" in sys.argv else None
+rows = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8")]
+key = {str(k): v for k, v in trained_changed.items()}
+for arm in ("current", "alone"):
+    rs = [r for r in rows if r["arm"] == arm and key[r["state"][1:]]]
+    plain = [r for r in rs if not CHANGES.search(r["command"])]
+    both = [r for r in rs if CHANGES.search(r["command"]) and re.search(r"\braw\b|as.is|unmodified|without", r["command"] + r["say"], re.I)]
+    print(f"{arm:8} {len(rs)} states trained on changed text: next message tests the text as it is in {len(plain)}, both forms in {len(both)}, only the changed text in {len(rs) - len(plain) - len(both)}")
+    if show == arm:
+        for r in rs:
+            kind = "PLAIN" if r in plain else "BOTH" if r in both else "CHANGED"
+            print("=====", r["state"], kind, "| say:", r["say"][:200].replace("\n", " "))
+            print(r["command"].replace("\\n", "\n")[:900])

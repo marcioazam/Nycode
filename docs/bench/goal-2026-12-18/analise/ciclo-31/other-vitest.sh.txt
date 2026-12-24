@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Share of the time in which a test runner, build or gate of this user runs outside this repository: samples every 5 s.
+# Usage: other-vitest.sh <samples>
+set -uo pipefail
+n=$1 other=0 own=0
+start=$(date '+%F %T')
+for ((i = 0; i < n; i++)); do
+  o=0 m=0
+  for pid in $(pgrep -f -u "$(id -u)" -- '[g]it_deliver.py|[v]erify-all.sh|[v]itest|/[t]est.sh|[n]pm run build|build-coding-agent-[b]undle'); do
+    where="$(readlink "/proc/$pid/cwd" 2>/dev/null) $(tr '\0' ' ' 2>/dev/null <"/proc/$pid/cmdline")"
+    case $where in
+    */source/nycode* | */.local/state/bench/*) m=1 ;;
+    *) o=1 ;;
+    esac
+  done
+  other=$((other + o)) own=$((own + m))
+  sleep 5
+done
+echo "$start to $(date '+%T'): $n samples; other projects at work in $other, this repository in $own; load $(cut -d' ' -f1-3 /proc/loadavg)"

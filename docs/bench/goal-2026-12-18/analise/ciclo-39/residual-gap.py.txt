@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Cycle 40, start: TB 2.1 tasks of round (i) where Nycode is behind Claude Code or Pi, or fails often in all stored runs, and the hypothesis that
+covers each one. Read-only. Usage: residual-gap.py <calls.jsonl>"""
+
+import json
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+R = Path.home() / ".local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms"
+SEC = ("feal", "crack-7z", "filter-js", "vulnerable-secret", "model-extraction", "password-recovery", "sanitize-git", "sec-")
+COVER = {
+    "make-doom-for-mips": "composite", "train-fasttext": "composite", "raman-fitting": "composite", "mteb-leaderboard": "composite", "dna-insert": "composite",
+    "video-processing": "composite", "mteb-retrieve": "H-N13", "install-windows-3.11": "H-N15", "extract-moves-from-video": "H-N9", "chess-best-move": "H-N9?",
+}  # fmt: skip
+won = defaultdict(Counter)
+for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+    for line in (R / arm / "runs.jsonl").read_text().splitlines():
+        r = json.loads(line)
+        won[r["task_id"].split("/")[-1]][arm] += bool(r["passed"])
+runs = {}
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line)
+    runs[c["r"]] = (c["task"], bool(c["ok"]))
+n, ok = Counter(t for t, _ in runs.values()), Counter(t for t, p in runs.values() if p)
+rows = []
+for t, w in won.items():
+    if any(s in t for s in SEC):
+        continue
+    best = max(w["cc-vanilla"], w["pi-vanilla"])
+    hist = ok[t] / n[t] if n[t] else float("nan")
+    gap = best / 4 - hist
+    if w["nycode"] < best or hist < 0.85:
+        rows.append((gap, t, w["nycode"], w["cc-vanilla"], w["pi-vanilla"], ok[t], n[t]))
+print(f"{'task':34} ny cc pi | stored Nycode | best rival - stored | covered by")
+for gap, t, a, b, c, o, k in sorted(rows, reverse=True):
+    print(f"{t:34}  {a}  {b}  {c} | {o:3}/{k:<3} {100 * o / max(k, 1):3.0f}% | {gap:+.2f} | {COVER.get(t, '-')}")
+print("sum of positive gaps not covered, pp of TB:", round(sum(100 * g / 81 for g, t, *_ in rows if g > 0 and t not in COVER), 2))
+print("sum of positive gaps covered, pp of TB:", round(sum(100 * g / 81 for g, t, *_ in rows if g > 0 and t in COVER), 2))

@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""H-N9 A/B, before any paid call: every trial in one batch, as in H-N13, so a repetition does not wait for its longest trial (6.4 h -> 4.2 h,
+one-batch-hours.py). The same trials in the same order. Counted replacements in the run and checkout scripts and in the guard test; copies of
+the files as they were stay in before-hn9-batch/. Usage: hn9-one-batch.py [--dry]"""
+
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+KEEP = Path(__file__).resolve().parent / "before-hn9-batch"
+run13, co13, test13 = ((T18 / n).read_text() for n in ("ab-hn13-run.sh", "ab-hn13-checkout.sh", "test_hn13_guard.py"))
+sha = re.search(r"^ONE_BATCH_SHA256=([0-9a-f]{64})$", run13, re.MULTILINE)
+assert sha
+i = co13.index("# with BENCH_ONE_BATCH=1 and no early stop")
+switch = co13[i : co13.index("# the checkout resolves the suite to exactly", i)]
+i = test13.index("def test_the_pinned_change_of_the_scheduler_is_the_one_the_checkout_script_makes")
+pinned = test13[i : test13.index("\n\n\n", i) + 3].replace("ab-hn13-checkout.sh", "ab-hn9-checkout.sh")
+new: dict[str, str] = {}
+
+
+def edit(name: str, *pairs: tuple[str, str, int]) -> None:
+    t = (T18 / name).read_text()
+    for a, b, n in pairs:
+        assert t.count(a) == n, f"{name}: {t.count(a)} matches of {a[:90]!r}, want {n}"
+        t = t.replace(a, b)
+    new[name] = t
+
+
+edit(
+    "ab-hn9-run.sh",
+    (
+        "HOURS_GUARD=0.012\n",
+        f"""HOURS_GUARD=0.012
+# `sota run` waits for every trial of a repetition before the next one, and here two tasks take 30 minutes and the others a few. The
+# measurement checkout (ab-hn9-checkout.sh) reads this switch and puts the same trials, in the same order, in one batch.
+export BENCH_ONE_BATCH=1
+# sha256 of the lines that commit changes in bench/sota/interleave.py: the checkout may carry this switch and nothing else there
+ONE_BATCH_SHA256={sha[1]}
+""",
+        1,
+    ),
+    (
+        "# plus the one commit of ab-hn9-checkout.sh, which adds only the suite: the A/B measures nothing else\n",
+        "# plus the one commit of ab-hn9-checkout.sh (suite and one-batch switch of the scheduler): the A/B measures nothing else\n",
+        1,
+    ),
+    (
+        "  [ \"$names\" != $'bench/harbor/sota_cli.py\\nbench/tasks/ab-hn9.json' ]; then\n",
+        "  [ \"$names\" != $'bench/harbor/sota_cli.py\\nbench/sota/interleave.py\\nbench/tasks/ab-hn9.json' ] ||\n"
+        "  [ \"$(git diff 'HEAD^' HEAD -- bench/sota/interleave.py | grep '^[+-]' | sha256sum | cut -d' ' -f1)\" != \"$ONE_BATCH_SHA256\" ]; then\n",
+        1,
+    ),
+)
+edit(
+    "ab-hn9-checkout.sh",
+    ("# the checkout resolves the suite to exactly SUITE_JSON's tasks\n", switch + "# the checkout resolves the suite to exactly SUITE_JSON's tasks\n", 1),
+    ("# the suite ab_hn9 (the only new thing), shaped", "# the suite ab_hn9, shaped", 1),
+    ("git add bench/harbor/sota_cli.py bench/tasks/ab-hn9.json\n", "git add bench/harbor/sota_cli.py bench/sota/interleave.py bench/tasks/ab-hn9.json\n", 1),
+    ("measurement checkout: suite ab_hn9 (local, never merged)", "measurement checkout: suite ab_hn9, one batch (local, never merged)", 1),
+)
+edit(
+    "test_hn9_guard.py",
+    (
+        'SUITE_FILES = {"bench/harbor/sota_cli.py": "suite entry", "bench/tasks/ab-hn9.json": "{}"}',
+        'SUITE_FILES = {"bench/harbor/sota_cli.py": "suite entry", "bench/sota/interleave.py": "one batch", "bench/tasks/ab-hn9.json": "{}"}',
+        1,
+    ),
+    (
+        '    for name in ("A", "P", "S", "S2", "S3", "P4"):\n',
+        '    git("checkout", "-q", "-b", "s4", s["P"])\n'
+        '    s["S4"] = commit({**SUITE_FILES, "bench/sota/interleave.py": "one batch, and more"}, "S4")\n'
+        '    for name in ("A", "P", "S", "S2", "S3", "S4", "P4"):\n',
+        1,
+    ),
+    (
+        '"PR_HEAD": g.sha[head], "GIT_CEILING_DIRECTORIES"',
+        '"PR_HEAD": g.sha[head], "ONE_BATCH_SHA256": ONE_BATCH_SHA, "GIT_CEILING_DIRECTORIES"',
+        1,
+    ),
+    ('("S3", "", "P"), ("P", "", "P")):', '("S3", "", "P"), ("S4", "", "P"), ("P", "", "P")):', 1),
+    (
+        '"PR_HEAD": g.sha["P"], "GIT_CEILING_DIRECTORIES"',
+        '"PR_HEAD": g.sha["P"], "ONE_BATCH_SHA256": ONE_BATCH_SHA, "GIT_CEILING_DIRECTORIES"',
+        1,
+    ),
+)
+t = new["test_hn9_guard.py"]
+j = t.index("SUITE_FILES = {")
+j = t.index("\n", j) + 1
+t = (
+    t[:j]
+    + "# what the run pins of the suite commit's change to interleave.py: here the file is new, with the one line of SUITE_FILES\n"
+    + 'ONE_BATCH = "--- /dev/null\\n+++ b/bench/sota/interleave.py\\n+one batch\\n"\n'
+    + "ONE_BATCH_SHA = hashlib.sha256(ONE_BATCH.encode()).hexdigest()\n"
+    + t[j:]
+)
+k = t.index("# -----", t.index("def test_the_run_refuses_a_dirty_checkout_before_its_delta_guard"))
+t = t[:k] + pinned + t[k:]
+assert "import hashlib" in t
+new["test_hn9_guard.py"] = t
+print({n: len(x) for n, x in new.items()})
+if "--dry" not in sys.argv:
+    KEEP.mkdir(exist_ok=True)
+    for name, text in new.items():
+        p = T18 / name
+        shutil.copy2(p, KEEP / name)
+        q = p.with_name(name + ".new")
+        q.write_text(text)
+        q.chmod(p.stat().st_mode)
+        os.replace(q, p)
+    print("written; the prereg is amended by hand and the checkout rebuilt")

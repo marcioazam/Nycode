@@ -1,0 +1,8 @@
+read da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f /home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl
+read dfee25fc0ec8ddeaac2f03cc1323abd4b7233c604f8c29cfb8a6cfa6ab58c2c1 /home/marcio/.local/state/bench/g18-diag-d2-54e547d8fe6b/arms/nycode/runs.jsonl
+read fc18610664c92e054814d3938ab4b0759e164819833042bd71af464ea89a140e /home/marcio/.local/state/bench/g18-diag-d2-54e547d8fe6b/arms/nycode-verify-reminder/runs.jsonl
+D2: 11 TB tasks, 44 + 44 runs; extra outside them: same; own: none
+{"name": "D2", "pr": 0, "delta_acc_tb": 0.018519, "cost_per_run_ratio": 1.226501, "internal": {}, "internal_cost_ratio": 1.0}
+TB cost (after the marker): extrapolated 1.227, IC90 [1.185; 1.275], extra 2.432 last calls; registered (no extra outside) 1.028
+descriptive, from the difference between the arms: extrapolated 1.252, IC90 [1.160; 1.349], extra 2.712 last calls
+internal suites: not measured, 1.0 assumed

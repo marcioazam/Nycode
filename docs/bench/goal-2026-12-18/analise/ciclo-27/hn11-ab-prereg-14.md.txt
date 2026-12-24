@@ -1,0 +1,191 @@
+# Pré-registro: A/B da H-N11 (turnos perdidos e cache regravado), goal de 2026-12-17/18, ciclo 27
+
+RASCUNHO de 2026-12-22, escrito antes do código, do PR e de qualquer dado do A/B. O desenho (R, guarda, k, regra,
+margem, veto e sementes) foi fixado nesta data; os campos `TBD` esperam o PR. Os dados guardados usados aqui (acerto,
+custo e parede do braço `nycode` por tarefa do TB 2.1, rodada (i) incluída) já eram conhecidos. O sha256 deste arquivo e
+das ferramentas vai para o `lanes/status.md`; o texto vai para `docs/bench/goal-2026-12-18/prereg/` no PR dos dados.
+
+## O que muda
+
+- PR da H-N11 (branch TBD). Uma chave, `harness.headless.savings` (`NYCODE_HEADLESS_SAVINGS=0` desliga), liga três
+  mudanças do `-p` de topo em modelos Anthropic:
+  - **B, programas ausentes:** uma linha depois de `<cwd>` no prompt, `Not on PATH at start: python3, file, xxd`, com os
+    que faltam entre 14 nomes fixos;
+  - **C, duas linhas a menos em `<rules>`:** a das variáveis `NYCODE_*` e a que repete a descrição de `edits[].oldText`;
+  - **D, cache mantido durante um comando longo:** o aquecedor de cache que já existe refresca sempre que perder o cache
+    custa mais do que o refresco (hoje só quando a economia estimada passa de US$ 0,05).
+- O mesmo PR traz a correção A', sem chave e portanto nos DOIS braços: `read`, `grep`, `find` e `ls` esperam as chamadas
+  anteriores da mesma mensagem. Este A/B não mede A'.
+- Hipótese: o modelo gasta um turno para descobrir que um programa não existe na imagem, e um comando de mais de 5
+  minutos deixa vencer o cache do prompt, que o pedido seguinte regrava a 1,25x o preço da entrada. Sem isso o custo por
+  execução cai e o acerto não muda.
+- Motivação, não evidência: nas execuções guardadas do Nycode, `python3` falta em 25 das 79 imagens medidas, `file` em
+  73 e `xxd` em 76; o desperdício somado é estimado em 1,4 a 3,0% do custo do TB (B) mais 1,6% (D).
+
+## Desenho
+
+- É um A/B do caminho B do goal ("US$/acerto cai com P >= 0,80 com acerto não inferior, margem fixada antes do A/B"). O
+  ganho de acerto previsto é zero.
+- Checkout de medida: a cabeça do PR (`PR_HEAD`, gravada depois do envio; cabeça nova exige emenda) mais um commit local
+  que só acrescenta a suíte `ab_hn11` (`ab-hn11-checkout.sh`, branch `diag/ab-hn11`, nunca enviado). As recusas são as
+  da H-N10 (`hn10-ab-prereg.md`).
+- O que o A/B mede: a rodada (i) (código `7423f7fe2f`) mais os deltas gravados mais o PR. As constantes fora de R vêm da
+  rodada (i): os números absolutos levam esse rótulo.
+- Braços, no mesmo checkout, stage e bundle: `nycode` (tratamento, ligado pelo padrão do PR) e `nycode-savings-off`
+  (controle, `NYCODE_HEADLESS_SAVINGS=0`, isto é, o `main` mais A').
+- **R, 8 tarefas,** por regra escrita em `hn11-suite.py` e aplicada pelo programa: corte previsto (estimativa baixa de B
+  mais D) ≥ 3% do custo de uma execução; aprovação quase certa (6 de 6 nas duas rodadas completas que correram com
+  controle de carga, e ≥ 0,9 entre todas as execuções guardadas que terminaram com resposta); coeficiente de variação do
+  custo ≤ 0,5; mediana da execução ≤ 900 s. Dá: `bn-fit-modify`, `merge-diff-arc-agi-task`, `regex-log`,
+  `rstan-to-pystan`, `sparql-university`, `sqlite-db-truncate`, `torch-tensor-parallelism`, `write-compressor`.
+  - A regra foi escrita DEPOIS de ver a tabela de acerto e custo guardada. Ela escolhe tarefas em que o custo se mede
+    bem, não tarefas em que o tratamento já foi visto ganhar: nenhum dado do tratamento existe.
+  - Por que só tarefas de aprovação quase certa: uma tarefa resolvida vale ~US$ 0,10 na razão, mais do que o corte
+    previsto em R inteiro (US$ 0,06 a 0,10). Com tarefas instáveis o ruído do acerto decidiria o A/B.
+  - Ficou fora, entre outras, `polyglot-c-py` (corte previsto de 30%, mas 35 de 46 aprovações). É conservador: fora de R
+    o efeito conta como zero.
+- **Guarda, 6 tarefas,** em que nenhum corte é previsto (< 1%): sorteio único com `random.Random(20261226).sample` de um
+  conjunto de 26 com 6 de 6 nas duas rodadas com controle de carga, taxa ≥ 0,9 em todas as linhas guardadas, mesma regra
+  de variação e mediana ≤ 600 s. O conjunto: `build-pmars`, `cancel-async-tasks`, `circuit-fibsqrt`,
+  `cobol-modernization`, `code-from-image`, `constraints-scheduling`, `count-dataset-tokens`, `distribution-search`,
+  `extract-elf`, `fix-code-vulnerability`, `fix-git`, `git-leak-recovery`, `headless-terminal`, `hf-model-inference`,
+  `log-summary-date-ranges`, `mailman`, `make-mips-interpreter`, `modernize-scientific-stack`,
+  `multi-source-data-merger`, `nginx-request-logging`, `openssl-selfsigned-cert`, `prove-plus-comm`, `pypi-server`,
+  `pytorch-model-cli`, `pytorch-model-recovery`, `reshard-c4-data`. Sorteadas: `cobol-modernization`,
+  `constraints-scheduling`, `fix-code-vulnerability`, `hf-model-inference`, `openssl-selfsigned-cert`, `pypi-server`.
+- O arquivo é `ab-hn11-suite.json`, sha256 `0b78efb17cc7f7773304122e8fbe0039ca300c33cc2848c4b6d7ff2e3f761b1c`; as
+  ferramentas recusam outro. Digests e estratos copiados do manifesto `sota_tb21`; `n_official` = 14.
+- Execução: `sota run --suite ab_hn11 --arms nycode,nycode-savings-off --model claude-sonnet-5-5 --effort medium --k 20
+  --jobs 6 --no-early-stop --no-nycode-cache`, braços intercalados por tarefa, e o resto como na H-N10, menos a carga:
+  aqui vale o padrão do `wait-quiet.sh` (carga de 15 min < 10). Motivo: `rstan-to-pystan`, a única tarefa de R que
+  exercita D, estoura o prazo em máquina carregada (19 cortes de 36 nas rodadas sem controle, 0 de 6 nas controladas).
+- Linhas de infraestrutura e de limite: a regra da rodada (i) (`round-i-resume.py`), no máximo 6 tentativas.
+- Checagem de manipulação, antes de qualquer custo (`hn11-manip-check.sh`, sem tokens): o bundle de medida roda contra o
+  servidor falso local com o Node 22.24.0 e um `PATH` de teste em que faltam nomes conhecidos. O primeiro pedido do
+  tratamento tem a linha exata depois de `<cwd>` e nenhuma das duas linhas de `<rules>`; o do controle tem as duas e não
+  tem a linha; todo o resto dos dois pedidos é igual. Falhou: o A/B não roda.
+
+## Custo por execução
+
+`cost_usd` do Harbor soma as mensagens e deixa fora os refrescos (`cache_warm`), nos dois braços e também no Pi. Como D
+gasta refrescos, aqui o custo de uma execução é `cost_usd` mais o `cost.total` de cada entrada `cache_warm` dos arquivos
+de sessão da execução, nos dois braços e nas constantes. Na rodada (i) isso soma US$ 0,1088 em 324 execuções (0,39%). O
+resultado traz também a leitura só com `cost_usd`; ela não decide.
+
+## Estatística
+
+- Leitura primária: o agregado do TB 2.1 da rodada (i) (braço `nycode`, 81 tarefas) com as 8 tarefas de R trocadas pelo
+  A/B. Para cada braço: acerto = (soma das taxas da rodada (i) nas 73 fora de R + a soma das 8 taxas do braço) / 81;
+  custo = (soma do custo médio nas mesmas 73 + a soma dos 8 custos médios do braço) / 81; US$/acerto = custo / acerto.
+  Constantes (`research/cycle27/hn11-base.py`; timeout do agente conta como falha): soma das taxas 61,750; soma dos
+  custos médios US$ 6,6595 com refrescos (US$ 6,6323 só com `cost_usd`).
+- Bootstrap: 20.000 reamostras, semente 20261226, estratificado por tarefa: em cada tarefa de R e em cada braço, as 20
+  execuções são reamostradas com reposição (acerto e custo de uma execução andam juntos). IC90 pelos percentis 5 e 95.
+- A guarda não entra no agregado; entra só no veto.
+- Guardas de NÃO MEDIDO: as da H-N10 (cabeça, braços, modelo, esforço, suíte, k, `jobs`, overlay, rede, verificador,
+  prazo, auditoria, linha fora da suíte, repetida, de infraestrutura ou sem custo, base da rodada (i), ferramentas que
+  decidem alteradas), mais as do mecanismo:
+  - em cada uma das 14 tarefas, o tamanho do primeiro pedido (entrada + cache lido + cache gravado da primeira resposta)
+    tem um valor só por braço, e o do tratamento é de 10 a 80 tokens menor que o do controle. Na rodada (i) esse tamanho
+    não variou em nenhuma das 81 tarefas;
+  - nenhuma entrada `cache_warm` com a nota "extension override" no controle;
+  - execução sem arquivo de sessão legível: não dá para somar os refrescos, então conta como linha sem custo.
+
+## Regra de adoção
+
+ADOTA quando as três valem; senão NÃO ADOTA:
+
+1. P(razão de US$/acerto < 1) ≥ 0,80 no agregado;
+2. P(Δ acerto > −0,5 ponto) ≥ 0,80 no agregado, o que equivale a perder menos de 5 pontos na média das 8 tarefas de R;
+3. nenhum veto de guarda: aprovações do tratamento ≤ aprovações do controle − 4 (de 120 cada), ou razão de custo da
+   guarda (média geométrica, nas 6 tarefas, da razão entre os custos médios) > 1,05.
+
+A margem do item 2 é mais estreita que a da H-N4 (limite inferior do IC90 > −3 pontos no agregado e Δ ≥ −0,10 em R)
+porque o dono pôs o acerto em primeiro lugar (ADR-0060). O item 3 existe porque a mudança mexe em toda execução: um
+custo maior nas tarefas sem corte previsto apagaria o ganho.
+
+- ADOTA: o PR segue para `bench-pr` oficial sem waiver, a regra do custo somado do ciclo 22 (linha própria em `CASES`),
+  a do prefixo do ciclo 21 (o prefixo cai) e merge com CI verde.
+- NÃO ADOTA: registro e fechamento do PR; A' pode seguir sozinha como correção (`fix(agent)`), com os testes dela. No
+  máximo 2 rodadas de correção, cada uma com emenda antes dos dados.
+
+## Poder
+
+P(ADOTA) por simulação (`hn11-power.py`; 1.000 experimentos, 1.000 reamostras em cada um; saída em
+`research/cycle27/hn11-power.out`). Cada execução simulada sorteia um dos custos guardados da tarefa (reescalado para a
+média da rodada (i)), multiplicado pelo efeito do caso, e o acerto pela taxa da tarefa. Em cada célula, o primeiro
+número usa a taxa das execuções que terminaram com resposta; o segundo, a de todas as linhas guardadas, com as rodadas
+em máquina carregada (pessimista). O erro de simulação é de até 0,016.
+
+| Caso | k 12 | k 16 | k 20 | k 24 |
+|---|---|---|---|---|
+| previsto, alto (B alto + D) | 0,86 / 0,68 | 0,92 / 0,76 | 0,96 / 0,80 | 0,94 / 0,81 |
+| previsto, baixo (B baixo + D) | 0,84 / 0,68 | 0,93 / 0,78 | 0,96 / 0,81 | 0,96 / 0,80 |
+| só B, baixo | 0,78 / 0,63 | 0,82 / 0,69 | 0,89 / 0,75 | 0,92 / 0,74 |
+| só D | 0,63 / 0,50 | 0,71 / 0,55 | 0,76 / 0,59 | 0,78 / 0,59 |
+| metade do caso baixo | 0,72 / 0,58 | 0,80 / 0,61 | 0,85 / 0,66 | 0,85 / 0,68 |
+| sem efeito | 0,21 / 0,21 | 0,20 / 0,17 | 0,20 / 0,21 | 0,20 / 0,19 |
+| R 5% mais caro | 0,05 / 0,09 | 0,04 / 0,06 | 0,03 / 0,05 | 0,02 / 0,04 |
+| baixo, cada tarefa de R perde 5 pontos | 0,21 / 0,20 | 0,22 / 0,20 | 0,26 / 0,20 | 0,21 / 0,18 |
+| baixo, guarda 5% mais cara | 0,44 / 0,35 | 0,46 / 0,38 | 0,47 / 0,42 | 0,47 / 0,38 |
+| baixo, guarda 10% mais cara | 0,01 / 0,01 | 0,01 / 0,00 | 0,00 / 0,00 | 0,00 / 0,00 |
+
+O k = 20 é o menor da tabela em que os dois casos previstos passam de 0,80 também com as taxas pessimistas. Com k = 16
+eles ficariam em 0,76 e 0,78. São 560 execuções, ~2,9 h com `--jobs 6` e ~US$ 20.
+
+Leitura honesta: um A/B deste tamanho adota ~20% das vezes uma mudança sem efeito no custo, porque a regra pede
+P ≥ 0,80. Uma mudança que encarecesse R em 5% passaria em 3 a 5% das vezes; uma que tirasse 5 pontos de cada tarefa de
+R, em 20 a 26%, porque a economia prevista compensa parte da perda na razão e a margem é justamente 5 pontos. O
+`bench-pr` (42 tarefas) e a rodada (ii) são as barreiras seguintes.
+
+## Desfechos
+
+- Primário: a decisão acima.
+- Secundários (descritivos): razão de custo só de R e por tarefa, com IC90; mensagens por execução gastas com programa
+  ausente (`hn11-hits.py`), por braço; refrescos por execução, com o custo e com o que o pedido seguinte leu do cache;
+  parede mediana e timeouts por braço; razão de custo da guarda com IC90; turnos por execução; execuções em que o modelo
+  instala um dos programas da linha, por braço (o risco de a linha ser lida como "instale isto").
+- Relato: PR, `goal-2026-12-18.md` e qualquer texto do README citam a razão de custo medida em R com o IC90 e dizem que
+  o agregado é híbrido (73 tarefas constantes + 8 medidas). O híbrido nunca é citado como resultado do TB. Se o IC90 da
+  razão tocar 1, o texto diz "não mostrado".
+
+## Previsão (escrita antes dos dados)
+
+- Mensagens gastas com programa ausente: de 0,57 a 1,48 por execução em R no controle; ≤ 0,2 no tratamento.
+- Corte do custo por execução em R (baixo / alto): `bn-fit-modify` 9 / 11%; `merge-diff-arc-agi-task` 4 / 5%;
+  `regex-log` 28 / 49%; `rstan-to-pystan` 32 / 39% (28,5% vêm de D); `sparql-university` 21 / 38%; `sqlite-db-truncate`
+  4 / 6%; `torch-tensor-parallelism` 13 / 22%; `write-compressor` 12 / 37%. Soma do custo de R: 0,83x (baixo) a 0,72x
+  (alto).
+- Agregado: US$/acerto de 0,985x a 0,991x; Δ acerto de −0,3 a +0,3 ponto.
+- Guarda: diferença de −2 a +2 aprovações em 120; razão de custo de 0,97 a 1,02.
+- Refrescos com a nota "extension override": em ≥ 15 das 20 execuções de `rstan-to-pystan` do tratamento, 0 no controle.
+- Decisão prevista: ADOTA.
+- O que mostraria que a ideia está errada: o modelo lê a linha e instala tudo antes de começar; ou troca o turno perdido
+  por outro (procura um substituto) e o custo de R não cai.
+
+## Desvios previstos
+
+- Os da H-N10: execução refeita por infraestrutura ou limite; suspensão, troca de token ou outro bench no meio (retoma
+  no mesmo `OUT`); cabeça do PR que muda antes do A/B (emenda); preços regenerados pelo build.
+- O efeito fora de R e da guarda fica suposto nulo, embora a linha e as regras mudem em toda execução. As tarefas de
+  acerto instável não são vistas aqui: só pelo `bench-pr` do PR e pela rodada (ii).
+- Este A/B não decide o critério final do goal.
+
+## Comandos
+
+```bash
+# constantes a gravar por fill-ab-consts.py depois do envio do PR (TBD)
+T18=~/.local/state/bench/goal18-tools
+C27=$T18/research/cycle27
+python3 $T18/hn11-suite.py --repo <checkout> --predict $C27/hn11-predict.json --answered $C27/hn11-answered.json \
+  --out $T18/ab-hn11-suite.json
+SUITE_JSON=$T18/ab-hn11-suite.json bash $T18/ab-hn11-checkout.sh
+bash ~/.local/state/bench/goal11-tools/launch-unit.sh g18-ab-hn11 CHECKOUT=/home/marcio/source/nycode-ab-hn11 \
+  SUITE_JSON=$T18/ab-hn11-suite.json -- bash $T18/ab-hn11-run.sh
+python3 $T18/hn11-ab-analyze.py --round-i ~/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2 \
+  --wt ~/source/nycode-bench-g18 --ab ~/.local/state/bench/g18-ab-hn11-<sha12> --head <PR_HEAD> --out <dir>
+```
+
+## Emendas
+
+Nenhuma até agora.

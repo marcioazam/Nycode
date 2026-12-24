@@ -1,0 +1,7 @@
+runs with a reminder and an answer after it: 44; extra US$ 0.7028 of US$ 2.6164
+extra by kind: output 0.546  cacheRead 0.151  cacheWrite 0.302  input 0.001
+new final answer: median 366.5 output tokens, 0.235 of the extra
+discarded final answer: median 365.5 output tokens, 0.260 of the extra's size
+model calls after the reminder: median 2.0, mean 2.57; runs without a tool call after it 0
+passed: 30 runs, extra / cost before 0.420, extra / last step 2.53
+failed: 14 runs, extra / cost before 0.285, extra / last step 2.23

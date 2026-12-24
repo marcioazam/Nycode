@@ -1,0 +1,9 @@
+task                               ny cc pi  steps (P/F)
+chess-best-move                     2  0  1  3F 3F 3P 7P
+feal-linear-cryptanalysis           2  2  2  3F 4P 4P 6F  err: {'exception_type': 'AgentTimeoutError', 
+filter-js-from-html                 0  0  0  3F 4F 4F 4F
+model-extraction-relu-logits        3  4  4  3P 4P 5F 5P
+mteb-retrieve                       0  0  0  4F 4F 4F 4F
+sam-cell-seg                        3  4  3  3F 3P 3P 3P
+torch-pipeline-parallelism          2  4  4  3F 3P 4F 4P
+T 6: Nycode failures in tasks where the gate fires in < half the runs: 16

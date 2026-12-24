@@ -1,0 +1,7 @@
+test-files.ts 39d6830745df98a5 words: test|spec|coverage|cobertura|prueba|тест|测试|測試|テスト|테스트|\.(?:md|txt)\b|https?:
+none     names none    1
+some     names a test  5
+some     names none    1
+unknown  names a test  55
+unknown  names none    27
+89 tasks of the manifest; the look took 2 ms (median), 44 at most

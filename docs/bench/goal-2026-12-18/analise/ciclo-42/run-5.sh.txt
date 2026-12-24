@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Cycle 42, screen 5 (H-N22): c1-n on the two target tasks first; then the 36 internal tasks with h8-n, c1-n and c2-n interleaved, without c1-n when it
+# failed there (17 of 20 and 9 of 10 are the rule).
+set -uo pipefail
+cd "$(dirname "$0")" || exit 1
+image=g18c42:py3-only
+passes() { python3 -c 'import json, sys; print(sum((json.loads(x)["reward"] or 0) >= 1 for x in open(sys.argv[1])))' "out/$1/results.jsonl"; }
+nice -n 10 python3 quote-emu.py --label people-5 --n 20 --tasks plan-people-store-v2 --arms c1-n --image $image --jobs 6 >people-5.out 2>&1
+nice -n 10 python3 quote-emu.py --label timekit-5 --n 10 --tasks multi-timekit --arms c1-n --image $image --jobs 6 >timekit-5.out 2>&1
+people=$(passes people-5) timekit=$(passes timekit-5)
+echo "c1-n: plan-people-store-v2 $people of 20, multi-timekit $timekit of 10"
+arms=h8-n,c1-n,c2-n
+if [ "$people" -lt 17 ] || [ "$timekit" -lt 9 ]; then arms=h8-n,c2-n; fi
+nice -n 10 python3 quote-emu.py --label internal-5 --n 2 --arms $arms --image $image --jobs 6 >internal-5.out 2>&1
+sed -n '/^task  /,$p' internal-5.out
+# shellcheck disable=SC2086 # one word per arm
+python3 cost-split.py internal-5 ${arms//,/ } | tail -n 2
+python3 check-file.py people-5 timekit-5 internal-5

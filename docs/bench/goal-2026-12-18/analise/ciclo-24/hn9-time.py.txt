@@ -1,0 +1,24 @@
+"""Exploratory: wall time and cost per run of the H-N9 suite tasks in the stored rows (docs copy + R rows of the state dir),
+to size k and --jobs. Usage: hn9-time.py <suite.json>"""
+
+import json
+import statistics as st
+import sys
+from pathlib import Path
+
+suite = json.loads(Path(sys.argv[1]).read_text())
+rows = [json.loads(x) for x in (Path.home() / "source/nycode/docs/bench/goal-2026-12-18/round-i/tb21/arms/nycode/runs.jsonl").open()]
+tot = 0.0
+for t in suite["tasks"]:
+    rs = [r for r in rows if r["task_id"] == t]
+    w = [float(r["wall_s"]) for r in rs]
+    c = [float(r["cost_usd"] or 0) for r in rs]
+    print(f"{t.split('/')[-1]:36} wall mean {st.mean(w):6.0f} s (each {[round(x) for x in w]}), cost mean {st.mean(c):.3f}")
+    tot += st.mean(w)
+print(f"sum of mean walls {tot:.0f} s")
+r_wall = sum(st.mean(float(r["wall_s"]) for r in rows if r["task_id"] == t) for t in suite["tasks"][:2])
+g_wall = tot - r_wall
+for k in (8, 12):
+    for jobs in (4, 6):
+        print(f"k {k} jobs {jobs}: R {2 * k * r_wall / 3600 / jobs:.2f} h, guard {2 * k * g_wall / 3600 / jobs:.2f} h, "
+              f"total {2 * k * tot / 3600 / jobs:.2f} h")

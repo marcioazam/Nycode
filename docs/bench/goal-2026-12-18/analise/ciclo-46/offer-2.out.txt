@@ -1,0 +1,117 @@
+raman-fitting #2: none 1 (12 msgs, 68 s, US$ 0.069)
+raman-fitting #0: none 0 (15 msgs, 94 s, US$ 0.095)
+raman-fitting #1: none 1 (16 msgs, 132 s, US$ 0.168)
+raman-fitting #3: OSError: [Errno 28] No space left on device
+raman-fitting #5: none 1 (8 msgs, 62 s, US$ 0.067)
+raman-fitting #4: none 0 (13 msgs, 112 s, US$ 0.123)
+raman-fitting #6: none 1 (8 msgs, 34 s, US$ 0.039)
+raman-fitting #8: none 1 (13 msgs, 107 s, US$ 0.137)
+raman-fitting #9: none 0 (13 msgs, 80 s, US$ 0.083)
+raman-fitting #7: none 1 (20 msgs, 161 s, US$ 0.222)
+raman-fitting #10: none 1 (12 msgs, 68 s, US$ 0.074)
+raman-fitting #12: none 0 (12 msgs, 56 s, US$ 0.074)
+raman-fitting #13: none 0 (10 msgs, 46 s, US$ 0.050)
+raman-fitting #11: none 0 (18 msgs, 102 s, US$ 0.130), quote 0 (2 msgs, 32 s, US$ 0.046), current 0 (2 msgs, 3 s, US$ 0.008)
+raman-fitting #14: none 0 (11 msgs, 61 s, US$ 0.071)
+raman-fitting #15: none 0 (10 msgs, 58 s, US$ 0.071)
+raman-fitting #16: none 0 (16 msgs, 76 s, US$ 0.087)
+raman-fitting #18: none 0 (10 msgs, 78 s, US$ 0.114)
+raman-fitting #17: none 0 (19 msgs, 124 s, US$ 0.161)
+raman-fitting #19: none 1 (11 msgs, 47 s, US$ 0.060), current 1 (2 msgs, 3 s, US$ 0.006), quote 1 (2 msgs, 6 s, US$ 0.008)
+raman-fitting #22: under 4 GB available, not run
+raman-fitting #23: under 4 GB available, not run
+raman-fitting #20: none 0 (11 msgs, 57 s, US$ 0.060)
+raman-fitting #21: none 0 (10 msgs, 63 s, US$ 0.057)
+914 s
+raman-fitting: 21 runs, 8 pass as they end (7 of 19 without an offer); an offer in 2; 2 of them with 8 messages or more
+  none     pass 1/2, US$ 0.0946, 14.5 messages, 74 s
+  current  pass 1/2, US$ 0.0068, 2.0 messages, 3 s (after the first answer)
+  quote    pass 1/2, US$ 0.0268, 2.0 messages, 19 s (after the first answer)
+made g18c46:sparql-university
+sparql-university #2: none 1 (5 msgs, 22 s, US$ 0.055)
+sparql-university #1: none 1 (6 msgs, 21 s, US$ 0.059)
+sparql-university #0: none 1 (5 msgs, 20 s, US$ 0.055), current 1 (2 msgs, 5 s, US$ 0.012), quote 1 (1 msgs, 2 s, US$ 0.004)
+sparql-university #5: none 1 (5 msgs, 21 s, US$ 0.039)
+sparql-university #4: none 1 (5 msgs, 17 s, US$ 0.045), quote 1 (1 msgs, 7 s, US$ 0.011), current 1 (2 msgs, 5 s, US$ 0.009)
+sparql-university #3: none 1 (5 msgs, 19 s, US$ 0.049), quote 1 (1 msgs, 3 s, US$ 0.005), current 1 (4 msgs, 28 s, US$ 0.018)
+sparql-university #7: none 1 (4 msgs, 16 s, US$ 0.044)
+sparql-university #6: none 1 (5 msgs, 22 s, US$ 0.055), quote 1 (1 msgs, 6 s, US$ 0.010), current 1 (2 msgs, 4 s, US$ 0.008)
+configure-git-webserver #1: none 0 (5 msgs, 136 s, US$ 0.026)
+configure-git-webserver #0: none 0 (5 msgs, 146 s, US$ 0.030)
+configure-git-webserver #2: none 0 (6 msgs, 132 s, US$ 0.035), quote 0 (3 msgs, 11 s, US$ 0.018), current 1 (6 msgs, 21 s, US$ 0.036)
+configure-git-webserver #4: none 0 (7 msgs, 132 s, US$ 0.032)
+configure-git-webserver #3: none 0 (6 msgs, 145 s, US$ 0.034), quote 1 (4 msgs, 15 s, US$ 0.023), current 1 (4 msgs, 17 s, US$ 0.028)
+configure-git-webserver #6: none 0 (5 msgs, 115 s, US$ 0.029)
+configure-git-webserver #5: none 0 (7 msgs, 118 s, US$ 0.038), quote 0 (3 msgs, 11 s, US$ 0.014), current 0 (9 msgs, 36 s, US$ 0.052)
+configure-git-webserver #7: none 0 (6 msgs, 112 s, US$ 0.034), current 0 (5 msgs, 30 s, US$ 0.031), quote 0 (4 msgs, 25 s, US$ 0.025)
+893 s
+configure-git-webserver: 8 runs, 0 pass as they end (0 of 4 without an offer); an offer in 4; 0 of them with 8 messages or more
+  none     pass 0/4, US$ 0.0352, 6.2 messages, 127 s
+  current  pass 2/4, US$ 0.0367, 6.0 messages, 26 s (after the first answer)
+  quote    pass 1/4, US$ 0.0199, 3.5 messages, 15 s (after the first answer)
+raman-fitting: 21 runs, 8 pass as they end (7 of 19 without an offer); an offer in 2; 2 of them with 8 messages or more
+  none     pass 1/2, US$ 0.0946, 14.5 messages, 74 s
+  current  pass 1/2, US$ 0.0068, 2.0 messages, 3 s (after the first answer)
+  quote    pass 1/2, US$ 0.0268, 2.0 messages, 19 s (after the first answer)
+sparql-university: 8 runs, 8 pass as they end (4 of 4 without an offer); an offer in 4; 0 of them with 8 messages or more
+  none     pass 4/4, US$ 0.0514, 5.0 messages, 20 s
+  current  pass 4/4, US$ 0.0118, 2.5 messages, 11 s (after the first answer)
+  quote    pass 4/4, US$ 0.0074, 1.0 messages, 4 s (after the first answer)
+raman-fitting #3: under 4 GB available, not run
+raman-fitting #22: under 4 GB available, not run
+raman-fitting #23: under 4 GB available, not run
+0 s
+configure-git-webserver: 8 runs, 0 pass as they end (0 of 4 without an offer); an offer in 4; 0 of them with 8 messages or more
+  none     pass 0/4, US$ 0.0352, 6.2 messages, 127 s
+  current  pass 2/4, US$ 0.0367, 6.0 messages, 26 s (after the first answer)
+  quote    pass 1/4, US$ 0.0199, 3.5 messages, 15 s (after the first answer)
+raman-fitting: 21 runs, 8 pass as they end (7 of 19 without an offer); an offer in 2; 2 of them with 8 messages or more
+  none     pass 1/2, US$ 0.0946, 14.5 messages, 74 s
+  current  pass 1/2, US$ 0.0068, 2.0 messages, 3 s (after the first answer)
+  quote    pass 1/2, US$ 0.0268, 2.0 messages, 19 s (after the first answer)
+sparql-university: 8 runs, 8 pass as they end (4 of 4 without an offer); an offer in 4; 0 of them with 8 messages or more
+  none     pass 4/4, US$ 0.0514, 5.0 messages, 20 s
+  current  pass 4/4, US$ 0.0118, 2.5 messages, 11 s (after the first answer)
+  quote    pass 4/4, US$ 0.0074, 1.0 messages, 4 s (after the first answer)
+0 s
+configure-git-webserver: 8 runs, 0 pass as they end (0 of 4 without an offer); an offer in 4; 0 of them with 8 messages or more
+  none     pass 0/4, US$ 0.0352, 6.2 messages, 127 s
+  current  pass 2/4, US$ 0.0367, 6.0 messages, 26 s (after the first answer)
+  quote    pass 1/4, US$ 0.0199, 3.5 messages, 15 s (after the first answer)
+raman-fitting: 21 runs, 8 pass as they end (7 of 19 without an offer); an offer in 2; 2 of them with 8 messages or more
+  none     pass 1/2, US$ 0.0946, 14.5 messages, 74 s
+  current  pass 1/2, US$ 0.0068, 2.0 messages, 3 s (after the first answer)
+  quote    pass 1/2, US$ 0.0268, 2.0 messages, 19 s (after the first answer)
+sparql-university: 8 runs, 8 pass as they end (4 of 4 without an offer); an offer in 4; 0 of them with 8 messages or more
+  none     pass 4/4, US$ 0.0514, 5.0 messages, 20 s
+  current  pass 4/4, US$ 0.0118, 2.5 messages, 11 s (after the first answer)
+  quote    pass 4/4, US$ 0.0074, 1.0 messages, 4 s (after the first answer)
+raman-fitting #22: under 4 GB available, not run
+raman-fitting #23: under 4 GB available, not run
+raman-fitting #3: under 4 GB available, not run
+0 s
+configure-git-webserver: 8 runs, 0 pass as they end (0 of 4 without an offer); an offer in 4; 0 of them with 8 messages or more
+  none     pass 0/4, US$ 0.0352, 6.2 messages, 127 s
+  current  pass 2/4, US$ 0.0367, 6.0 messages, 26 s (after the first answer)
+  quote    pass 1/4, US$ 0.0199, 3.5 messages, 15 s (after the first answer)
+raman-fitting: 21 runs, 8 pass as they end (7 of 19 without an offer); an offer in 2; 2 of them with 8 messages or more
+  none     pass 1/2, US$ 0.0946, 14.5 messages, 74 s
+  current  pass 1/2, US$ 0.0068, 2.0 messages, 3 s (after the first answer)
+  quote    pass 1/2, US$ 0.0268, 2.0 messages, 19 s (after the first answer)
+sparql-university: 8 runs, 8 pass as they end (4 of 4 without an offer); an offer in 4; 0 of them with 8 messages or more
+  none     pass 4/4, US$ 0.0514, 5.0 messages, 20 s
+  current  pass 4/4, US$ 0.0118, 2.5 messages, 11 s (after the first answer)
+  quote    pass 4/4, US$ 0.0074, 1.0 messages, 4 s (after the first answer)
+0 s
+configure-git-webserver: 8 runs, 0 pass as they end (0 of 4 without an offer); an offer in 4; 0 of them with 8 messages or more
+  none     pass 0/4, US$ 0.0352, 6.2 messages, 127 s
+  current  pass 2/4, US$ 0.0367, 6.0 messages, 26 s (after the first answer)
+  quote    pass 1/4, US$ 0.0199, 3.5 messages, 15 s (after the first answer)
+raman-fitting: 21 runs, 8 pass as they end (7 of 19 without an offer); an offer in 2; 2 of them with 8 messages or more
+  none     pass 1/2, US$ 0.0946, 14.5 messages, 74 s
+  current  pass 1/2, US$ 0.0068, 2.0 messages, 3 s (after the first answer)
+  quote    pass 1/2, US$ 0.0268, 2.0 messages, 19 s (after the first answer)
+sparql-university: 8 runs, 8 pass as they end (4 of 4 without an offer); an offer in 4; 0 of them with 8 messages or more
+  none     pass 4/4, US$ 0.0514, 5.0 messages, 20 s
+  current  pass 4/4, US$ 0.0118, 2.5 messages, 11 s (after the first answer)
+  quote    pass 4/4, US$ 0.0074, 1.0 messages, 4 s (after the first answer)

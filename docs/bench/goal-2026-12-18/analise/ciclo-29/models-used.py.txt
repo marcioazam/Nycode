@@ -1,0 +1,22 @@
+"""Which models each arm of round (i) used, from its stored trajectories (numbers only). usage: models-used.py <round TB dir> <int dir>"""
+import json, re, sys
+from collections import Counter, defaultdict
+from pathlib import Path
+tb, it = Path(sys.argv[1]), Path(sys.argv[2])
+seen = defaultdict(Counter); usd = defaultdict(Counter)
+for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+    for line in (tb / "arms" / arm / "runs.jsonl").open():
+        r = json.loads(line)
+        td = Path(r["trial_dir"])
+        ms = set()
+        for f in td.glob("agent/**/*"):
+            if not f.is_file() or f.suffix not in (".jsonl", ".json", ".txt") or f.stat().st_size > 60_000_000: continue
+            t = f.read_text(errors="replace")
+            for m in re.finditer(r'"(?:model|modelId)"\s*:\s*"([^"]+)"', t): ms.add(m.group(1))
+            for m in re.finditer(r'"modelUsage"\s*:\s*(\{.*?\}\s*\})', t):
+                try: d = json.loads(m.group(1))
+                except Exception: continue
+                for k, v in d.items():
+                    ms.add("usage:" + k); usd[arm][k] += v.get("costUSD") or 0
+        for m in ms: seen[arm][m] += 1
+for arm in seen: print(arm, dict(seen[arm])); print("   usd", {k: round(v, 4) for k, v in usd[arm].items()})

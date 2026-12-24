@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""Cycle 49, zero cost: are the tasks in which the 12 runs of round (i) agree as sure as they look? Runs of the Nycode arms of the finished A/Bs (guards and controls only, never the
+target of the change) in those tasks. Stored rows, counts only. Usage: sure-check.py"""
+
+import json
+from pathlib import Path
+
+import importlib.util, sys  # noqa: E401
+sys.argv = ["x"]
+s = importlib.util.spec_from_file_location("ap", Path(__file__).with_name("alloc-power.py")); ap = importlib.util.module_from_spec(s); s.loader.exec_module(ap)  # noqa: E702
+B = Path.home() / ".local/state/bench"
+sure = {t: ap.counts["nycode"][t][0] > 0 for t, x in zip(ap.T, ap.sure, strict=True) if x}
+got = {True: [0, 0], False: [0, 0]}
+per = {}
+for d in ("g18-ab-hn8-4d47e7723a46", "g18-ab-hn3r-9fa6e21257fc", "g18-ab-hn10-55ea36abc086", "g18-ab-hn19-ca2f9178fead"):
+    for f in (B / d).glob("arms/*/runs.jsonl"):
+        for r in map(json.loads, f.read_text().splitlines()):
+            t = r["task_id"].split("/")[-1]
+            if t in sure and r.get("cost_usd"):
+                got[sure[t]][0] += bool(r["passed"])
+                got[sure[t]][1] += 1
+                per.setdefault(t, [0, 0])
+                per[t][0] += bool(r["passed"])
+                per[t][1] += 1
+print(f"always passed in round (i): {got[True][0]} of {got[True][1]} later runs pass, {sum(1 for t in per if sure[t])} tasks; never passed: {got[False][0]} of {got[False][1]}")
+print("tasks with a failure:", sum(1 for t, (a, n) in per.items() if sure[t] and a < n))

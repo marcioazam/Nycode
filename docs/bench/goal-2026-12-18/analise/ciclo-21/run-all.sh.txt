@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Cycle 21: regenerates every output of this directory (read-only on the bench data). The two prefix scripts import
+# crit-c-prefix.py and need cwd = a checkout matching its pins (~/source/nycode-bench-g18).
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+B="$HOME/.local/state/bench"
+RI="$B/g18-round-i-tb21-7423f7fe2fa2"
+AB6="$B/g18-ab-hn6-b9a828046edb"
+cd "$HOME/source/nycode-bench-g18"
+python3 "$HERE/prefix-margin.py" "$RI" >"$HERE/prefix-margin.out"
+python3 "$HERE/cited-names.py" "$RI" >"$HERE/cited-names.out"
+: >"$HERE/hn3r-screens.out"
+for d in g18-diag-hn3-s9-54e547d8fe6b g18-diag-hn3-s9-ec6a6754569b g18-diag-hn3-s9-d01ba51dafe2; do
+  echo "== $d" >>"$HERE/hn3r-screens.out"
+  python3 "$HERE/first-request-diff.py" "$B/$d/nycode-regression-test/runs.jsonl" "$B/$d/nycode/runs.jsonl" \
+    >>"$HERE/hn3r-screens.out"
+done
+{
+  echo "== H-N6 A/B: treatment nycode vs control nycode-abs-paths-off (same round)"
+  python3 "$HERE/prefix-arms.py" "$AB6" nycode nycode-abs-paths-off
+  echo "== H-N6 A/B control vs round (i) nycode (main since round (i))"
+  python3 "$HERE/prefix-arms.py" "$AB6" nycode-abs-paths-off nycode "$RI"
+} >"$HERE/hn6-arms.out"
+# Cited names that are a `name: "x"` literal anywhere in packages/*/src of the round (i) checkout (cwd): a superset
+# of the tools declared that way, so of the tools a headless run can cut (tool_search and MCP tools are declared
+# otherwise; neither is cited). Empty = no cited name is such a tool.
+LITS=$(mktemp)
+rg -o --no-filename --glob 'packages/*/src/**' 'name: "([a-z_][a-z0-9_]*)"' -r '$1' packages | LC_ALL=C sort -u >"$LITS"
+{
+  echo "== cited names that are a name: literal in packages/*/src at $(git rev-parse --short=12 HEAD)" \
+    "($(wc -l <"$LITS") literals)"
+  awk -F: 'NR>1{print $1}' "$HERE/cited-names.out" | LC_ALL=C sort -u | LC_ALL=C comm -12 - "$LITS"
+  echo "== end"
+} >"$HERE/cited-cut.out"
+rm "$LITS"
+# main since round (i), measured directly: the bench-pr rounds of PR #659 (code head and final head; 4 TB 2.1 tasks).
+{
+  for h in 82cdcea945b5710dd76b189ee4d6410c05b1f568 a9c422f4c49495c37d9e59266ec2c389c30089ab; do
+    python3 "$HERE/prefix-budget.py" direct "$h" | grep -E '^(part|sum|PASS|FAIL)'
+  done
+} >"$HERE/main-direct.out"
+python3 "$HERE/test_prefix_budget.py" >"$HERE/test_prefix_budget.out"
+python3 "$HERE/mutants.py" >"$HERE/mutants.out"
+python3 "$HERE/test_merge_bind.py" >"$HERE/test_merge_bind.out"

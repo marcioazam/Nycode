@@ -1,0 +1,155 @@
+{
+ "e5_prompts": [
+  [
+   "Leaves capture sunlight and turn carbon dioxide and water into sugar.",
+   0.8753
+  ],
+  [
+   "Mitochondria release the energy stored in glucose during respiration.",
+   0.8645
+  ],
+  [
+   "Photosynthesis happens inside the chloroplasts of green cells.",
+   0.8609
+  ],
+  [
+   "Power stations burn coal or gas to spin turbines and generate electricity.",
+   0.8608
+  ],
+  [
+   "Roots absorb water and minerals from the soil and send them upward.",
+   0.8576
+  ],
+  [
+   "Chlorophyll gives leaves their green colour and absorbs red and blue light.",
+   0.8567
+  ],
+  [
+   "Animals get their energy by eating plants or other animals.",
+   0.8492
+  ],
+  [
+   "How to make an energy drink at home with fruit and honey.",
+   0.8418
+  ]
+ ],
+ "e5_plain": [
+  [
+   "Animals get their energy by eating plants or other animals.",
+   0.8828
+  ],
+  [
+   "Leaves capture sunlight and turn carbon dioxide and water into sugar.",
+   0.8718
+  ],
+  [
+   "Mitochondria release the energy stored in glucose during respiration.",
+   0.8681
+  ],
+  [
+   "Photosynthesis happens inside the chloroplasts of green cells.",
+   0.8632
+  ],
+  [
+   "How to make an energy drink at home with fruit and honey.",
+   0.8529
+  ],
+  [
+   "Power stations burn coal or gas to spin turbines and generate electricity.",
+   0.8512
+  ],
+  [
+   "Chlorophyll gives leaves their green colour and absorbs red and blue light.",
+   0.8495
+  ],
+  [
+   "Roots absorb water and minerals from the soil and send them upward.",
+   0.8484
+  ]
+ ],
+ "e5_query_only": [
+  [
+   "Leaves capture sunlight and turn carbon dioxide and water into sugar.",
+   0.876
+  ],
+  [
+   "Animals get their energy by eating plants or other animals.",
+   0.8638
+  ],
+  [
+   "Mitochondria release the energy stored in glucose during respiration.",
+   0.8617
+  ],
+  [
+   "Power stations burn coal or gas to spin turbines and generate electricity.",
+   0.8595
+  ],
+  [
+   "Photosynthesis happens inside the chloroplasts of green cells.",
+   0.8573
+  ],
+  [
+   "Roots absorb water and minerals from the soil and send them upward.",
+   0.8542
+  ],
+  [
+   "Chlorophyll gives leaves their green colour and absorbs red and blue light.",
+   0.8525
+  ],
+  [
+   "Biofuel is made from crops such as maize and sugar cane.",
+   0.8451
+  ]
+ ],
+ "bge_plain": [
+  [
+   "这家餐厅的面条非常好吃。",
+   "这里的牛肉面味道不错。",
+   0.7934
+  ],
+  [
+   "今天的天气很好，适合去公园散步。",
+   "外面阳光明媚，我们去公园走走吧。",
+   0.7235
+  ],
+  [
+   "地铁在早高峰时特别拥挤。",
+   "火车晚点了二十分钟。",
+   0.6074
+  ]
+ ],
+ "bge_query_both": [
+  [
+   "这家餐厅的面条非常好吃。",
+   "这里的牛肉面味道不错。",
+   0.7714
+  ],
+  [
+   "今天的天气很好，适合去公园散步。",
+   "外面阳光明媚，我们去公园走走吧。",
+   0.7188
+  ],
+  [
+   "地铁在早高峰时特别拥挤。",
+   "火车晚点了二十分钟。",
+   0.567
+  ]
+ ],
+ "bge_query_passage": [
+  [
+   "这家餐厅的面条非常好吃。",
+   "这里的牛肉面味道不错。",
+   0.6767
+  ],
+  [
+   "今天的天气很好，适合去公园散步。",
+   "外面阳光明媚，我们去公园走走吧。",
+   0.6386
+  ],
+  [
+   "地铁在早高峰时特别拥挤。",
+   "火车晚点了二十分钟。",
+   0.4884
+  ]
+ ]
+}

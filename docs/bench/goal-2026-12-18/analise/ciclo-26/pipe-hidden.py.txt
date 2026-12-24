@@ -1,0 +1,171 @@
+"""Cycle 26 (2026-12-22, read-only, exploratory, decides nothing): what a pipe hid in the stored Nycode TB 2.1 runs.
+
+The shell reports only the last stage of a pipeline. For each bash call with a pipe this looks for
+  T  a `timeout N` before the last stage whose call took at least N seconds and whose output does not say so;
+  S  a program before the last stage that, in another call of the same run, was seen dying by a signal, while this
+     call's output shows no trace of it (upper bound: the piped call may have used other arguments).
+--any counts a program called without a path too (python3, make): a much looser upper bound.
+Usage: pipe-hidden.py <tokens.jsonl> [--show T|S] [--task NAME] [--max N] [--any]"""
+
+import argparse
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+SIGNAL = re.compile(
+    r"Segmentation fault|SIGSEGV|SIGABRT|\bAborted\b|core dumped|Bus error|SIGBUS|Illegal instruction|SIGILL|"
+    r"Floating point exception|SIGFPE|\bKilled\b|SIGKILL|(?:code|status|exit|=|rc|EXIT)[ :=]*13[24679]\b|^13[24679]$",
+    re.MULTILINE,
+)
+TIMED = re.compile(r"timed? ?out|\b124\b|TIMEOUT", re.IGNORECASE)
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?^\s*\2\s*$", re.DOTALL | re.MULTILINE)
+ENV = re.compile(r"^\w+=\S*$")
+SKIP_WORDS = {"sudo", "time", "nice", "nohup", "exec", "env", "then", "do", "else", "if", "while", "!", "command", "("}
+
+
+def pipelines(cmd: str) -> list[list[str]]:
+    """Top-level pipelines of a command, each a list of stage texts. Quotes, $(...) and heredoc bodies are opaque."""
+    cmd = HEREDOC.sub(lambda m: m.group(0).split("\n", 1)[0] + "\n", cmd)
+    out: list[list[str]] = [[""]]
+    quote, depth, i = "", 0, 0
+    while i < len(cmd):
+        c = cmd[i]
+        if c == "\\" and quote != "'":
+            out[-1][-1] += cmd[i : i + 2]
+            i += 2
+            continue
+        if quote:
+            quote = "" if c == quote else quote
+        elif c in "'\"`":
+            quote = c
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth = max(0, depth - 1)
+        elif depth == 0 and c == "|":
+            if cmd[i + 1 : i + 2] == "|":
+                out.append([""])
+                i += 2
+                continue
+            out[-1].append("")
+            i += 2 if cmd[i + 1 : i + 2] == "&" else 1
+            continue
+        elif depth == 0 and (c in ";\n" or (c == "&" and cmd[i + 1 : i + 2] == "&")):
+            out.append([""])
+            i += 2 if c == "&" else 1
+            continue
+        out[-1][-1] += c
+        i += 1
+    return [p for p in out if any(s.strip() for s in p)]
+
+
+def program(stage: str) -> tuple[str, float | None]:
+    """(program word, seconds of its `timeout`) of one stage."""
+    words = stage.strip().split()
+    limit = None
+    while words and (ENV.match(words[0]) or words[0] in SKIP_WORDS):
+        words = words[1:]
+    if words and words[0].endswith("timeout"):
+        words = words[1:]
+        while words:
+            m = re.fullmatch(r"(\d+(?:\.\d+)?)([smhd]?)", words[0])
+            if m:
+                limit = float(m.group(1)) * {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[m.group(2)]
+                words = words[1:]
+                break
+            if not words[0].startswith("-"):
+                break
+            words = words[2:] if words[0] in ("-s", "-k") else words[1:]
+    return (words[0].strip("\"'") if words else "", limit)
+
+
+def calls(trial: Path) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    by_id: dict[str, dict[str, Any]] = {}
+    for m in messages(trial):
+        content = m.get("content")
+        if not isinstance(content, list):
+            continue
+        if m.get("role") == "assistant":
+            for b in content:
+                if b.get("type") == "toolCall" and b.get("name") == "bash":
+                    call = {"cmd": b["arguments"].get("command") or "", "out": "", "ms": 0.0}
+                    by_id[b["id"]] = call
+                    out.append(call)
+        elif m.get("role") == "toolResult" and m.get("toolCallId") in by_id:
+            call = by_id[m["toolCallId"]]
+            call["out"] = "\n".join(b.get("text", "") for b in content if b.get("type") == "text")
+            call["ms"] = m.get("durationMs") or 0.0
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("tokens", type=Path)
+    ap.add_argument("--show", choices=("T", "S"))
+    ap.add_argument("--task")
+    ap.add_argument("--max", type=int, default=20)
+    ap.add_argument("--any", action="store_true")
+    a = ap.parse_args()
+    rows = [json.loads(x) for x in a.tokens.open()]
+    n_calls = n_piped = 0
+    n_status = 0
+    per: dict[str, dict[str, Counter[str]]] = {"T": defaultdict(Counter), "S": defaultdict(Counter)}
+    shown = 0
+    for r in rows:
+        if a.task and r["task"] != a.task:
+            continue
+        cs = calls(Path(r["trial"]))
+        crashed = {}
+        for i, c in enumerate(cs):
+            c["pipes"] = [p for p in pipelines(c["cmd"]) if len(p) > 1]
+            n_calls += 1
+            n_piped += bool(c["pipes"])
+            n_status += bool(c["pipes"]) and bool(re.search(r"\|[^\n;&|]*;\s*echo[^\n;]*\$\?", c["cmd"]))
+            if SIGNAL.search(c["out"]):
+                for p in pipelines(c["cmd"]):
+                    for s in p:
+                        w = program(s)[0]
+                        if w and (a.any or "/" in w):
+                            crashed.setdefault(w.split("/")[-1], i)
+        hit = {"T": "", "S": ""}
+        for i, c in enumerate(cs):
+            for p in c["pipes"]:
+                for s in p[:-1]:
+                    w, limit = program(s)
+                    if limit and c["ms"] >= limit * 1000 and not TIMED.search(c["out"]):
+                        hit["T"] = hit["T"] or f"call {i}/{len(cs)} {c['ms'] / 1000:.0f}s | {c['cmd'][-200:]!r} -> {c['out'][-160:]!r}"
+                    k = w.split("/")[-1]
+                    if (a.any or "/" in w) and k in crashed and not SIGNAL.search(c["out"]):
+                        hit["S"] = hit["S"] or f"call {i}/{len(cs)} (seen at {crashed[k]}) | {c['cmd'][-160:]!r} -> {c['out'][-120:]!r}"
+        for kind, text in hit.items():
+            per[kind][r["task"]]["n"] += 1
+            per[kind][r["task"]]["pass"] += r["ok"]
+            if text:
+                per[kind][r["task"]]["hit"] += 1
+                per[kind][r["task"]]["hit_pass"] += r["ok"]
+                if a.show == kind and shown < a.max:
+                    shown += 1
+                    print(f"{'P' if r['ok'] else 'f'} {r['task']} {r['src']}: {text}")
+    print(f"{len(rows)} runs, {n_calls} bash calls, {n_piped} with a pipe ({n_piped / max(1, n_calls):.3f}), "
+          f"{n_status} of those followed by `echo $?`")  # fmt: skip
+    for kind, name in (("T", "hidden timeout"), ("S", "hidden signal (upper bound)")):
+        tot = Counter()
+        print(f"\n{name}: task | runs with one / runs | pass with / pass without")
+        for t, c in sorted(per[kind].items(), key=lambda kv: -kv[1]["hit"]):
+            tot.update(c)
+            if c["hit"]:
+                w = c["hit_pass"] / c["hit"]
+                o = (c["pass"] - c["hit_pass"]) / max(1, c["n"] - c["hit"])
+                print(f"  {t} | {c['hit']}/{c['n']} | {w:.2f} / {o:.2f}")
+        print(f"  total {tot['hit']}/{tot['n']}")
+
+
+main()

@@ -1,0 +1,13 @@
+internal tasks 50, observed mean 0.933
+guard p=0.90   k 2 margin 4: drop 0.00: 0.128  drop 0.05: 0.388  drop 0.10: 0.675  drop 0.15: 0.872
+guard p=0.90   k 2 margin 5: drop 0.00: 0.071  drop 0.05: 0.286  drop 0.10: 0.576  drop 0.15: 0.802
+guard p=0.90   k 2 margin 6: drop 0.00: 0.038  drop 0.05: 0.194  drop 0.10: 0.464  drop 0.15: 0.725
+guard p=0.95   k 2 margin 4: drop 0.00: 0.058  drop 0.05: 0.363  drop 0.10: 0.713  drop 0.15: 0.907
+guard p=0.95   k 2 margin 5: drop 0.00: 0.021  drop 0.05: 0.231  drop 0.10: 0.586  drop 0.15: 0.844
+guard p=0.95   k 2 margin 6: drop 0.00: 0.008  drop 0.05: 0.135  drop 0.10: 0.457  drop 0.15: 0.758
+internal q=.01 k 3 margin 4: drop 0.00: 0.071  drop 0.05: 0.871  drop 0.10: 0.997  drop 0.15: 1.000
+internal q=.01 k 3 margin 5: drop 0.00: 0.027  drop 0.05: 0.796  drop 0.10: 0.994  drop 0.15: 1.000
+internal q=.01 k 3 margin 6: drop 0.00: 0.011  drop 0.05: 0.696  drop 0.10: 0.988  drop 0.15: 1.000
+internal q=.03 k 3 margin 4: drop 0.00: 0.141  drop 0.05: 0.825  drop 0.10: 0.992  drop 0.15: 1.000
+internal q=.03 k 3 margin 5: drop 0.00: 0.088  drop 0.05: 0.755  drop 0.10: 0.986  drop 0.15: 1.000
+internal q=.03 k 3 margin 6: drop 0.00: 0.049  drop 0.05: 0.671  drop 0.10: 0.974  drop 0.15: 0.999

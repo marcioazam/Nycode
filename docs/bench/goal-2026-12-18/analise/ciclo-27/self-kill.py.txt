@@ -1,0 +1,54 @@
+"""Cycle 27 (read-only, exploratory): bash calls whose `pkill -f`/`pgrep -f` pattern also matches the command line of their own
+`bash -c '<command>'`, so the call kills its own shell and the rest of the command never runs.
+Usage: self-kill.py <calls.jsonl> [--show N] [--task NAME]"""
+
+import argparse
+import json
+import re
+from collections import Counter, defaultdict
+
+ap = argparse.ArgumentParser()
+ap.add_argument("calls")
+ap.add_argument("--show", type=int, default=0)
+ap.add_argument("--task")
+a = ap.parse_args()
+
+KILLF = re.compile(r"\b(?:pkill|pgrep)\b[^\n;|&]*\s-\w*f\w*\b|\bkillall\b")
+rows = [json.loads(x) for x in open(a.calls, encoding="utf-8")]
+runs: dict[int, dict] = {}
+hits, all_f = [], []
+for c in rows:
+    runs.setdefault(c["r"], c)
+    if (c["name"] or "").lower() != "bash":
+        continue
+    cmd = (c["args"] or {}).get("command") or ""
+    if not KILLF.search(cmd):
+        continue
+    all_f.append(c)
+    if c["err"] or re.search(r"exit(?:ed)?(?: with)? code (?:143|137|144|15|9)|signal|SIGTERM|terminated", (c["out"] or "")[-400:], re.I):
+        hits.append(c)
+
+print(len(rows), "calls;", len(all_f), "with pkill -f / pgrep -f / killall in", len({c["r"] for c in all_f}), "runs;", len(hits), "ended badly in", len({c["r"] for c in hits}), "runs")
+tail = Counter((c["out"] or "").strip().splitlines()[-1][:110] if (c["out"] or "").strip() else "(empty)" for c in hits)
+for k, n in tail.most_common(15):
+    print(f"{n:5d}  {k}")
+by: dict[str, list[int]] = defaultdict(list)
+for r in {c["r"] for c in hits}:
+    by[runs[r]["task"]].append(int(runs[r]["ok"]))
+tot: dict[str, list[int]] = defaultdict(list)
+for r, c in runs.items():
+    tot[c["task"]].append(int(c["ok"]))
+print("task: runs with a bad end (pass) | all runs (pass)")
+for t, xs in sorted(by.items(), key=lambda kv: -len(kv[1])):
+    print(f"  {t:36} {len(xs):4d} ({sum(xs) / len(xs):.2f}) | {len(tot[t]):4d} ({sum(tot[t]) / len(tot[t]):.2f})")
+shown = 0
+for c in hits:
+    if a.task and c["task"] != a.task:
+        continue
+    if shown >= a.show:
+        break
+    shown += 1
+    print("=" * 100)
+    print(c["task"], "ok" if c["ok"] else "FAIL", c["src"], "call", c["i"], "err", c["err"], "ms", c["ms"])
+    print("CMD:", c["args"]["command"][:700])
+    print("OUT:", (c["out"] or "")[-500:])

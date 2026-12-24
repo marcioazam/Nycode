@@ -1,0 +1,5 @@
+ny            62 calls, 0 do not fit , 0 the tool would refuse, 0 cut; stops {'tool_use': 61}
+ny-noflag     62 calls, 4 do not fit {"Bash ['command']": 4}, 0 the tool would refuse, 1 cut; stops {'tool_use': 60, 'max_tokens': 1}
+ny-loose      62 calls, 0 do not fit , 0 the tool would refuse, 0 cut; stops {'tool_use': 61}
+pi            62 calls, 2 do not fit {"bash ['command', 'timeout']": 2}, 2 the tool would refuse, 0 cut; stops {'tool_use': 61}
+ny+pi-tools   62 calls, 0 do not fit , 0 the tool would refuse, 1 cut; stops {'tool_use': 60, 'max_tokens': 1}

@@ -1,0 +1,10 @@
+task                               ny cc pi  ny-fail-modes        targets
+break-filter-js-from-html           2  4  0  ans,ans              H-N1'
+dna-assembly                        2  3  3  ans,ans              H-N1'
+install-windows-3.11                1  4  1  ans,ans,ans          H-N6
+make-doom-for-mips                  0  4  2  timeout,timeout,timeout,timeout -
+model-extraction-relu-logits        3  4  4  ans                  -
+sam-cell-seg                        3  4  3  ans                  -
+torch-pipeline-parallelism          2  4  4  ans,ans              -
+train-fasttext                      0  0  3  ans,ans,ans,ans      -
+sum of positive gaps: vs CC 14, vs Pi 9 (passes of 4 per task, raw)

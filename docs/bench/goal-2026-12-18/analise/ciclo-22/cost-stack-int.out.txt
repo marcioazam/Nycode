@@ -1,0 +1,8 @@
+x1.0: US$/solved vs Pi 1.000, vs CC 1.000; accuracy vs Pi 0.358, vs CC 0.008; internal part of (a) 0.0020
+x1.1: US$/solved vs Pi 1.000, vs CC 1.000; accuracy vs Pi 0.358, vs CC 0.008; internal part of (a) 0.0020
+x1.15: US$/solved vs Pi 1.000, vs CC 1.000; accuracy vs Pi 0.358, vs CC 0.008; internal part of (a) 0.0020
+x1.2: US$/solved vs Pi 1.000, vs CC 1.000; accuracy vs Pi 0.358, vs CC 0.008; internal part of (a) 0.0020
+x1.25: US$/solved vs Pi 0.997, vs CC 1.000; accuracy vs Pi 0.358, vs CC 0.008; internal part of (a) 0.0020
+x1.3: US$/solved vs Pi 0.872, vs CC 1.000; accuracy vs Pi 0.358, vs CC 0.008; internal part of (a) 0.0020
+x1.35: US$/solved vs Pi 0.325, vs CC 1.000; accuracy vs Pi 0.358, vs CC 0.008; internal part of (a) 0.0020
+x1.4: US$/solved vs Pi 0.018, vs CC 1.000; accuracy vs Pi 0.358, vs CC 0.008; internal part of (a) 0.0010

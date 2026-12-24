@@ -1,0 +1,89 @@
+"""BM25 ranking functions for lists of tokenized documents."""
+
+import math
+import unicodedata
+
+__version__ = "1.0.0"
+
+_STOP_WORDS = {
+    "english": "a an and are as at be by for from how in is it of on or that the to was what when where which who with",
+    "portuguese": "a à ao aos as às com como da das de do dos é e em na nas no nos o os ou para pela pelo por qual quando que quem se um uma",
+    "spanish": "a al como con cuál cuando de del el en es la las lo los o para por que quién se un una y",
+}
+
+
+def _fold(token):
+    return "".join(c for c in unicodedata.normalize("NFD", token) if not unicodedata.combining(c))
+
+
+class BM25Okapi:
+    """Okapi BM25.
+
+    Parameters
+    ----------
+    corpus : list
+        The documents: lists of tokens, or strings when ``tokenizer`` is given.
+    tokenizer : callable, optional
+        Applied to every document.
+    index_name : str
+        Name of the index. It appears in ``repr()`` and in log messages.
+    language : {"english", "portuguese", "spanish"}
+        Language of the documents and of the queries. Its stop words do not count for the score, and outside English words are
+        compared without accents. Default "english".
+    k1, b, epsilon : float
+        Parameters of the formula.
+    """
+
+    def __init__(self, corpus, tokenizer=None, k1=1.5, b=0.75, epsilon=0.25, *, index_name, language="english"):
+        self.index_name = index_name
+        self.language = language
+        self.k1, self.b, self.epsilon = k1, b, epsilon
+        self._tokenizer = tokenizer
+        docs = [tokenizer(d) for d in corpus] if tokenizer else corpus
+        docs = [self._terms(d) for d in docs]
+        self.corpus_size = len(docs)
+        self.doc_len = [len(d) for d in docs]
+        self.avgdl = sum(self.doc_len) / max(1, self.corpus_size)
+        self.doc_freqs = []
+        seen = {}
+        for doc in docs:
+            freqs = {}
+            for term in doc:
+                freqs[term] = freqs.get(term, 0) + 1
+            self.doc_freqs.append(freqs)
+            for term in freqs:
+                seen[term] = seen.get(term, 0) + 1
+        self.idf = {t: math.log(self.corpus_size - n + 0.5) - math.log(n + 0.5) for t, n in seen.items()}
+        average = sum(self.idf.values()) / max(1, len(self.idf))
+        for term, value in self.idf.items():
+            if value < 0:
+                self.idf[term] = self.epsilon * average
+
+    def __repr__(self):
+        return f"BM25Okapi({self.index_name!r}, {self.corpus_size} documents, language={self.language!r})"
+
+    def _terms(self, tokens):
+        stop = set(_STOP_WORDS[self.language].split())
+        kept = [t.lower() for t in tokens if t.lower() not in stop]
+        return kept if self.language == "english" else [_fold(t) for t in kept]
+
+    def get_scores(self, query):
+        """Score of every document for a tokenized query, in the order of the corpus."""
+        scores = [0.0] * self.corpus_size
+        for term in self._terms(query):
+            idf = self.idf.get(term)
+            if idf is None:
+                continue
+            for i, freqs in enumerate(self.doc_freqs):
+                f = freqs.get(term, 0)
+                norm = self.k1 * (1 - self.b + self.b * self.doc_len[i] / self.avgdl)
+                scores[i] += idf * f * (self.k1 + 1) / (f + norm)
+        return scores
+
+    def get_top_n(self, query, documents, n=5):
+        """The ``n`` best of ``documents`` for a tokenized query, best first."""
+        if len(documents) != self.corpus_size:
+            raise ValueError("The documents given don't match the index corpus!")
+        scores = self.get_scores(query)
+        order = sorted(range(self.corpus_size), key=lambda i: -scores[i])
+        return [documents[i] for i in order[:n]]

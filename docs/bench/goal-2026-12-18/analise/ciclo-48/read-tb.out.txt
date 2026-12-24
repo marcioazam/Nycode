@@ -1,0 +1,2 @@
+configure-git-webserver    acct   passed 3/4; made the account 4/4 (of these passed 3); US$ 0.0307, 5.8 messages
+configure-git-webserver    h8     passed 4/4; made the account 4/4 (of these passed 4); US$ 0.0348, 6.5 messages

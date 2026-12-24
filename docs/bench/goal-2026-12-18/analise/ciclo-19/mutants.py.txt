@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Cycle 19 (goal 2026-12-18): mutants of the two amended-cost wrappers; each must make its --self-test fail.
+
+Written 2026-12-21 ~18:58 (bench review bg-295c76c6 F4: the "mutants caught" claim needs a stored artifact).
+For each mutant: a scratch dir under /tmp/goal18/c19/mut/<id>/ holding the mutated wrapper and symlinks to the other
+goal18 tools, then `--self-test --wt <checkout>` niced and pinned to CPUs 22-23. A control row (no mutation) runs the
+same way and must exit 0. Prints one TSV line per run: id, file, exit code, as expected (control exits 0, mutant
+exits non-zero: yes/NO), last output line.
+Usage: mutants.py <checkout at main 7423f7fe2f>   (exit 0 when the control passes and every mutant is caught)
+"""
+
+import subprocess
+import sys
+from pathlib import Path
+
+T18 = Path.home() / ".local/state/bench/goal18-tools"
+SCRATCH = Path("/tmp/goal18/c19/mut")
+V, P = "g18-verdict-amended.py", "power-round-ii-amended.py"
+LINKS = ("g18-verdict.py", "power-round-ii.py", "round-ii-pins.py", V, P)
+MUTANTS = [
+    ("control-v", V, "", ""),
+    ("control-p", P, "", ""),
+    ("v1-noop-limit", V, "LIMIT = 1.25", "LIMIT = 1.0"),
+    (
+        "v2-scale-ref",
+        V,
+        "s = REG_A_ENTRY(sp, scaled(cand), ref)",
+        "s = REG_A_ENTRY(sp, cand, scaled(ref))",
+    ),
+    ("v3-multiply", V, 'float(r["cost_usd"]) / LIMIT', 'float(r["cost_usd"]) * LIMIT'),
+    (
+        "v4-no-filter",
+        V,
+        'return [e for e in runs if e.get("cost_rule") == COST_RULE]',
+        "return runs",
+    ),
+    ("v5-no-guard", V, "raise gv.Failure(", "print("),
+    (
+        "v6-unpatched-earlier",
+        V,
+        "gv.append_log, gv.earlier_runs = append_log, earlier_runs",
+        "gv.append_log = append_log",
+    ),
+    ("p1-noop-limit", P, "LIMIT = 1.25", "LIMIT = 1.0"),
+    (
+        "p2-no-cost-rule",
+        P,
+        '**REG_LINE(*args, **kwargs),\n        "cost_rule": COST_RULE,',
+        "**REG_LINE(*args, **kwargs),",
+    ),
+    ("p3-check-ignores-verdict", P, '"verdict": "GO",\n    }\n    bad', "}\n    bad"),
+    (
+        "p4-unpatched-ahead",
+        P,
+        "pr.ahead, pr.decision_line = ahead, decision_line",
+        "pr.decision_line = decision_line",
+    ),
+]
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print(__doc__.splitlines()[-1], file=sys.stderr)
+        return 2
+    wt, ok = sys.argv[1], True
+    for mid, name, old, new in MUTANTS:
+        d = SCRATCH / mid
+        d.mkdir(parents=True, exist_ok=True)
+        for link in LINKS:
+            (d / link).unlink(missing_ok=True)
+            if link != name:
+                (d / link).symlink_to(T18 / link)
+        src = (T18 / name).read_text()
+        if old:
+            assert src.count(old) == 1, (mid, src.count(old))
+            src = src.replace(old, new)
+        (d / name).write_text(src)
+        cmd = [
+            "nice",
+            "-n",
+            "19",
+            "taskset",
+            "-c",
+            "22,23",
+            "python3",
+            str(d / name),
+            "--self-test",
+            "--wt",
+            wt,
+        ]
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, cwd="/tmp", timeout=900, check=False
+        )
+        # last stdout line when there is one (the self-test's "ok"), else the traceback's last line
+        out = proc.stdout.strip().splitlines() or proc.stderr.strip().splitlines()
+        caught = (
+            (proc.returncode == 0)
+            if mid.startswith("control")
+            else (proc.returncode != 0)
+        )
+        ok &= caught
+        last = out[-1][:160] if out else ""
+        print(
+            f"{mid}\t{name}\t{proc.returncode}\t{'yes' if caught else 'NO'}\t{last}",
+            flush=True,
+        )
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,110 @@
+beh-short-contract w1-n #0: reward=0.0 turns=4 cost=0.0135 wall=11.9 stop=end_turn err=None
+beh-review-subtle w1-n #0: reward=1.0 turns=4 cost=0.0208 wall=11.9 stop=end_turn err=None
+beh-long-context w1-n #0: reward=1.0 turns=4 cost=0.038 wall=13.5 stop=end_turn err=None
+beh-long-checklist w1-n #0: reward=1.0 turns=4 cost=0.033 wall=17.0 stop=end_turn err=None
+beh-effort-mix w1-n #0: reward=1.0 turns=4 cost=0.0323 wall=18.6 stop=end_turn err=None
+beh-coupled-modules w1-n #0: reward=1.0 turns=4 cost=0.0322 wall=19.4 stop=end_turn err=None
+hard-cache-stale w1-n #0: reward=1.0 turns=5 cost=0.0252 wall=14.2 stop=end_turn err=None
+hard-ledger-rounding w1-n #0: reward=1.0 turns=5 cost=0.0379 wall=17.3 stop=end_turn err=None
+hard-parser-recovery w1-n #0: reward=1.0 turns=4 cost=0.0457 wall=21.4 stop=end_turn err=None
+hard-legacy-port w1-n #0: reward=1.0 turns=4 cost=0.0965 wall=30.3 stop=end_turn err=None
+hard-event-sourcing-replay w1-n #0: reward=1.0 turns=6 cost=0.1506 wall=72.3 stop=end_turn err=None
+hard-money-multicurrency w1-n #0: reward=1.0 turns=5 cost=0.1922 wall=94.4 stop=end_turn err=None
+hard-report-pipeline w1-n #0: reward=1.0 turns=4 cost=0.1442 wall=66.4 stop=end_turn err=None
+hard-plugin-registry w1-n #0: reward=1.0 turns=7 cost=0.1897 wall=82.9 stop=end_turn err=None
+hard-api-v2-migration w1-n #0: reward=1.0 turns=5 cost=0.2588 wall=107.0 stop=end_turn err=None
+hard-test-triage w1-n #0: reward=1.0 turns=6 cost=0.0874 wall=46.9 stop=end_turn err=None
+hard-tz-schedule w1-n #0: reward=1.0 turns=5 cost=0.0387 wall=20.6 stop=end_turn err=None
+multi-collkit w1-n #0: reward=1.0 turns=3 cost=0.0427 wall=22.8 stop=end_turn err=None
+multi-moneykit w1-n #0: reward=1.0 turns=3 cost=0.0321 wall=18.0 stop=end_turn err=None
+multi-fmtkit w1-n #0: reward=1.0 turns=3 cost=0.0402 wall=24.1 stop=end_turn err=None
+multi-pathkit w1-n #0: reward=1.0 turns=3 cost=0.0314 wall=17.2 stop=end_turn err=None
+multi-schedkit w1-n #0: reward=1.0 turns=3 cost=0.0359 wall=20.8 stop=end_turn err=None
+multi-textkit w1-n #0: reward=1.0 turns=3 cost=0.0322 wall=19.0 stop=end_turn err=None
+multi-textdiff w1-n #0: reward=1.0 turns=4 cost=0.0409 wall=24.0 stop=end_turn err=None
+multi-numkit w1-n #0: reward=1.0 turns=4 cost=0.0522 wall=29.0 stop=end_turn err=None
+multi-timekit w1-n #0: reward=1.0 turns=3 cost=0.0343 wall=25.0 stop=end_turn err=None
+plan-cache-stale w1-n #0: reward=1.0 turns=3 cost=0.0241 wall=20.4 stop=end_turn err=None
+plan-discount-bug w1-n #0: reward=1.0 turns=3 cost=0.0188 wall=23.6 stop=end_turn err=None
+multi-validkit w1-n #0: reward=1.0 turns=3 cost=0.048 wall=35.3 stop=end_turn err=None
+plan-config-json w1-n #0: reward=1.0 turns=4 cost=0.0381 wall=39.7 stop=end_turn err=None
+plan-i18n-messages w1-n #0: reward=1.0 turns=3 cost=0.0262 wall=52.6 stop=end_turn err=None
+plan-ingest-exceptions w1-n #0: reward=1.0 turns=3 cost=0.0376 wall=66.8 stop=end_turn err=None
+plan-pagination w1-n #0: reward=1.0 turns=4 cost=0.0355 wall=73.5 stop=end_turn err=None
+hard-six-modules w1-n #0: reward=1.0 turns=7 cost=0.3505 wall=212.4 stop=end_turn err=None
+plan-split-helpers w1-n #0: reward=1.0 turns=3 cost=0.0226 wall=59.3 stop=end_turn err=None
+plan-people-store-v2 w1-n #0: reward=1.0 turns=4 cost=0.0418 wall=68.3 stop=end_turn err=None
+beh-coupled-modules w1-n #1: reward=1.0 turns=4 cost=0.028 wall=49.9 stop=end_turn err=None
+beh-short-contract w1-n #1: reward=0.0 turns=4 cost=0.0112 wall=21.3 stop=end_turn err=None
+beh-effort-mix w1-n #1: reward=1.0 turns=4 cost=0.0307 wall=36.4 stop=end_turn err=None
+beh-review-subtle w1-n #1: reward=1.0 turns=4 cost=0.0188 wall=24.5 stop=end_turn err=None
+beh-long-context w1-n #1: reward=1.0 turns=5 cost=0.047 wall=27.1 stop=end_turn err=None
+beh-long-checklist w1-n #1: reward=1.0 turns=5 cost=0.0348 wall=34.4 stop=end_turn err=None
+hard-cache-stale w1-n #1: reward=1.0 turns=4 cost=0.0222 wall=22.4 stop=end_turn err=None
+hard-ledger-rounding w1-n #1: reward=1.0 turns=4 cost=0.0323 wall=27.6 stop=end_turn err=None
+hard-legacy-port w1-n #1: reward=1.0 turns=4 cost=0.1037 wall=45.2 stop=end_turn err=None
+hard-parser-recovery w1-n #1: reward=1.0 turns=6 cost=0.0545 wall=34.2 stop=end_turn err=None
+hard-event-sourcing-replay w1-n #1: reward=1.0 turns=6 cost=0.1418 wall=71.5 stop=end_turn err=None
+hard-money-multicurrency w1-n #1: reward=1.0 turns=7 cost=0.2121 wall=93.0 stop=end_turn err=None
+hard-plugin-registry w1-n #1: reward=1.0 turns=6 cost=0.1435 wall=75.0 stop=end_turn err=None
+hard-report-pipeline w1-n #1: reward=1.0 turns=5 cost=0.1501 wall=62.4 stop=end_turn err=None
+hard-test-triage w1-n #1: reward=1.0 turns=6 cost=0.0762 wall=40.4 stop=end_turn err=None
+hard-api-v2-migration w1-n #1: reward=1.0 turns=5 cost=0.2257 wall=117.6 stop=end_turn err=None
+multi-collkit w1-n #1: reward=1.0 turns=3 cost=0.0345 wall=19.8 stop=end_turn err=None
+hard-tz-schedule w1-n #1: reward=1.0 turns=5 cost=0.0344 wall=22.6 stop=end_turn err=None
+multi-moneykit w1-n #1: reward=1.0 turns=3 cost=0.0344 wall=27.3 stop=end_turn err=None
+multi-fmtkit w1-n #1: reward=1.0 turns=3 cost=0.0352 wall=30.7 stop=end_turn err=None
+multi-numkit w1-n #1: reward=1.0 turns=3 cost=0.0491 wall=38.8 stop=end_turn err=None
+multi-pathkit w1-n #1: reward=1.0 turns=3 cost=0.0307 wall=30.6 stop=end_turn err=None
+multi-schedkit w1-n #1: reward=1.0 turns=3 cost=0.0386 wall=40.5 stop=end_turn err=None
+multi-textdiff w1-n #1: reward=1.0 turns=4 cost=0.0411 wall=40.5 stop=end_turn err=None
+multi-textkit w1-n #1: reward=1.0 turns=4 cost=0.0375 wall=38.1 stop=end_turn err=None
+plan-cache-stale w1-n #1: reward=1.0 turns=3 cost=0.0204 wall=23.0 stop=end_turn err=None
+multi-timekit w1-n #1: reward=1.0 turns=3 cost=0.0346 wall=38.7 stop=end_turn err=None
+multi-validkit w1-n #1: reward=1.0 turns=3 cost=0.0489 wall=39.9 stop=end_turn err=None
+plan-discount-bug w1-n #1: reward=1.0 turns=3 cost=0.0175 wall=15.3 stop=end_turn err=None
+plan-config-json w1-n #1: reward=1.0 turns=3 cost=0.0354 wall=22.5 stop=end_turn err=None
+plan-i18n-messages w1-n #1: reward=1.0 turns=3 cost=0.0228 wall=16.1 stop=end_turn err=None
+plan-ingest-exceptions w1-n #1: reward=1.0 turns=3 cost=0.0368 wall=21.8 stop=end_turn err=None
+plan-pagination w1-n #1: reward=1.0 turns=4 cost=0.0338 wall=21.5 stop=end_turn err=None
+plan-split-helpers w1-n #1: reward=1.0 turns=3 cost=0.0214 wall=16.0 stop=end_turn err=None
+plan-people-store-v2 w1-n #1: reward=1.0 turns=3 cost=0.0426 wall=24.3 stop=end_turn err=None
+hard-six-modules w1-n #1: reward=1.0 turns=6 cost=0.3449 wall=164.6 stop=end_turn err=None
+task                                                  w1-n
+beh-coupled-modules           2/2   US$ 0.0301  4.0m   32s
+beh-effort-mix                2/2   US$ 0.0315  4.0m   26s
+beh-long-checklist            2/2   US$ 0.0339  4.5m   21s
+beh-long-context              2/2   US$ 0.0425  4.5m   18s
+beh-review-subtle             2/2   US$ 0.0198  4.0m   16s
+beh-short-contract            0/2   US$ 0.0123  4.0m   14s
+hard-api-v2-migration         2/2   US$ 0.2422  5.0m  111s
+hard-cache-stale              2/2   US$ 0.0237  4.5m   16s
+hard-event-sourcing-replay    2/2   US$ 0.1462  6.0m   65s
+hard-ledger-rounding          2/2   US$ 0.0351  4.5m   21s
+hard-legacy-port              2/2   US$ 0.1001  4.0m   36s
+hard-money-multicurrency      2/2   US$ 0.2021  6.0m   88s
+hard-parser-recovery          2/2   US$ 0.0501  5.0m   25s
+hard-plugin-registry          2/2   US$ 0.1666  6.5m   77s
+hard-report-pipeline          2/2   US$ 0.1472  4.5m   58s
+hard-six-modules              2/2   US$ 0.3477  6.5m  176s
+hard-test-triage              2/2   US$ 0.0818  6.0m   40s
+hard-tz-schedule              2/2   US$ 0.0365  5.0m   21s
+multi-collkit                 2/2   US$ 0.0386  3.0m   20s
+multi-fmtkit                  2/2   US$ 0.0377  3.0m   23s
+multi-moneykit                2/2   US$ 0.0333  3.0m   19s
+multi-numkit                  2/2   US$ 0.0507  3.5m   29s
+multi-pathkit                 2/2   US$ 0.0311  3.0m   18s
+multi-schedkit                2/2   US$ 0.0373  3.0m   24s
+multi-textdiff                2/2   US$ 0.0410  4.0m   29s
+multi-textkit                 2/2   US$ 0.0348  3.5m   25s
+multi-timekit                 2/2   US$ 0.0344  3.0m   29s
+multi-validkit                2/2   US$ 0.0485  3.0m   31s
+plan-cache-stale              2/2   US$ 0.0222  3.0m   18s
+plan-config-json              2/2   US$ 0.0368  3.5m   24s
+plan-discount-bug             2/2   US$ 0.0181  3.0m   13s
+plan-i18n-messages            2/2   US$ 0.0245  3.0m   19s
+plan-ingest-exceptions        2/2   US$ 0.0372  3.0m   31s
+plan-pagination               2/2   US$ 0.0347  4.0m   34s
+plan-people-store-v2          2/2   US$ 0.0422  3.5m   43s
+plan-split-helpers            2/2   US$ 0.0220  3.0m   30s
+w1-n: 70/72, US$ 4.75 (0.0660 a run), errors 0

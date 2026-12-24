@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Cycle 24 (read-only, no container started): which TB 2.1 task images already set a thread-count variable. The H-N9 change
+only fills unset variables, so in such an image the treatment would equal the control. Reads the local image config
+(`docker image inspect`) and the env of each task's compose/Dockerfile/task.toml in the Harbor cache.
+Usage: image-env.py [task ...]   (default: every TB 2.1 task of the cache)"""
+
+import json
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+CACHE = Path.home() / ".cache/harbor/tasks/packages/terminal-bench"
+NAME = re.compile(r"\b(OMP_\w+|GOMP_\w+|KMP_\w+|OPENBLAS\w*|MKL_\w+|GOMAXPROCS|\w*NUM_THREADS|MAKEFLAGS|NPROC)\b")
+
+tasks = sys.argv[1:] or sorted(p.name for p in CACHE.iterdir() if p.is_dir())
+hits = missing = 0
+for name in tasks:
+    tomls = sorted((CACHE / name).glob("*/task.toml"))
+    if not tomls:
+        print(f"{name}: no task.toml in the cache")
+        missing += 1
+        continue
+    cfg = tomllib.loads(tomls[-1].read_text())
+    env = cfg.get("environment", {})
+    image = env.get("docker_image")
+    done = subprocess.run(
+        ["docker", "image", "inspect", "--format", "{{json .Config.Env}}", str(image)],
+        check=False, capture_output=True, text=True,
+    )  # fmt: skip
+    if done.returncode:
+        print(f"{name}: image {image} is not local")
+        missing += 1
+        continue
+    found = [v for v in json.loads(done.stdout) or [] if NAME.search(v.split("=")[0])]
+    # The task's own files: an ENV line, an exported variable or an nproc wrapper in the build context.
+    files = [p for p in tomls[-1].parent.glob("environment/**/*") if p.is_file() and p.stat().st_size < 200_000]
+    lines = [
+        f"{p.name}: {line.strip()[:120]}"
+        for p in files
+        for line in p.read_text(errors="replace").splitlines()
+        if (NAME.search(line) and ("ENV" in line or "export" in line or "=" in line)) or re.search(r"bin/nproc", line)
+    ]
+    if found or lines:
+        hits += 1
+        print(f"{name} (cpus {env.get('cpus')}): image env {found}; files {lines[:4]}")
+print(f"{len(tasks)} tasks, {missing} without a local image or config, {hits} with a thread variable or an nproc wrapper")

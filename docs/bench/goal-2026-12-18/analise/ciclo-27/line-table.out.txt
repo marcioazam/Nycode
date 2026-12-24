@@ -1,0 +1,12 @@
+no data for mteb-leaderboard docker: Error response from daemon: No such image: alexgshaw/mteb-leaderboard@sh
+no data for mteb-retrieve docker: Error response from daemon: No such image: alexgshaw/mteb-retrieve@sha25
+names never seen present in any image (check that image-programs.py asked for them): ['pip']
+79 images; missing: pip 79, bc 77, xxd 76, sqlite3 76, file 73, make 67, git 65, gcc 57, strings 55, ps 39, pgrep 39, pkill 39, python 38, python3 25
+length: max 101, median 92, min 44; tasks without a line 0
+tokens (upper estimate): max 46, median 42; net prefix change -42 (longest) .. -88 (no line)
+   101 build-pmars                        Not on PATH at start: python, pip, git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    93 video-processing                   Not on PATH at start: pip, git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    93 tune-mjcf                          Not on PATH at start: pip, git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    93 train-fasttext                     Not on PATH at start: pip, git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    93 sqlite-db-truncate                 Not on PATH at start: pip, git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    93 schemelike-metacircular-eval       Not on PATH at start: pip, git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3

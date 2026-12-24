@@ -1,0 +1,28 @@
+"""Goal 2026-12-17/18, H-N8 A/B: the input guards that hn8-ab-analyze.py lacked (added on 2026-12-22, before any paid call and any A/B
+data; the ones of hn3r-ab-guards.py, whose functions are loaded from there, so that file is a deciding tool here too): the registered
+suite of part B with its dataset, image digests and --jobs 6; the live deciding tools in every launch that paid; and the mechanism, the
+sentence reached the treatment and only it: its first request is RULE[0] to RULE[1] tokens larger than the control's in the 42 internal
+tasks whose suite records the size and in each of the 11 TB tasks. The section it adds has 127 tokens, measured on the API with the
+request of the emulator (cycle 38, 2026-12-22)."""
+
+import importlib.util
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+_spec = importlib.util.spec_from_file_location("hn8_shared_g3", HERE / "hn3r-ab-guards.py")
+assert _spec and _spec.loader
+g3 = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(g3)
+g3.LIVE_TOOLS = {f"./{f}": HERE / f for f in (
+    "ab-hn8-run.sh", "hn8-ab-analyze.py", "hn8-ab-guards.py", "hn3r-ab-guards.py", "hn8-ab-internal.py", "hn8-suite.py",
+    "internal-interleaved.py", "round-i-analyze.py", "round-i-resume.py", "ratelimit.py")} | {
+    "./transcript.py": g3.T11 / "transcript.py"}  # fmt: skip
+NaoMedido, LIVE_TOOLS = g3.NaoMedido, g3.LIVE_TOOLS
+RULE = (115, 140)  # tokens
+
+
+def check_mechanism(ab: Path, internal: dict, tb: dict, arms: tuple[str, str]) -> dict:
+    """The mechanism guard of both parts. `internal`: arm -> (group, task) -> rows; `tb`: arm -> task -> rows. Returns what it read."""
+    first = {"internas": g3.check_sizes("internas", g3.internal_sizes(internal), arms, g3.SPREAD_INT, g3.N_SIZED, RULE),
+             "TB": g3.check_sizes("TB", g3.tb_sizes(ab, tb), arms, 0, len(tb[arms[0]]), RULE)}  # fmt: skip
+    return {"first_request": first, "attempt_loads": g3.attempt_loads(ab)}

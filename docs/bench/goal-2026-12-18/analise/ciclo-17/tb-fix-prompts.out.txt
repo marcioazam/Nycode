@@ -1,0 +1,8 @@
+prompts 81; matching 7
+custom-memory-heap-crash                 fix                            ny 3 cc 3 pi 2
+db-wal-recovery                          fix                            ny 4 cc 3 pi 4
+fix-code-vulnerability                   fix,fixed                      ny 4 cc 4 pi 4
+fix-ocaml-gc                             broken,fixed                   ny 4 cc 4 pi 4
+llm-inference-batching-scheduler         fixed                          ny 4 cc 4 pi 4
+modernize-scientific-stack               broken                         ny 4 cc 4 pi 4
+prove-plus-comm                          fix                            ny 4 cc 4 pi 4

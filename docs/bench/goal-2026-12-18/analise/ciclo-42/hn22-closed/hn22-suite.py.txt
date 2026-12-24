@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Goal 2026-12-17/18 cycle 42, H-N22 A/B (hn22-ab-prereg.md, "Desenho", part B): write the A/B suite `ab_hn22_tb` = the 11
+D2 tasks of the prereg (hard-coded, sorted as there). The suite copies dataset, validated_at and seed from the
+sota_tb21 manifest (bench/tasks/tb21.json) and the strata and image digests of its tasks; n_official = 11, heldout = [].
+When the diag-gap task file exists (the D2 suite of the diag worktree) its task list must equal TASKS. Read-only on the
+inputs; writes only OUT (refuses an existing OUT that differs).
+Usage: hn22-suite.py --repo <checkout with bench/tasks/tb21.json> --out OUT.json [--diag-gap <diag-gap.json>]"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+TASKS = [
+    f"terminal-bench/{t}"
+    for t in (
+        "chess-best-move", "configure-git-webserver", "custom-memory-heap-crash", "dna-insert",
+        "large-scale-text-editing", "largest-eigenval", "overfull-hbox", "polyglot-c-py", "query-optimize",
+        "raman-fitting", "video-processing",
+    )
+]  # fmt: skip
+DIAG_GAP = Path("/home/marcio/source/nycode-diag-g18/bench/tasks/diag-gap.json")
+
+
+def build(man: dict, diag_gap: Path | None) -> dict:
+    """The suite dict; SystemExit when a task lacks a manifest entry or a digest, or diag-gap.json lists other tasks."""
+    if sorted(TASKS) != TASKS or len(set(TASKS)) != 11:
+        raise SystemExit("TASKS must be 11 distinct sorted task ids")
+    if diag_gap is not None and diag_gap.is_file():
+        got = json.loads(diag_gap.read_text())["tasks"]
+        if got != TASKS:
+            raise SystemExit(f"{diag_gap} lists other tasks: {got}")
+    missing = [
+        t
+        for t in TASKS
+        if t not in man["tasks"]
+        or t not in man["image_digests"]
+        or t not in man["strata"]
+    ]
+    if missing:
+        raise SystemExit(f"tasks without manifest entry, stratum or digest: {missing}")
+    return {
+        "suite": "ab_hn22_tb",
+        "dataset": man["dataset"],
+        "validated_at": man["validated_at"],
+        "seed": man["seed"],
+        "n_official": len(TASKS),
+        "tasks": TASKS,
+        "heldout": [],
+        "strata": {t: man["strata"][t] for t in TASKS},
+        "image_digests": {t: man["image_digests"][t] for t in TASKS},
+    }
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--repo", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--diag-gap", type=Path, default=DIAG_GAP)
+    a = ap.parse_args()
+    suite = build(
+        json.loads((a.repo / "bench/tasks/tb21.json").read_text()), a.diag_gap
+    )
+    text = json.dumps(suite, indent=2) + "\n"
+    if a.out.exists() and a.out.read_text() != text:
+        raise SystemExit(f"{a.out} exists and differs")
+    a.out.write_text(text)
+    print(f"{len(TASKS)} tasks; wrote {a.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

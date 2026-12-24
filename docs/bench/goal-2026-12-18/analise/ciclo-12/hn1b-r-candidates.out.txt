@@ -1,0 +1,14 @@
+task                               pass  med_steps fire  cost   answered_fails D2
+break-filter-js-from-html          2/4    14.0  1.00  0.346               2 
+custom-memory-heap-crash           3/4     6.5  1.00  0.042               1 D2
+dna-assembly                       2/4     6.0  1.00  0.116               2 
+dna-insert                         1/4    11.0  1.00  0.128               3 D2
+extract-moves-from-video           1/4    26.0  1.00  0.449               0 
+install-windows-3.11               1/4    63.5  1.00  0.488               3 
+make-doom-for-mips                 0/4    31.0  1.00  0.673               0 
+mteb-leaderboard                   3/4    13.0  1.00  0.084               1 
+raman-fitting                      2/4     9.5  1.00  0.060               2 D2
+train-fasttext                     0/4    12.0  1.00  0.105               4 
+tune-mjcf                          3/4     8.0  1.00  0.060               1 
+video-processing                   2/4     7.0  0.75  0.056               2 D2
+T 6: 12 tasks with room and the gate firing in >= half the runs; failures 28/44 (21 with a final answer, no error); D2 overlap 4

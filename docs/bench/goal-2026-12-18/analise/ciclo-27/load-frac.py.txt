@@ -1,0 +1,19 @@
+"""Share of the 10-minute samples with the 15-minute load under a limit, per day and part of the day (local time)."""
+import subprocess
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+lim = (10, 12, 15, 20, 24, 30)
+tab = defaultdict(list)
+for f in sorted(Path("/var/log/sysstat").glob("sa[0-9][0-9]")):
+    out = subprocess.run(["sadf", "-d", "-U", str(f), "--", "-q", "LOAD"], capture_output=True, text=True, check=False).stdout
+    for line in out.splitlines():
+        c = line.split(";")
+        if line.startswith("#") or len(c) < 8:
+            continue
+        t = datetime.fromtimestamp(float(c[2]))
+        tab[(t.strftime("%m-%d"), t.hour // 6)].append(float(c[7].replace(",", ".")))
+print("day  part   n  " + "  ".join(f"<{x}" for x in lim))
+for (d, q), xs in sorted(tab.items()):
+    print(d, f"{q * 6:02d}-{q * 6 + 6:02d}", f"{len(xs):3}", "  ".join(f"{sum(x < k for x in xs) / len(xs):.2f}" for k in lim), f" min {min(xs):.1f}")

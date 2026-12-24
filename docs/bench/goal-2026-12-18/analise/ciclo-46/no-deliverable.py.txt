@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Cycle 46 (read-only, exploratory): failures of the stored Nycode Terminal-Bench runs that ended with an answer (no agent timeout) and in which a test of the
+verifier says that a file is missing. Points = share of the task's runs / 81. No name of a security task, no text of a test. Usage: no-deliverable.py <calls.jsonl>"""
+
+import json
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+SEC = re.compile(r"feal|7z|filter-js|vulnerab|model-extraction|password|sanitize|crack|^dna|^protein")
+MISSING = re.compile(r"No such file or directory|does not exist|not found|doesn't exist|missing", re.I)
+ok, task = {}, {}
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line)
+    ok[c["trial"]], task[c["trial"]] = c["ok"], c["task"]
+by = defaultdict(lambda: [0, 0, 0, 0])
+for trial, passed in ok.items():
+    v = by[task[trial]]
+    v[0] += 1
+    if passed:
+        continue
+    v[1] += 1
+    d = Path(trial)
+    res = d / "result.json"
+    timeout = "AgentTimeoutError" in res.read_text() if res.is_file() else False
+    v[2] += timeout
+    ctrf = next(iter(d.glob("verifier/ctrf*.json")), None)
+    if timeout or not ctrf:
+        continue
+    text = " ".join(str(t.get("message") or "") + str(t.get("trace") or "")[-400:] for t in json.loads(ctrf.read_text())["results"]["tests"] if t["status"] != "passed")
+    v[3] += bool(MISSING.search(text))
+print("points of the failures with an answer and a missing file:", round(sum(v[3] / v[0] for v in by.values()) / 81 * 100, 2))
+for t, v in sorted(by.items(), key=lambda x: -x[1][3] / x[1][0])[:14]:
+    if v[3]:
+        print(f"{'(security or biology)' if SEC.search(t) else t:36} runs {v[0]}, failures {v[1]}, timeouts {v[2]}, missing file {v[3]}")

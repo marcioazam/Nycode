@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Cycle 46: ../cycle43/ask-emu.py --tb on images that hold what the Harbor adapter installs before the agent starts (bench/harbor/nycode_agent.py: curl, tar,
+ca-certificates), which the task images may lack. Until now the emulator ran without them, and a run took a missing `curl` for a missing network; a real run
+never sees that. The derived image of a task, g18c46:<task>, is made once, on first use, from the image of its task.toml. Node, which the adapter puts on the
+PATH of the agent only, is left out. Same options as ask-emu.py (--tb is set). Usage: tb-emu.py --label L --n N --tasks a,b --arms h8,ft4 [--jobs 4]"""
+
+import importlib.util
+import re
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("ask_emu", HERE.parent / "cycle43/ask-emu.py")
+assert spec and spec.loader
+ae = importlib.util.module_from_spec(spec)
+sys.modules["ask_emu"] = ae
+spec.loader.exec_module(ae)
+qe = ae.qe
+AGENT = Path.home() / "source/nycode-bench-g18/bench/harbor/nycode_agent.py"
+# H-N27 (14:12): the request asks for the best result that can be reached and names no number that is good enough
+BEST = "The request asks for the best result you can reach: after the first version that works, write and measure at least two others built in a different way, and keep the best."
+qe.TEXTS["best"] = qe.H8 + " " + BEST
+# correction 1, the last (14:35): with the text above one run measured three designs and left the slow original in the file
+BEST2 = "The request asks for the best result you can reach: once a first version that works is in place, write and measure at least two others built in a different way, and leave the best one in place."
+qe.TEXTS["best2"] = qe.H8 + " " + BEST2
+qe.TEXTS["ft4b"] = qe.TEXTS["ft4"] + " " + BEST2  # what a repository without tests would get, with H-N25
+# H-N28 (14:34): the request fixes a date, and what the run fetches is from today
+DATE = "The request fixes a date, and what you fetch is from today: go back to that date (the commit, the release or the archived copy of the time), do not filter today's data by judgement."
+qe.TEXTS["date"] = qe.H8 + " " + DATE
+qe.TEXTS["ft4d"] = qe.TEXTS["ft4"] + " " + DATE  # what a repository without tests would get, with H-N25
+PRELUDE = re.search(r'^_ROOT_DEPS = r"""(.*?)"""', AGENT.read_text(), re.MULTILINE | re.DOTALL)[1]
+LOCK, READY = threading.Lock(), {}
+
+
+def derived(image: str) -> str:
+    name = "g18c46:" + image.split("@")[0].split("/")[-1].split(":")[0]
+    with LOCK:
+        if name in READY:
+            return name
+        if subprocess.run(["docker", "image", "inspect", name], capture_output=True, check=False).returncode:
+            box = f"g18emu-mk-{name.split(':')[1]}"
+            subprocess.run(["docker", "run", "-d", "--name", box, "--user", "0", "--entrypoint", "", image, "sleep", "900"], check=True, capture_output=True, timeout=300)
+            try:
+                p = subprocess.run(["docker", "exec", "--user", "0", box, "bash", "-c", PRELUDE], capture_output=True, text=True, timeout=600, check=False)
+                assert p.returncode == 0, p.stderr[-300:]
+                subprocess.run(["docker", "commit", "--change", "ENTRYPOINT []", box, name], check=True, capture_output=True, timeout=600)
+            finally:
+                subprocess.run(["docker", "rm", "-f", box], capture_output=True, check=False)
+            print("made", name, flush=True)
+        READY[name] = True
+        return name
+
+
+_prepare = qe.be.prepare
+# a sixteenth of the usual CPU weight: the trials of an A/B run in the same slice of the system and come first
+qe.be.prepare = lambda kind, mounts, _shares, cpus: _prepare(kind, mounts, 64, cpus)
+prepare = qe.be.prepare
+
+
+def prepared(*args) -> None:
+    prepare(*args)
+    base = qe.emu.Box
+
+    class Agent(base):  # type: ignore[valid-type,misc]
+        def __init__(self, task: dict):
+            env = task["environment"]
+            super().__init__({**task, "environment": {**env, "docker_image": derived(env["docker_image"])}})
+
+    qe.emu.Box = Agent
+
+
+CASES = "--dir" in sys.argv  # the cases of a directory, as ask-emu.py --cwd: their images are mine and need nothing installed
+if CASES:
+    ae.product_cwd()
+else:
+    qe.be.prepare = prepared
+qe.HERE = HERE
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--read"]:
+        sys.exit(qe.read(HERE / "out" / sys.argv[2]))
+    if not CASES:
+        sys.argv.append("--tb")
+    sys.exit(qe.main())

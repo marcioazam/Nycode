@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Cycle 13 (read-only): round (i) TB per-task passes of the three arms (registered scoring is not applied: raw
+`passed`), the tasks where CC or Pi beat Nycode, and which open hypothesis targets each (H-N6 install-windows, H-N1'
+R set, H-N8 D2 set). Prints the residual tasks (no hypothesis) with the pass gap and the Nycode failure mode.
+Usage: tb-gap-residual.py <round (i) TB dir>"""
+
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+HN6 = {"install-windows-3.11"}
+HN1B = {"break-filter-js-from-html", "custom-memory-heap-crash", "dna-assembly", "dna-insert", "mteb-leaderboard",
+        "raman-fitting", "tune-mjcf", "video-processing"}  # fmt: skip
+HN8 = {"chess-best-move", "configure-git-webserver", "custom-memory-heap-crash", "dna-insert",
+       "large-scale-text-editing", "largest-eigenval", "overfull-hbox", "polyglot-c-py", "query-optimize",
+       "raman-fitting", "video-processing"}  # fmt: skip
+root = Path(sys.argv[1]) / "arms"
+p = defaultdict(lambda: defaultdict(list))
+for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+    for line in (root / arm / "runs.jsonl").open():
+        r = json.loads(line)
+        err = r.get("error")
+        kind = "" if r.get("passed") else ("timeout" if err and "Timeout" in str(err) else ("err" if err else "ans"))
+        p[str(r["task_id"]).split("/")[-1]][arm].append((bool(r.get("passed")), kind))
+gap_cc = gap_pi = 0
+print(f"{'task':34} ny cc pi  ny-fail-modes        targets")
+for t in sorted(p):
+    ny, cc, pi = (sum(x[0] for x in p[t][a]) for a in ("nycode", "cc-vanilla", "pi-vanilla"))
+    if cc <= ny and pi <= ny:
+        continue
+    gap_cc += max(0, cc - ny)
+    gap_pi += max(0, pi - ny)
+    modes = ",".join(sorted(x[1] for x in p[t]["nycode"] if not x[0]))
+    tg = ",".join(n for n, s in (("H-N6", HN6), ("H-N1'", HN1B), ("H-N8", HN8)) if t in s) or "-"
+    print(f"{t:34} {ny:2} {cc:2} {pi:2}  {modes:20} {tg}")
+print(f"sum of positive gaps: vs CC {gap_cc}, vs Pi {gap_pi} (passes of 4 per task, raw)")

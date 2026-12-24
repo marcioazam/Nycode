@@ -1,0 +1,14 @@
+nycode  n 50; posts [1], statuses [(200,)], output 6, cache read 2108 write 137
+noflag  n 50; posts [1], statuses [(200,)], output 6, cache read 2108 write 137
+nothread n 50; posts [1], statuses [(200,)], output 6, cache read 2108 write 137
+pi      n 50; posts [1], statuses [(200,)], output 6, cache read 1431 write 1018
+ms, medians            nycode noflag nothread  pi | nycode - noflag | nycode - nothread | nycode - pi     (paired by round, median [IC90])
+user to start               9     10     10     41 |    -1 [-2; +1] |    +0 [-1; +0] |   -27 [-34; -26]
+start to create            15     16     15     12 |    -1 [-2; -0] |    -2 [-3; -0] |    +2 [+1; +3]
+create to sent             58     55     57     61 |    +1 [-2; +4] |    +1 [-6; +4] |    -4 [-7; +0]
+sent to headers           980    807    895   1001 |   +90 [+20; +188] |   +41 [-102; +159] |   -36 [-119; +50]
+headers to last byte        7      8      8      7 |    +1 [-1; +3] |    +1 [-0; +3] |    +1 [+0; +3]
+last byte to entry          6      6      5      5 |    +1 [-1; +1] |    -1 [-1; +0] |    +1 [+0; +2]
+start to entry           1084    941   1030   1092 |   +95 [+10; +228] |   +34 [-51; +146] |    +8 [-96; +74]
+exit 0
+Tue Dec 22 05:56:40 PM -03 2026

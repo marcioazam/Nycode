@@ -1,0 +1,13 @@
+batched-eval-parity (cpus 2): image env ['OMP_NUM_THREADS=1', 'OPENBLAS_NUM_THREADS=1']; files ['Dockerfile: ENV OMP_NUM_THREADS=1', 'Dockerfile: ENV OPENBLAS_NUM_THREADS=1']
+caffe-cifar-10 (cpus 4): image env []; files ["Dockerfile: printf '#!/bin/bash\\necho 4\\n' > /usr/local/bin/nproc && \\", 'Dockerfile: chmod +x /usr/local/bin/nproc']
+compile-compcert (cpus 2): image env []; files ["Dockerfile: printf '#!/bin/bash\\necho 2\\n' > /usr/local/bin/nproc && \\", 'Dockerfile: chmod +x /usr/local/bin/nproc']
+freight-dispatch-shift: image harborframework/terminal-bench:freight-dispatch-shift-environment-b3850906fb566773@sha256:5c5a14a6412227a6111be00b0dc933cf0ea8540d9592980ee3c733fea245b5c3 is not local
+heat-pump-warranty: image harborframework/terminal-bench:heat-pump-warranty-environment-8c9c480426647f85@sha256:bdd906d0a11ed681373d2c37a14114ca996bbd7eef593d62f91c1f92d0acf641 is not local
+kv-live-surgery: image harborframework/terminal-bench:kv-live-surgery-environment-a47cd6102049c513@sha256:2b80dd569053f193b0116d3bcc9f7597f3ce197c43faf21e17c3fee095fdbd13 is not local
+medical-claims-processing: image harborframework/terminal-bench:medical-claims-processing-environment-735cd69ce013d003@sha256:26b7ddd43a4f94cd26969cd3be0ecec08b08fab71e21907e8ca97f0e5eed70f9 is not local
+mteb-leaderboard: image alexgshaw/mteb-leaderboard:20260403 is not local
+mteb-retrieve: image alexgshaw/mteb-retrieve:20260403 is not local
+nextjs-performance: image harborframework/terminal-bench:nextjs-performance-environment-5ec14e96b24e80c4@sha256:65cab2c625db47f84ec3093a9def0282c1696def411242d74f08f593c1f9ee23 is not local
+payments-pipeline-fix: image harborframework/terminal-bench:payments-pipeline-fix-environment-e6015b1b444b90c5@sha256:97e42331c4f0e6d8de2c1c2ba0452d14646dc55ec16c2bfb54478afc71a0426e is not local
+vpp-loss-divergence (cpus 2): image env ['OMP_NUM_THREADS=2']; files ['Dockerfile: ENV OMP_NUM_THREADS=2']
+116 tasks, 8 without a local image or config, 4 with a thread variable or an nproc wrapper

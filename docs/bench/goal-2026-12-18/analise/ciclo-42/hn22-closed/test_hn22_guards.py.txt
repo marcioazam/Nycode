@@ -1,0 +1,439 @@
+#!/usr/bin/env python3
+"""Self-test of what was added to the H-N22 A/B on 2026-12-22, before any paid call and any data. (1) hn22-ab-guards.py inside the
+analysis, on the synthetic A/B dir of test_hn22_analyze.py completed with sizes, sessions, sums and loads. (2) The shell guards of
+ab-hn22-run.sh and ab-hn22-checkout.sh: the cases of test_hn10_guard.py that hold for any driver run on these two scripts, plus the ones
+that differ here. (3) hn22-manip-check.sh with a stub node. Adapted from test_hn3r_guards.py. Zero cost: the real scripts are never run
+past their refusal. Run:
+  cd goal18-tools && nice -n 19 taskset -c 22,23 python3 test_hn22_guards.py     (also collectable by pytest)"""
+
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+
+
+def load(name: str, file: str):
+    spec = importlib.util.spec_from_file_location(name, HERE / file)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+fx = load("hn22_analyze_fixture", "test_hn22_analyze.py")  # it switches the guards off for its own cases
+h8 = load("hn22_guards_under_test", "hn22-ab-guards.py")
+gd = h8.g3  # the shared functions, with the tool list of this A/B
+g10 = load("hn10_guard_cases", "test_hn10_guard.py")
+an, T, C = fx.an, fx.T, fx.C
+an.gd, an.NaoMedido = h8, gd.NaoMedido
+an.N_BOOT = 200  # the numbers have their own tests, in test_hn22_analyze.py
+SUITE_FILE = HERE / "ab-hn22-suite.json"
+SUITE = json.loads(SUITE_FILE.read_text())
+SUITE_SHA = hashlib.sha256(SUITE_FILE.read_bytes()).hexdigest()
+RUN, CHECKOUT = ((HERE / f).read_text() for f in ("ab-hn22-run.sh", "ab-hn22-checkout.sh"))
+g10.RUN, g10.CHECKOUT, g10.SUITE_FILE, g10.SUITE_SHA = RUN, CHECKOUT, SUITE_FILE, SUITE_SHA
+g10.SUITE_FILES = {"bench/arms.toml": "arm", "bench/harbor/nycode_agent.py": "switch", "bench/harbor/sota_cli.py": "suite entry", "bench/stage/__init__.py": "arm",
+                   "bench/tasks/ab-hn22-tb.json": "{}", "packages/coding-agent/src/extensions/headless-lean/prompt.ts": "switch"}  # fmt: skip
+fx.RUN_SH.write_text(fx.run_sh_text() + f"SUITE_SHA256={SUITE_SHA}\n")
+LOAD = "start=2026-12-23T01:00:00-03:00 load=1.0 2.0 3.0\nend=2026-12-23T02:00:00-03:00 load=4.0 5.0 6.0\n"
+# the groups with the sizes of the real suites: the mechanism guard counts the tasks with and without tests in the repository
+_SIZES = {"s1-sec": 8, "s4": 11, "s5": 9, "s8": 12, "s9": 6, "s11": 2}
+fx.OUT_PAIRS = [(g, f"task-{i:02d}") for i, g in enumerate(g for g, n in _SIZES.items() for _ in range(n))]
+fx.PAIRS = [*fx.OUT_PAIRS, *an.R_PAIRS]
+SIZED = [f"{g}/{t}" for g, t in fx.PAIRS if g != "s1-sec"]
+
+
+def rewrite(p: Path, change) -> None:
+    p.write_text("".join(json.dumps(change(json.loads(line))) + "\n" for line in p.read_text().splitlines()))
+
+
+def complete(ab: Path, part_b: bool = True, delta: dict | None = None, jitter: int = 2, no_size: tuple = (), snap: str | None = None,
+             sums: dict | None = None, paid: bool = True, meta: dict | None = None, arm_meta: dict | None = None,
+             suite_text: str | None = None) -> Path:  # fmt: skip
+    """Adds to a make_ab dir what the guards read. The first request of a run: 2400 + the index of its task (+ the repetition, up to
+    `jitter`, in the internal suites), and 23 more in the treatment (-42 in a project with tests); `delta`: task -> that difference; `no_size`: tasks without a
+    size. `snap`: the last line of the launch snapshot; `sums`: entries of tools/SHA256SUMS replaced (None: dropped)."""
+    launch = ab / "launches" / "L"
+    if paid:
+        for step in ("part-a", *(["attempt-1"] if part_b else [])):
+            (launch / "attempts" / step).mkdir(parents=True)
+            (launch / "attempts" / step / "load.txt").write_text(LOAD)
+    line = f"manip_node=22.24.0 manip_uv=1.51.0 suite_sha256={SUITE_SHA}\n" if snap is None else snap
+    f = launch / "config-snapshot.txt"
+    f.write_text(f.read_text() + line)
+    (launch / "tools").mkdir()
+    live = {n: gd.sha256(p) for n, p in gd.LIVE_TOOLS.items()} | (sums or {})
+    (launch / "tools" / "SHA256SUMS").write_text("".join(f"{h}  {n}\n" for n, h in live.items() if h))
+    tasks = [*SIZED, *an.TB_TASKS]
+
+    def size(arm: str, task: str) -> int:
+        return 2400 + tasks.index(task) + ((delta or {}).get(task, -42 if task.startswith(h8.WITH_TESTS) else 23) if arm == T else 0)
+
+    for arm in (T, C):
+        for g in an.GROUPS:
+            if g != "s1-sec":
+                rewrite(ab / "internal" / arm / g / "runs.jsonl", lambda r, arm=arm, g=g: r if f"{g}/{r['task_id']}" in no_size else
+                        {**r, "first_request_tokens": size(arm, f"{g}/{r['task_id']}") + min(r["rep"], jitter)})  # fmt: skip
+        if part_b:
+            for t in an.TB_TASKS:
+                s = ab / "arms" / arm / "harbor" / t.split("/")[-1] / "agent" / "pi" / "sessions" / "s.jsonl"
+                s.parent.mkdir(parents=True)
+                n = 0 if t in no_size else size(arm, t)
+                usage = {"input": n and 7, "cacheRead": n and n - 7, "cacheWrite": 0}
+                user = {"type": "message", "message": {"role": "user", "content": "go"}}
+                text = [{"type": "text", "text": "a\u2028b"}]  # a line separator inside the JSON line
+                first = {"type": "message", "message": {"role": "assistant", "content": text, "usage": usage}}
+                s.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in (user, first)), encoding="utf-8")
+            rewrite(ab / "arms" / arm / "runs.jsonl", lambda r, arm=arm: {
+                **r, "trial_dir": str(ab / "arms" / arm / "harbor" / r["task_id"].split("/")[-1])})  # fmt: skip
+            f = ab / "arms" / arm / "meta.json"
+            f.write_text(json.dumps(json.loads(f.read_text()) | {"dataset": SUITE["dataset"], "jobs": 6} | (arm_meta or {})))
+    if part_b:
+        (ab / f"suite-{an.SUITE}.json").write_text(suite_text or SUITE_FILE.read_text())
+        f = ab / "meta.json"
+        extra = {"dataset": SUITE["dataset"], "jobs": 6, "image_digests": SUITE["image_digests"], **(meta or {})}
+        f.write_text(json.dumps(json.loads(f.read_text()) | extra))
+    return ab
+
+
+DELIVERY, SHORT = h8.delivery, h8.short_sentence
+h8.short_sentence = lambda *_: fx.SHORT  # its own test calls it
+
+
+def flow(after=None, delivery=False, **kw) -> tuple[int, str, str, dict | None]:
+    """The analysis on a complete dir: exit code, stdout, stderr and result. `after(ab)` edits the dir first."""
+    with tempfile.TemporaryDirectory() as d:
+        h8.delivery = DELIVERY if delivery else lambda *_: {T: 47, C: 47}  # its own test makes the diffs
+        ab = complete(fx.make_ab(Path(d) / "ab", **fx.good()), **kw)
+        if after:
+            after(ab)
+        rc, out, err = fx.run(fx.args(ab, Path(d) / "out"))
+        f = Path(d) / "out" / "hn22-ab-result.json"
+        return rc, out, err, json.loads(f.read_text()) if f.is_file() else None
+
+
+def refused(why: str, **kw) -> None:
+    rc, out, err, res = flow(**kw)
+    assert rc == 2 and out == "" and res is None and err.startswith("NAO MEDIDO: ") and why in err, (rc, err)
+
+
+def test_the_constants_are_the_registered_ones():
+    assert (h8.RULES, gd.SPREAD_INT, gd.JOBS_TB) == ({"sem testes": (23 - 8, 23 + 8), "com testes": (-42 - 8, -42 + 8)}, 10, 6)
+    assert sum(h8.N_KIND.values()) == gd.N_SIZED == 42
+
+
+def test_a_complete_round_is_measured_and_reports_the_mechanism_and_the_loads():
+    rc, out, err, res = flow()
+    assert rc == 0 and err == "" and res["verdict"] == "ADOTA", err
+    assert len(res["first_request"]["internas"]) == 42 == gd.N_SIZED and set(res["first_request"]["TB"]) == set(an.TB_TASKS)
+    assert (
+        res["first_request"]["TB"]["terminal-bench/query-optimize"][T] - res["first_request"]["TB"]["terminal-bench/query-optimize"][C]
+        == 23
+    )
+    assert "- internas: 42 tarefas, de -42 a +23" in out and "- TB: 11 tarefas, de +23 a +23" in out
+    first, last = LOAD.splitlines()
+    assert res["attempt_loads"] == [f"L/{s}: {x}" for s in ("attempt-1", "part-a") for x in (first, last)] and f"- L/part-a: {last}" in out
+    assert res["inputs"]["guards"] == gd.sha256(HERE / "hn22-ab-guards.py")
+    assert res["inputs"]["shared_guards"] == gd.sha256(HERE / "hn3r-ab-guards.py") and "./hn3r-ab-guards.py" in gd.LIVE_TOOLS
+
+
+def test_the_mechanism_must_show_in_every_task_of_both_parts():
+    internal, tested, tb = "s5/multi-timekit", next(t for t in SIZED if t.startswith("s8/")), an.TB_TASKS[3]
+    for task, want in ((internal, 23), (tb, 23), (tested, -42)):
+        for d, ok in ((want - 9, False), (want - 8, True), (want + 8, True), (want + 9, False), (0, False), (-want, False)):
+            if ok:
+                assert flow(delta={task: d})[0] == 0, (task, d)
+            else:
+                refused(f"{task}: first request", delta={task: d})
+    refused("mechanism (internas, sem testes): 21 tasks with a first-request size, want 22", no_size=(internal,))
+    refused("mechanism (internas, com testes): 19 tasks with a first-request size, want 20", no_size=(tested,))
+    refused("mechanism (TB): 10 tasks with a first-request size, want 11", no_size=(tb,))
+    refused("mechanism (internas, sem testes): s5/multi-timekit", delta={"s5/multi-timekit": 0})  # a task of R
+
+
+def test_the_requested_tests_reach_the_project():
+    new = "diff --git a/{0} b/{0}\nnew file mode 100644\n+x\n"
+    for lost, verdict in ((0, "ADOTA"), (3, "ADOTA"), (4, "ADOTA SO A CURTA")):
+        def write(ab: Path, lost: int = lost) -> None:
+            for arm in (T, C):
+                d = ab / "internal" / arm / "s5" / "artifacts"
+                d.mkdir()
+                for i in range(47):
+                    files = ["lru.py", "__pycache__/test_all.cpython-314.pyc"] + (["test_all.py"] if arm == C or i >= lost else [])
+                    (d / f"s5-multi-x{i}-0.diff").write_text("".join(new.format(f) for f in files))
+
+        rc, out, err, res = flow(after=write, delivery=True)
+        assert rc == 0 and res["verdict"] == verdict and res["conditions"]["7_requested_tests"]["value"] == f"{47 - lost} / 47 of 47", err
+        assert ("7_requested_tests" in res["failing"]) == (verdict != "ADOTA") and "7_requested_tests" in out
+    refused("nycode: 0 stored diffs of s5, want 47", delivery=True)
+
+
+def test_the_short_sentence_is_decided_on_the_tasks_with_tests_alone():
+    keys = [tuple(k.split("/", 1)) for k in SIZED] + [("s1-sec", "x")]
+
+    def rows(cost: float, lost: int = 0) -> dict:
+        out = {k: [{"passed": True, "cost_usd": cost * f} for f in (0.9, 1.0, 1.1)] for k in keys}
+        for k in keys:  # the tasks without tests are dear and fail: they must not count
+            if not f"{k[0]}/".startswith(h8.WITH_TESTS):
+                out[k] = [{"passed": False, "cost_usd": 99.0}] * 3
+        for k in [k for k in keys if k[0] == "s8"][:lost]:
+            out[k][0]["passed"] = False
+        return out
+
+    def decide(trt: dict, ctrl: dict) -> dict:
+        return SHORT({T: trt, C: ctrl}, (T, C), 1, 400)
+
+    s = decide(rows(0.8), rows(1.0))
+    assert (s["verdict"], s["tasks"], s["runs"], s["passes"]) == ("ADOTA", 20, 60, {T: 60, C: 60}) and abs(s["cps_ratio"] - 0.8) < 1e-9 and s["p_below_1"] == 1
+    assert decide(rows(1.0), rows(1.0))["verdict"] == "NAO ADOTA" and decide(rows(1.1), rows(1.0))["p_below_1"] == 0
+    assert decide(rows(0.8, 2), rows(1.0))["verdict"] == "ADOTA" and decide(rows(0.8, 3), rows(1.0))["verdict"] == "NAO ADOTA"
+    few = rows(1.0)
+    del few[next(k for k in keys if k[0] == "s8")]
+    try:
+        decide(few, few)
+    except gd.NaoMedido as e:
+        assert "19 tasks with tests" in str(e)
+    else:
+        raise AssertionError("19 tasks")
+
+
+def test_the_spread_allowed_within_a_task():
+    assert flow(jitter=10)[0] == 0  # 0 to 10 tokens apart
+    refused("want one per arm", jitter=11)
+    assert gd.check_sizes("x", {"t": {T: [90, 100], C: [20]}}, (T, C), 10, 1) == {"t": {T: 100, C: 20}}
+    for sizes, spread in (({T: [90, 101], C: [20]}, 10), ({T: [98, 98], C: [20, 21]}, 0), ({T: [98]}, 0), ({T: [98], C: []}, 0)):
+        try:
+            gd.check_sizes("x", {"t": sizes}, (T, C), spread, 1)
+        except gd.NaoMedido as e:
+            assert "want one per arm" in str(e)
+        else:
+            raise AssertionError(sizes)
+
+    def another_run(ab: Path) -> None:  # one TB run of the control had the rule
+        t = an.TB_TASKS[0]
+        d = ab / "arms" / C / "harbor" / "odd" / "agent" / "pi" / "sessions"
+        d.mkdir(parents=True)
+        (d / "s.jsonl").write_text(json.dumps({"message": {"role": "assistant", "usage": {"input": 2520}}}) + "\n")
+        rewrite(
+            ab / "arms" / C / "runs.jsonl", lambda r: {**r, "trial_dir": str(d.parents[2])} if (r["task_id"], r["rep"]) == (t, 7) else r
+        )
+
+    refused(f"mechanism (TB): {an.TB_TASKS[0]}: first-request sizes", after=another_run)
+
+
+def test_first_size_and_a_moved_round_dir():
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d) / "moved"
+        s = root / "arms" / T / "harbor" / "w" / "agent" / "pi" / "sessions" / "s.jsonl"
+        s.parent.mkdir(parents=True)
+        empty = {"message": {"role": "assistant", "usage": {}}}  # an answer without usage is not the first request's size
+        s.write_text(
+            json.dumps(empty) + "\n" + json.dumps({"message": {"role": "assistant", "usage": {"input": 3, "cacheWrite": 4}}}) + "\n"
+        )
+        row = {"trial_dir": f"/gone/round/arms/{T}/harbor/w"}
+        assert gd.trial_path(root, T, row) == s.parents[3] and gd.first_size(s.parents[3]) == 7
+        assert gd.trial_path(root, C, row) is None and gd.trial_path(root, T, {}) is None and gd.first_size(None) is None
+
+
+def test_part_b_ran_the_registered_suite():
+    refused(f"sha256 {hashlib.sha256((SUITE_FILE.read_text() + ' ').encode()).hexdigest()} is not", suite_text=SUITE_FILE.read_text() + " ")
+    refused("meta.json: dataset 'other'", meta={"dataset": "other"})
+    refused("jobs 4; want", meta={"jobs": 4})
+    refused(f"arms/{T}/meta.json: dataset None", arm_meta={"dataset": None})
+    refused("jobs 4; want", arm_meta={"jobs": 4})
+    t = an.TB_TASKS[2]
+    refused(f"digests differ from the suite's (1 tasks): ['{t}']", meta={"image_digests": {**SUITE["image_digests"], t: "x"}})
+    refused("digests differ from the suite's (0 tasks)", meta={"image_digests": {**SUITE["image_digests"], "terminal-bench/x": "y"}})
+    refused("digests differ from the suite's (11 tasks)", meta={"image_digests": None})
+
+
+def test_the_deciding_tools_of_a_paid_launch_are_the_live_ones():
+    for name in gd.LIVE_TOOLS:
+        refused(f"{name} differs from the live", sums={name: "0" * 64})
+        refused(f"no entry {name}", sums={name: None})
+    refused("began a paid step", paid=False)
+    refused("missing launches/L/tools/SHA256SUMS", after=lambda ab: (ab / "launches/L/tools/SHA256SUMS").unlink())
+
+    def second(ab: Path) -> None:  # a launch that stopped before paying: its sums are not read, its snapshot is
+        m = ab / "launches" / "M"
+        m.mkdir()
+        shutil.copy(ab / "launches" / "L" / "config-snapshot.txt", m)
+
+    assert flow(after=second)[0] == 0
+    imported = set(re.findall(r'_import_hyphenated\("\w+", "([\w.-]+)"\)', (HERE / "hn22-ab-analyze.py").read_text()))
+    assert imported and imported <= {n.removeprefix("./") for n in gd.LIVE_TOOLS}
+
+
+def test_the_snapshot_names_node_22_and_the_suite():
+    refused("0 `manip_node=", snap="")
+    refused("manip_node 24.1.0", snap=f"manip_node=24.1.0 manip_uv=1 suite_sha256={SUITE_SHA}\n")
+    refused("suite_sha256 " + "f" * 64, snap=f"manip_node=22.1.0 manip_uv=1 suite_sha256={'f' * 64}\n")
+
+
+def test_the_suite_pin_of_the_driver():
+    assert gd.suite_pin(RUN, "x") == SUITE_SHA
+    for text in ("", "SUITE_SHA256=\n", f"SUITE_SHA256={'F' * 64}\n", f"SUITE_SHA256={'a' * 63}\n", f"SUITE_SHA256={'a' * 64}\n" * 2):
+        try:
+            gd.suite_pin(text, "x")
+        except gd.NaoMedido as e:
+            assert "SUITE_SHA256" in str(e)
+        else:
+            raise AssertionError(text)
+
+
+# ---------------------------------------------------------------------------------------------------- the shell scripts
+
+SHARED = ("both_scripts_carry_the_four_constants_once_and_the_pinned_round_i_code",
+          "the_checkout_script_guards_the_base_before_the_worktree_and_has_no_merge", "the_run_script_orders_its_guards_before_any_cost",
+          "the_run_script_calls_the_arm_switch_check_after_bench_env_and_before_any_paid_call",
+          "both_scripts_pin_the_registered_suite_and_none_checks_a_cpu_count",
+          "a_suite_file_that_is_not_the_registered_draw_refuses_in_both_scripts", "the_snapshot_carries_the_node_uv_and_suite_line",
+          "a_placeholder_or_a_malformed_constant_refuses_with_exit_2_in_both_scripts",
+          "the_checkout_base_guard_accepts_the_pinned_base_and_both_deltas",
+          "the_checkout_base_guard_refuses_a_wrong_base_sha_and_a_pr_head_on_another_base",
+          "the_checkout_base_guard_refuses_a_packages_delta_that_differs", "the_checkout_base_guard_refuses_a_bench_delta_that_differs",
+          "the_run_base_guard_accepts_the_pinned_base_and_both_deltas",
+          "the_run_base_guard_refuses_a_wrong_base_sha_a_pr_head_on_another_base_and_a_round_i_checkout_off_ri_sha",
+          "the_run_base_guard_refuses_a_packages_or_a_bench_delta_that_differs", "a_round_i_dir_that_is_not_git_refuses",
+          "the_run_measures_only_the_pr_head_plus_the_suite_commit_from_the_top_of_its_worktree",
+          "the_run_refuses_a_dirty_checkout_before_its_delta_guard")  # fmt: skip
+
+
+def test_the_shared_shell_guards_of_the_h_n10_scripts_hold_here():
+    for name in SHARED:
+        getattr(g10, f"test_{name}")()
+
+
+def test_the_load_limit_is_the_default_and_every_paid_step_waits_for_it():
+    assert re.findall(r"^export MAX_LOAD15=(\S+)$", RUN, re.MULTILINE) == ["20"] and RUN.count("MAX_LOAD15") == 2
+    assert RUN.count('bash "${WAIT:-$T18/wait-bench.sh}" || exit 3') == 2  # both inside ensure_token
+    assert re.findall(r"^ *(?:WAIT=\S+ MAX_LOAD15=\S+ )?ensure_token .*$", RUN, re.MULTILINE) == [
+        'WAIT=$T18/wait-host.sh MAX_LOAD15=60 ensure_token "part A" "$need"',
+        '  ensure_token "part B attempt $attempt" "$need"',
+    ]
+    assert RUN.index("# <<< suite guard") < RUN.index("AB_HN22_INHIBITED=1 exec") < RUN.index('hn22-ab-analyze.py" --check-base')
+
+
+def shell(code: str, cwd: Path, **env: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["bash", "-c", code], cwd=cwd, env={**os.environ, **env}, capture_output=True, text=True, check=False)
+
+
+def test_each_paid_step_has_its_dir_and_load_before_the_call():
+    a = RUN.index('need=$(python3 "$T18/hn22-ab-internal.py"')
+    part_a = RUN[a : RUN.index("\ncase $rc in", a)]
+    b = RUN.index('\nfor attempt in $(seq 1 "$MAX_ATTEMPTS"); do\n') + 1
+    part_b = RUN[b : RUN.index("\ndone\n", b) + len("\ndone\n")]
+    with tempfile.TemporaryDirectory() as d:
+        ab = Path(d)
+        launch, t18 = ab / "launches" / "X", ab / "t18"
+        for x in (launch, t18):
+            x.mkdir(parents=True)
+        (ab / "last-refresh").write_text("2026-12-23T00:00:00-03:00\n")
+        (t18 / "hn22-ab-internal.py").write_text(
+            "import os, sys\nfrom pathlib import Path\nif '--remaining-h' in sys.argv:\n    print('1.00')\n    sys.exit()\n"
+            "print('paid A, so far:', Path(os.environ['LAUNCH'], 'attempts/part-a/load.txt').read_text().strip())\nsys.exit(6)\n"
+        )
+        stubs = """resume() { :; }; ensure_token() { :; }; keep_artifacts() { :; }; complete() { false; }; remaining_h() { echo 1.00; }
+sota_run() { echo "paid B, so far: $(cat "$LAUNCH/attempts/attempt-1/load.txt")"; return 7; }
+"""
+        env = {"MAX_ATTEMPTS": "1", "SHA": "a" * 40, "LAUNCH": str(launch), "OUT": str(ab), "T18": str(t18), "CHECKOUT": "/none"}
+        r = shell("set -uo pipefail\n" + stubs + part_a + "\n" + part_b, ab, **env)
+        line = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\S* load=[\d.]+ [\d.]+ [\d.]+"
+        for part in ("A", "B"):
+            assert re.search(rf"^paid {part}, so far: start={line}$", r.stdout, re.MULTILINE), r.stdout + r.stderr
+        assert " part A exit=6 " in r.stdout and " attempt 1 exit=7 " in r.stdout  # the exit code of the paid call
+        assert gd.paid_launches(ab) == [launch] and len(gd.attempt_loads(ab)) == 4
+        assert all(re.fullmatch(rf"X/(part-a|attempt-1): (start|end)={line}", x) for x in gd.attempt_loads(ab)), gd.attempt_loads(ab)
+
+
+def test_the_hours_left_count_the_repetitions_with_a_trial_missing():
+    a = RUN.index("remaining_h() {")
+    code = (
+        "set -uo pipefail\n"
+        + RUN[a : RUN.index("\n}\n", a) + 3]
+        + re.search(r"^HOURS_PER_REP=.*$", RUN, re.MULTILINE)[0]
+        + "\nremaining_h\n"
+    )
+    with tempfile.TemporaryDirectory() as d:
+        env = {"OUT": d, "K": "8", "SUITE_JSON": str(SUITE_FILE)}
+        assert shell(code, Path(d), **env).stdout == "1.60\n"  # nothing ran yet: 8 repetitions x 0.20 h
+        for arm in (T, C):
+            rows = [{"task_id": t, "rep": i, "cost_usd": 0.1} for t in SUITE["tasks"] for i in range(3)]
+            if arm == C:
+                rows[1]["cost_usd"] = 0  # an infrastructure row: its repetition is still missing a trial
+            fx.jl(Path(d) / "arms" / arm / "runs.jsonl", rows)
+        assert shell(code, Path(d), **env).stdout == "1.20\n"  # repetitions 0 and 2 are whole
+
+
+def test_the_unfilled_scripts_refuse_before_anything_else():
+    if "\nPR_HEAD=TBD\n" not in RUN:
+        return
+    for f in ("ab-hn22-run.sh", "ab-hn22-checkout.sh"):
+        r = subprocess.run(["bash", str(HERE / f)], env={**os.environ, "CHECKOUT": "/none", "SUITE_JSON": "/none"},
+                           capture_output=True, text=True, check=False)  # fmt: skip
+        assert r.returncode == 2 and "PR_HEAD is not set to a full sha" in r.stderr and r.stdout == "", (f, r.stderr)
+
+
+def test_the_driver_copies_every_deciding_tool_into_the_launch():
+    block = g10.marked(RUN, "launch dir")
+    for name in gd.LIVE_TOOLS:
+        assert re.search(rf"(?<![\w.-]){re.escape(name.removeprefix('./'))}(?![\w.-])", block), name
+
+
+# ------------------------------------------------------------------------------------------------- the manipulation check
+
+
+def manip(node: str | None) -> tuple[int, str, str]:
+    """hn22-manip-check.sh next to a stub probe and a stub node that says major version `node` (None: no node): exit code, stdout, log."""
+    root = Path(tempfile.mkdtemp(prefix="manip-test-hn22."))
+    try:
+        (root / "probe").mkdir()
+        shutil.copy(HERE / "hn22-manip-check.sh", root)
+        (root / "probe" / "run-probe2.sh").write_text(
+            'mkdir -p "$(dirname "$0")/out/$2"\necho {} >"$(dirname "$0")/out/$2/req-0.json"\necho "$2 ${PATH%%:*}" >>"$STUB_LOG"\n'
+        )
+        (root / "hn22-manip-diff.py").write_text("print('MANIP OK')\n")
+        if node:
+            (root / "node22").mkdir()
+            (root / "node22" / "node").write_text(f"#!/bin/sh\necho {node}\n")
+            (root / "node22" / "node").chmod(0o755)
+        with tarfile.open(root / "b.tgz", "w:gz") as tf:
+            info = tarfile.TarInfo(".local/lib/nycode/dist/bundle/cli.js")
+            info.size = 1
+            tf.addfile(info, io.BytesIO(b"\n"))
+        (root / "stage" / ".nycode" / "agent").mkdir(parents=True)
+        (root / "stage" / ".nycode" / "agent" / "settings.json").write_text("{}")
+        log = root / "log"
+        r = subprocess.run(["bash", str(root / "hn22-manip-check.sh"), str(root / "b.tgz"), str(root / "stage")], capture_output=True,
+                           text=True, env={"PATH": "/usr/bin:/bin", "STUB_LOG": str(log)}, check=False)  # fmt: skip
+        return r.returncode, r.stdout, log.read_text().replace(str(root), "") if log.is_file() else ""
+    finally:
+        shutil.rmtree(root)
+
+
+def test_the_manipulation_check_runs_node_22():
+    probes = ("treat", "ctrl", "treat-t", "ctrl-t")
+    assert manip("22") == (0, "MANIP OK\n", "".join(f"hn22-manip-{x} /node22\n" for x in probes))
+    for node in (None, "24", "220"):
+        rc, out, log = manip(node)
+        assert rc == 1 and out.startswith("MANIP FAIL: ") and "Node 22" in out and log == "", (node, out)
+
+
+if __name__ == "__main__":
+    names = [n for n in sorted(globals()) if n.startswith("test_")]
+    for n in names:
+        globals()[n]()
+        print(f"ok  {n}")
+    print(f"self-test ok ({len(names)} cases)")

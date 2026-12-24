@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Cycle 12 (exploratory, decides nothing): power of condition 1 of the H-N1' A/B, P(delta accuracy on R > 0) >= 0.80,
+R = 8 TB tasks. Control per-task rates = round (i) Nycode passes shrunk to (x + 0.5) / 5; treatment = control + e x
+(1 - control) (a share e of the failures fixed). Each simulation draws k runs per arm per task; P(delta > 0) is read by
+the normal approximation of the stratified within-task bootstrap the analysis uses (mean of per-task differences,
+variance sum p(1-p)/k over both arms / n^2). Prints the share of simulations with P >= 0.80.
+Usage: hn1b-power.py"""
+
+import math
+import random
+
+R = {  # round (i) Nycode passes of 4
+    "break-filter-js-from-html": 2,
+    "custom-memory-heap-crash": 3,
+    "dna-assembly": 2,
+    "dna-insert": 1,
+    "mteb-leaderboard": 3,
+    "raman-fitting": 2,
+    "tune-mjcf": 3,
+    "video-processing": 2,
+}
+SIMS = 4000
+
+
+def p_ok(k: int, e: float, rng: random.Random) -> float:
+    hits = 0
+    for _ in range(SIMS):
+        diffs, var = [], 0.0
+        for x in R.values():
+            pc = (x + 0.5) / 5
+            pt = pc + e * (1 - pc)
+            a = sum(rng.random() < pc for _ in range(k)) / k
+            b = sum(rng.random() < pt for _ in range(k)) / k
+            diffs.append(b - a)
+            var += (a * (1 - a) + b * (1 - b)) / k
+        n = len(R)
+        mean, se = sum(diffs) / n, math.sqrt(var) / n
+        p = 0.5 * (1 + math.erf(mean / (se * math.sqrt(2)))) if se > 0 else float(mean > 0)
+        hits += p >= 0.80
+    return hits / SIMS
+
+
+rng = random.Random(20261221)
+print("share of failures fixed e | k=8 | k=12 | k=16 | k=20  (P(adopt) on condition 1)")
+for e in (0.0, 0.10, 0.20, 0.30, 0.40):
+    pc = sum((x + 0.5) / 5 for x in R.values()) / len(R)
+    row = " | ".join(f"{p_ok(k, e, rng):.3f}" for k in (8, 12, 16, 20))
+    print(f"e {e:.2f} (control {pc:.3f} -> {pc + e * (1 - pc):.3f}) | {row}")

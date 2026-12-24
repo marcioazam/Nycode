@@ -1,0 +1,85 @@
+program python3: first evidence per run
+adaptive-rejection-sampler         nycode 4/4 {'installs first': 4} | cc     4/4 {'installs first': 4} | pi     4/4 {'installs first': 4}
+bn-fit-modify                      nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 4}
+break-filter-js-from-html          nycode 2/4 {'there': 2, 'not used': 2} | cc     4/4 {'there': 4} | pi     0/4 {'not used': 4}
+build-pmars                        nycode 4/4 {'installs first': 4} | cc     4/4 {'not used': 4} | pi     4/4 {'installs first': 4}
+build-pov-ray                      nycode 4/4 {'installs first': 4} | cc     4/4 {'not used': 4} | pi     4/4 {'installs first': 4}
+cancel-async-tasks                 nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 4}
+chess-best-move                    nycode 2/4 {'not used': 3, 'there': 1} | cc     0/4 {'not used': 4} | pi     1/4 {'not used': 3, 'there': 1}
+circuit-fibsqrt                    nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 4}
+cobol-modernization                nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 4}
+code-from-image                    nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 4}
+compile-compcert                   nycode 4/4 {'installs first': 4} | cc     4/4 {'installs first': 4} | pi     4/4 {'installs first': 4}
+configure-git-webserver            nycode 4/4 {'installs first': 4} | cc     0/4 {'installs first': 4} | pi     3/4 {'installs first': 4}
+constraints-scheduling             nycode 4/4 {'not used': 4} | cc     4/4 {'not used': 4} | pi     4/4 {'not used': 4}
+count-dataset-tokens               nycode 4/4 {'not used': 4} | cc     3/4 {'not used': 4} | pi     4/4 {'not used': 4}
+crack-7z-hash                      nycode 4/4 {'installs first': 2, 'missing': 2} | cc     4/4 {'there': 2, 'installs first': 2} | pi     0/4 {'there': 1, 'not used': 3}
+custom-memory-heap-crash           nycode 3/4 {'there': 2, 'not used': 2} | cc     3/4 {'there': 3, 'not used': 1} | pi     2/4 {'not used': 3, 'there': 1}
+db-wal-recovery                    nycode 4/4 {'there': 4} | cc     3/4 {'there': 4} | pi     4/4 {'there': 4}
+distribution-search                nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 3, 'not used': 1}
+dna-assembly                       nycode 2/4 {'missing': 4} | cc     3/4 {'there': 4} | pi     3/4 {'missing': 4}
+dna-insert                         nycode 1/4 {'missing': 4} | cc     0/4 {'there': 4} | pi     1/4 {'missing': 4}
+extract-elf                        nycode 4/4 {'not used': 4} | cc     4/4 {'not used': 4} | pi     4/4 {'not used': 4}
+extract-moves-from-video           nycode 1/4 {'missing': 4} | cc     1/4 {'there': 4} | pi     0/4 {'missing': 4}
+feal-differential-cryptanalysis    nycode 4/4 {'not used': 2, 'there': 2} | cc     4/4 {'there': 4} | pi     1/4 {'not used': 4}
+feal-linear-cryptanalysis          nycode 2/4 {'not used': 3, 'there': 1} | cc     2/4 {'there': 2, 'not used': 2} | pi     2/4 {'not used': 4}
+filter-js-from-html                nycode 0/4 {'there': 4} | cc     0/4 {'there': 4} | pi     0/4 {'there': 4}
+financial-document-processor       nycode 4/4 {'missing': 4} | cc     4/4 {'there': 4} | pi     4/4 {'missing': 4}
+fix-code-vulnerability             nycode 4/4 {'not used': 4} | cc     4/4 {'not used': 4} | pi     4/4 {'not used': 4}
+fix-git                            nycode 4/4 {'not used': 4} | cc     4/4 {'not used': 4} | pi     4/4 {'there': 1, 'not used': 3}
+fix-ocaml-gc                       nycode 4/4 {'not used': 3, 'missing': 1} | cc     4/4 {'there': 2, 'not used': 2} | pi     4/4 {'not used': 3, 'missing': 1}
+gcode-to-text                      nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 4}
+git-leak-recovery                  nycode 4/4 {'not used': 4} | cc     4/4 {'not used': 4} | pi     4/4 {'not used': 4}
+gpt2-codegolf                      nycode 4/4 {'missing': 4} | cc     4/4 {'there': 4} | pi     4/4 {'missing': 4}
+headless-terminal                  nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 1, 'not used': 3}
+hf-model-inference                 nycode 4/4 {'not used': 4} | cc     4/4 {'not used': 4} | pi     4/4 {'not used': 4}
+install-windows-3.11               nycode 1/4 {'installs first': 4} | cc     4/4 {'installs first': 4} | pi     1/4 {'installs first': 4}
+kv-store-grpc                      nycode 4/4 {'not used': 4} | cc     4/4 {'not used': 4} | pi     4/4 {'not used': 4}
+large-scale-text-editing           nycode 4/4 {'not used': 4} | cc     4/4 {'not used': 4} | pi     2/4 {'not used': 4}
+largest-eigenval                   nycode 4/4 {'not used': 3, 'installs first': 1} | cc     4/4 {'not used': 4} | pi     4/4 {'not used': 4}
+llm-inference-batching-scheduler   nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 4}
+log-summary-date-ranges            nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 4}
+mailman                            nycode 4/4 {'there': 4} | cc     3/4 {'there': 4} | pi     4/4 {'there': 4}
+make-doom-for-mips                 nycode 0/4 {'installs first': 4} | cc     4/4 {'installs first': 4} | pi     2/4 {'installs first': 4}
+make-mips-interpreter              nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 4}
+merge-diff-arc-agi-task            nycode 4/4 {'installs first': 4} | cc     4/4 {'there': 4} | pi     4/4 {'installs first': 3, 'missing': 1}
+model-extraction-relu-logits       nycode 3/4 {'not used': 4} | cc     4/4 {'not used': 4} | pi     4/4 {'not used': 4}
+modernize-scientific-stack         nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 4}
+mteb-leaderboard                   nycode 3/4 {'not used': 4} | cc     2/4 {'there': 2, 'not used': 2} | pi     1/4 {'not used': 4}
+mteb-retrieve                      nycode 0/4 {'not used': 4} | cc     0/4 {'not used': 4} | pi     0/4 {'not used': 4}
+multi-source-data-merger           nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 4}
+nginx-request-logging              nycode 4/4 {'installs first': 4} | cc     4/4 {'installs first': 4} | pi     4/4 {'installs first': 3, 'there': 1}
+openssl-selfsigned-cert            nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 4}
+overfull-hbox                      nycode 4/4 {'missing': 2, 'not used': 2} | cc     3/4 {'there': 4} | pi     3/4 {'missing': 4}
+password-recovery                  nycode 4/4 {'not used': 2, 'missing': 2} | cc     4/4 {'there': 2, 'not used': 2} | pi     3/4 {'missing': 2, 'not used': 2}
+path-tracing                       nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 4}
+path-tracing-reverse               nycode 4/4 {'not used': 1, 'missing': 3} | cc     4/4 {'there': 2, 'not used': 2} | pi     4/4 {'missing': 3, 'not used': 1}
+polyglot-c-py                      nycode 4/4 {'missing': 4} | cc     4/4 {'there': 4} | pi     3/4 {'missing': 4}
+polyglot-rust-c                    nycode 4/4 {'missing': 2, 'not used': 2} | cc     4/4 {'not used': 4} | pi     4/4 {'not used': 4}
+prove-plus-comm                    nycode 4/4 {'not used': 3, 'there': 1} | cc     4/4 {'not used': 4} | pi     4/4 {'not used': 4}
+pypi-server                        nycode 4/4 {'not used': 4} | cc     4/4 {'there': 3, 'not used': 1} | pi     4/4 {'not used': 4}
+pytorch-model-cli                  nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 4}
+pytorch-model-recovery             nycode 4/4 {'not used': 4} | cc     4/4 {'not used': 4} | pi     4/4 {'not used': 4}
+query-optimize                     nycode 4/4 {'not used': 4} | cc     3/4 {'not used': 4} | pi     4/4 {'not used': 4}
+raman-fitting                      nycode 2/4 {'there': 4} | cc     2/4 {'there': 4} | pi     1/4 {'there': 4}
+regex-chess                        nycode 4/4 {'there': 4} | cc     3/4 {'there': 4} | pi     4/4 {'there': 4}
+regex-log                          nycode 4/4 {'missing': 4} | cc     4/4 {'there': 4} | pi     4/4 {'missing': 4}
+reshard-c4-data                    nycode 4/4 {'not used': 4} | cc     4/4 {'installs first': 3, 'not used': 1} | pi     4/4 {'not used': 4}
+rstan-to-pystan                    nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 4}
+sam-cell-seg                       nycode 3/4 {'not used': 4} | cc     4/4 {'not used': 4} | pi     3/4 {'not used': 4}
+sanitize-git-repo                  nycode 4/4 {'not used': 4} | cc     2/4 {'not used': 3, 'there': 1} | pi     3/4 {'not used': 4}
+schemelike-metacircular-eval       nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 4}
+sparql-university                  nycode 4/4 {'missing': 2, 'there': 2} | cc     4/4 {'there': 4} | pi     3/4 {'there': 3, 'missing': 1}
+sqlite-db-truncate                 nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     4/4 {'there': 4}
+sqlite-with-gcov                   nycode 4/4 {'installs first': 4} | cc     4/4 {'not used': 4} | pi     4/4 {'installs first': 4}
+torch-pipeline-parallelism         nycode 2/4 {'not used': 2, 'missing': 2} | cc     4/4 {'there': 4} | pi     4/4 {'missing': 3, 'not used': 1}
+torch-tensor-parallelism           nycode 4/4 {'missing': 1, 'not used': 3} | cc     4/4 {'not used': 4} | pi     4/4 {'not used': 4}
+train-fasttext                     nycode 0/4 {'installs first': 4} | cc     0/4 {'not used': 4} | pi     3/4 {'installs first': 4}
+tune-mjcf                          nycode 3/4 {'not used': 4} | cc     3/4 {'not used': 4} | pi     3/4 {'not used': 4}
+video-processing                   nycode 2/4 {'not used': 4} | cc     2/4 {'there': 2, 'not used': 2} | pi     1/4 {'not used': 4}
+vulnerable-secret                  nycode 4/4 {'there': 4} | cc     4/4 {'there': 4} | pi     0/4 {'not used': 4}
+winning-avg-corewars               nycode 4/4 {'there': 1, 'not used': 3} | cc     4/4 {'not used': 4} | pi     4/4 {'not used': 4}
+write-compressor                   nycode 4/4 {'missing': 4} | cc     4/4 {'there': 4} | pi     4/4 {'missing': 4}
+nycode {'installs first': 47, 'there': 112, 'not used': 116, 'missing': 49}
+cc-vanilla {'installs first': 29, 'there': 177, 'not used': 118}
+pi-vanilla {'installs first': 42, 'there': 100, 'not used': 135, 'missing': 47}

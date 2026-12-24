@@ -1,0 +1,11 @@
+af197fcd3ffa484a91fb284e1c6b3dd788ffc9c3b2f0ae1c89839c4cac4e1929  ./install-vs-pass.out.txt
+5010102449c74ab75dbe5ccee0afedb47f4cb101f724c5695a9c9c6748a762fd  ./install-vs-pass.py.txt
+ace2601079c4fafc30906bd7f0c9ac1cd6814e0ae78aecdeb8e9cb3eac35c6d2  ./reminder-wall.out.txt
+021b9ec2fcf0da23f8227d9b3ce7c360b10cd9db5c484c334b45c75324f13b5c  ./reminder-wall.py.txt
+a91d59a3d2388cda9b61ee416a18297f99647a5a7d5f57088d18b4655fe1e2fd  ./wall-power-cf.out.txt
+24e955122b274072f74defa2225781265e4432aa7d7de3ce445ce7f87eb64095  ./wall-power-cf.py.txt
+f7ffeeac16d548159e4d3239d17e8165248e798712970d54d2b1ceb9d12315de  ./wall-power-margin-cf.out.txt
+b287c98e496a04593940d10831baa560186024b77fd182ee96a2a1b898d685e8  ./wall-power-margin.out.txt
+910d34b6054dc3ff38537b2f600ec1892cb3634ef442306109c7d0d4600a67d3  ./wall-power-margin.py.txt
+6a997bc365ba0f7568c717f7c65ff7ebe348a8f2ccd20f7f82f7545c875f4f63  ./wall-power.out.txt
+da45df68f1969405c30f0117696d22fbbe5836e091fe44844889e5ac29e463f0  ./wall-power.py.txt

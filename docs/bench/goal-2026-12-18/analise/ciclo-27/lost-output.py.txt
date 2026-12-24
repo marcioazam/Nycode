@@ -1,0 +1,76 @@
+"""Cycle 27 (read-only, exploratory): bash calls that ran a Python program until a time limit (their own `timeout N` or the
+tool's) and came back with little or no output: Python buffers what it prints to a pipe or a file, and a killed process
+loses the buffer. How many calls and runs, by task, with the within-task pass difference.
+Usage: lost-output.py <calls.jsonl> [--short 80] [--show N] [--task NAME]"""
+
+import argparse
+import json
+import re
+from collections import Counter, defaultdict
+
+ap = argparse.ArgumentParser()
+ap.add_argument("calls")
+ap.add_argument("--short", type=int, default=80)
+ap.add_argument("--show", type=int, default=0)
+ap.add_argument("--task")
+a = ap.parse_args()
+
+LIMIT = re.compile(r"\btimeout\s+(?:-\S+\s+)*(\d+(?:\.\d+)?)([smh]?)\s")
+PY = re.compile(r"\bpython[\d.]*\b|\bpytest\b|\buv run\b")
+UNBUF = re.compile(r"python[\d.]*\s+(?:-\w*\s+)*-\w*u|PYTHONUNBUFFERED|flush=True|\bstdbuf\b")
+rows = [json.loads(x) for x in open(a.calls, encoding="utf-8")]
+runs: dict[int, dict] = {}
+hit: list[dict] = []
+limited = py_limited = 0
+for c in rows:
+    runs.setdefault(c["r"], c)
+    if (c["name"] or "").lower() != "bash" or c["ms"] is None:
+        continue
+    cmd = (c["args"] or {}).get("command") or ""
+    out = c["out"] or ""
+    secs = [float(n) * {"": 1, "s": 1, "m": 60, "h": 3600}[u] for n, u in LIMIT.findall(cmd)]
+    cut = "Command timed out after" in out or any(s * 990 <= c["ms"] for s in secs if s >= 5)
+    if not cut:
+        continue
+    limited += 1
+    if not PY.search(cmd):
+        continue
+    py_limited += 1
+    body = "\n".join(
+        x for x in out.split("\n") if x and not re.match(r"Command (timed out|exited)|\(no output\)|\[|real|user|sys", x)
+    )
+    c["body"] = body
+    c["unbuf"] = bool(UNBUF.search(cmd))
+    hit.append(c)
+short = [c for c in hit if len(c["body"]) < a.short]
+print(f"{len(rows)} calls, {limited} hit a time limit, {py_limited} of them name Python")
+print(f"with less than {a.short} characters of output: {len(short)} calls in {len({c['r'] for c in short})} runs")
+print("already unbuffered (python -u, flush=True, PYTHONUNBUFFERED):", sum(c["unbuf"] for c in hit), "of", len(hit))
+print("short output and not unbuffered:", sum(not c["unbuf"] for c in short))
+lost = {c["r"] for c in short if not c["unbuf"]}
+per: dict[str, list[list[int]]] = defaultdict(lambda: [[], []])
+for r, c in runs.items():
+    per[c["task"]][0 if r in lost else 1].append(int(c["ok"]))
+num = den = 0.0
+for t, (w, wo) in sorted(per.items(), key=lambda kv: -len(kv[1][0])):
+    if not w:
+        continue
+    d = sum(w) / len(w) - (sum(wo) / len(wo) if wo else float("nan"))
+    print(f"  {t:36} with {sum(w)}/{len(w)}  without {sum(wo)}/{len(wo)}")
+    if wo:
+        k = len(w) * len(wo) / (len(w) + len(wo))
+        num += k * d
+        den += k
+print(f"within-task pass difference {num / den if den else float('nan'):+.3f}")
+print(Counter(c["src"] for c in short).most_common(4))
+n = 0
+for c in short:
+    if a.task and c["task"] != a.task:
+        continue
+    if n >= a.show:
+        break
+    n += 1
+    print("=" * 90)
+    print(c["task"], "ok" if c["ok"] else "FAIL", "call", c["i"], "ms", c["ms"], "unbuf", c["unbuf"])
+    print("CMD:", c["args"]["command"][-600:])
+    print("OUT:", (c["out"] or "")[-200:])

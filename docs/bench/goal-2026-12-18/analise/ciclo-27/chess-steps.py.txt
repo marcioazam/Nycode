@@ -1,0 +1,29 @@
+"""chess-best-move: per run: how the image was seen, transforms, tools used, result written, pass."""
+import json, re
+from collections import defaultdict, Counter
+runs = defaultdict(list)
+for line in open("/tmp/goal18/c27/calls.jsonl"):
+    c = json.loads(line)
+    if c["task"] == "chess-best-move":
+        runs[c["r"]].append(c)
+tab = defaultdict(lambda: [0, 0])
+for r, cs in sorted(runs.items(), key=lambda kv: (-kv[1][0]["ok"], kv[0])):
+    cs.sort(key=lambda c: c["i"])
+    seq = []
+    lib = set()
+    for c in cs:
+        a = c["args"] or {}
+        if c["name"] == "read":
+            p = str(a.get("path") or "")
+            seq.append("R:" + p.split("/")[-1])
+        elif c["name"] == "bash":
+            cmd = str(a.get("command") or "")
+            k = []
+            if re.search(r"\b(?:convert|magick|crop|resize|PIL|Image\.open|ffmpeg|pngtopnm|identify)\b", cmd): k.append("img")
+            if re.search(r"python-chess|import chess|chess\.Board|stockfish", cmd): k.append("chess"); lib.add("chess")
+            if re.search(r"move\.txt", cmd): k.append("ans")
+            if re.search(r"(?:apt|apt-get|pip3?|npm)\s[^\n;&|]*install", cmd): k.append("inst")
+            seq.append("B(" + ",".join(k) + ")")
+        else:
+            seq.append(c["name"][0].upper() + ":" + str(a.get("path") or "").split("/")[-1])
+    print(int(cs[0]["ok"]), cs[0]["src"][-44:], len(cs), " ".join(seq)[:230])

@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+"""Cycle 48, H-N30: per arm, the runs that passed, the ones that made the account named in the request (useradd or adduser with that name), the cost and the messages.
+Usage: read-acct.py <label> [<name>]"""
+
+import json
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+label, name = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "user"
+MADE = re.compile(rf"\b(?:useradd|adduser)\b[^\n;&|]*\s{name}\b")
+cell = defaultdict(list)
+for r in map(json.loads, (HERE / f"out/{label}/results.jsonl").read_text().splitlines()):
+    if r["reward"] is None:
+        continue
+    x = json.loads((HERE / f"out/{label}/transcripts/{r['task']}-{r['config']}-{r['i']}.json").read_text())
+    text = "\n".join(str((b.get("input") or {}).get("command") or "") for m in x if isinstance(m.get("content"), list) for b in m["content"] if b.get("type") == "tool_use")
+    cell[r["task"], r["config"]].append((r["reward"] >= 1, bool(MADE.search(text)), r["cost"], r["turns"]))
+for k, v in sorted(cell.items()):
+    n = len(v)
+    print(f"{k[0]:26} {k[1]:6} passed {sum(p for p, *_ in v)}/{n}; made the account {sum(m for _, m, *_ in v)}/{n} (of these passed {sum(p for p, m, *_ in v if m)}); "
+          f"US$ {sum(c for *_, c, _ in v) / n:.4f}, {sum(t for *_, t in v) / n:.1f} messages")  # fmt: skip

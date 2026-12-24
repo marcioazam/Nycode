@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Cycle 27: how much slower does a 1-CPU container run as the machine gets busier? Every PERIOD seconds six containers at a time (the
+# bench's --jobs 6, --cpus 1, no network) run a fixed bash loop and then 150 program starts. One CSV line per sample: time, load1,
+# load15, running threads (mean of start and end), loop CPU s, loop wall/CPU, 150 starts wall s, available GiB, swap used %, PSI
+# cpu some avg10, PSI memory full avg10. Never runs while a benchmark measures (ab-measuring.sh): it ends then.
+# Usage: cpu-probe.sh <out.csv> <hours> [period s]
+set -uo pipefail
+out=$1 hours=$2 period=${3:-150}
+T18=$HOME/.local/state/bench/goal18-tools
+img=bash:5.2
+end=$(($(date +%s) + hours * 3600))
+tmp=$(mktemp -d /tmp/g18-probe.XXXX)
+trap 'rm -r "$tmp"' EXIT
+[ -s "$out" ] || echo "time,load1,load15,running,loop_cpu,wall_cpu,spawn_wall,avail_gib,swap_pct,psi_cpu,psi_mem" >"$out"
+running() { cut -d' ' -f4 /proc/loadavg | cut -d/ -f1; }
+while [ "$(date +%s)" -lt "$end" ]; do
+  if bash "$T18/helpers/ab-measuring.sh"; then
+    echo "a benchmark is measuring: probe ends $(date -Is)"
+    exit 0
+  fi
+  read -r l1 _ l15 _ </proc/loadavg
+  r0=$(running)
+  for i in 1 2 3 4 5 6; do
+    docker run --rm --network none --cpus 1 "$img" bash -c 'TIMEFORMAT="L %R %U %S"; time for ((i = 0; i < 2000000; i++)); do :; done
+      TIMEFORMAT="S %R %U %S"; time for ((i = 0; i < 150; i++)); do /bin/true; done' 2>"$tmp/$i" &
+  done
+  sleep 1
+  r1=$(running)
+  wait
+  awk -v t="$(date +%FT%T)" -v l1="$l1" -v l15="$l15" -v run="$(((r0 + r1) / 2))" \
+    -v av="$(awk '/^MemAvailable/ { printf "%.1f", $2 / 1048576 }' /proc/meminfo)" \
+    -v sw="$(awk '/^SwapTotal/ { t = $2 } /^SwapFree/ { f = $2 } END { printf "%.0f", 100 * (t - f) / t }' /proc/meminfo)" \
+    -v pc="$(awk '/^some/ { sub("avg10=", "", $2); print $2 }' /proc/pressure/cpu)" \
+    -v pm="$(awk '/^full/ { sub("avg10=", "", $2); print $2 }' /proc/pressure/memory)" '
+    /^L/ { w += $2; c += $3 + $4; k++ } /^S/ { s += $2 }
+    END { if (k == 6) printf "%s,%s,%s,%d,%.3f,%.3f,%.3f,%s,%s,%s,%s\n", t, l1, l15, run, c / k, w / c, s / k, av, sw, pc, pm }' "$tmp"/[1-6] >>"$out"
+  sleep "$period"
+done
+echo "probe done $(date -Is)"

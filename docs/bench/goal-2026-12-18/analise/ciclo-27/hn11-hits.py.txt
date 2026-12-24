@@ -1,0 +1,72 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): how often a run spends a whole message on programs of the 14-name list
+that the container does not have, per task, over all stored nycode runs of the calls cache (calls-cache.py), not only the 4 of
+round (i) that hn11-candidates.py reads. A message counts when every one of its calls is a `bash` call that failed with
+"NAME: not found", all the new names are in the list and none was seen missing before in the run (rule of hn11-candidates.py).
+Prints, per task: runs and wasted messages per run in round (i) and in the other sources, and the share of runs hit.
+Usage: hn11-hits.py <calls.jsonl> [--json out] [--min 0.02]"""
+
+import argparse
+import json
+import re
+from collections import defaultdict
+
+ap = argparse.ArgumentParser()
+ap.add_argument("calls")
+ap.add_argument("--json")
+ap.add_argument("--min", type=float, default=0.02)
+ap.add_argument("--list", default="python3,python,pip,git,gcc,make,file,xxd,strings,ps,pgrep,pkill,bc,sqlite3")
+a = ap.parse_args()
+L = set(a.list.split(","))
+CMD = re.compile(r"(?:^|: )([A-Za-z0-9_.+/-]+): (?:command )?not found\s*$")
+MOD = re.compile(r"ModuleNotFoundError: No module named '([A-Za-z0-9_]+)")
+
+
+def missed(t: str) -> set[str]:
+    out = set()
+    for line in t.split("\n"):
+        if "not found" in line and (m := CMD.search(line)):
+            out.add(m.group(1).split("/")[-1])
+        elif "ModuleNotFoundError" in line and (m := MOD.search(line)):
+            out.add("py:" + m.group(1))
+    return out
+
+
+runs: dict[int, dict] = {}
+for line in open(a.calls, encoding="utf-8"):
+    c = json.loads(line)
+    r = runs.setdefault(c["r"], {"task": c["task"], "src": c["src"], "msgs": {}})
+    r["msgs"].setdefault(c["t"], []).append(c)
+tab: dict[str, dict[str, list[int]]] = defaultdict(lambda: {"i": [], "o": []})
+for r in runs.values():
+    known: set[str] = set()
+    wasted = 0
+    for t in sorted(r["msgs"]):
+        calls = r["msgs"][t]
+        fails, names, bash = 0, set(), 0
+        for c in calls:
+            if str(c["name"]).lower() != "bash":
+                continue
+            bash += 1
+            s = c.get("out") or ""
+            mm = missed(s)
+            if mm and (c.get("err") or len(s) < 250):
+                fails += 1
+                names |= mm
+        new = names - known
+        if bash and fails == len(calls) and new and new <= L:
+            wasted += 1
+        known |= names
+    tab[r["task"]]["i" if r["src"].startswith("g18-round-i") else "o"].append(wasted)
+rows = []
+for t, d in tab.items():
+    allr = d["i"] + d["o"]
+    rows.append((sum(allr) / len(allr), t, len(d["i"]), sum(d["i"]) / max(len(d["i"]), 1), len(d["o"]), sum(d["o"]) / max(len(d["o"]), 1),
+                 sum(x > 0 for x in allr) / len(allr)))
+rows.sort(reverse=True)
+print("task                               all: runs msgs/run hit%  | round (i): msgs/run | others: runs msgs/run")
+for m, t, ni, mi, no, mo, h in rows:
+    if m >= a.min:
+        print(f"{t:34} {ni + no:4d} {m:6.2f} {100 * h:5.0f}%  | {mi:5.2f} | {no:4d} {mo:5.2f}")
+if a.json:
+    with open(a.json, "w", encoding="utf-8") as fh:
+        json.dump({t: {"runs": ni + no, "msgs": m, "round_i": mi, "others": mo, "hit": h} for m, t, ni, mi, no, mo, h in rows}, fh, indent=1)

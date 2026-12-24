@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Cycle 22 (2026-12-21, read-only, exploratory, decides nothing): what the H-N1 reminder's extra cost is made of, in
+the D2 reminder arm. The turn already ended with a final answer when the reminder arrives, so part of the extra is that
+answer written twice. Per run, over the assistant messages after the reminder: cost by kind (output, cache read, cache
+write, input), the output of the last message (the new final answer) against the output of the last message before the
+reminder (the discarded one), and the share of runs that called no tool after the reminder.
+Usage: reminder-split.py <d2 dir>"""
+
+import importlib.util
+import json
+import statistics
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("egs", HERE / "evidence-gate-scan.py")
+assert spec and spec.loader
+egs = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(egs)
+KINDS = ("output", "cacheRead", "cacheWrite", "input")
+
+
+def main() -> None:
+    rows = []
+    for line in open(Path(sys.argv[1]) / "arms" / "nycode-verify-reminder" / "runs.jsonl"):
+        r = json.loads(line)
+        s, seen, before, after = egs._session(Path(r["trial_dir"])), False, [], []
+        for ln in egs._lines(s) if s else []:
+            try:
+                e = json.loads(ln)
+            except ValueError:
+                continue
+            if e.get("type") == "custom" and e.get("customType") == "verify-reminder":
+                seen = True
+            elif e.get("type") == "message" and e["message"].get("role") == "assistant":
+                (after if seen else before).append(e["message"])
+        if seen and after:
+            rows.append((r, before, after))
+    cost = lambda ms, k: sum(float(((m.get("usage") or {}).get("cost") or {}).get(k) or 0.0) for m in ms)  # noqa: E731
+    out = lambda m: int((m.get("usage") or {}).get("output") or 0)  # noqa: E731
+    total = sum(cost(a, "total") for _, _, a in rows)
+    run = sum(r["cost_usd"] for r, _, _ in rows)
+    print(f"runs with a reminder and an answer after it: {len(rows)}; extra US$ {total:.4f} of US$ {run:.4f}")
+    print("extra by kind: " + "  ".join(f"{k} {sum(cost(a, k) for _, _, a in rows) / total:.3f}" for k in KINDS))
+    price = sum(cost(a, "output") for _, _, a in rows) / sum(out(m) for _, _, a in rows for m in a)
+    new, old = [out(a[-1]) for _, _, a in rows], [out(b[-1]) for _, b, _ in rows]
+    print(f"new final answer: median {statistics.median(new)} output tokens, {sum(new) * price / total:.3f} of the extra")
+    print(f"discarded final answer: median {statistics.median(old)} output tokens, "
+          f"{sum(old) * price / total:.3f} of the extra's size")  # fmt: skip
+    turns = [len(a) for _, _, a in rows]
+    quiet = [a for _, _, a in rows if not any(b.get("type") == "toolCall" for m in a for b in m.get("content") or [])]
+    print(f"model calls after the reminder: median {statistics.median(turns)}, mean {statistics.mean(turns):.2f}; "
+          f"runs without a tool call after it {len(quiet)}")  # fmt: skip
+    for ok in (True, False):
+        sel = [(r, b, a) for r, b, a in rows if bool(r["passed"]) is ok]
+        if sel:
+            e = sum(cost(a, "total") for _, _, a in sel)
+            last = sum(cost(b[-1:], "total") for _, b, _ in sel)
+            print(f"{'passed' if ok else 'failed'}: {len(sel)} runs, extra / cost before "
+                  f"{e / sum(cost(b, 'total') for _, b, _ in sel):.3f}, extra / last step {e / last:.2f}")  # fmt: skip
+
+
+if __name__ == "__main__":
+    main()

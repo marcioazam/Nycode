@@ -1,0 +1,11 @@
+// Cycle 22 helper (read-only): reads a JSON array of shell commands on stdin, prints {check, mutating}: two arrays of
+// booleans from the real `isCheckCommand` (completion gate) and `isMutatingBashCommand` (plan gate).
+// Usage: node check-cmds.mjs <packages/coding-agent/src/extensions of a checkout>
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const load = (rel) => import(pathToFileURL(`${process.argv[2]}/${rel}`).href);
+const { isCheckCommand } = await load("completion-gate/index.ts");
+const { isMutatingBashCommand } = await load("plan-gate/index.ts");
+const cmds = JSON.parse(readFileSync(0, "utf8")).map(String);
+process.stdout.write(JSON.stringify({ check: cmds.map(isCheckCommand), mutating: cmds.map(isMutatingBashCommand) }));

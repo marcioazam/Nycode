@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Cycle 25 (2026-12-22, read-only, exploratory, decides nothing): is the projected cost of the H-N1' reminder in a few
+runs? 1) D2: what the reminder added per run against the last step, the context and the run. 2) Round (i) TB, runs that
+end with a final answer: projected extra (r_sum x the cost of the last step) by its size, and the failures it reaches,
+for the trigger n >= 6 with and without a cap on the cost of the last step.
+Usage: extra-tail.py <d2> <round (i) TB>"""
+
+import importlib.util
+import json
+import math
+import statistics
+import sys
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+
+
+def load(name: str, path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader, path
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def corr(x: list[float], y: list[float]) -> float:
+    mx, my = statistics.mean(x), statistics.mean(y)
+    num = sum((a - mx) * (b - my) for a, b in zip(x, y, strict=True))
+    return num / math.sqrt(sum((a - mx) ** 2 for a in x) * sum((b - my) ** 2 for b in y))
+
+
+def last_usage(msgs: list[dict]) -> dict:
+    return next((m.get("usage") or {} for m in reversed(msgs) if m.get("role") == "assistant"), {})
+
+
+def main() -> None:
+    d2, tb = Path(sys.argv[1]), Path(sys.argv[2])
+    egs, reach = load("egs", HERE.parent / "cycle22/evidence-gate-scan.py"), load("reach", HERE / "reach.py")
+    gc = load("gc", HERE.parent / "cycle22/gate-choice.py")
+    rows = []
+    for line in (d2 / "arms/nycode-verify-reminder/runs.jsonl").open():
+        r = json.loads(line)
+        trial = Path(r["trial_dir"])
+        x = gc.reminder_extra(egs, trial)
+        if x is None:
+            continue
+        msgs = egs.session_events(trial)
+        f, u = egs.features(msgs), last_usage(msgs)
+        ctx = sum(int(u.get(k) or 0) for k in ("input", "cacheRead", "cacheWrite"))
+        rows.append((x, f["last_cost"], ctx, int(u.get("output") or 0), r["cost_usd"] - x, f["n"], bool(r["passed"]),
+                     str(r["task_id"]).split("/")[-1]))  # fmt: skip
+    x = [v[0] for v in rows]
+    r_sum = sum(x) / sum(v[1] for v in rows)
+    print(f"D2: {len(rows)} reminders, extra US$ {sum(x):.3f}, median {statistics.median(x):.4f}, mean "
+          f"{statistics.mean(x):.4f}, max {max(x):.4f}; extra / last step {r_sum:.2f}")  # fmt: skip
+    logs = [math.log(v) for v in x]
+    for i, name in ((1, "cost of the last step"), (2, "context tokens"), (3, "output of the last step"),
+                    (4, "cost of the run before"), (5, "assistant messages")):  # fmt: skip
+        print(f"  log-log correlation of the extra with the {name}: {corr([math.log(v[i]) for v in rows], logs):+.2f}")
+    top = sorted(rows, reverse=True)
+    for n in (5, 10, 15):
+        print(f"  the {n} dearest reminders hold {sum(v[0] for v in top[:n]) / sum(x):.2f} of the extra; passes "
+              f"{sum(v[6] for v in top[:n])}")  # fmt: skip
+    for v in top[:8]:
+        print(f"     US$ {v[0]:.4f} last step {v[1]:.4f} ctx {v[2]:6} out {v[3]:5} before {v[4]:.4f} n {v[5]:2} "
+              f"{'pass' if v[6] else 'FAIL'} {v[7]}")  # fmt: skip
+
+    runs = []
+    for line in (tb / "arms/nycode/runs.jsonl").open():
+        r = json.loads(line)
+        msgs = egs.session_events(Path(r["trial_dir"]))
+        f = egs.features(msgs)
+        if reach.ended(msgs) == "answer":
+            runs.append((f["last_cost"], f["n"], bool(r["passed"]), r["cost_usd"], str(r["task_id"]).split("/")[-1]))
+    total = 28.01
+    total = sum(json.loads(x)["cost_usd"] for x in (tb / "arms/nycode/runs.jsonl").open())
+    g6 = sorted(v for v in runs if v[1] >= 6)
+    print(f"\nround (i) TB, n >= 6 with an answer: {len(g6)} runs, {sum(not v[2] for v in g6)} failures, extra / total "
+          f"cost {r_sum * sum(v[0] for v in g6) / total:.3f}")  # fmt: skip
+    for q in (0.25, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0):
+        part = g6[: round(q * len(g6))]
+        print(f"  cheapest {q:.0%} (last step <= US$ {part[-1][0]:.4f}): extra / total "
+              f"{r_sum * sum(v[0] for v in part) / total:.3f}, failures reached {sum(not v[2] for v in part)}")  # fmt: skip
+    print("  dearest 12:", ", ".join(f"{v[4]} {v[0]:.4f}{'' if v[2] else ' FAIL'}" for v in g6[-12:]))
+
+
+if __name__ == "__main__":
+    main()

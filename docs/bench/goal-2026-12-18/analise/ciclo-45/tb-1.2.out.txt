@@ -1,0 +1,4 @@
+task                                                    h8                             ft4
+fix-git                      10/10  US$ 0.0226  7.3m   16s   10/10  US$ 0.0221  7.3m   15s
+h8: 10/10, US$ 0.23 (0.0226 a run), errors 0
+ft4: 10/10, US$ 0.22 (0.0221 a run), errors 0

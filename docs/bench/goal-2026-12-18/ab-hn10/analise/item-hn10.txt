@@ -1,0 +1,7 @@
+read da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f /home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl
+read 6a9f21b49131b91e0b16781e2337d45123ae3d558a3c68d6b0483ab999154906 /home/marcio/.local/state/bench/g18-ab-hn10-55ea36abc086/arms/nycode-pipe-crash-off/runs.jsonl
+read 41d07657b7977a0fb9b58707b29f4700cffa9942a498da7aa801b194d0ffd17d /home/marcio/.local/state/bench/g18-ab-hn10-55ea36abc086/arms/nycode/runs.jsonl
+H-N10: 6 TB tasks, 120 + 120 runs; extra outside them: none; own: custom-memory-heap-crash
+{"name": "H-N10", "pr": 665, "delta_acc_tb": 0.004321, "cost_per_run_ratio": 0.999387, "internal": {}, "internal_cost_ratio": 1.0}
+TB cost: extrapolated 1.012, IC90 [0.929; 1.096], extra 0.142 last calls; registered (no extra outside) 0.999
+internal suites: not measured, 1.0 assumed

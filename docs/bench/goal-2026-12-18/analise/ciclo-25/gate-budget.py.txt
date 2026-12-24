@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Cycle 25 (2026-12-22, exploratory, decides nothing by itself; read-only on stored data; written before any H-N1' A/B
+data and before the H-N6 result was read): which trigger of the H-N1' reminder gives the TB part of criterion (a) the
+best chance in round (ii) once other hypotheses already spend part of the cost margin?
+It redoes cycle22/gate-choice.py (imported unchanged, with the same model) with three changes:
+1. the reminder fires only on a run that ends with a final answer. gate-choice.py also counted the runs cut by the
+   agent timeout (9 of the 44 failures), which the reminder never reaches (reach.py);
+2. the base of every line has H-N6 at its best plausible case (install-windows-3.11 at 11/12) and H-N9 at its
+   prediction (extract-moves-from-video 0.70, feal-linear-cryptanalysis 0.78, with the cost of the runs that then
+   finish), so its TB cost is already about 1.06x round (i);
+3. new triggers: Lxx alone (the last step cost at most xx% of the run so far, no change/check condition) and with
+   n >= 6, and "ok" variants whose extra is 0.765 of the reminder's (a second final answer is 0.235 of the extra,
+   reminder-split.py) for a reminder that lets the model answer OK and keeps the first final answer.
+Also prints: D2 passes by the share of the last step, and per trigger the bench-pr shape on the internal suites.
+Usage: gate-budget.py <extensions dir> <d2> <round (i) TB> <round (i) int> <checkout> [--ks 12] [--scales 1.0,1.05]
+       [--fix 0.15,0.30] [--sims 300] [--boot 500]"""
+
+import argparse
+import importlib.util
+import json
+import random
+import subprocess
+import sys
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+TOOLS = HERE.parents[1]
+HN6 = {"install-windows-3.11": 11 / 12}
+HN9 = {"extract-moves-from-video": 0.70, "feal-linear-cryptanalysis": 0.78}
+CUT, DONE = 0.207, 1.161  # US$ of an extract-moves-from-video run that times out / that finishes (hn9-power.py)
+OK_ONLY = 0.765
+SHARES = ((0.0, 0.10), (0.10, 0.15), (0.15, 0.20), (0.20, 0.30), (0.30, 1.01))
+
+
+def load(name: str, path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader, path
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def triggers(f: dict, cost: float, mx: bool) -> dict[str, float]:
+    """trigger name -> weight of the reminder's extra (0.0 when it does not fire)"""
+    n, live = f["n"], f["answer"] and f["calls"] > 0
+    share = f["last_cost"] / cost if cost else 1.0
+    fires = {"none": False, "G6": n >= 6, "G8": n >= 8, "G10": n >= 10, "L10": share <= 0.10, "L15": share <= 0.15,
+             "L20": share <= 0.20, "L25": share <= 0.25, "G6&L15": n >= 6 and share <= 0.15,
+             "G6&L20": n >= 6 and share <= 0.20, "G6&L25": n >= 6 and share <= 0.25, "L15&M&X": mx and share <= 0.15,
+             "L20&M&X": mx and share <= 0.20}  # fmt: skip
+    out = {k: float(live and v) for k, v in fires.items()}
+    return out | {f"{k} ok": OK_ONLY * out[k] for k in ("G6", "L15", "L20", "G6&L15", "G6&L20")}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("ext")
+    for name in ("d2", "tb", "int_dir", "wt"):
+        ap.add_argument(name, type=Path)
+    ap.add_argument("--ks", default="12")
+    ap.add_argument("--scales", default="1.0,1.05")
+    ap.add_argument("--fix", default="0.15,0.30")
+    ap.add_argument("--sims", type=int, default=300)
+    ap.add_argument("--boot", type=int, default=500)
+    a = ap.parse_args()
+    egs, reach = load("egs", HERE.parent / "cycle22/evidence-gate-scan.py"), load("reach", HERE / "reach.py")
+    gc = load("gc", HERE.parent / "cycle22/gate-choice.py")
+    pd, pr2 = load("pd", TOOLS / "research/cycle9/power-design.py"), load("pr2", TOOLS / "power-round-ii.py")
+    sys.path.insert(0, str(a.wt))
+    from bench import runners, stats
+    from bench.sota import stats_paired as sp
+
+    plain = egs.features
+    egs.features = lambda msgs: {**plain(msgs), "answer": reach.ended(msgs) == "answer"}
+    raw = egs.load(a.d2, a.tb, a.int_dir)
+    cmds = sorted({c for v in raw.values() for _, _, f, _ in v for _, c, _ in f["cmds"]})
+    flags = json.loads(subprocess.run(["node", str(HERE.parent / "cycle22/check-cmds.mjs"), a.ext],
+                                      input=json.dumps(cmds), capture_output=True, text=True, check=True).stdout)  # fmt: skip
+    chk, mut = (dict(zip(cmds, flags[k], strict=True)) for k in ("check", "mutating"))
+
+    print("D2 by the share of the last step in the cost of the run before the reminder: passes / runs that got to a "
+          "final answer")  # fmt: skip
+    extra_sum = last_sum = 0.0
+    bins: dict[str, dict[int, list[bool]]] = {arm: defaultdict(list) for arm in ("ctl", "rem")}
+    for arm in ("ctl", "rem"):
+        for _, ok, f, r in raw[arm]:
+            x = gc.reminder_extra(egs, Path(r["trial_dir"])) if arm == "rem" else None
+            if x is not None:
+                extra_sum, last_sum = extra_sum + x, last_sum + f["last_cost"]
+            elif not f["answer"]:
+                continue
+            share = f["last_cost"] / (r["cost_usd"] - (x or 0.0))
+            bins[arm][next(i for i, (lo, hi) in enumerate(SHARES) if lo <= share < hi)].append(ok)
+    r_sum = extra_sum / last_sum
+    for i, (lo, hi) in enumerate(SHARES):
+        c, m = bins["ctl"][i], bins["rem"][i]
+        print(f"  {lo:.2f}-{min(hi, 1.0):.2f}: control {sum(c)}/{len(c)}, reminder {sum(m)}/{len(m)}")
+    print(f"  extra of the reminder / last step: {r_sum:.2f}")
+
+    def fired(rows: list[tuple]) -> list[tuple]:
+        return [(t, ok, f, r, triggers(f, r["cost_usd"], egs.conditions(f, chk, mut)["M&X"])) for t, ok, f, r in rows]
+
+    runs, inner = fired(raw["tb"]), fired(raw["int"])
+    ria = load("ria", TOOLS / "round-i-analyze.py")
+    tb_raw = {arm: pr2.tally(ria.symmetric(ria.mark_terminal(arm, ria.rows_of(a.tb / "arms" / arm / "runs.jsonl"), None),
+                                           runners, stats), runners, stats) for arm in pr2.ARMS}  # fmt: skip
+    common = set.intersection(*(set(tb_raw[arm][0]) for arm in pr2.ARMS))
+    tb = {arm: (pr2.tb_profile({t: v for t, v in c.items() if t in common}), co) for arm, (c, co) in tb_raw.items()}
+    first = tb["nycode"][0]
+    base = {**first, **HN6, **HN9}
+    by_task = defaultdict(list)
+    for x in runs:
+        by_task[x[0]].append(x)
+    total = sum(x[3]["cost_usd"] for x in runs) / len(runs)
+
+    def costs_of(t: str, g: str) -> list[float]:
+        v = by_task[t]
+        if t != "extract-moves-from-video":
+            return [x[3]["cost_usd"] + r_sum * x[2]["last_cost"] * x[4][g] for x in v]
+        done = [x for x in v if x[2]["answer"]]
+        more = r_sum * sum(x[2]["last_cost"] * x[4][g] for x in done) / len(done)
+        return [DONE + more] * 7 + [CUT] * 3
+
+    mean = lambda p: sum(p.values()) / len(p)  # noqa: E731
+    print(f"\nround (i) mean {mean(first):.4f}; base with H-N6 and H-N9 {mean(base):.4f}; sims {a.sims}, boot {a.boot}")
+    print("trigger    fix | failures reached of 35 with an answer, runs fired | TB delta over the base, cost x round (i)"
+          " | internal: runs fired, tasks of 22 with the median run fired | per k and extra cost: P(accuracy vs CC), "
+          "P(US$/solved vs Pi), P(TB part of (a))")  # fmt: skip
+    for g in runs[0][4]:
+        hits = sum(not x[1] and x[4][g] > 0 for x in runs)
+        share = sum(x[4][g] > 0 for x in runs) / len(runs)
+        per = defaultdict(list)
+        for x in inner:
+            if x[0][0] in ("s4", "s5"):
+                per[x[0]].append(x[4][g] > 0)
+        med = sum(sum(v) * 2 > len(v) for v in per.values())
+        shown = f"{hits:2} {share:.2f} | {sum(x[4][g] > 0 for x in inner) / len(inner):.2f} {med:2}/{len(per)}"
+        for fix in (float(v) for v in ("0" if g == "none" else a.fix).split(",")):
+            p, costs = {}, {}
+            for t, v in by_task.items():
+                every = [x[4][g] > 0 for x in v]
+                fails = [x[4][g] > 0 for x in v if not x[1]] or every
+                if t in HN9:  # with the quota told, its failures are no longer timeouts: the runs that finish decide
+                    fails = [x[4][g] > 0 for x in v if x[2]["answer"]]
+                p[t] = base[t] + (1 - base[t]) * sum(fails) / len(fails) * fix
+                costs[t] = costs_of(t, g)
+            ratio = sum(sum(c) / len(c) for c in costs.values()) / len(costs) / total
+            cells = []
+            for k in (int(x) for x in a.ks.split(",")):
+                for s in (float(x) for x in a.scales.split(",")):
+                    h = pd.tb_part(random.Random(20261219 + 100 + k), pr2, sp, p, costs, {r: tb[r] for r in pr2.REFS},
+                                   s, k, a.sims, a.boot)  # fmt: skip
+                    cells.append(f"k{k} x{s:g}: {h['cc acc'] / a.sims:.2f} {h['pi cps'] / a.sims:.2f} "
+                                 f"{h['TB (a)'] / a.sims:.2f}")  # fmt: skip
+            print(f"{g:10} {fix:.2f} | {shown} | {mean(p) - mean(base):+.4f} {ratio:.3f} | " + " | ".join(cells),
+                  flush=True)  # fmt: skip
+
+
+if __name__ == "__main__":
+    main()

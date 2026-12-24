@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""Cycle 40/41 (2026-12-23): every measure of criterion (b) in round (i), with its P and the interval, to see which ones have little room for the
+changes that enter before round (ii). Information only: decides nothing, writes no log line. Usage: b-margins.py"""
+
+import argparse
+import importlib.util
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+S = T18.parent
+spec = importlib.util.spec_from_file_location("owner", T18 / "g18-verdict-owner.py")
+ow = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ow)
+a = argparse.Namespace(wt=Path.home() / "source/nycode-bench-g18", sha="7423f7fe2fa2c0d92ef01979ed31ff4d5e1955ab", tb=S / "g18-round-i-tb21-7423f7fe2fa2",
+                       int_dir=S / "g18-round-i-int-7423f7fe2fa2", k_tb=4, k_int=3, required_tasks=None)  # fmt: skip
+res = ow.gv.evaluate(a)
+f = lambda x: "-" if x is None else f"{x:.4g}"  # noqa: E731
+print("information only: round (i) does not decide")
+for ref in ow.gv.REFS:
+    for k, v in sorted(res["b"][ref].items(), key=lambda x: (x[1]["p"] is None, x[1]["p"])):
+        print(f"{ref:11} {k:58} n {v['n']:3} ny {f(v['focus_mean']):>8} ref {f(v['ref_mean']):>8} IC90 {[f(x) for x in v['ci']] if v['ci'] else None} P {f(v['p'])} {v['verdict']}")

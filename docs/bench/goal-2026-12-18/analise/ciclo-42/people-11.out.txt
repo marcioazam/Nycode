@@ -1,0 +1,23 @@
+plan-people-store-v2 ft4-n #1: reward=1.0 turns=3 cost=0.039 wall=20.6 stop=end_turn err=None
+plan-people-store-v2 ft4-n #2: reward=1.0 turns=3 cost=0.0389 wall=23.0 stop=end_turn err=None
+plan-people-store-v2 ft4-n #0: reward=1.0 turns=4 cost=0.0421 wall=25.0 stop=end_turn err=None
+plan-people-store-v2 ft4-n #3: reward=1.0 turns=4 cost=0.047 wall=26.4 stop=end_turn err=None
+plan-people-store-v2 ft4-n #5: reward=1.0 turns=3 cost=0.0348 wall=19.6 stop=end_turn err=None
+plan-people-store-v2 ft4-n #7: reward=1.0 turns=3 cost=0.0364 wall=26.2 stop=end_turn err=None
+plan-people-store-v2 ft4-n #4: reward=1.0 turns=4 cost=0.0467 wall=34.6 stop=end_turn err=None
+plan-people-store-v2 ft4-n #6: reward=1.0 turns=4 cost=0.04 wall=31.3 stop=end_turn err=None
+plan-people-store-v2 ft4-n #8: reward=1.0 turns=3 cost=0.0379 wall=34.6 stop=end_turn err=None
+plan-people-store-v2 ft4-n #9: reward=1.0 turns=3 cost=0.0362 wall=29.2 stop=end_turn err=None
+plan-people-store-v2 ft4-n #11: reward=1.0 turns=3 cost=0.0369 wall=30.6 stop=end_turn err=None
+plan-people-store-v2 ft4-n #10: reward=1.0 turns=3 cost=0.0418 wall=39.2 stop=end_turn err=None
+plan-people-store-v2 ft4-n #12: reward=1.0 turns=3 cost=0.0357 wall=22.6 stop=end_turn err=None
+plan-people-store-v2 ft4-n #14: reward=1.0 turns=3 cost=0.0354 wall=20.6 stop=end_turn err=None
+plan-people-store-v2 ft4-n #13: reward=1.0 turns=5 cost=0.0459 wall=26.7 stop=end_turn err=None
+plan-people-store-v2 ft4-n #15: reward=1.0 turns=3 cost=0.0356 wall=21.1 stop=end_turn err=None
+plan-people-store-v2 ft4-n #16: reward=1.0 turns=3 cost=0.036 wall=26.0 stop=end_turn err=None
+plan-people-store-v2 ft4-n #17: reward=1.0 turns=3 cost=0.0384 wall=24.2 stop=end_turn err=None
+plan-people-store-v2 ft4-n #18: reward=1.0 turns=3 cost=0.0367 wall=27.9 stop=end_turn err=None
+plan-people-store-v2 ft4-n #19: reward=1.0 turns=3 cost=0.0358 wall=28.7 stop=end_turn err=None
+task                                                 ft4-n
+plan-people-store-v2         20/20  US$ 0.0389  3.3m   22s
+ft4-n: 20/20, US$ 0.78 (0.0389 a run), errors 0

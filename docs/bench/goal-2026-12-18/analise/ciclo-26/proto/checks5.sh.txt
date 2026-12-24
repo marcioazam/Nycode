@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# H-N10: final checks of prelude 5 (images with other bash versions, reach on the stored first commands, time).
+set -euo pipefail
+cd "$(dirname "$0")"
+: >image-cases-pre5.out
+for image in debian:bookworm-slim alexgshaw/custom-memory-heap-crash:20251031 alexgshaw/qemu-startup:20251031 postgres:18.7-trixie; do
+  python3 image-cases5.py pre5.sh "$image" >>image-cases-pre5.out 2>&1 || echo "FAILED $image" >>image-cases-pre5.out
+done
+grep -E 'cases,|FAILED' image-cases-pre5.out
+grep -h '^BAD' image-cases-pre5.out | sort | uniq -c
+python3 slow5.py pre5.sh >slow5.out 2>&1
+cat slow5.out
+cd ..
+python3 reach.py proto/pre5.sh >reach-pre5.out 2>&1
+tail -1 reach-pre5.out

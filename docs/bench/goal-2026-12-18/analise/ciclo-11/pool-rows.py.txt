@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Cycle 11 scouting 2026-12-21 (read-only, exploratory, decides nothing): for given TB tasks, list every stored row of
+the pooled sources (same list as cycle 6 pool-tb.py) with arm, source, passed, wall_s, error/timeout fields and
+whether its trial_dir still exists locally. Usage: pool-rows.py <repo> <task> [<task> ...]"""
+
+import json
+import sys
+from pathlib import Path
+
+bench = Path(sys.argv[1]) / "docs/bench"
+SOURCES = {
+    "nycode": ["goal-2026-12-11/tb21-r*/arms/nycode/runs.jsonl", "panorama-2026-12-08/tb21-nycode210/arms/nycode/runs.jsonl",
+               "goal-2026-12-18/round-i/tb21/arms/nycode/runs.jsonl"],
+    "cc": ["panorama-2026-12-08/tb21-cc336/arms/cc-vanilla/runs.jsonl", "goal-2026-12-18/round-i/tb21/arms/cc-vanilla/runs.jsonl"],
+    "pi": ["panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl", "goal-2026-12-18/round-i/tb21/arms/pi-vanilla/runs.jsonl"],
+}  # fmt: skip
+want = set(sys.argv[2:])
+seen = set()
+for arm, globs in SOURCES.items():
+    for g in globs:
+        for f in sorted(bench.glob(g)):
+            src = str(f.relative_to(bench)).split("/arms/")[0]
+            for line in f.open():
+                r = json.loads(line)
+                task = str(r.get("task_id", "")).split("/")[-1]
+                if task not in want or r.get("trial_dir") in seen:
+                    continue
+                seen.add(r.get("trial_dir"))
+                td = r.get("trial_dir") or ""
+                extra = {k: r[k] for k in ("timed_out", "error", "exit_code", "agent_timeout", "refused") if k in r}
+                print(f"{task:28} {arm:6} {src:36} pass={int(bool(r.get('passed')))} wall={r.get('wall_s')} "
+                      f"local={int(Path(td).is_dir())} {extra}")  # fmt: skip

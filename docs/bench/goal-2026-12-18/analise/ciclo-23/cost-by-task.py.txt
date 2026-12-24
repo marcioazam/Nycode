@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Cycle 23 (2026-12-21, read-only, exploratory, decides nothing): where the round (i) TB cost of the nycode arm sits,
+per task and per model (Sonnet 5.5 against the refusal fallback), next to the Pi and Claude Code cost of the same task.
+Usage: cost-by-task.py <round (i) tb dir> [top n]"""
+
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+
+def rows(p: Path) -> list[dict]:
+    return [json.loads(x) for x in p.read_text().splitlines() if x.strip()]
+
+
+def main() -> None:
+    rd, top = Path(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 25
+    cost: dict[str, dict[str, list[float]]] = {a: defaultdict(list) for a in ("nycode", "pi-vanilla", "cc-vanilla")}
+    ok: dict[str, dict[str, int]] = {a: defaultdict(int) for a in cost}
+    by_model: dict[str, float] = defaultdict(float)
+    fb: dict[str, float] = defaultdict(float)
+    fb_runs: dict[str, int] = defaultdict(int)
+    for arm in cost:
+        for r in rows(rd / "arms" / arm / "runs.jsonl"):
+            t = str(r["task_id"]).split("/")[-1]
+            cost[arm][t].append(float(r["cost_usd"] or 0))
+            ok[arm][t] += bool(r["passed"])
+            if arm != "nycode":
+                continue
+            seen = 0.0
+            for m in messages(Path(str(r["trial_dir"]).replace("~", str(Path.home()), 1))):
+                if m.get("role") == "assistant":
+                    c = float(((m.get("usage") or {}).get("cost") or {}).get("total") or 0)
+                    by_model[str(m.get("model"))] += c
+                    if m.get("model") != "claude-sonnet-5-5":
+                        seen += c
+            fb[t] += seen
+            fb_runs[t] += seen > 0
+    tot = {a: sum(sum(v) for v in cost[a].values()) for a in cost}
+    print("total US$: " + ", ".join(f"{a} {v:.2f}" for a, v in tot.items()))
+    print(
+        "nycode by model: " + ", ".join(f"{k} {v:.2f} ({v / sum(by_model.values()):.3f})" for k, v in by_model.items())
+    )
+    print(f"{'task':42} {'nyc $':>6} {'share':>6} {'cum':>6} {'pi $':>6} {'cc $':>6}  pass n/p/c  fallback $ (runs)")
+    cum = 0.0
+    for t in sorted(cost["nycode"], key=lambda t: -sum(cost["nycode"][t]))[:top]:
+        s = sum(cost["nycode"][t])
+        cum += s
+        print(f"{t:42} {s:6.2f} {s / tot['nycode']:6.3f} {cum / tot['nycode']:6.3f} {sum(cost['pi-vanilla'][t]):6.2f} "
+              f"{sum(cost['cc-vanilla'][t]):6.2f}  {ok['nycode'][t]}/{ok['pi-vanilla'][t]}/{ok['cc-vanilla'][t]}"
+              f"       {fb[t]:.2f} ({fb_runs[t]})")  # fmt: skip
+
+
+if __name__ == "__main__":
+    main()

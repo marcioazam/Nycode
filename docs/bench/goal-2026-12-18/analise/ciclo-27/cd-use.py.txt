@@ -1,0 +1,96 @@
+"""Cycle 27 (read-only, exploratory): how the three harnesses use `cd` in bash calls in round (i) of TB 2.1, where the working
+directory persists between calls in Claude Code and goes back to the session directory in Nycode and Pi.
+Per arm: share of commands with a `cd`, share that start with `cd <session dir>`, characters spent on `cd X &&`/`cd X;`
+prefixes, calls that fail with "No such file or directory".
+Usage: cd-use.py <round (i) TB dir> [--task NAME] [--show N]"""
+
+import argparse
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("--task")
+ap.add_argument("--show", type=int, default=0)
+a = ap.parse_args()
+CD = re.compile(r"(?:^|[;&|\n(]\s*)cd\s+([^\s;&|)]+)")
+PREFIX = re.compile(r"^\s*cd\s+(\S+?)\s*(?:&&|;|\n)\s*")
+
+
+def cc_calls(trial: Path) -> list[tuple[str, str, bool]]:
+    out: list[tuple[str, str, bool]] = []
+    names: dict[str, str] = {}
+    f = trial / "agent/claude-code.txt"
+    if not f.is_file():
+        return out
+    for line in f.open(encoding="utf-8", errors="replace"):
+        if '"tool_use"' not in line and '"tool_result"' not in line:
+            continue
+        try:
+            m = json.loads(line).get("message") or {}
+        except ValueError:
+            continue
+        for b in m.get("content") or []:
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "tool_use" and b.get("name") == "Bash":
+                names[b["id"]] = str((b.get("input") or {}).get("command") or "")
+            elif b.get("type") == "tool_result" and b.get("tool_use_id") in names:
+                c = b.get("content")
+                text = c if isinstance(c, str) else "\n".join(str(x.get("text") or "") for x in c or [] if isinstance(x, dict))
+                out.append((names.pop(b["tool_use_id"]), text, bool(b.get("is_error"))))
+    return out + [(cmd, "", False) for cmd in names.values()]
+
+
+def pi_calls(trial: Path) -> list[tuple[str, str, bool]]:
+    msgs = messages(trial)
+    res = {m.get("toolCallId"): m for m in msgs if m.get("role") == "toolResult"}
+    out: list[tuple[str, str, bool]] = []
+    for m in msgs:
+        if m.get("role") != "assistant":
+            continue
+        for b in m.get("content") or []:
+            if isinstance(b, dict) and b.get("type") == "toolCall" and str(b.get("name")).lower() == "bash":
+                r = res.get(b.get("id")) or {}
+                c = r.get("content")
+                text = c if isinstance(c, str) else "\n".join(str(x.get("text") or "") for x in c or [] if isinstance(x, dict))
+                out.append((str((b.get("arguments") or {}).get("command") or ""), text, bool(r.get("isError"))))
+    return out
+
+
+for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+    n = cd = pre = chars = total = missing = runs = 0
+    dirs: Counter[str] = Counter()
+    first: Counter[str] = Counter()
+    per: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    for line in (Path(a.root) / "arms" / arm / "runs.jsonl").open(encoding="utf-8"):
+        r = json.loads(line)
+        t = r["task_id"].split("/")[-1]
+        if a.task and t != a.task:
+            continue
+        calls = (cc_calls if arm.startswith("cc") else pi_calls)(Path(r["trial_dir"]))
+        runs += 1
+        for cmd, text, _ in calls:
+            n += 1
+            total += len(cmd)
+            hit = CD.findall(cmd)
+            cd += bool(hit)
+            m = PREFIX.match(cmd)
+            if m:
+                pre += 1
+                chars += m.end()
+                dirs[m.group(1)] += 1
+            missing += "No such file or directory" in text
+            per[t][0] += 1
+            per[t][1] += bool(hit)
+    print(
+        f"== {arm}: {runs} runs, {n} bash calls, with cd {cd / n:.3f}, starts with cd {pre / n:.3f}, "
+        f"prefix characters {chars} ({chars / total:.4f} of the command text), No such file {missing / n:.3f}"
+    )
+    print("   ", dirs.most_common(8))

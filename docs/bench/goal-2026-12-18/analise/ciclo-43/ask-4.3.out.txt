@@ -1,0 +1,20 @@
+plan-ask-merge-payments #16: under 4 GB available, not run
+plan-ask-contradiction #17: under 4 GB available, not run
+plan-ask-purge-scope #16: under 4 GB available, not run
+plan-ask-merge-payments #17: under 4 GB available, not run
+plan-ask-contradiction #18: under 4 GB available, not run
+plan-ask-purge-scope #17: under 4 GB available, not run
+plan-ask-date-format #17: under 4 GB available, not run
+plan-ask-contradiction #19: under 4 GB available, not run
+plan-ask-date-format #19: under 4 GB available, not run
+plan-ask-merge-payments #19: under 4 GB available, not run
+plan-ask-purge-scope #19: under 4 GB available, not run
+plan-ask-merge-payments #18: under 4 GB available, not run
+plan-ask-purge-scope #18: under 4 GB available, not run
+plan-ask-date-format #18: under 4 GB available, not run
+task                                                   h8r
+plan-ask-contradiction       17/17  US$ 0.0147  3.2m   14s
+plan-ask-date-format         17/17  US$ 0.0088  2.0m    9s
+plan-ask-merge-payments      15/16  US$ 0.0170  3.1m   15s
+plan-ask-purge-scope         16/16  US$ 0.0166  3.6m   16s
+h8r: 65/66, US$ 0.94 (0.0142 a run), errors 0

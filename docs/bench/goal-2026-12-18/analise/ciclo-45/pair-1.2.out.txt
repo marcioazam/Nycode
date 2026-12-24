@@ -1,0 +1,13 @@
+multi-timekit h8 #18: reward=1.0 turns=4 cost=0.0373 wall=23.4 stop=end_turn err=None
+multi-timekit h8r #18: reward=1.0 turns=4 cost=0.0403 wall=25.1 stop=end_turn err=None
+plan-people-store-v2 h8 #18: reward=0.0 turns=5 cost=0.0385 wall=26.0 stop=end_turn err=None
+plan-people-store-v2 h8r #18: reward=1.0 turns=5 cost=0.0432 wall=29.3 stop=end_turn err=None
+plan-people-store-v2 h8 #19: reward=0.0 turns=4 cost=0.0327 wall=22.0 stop=end_turn err=None
+multi-timekit h8 #19: reward=1.0 turns=4 cost=0.0348 wall=21.3 stop=end_turn err=None
+multi-timekit h8r #19: reward=1.0 turns=4 cost=0.038 wall=25.0 stop=end_turn err=None
+plan-people-store-v2 h8r #19: reward=1.0 turns=5 cost=0.0478 wall=35.5 stop=end_turn err=None
+task                                                    h8                             h8r
+multi-timekit                20/20  US$ 0.0375  4.2m   24s   20/20  US$ 0.0392  4.0m   24s
+plan-people-store-v2          5/20  US$ 0.0385  4.6m   26s   10/20  US$ 0.0408  4.4m   24s
+h8: 25/40, US$ 1.52 (0.0380 a run), errors 0
+h8r: 30/40, US$ 1.60 (0.0400 a run), errors 0

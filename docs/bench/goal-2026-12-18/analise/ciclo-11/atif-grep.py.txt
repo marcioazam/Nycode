@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+"""Cycle 11 scouting (read-only): grep every shell command of an ATIF trajectory for a regex and print matching
+lines (command lines, not results). Usage: atif-grep.py <trajectory.json> <regex> [width]"""
+
+import json
+import re
+import sys
+
+t = json.load(open(sys.argv[1]))
+pat = re.compile(sys.argv[2])
+w = int(sys.argv[3]) if len(sys.argv) > 3 else 200
+for s in t["steps"]:
+    for c in s.get("tool_calls") or []:
+        cmd = str((c.get("arguments") or {}).get("command") or (c.get("arguments") or {}).get("content") or "")
+        for line in cmd.splitlines():
+            if pat.search(line):
+                print(f"{s['step_id']:3} {line.strip()[:w]}")

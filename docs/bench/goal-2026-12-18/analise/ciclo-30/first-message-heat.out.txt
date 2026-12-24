@@ -1,0 +1,29 @@
+FIRST message by seconds since the last request of the same arm (any run): residual median (n)
+     0-2      nycode  1.05 ( 19) | cc-van  0.56 ( 14) | pi-van  0.95 ( 24)
+     2-5      nycode  1.14 (  9) | cc-van  0.52 ( 15) | pi-van  1.06 (  9)
+     5-10     nycode  1.12 ( 16) | cc-van  1.15 ( 16) | pi-van  0.80 ( 12)
+    10-20     nycode  1.16 ( 22) | cc-van  0.58 ( 33) | pi-van  0.94 ( 19)
+    20-40     nycode  1.36 ( 30) | cc-van  1.02 ( 29) | pi-van  0.90 ( 19)
+    40-80     nycode  1.27 ( 98) | cc-van  0.98 ( 55) | pi-van  0.99 ( 94)
+    80-200    nycode  1.46 ( 63) | cc-van  0.90 ( 84) | pi-van  1.08 ( 78)
+   200-1000000000 nycode  1.35 ( 36) | cc-van  0.99 ( 37) | pi-van  0.88 ( 36)
+LATER messages by seconds since the last request of the SAME session
+     0-5      nycode  0.94 ( 944) | cc-van  0.75 (1040) | pi-van  0.79 ( 940)
+     5-10     nycode  1.06 ( 356) | cc-van  1.02 ( 360) | pi-van  1.00 ( 311)
+    10-20     nycode  1.02 ( 155) | cc-van  0.83 ( 175) | pi-van  1.05 ( 191)
+    20-40     nycode  1.23 ( 122) | cc-van  0.80 ( 111) | pi-van  1.02 ( 127)
+    40-80     nycode  1.41 (  90) | cc-van  0.82 (  90) | pi-van  0.99 (  81)
+    80-200    nycode  1.57 (  61) | cc-van  1.00 ( 108) | pi-van  1.16 (  72)
+   200-1000   nycode  1.67 (  49) | cc-van  1.27 (  49) | pi-van  1.39 (  42)
+first                    nycode - pi-vanilla: median of 73 tasks +0.31 s [+0.19; +0.46], slower in 53; nycode messages 294
+first                    nycode - cc-vanilla: median of 71 tasks +0.39 s [+0.35; +0.50], slower in 65; nycode messages 294
+later, own gap < 10 s    nycode - pi-vanilla: median of 74 tasks +0.09 s [-0.04; +0.34], slower in 42; nycode messages 1300
+later, own gap < 10 s    nycode - cc-vanilla: median of 75 tasks +0.28 s [+0.00; +0.38], slower in 45; nycode messages 1300
+later, own gap 10-30 s   nycode - pi-vanilla: median of 42 tasks +0.03 s [-0.25; +0.23], slower in 21; nycode messages 225
+later, own gap 10-30 s   nycode - cc-vanilla: median of 41 tasks +0.43 s [+0.05; +0.73], slower in 27; nycode messages 225
+later, own gap >= 30 s   nycode - pi-vanilla: median of 29 tasks +0.02 s [-0.51; +0.27], slower in 15; nycode messages 254
+later, own gap >= 30 s   nycode - cc-vanilla: median of 30 tasks +0.23 s [+0.06; +0.41], slower in 21; nycode messages 254
+first message, medians: other run of the arm within 20 s | longer ago
+  nycode      1.12 s (n 66) | 1.35 s (n 228)
+  cc-vanilla  0.60 s (n 78) | 0.96 s (n 206)
+  pi-vanilla  0.94 s (n 64) | 0.98 s (n 228)

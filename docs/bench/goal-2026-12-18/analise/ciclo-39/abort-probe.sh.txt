@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Cycle 39: the `-p` process gets SIGTERM while a bounded program holds the turn. What is still alive after it? Local fake server, no token.
+# Usage: abort-probe.sh <cli.js> <label> [VAR=value ...]
+set -uo pipefail
+CLI=$1 label=$2
+shift 2
+T18=$HOME/.local/state/bench/goal18-tools
+home=$(mktemp -d /tmp/abort-probe.XXXX)
+mkdir -p "$home/work" "$home/sessions" "$home/out" "$home/.nycode/agent"
+secs=28$((10 + RANDOM % 90)).5
+printf '[{"tool":"bash","input":{"command":"echo START; timeout 290 sleep %s; echo END","timeout":null}}]' "$secs" >"$home/script.json"
+port=$((19900 + RANDOM % 90))
+python3 "$T18/probe/stub-script.py" "$port" "$home/out" "$home/script.json" >/dev/null 2>&1 &
+stub=$!
+printf '{"providers":{"anthropic":{"baseUrl":"http://127.0.0.1:%s"}}}' "$port" >"$home/.nycode/agent/models.json"
+cp "${STAGE:-$HOME/.cache/bench/bench-nycode-f9600466b636}/.nycode/agent/settings.json" "$home/.nycode/agent/" # permissions as in the bench
+sleep 0.5
+cd "$home/work" || exit 2
+printf 'Follow the tool calls.' >"$home/prompt"
+env -i PATH="$PATH" HOME="$home" NYCODE_CODING_AGENT_DIR="$home/.nycode/agent" NYCODE_SKIP_VERSION_CHECK=1 NYCODE_OFFLINE=1 \
+  ANTHROPIC_OAUTH_TOKEN=sk-ant-oat01-stub-not-a-real-token "$@" node "$CLI" --print --mode json --session-dir "$home/sessions" \
+  --provider anthropic --model claude-sonnet-5-5 --thinking medium <"$home/prompt" >"$home/run.out" 2>"$home/run.err" &
+cli=$!
+left() { ps -eo pid,args | awk -v s="sleep $secs" 'index($0, s) && !/awk/ { print $1 }'; }
+for _ in $(seq 1 40); do
+  [ -z "$(left)" ] || break
+  sleep 0.5
+done
+echo "$label: processes of the program before: $(left | wc -l)"
+[ -n "$(left)" ] || head -c 600 "$home/run.err" "$home/run.out"
+kill -TERM "$cli"
+sleep 6
+state=gone
+if kill -0 "$cli" 2>/dev/null; then state=alive; fi
+echo "$label: cli $state 6 s after SIGTERM; processes of the program left: $(left | wc -l)"
+for p in $(left); do kill "$p"; done
+kill "$stub" 2>/dev/null
+wait "$stub" 2>/dev/null
+rm -r "$home"

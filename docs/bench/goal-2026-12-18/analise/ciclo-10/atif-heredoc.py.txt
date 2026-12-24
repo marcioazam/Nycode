@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Cycle 10 scouting (read-only): dump the heredoc body of the shell call that writes a given file in an ATIF
+trajectory (first `cat > <path>` call). Usage: atif-heredoc.py <trajectory.json> <path-fragment> <out>"""
+
+import json
+import re
+import sys
+
+t = json.load(open(sys.argv[1]))
+frag = sys.argv[2]
+for s in t["steps"]:
+    for c in s.get("tool_calls") or []:
+        cmd = str((c.get("arguments") or {}).get("command") or "")
+        m = re.search(r"cat\s+>\s*\S*" + re.escape(frag) + r"\S*\s+<<-?\s*'?(\w+)'?\n(.*?)\n\1\s*$", cmd, re.S | re.M)
+        if m:
+            open(sys.argv[3], "w").write(m.group(2) + "\n")
+            print(f"step {s['step_id']}: {len(m.group(2).splitlines())} lines -> {sys.argv[3]}")
+            sys.exit(0)
+print("not found")
+sys.exit(1)

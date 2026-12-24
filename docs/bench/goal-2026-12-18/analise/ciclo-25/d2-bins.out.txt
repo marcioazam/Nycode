@@ -1,0 +1,15 @@
+assistant messages
+  0 to 6: control 13/21, reminder 14/19
+  6 to 10: control 6/16, reminder 10/16
+  10 to -: control 5/7, reminder 6/9
+share of the last step
+  0 to 0.1: control 5/7, reminder 4/6
+  0.1 to 0.15: control 4/10, reminder 5/11
+  0.15 to 0.2: control 3/9, reminder 5/7
+  0.2 to 0.3: control 7/8, reminder 7/10
+  0.3 to -: control 5/10, reminder 9/10
+cost of the last step, US$
+  0 to 0.005: control 5/7, reminder 9/11
+  0.005 to 0.0065: control 9/17, reminder 11/16
+  0.0065 to 0.0089: control 10/18, reminder 8/12
+  0.0089 to -: control 0/2, reminder 2/5

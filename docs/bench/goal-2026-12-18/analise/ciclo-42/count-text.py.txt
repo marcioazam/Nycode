@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+"""Cycle 42: size of the first request with each sentence, by the provider's count (one 1-token request per text). Usage: count-text.py h8 ft2 none"""
+import importlib.util, sys
+from pathlib import Path
+names, sys.argv = sys.argv[1:], ["x"]
+spec = importlib.util.spec_from_file_location("q", Path(__file__).resolve().parent / "quote-emu.py")
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+tok, base = m.emu.token(), None
+for n in names:
+    params, headers, system, tools = m.template({**m.emu.parse_config("nycode"), "name": n, "arm": n})
+    body = {**params, "system": system, "tools": tools, "messages": [{"role": "user", "content": [{"type": "text", "text": "Write the word ok to /app/a.txt."}]}, m.emu.MARKER], "max_tokens": 1}
+    body.pop("thinking", None)
+    _b, _s, u = m.emu.call_api(body, headers, tok)
+    size = u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0) + u.get("cache_read_input_tokens", 0)
+    base = base if base is not None else size
+    print(f"{n:5} {size} tokens, {size - base:+d} against {names[0]}; {len(m.TEXTS[n.split("-")[0]])} characters")

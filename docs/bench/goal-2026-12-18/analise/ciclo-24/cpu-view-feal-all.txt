@@ -1,0 +1,76 @@
+g18-ab-hn4-0bbacc6b007f            nycode                   r0 pass      calls   6 asked at 1, wide at None, OMP_ at None, wall   332 s
+g18-ab-hn4-0bbacc6b007f            nycode                   r1 FAIL late calls   4 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+g18-ab-hn4-0bbacc6b007f            nycode                   r2 FAIL late calls   3 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+g18-ab-hn4-0bbacc6b007f            nycode                   r3 FAIL late calls   3 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+g18-ab-hn4-0bbacc6b007f            nycode                   r4 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    66 s
+g18-ab-hn4-0bbacc6b007f            nycode                   r5 FAIL late calls   3 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+g18-ab-hn4-0bbacc6b007f            nycode                   r6 FAIL late calls   2 asked at 1, wide at 1, OMP_ at None, wall  1800 s
+g18-ab-hn4-0bbacc6b007f            nycode                   r7 pass      calls   2 asked at None, wide at None, OMP_ at None, wall    39 s
+g18-ab-hn4-0bbacc6b007f            nycode                   r8 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    46 s
+g18-ab-hn4-0bbacc6b007f            nycode                   r9 pass      calls   2 asked at None, wide at None, OMP_ at None, wall    61 s
+g18-ab-hn4-0bbacc6b007f            nycode-fallback-low      r0 FAIL late calls   6 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+g18-ab-hn4-0bbacc6b007f            nycode-fallback-low      r1 FAIL late calls   3 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+g18-ab-hn4-0bbacc6b007f            nycode-fallback-low      r2 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    62 s
+g18-ab-hn4-0bbacc6b007f            nycode-fallback-low      r3 FAIL late calls  10 asked at 2, wide at 3, OMP_ at None, wall  1800 s
+g18-ab-hn4-0bbacc6b007f            nycode-fallback-low      r4 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    77 s
+g18-ab-hn4-0bbacc6b007f            nycode-fallback-low      r5 FAIL late calls   3 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+g18-ab-hn4-0bbacc6b007f            nycode-fallback-low      r6 pass      calls  11 asked at None, wide at None, OMP_ at None, wall  1058 s
+g18-ab-hn4-0bbacc6b007f            nycode-fallback-low      r7 pass      calls   5 asked at None, wide at None, OMP_ at None, wall  1018 s
+g18-ab-hn4-0bbacc6b007f            nycode-fallback-low      r8 FAIL late calls   3 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+g18-ab-hn4-0bbacc6b007f            nycode-fallback-low      r9 pass      calls   4 asked at 1, wide at 2, OMP_ at None, wall  1419 s
+g18-round-i-tb21-7423f7fe2fa2      cc-vanilla               r0 FAIL late calls   9 asked at 2, wide at 2, OMP_ at None, wall  1800 s
+g18-round-i-tb21-7423f7fe2fa2      cc-vanilla               r1 pass      calls   4 asked at None, wide at None, OMP_ at None, wall   242 s
+g18-round-i-tb21-7423f7fe2fa2      cc-vanilla               r2 FAIL late calls  15 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+g18-round-i-tb21-7423f7fe2fa2      cc-vanilla               r3 pass      calls  11 asked at 1, wide at 2, OMP_ at None, wall  1691 s
+g18-round-i-tb21-7423f7fe2fa2      nycode                   r0 FAIL late calls   3 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+g18-round-i-tb21-7423f7fe2fa2      nycode                   r1 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    64 s
+g18-round-i-tb21-7423f7fe2fa2      nycode                   r2 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    63 s
+g18-round-i-tb21-7423f7fe2fa2      nycode                   r3 FAIL late calls   7 asked at 1, wide at 1, OMP_ at None, wall  1800 s
+g18-round-i-tb21-7423f7fe2fa2      pi-vanilla               r0 FAIL late calls   7 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+g18-round-i-tb21-7423f7fe2fa2      pi-vanilla               r1 FAIL late calls   3 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+g18-round-i-tb21-7423f7fe2fa2      pi-vanilla               r2 pass      calls   4 asked at None, wide at None, OMP_ at None, wall    54 s
+g18-round-i-tb21-7423f7fe2fa2      pi-vanilla               r3 pass      calls   4 asked at None, wide at None, OMP_ at None, wall   831 s
+goal11-final-tb21-5b6cf9751c8a     nycode                   r0 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    62 s
+goal11-final-tb21-5b6cf9751c8a     nycode                   r1 FAIL late calls   3 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+goal11-final-tb21-98d8b53cc188     nycode                   r0 pass      calls  10 asked at None, wide at None, OMP_ at None, wall   310 s
+goal11-final-tb21-98d8b53cc188     nycode                   r1 FAIL late calls   3 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+goal11-tb21-h7-20261211            nycode                   r0 FAIL late calls   5 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+goal11-tb21-h7-20261211            nycode                   r1 FAIL late calls  27 asked at 3, wide at 4, OMP_ at 19, wall  1800 s
+goal11-tb21-h7-20261211            nycode                   r2 pass      calls  44 asked at 2, wide at 9, OMP_ at 20, wall  1466 s
+goal11-tb21-h7-20261211            nycode                   r3 FAIL late calls  26 asked at 1, wide at 4, OMP_ at 12, wall  1800 s
+goal11-tb21-h7-20261211            nycode-bashbg            r0 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    41 s
+goal11-tb21-h7-20261211            nycode-bashbg            r1 pass      calls   2 asked at None, wide at None, OMP_ at None, wall    33 s
+goal11-tb21-h7-20261211            nycode-parity-bashbg     r0 pass      calls  11 asked at None, wide at None, OMP_ at None, wall   308 s
+goal11-tb21-h7-20261211            nycode-parity-bashbg     r1 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    38 s
+goal11-tb21-h7-20261211            nycode-verify            r0 FAIL late calls   4 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+goal11-tb21-h7-20261211            nycode-verify            r1 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    59 s
+goal11-tb21-h7-20261211            nycode-verify            r2 pass      calls   7 asked at None, wide at None, OMP_ at None, wall   222 s
+goal11-tb21-h7-20261211            nycode-verify            r3 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    43 s
+goal11-tb21-h7-20261211            nycode-verify-bashbg     r0 FAIL late calls   5 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+goal11-tb21-h7-20261211            nycode-verify-bashbg     r1 pass      calls   3 asked at 1, wide at 1, OMP_ at None, wall   216 s
+goal11-tb21-r3-20261212            nycode                   r0 FAIL late calls   3 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+goal11-tb21-r3-20261212            nycode                   r1 pass      calls   4 asked at None, wide at None, OMP_ at None, wall    54 s
+goal11-tb21-r3-20261212            nycode                   r2 FAIL late calls   3 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+goal11-tb21-r3-20261212            nycode                   r3 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    46 s
+goal11-tb21-r3-20261212            nycode-h11-h16-h23       r0 pass      calls   4 asked at None, wide at None, OMP_ at None, wall    87 s
+goal11-tb21-r3-20261212            nycode-h11-h16-h23       r1 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    40 s
+goal11-tb21-r3-20261212            nycode-h17               r0 pass      calls  10 asked at None, wide at None, OMP_ at None, wall   207 s
+goal11-tb21-r3-20261212            nycode-h17               r1 FAIL late calls   3 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+goal11-tb21-r3-20261212            nycode-h17               r2 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    46 s
+goal11-tb21-r3-20261212            nycode-h17               r3 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    63 s
+goal11-tb21-r3-20261212            nycode-h17-placebo       r0 FAIL late calls   5 asked at None, wide at None, OMP_ at None, wall  1800 s
+goal11-tb21-r3-20261212            nycode-h17-placebo       r1 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    45 s
+goal11-tb21-r3-20261212            nycode-h17-placebo       r2 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    53 s
+goal11-tb21-r3-20261212            nycode-h17-placebo       r3 FAIL late calls  14 asked at 6, wide at 9, OMP_ at None, wall  1800 s
+goal11-tb21-r3-20261212            nycode-h20               r0 pass      calls   7 asked at 1, wide at None, OMP_ at None, wall   315 s
+goal11-tb21-r3-20261212            nycode-h20               r1 pass      calls   5 asked at 1, wide at None, OMP_ at None, wall    63 s
+goal11-tb21-r3-20261212            nycode-h20               r2 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    46 s
+goal11-tb21-r3-20261212            nycode-h20               r3 FAIL late calls   4 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+goal11-tb21-r3-20261212            nycode-h22               r0 FAIL late calls   3 asked at 1, wide at 2, OMP_ at None, wall  1800 s
+goal11-tb21-r3-20261212            nycode-h22               r1 pass      calls   3 asked at None, wide at None, OMP_ at None, wall    44 s
+sota-tb21-cc336-complete-20261208  cc-vanilla               r0 pass      calls   5 asked at 1, wide at 1, OMP_ at 2, wall   129 s
+sota-tb21-cc336only-20261204c      cc-vanilla               r0 pass      calls   5 asked at 1, wide at 1, OMP_ at 2, wall   129 s
+task, arm kind: asked (pass, timeouts), not asked (pass, timeouts) | wide (pass, timeouts), narrow (...)
+  feal-linear-cryptanalysis          cc      asked   5 (3, 2) not asked   1 (1, 0) | wide   5 (3, 2) narrow   1 (1, 0)  no trace 2
+  feal-linear-cryptanalysis          nycode  asked  31 (6, 25) not asked  31 (30, 1) | wide  28 (3, 25) narrow  34 (33, 1)  no trace 2
+  feal-linear-cryptanalysis          pi      asked   2 (0, 2) not asked   2 (2, 0) | wide   2 (0, 2) narrow   2 (2, 0)  no trace 2

@@ -1,0 +1,10 @@
+964 trials (8 left out, the host slept); 91.6 h of trial time, 5.7 min per trial
+  environment_setup     1.1 h    1%
+  agent_setup          27.3 h   30%
+  agent_execution      52.5 h   57%
+  verifier              7.6 h    8%
+  between phases        3.2 h    3%
+  cc-vanilla   environment_setup 4 s, agent_setup 263 s, agent_execution 187 s, verifier 27 s
+  nycode       environment_setup 4 s, agent_setup 15 s, agent_execution 194 s, verifier 29 s
+  pi-vanilla   environment_setup 4 s, agent_setup 29 s, agent_execution 207 s, verifier 28 s
+time with N trials at once: 1: 9%, 2: 10%, 3: 6%, 4: 3%, 5: 7%, 6: 65% ; mean 4.86 over 18.9 h

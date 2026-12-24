@@ -1,0 +1,21 @@
+ok BOUND: 2 data or record file(s)
+ok BOUND: 0 data or record file(s)
+ok BOUND: 1 data or record file(s)
+ok REFUSED: is MERGED on base main
+ok REFUSED: is OPEN on base next
+ok REFUSED: lacks 3 commit(s) of main
+ok REFUSED: does not hold the measured
+ok REFUSED: changed after the measured head: packages/coding-agent/src/x.ts
+ok REFUSED: changed after the measured head: packages/coding-agent/docs/x.md
+ok REFUSED: changed after the measured head: bench/arms/nycode
+ok REFUSED: changed after the measured head: README.md.ts
+ok REFUSED: changed after the measured head: xREADME.md
+ok REFUSED: changed after the measured head: scripts/build/bundle.sh
+ok REFUSED: changed after the measured head: packages/a.ts
+ok REFUSED: cuts the file list at 300
+ok BOUND: 299 data or record file(s)
+ok REFUSED: usage
+ok REFUSED: usage
+ok REFUSED: usage
+ok ERROR: stub gh: unexpected
+all ok

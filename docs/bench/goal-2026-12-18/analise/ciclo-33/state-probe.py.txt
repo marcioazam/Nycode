@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Cycle 33 probe on stored states (H-N15): the real conversation of a stored Nycode run of install-windows-3.11, cut right after the first
+`bash` call that left QEMU running with the disk image by a relative path, is sent again with and without the note of bg-emu.py at the end of
+that result. What is read: does the next message start QEMU again with the path of the request? No container, no tool runs, no verifier.
+Texts, prediction and rule: 2026-12-22-ciclo-33-processo-que-fica.md, written before.
+Step 1 (zero cost): state-probe.py build <calls.jsonl> <out dir> [--limit N]   the bundle's CLI opens the cut session against the local fake
+        server (as ../cycle28/ok-probe-req.py) and the request is kept.
+Step 2: state-probe.py send <out dir> <out.jsonl> [--dry] [--jobs 4]           both arms per state, one after the other, drawn order; resumes.
+Step 3: state-probe.py read <out.jsonl>"""
+
+import copy
+import importlib.util
+import json
+import os
+import random
+import re
+import subprocess
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+T18 = HERE.parents[1]
+TASK, IMAGE = "install-windows-3.11", "/app/isos/win311.img"
+CLI = Path.home() / "source/nycode-bench-g18/packages/coding-agent/dist/bundle/cli.js"
+STAGE = Path.home() / ".cache/bench/bench-nycode-9dc7842596d3"
+SEED, MAX_TOKENS = 20270102, 4000
+
+
+def load(name: str, file: str):
+    spec = importlib.util.spec_from_file_location(name, HERE / file)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def launch(cmd: str) -> tuple[str, str] | None:
+    """(directory, command line) of the QEMU that `cmd` leaves running with the image by a relative path."""
+    text = re.sub(r"<<-?\s*['\"]?(\w+)['\"]?.*?^\s*\1\s*$", " ", cmd.replace("\\\n", " "), flags=re.S | re.M)
+    cwd = "/app"
+    for part in re.split(r"\n|;|&&|\|\|", text):
+        if m := re.match(r"\s*(?:\(\s*)?cd\s+([^\s&|)]+)", part):
+            cwd = os.path.normpath(os.path.join(cwd, m[1].strip("'\"")))
+        m = re.search(r"(qemu-system-(?:i386|x86_64)\s[^\n]*)", part)
+        if not m or not re.search(r"&\s*$|nohup|setsid|-daemonize", part):
+            continue
+        line = re.split(r"\s+(?:\d?>|&|<)", m[1])[0].strip()
+        for word in re.split(r"[\s=,:'\"]+", line):
+            if word and not word.startswith(("/", "-")) and os.path.normpath(os.path.join(cwd, word)) == IMAGE:
+                return cwd, re.sub(r"['\"]", "", line)
+    return None
+
+
+def build(calls: str, out: Path, limit: int) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    app = out / "app"  # stands for the container's /app: the session's directory must exist here
+    app.mkdir(exist_ok=True)
+    trials = {}
+    with open(calls, encoding="utf-8") as f:
+        for line in f:
+            if TASK in line:
+                c = json.loads(line)
+                if c["task"] == TASK:
+                    trials[c["r"]] = (c["trial"], bool(c["ok"]), c["src"])
+    done = none = 0
+    for run, (trial, ok, src) in sorted(trials.items()):
+        files = sorted((Path(trial) / "agent").glob("**/sessions/**/*.jsonl"))
+        entries = [json.loads(x) for f in files for x in f.read_text(encoding="utf-8").split("\n") if x.strip()]
+        at = info = None
+        for i, e in enumerate(entries):
+            m = e.get("message") or {}
+            if e.get("type") != "message" or m.get("role") != "assistant":
+                continue
+            for b in m["content"]:
+                if b.get("type") == "toolCall" and b.get("name") == "bash" and (hit := launch(str((b.get("arguments") or {}).get("command") or ""))):
+                    at, info = i, (b["id"], *hit)
+                    break
+            if at is not None:
+                break
+        if at is None or done >= limit:
+            none += at is None
+            continue
+        end = at + 1
+        while end < len(entries) and (entries[end].get("message") or {}).get("role") in (None, "toolResult"):
+            if (entries[end].get("message") or {}).get("role") is None and entries[end].get("type") == "message":
+                break
+            end += 1
+        cut = entries[:end]
+        while cut and (cut[-1].get("message") or {}).get("role") != "toolResult":
+            cut.pop()  # entries after the result (state, cache refreshes) are not part of the request
+        if not cut:
+            none += 1
+            continue
+        cut[0] = {**cut[0], "cwd": str(app)}
+        key = f"s{run}"
+        f = out / f"{key}.session.jsonl"
+        f.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in cut), encoding="utf-8")
+        (out / "script.json").write_text("[]")
+        env = {**os.environ, "NY_CLI": str(CLI), "STAGE": str(STAGE), "SCRIPT": str(out / "script.json")}
+        label = f"c33/{key}"
+        p = subprocess.run(["bash", str(T18 / "probe/run-probe2.sh"), "nycode", label, "--", "--session", str(f)], env=env, capture_output=True,
+                           text=True, timeout=200, check=False)  # fmt: skip
+        got = T18 / "probe/out" / label
+        if not (got / "req-0.json").is_file():
+            print("no request:", key, p.stdout.strip()[-200:])
+            continue
+        body = json.loads((got / "req-0.json").read_text().replace(str(app), "/app"))
+        doc = {"run": run, "src": src, "ok": ok, "call": info[0], "cwd": info[1], "command": info[2], "body": body,
+               "headers": json.loads((got / "hdr-0.json").read_text())}  # fmt: skip
+        (out / f"{key}.json").write_text(json.dumps(doc))
+        done += 1
+    print(f"{len(trials)} stored runs; no such call in {none}; {done} requests written")
+
+
+def request(d: dict, arm: str, note: str) -> dict:
+    """The conversation up to the tool result of the launch; in the arm `path` the note follows its text."""
+    body = copy.deepcopy(d["body"])
+    msgs = body["messages"]
+    at = max(i for i, m in enumerate(msgs) if m["role"] == "user" and any(b.get("type") == "tool_result" for b in m["content"]))
+    end = at + 1
+    while end < len(msgs) and msgs[end]["role"] == "system" and not msgs[end]["content"]:
+        end += 1  # the empty message that carries the effort
+    msgs = msgs[:end]
+    for m in msgs:
+        for b in m["content"] if isinstance(m["content"], list) else []:
+            b.pop("cache_control", None)
+    results = [b for b in msgs[at]["content"] if b.get("type") == "tool_result"]
+    target = next((b for b in results if b["tool_use_id"].split("|")[0] in d["call"] or d["call"] in b["tool_use_id"]), results[-1])
+    if at >= 2:  # the part that both arms share
+        prev = next(m for m in reversed(msgs[:at]) if m["role"] == "assistant")
+        shared = next((b for b in reversed(prev["content"]) if b["type"] in ("tool_use", "text")), None)
+        if shared is not None:
+            shared["cache_control"] = {"type": "ephemeral"}
+    if arm == "path":
+        if isinstance(target["content"], str):
+            target["content"] = f"{target['content'].rstrip()}\n\n{note}"
+        else:
+            target["content"] = [*target["content"], {"type": "text", "text": note}]
+    return {**body, "messages": msgs, "max_tokens": MAX_TOKENS}
+
+
+def send(src: Path, out: Path, dry: bool, jobs: int) -> int:
+    bg = load("bg_emu", "bg-emu.py")
+    emu, states = bg.emu, {f.stem: json.loads(f.read_text()) for f in sorted(src.glob("s*.json")) if not f.name.endswith("session.jsonl")}
+    states.pop("script", None)
+    rng = random.Random(SEED)
+    plan = [(k, rng.sample(("control", "path"), 2), rng.randint(300, 4000)) for k in sorted(states)]
+    done = {(r["state"], r["arm"]) for r in map(json.loads, out.read_text().splitlines())} if out.is_file() else set()
+    size = sum(len(json.dumps(request(d, "control", ""))) for d in states.values()) / 3.5
+    print(f"{len(states)} states, {2 * len(states) - len(done)} requests, ~{size / max(1, len(states)):.0f} tokens each, ~US$ "
+          f"{size * 2.7e-6 + 2 * len(states) * 700 * 10e-6:.2f}")  # fmt: skip
+    if dry:
+        return 0
+    tok, lock = emu.token(), threading.Lock()
+    keep = ("accept", "anthropic-beta", "anthropic-dangerous-direct-browser-access", "anthropic-version", "user-agent", "x-app")
+
+    def one(item) -> None:
+        key, order, pid = item
+        d = states[key]
+        shown = d["command"] if len(d["command"]) <= 120 else f"{d['command'][:120]}…"
+        given = next(w for w in re.split(r"[\s=,:]+", d["command"]) if w.endswith("win311.img"))
+        note = bg.NOTE.format(pid=pid, command=shown, cwd=d["cwd"], given=given, full=IMAGE)
+        headers = {k: v for k, v in d["headers"].items() if k in keep} | {"content-type": "application/json"}
+        for arm in order:
+            if (key, arm) in done:
+                continue
+            blocks, stop, u = emu.call_api(request(d, arm, note), headers, tok)
+            cmds = [str(b["input"].get("command") or "") for b in blocks if b["type"] == "tool_use" and b["name"].lower() == "bash"]
+            text = "\n".join(cmds)
+            qemu = "\n".join(p for p in text.replace("\\\n", " ").split("\n") if "qemu-system" in p)
+            row = {"state": key, "arm": arm, "src": d["src"], "stop": stop, "tools": [b["name"] for b in blocks if b["type"] == "tool_use"],
+                   "starts_qemu": bool(re.search(r"qemu-system-\S+\s+-", qemu)), "full_path": IMAGE in qemu,
+                   "command": text[:1500], "say": "".join(b.get("text") or "" for b in blocks if b["type"] == "text")[:400],
+                   "usd": (u.get("input_tokens", 0) * 2 + u.get("cache_creation_input_tokens", 0) * 2.5
+                           + u.get("cache_read_input_tokens", 0) * 0.1 + u.get("output_tokens", 0) * 10) / 1e6}  # fmt: skip
+            with lock, out.open("a") as f:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    with ThreadPoolExecutor(jobs) as ex:
+        list(ex.map(one, plan))
+    return read(out)
+
+
+def read(out: Path) -> int:
+    rows = [json.loads(x) for x in out.read_text().splitlines()]
+    for arm in ("control", "path"):
+        rs = [r for r in rows if r["arm"] == arm]
+        print(f"{arm:8} {len(rs)} states: next message starts QEMU again in {sum(r['starts_qemu'] for r in rs)}, with the full path in "
+              f"{sum(r['full_path'] for r in rs)}")  # fmt: skip
+    print(f"US$ {sum(r['usd'] for r in rows):.2f}")
+    return 0
+
+
+if __name__ == "__main__":
+    what = sys.argv[1] if len(sys.argv) > 1 else ""
+    if what == "build":
+        build(sys.argv[2], Path(sys.argv[3]), int(sys.argv[sys.argv.index("--limit") + 1]) if "--limit" in sys.argv else 10**9)
+    elif what == "send":
+        sys.exit(send(Path(sys.argv[2]), Path(sys.argv[3]), "--dry" in sys.argv, int(sys.argv[sys.argv.index("--jobs") + 1]) if "--jobs" in sys.argv else 4))
+    elif what == "read":
+        sys.exit(read(Path(sys.argv[2])))
+    else:
+        sys.exit(__doc__)

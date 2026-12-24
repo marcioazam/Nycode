@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Cycle 17 (2026-12-21, read-only simulation, US$ 0): power and false-alarm rows of the H-N3r A/B pre-registration,
+asked by the bench review of 2026-12-21 17:5x (findings 3 and 4). Prints:
+1. condition 1 (P(delta internal accuracy > 0, only R varies) >= 0.80, bootstrap of the 10 runs per arm of R): the
+   probability that it passes, for true rates (control, treatment) of `beh-short-contract`;
+2. the internal veto (treatment <= control - 4 passes over the 49 tasks outside R, k = 3) under no effect, and under
+   a uniform loss of d pp;
+3. the fix-subset TB veto (treatment <= control - 5 passes over the 6 fix tasks, k = 8) under no effect and losses;
+4. the Part A cost and agent time (round (i) nycode mean cost and wall per run, 2 arms, --jobs 3).
+Rates: round (i) pooled over the three arms (Jeffreys-shrunk). Usage: hn3r-cond-power.py <round (i) int dir>
+<round (i) TB dir> [sims]"""
+
+import json
+import random
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+ARMS = ("nycode", "cc-vanilla", "pi-vanilla")
+R = ("s9", "beh-short-contract")
+FIX = [
+    f"terminal-bench/{t}"
+    for t in (
+        "db-wal-recovery", "fix-code-vulnerability", "fix-ocaml-gc", "llm-inference-batching-scheduler",
+        "modernize-scientific-stack", "prove-plus-comm",
+    )
+]  # fmt: skip
+
+
+def rows(p: Path) -> list[dict]:
+    with open(p) as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def internal(d: Path) -> tuple[dict, dict, dict, dict, dict]:
+    passes: dict[tuple, list[bool]] = defaultdict(list)
+    own: dict[tuple, list[bool]] = defaultdict(list)
+    cost: dict[tuple, list[float]] = defaultdict(list)
+    wall: dict[tuple, list[float]] = defaultdict(list)
+    for arm in ARMS:
+        for g in sorted(p.name for p in (d / arm).iterdir() if (p / "runs.jsonl").is_file()):
+            for r in rows(d / arm / g / "runs.jsonl"):
+                k = (g, r["task_id"])
+                passes[k].append(bool(r.get("passed")))
+                if arm == "nycode":
+                    own[k].append(bool(r.get("passed")))
+                    cost[k].append(float(r.get("cost_usd") or 0.0))
+                    wall[k].append(float(r.get("wall_s") or 0.0))
+    rate = {k: (sum(v) + 0.5) / (len(v) + 1) for k, v in passes.items()}
+    raw = {k: sum(v) / len(v) for k, v in passes.items()}
+    nyc = {k: sum(v) / len(v) for k, v in own.items()}
+    return rate, raw, nyc, cost, wall
+
+
+def tb_rates(d: Path) -> dict[str, float]:
+    passes: dict[str, list[bool]] = defaultdict(list)
+    for arm in ARMS:
+        for r in rows(d / "arms" / arm / "runs.jsonl"):
+            if r["task_id"] in FIX:
+                passes[r["task_id"]].append(bool(r.get("passed")))
+    return {t: (sum(passes[t]) + 0.5) / (len(passes[t]) + 1) for t in FIX}
+
+
+def cond1(pc: float, pt: float, sims: int, n_boot: int, rng: random.Random) -> float:
+    ok = 0
+    for _ in range(sims):
+        t = [rng.random() < pt for _ in range(10)]
+        c = [rng.random() < pc for _ in range(10)]
+        better = sum(sum(rng.choices(t, k=10)) > sum(rng.choices(c, k=10)) for _ in range(n_boot))
+        ok += better * 5 >= 4 * n_boot
+    return ok / sims
+
+
+def veto(rates: list[float], k: int, margin: int, loss: float, sims: int, rng: random.Random) -> float:
+    fired = 0
+    for _ in range(sims):
+        pt = sum(rng.random() < max(0.0, p - loss) for p in rates for _ in range(k))
+        pc = sum(rng.random() < p for p in rates for _ in range(k))
+        fired += pt <= pc - margin
+    return fired / sims
+
+
+def main() -> None:
+    d_int, d_tb = Path(sys.argv[1]), Path(sys.argv[2])
+    sims = int(sys.argv[3]) if len(sys.argv) > 3 else 2000
+    rng = random.Random(20261224)
+    rate, raw, nyc, cost, wall = internal(d_int)
+    if R not in rate or len(rate) != 50:
+        raise SystemExit(f"expected 50 internal tasks with {R}, got {len(rate)}")
+    print(f"round (i) pooled rate of {R[1]}: {rate[R]:.3f} (Jeffreys)")
+    print("1. condition 1 pass probability (10 runs per arm, bootstrap 1000 per sim)")
+    print("   control  treatment  P(pass)")
+    for pc in (0.0, 0.1, 0.2, 0.3):
+        for pt in sorted({pc, 0.3, 0.5, 0.8, 1.0}):
+            if pt >= pc:
+                print(f"   {pc:.1f}      {pt:.1f}        {cond1(pc, pt, sims // 4, 1000, rng):.3f}")
+    out = [p for k, p in rate.items() if k != R]
+    print("2. internal veto (49 tasks, k = 3, fires at treatment <= control - 4); Jeffreys rates (pessimistic: 9/9 -> 0.95)")
+    for loss in (0.0, 0.02, 0.05, 0.10):
+        print(f"   uniform loss {loss * 100:4.0f} pp: P(veto) {veto(out, 3, 4, loss, sims, rng):.3f}")
+    for label, src in (("raw pooled", raw), ("nycode-own", nyc)):
+        for q in (0.01, 0.03):
+            out_q = [min(max(p, q), 1 - q) for k, p in src.items() if k != R]
+            for margin in (4, 5, 6):
+                cells = ", ".join(
+                    f"loss {loss * 100:.0f} pp {veto(out_q, 3, margin, loss, sims, rng):.3f}"
+                    for loss in (0.0, 0.02, 0.05)
+                )
+                print(f"   {label} rates in [{q}, 1 - {q}], margin {margin}: {cells}")
+    fr = tb_rates(d_tb)
+    print("3. fix-subset TB veto (6 tasks, k = 8, fires at treatment <= control - 5)")
+    print("   rates " + ", ".join(f"{t[15:]} {p:.3f}" for t, p in fr.items()))
+    for loss in (0.0, 0.10, 0.20, 0.30):
+        print(f"   uniform loss {loss * 100:4.0f} pp: P(veto) {veto(list(fr.values()), 8, 5, loss, sims, rng):.3f}")
+    k_of = {key: (10 if key == R else 3) for key in rate}
+    usd = sum(sum(cost[key]) / len(cost[key]) * k_of[key] for key in rate) * 2
+    hours = sum(sum(wall[key]) / len(wall[key]) * k_of[key] for key in rate) * 2 / 3 / 3600
+    n = sum(k_of.values())
+    print(f"4. part A: {n} runs per arm, ~US$ {usd:.2f} (no cost factor), ~{hours:.2f} h agent time at --jobs 3")
+
+
+if __name__ == "__main__":
+    main()

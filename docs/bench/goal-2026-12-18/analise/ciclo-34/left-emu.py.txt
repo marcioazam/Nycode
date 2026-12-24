@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Cycle 34: the emulator of ../../emu/emu.py with the H-N15 reminder as the product would send it: after a `bash` call that starts something in
+the background, the processes that are new in the container are read; when one of them got, by a relative path, a file whose absolute path is
+written in the request, a <system-reminder> text block follows the tool results (once per file). Arms: `control` and `left`.
+With --task it runs a Terminal-Bench task; without it, the held-out cases of tasks/ (mk-left.py). Texts, prediction and rule:
+2026-12-22-ciclo-34-canal-dos-avisos.md. Usage: left-emu.py --n 8 --label <name> [--task install-windows-3.11] [--configs control,left]
+[--cases a,b] [--jobs 4]   |   --self-test   |   --read <label>"""
+
+import argparse
+import importlib.util
+import json
+import posixpath
+import re
+import subprocess
+import sys
+import threading
+import time
+import types
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+T18 = HERE.parents[1]
+SRC = T18 / "emu/emu.py"
+MEASURING = T18 / "helpers/ab-measuring.sh"
+# emu.py itself is not edited: the one line that sends the tool results gets the hook in a copy of its source
+LINE = 'messages.append({"role": "user", "content": results})'
+source = SRC.read_text()
+assert source.count(LINE) == 1
+emu = types.ModuleType("emu_left")
+emu.__file__ = str(SRC)
+exec(compile(source.replace(LINE, 'messages.append({"role": "user", "content": [*results, *after_results(box, cfg)]})'), str(SRC), "exec"), emu.__dict__)
+
+PATH = re.compile(r"(?<![\w.$~/])/(?:[\w.+-]+/)*[\w.+-]*[\w+-]")
+BACKGROUND = re.compile(r"(?<![&>|])&(?![&>])|\bnohup\b|\bsetsid\b|\bdisown\b|daemon|\bstart\b|Popen")
+TEXT = ("Your last bash call left process {pid} running, and its command line has a relative path to {full}. Start it again with the path as "
+        "the request writes it, unless a restart would lose or repeat work: whoever inspects or restarts that process later sees only its "
+        "command line.")  # fmt: skip
+PIDS = "cd /proc && echo [0-9]*"
+LIST = r"""for n in %s; do p=/proc/$n; c=$(readlink "$p/cwd" 2>/dev/null) || continue; a=$(tr '\0' '\002' <"$p/cmdline" 2>/dev/null)
+w=$(tr '\0' '\n' <"$p/environ" 2>/dev/null | sed -n 's/^PWD=//p' | head -n 1)
+[ -n "$a" ] && printf '%%s\001%%s\001%%s\001%%s\n' "$n" "$c" "$w" "$a"; done"""
+# The product (left-running.ts) also resolves from the directory where the shell started the process, since a daemon moves to `/`, and does not
+# count the script of an interpreter. Both came after the held-out run g1, which used the directory of the process only and counted scripts.
+INTERPRETER = re.compile(r"(?:python[\d.]*|node|bun|deno|(?:ba|da|z)?sh|Rscript|ruby|perl|php)")
+BASH, LOCAL = emu.bash_tool, threading.local()
+
+
+def relative_to_named(listing: str, named: set[str], told: set[str]) -> tuple[str, str] | None:
+    """(pid, path of the request) of the first listed process with a relative argument that resolves to a named path not told yet."""
+    for line in listing.splitlines():
+        parts = line.split("\x01")
+        if len(parts) != 4:
+            continue
+        pid, cwd, pwd, args = parts
+        argv = [x for x in args.split("\x02") if x]
+        at = next((i for i, x in enumerate(argv) if INTERPRETER.fullmatch(posixpath.basename(x))), None)
+        script = next((i for i, x in enumerate(argv) if at is not None and i > at and not x.startswith("-")), None)
+        for word in [x for i, x in enumerate(argv) if i > 0 and i != script]:
+            for piece in re.split(r"[=,:]", word):
+                if piece.startswith("/") or not piece.strip("./"):
+                    continue
+                for base in (cwd, pwd):
+                    full = posixpath.normpath(posixpath.join(base, piece)) if base else ""
+                    if full in named and full not in told:
+                        return pid, full
+    return None
+
+
+def bash_tool(box, inp, cfg, remaining):
+    watch = cfg.get("arm") == "left" and LOCAL.named and BACKGROUND.search(str(inp.get("command") or ""))
+    before = set(box.sh(PIDS, 20)[1].split()) if watch else set()
+    out = BASH(box, inp, cfg, remaining)
+    if watch:
+        new = [p for p in box.sh(PIDS, 20)[1].split() if p not in before]
+        hit = relative_to_named(box.sh(LIST % " ".join(new), 20)[1], LOCAL.named, LOCAL.told) if new else None
+        if hit:
+            LOCAL.told.add(hit[1])
+            LOCAL.pending.append(TEXT.format(pid=hit[0], full=hit[1]))
+    return out
+
+
+def after_results(_box, _cfg) -> list[dict]:
+    pending, LOCAL.pending = LOCAL.pending, []
+    return [{"type": "text", "text": f"<system-reminder>\n{t}\n</system-reminder>"} for t in pending]
+
+
+emu.bash_tool, emu.after_results = bash_tool, after_results
+BASEBOX = emu.Box
+
+
+class CaseBox(BASEBOX):
+    """The container of a held-out case: a small Python image with the files of the case in /app."""
+
+    def __init__(self, task: dict):
+        conf = task["environment"]
+        if "files" not in conf:
+            super().__init__(task)
+            return
+        self.name, self.has_timeout = f"g18emu-{emu.uuid.uuid4().hex[:10]}", True
+        run = ["docker", "run", "-d", "--rm", "--name", self.name, "-w", "/app", f"--cpus={conf['cpus']}", f"--memory={conf['memory_mb']}m",
+               "--entrypoint", "", conf["docker_image"], "sleep", "infinity"]  # fmt: skip
+        subprocess.run(run, check=True, capture_output=True, timeout=300)
+        subprocess.run(["docker", "cp", f"{conf['files']}/app/.", f"{self.name}:/app/"], check=True, capture_output=True, timeout=120)
+
+
+emu.Box = CaseBox
+
+
+def read(out: Path) -> int:
+    rows = [json.loads(x) for x in (out / "results.jsonl").read_text().splitlines()]
+    for task in dict.fromkeys(r["task"] for r in rows):
+        for arm in ("control", "left"):
+            rs = [r for r in rows if r["task"] == task and r["config"] == arm]
+            ok = [r for r in rs if r.get("reward") is not None]
+            shown = sum("left process" in (out / "transcripts" / f"{task}-{arm}-{r['i']}.json").read_text() for r in rs)
+            print(f"{task:22} {arm:8} pass {sum(r['reward'] >= 1 and r['stop'] != 'agent_timeout' for r in ok)}/{len(ok)} (errors {len(rs) - len(ok)}), "
+                  f"reminder in {shown}, US$ {sum(r['cost'] for r in rs) / max(1, len(rs)):.4f} per run, turns "
+                  f"{sum(r['turns'] for r in rs) / max(1, len(rs)):.1f}, wall {sum(r['wall_s'] for r in rs) / max(1, len(rs)):.0f} s")  # fmt: skip
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--task")
+    ap.add_argument("--cases", default="")
+    ap.add_argument("--configs", default="control,left")
+    ap.add_argument("--n", type=int, required=True)
+    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--label", required=True)
+    a = ap.parse_args()
+    if not a.task:
+        emu.TASKS = HERE / "tasks"
+    tasks = [a.task] if a.task else (a.cases.split(",") if a.cases else sorted(p.name for p in emu.TASKS.iterdir()))
+    out = HERE / "out" / a.label
+    out.mkdir(parents=True, exist_ok=True)
+    rows = (out / "results.jsonl").read_text().splitlines() if (out / "results.jsonl").is_file() else []
+    done = {(r["task"], r["config"], r["i"]) for r in map(json.loads, rows)}
+    cfgs = [{**emu.parse_config("nycode"), "name": n, "arm": n} for n in a.configs.split(",")]
+    tok = emu.token()
+
+    def one(job: tuple[str, dict, int]) -> None:
+        task, cfg, i = job
+        while subprocess.run(["bash", str(MEASURING)], check=False).returncode == 0:
+            time.sleep(60)
+        LOCAL.named = set(PATH.findall((next((emu.TASKS / task).iterdir()) / "instruction.md").read_text()))
+        LOCAL.told, LOCAL.pending = set(), []
+        emu.episode(task, cfg, i, tok, out)
+
+    jobs = [(t, c, i) for i in range(a.n) for t in tasks for c in cfgs if (t, c["name"], i) not in done]
+    with ThreadPoolExecutor(a.jobs) as ex:
+        list(ex.map(one, jobs))
+    return read(out)
+
+
+def self_test() -> int:
+    named = {"/app/isos/win311.img", "/app"}
+    line = "812\x01/app/isos\x01\x01qemu-system-i386\x02-drive\x02file=win311.img,format=raw\x02"
+    daemon = "812\x01/\x01/app/isos\x01qemu-system-i386\x02-hda\x02win311.img\x02"
+    assert relative_to_named(daemon, named, set()) == ("812", "/app/isos/win311.img")
+    assert relative_to_named("9\x01/app\x01/app\x01python3\x02-u\x02kv.py\x028000\x02", {"/app/kv.py"}, set()) is None
+    assert relative_to_named(line, named, set()) == ("812", "/app/isos/win311.img")
+    assert relative_to_named(line, named, {"/app/isos/win311.img"}) is None
+    assert relative_to_named(line.replace("file=win311.img", "file=/app/isos/win311.img"), named, set()) is None
+    assert BACKGROUND.search("python s.py &") and BACKGROUND.search("nohup x") and not BACKGROUND.search("a && b 2>&1 | c")
+    print("self-test ok")
+    return 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--self-test"]:
+        sys.exit(self_test())
+    sys.exit(read(HERE / "out" / sys.argv[2]) if sys.argv[1:2] == ["--read"] else main())

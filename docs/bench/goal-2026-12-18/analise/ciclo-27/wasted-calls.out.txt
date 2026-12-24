@@ -1,0 +1,14 @@
+## arm nycode
+arm nycode: 324 runs, 2582 model turns, US$ 27.82, tool time 11.8 h
+  other error                               136 turns ( 5.3%) in  87 runs  US$ 1.22 ( 4.4%)  tool    8.2 min  output    542 tokens per turn
+  missing program, call failed              155 turns ( 6.0%) in 125 runs  US$ 1.20 ( 4.3%)  tool   23.4 min  output    488 tokens per turn
+  missing program, call gave more output     78 turns ( 3.0%) in  67 runs  US$ 0.38 ( 1.4%)  tool    1.3 min  output    232 tokens per turn
+  pending                                    13 turns ( 0.5%) in  13 runs  US$ 0.24 ( 0.9%)  tool    0.0 min  output   1203 tokens per turn
+  timeout                                     9 turns ( 0.3%) in   9 runs  US$ 0.17 ( 0.6%)  tool   86.0 min  output    858 tokens per turn
+## arm pi-vanilla
+arm pi-vanilla: 324 runs, 2413 model turns, US$ 26.71, tool time 13.9 h
+  other error                               120 turns ( 5.0%) in  81 runs  US$ 1.23 ( 4.6%)  tool    7.3 min  output    613 tokens per turn
+  missing program, call failed              151 turns ( 6.3%) in 122 runs  US$ 1.16 ( 4.4%)  tool   16.6 min  output    485 tokens per turn
+  timeout                                    13 turns ( 0.5%) in  13 runs  US$ 0.48 ( 1.8%)  tool  197.7 min  output   1740 tokens per turn
+  pending                                    17 turns ( 0.7%) in  17 runs  US$ 0.38 ( 1.4%)  tool    0.0 min  output   1185 tokens per turn
+  missing program, call gave more output     65 turns ( 2.7%) in  58 runs  US$ 0.35 ( 1.3%)  tool    2.9 min  output    258 tokens per turn

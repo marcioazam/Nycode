@@ -1,0 +1,24 @@
+fix-git h8 #0: reward=1.0 turns=7 cost=0.0197 wall=23.1 stop=end_turn err=None
+fix-git ft4 #0: reward=1.0 turns=8 cost=0.0255 wall=24.5 stop=end_turn err=None
+fix-git ft4 #1: reward=1.0 turns=8 cost=0.0246 wall=24.8 stop=end_turn err=None
+fix-git h8 #1: reward=1.0 turns=7 cost=0.0206 wall=23.4 stop=end_turn err=None
+fix-git h8 #2: reward=1.0 turns=7 cost=0.0186 wall=24.3 stop=end_turn err=None
+fix-git ft4 #2: reward=1.0 turns=7 cost=0.0204 wall=24.2 stop=end_turn err=None
+fix-git h8 #3: reward=1.0 turns=7 cost=0.0228 wall=39.2 stop=end_turn err=None
+fix-git ft4 #3: reward=1.0 turns=7 cost=0.0212 wall=39.4 stop=end_turn err=None
+fix-git ft4 #4: reward=1.0 turns=7 cost=0.0201 wall=38.9 stop=end_turn err=None
+fix-git h8 #4: reward=1.0 turns=7 cost=0.0227 wall=39.3 stop=end_turn err=None
+fix-git ft4 #5: reward=1.0 turns=7 cost=0.0213 wall=25.8 stop=end_turn err=None
+fix-git h8 #5: reward=1.0 turns=8 cost=0.0319 wall=27.2 stop=end_turn err=None
+fix-git ft4 #6: reward=1.0 turns=7 cost=0.0228 wall=35.9 stop=end_turn err=None
+fix-git h8 #6: reward=1.0 turns=8 cost=0.0225 wall=36.0 stop=end_turn err=None
+fix-git ft4 #7: reward=1.0 turns=7 cost=0.0216 wall=23.5 stop=end_turn err=None
+fix-git h8 #7: reward=1.0 turns=7 cost=0.0204 wall=24.4 stop=end_turn err=None
+fix-git ft4 #8: reward=1.0 turns=8 cost=0.0232 wall=24.8 stop=end_turn err=None
+fix-git h8 #8: reward=1.0 turns=7 cost=0.0218 wall=25.1 stop=end_turn err=None
+fix-git ft4 #9: reward=1.0 turns=7 cost=0.0203 wall=28.1 stop=end_turn err=None
+fix-git h8 #9: reward=1.0 turns=8 cost=0.0248 wall=29.3 stop=end_turn err=None
+task                                                    h8                             ft4
+fix-git                      10/10  US$ 0.0226  7.3m   16s   10/10  US$ 0.0221  7.3m   15s
+h8: 10/10, US$ 0.23 (0.0226 a run), errors 0
+ft4: 10/10, US$ 0.22 (0.0221 a run), errors 0

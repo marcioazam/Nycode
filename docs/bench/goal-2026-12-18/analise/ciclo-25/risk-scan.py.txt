@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Cycle 25 (2026-12-22, read-only, exploratory, decides nothing): can the harness tell, when the model is about to
+finish, which TB runs are wrong, so that the H-N1' reminder fires on fewer runs with the same reach? Input: the lines of
+risk-features.py (stored Nycode TB 2.1 runs that ended with an answer).
+1. per feature: AUC of a failure over all runs, and within the task (pairs of a failed and a passed run of one task);
+2. logistic model (ridge, standardised, log of the counts), judged on tasks left out (9 folds of tasks): AUC, and the
+   frontier on the round (i) runs with n >= 6: failures reached for a budget of extra cost (2.43 x last step), taking
+   the runs by predicted risk per extra dollar, against the plain rules (all of n >= 6; the cheapest last steps).
+Usage: risk-scan.py <features.jsonl>"""
+
+import json
+import random
+import sys
+from collections import defaultdict
+
+import numpy as np
+
+R_SUM = 2.43
+LOGS = ("n", "calls", "cost", "last_cost", "ctx", "out_last", "out_all", "out_max", "wall", "errs", "writes",
+        "after_write", "prompt", "paths", "digits", "text", "hedges", "tail_out", "res_last")  # fmt: skip
+PLAIN = ("err_last3", "err_final", "decl")
+
+
+def auc(pos: np.ndarray, neg: np.ndarray) -> float:
+    if not len(pos) or not len(neg):
+        return float("nan")
+    order = np.concatenate([pos, neg])
+    ranks = np.empty(len(order))
+    s = np.argsort(order, kind="stable")
+    ranks[s] = np.arange(1, len(order) + 1)
+    for v in np.unique(order):  # mean rank of ties
+        m = order == v
+        if m.sum() > 1:
+            ranks[m] = ranks[m].mean()
+    return (ranks[: len(pos)].sum() - len(pos) * (len(pos) + 1) / 2) / (len(pos) * len(neg))
+
+
+def fit(x: np.ndarray, y: np.ndarray, lam: float = 5.0) -> np.ndarray:
+    x1 = np.column_stack([np.ones(len(x)), x])
+    b = np.zeros(x1.shape[1])
+    pen = np.diag([0.0, *([lam] * x.shape[1])])
+    for _ in range(30):
+        p = 1 / (1 + np.exp(-x1 @ b))
+        step = np.linalg.solve(x1.T @ (x1 * (p * (1 - p))[:, None]) + pen, x1.T @ (y - p) - pen @ b)
+        b += step
+        if abs(step).max() < 1e-8:
+            break
+    return b
+
+
+def main() -> None:
+    rows = [json.loads(x) for x in open(sys.argv[1])]
+    fail = np.array([not r["ok"] for r in rows])
+    task = np.array([r["task"] for r in rows])
+    feats = {**{k: np.log1p([max(r[k], 0) * (1e4 if "cost" in k else 1) for r in rows]) for k in LOGS},
+             **{k: np.array([float(r[k]) for r in rows]) for k in PLAIN}}  # fmt: skip
+    print(f"{len(rows)} runs, {fail.sum()} failures ({fail.mean():.3f}), {len(set(task))} tasks; tasks with both "
+          f"outcomes {sum(0 < fail[task == t].mean() < 1 for t in set(task))}")  # fmt: skip
+    print("feature      AUC all  AUC within task (weighted by pairs)")
+    for k, v in feats.items():
+        num = den = 0.0
+        for t in set(task):
+            m = task == t
+            pairs = fail[m].sum() * (~fail[m]).sum()
+            if pairs:
+                num, den = num + pairs * auc(v[m & fail], v[m & ~fail]), den + pairs
+        print(f"{k:12} {auc(v[fail], v[~fail]):.3f}    {num / den:.3f}")
+    x = np.column_stack([(v - v.mean()) / (v.std() or 1) for v in feats.values()])
+    names = sorted(set(task))
+    random.Random(20261222).shuffle(names)
+    pred = np.zeros(len(rows))
+    for i in range(9):
+        out = np.isin(task, names[i::9])
+        b = fit(x[~out], fail[~out].astype(float))
+        pred[out] = 1 / (1 + np.exp(-(b[0] + x[out] @ b[1:])))
+    print(f"\nmodel on left-out tasks: AUC {auc(pred[fail], pred[~fail]):.3f}")
+    ri = np.array([r["src"].startswith("g18-round-i-tb21") for r in rows])
+    n = np.array([r["n"] for r in rows])
+    extra = np.array([R_SUM * r["last_cost"] for r in rows])
+    total = sum(json.loads(l)["cost"] for l in open(sys.argv[1]) if "g18-round-i-tb21" in l)
+    for label, base in (("round (i), n >= 6", ri & (n >= 6)), ("all stored, n >= 6", n >= 6)):
+        full = extra[base].sum()
+        print(f"{label}: {base.sum()} runs, {fail[base].sum()} failures, extra US$ {full:.2f}"
+              + (f" = {full / total:.3f} of the cost of the runs with an answer" if "(i)" in label else ""))  # fmt: skip
+        orders = {"risk / extra": -(pred / extra), "risk": -pred, "cheapest": extra,
+                  "random": np.random.default_rng(1).random(len(rows))}  # fmt: skip
+        for name, key in orders.items():
+            idx = np.flatnonzero(base)
+            idx = idx[np.argsort(key[idx], kind="stable")]
+            cum, hit = np.cumsum(extra[idx]) / full, np.cumsum(fail[idx]) / fail[base].sum()
+            print(f"   {name:12} failures reached at 25/50/75% of the extra: "
+                  + "  ".join(f"{hit[np.searchsorted(cum, q)]:.2f}" for q in (0.25, 0.5, 0.75)))  # fmt: skip
+    by = defaultdict(list)
+    for r, p in zip(rows, pred, strict=True):
+        by[r["task"]].append((not r["ok"], p))
+    worst = sorted(by.items(), key=lambda kv: -sum(f for f, _ in kv[1]))[:14]
+    print("tasks with most failures: failures / runs, mean predicted risk")
+    for t, v in worst:
+        print(f"   {t:36} {sum(f for f, _ in v)}/{len(v)}  {np.mean([p for _, p in v]):.2f}")
+
+
+if __name__ == "__main__":
+    main()

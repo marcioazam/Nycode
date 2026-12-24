@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Cycle 46 (read-only): points of Terminal-Bench 2.1 lost by the stored Nycode runs, by task (share of failures / 81), with round (i) of the three products and the
+change that already aims at the task. Security tasks are counted together. Usage: mass.py <calls.jsonl>"""
+import json, re, sys
+from collections import defaultdict
+from pathlib import Path
+SEC = re.compile(r"feal|7z|filter-js|vulnerab|model-extraction|password|sanitize|crack|^dna|^protein")
+OWN = {"mteb-retrieve": "H-N13", "chess-best-move": "H-N19", "custom-memory-heap-crash": "H-N10", "install-windows-3.11": "H-N15", "extract-moves-from-video": "H-N9",
+       "raman-fitting": "H-N1'", "mteb-leaderboard": "H-N1'", "video-processing": "H-N1'", "train-fasttext": "H-N1'", "make-doom-for-mips": "H-N1'"}
+B = Path.home() / ".local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms"
+ri = defaultdict(lambda: defaultdict(int))
+for a in ("nycode", "cc-vanilla", "pi-vanilla"):
+    for r in map(json.loads, (B / a / "runs.jsonl").read_text().splitlines()):
+        ri[r["task_id"].split("/")[-1]][a] += bool(r["passed"]) and "AgentTimeoutError" not in str(r.get("error"))
+runs = defaultdict(dict)
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line); runs[c["task"]][c["trial"]] = c["ok"]
+tot = own = 0.0
+rows = []
+for t in ri:
+    v = list(runs.get(t, {}).values())
+    if not v: continue
+    loss = (1 - sum(v) / len(v)) / 81 * 100
+    tot += loss; own += loss if t in OWN else 0
+    if loss > 0.02: rows.append((loss, t, sum(v), len(v)))
+sec = [r for r in rows if SEC.search(r[1])]
+print(f"lost {tot:.1f} points; {own:.1f} in tasks with a change of their own; {sum(r[0] for r in sec):.1f} in {len(sec)} security or biology tasks")
+for loss, t, ok, n in sorted(rows, reverse=True):
+    if not SEC.search(t): print(f"{t:40} {ok:3}/{n:<3} {loss:.2f}  round (i) {ri[t]['nycode']}/{ri[t]['cc-vanilla']}/{ri[t]['pi-vanilla']}  {OWN.get(t, '')}")

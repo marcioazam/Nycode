@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Cycle 33 (read-only): stored Nycode runs of TB 2.1 in which a command leaves a process running in the background and passes it, by a relative
+path, a file that the task's instruction names by its absolute path. Per task: runs, passes with and without the pattern in the LAST
+such command of the run, and the same for the absolute form. Text matching of the command (its `cd`s are followed), so an estimate of what a
+check of the live process would see. Numbers and tokens only; security-type tasks are left out of the listing.
+With --no-script the script of an interpreter does not count, as in the product (left-running.ts).
+Usage: bg-rel-path.py <calls.jsonl> [--show <task>] [--no-script]"""
+
+import json
+import posixpath
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+TASKS = Path.home() / ".cache/harbor/tasks/packages/terminal-bench"
+SEC = ("feal", "crack", "filter-js", "vulnerab", "secret", "password", "sanitize", "extraction", "leak")
+BACK = re.compile(r"\bnohup\b|\bsetsid\b|\bdisown\b|-daemonize\b|--daemon\b|(?<![&>|])&(?![&>\d])\s*(?:$|\n|;|\)|#|echo|sleep|disown|\w)", re.M)
+PATH = re.compile(r"(?<![\w.$~])/(?:[\w.+-]+/)*[\w.+-]*[\w+-]")
+WORD = re.compile(r"[\w./+-]+")
+
+
+def named_paths(task: str) -> set[str]:
+    d = next((TASKS / task).iterdir(), None)
+    text = (d / "instruction.md").read_text(encoding="utf-8") if d else ""
+    return {p for p in PATH.findall(text) if posixpath.splitext(p)[1] or p.count("/") > 1}
+
+
+def background_parts(cmd: str) -> list[str]:
+    """The simple commands of `cmd` that go to the background (a rough cut at ; && || and newlines, line continuations joined)."""
+    cmd = re.sub(r"<<-?\s*['\"]?(\w+)['\"]?.*?^\s*\1\s*$", " ", cmd.replace("\\\n", " "), flags=re.S | re.M)
+    out, cwd = [], "/app"
+    for part in re.split(r"\n|;|&&|\|\|", cmd):
+        if m := re.match(r"\s*(?:\(\s*)?cd\s+([^\s&|)]+)", part):
+            cwd = posixpath.normpath(posixpath.join(cwd, m[1].strip("'\"")))
+        if BACK.search(part + "\n"):
+            out.append((cwd, part))
+    return out
+
+
+def forms(cmd: str, named: set[str]) -> set[str]:
+    """`rel` and/or `abs`: how the background commands of `cmd` name a file of the instruction."""
+    got = set()
+    for cwd, part in background_parts(cmd):
+        part = re.sub(r"\d?>>?\s*&?\S+", " ", part)  # not the redirections
+        if "--no-script" in sys.argv:
+            part = re.sub(r"\b(?:python[\d.]*|node|bun|deno|(?:ba|da|z)?sh|Rscript|ruby|perl|php)((?:\s+-\S+)*)\s+[^\s-]\S*", r"INTERP\1", part)
+        for w in WORD.findall(part):
+            if w.startswith("-") or not re.search(r"[A-Za-z]", w):
+                continue
+            full = posixpath.normpath(posixpath.join(cwd, w))
+            if full in named and not Path(full).suffix == "":
+                got.add("abs" if w.startswith("/") else "rel")
+    return got
+
+
+show = sys.argv[sys.argv.index("--show") + 1] if "--show" in sys.argv else None
+cache: dict[str, set[str]] = {}
+runs: dict[str, dict] = {}
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line)
+    r = runs.setdefault(c["r"], {"task": c["task"], "ok": bool(c["ok"]), "last": None})
+    if str(c["name"]).lower() != "bash":
+        continue
+    cmd = str((c.get("args") or {}).get("command") or "")
+    named = cache.setdefault(c["task"], named_paths(c["task"]))
+    if named and (f := forms(cmd, named)):
+        r["last"] = f
+        if show == c["task"]:
+            print(c["r"], "pass" if c["ok"] else "fail", sorted(f), [p for _, p in background_parts(cmd)][:1])
+tab = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+for r in runs.values():
+    key = "none" if not r["last"] else "rel" if "rel" in r["last"] else "abs"
+    tab[r["task"]][key][0] += r["ok"]
+    tab[r["task"]][key][1] += 1
+hit = {t: v for t, v in tab.items() if "rel" in v}
+print(f"{len(runs)} runs; the pattern is in {sum(v['rel'][1] for v in hit.values())} runs of {len(hit)} tasks")
+for t, v in sorted(hit.items(), key=lambda x: -x[1]["rel"][1]):
+    if any(s in t for s in SEC):
+        continue
+    print(f"  {t:34} relative {v['rel'][0]}/{v['rel'][1]}   absolute {v['abs'][0]}/{v['abs'][1]}   no such command {v['none'][0]}/{v['none'][1]}")

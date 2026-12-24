@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Cycle 12 scouting 2026-12-21 (read-only, exploratory, decides nothing): absolute extra cost per run of the H-N1
+reminder in the D2 screen (per task: mean cost per run in each arm, the difference, pass counts), next to the round (i)
+Nycode mean cost per run of the same tasks and of the whole TB. Estimates the TB-wide cost ratio if every run paid the
+mean absolute extra (upper reading) or the extra scaled by the task's control cost (proportional reading).
+Usage: d2-extra-cost.py <d2 dir> <round (i) TB dir>"""
+
+import json
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+
+def rows(p: Path) -> list[dict]:
+    return [json.loads(x) for x in p.open()]
+
+
+def task(r: dict) -> str:
+    return str(r.get("task_id", "")).split("/")[-1]
+
+
+d2 = Path(sys.argv[1]) / "arms"
+ri = Path(sys.argv[2]) / "arms" / "nycode" / "runs.jsonl"
+cost = defaultdict(lambda: defaultdict(list))
+ok = defaultdict(lambda: defaultdict(int))
+for arm in ("nycode", "nycode-verify-reminder"):
+    for r in rows(d2 / arm / "runs.jsonl"):
+        cost[task(r)][arm].append(float(r.get("cost_usd") or 0.0))
+        ok[task(r)][arm] += bool(r.get("passed"))
+ri_cost = defaultdict(list)
+for r in rows(ri):
+    ri_cost[task(r)].append(float(r.get("cost_usd") or 0.0))
+extras, ratios = [], []
+print(f"{'task':32} {'ctl':>7} {'rem':>7} {'extra':>7} {'pass c/r':>9} {'round(i)':>8}")
+for t in sorted(cost):
+    c, m = statistics.mean(cost[t]["nycode"]), statistics.mean(cost[t]["nycode-verify-reminder"])
+    extras.append(m - c)
+    ratios.append(m / c if c else float("nan"))
+    print(f"{t:32} {c:7.4f} {m:7.4f} {m - c:+7.4f} {ok[t]['nycode']:>4}/{ok[t]['nycode-verify-reminder']:<4} "
+          f"{statistics.mean(ri_cost[t]):8.4f}")  # fmt: skip
+all_ri = [x for v in ri_cost.values() for x in v]
+base = statistics.mean(all_ri)
+print(f"D2 mean extra per run {statistics.mean(extras):.4f}; mean per-task ratio {statistics.mean(ratios):.3f}")
+print(f"round (i) Nycode TB mean cost per run {base:.4f} over {len(all_ri)} runs")
+print(f"TB-wide ratio if every run paid the D2 mean extra: {(base + statistics.mean(extras)) / base:.3f}")
+print(f"TB-wide ratio if every run paid the D2 mean per-task ratio: {statistics.mean(ratios):.3f}")

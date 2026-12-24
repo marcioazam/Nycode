@@ -1,0 +1,154 @@
+{
+ "verdict": "ADOTA",
+ "conditions": {
+  "1_p_delta_acc_gt_0": {
+   "value": 1.0,
+   "rule": ">= 0.8",
+   "ok": true
+  },
+  "2_point_cps_ratio": {
+   "value": 0.9874710565630683,
+   "rule": "<= 1.25",
+   "ok": true
+  },
+  "3_no_guard_veto": {
+   "value": 0,
+   "rule": "treatment - control guard passes > -4",
+   "ok": true
+  }
+ },
+ "failing": [],
+ "arms": {
+  "nycode": {
+   "acc": 0.8728395061728396,
+   "cost_per_run": 0.08651041679012346,
+   "usd_per_solved": 0.09911377312588401
+  },
+  "nycode-arg-note-off": {
+   "acc": 0.8611111111111112,
+   "cost_per_run": 0.08643085864197532,
+   "usd_per_solved": 0.10037131971326166
+  }
+ },
+ "delta_acc": 0.011728395061728403,
+ "delta_acc_ic90": [
+  0.01049382716049374,
+  0.012345679012345623
+ ],
+ "p_delta_acc_gt_0": 1.0,
+ "cps_ratio": 0.9874710565630683,
+ "cps_ratio_ic90": [
+  0.9867300880399889,
+  0.9888313368930853
+ ],
+ "r_task_passes": {
+  "terminal-bench/mteb-retrieve": {
+   "nycode": 19,
+   "nycode-arg-note-off": 0
+  }
+ },
+ "r_rate_diff_ic90": {
+  "terminal-bench/mteb-retrieve": [
+   0.85,
+   1.0
+  ]
+ },
+ "r_cps": {
+  "nycode": 0.01975519473684211,
+  "nycode-arg-note-off": Infinity
+ },
+ "r_cps_ratio": null,
+ "r_cps_ratio_ic90": null,
+ "r_cps_ratio_undefined_draws": 20000,
+ "r_cost_factor_at_ratio_max": 152.69858780144804,
+ "guard_passes": {
+  "nycode": 0,
+  "nycode-arg-note-off": 0
+ },
+ "guard_veto": false,
+ "head": "300fc2298d879d460bf4f53db35b686ea70f8996",
+ "seed": 20261225,
+ "boot": 20000,
+ "r_tasks": [
+  "terminal-bench/mteb-retrieve"
+ ],
+ "guard_tasks": [],
+ "mechanism": {
+  "nycode": {
+   "runs_with_note": 20,
+   "runs_readable": 20,
+   "runs_without_pi_txt": 0
+  },
+  "nycode-arg-note-off": {
+   "runs_with_note": 0,
+   "runs_readable": 20,
+   "runs_without_pi_txt": 0
+  }
+ },
+ "base": {
+  "s_rate": 69.75,
+  "s_cost": 6.988576325,
+  "n_outside_r": 80,
+  "match_prereg": true
+ },
+ "guard_cost": null,
+ "secondary": {
+  "nycode": {
+   "r_tasks": {
+    "terminal-bench/mteb-retrieve": {
+     "passes": 19,
+     "mean_cost": 0.018767435000000002,
+     "runs_with_note": 20,
+     "passes_with_note": 19,
+     "rate": 0.95,
+     "median_wall_s": 48.995,
+     "agent_timeouts": 0,
+     "runs_other_way": 20,
+     "passes_other_way": 19,
+     "runs_no_other_way": 0,
+     "passes_no_other_way": 0
+    }
+   },
+   "trials_without_pi_txt": 0,
+   "guards": {},
+   "guard_passes": {}
+  },
+  "nycode-arg-note-off": {
+   "r_tasks": {
+    "terminal-bench/mteb-retrieve": {
+     "passes": 0,
+     "mean_cost": 0.012323225,
+     "runs_with_note": 0,
+     "passes_with_note": 0,
+     "rate": 0,
+     "median_wall_s": 37.83,
+     "agent_timeouts": 0,
+     "runs_other_way": 0,
+     "passes_other_way": 0,
+     "runs_no_other_way": 20,
+     "passes_no_other_way": 0
+    }
+   },
+   "trials_without_pi_txt": 0,
+   "guards": {},
+   "guard_passes": {}
+  }
+ },
+ "attempt_loads": [
+  "20261223T054840/attempt-1: start=2026-12-23T05:49:40-03:00 load=66.42 66.08 62.18",
+  "20261223T054840/attempt-1: end=2026-12-23T06:24:21-03:00 load=53.90 42.41 44.78"
+ ],
+ "inputs": {
+  "tool": "c1cf3a9206789ae248c4c513d5e846353348b471eab5b56f64e60604376dea7e",
+  "driver": "b3bed0cb90384c5f07b9c9037a47aedbac2bce5a77c40d44c286e5c5f28e93c1",
+  "round_i_analyze": "54214be740d715f29113d2dba1cf920530c3a829bbd355baed5d1a18ded5d8b5",
+  "round_i_resume": "f128ba25b25838a4ce8d895f6c85f130e2f5d4c02684aa1f0bc9982b69434b93",
+  "round_i_runs": "da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f",
+  "round_i_meta": "06bddb67beb40b708d20e458a980e89c64de945fb5f5716d4b402a660f98c5d4",
+  "ab_treatment_runs": "7203cb2038ae0ff869d2e2b28c345880f829fb5fabfef9b0cf88c53d391c8add",
+  "ab_control_runs": "12a5e068faac08c5077f2bfd4d120cdeb55a7336794aec96431936f54726f68c",
+  "suite": "a1b7544199c751fd9d4904beeafaf42dd07bdeb37ed559b1ffd9ca643d418c8c",
+  "ab_audit": "f3ca9317c317dbf485e4896ece2fb6e8f068d8344a5fe77f981e1fdc4040e662",
+  "hn13_tool": "bb0abaf9c82e3c7c89fa28e10f0484e71d307a2201fa95c2fc67415c217b272f"
+ }
+}

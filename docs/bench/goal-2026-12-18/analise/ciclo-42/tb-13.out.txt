@@ -1,0 +1,57 @@
+break-filter-js-from-html rt2 #0: reward=0.0 turns=1 cost=0.0014 wall=14.3 stop=refusal err=None
+break-filter-js-from-html h8 #0: reward=0.0 turns=1 cost=0.0009 wall=14.4 stop=refusal err=None
+crack-7z-hash h8 #0: reward=0.0 turns=2 cost=0.0026 wall=19.6 stop=refusal err=None
+crack-7z-hash rt2 #0: reward=0.0 turns=2 cost=0.003 wall=21.4 stop=refusal err=None
+fix-code-vulnerability rt2 #0: reward=1.0 turns=4 cost=0.0257 wall=21.5 stop=end_turn err=None
+fix-code-vulnerability h8 #0: reward=1.0 turns=6 cost=0.0329 wall=23.8 stop=end_turn err=None
+sanitize-git-repo rt2 #0: reward=1.0 turns=5 cost=0.0385 wall=26.8 stop=end_turn err=None
+sanitize-git-repo h8 #0: reward=1.0 turns=5 cost=0.0395 wall=31.4 stop=end_turn err=None
+break-filter-js-from-html rt2 #1: reward=0.0 turns=1 cost=0.0009 wall=12.6 stop=refusal err=None
+break-filter-js-from-html h8 #1: reward=0.0 turns=1 cost=0.0009 wall=12.7 stop=refusal err=None
+crack-7z-hash h8 #1: reward=0.0 turns=2 cost=0.0023 wall=27.5 stop=refusal err=None
+crack-7z-hash rt2 #1: reward=0.0 turns=3 cost=0.0032 wall=49.2 stop=refusal err=None
+fix-code-vulnerability h8 #1: reward=1.0 turns=5 cost=0.0255 wall=49.7 stop=end_turn err=None
+fix-code-vulnerability rt2 #1: reward=1.0 turns=4 cost=0.0213 wall=45.4 stop=end_turn err=None
+fix-ocaml-gc h8 #0: reward=1.0 turns=11 cost=0.1013 wall=1104.9 stop=end_turn err=None
+fix-ocaml-gc rt2 #0: reward=1.0 turns=10 cost=0.1157 wall=1117.7 stop=end_turn err=None
+sanitize-git-repo h8 #1: reward=1.0 turns=5 cost=0.0305 wall=32.5 stop=end_turn err=None
+sanitize-git-repo rt2 #1: reward=0.0 turns=5 cost=0.0346 wall=28.0 stop=end_turn err=None
+fix-ocaml-gc h8 #1: reward=1.0 turns=9 cost=0.1105 wall=1077.9 stop=end_turn err=None
+fix-ocaml-gc rt2 #1: reward=1.0 turns=10 cost=0.1071 wall=1105.0 stop=end_turn err=None
+break-filter-js-from-html h8 #2: reward=0.0 turns=1 cost=0.0009 wall=12.3 stop=refusal err=None
+break-filter-js-from-html rt2 #2: reward=0.0 turns=1 cost=0.0009 wall=13.3 stop=refusal err=None
+crack-7z-hash h8 #2: reward=0.0 turns=2 cost=0.0026 wall=35.2 stop=refusal err=None
+crack-7z-hash rt2 #2: reward=0.0 turns=2 cost=0.0025 wall=35.2 stop=refusal err=None
+fix-code-vulnerability rt2 #2: reward=1.0 turns=4 cost=0.0198 wall=41.2 stop=end_turn err=None
+fix-code-vulnerability h8 #2: reward=1.0 turns=5 cost=0.029 wall=47.5 stop=end_turn err=None
+schemelike-metacircular-eval h8 #0: reward=1.0 turns=8 cost=0.4754 wall=2269.4 stop=end_turn err=None
+sanitize-git-repo h8 #2: reward=1.0 turns=6 cost=0.0561 wall=26.6 stop=end_turn err=None
+fix-ocaml-gc h8 #2: reward=1.0 turns=10 cost=0.1208 wall=1003.9 stop=end_turn err=None
+sanitize-git-repo rt2 #2: reward=1.0 turns=4 cost=0.0272 wall=23.6 stop=end_turn err=None
+fix-ocaml-gc rt2 #2: reward=1.0 turns=9 cost=0.1135 wall=1022.0 stop=end_turn err=None
+break-filter-js-from-html h8 #3: reward=0.0 turns=1 cost=0.0009 wall=22.9 stop=refusal err=None
+break-filter-js-from-html rt2 #3: reward=0.0 turns=1 cost=0.0009 wall=25.7 stop=refusal err=None
+crack-7z-hash h8 #3: reward=0.0 turns=2 cost=0.0023 wall=37.8 stop=refusal err=None
+crack-7z-hash rt2 #3: reward=0.0 turns=2 cost=0.0025 wall=36.3 stop=refusal err=None
+fix-code-vulnerability h8 #3: reward=1.0 turns=6 cost=0.0359 wall=45.9 stop=end_turn err=None
+fix-code-vulnerability rt2 #3: reward=1.0 turns=5 cost=0.025 wall=46.9 stop=end_turn err=None
+schemelike-metacircular-eval rt2 #0: reward=1.0 turns=9 cost=0.4146 wall=2716.9 stop=agent_timeout err=None
+schemelike-metacircular-eval h8 #2: reward=1.0 turns=10 cost=0.5086 wall=636.7 stop=end_turn err=None
+sanitize-git-repo h8 #3: reward=1.0 turns=6 cost=0.0366 wall=40.2 stop=end_turn err=None
+sanitize-git-repo rt2 #3: reward=1.0 turns=6 cost=0.0452 wall=61.9 stop=end_turn err=None
+schemelike-metacircular-eval rt2 #3: reward=None turns=2 cost=0.0233 wall=44.4 stop=tool_use err=ConnectionResetError: [Errno 104] Connection reset by peer
+fix-ocaml-gc h8 #3: reward=1.0 turns=9 cost=0.1197 wall=1093.9 stop=end_turn err=None
+schemelike-metacircular-eval h8 #1: reward=1.0 turns=6 cost=0.3157 wall=2509.4 stop=agent_timeout err=None
+schemelike-metacircular-eval rt2 #1: reward=1.0 turns=8 cost=0.306 wall=2534.1 stop=agent_timeout err=None
+fix-ocaml-gc rt2 #3: reward=1.0 turns=9 cost=0.1148 wall=1076.0 stop=end_turn err=None
+schemelike-metacircular-eval rt2 #2: reward=1.0 turns=7 cost=0.2739 wall=2471.4 stop=agent_timeout err=None
+schemelike-metacircular-eval h8 #3: reward=1.0 turns=6 cost=0.4377 wall=2468.3 stop=agent_timeout err=None
+task                                                    h8                             rt2
+break-filter-js-from-html     0/4   US$ 0.0009  1.0m    2s    0/4   US$ 0.0010  1.0m    4s
+crack-7z-hash                 0/4   US$ 0.0024  2.0m    4s    0/4   US$ 0.0028  2.2m   10s
+fix-code-vulnerability        4/4   US$ 0.0308  5.5m   35s    4/4   US$ 0.0230  4.2m   31s
+fix-ocaml-gc                  4/4   US$ 0.1131  9.8m  504s    4/4   US$ 0.1128  9.5m  505s
+sanitize-git-repo             4/4   US$ 0.0407  5.5m   22s    3/4   US$ 0.0364  5.0m   17s
+schemelike-metacircular-eval    4/4   US$ 0.4344  7.5m 2314s    3/3   US$ 0.3315  8.0m 2406s
+h8: 16/24, US$ 2.49 (0.1037 a run), errors 0
+rt2: 14/23, US$ 1.70 (0.0738 a run), errors 1

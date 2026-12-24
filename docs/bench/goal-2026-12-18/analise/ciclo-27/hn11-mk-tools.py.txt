@@ -1,0 +1,131 @@
+"""Cycle 27: writes four tools of the H-N11 A/B from the reviewed ones of the H-N10 A/B (its driver and checkout script before their
+constants were filled, its arm asserts, its guard test). Every replacement is counted; any other count, a leftover of the H-N10 names or
+an existing target with other bytes stops it with nothing written. Run once, for the record of where the four files come from; the
+constants of the PR are filled later by helpers/fill-ab-consts.py.
+Usage: hn11-mk-tools.py [--dry]"""
+
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+OLD = Path(__file__).resolve().parent / "hn10-unfilled"
+SUITE = "4c0268c145fc66b2f859be40491951df55525a654fc09e34094c6c109c53386d"
+OLD_SUITE = "e8253efc117d91e6a550d537d6d7482f0d905970fdc20366458bb93db6b7ea9a"
+assert hashlib.sha256((T18 / "ab-hn11-suite.json").read_bytes()).hexdigest() == SUITE
+
+# (source, its sha256, target, mode, blocks); @@...@@ marks a name that must stay as it is in the H-N10 files
+RUN = [
+    (
+        "# SUITE_JSON = the A/B suite written by `hn10-suite.py --repo <checkout> --out SUITE_JSON` (R = custom-memory-heap-crash,\n"
+        "# plus 5 guards).\n",
+        "# SUITE_JSON = the A/B suite written by `hn11-suite.py --repo <checkout> --predict <json> --answered <json> --out SUITE_JSON`\n"
+        "# (7 R tasks plus 6 guards).\n",
+    ),
+    ("[BUDGET_USD=300]", "[BUDGET_USD=700]"),
+    ("BUDGET_USD=${BUDGET_USD:-300} #", "BUDGET_USD=${BUDGET_USD:-700} #"),
+    (
+        """# Pace per trial at --jobs 6 (hours of wall clock per trial, all six jobs busy): a whole trial, setup and verifier included,
+# took 48-270 s in round (i), mean 88 s: 88 / 3600 / 6 = 0.0041 h per trial, rounded up.
+HOURS_R=0.005
+HOURS_GUARD=0.005
+R_TASKS=terminal-bench/custom-memory-heap-crash
+# Load limit for wait-quiet.sh (prereg amendments of 2026-12-22): 20 instead of its default 10. The host has 24 threads; stored
+# runs show no change of accuracy between a load of 12-24 and under 12, and a fall from 24 on. The memory rule and the "no other
+# heavy work" rule stay at their defaults.
+""",
+        """# Pace per trial at --jobs 6 (hours of wall clock per trial). `sota run` starts a repetition only when the last trial of the one
+# before has ended, so the longest task of each repetition sets the pace: 520 trials in 2.0-2.1 h (research/cycle27/ab-hours.py),
+# 0.0040 h each, rounded up.
+HOURS_R=0.0045
+HOURS_GUARD=0.0045
+R_TASKS=terminal-bench/bn-fit-modify,terminal-bench/merge-diff-arc-agi-task,terminal-bench/regex-log
+R_TASKS+=,terminal-bench/sparql-university,terminal-bench/sqlite-db-truncate,terminal-bench/torch-tensor-parallelism
+R_TASKS+=,terminal-bench/write-compressor
+# Load limit for wait-quiet.sh (prereg, "Desenho"): 20 instead of its default 10. The stored runs of these 13 tasks passed 197 of
+# 197 under a load of 12 and 91 of 93 between 12 and 24. The memory rule and the "no other heavy work" rule stay at their
+# defaults.
+""",
+    ),
+    (
+        f"# SUITE_SHA256: sha256 of ab-hn10-suite.json, the registered draw of 2026-12-22 02:00.\nSUITE_SHA256={OLD_SUITE}\n",
+        f"# SUITE_SHA256: sha256 of ab-hn11-suite.json, the registered draw of 2026-12-22 11:41.\nSUITE_SHA256={SUITE}\n",
+    ),
+    (
+        'if len(set(tasks)) != 6: bad.append("tasks are not 6 distinct tasks (1 R + 5 guards)")',
+        'if len(set(tasks)) != 13: bad.append("tasks are not 13 distinct tasks (7 R + 6 guards)")',
+    ),
+    (
+        """for f in ab-hn10-run.sh ab-hn10-checkout.sh hn10-ab-analyze.py test_hn10_analyze.py test_hn10_guard.py hn10-suite.py hn10-manip-check.sh \\
+  hn10-manip-diff.py hn10-arm-asserts.py test_hn10_manip.py hn10-ab-prereg.md hn10-power.py hn10-veto.py round-i-analyze.py \\
+  round-i-resume.py ratelimit.py fresh-token.sh archive-round.sh bench-busy.sh round-ii-armenv.sh probe/run-probe2.sh \\
+  probe/stub-script.py; do
+""",
+        """for f in ab-hn11-run.sh ab-hn11-checkout.sh hn11-ab-analyze.py @@h10@@-ab-analyze.py test_hn11_analyze.py test_hn11_guard.py \\
+  hn11-suite.py hn11-manip-check.sh hn11-manip-diff.py @@h10@@-manip-diff.py hn11-arm-asserts.py test_hn11_manip.py \\
+  hn11-ab-prereg.md hn11-power.py round-i-analyze.py round-i-resume.py ratelimit.py fresh-token.sh archive-round.sh \\
+  bench-busy.sh round-ii-armenv.sh probe/run-probe2.sh probe/stub-script.py; do
+""",
+    ),
+    (
+        """# manipulation check, zero tokens: the bundle against the local fake server (no CPU quota here, no systemd scope), treatment env
+# then NYCODE_BASH_PIPE_CRASH=0; the first requests must be equal and the scripted `| tail -1` command whose first program is
+# killed by SIGSEGV must carry the pipeline note in the treatment only (before any paid call)
+""",
+        """# manipulation check, zero tokens: the bundle against the local fake server with a PATH that lacks python3, file and xxd,
+# treatment env then NYCODE_HEADLESS_SAVINGS=0; the first requests may differ only by the two <rules> lines (control) and the line
+# after <cwd> (treatment), and no arm may change its system prompt or its tools in the next request (before any paid call)
+""",
+    ),
+    ("(the R task HOURS_R per trial, guard trials HOURS_GUARD)", "(the R tasks HOURS_R per trial, guard trials HOURS_GUARD)"),
+]
+CHECKOUT = [RUN[4]]
+GUARD = [
+    (
+        f'SUITE_FILE = HERE / "ab-hn10-suite.json"  # the registered draw of 2026-12-22 02:00\nSUITE_SHA = "{OLD_SUITE}"\n',
+        f'SUITE_FILE = HERE / "ab-hn11-suite.json"  # the registered draw of 2026-12-22 11:41\nSUITE_SHA = "{SUITE}"\n',
+    ),
+    ('spec_from_file_location("analysis", HERE / "hn10-ab-analyze.py")', 'spec_from_file_location("analysis", HERE / "@@h10@@-ab-analyze.py")'),
+]
+FILES = [
+    (OLD / "ab-hn10-run.sh", "ab-hn11-run.sh", 0o755, RUN),
+    (OLD / "ab-hn10-checkout.sh", "ab-hn11-checkout.sh", 0o755, CHECKOUT),
+    (T18 / "hn10-arm-asserts.py", "hn11-arm-asserts.py", 0o755, []),
+    (T18 / "test_hn10_guard.py", "test_hn11_guard.py", 0o755, GUARD),
+]
+RENAMES = [
+    ("nycode-pipe-crash-off", "nycode-savings-off"),
+    ("NYCODE_BASH_PIPE_CRASH", "NYCODE_HEADLESS_SAVINGS"),
+    ("feat/bash-pipe-crash", "feat/headless-savings"),
+    ("cycle 26", "cycle 27"),
+    ("H-N10", "H-N11"),
+    ("HN10", "HN11"),
+    ("hn10", "hn11"),
+]
+
+out = {}
+for src, target, mode, blocks in FILES:
+    t = src.read_text()
+    sha = hashlib.sha256(t.encode()).hexdigest()[:16]
+    for old, new in blocks:
+        n = t.count(old)
+        assert n == 1, f"{src.name}: {n} matches of {old[:80]!r}"
+        t = t.replace(old, new)
+    counts = [t.count(a) for a, _ in RENAMES]
+    for a, b in RENAMES:
+        t = t.replace(a, b)
+    left = re.findall(r"hn10|HN10|H-N10|pipe.crash|PIPE_CRASH|cycle 26|heap-crash|02:00", t)
+    assert not left, f"{target}: left {left}"
+    t = t.replace("@@h10@@", "hn10")
+    assert "@@" not in t.replace('[@]"', "").replace("[@]}", "") or "@@h10" not in t
+    out[target] = (t, mode)
+    long = [i for i, ln in enumerate(t.splitlines(), 1) if len(ln) > 140]
+    print(f"{src.name} {sha} -> {target}: {len(blocks)} blocks, renames {counts}, {len(t.splitlines())} lines, over 140: {long}")
+for target, (t, mode) in out.items():
+    p = T18 / target
+    assert not p.exists() or p.read_text() == t, f"{p} exists with other bytes"
+    if "--dry" not in sys.argv:
+        p.write_text(t)
+        p.chmod(mode)
+        print("wrote", target, hashlib.sha256(t.encode()).hexdigest()[:16])

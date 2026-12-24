@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Cycle 12 scouting 2026-12-21 (read-only, exploratory, decides nothing): tool calls per run before the final answer,
+D2 screen (both arms, per task, with pass counts) and round (i) Nycode TB, as quantiles; for thresholds N, the share of
+round (i) TB runs and of their cost with at least N tool calls (where a reminder gated on N would fire).
+Usage: tool-calls-dist.py <d2 dir> <round (i) TB dir>"""
+
+import json
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+
+def calls_and_cost(td: str) -> tuple[int, float] | None:
+    try:
+        t = json.loads((Path(td) / "agent" / "trajectory.json").read_text())
+    except (OSError, ValueError):
+        return None
+    n = sum(len(s.get("tool_calls") or []) for s in t["steps"] if s.get("source") == "agent")
+    return n, float((t.get("final_metrics") or {}).get("total_cost_usd") or 0.0)
+
+
+d2 = Path(sys.argv[1]) / "arms"
+per = defaultdict(lambda: defaultdict(list))
+for arm in ("nycode", "nycode-verify-reminder"):
+    for line in (d2 / arm / "runs.jsonl").open():
+        r = json.loads(line)
+        cc = calls_and_cost(r.get("trial_dir") or "")
+        if cc:
+            per[str(r["task_id"]).split("/")[-1]][arm].append((cc[0], bool(r.get("passed"))))
+print("D2 per task: control calls (pass) | reminder calls (pass)")
+for t in sorted(per):
+    c, m = per[t]["nycode"], per[t]["nycode-verify-reminder"]
+    print(f"  {t:28} {sorted(x for x, _ in c)} ({sum(p for _, p in c)}) | {sorted(x for x, _ in m)} ({sum(p for _, p in m)})")
+runs = []
+for line in (Path(sys.argv[2]) / "arms" / "nycode" / "runs.jsonl").open():
+    r = json.loads(line)
+    cc = calls_and_cost(r.get("trial_dir") or "")
+    if cc:
+        runs.append((cc[0], cc[1], bool(r.get("passed"))))
+ns = [n for n, _, _ in runs]
+print(f"round (i) Nycode TB tool calls: n {len(runs)} quartiles {statistics.quantiles(ns, n=4)}")
+tot = sum(c for _, c, _ in runs)
+fails = sum(not p for _, _, p in runs)
+for N in (3, 5, 8, 10, 15):
+    sel = [x for x in runs if x[0] >= N]
+    print(f"  N>={N:2}: runs {len(sel) / len(runs):.2f} cost {sum(c for _, c, _ in sel) / tot:.2f} "
+          f"failures {sum(not p for _, _, p in sel)}/{fails}")  # fmt: skip

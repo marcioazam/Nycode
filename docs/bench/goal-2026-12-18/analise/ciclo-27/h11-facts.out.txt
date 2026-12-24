@@ -1,0 +1,5 @@
+3578 runs; calls citing NYCODE_: {'bash': 1} in 1 runs ['dna-insert']
+edits {'edit': 42} failed: [('File has not been read yet', 21), ('Could not find the exact text in /app/attack.c. The old text must match exactly ', 1)]
+bash timeout argument: {'<=120': 18467, '<=600': 5162, '<=1800': 1564, 'none': 151, '>1800': 4}
+messages with 2+ calls: 1773 patterns (L look, E bash, X edit/write): [('EL', 895), ('E', 538), ('L', 221), ('XE', 64), ('LE', 23), ('EX', 17), ('X', 15)]
+messages with bash-look-bash: extra seconds of a blocking wait 0.0 over 3578 runs

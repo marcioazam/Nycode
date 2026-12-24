@@ -1,0 +1,13 @@
+"""custom-memory-heap-crash: passes per stored round, Nycode, from tokens.jsonl (every run) and the trial path."""
+import json, re
+from collections import OrderedDict
+rows = [json.loads(x) for x in open("/tmp/goal18/c26/tokens.jsonl")]
+rows = [r for r in rows if r["task"] == "custom-memory-heap-crash"]
+by = OrderedDict()
+for r in sorted(rows, key=lambda r: r["trial"]):
+    k = re.sub(r"^.*/\.local/state/bench/", "", r["trial"]).split("/")
+    key = "/".join(k[:1]) if k else "?"
+    by.setdefault(key, []).append(bool(r["ok"]))
+for k, v in by.items():
+    print(f"{sum(v)}/{len(v)}  {k}")
+print(sum(map(sum, by.values())), "/", sum(map(len, by.values())))

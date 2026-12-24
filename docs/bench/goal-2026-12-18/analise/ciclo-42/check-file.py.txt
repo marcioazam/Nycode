@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Cycle 42: where the runs of quote-emu.py put their check: in the command itself (here-document to an interpreter), in a file under /tmp, or in a file of the
+project, and whether that file is still there at the end (no rm of it). Numbers only. Usage: check-file.py <label> ..."""
+import collections, json, re, sys
+from pathlib import Path
+HERE = Path(__file__).resolve().parent
+for label in sys.argv[1:]:
+    d = HERE / "out" / label
+    c = collections.defaultdict(collections.Counter)
+    names = collections.Counter()
+    for f in sorted((d / "transcripts").glob("*.json")):
+        m = re.fullmatch(r"(.+)-(ft5-n|ft5|ft4-n|ft4|rt2-n|rt2|rt|none|w1-n|h8-nr|l8-nr|h8-n|c1-n|c2-n|ft2-n|h8|q1|q2|f1|t1|ft2|ft|none)-(\d+)", f.stem)
+        msgs = json.loads(f.read_text()); msgs = msgs if isinstance(msgs, list) else msgs["messages"]
+        cmds = [str((b.get("input") or {}).get("command") or "") for x in msgs if x["role"] == "assistant" for b in x["content"] if b.get("type") == "tool_use"]
+        text = "\n".join(cmds)
+        files = {p for p, body in re.findall(r"(?:cat|tee)\s*>?\s*(\S+)\s*<<\s*['\"]?(\w+)", text)} | set(re.findall(r">\s*(\S+\.py)\b", text))
+        kinds = set()
+        for p in files:
+            i = text.find(p); chunk = text[i:i + 6000]
+            if not re.search(r"\bassert\b", chunk.split("\nE\n")[0][:5000]) or re.search(r"^(people|src|app)/", p): continue
+            tmp = p.startswith("/tmp") or "mktemp" in p or p.startswith("$")
+            removed = bool(re.search(rf"\brm\b[^\n]*{re.escape(p.split('/')[-1])}", text))
+            is_test = bool(re.search(r"test|check|/t\.py|conf", p))
+            if not is_test: continue
+            kinds.add("file under /tmp" if tmp else "project file, removed" if removed else "PROJECT FILE LEFT")
+            if not tmp and not removed: names[m[1] + ": " + p] += 1
+        if re.search(r"python3?\s+-\s*<<|python3?\s*<<", text): kinds.add("inline")
+        for k in kinds or {"no check found"}: c[m[2]][k] += 1
+        c[m[2]]["runs"] += 1
+    print("==", label)
+    for a, v in c.items(): print("  ", a, dict(v))
+    print("   left:", dict(names.most_common(12)))

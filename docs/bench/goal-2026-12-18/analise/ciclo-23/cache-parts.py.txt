@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Cycle 23 (2026-12-21, read-only, exploratory, decides nothing): cost of round (i) TB by price kind (input, output,
+cache read, cache write) and by position (first request against the later ones), per Pi-format arm, and how the first
+request splits into read / write / uncached: does a run ever read the shared prefix (tools + system) that an earlier run
+of the same arm wrote?
+Usage: cache-parts.py <round (i) tb dir>"""
+
+import json
+import statistics
+import sys
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+PRICE = {"input": 2e-6, "output": 10e-6, "cacheRead": 0.1e-6, "cacheWrite": 2.5e-6}
+
+
+def main() -> None:
+    rd = Path(sys.argv[1])
+    for arm in ("nycode", "pi-vanilla"):
+        first = {k: [] for k in PRICE}
+        later = {k: [] for k in PRICE}
+        shapes, spent, growth = Counter(), 0.0, []
+        for line in (rd / "arms" / arm / "runs.jsonl").read_text().splitlines():
+            r = json.loads(line)
+            us = [m.get("usage") or {} for m in messages(Path(str(r["trial_dir"]).replace("~", str(Path.home()), 1)))
+                  if m.get("role") == "assistant"]  # fmt: skip
+            us = [u for u in us if sum(int(u.get(k) or 0) for k in PRICE)]
+            if not us:
+                continue
+            spent += float(r["cost_usd"])
+            for k in PRICE:
+                first[k].append(int(us[0].get(k) or 0))
+                later[k].append(sum(int(u.get(k) or 0) for u in us[1:]))
+            shapes["read" if us[0].get("cacheRead") else "", "write" if us[0].get("cacheWrite") else ""] += 1
+            growth.append(sum(int(u.get("cacheWrite") or 0) for u in us[1:]) / max(1, len(us) - 1))
+        n = len(first["input"])
+        print(f"{arm}: {n} runs, US$/run {spent / n:.4f}")
+        for name, d in (("first request", first), ("later requests", later)):
+            print(f"   {name}: " + "; ".join(
+                f"{k} {statistics.mean(v):.0f} tok = {sum(v) * PRICE[k] / spent:.3f} of the cost" for k, v in d.items()))  # fmt: skip
+        print("   first request medians: " + ", ".join(f"{k} {statistics.median(v):.0f}" for k, v in first.items())
+              + f"; shapes {dict(shapes)}; later cache write per request median {statistics.median(growth):.0f}")  # fmt: skip
+
+
+if __name__ == "__main__":
+    main()

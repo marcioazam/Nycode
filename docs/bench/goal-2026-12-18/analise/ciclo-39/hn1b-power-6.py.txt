@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Cycle 39: P(ADOTA) of the H-N1' A/B with make-doom-for-mips and train-fasttext in R (6 tasks), by k. Same model as hn1b-power-5.py: control =
+stored rates; e = share of the reached failures that the reminder fixes in the other four tasks; doom and ft = pass rate of those two with the
+treatment; guard of 19 tasks x k 4 at 0.95 with a uniform harm d. Hours at 6 jobs, one batch: runs of 14 min (doom), 29 min (fasttext) and
+3.3 min (the others), 12% idle. Usage: hn1b-power-6.py [sims]"""
+
+import sys
+
+import numpy as np
+
+N = int(sys.argv[1]) if len(sys.argv) > 1 else 20_000
+KG, GUARD = 4, 19
+C = np.array([0.20, 0.24, 0.04, 0.26])  # raman-fitting, mteb-leaderboard, dna-insert, video-processing
+REACH = np.array([0.80, 0.60, 0.37, 0.15])
+DOOM, FT = 5 / 42, 4 / 42
+rng = np.random.default_rng(20270126)
+
+
+def adopts(k: int, e: float, doom: float, ft: float, d: float) -> tuple[float, float]:
+    pc, pt = np.append(C, [DOOM, FT]), np.append(C + e * REACH, [doom, ft])
+    c, t = rng.binomial(k, pc, (N, 6)) / k, rng.binomial(k, pt, (N, 6)) / k
+    delta = (t - c).mean(1)
+    se = np.sqrt(((t * (1 - t) + c * (1 - c)) / k).sum(1)) / 6
+    one = (delta > 0) & (delta >= 0.8416 * se)
+    gc, gt = rng.binomial(KG, 0.95, (N, GUARD)), rng.binomial(KG, 0.95 - d, (N, GUARD))
+    five = (t - c).sum(1) + (gt - gc).sum(1) / KG >= -1e-9
+    veto = gt.sum(1) <= gc.sum(1) - 6
+    return float((one & five & ~veto).mean()), float(one.mean())
+
+
+for k in (8, 10, 12, 16):
+    hours = 2 * k * (14 + 29 + 4 * 3.3) / 60 / 6 * 1.12
+    print(f"\nk = {k}: parte B ~{hours:.1f} h\n| e | doom | fasttext | d = 0 | d = 0,03 | d = 0,05 |\n|---|---|---|---|---|---|")
+    for e, doom, ft in ((0.0, DOOM, FT), (0.10, DOOM, FT), (0.0, 0.40, FT), (0.10, 0.60, 0.30), (0.10, 0.85, 0.50), (0.20, 0.85, 0.70)):
+        x = [adopts(k, e, doom, ft, d) for d in (0.0, 0.03, 0.05)]
+        print(f"| {e:.2f} | {doom:.2f} | {ft:.2f} | {x[0][0]:.2f} ({x[0][1]:.2f}) | {x[1][0]:.2f} | {x[2][0]:.2f} |".replace(".", ","))

@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Cycle 12 (exploratory): H-N1' veto behaviour. Guard: 26 TB tasks at 4/4 in round (i), k = 2 per arm, veto when
+treatment passes <= control - m (of 52). Internal: 50 tasks, k = 3, veto at <= control - m (of 150), per-task control
+rates from the round (i) Nycode pass share clipped to [0.02, 1 - q] (q = 0.01 or 0.03, as in the H-N8 prereg).
+Monte Carlo (20,000) of the veto rate for m = 4, 5, 6 under no effect and under a uniform drop d in every task.
+Usage: hn1b-veto.py <round (i) internal dir>"""
+
+import json
+import random
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+SIMS = 20000
+rng = random.Random(20261221)
+
+
+def veto_rate(rates: list[float], k: int, drop: float, margin: int) -> float:
+    hits = 0
+    for _ in range(SIMS):
+        c = sum(rng.random() < p for p in rates for _ in range(k))
+        t = sum(rng.random() < max(0.0, p - drop) for p in rates for _ in range(k))
+        hits += t <= c - margin
+    return hits / SIMS
+
+
+per = defaultdict(list)
+for runs in (Path(sys.argv[1]) / "nycode").glob("*/runs.jsonl"):
+    for line in runs.open():
+        r = json.loads(line)
+        per[(runs.parent.name, r["task_id"])].append(bool(r["passed"]))
+internal = [sum(v) / len(v) for v in per.values()]
+print(f"internal tasks {len(internal)}, observed mean {sum(internal) / len(internal):.3f}")
+for name, rates, k in (
+    ("guard p=0.90", [0.9] * 26, 2),
+    ("guard p=0.95", [0.95] * 26, 2),
+    ("internal q=.01", [min(max(p, 0.02), 0.99) for p in internal], 3),
+    ("internal q=.03", [min(max(p, 0.02), 0.97) for p in internal], 3),
+):
+    for m in (4, 5, 6):
+        row = "  ".join(f"drop {d:.2f}: {veto_rate(rates, k, d, m):.3f}" for d in (0.0, 0.05, 0.10, 0.15))
+        print(f"{name:14} k {k} margin {m}: {row}")

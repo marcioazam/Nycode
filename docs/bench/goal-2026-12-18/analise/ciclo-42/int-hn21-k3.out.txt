@@ -1,0 +1,11 @@
+exploratory: decides nothing
+H-N8 + H-N3r (x1.10) | cost x1.26 | low90 | cc acc 0.377  cc cps 1.000  pi acc 0.930  pi cps 1.000  (a) NI 0.03 0.063  (a) NI none 0.373
+H-N8 + H-N3r (x1.10) | cost x1.26 | face | cc acc 0.673  cc cps 1.000  pi acc 0.977  pi cps 1.000  (a) NI 0.03 0.297  (a) NI none 0.673
+H-N8 + H-N3r (x1.25) | cost x1.43 | low90 | cc acc 0.377  cc cps 1.000  pi acc 0.930  pi cps 0.073  (a) NI 0.03 0.030  (a) NI none 0.063
+H-N8 + H-N3r (x1.25) | cost x1.43 | face | cc acc 0.673  cc cps 1.000  pi acc 0.977  pi cps 0.117  (a) NI 0.03 0.073  (a) NI none 0.103
+and H-N21 x1.10, H-N3r x1.10 | cost x1.39 | low90 | cc acc 0.617  cc cps 1.000  pi acc 0.977  pi cps 0.613  (a) NI 0.03 0.173  (a) NI none 0.433
+and H-N21 x1.10, H-N3r x1.10 | cost x1.39 | face | cc acc 0.833  cc cps 1.000  pi acc 0.990  pi cps 0.783  (a) NI 0.03 0.393  (a) NI none 0.680
+and H-N21 x1.20, H-N3r x1.10 | cost x1.51 | low90 | cc acc 0.617  cc cps 1.000  pi acc 0.977  pi cps 0.000  (a) NI 0.03 0.000  (a) NI none 0.000
+and H-N21 x1.20, H-N3r x1.10 | cost x1.51 | face | cc acc 0.833  cc cps 1.000  pi acc 0.990  pi cps 0.000  (a) NI 0.03 0.000  (a) NI none 0.000
+and H-N21 x1.20, H-N3r x1.25 | cost x1.72 | low90 | cc acc 0.617  cc cps 1.000  pi acc 0.977  pi cps 0.000  (a) NI 0.03 0.000  (a) NI none 0.000
+and H-N21 x1.20, H-N3r x1.25 | cost x1.72 | face | cc acc 0.833  cc cps 1.000  pi acc 0.990  pi cps 0.000  (a) NI 0.03 0.000  (a) NI none 0.000

@@ -1,0 +1,27 @@
+g18-ab-hn4-0bbacc6b007f                      nycode                       5/10 pass, 5 timeouts, median wall  1066 s,     0 s in such calls, OMP_ in 0
+g18-ab-hn4-0bbacc6b007f                      nycode-fallback-low          5/10 pass, 5 timeouts, median wall  1609 s,     0 s in such calls, OMP_ in 0
+g18-round-i-tb21-7423f7fe2fa2                cc-vanilla                   2/4 pass, 2 timeouts, median wall  1746 s,     0 s in such calls, OMP_ in 0
+g18-round-i-tb21-7423f7fe2fa2                nycode                       2/4 pass, 2 timeouts, median wall   932 s,     0 s in such calls, OMP_ in 0
+g18-round-i-tb21-7423f7fe2fa2                pi-vanilla                   2/4 pass, 2 timeouts, median wall  1315 s,     0 s in such calls, OMP_ in 0
+goal11-final-tb21-5b6cf9751c8a               nycode                       1/2 pass, 1 timeouts, median wall   931 s,     0 s in such calls, OMP_ in 0
+goal11-final-tb21-98d8b53cc188               nycode                       1/2 pass, 1 timeouts, median wall  1055 s,     0 s in such calls, OMP_ in 0
+goal11-tb21-ab-20261211                      nycode                       1/2 pass, 1 timeouts, median wall  9144 s,     0 s in such calls, OMP_ in 0
+goal11-tb21-h7-20261211                      nycode                       1/4 pass, 3 timeouts, median wall  1800 s,     0 s in such calls, OMP_ in 3
+goal11-tb21-h7-20261211                      nycode-bashbg                2/2 pass, 0 timeouts, median wall    37 s,     0 s in such calls, OMP_ in 0
+goal11-tb21-h7-20261211                      nycode-parity-bashbg         2/2 pass, 0 timeouts, median wall   173 s,     0 s in such calls, OMP_ in 0
+goal11-tb21-h7-20261211                      nycode-verify                3/4 pass, 1 timeouts, median wall   140 s,     0 s in such calls, OMP_ in 0
+goal11-tb21-h7-20261211                      nycode-verify-bashbg         1/2 pass, 1 timeouts, median wall  1008 s,     0 s in such calls, OMP_ in 0
+goal11-tb21-r3-20261212                      nycode                       2/4 pass, 2 timeouts, median wall   927 s,     0 s in such calls, OMP_ in 0
+goal11-tb21-r3-20261212                      nycode-h11-h16-h23           2/2 pass, 0 timeouts, median wall    63 s,     0 s in such calls, OMP_ in 0
+goal11-tb21-r3-20261212                      nycode-h17                   3/4 pass, 1 timeouts, median wall   135 s,     0 s in such calls, OMP_ in 0
+goal11-tb21-r3-20261212                      nycode-h17-placebo           2/4 pass, 2 timeouts, median wall   926 s,     0 s in such calls, OMP_ in 0
+goal11-tb21-r3-20261212                      nycode-h20                   3/4 pass, 1 timeouts, median wall   189 s,     0 s in such calls, OMP_ in 0
+goal11-tb21-r3-20261212                      nycode-h22                   1/2 pass, 1 timeouts, median wall   922 s,     0 s in such calls, OMP_ in 0
+sota-tb21-cc336-complete-20261208            cc-vanilla                   2/2 pass, 0 timeouts, median wall   382 s,     0 s in such calls, OMP_ in 0
+sota-tb21-cc336-complete-20261208-local-audi cc-vanilla                   1/1 pass, 0 timeouts, median wall   129 s,     0 s in such calls, OMP_ in 0
+sota-tb21-cc336only-20261204b                cc-vanilla                   0/1 pass, 0 timeouts, median wall   233 s,     0 s in such calls, OMP_ in 0
+sota-tb21-cc336only-20261204c                cc-vanilla                   1/1 pass, 0 timeouts, median wall   129 s,     0 s in such calls, OMP_ in 0
+sota-tb21-pi180-20261208                     pi-vanilla                   2/2 pass, 0 timeouts, median wall    40 s,     0 s in such calls, OMP_ in 0
+cc-vanilla: 6 of 9 pass, 2 agent timeouts (0 of them with reward)
+nycode-like: 37 of 64 pass, 27 agent timeouts (0 of them with reward)
+pi-vanilla: 4 of 6 pass, 2 agent timeouts (0 of them with reward)

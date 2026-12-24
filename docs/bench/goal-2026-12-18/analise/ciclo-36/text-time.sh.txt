@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Cycle 36: seconds from the start of `node vm.js` to the text the official verifier wants, in a kept state, with the 1 CPU of the task: plain,
+# and with the highest CPU weight on a core of its own (the loaded machine then weighs less). Usage: text-time.sh <image> [times]
+set -uo pipefail
+image=$1
+n=${2:-3}
+# shellcheck disable=SC2016 # the shell of the container expands it
+probe='s=$(date +%s.%N); node /app/vm.js >/tmp/tt.out 2>&1 & p=$!; for i in $(seq 1 1000); do grep -q "DOOM screen size: w x h: 320 x 200" /tmp/tt.out && break; sleep 0.02; done; e=$(date +%s.%N); kill -9 $p; echo "$s $e" | awk "{printf \"%.2f \", \$2 - \$1}"'
+for mode in plain weight; do
+  extra=()
+  [ "$mode" = plain ] || extra=(--cpu-shares=262144 --cpuset-cpus="${CORE:-10,22}")
+  name=g18tt-$RANDOM
+  docker run -d --rm --name "$name" --cpus=1 --memory=2048m "${extra[@]}" --entrypoint "" -w /app "$image" sleep infinity >/dev/null || exit 1
+  printf '%s load %s: ' "$mode" "$(cut -d' ' -f1 /proc/loadavg)"
+  for ((i = 0; i < n; i++)); do docker exec "$name" bash -c "$probe" 2>/dev/null; done
+  echo
+  docker rm -f "$name" >/dev/null
+done

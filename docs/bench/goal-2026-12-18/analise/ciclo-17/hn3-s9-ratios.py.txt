@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Cycle 17 (read-only, exploratory): per-task median turns and cost ratios (treatment / control) in the three H-N3 S9
+screens of 2026-12-18 (v1, v2, v3), the shape the bench-pr gate reads (per-task ratio of medians, then the median over
+tasks; limit 1.25 since ADR-0060). Usage: hn3-s9-ratios.py <docs/bench/goal-2026-12-18/triagens>"""
+
+import json
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+SCREENS = {"v1": "hn3-s9-54e547d8fe6b", "v2": "hn3-s9-d01ba51dafe2", "v3": "hn3-s9-ec6a6754569b"}
+
+
+def rows(p: Path) -> dict[str, list[dict]]:
+    out: dict[str, list[dict]] = defaultdict(list)
+    for line in p.open():
+        r = json.loads(line)
+        out[r["task_id"]].append(r)
+    return out
+
+
+def main() -> None:
+    root = Path(sys.argv[1])
+    for name, d in SCREENS.items():
+        ctl, trt = rows(root / d / "nycode" / "runs.jsonl"), rows(root / d / "nycode-regression-test" / "runs.jsonl")
+        tr, cr = [], []
+        print(f"== {name} ({d})")
+        for t in sorted(ctl):
+            mt = statistics.median(r["turns"] for r in trt[t]) / statistics.median(r["turns"] for r in ctl[t])
+            mc = statistics.median(r["cost_usd"] for r in trt[t]) / statistics.median(r["cost_usd"] for r in ctl[t])
+            tr.append(mt)
+            cr.append(mc)
+            pt, pc = sum(bool(r["passed"]) for r in trt[t]), sum(bool(r["passed"]) for r in ctl[t])
+            print(f"  {t:28} turns x{mt:.2f} cost x{mc:.2f} pass {pt}/{len(trt[t])} vs {pc}/{len(ctl[t])}")
+        print(f"  median over tasks: turns x{statistics.median(tr):.2f} cost x{statistics.median(cr):.2f}")
+
+
+if __name__ == "__main__":
+    main()

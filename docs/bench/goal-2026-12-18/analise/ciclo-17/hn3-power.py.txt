@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Cycle 17 (2026-12-21 ~17:40, exploratory, decides nothing; read-only on round (i) data): how far would H-N3 v3
+(regression-test rule, beh-short-contract 0/3 -> 3/3 in both S9 screens of 2026-12-18) move the internal part of
+criterion (a) in round (ii)? Wraps research/cycle9/power-design.py (imported unchanged) with:
+- scenarios I2 (H-N7 as measured + H-N8 best case, cycle 9) and I3 = I2 + s9/beh-short-contract 20/20;
+- the Nycode arm's internal cost scaled by NYSCALE (env, default 1.0; the S9 screens measured ~1.2x per run);
+- the TB part skipped (tb_part returns nothing; cycle 9 already reads it).
+Usage: NYSCALE=1.2 hn3-power.py --wt <checkout> --tb <TB dir> --int <internal dir> --ks-int 3 [--sims 300]"""
+
+import importlib.util
+import os
+import random
+import sys
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+PD = Path.home() / ".local/state/bench/goal18-tools/research/cycle9/power-design.py"
+
+
+def main() -> int:
+    spec = importlib.util.spec_from_file_location("pd", PD)
+    assert spec and spec.loader
+    pd = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pd)
+    scale = float(os.environ.get("NYSCALE", "1.0"))
+    i2 = pd.INTERNAL["I2"]
+    pd.INTERNAL.clear()
+    pd.INTERNAL.update({"I2": i2, "I3": {**i2, "s9/beh-short-contract": [20, 20]}})
+    print(f"hn3-power: Nycode internal cost scale {scale}")
+
+    def internal_part(rng: random.Random, pr2: Any, sp: Any, it: dict, fits: dict, k: int, sims: int, boot: int
+                      ) -> dict[str, int]:  # fmt: skip
+        hits: dict[str, int] = defaultdict(int)
+        for _ in range(sims):
+            s = {g: {arm: pd.sim_arm(rng, pr2.draw(rng, fits[arm], it[g][arm][0]), it[g][arm][1],
+                                     scale if arm == "nycode" else 1.0, k)
+                     for arm in pr2.ARMS} for g in it}  # fmt: skip
+            tasks = {g: sorted(s[g]["nycode"]) for g in it}
+            all_ok = dict.fromkeys(pd.MARGINS, True)
+            for ref in pr2.REFS:
+                cand = [s[g]["nycode"][t] for g in it for t in tasks[g]]
+                p_acc, _, share = pd.compare(sp, cand, [s[g][ref][t] for g in it for t in tasks[g]], boot)
+                acc, cps = pd.ok(p_acc, pr2.P_MIN), pd.ok(share, pr2.P_MIN)
+                los = [sp.bca_ci([s[g]["nycode"][t][0] - s[g][ref][t][0] for t in tasks[g]], sp.ALPHA_90, boot,
+                                 sp.SEED)[0] for g in it]  # fmt: skip
+                hits[f"{ref[:2]} acc"] += acc
+                hits[f"{ref[:2]} cps"] += cps
+                for m in pd.MARGINS:
+                    ni = m is None or all(round(lo, 9) > -m for lo in los)
+                    if m is not None:
+                        hits[f"{ref[:2]} NI{m:.2f}"] += ni
+                    all_ok[m] &= acc and cps and ni
+            for m in pd.MARGINS:
+                hits[f"(a) NI {'none' if m is None else f'{m:.2f}'}"] += all_ok[m]
+        return hits
+
+    pd.internal_part = internal_part
+    pd.tb_part = lambda *args, **kwargs: {}
+    sys.argv = [str(PD), *sys.argv[1:], "--ks-tb", "4"]
+    return int(pd.main())
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""Cycle 49, zero cost: time and money of one repetition of the internal suites in round (i), per suite, and how sure each task is (9 runs of the three arms agree).
+Stored rows only, decides nothing. Usage: int-time.py"""
+
+import json
+from collections import defaultdict
+from pathlib import Path
+
+RI = Path.home() / ".local/state/bench/g18-round-i-int-7423f7fe2fa2"
+ARMS = ("nycode", "cc-vanilla", "pi-vanilla")
+rows: dict = defaultdict(lambda: defaultdict(list))
+for arm in ARMS:
+    for f in (RI / arm).glob("*/runs.jsonl"):
+        for r in map(json.loads, f.read_text().splitlines()):
+            if r.get("passed") is not None:
+                rows[f.parent.name, r["task_id"]][arm].append((bool(r["passed"]), float(r.get("cost_usd") or 0), float(r.get("wall_s") or 0)))
+tot = [0.0, 0.0]
+for g in sorted({k[0] for k in rows}):
+    ts = [k for k in rows if k[0] == g]
+    sure = [k for k in ts if len({x[0] for a in ARMS for x in rows[k][a]}) == 1]
+    c = [sum(sum(x[1] for x in rows[k][a]) / max(1, len(rows[k][a])) for k in ks for a in ARMS) for ks in (ts, sure)]
+    w = [sum(sum(x[2] for x in rows[k][a]) / max(1, len(rows[k][a])) for k in ks for a in ARMS) / 3600 for ks in (ts, sure)]
+    tot[0] += c[0]
+    tot[1] += w[0]
+    print(f"{g:7} {len(ts):3} tasks, {len(sure):3} sure; one repetition US$ {c[0]:5.2f} (sure {c[1]:5.2f}), {w[0]:5.2f} h of runs (sure {w[1]:5.2f}); in doubt: "
+          + ("(security, names left out)" if g in ("s1-sec", "s11") else ", ".join(f"{k[1]} {'/'.join(str(sum(x[0] for x in rows[k][a])) for a in ARMS)}" for k in ts if k not in sure)))
+print(f"all: US$ {tot[0]:.2f} and {tot[1]:.2f} h of runs per repetition of the three arms")

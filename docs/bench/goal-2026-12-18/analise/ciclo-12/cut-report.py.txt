@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""One-off: cut `fmt` and `report` (from `def fmt(` up to the blank lines before `def measure(`) out of
+hn1b-ab-analyze.py, after they were moved to hn1b-ab-report.py. Refuses unless both anchors appear exactly once."""
+
+import sys
+from pathlib import Path
+
+p = Path.home() / ".local/state/bench/goal18-tools/hn1b-ab-analyze.py"
+text = p.read_text()
+a, b = "\ndef fmt(x: object, n: int = 4) -> str:\n", "\ndef measure(a: argparse.Namespace)"
+if text.count(a) != 1 or text.count(b) != 1 or text.index(a) > text.index(b):
+    sys.exit("anchors not found exactly once, in order")
+i, j = text.index(a), text.index(b)
+cut = text[i:j]
+if "def report(res: dict) -> str:" not in cut or "def " in cut.replace("def fmt(", "").replace("def report(", ""):
+    sys.exit("the cut holds something besides fmt and report")
+p.write_text(text[:i] + text[j:])
+print(f"cut {cut.count(chr(10))} lines")

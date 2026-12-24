@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Cycle 48 (written 2026-12-23 17:34, before any data of round (ii); decides nothing): P(internal part of (a), aggregate only) by the repetitions of the internal suites when s8,
+where the three arms passed 36 of 36 in round (i) and which is 60% of the cost, runs fewer times than the rest. Outcomes, credit rule and functions of
+../cycle45/int-check-hn25.py. The dollars are the round (i) cost of one repetition of the three arms: s8 6.10, the other five 4.04.
+Usage: int-k-split.py [--sims 400] [--boot 400]"""
+
+import importlib.util
+import random
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+T18 = HERE.parents[1]
+S = T18.parent
+sims, boot = (int(sys.argv[sys.argv.index(n) + 1]) if n in sys.argv else d for n, d in (("--sims", 400), ("--boot", 400)))
+
+
+def load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+ic = load("ic", HERE.parent / "cycle45/int-check-hn25.py")
+pd = load("pd", HERE.parent / "cycle9/power-design.py")
+pr2 = pd.load("pr2", T18 / "power-round-ii.py")
+sys.path.insert(0, str(Path.home() / "source/nycode-bench-g18"))
+from bench import runners, stats  # noqa: E402
+from bench.sota import stats_paired as sp  # noqa: E402
+
+INT = S / "g18-round-i-int-7423f7fe2fa2"
+ria = pr2.load_module("ria", T18 / "round-i-analyze.py")
+rows = lambda arm, p, g: ria.symmetric(ria.mark_terminal(arm, ria.rows_of(p), g), runners, stats)  # noqa: E731
+raw = {g: {arm: pr2.tally(rows(arm, INT / arm / g / "runs.jsonl", INT / arm / g), runners, stats) for arm in pr2.ARMS} for g in pr2.GROUPS}
+fits = {arm: pr2.fit_eb([v for g in raw for v in raw[g][arm][0].values()]) for arm in pr2.ARMS}
+sim_arm, K8 = pd.sim_arm, [3]
+pd.sim_arm = lambda rng, p, costs, scale, k: sim_arm(rng, p, costs, scale, K8[0] if all(t.startswith("hard-") for t in p) else k)
+pd.MARGINS = (None,)  # only the aggregate: the owner's A1
+for label in ("A/B of H-N25 as predicted, no check", "check 27/29/29 of 30"):
+    it = {g: dict(v) for g, v in raw.items()}
+    for key, c in {**ic.OUTCOMES[label], ic.NOTICE: (30, 30, 0, 0)}.items():
+        g, t = key.split("/")
+        counts, costs = it[g]["nycode"]
+        it[g] = {**it[g], "nycode": ({**counts, t: (ic.credited("low90", *c, *counts[t]) * c[1], c[1])}, costs)}
+    for k, k8 in ((20, 20), (20, 5), (20, 3), (10, 10), (10, 3), (30, 3)):
+        K8[0] = k8
+        h = pd.internal_part(random.Random(20261223), pr2, sp, it, fits, k, sims, boot)
+        print(f"{label} | s8 {k8:2}, the rest {k:2} | US$ {6.10 * k8 + 4.04 * k:5.0f} | cc acc {h['cc acc'] / sims:.3f}  pi acc {h['pi acc'] / sims:.3f}  (a) {h['(a) NI none'] / sims:.3f}", flush=True)

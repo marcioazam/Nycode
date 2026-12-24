@@ -1,0 +1,170 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): turns that only ask what the environment has, in round (i) TB.
+A probe segment is `which`/`command -v`/`X --version`, `python3 -c "import X; print(...)"`, `pip list|show`, `nproc`, `free`,
+`cat /etc/os-release` and the like (filters and `echo` allowed). A turn is
+  probe    every call is bash and every segment is a probe (at least one real probe);
+  missing  every call failed only because a program or module is not installed (as in first-note2.py);
+  other.
+Prints how many turns of each kind come after the first bash turn, what they ask, and the cost if each were folded into the
+next turn: upper = cost(F), lower = min(cost(F), cost(N)).
+Usage: probe-turns.py <round (i) TB dir> [--arm nycode] [--show N]"""
+
+import argparse
+import json
+import math
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("--arm", default="nycode")
+ap.add_argument("--show", type=int, default=0)
+a = ap.parse_args()
+IN, OUT, CR, CW = 2.0, 10.0, 0.10, 2.50
+CMD = re.compile(r"(?:^|: )([A-Za-z0-9_.+/-]+): (?:command )?not found\s*$")
+MOD = re.compile(r"ModuleNotFoundError: No module named '([A-Za-z0-9_]+)")
+FILTER = {"head", "tail", "grep", "egrep", "wc", "sort", "uniq", "tr", "cut", "echo", "true", ":", "printf", "sed", "awk", "cat", "tee", "xargs"}
+INFO = {"nproc", "free", "df", "uname", "lscpu", "nvidia-smi", "ulimit", "whoami", "id", "hostname", "env", "printenv", "arch", "getconf", "lsb_release", "locale", "date"}
+LOOK = {"which", "type", "whereis", "hash"}
+PYIMP = re.compile(r"""^python[0-9.]*\s+-c\s+(['"])(.*)\1\s*$""", re.S)
+PYLINE = re.compile(r"^\s*(?:import [\w., ]+|from [\w.]+ import [\w., *]+|print\(.*(?:__version__|version|get_config|cpu_count|is_available|'ok'|\"ok\"|ok|OK).*\)|print\([\w.,_ '\"]*\)|)\s*$")
+
+
+def split(cmd: str) -> list[str]:
+    out, cur, q, i = [], "", "", 0
+    while i < len(cmd):
+        c = cmd[i]
+        if q:
+            cur += c
+            if c == q:
+                q = ""
+        elif c in "'\"":
+            q = c
+            cur += c
+        elif c in "\n;|&":
+            if c == "&" and cur.endswith(">"):
+                cur += c
+            else:
+                out.append(cur)
+                cur = ""
+        else:
+            cur += c
+        i += 1
+    out.append(cur)
+    return [re.sub(r"\s*\d?>+\s*(?:&\d|/dev/null)", "", s).strip() for s in out if s.strip()]
+
+
+def kind(seg: str) -> tuple[str, str]:
+    """(probe|filter|other, what it asks)"""
+    s = re.sub(r"^(?:(?:sudo|time|command|exec)\s+(?!-v)|timeout\s+\S+\s+|[A-Z_]+=\S*\s+|[({!]\s*|for \w+ in [^;]*$|do\s+|then\s+)*", "", seg).strip(" )}")
+    if not s or s in ("do", "done", "then", "fi", "else"):
+        return "filter", ""
+    w = s.split()
+    h = w[0].split("/")[-1]
+    if h in LOOK or (h == "command" and "-v" in w[1:2]):
+        return "probe", "which " + " ".join(x for x in w[1:] if not x.startswith("-"))
+    if h == "cat" and len(w) > 1 and all(re.match(r"/etc/(os-release|issue|debian_version)|/proc/(cpuinfo|meminfo)|/sys/fs/cgroup", x) for x in w[1:]):
+        return "probe", "os/cpu/mem"
+    if h in INFO:
+        return "probe", "os/cpu/mem"
+    if h == "ls" and len(w) > 1 and all(x.startswith("-") or re.match(r"/(usr/)?(local/)?(s?bin|lib|include)", x) or x.startswith("/opt") for x in w[1:]):
+        return "probe", "ls system dirs"
+    m = PYIMP.match(s)
+    if m:
+        body = [x for x in re.split(r"[\n;]", m.group(2)) if x.strip()]
+        if body and all(PYLINE.match(x) for x in body):
+            return "probe", "python modules"
+        return "other", ""
+    if h.startswith("pip") and w[1:2] and w[1] in ("list", "show", "freeze", "--version"):
+        return "probe", "pip list"
+    if h.startswith("python") and w[1:4] == ["-m", "pip", "list"]:
+        return "probe", "pip list"
+    if h in ("dpkg", "dpkg-query", "rpm", "conda", "npm", "apt-cache", "gem", "opam", "R") and any(x in w[1:] for x in ("-l", "-W", "-s", "list", "policy", "-qa", "ls", "--version", "show")):
+        return "probe", "package list"
+    if h == "apt" and "list" in w[1:]:
+        return "probe", "package list"
+    if len(w) == 2 and w[1] in ("--version", "-version", "-V", "version", "--help", "-v"):
+        return "probe", "version " + h
+    if h in FILTER:
+        return ("other", "") if h == "cat" and len(w) > 1 else ("filter", "")
+    return "other", ""
+
+
+def text(m: dict) -> str:
+    c = m.get("content")
+    if isinstance(c, str):
+        return c
+    return "\n".join(str(b.get("text") or "") for b in c or [] if isinstance(b, dict))
+
+
+def missed(t: str) -> bool:
+    return any(("not found" in x and CMD.search(x)) or ("ModuleNotFoundError" in x and MOD.search(x)) for x in t.split("\n"))
+
+
+pos: Counter[tuple[str, str]] = Counter()
+asks: Counter[str] = Counter()
+cost, wall = defaultdict(list), defaultdict(list)
+nt = shown = 0
+for line in (Path(a.root) / "arms" / a.arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    task = r["task_id"].split("/")[-1]
+    ms = messages(Path(r["trial_dir"]))
+    res = {m.get("toolCallId"): m for m in ms if m.get("role") == "toolResult"}
+    turns = []
+    for m in ms:
+        if m.get("role") != "assistant" or not m.get("usage"):
+            continue
+        u = m["usage"]
+        usd = (u.get("input", 0) * IN + u.get("output", 0) * OUT + u.get("cacheRead", 0) * CR + u.get("cacheWrite", 0) * CW) / 1e6
+        calls = [b for b in m.get("content") or [] if isinstance(b, dict) and b.get("type") == "toolCall"]
+        bash = [b for b in calls if str(b.get("name")).lower() == "bash"]
+        tool = sum(float((res.get(b.get("id")) or {}).get("durationMs") or 0) / 1000 for b in calls)
+        k, what = "other", []
+        if bash and len(bash) == len(calls):
+            segs = [kind(s) for b in bash for s in split(str((b.get("arguments") or {}).get("command") or ""))]
+            fails = sum(1 for b in bash if (x := res.get(b.get("id"))) and missed(text(x)) and (x.get("isError") or len(text(x)) < 250))
+            if segs and all(s[0] != "other" for s in segs) and any(s[0] == "probe" for s in segs):
+                k, what = "probe", [s[1] for s in segs if s[0] == "probe"]
+            elif fails == len(bash):
+                k = "missing"
+        turns.append((usd, 1.0 + 0.0077 * u.get("output", 0) + tool, k, what, bool(bash)))
+    nt += len(turns)
+    seen = False
+    s: dict[str, list[float]] = defaultdict(lambda: [0.0] * 4)
+    for i, (usd, sec, k, what, b) in enumerate(turns):
+        if k != "other":
+            pos[(k, "later" if seen else "first bash turn")] += 1
+            if seen:
+                nxt = turns[i + 1] if i + 1 < len(turns) else (usd, sec)
+                v = s[k]
+                v[0] += usd
+                v[1] += min(usd, nxt[0])
+                v[2] += sec
+                v[3] += min(sec, nxt[1])
+                for w in set(what):
+                    asks[w.split(" ")[0] if w.startswith("version") else ("which" if w.startswith("which") else w)] += 1
+                if k == "probe" and shown < a.show:
+                    shown += 1
+                    print("   ", task, i, what[:6])
+        seen = seen or b
+    cost[task].append((sum(t[0] for t in turns), {k: (v[0], v[1]) for k, v in s.items()}))
+    wall[task].append((float(r["wall_s"]), {k: (v[2], v[3]) for k, v in s.items()}))
+print(f"arm {a.arm}: {nt} turns;", ", ".join(f"{k[0]} ({k[1]}) {n}" for k, n in sorted(pos.items())))
+print("  later probe turns ask:", ", ".join(f"{k} {n}" for k, n in asks.most_common(12)))
+
+
+def geo(d: dict, kinds: tuple[str, ...], j: int) -> float:
+    v = []
+    for w in d.values():
+        full = sum(x[0] for x in w)
+        less = full - sum(x[1].get(k, (0.0, 0.0))[j] for x in w for k in kinds)
+        v.append(math.log(less / full))
+    return math.exp(sum(v) / len(v))
+
+
+for name, ks in (("missing", ("missing",)), ("probe", ("probe",)), ("both", ("missing", "probe"))):
+    print(f"  {name:8} per-task geometric mean: cost x{geo(cost, ks, 0):.4f} (upper) x{geo(cost, ks, 1):.4f} (lower); wall x{geo(wall, ks, 0):.4f} x{geo(wall, ks, 1):.4f}")

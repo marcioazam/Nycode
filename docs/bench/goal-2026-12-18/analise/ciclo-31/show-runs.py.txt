@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Cycle 31 (read-only): the steps of the emulator runs of one config after the refused call: every command, the start and end of its result,
+and the final answer. Usage: show-runs.py <out/label> <config> [--chars 900] [--only 0,1]"""
+
+import argparse
+import json
+from pathlib import Path
+
+ap = argparse.ArgumentParser()
+ap.add_argument("out", type=Path)
+ap.add_argument("config")
+ap.add_argument("--chars", type=int, default=900)
+ap.add_argument("--only", default="")
+a = ap.parse_args()
+only = {int(x) for x in a.only.split(",") if x}
+rows = {(r["config"], r["i"]): r for r in map(json.loads, (a.out / "results.jsonl").read_text().splitlines())}
+
+
+def clip(s: str) -> str:
+    return s if len(s) <= a.chars else f"{s[: a.chars // 2]} […] {s[-a.chars // 2 :]}"
+
+
+for i in sorted(i for c, i in rows if c == a.config and (not only or i in only)):
+    r = rows[a.config, i]
+    msgs = json.loads(next((a.out / "transcripts").glob(f"*-{a.config}-{i}.json")).read_text())
+    print(f"\n===== {a.config} #{i} reward {r['reward']} turns {r['turns']}")
+    for m in msgs[1:]:
+        blocks = m["content"] if isinstance(m["content"], list) else [{"type": "text", "text": m["content"]}]
+        for b in blocks:
+            if b["type"] == "tool_use":
+                print("  CALL", b["name"], clip(json.dumps(b["input"], ensure_ascii=False)))
+            elif b["type"] == "tool_result":
+                t = b["content"] if isinstance(b["content"], str) else "\n".join(x.get("text", "") for x in b["content"])
+                print("  RESULT", clip(t).replace("\n", "\n         "))
+            elif b["type"] == "text" and b["text"].strip():
+                print(f"  {m['role'].upper()}", clip(b["text"]))

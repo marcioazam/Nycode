@@ -1,0 +1,94 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): are the stored cache-warming refreshes pure cache reads, and did the
+next real request find the whole prefix?
+For every `cache_warm` entry of the round (i) TB sessions: the real request it follows (the last message with usage and its
+prompt size), seconds since that message, tokens read and written, its cost; then the next real request with the seconds since
+the last refresh, tokens read / written, and how much of the previous prompt it had to write again.
+Usage: warm-check.py <round (i) TB dir> [--arm nycode] [--sum]"""
+
+import argparse
+import json
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("--arm", default="nycode")
+ap.add_argument("--sum", action="store_true", help="only the totals")
+a = ap.parse_args()
+
+
+def iso(s: str) -> float:
+    return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+
+
+def prompt(u: dict) -> int:
+    return u.get("input", 0) + u.get("cacheRead", 0) + u.get("cacheWrite", 0)
+
+
+n = wrote = 0
+usd = usd_write = 0.0
+order: dict[int, list[int]] = defaultdict(lambda: [0, 0, 0])  # position in the pause: refreshes, with a write, tokens written
+nxt = [0, 0, 0]  # real requests after a pause with refreshes, whole prefix read, tokens written again
+for line in (Path(a.root) / "arms" / a.arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    for f in sorted((Path(r["trial_dir"]) / "agent").glob("**/sessions/**/*.jsonl")):
+        raw = f.read_text(encoding="utf-8")
+        if '"cache_warm"' not in raw:
+            continue
+        if not a.sum:
+            print(r["task_id"].split("/")[-1], Path(r["trial_dir"]).name[-7:])
+        last = None  # (time, usage, entry timestamp)
+        warm: list[tuple[float, dict]] = []
+        for s in raw.split("\n"):
+            if not s:
+                continue
+            e = json.loads(s)
+            if e.get("type") == "usage" and e.get("kind") == "cache_warm":
+                u = e["usage"]
+                t = iso(e["timestamp"])
+                warm.append((t, u))
+                n += 1
+                usd += u["cost"]["total"]
+                usd_write += u["cost"].get("cacheWrite", 0)
+                k = len(warm)
+                o = order[min(k, 4)]
+                o[0] += 1
+                if u.get("cacheWrite", 0) > 0:
+                    wrote += 1
+                    o[1] += 1
+                    o[2] += u["cacheWrite"]
+                if not a.sum and last:
+                    lu = last[1]
+                    print(
+                        f"   refresh {k}: +{t - last[0]:6.0f} s after the message (+{t - last[2]:6.0f} s after its entry; request started {last[3]:5.0f} s before its entry),"
+                        f" read {u['cacheRead']:6d} wrote {u['cacheWrite']:6d} US$ {u['cost']['total']:.4f};"
+                        f" previous request: input {lu.get('input', 0)} read {lu.get('cacheRead', 0)} wrote {lu.get('cacheWrite', 0)} out {lu.get('output', 0)} = prompt {prompt(lu)}"
+                    )
+                continue
+            m = e.get("message") or {}
+            if e.get("type") != "message" or m.get("role") != "assistant" or not m.get("usage"):
+                continue
+            u = m["usage"]
+            if not prompt(u):
+                continue
+            t = float(m.get("timestamp") or 0) / 1000
+            te = iso(e["timestamp"])
+            if warm and last:
+                nxt[0] += 1
+                base = prompt(last[1])
+                again = max(0, base - u.get("cacheRead", 0))
+                nxt[1] += again <= 200
+                nxt[2] += again if again > 200 else 0
+                if not a.sum:
+                    print(
+                        f"   next real request: +{t - warm[-1][0]:.0f} s after the last refresh, model {m.get('model')}, read {u.get('cacheRead', 0)} wrote {u.get('cacheWrite', 0)};"
+                        f" of the earlier prompt {base} tokens, {again} written again"
+                    )
+            last = (t, u, te, te - t)
+            warm = []
+        if warm and not a.sum:
+            print(f"   no real request after the last {len(warm)} refreshes")
+print(f"arm {a.arm}: {n} refreshes, {wrote} with a cache write; US$ {usd:.4f}, of which cache writes US$ {usd_write:.4f}")
+print("  position in the pause (4 = 4th and later): " + ", ".join(f"{k}: {v[0]} refreshes, {v[1]} wrote, {v[2]} tokens" for k, v in sorted(order.items())))
+print(f"  real requests after a refreshed pause {nxt[0]}: {nxt[1]} read the whole earlier prompt, {nxt[2]} tokens written again in the others")

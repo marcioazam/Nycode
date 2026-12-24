@@ -1,0 +1,5 @@
+raman-fitting #0: none 1 (10 msgs, 52 s, US$ 0.056)
+raman-fitting #2: none 0 (15 msgs, 85 s, US$ 0.092)
+raman-fitting #1: none 0 (16 msgs, 96 s, US$ 0.125), offer 0 (2 msgs, 7 s, US$ 0.014), current 0 (2 msgs, 7 s, US$ 0.012)
+raman-fitting #3: none 1 (9 msgs, 42 s, US$ 0.042)
+raman-fitting #6: CalledProcessError: Command '['docker', 'commit', 'g18emu-8aac1f1781', 'g18c46s:raman-fitting-6-821945']' returned non-zero exit status 130.

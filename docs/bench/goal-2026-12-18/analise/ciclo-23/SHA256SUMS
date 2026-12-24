@@ -1,0 +1,9 @@
+c2a3702cc95162d4bd8f41d57cbf9e12fefe5c25302465717791784410eb7c90  ./cache-parts.out.txt
+fbf7b1b41124e614799918e966ba32b75e0aeb05b3557494e0742dc16d0f6fe7  ./cache-parts.py.txt
+259fca23f686c42b2742c3d649de3881fff0db9ee8fcbdb14a5cb09175c6ba3c  ./cost-by-task.out.txt
+7b89c4260abdfa4a517f2be8d8070cc804edc49017cf2cd579f1b552110a761a  ./cost-by-task.py.txt
+0c596f194a846e7f60a67f07eab918621c4f58e273e7d3014574f6263a8c7578  ./output-kinds-no-refusal.out.txt
+2ca732f45ea8e13a847ba4ceb8097da76eeb4aff555f28f9efba570293454b7d  ./output-kinds.out.txt
+a56f74093cffd1b6a23e39710ade6a70be6cfb6d1dded461c5eb52cdeeb16de4  ./output-kinds.py.txt
+4089a6734c3f4dd339612e977ce8981e1bbed572e53c05a96282b8a2b99a2100  ./resent-lines.out.txt
+d174ac169cbedcf9dac0ac4496ce5e70d10bbf1c8d706f87902c0ced0dd80728  ./resent-lines.py.txt

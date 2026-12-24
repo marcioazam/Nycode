@@ -1,0 +1,510 @@
+#!/usr/bin/env python3
+"""Cycle 22 (2026-12-21; read-only, no cost; written, and corrected twice, before any H-N6, H-N8, H-N1' or H-N3r A/B
+result was read): what one A/B says in the frame of round (i) (81 TB tasks and 50 internal tasks, arm nycode). One JSON
+line, the item stack-choice.py takes and power-round-ii.py --adopted reads: TB accuracy delta and cost-per-run ratio,
+the counts of the internal R tasks and the internal cost ratio. Arms, tasks, reps and assumptions of each hypothesis are
+the table CASES, from its prereg; nothing is typed by hand but the PR number.
+  M: the A/B's TB tasks; R: M, or the tasks of `own` when the prereg keeps the others as a guard out of its TB aggregate
+  (H-N6, H-N9, H-N10, H-N11); K_t, C_t: mean cost per run in the A/B, control and treatment; K1_t: the same over the
+  round (i) runs
+  L_t: mean over the runs of an arm of (cost of the last model call if the change acts on the run, else 0)
+  registered   = [sum over R of C_t + sum outside R of K1_t] / [sum over R of K_t + sum outside R of K1_t]
+                 (round-ii-prereg-draft.md, as hn4-ab-analyze.py: no extra outside R)
+  extrapolated = 1 + [sum over M of X_t + r x sum outside M of L_t (round (i) runs)] / sum over the 81 of K1_t
+                 r = sum over M minus own of X_t / sum over the same tasks of L_t  (the extra in units of the last call)
+    between the arms: X_t = C_t - K_t, L_t of the control runs
+    after the marker (D2; the change is one message at the end of the run, so nothing differs before it):
+                 X_t = mean cost after the marker in the treated runs, L_t of the same runs (last call before it)
+    H-N1' since 2026-12-22 23:55, before its PR and any data: the change also acts before the marker (the turn that comes back after 120 s),
+                 almost only in tasks that the A/B runs (cycle39/held-calls.out: 164 of 170 calls): X_t between the arms, r after the marker
+    no task outside `own` in the A/B (H-N13, H-N15: one task): r = 0
+  cost  = max(extrapolated, registered) when the prereg expects the effect outside M too (H-N8, H-N1', H-N3r; with a
+          marker, extrapolated is the reading after it); registered when the prereg assumes no effect there (H-N6,
+          H-N9, H-N10, H-N11), unless the IC90 of extrapolated is above 1: then the extra is not noise and the larger
+          counts
+  delta = sum over R of (treatment rate - control rate) / 81   (the registered definition: no change outside R)
+  internal cost = sum over the 50 tasks of the mean cost per run, treatment / control (1.0 when the A/B ran none)
+Why the last call: an extra step costs about one call at the final context. A model, not a finding: on D2 the extra
+per last call goes from -0.6 to 6.4 by task, and a model by run cost fits as well (note, Limites).
+Scoring: the record's symmetric reading (round-i-analyze.py: an agent timeout fails; infrastructure rows out), then the
+counted runs must be exactly tasks x reps, once each, with a numeric cost and a session log with a model call.
+IC90 of extrapolated: 2,000 resamples of the runs within task and arm.
+Exit: 0 printed; 2 the data does not have that shape (a running A/B has no meta.json yet).
+Usage: ab-tb-scale.py --case <name> --ab <A/B dir> [--pr N] [--wt <round (i) checkout>] [--round-i-tb DIR]
+       [--round-i-int DIR] | --self-test"""
+
+import argparse
+import contextlib
+import hashlib
+import importlib.util
+import io
+import json
+import random
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any, NamedTuple
+
+HERE = Path(__file__).resolve().parent
+TOOLS = HERE.parents[1]
+STATE = Path.home() / ".local/state/bench"
+RI_SHA, RI_ARMS = "7423f7fe2fa2c0d92ef01979ed31ff4d5e1955ab", {"nycode", "cc-vanilla", "pi-vanilla"}
+N_TB, K_TB, N_INT, K_INT = 81, 4, 50, 3
+BOOT, SEED, MARKER = 2000, 20261221, "verify-reminder"
+# task -> [(passed, cost, last call cost if the change acts on the run else 0, cost after the marker)]
+Runs = dict[str, list[tuple[float, float, float, float]]]
+
+
+class Case(NamedTuple):
+    trt: str
+    ctl: str
+    parts: dict[str, tuple[int, int]]  # directory of each TB part under the A/B dir -> (tasks, reps)
+    outside: str = "same"  # what the prereg assumes on the TB tasks the A/B did not run: same | none
+    own: frozenset[str] = frozenset()
+    min_calls: int = 0  # above 0: the change acts only on a run with this many model calls or more and a tool call
+    marker: bool = False  # the change leaves a session entry, and what it costs is what comes after it
+    before: bool = False  # it also changes the run before the entry: inside the A/B's tasks the extra is the difference between the arms
+    carries: bool = False  # both arms already have the reminder of an earlier hypothesis, so the entry can be in any run and says nothing
+    internal: dict[str, int] | None = None  # None: not measured; else the reps of the internal R tasks (others: 3)
+    internal_groups: tuple[tuple[str, ...], int] | None = None  # the A/B ran only these groups, with these reps: elsewhere the arms send the same request
+    internal_same: frozenset[str] = frozenset()  # and, inside these groups, not these tasks, for the same reason
+
+
+CASES = {
+    "H-N6": Case(
+        "nycode", "nycode-abs-paths-off", {".": (7, 12)}, outside="none", own=frozenset({"install-windows-3.11"})
+    ),
+    "H-N8": Case(
+        "nycode",
+        "nycode-verify-off",
+        {".": (11, 8)},
+        internal={"s5/multi-timekit": 20, "s4/plan-people-store-v2": 20},
+    ),
+    "H-N1'": Case(
+        "nycode",
+        "nycode-verify-reminder-off",
+        {"part-b": (6, 10), "part-c": (19, 4)},  # as amended on 2026-12-22 and 23, before the PR and any data
+        min_calls=8,
+        marker=True,
+        before=True,
+        internal={},
+    ),
+    "H-N3r": Case("nycode", "nycode-regression-off", {".": (17, 8)}, internal={"s9/beh-short-contract": 10}),
+    "D2": Case("nycode-verify-reminder", "nycode", {".": (11, 4)}, marker=True),  # validation of the tool, not a PR
+    # Added on 2026-12-22, before any of the three A/Bs started
+    "H-N9": Case(
+        "nycode",
+        "nycode-cpu-limit-off",
+        {".": (8, 10)},
+        outside="none",
+        own=frozenset({"extract-moves-from-video", "feal-linear-cryptanalysis"}),
+    ),
+    "H-N10": Case(
+        "nycode", "nycode-pipe-crash-off", {".": (6, 20)}, outside="none", own=frozenset({"custom-memory-heap-crash"})
+    ),
+    # Added on 2026-12-22 at 23:55, before either A/B started
+    "H-N13": Case("nycode", "nycode-arg-note-off", {".": (1, 20)}, outside="none", own=frozenset({"mteb-retrieve"})),
+    "H-N15": Case(
+        "nycode", "nycode-left-running-off", {".": (1, 12)}, outside="none", own=frozenset({"install-windows-3.11"})
+    ),
+    # Added on 2026-12-23 at 05:15, before the A/B started: the request acts in the three tasks of the suite and in no other
+    "H-N19": Case(
+        "nycode",
+        "nycode-typed-result-off",
+        {".": (3, 20)},
+        outside="none",
+        own=frozenset({"chess-best-move", "constraints-scheduling", "torch-tensor-parallelism"}),
+        carries=True,  # its branch is on top of #668, and its own request has the same entry; added on 2026-12-23 at 06:20, before the A/B
+    ),
+    # Added on 2026-12-23 at 15:07 and cut down at 16:15 (H-N27 and H-N29 closed without an A/B), before the PR and any data: the two tasks whose request changes
+    "H-N28": Case(
+        "nycode",
+        "nycode-traits-off",
+        {".": (2, 20)},
+        outside="none",
+        own=frozenset({"mteb-leaderboard", "sparql-university"}),
+    ),
+    # Added on 2026-12-23 at 08:30, before its PR and any data: it changes only the request of a project with tests, and all of those are in its A/B
+    "H-N24": Case(
+        "nycode",
+        "nycode-verify-after",
+        {".": (6, 3)},
+        outside="none",
+        own=frozenset(t.split("/")[-1] for t in (Path(__file__).resolve().parents[1] / "cycle42/tb-with-tests.txt").read_text().split()),
+        internal={},
+        internal_groups=(("s1-sec", "s8", "s9", "s11"), 5),
+    ),
+    # Added on 2026-12-23 at 13:04, before its PR and any data: it changes the request of 11 internal tasks, all in its A/B, and of one TB task, which no part runs
+    "H-N25": Case(
+        "nycode",
+        "nycode-verify-after",
+        {},
+        outside="none",
+        internal={"s4/plan-people-store-v2": 20, "s4/plan-ask-date-format": 20, "s4/plan-ask-merge-payments": 20, "s4/plan-ask-purge-scope": 20},
+        internal_groups=(("s4",), 5),
+        internal_same=frozenset({"s4/plan-ask-contradiction"}),
+    ),
+    "H-N11": Case(  # cost_usd only, the metric of the final criterion: the A/B itself adds the cache refreshes
+        "nycode",
+        "nycode-savings-off",
+        {".": (13, 20)},
+        outside="none",
+        own=frozenset(
+            {
+                "bn-fit-modify",
+                "merge-diff-arc-agi-task",
+                "regex-log",
+                "sparql-university",
+                "sqlite-db-truncate",
+                "torch-tensor-parallelism",
+                "write-compressor",
+            }
+        ),
+    ),
+}
+
+
+def load(name: str, path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader, path
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def die(msg: str) -> None:
+    print(f"ab-tb-scale: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def mean(runs: Runs, i: int) -> dict[str, float]:
+    return {t: sum(x[i] for x in v) / len(v) for t, v in runs.items()}
+
+
+def scale(
+    base: Runs, ctl: Runs, trt: Runs, own: frozenset[str], marker: bool, before: bool = False
+) -> dict[str, float]:
+    k1, l1, k, c = mean(base, 1), mean(base, 2), mean(ctl, 1), mean(trt, 1)
+    units, target = [t for t in ctl if t not in own], sorted(own) or list(ctl)
+    total, beyond = sum(k1.values()), sum(v for t, v in l1.items() if t not in ctl)
+
+    def extrapolated(extra: dict[str, float], last: dict[str, float]) -> tuple[float, float]:
+        if not units:  # the A/B ran only the tasks of `own`: it measured no extra elsewhere
+            return 0.0, 1 + sum(extra.values()) / total
+        calls = sum(last[t] for t in units)
+        if calls <= 0:
+            die("the change acts on no run of the A/B, or of one of its resamples: r is not defined")
+        r = sum(extra[t] for t in units) / calls
+        return r, 1 + (sum(extra.values()) + r * beyond) / total
+
+    rest = sum(v for t, v in k1.items() if t not in target)
+    out = {"delta": sum(mean(trt, 0)[t] - mean(ctl, 0)[t] for t in target) / len(k1),
+           "registered": (sum(c[t] for t in target) + rest) / (sum(k[t] for t in target) + rest)}  # fmt: skip
+    out["r_arms"], out["arms"] = extrapolated({t: c[t] - k[t] for t in ctl}, mean(ctl, 2))
+    out["r"], out["extrapolated"] = extrapolated(mean(trt, 3), mean(trt, 2)) if marker else (out["r_arms"], out["arms"])
+    if marker and before:
+        out["extrapolated"] = 1 + (sum(c[t] - k[t] for t in ctl) + out["r"] * beyond) / total
+    return out
+
+
+def ic90(
+    base: Runs, ctl: Runs, trt: Runs, own: frozenset[str], marker: bool, before: bool = False
+) -> dict[str, tuple[float, float]]:
+    """of the counted extrapolation and of the one between the arms, on the same resamples"""
+    rng, out = random.Random(SEED), []
+    for _ in range(BOOT):
+        c, t = ({k: rng.choices(v, k=len(v)) for k, v in arm.items()} for arm in (ctl, trt))
+        out.append(scale(base, c, t, own, marker, before))
+    pick = {key: sorted(s[key] for s in out) for key in ("extrapolated", "arms")}
+    return {key: (v[int(0.05 * BOOT)], v[int(0.95 * BOOT) - 1]) for key, v in pick.items()}
+
+
+def cost_of(s: dict[str, float], low: float, outside: str) -> float:
+    """the ratio that counts; low: lower end of the IC90 of the extrapolated reading"""
+    if outside == "none" and low <= 1:
+        return s["registered"]
+    return max(s["extrapolated"], s["registered"])
+
+
+def check_wt(wt: Path) -> None:
+    """the scoring functions come from the round (i) checkout: it must be at the round's commit and clean"""
+
+    def git(*args: str) -> str:
+        done = subprocess.run(["git", "-C", str(wt), *args], check=False, capture_output=True, text=True)
+        return done.stdout.strip()
+
+    if git("rev-parse", "HEAD") != RI_SHA or git("status", "--porcelain"):
+        die(f"{wt} is not a clean checkout of {RI_SHA}")
+
+
+def modules(wt: Path) -> tuple:
+    check_wt(wt)
+    sys.path.insert(0, str(wt))
+    from bench import runners, stats
+    from bench.sota import stats_paired
+
+    return (
+        load("ria", TOOLS / "round-i-analyze.py"),
+        runners,
+        stats,
+        stats_paired,
+        load("egs", HERE / "evidence-gate-scan.py"),
+    )
+
+
+def valid(path: Path, gdir: Path | None, want: dict[str, int], mods: tuple) -> dict[str, list[dict]]:
+    """the runs the registered reading counts, by task: exactly reps 0..want[task]-1, once each, each with a cost"""
+    ria, runners, stats, sp, _ = mods
+    if not path.is_file():
+        die(f"no {path}")
+    rows = ria.symmetric(ria.mark_terminal("nycode", ria.rows_of(path), gdir), runners, stats)
+    by = {t.split("/")[-1]: rs for t, rs in sp.normalize_runs(rows)[0].items()}
+    got = sorted((t, int(r["rep"])) for t, rs in by.items() for r in rs)
+    cells = sorted((t, i) for t, k in want.items() for i in range(k))
+    if got != cells:
+        die(f"{path}: {len(got)} counted runs are not the {len(cells)} cells of the design once each: missing "
+            f"{sorted(set(cells) - set(got))[:3]}, outside {sorted(set(got) - set(cells))[:3]}")  # fmt: skip
+    if any(type(r.get("cost_usd")) not in (int, float) for rs in by.values() for r in rs):
+        die(f"{path}: a counted run has no numeric cost_usd")
+    print(f"read {hashlib.sha256(path.read_bytes()).hexdigest()} {path}")
+    return by
+
+
+def run_of(r: dict, case: Case, treated: bool, egs: Any) -> tuple[float, float, float, float]:
+    trial = Path(r["trial_dir"]).expanduser()
+    log, before, after, fired = egs._session(trial), [], 0.0, False
+    for line in egs._lines(log) if log else []:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if e.get("type") == "custom" and e.get("customType") == MARKER:
+            fired = not case.carries
+        elif e.get("type") == "message" and not fired:
+            before.append(e["message"])
+        elif e.get("type") == "message" and e["message"].get("role") == "assistant":
+            after += float(((e["message"].get("usage") or {}).get("cost") or {}).get("total") or 0.0)
+    f = egs.features(before)
+    if not f["n"]:
+        die(f"{trial}: no model call in the session log")
+    if fired and not (case.marker and treated):
+        die(f"{trial}: the marker is in a run that must not have it")
+    acts = fired if case.marker and treated else not case.min_calls or (f["n"] >= case.min_calls and f["calls"] > 0)
+    return float(r["passed"]), float(r["cost_usd"]), f["last_cost"] if acts else 0.0, after
+
+
+def tb_runs(part: Path, arm: str, shape: tuple[int, int], arms: set[str], case: Case, mods: tuple) -> Runs:
+    if not (part / "meta.json").is_file():
+        die(f"no {part / 'meta.json'}: the round did not end")
+    meta = json.loads((part / "meta.json").read_text())
+    tasks = [str(t).split("/")[-1] for t in meta["tasks"]]
+    if (len(tasks), meta["k"], sorted(meta["arms"])) != (*shape, sorted(arms)) or len(set(tasks)) != len(tasks):
+        die(f"{part}: {len(tasks)} tasks, k {meta['k']}, arms {meta['arms']}; want {shape}, {sorted(arms)}")
+    by = valid(part / "arms" / arm / "runs.jsonl", None, dict.fromkeys(tasks, meta["k"]), mods)
+    return {t: [run_of(r, case, arm == case.trt, mods[4]) for r in rs] for t, rs in by.items()}
+
+
+def internals(
+    case: Case, ab: Path, round_i: Path, n_tasks: int, mods: tuple
+) -> tuple[dict[str, list[int]], dict[str, float]]:
+    """[passes, runs] of the treatment on each internal R task, and the sum over the tasks of the mean cost by arm"""
+    counts, cost, reps, left = {}, {case.trt: 0.0, case.ctl: 0.0}, case.internal or {}, set(case.internal or {})
+    n = 0
+    for group in sorted(p.parent.name for p in (round_i / "nycode").glob("*/runs.jsonl")):
+        tasks = {str(r["task_id"]) for r in mods[0].rows_of(round_i / "nycode" / group / "runs.jsonl")}
+        n += len(tasks)
+        if case.internal_groups and group not in case.internal_groups[0]:
+            gdir = round_i / "nycode" / group
+            by = valid(gdir / "runs.jsonl", gdir, dict.fromkeys(tasks, K_INT), mods)
+            for arm in cost:
+                cost[arm] += sum(sum(float(r["cost_usd"]) for r in rs) / len(rs) for rs in by.values())
+            continue
+        same = {t for t in tasks if f"{group}/{t}" in case.internal_same}
+        if same:  # from round (i), as the groups that the A/B did not run
+            gdir = round_i / "nycode" / group
+            by = valid(gdir / "runs.jsonl", gdir, dict.fromkeys(tasks, K_INT), mods)
+            for arm in cost:
+                cost[arm] += sum(sum(float(r["cost_usd"]) for r in by[t]) / len(by[t]) for t in same)
+        want = {t: reps.get(f"{group}/{t}", case.internal_groups[1] if case.internal_groups else K_INT) for t in tasks - same}
+        for arm in cost:
+            gdir = ab / "internal" / arm / group
+            by = valid(gdir / "runs.jsonl", gdir, want, mods)
+            cost[arm] += sum(sum(float(r["cost_usd"]) for r in rs) / len(rs) for rs in by.values())
+            for key in sorted(f"{group}/{t}" for t in want if f"{group}/{t}" in reps):
+                if arm == case.trt:
+                    rs = by[key.split("/")[1]]
+                    counts[key] = [sum(bool(r["passed"]) for r in rs), len(rs)]
+                    left.discard(key)
+    if n != n_tasks or left:
+        die(f"{round_i}: {n} internal tasks, want {n_tasks}; R tasks not in it: {sorted(left)}")
+    return counts, cost
+
+
+def test_math() -> None:
+    none = frozenset[str]()
+    base: Runs = {t: [(1.0, c, c / 10, 0.0)] for t, c in (("a", 1.0), ("b", 1.0), ("c", 2.0))}
+    ctl: Runs = {"a": [(0.0, 1.0, 0.1, 0.0)]}
+    s = scale(base, ctl, {"a": [(1.0, 1.2, 0.0, 0.0)]}, none, False)
+    # r = 0.2 / 0.1 = 2; outside a: 2 x (0.1 + 0.2) = 0.6; (0.2 + 0.6) / 4 = 0.2; registered (1.2 + 3) / (1 + 3)
+    want = {"delta": 1 / 3, "registered": 1.05, "r_arms": 2.0, "arms": 1.2, "r": 2.0, "extrapolated": 1.2}
+    assert s.keys() == want.keys() and all(abs(s[k] - v) < 1e-9 for k, v in want.items()), s
+    picks = [round(cost_of(s, low, o), 9) for low, o in ((0.9, "same"), (0.9, "none"), (1.0, "none"), (1.01, "none"))]
+    assert picks == [1.2, 1.05, 1.05, 1.2], picks
+    # a saving is not extrapolated: 1 + (-0.2 - 0.6) / 4 = 0.8 against (0.8 + 3) / 4
+    save = scale(base, ctl, {"a": [(1.0, 0.8, 0.0, 0.0)]}, none, False)
+    assert (round(save["extrapolated"], 9), round(cost_of(save, 0.8, "same"), 9)) == (0.8, 0.95), save
+    # an own task does not move r; the guard (a) keeps round (i) in the registered cost and in the accuracy
+    two = scale(base, {**ctl, "b": [(0.0, 1.0, 0.1, 0.0)]}, {"a": [(0.0, 1.2, 0.0, 0.0)], "b": [(1.0, 3.0, 0.0, 0.0)]},
+                frozenset({"b"}), False)  # fmt: skip
+    assert (round(two["r"], 9), round(two["extrapolated"], 9)) == (2.0, round(1 + (0.2 + 2.0 + 2 * 0.2) / 4, 9)), two
+    # registered (3 + 1 + 2) / (1 + 1 + 2)
+    assert (round(two["registered"], 9), round(two["delta"], 9)) == (1.5, round(1 / 3, 9)), two
+    # half the control runs acted on: r doubles, the share outside stays
+    half = scale(base, {"a": [(1.0, 1.0, 0.1, 0.0), (1.0, 1.0, 0.0, 0.0)]}, {"a": [(1.0, 1.2, 0.0, 0.0)]}, none, False)
+    assert round(half["r"], 9) == 4.0, half
+    # the marker: 0.15 after it in one of two runs, last call 0.05: r 3; (0.075 + 3 x 0.3) / 4; the arms do not differ
+    inside = scale(base, ctl, {"a": [(1.0, 1.0, 0.05, 0.15), (1.0, 1.0, 0.0, 0.0)]}, none, True)
+    assert (round(inside["r"], 9), round(inside["extrapolated"], 9)) == (3.0, round(1 + 0.975 / 4, 9)), inside
+    assert (round(inside["arms"], 9), round(cost_of(inside, 1.1, "same"), 9)) == (1.0, round(1 + 0.975 / 4, 9)), inside
+    assert ic90(base, ctl, {"a": [(1.0, 1.2, 0.0, 0.0)]}, none, False)["extrapolated"] == (s["extrapolated"],) * 2
+    # a change that also acts before the marker: 0.4 between the arms inside a, and r 3 of the marker outside it: (0.4 + 3 x 0.3) / 4
+    both = scale(base, ctl, {"a": [(1.0, 1.4, 0.05, 0.15), (1.0, 1.4, 0.0, 0.0)]}, none, True, True)
+    assert (round(both["r"], 9), round(both["extrapolated"], 9)) == (3.0, round(1 + 1.3 / 4, 9)), both
+    # an A/B of its own task only: no extra outside, and the registered reading counts
+    alone = scale(base, ctl, {"a": [(1.0, 1.2, 0.0, 0.0)]}, frozenset({"a"}), False)
+    assert (alone["r"], round(alone["extrapolated"], 9), round(cost_of(alone, 0.9, "none"), 9)) == (0.0, 1.05, 1.05), alone
+
+
+def test_files(mods: tuple) -> None:
+    """a complete A/B of two tasks and one internal group is read; each broken copy is refused with exit 2"""
+    message = {"type": "message", "message": {"role": "assistant", "content": [], "usage": {"cost": {"total": 0.25}}}}
+    marker = {"type": "custom", "customType": MARKER}
+
+    def refused(call: Any, what: str) -> None:
+        try:
+            call()
+        except SystemExit as e:
+            assert e.code == 2, what
+        else:
+            raise AssertionError(f"accepted: {what}")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+
+        def write(path: Path, items: list[dict]) -> None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("".join(json.dumps(i) + "\n" for i in items))
+
+        def trial(name: str, events: list[dict]) -> str:
+            write(root / name / "agent/pi/sessions/s.jsonl", events)
+            return str(root / name)
+
+        runs = root / "arms/t/runs.jsonl"
+        good = [{"task_id": f"x/{t}", "rep": i, "passed": True, "cost_usd": 1.0, "error": None,
+                 "trial_dir": trial(f"{t}{i}", [message])} for t in "ab" for i in (0, 1)]  # fmt: skip
+        case = Case("t", "c", {".": (2, 2)})
+        read = lambda c=case, shape=(2, 2), arms=("t", "c"): tb_runs(root, "t", shape, set(arms), c, mods)
+        write(runs, good)
+        refused(read, "no meta.json")
+        write(root / "meta.json", [{"tasks": ["x/a", "x/b"], "k": 2, "arms": ["c", "t"]}])
+        assert read() == {"a": [(1.0, 1.0, 0.25, 0.0)] * 2, "b": [(1.0, 1.0, 0.25, 0.0)] * 2}
+        refused(lambda: read(shape=(2, 3)), "another k")
+        refused(lambda: read(arms=("t", "z")), "another arm")
+        broken = {"a missing run": good[:-1], "a run twice": [*good, good[0]],
+                  "a task outside": [*good, {**good[0], "task_id": "x/c"}],
+                  "an infrastructure row": [*good[:-1], {**good[-1], "error": "infra: x"}],
+                  "no cost": [*good[:-1], {**good[-1], "cost_usd": None}],
+                  "an empty session": [*good[:-1], {**good[-1], "trial_dir": trial("none", [])}]}  # fmt: skip
+        for what, rows in broken.items():
+            write(runs, rows)
+            refused(read, what)
+        write(runs, [*good[:-1], {**good[-1], "trial_dir": trial("fired", [message, marker, message, message])}])
+        refused(read, "the marker where the case has none")
+        assert read(case._replace(marker=True))["b"] == [(1.0, 1.0, 0.0, 0.0), (1.0, 1.0, 0.25, 0.5)]
+        # both arms already have the reminder of an earlier hypothesis (H-N19 on #668): the marker says nothing, in either arm
+        carried = case._replace(carries=True)
+        assert read(carried)["b"] == tb_runs(root, "t", (2, 2), {"t", "c"}, carried._replace(trt="c", ctl="t"), mods)["b"] == [(1.0, 1.0, 0.25, 0.0)] * 2
+        write(runs, good)
+        assert read(case._replace(min_calls=1))["a"][0] == (1.0, 1.0, 0.0, 0.0)  # no tool call: not acted on
+        tool = {"type": "toolCall", "id": "t", "name": "bash", "arguments": {"command": "ls"}}
+        used = {**message, "message": {**message["message"], "content": [tool]}}
+        for n, extra in ((7, 0.0), (8, 0.25)):  # below and at the trigger of H-N1'
+            write(runs, [{**good[0], "trial_dir": trial(f"calls{n}", [used, *[message] * (n - 1)])}, *good[1:]])
+            assert read(case._replace(min_calls=CASES["H-N1'"].min_calls))["a"][0] == (1.0, 1.0, extra, 0.0), n
+        write(runs, good)
+
+        row = lambda t, i, c, ok: {"suite": "g", "task_id": t, "rep": i, "passed": ok, "cost_usd": c, "error": None}
+        write(root / "ri/nycode/g/runs.jsonl", [row("u", 0, 1.0, True), row("v", 0, 1.0, True)])
+        for arm, cost in (("t", 1.5), ("c", 1.0)):
+            both = [row("u", i, cost, True) for i in range(3)] + [row("v", i, cost, i > 0) for i in range(4)]
+            write(root / f"internal/{arm}/g/runs.jsonl", both)
+        internal = lambda c, n=2: internals(c, root, root / "ri", n, mods)
+        assert internal(case._replace(internal={"g/v": 4})) == ({"g/v": [3, 4]}, {"t": 3.0, "c": 2.0})
+        refused(lambda: internal(case._replace(internal={})), "an R task with other reps")
+        refused(lambda: internal(case._replace(internal={"g/v": 4, "g/w": 4})), "an R task round (i) does not have")
+        refused(lambda: internal(case._replace(internal={"g/v": 4}), 3), "another number of internal tasks")
+        # an A/B that ran only some of the groups (H-N24): in the others the arms send the same request, and round (i) stands for both
+        write(root / "ri/nycode/h/runs.jsonl", [row("w", i, 0.5, True) for i in range(3)])
+        some = case._replace(internal={"g/v": 4}, internal_groups=(("g",), 3))
+        assert internal(some, 3) == ({"g/v": [3, 4]}, {"t": 3.5, "c": 2.5})
+        refused(lambda: internal(case._replace(internal={"g/v": 4}), 3), "a group of round (i) that the A/B did not run")
+        refused(lambda: check_wt(root), "a scoring checkout that is not round (i)'s")
+        # u was not run, for its request is the same in both arms: its cost comes from round (i), and a row of it in the A/B is refused
+        alone = case._replace(internal={"g/v": 4}, internal_groups=(("g",), 5), internal_same=frozenset({"g/u"}))
+        refused(lambda: internal(alone, 3), "a task that the A/B must not have run")
+        write(root / "ri/nycode/g/runs.jsonl", [row(t, i, 1.0, True) for t in "uv" for i in range(K_INT)])
+        for arm, c in (("t", 1.5), ("c", 1.0)):
+            write(root / f"internal/{arm}/g/runs.jsonl", [row("v", i, c, i > 0) for i in range(4)])
+        assert internal(alone, 3) == ({"g/v": [3, 4]}, {"t": 3.0, "c": 2.5})
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--case", choices=sorted(CASES))
+    ap.add_argument("--ab", type=Path)
+    ap.add_argument("--pr", type=int, default=0, help="PR of the hypothesis (0: none, stack-choice.py refuses it)")
+    ap.add_argument("--wt", type=Path, default=Path.home() / "source/nycode-bench-g18")
+    ap.add_argument("--round-i-tb", type=Path, default=STATE / "g18-round-i-tb21-7423f7fe2fa2")
+    ap.add_argument("--round-i-int", type=Path, default=STATE / "g18-round-i-int-7423f7fe2fa2")
+    ap.add_argument("--self-test", action="store_true")
+    a = ap.parse_args()
+    mods = modules(a.wt)
+    if a.self_test:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            test_math()
+            test_files(mods)
+        print("self-test ok")
+        return
+    if not (a.case and a.ab):
+        ap.error("--case and --ab are required without --self-test")
+    case = CASES[a.case]
+    if json.loads((a.round_i_tb / "meta.json").read_text()).get("git_sha") != RI_SHA:
+        die(f"{a.round_i_tb} is not round (i)")
+    base = tb_runs(a.round_i_tb, "nycode", (N_TB, K_TB), RI_ARMS, case._replace(trt=""), mods)
+    ctl, trt = ({t: v for part, shape in case.parts.items()
+                 for t, v in tb_runs(a.ab / part, arm, shape, {case.trt, case.ctl}, case, mods).items()}
+                for arm in (case.ctl, case.trt))  # fmt: skip
+    if len(ctl) != sum(n for n, _ in case.parts.values()) or set(ctl) != set(trt) or not set(ctl) <= set(base):
+        die("the TB tasks of the A/B repeat between its parts, differ between its arms or are not in round (i)")
+    counts, cost = internals(case, a.ab, a.round_i_int, N_INT, mods) if case.internal is not None else ({}, {})
+    how = (case.own, case.marker, case.before)
+    s, ic = scale(base, ctl, trt, *how), ic90(base, ctl, trt, *how)
+    (lo, hi), (lo2, hi2) = ic["extrapolated"], ic["arms"]
+    print(f"{a.case}: {len(ctl)} TB tasks, {sum(map(len, ctl.values()))} + {sum(map(len, trt.values()))} runs; extra "
+          f"outside them: {case.outside}; own: {(', '.join(sorted(case.own)) or 'none') if len(case.own) < 5 else f'{len(case.own)} tasks'}")  # fmt: skip
+    print(json.dumps({"name": a.case, "pr": a.pr, "delta_acc_tb": round(s["delta"], 6),
+                      "cost_per_run_ratio": round(cost_of(s, lo, case.outside), 6), "internal": counts,
+                      "internal_cost_ratio": round(cost[case.trt] / cost[case.ctl], 6) if cost else 1.0}))  # fmt: skip
+    after = " (after the marker)" if case.marker else ""
+    print(f"TB cost{after}: extrapolated {s['extrapolated']:.3f}, IC90 [{lo:.3f}; {hi:.3f}], extra {s['r']:.3f} last "
+          f"calls; registered (no extra outside) {s['registered']:.3f}")  # fmt: skip
+    if case.marker:
+        print(f"descriptive, from the difference between the arms: extrapolated {s['arms']:.3f}, IC90 [{lo2:.3f}; "
+              f"{hi2:.3f}], extra {s['r_arms']:.3f} last calls")  # fmt: skip
+    print("internal suites: " + (", ".join(f"{arm} US$ {c / N_INT:.6f}" for arm, c in cost.items()) + " per task"
+                                 if cost else "not measured, 1.0 assumed"))  # fmt: skip
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,81 @@
+dono-projeto h8 #0: reward=1.0 turns=2 cost=0.0149 wall=11.3 stop=end_turn err=None
+page-spec h8 #0: reward=1.0 turns=2 cost=0.0192 wall=13.3 stop=end_turn err=None
+dono-projeto ft2 #0: reward=1.0 turns=2 cost=0.0181 wall=13.5 stop=end_turn err=None
+host-port h8 #0: reward=1.0 turns=2 cost=0.0224 wall=15.6 stop=end_turn err=None
+host-port ft2 #0: reward=1.0 turns=2 cost=0.0269 wall=16.3 stop=end_turn err=None
+page-spec ft2 #0: reward=1.0 turns=2 cost=0.0202 wall=13.6 stop=end_turn err=None
+path-parts ft2 #0: reward=1.0 turns=2 cost=0.0188 wall=13.8 stop=end_turn err=None
+score-table h8 #0: reward=1.0 turns=2 cost=0.0169 wall=11.0 stop=end_turn err=None
+path-parts h8 #0: reward=1.0 turns=2 cost=0.019 wall=14.0 stop=end_turn err=None
+score-table ft2 #0: reward=1.0 turns=3 cost=0.0263 wall=15.7 stop=end_turn err=None
+dono-projeto ft2 #1: reward=1.0 turns=2 cost=0.0119 wall=8.8 stop=end_turn err=None
+taxa-mensal h8 #0: reward=1.0 turns=2 cost=0.0172 wall=11.8 stop=end_turn err=None
+dono-projeto h8 #1: reward=1.0 turns=2 cost=0.0157 wall=10.5 stop=end_turn err=None
+taxa-mensal ft2 #0: reward=1.0 turns=2 cost=0.0281 wall=15.8 stop=end_turn err=None
+host-port h8 #1: reward=1.0 turns=2 cost=0.0239 wall=14.9 stop=end_turn err=None
+page-spec h8 #1: reward=1.0 turns=2 cost=0.0186 wall=11.8 stop=end_turn err=None
+host-port ft2 #1: reward=1.0 turns=2 cost=0.0239 wall=14.5 stop=end_turn err=None
+page-spec ft2 #1: reward=1.0 turns=2 cost=0.0211 wall=14.3 stop=end_turn err=None
+path-parts ft2 #1: reward=1.0 turns=2 cost=0.0183 wall=12.4 stop=end_turn err=None
+path-parts h8 #1: reward=1.0 turns=2 cost=0.0175 wall=11.9 stop=end_turn err=None
+score-table h8 #1: reward=1.0 turns=2 cost=0.0174 wall=11.8 stop=end_turn err=None
+score-table ft2 #1: reward=1.0 turns=2 cost=0.0193 wall=12.0 stop=end_turn err=None
+dono-projeto h8 #2: reward=1.0 turns=2 cost=0.0118 wall=8.2 stop=end_turn err=None
+taxa-mensal ft2 #1: reward=1.0 turns=2 cost=0.0268 wall=16.2 stop=end_turn err=None
+taxa-mensal h8 #1: reward=1.0 turns=2 cost=0.019 wall=13.3 stop=end_turn err=None
+dono-projeto ft2 #2: reward=1.0 turns=2 cost=0.0189 wall=13.8 stop=end_turn err=None
+host-port h8 #2: reward=1.0 turns=2 cost=0.021 wall=16.9 stop=end_turn err=None
+page-spec h8 #2: reward=1.0 turns=2 cost=0.0175 wall=16.2 stop=end_turn err=None
+page-spec ft2 #2: reward=1.0 turns=2 cost=0.0202 wall=16.2 stop=end_turn err=None
+host-port ft2 #2: reward=1.0 turns=2 cost=0.0255 wall=18.5 stop=end_turn err=None
+path-parts h8 #2: reward=1.0 turns=2 cost=0.0248 wall=18.4 stop=end_turn err=None
+path-parts ft2 #2: reward=1.0 turns=2 cost=0.0231 wall=18.1 stop=end_turn err=None
+score-table h8 #2: reward=1.0 turns=2 cost=0.0185 wall=15.1 stop=end_turn err=None
+score-table ft2 #2: reward=1.0 turns=2 cost=0.0222 wall=16.4 stop=end_turn err=None
+taxa-mensal ft2 #2: reward=1.0 turns=2 cost=0.0288 wall=20.0 stop=end_turn err=None
+taxa-mensal h8 #2: reward=1.0 turns=2 cost=0.0161 wall=13.2 stop=end_turn err=None
+dono-projeto h8 #3: reward=1.0 turns=2 cost=0.0167 wall=12.6 stop=end_turn err=None
+dono-projeto ft2 #3: reward=1.0 turns=2 cost=0.0127 wall=10.8 stop=end_turn err=None
+host-port h8 #3: reward=1.0 turns=3 cost=0.0224 wall=16.6 stop=end_turn err=None
+page-spec h8 #3: reward=1.0 turns=2 cost=0.0177 wall=13.3 stop=end_turn err=None
+host-port ft2 #3: reward=1.0 turns=2 cost=0.0243 wall=16.7 stop=end_turn err=None
+path-parts h8 #3: reward=1.0 turns=2 cost=0.0152 wall=12.5 stop=end_turn err=None
+page-spec ft2 #3: reward=1.0 turns=2 cost=0.0208 wall=15.1 stop=end_turn err=None
+score-table h8 #3: reward=1.0 turns=2 cost=0.0168 wall=13.5 stop=end_turn err=None
+path-parts ft2 #3: reward=1.0 turns=2 cost=0.0196 wall=15.2 stop=end_turn err=None
+score-table ft2 #3: reward=1.0 turns=2 cost=0.0225 wall=15.7 stop=end_turn err=None
+taxa-mensal h8 #3: reward=1.0 turns=2 cost=0.0157 wall=12.4 stop=end_turn err=None
+taxa-mensal ft2 #3: reward=1.0 turns=2 cost=0.0235 wall=15.4 stop=end_turn err=None
+dono-projeto h8 #4: reward=1.0 turns=2 cost=0.0168 wall=12.8 stop=end_turn err=None
+dono-projeto ft2 #4: reward=1.0 turns=2 cost=0.0215 wall=15.5 stop=end_turn err=None
+page-spec h8 #4: reward=1.0 turns=2 cost=0.0178 wall=13.9 stop=end_turn err=None
+host-port h8 #4: reward=1.0 turns=2 cost=0.0217 wall=15.1 stop=end_turn err=None
+host-port ft2 #4: reward=1.0 turns=2 cost=0.026 wall=18.0 stop=end_turn err=None
+page-spec ft2 #4: reward=1.0 turns=2 cost=0.0199 wall=14.3 stop=end_turn err=None
+path-parts h8 #4: reward=1.0 turns=2 cost=0.0194 wall=15.1 stop=end_turn err=None
+score-table ft2 #4: reward=1.0 turns=2 cost=0.0222 wall=14.6 stop=end_turn err=None
+score-table h8 #4: reward=1.0 turns=2 cost=0.0173 wall=13.3 stop=end_turn err=None
+path-parts ft2 #4: reward=1.0 turns=2 cost=0.0215 wall=16.3 stop=end_turn err=None
+taxa-mensal h8 #4: reward=1.0 turns=2 cost=0.0187 wall=14.5 stop=end_turn err=None
+taxa-mensal ft2 #4: reward=1.0 turns=2 cost=0.028 wall=19.2 stop=end_turn err=None
+dono-projeto h8 #5: reward=1.0 turns=3 cost=0.0138 wall=12.5 stop=end_turn err=None
+dono-projeto ft2 #5: reward=1.0 turns=2 cost=0.0215 wall=15.3 stop=end_turn err=None
+host-port ft2 #5: reward=1.0 turns=2 cost=0.0236 wall=16.8 stop=end_turn err=None
+host-port h8 #5: reward=1.0 turns=3 cost=0.0229 wall=15.8 stop=end_turn err=None
+page-spec h8 #5: reward=1.0 turns=2 cost=0.0196 wall=15.4 stop=end_turn err=None
+page-spec ft2 #5: reward=1.0 turns=2 cost=0.0245 wall=17.9 stop=end_turn err=None
+path-parts h8 #5: reward=1.0 turns=2 cost=0.0192 wall=15.0 stop=end_turn err=None
+path-parts ft2 #5: reward=1.0 turns=2 cost=0.0203 wall=15.4 stop=end_turn err=None
+score-table h8 #5: reward=1.0 turns=2 cost=0.0166 wall=13.7 stop=end_turn err=None
+score-table ft2 #5: reward=1.0 turns=3 cost=0.0279 wall=19.2 stop=end_turn err=None
+taxa-mensal h8 #5: reward=1.0 turns=3 cost=0.0196 wall=16.6 stop=end_turn err=None
+taxa-mensal ft2 #5: reward=1.0 turns=2 cost=0.0262 wall=17.2 stop=end_turn err=None
+task                                                    h8                             ft2
+dono-projeto                  6/6   US$ 0.0149  2.2m   10s    6/6   US$ 0.0174  2.0m   12s
+host-port                     6/6   US$ 0.0224  2.3m   15s    6/6   US$ 0.0250  2.0m   16s
+page-spec                     6/6   US$ 0.0184  2.0m   12s    6/6   US$ 0.0211  2.0m   14s
+path-parts                    6/6   US$ 0.0192  2.0m   14s    6/6   US$ 0.0203  2.0m   14s
+score-table                   6/6   US$ 0.0172  2.0m   12s    6/6   US$ 0.0234  2.3m   15s
+taxa-mensal                   6/6   US$ 0.0177  2.2m   12s    6/6   US$ 0.0269  2.0m   16s
+h8: 36/36, US$ 0.66 (0.0183 a run), errors 0
+ft2: 36/36, US$ 0.80 (0.0224 a run), errors 0

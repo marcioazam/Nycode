@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Cycle 47: ../cycle42/count-text.py (size of the first request with each sentence, by the provider's count, one 1-token request per text) with the texts of this
+cycle's emu.py. Usage: count-text.py h8 oth2"""
+
+import importlib.util
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+names, sys.argv = sys.argv[1:], ["x"]
+spec = importlib.util.spec_from_file_location("e47", HERE / "emu.py")
+assert spec and spec.loader
+e47 = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(e47)
+m = e47.qe
+tok, base = m.emu.token(), None
+for n in names:
+    params, headers, system, tools = m.template({**m.emu.parse_config("nycode"), "name": n, "arm": n})
+    text = [{"type": "text", "text": "Write the word ok to /app/a.txt."}]
+    body = {**params, "system": system, "tools": tools, "messages": [{"role": "user", "content": text}, m.emu.MARKER], "max_tokens": 1}
+    body.pop("thinking", None)
+    _b, _s, u = m.emu.call_api(body, headers, tok)
+    size = u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0) + u.get("cache_read_input_tokens", 0)
+    base = base if base is not None else size
+    print(f"{n:5} {size} tokens, {size - base:+d} against {names[0]}")

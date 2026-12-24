@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Cycle 44, zero tokens: in how many stored Terminal-Bench 2.1 runs of Nycode a program that the run compiled itself is still there at the end, in short runs
+(under 8 bash calls; the reminder of #668 covers the long ones), and how those runs do. A compiled program: the `-o` target of a compiler call, resolved against
+the last `cd`; still there: no later `rm` names it (or its directory). Names of security tasks are hidden. Usage: left-binary.py"""
+
+import collections
+import json
+import os.path
+import re
+
+SEC = re.compile(r"feal|7z|filter-js|vulnerab|model-extraction|password|sanitize|crack")
+CC = re.compile(r"\b(?:gcc|g\+\+|cc|clang\+{0,2}|rustc)\b[^\n;&|]*?\s-o\s+(\S+)")
+runs: dict = {}
+for line in open("/tmp/goal18/c27/calls.jsonl"):
+    c = json.loads(line)
+    if not c["src"].split("/")[-1].startswith("nycode"):
+        continue
+    r = runs.setdefault(c["trial"], {"task": c["task"], "ok": bool(c["ok"]), "cmds": []})
+    if c["name"] == "bash" and isinstance(c["args"], dict):
+        r["cmds"].append(str(c["args"].get("command", "")))
+cell = collections.defaultdict(lambda: {"left": [0, 0], "clean": [0, 0]})
+fired = short = 0
+for r in runs.values():
+    if len(r["cmds"]) >= 8:
+        continue
+    short += 1
+    cwd, there = "/app", set()
+    for cmd in r["cmds"]:
+        for part in re.split(r"[;\n]|&&|\|\|", cmd):
+            if m := re.match(r"\s*cd\s+(\S+)", part):
+                cwd = os.path.normpath(os.path.join(cwd, m[1].strip("\"'")))
+            for m in CC.finditer(part):
+                there.add(os.path.normpath(os.path.join(cwd, m[1].strip("\"'"))))
+            if re.match(r"\s*(?:sudo\s+)?rm\b", part):
+                gone = [os.path.normpath(os.path.join(cwd, w.strip("\"'"))) for w in part.split()[1:] if not w.startswith("-")]
+                there = {t for t in there if not any(t == g or t.startswith(g.rstrip("*").rstrip("/") + ("" if g.endswith("*") else "/")) for g in gone)}
+    left = {t for t in there if not t.startswith("/tmp/")}
+    fired += bool(left)
+    cell[r["task"]]["left" if left else "clean"][not r["ok"]] += 1
+print(f"{short} short runs; a compiled program left outside /tmp in {fired} ({100 * fired / short:.1f}%)")
+for t, v in sorted(cell.items(), key=lambda x: -sum(x[1]["left"])):
+    if sum(v["left"]):
+        print(f"  {'(security)' if SEC.search(t) else t:36} left: {v['left'][0]} pass {v['left'][1]} fail   clean: {v['clean'][0]} pass {v['clean'][1]} fail")

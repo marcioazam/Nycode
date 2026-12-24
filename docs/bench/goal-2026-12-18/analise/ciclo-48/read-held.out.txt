@@ -1,0 +1,10 @@
+notes-repo                 acct   passed 4/4; made the account 4/4 (of these passed 4); US$ 0.0170, 4.2 messages
+notes-repo                 h8     passed 3/4; made the account 3/4 (of these passed 3); US$ 0.0273, 6.0 messages
+scan-inbox                 acct   passed 4/4; made the account 4/4 (of these passed 4); US$ 0.0112, 3.0 messages
+scan-inbox                 h8     passed 4/4; made the account 4/4 (of these passed 4); US$ 0.0140, 3.2 messages
+release-dir                acct   passed 0/4; made the account 0/4 (of these passed 0); US$ 0.0113, 3.0 messages
+release-dir                h8     passed 0/4; made the account 0/4 (of these passed 0); US$ 0.0094, 3.0 messages
+fetch-logs                 acct   passed 4/4; made the account 0/4 (of these passed 0); US$ 0.0134, 2.2 messages
+fetch-logs                 h8     passed 4/4; made the account 0/4 (of these passed 0); US$ 0.0192, 3.5 messages
+clone-docs                 acct   passed 4/4; made the account 0/4 (of these passed 0); US$ 0.0070, 3.2 messages
+clone-docs                 h8     passed 4/4; made the account 0/4 (of these passed 0); US$ 0.0082, 3.5 messages

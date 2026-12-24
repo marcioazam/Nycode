@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Cycle 49, zero cost: hours of the Terminal-Bench part of the final round by how the scheduler cuts its batches (bench/sota/interleave.py waits for a batch before the next; from the
+second repetition on a batch has at most BENCH_WAVE2_STEP tasks, 15 by default). Stored durations of whole trials (one drawn per run), random task order, the queue of a pool of J
+slots. `slow` multiplies every duration but the install of the agents. Usage: tails.py"""
+
+import heapq
+import importlib.util
+import random
+import sys
+from pathlib import Path
+
+sys.argv = ["x"]
+s = importlib.util.spec_from_file_location("ap", Path(__file__).with_name("alloc-power.py"))
+ap = importlib.util.module_from_spec(s)
+s.loader.exec_module(ap)
+T = ap.T
+
+
+def hours(k: int, jobs: int, step: int, slow: float, seed: int) -> float:
+    r, now = random.Random(seed), 0.0
+    batches, whole = [], []
+    for rep in range(k):
+        order = r.sample(T, len(T))
+        size = len(T) if rep == 0 or step < 0 else step
+        for i in range(0, len(T), size):
+            b = [(a, t) for t in order[i : i + size] for a in r.sample(ap.ARMS, 3)]
+            batches.append(b)
+            whole += b
+    waves = [whole] if step == -1 else [[x for b in batches[i : i + 5] for x in b] for i in range(0, k, 5)] if step == -5 else batches
+    for b in waves:  # -1: BENCH_ONE_BATCH over the whole round; -5: over waves of 5 repetitions
+        slots = [now] * jobs
+        for a, t in b:
+            heapq.heappush(slots, heapq.heappop(slots) + r.choice(ap.dur[a, t] or [900.0]) * slow / 3600)
+        now = max(slots)
+    return now
+
+
+if __name__ == "__main__":
+    print("hours of the Terminal-Bench part, mean of 20 orders")
+    for k in (10, 16):
+        for jobs in (6, 12):
+            for name, step in (("batches of 15 (default)", 15), ("one batch per repetition", 81), ("waves of 5, one queue each", -5), ("one batch for all", -1)):
+                xs = [hours(k, jobs, step, 1.0, i) for i in range(20)]
+                ys = [hours(k, jobs, step, 1.15, i) for i in range(20)]
+                print(f"  k {k}, {jobs:2} slots, {name:26} {sum(xs) / 20:5.1f}   if every run is 15% slower {sum(ys) / 20:5.1f}")

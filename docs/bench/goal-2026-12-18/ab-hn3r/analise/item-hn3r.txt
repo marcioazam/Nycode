@@ -1,0 +1,19 @@
+read da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f /home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl
+read 924b69054cc96fd5cc529c77e71897b94c7cecd9d40e9c779bf1c9b154802cd0 /home/marcio/.local/state/bench/g18-ab-hn3r-9fa6e21257fc/arms/nycode-regression-off/runs.jsonl
+read 37940bceae57698c61f94f9b6ef74fe4561b29d2f649e2745045defbda8001b1 /home/marcio/.local/state/bench/g18-ab-hn3r-9fa6e21257fc/arms/nycode/runs.jsonl
+read 58c9fc9387bdbc1977299c2038088d36c333b0453a997b348cc09526aa69c801 /home/marcio/.local/state/bench/g18-ab-hn3r-9fa6e21257fc/internal/nycode/s1-sec/runs.jsonl
+read 246f52ca3e78923d5110418ea0cab4c323a78e0832da9dd39fdd748ac2cf5c49 /home/marcio/.local/state/bench/g18-ab-hn3r-9fa6e21257fc/internal/nycode-regression-off/s1-sec/runs.jsonl
+read 52f3c2d779b5619d665b41dbc2a84a63740b5362219458ba7e3912fd0682b79c /home/marcio/.local/state/bench/g18-ab-hn3r-9fa6e21257fc/internal/nycode/s11/runs.jsonl
+read 891aec96c9ded76a562542b7894c312c8331ac819c2887de9baeeae830f5135f /home/marcio/.local/state/bench/g18-ab-hn3r-9fa6e21257fc/internal/nycode-regression-off/s11/runs.jsonl
+read 44d0f163e2ee40aee3d695489a553d579850a2d027b213ea74bea962e8e08912 /home/marcio/.local/state/bench/g18-ab-hn3r-9fa6e21257fc/internal/nycode/s4/runs.jsonl
+read ae05e08393019ab26a115a5591620c8100927ec401e6d78a26355c847583f2a3 /home/marcio/.local/state/bench/g18-ab-hn3r-9fa6e21257fc/internal/nycode-regression-off/s4/runs.jsonl
+read 5f24f35c913dd0461f4ce6397dd91beb80455e95e73c9a0d8c13d80002c1370b /home/marcio/.local/state/bench/g18-ab-hn3r-9fa6e21257fc/internal/nycode/s5/runs.jsonl
+read 36d7f90dfc7886cd6b8f02c6a2e1da2b0d76aaf7e34855263a40821807383d11 /home/marcio/.local/state/bench/g18-ab-hn3r-9fa6e21257fc/internal/nycode-regression-off/s5/runs.jsonl
+read 1874e4e5af403fe49a8dfe17901bbaf96b53f689bac56820b66926225dabcbf0 /home/marcio/.local/state/bench/g18-ab-hn3r-9fa6e21257fc/internal/nycode/s8/runs.jsonl
+read 741a8e91b337ce3c9f725d718bb75f1781a7f5b45b97ad4319b1e6464fbec838 /home/marcio/.local/state/bench/g18-ab-hn3r-9fa6e21257fc/internal/nycode-regression-off/s8/runs.jsonl
+read c69f1d833b7c9910830cd97e3e44f0b5b8ce880968b0e643fa039ac337d5db4a /home/marcio/.local/state/bench/g18-ab-hn3r-9fa6e21257fc/internal/nycode/s9/runs.jsonl
+read 795b27c8ee07ba0a0a7da074f2f8239208ffba1b85c0bee238f6e9cc2b4075b4 /home/marcio/.local/state/bench/g18-ab-hn3r-9fa6e21257fc/internal/nycode-regression-off/s9/runs.jsonl
+H-N3r: 17 TB tasks, 136 + 136 runs; extra outside them: same; own: none
+{"name": "H-N3r", "pr": 670, "delta_acc_tb": 0.00463, "cost_per_run_ratio": 1.040138, "internal": {"s9/beh-short-contract": [10, 10]}, "internal_cost_ratio": 1.059778}
+TB cost: extrapolated 1.040, IC90 [0.984; 1.100], extra 0.429 last calls; registered (no extra outside) 1.007
+internal suites: nycode US$ 0.054177, nycode-regression-off US$ 0.051121 per task

@@ -1,0 +1,12 @@
+task                               runs pass | calls runs_with | cut  itself  running | pass with / without
+make-doom-for-mips                   42    5 |    74        39 |  11      37       26 | 4/39  1/3
+schemelike-metacircular-eval         42   39 |    73        35 |  42      17       14 | 32/35  7/7
+mteb-leaderboard                     42   10 |     8         5 |   1       7        0 | 1/5  9/37
+make-mips-interpreter                42   37 |     6         6 |   6       0        0 | 4/6  33/36
+feal-linear-cryptanalysis            62   36 |     4         3 |   1       0        3 | 0/3  36/59
+extract-moves-from-video             42    8 |     1         1 |   0       0        1 | 0/1  8/41
+chess-best-move                      46    7 |     1         1 |   0       0        1 | 0/1  7/45
+rstan-to-pystan                      42   23 |     1         1 |   1       0        0 | 0/1  23/41
+adaptive-rejection-sampler           42   40 |     1         1 |   1       0        0 | 1/1  39/41
+path-tracing                         42   42 |     1         1 |   0       1        0 | 1/1  41/41
+total calls 170 of 3578 runs

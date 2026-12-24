@@ -1,0 +1,3 @@
+3578 runs; 73 hits in 51 runs
+  mteb-retrieve                            python runs  42 of  42, passed   0; hits  51, looked it up next 10
+  schemelike-metacircular-eval             python runs   9 of  42, passed   7; hits  22, looked it up next 12

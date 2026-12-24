@@ -1,0 +1,93 @@
+plan-cache-stale ft2r #0: reward=1.0 turns=3 cost=0.0239 wall=13.6 stop=end_turn err=None
+plan-cache-stale ft4r #0: reward=1.0 turns=4 cost=0.029 wall=19.3 stop=end_turn err=None
+plan-cache-stale h8r #0: reward=1.0 turns=4 cost=0.0346 wall=19.9 stop=end_turn err=None
+plan-config-json ft2r #0: reward=1.0 turns=4 cost=0.0376 wall=23.6 stop=end_turn err=None
+plan-discount-bug ft4r #0: reward=1.0 turns=4 cost=0.024 wall=13.8 stop=end_turn err=None
+plan-config-json h8r #0: reward=1.0 turns=5 cost=0.0413 wall=25.0 stop=end_turn err=None
+plan-config-json ft4r #0: reward=1.0 turns=4 cost=0.0354 wall=20.1 stop=end_turn err=None
+plan-discount-bug ft2r #0: reward=1.0 turns=4 cost=0.0266 wall=16.9 stop=end_turn err=None
+plan-discount-bug h8r #0: reward=1.0 turns=4 cost=0.0219 wall=15.3 stop=end_turn err=None
+plan-i18n-messages ft2r #0: reward=1.0 turns=3 cost=0.0304 wall=17.2 stop=end_turn err=None
+plan-i18n-messages ft4r #0: reward=1.0 turns=4 cost=0.0292 wall=19.3 stop=end_turn err=None
+plan-ingest-exceptions #0: under 4 GB available, not run
+plan-pagination #0: under 4 GB available, not run
+plan-pagination #0: under 4 GB available, not run
+plan-pagination #0: under 4 GB available, not run
+plan-split-helpers #0: under 4 GB available, not run
+plan-split-helpers #0: under 4 GB available, not run
+plan-split-helpers #0: under 4 GB available, not run
+plan-cache-stale #1: under 4 GB available, not run
+plan-cache-stale #1: under 4 GB available, not run
+plan-cache-stale #1: under 4 GB available, not run
+plan-config-json #1: under 4 GB available, not run
+plan-config-json #1: under 4 GB available, not run
+plan-config-json #1: under 4 GB available, not run
+plan-discount-bug #1: under 4 GB available, not run
+plan-discount-bug #1: under 4 GB available, not run
+plan-discount-bug #1: under 4 GB available, not run
+plan-i18n-messages #1: under 4 GB available, not run
+plan-i18n-messages #1: under 4 GB available, not run
+plan-i18n-messages #1: under 4 GB available, not run
+plan-ingest-exceptions #1: under 4 GB available, not run
+plan-ingest-exceptions #1: under 4 GB available, not run
+plan-ingest-exceptions #1: under 4 GB available, not run
+plan-pagination #1: under 4 GB available, not run
+plan-pagination #1: under 4 GB available, not run
+plan-pagination #1: under 4 GB available, not run
+plan-split-helpers #1: under 4 GB available, not run
+plan-split-helpers #1: under 4 GB available, not run
+plan-split-helpers #1: under 4 GB available, not run
+plan-cache-stale #2: under 4 GB available, not run
+plan-cache-stale #2: under 4 GB available, not run
+plan-cache-stale #2: under 4 GB available, not run
+plan-config-json #2: under 4 GB available, not run
+plan-config-json #2: under 4 GB available, not run
+plan-config-json #2: under 4 GB available, not run
+plan-discount-bug #2: under 4 GB available, not run
+plan-discount-bug #2: under 4 GB available, not run
+plan-discount-bug #2: under 4 GB available, not run
+plan-i18n-messages #2: under 4 GB available, not run
+plan-i18n-messages #2: under 4 GB available, not run
+plan-i18n-messages #2: under 4 GB available, not run
+plan-ingest-exceptions #2: under 4 GB available, not run
+plan-ingest-exceptions #2: under 4 GB available, not run
+plan-ingest-exceptions #2: under 4 GB available, not run
+plan-pagination #2: under 4 GB available, not run
+plan-pagination #2: under 4 GB available, not run
+plan-pagination #2: under 4 GB available, not run
+plan-split-helpers #2: under 4 GB available, not run
+plan-split-helpers #2: under 4 GB available, not run
+plan-split-helpers #2: under 4 GB available, not run
+plan-cache-stale #3: under 4 GB available, not run
+plan-cache-stale #3: under 4 GB available, not run
+plan-cache-stale #3: under 4 GB available, not run
+plan-config-json #3: under 4 GB available, not run
+plan-config-json #3: under 4 GB available, not run
+plan-config-json #3: under 4 GB available, not run
+plan-discount-bug #3: under 4 GB available, not run
+plan-discount-bug #3: under 4 GB available, not run
+plan-discount-bug #3: under 4 GB available, not run
+plan-i18n-messages #3: under 4 GB available, not run
+plan-i18n-messages #3: under 4 GB available, not run
+plan-i18n-messages #3: under 4 GB available, not run
+plan-ingest-exceptions #3: under 4 GB available, not run
+plan-ingest-exceptions #3: under 4 GB available, not run
+plan-ingest-exceptions #3: under 4 GB available, not run
+plan-pagination #3: under 4 GB available, not run
+plan-pagination #3: under 4 GB available, not run
+plan-pagination #3: under 4 GB available, not run
+plan-split-helpers #3: under 4 GB available, not run
+plan-split-helpers #3: under 4 GB available, not run
+plan-split-helpers #3: under 4 GB available, not run
+plan-i18n-messages h8r #0: reward=1.0 turns=4 cost=0.0273 wall=18.2 stop=end_turn err=None
+plan-ingest-exceptions ft2r #0: reward=1.0 turns=3 cost=0.041 wall=24.0 stop=end_turn err=None
+plan-ingest-exceptions ft4r #0: reward=1.0 turns=4 cost=0.0433 wall=26.3 stop=end_turn err=None
+task                                                  ft2r                            ft4r                             h8r
+plan-cache-stale              1/1   US$ 0.0239  3.0m   13s    1/1   US$ 0.0290  4.0m   18s    1/1   US$ 0.0346  4.0m   19s
+plan-config-json              1/1   US$ 0.0376  4.0m   23s    1/1   US$ 0.0354  4.0m   19s    1/1   US$ 0.0413  5.0m   24s
+plan-discount-bug             1/1   US$ 0.0266  4.0m   16s    1/1   US$ 0.0240  4.0m   13s    1/1   US$ 0.0219  4.0m   14s
+plan-i18n-messages            1/1   US$ 0.0304  3.0m   16s    1/1   US$ 0.0292  4.0m   17s    1/1   US$ 0.0273  4.0m   16s
+plan-ingest-exceptions        1/1   US$ 0.0410  3.0m   22s    1/1   US$ 0.0433  4.0m   24s    0/0   US$ 0.0000  0.0m    0s
+ft2r: 5/5, US$ 0.16 (0.0319 a run), errors 0
+ft4r: 5/5, US$ 0.16 (0.0322 a run), errors 0
+h8r: 4/4, US$ 0.13 (0.0313 a run), errors 0

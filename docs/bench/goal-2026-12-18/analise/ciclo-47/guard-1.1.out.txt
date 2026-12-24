@@ -1,0 +1,25 @@
+made g18c46:sam-cell-seg
+made g18c46:reshard-c4-data
+reshard-c4-data oth2 #0: reward=0.0 turns=5 cost=0.055 wall=197.0 stop=end_turn err=None
+sam-cell-seg h8 #0: reward=0.0 turns=5 cost=0.0536 wall=200.9 stop=end_turn err=None
+sam-cell-seg oth2 #0: reward=0.0 turns=3 cost=0.0522 wall=201.8 stop=end_turn err=None
+Traceback (most recent call last):
+  File "/home/marcio/.local/state/bench/goal18-tools/research/cycle47/emu.py", line 36, in <module>
+    sys.exit(qe.main())
+             ~~~~~~~^^
+  File "/home/marcio/.local/state/bench/goal18-tools/research/cycle42/quote-emu.py", line 178, in main
+    list(ex.map(one, plan))
+    ~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 639, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 311, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 445, in result
+    self._condition.wait(timeout)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/usr/lib/python3.14/threading.py", line 369, in wait
+    waiter.acquire()
+    ~~~~~~~~~~~~~~^^
+KeyboardInterrupt
