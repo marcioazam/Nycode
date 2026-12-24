@@ -1,6 +1,6 @@
 # Ciclo 21 (2026-12-21): a margem do prefixo de tokens do (c) contra o Pi, exploratório, sem hipótese nova
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-21/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-21/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Leitura só dos dados guardados; nenhuma execução paga, nenhum gasto. Scripts em `analise/ciclo-21/` (rodados com cwd
 `~/source/nycode-bench-g18`, o checkout cujos `bench/stats.py` e `bench/sota/stats_paired.py` batem com os pins do

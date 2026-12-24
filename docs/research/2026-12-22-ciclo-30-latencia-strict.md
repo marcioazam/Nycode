@@ -1,6 +1,6 @@
 # Ciclo 30 (2026-12-22): a primeira resposta do Nycode demora 0,3 s a mais. Serão as ferramentas `strict`?
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-30/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-30/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 A parede do critério (b) contra o CC reprova por pouco: P 0,78 na rodada (i) sem as execuções da suspensão, e a regra
 pede 0,80. O ciclo 5 procurou uma alavanca no harness e não achou. Este ciclo separa a primeira mensagem das outras.

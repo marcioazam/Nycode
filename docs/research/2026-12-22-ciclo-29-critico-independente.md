@@ -1,6 +1,6 @@
 # Ciclo 29 (2026-12-22): um crítico independente antes da resposta final
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-29/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-29/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Exploratório, só leitura: nenhuma chamada paga, nenhum código do produto. Scripts em `analise/ciclo-29/`.
 

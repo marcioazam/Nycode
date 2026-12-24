@@ -1,6 +1,6 @@
 # Ciclo 42 (2026-12-23): a conferência que repete o erro de leitura
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-42/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-42/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 ## De onde vem
 

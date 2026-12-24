@@ -1,6 +1,6 @@
 # Ciclo 40 (2026-12-23): a regra de partida da rodada (ii) nunca deixaria as internas passarem
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-40/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-40/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Exploratório e sem execução paga. Script `int-credit.py` (1.000 simulações, 1.000 reamostras), saída `int-credit.out`.
 Escrito às 02:15, com o A/B da H-N10 (só TB) em curso e sem nenhum dado interno da H-N8, da H-N3r ou da H-N1'.

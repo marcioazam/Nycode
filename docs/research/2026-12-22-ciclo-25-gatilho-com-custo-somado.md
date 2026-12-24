@@ -1,6 +1,6 @@
 # Ciclo 25 (2026-12-22): o gatilho do lembrete com o custo das outras hipóteses, exploratório, sem hipótese nova
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-25/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-25/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Leitura só dos dados guardados; nenhuma execução paga, nenhum gasto. Escrito antes de qualquer dado do A/B da H-N1' e
 antes de ler acerto ou custo do A/B da H-N6 (166 de 168 linhas às 00:14). Scripts em `analise/ciclo-25/` (cwd `/tmp`):

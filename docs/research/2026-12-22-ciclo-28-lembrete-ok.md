@@ -1,6 +1,6 @@
 # Ciclo 28 (2026-12-22): o lembrete de verificação que aceita "OK"
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-28/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-28/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Continua os ciclos 12, 22 e 25 (H-N1'). A H-N1' ainda não foi enviada nem medida: nada aqui é correção depois de ver
 resultado. Scripts em `analise/ciclo-28/`.

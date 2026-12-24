@@ -1,6 +1,6 @@
 # Ciclo 46: a regra copiada fora de um repositório (extensão da H-N25 ao TB)
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-46/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-46/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Escrito em 2026-12-23 às 13:13, antes da primeira execução. Exploratório até a triagem 2.
 

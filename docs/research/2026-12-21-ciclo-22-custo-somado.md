@@ -1,6 +1,6 @@
 # Ciclo 22 (2026-12-21): o custo somado das hipóteses e o gatilho do lembrete, exploratório, sem hipótese nova
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-22/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-22/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Leitura só dos dados guardados; nenhuma execução paga, nenhum gasto. Scripts em `analise/ciclo-22/` (cwd `/tmp`),
 todos regerados por `run-all.sh` (`30b9f9de00473eff`), que também roda o `power-design.py` do ciclo 9

@@ -1,6 +1,6 @@
 # Ciclo 7 (2026-12-21): `make-doom-for-mips`, exploratório, sem hipótese
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-7/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-7/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Leitura só das trajetórias guardadas; nenhuma execução, nenhum gasto. Scripts nesta pasta: `turn-out.py`,
 `timeline.py`, `long-calls.py`, `doom-vm.py` e `refuse-edit-scan.py` (saída em `refuse-edit-scan.out`). Dados: rodada

@@ -1,6 +1,6 @@
 # Ciclo 20 (2026-12-21): o upstream depois do último sync, exploratório, sem hipótese
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-20/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-20/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Leitura só do git e das trajetórias guardadas; nenhuma execução, nenhum gasto. Lane só leitura `bg-9476afcf`
 (upstream-scout, brief `lanes/brief-upstream-c20.md` `42f4cd2c84eeb782`) e duas contagens minhas nas trajetórias do

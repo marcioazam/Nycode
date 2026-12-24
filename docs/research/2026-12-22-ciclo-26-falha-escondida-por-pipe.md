@@ -1,6 +1,6 @@
 # Ciclo 26 (2026-12-22): a falha escondida por um pipe, hipótese H-N10
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-26/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-26/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Leitura dos dados guardados, protótipo local e pesquisa; nenhuma execução paga, nenhum gasto. Previsão escrita às 01:40
 (correções de fato às 01:45 e às 01:55), antes do PR e de qualquer dado de A/B. Scripts em `analise/ciclo-26/` (cwd

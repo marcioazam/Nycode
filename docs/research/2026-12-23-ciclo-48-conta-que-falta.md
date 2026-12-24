@@ -1,6 +1,6 @@
 # Ciclo 48: a conta que o pedido usa e que não existe na máquina (2026-12-23)
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-48/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-48/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 ## De onde vem
 

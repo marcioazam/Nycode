@@ -1,6 +1,6 @@
 # Ciclo 44: as frases adotadas pioram alguma tarefa do TB?
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-44/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-44/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Escrito em 2026-12-23 às 10:32, antes da primeira execução. Exploratório: não decide adoção.
 

@@ -1,6 +1,6 @@
 # Ciclo 35 (2026-12-22): o que se validou não é o que se entrega
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-35/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-35/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 ## O que as trajetórias mostram
 

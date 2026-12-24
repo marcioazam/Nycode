@@ -1,6 +1,6 @@
 # Ciclo 8 (goal 2026-12-17/18): a frase de verificação do `<headless>` de volta (H-N8)
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-8/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-8/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Escrito em 2026-12-21 ~13:58, antes de qualquer dado novo. Base: emenda do dono de 2026-12-21 ("Acerto First e Custo
 Second"): um ganho de acerto com P >= 0,80 é adotado com US$/acerto até 1,25x.

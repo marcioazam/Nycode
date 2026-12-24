@@ -1,6 +1,6 @@
 # Ciclo 32 (2026-12-22): contornar o defeito em vez de corrigi-lo
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-32/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-32/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 ## O que as trajetórias mostram
 

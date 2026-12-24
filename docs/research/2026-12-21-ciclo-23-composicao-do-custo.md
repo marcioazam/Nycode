@@ -1,6 +1,6 @@
 # Ciclo 23 (2026-12-21): composição do custo no TB, sem hipótese nova
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-23/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-23/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Leitura só dos dados guardados da rodada (i); nenhuma execução paga, nenhum gasto. Pergunta do ciclo 22: existe um corte
 de custo sem perda de acerto que abra espaço, no custo somado contra o Pi (limite 1,15), para o lembrete da H-N1'? A

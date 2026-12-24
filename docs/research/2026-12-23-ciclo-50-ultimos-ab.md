@@ -1,6 +1,6 @@
 # Ciclo 50: os últimos A/Bs antes da rodada final (2026-12-23)
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-50/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-50/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Leituras registradas de cada um, na ordem em que acabam, e o que elas mudam na rodada final. As leituras exploratórias
 estão marcadas; nenhuma muda uma decisão registrada.
@@ -45,5 +45,6 @@ resposta errada e a mantém. A H-N28 mira a primeira, no começo da execução.
   limites.
 - Conta de partida: ganho de +1,23 ponto no TB pela regra registrada, contado pela metade.
 - **Chance do critério (a), exploratória** (`power-now.py`, simulação do ciclo 49, 10 repetições): com os ganhos medidos
-  até aqui (+3,95 pontos no TB) contados pela metade, 0,55; inteiros, 0,78. Antes da H-N1' eram 0,39 e 0,69. A regra de
-  partida pede 0,50 pela ferramenta registrada.
+  até aqui (+3,95 pontos no TB) contados pela metade, 0,55; inteiros, 0,78. Antes da H-N1' eram 0,39 e 0,69. A soma
+  não conta os +0,46 da H-N3r, que a integração limita a projetos com testes; a conta registrada os inclui (+4,41). A
+  regra de partida pede 0,50 pela ferramenta registrada.

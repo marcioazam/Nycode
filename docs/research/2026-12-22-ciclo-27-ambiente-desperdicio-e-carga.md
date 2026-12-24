@@ -1,6 +1,6 @@
 # Ciclo 27 (2026-12-22): o ambiente, o desperdício e a carga da máquina; hipótese H-N11
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-27/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-27/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Leitura de dados guardados, medidas locais sem modelo e pesquisa; nenhuma execução paga. Previsão da H-N11 escrita antes
 do código e de qualquer dado de A/B. Scripts em `analise/ciclo-27/`, com o sha256 no `lanes/status.md`. São varreduras

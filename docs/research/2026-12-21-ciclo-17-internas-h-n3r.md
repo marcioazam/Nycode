@@ -1,6 +1,6 @@
 # Ciclo 17 (2026-12-21): a massa de falhas interna e a volta da H-N3 v3 pela regra emendada
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-17/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-17/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Leitura da rodada (i) interna (`g18-round-i-int-7423f7fe2fa2`) e das três triagens S9 da H-N3 (2026-12-18, em
 `docs/bench/goal-2026-12-18/triagens/hn3-s9-*`); simulação com as funções do ciclo 9. Nenhuma execução paga, US$ 0.

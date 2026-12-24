@@ -1,6 +1,6 @@
 # Ciclo 11 (2026-12-21): `train-fasttext` e tempo esgotado, exploratório, sem hipótese
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-11/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-11/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Leitura só das trajetórias guardadas da rodada (i) do TB; nenhuma execução, nenhum gasto. Scripts nesta pasta:
 `pool-rows.py`, `atif-grep.py` e `timeouts-by-task.py` (saída em `timeouts-by-task.out`); `atif-calls.py` é o do

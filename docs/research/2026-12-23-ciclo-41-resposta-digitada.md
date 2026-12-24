@@ -1,6 +1,6 @@
 # Ciclo 41 (2026-12-23): a resposta digitada, que nenhum programa calculou nem conferiu
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-41/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-41/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Exploratório até o A/B. Escrito às 04:27, antes da primeira execução do emulador, com o A/B da H-N8 na parte do TB.
 

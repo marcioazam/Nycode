@@ -1,6 +1,6 @@
 # Ciclo 45: a regra copiada acima da conferência, só onde nenhum teste está em jogo (H-N25)
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-45/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-45/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Escrito em 2026-12-23 às 12:16, antes da primeira execução.
 

@@ -1,6 +1,6 @@
 # Ciclo 16 (2026-12-21): a massa de falhas inteira do TB, exploratório, sem hipótese
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-16/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-16/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Leitura só da rodada (i) do TB (`g18-round-i-tb21-7423f7fe2fa2`); nenhuma execução, nenhum gasto. Script
 `fail-mass.py` e saída `fail-mass.out` (sha256 no `lanes/status.md`).

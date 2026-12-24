@@ -1,6 +1,6 @@
 # Ciclo 15 (2026-12-21): a parede do (b) na rodada (ii) e o custo de parede do lembrete
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-15/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-15/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Só leitura de dados guardados: a rodada (i) do TB (`g18-round-i-tb21-7423f7fe2fa2`) e a triagem D2 de 2026-12-18
 (`g18-diag-d2-54e547d8fe6b`, braço `nycode-verify-reminder`, sem limite de turnos). Nenhuma execução, nenhum gasto.

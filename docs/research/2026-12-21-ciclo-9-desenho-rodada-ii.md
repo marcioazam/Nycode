@@ -1,6 +1,6 @@
 # Ciclo 9 (2026-12-21): desenho da rodada (ii) sob a emenda do dono
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-9/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-9/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Exploratório, não decide nada; nenhuma execução paga, nenhuma linha em `power-decisions.log`. Script
 `goal18-tools/analise/ciclo-9/power-design.py` (versão 1 sha256 `5ed35e3b00968467`, versão 2 `2ab75eb54dc1ba5b`, só

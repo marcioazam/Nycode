@@ -1,6 +1,6 @@
 # Ciclo 34 (2026-12-22): por qual canal o modelo aceita um aviso do harness
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-34/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-34/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 ## A pergunta
 

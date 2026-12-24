@@ -1,6 +1,6 @@
 # Ciclo 24 (2026-12-21): o shell mostra a cota de CPU do contêiner (H-N9)
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-24/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-24/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Escrito em 2026-12-21 ~23:10, antes do código, do experimento de CPU e de qualquer execução paga. A análise só leu
 execuções guardadas: rodada (i), rodadas do goal 11, A/B da H-N4 e panorama de 2026-12-08. As pastas do A/B da H-N6, que

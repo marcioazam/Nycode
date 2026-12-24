@@ -1,6 +1,6 @@
 # Ciclo 19 (2026-12-21): a regra de custo emendada nas ferramentas da rodada (ii)
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-19/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-19/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Sem hipótese nova e sem gasto: só ferramentas e leituras, feitas durante o A/B da H-N6 (núcleos 22-23, `nice`).
 

@@ -1,6 +1,6 @@
 # Ciclo 14 (2026-12-21): falhas em execuções curtas, exploratório, sem hipótese
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-14/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-14/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Leitura só da rodada (i) do TB (`g18-round-i-tb21-7423f7fe2fa2`); nenhuma execução, nenhum gasto. Script
 `short-fails.py` (sha256 `0e52920db04bf20d`), saída `short-fails.out` (`df9074cff8aefd1b`).

@@ -1,6 +1,6 @@
 # Ciclo 47: o programa que vai rodar em outras entradas, com um exemplo só (2026-12-23)
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-47/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-47/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 ## De onde vem
 

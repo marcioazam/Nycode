@@ -1,6 +1,6 @@
 # Ciclo 36 (2026-12-22): a decisão que ninguém vai confirmar
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-36/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-36/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 ## O que as trajetórias mostram
 

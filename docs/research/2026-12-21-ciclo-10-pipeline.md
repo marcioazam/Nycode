@@ -1,6 +1,6 @@
 # Ciclo 10 (2026-12-21): pipeline que esconde a falha, exploratório, sem hipótese
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-10/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-10/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Leitura só das trajetórias guardadas da rodada (i) do TB; nenhuma execução, nenhum gasto. Scripts nesta pasta:
 `atif-calls.py`, `atif-step.py`, `pipe-habits.py` (saída `pipe-habits.out`) e `crash-fails.py` (saída

@@ -1,6 +1,6 @@
 # Ciclo 12 (2026-12-21): o lembrete de verificação (H-N1) pela regra emendada, custo projetado
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-12/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-12/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Leitura só de dados guardados (triagem D2 de 2026-12-18 e rodada (i)); nenhuma execução, nenhum gasto. Scripts
 nesta pasta: `d2-extra-cost.py`, `reminder-cost-proj.py`, `reminder-cost-int.py` e `tool-calls-dist.py`, com as

@@ -1,6 +1,6 @@
 # Ciclo 18 (2026-12-21): pesquisa de novidades depois de 13/12, sem hipótese nova
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-18/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-18/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 Só pesquisa web; nenhuma execução, nenhum gasto. Feita durante o A/B da H-N6 (nenhuma carga na máquina).
 

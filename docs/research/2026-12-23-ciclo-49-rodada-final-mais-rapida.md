@@ -1,6 +1,6 @@
 # Ciclo 49: por que a rodada final demora, e quanto dá para cortar (2026-12-23)
 
-Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-49/` (cada script e cada saída com `.txt` no fim do nome).
+Scripts e saídas: `docs/bench/goal-2026-12-18/analise/ciclo-49/` (cada script, saída e texto com `.txt` no fim do nome; `.json`, `.jsonl`, `.csv` e `.diff` ficam como são).
 
 O dono perguntou às 18:13 por que a rodada final levaria 82 h e pediu o máximo de paralelismo. Nenhuma chamada paga neste ciclo: tudo sai das execuções guardadas da rodada (i).
 
