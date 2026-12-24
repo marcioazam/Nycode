@@ -173,6 +173,15 @@ const rows: Row[] = [
 		envExpected: false,
 	},
 	{
+		key: "harness.headless.runClock",
+		env: "NYCODE_HEADLESS_RUN_CLOCK",
+		def: true,
+		set: false,
+		invalid: 5,
+		envRaw: "0",
+		envExpected: false,
+	},
+	{
 		key: "harness.headless.regressionTest",
 		env: "NYCODE_HEADLESS_REGRESSION_TEST",
 		def: true,

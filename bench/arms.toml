@@ -270,3 +270,15 @@ effort = "medium"
 profile = "arm nycode with NYCODE_HEADLESS_REGRESSION_TEST=0 (no regression-test rule in the headless working contract; control for nycode)"
 stage_prefix = "bench-nycode"
 env = { NYCODE_HEADLESS_REGRESSION_TEST = "0" }
+
+# Headless arm (goal 2026-12-17/18, H-N29, cycle 52): does giving the turn back at the 20th minute of a run, with the time it has
+# taken, raise accuracy at <= 1.25x US$/solved (ADR-0060)? Same stage and build as `nycode`, without it; `nycode` is the treatment.
+
+[nycode-run-clock-off]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "medium"
+profile = "arm nycode with NYCODE_HEADLESS_RUN_CLOCK=0 (a long bash call keeps the turn past the 20th minute of a run without UI; control for nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_HEADLESS_RUN_CLOCK = "0" }

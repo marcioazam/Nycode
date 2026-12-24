@@ -13,6 +13,7 @@ STAGED_ARMS = (
     "nycode-pipe-crash-off",
     "nycode-arg-note-off",
     "nycode-left-running-off",
+    "nycode-run-clock-off",
     "nycode-ponytail-off",
     "nycode-missing-tool-off",
     "nycode-verify-off",

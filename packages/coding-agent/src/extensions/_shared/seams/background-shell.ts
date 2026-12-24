@@ -53,14 +53,20 @@ export const sendNowDetach = sharedSlot<DetachLongRunningWork>("send-now-detach"
 
 /**
  * Seconds after which a foreground command of a session without a UI gives the turn back and goes on by itself, with its
- * output in a log; undefined: the command stops at its own timeout. Set by headless-lean (item 18).
+ * output in a log; undefined: the command stops at its own timeout. `timeout` is what the call asked for, in seconds.
+ * Set by headless-lean (items 18 and 20).
  */
-export type HoldTurn = (command: string, hasUI: boolean) => number | undefined;
+export type HoldTurn = (command: string, hasUI: boolean, timeout: number | undefined) => number | undefined;
 export const holdTurn = sharedSlot<HoldTurn>("hold-turn");
 /** `holdTurn` for one call. A sandbox around the shell ends with it, and so does all that the shell started. */
-export const heldSeconds = (command: string, hasUI: boolean, sandbox: OsSandboxSettings | undefined) =>
+export const heldSeconds = (
+	command: string,
+	hasUI: boolean,
+	sandbox: OsSandboxSettings | undefined,
+	timeout: number | undefined,
+) =>
 	(sandbox?.mode ?? "off") === "off" && getActiveSandboxRuntime()?.isEnabled() !== true
-		? holdTurn.get()?.(command, hasUI)
+		? holdTurn.get()?.(command, hasUI, timeout)
 		: undefined;
 
 /** Claude Code: background tasks are off under CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1, and without a UI no later turn

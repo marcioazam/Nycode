@@ -195,6 +195,7 @@ These arm variants in `bench/arms.toml` share the stage of `nycode` and differ o
 | `nycode-pipe-crash-off` | `NYCODE_BASH_PIPE_CRASH=0` | `bash` without the note for a pipeline command killed by a signal; control: `nycode` |
 | `nycode-arg-note-off` | `NYCODE_BASH_ARG_NOTE=0` | `bash` without the note for a Python call refused for a missing argument; control: `nycode` |
 | `nycode-left-running-off` | `NYCODE_HEADLESS_LEFT_RUNNING=0` | headless runs without the reminder for a process left running with a relative path; control: `nycode` |
+| `nycode-run-clock-off` | `NYCODE_HEADLESS_RUN_CLOCK=0` | headless runs where a long `bash` call keeps the turn past the 20th minute, without the reminder; control: `nycode` |
 | `nycode-ponytail-off` | `PONYTAIL_HEADLESS_MODE=off` | headless runs without the `ponytail` prompt section; control: `nycode` |
 | `nycode-missing-tool-off` | `NYCODE_HEADLESS_MISSING_TOOL=0` | headless runs without the missing-tool note; control: `nycode` |
 | `nycode-verify-off` | `NYCODE_HEADLESS_VERIFY=0` | parity requests without the `<headless>` verification sentence; control: `nycode` |
