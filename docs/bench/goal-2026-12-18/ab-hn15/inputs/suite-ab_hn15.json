@@ -1,0 +1,17 @@
+{
+  "suite": "ab_hn15",
+  "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+  "validated_at": "2026-12-04T17:22:08+00:00",
+  "seed": 20261113,
+  "n_official": 1,
+  "tasks": [
+    "terminal-bench/install-windows-3.11"
+  ],
+  "heldout": [],
+  "strata": {
+    "terminal-bench/install-windows-3.11": "install"
+  },
+  "image_digests": {
+    "terminal-bench/install-windows-3.11": "alexgshaw/install-windows-3.11@sha256:c6695097316ef8810abce0545e347e65354aef9d51d4f7f662c3242e742f6a3e"
+  }
+}

@@ -1,9 +1,10 @@
 # 0008: bash que estoura o tempo segue em segundo plano (O4)
 
 Estado: ligado por padrão desde a ADR-0044 (`tools.bash.backgroundOnTimeout`, env `NYCODE_BASH_TIMEOUT_BG`), com piso
-de 120 s. Numa sessão com UI o comando vai para o registro de runs. O trap descrito abaixo ficou só para quem chama o
-bash sem contexto. `-p` e subagentes param no timeout. A medição contra o T1 não se aplica a esse caminho (ver a
-última seção).
+de 120 s. Numa sessão com UI o comando vai para o registro de runs. O trap descrito abaixo serve a quem chama o bash sem
+contexto e, desde a ADR-0069, ao `-p` de topo quando o próprio modelo limitou o comando com `timeout N` acima de 120 s
+(spec 0002, item 18). Fora disso, `-p` e subagentes param no timeout. A medição contra o T1 não se aplica a esse caminho
+(ver a última seção).
 
 ## Problema medido
 
@@ -34,7 +35,12 @@ Sem a env o comportamento é o de antes, byte a byte; `TIMEOUT_HINT` segue valen
 
 - Sem streaming: a saída só aparece ao fim (ou no estouro); durante a espera o modelo não vê progresso.
 - Processos em segundo plano contam no limite total da tarefa e não são mortos pelo pi; ficam órfãos até acabarem.
-- O pid é o do grupo `{ ... }` em segundo plano; matá-lo não mata netos (ex.: um `sleep` filho).
+- O pid é o do grupo `{ ... }` em segundo plano; matá-lo não mata netos (ex.: um `sleep` filho), e o `timeout` põe o
+  filho dele noutro grupo de processos. Por isso a mensagem termina com `To stop it: kill P …`, com todos os processos
+  da árvore naquela hora (`pgrep`, ou `/proc` numa imagem sem ele). O que o programa abrir depois não está na lista.
+  Ninguém espera pelo comando que ficou: ele grava o próprio código de saída em `<log>.rc`, e a mensagem diz onde. Um
+  shell põe o SIGINT como ignorado no que roda em segundo plano; o comando o repõe, para `timeout -s INT` valer como em
+  primeiro plano (no `bash`; o `dash` não deixa).
 - Log em `/tmp` sem rotação nem limpeza; o `id` vem do `toolCallId` sanitizado.
 - Comando que lê stdin recebe `/dev/null` (já era assim no pi).
 - Testado com `sh`, `dash` e `bash`; outro shell não foi testado.

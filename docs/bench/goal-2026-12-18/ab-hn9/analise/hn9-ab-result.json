@@ -1,0 +1,202 @@
+{
+ "verdict": "ADOTA",
+ "conditions": {
+  "1_p_delta_acc_gt_0": {
+   "value": 0.9989,
+   "rule": ">= 0.8",
+   "ok": true
+  },
+  "2_point_cps_ratio": {
+   "value": 1.0563314717890586,
+   "rule": "<= 1.25",
+   "ok": true
+  },
+  "3_no_guard_veto": {
+   "value": -2,
+   "rule": "treatment - control guard passes > -4",
+   "ok": true
+  }
+ },
+ "failing": [],
+ "arms": {
+  "nycode": {
+   "acc": 0.874074074074074,
+   "cost_per_run": 0.09281331407407407,
+   "usd_per_solved": 0.10618472372881357
+  },
+  "nycode-cpu-limit-off": {
+   "acc": 0.862962962962963,
+   "cost_per_run": 0.08674690308641975,
+   "usd_per_solved": 0.10052216237482116
+  }
+ },
+ "delta_acc": 0.01111111111111096,
+ "delta_acc_ic90": [
+  0.006172839506172756,
+  0.0160493827160495
+ ],
+ "p_delta_acc_gt_0": 0.9989,
+ "cps_ratio": 1.0563314717890586,
+ "cps_ratio_ic90": [
+  1.0183087019721497,
+  1.1002491500445315
+ ],
+ "r_task_passes": {
+  "terminal-bench/extract-moves-from-video": {
+   "nycode": 9,
+   "nycode-cpu-limit-off": 4
+  },
+  "terminal-bench/feal-linear-cryptanalysis": {
+   "nycode": 9,
+   "nycode-cpu-limit-off": 5
+  }
+ },
+ "r_rate_diff_ic90": {
+  "terminal-bench/extract-moves-from-video": [
+   0.2,
+   0.8
+  ],
+  "terminal-bench/feal-linear-cryptanalysis": [
+   0.1,
+   0.7
+  ]
+ },
+ "r_cps": {
+  "nycode": 0.5895060777777777,
+  "nycode-cpu-limit-off": 0.6330351666666667
+ },
+ "r_cps_ratio": 0.9312374869818096,
+ "r_cps_ratio_ic90": [
+  0.5834517258604767,
+  1.4389329917751412
+ ],
+ "r_cps_ratio_undefined_draws": 0,
+ "r_cost_factor_at_ratio_max": 4.2817418870299235,
+ "guard_passes": {
+  "nycode": 58,
+  "nycode-cpu-limit-off": 60
+ },
+ "guard_veto": false,
+ "head": "c8155b8819d0decca17f6d11d4fa149f57ff0af8",
+ "seed": 20261224,
+ "boot": 20000,
+ "r_tasks": [
+  "terminal-bench/extract-moves-from-video",
+  "terminal-bench/feal-linear-cryptanalysis"
+ ],
+ "guard_tasks": [
+  "terminal-bench/bn-fit-modify",
+  "terminal-bench/fix-ocaml-gc",
+  "terminal-bench/gcode-to-text",
+  "terminal-bench/hf-model-inference",
+  "terminal-bench/largest-eigenval",
+  "terminal-bench/pytorch-model-cli"
+ ],
+ "mechanism": {
+  "nycode": {
+   "readings": {
+    "24": 0,
+    "1": 12
+   },
+   "runs_with_reading": 12,
+   "runs_without_pi_txt": 0
+  },
+  "nycode-cpu-limit-off": {
+   "readings": {
+    "24": 13,
+    "1": 0
+   },
+   "runs_with_reading": 13,
+   "runs_without_pi_txt": 0
+  }
+ },
+ "base": {
+  "s_rate": 69.0,
+  "s_cost": 6.4567675,
+  "n_outside_r": 79,
+  "match_prereg": true
+ },
+ "guard_cost": {
+  "mean_cost_per_run": {
+   "nycode": 0.04901425166666667,
+   "nycode-cpu-limit-off": 0.05147864
+  },
+  "ratio": 0.9521279440689705
+ },
+ "secondary": {
+  "nycode": {
+   "r_tasks": {
+    "terminal-bench/extract-moves-from-video": {
+     "passes": 9,
+     "rate": 0.9,
+     "mean_cost": 0.91533675,
+     "median_wall_s": 1178.615,
+     "agent_timeouts": 1,
+     "runs_with_omp_in_a_command": 1
+    },
+    "terminal-bench/feal-linear-cryptanalysis": {
+     "passes": 9,
+     "rate": 0.9,
+     "mean_cost": 0.14577419,
+     "median_wall_s": 138.01999999999998,
+     "agent_timeouts": 1,
+     "runs_with_omp_in_a_command": 0
+    }
+   },
+   "trials_without_pi_txt": 0,
+   "guard_passes": {
+    "terminal-bench/bn-fit-modify": 10,
+    "terminal-bench/fix-ocaml-gc": 10,
+    "terminal-bench/gcode-to-text": 10,
+    "terminal-bench/hf-model-inference": 10,
+    "terminal-bench/largest-eigenval": 8,
+    "terminal-bench/pytorch-model-cli": 10
+   }
+  },
+  "nycode-cpu-limit-off": {
+   "r_tasks": {
+    "terminal-bench/extract-moves-from-video": {
+     "passes": 4,
+     "rate": 0.4,
+     "mean_cost": 0.45812648,
+     "median_wall_s": 1800.085,
+     "agent_timeouts": 6,
+     "runs_with_omp_in_a_command": 9
+    },
+    "terminal-bench/feal-linear-cryptanalysis": {
+     "passes": 5,
+     "rate": 0.5,
+     "mean_cost": 0.11160517,
+     "median_wall_s": 982.71,
+     "agent_timeouts": 5,
+     "runs_with_omp_in_a_command": 1
+    }
+   },
+   "trials_without_pi_txt": 0,
+   "guard_passes": {
+    "terminal-bench/bn-fit-modify": 10,
+    "terminal-bench/fix-ocaml-gc": 10,
+    "terminal-bench/gcode-to-text": 10,
+    "terminal-bench/hf-model-inference": 10,
+    "terminal-bench/largest-eigenval": 10,
+    "terminal-bench/pytorch-model-cli": 10
+   }
+  }
+ },
+ "attempt_loads": [
+  "20261224T013851/attempt-1: start=2026-12-24T01:39:47-03:00 load=3.78 4.97 10.21",
+  "20261224T013851/attempt-1: end=2026-12-24T04:04:18-03:00 load=1.80 2.30 4.01"
+ ],
+ "inputs": {
+  "tool": "260c443ceef7f716c7e95825f7a57d86c9f83c101189cac6fb73c7afbccdaabf",
+  "driver": "fb7fc46568abd346b9db97f5d1f03a0d64c0f88912da1e789cf52f0dde4133e8",
+  "round_i_analyze": "54214be740d715f29113d2dba1cf920530c3a829bbd355baed5d1a18ded5d8b5",
+  "round_i_resume": "f128ba25b25838a4ce8d895f6c85f130e2f5d4c02684aa1f0bc9982b69434b93",
+  "round_i_runs": "da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f",
+  "round_i_meta": "06bddb67beb40b708d20e458a980e89c64de945fb5f5716d4b402a660f98c5d4",
+  "ab_treatment_runs": "36482f611788fc965fe9d0b67a0828b40ffa3b01e34e3e76143b8d91b1c93c02",
+  "ab_control_runs": "e8ce249045c99ea08d490efcdf93c8930f430a27989746f453e82019ec62dff1",
+  "suite": "827d9c85db387d9604ce3a4e7aa0947df3d67a01a56cb1eb0e216616bb4ffda4",
+  "ab_audit": "ab1cc8de148d6c0037e005c8662c4c240e157a4577d10fa19ccbee3bfd2e47bd"
+ }
+}

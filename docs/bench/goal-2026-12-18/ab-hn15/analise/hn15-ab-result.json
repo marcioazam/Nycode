@@ -1,0 +1,154 @@
+{
+ "verdict": "ADOTA",
+ "conditions": {
+  "1_p_delta_acc_gt_0": {
+   "value": 1.0,
+   "rule": ">= 0.8",
+   "ok": true
+  },
+  "2_point_cps_ratio": {
+   "value": 0.9829678426755151,
+   "rule": "<= 1.25",
+   "ok": true
+  },
+  "3_no_guard_veto": {
+   "value": 0,
+   "rule": "treatment - control guard passes > -4",
+   "ok": true
+  }
+ },
+ "failing": [],
+ "arms": {
+  "nycode": {
+   "acc": 0.868312757201646,
+   "cost_per_run": 0.08395410514403293,
+   "usd_per_solved": 0.09668648127962086
+  },
+  "nycode-left-running-off": {
+   "acc": 0.8580246913580247,
+   "cost_per_run": 0.08439684866255144,
+   "usd_per_solved": 0.0983617948441247
+  }
+ },
+ "delta_acc": 0.010288065843621297,
+ "delta_acc_ic90": [
+  0.008230452674897193,
+  0.012345679012345623
+ ],
+ "p_delta_acc_gt_0": 1.0,
+ "cps_ratio": 0.9829678426755151,
+ "cps_ratio_ic90": [
+  0.967001245416735,
+  1.0009719111357795
+ ],
+ "r_task_passes": {
+  "terminal-bench/install-windows-3.11": {
+   "nycode": 10,
+   "nycode-left-running-off": 0
+  }
+ },
+ "r_rate_diff_ic90": {
+  "terminal-bench/install-windows-3.11": [
+   0.6666666666666666,
+   1.0
+  ]
+ },
+ "r_cps": {
+  "nycode": 0.34291316,
+  "nycode-left-running-off": Infinity
+ },
+ "r_cps_ratio": null,
+ "r_cps_ratio_ic90": null,
+ "r_cps_ratio_undefined_draws": 20000,
+ "r_cost_factor_at_ratio_max": 6.632356233367482,
+ "guard_passes": {
+  "nycode": 0,
+  "nycode-left-running-off": 0
+ },
+ "guard_veto": false,
+ "head": "7797ad7129f9e96288266790df5bfc703168602d",
+ "seed": 20261225,
+ "boot": 20000,
+ "r_tasks": [
+  "terminal-bench/install-windows-3.11"
+ ],
+ "guard_tasks": [],
+ "mechanism": {
+  "nycode": {
+   "runs_with_note": 9,
+   "runs_readable": 12,
+   "runs_without_pi_txt": 0
+  },
+  "nycode-left-running-off": {
+   "runs_with_note": 0,
+   "runs_readable": 12,
+   "runs_without_pi_txt": 0
+  }
+ },
+ "base": {
+  "s_rate": 69.5,
+  "s_cost": 6.51452155,
+  "n_outside_r": 80,
+  "match_prereg": true
+ },
+ "guard_cost": null,
+ "secondary": {
+  "nycode": {
+   "r_tasks": {
+    "terminal-bench/install-windows-3.11": {
+     "passes": 10,
+     "mean_cost": 0.28576096666666667,
+     "runs_with_note": 9,
+     "passes_with_note": 7,
+     "rate": 0.8333333333333334,
+     "median_wall_s": 1173.245,
+     "agent_timeouts": 1,
+     "runs_other_way": 12,
+     "passes_other_way": 10,
+     "runs_no_other_way": 0,
+     "passes_no_other_way": 0
+    }
+   },
+   "trials_without_pi_txt": 0,
+   "guards": {},
+   "guard_passes": {}
+  },
+  "nycode-left-running-off": {
+   "r_tasks": {
+    "terminal-bench/install-windows-3.11": {
+     "passes": 0,
+     "mean_cost": 0.3216231916666667,
+     "runs_with_note": 0,
+     "passes_with_note": 0,
+     "rate": 0,
+     "median_wall_s": 1378.43,
+     "agent_timeouts": 2,
+     "runs_other_way": 0,
+     "passes_other_way": 0,
+     "runs_no_other_way": 12,
+     "passes_no_other_way": 0
+    }
+   },
+   "trials_without_pi_txt": 0,
+   "guards": {},
+   "guard_passes": {}
+  }
+ },
+ "attempt_loads": [
+  "20261223T233520/attempt-1: start=2026-12-23T23:37:25-03:00 load=26.39 33.57 39.43",
+  "20261223T233520/attempt-1: end=2026-12-24T01:38:36-03:00 load=2.52 5.15 10.67"
+ ],
+ "inputs": {
+  "tool": "c1cf3a9206789ae248c4c513d5e846353348b471eab5b56f64e60604376dea7e",
+  "driver": "e8ce331fa01d5d8e403b972da4d9357eb6f845f839b4c531e162c1a38e840569",
+  "round_i_analyze": "54214be740d715f29113d2dba1cf920530c3a829bbd355baed5d1a18ded5d8b5",
+  "round_i_resume": "f128ba25b25838a4ce8d895f6c85f130e2f5d4c02684aa1f0bc9982b69434b93",
+  "round_i_runs": "da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f",
+  "round_i_meta": "06bddb67beb40b708d20e458a980e89c64de945fb5f5716d4b402a660f98c5d4",
+  "ab_treatment_runs": "dd0d3dd4c279cbeaea018582d8de9402b7f6bb3ebf0e46a65770ecc5ffe2e447",
+  "ab_control_runs": "450e6b08a055cb7f8a333579f49f9c2e40dce8c44bebc972a08893935786056d",
+  "suite": "dc2bc1d9ffb4ec8aee4a5476303030e6224cb1a16d1bce89458ee7c8a8f52d25",
+  "ab_audit": "fd6ec7a24af5eb264c501cd4c1cf5a063f234ed6ef22c6dfe8253f2d1dee77c8",
+  "hn15_tool": "3707c8844243dd4229c1f7fb9f0cde9cbd655331415c0eb1e722f1191eec58c1"
+ }
+}

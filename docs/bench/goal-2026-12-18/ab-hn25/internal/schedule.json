@@ -1,0 +1,123 @@
+{
+ "seed": 20261231,
+ "jobs": 3,
+ "model": "claude-sonnet-5-5",
+ "arms": [
+  "nycode",
+  "nycode-verify-after"
+ ],
+ "k_r": 20,
+ "k_other": 5,
+ "pairs": [
+  {
+   "i": 0,
+   "group": "s4",
+   "task": "plan-ask-merge-payments",
+   "k": 20,
+   "arms": [
+    "nycode",
+    "nycode-verify-after"
+   ]
+  },
+  {
+   "i": 1,
+   "group": "s4",
+   "task": "plan-cache-stale",
+   "k": 5,
+   "arms": [
+    "nycode",
+    "nycode-verify-after"
+   ]
+  },
+  {
+   "i": 2,
+   "group": "s4",
+   "task": "plan-people-store-v2",
+   "k": 20,
+   "arms": [
+    "nycode",
+    "nycode-verify-after"
+   ]
+  },
+  {
+   "i": 3,
+   "group": "s4",
+   "task": "plan-i18n-messages",
+   "k": 5,
+   "arms": [
+    "nycode",
+    "nycode-verify-after"
+   ]
+  },
+  {
+   "i": 4,
+   "group": "s4",
+   "task": "plan-pagination",
+   "k": 5,
+   "arms": [
+    "nycode-verify-after",
+    "nycode"
+   ]
+  },
+  {
+   "i": 5,
+   "group": "s4",
+   "task": "plan-discount-bug",
+   "k": 5,
+   "arms": [
+    "nycode",
+    "nycode-verify-after"
+   ]
+  },
+  {
+   "i": 6,
+   "group": "s4",
+   "task": "plan-ask-purge-scope",
+   "k": 20,
+   "arms": [
+    "nycode-verify-after",
+    "nycode"
+   ]
+  },
+  {
+   "i": 7,
+   "group": "s4",
+   "task": "plan-ingest-exceptions",
+   "k": 5,
+   "arms": [
+    "nycode",
+    "nycode-verify-after"
+   ]
+  },
+  {
+   "i": 8,
+   "group": "s4",
+   "task": "plan-ask-date-format",
+   "k": 20,
+   "arms": [
+    "nycode-verify-after",
+    "nycode"
+   ]
+  },
+  {
+   "i": 9,
+   "group": "s4",
+   "task": "plan-split-helpers",
+   "k": 5,
+   "arms": [
+    "nycode",
+    "nycode-verify-after"
+   ]
+  },
+  {
+   "i": 10,
+   "group": "s4",
+   "task": "plan-config-json",
+   "k": 5,
+   "arms": [
+    "nycode-verify-after",
+    "nycode"
+   ]
+  }
+ ]
+}

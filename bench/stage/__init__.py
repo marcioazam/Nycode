@@ -10,8 +10,15 @@ STAGED_ARMS = (
     "nycode-todo-v2",
     "nycode-mcp-hybrid",
     "nycode-exp-audit",
+    "nycode-pipe-crash-off",
+    "nycode-arg-note-off",
+    "nycode-left-running-off",
     "nycode-ponytail-off",
     "nycode-missing-tool-off",
+    "nycode-verify-off",
+    "nycode-verify-reminder-off",
+    "nycode-typed-result-off",
+    "nycode-regression-off",
 )
 STAGE_PREFIX = "bench-nycode"
 

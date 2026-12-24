@@ -93,6 +93,7 @@ EXTENSION_REQUIRES: dict[str, frozenset[str]] = {
     "command-palette": frozenset(
         {"claude-compat", "dev-commands", "sheet-dialogs", "transcript-rendering"}
     ),
+    "completion-gate": frozenset({"headless-lean"}),
     "diagnostics": frozenset({"sheet-dialogs", "transcript-rendering"}),
     "effort-sandwich": frozenset({"headless-lean"}),
     "footer": frozenset({"transcript-rendering", "ui"}),

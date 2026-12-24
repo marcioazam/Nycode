@@ -24,7 +24,7 @@ import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types
 import { sanitizeSessionTitle } from "../../core/session/session-manager.ts";
 import { resolveSmallFastModel } from "../_shared/model/fast-model.ts";
 import { completeText } from "../_shared/model/model-complete.ts";
-import { contentText } from "../_shared/util/values.ts";
+import { firstUserText } from "../_shared/util/first-user-text.ts";
 
 const TITLE_SYSTEM =
 	"You name a coding session from its first user message. Reply with a terse 3 to 6 word title in Title Case that captures the task. No quotes, no surrounding punctuation, no trailing period. Output the title only, nothing else.";
@@ -33,17 +33,6 @@ const TITLE_MAX_TOKENS = 24;
 /** The first message can be huge; only its opening is needed to name the session, and a
  * bounded prompt keeps the input cost of the extra call small. */
 const MAX_PROMPT_CHARS = 1000;
-
-/** Text of the first user message in the branch, or empty when the run carried no user text
- * (for example a slash-command-only turn), in which case there is nothing to title from. */
-function firstUserText(ctx: ExtensionContext): string {
-	for (const entry of ctx.sessionManager.getBranch()) {
-		if (entry?.type === "message" && entry.message.role === "user") {
-			return contentText(entry.message.content, " ").trim();
-		}
-	}
-	return "";
-}
 
 /** Wrapping quotes (straight, smart, and backtick) and trailing sentence punctuation that
  * cleanTitle peels, held as plain strings so the trims below can test membership by index

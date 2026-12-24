@@ -988,7 +988,18 @@
       "switch": "NYCODE_SHELL_CPU_LIMIT",
       "pr": 664,
       "mechanism": "programs that `bash` starts see the CPU quota of the container",
-      "state": "in the queue"
+      "ab": {
+        "prereg": "prereg/hn9-ab-prereg.md",
+        "sha256_16": "04b34aa8fadb8913",
+        "data": "goal-2026-12-18/ab-hn9/",
+        "analysis_sha256_16": "e8ae95fa554f8a5d",
+        "verdict": "ADOTA",
+        "spend_usd_arms": 22.338,
+        "archive": "~/bench-archive/g18-ab-hn9-b066953292f8-20261224T013851.tar.zst",
+        "archive_sha256": "2a1b7ced00931abf74fdd33d0f635713c198b712ad8cd31df798a467be396514",
+        "scope": "gate decision on 2 of 81 TB tasks chosen after seeing round (i) data (runs that ended at the time limit); six guard tasks 58 vs 60 of 60; hybrid aggregate uses 79 constant round-(i) tasks; cost per run x1.07, because the runs now finish",
+        "deviation": "none in the data; ran on an almost idle host (load 2 to 4), unlike the earlier A/Bs"
+      }
     },
     {
       "id": "H-N10",
@@ -1058,7 +1069,18 @@
       "switch": "harness.headless.leftRunning",
       "pr": 669,
       "mechanism": "a note on the processes that the run leaves running",
-      "state": "in the queue"
+      "ab": {
+        "prereg": "prereg/hn15-ab-prereg.md",
+        "sha256_16": "7ff6fac151b765d9",
+        "data": "goal-2026-12-18/ab-hn15/",
+        "analysis_sha256_16": "759b56626b467e59",
+        "verdict": "ADOTA",
+        "spend_usd_arms": 7.2886,
+        "archive": "~/bench-archive/g18-ab-hn15-857b7a1e177e-20261223T233520.tar.zst",
+        "archive_sha256": "02e77f07a1f568331158272dd50cf655fa77647569f7017859ab349bf64c712a",
+        "scope": "gate decision on 1 of 81 TB tasks chosen after seeing its data, without a guard task; hybrid aggregate uses 80 constant round-(i) tasks",
+        "deviation": "none in the data; the host load fell from 26 to 2.5 during the round (both arms interleaved)"
+      }
     },
     {
       "id": "H-N16",
@@ -1141,7 +1163,18 @@
       "switch": "NYCODE_AB_OLD_VERIFY",
       "pr": 672,
       "mechanism": "in a repository without tests, for a request that names none, the check copies each rule of the request",
-      "state": "A/B running (control arm is unmerged H-N8)"
+      "ab": {
+        "prereg": "prereg/hn25-ab-prereg.md",
+        "sha256_16": "e268b3077b562b53",
+        "data": "goal-2026-12-18/ab-hn25/",
+        "analysis_sha256_16": "f6be91f790f4885a",
+        "verdict": "ADOTA",
+        "spend_usd_arms": 5.8865,
+        "archive": "~/bench-archive/g18-ab-hn25-55279f7b627d-20261223T205604.tar.zst",
+        "archive_sha256": "d9864b713536e9ec81847727ba7673a8e5f7fcf588632b1d6f45cdcfecce038f",
+        "scope": "gate decision whose gain is 1 of 50 internal tasks, chosen after seeing its data, on top of unmerged #662 in both arms; only the 11 internal tasks whose request changes were run",
+        "deviation": "non-main control arm (goal item 5 deviation): the sentence of unmerged #662 in both arms; its containers-free internal suites ran while the Terminal-Bench part of H-N28 ran, by a dated amendment written before the data"
+      }
     },
     {
       "id": "H-N26",
@@ -1165,7 +1198,18 @@
       "switch": "NYCODE_AB_NO_TRAITS",
       "pr": 673,
       "mechanism": "a request that fixes a past date: go back to that date instead of filtering the data of today",
-      "state": "A/B running beside H-N25's (control arm is unmerged H-N8 + H-N25)"
+      "ab": {
+        "prereg": "prereg/hn28-ab-prereg.md",
+        "sha256_16": "7f604a683da8c689",
+        "data": "goal-2026-12-18/ab-hn28/",
+        "analysis_sha256_16": "27364fc3ec2692f0",
+        "verdict": "ADOTA",
+        "spend_usd_arms": 4.6699,
+        "archive": "~/bench-archive/g18-ab-hn28-6f47e85dfe32-20261223T210207.tar.zst",
+        "archive_sha256": "5bddd0d690e8a024819243caeb19a6558d28c6248fb7b36e2d37f356f11292c2",
+        "scope": "gate decision on 1 of 81 TB tasks chosen after seeing its data, on top of unmerged #662 and #672 in both arms; the guard task lost 2 of 20 (veto at 3); only the 2 TB tasks whose request changes were run",
+        "deviation": "non-main control arm (goal item 5 deviation): the sentences of unmerged #662 and #672 in both arms; 3 containers beside the internal suites of H-N25, by a dated amendment written before the data"
+      }
     },
     {
       "id": "H-N29",
@@ -1299,7 +1343,7 @@
       "pr": 662,
       "title": "feat(coding-agent): headless prompt sentences in a constants-only module",
       "kind": "hypothesis H-N8 (cycle 8, harness.headless.verify)",
-      "status": "open (ADOTA; merges in the integrated PR)",
+      "status": "open (ADOTA; lands in the pull request of the integration)",
       "head": "462458d7540de4aa578c4b63e65269a5f20de099"
     },
     {
@@ -1314,14 +1358,14 @@
       "pr": 664,
       "title": "feat(coding-agent): tell shell commands the container CPU limit",
       "kind": "hypothesis H-N9 (cycle 24, NYCODE_SHELL_CPU_LIMIT)",
-      "status": "open (in the A/B queue)",
+      "status": "open (ADOTA; held by the rule of cycle 22 on stacked cost, 2026-12-24: out of the integration)",
       "head": "c8155b8819d0decca17f6d11d4fa149f57ff0af8"
     },
     {
       "pr": 665,
       "title": "feat(coding-agent): report a crash hidden by a pipe in bash output",
       "kind": "hypothesis H-N10 (cycle 26, tools.bash.pipeCrashNote)",
-      "status": "open (ADOTA; merges in the integrated PR)",
+      "status": "open (ADOTA; lands in the pull request of the integration)",
       "head": "4506c4539353032ee1fe078469c5ec03dfbed13b"
     },
     {
@@ -1335,50 +1379,58 @@
       "pr": 667,
       "title": "feat(coding-agent): bash notes a Python call refused for a missing argument",
       "kind": "hypothesis H-N13 (cycle 31, tools.bash.argumentNote)",
-      "status": "open (ADOTA; merges in the integrated PR)",
+      "status": "open (ADOTA; lands in the pull request of the integration)",
       "head": "300fc2298d879d460bf4f53db35b686ea70f8996"
     },
     {
       "pr": 668,
       "title": "feat(coding-agent): headless verification reminder on long turns",
       "kind": "compound H-N1' with H-N16 and H-N18 (cycles 12, 36, 39)",
-      "status": "open (ADOTA; merges in the integrated PR)",
+      "status": "open (ADOTA; lands in the pull request of the integration)",
       "head": "2658fb5239ca6b0ff51e0a77805407747434071a"
     },
     {
       "pr": 669,
       "title": "feat(coding-agent): a reminder when a process is left with a relative path",
       "kind": "hypothesis H-N15 (cycle 34, harness.headless.leftRunning)",
-      "status": "open (in the A/B queue)",
+      "status": "open (ADOTA; lands in the pull request of the integration)",
       "head": "7797ad7129f9e96288266790df5bfc703168602d"
     },
     {
       "pr": 670,
       "title": "feat(coding-agent): headless regression-test rule on by default",
       "kind": "hypothesis H-N3r (cycle 17, harness.headless.regressionTest)",
-      "status": "open (ADOTA; gated by project test files in the integrated PR, cycle 45)",
+      "status": "open (ADOTA; lands in the pull request of the integration; gated by project test files there, cycle 45)",
       "head": "f82f80870be07a5d8ad55503fa83a426e1a1ad86"
     },
     {
       "pr": 671,
       "title": "feat(coding-agent): a headless run that typed its result is asked once to check it with a program",
       "kind": "hypothesis H-N19 (cycle 41, harness.typedResultCheck, on top of #668)",
-      "status": "open (ADOTA on top of #668; merges in the integrated PR)",
+      "status": "open (ADOTA; lands in the pull request of the integration)",
       "head": "d5861d03df6a5d701c4225bf6cfff967fe962835"
     },
     {
       "pr": 672,
       "title": "feat(coding-agent): without tests in play the headless check copies each rule of the request",
       "kind": "hypothesis H-N25 (cycle 45, on top of #662)",
-      "status": "open (A/B running)",
+      "status": "open (ADOTA; lands in the pull request of the integration)",
       "head": "ed5fdf4f8082da734bbafe3958208235ef76559f"
     },
     {
       "pr": 673,
       "title": "feat(coding-agent): a request that fixes a past date sends the headless run back to it",
       "kind": "hypothesis H-N28 (cycle 46, on top of #672)",
-      "status": "open (A/B running)",
+      "status": "open (ADOTA; lands in the pull request of the integration)",
       "head": "c3c7373989359b5b29c69c7cb79734345c3975ed"
+    },
+    {
+      "pr": 674,
+      "title": "docs(bench): goal 2026-12-18 record: cycles 6 to 50, seven A/Bs and their data",
+      "kind": "record of cycles 6 to 50; two tests that depended on the speed of the machine",
+      "status": "merged",
+      "merge_commit": "0f32fa8a9c7cad21a781effc49777d4da818f514",
+      "merged_at": "2026-12-23T22:41:40-03:00"
     }
   ],
   "spend_usd": {
@@ -1392,9 +1444,13 @@
     "ab_hn8_arms": 27.6285,
     "ab_hn1b_arms": 58.7208,
     "ab_hn3r_arms": 28.6185,
+    "ab_hn9_arms": 22.338,
     "ab_hn10_arms": 14.8669,
     "ab_hn13_arms": 0.6218,
+    "ab_hn15_arms": 7.2886,
     "ab_hn19_arms": 3.3464,
+    "ab_hn25_arms": 5.8865,
+    "ab_hn28_arms": 4.6699,
     "probes_strict_cycle30": 2.37
   },
   "analysis": {
@@ -1952,16 +2008,20 @@
         "analise/pesquisa/strict-pass4.txt": "output of goal18-tools/research/strict-pass4.py (sha256 2114aa07e772e4f8)",
         "ab-hn4/analise/por-tarefa.txt": "output of goal18-tools/research/ab-pertask.py (sha256 464b162245a85f96, 2026-12-20)"
       },
-      "lint": "the .md copies in prereg/, notas/, analise/, ab-hn4/, ab-hn7/, ab-hn6/, ab-hn8/, ab-hn10/, ab-hn13/, ab-hn3r/, ab-hn19/ and ab-hn1b/ are in the ignores of scripts/ci/markdownlint.jsonc, like the other byte-for-byte files there: a lint fix would change the cited sha256",
+      "lint": "the .md copies in prereg/, notas/, analise/, ab-hn4/, ab-hn7/, ab-hn6/, ab-hn8/, ab-hn10/, ab-hn13/, ab-hn3r/, ab-hn19/, ab-hn1b/, ab-hn25/, ab-hn28/, ab-hn15/ and ab-hn9/ are in the ignores of scripts/ci/markdownlint.jsonc, like the other byte-for-byte files there: a lint fix would change the cited sha256",
       "docs/bench/goal-2026-12-18/ab-hn4/": "the H-N4 A/B: runs.jsonl and meta.json of both arms, meta.json, the bench pre-registration and audit, the unit log (ab-hn4.log.txt), launch metadata, the input suite and R, and in analise/ the pre-registered analysis and the per-task reading",
       "docs/bench/goal-2026-12-18/ab-hn7/": "the H-N7 A/B: runs.jsonl and meta.json of both arms, schedule.json, calls.log.txt, the unit log (ab-hn7.log.txt), launch metadata with tools-SHA256SUMS, and in analise/ the pre-registered analysis; pre-dry-run*.txt stay in the A/B archive only",
       "docs/bench/goal-2026-12-18/ab-hn6/": "the H-N6 A/B: arms/ (runs.jsonl and meta.json), meta.json, preregistration.json, audit.json, audit.txt and inputs/ (the suite); bundle.sha256, the unit log (ab-hn6.log.txt), launch metadata with tools-SHA256SUMS, and in analise/ the pre-registered analysis",
       "docs/bench/goal-2026-12-18/ab-hn8/": "the H-N8 A/B: arms/ (runs.jsonl and meta.json), meta.json, preregistration.json, audit.json, audit.txt and inputs/ (the suite); internal/ (rows and schedule, without transcripts); bundle.sha256, the unit log (ab-hn8.log.txt), launch metadata with tools-SHA256SUMS, and in analise/ the pre-registered analysis",
       "docs/bench/goal-2026-12-18/ab-hn1b/": "the H-N1' A/B: the Terminal-Bench parts in part-b/ and part-c/, each with arms/ (runs.jsonl and meta.json), meta.json, preregistration.json, audit.json, audit.txt and inputs/ (the suite); internal/ (rows and schedule, without transcripts); bundle.sha256, the unit log (ab-hn1b.log.txt), launch metadata with tools-SHA256SUMS, and in analise/ the pre-registered analysis",
       "docs/bench/goal-2026-12-18/ab-hn3r/": "the H-N3r A/B: arms/ (runs.jsonl and meta.json), meta.json, preregistration.json, audit.json, audit.txt and inputs/ (the suite); internal/ (rows and schedule, without transcripts); bundle.sha256, the unit log (ab-hn3r.log.txt), launch metadata with tools-SHA256SUMS, and in analise/ the pre-registered analysis",
+      "docs/bench/goal-2026-12-18/ab-hn9/": "the H-N9 A/B: arms/ (runs.jsonl and meta.json), meta.json, preregistration.json, audit.json, audit.txt and inputs/ (the suite); bundle.sha256, the unit log (ab-hn9.log.txt), launch metadata with tools-SHA256SUMS, and in analise/ the pre-registered analysis",
       "docs/bench/goal-2026-12-18/ab-hn10/": "the H-N10 A/B: arms/ (runs.jsonl and meta.json), meta.json, preregistration.json, audit.json, audit.txt and inputs/ (the suite); bundle.sha256, the unit log (ab-hn10.log.txt), launch metadata with tools-SHA256SUMS, and in analise/ the pre-registered analysis",
       "docs/bench/goal-2026-12-18/ab-hn13/": "the H-N13 A/B: arms/ (runs.jsonl and meta.json), meta.json, preregistration.json, audit.json, audit.txt and inputs/ (the suite); bundle.sha256, the unit log (ab-hn13.log.txt), launch metadata with tools-SHA256SUMS, and in analise/ the pre-registered analysis",
+      "docs/bench/goal-2026-12-18/ab-hn15/": "the H-N15 A/B: arms/ (runs.jsonl and meta.json), meta.json, preregistration.json, audit.json, audit.txt and inputs/ (the suite); bundle.sha256, the unit log (ab-hn15.log.txt), launch metadata with tools-SHA256SUMS, and in analise/ the pre-registered analysis",
       "docs/bench/goal-2026-12-18/ab-hn19/": "the H-N19 A/B: arms/ (runs.jsonl and meta.json), meta.json, preregistration.json, audit.json, audit.txt and inputs/ (the suite); bundle.sha256, the unit log (ab-hn19.log.txt), launch metadata with tools-SHA256SUMS, and in analise/ the pre-registered analysis",
+      "docs/bench/goal-2026-12-18/ab-hn25/": "the H-N25 A/B: internal/ (rows and schedule, without transcripts); bundle.sha256, the unit log (ab-hn25.log.txt), launch metadata with tools-SHA256SUMS, and in analise/ the pre-registered analysis",
+      "docs/bench/goal-2026-12-18/ab-hn28/": "the H-N28 A/B: arms/ (runs.jsonl and meta.json), meta.json, preregistration.json, audit.json, audit.txt and inputs/ (the suite); bundle.sha256, the unit log (ab-hn28.log.txt), launch metadata with tools-SHA256SUMS, and in analise/ the pre-registered analysis",
       "withheld": "since 2026-12-23 no raw row with the text of a model, a verifier, a task or a private S1 case: the text fields became length and sha256, whole dumps stayed out (analise/ciclo-N/RETIDOS.txt), and seven files published between 2026-12-14 and 2026-12-20, plus a passage of the text of Claude Code, were cleaned (triagens/RETIDOS.txt)"
     },
     "outside_docs": {
@@ -2052,9 +2112,13 @@
       "ab_hn8": "see hypotheses (H-N8) ab.archive: g18-ab-hn8-4d47e7723a46-20261223T024244.tar.zst, with trajectories",
       "ab_hn1b": "see hypotheses (H-N1') ab.archive: g18-ab-hn1b-71d37f11cfbc-20261223T144519.tar.zst, with trajectories",
       "ab_hn3r": "see hypotheses (H-N3r) ab.archive: g18-ab-hn3r-9fa6e21257fc-20261223T062444.tar.zst, with trajectories",
+      "ab_hn9": "see hypotheses (H-N9) ab.archive: g18-ab-hn9-b066953292f8-20261224T013851.tar.zst, with trajectories",
       "ab_hn10": "see hypotheses (H-N10) ab.archive: g18-ab-hn10-55ea36abc086-20261223T002621.tar.zst, with trajectories",
       "ab_hn13": "see hypotheses (H-N13) ab.archive: g18-ab-hn13-9e1e89e83e6a-20261223T054840.tar.zst, with trajectories",
+      "ab_hn15": "see hypotheses (H-N15) ab.archive: g18-ab-hn15-857b7a1e177e-20261223T233520.tar.zst, with trajectories",
       "ab_hn19": "see hypotheses (H-N19) ab.archive: g18-ab-hn19-ca2f9178fead-20261223T102115.tar.zst, with trajectories",
+      "ab_hn25": "see hypotheses (H-N25) ab.archive: g18-ab-hn25-55279f7b627d-20261223T205604.tar.zst, with trajectories",
+      "ab_hn28": "see hypotheses (H-N28) ab.archive: g18-ab-hn28-6f47e85dfe32-20261223T210207.tar.zst, with trajectories",
       "goal18/tools-20261223T1126.tar.zst": {
         "sha256": "7705af11c90b5879f6e45df666ec26485dcdb4c1aa06f6892efca05e445dff6f",
         "bytes": 118820748,

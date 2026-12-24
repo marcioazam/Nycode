@@ -48,7 +48,7 @@ describe("run tool", () => {
 		expect(wait?.text).toMatch(/\[shell\] failed exit 3 · .* · job/);
 		expect(wait?.text).toContain("L1\nL2\nL3");
 		expect(tail?.text).toContain("L2\nL3");
-		expect(tail?.text).not.toContain("L1");
+		expect(tail?.text).not.toMatch(/^L1$/m); // the line: the random name of the sandbox can hold "L1"
 		expect(list?.text).toMatch(/\[shell\] failed exit 3 · .* · job/);
 	});
 

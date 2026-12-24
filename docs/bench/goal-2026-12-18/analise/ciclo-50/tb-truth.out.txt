@@ -1,0 +1,19 @@
+tasks 81; round (i): nycode 0.864, cc-vanilla 0.858, pi-vanilla 0.806
+the adopted stack, task by task: 0.887
+targets against round (i): +4.57 points; the other tasks, all runs pooled against round (i): -2.28
+  configure-git-webserver: round (i) [4, 4], all [24, 36], now 0.67
+  raman-fitting: round (i) [2, 4], all [11, 56], now 0.20
+  build-pov-ray: round (i) [4, 4], all [10, 12], now 0.83
+  (security): round (i) [1, 4], all [6, 56], now 0.11
+  polyglot-c-py: round (i) [4, 4], all [31, 36], now 0.86
+  overfull-hbox: round (i) [4, 4], all [59, 68], now 0.87
+  gpt2-codegolf: round (i) [4, 4], all [46, 52], now 0.88
+  large-scale-text-editing: round (i) [4, 4], all [32, 36], now 0.89
+  query-optimize: round (i) [4, 4], all [32, 36], now 0.89
+  (security): round (i) [2, 4], all [16, 24], now 0.67
+  custom-memory-heap-crash: round (i) [3, 4], all [54, 76], now 1.00
+  mteb-leaderboard: round (i) [3, 4], all [35, 64], now 1.00
+  chess-best-move: round (i) [2, 4], all [30, 76], now 0.95
+  train-fasttext: round (i) [0, 4], all [13, 24], now 0.90
+  make-doom-for-mips: round (i) [0, 4], all [9, 24], now 0.90
+  mteb-retrieve: round (i) [0, 4], all [19, 44], now 0.95

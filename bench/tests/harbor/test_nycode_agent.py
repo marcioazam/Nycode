@@ -102,10 +102,18 @@ def _no_arm_env(monkeypatch: MP) -> None:
     """The host's arm switches must not leak into the exact-env assertions."""
     for k in (
         "NYCODE_TODO_SYNC_V2",
+        "NYCODE_BASH_PIPE_CRASH",
+        "NYCODE_BASH_ARG_NOTE",
+        "NYCODE_HEADLESS_LEFT_RUNNING",
+        "NYCODE_HEADLESS_LONG_RUN",
         "NYCODE_MCP_TOOL_SEARCH",
         "NYCODE_MCP_AUTO_CODEMODE",
         "NYCODE_HEADLESS_TRIM",
+        "NYCODE_HEADLESS_VERIFY",
         "PONYTAIL_HEADLESS_MODE",
+        "NYCODE_VERIFY_REMINDER",
+        "NYCODE_TYPED_RESULT_CHECK",
+        "NYCODE_HEADLESS_REGRESSION_TEST",
         "NYCODE_SECRET_TOKEN",
     ):
         monkeypatch.delenv(k, raising=False)
@@ -210,10 +218,18 @@ def test_run_invokes_the_bundled_cli_with_the_agent_env(na: Any) -> None:
 
 ARM_ENV = {
     "NYCODE_TODO_SYNC_V2": "1",
+    "NYCODE_BASH_PIPE_CRASH": "0",
+    "NYCODE_BASH_ARG_NOTE": "0",
+    "NYCODE_HEADLESS_LEFT_RUNNING": "0",
+    "NYCODE_HEADLESS_LONG_RUN": "0",
     "NYCODE_MCP_TOOL_SEARCH": "1",
     "NYCODE_MCP_AUTO_CODEMODE": "0",
     "NYCODE_HEADLESS_TRIM": "0",
+    "NYCODE_HEADLESS_VERIFY": "0",
     "PONYTAIL_HEADLESS_MODE": "off",
+    "NYCODE_VERIFY_REMINDER": "0",
+    "NYCODE_TYPED_RESULT_CHECK": "0",
+    "NYCODE_HEADLESS_REGRESSION_TEST": "0",
 }
 
 

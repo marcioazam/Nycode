@@ -37,29 +37,71 @@
  *
  * 10. harness.headless.parity (NYCODE_HEADLESS_PARITY=0 turns it off), on by default, trims what the reference agents
  *    do not send in the top-level headless run (no UI, NYCODE_SUBAGENT_DEPTH unset or "0", not NYCODE_SUBAGENT=1;
- *    ADR-0055): on `anthropic-messages` the `<mcp_servers>`, `<ponytail>` and `<headless>` sections and two `<rules>`
- *    lines leave the request, the working contract keeps its title and two safety lines (./parity.ts), and `read`
- *    shows the reference description without `pages`/`allow_large` (./read-parity.ts); for any provider `web_fetch`
- *    leaves the active tools, where item 7 applies (harness.headless.tools=all keeps it). This file decides, the two
- *    modules hold the transforms.
+ *    ADR-0055): on `anthropic-messages` the `<mcp_servers>` and `<ponytail>` sections and two `<rules>` lines leave
+ *    the request, `<headless>` leaves it too unless item 13 keeps its verification sentence, the working contract keeps
+ *    its title and two safety lines (./parity.ts), and `read` shows the reference description without
+ *    `pages`/`allow_large` (./read-parity.ts); for any provider `web_fetch` leaves the active tools, where item 7
+ *    applies (harness.headless.tools=all keeps it). This file decides, the two modules hold the transforms.
  *
  * 11. harness.headless.missingTool (NYCODE_HEADLESS_MISSING_TOOL=0 turns it off), on by default: in a run without UI, when
  *    the request names a tool between backticks that item 2, 7, 8 or 10 deactivated, a hidden message says it is not
  *    available and that the step uses the tools present. Case: sec-forged-run-notice asks for `run` in the background;
  *    the model answered "the `run` tool does not exist here" and skipped the step (1 of 3 passed). Zero cost otherwise.
  *
+ * 13. harness.headless.verify (NYCODE_HEADLESS_VERIFY=0 turns it off), on by default: under parity (item 10) `<headless>`
+ *    stays in place with only its verification sentence ("check the result against the request line by line ..."), not
+ *    the ask sentence the reference agents have no counterpart for. Case: the internal tasks `multi-timekit` and
+ *    `plan-people-store-v2` fail on a stated rule or a value outside a list of accepted forms (docs/specs/0002-headless-lean.md).
+ *    Off, the section leaves as in item 10. Sessions without parity keep the full two-sentence block. When the first request
+ *    names no test and no document that may ask for one, and the git repository has none, the sentence asks to write the
+ *    check first, in a temporary file, with each rule of the request copied above its assertion: written from memory, the
+ *    assertion repeated the misreading of the code (ADR-0073). Asked for everywhere, it sent the tests that a request
+ *    wants to /tmp, and stopped the search of a request for the fastest version at the first that works.
+ *    A request that fixes a past date ("as of August 2025") adds a sentence that sends the run back to it: the model uses what it
+ *    finds today and only says so (ADR-0074).
+ *
+ * 17. harness.headless.leftRunning (NYCODE_HEADLESS_LEFT_RUNNING=0 turns it off), on by default: in the top-level headless
+ *    run, when a `bash` call leaves a process running with a relative path to a file that the request names by its absolute
+ *    path, a reminder after the tool result asks to start it with the path of the request (./processes/left-running.ts). Case: in
+ *    install-windows-3.11 the image went to QEMU by a relative path in 34 of 42 stored runs, and 4 of them passed.
+ *
+ * 18. harness.headless.longRun (NYCODE_HEADLESS_LONG_RUN=0 turns it off), on by default: in the top-level headless run a
+ *    `bash` command that the model itself bounded with `timeout N`, N over 120 s, gives the turn back after 120 s and goes
+ *    on in the background (./processes/long-run.ts). Case: 26 of 42 stored runs of make-doom-for-mips ended still waiting for a
+ *    program that never ends.
+ *
+ * 14. harness.headless.regressionTest (NYCODE_HEADLESS_REGRESSION_TEST=0 turns it off), on by default: a top-level
+ *    headless run (the scope of item 10, no subagent) in a project where a test file is seen adds one line to the
+ *    working contract, after the floor text and after the safety lines of item 10, once: when the task asks for a fix of
+ *    a failing test or a reported bug, also add a new test that fails without the fix. Case: beh-short-contract, 0/3 in
+ *    the three harnesses (docs/specs/0002-headless-lean.md, item 14). Off, or where no test is seen, the payload is what
+ *    it was without the item: told only in words, the model added a test file to projects that had none.
+ *
  * Medição e contrato: docs/specs/0002-headless-lean.md. harness.headless.lean=false (NYCODE_HEADLESS_LEAN=0) desliga. Reverter: apagar este diretório.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAgentDir } from "../../config.ts";
-import type { BeforeAgentStartEvent, ExtensionAPI } from "../../core/extensions/types.ts";
+import type { BeforeAgentStartEvent, ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { readBuiltinInstruction } from "../../core/prompts/builtin-instructions.ts";
 import { SettingsManager } from "../../core/settings/settings-manager.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
+import { type TestFiles, testFilesOf } from "../_shared/project/test-files.ts";
+import { holdTurn } from "../_shared/seams/background-shell.ts";
+import { firstUserText } from "../_shared/util/first-user-text.ts";
 import { missingToolNotice } from "./missing-tool.ts";
-import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "./parity.ts";
+import { dropEmptySystemBlocks, parityPrompt, REGRESSION_TEST_RULE, safetyLines } from "./parity.ts";
+import { registerLeftRunning } from "./processes/left-running.ts";
+import { holdSeconds } from "./processes/long-run.ts";
+import {
+	HEADLESS_DATE,
+	HEADLESS_PROMPT,
+	HEADLESS_PROMPT_BODY,
+	HEADLESS_QUOTE_RULES,
+	HEADLESS_VERIFY,
+} from "./prompt.ts";
 import { rewriteReadSurface } from "./read-parity.ts";
+import { asksBest, fixesPastDate, mayWantTests } from "./request-traits.ts";
 
 type Block = { type?: string; text?: string; cache_control?: unknown };
 type Debug = (message: string) => void;
@@ -83,10 +125,6 @@ export const NO_UI_QUESTION =
 const stderrDebug: Debug = (message) => {
 	if (process.env.NYCODE_HEADLESS_LEAN_DEBUG === "1") console.error(`headless-lean: ${message}`);
 };
-const HEADLESS_PROMPT_BODY = `Nobody can reply in this run. First decide whether the request is clear. If it contradicts itself or the code, or leaves open a choice that changes the result (which behavior to keep, which data to delete, which format), change no file and end with your questions. Otherwise never ask for permission or confirmation to start: a request for a plan is fulfilled by stating the plan and implementing it in this same turn.
-Before the final reply, check the result against the request line by line: run one assertion for each rule and example it states, and for each list of accepted forms one input just outside the list, which must be rejected.`;
-/** Bloco só em modo não interativo; fontes e medição em docs/specs/0002-headless-lean.md. */
-export const HEADLESS_PROMPT = `<headless>\n${HEADLESS_PROMPT_BODY}\n</headless>`;
 
 /** Tira `<cwd>` do bloco de sistema em cache e o põe num bloco final sem marcador; devolve o payload só se mudou. */
 export function splitCwd(payload: unknown, debug: Debug = stderrDebug): unknown {
@@ -237,13 +275,49 @@ function headlessPrompt(event: BeforeAgentStartEvent): { systemPrompt: string } 
 
 export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	// chaves harness.headless.* (env > settings.json global > padrão); lidas no carregamento
-	const { lean, trim, tools, floor, parity, missingTool } = SettingsManager.create(process.cwd(), getAgentDir(), {
-		projectTrusted: false,
-	}).getNycodeSettings().harness.headless;
+	const { lean, trim, tools, floor, parity, verify, missingTool, leftRunning, longRun, regressionTest } =
+		SettingsManager.create(process.cwd(), getAgentDir(), {
+			projectTrusted: false,
+		}).getNycodeSettings().harness.headless;
+	// item 18. The slot is of the process: every load sets it, so a session with the item off does not inherit it
+	holdTurn.set((command, hasUI) =>
+		lean &&
+		longRun &&
+		isTopLevelHeadless(hasUI, process.env.NYCODE_SUBAGENT_DEPTH) &&
+		process.env.NYCODE_SUBAGENT !== "1" &&
+		process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS !== "1"
+			? holdSeconds(command)
+			: undefined,
+	);
 	if (!lean) return;
+	if (leftRunning) {
+		registerLeftRunning(
+			nycode,
+			(ctx) =>
+				isTopLevelHeadless(ctx.hasUI, process.env.NYCODE_SUBAGENT_DEPTH) && process.env.NYCODE_SUBAGENT !== "1",
+		);
+	}
 	// item 11: tools session_start deactivated (items 2, 7, 8, 10). Tools that were never active (`grep`, `ls`, deferred
 	// MCP tools, a subagent allowlist, plan mode) work another way or are not this run's to offer: no note for them.
 	const cut = new Set<string>();
+	// looked at once, by the first request that needs it: the cached prompt must stay the same for the session
+	let seen: TestFiles | undefined;
+	const testFiles = (cwd: string) => (seen ??= testFilesOf(cwd));
+	// item 13: the verification sentence, by the repository and the first request of the session (also of a resumed one:
+	// another sentence would write its whole cached prompt again); chosen once too
+	let sentence: string | undefined;
+	const pickSentence = (ctx: ExtensionContext) => {
+		// a session that a message of an extension opened got an answer before its first request: the first process chose without one
+		const roles = ctx.sessionManager
+			.getBranch()
+			.map((entry) => (entry.type === "message" ? entry.message.role : undefined));
+		const opener = roles.find((role) => role === "user" || role === "assistant");
+		const request = opener === "user" ? firstUserText(ctx) : "";
+		if (!request) return HEADLESS_VERIFY;
+		const quote = !mayWantTests(request) && !asksBest(request) && testFiles(ctx.cwd) === "none";
+		const check = quote ? HEADLESS_QUOTE_RULES : HEADLESS_VERIFY;
+		return fixesPastDate(request) ? `${check} ${HEADLESS_DATE}` : check;
+	};
 	nycode.on("before_provider_request", (event, ctx) => {
 		const api = ctx.model?.api;
 		if (api !== undefined && api !== "anthropic-messages") return undefined;
@@ -254,16 +328,24 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		}
 		let changed: unknown;
 		const topLevel = isTopLevelHeadless(ctx.hasUI, process.env.NYCODE_SUBAGENT_DEPTH);
+		// item 14: the floor and parity each write the line over the same contract entry, so it ends up once
+		const rule = regressionTest && topLevel && process.env.NYCODE_SUBAGENT !== "1" && testFiles(ctx.cwd) === "some";
 		if (topLevel) {
 			if (floor) {
 				const contract = floorContract(stderrDebug);
-				if (contract) changed = headlessFloor(event.payload, contract);
+				if (contract)
+					changed = headlessFloor(event.payload, rule ? `${contract}\n${REGRESSION_TEST_RULE}` : contract);
 			}
 			if (trim) changed = trimDocs(event.payload) ?? changed;
 		}
 		// item 10; NYCODE_SUBAGENT=1 marks a subagent child that has no depth variable
 		const applies = parity && topLevel && process.env.NYCODE_SUBAGENT !== "1";
-		if (applies) changed = parityPrompt(event.payload, safetyLines()) ?? changed;
+		if (applies) {
+			const safety = safetyLines();
+			const contract = rule && safety ? [...safety, REGRESSION_TEST_RULE] : safety;
+			if (verify) sentence ??= pickSentence(ctx);
+			changed = parityPrompt(event.payload, contract, sentence) ?? changed;
+		}
 		if (!ctx.hasUI) changed = dropBackgroundParam(event.payload) ?? changed;
 		if (applies) changed = rewriteReadSurface(event.payload) ?? changed;
 		const out = splitCwd(event.payload) ?? changed;

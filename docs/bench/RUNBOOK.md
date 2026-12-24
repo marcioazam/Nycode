@@ -37,6 +37,7 @@ Pré-requisitos no PATH: `gh` autenticado como o dono do repositório, `git`, `j
 | `BENCH_STATE` | não | estado e clone (default `~/.local/state/bench`) |
 | `BENCH_NIGHTLY_BUDGET` | não | teto em US$ do nightly (default 30) |
 | `BENCH_WAVE2_STEP` | não | teto do micro-lote da onda 2 em `bench/sota/interleave.py` (default 15; valores maiores desligam na prática o lote curto do early stop) |
+| `BENCH_ONE_BATCH` | não | `1`, só com `--no-early-stop`: todos os pares da chamada numa fila só, na mesma ordem. O agendador espera um lote acabar antes do próximo, e no fim de cada um sobram vagas paradas: com 12 vagas e k 10 no TB 2.1, ~36 h com lotes de 15 e ~20 h numa fila só (simulação com as durações guardadas) |
 | `BENCH_MODEL` | não | modelo da rodada (default `claude-sonnet-5-5`); outro valor é recusado com exit 2 pelo pino do escopo (ADR-0058, "Modelo e esforço fixos") |
 | `BENCH_JOBS` | não | paralelismo da rodada (default 4); tem de ser igual ao `jobs` do `baseline-main` (hoje 6), senão o gate dá NOT_COMPARABLE |
 | `BENCH_PR_BUDGET` | não | teto em US$ da rodada de PR (default 12) |

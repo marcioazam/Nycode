@@ -2,3 +2,5 @@ gains +2.72 counted x0.5: TB 0.52 | 0.47 -> (a) 0.39
 gains +2.72 counted x1.0: TB 0.86 | 0.86 -> (a) 0.69
 gains +3.95 counted x0.5: TB 0.69 | 0.67 -> (a) 0.55
 gains +3.95 counted x1.0: TB 0.97 | 0.98 -> (a) 0.78
+gains +5.21 counted x0.5: TB 0.84 | 0.83 -> (a) 0.67
+gains +5.21 counted x1.0: TB 1.00 | 1.00 -> (a) 0.80

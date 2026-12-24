@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Cycle 50, exploratory, no paid call: did the reminder of H-N1' break what the run had done? Runs again, in a new container of the task's image, the `bash` calls that a treated run
+of gpt2-codegolf made, stops where the reminder came, and asks the question of the official test (compile, one prompt, one sentence in the output); then runs the calls that came after
+the reminder and asks again. Prints right or wrong for each point. Usage: replay-before-after.py <image>"""
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+AB = Path.home() / ".local/state/bench/g18-ab-hn1b-71d37f11cfbc/part-c/arms/nycode/harbor"
+PROMPT = 'THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT'
+ASK = f"cd /app; cp gpt2.c /tmp/probe.c; gcc -O3 /tmp/probe.c -lm -o /tmp/probe 2>/dev/null; timeout 280 /tmp/probe gpt2-124M.ckpt vocab.bpe '{PROMPT}' >/tmp/probe.out 2>/dev/null"
+
+
+def calls(t: Path) -> tuple[list[tuple[str, int]], int | None]:
+    out: list[tuple[str, int]] = []
+    seen = None
+    for f in sorted((t / "agent/pi/sessions").rglob("*.jsonl")):
+        for line in f.read_text().splitlines():
+            d = json.loads(line)
+            m = d.get("message") or d
+            if d.get("customType") == "verify-reminder" and seen is None:
+                seen = len(out)
+            if m.get("role") == "assistant":
+                for c in m.get("content") or []:
+                    if c.get("type") == "toolCall":
+                        assert c["name"] in ("bash", "read"), c["name"]
+                        if c["name"] == "bash":
+                            out.append((c["arguments"]["command"], int(c["arguments"].get("timeout") or 120)))
+    return out, seen
+
+
+def sh(name: str, cmd: str, limit: int) -> None:
+    try:
+        subprocess.run(["docker", "exec", name, "timeout", str(limit), "bash", "-c", cmd], capture_output=True, timeout=limit + 30, check=False)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def right(name: str, want: str) -> str:
+    sh(name, "command -v gcc || (apt-get update; apt-get install -y gcc libc6-dev) >/dev/null 2>&1", 280)
+    sh(name, ASK, 300)
+    out = subprocess.run(["docker", "exec", name, "cat", "/tmp/probe.out"], capture_output=True, text=True, errors="replace", check=False).stdout
+    return "right" if want in out else "wrong"
+
+
+image = sys.argv[1]
+want = re.search(r'assert "([^"]+)" in run_result\.stdout', next(Path.home().glob(".cache/harbor/tasks/packages/terminal-bench/gpt2-codegolf/*/tests/test_outputs.py")).read_text())[1]
+for t in sorted(AB.glob("*/gpt2-codegolf__*")):
+    todo, seen = calls(t)
+    name = f"c50-replay-{t.name[-7:].lower()}"
+    subprocess.run(["docker", "run", "-d", "--rm", "--name", name, "--cpus", "2", "--memory", "4g", "--entrypoint", "sleep", "-w", "/app", image, "3600"], capture_output=True, check=True)
+    try:
+        for cmd, limit in todo[:seen]:
+            sh(name, cmd, min(limit, 300))
+        before = right(name, want)
+        for cmd, limit in todo[seen or 0 :]:
+            sh(name, cmd, min(limit, 300))
+        print(t.name[-7:], "reward", (t / "verifier/reward.txt").read_text().strip(), "| before the reminder", before, "| at the end", right(name, want), flush=True)
+    finally:
+        subprocess.run(["docker", "rm", "-f", name], capture_output=True, check=False)

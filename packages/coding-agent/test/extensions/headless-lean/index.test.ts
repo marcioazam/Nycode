@@ -8,7 +8,6 @@ import { test } from "vitest";
 import ext, {
 	dropBackgroundParam,
 	dropUnused,
-	HEADLESS_PROMPT,
 	headlessFloor,
 	headlessTools,
 	isTopLevelHeadless,
@@ -19,6 +18,12 @@ import ext, {
 	trimDocs,
 	trimTools,
 } from "../../../src/extensions/headless-lean/index.ts";
+import {
+	HEADLESS_ASK,
+	HEADLESS_PROMPT,
+	HEADLESS_PROMPT_BODY,
+	HEADLESS_VERIFY,
+} from "../../../src/extensions/headless-lean/prompt.ts";
 
 const CC = { type: "ephemeral" };
 const IDENTITY = "You are Claude Code, Anthropic's official CLI for Claude.";
@@ -208,6 +213,8 @@ test("rewriteResult troca só os dois becos sem saída", () => {
 });
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
+/** A session without a message yet. */
+const sessionManager = { getBranch: () => [] };
 function load(
 	active: string[],
 	env: Record<string, string | undefined> = {},
@@ -218,6 +225,7 @@ function load(
 		"NYCODE_HEADLESS_LEAN",
 		"NYCODE_HEADLESS_FLOOR",
 		"NYCODE_HEADLESS_PARITY",
+		"NYCODE_HEADLESS_REGRESSION_TEST",
 		"NYCODE_HEADLESS_TOOLS",
 		"NYCODE_HEADLESS_TRIM",
 		"NYCODE_SUBAGENT",
@@ -339,17 +347,28 @@ test("tool_result devolve o texto novo em qualquer modo; before_provider_request
 		);
 		const out = must(handlers.before_provider_request, "before_provider_request")(
 			{ payload: single("/x") },
-			{ model: { api: "anthropic-messages" } },
+			{ cwd: "/w", model: { api: "anthropic-messages" }, sessionManager },
 		) as Sys;
 		assert.equal(out.system.length, 2);
 		assert.equal(
-			(must(handlers.before_provider_request, "before_provider_request")({ payload: single("/x") }, {}) as Sys)
-				.system.length,
+			(
+				must(handlers.before_provider_request, "before_provider_request")(
+					{ payload: single("/x") },
+					{ cwd: "/w", sessionManager },
+				) as Sys
+			).system.length,
 			2,
 		);
 	} finally {
 		restore();
 	}
+});
+
+test("HEADLESS_PROMPT_BODY is the ask sentence, a newline and the verification sentence (ADR-0056)", () => {
+	assert.equal(HEADLESS_PROMPT_BODY, `${HEADLESS_ASK}\n${HEADLESS_VERIFY}`);
+	assert.match(HEADLESS_ASK, /^Nobody can reply in this run\./);
+	assert.match(HEADLESS_VERIFY, /^Before the final reply, check the result against the request line by line/);
+	assert.ok(!HEADLESS_ASK.includes("Before the final reply"));
 });
 
 test("sem UI o prompt de sistema ganha o bloco headless uma vez; com UI fica como está", () => {
@@ -517,18 +536,22 @@ function withConfig(file: string | null, fn: (dir: string) => void) {
 		rmSync(dir, { recursive: true });
 	}
 }
-const run = (env: Record<string, string | undefined>, ctx: unknown, payload: unknown = floorPayload()) => {
+const run = (env: Record<string, string | undefined>, ctx: object, payload: unknown = floorPayload()) => {
 	const { handlers, restore } = load([], env);
 	try {
-		return must(handlers.before_provider_request, "before_provider_request")({ payload }, ctx) ?? payload; // sem retorno = payload como está
+		return (
+			must(handlers.before_provider_request, "before_provider_request")({ payload }, { sessionManager, ...ctx }) ??
+			payload // sem retorno = payload como está
+		);
 	} finally {
 		restore();
 	}
 };
-const AN = { model: { api: "anthropic-messages" } };
+const AN = { cwd: "/w", model: { api: "anthropic-messages" } };
 
 // Item 10 (parity.test.ts) reduces the contract further; the floor tests below are about the floor alone.
-const NO_PARITY = { NYCODE_HEADLESS_PARITY: "0" };
+// Item 14 adds a contract line by default (tested in parity.test.ts); it stays out of the floor tests too.
+const NO_PARITY = { NYCODE_HEADLESS_PARITY: "0", NYCODE_HEADLESS_REGRESSION_TEST: "0" };
 
 test("sessão headless de topo: contrato curto, sem skills, <cwd> continua no bloco final", () => {
 	withConfig(`${FLOOR}\n`, (dir) => {

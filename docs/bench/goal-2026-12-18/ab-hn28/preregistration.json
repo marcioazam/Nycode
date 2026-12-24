@@ -1,0 +1,76 @@
+{
+  "protocol_version": "sota-1.1",
+  "suite": "ab_hn28",
+  "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+  "n_official": 2,
+  "n": 2,
+  "k": 20,
+  "wave2_n": null,
+  "wave2_order": [
+    "terminal-bench/mteb-leaderboard",
+    "terminal-bench/sparql-university"
+  ],
+  "tasks": [
+    "terminal-bench/mteb-leaderboard",
+    "terminal-bench/sparql-university"
+  ],
+  "strata_totals": {
+    "mteb": 1,
+    "sparql": 1
+  },
+  "arms": [
+    "nycode",
+    "nycode-traits-off"
+  ],
+  "model": "claude-sonnet-5-5",
+  "effort": "medium",
+  "jobs": 3,
+  "batch_size": 100,
+  "budget_usd": 200.0,
+  "network_policy": {
+    "locked": true,
+    "agent_allowed_hosts": "api.anthropic.com,archive.ubuntu.com,security.ubuntu.com,deb.debian.org,pypi.org,files.pythonhosted.org,astral.sh,releases.astral.sh,download.pytorch.org,cloud.r-project.org,github.com,codeload.github.com,objects.githubusercontent.com,release-assets.githubusercontent.com,raw.githubusercontent.com,huggingface.co,cdn-lfs.hf.co,cdn-lfs-us-1.hf.co,cas-bridge.xethub.hf.co,cas-server.xethub.hf.co,transfer.xethub.hf.co,us.aws.cdn.hf.co,eu.aws.cdn.hf.co,registry.npmjs.org,download.qemu.org,archive.org,*.us.archive.org,opam.ocaml.org,coq.inria.fr,www.povray.org,19100.neocities.org,data.rcsb.org,pubchem.ncbi.nlm.nih.gov,download-r2.pytorch.org,api.launchpad.net,launchpad.net,ppa.launchpadcontent.net,keyserver.ubuntu.com,www.fpbase.org,ossci-datasets.s3.amazonaws.com",
+    "verifier_mode": "allowlist:archive.ubuntu.com,security.ubuntu.com,deb.debian.org,pypi.org,files.pythonhosted.org,astral.sh,releases.astral.sh,download.pytorch.org,cloud.r-project.org,github.com,codeload.github.com,objects.githubusercontent.com,release-assets.githubusercontent.com,raw.githubusercontent.com,huggingface.co,cdn-lfs.hf.co,cdn-lfs-us-1.hf.co,cas-bridge.xethub.hf.co,cas-server.xethub.hf.co,transfer.xethub.hf.co,us.aws.cdn.hf.co,eu.aws.cdn.hf.co,registry.npmjs.org,download.qemu.org,archive.org,*.us.archive.org,opam.ocaml.org,coq.inria.fr,www.povray.org,19100.neocities.org,data.rcsb.org,pubchem.ncbi.nlm.nih.gov,download-r2.pytorch.org,api.launchpad.net,launchpad.net,ppa.launchpadcontent.net,keyserver.ubuntu.com,www.fpbase.org,ossci-datasets.s3.amazonaws.com"
+  },
+  "timeout_policy": {
+    "mode": "official",
+    "agent_timeout_multiplier": null
+  },
+  "stats_protocol": {
+    "eps_bench": 0.04,
+    "eps_gen": 0.05,
+    "alpha": 0.1,
+    "certainty_p": 0.9,
+    "delta_ni": 0.03,
+    "primary_family": [
+      "pass_rate",
+      "cost_per_solved",
+      "cost_per_task"
+    ],
+    "multiplicity": "holm-bonferroni+hierarchical",
+    "sequential": "lan-demets-obf+betting-evalue",
+    "max_infra_err": 0.05
+  },
+  "pricing_snapshot": {
+    "version": "2026-12-20",
+    "model_rates": {
+      "input_per_mtok": 2.0,
+      "output_per_mtok": 10.0,
+      "cache_read_per_mtok": 0.1,
+      "cache_write_per_mtok": 2.5,
+      "reasoning_per_mtok": 10.0
+    }
+  },
+  "image_digests": {
+    "terminal-bench/mteb-leaderboard": "alexgshaw/mteb-leaderboard@sha256:ddb76d0c81320e5fa091f0029ed2d7ca318316d812f0494d79b5890dcb081644",
+    "terminal-bench/sparql-university": "alexgshaw/sparql-university@sha256:92fa4304e51167f9fb4466144eba33ef9272a7df0ac1cab9fc3986bccd1ab708"
+  },
+  "reused_from_store": {
+    "nycode": 0,
+    "nycode-traits-off": 0
+  },
+  "seed": 20261113,
+  "git_sha": "6f47e85dfe32bc7f800423f9f9888c669c4f5eca",
+  "created_at": "2026-12-24T00:03:19+00:00",
+  "preregistration_hash": "a38caf229108bb627a86730fa99533f9376bc35854e0c15eda67fbc4570a41d6"
+}

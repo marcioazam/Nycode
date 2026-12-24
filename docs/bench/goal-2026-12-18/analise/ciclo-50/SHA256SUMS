@@ -1,8 +1,14 @@
 f3b7310508b0ea020012c246584a8fe14ef9901b37b8568bf700e1ef80e9367e  ./after-reminder-b.out.txt
 135d19eac22ce2d070a299aafab6cd414e9b660e431fdb377c5aac76e186db3c  ./after-reminder-c.out.txt
 ac3067cfdd737d96defd9848e538cb2eebbd9f5865945b98b4e491b1bf6172ce  ./after-reminder.py.txt
+464b5711e61dadda2c75bdb668c28e86420c6fa834f7d08a4d6fefeab7b5d373  ./container-mem.sh.txt
+eb91c1c15e893a6dccbbe271525ca245deabf36230ec524eee2b4d101989180f  ./container-mem.tsv
 c38d43bb65a7f895f10686eeb69daaa75b909e814f1b4c9743eceec6838e2041  ./mteb-before-after.py.txt
-e39f755165bd0eb3d2c626f7addce27e6fc63248aba70ce3b4d83a924df5114a  ./power-now.out.txt
+055dc48c7b5a6dd9c248ef6e4f274f7cd9560e3debb4412607e79fcc4dd5d0f5  ./power-now.out.txt
 00ad3313af5494251193d9f87c4b827d80feb5f1583d62dcd52fe5578179f929  ./power-now.py.txt
 f3c38c676766832324ff3e8d886820a47b2a5cec67b13c950ed59cc424b41338  ./raman-before-after.out.txt
 479e384a22428ed14d6ab83b1fa50dc7934bdb1841cba8e4cc8bb2810ff6626d  ./raman-before-after.py.txt
+8023c9682034482013ae5f6631a545242f32aa0005e6acc6034832f0dbb14788  ./replay-before-after.out.txt
+6eb15018e8be1bc9a8952213d03c39cb6171157dafdc9c8cb6680ffca83411ca  ./replay-before-after.py.txt
+42df325f5f58fcb05beee1f4ade054055100eb30d6136a058eb89ed44cc497ed  ./tb-truth.out.txt
+c88b52a0d57faffbf0735bb88a10a68ffc5c9e1e8a87c765b475a9fd01cf9a4f  ./tb-truth.py.txt
