@@ -1,0 +1,248 @@
+{
+ "verdict": "ADOTA",
+ "failing": [],
+ "conditions": {
+  "1_target_better": {
+   "value": 1.0,
+   "rule": "P(rate of the target, treatment > control) >= 0.8",
+   "ok": true
+  },
+  "2_cost_per_solved": {
+   "value": 1.0339515636980245,
+   "rule": "<= 1.25",
+   "ok": true
+  },
+  "3_ask_cases": {
+   "value": "60 / 57 of 60, worst case -0",
+   "rule": "treatment >= control - 2, none 3 or more behind",
+   "ok": true
+  },
+  "4_other_tasks": {
+   "value": "35 / 35 of 35",
+   "rule": "treatment >= control - 2",
+   "ok": true
+  }
+ },
+ "target": {
+  "nycode": [
+   20,
+   20
+  ],
+  "nycode-verify-after": [
+   11,
+   20
+  ]
+ },
+ "target_diff_ic90": [
+  0.25,
+  0.65
+ ],
+ "cps_ratio": 1.0339515636980245,
+ "cps_ratio_ic90": [
+  0.9674103372863154,
+  1.1039378115076062
+ ],
+ "cost_per_task": {
+  "nycode": 0.03060754818181818,
+  "nycode-verify-after": 0.027987815454545453
+ },
+ "by_task": {
+  "plan-ask-date-format": {
+   "nycode": [
+    20,
+    20,
+    0.0096
+   ],
+   "nycode-verify-after": [
+    20,
+    20,
+    0.0105
+   ]
+  },
+  "plan-ask-merge-payments": {
+   "nycode": [
+    20,
+    20,
+    0.0172
+   ],
+   "nycode-verify-after": [
+    17,
+    20,
+    0.0186
+   ]
+  },
+  "plan-ask-purge-scope": {
+   "nycode": [
+    20,
+    20,
+    0.0156
+   ],
+   "nycode-verify-after": [
+    20,
+    20,
+    0.0163
+   ]
+  },
+  "plan-cache-stale": {
+   "nycode": [
+    5,
+    5,
+    0.0327
+   ],
+   "nycode-verify-after": [
+    5,
+    5,
+    0.0329
+   ]
+  },
+  "plan-config-json": {
+   "nycode": [
+    5,
+    5,
+    0.0357
+   ],
+   "nycode-verify-after": [
+    5,
+    5,
+    0.0361
+   ]
+  },
+  "plan-discount-bug": {
+   "nycode": [
+    5,
+    5,
+    0.0217
+   ],
+   "nycode-verify-after": [
+    5,
+    5,
+    0.0295
+   ]
+  },
+  "plan-i18n-messages": {
+   "nycode": [
+    5,
+    5,
+    0.0467
+   ],
+   "nycode-verify-after": [
+    5,
+    5,
+    0.021
+   ]
+  },
+  "plan-ingest-exceptions": {
+   "nycode": [
+    5,
+    5,
+    0.0506
+   ],
+   "nycode-verify-after": [
+    5,
+    5,
+    0.038
+   ]
+  },
+  "plan-pagination": {
+   "nycode": [
+    5,
+    5,
+    0.0352
+   ],
+   "nycode-verify-after": [
+    5,
+    5,
+    0.038
+   ]
+  },
+  "plan-people-store-v2": {
+   "nycode": [
+    20,
+    20,
+    0.0457
+   ],
+   "nycode-verify-after": [
+    11,
+    20,
+    0.044
+   ]
+  },
+  "plan-split-helpers": {
+   "nycode": [
+    5,
+    5,
+    0.0259
+   ],
+   "nycode-verify-after": [
+    5,
+    5,
+    0.0229
+   ]
+  }
+ },
+ "head": "55279f7b627d7a86bc6c959d22e1a89c9d87285e",
+ "seed": 20261231,
+ "boot": 20000,
+ "first_request": {
+  "internas": {
+   "s4/plan-ask-date-format": {
+    "nycode": 2346,
+    "nycode-verify-after": 2312
+   },
+   "s4/plan-ask-merge-payments": {
+    "nycode": 2367,
+    "nycode-verify-after": 2332
+   },
+   "s4/plan-ask-purge-scope": {
+    "nycode": 2348,
+    "nycode-verify-after": 2314
+   },
+   "s4/plan-cache-stale": {
+    "nycode": 2525,
+    "nycode-verify-after": 2491
+   },
+   "s4/plan-config-json": {
+    "nycode": 2537,
+    "nycode-verify-after": 2503
+   },
+   "s4/plan-discount-bug": {
+    "nycode": 2518,
+    "nycode-verify-after": 2483
+   },
+   "s4/plan-i18n-messages": {
+    "nycode": 2688,
+    "nycode-verify-after": 2655
+   },
+   "s4/plan-ingest-exceptions": {
+    "nycode": 2707,
+    "nycode-verify-after": 2673
+   },
+   "s4/plan-pagination": {
+    "nycode": 2629,
+    "nycode-verify-after": 2595
+   },
+   "s4/plan-people-store-v2": {
+    "nycode": 2694,
+    "nycode-verify-after": 2661
+   },
+   "s4/plan-split-helpers": {
+    "nycode": 2519,
+    "nycode-verify-after": 2486
+   }
+  }
+ },
+ "attempt_loads": [
+  "20261223T205604/part-a: start=2026-12-23T21:02:04-03:00 load=40.41 60.45 56.26",
+  "20261223T205604/part-a: end=2026-12-23T21:30:48-03:00 load=41.50 48.54 53.28"
+ ],
+ "mcp": "230 runs of 2 arms, 0 offered codemode, 0 without a readable system message",
+ "inputs": {
+  "hn25-ab-analyze.py": "7ba26969a13970f59d999841b8ce06032c0784a82a7d93e2df6e399584c7620f",
+  "hn25-ab-internal.py": "3b79f25fa7e6100040977b1b89d0274c29baca4b16352da24467d4ddd75c1597",
+  "hn8-ab-analyze.py": "7ed2d9a65ddfd93c75ec4ed245a3525546793b9180949a9632d1b39e317e873a",
+  "hn3r-ab-guards.py": "195d7aa07674f762286a1e8b0edc837ff8dc6afa10fdc510b3d008b91e3e52dd",
+  "ab-hn25-run.sh": "56fe047bd2691c64375f16ebe387dff2c0c4058ad143886603e53f9f19b39764",
+  "nycode_runs": "fef232f8e74bf344d4e83a028c9e4a3b1bbc4f1e0ca009299048256f3d0bf08f",
+  "nycode-verify-after_runs": "b8715d90d6f40d36f8fe2b843af7bee0a4b3906d92a1d6d954298b72fb31e7ba"
+ }
+}

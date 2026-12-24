@@ -4,6 +4,7 @@ wave-2 step override and resume rules of the interleaved round. No network, no s
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -507,29 +508,30 @@ def _row(task_id: str, rep: int, error: str | None, cost: float) -> dict[str, An
 
 
 def _round(
-    tmp_path: Path, executor: Any, resume: bool, out: str = "round"
+    tmp_path: Path, executor: Any, resume: bool, out: str = "round", **kw: Any
 ) -> dict[str, Any]:
-    return interleave.run_sota(
-        suite="sota_tb21",
-        suite_cfg={"dataset": MANIFEST["dataset"], "seed": 7},
-        arms_cfg={"nycode": {}},
-        manifest=MANIFEST,
-        excluded={},
-        arms=["nycode"],
-        model="claude-sonnet-5-5",
-        effort="medium",
-        n=4,
-        k=1,
-        batch_size=4,
-        jobs=1,
-        budget_usd=100.0,
-        out_dir=tmp_path / out,
-        executor=executor,
-        use_lock=False,
-        resume=resume,
-        ref_store=official.ReferenceStore(tmp_path / "v"),
-        nycode_cache=official.ReferenceStore(tmp_path / "c"),
-    )
+    args: dict[str, Any] = {
+        "suite": "sota_tb21",
+        "suite_cfg": {"dataset": MANIFEST["dataset"], "seed": 7},
+        "arms_cfg": {"nycode": {}},
+        "manifest": MANIFEST,
+        "excluded": {},
+        "arms": ["nycode"],
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "n": 4,
+        "k": 1,
+        "batch_size": 4,
+        "jobs": 1,
+        "budget_usd": 100.0,
+        "out_dir": tmp_path / out,
+        "executor": executor,
+        "use_lock": False,
+        "resume": resume,
+        "ref_store": official.ReferenceStore(tmp_path / "v"),
+        "nycode_cache": official.ReferenceStore(tmp_path / "c"),
+    }
+    return interleave.run_sota(**(args | kw))
 
 
 def _schedule_sizes(k: int = 2) -> list[int]:
@@ -547,6 +549,95 @@ def test_wave2_step_defaults_to_15_and_reads_the_env(
     assert _schedule_sizes() == [40]
     monkeypatch.setenv("BENCH_WAVE2_STEP", "7")
     assert _schedule_sizes() == [7, 7, 7, 7, 7, 5]
+
+
+THREE = ["nycode", "cc-vanilla", "pi-vanilla"]
+
+
+def _batches(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    one: str | None,
+    k: int = 3,
+    early_stop: bool = False,
+    out: str = "",
+    fail_from: int = 10**9,
+) -> tuple[int, list[tuple[str, str, int]], dict[str, Any]]:
+    """(batches, runs in the order they started, meta) of a round of 4 tasks and three arms whose later batches have 2 tasks; `out` names a round to
+    resume; runs from number `fail_from` on end in an infrastructure error."""
+    monkeypatch.setenv("BENCH_WAVE2_STEP", "2")
+    if one is None:
+        monkeypatch.delenv("BENCH_ONE_BATCH", raising=False)
+    else:
+        monkeypatch.setenv("BENCH_ONE_BATCH", one)
+    pools: list[int] = []
+
+    def pool(max_workers: int) -> ThreadPoolExecutor:
+        pools.append(max_workers)
+        return ThreadPoolExecutor(max_workers=max_workers)
+
+    monkeypatch.setattr(interleave, "ThreadPoolExecutor", pool)
+    never: tuple[bool, dict[str, Any]] = (False, {})
+    monkeypatch.setattr(interleave, "_check_sequential_stop", lambda *_: never)
+    order: list[tuple[str, str, int]] = []
+
+    def execute(
+        arm: str, t: str, rep: int, arm_out: Path, job: str
+    ) -> tuple[dict[str, Any], Path | None]:
+        order.append((arm, t, rep))
+        failed = len(order) >= fail_from
+        return _row(
+            t, rep, "infra: docker down" if failed else None, 0 if failed else 0.1
+        ), None
+
+    res = _round(
+        tmp_path,
+        execute,
+        resume=bool(out),
+        out=out or f"one-{one}-{k}-{early_stop}-{fail_from}",
+        k=k,
+        arms=THREE,
+        arms_cfg={a: {} for a in THREE},
+        allow_early_stop=early_stop,
+        use_nycode_cache=False,
+        force_rerun_ref=True,
+    )
+    monkeypatch.undo()
+    return len(pools), order, res["meta"]
+
+
+def test_one_batch_only_without_early_stop_and_in_the_same_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pools, order, _ = _batches(tmp_path, monkeypatch, None)
+    # a batch of 4 tasks, then two of 2 for each later repetition
+    assert (pools, len(order)) == (5, 36)
+    assert _batches(tmp_path, monkeypatch, "1")[:2] == (1, order)
+    # the three arms of a (task, repetition) one after the other, whatever the batch
+    assert all(len({x[1:] for x in order[i : i + 3]}) == 1 for i in range(0, 36, 3))
+    assert _batches(tmp_path, monkeypatch, "0")[0] == 5
+    # an early stop is decided between batches: it keeps them
+    assert _batches(tmp_path, monkeypatch, "1", early_stop=True)[0] == 5
+
+
+def test_one_batch_resumed_with_more_repetitions_runs_the_rest_of_the_same_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    whole = _batches(tmp_path, monkeypatch, "1")[1]
+    first = _batches(tmp_path, monkeypatch, "1", k=1)[1]
+    name = "one-1-1-False-1000000000"
+    pools, rest, _ = _batches(tmp_path, monkeypatch, "1", out=name)
+    assert (pools, first + rest) == (1, whole)
+    # nothing left: no batch at all
+    assert _batches(tmp_path, monkeypatch, "1", out=name)[:2] == (0, [])
+
+
+def test_one_batch_still_stops_at_a_streak_of_infrastructure_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, order, meta = _batches(tmp_path, monkeypatch, "1", fail_from=10)
+    assert meta["not_verified"] and len(order) < 36
+    assert any("infra_streak" in e for e in meta["errors"])
 
 
 def test_resume_keeps_timeouts_reruns_infra_and_skips_stale_job_names(

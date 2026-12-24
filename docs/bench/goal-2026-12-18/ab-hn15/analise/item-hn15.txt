@@ -1,0 +1,7 @@
+read da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f /home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl
+read 450e6b08a055cb7f8a333579f49f9c2e40dce8c44bebc972a08893935786056d /home/marcio/.local/state/bench/g18-ab-hn15-857b7a1e177e/arms/nycode-left-running-off/runs.jsonl
+read dd0d3dd4c279cbeaea018582d8de9402b7f6bb3ebf0e46a65770ecc5ffe2e447 /home/marcio/.local/state/bench/g18-ab-hn15-857b7a1e177e/arms/nycode/runs.jsonl
+H-N15: 1 TB tasks, 12 + 12 runs; extra outside them: none; own: install-windows-3.11
+{"name": "H-N15", "pr": 669, "delta_acc_tb": 0.010288, "cost_per_run_ratio": 0.994754, "internal": {}, "internal_cost_ratio": 1.0}
+TB cost: extrapolated 0.995, IC90 [0.980; 1.012], extra 0.000 last calls; registered (no extra outside) 0.995
+internal suites: not measured, 1.0 assumed

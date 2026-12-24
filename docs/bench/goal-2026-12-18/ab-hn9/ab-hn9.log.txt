@@ -1,0 +1,93 @@
+suite: 8 tasks
+BASE OK: round (i) 81 tasks x 4 reps, no infra row; outside R (79 tasks): S_RATE 69.000, S_COST 6.457 (prereg 69.000 / 6.457: match)
+arm asserts ok
+arm-switch check ok (9 keys)
+allowed names present: BENCH_CC_CREDENTIALS BENCH_JOBS BENCH_MIN_FREE_GB BENCH_OVERLAY_DIR BENCH_PR_BUDGET BENCH_REPO NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION NYCODE_AGY_CLIENT NYCODE_NO_LOCAL_LLM
+== ab-hn9 prep 2026-12-22T16:21:01-03:00 sha=f9600466b636 out=/home/marcio/.local/state/bench/g18-ab-hn9-f9600466b636
+
+added 362 packages in 5s
+Fetching models.dev catalog...
+Fetching models.dev decision models...
+Fetching NVIDIA NIM models...
+Fetching OpenRouter models...
+Fetching Vercel AI Gateway models...
+Generated provider catalogs and src/models.generated.ts
+Generated JSON model values under src/providers/data/
+
+Model Statistics:
+  Total tool-capable models: 1709
+  Reasoning-capable models: 1511
+  amazon-bedrock: 208 chat models, 0 image models, 0 classifier models
+  ant-ling: 5 chat models, 0 image models, 0 classifier models
+  anthropic: 18 chat models, 0 image models, 0 classifier models
+  azure: 40 chat models, 0 image models, 0 classifier models
+  baseten: 17 chat models, 0 image models, 5 classifier models
+  cerebras: 3 chat models, 0 image models, 0 classifier models
+  cloudflare-ai-gateway: 52 chat models, 0 image models, 0 classifier models
+  cloudflare-workers-ai: 14 chat models, 0 image models, 5 classifier models
+  deepseek: 2 chat models, 0 image models, 0 classifier models
+  fireworks: 73 chat models, 0 image models, 0 classifier models
+  github-copilot: 32 chat models, 0 image models, 2 classifier models
+  google-vertex: 14 chat models, 0 image models, 0 classifier models
+  google: 25 chat models, 0 image models, 0 classifier models
+  groq: 4 chat models, 0 image models, 0 classifier models
+  huggingface: 95 chat models, 0 image models, 0 classifier models
+  kimi-coding: 7 chat models, 0 image models, 0 classifier models
+  meta: 6 chat models, 0 image models, 0 classifier models
+  minimax-cn: 7 chat models, 0 image models, 0 classifier models
+  minimax: 7 chat models, 0 image models, 0 classifier models
+  mistral: 24 chat models, 0 image models, 0 classifier models
+  moonshotai-cn: 6 chat models, 0 image models, 0 classifier models
+  moonshotai: 6 chat models, 0 image models, 0 classifier models
+  nvidia: 13 chat models, 0 image models, 0 classifier models
+  openai-codex: 10 chat models, 0 image models, 0 classifier models
+  openai: 39 chat models, 0 image models, 1 classifier models
+  opencode-go: 33 chat models, 0 image models, 5 classifier models
+  opencode: 94 chat models, 0 image models, 7 classifier models
+  openrouter: 433 chat models, 80 image models, 58 classifier models
+  qwen-token-plan-cn: 21 chat models, 0 image models, 0 classifier models
+  qwen-token-plan-individual: 13 chat models, 0 image models, 0 classifier models
+  qwen-token-plan-individual-cn: 13 chat models, 0 image models, 0 classifier models
+  qwen-token-plan: 21 chat models, 0 image models, 0 classifier models
+  together: 22 chat models, 0 image models, 0 classifier models
+  typesafe: 0 chat models, 0 image models, 1 classifier models
+  vercel-ai-gateway: 310 chat models, 0 image models, 30 classifier models
+  xai: 4 chat models, 0 image models, 0 classifier models
+  xiaomi-token-plan-ams: 3 chat models, 0 image models, 0 classifier models
+  xiaomi-token-plan-cn: 3 chat models, 0 image models, 0 classifier models
+  xiaomi-token-plan-sgp: 3 chat models, 0 image models, 0 classifier models
+  xiaomi: 3 chat models, 0 image models, 0 classifier models
+  zai-coding-cn: 3 chat models, 0 image models, 0 classifier models
+  zai: 3 chat models, 0 image models, 0 classifier models
+Generated model data is valid.
+Built packages/coding-agent/dist/bundle (113 files, 15.3 MiB)
+2.1.0
+bundle ok: /home/marcio/.local/state/bench/g18-ab-hn9-f9600466b636/nycode-bundle.tgz.part 8.7M, 619 entries; no forbidden paths
+- Pré-registro SHA-256: `d5cfc502c756645b`
+- Tarefas: n=8 / N_official=8, k=10, lotes=10 (batch_size=100), jobs=6
+- Execuções pagas pendentes: 160 | Custo estimado: US$ 33.60 / 44.80 / 60.48 (teto US$ 300.00) | Tempo est.: ~93 min
+suite: 8 tasks
+BASE OK: round (i) 81 tasks x 4 reps, no infra row; outside R (79 tasks): S_RATE 69.000, S_COST 6.457 (prereg 69.000 / 6.457: match)
+arm asserts ok
+arm-switch check ok (9 keys)
+allowed names present: BENCH_CC_CREDENTIALS BENCH_JOBS BENCH_MIN_FREE_GB BENCH_OVERLAY_DIR BENCH_PR_BUDGET BENCH_REPO NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION NYCODE_AGY_CLIENT NYCODE_NO_LOCAL_LLM
+== ab-hn9 prep 2026-12-24T01:38:51-03:00 sha=b066953292f8 out=/home/marcio/.local/state/bench/g18-ab-hn9-b066953292f8
+2.1.0
+bundle ok: /home/marcio/.local/state/bench/g18-ab-hn9-b066953292f8/nycode-bundle.tgz.part 8.7M, 619 entries; no forbidden paths
+- Pré-registro SHA-256: `ce654823e75fa127`
+- Tarefas: n=8 / N_official=8, k=10, lotes=1 (batch_size=100), jobs=10
+- Execuções pagas pendentes: 160 | Custo estimado: US$ 33.60 / 44.80 / 60.48 (teto US$ 300.00) | Tempo est.: ~56 min
+ready: processor shared with the owner's sessions, CPU probes 2.424 1.001 2.440 1.003, probe image 9618063e12f9, load 3.78 5.09 10.39 at 2026-12-24T01:39:21-03:00
+== ab-hn9: 2.96 h left do not fit the token life; waiting for a refresh 2026-12-24T01:39:21-03:00
+fresh-token: refreshed at 2026-12-24T01:39:21-03:00 (long-lived token, no wait)
+ready: processor shared with the owner's sessions, CPU probes 2.422 1.001 2.421 1.001, probe image 9618063e12f9, load 3.78 4.97 10.21 at 2026-12-24T01:39:47-03:00
+== ab-hn9 attempt 1 start 2026-12-24T01:39:47-03:00 sha=b066953292f8 need=2.96h refresh=2026-12-24T01:36:21-03:00 load=3.78 4.97 10.21
+sota round: /home/marcio/.local/state/bench/g18-ab-hn9-b066953292f8 spent=US$22.3380 not_verified=False
+== ab-hn9 attempt 1 exit=0 2026-12-24T04:04:18-03:00
+strip 20261224T070418Z: moved nothing; rate-limit rows 0
+== ab-hn9 complete 2026-12-24T04:04:19-03:00
+SCORE_INTEGRITY: PASS
+  - nycode: {"digest_mismatches": 0, "egress_failures": 0, "missing_provenance": 0, "missing_transcript": 0, "missing_verifier": 0, "passed_with_git_peek": 3, "passed_with_skip_added": 0, "rescore_mismatches": 0, "unlocked_runs": 0, "valid_runs": 78}
+  - nycode-cpu-limit-off: {"digest_mismatches": 0, "egress_failures": 0, "missing_provenance": 0, "missing_transcript": 0, "missing_verifier": 0, "passed_with_git_peek": 2, "passed_with_skip_added": 0, "rescore_mismatches": 0, "unlocked_runs": 0, "valid_runs": 69}
+archive: /home/marcio/bench-archive/g18-ab-hn9-b066953292f8-20261224T013851.tar.zst (337133613 bytes) sha256 2a1b7ced00931abf74fdd33d0f635713c198b712ad8cd31df798a467be396514
+== ab-hn9 done 2026-12-24T04:04:21-03:00 out=/home/marcio/.local/state/bench/g18-ab-hn9-b066953292f8

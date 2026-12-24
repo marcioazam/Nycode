@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { anthropicOAuth } from "../../../../src/auth/oauth/authorization-code/anthropic.ts";
 import type { AuthEvent, AuthPrompt } from "../../../../src/auth/types.ts";
 
+const CALLBACK_PORT = 53692; // the preferred one of anthropic.ts
 const neverAbortedSignal = new AbortController().signal;
 const nativeFetch = globalThis.fetch;
 
@@ -42,6 +43,7 @@ describe.sequential("Anthropic OAuth", () => {
 	});
 
 	it("keeps the localhost redirect_uri for manual callback login", async () => {
+		const preferred = await isFree(CALLBACK_PORT); // a login of another process on this machine may hold it
 		let authUrl = "";
 		const fetchMock = vi.fn(async (input: unknown, init?: RequestInit): Promise<Response> => {
 			expect(getUrl(input)).toBe("https://platform.claude.com/v1/oauth/token");
@@ -49,7 +51,9 @@ describe.sequential("Anthropic OAuth", () => {
 			const body = getJsonBody(init);
 			expect(body.grant_type).toBe("authorization_code");
 			expect(body.code).toBe("manual-code");
-			expect(body.redirect_uri).toBe("http://localhost:53692/callback");
+			expect(body.redirect_uri).toBe(new URL(authUrl).searchParams.get("redirect_uri"));
+			expect(body.redirect_uri).toMatch(/^http:\/\/localhost:\d+\/callback$/);
+			if (preferred) expect(body.redirect_uri).toBe(`http://localhost:${CALLBACK_PORT}/callback`);
 			return jsonResponse({
 				access_token: "access-token",
 				refresh_token: "refresh-token",
@@ -270,14 +274,15 @@ describe.sequential("Anthropic OAuth", () => {
 	// #10571
 	it("falls back to a free callback port when the preferred port cannot be bound", async () => {
 		const blocker = createServer();
-		await listen(blocker, 53692);
+		// already held by another process: the same condition
+		if (await isFree(CALLBACK_PORT)) await listen(blocker, CALLBACK_PORT);
 		try {
 			const login = await loginThroughBrowserCallback();
 			const redirectUri = new URL(login.redirectUri);
 
 			expect(redirectUri.hostname).toBe("localhost");
 			expect(redirectUri.pathname).toBe("/callback");
-			expect(redirectUri.port).not.toBe("53692");
+			expect(redirectUri.port).not.toBe(String(CALLBACK_PORT));
 			expect(login.credential.access).toBe("access");
 			expect(login.exchangedRedirectUri).toBe(login.redirectUri);
 			expect(login.pageStatus).toBe(200);
@@ -286,6 +291,17 @@ describe.sequential("Anthropic OAuth", () => {
 		}
 	});
 });
+
+async function isFree(port: number): Promise<boolean> {
+	const probe = createServer();
+	try {
+		await listen(probe, port);
+	} catch {
+		return false;
+	}
+	await new Promise<void>((resolve) => probe.close(() => resolve()));
+	return true;
+}
 
 function listen(server: Server, port: number): Promise<void> {
 	return new Promise((resolve, reject) => {

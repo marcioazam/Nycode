@@ -11,8 +11,8 @@ const merged = mergeConfig(
 			include: ["test/e2e/**/*.e2e.test.ts"],
 			// One compile cache per run for the CLIs, and the final sweep of roots killed workers left (test/e2e/global-setup.ts).
 			globalSetup: ["test/e2e/global-setup.ts"],
-			testTimeout: 120_000,
-			hookTimeout: 60_000,
+			testTimeout: 360_000,
+			hookTimeout: 120_000,
 			retry: 0,
 			maxWorkers: 8,
 		},

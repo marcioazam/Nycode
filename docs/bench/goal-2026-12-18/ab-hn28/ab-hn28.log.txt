@@ -1,0 +1,26 @@
+suite: 2 tasks
+BASE OK: H-N28, round (i) outside terminal-bench/mteb-leaderboard: S_RATE 69.000, S_COST 6.918
+arm asserts ok
+the local commit is the control arm, the suite and one batch
+arm-switch check ok (10 keys)
+allowed names present: BENCH_CC_CREDENTIALS BENCH_JOBS BENCH_MIN_FREE_GB BENCH_OVERLAY_DIR BENCH_PR_BUDGET BENCH_REPO NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION NYCODE_AGY_CLIENT NYCODE_NO_LOCAL_LLM
+== ab-hn28 prep 2026-12-23T21:02:06-03:00 sha=6f47e85dfe32 out=/home/marcio/.local/state/bench/g18-ab-hn28-6f47e85dfe32
+2.1.0
+bundle ok: /home/marcio/.local/state/bench/g18-ab-hn28-6f47e85dfe32/nycode-bundle.tgz.part 8.7M, 619 entries; no forbidden paths
+- Pré-registro SHA-256: `a38caf229108bb62`
+- Tarefas: n=2 / N_official=2, k=20, lotes=1 (batch_size=100), jobs=3
+- Execuções pagas pendentes: 80 | Custo estimado: US$ 16.80 / 22.40 / 30.24 (teto US$ 200.00) | Tempo est.: ~93 min
+ready: processor shared with the owner's sessions, CPU probes 2.915 1.001 4.336 1.024, probe image 9618063e12f9, load 35.53 56.10 54.97 at 2026-12-23T21:02:47-03:00
+== ab-hn28: 1.88 h left do not fit the token life; waiting for a refresh 2026-12-23T21:02:47-03:00
+fresh-token: refreshed at 2026-12-23T21:02:47-03:00 (long-lived token, no wait)
+ready: processor shared with the owner's sessions, CPU probes 3.991 1.022 2.882 1.001, probe image 9618063e12f9, load 33.18 53.57 54.16 at 2026-12-23T21:03:19-03:00
+== ab-hn28 attempt 1 start 2026-12-23T21:03:19-03:00 sha=6f47e85dfe32 need=1.88h refresh=2026-12-23T20:59:47-03:00 load=33.18 53.57 54.16
+sota round: /home/marcio/.local/state/bench/g18-ab-hn28-6f47e85dfe32 spent=US$4.6699 not_verified=False
+== ab-hn28 attempt 1 exit=0 2026-12-23T23:34:57-03:00
+strip 20261224T023457Z: moved nothing; rate-limit rows 0
+== ab-hn28 complete 2026-12-23T23:34:58-03:00
+SCORE_INTEGRITY: PASS
+  - nycode: {"digest_mismatches": 0, "egress_failures": 0, "missing_provenance": 0, "missing_transcript": 0, "missing_verifier": 0, "passed_with_git_peek": 20, "passed_with_skip_added": 0, "rescore_mismatches": 0, "unlocked_runs": 0, "valid_runs": 40}
+  - nycode-traits-off: {"digest_mismatches": 0, "egress_failures": 0, "missing_provenance": 0, "missing_transcript": 0, "missing_verifier": 0, "passed_with_git_peek": 5, "passed_with_skip_added": 0, "rescore_mismatches": 0, "unlocked_runs": 0, "valid_runs": 40}
+archive: /home/marcio/bench-archive/g18-ab-hn28-6f47e85dfe32-20261223T210207.tar.zst (10430747 bytes) sha256 5bddd0d690e8a024819243caeb19a6558d28c6248fb7b36e2d37f356f11292c2
+== ab-hn28 done 2026-12-23T23:35:00-03:00 out=/home/marcio/.local/state/bench/g18-ab-hn28-6f47e85dfe32

@@ -86,7 +86,9 @@ These variables are read by Nycode itself:
 | `NYCODE_OFFLINE` | Disable automatic startup network requests, including both latest-version checks and model catalog refreshes |
 | `NYCODE_SKIP_VERSION_CHECK` | Disable the GitHub Releases latest-version check on interactive start (does not stop model catalog refreshes) |
 | `NYCODE_SELF_UPDATE_COMMAND` | Command `nycode update` runs to update Nycode itself, split on whitespace, with `{packageName}`, `{version}`, and `{installSpec}` placeholders. Takes precedence over the `selfUpdateCommand` setting. See [Custom update command](cli.md#custom-update-command) |
+| `NYCODE_BASH_ARG_NOTE` | Set to `0` so a `bash` result with Python's `TypeError: f() missing 1 required … argument` does not get the note that tells the model to read what the argument does before it picks a value; read at each command, no settings key |
 | `NYCODE_CODEMODE_MAX_WORKERS` | Maximum codemode workers alive at once across all sessions in the process; default `2`. Each worker's script may use up to 256 MB. Raise it when one process runs several sessions, such as in-process subagents. Further scripts wait for a free worker. See [Codemode](codemode.md) |
+| `NYCODE_BASH_PIPE_CRASH` | Set to `0` so Bash commands with a pipeline do not report a command killed by a signal (see [Configure shell commands](shell-aliases.md#understand-which-shell-nycode-uses)); read at each command, no settings key |
 | `NYCODE_AGENT_PERMISSIONS` | Per-agent permission layer, written by the subagent extension from an agent's `permissions:` frontmatter into its child's environment: a JSON object or an array of objects `{allow, ask, deny, mode}` with `mode` `default`, `dontAsk` or `plan`. It only narrows the session; an unreadable value fails closed. See [Settings](settings.md#per-agent-permissions-nycode_agent_permissions) |
 | `NYCODE_SUBAGENT_MAX_TURNS`, `NYCODE_SUBAGENT_MAX_TURNS_SUMMARY` | Set by the parent on a subagent child whose agent has `maxTurns` and asks for the final summary (`summarizeOnMaxTurns: true` or `experimental.subagentMaxTurnsSummary`): the cap `N` and `1`. Turn N+1 then has tools disabled and writes a done / pending / next steps summary. Not meant to be set by hand |
 | `NYCODE_CACHE_AFFINITY_KEY` | Set by the parent on subagent children with `experimental.subagentCacheAffinity`: the root session id the child sends as its prompt cache key instead of its own session id |
@@ -135,13 +137,15 @@ Every variable below overrides the `settings.json` key in the second column; the
 | `NYCODE_COMPACT_AT` | `compaction.maxContextTokens` |
 | `NYCODE_EFFORT_SANDWICH`, `NYCODE_EFFORT_SANDWICH_TURNS` | `harness.effortSandwich.enabled`, `harness.effortSandwich.turns` |
 | `NYCODE_SUBAGENT_RESPAWN` | `subagent.respawn` |
-| `NYCODE_HEADLESS_LEAN`, `NYCODE_HEADLESS_TRIM`, `NYCODE_HEADLESS_TOOLS`, `NYCODE_HEADLESS_FLOOR`, `NYCODE_HEADLESS_PARITY`, `NYCODE_HEADLESS_MISSING_TOOL` | `harness.headless.lean`, `.trim`, `.tools`, `.floor`, `.parity`, `.missingTool` |
+| `NYCODE_HEADLESS_LEAN`, `NYCODE_HEADLESS_TRIM`, `NYCODE_HEADLESS_TOOLS`, `NYCODE_HEADLESS_FLOOR`, `NYCODE_HEADLESS_PARITY`, `NYCODE_HEADLESS_VERIFY`, `NYCODE_HEADLESS_MISSING_TOOL`, `NYCODE_HEADLESS_LEFT_RUNNING`, `NYCODE_HEADLESS_LONG_RUN`, `NYCODE_HEADLESS_REGRESSION_TEST` | `harness.headless.lean`, `.trim`, `.tools`, `.floor`, `.parity`, `.verify`, `.missingTool`, `.leftRunning`, `.longRun`, `.regressionTest` |
 | `NYCODE_BASH_TIMEOUT_BG` | `tools.bash.backgroundOnTimeout` |
 | `NYCODE_TODO_SYNC` | `todo.staleReminder` |
 | `NYCODE_PREFIX_CACHE_1H` | `harness.prefixCache1h` |
 | `NYCODE_AUTO_RESUME` | `harness.autoResume` |
 | `NYCODE_PLAN_GATE` | `plan.gate` |
 | `NYCODE_COMPLETION_GATE` | `harness.completionGate` |
+| `NYCODE_VERIFY_REMINDER` | `harness.verifyReminder` |
+| `NYCODE_TYPED_RESULT_CHECK` | `harness.typedResultCheck` |
 | `NYCODE_SOUND_NOTIFY` | `notify.sound` |
 | `NYCODE_UI_STATE`, `NYCODE_REDUCED_MOTION`, `NYCODE_NERD_FONT`, `NYCODE_ASCII_ICONS` | `terminal.uiState`, `.reducedMotion`, `.nerdFont`, `.asciiIcons` |
 | `NYCODE_MCP_CONFIG` | `mcp.configPath` |

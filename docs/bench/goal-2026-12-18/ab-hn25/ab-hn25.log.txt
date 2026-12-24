@@ -1,0 +1,61 @@
+arm asserts ok
+the local commit is the control arm, nothing else
+arm-switch check ok (10 keys)
+allowed names present: BENCH_CC_CREDENTIALS BENCH_JOBS BENCH_MIN_FREE_GB BENCH_OVERLAY_DIR BENCH_PR_BUDGET BENCH_REPO NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION NYCODE_AGY_CLIENT NYCODE_MCP_CONFIG NYCODE_NO_LOCAL_LLM
+== ab-hn25 prep 2026-12-23T20:56:02-03:00 sha=55279f7b627d out=/home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d
+2.1.0
+bundle ok: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/nycode-bundle.tgz.part 8.7M, 619 entries; no forbidden paths
+ready: g18bench.slice, CPU probes 2.339 1.019 2.460 1.011, load 46.33 53.94 51.97 at 2026-12-23T20:57:40-03:00
+== ab-hn25: part A needs 0.80 h, which does not fit the token life; waiting for a refresh 2026-12-23T20:57:40-03:00
+fresh-token: refreshed at 2026-12-23T20:57:40-03:00 (long-lived token, no wait)
+ready: g18bench.slice, CPU probes 1.990 1.005 1.811 1.004, load 40.41 60.45 56.26 at 2026-12-23T21:02:04-03:00
+== ab-hn25 part A start 2026-12-23T21:02:04-03:00 sha=55279f7b627d need=0.80h refresh=2026-12-23T20:54:40-03:00 load=40.41 60.45 56.26
+11 pairs x 2 arms; schedule /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/schedule.json
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode/s4 cost=US$0.3445 not_verified=False
+{"i": 0, "group": "s4", "task": "plan-ask-merge-payments", "k": 20, "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:02:04-0300", "secs": 103.5}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode-verify-after/s4 cost=US$0.3715 not_verified=False
+{"i": 0, "group": "s4", "task": "plan-ask-merge-payments", "k": 20, "arm": "nycode-verify-after", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:03:48-0300", "secs": 117.1}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode/s4 cost=US$0.5081 not_verified=False
+{"i": 1, "group": "s4", "task": "plan-cache-stale", "k": 5, "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:05:45-0300", "secs": 51.5}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode-verify-after/s4 cost=US$0.5360 not_verified=False
+{"i": 1, "group": "s4", "task": "plan-cache-stale", "k": 5, "arm": "nycode-verify-after", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:06:36-0300", "secs": 37.1}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode/s4 cost=US$1.4214 not_verified=False
+{"i": 2, "group": "s4", "task": "plan-people-store-v2", "k": 20, "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:07:14-0300", "secs": 216.8}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode-verify-after/s4 cost=US$1.4169 not_verified=False
+{"i": 2, "group": "s4", "task": "plan-people-store-v2", "k": 20, "arm": "nycode-verify-after", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:10:50-0300", "secs": 205.3}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode/s4 cost=US$1.6550 not_verified=False
+{"i": 3, "group": "s4", "task": "plan-i18n-messages", "k": 5, "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:14:16-0300", "secs": 91.8}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode-verify-after/s4 cost=US$1.5217 not_verified=False
+{"i": 3, "group": "s4", "task": "plan-i18n-messages", "k": 5, "arm": "nycode-verify-after", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:15:48-0300", "secs": 29.2}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode-verify-after/s4 cost=US$1.7119 not_verified=False
+{"i": 4, "group": "s4", "task": "plan-pagination", "k": 5, "arm": "nycode-verify-after", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:16:17-0300", "secs": 47.8}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode/s4 cost=US$1.8310 not_verified=False
+{"i": 4, "group": "s4", "task": "plan-pagination", "k": 5, "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:17:05-0300", "secs": 44.9}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode/s4 cost=US$1.9393 not_verified=False
+{"i": 5, "group": "s4", "task": "plan-discount-bug", "k": 5, "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:17:51-0300", "secs": 29.7}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode-verify-after/s4 cost=US$1.8596 not_verified=False
+{"i": 5, "group": "s4", "task": "plan-discount-bug", "k": 5, "arm": "nycode-verify-after", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:18:21-0300", "secs": 49.1}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode-verify-after/s4 cost=US$2.1860 not_verified=False
+{"i": 6, "group": "s4", "task": "plan-ask-purge-scope", "k": 20, "arm": "nycode-verify-after", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:19:10-0300", "secs": 153.9}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode/s4 cost=US$2.2522 not_verified=False
+{"i": 6, "group": "s4", "task": "plan-ask-purge-scope", "k": 20, "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:21:45-0300", "secs": 131.0}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode/s4 cost=US$2.5054 not_verified=False
+{"i": 7, "group": "s4", "task": "plan-ingest-exceptions", "k": 5, "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:23:56-0300", "secs": 62.9}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode-verify-after/s4 cost=US$2.3760 not_verified=False
+{"i": 7, "group": "s4", "task": "plan-ingest-exceptions", "k": 5, "arm": "nycode-verify-after", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:24:59-0300", "secs": 51.8}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode-verify-after/s4 cost=US$2.5858 not_verified=False
+{"i": 8, "group": "s4", "task": "plan-ask-date-format", "k": 20, "arm": "nycode-verify-after", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:25:51-0300", "secs": 70.0}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode/s4 cost=US$2.6978 not_verified=False
+{"i": 8, "group": "s4", "task": "plan-ask-date-format", "k": 20, "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:27:02-0300", "secs": 65.1}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode/s4 cost=US$2.8271 not_verified=False
+{"i": 9, "group": "s4", "task": "plan-split-helpers", "k": 5, "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:28:07-0300", "secs": 34.7}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode-verify-after/s4 cost=US$2.7003 not_verified=False
+{"i": 9, "group": "s4", "task": "plan-split-helpers", "k": 5, "arm": "nycode-verify-after", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:28:42-0300", "secs": 30.6}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode-verify-after/s4 cost=US$2.8809 not_verified=False
+{"i": 10, "group": "s4", "task": "plan-config-json", "k": 5, "arm": "nycode-verify-after", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:29:13-0300", "secs": 49.4}
+round: /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode/s4 cost=US$3.0057 not_verified=False
+{"i": 10, "group": "s4", "task": "plan-config-json", "k": 5, "arm": "nycode", "call": 1, "rc": 0, "done": true, "unrecorded": false, "start": "2026-12-23T21:30:02-0300", "secs": 44.5}
+complete: 11 pairs x 2 arms (k 20 in R, 5 elsewhere)
+== ab-hn25 part A exit=0 2026-12-23T21:30:48-03:00
+archive: /home/marcio/bench-archive/g18-ab-hn25-55279f7b627d-20261223T205604.tar.zst (11058050 bytes) sha256 d9864b713536e9ec81847727ba7673a8e5f7fcf588632b1d6f45cdcfecce038f
+== ab-hn25 done 2026-12-23T21:30:48-03:00 out=/home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d

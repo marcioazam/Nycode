@@ -1,0 +1,131 @@
+{
+ "head": "c3c7373989359b5b29c69c7cb79734345c3975ed",
+ "seed": 20270104,
+ "boot": 20000,
+ "first_request": {
+  "terminal-bench/mteb-leaderboard": 52.0,
+  "terminal-bench/sparql-university": 52.0
+ },
+ "hypotheses": {
+  "H-N28": {
+   "verdict": "ADOTA",
+   "conditions": {
+    "1_p_delta_acc_gt_0": {
+     "value": 1.0,
+     "rule": ">= 0.8",
+     "ok": true
+    },
+    "2_point_cps_ratio": {
+     "value": 0.993236212497009,
+     "rule": "<= 1.25",
+     "ok": true
+    },
+    "3_no_guard_veto": {
+     "value": -2,
+     "rule": "treatment - control guard passes > -3",
+     "ok": true
+    }
+   },
+   "failing": [],
+   "arms": {
+    "nycode": {
+     "acc": 0.8641975308641975,
+     "cost_per_run": 0.08637922,
+     "usd_per_solved": 0.09995309742857145
+    },
+    "nycode-traits-off": {
+     "acc": 0.8549382716049383,
+     "cost_per_run": 0.08603565524691359,
+     "usd_per_solved": 0.10063376281588449
+    }
+   },
+   "delta_acc": 0.00925925925925919,
+   "delta_acc_ic90": [
+    0.007407407407407307,
+    0.011111111111111183
+   ],
+   "p_delta_acc_gt_0": 1.0,
+   "cps_ratio": 0.993236212497009,
+   "cps_ratio_ic90": [
+    0.9902393969176476,
+    0.9964495704887252
+   ],
+   "r_task_passes": {
+    "terminal-bench/mteb-leaderboard": {
+     "nycode": 20,
+     "nycode-traits-off": 5
+    }
+   },
+   "r_rate_diff_ic90": {
+    "terminal-bench/mteb-leaderboard": [
+     0.6,
+     0.9
+    ]
+   },
+   "r_cps": {
+    "nycode": 0.078869645,
+    "nycode-traits-off": 0.2041636
+   },
+   "r_cps_ratio": 0.38630610451618214,
+   "r_cps_ratio_ic90": [
+    0.16298890321745632,
+    0.6333368644946715
+   ],
+   "r_cps_ratio_undefined_draws": 57,
+   "r_cost_factor_at_ratio_max": 36.98224505033987,
+   "guard_passes": {
+    "nycode": 18,
+    "nycode-traits-off": 20
+   },
+   "guard_veto": false
+  }
+ },
+ "attempt_loads": [
+  "20261223T210207/attempt-1: start=2026-12-23T21:03:19-03:00 load=33.18 53.57 54.16",
+  "20261223T210207/attempt-1: end=2026-12-23T23:34:57-03:00 load=34.55 34.87 40.57"
+ ],
+ "tasks": {
+  "terminal-bench/mteb-leaderboard": {
+   "nycode": {
+    "passes": 20,
+    "mean_cost": 0.078869645,
+    "median_wall_s": 462.765,
+    "agent_timeouts": 0,
+    "mean_turns": 10.4
+   },
+   "nycode-traits-off": {
+    "passes": 5,
+    "mean_cost": 0.0510409,
+    "median_wall_s": 256.28999999999996,
+    "agent_timeouts": 0,
+    "mean_turns": 9.5
+   }
+  },
+  "terminal-bench/sparql-university": {
+   "nycode": {
+    "passes": 18,
+    "mean_cost": 0.04979312,
+    "median_wall_s": 25.08,
+    "agent_timeouts": 0,
+    "mean_turns": 4.85
+   },
+   "nycode-traits-off": {
+    "passes": 20,
+    "mean_cost": 0.053793735,
+    "median_wall_s": 29.634999999999998,
+    "agent_timeouts": 0,
+    "mean_turns": 5.0
+   }
+  }
+ },
+ "inputs": {
+  "tool": "4ffa6db9e5be1b3afe3076cbb3b37feb553e385a0427bfd50f3a4c5c6d6a73d6",
+  "shared": "c1cf3a9206789ae248c4c513d5e846353348b471eab5b56f64e60604376dea7e",
+  "driver": "20bee2730254ca839c87619b725461501b6049f3bc1e30f37de68f9e77552a13",
+  "round_i_runs": "da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f",
+  "suite": "44eed7a778ff28e451e1f5b005ab82ced728add357e4f8e364fe1ef7ddda2ebe",
+  "ab_treatment_runs": "85c24e7965c2623c0959bb29e1830fb271294fd5892ef5ae26779367c71acce0",
+  "ab_control_runs": "064da2763513e324bb05094405f5d88cffb4a35b5c7a67f03259664560124123",
+  "ab_audit": "ce4964db10521be4251ebb1bc20b0fbf14b4311fa9cf624b4ddfb523d2fdb355"
+ }
+}
