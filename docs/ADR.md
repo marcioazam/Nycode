@@ -1638,3 +1638,20 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   motivou). Testes: `request-traits.test.ts` e `parity.test.ts`, em `test/extensions/headless-lean/`.
 - Reverter: `harness.headless.verify: false` ou `NYCODE_HEADLESS_VERIFY=0` tira a frase inteira; para tirar só esta,
   apagar `HEADLESS_DATE`, `fixesPastDate` e o uso deles em `index.ts`.
+
+## ADR-0075: no `-p`, a vez volta no 20º minuto da execução, com o tempo decorrido (2026-12-24, proposta)
+
+- Contexto: o modelo dá até 30 minutos a uma conferência do que já terminou e espera por ela em primeiro plano. Metade
+  das execuções guardadas de `schemelike-metacircular-eval` tinha a resposta certa no disco e acabou no prazo, sem
+  resposta ([pesquisa](research/2026-12-24-relogio-da-execucao.md)). A ADR-0069 só age quando o limite está no comando.
+- Opções: (a) manter; (b) devolver a vez cedo (5 minutos) em toda chamada longa: alcança compilações e treinos que o
+  modelo precisa esperar, e o aviso o faz cortar uma busca de parâmetros; a troca parecida já custou 3,1 pp (H9);
+  (c) baixar o teto de 30 para 10 minutos: mata ou solta trabalho em toda execução, e o modelo não sabe quanto tempo já
+  passou; (d) agir só no 20º minuto, com o tempo decorrido e a condição de parar escrita.
+- Decisão: (d), item 20 da spec 0002 (`src/extensions/headless-lean/processes/run-clock.ts`), pelo mesmo caminho do
+  item 18. O A/B pré-registrado decide a adoção, pela regra da ADR-0060.
+- Consequências: o primeiro pedido não muda, e uma execução de menos de 20 minutos também não. Nas execuções guardadas a
+  regra alcança três tarefas do Terminal-Bench, mais uma ou outra execução isolada. Uma execução longa de verdade gasta
+  uma volta a cada 10 minutos de espera. Testes: `test/extensions/headless-lean/long-run.test.ts`,
+  `test/suite/extensions/headless-long-run.test.ts` e `test/core/settings/settings-keys.test.ts`.
+- Reverter: `NYCODE_HEADLESS_RUN_CLOCK=0` ou `harness.headless.runClock: false`.

@@ -500,10 +500,9 @@ export function createShellToolDefinition(
 			}
 			// Auto-background adopt is interactive-only (ctx?.hasUI === true); top-level `-p` holds a turn (headless-lean 18).
 			const nested = toolCallId.includes("/");
-			const hold =
-				ctx && backgroundOnTimeout && shellKind === "bash" && !nested
-					? heldSeconds(requestedCommand, ctx.hasUI, typeof sandbox === "function" ? sandbox() : sandbox)
-					: undefined;
+			const mayHold = ctx && backgroundOnTimeout && shellKind === "bash" && !nested;
+			const wrap = typeof sandbox === "function" ? sandbox() : sandbox;
+			const hold = mayHold ? heldSeconds(requestedCommand, ctx.hasUI, wrap, requestedTimeout) : undefined;
 			const asked = decideTimeout(requestedTimeout, process.env, defaultTimeoutSeconds);
 			const limit = hold === undefined ? requestedTimeout : Math.min(asked, hold);
 			const eligibleForBg =

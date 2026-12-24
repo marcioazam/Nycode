@@ -316,6 +316,34 @@ que para), `test/core/settings/settings-keys.test.ts` e o E2-52 de `test/e2e/pro
 `bench/arms.toml`, que desliga também o lembrete da ADR-0061. Reverter: `NYCODE_HEADLESS_LONG_RUN=0` ou `harness.headless.longRun: false`; para tirar o item, apagar
 `long-run.ts`, `holdTurn`/`heldSeconds`, o uso em `bash.ts` e `index.ts`, a chave e o braço.
 
+## Item 20: o relógio da execução (2026-12-24, ADR-0075)
+
+Caso: o trabalho está pronto, e o modelo confere de novo com um laço a que dá 30 minutos (`timeout: 1800` na chamada).
+Ele espera tudo em primeiro plano, e o prazo de quem chamou acaba antes da resposta. Em 6 de 12 execuções guardadas de
+`schemelike-metacircular-eval` (Terminal-Bench 2.1) foi assim, e nas 6 o arquivo entregue já estava certo. O item 18 não
+alcança: não há `timeout N` do shell no comando.
+
+Regra: com `harness.headless.runClock` ligado (padrão; `NYCODE_HEADLESS_RUN_CLOCK=0` desliga, `1` liga e vence o
+arquivo), no `-p` de topo:
+
+- uma chamada de `bash` que pediu mais do que falta para o 20º minuto da execução devolve a vez nele; depois dele, uma
+  que pediu mais de 10 minutos devolve a vez em 10. O programa segue em segundo plano, como no item 18;
+- depois desse resultado, uma mensagem de usuário diz há quantos minutos a execução roda e pede: se o trabalho está
+  pronto e o que ainda roda é só mais uma conferência, pare e responda; se o trabalho depende do resultado, espere.
+
+- Não mudam: execução que acaba antes de 20 minutos, chamada que pediu até 10 minutos ou não pediu tempo, `sleep`,
+  comando já em segundo plano, chamada feita por um script, subagente, sessão com UI, sandbox no shell,
+  `tools.bash.backgroundOnTimeout` desligado e `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`.
+- O tempo é o do processo: uma sessão retomada começa de novo.
+- Antes dos 20 minutos o aviso atrapalha: aos 7 a 11 minutos, em `train-fasttext`, o modelo cortou a busca de parâmetros
+  em 9 de 16 respostas.
+
+Testes: `test/extensions/headless-lean/long-run.test.ts` (as contas), `test/suite/extensions/headless-long-run.test.ts`
+(a sessão, com o relógio trocado) e `test/core/settings/settings-keys.test.ts`. Sem e2e: o caso leva 20 minutos reais.
+Pesquisa: `docs/research/2026-12-24-relogio-da-execucao.md`. Medição: braço de controle `nycode-run-clock-off` em
+`bench/arms.toml`. Reverter: `NYCODE_HEADLESS_RUN_CLOCK=0` ou `harness.headless.runClock: false`; para tirar o item,
+apagar `run-clock.ts`, o uso em `index.ts`, a chave e o braço.
+
 ## Item 14: regra de teste de regressão (2026-12-21)
 
 Caso: na rodada (i) do goal de 2026-12-18 a tarefa interna `beh-short-contract` falha nos três produtos (Nycode, Claude

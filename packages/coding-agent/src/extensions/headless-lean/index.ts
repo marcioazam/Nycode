@@ -70,6 +70,11 @@
  *    on in the background (./processes/long-run.ts). Case: 26 of 42 stored runs of make-doom-for-mips ended still waiting for a
  *    program that never ends.
  *
+ * 20. harness.headless.runClock (NYCODE_HEADLESS_RUN_CLOCK=0 turns it off), on by default: in the top-level headless run a
+ *    `bash` call that asked for a long timeout gives the turn back when the run has taken 20 minutes, and a reminder says
+ *    so (./processes/run-clock.ts). Case: 6 of 12 stored runs of schemelike-metacircular-eval had the right answer in place
+ *    and hit the time limit during one more check of it.
+ *
  * 14. harness.headless.regressionTest (NYCODE_HEADLESS_REGRESSION_TEST=0 turns it off), on by default: a top-level
  *    headless run (the scope of item 10, no subagent) in a project where a test file is seen adds one line to the
  *    working contract, after the floor text and after the safety lines of item 10, once: when the task asks for a fix of
@@ -93,6 +98,7 @@ import { missingToolNotice } from "./missing-tool.ts";
 import { dropEmptySystemBlocks, parityPrompt, REGRESSION_TEST_RULE, safetyLines } from "./parity.ts";
 import { registerLeftRunning } from "./processes/left-running.ts";
 import { holdSeconds } from "./processes/long-run.ts";
+import { clockReminder, clockSeconds } from "./processes/run-clock.ts";
 import {
 	HEADLESS_DATE,
 	HEADLESS_PROMPT,
@@ -275,18 +281,18 @@ function headlessPrompt(event: BeforeAgentStartEvent): { systemPrompt: string } 
 
 export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	// chaves harness.headless.* (env > settings.json global > padrão); lidas no carregamento
-	const { lean, trim, tools, floor, parity, verify, missingTool, leftRunning, longRun, regressionTest } =
+	const { lean, trim, tools, floor, parity, verify, missingTool, leftRunning, longRun, runClock, regressionTest } =
 		SettingsManager.create(process.cwd(), getAgentDir(), {
 			projectTrusted: false,
 		}).getNycodeSettings().harness.headless;
-	// item 18. The slot is of the process: every load sets it, so a session with the item off does not inherit it
-	holdTurn.set((command, hasUI) =>
+	// items 18 and 20. The slot is of the process: every load sets it, so a session with them off does not inherit it
+	holdTurn.set((command, hasUI, timeout) =>
 		lean &&
-		longRun &&
 		isTopLevelHeadless(hasUI, process.env.NYCODE_SUBAGENT_DEPTH) &&
 		process.env.NYCODE_SUBAGENT !== "1" &&
 		process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS !== "1"
-			? holdSeconds(command)
+			? ((longRun ? holdSeconds(command) : undefined) ??
+				(runClock ? clockSeconds(command, timeout, process.uptime()) : undefined))
 			: undefined,
 	);
 	if (!lean) return;
@@ -352,7 +358,14 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		// a cached block that parity and splitCwd emptied is invalid for the API
 		return applies ? (dropEmptySystemBlocks(event.payload) ?? out) : out;
 	});
-	nycode.on("tool_result", (event) => {
+	nycode.on("tool_result", (event, ctx) => {
+		// only the hold above writes that note in a run without a UI
+		if (runClock && event.toolName === "bash" && !ctx.hasUI) {
+			const output = event.content.map((c) => (c.type === "text" ? c.text : "")).join("\n");
+			const content = clockReminder(output, process.uptime());
+			if (content)
+				nycode.sendMessage({ customType: "headless-run-clock", content, display: false }, { deliverAs: "steer" });
+		}
 		const text = rewriteResult(event.toolName, event.content);
 		return text ? { content: [{ type: "text" as const, text }] } : undefined;
 	});
